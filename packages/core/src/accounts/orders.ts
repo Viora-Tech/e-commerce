@@ -1,3 +1,4 @@
+import { calendarDayOf } from '@commerce/dates'
 import {
   address,
   media,
@@ -357,7 +358,8 @@ export async function getCustomerOrder(
           waybill: ship.waybill,
           provider: ship.provider,
           trackingUrl: ship.trackingUrl ?? tracking?.trackingUrl ?? null,
-          expectedDate: tracking?.expectedDate ?? null,
+          // Rows stored before 28 Nov can hold RapidShyp's raw "30-11-2026"; only a real day goes out.
+          expectedDate: calendarDayOf(tracking?.expectedDate),
           events: [...(tracking?.events ?? [])].reverse(),
         }
       : null,

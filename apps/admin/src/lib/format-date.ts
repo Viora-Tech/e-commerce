@@ -1,4 +1,10 @@
-import { DEFAULT_TIME_ZONE, formatInZone, wallClock, dayKey as zoneDayKey } from '@commerce/dates'
+import {
+  DEFAULT_TIME_ZONE,
+  formatInZone,
+  isValidDate,
+  wallClock,
+  dayKey as zoneDayKey,
+} from '@commerce/dates'
 import { datesContent } from '@/data/dates'
 import { localize } from '@/lib/copy'
 import { INTL_LOCALE, type Locale } from '@/lib/i18n'
@@ -13,12 +19,21 @@ const DAY_MS = 86_400_000
  * on IST) and produce a server/client text mismatch — a React hydration error.
  */
 
-/** Any `Intl` date pattern, in the member's language and the store's zone. */
+/** What a date that cannot be read shows, instead of throwing. */
+export const NO_DATE = '—'
+
+/**
+ * Any `Intl` date pattern, in the member's language and the store's zone. A value that is not a
+ * date ("30-11-2026", "", a courier's typo) shows `NO_DATE`: `Intl` throws "Invalid time value"
+ * on it, and one such value from courier data took down the whole order page (#2503, 29 Nov).
+ * Every formatter below goes through here.
+ */
 export function formatPattern(
   value: Date | string | number,
   options: Intl.DateTimeFormatOptions,
   locale: Locale = 'en',
 ): string {
+  if (!isValidDate(new Date(value))) return NO_DATE
   return formatInZone(value, options, { locale: INTL_LOCALE[locale], timeZone: DEFAULT_TIME_ZONE })
 }
 
@@ -90,6 +105,7 @@ export function formatWhen(
 export function formatAgo(value: Date | string, now = new Date(), locale: Locale = 'en'): string {
   const copy = localize(datesContent, locale)
   const minutes = Math.floor((now.getTime() - new Date(value).getTime()) / 60_000)
+  if (Number.isNaN(minutes)) return NO_DATE
   if (minutes < 1) return copy.justNow
   if (minutes < 60) return copy.minutesAgo(minutes)
   const hours = Math.floor(minutes / 60)

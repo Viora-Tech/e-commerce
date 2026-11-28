@@ -12,6 +12,7 @@ import {
   thankYouPath,
 } from '@commerce/core'
 import { getRegistries } from '@commerce/core/registries'
+import { calendarDayOf } from '@commerce/dates'
 import {
   media,
   order,
@@ -155,7 +156,8 @@ async function orderViews(tx: StoreTx, storeId: string, rows: OrderRow[]) {
             trackingUrl: ship.trackingUrl ?? tracking?.trackingUrl ?? null,
           }
         : null,
-      expectedDate: tracking?.expectedDate ?? null,
+      // Rows from before 28 Nov can hold RapidShyp's raw "30-11-2026"; only a real day goes out.
+      expectedDate: calendarDayOf(tracking?.expectedDate),
       deliveredAt: progress.status === 'delivered' ? delivered : null,
       viewUrl: thankYouPath(o.number, orderViewToken(o.id, secret)),
     }

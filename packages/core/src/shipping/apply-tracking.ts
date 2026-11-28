@@ -1,4 +1,5 @@
 /** SOURCE OF TRUTH: applying a courier's tracking answer — WHAT: stores the scan on the shipment and moves its order (in transit, delivered, RTO, NDR) / WHY: the tracking poll, the courier webhooks and manual tracking must all move an order the same way */
+import { calendarDayOf, isValidDate } from '@commerce/dates'
 import { orderNote, shipment } from '@commerce/db'
 import type { Tracking } from '@commerce/shipping'
 import { eq } from 'drizzle-orm'
@@ -19,6 +20,22 @@ function deliveredAt(tracking: Tracking): Date {
 }
 
 /**
+ * The tracking as it may be stored: every event time a real ISO instant, the expected date a
+ * real `YYYY-MM-DD` or absent. Whatever an adapter (or a hand edit) hands over, the order page
+ * and the shopper's tracking page format these, and one unreadable value there ("30-11-2026"
+ * kept raw by RapidShyp before 28 Nov) threw "Invalid time value" and crashed the whole page.
+ */
+export function storableTracking(tracking: Tracking): Tracking {
+  const events = tracking.events.flatMap((e) => {
+    const at = typeof e.at === 'string' ? new Date(e.at) : null
+    return at && isValidDate(at) ? [{ ...e, at: at.toISOString() }] : []
+  })
+  const { expectedDate: raw, ...rest } = tracking
+  const expectedDate = raw === undefined ? null : calendarDayOf(raw)
+  return { ...rest, events, ...(expectedDate ? { expectedDate } : {}) }
+}
+
+/**
  * Store a fresh Tracking answer; flips the order to delivered when the courier says so. Every
  * order in the box moves with it: the one it was booked for and any packed in the same box
  * ("Same box as #A"), each with its own events and, when it comes back, its own RTO task.
@@ -26,8 +43,9 @@ function deliveredAt(tracking: Tracking): Date {
 export async function applyTracking(
   ctx: StoreContext,
   shipmentId: string,
-  tracking: Tracking,
+  answer: Tracking,
 ): Promise<{ shipment: ShipmentRow; becameDelivered: boolean }> {
+  const tracking = storableTracking(answer)
   const [before] = await ctx.tx.select().from(shipment).where(eq(shipment.id, shipmentId))
   if (!before) throw new Error('shipment not found')
   /* A lost parcel stays lost on an ordinary scan; only delivered or back (found after all) moves

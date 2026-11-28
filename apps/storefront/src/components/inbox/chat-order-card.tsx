@@ -43,7 +43,9 @@ const PILL: Record<ChatOrderStatus, string> = {
 }
 
 const day = (value: string, timeZone: string) =>
-  formatInZone(value, { day: 'numeric', month: 'short' }, { timeZone })
+  Number.isNaN(new Date(value).getTime())
+    ? '—'
+    : formatInZone(value, { day: 'numeric', month: 'short' }, { timeZone })
 
 /** A courier's "YYYY-MM-DD" read at noon UTC, so no zone moves it to the day before. */
 const calendarDay = (ymd: string, timeZone: string) => day(`${ymd}T12:00:00Z`, timeZone)
