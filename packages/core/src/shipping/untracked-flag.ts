@@ -1,4 +1,4 @@
-/**
+/** SOURCE OF TRUTH: untracked shipment note
  * WHAT:  tells the merchant when the courier has no record of a shipment still "Label created"
  *        well after booking: one note on the order, written once.
  * WHY:   order #2503 (27 Nov 2026): Delhivery refused the booking ("Fail", PIN under embargo),

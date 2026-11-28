@@ -1,12 +1,13 @@
-/**
+/** SOURCE OF TRUTH: analytics sales breakdown (gross to net sales) —
  * The analytics page's sales breakdown (audit #100), read the way Shopify lays it out: gross
  * sales → discounts → returns → net sales → shipping → total sales. Prices in India include GST,
  * so GST is shown as part of the totals, not added on top. Cancelled orders are out; refunds
  * count when they were made, on orders that were not cancelled.
  */
-import { notTestOrder } from '../order/test-orders'
+
 import { order, refund, type StoreTx } from '@commerce/db'
 import { and, eq, gte, inArray, lt, ne, sql } from 'drizzle-orm'
+import { notTestOrder } from '../order/test-orders'
 
 export type SalesBreakdownSums = {
   /** Item prices before discounts (the orders' subtotals). */

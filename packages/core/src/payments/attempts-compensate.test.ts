@@ -1,4 +1,4 @@
-/** When the gateway took the money but recording its answer failed, the attempt is refunded with a stable key and always marked failed, even when that refund throws (#1791). */
+/** SOURCE OF TRUTH: compensating refund, tests — When the gateway took the money but recording its answer failed, the attempt is refunded with a stable key and always marked failed, even when that refund throws (#1791). */
 import {
   cart,
   cartLine,

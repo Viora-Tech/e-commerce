@@ -1,3 +1,4 @@
+/** SOURCE OF TRUTH: cookie consent tests — the regions that require consent and what the banner asks */
 import { describe, expect, it } from 'vitest'
 import { parseCustomerPrivacySettings } from '../privacy/client'
 import {

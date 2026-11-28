@@ -1,3 +1,4 @@
+/** SOURCE OF TRUTH: booking truth tests — the courier, cost and pickup a booking really got */
 import {
   address,
   createDb,

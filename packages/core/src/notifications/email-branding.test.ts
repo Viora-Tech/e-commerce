@@ -1,3 +1,4 @@
+/** SOURCE OF TRUTH: email branding tests — store email branding laid over the theme */
 import { describe, expect, it } from 'vitest'
 import { applyEmailBranding, EmailBrandingSchema } from './email-branding'
 

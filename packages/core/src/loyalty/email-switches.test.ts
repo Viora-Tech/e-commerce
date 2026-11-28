@@ -1,3 +1,4 @@
+/** SOURCE OF TRUTH: loyalty email switch tests — each loyalty email's on/off key and default */
 import { describe, expect, it } from 'vitest'
 import { defaultLoyaltySettings, loyaltyEmailKey, loyaltyEmailOn } from './settings'
 

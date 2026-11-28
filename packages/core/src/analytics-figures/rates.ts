@@ -1,4 +1,4 @@
-/** The rates Analytics and the team reports state, pure so both read the same numbers. */
+/** SOURCE OF TRUTH: analytics rates — The rates Analytics and the team reports state, pure so both read the same numbers. */
 
 /**
  * Share of sessions that placed an order, 0 when nobody visited. Capped at 1 (100%):

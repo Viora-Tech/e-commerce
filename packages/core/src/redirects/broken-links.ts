@@ -1,5 +1,4 @@
-/**
- * SOURCE OF TRUTH KEYWORDS: broken links, 404 log, redirect suggestion
+/** SOURCE OF TRUTH: broken links, 404 log, redirect suggestion
  * WHAT:  Which storefront 404s are worth logging, the referrer we keep, and the closest product or
  *        collection to suggest as a redirect target. Pure, so it is safe in client bundles.
  * WHY:   The log is for pages people and search engines expect (old Shopify links, typos), not
