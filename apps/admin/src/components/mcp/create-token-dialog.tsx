@@ -108,7 +108,7 @@ export default function CreateTokenDialog({
   // Early returns
   if (created) {
     const s = tokenScopes(copy, created.grant.scopes)
-    const shown = `${created.token.slice(0, 13)}${'â€¢'.repeat(16)}${created.token.slice(-4)}`
+    const shown = `${created.token.slice(0, 13)}${'•'.repeat(16)}${created.token.slice(-4)}`
     return (
       <Dialog open={open} onOpenChange={(o) => (o ? null : handleDone())}>
         <DialogContent busy={busy}>
@@ -144,7 +144,7 @@ export default function CreateTokenDialog({
           <dl className="flex flex-col divide-y divide-border text-body">
             {[
               [copy.shown.name, created.grant.name],
-              [copy.shown.canAccess, `${s.first} Â· ${s.second.toLowerCase()}`],
+              [copy.shown.canAccess, `${s.first} · ${s.second.toLowerCase()}`],
               [
                 copy.shown.expires,
                 created.grant.expiresAt
