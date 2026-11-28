@@ -1,4 +1,4 @@
-/**
+/** SOURCE OF TRUTH: Customize ↔ storefront "Theme scripts" postMessage protocol —
  * The postMessage protocol between Customize and the storefront page it shows with an imported
  * theme's scripts running (the "Theme scripts" canvas). The theme's JavaScript may only run on the
  * store's own address, never inside the admin, so this page is the storefront itself in a frame,

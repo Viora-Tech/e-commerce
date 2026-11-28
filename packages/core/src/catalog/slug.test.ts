@@ -1,3 +1,4 @@
+/** SOURCE OF TRUTH: slug and handle tests — slugify, handle candidates and the best match by handle */
 import { describe, expect, it } from 'vitest'
 import { bestByHandle, handleCandidates, slugify } from './slug'
 

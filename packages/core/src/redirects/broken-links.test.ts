@@ -1,3 +1,4 @@
+/** SOURCE OF TRUTH: broken link tests — which 404s are logged and the redirect suggested */
 import { describe, expect, it } from 'vitest'
 import {
   brokenLinkPath,

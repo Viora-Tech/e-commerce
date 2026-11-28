@@ -1,3 +1,4 @@
+/** SOURCE OF TRUTH: affiliate portal address tests — the pre-filled portal host and the /affiliate fallback */
 import { describe, expect, it } from 'vitest'
 import { findPortalDomain, portalFallbackUrl, portalHostname } from './portal'
 

@@ -1,4 +1,4 @@
-/**
+/** SOURCE OF TRUTH: taking a parcel off its pickup, tests —
  * #1775: a parcel on a pickup (or only on a printed manifest) can be taken off it, either back to
  * Booked with its label live, or with the AWB cancelled so the order is back in To book with its
  * items packed. The pickup's parcel count follows, and a parcel the courier has collected stays.

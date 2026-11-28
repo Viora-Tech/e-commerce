@@ -1,5 +1,4 @@
-/**
- * SOURCE OF TRUTH: a theme's cover — WHAT: the first picture of a saved home page (the hero's
+/** SOURCE OF TRUTH: a theme's cover — WHAT: the first picture of a saved home page (the hero's
  * video poster, else its image), read from the template's stored sections / WHY: the Themes page
  * shows it when no screenshot of the theme exists yet (Customize photographs only a saved home
  * page, and the worker's headless shot needs Chromium), instead of a colour swatch.

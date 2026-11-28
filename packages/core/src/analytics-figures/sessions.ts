@@ -1,3 +1,4 @@
+/** SOURCE OF TRUTH: storefront sessions — WHAT: how Analytics and the team reports count visits (Shopify's definition: one visit) / WHY: one count for both */
 import { dayKey } from '@commerce/dates'
 import type { StoreTx } from '@commerce/db'
 import { importedTrafficDay, marketingSession } from '@commerce/db'

@@ -26,7 +26,6 @@ const ALLOWLIST: Record<string, { lines: number; reason: string }> = {
   'packages/api/src/services/create-shipment.service.ts': { lines: 509, reason: SPLIT },
   'packages/api/src/services/customer.service.ts': { lines: 595, reason: SPLIT },
   'packages/core/src/theme-import/drops.ts': { lines: 544, reason: SPLIT },
-  'packages/notifications/src/types.ts': { lines: 511, reason: SPLIT },
   'apps/admin/src/data/automations.ts': { lines: 675, reason: COPY },
   'apps/admin/src/data/hi/automations.ts': { lines: 655, reason: COPY },
   'packages/api/src/services/marketing-overview.service.ts': { lines: 503, reason: SPLIT },
@@ -93,10 +92,6 @@ const ALLOWLIST: Record<string, { lines: number; reason: string }> = {
     reason: 'one gateway adapter implementing the whole provider contract',
   },
   'packages/plugin-gst-invoices/src/issue.ts': { lines: 529, reason: SPLIT },
-  'packages/shipping-delhivery/src/delhivery.ts': {
-    lines: 831,
-    reason: 'one courier adapter implementing the whole provider contract',
-  },
   'packages/shipping-dhl-express/src/dhl-express.ts': {
     lines: 743,
     reason: 'one courier adapter implementing the whole provider contract',

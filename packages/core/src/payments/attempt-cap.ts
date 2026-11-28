@@ -1,3 +1,4 @@
+/** SOURCE OF TRUTH: card testing guard — WHAT: failed payment tries per order per hour, and the refusal past the cap / WHY: security audit CT-1 (20 Nov 2026) */
 import { payment } from '@commerce/db'
 import { and, count, eq, gte } from 'drizzle-orm'
 import type { StoreContext } from '../context'

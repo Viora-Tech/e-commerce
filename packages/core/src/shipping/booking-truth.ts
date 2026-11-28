@@ -1,4 +1,4 @@
-/**
+/** SOURCE OF TRUTH: booked courier, booking cost, courier-scheduled pickup
  * WHAT:  what a booking really was, from the courier's own answer: the courier service it went
  *        to, what it costs, and a pickup the courier scheduled as part of it.
  * WHY:   order #2082 (22 Nov 2026): Amazon Shipping Surface was picked through RapidShyp, Blue Dart

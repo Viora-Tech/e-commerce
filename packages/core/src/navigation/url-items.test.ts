@@ -1,4 +1,4 @@
-/** Menu "Web address" items: script URLs never reach a storefront link. */
+/** SOURCE OF TRUTH: menu web address items, tests — Menu "Web address" items: script URLs never reach a storefront link. */
 import type { NavigationItem } from '@commerce/db'
 import { describe, expect, it } from 'vitest'
 import { NavigationItemSchema } from './items'
