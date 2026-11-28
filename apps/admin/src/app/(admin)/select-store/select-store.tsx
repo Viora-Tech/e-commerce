@@ -85,14 +85,15 @@ export default function SelectStore({ stores, autoSelect = false }: SelectStoreP
   }
 
   return (
-    <PageBody width="narrow">
+    // Full width (owner, 28 Nov 2026): the narrow column cut store names to "Claw …".
+    <PageBody>
       <PageHeader title={copy.title} />
       {stores.length === 0 ? (
         <Card>
           <EmptyState icon={Store} heading={copy.empty.heading} body={copy.empty.body} />
         </Card>
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {stores.map((s) => (
             <Card key={s.id}>
               <CardContent className="flex items-center gap-4">
@@ -120,6 +121,7 @@ export default function SelectStore({ stores, autoSelect = false }: SelectStoreP
       <Button
         type="button"
         variant="outline"
+        className="self-start"
         nativeButton={false}
         render={<Link href="/onboarding" />}
       >
