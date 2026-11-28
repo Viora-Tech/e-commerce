@@ -1,3 +1,4 @@
+import 'server-only'
 import { openToken, randomToken, signToken } from '@commerce/core'
 
 /*
