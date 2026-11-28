@@ -40,6 +40,7 @@ import {
 } from '@commerce/shipping'
 import { orderAmounts } from './amounts'
 import { packageDetails, updatePushedPackage } from './package'
+import { type PickupAnswer, pickupMovedAwb, pickupTaken } from './pickup'
 import type { RapidshypConfig } from './rapidshyp'
 import {
   AWB_TAKEN,
@@ -65,7 +66,7 @@ export type BookingCalls = {
   /** Waits between lookups; tests pass one that does not. */
   wait?: (ms: number) => Promise<void>
   cancel: (orderId: string) => Promise<void>
-  schedulePickup: (shipmentId: string, awb: string) => Promise<{ status?: string } | undefined>
+  schedulePickup: (shipmentId: string, awb: string) => Promise<PickupAnswer | undefined>
   generateLabel: (shipmentIds: string[]) => Promise<string | undefined>
 }
 
@@ -422,15 +423,10 @@ async function bookByPriority(
   })
 }
 
-/** Schedule Pickup answered SUCCESS (its documented answer): the courier has the request. */
-const pickupTaken = (r: { status?: string } | undefined) =>
-  String(r?.status ?? '').toUpperCase() === 'SUCCESS'
-
 /**
- * Pickup and label for a booked shipment, each best-effort: neither undoes the booking. What
- * comes back says what RapidShyp did, not what was asked: the courier it booked (from the
- * assign or wrapper answer) and whether the pickup is scheduled (the wrapper's flag, or
- * schedule_pickup's SUCCESS), so the shipment is recorded as on a pickup (22 Nov 2026).
+ * Pickup and label for a booked shipment, each best-effort: neither undoes the booking. What comes
+ * back says what RapidShyp did, not what was asked: the courier it booked (assign or wrapper
+ * answer) and whether the pickup is scheduled (wrapper flag or schedule_pickup SUCCESS, 22 Nov).
  */
 async function finishBooking(
   calls: BookingCalls,
@@ -438,11 +434,13 @@ async function finishBooking(
   assigned: AssignedAwb,
   done: { orderRef: string; labelUrl?: string | undefined; pickupScheduled?: boolean },
 ): Promise<CreateShipmentResult> {
-  // Refused, the parcel stays in Booked with no pickup, and Create pickup asks RapidShyp again
-  // (`./pickup`; it was hidden for every RapidShyp parcel until 23 Nov 2026).
-  const pickupScheduled =
-    done.pickupScheduled === true ||
-    pickupTaken(await calls.schedulePickup(shipmentId, assigned.awb).catch(() => undefined))
+  // Refused, the parcel stays in Booked and Create pickup asks again (`./pickup`). Taken, it may
+  // come on a new AWB (#2503, 28 Nov 2026): that one is the parcel's now.
+  const pickup = done.pickupScheduled
+    ? undefined
+    : await calls.schedulePickup(shipmentId, assigned.awb).catch(() => undefined)
+  const pickupScheduled = done.pickupScheduled === true || pickupTaken(pickup)
+  const moved = pickupMovedAwb(pickup, assigned.awb)
   const given = done.labelUrl || (await calls.generateLabel([shipmentId]).catch(() => undefined))
   // Only a real link is kept. With none, the label is asked for when printed (`getLabel`).
   const labelUrl = given && /^https:\/\//i.test(given) ? given : undefined
@@ -457,7 +455,8 @@ async function finishBooking(
       : {}
   // cancel_order takes this order id: the one sent (`2471`), or RapidShyp's echo of it.
   return {
-    waybill: assigned.awb,
+    waybill: moved ?? assigned.awb,
+    ...(moved ? { awbChangedFrom: assigned.awb } : {}),
     providerRef: done.orderRef,
     ...(labelUrl ? { labelUrl } : { labelViaProvider: true }),
     ...booked,

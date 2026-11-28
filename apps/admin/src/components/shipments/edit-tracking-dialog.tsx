@@ -21,15 +21,18 @@ type EditTrackingDialogProps = {
     waybill: string
     carrier: string | null
     trackingUrl: string | null
+    /** False for a shipment a courier app booked: the dialog says why its AWB would change. */
+    enteredByHand?: boolean | undefined
+    providerLabel?: string | undefined
   } | null
   onClose: () => void
   onSaved: () => void
 }
 
 /**
- * "Edit tracking" on a shipment entered by hand: the tracking number, the courier and the
- * tracking link. Saving tells the customer the new details (Shipping update) when they had
- * the shipped message.
+ * "Edit tracking": the tracking number, the courier and the tracking link, on a shipment entered
+ * by hand or one a courier app booked whose AWB the courier changed (#2503, 28 Nov 2026). Saving
+ * tells the customer the new details (Shipping update) when they had the shipped message.
  */
 export default function EditTrackingDialog({
   shipment,
@@ -73,13 +76,17 @@ export default function EditTrackingDialog({
 
   // Render logic
   const canSave = !saving && waybill.trim().length > 0
+  const body =
+    shipment?.enteredByHand === false && shipment.providerLabel
+      ? copy.courierBody(shipment.providerLabel)
+      : copy.body
 
   return (
     <Dialog open={shipment !== null} onOpenChange={(open) => !open && !saving && onClose()}>
       <DialogContent busy={saving}>
         <DialogHeader>
           <DialogTitle>{copy.title}</DialogTitle>
-          <DialogDescription>{copy.body}</DialogDescription>
+          <DialogDescription>{body}</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">

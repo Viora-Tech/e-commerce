@@ -1,4 +1,4 @@
-/** SOURCE OF TRUTH: editing a shipment's tracking — WHAT: the merchant corrects a hand-entered shipment's tracking number, courier or tracking link; the order timeline records it and the shopper gets `shipping_update` / WHY: a typo'd AWB or a parcel handed to a different courier left the shopper tracking the wrong number */
+/** SOURCE OF TRUTH: editing a shipment's tracking — WHAT: the merchant corrects a shipment's tracking number, courier or tracking link (hand-entered, or courier-booked while the parcel is still on its way); the order timeline records it and the shopper gets `shipping_update` / WHY: a typo'd AWB or a parcel handed to a different courier left the shopper tracking the wrong number, and a courier that re-assigns an AWB (RapidShyp, #2503, 28 Nov 2026) needed a hand fix in the database */
 import { order, orderNote, shipment } from '@commerce/db'
 import { and, eq, ne } from 'drizzle-orm'
 import type { StoreContext } from '../context'
@@ -12,6 +12,22 @@ export type ShipmentTrackingEdit = {
   courier?: string | undefined
   /** The courier's tracking page for this parcel; empty clears it. */
   trackingUrl?: string | undefined
+}
+
+/**
+ * Statuses a courier-booked shipment's AWB may be corrected in: still on its way. Once delivered,
+ * back (RTO), lost or cancelled, its AWB is history the courier's records and claims rely on.
+ */
+const COURIER_EDITABLE: ReadonlySet<string> = new Set([
+  'created',
+  'picked_up',
+  'in_transit',
+  'out_for_delivery',
+])
+
+/** Whether "Edit tracking" is offered: any live hand-entered shipment, a courier one on its way. */
+export function trackingEditable(status: string, courierBooked: boolean): boolean {
+  return courierBooked ? COURIER_EDITABLE.has(status) : status !== 'cancelled'
 }
 
 export class TrackingEditRefused extends CommerceError {
@@ -32,17 +48,21 @@ function changeNote(before: ShipmentRow, after: ShipmentRow): string {
 }
 
 /**
- * Save new tracking details on a shipment the merchant entered by hand (the caller checks no
- * courier app owns it). Nothing happens when nothing changed. A cancelled shipment, or an AWB
- * another shipment of the same courier already uses, is refused. Writes the timeline line and
- * `shipment.tracking_updated`, which tells the shopper once they had the shipped message.
+ * Save new tracking details on a shipment. Nothing happens when nothing changed. A cancelled
+ * shipment, or an AWB another shipment of the same courier already uses, is refused; so is a
+ * courier-booked one (`courierBooked`) past `trackingEditable`. A courier-booked shipment's new
+ * AWB also clears its stored tracking (the old AWB's scans) so the tracker starts again on the
+ * new one. Writes the timeline line and `shipment.tracking_updated`, which tells the shopper once
+ * they had the shipped message.
  */
 export async function updateShipmentTracking(
   ctx: StoreContext,
   shipmentId: string,
   input: ShipmentTrackingEdit,
   author: string,
+  opts: { courierBooked?: boolean } = {},
 ): Promise<{ shipment: ShipmentRow; changed: boolean }> {
+  const courierBooked = opts.courierBooked === true
   const [before] = await ctx.tx
     .select()
     .from(shipment)
@@ -52,11 +72,22 @@ export async function updateShipmentTracking(
   if (before.status === 'cancelled') {
     throw new TrackingEditRefused('This shipment was cancelled.', ctx.storeId)
   }
+  if (!trackingEditable(before.status, courierBooked)) {
+    throw new TrackingEditRefused(
+      'This parcel is no longer on its way, so its tracking number stays as the courier has it.',
+      ctx.storeId,
+    )
+  }
   const waybill = input.waybill.trim()
   if (!waybill) throw new TrackingEditRefused('Enter a tracking number.', ctx.storeId)
   const carrier = input.courier === undefined ? before.carrier : input.courier.trim() || null
-  const trackingUrl =
+  const typedUrl =
     input.trackingUrl === undefined ? before.trackingUrl : input.trackingUrl.trim() || null
+  // A courier's tracking link left as it was names the old AWB: it follows the new one.
+  const trackingUrl =
+    courierBooked && waybill !== before.waybill && typedUrl && typedUrl === before.trackingUrl
+      ? typedUrl.split(before.waybill).join(waybill)
+      : typedUrl
   if (
     waybill === before.waybill &&
     carrier === before.carrier &&
@@ -88,7 +119,14 @@ export async function updateShipmentTracking(
   }
   const [after] = await ctx.tx
     .update(shipment)
-    .set({ waybill, carrier, trackingUrl, updatedAt: new Date() })
+    .set({
+      waybill,
+      carrier,
+      trackingUrl,
+      // The old AWB's scans are not this parcel's any more; the tracker reads the new one.
+      ...(courierBooked && waybill !== before.waybill ? { tracking: null } : {}),
+      updatedAt: new Date(),
+    })
     .where(eq(shipment.id, before.id))
     .returning()
   if (!after) throw new TrackingEditRefused('Shipment not found.', ctx.storeId)

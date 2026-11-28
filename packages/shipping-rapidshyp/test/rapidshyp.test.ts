@@ -960,7 +960,7 @@ describe('RapidshypProvider track', () => {
     expect(t.events[1]?.status).toBe('delivered')
   })
 
-  it('reads scan times as India time, in either date order, and never fails on an odd one', async () => {
+  it('reads scan times as India time, in either date order, and skips an odd one', async () => {
     const f = fakeFetch({
       '/rapidshyp/apis/v1/track_order': () =>
         json({
@@ -988,7 +988,9 @@ describe('RapidshypProvider track', () => {
     const times = t.events.map((e) => e.at)
     expect(times).toContain('2026-09-18T04:30:00.000Z')
     expect(times).toContain('2026-09-19T02:30:00.000Z')
-    expect(t.events).toHaveLength(3)
+    // An unreadable time is left out, never dated 1 Jan 1970 (28 Nov 2026).
+    expect(t.events).toHaveLength(2)
+    expect(times.some((at) => at.startsWith('1970'))).toBe(false)
   })
 
   it('maps an undelivered scan so the shared NDR detector picks it up', async () => {

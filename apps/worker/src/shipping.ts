@@ -10,7 +10,7 @@ import {
 import { registriesForStore } from '@commerce/core/registries'
 import { type Db, store, storesWithOpenShipments, withStore } from '@commerce/db'
 import { logger } from '@commerce/observability/logging'
-import type { ShippingProvider, Tracking } from '@commerce/shipping'
+import { courierHasNoRecord, type ShippingProvider, type Tracking } from '@commerce/shipping'
 import { eq } from 'drizzle-orm'
 
 /** How often open shipments are polled: hourly (owner, 22 Nov 2026). Couriers update scans a few times a day. */
@@ -28,6 +28,38 @@ export function inBatches<T>(items: readonly T[], size: number): T[][] {
 }
 
 /**
+ * Track one parcel by itself (a courier without `trackMany`). The courier saying it has no
+ * record of the waybill (`no_record`, RapidShyp) goes the same way as a waybill missing from a
+ * batched answer: `noRecord`, which writes the order note once it is past the grace. Any other
+ * failure is logged and the next tick tries again. Returns true when tracking was recorded.
+ */
+export async function trackSingly(
+  provider: Pick<ShippingProvider, 'id' | 'track'>,
+  row: Pick<ShipmentRow, 'waybill'>,
+  on: {
+    record: (tracking: Tracking) => Promise<void>
+    noRecord: () => Promise<void>
+    failed: (err: unknown) => void
+  },
+): Promise<boolean> {
+  try {
+    await on.record(await provider.track(row.waybill))
+    return true
+  } catch (err) {
+    if (!courierHasNoRecord(err)) {
+      on.failed(err)
+      return false
+    }
+  }
+  try {
+    await on.noRecord()
+  } catch (err) {
+    on.failed(err)
+  }
+  return false
+}
+
+/**
  * One repeat job walks every store with open shipments, asks each store's
  * courier for fresh tracking and records it. A courier that fails for one
  * store is logged and skipped; the next tick tries again.
@@ -35,7 +67,8 @@ export function inBatches<T>(items: readonly T[], size: number): T[][] {
  * A courier with `trackMany` (Delhivery) is asked about up to `trackBatchSize` waybills per call:
  * one call per parcel ran into its rate limit (207 calls refused with 429 in 15 h, 27 Nov 2026).
  * A shipment it has no record of that is still "Label created" 30 minutes after booking gets a
- * note on its order for the merchant (order #2503: a refused booking saved as a shipment).
+ * note on its order for the merchant (order #2503: a refused booking saved as a shipment). The
+ * same note comes from any courier's `track()` that throws `no_record` (`trackSingly`).
  */
 export function createShippingTracker(
   db: Db,
@@ -143,17 +176,18 @@ export function createShippingTracker(
           continue
         }
         for (const row of rows) {
-          try {
-            await record(storeId, row, await provider.track(row.waybill))
-            updated += 1
-          } catch (err) {
-            logger.warn('shipment tracking failed', {
-              storeId,
-              provider: row.provider,
-              waybill: row.waybill,
-              error: err,
-            })
-          }
+          const done = await trackSingly(provider, row, {
+            record: (tracking) => record(storeId, row, tracking),
+            noRecord: () => noRecord(storeId, row, provider),
+            failed: (err) =>
+              logger.warn('shipment tracking failed', {
+                storeId,
+                provider: row.provider,
+                waybill: row.waybill,
+                error: err,
+              }),
+          })
+          if (done) updated += 1
         }
       }
     }

@@ -5,6 +5,7 @@ import type { ShippingProvider } from '@commerce/shipping'
 import { and, eq, inArray, isNull, lt, or } from 'drizzle-orm'
 import type { StoreContext } from '../context'
 import { CommerceError } from '../errors'
+import { moveShipmentToCourierAwb } from './awb-change'
 
 export type ShipmentPickupRow = typeof shipmentPickup.$inferSelect
 export type ShipmentManifestRow = typeof shipmentManifest.$inferSelect
@@ -98,6 +99,15 @@ export async function schedulePickup(
       })
       providerPickupId = r.providerPickupId
       status = 'scheduled'
+      // The courier put a parcel on a new AWB while taking the pickup (RapidShyp, #2503).
+      for (const change of r.awbChanges ?? []) {
+        await moveShipmentToCourierAwb(ctx, {
+          provider: provider.id,
+          courier: provider.label,
+          shipmentIds: input.shipmentIds,
+          ...change,
+        })
+      }
     } catch (err) {
       status = 'failed'
       error = err instanceof Error ? err.message : String(err)
