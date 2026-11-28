@@ -43,10 +43,11 @@ const formOf = (o: Overview): Form => ({
   bannerRegions: o.settings.bannerRegions,
 })
 
-const clampDays = (raw: string): number =>
+/** Into the allowed range; run on blur and on save, never per key press, so "30" can be typed. */
+const clampDays = (days: number): number =>
   Math.min(
     PRIVACY_LIMITS.maxDueDays,
-    Math.max(PRIVACY_LIMITS.minDueDays, Math.round(Number(raw) || PRIVACY_LIMITS.minDueDays)),
+    Math.max(PRIVACY_LIMITS.minDueDays, Math.round(days) || PRIVACY_LIMITS.minDueDays),
   )
 
 /**
@@ -64,6 +65,8 @@ export default function CustomerPrivacySettings() {
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [asking, setAsking] = useState(false)
+  // What the member is typing in "Days to answer"; null shows the saved number.
+  const [daysText, setDaysText] = useState<string | null>(null)
 
   useEffect(() => {
     api.customerPrivacy
@@ -81,7 +84,11 @@ export default function CustomerPrivacySettings() {
     if (!form || !overview) return
     setBusy(true)
     try {
-      const settings = await api.customerPrivacy.saveSettings(form)
+      const settings = await api.customerPrivacy.saveSettings({
+        ...form,
+        requestDueDays: clampDays(form.requestDueDays),
+      })
+      setDaysText(null)
       const next = { ...overview, settings }
       setOverview(next)
       setForm(formOf(next))
@@ -92,6 +99,19 @@ export default function CustomerPrivacySettings() {
     } finally {
       setBusy(false)
     }
+  }
+
+  const handleDaysChange = (raw: string) => {
+    if (!form) return
+    setDaysText(raw)
+    const days = Number(raw)
+    if (raw.trim() !== '' && Number.isFinite(days)) setForm({ ...form, requestDueDays: days })
+  }
+
+  const handleDaysBlur = () => {
+    if (!form) return
+    setForm({ ...form, requestDueDays: clampDays(form.requestDueDays) })
+    setDaysText(null)
   }
 
   const handleAskAgain = async () => {
@@ -246,10 +266,9 @@ export default function CustomerPrivacySettings() {
                       className="w-24"
                       min={PRIVACY_LIMITS.minDueDays}
                       max={PRIVACY_LIMITS.maxDueDays}
-                      value={form.requestDueDays}
-                      onChange={(e) =>
-                        setForm({ ...form, requestDueDays: clampDays(e.target.value) })
-                      }
+                      value={daysText ?? String(form.requestDueDays)}
+                      onChange={(e) => handleDaysChange(e.target.value)}
+                      onBlur={handleDaysBlur}
                     />
                     <span className="text-body text-muted-foreground">{copy.requests.days}</span>
                   </div>
