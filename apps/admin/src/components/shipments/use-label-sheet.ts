@@ -76,9 +76,16 @@ export function useLabelSheet() {
     setPrinting(true)
     try {
       const res = await api.shipments.labelSheet({ ids, format })
-      // "#2503 Delhivery: no label yet, #2511 Shiprocket: not a PDF"
+      /* "#2503 Delhivery: no label yet, #2511 Shiprocket: not a PDF"; a failed fetch keeps the
+         courier's own words ("#2520 Delhivery: The courier refused it: ..."). */
       const list = res.skipped
-        .map((s) => copy.skipLine(s.orderNumber, s.courier ?? null, copy.reasons[s.reason]))
+        .map((s) =>
+          copy.skipLine(
+            s.orderNumber,
+            s.courier ?? null,
+            s.reason === 'failed' && s.detail ? s.detail : copy.reasons[s.reason],
+          ),
+        )
         .join(', ')
       if (!res.file) {
         tab?.close()

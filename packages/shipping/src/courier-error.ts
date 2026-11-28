@@ -50,6 +50,8 @@ const REASON_KEYS = [
   'msg',
   'remarks',
   'remark',
+  // Delhivery's refusal field ("rmk": "Crashing while saving package ...").
+  'rmk',
   'error',
   'errors',
   'description',

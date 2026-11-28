@@ -1,4 +1,4 @@
-/** SOURCE OF TRUTH: tests for ./route.ts — a courier that has no label answers a readable 4xx page, never a 5xx Cloudflare replaces. */
+/** SOURCE OF TRUTH: tests for ./route.ts — a courier that has no label answers a readable 4xx (HTML page or JSON), never a 5xx Cloudflare replaces. */
 import { ORPCError } from '@orpc/server'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -16,12 +16,16 @@ vi.mock('@/lib/api', () => ({
 }))
 vi.mock('@/lib/request-log', () => ({ withEvlog: <T>(handler: T) => handler }))
 vi.mock('@/lib/copy-server', () => ({ getCopy: async <T>(en: T) => en }))
+vi.mock('@commerce/observability/logging', () => ({ logger: { error: vi.fn() } }))
 
-const get = async () => {
+/** A browser tab (Print label) asks for HTML; a `fetch` asks for anything. */
+const BROWSER = 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
+
+const get = async (accept = BROWSER) => {
   const { GET } = await import('./route')
   return (
     GET as unknown as (r: Request, c: { params: Promise<{ id: string }> }) => Promise<Response>
-  )(new Request('http://admin.test/api/shipments/s1/label'), {
+  )(new Request('http://admin.test/api/shipments/s1/label', { headers: { accept } }), {
     params: Promise.resolve({ id: 's1' }),
   })
 }
@@ -52,6 +56,45 @@ describe('GET /api/shipments/[id]/label', () => {
     const body = await res.text()
     expect(body).toContain('Courier said &lt;b&gt;no&lt;/b&gt;')
     expect(body).not.toContain('<b>no</b>')
+  })
+
+  it("Delhivery's own refusal reaches a fetch as JSON in a 4xx, not a 502", async () => {
+    const said =
+      'Delhivery did not hand over the label for #2520: Waybill does not belong to this client'
+    refuse(() => new ORPCError('BAD_REQUEST', { message: said }))
+    const res = await get('*/*')
+    expect(res.status).toBe(424)
+    expect(res.headers.get('content-type')).toContain('application/json')
+    expect(await res.json()).toEqual({ error: { code: 'courier', message: said } })
+  })
+
+  it('a label not made yet is a 409 JSON answer for a fetch too', async () => {
+    refuse(
+      () =>
+        new ORPCError('BAD_REQUEST', {
+          message: 'Delhivery has no label for #2503 yet.',
+          data: { code: 'label_not_ready', provider: 'delhivery' },
+        }),
+    )
+    const res = await get('application/json')
+    expect(res.status).toBe(409)
+    expect(await res.json()).toMatchObject({ error: { code: 'not_ready' } })
+  })
+
+  it('no label on file keeps the router sentence in a 404', async () => {
+    refuse(() => new ORPCError('NOT_FOUND', { message: 'No label on file for this shipment.' }))
+    const res = await get()
+    expect(res.status).toBe(404)
+    expect(await res.text()).toContain('No label on file for this shipment.')
+  })
+
+  it('our own failure is a 422 with our words, never a 5xx or the raw error', async () => {
+    refuse(() => new Error('connect ECONNREFUSED 10.0.0.5:5432'))
+    const res = await get('*/*')
+    expect(res.status).toBe(422)
+    const body = (await res.json()) as { error: { code: string; message: string } }
+    expect(body.error.code).toBe('unknown')
+    expect(body.error.message).not.toContain('ECONNREFUSED')
   })
 
   it('still serves the PDF when there is one', async () => {
