@@ -35,7 +35,8 @@ type ProfileFormProps = {
 
 type ProfileFormState = { name: string; rows: ProfileProductRow[] }
 
-const LIST_HREF = '/settings/shipping?tab=section-rates'
+/** Back to Settings → Shipping with "Shipping rates" open, where profiles and areas are listed. */
+const LIST_HREF = '/settings/shipping?open=rates'
 
 const initialForm = (profile: LoadedProfile | null): ProfileFormState => ({
   name: profile?.name ?? '',

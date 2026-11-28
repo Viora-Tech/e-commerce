@@ -130,6 +130,7 @@ export default [
       splitValue: (n) => (n === 1 ? 'कभी नहीं बाँटते' : `${n} पार्सल तक`),
       courier: 'कौन-सा कूरियर भेजे',
       cheapest: 'सबसे सस्ता',
+      fastest: 'सबसे तेज़',
       noCourier: 'अभी कोई कूरियर नहीं',
       preferred: (courier) => `हमेशा ${courier}`,
       perZone: 'इलाके के हिसाब से',
