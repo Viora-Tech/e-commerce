@@ -1,0 +1,62 @@
+---
+title: WhatsApp
+description: Send order updates on WhatsApp from your own business number. Connect with Facebook or fill in the details yourself, get the message templates approved, and use test mode until then.
+---
+
+# WhatsApp
+
+The **WhatsApp** app sends order updates (order confirmed, shipped, delivered and more) to your
+customers on WhatsApp, from your own WhatsApp Business number. Open **Apps → WhatsApp → Setup**
+and follow the three steps.
+
+## 1. Connect your number
+
+**Connect with Facebook** is the quick way. Sign in with Facebook, pick or create your WhatsApp
+Business account and number, and the details are filled in for you.
+
+Or fill in the details yourself on **Apps → WhatsApp → Connect**. You find them in
+[Meta for Developers](https://developers.facebook.com) under **WhatsApp → API setup**:
+
+- **Phone number ID**: the ID of the number messages are sent from.
+- **Access token**: a permanent token from a system user in Meta Business Settings.
+- **Template language**: the language code of your approved templates, for example `en`.
+  Leave it empty for `en`.
+- **WhatsApp Business Account ID**: lets the app check your templates and submit them for you.
+  Marketing also needs it for broadcasts and automations.
+- **Send plain text instead of templates (test mode)**: see [Test mode](#test-mode) below.
+
+Save, then switch the app on.
+
+## 2. Get the message templates approved
+
+WhatsApp only lets a shop start a chat with an approved message template. Open
+**Apps → WhatsApp → Templates** and click **Submit all not submitted**. Each message is sent to
+Meta as a Utility template with the right name and wording. Meta usually reviews them in about an
+hour, and each template shows **Approved**, **Pending** or **Rejected** with Meta's reason.
+
+Without a WhatsApp Business Account ID, copy each body from the Templates page into
+**WhatsApp Manager → Message templates** yourself, with exactly the name shown.
+
+Sign-in codes are Authentication templates. Create those in WhatsApp Manager with a copy-code
+button; Meta writes their wording.
+
+## Keep using the WhatsApp Business app
+
+Already chatting with customers in the WhatsApp Business app on your phone? Click
+**I use the WhatsApp Business app** when you connect. You keep the app and your chats, and order
+updates go out from the same number.
+
+This option works once Koomerce's Meta app review is approved. Until then, connect a number that
+is not used in the WhatsApp Business app, or fill in the details yourself.
+
+## Test mode
+
+Until your templates are approved, turn on test mode to send plain text messages instead.
+WhatsApp's 24-hour rule applies: plain text only reaches people who messaged your shop's number
+in the last 24 hours, and Meta's test numbers. Everyone else gets nothing. Turn test mode off
+once the templates show **Approved**.
+
+## See what was sent
+
+**Apps → WhatsApp → Messages** lists every message your store sent or tried to send, newest
+first, with the reason when one failed.

@@ -1,6 +1,5 @@
 'use client'
 
-import { siteConfig } from '@commerce/config/site'
 import { Bell, ExternalLink } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import type { ReactNode } from 'react'
@@ -9,6 +8,7 @@ import { appsContent } from '@/data/apps'
 import { messageAppsContent } from '@/data/notifications'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
+import { appGuideUrl } from '@/lib/app-guide-url'
 import { routes } from '@/lib/routes'
 
 type ChannelId = 'ses' | 'whatsapp'
@@ -97,7 +97,7 @@ export default function ChannelConnectPage({
         <Button
           variant="ghost"
           nativeButton={false}
-          render={<a href={siteConfig.urls.docs} target="_blank" rel="noreferrer" />}
+          render={<a href={appGuideUrl(channelId)} target="_blank" rel="noreferrer" />}
         >
           {apps.viewGuide}
           <ExternalLink aria-hidden="true" className="size-3.5" />

@@ -8,7 +8,6 @@
  * WHERE: the `aside` slot of ProviderConnectPage in the courier Connect wrappers.
  */
 
-import { siteConfig } from '@commerce/config/site'
 import { CheckIcon, CircleCheck, ExternalLink, RefreshCw } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import DataCard from '@/components/layout/data-card'
@@ -17,6 +16,7 @@ import RelativeTime from '@/components/layout/relative-time'
 import StatusChip from '@/components/layout/status-chip'
 import { connectAsideContent } from '@/data/connect-aside'
 import { useCopy } from '@/hooks/use-copy'
+import { appGuideUrl } from '@/lib/app-guide-url'
 import type { ModeSwitch } from './connect-mode-switch'
 import type { ConnectContext, TestOutcome } from './provider-connect-page'
 
@@ -112,7 +112,7 @@ export default function CourierConnectAside({
                 variant="ghost"
                 className="w-fit"
                 nativeButton={false}
-                render={<a href={siteConfig.urls.docs} target="_blank" rel="noreferrer" />}
+                render={<a href={appGuideUrl(providerId)} target="_blank" rel="noreferrer" />}
               >
                 <ExternalLink aria-hidden="true" className="size-3.5" />
                 {copy.guide}

@@ -1,7 +1,12 @@
 import { TEMPLATE_IDS } from '@commerce/notifications'
 import { sampleTemplateData } from '@commerce/notifications/testing'
 import { describe, expect, it } from 'vitest'
-import { whatsappTemplateSpec, whatsappTemplateSpecs } from '../src/template-specs'
+import {
+  fixedWordCount,
+  MIN_FIXED_WORDS_PER_PARAM,
+  whatsappTemplateSpec,
+  whatsappTemplateSpecs,
+} from '../src/template-specs'
 import { graphErrorMessage, templateSubmission } from '../src/templates-api'
 import { GRAPH_API, templateParams, WhatsappChannel, whatsappFactory } from '../src/whatsapp'
 
@@ -46,12 +51,33 @@ describe('template specs', () => {
     }
   })
 
+  it('gives every body enough fixed words per variable for Meta', () => {
+    for (const id of TEMPLATE_IDS) {
+      if (id === 'customer_message') continue
+      for (const store of ['Waimers', 'Chai Point Tea House']) {
+        const spec = whatsappTemplateSpec(id, store)
+        const params = spec.examples.length
+        expect(fixedWordCount(spec.body), `${id} ${spec.body}`).toBeGreaterThanOrEqual(
+          MIN_FIXED_WORDS_PER_PARAM * params + 1,
+        )
+        expect(spec.body.startsWith('{{'), id).toBe(false)
+        expect(spec.body.endsWith('}}'), id).toBe(false)
+      }
+    }
+    // The body Meta refused on 28 Nov 2026 ("Parameters words ratio exceeds limit").
+    expect(whatsappTemplateSpec('order_shipped', 'Waimers').body).toBe(
+      'Update: {{1}} order #{{2}} has shipped. Track: {{3}}. Your parcel is on its way and you can follow it with the tracking link. Thank you for shopping with us.',
+    )
+    expect(fixedWordCount('Hi {{1}}, order #{{2}}.')).toBe(2)
+  })
+
   it('takes the words from the WhatsApp copy and leaves sample-only details out', () => {
     expect(whatsappTemplateSpec('order_placed', 'Waimers')).toEqual({
       id: 'order_placed',
       name: 'order_placed',
       category: 'UTILITY',
-      body: 'Hi {{1}}, {{2}} has received order #{{3}} for {{4}}. We will update you when it ships.',
+      body:
+        'Hi {{1}}, {{2}} has received order #{{3}} for {{4}}. We will update you when it ships. Please keep this message for your records.',
       examples: ['Asha', 'Waimers', '1042', '₹7,018'],
     })
     // The sample AWB is not a parameter of order_shipped, so it must not be fixed in the body.
