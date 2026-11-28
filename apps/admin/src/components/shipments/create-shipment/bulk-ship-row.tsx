@@ -163,6 +163,11 @@ export default function BulkShipRow({
                 {copy.shipsPart(partial, order.unitsOrdered)}
               </StatusChip>
             ) : null}
+            {line.held > 0 ? (
+              <span className="max-w-48 text-caption text-muted-foreground">
+                {copy.readyParcelOnly}
+              </span>
+            ) : null}
           </div>
         )}
       </TableCell>

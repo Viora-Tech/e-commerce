@@ -1,7 +1,6 @@
 import {
   bookingContext,
   bookingPlan,
-  type CourierRateRow,
   compareCourierRates,
   datedCourierRows,
   defaultBoxPreset,
@@ -31,6 +30,8 @@ import type {
   DraftOrder,
   DraftParcel,
   PickupPlace,
+  QuoteRequest,
+  QuoteResult,
   ShipmentDraft,
 } from './create-shipment.types'
 import { withThumbnails } from './order-detail.service'
@@ -42,6 +43,8 @@ export type {
   DraftOrder,
   DraftParcel,
   PickupPlace,
+  QuoteRequest,
+  QuoteResult,
   ShipmentDraft,
 } from './create-shipment.types'
 
@@ -179,7 +182,7 @@ export async function prepareShipments(
   /* Every parcel line, with where it leaves from: availability is read in one go at the end. */
   const asked: Array<{ row: DraftParcel['lines'][number]; locationId: string | null }> = []
   const draftParcel = (
-    base: Pick<DraftParcel, 'id' | 'position' | 'locationName' | 'pickupLocationId'>,
+    base: Pick<DraftParcel, 'id' | 'position' | 'status' | 'locationName' | 'pickupLocationId'>,
     picked: Array<{ line: Line; quantity: number }>,
     valuePaise: number | null,
     locationId: string | null,
@@ -262,6 +265,7 @@ export async function prepareShipments(
           {
             id: view.id,
             position: view.position,
+            status: view.status === 'on_hold' ? 'on_hold' : 'open',
             locationName: view.locationName,
             pickupLocationId: from.locationId,
           },
@@ -351,43 +355,6 @@ export async function prepareShipments(
     orders: drafts,
     insureByDefault: settings.policy.insureByDefault,
   }
-}
-
-export type QuoteRequest = {
-  orderId: string
-  fulfillmentOrderId?: string | null | undefined
-  /** As picked in step 1: a location id, null for Settings › Shipping, omitted for automatic. */
-  pickupLocationId?: string | null | undefined
-  weightGrams?: number | undefined
-  dimensionsCm?: DimensionsCm | undefined
-  paymentMode?: 'cod' | 'prepaid' | undefined
-  declaredValuePaise?: number | undefined
-}
-
-export type QuoteResult = {
-  orderId: string
-  fulfillmentOrderId: string | null
-  /** The weight couriers bill: the heavier of actual and volumetric. */
-  chargedWeightGrams: number
-  originPincode: string
-  options: CourierRateRow[]
-  /**
-   * Delivery options app: the option and route the shopper paid for. Its row is marked
-   * `chosenAtCheckout`; when it cannot be booked, `problem` says why and `fallbackKey` names
-   * the next route that still fits (product rules, insurance, COD, speed). Null otherwise.
-   */
-  checkout: {
-    optionName: string
-    carrier: string
-    serviceLabel: string
-    providerId: string
-    insured: boolean
-    /** What the shopper paid for shipping. */
-    chargedPaise: number
-    chosenKey: string | null
-    problem: string | null
-    fallbackKey: string | null
-  } | null
 }
 
 /**

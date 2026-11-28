@@ -212,22 +212,43 @@ export const OWN_WEIGHT = 'own'
 
 export type BulkSkip = {
   order: DraftOrder
-  reason: NonNullable<DraftOrder['blocked']> | 'several_parcels'
+  reason: NonNullable<DraftOrder['blocked']> | BulkParcelSkip
 }
 
-/** Which ticked orders a bulk booking can take: one open parcel and nothing blocking. An order
- *  that ships in several parcels is booked parcel by parcel from its own page. */
+/** Why an order with several parcels stays out of a bulk booking: more than one is ready to go,
+ *  or every one waits for pre-order stock. Either way it books from its own page. */
+export type BulkParcelSkip = 'several_parcels' | 'all_on_hold'
+
+/** The parcel a bulk booking takes for an order: its only parcel, or its one ready (open)
+ *  parcel when the others are pre-orders on hold, which stay untouched; `held` counts those. */
+export function bulkParcel(
+  order: DraftOrder,
+): { parcel: DraftParcel; held: number } | { parcel: null; reason: BulkParcelSkip } {
+  const [first] = order.parcels
+  if (order.parcels.length === 1 && first) return { parcel: first, held: 0 }
+  const ready = order.parcels.filter((p) => p.status !== 'on_hold')
+  const [only] = ready
+  if (ready.length === 1 && only) return { parcel: only, held: order.parcels.length - 1 }
+  return { parcel: null, reason: ready.length === 0 ? 'all_on_hold' : 'several_parcels' }
+}
+
+/** Which ticked orders a bulk booking can take: one ready parcel and nothing blocking. An order
+ *  with several ready parcels is booked parcel by parcel from its own page. */
 export function bulkSplit(orders: DraftOrder[]): {
-  ready: Array<{ order: DraftOrder; parcel: DraftParcel }>
+  ready: Array<{ order: DraftOrder; parcel: DraftParcel; held: number }>
   skipped: BulkSkip[]
 } {
-  const ready: Array<{ order: DraftOrder; parcel: DraftParcel }> = []
+  const ready: Array<{ order: DraftOrder; parcel: DraftParcel; held: number }> = []
   const skipped: BulkSkip[] = []
   for (const order of orders) {
-    const [parcel] = order.parcels
-    if (order.blocked) skipped.push({ order, reason: order.blocked })
-    else if (order.parcels.length > 1) skipped.push({ order, reason: 'several_parcels' })
-    else if (parcel) ready.push({ order, parcel })
+    if (order.blocked) {
+      skipped.push({ order, reason: order.blocked })
+      continue
+    }
+    if (order.parcels.length === 0) continue
+    const picked = bulkParcel(order)
+    if (picked.parcel) ready.push({ order, parcel: picked.parcel, held: picked.held })
+    else skipped.push({ order, reason: picked.reason })
   }
   return { ready, skipped }
 }

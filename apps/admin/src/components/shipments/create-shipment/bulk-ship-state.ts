@@ -3,6 +3,7 @@ import {
   type BulkMode,
   type BulkSkip,
   bulkOrders,
+  bulkParcel,
   type Dimensions,
   type DraftOrder,
   type DraftParcel,
@@ -62,6 +63,8 @@ export type BulkLine = {
   parcel: DraftParcel | null
   /** The parcel with every unit still to send, for the row editor's item list. */
   whole: DraftParcel | null
+  /** Pre-order parcels on hold beside the one that ships; bulk ship leaves them untouched. */
+  held: number
   paymentMode: 'cod' | 'prepaid'
   insured: boolean
   /** The couriers' answer; null while asking (or not asked: a problem found before). */
@@ -175,11 +178,23 @@ export function bulkLines(input: {
   const { draft, quotes, asking, edits, rule, providerId, insuredAll } = input
   return draft.orders.map((order): BulkLine => {
     const edit = edits[order.orderId]
-    const whole = order.parcels.length === 1 ? (order.parcels[0] ?? null) : null
+    const picked = bulkParcel(order)
+    const whole = picked.parcel
+    const held = picked.parcel ? picked.held : 0
     const parcel = whole && shippingParcel(whole, edit)
     const paymentMode = edit?.paymentMode ?? order.paymentMode
     const insured = orderInsured(order, edit, insuredAll)
-    const base = { order, parcel, whole, paymentMode, insured, quote: null, rows: [], pick: null }
+    const base = {
+      order,
+      parcel,
+      whole,
+      held,
+      paymentMode,
+      insured,
+      quote: null,
+      rows: [],
+      pick: null,
+    }
     const problemLine = (problem: BulkProblem): BulkLine => ({
       ...base,
       byHand: false,
@@ -187,7 +202,10 @@ export function bulkLines(input: {
       problem,
     })
     if (order.blocked) return problemLine({ kind: 'blocked', reason: order.blocked })
-    if (!parcel) return problemLine({ kind: 'blocked', reason: 'several_parcels' })
+    if (!parcel) {
+      const reason = picked.parcel ? 'several_parcels' : picked.reason
+      return problemLine({ kind: 'blocked', reason })
+    }
     const missing = missingPackage(parcel, edit)
     if (missing) return problemLine({ kind: 'needs_package', box: missing.box })
     const quote = quotes[order.orderId] ?? null

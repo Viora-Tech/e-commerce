@@ -46,6 +46,8 @@ export const bulkShipContent = {
   noBox: 'No box chosen',
   weightMissing: 'Weight missing',
   shipsPart: (n: number, total: number) => `Ships ${n} of ${total} items`,
+  /** An order with a ready parcel and pre-order parcels on hold: only the ready one books. */
+  readyParcelOnly: 'Ships the ready parcel; pre-order items stay on hold',
   prepaid: 'Prepaid',
   cod: 'COD',
   rateOnBooking: 'Rate on booking',

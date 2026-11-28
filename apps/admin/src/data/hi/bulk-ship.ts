@@ -46,6 +46,7 @@ export default [
     noBox: 'कोई बॉक्स नहीं चुना',
     weightMissing: 'वज़न नहीं है',
     shipsPart: (n, total) => `${total} में से ${n} आइटम जा रहे हैं`,
+    readyParcelOnly: 'तैयार पार्सल जाएगा; प्री-ऑर्डर वाले सामान रुके रहेंगे',
     prepaid: 'प्रीपेड',
     cod: 'COD',
     rateOnBooking: 'कीमत बुकिंग पर',
