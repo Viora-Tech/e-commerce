@@ -4,6 +4,8 @@
  * WHY:   One job for the Invoices list's bulk Email and the order's "Email invoice to customer"
  *        (`gstInvoices.emailInvoice`), so both send the same email and both are on the timeline,
  *        like "Send order link".
+ *        With `testTo` (the invoice page's "Send a test copy to me") the same email goes ONLY to
+ *        that staff address, labelled a test copy, and nothing is noted on the order.
  * WHERE: `jobs.email` on the manifest (plugin.ts); queued by the API's gst-invoices routers.
  */
 import { order, type StoreTx } from '@commerce/db'
@@ -22,7 +24,24 @@ const EmailJob = z.object({
   ids: z.array(z.uuid()).max(500),
   /** Who asked (their email), for the timeline note; absent on older queued jobs. */
   author: z.string().max(320).nullish(),
+  /** A staff member's own address: send them a test copy instead of emailing the buyer. */
+  testTo: z.email().max(320).nullish(),
 })
+
+type Message = Parameters<AppHookContext['notify']>[0]
+
+/** The buyer's email, or the staff member's test copy (never the buyer then). */
+async function send(ctx: AppHookContext, message: Message, testTo: string | null | undefined) {
+  if (!testTo) return ctx.notify(message)
+  // Never fall back to `notify`: that would email the buyer.
+  if (!ctx.notifyTestCopy) return { sent: 0, errors: ['test copies are not available here'] }
+  return ctx.notifyTestCopy({ ...message, to: testTo })
+}
+
+/** "test copy of tax invoice INV/26-27/0042": the subject reads "your test copy of ...". */
+export function testCopyLabel(label: string): string {
+  return `test copy of ${label}`
+}
 
 const DOCUMENT_LABELS = {
   tax_invoice: 'tax invoice',
@@ -70,10 +89,11 @@ export async function emailDocuments(ctx: AppHookContext, data: unknown): Promis
     let ok = false
     let error = ''
     try {
-      const r = await ctx.notify({
+      const label = `${DOCUMENT_LABELS[row.kind]}${row.number ? ` ${row.number}` : ''}`
+      const message: Message = {
         orderId: row.orderId,
         template: 'document_copy',
-        documentLabel: `${DOCUMENT_LABELS[row.kind]}${row.number ? ` ${row.number}` : ''}`,
+        documentLabel: job.testTo ? testCopyLabel(label) : label,
         document: {
           number: row.number ?? undefined,
           gstin: doc.seller.gstin || undefined,
@@ -86,7 +106,8 @@ export async function emailDocuments(ctx: AppHookContext, data: unknown): Promis
             content: await pdfBytes(ctx, row.id),
           },
         ],
-      })
+      }
+      const r = await send(ctx, message, job.testTo)
       ok = r.sent > 0
       error = r.errors[0] ?? (ok ? '' : 'no email address on the order or no email channel')
     } catch (err) {
@@ -106,7 +127,8 @@ export async function emailDocuments(ctx: AppHookContext, data: unknown): Promis
               },
         )
         .where(eq(invoiceBatch.id, job.batchId))
-      if (ok) {
+      // A test copy never reached the buyer, so the order's timeline says nothing.
+      if (ok && !job.testTo) {
         await noteOnOrder(
           tx,
           ctx.storeId,

@@ -14,6 +14,13 @@ export const gstInvoiceActionsContent = {
     more: 'More actions',
     edit: 'Edit invoice',
     editUntil: (due: string) => `Until this month's GSTR-1 is filed (due ${due})`,
+    /** ⋯ menu: the same invoice email, only to the signed-in member (owner, 29 Nov 2026). */
+    testCopy: 'Send a test copy to me',
+    testCopyNote: 'Only to your email, never the buyer',
+    testSending: 'Sending a test copy',
+    testSent: (email: string) => `Test copy sent to ${email}`,
+    testQueued: (email: string) => `Test copy is on its way to ${email}`,
+    testFailed: 'Could not send the test copy',
   },
   bulk: {
     more: 'More actions',

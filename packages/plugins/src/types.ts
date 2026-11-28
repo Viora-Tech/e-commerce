@@ -103,6 +103,16 @@ export type AppHookContext = {
     links?: OrderLink[] | undefined
   }): Promise<{ sent: number; errors: string[] }>
   /**
+   * The same order email sent ONLY to `to` (a staff member's own address, for "Send a test copy
+   * to me"): never to the buyer, and nothing is recorded on the order. Absent where no channel
+   * is wired (tests, scripts); a job that needs it must fail rather than fall back to `notify`.
+   */
+  notifyTestCopy?:
+    | ((
+        input: Parameters<AppHookContext['notify']>[0] & { to: string },
+      ) => Promise<{ sent: number; errors: string[] }>)
+    | undefined
+  /**
    * Queue an image the app stored as `processing` for the upload-time media
    * pipeline (EXIF/GPS strip, AVIF/WebP variants, ThumbHash), the same job a
    * direct upload gets. Idempotent per media id. Throws when the queue is

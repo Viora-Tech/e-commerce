@@ -13,7 +13,7 @@ import { resetDb } from '@commerce/db/test'
 import type { AppHookContext } from '@commerce/plugins'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { emailDocuments, emailedNote, invoicesToEmail } from '../src/email-documents'
+import { emailDocuments, emailedNote, invoicesToEmail, testCopyLabel } from '../src/email-documents'
 import { gstOrderStates, invoiceStates } from '../src/order-states'
 import { enqueueOrder, issueDrafts } from '../src/queue'
 import { recordExternalInvoice } from '../src/record-external'
@@ -237,5 +237,58 @@ describe('Email invoice to customer', () => {
       emailedNote('tax_invoice', rows[0]?.number ?? null),
       'owner@example.com',
     ])
+  })
+
+  it('a test copy goes only to the staff address, is labelled so and is not noted', async () => {
+    const { storeId: sid, orderId } = await seed(1)
+    await issue(sid, await queue(sid, orderId))
+    const rows = await inStore(sid, (tx) => invoicesToEmail(tx, orderId))
+    const [batch] = await owner.insert(invoiceBatch).values({ storeId: sid, total: 1 }).returning()
+    const files = new Map<string, Uint8Array>()
+    const notify = vi.fn(async () => ({ sent: 1, errors: [] as string[] }))
+    const notifyTestCopy = vi.fn(async () => ({ sent: 1, errors: [] as string[] }))
+    const base = {
+      storeId: sid,
+      inStore: <T>(fn: Parameters<typeof withStore<T>>[2]) => inStore(sid, fn),
+      storage: async () => ({
+        put: async (f: { key: string; body: Uint8Array }) => {
+          files.set(f.key, f.body)
+        },
+        get: async (key: string) => files.get(key) ?? null,
+      }),
+      notify,
+      log: () => undefined,
+    }
+    const job = { batchId: batch?.id, ids: rows.map((r) => r.id), testTo: 'staff@example.com' }
+    await emailDocuments({ ...base, notifyTestCopy } as unknown as AppHookContext, job)
+    // Never the buyer's email: `notify` (which sends to the order's address) is not called.
+    expect(notify).not.toHaveBeenCalled()
+    expect(notifyTestCopy).toHaveBeenCalledTimes(1)
+    expect(notifyTestCopy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orderId,
+        to: 'staff@example.com',
+        template: 'document_copy',
+        documentLabel: testCopyLabel(`tax invoice ${rows[0]?.number}`),
+      }),
+    )
+    const [done] = await owner
+      .select()
+      .from(invoiceBatch)
+      .where(eq(invoiceBatch.id, batch?.id as string))
+    expect(done).toMatchObject({ sent: 1, failed: 0 })
+    const notes = await owner.select().from(orderNote).where(eq(orderNote.orderId, orderId))
+    expect(notes.map((n) => n.body)).not.toContain(
+      emailedNote('tax_invoice', rows[0]?.number ?? null),
+    )
+
+    // Where no test-copy sender is wired, it fails; it never falls back to the buyer.
+    await emailDocuments(base as unknown as AppHookContext, job)
+    expect(notify).not.toHaveBeenCalled()
+    const [after] = await owner
+      .select()
+      .from(invoiceBatch)
+      .where(eq(invoiceBatch.id, batch?.id as string))
+    expect(after).toMatchObject({ sent: 1, failed: 1 })
   })
 })
