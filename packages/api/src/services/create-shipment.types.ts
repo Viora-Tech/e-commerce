@@ -1,5 +1,5 @@
 /** SOURCE OF TRUTH: Create shipment draft shapes — WHAT: the types `prepareShipments` returns (orders, parcels, pickup places, boxes) / WHY: kept apart from the service so it stays under its size cap; `create-shipment.service.ts` re-exports them. */
-import type { BoxPreset, LineAvailability } from '@commerce/core'
+import type { BoxPreset, CourierRateRow, LineAvailability } from '@commerce/core'
 import type { DeliveryChoice } from './shipment-choices'
 
 export type DimensionsCm = { length: number; width: number; height: number }
@@ -22,6 +22,9 @@ export type DraftParcel = {
   /** The fulfilment order; null when the order ships whole (older orders without parcels). */
   id: string | null
   position: number
+  /** `on_hold`: a pre-order parcel waiting for stock (bulk ship books the ready one beside it
+   *  and leaves this untouched). Absent reads as `open`. */
+  status?: 'open' | 'on_hold'
   locationName: string | null
   /** The units still to send, per order line. */
   lines: Array<{
@@ -83,4 +86,41 @@ export type ShipmentDraft = {
   orders: DraftOrder[]
   /** Settings › Shipping: shipping insurance starts switched on in Create shipment. */
   insureByDefault: boolean
+}
+
+export type QuoteRequest = {
+  orderId: string
+  fulfillmentOrderId?: string | null | undefined
+  /** As picked in step 1: a location id, null for Settings › Shipping, omitted for automatic. */
+  pickupLocationId?: string | null | undefined
+  weightGrams?: number | undefined
+  dimensionsCm?: DimensionsCm | undefined
+  paymentMode?: 'cod' | 'prepaid' | undefined
+  declaredValuePaise?: number | undefined
+}
+
+export type QuoteResult = {
+  orderId: string
+  fulfillmentOrderId: string | null
+  /** The weight couriers bill: the heavier of actual and volumetric. */
+  chargedWeightGrams: number
+  originPincode: string
+  options: CourierRateRow[]
+  /**
+   * Delivery options app: the option and route the shopper paid for. Its row is marked
+   * `chosenAtCheckout`; when it cannot be booked, `problem` says why and `fallbackKey` names
+   * the next route that still fits (product rules, insurance, COD, speed). Null otherwise.
+   */
+  checkout: {
+    optionName: string
+    carrier: string
+    serviceLabel: string
+    providerId: string
+    insured: boolean
+    /** What the shopper paid for shipping. */
+    chargedPaise: number
+    chosenKey: string | null
+    problem: string | null
+    fallbackKey: string | null
+  } | null
 }
