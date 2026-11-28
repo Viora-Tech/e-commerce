@@ -35,8 +35,34 @@ export const NO_WAREHOUSE = /ClientWarehouse matching query does not exist/i
  * read and anything else is a clear error rather than a guess.
  */
 type PackingSlipResponse = {
-  packages?: Array<{ wbn?: string; pdf_download_link?: string; pdf_encoding?: string }>
+  packages?: Array<{
+    wbn?: string
+    pdf_download_link?: string
+    pdf_encoding?: string
+    remarks?: unknown
+    error?: unknown
+  }>
   packages_found?: number
+  /** A refusal ("rmk": "Waybill does not belong to this client"), when Delhivery gives one. */
+  rmk?: unknown
+  error?: unknown
+  message?: unknown
+  detail?: unknown
+  remarks?: unknown
+}
+
+/**
+ * Delhivery's own words on a packing slip that carries no PDF: `rmk`, `error`, `message`,
+ * `detail`, `remarks`, then the package's error and remarks. Empty when it said nothing, which
+ * is how it answers a label not made yet.
+ */
+export function packingSlipRefusal(slip: PackingSlipResponse, waybill: string): string {
+  const pkg = slip.packages?.find((p) => p.wbn === waybill) ?? slip.packages?.[0]
+  const words = [slip.rmk, slip.error, slip.message, slip.detail, slip.remarks]
+    .concat(pkg ? [pkg.error, pkg.remarks] : [])
+    .map(wordsOf)
+    .filter(Boolean)
+  return [...new Set(words)].join(' | ').slice(0, 200)
 }
 
 type PickupResponse = {
@@ -145,6 +171,16 @@ export async function fetchDelhiveryLabel(
   if (pkg?.pdf_encoding) {
     const body = Uint8Array.from(Buffer.from(pkg.pdf_encoding, 'base64'))
     if (isPdf(body)) return { contentType: 'application/pdf', body }
+  }
+  // Delhivery said why (a waybill of another account, a cancelled one): its words, not "yet".
+  const said = packingSlipRefusal(slip, waybill)
+  if (said) {
+    throw new CourierError(
+      'rejected',
+      wire.id,
+      `Delhivery did not hand over the label for ${waybill}: ${said}`,
+      { reason: said },
+    )
   }
   throw new CourierError(
     'bad_response',

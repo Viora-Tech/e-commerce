@@ -584,7 +584,7 @@ export async function shipmentLabelFile(
       if (bytes) return bytes
     }
     // "Delhivery has no label for #2503 yet": the order number staff know, not the waybill.
-    if (error instanceof CourierError && error.detail?.code === 'label_not_ready') {
+    if (error instanceof CourierError && error.message.includes(row.waybill)) {
       const [o] = await tx
         .select({ number: order.number })
         .from(order)
@@ -595,7 +595,7 @@ export async function shipmentLabelFile(
             error.kind,
             error.provider,
             error.message.replaceAll(row.waybill, `#${o.number}`),
-            { detail: error.detail, status: error.status },
+            { detail: error.detail, status: error.status, reason: error.reason },
           ),
         )
       }
