@@ -30,22 +30,15 @@
  * environment: each store ships on its own account.
  */
 
-import { logger } from '@commerce/observability/logging'
 import {
-  COURIER_TIMEOUT_MS,
   CourierError,
   type CreateShipmentInput,
   type CreateShipmentResult,
   type CredentialCheck,
-  courierBaseUrlProblem,
   courierFetch,
   courierJson,
-  courierTimeToIso,
-  isValidPincode,
   type NdrActionInput,
   type NdrActionResult,
-  type ProviderField,
-  type RateCharge,
   type RateOption,
   type RateQuery,
   type RateQuote,
@@ -54,17 +47,21 @@ import {
   type SchedulePickupResult,
   type Serviceability,
   type ServiceabilityQuery,
-  type ShipmentStatus,
   type ShippingLabelDocument,
   type ShippingProvider,
-  type ShippingProviderFactory,
   type Tracking,
-  type TrackingEvent,
-  timingSafeEqualString,
   type WebhookNotice,
   type WebhookRequest,
 } from '@commerce/shipping'
-import { DELHIVERY_BASE_URL, DELHIVERY_CAPABILITIES, DELHIVERY_STAGING_URL } from './client'
+import {
+  type CreateResponse,
+  delhiveryBookedWaybill,
+  delhiveryRefusal,
+  delhiveryReturnPayload,
+  delhiveryShipmentPayload,
+  type WaybillResponse,
+} from './booking'
+import { DELHIVERY_BASE_URL } from './client'
 import {
   cancelDelhivery,
   type DelhiveryWire,
@@ -72,6 +69,16 @@ import {
   NO_WAREHOUSE,
   requestDelhiveryPickup,
 } from './label-pickup'
+import {
+  delhiveryEmbargoed,
+  delhiveryTransitDays,
+  isYes,
+  MODES,
+  quoteDelhiveryMode,
+  type ServiceabilityResponse,
+} from './rates'
+import { DELHIVERY_TRACK_BATCH, delhiveryTracking, type TrackResponse } from './tracking'
+import { parseDelhiveryWebhook } from './webhook'
 
 export type DelhiveryConfig = {
   apiToken: string
@@ -103,235 +110,8 @@ export type DelhiveryConfig = {
   fetchImpl?: typeof fetch | undefined
 }
 
-/** One delivery centre on a PIN code; `e` is when it stopped serving it (blank: current). */
-type DeliveryCentre = { code?: string; cn?: string; s?: string; e?: string }
-
-type PostalCode = {
-  pin?: number
-  /** "Y" / "N" - cash on delivery. */
-  cod?: string
-  /** "Y" / "N" - prepaid accepted. */
-  pre_paid?: string
-  /** "Embargo" when Delhivery has stopped taking parcels there (cod and pre_paid still "Y"). */
-  remarks?: string
-  center?: DeliveryCentre[]
-}
-
-/**
- * True when Delhivery lists the PIN code but is not taking parcels there: its remarks say
- * "Embargo", or the current delivery centre is "NSZ" (no service zone) or has no centre code.
- * Those answers still say cod "Y" and pre_paid "Y", so reading only the flags offered Delhivery
- * for PIN 682301 and it refused the booking twice (order #2503, 27 Nov 2026).
- */
-export function delhiveryEmbargoed(entry: PostalCode): boolean {
-  if (typeof entry.remarks === 'string' && /embargo/i.test(entry.remarks)) return true
-  const centres = Array.isArray(entry.center) ? entry.center : []
-  if (!centres.length) return false
-  const open = centres.filter((c) => !(typeof c.e === 'string' && c.e.trim()))
-  const current = open.length ? open : centres.slice(-1)
-  return current.some(
-    (c) =>
-      (typeof c.cn === 'string' && c.cn.trim().toUpperCase() === 'NSZ') ||
-      !(typeof c.code === 'string' && c.code.trim()),
-  )
-}
-
-type ServiceabilityResponse = { delivery_codes?: Array<{ postal_code?: PostalCode }> }
-
-type TatResponse = { success?: boolean; data?: { tat?: number } }
-
-/**
- * Invoice charges: an array with one row; `total_amount` is rupees including tax. The
- * itemised `charge_*` fields, `gross_amount`, `tax_data` and `charged_weight` are read when
- * present and skipped when not: Delhivery does not publish this response's schema.
- */
-type ChargesRow = {
-  total_amount?: number | string
-  gross_amount?: number | string
-  charged_weight?: number | string
-  tax_data?: Record<string, unknown>
-  [charge: `charge_${string}`]: number | string | undefined
-}
-type ChargesResponse = ChargesRow[] | ChargesRow
-
-/** Delhivery's charge codes we can name; anything else priced is summed as "other". */
-const CHARGE_KINDS: Record<string, RateCharge['kind']> = {
-  charge_DL: 'freight',
-  charge_COD: 'cod',
-  charge_FSC: 'fuel',
-  charge_RTO: 'rto',
-  charge_INS: 'insurance',
-}
-
-const MODES = [
-  { id: 'S', label: 'Surface' },
-  { id: 'E', label: 'Express' },
-] as const
-
-const toPaise = (v: unknown) => {
-  const n = Number(v)
-  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : 0
-}
-
-/** The itemised lines of one charges row, in a fixed order, priced lines only. */
-function delhiveryCharges(row: ChargesRow): RateCharge[] {
-  const byKind = new Map<RateCharge['kind'], number>()
-  for (const [key, value] of Object.entries(row)) {
-    if (!key.startsWith('charge_')) continue
-    const paise = toPaise(value)
-    if (!paise) continue
-    const kind = CHARGE_KINDS[key] ?? 'other'
-    byKind.set(kind, (byKind.get(kind) ?? 0) + paise)
-  }
-  const tax = row.tax_data
-    ? Object.values(row.tax_data).reduce<number>((sum, v) => sum + toPaise(v), 0)
-    : toPaise(row.total_amount) - toPaise(row.gross_amount)
-  if (tax > 0 && byKind.size > 0) byKind.set('gst', tax)
-  const order: RateCharge['kind'][] = ['freight', 'fuel', 'cod', 'insurance', 'rto', 'other', 'gst']
-  return order.flatMap((kind) => {
-    const pricePaise = byKind.get(kind)
-    return pricePaise ? [{ kind, pricePaise }] : []
-  })
-}
-
-type WaybillResponse = string | { waybill?: string; response?: string }
-
-type CreateResponse = {
-  success?: boolean
-  rmk?: string
-  error?: string | boolean
-  packages?: Array<{
-    waybill?: string
-    status?: string
-    error?: string | boolean
-    remarks?: string[] | string
-  }>
-}
-
-/**
- * The waybill Delhivery booked, or null when it refused. A package counts only with
- * `status: "Success"` and its own waybill: a "Fail" (an embargoed PIN) comes back with a blank
- * waybill, and reading anything else as booked saved a "Label created" shipment on a waybill
- * Delhivery never used (order #2503, twice). The waybill reserved before the call is never used
- * in its place.
- */
-export function delhiveryBookedWaybill(result: CreateResponse): string | null {
-  const packages = Array.isArray(result.packages) ? result.packages : []
-  const own = packages[0]?.waybill
-  if (result.success === false || typeof own !== 'string') return null
-  const booked = packages.every(
-    (p) =>
-      typeof p.status === 'string' &&
-      p.status.trim().toLowerCase() === 'success' &&
-      typeof p.waybill === 'string' &&
-      p.waybill.trim() !== '',
-  )
-  return booked ? own.trim() : null
-}
-
-/** Delhivery's own words for a refused booking: each package's error and remarks, then `rmk`. */
-function delhiveryRefusal(result: CreateResponse): string {
-  const packages = Array.isArray(result.packages) ? result.packages : []
-  const words = [
-    ...packages.flatMap((p) => [
-      p.error,
-      ...(Array.isArray(p.remarks) ? p.remarks : [p.remarks]),
-      p.status && p.status.trim().toLowerCase() !== 'success' && !p.error && !p.remarks
-        ? `status ${p.status}`
-        : undefined,
-    ]),
-    result.rmk,
-    result.error,
-  ]
-    // `error` is sometimes the boolean `true`; only text explains anything.
-    .filter((d): d is string => typeof d === 'string' && d.trim() !== '')
-    .map((d) => d.trim())
-  const detail = [...new Set(words)].join(' | ')
-  if (detail) return detail
-  return packages.length === 0 ? 'no package in the answer' : 'no waybill in the answer'
-}
-
-/** Waybills per tracking call: Delhivery's documented maximum for `?waybill=a,b,c`. */
-export const DELHIVERY_TRACK_BATCH = 50
-
-type TrackShipment = {
-  Shipment?: {
-    AWB?: string
-    Status?: {
-      Status?: string
-      StatusType?: string
-      StatusDateTime?: string
-      Instructions?: string
-    }
-    Scans?: Array<{
-      ScanDetail?: {
-        Scan?: string
-        ScanType?: string
-        ScanDateTime?: string
-        ScannedLocation?: string
-        Instructions?: string
-      }
-    }>
-    ExpectedDeliveryDate?: string
-  }
-}
-
-type TrackResponse = { ShipmentData?: TrackShipment[] }
-
 /** Shape returned by /api/p/update, per the "Asynchronous NDR Package Action API" reference doc. */
 type NdrUpdateResponse = { upl?: string; UploadWbns?: string; success?: boolean; error?: string }
-
-const isYes = (value: string | undefined): boolean =>
-  typeof value === 'string' && value.trim().toUpperCase() === 'Y'
-
-/**
- * Delhivery's scan vocabulary, reduced to ours. StatusType is the reliable
- * field: UD (undelivered = in flight), DL (delivered), RT (return), CN
- * (cancelled), PP (pending pickup), LT (lost). The free-text Status refines "in flight"
- * into picked up / out for delivery.
- */
-export function mapDelhiveryStatus(
-  statusType: string | undefined,
-  status: string | undefined,
-): ShipmentStatus {
-  const type = (statusType ?? '').toUpperCase()
-  const text = (status ?? '').toLowerCase()
-  // Lost in transit: Delhivery's LT type, or a scan that says so ("LOST", "Shipment lost").
-  if (type === 'LT' || /\blost\b/.test(text)) return 'lost'
-  if (type === 'DL' || text.includes('delivered')) return 'delivered'
-  if (type === 'RT' || text.startsWith('rto') || text.includes('returned')) return 'rto'
-  if (type === 'CN' || text.includes('cancel')) return 'cancelled'
-  if (text.includes('dispatched') || text.includes('out for delivery')) return 'out_for_delivery'
-  if (type === 'PP' || text.includes('manifested') || text === 'not picked') return 'created'
-  if (text.includes('picked') || text.includes('pickup')) return 'picked_up'
-  if (type === 'UD') return 'in_transit'
-  return 'in_transit'
-}
-
-/** One shipment of a tracking answer in our terms. Scan times are India time (IST, +05:30). */
-function delhiveryTracking(
-  waybill: string,
-  shipment: NonNullable<TrackShipment['Shipment']>,
-): Tracking {
-  const events: TrackingEvent[] = (shipment.Scans ?? [])
-    .map((s) => s.ScanDetail)
-    .filter((d): d is NonNullable<typeof d> => Boolean(d))
-    .map((d) => ({
-      // Delhivery writes India time without an offset; read as UTC it landed 5 h 30 min late.
-      at: courierTimeToIso(d.ScanDateTime) ?? new Date(0).toISOString(),
-      status: mapDelhiveryStatus(d.ScanType, d.Scan),
-      description: d.Instructions || d.Scan || '',
-      location: d.ScannedLocation,
-    }))
-    .sort((a, b) => a.at.localeCompare(b.at))
-  return {
-    waybill,
-    status: mapDelhiveryStatus(shipment.Status?.StatusType, shipment.Status?.Status),
-    events,
-    trackingUrl: `https://www.delhivery.com/track/package/${encodeURIComponent(waybill)}`,
-    expectedDate: shipment.ExpectedDeliveryDate?.slice(0, 10),
-  }
-}
 
 export class DelhiveryProvider implements ShippingProvider {
   readonly id = 'delhivery'
@@ -392,45 +172,6 @@ export class DelhiveryProvider implements ShippingProvider {
     return courierJson<T>(this.id, res)
   }
 
-  /**
-   * Expected transit days, or null when Delhivery will not say. Never throws:
-   * a thrown error here would turn a perfectly good serviceability answer
-   * into "could not check right now".
-   */
-  private async transitDays(
-    origin: string,
-    destination: string,
-    mode: 'S' | 'E' = this.config.mode ?? 'S',
-  ): Promise<number | null> {
-    const q = new URLSearchParams({
-      origin_pin: origin,
-      destination_pin: destination,
-      /* pdt=B2C is fixed. B2B quotes faster - Sonipat to Kochi is 5 days rather
-         than 11 - but it is business freight with different pricing and terms,
-         and putting those numbers on a consumer product page is a promise the
-         shipment cannot keep. mot is the merchant's choice: surface and
-         express differ by five days to Kochi. */
-      mot: mode,
-      pdt: 'B2C',
-    })
-    try {
-      const res = await this.fetchImpl(`${this.baseUrl}/api/dc/expected_tat?${q}`, {
-        headers: this.headers(),
-        signal: AbortSignal.timeout(COURIER_TIMEOUT_MS),
-      })
-      if (!res.ok) return null
-      const body = (await res.json()) as TatResponse
-      const tat = body?.data?.tat
-      /* Positive integers only. A zero would claim same-day delivery across
-         the country, and a negative or fractional value is a shape change we
-         should decline rather than round. */
-      if (typeof tat !== 'number' || !Number.isFinite(tat) || tat < 1) return null
-      return Math.ceil(tat)
-    } catch {
-      return null
-    }
-  }
-
   async checkServiceability(query: ServiceabilityQuery): Promise<Serviceability> {
     const data = await this.getJson<ServiceabilityResponse>(
       `/c/api/pin-codes/json/?filter_codes=${encodeURIComponent(query.destinationPincode)}`,
@@ -467,7 +208,12 @@ export class DelhiveryProvider implements ShippingProvider {
 
     /* Only asked once the parcel is known to be deliverable. A transit time
        for a PIN code Delhivery does not serve is a round trip nobody reads. */
-    const tat = await this.transitDays(query.originPincode, query.destinationPincode)
+    const tat = await delhiveryTransitDays(
+      this.wire(),
+      query.originPincode,
+      query.destinationPincode,
+      this.config.mode ?? 'S',
+    )
 
     return {
       provider: this.id,
@@ -488,7 +234,7 @@ export class DelhiveryProvider implements ShippingProvider {
    * gives no usable number; the rate table then shows the courier without a price.
    */
   async quoteRate(query: RateQuery): Promise<RateQuote | null> {
-    const option = await this.quoteMode(query, this.config.mode ?? 'S')
+    const option = await quoteDelhiveryMode(this.wire(), query, this.config.mode ?? 'S')
     if (!option) return null
     const { pricePaise, minTransitDays, maxTransitDays } = option
     return { pricePaise, minTransitDays, maxTransitDays }
@@ -497,42 +243,12 @@ export class DelhiveryProvider implements ShippingProvider {
   /** Surface and Express side by side, each with what Delhivery itemised. A mode Delhivery
    *  will not price on this route is left out; both failing throws, like `quoteRate`. */
   async quoteOptions(query: RateQuery): Promise<RateOption[]> {
-    const quoted = await Promise.allSettled(MODES.map((m) => this.quoteMode(query, m.id)))
+    const quoted = await Promise.allSettled(
+      MODES.map((m) => quoteDelhiveryMode(this.wire(), query, m.id)),
+    )
     if (quoted.every((r) => r.status === 'rejected'))
       throw (quoted[0] as PromiseRejectedResult).reason
     return quoted.flatMap((r) => (r.status === 'fulfilled' && r.value ? [r.value] : []))
-  }
-
-  private async quoteMode(query: RateQuery, mode: 'S' | 'E'): Promise<RateOption | null> {
-    const cod = query.paymentMode === 'cod'
-    const q = new URLSearchParams({
-      md: mode,
-      ss: 'Delivered',
-      o_pin: query.originPincode,
-      d_pin: query.destinationPincode,
-      cgm: String(Math.max(1, Math.round(query.weightGrams))),
-      pt: cod ? 'COD' : 'Pre-paid',
-      cod: cod ? (query.declaredValuePaise / 100).toFixed(2) : '0',
-    })
-    const [data, days] = await Promise.all([
-      this.getJson<ChargesResponse>(`/api/kinko/v1/invoice/charges/.json?${q}`),
-      this.transitDays(query.originPincode, query.destinationPincode, mode),
-    ])
-    const row = Array.isArray(data) ? data[0] : data
-    const pricePaise = toPaise(row?.total_amount)
-    if (!row || !pricePaise) return null
-    const weight = Number(row.charged_weight)
-    return {
-      serviceId: mode,
-      serviceLabel: MODES.find((m) => m.id === mode)?.label ?? mode,
-      carrier: null,
-      pricePaise,
-      minTransitDays: days,
-      maxTransitDays: days,
-      codAvailable: null,
-      charges: delhiveryCharges(row),
-      chargeableWeightGrams: Number.isFinite(weight) && weight > 0 ? Math.round(weight) : null,
-    }
   }
 
   async reserveWaybill(): Promise<string> {
@@ -542,59 +258,9 @@ export class DelhiveryProvider implements ShippingProvider {
     return waybill
   }
 
-  /** The exact JSON Delhivery's create endpoint wants, built from our neutral input. */
+  /** The exact JSON Delhivery's create endpoint wants (booking.ts). */
   buildShipmentPayload(input: CreateShipmentInput, waybill: string) {
-    const rupees = (paise: number) => (paise / 100).toFixed(2)
-    const address = (a: CreateShipmentInput['to']) => [a.line1, a.line2].filter(Boolean).join(', ')
-    return {
-      shipments: [
-        {
-          name: input.to.name,
-          add: address(input.to),
-          pin: input.to.pincode,
-          city: input.to.city,
-          state: input.to.state,
-          country: input.to.country || 'IN',
-          phone: input.to.phone,
-          order: String(input.orderNumber),
-          payment_mode: input.paymentMode === 'cod' ? 'COD' : 'Prepaid',
-          // The mode picked in the rate table; absent, the account's default applies.
-          ...(input.serviceId === 'S' || input.serviceId === 'E'
-            ? { shipping_mode: input.serviceId === 'E' ? 'Express' : 'Surface' }
-            : {}),
-          cod_amount: input.paymentMode === 'cod' ? rupees(input.codAmountPaise) : '0',
-          weight: input.weightGrams,
-          // The box (cm). Without it Delhivery bills dead weight now and charges a weight
-          // difference later when its scan measures the box.
-          ...(input.dimensionsCm
-            ? {
-                shipment_length: input.dimensionsCm.length,
-                shipment_width: input.dimensionsCm.width,
-                shipment_height: input.dimensionsCm.height,
-              }
-            : {}),
-          quantity: input.lines.reduce((n, l) => n + l.quantity, 0),
-          // The invoice value Delhivery prints on the label; without it the label says Rs 0.
-          total_amount: rupees(input.valuePaise),
-          commodity_value: rupees(input.valuePaise),
-          products_desc: input.lines
-            .map((l) => `${l.title} x${l.quantity}`)
-            .join(', ')
-            .slice(0, 250),
-          pickup_location: input.pickupLocationName || this.config.pickupLocationName,
-          waybill,
-          return_name: input.from.name,
-          return_add: address(input.from),
-          return_pin: input.from.pincode,
-          return_city: input.from.city,
-          return_state: input.from.state,
-          return_country: input.from.country || 'IN',
-          return_phone: input.from.phone,
-          seller_name: this.config.clientName,
-        },
-      ],
-      pickup_location: { name: input.pickupLocationName || this.config.pickupLocationName },
-    }
+    return delhiveryShipmentPayload(this.config, input, waybill)
   }
 
   async createShipment(input: CreateShipmentInput): Promise<CreateShipmentResult> {
@@ -627,56 +293,9 @@ export class DelhiveryProvider implements ShippingProvider {
     return { waybill: assigned, providerRef: assigned, labelViaProvider: true }
   }
 
-  /**
-   * Reverse pickup payload. Same create endpoint as a forward shipment
-   * (`/api/cmu/create.json`), with `payment_mode: "Pickup"`: Delhivery's
-   * order-creation reference says payment_mode is "COD or Pre-paid when the
-   * order is created for forwarding shipment else Pickup if it is created for
-   * reverse flow" (https://delhivery-express-api-doc.readme.io/reference/order-creation-api).
-   * In the reverse flow the consignee fields are where the courier collects
-   * (the shopper), and the `return_*` keys are where it is delivered (our
-   * warehouse); "if you are not passing the return keys then shipment will be
-   * delivered to the warehouse address".
-   */
+  /** Reverse pickup payload: same create endpoint, `payment_mode: "Pickup"` (booking.ts). */
   buildReturnPayload(input: ReturnPickupInput, waybill: string) {
-    const rupees = (paise: number) => (paise / 100).toFixed(2)
-    const address = (a: ReturnPickupInput['from']) => [a.line1, a.line2].filter(Boolean).join(', ')
-    return {
-      shipments: [
-        {
-          name: input.from.name,
-          add: address(input.from),
-          pin: input.from.pincode,
-          city: input.from.city,
-          state: input.from.state,
-          country: input.from.country || 'IN',
-          phone: input.from.phone,
-          order: input.reference,
-          payment_mode: 'Pickup',
-          cod_amount: '0',
-          weight: input.weightGrams,
-          quantity: input.lines.reduce((n, l) => n + l.quantity, 0),
-          // The invoice value Delhivery prints on the label; without it the label says Rs 0.
-          total_amount: rupees(input.valuePaise),
-          commodity_value: rupees(input.valuePaise),
-          products_desc: input.lines
-            .map((l) => `${l.title} x${l.quantity}`)
-            .join(', ')
-            .slice(0, 250),
-          pickup_location: this.config.pickupLocationName,
-          waybill,
-          return_name: input.to.name,
-          return_add: address(input.to),
-          return_pin: input.to.pincode,
-          return_city: input.to.city,
-          return_state: input.to.state,
-          return_country: input.to.country || 'IN',
-          return_phone: input.to.phone,
-          seller_name: this.config.clientName,
-        },
-      ],
-      pickup_location: { name: this.config.pickupLocationName },
-    }
+    return delhiveryReturnPayload(this.config, input, waybill)
   }
 
   /**
@@ -787,61 +406,9 @@ export class DelhiveryProvider implements ShippingProvider {
     return { accepted: true, providerRef: result.upl ?? result.UploadWbns }
   }
 
-  /**
-   * Delhivery pushes a scan whenever it happens (Merchant Portal → API →
-   * Webhooks); the public docs describe the delivery mechanism but not a
-   * fixed signature header, so the only check this side can make is the
-   * shared secret the merchant copies into both places (see
-   * `DelhiveryConfig.webhookSecret`). We deliberately do not trust the
-   * pushed payload's shape for status - `track()` is re-run for every AWB
-   * this reports, so a change to Delhivery's webhook body never desyncs us
-   * from what `track()` already returns correctly.
-   */
+  /** Shared-secret check and the waybills a push names (webhook.ts); `track()` is re-run for each. */
   async parseWebhook(request: WebhookRequest): Promise<WebhookNotice[]> {
-    // Fail closed: no configured secret means we cannot tell a genuine call
-    // from a stray one, so every webhook is refused until one is set (the
-    // Connect page marks it required for automatic tracking).
-    if (!this.config.webhookSecret) {
-      logger.error('webhook refused: no webhookSecret configured', { provider: 'delhivery' })
-      throw new CourierError('auth', this.id, 'Delhivery webhook secret is not configured.')
-    }
-    const got = request.headers['x-webhook-token'] ?? request.headers.authorization ?? ''
-    if (!timingSafeEqualString(got, this.config.webhookSecret)) {
-      throw new CourierError('auth', this.id, 'Delhivery webhook token did not match.')
-    }
-    let body: unknown
-    try {
-      body = JSON.parse(request.rawBody)
-    } catch (error) {
-      throw new CourierError('bad_response', this.id, 'Delhivery webhook body was not JSON.', {
-        cause: error,
-      })
-    }
-    // Accept a few shapes: a single scan object, a `{ Shipment: {...} }`
-    // wrapper (matches the tracking response), or an array of either.
-    const awbOf = (o: unknown): string | undefined => {
-      if (!o || typeof o !== 'object') return undefined
-      const r = o as Record<string, unknown>
-      const shipment = (r.Shipment ?? r.shipment ?? r) as Record<string, unknown> | undefined
-      const awb = shipment?.AWB ?? shipment?.awb ?? shipment?.waybill ?? r.waybill
-      return typeof awb === 'string' && awb ? awb : undefined
-    }
-    const items = Array.isArray(body) ? body : [body]
-    const notices: WebhookNotice[] = []
-    for (const item of items) {
-      const waybill = awbOf(item)
-      if (!waybill) continue
-      const r = item as Record<string, unknown>
-      const shipment = (r.Shipment ?? r.shipment ?? r) as Record<string, unknown>
-      // A retry of the same scan must dedupe: without a timestamp the status stands in,
-      // never the clock (each retry would otherwise re-fetch tracking, using up API quota).
-      const status = shipment.Status as Record<string, unknown> | string | undefined
-      const statusName =
-        typeof status === 'string' ? status : (status?.Status ?? status?.StatusType)
-      const stamp = shipment.StatusDateTime ?? shipment.statusDateTime ?? String(statusName ?? '')
-      notices.push({ waybill, eventId: `${waybill}:${stamp}` })
-    }
-    return notices
+    return parseDelhiveryWebhook(this.id, this.config.webhookSecret, request)
   }
 
   /**
@@ -867,72 +434,4 @@ export class DelhiveryProvider implements ShippingProvider {
       }
     }
   }
-}
-
-const fields: ProviderField[] = [
-  { key: 'apiToken', label: 'API token', secret: true, required: true },
-  {
-    key: 'clientName',
-    label: 'Client name',
-    required: true,
-    help: 'As shown on the Delhivery dashboard.',
-  },
-  {
-    key: 'pickupLocationName',
-    label: 'Pickup location name',
-    required: true,
-    help: 'The registered warehouse name, spelled exactly as on the dashboard.',
-  },
-  { key: 'originPincode', label: 'Origin PIN code', required: true },
-  {
-    key: 'baseUrl',
-    label: 'API base URL',
-    help: `Leave blank for production. Staging: ${DELHIVERY_STAGING_URL}`,
-  },
-  {
-    key: 'expressMode',
-    label: 'Quote Express transit times',
-    type: 'boolean',
-    help: 'Off quotes Surface, the slower and safer promise.',
-  },
-  {
-    key: 'webhookSecret',
-    label: 'Webhook shared secret',
-    secret: true,
-    help:
-      'Required for automatic tracking updates via webhook (a webhook call without it is refused). ' +
-      'Paste the same value into the extra header field when you register the tracking ' +
-      'webhook in the Delhivery Merchant Portal (API → Webhooks), so we can tell a genuine call from a stray one.',
-  },
-]
-
-export const delhiveryFactory: ShippingProviderFactory<DelhiveryConfig> = {
-  id: 'delhivery',
-  label: 'Delhivery',
-  fields,
-  capabilities: DELHIVERY_CAPABILITIES,
-  validateConfig(raw) {
-    const r = (raw ?? {}) as Record<string, string | undefined>
-    const errors: string[] = []
-    if (!r.apiToken?.trim()) errors.push('API token is required')
-    if (!r.clientName?.trim()) errors.push('client name is required')
-    if (!r.pickupLocationName?.trim()) errors.push('pickup location name is required')
-    if (!isValidPincode(r.originPincode?.trim())) errors.push('origin PIN code must be 6 digits')
-    const baseUrlProblem = courierBaseUrlProblem(r.baseUrl, ['delhivery.com'])
-    if (baseUrlProblem) errors.push(baseUrlProblem)
-    if (errors.length) return { ok: false, errors }
-    return {
-      ok: true,
-      config: {
-        apiToken: (r.apiToken as string).trim(),
-        clientName: (r.clientName as string).trim(),
-        pickupLocationName: (r.pickupLocationName as string).trim(),
-        originPincode: (r.originPincode as string).trim(),
-        baseUrl: r.baseUrl?.trim() || undefined,
-        mode: r.expressMode === 'true' ? 'E' : 'S',
-        webhookSecret: r.webhookSecret?.trim() || undefined,
-      },
-    }
-  },
-  create: (config) => new DelhiveryProvider(config),
 }

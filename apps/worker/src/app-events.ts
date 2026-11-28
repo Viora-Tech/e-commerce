@@ -113,6 +113,30 @@ export function createAppEventWorker(connection: IORedis, db: Db, opts: AppOpts)
 }
 
 /**
+ * One line per app job run (an invoice email, a PDF render, an import batch): job name, app,
+ * store, attempt, duration and outcome (ok, no handler, failed). Never the job's data or the error text, which can carry
+ * a customer's email address (a failed send names the recipient).
+ */
+function appJobRun(
+  data: AppJobData,
+  attempt: number,
+  started: number,
+  outcome: 'ok' | 'no handler' | 'failed',
+): void {
+  const fields = {
+    area: 'app',
+    jobName: data.name,
+    pluginId: data.pluginId,
+    storeId: data.storeId,
+    attempt: attempt + 1,
+    ms: Date.now() - started,
+    outcome,
+  }
+  if (outcome === 'failed') logger.warn('app job failed', fields)
+  else logger.info('app job done', fields)
+}
+
+/**
  * Runs jobs apps queued for themselves: PDF renders, email batches, Shopify
  * imports. When a job fails for good (last retry, or stalled out because the
  * worker died under it, e.g. out of memory), the app's `jobFailed` handler
@@ -123,9 +147,17 @@ export function createAppJobWorker(connection: IORedis, db: Db, opts: AppOpts) {
   const { concurrency, perStore } = QUEUE_LIMITS.appJobs
   const worker = new Worker<AppJobData>(
     APP_JOBS_QUEUE,
-    fairProcessor(connection, APP_JOBS_QUEUE, { perStore }, async (job) =>
-      dispatchAppJob(deps, job.data),
-    ),
+    fairProcessor(connection, APP_JOBS_QUEUE, { perStore }, async (job) => {
+      const started = Date.now()
+      try {
+        const result = await dispatchAppJob(deps, job.data)
+        appJobRun(job.data, job.attemptsMade, started, result.ran ? 'ok' : 'no handler')
+        return result
+      } catch (error) {
+        appJobRun(job.data, job.attemptsMade, started, 'failed')
+        throw error
+      }
+    }),
     { connection, concurrency, ...KEEP_FINISHED },
   )
   worker.on('failed', (job, error) => {

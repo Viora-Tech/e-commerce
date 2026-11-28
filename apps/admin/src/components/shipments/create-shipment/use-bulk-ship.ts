@@ -17,7 +17,13 @@ import {
   orderQuoteRequest,
   shippingParcel,
 } from './bulk-ship-state'
-import { courierTotals, type ParcelQuote, type ShipmentDraft, startingBulkPick } from './flow-state'
+import {
+  bulkParcel,
+  courierTotals,
+  type ParcelQuote,
+  type ShipmentDraft,
+  startingBulkPick,
+} from './flow-state'
 
 type Wallets = Awaited<ReturnType<typeof api.shipments.wallets>>
 
@@ -77,7 +83,7 @@ export function useBulkShip(orderIds: string[], courier: string | undefined) {
   useEffect(() => {
     if (!draft) return
     const requests = draft.orders.flatMap((o) => {
-      const parcel = o.parcels.length === 1 ? o.parcels[0] : undefined
+      const { parcel } = bulkParcel(o)
       if (o.blocked || !parcel || missingPackage(parcel, undefined)) return []
       return [orderQuoteRequest(o, parcel)]
     })
@@ -106,7 +112,7 @@ export function useBulkShip(orderIds: string[], courier: string | undefined) {
   // Helpers
   const askOne = async (orderId: string, edit: OrderEdit | undefined) => {
     const order = draft?.orders.find((o) => o.orderId === orderId)
-    const parcel = order?.parcels.length === 1 ? order.parcels[0] : undefined
+    const parcel = order ? bulkParcel(order).parcel : null
     const picked = parcel && shippingParcel(parcel, edit)
     if (!order || !picked || missingPackage(picked, edit)) return
     setAsking((s) => new Set([...s, orderId]))

@@ -394,8 +394,9 @@ export const shipmentsRouter = {
     }),
 
   /**
-   * Correct a hand-entered shipment's tracking number, courier or tracking link. The timeline
-   * records it, and the customer gets "Shipping update" once they had the shipped message.
+   * Correct a shipment's tracking number, courier or tracking link. A courier-booked one only
+   * while on its way (a courier may move a parcel to a new AWB); its old tracking is cleared. The
+   * timeline records it, and the customer gets "Shipping update" once they had the shipped message.
    */
   updateTracking: can(permissions.ORDERS_FULFIL)
     .input(

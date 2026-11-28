@@ -32,6 +32,23 @@ export type FoundingState = {
 export const canTakeFoundingPlace = (taken: number, open: boolean = FOUNDING_OFFER.open): boolean =>
   open && taken < FOUNDING_OFFER.slots
 
+/**
+ * A new store's trial. A store made by Koomerce staff (`PLATFORM_ADMIN_EMAILS`) is a test store:
+ * while the offer is open it gets the same 30-day trial, but never a place, so it does not use
+ * up one of the 20 (a place is what the count reads). Everyone else takes a place while any are
+ * left; without one the trial is `usualDays`.
+ */
+export function signupTrial(
+  taken: number,
+  open: boolean,
+  platformStaff: boolean,
+  usualDays: number,
+): { place: boolean; trialDays: number } {
+  if (platformStaff) return { place: false, trialDays: open ? FOUNDING_OFFER.trialDays : usualDays }
+  const place = canTakeFoundingPlace(taken, open)
+  return { place, trialDays: place ? FOUNDING_OFFER.trialDays : usualDays }
+}
+
 /** Founding-priced months still to come; 0 without a place. */
 export const foundingMonthsLeft = (s: FoundingState): number =>
   s.foundingOfferAt ? Math.max(0, FOUNDING_OFFER.months - s.monthsPaid) : 0

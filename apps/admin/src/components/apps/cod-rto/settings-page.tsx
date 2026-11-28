@@ -24,7 +24,10 @@ type Rules = CodRtoSettings['rules']
 
 const RUPEE = 100
 
-/** The COD confirmation, the risk levels and the checkout rules. */
+/**
+ * Three groups of switches (COD confirmation, risk levels, checkout), each row with a one-line
+ * hint; the numbers under a switch show only while it is on.
+ */
 export default function SettingsPage() {
   // Hooks
   const copy = useCopy(codRtoContent)
@@ -78,7 +81,7 @@ export default function SettingsPage() {
   if (!form && failed) {
     return (
       <div className="flex flex-col gap-4">
-        <PageHeader title={copy.settings.title} summary={copy.settings.subtitle} />
+        <PageHeader title={copy.settings.title} />
         <LoadFailedState
           size="page"
           heading={apps.couldNotLoad.settings}
@@ -90,11 +93,7 @@ export default function SettingsPage() {
   }
   if (!form) {
     return (
-      <SectionPageSkeleton
-        cards={3}
-        title={copy.settings.title}
-        subtitle={copy.settings.subtitle}
-      />
+      <SectionPageSkeleton cards={3} title={copy.settings.title} />
     )
   }
 
@@ -105,7 +104,8 @@ export default function SettingsPage() {
   const dirty = saved !== null && JSON.stringify(form) !== saved
 
   return (
-    <div className="flex flex-col gap-5">
+    // Essential's column, as Loyalty and Back in stock: about 50rem, centred.
+    <div className="mx-auto flex w-full max-w-[50rem] flex-col gap-5">
       <SaveBar
         open={dirty}
         message={s.unsaved}
@@ -115,7 +115,7 @@ export default function SettingsPage() {
         onDiscard={handleDiscard}
         saving={busy}
       />
-      <PageHeader title={s.title} summary={s.subtitle} />
+      <PageHeader title={s.title} />
 
       <SettingsCard title={s.verification.title} description={s.verification.description}>
         <SwitchRow

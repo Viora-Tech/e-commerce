@@ -18,6 +18,8 @@ type StepUpProviderProps = {
 type Phase = 'loading' | 'passkey' | 'otp'
 
 const RESEND_SECONDS = 30
+/** The "code is in the server log" hint is for developers; a live login never shows it. */
+const DEV = process.env.NODE_ENV === 'development'
 
 function clock(seconds: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
@@ -234,7 +236,7 @@ export default function StepUpProvider({ children }: StepUpProviderProps) {
                 </button>
               )}
             </div>
-            <p className="text-caption text-helper">{copy.otp.devHint}</p>
+            {DEV ? <p className="text-caption text-helper">{copy.otp.devHint}</p> : null}
           </div>
         )}
       </FormDialog>

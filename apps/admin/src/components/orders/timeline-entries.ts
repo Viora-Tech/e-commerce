@@ -134,7 +134,7 @@ export function buildEntries(
       id: `sh-${order.shipment.id}`,
       at: new Date(order.shipment.createdAt),
       kind: 'shipment',
-      title: order.shipment.canEditTracking ? t.trackingAdded : t.shipmentBooked,
+      title: order.shipment.enteredByHand ? t.trackingAdded : t.shipmentBooked,
       detail: `${shipping.waybill} ${order.shipment.waybill}`,
     })
     for (const e of tracking?.events ?? []) {

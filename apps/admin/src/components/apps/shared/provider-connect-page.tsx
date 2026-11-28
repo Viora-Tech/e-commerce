@@ -12,7 +12,6 @@ import { errorText } from '@/lib/api-errors'
  * WHERE: components/apps/{delhivery,shiprocket,rapidshyp,decentro}/connect-page.tsx.
  */
 
-import { siteConfig } from '@commerce/config/site'
 import { CircleAlert, CircleCheck, ExternalLink, RefreshCw } from '@commerce/ui/icons'
 import { Alert, AlertDescription, AlertTitle } from '@commerce/ui/shadcn/alert'
 import { Button } from '@commerce/ui/shadcn/button'
@@ -28,6 +27,7 @@ import SaveBar from '@/components/layout/save-bar'
 import type { ProviderDef } from '@/components/settings/provider-settings-form'
 import { appsContent } from '@/data/apps'
 import { useCopy } from '@/hooks/use-copy'
+import { appGuideUrl } from '@/lib/app-guide-url'
 import { isForbidden } from '@/lib/forbidden'
 import { routes } from '@/lib/routes'
 import { useStorageScope } from '@/lib/storage-scope'
@@ -295,7 +295,7 @@ export default function ProviderConnectPage<R extends TestOutcome>({
           <Button
             variant="ghost"
             nativeButton={false}
-            render={<a href={siteConfig.urls.docs} target="_blank" rel="noreferrer" />}
+            render={<a href={appGuideUrl(providerId)} target="_blank" rel="noreferrer" />}
           >
             {apps.viewGuide}
             <ExternalLink aria-hidden="true" className="size-3.5" />

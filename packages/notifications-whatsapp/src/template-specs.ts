@@ -22,6 +22,65 @@ const isPlain = (v: unknown): v is Plain =>
 const sameList = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((x, i) => x === b[i])
 
+/**
+ * Meta refuses a body that is mostly variables ("Parameters words ratio exceeds limit"). It does
+ * not publish the limit; the usual guidance is 3 fixed words per variable plus 1, used here.
+ */
+export const MIN_FIXED_WORDS_PER_PARAM = 3
+
+/** The fixed words of a body: what is left once each `{{n}}` is taken out. */
+export const fixedWordCount = (body: string) =>
+  body.replace(/\{\{\d+\}\}/g, ' ').match(/[\p{L}\p{N}]+/gu)?.length ?? 0
+
+export const meetsParamRatio = (body: string, params: number) =>
+  fixedWordCount(body) >= MIN_FIXED_WORDS_PER_PARAM * params + 1
+
+/** A closing line for a message whose own copy is too short; it goes first when one is set. */
+const OWN_CLOSING: Partial<Record<TemplateId, string>> = {
+  order_shipped:
+    'Your parcel is on its way and you can follow it with the tracking link. Thank you for shopping with us.',
+}
+
+/** Plain lines that suit any message, shopper or staff, added in turn until the ratio is met. */
+const CLOSINGS = [
+  'Please keep this message for your records.',
+  'We are sending this update to keep you informed.',
+]
+
+function withClosing(id: TemplateId, body: string, params: number): string {
+  const lines = [OWN_CLOSING[id], ...CLOSINGS].filter((l): l is string => Boolean(l))
+  let out = body
+  for (const line of lines) {
+    if (meetsParamRatio(out, params)) break
+    out = `${out} ${line}`
+  }
+  return out
+}
+
+/**
+ * Hand-written bodies, in the sender's `{{n}}` numbering, for messages whose WhatsApp copy reads
+ * details the parameters do not carry (a report's dates, SEO numbers, the inviter's email, a plan
+ * name, a purchase-order total, a discount, a parcel count). Built from the copy, those sample
+ * values would be fixed words in every message, or leave a double space once taken out.
+ */
+const OWN_BODY: Partial<Record<TemplateId, string>> = {
+  welcome_coupon:
+    'Hi {{1}}, welcome to {{2}}! Here is a thank-you for joining: use code {{3}} on your first order.',
+  order_split:
+    'Hi {{1}}, {{2}}: order #{{3}} ships in more than one parcel. The ready items go first; the rest follow when they are ready, at no extra cost. Details: {{4}}.',
+  staff_weekly_report:
+    'Update: {{1}} weekly report. Net sales for the last week: {{2}}. See the full report: {{3}}.',
+  staff_monthly_report:
+    'Update: {{1}} monthly report. Net sales for the last month: {{2}}. See the full report: {{3}}.',
+  staff_seo_weekly:
+    'Update: {{1}} weekly SEO for {{2}}. See your Google clicks, views and the pages that moved: {{3}}.',
+  staff_chat_waiting:
+    'Update: {{1}}: shoppers are waiting for a reply in your chat. Open the Inbox: {{2}}.',
+  staff_invite: 'You are invited to help run {{1}}. Accept the invitation here: {{2}}.',
+  plan_bill: 'Update: {{1}}: there is a payment to look at for your plan. Open it here: {{2}}.',
+  purchase_order: 'Update: {{1}} has sent you a purchase order. See the details here: {{2}}.',
+}
+
 /** Private-use markers, so a short value ("6") never matches inside a placeholder already placed. */
 const marker = (i: number) => `${String.fromCharCode(0xe100 + i)}`
 
@@ -69,12 +128,23 @@ function paramFieldsOnly(id: TemplateId, data: TemplateData): TemplateData {
  * The body to submit for one message: its WhatsApp copy (the same words `renderWhatsapp` sends
  * as plain text) with each parameter `templateParams` fills swapped for its `{{n}}`. A parameter
  * the copy leaves out still gets a place (the greeting for the shopper's name, else a "Details"
- * line), and the body never starts or ends on a placeholder, which Meta refuses.
+ * line), the body never starts or ends on a placeholder, which Meta refuses, and a short body
+ * gets a plain closing line so it has enough fixed words per variable.
  */
 export function whatsappTemplateSpec(id: TemplateId, storeName: string): ChannelTemplateSpec {
   const sample = sampleTemplateDataByTemplate[id]
   const data = paramFieldsOnly(id, { ...sample, storeName: storeName || sample.storeName })
   const examples = templateParams(id, data).map((v) => v.replace(/\s+/g, ' ').trim() || '-')
+  const own = OWN_BODY[id]
+  if (own) {
+    return {
+      id,
+      name: id,
+      category: 'UTILITY',
+      body: withClosing(id, own, examples.length),
+      examples,
+    }
+  }
   let body = renderWhatsapp(id, data).text
   const missing: number[] = []
   const byLength = examples
@@ -97,6 +167,7 @@ export function whatsappTemplateSpec(id: TemplateId, storeName: string): Channel
   body = examples.reduce((text, _v, i) => text.replace(marker(i), `{{${i + 1}}}`), body).trim()
   if (body.startsWith('{{')) body = `Update: ${body}`
   if (body.endsWith('}}')) body = `${body}.`
+  body = withClosing(id, body, examples.length)
   return {
     id,
     name: id,

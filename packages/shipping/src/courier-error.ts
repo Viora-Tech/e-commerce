@@ -99,6 +99,16 @@ export type CourierErrorDetail =
   | { code: 'no_pickup_location'; pickupLocationName: string }
   /** The booking stands, but the courier has not made its label yet: try again later. */
   | { code: 'label_not_ready' }
+  /**
+   * The courier's tracking has no record of this waybill at all. The tracker turns it into one
+   * note on the order once the shipment is old enough (`flagUntrackedShipment` in core), the same
+   * for every courier that says so (RapidShyp, 28 Nov 2026; Delhivery answers through `trackMany`).
+   */
+  | { code: 'no_record' }
+
+/** A tracking call the courier answered with "no record of this waybill" (`no_record`). */
+export const courierHasNoRecord = (error: unknown): boolean =>
+  error instanceof CourierError && error.detail?.code === 'no_record'
 
 /**
  * Wall-clock budget for a courier call.

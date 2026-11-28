@@ -12,14 +12,27 @@ import {
   type SchedulePickupResult,
 } from '@commerce/shipping'
 
+/** What Schedule Pickup answers that this adapter reads. */
+export type PickupAnswer = { status?: string; remarks?: string; awb?: string }
+
 type PickupCalls = {
   provider: string
   /** RapidShyp's shipment id for this AWB, from Track Order. */
   shipmentIdOf: (awb: string) => Promise<string | undefined>
-  schedulePickup: (
-    shipmentId: string,
-    awb: string,
-  ) => Promise<{ status?: string; remarks?: string }>
+  schedulePickup: (shipmentId: string, awb: string) => Promise<PickupAnswer>
+}
+
+/** Schedule Pickup answered SUCCESS (its documented answer): the courier has the request. */
+export const pickupTaken = (r: { status?: string } | undefined) =>
+  String(r?.status ?? '').toUpperCase() === 'SUCCESS'
+
+/**
+ * The AWB a taken pickup moved the parcel to, when it is not the one asked about. RapidShyp's
+ * schedule_pickup answers the shipment's AWB and can re-assign it (order #2503, 28 Nov 2026).
+ */
+export function pickupMovedAwb(r: PickupAnswer | undefined, asked: string): string | undefined {
+  const awb = String(r?.awb ?? '').trim()
+  return pickupTaken(r) && awb && awb !== asked ? awb : undefined
 }
 
 /** Ask the pickup of each parcel (by AWB); refused, nothing is recorded as on a pickup. */
@@ -32,6 +45,7 @@ export async function scheduleRapidshypPickups(
     throw new CourierError('rejected', calls.provider, 'Pick the parcels to be picked up.')
   }
   const done: string[] = []
+  const awbChanges: Array<{ from: string; to: string }> = []
   for (const awb of waybills) {
     const shipmentId = await calls.shipmentIdOf(awb)
     if (!shipmentId) {
@@ -42,7 +56,7 @@ export async function scheduleRapidshypPickups(
       )
     }
     const r = await calls.schedulePickup(shipmentId, awb)
-    if (String(r?.status ?? '').toUpperCase() !== 'SUCCESS') {
+    if (!pickupTaken(r)) {
       const remark = r?.remarks?.trim()
       throw new CourierError(
         'rejected',
@@ -51,9 +65,11 @@ export async function scheduleRapidshypPickups(
         { reason: remark || undefined },
       )
     }
-    done.push(awb)
+    const moved = pickupMovedAwb(r, awb)
+    if (moved) awbChanges.push({ from: awb, to: moved })
+    done.push(moved ?? awb)
   }
-  return { providerPickupId: done.join(', ') }
+  return { providerPickupId: done.join(', '), ...(awbChanges.length ? { awbChanges } : {}) }
 }
 
 /** The parcels already on a pickup when a later one was refused, so the merchant knows. */

@@ -1,7 +1,7 @@
 import { definePlugin } from '@commerce/plugins'
 import { delhiveryAppBar } from './app-bar'
 import { deliveryCheckerBlocks } from './blocks'
-import { delhiveryFactory } from './delhivery'
+import { delhiveryFactory } from './factory'
 
 /**
  * Listed in commerce.config.ts; a store installs it from Admin → Apps, then

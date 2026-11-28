@@ -1,5 +1,4 @@
-/**
- * SOURCE OF TRUTH KEYWORDS: broken links, 404 log
+/** SOURCE OF TRUTH: broken links, 404 log
  * WHAT:  Store the storefront's 404 counts (batched upserts) and list them for the admin's
  *        Broken links tab with a suggested redirect target; dismiss one.
  * WHY:   Old Shopify links and typos that still get traffic should become redirects.

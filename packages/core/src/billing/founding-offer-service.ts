@@ -1,7 +1,7 @@
 /** SOURCE OF TRUTH: founding offer, database side — WHAT a sign-up taking one of the 20 places (30-day trial) and a store's founding state (place + full founding months paid) / WHY the cap is counted across stores under one advisory lock, so two sign-ups at once never both take the last place */
 import { planPayment, type StoreTx, storePlan } from '@commerce/db'
 import { and, desc, eq, sql } from 'drizzle-orm'
-import { canTakeFoundingPlace, FOUNDING_OFFER, type FoundingState } from './founding-offer'
+import { FOUNDING_OFFER, type FoundingState, signupTrial } from './founding-offer'
 import { TRIAL_DAYS } from './plans'
 
 const DAY_MS = 86_400_000
@@ -11,13 +11,15 @@ type StorePlanRow = typeof storePlan.$inferSelect
 /**
  * A new store's plan row, made at sign-up: a 30-day Growth trial and a founding place while the
  * offer is open and places are left, else the usual 14-day trial. A store that already has its
- * row (a retried sign-up, or one whose admin opened first) keeps it as it is.
+ * row (a retried sign-up, or one whose admin opened first) keeps it as it is. `platformStaff`
+ * (the owner is on `PLATFORM_ADMIN_EMAILS`): a test store, the 30-day trial without a place.
  */
 export async function startSignupPlan(
   tx: StoreTx,
   storeId: string,
   now = new Date(),
   open: boolean = FOUNDING_OFFER.open,
+  platformStaff = false,
 ): Promise<StorePlanRow> {
   const read = () => tx.select().from(storePlan).where(eq(storePlan.storeId, storeId))
   const [found] = await read()
@@ -25,8 +27,9 @@ export async function startSignupPlan(
   // Held until this transaction ends: the count and the insert below are one step.
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext('founding_offer'))`)
   const rows = await tx.execute<{ n: number }>(sql`select founding_offer_taken() as n`)
-  const founding = canTakeFoundingPlace(Number(rows[0]?.n ?? 0), open)
-  const days = founding ? FOUNDING_OFFER.trialDays : TRIAL_DAYS
+  const trial = signupTrial(Number(rows[0]?.n ?? 0), open, platformStaff, TRIAL_DAYS)
+  const founding = trial.place
+  const days = trial.trialDays
   await tx
     .insert(storePlan)
     .values({

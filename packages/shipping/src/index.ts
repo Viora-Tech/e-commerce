@@ -6,6 +6,7 @@ export {
   type CourierErrorDetail,
   type CourierErrorKind,
   courierFetch,
+  courierHasNoRecord,
   courierJson,
   courierRefusalReason,
 } from './courier-error'

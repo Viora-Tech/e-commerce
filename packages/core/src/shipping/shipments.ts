@@ -20,6 +20,7 @@ import { separateShippedUnits } from '../order/parcel-split'
 import { recomputeOrderStatuses } from '../order/recompute'
 import { assertWaybillFree } from '../order/waybill-owner'
 import { insertOutboxEvent } from '../outbox/write'
+import { noteAwbChanged } from './awb-change'
 import { bookedCourier, noteCourierSwapped, recordPickupAtBooking } from './booking-truth'
 import { deliveryForParcel, noteOffRoute } from './delivery-options/booking'
 import { bookingInsurancePaise, declaredValuePaise } from './delivery-options/insurance'
@@ -428,6 +429,13 @@ export async function createShipmentForOrder(
     })
     .returning()
   if (!row) throw new Error('could not record shipment')
+  // A later step of the booking moved it to a new AWB (RapidShyp's schedule_pickup, #2503).
+  if (result.awbChangedFrom) {
+    await noteAwbChanged(ctx, o.id, provider.label, {
+      from: result.awbChangedFrom,
+      to: row.waybill,
+    })
+  }
   /* A courier that hands back the PDF itself (Blue Dart, DTDC) or several (DHL Express, FedEx:
      label and commercial invoice, joined label-first): kept privately, linked by id. The
      booking stands even if storage fails: the AWB is real, and the label can be reprinted

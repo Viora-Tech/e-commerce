@@ -188,6 +188,12 @@ export type CreateShipmentResult = {
    * Create pickup does not ask the courier a second time.
    */
   pickupScheduled?: boolean | undefined
+  /**
+   * The AWB the courier first gave this booking, when a later step of the same booking moved the
+   * parcel to `waybill` (RapidShyp's schedule_pickup can answer a new AWB). The platform keeps
+   * `waybill` and writes "Courier changed AWB from X to Y" on the order.
+   */
+  awbChangedFrom?: string | undefined
 }
 
 export type ShippingLabelDocument = {
@@ -371,6 +377,12 @@ export type SchedulePickupInput = {
 export type SchedulePickupResult = {
   /** The courier's own id for this pickup request, shown to the merchant for support calls. */
   providerPickupId: string
+  /**
+   * Parcels the courier put on a new AWB while taking the pickup (RapidShyp's schedule_pickup
+   * re-assigned order #2503's, 28 Nov 2026). The platform moves each shipment to `to`, clears
+   * its tracking and notes it on the order.
+   */
+  awbChanges?: Array<{ from: string; to: string }> | undefined
 }
 
 export type NdrAction = 'reattempt' | 'change_address' | 'rto'

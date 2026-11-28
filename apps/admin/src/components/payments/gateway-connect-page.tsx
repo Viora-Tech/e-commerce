@@ -1,6 +1,5 @@
 'use client'
 
-import { siteConfig } from '@commerce/config/site'
 import { ExternalLink } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { useRouter } from 'next/navigation'
@@ -14,6 +13,7 @@ import { gatewayGuides, PAYMENTS_PAGE_HREF, paymentsSetupContent } from '@/data/
 import { useCopy } from '@/hooks/use-copy'
 import { useLoad } from '@/hooks/use-load'
 import { api } from '@/lib/api-client'
+import { appGuideUrl } from '@/lib/app-guide-url'
 import { routes } from '@/lib/routes'
 import GatewayConnectForm from './gateway-connect-form'
 import GatewayFeeCard from './gateway-fee-card'
@@ -60,7 +60,7 @@ export default function GatewayConnectPage({ providerId }: GatewayConnectPagePro
           <Button
             variant="ghost"
             nativeButton={false}
-            render={<a href={siteConfig.urls.docs} target="_blank" rel="noreferrer" />}
+            render={<a href={appGuideUrl(providerId)} target="_blank" rel="noreferrer" />}
           >
             {apps.viewGuide}
             <ExternalLink aria-hidden="true" className="size-3.5" />

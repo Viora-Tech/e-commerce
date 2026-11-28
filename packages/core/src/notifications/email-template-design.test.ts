@@ -1,3 +1,4 @@
+/** SOURCE OF TRUTH: email template design tests — the design schema and per-template designs */
 import {
   defaultEmailDesign,
   type Message,

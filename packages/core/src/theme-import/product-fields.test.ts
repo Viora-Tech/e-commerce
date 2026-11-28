@@ -1,3 +1,4 @@
+/** SOURCE OF TRUTH: product breadcrumb tests — the collection a product page's breadcrumb shows */
 import { describe, expect, it } from 'vitest'
 import { breadcrumbCollection } from './product-fields'
 

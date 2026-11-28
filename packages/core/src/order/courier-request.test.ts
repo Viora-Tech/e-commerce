@@ -1,3 +1,4 @@
+/** SOURCE OF TRUTH: courier request tests — the shopper's note to the courier, cleaned and capped */
 import { describe, expect, it } from 'vitest'
 import { COURIER_REQUEST_MAX, cleanCourierRequest, courierRequestNote } from './courier-request'
 

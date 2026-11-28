@@ -1,4 +1,4 @@
-/**
+/** SOURCE OF TRUTH: SQL day / hour buckets for Home and Analytics —
  * SQL twins of the day / hour bucketing in `dashboard-buckets.ts` and `analytics-buckets.ts`,
  * so Home and Analytics group orders in Postgres and read back a few rows per bucket instead of
  * every order. Each expression gives the same bucket the JS helper gives for the same instant:
