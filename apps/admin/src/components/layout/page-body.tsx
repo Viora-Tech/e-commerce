@@ -35,7 +35,7 @@ export default function PageBody({ children, width = 'full', className, ...rest 
     <div
       {...rest}
       className={cn(
-        'flex w-full flex-col gap-6 px-4 pt-4 pb-6 md:px-6 md:pt-5 md:pb-8',
+        'flex w-full flex-col gap-6 px-4 pt-4 pb-6 md:px-6 md:pt-5 md:pb-8 md:has-[[data-page-fill]]:pb-5',
         WIDTH_CLASS[width],
         // A `ResourceTable fill` inside: the page fits the panel and only its rows scroll.
         PAGE_FILL_CHAIN,
