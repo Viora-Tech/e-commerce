@@ -3,6 +3,7 @@ import { CheckIcon } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import { orderNextStepContent } from '@/data/order-next-step'
 import { useCopy, useFormat } from '@/hooks/use-copy'
+import { expectedDayLabel } from '@/lib/expected-day'
 import type { OrderShipment } from './order-detail-types'
 
 type OrderTransitStepsProps = {
@@ -10,8 +11,6 @@ type OrderTransitStepsProps = {
 }
 
 const STEPS = ['picked_up', 'in_transit', 'out_for_delivery', 'delivered'] as const
-
-const SHORT_DATE = { day: 'numeric', month: 'short' } as const
 
 /** Where the parcel is on the courier's four steps: done, current, still to come. */
 export default function OrderTransitSteps({ shipment }: OrderTransitStepsProps) {
@@ -26,6 +25,8 @@ export default function OrderTransitSteps({ shipment }: OrderTransitStepsProps) 
   const waiting = status === 'created'
   const current = Math.max((STEPS as readonly string[]).indexOf(status), 0)
   const last = tracking?.events.at(-1)
+  // Null for a day the courier sent that cannot be read; never formatted raw (#2503).
+  const expectedDay = expectedDayLabel(tracking?.expectedDate, fmt)
 
   return (
     <ol className="grid grid-cols-4 gap-2">
@@ -37,8 +38,8 @@ export default function OrderTransitSteps({ shipment }: OrderTransitStepsProps) 
           ? [copy.transit.now, last?.location].filter(Boolean).join(' · ')
           : done && event
             ? fmt.when(event.at)
-            : step === 'delivered' && tracking?.expectedDate
-              ? copy.transit.expectedStep(fmt.pattern(tracking.expectedDate, SHORT_DATE))
+            : step === 'delivered' && expectedDay
+              ? copy.transit.expectedStep(expectedDay)
               : ''
         return (
           <li key={step} className="flex flex-col gap-1.5">
