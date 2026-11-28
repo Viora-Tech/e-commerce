@@ -17,6 +17,7 @@ export default {
   'search-and-discovery': 'Search & discovery',
   meilisearch: 'Meilisearch search',
   inbox: 'Inbox',
+  whatsapp: 'WhatsApp',
   chatwoot: 'Chatwoot',
   forms: 'Forms',
 }

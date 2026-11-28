@@ -22,6 +22,41 @@ const isPlain = (v: unknown): v is Plain =>
 const sameList = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((x, i) => x === b[i])
 
+/**
+ * Meta refuses a body that is mostly variables ("Parameters words ratio exceeds limit"). It does
+ * not publish the limit; the usual guidance is 3 fixed words per variable plus 1, used here.
+ */
+export const MIN_FIXED_WORDS_PER_PARAM = 3
+
+/** The fixed words of a body: what is left once each `{{n}}` is taken out. */
+export const fixedWordCount = (body: string) =>
+  body.replace(/\{\{\d+\}\}/g, ' ').match(/[\p{L}\p{N}]+/gu)?.length ?? 0
+
+export const meetsParamRatio = (body: string, params: number) =>
+  fixedWordCount(body) >= MIN_FIXED_WORDS_PER_PARAM * params + 1
+
+/** A closing line for a message whose own copy is too short; it goes first when one is set. */
+const OWN_CLOSING: Partial<Record<TemplateId, string>> = {
+  order_shipped:
+    'Your parcel is on its way and you can follow it with the tracking link. Thank you for shopping with us.',
+}
+
+/** Plain lines that suit any message, shopper or staff, added in turn until the ratio is met. */
+const CLOSINGS = [
+  'Please keep this message for your records.',
+  'We are sending this update to keep you informed.',
+]
+
+function withClosing(id: TemplateId, body: string, params: number): string {
+  const lines = [OWN_CLOSING[id], ...CLOSINGS].filter((l): l is string => Boolean(l))
+  let out = body
+  for (const line of lines) {
+    if (meetsParamRatio(out, params)) break
+    out = `${out} ${line}`
+  }
+  return out
+}
+
 /** Private-use markers, so a short value ("6") never matches inside a placeholder already placed. */
 const marker = (i: number) => `${String.fromCharCode(0xe100 + i)}`
 
@@ -69,7 +104,8 @@ function paramFieldsOnly(id: TemplateId, data: TemplateData): TemplateData {
  * The body to submit for one message: its WhatsApp copy (the same words `renderWhatsapp` sends
  * as plain text) with each parameter `templateParams` fills swapped for its `{{n}}`. A parameter
  * the copy leaves out still gets a place (the greeting for the shopper's name, else a "Details"
- * line), and the body never starts or ends on a placeholder, which Meta refuses.
+ * line), the body never starts or ends on a placeholder, which Meta refuses, and a short body
+ * gets a plain closing line so it has enough fixed words per variable.
  */
 export function whatsappTemplateSpec(id: TemplateId, storeName: string): ChannelTemplateSpec {
   const sample = sampleTemplateDataByTemplate[id]
@@ -97,6 +133,7 @@ export function whatsappTemplateSpec(id: TemplateId, storeName: string): Channel
   body = examples.reduce((text, _v, i) => text.replace(marker(i), `{{${i + 1}}}`), body).trim()
   if (body.startsWith('{{')) body = `Update: ${body}`
   if (body.endsWith('}}')) body = `${body}.`
+  body = withClosing(id, body, examples.length)
   return {
     id,
     name: id,

@@ -960,7 +960,7 @@ export const APP_CATALOGUE_DATA: CatalogueEntry[] = [
     description: 'Order updates on WhatsApp through the Meta Cloud API.',
     tagline: 'Order updates on WhatsApp through the Meta Cloud API.',
     highlights: ['Order confirmed, shipped and delivered messages', 'Your own WhatsApp number'],
-    guide: '/merchant-guide/settings/notifications',
+    guide: '/merchant-guide/apps/whatsapp',
     worksWith: ['Abandoned cart reminders', 'Back in stock alerts'],
     screenshots: [],
     keywords: ['whatsapp', 'messages', 'meta'],

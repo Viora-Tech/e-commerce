@@ -1,4 +1,3 @@
-import { siteConfig } from '@commerce/config/site'
 import { CircleAlert, TriangleAlert } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import { Button } from '@commerce/ui/shadcn/button'
@@ -8,6 +7,7 @@ import NextStepBanner from '@/components/layout/next-step-banner'
 import PageBody from '@/components/layout/page-body'
 import StatusChip from '@/components/layout/status-chip'
 import { appsContent } from '@/data/apps'
+import { appGuideUrl } from '@/lib/app-guide-url'
 import { getCopy, getLocale } from '@/lib/copy-server'
 import { formatAgo } from '@/lib/format-date'
 import { PAGE_FILL_CHAIN } from '@/lib/page-fill'
@@ -115,7 +115,7 @@ export default async function AppShell({
                 <Button
                   variant="outline"
                   nativeButton={false}
-                  render={<a href={siteConfig.urls.docs} target="_blank" rel="noreferrer" />}
+                  render={<a href={appGuideUrl(appId)} target="_blank" rel="noreferrer" />}
                 >
                   {copy.viewGuide}
                 </Button>
