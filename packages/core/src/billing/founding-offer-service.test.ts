@@ -25,8 +25,8 @@ afterAll(async () => {
 const DAY = 86_400_000
 const t0 = new Date('2026-11-27T06:00:00Z')
 
-const signUp = (id: string, open = true) =>
-  withStore(app, id, (tx) => startSignupPlan(tx, id, t0, open))
+const signUp = (id: string, open = true, platformStaff = false) =>
+  withStore(app, id, (tx) => startSignupPlan(tx, id, t0, open, platformStaff))
 
 /** `n` paid bills at the founding price, a month each from `from`. */
 async function seedFoundingMonths(storeId: string, n: number, from = t0) {
@@ -70,6 +70,18 @@ describe('founding places at sign-up', () => {
     const [late] = rows.filter((r) => r.foundingOfferAt === null)
     expect(late).toMatchObject({ plan: 'growth', status: 'trialing' })
     expect(late?.trialEndsAt?.getTime()).toBe(t0.getTime() + 14 * DAY)
+  })
+
+  it('gives a staff test store the 30-day trial without using up a place', async () => {
+    const staff = await seedStore(owner, 'staff-test')
+    const row = await signUp(staff, true, true)
+    expect(row.foundingOfferAt).toBeNull()
+    expect(row.trialEndsAt?.getTime()).toBe(t0.getTime() + 30 * DAY)
+    // All 20 places are still there for merchants.
+    const ids: string[] = []
+    for (let i = 0; i < 20; i++) ids.push(await seedStore(owner, `merchant-${i}`))
+    const rows = await Promise.all(ids.map((id) => signUp(id)))
+    expect(rows.filter((r) => r.foundingOfferAt !== null)).toHaveLength(20)
   })
 
   it('gives no place while the offer is closed, and keeps a row that exists', async () => {

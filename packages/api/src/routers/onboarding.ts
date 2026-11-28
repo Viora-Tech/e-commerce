@@ -8,6 +8,7 @@ import {
   consumeSignupInvite,
   createMemoryRateLimitStore,
   createStore,
+  isPlatformStaffEmail,
   joinSignupWaitlist,
   OnboardingError,
   type RateLimitRule,
@@ -79,6 +80,11 @@ export const onboardingRouter = {
           addLocalhostDomain: process.env.NODE_ENV !== 'production',
           profile: input.profile,
           installApps: input.profile?.sellsOn === 'shopify' ? [SHOPIFY_IMPORT_ID] : [],
+          // A Koomerce staff test store never takes one of the 20 founding places.
+          platformStaff: isPlatformStaffEmail(
+            context.session.user.email,
+            context.platformStaff ?? env().PLATFORM_ADMIN_EMAILS,
+          ),
           createOrganization: async ({ name, slug }) => {
             const org = await context.auth.api.createOrganization({
               headers: context.headers,
