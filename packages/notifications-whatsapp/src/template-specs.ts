@@ -57,6 +57,30 @@ function withClosing(id: TemplateId, body: string, params: number): string {
   return out
 }
 
+/**
+ * Hand-written bodies, in the sender's `{{n}}` numbering, for messages whose WhatsApp copy reads
+ * details the parameters do not carry (a report's dates, SEO numbers, the inviter's email, a plan
+ * name, a purchase-order total, a discount, a parcel count). Built from the copy, those sample
+ * values would be fixed words in every message, or leave a double space once taken out.
+ */
+const OWN_BODY: Partial<Record<TemplateId, string>> = {
+  welcome_coupon:
+    'Hi {{1}}, welcome to {{2}}! Here is a thank-you for joining: use code {{3}} on your first order.',
+  order_split:
+    'Hi {{1}}, {{2}}: order #{{3}} ships in more than one parcel. The ready items go first; the rest follow when they are ready, at no extra cost. Details: {{4}}.',
+  staff_weekly_report:
+    'Update: {{1}} weekly report. Net sales for the last week: {{2}}. See the full report: {{3}}.',
+  staff_monthly_report:
+    'Update: {{1}} monthly report. Net sales for the last month: {{2}}. See the full report: {{3}}.',
+  staff_seo_weekly:
+    'Update: {{1}} weekly SEO for {{2}}. See your Google clicks, views and the pages that moved: {{3}}.',
+  staff_chat_waiting:
+    'Update: {{1}}: shoppers are waiting for a reply in your chat. Open the Inbox: {{2}}.',
+  staff_invite: 'You are invited to help run {{1}}. Accept the invitation here: {{2}}.',
+  plan_bill: 'Update: {{1}}: there is a payment to look at for your plan. Open it here: {{2}}.',
+  purchase_order: 'Update: {{1}} has sent you a purchase order. See the details here: {{2}}.',
+}
+
 /** Private-use markers, so a short value ("6") never matches inside a placeholder already placed. */
 const marker = (i: number) => `${String.fromCharCode(0xe100 + i)}`
 
@@ -111,6 +135,16 @@ export function whatsappTemplateSpec(id: TemplateId, storeName: string): Channel
   const sample = sampleTemplateDataByTemplate[id]
   const data = paramFieldsOnly(id, { ...sample, storeName: storeName || sample.storeName })
   const examples = templateParams(id, data).map((v) => v.replace(/\s+/g, ' ').trim() || '-')
+  const own = OWN_BODY[id]
+  if (own) {
+    return {
+      id,
+      name: id,
+      category: 'UTILITY',
+      body: withClosing(id, own, examples.length),
+      examples,
+    }
+  }
   let body = renderWhatsapp(id, data).text
   const missing: number[] = []
   const byLength = examples
