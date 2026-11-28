@@ -29,7 +29,7 @@ type McpConnectedAppsProps = {
 
 /**
  * "Connected AI apps": every live connection, whichever way it connects. Apps that signed in
- * show their registered name (Claude, Claude Code, Cursorâ€¦); a token shows its own name.
+ * show their registered name (Claude, Claude Code, Cursor…); a token shows its own name.
  */
 export default function McpConnectedApps({ apps, onDisconnect }: McpConnectedAppsProps) {
   // Hooks
@@ -40,7 +40,7 @@ export default function McpConnectedApps({ apps, onDisconnect }: McpConnectedApp
   const canDo = (g: ApiGrantView) => {
     if (g.kind === 'oauth') return clientCanDo(copy, g.scopes)
     const s = tokenScopes(copy, g.scopes)
-    return { first: s.first, second: `${s.second} Â· ${copy.connected.tokenRuns}` }
+    return { first: s.first, second: `${s.second} · ${copy.connected.tokenRuns}` }
   }
 
   const via = (g: ApiGrantView) => {

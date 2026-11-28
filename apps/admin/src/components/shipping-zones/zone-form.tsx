@@ -33,7 +33,8 @@ type ZoneFormProps = {
   profileId?: string | null | undefined
 }
 
-const LIST_HREF = '/settings/shipping?tab=section-rates'
+/** Back to Settings → Shipping with "Shipping rates" open, where profiles and areas are listed. */
+const LIST_HREF = '/settings/shipping?open=rates'
 
 const initialForm = (zone: LoadedZone | null): ZoneFormState =>
   zone ? fromZone(zone) : emptyZone()

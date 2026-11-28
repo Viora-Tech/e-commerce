@@ -136,6 +136,7 @@ export const settingsRowsContent = {
     splitValue: (n: number) => (n === 1 ? 'Never split' : `Up to ${n} parcels`),
     courier: 'Which courier ships',
     cheapest: 'Cheapest',
+    fastest: 'Fastest',
     noCourier: 'No courier yet',
     preferred: (courier: string) => `Always ${courier}`,
     perZone: 'By region',

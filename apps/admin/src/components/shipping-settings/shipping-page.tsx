@@ -139,7 +139,9 @@ export default function ShippingPage() {
             ? r.preferred(labelOf(rule.providerId))
             : rule.mode === 'per_zone'
               ? r.perZone
-              : r.cheapest,
+              : rule.mode === 'fastest'
+                ? r.fastest
+                : r.cheapest,
     },
     { id: 'pincode', title: r.pincode, value: r.pincodeValue },
     ...(DEV

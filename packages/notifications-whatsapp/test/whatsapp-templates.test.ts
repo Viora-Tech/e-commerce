@@ -1,4 +1,4 @@
-import { TEMPLATE_IDS } from '@commerce/notifications'
+import { sampleTemplateDataByTemplate, TEMPLATE_IDS } from '@commerce/notifications'
 import { sampleTemplateData } from '@commerce/notifications/testing'
 import { describe, expect, it } from 'vitest'
 import {
@@ -86,6 +86,32 @@ describe('template specs', () => {
     expect(shipped.body).toContain('Track: {{3}}')
     // A greeting is added for the shopper's name when the copy has none.
     expect(whatsappTemplateSpec('order_cancelled', 'Waimers').body).toMatch(/^Hi \{\{1\}\}, /)
+  })
+
+  it('keeps sample data out of every body and never leaves a double space', () => {
+    // A sample value is data when it carries a digit, an @ or a space (a date range, an email,
+    // a plan name); single words such as "weekly" are enum values the copy may share.
+    const values = (v: unknown, key = ''): string[] => {
+      if (key === 'storeName') return []
+      if (typeof v === 'string' || typeof v === 'number') return [String(v)]
+      if (Array.isArray(v)) return v.flatMap((x) => values(x))
+      if (v && typeof v === 'object' && !(v instanceof Date))
+        return Object.entries(v).flatMap(([k, x]) => values(x, k))
+      return []
+    }
+    const isData = (s: string) => s.trim().length >= 4 && /[\d@\s]/.test(s)
+    // Counts the copy works out from the sample (parcels, chats, moved pages).
+    const derived = [' 2 parts', '0 chat(s)', 'page(s) moved']
+    for (const id of TEMPLATE_IDS) {
+      if (id === 'customer_message') continue
+      const { body } = whatsappTemplateSpec(id, 'Chai Point Tea House')
+      const fixed = body.replace(/\{\{\d+\}\}/g, ' ')
+      for (const value of values(sampleTemplateDataByTemplate[id]).filter(isData)) {
+        expect(fixed.includes(value), `${id} keeps "${value}": ${body}`).toBe(false)
+      }
+      for (const phrase of derived) expect(body, id).not.toContain(phrase)
+      expect(body.includes('  '), `${id} double space: ${body}`).toBe(false)
+    }
   })
 
   it("fills the examples with the store's own name", () => {

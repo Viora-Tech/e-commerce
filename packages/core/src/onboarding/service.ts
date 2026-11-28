@@ -60,6 +60,11 @@ export type CreateStoreInput = {
   profile?: BusinessProfile | undefined
   /** Plugin ids to install on the new store (e.g. the Shopify importer for a store moving from Shopify). */
   installApps?: string[]
+  /**
+   * The owner is Koomerce staff (`PLATFORM_ADMIN_EMAILS`): a test store, which gets the 30-day
+   * trial without taking one of the 20 founding places.
+   */
+  platformStaff?: boolean
 }
 
 export type CreateStoreResult = {
@@ -256,7 +261,7 @@ export async function createStore(input: CreateStoreInput): Promise<CreateStoreR
     await seedWaimersShipping(tx, storeId)
     if (input.profile) await applyBusinessProfile(tx, storeId, input.profile)
     // The trial starts at sign-up: a founding place (30 days) while the offer has places left.
-    await startSignupPlan(tx, storeId)
+    await startSignupPlan(tx, storeId, new Date(), undefined, input.platformStaff ?? false)
     // Built-in apps every store starts with (Automations, like Shopify Flow), then any asked for.
     await installStoreApps(tx, storeId, [...PREINSTALLED_APPS, ...(input.installApps ?? [])])
   })

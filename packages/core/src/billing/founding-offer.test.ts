@@ -9,6 +9,7 @@ import {
   foundingNote,
   foundingPriceOf,
   foundingView,
+  signupTrial,
   withPlanGst,
 } from './founding-offer'
 import { projectNextBill } from './next-bill'
@@ -36,6 +37,14 @@ describe('founding offer', () => {
     expect(canTakeFoundingPlace(20, true)).toBe(false)
     expect(canTakeFoundingPlace(35, true)).toBe(false)
     expect(canTakeFoundingPlace(0, false)).toBe(false)
+  })
+
+  it('gives a staff test store the 30-day trial but never a place', () => {
+    expect(signupTrial(0, true, true, 14)).toEqual({ place: false, trialDays: 30 })
+    expect(signupTrial(25, true, true, 14)).toEqual({ place: false, trialDays: 30 })
+    expect(signupTrial(0, false, true, 14)).toEqual({ place: false, trialDays: 14 })
+    expect(signupTrial(19, true, false, 14)).toEqual({ place: true, trialDays: 30 })
+    expect(signupTrial(20, true, false, 14)).toEqual({ place: false, trialDays: 14 })
   })
 
   it('applies to monthly Growth only, and only with a place', () => {
