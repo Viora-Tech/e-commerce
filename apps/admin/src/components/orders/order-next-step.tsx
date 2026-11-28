@@ -19,6 +19,7 @@ import NextStepBanner, { type NextStepTone } from '@/components/layout/next-step
 import { orderDetailContent } from '@/data/order-detail'
 import { orderNextStepContent } from '@/data/order-next-step'
 import { useCopy, useFormat } from '@/hooks/use-copy'
+import { expectedDayLabel } from '@/lib/expected-day'
 import { methodLabel, type OrderDetail, paidMethod, unfulfilledLines } from './order-detail-types'
 import type { NextStepKind } from './order-next-step-kind'
 import OrderTransitSteps from './order-transit-steps'
@@ -80,6 +81,8 @@ export default function OrderNextStep({
   const owed = fmt.money(order.balance.balancePaise)
   const shipment = order.shipment && order.shipment.status !== 'cancelled' ? order.shipment : null
   const tracking = (shipment?.tracking ?? null) as Tracking | null
+  // Courier data: null for a day that cannot be read, never formatted raw (#2503).
+  const expectedDay = expectedDayLabel(tracking?.expectedDate, fmt)
   const name = (order.shippingAddress?.name || order.customer?.name || '').split(' ')[0] ?? ''
   const paidVia = paidMethod(order)
   const method = paidVia ? methodLabel(paidVia, detail) : ''
@@ -155,9 +158,7 @@ export default function OrderNextStep({
           // The registry's name ("Delhivery"), not the stored id ("delhivery").
           shipment.providerLabel,
           copy.transit.tracking(shipment.waybill),
-          tracking?.expectedDate
-            ? copy.transit.expected(fmt.pattern(tracking.expectedDate, SHORT_DATE))
-            : null,
+          expectedDay ? copy.transit.expected(expectedDay) : null,
         ]
           .filter(Boolean)
           .join(' · ')

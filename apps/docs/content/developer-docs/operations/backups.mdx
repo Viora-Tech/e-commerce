@@ -136,6 +136,16 @@ once-per-night rule are pure functions in `packages/backup/src/alert.ts`, tested
 gets none of this; wrap it the same way (`bun scripts/backup-alert.ts attempt $?` after the run)
 if you switch.
 
+### The monitor's check on the bucket
+
+Both alerts above run inside the backup container, so they cannot say when that container is
+stopped, crash-looping or never deployed. The Cloudflare monitor (`apps/monitor`) checks the
+result instead: once an hour it lists `postgres/daily/` in the `koomerce-backup` bucket (R2
+binding `BACKUPS`, list only) and emails the monitor address when the newest dump is more than 26
+hours old, then once more when a new one lands. A bucket it cannot read counts the same way, from
+the last dump it saw. Logic and tests: `apps/monitor/src/backup.ts` and `backup.test.ts`. Deploy
+with `bunx wrangler deploy` from `apps/monitor`.
+
 ## Restoring
 
 ```sh filename="Terminal"

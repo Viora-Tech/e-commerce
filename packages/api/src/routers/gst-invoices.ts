@@ -49,6 +49,7 @@ import { documentList, documentListIds, queueList } from './gst-invoices-lists'
 import {
   addToQueue,
   emailOrderInvoice,
+  emailTestCopy,
   generateInvoice,
   invoiceFixProcedures,
 } from './gst-invoices-order-actions'
@@ -165,6 +166,8 @@ export const gstInvoicesRouter = {
   generate: generateInvoice,
   /** "Email invoice to customer": the order's issued invoice PDFs to its email (`./gst-invoices-order-actions`). */
   emailInvoice: emailOrderInvoice,
+  /** "Send a test copy to me": the invoice PDF to the signed-in member only (`./gst-invoices-order-actions`). */
+  emailTestCopy,
 
   queue: {
     /** One page of the queue: search, filters, sort and the Ready / Needs fixing views. */

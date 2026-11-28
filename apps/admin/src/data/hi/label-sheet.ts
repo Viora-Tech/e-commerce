@@ -29,6 +29,8 @@ export default [
   }),
   translation(labelPageContent, {
     title: 'लेबल तैयार नहीं',
+    failedTitle: 'लेबल नहीं मिल पाया',
+    unknown: 'यह लेबल लाने में कुछ गड़बड़ हुई। एक मिनट बाद फिर कोशिश करें।',
     close: 'यह टैब बंद करें और ऑर्डर से फिर कोशिश करें।',
   }),
 ]

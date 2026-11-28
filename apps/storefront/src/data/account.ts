@@ -312,20 +312,27 @@ export const shipmentTone: Record<ShopperShipmentState, 'good' | 'neutral' | 'ba
   cancelled: 'bad',
 }
 
-/** Dates in the store's own time zone (store.timezone), never the server's. */
+/** A value that is not a date: `Intl` throws "Invalid time value" on it, which crashed pages. */
+const unreadable = (d: Date | string) => Number.isNaN(new Date(d).getTime())
+
+/** Dates in the store's own time zone (store.timezone), never the server's; "—" when unreadable. */
 export const formatAccountDate = (d: Date | string, timeZone: string): string =>
-  new Intl.DateTimeFormat('en-IN', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone,
-  }).format(new Date(d))
+  unreadable(d)
+    ? '—'
+    : new Intl.DateTimeFormat('en-IN', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        timeZone,
+      }).format(new Date(d))
 
 export const formatAccountDateTime = (d: Date | string, timeZone: string): string =>
-  new Intl.DateTimeFormat('en-IN', {
-    day: 'numeric',
-    month: 'short',
-    hour: 'numeric',
-    minute: '2-digit',
-    timeZone,
-  }).format(new Date(d))
+  unreadable(d)
+    ? '—'
+    : new Intl.DateTimeFormat('en-IN', {
+        day: 'numeric',
+        month: 'short',
+        hour: 'numeric',
+        minute: '2-digit',
+        timeZone,
+      }).format(new Date(d))

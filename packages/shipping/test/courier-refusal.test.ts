@@ -23,6 +23,19 @@ describe('courier refusals keep their reason for staff', () => {
     expect(await courierRefusalReason(res)).toBe('pincode invalid; weight')
   })
 
+  it("reads Delhivery's rmk field", async () => {
+    const err = await courierFetch('delhivery', 'https://x.test', {
+      fetchImpl: reply(
+        400,
+        JSON.stringify({ success: false, rmk: 'ClientWarehouse matching query does not exist.' }),
+      ),
+    }).catch((e: unknown) => e)
+    expect((err as CourierError).reason).toBe('ClientWarehouse matching query does not exist.')
+    expect(describeCourierFailureForStaff(err)).toBe(
+      'The courier refused it: ClientWarehouse matching query does not exist.',
+    )
+  })
+
   it('ignores HTML error pages and empty bodies', async () => {
     expect(await courierRefusalReason(new Response('<html><body>Bad</body></html>'))).toBe(
       undefined,

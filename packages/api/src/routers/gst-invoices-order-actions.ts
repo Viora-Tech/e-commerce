@@ -1,14 +1,17 @@
 /**
  * The GST invoices procedures behind its order actions (developer docs, Plugins, "Order
  * actions"): adding orders to the invoice queue, "Generate GST invoice" and "Email invoice to
- * customer". Split out of `./gst-invoices.ts`, which mounts them as `gstInvoices.queue.add`,
- * `gstInvoices.generate` and `gstInvoices.emailInvoice`.
+ * customer", plus the invoice page's "Send a test copy to me". Split out of `./gst-invoices.ts`,
+ * which mounts them as `gstInvoices.queue.add`, `gstInvoices.generate`, `gstInvoices.emailInvoice`
+ * and `gstInvoices.emailTestCopy`.
  */
 import { enqueueAppJob, permissions } from '@commerce/core'
 import {
   defaultInvoiceDate,
+  documentsByIds,
   enqueueOrderParcels,
   GST_INVOICES_ID,
+  hasPdf,
   InvoiceError,
   invoicesToEmail,
   isCancelledOrder,
@@ -21,7 +24,7 @@ import {
 } from '@commerce/plugin-gst-invoices/server'
 import { ORPCError } from '@orpc/server'
 import { z } from 'zod'
-import { BULK_MAX, can } from '../procedures'
+import { BULK_MAX, can, heavy } from '../procedures'
 import { createEmailBatch, orderIdsByNumber } from '../services/gst-invoices.service'
 import { asOrpc, queueChanged, renderDeps, requireInstalled } from './gst-invoices-context'
 import { Selection, selectedIds } from './gst-invoices-selection'
@@ -171,6 +174,39 @@ export const emailOrderInvoice = can(permissions.ORDERS_WRITE)
     } catch (err) {
       asOrpc(err)
     }
+  })
+
+/**
+ * "Send a test copy to me" on the invoice page: the same invoice email and PDF, sent only to the
+ * signed-in member's own address (never the buyer), labelled a test copy, and not noted on the
+ * order. The page watches the returned batch like "Email to buyer".
+ */
+export const emailTestCopy = can(permissions.ORDERS_WRITE)
+  .use(heavy('bulk'))
+  .input(z.object({ id: z.uuid() }))
+  .handler(async ({ context, input }) => {
+    await requireInstalled(context)
+    const jobs = context.appJobs
+    if (!jobs) {
+      throw new ORPCError('SERVICE_UNAVAILABLE', { message: 'The worker queue is not configured' })
+    }
+    const to = context.session.user.email?.trim()
+    if (!to) throw new ORPCError('BAD_REQUEST', { message: 'Your account has no email address' })
+    const [row] = await documentsByIds(context.tx, [input.id])
+    if (!row) throw new ORPCError('NOT_FOUND', { message: 'Invoice not found' })
+    if (!hasPdf(row)) {
+      throw new ORPCError('BAD_REQUEST', {
+        message: 'This invoice has no PDF. An invoice recorded from outside Koomerce has none.',
+      })
+    }
+    const { storeId } = context.scope
+    const batch = await createEmailBatch(context.tx, storeId, 1)
+    const data = { batchId: batch.id, ids: [row.id], testTo: to }
+    // The job reads the batch row, so it is queued once that is saved.
+    context.afterCommit(async () => {
+      await enqueueAppJob(jobs, { storeId, pluginId: GST_INVOICES_ID, name: 'email', data })
+    })
+    return { batchId: batch.id, to }
   })
 
 /** The issued tax invoices of the orders selected in Orders, for its bulk Print invoices. */

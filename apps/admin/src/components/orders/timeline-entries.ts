@@ -158,7 +158,11 @@ export function buildEntries(
     })
   }
 
-  return entries.sort((a, b) => b.at.getTime() - a.at.getTime())
+  /* An entry whose time cannot be read is left out: `groupByDay` keys each by its day, and one
+     Invalid Date from courier or import data threw "Invalid time value" for the whole page. */
+  return entries
+    .filter((e) => !Number.isNaN(e.at.getTime()))
+    .sort((a, b) => b.at.getTime() - a.at.getTime())
 }
 
 /** Newest day first, entries inside a day newest first, the way Shopify reads. */

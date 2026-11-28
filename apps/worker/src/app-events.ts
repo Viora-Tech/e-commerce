@@ -3,8 +3,11 @@ import {
   APP_JOBS_QUEUE,
   type AppEventJob,
   type AppJobData,
+  type DeliverOptions,
+  type DeliveryResult,
   type DispatchDeps,
   deliverNotification,
+  deliverTestCopy,
   dispatchAppEvent,
   dispatchAppJob,
   dispatchAppJobFailure,
@@ -15,7 +18,7 @@ import {
   storeAppContext,
 } from '@commerce/core'
 import { getRegistries, registriesForStore } from '@commerce/core/registries'
-import { type Db, withStore } from '@commerce/db'
+import { type Db, type StoreTx, withStore } from '@commerce/db'
 import type { Attachment, TemplateId } from '@commerce/notifications'
 import { logger } from '@commerce/observability/logging'
 import {
@@ -32,6 +35,41 @@ type AppOpts = {
   storefrontUrl?: string | undefined
   /** Lets app jobs (the Shopify importer) queue the images they store for processing. */
   mediaProcess?: MediaProcessQueue | undefined
+}
+
+type NotifyInput = Parameters<NonNullable<DispatchDeps['notify']>>[1]
+
+/** How an app's order email is sent: email channels, sent again on request, its files added. */
+async function sendOptions(
+  tx: StoreTx,
+  storeId: string,
+  input: NotifyInput,
+  opts: AppOpts,
+): Promise<DeliverOptions> {
+  return {
+    registry: (await registriesForStore(tx, storeId)).notifications,
+    settingsSecret: opts.settingsSecret,
+    storefrontUrl: opts.storefrontUrl,
+    resend: true,
+    requires: 'email',
+    data: {
+      documentLabel: input.documentLabel,
+      document: input.document,
+      links: input.links,
+    },
+    extras: async () => ({
+      links: input.links ?? [],
+      attachments: input.attachments ?? [],
+    }),
+  }
+}
+
+/** What `ctx.notify` resolves with: how many went out and each failure's reason. */
+function sendSummary(results: DeliveryResult[]) {
+  return {
+    sent: results.filter((r) => r.ok).length,
+    errors: results.flatMap((r) => (r.ok ? [] : [`${r.to}: ${r.error}`])),
+  }
 }
 
 /** Everything app hooks and jobs need, resolved per store on demand. */
@@ -57,28 +95,21 @@ export function appDeps(db: Db, opts: AppOpts): DispatchDeps {
         deliverNotification(
           { storeId, tx },
           { orderId: input.orderId, template: input.template },
-          {
-            registry: (await registriesForStore(tx, storeId)).notifications,
-            settingsSecret: opts.settingsSecret,
-            storefrontUrl: opts.storefrontUrl,
-            resend: true,
-            requires: 'email',
-            data: {
-              documentLabel: input.documentLabel,
-              document: input.document,
-              links: input.links,
-            },
-            extras: async () => ({
-              links: input.links ?? [],
-              attachments: input.attachments ?? [],
-            }),
-          },
+          await sendOptions(tx, storeId, input, opts),
         ),
       )
-      return {
-        sent: results.filter((r) => r.ok).length,
-        errors: results.flatMap((r) => (r.ok ? [] : [`${r.to}: ${r.error}`])),
-      }
+      return sendSummary(results)
+    },
+    // "Send a test copy to me": the staff member's address only, nothing recorded on the order.
+    notifyTestCopy: async (storeId, input) => {
+      const results = await withStore(db, storeId, async (tx) =>
+        deliverTestCopy(
+          { storeId, tx },
+          { orderId: input.orderId, template: input.template, to: input.to },
+          await sendOptions(tx, storeId, input, opts),
+        ),
+      )
+      return sendSummary(results)
     },
   }
 }

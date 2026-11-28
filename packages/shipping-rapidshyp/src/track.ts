@@ -10,7 +10,7 @@
  * was unreadable and fell back to `new Date(0)`: tracking showed 1 Jan 1970. The old names are
  * still read as a fallback; a scan whose time cannot be read is left out, never dated 1970.
  */
-import { dayKey } from '@commerce/dates'
+import { calendarDayOf } from '@commerce/dates'
 import {
   CourierError,
   courierTimeToIso,
@@ -97,13 +97,16 @@ export function rapidshypTracking(
     })
   }
   events.sort((a, b) => a.at.localeCompare(b.at))
-  // Day first like every RapidShyp date ("22-04-2026"); slicing it gave "22-04-2026" as a day.
+  /* Day first like every RapidShyp date ("30-11-2026"). The adapter before 28 Nov sliced it and
+     stored "30-11-2026" as the day, which the order page could not format ("Invalid time value").
+     Only a real `YYYY-MM-DD` is ever stored; an unreadable date is left out. */
   const edd = courierTimeToIso(detail.current_courier_edd)
+  const expectedDate = calendarDayOf(edd ?? detail.current_courier_edd) ?? undefined
 
   return {
     waybill,
     status,
     events,
-    expectedDate: edd ? dayKey(new Date(edd)) : undefined,
+    ...(expectedDate ? { expectedDate } : {}),
   }
 }

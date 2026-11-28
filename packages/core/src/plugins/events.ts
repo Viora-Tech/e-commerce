@@ -112,6 +112,13 @@ export type DispatchDeps = {
         input: Parameters<AppHookContext['notify']>[0],
       ) => ReturnType<AppHookContext['notify']>)
     | undefined
+  /** Backs `ctx.notifyTestCopy`: the order email to one staff address only, nothing recorded. */
+  notifyTestCopy?:
+    | ((
+        storeId: string,
+        input: Parameters<NonNullable<AppHookContext['notifyTestCopy']>>[0],
+      ) => ReturnType<AppHookContext['notify']>)
+    | undefined
   /** Backs `ctx.processMedia`; the worker passes its media-processing queue. */
   mediaProcess?: MediaProcessQueue | undefined
 }
@@ -143,6 +150,12 @@ function appContext(deps: DispatchDeps, storeId: string, tag: string): AppHookCo
       deps.notify
         ? deps.notify(storeId, input)
         : Promise.resolve({ sent: 0, errors: ['notifications are not available here'] }),
+    ...(deps.notifyTestCopy
+      ? {
+          notifyTestCopy: (input: Parameters<NonNullable<AppHookContext['notifyTestCopy']>>[0]) =>
+            (deps.notifyTestCopy as NonNullable<DispatchDeps['notifyTestCopy']>)(storeId, input),
+        }
+      : {}),
     ...(deps.mediaProcess
       ? {
           processMedia: (mediaId: string, opts?: { bulk?: boolean }) =>

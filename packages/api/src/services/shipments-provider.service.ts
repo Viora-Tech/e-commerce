@@ -17,6 +17,14 @@ import { loadShippingSettings } from './shipping.service'
 export const courierToRpc = (err: unknown): never => {
   if (err instanceof CourierError) {
     const detail = describeCourierFailureForStaff(err)
+    /* The refusal's facts (`label_not_ready`) travel with it, so the label route can say
+       "try again in a minute" (409) instead of a plain failure. */
+    if (err.detail) {
+      throw new ORPCError('BAD_REQUEST', {
+        message: detail,
+        data: { ...err.detail, provider: err.provider },
+      })
+    }
     throw new ORPCError('BAD_REQUEST', { message: detail })
   }
   if (err instanceof Error) throw new ORPCError('BAD_REQUEST', { message: err.message })

@@ -21,7 +21,10 @@ export const labelSheetContent = {
   tooMany: (max: number) => `Print up to ${max} labels at a time. Select fewer and try again.`,
   /** Toast after printing when some were left out: "1 label left out: #2503 Delhivery: no label yet". */
   leftOut: (n: number, list: string) => `${plural(n, 'label', 'labels')} left out: ${list}`,
-  /** One left-out label: "#2503 Delhivery: no label yet"; without an order or courier, less. */
+  /**
+   * One left-out label: "#2503 Delhivery: no label yet"; without an order or courier, less. A
+   * failed fetch passes the courier's own words as `reason` ("The courier refused it: ...").
+   */
   skipLine: (order: number | null, courier: string | null, reason: string) =>
     [order === null ? null : `#${order}`, courier ? `${courier}: ${reason}` : reason]
       .filter(Boolean)
@@ -41,5 +44,9 @@ export const labelSheetContent = {
  */
 export const labelPageContent = {
   title: 'Label not ready',
+  /** Title when the courier refused, or there is none on file. */
+  failedTitle: 'Could not get the label',
+  /** When something went wrong on our side and there is no courier sentence. */
+  unknown: 'Something went wrong getting this label. Try again in a minute.',
   close: 'Close this tab and try again from the order.',
 }

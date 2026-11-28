@@ -1,6 +1,7 @@
 /**
  * SOURCE OF TRUTH KEYWORDS: @commerce/dates, DEFAULT_TIME_ZONE, IST_OFFSET_MS, formatInZone,
- *   dayKey, startOfDay, startOfMonth, dayStart, wallClock, zoneOffsetMs, msUntil, formatCountdown
+ *   dayKey, startOfDay, startOfMonth, dayStart, wallClock, zoneOffsetMs, msUntil, formatCountdown,
+ *   calendarDayOf, isValidDate
  * WHAT:  Store-timezone date maths (day/month boundaries, day keys) and the one cached
  *        `Intl.DateTimeFormat` every date label goes through.
  * WHY:   The IST offset was hand-written in seven places and ~13 admin screens built their own
@@ -120,4 +121,39 @@ export function formatCountdown(ms: number): string {
   if (days > 0) return `${days}d ${hours}h`
   if (hours > 0) return `${hours}h ${minutes}m`
   return `${minutes}m`
+}
+
+/** True for a `Date` that holds a real instant (not `new Date('30-11-2026')`). */
+export function isValidDate(d: Date): boolean {
+  return !Number.isNaN(d.getTime())
+}
+
+/**
+ * A stored calendar day as `YYYY-MM-DD`, or null when it cannot be read.
+ *
+ * Couriers' expected delivery dates were stored as they came until 28 Nov 2026: RapidShyp's
+ * "30-11-2026" (day first) sat in `shipment.tracking.expectedDate`, and `new Date()` of it is an
+ * Invalid Date, so formatting it threw "Invalid time value" and took down the whole order page.
+ * Read here: `YYYY-MM-DD` (a time after it ignored), day-first `DD-MM-YYYY` (`-`, `/` or `.`),
+ * or an instant with its own zone (its day in `timeZone`). A day that does not exist (31-02) is
+ * null. Anything else is null, never passed on.
+ */
+export function calendarDayOf(raw: unknown, timeZone: string = DEFAULT_TIME_ZONE): string | null {
+  if (raw instanceof Date) return isValidDate(raw) ? dayKey(raw, timeZone) : null
+  if (typeof raw !== 'string') return null
+  const s = raw.trim()
+  const ymd = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:$|[ T]\d)/.exec(s)
+  const dmy = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})(?:$|[ T]\d)/.exec(s)
+  const named = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(s)
+  if (ymd && named) {
+    const at = new Date(s)
+    return isValidDate(at) ? dayKey(at, timeZone) : null
+  }
+  const parts = ymd ? [ymd[1], ymd[2], ymd[3]] : dmy ? [dmy[3], dmy[2], dmy[1]] : null
+  if (!parts) return null
+  const [y = '', m = '', d = ''] = parts
+  const day = `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`
+  const at = new Date(`${day}T00:00:00.000Z`)
+  // `Date` rolls 31-02 over to March; a day that does not round-trip is not a day.
+  return isValidDate(at) && at.toISOString().slice(0, 10) === day ? day : null
 }

@@ -1,3 +1,4 @@
+import { logger } from '@commerce/observability/logging'
 import { ORPCError } from '@orpc/server'
 import { appRouter, call, serverContext } from '@/lib/api'
 import { labelProblemPage } from '@/lib/label-problem-page'
@@ -12,7 +13,7 @@ type Params = { params: Promise<{ id: string }> }
  * it), so the key never reaches the browser. The router checks the session, the member's
  * permission and the store; this only turns its file into a PDF the browser shows inline.
  */
-export const GET = withEvlog(async (_request: Request, { params }: Params) => {
+export const GET = withEvlog(async (request: Request, { params }: Params) => {
   const { id } = await params
   try {
     const context = await serverContext()
@@ -31,11 +32,21 @@ export const GET = withEvlog(async (_request: Request, { params }: Params) => {
     if (error instanceof ORPCError && error.code === 'FORBIDDEN') {
       return new Response('Forbidden', { status: 403 })
     }
-    // The courier could not hand the label over: say why (our wording, never the courier's raw).
+    /* The courier could not hand the label over: say why, with the courier's own words
+       ("Delhivery did not hand over the label for #2503: ..."), as staff read them. */
     if (error instanceof ORPCError && error.code === 'BAD_REQUEST') {
       const data = error.data as { code?: unknown } | undefined
-      return labelProblemPage(error.message, data?.code === 'label_not_ready')
+      const notReady = data?.code === 'label_not_ready'
+      return labelProblemPage(request, notReady ? 'not_ready' : 'courier', error.message)
     }
-    return new Response('Not found', { status: 404 })
+    if (error instanceof ORPCError && error.code === 'NOT_FOUND') {
+      return labelProblemPage(request, 'not_found', error.message)
+    }
+    // Our own failure: logged with its words, answered with ours (still a 4xx, never a 5xx page).
+    logger.error('shipment label route failed', {
+      shipmentId: id,
+      error: error instanceof Error ? error.message : String(error),
+    })
+    return labelProblemPage(request, 'unknown')
   }
 })

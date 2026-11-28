@@ -1,7 +1,7 @@
 'use client'
 
 import type { DocumentSnapshot } from '@commerce/invoices'
-import { Download, Pencil, Printer, Send } from '@commerce/ui/icons'
+import { Download, Pencil, Printer, Send, UserRound } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@commerce/ui/shadcn/tooltip'
 import { useState } from 'react'
@@ -43,10 +43,25 @@ const POLL_TRIES = 12
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
+/** Watch an email batch until the worker sent or failed it, or say it is still on its way. */
+async function watchBatch(
+  batchId: string,
+): Promise<{ state: 'sent' | 'failed' | 'queued'; error?: string | undefined }> {
+  for (let i = 0; i < POLL_TRIES; i += 1) {
+    await wait(POLL_MS)
+    const b = await api.gstInvoices.batch({ id: batchId })
+    if (b.sent > 0) return { state: 'sent' }
+    if (b.failed > 0) return { state: 'failed', error: b.errors[0] }
+  }
+  return { state: 'queued' }
+}
+
 /**
  * The invoice page's header actions (owner, 28 Nov 2026): "Email to buyer" as the one main
  * button; Edit invoice (greyed with its lock reason when locked), Print and Download PDF in the
- * ⋯ menu. Edit opens the same side sheet the Edit invoice card used to. The email goes through the Invoices list's bulk
+ * ⋯ menu, plus "Send a test copy to me" (owner, 29 Nov 2026): the same email and PDF to the
+ * signed-in member only (`gstInvoices.emailTestCopy`), never the buyer and not on the order's
+ * timeline. Edit opens the same side sheet the Edit invoice card used to. The email goes through the Invoices list's bulk
  * Email (`gstInvoices.bulkEmail`) with this one invoice, so it is the same `document_copy` email
  * and job; the page then watches the batch to say whether it was sent.
  */
@@ -80,22 +95,39 @@ export default function InvoiceDetailActions({
         toast.error(copy.failed, { id })
         return
       }
-      for (let i = 0; i < POLL_TRIES; i += 1) {
-        await wait(POLL_MS)
-        const b = await api.gstInvoices.batch({ id: queued.batchId })
-        if (b.sent > 0) {
-          toast.success(copy.sent(buyerEmail), { id })
-          return
-        }
-        if (b.failed > 0) {
-          toast.error(copy.failed, { id, description: b.errors[0] })
-          return
-        }
+      const done = await watchBatch(queued.batchId)
+      if (done.state === 'sent') {
+        toast.success(copy.sent(buyerEmail), { id })
+        return
+      }
+      if (done.state === 'failed') {
+        toast.error(copy.failed, { id, description: done.error })
+        return
       }
       // The worker is busy: the job still runs, and the order's timeline notes the send.
       toast.success(copy.queued, { id })
     } catch (err) {
       toast.error(errorText(err, copy.failed), { id })
+    } finally {
+      setEmailing(false)
+    }
+  }
+
+  const handleTestCopy = async () => {
+    setEmailing(true)
+    const id = toast.loading(copy.testSending)
+    try {
+      const queued = await api.gstInvoices.emailTestCopy({ id: invoiceId })
+      const done = await watchBatch(queued.batchId)
+      if (done.state === 'failed') {
+        toast.error(copy.testFailed, { id, description: done.error })
+        return
+      }
+      toast.success(done.state === 'sent' ? copy.testSent(queued.to) : copy.testQueued(queued.to), {
+        id,
+      })
+    } catch (err) {
+      toast.error(errorText(err, copy.testFailed), { id })
     } finally {
       setEmailing(false)
     }
@@ -161,6 +193,12 @@ export default function InvoiceDetailActions({
           },
           { label: detailCopy.print, icon: Printer, onSelect: onPrint },
           { label: detailCopy.download, icon: Download, onSelect: onDownload },
+          {
+            label: copy.testCopy,
+            icon: UserRound,
+            description: copy.testCopyNote,
+            onSelect: handleTestCopy,
+          },
         ]}
       />
       {editing && edit ? (

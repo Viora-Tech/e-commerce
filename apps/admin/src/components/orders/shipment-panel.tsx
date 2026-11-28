@@ -12,6 +12,7 @@ import ShipmentDetails from '@/components/shipments/shipment-details'
 import { sharedParcelContent } from '@/data/shared-parcel'
 import { shipmentPanelContent } from '@/data/shipping'
 import { useCopy, useFormat } from '@/hooks/use-copy'
+import { expectedDayLabel } from '@/lib/expected-day'
 import { routes } from '@/lib/routes'
 import type { OrderShipment } from './order-detail-types'
 
@@ -26,8 +27,6 @@ type ShipmentPanelProps = {
   onChanged: () => void
 }
 
-const SHORT_DATE = { day: 'numeric', month: 'short' } as const
-const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/
 /** Scans shown before "Show all": the latest few say where the parcel is. */
 const SCANS_SHOWN = 3
 
@@ -81,11 +80,9 @@ export default function ShipmentPanel({
   const shownEvents = allScans ? events : events.slice(0, SCANS_SHOWN)
   const host = shipment.sameBoxAs
   const riders = shipment.alsoCarries
-  // The courier's "2026-11-23" read as a calendar day: "23 Nov".
-  const expectedDay = tracking?.expectedDate?.slice(0, 10) ?? ''
-  const expected = ISO_DAY.test(expectedDay)
-    ? fmt.pattern(`${expectedDay}T12:00:00Z`, SHORT_DATE)
-    : (tracking?.expectedDate ?? null)
+  /* The courier's day as "23 Nov". Never the raw value: rows from before 28 Nov hold RapidShyp's
+     "30-11-2026", which is read day first; anything unreadable shows no expected date. */
+  const expected = expectedDayLabel(tracking?.expectedDate, fmt)
 
   return (
     <DataCard

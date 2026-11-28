@@ -326,6 +326,8 @@ export const ACTION_DOCS: Record<string, string> = {
   'gstInvoices.download': "One document's PDF.",
   'gstInvoices.emailInvoice':
     '"Email invoice to customer": the order\'s issued invoice PDFs to its email (./gst-invoices-order-actions).',
+  'gstInvoices.emailTestCopy':
+    '"Send a test copy to me": the invoice PDF to the signed-in member only (./gst-invoices-order-actions).',
   'gstInvoices.forOrder': 'Documents and refunds for the order card.',
   'gstInvoices.generate':
     '"Generate GST invoice": queue and issue one order at once (./gst-invoices-order-actions).',
