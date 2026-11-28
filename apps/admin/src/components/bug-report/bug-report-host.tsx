@@ -23,7 +23,7 @@ type BugReportHostProps = {
 /** Floating button classes per placement; the shared look comes from BUTTON_LOOK. */
 const BUTTON_PLACEMENT = {
   frame:
-    'absolute bottom-[calc(max(1rem,env(safe-area-inset-bottom))+3.25rem)] left-4 md:bottom-5 md:left-5',
+    'absolute bottom-[calc(max(1rem,env(safe-area-inset-bottom))+3.25rem)] left-4 md:bottom-5 md:left-5 md:[body:has([data-page-fill])_&]:hidden',
   screen:
     'fixed right-4 bottom-[calc(max(1rem,env(safe-area-inset-bottom))+0.25rem)] md:right-5 md:bottom-5',
 } as const
