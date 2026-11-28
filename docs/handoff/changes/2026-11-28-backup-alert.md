@@ -24,7 +24,7 @@ owner's Gmail through Email Routing) now also checks the result in R2:
 - `src/index.ts`: `listBackups` and `runBackupCheck`, run from `scheduled`.
 - `wrangler.jsonc`: R2 binding `BACKUPS` → bucket `koomerce-backup`. List only, about 24 Class A
   operations a day.
-- Tests: `src/backup.test.ts` (13 cases, including the 12–13 Nov case and an unreadable bucket).
+- Tests: `src/backup.test.ts` (14 cases, including the 12–13 Nov case and an unreadable bucket).
 - Docs: developer docs `operations/backups.mdx`, "The monitor's check on the bucket".
 
 ## To go live (owner)
