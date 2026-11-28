@@ -6,7 +6,6 @@ import { Label } from '@commerce/ui/shadcn/label'
 import { Switch } from '@commerce/ui/shadcn/switch'
 import { useState } from 'react'
 import PageHeader from '@/components/layout/page-header'
-import StatusChip from '@/components/layout/status-chip'
 import ResourceTable, { type ResourceColumnSpec } from '@/components/table/resource-table'
 import ViewSelect from '@/components/table/view-select'
 import { appsContent } from '@/data/apps'
@@ -25,7 +24,8 @@ const PER_PAGE = 25
 /**
  * Orders the score calls risky, and COD orders waiting for (or past) the customer's answer, in
  * the list layout Loyalty's Members and Back in stock's Sign-ups use: the view select and search
- * in the table's own toolbar, "Only orders not shipped" in the header.
+ * in the table's own toolbar, "Only orders not shipped" in the header. Risk is one plain word
+ * (High, Medium, Low) and the COD answer plain text, so the list carries one badge per row.
  */
 export default function RiskyOrdersPage() {
   // Hooks
@@ -84,7 +84,7 @@ export default function RiskyOrdersPage() {
       title: c.columns.risk,
       render: (o) =>
         o.level ? (
-          <RiskChip level={o.level} label={copy.levels[o.level] ?? o.level} score={o.score} />
+          <RiskChip level={o.level} label={c.riskWord[o.level] ?? o.level} />
         ) : null,
     },
     {
@@ -92,12 +92,9 @@ export default function RiskyOrdersPage() {
       title: c.columns.answer,
       render: (o) =>
         o.verification ? (
-          <StatusChip
-            variant="dot"
-            tone={o.verification === 'unconfirmed' ? 'attention' : 'neutral'}
-          >
+          <span className="text-muted-foreground">
             {copy.verification[o.verification] ?? o.verification}
-          </StatusChip>
+          </span>
         ) : null,
     },
     {

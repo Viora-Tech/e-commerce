@@ -28,11 +28,12 @@ import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
 import { routes } from '@/lib/routes'
 import PeriodTabs, { type Period } from './period-tabs'
-import RiskChip from './risk-chip'
 
-const LEVELS = ['high', 'medium', 'low'] as const
-
-/** The COD & RTO app's home: RTO rates, COD answers, open orders by risk, worst PIN codes. */
+/**
+ * The COD & RTO app's home, kept plain (owner, 28 Nov 2026): one status line, three numbers
+ * (parcels returned, risky orders to check, COD orders with no answer), one main action, and
+ * the PIN codes that send parcels back most.
+ */
 export default function OverviewPage() {
   // Hooks
   const copy = useCopy(codRtoContent)
@@ -43,10 +44,9 @@ export default function OverviewPage() {
     () => api.codRto.overview({ days: Number(period) }),
     [period],
   )
+  // Only for the status line: if this read fails the page still shows its numbers.
+  const { data: settings } = useLoad(() => api.codRto.settings.get(), [])
   const [scoring, setScoring] = useState(false)
-
-  // Helpers
-  const pct = (n: number) => `${f.number(n)}%`
 
   // Event handlers
   const handleScoreOpen = async () => {
@@ -64,14 +64,28 @@ export default function OverviewPage() {
 
   // Render logic
   const o = copy.overview
+  const pct = (n: number) => `${f.number(n)}%`
+  const status = settings
+    ? `${o.appOn} · ${settings.verification.enabled ? o.codOn : o.codOff}`
+    : null
 
   return (
     // Essential's column, as Loyalty and Back in stock: about 50rem, centred.
     <div className="mx-auto flex w-full max-w-[50rem] flex-col gap-5">
       <PageHeader
         title={o.title}
-        summary={o.subtitle}
-        actions={<PeriodTabs value={period} onChange={setPeriod} />}
+        summary={status}
+        actions={
+          <>
+            <PeriodTabs value={period} onChange={setPeriod} />
+            <Button
+              nativeButton={false}
+              render={<Link href={routes.apps.page('cod-rto', 'orders')} />}
+            >
+              {o.viewRisky}
+            </Button>
+          </>
+        }
       />
       {failed ? (
         <LoadFailedState
@@ -91,90 +105,36 @@ export default function OverviewPage() {
                 note: o.rtoRateNote(data.rto.count, data.rto.shipments),
               },
               {
-                id: 'cod',
-                label: o.codRate,
-                value: pct(data.cod.codRate),
-                note: o.rateNote(data.cod.codRto, data.cod.codFinished),
-              },
-              {
-                id: 'prepaid',
-                label: o.prepaidRate,
-                value: pct(data.cod.prepaidRate),
-                note: o.rateNote(data.cod.prepaidRto, data.cod.prepaidFinished),
-              },
-              {
-                id: 'goods',
-                label: o.rtoCost,
-                value: f.moneyCompact(data.rto.goodsPaise),
-                note: o.rtoCostNote,
-              },
-            ]}
-          />
-          <StatStrip
-            tiles={[
-              {
-                id: 'confirmed',
-                label: o.confirmedRate,
-                value: pct(data.confirmation.confirmedRate),
-                note: o.confirmedNote(data.confirmation.confirmed, data.confirmation.asked),
+                id: 'risky',
+                label: o.risky,
+                value: f.number(data.openByLevel.high + data.openByLevel.medium),
+                note: o.riskyNote,
               },
               {
                 id: 'waiting',
                 label: o.waiting,
                 value: f.number(data.confirmation.pending + data.confirmation.unconfirmed),
-                note: o.waitingNote(data.confirmation.unconfirmed),
-              },
-              {
-                id: 'cancelled',
-                label: o.cancelledByShopper,
-                value: f.number(data.confirmation.cancelled),
-                note: o.cancelledNote,
+                note: o.waitingNote,
               },
             ]}
           />
-          <DataCard
-            title={o.riskTitle}
-            subtitle={o.riskHelp}
-            bodyClassName="flex flex-col gap-3"
-            action={
-              <Button
-                variant="outline"
-                size="sm"
-                nativeButton={false}
-                render={<Link href={routes.apps.page('cod-rto', 'orders')} />}
-              >
-                {o.viewRisky}
-              </Button>
-            }
-          >
-            <div className="flex flex-wrap gap-3">
-              {LEVELS.map((l) => (
-                <span key={l} className="flex items-center gap-2">
-                  <RiskChip level={l} label={copy.levels[l] ?? l} />
-                  <span className="text-body font-semibold tabular-nums">
-                    {f.number(data.openByLevel[l])}
-                  </span>
-                </span>
-              ))}
-            </div>
-            {data.unscored > 0 ? (
-              <Alert
-                action={
-                  <Button
-                    loading={scoring}
-                    size="sm"
-                    variant="outline"
-                    disabled={scoring}
-                    onClick={handleScoreOpen}
-                  >
-                    {o.scoreOpen}
-                  </Button>
-                }
-              >
-                <AlertDescription>{o.unscored(data.unscored)}</AlertDescription>
-              </Alert>
-            ) : null}
-          </DataCard>
+          {data.unscored > 0 ? (
+            <Alert
+              action={
+                <Button
+                  loading={scoring}
+                  size="sm"
+                  variant="outline"
+                  disabled={scoring}
+                  onClick={handleScoreOpen}
+                >
+                  {o.scoreOpen}
+                </Button>
+              }
+            >
+              <AlertDescription>{o.unscored(data.unscored)}</AlertDescription>
+            </Alert>
+          ) : null}
           <DataCard title={o.pincodesTitle} flush>
             <Table>
               <TableHeader>
@@ -212,11 +172,9 @@ export default function OverviewPage() {
           </DataCard>
         </>
       ) : (
-        // Two stat strips (4 and 3 figures), the risk card and the PIN code table.
+        // Three figures and the PIN code table.
         <>
-          <StatStrip tiles={[]} loading placeholders={4} />
           <StatStrip tiles={[]} loading placeholders={3} />
-          <DataCardSkeleton fields={0} lines={2} />
           <DataCardSkeleton fields={0} lines={4} />
         </>
       )}

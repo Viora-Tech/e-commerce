@@ -22,6 +22,28 @@ No migration. Layout and naming only; no API or behaviour change.
 - No test files touch these pages. Typecheck of `apps/admin`, biome on the touched files and
   the component checker (no new findings) ran here.
 
+## Second pass: plainer pages (owner, 28 Nov 2026)
+
+The owner passed d44938a9b and asked for less design: "make it easy for users". Layout and copy
+only; same API calls (Overview also reads `codRto.settings.get` for its status line).
+
+- Overview: one status line under the title ("App is on · COD confirmation on/off"), three
+  figures (Parcels returned, Risky orders to check = open high + medium, COD orders with no
+  answer = pending + no answer), one main button "See risky orders" in the header beside the
+  period. Removed: the second stat strip (confirmed rate, cancelled from link), COD vs prepaid
+  RTO rate, goods sent back, the "Open orders by risk" card with its chips, the subtitle. The
+  "no score yet" alert and the PIN code table stay.
+- Risky orders: risk shows as one word (High / Medium / Low, `orders.riskWord`), no score; the
+  COD answer is plain text instead of a dot chip. Subtitle "Check these before you ship."
+- Settings: no page subtitle; each group has one short line (groups renamed "Risk levels" and
+  "Checkout"); every hint is one line, with tag names and server details left out.
+- Return reasons: shorter subtitle only.
+- Copy keys removed with their Hindi: `overview.subtitle`, `codRate`, `prepaidRate`, `rateNote`,
+  `rtoCost(Note)`, `confirmedRate/Note`, `cancelledByShopper/Note`, `riskTitle`, `riskHelp`,
+  `settings.subtitle`. Added: `overview.appOn/codOn/codOff/risky/riskyNote`, `orders.riskWord`;
+  `overview.waitingNote` is now a plain string.
+- Checked: typecheck of `apps/admin`, biome on the touched files.
+
 ## Left to do / for the owner to check
 
 - localhost:3200 `/apps/cod-rto`, `/apps/cod-rto/orders`, `/apps/cod-rto/returns`,
