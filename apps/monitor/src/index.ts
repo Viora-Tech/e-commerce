@@ -8,9 +8,23 @@
  *   a failed deploy, a stopped container). The token must match the DOKPLOY_TOKEN secret.
  *   CPU, memory and disk readings from the server schedule go through src/server.ts: CPU is
  *   made whole-machine and must stay high for a few readings in a row before it emails.
+ * - Once an hour (first cron tick of the hour): the backup dead man's switch in src/backup.ts.
+ *   Lists the nightly dumps in the R2 backup bucket (`BACKUPS`) and emails when the newest is
+ *   over 26 hours old, and again when a new one lands.
  */
 import { EmailMessage } from 'cloudflare:email'
 import { siteConfig } from '@commerce/config/site'
+import {
+  BACKUP_PREFIX,
+  type BackupListing,
+  type BackupState,
+  backupEmail,
+  freshBackupState,
+  isBackupCheckTick,
+  newestBackup,
+  nextBackupState,
+  sameBackupState,
+} from './backup'
 import {
   CHECKS,
   type Check,
@@ -35,6 +49,8 @@ type Env = {
   STATE: KVNamespace
   NOTIFY: SendEmail
   DOKPLOY_TOKEN: string
+  /** The R2 bucket the nightly backup writes to (wrangler.jsonc r2_buckets), read-only here. */
+  BACKUPS?: R2Bucket
   /** Cores on the app server, when the alert payload does not say (wrangler.jsonc vars). */
   SERVER_CPU_CORES?: string
 }
@@ -43,6 +59,8 @@ const FROM = 'monitor@koomerce.app'
 const TO = 'kuldeepsaini02311@gmail.com'
 const MAX_BODY_BYTES = 32_768
 const CPU_KEY = 'server:cpu'
+const BACKUP_KEY = 'backup:postgres'
+const BACKUP_BUCKET = 'koomerce-backup'
 
 /** One line, printable ASCII only: safe in an email header. */
 const headerSafe = (value: string, max: number) =>
@@ -121,6 +139,35 @@ async function runChecks(env: Env) {
   )
 }
 
+/** The newest nightly dump in the bucket. A missing binding counts as a failed listing. */
+async function listBackups(env: Env): Promise<BackupListing> {
+  if (!env.BACKUPS) return { ok: false, error: 'the BACKUPS R2 binding is not set up' }
+  try {
+    const objects = []
+    let cursor: string | undefined
+    do {
+      const page = await env.BACKUPS.list({ prefix: BACKUP_PREFIX, cursor })
+      objects.push(...page.objects.map((o) => ({ key: o.key, uploaded: o.uploaded })))
+      cursor = page.truncated ? page.cursor : undefined
+    } while (cursor)
+    return { ok: true, newest: newestBackup(objects) }
+  } catch (err) {
+    return { ok: false, error: String(err) }
+  }
+}
+
+/** The hourly backup check: one email when backups stop, one when they start again. */
+async function runBackupCheck(env: Env) {
+  const now = new Date().toISOString()
+  const prev = (await env.STATE.get<BackupState>(BACKUP_KEY, 'json')) ?? freshBackupState(now)
+  const { state, event } = nextBackupState(prev, await listBackups(env), now)
+  if (!sameBackupState(prev, state)) await env.STATE.put(BACKUP_KEY, JSON.stringify(state))
+  if (event) {
+    const { subject, text } = backupEmail(event, state, now, BACKUP_BUCKET, IST)
+    await sendMail(env, subject, text)
+  }
+}
+
 /** A reading from the server schedule; CPU only emails once it has stayed high. */
 async function handleServerAlert(reading: ServerReading, env: Env): Promise<Response> {
   const now = new Date().toISOString()
@@ -171,8 +218,13 @@ async function handleDokploy(request: Request, env: Env): Promise<Response> {
 }
 
 export default {
-  async scheduled(_controller, env, ctx) {
+  async scheduled(controller, env, ctx) {
     ctx.waitUntil(runChecks(env))
+    if (isBackupCheckTick(controller.scheduledTime)) {
+      ctx.waitUntil(
+        runBackupCheck(env).catch((err) => console.error('backup check failed', String(err))),
+      )
+    }
   },
   async fetch(request, env) {
     const url = new URL(request.url)
