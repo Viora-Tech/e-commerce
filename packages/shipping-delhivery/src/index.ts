@@ -1,8 +1,5 @@
 export { DELHIVERY_BASE_URL, DELHIVERY_CAPABILITIES, DELHIVERY_STAGING_URL } from './client'
-export {
-  type DelhiveryConfig,
-  DelhiveryProvider,
-  delhiveryFactory,
-  mapDelhiveryStatus,
-} from './delhivery'
+export { type DelhiveryConfig, DelhiveryProvider } from './delhivery'
+export { delhiveryFactory } from './factory'
 export { delhiveryPlugin } from './plugin'
+export { mapDelhiveryStatus } from './tracking'

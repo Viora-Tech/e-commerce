@@ -1,7 +1,9 @@
 import { CourierError } from '@commerce/shipping'
 import { describeShippingProvider, sampleShipment } from '@commerce/shipping/testing'
 import { describe, expect, it } from 'vitest'
-import { DelhiveryProvider, delhiveryFactory, mapDelhiveryStatus } from '../src/delhivery'
+import { DelhiveryProvider } from '../src/delhivery'
+import { delhiveryFactory } from '../src/factory'
+import { mapDelhiveryStatus } from '../src/tracking'
 
 type Route = (url: URL, init?: RequestInit) => Response | Promise<Response>
 
