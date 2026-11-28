@@ -2,7 +2,7 @@
 
 import type { PaymentAdjustment } from '@commerce/core'
 import { CreditCard } from '@commerce/ui/icons'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import UpiCompare from '@/components/payments/upi-compare'
 import CheckoutRepeatFields from '@/components/settings/checkout-repeat-fields'
 import ManualTransferFields from '@/components/settings/manual-transfer-fields'
@@ -45,8 +45,6 @@ const DEFAULT_UNPAID_PER_HOUR = 5
 /** Methods that confirm through the Razorpay webhook. */
 const RAZORPAY_WEBHOOK_METHODS = new Set(['razorpay', 'razorpay_upi'])
 
-const WORKER_URL = process.env.NEXT_PUBLIC_WORKER_URL ?? 'http://localhost:4100'
-
 /**
  * Set up on the main Payments page (connect, "Shoppers can pay with", "Manual payment
  * methods"), so not repeated here.
@@ -76,14 +74,20 @@ function upiDescription(upiCopy: typeof paymentsSetupContent.upiOptions, m: Prov
   )
 }
 
-function webhookHint(copy: typeof paymentsSettingsContent, m: ProviderDef) {
+/**
+ * The Razorpay webhook line. `webhookUrl` is the store's own address from `payments.setup`
+ * (the worker's public URL and this store's id, resolved on the server); it shows once loaded.
+ */
+function webhookHint(copy: typeof paymentsSettingsContent, m: ProviderDef, webhookUrl: string) {
   if (!RAZORPAY_WEBHOOK_METHODS.has(m.id)) return null
   return (
     <p className="text-caption text-muted-foreground">
       {m.id === 'razorpay_upi' ? copy.upiQrHint : copy.webhookHint}{' '}
-      <code className="rounded bg-muted px-1 py-0.5 font-mono text-foreground">
-        {`${WORKER_URL}/webhooks/payments/razorpay/<store id>`}
-      </code>
+      {webhookUrl ? (
+        <code className="break-all rounded bg-muted px-1 py-0.5 font-mono text-foreground">
+          {webhookUrl}
+        </code>
+      ) : null}
     </p>
   )
 }
@@ -143,6 +147,14 @@ export default function AdvancedPayments() {
   } = useCopy(settingsContent)
   const [noteSave, setNoteSave] = useState<LinkedSave | null>(null)
   const [balanceSave, setBalanceSave] = useState<LinkedSave | null>(null)
+  const [webhookUrl, setWebhookUrl] = useState('')
+
+  useEffect(() => {
+    api.payments
+      .setup()
+      .then((s) => setWebhookUrl(s.webhookUrls.razorpay ?? ''))
+      .catch(() => setWebhookUrl(''))
+  }, [])
 
   // Render logic
   /** Back to the main Payments page; `view=page` skips the first-time guide. */
@@ -164,7 +176,7 @@ export default function AdvancedPayments() {
           duplicateCheckoutHours: DEFAULT_DUPLICATE_HOURS,
           unpaidCheckoutsPerHour: DEFAULT_UNPAID_PER_HOUR,
         }}
-        renderHint={(m) => webhookHint(copy, m)}
+        renderHint={(m) => webhookHint(copy, m, webhookUrl)}
         renderDescription={(m) => upiDescription(setupCopy.upiOptions, m)}
         back={back}
         renderExtra={adjustmentFields}

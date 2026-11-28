@@ -32,6 +32,8 @@ type Step = 'email' | 'otp' | 'password'
 type Mode = 'sign-in' | 'sign-up'
 
 const RESEND_SECONDS = 30
+/** The "code is in the server log" hint is for developers; a live login never shows it. */
+const DEV = process.env.NODE_ENV === 'development'
 
 /** Hex SHA-256 of the trimmed, lower-cased address, as the login page hashes the reviewer's. */
 async function emailHash(email: string): Promise<string> {
@@ -246,7 +248,7 @@ export default function LoginForm({ google, googleError, reviewerHash, next }: L
             {copy.otp.differentEmail}
           </button>
         </div>
-        <p className="text-caption text-helper">{copy.otp.devHint}</p>
+        {DEV ? <p className="text-caption text-helper">{copy.otp.devHint}</p> : null}
       </div>
     )
   }
