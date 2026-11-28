@@ -71,7 +71,6 @@ import {
   courierBaseUrlProblem,
   courierFetch,
   courierJson,
-  courierTimeToIso,
   isValidPincode,
   type NdrActionInput,
   type NdrActionResult,
@@ -89,7 +88,6 @@ import {
   type ShippingProvider,
   type ShippingProviderFactory,
   type Tracking,
-  type TrackingEvent,
 } from '@commerce/shipping'
 import { type BookingCalls, bookRapidshypShipment, pushRapidshypOrder } from './booking'
 import { RAPIDSHYP_CAPABILITIES } from './client'
@@ -97,7 +95,7 @@ import { eddDaysFromToday } from './edd'
 import { packageDetails } from './package'
 import { scheduleRapidshypPickups } from './pickup'
 import { explainRapidshypRemark, rapidshypRefusal } from './remarks'
-import { mapRapidshypStatus } from './status'
+import { rapidshypTracking, type TrackOrderResponse } from './track'
 
 export const RAPIDSHYP_BASE_URL = 'https://api.rapidshyp.com'
 
@@ -182,28 +180,6 @@ type ReturnScheduleResponse = {
   orderId?: string
   awb?: string
   courierCode?: string
-}
-
-type TrackShipmentDetail = {
-  shipment_id?: string
-  awb?: string
-  shipment_status?: string
-  current_tracking_status_code?: string | null
-  current_tracking_status_desc?: string | null
-  current_status_date?: string | null
-  current_courier_edd?: string | null
-  track_scans?: Array<{
-    status_code?: string
-    status_description?: string
-    date?: string
-    location?: string
-  }> | null
-}
-
-type TrackOrderResponse = {
-  success?: boolean
-  msg?: string
-  records?: Array<{ shipment_details?: TrackShipmentDetail[] }>
 }
 
 type PickupLocation = {
@@ -610,43 +586,12 @@ export class RapidshypProvider implements ShippingProvider {
     return bookRapidshypShipment(this.calls(), input)
   }
 
-  /** B2C Tracking API. Looks the AWB up directly - no order id needed. */
+  /** B2C Tracking API. Looks the AWB up directly - no order id needed (`./track`). */
   async track(waybill: string): Promise<Tracking> {
     const data = await this.postJson<TrackOrderResponse>('/rapidshyp/apis/v1/track_order', {
       awb: waybill,
     })
-    const detail = data.records
-      ?.flatMap((r) => r.shipment_details ?? [])
-      .find((d) => !d.awb || d.awb === waybill)
-    if (!data.success || !detail) {
-      throw new CourierError('bad_response', this.id, 'RapidShyp has no record of this AWB.')
-    }
-
-    const status = mapRapidshypStatus(detail.current_tracking_status_code, detail.shipment_status)
-    const scans = detail.track_scans ?? []
-    const events: TrackingEvent[] = scans.length
-      ? scans.map((s) => ({
-          // India time with no offset, either date order; unreadable sorts first, never throws.
-          at: courierTimeToIso(s.date) ?? new Date(0).toISOString(),
-          status: mapRapidshypStatus(s.status_code, detail.shipment_status),
-          description: s.status_description || s.status_code || '',
-          location: s.location,
-        }))
-      : [
-          {
-            at: courierTimeToIso(detail.current_status_date) ?? new Date().toISOString(),
-            status,
-            description: detail.current_tracking_status_desc || detail.shipment_status || '',
-          },
-        ]
-    events.sort((a, b) => a.at.localeCompare(b.at))
-
-    return {
-      waybill,
-      status,
-      events,
-      expectedDate: detail.current_courier_edd?.slice(0, 10) ?? undefined,
-    }
+    return rapidshypTracking(this.id, waybill, data)
   }
 
   /**

@@ -955,8 +955,7 @@ export const ACTION_DOCS: Record<string, string> = {
     'Partial shipment: the parcel keeps keep; the rest becomes a new parcel (Part 2).',
   'shipments.updateClaim':
     'The courier claim on a lost parcel: not filed, filed, paid or rejected, its amount and note.',
-  'shipments.updateTracking':
-    "Correct a hand-entered shipment's tracking number, courier or tracking link.",
+  'shipments.updateTracking': "Correct a shipment's tracking number, courier or tracking link.",
   'shipments.wallets': 'One card per connected courier - each has its own account and balance.',
   'shipping.profiles.collectionProducts':
     'Products of the picked collections, for "Add a collection\'s products".',

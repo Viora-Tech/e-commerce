@@ -236,6 +236,9 @@ export const editTrackingContent = {
   action: 'Edit tracking',
   title: 'Edit tracking details',
   body: 'Fix the tracking number or courier. If the customer already got the shipped message, they get the new details too.',
+  /** A shipment a courier app booked (RapidShyp can move a parcel to a new AWB). */
+  courierBody: (courier: string) =>
+    `Use this when ${courier} moved the parcel to a new AWB. Enter the AWB ${courier} shows now: tracking starts again from it, and the customer gets the new details if they already had the shipped message.`,
   waybill: 'Tracking number',
   courier: 'Courier',
   courierPlaceholder: 'Blue Dart',
