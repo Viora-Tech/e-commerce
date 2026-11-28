@@ -66,7 +66,8 @@ export default function OverviewPage() {
   const o = copy.overview
 
   return (
-    <div className="flex flex-col gap-5">
+    // Essential's column, as Loyalty and Back in stock: about 50rem, centred.
+    <div className="mx-auto flex w-full max-w-[50rem] flex-col gap-5">
       <PageHeader
         title={o.title}
         summary={o.subtitle}

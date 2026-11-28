@@ -105,7 +105,8 @@ export default function SettingsPage() {
   const dirty = saved !== null && JSON.stringify(form) !== saved
 
   return (
-    <div className="flex flex-col gap-5">
+    // Essential's column, as Loyalty and Back in stock: about 50rem, centred.
+    <div className="mx-auto flex w-full max-w-[50rem] flex-col gap-5">
       <SaveBar
         open={dirty}
         message={s.unsaved}
