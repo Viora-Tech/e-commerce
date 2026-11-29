@@ -78,6 +78,7 @@ import emailSuppression from './email-suppression'
 import fedex from './fedex'
 import filterPanel from './filter-panel'
 import gatewayKeys from './gateway-keys'
+import giftCardDetail from './gift-card-detail'
 import giftCards from './gift-cards'
 import growth from './growth'
 import growthHome from './growth-home'
@@ -290,6 +291,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...shipglobal,
   ...gatewayKeys,
   ...giftCards,
+  ...giftCardDetail,
   ...drafts,
   ...draftStoreCredit,
   ...checkoutDraftEdit,

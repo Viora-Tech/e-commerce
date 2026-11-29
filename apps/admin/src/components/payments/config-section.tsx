@@ -15,6 +15,7 @@ import { paymentProvidersContent } from '@/data/payment-providers'
 import { paymentRulesContent } from '@/data/payment-rules'
 import { useCopy } from '@/hooks/use-copy'
 import { routes } from '@/lib/routes'
+import GiftCardExpiryRow from './gift-card-expiry-row'
 import { CONFIG_ROWS, PAYMENT_ROWS } from './payments-rows'
 import PaymentsSection from './payments-section'
 
@@ -68,6 +69,7 @@ export default function ConfigSection({ rows }: ConfigSectionProps) {
           </li>,
         ]
       })}
+      <GiftCardExpiryRow />
       <li>
         <SettingsLinkRow
           href={routes.settings.paymentsAdvanced()}
