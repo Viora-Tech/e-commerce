@@ -46,3 +46,14 @@ Not run: no clean worktree has `node_modules` and `bun install` was not allowed.
 `bun x vitest run test/template-preview.test.ts` in `packages/notifications-whatsapp`,
 `bun x vitest run src/lib/whatsapp-bubble.test.ts` in `apps/admin`, then the admin and api
 typechecks.
+
+## Checkout draft header: one button + More actions (owner, 29 Nov)
+
+Second commit on the same branch. The checkout draft page header had five buttons; now
+"Send payment link" (primary) plus "More actions", the shared order menu
+(`lib/order-action-menu.ts`, `ActionMenu compact` with search and group labels, `ORDER_MENU_CLASS`).
+New shared action ids, each in the group its kind sits in on the order menus: `copyPayLink`
+(Open), `convertDraft` (Payment), `editDraft` (Organise), `deleteDraft` (last, red, keeps its
+confirm). Labels in `data/order-actions-menu.ts` + Hindi. `checkout-draft-edit-button.tsx` became
+`checkout-draft-edit-dialog.tsx` (the confirm only, opened from the menu). "Mark as paid" for an
+open transfer is unchanged.

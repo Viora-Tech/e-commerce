@@ -17,10 +17,12 @@ import {
   PackageCheck,
   PackageX,
   Pause,
+  Pencil,
   Printer,
   RotateCcw,
   Send,
   Tag,
+  Trash2,
   Truck,
   Undo,
   Users,
@@ -54,6 +56,8 @@ export const ORDER_ACTIONS = {
   sameCustomer: { group: 'open', icon: Users },
   viewStatusPage: { group: 'open', icon: Globe },
   copyNumber: { group: 'open', icon: Copy },
+  // A shopper's checkout draft (its page's More actions): the signed pay link.
+  copyPayLink: { group: 'open', icon: Copy },
   // 2. Ship
   createShipment: { group: 'ship', icon: Truck },
   markFulfilled: { group: 'ship', icon: PackageCheck },
@@ -72,7 +76,9 @@ export const ORDER_ACTIONS = {
   askPayOnline: { group: 'payment', icon: CreditCard },
   requestBalance: { group: 'payment', icon: Send },
   viewInvoices: { group: 'payment', icon: FileText },
+  convertDraft: { group: 'payment', icon: CircleCheck },
   // 4. Organise
+  editDraft: { group: 'organise', icon: Pencil },
   addTags: { group: 'organise', icon: Tag },
   removeTags: { group: 'organise', icon: Tag },
   duplicate: { group: 'organise', icon: FileEdit },
@@ -82,6 +88,7 @@ export const ORDER_ACTIONS = {
   export: { group: 'organise', icon: Download },
   // 5. Danger: always last, red.
   cancel: { group: 'danger', icon: CancelCircle, danger: true },
+  deleteDraft: { group: 'danger', icon: Trash2, danger: true },
 } as const satisfies Record<string, OrderActionDef>
 
 export type OrderActionId = keyof typeof ORDER_ACTIONS

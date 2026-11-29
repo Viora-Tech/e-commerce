@@ -138,6 +138,8 @@ export const checkoutDraftContent = {
   converted: (n: number) => `Order #${n} created`,
   failedAction: 'Could not do that. Try again.',
   deleteDraft: 'Delete',
+  /** The header menu (owner, 29 Nov 2026): Send payment link stays out, the rest go in here. */
+  moreActions: 'More actions',
   cancel: 'Cancel',
 } as const
 

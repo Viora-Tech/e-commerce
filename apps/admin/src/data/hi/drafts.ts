@@ -127,6 +127,7 @@ export default [
     converted: (n: number) => `ऑर्डर #${n} बन गया`,
     failedAction: 'यह नहीं हो सका। फिर से कोशिश करें।',
     deleteDraft: 'हटाएँ',
+    moreActions: 'और विकल्प',
     cancel: 'रद्द करें',
   }),
   translation(draftEditorContent, {
