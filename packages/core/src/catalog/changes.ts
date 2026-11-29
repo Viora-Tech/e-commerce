@@ -55,3 +55,32 @@ export async function noteProductEvent(
     await insertOutboxEvent(tx, storeId, type, { productId })
   }
 }
+
+/**
+ * Most products one call may announce as `product.published`. A bigger bulk status change
+ * (a catalogue going live at once) announces none, so apps such as Social posting never post
+ * hundreds of products in one go.
+ */
+export const PUBLISHED_EVENT_MAX = 20
+
+/**
+ * `product.published` for products that just went live (created active, or draft to active),
+ * one row per product in the caller's transaction. Imports never call it; a call with more than
+ * `PUBLISHED_EVENT_MAX` products writes nothing.
+ */
+export async function noteProductsPublished(
+  tx: StoreTx,
+  storeId: string,
+  productIds: readonly string[],
+): Promise<void> {
+  const ids = [...new Set(productIds)]
+  if (!storeId || !ids.length || ids.length > PUBLISHED_EVENT_MAX) return
+  for (const productId of ids) {
+    await insertOutboxEvent(tx, storeId, 'product.published', { productId })
+  }
+}
+
+/** Whether a status change puts a product live for the `product.published` event. */
+export function goesLive(before: string | null | undefined, after: string | null | undefined) {
+  return after === 'active' && (before === undefined || before === null || before === 'draft')
+}

@@ -1,5 +1,6 @@
 /**
- * Meta's JavaScript SDK, loaded once on demand, and WhatsApp Embedded Signup v4 on top of it
+ * Meta's JavaScript SDK, loaded once on demand, with WhatsApp Embedded Signup v4 and Facebook Login
+ * for Business (Social posting) on top of it
  * (developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/implementation).
  *
  * The script is added by our own (nonce-trusted) bundle, so the admin's `strict-dynamic` CSP
@@ -141,6 +142,41 @@ export async function runEmbeddedSignup(input: {
         extras: input.businessApp
           ? { setup: {}, featureType: 'whatsapp_business_app_onboarding', sessionInfoVersion: '3' }
           : { setup: {} },
+      },
+    )
+  })
+}
+
+export type BusinessLoginResult =
+  | { kind: 'done'; code: string }
+  | { kind: 'cancelled' }
+  | { kind: 'error' }
+
+/**
+ * Facebook Login for Business with a configuration (Social posting: Pages and Instagram): the
+ * popup returns a 30-second `code` the server swaps for tokens.
+ */
+export async function runBusinessLogin(input: {
+  appId: string
+  configId: string
+  version: string
+}): Promise<BusinessLoginResult> {
+  let fb: FbSdk
+  try {
+    fb = await loadSdk(input.appId, input.version)
+  } catch {
+    return { kind: 'error' }
+  }
+  return new Promise<BusinessLoginResult>((resolve) => {
+    fb.login(
+      (response) => {
+        const code = response.authResponse?.code
+        resolve(code ? { kind: 'done', code } : { kind: 'cancelled' })
+      },
+      {
+        config_id: input.configId,
+        response_type: 'code',
+        override_default_response_type: true,
       },
     )
   })

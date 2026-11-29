@@ -41,7 +41,7 @@ or `read-write` and a `why`. `access.summary` (optional) is a few words shown af
 | Field | Use |
 | --- | --- |
 | `provides` | `payments`, `shipping`, `notifications`, `storage` factories (fields drive the settings form; `secret: true` fields are encrypted and masked) |
-| `hooks` | `order.paid`, `order.fulfilled`, `order.delivered`, `refund.created`, `customer.created`, `customer.updated`; idempotent |
+| `hooks` | `order.paid`, `order.fulfilled`, `order.delivered`, `refund.created`, `customer.created`, `customer.updated`, `product.published` (`productId`; not for imports or bulk changes over 20); idempotent |
 | `jobs` | Named background jobs, queued with `enqueueAppJob(...)` |
 | `orderLinks`, `emailAttachments` | Shopper order page links and order email files |
 | `productFields` | Variant fields on the product form (platform columns only) |

@@ -41,6 +41,7 @@
         "@commerce/plugin-search-console#build",
         "@commerce/plugin-gst-invoices#build",
         "@commerce/plugin-shopify-import#build",
+        "@commerce/plugin-social#build",
         "@commerce/plugin-umami#build",
         "@commerce/plugins#build",
         "@commerce/shipping-bluedart#build",

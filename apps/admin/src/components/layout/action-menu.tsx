@@ -38,6 +38,8 @@ export type ActionItem = {
   separatorBefore?: boolean | undefined
   /** Starts a titled group (an app's name over its actions), with a rule above unless first. */
   heading?: string | undefined
+  /** `compact` menus: a one-line hint in a tooltip on hover, saying what the item does. */
+  tip?: string | undefined
   /** A stable key when two items may share a label (e.g. two apps' "Create shipment"). */
   id?: string | undefined
 }
@@ -245,7 +247,7 @@ export default function ActionMenu({
                     </span>
                   </span>
                 ) : compact ? (
-                  <TruncatedText text={item.label} />
+                  <TruncatedText text={item.label} tip={item.tip} />
                 ) : (
                   item.label
                 )}

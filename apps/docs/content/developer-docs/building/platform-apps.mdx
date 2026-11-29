@@ -15,6 +15,7 @@ verification, review text, screencast scripts) is `docs/handoff/changes/2026-10-
 |---|---|---|---|
 | Meta Business app, Login for Business "catalog" configuration | Sales channels → Instagram / Facebook / WhatsApp → Connect | `packages/core/src/sales-channels/` | `META_APP_ID`, `META_APP_SECRET`, `META_LOGIN_CONFIG_ID` |
 | Same app, WhatsApp Embedded Signup v4 configuration | Apps → WhatsApp → Connect with Facebook | `packages/core/src/platform-apps/whatsapp-signup.ts`, `apps/admin/src/lib/facebook-sdk.ts` | `META_WHATSAPP_CONFIG_ID` |
+| Same app, Login for Business "Koomerce social" configuration (system user token; Pages and Instagram assets) | Apps → Social posting → Connect (screens to come) | `packages/plugin-social/src/meta-connect.ts`, `connect.ts`; router `packages/api/src/routers/social.ts` | `META_SOCIAL_CONFIG_ID` |
 | Same app, webhooks and deletion callbacks | WhatsApp account health on the WhatsApp page | `packages/core/src/platform-apps/meta-callbacks.ts`, `apps/worker/src/platform-webhooks.ts` | `META_WEBHOOK_VERIFY_TOKEN` |
 | Shopify "Koomerce Migration" app (`integrations/shopify/shopify.app.toml`) | Shopify importer → Connect → Install the Koomerce app | `packages/plugin-shopify-import/src/app-install.ts`, `app-webhooks.ts` | `SHOPIFY_APP_CLIENT_ID`, `SHOPIFY_APP_CLIENT_SECRET` |
 | Google OAuth client with Merchant API | Sales channels → Google → Connect | `packages/core/src/sales-channels/google-merchant.ts` | `GMC_GOOGLE_CLIENT_ID`, `GMC_GOOGLE_CLIENT_SECRET` |

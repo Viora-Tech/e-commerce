@@ -120,6 +120,14 @@ import RunPage from '@/components/apps/shopify-import/run-page'
 import ShopifySettingsPage from '@/components/apps/shopify-import/settings-page'
 import SnapmintConnectPage from '@/components/apps/snapmint/connect-page'
 import SnapmintOverviewPage from '@/components/apps/snapmint/overview-page'
+import SocialAccountsPage from '@/components/apps/social/accounts-page'
+import SocialAutomationsPage from '@/components/apps/social/automations-page'
+import SocialCalendarPage from '@/components/apps/social/calendar-page'
+import SocialComposerPage from '@/components/apps/social/composer-page'
+import SocialHomePage from '@/components/apps/social/home-page'
+import SocialQueuePage from '@/components/apps/social/queue-page'
+import SocialSettingsPage from '@/components/apps/social/settings-page'
+import SocialWelcomePage from '@/components/apps/social/welcome-page'
 import UmamiSettingsPage from '@/components/apps/umami/settings-page'
 import WhatsappConnectHeaderButton from '@/components/apps/whatsapp/connect-header-button'
 import WhatsappMessagesPage from '@/components/apps/whatsapp/messages-page'
@@ -255,6 +263,31 @@ export const ADMIN_APPS: Record<string, AdminApp> = {
       emails: LoyaltyEmailsPage,
     },
     CustomerCard: LoyaltyCustomerCard,
+  },
+  social: {
+    pages: {
+      '': SocialHomePage,
+      calendar: SocialCalendarPage,
+      posts: SocialQueuePage,
+      'posts/new': SocialComposerPage,
+      'posts/[id]': SocialComposerPage,
+      automations: SocialAutomationsPage,
+      accounts: SocialAccountsPage,
+      settings: SocialSettingsPage,
+      welcome: SocialWelcomePage,
+    },
+    fullPages: ['welcome'],
+    // No floating "…" over the pages (owner, 29 Nov 2026): Settings is in the app's sidebar.
+    ownHeader: [
+      '',
+      'calendar',
+      'posts',
+      'posts/new',
+      'posts/[id]',
+      'automations',
+      'accounts',
+      'settings',
+    ],
   },
   snapmint: {
     pages: {

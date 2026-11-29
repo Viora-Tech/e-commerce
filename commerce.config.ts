@@ -22,6 +22,7 @@ import { reviewsPlugin } from '@commerce/plugin-reviews'
 import { searchPlugin } from '@commerce/plugin-search'
 import { searchConsolePlugin } from '@commerce/plugin-search-console'
 import { shopifyImportPlugin } from '@commerce/plugin-shopify-import'
+import { socialPlugin } from '@commerce/plugin-social'
 import { umamiPlugin } from '@commerce/plugin-umami'
 import { defineConfig } from '@commerce/plugins'
 import { bluedartPlugin } from '@commerce/shipping-bluedart'
@@ -86,5 +87,6 @@ export default defineConfig({
     codRtoPlugin,
     deliveryOptionsPlugin,
     loyaltyPlugin,
+    socialPlugin,
   ],
 })

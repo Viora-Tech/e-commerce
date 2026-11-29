@@ -326,7 +326,7 @@ export async function storesWithChannelConnections(db: Db): Promise<string[]> {
  */
 export async function storesForPlatformAccount(
   db: Db,
-  platform: 'meta' | 'whatsapp' | 'shopify',
+  platform: 'meta' | 'whatsapp' | 'shopify' | 'meta_social',
   externalId: string,
 ): Promise<string[]> {
   const rows = await db.execute<{ id: string }>(
