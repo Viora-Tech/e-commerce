@@ -1,6 +1,8 @@
 'use client'
 
+import { Settings } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@commerce/ui/shadcn/tooltip'
 import Link from 'next/link'
 import DataCard from '@/components/layout/data-card'
 import StatusChip from '@/components/layout/status-chip'
@@ -27,19 +29,32 @@ export default function RoutineSummaryCard({ automations }: RoutineSummaryCardPr
 
   return (
     <DataCard
-      title={h.routineTitle}
-      action={
-        <StatusChip tone={on ? 'success' : 'neutral'}>{on ? h.routineOn : h.routineOff}</StatusChip>
+      className="h-auto"
+      title={
+        <>
+          <span className="whitespace-nowrap">{h.routineTitle}</span>
+          <StatusChip tone={on ? 'success' : 'neutral'}>
+            {on ? h.routineOn : h.routineOff}
+          </StatusChip>
+        </>
       }
-      footer={
-        <Button
-          size="sm"
-          variant="outline"
-          nativeButton={false}
-          render={<Link href={routes.apps.page('social', 'automations')} />}
-        >
-          {h.editAutomations}
-        </Button>
+      action={
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                aria-label={h.editAutomations}
+                nativeButton={false}
+                render={<Link href={routes.apps.page('social', 'automations')} />}
+              />
+            }
+          >
+            <Settings />
+          </TooltipTrigger>
+          <TooltipContent side="top">{h.editAutomations}</TooltipContent>
+        </Tooltip>
       }
     >
       <div className="flex flex-col gap-2 text-body">

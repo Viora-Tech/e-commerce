@@ -44,6 +44,8 @@ export default function SocialHomePage() {
 
   // Render logic
   const h = copy.home
+  // Four zeros on a fresh install say nothing: the counts show once the store has a post.
+  const hasPosts = data ? Object.values(data.stats.tabs).some((n) => n > 0) : false
   const fresh = data ? data.accounts.length === 0 && data.automations.length === 0 : false
 
   return (
@@ -129,34 +131,36 @@ export default function SocialHomePage() {
               {h.readyOnXNotice(data.stats.readyOnX)}
             </NoticeBar>
           ) : null}
-          <StatStrip
-            tiles={[
-              {
-                id: 'published',
-                label: h.tiles.published,
-                value: f.number(data.stats.publishedThisMonth),
-                note: h.tiles.publishedNote,
-              },
-              {
-                id: 'scheduled',
-                label: h.tiles.scheduled,
-                value: f.number(data.stats.scheduled),
-                note: h.tiles.scheduledNote,
-              },
-              {
-                id: 'approval',
-                label: h.tiles.approval,
-                value: f.number(data.stats.needsApproval),
-                note: h.tiles.approvalNote,
-              },
-              {
-                id: 'failed',
-                label: h.tiles.failed,
-                value: f.number(data.stats.failed),
-                note: h.tiles.failedNote,
-              },
-            ]}
-          />
+          {hasPosts ? (
+            <StatStrip
+              tiles={[
+                {
+                  id: 'published',
+                  label: h.tiles.published,
+                  value: f.number(data.stats.publishedThisMonth),
+                  note: h.tiles.publishedNote,
+                },
+                {
+                  id: 'scheduled',
+                  label: h.tiles.scheduled,
+                  value: f.number(data.stats.scheduled),
+                  note: h.tiles.scheduledNote,
+                },
+                {
+                  id: 'approval',
+                  label: h.tiles.approval,
+                  value: f.number(data.stats.needsApproval),
+                  note: h.tiles.approvalNote,
+                },
+                {
+                  id: 'failed',
+                  label: h.tiles.failed,
+                  value: f.number(data.stats.failed),
+                  note: h.tiles.failedNote,
+                },
+              ]}
+            />
+          ) : null}
           <div className="grid gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
             <UpcomingCard posts={data.upcoming} />
             <div className="flex flex-col gap-5">

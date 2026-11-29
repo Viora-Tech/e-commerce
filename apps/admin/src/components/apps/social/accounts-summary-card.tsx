@@ -1,6 +1,8 @@
 'use client'
 
+import { Settings } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@commerce/ui/shadcn/tooltip'
 import Link from 'next/link'
 import DataCard from '@/components/layout/data-card'
 import StatusChip from '@/components/layout/status-chip'
@@ -26,17 +28,26 @@ export default function AccountsSummaryCard({ accounts }: AccountsSummaryCardPro
 
   return (
     <DataCard
-      title={h.accountsTitle}
+      title={<span className="whitespace-nowrap">{h.accountsTitle}</span>}
+      className="h-auto"
       count={accounts.length}
-      footer={
-        <Button
-          size="sm"
-          variant="outline"
-          nativeButton={false}
-          render={<Link href={routes.apps.page('social', 'accounts')} />}
-        >
-          {h.manageAccounts}
-        </Button>
+      action={
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                aria-label={h.manageAccounts}
+                nativeButton={false}
+                render={<Link href={routes.apps.page('social', 'accounts')} />}
+              />
+            }
+          >
+            <Settings />
+          </TooltipTrigger>
+          <TooltipContent side="top">{h.manageAccounts}</TooltipContent>
+        </Tooltip>
       }
     >
       {accounts.length === 0 ? (
