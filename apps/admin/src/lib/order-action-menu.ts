@@ -30,8 +30,9 @@ import type { ActionItem } from '@/components/layout/action-menu'
 /**
  * The one list of order actions (owner, 29 Nov 2026): the orders list row ⋯, the order page's
  * More actions and the list's bulk More actions / Mark as all render from it, so an action has
- * the same icon, words and place everywhere. Groups run in a fixed order with a rule between
- * them; an action that does not apply is left out, never moved.
+ * the same icon, words and place everywhere. Groups run in a fixed order with a rule and a
+ * small label (Open, Ship, Payment, Organise, Apps) over each; Cancel order sits last on its
+ * own, unlabelled. An action that does not apply is left out, never moved.
  */
 export const ORDER_ACTION_GROUPS = ['open', 'ship', 'payment', 'organise', 'danger'] as const
 export type OrderActionGroup = (typeof ORDER_ACTION_GROUPS)[number]
@@ -87,7 +88,12 @@ export type OrderActionEntry = Pick<
   label?: string | undefined
 }
 
+/** The labelled groups; "danger" (Cancel order) has no label. */
+export type OrderActionGroupLabels = Readonly<Record<Exclude<OrderActionGroup, 'danger'>, string>>
+
 type BuildOptions = {
+  /** The small label over each group (owner, 29 Nov 2026: "why is there no segregation?"). */
+  groupLabels?: OrderActionGroupLabels | undefined
   /** Installed apps' (and automations') actions: shown after Organise, before Cancel. */
   apps?: readonly ActionItem[] | undefined
   /** The heading over the apps' actions ("Apps"); without it the apps only get a rule. */
@@ -101,7 +107,7 @@ type BuildOptions = {
 export function orderActionItems(
   labels: Readonly<Record<OrderActionId, string>>,
   entries: Partial<Record<OrderActionId, OrderActionEntry | false | '' | 0 | null | undefined>>,
-  { apps = [], appsHeading }: BuildOptions = {},
+  { apps = [], appsHeading, groupLabels }: BuildOptions = {},
 ): ActionItem[] {
   const out: ActionItem[] = []
   for (const group of ORDER_ACTION_GROUPS) {
@@ -119,6 +125,7 @@ export function orderActionItems(
         icon: def.icon,
         destructive: def.danger,
         separatorBefore: first && out.length > 0,
+        heading: first && group !== 'danger' ? groupLabels?.[group] : undefined,
       })
       first = false
     }

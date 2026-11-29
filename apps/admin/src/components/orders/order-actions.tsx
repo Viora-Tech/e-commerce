@@ -144,8 +144,7 @@ export default function OrderActions({
   const undos = orderUndos({ status, fulfillmentStatus, packedUnits })
   /* The Next step card owns the main action; the menu keeps the same move for when it is not shown. */
   const refundable = !readOnly && canRefund
-  const moveTo = (to: OrderMark) =>
-    move === to && { disabled: busy, onSelect: () => onMove(to) }
+  const moveTo = (to: OrderMark) => move === to && { disabled: busy, onSelect: () => onMove(to) }
 
   /* Figma "Orders / Order detail" header: previous / next order arrows, Edit, Refund and "More
      actions" (outline, the shared order menu, Print inside it); the main action lives in the
@@ -228,10 +227,12 @@ export default function OrderActions({
             viewInvoices: invoicesHref && { href: invoicesHref },
             duplicate: onDuplicate && { disabled: busy, onSelect: onDuplicate },
             archive: onArchive && { onSelect: onArchive },
-            restore: onRestore && undos.restore && !readOnly && { disabled: busy, onSelect: onRestore },
+            restore: onRestore &&
+              undos.restore &&
+              !readOnly && { disabled: busy, onSelect: onRestore },
             cancel: onCancel && { disabled: busy, onSelect: onCancel },
           },
-          { apps: readOnly ? [] : appItems, appsHeading: menu.apps },
+          { apps: readOnly ? [] : appItems, appsHeading: menu.apps, groupLabels: menu.groups },
         )}
       />
 

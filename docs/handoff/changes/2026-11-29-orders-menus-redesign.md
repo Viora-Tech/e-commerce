@@ -61,3 +61,21 @@ Branch `feat/orders-menus-redesign` (from `origin/dev`). No migration. Owner app
 ## Change after owner check (29 Nov)
 
 The compact one-line rows were reverted: the owner keeps the original row height and the two-line customer and product cells. The `density="compact"` option stays in the table for other uses but Orders no longer sets it.
+
+## Change after owner check (29 Nov, second round)
+
+- **Group labels.** Every menu built from `orderActionItems()` (row ⋯, order page More actions,
+  bulk Mark as and More actions) now shows a small muted label over each group: Open, Ship,
+  Payment, Organise, Apps (`groupLabels`, copy in `data/order-actions-menu.ts` `groups` + Hindi).
+  Cancel order stays last on its own with no label. The bulk More actions now also titles its
+  app actions "Apps", like the other two menus.
+- **Apps.** Nothing was removed: the installed apps' actions (`useOrderAppActions`) still reach
+  all three menus, just before Cancel order, as on `origin/dev`. GST invoices declares them
+  itself (`packages/plugin-gst-invoices/src/plugin.ts`): row and order page get "Generate GST
+  invoice" and "Add to invoice queue" while the order has no invoice, "Email invoice to
+  customer" and "Download invoice" once one is issued (`whenState`); bulk gets "Add to invoice
+  queue" and the folded courier "Create shipment" under Apps, with Print invoices in Ship.
+  The order page also keeps Run automation under Apps (the row menu never had it).
+- **Order page cleanup reverted at owner's request** (`git revert fff3fa481`): header, payment
+  card, side column, customer card and timeline are back as on `origin/dev`. Print packing slip
+  stays inside More actions (part of the shared menu commit).

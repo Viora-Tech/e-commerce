@@ -112,11 +112,15 @@ export default function OrdersBulkActions({
   const appItems = apps.items('bulk', null, ids)
   const labels = { ...menu.labels, ...menu.bulk }
   // Mark as: the same actions, icons and group order as every order menu, in short words.
-  const markItems = orderActionItems(labels, {
-    markFulfilled: { label: menu.marks.markFulfilled, onSelect: () => onMark(ids, 'fulfilled') },
-    markDelivered: { label: menu.marks.markDelivered, onSelect: () => onMark(ids, 'delivered') },
-    markPaid: { label: menu.marks.markPaid, onSelect: () => onMark(ids, 'paid') },
-  })
+  const markItems = orderActionItems(
+    labels,
+    {
+      markFulfilled: { label: menu.marks.markFulfilled, onSelect: () => onMark(ids, 'fulfilled') },
+      markDelivered: { label: menu.marks.markDelivered, onSelect: () => onMark(ids, 'delivered') },
+      markPaid: { label: menu.marks.markPaid, onSelect: () => onMark(ids, 'paid') },
+    },
+    { groupLabels: menu.groups },
+  )
   const moreItems = orderActionItems(
     labels,
     {
@@ -140,7 +144,11 @@ export default function OrdersBulkActions({
       // Unpaid orders only, on the order page's cancel path; paid ones are skipped and counted.
       cancel: { onSelect: () => onRequest('cancel', ids) },
     },
-    { apps: [...automation.items(ids), ...appItems] },
+    {
+      apps: [...automation.items(ids), ...appItems],
+      appsHeading: menu.apps,
+      groupLabels: menu.groups,
+    },
   )
 
   return (

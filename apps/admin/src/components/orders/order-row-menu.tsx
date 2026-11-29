@@ -280,9 +280,10 @@ export default function OrderRowMenu({
             },
             // Archive works on imports and cancelled orders too, as on the order page (#6).
             archive: canArchive && !order.archivedAt && { onSelect: () => handleArchive(true) },
-            unarchive: canArchive && Boolean(order.archivedAt) && {
-              onSelect: () => handleArchive(false),
-            },
+            unarchive: canArchive &&
+              Boolean(order.archivedAt) && {
+                onSelect: () => handleArchive(false),
+              },
             restore: undos.restore &&
               hasPermission(permissions.ORDERS_CANCEL) && {
                 onSelect: () =>
@@ -290,7 +291,7 @@ export default function OrderRowMenu({
               },
             cancel: cancellable && { onSelect: handleOpenCancel },
           },
-          { apps: appItems, appsHeading: menu.apps },
+          { apps: appItems, appsHeading: menu.apps, groupLabels: menu.groups },
         )}
       />
       <MarkDeliveredDialog

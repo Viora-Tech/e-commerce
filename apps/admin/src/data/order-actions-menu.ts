@@ -1,4 +1,4 @@
-import type { OrderActionId } from '@/lib/order-action-menu'
+import type { OrderActionGroupLabels, OrderActionId } from '@/lib/order-action-menu'
 
 /**
  * The words for every order action (owner, 29 Nov 2026): the row ⋯, the order page's More
@@ -50,5 +50,12 @@ export const orderActionsMenuContent = {
     markDelivered: 'Delivered',
     markPaid: 'Paid',
   },
+  /** The small label over each group of every order menu; Cancel order has none. */
+  groups: {
+    open: 'Open',
+    ship: 'Ship',
+    payment: 'Payment',
+    organise: 'Organise',
+  } satisfies OrderActionGroupLabels,
   apps: 'Apps',
 }

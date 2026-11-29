@@ -46,6 +46,7 @@ export default [
       markDelivered: 'डिलीवर हो गया',
       markPaid: 'पेमेंट हो गया',
     },
+    groups: { open: 'खोलें', ship: 'शिपिंग', payment: 'पेमेंट', organise: 'व्यवस्थित करें' },
     apps: 'ऐप्स',
   }),
 ]
