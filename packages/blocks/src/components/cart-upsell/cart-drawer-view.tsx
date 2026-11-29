@@ -195,7 +195,7 @@ export default function CartDrawerView({
             />
           </div>
         ) : null}
-        {data ? <CartDrawerCustom custom={look.custom} /> : null}
+        {data ? <CartDrawerCustom custom={look.custom} preview={preview} /> : null}
       </div>
 
       {data && !empty ? (

@@ -1,4 +1,5 @@
 /** SOURCE OF TRUTH: Cart drawer & upsells app state — WHAT: whether the store installed the app, its cart drawer rows (Version A, and Version B of an A/B split: draft and live each), saving a draft, Publish (writes every reward tier's, the upsell's, each bundle's and each quantity break's automatic discount, `managed_by = 'cart-upsell'`) and Unpublish (switches them off) / WHY: the API, the storefront and the editor read these rows; the discounts are written only here, from the same inputs the bar and the product page price with, so the drawer, the product page and checkout agree */
+
 import { cartDrawer, discount, type StoreTx, store } from '@commerce/db'
 import { and, eq, isNotNull } from 'drizzle-orm'
 import { parseAppsSettings } from '../apps/settings'
@@ -7,6 +8,7 @@ import { normaliseCode } from '../discounts/evaluate'
 import { type DiscountInput, DiscountInputSchema } from '../discounts/schemas'
 import { CommerceError } from '../errors'
 import { type DrawerArm, versionBLive } from './ab'
+import { cleanCustomHtml } from './clean-custom'
 import { breakDiscountInputs, bundleDiscountInput } from './offers'
 import {
   CART_UPSELL_MANAGER,
@@ -176,7 +178,9 @@ export async function saveCartDrawerDraft(
   const { row } = await targetRow(ctx.tx, version, cartId)
   if (cartId && !row) throw new CartDrawerNotSetUp('This cart was deleted')
   if (version === 'b' && !row) throw new CartDrawerNotSetUp('Start an A/B test first')
-  const draft = keepServerIds(parsed, row ? parseCartDrawerConfig(row.draft) : null)
+  const draft = cleanCustomHtml(
+    keepServerIds(parsed, row ? parseCartDrawerConfig(row.draft) : null),
+  )
   if (row) {
     await ctx.tx
       .update(cartDrawer)

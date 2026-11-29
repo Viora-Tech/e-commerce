@@ -5,7 +5,15 @@ import type { StoreContext } from '../context'
 import { signOrderToken, verifyOrderToken } from '../preorder/balance-link'
 import { MAX_B_TRAFFIC } from './ab'
 import { cartUpsellSettings } from './app-settings'
+import { cleanCustomHtml } from './clean-custom'
 import { type CartDrawerConfig, defaultCartDrawerConfig, parseCartDrawerConfig } from './schemas'
+
+/** A stored config parsed, with its Custom HTML cleaned for the storefront. */
+const cleanConfig = (raw: unknown): CartDrawerConfig | null => {
+  const c = parseCartDrawerConfig(raw)
+  return c ? cleanCustomHtml(c) : null
+}
+
 import { CartDrawerNotSetUp, cartUpsellInstalled, drawerRowById, drawerRows } from './service'
 import type { StickyCart } from './sticky-schema'
 
@@ -127,7 +135,7 @@ export async function cartPreviewDraft(
   const v = verifyOrderToken(PREVIEW_PURPOSE, token, secret, now)
   if (!v.ok) return null
   const [row] = await tx.select().from(cartDrawer).where(eq(cartDrawer.id, v.orderId))
-  const config = row ? parseCartDrawerConfig(row.draft) : null
+  const config = row ? cleanConfig(row.draft) : null
   return row && config ? { id: row.id, config } : null
 }
 
@@ -147,8 +155,8 @@ export async function liveCartDrawers(tx: StoreTx, storeId: string): Promise<Liv
     return { installed: false, a: null, b: null, sticky: null }
   }
   const [{ a, b }, settings] = await Promise.all([drawerRows(tx), cartUpsellSettings(tx, storeId)])
-  const aConfig = a?.live ? parseCartDrawerConfig(a.live) : null
-  const bConfig = b?.live ? parseCartDrawerConfig(b.live) : null
+  const aConfig = a?.live ? cleanConfig(a.live) : null
+  const bConfig = b?.live ? cleanConfig(b.live) : null
   return {
     installed: true,
     a: a && aConfig ? { id: a.id, config: aConfig } : null,
