@@ -18,7 +18,6 @@ import {
   decodeConsent,
   getTheme,
   grievanceOfficerOf,
-  liveCartDrawer,
   liveThemeSettings,
   parseCustomerPrivacySettings,
   parseMarketSettings,
@@ -59,6 +58,7 @@ import { policyPageContent } from '@/data/policies'
 import { privacyContent } from '@/data/privacy'
 import { searchContent } from '@/data/search'
 import { addLineAction } from '@/lib/cart-actions'
+import { requestCartDrawer } from '@/lib/cart-upsell-request'
 import { chatwootChatFor } from '@/lib/chatwoot'
 import { liquidLayoutForPath } from '@/lib/checkout-path'
 import { listCollections } from '@/lib/collections'
@@ -318,12 +318,10 @@ export default async function StoreLayout({ children, params }: Props) {
   // The Inbox app's chat button: never in a theme preview, and only while the app is on.
   const inboxChat = preview ? null : inboxLauncherOf(current.apps)
   // The Cart drawer & upsells app, while published: it replaces the theme's own cart drawer,
-  // its free-shipping bar and (imported themes) the jump to the cart page after an add.
-  const cartApp = await storeRead(storeId, 'cart-upsell-live', (tx) => liveCartDrawer(tx, storeId))
+  // its free-shipping bar and the jump to the cart page; version per A/B and preview link.
+  const cartApp = await requestCartDrawer(storeId)
   const cartPrefix = (await headers()).get(MARKET_HEADERS.prefix) ?? ''
-  const cartAppDrawer = cartApp ? (
-    <CartUpsellDrawer look={cartApp} openOnAdd={cartApp.settings.openOnAdd} prefix={cartPrefix} />
-  ) : null
+  const cartAppDrawer = cartApp ? <CartUpsellDrawer drawer={cartApp} prefix={cartPrefix} /> : null
   const chatLogo = inboxChat
     ? await chatLogoUrl({
         storeId,
