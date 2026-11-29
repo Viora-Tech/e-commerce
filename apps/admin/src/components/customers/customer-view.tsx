@@ -12,24 +12,21 @@ import MetafieldsCard from '@/components/metaobjects/metafields-card'
 import { customerDetailContent } from '@/data/customers'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
-import ContactPhonePrompt from './contact-phone-prompt'
-import CustomerActivityCard from './customer-activity-card'
-import CustomerAddressesCard from './customer-addresses-card'
 import CustomerBusinessCard from './customer-business-card'
+import CustomerCard from './customer-card'
 import { type CustomerDetail, nextStepFor } from './customer-detail-types'
 import CustomerGiftCardsCard from './customer-gift-cards-card'
 import CustomerHeader from './customer-header'
+import type { ConsentWithChannels } from './customer-marketing-section'
 import CustomerNextStep from './customer-next-step'
 import CustomerNoteCard from './customer-note-card'
-import CustomerOrdersCard from './customer-orders-card'
 import CustomerStoreCreditCard from './customer-store-credit-card'
 import CustomerSummaryStrip from './customer-summary-strip'
 import CustomerTagsCard from './customer-tags-card'
+import CustomerTimelineCard from './customer-timeline-card'
 import EditCustomerDialog from './edit-customer-dialog'
 import EmailSuppressionNotice from './email-suppression-notice'
-import MarketingConsentCard, { type ConsentWithChannels } from './marketing-consent-card'
-import MessagesCard from './messages-card'
-import ProfileCard from './profile-card'
+import LastOrderCard from './last-order-card'
 
 type CustomerViewProps = {
   customer: CustomerDetail
@@ -66,9 +63,11 @@ const sameTags = (a: string[], b: string[]) =>
   a.length === b.length && a.every((t, i) => t === b[i])
 
 /**
- * The customer page. Note, tags, business details and marketing consent are edited in place
- * and saved together from one floating save bar; addresses and the profile keep their own
- * dialogs.
+ * The customer page, laid out like Shopify's in our card style: the last order and the
+ * Timeline on the left; the Customer card (contact, default address, marketing), business
+ * details, store credit, gift cards, notes and tags on the right. Note, tags, business details
+ * and marketing consent are edited in place and saved together from one floating save bar;
+ * addresses and the profile keep their own dialogs.
  */
 export default function CustomerView({
   customer,
@@ -182,11 +181,8 @@ export default function CustomerView({
       }
       main={
         <>
-          <CustomerOrdersCard customer={customer} />
-          <CustomerActivityCard customer={customer} />
-          <MessagesCard messages={customer.notifications} />
-          <CustomerStoreCreditCard customerId={customer.id} />
-          <CustomerGiftCardsCard customerId={customer.id} />
+          <LastOrderCard customer={customer} />
+          <CustomerTimelineCard customer={customer} onChanged={refresh} />
           {appCards.map((id) => {
             const Card = ADMIN_APPS[id]?.CustomerCard
             return Card ? <Card key={id} customerId={customer.id} /> : null
@@ -195,34 +191,24 @@ export default function CustomerView({
       }
       side={
         <>
-          <ProfileCard customer={customer} onEdit={() => setEditing(true)} onChanged={refresh} />
-          <CustomerAddressesCard customer={customer} onChanged={refresh} />
-          {consent ? (
-            <MarketingConsentCard
-              customerId={customer.id}
-              customerLabel={customer.name || customer.email || customer.phone || ''}
-              consent={consent}
-              value={draft.consent}
-              onChange={(channel, granted) =>
-                setDraft((d) => ({ ...d, consent: { ...d.consent, [channel]: granted } }))
-              }
-              hasPhone={Boolean(customer.phone)}
-              phonePrompt={
-                <ContactPhonePrompt
-                  customerId={customer.id}
-                  suggestion={customer.phoneSuggestion}
-                  onAdd={() => setEditing(true)}
-                  onSaved={refresh}
-                />
-              }
-            />
-          ) : null}
+          <CustomerCard
+            customer={customer}
+            onEdit={() => setEditing(true)}
+            onChanged={refresh}
+            consent={consent}
+            consentValue={draft.consent}
+            onConsentChange={(channel, granted) =>
+              setDraft((d) => ({ ...d, consent: { ...d.consent, [channel]: granted } }))
+            }
+          />
           <CustomerBusinessCard
             gstin={draft.gstin}
             businessName={draft.businessName}
             gstinError={invalidGstin ? detail.gstinErrors[invalidGstin] : null}
             onChange={(next) => setDraft((d) => ({ ...d, ...next }))}
           />
+          <CustomerStoreCreditCard customerId={customer.id} />
+          <CustomerGiftCardsCard customerId={customer.id} />
           <CustomerNoteCard
             value={draft.note}
             onChange={(note) => setDraft((d) => ({ ...d, note }))}

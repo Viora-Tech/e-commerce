@@ -9,19 +9,20 @@ import { Switch } from '@commerce/ui/shadcn/switch'
 import { type ReactNode, useState } from 'react'
 import { toast } from 'sonner'
 import { saveFile } from '@/components/apps/gst-invoices/save-file'
-import DataCard from '@/components/layout/data-card'
 import EmptyState from '@/components/layout/empty-state'
 import LogRequestDialog from '@/components/privacy/log-request-dialog'
+import { customerPageContent } from '@/data/customer-page'
 import { CHANNEL_LABEL, consentCardContent } from '@/data/customer-privacy'
 import { customerDetailContent } from '@/data/customers'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { formatDate } from '@/lib/format-date'
+import CustomerCardSection from './customer-card-section'
 
 /** The consent API's answer: per-channel state, history, and the channels the store can send on. */
 export type ConsentWithChannels = CustomerConsent & { sendable: readonly ConsentChannel[] }
 
-type MarketingConsentCardProps = {
+type CustomerMarketingSectionProps = {
   customerId: string
   customerLabel: string
   consent: ConsentWithChannels
@@ -30,8 +31,11 @@ type MarketingConsentCardProps = {
   onChange: (channel: ConsentChannel, granted: boolean) => void
   /** The customer has a contact phone; without one WhatsApp and SMS cannot be switched on. */
   hasPhone: boolean
-  /** Shown under the phone channels when there is no phone: use the order's or add one. */
-  phonePrompt: ReactNode
+  /**
+   * Shown under the phone channels when there is no phone: use the order's or add one. The
+   * Customer card leaves it out, since its contact section already offers it.
+   */
+  phonePrompt?: ReactNode
 }
 
 const HISTORY_SHOWN = 5
@@ -40,12 +44,12 @@ const HISTORY_SHOWN = 5
 const PHONE_CHANNELS: readonly ConsentChannel[] = ['whatsapp', 'sms']
 
 /**
- * Per-channel marketing consent with its recent history, and the customer's privacy tools.
+ * The Customer card's marketing part: per-channel marketing consent with its recent history, and the customer's privacy tools.
  * Every channel shows (a store that does not send on one yet says so), so a customer's yes
  * can be recorded or withdrawn. WhatsApp and SMS need a contact phone first; they stay off
  * until staff add one, and are never switched on automatically.
  */
-export default function MarketingConsentCard({
+export default function CustomerMarketingSection({
   customerId,
   customerLabel,
   consent,
@@ -53,10 +57,11 @@ export default function MarketingConsentCard({
   onChange,
   hasPhone,
   phonePrompt,
-}: MarketingConsentCardProps) {
+}: CustomerMarketingSectionProps) {
   // Hooks
   const copy = useCopy(consentCardContent)
   const detail = useCopy(customerDetailContent)
+  const page = useCopy(customerPageContent)
   const [logging, setLogging] = useState(false)
 
   // Event handlers
@@ -91,9 +96,9 @@ export default function MarketingConsentCard({
   const recent = consent.history.slice(0, HISTORY_SHOWN)
 
   return (
-    <DataCard title={copy.heading}>
+    <CustomerCardSection title={page.customer.marketing}>
       <p className="text-caption text-muted-foreground">{copy.body}</p>
-      <div className="mt-3 flex flex-col gap-3">
+      <div className="mt-1 flex flex-col gap-3">
         {CONSENT_CHANNELS.map((channel) => (
           <div key={channel} className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 flex-col gap-0.5">
@@ -165,6 +170,6 @@ export default function MarketingConsentCard({
         onClose={() => setLogging(false)}
         onLogged={() => setLogging(false)}
       />
-    </DataCard>
+    </CustomerCardSection>
   )
 }

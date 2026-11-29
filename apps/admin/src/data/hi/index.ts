@@ -55,6 +55,7 @@ import customData from './custom-data'
 import customerAddresses from './customer-addresses'
 import customerGiftCards from './customer-gift-cards'
 import customerMerge from './customer-merge'
+import customerPage from './customer-page'
 import customerPrivacy from './customer-privacy'
 import customerSignInAs from './customer-sign-in-as'
 import customerStoreCredit from './customer-store-credit'
@@ -239,6 +240,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...apps,
   ...abandonedDetail,
   ...customerGiftCards,
+  ...customerPage,
   ...customerMerge,
   ...customerSignInAs,
   ...customerStoreCredit,

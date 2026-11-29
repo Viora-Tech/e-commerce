@@ -213,7 +213,7 @@ export const customerDetailContent = {
     to: 'To',
     subject: 'Subject',
     message: 'Message',
-    help: 'Sent as plain text from your store’s email. It shows under Messages sent and on the timeline.',
+    help: 'Sent as plain text from your store’s email. It shows on their Timeline.',
     send: 'Send email',
     cancel: 'Cancel',
     sent: (to: string) => `Email sent to ${to}`,

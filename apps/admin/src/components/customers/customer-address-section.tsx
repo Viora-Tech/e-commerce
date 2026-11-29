@@ -5,18 +5,19 @@ import { Button } from '@commerce/ui/shadcn/button'
 import { type ReactNode, useState } from 'react'
 import { toast } from 'sonner'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
-import DataCard from '@/components/layout/data-card'
 import EmptyState from '@/components/layout/empty-state'
 import { customerAddressesContent } from '@/data/customer-addresses'
+import { customerPageContent } from '@/data/customer-page'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
 import { type AddressRole, splitAddressBook } from './address-roles'
 import CustomerAddressBlock from './customer-address-block'
 import CustomerAddressDialog from './customer-address-dialog'
+import CustomerCardSection from './customer-card-section'
 import type { CustomerAddressRow, CustomerDetail } from './customer-detail-types'
 
-type CustomerAddressesCardProps = {
+type CustomerAddressSectionProps = {
   customer: CustomerDetail
   onChanged: () => void
 }
@@ -24,14 +25,20 @@ type CustomerAddressesCardProps = {
 type Editing = { address: CustomerAddressRow | null; role: AddressRole | null }
 
 /**
- * The customer's shipping address and billing address, each with its own add or edit (with no
- * separate billing address, billing is the same as shipping), then any other saved addresses.
- * A customer who has only ever ordered as a guest has no book yet; their latest order's
- * address is shown and saving it puts it in the book.
+ * The Customer card's default address, as on Shopify: the shipping address with edit and
+ * remove, then "N more addresses" (or "Manage addresses") opening the billing address (with no
+ * separate one, billing is the same as shipping) and every other saved address with their own
+ * actions. A customer who has only ever ordered as a guest has no book yet; their latest
+ * order's address is shown and saving it puts it in the book.
  */
-export default function CustomerAddressesCard({ customer, onChanged }: CustomerAddressesCardProps) {
+export default function CustomerAddressSection({
+  customer,
+  onChanged,
+}: CustomerAddressSectionProps) {
   // Hooks
   const copy = useCopy(customerAddressesContent)
+  const page = useCopy(customerPageContent)
+  const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<Editing | null>(null)
   const [deleting, setDeleting] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -159,9 +166,11 @@ export default function CustomerAddressesCard({ customer, onChanged }: CustomerA
           ]
         : []
   const book = splitAddressBook(rows)
+  const more = (book.billing ? 1 : 0) + book.others.length
+
   return (
-    <DataCard
-      title={copy.heading}
+    <CustomerCardSection
+      title={page.customer.address}
       action={
         <Button
           type="button"
@@ -173,100 +182,114 @@ export default function CustomerAddressesCard({ customer, onChanged }: CustomerA
           {copy.add}
         </Button>
       }
-      bodyClassName="flex flex-col divide-y divide-border"
     >
-      <Section title={copy.shipping.heading}>
-        {book.shipping ? (
-          <CustomerAddressBlock
-            address={book.shipping}
-            actions={
-              <>
-                {book.shipping.id === null ? (
-                  <span className="mr-auto text-caption text-muted-foreground">
-                    {copy.fromOrder}
-                  </span>
-                ) : null}
-                {editButton(book.shipping)}
-                {deleteButton(book.shipping)}
-              </>
-            }
-          />
-        ) : (
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <EmptyState variant="inline" body={copy.shipping.empty} />
-            {addButton(copy.shipping.add, 'shipping')}
-          </div>
-        )}
-      </Section>
+      {book.shipping ? (
+        <CustomerAddressBlock
+          address={book.shipping}
+          actions={
+            <>
+              {book.shipping.id === null ? (
+                <span className="mr-auto text-caption text-muted-foreground">{copy.fromOrder}</span>
+              ) : null}
+              {editButton(book.shipping)}
+              {deleteButton(book.shipping)}
+            </>
+          }
+        />
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <EmptyState variant="inline" body={copy.shipping.empty} />
+          {addButton(copy.shipping.add, 'shipping')}
+        </div>
+      )}
 
-      <Section title={copy.billing.heading}>
-        {book.billing ? (
-          <CustomerAddressBlock
-            address={book.billing}
-            actions={
-              <>
-                {book.shipping?.id ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    disabled={busy}
-                    onClick={() => book.billing && handleBillToShipping(book.billing)}
-                  >
-                    {copy.billing.useShipping}
-                  </Button>
-                ) : null}
-                {editButton(book.billing)}
-                {deleteButton(book.billing)}
-              </>
-            }
-          />
-        ) : (
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-body text-muted-foreground">{copy.billing.sameAsShipping}</p>
-            {addButton(copy.billing.add, 'billing')}
-          </div>
-        )}
-      </Section>
+      <Button
+        type="button"
+        variant="link"
+        size="sm"
+        className="-ml-2 self-start"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
+        {open
+          ? page.customer.showLess
+          : more > 0
+            ? page.customer.moreAddresses(more)
+            : page.customer.manage}
+      </Button>
 
-      {book.others.length > 0 ? (
-        <Section title={copy.others}>
-          <ul className="flex flex-col divide-y divide-border">
-            {book.others.map((a) => (
-              <li key={a.id ?? 'snapshot'} className="py-3 first:pt-0 last:pb-0">
-                <CustomerAddressBlock
-                  address={a}
-                  actions={
-                    a.id ? (
-                      <>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          disabled={busy}
-                          onClick={() => a.id && handleShipHere(a.id)}
-                        >
-                          {copy.shipping.use}
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          disabled={busy}
-                          onClick={() => a.id && handleBillHere(a.id)}
-                        >
-                          {copy.billing.use}
-                        </Button>
-                        {editButton(a)}
-                        {deleteButton(a)}
-                      </>
-                    ) : null
-                  }
-                />
-              </li>
-            ))}
-          </ul>
-        </Section>
+      {open ? (
+        <div className="flex flex-col divide-y divide-border rounded-lg bg-muted/50 px-3">
+          <Part title={copy.billing.heading}>
+            {book.billing ? (
+              <CustomerAddressBlock
+                address={book.billing}
+                actions={
+                  <>
+                    {book.shipping?.id ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={busy}
+                        onClick={() => book.billing && handleBillToShipping(book.billing)}
+                      >
+                        {copy.billing.useShipping}
+                      </Button>
+                    ) : null}
+                    {editButton(book.billing)}
+                    {deleteButton(book.billing)}
+                  </>
+                }
+              />
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-body text-muted-foreground">{copy.billing.sameAsShipping}</p>
+                {addButton(copy.billing.add, 'billing')}
+              </div>
+            )}
+          </Part>
+
+          {book.others.length > 0 ? (
+            <Part title={copy.others}>
+              <ul className="flex flex-col divide-y divide-border">
+                {book.others.map((a) => (
+                  <li key={a.id ?? 'snapshot'} className="py-3 first:pt-0 last:pb-0">
+                    <CustomerAddressBlock
+                      address={a}
+                      actions={
+                        a.id ? (
+                          <>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              disabled={busy}
+                              onClick={() => a.id && handleShipHere(a.id)}
+                            >
+                              {copy.shipping.use}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              disabled={busy}
+                              onClick={() => a.id && handleBillHere(a.id)}
+                            >
+                              {copy.billing.use}
+                            </Button>
+                            {editButton(a)}
+                            {deleteButton(a)}
+                          </>
+                        ) : null
+                      }
+                    />
+                  </li>
+                ))}
+              </ul>
+            </Part>
+          ) : null}
+        </div>
       ) : null}
 
       {editing ? (
@@ -290,15 +313,15 @@ export default function CustomerAddressesCard({ customer, onChanged }: CustomerA
         busy={busy}
         onConfirm={handleDelete}
       />
-    </DataCard>
+    </CustomerCardSection>
   )
 }
 
-/** One titled part of the card (shipping, billing, the rest). */
-function Section({ title, children }: { title: string; children: ReactNode }) {
+/** One titled part of the opened address list (billing, the rest). */
+function Part({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-2 py-4 first:pt-0 last:pb-0">
-      <h3 className="font-medium text-body">{title}</h3>
+    <section className="flex flex-col gap-2 py-3">
+      <h4 className="text-caption font-medium text-muted-foreground">{title}</h4>
       {children}
     </section>
   )

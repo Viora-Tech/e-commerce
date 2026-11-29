@@ -485,7 +485,12 @@ export async function getCustomer(tx: StoreTx, id: string, secret: string) {
           .limit(50)
       : Promise.resolve([]),
     tx
-      .select({ id: customerNote.id, body: customerNote.body, createdAt: customerNote.createdAt })
+      .select({
+        id: customerNote.id,
+        body: customerNote.body,
+        author: customerNote.author,
+        createdAt: customerNote.createdAt,
+      })
       .from(customerNote)
       .where(eq(customerNote.customerId, id))
       .orderBy(desc(customerNote.createdAt))
