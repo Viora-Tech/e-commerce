@@ -4,8 +4,10 @@ import { eq } from 'drizzle-orm'
 import type { StoreContext } from '../context'
 import { signOrderToken, verifyOrderToken } from '../preorder/balance-link'
 import { MAX_B_TRAFFIC } from './ab'
+import { cartUpsellSettings } from './app-settings'
 import { type CartDrawerConfig, defaultCartDrawerConfig, parseCartDrawerConfig } from './schemas'
 import { CartDrawerNotSetUp, cartUpsellInstalled, drawerRowById, drawerRows } from './service'
+import type { StickyCart } from './sticky-schema'
 
 /** How long a preview link works. */
 const CART_PREVIEW_TTL_MS = 24 * 60 * 60_000
@@ -135,12 +137,16 @@ export type LiveCartDrawers = {
   a: { id: string; config: CartDrawerConfig } | null
   /** Version B, when both versions are live. */
   b: { id: string; config: CartDrawerConfig; trafficPercent: number } | null
+  /** The sticky cart button, when it is switched on. */
+  sticky: StickyCart | null
 }
 
 /** What the storefront can mount: the live versions (one cached read per store version). */
 export async function liveCartDrawers(tx: StoreTx, storeId: string): Promise<LiveCartDrawers> {
-  if (!(await cartUpsellInstalled(tx, storeId))) return { installed: false, a: null, b: null }
-  const { a, b } = await drawerRows(tx)
+  if (!(await cartUpsellInstalled(tx, storeId))) {
+    return { installed: false, a: null, b: null, sticky: null }
+  }
+  const [{ a, b }, settings] = await Promise.all([drawerRows(tx), cartUpsellSettings(tx, storeId)])
   const aConfig = a?.live ? parseCartDrawerConfig(a.live) : null
   const bConfig = b?.live ? parseCartDrawerConfig(b.live) : null
   return {
@@ -150,5 +156,6 @@ export async function liveCartDrawers(tx: StoreTx, storeId: string): Promise<Liv
       aConfig && b && bConfig
         ? { id: b.id, config: bConfig, trafficPercent: b.trafficPercent ?? 50 }
         : null,
+    sticky: settings.sticky.enabled ? settings.sticky : null,
   }
 }

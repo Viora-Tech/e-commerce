@@ -39,6 +39,7 @@ import { createElement, type ReactNode, Suspense } from 'react'
 import StaffSignInBar from '@/components/account/staff-sign-in-bar'
 import ExperimentBeacon from '@/components/analytics/experiment-beacon'
 import CartDrawer from '@/components/cart/cart-drawer'
+import CartSticky from '@/components/cart/cart-sticky'
 import CartUpsellDrawer from '@/components/cart/cart-upsell-drawer'
 import StoreChrome from '@/components/checkout/store-chrome'
 import InboxLauncher from '@/components/inbox/inbox-launcher'
@@ -58,7 +59,7 @@ import { policyPageContent } from '@/data/policies'
 import { privacyContent } from '@/data/privacy'
 import { searchContent } from '@/data/search'
 import { addLineAction } from '@/lib/cart-actions'
-import { requestCartDrawer } from '@/lib/cart-upsell-request'
+import { liveCartDrawersCached, requestCartDrawer } from '@/lib/cart-upsell-request'
 import { chatwootChatFor } from '@/lib/chatwoot'
 import { liquidLayoutForPath } from '@/lib/checkout-path'
 import { listCollections } from '@/lib/collections'
@@ -322,6 +323,16 @@ export default async function StoreLayout({ children, params }: Props) {
   const cartApp = await requestCartDrawer(storeId)
   const cartPrefix = (await headers()).get(MARKET_HEADERS.prefix) ?? ''
   const cartAppDrawer = cartApp ? <CartUpsellDrawer drawer={cartApp} prefix={cartPrefix} /> : null
+  // Its sticky cart button (Sticky cart page), on both theme paths; never in a theme preview.
+  const sticky = preview ? null : (await liveCartDrawersCached(storeId)).sticky
+  const cartSticky = sticky ? (
+    <CartSticky
+      sticky={sticky}
+      count={cartCount}
+      prefix={cartPrefix}
+      theme={cartApp?.theme ?? null}
+    />
+  ) : null
   const chatLogo = inboxChat
     ? await chatLogoUrl({
         storeId,
@@ -463,6 +474,7 @@ export default async function StoreLayout({ children, params }: Props) {
             // biome-ignore lint/security/noDangerouslySetInnerHtml: a fixed selector list, no user input.
             <style dangerouslySetInnerHTML={{ __html: THEME_CART_HIDE_CSS }} />
           ) : null}
+          {cartSticky}
           <LiquidBoot />
           <AppEmbeds storeId={storeId} appEmbeds={theme.appEmbeds} />
           {tested.length ? <ExperimentBeacon seen={tested} /> : null}
@@ -511,6 +523,7 @@ export default async function StoreLayout({ children, params }: Props) {
             (theme.cart.type === 'drawer' ? (
               <CartDrawer freeShippingBar={theme.cart.freeShippingBar} />
             ) : null)}
+          {cartSticky}
           <StoreChrome>
             <CursorFill />
           </StoreChrome>

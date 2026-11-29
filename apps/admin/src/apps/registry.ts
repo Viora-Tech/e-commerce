@@ -28,6 +28,7 @@ import CartUpsellEditorPage from '@/components/apps/cart-upsell/editor-page'
 import CartUpsellHomePage from '@/components/apps/cart-upsell/home-page'
 import CartUpsellOffersPage from '@/components/apps/cart-upsell/offers-page'
 import CartUpsellSetupPage from '@/components/apps/cart-upsell/setup-page'
+import CartUpsellStickyPage from '@/components/apps/cart-upsell/sticky-page'
 import CashfreeConnectPage from '@/components/apps/cashfree/connect-page'
 import CashfreeOverviewPage from '@/components/apps/cashfree/overview-page'
 import ChatwootCustomerCard from '@/components/apps/chatwoot/customer-card'
@@ -259,6 +260,7 @@ export const ADMIN_APPS: Record<string, AdminApp> = {
       analytics: CartUpsellAnalyticsPage,
       discounts: CartUpsellDiscountsPage,
       'discounts/[id]': CartUpsellDiscountBuilderPage,
+      'sticky-cart': CartUpsellStickyPage,
     },
     // Upcart's editor fills the window under its own top bar (cart switcher, Publish).
     fullPages: ['editor'],

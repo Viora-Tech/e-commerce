@@ -263,3 +263,12 @@ onto every app discount. Not offered: Description (no field in our engine), Subs
 Customer is logged in triggers (no subscriptions; no signed-in rule in the engine). A product or
 collection trigger cannot pair with free shipping or a gift (the engine scopes those to the cart).
 `discount.service.ts` exports `toRow` and `assertCodeFree` for it.
+
+**4. Sticky cart (`/apps/cart-upsell/sticky-cart`).** Upcart's page: on/off switch and Save in
+the header, Button design (icon bag / basket / cart, position bottom right or left, devices, show
+on every page / product and collection pages / all but home, item count) and Custom CSS (scoped to
+`.cu-sticky`), with a browser-frame preview. Colours are the theme's button colours (no pickers).
+Saved in `store.apps.settings['cart-upsell'].sticky`; `liveCartDrawers` returns it and the store
+layout mounts `CartSticky` (blocks `CartStickyButton`) in both the Liquid and our-theme branches,
+never in a theme preview and never on cart or checkout pages. It is a link to `/cart`, so the
+live Cart drawer opens on it, and without the drawer it opens the cart page.

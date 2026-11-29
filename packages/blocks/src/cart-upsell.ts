@@ -3,6 +3,10 @@
 export { default as CartDrawerFrame } from './components/cart-upsell/cart-drawer-frame'
 export { default as CartDrawerSide } from './components/cart-upsell/cart-drawer-side'
 export { default as CartDrawerView } from './components/cart-upsell/cart-drawer-view'
+export {
+  default as CartStickyButton,
+  type StickyCartLook,
+} from './components/cart-upsell/cart-sticky-button'
 export * from './components/cart-upsell/cart-upsell-styles'
 export type * from './components/cart-upsell/cart-upsell-types'
 export type * from './components/cart-upsell/offer-types'
