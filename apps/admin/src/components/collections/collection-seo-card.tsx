@@ -69,7 +69,7 @@ export default function CollectionSeoCard({
           <span className="truncate text-caption text-muted-foreground">{address}</span>
           {shownTitle || seoDescription ? (
             <>
-              <span className="truncate text-body font-semibold text-ink-strong">{shownTitle}</span>
+              <span className="truncate text-base font-medium text-link">{shownTitle}</span>
               {seoDescription ? (
                 <span className="line-clamp-2 text-caption text-muted-foreground">
                   {seoDescription}

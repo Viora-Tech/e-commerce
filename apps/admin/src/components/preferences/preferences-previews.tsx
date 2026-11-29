@@ -37,7 +37,7 @@ export default function PreferencesPreviews({ seo, origin, storeName }: Preferen
               <span className="truncate text-caption text-muted-foreground">{origin}</span>
             </span>
           </div>
-          <p className="text-[1.125rem] leading-snug text-info">{title}</p>
+          <p className="text-[1.125rem] leading-snug text-link">{title}</p>
           <p className="line-clamp-3 text-caption text-muted-foreground">
             {seo.description || copy.share.noDescription}
           </p>
