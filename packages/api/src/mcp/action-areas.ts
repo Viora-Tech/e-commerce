@@ -41,6 +41,8 @@ export const NAMESPACE_AREA: Record<string, ApiArea> = {
   pixels: 'marketing',
   backInStock: 'marketing',
   shortLinks: 'marketing',
+  social: 'marketing',
+  cartUpsell: 'marketing',
   salesChannels: 'marketing',
   themes: 'online_store',
   pages: 'online_store',

@@ -195,7 +195,7 @@ async function merchant(email: string, slug: string) {
   // probed too (an uninstalled app only ever answers "install it first").
   await owner
     .update(store)
-    .set({ apps: { installed: ['affiliates', 'pixels', 'inbox', 'reviews'] } })
+    .set({ apps: { installed: ['affiliates', 'pixels', 'inbox', 'reviews', 'cart-upsell'] } })
     .where(sql`${store.id} = ${s.id}`)
   return { headers, storeId: s.id, organizationId }
 }
@@ -338,6 +338,7 @@ const NAMESPACE_TABLE: Record<string, string> = {
   analytics: 'saved_report',
   ai: 'ai_action',
   companies: 'company',
+  cartUpsell: 'cart_drawer',
 }
 
 /** Procedure-name hints that beat the namespace (`blog.updateBlog` edits a blog, not an article). */
