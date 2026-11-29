@@ -27,6 +27,7 @@ import WebVitalsBeacon from '@/components/analytics/web-vitals-beacon'
 import CookieBanner from '@/components/privacy/cookie-banner'
 import ChatwootWidget from '@/components/support/chatwoot-widget'
 import { consentContent } from '@/data/online-store'
+import { useAdClick } from '@/hooks/use-ad-click'
 import { useConsentState } from '@/hooks/use-consent-state'
 import { usePendingReferral } from '@/hooks/use-pending-referral'
 import { COOKIE_SETTINGS_HASH } from '@/lib/cookie-settings'
@@ -171,6 +172,8 @@ export default function ConsentManager({
 
   // The affiliate referral cookie waits until marketing is allowed (`hooks/use-pending-referral.ts`).
   usePendingReferral(consent?.marketing === true)
+  // A Meta ad click waits in the browser for the answer; a no deletes it.
+  useAdClick(consent ? consent.marketing : null)
 
   // Event handlers
   const handleChoose = (next: Consent) => {

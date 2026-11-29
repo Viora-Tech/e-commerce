@@ -39,7 +39,7 @@ export function useStoreActions(): StoreActions {
 
 /**
  * Pixels app: a storefront event a block or page reports (PageView, ViewContent, AddToCart,
- * InitiateCheckout, AddPaymentInfo, Purchase). The storefront's listener sends it to the store's pixels only
+ * InitiateCheckout, AddPaymentInfo, Purchase, Search). The storefront's listener sends it to the store's pixels only
  * after a yes to marketing; with no listener (the editor, no consent) nothing happens.
  */
 export const COMMERCE_TRACK_EVENT = 'commerce:track'
@@ -52,6 +52,7 @@ export type CommerceTrackDetail = {
     | 'InitiateCheckout'
     | 'AddPaymentInfo'
     | 'Purchase'
+    | 'Search'
   /** Set for events tied to a record (`ord_<orderId>`, `ic_<cartId>`, `api_<cartId>_<method>`); else the listener mints one. */
   eventId?: string | undefined
   productId?: string | undefined
@@ -59,6 +60,8 @@ export type CommerceTrackDetail = {
   valuePaise?: number | undefined
   contentIds?: string[] | undefined
   numItems?: number | undefined
+  /** Search: the words the shopper searched for (Meta's `search_string`). */
+  searchString?: string | undefined
   /** Set by the listener once sent, so a late listener does not send it twice. */
   handled?: boolean | undefined
 }

@@ -1,11 +1,15 @@
 /** SOURCE OF TRUTH: Pixels rule tests — WHAT: event ids, the Purchase trigger per order event (incl. prepaid-paid / COD-delivered), the consent gate and skip reasons, and the _fbp/_fbc formats / WHY: the browser and server copies must agree, or Meta counts a sale twice or not at all */
 import { describe, expect, it } from 'vitest'
 import {
+  AD_CLICK_KEY,
+  adClickFrom,
   addPaymentInfoEventId,
   addToCartEventId,
   browserSendsPurchase,
+  fbcCreatedAt,
   fbcFromClick,
   fbclidOf,
+  fbcOfAdClick,
   hasMarketingConsent,
   initiateCheckoutEventId,
   isMetaPixelId,
@@ -14,6 +18,7 @@ import {
   isValidFbp,
   maySendOrderPurchase,
   mintFbp,
+  parseAdClick,
   purchaseEventId,
   purchaseSkipReason,
   purchaseTriggerMatches,
@@ -133,5 +138,43 @@ describe('first-party cookies', () => {
     expect(fbcFromClick('<script>', now)).toBeNull()
     expect(fbcFromClick('', now)).toBeNull()
     expect(isValidFbc('fb.1.abc.x')).toBe(false)
+  })
+})
+
+describe('ad click kept until consent', () => {
+  const now = new Date('2026-11-29T10:00:00.000Z')
+  const day = 24 * 60 * 60 * 1000
+
+  it('reads the click id and a campaign-only landing page from the URL', () => {
+    const click = adClickFrom(
+      'https://w.in/c/sale?utm_source=facebook&fbclid=IwAR1&t=secret#x',
+      now,
+    )
+    expect(click).toEqual({
+      fbclid: 'IwAR1',
+      at: now.getTime(),
+      landingUrl: 'https://w.in/c/sale?utm_source=facebook&fbclid=IwAR1',
+    })
+    expect(adClickFrom('https://w.in/?fbclid=%3Cscript%3E', now)).toBeNull()
+    expect(adClickFrom('https://w.in/', now)).toBeNull()
+    expect(AD_CLICK_KEY).toBe('wc_ad_click')
+  })
+
+  it('reads a kept click back only within 7 days', () => {
+    const raw = JSON.stringify(adClickFrom('https://w.in/?fbclid=IwAR1', now))
+    expect(parseAdClick(raw, new Date(now.getTime() + 6 * day))?.fbclid).toBe('IwAR1')
+    expect(parseAdClick(raw, new Date(now.getTime() + 8 * day))).toBeNull()
+    expect(parseAdClick(raw, new Date(now.getTime() - day))).toBeNull()
+    expect(parseAdClick('{"fbclid":"<x>","at":1}', now)).toBeNull()
+    expect(parseAdClick('not json', now)).toBeNull()
+  })
+
+  it('builds _fbc from the first-seen time, not the moment of consent', () => {
+    const click = adClickFrom('https://w.in/?fbclid=IwAR1', now)
+    const fbc = fbcOfAdClick(click as NonNullable<typeof click>)
+    expect(fbc).toBe(`fb.1.${now.getTime()}.IwAR1`)
+    expect(isValidFbc(fbc)).toBe(true)
+    expect(fbcCreatedAt(fbc)).toBe(now.getTime())
+    expect(fbcCreatedAt('junk')).toBeNull()
   })
 })

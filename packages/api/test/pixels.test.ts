@@ -78,6 +78,8 @@ describe('pixels router', () => {
         pixelId: '1234567890',
         tokenEnc: encryptSecret(FAKE_TOKEN, secret),
         tokenHint: '0000',
+        name: 'Main pixel',
+        testEventCode: 'TEST123',
       })
       .returning()
     const id = px?.id as string
@@ -90,6 +92,18 @@ describe('pixels router', () => {
       { context: m.ctx },
     )
     expect(updated.purchaseTrigger).toBe('paid_or_delivered')
+    // Changing one setting leaves the others as they were.
+    const triggerOnly = await call(
+      appRouter.pixels.update,
+      { id, purchaseTrigger: 'placed' },
+      { context: m.ctx },
+    )
+    expect(triggerOnly).toMatchObject({
+      purchaseTrigger: 'placed',
+      name: 'Main pixel',
+      testEventCode: 'TEST123',
+      events: ['PageView', 'Purchase'],
+    })
     const paused = await call(
       appRouter.pixels.setStatus,
       { id, status: 'paused' },

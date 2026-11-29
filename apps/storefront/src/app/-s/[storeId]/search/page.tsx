@@ -7,6 +7,7 @@ import {
   type SearchParamsInput,
 } from '@commerce/core/browse'
 import type { Metadata } from 'next'
+import PixelTrack from '@/components/analytics/pixel-track'
 import SearchBeacon from '@/components/analytics/search-beacon'
 import MainSearch from '@/components/search/main-search'
 import { SEARCH_SORTS } from '@/data/browse'
@@ -86,6 +87,8 @@ export default async function SearchPage({ params, searchParams }: Params) {
     <>
       {rendered}
       {q && result ? <SearchBeacon query={q} results={result.total} /> : null}
+      {/* Pixels app: Meta's Search (sent only after a yes to marketing). */}
+      {q ? <PixelTrack event={{ name: 'Search', searchString: q }} /> : null}
     </>
   )
 }

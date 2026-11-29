@@ -89,12 +89,15 @@ export const POST = withEvlog(async (request: Request) => {
   if (ids.set.includes('fbc') && ids.fbc) jar.set(FBC_COOKIE, ids.fbc, cookieOpts)
 
   const ua = request.headers.get('user-agent')?.slice(0, 500) ?? undefined
+  // The ad landing page kept in the browser until this yes, else this page; the cart keeps
+  // whichever it got first (`collectPixelEvent`).
+  const landingUrl = beacon.landingUrl ?? beacon.url
   const tracking = {
     fbp: ids.fbp,
     ...(ids.fbc ? { fbc: ids.fbc, fbclid: ids.fbclid ?? undefined } : {}),
     ...(ip && ip !== 'unknown' ? { ip } : {}),
     ...(ua ? { ua } : {}),
-    ...(beacon.url ? { landingUrl: beacon.url } : {}),
+    ...(landingUrl ? { landingUrl } : {}),
     consent: {
       marketing: consent.marketing,
       analytics: consent.analytics,

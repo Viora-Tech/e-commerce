@@ -36,6 +36,29 @@ export type PixelBeacon = {
   variantId: string | null
   /** AddToCart: how many were just added (a count, never a price). */
   quantity: number | null
+  /** Search: the words searched for, trimmed and cut to 100 characters. */
+  searchString: string | null
+  /**
+   * The page the shopper first landed on from an ad (kept in the browser until consent,
+   * `AD_CLICK_KEY`), on this store's own host; null when there is none.
+   */
+  landingUrl: string | null
+}
+
+/** Longest search text sent to Meta. */
+export const PIXEL_SEARCH_MAX = 100
+
+function searchStringOf(name: PixelEventName, raw: unknown): string | null {
+  if (name !== 'Search' || typeof raw !== 'string') return null
+  const s = raw.replace(/\s+/g, ' ').trim().slice(0, PIXEL_SEARCH_MAX)
+  return s || null
+}
+
+/** The kept landing page, only when it is on the same host as the page sending the event. */
+function landingOf(raw: unknown, url: string | null): string | null {
+  const landing = typeof raw === 'string' ? pixelPageUrl(raw) : null
+  if (!landing || !url) return null
+  return new URL(landing).host === new URL(url).host ? landing : null
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -49,16 +72,19 @@ export function parsePixelBeacon(raw: unknown): PixelBeacon | null {
   if (!isPixelEventName(b.name)) return null
   if (typeof b.eventId !== 'string' || !isValidEventId(b.name, b.eventId)) return null
   const quantity = b.name === 'AddToCart' ? b.quantity : null
+  const url = typeof b.url === 'string' ? pixelPageUrl(b.url) : null
   return {
     name: b.name,
     eventId: b.eventId,
-    url: typeof b.url === 'string' ? pixelPageUrl(b.url) : null,
+    url,
     productId: uuidOrNull(b.productId),
     variantId: uuidOrNull(b.variantId),
     quantity:
       typeof quantity === 'number' && Number.isInteger(quantity) && quantity > 0 && quantity <= 999
         ? quantity
         : null,
+    searchString: searchStringOf(b.name, b.searchString),
+    landingUrl: landingOf(b.landingUrl, url),
   }
 }
 
@@ -105,7 +131,9 @@ export type CollectInput = {
 }
 
 /**
- * Stamp the cart (when there is one) and plan the server copies. Purchase is never sent from
+ * Stamp the cart (when there is one) and plan the server copies. The cart keeps the first
+ * landing page it was given: a later page never replaces it, so the order's landing page (and
+ * its server Purchase `event_source_url`) is where the shopper came in, not the last page seen. Purchase is never sent from
  * here: the order's own job sends it, at the moment each pixel chose.
  */
 export async function collectPixelEvent(
@@ -116,7 +144,7 @@ export async function collectPixelEvent(
     await tx
       .update(cart)
       .set({
-        tracking: sql`coalesce(${cart.tracking}, '{}'::jsonb) || ${JSON.stringify(input.tracking)}::jsonb`,
+        tracking: sql`coalesce(${cart.tracking}, '{}'::jsonb) || ${JSON.stringify(input.tracking)}::jsonb || jsonb_strip_nulls(jsonb_build_object('landingUrl', ${cart.tracking}->'landingUrl'))`,
       })
       .where(and(eq(cart.id, input.cartId), eq(cart.status, 'open')))
   }
@@ -145,6 +173,7 @@ export async function collectPixelEvent(
       ...(input.beacon.productId ? { productId: input.beacon.productId } : {}),
       ...(input.beacon.variantId ? { variantId: input.beacon.variantId } : {}),
       ...(input.beacon.quantity ? { quantity: input.beacon.quantity } : {}),
+      ...(input.beacon.searchString ? { searchString: input.beacon.searchString } : {}),
     }))
 }
 

@@ -31,8 +31,11 @@ type TrackingTagsProps = {
  * Google Analytics 4, Google Ads, Tag Manager and the Meta pixel. Rendered only with ids the
  * consent banner allows; the ids match strict patterns, so inlining them is safe.
  * `lazyOnload`: they are injected once the page has loaded and the browser is idle,
- * so they never compete with the hero image (LCP) or the first tap (INP). Never on
- * sign-in pages, whose URLs carry single-use tokens (`trackingAllowedOn`).
+ * so they never compete with the hero image (LCP) or the first tap (INP). The Meta pixel is
+ * the exception (`afterInteractive`, right after hydration): Meta counts a landing page view
+ * only when its PageView fires, and on a heavy collection page in an ad's in-app browser the
+ * load event often comes after the shopper has left. fbevents.js itself still loads async.
+ * Never on sign-in pages, whose URLs carry single-use tokens (`trackingAllowedOn`).
  */
 export default function TrackingTags({
   ga4,
@@ -74,7 +77,7 @@ export default function TrackingTags({
         </Script>
       ) : null}
       {meta ? (
-        <Script id="meta-pixel-init" strategy="lazyOnload" nonce={nonce}>
+        <Script id="meta-pixel-init" strategy="afterInteractive" nonce={nonce}>
           {meta}
         </Script>
       ) : null}
