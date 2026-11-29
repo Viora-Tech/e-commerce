@@ -1,5 +1,6 @@
 'use client'
 
+import type { ReactNode } from 'react'
 import { cartUpsellDrawerContent as copy } from '../../data/cart-upsell-drawer'
 import { useFormatPaise } from '../../money-format'
 import Icon, { type IconName } from '../icon'
@@ -14,14 +15,16 @@ type CartDrawerRewardsProps = {
 
 const ICON: Record<DrawerTier['kind'], IconName> = {
   free_shipping: 'shipping',
-  percent: 'bolt',
-  fixed: 'bolt',
-  gift: 'star',
+  percent: 'tag',
+  fixed: 'tag',
+  gift: 'gift',
 }
 
-/** `{remaining}` and `{reward}` filled in; `**word**` is kept as plain text. */
-function fill(template: string, remaining: string, reward: string): string {
-  return template.replaceAll('{remaining}', remaining).replaceAll('{reward}', reward)
+/** `{remaining}` in bold (Upcart's "You're **₹41** away…") and `{reward}` filled in. */
+function fill(template: string, remaining: string, reward: string): ReactNode[] {
+  const [before = '', ...rest] = template.replaceAll('{reward}', reward).split('{remaining}')
+  if (rest.length === 0) return [before]
+  return [before, <strong key="remaining">{remaining}</strong>, rest.join(remaining)]
 }
 
 /**
@@ -43,7 +46,11 @@ export default function CartDrawerRewards({ rewards, pending, onAdd }: CartDrawe
   const lastReached = [...rewards.tiers].reverse().find((t) => t.reached) ?? null
   const message = next
     ? fill(next.beforeText, amount(next.remaining), next.label)
-    : rewards.doneText || (lastReached ? fill(lastReached.afterText, '', lastReached.label) : '')
+    : rewards.doneText
+      ? [rewards.doneText]
+      : lastReached
+        ? fill(lastReached.afterText, '', lastReached.label)
+        : []
   const giftToAdd = rewards.tiers.find(
     (t) => t.kind === 'gift' && t.reached && !t.superseded && !t.giftInCart,
   )
@@ -52,13 +59,13 @@ export default function CartDrawerRewards({ rewards, pending, onAdd }: CartDrawe
   )
 
   return (
-    <div className="flex flex-col gap-3 border-b border-(--cu-line) px-5 py-4">
-      <p className="m-0 text-center text-[0.875rem] font-medium leading-snug text-(--cu-ink)">
+    <div className="flex flex-col gap-2.5 px-5 pt-3 pb-2">
+      <p className="m-0 text-center text-[0.875rem] leading-snug text-(--cu-ink) [&_strong]:font-semibold">
         {message}
       </p>
-      <div className="relative pb-6">
+      <div className="relative mx-1 pt-2 pb-7">
         <div
-          className="relative h-1.5 w-full overflow-hidden rounded-full bg-(--cu-line)"
+          className="relative h-2 w-full overflow-hidden rounded-full bg-(--cu-line)"
           role="progressbar"
           aria-label={copy.rewardsLabel}
           aria-valuemin={0}
@@ -73,7 +80,7 @@ export default function CartDrawerRewards({ rewards, pending, onAdd }: CartDrawe
         {rewards.tiers.map((t) => (
           <div
             key={t.id}
-            className={`absolute top-[-0.5625rem] flex flex-col gap-1 ${
+            className={`absolute top-0 flex flex-col gap-1 ${
               t.positionPercent >= 100
                 ? '-translate-x-full items-end'
                 : '-translate-x-1/2 items-center'
@@ -81,15 +88,13 @@ export default function CartDrawerRewards({ rewards, pending, onAdd }: CartDrawe
             style={{ left: `${t.positionPercent}%` }}
           >
             <span
-              className={`flex size-6 items-center justify-center rounded-full border-2 ${
-                t.reached
-                  ? 'border-(--cu-bar) bg-(--cu-bar) text-(--cu-bg)'
-                  : 'border-(--cu-line) bg-(--cu-bg) text-(--cu-muted)'
+              className={`flex size-6 items-center justify-center rounded-full border-2 border-(--cu-bg) ${
+                t.reached ? 'bg-(--cu-bar) text-(--cu-bg)' : 'bg-(--cu-muted) text-(--cu-bg)'
               }`}
             >
-              <Icon name={t.reached ? 'check' : ICON[t.kind]} size={12} />
+              <Icon name={ICON[t.kind]} size={12} />
             </span>
-            <span className="max-w-24 truncate text-[0.6875rem] font-medium leading-none text-(--cu-muted)">
+            <span className="max-w-24 truncate text-[0.6875rem] leading-none text-(--cu-ink)">
               {t.label}
             </span>
           </div>

@@ -7,7 +7,7 @@ export const cartUpsellContent = {
     loadFailed: 'The cart drawer could not load.',
     startTitle: 'Set up your cart drawer',
     startBody:
-      'Pick a look and the parts you want. It takes a minute, and nothing changes on your store until you publish.',
+      'Pick a layout and the parts you want. It takes a minute, and nothing changes on your store until you publish.',
     start: 'Start setup',
     openEditor: 'Open editor',
     publish: 'Publish',
@@ -21,7 +21,10 @@ export const cartUpsellContent = {
     guide: 'Setup guide',
     guideCount: (done: number, total: number) => `${done} of ${total} done`,
     steps: {
-      look: { title: 'Pick a look', body: 'Start from one of five looks, then fine-tune colours.' },
+      look: {
+        title: 'Pick a layout',
+        body: 'Start from one of five layouts. Colours come from your theme.',
+      },
       rewards: {
         title: 'Add rewards',
         body: 'Free shipping, money off or a gift at goals you set. Each one is a real discount.',
@@ -42,20 +45,26 @@ export const cartUpsellContent = {
     title: 'Set up your cart drawer',
     back: 'Cart drawer',
     step: (n: number) => `Step ${n} of 2`,
-    lookTitle: 'Pick a look',
-    lookBody: 'Colours change later in the editor. This sets the overall feel.',
+    lookTitle: 'Pick a layout',
+    lookBody: 'Colours, fonts and buttons come from your theme. This sets what goes where.',
     modulesTitle: 'Pick what the cart shows',
     modulesBody: 'Turn parts on or off now or later; the preview shows each change.',
     next: 'Next',
     previous: 'Back',
     finish: 'Open the editor',
     saving: 'Saving',
-    presets: {
-      clean: 'Clean',
-      ivory: 'Ivory',
-      night: 'Night',
-      electric: 'Electric',
-      natural: 'Natural',
+    layouts: {
+      classic: {
+        title: 'Classic',
+        body: 'Rewards bar on top, the items, then upsells to swipe through.',
+      },
+      compact: { title: 'Compact', body: 'Tighter items, upsells as one-line rows.' },
+      upsellFirst: {
+        title: 'Upsell first',
+        body: 'Bigger upsell cards right under the rewards bar.',
+      },
+      side: { title: 'Side panel', body: 'On computers, upsells sit in a column beside the cart.' },
+      minimal: { title: 'Minimal', body: 'Just the items, the total and Checkout.' },
     },
     modules: {
       rewards: {
@@ -63,7 +72,7 @@ export const cartUpsellContent = {
         body: 'Free shipping at a goal you choose, with more tiers later.',
       },
       upsells: { title: 'Upsells', body: 'Products that go with the cart, added in one tap.' },
-      discountCode: { title: 'Discount code', body: 'A small link that opens the code field.' },
+      discountCode: { title: 'Discount code', body: 'A code field with Apply, above the total.' },
       savings: { title: 'You save', body: 'What the shopper saves, next to the total.' },
       trust: { title: 'Trust line', body: 'Returns and payment promises above Checkout.' },
       announcement: {
@@ -99,8 +108,8 @@ export const cartUpsellContent = {
       paymentIcons: 'Payment icons',
       checkout: 'Checkout button',
     },
-    on: 'On',
-    off: 'Off',
+    shown: 'Shown',
+    hidden: 'Hidden',
     toggle: (name: string, on: boolean) => `${name}: ${on ? 'on' : 'off'}`,
     sortable: {
       instructions: 'Press space to pick up a section, arrows to move it, space again to drop it.',
@@ -140,7 +149,7 @@ export const cartUpsellContent = {
     variantSwitch: 'Let shoppers change size or colour in the cart',
     compareAt: 'Show the compare-at price struck through',
     lineSavings: 'Show “Save ₹X” on each item',
-    codeLinkText: 'Link text',
+    codeLinkText: 'Text in the code field',
     savingsText: 'Savings text',
     savingsHelp: '{amount} is what the shopper saves: compare-at prices and discounts.',
     trustText: 'Trust line',
@@ -231,21 +240,10 @@ export const cartUpsellContent = {
     amountOff: 'Amount off (₹)',
   },
   design: {
-    presets: 'Looks',
-    colours: 'Colours',
-    background: 'Background',
-    text: 'Text',
-    muted: 'Secondary text',
-    line: 'Lines and fills',
-    accent: 'Buttons',
-    accentText: 'Button text',
-    savings: 'Savings',
-    bar: 'Rewards bar',
-    overlay: 'Page dimming',
-    overlayOpacity: 'Dimming strength',
+    fromTheme:
+      'Colours, fonts and buttons come from your store’s theme, so the cart always matches your brand.',
+    layout: 'Layout',
+    overlayOpacity: 'Page dimming',
     percent: (n: number) => `${n}%`,
-    hexHelp: 'A colour like #1a1a1a',
-    readable:
-      'Text and background always change together, so the drawer stays readable on light and dark themes.',
   },
 }

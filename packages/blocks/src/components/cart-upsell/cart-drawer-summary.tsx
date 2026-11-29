@@ -2,7 +2,8 @@
 
 import { cartUpsellDrawerContent as copy } from '../../data/cart-upsell-drawer'
 import { useFormatPaise } from '../../money-format'
-import { MUTED_TEXT, PRIMARY_BUTTON, SAVE_TEXT } from './cart-upsell-styles'
+import Icon from '../icon'
+import { CHIP, MUTED_TEXT, PRIMARY_BUTTON, SAVE_TEXT } from './cart-upsell-styles'
 import type { DrawerData, DrawerLook } from './cart-upsell-types'
 
 type SummaryPart = 'savings' | 'subtotal' | 'trust' | 'paymentIcons' | 'checkout'
@@ -39,7 +40,7 @@ export default function CartDrawerSummary({
   }
   if (part === 'subtotal') {
     return (
-      <div className="flex flex-col gap-1.5 px-5 pt-3">
+      <div className="flex flex-col gap-2 px-5 pt-3">
         {data.discounts.length > 0 ? (
           <div className="flex items-baseline justify-between gap-3">
             <span className={MUTED_TEXT}>{copy.subtotal}</span>
@@ -49,11 +50,17 @@ export default function CartDrawerSummary({
         {data.discounts.map((d) => (
           <div
             key={`${d.label}-${d.code ?? ''}`}
-            className="flex items-baseline justify-between gap-3"
+            className="flex items-center justify-between gap-3"
           >
-            <span className={MUTED_TEXT}>{d.label}</span>
-            <span className={`${SAVE_TEXT} tabular-nums`}>
-              {d.amountPaise > 0 ? `- ${formatPaise(d.amountPaise)}` : copy.freeShipping}
+            <span className="flex min-w-0 items-center gap-2 text-[0.8125rem] text-(--cu-ink)">
+              {copy.discounts}
+              <span className={`${CHIP} min-w-0 rounded-[0.25rem]! bg-(--cu-surface)!`}>
+                <Icon name="tag" size={12} />
+                <span className="truncate">{d.code ?? d.label}</span>
+              </span>
+            </span>
+            <span className="text-[0.8125rem] tabular-nums text-(--cu-ink)">
+              {d.amountPaise > 0 ? `- ${formatPaise(d.amountPaise)}` : copy.free}
             </span>
           </div>
         ))}
@@ -92,7 +99,7 @@ export default function CartDrawerSummary({
     <div className="px-5 pt-3">
       <a className={PRIMARY_BUTTON} href={checkoutHref}>
         {footer.checkoutText}
-        <span aria-hidden="true">·</span>
+        <span aria-hidden="true">•</span>
         <span className="tabular-nums">{formatPaise(data.totalPaise)}</span>
       </a>
     </div>

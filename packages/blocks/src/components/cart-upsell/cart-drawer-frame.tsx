@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react'
 import { drawerStyleVars } from './cart-upsell-styles'
-import type { DrawerLook } from './cart-upsell-types'
+import type { DrawerLook, DrawerTheme } from './cart-upsell-types'
 
 type CartDrawerFrameProps = {
   look: DrawerLook
@@ -13,6 +13,8 @@ type CartDrawerFrameProps = {
   onBackdrop?: (() => void) | undefined
   /** Upsells beside the panel on wide screens (`CartDrawerSide`). */
   side?: ReactNode
+  /** The store theme's colours, when read on the server. */
+  theme?: DrawerTheme | null | undefined
   children: ReactNode
 }
 
@@ -27,6 +29,7 @@ export default function CartDrawerFrame({
   framed,
   onBackdrop,
   side,
+  theme,
   children,
 }: CartDrawerFrameProps) {
   // Render logic
@@ -40,7 +43,7 @@ export default function CartDrawerFrame({
   return (
     <div
       className={`${framed ? 'absolute' : 'fixed'} inset-0 z-[2147483000]`}
-      style={drawerStyleVars(look)}
+      style={drawerStyleVars(look, theme)}
     >
       <button
         type="button"

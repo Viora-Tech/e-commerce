@@ -136,3 +136,32 @@ storefront, admin; admin i18n test; storefront routing test.
   page); access rows are name + level chip on one line, the reason below at full width (also in
   the install step and permissions sheet). Checked Chatwoot and Shopify importer (8 scopes) on
   localhost.
+
+## Owner feedback 29 Nov: layouts not colours, Upcart's drawer, editor redo, no floating "…"
+
+- **Layouts, not colours.** The wizard's first step and the editor's Design row pick one of five
+  layouts (`DRAWER_LAYOUTS`, `applyLayout` in `presets.ts`): Classic, Compact, Upsell first, Side
+  panel, Minimal, each a wireframe card (`layout-card.tsx`). The colour presets and pickers are
+  gone (`color-field.tsx`, `preset-swatch.tsx` deleted). `design` keeps only the page dimming;
+  colours a drawer saved before are dropped on read (zod strips them), so the theme wins.
+- **Theme colours.** The drawer reads our themes' CSS variables on the page (`--color-bg`,
+  `--color-ink`, `--btn-bg`, `--radius-button`...). On an imported Liquid theme,
+  `cartDrawerTheme` reads the theme's first colour scheme (scheme group roles, then Dawn/Horizon
+  setting names) and the storefront passes it (`requestCartDrawer().theme`); the font is the
+  page's. The admin preview gets the same through `cartUpsell.themeLook`.
+- **Upcart's storefront look** (side by side with `capture/upcart`): header "Cart • n", rewards
+  line with the amount in bold and labelled milestone icons on the bar, bigger line pictures with
+  a bin and a square stepper, "(Save ₹X)", filled upsell cards with side chevrons and a
+  full-width Add, the code field always open, discounts as tag chips, "Checkout • ₹total". The
+  variant selects are styled (`cart-drawer-select.tsx`), no browser look.
+- **Editor redo.** Fills the window (`data-page-fill`), each column scrolls itself: 15 rem tree
+  (Design first, grouped, grip on hover, a small switch per section), 24 rem settings column with
+  a Shown/Hidden chip, help text behind an (i) tooltip, tiers as compact cards (title, chip and a
+  bin icon on one row, goal and reward side by side); the preview takes the rest, over a sketch
+  of a store page in the theme's colours (desktop) or in a phone frame.
+- **No floating "…" on app pages** (all apps, `app-shell.tsx`): Settings is in each app's sidebar
+  rows, Uninstall on the Installed apps list. The status pill and an app's header action still
+  float when an app has them.
+- Comparison notes and screenshots: scratchpad `december/capture/ours-vs-upcart.md`. Still
+  different: the preview link hides reward tiers until Publish writes their discounts; our footer
+  shows more rows by default; no per-line discount chip.

@@ -26,6 +26,7 @@ export const cartUpsellDrawerContent = {
   discounts: 'Discounts',
   total: 'Total',
   freeShipping: 'Free shipping',
+  free: 'Free',
   addonsTitle: 'Extras',
   addonAdd: (title: string, price: string) => `Add ${title} for ${price}`,
   rating: (value: number, count: number) => `Rated ${value} out of 5 from ${count} reviews`,

@@ -53,15 +53,19 @@ export const ALWAYS_ON: ReadonlySet<CartSectionKey> = new Set([
 export const MAX_REWARD_TIERS = 4
 const MAX_UPSELL_PRODUCTS = 12
 export const PAYMENT_ICONS = ['upi', 'visa', 'mastercard', 'rupay', 'amex', 'cod'] as const
-export const DESIGN_PRESETS = ['clean', 'ivory', 'night', 'electric', 'natural'] as const
-export type DesignPreset = (typeof DESIGN_PRESETS)[number]
+/**
+ * The drawer's layouts (the setup wizard's first step and the Design tab). Colours, fonts and
+ * buttons are never the app's: the drawer takes them from the store's theme.
+ */
+export const DRAWER_LAYOUTS = ['classic', 'compact', 'upsellFirst', 'side', 'minimal'] as const
+export type DrawerLayout = (typeof DRAWER_LAYOUTS)[number]
 
-const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Use a colour like #1a1a1a')
 const text = (max: number) => z.string().trim().max(max)
 
 const SectionSchema = z.object({ key: z.enum(CART_SECTION_KEYS), enabled: z.boolean() })
 
 const SettingsSchema = z.object({
+  layout: z.enum(DRAWER_LAYOUTS).default('classic'),
   position: z.enum(['right', 'left']).default('right'),
   openOnAdd: z.boolean().default(true),
   style: z.enum(['attached', 'floating']).default('attached'),
@@ -76,18 +80,11 @@ const SettingsSchema = z.object({
   emptyUrl: text(200).default('/collections/all'),
 })
 
+/**
+ * Only how strongly the page dims. The colours a drawer saved before 29 Nov 2026 (its own
+ * palette) are dropped on read, so the store's theme colours win (owner, 29 Nov 2026).
+ */
 const DesignSchema = z.object({
-  preset: z.enum([...DESIGN_PRESETS, 'custom']).default('clean'),
-  background: hex.default('#ffffff'),
-  text: hex.default('#16181d'),
-  muted: hex.default('#6b6f78'),
-  line: hex.default('#e7e8eb'),
-  accent: hex.default('#16181d'),
-  accentText: hex.default('#ffffff'),
-  savings: hex.default('#1f7a3d'),
-  /** The bar's filled part and reached milestones. */
-  bar: hex.default('#16181d'),
-  overlay: hex.default('#0b0c0f'),
   overlayOpacity: z.number().int().min(0).max(90).default(40),
 })
 

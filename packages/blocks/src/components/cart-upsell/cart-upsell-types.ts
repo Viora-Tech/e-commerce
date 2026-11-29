@@ -19,6 +19,8 @@ export type DrawerSectionKey =
 export type DrawerLook = {
   sections: { key: DrawerSectionKey; enabled: boolean }[]
   settings: {
+    /** Classic, Compact, Upsell-first, Side panel or Minimal (`applyLayout`). */
+    layout: 'classic' | 'compact' | 'upsellFirst' | 'side' | 'minimal'
     position: 'right' | 'left'
     style: 'attached' | 'floating'
     widthRem: number
@@ -29,18 +31,7 @@ export type DrawerLook = {
     emptyButton: string
     emptyUrl: string
   }
-  design: {
-    background: string
-    text: string
-    muted: string
-    line: string
-    accent: string
-    accentText: string
-    savings: string
-    bar: string
-    overlay: string
-    overlayOpacity: number
-  }
+  design: { overlayOpacity: number }
   announcement: { text: string }
   rewards: { showOnEmpty: boolean }
   upsells: {
@@ -64,6 +55,24 @@ export type DrawerLook = {
   }
   /** The per-session countdown (section `timer`). */
   timer: { minutes: number; text: string; end: 'hide' | 'text'; endText: string }
+}
+
+/**
+ * The store theme's colours, font and button corners, as the drawer paints with them. Left out,
+ * the drawer reads our themes' CSS variables (`--color-bg`, `--btn-bg`...) on the page.
+ */
+export type DrawerTheme = {
+  background: string
+  text: string
+  muted: string
+  line: string
+  accent: string
+  accentText: string
+  savings: string
+  /** The body font stack, or null to inherit the page's. */
+  font: string | null
+  /** The theme's button corner radius in rem, or null for the drawer's own. */
+  buttonRadiusRem: number | null
 }
 
 export type DrawerVariant = { id: string; title: string; pricePaise: number; available: boolean }

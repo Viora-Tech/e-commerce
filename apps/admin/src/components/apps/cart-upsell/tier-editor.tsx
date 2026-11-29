@@ -1,9 +1,11 @@
 'use client'
 
 import type { CartRewards, CartRewardTier } from '@commerce/core/cart-upsell'
+import { Trash2 } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Input } from '@commerce/ui/shadcn/input'
 import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@commerce/ui/shadcn/tooltip'
 import AppliesToPicker from '@/components/discounts/applies-to-picker'
 import MoneyInput from '@/components/fields/money-input'
 import StatusChip from '@/components/layout/status-chip'
@@ -65,50 +67,63 @@ export default function TierEditor({ index, tier, goal, onChange, onRemove }: Ti
   const r = tier.reward
   const product = gift.data?.[0]
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-line p-3">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-body-strong">{copy.tier(index + 1)}</p>
-        <div className="flex items-center gap-2">
-          <StatusChip tone={tier.discountId ? 'success' : 'neutral'}>
-            {tier.discountId ? copy.discountLive : copy.discountNew}
-          </StatusChip>
-          <Button variant="ghost" size="sm" onClick={onRemove}>
-            {copy.removeTier}
-          </Button>
-        </div>
-      </div>
-      <EditorField
-        id={`cu-goal-${tier.id}`}
-        label={goal === 'amount' ? copy.goalAmount : copy.goalItems}
-      >
-        {goal === 'amount' ? (
-          <MoneyInput
-            id={`cu-goal-${tier.id}`}
-            value={paiseToRupees(tier.goal)}
-            onChange={(v) => onChange({ ...tier, goal: rupeesToPaise(v) ?? tier.goal })}
-          />
-        ) : (
-          <Input
-            id={`cu-goal-${tier.id}`}
-            type="number"
-            min={1}
-            max={10_000}
-            value={tier.goal}
-            onChange={(e) =>
-              onChange({ ...tier, goal: Math.max(1, Math.round(Number(e.target.value) || 1)) })
+    <div className="flex flex-col gap-3 rounded-lg border border-line bg-card p-3">
+      <div className="flex items-center gap-2">
+        <p className="whitespace-nowrap text-body-strong">{copy.tier(index + 1)}</p>
+        <StatusChip tone={tier.discountId ? 'success' : 'neutral'} className="whitespace-nowrap">
+          {tier.discountId ? copy.discountLive : copy.discountNew}
+        </StatusChip>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="ml-auto"
+                aria-label={copy.removeTier}
+                onClick={onRemove}
+              />
             }
-          />
-        )}
-      </EditorField>
-      <EditorField id={`cu-kind-${tier.id}`} label={copy.reward}>
-        <NativeSelect id={`cu-kind-${tier.id}`} value={r.kind} onChange={handleKind}>
-          {KINDS.map((k) => (
-            <NativeSelectOption key={k} value={k}>
-              {copy.kinds[k]}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-      </EditorField>
+          >
+            <Trash2 aria-hidden className="size-4" />
+          </TooltipTrigger>
+          <TooltipContent side="top">{copy.removeTier}</TooltipContent>
+        </Tooltip>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <EditorField
+          id={`cu-goal-${tier.id}`}
+          label={goal === 'amount' ? copy.goalAmount : copy.goalItems}
+        >
+          {goal === 'amount' ? (
+            <MoneyInput
+              id={`cu-goal-${tier.id}`}
+              value={paiseToRupees(tier.goal)}
+              onChange={(v) => onChange({ ...tier, goal: rupeesToPaise(v) ?? tier.goal })}
+            />
+          ) : (
+            <Input
+              id={`cu-goal-${tier.id}`}
+              type="number"
+              min={1}
+              max={10_000}
+              value={tier.goal}
+              onChange={(e) =>
+                onChange({ ...tier, goal: Math.max(1, Math.round(Number(e.target.value) || 1)) })
+              }
+            />
+          )}
+        </EditorField>
+        <EditorField id={`cu-kind-${tier.id}`} label={copy.reward}>
+          <NativeSelect id={`cu-kind-${tier.id}`} value={r.kind} onChange={handleKind}>
+            {KINDS.map((k) => (
+              <NativeSelectOption key={k} value={k}>
+                {copy.kinds[k]}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </EditorField>
+      </div>
       {r.kind === 'percent' ? (
         <EditorField id={`cu-pct-${tier.id}`} label={copy.percent}>
           <Input

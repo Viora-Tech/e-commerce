@@ -7,6 +7,7 @@
  */
 import {
   cartDrawerState,
+  cartDrawerTheme,
   cartPreviewProducts,
   permissions,
   publishCartDrawer,
@@ -37,6 +38,12 @@ export const cartUpsellRouter = {
       await requireCartUpsell(context)
       return cartPreviewProducts(ctxOf(context), input.ids)
     }),
+
+  /** The live theme's colours, font and button corners: the preview paints the drawer in them. */
+  themeLook: can(permissions.DISCOUNTS_READ).handler(async ({ context }) => {
+    await requireCartUpsell(context)
+    return (await cartDrawerTheme(context.tx, context.scope.storeId)).theme
+  }),
 
   /** Save a version's draft (shoppers see nothing until Publish). */
   saveDraft: can(permissions.DISCOUNTS_WRITE)

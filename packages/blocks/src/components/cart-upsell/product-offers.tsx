@@ -4,7 +4,7 @@ import { useState, useTransition } from 'react'
 import { cartUpsellDrawerContent } from '../../data/cart-upsell-drawer'
 import { announceCartAdded } from '../../store-actions'
 import { drawerStyleVars, MUTED_TEXT } from './cart-upsell-styles'
-import type { DrawerLook } from './cart-upsell-types'
+import type { DrawerLook, DrawerTheme } from './cart-upsell-types'
 import type { ProductOffersData } from './offer-types'
 import ProductOffersBreaks from './product-offers-breaks'
 import ProductOffersBundle from './product-offers-bundle'
@@ -24,6 +24,8 @@ type ProductOffersProps = {
   data: ProductOffersData
   /** The cart drawer's look, so the offers match it. */
   look: DrawerLook
+  /** An imported theme's colours; left out, the page's theme variables. */
+  theme?: DrawerTheme | null | undefined
   onAdd: (add: ProductOfferAdd) => Promise<string | null>
 }
 
@@ -35,7 +37,7 @@ const copy = cartUpsellDrawerContent.offers
  * cards. Adding goes through the host's server action, which re-checks the offer and opens the
  * drawer; nothing here works out a price.
  */
-export default function ProductOffers({ data, look, onAdd }: ProductOffersProps) {
+export default function ProductOffers({ data, look, theme, onAdd }: ProductOffersProps) {
   // Hooks
   const [pending, startTransition] = useTransition()
   const [message, setMessage] = useState<string | null>(null)
@@ -53,7 +55,7 @@ export default function ProductOffers({ data, look, onAdd }: ProductOffersProps)
   return (
     <div
       className="cu-offers my-4 flex flex-col gap-3 text-left antialiased"
-      style={drawerStyleVars(look)}
+      style={drawerStyleVars(look, theme)}
       aria-busy={pending || undefined}
     >
       {data.breaks ? (

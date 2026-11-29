@@ -10,7 +10,13 @@ import CartDrawerSummary from './cart-drawer-summary'
 import CartDrawerTimer from './cart-drawer-timer'
 import CartDrawerUpsells from './cart-drawer-upsells'
 import { drawerStyleVars, ICON_BUTTON, MUTED_TEXT, PRIMARY_BUTTON } from './cart-upsell-styles'
-import type { DrawerActions, DrawerData, DrawerLook, DrawerSectionKey } from './cart-upsell-types'
+import type {
+  DrawerActions,
+  DrawerData,
+  DrawerLook,
+  DrawerSectionKey,
+  DrawerTheme,
+} from './cart-upsell-types'
 
 type CartDrawerViewProps = {
   look: DrawerLook
@@ -23,6 +29,8 @@ type CartDrawerViewProps = {
   prefix?: string | undefined
   /** The editor's preview (the timer shows its full time and stores nothing). */
   preview?: boolean | undefined
+  /** The store theme's colours, when read on the server; else the page's theme variables. */
+  theme?: DrawerTheme | null | undefined
 }
 
 const HEADER: ReadonlySet<DrawerSectionKey> = new Set(['announcement', 'timer', 'rewards'])
@@ -45,6 +53,7 @@ export default function CartDrawerView({
   actions,
   prefix = '',
   preview,
+  theme,
 }: CartDrawerViewProps) {
   // Helpers
   const on = (k: DrawerSectionKey) => look.sections.some((s) => s.key === k && s.enabled)
@@ -61,19 +70,20 @@ export default function CartDrawerView({
   const upsellsShown = data !== null && on('upsells') && (!empty || look.upsells.emptyCart)
   // Beside the drawer on wide screens: inside it only on phones.
   const upsellsClass = look.upsells.placement === 'side' ? 'lg:hidden' : ''
+  const layout = look.settings.layout
+  const upsellSize =
+    layout === 'compact' ? 'compact' : layout === 'upsellFirst' ? 'large' : undefined
 
   return (
     <div
-      className={`cu-drawer flex h-full w-full flex-col bg-(--cu-bg) text-(--cu-ink) antialiased`}
-      style={drawerStyleVars(look)}
+      className="cu-drawer flex h-full w-full flex-col bg-(--cu-bg) text-(--cu-ink) antialiased"
+      style={drawerStyleVars(look, theme)}
       aria-busy={pending || undefined}
     >
-      <div className="flex items-center justify-between gap-3 border-b border-(--cu-line) px-5 py-4">
-        <h2 className="m-0 text-[1.0625rem]! font-semibold! normal-case! tracking-normal! text-(--cu-ink)!">
+      <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-3">
+        <h2 className="m-0 text-[0.9375rem]! font-semibold! normal-case! tracking-normal! text-(--cu-ink)!">
           {look.settings.title}
-          {look.settings.showCount && data && data.itemCount > 0 ? (
-            <span className="font-normal text-(--cu-muted)"> · {data.itemCount}</span>
-          ) : null}
+          {look.settings.showCount && data ? ` • ${data.itemCount}` : null}
         </h2>
         <button
           type="button"
@@ -91,7 +101,7 @@ export default function CartDrawerView({
           k === 'announcement' && look.announcement.text ? (
             <p
               key={k}
-              className="m-0 bg-(--cu-line) px-5 py-2 text-center text-[0.8125rem] font-medium text-(--cu-ink)"
+              className="m-0 bg-(--cu-surface) px-5 py-2 text-center text-[0.8125rem] text-(--cu-ink)"
             >
               {look.announcement.text}
             </p>
@@ -113,11 +123,8 @@ export default function CartDrawerView({
         ) : data === null ? (
           <p className={`${MUTED_TEXT} m-0 px-5 py-10 text-center`}>{copy.loading}</p>
         ) : empty ? (
-          <div className="flex flex-col items-center gap-4 px-5 py-10 text-center">
-            <span className="flex size-12 items-center justify-center rounded-full bg-(--cu-line) text-(--cu-muted)">
-              <Icon name="bag" size={22} />
-            </span>
-            <p className="m-0 text-[0.9375rem] font-medium text-(--cu-ink)">
+          <div className="flex flex-col items-center gap-4 px-5 py-14 text-center">
+            <p className="m-0 text-[1.125rem] font-medium text-(--cu-ink)">
               {look.settings.emptyTitle}
             </p>
             <a className={`${PRIMARY_BUTTON} max-w-56`} href={`${prefix}${look.settings.emptyUrl}`}>
@@ -136,6 +143,7 @@ export default function CartDrawerView({
                         key={l.id}
                         line={l}
                         options={look.lineItems}
+                        compact={layout === 'compact'}
                         pending={pending}
                         onQuantity={actions.onQuantity}
                         onSwapVariant={actions.onSwapVariant}
@@ -156,6 +164,7 @@ export default function CartDrawerView({
                       upsells={data.upsells}
                       title={look.upsells.title}
                       look={look.upsells}
+                      size={upsellSize}
                       pending={pending}
                       onAdd={actions.onAdd}
                     />
@@ -177,7 +186,7 @@ export default function CartDrawerView({
       </div>
 
       {data && !empty ? (
-        <div className="border-t border-(--cu-line) pb-5">
+        <div className="border-t border-(--cu-line) pb-4">
           {ordered.map((k) =>
             k === 'discountCode' ? (
               <CartDrawerCode

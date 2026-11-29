@@ -1,12 +1,11 @@
 'use client'
 
 import {
+  applyLayout,
   type CartDrawerConfig,
-  DESIGN_PALETTES,
-  DESIGN_PRESETS,
-  type DesignPreset,
+  DRAWER_LAYOUTS,
+  type DrawerLayout,
   defaultCartDrawerConfig,
-  designFromPreset,
   templateTiers,
 } from '@commerce/core/cart-upsell'
 import { Button } from '@commerce/ui/shadcn/button'
@@ -20,8 +19,8 @@ import { useLoad } from '@/hooks/use-load'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
 import EditorPreview from './editor-preview'
+import LayoutCard from './layout-card'
 import ModuleCard from './module-card'
-import PresetSwatch from './preset-swatch'
 
 const HOME = '/apps/cart-upsell'
 const MODULES = ['rewards', 'upsells', 'discountCode', 'savings', 'trust', 'announcement'] as const
@@ -34,8 +33,9 @@ function startConfig(): CartDrawerConfig {
 }
 
 /**
- * First run (Upcart's wizard): step 1 picks one of five looks, step 2 turns the drawer's parts
- * on or off, with the drawer preview docked on the right the whole time. Finishing saves the
+ * First run (Upcart's wizard): step 1 picks one of five layouts (colours, fonts and buttons come
+ * from the store's theme, owner 29 Nov 2026), step 2 turns the drawer's parts on or off, with
+ * the drawer preview, in the theme's colours, docked on the right the whole time. Finishing saves the
  * draft and opens the editor; nothing reaches shoppers until Publish.
  */
 export default function CartUpsellSetupPage() {
@@ -48,8 +48,9 @@ export default function CartUpsellSetupPage() {
   const products = useLoad(() => api.cartUpsell.previewProducts({ ids: [] }))
 
   // Event handlers
-  const handlePreset = (preset: DesignPreset) =>
-    setConfig((c) => ({ ...c, design: designFromPreset(preset, c.design) }))
+  const theme = useLoad(() => api.cartUpsell.themeLook())
+
+  const handleLayout = (layout: DrawerLayout) => setConfig((c) => applyLayout(c, layout))
 
   const handleModule = (key: Module) =>
     setConfig((c) => ({
@@ -105,14 +106,15 @@ export default function CartUpsellSetupPage() {
           </div>
           {step === 1 ? (
             <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-              {DESIGN_PRESETS.map((p) => (
-                <PresetSwatch
-                  key={p}
+              {DRAWER_LAYOUTS.map((l) => (
+                <LayoutCard
+                  key={l}
                   large
-                  name={copy.setup.presets[p]}
-                  palette={DESIGN_PALETTES[p]}
-                  selected={config.design.preset === p}
-                  onPick={() => handlePreset(p)}
+                  layout={l}
+                  name={copy.setup.layouts[l].title}
+                  body={copy.setup.layouts[l].body}
+                  selected={config.settings.layout === l}
+                  onPick={() => handleLayout(l)}
                 />
               ))}
             </div>
@@ -125,7 +127,6 @@ export default function CartUpsellSetupPage() {
                   title={copy.setup.modules[m].title}
                   body={copy.setup.modules[m].body}
                   selected={on(m)}
-                  design={config.design}
                   onToggle={() => handleModule(m)}
                 />
               ))}
@@ -133,7 +134,13 @@ export default function CartUpsellSetupPage() {
           )}
         </section>
         <aside className="lg:sticky lg:top-4 lg:self-start">
-          <EditorPreview config={config} products={products.data ?? []} picked={[]} />
+          <EditorPreview
+            config={config}
+            theme={theme.data ?? null}
+            products={products.data ?? []}
+            picked={[]}
+            compact
+          />
         </aside>
       </div>
     </div>

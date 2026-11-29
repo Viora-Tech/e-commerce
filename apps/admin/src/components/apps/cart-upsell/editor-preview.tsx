@@ -2,8 +2,10 @@
 
 import {
   CartDrawerFrame,
+  CartDrawerSide,
   CartDrawerView,
   type DrawerActions,
+  type DrawerTheme,
   type DrawerUpsell,
 } from '@commerce/blocks/cart-upsell'
 import { type CartDrawerConfig, previewDrawerData } from '@commerce/core/cart-upsell'
@@ -12,9 +14,14 @@ import { useState } from 'react'
 import { cartUpsellContent } from '@/data/cart-upsell'
 import { useCopy } from '@/hooks/use-copy'
 import { sampleLines } from './editor-state'
+import PreviewPage from './preview-page'
 
 type EditorPreviewProps = {
   config: CartDrawerConfig
+  /** The store theme's colours (`cartUpsell.themeLook`); null while they load. */
+  theme: DrawerTheme | null
+  /** The setup wizard's shorter preview; the editor's fills its column. */
+  compact?: boolean | undefined
   /** Store products: the first fill the sample cart, the rest are upsell candidates. */
   products: DrawerUpsell[]
   /** The merchant's picked upsells, when they picked some. */
@@ -35,11 +42,18 @@ const NO_ACTIONS: DrawerActions = {
 }
 
 /**
- * The live preview: the storefront's own drawer component, drawn from the draft with sample
- * store products and priced by the real discount evaluator, on a desktop page or a phone, with
- * items or empty.
+ * The live preview: the storefront's own drawer component, in the store theme's colours, drawn
+ * from the draft with sample store products and priced by the real discount evaluator. Desktop
+ * shows it at its real width over a sketch of a store page; Phone in a phone frame; with items
+ * or empty.
  */
-export default function EditorPreview({ config, products, picked }: EditorPreviewProps) {
+export default function EditorPreview({
+  config,
+  theme,
+  compact,
+  products,
+  picked,
+}: EditorPreviewProps) {
   // Hooks
   const {
     editor: { preview: copy },
@@ -63,8 +77,37 @@ export default function EditorPreview({ config, products, picked }: EditorPrevie
   const data = previewDrawerData(config, lines, candidates)
   const phone = device === 'mobile'
 
+  const drawer = (
+    <CartDrawerFrame
+      look={config}
+      theme={theme}
+      visible
+      framed
+      side={
+        config.upsells.placement === 'side' && !phone ? (
+          <CartDrawerSide
+            look={config}
+            theme={theme}
+            data={data}
+            pending={false}
+            onAdd={() => undefined}
+          />
+        ) : null
+      }
+    >
+      <CartDrawerView
+        look={config}
+        theme={theme}
+        data={data}
+        pending={false}
+        actions={NO_ACTIONS}
+        preview
+      />
+    </CartDrawerFrame>
+  )
+
   return (
-    <div className="flex min-h-0 flex-col gap-3">
+    <div className={`flex min-h-0 flex-col gap-3 ${compact ? '' : 'h-full'}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <ToggleGroup
           variant="segmented"
@@ -94,17 +137,21 @@ export default function EditorPreview({ config, products, picked }: EditorPrevie
       {products.length === 0 && fill === 'filled' ? (
         <p className="text-caption text-muted-foreground">{copy.noProducts}</p>
       ) : null}
-      <div className="flex justify-center rounded-xl border border-line bg-muted p-4">
+      <div
+        className={`flex min-h-0 justify-center overflow-hidden rounded-xl border border-line bg-muted/50 ${
+          compact ? 'h-[40rem] p-3' : 'flex-1 p-4'
+        } ${phone ? 'items-start' : ''}`}
+      >
         <div
           className={
             phone
-              ? 'relative h-[44rem] w-[23.5rem] overflow-hidden rounded-[2rem] border-[0.5rem] border-foreground/80 bg-background'
-              : 'relative h-[44rem] w-full overflow-hidden rounded-lg bg-background'
+              ? 'relative h-full max-h-[46rem] w-[23.5rem] shrink-0 overflow-hidden rounded-[2rem] border-[0.5rem] border-foreground/85 shadow-lg'
+              : 'relative size-full overflow-hidden rounded-lg border border-line shadow-sm'
           }
+          style={{ background: theme?.background ?? '#ffffff' }}
         >
-          <CartDrawerFrame look={config} visible framed>
-            <CartDrawerView look={config} data={data} pending={false} actions={NO_ACTIONS} />
-          </CartDrawerFrame>
+          <PreviewPage theme={theme} phone={phone} />
+          {drawer}
         </div>
       </div>
     </div>

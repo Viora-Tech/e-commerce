@@ -9,6 +9,7 @@ import {
   type DrawerActions,
   type DrawerData,
   type DrawerLook,
+  type DrawerTheme,
 } from '@commerce/blocks/cart-upsell'
 import { useEffect, useRef, useState, useTransition } from 'react'
 import { addLineAction, setQuantityAction } from '@/lib/cart-actions'
@@ -25,7 +26,12 @@ type CartUpsellDrawerProps = {
    * The version this shopper sees (`requestCartDrawer`): its look and words, Open on add, and
    * whether it is a draft opened through the preview link (opens once by itself, records nothing).
    */
-  drawer: { config: DrawerLook & { settings: { openOnAdd: boolean } }; preview: boolean }
+  drawer: {
+    config: DrawerLook & { settings: { openOnAdd: boolean } }
+    preview: boolean
+    /** An imported theme's colours; null on our themes (the page's CSS variables). */
+    theme: DrawerTheme | null
+  }
   /** The market's path prefix (`/ae`), or empty. */
   prefix: string
 }
@@ -70,7 +76,7 @@ function cartLinkOf(target: EventTarget | null, prefix: string): HTMLAnchorEleme
  * then reads the cart again, so what it shows is what checkout charges.
  */
 export default function CartUpsellDrawer({
-  drawer: { config: look, preview },
+  drawer: { config: look, preview, theme },
   prefix,
 }: CartUpsellDrawerProps) {
   // Hooks
@@ -171,12 +177,14 @@ export default function CartUpsellDrawer({
     >
       <CartDrawerFrame
         look={look}
+        theme={theme}
         visible={visible}
         onBackdrop={handleClose}
         side={
           look.upsells.placement === 'side' ? (
             <CartDrawerSide
               look={look}
+              theme={theme}
               data={data}
               pending={pending}
               onAdd={(variantId, source) => actions.onAdd(variantId, source)}
@@ -186,6 +194,7 @@ export default function CartUpsellDrawer({
       >
         <CartDrawerView
           look={look}
+          theme={theme}
           data={data}
           failed={failed}
           pending={pending}

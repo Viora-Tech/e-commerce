@@ -1,12 +1,7 @@
 'use client'
 
-import {
-  type CartDrawerConfig,
-  type CartSectionKey,
-  defaultCartDrawerConfig,
-} from '@commerce/core/cart-upsell'
+import { type CartDrawerConfig, defaultCartDrawerConfig } from '@commerce/core/cart-upsell'
 import { Button } from '@commerce/ui/shadcn/button'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@commerce/ui/shadcn/tabs'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { useState } from 'react'
@@ -21,7 +16,7 @@ import EditorActions from './editor-actions'
 import EditorPanel from './editor-panel'
 import EditorPreview from './editor-preview'
 import { type ConfigPatch, snapshot } from './editor-state'
-import EditorTree from './editor-tree'
+import EditorTree, { type EditorPick } from './editor-tree'
 
 type EditorBodyProps = {
   initial: CartDrawerConfig
@@ -32,13 +27,18 @@ type EditorBodyProps = {
 
 const HOME = '/apps/cart-upsell'
 
+/** A card column that scrolls by itself on wide screens. */
+const COLUMN = 'min-w-0 rounded-xl border border-line bg-card lg:min-h-0 lg:overflow-y-auto'
+
 /** `?version=b` edits the A/B test's Version B; anything else Version A. */
 const versionOf = (v: string | null): 'a' | 'b' => (v === 'b' ? 'b' : 'a')
 
 /**
- * The cart editor (Essential's layout): the section tree with On/Off and drag on the left,
- * the selected section's Settings and the Design tab in the middle, the live drawer preview
- * (desktop or phone, with items or empty) on the right. Nothing reaches shoppers until Publish.
+ * The cart editor (Upcart's and Shopify's theme editor layout): it fills the window under a fixed
+ * header row (back, title, status, Save draft, Publish); the section tree with switches and drag
+ * on the left, the selected section's settings in the middle, the live drawer preview (desktop or
+ * phone, with items or empty) taking the rest. Each column scrolls by itself; nothing reaches
+ * shoppers until Publish.
  */
 export default function CartUpsellEditorPage() {
   // Hooks
@@ -94,9 +94,10 @@ function EditorBody({ initial, live, version }: EditorBodyProps) {
   const { editor: copy } = useCopy(cartUpsellContent)
   const [config, setConfig] = useState(initial)
   const [saved, setSaved] = useState(snapshot(initial))
-  const [selected, setSelected] = useState<CartSectionKey>('rewards')
+  const [selected, setSelected] = useState<EditorPick>('rewards')
   const [isLive, setIsLive] = useState(live)
   const products = useLoad(() => api.cartUpsell.previewProducts({ ids: [] }))
+  const theme = useLoad(() => api.cartUpsell.themeLook())
   const picked = useLoad(
     () =>
       config.upsells.productIds.length
@@ -116,8 +117,10 @@ function EditorBody({ initial, live, version }: EditorBodyProps) {
 
   // Render logic
   const dirty = snapshot(config) !== saved
+  // `data-page-fill`: from md the admin panel's boxes give this page the window's height
+  // (lib/page-fill), so the page never scrolls and each column scrolls inside itself.
   return (
-    <div className="flex flex-col gap-4">
+    <div data-page-fill className="flex flex-col gap-4 md:min-h-0 md:flex-1">
       <PageHeader
         title={version === 'b' ? `${copy.title} · B` : copy.title}
         back={{ label: copy.back, href: HOME }}
@@ -131,8 +134,8 @@ function EditorBody({ initial, live, version }: EditorBodyProps) {
           />
         }
       />
-      <div className="grid gap-5 lg:grid-cols-[14rem_22rem_minmax(0,1fr)]">
-        <aside className="rounded-xl border border-line bg-card p-3 lg:sticky lg:top-4 lg:self-start">
+      <div className="grid gap-4 md:min-h-0 md:flex-1 md:overflow-y-auto lg:grid-cols-[15rem_24rem_minmax(0,1fr)] lg:overflow-visible">
+        <aside className={`${COLUMN} p-2`}>
           <EditorTree
             sections={config.sections}
             selected={selected}
@@ -140,34 +143,13 @@ function EditorBody({ initial, live, version }: EditorBodyProps) {
             onChange={(sections) => handleChange((c) => ({ ...c, sections }))}
           />
         </aside>
-        <section className="min-w-0 rounded-xl border border-line bg-card p-4">
-          <Tabs defaultValue="settings">
-            <TabsList className="mb-4">
-              <TabsTrigger value="settings">{copy.settingsTab}</TabsTrigger>
-              <TabsTrigger value="design">{copy.designTab}</TabsTrigger>
-            </TabsList>
-            <TabsContent value="settings">
-              <h2 className="mb-3 text-body-strong">{copy.sections[selected]}</h2>
-              <EditorPanel
-                section={selected}
-                config={config}
-                onChange={handleChange}
-                tab="settings"
-              />
-            </TabsContent>
-            <TabsContent value="design">
-              <EditorPanel
-                section={selected}
-                config={config}
-                onChange={handleChange}
-                tab="design"
-              />
-            </TabsContent>
-          </Tabs>
+        <section className={`${COLUMN} p-4`}>
+          <EditorPanel section={selected} config={config} onChange={handleChange} />
         </section>
-        <section className="min-w-0 lg:sticky lg:top-4 lg:self-start">
+        <section className="flex min-w-0 flex-col max-lg:h-[44rem] lg:min-h-0">
           <EditorPreview
             config={config}
+            theme={theme.data ?? null}
             products={products.data ?? []}
             picked={picked.data ?? []}
           />

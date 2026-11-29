@@ -2,7 +2,6 @@
 
 import type { CartDrawerConfig } from '@commerce/core/cart-upsell'
 import { Input } from '@commerce/ui/shadcn/input'
-import { Slider } from '@commerce/ui/shadcn/slider'
 import { Textarea } from '@commerce/ui/shadcn/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@commerce/ui/shadcn/toggle-group'
 import SwitchRow from '@/components/fields/switch-row'
@@ -19,10 +18,7 @@ type PanelGeneralProps = {
 
 type Settings = CartDrawerConfig['settings']
 
-const first = (v: number | readonly number[]): number =>
-  Array.isArray(v) ? (v[0] as number) : (v as number)
-
-/** The drawer's own settings (side, style, size, words), the announcement, and cart items. */
+/** The drawer's own settings (side, open on add, words), the announcement, and cart items. */
 export default function PanelGeneral({ section, config, onChange }: PanelGeneralProps) {
   // Hooks
   const { fields: copy } = useCopy(cartUpsellContent)
@@ -96,43 +92,6 @@ export default function PanelGeneral({ section, config, onChange }: PanelGeneral
         checked={s.openOnAdd}
         onChange={(on) => handleSettings({ openOnAdd: on })}
       />
-      <EditorField id="cu-style" label={copy.style}>
-        <ToggleGroup
-          variant="segmented"
-          aria-label={copy.style}
-          value={[s.style]}
-          onValueChange={(v) =>
-            (v[0] === 'attached' || v[0] === 'floating') && handleSettings({ style: v[0] })
-          }
-        >
-          <ToggleGroupItem value="attached" className="px-3">
-            {copy.attached}
-          </ToggleGroupItem>
-          <ToggleGroupItem value="floating" className="px-3">
-            {copy.floating}
-          </ToggleGroupItem>
-        </ToggleGroup>
-      </EditorField>
-      <EditorField id="cu-width" label={`${copy.width} · ${copy.rem(s.widthRem)}`}>
-        <Slider
-          aria-label={copy.width}
-          min={20}
-          max={36}
-          step={1}
-          value={[s.widthRem]}
-          onValueChange={(v) => handleSettings({ widthRem: first(v) })}
-        />
-      </EditorField>
-      <EditorField id="cu-radius" label={`${copy.radius} · ${copy.rem(s.radiusRem)}`}>
-        <Slider
-          aria-label={copy.radius}
-          min={0}
-          max={1.5}
-          step={0.125}
-          value={[s.radiusRem]}
-          onValueChange={(v) => handleSettings({ radiusRem: first(v) })}
-        />
-      </EditorField>
       <EditorField id="cu-title" label={copy.title}>
         <Input
           id="cu-title"

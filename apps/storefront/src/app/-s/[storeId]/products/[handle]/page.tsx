@@ -233,7 +233,12 @@ export default async function ProductPage({ params, searchParams }: Params) {
   // Cart drawer & upsells app: quantity breaks and frequently bought together.
   const cartOffers = await productCartOffers(storeId, product.id)
   const offers = cartOffers ? (
-    <ProductOffers data={cartOffers.data} look={cartOffers.look} onAdd={addOfferAction} />
+    <ProductOffers
+      data={cartOffers.data}
+      look={cartOffers.look}
+      theme={cartOffers.theme}
+      onAdd={addOfferAction}
+    />
   ) : null
   const schema = productGraph(
     {

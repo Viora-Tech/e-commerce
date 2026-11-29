@@ -1,7 +1,9 @@
 import 'server-only'
+import type { DrawerTheme } from '@commerce/blocks/cart-upsell'
 import { settingsSecret } from '@commerce/config'
 import {
   type CartDrawerConfig,
+  cartDrawerTheme,
   cartPreviewDraft,
   type DrawerArm,
   drawerArm,
@@ -31,6 +33,17 @@ export type RequestCartDrawer = {
   arm: DrawerArm
   /** A draft shown through the preview link: nothing is recorded, nothing is live. */
   preview: boolean
+  /**
+   * An imported Liquid theme's colours (read from its settings); null on our themes, whose CSS
+   * variables the drawer reads on the page.
+   */
+  theme: DrawerTheme | null
+}
+
+/** The live theme's drawer colours when it is an imported one, cached per store version. */
+async function liquidDrawerTheme(storeId: string): Promise<DrawerTheme | null> {
+  const look = await storeRead(storeId, 'cart-drawer-theme', (tx) => cartDrawerTheme(tx, storeId))
+  return look.liquid ? look.theme : null
 }
 
 /** The live versions, cached per store version (a publish clears it). */
@@ -59,7 +72,15 @@ async function previewDraft(storeId: string): Promise<RequestCartDrawer | null> 
   }
   if (!token) return null
   const found = await inStore(storeId, (tx) => cartPreviewDraft(tx, token, settingsSecret()))
-  return found ? { config: found.config, drawerId: found.id, arm: 'a', preview: true } : null
+  return found
+    ? {
+        config: found.config,
+        drawerId: found.id,
+        arm: 'a',
+        preview: true,
+        theme: await liquidDrawerTheme(storeId),
+      }
+    : null
 }
 
 /** This request's drawer, once per request; null when the app is not live (and no preview). */
@@ -76,8 +97,12 @@ export const requestCartDrawer = cache(
         visitorId: await measuredVisitor(storeId),
         trafficPercent: live.b.trafficPercent,
       })
-      if (arm === 'b') return { config: live.b.config, drawerId: live.b.id, arm, preview: false }
+      if (arm === 'b') {
+        const theme = await liquidDrawerTheme(storeId)
+        return { config: live.b.config, drawerId: live.b.id, arm, preview: false, theme }
+      }
     }
-    return { config: live.a.config, drawerId: live.a.id, arm: 'a', preview: false }
+    const theme = await liquidDrawerTheme(storeId)
+    return { config: live.a.config, drawerId: live.a.id, arm: 'a', preview: false, theme }
   },
 )

@@ -1,72 +1,61 @@
-/** SOURCE OF TRUTH: Cart drawer looks and reward templates — WHAT: the five base looks the setup wizard offers (each sets background and text together, so no preset has unreadable text on a dark page) and the quick-start reward tiers / WHY: the wizard, the editor's Design tab and the rewards editor start from the same values */
-import type { CartDrawerDesign, CartRewardTier, DesignPreset } from './schemas'
+/** SOURCE OF TRUTH: Cart drawer layouts and reward templates — WHAT: what each of the five layouts the setup wizard offers turns on, off and where (`applyLayout`), and the quick-start reward tiers / WHY: the wizard, the editor's Design tab and the rewards editor start from the same values; colours are never here, the drawer takes them from the store's theme */
+import type { CartDrawerConfig, CartRewardTier, CartSectionKey, DrawerLayout } from './schemas'
 
-type Palette = Omit<CartDrawerDesign, 'preset' | 'overlayOpacity'>
+/** Parts a layout switches on; Minimal switches every one of them off. */
+const EXTRAS: readonly CartSectionKey[] = ['rewards', 'upsells']
+/** Parts Minimal turns off: everything but the lines, the totals and Checkout. */
+const MINIMAL_OFF: ReadonlySet<CartSectionKey> = new Set([
+  'announcement',
+  'timer',
+  'rewards',
+  'upsells',
+  'addons',
+  'discountCode',
+  'savings',
+  'trust',
+  'paymentIcons',
+])
 
-export const DESIGN_PALETTES: Record<DesignPreset, Palette> = {
-  clean: {
-    background: '#ffffff',
-    text: '#16181d',
-    muted: '#6b6f78',
-    line: '#e7e8eb',
-    accent: '#16181d',
-    accentText: '#ffffff',
-    savings: '#1f7a3d',
-    bar: '#16181d',
-    overlay: '#0b0c0f',
-  },
-  ivory: {
-    background: '#f7f3ec',
-    text: '#2b2418',
-    muted: '#7a6f5f',
-    line: '#e6ddcf',
-    accent: '#3a2e1f',
-    accentText: '#f7f3ec',
-    savings: '#3f7a3a',
-    bar: '#a8763e',
-    overlay: '#1d1710',
-  },
-  night: {
-    background: '#14161b',
-    text: '#f2f3f5',
-    muted: '#9aa0ab',
-    line: '#2a2e36',
-    accent: '#f2f3f5',
-    accentText: '#14161b',
-    savings: '#5fd38d',
-    bar: '#f2f3f5',
-    overlay: '#000000',
-  },
-  electric: {
-    background: '#ffffff',
-    text: '#111633',
-    muted: '#5c6383',
-    line: '#e3e6f3',
-    accent: '#2742f5',
-    accentText: '#ffffff',
-    savings: '#1c8a4d',
-    bar: '#2742f5',
-    overlay: '#0a0f2c',
-  },
-  natural: {
-    background: '#fbfaf5',
-    text: '#1e2a1c',
-    muted: '#66705f',
-    line: '#e4e6da',
-    accent: '#2f4a2a',
-    accentText: '#fbfaf5',
-    savings: '#2f7a3a',
-    bar: '#c9792b',
-    overlay: '#141a12',
-  },
+/** The content group's order: Upsell-first puts the upsells above the lines. */
+function contentOrder(sections: CartDrawerConfig['sections'], upsellsFirst: boolean) {
+  const lines = sections.findIndex((s) => s.key === 'lineItems')
+  const ups = sections.findIndex((s) => s.key === 'upsells')
+  if (lines < 0 || ups < 0 || upsellsFirst === ups < lines) return sections
+  const next = [...sections]
+  const [a, b] = [next[lines], next[ups]] as [(typeof next)[number], (typeof next)[number]]
+  next[lines] = b
+  next[ups] = a
+  return next
 }
 
-/** A preset's design, keeping the overlay strength the merchant chose. */
-export function designFromPreset(
-  preset: DesignPreset,
-  current: CartDrawerDesign,
-): CartDrawerDesign {
-  return { ...current, ...DESIGN_PALETTES[preset], preset }
+/**
+ * A drawer set to `layout` (Upcart's and Essential's templates): Classic (rewards on top, lines,
+ * an upsell carousel), Compact (tight lines, upsells as one-line rows), Upsell-first (bigger upsell
+ * cards above the lines), Side panel (upsells in a column beside the drawer on desktop) and
+ * Minimal (lines, totals and Checkout only). Words and rewards are kept.
+ */
+export function applyLayout(config: CartDrawerConfig, layout: DrawerLayout): CartDrawerConfig {
+  const minimal = layout === 'minimal'
+  const sections = contentOrder(
+    config.sections.map((s) =>
+      minimal && MINIMAL_OFF.has(s.key)
+        ? { ...s, enabled: false }
+        : !minimal && EXTRAS.includes(s.key)
+          ? { ...s, enabled: true }
+          : s,
+    ),
+    layout === 'upsellFirst',
+  )
+  return {
+    ...config,
+    sections,
+    settings: { ...config.settings, layout },
+    upsells: {
+      ...config.upsells,
+      layout: layout === 'compact' || layout === 'side' ? 'list' : 'carousel',
+      placement: layout === 'side' ? 'side' : 'inside',
+    },
+  }
 }
 
 export const REWARD_TEMPLATES = ['free_shipping', 'percent', 'fixed', 'gift', 'ladder'] as const

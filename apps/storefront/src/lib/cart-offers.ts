@@ -1,5 +1,5 @@
 import 'server-only'
-import type { DrawerLook, ProductOffersData } from '@commerce/blocks/cart-upsell'
+import type { DrawerLook, DrawerTheme, ProductOffersData } from '@commerce/blocks/cart-upsell'
 import { productOffersView } from '@commerce/core'
 import { requestCartDrawer } from './cart-upsell-request'
 import { storeRead } from './store-cache'
@@ -9,6 +9,8 @@ export type ProductCartOffers = {
   data: ProductOffersData
   /** The drawer's look, so the offers match it. */
   look: DrawerLook
+  /** An imported theme's colours (null on our themes). */
+  theme: DrawerTheme | null
   /** Under the buy button by themselves (else only where the merchant placed the app block). */
   autoPlace: boolean
 }
@@ -31,5 +33,5 @@ export async function productCartOffers(
   const data = drawer.preview
     ? await inStore(storeId, read)
     : await storeRead(storeId, `cart-offers|${drawer.drawerId}|${productId}`, read)
-  return data ? { data, look: drawer.config, autoPlace: po.autoPlace } : null
+  return data ? { data, look: drawer.config, theme: drawer.theme, autoPlace: po.autoPlace } : null
 }

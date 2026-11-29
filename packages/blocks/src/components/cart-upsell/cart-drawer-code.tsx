@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { cartUpsellDrawerContent as copy } from '../../data/cart-upsell-drawer'
 import Icon from '../icon'
-import { CHIP, SMALL_BUTTON, TEXT_BUTTON } from './cart-upsell-styles'
+import { CHIP, SMALL_BUTTON } from './cart-upsell-styles'
 
 type CartDrawerCodeProps = {
   linkText: string
@@ -17,8 +17,9 @@ type CartDrawerCodeProps = {
 }
 
 /**
- * The discount code, folded into a link until asked for. An applied code shows as a chip with
- * a remove button; the server checks every code with checkout's own rules.
+ * The discount code (Upcart's): the field and Apply, always open, with the merchant's text as
+ * the placeholder. An applied code shows as a chip with a remove button; the server checks every
+ * code with checkout's own rules.
  */
 export default function CartDrawerCode({
   linkText,
@@ -29,7 +30,6 @@ export default function CartDrawerCode({
   onRemove,
 }: CartDrawerCodeProps) {
   // Hooks
-  const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -45,13 +45,12 @@ export default function CartDrawerCode({
     setError(failed)
     if (!failed) {
       setDraft('')
-      setOpen(false)
     }
   }
 
   // Render logic
   return (
-    <div className="flex flex-col gap-2 px-5 pt-3">
+    <div className="flex flex-col gap-2 px-5 pt-4">
       {code ? (
         <div className="flex flex-wrap items-center gap-2">
           <span className={CHIP}>
@@ -67,24 +66,24 @@ export default function CartDrawerCode({
             </button>
           </span>
         </div>
-      ) : open ? (
+      ) : (
         <form className="flex gap-2" onSubmit={handleSubmit}>
           <input
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            placeholder={copy.codePlaceholder}
+            placeholder={linkText || copy.codePlaceholder}
             aria-label={copy.codePlaceholder}
             autoCapitalize="characters"
-            className="h-9 min-w-0 flex-1 rounded-(--cu-radius) border border-(--cu-line) bg-(--cu-bg) px-3 text-[0.8125rem] text-(--cu-ink)"
+            className="m-0! h-10! min-w-0 flex-1 rounded-(--cu-btn-radius)! border! border-solid! border-(--cu-line)! bg-(--cu-bg)! px-3! text-[0.8125rem]! text-(--cu-ink)! shadow-none! placeholder:text-(--cu-muted)"
           />
-          <button type="submit" className={SMALL_BUTTON} disabled={busy || pending}>
+          <button
+            type="submit"
+            className={`${SMALL_BUTTON} h-10! px-5!`}
+            disabled={busy || pending}
+          >
             {copy.apply}
           </button>
         </form>
-      ) : (
-        <button type="button" className={`${TEXT_BUTTON} self-start`} onClick={() => setOpen(true)}>
-          {linkText}
-        </button>
       )}
       {error ? <p className="m-0 text-[0.75rem] text-(--cu-muted)">{error}</p> : null}
       {rejected && !code ? (
