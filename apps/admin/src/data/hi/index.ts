@@ -129,6 +129,7 @@ import marketingCampaigns from './marketing-campaigns'
 import markets from './markets'
 import mcp from './mcp'
 import meilisearch from './meilisearch'
+import menuEditor from './menu-editor'
 import metaobjects from './metaobjects'
 import monthlyExpenses from './monthly-expenses'
 import navigation from './navigation'
@@ -353,6 +354,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...rollouts,
   ...login,
   ...metaobjects,
+  ...menuEditor,
   ...navigation,
   ...onboarding,
   ...actionMenu,

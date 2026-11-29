@@ -17,8 +17,8 @@ export type MenuItem = {
   children?: MenuItem[]
 }
 
-/** How far one nesting level indents a row, in rem. Dragging this far sideways changes level. */
-export const MENU_INDENT_REM = 2
+/** How far one nesting level indents a row, in rem (Shopify: 3rem). Dragging this far sideways changes level. */
+export const MENU_INDENT_REM = 3
 
 export type MenuListItem = {
   id: string
