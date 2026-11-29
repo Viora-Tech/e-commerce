@@ -7,13 +7,16 @@ import {
   STICKY_POSITIONS,
   type StickyCart,
 } from '@commerce/core/cart-upsell'
+import { Palette } from '@commerce/ui/icons'
 import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
 import { ToggleGroup, ToggleGroupItem } from '@commerce/ui/shadcn/toggle-group'
 import SwitchRow from '@/components/fields/switch-row'
 import DataCard from '@/components/layout/data-card'
+import { TILE } from '@/components/status/tile-tone'
 import { cartUpsellStickyContent } from '@/data/cart-upsell-sticky'
 import { useCopy } from '@/hooks/use-copy'
 import EditorField from './editor-field'
+import TileTitle from './tile-title'
 
 type StickyDesignCardProps = {
   value: StickyCart
@@ -48,7 +51,13 @@ export default function StickyDesignCard({ value, onChange }: StickyDesignCardPr
 
   // Render logic
   return (
-    <DataCard title={copy.title}>
+    <DataCard
+      title={
+        <TileTitle icon={Palette} tone={TILE.design}>
+          {copy.title}
+        </TileTitle>
+      }
+    >
       <div className="flex flex-col gap-4">
         <p className="text-caption text-muted-foreground">{copy.intro}</p>
         <EditorField id="cu-sticky-icon" label={copy.icon}>

@@ -8,6 +8,7 @@ import {
   MAX_BUNDLES,
   newTierId,
 } from '@commerce/core/cart-upsell'
+import { BadgePercent, Boxes } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { useState } from 'react'
 import LoadFailedState from '@/components/apps/shared/load-failed-state'
@@ -15,6 +16,7 @@ import SwitchRow from '@/components/fields/switch-row'
 import DataCard from '@/components/layout/data-card'
 import PageHeader from '@/components/layout/page-header'
 import SectionPageSkeleton from '@/components/layout/section-page-skeleton'
+import { TILE } from '@/components/status/tile-tone'
 import { cartUpsellExtrasContent } from '@/data/cart-upsell-extras'
 import { useCopy } from '@/hooks/use-copy'
 import { useLoad } from '@/hooks/use-load'
@@ -24,6 +26,7 @@ import BundleEditor from './bundle-editor'
 import EditorActions from './editor-actions'
 import { snapshot } from './editor-state'
 import PostPurchaseCard from './post-purchase-card'
+import TileTitle from './tile-title'
 
 type OffersBodyProps = { initial: CartDrawerConfig; live: boolean }
 
@@ -134,7 +137,13 @@ function OffersBody({ initial, live }: OffersBodyProps) {
           />
         }
       />
-      <DataCard title={copy.breaks.title}>
+      <DataCard
+        title={
+          <TileTitle icon={BadgePercent} tone={TILE.offers}>
+            {copy.breaks.title}
+          </TileTitle>
+        }
+      >
         <div className="flex flex-col gap-4">
           <p className="text-body text-muted-foreground">{copy.breaks.body}</p>
           <SwitchRow
@@ -158,7 +167,13 @@ function OffersBody({ initial, live }: OffersBodyProps) {
           ) : null}
         </div>
       </DataCard>
-      <DataCard title={copy.bundles.title}>
+      <DataCard
+        title={
+          <TileTitle icon={Boxes} tone={TILE.offers}>
+            {copy.bundles.title}
+          </TileTitle>
+        }
+      >
         <div className="flex flex-col gap-4">
           <p className="text-body text-muted-foreground">{copy.bundles.body}</p>
           {po.bundles.map((b) => (

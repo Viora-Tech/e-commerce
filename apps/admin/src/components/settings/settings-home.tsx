@@ -1,6 +1,8 @@
 import { ChevronRight } from '@commerce/ui/icons'
 import Link from 'next/link'
+import IconBadge from '@/components/layout/icon-badge'
 import PageHeader from '@/components/layout/page-header'
+import { TILE, type TileTone } from '@/components/status/tile-tone'
 import { SETTINGS_GROUPS, settingsContent, settingsHomeContent } from '@/data/settings'
 import { localize } from '@/lib/copy'
 import { getLocale } from '@/lib/copy-server'
@@ -9,6 +11,26 @@ import { routes } from '@/lib/routes'
 import SetupChecklistCard from './setup-checklist-card'
 
 const LINK = 'text-foreground underline underline-offset-2 hover:text-ink-strong'
+
+/** Each row's icon tile by what the page is about (Figma "Colour tiles", 29 Nov 2026); grey otherwise. */
+const TONES: Record<string, TileTone> = {
+  [routes.settings.billing()]: TILE.money,
+  [routes.settings.payments()]: TILE.money,
+  [routes.settings.taxes()]: TILE.money,
+  [routes.settings.costs()]: TILE.money,
+  [routes.settings.expenses()]: TILE.money,
+  [routes.settings.checkout()]: TILE.carts,
+  [routes.settings.returns()]: TILE.orders,
+  [routes.settings.policies()]: TILE.guides,
+  [routes.settings.notifications()]: TILE.guides,
+  [routes.settings.shipping()]: TILE.shipping,
+  [routes.settings.locations()]: TILE.stock,
+  [routes.settings.customerAccounts()]: TILE.customers,
+  [routes.settings.staff()]: TILE.customers,
+  [routes.settings.templates()]: TILE.design,
+  [routes.settings.ai()]: TILE.ai,
+  [routes.account.appearance()]: TILE.design,
+}
 
 /** `/settings`: the setup checklist, then every settings page as rows under its group. */
 export default async function SettingsHome() {
@@ -42,9 +64,7 @@ export default async function SettingsHome() {
                   href={s.href}
                   className="group flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
                 >
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground [&_svg]:size-4">
-                    <s.icon aria-hidden="true" />
-                  </span>
+                  <IconBadge icon={s.icon} tone={TONES[s.href] ?? TILE.other} size="sm" />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="text-body font-medium text-ink-strong">
                       {pageName(s.href, s.title, locale)}

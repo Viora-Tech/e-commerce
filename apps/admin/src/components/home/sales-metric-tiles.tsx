@@ -1,12 +1,30 @@
 'use client'
 
 import type { HomeMetric } from '@commerce/core/home-metrics'
-import { ArrowDown, ArrowUp } from '@commerce/ui/icons'
+import {
+  ArrowDown,
+  ArrowUp,
+  BadgePercent,
+  CreditCard,
+  type IconComponent,
+  Package,
+  ReceiptIcon,
+  RotateCcw,
+  ShoppingBag,
+  ShoppingCart,
+  TargetIcon,
+  TrendingUp,
+  Truck,
+  Users,
+} from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import { Popover, PopoverContent, PopoverTrigger } from '@commerce/ui/shadcn/popover'
 import { motion, useReducedMotion } from 'motion/react'
 import { useId, useState } from 'react'
 import CountUp from '@/components/layout/count-up'
+import IconBadge from '@/components/layout/icon-badge'
+import type { TileTone } from '@/components/status/tile-tone'
+import { TILE } from '@/components/status/tile-tone'
 import { instant, pill } from '@/lib/motion'
 import MetricPicker from './analytics/metric-picker'
 import { TILE_BOX, TILE_GRID, TILE_LABEL, TILE_NOTE, TILE_VALUE } from './home-layout'
@@ -34,6 +52,25 @@ type SalesMetricTilesProps = {
   /** Customize mode: a tile opens the metric picker for its slot instead of selecting. */
   customizing: boolean
   onSwap: (slot: number, metric: HomeMetric) => void
+}
+
+/** Each metric's icon tile, tinted by what it counts (Figma "Colour tiles", 29 Nov 2026). */
+const METRIC_TILE: Record<HomeMetric, { icon: IconComponent; tone: TileTone }> = {
+  sales: { icon: TrendingUp, tone: TILE.money },
+  orders: { icon: ShoppingBag, tone: TILE.orders },
+  aov: { icon: TrendingUp, tone: TILE.money },
+  sessions: { icon: Users, tone: TILE.customers },
+  visitors: { icon: Users, tone: TILE.customers },
+  conversion: { icon: TargetIcon, tone: TILE.money },
+  returning: { icon: Users, tone: TILE.customers },
+  gross: { icon: TrendingUp, tone: TILE.money },
+  refunds: { icon: RotateCcw, tone: TILE.money },
+  discounts: { icon: BadgePercent, tone: TILE.discounts },
+  gst: { icon: ReceiptIcon, tone: TILE.money },
+  codShare: { icon: CreditCard, tone: TILE.money },
+  abandoned: { icon: ShoppingCart, tone: TILE.carts },
+  shipping: { icon: Truck, tone: TILE.shipping },
+  topProducts: { icon: Package, tone: TILE.money },
 }
 
 /**
@@ -145,7 +182,14 @@ function MetricTile({
           aria-hidden
         />
       ) : null}
-      <span className={cn(TILE_LABEL, selected && 'text-foreground')}>{tile.label}</span>
+      <span className={cn(TILE_LABEL, 'flex items-center gap-2', selected && 'text-foreground')}>
+        <IconBadge
+          icon={METRIC_TILE[tile.metric].icon}
+          tone={METRIC_TILE[tile.metric].tone}
+          size="sm"
+        />
+        {tile.label}
+      </span>
       <span className="flex items-center gap-2.5">
         <span className={TILE_VALUE}>
           <CountUp value={tile.display} />

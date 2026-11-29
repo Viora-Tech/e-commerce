@@ -3,6 +3,7 @@ import { FileText, MessageSquare } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import DataCard from '@/components/layout/data-card'
 import IconBadge from '@/components/layout/icon-badge'
+import { TILE } from '@/components/status/tile-tone'
 import { appGuideUrl } from '@/lib/app-guide-url'
 
 type HomeHelpRowProps = {
@@ -28,6 +29,7 @@ export default function HomeHelpRow({ copy }: HomeHelpRowProps) {
     {
       key: 'help',
       icon: MessageSquare,
+      tone: TILE.chat,
       title: copy.helpTitle,
       body: copy.helpBody,
       action: copy.helpAction,
@@ -36,6 +38,7 @@ export default function HomeHelpRow({ copy }: HomeHelpRowProps) {
     {
       key: 'docs',
       icon: FileText,
+      tone: TILE.guides,
       title: copy.docsTitle,
       body: copy.docsBody,
       action: copy.docsAction,
@@ -47,7 +50,7 @@ export default function HomeHelpRow({ copy }: HomeHelpRowProps) {
       {cards.map((c) => (
         <DataCard key={c.key}>
           <div className="flex flex-wrap items-center gap-3">
-            <IconBadge icon={c.icon} size="sm" />
+            <IconBadge icon={c.icon} tone={c.tone} size="sm" />
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="text-body-strong">{c.title}</span>
               <span className="text-caption text-muted-foreground">{c.body}</span>

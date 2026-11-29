@@ -1,5 +1,6 @@
 'use client'
 
+import { ArrowLeftRight, ShoppingCart } from '@commerce/ui/icons'
 import {
   Table,
   TableBody,
@@ -8,7 +9,9 @@ import {
   TableHeader,
   TableRow,
 } from '@commerce/ui/shadcn/table'
+import IconBadge from '@/components/layout/icon-badge'
 import StatusChip from '@/components/layout/status-chip'
+import { TILE } from '@/components/status/tile-tone'
 import { cartUpsellCartsContent } from '@/data/cart-upsell-carts'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import CartRowActions, { type CartAction } from './cart-row-actions'
@@ -93,6 +96,11 @@ export default function CartsTable({
               <TableRow key={r.id}>
                 <TableCell className={`${CELL} max-w-[16rem]`}>
                   <div className="flex min-w-0 items-center gap-2">
+                    {r.role === 'b' ? (
+                      <IconBadge icon={ArrowLeftRight} tone={TILE.ab} size="sm" />
+                    ) : (
+                      <IconBadge icon={ShoppingCart} tone={TILE.carts} size="sm" />
+                    )}
                     <span className="truncate font-medium text-ink-strong">{r.name}</span>
                     {chip(r)}
                   </div>

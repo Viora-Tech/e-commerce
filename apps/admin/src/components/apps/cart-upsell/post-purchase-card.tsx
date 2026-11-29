@@ -1,14 +1,17 @@
 'use client'
 
 import { type CartPostPurchase, MAX_POST_PURCHASE_PRODUCTS } from '@commerce/core/cart-upsell'
+import { CreditCard } from '@commerce/ui/icons'
 import { Input } from '@commerce/ui/shadcn/input'
 import AppliesToPicker from '@/components/discounts/applies-to-picker'
 import SwitchRow from '@/components/fields/switch-row'
 import DataCard from '@/components/layout/data-card'
+import { TILE } from '@/components/status/tile-tone'
 import { cartUpsellExtrasContent } from '@/data/cart-upsell-extras'
 import { useCopy } from '@/hooks/use-copy'
 import EditorField from './editor-field'
 import OfferDiscountField from './offer-discount-field'
+import TileTitle from './tile-title'
 
 type PostPurchaseCardProps = {
   value: CartPostPurchase
@@ -30,7 +33,13 @@ export default function PostPurchaseCard({ value: pp, onChange }: PostPurchaseCa
 
   // Render logic
   return (
-    <DataCard title={copy.title}>
+    <DataCard
+      title={
+        <TileTitle icon={CreditCard} tone={TILE.offers}>
+          {copy.title}
+        </TileTitle>
+      }
+    >
       <div className="flex flex-col gap-4">
         <p className="text-body text-muted-foreground">{copy.body}</p>
         <SwitchRow

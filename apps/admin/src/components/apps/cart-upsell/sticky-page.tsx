@@ -2,6 +2,7 @@
 
 import { CartStickyButton } from '@commerce/blocks/cart-upsell'
 import type { StickyCart } from '@commerce/core/cart-upsell'
+import { Braces } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Switch } from '@commerce/ui/shadcn/switch'
 import { Textarea } from '@commerce/ui/shadcn/textarea'
@@ -11,12 +12,14 @@ import LoadFailedState from '@/components/apps/shared/load-failed-state'
 import DataCard from '@/components/layout/data-card'
 import PageHeader from '@/components/layout/page-header'
 import SectionPageSkeleton from '@/components/layout/section-page-skeleton'
+import { TILE } from '@/components/status/tile-tone'
 import { cartUpsellStickyContent } from '@/data/cart-upsell-sticky'
 import { useCopy } from '@/hooks/use-copy'
 import { useLoad } from '@/hooks/use-load'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
 import StickyDesignCard from './sticky-design-card'
+import TileTitle from './tile-title'
 
 const HOME = '/apps/cart-upsell'
 
@@ -99,7 +102,13 @@ function StickyForm({ initial }: { initial: StickyCart }) {
       <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_16rem] md:items-start">
         <div className="flex flex-col gap-4">
           <StickyDesignCard value={value} onChange={(patch) => setValue({ ...value, ...patch })} />
-          <DataCard title={copy.css.title}>
+          <DataCard
+            title={
+              <TileTitle icon={Braces} tone={TILE.other}>
+                {copy.css.title}
+              </TileTitle>
+            }
+          >
             <div className="flex flex-col gap-2">
               <p className="text-caption text-muted-foreground">{copy.css.help}</p>
               <Textarea

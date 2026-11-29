@@ -5,6 +5,7 @@ import { Button } from '@commerce/ui/shadcn/button'
 import Link from 'next/link'
 import DataCard from '@/components/layout/data-card'
 import IconBadge from '@/components/layout/icon-badge'
+import { TILE } from '@/components/status/tile-tone'
 import { cartUpsellContent } from '@/data/cart-upsell'
 import { useCopy } from '@/hooks/use-copy'
 import { useLoad } from '@/hooks/use-load'
@@ -35,7 +36,7 @@ export default function HomeDiscountsCard() {
   return (
     <DataCard>
       <div className="flex flex-wrap items-center gap-3">
-        <IconBadge icon={BadgePercent} tone="info" size="sm" />
+        <IconBadge icon={BadgePercent} tone={TILE.discounts} size="sm" />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <p className="flex flex-wrap items-baseline gap-2">
             <span className="text-body-strong">{copy.discountsTitle}</span>

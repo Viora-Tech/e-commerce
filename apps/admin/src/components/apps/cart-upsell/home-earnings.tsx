@@ -1,9 +1,11 @@
 'use client'
 
+import { Gift, ShoppingCart, TrendingUp } from '@commerce/ui/icons'
 import Link from 'next/link'
 import LoadFailedState from '@/components/apps/shared/load-failed-state'
 import SectionHead from '@/components/layout/section-head'
 import StatStrip from '@/components/layout/stat-strip'
+import { TILE } from '@/components/status/tile-tone'
 import { cartUpsellContent } from '@/data/cart-upsell'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import { useLoad } from '@/hooks/use-load'
@@ -76,6 +78,8 @@ export default function HomeEarnings({ range }: HomeEarningsProps) {
       ? [
           {
             id: 'upsells',
+            icon: TrendingUp,
+            tone: TILE.money,
             label: copy.tiles.upsells,
             now: cur.total.revenuePaise - sourceRevenue(cur.bySource, 'addon'),
             before: prev.total.revenuePaise - sourceRevenue(prev.bySource, 'addon'),
@@ -84,6 +88,8 @@ export default function HomeEarnings({ range }: HomeEarningsProps) {
           },
           {
             id: 'addons',
+            icon: Gift,
+            tone: TILE.gifts,
             label: copy.tiles.addons,
             now: sourceRevenue(cur.bySource, 'addon'),
             before: sourceRevenue(prev.bySource, 'addon'),
@@ -92,6 +98,8 @@ export default function HomeEarnings({ range }: HomeEarningsProps) {
           },
           {
             id: 'orders',
+            icon: ShoppingCart,
+            tone: TILE.carts,
             label: copy.tiles.orders,
             now: cur.total.orders,
             before: prev.total.orders,
@@ -101,6 +109,8 @@ export default function HomeEarnings({ range }: HomeEarningsProps) {
         ].map((t) => ({
           id: t.id,
           label: t.label,
+          icon: t.icon,
+          tone: t.tone,
           value: t.money ? f.moneyWhole(t.now) : f.number(t.now),
           trend: change(t.now, t.before),
           trendNote: copy.vsBefore,

@@ -1,12 +1,14 @@
 'use client'
 
 import type { CartUpsellPeriod } from '@commerce/core'
-import { Download } from '@commerce/ui/icons'
+import { BarChart3, Download, Eye, ShoppingCart, TrendingUp } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { useState } from 'react'
 import GrowthTrendPlot from '@/components/growth/growth-trend-plot'
+import { TILE } from '@/components/status/tile-tone'
 import { cartUpsellAnalyticsContent } from '@/data/cart-upsell-analytics'
 import { useCopy, useFormat } from '@/hooks/use-copy'
+import TileTitle from './tile-title'
 
 type AnalyticsChartsProps = {
   current: CartUpsellPeriod
@@ -86,7 +88,11 @@ export default function AnalyticsCharts({ current, previous, onDownload }: Analy
       <div className={CARD}>
         <div className="flex items-start justify-between gap-3">
           <div className="flex flex-col gap-0.5">
-            <p className="text-body text-muted-foreground">{copy.revenue.title}</p>
+            <p className="text-body text-muted-foreground">
+              <TileTitle icon={TrendingUp} tone={TILE.money}>
+                {copy.revenue.title}
+              </TileTitle>
+            </p>
             <p className="text-stat-md tabular-nums">{f.moneyWhole(sum(current))}</p>
             {delta(sum(current), previous ? sum(previous) : undefined)}
           </div>
@@ -124,12 +130,20 @@ export default function AnalyticsCharts({ current, previous, onDownload }: Analy
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className={CARD}>
-          <p className="text-body text-muted-foreground">{copy.opens}</p>
+          <p className="text-body text-muted-foreground">
+            <TileTitle icon={Eye} tone={TILE.carts}>
+              {copy.opens}
+            </TileTitle>
+          </p>
           <p className="text-stat-md tabular-nums">{f.number(total.opens)}</p>
           {delta(total.opens, previous?.total.opens)}
         </div>
         <div className={CARD}>
-          <p className="text-body text-muted-foreground">{copy.checkouts}</p>
+          <p className="text-body text-muted-foreground">
+            <TileTitle icon={ShoppingCart} tone={TILE.orders}>
+              {copy.checkouts}
+            </TileTitle>
+          </p>
           <p className="text-stat-md tabular-nums">{f.number(total.orders)}</p>
           {delta(total.orders, previous?.total.orders)}
         </div>
@@ -137,7 +151,11 @@ export default function AnalyticsCharts({ current, previous, onDownload }: Analy
       <div className={CARD}>
         <div className="flex items-start justify-between gap-3">
           <div className="flex flex-col gap-0.5">
-            <p className="text-body text-muted-foreground">{copy.conversion}</p>
+            <p className="text-body text-muted-foreground">
+              <TileTitle icon={BarChart3} tone={TILE.carts}>
+                {copy.conversion}
+              </TileTitle>
+            </p>
             <p className="text-stat-md tabular-nums">{nowRate.toFixed(2)}%</p>
             {delta(nowRate, beforeRate)}
           </div>

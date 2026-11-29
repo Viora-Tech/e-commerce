@@ -1,7 +1,7 @@
 'use client'
 
 import type { AppDiscountForm } from '@commerce/core/cart-upsell'
-import { Pencil, Trash2 } from '@commerce/ui/icons'
+import { BadgePercent, Gift, Pencil, Trash2, Truck } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import {
   Table,
@@ -12,6 +12,8 @@ import {
   TableRow,
 } from '@commerce/ui/shadcn/table'
 import Link from 'next/link'
+import IconBadge from '@/components/layout/icon-badge'
+import { TILE } from '@/components/status/tile-tone'
 import { cartUpsellDiscountsContent } from '@/data/cart-upsell-discounts'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import { rewardText, whenText } from './discount-describe'
@@ -65,11 +67,16 @@ export default function DiscountListTable({
         <TableBody>
           {rows.map((r) => (
             <TableRow key={r.id}>
-              <TableCell className={`${CELL} max-w-[14rem]`}>
-                <p className="truncate font-medium text-ink-strong">{r.title}</p>
-                {r.code ? (
-                  <p className="font-mono text-caption text-muted-foreground">{r.code}</p>
-                ) : null}
+              <TableCell className={`${CELL} max-w-[16rem]`}>
+                <div className="flex min-w-0 items-center gap-2">
+                  <RewardTile kind={r.form.reward.kind} />
+                  <div className="min-w-0">
+                    <p className="truncate font-medium text-ink-strong">{r.title}</p>
+                    {r.code ? (
+                      <p className="font-mono text-caption text-muted-foreground">{r.code}</p>
+                    ) : null}
+                  </div>
+                </div>
               </TableCell>
               <TableCell className={CELL}>{rewardText(r.form.reward, copy.describe, f)}</TableCell>
               <TableCell className={`${CELL} text-muted-foreground`}>
@@ -113,4 +120,11 @@ export default function DiscountListTable({
       </Table>
     </div>
   )
+}
+
+/** The row's tile: free shipping is shipping (teal), a gift is a gift (pink), money off is a discount. */
+function RewardTile({ kind }: { kind: AppDiscountForm['reward']['kind'] }) {
+  if (kind === 'freeShipping') return <IconBadge icon={Truck} tone={TILE.shipping} size="sm" />
+  if (kind === 'gift') return <IconBadge icon={Gift} tone={TILE.gifts} size="sm" />
+  return <IconBadge icon={BadgePercent} tone={TILE.discounts} size="sm" />
 }

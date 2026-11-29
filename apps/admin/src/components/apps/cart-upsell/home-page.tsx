@@ -13,6 +13,7 @@ import PageHeader from '@/components/layout/page-header'
 import SectionHead from '@/components/layout/section-head'
 import SectionPageSkeleton from '@/components/layout/section-page-skeleton'
 import StatusChip from '@/components/layout/status-chip'
+import { TILE } from '@/components/status/tile-tone'
 import { cartUpsellContent } from '@/data/cart-upsell'
 import { useCopy } from '@/hooks/use-copy'
 import { useLoad } from '@/hooks/use-load'
@@ -131,7 +132,7 @@ export default function CartUpsellHomePage() {
       <HomeEarnings range={range} />
       {isLive ? null : (
         <div className="flex flex-wrap items-center gap-4 rounded-lg border border-line border-dashed bg-muted/40 px-5 py-6">
-          <IconBadge icon={ShoppingCart} />
+          <IconBadge icon={ShoppingCart} tone={TILE.carts} />
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="text-body-strong">{copy.offTitle}</span>
             <span className="text-caption text-muted-foreground">{copy.offBody}</span>

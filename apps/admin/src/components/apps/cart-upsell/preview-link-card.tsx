@@ -7,6 +7,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import DataCard from '@/components/layout/data-card'
 import IconBadge from '@/components/layout/icon-badge'
+import { TILE } from '@/components/status/tile-tone'
 import { cartUpsellExtrasContent } from '@/data/cart-upsell-extras'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
@@ -57,7 +58,7 @@ export default function PreviewLinkCard({ hasB }: PreviewLinkCardProps) {
     <DataCard>
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-3">
-          <IconBadge icon={Eye} size="sm" />
+          <IconBadge icon={Eye} tone={TILE.media} size="sm" />
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="text-body-strong">{copy.title}</span>
             <span className="text-caption text-muted-foreground">{copy.body}</span>
