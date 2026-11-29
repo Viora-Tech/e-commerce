@@ -711,6 +711,8 @@ export const ACTION_DOCS: Record<string, string> = {
   'orders.sendPaymentReminder':
     '"Send payment reminder" on an unpaid UPI / bank transfer order: by email, WhatsApp (when set up) or both (the default), with the QR and bank details.',
   'orders.sendRecovery': 'Email the shopper a reminder with a link back to their abandoned cart.',
+  'orders.sessions':
+    '"3 sessions over 15 days" and where the first one came from, counted from the anonymous visitor id the order kept.',
   'orders.setCourierCharge': 'What the courier charged for a consignment, typed by the merchant.',
   'orders.setStatus': '"Mark as paid / fulfilled / delivered", or cancel.',
   'orders.sheet': 'Rows for the Orders bulk-edit spreadsheet, in the order the ids were given.',

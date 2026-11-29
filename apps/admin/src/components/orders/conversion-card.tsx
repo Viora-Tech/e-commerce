@@ -2,8 +2,10 @@
 
 import type { RiskLevel } from '@commerce/core/cod-rto'
 import {
+  BarChart3,
   CalendarIcon,
   Cursor,
+  Eye,
   FileText,
   Globe,
   type IconComponent,
@@ -29,9 +31,24 @@ type ConversionCardProps = {
   attribution: SaleAttribution | null | undefined
   /** The COD & RTO app is installed: its risk level shows as Fraud risk. */
   codRto: boolean
+  /** The order kept the shopper's anonymous visitor id: its sessions can be counted. */
+  hasVisitor: boolean
 }
 
 type Row = { key: string; icon: IconComponent; label: string; value: string; className?: string }
+
+type Copy = typeof saleSourceContent
+
+/** The first session's source as a name: its UTM source or referring site, else its channel. */
+function firstSource(
+  first: { channel: string; source: string | null; referrer: string | null },
+  copy: Copy,
+): string {
+  const named = first.source ?? first.referrer
+  if (named) return named.charAt(0).toUpperCase() + named.slice(1)
+  if (first.channel === 'direct') return copy.conversion.direct
+  return copy.channels[first.channel as keyof Copy['channels']] ?? first.channel
+}
 
 const RISK_TONE: Record<RiskLevel, string> = {
   low: 'text-success',
@@ -43,15 +60,27 @@ const RISK_TONE: Record<RiskLevel, string> = {
  * The order page's Conversion card (was "Where it came from"; Figma "Order page · Right column
  * review", change 4): one row per fact with its icon. Fraud risk (from the COD & RTO score),
  * Source and Landing page show; came from, source / medium, campaign, affiliate code and the
- * visit time open with View more details. An agent or social sale keeps its own card.
+ * visit time open with View more details. Sessions ("3 sessions over 15 days") and the first
+ * session's source show when the order kept the shopper's visitor id. An agent or social sale
+ * keeps its own card.
  */
-export default function ConversionCard({ orderId, attribution, codRto }: ConversionCardProps) {
+export default function ConversionCard({
+  orderId,
+  attribution,
+  codRto,
+  hasVisitor,
+}: ConversionCardProps) {
   // Hooks
   const copy = useCopy(saleSourceContent)
   const fmt = useFormat()
   const { data: cod } = useLoad(
     () => (codRto ? api.codRto.forOrder({ orderId }) : Promise.resolve(null)),
     [orderId, codRto],
+  )
+  // Orders placed before 29 Nov 2026 (or without analytics consent) have no visitor id.
+  const { data: visits } = useLoad(
+    () => (hasVisitor ? api.orders.sessions({ orderId }) : Promise.resolve(null)),
+    [orderId, hasVisitor],
   )
 
   // Early returns
@@ -88,6 +117,22 @@ export default function ConversionCard({ orderId, attribution, codRto }: Convers
       value: !a ? copy.notRecorded : a.channel === 'direct' ? c.direct : (channel ?? ''),
     },
     a?.landing ? { key: 'landing', icon: FileText, label: c.landing, value: a.landing } : null,
+    visits
+      ? {
+          key: 'sessions',
+          icon: BarChart3,
+          label: c.sessions,
+          value: c.sessionsOver(visits.sessions, visits.days),
+        }
+      : null,
+    visits
+      ? {
+          key: 'first',
+          icon: Eye,
+          label: c.firstSession,
+          value: firstSource(visits.first, copy),
+        }
+      : null,
   ]
   const more: (Row | null)[] = a
     ? [

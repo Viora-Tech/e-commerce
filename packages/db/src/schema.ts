@@ -1272,6 +1272,11 @@ export const cart = pgTable(
     customerName: text('customer_name'),
     /** Where the shopper came from (UTM, referrer, marketing click); copied onto the order. */
     attribution: jsonb('attribution').$type<MarketingAttribution>(),
+    /**
+     * The anonymous `wc_vid` visitor id (consented shoppers only); the order copies it so its
+     * Conversion card can count the visitor's `marketing_session` rows. Null before 29 Nov 2026.
+     */
+    visitorId: text('visitor_id'),
     /** Pixels app: the shopper's fbp/fbc, IP, UA and consent, from the storefront collector. */
     tracking: jsonb('tracking').$type<PixelTracking>(),
     /**
@@ -1479,6 +1484,8 @@ export const order = pgTable(
     tags: text('tags').array().notNull().default([]),
     /** Snapshot of the cart's attribution when the order was placed; drives Marketing reports. */
     attribution: jsonb('attribution').$type<MarketingAttribution>(),
+    /** The cart's anonymous visitor id at placement: sessions before the order. Null on old orders. */
+    visitorId: text('visitor_id'),
     /** Snapshot of the cart's `tracking` (Pixels app); ip/ua are cleared after 30 days. */
     tracking: jsonb('tracking').$type<PixelTracking>(),
     /**

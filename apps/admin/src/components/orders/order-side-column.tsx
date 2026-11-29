@@ -59,6 +59,7 @@ export default function OrderSideColumn({
         orderId={order.id}
         attribution={order.attribution}
         codRto={appCards.includes(COD_RTO_APP)}
+        hasVisitor={Boolean(order.visitorId)}
       />
       <DeliveryRouteCard order={order} showMargin={showMargin} />
       {readOnly ? null : (

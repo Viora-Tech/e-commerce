@@ -131,3 +131,11 @@ Courier orders, apps, Tags (`order-side-column.tsx`). Left column unchanged.
 - **Invoices** (GST app card): one line "No invoice yet · Add to queue", "In the invoice queue ·
   Open queue", or "INV-12 · ₹x · Download invoice"; slips, buyer GSTIN, regenerate, all
   invoices and settings in ⋯. Credit notes and the change guide unchanged.
+- **Sessions and First session (change 8)**: migration `0274_order_visitor_id.sql` (journal
+  `when` 1796220000000, after origin/dev's 0273) adds nullable `cart.visitor_id`,
+  `order.visitor_id` and index `marketing_session_store_visitor`. The storefront stamps the
+  cart with the `wc_vid` id (analytics consent only, `discoveryVisitor`) on the first add and
+  at checkout (`setCartVisitor`); `placeOrder` copies it to the order; privacy erase clears
+  both. `orders.sessions` (`routers/order-conversion.ts`, core `marketing/order-sessions.ts`)
+  counts the visitor's `marketing_session` rows up to `placed_at` and names the first one's
+  source. Only new orders have it; older ones hide the two rows. Run `bun run db:migrate`.

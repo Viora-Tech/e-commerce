@@ -35,6 +35,22 @@ function isUuid(v: string | undefined): v is string {
   return Boolean(v && UUID.test(v))
 }
 
+/**
+ * Stamp an open cart with the shopper's anonymous visitor id (the `wc_vid` cookie, set only
+ * with analytics consent); the order copies it so the order page can count their sessions.
+ */
+export async function setCartVisitor(
+  tx: StoreTx,
+  cartId: string,
+  visitorId: string | null,
+): Promise<void> {
+  if (!visitorId) return
+  await tx
+    .update(cart)
+    .set({ visitorId: visitorId.slice(0, 64) })
+    .where(and(eq(cart.id, cartId), eq(cart.status, 'open')))
+}
+
 /** Stamp an open cart with the touch that brought the shopper; the order copies it. */
 export async function setCartAttribution(
   tx: StoreTx,
