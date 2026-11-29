@@ -25,19 +25,27 @@ const Id = z.object({ id: z.uuid() })
 const MAX_RANGE_MS = 366 * 86_400_000
 
 export const cartUpsellCarts = {
-  /** Every cart, and each one's opens, orders and added revenue for the period. */
+  /** Every cart, and each one's opens, orders and added revenue for the period (when given). */
   carts: can(permissions.DISCOUNTS_READ)
     .input(
       z
-        .object({ from: z.coerce.date(), to: z.coerce.date() })
-        .refine((r) => r.to > r.from && r.to.getTime() - r.from.getTime() <= MAX_RANGE_MS),
+        .object({ from: z.coerce.date().optional(), to: z.coerce.date().optional() })
+        .refine(
+          (r) =>
+            !r.from ||
+            !r.to ||
+            (r.to > r.from && r.to.getTime() - r.from.getTime() <= MAX_RANGE_MS),
+        )
+        .default({}),
     )
     .handler(async ({ context, input }) => {
       await requireCartUpsell(context)
       const ctx = ctxOf(context)
+      const { from, to } = input
+      // Without a period (the editor's cart switcher) the numbers are skipped.
       const [carts, stats] = await Promise.all([
         listDrawerCarts(ctx),
-        cartUpsellCartStats(ctx, input),
+        from && to ? cartUpsellCartStats(ctx, { from, to }) : Promise.resolve({}),
       ])
       return { carts, stats }
     }),

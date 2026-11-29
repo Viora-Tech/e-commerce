@@ -256,6 +256,8 @@ export const ADMIN_APPS: Record<string, AdminApp> = {
       offers: CartUpsellOffersPage,
       analytics: CartUpsellAnalyticsPage,
     },
+    // Upcart's editor fills the window under its own top bar (cart switcher, Publish).
+    fullPages: ['editor'],
   },
   loyalty: {
     pages: {

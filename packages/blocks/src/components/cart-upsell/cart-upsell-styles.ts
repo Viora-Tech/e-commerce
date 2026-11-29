@@ -69,3 +69,38 @@ export const SAVE_TEXT = 'text-[0.8125rem] font-medium text-(--cu-save)'
 /** A chip for an applied code or a line's discount. */
 export const CHIP =
   'inline-flex items-center gap-1 rounded-full bg-(--cu-line) px-2.5 py-0.5 text-[0.75rem] font-medium text-(--cu-ink)'
+
+/** Longest custom CSS kept after cleaning. */
+const MAX_CUSTOM_CSS = 10_000
+
+/** The merchant's custom CSS for the drawer: every rule nested under `.cu-drawer`. */
+export const scopedDrawerCss = (css: string): string => scopedCss('.cu-drawer', css)
+
+/**
+ * The merchant's custom CSS, safe to put in a `<style>`: no way out of the style element (`<`),
+ * no imports, no `url()` (no tracking pixels or data leaks), no old IE expressions, and every
+ * rule nested under `scope` so it reaches only that part (the drawer, the sticky button).
+ */
+export function scopedCss(scope: string, css: string): string {
+  const clean = css
+    .slice(0, MAX_CUSTOM_CSS)
+    .replace(/<[\s\S]*$/, '')
+    .replace(/@import[^;]*;?/gi, '')
+    .replace(/url\s*\([^)]*\)/gi, 'none')
+    .replace(/expression\s*\(/gi, '(')
+    .replace(/@charset[^;]*;?/gi, '')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+  // A `}` that would close the drawer's block cuts the rest off; open blocks are closed.
+  let depth = 0
+  let end = clean.length
+  for (let i = 0; i < clean.length; i++) {
+    if (clean[i] === '{') depth++
+    else if (clean[i] === '}' && --depth < 0) {
+      end = i
+      depth = 0
+      break
+    }
+  }
+  const body = `${clean.slice(0, end)}${'}'.repeat(depth)}`.trim()
+  return body ? `${scope}{${body}}` : ''
+}

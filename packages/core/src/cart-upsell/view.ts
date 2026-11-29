@@ -215,9 +215,9 @@ export async function cartUpsellView(
   })
   const dl = discountLines(lines, collections)
   const empty = lines.length === 0
-  const wantUpsells =
-    sectionOn(config, 'upsells') &&
-    (empty ? config.upsells.emptyCart : upsellTriggered(config.upsells, dl))
+  const wantUpsells = empty
+    ? sectionOn(config, 'recommendations')
+    : sectionOn(config, 'upsells') && upsellTriggered(config.upsells, dl)
   const candidateIds = wantUpsells
     ? await upsellCandidates(ctx, config, productIds, [
         ...new Set([...collections.values()].flat()),

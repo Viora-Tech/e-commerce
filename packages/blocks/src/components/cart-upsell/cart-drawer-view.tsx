@@ -4,7 +4,9 @@ import { cartUpsellDrawerContent as copy } from '../../data/cart-upsell-drawer'
 import Icon from '../icon'
 import CartDrawerAddons from './cart-drawer-addons'
 import CartDrawerCode from './cart-drawer-code'
+import CartDrawerCustom from './cart-drawer-custom'
 import CartDrawerLine from './cart-drawer-line'
+import CartDrawerNotes from './cart-drawer-notes'
 import CartDrawerRewards from './cart-drawer-rewards'
 import CartDrawerSummary from './cart-drawer-summary'
 import CartDrawerTimer from './cart-drawer-timer'
@@ -34,7 +36,7 @@ type CartDrawerViewProps = {
 }
 
 const HEADER: ReadonlySet<DrawerSectionKey> = new Set(['announcement', 'timer', 'rewards'])
-const BODY: ReadonlySet<DrawerSectionKey> = new Set(['lineItems', 'upsells', 'addons'])
+const BODY: ReadonlySet<DrawerSectionKey> = new Set(['lineItems', 'upsells', 'notes', 'addons'])
 const SUMMARY = new Set(['savings', 'subtotal', 'trust', 'paymentIcons', 'checkout'] as const)
 type SummaryKey = typeof SUMMARY extends Set<infer K> ? K : never
 
@@ -67,7 +69,8 @@ export default function CartDrawerView({
   // Render logic
   const ordered = look.sections.filter((s) => s.enabled).map((s) => s.key)
   const empty = data !== null && data.lines.length === 0
-  const upsellsShown = data !== null && on('upsells') && (!empty || look.upsells.emptyCart)
+  // The empty cart shows Recommendations (its own module); a filled one the Upsells.
+  const upsellsShown = data !== null && (empty ? on('recommendations') : on('upsells'))
   // Beside the drawer on wide screens: inside it only on phones.
   const upsellsClass = look.upsells.placement === 'side' ? 'lg:hidden' : ''
   const layout = look.settings.layout
@@ -152,6 +155,13 @@ export default function CartDrawerView({
                       />
                     ))}
                   </ul>
+                ) : k === 'notes' ? (
+                  <CartDrawerNotes
+                    key={k}
+                    title={look.notes.title}
+                    placeholder={look.notes.placeholder}
+                    preview={preview}
+                  />
                 ) : k === 'addons' ? (
                   <CartDrawerAddons
                     key={k}
@@ -185,6 +195,7 @@ export default function CartDrawerView({
             />
           </div>
         ) : null}
+        {data ? <CartDrawerCustom custom={look.custom} /> : null}
       </div>
 
       {data && !empty ? (

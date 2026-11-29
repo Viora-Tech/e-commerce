@@ -4,14 +4,16 @@ import { AddonsSchema, PostPurchaseSchema, ProductOffersSchema, TimerSchema } fr
 
 export const CART_UPSELL_APP_ID = 'cart-upsell'
 
-/** Every section, in its default order. `checkout` is always on. */
+/** Every section (Upcart's modules), in its default order. `checkout` is always on. */
 const CART_SECTION_KEYS = [
   'settings',
   'announcement',
   'timer',
   'rewards',
+  'recommendations',
   'lineItems',
   'upsells',
+  'notes',
   'addons',
   'discountCode',
   'savings',
@@ -22,18 +24,21 @@ const CART_SECTION_KEYS = [
 ] as const
 export type CartSectionKey = (typeof CART_SECTION_KEYS)[number]
 
-export const CART_SECTION_GROUPS = ['general', 'header', 'content', 'footer'] as const
+/** Upcart's module groups: General (the drawer and its header), Body and Footer. */
+export const CART_SECTION_GROUPS = ['general', 'body', 'footer'] as const
 export type CartSectionGroup = (typeof CART_SECTION_GROUPS)[number]
 
 /** The tree group each section sits in; drag reorders within a group only. */
 export const SECTION_GROUP: Record<CartSectionKey, CartSectionGroup> = {
   settings: 'general',
-  announcement: 'header',
-  timer: 'header',
-  rewards: 'header',
-  lineItems: 'content',
-  upsells: 'content',
-  addons: 'content',
+  announcement: 'body',
+  timer: 'body',
+  rewards: 'body',
+  recommendations: 'body',
+  lineItems: 'body',
+  upsells: 'body',
+  notes: 'body',
+  addons: 'footer',
   discountCode: 'footer',
   savings: 'footer',
   subtotal: 'footer',
@@ -166,7 +171,7 @@ const UpsellsSchema = z.object({
   title: text(60).default('You may also like'),
   buttonText: text(24).default('Add'),
   hideInCart: z.boolean().default(true),
-  /** Shown on the empty cart too, as "Popular picks". */
+  /** Before 29 Nov 2026: the empty cart's picks; now the Recommendations section's switch. */
   emptyCart: z.boolean().default(true),
   emptyTitle: text(60).default('Popular picks'),
   /** Off a picked upsell when it is bought with something else (manual picks only). */
@@ -174,6 +179,21 @@ const UpsellsSchema = z.object({
   discountId: z.uuid().nullable().default(null),
 })
 export type CartUpsells = z.infer<typeof UpsellsSchema>
+
+/** The order note field (Upcart's Additional notes); checkout starts with what was typed. */
+const NotesSchema = z.object({
+  title: text(80).default('Add special instructions'),
+  placeholder: text(120).default('Special instructions for your order'),
+})
+
+/**
+ * The merchant's own code (Upcart's Custom HTML and Custom CSS tabs). HTML is cleaned with the
+ * Embed element's allow-list when drawn; CSS is scoped to the drawer (`scopedDrawerCss` in `@commerce/blocks/cart-upsell`).
+ */
+const CustomCodeSchema = z.object({
+  css: z.string().max(10_000).default(''),
+  html: z.string().max(10_000).default(''),
+})
 
 const LineItemsSchema = z.object({
   variantSwitch: z.boolean().default(true),
@@ -204,6 +224,8 @@ export const CartDrawerConfigSchema = z.object({
   rewards: RewardsSchema.default(RewardsSchema.parse({})),
   upsells: UpsellsSchema.default(UpsellsSchema.parse({})),
   lineItems: LineItemsSchema.default(LineItemsSchema.parse({})),
+  notes: NotesSchema.default(NotesSchema.parse({})),
+  custom: CustomCodeSchema.default(CustomCodeSchema.parse({})),
   footer: FooterSchema.default(FooterSchema.parse({})),
   timer: TimerSchema.default(TimerSchema.parse({})),
   addons: AddonsSchema,
@@ -221,6 +243,7 @@ export type CartDrawerSection = CartDrawerConfig['sections'][number]
 const DEFAULT_ON: ReadonlySet<CartSectionKey> = new Set([
   'settings',
   'rewards',
+  'recommendations',
   'lineItems',
   'upsells',
   'discountCode',

@@ -5,8 +5,10 @@ export type DrawerSectionKey =
   | 'announcement'
   | 'timer'
   | 'rewards'
+  | 'recommendations'
   | 'lineItems'
   | 'upsells'
+  | 'notes'
   | 'addons'
   | 'discountCode'
   | 'savings'
@@ -53,6 +55,10 @@ export type DrawerLook = {
     checkoutText: string
     note: string
   }
+  /** The order note field (section `notes`). */
+  notes: { title: string; placeholder: string }
+  /** The merchant's own HTML and CSS, cleaned and scoped when drawn. */
+  custom: { css: string; html: string }
   /** The per-session countdown (section `timer`). */
   timer: { minutes: number; text: string; end: 'hide' | 'text'; endText: string }
 }

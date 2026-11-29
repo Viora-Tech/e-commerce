@@ -207,8 +207,9 @@ export function previewDrawerData(
   const outcome = combineDiscounts(cart, null, applied, new Map<string, DiscountContext>())
   const inCart = new Set(lines.map((l) => l.productId))
   const showUpsells =
-    sectionOn(config, 'upsells') &&
-    (lines.length === 0 ? config.upsells.emptyCart : upsellTriggered(config.upsells, cart.lines))
+    lines.length === 0
+      ? sectionOn(config, 'recommendations')
+      : sectionOn(config, 'upsells') && upsellTriggered(config.upsells, cart.lines)
   return buildDrawerData({
     config,
     lines,

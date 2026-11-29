@@ -22,7 +22,8 @@ export default function CartDrawerSide({ look, data, pending, onAdd, theme }: Ca
 
   // Render logic
   const empty = data.lines.length === 0
-  if (empty && !look.upsells.emptyCart) return null
+  const recommendations = look.sections.some((s) => s.key === 'recommendations' && s.enabled)
+  if (empty && !recommendations) return null
 
   return (
     <div

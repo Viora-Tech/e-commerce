@@ -232,3 +232,21 @@ null a draft), backfills it from the old oldest-row rule and adds a unique (stor
   Upcart's dashed "no live cart" card, Draft carts with Create cart (scratch or template), each
   row with edit, preview on store, duplicate, rename, test, Make live / Take off store and a red
   delete (confirm). Edit opens `editor?cart=<id>`; Publish there on a draft cart makes it live.
+
+**2. Editor in Upcart's layout (`editor?cart=<id>`).** A full page (no app tabs): top bar with
+back to All carts, the cart switcher, rename, Show items in cart, Preview in store, status, Save
+draft and Publish (Publish on a draft cart makes it the live cart). Left: Cart version (working
+draft, or start again from the live version) over the module list in Upcart's groups and order
+(General: Design, Header; Body: Announcements, Countdown timer, Tiered rewards, Recommendations,
+Cart items, Upsells, Additional notes; Footer: Add-ons, Discount codes, You save, Cart summary,
+Trust badges, Payment icons, Checkout button; then Settings: Custom code). Off modules show an
+eye-slash; each module page has Active/Disabled with Enable/Disable. The drawer previews at full
+height at its own width on the right, no frame.
+- New modules: **Recommendations** (its own section now drives the empty cart's products,
+  replacing the upsells' "show on empty cart" switch), **Additional notes** (a note box; checkout's
+  order note starts with it, kept in the browser under `cu-order-note`), **Custom CSS / HTML**
+  (`config.custom`; CSS nested under `.cu-drawer` with imports, url(), `<` and escaping braces
+  removed by `scopedCss`; HTML through the Embed element's sanitiser).
+- Hidden, with a note in Custom code: **Subscription upgrades** (no product subscriptions in our
+  store) and **Express payments** (one-tap UPI lives at the top of checkout, which needs the
+  address first).

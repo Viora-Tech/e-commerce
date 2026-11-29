@@ -174,21 +174,6 @@ export default function PanelUpsells({ config, onChange }: PanelUpsellsProps) {
         checked={u.hideInCart}
         onChange={(on) => handle({ hideInCart: on })}
       />
-      <SwitchRow
-        label={copy.emptyCart}
-        checked={u.emptyCart}
-        onChange={(on) => handle({ emptyCart: on })}
-      />
-      {u.emptyCart ? (
-        <EditorField id="cu-up-empty" label={copy.emptyTitle}>
-          <Input
-            id="cu-up-empty"
-            maxLength={60}
-            value={u.emptyTitle}
-            onChange={(e) => handle({ emptyTitle: e.target.value })}
-          />
-        </EditorField>
-      ) : null}
       {u.mode === 'manual' ? (
         <EditorField id="cu-up-discount" label={copy.discount} help={copy.discountHelp}>
           <NativeSelect
