@@ -23,6 +23,9 @@ type EditorBodyProps = {
   live: boolean
   /** Version A, or the A/B test's Version B (`?version=b`). */
   version: 'a' | 'b'
+  /** A cart from the carts list (`?cart=`), else null. */
+  cartId: string | null
+  role: 'a' | 'b' | null
   /** The section to open first (`?section=`), from the home's Setup guide. */
   start: EditorPick
 }
@@ -51,8 +54,13 @@ export default function CartUpsellEditorPage() {
   const copy = useCopy(cartUpsellContent)
   const params = useSearchParams()
   const state = useLoad(
-    () => api.cartUpsell.state({ version: versionOf(params.get('version')) }),
-    [params.get('version')],
+    () =>
+      api.cartUpsell.state(
+        params.get('cart')
+          ? { cartId: params.get('cart') as string, version: 'a' }
+          : { version: versionOf(params.get('version')) },
+      ),
+    [params.get('cart'), params.get('version')],
   )
 
   // Early returns
@@ -90,13 +98,15 @@ export default function CartUpsellEditorPage() {
     <EditorBody
       initial={state.data.draft ?? defaultCartDrawerConfig()}
       live={state.data.live !== null}
-      version={versionOf(params.get('version'))}
+      version={state.data.version}
+      cartId={params.get('cart')}
+      role={state.data.role}
       start={sectionOf(params.get('section'))}
     />
   )
 }
 
-function EditorBody({ initial, live, version, start }: EditorBodyProps) {
+function EditorBody({ initial, live, version, cartId, role, start }: EditorBodyProps) {
   // Hooks
   const { editor: copy } = useCopy(cartUpsellContent)
   const [config, setConfig] = useState(initial)
@@ -137,6 +147,8 @@ function EditorBody({ initial, live, version, start }: EditorBodyProps) {
             dirty={dirty}
             live={isLive}
             version={version}
+            cartId={cartId}
+            role={role}
             onSaved={handleSaved}
           />
         }

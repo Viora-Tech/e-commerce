@@ -37,6 +37,7 @@ const n = (v: unknown): number => {
 }
 
 type EventRow = {
+  drawer_id: string | null
   arm: string
   kind: string
   source: string | null
@@ -45,6 +46,7 @@ type EventRow = {
   amount: unknown
 }
 type RevenueRow = {
+  drawer_id: string | null
   arm: string
   source: string | null
   day: string
@@ -144,58 +146,112 @@ function periodDays(from: Date, to: Date): string[] {
   return [...new Set(out)]
 }
 
-async function period(ctx: StoreContext, from: Date, to: Date): Promise<CartUpsellPeriod> {
+/** The period's grouped rows, per cart (`drawer_id`), before folding. */
+type PeriodRows = { events: EventRow[]; revenue: RevenueRow[]; days: string[] }
+
+async function periodRows(ctx: StoreContext, from: Date, to: Date): Promise<PeriodRows> {
   // Raw `sql` sends parameters as text: a Date makes the postgres driver throw, so pass ISO.
   const start = from.toISOString()
   const end = to.toISOString()
   const day = sql`to_char(e.created_at at time zone 'Asia/Kolkata', 'YYYY-MM-DD')`
   const events = await ctx.tx.execute<EventRow>(sql`
-    select e.arm, e.kind, e.source, ${day} as day, count(*) as c, sum(e.amount_paise) as amount
+    select e.drawer_id::text as drawer_id, e.arm, e.kind, e.source, ${day} as day, count(*) as c,
+      sum(e.amount_paise) as amount
     from cart_upsell_event e
     where e.store_id = ${ctx.storeId} and e.created_at >= ${start}::timestamptz and e.created_at < ${end}::timestamptz
-    group by 1, 2, 3, 4`)
+    group by 1, 2, 3, 4, 5`)
   // An add counts as revenue once its cart became an order that was not cancelled: the order's
   // line for that variant, up to the units the add put in. Post-purchase adds sit on their order.
   const revenue = await ctx.tx.execute<RevenueRow>(sql`
     with adds as (
-      select e.arm, e.source, e.cart_id, e.variant_id, sum(e.quantity) as qty, min(e.created_at) as at
+      select e.drawer_id, e.arm, e.source, e.cart_id, e.variant_id, sum(e.quantity) as qty,
+        min(e.created_at) as at
       from cart_upsell_event e
       where e.store_id = ${ctx.storeId} and e.kind = 'add' and e.cart_id is not null
         and e.created_at >= ${start}::timestamptz and e.created_at < ${end}::timestamptz
-      group by 1, 2, 3, 4
+      group by 1, 2, 3, 4, 5
     ), matched as (
-      select a.arm, a.source, o.id as order_id, a.at,
+      select a.drawer_id, a.arm, a.source, o.id as order_id, a.at,
         least(sum(l.quantity), max(a.qty)) * max(l.unit_price_paise) as revenue
       from adds a
       join "order" o on o.cart_id = a.cart_id and o.store_id = ${ctx.storeId}
         and o.status in ('open', 'completed') and not o.is_test
       join order_line l on l.order_id = o.id and l.variant_id = a.variant_id
-      group by a.arm, a.source, o.id, a.at, a.variant_id
+      group by a.drawer_id, a.arm, a.source, o.id, a.at, a.variant_id
       union all
-      select e.arm, e.source, e.order_id, e.created_at, e.amount_paise
+      select e.drawer_id, e.arm, e.source, e.order_id, e.created_at, e.amount_paise
       from cart_upsell_event e
       join "order" o on o.id = e.order_id and o.status in ('open', 'completed') and not o.is_test
       where e.store_id = ${ctx.storeId} and e.kind = 'post_purchase_add'
         and e.created_at >= ${start}::timestamptz and e.created_at < ${end}::timestamptz
     )
-    select arm, source, to_char(at at time zone 'Asia/Kolkata', 'YYYY-MM-DD') as day,
+    select drawer_id::text as drawer_id, arm, source,
+      to_char(at at time zone 'Asia/Kolkata', 'YYYY-MM-DD') as day,
       count(distinct order_id) as orders, sum(revenue) as revenue,
       array_agg(distinct order_id::text) as order_ids
-    from matched group by 1, 2, 3`)
-  return foldPeriod([...events], [...revenue], periodDays(from, new Date(to.getTime() - 1)))
+    from matched group by 1, 2, 3, 4`)
+  return {
+    events: [...events],
+    revenue: [...revenue],
+    days: periodDays(from, new Date(to.getTime() - 1)),
+  }
 }
 
-/** The period and the one to compare with (the same length just before, unless given). */
+/** The period folded, for every cart or only the carts given. */
+async function period(
+  ctx: StoreContext,
+  from: Date,
+  to: Date,
+  cartIds?: readonly string[] | undefined,
+): Promise<CartUpsellPeriod> {
+  const rows = await periodRows(ctx, from, to)
+  const only = cartIds?.length ? new Set(cartIds) : null
+  const keep = (r: { drawer_id: string | null }) =>
+    !only || (!!r.drawer_id && only.has(r.drawer_id))
+  return foldPeriod(rows.events.filter(keep), rows.revenue.filter(keep), rows.days)
+}
+
+/** Per cart: drawer opens, orders with an add and added revenue (the carts list's columns). */
+export type CartStats = Record<string, { opens: number; orders: number; revenuePaise: number }>
+
+/** Every cart's numbers for a period, by cart id. */
+export async function cartUpsellCartStats(
+  ctx: StoreContext,
+  range: { from: Date; to: Date },
+): Promise<CartStats> {
+  const rows = await periodRows(ctx, range.from, range.to)
+  const ids = new Set(
+    [...rows.events, ...rows.revenue].flatMap((r) => (r.drawer_id ? [r.drawer_id] : [])),
+  )
+  const out: CartStats = {}
+  for (const id of ids) {
+    const mine = (r: { drawer_id: string | null }) => r.drawer_id === id
+    const p = foldPeriod(rows.events.filter(mine), rows.revenue.filter(mine), rows.days)
+    out[id] = { opens: p.total.opens, orders: p.total.orders, revenuePaise: p.total.revenuePaise }
+  }
+  return out
+}
+
+/**
+ * The period and the one to compare with (the same length just before, unless given), for every
+ * cart or only `cartIds` (the analytics' cart and test picker).
+ */
 export async function cartUpsellAnalytics(
   ctx: StoreContext,
-  range: { from: Date; to: Date; compareFrom?: Date | undefined; compareTo?: Date | undefined },
+  range: {
+    from: Date
+    to: Date
+    compareFrom?: Date | undefined
+    compareTo?: Date | undefined
+    cartIds?: readonly string[] | undefined
+  },
 ): Promise<CartUpsellAnalytics> {
   const span = range.to.getTime() - range.from.getTime()
   const compareTo = range.compareTo ?? range.from
   const compareFrom = range.compareFrom ?? new Date(compareTo.getTime() - span)
   return {
-    current: await period(ctx, range.from, range.to),
-    previous: await period(ctx, compareFrom, compareTo),
+    current: await period(ctx, range.from, range.to, range.cartIds),
+    previous: await period(ctx, compareFrom, compareTo, range.cartIds),
   }
 }
 

@@ -204,3 +204,31 @@ storefront, admin; admin i18n test; storefront routing test.
   (`managedBy` on `discounts.list`).
 - **Help:** Need help? (WhatsApp chat with us) and Read the guide (`appGuideUrl('cart-upsell')`,
   the Apps page until the app has its own guide page).
+
+### Upcart route by route (29 Nov, night)
+
+Owner approved copying Upcart's admin route by route (layout, sections, controls; our words,
+theme colours). Map and per-page differences: the session's `capture/upcart-routes.md`.
+
+**1. Carts list (`/apps/cart-upsell/carts`).** A store now keeps many carts. Migration
+**0279_cart_drawer_role** adds `cart_drawer.role` ('a' main cart, 'b' the A/B test's other cart,
+null a draft), backfills it from the old oldest-row rule and adds a unique (store, role) index;
+`drawerRows` reads roles, not row order. Run `db:migrate` before opening any Cart drawer page.
+- Core `cart-upsell/carts.ts`: list, create (from scratch or a layout template), duplicate
+  (discount ids dropped), rename, delete (a live cart must come off first; deleting an off main
+  cart hands the main role to the newest other cart), Make live (`activateDrawerCart`: the cart
+  becomes the main cart, the store's bundles, quantity breaks and post-purchase offer move over
+  from the old main cart, then Publish writes its discounts and switches the old ones off; refused
+  while an A/B test runs), Take off store, and Create test from the list (`startDrawerCartTest`:
+  a draft cart or a copy of the live one becomes Version B at the chosen share, live at once over
+  the live cart's money offers, so both arms still price the same).
+- Ending a test now puts Version B back in the drafts instead of deleting it.
+- `cartUpsell.state`, `saveDraft` and `previewLink` take an optional `cartId`; `carts`,
+  `createCart`, `duplicateCart`, `renameCart`, `activateCart`, `deactivateCart`, `deleteCart` and
+  `createTest` are new (activate and createTest are on the MCP confirm list).
+- Analytics rows carry `drawer_id`: per-cart opens, orders and added revenue
+  (`cartUpsellCartStats`), and `cartUpsell.analytics` takes `cartIds`.
+- Page: All carts with the period picker, Live carts (Live / Test chips, Create test) with
+  Upcart's dashed "no live cart" card, Draft carts with Create cart (scratch or template), each
+  row with edit, preview on store, duplicate, rename, test, Make live / Take off store and a red
+  delete (confirm). Edit opens `editor?cart=<id>`; Publish there on a draft cart makes it live.

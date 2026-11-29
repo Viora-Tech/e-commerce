@@ -15,6 +15,10 @@ type EditorActionsProps = {
   dirty: boolean
   live: boolean
   version?: 'a' | 'b' | undefined
+  /** A cart from the carts list; Publish on a draft cart makes it the live cart. */
+  cartId?: string | null | undefined
+  /** That cart's role: 'a' (main), 'b' (test) or null (a draft). */
+  role?: 'a' | 'b' | null | undefined
   onSaved: (config: CartDrawerConfig, published: boolean) => void
 }
 
@@ -27,17 +31,22 @@ export default function EditorActions({
   dirty,
   live,
   version = 'a',
+  cartId = null,
+  role = 'a',
   onSaved,
 }: EditorActionsProps) {
   // Hooks
   const copy = useCopy(cartUpsellContent)
   const [busy, setBusy] = useState<'save' | 'publish' | null>(null)
 
+  // Helpers
+  const target = () => (cartId ? { cartId, version } : { version })
+
   // Event handlers
   const handleSave = async () => {
     setBusy('save')
     try {
-      onSaved(await api.cartUpsell.saveDraft({ config, version }), false)
+      onSaved(await api.cartUpsell.saveDraft({ config, ...target() }), false)
       toast.success(copy.editor.saved)
     } catch (err) {
       toast.error(errorText(err, copy.editor.saveFailed))
@@ -49,8 +58,13 @@ export default function EditorActions({
   const handlePublish = async () => {
     setBusy('publish')
     try {
-      await api.cartUpsell.saveDraft({ config, version })
-      onSaved(await api.cartUpsell.publish({ version }), true)
+      const saved = await api.cartUpsell.saveDraft({ config, ...target() })
+      if (cartId && role !== 'b') {
+        await api.cartUpsell.activateCart({ id: cartId })
+        onSaved(saved, true)
+      } else {
+        onSaved(await api.cartUpsell.publish({ version }), true)
+      }
       toast.success(copy.editor.published)
     } catch (err) {
       toast.error(errorText(err, copy.editor.publishFailed))

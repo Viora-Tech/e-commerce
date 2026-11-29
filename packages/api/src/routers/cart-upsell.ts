@@ -16,19 +16,22 @@ import {
 } from '@commerce/core'
 import { z } from 'zod'
 import { can, PAGE_SIZE_MAX } from '../procedures'
+import { cartUpsellCarts } from './cart-upsell-carts'
 import { cartUpsellExtras } from './cart-upsell-extras'
 import { asPrecondition, cartUpsellCtx as ctxOf, requireCartUpsell } from './cart-upsell-guard'
 
 /** Which drawer: Version A (the default) or the A/B test's Version B. */
 const version = z.enum(['a', 'b']).default('a')
+/** One cart from the carts list, by id (wins over `version`). */
+const cartId = z.uuid().optional()
 
 export const cartUpsellRouter = {
   /** A version's draft and live config, when it was last published, and the A/B test. */
   state: can(permissions.DISCOUNTS_READ)
-    .input(z.object({ version }).default({ version: 'a' }))
+    .input(z.object({ version, cartId }).default({ version: 'a' }))
     .handler(async ({ context, input }) => {
       await requireCartUpsell(context)
-      return cartDrawerState(ctxOf(context), input.version)
+      return asPrecondition(() => cartDrawerState(ctxOf(context), input.version, input.cartId))
     }),
 
   /** Products for the live preview and the pickers: the ids given, or the newest few. */
@@ -47,10 +50,12 @@ export const cartUpsellRouter = {
 
   /** Save a version's draft (shoppers see nothing until Publish). */
   saveDraft: can(permissions.DISCOUNTS_WRITE)
-    .input(z.object({ config: z.unknown(), version }))
+    .input(z.object({ config: z.unknown(), version, cartId }))
     .handler(async ({ context, input }) => {
       await requireCartUpsell(context)
-      return asPrecondition(() => saveCartDrawerDraft(ctxOf(context), input.config, input.version))
+      return asPrecondition(() =>
+        saveCartDrawerDraft(ctxOf(context), input.config, input.version, input.cartId),
+      )
     }),
 
   /** Make a version's draft live (Version A also writes its discounts). */
@@ -70,5 +75,6 @@ export const cartUpsellRouter = {
       return { ok: true }
     }),
 
+  ...cartUpsellCarts,
   ...cartUpsellExtras,
 }

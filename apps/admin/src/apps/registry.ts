@@ -21,6 +21,7 @@ import SignupsList from '@/components/apps/back-in-stock/signups-list'
 import BluedartConnectPage from '@/components/apps/bluedart/connect-page'
 import BluedartOverviewPage from '@/components/apps/bluedart/overview-page'
 import CartUpsellAnalyticsPage from '@/components/apps/cart-upsell/analytics-page'
+import CartUpsellCartsPage from '@/components/apps/cart-upsell/carts-page'
 import CartUpsellEditorPage from '@/components/apps/cart-upsell/editor-page'
 import CartUpsellHomePage from '@/components/apps/cart-upsell/home-page'
 import CartUpsellOffersPage from '@/components/apps/cart-upsell/offers-page'
@@ -249,6 +250,7 @@ export const ADMIN_APPS: Record<string, AdminApp> = {
   'cart-upsell': {
     pages: {
       '': CartUpsellHomePage,
+      carts: CartUpsellCartsPage,
       editor: CartUpsellEditorPage,
       setup: CartUpsellSetupPage,
       offers: CartUpsellOffersPage,

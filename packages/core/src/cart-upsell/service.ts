@@ -1,6 +1,6 @@
 /** SOURCE OF TRUTH: Cart drawer & upsells app state — WHAT: whether the store installed the app, its cart drawer rows (Version A, and Version B of an A/B split: draft and live each), saving a draft, Publish (writes every reward tier's, the upsell's, each bundle's and each quantity break's automatic discount, `managed_by = 'cart-upsell'`) and Unpublish (switches them off) / WHY: the API, the storefront and the editor read these rows; the discounts are written only here, from the same inputs the bar and the product page price with, so the drawer, the product page and checkout agree */
 import { cartDrawer, discount, type StoreTx, store } from '@commerce/db'
-import { and, asc, eq } from 'drizzle-orm'
+import { and, eq, isNotNull } from 'drizzle-orm'
 import { parseAppsSettings } from '../apps/settings'
 import type { StoreContext } from '../context'
 import { normaliseCode } from '../discounts/evaluate'
@@ -30,6 +30,10 @@ export type CartDrawerState = {
   version: CartDrawerVersion
   /** Null until the setup wizard (or the editor) saved a draft. */
   id: string | null
+  /** The cart's name on the carts list. */
+  name: string | null
+  /** 'a' (main cart), 'b' (the A/B test's other cart) or null (a draft on the shelf). */
+  role: 'a' | 'b' | null
   draft: CartDrawerConfig | null
   live: CartDrawerConfig | null
   publishedAt: Date | null
@@ -59,31 +63,55 @@ export async function cartUpsellInstalled(tx: StoreTx, storeId: string): Promise
   return parseAppsSettings(s?.apps).installed.includes(CART_UPSELL_APP_ID)
 }
 
-/** Version A (the first row) and Version B (the second), oldest first. */
+/** The main cart (role 'a', Version A) and the A/B test's other cart (role 'b', Version B). */
 export async function drawerRows(
   tx: StoreTx,
 ): Promise<{ a: DrawerRow | null; b: DrawerRow | null }> {
-  const rows = await tx.select().from(cartDrawer).orderBy(asc(cartDrawer.createdAt)).limit(2)
-  return { a: rows[0] ?? null, b: rows[1] ?? null }
+  const rows = await tx.select().from(cartDrawer).where(isNotNull(cartDrawer.role))
+  return {
+    a: rows.find((r) => r.role === 'a') ?? null,
+    b: rows.find((r) => r.role === 'b') ?? null,
+  }
+}
+
+/** One cart by id (inside the request's store), or null. */
+export async function drawerRowById(tx: StoreTx, id: string): Promise<DrawerRow | null> {
+  const [row] = await tx.select().from(cartDrawer).where(eq(cartDrawer.id, id))
+  return row ?? null
+}
+
+/** The row a call means: a cart by id when given, else Version A or B. */
+async function targetRow(
+  tx: StoreTx,
+  version: CartDrawerVersion,
+  cartId?: string | undefined,
+): Promise<{ row: DrawerRow | null; b: DrawerRow | null }> {
+  const rows = await drawerRows(tx)
+  if (cartId) return { row: await drawerRowById(tx, cartId), b: rows.b }
+  return { row: version === 'b' ? rows.b : rows.a, b: rows.b }
 }
 
 const configOf = (raw: unknown): CartDrawerConfig =>
   parseCartDrawerConfig(raw) ?? defaultCartDrawerConfig()
 
-/** The app's state for the admin, for one version. */
+/** The app's state for the admin, for one version or one cart (`cartId`). */
 export async function cartDrawerState(
   ctx: StoreContext,
   version: CartDrawerVersion = 'a',
+  cartId?: string,
 ): Promise<CartDrawerState> {
-  const [installed, rows] = await Promise.all([
+  const [installed, { row, b }] = await Promise.all([
     cartUpsellInstalled(ctx.tx, ctx.storeId),
-    drawerRows(ctx.tx),
+    targetRow(ctx.tx, version, cartId),
   ])
-  const row = version === 'b' ? rows.b : rows.a
+  if (cartId && !row) throw new CartDrawerNotSetUp('This cart was deleted')
+  const rows = { b }
   return {
     installed,
-    version,
+    version: row?.role === 'b' ? 'b' : version,
     id: row?.id ?? null,
+    name: row?.name ?? null,
+    role: row?.role ?? null,
     draft: row ? configOf(row.draft) : null,
     live: row?.live ? parseCartDrawerConfig(row.live) : null,
     publishedAt: row?.publishedAt ?? null,
@@ -98,7 +126,10 @@ export async function cartDrawerState(
  * Discount ids are the server's: a saved draft keeps the ids the stored config already had for
  * the same tier, upsell, bundle and quantity break tier (by id), whatever the browser sent.
  */
-function keepServerIds(next: CartDrawerConfig, prev: CartDrawerConfig | null): CartDrawerConfig {
+export function keepServerIds(
+  next: CartDrawerConfig,
+  prev: CartDrawerConfig | null,
+): CartDrawerConfig {
   const tierIds = new Map((prev?.rewards.tiers ?? []).map((t) => [t.id, t.discountId]))
   const bundleIds = new Map((prev?.productOffers.bundles ?? []).map((b) => [b.id, b.discountId]))
   const breakIds = new Map(
@@ -132,17 +163,18 @@ function keepServerIds(next: CartDrawerConfig, prev: CartDrawerConfig | null): C
 }
 
 /**
- * Save a version's draft. Version A's row is made on the first save (the wizard); Version B's
- * only by `createVersionB`.
+ * Save a version's (or one cart's) draft. Version A's row is made on the first save (the wizard)
+ * when the store has no main cart; Version B's only by `createVersionB`.
  */
 export async function saveCartDrawerDraft(
   ctx: StoreContext,
   input: unknown,
   version: CartDrawerVersion = 'a',
+  cartId?: string,
 ): Promise<CartDrawerConfig> {
   const parsed = CartDrawerConfigSchema.parse(input)
-  const rows = await drawerRows(ctx.tx)
-  const row = version === 'b' ? rows.b : rows.a
+  const { row } = await targetRow(ctx.tx, version, cartId)
+  if (cartId && !row) throw new CartDrawerNotSetUp('This cart was deleted')
   if (version === 'b' && !row) throw new CartDrawerNotSetUp('Start an A/B test first')
   const draft = keepServerIds(parsed, row ? parseCartDrawerConfig(row.draft) : null)
   if (row) {
@@ -151,7 +183,7 @@ export async function saveCartDrawerDraft(
       .set({ draft, updatedAt: new Date() })
       .where(eq(cartDrawer.id, row.id))
   } else {
-    await ctx.tx.insert(cartDrawer).values({ storeId: ctx.storeId, draft })
+    await ctx.tx.insert(cartDrawer).values({ storeId: ctx.storeId, draft, role: 'a' })
   }
   return draft
 }

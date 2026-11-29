@@ -15,9 +15,10 @@ import { newId, store } from './schema'
  * The Cart drawer & upsells app (`packages/core/src/cart-upsell/`): one row per cart drawer a
  * store designs. `draft` is the editor's working copy; `live` is what shoppers see, copied from
  * the draft on Publish (null until the first publish). Both hold a `CartDrawerConfig`
- * (`@commerce/core/cart-upsell`), validated by the app on every read and write. The first row is
- * Version A; a second row is Version B of an A/B split, shown to `traffic_percent` of measured
- * visitors while both are live (0278).
+ * (`@commerce/core/cart-upsell`), validated by the app on every read and write. A store keeps
+ * several (Upcart's carts list, 0279): `role` 'a' is the main cart shoppers get when it is live,
+ * 'b' is the A/B test's other cart, shown to `traffic_percent` of measured visitors while both
+ * are live (0278), and null is a draft on the shelf. At most one 'a' and one 'b' per store.
  */
 export const cartDrawer = pgTable(
   'cart_drawer',
@@ -30,21 +31,21 @@ export const cartDrawer = pgTable(
     draft: jsonb('draft').$type<Record<string, unknown>>().notNull(),
     live: jsonb('live').$type<Record<string, unknown>>(),
     publishedAt: timestamp('published_at', { withTimezone: true }),
+    /** 'a' (main cart), 'b' (A/B test's other cart) or null (a draft). */
+    role: text('role').$type<'a' | 'b'>(),
     /** Version B only: the share of measured visitors (1 to 99) who see it. Null on Version A. */
     trafficPercent: integer('traffic_percent'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index('cart_drawer_store').on(t.storeId)],
+  (t) => [
+    index('cart_drawer_store').on(t.storeId),
+    uniqueIndex('cart_drawer_store_role').on(t.storeId, t.role).where(sql`${t.role} is not null`),
+  ],
 )
 
 /** What a Cart drawer event was. */
-const CART_UPSELL_EVENT_KINDS = [
-  'drawer_open',
-  'upsell_view',
-  'add',
-  'post_purchase_add',
-] as const
+const CART_UPSELL_EVENT_KINDS = ['drawer_open', 'upsell_view', 'add', 'post_purchase_add'] as const
 export type CartUpsellEventKind = (typeof CART_UPSELL_EVENT_KINDS)[number]
 
 /** Where an add came from (the analytics' "added revenue per source"). */

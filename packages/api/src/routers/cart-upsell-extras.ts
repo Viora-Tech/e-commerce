@@ -28,6 +28,8 @@ const Range = z
     to: z.coerce.date(),
     compareFrom: z.coerce.date().optional(),
     compareTo: z.coerce.date().optional(),
+    /** Only these carts (the analytics' cart or test picker); every cart when empty. */
+    cartIds: z.array(z.uuid()).max(20).optional(),
   })
   .refine((r) => r.to > r.from && r.to.getTime() - r.from.getTime() <= MAX_RANGE_MS, {
     message: 'Pick a period of up to a year',
@@ -60,11 +62,11 @@ export const cartUpsellExtras = {
 
   /** A signed link that shows a version's draft on the storefront for a day. */
   previewLink: can(permissions.DISCOUNTS_READ)
-    .input(z.object({ version: z.enum(['a', 'b']).default('a') }))
+    .input(z.object({ version: z.enum(['a', 'b']).default('a'), cartId: z.uuid().optional() }))
     .handler(async ({ context, input }) => {
       await requireCartUpsell(context)
       const { token, expiresAt } = await asPrecondition(() =>
-        cartPreviewToken(ctxOf(context), input.version, settingsSecret()),
+        cartPreviewToken(ctxOf(context), input.version, settingsSecret(), new Date(), input.cartId),
       )
       const origin = await storefrontOriginFor(
         context.tx,

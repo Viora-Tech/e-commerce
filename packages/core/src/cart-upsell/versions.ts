@@ -5,25 +5,41 @@ import type { StoreContext } from '../context'
 import { signOrderToken, verifyOrderToken } from '../preorder/balance-link'
 import { MAX_B_TRAFFIC } from './ab'
 import { type CartDrawerConfig, defaultCartDrawerConfig, parseCartDrawerConfig } from './schemas'
-import { CartDrawerNotSetUp, cartUpsellInstalled, drawerRows } from './service'
+import { CartDrawerNotSetUp, cartUpsellInstalled, drawerRowById, drawerRows } from './service'
 
 /** How long a preview link works. */
 const CART_PREVIEW_TTL_MS = 24 * 60 * 60_000
 
 const PREVIEW_PURPOSE = 'cart-drawer-preview'
 
-/** Start an A/B test: Version B begins as a copy of Version A's draft, at half the traffic. */
-export async function createVersionB(ctx: StoreContext): Promise<{ id: string }> {
+/**
+ * Start an A/B test at half the traffic: Version B is a draft cart from the carts list
+ * (`fromCartId`), or else a copy of Version A's draft.
+ */
+export async function createVersionB(
+  ctx: StoreContext,
+  fromCartId?: string,
+): Promise<{ id: string }> {
   const { a, b } = await drawerRows(ctx.tx)
   if (!a) throw new CartDrawerNotSetUp()
   if (b) return { id: b.id }
+  if (fromCartId) {
+    const from = await drawerRowById(ctx.tx, fromCartId)
+    if (!from || from.role) throw new CartDrawerNotSetUp('Pick a draft cart to test')
+    await ctx.tx
+      .update(cartDrawer)
+      .set({ role: 'b', trafficPercent: 50, updatedAt: new Date() })
+      .where(eq(cartDrawer.id, from.id))
+    return { id: from.id }
+  }
   const draft = parseCartDrawerConfig(a.draft) ?? defaultCartDrawerConfig()
   const [row] = await ctx.tx
     .insert(cartDrawer)
     .values({
       storeId: ctx.storeId,
-      name: 'Version B',
+      name: `${a.name} (B)`,
       draft,
+      role: 'b',
       trafficPercent: 50,
       // After A by a millisecond at least, so A stays the first row.
       createdAt: new Date(Math.max(Date.now(), a.createdAt.getTime() + 1)),
@@ -45,8 +61,9 @@ export async function setVersionBTraffic(ctx: StoreContext, percent: number): Pr
 }
 
 /**
- * End the A/B test: Version B goes. With `keep`, B's look and words become Version A's draft
- * first (the merchant publishes it as usual); its money offers were A's all along.
+ * End the A/B test: Version B goes back to the draft carts (off the store). With `keep`, B's
+ * look and words become Version A's draft first (the merchant publishes it as usual); its money
+ * offers were A's all along.
  */
 export async function endVersionB(ctx: StoreContext, keep: boolean): Promise<void> {
   const { a, b } = await drawerRows(ctx.tx)
@@ -72,18 +89,22 @@ export async function endVersionB(ctx: StoreContext, keep: boolean): Promise<voi
         .where(eq(cartDrawer.id, a.id))
     }
   }
-  await ctx.tx.delete(cartDrawer).where(eq(cartDrawer.id, b.id))
+  await ctx.tx
+    .update(cartDrawer)
+    .set({ role: null, live: null, trafficPercent: null, updatedAt: new Date() })
+    .where(eq(cartDrawer.id, b.id))
 }
 
-/** A signed link token that shows one drawer's draft for a day. */
+/** A signed link token that shows one drawer's draft (a version, or a cart by id) for a day. */
 export async function cartPreviewToken(
   ctx: StoreContext,
   version: 'a' | 'b',
   secret: string,
   now = new Date(),
+  cartId?: string,
 ): Promise<{ token: string; expiresAt: Date }> {
   const rows = await drawerRows(ctx.tx)
-  const row = version === 'b' ? rows.b : rows.a
+  const row = cartId ? await drawerRowById(ctx.tx, cartId) : version === 'b' ? rows.b : rows.a
   if (!row) throw new CartDrawerNotSetUp()
   return {
     token: signOrderToken(PREVIEW_PURPOSE, row.id, secret, CART_PREVIEW_TTL_MS, now),
