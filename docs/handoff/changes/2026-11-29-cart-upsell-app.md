@@ -1,4 +1,4 @@
-# Cart drawer & upsells app, phase 1 (new built-in app)
+# Cart drawer & upsells app, phases 1 to 3 (new built-in app)
 
 Branch `feat/cart-upsell-app` (from `origin/dev` d9740dd2b). Migration `0277_cart_drawer`
 (`when` 1796300000000, after `feat/social-posting-app`'s unmerged 0274/0275; renumber at merge
@@ -51,13 +51,76 @@ list (29 Nov); phase 1 = features 2, 3, 4, 5, 6, 7, 10, 14.
   sections, upsell choice). Run here with the test database.
 - Typecheck run for db-dependent packages touched: core, blocks, api, storefront, admin.
 
+## Phase 2 and 3 (same branch, 29 Nov)
+
+Migration `0278_cart_upsell_offers` (`when` 1796380000000): `discount.goal_below`,
+`cart_drawer.traffic_percent`, table `cart_upsell_event` (store RLS, unique per order and variant
+for post-purchase adds). Additive only.
+
+- **Phase 1 leftovers**: star ratings on upsell cards (Reviews app's published reviews, switch
+  in Upsells); upsells beside the drawer on wide screens (`placement: side`, `CartDrawerSide`);
+  "only the highest tier" stacking (`rewards.stacking`): each tier's discount gets
+  `goal_below` = the next tier's goal, the evaluator rejects it past that (`next_tier`), and the
+  bar shows the lower tier as reached, not "another offer gives more". Express checkout buttons
+  in the drawer: **skipped**, our Express card is UPI that needs the address and a shipping
+  option first, so a cart button could not pay in one tap; checkout already shows it on top.
+- **Feature 1, product page offers** (`offer-schemas.ts`, `offers.ts`, `product-offers.ts`):
+  quantity breaks (radio bars, Most popular badge, option select) become one automatic
+  products discount per bar, bounded by the next bar (exactly the bar reached applies); a
+  frequently-bought-together bundle becomes a combo deal (only with every item in the cart).
+  Prices on the page come from the checkout evaluator. Shown under Add to cart by themselves
+  (`autoPlace`): our themes in the buy box (`belowBuy`), imported Liquid themes after the
+  theme's `/cart/add` form or in a bundle app's block slot (Kaching, Bundler, FBT…,
+  `app-block-slots.ts` `product-offers`). App block `cart-upsell/ProductOffers` for placing it
+  in the theme editor (`commerce.blocks.config.ts`). Adds go through `addOfferAction`, which
+  re-reads the offer and only adds its own products, then the drawer opens.
+- **Feature 1, post-purchase** (`post-purchase.ts`): order page card, one tap adds one unit at
+  the offer price. Under the order's `FOR UPDATE` lock it re-checks: cash on delivery, unpaid,
+  open, nothing packed, within the window, the store's COD limit; records the add once per order
+  and item (repeat or parallel taps add once), then `editOrder` adds the line (stock held,
+  totals and GST again, COD amount moved, timeline note, `order.edited` tells the shopper).
+  **Prepaid orders skipped** (they would need a second gateway payment; next phase).
+- **Feature 9, add-ons**: section `addons`, up to 3 (shipping protection, gift wrap, any
+  product), never pre-ticked; ticking adds the product's variant at its own price.
+- **Feature 8, timer**: section `timer`, per browser session (sessionStorage), never restarts
+  in the session, hides or shows the merchant's end text at zero; the editor says it holds no
+  stock or price.
+- **Feature 11, A/B**: Version B is a second `cart_drawer` row (Home, A/B test card: start,
+  edit `?version=b`, publish, traffic 1 to 99%, end or keep B). Visitors with an analytics yes
+  are drawn with the rollouts' hash (`drawerArm`); others see A. **B uses A's rewards, upsell
+  discount, product offers and post-purchase offer** (`versionBLive`), because those discounts
+  are automatic and store-wide: checkout charges both versions the same.
+- **Feature 12, analytics** (`/apps/cart-upsell/analytics`): drawer opens, upsell views, adds,
+  orders with an add, added revenue (an add matched to its cart's order, cancelled and test
+  orders left out; post-purchase on its order), vs the previous period, by source, by version,
+  by day, CSV export.
+- **Feature 13, preview link** (Home): signed token (HMAC, 24 hours) to
+  `/cart-preview?t=`, which sets `wc_cart_preview` (the `wc_` prefix keeps the page out of the
+  CDN); that browser sees the saved draft drawer, opened once by itself; nothing recorded.
+- New admin page **Offers** (quantity breaks, bundles, post-purchase), copy in
+  `data/cart-upsell-extras.ts` + Hindi.
+
+Tests: `cart-upsell/offers.test.ts` (offer math vs the evaluator, highest tier, A/B draw and
+Version B money), `post-purchase.test.ts` (database: add, COD amount, once under parallel taps,
+refusals), `versions.test.ts` (database: publish writes the combo and bounded break discounts,
+Version B, preview token per store). Run with the test database; typecheck core, blocks, api,
+storefront, admin; admin i18n test; storefront routing test.
+
 ## Left to do / for the owner to check
 
 - Localhost: install the app, run the wizard, edit, Publish; check the drawer on a Zero Drift
   (our) theme and on the imported Waimers theme (add to cart opens our drawer, theme drawer hidden,
   no theme free-shipping message). Check a tier's discount at checkout matches the bar.
-- Not done (deviations): overlay **blur** is left out (docs/conventions "Smooth UI" bans backdrop
-  blur on fixed overlays); "only the highest tier" stacking (needs an upper bound on a discount);
-  express checkout buttons; review stars and side-cart upsells; real-product picker and language
-  switcher in the preview; upsell prices ignore market catalog fixed prices. Phase 2/3 per plan.
-- `db:migrate` not run. A gift tier must have its product and option before Publish.
+- Phase 2/3 on localhost (after `db:migrate` to 0278): Offers page, add quantity breaks and a
+  bundle, Publish, open a product page on a Zero Drift theme and on the imported Waimers theme
+  (offers under Add to cart; prices equal the cart and checkout). Place a COD order and add the
+  post-purchase item from the order page (order total, COD amount, email). Tick an add-on and
+  run the timer in the drawer. Start an A/B test, publish B, open the store in two browsers
+  with analytics allowed. Make a preview link with an unpublished change. Analytics page.
+- Not done (deviations): overlay **blur** (Smooth UI rule); express checkout buttons (see
+  above); post-purchase on prepaid orders; Version B's own rewards (would need checkout to know
+  the visitor's version); a product page pop-up offer; real-product picker and language switcher
+  in the preview; upsell and offer prices ignore market catalog fixed prices; a quantity break,
+  a bundle, a gift tier and the upsell discount are all "product" discounts, so only the biggest
+  of them applies to one cart (the engine's one-per-class rule).
+- `db:migrate` not run. A gift tier, an add-on and a bundle need their product before Publish.
