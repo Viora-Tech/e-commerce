@@ -50,6 +50,7 @@ export {
   storesWithChannelConnections,
   storesWithDueAffiliateCommissions,
   storesWithDueReviewRequests,
+  storesWithDueSocialPosts,
   storesWithExpiredDraftHolds,
   storesWithHomeCardsDue,
   storesWithInboxChatEmails,

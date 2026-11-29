@@ -21,6 +21,8 @@ export const APP_PRICING: Readonly<Record<string, AppPrice>> = {
   'back-in-stock': { name: 'Back in stock', includedFrom: 'growth', pricePaise: 149_00 },
   forms: { name: 'Forms', includedFrom: 'growth', pricePaise: 99_00 },
   affiliates: { name: 'Affiliates', includedFrom: 'growth', pricePaise: 299_00 },
+  // Suggested in the plan (29 Nov 2026); the owner decides the price before launch.
+  social: { name: 'Social posting', includedFrom: 'growth', pricePaise: 199_00 },
   'emi-pay-later': { name: 'EMI & pay later', includedFrom: 'pro', pricePaise: 149_00 },
   'google-search-console': {
     name: 'Google Search Console',

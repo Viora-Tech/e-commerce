@@ -1376,6 +1376,16 @@ const ALLOWLIST: AllowEntry[] = [
     reason: 'imported only by scripts/rotate-secrets.ts (scripts are not counted as importers)',
   },
   {
+    file: 'packages/plugin-social/src/plugin.ts',
+    names: ['socialPlugin'],
+    reason: 'imported only by the root commerce.config.ts, like affiliatesPlugin',
+  },
+  {
+    file: 'packages/plugin-social/src/accounts.ts',
+    names: ['SOCIAL_CIPHER_COLUMNS'],
+    reason: 'imported only by scripts/rotate-secrets.ts (scripts are not counted as importers)',
+  },
+  {
     file: 'packages/plugin-forms/src/plugin.ts',
     names: ['formsPlugin'],
     reason: 'imported only by the root commerce.config.ts, like emiPlugin',

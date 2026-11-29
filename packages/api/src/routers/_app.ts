@@ -73,6 +73,7 @@ import { shipmentsRouter } from './shipments'
 import { shippingRouter } from './shipping'
 import { shopifyImportRouter } from './shopify-import'
 import { shortLinksRouter } from './short-links'
+import { socialRouter } from './social'
 import { staffRouter } from './staff'
 import { storeRouter } from './store'
 import { storeCreditRouter } from './store-credit'
@@ -138,6 +139,7 @@ export const appRouter = {
   monthlyExpenses: monthlyExpensesRouter,
   shopifyImport: shopifyImportRouter,
   affiliates: affiliatesRouter,
+  social: socialRouter,
   pixels: pixelsRouter,
   codRto: codRtoRouter,
   loyalty: loyaltyRouter,

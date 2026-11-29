@@ -92,6 +92,7 @@ x-app-env: &app-env
   # The Meta app's Login for Business configurations and webhook verify token (integrations/meta).
   META_LOGIN_CONFIG_ID: ${META_LOGIN_CONFIG_ID:-}
   META_WHATSAPP_CONFIG_ID: ${META_WHATSAPP_CONFIG_ID:-}
+  META_SOCIAL_CONFIG_ID: ${META_SOCIAL_CONFIG_ID:-}
   META_WEBHOOK_VERIFY_TOKEN: ${META_WEBHOOK_VERIFY_TOKEN:-}
   # The Koomerce migration app on Shopify (integrations/shopify); blank hides "Install the app".
   SHOPIFY_APP_CLIENT_ID: ${SHOPIFY_APP_CLIENT_ID:-}
