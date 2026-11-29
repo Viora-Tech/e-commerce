@@ -1,6 +1,6 @@
 # Cart drawer & upsells app, phase 1 (new built-in app)
 
-Branch `feat/cart-upsell-app` (from `origin/dev` d9740dd2b). Migration `0276_cart_drawer`
+Branch `feat/cart-upsell-app` (from `origin/dev` d9740dd2b). Migration `0277_cart_drawer`
 (`when` 1796300000000, after `feat/social-posting-app`'s unmerged 0274/0275; renumber at merge
 if needed, see `koomerce-release-flow`). Plan: owner-approved "best of both" Essential + Upcart
 list (29 Nov); phase 1 = features 2, 3, 4, 5, 6, 7, 10, 14.
