@@ -25,9 +25,9 @@ import CartUpsellCartsPage from '@/components/apps/cart-upsell/carts-page'
 import CartUpsellDiscountBuilderPage from '@/components/apps/cart-upsell/discount-builder-page'
 import CartUpsellDiscountsPage from '@/components/apps/cart-upsell/discounts-page'
 import CartUpsellEditorPage from '@/components/apps/cart-upsell/editor-page'
-import CartUpsellHelpPage from '@/components/apps/cart-upsell/help-page'
 import CartUpsellHomePage from '@/components/apps/cart-upsell/home-page'
 import CartUpsellOffersPage from '@/components/apps/cart-upsell/offers-page'
+import CartUpsellSettingsPage from '@/components/apps/cart-upsell/settings-page'
 import CartUpsellSetupPage from '@/components/apps/cart-upsell/setup-page'
 import CartUpsellStickyPage from '@/components/apps/cart-upsell/sticky-page'
 import CashfreeConnectPage from '@/components/apps/cashfree/connect-page'
@@ -270,7 +270,9 @@ export const ADMIN_APPS: Record<string, AdminApp> = {
       discounts: CartUpsellDiscountsPage,
       'discounts/[id]': CartUpsellDiscountBuilderPage,
       'sticky-cart': CartUpsellStickyPage,
-      help: CartUpsellHelpPage,
+      settings: CartUpsellSettingsPage,
+      // The old Help link opens Settings, where Help now lives.
+      help: CartUpsellSettingsPage,
     },
     // Upcart's editor fills the window under its own top bar (cart switcher, Publish).
     fullPages: ['editor'],

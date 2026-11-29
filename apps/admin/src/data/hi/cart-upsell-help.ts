@@ -4,7 +4,7 @@ import { translation } from '@/lib/i18n'
 export default [
   translation(cartUpsellHelpContent, {
     title: 'मदद',
-    back: 'कार्ट ड्रॉअर',
+    intro: 'कार्ट ड्रॉअर में मदद पाने के तरीके।',
     support: {
       title: 'हमसे बात करें',
       body: 'अटक गए या पक्का नहीं? WhatsApp पर मैसेज करें, हम आपका कार्ट सेट करने में मदद करेंगे।',

@@ -1,8 +1,8 @@
-/** Copy for the Cart drawer app's Help page (Upcart's Help & Support): our guide, a chat with us, and the short videos to come. */
+/** Copy for the Help section at the bottom of the Cart drawer app's Settings page (Upcart's Help & Support): our guide, a chat with us, and the short videos to come. */
 
 export const cartUpsellHelpContent = {
   title: 'Help',
-  back: 'Cart drawer',
+  intro: 'Ways to get help with the cart drawer.',
   support: {
     title: 'Talk to us',
     body: 'Stuck or unsure? Message us on WhatsApp and we will help you set up your cart.',
