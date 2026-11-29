@@ -41,12 +41,12 @@ const TestCodeSchema = z
   .max(40)
   .regex(/^[A-Za-z0-9_-]*$/, 'Use the code exactly as Events Manager shows it')
 
+const PixelNameSchema = z.string().trim().max(80)
+const PixelEventsSchema = z.array(z.enum(PIXEL_EVENTS)).max(PIXEL_EVENTS.length)
+
 const PixelSettingsSchema = z.object({
-  name: z.string().trim().max(80).default(''),
-  events: z
-    .array(z.enum(PIXEL_EVENTS))
-    .max(PIXEL_EVENTS.length)
-    .default([...PIXEL_EVENTS]),
+  name: PixelNameSchema.default(''),
+  events: PixelEventsSchema.default([...PIXEL_EVENTS]),
   purchaseTrigger: z.enum(PURCHASE_TRIGGERS).default('placed'),
   testEventCode: TestCodeSchema.default(''),
 })
@@ -57,7 +57,18 @@ export const CreatePixelSchema = PixelSettingsSchema.extend({
   token: TokenSchema.optional(),
 })
 
-export const UpdatePixelSchema = PixelSettingsSchema.partial().extend({ id: z.uuid() })
+/**
+ * Only the fields sent change. Built without the create defaults: zod 4 fills a default even
+ * inside `.partial()`, so changing just the Purchase trigger used to blank the pixel's name,
+ * tick every event and clear its test code.
+ */
+export const UpdatePixelSchema = z.object({
+  id: z.uuid(),
+  name: PixelNameSchema.optional(),
+  events: PixelEventsSchema.optional(),
+  purchaseTrigger: z.enum(PURCHASE_TRIGGERS).optional(),
+  testEventCode: TestCodeSchema.optional(),
+})
 export const SetPixelTokenSchema = z.object({ id: z.uuid(), token: TokenSchema })
 
 export const PixelLogFilterSchema = z.object({

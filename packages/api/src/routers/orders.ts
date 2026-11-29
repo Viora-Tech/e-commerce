@@ -62,6 +62,7 @@ import {
 import { courierArgs } from './courier-args'
 import { assertNotImported } from './imported-order'
 import { orderContactRoutes } from './order-contact'
+import { orderConversionRoutes } from './order-conversion'
 import { draftAndAbandonedRoutes } from './order-drafts'
 import { orderEditRoutes } from './order-edit'
 import { orderHoldRoutes } from './order-hold'
@@ -507,4 +508,5 @@ export const ordersRouter = {
   ...orderEditRoutes,
   ...orderHoldRoutes,
   ...orderContactRoutes,
+  ...orderConversionRoutes,
 }

@@ -397,6 +397,11 @@ export const orderDetailContent = {
     business: 'Business buyer',
     gstin: 'GSTIN',
     note: 'Note from customer',
+    editCustomer: 'Edit customer',
+    editAddress: 'Edit address',
+    copyForCourier: 'Copy for courier',
+    copyAddress: 'Copy address',
+    billingSameShort: 'Same as shipping address',
   },
   editContact: {
     title: 'Edit customer details',

@@ -12,7 +12,10 @@ import {
 } from '@commerce/ui/shadcn/dropdown-menu'
 import { Spinner } from '@commerce/ui/shadcn/spinner'
 import Link from 'next/link'
-import { Fragment, type ReactElement } from 'react'
+import { Fragment, type ReactElement, type ReactNode, useState } from 'react'
+import { filterMenuItems } from './action-menu-filter'
+import ActionMenuSearch from './action-menu-search'
+import TruncatedText from './truncated-text'
 
 export type ActionItem = {
   label: string
@@ -20,6 +23,8 @@ export type ActionItem = {
   description?: string | null | undefined
   /** A 16px lead icon (Figma row menu). */
   icon?: IconComponent | undefined
+  /** Drawn in the icon's place, e.g. an app's own logo under Apps. */
+  media?: ReactNode | undefined
   /** Makes the item a link: `Link` for in-app paths, a plain anchor otherwise. */
   href?: string | undefined
   /** Opens in a new browser tab. */
@@ -56,6 +61,17 @@ type ActionMenuProps = {
   loading?: boolean
   triggerClassName?: string
   contentClassName?: string
+  /**
+   * The order menus' style (owner, 29 Nov 2026): smaller text and group labels, each item on one
+   * line cut with an ellipsis (full text in a tooltip when cut).
+   */
+  compact?: boolean
+  /** A search box at the top that filters the items ("Search actions"); none when unset. */
+  searchLabel?: string | undefined
+  /** Shown when the search matches nothing. */
+  noMatchesLabel?: string | undefined
+  /** Told when the menu opens or closes (e.g. to ask again for what its items depend on). */
+  onOpenChange?: ((open: boolean) => void) | undefined
 }
 
 const PLAIN =
@@ -91,15 +107,31 @@ export default function ActionMenu({
   loading,
   triggerClassName,
   contentClassName,
+  onOpenChange,
+  compact = false,
+  searchLabel,
+  noMatchesLabel,
 }: ActionMenuProps) {
-  // Helpers
-  const guard = stopPropagation ? stop : undefined
+  // Hooks
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+
+  // Event handlers
+  const handleOpenChange = (next: boolean) => {
+    setOpen(next)
+    if (!next) setQuery('')
+    onOpenChange?.(next)
+  }
 
   // Early returns
   if (items.every((item) => item.hidden)) return null
 
   // Render logic
-  const visible = items.filter((item) => !item.hidden)
+  const guard = stopPropagation ? stop : undefined
+  const visible = filterMenuItems(
+    items.filter((item) => !item.hidden),
+    searchLabel ? query : '',
+  )
   const firstDestructive = visible.findIndex((item) => item.destructive)
   const Glyph = trigger === 'kebab' ? MoreHorizontal : MoreVertical
   const glyph = loading ? <Spinner /> : <Glyph className="size-4" aria-hidden />
@@ -108,7 +140,7 @@ export default function ActionMenu({
   const kebabVariant = variant ?? 'plain'
 
   return (
-    <DropdownMenu>
+    <DropdownMenu open={open} onOpenChange={handleOpenChange}>
       {trigger === 'button' ? (
         <DropdownMenuTrigger
           render={
@@ -158,6 +190,14 @@ export default function ActionMenu({
         className={cn('min-w-48', contentClassName)}
         onClick={guard}
       >
+        {searchLabel && open ? (
+          <ActionMenuSearch label={searchLabel} value={query} onChange={setQuery} />
+        ) : null}
+        {visible.length === 0 && noMatchesLabel ? (
+          <p className="px-2.5 py-2 text-caption font-normal text-muted-foreground">
+            {noMatchesLabel}
+          </p>
+        ) : null}
         {visible.map((item, i) => {
           const rule = item.separatorBefore || ((i === firstDestructive || item.heading) && i > 0)
           const render = linkFor(item)
@@ -165,18 +205,29 @@ export default function ActionMenu({
             <Fragment key={item.id ?? `${item.label}:${item.href ?? ''}`}>
               {rule ? <DropdownMenuSeparator /> : null}
               {item.heading ? (
-                <div className="truncate px-1.5 py-1 text-caption font-medium text-muted-foreground">
+                <div
+                  className={cn(
+                    'truncate font-medium text-muted-foreground',
+                    compact ? 'px-2.5 pt-1.5 pb-0.5 text-xs' : 'px-1.5 py-1 text-caption',
+                  )}
+                >
                   {item.heading}
                 </div>
               ) : null}
               <DropdownMenuItem
                 variant={item.destructive ? 'destructive' : 'default'}
                 disabled={item.disabled}
-                className={item.description ? 'items-start' : undefined}
+                className={cn(
+                  item.description && 'items-start',
+                  compact &&
+                    'min-h-8 gap-2 rounded-md px-2.5 py-1 text-caption font-normal focus:bg-muted',
+                )}
                 onClick={item.onSelect}
                 {...(render ? { render } : {})}
               >
-                {item.icon ? (
+                {item.media ? (
+                  item.media
+                ) : item.icon ? (
                   <item.icon
                     className={cn(
                       'size-4',
@@ -193,6 +244,8 @@ export default function ActionMenu({
                       {item.description}
                     </span>
                   </span>
+                ) : compact ? (
+                  <TruncatedText text={item.label} />
                 ) : (
                   item.label
                 )}

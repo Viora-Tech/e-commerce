@@ -1,6 +1,5 @@
 'use client'
 
-import { AppWindow, ExternalLink, Users } from '@commerce/ui/icons'
 import { useRouter } from 'next/navigation'
 import {
   parseAsInteger,
@@ -352,33 +351,20 @@ function OrdersContent({ initial }: { initial: OrdersInitial }) {
         getId={(o) => o.id}
         href={(o) => routes.orders.detail(o.id)}
         rowMuted={orderRowDone}
+        // Shopify's list (owner, 29 Nov 2026): done rows grey their text only
+        // (badges keep their colour).
+        rowMutedStyle="text"
         rowActions={(o) => (
           <OrderRowMenu
             order={o}
             appItems={apps.items('row', o, [o.id])}
+            automations={initial.automations}
+            onOpen={apps.retryStates}
             tagSuggestions={tagSuggestions}
             onChanged={() => {
               router.refresh()
               reload().catch(() => setFailed(true))
             }}
-            items={[
-              { label: copy.row.open, href: routes.orders.detail(o.id), icon: AppWindow },
-              {
-                label: copy.row.openNewTab,
-                href: routes.orders.detail(o.id),
-                icon: ExternalLink,
-                newTab: true,
-              },
-              ...(o.email
-                ? [
-                    {
-                      label: copy.row.sameCustomer,
-                      href: `${routes.orders.list()}?query=${encodeURIComponent(o.email)}`,
-                      icon: Users,
-                    },
-                  ]
-                : []),
-            ]}
           />
         )}
         loading={loading}
@@ -426,6 +412,7 @@ function OrdersContent({ initial }: { initial: OrdersInitial }) {
         onPageChange={(page) => setQ({ page })}
         onPerPageChange={(n) => setQ({ perPage: n, page: 1 })}
         loadAllIds={loadViewIds}
+        bulkBarCompact
         bulkActions={(ids, clear) => (
           <OrdersBulkActions
             ids={ids}

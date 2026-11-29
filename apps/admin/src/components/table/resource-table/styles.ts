@@ -18,6 +18,21 @@ export const HEAD =
 /** A body cell: the row is 3.75rem tall. */
 export const CELL = 'h-15 border-t border-border px-3 py-1.5 text-body first:pl-3 last:pr-3'
 
+/** A compact body cell: one-line 2.5rem rows (Orders, as on Shopify). */
+export const CELL_COMPACT = 'h-10 border-t border-border px-3 py-1 text-body first:pl-3 last:pr-3'
+
+/** The body cell for each `ResourceTable` density. */
+export const CELL_BY_DENSITY = { default: CELL, compact: CELL_COMPACT } as const
+
+/**
+ * Rows with nothing left to do: `fade` dims the whole row; `text` greys only the text (ink
+ * classes inside the cells too) so status chips keep their colour, as on Shopify.
+ */
+export const ROW_MUTED = {
+  fade: '[&>td]:opacity-40 [&>td]:grayscale [&>td]:transition-opacity hover:[&>td]:opacity-80',
+  text: '[&>td]:text-muted-foreground [&>td_:is(.text-foreground,.text-ink-strong)]:text-muted-foreground',
+} as const
+
 /** Placeholder rows when the table has no rows yet to keep the height of. */
 export const SKELETON_ROWS = 6
 

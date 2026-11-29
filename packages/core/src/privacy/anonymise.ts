@@ -187,7 +187,7 @@ export async function anonymiseCustomer(
   if (orders.length > 0) {
     await tx
       .update(order)
-      .set({ email: null, phone: null, customerNote: null, attribution: null })
+      .set({ email: null, phone: null, customerNote: null, attribution: null, visitorId: null })
       .where(eq(order.customerId, id))
     const snapshotIds = orders.flatMap(snapshotsOf)
     if (snapshotIds.length > 0) {
@@ -256,7 +256,7 @@ export async function anonymiseCustomer(
   // Their carts, including guest ones that only carry their email.
   await tx
     .update(cart)
-    .set({ email: null, phone: null, customerName: null, attribution: null })
+    .set({ email: null, phone: null, customerName: null, attribution: null, visitorId: null })
     .where(
       cu.email ? or(eq(cart.customerId, id), eq(cart.email, cu.email)) : eq(cart.customerId, id),
     )

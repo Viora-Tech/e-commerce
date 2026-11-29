@@ -31,7 +31,7 @@ import { type ResourceTableFeatures, resourceTableFeatures } from './features'
 import ResourceTablePagination from './pagination'
 import { useExpanded, useRowSelection, viewOf } from './row-state'
 import SelectionBar from './selection-bar'
-import { CELL, FILL, HEAD, SKELETON_ROWS } from './styles'
+import { CELL_BY_DENSITY, FILL, HEAD, ROW_MUTED, SKELETON_ROWS } from './styles'
 import TableFeedback from './table-feedback'
 import {
   listScopeKey,
@@ -83,10 +83,11 @@ export type ResourceTableProps<T extends RowData> = {
   selection?: { ids: string[]; onChange: (ids: string[]) => void }
   /**
    * The bulk actions. While rows are ticked the header row turns into the bulk bar (Shopify):
-   * the selection menu, these actions (the main ones as buttons, the rest in a More menu), and
-   * "Show all selected". Call `clear` after one runs.
+   * the selection menu, these actions (main ones as buttons, the rest in a More menu) and "Show
+   * all selected". Call `clear` after one runs. `bulkBarCompact`: shorter buttons (Orders).
    */
   bulkActions?: (selectedIds: string[], clear: () => void) => ReactNode
+  bulkBarCompact?: boolean
   /**
    * Every id the current search and filters match, for the selection bar's "Select all N"
    * (Shopify-style). Without it, selection stays on the visible page.
@@ -107,6 +108,8 @@ export type ResourceTableProps<T extends RowData> = {
   rowActions?: (item: T) => ReactNode
   /** Rows with nothing left to do, drawn dimmed (Shopify's greyed rows). Still clickable. */
   rowMuted?: (item: T) => boolean
+  rowMutedStyle?: keyof typeof ROW_MUTED // `text`: grey text only, chips keep colour (Orders)
+  density?: 'default' | 'compact' // `compact`: one-line 2.5rem rows
   /**
    * Row-end icon cells (Saleor datagrid): square icon buttons flush to the row edge, split by
    * vertical dividers. Use `RowIconCells` for the content; the value is how many cells it draws.
@@ -359,9 +362,8 @@ export default function ResourceTable<T extends RowData>(props: ResourceTablePro
         onResetColumns={resetColumns}
       />
       <div className={cn('relative', props.fill && FILL.frame)}>
-        {/* While rows are ticked the bulk bar takes the header row. It sits outside the sideways
-            scroller so its actions stay in view; the header cells stay underneath (inert) so the
-            columns keep their widths. */}
+        {/* While rows are ticked the bulk bar takes the header row, outside the sideways scroller
+            so its actions stay in view; the inert header cells underneath keep the widths. */}
         {selecting ? (
           <div className="absolute inset-x-0 top-0 z-10">
             <SelectionBar
@@ -379,6 +381,7 @@ export default function ResourceTable<T extends RowData>(props: ResourceTablePro
               onShowSelectedChange={setOnlySelected}
               actions={props.bulkActions?.(selectedIds, clearSelection)}
               onClear={clearSelection}
+              compact={props.bulkBarCompact}
             />
           </div>
         ) : null}
@@ -414,7 +417,7 @@ export default function ResourceTable<T extends RowData>(props: ResourceTablePro
                 <TableSkeletonRows
                   columns={visibleCount}
                   rows={skeletonRows}
-                  cellClassName={CELL}
+                  cellClassName={CELL_BY_DENSITY[props.density ?? 'default']}
                   label={tableCopy.loading(props.resourceName.plural)}
                 />
               ) : showError ? null : (
@@ -428,8 +431,7 @@ export default function ResourceTable<T extends RowData>(props: ResourceTablePro
                       className={cn(
                         'group/row border-0 tabular-nums transition-colors duration-150 hover:bg-row-hover data-[state=selected]:bg-primary-soft motion-reduce:transition-none',
                         (target || folds) && 'cursor-pointer',
-                        props.rowMuted?.(row.original) &&
-                          '[&>td]:opacity-40 [&>td]:grayscale [&>td]:transition-opacity hover:[&>td]:opacity-80',
+                        props.rowMuted?.(row.original) && ROW_MUTED[props.rowMutedStyle ?? 'fade'],
                       )}
                       onClick={
                         target
@@ -449,7 +451,7 @@ export default function ResourceTable<T extends RowData>(props: ResourceTablePro
                           <TableCell
                             key={cell.id}
                             className={cn(
-                              CELL,
+                              CELL_BY_DENSITY[props.density ?? 'default'],
                               'text-foreground',
                               ALIGN[meta?.align ?? 'start'],
                               meta?.className,

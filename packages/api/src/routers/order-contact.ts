@@ -1,12 +1,14 @@
-/** Who an order is for: the contact edit, "Change customer", and who else has an email. Mounted on `orders`. */
+/** Who an order is for: the contact edit, "Change customer", who else has an email, and the order note. Mounted on `orders`. */
 import {
   emailOwnerForOrder,
   InvalidOrderContact,
   type MoveOrderResult,
   moveOrderToCustomer,
+  ORDER_NOTE_MAX,
   OrderNotFound,
   permissions,
   updateOrderContact,
+  updateOrderNote,
 } from '@commerce/core'
 import { ORPCError } from '@orpc/server'
 import { z } from 'zod'
@@ -128,5 +130,25 @@ export const orderContactRoutes = {
       )
       if (!result.ok) moveRefused(result)
       return { changed: result.changed, fromCustomerId: result.fromCustomerId }
+    }),
+
+  /**
+   * The pencil on the order page's Notes card: add, change or clear the order's note. Logged on
+   * the timeline with who changed it; nothing is sent to the shopper.
+   */
+  updateNote: can(permissions.ORDERS_WRITE)
+    .input(z.object({ orderId: z.uuid(), note: z.string().max(ORDER_NOTE_MAX) }))
+    .handler(async ({ context, input }) => {
+      try {
+        return await updateOrderNote(
+          { storeId: context.scope.storeId, tx: context.tx },
+          { ...input, author: context.session.user.email },
+        )
+      } catch (err) {
+        if (err instanceof OrderNotFound) {
+          throw new ORPCError('NOT_FOUND', { message: 'Order not found' })
+        }
+        throw err
+      }
     }),
 }

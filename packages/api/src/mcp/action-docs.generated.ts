@@ -711,6 +711,8 @@ export const ACTION_DOCS: Record<string, string> = {
   'orders.sendPaymentReminder':
     '"Send payment reminder" on an unpaid UPI / bank transfer order: by email, WhatsApp (when set up) or both (the default), with the QR and bank details.',
   'orders.sendRecovery': 'Email the shopper a reminder with a link back to their abandoned cart.',
+  'orders.sessions':
+    '"3 sessions over 15 days" and where the first one came from, counted from the anonymous visitor id the order kept.',
   'orders.setCourierCharge': 'What the courier charged for a consignment, typed by the merchant.',
   'orders.setStatus': '"Mark as paid / fulfilled / delivered", or cancel.',
   'orders.sheet': 'Rows for the Orders bulk-edit spreadsheet, in the order the ids were given.',
@@ -726,6 +728,8 @@ export const ACTION_DOCS: Record<string, string> = {
   'orders.toShipCount': 'How many orders are waiting to ship.',
   'orders.updateContact':
     "\"Edit\" on the order page's customer card: this order's contact and shipping address, optionally copied to the customer's saved address, and optionally moved to the customer who has the new email.",
+  'orders.updateNote':
+    "The pencil on the order page's Notes card: add, change or clear the order's note.",
   'orders.whatsappChat':
     '"WhatsApp" click to chat on an order, draft or abandoned checkout: the phone, names and signed links the admin types the chat from.',
   'payments.connect': 'Save pasted keys and make that gateway the main way to get paid.',

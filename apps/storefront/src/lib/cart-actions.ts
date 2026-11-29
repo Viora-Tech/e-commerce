@@ -14,6 +14,7 @@ import {
   placeOrderAndPay,
   rememberCheckoutAddress,
   setCartAttribution,
+  setCartVisitor,
   setLineQuantity,
 } from '@commerce/core'
 import { checkoutCountry, isAbroad } from '@commerce/core/checkout-address'
@@ -74,6 +75,8 @@ export async function addLineAction(
   const storeId = await requestStoreId()
   const existing = await readCartId()
   const attribution = await readAttribution()
+  // The anonymous visitor id (analytics consent only): the order page counts its sessions.
+  const visitorId = await discoveryVisitor(storeId)
   // The market this page is in: the cart keeps it, and its catalog decides what may go in.
   const marketId = await requestMarketId()
   let cartId: string
@@ -85,6 +88,7 @@ export async function addLineAction(
       if (current?.status !== 'open') {
         id = await createCart(ctx)
         await setCartAttribution(tx, id, attribution)
+        await setCartVisitor(tx, id, visitorId)
       }
       await addToCart(ctx, id as string, variantId, Math.max(1, quantity), { marketId })
       return id as string
@@ -100,8 +104,7 @@ export async function addLineAction(
   // A/B rollouts: the visitor's first add to cart counts for the arm they are in.
   await noteAbAddToCart(storeId)
   // Search & discovery: an add after a search result or recommendation click, after the response.
-  const visitor = await discoveryVisitor(storeId)
-  if (visitor) after(() => recordDiscoveryCartAdd(storeId, visitor, variantId))
+  if (visitorId) after(() => recordDiscoveryCartAdd(storeId, visitorId, variantId))
   revalidatePath('/', 'layout')
   return undefined
 }
@@ -278,6 +281,7 @@ export async function checkoutAction(submitted: CheckoutForm): Promise<CheckoutR
   /* Contact first: if anything below fails the cart is still recoverable. The latest
      marketing touch rides along so the order credits the email or ad that closed it. */
   const attribution = await readAttribution()
+  const visitorId = await discoveryVisitor(storeId)
   const jar = await cookies()
   const shopperConsent = await requestConsent(storeId)
   const ua = (await headers()).get('user-agent')
@@ -288,6 +292,7 @@ export async function checkoutAction(submitted: CheckoutForm): Promise<CheckoutR
       name: form.name,
     })
     await setCartAttribution(tx, cartId, attribution)
+    await setCartVisitor(tx, cartId, visitorId)
     // Pixels: the order copies the cart's tracking. The answer on the banner now decides: a yes
     // taken back keeps the server Purchase off, a yes the collector never stamped (blocked or
     // late beacon) is recorded with this request's browser details, a no records only the no.

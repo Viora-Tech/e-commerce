@@ -106,6 +106,17 @@ describe('buildMetaEvent', () => {
     expect(e.user_data).toEqual({})
   })
 
+  it('a Search carries only its words as custom data', () => {
+    const e = buildMetaEvent({
+      name: 'Search',
+      eventId: 'x',
+      at: new Date(0),
+      user: {},
+      searchString: 'gaming mouse',
+    })
+    expect(e.custom_data).toEqual({ search_string: 'gaming mouse' })
+  })
+
   it('matched is booleans only', () => {
     const m = matchedOf(purchase())
     expect(m).toMatchObject({

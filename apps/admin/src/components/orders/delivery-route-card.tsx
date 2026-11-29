@@ -2,6 +2,7 @@
 
 import { shippingMargin } from '@commerce/core/delivery-margin'
 import DataCard from '@/components/layout/data-card'
+import MoreDetails from '@/components/layout/more-details'
 import StatusChip from '@/components/layout/status-chip'
 import TotalsList, { type TotalsLine } from '@/components/layout/totals-list'
 import { deliveryRouteCardContent } from '@/data/order-cards'
@@ -21,7 +22,8 @@ type DeliveryRouteCardProps = {
  * Blue Dart Air via Shiprocket · insured · promised"), or, for a cart split across locations,
  * one line per parcel with its own courier; the "Placed on backup" marker when couriers were
  * down, and the shipping margin (charged against courier cost plus insurance). Nothing for an
- * order placed without the Delivery options app.
+ * order placed without the Delivery options app. Only the route and the promised date show; the
+ * service line and the margin rows open with View more details (Figma right column review, 3).
  */
 export default function DeliveryRouteCard({ order, showMargin }: DeliveryRouteCardProps) {
   // Hooks
@@ -92,13 +94,6 @@ export default function DeliveryRouteCard({ order, showMargin }: DeliveryRouteCa
           {route && !split ? `${delivery.optionName} · ${route.carrier}` : delivery.optionName}
         </p>
         {split ? <DeliveryParcelRoutes routes={split} parcels={order.parcels} /> : null}
-        {route && !split ? (
-          <p className="text-caption text-muted-foreground">
-            {route.channel === 'aggregator'
-              ? copy.via(route.serviceLabel, cap(route.providerId))
-              : route.serviceLabel}
-          </p>
-        ) : null}
         {!split && (delivery.insured || promised) ? (
           <p className="text-caption text-muted-foreground">
             {[delivery.insured ? copy.insured : null, promised ? copy.promised(promised) : null]
@@ -108,12 +103,25 @@ export default function DeliveryRouteCard({ order, showMargin }: DeliveryRouteCa
         ) : null}
         {backup ? <p className="text-caption text-muted-foreground">{copy.backupHelp}</p> : null}
       </div>
-      {showMargin ? (
+      {showMargin || (route && !split) ? (
         <div className="mt-3">
-          <TotalsList lines={lines} />
-          {margin.marginPaise === null ? (
-            <p className="mt-2 text-caption text-muted-foreground">{copy.marginUnknown}</p>
-          ) : null}
+          <MoreDetails>
+            {route && !split ? (
+              <p className="text-caption text-muted-foreground">
+                {route.channel === 'aggregator'
+                  ? copy.via(route.serviceLabel, cap(route.providerId))
+                  : route.serviceLabel}
+              </p>
+            ) : null}
+            {showMargin ? (
+              <div>
+                <TotalsList lines={lines} />
+                {margin.marginPaise === null ? (
+                  <p className="mt-2 text-caption text-muted-foreground">{copy.marginUnknown}</p>
+                ) : null}
+              </div>
+            ) : null}
+          </MoreDetails>
         </div>
       ) : null}
     </DataCard>
