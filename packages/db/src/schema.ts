@@ -1010,6 +1010,29 @@ export type CustomerAddress = {
   phone?: string | null
 }
 
+/**
+ * A business that buys from the store (Customers > Companies, Shopify's simple B2B companies):
+ * its GSTIN for GST invoices, a billing and a shipping address, and a note. Customers link to it
+ * by `customer.company_id` as its contacts, one company per customer. Deleting a company only
+ * unlinks its contacts.
+ */
+export const company = pgTable(
+  'company',
+  {
+    id: id(),
+    storeId: storeId(),
+    name: text('name').notNull(),
+    /** Validated GSTIN (upper case, `validateGstin`); null when the business has none. */
+    gstin: text('gstin'),
+    note: text('note'),
+    billingAddress: jsonb('billing_address').$type<CustomerAddress>(),
+    shippingAddress: jsonb('shipping_address').$type<CustomerAddress>(),
+    createdAt: createdAt(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('company_store_name').on(t.storeId, t.name)],
+)
+
 /** One row per shopper per store, keyed by lower-cased email; orders link to it. */
 export const customer = pgTable(
   'customer',
@@ -1062,6 +1085,8 @@ export const customer = pgTable(
      */
     anonymisedAt: timestamp('anonymised_at', { withTimezone: true }),
     mergedIntoId: uuid('merged_into_id'), // erased stub merged into this customer (core `mergeCustomers`, FK in 0243)
+    /** The company (B2B) this customer is a contact of; null for a private shopper (0280). */
+    companyId: uuid('company_id').references(() => company.id),
     createdAt: createdAt(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -1070,6 +1095,7 @@ export const customer = pgTable(
     index('customer_store_phone_index').on(t.storeId, t.phoneIndex),
     /** The Customers list's default sort (newest first) and its date filters (0231). */
     index('customer_store_created').on(t.storeId, t.createdAt),
+    index('customer_company').on(t.companyId),
   ],
 )
 

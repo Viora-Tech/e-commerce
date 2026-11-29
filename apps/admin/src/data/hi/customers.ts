@@ -18,6 +18,7 @@ export default [
       repeat: (n: number) => `${n} ने एक से ज़्यादा बार ऑर्डर किया`,
     },
     segmentsLink: 'सेगमेंट',
+    companiesLink: 'कंपनियाँ',
     loadFailed: {
       heading: 'ग्राहक लोड नहीं हो पाए',
       body: 'अपना कनेक्शन देखें और दोबारा कोशिश करें।',

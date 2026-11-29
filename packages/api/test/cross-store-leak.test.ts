@@ -337,6 +337,7 @@ const NAMESPACE_TABLE: Record<string, string> = {
   'pixels.log': 'pixel_event_log',
   analytics: 'saved_report',
   ai: 'ai_action',
+  companies: 'company',
 }
 
 /** Procedure-name hints that beat the namespace (`blog.updateBlog` edits a blog, not an article). */

@@ -202,6 +202,9 @@ export default function CustomerView({
             }
           />
           <CustomerBusinessCard
+            customerId={customer.id}
+            company={customer.company}
+            onCompanyChanged={refresh}
             gstin={draft.gstin}
             businessName={draft.businessName}
             gstinError={invalidGstin ? detail.gstinErrors[invalidGstin] : null}

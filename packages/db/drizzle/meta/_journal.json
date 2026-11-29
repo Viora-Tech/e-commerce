@@ -1849,6 +1849,13 @@
       "when": 1796460000000,
       "tag": "0279_cart_drawer_role",
       "breakpoints": true
+    },
+    {
+      "idx": 264,
+      "version": "7",
+      "when": 1796540000000,
+      "tag": "0280_companies",
+      "breakpoints": true
     }
   ]
 }

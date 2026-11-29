@@ -35,6 +35,7 @@ export const customersContent = {
       n === 1 ? '1 has ordered more than once' : `${n} have ordered more than once`,
   },
   segmentsLink: 'Segments',
+  companiesLink: 'Companies',
   loadFailed: {
     heading: 'Could not load customers',
     body: 'Check your connection and try again.',

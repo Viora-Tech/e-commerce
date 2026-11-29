@@ -21,6 +21,7 @@ import { chatwootRouter } from './chatwoot'
 import { checkoutSettingsRouter } from './checkout-settings'
 import { codRtoRouter } from './cod-rto'
 import { collectionsRouter } from './collections'
+import { companiesRouter } from './companies'
 import { customerAccountsRouter } from './customer-accounts'
 import { customerPrivacyRouter } from './customer-privacy'
 import { customersRouter } from './customers'
@@ -123,6 +124,7 @@ export const appRouter = {
   customerAccounts: customerAccountsRouter,
   notifications: notificationsRouter,
   customers: customersRouter,
+  companies: companiesRouter,
   inbox: inboxRouter,
   discounts: discountsRouter,
   marketing: marketingRouter,

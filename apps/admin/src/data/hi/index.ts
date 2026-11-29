@@ -46,6 +46,7 @@ import codRto from './cod-rto'
 import collections from './collections'
 import commandPalette from './command-palette'
 import common from './common'
+import companies from './companies'
 import connectAside from './connect-aside'
 import content from './content'
 import contentBlog from './content-blog'
@@ -300,6 +301,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...createShipment,
   ...customData,
   ...customerAddresses,
+  ...companies,
   ...customers,
   ...customersBulkEdit,
   ...customizeAi,

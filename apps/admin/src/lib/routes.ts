@@ -156,6 +156,9 @@ export const routes = {
     segments: () => '/customers/segments',
     newSegment: () => '/customers/segments/new',
     segment: (segmentId: string) => `/customers/segments/${id(segmentId)}`,
+    /** Customers › Companies: businesses that buy from the store (B2B, 30 Nov 2026). */
+    companies: () => '/customers/companies',
+    company: (companyId: string) => `/customers/companies/${id(companyId)}`,
   },
 
   content: {

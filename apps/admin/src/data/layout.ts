@@ -23,6 +23,7 @@ const PAGE_TITLES: [prefix: string, title: string][] = [
   ['/products/preorders', 'Pre-orders'],
   ['/customers', 'Customers'],
   ['/customers/segments', 'Segments'],
+  ['/customers/companies', 'Companies'],
   ['/content', 'Content'],
   ['/content/files', 'Files'],
   ['/content/metaobjects', 'Content types'],
