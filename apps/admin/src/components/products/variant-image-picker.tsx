@@ -17,6 +17,8 @@ type VariantImagePickerProps = {
   onChange: (mediaIds: string[]) => void
   /** Files uploaded from the dialog join the product gallery. */
   onAddMedia: (items: MediaItem[]) => void
+  /** `sm` for a variant nested under a group row; `md` (2.5rem) everywhere else. */
+  size?: 'sm' | 'md'
 }
 
 /** The variant's main image as a thumbnail (with a count when it has more); opens the images dialog. */
@@ -26,6 +28,7 @@ export default function VariantImagePicker({
   label,
   onChange,
   onAddMedia,
+  size = 'md',
 }: VariantImagePickerProps) {
   // Hooks
   const { variantBulk: copy, variantImages: imagesCopy } = useCopy(productFormContent)
@@ -57,8 +60,9 @@ export default function VariantImagePicker({
           onClick={handleOpen}
           aria-label={`${copy.image} ${label}${chosen.length > 1 ? `, ${imagesCopy.count(chosen.length)}` : ''}`}
           className={cn(
-            'flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted',
+            'flex shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted',
             'transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            size === 'sm' ? 'size-7 rounded-md' : 'size-10',
           )}
         >
           {current ? (

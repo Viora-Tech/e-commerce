@@ -3,9 +3,11 @@ import { describe, expect, it } from 'vitest'
 import { emptyVariant, type VariantRow } from './form-state'
 import {
   defaultGroupBy,
+  groupMediaIds,
   groupVariants,
   matchesVariant,
   matrixLines,
+  sharedPrice,
   shownIndexes,
 } from './variant-groups'
 
@@ -97,5 +99,22 @@ describe('shownIndexes', () => {
     expect(shownIndexes(matrixLines(matrix, { query: '', groupBy: 0, open: ['Mini'] }))).toEqual(
       matrix.map((_, i) => i),
     )
+  })
+})
+
+describe('sharedPrice', () => {
+  it('gives the price all rows share, else blank', () => {
+    const rows = [variant(['A'], { price: '100' }), variant(['B'], { price: '100.00' })]
+    expect(sharedPrice(rows, [0, 1])).toBe('100')
+    expect(sharedPrice([...rows, variant(['C'], { price: '90' })], [0, 1, 2])).toBe('')
+    expect(sharedPrice([variant(['A'], { price: '' })], [0])).toBe('')
+  })
+})
+
+describe('groupMediaIds', () => {
+  it('takes the first variant in the group that has images', () => {
+    const rows = [variant(['A']), variant(['B'], { mediaIds: ['m2', 'm3'] })]
+    expect(groupMediaIds(rows, [0, 1])).toEqual(['m2', 'm3'])
+    expect(groupMediaIds(rows, [0])).toEqual([])
   })
 })

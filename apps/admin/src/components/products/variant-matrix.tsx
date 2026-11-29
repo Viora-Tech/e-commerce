@@ -9,9 +9,9 @@ import { productFormContent } from '@/data/product-form'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import { routes } from '@/lib/routes'
 import { bestMargin } from '@/lib/variant-margin'
-import type { MediaItem, VariantRow } from './form-state'
+import { type MediaItem, stockOf, type VariantRow } from './form-state'
 import VariantGroupRow from './variant-group-row'
-import { type MatrixLine, shownIndexes } from './variant-groups'
+import { groupMediaIds, type MatrixLine, sharedPrice, shownIndexes } from './variant-groups'
 import VariantMatrixRow from './variant-matrix-row'
 
 type VariantMatrixProps = {
@@ -33,16 +33,14 @@ type VariantMatrixProps = {
 const HEAD =
   'h-10 border-b border-border bg-muted px-3 text-table-head text-muted-foreground first:pl-5 last:pr-5'
 
-/** Columns of the table, for a group row's summary cell to span. */
-const COLUMNS = 8
-
 const rowKey = (v: VariantRow | undefined, index: number) =>
   v?.id ?? (v ? variantTitle(v.optionValues) : `row-${index}`)
 
 /**
- * One row per option combination, edited in place: price, MRP, SKU and stock, optionally under
- * one summary row per value of a grouped option. Rows are selectable for bulk edits; a row's title
- * or pencil opens the variant's own page (Products › product › variant) for the rest.
+ * One row per option combination (Shopify layout: Variant, Price, Available), price and stock
+ * edited in place, optionally under one row per value of a grouped option whose price box sets
+ * the whole group. Rows are selectable for bulk edits; a row's name opens the variant's own page
+ * (Products › product › variant) for MRP, SKU and the rest. The footer totals the stock.
  */
 export default function VariantMatrix({
   productId,
@@ -63,6 +61,10 @@ export default function VariantMatrix({
   const fmt = useFormat()
 
   // Event handlers
+  const handleGroupPrice = (indexes: number[], price: string) => {
+    for (const i of indexes) onVariant(i, { price })
+  }
+
   const handleSelectMany = (indexes: number[], checked: boolean) => {
     const rest = selected.filter((i) => !indexes.includes(i))
     onSelectedChange(checked ? [...rest, ...indexes] : rest)
@@ -74,8 +76,8 @@ export default function VariantMatrix({
   const best = bestMargin(variants)
 
   return (
-    <div className="overflow-x-auto">
-      <Table className="min-w-[44rem] border-separate border-spacing-0">
+    <div className="overflow-x-auto rounded-lg border border-border">
+      <Table className="min-w-[36rem] border-separate border-spacing-0">
         <TableHeader className="[&_tr]:border-0">
           <TableRow className="hover:bg-transparent">
             <TableHead className={cn(HEAD, 'w-10')}>
@@ -85,13 +87,10 @@ export default function VariantMatrix({
                 onCheckedChange={(v) => handleSelectMany(shown, Boolean(v))}
               />
             </TableHead>
-            <TableHead className={cn(HEAD, 'w-16')}>{bulkCopy.image}</TableHead>
             <TableHead className={HEAD}>{copy.variant}</TableHead>
-            <TableHead className={cn(HEAD, 'w-36')}>{copy.price}</TableHead>
-            <TableHead className={cn(HEAD, 'w-36')}>{copy.mrp}</TableHead>
-            <TableHead className={cn(HEAD, 'w-44')}>{copy.sku}</TableHead>
-            <TableHead className={cn(HEAD, 'w-28 text-center')}>{copy.available}</TableHead>
-            <TableHead className={cn(HEAD, 'w-12')}>
+            <TableHead className={cn(HEAD, 'w-44')}>{copy.price}</TableHead>
+            <TableHead className={cn(HEAD, 'w-32')}>{copy.available}</TableHead>
+            <TableHead className={cn(HEAD, 'w-14')}>
               <span className="sr-only">{variantsCopy.edit}</span>
             </TableHead>
           </TableRow>
@@ -104,10 +103,13 @@ export default function VariantMatrix({
                   key={`group-${line.group.value}`}
                   group={line.group}
                   open={line.open}
-                  columns={COLUMNS}
                   selectedCount={line.group.indexes.filter((i) => selected.includes(i)).length}
+                  price={sharedPrice(variants, line.group.indexes)}
+                  mediaIds={groupMediaIds(variants, line.group.indexes)}
+                  media={media}
                   onToggle={() => onToggleGroup(line.group.value)}
                   onSelect={(checked) => handleSelectMany(line.group.indexes, checked)}
+                  onPrice={(price) => handleGroupPrice(line.group.indexes, price)}
                 />
               )
             }
@@ -132,8 +134,9 @@ export default function VariantMatrix({
       {lines.length === 0 ? (
         <EmptyState variant="plain" size="sm" className="px-5" body={variantsCopy.noMatches} />
       ) : null}
-      {best ? (
-        <div className="flex flex-wrap items-center justify-end gap-2 px-5 py-3 text-caption text-muted-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-caption text-muted-foreground">
+        <span>{footer.totalAt(footer.allLocations, stockOf(variants))}</span>
+        {best ? (
           <span>
             {footer.marginOn(
               `${best.profit.pct}%`,
@@ -141,8 +144,8 @@ export default function VariantMatrix({
               variantTitle(best.variant.optionValues),
             )}
           </span>
-        </div>
-      ) : null}
+        ) : null}
+      </div>
     </div>
   )
 }

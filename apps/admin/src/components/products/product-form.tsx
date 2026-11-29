@@ -54,7 +54,7 @@ import { saveErrorMessage } from './save-error'
 import ShippingCard from './shipping-card'
 import StockHistoryCard from './stock-history-card'
 import { useProductAppActions } from './use-product-app-actions'
-import { matrixOptions, reconcileVariants } from './variant-reconcile'
+import { matrixOptions, reconcileVariants, withVariant } from './variant-reconcile'
 import VariantsCard from './variants-card'
 
 type ProductFormProps = {
@@ -322,6 +322,9 @@ export default function ProductForm({
         onOptions={setOptions}
         onVariant={patchVariant}
         onRemoveVariants={removeVariants}
+        onAddVariant={(combo) =>
+          setForm((f) => ({ ...f, variants: withVariant(f.variants, combo) }))
+        }
         onAddMedia={addMedia}
       />
       <DataCard title={copy.preorder.heading}>
@@ -444,8 +447,7 @@ export default function ProductForm({
         />
       }
       side={
-        // Variants takes the whole width (Figma 949:8022): price, MRP, SKU and stock fit without
-        // scrolling sideways. Save and status stay in the header bar.
+        // Variants takes the whole width (Figma 949:8022); Save and status stay in the header bar.
         activeTab === 'variants' && form.variants.length > 1 ? undefined : (
           <ProductSide
             onPendingCollections={(ids) => {

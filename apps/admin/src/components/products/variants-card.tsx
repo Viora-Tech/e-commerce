@@ -1,13 +1,18 @@
 'use client'
 
-import { Plus } from '@commerce/ui/icons'
+import { MoreHorizontal, Plus } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@commerce/ui/shadcn/dropdown-menu'
 import { FieldError } from '@commerce/ui/shadcn/field'
 import Link from 'next/link'
 import { useState } from 'react'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
 import DataCard from '@/components/layout/data-card'
-import StatusChip from '@/components/layout/status-chip'
 import { productFormContent } from '@/data/product-form'
 import { useCopy } from '@/hooks/use-copy'
 import { routes } from '@/lib/routes'
@@ -20,12 +25,13 @@ import {
   suggestSku,
   type VariantRow,
 } from './form-state'
-import OptionChip from './option-chip'
-import OptionEditor from './option-editor'
+import { matrixIndexOf, planAddVariant, renameInVariant, renameValue } from './option-values'
 import { generateSku } from './sku'
+import VariantAddDialog from './variant-add-dialog'
 import VariantBulkBar, { type VariantBulkPatch } from './variant-bulk-bar'
 import { defaultGroupBy, matrixLines } from './variant-groups'
 import VariantMatrix from './variant-matrix'
+import VariantOptionList from './variant-option-list'
 import { matrixOptions, reconcileVariants } from './variant-reconcile'
 import VariantToolbar from './variant-toolbar'
 
@@ -44,13 +50,15 @@ type VariantsCardProps = {
   onVariant: (index: number, patch: Partial<VariantRow>) => void
   /** Removes these rows (bulk Delete); the options keep their values. */
   onRemoveVariants: (indexes: number[]) => void
+  /** Adds a row for a combination of existing values that was deleted earlier. */
+  onAddVariant: (optionValues: string[]) => void
   /** Files uploaded from a variant's images dialog join the product gallery. */
   onAddMedia: (items: MediaItem[]) => void
 }
 
-/** An option still being set up (no name or no value) stays open; a chip would hide the gap. */
-const unfinished = (o: OptionRow) => !o.name.trim() || !o.values.some((v) => v.trim())
-
+/** The product's Variants tab card in Shopify's layout (approved 29 Nov): stacked options edited
+ *  inline and dragged to reorder, then "Group by", the Variant · Price · Available table and the
+ *  stock total. "Add variant" and a ⋯ menu (Suggest SKUs) sit in the header. */
 export default function VariantsCard({
   productId,
   title,
@@ -62,6 +70,7 @@ export default function VariantsCard({
   onOptions,
   onVariant,
   onRemoveVariants,
+  onAddVariant,
   onAddMedia,
 }: VariantsCardProps) {
   // Hooks
@@ -69,7 +78,7 @@ export default function VariantsCard({
   const [selected, setSelected] = useState<number[]>([])
   /** Options change pending a "this drops stock" confirmation. */
   const [pending, setPending] = useState<OptionRow[] | null>(null)
-  /** The option opened from its chip. */
+  /** The option opened from its row. */
   const [editing, setEditing] = useState<number | null>(null)
   const [query, setQuery] = useState('')
   /** Option index to group by; `undefined` until the merchant picks, then the default applies. */
@@ -78,6 +87,7 @@ export default function VariantsCard({
   const [openGroups, setOpenGroups] = useState<string[]>([])
   /** Bulk Delete waiting on its confirmation. */
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [adding, setAdding] = useState(false)
 
   // Helpers
   /** Applies an options edit, asking first when it would remove variants that still hold stock. */
@@ -105,8 +115,30 @@ export default function VariantsCard({
     setOpenGroups([])
   }
 
+  /** Dragged into a new order: the variants follow (reconcile matches them by option name). */
+  const handleReorder = (next: OptionRow[]) => {
+    propose(next)
+    setEditing(null)
+    setGroupChoice(undefined)
+    setOpenGroups([])
+  }
+
   const handleValues = (i: number, values: string[]) =>
     propose(options.map((o, j) => (j === i ? { ...o, values } : o)))
+
+  /** Renames a value in place: the variants using it are renamed first, so they keep their rows. */
+  const handleRename = (i: number, from: string, to: string) => {
+    const option = options[i]
+    const values = option ? renameValue(option.values, from, to) : null
+    const position = matrixIndexOf(options, i)
+    if (!values || position == null) return
+    variants.forEach((v, index) => {
+      const next = renameInVariant(v.optionValues, position, from, to)
+      if (next !== v.optionValues) onVariant(index, { optionValues: next })
+    })
+    setOption(i, { values })
+    setOpenGroups((now) => now.map((g) => (g === from ? to.trim() : g)))
+  }
 
   const handleConfirmRemove = () => {
     if (pending) onOptions(pending)
@@ -141,7 +173,7 @@ export default function VariantsCard({
     setConfirmDelete(false)
   }
 
-  /** Fills missing SKUs: on the selected rows, or on every row from the card's own button. */
+  /** Fills missing SKUs: on the selected rows, or on every row from the ⋯ menu. */
   const handleAutoFillSku = (only?: number[]) => {
     const taken = variants.map((v) => v.sku)
     variants.forEach((v, i) => {
@@ -151,6 +183,19 @@ export default function VariantsCard({
       taken[i] = sku
       onVariant(i, { sku })
     })
+  }
+
+  /** New values join their options (building their rows); a deleted combination comes back. */
+  const handleAddVariant = (picked: string[]) => {
+    const built = matrixOptions(options)
+    const plan = planAddVariant(built, variants, picked)
+    setAdding(false)
+    if (plan.exists) return
+    if (plan.newValues) {
+      onOptions(options.map((o) => plan.options[built.indexOf(o)] ?? o))
+      return
+    }
+    onAddVariant(plan.combo)
   }
 
   // Render logic
@@ -180,14 +225,7 @@ export default function VariantsCard({
 
   return (
     <DataCard
-      title={
-        <>
-          {copy.heading}
-          {hasOptions ? (
-            <StatusChip tone="neutral">{copy.count(variants.length)}</StatusChip>
-          ) : null}
-        </>
-      }
+      title={copy.heading}
       action={
         <>
           {detailsHref ? (
@@ -201,53 +239,64 @@ export default function VariantsCard({
             </Button>
           ) : null}
           {hasMatrix ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => handleAutoFillSku()}
-              title={copy.autoFillSkuHelp}
-            >
-              {copy.autoFillSku}
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon-sm"
+                    aria-label={copy.moreActions}
+                  />
+                }
+              >
+                <MoreHorizontal aria-hidden="true" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="min-w-40">
+                <DropdownMenuItem title={copy.autoFillSkuHelp} onClick={() => handleAutoFillSku()}>
+                  {copy.autoFillSku}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : null}
+          {hasMatrix ? (
+            <Button type="button" variant="outline" size="sm" onClick={() => setAdding(true)}>
+              <Plus />
+              {copy.addVariant}
             </Button>
           ) : null}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handleAddOption}
-            disabled={atMax}
-          >
-            <Plus />
-            {hasOptions ? copy.addAnother : copy.addOption}
-          </Button>
         </>
       }
       className="pb-0"
       bodyClassName="flex flex-col gap-4 pb-(--card-spacing)"
     >
       {hasOptions ? (
-        <div className="flex flex-col gap-2">
-          {options.map((o, i) =>
-            editing === i || unfinished(o) ? (
-              <OptionEditor
-                key={o.id ?? `new-${i}`}
-                index={i}
-                option={o}
-                otherNames={options.filter((_, j) => j !== i).map((other) => other.name)}
-                storeOptions={storeOptions}
-                onName={(name) => setOption(i, { name })}
-                onValues={(values) => handleValues(i, values)}
-                onRemove={() => handleRemoveOption(i)}
-                onDone={() => setEditing(null)}
-              />
-            ) : (
-              <OptionChip key={o.id ?? `new-${i}`} option={o} onEdit={() => setEditing(i)} />
-            ),
-          )}
-        </div>
+        <VariantOptionList
+          options={options}
+          editing={editing}
+          storeOptions={storeOptions}
+          onReorder={handleReorder}
+          onEdit={setEditing}
+          onName={(i, name) => setOption(i, { name })}
+          onValues={handleValues}
+          onRename={handleRename}
+          onRemove={handleRemoveOption}
+        />
       ) : null}
-      {atMax ? <span className="text-xs text-muted-foreground">{copy.maxOptions}</span> : null}
+      {atMax ? (
+        <span className="text-xs text-muted-foreground">{copy.maxOptions}</span>
+      ) : (
+        <Button
+          type="button"
+          variant="link"
+          size="sm"
+          className="self-start px-0"
+          onClick={handleAddOption}
+        >
+          <Plus />
+          {hasOptions ? copy.addAnother : copy.addOption}
+        </Button>
+      )}
       {waiting && !error ? (
         <p className="text-caption text-muted-foreground">{copy.needsValues}</p>
       ) : null}
@@ -260,8 +309,6 @@ export default function VariantsCard({
           query={query}
           optionNames={built.map((o) => o.name)}
           groupBy={groupBy}
-          stock={stockOf(variants)}
-          variantCount={variants.length}
           onQuery={setQuery}
           onGroupBy={handleGroupBy}
         />
@@ -286,6 +333,15 @@ export default function VariantsCard({
           onToggleGroup={handleToggleGroup}
           onVariant={onVariant}
           onAddMedia={onAddMedia}
+        />
+      ) : null}
+      {hasMatrix ? (
+        <VariantAddDialog
+          open={adding}
+          onOpenChange={setAdding}
+          options={built}
+          variants={variants}
+          onAdd={handleAddVariant}
         />
       ) : null}
       <ConfirmDialog
