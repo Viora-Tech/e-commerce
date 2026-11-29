@@ -20,8 +20,8 @@ type OrdersHeaderActionsProps = {
 }
 
 /**
- * The orders list header: More actions (export the current view, the other order lists) and the
- * one key button. Packing slips print from the bulk bar, for the ticked orders.
+ * The orders list header: More actions (the other order lists), Export (the current view) and
+ * the one key button, Create order. Packing slips print from the bulk bar, for the ticked orders.
  */
 export default function OrdersHeaderActions({
   testOrders,
@@ -39,13 +39,7 @@ export default function OrdersHeaderActions({
         trigger="button"
         variant="key-neutral"
         items={[
-          {
-            label: copy.menu.exportView,
-            icon: Download,
-            disabled: exporting,
-            onSelect: () => exportOrders(loadViewIds),
-          },
-          { label: copy.menu.drafts, separatorBefore: true, href: routes.orders.drafts() },
+          { label: copy.menu.drafts, href: routes.orders.drafts() },
           { label: copy.menu.abandoned, href: routes.orders.abandonedCheckouts() },
           { label: copy.menu.returns, href: routes.orders.returns() },
           ...(testOrders > 0
@@ -60,6 +54,17 @@ export default function OrdersHeaderActions({
             : []),
         ]}
       />
+      {/* Export stands on its own before the primary, as on Shopify (owner, 29 Nov 2026). */}
+      <Button
+        variant="outline"
+        title={copy.menu.exportView}
+        loading={exporting}
+        disabled={exporting}
+        onClick={() => exportOrders(loadViewIds)}
+      >
+        <Download aria-hidden="true" />
+        {copy.exportButton}
+      </Button>
       <Tooltip>
         <TooltipTrigger
           render={

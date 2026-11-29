@@ -72,7 +72,8 @@ export default [
       body: 'दूसरा शब्द खोजें या फ़िल्टर हटाएं।',
     },
     loadFailed: 'ऑर्डर लोड नहीं हो पाए',
-    addOrder: 'ऑर्डर जोड़ें',
+    addOrder: 'ऑर्डर बनाएँ',
+    exportButton: 'एक्सपोर्ट',
     moreActions: 'और विकल्प',
     menu: {
       exportView: 'ऑर्डर एक्सपोर्ट करें (CSV)',
@@ -246,6 +247,7 @@ export default [
     },
     noDelivery: 'अभी नहीं भेजा',
     noTracking: 'ट्रैकिंग नहीं',
+    deliveryMethod: { shipping: 'शिपिंग', local_delivery: 'लोकल डिलीवरी', pickup: 'पिकअप' },
     sortTitles: {
       order: 'ऑर्डर नंबर',
       customer: 'ग्राहक का नाम',

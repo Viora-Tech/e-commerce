@@ -83,7 +83,9 @@ export const ordersContent = {
       .join(' · '),
   noResults: { heading: 'No orders match', body: 'Try another search, or clear the filters.' },
   loadFailed: 'Could not load orders',
-  addOrder: 'Add order',
+  addOrder: 'Create order',
+  /** The header's own Export button: the current tab, search and filters, as CSV. */
+  exportButton: 'Export',
   moreActions: 'More actions',
   menu: {
     /** #12: a CSV of every order the current tab, search and filters match. */
@@ -274,6 +276,8 @@ export const ordersContent = {
   noDelivery: 'Not shipped',
   /** Fulfilled without a courier booking. */
   noTracking: 'No tracking',
+  /** The Delivery column names the method (owner, 29 Nov 2026), not the delivery status. */
+  deliveryMethod: { shipping: 'Shipping', local_delivery: 'Local delivery', pickup: 'Pickup' },
   /** The sort menu's names where they differ from the header (Figma "State · Sort open"). */
   sortTitles: {
     order: 'Order number',

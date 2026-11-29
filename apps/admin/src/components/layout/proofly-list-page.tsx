@@ -13,6 +13,8 @@ type ProoflyListPageProps = {
   controls?: ReactNode
   /** A `StatStrip`; its tiles may act as filters. */
   stats?: ReactNode
+  /** `compact`: the smaller list title (Orders). */
+  titleSize?: 'default' | 'compact'
   children: ReactNode
 }
 
@@ -31,12 +33,19 @@ export default function ProoflyListPage({
   actions,
   controls,
   stats,
+  titleSize,
   children,
 }: ProoflyListPageProps) {
   // Render logic
   return (
     <PageBody>
-      <PageHeader title={title} summary={summary} back={back} actions={actions} />
+      <PageHeader
+        title={title}
+        summary={summary}
+        back={back}
+        actions={actions}
+        titleSize={titleSize}
+      />
       {controls}
       {stats}
       {children}

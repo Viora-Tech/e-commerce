@@ -31,7 +31,7 @@ import { type ResourceTableFeatures, resourceTableFeatures } from './features'
 import ResourceTablePagination from './pagination'
 import { useExpanded, useRowSelection, viewOf } from './row-state'
 import SelectionBar from './selection-bar'
-import { CELL, FILL, HEAD, SKELETON_ROWS } from './styles'
+import { CELL_BY_DENSITY, FILL, HEAD, ROW_MUTED, ROW_STRUCK, SKELETON_ROWS } from './styles'
 import TableFeedback from './table-feedback'
 import {
   listScopeKey,
@@ -107,6 +107,9 @@ export type ResourceTableProps<T extends RowData> = {
   rowActions?: (item: T) => ReactNode
   /** Rows with nothing left to do, drawn dimmed (Shopify's greyed rows). Still clickable. */
   rowMuted?: (item: T) => boolean
+  rowMutedStyle?: keyof typeof ROW_MUTED // `text`: grey text only, chips keep colour (Orders)
+  rowStruck?: (item: T) => boolean // struck through (cancelled orders), chips unstruck
+  density?: 'default' | 'compact' // `compact`: one-line 2.5rem rows
   /**
    * Row-end icon cells (Saleor datagrid): square icon buttons flush to the row edge, split by
    * vertical dividers. Use `RowIconCells` for the content; the value is how many cells it draws.
@@ -414,7 +417,7 @@ export default function ResourceTable<T extends RowData>(props: ResourceTablePro
                 <TableSkeletonRows
                   columns={visibleCount}
                   rows={skeletonRows}
-                  cellClassName={CELL}
+                  cellClassName={CELL_BY_DENSITY[props.density ?? 'default']}
                   label={tableCopy.loading(props.resourceName.plural)}
                 />
               ) : showError ? null : (
@@ -428,8 +431,8 @@ export default function ResourceTable<T extends RowData>(props: ResourceTablePro
                       className={cn(
                         'group/row border-0 tabular-nums transition-colors duration-150 hover:bg-row-hover data-[state=selected]:bg-primary-soft motion-reduce:transition-none',
                         (target || folds) && 'cursor-pointer',
-                        props.rowMuted?.(row.original) &&
-                          '[&>td]:opacity-40 [&>td]:grayscale [&>td]:transition-opacity hover:[&>td]:opacity-80',
+                        props.rowMuted?.(row.original) && ROW_MUTED[props.rowMutedStyle ?? 'fade'],
+                        props.rowStruck?.(row.original) && ROW_STRUCK,
                       )}
                       onClick={
                         target
@@ -449,7 +452,7 @@ export default function ResourceTable<T extends RowData>(props: ResourceTablePro
                           <TableCell
                             key={cell.id}
                             className={cn(
-                              CELL,
+                              CELL_BY_DENSITY[props.density ?? 'default'],
                               'text-foreground',
                               ALIGN[meta?.align ?? 'start'],
                               meta?.className,

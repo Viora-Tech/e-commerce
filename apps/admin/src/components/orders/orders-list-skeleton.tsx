@@ -14,8 +14,8 @@ type OrdersListSkeletonProps = {
   perPage?: number
 }
 
-/* The header's two buttons: More actions and Add order. No stat strip (owner, 28 Nov). */
-const HEADER_ACTIONS = 2
+/* The header's three buttons: More actions, Export and Create order. No stat strip (owner, 28 Nov). */
+const HEADER_ACTIONS = 3
 
 function noop() {}
 
@@ -39,6 +39,7 @@ export default function OrdersListSkeleton({ perPage = 25 }: OrdersListSkeletonP
       getId={(o) => o.id}
       href={() => ''}
       rowActions={() => null}
+      density="compact"
       loading
       defaultSort={ORDER_DEFAULT_SORT}
       columnsStorageKey={ORDER_COLUMNS_KEY}

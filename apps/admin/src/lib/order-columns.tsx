@@ -1,7 +1,6 @@
 import type { OverviewChannel } from '@commerce/api'
 import Link from 'next/link'
 import type { MouseEvent } from 'react'
-import CustomerAvatar from '@/components/customers/customer-avatar'
 import StatusChip from '@/components/layout/status-chip'
 import OrderLinesPopover from '@/components/orders/order-lines-popover'
 import { orderStage } from '@/components/orders/order-stage'
@@ -13,6 +12,7 @@ import { ordersContent } from '@/data/orders'
 import { useCopy } from '@/hooks/use-copy'
 import type { api } from '@/lib/api-client'
 import type { Formatters } from '@/lib/format'
+import { courierName } from '@/lib/order-list-filters'
 import { shownPaymentStatus } from '@/lib/order-next-move'
 import { phoneForDisplay } from '@/lib/phone-display'
 import { routes } from '@/lib/routes'
@@ -30,8 +30,8 @@ function webUrl(url: string | null): string | null {
   return url && /^https?:\/\//i.test(url) ? url : null
 }
 
-/* Figma "Table / Cell · Avatar": a 24px muted initials disc, the customer's name 14/20 medium
-   and their email 12/16 muted beneath (owner: a Customer column of its own). */
+/* One line for the compact rows (owner, 29 Nov 2026): the name, or the email when there is
+   none; the email shows on hover. */
 function CustomerCell({ item }: { item: Item }) {
   // Hooks
   const copy = useCopy(ordersContent)
@@ -39,20 +39,18 @@ function CustomerCell({ item }: { item: Item }) {
   // Render logic
   const who = item.customerName ?? item.email ?? copy.guest
   return (
-    <span className="flex items-center gap-3 text-left">
-      <CustomerAvatar
-        name={item.customerName}
-        email={item.email}
-        className="size-6 bg-muted font-medium text-foreground"
-      />
-      <span className="min-w-0">
-        <span className="line-clamp-1 text-body font-medium text-ink-strong">{who}</span>
-        {item.customerName && item.email ? (
-          <span className="line-clamp-1 text-period text-muted-foreground">{item.email}</span>
-        ) : null}
-      </span>
+    <span title={item.email ?? undefined} className="block truncate text-left text-body">
+      {who}
     </span>
   )
+}
+
+/* The Delivery column's method: the booked courier, else local delivery or pickup, else the
+   checkout's shipping rate, else "Shipping" (Shopify's Delivery method). */
+function deliveryMethod(o: Item, copy: typeof ordersContent): string {
+  if (o.deliveryProvider) return courierName(o.deliveryProvider)
+  if (o.localDelivery) return copy.deliveryMethod[o.localDelivery]
+  return o.shippingRateName ?? copy.deliveryMethod.shipping
 }
 
 /* Figma "Table / Cell · Thumb": a 32px radius-6 muted thumb on a border, the first line title
@@ -64,23 +62,22 @@ function ProductCell({ item }: { item: Item }) {
   // Render logic
   const extra = item.lineCount - 1
   return (
-    <span className="flex items-center gap-3 text-left">
+    <span className="flex items-center gap-2 text-left">
       {/* No picture, or one that fails to load, shows the image icon (Figma Thumb cell). */}
-      <ProductThumb url={item.firstLineImage} className="rounded-[0.375rem]" />
-      <span className="min-w-0">
-        <span className="line-clamp-1 text-caption font-normal text-foreground">
-          {item.firstLineTitle ?? copy.guest}
-        </span>
-        {extra > 0 ? (
-          <span className="block">
-            <OrderLinesPopover
-              orderId={item.id}
-              lineCount={item.lineCount}
-              label={copy.moreLines(extra)}
-            />
-          </span>
-        ) : null}
+      <ProductThumb url={item.firstLineImage} className="size-7 rounded-[0.375rem]" />
+      {/* One line for the compact rows: the first title, then "+n more" beside it. */}
+      <span className="min-w-0 truncate text-caption font-normal text-foreground">
+        {item.firstLineTitle ?? copy.guest}
       </span>
+      {extra > 0 ? (
+        <span className="shrink-0">
+          <OrderLinesPopover
+            orderId={item.id}
+            lineCount={item.lineCount}
+            label={copy.moreLines(extra)}
+          />
+        </span>
+      ) : null}
     </span>
   )
 }
@@ -102,16 +99,12 @@ export function orderColumns(
       minWidth: 6,
       render: (o) => (
         <span className="inline-flex items-center gap-1.5">
-          {/* Cancelled reads as gone at a glance, like Shopify's struck-through rows (audit #6). */}
+          {/* Cancelled rows are struck through by the table (`rowStruck`), like Shopify's. */}
           {/* A real link (#1008): middle-click and Ctrl-click open the order in a new tab. */}
           <Link
             href={routes.orders.detail(o.id)}
             onClick={stopRowClick}
-            className={
-              o.status === 'cancelled'
-                ? 'rounded-sm text-body font-medium text-muted-foreground line-through tabular-nums hover:underline'
-                : 'rounded-sm text-body font-medium text-ink-strong tabular-nums hover:underline'
-            }
+            className="rounded-sm text-body font-medium text-ink-strong tabular-nums hover:underline"
           >
             #{o.number}
           </Link>
@@ -161,17 +154,7 @@ export function orderColumns(
       sortRank: 2,
       align: 'end',
       minWidth: 6,
-      render: (o) => (
-        <span
-          className={
-            o.status === 'cancelled'
-              ? 'font-medium text-muted-foreground line-through tabular-nums'
-              : 'font-medium tabular-nums'
-          }
-        >
-          {fmt.money(o.totalPaise)}
-        </span>
-      ),
+      render: (o) => <span className="font-medium tabular-nums">{fmt.money(o.totalPaise)}</span>,
     },
     {
       id: 'payment',
@@ -208,7 +191,11 @@ export function orderColumns(
           // Authorised: the money is held and taken on shipping; Payment shows "Authorised".
           (o.paymentStatus === 'paid' || o.paymentStatus === 'authorized')
         )
-          return <StatusChip tone="info">{copy.toShip}</StatusChip>
+          return (
+            <StatusChip tone="info" ring>
+              {copy.toShip}
+            </StatusChip>
+          )
         const stage = orderStage(o)
         // Shopify's Delivery status words for a packed order: label made, then with the courier.
         const label =
@@ -263,32 +250,28 @@ export function orderColumns(
     {
       id: 'delivery',
       title: copy.columns.delivery,
-      sortValue: (o) => o.deliveryStatus ?? '',
+      sortValue: (o) => deliveryMethod(o, copy).toLowerCase(),
       minWidth: 7,
-      render: (o) =>
-        o.deliveryStatus ? (
-          webUrl(o.trackingUrl) ? (
-            // The courier's tracking page, in a new tab (#1008); middle-click works too.
-            <a
-              href={webUrl(o.trackingUrl) ?? undefined}
-              target="_blank"
-              rel="noopener noreferrer"
-              title={copy.trackDelivery}
-              aria-label={copy.trackDelivery}
-              onClick={stopRowClick}
-              className="inline-flex rounded-full hover:opacity-80"
-            >
-              <StatusLabel kind="shipment" value={o.deliveryStatus} variant="soft" />
-            </a>
-          ) : (
-            <StatusLabel kind="shipment" value={o.deliveryStatus} variant="soft" />
-          )
+      // The method, not the status (that is the Status column's): Delhivery, Pickup, Standard.
+      render: (o) => {
+        const method = deliveryMethod(o, copy)
+        const tracking = webUrl(o.trackingUrl)
+        return tracking ? (
+          // The courier's tracking page, in a new tab (#1008); middle-click works too.
+          <a
+            href={tracking}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={copy.trackDelivery}
+            onClick={stopRowClick}
+            className="block truncate text-caption text-foreground underline-offset-2 hover:underline"
+          >
+            {method}
+          </a>
         ) : (
-          // Fulfilled by hand (no courier booking) is not "not shipped": it went, untracked.
-          <span className="text-muted-foreground">
-            {o.fulfillmentStatus === 'unfulfilled' ? copy.noDelivery : copy.noTracking}
-          </span>
-        ),
+          <span className="block truncate text-caption text-foreground">{method}</span>
+        )
+      },
     },
     {
       id: 'phone',

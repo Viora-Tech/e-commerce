@@ -1,6 +1,12 @@
 import { cn } from '@commerce/ui/lib/utils'
 import type { ReactNode } from 'react'
-import { CHIP_DOT, CHIP_OUTLINE, CHIP_SOFT, type ChipTone } from '@/components/status/tone'
+import {
+  CHIP_DOT,
+  CHIP_OUTLINE,
+  CHIP_SOFT,
+  CHIP_TEXT,
+  type ChipTone,
+} from '@/components/status/tone'
 
 type StatusChipProps = {
   /**
@@ -16,6 +22,8 @@ type StatusChipProps = {
    * a tag name, a keyword) turn it off; ignored by `variant="dot"`.
    */
   dot?: boolean
+  /** A hollow ring instead of the filled dot: a state still to do (Unpaid, To ship). */
+  ring?: boolean
   children: ReactNode
   className?: string
 }
@@ -25,6 +33,7 @@ export default function StatusChip({
   tone = 'neutral',
   variant = 'soft',
   dot: showDot = true,
+  ring = false,
   children,
   className,
 }: StatusChipProps) {
@@ -33,8 +42,10 @@ export default function StatusChip({
     <span
       aria-hidden="true"
       className={cn(
-        'size-1.5 shrink-0 rounded-full',
-        variant === 'dot' ? CHIP_DOT[tone] : 'bg-current',
+        'shrink-0 rounded-full',
+        ring
+          ? ['size-2 border-[0.09rem] border-current', variant === 'dot' && CHIP_TEXT[tone]]
+          : ['size-1.5', variant === 'dot' ? CHIP_DOT[tone] : 'bg-current'],
       )}
     />
   )

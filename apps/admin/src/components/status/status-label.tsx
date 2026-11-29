@@ -42,14 +42,19 @@ export default function StatusLabel<K extends StatusKind>({
 
   if (variant === 'soft') {
     return (
-      <StatusChip tone={toneFor(entry.tone)} className={className}>
+      <StatusChip tone={toneFor(entry.tone)} ring={entry.incomplete} className={className}>
         {text}
       </StatusChip>
     )
   }
 
   return variant === 'dot' ? (
-    <StatusChip tone={toneFor(entry.tone)} variant="dot" className={cn(SIZE[size], className)}>
+    <StatusChip
+      tone={toneFor(entry.tone)}
+      variant="dot"
+      ring={entry.incomplete}
+      className={cn(SIZE[size], className)}
+    >
       {text}
     </StatusChip>
   ) : (

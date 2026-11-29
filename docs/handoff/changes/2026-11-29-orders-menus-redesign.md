@@ -1,0 +1,59 @@
+# Orders: one shared actions menu, order page cleanup, compact orders list
+
+Branch `feat/orders-menus-redesign` (from `origin/dev`). No migration. Owner approved 29 Nov 2026.
+
+## What changed
+
+- **One order actions menu.** `apps/admin/src/lib/order-action-menu.ts` holds every order action
+  (`ORDER_ACTIONS`: id, group, icon, danger) in a fixed group order: Open, Ship, Payment,
+  Organise, then installed apps under "Apps", then Cancel order last in red. `orderActionItems()`
+  builds a menu from the actions that apply; the others are left out, never moved. Words live in
+  `data/order-actions-menu.ts` (Hindi in `data/hi/order-actions-menu.ts`), with plural forms for
+  the bulk menus and short ones under "Mark as".
+  - Row ⋯ (`components/orders/order-row-menu.tsx`): now builds Open order / new tab / same
+    customer itself (the `items` prop is gone from `orders-page.tsx`).
+  - Order page More actions (`components/orders/order-actions.tsx`): Print packing slip moved
+    in from its own header button.
+  - Bulk Mark as and More actions (`components/orders/orders-bulk-actions.tsx`).
+  - Placed by judgement: Copy order number in Open; Mark as delivered, Mark as unfulfilled, Mark
+    as not delivered and Cancel shipment (icon PackageX, no longer red) in Ship; Mark as paid,
+    Ask to pay online and Request balance in Payment; Restore order in Organise.
+- **Order page** (Next step banner unchanged):
+  - Header (`order-header.tsx`): title `#n` without the bag tile or the "via" chip; the line
+    under it is "28 November 2026 at 11:47 pm from Online store" (the AI or social channel when
+    there is one). The payment method is in the Payment card's details.
+  - Payment card (`payment-card.tsx`): the title is the payment status; no Edit order (the
+    header has Edit); Collect payment is the filled primary; one rule, between Total and Paid
+    (`TotalsList` line `rule: false` drops a bold line's rule).
+  - Side column (`order-side-column.tsx`): one panel of flat sections (`data-layout="sections"`)
+    in one order: Notes, Customer, Shipping address, Tags, Where it came from, Invoices, Courier
+    apps, Delivery option, Profit, apps.
+  - Customer (`customer-card.tsx`): the big Copy all for courier button and hint are gone; the
+    address is its own section whose small copy icon copies name, phone and address in courier
+    order. Call / WhatsApp are 2rem icon buttons on the phone line (`ContactActions
+    layout="icons"`).
+  - Timeline: `Timeline dense` draws one line per event with the clock time on the right and any
+    detail behind a chevron; the note composer is one growing line with Add note beside it.
+- **Orders list**:
+  - `ResourceTable density="compact"` (2.5rem one-line rows), `rowMutedStyle="text"` (done rows
+    grey their text only, badges keep colour) and `rowStruck` (cancelled rows struck through).
+  - Unfinished states (unpaid, authorised, partly paid, unfulfilled, partly fulfilled, To ship)
+    draw a hollow ring instead of the dot (`StatusEntry.incomplete`, `StatusChip ring`).
+  - Delivery column shows the method: the booked courier, else Local delivery / Pickup, else the
+    checkout's shipping rate name, else Shipping. The list API adds `deliveryProvider`,
+    `localDelivery` and `shippingRateName` (`order-list-page.service.ts`).
+  - Header: compact 1.25rem title (`PageHeader titleSize="compact"`), Export as its own outline
+    button, "Add order" renamed "Create order" (filled primary).
+
+## Tests
+
+- Admin and api typecheck pass. No test suites run on the branch (they run on dev). Tests that
+  may need a look there: `order-totals.test.ts` (Total no longer carries a rule),
+  `list-page-skeleton.test.tsx` (orders rows are now `h-10`).
+
+## Left to do / for the owner to check
+
+- On localhost: the three menus side by side, an order with a channel, a COD unpaid order
+  (Collect payment), a cancelled and a delivered row in the list, the side column in dark mode.
+- Skipped on purpose: the metrics strip with sparklines; other gap-report items the owner did not
+  list (sticky header, prev/next arrows moved, Notes editing, Conversion & risk merge).
