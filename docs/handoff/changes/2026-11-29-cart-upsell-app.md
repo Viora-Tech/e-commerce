@@ -124,3 +124,15 @@ storefront, admin; admin i18n test; storefront routing test.
   a bundle, a gift tier and the upsell discount are all "product" discounts, so only the biggest
   of them applies to one cart (the engine's one-per-class rule).
 - `db:migrate` not run. A gift tier, an add-on and a bundle need their product before Publish.
+
+## Fix: app detail page layout (every app)
+
+- Root cause: `DataCard` is `h-full` and the listing grid stretched its rows, so "What it does"
+  grew to the right column's height, and the stacked cards on the right were each forced to the
+  column height then shrunk; `Card` is `overflow-hidden`, so the access list was cut off. The
+  access rows were a 3-column grid that squeezed the reason into a narrow middle column.
+- Now: grid `items-start`, cards `h-auto`; "What it does" shows the description plus the
+  manifest's `highlights`, then a "Works with" card (catalogue `worksWith`, read on the server
+  page); access rows are name + level chip on one line, the reason below at full width (also in
+  the install step and permissions sheet). Checked Chatwoot and Shopify importer (8 scopes) on
+  localhost.

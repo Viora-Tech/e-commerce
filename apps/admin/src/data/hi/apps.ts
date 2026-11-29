@@ -55,6 +55,7 @@ export default [
       typeBuiltin: `${siteConfig.brand.name} ऐप`,
       typeConnection: 'किसी दूसरी सेवा से कनेक्शन',
       builtOn: 'इन पर बना',
+      worksWith: 'इनके साथ चलता है',
     },
     permissions: {
       title: (name: string) => `${name} इंस्टॉल करें?`,
