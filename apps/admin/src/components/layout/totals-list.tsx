@@ -9,9 +9,9 @@ export type TotalsLine = {
   detail?: ReactNode
   /** Grey line: a part of a figure above it, or a note. */
   quiet?: boolean
-  /** The bold line (total, balance); a rule is drawn above it. */
+  /** The bold line (total, balance); a rule is drawn above it unless `rule` is false. */
   strong?: boolean
-  /** A rule above a line that is not bold: the start of a new group (what was paid). */
+  /** A rule above the line: the start of a new group (what was paid); false drops a bold line's. */
   rule?: boolean
   /** Red figure: a loss or an amount owed back. */
   negative?: boolean
@@ -39,7 +39,7 @@ export default function TotalsList({ lines, columns = false, className }: Totals
             columns
               ? 'grid grid-cols-[minmax(0,auto)_minmax(0,1fr)_auto] items-center gap-3'
               : 'flex items-center justify-between gap-3',
-            (line.strong || line.rule) && 'border-hairline border-t pt-2',
+            (line.rule ?? line.strong) && 'border-hairline border-t pt-2',
             line.strong && 'font-semibold text-ink-strong',
           )}
         >

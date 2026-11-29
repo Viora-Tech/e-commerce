@@ -1,4 +1,5 @@
 import { cn } from '@commerce/ui/lib/utils'
+import { ChevronDown } from '@commerce/ui/icons'
 import type { ComponentType, ReactNode } from 'react'
 import RelativeTime from './relative-time'
 
@@ -27,6 +28,8 @@ type TimelineProps = {
    * compact: a small dot, the label and its time on one line.
    */
   variant?: 'rail' | 'steps' | 'compact'
+  /** Rail only: one line per event, time on the right, the detail folded behind a chevron. */
+  dense?: boolean
   items?: TimelineItem[]
   /** Items grouped under sticky day labels ("Today", "Yesterday"). */
   groups?: TimelineGroup[]
@@ -81,6 +84,62 @@ function RailEntry({ item }: EntryProps) {
   )
 }
 
+/* One line per event (Shopify's order timeline): the title in regular weight, the time on the
+   right, and any detail behind a chevron. */
+function DenseRailEntry({ item }: EntryProps) {
+  const Icon = item.icon
+  const marker = (
+    <span
+      className={cn(
+        'absolute -left-[1.9rem] top-0.5 flex size-5 items-center justify-center rounded-full border border-border bg-card',
+        MARKER_TONE[item.tone ?? 'neutral'],
+      )}
+      aria-hidden="true"
+    >
+      {Icon ? <Icon className="size-3" /> : <span className="size-1.5 rounded-full bg-current" />}
+    </span>
+  )
+  const time = (
+    <When
+      item={item}
+      className="ml-auto shrink-0 text-caption font-normal text-muted-foreground tabular-nums"
+    />
+  )
+  const title = (
+    <span
+      className={cn('min-w-0 text-body', item.preserveLines ? 'whitespace-pre-wrap' : 'truncate')}
+    >
+      {item.title}
+    </span>
+  )
+  if (!item.detail) {
+    return (
+      <li className="relative flex items-start gap-3">
+        {marker}
+        {title}
+        {time}
+      </li>
+    )
+  }
+  return (
+    <li className="relative">
+      {marker}
+      <details className="group/entry">
+        <summary className="flex cursor-pointer list-none items-start gap-1 [&::-webkit-details-marker]:hidden">
+          {title}
+          <ChevronDown
+            className="mt-1 size-3.5 shrink-0 text-muted-foreground transition-transform group-open/entry:rotate-180"
+            aria-hidden="true"
+          />
+          <span className="flex-1" />
+          {time}
+        </summary>
+        <p className="mt-1 text-caption text-muted-foreground">{item.detail}</p>
+      </details>
+    </li>
+  )
+}
+
 function StepEntry({ item }: EntryProps) {
   const tone = item.tone ?? 'neutral'
   return (
@@ -117,11 +176,17 @@ function CompactEntry({ item }: EntryProps) {
   )
 }
 
-function Rail({ items }: { items: TimelineItem[] }) {
+function Rail({ items, dense }: { items: TimelineItem[]; dense: boolean }) {
+  const Entry = dense ? DenseRailEntry : RailEntry
   return (
-    <ol className="relative ml-3 flex flex-col gap-4 border-l border-border pl-6">
+    <ol
+      className={cn(
+        'relative ml-3 flex flex-col border-l border-border pl-6',
+        dense ? 'gap-3' : 'gap-4',
+      )}
+    >
       {items.map((item) => (
-        <RailEntry key={item.id} item={item} />
+        <Entry key={item.id} item={item} />
       ))}
     </ol>
   )
@@ -134,11 +199,13 @@ const COMPACT_LIST =
 function Entries({
   variant,
   items,
+  dense = false,
 }: {
   variant: 'rail' | 'steps' | 'compact'
   items: TimelineItem[]
+  dense?: boolean
 }) {
-  if (variant === 'rail') return <Rail items={items} />
+  if (variant === 'rail') return <Rail items={items} dense={dense} />
   const Entry = variant === 'steps' ? StepEntry : CompactEntry
   return (
     <ol className={variant === 'compact' ? COMPACT_LIST : 'flex flex-col gap-3'}>
@@ -152,6 +219,7 @@ function Entries({
 /** The one timeline: order history, activity feeds and step-by-step progress. */
 export default function Timeline({
   variant = 'rail',
+  dense = false,
   items = [],
   groups,
   className,
@@ -166,7 +234,7 @@ export default function Timeline({
               {g.label}
             </p>
             <div className="mt-2">
-              <Entries variant={variant} items={g.items} />
+              <Entries variant={variant} items={g.items} dense={dense} />
             </div>
           </section>
         ))}
@@ -176,7 +244,7 @@ export default function Timeline({
 
   return (
     <div className={className}>
-      <Entries variant={variant} items={items} />
+      <Entries variant={variant} items={items} dense={dense} />
     </div>
   )
 }

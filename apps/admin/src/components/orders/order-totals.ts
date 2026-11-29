@@ -111,7 +111,13 @@ export function totalRows(
   }
 
   rows.push(...taxRows(order, copy, fmt))
-  rows.push({ label: copy.items.total, value: fmt.money(order.totalPaise), strong: true })
+  // One rule on the card, between the bill and what was paid (owner, 29 Nov 2026).
+  rows.push({
+    label: copy.items.total,
+    value: fmt.money(order.totalPaise),
+    strong: true,
+    rule: false,
+  })
 
   const balance = order.balance
   rows.push({
@@ -131,6 +137,7 @@ export function totalRows(
       label: balance.balancePaise > 0 ? copy.items.balanceOwed : copy.items.balance,
       value: fmt.money(Math.abs(balance.balancePaise)),
       strong: true,
+      rule: false,
     })
   }
 

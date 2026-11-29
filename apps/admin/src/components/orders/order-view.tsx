@@ -382,7 +382,6 @@ export default function OrderView({ order, appCards = [], appActions = [], back 
           <PaymentCard
             order={order}
             payment={pay}
-            editHref={canEdit ? routes.orders.edit(order.id) : undefined}
             onRefund={canRefund ? setRefunding : undefined}
             onCapture={canCapture ? (p: OrderPayment) => undo.capture(p.id) : undefined}
             onCollect={canCollect ? () => setCollecting(true) : undefined}

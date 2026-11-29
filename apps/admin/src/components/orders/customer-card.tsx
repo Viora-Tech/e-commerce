@@ -1,11 +1,10 @@
 'use client'
 
-import { ArrowLeftRight, Copy, Pencil } from '@commerce/ui/icons'
+import { ArrowLeftRight, Pencil } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import CustomerAvatar from '@/components/customers/customer-avatar'
 import CopyButton from '@/components/fields/copy-button'
 import ActionMenu from '@/components/layout/action-menu'
@@ -27,9 +26,9 @@ type CustomerCardProps = {
 }
 
 /**
- * Who ordered and where it goes, one field per line with its own copy button,
- * in the order courier apps ask for them. "Copy all" puts the same fields on
- * the clipboard one per line: name, phone, address, city, state, PIN code.
+ * Who ordered, then where it goes as its own section. The address's copy button puts the
+ * fields on the clipboard one per line, as courier apps ask: name, phone, address, city,
+ * state, PIN code.
  */
 type PostalAddress = {
   line1: string
@@ -71,10 +70,15 @@ function ContactLine({ value, href, what }: ContactLineProps) {
   )
 }
 
-type AddressBlockProps = { lines: string[]; what: string }
+type AddressBlockProps = {
+  lines: string[]
+  what: string
+  /** What the copy button copies; the lines by default. */
+  value?: string | undefined
+}
 
-/** A postal address as lines, with one copy button for all of it. */
-function AddressBlock({ lines, what }: AddressBlockProps) {
+/** A postal address as lines, with one small copy button for all of it. */
+function AddressBlock({ lines, what, value }: AddressBlockProps) {
   return (
     <div className="flex items-start justify-between gap-2">
       <p className="min-w-0 break-words">
@@ -84,7 +88,7 @@ function AddressBlock({ lines, what }: AddressBlockProps) {
           </span>
         ))}
       </p>
-      <CopyButton value={lines.join('\n')} what={what} visible />
+      <CopyButton value={value ?? lines.join('\n')} what={what} visible />
     </div>
   )
 }
@@ -97,16 +101,6 @@ export default function CustomerCard({ order }: CustomerCardProps) {
   const [editing, setEditing] = useState(false)
   const [changing, setChanging] = useState(false)
 
-  // Event handlers
-  const handleCopyAll = async () => {
-    try {
-      await navigator.clipboard.writeText(allText)
-      toast.success(c.copied(c.allDetails))
-    } catch {
-      toast.error(c.copy(c.allDetails.toLowerCase()))
-    }
-  }
-
   // Render logic
   const c = copy.customer
   const a = order.shippingAddress
@@ -118,7 +112,8 @@ export default function CustomerCard({ order }: CustomerCardProps) {
   const billingLines = bill
     ? [bill.name, ...linesOf(bill), bill.phone].filter((l): l is string => Boolean(l?.trim()))
     : []
-  // Courier-app order: name, phone, address, city, state, PIN code.
+  // The address's copy button takes it in courier-app order: name, phone, address, city, state,
+  // PIN code (the big "Copy all for courier" button is gone, owner 29 Nov 2026).
   const allText = [
     name,
     phone,
@@ -134,133 +129,136 @@ export default function CustomerCard({ order }: CustomerCardProps) {
   const profileHref = order.customer ? `/customers/${order.customer.id}` : null
 
   return (
-    <DataCard
-      title={c.heading}
-      // An imported order's contact and addresses can be corrected too; its lines and money
-      // stay read-only (the Imported banner says so).
-      action={
-        <div className="flex items-center gap-1">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            title={c.editHint}
-            onClick={() => setEditing(true)}
-          >
-            <Pencil />
-            {c.edit}
-          </Button>
-          <ActionMenu
-            label={moveCopy.changeHint}
-            items={[
-              { label: moveCopy.change, icon: ArrowLeftRight, onSelect: () => setChanging(true) },
-            ]}
-          />
-        </div>
-      }
-    >
-      {/* Figma "Orders / Order detail" › Customer: who, then email and phone, the addresses
-          under small headings, Copy all for courier, and Call / WhatsApp at the bottom. The
-          customer's note is the Notes card's. */}
-      <div className="flex flex-col gap-4 text-body">
-        <div className="flex items-center gap-2.5">
-          <CustomerAvatar
-            name={name || null}
-            email={order.email}
-            className="size-8 bg-muted font-medium text-foreground"
-          />
-          <div className="flex min-w-0 flex-col">
-            {profileHref ? (
-              <Link
-                href={profileHref}
-                className="truncate font-medium text-ink-strong hover:underline"
-              >
-                {name || order.email}
-              </Link>
-            ) : (
-              <span className="truncate font-medium text-ink-strong">{name || order.email}</span>
-            )}
-            {order.customer ? (
-              order.customerOrderNumber > 0 && order.email ? (
-                <Link
-                  href={`${routes.orders.list()}?query=${encodeURIComponent(order.email)}`}
-                  className="w-fit text-xs text-muted-foreground hover:text-foreground hover:underline"
-                >
-                  {c.orderCount(order.customerOrderNumber)}
-                </Link>
-              ) : null
-            ) : (
-              <span className="text-xs text-muted-foreground">{c.guest}</span>
-            )}
+    <>
+      <DataCard
+        title={c.heading}
+        // An imported order's contact and addresses can be corrected too; its lines and money
+        // stay read-only (the Imported banner says so).
+        action={
+          <div className="flex items-center gap-1">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              title={c.editHint}
+              onClick={() => setEditing(true)}
+            >
+              <Pencil />
+              {c.edit}
+            </Button>
+            <ActionMenu
+              label={moveCopy.changeHint}
+              items={[
+                { label: moveCopy.change, icon: ArrowLeftRight, onSelect: () => setChanging(true) },
+              ]}
+            />
           </div>
+        }
+      >
+        {/* Shopify layout (owner, 29 Nov 2026): who, then email and phone with Call / WhatsApp
+          as icon buttons on the phone line, and the business buyer. The addresses are their
+          own section below; the customer's note is the Notes card's. */}
+        <div className="flex flex-col gap-4 text-body">
+          <div className="flex items-center gap-2.5">
+            <CustomerAvatar
+              name={name || null}
+              email={order.email}
+              className="size-8 bg-muted font-medium text-foreground"
+            />
+            <div className="flex min-w-0 flex-col">
+              {profileHref ? (
+                <Link
+                  href={profileHref}
+                  className="truncate font-medium text-ink-strong hover:underline"
+                >
+                  {name || order.email}
+                </Link>
+              ) : (
+                <span className="truncate font-medium text-ink-strong">{name || order.email}</span>
+              )}
+              {order.customer ? (
+                order.customerOrderNumber > 0 && order.email ? (
+                  <Link
+                    href={`${routes.orders.list()}?query=${encodeURIComponent(order.email)}`}
+                    className="w-fit text-xs text-muted-foreground hover:text-foreground hover:underline"
+                  >
+                    {c.orderCount(order.customerOrderNumber)}
+                  </Link>
+                ) : null
+              ) : (
+                <span className="text-xs text-muted-foreground">{c.guest}</span>
+              )}
+            </div>
+          </div>
+
+          {/* The name is the line above; email and phone are plain lines, copied on hover. */}
+          {order.email || phone ? (
+            <LabeledGroup label={c.contact}>
+              {order.email ? (
+                <ContactLine value={order.email} href={`mailto:${order.email}`} what={c.email} />
+              ) : null}
+              {phone ? (
+                <div className="flex items-center justify-between gap-2">
+                  <ContactLine
+                    value={phoneForDisplay(phone)}
+                    href={`tel:${phone}`}
+                    what={c.phone}
+                  />
+                  <ContactActions
+                    phone={phone}
+                    layout="icons"
+                    chat={{
+                      target: { kind: 'order', id: order.id },
+                      onOpened: () => router.refresh(),
+                    }}
+                  />
+                </div>
+              ) : null}
+            </LabeledGroup>
+          ) : null}
+
+          {order.buyerGstin ? (
+            <LabeledGroup label={c.business}>
+              {order.buyerBusinessName ? <p>{order.buyerBusinessName}</p> : null}
+              <div className="flex items-center gap-1">
+                <span className="font-mono">{order.buyerGstin}</span>
+                <CopyButton value={order.buyerGstin} what={c.gstin} visible />
+              </div>
+            </LabeledGroup>
+          ) : null}
         </div>
 
-        {/* The name is the line above; email and phone are plain lines, copied on hover. */}
-        {order.email || phone ? (
-          <LabeledGroup label={c.contact}>
-            {order.email ? (
-              <ContactLine value={order.email} href={`mailto:${order.email}`} what={c.email} />
-            ) : null}
-            {phone ? (
-              <ContactLine value={phoneForDisplay(phone)} href={`tel:${phone}`} what={c.phone} />
-            ) : null}
-          </LabeledGroup>
+        {editing ? (
+          <EditOrderContactDialog
+            order={order}
+            open
+            onClose={() => setEditing(false)}
+            onSaved={() => router.refresh()}
+          />
         ) : null}
-        <LabeledGroup label={c.address}>
+        <ChangeCustomerDialog
+          order={order}
+          open={changing}
+          onClose={() => setChanging(false)}
+          onChanged={() => router.refresh()}
+        />
+      </DataCard>
+      <DataCard title={c.address}>
+        <div className="flex flex-col gap-4 text-body">
           {a ? (
-            <AddressBlock lines={linesOf(a)} what={c.address} />
+            <AddressBlock lines={linesOf(a)} what={c.allDetails} value={allText} />
           ) : (
             <p className="text-muted-foreground">{c.noAddress}</p>
           )}
-        </LabeledGroup>
-        {bill ? (
-          <LabeledGroup label={c.billingAddress}>
-            <AddressBlock lines={billingLines} what={c.billingAddress} />
-          </LabeledGroup>
-        ) : a ? (
-          <p className="text-xs text-muted-foreground">{c.billingSame}</p>
-        ) : null}
-
-        {order.buyerGstin ? (
-          <LabeledGroup label={c.business}>
-            {order.buyerBusinessName ? <p>{order.buyerBusinessName}</p> : null}
-            <div className="flex items-center gap-1">
-              <span className="font-mono">{order.buyerGstin}</span>
-              <CopyButton value={order.buyerGstin} what={c.gstin} visible />
-            </div>
-          </LabeledGroup>
-        ) : null}
-
-        {allText ? (
-          <div className="flex flex-col gap-1.5">
-            <Button type="button" variant="outline" className="w-full" onClick={handleCopyAll}>
-              <Copy />
-              {c.copyAllCourier}
-            </Button>
-            <p className="text-xs text-muted-foreground">{c.copyAllHint}</p>
-          </div>
-        ) : null}
-        <ContactActions
-          phone={phone}
-          layout="grid"
-          chat={{ target: { kind: 'order', id: order.id }, onOpened: () => router.refresh() }}
-        />
-      </div>
-
-      {editing ? (
-        <EditOrderContactDialog
-          order={order}
-          open
-          onClose={() => setEditing(false)}
-          onSaved={() => router.refresh()}
-        />
-      ) : null}
-      <ChangeCustomerDialog
-        order={order}
-        open={changing}
-        onClose={() => setChanging(false)}
-        onChanged={() => router.refresh()}
-      />
-    </DataCard>
+          {bill ? (
+            <LabeledGroup label={c.billingAddress}>
+              <AddressBlock lines={billingLines} what={c.billingAddress} />
+            </LabeledGroup>
+          ) : a ? (
+            <p className="text-caption text-muted-foreground">{c.billingSame}</p>
+          ) : null}
+        </div>
+      </DataCard>
+    </>
   )
 }

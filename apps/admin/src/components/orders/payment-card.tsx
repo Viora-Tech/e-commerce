@@ -1,16 +1,14 @@
 import { paymentOverdue } from '@commerce/core/payment-terms'
-import { CircleCheck, CreditCard, Pencil } from '@commerce/ui/icons'
+import { CircleCheck, CreditCard } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
 import DataCard from '@/components/layout/data-card'
 import StatusChip from '@/components/layout/status-chip'
-import StatusLabel from '@/components/status/status-label'
 import { toneFor } from '@/components/status/tone'
 import { orderDetailContent } from '@/data/order-detail'
-import { orderEditContent } from '@/data/order-edit'
 import { type StatusValue, statusEntry } from '@/data/status'
-import { useCopy, useFormat } from '@/hooks/use-copy'
+import { useCopy, useFormat, useLocale } from '@/hooks/use-copy'
 import { shownAttemptStatus } from '@/lib/order-next-move'
+import { localizeStatusLabel } from '@/lib/status-labels'
 import type { OrderDetail, OrderPayment } from './order-detail-types'
 import PaymentDetails from './payment-details'
 import PaymentTotals from './payment-totals'
@@ -22,8 +20,6 @@ type PaymentCardProps = {
   order: OrderDetail
   /** The order's payment pill, beside the title. */
   payment: StatusValue<'payment'>
-  /** Where "Edit order" goes (change items, prices, shipping, discount); undefined hides it. */
-  editHref?: string | undefined
   /** Present when at least one payment can still be refunded. */
   onRefund?: ((payment: OrderPayment) => void) | undefined
   /** Present when the member may capture an authorised (manual-capture) payment (#150). */
@@ -45,7 +41,6 @@ type PaymentCardProps = {
 export default function PaymentCard({
   order,
   payment,
-  editHref,
   onRefund,
   onCapture,
   onCollect,
@@ -55,7 +50,7 @@ export default function PaymentCard({
 }: PaymentCardProps) {
   // Hooks
   const copy = useCopy(orderDetailContent)
-  const editCopy = useCopy(orderEditContent)
+  const locale = useLocale()
   const fmt = useFormat()
 
   // Render logic
@@ -71,31 +66,18 @@ export default function PaymentCard({
     <DataCard
       title={
         <StatusCardTitle icon={<CreditCard />} tone={tone}>
-          {copy.payment.heading}
-          {shownPill ? <StatusLabel kind="payment" value={shownPill} variant="soft" /> : null}
+          {/* The title is the status itself ("Paid", "Payment pending"), as on Shopify. */}
+          {shownPill
+            ? localizeStatusLabel(statusEntry('payment', shownPill).label, locale)
+            : copy.payment.heading}
         </StatusCardTitle>
       }
       action={
-        onCollect || editHref ? (
-          <>
-            {onCollect ? (
-              <Button variant="outline" size="sm" onClick={onCollect}>
-                <CircleCheck aria-hidden="true" />
-                {copy.actions.collect}
-              </Button>
-            ) : null}
-            {editHref ? (
-              <Button
-                variant="outline"
-                size="sm"
-                nativeButton={false}
-                render={<Link href={editHref} />}
-              >
-                <Pencil aria-hidden="true" />
-                {editCopy.action}
-              </Button>
-            ) : null}
-          </>
+        onCollect ? (
+          <Button size="sm" onClick={onCollect}>
+            <CircleCheck aria-hidden="true" />
+            {copy.actions.collect}
+          </Button>
         ) : undefined
       }
     >

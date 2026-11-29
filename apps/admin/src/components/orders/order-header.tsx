@@ -1,6 +1,5 @@
 'use client'
 
-import { ShoppingBag } from '@commerce/ui/icons'
 import type { ReactNode } from 'react'
 import PageHeader from '@/components/layout/page-header'
 import StatusChip from '@/components/layout/status-chip'
@@ -8,19 +7,13 @@ import StatusLabel from '@/components/status/status-label'
 import { orderDetailContent } from '@/data/order-detail'
 import { orderHoldContent } from '@/data/order-hold'
 import { ordersContent } from '@/data/orders'
-import { salesChannelsContent } from '@/data/sales-channels'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import { useLoad } from '@/hooks/use-load'
 import { api } from '@/lib/api-client'
 import { orderChannel } from '@/lib/order-channel'
 import { shownPaymentStatus } from '@/lib/order-next-move'
 import { routes } from '@/lib/routes'
-import {
-  importedGatewayLabel,
-  methodLabel,
-  type OrderDetail,
-  paidMethod,
-} from './order-detail-types'
+import type { OrderDetail } from './order-detail-types'
 
 export type Neighbours = Awaited<ReturnType<typeof api.orders.neighbours>>
 
@@ -33,12 +26,12 @@ type OrderHeaderProps = {
 }
 
 /**
- * The order page header (Figma "Orders / Order detail"): a back link, the order glyph, "Order #n"
- * with its status chips, a plain-words line under it, and Print and the ⋯ menu on the right.
+ * The order page header (Figma "Orders / Order detail", Shopify layout 29 Nov 2026): a back link,
+ * "#n" with its status chips, the date and channel under it, and the actions on the right
+ * (Print lives in More actions).
  */
 export default function OrderHeader({ order, actions, back }: OrderHeaderProps) {
   // Hooks
-  const salesChannelsCopy = useCopy(salesChannelsContent)
   const copy = useCopy(orderDetailContent)
   const listCopy = useCopy(ordersContent)
   const holdCopy = useCopy(orderHoldContent)
@@ -48,13 +41,7 @@ export default function OrderHeader({ order, actions, back }: OrderHeaderProps) 
 
   // Render logic
   // An imported order names Shopify's gateways (its own method reads 'manual'), cleaned (#13).
-  const imported = order.importMeta?.paymentMethod
-  const paid = paidMethod(order)
-  const paidVia = imported
-    ? importedGatewayLabel(imported, copy)
-    : paid
-      ? methodLabel(paid, copy)
-      : null
+  // The payment method is in the Payment card's details; the line names the date and channel.
   const soldThrough = orderChannel(order.attribution)
   /* Open is the everyday state; only a closed order earns its own lifecycle chip. */
   const closed = order.status !== 'open'
@@ -65,10 +52,9 @@ export default function OrderHeader({ order, actions, back }: OrderHeaderProps) 
   return (
     <div className="print:hidden">
       <PageHeader
-        title={copy.title(order.number)}
+        title={copy.heading(order.number)}
         size="sm"
         back={back ?? { label: copy.back, href: routes.orders.list() }}
-        lead={{ kind: 'tile', node: <ShoppingBag /> }}
         badges={
           <>
             {closed ? <StatusLabel kind="order" value={order.status} variant="soft" /> : null}
@@ -85,23 +71,16 @@ export default function OrderHeader({ order, actions, back }: OrderHeaderProps) 
                 <StatusChip tone="attention">{listCopy.testChip}</StatusChip>
               </span>
             ) : null}
-            {soldThrough ? (
-              <StatusChip tone="neutral" variant="outline">
-                {salesChannelsCopy.orderCard.via(soldThrough.name)}
-              </StatusChip>
-            ) : null}
           </>
         }
         summary={
-          <>
-            <span title={fmt.dateTime(order.placedAt)}>{copy.placed(fmt.ago(order.placedAt))}</span>
-            {paidVia ? (
-              <>
-                {' · '}
-                {copy.paidVia}: {paidVia}
-              </>
-            ) : null}
-          </>
+          <span title={fmt.ago(order.placedAt)}>
+            {copy.placedFrom(
+              fmt.pattern(order.placedAt, { day: 'numeric', month: 'long', year: 'numeric' }),
+              fmt.pattern(order.placedAt, { hour: 'numeric', minute: '2-digit' }),
+              soldThrough?.name ?? copy.onlineStore,
+            )}
+          </span>
         }
         actions={actions(neighbours)}
       />

@@ -6,6 +6,9 @@ export default [
     back: 'ऑर्डर',
     title: (n) => `ऑर्डर #${n}`,
     placed: (when) => `ऑर्डर आया: ${when}`,
+    heading: (n) => `#${n}`,
+    placedFrom: (date, time, channel) => `${date}, ${time} को ${channel} से`,
+    onlineStore: 'ऑनलाइन स्टोर',
     archive: {
       action: 'ऑर्डर आर्काइव करें',
       notice: (when) => `आर्काइव किया गया (${when})। यह काम वाले टैब में नहीं, सिर्फ़ "आर्काइव" में दिखता है।`,
