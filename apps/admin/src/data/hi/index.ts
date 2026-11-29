@@ -120,6 +120,7 @@ import monthlyExpenses from './monthly-expenses'
 import navigation from './navigation'
 import notifications from './notifications'
 import onboarding from './onboarding'
+import orderActionsMenu from './order-actions-menu'
 import orderAppActions from './order-app-actions'
 import orderCards from './order-cards'
 import orderDetail from './order-detail'
@@ -321,6 +322,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...metaobjects,
   ...navigation,
   ...onboarding,
+  ...orderActionsMenu,
   ...orderAppActions,
   ...orderCards,
   ...orderDetail,

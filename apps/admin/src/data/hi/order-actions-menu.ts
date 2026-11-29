@@ -1,0 +1,51 @@
+import { orderActionsMenuContent } from '@/data/order-actions-menu'
+import { translation } from '@/lib/i18n'
+
+export default [
+  translation(orderActionsMenuContent, {
+    labels: {
+      open: 'ऑर्डर खोलें',
+      openNewTab: 'नए टैब में खोलें',
+      sameCustomer: 'इस ग्राहक के ऑर्डर',
+      viewStatusPage: 'ऑर्डर स्टेटस पेज देखें',
+      copyNumber: 'ऑर्डर नंबर कॉपी करें',
+      createShipment: 'शिपमेंट बनाएं',
+      markFulfilled: 'भेज दिया मार्क करें',
+      markDelivered: 'डिलीवर हो गया मार्क करें',
+      hold: 'फ़ुलफ़िलमेंट रोकें',
+      printPackingSlip: 'पैकिंग स्लिप प्रिंट करें',
+      printPickList: 'पिक लिस्ट प्रिंट करें',
+      printInvoices: 'इनवॉइस प्रिंट करें',
+      markNotShipped: 'अनफ़ुलफ़िल्ड मार्क करें',
+      markNotDelivered: 'डिलीवर नहीं हुआ मार्क करें',
+      cancelShipment: 'शिपमेंट रद्द करें',
+      markPaid: 'पेमेंट हो गया मार्क करें',
+      sendOrderLink: 'ऑर्डर का लिंक भेजें',
+      sendReminder: 'पेमेंट रिमाइंडर भेजें',
+      askPayOnline: 'ऑनलाइन भुगतान कहें',
+      requestBalance: 'बाकी रकम माँगें',
+      viewInvoices: 'इनवॉइस देखें',
+      addTags: 'टैग जोड़ें',
+      removeTags: 'टैग हटाएं',
+      duplicate: 'ऑर्डर की कॉपी बनाएँ',
+      archive: 'ऑर्डर आर्काइव करें',
+      unarchive: 'ऑर्डर आर्काइव से वापस लाएँ',
+      restore: 'ऑर्डर वापस लाएं',
+      export: 'CSV में एक्सपोर्ट करें',
+      cancel: 'ऑर्डर कैंसिल करें',
+    },
+    bulk: {
+      printPackingSlip: 'पैकिंग स्लिप प्रिंट करें',
+      sendReminder: 'पेमेंट रिमाइंडर भेजें',
+      archive: 'ऑर्डर आर्काइव करें',
+      unarchive: 'ऑर्डर आर्काइव से निकालें',
+      cancel: 'ऑर्डर कैंसिल करें',
+    },
+    marks: {
+      markFulfilled: 'भेज दिया',
+      markDelivered: 'डिलीवर हो गया',
+      markPaid: 'पेमेंट हो गया',
+    },
+    apps: 'ऐप्स',
+  }),
+]

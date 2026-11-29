@@ -1,6 +1,5 @@
 'use client'
 
-import { AppWindow, ExternalLink, Users } from '@commerce/ui/icons'
 import { useRouter } from 'next/navigation'
 import {
   parseAsInteger,
@@ -361,24 +360,6 @@ function OrdersContent({ initial }: { initial: OrdersInitial }) {
               router.refresh()
               reload().catch(() => setFailed(true))
             }}
-            items={[
-              { label: copy.row.open, href: routes.orders.detail(o.id), icon: AppWindow },
-              {
-                label: copy.row.openNewTab,
-                href: routes.orders.detail(o.id),
-                icon: ExternalLink,
-                newTab: true,
-              },
-              ...(o.email
-                ? [
-                    {
-                      label: copy.row.sameCustomer,
-                      href: `${routes.orders.list()}?query=${encodeURIComponent(o.email)}`,
-                      icon: Users,
-                    },
-                  ]
-                : []),
-            ]}
           />
         )}
         loading={loading}
