@@ -22,6 +22,8 @@ export function withFallback(
     return { ...b, error: `${r.error}; fallback ${secondary.id}: ${b.error}` }
   }
   const primaryMarketing = primary.sendMarketing?.bind(primary)
+  // The preview is the primary's message: the one that normally goes.
+  const primaryPreview = primary.preview?.bind(primary)
   const secondaryMarketing = secondary.sendMarketing?.bind(secondary)
   return {
     id: primary.id,
@@ -32,6 +34,7 @@ export function withFallback(
         () => primary.send(message),
         () => secondary.send(message),
       ),
+    ...(primaryPreview ? { preview: primaryPreview } : {}),
     ...(primaryMarketing
       ? {
           sendMarketing: (message: MarketingSend) =>
