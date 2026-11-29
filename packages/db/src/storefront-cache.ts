@@ -127,8 +127,12 @@ export const STOREFRONT_CACHE_EXEMPT: Record<string, string> = {
   bug_report: ADMIN,
   cart: SHOPPER,
   cart_line: SHOPPER,
+  // Cart drawer & upsells app (0278): the funnel events behind the app's analytics.
+  cart_upsell_event: LOG,
   channel_connection: ADMIN,
   channel_listing: LOG,
+  // Customers > Companies (0280): a B2B buyer's details, shown only in the admin.
+  company: SHOPPER,
   contact_message: SHOPPER,
   cookie_consent: SHOPPER,
   courier_order: ADMIN,
@@ -183,6 +187,21 @@ export const STOREFRONT_CACHE_EXEMPT: Record<string, string> = {
   invoice_period: ADMIN,
   invoice_sequence: ADMIN,
   invoice_settings: ADMIN,
+  // GST invoices (0273): the snapshots an edit of an issued invoice replaced.
+  invoice_version: LOG,
+  // Loyalty v2 (0270). The signed-out program (tiers, ways to earn, rewards, campaigns) is cached
+  // for a minute by time in apps/storefront `lib/loyalty-view.ts`, not by this trigger; the rest
+  // is one shopper's points, shown only on their own account pages and in the widget's API.
+  loyalty_campaign: 'the signed-out loyalty program is cached by time (a minute), not by trigger',
+  loyalty_earn_rule: 'the signed-out loyalty program is cached by time (a minute), not by trigger',
+  loyalty_entry: LOG,
+  loyalty_member: SHOPPER,
+  loyalty_notification: SHOPPER,
+  loyalty_redemption: SHOPPER,
+  loyalty_referral: SHOPPER,
+  loyalty_reward: 'the signed-out loyalty program is cached by time (a minute), not by trigger',
+  loyalty_tier: 'the signed-out loyalty program is cached by time (a minute), not by trigger',
+  loyalty_tier_change: LOG,
   marketing_automation: ADMIN,
   marketing_automation_run: LOG,
   marketing_campaign: ADMIN,
@@ -259,6 +278,11 @@ export const STOREFRONT_CACHE_EXEMPT: Record<string, string> = {
   shopify_import_run: ADMIN,
   short_link: 'short links redirect before any page renders',
   short_link_click_day: LOG,
+  // Social posting app (0275): connected accounts, posts and auto-post rules; admin and worker only.
+  social_account: ADMIN,
+  social_automation: ADMIN,
+  social_post: ADMIN,
+  social_post_target: ADMIN,
   // Settings → Activity log (0192): who changed what; the storefront never reads it.
   store_activity: ADMIN,
   store_counter: 'running numbers (the next order number); no page shows them',
