@@ -83,9 +83,7 @@ export const ordersContent = {
       .join(' · '),
   noResults: { heading: 'No orders match', body: 'Try another search, or clear the filters.' },
   loadFailed: 'Could not load orders',
-  addOrder: 'Create order',
-  /** The header's own Export button: the current tab, search and filters, as CSV. */
-  exportButton: 'Export',
+  addOrder: 'Add order',
   moreActions: 'More actions',
   menu: {
     /** #12: a CSV of every order the current tab, search and filters match. */

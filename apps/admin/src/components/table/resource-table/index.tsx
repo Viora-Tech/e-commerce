@@ -31,7 +31,7 @@ import { type ResourceTableFeatures, resourceTableFeatures } from './features'
 import ResourceTablePagination from './pagination'
 import { useExpanded, useRowSelection, viewOf } from './row-state'
 import SelectionBar from './selection-bar'
-import { CELL_BY_DENSITY, FILL, HEAD, ROW_MUTED, ROW_STRUCK, SKELETON_ROWS } from './styles'
+import { CELL_BY_DENSITY, FILL, HEAD, ROW_MUTED, SKELETON_ROWS } from './styles'
 import TableFeedback from './table-feedback'
 import {
   listScopeKey,
@@ -109,7 +109,6 @@ export type ResourceTableProps<T extends RowData> = {
   /** Rows with nothing left to do, drawn dimmed (Shopify's greyed rows). Still clickable. */
   rowMuted?: (item: T) => boolean
   rowMutedStyle?: keyof typeof ROW_MUTED // `text`: grey text only, chips keep colour (Orders)
-  rowStruck?: (item: T) => boolean // struck through (cancelled orders), chips unstruck
   density?: 'default' | 'compact' // `compact`: one-line 2.5rem rows
   /**
    * Row-end icon cells (Saleor datagrid): square icon buttons flush to the row edge, split by
@@ -433,7 +432,6 @@ export default function ResourceTable<T extends RowData>(props: ResourceTablePro
                         'group/row border-0 tabular-nums transition-colors duration-150 hover:bg-row-hover data-[state=selected]:bg-primary-soft motion-reduce:transition-none',
                         (target || folds) && 'cursor-pointer',
                         props.rowMuted?.(row.original) && ROW_MUTED[props.rowMutedStyle ?? 'fade'],
-                        props.rowStruck?.(row.original) && ROW_STRUCK,
                       )}
                       onClick={
                         target

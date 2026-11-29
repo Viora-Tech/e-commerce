@@ -33,9 +33,6 @@ export const ROW_MUTED = {
   text: '[&>td]:text-muted-foreground [&>td_:is(.text-foreground,.text-ink-strong)]:text-muted-foreground',
 } as const
 
-/** A struck-through row (cancelled); chips are inline-flex, so the line skips them. */
-export const ROW_STRUCK = '[&>td]:line-through'
-
 /** Placeholder rows when the table has no rows yet to keep the height of. */
 export const SKELETON_ROWS = 6
 

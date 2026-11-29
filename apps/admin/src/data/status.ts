@@ -55,16 +55,13 @@ export type StatusEntry = {
   tone: StatusTone
   /** 24px glyph for the `glyph` variant; falls back to the dot when absent. */
   glyph?: IconComponent | undefined
-  /** Still to do (unpaid, unfulfilled): the chip draws a hollow ring instead of the dot. */
-  incomplete?: boolean | undefined
 }
 
-const entry = (
-  label: string,
-  tone: StatusTone,
-  glyph?: IconComponent,
-  incomplete?: boolean,
-): StatusEntry => ({ label, tone, glyph, incomplete })
+const entry = (label: string, tone: StatusTone, glyph?: IconComponent): StatusEntry => ({
+  label,
+  tone,
+  glyph,
+})
 
 export const STATUS = {
   /** An order's lifecycle; drafts and archived-like states read neutral. */
@@ -80,9 +77,9 @@ export const STATUS = {
    * someone has to send red.
    */
   orderPayment: {
-    unpaid: entry(ordersContent.paymentStatus.unpaid, 'pending', undefined, true),
-    authorized: entry(ordersContent.paymentStatus.authorized, 'pending', undefined, true),
-    partially_paid: entry(ordersContent.paymentStatus.partially_paid, 'pending', undefined, true),
+    unpaid: entry(ordersContent.paymentStatus.unpaid, 'pending'),
+    authorized: entry(ordersContent.paymentStatus.authorized, 'pending'),
+    partially_paid: entry(ordersContent.paymentStatus.partially_paid, 'pending'),
     paid: entry(ordersContent.paymentStatus.paid, 'success'),
     partially_refunded: entry(ordersContent.paymentStatus.partially_refunded, 'neutral'),
     refunded: entry(ordersContent.paymentStatus.refunded, 'neutral'),
@@ -108,12 +105,11 @@ export const STATUS = {
   },
   /** The order's derived fulfilment status: list column, header pill, Unfulfilled card. */
   fulfilment: {
-    unfulfilled: entry(ordersContent.fulfillmentStatus.unfulfilled, 'pending', PackageOpen, true),
+    unfulfilled: entry(ordersContent.fulfillmentStatus.unfulfilled, 'pending', PackageOpen),
     partially_fulfilled: entry(
       ordersContent.fulfillmentStatus.partially_fulfilled,
       'pending',
       PackageOpen,
-      true,
     ),
     fulfilled: entry(ordersContent.fulfillmentStatus.fulfilled, 'success', PackageCheck),
     shipped: entry(ordersContent.fulfillmentStatus.shipped, 'accent', Truck),

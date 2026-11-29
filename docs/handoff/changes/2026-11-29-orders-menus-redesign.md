@@ -151,3 +151,4 @@ Courier orders, apps, Tags (`order-side-column.tsx`). Left column unchanged.
   fade, 200ms ease-out, chevron turning with it, `motion-reduce` opens at once. Spacing sits
   inside the panel so cards below glide instead of jumping. Profit, Delivery option and
   Conversion all use it.
+- **Orders list partly back to dev (owner, 29 Nov)**: kept text-only muting of done rows (`rowMutedStyle="text"`) and the Delivery method column. Put back as on origin/dev: cancelled rows strike only the order number and total (`rowStruck` / `ROW_STRUCK` removed), solid status dots (ring chips and `incomplete` removed from `status-chip.tsx`, `status-label.tsx`, `data/status.ts`), and the old list header (no `titleSize`, no separate Export button, "Add order", `HEADER_ACTIONS = 2`).

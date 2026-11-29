@@ -112,12 +112,16 @@ export function orderColumns(
       minWidth: 6,
       render: (o) => (
         <span className="inline-flex items-center gap-1.5">
-          {/* Cancelled rows are struck through by the table (`rowStruck`), like Shopify's. */}
+          {/* Cancelled reads as gone at a glance, like Shopify's struck-through rows (audit #6). */}
           {/* A real link (#1008): middle-click and Ctrl-click open the order in a new tab. */}
           <Link
             href={routes.orders.detail(o.id)}
             onClick={stopRowClick}
-            className="rounded-sm text-body font-medium text-ink-strong tabular-nums hover:underline"
+            className={
+              o.status === 'cancelled'
+                ? 'rounded-sm text-body font-medium text-muted-foreground line-through tabular-nums hover:underline'
+                : 'rounded-sm text-body font-medium text-ink-strong tabular-nums hover:underline'
+            }
           >
             #{o.number}
           </Link>
@@ -167,7 +171,17 @@ export function orderColumns(
       sortRank: 2,
       align: 'end',
       minWidth: 6,
-      render: (o) => <span className="font-medium tabular-nums">{fmt.money(o.totalPaise)}</span>,
+      render: (o) => (
+        <span
+          className={
+            o.status === 'cancelled'
+              ? 'font-medium text-muted-foreground line-through tabular-nums'
+              : 'font-medium tabular-nums'
+          }
+        >
+          {fmt.money(o.totalPaise)}
+        </span>
+      ),
     },
     {
       id: 'payment',
@@ -204,11 +218,7 @@ export function orderColumns(
           // Authorised: the money is held and taken on shipping; Payment shows "Authorised".
           (o.paymentStatus === 'paid' || o.paymentStatus === 'authorized')
         )
-          return (
-            <StatusChip tone="info" ring>
-              {copy.toShip}
-            </StatusChip>
-          )
+          return <StatusChip tone="info">{copy.toShip}</StatusChip>
         const stage = orderStage(o)
         // Shopify's Delivery status words for a packed order: label made, then with the courier.
         const label =

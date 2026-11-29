@@ -41,8 +41,6 @@ type PageHeaderProps = {
   save?: { dirty: boolean; saving?: boolean; onSave: () => void; label?: string }
   /** `md` draws a 48px tile lead (the default), `sm` a 40px one for denser record headers. */
   size?: 'md' | 'sm'
-  /** `compact`: a 1.25rem title for a busy list page (Orders, as on Shopify). */
-  titleSize?: 'default' | 'compact'
 }
 
 const TONE = {
@@ -89,7 +87,6 @@ export default function PageHeader({
   actions,
   save,
   size = 'md',
-  titleSize = 'default',
 }: PageHeaderProps) {
   // Hooks
   const copy = useCopy(layoutContent)
@@ -124,15 +121,7 @@ export default function PageHeader({
                 line, where a fixed-height copy of this row (the bug report picture) drew them
                 on top of it (#804). */}
             <div className="flex min-w-0 items-center gap-x-3">
-              <h1
-                title={title}
-                className={cn(
-                  'min-w-0 truncate text-ink-strong',
-                  titleSize === 'compact'
-                    ? 'text-[1.25rem] leading-7 font-semibold'
-                    : 'text-page-title',
-                )}
-              >
+              <h1 title={title} className="min-w-0 truncate text-page-title text-ink-strong">
                 {title}
               </h1>
               {badges ? <div className="flex shrink-0 items-center gap-1.5">{badges}</div> : null}

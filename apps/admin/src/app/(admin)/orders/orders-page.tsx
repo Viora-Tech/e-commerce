@@ -334,7 +334,6 @@ function OrdersContent({ initial }: { initial: OrdersInitial }) {
   return (
     <ProoflyListPage
       title={copy.title}
-      titleSize="compact"
       summary={copy.summary(initial.counts.all, initial.readyToShip, initial.counts.pendingUpi)}
       actions={
         <OrdersHeaderActions
@@ -353,9 +352,8 @@ function OrdersContent({ initial }: { initial: OrdersInitial }) {
         href={(o) => routes.orders.detail(o.id)}
         rowMuted={orderRowDone}
         // Shopify's list (owner, 29 Nov 2026): done rows grey their text only
-        // (badges keep their colour) and cancelled rows are struck through.
+        // (badges keep their colour).
         rowMutedStyle="text"
-        rowStruck={(o) => o.status === 'cancelled'}
         rowActions={(o) => (
           <OrderRowMenu
             order={o}

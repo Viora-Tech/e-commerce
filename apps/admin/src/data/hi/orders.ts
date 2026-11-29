@@ -72,8 +72,7 @@ export default [
       body: 'दूसरा शब्द खोजें या फ़िल्टर हटाएं।',
     },
     loadFailed: 'ऑर्डर लोड नहीं हो पाए',
-    addOrder: 'ऑर्डर बनाएँ',
-    exportButton: 'एक्सपोर्ट',
+    addOrder: 'ऑर्डर जोड़ें',
     moreActions: 'और विकल्प',
     menu: {
       exportView: 'ऑर्डर एक्सपोर्ट करें (CSV)',

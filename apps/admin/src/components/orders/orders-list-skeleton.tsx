@@ -14,8 +14,8 @@ type OrdersListSkeletonProps = {
   perPage?: number
 }
 
-/* The header's three buttons: More actions, Export and Create order. No stat strip (owner, 28 Nov). */
-const HEADER_ACTIONS = 3
+/* The header's two buttons: More actions and Add order. No stat strip (owner, 28 Nov). */
+const HEADER_ACTIONS = 2
 
 function noop() {}
 
