@@ -7,16 +7,16 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@commerce/ui/shadcn/collapsible'
-import { Input } from '@commerce/ui/shadcn/input'
 import { Switch } from '@commerce/ui/shadcn/switch'
 import { useState } from 'react'
+import DateField from '@/components/fields/date-field'
 import PillTabs from '@/components/layout/pill-tabs'
 import SettingsCard from '@/components/settings/settings-card'
 import SettingsRow from '@/components/settings/settings-row'
 import { socialComposeContent } from '@/data/social-compose'
 import { useCopy, useLocale } from '@/hooks/use-copy'
 import { formatDateTime } from '@/lib/format-date'
-import type { ComposerDraft } from './composer-state'
+import { type ComposerDraft, toLocalInput } from './composer-state'
 import HelpTip from './help-tip'
 import { COMPOSER_CARD } from './social-types'
 
@@ -86,11 +86,12 @@ export default function ComposerWhenCard({
           </span>
         ) : null}
         {draft.when === 'later' ? (
-          <Input
-            type="datetime-local"
+          <DateField
+            mode="datetime"
             aria-label={c.date}
             value={draft.at}
-            onChange={(e) => onChange({ at: e.target.value })}
+            min={toLocalInput(new Date()).slice(0, 10)}
+            onChange={(at) => onChange({ at })}
             className="max-w-[16rem]"
           />
         ) : null}

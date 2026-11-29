@@ -72,3 +72,9 @@ Owner-approved items from the Social UI review (S15–S24, part of G1 and G3), p
 - **Advanced, optional**: the existing own-keys form sits in the X card's collapsed "Automatic posting with your own X API (paid by X)". The keys-based connector is still not built, so every X copy uses the free path for now.
 - No admin bell or email: plugins have no staff-notification helper today (only order emails), so the alert is Home + Posts.
 - Tests: `test/x-intent.test.ts` (8), rollup case for `ready_manual`; two connector tests updated (X now posts). plugin-social 62 passed; typecheck admin, api, plugin-social clean.
+
+## Pick a time picker and Automations tabs (29 Nov, owner follow-ups)
+
+- Create post → When → Pick a time uses the admin's own date picker (`components/fields/date-field.tsx`, `mode="datetime"`: shadcn Calendar in a popover plus a time box, past days disabled, labels in the store's zone) instead of the native input. Best-time slots are not marked inside the picker yet (DateField has no slot markers).
+- Automations: segmented tabs `Post new products | Weekly routine` (open tab in `?tab=`); each tab shows its on/off card on top, then its settings and its caption style as separate cards; changes save from the sticky Save bar (Discard resets) instead of each card's own Save button.
+- Checked in the browser: Automations (routine tab), Accounts (free X card), Create post Pick a time. Typecheck admin clean; `lint:components` clean.
