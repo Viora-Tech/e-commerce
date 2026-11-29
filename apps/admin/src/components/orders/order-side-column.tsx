@@ -52,7 +52,7 @@ export default function OrderSideColumn({
   // Render logic
   return (
     <>
-      <OrderNotesCard note={order.customerNote} />
+      <OrderNotesCard orderId={order.id} note={order.customerNote} onChanged={onChanged} />
       <CustomerCard order={order} />
       <ShippingAddressCard order={order} />
       <ConversionCard

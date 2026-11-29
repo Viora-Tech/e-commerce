@@ -728,6 +728,8 @@ export const ACTION_DOCS: Record<string, string> = {
   'orders.toShipCount': 'How many orders are waiting to ship.',
   'orders.updateContact':
     "\"Edit\" on the order page's customer card: this order's contact and shipping address, optionally copied to the customer's saved address, and optionally moved to the customer who has the new email.",
+  'orders.updateNote':
+    "The pencil on the order page's Notes card: add, change or clear the order's note.",
   'orders.whatsappChat':
     '"WhatsApp" click to chat on an order, draft or abandoned checkout: the phone, names and signed links the admin types the chat from.',
   'payments.connect': 'Save pasted keys and make that gateway the main way to get paid.',

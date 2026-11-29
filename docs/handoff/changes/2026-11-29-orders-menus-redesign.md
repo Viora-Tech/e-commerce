@@ -139,3 +139,10 @@ Courier orders, apps, Tags (`order-side-column.tsx`). Left column unchanged.
   both. `orders.sessions` (`routers/order-conversion.ts`, core `marketing/order-sessions.ts`)
   counts the visitor's `marketing_session` rows up to `placed_at` and names the first one's
   source. Only new orders have it; older ones hide the two rows. Run `bun run db:migrate`.
+- **Edit the order note (owner, 29 Nov: "how can I add notes?")**: a pencil on the Notes card
+  opens `order-note-dialog.tsx` (textarea, Save / Cancel, blank clears). New
+  `orders.updateNote` (`routers/order-contact.ts`, `ORDERS_WRITE`) calls core
+  `updateOrderNote` (`order/note-edit.ts`): saves `order.customer_note` (the checkout note
+  field, also printed on the packing slip; max 1000) and adds a timeline line "Note updated" /
+  "Note removed" with the staff email as author. The card shows the note on one line (full text
+  on hover); empty state "No notes". Copy in `orderNotesCardContent` + Hindi.
