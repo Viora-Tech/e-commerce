@@ -352,11 +352,10 @@ function OrdersContent({ initial }: { initial: OrdersInitial }) {
         getId={(o) => o.id}
         href={(o) => routes.orders.detail(o.id)}
         rowMuted={orderRowDone}
-        // Shopify's list (owner, 29 Nov 2026): one-line rows, done rows grey their text only
+        // Shopify's list (owner, 29 Nov 2026): done rows grey their text only
         // (badges keep their colour) and cancelled rows are struck through.
         rowMutedStyle="text"
         rowStruck={(o) => o.status === 'cancelled'}
-        density="compact"
         rowActions={(o) => (
           <OrderRowMenu
             order={o}

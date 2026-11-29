@@ -1,6 +1,7 @@
 import type { OverviewChannel } from '@commerce/api'
 import Link from 'next/link'
 import type { MouseEvent } from 'react'
+import CustomerAvatar from '@/components/customers/customer-avatar'
 import StatusChip from '@/components/layout/status-chip'
 import OrderLinesPopover from '@/components/orders/order-lines-popover'
 import { orderStage } from '@/components/orders/order-stage'
@@ -30,8 +31,9 @@ function webUrl(url: string | null): string | null {
   return url && /^https?:\/\//i.test(url) ? url : null
 }
 
-/* One line for the compact rows (owner, 29 Nov 2026): the name, or the email when there is
-   none; the email shows on hover. */
+/* Figma "Table / Cell · Avatar": a 24px muted initials disc, the customer's name 14/20 medium
+   and their email 12/16 muted beneath (owner: a Customer column of its own; owner 29 Nov 2026:
+   keep these taller two-line rows, no compact rows). */
 function CustomerCell({ item }: { item: Item }) {
   // Hooks
   const copy = useCopy(ordersContent)
@@ -39,8 +41,18 @@ function CustomerCell({ item }: { item: Item }) {
   // Render logic
   const who = item.customerName ?? item.email ?? copy.guest
   return (
-    <span title={item.email ?? undefined} className="block truncate text-left text-body">
-      {who}
+    <span className="flex items-center gap-3 text-left">
+      <CustomerAvatar
+        name={item.customerName}
+        email={item.email}
+        className="size-6 bg-muted font-medium text-foreground"
+      />
+      <span className="min-w-0">
+        <span className="line-clamp-1 text-body font-medium text-ink-strong">{who}</span>
+        {item.customerName && item.email ? (
+          <span className="line-clamp-1 text-period text-muted-foreground">{item.email}</span>
+        ) : null}
+      </span>
     </span>
   )
 }
@@ -62,22 +74,23 @@ function ProductCell({ item }: { item: Item }) {
   // Render logic
   const extra = item.lineCount - 1
   return (
-    <span className="flex items-center gap-2 text-left">
+    <span className="flex items-center gap-3 text-left">
       {/* No picture, or one that fails to load, shows the image icon (Figma Thumb cell). */}
-      <ProductThumb url={item.firstLineImage} className="size-7 rounded-[0.375rem]" />
-      {/* One line for the compact rows: the first title, then "+n more" beside it. */}
-      <span className="min-w-0 truncate text-caption font-normal text-foreground">
-        {item.firstLineTitle ?? copy.guest}
-      </span>
-      {extra > 0 ? (
-        <span className="shrink-0">
-          <OrderLinesPopover
-            orderId={item.id}
-            lineCount={item.lineCount}
-            label={copy.moreLines(extra)}
-          />
+      <ProductThumb url={item.firstLineImage} className="rounded-[0.375rem]" />
+      <span className="min-w-0">
+        <span className="line-clamp-1 text-caption font-normal text-foreground">
+          {item.firstLineTitle ?? copy.guest}
         </span>
-      ) : null}
+        {extra > 0 ? (
+          <span className="block">
+            <OrderLinesPopover
+              orderId={item.id}
+              lineCount={item.lineCount}
+              label={copy.moreLines(extra)}
+            />
+          </span>
+        ) : null}
+      </span>
     </span>
   )
 }

@@ -57,3 +57,7 @@ Branch `feat/orders-menus-redesign` (from `origin/dev`). No migration. Owner app
   (Collect payment), a cancelled and a delivered row in the list, the side column in dark mode.
 - Skipped on purpose: the metrics strip with sparklines; other gap-report items the owner did not
   list (sticky header, prev/next arrows moved, Notes editing, Conversion & risk merge).
+
+## Change after owner check (29 Nov)
+
+The compact one-line rows were reverted: the owner keeps the original row height and the two-line customer and product cells. The `density="compact"` option stays in the table for other uses but Orders no longer sets it.

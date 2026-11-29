@@ -39,7 +39,6 @@ export default function OrdersListSkeleton({ perPage = 25 }: OrdersListSkeletonP
       getId={(o) => o.id}
       href={() => ''}
       rowActions={() => null}
-      density="compact"
       loading
       defaultSort={ORDER_DEFAULT_SORT}
       columnsStorageKey={ORDER_COLUMNS_KEY}
