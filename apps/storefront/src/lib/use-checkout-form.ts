@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useState, useTransition } from 'react'
 import { checkoutContent as content } from '@/data/checkout'
 import { captureContactAction, checkoutAction } from '@/lib/cart-actions'
+import { readCartNote } from '@/lib/cart-note'
 import { addressBookHandlers } from '@/lib/checkout-address-book'
 import { readDraft, writeDraft } from '@/lib/checkout-draft'
 import {
@@ -140,6 +141,12 @@ export function useCheckoutForm(input: CheckoutFormInput) {
         opened = openFromRemembered(remembered, form, offeredCountry(remembered.countryCode))
         setForm(opened)
       }
+    }
+    // The Cart drawer's Additional notes: what the shopper typed there starts the order note.
+    const cartNote = readCartNote()
+    if (cartNote && !opened.note.trim()) {
+      opened = { ...opened, note: cartNote }
+      setForm(opened)
     }
     if (isQuotable(opened.pincode, opened.countryCode)) {
       checkPincode(opened.pincode, opened.stateCode, opened.countryCode)

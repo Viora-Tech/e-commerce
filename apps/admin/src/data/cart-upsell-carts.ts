@@ -1,0 +1,91 @@
+/** Copy for the Cart drawer app's Carts page (Upcart's All carts): live and draft carts, their numbers, row actions, Create cart and Create test. */
+
+export const cartUpsellCartsContent = {
+  title: 'All carts',
+  back: 'Cart drawer',
+  loadFailed: 'Could not load your carts',
+  failed: 'That did not work. Try again.',
+  live: {
+    title: 'Live carts',
+    createTest: 'Create test',
+    createTestOff: 'Put a cart live first, then test another cart against it.',
+    testRunning: 'A test is running',
+    emptyTitle: 'No cart is live yet',
+    emptyBody: 'Put a cart live to show it to shoppers and start earning from it.',
+  },
+  drafts: {
+    title: 'Draft carts',
+    emptyTitle: 'No draft carts',
+    emptyBody: 'Make a cart from scratch or from a template. Shoppers see it only once it is live.',
+  },
+  columns: {
+    name: 'Cart name',
+    opens: 'Cart opens',
+    conversion: 'Cart conversion (%)',
+    revenue: 'Added revenue (₹)',
+    actions: 'Actions',
+  },
+  badge: {
+    main: 'Live',
+    test: (percent: number) => `Test · ${percent}% of visitors`,
+    control: 'Test · control',
+  },
+  actions: {
+    edit: 'Edit',
+    preview: 'Preview on your store',
+    duplicate: 'Duplicate',
+    rename: 'Rename',
+    test: 'Test against the live cart',
+    activate: 'Make live',
+    deactivate: 'Take off store',
+    endTest: 'End test',
+    delete: 'Delete',
+  },
+  create: {
+    button: 'Create cart',
+    scratch: 'Start from scratch',
+    templates: 'Start from a template',
+    newName: 'New cart',
+    layouts: {
+      classic: 'Classic',
+      compact: 'Compact',
+      upsellFirst: 'Upsells first',
+      side: 'Side panel',
+      minimal: 'Minimal',
+    },
+  },
+  done: {
+    created: 'Cart made',
+    duplicated: 'Cart copied',
+    renamed: 'Cart renamed',
+    activated: 'Cart is live on your store',
+    deactivated: 'Cart taken off your store',
+    deleted: 'Cart deleted',
+    testStarted: 'Test started',
+  },
+  renameDialog: {
+    title: 'Rename cart',
+    label: 'Cart name',
+    save: 'Save',
+  },
+  deleteDialog: {
+    title: (name: string) => `Delete ${name}?`,
+    body: 'The cart and its design go for good. Its numbers stay in Analytics.',
+    confirm: 'Delete cart',
+  },
+  activateDialog: {
+    title: (name: string) => `Make ${name} live?`,
+    body: 'Shoppers get this cart from now on. The cart that is live now goes back to the drafts, and its reward discounts switch to this cart’s.',
+    confirm: 'Make live',
+  },
+  testDialog: {
+    title: 'Create an A/B test',
+    body: 'Split your visitors between the live cart and another cart, and see which one earns more. Both carts give the same rewards and offers at checkout: only the look, words and upsell picks differ.',
+    cart: 'Cart to test',
+    copyOfLive: 'A copy of the live cart',
+    traffic: 'Visitors who see the test cart',
+    trafficHelp:
+      'Only visitors who said yes to analytics are split; everyone else sees the live cart.',
+    start: 'Start test',
+  },
+}

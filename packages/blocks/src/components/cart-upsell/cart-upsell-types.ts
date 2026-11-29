@@ -1,0 +1,190 @@
+/** SOURCE OF TRUTH: the Cart drawer & upsells view types — WHAT: what the drawer draws (the look the merchant set, and one cart's lines, rewards, upsells and totals worked out on the server) / WHY: the storefront drawer and the admin editor's live preview render the same component from these shapes; `@commerce/core/cart-upsell` builds them */
+
+export type DrawerSectionKey =
+  | 'settings'
+  | 'announcement'
+  | 'timer'
+  | 'rewards'
+  | 'recommendations'
+  | 'lineItems'
+  | 'upsells'
+  | 'notes'
+  | 'addons'
+  | 'discountCode'
+  | 'savings'
+  | 'subtotal'
+  | 'trust'
+  | 'paymentIcons'
+  | 'checkout'
+
+/** The merchant's look and words (a `CartDrawerConfig` satisfies it). */
+export type DrawerLook = {
+  sections: { key: DrawerSectionKey; enabled: boolean }[]
+  settings: {
+    /** Classic, Compact, Upsell-first, Side panel or Minimal (`applyLayout`). */
+    layout: 'classic' | 'compact' | 'upsellFirst' | 'side' | 'minimal'
+    position: 'right' | 'left'
+    style: 'attached' | 'floating'
+    widthRem: number
+    radiusRem: number
+    title: string
+    showCount: boolean
+    emptyTitle: string
+    emptyButton: string
+    emptyUrl: string
+  }
+  design: { overlayOpacity: number }
+  announcement: { text: string }
+  rewards: { showOnEmpty: boolean }
+  upsells: {
+    layout: 'carousel' | 'list'
+    /** `side`: beside the drawer on wide screens (inside it on phones). */
+    placement: 'inside' | 'side'
+    showRating: boolean
+    title: string
+    buttonText: string
+    emptyCart: boolean
+    emptyTitle: string
+  }
+  lineItems: { variantSwitch: boolean; compareAt: boolean; lineSavings: boolean }
+  footer: {
+    codeLinkText: string
+    savingsText: string
+    trustText: string
+    paymentIcons: string[]
+    checkoutText: string
+    note: string
+  }
+  /** The order note field (section `notes`). */
+  notes: { title: string; placeholder: string }
+  /** The merchant's own HTML and CSS, cleaned and scoped when drawn. */
+  custom: { css: string; html: string }
+  /** The per-session countdown (section `timer`). */
+  timer: { minutes: number; text: string; end: 'hide' | 'text'; endText: string }
+}
+
+/**
+ * The store theme's colours, font and button corners, as the drawer paints with them. Left out,
+ * the drawer reads our themes' CSS variables (`--color-bg`, `--btn-bg`...) on the page.
+ */
+export type DrawerTheme = {
+  background: string
+  text: string
+  muted: string
+  line: string
+  accent: string
+  accentText: string
+  savings: string
+  /** The body font stack, or null to inherit the page's. */
+  font: string | null
+  /** The theme's button corner radius in rem, or null for the drawer's own. */
+  buttonRadiusRem: number | null
+}
+
+export type DrawerVariant = { id: string; title: string; pricePaise: number; available: boolean }
+
+export type DrawerLine = {
+  id: string
+  variantId: string
+  productId: string
+  handle: string
+  title: string
+  /** Null for a product's only ("Default") variant. */
+  variantTitle: string | null
+  imageUrl: string | null
+  quantity: number
+  unitPricePaise: number
+  linePaise: number
+  /** One unit's compare-at price (MRP) when above the price; null otherwise. */
+  compareAtPaise: number | null
+  /** Most units this line may hold. */
+  available: number
+  /** The product's variants for the inline switch (one or none: no switch). */
+  variants: DrawerVariant[]
+}
+
+export type DrawerUpsell = {
+  productId: string
+  handle: string
+  title: string
+  imageUrl: string | null
+  compareAtPaise: number | null
+  variants: DrawerVariant[]
+  /** The product's published reviews (Reviews app), when it has any. */
+  rating?: { value: number; count: number } | null | undefined
+}
+
+/** An opt-in add-on (shipping protection, gift wrap), priced on the server. */
+export type DrawerAddon = {
+  id: string
+  kind: 'protection' | 'gift_wrap' | 'product'
+  title: string
+  description: string
+  variantId: string
+  pricePaise: number
+  available: boolean
+  /** The cart line holding it once ticked; null while not ticked. */
+  lineId: string | null
+}
+
+export type DrawerTier = {
+  id: string
+  label: string
+  kind: 'free_shipping' | 'percent' | 'fixed' | 'gift'
+  goal: number
+  positionPercent: number
+  reached: boolean
+  remaining: number
+  applied: boolean
+  /** Reached, and a higher tier took over ("highest tier only"). */
+  superseded: boolean
+  /** A gift tier's variant, to add it once reached. */
+  giftVariantId: string | null
+  giftInCart: boolean
+  beforeText: string
+  afterText: string
+}
+
+export type DrawerRewards = {
+  goal: 'amount' | 'quantity'
+  fillPercent: number
+  tiers: DrawerTier[]
+  nextId: string | null
+  done: boolean
+  doneText: string
+}
+
+export type DrawerData = {
+  lines: DrawerLine[]
+  itemCount: number
+  subtotalPaise: number
+  /** Each discount in force (codes and automatic offers, the rewards' own among them). */
+  discounts: { label: string; code: string | null; amountPaise: number }[]
+  discountPaise: number
+  /** The code on the cart, while it still works. */
+  code: string | null
+  /** The saved code stopped working (the field says so and drops it). */
+  codeRejected: boolean
+  freeShipping: boolean
+  /** Subtotal less discounts, before shipping and payment fees. */
+  totalPaise: number
+  /** Compare-at savings on the lines plus the discounts. */
+  savingsPaise: number
+  rewards: DrawerRewards | null
+  upsells: DrawerUpsell[]
+  addons: DrawerAddon[]
+}
+
+/** Where an add in the drawer came from (the analytics' sources). */
+export type DrawerAddSource = 'upsell' | 'gift' | 'addon'
+
+/** What the drawer asks its host to do; the storefront calls its server actions. */
+export type DrawerActions = {
+  onClose: () => void
+  onQuantity: (lineId: string, quantity: number) => void
+  onSwapVariant: (lineId: string, variantId: string) => void
+  onAdd: (variantId: string, source?: DrawerAddSource) => void
+  /** Resolves with an error message, or null when the code applied. */
+  onApplyCode: (code: string) => Promise<string | null>
+  onRemoveCode: () => void
+}

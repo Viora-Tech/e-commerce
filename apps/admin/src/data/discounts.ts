@@ -120,6 +120,8 @@ export const discountsContent = {
     usedMin: 'At least',
     usedMax: 'At most',
     limitReached: 'Usage limit reached',
+    app: 'Made by app',
+    apps: { 'cart-upsell': 'Cart drawer' },
   },
   neverUsed: 'Never',
   kind: { code: 'Code', automatic: 'Automatic' },
@@ -159,6 +161,11 @@ export const discountsContent = {
 
 /** Copy for the create and edit form. */
 export const discountFormContent = {
+  /** A reward tier's or upsell's discount, owned by the Cart drawer app. */
+  managed: {
+    body: 'The Cart drawer app made this discount for a reward or an upsell. Change it in the app, and Publish updates it here.',
+    link: 'Open the cart editor',
+  },
   newTitle: 'Create discount',
   newSummary: 'Set it up, then save to start offering it.',
   usedTimes: (n: number) => (n === 1 ? 'used once' : `used ${n} times`),

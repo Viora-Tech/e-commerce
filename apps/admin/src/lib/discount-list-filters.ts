@@ -28,6 +28,10 @@ const DAYS: Record<ActiveFilter, number> = { '7d': 7, '30d': 30, '90d': 90 }
 
 const YES_NO = ['yes', 'no'] as const
 
+/** Apps that make and keep their own discounts (`managed_by`), for the "Made by" filter. */
+export const DISCOUNT_APPS = ['cart-upsell'] as const
+export type DiscountAppFilter = (typeof DISCOUNT_APPS)[number]
+
 /** What the Discounts filter panel holds; arrays are "any of", empty for no filter. */
 export type DiscountFilters = {
   lifecycle: DiscountLifecycle[]
@@ -40,6 +44,8 @@ export type DiscountFilters = {
   usedMax: string
   /** "yes" has used up its total limit, "no" has room or no limit; null for either. */
   limitReached: (typeof YES_NO)[number] | null
+  /** Made by one of these apps (`?app=cart-upsell` from the app's home). */
+  app: DiscountAppFilter[]
 }
 
 export const NO_DISCOUNT_FILTERS: DiscountFilters = {
@@ -50,6 +56,7 @@ export const NO_DISCOUNT_FILTERS: DiscountFilters = {
   usedMin: '',
   usedMax: '',
   limitReached: null,
+  app: [],
 }
 
 /* Module scope, so the empty defaults keep one identity and the list effect runs once per change.
@@ -62,6 +69,7 @@ export const DISCOUNT_FILTER_PARAMS = {
   usedMin: parseAsString.withDefault(''),
   usedMax: parseAsString.withDefault(''),
   limitReached: parseAsStringLiteral(YES_NO),
+  app: parseAsArrayOf(parseAsStringLiteral(DISCOUNT_APPS)).withDefault([]),
 }
 
 /** Every filter cleared, as a URL patch (`null` drops the param). */
@@ -73,6 +81,7 @@ export const CLEAR_DISCOUNT_FILTERS = {
   usedMin: null,
   usedMax: null,
   limitReached: null,
+  app: null,
 }
 
 function whole(text: string): number | null {
@@ -93,7 +102,8 @@ export function hasDiscountFilters(f: DiscountFilters): boolean {
     hasDateFilter(f.active) ||
     whole(f.usedMin) !== null ||
     whole(f.usedMax) !== null ||
-    f.limitReached !== null
+    f.limitReached !== null ||
+    f.app.length > 0
   )
 }
 
@@ -111,6 +121,7 @@ export function discountFilterInput(f: DiscountFilters, now = new Date()) {
     ...(usedMin !== null ? { usedMin } : {}),
     ...(usedMax !== null ? { usedMax } : {}),
     ...(f.limitReached ? { limitReached: f.limitReached === 'yes' } : {}),
+    ...(f.app.length ? { managedBy: [...f.app] } : {}),
   }
 }
 
@@ -169,6 +180,14 @@ export function discountFilterGroups(
           ...(from === undefined ? {} : { usedMin: from }),
           ...(to === undefined ? {} : { usedMax: to }),
         }),
+    },
+    {
+      key: 'app',
+      label: copy.app,
+      type: 'checks',
+      options: DISCOUNT_APPS.map((a) => ({ value: a, label: copy.apps[a] })),
+      value: f.app,
+      onChange: (next) => onChange({ app: DISCOUNT_APPS.filter((a) => next.includes(a)) }),
     },
     {
       key: 'limitReached',

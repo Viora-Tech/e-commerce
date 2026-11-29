@@ -1,5 +1,6 @@
 'use client'
 
+import StatusChip from '@/components/layout/status-chip'
 import { installedAppsContent } from '@/data/installed-apps'
 import { useCopy } from '@/hooks/use-copy'
 import { resourceLabel } from '@/lib/app-access'
@@ -11,7 +12,8 @@ type AppAccessListProps = {
 
 /**
  * What an app declares it can reach (Figma permissions sheet, "What it can access"): one row per
- * resource with the app's reason and its level. Used by the sheet, the install flow and the listing.
+ * resource: its name and level on one line, the app's reason below at full width. Used by the
+ * sheet, the install flow and the listing.
  */
 export default function AppAccessList({ app }: AppAccessListProps) {
   // Hooks
@@ -19,19 +21,16 @@ export default function AppAccessList({ app }: AppAccessListProps) {
 
   // Render logic
   return (
-    <ul className="flex flex-col">
+    <ul className="flex flex-col divide-y divide-border">
       {app.access.resources.map((r) => (
-        <li
-          key={r.resource}
-          className="grid grid-cols-[minmax(0,6.5rem)_minmax(0,1fr)_auto] items-center gap-3 py-2"
-        >
-          <span className="text-body font-medium text-foreground">
-            {resourceLabel(r.resource, copy)}
-          </span>
-          <span className="text-body text-muted-foreground">{r.why}</span>
-          <span className="text-right text-body whitespace-nowrap text-foreground">
-            {copy.levels[r.level]}
-          </span>
+        <li key={r.resource} className="flex flex-col gap-1 py-2.5 first:pt-0 last:pb-0">
+          <div className="flex items-center justify-between gap-3">
+            <span className="min-w-0 text-body font-medium text-foreground">
+              {resourceLabel(r.resource, copy)}
+            </span>
+            <StatusChip className="h-5 shrink-0 text-period">{copy.levels[r.level]}</StatusChip>
+          </div>
+          {r.why ? <p className="text-body text-muted-foreground">{r.why}</p> : null}
         </li>
       ))}
     </ul>

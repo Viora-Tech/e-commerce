@@ -52,7 +52,10 @@ export function appBlockHtml(
   const type = sourceType(block)
   const slot = type ? appBlockSlot(type) : null
   const attrs = typeof block.shopify_attributes === 'string' ? ` ${block.shopify_attributes}` : ''
-  if (!slot || !ctx.cache.judgeme()) return missingAppBlock(ctx, type, attrs)
+  // Reviews slots wait for the Reviews data pass; the offers slot is filled in the browser.
+  if (!slot || (slot !== 'product-offers' && !ctx.cache.judgeme())) {
+    return missingAppBlock(ctx, type, attrs)
+  }
   return `<div class="commerce-app-block commerce-app-block--${slot}" ${APP_BLOCK_SLOT_ATTR}="${escapeAttr(slot)}"${attrs}>${slot === 'reviews' ? '<h2 class="commerce-app-block__heading h4">Customer reviews</h2>' : ''}</div>`
 }
 

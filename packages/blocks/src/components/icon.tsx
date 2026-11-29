@@ -50,6 +50,9 @@ export type IconName =
   | 'layers'
   | 'usb'
   | 'battery'
+  | 'trash'
+  | 'tag'
+  | 'gift'
 
 const paths: Record<IconName, { viewBox: string; body: string }> = {
   search: {
@@ -248,6 +251,18 @@ const paths: Record<IconName, { viewBox: string; body: string }> = {
   battery: {
     viewBox: '0 0 24 24',
     body: '<rect x="2.5" y="7.5" width="16" height="9" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M21 10.5v3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M5.5 10.5h5v3h-5z" fill="currentColor"/>',
+  },
+  trash: {
+    viewBox: '0 0 24 24',
+    body: '<path d="M4 7h16M9.5 7V4.8c0-.4.3-.8.8-.8h3.4c.5 0 .8.4.8.8V7M6.5 7l.8 12.2c.1.9.8 1.6 1.7 1.6h6c.9 0 1.6-.7 1.7-1.6L17.5 7M10 11v6M14 11v6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>',
+  },
+  tag: {
+    viewBox: '0 0 24 24',
+    body: '<path d="M3.5 12.2V4.5c0-.6.4-1 1-1h7.7c.3 0 .5.1.7.3l7.6 7.6c.4.4.4 1 0 1.4l-7.7 7.7c-.4.4-1 .4-1.4 0l-7.6-7.6c-.2-.2-.3-.4-.3-.7Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="8" cy="8" r="1.4" fill="currentColor"/>',
+  },
+  gift: {
+    viewBox: '0 0 24 24',
+    body: '<rect x="3.5" y="8" width="17" height="4" rx="1" stroke="currentColor" stroke-width="1.5"/><path d="M5 12v7.5c0 .6.4 1 1 1h12c.6 0 1-.4 1-1V12M12 8v12.5M12 8S10.8 3.5 8.3 3.5a2.2 2.2 0 0 0 0 4.5H12Zm0 0s1.2-4.5 3.7-4.5a2.2 2.2 0 0 1 0 4.5H12Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>',
   },
 }
 

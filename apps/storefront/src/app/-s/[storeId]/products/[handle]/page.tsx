@@ -4,6 +4,7 @@ import {
   ReviewsWidget,
   variantOnPreorder,
 } from '@commerce/blocks'
+import { ProductOffers } from '@commerce/blocks/cart-upsell'
 import { mainProductRichtext, productFieldsRichtext } from '@commerce/blocks/richtext-node'
 import { loadProductPageExtras } from '@commerce/core'
 import { seoProse, seoSnippet } from '@commerce/core/catalog'
@@ -25,6 +26,7 @@ import { headers } from 'next/headers'
 import { notFound } from 'next/navigation'
 import { cache } from 'react'
 import PixelTrack from '@/components/analytics/pixel-track'
+import LiquidProductOffers from '@/components/cart/liquid-product-offers'
 import DeliveryEstimateWidget from '@/components/product/delivery-estimate'
 import EmiHint from '@/components/product/emi-hint'
 import EmiOffers from '@/components/product/emi-offers'
@@ -39,6 +41,8 @@ import LiquidPreorderNote from '@/components/theme/liquid-preorder-note'
 import { notifyMeAction } from '@/lib/back-in-stock-actions'
 import { backInStockContext } from '@/lib/back-in-stock-context'
 import { addLineAction } from '@/lib/cart-actions'
+import { addOfferAction } from '@/lib/cart-offer-actions'
+import { productCartOffers } from '@/lib/cart-offers'
 import { getProductByHandle, getProductSeo, type ProductDetail } from '@/lib/catalog'
 import { storeEmiOffers } from '@/lib/emi-offers'
 import { MARKET_HEADERS } from '@/lib/markets'
@@ -226,6 +230,16 @@ export default async function ProductPage({ params, searchParams }: Params) {
         : undefined
   const variant = defaultVariant(product)
   const isPreorder = variantOnPreorder(product, variant)
+  // Cart drawer & upsells app: quantity breaks and frequently bought together.
+  const cartOffers = await productCartOffers(storeId, product.id)
+  const offers = cartOffers ? (
+    <ProductOffers
+      data={cartOffers.data}
+      look={cartOffers.look}
+      theme={cartOffers.theme}
+      onAdd={addOfferAction}
+    />
+  ) : null
   const schema = productGraph(
     {
       ...product,
@@ -273,6 +287,7 @@ export default async function ProductPage({ params, searchParams }: Params) {
       reviews: reviews?.widget,
       // Loyalty points app's "Points on product" block counts from the default variant's price.
       loyalty: { pricePaise: variant?.pricePaise ?? null },
+      cartOffers: cartOffers ? { ...cartOffers, onAdd: addOfferAction } : null,
     },
     renderers: {
       MainProduct: (s) => {
@@ -293,7 +308,12 @@ export default async function ProductPage({ params, searchParams }: Params) {
             policyPanels={policies}
             // Drawn as `showEmiHint` / `showDeliveryEstimate` say (off on an imported theme, #1049).
             UnderPrice={UnderPrice}
-            belowBuy={<DeliveryEstimateWidget />}
+            belowBuy={
+              <>
+                <DeliveryEstimateWidget />
+                {cartOffers?.autoPlace ? offers : null}
+              </>
+            }
             NotifyMe={bis.installed ? NotifyMeForm : undefined}
             notifyMeProps={
               bis.installed
@@ -352,6 +372,11 @@ export default async function ProductPage({ params, searchParams }: Params) {
       {/* An imported theme's Judge.me review widget (an app block) draws our Reviews app here. */}
       {/* An imported theme's buy button gets the pre-order note its Shopify app printed. */}
       {product.preorder?.note ? <LiquidPreorderNote notes={liquidPreorderNotes(product)} /> : null}
+      {offers ? (
+        <LiquidProductOffers autoPlace={cartOffers?.autoPlace === true}>
+          {offers}
+        </LiquidProductOffers>
+      ) : null}
       {reviews ? (
         <LiquidAppBlock slot="reviews">
           <ReviewsWidget context={reviews.widget} />

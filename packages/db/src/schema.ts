@@ -2231,7 +2231,11 @@ export type DiscountStatus = 'active' | 'disabled'
  * Shopify's four discount types plus combo deals; `method` still says what a products/order/bxgy
  * discount gives (a combo keeps its own discount on each combo).
  */
-export type DiscountType = 'products' | 'order' | 'bxgy' | 'shipping' | 'combo'
+/**
+ * `gift`: a free (or cheaper) gift once a goal is met; the goal is measured without the gift
+ * unit it gives. Written by the Cart drawer & upsells app's reward tiers (`discounts/gift.ts`).
+ */
+export type DiscountType = 'products' | 'order' | 'bxgy' | 'shipping' | 'combo' | 'gift'
 /** `first_time`: only a shopper with no earlier paid order (`discounts/eligibility.ts`). */
 export type DiscountEligibility = 'all' | 'segments' | 'customers' | 'first_time'
 /** Which other discount classes this one may stack with at checkout. */
@@ -2246,7 +2250,8 @@ export type DiscountBxgy = {
     kind: 'quantity' | 'amount'
     quantity: number
     amountPaise: number
-    appliesTo: 'products' | 'collections'
+    /** `all`: any item in the cart (the Cart drawer app's upsell discount); never offered in the form. */
+    appliesTo: 'products' | 'collections' | 'all'
     ids: string[]
   }
   gets: { quantity: number; appliesTo: 'products' | 'collections'; ids: string[] }
@@ -2285,6 +2290,12 @@ export const discount = pgTable(
     minSubtotalPaise: integer('min_subtotal_paise'),
     /** Minimum number of items (eligible items for a products discount) in the cart. */
     minQuantity: integer('min_quantity'),
+    /**
+     * Stops applying once the goal reaches this (same measure as the minimum: items when
+     * `min_quantity` is set, else paise). The Cart drawer's "highest tier only" rewards set it to
+     * the next tier's goal; null (every merchant discount) means no upper bound.
+     */
+    goalBelow: integer('goal_below'),
     appliesTo: text('applies_to').$type<DiscountAppliesTo>().notNull().default('all'),
     /** Product or collection ids when applies_to narrows the scope. */
     appliesToIds: jsonb('applies_to_ids').$type<string[]>().notNull().default([]),
@@ -2320,6 +2331,11 @@ export const discount = pgTable(
     startsAt: timestamp('starts_at', { withTimezone: true }),
     endsAt: timestamp('ends_at', { withTimezone: true }),
     status: text('status').$type<DiscountStatus>().notNull().default('active'),
+    /**
+     * The app that owns this discount (`cart-upsell` for the Cart drawer's reward tiers and
+     * upsell discount); null for a merchant's own. Owned rows are changed only by their app.
+     */
+    managedBy: text('managed_by'),
     createdAt: createdAt(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

@@ -1,4 +1,5 @@
 import type { AppBlockSource } from '@commerce/blocks/puck'
+import { cartUpsellBlocks } from '@commerce/core/cart-upsell-blocks'
 import { loyaltyBlocks, loyaltyEmbeds } from '@commerce/core/loyalty-blocks'
 import { preorderBlocks } from '@commerce/core/preorder-block'
 import { affiliateBlocks } from '@commerce/plugin-affiliates/blocks'
@@ -35,6 +36,12 @@ export const APP_BLOCK_SOURCES: AppBlockSource[] = [
     icon: 'Gift',
     blocks: loyaltyBlocks,
     embeds: loyaltyEmbeds,
+  },
+  {
+    id: 'cart-upsell',
+    name: 'Cart drawer & upsells',
+    icon: 'ShoppingCart',
+    blocks: cartUpsellBlocks,
   },
   { id: 'delhivery', name: 'Delhivery', icon: 'Truck', blocks: delhiveryDeliveryCheckerBlocks },
   { id: 'shiprocket', name: 'Shiprocket', icon: 'Truck', blocks: shiprocketDeliveryCheckerBlocks },

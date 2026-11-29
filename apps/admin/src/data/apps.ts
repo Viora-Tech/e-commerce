@@ -56,6 +56,7 @@ export const appsContent = {
     typeBuiltin: `${siteConfig.brand.name} app`,
     typeConnection: 'Connection to another service',
     builtOn: 'Built on',
+    worksWith: 'Works with',
   },
   permissions: {
     title: (name: string) => `Install ${name}?`,

@@ -1,4 +1,4 @@
-import { type DiscountInput, discountType, normaliseCode } from '@commerce/core'
+import { CommerceError, type DiscountInput, discountType, normaliseCode } from '@commerce/core'
 import type {
   DiscountBxgy,
   DiscountCombinesWith,
@@ -124,6 +124,8 @@ export type DiscountListFilters = {
   usedMin?: number | undefined
   usedMax?: number | undefined
   limitReached?: boolean | undefined
+  /** Made and kept up to date by one of these apps (`managed_by`, e.g. the cart drawer). */
+  managedBy?: string[] | undefined
 }
 
 function filtersWhere(f: DiscountListFilters, now: Date) {
@@ -135,6 +137,7 @@ function filtersWhere(f: DiscountListFilters, now: Date) {
     f.lifecycles?.length ? or(...f.lifecycles.map((l) => lifecycleWhere(l, now))) : undefined,
     f.types?.length ? inArray(discount.type, f.types) : undefined,
     f.kinds?.length ? inArray(discount.kind, f.kinds) : undefined,
+    f.managedBy?.length ? inArray(discount.managedBy, f.managedBy) : undefined,
     f.activeTo
       ? or(isNull(discount.startsAt), lt(discount.startsAt, new Date(f.activeTo)))
       : undefined,
@@ -262,7 +265,7 @@ function productValuesOf(input: DiscountInput): Record<string, number> | null {
   return Object.fromEntries(Object.entries(map).filter(([id]) => chosen.has(id)))
 }
 
-function toRow(storeId: string, input: DiscountInput) {
+export function toRow(storeId: string, input: DiscountInput) {
   const productValues = productValuesOf(input)
   const type = discountType(input)
   return {
@@ -303,7 +306,22 @@ export class DiscountCodeTaken extends Error {
   }
 }
 
-async function assertCodeFree(tx: StoreTx, code: string | null, exceptId?: string) {
+/** An app owns this discount (the Cart drawer's reward tiers): only the app changes it. */
+export class DiscountManaged extends CommerceError {
+  constructor() {
+    super('DISCOUNT_MANAGED', 'This discount belongs to the Cart drawer app. Change it there.')
+  }
+}
+
+async function assertNotManaged(tx: StoreTx, id: string) {
+  const [row] = await tx
+    .select({ managedBy: discount.managedBy })
+    .from(discount)
+    .where(eq(discount.id, id))
+  if (row?.managedBy) throw new DiscountManaged()
+}
+
+export async function assertCodeFree(tx: StoreTx, code: string | null, exceptId?: string) {
   if (!code) return
   const [clash] = await tx.select({ id: discount.id }).from(discount).where(eq(discount.code, code))
   if (clash && clash.id !== exceptId) throw new DiscountCodeTaken(code)
@@ -322,6 +340,7 @@ export async function updateDiscount(
   id: string,
   input: DiscountInput,
 ) {
+  await assertNotManaged(tx, id)
   const row = toRow(storeId, input)
   await assertCodeFree(tx, row.code, id)
   const [updated] = await tx.update(discount).set(row).where(eq(discount.id, id)).returning()
@@ -329,6 +348,7 @@ export async function updateDiscount(
 }
 
 export async function setDiscountStatus(tx: StoreTx, id: string, status: 'active' | 'disabled') {
+  await assertNotManaged(tx, id)
   const [updated] = await tx
     .update(discount)
     .set({ status, updatedAt: new Date() })
@@ -342,6 +362,7 @@ export async function deleteDiscount(
   tx: StoreTx,
   id: string,
 ): Promise<{ outcome: 'deleted' | 'disabled' } | null> {
+  await assertNotManaged(tx, id)
   const [used] = await tx
     .select({ n: count() })
     .from(discountUsage)
@@ -378,6 +399,8 @@ export async function duplicateDiscount(tx: StoreTx, id: string) {
       ...rest,
       title: `${source.title} (copy)`,
       code,
+      // A copy is the merchant's own, even of an app's reward discount.
+      managedBy: null,
       usedCount: 0,
       status: 'disabled',
       updatedAt: new Date(),

@@ -1,3 +1,4 @@
+import { catalogueApp } from '@commerce/core/app-catalogue'
 import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
 import { ADMIN_APPS, matchAppPage } from '@/apps/registry'
@@ -37,9 +38,14 @@ export default async function AppPage({ params }: Params) {
   const app = apps.find((a) => a.id === pluginId)
   if (!app) notFound()
   if (!app.installed) {
+    const entry = catalogueApp(pluginId)
     return (
       <PageBody>
-        <AppListing app={app} />
+        <AppListing
+          app={app}
+          highlights={entry?.highlights ?? []}
+          worksWith={entry?.worksWith ?? []}
+        />
       </PageBody>
     )
   }

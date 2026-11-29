@@ -20,6 +20,16 @@ import OverviewPage from '@/components/apps/back-in-stock/overview-page'
 import SignupsList from '@/components/apps/back-in-stock/signups-list'
 import BluedartConnectPage from '@/components/apps/bluedart/connect-page'
 import BluedartOverviewPage from '@/components/apps/bluedart/overview-page'
+import CartUpsellAnalyticsPage from '@/components/apps/cart-upsell/analytics-page'
+import CartUpsellCartsPage from '@/components/apps/cart-upsell/carts-page'
+import CartUpsellDiscountBuilderPage from '@/components/apps/cart-upsell/discount-builder-page'
+import CartUpsellDiscountsPage from '@/components/apps/cart-upsell/discounts-page'
+import CartUpsellEditorPage from '@/components/apps/cart-upsell/editor-page'
+import CartUpsellHelpPage from '@/components/apps/cart-upsell/help-page'
+import CartUpsellHomePage from '@/components/apps/cart-upsell/home-page'
+import CartUpsellOffersPage from '@/components/apps/cart-upsell/offers-page'
+import CartUpsellSetupPage from '@/components/apps/cart-upsell/setup-page'
+import CartUpsellStickyPage from '@/components/apps/cart-upsell/sticky-page'
 import CashfreeConnectPage from '@/components/apps/cashfree/connect-page'
 import CashfreeOverviewPage from '@/components/apps/cashfree/overview-page'
 import ChatwootCustomerCard from '@/components/apps/chatwoot/customer-card'
@@ -248,6 +258,22 @@ export const ADMIN_APPS: Record<string, AdminApp> = {
       connect: DecentroConnectPage,
     },
     fullPages: ['connect'],
+  },
+  'cart-upsell': {
+    pages: {
+      '': CartUpsellHomePage,
+      carts: CartUpsellCartsPage,
+      editor: CartUpsellEditorPage,
+      setup: CartUpsellSetupPage,
+      offers: CartUpsellOffersPage,
+      analytics: CartUpsellAnalyticsPage,
+      discounts: CartUpsellDiscountsPage,
+      'discounts/[id]': CartUpsellDiscountBuilderPage,
+      'sticky-cart': CartUpsellStickyPage,
+      help: CartUpsellHelpPage,
+    },
+    // Upcart's editor fills the window under its own top bar (cart switcher, Publish).
+    fullPages: ['editor'],
   },
   loyalty: {
     pages: {

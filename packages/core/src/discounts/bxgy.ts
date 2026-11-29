@@ -5,13 +5,16 @@ import type { DiscountCartLine } from './evaluate'
 
 type Unit = { pricePaise: number; buys: boolean; gets: boolean }
 
+/** `all` (only the Cart drawer app's upsell discount writes it): any item in the cart. */
 const inScope = (
   line: DiscountCartLine,
-  scope: { appliesTo: 'products' | 'collections'; ids: string[] },
+  scope: { appliesTo: 'products' | 'collections' | 'all'; ids: string[] },
 ): boolean =>
-  scope.appliesTo === 'products'
-    ? scope.ids.includes(line.productId)
-    : (line.collectionIds ?? []).some((c) => scope.ids.includes(c))
+  scope.appliesTo === 'all'
+    ? true
+    : scope.appliesTo === 'products'
+      ? scope.ids.includes(line.productId)
+      : (line.collectionIds ?? []).some((c) => scope.ids.includes(c))
 
 /** Off one "gets" item: a percent of its price (10000 = free) or a fixed amount, never above it. */
 function unitOff(method: 'percent' | 'fixed', value: number, pricePaise: number): number {

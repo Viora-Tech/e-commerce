@@ -16,10 +16,23 @@ import { routes } from '@/lib/routes'
 import AppAccessList from './app-access-list'
 import AppLogo from './app-logo'
 
-type AppListingProps = { app: AppSummary }
+type AppListingProps = {
+  app: AppSummary
+  /** Key points from the app's catalogue listing, shown under the description. */
+  highlights?: readonly string[]
+  /** What the app works with, from its catalogue listing. */
+  worksWith?: readonly string[]
+}
+
+/**
+ * Cards size to their content: DataCard is `h-full` (to fill dashboard grid cells), which in
+ * these columns made the left card stretch to the right column's height and squeezed (and
+ * clipped, the Card being `overflow-hidden`) the stacked cards on the right.
+ */
+const CARD = 'h-auto'
 
 /** An app's listing (Figma "Apps / App listing"): what it does, what it can access, details, install. */
-export default function AppListing({ app }: AppListingProps) {
+export default function AppListing({ app, highlights = [], worksWith = [] }: AppListingProps) {
   // Hooks
   const copy = useCopy(appsContent)
 
@@ -81,15 +94,25 @@ export default function AppListing({ app }: AppListingProps) {
           )
         }
       />
-      <div className="grid gap-6 lg:grid-cols-[1fr_23.5rem]">
-        <div className="flex flex-col gap-6">
-          {app.description ? (
-            <DataCard title={copy.listing.whatItDoes}>
-              <p className="text-body text-muted-foreground">{app.description}</p>
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_23.5rem]">
+        <div className="flex min-w-0 flex-col gap-6">
+          {app.description || highlights.length > 0 ? (
+            <DataCard title={copy.listing.whatItDoes} className={CARD}>
+              <div className="flex flex-col gap-4">
+                {app.description ? (
+                  <p className="text-body text-muted-foreground">{app.description}</p>
+                ) : null}
+                {highlights.length > 0 ? <CheckList items={highlights} /> : null}
+              </div>
+            </DataCard>
+          ) : null}
+          {worksWith.length > 0 ? (
+            <DataCard title={copy.listing.worksWith} className={CARD}>
+              <CheckList items={worksWith} />
             </DataCard>
           ) : null}
           {app.credits.length > 0 ? (
-            <DataCard title={copy.listing.builtOn}>
+            <DataCard title={copy.listing.builtOn} className={CARD}>
               <ul className="flex flex-col gap-2">
                 {app.credits.map((c) => (
                   <li key={c.url}>
@@ -108,31 +131,36 @@ export default function AppListing({ app }: AppListingProps) {
             </DataCard>
           ) : null}
         </div>
-        <div className="flex flex-col gap-6">
-          <DataCard title={copy.listing.access}>
+        <div className="flex min-w-0 flex-col gap-6">
+          <DataCard title={copy.listing.access} className={CARD}>
             <div className="flex flex-col gap-3.5">
-              <ul className="flex flex-col gap-3">
-                {lines.map((line) => (
-                  <li key={line} className="flex items-start gap-2 text-body text-muted-foreground">
-                    <CheckIcon
-                      className="mt-0.5 size-4 shrink-0 text-foreground"
-                      aria-hidden="true"
-                    />
-                    {line}
-                  </li>
-                ))}
-              </ul>
+              {lines.length > 0 ? <CheckList items={lines} /> : null}
               {app.access.resources.length > 0 ? <AppAccessList app={app} /> : null}
               <p className="rounded-[0.625rem] bg-muted px-3 py-2.5 text-body text-muted-foreground">
                 {copy.permissions.nothingElse} {copy.listing.trust}
               </p>
             </div>
           </DataCard>
-          <DataCard title={copy.listing.details}>
+          <DataCard title={copy.listing.details} className={CARD}>
             <KeyValueList rows={details} variant="grid" />
           </DataCard>
         </div>
       </div>
     </>
+  )
+}
+
+/** A short list with a check before each line (key points, works with, what it will do). */
+function CheckList({ items }: { items: readonly string[] }) {
+  // Render logic
+  return (
+    <ul className="flex flex-col gap-2.5">
+      {items.map((item) => (
+        <li key={item} className="flex items-start gap-2 text-body text-muted-foreground">
+          <CheckIcon className="mt-0.5 size-4 shrink-0 text-foreground" aria-hidden="true" />
+          {item}
+        </li>
+      ))}
+    </ul>
   )
 }

@@ -28,6 +28,14 @@ import bulkActions from './bulk-actions'
 import bulkEdit from './bulk-edit'
 import bulkShip from './bulk-ship'
 import businessGst from './business-gst'
+import cartUpsell from './cart-upsell'
+import cartUpsellAnalytics from './cart-upsell-analytics'
+import cartUpsellCarts from './cart-upsell-carts'
+import cartUpsellDiscounts from './cart-upsell-discounts'
+import cartUpsellEditor from './cart-upsell-editor'
+import cartUpsellExtras from './cart-upsell-extras'
+import cartUpsellHelp from './cart-upsell-help'
+import cartUpsellSticky from './cart-upsell-sticky'
 import catalogs from './catalogs'
 import chatwoot from './chatwoot'
 import checkoutDraftEdit from './checkout-draft-edit'
@@ -254,6 +262,14 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...bulkEdit,
   ...bulkShip,
   ...businessGst,
+  ...cartUpsell,
+  ...cartUpsellCarts,
+  ...cartUpsellAnalytics,
+  ...cartUpsellDiscounts,
+  ...cartUpsellEditor,
+  ...cartUpsellExtras,
+  ...cartUpsellHelp,
+  ...cartUpsellSticky,
   ...checkoutRules,
   ...checkoutSettings,
   ...codRto,

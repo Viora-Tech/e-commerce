@@ -1,4 +1,5 @@
 import { automationsPlugin } from '@commerce/core/automations-app'
+import { cartUpsellPlugin } from '@commerce/core/cart-upsell-app'
 import { codRtoPlugin } from '@commerce/core/cod-rto-app'
 import { deliveryOptionsPlugin } from '@commerce/core/delivery-options-app'
 import { inboxPlugin } from '@commerce/core/inbox-app'
@@ -88,5 +89,6 @@ export default defineConfig({
     deliveryOptionsPlugin,
     loyaltyPlugin,
     socialPlugin,
+    cartUpsellPlugin,
   ],
 })

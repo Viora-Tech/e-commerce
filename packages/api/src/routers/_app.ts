@@ -15,6 +15,7 @@ import { billingRouter } from './billing'
 import { blogRouter } from './blog'
 import { bugReportsRouter } from './bug-reports'
 import { businessGstRouter } from './business-gst'
+import { cartUpsellRouter } from './cart-upsell'
 import { catalogsRouter } from './catalogs'
 import { chatwootRouter } from './chatwoot'
 import { checkoutSettingsRouter } from './checkout-settings'
@@ -143,6 +144,7 @@ export const appRouter = {
   pixels: pixelsRouter,
   codRto: codRtoRouter,
   loyalty: loyaltyRouter,
+  cartUpsell: cartUpsellRouter,
   deliveryOptions: deliveryOptionsRouter,
   platformApps: platformAppsRouter,
   backInStock: backInStockRouter,

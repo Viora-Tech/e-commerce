@@ -15,7 +15,6 @@ import { routes } from '@/lib/routes'
 import AppNav from './app-nav'
 import AppShellActions from './app-shell-actions'
 import AppShellContext from './app-shell-context'
-import AppUninstallButton from './app-uninstall-button'
 
 type AppShellProps = {
   appId: string
@@ -30,7 +29,7 @@ type AppShellProps = {
   tabs: { path: string; label: string }[]
   /** The manifest path of the page on screen, e.g. `''` or `'invoices/[id]'`. */
   active: string
-  /** Whether the app has a `settings` page, for the "…" menu's Settings item. */
+  /** Whether the app has a `settings` page (its sidebar row and the page context link to it). */
   hasSettings: boolean
   /** Connected, Needs setup or Error, as the Installed apps list reads it. */
   status: 'connected' | 'needsSetup' | 'error' | null
@@ -38,7 +37,7 @@ type AppShellProps = {
   problem: string | null
   /** Where to fix a Needs setup or Error app: its Connect page, its settings. */
   fixHref?: string | undefined
-  /** The app's one primary action, beside the "…" menu. */
+  /** The app's one primary action, top right of the page. */
   headerAction?: ReactNode
   /** The page draws the app's actions in its own header (registry `ownHeader`): float none. */
   ownHeader?: boolean
@@ -49,9 +48,10 @@ const hrefFor = (appId: string, path: string) =>
   path ? routes.apps.page(appId, ...path.split('/')) : routes.apps.page(appId)
 
 /**
- * An installed app's pages under one slim row: the app's status pill, its one primary action and
- * the "…" menu (Settings, Uninstall). No title row: the sidebar names the open app. On
- * desktop the app's pages live in the main sidebar under its row; phones keep the in-page menu.
+ * An installed app's pages: the app's status pill and its one primary action top right, when it
+ * has them. No title row (the sidebar names the open app) and no floating "…" menu (owner,
+ * 29 Nov 2026): Settings is a page in the app's sidebar, Uninstall is on the Installed apps list.
+ * On desktop the app's pages live in the main sidebar under its row; phones keep the in-page menu.
  */
 export default async function AppShell({
   appId,
@@ -81,11 +81,11 @@ export default async function AppShell({
   return (
     <PageBody>
       {/* No app title row and no gap (owner, 25 Nov 2026): the sidebar names the open app and
-          each page has its own title. The app's status pill, action and "…" menu float top right;
+          each page has its own title. The app's status pill and action float top right;
           only the first heading leaves room for them (AppShellActions), so tables and cards keep
           the page's full width like Orders (owner, 26 Nov 2026). */}
       <div className={cn('relative flex flex-col gap-5', PAGE_FILL_CHAIN)}>
-        {ownHeader ? null : (
+        {ownHeader || (!pillText && !headerAction) ? null : (
           <AppShellActions>
             {pillText && statusPill ? (
               // Shown in full (owner, 26 Nov 2026: "GSTIN … · numbering 2026-27" was cut); the
@@ -95,11 +95,6 @@ export default async function AppShell({
               </StatusChip>
             ) : null}
             {headerAction}
-            <AppUninstallButton
-              appId={appId}
-              name={name}
-              settingsHref={hasSettings ? hrefFor(appId, 'settings') : undefined}
-            />
           </AppShellActions>
         )}
         {status === 'needsSetup' || status === 'error' ? (

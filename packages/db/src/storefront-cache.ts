@@ -34,6 +34,8 @@ export const STOREFRONT_CACHE_TABLES = [
   'back_in_stock_settings',
   'blog',
   'business',
+  // Cart drawer & upsells app (0276): the live drawer every page draws.
+  'cart_drawer',
   'catalog',
   'catalog_collection',
   'catalog_price',
