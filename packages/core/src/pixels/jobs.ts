@@ -49,6 +49,8 @@ export type PixelStorefrontSendJob = {
   cartLineId?: string | undefined
   /** AddToCart: units just added, so the value is that add and not the whole cart line. */
   quantity?: number | undefined
+  /** Search: the words searched for (at most 100 characters). */
+  searchString?: string | undefined
 }
 
 export type PixelSendJob = PixelOrderSendJob | PixelStorefrontSendJob

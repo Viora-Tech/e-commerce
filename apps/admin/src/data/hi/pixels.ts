@@ -11,6 +11,7 @@ export default [
       InitiateCheckout: 'चेकआउट शुरू',
       AddPaymentInfo: 'पेमेंट का तरीका चुना',
       Purchase: 'खरीदारी',
+      Search: 'सर्च',
     },
     triggers: {
       placed: 'ऑर्डर होते ही',

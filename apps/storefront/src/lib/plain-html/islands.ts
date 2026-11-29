@@ -235,7 +235,25 @@ const ISLANDS = `(function () {
       inline("gtag('config'," + JSON.stringify(id) + ");");
     });
   }
+  // A Meta ad click waits in this browser for the banner's answer (lib/pixels/ad-click.ts):
+  // nothing is sent with it before a yes, and a no deletes it.
+  function adClick(consent) {
+    try {
+      if (consent && consent.marketing === false) { localStorage.removeItem('wc_ad_click'); return; }
+      var u = new URL(location.href);
+      var fb = u.searchParams.get('fbclid');
+      if (!fb || !/^[A-Za-z0-9_-]{1,500}$/.test(fb)) return;
+      var kept = JSON.parse(localStorage.getItem('wc_ad_click') || 'null');
+      if (kept && kept.fbclid === fb) return;
+      Array.from(u.searchParams.keys()).forEach(function (k) {
+        if (!/^(utm_[a-z]+|fbclid|gclid|gbraid|wbraid|ttclid|variant)$/.test(k)) u.searchParams.delete(k);
+      });
+      u.hash = '';
+      localStorage.setItem('wc_ad_click', JSON.stringify({ fbclid: fb, at: Date.now(), landingUrl: u.toString() }));
+    } catch (e) {}
+  }
   function apply(consent) {
+    adClick(consent);
     if (c.umami && (consent ? consent.analytics : !c.umami.waitForConsent)) {
       once('umami', function () { external(c.umami.src, { 'data-website-id': c.umami.websiteId }); });
     }

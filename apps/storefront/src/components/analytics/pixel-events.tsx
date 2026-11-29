@@ -4,6 +4,7 @@ import { pendingCommerceTracks, trackCommerce } from '@commerce/blocks'
 import type { MatchValues } from '@commerce/core/pixels'
 import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
+import { applyAdClickCookie } from '@/lib/pixels/ad-click'
 import {
   hashShopperFacts,
   listenForShopperFacts,
@@ -48,6 +49,8 @@ export default function PixelEvents({ pixels }: PixelEventsProps) {
     void loadServerMatch().then((server) => {
       if (!live) return
       applied = server
+      // An ad click kept from before the yes becomes the _fbc both copies carry.
+      applyAdClickCookie()
       initPixels(pixels, server)
       setReady(true)
       // Checkout: what the shopper types wins key by key over what the server knew.

@@ -11,7 +11,7 @@
  * from (`lib/tracking-paths.ts`). Kept in step with `track.ts` by `pixels-module.test.ts`.
  */
 export const PIXELS_MODULE = `window.__commerceIsland && window.__commerceIsland('pixels', function (c, api) {
-  var EVENTS = ['PageView', 'ViewContent', 'AddToCart', 'InitiateCheckout', 'AddPaymentInfo', 'Purchase'];
+  var EVENTS = ['PageView', 'ViewContent', 'AddToCart', 'InitiateCheckout', 'AddPaymentInfo', 'Purchase', 'Search'];
   var ADD_COUNT_KEY = 'wc_px_atc';
   api.inline(c.init);
 
@@ -41,7 +41,37 @@ export const PIXELS_MODULE = `window.__commerceIsland && window.__commerceIsland
     var ids = d.contentIds || (d.variantId ? [d.variantId] : []);
     if (ids.length) { o.content_ids = ids; o.content_type = 'product'; }
     if (typeof d.numItems === 'number') o.num_items = d.numItems;
+    if (d.name === 'Search' && typeof d.searchString === 'string' && d.searchString.trim()) o.search_string = d.searchString.trim().slice(0, 100);
     return o;
+  }
+  /* A Meta ad click kept before the yes (lib/pixels/ad-click.ts): 7 days, then dropped. */
+  var AD_CLICK_KEY = 'wc_ad_click';
+  var AD_CLICK_MS = 7 * 24 * 60 * 60 * 1000;
+  function adClick() {
+    try {
+      var v = JSON.parse(window.localStorage.getItem(AD_CLICK_KEY) || 'null');
+      if (!v || typeof v.fbclid !== 'string' || !/^[A-Za-z0-9_-]{1,500}$/.test(v.fbclid) || typeof v.at !== 'number') return null;
+      var age = Date.now() - v.at;
+      if (age < -60000 || age > AD_CLICK_MS) { window.localStorage.removeItem(AD_CLICK_KEY); return null; }
+      return v;
+    } catch (e) {
+      return null;
+    }
+  }
+  /* Its _fbc (first-seen time), unless the browser has one for the same or a newer click. */
+  function applyAdClick() {
+    var k = adClick();
+    if (!k) return;
+    try {
+      var m = /(?:^|; )_fbc=([^;]*)/.exec(window.document.cookie);
+      if (m) {
+        var parts = decodeURIComponent(m[1]).split('.');
+        if (parts.slice(3).join('.') === k.fbclid || Number(parts[2]) >= k.at) return;
+      }
+      var left = Math.floor((k.at + AD_CLICK_MS - Date.now()) / 1000);
+      if (left <= 0) return;
+      window.document.cookie = '_fbc=fb.1.' + k.at + '.' + k.fbclid + '; path=/; max-age=' + left + '; samesite=lax' + (location.protocol === 'https:' ? '; secure' : '');
+    } catch (e) {}
   }
   /* Manual advanced matching: SHA-256 hex values only, as /api/px/me hashes them (lib/pixels/match.ts). */
   var MATCH_KEYS = ['em', 'ph', 'fn', 'ln', 'ct', 'st', 'zp', 'country', 'external_id'];
@@ -64,6 +94,9 @@ export const PIXELS_MODULE = `window.__commerceIsland && window.__commerceIsland
     });
     var body = { name: d.name, eventId: id, url: location.href, productId: d.productId, variantId: d.variantId };
     if (d.name === 'AddToCart' && typeof d.numItems === 'number') body.quantity = d.numItems;
+    if (d.name === 'Search' && typeof d.searchString === 'string') body.searchString = d.searchString;
+    var k = adClick();
+    if (k && typeof k.landingUrl === 'string') body.landingUrl = k.landingUrl;
     api.send('/api/px', body);
   }
   /* Each pixel is initialised once, with the matching when /api/px/me answers in time. */
@@ -72,6 +105,7 @@ export const PIXELS_MODULE = `window.__commerceIsland && window.__commerceIsland
     if (started) return;
     started = true;
     var m = match(raw);
+    applyAdClick();
     c.pixels.forEach(function (p) { if (m) window.fbq('init', p.id, m); else window.fbq('init', p.id); });
     (window.__commerceTrack || []).forEach(function (d) { if (!d.handled) send(d); });
     send({ name: 'PageView' });

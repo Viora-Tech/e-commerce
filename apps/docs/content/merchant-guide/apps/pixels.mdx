@@ -29,6 +29,7 @@ Each pixel sends, if you leave them ticked:
 - **Checkout started**: when checkout opens.
 - **Payment method picked** (Meta's AddPaymentInfo): when the shopper picks a way to pay at checkout, once per way to pay. Pixels added before 26 October 2026 have it unticked: tick it on the pixel's card to send it.
 - **Purchase**: see below.
+- **Search**: a search on your store, with the words searched for. Pixels added before 29 November 2026 have it unticked: tick it on the pixel's card to send it.
 
 Values and products come from your catalogue and the cart, never from the browser. Customer details (email, phone, name, city, state, PIN) are hashed with SHA-256 before they leave Koomerce.
 
@@ -45,6 +46,8 @@ Meta only accepts server events within 7 days of the order. An order delivered l
 ## Consent
 
 Nothing is sent, from the browser or the server, unless the shopper said yes to **Marketing** in the cookie banner. The marketing line names advertising partners such as Meta. When Pixels was released, every store's banner was asked again once.
+
+A shopper who comes from a Meta ad often answers the banner a few pages later. Until then the shopper's browser keeps only the ad's click id (and the landing page's campaign tags) for up to 7 days; nothing goes to Meta or to Koomerce with it. On a yes, the browser and server events carry it, so Meta can tie the visit and the sale to the ad. On a no it is deleted.
 
 ## Test your setup
 

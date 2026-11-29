@@ -36,6 +36,8 @@ export type PixelEventName =
   /** The shopper picked a way to pay at checkout (Meta's AddPaymentInfo). */
   | 'AddPaymentInfo'
   | 'Purchase'
+  /** A storefront search ran (Meta's Search, with `search_string`). */
+  | 'Search'
 /**
  * When the server Purchase is sent. `paid_or_delivered`: a prepaid order when it is paid, a COD
  * order when it is delivered (owner decision, 2026-10-24).
