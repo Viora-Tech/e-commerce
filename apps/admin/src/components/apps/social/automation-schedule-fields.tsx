@@ -1,11 +1,11 @@
 'use client'
 
-import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
 import SettingsRow from '@/components/settings/settings-row'
 import { socialSetupContent } from '@/data/social-setup'
 import { useCopy } from '@/hooks/use-copy'
 import { type AutomationForm, HOURS } from './automation-form'
 import DayPicker from './day-picker'
+import SocialSelect from './social-select'
 
 type AutomationScheduleFieldsProps = {
   form: AutomationForm
@@ -41,34 +41,26 @@ export default function AutomationScheduleFields({
             description={a.newProduct.delayHelp}
             htmlFor={`${id}-delay`}
           >
-            <NativeSelect
+            <SocialSelect
               id={`${id}-delay`}
               value={String(form.delayMinutes)}
-              onChange={(e) => onChange({ delayMinutes: Number(e.target.value) })}
-            >
-              {DELAYS.map((d) => (
-                <NativeSelectOption key={d} value={d}>
-                  {a.newProduct.delays[d]}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
+              onChange={(v) => onChange({ delayMinutes: Number(v) })}
+              options={[
+                ...DELAYS.map((d) => ({ value: String(d), label: a.newProduct.delays[d] })),
+              ]}
+            />
           </SettingsRow>
           <SettingsRow
             label={a.newProduct.dailyCap}
             description={a.newProduct.dailyCapHelp}
             htmlFor={`${id}-cap`}
           >
-            <NativeSelect
+            <SocialSelect
               id={`${id}-cap`}
               value={String(form.postsPerDay)}
-              onChange={(e) => onChange({ postsPerDay: Number(e.target.value) })}
-            >
-              {CAPS.map((n) => (
-                <NativeSelectOption key={n} value={String(n)}>
-                  {n}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
+              onChange={(v) => onChange({ postsPerDay: Number(v) })}
+              options={[...CAPS.map((n) => ({ value: String(n), label: String(n) }))]}
+            />
           </SettingsRow>
         </>
       ) : (
@@ -84,46 +76,36 @@ export default function AutomationScheduleFields({
             />
           </SettingsRow>
           <SettingsRow label={a.routine.perDay} htmlFor={`${id}-per-day`}>
-            <NativeSelect
+            <SocialSelect
               id={`${id}-per-day`}
               value={String(form.postsPerDay)}
-              onChange={(e) => onChange({ postsPerDay: Number(e.target.value) })}
-            >
-              {[1, 2, 3].map((n) => (
-                <NativeSelectOption key={n} value={String(n)}>
-                  {n}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
+              onChange={(v) => onChange({ postsPerDay: Number(v) })}
+              options={[...[1, 2, 3].map((n) => ({ value: String(n), label: String(n) }))]}
+            />
           </SettingsRow>
           <SettingsRow label={a.routine.source} htmlFor={`${id}-source`}>
             <div className="flex flex-col gap-2">
-              <NativeSelect
+              <SocialSelect
                 id={`${id}-source`}
                 value={form.productSource}
-                onChange={(e) =>
-                  onChange({ productSource: e.target.value as AutomationForm['productSource'] })
-                }
-              >
-                {(['newest', 'collection', 'random'] as const).map((s) => (
-                  <NativeSelectOption key={s} value={s}>
-                    {a.routine.sources[s]}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
+                onChange={(v) => onChange({ productSource: v as AutomationForm['productSource'] })}
+                options={[
+                  ...(['newest', 'collection', 'random'] as const).map((s) => ({
+                    value: String(s),
+                    label: a.routine.sources[s],
+                  })),
+                ]}
+              />
               {form.productSource === 'collection' ? (
-                <NativeSelect
+                <SocialSelect
                   aria-label={a.routine.collection}
                   value={form.collectionId ?? ''}
-                  onChange={(e) => onChange({ collectionId: e.target.value || null })}
-                >
-                  <NativeSelectOption value="">{a.routine.pickCollection}</NativeSelectOption>
-                  {collections.map((c) => (
-                    <NativeSelectOption key={c.id} value={c.id}>
-                      {c.title}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
+                  onChange={(v) => onChange({ collectionId: v || null })}
+                  options={[
+                    { value: '', label: a.routine.pickCollection },
+                    ...collections.map((c) => ({ value: String(c.id), label: c.title })),
+                  ]}
+                />
               ) : null}
             </div>
           </SettingsRow>
@@ -131,43 +113,30 @@ export default function AutomationScheduleFields({
       )}
       <SettingsRow label={a.window} description={a.windowHelp}>
         <div className="flex items-center gap-2">
-          <NativeSelect
+          <SocialSelect
             aria-label={a.window}
             value={form.windowFrom}
-            onChange={(e) => onChange({ windowFrom: e.target.value })}
-          >
-            {HOURS.map((h) => (
-              <NativeSelectOption key={h} value={h}>
-                {h}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+            onChange={(v) => onChange({ windowFrom: v })}
+            options={[...HOURS.map((h) => ({ value: String(h), label: String(h) }))]}
+          />
           <span className="text-body text-muted-foreground">{a.and}</span>
-          <NativeSelect
+          <SocialSelect
             aria-label={a.window}
             value={form.windowTo}
-            onChange={(e) => onChange({ windowTo: e.target.value })}
-          >
-            {[...HOURS.slice(1), '23:59'].map((h) => (
-              <NativeSelectOption key={h} value={h}>
-                {h}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+            onChange={(v) => onChange({ windowTo: v })}
+            options={[
+              ...[...HOURS.slice(1), '23:59'].map((h) => ({ value: String(h), label: String(h) })),
+            ]}
+          />
         </div>
       </SettingsRow>
       <SettingsRow label={a.repeat} description={a.repeatHelp} htmlFor={`${id}-repeat`}>
-        <NativeSelect
+        <SocialSelect
           id={`${id}-repeat`}
           value={String(form.noRepeatDays)}
-          onChange={(e) => onChange({ noRepeatDays: Number(e.target.value) })}
-        >
-          {REPEAT_DAYS.map((d) => (
-            <NativeSelectOption key={d} value={String(d)}>
-              {a.days(d)}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
+          onChange={(v) => onChange({ noRepeatDays: Number(v) })}
+          options={[...REPEAT_DAYS.map((d) => ({ value: String(d), label: a.days(d) }))]}
+        />
       </SettingsRow>
     </>
   )

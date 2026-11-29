@@ -1,5 +1,6 @@
 import { ImageIcon, Video } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
+import FallbackImage from '@/components/layout/fallback-image'
 
 type PostThumbProps = {
   url: string | null
@@ -7,7 +8,7 @@ type PostThumbProps = {
   className?: string
 }
 
-/** A post's first picture as a small square; a video or a missing picture shows its icon. */
+/** A post's first picture as a small square; a video, or a picture missing or failing to load, shows its icon. */
 export default function PostThumb({ url, video = false, className }: PostThumbProps) {
   // Render logic
   const box = cn(
@@ -18,7 +19,11 @@ export default function PostThumb({ url, video = false, className }: PostThumbPr
   return (
     <span className={box}>
       {url && !video ? (
-        <img src={url} alt="" className="size-full object-cover" loading="lazy" />
+        <FallbackImage
+          src={url}
+          className="size-full object-cover"
+          fallback={<ImageIcon className="size-5" aria-hidden />}
+        />
       ) : video ? (
         <Video className="size-5" />
       ) : (

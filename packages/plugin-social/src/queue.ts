@@ -214,7 +214,7 @@ export async function updateSocialPost(
   return true
 }
 
-/** Home's counts: sent this month, waiting to go, waiting for approval, failed in 30 days. */
+/** Home's counts (sent this month, waiting to go, waiting for approval, failed in 30 days) and the Posts tab counts. */
 export async function socialStats(tx: StoreTx, now = new Date()) {
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1)
   const monthAgo = new Date(now.getTime() - 30 * 24 * 60 * 60_000)
@@ -234,7 +234,25 @@ export async function socialStats(tx: StoreTx, now = new Date()) {
     .from(socialPostTarget)
     .where(and(eq(socialPostTarget.status, 'failed'), gte(socialPostTarget.updatedAt, monthAgo)))
   const count = (s: SocialPostStatus) => Number(byStatus.find((r) => r.status === s)?.n ?? 0)
+  // The Posts page's tab counts, over the same statuses each tab lists.
+  const allStatuses = [...new Set(Object.values(TAB_STATUSES).flat())]
+  const tabRows = await tx
+    .select({ status: socialPost.status, n: sql<number>`count(*)::int` })
+    .from(socialPost)
+    .where(inArray(socialPost.status, allStatuses))
+    .groupBy(socialPost.status)
+  const tabCount = (tab: Exclude<SocialQueueTab, 'all'>) =>
+    TAB_STATUSES[tab].reduce(
+      (sum, s) => sum + Number(tabRows.find((r) => r.status === s)?.n ?? 0),
+      0,
+    )
   return {
+    tabs: {
+      scheduled: tabCount('scheduled'),
+      needs_approval: tabCount('needs_approval'),
+      published: tabCount('published'),
+      failed: tabCount('failed'),
+    },
     publishedThisMonth: Number(sent?.n ?? 0),
     scheduled: count('scheduled') + count('publishing'),
     needsApproval: count('needs_approval'),

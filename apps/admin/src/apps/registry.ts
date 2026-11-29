@@ -277,6 +277,17 @@ export const ADMIN_APPS: Record<string, AdminApp> = {
       welcome: SocialWelcomePage,
     },
     fullPages: ['welcome'],
+    // No floating "…" over the pages (owner, 29 Nov 2026): Settings is in the app's sidebar.
+    ownHeader: [
+      '',
+      'calendar',
+      'posts',
+      'posts/new',
+      'posts/[id]',
+      'automations',
+      'accounts',
+      'settings',
+    ],
   },
   snapmint: {
     pages: {

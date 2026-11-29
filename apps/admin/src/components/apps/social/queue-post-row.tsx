@@ -1,12 +1,12 @@
 'use client'
 
-import { ExternalLink, RotateCcw } from '@commerce/ui/icons'
-import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
+import { CheckIcon, ExternalLink, Pencil, RotateCcw, X } from '@commerce/ui/icons'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import type { ActionItem } from '@/components/layout/action-menu'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
 import StatusChip from '@/components/layout/status-chip'
+import RowMenu from '@/components/table/row-menu'
 import { socialContent } from '@/data/social'
 import { useCopy, useLocale } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
@@ -25,7 +25,10 @@ type QueuePostRowProps = {
 
 const EDITABLE = new Set(['draft', 'needs_approval', 'scheduled'])
 
-/** One post in the queue: picture, words, time, each account's result and the post's actions. */
+/**
+ * One post in the queue: picture, words, time, its status chip and each account's result; every
+ * action (approve, edit, try again, view, cancel) sits in one ⋯ menu at the row's end.
+ */
 export default function QueuePostRow({ post, onChanged }: QueuePostRowProps) {
   // Hooks
   const copy = useCopy(socialContent)
@@ -47,7 +50,11 @@ export default function QueuePostRow({ post, onChanged }: QueuePostRowProps) {
     }
   }
   const handleApprove = () => run(() => api.social.approvePost({ id: post.id }), q.approved)
-  const handleRetry = (id: string) => run(() => api.social.retryTarget({ id }), q.retried)
+  const handleRetry = () =>
+    run(
+      () => Promise.all(failedTargets.map((t) => api.social.retryTarget({ id: t.id }))),
+      q.retried,
+    )
   const handleCancel = () => run(() => api.social.cancelPost({ id: post.id }), q.cancelled)
 
   // Render logic
@@ -57,6 +64,52 @@ export default function QueuePostRow({ post, onChanged }: QueuePostRowProps) {
   const editable = EDITABLE.has(post.status) && !started
   const cancellable = post.targets.some((t) => t.status === 'scheduled')
   const published = post.targets.find((t) => t.publishedAt)?.publishedAt
+  const failedTargets = post.targets.filter((t) => t.status === 'failed')
+  const items: ActionItem[] = [
+    {
+      label: q.approve,
+      tip: q.tips.approve,
+      icon: CheckIcon,
+      hidden: post.status !== 'needs_approval',
+      onSelect: handleApprove,
+    },
+    {
+      label: q.edit,
+      tip: q.tips.edit,
+      icon: Pencil,
+      hidden: !editable,
+      href: routes.apps.page('social', 'posts', post.id),
+    },
+    {
+      label: q.retry,
+      tip: q.tips.retry,
+      icon: RotateCcw,
+      hidden: failedTargets.length === 0,
+      onSelect: handleRetry,
+    },
+    ...post.targets.flatMap((t) =>
+      t.permalink
+        ? [
+            {
+              id: `view-${t.id}`,
+              label: q.viewOn(copy.networks[t.network ?? 'instagram']),
+              tip: q.tips.view,
+              icon: ExternalLink,
+              href: t.permalink,
+              newTab: true,
+            },
+          ]
+        : [],
+    ),
+    {
+      label: q.cancel,
+      tip: q.tips.cancel,
+      icon: X,
+      destructive: true,
+      hidden: !cancellable,
+      onSelect: () => setCancelling(true),
+    },
+  ]
   const timeLine =
     post.status === 'needs_approval'
       ? q.waitingApproval
@@ -67,7 +120,7 @@ export default function QueuePostRow({ post, onChanged }: QueuePostRowProps) {
           : ''
 
   return (
-    <li className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-start">
+    <li className="flex gap-3 px-5 py-4">
       <PostThumb url={post.thumbUrl} video={post.thumbIsVideo} className="size-16" />
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-2">
@@ -94,53 +147,12 @@ export default function QueuePostRow({ post, onChanged }: QueuePostRowProps) {
               {t.errorMessage && t.status !== 'published' ? (
                 <span className="text-muted-foreground">{t.errorMessage}</span>
               ) : null}
-              {t.permalink ? (
-                <a
-                  href={t.permalink}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-link hover:underline"
-                >
-                  {q.view}
-                  <ExternalLink className="size-3.5" />
-                </a>
-              ) : null}
-              {t.status === 'failed' ? (
-                <Button
-                  size="xs"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => handleRetry(t.id)}
-                >
-                  <RotateCcw />
-                  {q.retry}
-                </Button>
-              ) : null}
             </li>
           ))}
         </ul>
       </div>
-      <div className="flex shrink-0 flex-wrap gap-2">
-        {post.status === 'needs_approval' ? (
-          <Button size="sm" disabled={busy} onClick={handleApprove}>
-            {q.approve}
-          </Button>
-        ) : null}
-        {editable ? (
-          <Button
-            size="sm"
-            variant="outline"
-            nativeButton={false}
-            render={<Link href={routes.apps.page('social', 'posts', post.id)} />}
-          >
-            {q.edit}
-          </Button>
-        ) : null}
-        {cancellable ? (
-          <Button size="sm" variant="ghost" disabled={busy} onClick={() => setCancelling(true)}>
-            {q.cancel}
-          </Button>
-        ) : null}
+      <div className="shrink-0">
+        <RowMenu compact items={busy ? items.map((i) => ({ ...i, disabled: true })) : items} />
       </div>
       <ConfirmDialog
         open={cancelling}

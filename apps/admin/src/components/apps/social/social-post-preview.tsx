@@ -2,6 +2,7 @@
 
 import { ImageIcon, Video } from '@commerce/ui/icons'
 import { useState } from 'react'
+import FallbackImage from '@/components/layout/fallback-image'
 import PillTabs from '@/components/layout/pill-tabs'
 import { socialContent } from '@/data/social'
 import { socialComposeContent } from '@/data/social-compose'
@@ -14,6 +15,8 @@ type SocialPostPreviewProps = {
   networks: SocialNetwork[]
   /** The account name above the picture. */
   name: string
+  /** The store's logo in the round avatar; the name's initials when there is none. */
+  logoUrl?: string | null
   imageUrl: string | null
   video?: boolean
   /** Caption per network (overrides already applied). */
@@ -28,6 +31,7 @@ type SocialPostPreviewProps = {
 export default function SocialPostPreview({
   networks,
   name,
+  logoUrl = null,
   imageUrl,
   video = false,
   captionFor,
@@ -57,15 +61,23 @@ export default function SocialPostPreview({
       ) : null}
       <div className="overflow-hidden rounded-lg border border-border bg-card">
         <div className="flex items-center gap-2 px-3 py-2.5">
-          <span className="flex size-7 items-center justify-center rounded-full bg-muted text-caption font-medium text-foreground">
-            {initials}
+          <span className="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-muted text-caption font-medium text-foreground">
+            <FallbackImage
+              src={logoUrl}
+              className="size-full bg-card object-contain"
+              fallback={initials}
+            />
           </span>
           <span className="flex-1 truncate text-body font-medium text-foreground">{name}</span>
           <NetworkMark network={network} />
         </div>
         <div className="flex aspect-[4/5] items-center justify-center bg-muted text-muted-foreground">
           {imageUrl && !video ? (
-            <img src={imageUrl} alt="" className="size-full object-cover" />
+            <FallbackImage
+              src={imageUrl}
+              className="size-full object-cover"
+              fallback={<ImageIcon className="size-8" aria-hidden />}
+            />
           ) : video ? (
             <Video className="size-8" />
           ) : (

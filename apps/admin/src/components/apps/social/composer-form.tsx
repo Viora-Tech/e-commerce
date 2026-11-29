@@ -1,5 +1,6 @@
 'use client'
 
+import { cn } from '@commerce/ui/lib/utils'
 import { Button } from '@commerce/ui/shadcn/button'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -25,7 +26,12 @@ import {
 } from './composer-state'
 import ComposerWhenCard from './composer-when-card'
 import SocialPostPreview from './social-post-preview'
-import { parseHashtags, type SocialAccount, type SocialSettingsData } from './social-types'
+import {
+  COMPOSER_CARD,
+  parseHashtags,
+  type SocialAccount,
+  type SocialSettingsData,
+} from './social-types'
 
 type ComposerFormProps = {
   /** Null: a new post. */
@@ -77,8 +83,11 @@ export default function ComposerForm({
       } else {
         await api.social.createPost({
           productId: draft.source === 'product' ? (draft.product?.id ?? null) : null,
-          mediaIds: draft.source === 'upload' ? draft.media.map((m) => m.id) : [],
-          pictures: draft.pictures,
+          mediaIds:
+            draft.source === 'upload'
+              ? draft.media.map((m) => m.id)
+              : draft.productMedia.map((m) => m.id),
+          pictures: Math.max(1, draft.productMedia.length),
           accountIds: draft.accountIds,
           caption: draft.caption,
           hashtags,
@@ -103,13 +112,14 @@ export default function ComposerForm({
   const hashtags = parseHashtags(draft.hashtags)
   const firstUpload = draft.media[0]
   const previewImage =
-    draft.source === 'product' ? (draft.product?.imageUrl ?? null) : (firstUpload?.url ?? null)
+    draft.source === 'product'
+      ? (draft.productMedia[0]?.url ?? draft.product?.imageUrl ?? null)
+      : (firstUpload?.url ?? null)
   const previewVideo =
     draft.source === 'upload' && (firstUpload?.contentType?.startsWith('video/') ?? false)
-  const name =
-    accounts.find((a) => draft.accountIds.includes(a.id))?.username ??
-    accounts.find((a) => draft.accountIds.includes(a.id))?.name ??
-    c.preview
+  // The picked account's name, else the store's (never a placeholder word).
+  const account = accounts.find((a) => draft.accountIds.includes(a.id))
+  const name = account?.username || account?.name || settings.store.name || c.preview
   const back = routes.apps.page('social', 'posts')
   const saveLabel = editing
     ? c.saveChanges
@@ -120,7 +130,7 @@ export default function ComposerForm({
         : c.schedule
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="mx-auto flex w-full max-w-[60rem] flex-col gap-5">
       <PageHeader
         back={{ label: c.back, href: back }}
         title={editing ? c.editTitle : c.newTitle}
@@ -136,7 +146,7 @@ export default function ComposerForm({
         }
       />
       {editable ? null : <NoticeBar>{c.notEditable}</NoticeBar>}
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex flex-col gap-5">
           <ComposerContentCard draft={draft} onChange={handleChange} locked={editing} />
           <ComposerAccountsCard
@@ -150,6 +160,7 @@ export default function ComposerForm({
             draft={draft}
             chosen={chosen}
             networks={settings.networks}
+            defaultHashtags={settings.settings.defaultHashtags}
             onChange={handleChange}
           />
           <ComposerWhenCard
@@ -161,11 +172,12 @@ export default function ComposerForm({
           />
         </div>
         <div className="lg:sticky lg:top-4 lg:self-start">
-          <DataCard title={c.preview}>
+          <DataCard title={c.preview} className={cn('h-auto', COMPOSER_CARD)}>
             {previewImage || draft.caption ? (
               <SocialPostPreview
                 networks={chosen}
                 name={name}
+                logoUrl={settings.store.logoUrl}
                 imageUrl={previewImage}
                 video={previewVideo}
                 captionFor={(n) => draft.captions[n] || draft.caption}

@@ -1,6 +1,12 @@
 /** SOURCE OF TRUTH: the Social posting router — WHAT: what the Meta popup needs, finishing the connect, listing and disconnecting accounts, a temporary "post now" for testing on real accounts from localhost, the automations (new product, weekly routine), approving a waiting post and the caption preview / WHY: the admin screens (built after the SS capture) and any test go through one checked path; tokens never leave the server */
 import { loadEnv, settingsSecret } from '@commerce/config'
-import { enqueueAppJob, META_GRAPH_VERSION, permissions, storefrontOriginFor } from '@commerce/core'
+import {
+  enqueueAppJob,
+  liveThemeSettings,
+  META_GRAPH_VERSION,
+  permissions,
+  storefrontOriginFor,
+} from '@commerce/core'
 import type { StoreTx } from '@commerce/db'
 import {
   AutomationInputSchema,
@@ -56,6 +62,20 @@ import {
 } from '../services/social-caption.service'
 
 type Ctx = { tx: StoreTx; scope: { storeId: string } }
+
+/** The live theme's logo as an absolute URL (a root-relative one on the storefront), or null. */
+async function storeLogo(tx: StoreTx, storeId: string): Promise<string | null> {
+  try {
+    const url = (await liveThemeSettings(tx, storeId)).brand.logo?.url
+    if (!url) return null
+    if (/^https?:\/\//i.test(url)) return url
+    if (!url.startsWith('/')) return null
+    const origin = await storefrontOriginFor(tx, storeId, loadEnv(process.env).STOREFRONT_URL)
+    return `${origin.replace(/\/$/, '')}${url}`
+  } catch {
+    return null
+  }
+}
 
 /** The settings, after checking the store installed the app. */
 async function installed(context: Ctx) {
@@ -203,7 +223,7 @@ export const socialRouter = {
       return listSocialPosts(context.tx, input)
     }),
 
-  /** Home's counts. */
+  /** Home's counts and the Posts tab counts. */
   stats: can(permissions.MARKETING_READ).handler(async ({ context }) => {
     await installed(context)
     return socialStats(context.tx)
@@ -234,10 +254,13 @@ export const socialRouter = {
   /** Caption defaults, approvals, links, the store's time zone, best times and each network's limits. */
   settings: can(permissions.MARKETING_READ).handler(async ({ context }) => {
     const settings = await installed(context)
-    const { timeZone } = await storeFacts(context.tx, context.scope.storeId)
+    const { storeId } = context.scope
+    const { timeZone, name } = await storeFacts(context.tx, storeId)
     return {
       settings: publicSocialSettings(settings),
       timeZone,
+      // The composer preview's header when no account is picked: the store's name and logo.
+      store: { name, logoUrl: await storeLogo(context.tx, storeId) },
       x: {
         callbackUrl: socialXCallbackUrl(loadEnv(process.env).ADMIN_URL),
         scopes: SOCIAL_X_SCOPES,

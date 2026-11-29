@@ -1,12 +1,12 @@
 'use client'
 
 import { Input } from '@commerce/ui/shadcn/input'
-import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
 import { Switch } from '@commerce/ui/shadcn/switch'
 import SettingsRow from '@/components/settings/settings-row'
 import { socialSetupContent } from '@/data/social-setup'
 import { useCopy } from '@/hooks/use-copy'
 import type { CaptionStyleForm } from './automation-form'
+import SocialSelect from './social-select'
 import { CAPTION_TONES } from './social-types'
 
 type CaptionStyleFieldsProps = {
@@ -30,53 +30,39 @@ export default function CaptionStyleFields({ idPrefix, value, onChange }: Captio
   return (
     <>
       <SettingsRow label={a.captionMode} description={a.modeHelp} htmlFor={`${idPrefix}-mode`}>
-        <NativeSelect
+        <SocialSelect
           id={`${idPrefix}-mode`}
           value={value.mode}
-          onChange={(e) => handlePatch({ mode: e.target.value as CaptionStyleForm['mode'] })}
-        >
-          <NativeSelectOption value="ai">{a.modes.ai}</NativeSelectOption>
-          <NativeSelectOption value="template">{a.modes.template}</NativeSelectOption>
-        </NativeSelect>
+          onChange={(v) => handlePatch({ mode: v as CaptionStyleForm['mode'] })}
+          options={[
+            { value: 'ai', label: a.modes.ai },
+            { value: 'template', label: a.modes.template },
+          ]}
+        />
       </SettingsRow>
       <SettingsRow label={a.tone} htmlFor={`${idPrefix}-tone`}>
-        <NativeSelect
+        <SocialSelect
           id={`${idPrefix}-tone`}
           value={value.tone}
-          onChange={(e) => handlePatch({ tone: e.target.value as CaptionStyleForm['tone'] })}
-        >
-          {CAPTION_TONES.map((t) => (
-            <NativeSelectOption key={t} value={t}>
-              {s.tones[t]}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
+          onChange={(v) => handlePatch({ tone: v as CaptionStyleForm['tone'] })}
+          options={[...CAPTION_TONES.map((t) => ({ value: String(t), label: s.tones[t] }))]}
+        />
       </SettingsRow>
       <SettingsRow label={a.emoji} htmlFor={`${idPrefix}-emoji`}>
-        <NativeSelect
+        <SocialSelect
           id={`${idPrefix}-emoji`}
           value={value.emoji}
-          onChange={(e) => handlePatch({ emoji: e.target.value as CaptionStyleForm['emoji'] })}
-        >
-          {EMOJI.map((e) => (
-            <NativeSelectOption key={e} value={e}>
-              {a.emojis[e]}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
+          onChange={(v) => handlePatch({ emoji: v as CaptionStyleForm['emoji'] })}
+          options={[...EMOJI.map((e) => ({ value: String(e), label: a.emojis[e] }))]}
+        />
       </SettingsRow>
       <SettingsRow label={a.hashtagCount} htmlFor={`${idPrefix}-tags`}>
-        <NativeSelect
+        <SocialSelect
           id={`${idPrefix}-tags`}
           value={String(value.hashtagCount)}
-          onChange={(e) => handlePatch({ hashtagCount: Number(e.target.value) })}
-        >
-          {HASHTAG_COUNTS.map((n) => (
-            <NativeSelectOption key={n} value={String(n)}>
-              {n}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
+          onChange={(v) => handlePatch({ hashtagCount: Number(v) })}
+          options={[...HASHTAG_COUNTS.map((n) => ({ value: String(n), label: String(n) }))]}
+        />
       </SettingsRow>
       <SettingsRow label={a.includePrice} htmlFor={`${idPrefix}-price`}>
         <Switch

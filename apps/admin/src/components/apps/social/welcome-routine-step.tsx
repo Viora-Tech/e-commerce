@@ -1,7 +1,6 @@
 'use client'
 
 import { Button } from '@commerce/ui/shadcn/button'
-import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
 import { Switch } from '@commerce/ui/shadcn/switch'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
@@ -15,6 +14,7 @@ import { errorText } from '@/lib/api-errors'
 import { routes } from '@/lib/routes'
 import { automationForm, automationInput, HOURS } from './automation-form'
 import DayPicker from './day-picker'
+import SocialSelect from './social-select'
 import type { SocialAccount } from './social-types'
 
 type WelcomeRoutineStepProps = {
@@ -70,43 +70,33 @@ export default function WelcomeRoutineStep({ accounts, onBack }: WelcomeRoutineS
           />
         </SettingsRow>
         <SettingsRow label={w.perDay} htmlFor="welcome-per-day">
-          <NativeSelect
+          <SocialSelect
             id="welcome-per-day"
             value={String(form.postsPerDay)}
-            onChange={(e) => setForm((f) => ({ ...f, postsPerDay: Number(e.target.value) }))}
-          >
-            {[1, 2, 3].map((n) => (
-              <NativeSelectOption key={n} value={String(n)}>
-                {n}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+            onChange={(v) => setForm((f) => ({ ...f, postsPerDay: Number(v) }))}
+            options={[...[1, 2, 3].map((n) => ({ value: String(n), label: String(n) }))]}
+          />
         </SettingsRow>
         <SettingsRow label={w.window}>
           <div className="flex items-center gap-2">
-            <NativeSelect
+            <SocialSelect
               aria-label={w.window}
               value={form.windowFrom}
-              onChange={(e) => setForm((f) => ({ ...f, windowFrom: e.target.value }))}
-            >
-              {HOURS.map((h) => (
-                <NativeSelectOption key={h} value={h}>
-                  {h}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
+              onChange={(v) => setForm((f) => ({ ...f, windowFrom: v }))}
+              options={[...HOURS.map((h) => ({ value: String(h), label: String(h) }))]}
+            />
             <span className="text-body text-muted-foreground">{w.and}</span>
-            <NativeSelect
+            <SocialSelect
               aria-label={w.window}
               value={form.windowTo}
-              onChange={(e) => setForm((f) => ({ ...f, windowTo: e.target.value }))}
-            >
-              {[...HOURS.slice(1), '23:59'].map((h) => (
-                <NativeSelectOption key={h} value={h}>
-                  {h}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
+              onChange={(v) => setForm((f) => ({ ...f, windowTo: v }))}
+              options={[
+                ...[...HOURS.slice(1), '23:59'].map((h) => ({
+                  value: String(h),
+                  label: String(h),
+                })),
+              ]}
+            />
           </div>
         </SettingsRow>
         <SettingsRow label={w.approveFirst} htmlFor="welcome-approve">

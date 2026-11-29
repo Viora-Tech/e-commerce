@@ -71,3 +71,9 @@ export const hashtagText = (tags: readonly string[]) => tags.join(' ')
 /** The post's time as a Date, or null. */
 export const postTime = (p: { scheduledAt: Date | string | null }) =>
   p.scheduledAt ? new Date(p.scheduledAt) : null
+
+/**
+ * The composer cards' header: the title sits right above the first field (no button-height
+ * header row), so every card has the same small title gap. Pair with `bodyClassName="gap-4"`.
+ */
+export const COMPOSER_CARD = '[&>div:first-child]:min-h-0'

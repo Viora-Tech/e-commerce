@@ -2,17 +2,21 @@
 
 import { ImagePlus } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
 import { useState } from 'react'
-import ChoiceCard from '@/components/layout/choice-card'
+import { toast } from 'sonner'
+import PillTabs from '@/components/layout/pill-tabs'
 import MediaPickDialog from '@/components/media/media-pick-dialog'
 import ResourcePickDialog, { type PickTab } from '@/components/pickers/resource-pick-dialog'
 import SettingsCard from '@/components/settings/settings-card'
 import { socialComposeContent } from '@/data/social-compose'
-import { useCopy } from '@/hooks/use-copy'
+import { useCopy, useLocale } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
+import { errorText } from '@/lib/api-errors'
+import { formatPaise } from '@/lib/money'
 import type { ComposerDraft } from './composer-state'
 import PostThumb from './post-thumb'
+import ProductPicturePicker from './product-picture-picker'
+import { COMPOSER_CARD } from './social-types'
 
 type ComposerContentCardProps = {
   draft: ComposerDraft
@@ -27,8 +31,39 @@ const PAGE = 30
 export default function ComposerContentCard({ draft, onChange, locked }: ComposerContentCardProps) {
   // Hooks
   const { composer: c } = useCopy(socialComposeContent)
+  const locale = useLocale()
   const [picking, setPicking] = useState(false)
   const [uploading, setUploading] = useState(false)
+
+  // Event handlers
+  /** The picked product with its price and pictures; its first picture goes out by default. */
+  const handlePicked = async (id: string | undefined, title: string, imageUrl: string | null) => {
+    setPicking(false)
+    if (!id) {
+      onChange({ product: null, productMedia: [] })
+      return
+    }
+    onChange({ product: { id, title, imageUrl }, productMedia: [] })
+    try {
+      const p = await api.products.get({ id })
+      const images = (p?.images ?? [])
+        .filter((m) => !m.contentType?.startsWith('video/'))
+        .map((m) => ({ id: m.id, url: m.url }))
+      onChange({
+        product: {
+          id,
+          title,
+          imageUrl,
+          pricePaise: p?.variants[0]?.pricePaise ?? null,
+          images,
+          tags: p?.tags ?? [],
+        },
+        productMedia: images.slice(0, 1),
+      })
+    } catch (err) {
+      toast.error(errorText(err, c.failed))
+    }
+  }
 
   // Helpers
   const tabs: PickTab[] = [
@@ -55,7 +90,7 @@ export default function ComposerContentCard({ draft, onChange, locked }: Compose
   // Early returns
   if (locked) {
     return (
-      <SettingsCard title={c.content}>
+      <SettingsCard title={c.content} className={COMPOSER_CARD} bodyClassName="gap-4">
         <div className="flex items-center gap-3">
           <PostThumb url={draft.product?.imageUrl ?? draft.media[0]?.url ?? null} />
           <span className="text-body text-foreground">{draft.product?.title ?? ''}</span>
@@ -66,58 +101,57 @@ export default function ComposerContentCard({ draft, onChange, locked }: Compose
   }
 
   // Render logic
+  const product = draft.product
   return (
-    <SettingsCard title={c.content} description={c.contentHelp}>
-      <div className="grid gap-2 sm:grid-cols-2">
-        <ChoiceCard
-          layout="row"
-          label={c.fromProduct}
-          selected={draft.source === 'product'}
-          onSelect={() => onChange({ source: 'product' })}
-          showCheck
-        />
-        <ChoiceCard
-          layout="row"
-          label={c.fromUpload}
-          selected={draft.source === 'upload'}
-          onSelect={() => onChange({ source: 'upload' })}
-          showCheck
-        />
-      </div>
+    <SettingsCard
+      title={c.content}
+      description={c.contentHelp}
+      className={COMPOSER_CARD}
+      bodyClassName="gap-4"
+    >
+      <PillTabs
+        variant="segmented"
+        label={c.content}
+        tabs={[
+          { value: 'product' as const, label: c.fromProduct },
+          { value: 'upload' as const, label: c.fromUpload },
+        ]}
+        value={draft.source}
+        onChange={(source) => onChange({ source })}
+        className="self-start"
+      />
       {draft.source === 'product' ? (
-        <div className="flex flex-wrap items-center gap-3">
-          {draft.product ? (
-            <>
-              <PostThumb url={draft.product.imageUrl} />
-              <span className="min-w-0 flex-1 truncate text-body font-medium text-foreground">
-                {draft.product.title}
-              </span>
-            </>
-          ) : null}
-          <Button variant="outline" onClick={() => setPicking(true)}>
-            {draft.product ? c.changeProduct : c.pickProduct}
+        product ? (
+          <>
+            <div className="flex items-center gap-3">
+              <PostThumb url={draft.productMedia[0]?.url ?? product.imageUrl} className="size-10" />
+              <div className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate text-body font-medium text-foreground">
+                  {product.title}
+                </span>
+                {product.pricePaise != null ? (
+                  <span className="text-caption text-muted-foreground tabular-nums">
+                    {formatPaise(product.pricePaise, locale)}
+                  </span>
+                ) : null}
+              </div>
+              <Button variant="ghost" size="sm" onClick={() => setPicking(true)}>
+                {c.changeProduct}
+              </Button>
+            </div>
+            {product.images ? (
+              <ProductPicturePicker
+                images={product.images}
+                value={draft.productMedia}
+                onChange={(productMedia) => onChange({ productMedia })}
+              />
+            ) : null}
+          </>
+        ) : (
+          <Button variant="outline" className="self-start" onClick={() => setPicking(true)}>
+            {c.pickProduct}
           </Button>
-          {draft.product ? (
-            <label
-              htmlFor="social-pictures"
-              className="flex items-center gap-2 text-body text-muted-foreground"
-            >
-              {c.pictures}
-              <NativeSelect
-                id="social-pictures"
-                size="sm"
-                value={String(draft.pictures)}
-                onChange={(e) => onChange({ pictures: Number(e.target.value) })}
-              >
-                {[1, 2, 3, 4, 5, 10].map((n) => (
-                  <NativeSelectOption key={n} value={String(n)}>
-                    {c.pictureCount(n)}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-            </label>
-          ) : null}
-        </div>
+        )
       ) : (
         <div className="flex flex-col gap-3">
           {draft.media.length ? (
@@ -141,24 +175,16 @@ export default function ComposerContentCard({ draft, onChange, locked }: Compose
           </div>
         </div>
       )}
-      {draft.source === 'product' && draft.pictures > 1 ? (
-        <p className="text-caption text-muted-foreground">{c.picturesHelp}</p>
-      ) : null}
       <ResourcePickDialog
         open={picking}
         single
         title={c.pickProduct}
         tabs={tabs}
-        selected={{ tab: 'products', ids: draft.product ? [draft.product.id] : [] }}
+        selected={{ tab: 'products', ids: product ? [product.id] : [] }}
         onClose={() => setPicking(false)}
         onDone={(r) => {
           const item = r.items[0]
-          onChange({
-            product: item
-              ? { id: item.id, title: item.title, imageUrl: item.imageUrl ?? null }
-              : null,
-          })
-          setPicking(false)
+          void handlePicked(item?.id, item?.title ?? '', item?.imageUrl ?? null)
         }}
       />
       <MediaPickDialog

@@ -3,13 +3,25 @@ import type { PickedMedia } from '@/components/media/media-pick-dialog'
 import { addDays } from './calendar-dates'
 import type { CaptionTone, SocialAccount, SocialNetwork, SocialSettingsData } from './social-types'
 
-export type PickedProduct = { id: string; title: string; imageUrl: string | null }
+export type PickedProduct = {
+  id: string
+  title: string
+  imageUrl: string | null
+  /** The first variant's price, in paise (shown beside the title). */
+  pricePaise?: number | null
+  /** The product's pictures, for picking which ones go out. */
+  images?: { id: string; url: string }[]
+  /** The product's tags, offered as hashtag ideas. */
+  tags?: string[]
+}
 
 export type ComposerDraft = {
   source: 'product' | 'upload'
   product: PickedProduct | null
   /** How many of the product's pictures (more than one: a carousel). */
   pictures: number
+  /** The product's pictures that go out, in the order they were picked; empty: the first one. */
+  productMedia: { id: string; url: string }[]
   media: PickedMedia[]
   accountIds: string[]
   caption: string
@@ -42,6 +54,7 @@ export function emptyDraft(opts: {
     source: 'product',
     product: null,
     pictures: 1,
+    productMedia: [],
     media: [],
     accountIds: [],
     caption: '',

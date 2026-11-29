@@ -11,7 +11,7 @@ import { useCopy } from '@/hooks/use-copy'
 import { routes } from '@/lib/routes'
 import { accountBlock, type ComposerDraft, type NetworkInfo } from './composer-state'
 import NetworkMark from './network-mark'
-import { SOCIAL_NETWORK_ORDER, type SocialAccount } from './social-types'
+import { COMPOSER_CARD, SOCIAL_NETWORK_ORDER, type SocialAccount } from './social-types'
 
 type ComposerAccountsCardProps = {
   draft: ComposerDraft
@@ -47,7 +47,12 @@ export default function ComposerAccountsCard({
   const shown = locked ? sorted.filter((a) => draft.accountIds.includes(a.id)) : sorted
 
   return (
-    <SettingsCard title={c.where} description={locked ? c.accountsLocked : c.whereHelp}>
+    <SettingsCard
+      title={c.where}
+      description={locked ? c.accountsLocked : c.whereHelp}
+      className={COMPOSER_CARD}
+      bodyClassName="gap-4"
+    >
       {shown.length === 0 ? (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="text-body text-muted-foreground">{c.noAccounts}</span>

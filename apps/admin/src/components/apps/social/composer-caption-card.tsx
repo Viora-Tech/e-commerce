@@ -3,28 +3,38 @@
 import { AiIcon } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import { Button } from '@commerce/ui/shadcn/button'
-import { Input } from '@commerce/ui/shadcn/input'
-import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
 import { Switch } from '@commerce/ui/shadcn/switch'
 import { Textarea } from '@commerce/ui/shadcn/textarea'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import SettingsCard from '@/components/settings/settings-card'
+import HashtagInput from '@/components/fields/hashtag-input'
+import DataCard from '@/components/layout/data-card'
 import SettingsRow from '@/components/settings/settings-row'
 import { socialContent } from '@/data/social'
 import { socialComposeContent } from '@/data/social-compose'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
+import { splitHashtags } from '@/lib/hashtags'
 import type { ComposerDraft, NetworkInfo } from './composer-state'
+import HelpTip from './help-tip'
 import NetworkMark from './network-mark'
-import { CAPTION_TONES, type CaptionTone, hashtagText, type SocialNetwork } from './social-types'
+import SocialSelect from './social-select'
+import {
+  CAPTION_TONES,
+  type CaptionTone,
+  COMPOSER_CARD,
+  hashtagText,
+  type SocialNetwork,
+} from './social-types'
 
 type ComposerCaptionCardProps = {
   draft: ComposerDraft
   /** Networks of the ticked accounts, in display order. */
   chosen: SocialNetwork[]
   networks: NetworkInfo[]
+  /** The store's default hashtags from Settings, offered as suggestions. */
+  defaultHashtags: readonly string[]
   onChange: (patch: Partial<ComposerDraft>) => void
 }
 
@@ -40,12 +50,14 @@ export default function ComposerCaptionCard({
   draft,
   chosen,
   networks,
+  defaultHashtags,
   onChange,
 }: ComposerCaptionCardProps) {
   // Hooks
   const copy = useCopy(socialContent)
   const { composer: c } = useCopy(socialComposeContent)
   const [writing, setWriting] = useState(false)
+  const [aiTags, setAiTags] = useState<string[]>([])
   const [perNetwork, setPerNetwork] = useState(Object.keys(draft.captions).length > 0)
 
   // Event handlers
@@ -69,7 +81,9 @@ export default function ComposerCaptionCard({
         const text = r.captions[n]
         if (text && text !== main) captions[n] = text
       }
-      onChange({ caption: main, captions, hashtags: hashtagText(r.hashtags) })
+      const tags = r.hashtags.flatMap(splitHashtags)
+      setAiTags(tags)
+      onChange({ caption: main, captions, hashtags: hashtagText(tags.map((t) => `#${t}`)) })
       if (Object.keys(captions).length) setPerNetwork(true)
       const guarded = Object.keys(r.guarded ?? {}) as SocialNetwork[]
       if (r.templateReason) toast.info(c.aiTemplate)
@@ -94,47 +108,62 @@ export default function ComposerCaptionCard({
   const mainLimit = Math.min(...(chosen.length ? chosen : ['instagram' as const]).map(limitOf))
 
   return (
-    <SettingsCard title={c.caption}>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button variant="outline" onClick={handleWrite} disabled={writing}>
-          <AiIcon />
-          {writing ? c.writing : c.writeWithAi}
-        </Button>
-        <NativeSelect
-          size="sm"
-          aria-label={c.tone}
-          value={draft.tone}
-          onChange={(e) => onChange({ tone: e.target.value as CaptionTone })}
-        >
-          {CAPTION_TONES.map((t) => (
-            <NativeSelectOption key={t} value={t}>
-              {c.tones[t]}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-      </div>
-      <div className="flex flex-col gap-1">
+    <DataCard
+      title={c.caption}
+      className={cn('h-auto', COMPOSER_CARD)}
+      bodyClassName="flex flex-col gap-4"
+      action={
+        <>
+          <Button size="sm" variant="outline" onClick={handleWrite} disabled={writing}>
+            <AiIcon />
+            {writing ? c.writing : c.writeWithAi}
+          </Button>
+          <SocialSelect
+            size="sm"
+            aria-label={c.tone}
+            value={draft.tone}
+            onChange={(v) => onChange({ tone: v as CaptionTone })}
+            options={[...CAPTION_TONES.map((t) => ({ value: String(t), label: c.tones[t] }))]}
+          />
+        </>
+      }
+    >
+      <div className="relative">
         <Textarea
           rows={6}
           aria-label={c.caption}
           placeholder={c.captionPlaceholder}
           value={draft.caption}
           onChange={(e) => onChange({ caption: e.target.value })}
+          className="min-h-32 pb-7"
         />
-        <div className="flex justify-end">
-          <span className={countClass(draft.caption.length, mainLimit)}>
-            {c.chars(draft.caption.length, mainLimit)}
-          </span>
-        </div>
+        <span
+          className={cn(
+            'pointer-events-none absolute right-3 bottom-2',
+            countClass(draft.caption.length, mainLimit),
+          )}
+        >
+          {c.chars(draft.caption.length, mainLimit)}
+        </span>
       </div>
-      <SettingsRow label={c.hashtags} description={c.hashtagsHelp} htmlFor="social-hashtags">
-        <Input
+      <div className="flex flex-col gap-1.5">
+        <span className="flex items-center gap-1.5">
+          <label htmlFor="social-hashtags" className="text-body font-semibold text-ink-strong">
+            {c.hashtags}
+          </label>
+          <HelpTip help={c.hashtagsHelp} label={c.hashtagsAbout} />
+        </span>
+        <HashtagInput
           id="social-hashtags"
-          value={draft.hashtags}
-          placeholder="#gaming #mousepad"
-          onChange={(e) => onChange({ hashtags: e.target.value })}
+          tags={splitHashtags(draft.hashtags)}
+          onChange={(tags) => onChange({ hashtags: hashtagText(tags.map((t) => `#${t}`)) })}
+          suggestions={[...aiTags, ...defaultHashtags, ...(draft.product?.tags ?? [])]}
+          max={30}
+          placeholder={c.hashtagsPlaceholder}
+          labels={{ remove: c.removeHashtag, suggested: c.suggested }}
+          note={chosen.includes('x') ? c.hashtagsOnX : null}
         />
-      </SettingsRow>
+      </div>
       {chosen.length > 1 ? (
         <SettingsRow label={c.perNetwork} description={c.perNetworkHelp} htmlFor="social-per-net">
           <Switch
@@ -173,6 +202,6 @@ export default function ComposerCaptionCard({
             )
           })
         : null}
-    </SettingsCard>
+    </DataCard>
   )
 }

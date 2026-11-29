@@ -2,7 +2,6 @@
 
 import { Button } from '@commerce/ui/shadcn/button'
 import { Input } from '@commerce/ui/shadcn/input'
-import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
 import { Switch } from '@commerce/ui/shadcn/switch'
 import { Textarea } from '@commerce/ui/shadcn/textarea'
 import Link from 'next/link'
@@ -23,6 +22,7 @@ import { errorText } from '@/lib/api-errors'
 import { routes } from '@/lib/routes'
 import { clock } from './calendar-dates'
 import NetworkMark from './network-mark'
+import SocialSelect from './social-select'
 import {
   CAPTION_TONES,
   type CaptionTone,
@@ -115,30 +115,25 @@ export default function SocialSettingsPage() {
       <PageHeader title={s.title} summary={s.subtitle} />
       <SettingsCard title={s.captions} description={s.captionsHelp}>
         <SettingsRow label={s.tone} htmlFor="social-tone">
-          <NativeSelect
+          <SocialSelect
             id="social-tone"
             value={current.tone}
-            onChange={(e) => handleChange({ tone: e.target.value as CaptionTone })}
-          >
-            {CAPTION_TONES.map((t) => (
-              <NativeSelectOption key={t} value={t}>
-                {s.tones[t]}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+            onChange={(v) => handleChange({ tone: v as CaptionTone })}
+            options={[...CAPTION_TONES.map((t) => ({ value: String(t), label: s.tones[t] }))]}
+          />
         </SettingsRow>
         <SettingsRow label={s.language} htmlFor="social-language">
-          <NativeSelect
+          <SocialSelect
             id="social-language"
             value={current.language}
-            onChange={(e) => handleChange({ language: e.target.value as Form['language'] })}
-          >
-            {(['en', 'hi', 'hinglish'] as const).map((l) => (
-              <NativeSelectOption key={l} value={l}>
-                {s.languages[l]}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+            onChange={(v) => handleChange({ language: v as Form['language'] })}
+            options={[
+              ...(['en', 'hi', 'hinglish'] as const).map((l) => ({
+                value: String(l),
+                label: s.languages[l],
+              })),
+            ]}
+          />
         </SettingsRow>
         <SettingsRow label={s.brandVoice} description={s.brandVoiceHelp} htmlFor="social-voice">
           <Textarea
