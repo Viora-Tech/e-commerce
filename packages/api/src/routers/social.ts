@@ -1,30 +1,40 @@
-/** SOURCE OF TRUTH: the Social posting router — WHAT: what the Meta popup needs, finishing the connect, listing and disconnecting accounts, and a temporary "post now" for testing on real accounts from localhost / WHY: the admin screens (built after the SS capture) and any test go through one checked path; tokens never leave the server */
+/** SOURCE OF TRUTH: the Social posting router — WHAT: what the Meta popup needs, finishing the connect, listing and disconnecting accounts, a temporary "post now" for testing on real accounts from localhost, the automations (new product, weekly routine), approving a waiting post and the caption preview / WHY: the admin screens (built after the SS capture) and any test go through one checked path; tokens never leave the server */
 import { loadEnv, settingsSecret } from '@commerce/config'
 import { enqueueAppJob, META_GRAPH_VERSION, permissions, storefrontOriginFor } from '@commerce/core'
 import type { StoreTx } from '@commerce/db'
 import {
+  AutomationInputSchema,
+  approveSocialPost,
   CreateSocialPostSchema,
   createSocialPost,
+  deleteSocialAutomation,
   disconnectSocialAccount,
   discoverSocialAccounts,
   getSocialPost,
   listSocialAccounts,
+  listSocialAutomations,
   loadSocialState,
   MetaGraphError,
   SOCIAL_ID,
   SOCIAL_JOBS,
   SOCIAL_PERMISSIONS,
+  SocialAutomationError,
   SocialConnectError,
   SocialConnectSchema,
   type SocialMessageCode,
   SocialPostError,
   saveSocialAccounts,
+  saveSocialAutomation,
   socialMessage,
   socialMetaApp,
 } from '@commerce/plugin-social/server'
 import { ORPCError } from '@orpc/server'
 import { z } from 'zod'
-import { can } from '../procedures'
+import { can, canDetached } from '../procedures'
+import {
+  previewSocialCaption,
+  SocialCaptionPreviewSchema,
+} from '../services/social-caption.service'
 
 type Ctx = { tx: StoreTx; scope: { storeId: string } }
 
@@ -139,6 +149,59 @@ export const socialRouter = {
         throw err
       }
     }),
+
+  /** The store's automations (new product, weekly routine), caption style filled in. */
+  automations: can(permissions.MARKETING_READ).handler(async ({ context }) => {
+    await installed(context)
+    return listSocialAutomations(context.tx)
+  }),
+
+  /** Create (no id) or update an automation: accounts and networks, times, caps, caption style. */
+  saveAutomation: can(permissions.MARKETING_WRITE)
+    .input(z.object({ id: z.uuid().nullable().default(null), automation: AutomationInputSchema }))
+    .handler(async ({ context, input }) => {
+      await installed(context)
+      try {
+        return await saveSocialAutomation(
+          context.tx,
+          context.scope.storeId,
+          input.automation,
+          input.id,
+        )
+      } catch (err) {
+        if (err instanceof SocialAutomationError) throw refuse(err.code)
+        throw err
+      }
+    }),
+
+  deleteAutomation: can(permissions.MARKETING_WRITE)
+    .input(Id)
+    .handler(async ({ context, input }) => {
+      await installed(context)
+      if (!(await deleteSocialAutomation(context.tx, input.id))) {
+        throw new ORPCError('NOT_FOUND', { message: 'Automation not found' })
+      }
+      return { ok: true }
+    }),
+
+  /** Release a post that waits for approval (approve first): it goes out at its time, or now. */
+  approvePost: can(permissions.MARKETING_SEND)
+    .input(Id)
+    .handler(async ({ context, input }) => {
+      await installed(context)
+      if (!(await approveSocialPost(context.tx, input.id))) {
+        throw new ORPCError('NOT_FOUND', { message: 'No post waiting for approval' })
+      }
+      return { ok: true }
+    }),
+
+  /**
+   * The captions a product post would get on the chosen networks (AI under the product
+   * writer's allowance, template otherwise). Nothing is saved; no transaction stays open.
+   */
+  captionPreview: canDetached(permissions.MARKETING_WRITE)
+    .input(SocialCaptionPreviewSchema)
+    .handler(({ context, input, signal }) => previewSocialCaption(context, input, signal)),
 
   /** One post and how each account's copy went. */
   post: can(permissions.MARKETING_READ)

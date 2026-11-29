@@ -2,9 +2,16 @@
 import type { StoreTx } from '@commerce/db'
 import { and, eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'
+import { networkBlocker } from './connectors'
 import { CAPTION_LIMITS } from './limits'
 import { socialProductLink } from './links'
-import { type SocialMedia, socialAccount, socialPost, socialPostTarget } from './schema'
+import {
+  SOCIAL_NETWORKS,
+  type SocialMedia,
+  socialAccount,
+  socialPost,
+  socialPostTarget,
+} from './schema'
 import { parseSocialSettings } from './settings'
 import { loadPostableProduct } from './stock'
 import { unpostableReason } from './stock-rules'
@@ -14,9 +21,16 @@ export const CreateSocialPostSchema = z.object({
   accountIds: z.array(z.uuid()).min(1).max(10),
   caption: z.string().trim().max(CAPTION_LIMITS.instagram.chars),
   hashtags: z.array(z.string().trim().min(1).max(60)).max(30).default([]),
+  /** A different caption for one network (the base caption goes everywhere else). */
+  captions: z
+    .partialRecord(
+      z.enum(SOCIAL_NETWORKS),
+      z.string().trim().min(1).max(CAPTION_LIMITS.youtube.chars),
+    )
+    .default({}),
   /** Absent: now. */
   scheduledAt: z.coerce.date().optional(),
-  /** At most this many of the product's pictures (a carousel above one). */
+  /** At most this many of the product's pictures and videos (a carousel above one). */
   pictures: z.number().int().min(1).max(10).default(1),
 })
 export type CreateSocialPostInput = z.input<typeof CreateSocialPostSchema>
@@ -52,9 +66,13 @@ export async function createSocialPost(
     throw new SocialPostError('account_removed')
   }
   const settings = parseSocialSettings(opts.settings)
-  const media: SocialMedia[] = product.mediaIds
+  const media: SocialMedia[] = product.media
     .slice(0, input.pictures)
-    .map((mediaId) => ({ mediaId, crop: 'portrait' }))
+    .map((m) => ({ mediaId: m.mediaId, kind: m.kind, crop: 'portrait' }))
+  for (const a of accounts) {
+    const blocked = networkBlocker(a.network, media)
+    if (blocked) throw new SocialPostError(blocked)
+  }
   const dueAt = input.scheduledAt && input.scheduledAt > now ? input.scheduledAt : now
   const [post] = await tx
     .insert(socialPost)
@@ -82,7 +100,15 @@ export async function createSocialPost(
   await tx.update(socialPost).set({ linkUrl }).where(eq(socialPost.id, post.id))
   const targets = await tx
     .insert(socialPostTarget)
-    .values(accounts.map((a) => ({ storeId, postId: post.id, accountId: a.id, dueAt })))
+    .values(
+      accounts.map((a) => ({
+        storeId,
+        postId: post.id,
+        accountId: a.id,
+        dueAt,
+        captionOverride: input.captions[a.network] ?? null,
+      })),
+    )
     .returning({ id: socialPostTarget.id })
   return { postId: post.id, targetIds: targets.map((t) => t.id) }
 }

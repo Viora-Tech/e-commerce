@@ -1,4 +1,5 @@
 import { definePlugin } from '@commerce/plugins'
+import { onProductPublished, writeAutoCaption } from './auto-post'
 import { SOCIAL_ID, SOCIAL_JOBS } from './ids'
 import { preparePostImages } from './image'
 import { markTargetFailed, publishTarget } from './publish'
@@ -8,8 +9,9 @@ import { socialSetupState } from './settings'
  * Social posting: connect a Facebook Page and its Instagram professional account (Facebook
  * Login for Business on the platform's Meta app), then post products there now or on a
  * schedule. Built in-house: Postiz is AGPL (ideas only) and Mixpost Lite is PHP (ideas only);
- * see docs/open-source-radar.md. Admin pages, AI captions, the new-product hook and the
- * routine come in later branches (plan, build order steps 5 and 6).
+ * see docs/open-source-radar.md. New products can be posted automatically (`product.published`)
+ * and a weekly routine posts in-stock products (worker sweep), with AI captions under the
+ * product writer's allowance. Admin pages come after the SS app capture (plan, step 6).
  */
 export const socialPlugin = definePlugin({
   id: SOCIAL_ID,
@@ -32,21 +34,37 @@ export const socialPlugin = definePlugin({
         why: 'Makes a JPEG copy of the product picture for Instagram',
       },
       {
+        resource: 'collections',
+        level: 'read',
+        why: 'The weekly routine can post from a chosen collection; captions name the collection',
+      },
+      {
         resource: 'store-settings',
         level: 'read',
-        why: 'Your storefront address for product links',
+        why: 'Store name, time zone and storefront address for captions, post times and links',
       },
     ],
     shares: [
       {
         when: 'Each post',
-        what: 'Product picture, caption and product link, sent to Instagram / Facebook',
+        what: 'Product picture or video, caption and product link, sent to the networks you pick',
+      },
+      {
+        when: 'When captions are written with AI',
+        what: 'Product title, description, price (if you include it) and first picture, sent to the AI model',
       },
     ],
     summary: 'posts products',
   },
   provides: {},
+  hooks: {
+    'product.published': (ctx, payload) => onProductPublished(ctx, payload),
+  },
   jobs: {
+    [SOCIAL_JOBS.caption]: async (ctx, data) => {
+      const postId = (data as { postId?: unknown } | null)?.postId
+      if (typeof postId === 'string') await writeAutoCaption(ctx, postId)
+    },
     [SOCIAL_JOBS.publish]: (ctx, data) => publishTarget(ctx, data),
     [SOCIAL_JOBS.prepareImage]: async (ctx, data) => {
       const postId = (data as { postId?: unknown } | null)?.postId

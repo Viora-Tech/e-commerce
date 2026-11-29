@@ -20,6 +20,15 @@ export type SocialMessageCode =
   | 'ig_not_linked'
   | 'no_pages'
   | 'not_configured'
+  | 'network_not_ready'
+  | 'needs_video'
+  | 'video_later'
+  | 'reposted_recently'
+  | 'daily_cap'
+  | 'awaiting_caption'
+  | 'awaiting_approval'
+  | 'automation_exists'
+  | 'automation_missing'
 
 export const socialMessages: Record<SocialMessageCode, string> = {
   sold_out: 'Sold out, not posted',
@@ -40,6 +49,15 @@ export const socialMessages: Record<SocialMessageCode, string> = {
   ig_not_linked: 'This Facebook Page has no Instagram account linked to it.',
   no_pages: 'No Facebook Page was shared. Connect again and pick your Page.',
   not_configured: 'Social posting is not set up on this platform yet.',
+  network_not_ready: 'Posting to this network is not connected yet, not posted',
+  needs_video: 'YouTube needs a video, not posted',
+  video_later: 'Posting videos here is coming soon, not posted',
+  reposted_recently: 'Posted recently, skipped so followers do not see it twice',
+  daily_cap: 'Today’s automatic posts are done; this one was skipped',
+  awaiting_caption: 'Writing the caption',
+  awaiting_approval: 'Waiting for your approval',
+  automation_exists: 'There is already an automation of this kind. Edit that one instead.',
+  automation_missing: 'This automation was removed.',
 }
 
 /** Hindi, same keys (docs/i18n-glossary.md: plain Hindi, brand and product names in English). */
@@ -62,6 +80,15 @@ export const socialMessagesHi: Record<SocialMessageCode, string> = {
   ig_not_linked: 'इस Facebook Page से कोई Instagram अकाउंट जुड़ा नहीं है।',
   no_pages: 'कोई Facebook Page शेयर नहीं हुआ। फिर से जोड़ें और अपना Page चुनें।',
   not_configured: 'इस प्लेटफ़ॉर्म पर Social posting अभी सेट नहीं है।',
+  network_not_ready: 'इस नेटवर्क पर पोस्ट करना अभी जुड़ा नहीं है, पोस्ट नहीं किया',
+  needs_video: 'YouTube के लिए वीडियो चाहिए, पोस्ट नहीं किया',
+  video_later: 'यहाँ वीडियो पोस्ट करना जल्द आ रहा है, पोस्ट नहीं किया',
+  reposted_recently: 'हाल ही में पोस्ट हुआ था, दोबारा नहीं किया ताकि फ़ॉलोअर्स को दो बार न दिखे',
+  daily_cap: 'आज की अपने-आप होने वाली पोस्ट पूरी हो गईं; यह छोड़ दी गई',
+  awaiting_caption: 'कैप्शन लिखा जा रहा है',
+  awaiting_approval: 'आपकी मंज़ूरी का इंतज़ार',
+  automation_exists: 'इस तरह का ऑटोमेशन पहले से है। उसी को बदलें।',
+  automation_missing: 'यह ऑटोमेशन हटा दिया गया।',
 }
 
 export function socialMessage(code: SocialMessageCode, language: 'en' | 'hi' = 'en'): string {

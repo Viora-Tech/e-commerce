@@ -1,4 +1,5 @@
 /** SOURCE OF TRUTH: Social posting limits — WHAT: Instagram's 100 posts per 24 hours, Meta's rate-limit back-off, and caption clamping per network / WHY: pure rules the publish job and its tests share */
+import { connectorFor, SOCIAL_CONNECTORS } from './connectors'
 import type { SocialNetwork } from './schema'
 
 /** Instagram's content publishing limit per account, per rolling 24 hours. */
@@ -49,10 +50,9 @@ export function slowDownUntil(usagePercent: number, now: Date): Date | null {
   return usagePercent > USAGE_SLOW_DOWN_AT ? new Date(now.getTime() + SLOW_DOWN_MS) : null
 }
 
-export const CAPTION_LIMITS: Record<SocialNetwork, { chars: number; hashtags: number }> = {
-  instagram: { chars: 2200, hashtags: 30 },
-  facebook: { chars: 63_206, hashtags: 30 },
-}
+export const CAPTION_LIMITS = Object.fromEntries(
+  Object.values(SOCIAL_CONNECTORS).map((c) => [c.network, c.caption]),
+) as Record<SocialNetwork, { chars: number; hashtags: number }>
 
 /** Instagram links are not clickable, so its caption ends with this instead of the URL. */
 export const INSTAGRAM_LINK_LINE = 'Shop now: link in bio'
@@ -60,8 +60,8 @@ export const INSTAGRAM_LINK_LINE = 'Shop now: link in bio'
 const asTag = (h: string) => `#${h.replace(/^#+/, '').replace(/\s+/g, '')}`
 
 /**
- * The caption sent to one network: the text, the link (Facebook) or the "link in bio" line
- * (Instagram), then the hashtags, with hashtags and length clamped to the network's limits.
+ * The caption sent to one network: the text, the link (clickable networks) or the "link in
+ * bio" line (Instagram), then the hashtags, with hashtags and length clamped to the network's limits.
  */
 export function composeCaption(input: {
   network: SocialNetwork
@@ -74,7 +74,9 @@ export function composeCaption(input: {
     0,
     limit.hashtags,
   )
-  const ending = input.network === 'instagram' ? INSTAGRAM_LINK_LINE : (input.linkUrl ?? '')
+  const ending = connectorFor(input.network).clickableLinks
+    ? (input.linkUrl ?? '')
+    : INSTAGRAM_LINK_LINE
   const tail = [ending, tags.join(' ')].filter(Boolean).join('\n\n')
   const room = limit.chars - (tail ? tail.length + 2 : 0)
   const text = input.caption.trim()

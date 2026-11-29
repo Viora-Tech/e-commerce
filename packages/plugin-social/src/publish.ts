@@ -3,6 +3,7 @@ import type { StoreTx } from '@commerce/db'
 import type { AppHookContext } from '@commerce/plugins'
 import { and, eq, gt, inArray, lt } from 'drizzle-orm'
 import { markNeedsReconnect, rollUpPosts, socialAccountToken } from './accounts'
+import { connectorFor, networkBlocker, sendableMedia } from './connectors'
 import { type SocialMessageCode, socialMessage } from './copy'
 import { classifyMetaError } from './errors'
 import { graphClient, type SocialMetaApp, socialMetaApp } from './graph'
@@ -110,6 +111,9 @@ async function preflight(
     const reason = unpostableReason(p)
     if (reason) return { ...go, stop: { status: 'skipped', ...said(reason) } }
   }
+  // X and YouTube connectors are not built yet; YouTube takes only posts with a video.
+  const blocked = networkBlocker(account.network, post.media)
+  if (blocked) return { ...go, stop: { status: 'skipped', ...said(blocked) } }
   if (account.network !== 'instagram') return go
   const times = await publishedTimes(tx, account.id, now)
   if (shouldAskMetaQuota(times.length)) return { ...go, askQuota: true }
@@ -188,7 +192,9 @@ export async function publishTarget(
   }
 
   const images = await preparePostImages(ctx, post.id)
-  const imageUrls = (images ?? []).flatMap((m) => (m.jpegUrl ? [m.jpegUrl] : []))
+  const imageUrls = sendableMedia(account.network, images ?? []).flatMap((m) =>
+    m.jpegUrl ? [m.jpegUrl] : [],
+  )
   const caption = composeCaption({
     network: account.network,
     caption: target.captionOverride ?? post.caption,
@@ -258,7 +264,7 @@ export async function publishTarget(
     if (until) await slowAccount(tx, account.id, until)
   })
   if (result.state === 'published') {
-    ctx.reportActivity?.(`Posted to ${account.network === 'instagram' ? 'Instagram' : 'Facebook'}`)
+    ctx.reportActivity?.(`Posted to ${connectorFor(account.network).label}`)
   }
 }
 

@@ -6,11 +6,34 @@ export {
   type PublicSocialAccount,
   SOCIAL_CIPHER_COLUMNS,
 } from './accounts'
+export { type AutoPostDeps, approveSocialPost, storeFacts, writeAutoCaption } from './auto-post'
+export {
+  AutomationInputSchema,
+  automationAccounts,
+  planRoutineDay,
+  routinePostsPerWeek,
+} from './automation-rules'
+export {
+  deleteSocialAutomation,
+  listSocialAutomations,
+  type PublicSocialAutomation,
+  SocialAutomationError,
+  saveSocialAutomation,
+} from './automations'
+export {
+  type CaptionStyle,
+  CaptionStyleSchema,
+  mergeCaptions,
+  parseCaptionStyle,
+  type TemplateFacts,
+} from './caption-template'
 export { META_SOCIAL_PLATFORM, SocialConnectSchema, saveSocialAccounts } from './connect'
+export { connectorFor, networkBlocker, SOCIAL_CONNECTORS } from './connectors'
 export { type SocialMessageCode, socialMessage } from './copy'
 export { claimDueTargets, publishDedupeKey } from './due'
 export { type SocialMetaApp, socialMetaApp } from './graph'
 export { SOCIAL_ID, SOCIAL_JOBS } from './ids'
+export { composeCaption } from './limits'
 export {
   discoverSocialAccounts,
   SOCIAL_PERMISSIONS,
@@ -24,4 +47,6 @@ export {
   getSocialPost,
   SocialPostError,
 } from './posts'
+export { runDueRoutines } from './routine'
+export { SOCIAL_NETWORKS, type SocialNetwork } from './schema'
 export { loadSocialState, type SocialSettings } from './settings'

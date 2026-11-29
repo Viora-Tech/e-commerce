@@ -1814,6 +1814,13 @@
       "when": 1796220000000,
       "tag": "0274_social_posting",
       "breakpoints": true
+    },
+    {
+      "idx": 259,
+      "version": "7",
+      "when": 1796230000000,
+      "tag": "0275_social_automations",
+      "breakpoints": true
     }
   ]
 }

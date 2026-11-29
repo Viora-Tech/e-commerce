@@ -45,11 +45,12 @@ export async function preparePostImages(
 ): Promise<SocialMedia[] | null> {
   const found = await ctx.inStore((tx) => readPostMedia(tx, postId))
   if (!found) return null
-  if (found.items.every((m) => m.jpegUrl)) return found.items
+  if (found.items.every((m) => m.jpegUrl || m.kind === 'video')) return found.items
   const storage = await ctx.storage()
   const next: SocialMedia[] = []
   for (const item of found.items) {
-    if (item.jpegUrl) {
+    // Videos go as uploaded; only pictures need the JPEG copy.
+    if (item.jpegUrl || item.kind === 'video') {
       next.push(item)
       continue
     }

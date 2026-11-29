@@ -9,6 +9,8 @@ export function postStatusFrom(
   if (!live.length) return targets.length ? 'cancelled' : current
   if (live.some((t) => t === 'scheduled' || t === 'publishing')) {
     const started = live.some((t) => t !== 'scheduled') || current === 'publishing'
+    // Waiting for its caption or the merchant's approval: held targets do not schedule it.
+    if (!started && (current === 'draft' || current === 'needs_approval')) return current
     return started ? 'publishing' : 'scheduled'
   }
   const published = live.filter((t) => t === 'published').length

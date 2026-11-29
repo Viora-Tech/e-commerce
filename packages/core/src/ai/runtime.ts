@@ -10,3 +10,11 @@ export {
   aiStoreFacts,
   effectiveAiPlan,
 } from './quota'
+export {
+  type SocialCaptionProductFacts,
+  type SocialCaptionRun,
+  type SocialCaptionStop,
+  socialCaptionProductFacts,
+  type WriteSocialCaptionOptions,
+  writeSocialCaption,
+} from './social-caption'

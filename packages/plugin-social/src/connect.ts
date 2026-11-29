@@ -56,7 +56,7 @@ export async function saveSocialAccounts(
     await tx.execute(sql`
       update social_post_target set due_at = ${now}, error_code = null, error_message = null,
         updated_at = ${now}
-      where status = 'scheduled' and due_at is null
+      where status = 'scheduled' and due_at is null and error_code = 'token_invalid'
         and account_id in (${sql.join(
           ids.map((id) => sql`${id}::uuid`),
           sql`, `,

@@ -3,6 +3,7 @@ export { SOCIAL_ID, SOCIAL_JOBS } from './ids'
 export { socialPlugin } from './plugin'
 export type {
   SocialAccountStatus,
+  SocialMedia,
   SocialNetwork,
   SocialPostStatus,
   SocialTargetStatus,

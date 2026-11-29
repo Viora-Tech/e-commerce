@@ -16,16 +16,30 @@ import {
 
 /**
  * Tables owned by the Social posting app. They live in the platform's single migration chain
- * (packages/db/drizzle, 0274) and carry `store_id`, so `apply_store_rls()` isolates them like
+ * (packages/db/drizzle, 0274 and 0275) and carry `store_id`, so `apply_store_rls()` isolates them like
  * core tables. Store-wide switches live in `store.apps.settings.social` (./settings).
  */
 
 const at = (name: string) => timestamp(name, { withTimezone: true })
 
-export const SOCIAL_NETWORKS = ['instagram', 'facebook'] as const
+/**
+ * Every network the app knows. Instagram and Facebook publish today; X and YouTube are defined
+ * so accounts, posts and automations can name them, and their connectors say "not connected
+ * yet" until they are built (./connectors).
+ */
+export const SOCIAL_NETWORKS = ['instagram', 'facebook', 'x', 'youtube'] as const
 export type SocialNetwork = (typeof SOCIAL_NETWORKS)[number]
 
 export const SOCIAL_ACCOUNT_STATUSES = ['connected', 'needs_reconnect', 'error'] as const
+/** How an account was connected. */
+export const SOCIAL_LOGINS = [
+  'facebook_business',
+  'instagram_login',
+  'x_oauth',
+  'google_oauth',
+] as const
+export type SocialLogin = (typeof SOCIAL_LOGINS)[number]
+
 export type SocialAccountStatus = (typeof SOCIAL_ACCOUNT_STATUSES)[number]
 
 export const SOCIAL_POST_STATUSES = [
@@ -53,9 +67,14 @@ export type SocialTargetStatus = (typeof SOCIAL_TARGET_STATUSES)[number]
 /** Instagram wants 4:5 or 1:1; we always send our own JPEG in one of these. */
 export type SocialCrop = 'portrait' | 'square'
 
-/** One picture of a post, in order. The JPEG copy is filled in by the `prepareImage` job. */
+/**
+ * One picture or video of a post, in order. A picture gets its JPEG copy from the
+ * `prepareImage` job; a video is sent as uploaded (YouTube needs one; Instagram Reels later).
+ * Rows saved before videos existed have no `kind`: they are pictures.
+ */
 export type SocialMedia = {
   mediaId: string
+  kind?: 'image' | 'video' | undefined
   crop: SocialCrop
   jpegKey?: string | undefined
   jpegUrl?: string | undefined
@@ -76,10 +95,8 @@ export const socialAccount = pgTable(
       .references(() => store.id),
     network: text('network', { enum: SOCIAL_NETWORKS }).notNull(),
     /** How it was connected: Facebook Login for Business now, Instagram Login later. */
-    login: text('login', { enum: ['facebook_business', 'instagram_login'] })
-      .notNull()
-      .default('facebook_business'),
-    /** Instagram user id or Facebook Page id. */
+    login: text('login', { enum: SOCIAL_LOGINS }).notNull().default('facebook_business'),
+    /** Instagram user id, Facebook Page id, X user id or YouTube channel id. */
     externalId: text('external_id').notNull(),
     pageId: text('page_id'),
     name: text('name').notNull().default(''),
@@ -117,6 +134,8 @@ export const socialAutomation = pgTable(
     kind: text('kind', { enum: ['new_product', 'routine'] }).notNull(),
     enabled: boolean('enabled').notNull().default(false),
     accountIds: uuid('account_ids').array().notNull().default([]),
+    /** Networks the merchant chose; with no accounts picked, every connected account of these. */
+    networks: text('networks', { enum: SOCIAL_NETWORKS }).array().notNull().default([]),
     approveFirst: boolean('approve_first').notNull().default(false),
     delayMinutes: integer('delay_minutes').notNull().default(30),
     /** Days of the week the routine posts on, 0 = Sunday. */
@@ -131,13 +150,16 @@ export const socialAutomation = pgTable(
     skipSoldOut: boolean('skip_sold_out').notNull().default(true),
     noRepeatDays: integer('no_repeat_days').notNull().default(30),
     postsPerDay: integer('posts_per_day').notNull().default(1),
-    /** Tone, language, hashtag count, emoji, include price, call to action (step 5). */
+    /** AI or template, tone, emoji, hashtag count, include price, call to action (./caption-template). */
     captionStyle: jsonb('caption_style').notNull().default({}),
     nextRunAt: at('next_run_at'),
     createdAt: at('created_at').notNull().defaultNow(),
     updatedAt: at('updated_at').notNull().defaultNow(),
   },
-  (t) => [index('social_automation_store_kind').on(t.storeId, t.kind)],
+  (t) => [
+    index('social_automation_store_kind').on(t.storeId, t.kind),
+    index('social_automation_due').on(t.kind, t.enabled, t.nextRunAt),
+  ],
 )
 
 /** A post: one caption and set of pictures, sent to one or more accounts (its targets). */

@@ -126,6 +126,29 @@ export {
   seoKeywordsInstructions,
 } from './seo-keywords/prompt'
 export {
+  type CheckedSocialCaption,
+  checkSocialCaption,
+  SOCIAL_CAPTION_EMOJI,
+  SOCIAL_CAPTION_FEATURE,
+  SOCIAL_CAPTION_MARKER,
+  SOCIAL_CAPTION_MAX,
+  SOCIAL_CAPTION_NETWORKS,
+  SOCIAL_CAPTION_TONES,
+  type SocialCaptionInput,
+  type SocialCaptionNetwork,
+  type SocialCaptionOutput,
+  socialCaptionContent,
+  socialCaptionFacts,
+  socialCaptionInstructions,
+  socialCaptionSchema,
+} from './social-caption'
+export {
+  type CaptionFacts,
+  type CaptionProblem,
+  captionProblems,
+  cleanHashtags,
+} from './social-caption-guard'
+export {
   STORE_KNOWLEDGE_MARKER,
   STORE_KNOWLEDGE_MAX_OUTPUT_TOKENS,
   type StoreKnowledgeDraft,
