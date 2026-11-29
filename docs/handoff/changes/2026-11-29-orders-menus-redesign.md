@@ -146,3 +146,8 @@ Courier orders, apps, Tags (`order-side-column.tsx`). Left column unchanged.
   field, also printed on the packing slip; max 1000) and adds a timeline line "Note updated" /
   "Note removed" with the staff email as author. The card shows the note on one line (full text
   on hover); empty state "No notes". Copy in `orderNotesCardContent` + Hindi.
+- **Smooth View more details (owner, 29 Nov)**: `layout/more-details.tsx` is now a Base UI
+  Collapsible (the repo's shadcn `collapsible`): height via `--collapsible-panel-height` plus a
+  fade, 200ms ease-out, chevron turning with it, `motion-reduce` opens at once. Spacing sits
+  inside the panel so cards below glide instead of jumping. Profit, Delivery option and
+  Conversion all use it.
