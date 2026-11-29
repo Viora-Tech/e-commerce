@@ -1,6 +1,7 @@
 import { siteConfig } from '@commerce/config/site'
 import { productFormContent } from '@/data/product-form'
 import { translation } from '@/lib/i18n'
+import productSingle from './product-form-single'
 
 export default [
   translation(productFormContent, {
@@ -504,4 +505,5 @@ export default [
       cancel: 'रहने दें',
     },
   }),
+  productSingle,
 ]

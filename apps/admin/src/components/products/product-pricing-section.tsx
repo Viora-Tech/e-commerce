@@ -1,18 +1,21 @@
 'use client'
 
-import { TrendingUp } from '@commerce/ui/icons'
-import { Alert, AlertDescription } from '@commerce/ui/shadcn/alert'
+import { Button } from '@commerce/ui/shadcn/button'
 import { Field, FieldDescription, FieldLabel } from '@commerce/ui/shadcn/field'
-import DateField from '@/components/fields/date-field'
+import { Input } from '@commerce/ui/shadcn/input'
+import { useState } from 'react'
 import MoneyInput from '@/components/fields/money-input'
 import SwitchRow from '@/components/fields/switch-row'
 import ChoiceCard from '@/components/layout/choice-card'
 import { productFormContent } from '@/data/product-form'
+import { productSingleContent } from '@/data/product-form-single'
 import { rupees } from '@/data/products'
 import { useCopy, useFormat } from '@/hooks/use-copy'
-import { type Facets, margin, type VariantRow } from './form-state'
+import type { Facets, VariantRow } from './form-state'
+import MrpDatesPanel from './mrp-dates-panel'
 import { type ProductTax, variantTax } from './product-tax'
 import ProductTaxFields from './product-tax-fields'
+import { profitMarginText } from './profit-margin'
 import ZeroPriceWarning from './zero-price-warning'
 
 type ProductPricingSectionProps = {
@@ -52,8 +55,9 @@ function gstSplit(price: string, ratePercent: number, taxIncluded: boolean) {
 }
 
 /**
- * Frame 5:5166, 5:5134 and 5:5154: full-width price with a currency plate,
- * then compare-at beside the tax choice, then the two date fields.
+ * The Pricing card of a product with no options (Figma 1219:663 / 1219:1467): Price beside MRP,
+ * then Cost per item beside the read-only Profit and Margin, then Charge tax. Sale dates fold
+ * into "Schedule MRP dates" under MRP.
  */
 export default function ProductPricingSection({
   variant,
@@ -70,7 +74,17 @@ export default function ProductPricingSection({
 }: ProductPricingSectionProps) {
   // Hooks
   const { pricing: copy } = useCopy(productFormContent)
+  const { pricing: singleCopy } = useCopy(productSingleContent)
   const fmt = useFormat()
+  // Starts open when dates are already set.
+  const [datesOpen, setDatesOpen] = useState(() => Boolean(saleStartsAt || saleEndsAt))
+
+  // Event handlers
+  const handleRemoveDates = () => {
+    onSaleStartsAt('')
+    onSaleEndsAt('')
+    setDatesOpen(false)
+  }
 
   // Render logic
   const saving = savingPaise(variant.price, variant.mrp)
@@ -80,8 +94,9 @@ export default function ProductPricingSection({
     saving === null &&
     variant.mrp.trim() !== ''
   const mrpHelp = mrpBelow ? copy.mrpBelowPrice : saving ? copy.saving(fmt.money(saving)) : null
+  const showDates = datesOpen || Boolean(saleStartsAt || saleEndsAt)
 
-  const profit = margin(variant.price, variant.cost)
+  const figures = profitMarginText(variant.price, variant.cost, fmt.money, singleCopy.empty)
   const billedRate = variantTax(tax, variant).gstRate
   const ownRate = billedRate === '' ? null : Number(billedRate)
   // Under the composition scheme no GST is charged, whatever the rate says.
@@ -101,9 +116,9 @@ export default function ProductPricingSection({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-3 md:grid-cols-2">
         <Field>
-          <FieldLabel htmlFor="variant-price">{copy.price}</FieldLabel>
+          <FieldLabel htmlFor="variant-price">{singleCopy.price}</FieldLabel>
           <MoneyInput
             size="kit"
             id="variant-price"
@@ -111,7 +126,7 @@ export default function ProductPricingSection({
             onChange={(price) => onVariant({ price })}
           />
           <ZeroPriceWarning variant={variant} />
-          <FieldDescription>{copy.priceHelp}</FieldDescription>
+          <FieldDescription>{singleCopy.priceHelp}</FieldDescription>
         </Field>
         <Field>
           <FieldLabel htmlFor="variant-mrp">{`${copy.mrp} ${copy.mrpOptional}`}</FieldLabel>
@@ -121,11 +136,37 @@ export default function ProductPricingSection({
             value={variant.mrp}
             onChange={(mrp) => onVariant({ mrp })}
           />
-          {mrpHelp ? <FieldDescription>{mrpHelp}</FieldDescription> : null}
+          {mrpHelp || !showDates ? (
+            <FieldDescription className="flex flex-wrap items-center gap-x-2">
+              {mrpHelp ? <span>{mrpHelp}</span> : null}
+              {mrpHelp && !showDates ? <span aria-hidden="true">·</span> : null}
+              {showDates ? null : (
+                <Button
+                  type="button"
+                  variant="link"
+                  className="h-auto p-0 text-caption text-ink-strong underline"
+                  aria-expanded={false}
+                  onClick={() => setDatesOpen(true)}
+                >
+                  {singleCopy.scheduleDates}
+                </Button>
+              )}
+            </FieldDescription>
+          ) : null}
         </Field>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
+      {showDates ? (
+        <MrpDatesPanel
+          saleStartsAt={saleStartsAt}
+          saleEndsAt={saleEndsAt}
+          onSaleStartsAt={onSaleStartsAt}
+          onSaleEndsAt={onSaleEndsAt}
+          onRemove={handleRemoveDates}
+        />
+      ) : null}
+
+      <div className="grid gap-3 md:grid-cols-3">
         <Field>
           <FieldLabel htmlFor="variant-cost">{copy.cost}</FieldLabel>
           <MoneyInput
@@ -136,32 +177,27 @@ export default function ProductPricingSection({
           />
           <FieldDescription>{copy.costHelp}</FieldDescription>
         </Field>
+        <ReadOnlyFigure id="variant-profit" label={singleCopy.profit} value={figures.profit} />
+        <ReadOnlyFigure id="variant-margin" label={singleCopy.margin} value={figures.margin} />
       </div>
-
-      {profit ? (
-        <Alert tone="success">
-          <TrendingUp aria-hidden="true" />
-          <AlertDescription className="text-body text-foreground">
-            {copy.margin(`${profit.pct}%`, fmt.money(profit.profitPaise))}
-          </AlertDescription>
-        </Alert>
-      ) : null}
 
       <div className="flex flex-col gap-3 border-border border-t pt-4">
         <SwitchRow
           id="variant-taxable"
           label={copy.taxable}
-          description={copy.taxableHelp}
+          description={
+            taxLine ? (
+              <span className="tabular-nums" aria-live="polite">
+                {taxLine}
+              </span>
+            ) : (
+              copy.taxableHelp
+            )
+          }
           checked={variant.taxable}
           onChange={(taxable) => onVariant({ taxable })}
           weight="normal"
-        >
-          {taxLine ? (
-            <p className="text-caption text-ink-strong tabular-nums" aria-live="polite">
-              {taxLine}
-            </p>
-          ) : null}
-        </SwitchRow>
+        />
         {variant.taxable ? (
           <ProductTaxFields tax={tax} singleVariant part="rate" onChange={onTax} />
         ) : null}
@@ -188,25 +224,25 @@ export default function ProductPricingSection({
           </Field>
         ) : null}
       </div>
-
-      <Field>
-        <FieldLabel>{copy.expiration}</FieldLabel>
-        <div className="flex flex-col gap-4 md:flex-row">
-          <div className="flex flex-col gap-1.5 md:flex-1">
-            <FieldLabel htmlFor="sale-starts-at">{copy.expirationStart}</FieldLabel>
-            <DateField
-              id="sale-starts-at"
-              value={saleStartsAt}
-              onChange={(v) => onSaleStartsAt(v)}
-            />
-          </div>
-          <div className="flex flex-col gap-1.5 md:flex-1">
-            <FieldLabel htmlFor="sale-ends-at">{copy.expirationEnd}</FieldLabel>
-            <DateField id="sale-ends-at" value={saleEndsAt} onChange={(v) => onSaleEndsAt(v)} />
-          </div>
-        </div>
-        <FieldDescription>{copy.expirationHelp}</FieldDescription>
-      </Field>
     </div>
+  )
+}
+
+type ReadOnlyFigureProps = { id: string; label: string; value: string }
+
+/** A worked-out figure (Profit, Margin) in a field-shaped box nobody types in. */
+function ReadOnlyFigure({ id, label, value }: ReadOnlyFigureProps) {
+  return (
+    <Field>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <Input
+        size="kit"
+        id={id}
+        value={value}
+        readOnly
+        tabIndex={-1}
+        className="border-transparent bg-muted text-ink-strong tabular-nums shadow-none"
+      />
+    </Field>
   )
 }

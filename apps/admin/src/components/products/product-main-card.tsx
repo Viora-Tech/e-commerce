@@ -10,6 +10,7 @@ import type { Facets, ProductFormState, VariantRow } from './form-state'
 import ProductBasicsSection from './product-basics-section'
 import ProductPricingSection from './product-pricing-section'
 import ProductStockSection from './product-stock-section'
+import TrackQuantitySwitch from './track-quantity-switch'
 
 type ProductMainCardProps = {
   form: ProductFormState
@@ -83,18 +84,26 @@ export default function ProductMainCard({
     )
   }
   return (
-    <DataCard title={copy.inventory.heading}>
+    <DataCard
+      title={copy.inventory.heading}
+      action={
+        <TrackQuantitySwitch
+          checked={variant.trackInventory}
+          onChange={(trackInventory) => onVariant({ trackInventory })}
+        />
+      }
+    >
       <ProductStockSection
         variant={variant}
         skuStem={form.handle || form.title}
         otherSkus={form.variants.filter((v) => v !== variant).map((v) => v.sku)}
         lowStockThreshold={facets?.lowStockThreshold}
-        featured={form.featured}
         quantityChanged={quantityChanged}
         reason={form.inventoryReason}
+        keepSelling={form.preorderEnabled}
         onVariant={onVariant}
-        onFeatured={(featured) => onPatch({ featured })}
         onReason={onReason}
+        onKeepSelling={(preorderEnabled) => onPatch({ preorderEnabled })}
       />
     </DataCard>
   )

@@ -1,5 +1,6 @@
 'use client'
 
+import { Checkbox } from '@commerce/ui/shadcn/checkbox'
 import { Field, FieldDescription, FieldLabel } from '@commerce/ui/shadcn/field'
 import type { CSSProperties } from 'react'
 import SuggestInput from '@/components/fields/suggest-input'
@@ -20,6 +21,9 @@ type ProductCategoriesCardProps = {
   onCategoryId: (categoryId: string | null) => void
   onProductType: (value: string) => void
   onTags: (tags: string[]) => void
+  /** "Highlight this product in a featured section" at the bottom; left out when not given. */
+  featured?: boolean | undefined
+  onFeatured?: ((value: boolean) => void) | undefined
 }
 
 /** Named colours we can show as a swatch; anything else falls back to a labelled chip. */
@@ -50,7 +54,10 @@ function swatchFor(value: string): string | null {
   return word ? (SWATCHES[word] ?? null) : null
 }
 
-/** Frame 5:5233: product category and tag pickers over the colour swatch row. */
+/**
+ * Frame 5:5233: product category and tag pickers over the colour swatch row, then the featured
+ * tick for a product with no options (Figma 1219:663).
+ */
 export default function ProductCategoriesCard({
   categoryId,
   productType,
@@ -60,6 +67,8 @@ export default function ProductCategoriesCard({
   onCategoryId,
   onProductType,
   onTags,
+  featured,
+  onFeatured,
 }: ProductCategoriesCardProps) {
   // Hooks
   const formCopy = useCopy(productFormContent)
@@ -121,6 +130,21 @@ export default function ProductCategoriesCard({
               })}
             </ul>
             <FieldDescription>{copy.colourHelp}</FieldDescription>
+          </Field>
+        ) : null}
+        {featured !== undefined && onFeatured ? (
+          <Field orientation="horizontal">
+            <Checkbox
+              id="product-featured"
+              checked={featured}
+              onCheckedChange={(value) => onFeatured(Boolean(value))}
+            />
+            <FieldLabel
+              htmlFor="product-featured"
+              className="text-body leading-5 font-normal text-foreground"
+            >
+              {formCopy.inventory.featured}
+            </FieldLabel>
           </Field>
         ) : null}
       </div>
