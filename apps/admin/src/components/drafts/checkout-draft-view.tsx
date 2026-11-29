@@ -184,8 +184,6 @@ export default function CheckoutDraftView({ draft: d }: CheckoutDraftViewProps) 
                 label={copy.moreActions}
                 trigger="button"
                 compact
-                searchLabel={menu.search}
-                noMatchesLabel={menu.noMatches}
                 contentClassName={ORDER_MENU_CLASS}
                 items={orderActionItems(
                   menu.labels,
