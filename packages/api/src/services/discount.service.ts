@@ -265,7 +265,7 @@ function productValuesOf(input: DiscountInput): Record<string, number> | null {
   return Object.fromEntries(Object.entries(map).filter(([id]) => chosen.has(id)))
 }
 
-function toRow(storeId: string, input: DiscountInput) {
+export function toRow(storeId: string, input: DiscountInput) {
   const productValues = productValuesOf(input)
   const type = discountType(input)
   return {
@@ -321,7 +321,7 @@ async function assertNotManaged(tx: StoreTx, id: string) {
   if (row?.managedBy) throw new DiscountManaged()
 }
 
-async function assertCodeFree(tx: StoreTx, code: string | null, exceptId?: string) {
+export async function assertCodeFree(tx: StoreTx, code: string | null, exceptId?: string) {
   if (!code) return
   const [clash] = await tx.select({ id: discount.id }).from(discount).where(eq(discount.code, code))
   if (clash && clash.id !== exceptId) throw new DiscountCodeTaken(code)

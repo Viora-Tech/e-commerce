@@ -29,6 +29,7 @@ import bulkShip from './bulk-ship'
 import businessGst from './business-gst'
 import cartUpsell from './cart-upsell'
 import cartUpsellCarts from './cart-upsell-carts'
+import cartUpsellDiscounts from './cart-upsell-discounts'
 import cartUpsellEditor from './cart-upsell-editor'
 import cartUpsellExtras from './cart-upsell-extras'
 import catalogs from './catalogs'
@@ -252,6 +253,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...businessGst,
   ...cartUpsell,
   ...cartUpsellCarts,
+  ...cartUpsellDiscounts,
   ...cartUpsellEditor,
   ...cartUpsellExtras,
   ...checkoutRules,

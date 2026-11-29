@@ -4,6 +4,7 @@
  * every app's admin pages.
  */
 import {
+  BadgePercent,
   BarChart3,
   Bell,
   Blocks,
@@ -30,6 +31,7 @@ import {
 
 /** Icon names a manifest may use, mapped to the admin icon set. */
 const ICONS: Record<string, LucideIcon> = {
+  BadgePercent,
   BarChart3,
   Bell,
   Blocks,

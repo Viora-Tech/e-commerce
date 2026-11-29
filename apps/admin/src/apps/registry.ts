@@ -22,6 +22,8 @@ import BluedartConnectPage from '@/components/apps/bluedart/connect-page'
 import BluedartOverviewPage from '@/components/apps/bluedart/overview-page'
 import CartUpsellAnalyticsPage from '@/components/apps/cart-upsell/analytics-page'
 import CartUpsellCartsPage from '@/components/apps/cart-upsell/carts-page'
+import CartUpsellDiscountBuilderPage from '@/components/apps/cart-upsell/discount-builder-page'
+import CartUpsellDiscountsPage from '@/components/apps/cart-upsell/discounts-page'
 import CartUpsellEditorPage from '@/components/apps/cart-upsell/editor-page'
 import CartUpsellHomePage from '@/components/apps/cart-upsell/home-page'
 import CartUpsellOffersPage from '@/components/apps/cart-upsell/offers-page'
@@ -255,6 +257,8 @@ export const ADMIN_APPS: Record<string, AdminApp> = {
       setup: CartUpsellSetupPage,
       offers: CartUpsellOffersPage,
       analytics: CartUpsellAnalyticsPage,
+      discounts: CartUpsellDiscountsPage,
+      'discounts/[id]': CartUpsellDiscountBuilderPage,
     },
     // Upcart's editor fills the window under its own top bar (cart switcher, Publish).
     fullPages: ['editor'],

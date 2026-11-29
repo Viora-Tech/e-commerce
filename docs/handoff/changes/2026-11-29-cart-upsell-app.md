@@ -250,3 +250,16 @@ height at its own width on the right, no frame.
 - Hidden, with a note in Custom code: **Subscription upgrades** (no product subscriptions in our
   store) and **Express payments** (one-tap UPI lives at the top of checkout, which needs the
   address first).
+
+**3. Discounts (`/apps/cart-upsell/discounts`, `discounts/new`, `discounts/<id>`).** Upcart's
+page: Live and Draft discounts, Discount combinations, Create discount. The builder (Overall:
+title and optional code; Triggers, up to two: specific products, specific collections, cart
+total, cart quantity; Reward: free gift, cart discount % or ₹, free shipping) saves one row of
+our discount engine owned by the app (`managed_by = 'cart-upsell-discount'`, separate from the
+editor's reward tiers, which Publish manages), so checkout prices it like any discount. Publish &
+exit makes it active, Save draft keeps it off. Mapping and its tests: `core/cart-upsell/app-discounts.ts`.
+Combinations are kept in `store.apps.settings['cart-upsell']` (`app-settings.ts`) and written
+onto every app discount. Not offered: Description (no field in our engine), Subscription and
+Customer is logged in triggers (no subscriptions; no signed-in rule in the engine). A product or
+collection trigger cannot pair with free shipping or a gift (the engine scopes those to the cart).
+`discount.service.ts` exports `toRow` and `assertCodeFree` for it.

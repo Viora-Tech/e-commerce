@@ -17,6 +17,7 @@ import {
 import { z } from 'zod'
 import { can, PAGE_SIZE_MAX } from '../procedures'
 import { cartUpsellCarts } from './cart-upsell-carts'
+import { cartUpsellDiscounts } from './cart-upsell-discounts'
 import { cartUpsellExtras } from './cart-upsell-extras'
 import { asPrecondition, cartUpsellCtx as ctxOf, requireCartUpsell } from './cart-upsell-guard'
 
@@ -76,5 +77,6 @@ export const cartUpsellRouter = {
     }),
 
   ...cartUpsellCarts,
+  ...cartUpsellDiscounts,
   ...cartUpsellExtras,
 }
