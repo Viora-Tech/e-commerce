@@ -37,6 +37,8 @@ export type NavItem = {
   icon: LucideIcon
   /** Extra classes on the icon (Discounts' tag leans a little, owner 2026-10-17). */
   iconClassName?: string
+  /** An installed app's row: draws that app's own logo in place of `icon` when it has one. */
+  appId?: string
   /** Hidden when the member does not hold this. The server still guards each page. */
   permission?: Permission
   /** Sub-pages shown beneath the item while its section is active. */
