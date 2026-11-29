@@ -308,9 +308,10 @@ describe('admin page statement counts', () => {
     const shell = await count(shellOnly)
     dump('shell', shell.sql)
     // The layout on every page: reads only (the plan row is written once, on the store's first
-    // page), and the usage card counts orders alone.
+    // page), and the usage card counts orders alone. 24 since the sidebar pins joined it
+    // (30 Nov 2026): one indexed read of the member's own staff row.
     expect(shell.sql.filter((q) => /^\s*(insert|update|delete)\b/i.test(q))).toEqual([])
-    expect(shell.n).toBeLessThanOrEqual(23)
+    expect(shell.n).toBeLessThanOrEqual(24)
     const server = await count(ordersServer)
     const client = await count(ordersClient)
     dump('orders-server', server.sql)

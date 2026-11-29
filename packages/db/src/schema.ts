@@ -2731,6 +2731,11 @@ export const storeMember = pgTable(
     notificationPrefs: jsonb('notification_prefs'),
     /** When this member last opened Orders › Drafts; the sidebar counts newer unpaid checkout drafts. */
     draftsSeenAt: timestamp('drafts_seen_at', { withTimezone: true }),
+    /**
+     * The app and sales channel rows this member pins in the sidebar, by row key (the row's
+     * path, `apps/admin/src/lib/sidebar-pins.ts`). Null: never pinned, so the default rows count.
+     */
+    sidebarPins: jsonb('sidebar_pins'),
     createdAt: createdAt(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

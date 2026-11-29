@@ -35,6 +35,8 @@ type AdminFrameProps = {
   }[]
   /** Installed sales channel apps (Inbox), listed under Sales channels. */
   channels?: string[] | undefined
+  /** Sidebar rows this member pinned (`lib/sidebar-pins`); null when they never pinned anything. */
+  pins?: string[] | null | undefined
   /** The live theme's logo, if the store has uploaded one; else the sidebar shows a monogram. */
   logoUrl: string | null
   /** The test server's "Report a bug" button and menu item (`BUG_REPORTS_ENABLED`). */
@@ -59,6 +61,7 @@ export default function AdminFrame({
   storefrontUrl,
   apps,
   channels,
+  pins = null,
   logoUrl,
   bugReports,
   bugReportsPublic = false,
@@ -101,6 +104,7 @@ export default function AdminFrame({
         activeStoreId={activeStoreId}
         apps={apps}
         channels={channels}
+        pins={pins}
         logoUrl={logoUrl}
         user={user}
         storefrontUrl={storefrontUrl}

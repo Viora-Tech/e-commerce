@@ -446,7 +446,7 @@ export async function previewRecovery(
     { cartId: input.cartId, custom: input.custom },
     {
       actionUrl: recoveryUrl(input.cartId, input.settingsSecret, origin),
-      whatsapp: channels.some((c) => c.requires === 'phone'),
+      whatsapp: channels.find((c) => c.requires === 'phone') ?? null,
     },
   )
   if (!preview) throw new ORPCError('NOT_FOUND', { message: 'Checkout not found' })

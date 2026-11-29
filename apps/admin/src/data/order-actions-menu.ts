@@ -11,6 +11,7 @@ export const orderActionsMenuContent = {
     sameCustomer: 'Orders from this customer',
     viewStatusPage: 'View order status page',
     copyNumber: 'Copy order number',
+    copyPayLink: 'Copy payment link',
     createShipment: 'Create shipment',
     markFulfilled: 'Mark as fulfilled',
     markDelivered: 'Mark as delivered',
@@ -27,6 +28,8 @@ export const orderActionsMenuContent = {
     askPayOnline: 'Ask to pay online',
     requestBalance: 'Request balance',
     viewInvoices: 'View invoices',
+    convertDraft: 'Convert to order (unpaid)',
+    editDraft: 'Edit',
     addTags: 'Add tags',
     removeTags: 'Remove tags',
     duplicate: 'Duplicate order',
@@ -35,6 +38,7 @@ export const orderActionsMenuContent = {
     restore: 'Restore order',
     export: 'Export as CSV',
     cancel: 'Cancel order',
+    deleteDraft: 'Delete draft',
   } satisfies Record<OrderActionId, string>,
   /** The bulk menus' plural forms; the rest read the same as on one order. */
   bulk: {

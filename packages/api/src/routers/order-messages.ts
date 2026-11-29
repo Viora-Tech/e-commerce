@@ -23,14 +23,22 @@ import { storeRegistries } from '../services/apps.service'
 import { customMessage } from './custom-message'
 import { assertNotImported } from './imported-order'
 
-/** Whether the store has a WhatsApp channel (Meta Cloud API) set up to send order messages. */
-export async function storeHasWhatsapp(tx: Parameters<typeof storeRegistries>[0], storeId: string) {
+/** The store's WhatsApp channel (Meta Cloud API) for order messages, or null when none is set up. */
+export async function storeWhatsappChannel(
+  tx: Parameters<typeof storeRegistries>[0],
+  storeId: string,
+) {
   const { notifications } = await storeRegistries(tx, storeId)
   const channels = await storeNotificationChannels(tx, storeId, {
     registry: notifications,
     settingsSecret: settingsSecret(),
   })
-  return channels.some((c) => c.requires === 'phone')
+  return channels.find((c) => c.requires === 'phone') ?? null
+}
+
+/** Whether the store has a WhatsApp channel (Meta Cloud API) set up to send order messages. */
+export async function storeHasWhatsapp(tx: Parameters<typeof storeRegistries>[0], storeId: string) {
+  return (await storeWhatsappChannel(tx, storeId)) !== null
 }
 
 /** Messages staff send by hand from an order, mounted flat on `orders` (`orders.requestBalance`, ...). */
@@ -48,8 +56,8 @@ export const orderMessageRoutes = {
       }),
     )
     .handler(async ({ context, input }) => {
-      // WhatsApp only shows when the store has a WhatsApp channel set up.
-      const whatsapp = await storeHasWhatsapp(context.tx, context.scope.storeId)
+      // WhatsApp only shows when the store has a WhatsApp channel set up, as that channel sends it.
+      const whatsapp = await storeWhatsappChannel(context.tx, context.scope.storeId)
       const preview = await previewOrderMessage(
         { storeId: context.scope.storeId, tx: context.tx },
         input,

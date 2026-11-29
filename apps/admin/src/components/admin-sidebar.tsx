@@ -1,13 +1,7 @@
 'use client'
 
-import {
-  CheckIcon,
-  ChevronsUpDown,
-  ExternalLink,
-  Globe,
-  LayoutGrid,
-  Store,
-} from '@commerce/ui/icons'
+import { permissions } from '@commerce/core/permissions'
+import { CheckIcon, ChevronsUpDown, ExternalLink, Globe, Store } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import {
   DropdownMenu,
@@ -33,12 +27,14 @@ import {
   NAV_GROUPS,
   type NavItem,
   navigationContent,
+  SALES_CHANNELS_GROUP,
   SETTINGS_GROUP,
   SETTINGS_NAV,
 } from '@/data/navigation'
 import { useCopy, useLocale } from '@/hooks/use-copy'
 import { usePermissions } from '@/hooks/use-permissions'
 import { useRecentApps } from '@/hooks/use-recent-apps'
+import { useSidebarPins } from '@/hooks/use-sidebar-pins'
 import { errorText } from '@/lib/api-errors'
 import { authClient } from '@/lib/auth-client'
 import { withSalesChannels } from '@/lib/nav-channels'
@@ -51,10 +47,12 @@ import {
   SIDEBAR_DURATION,
   SIDEBAR_LABEL,
 } from '@/lib/sidebar-motion'
+import { pinKey, visiblePinRows } from '@/lib/sidebar-pins'
 import MemberAvatar from './account/member-avatar'
 import SidebarUsageCard, { type SidebarUsage } from './layout/sidebar-usage-card'
 import UserMenu from './layout/user-menu'
 import NavGroupBlock from './nav-group-block'
+import NavGroupHeading from './nav-group-heading'
 
 type StoreOption = { id: string; name: string; slug: string }
 
@@ -71,6 +69,8 @@ type AdminSidebarProps = {
   }[]
   /** Installed sales channel apps (Inbox), listed under Sales channels. */
   channels?: string[] | undefined
+  /** Sidebar rows this member pinned, by row key (`lib/sidebar-pins`); null when never set. */
+  pins?: string[] | null | undefined
   logoUrl: string | null
   user: { name: string; email: string; image: string | null }
   /** The live storefront's address; its host is the domain pill. */
@@ -91,38 +91,33 @@ const ROW_TRIGGER =
 const SIDEBAR_MENU = 'w-60 rounded-sm p-1'
 
 /**
- * The Apps group (owner, 14 Nov 2026): the three apps this member opened most recently in this
- * store (`orderSidebarApps`, the one on screen first), then "View more" to every app. Only the
- * app open on screen shows its own pages under its row (owner, 14 Nov 2026: no menu column
- * inside the page). With no app installed, the group keeps its one Apps link.
+ * Every installed app as a sidebar row, in installed order; pinning picks which show
+ * (`lib/sidebar-pins`). Only the app open on screen shows its own pages under its row (owner,
+ * 14 Nov 2026: no menu column inside the page). The "Apps ›" heading opens the full list.
  */
-function withAppRows(
+function appRows(installed: AdminSidebarProps['apps'], openId: string | null): NavItem[] {
+  return installed.map((a) => ({
+    href: a.href,
+    label: a.name,
+    icon: appIcon(a.icon),
+    appId: a.id,
+    base: routes.apps.page(a.id),
+    // An app's own pages: the first three, the rest behind "View more" (owner, 25 Nov 2026).
+    ...(a.id === openId && (a.pages?.length ?? 0) >= 2 ? { children: a.pages, childLimit: 3 } : {}),
+  }))
+}
+
+/** The rows to draw: pinned ones and the one open on screen, each marked pinned or not. */
+function shownRows(
   items: NavItem[],
-  shown: AdminSidebarProps['apps'],
-  installed: AdminSidebarProps['apps'],
-  openId: string | null | undefined,
-  viewMore: string,
+  pins: string[] | null,
+  defaults: string[],
+  pathname: string,
 ): NavItem[] {
-  if (shown.length === 0) return items
-  return [
-    ...shown.map((a) => ({
-      href: a.href,
-      label: a.name,
-      icon: appIcon(a.icon),
-      base: routes.apps.page(a.id),
-      // An app's own pages: the first three, the rest behind "View more" (owner, 25 Nov 2026).
-      ...(a.id === openId && (a.pages?.length ?? 0) >= 2
-        ? { children: a.pages, childLimit: 3 }
-        : {}),
-    })),
-    {
-      href: routes.apps.list(),
-      label: viewMore,
-      icon: LayoutGrid,
-      // An app's own pages sit under `/apps` too: only its row lights up there, not View more.
-      excludes: installed.map((a) => routes.apps.page(a.id)),
-    },
-  ]
+  return visiblePinRows(items, pins, defaults, pathname).map((r) => ({
+    ...r.item,
+    pinned: r.pinned,
+  }))
 }
 
 /** The host of a URL for the domain pill ("waimers.in"), or the URL itself when it will not parse. */
@@ -144,6 +139,7 @@ export default function AdminSidebar({
   activeStoreId,
   apps,
   channels = [],
+  pins: savedPins = null,
   logoUrl,
   user,
   storefrontUrl,
@@ -156,15 +152,17 @@ export default function AdminSidebar({
   const auth = useCopy(authContent)
   const locale = useLocale()
   const pathname = usePathname()
-  const { member } = usePermissions()
+  const { member, loading: permissionsLoading, hasPermission } = usePermissions()
   const { recent, currentId } = useRecentApps(
     activeStoreId,
     pathname,
     apps.map((a) => a.id),
   )
   const [switchingId, setSwitchingId] = useState<string | null>(null)
+  const { pins, toggle } = useSidebarPins(savedPins, copy.pinFailed)
 
   // Event handlers
+  const handleTogglePin = (item: NavItem) => toggle(pinKey(item), defaultPins)
   const handleSwitchStore = async (id: string) => {
     if (switchingId) return
     setSwitchingId(id)
@@ -184,6 +182,26 @@ export default function AdminSidebar({
   const storeName = active?.name ?? copy.pickStore
   const role = member ? (member.isOwner ? copy.storeRole.owner : member.roleName) : null
   const domain = hostOf(storefrontUrl)
+  const groups = withSalesChannels(NAV_GROUPS, channels)
+  const channelItems = localizeNavItems(
+    groups.find((g) => g.label === SALES_CHANNELS_GROUP)?.items ?? [],
+    locale,
+  )
+  const appItems = appRows(apps, currentId)
+  /* Never pinned: every row the sidebar showed before pinning counts as pinned (all channels,
+     the three most recent apps), so nothing disappears until the member unpins it. */
+  const defaultPins = [
+    ...channelItems.map(pinKey),
+    ...orderSidebarApps(apps, recent, null).map((a) => routes.apps.page(a.id)),
+  ]
+  const channelRows = shownRows(channelItems, pins, defaultPins, pathname)
+  const appRowsShown = shownRows(appItems, pins, defaultPins, pathname)
+  // The "Sales channels ›" menu lists every channel the member may open, pinned or not.
+  const channelMenu = channelItems.filter(
+    (item) => permissionsLoading || !item.permission || hasPermission(item.permission),
+  )
+  // Installed apps need settings.read; without it and with no app rows the Apps group hides.
+  const showApps = apps.length > 0 || permissionsLoading || hasPermission(permissions.SETTINGS_READ)
 
   return (
     <Sidebar collapsible="icon" className="group-data-[side=left]:border-r-0">
@@ -283,25 +301,53 @@ export default function AdminSidebar({
       </SidebarHeader>
 
       <SidebarContent className="no-scrollbar gap-0.5 pt-0.5">
-        {withSalesChannels(NAV_GROUPS, channels).map((group) => (
-          <NavGroupBlock
-            key={group.label}
-            label={group.label ? navGroupName(group.label, locale) : undefined}
-            items={
-              group.label === APPS_GROUP
-                ? withAppRows(
-                    localizeNavItems(group.items, locale),
-                    orderSidebarApps(apps, recent, currentId),
-                    apps,
-                    currentId,
-                    copy.viewMoreApps,
-                  )
-                : localizeNavItems(group.items, locale)
-            }
-            pathname={pathname}
-            counts={navCounts}
-          />
-        ))}
+        {groups.map((group) => {
+          const label = group.label ? navGroupName(group.label, locale) : undefined
+          if (group.label === SALES_CHANNELS_GROUP && label) {
+            return (
+              <NavGroupBlock
+                key={group.label}
+                label={label}
+                heading={
+                  <NavGroupHeading
+                    label={label}
+                    menu={{ title: copy.allChannels, items: channelMenu }}
+                    pathname={pathname}
+                  />
+                }
+                items={channelRows}
+                pathname={pathname}
+                counts={navCounts}
+                onTogglePin={handleTogglePin}
+              />
+            )
+          }
+          if (group.label === APPS_GROUP && label) {
+            if (!showApps) return null
+            return (
+              <NavGroupBlock
+                key={group.label}
+                label={label}
+                heading={
+                  <NavGroupHeading label={label} href={routes.apps.list()} pathname={pathname} />
+                }
+                items={appRowsShown}
+                pathname={pathname}
+                counts={navCounts}
+                onTogglePin={handleTogglePin}
+              />
+            )
+          }
+          return (
+            <NavGroupBlock
+              key={group.label}
+              label={label}
+              items={localizeNavItems(group.items, locale)}
+              pathname={pathname}
+              counts={navCounts}
+            />
+          )
+        })}
         <NavGroupBlock
           label={navGroupName(SETTINGS_GROUP, locale)}
           items={localizeNavItems([SETTINGS_NAV], locale)}

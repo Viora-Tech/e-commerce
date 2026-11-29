@@ -392,6 +392,10 @@ export default [
     chatHintConnected: 'या इसे अपने WhatsApp में खोलें, खुद लिखें और वहाँ भेजें दबाएँ।',
     openChat: 'WhatsApp में खोलें',
     frameTitle: 'ईमेल प्रीव्यू',
+    noteEmailOnly: 'WhatsApp पर आपका मंज़ूर मैसेज जैसा है वैसा जाता है, इसलिए यह नोट सिर्फ़ ईमेल से जाएगा।',
+    noteNotSent:
+      'WhatsApp पर आपका मंज़ूर मैसेज जैसा है वैसा जाता है, इसलिए नोट नहीं जुड़ सकता। नोट भेजने के लिए ईमेल या दोनों चुनें।',
+    whatsappCaption: 'ग्राहक को WhatsApp पर ऐसा दिखेगा',
     cancel: 'रद्द करें',
     templates: {
       draft_invoice: { title: 'इनवॉइस भेजें', send: 'इनवॉइस भेजें' },

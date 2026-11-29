@@ -29,6 +29,10 @@ export const ACTION_DOCS: Record<string, string> = {
     'Push, "Send a test": one push to each of the member\'s devices, sent by the worker.',
   'account.sessions': 'Every browser signed in as this member, this one first.',
   'account.setAvatar': 'The cropped photo as a data URL.',
+  'account.setSidebarPins':
+    "Sidebar pins, save: replaces this member's pinned rows (Pin or Unpin on a sidebar row).",
+  'account.sidebarPins':
+    'Sidebar pins: the app and sales channel rows this member keeps in the sidebar (null: never set, so the defaults show).',
   'account.stores': 'Every store the member belongs to, with their role and an owner flag.',
   'account.storesWithApp':
     "Which of the member's stores already have an app, for the install store picker.",

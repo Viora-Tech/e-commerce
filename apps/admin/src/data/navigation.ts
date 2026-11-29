@@ -37,6 +37,8 @@ export type NavItem = {
   icon: LucideIcon
   /** Extra classes on the icon (Discounts' tag leans a little, owner 2026-10-17). */
   iconClassName?: string
+  /** An installed app's row: draws that app's own logo in place of `icon` when it has one. */
+  appId?: string
   /** Hidden when the member does not hold this. The server still guards each page. */
   permission?: Permission
   /** Sub-pages shown beneath the item while its section is active. */
@@ -49,6 +51,11 @@ export type NavItem = {
   childLimit?: number
   /** What the row's count pill counts, for its tooltip: orders to ship (default) or unread chats. */
   countKind?: 'toShip' | 'unread'
+  /**
+   * An app or sales channel row the member can pin (`lib/sidebar-pins`): true while pinned,
+   * false while it shows only because the page on screen is inside it (drawn with a dot).
+   */
+  pinned?: boolean
 }
 export type NavGroup = { label?: string; items: NavItem[] }
 
@@ -260,9 +267,12 @@ export const SETTINGS_NAV: NavItem = {
 }
 
 export const navigationContent = {
-  /** The Apps group's last row, after the three most recent apps. */
-  /** Under the three recent apps: the full list of apps. */
-  viewMoreApps: 'View more',
+  /** Sidebar pinning (owner, 30 Nov 2026): the button on an app or sales channel row. */
+  pin: (name: string) => `Pin ${name}`,
+  unpin: (name: string) => `Unpin ${name}`,
+  pinFailed: 'Could not save your sidebar pins. Try again.',
+  /** The "Sales channels ›" heading's menu: every channel, pinned or not. */
+  allChannels: 'All sales channels',
   pickStore: 'Pick a store',
   mainMenu: 'Main menu',
   stores: 'Stores',

@@ -7,6 +7,7 @@ import { Button } from '@commerce/ui/shadcn/button'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import ActionMenu from '@/components/layout/action-menu'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
 import DataCard from '@/components/layout/data-card'
 import EmptyState from '@/components/layout/empty-state'
@@ -16,11 +17,13 @@ import StatusChip from '@/components/layout/status-chip'
 import SaleSourceCard from '@/components/orders/sale-source-card'
 import SendMessageDialog, { type CustomMessage } from '@/components/orders/send-message-dialog'
 import { checkoutDraftContent, draftsContent } from '@/data/drafts'
+import { orderActionsMenuContent } from '@/data/order-actions-menu'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
+import { ORDER_MENU_CLASS, orderActionItems } from '@/lib/order-action-menu'
 import { routes } from '@/lib/routes'
-import CheckoutDraftEditButton from './checkout-draft-edit-button'
+import CheckoutDraftEditDialog from './checkout-draft-edit-dialog'
 import { type LinkChannel, linkTooSoon } from './checkout-draft-send-link'
 
 type Draft = NonNullable<Awaited<ReturnType<typeof api.orders.getDraft>>>
@@ -67,7 +70,7 @@ type CheckoutDraftViewProps = {
   draft: Draft
 }
 
-type Asking = 'paid' | 'convert' | 'delete' | 'link' | null
+type Asking = 'paid' | 'convert' | 'delete' | 'link' | 'edit' | null
 
 /** Attempt statuses that mean money came in or is held: such a checkout cannot be edited. */
 const MONEY_IN: ReadonlySet<string> = new Set(['authorized', 'captured', 'refunded'])
@@ -87,6 +90,7 @@ export default function CheckoutDraftView({ draft: d }: CheckoutDraftViewProps) 
   // Hooks
   const copy = useCopy(checkoutDraftContent)
   const listCopy = useCopy(draftsContent)
+  const menu = useCopy(orderActionsMenuContent)
   const fmt = useFormat()
   const router = useRouter()
   const [asking, setAsking] = useState<Asking>(null)
@@ -174,28 +178,35 @@ export default function CheckoutDraftView({ draft: d }: CheckoutDraftViewProps) 
             </StatusChip>
           }
           actions={
+            /* Owner, 29 Nov 2026: one main button, the rest in the order page's More actions. */
             <>
-              {d.payLink && !d.draftExpiredAt ? (
-                <Button variant="outline" onClick={handleCopyLink}>
-                  {copy.payLink}
-                </Button>
+              <ActionMenu
+                label={copy.moreActions}
+                trigger="button"
+                compact
+                contentClassName={ORDER_MENU_CLASS}
+                items={orderActionItems(
+                  menu.labels,
+                  {
+                    copyPayLink: Boolean(d.payLink && !d.draftExpiredAt) && {
+                      onSelect: handleCopyLink,
+                    },
+                    convertDraft: { onSelect: () => setAsking('convert') },
+                    editDraft: canEdit && { onSelect: () => setAsking('edit') },
+                    deleteDraft: { onSelect: () => setAsking('delete') },
+                  },
+                  { groupLabels: menu.groups },
+                )}
+              />
+              {canMarkPaid ? (
+                <Button onClick={() => setAsking('paid')}>{copy.markPaid}</Button>
               ) : null}
               {canSendLink ? (
-                <Button variant="outline" onClick={() => setAsking('link')}>
+                <Button onClick={() => setAsking('link')}>
                   <Send aria-hidden="true" />
                   {copy.sendLink}
                 </Button>
               ) : null}
-              {canEdit ? <CheckoutDraftEditButton draftId={d.id} /> : null}
-              <Button variant="outline" onClick={() => setAsking('convert')}>
-                {copy.convert}
-              </Button>
-              {canMarkPaid ? (
-                <Button onClick={() => setAsking('paid')}>{copy.markPaid}</Button>
-              ) : null}
-              <Button variant="ghost" onClick={() => setAsking('delete')}>
-                {copy.deleteDraft}
-              </Button>
             </>
           }
         />
@@ -308,6 +319,11 @@ export default function CheckoutDraftView({ draft: d }: CheckoutDraftViewProps) 
         chooseChannel={{}}
         onSend={handleSendLink}
         onClose={() => setAsking(null)}
+      />
+      <CheckoutDraftEditDialog
+        draftId={d.id}
+        open={asking === 'edit'}
+        onOpenChange={(open) => !open && setAsking(null)}
       />
       <ConfirmDialog
         open={asking === 'paid'}

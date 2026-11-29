@@ -44,6 +44,13 @@ export const unseenDraftsCount = cache(async () =>
     .catch(() => null),
 )
 
+/** The app and sales channel rows this member pinned in the sidebar; null when never set or unreadable. */
+export const sidebarPins = cache(async () =>
+  shell()
+    .then((s) => s.sidebarPins)
+    .catch(() => null),
+)
+
 /** Waiting to ship, for the sidebar: orders (Orders count) and To book parcels (Shipments count, the To ship tab's rows); null without permission. */
 export const ordersToShipCount = cache(async () =>
   shell()

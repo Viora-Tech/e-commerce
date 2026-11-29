@@ -453,7 +453,16 @@ export type NotificationChannel = {
   templateStatuses?(): Promise<ChannelTemplateStatus[]>
   /** Sends one message's template to the provider for review. Throws with the provider's message. */
   submitTemplate?(spec: ChannelTemplateSpec): Promise<{ status: string }>
+  /**
+   * The message exactly as the customer receives it (WhatsApp: the approved template's body with
+   * its variables filled), for the admin's "Review" dialog. `carriesNote`: whether the merchant's
+   * own note (`data.custom.message`) reaches the customer at all. Never throws.
+   */
+  preview?(message: Message): ChannelPreview
 }
+
+/** What `NotificationChannel.preview` shows: the text as delivered and whether a note fits in it. */
+export type ChannelPreview = { text: string; carriesNote: boolean }
 
 /** Same shape as the payments ProviderField; copied so this package stays dependency-free. */
 export type ProviderField = {

@@ -107,6 +107,8 @@ describe('store.shell', () => {
       inbox: null,
       // The Drafts badge (#1443): a new store has no unpaid checkout drafts.
       drafts: 0,
+      // Sidebar pins: never set, so the admin shows its default rows.
+      sidebarPins: null,
     })
     await expect(call(appRouter.inbox.counts, undefined, { context })).rejects.toThrow()
   })
@@ -127,6 +129,26 @@ describe('store.shell', () => {
     )
     expect(shell.approvals).toEqual(await call(appRouter.approvals.counts, undefined, { context }))
     await expect(call(appRouter.apps.list, undefined, { context })).rejects.toThrow()
+  })
+
+  it("keeps each member's own sidebar pins", async () => {
+    const m = await merchant('owner3@example.com', 'shell-c')
+    const packer = await memberWith(m, 'packer3@example.com', ['orders.read'])
+    expect(await call(appRouter.account.sidebarPins, undefined, { context: m.ctx })).toBeNull()
+    const saved = await call(
+      appRouter.account.setSidebarPins,
+      { pins: ['/apps/gst-invoices', '/online-store', '/online-store'] },
+      { context: m.ctx },
+    )
+    expect(saved).toEqual(['/apps/gst-invoices', '/online-store'])
+    expect((await call(appRouter.store.shell, undefined, { context: m.ctx })).sidebarPins).toEqual(
+      saved,
+    )
+    // Another member of the same store still has their own (none yet), and may save an empty list.
+    expect(await call(appRouter.account.sidebarPins, undefined, { context: packer })).toBeNull()
+    await call(appRouter.account.setSidebarPins, { pins: [] }, { context: packer })
+    expect(await call(appRouter.account.sidebarPins, undefined, { context: packer })).toEqual([])
+    expect(await call(appRouter.account.sidebarPins, undefined, { context: m.ctx })).toEqual(saved)
   })
 })
 

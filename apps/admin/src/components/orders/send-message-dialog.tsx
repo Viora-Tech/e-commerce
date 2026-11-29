@@ -5,7 +5,7 @@ import { cn } from '@commerce/ui/lib/utils'
 import { Alert, AlertDescription } from '@commerce/ui/shadcn/alert'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Dialog, DialogDescription, DialogTitle } from '@commerce/ui/shadcn/dialog'
-import { Field, FieldLabel } from '@commerce/ui/shadcn/field'
+import { Field, FieldDescription, FieldLabel } from '@commerce/ui/shadcn/field'
 import { Input } from '@commerce/ui/shadcn/input'
 import { Skeleton } from '@commerce/ui/shadcn/skeleton'
 import { Spinner } from '@commerce/ui/shadcn/spinner'
@@ -21,6 +21,7 @@ import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { whatsappChatUrl } from '@/lib/customer-contact'
 import ReminderChannelPicker, { type SendChannel } from './reminder-channel-picker'
+import WhatsappBubble from './whatsapp-bubble'
 
 /** Order messages, plus the abandoned checkout reminder (whose id is the cart's). */
 type Template = Parameters<typeof api.orders.previewMessage>[0]['template'] | 'checkout_recovery'
@@ -163,8 +164,17 @@ export default function SendMessageDialog({
   const canEmail = Boolean(preview?.to.email)
   const canWhatsapp = Boolean(preview?.whatsapp && preview.to.phone)
   const choosing = Boolean(chooseChannel) && canEmail && canWhatsapp
-  const sendsEmail = !choosing || channel !== 'whatsapp'
-  const sendsWhatsapp = !choosing || channel !== 'email'
+  // Without a choice it goes wherever it can: email when there is an address (or nothing else).
+  const sendsEmail = choosing ? channel !== 'whatsapp' : canEmail || !canWhatsapp
+  const sendsWhatsapp = choosing ? channel !== 'email' : canWhatsapp
+  // Only what goes out is previewed: WhatsApp alone has no subject and no Email tab.
+  const shownTab: Tab = !sendsEmail ? 'whatsapp' : sendsWhatsapp ? tab : 'email'
+  const noteHint =
+    sendsWhatsapp && preview?.whatsapp && !preview.whatsappNote
+      ? sendsEmail
+        ? copy.noteEmailOnly
+        : copy.noteNotSent
+      : null
   const to = [
     sendsEmail ? preview?.to.email : undefined,
     sendsWhatsapp && preview?.whatsapp ? preview.to.phone : undefined,
@@ -219,15 +229,17 @@ export default function SendMessageDialog({
                 {to || copy.noContact}
               </p>
             </Field>
-            <Field>
-              <FieldLabel htmlFor="send-message-subject">{copy.subject}</FieldLabel>
-              <Input
-                id="send-message-subject"
-                value={subject}
-                maxLength={200}
-                onChange={(e) => setSubject(e.target.value)}
-              />
-            </Field>
+            {sendsEmail ? (
+              <Field>
+                <FieldLabel htmlFor="send-message-subject">{copy.subject}</FieldLabel>
+                <Input
+                  id="send-message-subject"
+                  value={subject}
+                  maxLength={200}
+                  onChange={(e) => setSubject(e.target.value)}
+                />
+              </Field>
+            ) : null}
             <Field>
               <FieldLabel htmlFor="send-message-note">{copy.message}</FieldLabel>
               <Textarea
@@ -238,13 +250,14 @@ export default function SendMessageDialog({
                 placeholder={copy.messagePlaceholder}
                 onChange={(e) => setMessage(e.target.value)}
               />
+              {noteHint ? <FieldDescription>{noteHint}</FieldDescription> : null}
             </Field>
             <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between gap-3">
                 <span className="text-body font-medium text-foreground">{copy.previewHeading}</span>
                 {refreshing ? <Spinner className="size-4 text-muted-foreground" /> : null}
               </div>
-              {preview.whatsapp ? (
+              {preview.whatsapp && sendsEmail && sendsWhatsapp ? (
                 <PillTabs
                   variant="underline"
                   tabs={[
@@ -256,7 +269,7 @@ export default function SendMessageDialog({
                   className="border-b border-border"
                 />
               ) : null}
-              {tab === 'email' ? (
+              {shownTab === 'email' || !preview.whatsapp ? (
                 <iframe
                   title={copy.frameTitle}
                   srcDoc={preview.html}
@@ -267,11 +280,11 @@ export default function SendMessageDialog({
                   )}
                 />
               ) : (
-                <div className="rounded-lg border border-border bg-muted p-4">
-                  <p className="max-w-[28rem] whitespace-pre-wrap rounded-lg bg-card p-3 text-body text-foreground shadow-sm">
-                    {preview.whatsapp}
-                  </p>
-                </div>
+                <WhatsappBubble
+                  text={preview.whatsapp}
+                  caption={copy.whatsappCaption}
+                  dimmed={refreshing}
+                />
               )}
             </div>
           </div>
