@@ -1,6 +1,6 @@
 'use client'
 
-import { type CartDrawerConfig, tierDiscountInput } from '@commerce/core/cart-upsell'
+import { type CartDrawerConfig, tierDiscountInput, tierGoalBelow } from '@commerce/core/cart-upsell'
 import { describeDiscountValue } from '@commerce/core/discounts'
 import { CheckIcon } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
@@ -17,6 +17,8 @@ import { useCopy, useFormat } from '@/hooks/use-copy'
 import { useLoad } from '@/hooks/use-load'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
+import AbTestCard from './ab-test-card'
+import PreviewLinkCard from './preview-link-card'
 
 const HOME = '/apps/cart-upsell'
 const STEPS = ['look', 'rewards', 'upsells', 'publish'] as const
@@ -77,7 +79,7 @@ export default function CartUpsellHomePage() {
   }
   if (!state.data)
     return <SectionPageSkeleton cards={3} title={copy.title} subtitle={copy.summary} />
-  const { draft, live, publishedAt } = state.data
+  const { draft, live, publishedAt, versionB } = state.data
   if (!draft) {
     return (
       <div className="mx-auto flex w-full max-w-[50rem] flex-col gap-5">
@@ -169,13 +171,19 @@ export default function CartUpsellHomePage() {
           ))}
         </ol>
       </DataCard>
+      <PreviewLinkCard hasB={versionB !== null} />
+      <AbTestCard versionB={versionB} aLive={isLive} onChanged={state.retry} />
       <DataCard title={copy.goesLive}>
         {tiers.length === 0 ? (
           <p className="text-body text-muted-foreground">{copy.noDiscounts}</p>
         ) : (
           <ul className="flex flex-col gap-2">
             {tiers.map((t) => {
-              const input = tierDiscountInput(t, draft.rewards.goal)
+              const input = tierDiscountInput(
+                t,
+                draft.rewards.goal,
+                tierGoalBelow(draft.rewards, t),
+              )
               return (
                 <li key={t.id} className="flex items-baseline justify-between gap-3 text-body">
                   <span>{t.label}</span>

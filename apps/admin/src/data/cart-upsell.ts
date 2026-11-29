@@ -87,9 +87,11 @@ export const cartUpsellContent = {
     sections: {
       settings: 'Drawer',
       announcement: 'Announcement',
+      timer: 'Urgency timer',
       rewards: 'Rewards bar',
       lineItems: 'Cart items',
       upsells: 'Upsells',
+      addons: 'Extras',
       discountCode: 'Discount code',
       savings: 'You save',
       subtotal: 'Totals',

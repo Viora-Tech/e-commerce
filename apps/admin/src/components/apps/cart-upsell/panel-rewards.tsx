@@ -14,6 +14,7 @@ import { Input } from '@commerce/ui/shadcn/input'
 import { ToggleGroup, ToggleGroupItem } from '@commerce/ui/shadcn/toggle-group'
 import SwitchRow from '@/components/fields/switch-row'
 import { cartUpsellContent } from '@/data/cart-upsell'
+import { cartUpsellExtrasContent } from '@/data/cart-upsell-extras'
 import { useCopy } from '@/hooks/use-copy'
 import EditorField from './editor-field'
 import type { ConfigPatch } from './editor-state'
@@ -33,6 +34,7 @@ type Rewards = CartDrawerConfig['rewards']
 export default function PanelRewards({ config, onChange }: PanelRewardsProps) {
   // Hooks
   const { rewards: copy } = useCopy(cartUpsellContent)
+  const { stacking } = useCopy(cartUpsellExtrasContent)
 
   // Event handlers
   const handleRewards = (patch: Partial<Rewards>) =>
@@ -70,6 +72,11 @@ export default function PanelRewards({ config, onChange }: PanelRewardsProps) {
     ])
   }
 
+  const handleStacking = (v: string[]) => {
+    const next = v[0]
+    if (next === 'all' || next === 'highest') handleRewards({ stacking: next })
+  }
+
   const handleGoal = (v: string[]) => {
     const g = v[0]
     if (g !== 'amount' && g !== 'quantity') return
@@ -102,6 +109,25 @@ export default function PanelRewards({ config, onChange }: PanelRewardsProps) {
           </ToggleGroupItem>
           <ToggleGroupItem value="quantity" className="px-3">
             {copy.quantity}
+          </ToggleGroupItem>
+        </ToggleGroup>
+      </EditorField>
+      <EditorField
+        id="cu-stacking"
+        label={stacking.label}
+        help={r.stacking === 'highest' ? stacking.highestHelp : stacking.allHelp}
+      >
+        <ToggleGroup
+          variant="segmented"
+          aria-label={stacking.label}
+          value={[r.stacking]}
+          onValueChange={handleStacking}
+        >
+          <ToggleGroupItem value="all" className="px-3">
+            {stacking.all}
+          </ToggleGroupItem>
+          <ToggleGroupItem value="highest" className="px-3">
+            {stacking.highest}
           </ToggleGroupItem>
         </ToggleGroup>
       </EditorField>
@@ -150,9 +176,7 @@ export default function PanelRewards({ config, onChange }: PanelRewardsProps) {
           {copy.addTier}
         </Button>
       ) : null}
-      <p className="text-caption text-muted-foreground">
-        {copy.maxTiers} {copy.stacking}
-      </p>
+      <p className="text-caption text-muted-foreground">{copy.maxTiers}</p>
     </div>
   )
 }

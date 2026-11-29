@@ -8,6 +8,7 @@ import AppliesToPicker from '@/components/discounts/applies-to-picker'
 import MoneyInput from '@/components/fields/money-input'
 import SwitchRow from '@/components/fields/switch-row'
 import { cartUpsellContent } from '@/data/cart-upsell'
+import { cartUpsellExtrasContent } from '@/data/cart-upsell-extras'
 import { useCopy } from '@/hooks/use-copy'
 import EditorField from './editor-field'
 import { type ConfigPatch, paiseToRupees, rupeesToPaise } from './editor-state'
@@ -27,6 +28,7 @@ const TRIGGERS = ['all', 'products', 'collections'] as const
 export default function PanelUpsells({ config, onChange }: PanelUpsellsProps) {
   // Hooks
   const { upsells: copy } = useCopy(cartUpsellContent)
+  const { upsellsPlace: place } = useCopy(cartUpsellExtrasContent)
 
   // Event handlers
   const handle = (patch: Partial<Upsells>) =>
@@ -128,6 +130,29 @@ export default function PanelUpsells({ config, onChange }: PanelUpsellsProps) {
           </ToggleGroupItem>
         </ToggleGroup>
       </EditorField>
+      <EditorField id="cu-up-place" label={place.placement} help={place.sideHelp}>
+        <ToggleGroup
+          variant="segmented"
+          aria-label={place.placement}
+          value={[u.placement]}
+          onValueChange={(v) =>
+            (v[0] === 'inside' || v[0] === 'side') && handle({ placement: v[0] })
+          }
+        >
+          <ToggleGroupItem value="inside" className="px-3">
+            {place.inside}
+          </ToggleGroupItem>
+          <ToggleGroupItem value="side" className="px-3">
+            {place.side}
+          </ToggleGroupItem>
+        </ToggleGroup>
+      </EditorField>
+      <SwitchRow
+        label={place.showRating}
+        description={place.showRatingHelp}
+        checked={u.showRating}
+        onChange={(on) => handle({ showRating: on })}
+      />
       <EditorField id="cu-up-title" label={copy.title}>
         <Input
           id="cu-up-title"

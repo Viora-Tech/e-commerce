@@ -79,9 +79,11 @@ export default [
       sections: {
         settings: 'ड्रॉअर',
         announcement: 'घोषणा',
+        timer: 'अर्जेंसी टाइमर',
         rewards: 'इनाम बार',
         lineItems: 'कार्ट के आइटम',
         upsells: 'अपसेल',
+        addons: 'एक्स्ट्रा',
         discountCode: 'डिस्काउंट कोड',
         savings: 'आपकी बचत',
         subtotal: 'टोटल',

@@ -8,6 +8,7 @@ import {
 import { Button } from '@commerce/ui/shadcn/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@commerce/ui/shadcn/tabs'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import { useState } from 'react'
 import LoadFailedState from '@/components/apps/shared/load-failed-state'
 import PageHeader from '@/components/layout/page-header'
@@ -25,9 +26,14 @@ import EditorTree from './editor-tree'
 type EditorBodyProps = {
   initial: CartDrawerConfig
   live: boolean
+  /** Version A, or the A/B test's Version B (`?version=b`). */
+  version: 'a' | 'b'
 }
 
 const HOME = '/apps/cart-upsell'
+
+/** `?version=b` edits the A/B test's Version B; anything else Version A. */
+const versionOf = (v: string | null): 'a' | 'b' => (v === 'b' ? 'b' : 'a')
 
 /**
  * The cart editor (Essential's layout): the section tree with On/Off and drag on the left,
@@ -37,7 +43,11 @@ const HOME = '/apps/cart-upsell'
 export default function CartUpsellEditorPage() {
   // Hooks
   const copy = useCopy(cartUpsellContent)
-  const state = useLoad(() => api.cartUpsell.state())
+  const params = useSearchParams()
+  const state = useLoad(
+    () => api.cartUpsell.state({ version: versionOf(params.get('version')) }),
+    [params.get('version')],
+  )
 
   // Early returns
   if (state.failed) {
@@ -74,11 +84,12 @@ export default function CartUpsellEditorPage() {
     <EditorBody
       initial={state.data.draft ?? defaultCartDrawerConfig()}
       live={state.data.live !== null}
+      version={versionOf(params.get('version'))}
     />
   )
 }
 
-function EditorBody({ initial, live }: EditorBodyProps) {
+function EditorBody({ initial, live, version }: EditorBodyProps) {
   // Hooks
   const { editor: copy } = useCopy(cartUpsellContent)
   const [config, setConfig] = useState(initial)
@@ -108,10 +119,16 @@ function EditorBody({ initial, live }: EditorBodyProps) {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        title={copy.title}
+        title={version === 'b' ? `${copy.title} · B` : copy.title}
         back={{ label: copy.back, href: HOME }}
         actions={
-          <EditorActions config={config} dirty={dirty} live={isLive} onSaved={handleSaved} />
+          <EditorActions
+            config={config}
+            dirty={dirty}
+            live={isLive}
+            version={version}
+            onSaved={handleSaved}
+          />
         }
       />
       <div className="grid gap-5 lg:grid-cols-[14rem_22rem_minmax(0,1fr)]">

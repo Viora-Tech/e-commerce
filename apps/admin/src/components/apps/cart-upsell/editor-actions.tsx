@@ -14,6 +14,7 @@ type EditorActionsProps = {
   config: CartDrawerConfig
   dirty: boolean
   live: boolean
+  version?: 'a' | 'b' | undefined
   onSaved: (config: CartDrawerConfig, published: boolean) => void
 }
 
@@ -21,7 +22,13 @@ type EditorActionsProps = {
  * The editor's status and buttons: Save draft keeps the work (shoppers see nothing), Publish
  * saves, then writes the reward discounts and puts the drawer live.
  */
-export default function EditorActions({ config, dirty, live, onSaved }: EditorActionsProps) {
+export default function EditorActions({
+  config,
+  dirty,
+  live,
+  version = 'a',
+  onSaved,
+}: EditorActionsProps) {
   // Hooks
   const copy = useCopy(cartUpsellContent)
   const [busy, setBusy] = useState<'save' | 'publish' | null>(null)
@@ -30,7 +37,7 @@ export default function EditorActions({ config, dirty, live, onSaved }: EditorAc
   const handleSave = async () => {
     setBusy('save')
     try {
-      onSaved(await api.cartUpsell.saveDraft({ config }), false)
+      onSaved(await api.cartUpsell.saveDraft({ config, version }), false)
       toast.success(copy.editor.saved)
     } catch (err) {
       toast.error(errorText(err, copy.editor.saveFailed))
@@ -42,8 +49,8 @@ export default function EditorActions({ config, dirty, live, onSaved }: EditorAc
   const handlePublish = async () => {
     setBusy('publish')
     try {
-      await api.cartUpsell.saveDraft({ config })
-      onSaved(await api.cartUpsell.publish(), true)
+      await api.cartUpsell.saveDraft({ config, version })
+      onSaved(await api.cartUpsell.publish({ version }), true)
       toast.success(copy.editor.published)
     } catch (err) {
       toast.error(errorText(err, copy.editor.publishFailed))
