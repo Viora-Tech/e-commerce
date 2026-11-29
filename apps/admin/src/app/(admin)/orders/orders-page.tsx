@@ -351,9 +351,6 @@ function OrdersContent({ initial }: { initial: OrdersInitial }) {
         getId={(o) => o.id}
         href={(o) => routes.orders.detail(o.id)}
         rowMuted={orderRowDone}
-        // Shopify's list (owner, 29 Nov 2026): done rows grey their text only
-        // (badges keep their colour).
-        rowMutedStyle="text"
         rowActions={(o) => (
           <OrderRowMenu
             order={o}
