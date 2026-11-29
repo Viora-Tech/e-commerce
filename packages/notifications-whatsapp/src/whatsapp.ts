@@ -1,4 +1,5 @@
 import {
+  type ChannelPreview,
   type ChannelTemplate,
   type ChannelTemplateSpec,
   type ChannelTemplateStatus,
@@ -12,6 +13,7 @@ import {
   type TemplateId,
 } from '@commerce/notifications'
 import { CODE_TEMPLATES } from './code-templates'
+import { whatsappPreview } from './template-preview'
 import { whatsappTemplateSpecs } from './template-specs'
 import { fetchTemplateStatuses, postTemplate } from './templates-api'
 
@@ -357,6 +359,11 @@ export class WhatsappChannel implements NotificationChannel {
   /** Every template on the business account with its review status (all pages). */
   templateStatuses(): Promise<ChannelTemplateStatus[]> {
     return fetchTemplateStatuses(this.fetchImpl, this.config, this.timeoutMs)
+  }
+
+  /** The message as the customer gets it: the approved template filled in (or test mode's text). */
+  preview(message: Message): ChannelPreview {
+    return whatsappPreview(message, this.config.useTextMessages)
   }
 
   /** Submits one message's template to Meta for review. Codes (Authentication) go by hand. */

@@ -396,6 +396,11 @@ export const sendMessageContent = {
   chatHintConnected: 'Or open it in your own WhatsApp to type it yourself and press send there.',
   openChat: 'Open in WhatsApp',
   frameTitle: 'Email preview',
+  /** Under the custom message when WhatsApp goes too: its approved template has no room for a note. */
+  noteEmailOnly: 'WhatsApp sends your approved message as it is, so this note goes by email only.',
+  noteNotSent:
+    'WhatsApp sends your approved message as it is, so a note cannot be added. Choose Email or Both to send one.',
+  whatsappCaption: 'As your customer gets it on WhatsApp',
   cancel: 'Cancel',
   templates: {
     draft_invoice: { title: 'Send invoice', send: 'Send invoice' },

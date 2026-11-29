@@ -1,4 +1,5 @@
 export { whatsappPlugin } from './plugin'
+export { whatsappPreview } from './template-preview'
 export { whatsappTemplateSpec, whatsappTemplateSpecs } from './template-specs'
 export { graphErrorMessage, templateSubmission } from './templates-api'
 export {
