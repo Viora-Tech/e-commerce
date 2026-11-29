@@ -189,7 +189,10 @@ export const hindiNavGroups: Record<string, string> = {
 
 export default [
   translation(navigationContent, {
-    viewMoreApps: 'और देखें',
+    pin: (name) => `${name} पिन करें`,
+    unpin: (name) => `${name} अनपिन करें`,
+    pinFailed: 'साइडबार के पिन सेव नहीं हुए। फिर से कोशिश करें।',
+    allChannels: 'सभी सेल्स चैनल',
     pickStore: 'स्टोर चुनें',
     mainMenu: 'मुख्य मेन्यू',
     stores: 'स्टोर',

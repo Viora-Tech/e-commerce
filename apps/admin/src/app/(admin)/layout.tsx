@@ -26,6 +26,7 @@ import {
   liveLogoUrl,
   ordersToShipCount,
   planUsageSummary,
+  sidebarPins,
   unseenDraftsCount,
 } from '@/lib/shell-data'
 import { storefrontOrigin } from '@/lib/storefront-origin'
@@ -53,7 +54,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   // Everything else needs only the session, so it is read at once rather than one after
   // another. Store calls for a stale active id answer "no store" on their own and are dropped
   // below unless that store is one of the member's.
-  const [orgs, apps, logo, storefrontUrl, toShip, plan, approvals, drafts, bars] =
+  const [orgs, apps, logo, storefrontUrl, toShip, plan, approvals, drafts, bars, pins] =
     await Promise.all([
       listStores(),
       activeId ? listApps().catch(() => []) : [],
@@ -64,6 +65,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
       activeId ? approvalsBadgeCount() : null,
       activeId ? unseenDraftsCount() : null,
       activeId ? listAppBars() : NO_APP_BARS,
+      activeId ? sidebarPins() : null,
     ])
   // No store at all yet: send them to create one, which shows the invite-only
   // screen instead of the wizard when they are not allowed to sign up.
@@ -133,6 +135,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
           apps={appLinks}
           logoUrl={logoUrl}
           channels={channels}
+          pins={active ? pins : null}
           navCounts={navCounts}
           usage={
             active && plan && !plan.unlimited
@@ -155,13 +158,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
         >
           {/* No active org yet: auto-pick it when the member belongs to exactly one store, else
             show the picker instead of letting every page below throw "Pick a store first". */}
-          {active ? (
-            <>
-              {children}
-            </>
-          ) : (
-            <SelectStore stores={storeOptions} autoSelect />
-          )}
+          {active ? <>{children}</> : <SelectStore stores={storeOptions} autoSelect />}
         </AdminFrame>
       </StorageScopeProvider>
     </>

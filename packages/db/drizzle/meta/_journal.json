@@ -1856,6 +1856,13 @@
       "when": 1796540000000,
       "tag": "0280_companies",
       "breakpoints": true
+    },
+    {
+      "idx": 265,
+      "version": "7",
+      "when": 1796620000000,
+      "tag": "0281_member_sidebar_pins",
+      "breakpoints": true
     }
   ]
 }

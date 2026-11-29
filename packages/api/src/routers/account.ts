@@ -43,6 +43,7 @@ import {
 } from '../services/account.service'
 import { storeNameOf } from '../services/staff-invites.service'
 import { accountPushProcedures, pushPublicKey } from './account-push'
+import { accountSidebarProcedures } from './account-sidebar'
 
 /** In-process fallback, as in the other routers, for hosts that wire no shared store. */
 const fallbackRateLimit = createMemoryRateLimitStore()
@@ -109,6 +110,7 @@ function authRefusal(fallback: string) {
  */
 export const accountRouter = {
   ...accountPushProcedures,
+  ...accountSidebarProcedures,
 
   profile: protectedProcedure.handler(async ({ context }) => {
     const profile = await memberProfile(context.db, context.session.user.id)

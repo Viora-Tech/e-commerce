@@ -1,6 +1,6 @@
 'use client'
 
-import { ChevronDown, ChevronRight, ExternalLink, MoreHorizontal } from '@commerce/ui/icons'
+import { ChevronRight, ExternalLink, MoreHorizontal, Pin, PinOff } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import {
   DropdownMenu,
@@ -37,6 +37,8 @@ type NavSectionProps = {
   count?: number | undefined
   /** Counts by href, for the section's sub-pages. */
   counts?: Record<string, number> | undefined
+  /** Pin or Unpin this row (apps and sales channels, `item.pinned` set); no button without it. */
+  onTogglePin?: (() => void) | undefined
 }
 
 /** A manual open/closed choice only holds for the route it was made on. */
@@ -91,7 +93,13 @@ function cappedChildren(
 const EXTERNAL = { target: '_blank', rel: 'noopener noreferrer' } as const
 
 /** One rail entry: the section link, a chevron toggle when it has sub-pages, and the guided child list. */
-export default function NavSection({ item, pathname, count = 0, counts = {} }: NavSectionProps) {
+export default function NavSection({
+  item,
+  pathname,
+  count = 0,
+  counts = {},
+  onTogglePin,
+}: NavSectionProps) {
   // Hooks
   const copy = useCopy(navigationContent)
   const layoutCopy = useCopy(layoutContent)
@@ -131,6 +139,8 @@ export default function NavSection({ item, pathname, count = 0, counts = {} }: N
     item.childLimit && !showAll ? cappedChildren(children, activeHref, item.childLimit) : children
   const hidden = children.length - listed.length
   const toggleLabel = open ? copy.collapseSection(item.label) : copy.expandSection(item.label)
+  const pinnable = onTogglePin !== undefined
+  const pinLabel = item.pinned ? copy.unpin(item.label) : copy.pin(item.label)
   const slide = reduced ? instant : pill
   const reveal = reduced ? instant : base
   /* The collapsed rail shows icons only, so each one names itself in a tooltip (Figma rail). */
@@ -144,6 +154,7 @@ export default function NavSection({ item, pathname, count = 0, counts = {} }: N
         linkActive && ROW_ACTIVE,
         open && !linkActive && ROW_OPEN,
         children.length > 0 && 'pr-9',
+        pinnable && (children.length > 0 ? 'pr-15' : 'pr-8'),
       )}
     >
       {linkActive ? (
@@ -170,7 +181,7 @@ export default function NavSection({ item, pathname, count = 0, counts = {} }: N
 
   return (
     <li className="flex flex-col">
-      <div className="relative">
+      <div className="group/pin relative">
         {railTip && children.length > 0 ? (
           /* Figma "State · Collapsed flyout": on the icon rail, hovering or clicking a section
              with sub-pages opens a flyout of its pages, so they stay one click away. */
@@ -204,6 +215,44 @@ export default function NavSection({ item, pathname, count = 0, counts = {} }: N
         ) : (
           link
         )}
+        {pinnable ? (
+          <>
+            {/* Shopify's sidebar: a row shown only because its page is open carries a small dot;
+                hovering the row or tabbing onto it swaps it for the Pin button. */}
+            {item.pinned ? null : (
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'pointer-events-none absolute top-1/2 flex size-6 -translate-y-1/2 items-center justify-center group-hover/pin:opacity-0 group-has-focus-visible/pin:opacity-0 pointer-coarse:hidden',
+                  children.length > 0 ? 'right-7' : 'right-1',
+                  SIDEBAR_CONTROL,
+                )}
+              >
+                <span className="size-1.5 rounded-full bg-muted-foreground" />
+              </span>
+            )}
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <button
+                    type="button"
+                    aria-label={pinLabel}
+                    onClick={onTogglePin}
+                    className={cn(
+                      'absolute top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-[0.375rem] text-muted-foreground opacity-0 hover:bg-sidebar-accent hover:text-sidebar-foreground group-hover/pin:opacity-100 group-has-focus-visible/pin:opacity-100 pointer-coarse:opacity-100 [&_svg]:size-3.5',
+                      children.length > 0 ? 'right-7' : 'right-1',
+                      SIDEBAR_CONTROL,
+                      FOCUS,
+                    )}
+                  />
+                }
+              >
+                {item.pinned ? <PinOff aria-hidden="true" /> : <Pin aria-hidden="true" />}
+              </TooltipTrigger>
+              <TooltipContent side="top">{pinLabel}</TooltipContent>
+            </Tooltip>
+          </>
+        ) : null}
         {children.length > 0 ? (
           /* Figma "State · Row hover": the chevron names what it does ("Show Products pages"). */
           <Tooltip>

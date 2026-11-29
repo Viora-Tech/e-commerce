@@ -16,6 +16,8 @@ import {
   MinusSignIcon as Minus,
   PauseIcon,
   Cursor01Icon as PhCursor,
+  PinIcon,
+  PinOffIcon,
   PlayIcon,
   HelpCircleIcon as Question,
   QuoteDownIcon as Quotes,
@@ -74,3 +76,7 @@ export const Unlink = defineIcon(Unlink01Icon, 'Unlink')
 
 /** The world: Settings → Markets (selling to other countries). */
 export const Earth = defineIcon(EarthIcon, 'Earth', 'duotone')
+
+/** Keep a row in the sidebar, and take it out again (Apps, Sales channels). */
+export const Pin = defineIcon(PinIcon, 'Pin')
+export const PinOff = defineIcon(PinOffIcon, 'PinOff')
