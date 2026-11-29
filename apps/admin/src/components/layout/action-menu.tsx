@@ -64,7 +64,7 @@ type ActionMenuProps = {
   triggerClassName?: string
   contentClassName?: string
   /**
-   * The order menus' style (owner, 29 Nov 2026): smaller text and group labels, each item on one
+   * Default for every menu (owner, 29 Nov 2026; was the order menus only): smaller text and group labels, each item on one
    * line cut with an ellipsis (full text in a tooltip when cut).
    */
   compact?: boolean
@@ -110,7 +110,7 @@ export default function ActionMenu({
   triggerClassName,
   contentClassName,
   onOpenChange,
-  compact = false,
+  compact = true,
   searchLabel,
   noMatchesLabel,
 }: ActionMenuProps) {
