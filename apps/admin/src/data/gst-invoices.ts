@@ -266,6 +266,12 @@ export const gstInvoicesContent = {
     empty: 'No invoice for this order yet. Add it to the queue below to generate one.',
     queue: 'Add to invoice queue',
     openQueue: 'Open queue',
+    /** The card's one line (Figma "Order page · Right column review", change 7). */
+    noInvoice: 'No invoice yet',
+    addToQueue: 'Add to queue',
+    inQueue: 'In the invoice queue',
+    downloadInvoice: 'Download invoice',
+    editGstin: 'Buyer GSTIN',
     issueSlip: 'Packing slip',
     issueConfirmation: 'Order confirmation',
     view: 'View',

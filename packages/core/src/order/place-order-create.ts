@@ -75,6 +75,7 @@ export const createOrder: WorkflowStep<State> = {
     input,
     discount: applied,
     cartAttribution,
+    cartVisitorId,
     cartTracking,
     shipping,
     delivery,
@@ -296,6 +297,7 @@ export const createOrder: WorkflowStep<State> = {
       // The gateway runs on its test keys: no real money, kept out of reports and invoices.
       isTest: input.paymentProvider.mode === 'test',
       attribution: cartAttribution,
+      visitorId: cartVisitorId,
       tracking: cartTracking,
       cartId: input.cartId,
       tags: risk ? tagsForRisk(tags, risk.risk, risk.settings) : tags,

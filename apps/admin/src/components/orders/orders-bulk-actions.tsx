@@ -1,6 +1,6 @@
 'use client'
 
-import { Bell, CancelCircle, Download, Pencil, Printer } from '@commerce/ui/icons'
+import { Pencil } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
@@ -9,15 +9,18 @@ import type { OrderActionGroup } from '@/apps/order-actions'
 import { saveFile } from '@/components/apps/gst-invoices/save-file'
 import RunAutomationDialog from '@/components/automations/records/run-automation-dialog'
 import { useRunAutomation } from '@/components/automations/records/use-run-automation'
-import ActionMenu, { type ActionItem } from '@/components/layout/action-menu'
+import ActionMenu from '@/components/layout/action-menu'
 import CreateShipmentDialog from '@/components/shipments/create-shipment/create-shipment-dialog'
+import { COMPACT_BAR_BUTTON } from '@/components/table/resource-table/selection-bar'
+import { orderActionsMenuContent } from '@/data/order-actions-menu'
 import { orderAppActionsContent } from '@/data/order-app-actions'
-import { ORDER_MARKS, type OrderMark, ordersContent } from '@/data/orders'
+import { type OrderMark, ordersContent } from '@/data/orders'
 import { ordersBulkContent } from '@/data/orders-bulk'
 import { BULK_EDIT_IDS_KEY } from '@/data/orders-bulk-edit'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
+import { ORDER_MENU_CLASS, orderActionItems } from '@/lib/order-action-menu'
 import { routes } from '@/lib/routes'
 import type { OrdersBulkRequest } from './orders-bulk-dialogs'
 import { useOrderAppActions } from './use-order-app-actions'
@@ -39,20 +42,16 @@ type OrdersBulkActionsProps = {
   automations?: boolean
 }
 
-/** The bar's Mark as: every move but cancel, which has its own dialog in More actions. */
-const BULK_MARKS = ORDER_MARKS.filter(
-  (m): m is Exclude<OrderMark, 'cancelled'> => m !== 'cancelled',
-)
-
 /** Most packing slips one print view loads (the ids ride in its URL). */
 const PRINT_MAX = 100
 
 /**
- * Buttons for the selected orders: open them in the bulk-edit sheet, mark them paid, fulfilled or
- * delivered, and in More actions add or remove tags, archive or unarchive them, send payment
- * reminders, export a CSV, print packing slips, cancel the ones with nothing to refund (#1408),
- * or run an installed app's action on them (a courier's Create shipment opens the bulk
- * shipment dialog with that courier picked).
+ * Buttons for the selected orders: open them in the bulk-edit sheet, Mark as (fulfilled,
+ * delivered, paid) and More actions, both built from the shared order menu
+ * (`lib/order-action-menu.ts`) so the groups, icons and words match the row and order page:
+ * print, payment reminders, tags, archive, export, installed apps' actions (a courier's Create
+ * shipment opens the bulk shipment dialog with that courier picked), then cancel the ones with
+ * nothing to refund (#1408).
  */
 export default function OrdersBulkActions({
   ids,
@@ -67,6 +66,7 @@ export default function OrdersBulkActions({
   const copy = useCopy(ordersContent)
   const bulkCopy = useCopy(ordersBulkContent)
   const appCopy = useCopy(orderAppActionsContent)
+  const menu = useCopy(orderActionsMenuContent)
   const router = useRouter()
   const apps = useOrderAppActions(appActions, () => onAppActionDone?.())
   const automation = useRunAutomation('order', automations)
@@ -111,53 +111,50 @@ export default function OrdersBulkActions({
 
   // Render logic
   const appItems = apps.items('bulk', null, ids)
-  const markItems: ActionItem[] = BULK_MARKS.map((m) => ({
-    id: m,
-    label: copy.marks[m],
-    onSelect: () => onMark(ids, m),
-  }))
-  const moreItems: ActionItem[] = [
-    { label: bulkCopy.addTags, onSelect: () => onRequest('addTags', ids) },
-    { label: bulkCopy.removeTags, onSelect: () => onRequest('removeTags', ids) },
-    { label: bulkCopy.archive, separatorBefore: true, onSelect: () => onArchive(ids, true) },
-    { label: bulkCopy.unarchive, onSelect: () => onArchive(ids, false) },
+  const labels = { ...menu.labels, ...menu.bulk }
+  // Mark as: the same actions, icons and group order as every order menu, in short words.
+  const markItems = orderActionItems(
+    labels,
     {
-      label: bulkCopy.remind,
-      icon: Bell,
-      separatorBefore: true,
-      onSelect: () => onRequest('remind', ids),
+      markFulfilled: { label: menu.marks.markFulfilled, onSelect: () => onMark(ids, 'fulfilled') },
+      markDelivered: { label: menu.marks.markDelivered, onSelect: () => onMark(ids, 'delivered') },
+      markPaid: { label: menu.marks.markPaid, onSelect: () => onMark(ids, 'paid') },
     },
-    { label: bulkCopy.export, icon: Download, disabled: exporting, onSelect: handleExport },
-    { label: bulkCopy.print, icon: Printer, onSelect: () => handlePrint('packing_slip') },
-    { label: bulkCopy.printPickList, icon: Printer, onSelect: () => handlePrint('pick_list') },
-    // Only orders with an issued invoice print one; with no GST app, the store's template.
-    ...(invoiceIds === null
-      ? [{ label: bulkCopy.printInvoices, icon: Printer, onSelect: () => handlePrint('invoice') }]
-      : invoiceIds.length > 0
-        ? [
-            {
+    { groupLabels: menu.groups },
+  )
+  const moreItems = orderActionItems(
+    labels,
+    {
+      printPackingSlip: { onSelect: () => handlePrint('packing_slip') },
+      printPickList: { onSelect: () => handlePrint('pick_list') },
+      // Only orders with an issued invoice print one; with no GST app, the store's template.
+      printInvoices:
+        invoiceIds === null
+          ? { onSelect: () => handlePrint('invoice') }
+          : invoiceIds.length > 0 && {
               label: bulkCopy.printIssuedInvoices(invoiceIds.length),
-              icon: Printer,
               disabled: printing,
               onSelect: () => void handlePrintIssued(invoiceIds),
             },
-          ]
-        : []),
-    ...[...automation.items(ids), ...appItems].map((item, i) =>
-      i === 0 ? { ...item, separatorBefore: true } : item,
-    ),
-    // Unpaid orders only, on the order page's cancel path; paid ones are skipped and counted.
-    {
-      label: bulkCopy.cancel,
-      icon: CancelCircle,
-      destructive: true,
-      onSelect: () => onRequest('cancel', ids),
+      sendReminder: { onSelect: () => onRequest('remind', ids) },
+      addTags: { onSelect: () => onRequest('addTags', ids) },
+      removeTags: { onSelect: () => onRequest('removeTags', ids) },
+      archive: { onSelect: () => onArchive(ids, true) },
+      unarchive: { onSelect: () => onArchive(ids, false) },
+      export: { disabled: exporting, onSelect: handleExport },
+      // Unpaid orders only, on the order page's cancel path; paid ones are skipped and counted.
+      cancel: { onSelect: () => onRequest('cancel', ids) },
     },
-  ]
+    {
+      apps: [...automation.items(ids), ...appItems],
+      appsHeading: menu.apps,
+      groupLabels: menu.groups,
+    },
+  )
 
   return (
     <>
-      <Button variant="outline" size="sm" onClick={handleBulkEdit}>
+      <Button variant="outline" size="sm" className={COMPACT_BAR_BUTTON} onClick={handleBulkEdit}>
         <Pencil />
         {copy.bulk.bulkEdit}
       </Button>
@@ -166,19 +163,26 @@ export default function OrdersBulkActions({
         label={copy.bulk.markAs}
         trigger="button"
         buttonSize="sm"
+        triggerClassName={COMPACT_BAR_BUTTON}
         align="start"
         items={markItems}
+        compact
+        searchLabel={menu.search}
+        noMatchesLabel={menu.noMatches}
+        contentClassName={ORDER_MENU_CLASS}
       />
       <ActionMenu
         label={appCopy.bulkMenu}
         trigger="button"
         buttonSize="sm"
+        triggerClassName={COMPACT_BAR_BUTTON}
         align="start"
         items={moreItems}
         disabled={apps.busy}
-        // Wide enough that "Send payment reminders" fits on one line. Its height stays the
-        // menu's own cap so a long list scrolls rather than running off the screen.
-        contentClassName="min-w-64"
+        compact
+        searchLabel={menu.search}
+        noMatchesLabel={menu.noMatches}
+        contentClassName={ORDER_MENU_CLASS}
       />
       <CreateShipmentDialog
         orderIds={apps.shipping?.orderIds ?? []}

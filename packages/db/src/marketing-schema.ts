@@ -73,6 +73,8 @@ export const marketingSession = pgTable(
   (t) => [
     index('marketing_session_store_started').on(t.storeId, t.startedAt),
     index('marketing_session_campaign').on(t.campaignId),
+    /** An order's sessions before it was placed (order page Conversion card). */
+    index('marketing_session_store_visitor').on(t.storeId, t.visitorId, t.startedAt),
   ],
 )
 

@@ -365,6 +365,11 @@ export default [
       business: 'बिज़नेस ग्राहक',
       gstin: 'GSTIN',
       note: 'ग्राहक का नोट',
+      editCustomer: 'ग्राहक की जानकारी बदलें',
+      editAddress: 'पता बदलें',
+      copyForCourier: 'कूरियर के लिए कॉपी करें',
+      copyAddress: 'पता कॉपी करें',
+      billingSameShort: 'शिपिंग वाला पता ही',
     },
     editContact: {
       title: 'ग्राहक की जानकारी बदलें',

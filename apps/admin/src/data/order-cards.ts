@@ -126,8 +126,17 @@ export const orderStatusCardsContent = {
   gstSplit: 'Show the GST split',
 }
 
-/** The order page's Notes card: what the customer wrote at checkout. */
+/** The order page's Notes card: the order's note (the shopper's checkout note, or staff's). */
 export const orderNotesCardContent = {
   title: 'Notes',
-  empty: 'No notes from customer',
+  empty: 'No notes',
+  edit: 'Edit note',
+  dialogTitle: 'Order note',
+  dialogBody: 'Saved on this order and printed on its packing slip. The customer is not told.',
+  label: 'Note',
+  placeholder: 'Add a note about this order',
+  save: 'Save',
+  cancel: 'Cancel',
+  saved: 'Note saved',
+  failed: 'Could not save the note',
 }

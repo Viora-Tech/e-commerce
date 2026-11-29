@@ -20,6 +20,19 @@ export const saleSourceContent = {
   notRecorded: 'Direct, or not recorded',
   /** One row when nothing about the visit was saved: "Channel" and "Came from" said the same. */
   onlineDirect: 'Online store, direct visit or not recorded',
+  /** The order page's Conversion card (Figma "Order page · Right column review", change 4). */
+  conversion: {
+    title: 'Conversion',
+    fraudRisk: 'Fraud risk',
+    risk: { low: 'Low', medium: 'Medium', high: 'High' } as Record<string, string>,
+    source: 'Source',
+    direct: 'Direct to store',
+    landing: 'Landing page',
+    sessions: 'Sessions',
+    sessionsOver: (n: number, days: number) =>
+      `${n === 1 ? '1 session' : `${n} sessions`} over ${days === 1 ? '1 day' : `${days} days`}`,
+    firstSession: 'First session',
+  },
   /** The same names as the Orders list's Channel column and filter. */
   channels: CHANNEL_LABELS,
   admin: {

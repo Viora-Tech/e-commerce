@@ -1,4 +1,8 @@
-/** Anonymous per-browser id for the live-visitor count; not linked to a person or an order. */
+/**
+ * Anonymous per-browser id for the live-visitor count and session reports; never linked to a
+ * person. With analytics consent the cart and its order keep it, so the order page can count
+ * the sessions before the order.
+ */
 export const VISITOR_COOKIE = 'wc_vid'
 export const VISITOR_COOKIE_MAX_AGE = 60 * 60 * 24 * 365
 

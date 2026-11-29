@@ -122,6 +122,9 @@ export const layoutContent = {
     retry: 'Try again',
   },
   seeMore: 'See more',
+  /** A card's own toggle for the rows behind its first line (order page side column). */
+  viewMoreDetails: 'View more details',
+  viewLessDetails: 'View less details',
   pagination: { label: 'Pagination', previous: 'Previous', next: 'Next' },
   search: 'Search',
   sort: 'Sort',
