@@ -37,6 +37,8 @@ export const SOCIAL_LOGINS = [
   'instagram_login',
   'x_oauth',
   'google_oauth',
+  /** X without API keys: the merchant taps Post on X from a filled link (./x-intent). */
+  'x_assisted',
 ] as const
 export type SocialLogin = (typeof SOCIAL_LOGINS)[number]
 
@@ -57,6 +59,8 @@ export type SocialPostStatus = (typeof SOCIAL_POST_STATUSES)[number]
 export const SOCIAL_TARGET_STATUSES = [
   'scheduled',
   'publishing',
+  /** Its time came on X without API keys: waits for the merchant to tap Post on X. */
+  'ready_manual',
   'published',
   'failed',
   'skipped',

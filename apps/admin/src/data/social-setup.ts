@@ -92,7 +92,13 @@ export const socialSetupContent = {
     },
     x: {
       title: 'X',
-      help: 'Connect X with your own X developer account.',
+      help: 'Free: we fill the post, you tap Post on X.',
+      freeBody:
+        'At each post’s time we fill X with the words and the product link and let you know. You tap Post on X; the link shows as a card with the product photo.',
+      handle: 'Your X handle (optional)',
+      addFree: 'Add X (free)',
+      added: 'X added',
+      advanced: 'Automatic posting with your own X API (paid by X)',
       why: 'X charges for every post made through its API. With your own developer account you pay X directly, from console.x.com, and only for what you post. A post without a link costs less than one with a link.',
       stepsTitle: 'Set it up in three steps',
       steps: [

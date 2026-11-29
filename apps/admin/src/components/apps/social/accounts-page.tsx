@@ -13,7 +13,7 @@ import { useLoad } from '@/hooks/use-load'
 import { api } from '@/lib/api-client'
 import AccountRows from './account-rows'
 import MetaConnectButton from './meta-connect-button'
-import XKeysCard from './x-keys-card'
+import XAccountCard from './x-account-card'
 
 async function loadAccounts() {
   const [accounts, info, settings] = await Promise.all([
@@ -26,8 +26,8 @@ async function loadAccounts() {
 
 /**
  * Accounts (SS's Accounts page as cards): Instagram and Facebook through one Facebook sign-in
- * (hidden with a plain message until the platform's Meta config exists), X with the store's
- * own developer keys, and YouTube coming soon.
+ * (hidden with a plain message until the platform's Meta config exists), X free (the merchant
+ * taps Post on X) with optional own API keys, and YouTube coming soon.
  */
 export default function SocialAccountsPage() {
   // Hooks
@@ -68,7 +68,7 @@ export default function SocialAccountsPage() {
               <p className="text-caption text-muted-foreground">{copy.meta.needsBusiness}</p>
             </div>
           </DataCard>
-          <XKeysCard
+          <XAccountCard
             settings={data.settings}
             accounts={data.accounts.filter((a) => a.network === 'x')}
             onChanged={retry}

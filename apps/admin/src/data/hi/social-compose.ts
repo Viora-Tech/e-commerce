@@ -33,6 +33,7 @@ export default [
       connectAccounts: 'अकाउंट जोड़ें',
       youtubeNeedsVideo: 'वीडियो चाहिए',
       notReady: 'जल्द आ रहा है',
+      xFree: 'आप X पर पोस्ट दबाएंगे (मुफ़्त)',
       accountsLocked: 'पोस्ट बनने के बाद अकाउंट नहीं बदलते।',
       caption: 'कैप्शन',
       captionPlaceholder: 'कैप्शन लिखें, या AI को प्रोडक्ट से लिखने दें।',

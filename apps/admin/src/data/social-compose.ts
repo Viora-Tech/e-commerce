@@ -30,6 +30,7 @@ export const socialComposeContent = {
     connectAccounts: 'Connect accounts',
     youtubeNeedsVideo: 'Needs a video',
     notReady: 'Coming soon',
+    xFree: 'You’ll tap Post on X (free)',
     accountsLocked: 'Accounts stay as they are once a post is made.',
     caption: 'Caption',
     captionPlaceholder: 'Write a caption, or let AI write one from the product.',

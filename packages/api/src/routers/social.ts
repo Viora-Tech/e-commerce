@@ -25,6 +25,7 @@ import {
   listSocialPosts,
   loadSocialState,
   MetaGraphError,
+  markSocialTargetPosted,
   patchSocialSettings,
   publicSocialSettings,
   removeSocialXKeys,
@@ -41,7 +42,9 @@ import {
   type SocialMessageCode,
   SocialPostError,
   SocialSettingsInputSchema,
+  SocialXAssistedSchema,
   SocialXKeysSchema,
+  saveAssistedXAccount,
   saveSocialAccounts,
   saveSocialAutomation,
   saveSocialXKeys,
@@ -228,6 +231,29 @@ export const socialRouter = {
     await installed(context)
     return socialStats(context.tx)
   }),
+
+  /** Add the free X account (no API keys): its posts wait for the merchant to tap Post on X. */
+  addXAssisted: can(permissions.MARKETING_WRITE)
+    .input(SocialXAssistedSchema)
+    .handler(async ({ context, input }) => {
+      await installed(context)
+      const id = await saveAssistedXAccount(context.tx, context.scope.storeId, input, {
+        settingsSecret: settingsSecret(),
+        connectedBy: context.session.user.id,
+      })
+      return { id }
+    }),
+
+  /** The merchant posted an X copy from its "Post to X" link. */
+  markPosted: can(permissions.MARKETING_SEND)
+    .input(Id)
+    .handler(async ({ context, input }) => {
+      await installed(context)
+      if (!(await markSocialTargetPosted(context.tx, input.id))) {
+        throw new ORPCError('PRECONDITION_FAILED', { message: 'This copy is not waiting on X' })
+      }
+      return { ok: true }
+    }),
 
   /** Send one failed account's copy again now. */
   retryTarget: can(permissions.MARKETING_SEND)

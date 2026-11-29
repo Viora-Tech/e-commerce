@@ -31,8 +31,8 @@ describe('networks (connectors)', () => {
     expect(networkBlocker('instagram', image)).toBeNull()
     expect(networkBlocker('facebook', [{}])).toBeNull()
   })
-  it('X and YouTube are not connected yet; YouTube needs a video', () => {
-    expect(networkBlocker('x', image)).toBe('network_not_ready')
+  it('X posts (free: the merchant taps Post on X); YouTube is not connected yet', () => {
+    expect(networkBlocker('x', image)).toBeNull()
     expect(networkBlocker('youtube', video)).toBe('network_not_ready')
   })
   it('a video-only post waits for Reels', () => {
@@ -69,9 +69,11 @@ describe('automationAccounts', () => {
     )
     expect(got.map((a) => a.id)).toEqual(['ig', 'fb'])
   })
-  it('nothing picked: nothing posted; networks that cannot post yet are left out', () => {
+  it('nothing picked: nothing posted; a picked X account posts (free, Post on X)', () => {
     expect(automationAccounts({ accountIds: [], networks: [] }, accounts, media)).toEqual([])
-    expect(automationAccounts({ accountIds: ['x1'], networks: [] }, accounts, media)).toEqual([])
+    expect(
+      automationAccounts({ accountIds: ['x1'], networks: [] }, accounts, media).map((a) => a.id),
+    ).toEqual(['x1'])
   })
 })
 

@@ -140,6 +140,8 @@ describe('post status from its targets', () => {
   it('rolls up', () => {
     expect(postStatusFrom(['scheduled', 'scheduled'], 'scheduled')).toBe('scheduled')
     expect(postStatusFrom(['published', 'scheduled'], 'scheduled')).toBe('publishing')
+    // An X copy waiting for the merchant's Post on X keeps the post going, not published.
+    expect(postStatusFrom(['published', 'ready_manual'], 'publishing')).toBe('publishing')
     expect(postStatusFrom(['published', 'published'], 'publishing')).toBe('published')
     expect(postStatusFrom(['published', 'failed'], 'publishing')).toBe('partly_failed')
     expect(postStatusFrom(['failed', 'skipped'], 'publishing')).toBe('failed')

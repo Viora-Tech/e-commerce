@@ -10,6 +10,7 @@ import type { AppPageProps } from '@/apps/registry'
 import LoadFailedState from '@/components/apps/shared/load-failed-state'
 import DataCard from '@/components/layout/data-card'
 import DataCardSkeleton from '@/components/layout/data-card-skeleton'
+import NoticeBar from '@/components/layout/notice-bar'
 import PageHeader from '@/components/layout/page-header'
 import PillTabs from '@/components/layout/pill-tabs'
 import { socialContent } from '@/data/social'
@@ -113,6 +114,7 @@ export default function SocialQueuePage({ view: initialView = 'list' }: SocialQu
           </>
         }
       />
+      {stats && stats.readyOnX > 0 ? <NoticeBar>{q.readyOnX(stats.readyOnX)}</NoticeBar> : null}
       {view === 'calendar' ? (
         <CalendarView />
       ) : (

@@ -15,8 +15,8 @@ export type CaptionTone = 'friendly' | 'playful' | 'premium' | 'informative'
 /** Display order everywhere: the two Meta networks first. */
 export const SOCIAL_NETWORK_ORDER: SocialNetwork[] = ['instagram', 'facebook', 'x', 'youtube']
 
-/** Networks whose posting is built today (X and YouTube connectors come later). */
-export const PUBLISHING_NETWORKS: SocialNetwork[] = ['instagram', 'facebook']
+/** Networks whose posting works today (X free: the merchant taps Post on X; YouTube later). */
+export const PUBLISHING_NETWORKS: SocialNetwork[] = ['instagram', 'facebook', 'x']
 
 export const CAPTION_TONES: CaptionTone[] = ['friendly', 'playful', 'premium', 'informative']
 
@@ -34,6 +34,7 @@ export const POST_TONE: Record<PostStatus, ChipTone> = {
 export const TARGET_TONE: Record<TargetStatus, ChipTone> = {
   scheduled: 'info',
   publishing: 'violet',
+  ready_manual: 'attention',
   published: 'success',
   failed: 'danger',
   skipped: 'neutral',

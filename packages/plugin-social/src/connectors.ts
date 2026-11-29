@@ -42,7 +42,8 @@ export const SOCIAL_CONNECTORS: Record<SocialNetwork, SocialConnector> = {
   x: {
     network: 'x',
     label: 'X',
-    publishes: false,
+    // Free by default: at its time the post waits for the merchant to tap Post on X (./x-intent).
+    publishes: true,
     media: { images: true, video: true, videoPublishes: false, videoRequired: false },
     caption: { chars: 280, hashtags: 2 },
     clickableLinks: true,

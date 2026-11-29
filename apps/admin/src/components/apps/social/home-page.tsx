@@ -1,6 +1,6 @@
 'use client'
 
-import { Plus } from '@commerce/ui/icons'
+import { Plus, XLogo } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import Link from 'next/link'
 import LoadFailedState from '@/components/apps/shared/load-failed-state'
@@ -110,6 +110,23 @@ export default function SocialHomePage() {
               }
             >
               {h.approvalNotice(data.stats.needsApproval)}
+            </NoticeBar>
+          ) : null}
+          {data.stats.readyOnX > 0 ? (
+            <NoticeBar
+              action={
+                <Button
+                  size="sm"
+                  variant="outline"
+                  nativeButton={false}
+                  render={<Link href={postsTab('scheduled')} />}
+                >
+                  <XLogo />
+                  {h.postToX}
+                </Button>
+              }
+            >
+              {h.readyOnXNotice(data.stats.readyOnX)}
             </NoticeBar>
           ) : null}
           <StatStrip

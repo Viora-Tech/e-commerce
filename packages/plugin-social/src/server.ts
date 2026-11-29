@@ -52,6 +52,7 @@ export {
   cancelSocialPost,
   ListSocialPostsSchema,
   listSocialPosts,
+  markSocialTargetPosted,
   retrySocialTarget,
   type SocialQueuePost,
   socialStats,
@@ -67,6 +68,12 @@ export {
   type SocialSettings,
   SocialSettingsInputSchema,
 } from './settings'
+export {
+  type SocialXAssistedInput,
+  SocialXAssistedSchema,
+  saveAssistedXAccount,
+} from './x-assisted'
+export { X_POST_CHARS, X_URL_CHARS, xIntentText, xIntentUrl } from './x-intent'
 export {
   removeSocialXKeys,
   SOCIAL_X_SCOPES,

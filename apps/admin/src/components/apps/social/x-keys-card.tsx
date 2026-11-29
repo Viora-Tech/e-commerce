@@ -5,7 +5,6 @@ import { Button } from '@commerce/ui/shadcn/button'
 import { Input } from '@commerce/ui/shadcn/input'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import DataCard from '@/components/layout/data-card'
 import NoticeBar from '@/components/layout/notice-bar'
 import StatusChip from '@/components/layout/status-chip'
 import SettingsRow from '@/components/settings/settings-row'
@@ -13,22 +12,21 @@ import { socialSetupContent } from '@/data/social-setup'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
-import AccountRows from './account-rows'
-import type { SocialAccount, SocialSettingsData } from './social-types'
+import type { SocialSettingsData } from './social-types'
 
 type XKeysCardProps = {
   settings: SocialSettingsData
-  accounts: SocialAccount[]
-  /** Keys saved or removed, or an account changed: the page reads again. */
+  /** Keys saved or removed: the page reads again. */
   onChanged: () => void
 }
 
 /**
- * X with the merchant's own developer keys (owner, 29 Nov 2026: X bills the app owner per post,
- * so the store pays X directly): why, the three set-up steps with our callback URL, the Client
- * ID and Secret (saved encrypted), then Connect X once the connector exists.
+ * X's optional automatic posting with the merchant's own developer keys (owner, 29 Nov 2026: X
+ * bills the app owner per post, so the store pays X directly), inside the X card's collapsed
+ * section: why, the three set-up steps with our callback URL, the Client ID and Secret (saved
+ * encrypted), then Connect X once the connector exists.
  */
-export default function XKeysCard({ settings, accounts, onChanged }: XKeysCardProps) {
+export default function XKeysCard({ settings, onChanged }: XKeysCardProps) {
   // Hooks
   const setup = useCopy(socialSetupContent)
   const [clientId, setClientId] = useState(settings.settings.xClientId ?? '')
@@ -77,16 +75,12 @@ export default function XKeysCard({ settings, accounts, onChanged }: XKeysCardPr
   const canSave = clientId.trim().length >= 10 && secret.trim().length >= 10
 
   return (
-    <DataCard
-      title={
-        <span className="flex items-center gap-2">
-          <XLogo size={18} />
-          {x.title}
-        </span>
-      }
-      subtitle={x.help}
-      action={saved ? <StatusChip tone="success">{x.keysSaved}</StatusChip> : null}
-    >
+    <div className="flex flex-col gap-4">
+      {saved ? (
+        <StatusChip tone="success" className="self-start">
+          {x.keysSaved}
+        </StatusChip>
+      ) : null}
       <div className="flex flex-col gap-4">
         <p className="text-body text-muted-foreground">{x.why}</p>
         <div className="flex flex-col gap-2">
@@ -151,8 +145,7 @@ export default function XKeysCard({ settings, accounts, onChanged }: XKeysCardPr
         <p className="text-caption text-muted-foreground">
           {x.scopes(settings.x.scopes.join(', '))}
         </p>
-        <AccountRows accounts={accounts} onChanged={onChanged} />
       </div>
-    </DataCard>
+    </div>
   )
 }

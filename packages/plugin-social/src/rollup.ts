@@ -7,7 +7,7 @@ export function postStatusFrom(
 ): SocialPostStatus {
   const live = targets.filter((t) => t !== 'cancelled')
   if (!live.length) return targets.length ? 'cancelled' : current
-  if (live.some((t) => t === 'scheduled' || t === 'publishing')) {
+  if (live.some((t) => t === 'scheduled' || t === 'publishing' || t === 'ready_manual')) {
     const started = live.some((t) => t !== 'scheduled') || current === 'publishing'
     // Waiting for its caption or the merchant's approval: held targets do not schedule it.
     if (!started && (current === 'draft' || current === 'needs_approval')) return current

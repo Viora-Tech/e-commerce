@@ -49,7 +49,7 @@ async function cancelScheduled(tx: StoreTx, accountIds: string[], code: SocialMe
     .where(
       and(
         inArray(socialPostTarget.accountId, accountIds),
-        inArray(socialPostTarget.status, ['scheduled', 'publishing']),
+        inArray(socialPostTarget.status, ['scheduled', 'publishing', 'ready_manual']),
       ),
     )
     .returning({ postId: socialPostTarget.postId })

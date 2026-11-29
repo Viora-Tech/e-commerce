@@ -11,6 +11,7 @@ import {
   socialPost,
   socialPostTarget,
 } from './schema'
+import { xIntentUrl } from './x-intent'
 
 /** The queue's tabs; `all` is the calendar (a date range, nothing cancelled). */
 export const SOCIAL_QUEUE_TABS = [
@@ -54,6 +55,7 @@ export async function listSocialPosts(tx: StoreTx, raw: ListSocialPostsInput) {
       source: socialPost.source,
       caption: socialPost.caption,
       hashtags: socialPost.hashtags,
+      linkUrl: socialPost.linkUrl,
       media: socialPost.media,
       scheduledAt: socialPost.scheduledAt,
       createdAt: socialPost.createdAt,
@@ -101,7 +103,20 @@ export async function listSocialPosts(tx: StoreTx, raw: ListSocialPostsInput) {
       ...p,
       thumbUrl: first?.url ?? null,
       thumbIsVideo: first?.contentType?.startsWith('video/') ?? false,
-      targets: targets.filter((t) => t.postId === p.id),
+      targets: targets
+        .filter((t) => t.postId === p.id)
+        .map((t) => ({
+          ...t,
+          // The filled "Post to X" link, for a copy waiting for the merchant to post it.
+          xIntentUrl:
+            t.status === 'ready_manual'
+              ? xIntentUrl({
+                  caption: t.captionOverride ?? p.caption,
+                  hashtags: p.hashtags,
+                  url: p.linkUrl,
+                })
+              : null,
+        })),
     }
   })
 }
@@ -146,10 +161,33 @@ export async function cancelSocialPost(tx: StoreTx, postId: string, now = new Da
   const rows = await tx
     .update(socialPostTarget)
     .set({ status: 'cancelled', dueAt: null, updatedAt: now })
-    .where(and(eq(socialPostTarget.postId, postId), eq(socialPostTarget.status, 'scheduled')))
+    .where(
+      and(
+        eq(socialPostTarget.postId, postId),
+        inArray(socialPostTarget.status, ['scheduled', 'ready_manual']),
+      ),
+    )
     .returning({ id: socialPostTarget.id })
   if (!rows.length) return false
   await rollUpPosts(tx, [postId])
+  return true
+}
+
+/** The merchant posted an X copy from its "Post to X" link: it counts as published now. */
+export async function markSocialTargetPosted(tx: StoreTx, targetId: string, now = new Date()) {
+  const [row] = await tx
+    .update(socialPostTarget)
+    .set({
+      status: 'published',
+      publishedAt: now,
+      errorCode: null,
+      errorMessage: null,
+      updatedAt: now,
+    })
+    .where(and(eq(socialPostTarget.id, targetId), eq(socialPostTarget.status, 'ready_manual')))
+    .returning({ postId: socialPostTarget.postId })
+  if (!row) return false
+  await rollUpPosts(tx, [row.postId])
   return true
 }
 
@@ -233,6 +271,10 @@ export async function socialStats(tx: StoreTx, now = new Date()) {
     .select({ n: sql<number>`count(*)::int` })
     .from(socialPostTarget)
     .where(and(eq(socialPostTarget.status, 'failed'), gte(socialPostTarget.updatedAt, monthAgo)))
+  const [readyOnX] = await tx
+    .select({ n: sql<number>`count(*)::int` })
+    .from(socialPostTarget)
+    .where(eq(socialPostTarget.status, 'ready_manual'))
   const count = (s: SocialPostStatus) => Number(byStatus.find((r) => r.status === s)?.n ?? 0)
   // The Posts page's tab counts, over the same statuses each tab lists.
   const allStatuses = [...new Set(Object.values(TAB_STATUSES).flat())]
@@ -257,5 +299,7 @@ export async function socialStats(tx: StoreTx, now = new Date()) {
     scheduled: count('scheduled') + count('publishing'),
     needsApproval: count('needs_approval'),
     failed: Number(failed?.n ?? 0),
+    /** X copies whose time came: waiting for the merchant to tap Post on X. */
+    readyOnX: Number(readyOnX?.n ?? 0),
   }
 }

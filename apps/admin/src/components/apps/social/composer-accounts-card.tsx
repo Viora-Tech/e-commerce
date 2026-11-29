@@ -88,7 +88,7 @@ export default function ComposerAccountsCard({
                     {a.username ? `@${a.username}` : a.name}
                   </span>
                   <span className="text-caption text-muted-foreground">
-                    {copy.networks[a.network]}
+                    {a.network === 'x' ? c.xFree : copy.networks[a.network]}
                   </span>
                 </label>
                 {block ? <StatusChip tone="neutral">{c[block]}</StatusChip> : null}

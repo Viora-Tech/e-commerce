@@ -15,6 +15,7 @@ import { formatDateTime } from '@/lib/format-date'
 import { routes } from '@/lib/routes'
 import NetworkMark from './network-mark'
 import PostThumb from './post-thumb'
+import PostToXButton from './post-to-x-button'
 import { POST_TONE, postTime, type SocialPost, TARGET_TONE } from './social-types'
 
 type QueuePostRowProps = {
@@ -146,6 +147,9 @@ export default function QueuePostRow({ post, onChanged }: QueuePostRowProps) {
               </StatusChip>
               {t.errorMessage && t.status !== 'published' ? (
                 <span className="text-muted-foreground">{t.errorMessage}</span>
+              ) : null}
+              {t.status === 'ready_manual' && t.xIntentUrl ? (
+                <PostToXButton targetId={t.id} intentUrl={t.xIntentUrl} onPosted={onChanged} />
               ) : null}
             </li>
           ))}

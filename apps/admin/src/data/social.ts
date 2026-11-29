@@ -19,6 +19,7 @@ export const socialContent = {
   targetStatuses: {
     scheduled: 'Scheduled',
     publishing: 'Posting',
+    ready_manual: 'Ready to post on X',
     published: 'Published',
     failed: 'Failed',
     skipped: 'Skipped',
@@ -50,6 +51,11 @@ export const socialContent = {
         ? '1 post is waiting for your approval.'
         : `${n} posts are waiting for your approval.`,
     review: 'Review',
+    readyOnXNotice: (n: number) =>
+      n === 1
+        ? '1 post is ready for you to post on X.'
+        : `${n} posts are ready for you to post on X.`,
+    postToX: 'Post to X',
     tiles: {
       published: 'Published this month',
       publishedNote: 'Copies sent to your accounts',
@@ -142,5 +148,17 @@ export const socialContent = {
       cancel: 'Stops it going to accounts it has not reached yet.',
     },
     viewOn: (network: string) => `View on ${network}`,
+    readyOnX: (n: number) =>
+      n === 1
+        ? '1 post is ready for you to post on X. Tap Post to X on it.'
+        : `${n} posts are ready for you to post on X. Tap Post to X on each.`,
+    postToX: 'Post to X',
+    postToXTip:
+      'Opens X with the words and product link filled in. X cannot attach pictures this way; the link shows as a card with the product photo.',
+    didYouPost: 'Did you post it on X?',
+    didYouPostBody: 'Mark it as posted once it is on X, so it moves to Published.',
+    markPosted: 'Mark as posted',
+    notNow: 'Not now',
+    markedPosted: 'Marked as posted',
   },
 }

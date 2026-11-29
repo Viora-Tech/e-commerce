@@ -111,7 +111,7 @@ async function preflight(
     const reason = unpostableReason(p)
     if (reason) return { ...go, stop: { status: 'skipped', ...said(reason) } }
   }
-  // X and YouTube connectors are not built yet; YouTube takes only posts with a video.
+  // The YouTube connector is not built yet; YouTube takes only posts with a video.
   const blocked = networkBlocker(account.network, post.media)
   if (blocked) return { ...go, stop: { status: 'skipped', ...said(blocked) } }
   if (account.network !== 'instagram') return go
@@ -164,6 +164,14 @@ export async function publishTarget(
     return
   }
   if (!account) return
+  if (account.network === 'x') {
+    // No X API (owner, 29 Nov 2026): the merchant posts it from the filled "Post to X" link.
+    await ctx.inStore((tx) =>
+      settle(tx, target, { status: 'ready_manual', errorCode: null, errorMessage: null }, now),
+    )
+    ctx.reportActivity?.('A post is ready to post on X')
+    return
+  }
   if (!deps.app) {
     await ctx.inStore((tx) =>
       settle(tx, target, { status: 'failed', ...said('not_configured') }, now),
