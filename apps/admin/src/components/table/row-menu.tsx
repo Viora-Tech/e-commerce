@@ -9,7 +9,7 @@ type RowMenuProps = {
   /** Told when the menu opens or closes. */
   onOpenChange?: ((open: boolean) => void) | undefined
   contentClassName?: string | undefined
-  /** ActionMenu's smaller one-line items (the order menus). */
+  /** ActionMenu's smaller one-line items (on by default for every menu). */
   compact?: boolean
   /** ActionMenu's search box ("Search actions") and its no-match line. */
   searchLabel?: string | undefined
@@ -21,7 +21,7 @@ export default function RowMenu({
   items,
   onOpenChange,
   contentClassName,
-  compact = false,
+  compact = true,
   searchLabel,
   noMatchesLabel,
 }: RowMenuProps) {

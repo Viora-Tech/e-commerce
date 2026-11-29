@@ -9,9 +9,9 @@ import {
   variant,
   variantOptionValue,
 } from '@commerce/db'
-import { asc, eq, inArray } from 'drizzle-orm'
+import { and, asc, eq, inArray } from 'drizzle-orm'
 import { type BulkShippingAction, bulkSetShipping } from './bulk-shipping'
-import { noteProductEvent, noteProductsChanged, txStoreId } from './changes'
+import { noteProductEvent, noteProductsChanged, noteProductsPublished, txStoreId } from './changes'
 import type { ImportProduct } from './import-csv'
 import { createProduct, deleteProduct, uniqueHandle, updateProduct } from './products'
 import type { ProductStatus, ProductWrite } from './schemas'
@@ -366,6 +366,14 @@ export async function bulkUpdateProducts(
   }
 
   if (action.kind === 'status') {
+    // Drafts this change puts live, for `product.published` (none when it is a big batch).
+    const drafts =
+      action.status === 'active'
+        ? await tx
+            .select({ id: product.id })
+            .from(product)
+            .where(and(inArray(product.id, ids), eq(product.status, 'draft')))
+        : []
     const rows = await tx
       .update(product)
       .set({ status: action.status, updatedAt: new Date() })
@@ -381,6 +389,11 @@ export async function bulkUpdateProducts(
       await txStoreId(tx),
       'product.updated',
       rows.map((r) => r.id),
+    )
+    await noteProductsPublished(
+      tx,
+      await txStoreId(tx),
+      drafts.map((d) => d.id),
     )
     return result
   }

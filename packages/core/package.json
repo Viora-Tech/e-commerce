@@ -138,6 +138,7 @@
     "./seo-health": "./src/store-health/seo-health.ts",
     "./indexnow": "./src/seo/indexnow.ts",
     "./sales-channels": "./src/sales-channels/client.ts",
+    "./meta-graph-version": "./src/sales-channels/graph-version.ts",
     "./agent-knowledge": "./src/sales-channels/knowledge.ts",
     "./checkout-settings": "./src/checkout/settings.ts",
     "./checkout-address": "./src/checkout/address-abroad.ts",
@@ -153,6 +154,7 @@
     "./media-loader": "./src/media/loader.ts",
     "./media-content-type": "./src/media/content-type.ts",
     "./safe-fetch": "./src/net/safe-fetch.ts",
+    "./social-jpeg": "./src/media/social-jpeg.ts",
     "./dynamic-sources": "./src/dynamic-sources/client.ts",
     "./product-taxonomy.json": "./src/catalog/product-taxonomy.json"
   },

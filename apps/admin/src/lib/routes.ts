@@ -123,6 +123,7 @@ export const routes = {
     collection: (collectionId: string) => `/products/collections/${id(collectionId)}`,
     giftCards: () => '/products/gift-cards',
     newGiftCard: () => '/products/gift-cards/new',
+    newGiftCardProduct: () => '/products/gift-cards/products/new',
     giftCard: (giftCardId: string) => `/products/gift-cards/${id(giftCardId)}`,
     /** Products › Pre-orders: the overview, then each campaign (#141, #142). */
     preorders: () => '/products/preorders',

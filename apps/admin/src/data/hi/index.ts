@@ -1,6 +1,7 @@
 import type { TranslationPair } from '@/lib/i18n'
 import abandonedDetail from './abandoned-detail'
 import account from './account'
+import actionMenu from './action-menu'
 import activity from './activity'
 import activityLog from './activity-log'
 import affiliateCreatives from './affiliate-creatives'
@@ -85,6 +86,7 @@ import emailSuppression from './email-suppression'
 import fedex from './fedex'
 import filterPanel from './filter-panel'
 import gatewayKeys from './gateway-keys'
+import giftCardDetail from './gift-card-detail'
 import giftCards from './gift-cards'
 import growth from './growth'
 import growthHome from './growth-home'
@@ -192,6 +194,9 @@ import shopifyImportFiles from './shopify-import-files'
 import shopifyImportRun from './shopify-import-run'
 import shopifyImportSettings from './shopify-import-settings'
 import snapmint from './snapmint'
+import social from './social'
+import socialCompose from './social-compose'
+import socialSetup from './social-setup'
 import staff from './staff'
 import staffInvites from './staff-invites'
 import states from './states'
@@ -243,6 +248,9 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...automationRecords,
   ...automations,
   ...backInStock,
+  ...social,
+  ...socialCompose,
+  ...socialSetup,
   ...backgroundWork,
   ...billing,
   ...bluedart,
@@ -299,6 +307,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...shipglobal,
   ...gatewayKeys,
   ...giftCards,
+  ...giftCardDetail,
   ...drafts,
   ...draftStoreCredit,
   ...checkoutDraftEdit,
@@ -338,6 +347,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...metaobjects,
   ...navigation,
   ...onboarding,
+  ...actionMenu,
   ...orderActionsMenu,
   ...orderAppActions,
   ...orderCards,

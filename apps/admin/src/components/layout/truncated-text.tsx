@@ -7,13 +7,15 @@ import { useRef, useState } from 'react'
 type TruncatedTextProps = {
   text: string
   className?: string | undefined
+  /** A hint shown on hover or focus whether or not the text is cut (a menu item's "what it does"). */
+  tip?: string | undefined
 }
 
 /**
  * One line of text cut with an ellipsis; when it is cut, the full text shows in a tooltip on
- * hover or focus. Text that fits shows no tooltip.
+ * hover or focus. Text that fits shows no tooltip, unless a `tip` is given.
  */
-export default function TruncatedText({ text, className }: TruncatedTextProps) {
+export default function TruncatedText({ text, className, tip }: TruncatedTextProps) {
   // Hooks
   const ref = useRef<HTMLSpanElement>(null)
   const [open, setOpen] = useState(false)
@@ -21,7 +23,7 @@ export default function TruncatedText({ text, className }: TruncatedTextProps) {
   // Event handlers
   const handleOpenChange = (next: boolean) => {
     const el = ref.current
-    setOpen(next && Boolean(el && el.scrollWidth > el.clientWidth))
+    setOpen(next && Boolean(tip || (el && el.scrollWidth > el.clientWidth)))
   }
 
   // Render logic
@@ -30,7 +32,9 @@ export default function TruncatedText({ text, className }: TruncatedTextProps) {
       <TooltipTrigger render={<span ref={ref} className={cn('min-w-0 truncate', className)} />}>
         {text}
       </TooltipTrigger>
-      <TooltipContent side="left">{text}</TooltipContent>
+      <TooltipContent side="left" className="max-w-64">
+        {tip ?? text}
+      </TooltipContent>
     </Tooltip>
   )
 }

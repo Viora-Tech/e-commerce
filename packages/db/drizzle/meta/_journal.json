@@ -1818,19 +1818,33 @@
     {
       "idx": 259,
       "version": "7",
+      "when": 1796220060000,
+      "tag": "0275_social_posting",
+      "breakpoints": true
+    },
+    {
+      "idx": 260,
+      "version": "7",
+      "when": 1796220120000,
+      "tag": "0276_social_automations",
+      "breakpoints": true
+    },
+    {
+      "idx": 261,
+      "version": "7",
       "when": 1796300000000,
       "tag": "0277_cart_drawer",
       "breakpoints": true
     },
     {
-      "idx": 260,
+      "idx": 262,
       "version": "7",
       "when": 1796380000000,
       "tag": "0278_cart_upsell_offers",
       "breakpoints": true
     },
     {
-      "idx": 261,
+      "idx": 263,
       "version": "7",
       "when": 1796460000000,
       "tag": "0279_cart_drawer_role",

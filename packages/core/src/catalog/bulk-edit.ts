@@ -24,7 +24,7 @@ import {
   type BulkEditRow,
   HS_CODE_PATTERN,
 } from './bulk-edit-schemas'
-import { noteProductEvent, noteProductsChanged } from './changes'
+import { goesLive, noteProductEvent, noteProductsChanged, noteProductsPublished } from './changes'
 import { settleBoxOwn } from './variant-box'
 
 type ProductCells = NonNullable<BulkEditRow['product']>
@@ -465,5 +465,12 @@ export async function bulkEdit(
   const editedProducts = [...undo.keys()].flatMap((v) => current.get(v)?.productId ?? [])
   await noteProductsChanged(tx, editedProducts, storeId)
   await noteProductEvent(tx, storeId, 'product.updated', editedProducts)
+  await noteProductsPublished(
+    tx,
+    storeId,
+    [...productPatch].flatMap(([productId, { patch, variantId }]) =>
+      goesLive(current.get(variantId)?.status, patch.status) ? [productId] : [],
+    ),
+  )
   return { ok: true, updatedProducts, updatedVariants, stockChanges, undo: [...undo.values()] }
 }

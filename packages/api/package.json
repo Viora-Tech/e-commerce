@@ -38,6 +38,7 @@
     "@commerce/plugin-umami": "workspace:*",
     "@commerce/plugin-gst-invoices": "workspace:*",
     "@commerce/plugin-shopify-import": "workspace:*",
+    "@commerce/plugin-social": "workspace:*",
     "@commerce/plugins": "workspace:*",
     "@commerce/shipping": "workspace:*",
     "@commerce/shipping-indiapost": "workspace:*",

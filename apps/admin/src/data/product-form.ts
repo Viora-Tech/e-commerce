@@ -240,6 +240,9 @@ export const productFormContent = {
   /** Search and "Group by" above the variants table (#54). */
   variantGroups: {
     search: 'Search variants or SKU',
+    /** The icon button that opens the search field. */
+    openSearch: 'Search and filter variants',
+    closeSearch: 'Close search',
     groupBy: 'Group by',
     noGrouping: 'None',
     noPrice: 'No price yet',
@@ -247,6 +250,10 @@ export const productFormContent = {
     selectGroup: (value: string) => `Select all ${value} variants`,
     variants: (n: number) => `${n} variant${n === 1 ? '' : 's'}`,
     stock: (n: number) => `${n} in stock`,
+    /** The group row's price box sets every variant of the group. */
+    groupPrice: (value: string) => `Price for all ${value} variants`,
+    expand: (value: string) => `Show ${value} variants`,
+    collapse: (value: string) => `Hide ${value} variants`,
   },
   status: {
     heading: 'Status',

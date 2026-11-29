@@ -18,8 +18,10 @@ export const productVariantsContent = {
   optionName: 'Option name',
   optionNamePlaceholder: 'Size',
   optionValues: 'Option values',
-  optionValuesPlaceholder: 'Type a value and press Enter',
-  optionValuesHelp: 'Press Enter or comma after each value.',
+  /** The empty row under an option's values: type and press Enter to add one. */
+  addValue: 'Add another value',
+  valueLabel: (option: string, value: string) => `${option} value ${value}`,
+  valueTaken: (value: string) => `${value} is already a value of this option.`,
   optionValueRemove: (value: string) => `Remove ${value}`,
   optionValueSuggestions: {
     size: ['XS', 'S', 'M', 'L', 'XL', 'XXL'],
@@ -32,11 +34,19 @@ export const productVariantsContent = {
     storage: ['64GB', '128GB', '256GB', '512GB', '1TB'],
     packSize: ['Pack of 1', 'Pack of 2', 'Pack of 3', 'Pack of 6', 'Pack of 12'],
   },
-  remove: 'Remove option',
+  remove: 'Delete',
   done: 'Done',
-  /** A folded option chip (#54): click to edit it. */
+  /** A folded option row (#54): click to edit it. */
   editOption: (name: string) => `Edit option ${name}`,
-  moreValues: (n: number) => `+${n} more`,
+  /** Card header (Shopify layout, 29 Nov): adds one combination of values. */
+  addVariant: 'Add variant',
+  moreActions: 'More variant actions',
+  addVariantDialog: {
+    title: 'Add variant',
+    body: 'Pick or type a value for each option. A new value also adds its other combinations.',
+    submit: 'Add variant',
+    exists: 'This variant already exists.',
+  },
   noMatches: 'No variants match the search.',
   maxOptions: 'Up to 3 options',
   count: (n: number) => `${n} variant${n === 1 ? '' : 's'}`,
@@ -57,8 +67,10 @@ export const productVariantsContent = {
   /** Products without options: their one variant's own page (barcode, weight, metafields). */
   variantDetails: 'Variant details',
   footer: {
-    stockAcross: (units: number, n: number) =>
-      `${units} in stock across ${n} variant${n === 1 ? '' : 's'}`,
+    /** Under the table: stock summed over every location (sellable stock). */
+    totalAt: (location: string, units: number) =>
+      `Total inventory at ${location}: ${units} available`,
+    allLocations: 'all locations',
     marginOn: (pct: string, profit: string, title: string) =>
       `Margin ${pct}, profit ${profit} on ${title}`,
   },

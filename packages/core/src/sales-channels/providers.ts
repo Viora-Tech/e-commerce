@@ -17,6 +17,7 @@
 import { createHmac } from 'node:crypto'
 import { CommerceError } from '../errors'
 import { type ChannelItem, priceText } from './catalog'
+import { META_GRAPH_VERSION } from './graph-version'
 
 export class ChannelApiError extends CommerceError {
   constructor(
@@ -48,11 +49,8 @@ export async function request<T>(
 
 /* ---------- Meta ---------- */
 
-/**
- * The Graph API version every Meta call uses. v26.0 is the newest (29 Jul 2026); v21.0, which
- * this used before, stops on 21 Jan 2027 (developers.facebook.com/docs/graph-api/changelog/versions).
- */
-export const META_GRAPH_VERSION = 'v26.0'
+export { META_GRAPH_VERSION }
+
 const META_GRAPH = `https://graph.facebook.com/${META_GRAPH_VERSION}`
 /** Asked for by name only when no login configuration is set (user tokens, about 60 days). */
 const META_SCOPES = [

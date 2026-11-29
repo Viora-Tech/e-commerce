@@ -14,6 +14,7 @@ function setup() {
   const handlers: PlatformWebhookHandlers = {
     meta: vi.fn(async () => 1),
     forgetMetaUser: vi.fn(async () => 2),
+    forgetSocialUser: vi.fn(async () => 1),
     shopify: vi.fn(async (_db, topic) => ({ topic, stores: 1, action: 'access removed' })),
   }
   const app = platformWebhooks(
@@ -81,6 +82,7 @@ describe('Meta webhooks', () => {
     expect(res.status).toBe(200)
     const out = (await res.json()) as { url: string; confirmation_code: string }
     expect(handlers.forgetMetaUser).toHaveBeenCalledWith(db, 'fb1')
+    expect(handlers.forgetSocialUser).toHaveBeenCalledWith(db, 'fb1')
     expect(out.url).toBe(
       `https://admin.example.com/api/platform/meta/deletion?code=${encodeURIComponent(out.confirmation_code)}`,
     )
@@ -95,6 +97,7 @@ describe('Meta webhooks', () => {
     })
     expect(res.status).toBe(400)
     expect(handlers.forgetMetaUser).not.toHaveBeenCalled()
+    expect(handlers.forgetSocialUser).not.toHaveBeenCalled()
   })
 })
 

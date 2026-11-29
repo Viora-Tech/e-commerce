@@ -1,11 +1,8 @@
 'use client'
 
 import { variantTitle } from '@commerce/core/catalog'
-import { Pencil } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
-import { Button } from '@commerce/ui/shadcn/button'
 import { Checkbox } from '@commerce/ui/shadcn/checkbox'
-import { Input } from '@commerce/ui/shadcn/input'
 import { TableCell, TableRow } from '@commerce/ui/shadcn/table'
 import Link from 'next/link'
 import MoneyInput from '@/components/fields/money-input'
@@ -20,7 +17,7 @@ import ZeroPriceWarning from './zero-price-warning'
 type VariantMatrixRowProps = {
   variant: VariantRow
   media: MediaItem[]
-  /** Drawn under a group row: indented, the grouped value still in the title. */
+  /** Drawn under a group row: indented with a smaller picture, the grouped value still in the title. */
   nested: boolean
   selected: boolean
   onSelect: (checked: boolean) => void
@@ -34,8 +31,8 @@ type VariantMatrixRowProps = {
 /** Same grid as ResourceTable's body: rows on lighter hairlines. */
 const CELL = 'border-b border-line px-3 py-2 text-body first:pl-5 last:pr-5'
 
-/** One variant of the matrix, edited in place: price, MRP, SKU and stock; its title and pencil
- *  open the variant's own page for everything else. */
+/** One variant of the matrix (Shopify layout): picture and name, price and stock edited in place.
+ *  The name opens the variant's own page for MRP, SKU and everything else. */
 export default function VariantMatrixRow({
   variant: v,
   media,
@@ -50,7 +47,6 @@ export default function VariantMatrixRow({
   const {
     variants: { columns: copy, ...variantsCopy },
     variantBulk: bulkCopy,
-    inventory: inventoryCopy,
   } = useCopy(productFormContent)
   const boxCopy = useCopy(variantBoxContent)
 
@@ -59,30 +55,32 @@ export default function VariantMatrixRow({
 
   return (
     <TableRow className="border-0 hover:bg-transparent">
-      <TableCell className={CELL}>
+      <TableCell className={cn(CELL, 'w-10', nested && 'pl-10')}>
         <Checkbox
           aria-label={bulkCopy.selectOne(title)}
           checked={selected}
           onCheckedChange={(checked) => onSelect(Boolean(checked))}
         />
       </TableCell>
-      <TableCell className={cn(CELL, nested && 'pl-8')}>
-        <VariantImagePicker
-          media={media}
-          mediaIds={v.mediaIds}
-          label={title}
-          onChange={(mediaIds) => onChange({ mediaIds })}
-          onAddMedia={onAddMedia}
-        />
-      </TableCell>
       <TableCell className={cn(CELL, 'font-medium text-ink-strong')}>
-        <span className="flex min-w-0 items-center gap-2">
+        <span className="flex min-w-0 items-center gap-3">
+          <VariantImagePicker
+            media={media}
+            mediaIds={v.mediaIds}
+            label={title}
+            size={nested ? 'sm' : 'md'}
+            onChange={(mediaIds) => onChange({ mediaIds })}
+            onAddMedia={onAddMedia}
+          />
           {href ? (
-            <Link href={href} className="truncate hover:underline">
+            <Link href={href} className="truncate hover:underline" title={variantsCopy.edit}>
               {title}
             </Link>
           ) : (
-            <span className="truncate">{title}</span>
+            // Added since the last save: no page yet. Price, image and stock still edit here.
+            <span className="truncate" title={variantsCopy.saveFirst}>
+              {title}
+            </span>
           )}
           {v.hiddenOnStore ? (
             <StatusChip tone="neutral" variant="outline">
@@ -112,58 +110,15 @@ export default function VariantMatrixRow({
       </TableCell>
       <TableCell className={CELL}>
         <MoneyInput
-          aria-label={`${copy.mrp} ${title}`}
-          value={v.mrp}
-          onChange={(mrp) => onChange({ mrp })}
-        />
-      </TableCell>
-      <TableCell className={CELL}>
-        <Input
-          aria-label={`${copy.sku} ${title}`}
-          placeholder={inventoryCopy.skuGenerate}
-          title={inventoryCopy.skuGenerateHelp}
-          value={v.sku}
-          onChange={(e) => onChange({ sku: e.target.value })}
-          autoComplete="off"
-        />
-      </TableCell>
-      <TableCell className={CELL}>
-        <MoneyInput
           aria-label={`${copy.available} ${title}`}
           currency={false}
-          className="[&_input]:text-center"
+          className="w-20"
           value={v.quantity}
           disabled={!v.trackInventory}
           onChange={(quantity) => onChange({ quantity })}
         />
       </TableCell>
-      <TableCell className={cn(CELL, 'text-right')}>
-        {href ? (
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            nativeButton={false}
-            render={<Link href={href} />}
-            aria-label={variantsCopy.editVariant(title)}
-            title={variantsCopy.edit}
-          >
-            <Pencil aria-hidden="true" />
-          </Button>
-        ) : (
-          // Added since the last save: no page yet. Price, MRP, SKU and stock still edit here.
-          <span title={variantsCopy.saveFirst} className="inline-flex">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              disabled
-              aria-label={variantsCopy.saveFirst}
-            >
-              <Pencil aria-hidden="true" />
-            </Button>
-          </span>
-        )}
-      </TableCell>
+      <TableCell className={CELL} />
     </TableRow>
   )
 }

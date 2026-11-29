@@ -95,3 +95,20 @@ export function shownIndexes(lines: MatrixLine[]): number[] {
     line.kind === 'variant' ? [line.index] : line.open ? [] : line.group.indexes,
   )
 }
+
+/** The price every variant of the group shares, for the group row's price box; '' when they differ. */
+export function sharedPrice(variants: VariantRow[], indexes: number[]): string {
+  const prices = indexes.map((i) => variants[i]?.price.trim() ?? '')
+  const first = prices[0] ?? ''
+  if (!first) return ''
+  return prices.every((p) => p !== '' && rupees.toPaise(p) === rupees.toPaise(first)) ? first : ''
+}
+
+/** The group's picture: the first image any of its variants uses, in list order. */
+export function groupMediaIds(variants: VariantRow[], indexes: number[]): string[] {
+  for (const i of indexes) {
+    const ids = variants[i]?.mediaIds ?? []
+    if (ids.length > 0) return ids
+  }
+  return []
+}

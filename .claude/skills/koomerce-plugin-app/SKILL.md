@@ -73,7 +73,9 @@ Field-by-field detail: [manifest-reference.md](manifest-reference.md).
   carry `store_id`, and end the migration with `SELECT apply_store_rls();`. Migration ordering
   rules are in the `koomerce-release-flow` skill.
 - Hooks (`order.paid`, `order.fulfilled`, `order.delivered`, `refund.created`,
-  `customer.created`, `customer.updated`) run at least once: make them idempotent.
+  `customer.created`, `customer.updated`, `product.published`) run at least once: make them
+  idempotent. `product.published` (`productId`) fires when a product goes live (created active,
+  or draft to active); never for imports or bulk status changes of more than 20 products.
 - App blocks: type `<pluginId>/<Name>`, read data only from `puck.metadata.appBlockContext`,
   and add the same block array to both the manifest and `commerce.blocks.config.ts`.
 

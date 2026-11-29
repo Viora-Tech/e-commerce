@@ -44,6 +44,7 @@ export default defineConfig({
     '../plugin-reviews/src/schema.ts',
     '../plugin-growthbook/src/schema.ts',
     '../plugin-affiliates/src/schema.ts',
+    '../plugin-social/src/schema.ts',
   ],
   out: './drizzle',
   casing: 'snake_case',

@@ -222,6 +222,7 @@ export {
   GoogleLogo,
   InstagramLogo,
   WhatsappLogo,
+  XLogo,
   YoutubeLogo,
 } from './brand/social-logos'
 export const Phone_ = defineIcon(Phone, 'Phone', 'duotone')

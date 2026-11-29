@@ -200,8 +200,6 @@ export default function OrderActions({
         label={copy.actions.more}
         trigger="button"
         compact
-        searchLabel={menu.search}
-        noMatchesLabel={menu.noMatches}
         contentClassName={ORDER_MENU_CLASS}
         onOpenChange={(open) => open && onMenuOpen?.()}
         items={orderActionItems(
