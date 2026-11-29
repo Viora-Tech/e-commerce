@@ -48,7 +48,5 @@ export default [
     },
     groups: { open: 'खोलें', ship: 'शिपिंग', payment: 'पेमेंट', organise: 'व्यवस्थित करें' },
     apps: 'ऐप्स',
-    search: 'एक्शन खोजें',
-    noMatches: 'कोई एक्शन नहीं मिला',
   }),
 ]

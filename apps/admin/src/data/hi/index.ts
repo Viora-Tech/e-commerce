@@ -1,6 +1,7 @@
 import type { TranslationPair } from '@/lib/i18n'
 import abandonedDetail from './abandoned-detail'
 import account from './account'
+import actionMenu from './action-menu'
 import activity from './activity'
 import activityLog from './activity-log'
 import affiliateCreatives from './affiliate-creatives'
@@ -328,6 +329,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...metaobjects,
   ...navigation,
   ...onboarding,
+  ...actionMenu,
   ...orderActionsMenu,
   ...orderAppActions,
   ...orderCards,

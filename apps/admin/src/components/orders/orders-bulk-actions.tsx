@@ -167,8 +167,6 @@ export default function OrdersBulkActions({
         align="start"
         items={markItems}
         compact
-        searchLabel={menu.search}
-        noMatchesLabel={menu.noMatches}
         contentClassName={ORDER_MENU_CLASS}
       />
       <ActionMenu
@@ -180,8 +178,6 @@ export default function OrdersBulkActions({
         items={moreItems}
         disabled={apps.busy}
         compact
-        searchLabel={menu.search}
-        noMatchesLabel={menu.noMatches}
         contentClassName={ORDER_MENU_CLASS}
       />
       <CreateShipmentDialog

@@ -252,8 +252,6 @@ export default function OrderRowMenu({
     <>
       <RowMenu
         compact
-        searchLabel={menu.search}
-        noMatchesLabel={menu.noMatches}
         contentClassName={ORDER_MENU_CLASS}
         onOpenChange={(o) => o && onOpen?.()}
         items={orderActionItems(
