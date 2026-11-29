@@ -29,7 +29,7 @@ import {
   selectorMatches,
 } from './routes'
 import { matchingRules, poolAllows, type RulePool, rulePool } from './rules'
-import { activeDeliveryConfig, productFacts } from './service'
+import { activeDeliveryConfig, cartItemFacts } from './service'
 
 /** The route an order saved at checkout, if it was placed with the Delivery options app. */
 function orderDeliveryRoute(
@@ -227,11 +227,15 @@ export async function bookingContext(
     : []
   const delivery = deliveryForParcel(orderDeliveryRoute(o?.shipping), parcel)
   const lines = await tx
-    .select({ productId: variant.productId })
+    .select({ variantId: variant.id })
     .from(orderLine)
     .innerJoin(variant, eq(variant.id, orderLine.variantId))
     .where(eq(orderLine.orderId, orderId))
-  const items = await productFacts(tx, [...new Set(lines.map((l) => l.productId))])
+  // Per variant: a rule may hold only some of a product's variants.
+  const items = await cartItemFacts(
+    tx,
+    lines.map((l) => l.variantId),
+  )
   const option = delivery ? (config.options.find((x) => x.id === delivery.optionId) ?? null) : null
   // An order from before the app (or on zone rates) still follows rules meant for every option.
   const rules = option

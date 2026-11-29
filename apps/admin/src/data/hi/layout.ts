@@ -22,6 +22,8 @@ export default [
       retry: 'फिर कोशिश करें',
     },
     seeMore: 'और देखें',
+    viewMoreDetails: 'और जानकारी देखें',
+    viewLessDetails: 'कम जानकारी देखें',
     pagination: { label: 'पेज', previous: 'पिछला', next: 'अगला' },
     search: 'खोजें',
     sort: 'क्रम',

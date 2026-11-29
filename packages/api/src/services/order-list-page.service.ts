@@ -85,6 +85,11 @@ function orderRows(tx: StoreTx, input: OrderListPageInput) {
       deliveryStatus: latestShipment<string | null>('s.status'),
       labelLive: latestShipment<boolean | null>('s.label_url is not null', false),
       trackingUrl: latestShipment<string | null>('s.tracking_url'), // the Delivery chip's link (#1008)
+      /* The Delivery column names the method (owner, 29 Nov 2026): the booked courier, else
+         local delivery or pickup, else the shipping rate chosen at checkout. */
+      deliveryProvider: latestShipment<string | null>('s.provider'),
+      localDelivery: sql<'local_delivery' | 'pickup' | null>`${order.shipping}->'local'->>'kind'`,
+      shippingRateName: order.shippingRateName,
       shipCity: sql<
         string | null
       >`(select a.city from ${address} a where a.id = ${order.shippingAddressId})`,

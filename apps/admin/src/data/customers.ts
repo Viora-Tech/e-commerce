@@ -35,6 +35,7 @@ export const customersContent = {
       n === 1 ? '1 has ordered more than once' : `${n} have ordered more than once`,
   },
   segmentsLink: 'Segments',
+  companiesLink: 'Companies',
   loadFailed: {
     heading: 'Could not load customers',
     body: 'Check your connection and try again.',
@@ -213,7 +214,7 @@ export const customerDetailContent = {
     to: 'To',
     subject: 'Subject',
     message: 'Message',
-    help: 'Sent as plain text from your store’s email. It shows under Messages sent and on the timeline.',
+    help: 'Sent as plain text from your store’s email. It shows on their Timeline.',
     send: 'Send email',
     cancel: 'Cancel',
     sent: (to: string) => `Email sent to ${to}`,

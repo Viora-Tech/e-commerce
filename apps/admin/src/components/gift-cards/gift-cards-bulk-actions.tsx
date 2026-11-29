@@ -5,7 +5,7 @@ import { Button } from '@commerce/ui/shadcn/button'
 import { useState } from 'react'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
 import { bulkActionsContent } from '@/data/bulk-actions'
-import { giftCardListActionsContent } from '@/data/gift-cards'
+import { giftCardListActionsContent, giftCardsContent } from '@/data/gift-cards'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { runBatched, toastOutcome } from '@/lib/run-batched'
@@ -16,11 +16,12 @@ type GiftCardsBulkActionsProps = {
   onDone: () => void
 }
 
-/** The gift card list's selection bar: disable the cards, or email their codes again. */
+/** The gift card list's selection bar, in Shopify's order: disable the cards, or email their codes again. */
 export default function GiftCardsBulkActions({ ids, onDone }: GiftCardsBulkActionsProps) {
   // Hooks
   const copy = useCopy(giftCardListActionsContent)
   const shared = useCopy(bulkActionsContent)
+  const labels = useCopy(giftCardsContent.bulk)
   const [confirm, setConfirm] = useState<'disable' | 'resend' | null>(null)
 
   // Event handlers
@@ -43,13 +44,13 @@ export default function GiftCardsBulkActions({ ids, onDone }: GiftCardsBulkActio
 
   return (
     <>
-      <Button variant="outline" size="sm" onClick={() => setConfirm('resend')}>
-        <Send aria-hidden="true" />
-        {copy.resend}
-      </Button>
       <Button variant="outline" size="sm" onClick={() => setConfirm('disable')}>
         <CancelCircle aria-hidden="true" />
-        {copy.disable}
+        {labels.disable}
+      </Button>
+      <Button variant="outline" size="sm" onClick={() => setConfirm('resend')}>
+        <Send aria-hidden="true" />
+        {labels.resend}
       </Button>
       <ConfirmDialog
         open={confirm === 'resend'}

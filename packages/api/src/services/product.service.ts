@@ -1,9 +1,11 @@
 import {
   DEFAULT_GST_RATE_PERCENT,
   LOW_STOCK_THRESHOLD,
+  goesLive,
   listedPriceRange,
   noteProductEvent,
   noteProductsChanged,
+  noteProductsPublished,
   notSystemTest,
   onHandleChange,
   type ProductMissingFilter,
@@ -330,7 +332,7 @@ export type ProductPatch = {
 export async function updateProduct(tx: StoreTx, storeId: string, id: string, patch: ProductPatch) {
   const set = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined))
   const [before] = await tx
-    .select({ handle: product.handle })
+    .select({ handle: product.handle, status: product.status })
     .from(product)
     .where(eq(product.id, id))
   const [row] = await tx
@@ -341,6 +343,9 @@ export async function updateProduct(tx: StoreTx, storeId: string, id: string, pa
   if (row) await onHandleChange(tx, storeId, 'product', before?.handle, row.handle)
   if (row) await noteProductsChanged(tx, [row.id], storeId)
   if (row) await noteProductEvent(tx, storeId, 'product.updated', [row.id])
+  if (row && before && goesLive(before.status, row.status)) {
+    await noteProductsPublished(tx, storeId, [row.id])
+  }
   return row ?? null
 }
 

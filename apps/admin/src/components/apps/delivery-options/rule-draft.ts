@@ -36,6 +36,11 @@ export type RuleDraft = {
   values: string[]
   /** Their titles, when picked in this dialog (an opened rule only knows the ids). */
   titles: string[]
+  /**
+   * Products only (owner, 30 Nov 2026): product id -> the variants ticked, for a product with
+   * only some of its variants ticked. A picked product not here holds every variant.
+   */
+  variants: Record<string, string[]>
   /** Tags or product types as typed, comma separated. */
   text: string
   optionIds: 'all' | string[]
@@ -107,6 +112,7 @@ export function blankDraft(): RuleDraft {
     kind: 'collections',
     values: [],
     titles: [],
+    variants: {},
     text: '',
     optionIds: 'all',
     custom: false,
@@ -143,6 +149,7 @@ export function draftOf(rule: RouteRule | null): RuleDraft {
     name: rule.name,
     kind: rule.target.kind,
     values: rule.target.values,
+    variants: rule.target.kind === 'products' ? { ...(rule.target.variants ?? {}) } : {},
     text: rule.target.values.join(', '),
     optionIds: rule.optionIds,
     custom: simple === null,
@@ -191,6 +198,17 @@ export const typedValues = (text: string): string[] =>
 
 export const targetValues = (d: RuleDraft): string[] =>
   d.kind === 'all' ? [] : picks(d.kind) ? d.values : typedValues(d.text)
+
+/** The partly ticked products still picked, or null when every picked product is whole. */
+export function targetVariants(
+  d: Pick<RuleDraft, 'kind' | 'values' | 'variants'>,
+): Record<string, string[]> | null {
+  if (d.kind !== 'products') return null
+  const entries = Object.entries(d.variants).filter(
+    ([productId, ids]) => ids.length > 0 && d.values.includes(productId),
+  )
+  return entries.length > 0 ? Object.fromEntries(entries) : null
+}
 
 /** The couriers the rule allows (carrier keys, any speed), for per-courier prices. */
 export function ruleCarriers(d: Pick<RuleDraft, 'custom' | 'chips' | 'routes'>): string[] {
@@ -259,9 +277,11 @@ export function ruleInputOf(d: RuleDraft): RouteRuleInput {
   const fixed = parseRupees(d.fixed)
   const courierPaise = courierPaiseOf(d)
   const packingPaise = d.priceMode === 'free' ? null : parseRupees(d.packing)
+  const variants = targetVariants(d)
   const base = {
     name: d.name.trim(),
-    target: { kind: d.kind, values: targetValues(d) },
+    // Variants only when some are picked, so a rule without them saves exactly as before.
+    target: { kind: d.kind, values: targetValues(d), ...(variants ? { variants } : {}) },
     optionIds: d.optionIds,
     insurance: d.insurance,
     price: {

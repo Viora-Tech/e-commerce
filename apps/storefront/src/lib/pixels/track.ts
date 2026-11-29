@@ -12,6 +12,7 @@ import {
   type MatchValues,
   type PixelEventName,
 } from '@commerce/core/pixels'
+import { keptAdClick } from '@/lib/pixels/ad-click'
 import { trackingAllowedOn } from '@/lib/tracking-paths'
 
 export type BrowserPixel = { id: string; events: PixelEventName[]; browserPurchase: boolean }
@@ -85,7 +86,29 @@ export function fbqData(detail: CommerceTrackDetail): Record<string, unknown> {
     data.content_type = 'product'
   }
   if (typeof detail.numItems === 'number') data.num_items = detail.numItems
+  if (detail.name === 'Search' && detail.searchString) {
+    data.search_string = detail.searchString.trim().slice(0, 100)
+  }
   return data
+}
+
+const SENT_PURCHASES_KEY = 'wc_px_purchases'
+
+/**
+ * Purchase goes once per order from this browser: the thank-you page can be opened again
+ * (a reload, a link from the order email) after Meta's 48 h dedup window. Records the id and
+ * says whether it was new; without storage it always says yes (Meta still dedups within 48 h).
+ */
+export function firstPurchaseSend(eventId: string): boolean {
+  try {
+    const raw = window.localStorage.getItem(SENT_PURCHASES_KEY)
+    const ids = (raw ? JSON.parse(raw) : []) as string[]
+    if (ids.includes(eventId)) return false
+    window.localStorage.setItem(SENT_PURCHASES_KEY, JSON.stringify([...ids, eventId].slice(-20)))
+    return true
+  } catch {
+    return true
+  }
 }
 
 /**
@@ -122,6 +145,7 @@ export function sendPixelEvent(pixels: BrowserPixel[], detail: CommerceTrackDeta
   if (!trackingAllowedOn(window.location.pathname)) return
   const name = detail.name
   const eventId = eventIdFor(detail)
+  if (name === 'Purchase' && !firstPurchaseSend(eventId)) return
   const data = fbqData(detail)
   for (const p of pixels) {
     if (!p.events.includes(name)) continue
@@ -129,10 +153,13 @@ export function sendPixelEvent(pixels: BrowserPixel[], detail: CommerceTrackDeta
     if (name === 'Purchase' && !p.browserPurchase) continue
     fbq('trackSingle', p.id, name, data, { eventID: eventId })
   }
+  const landing = keptAdClick()?.landingUrl
   beacon({
     name,
     eventId,
     url: window.location.href,
+    ...(landing ? { landingUrl: landing } : {}),
+    ...(name === 'Search' && detail.searchString ? { searchString: detail.searchString } : {}),
     productId: detail.productId,
     variantId: detail.variantId,
     ...(name === 'AddToCart' && typeof detail.numItems === 'number'

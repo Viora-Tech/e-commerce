@@ -38,6 +38,7 @@ export const hindiPageNames: Record<string, { title: string; body?: string }> = 
   '/products/preorders': { title: 'प्री-ऑर्डर' },
   '/customers': { title: 'ग्राहक' },
   '/customers/segments': { title: 'सेगमेंट' },
+  '/customers/companies': { title: 'कंपनियाँ' },
   '/content': { title: 'कंटेंट' },
   '/content/files': { title: 'फ़ाइलें' },
   '/content/metaobjects': { title: 'कंटेंट टाइप' },

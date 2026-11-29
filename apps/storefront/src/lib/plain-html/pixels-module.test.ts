@@ -97,6 +97,14 @@ describe('pixels island module', () => {
     expect(r.fbq.at(-1)?.[4]).toEqual({ eventID: 'atc_v1_2' })
   })
 
+  it('sends Search with the same search_string as the React listener', () => {
+    const r = run([pixel(['Search'])])
+    const detail = { name: 'Search' as const, searchString: ' gaming mouse ' }
+    r.fire({ ...detail })
+    expect(r.fbq.at(-1)?.[3]).toEqual(fbqData(detail))
+    expect(r.sent.at(-1)?.body).toMatchObject({ name: 'Search', searchString: ' gaming mouse ' })
+  })
+
   it('initialises with the hashed matching from /api/px/me before the first event', async () => {
     const em = 'a'.repeat(64)
     const asked: string[] = []

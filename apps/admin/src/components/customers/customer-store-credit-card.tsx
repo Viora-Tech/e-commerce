@@ -10,6 +10,7 @@ import DataCard from '@/components/layout/data-card'
 import EmptyState from '@/components/layout/empty-state'
 import HistoryPager from '@/components/layout/history-pager'
 import InlineState from '@/components/states/inline-state'
+import { customerPageContent } from '@/data/customer-page'
 import { customerStoreCreditContent } from '@/data/customer-store-credit'
 import { useCopy, useLocale } from '@/hooks/use-copy'
 import { useLoad } from '@/hooks/use-load'
@@ -27,13 +28,16 @@ type CustomerStoreCreditCardProps = { customerId: string }
 type Account = Awaited<ReturnType<typeof api.storeCredit.get>>
 
 /**
- * The customer's store credit: the balance, Add and Remove (amount and reason), and the history
- * of every change with why, who and when. Store credit is a balance on the customer, not a code.
+ * The customer's store credit, a small card in the side column: the balance, Add and Remove
+ * (amount and reason), and behind "Show history" every change with why, who and when. Store
+ * credit is a balance on the customer, not a code.
  */
 export default function CustomerStoreCreditCard({ customerId }: CustomerStoreCreditCardProps) {
   // Hooks
   const copy = useCopy(customerStoreCreditContent)
   const locale = useLocale()
+  const page = useCopy(customerPageContent)
+  const [historyOpen, setHistoryOpen] = useState(false)
   const { hasPermission } = usePermissions()
   const [mode, setMode] = useState<'add' | 'remove' | null>(null)
   const [shown, setShown] = useState(HISTORY_PAGE)
@@ -115,6 +119,16 @@ export default function CustomerStoreCreditCard({ customerId }: CustomerStoreCre
           </div>
           {account.entries.length === 0 ? (
             <EmptyState variant="inline" body={copy.empty} />
+          ) : !historyOpen ? (
+            <Button
+              size="sm"
+              variant="link"
+              className="-ml-2 self-start"
+              aria-expanded={false}
+              onClick={() => setHistoryOpen(true)}
+            >
+              {page.storeCredit.showHistory}
+            </Button>
           ) : (
             <ul aria-label={copy.history} className="flex flex-col divide-y divide-line">
               {visible.map((e) => (
@@ -154,9 +168,20 @@ export default function CustomerStoreCreditCard({ customerId }: CustomerStoreCre
               ))}
             </ul>
           )}
+          {historyOpen && account.entries.length > 0 ? (
+            <Button
+              size="sm"
+              variant="link"
+              className="-ml-2 self-start"
+              aria-expanded
+              onClick={() => setHistoryOpen(false)}
+            >
+              {page.storeCredit.hideHistory}
+            </Button>
+          ) : null}
           <HistoryPager
-            hasMore={hasMore}
-            expanded={shown > HISTORY_PAGE}
+            hasMore={historyOpen && hasMore}
+            expanded={historyOpen && shown > HISTORY_PAGE}
             loading={loading}
             moreLabel={copy.more}
             lessLabel={copy.less}

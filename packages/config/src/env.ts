@@ -415,6 +415,8 @@ export const shape = z.object({
   /** Meta Login for Business configuration ids: catalog (system user token), WhatsApp Embedded Signup. */
   META_LOGIN_CONFIG_ID: optionalOrBlank(z.string().min(1)),
   META_WHATSAPP_CONFIG_ID: optionalOrBlank(z.string().min(1)),
+  /** Login for Business configuration "Koomerce social" (Social posting app); blank hides Connect. */
+  META_SOCIAL_CONFIG_ID: optionalOrBlank(z.string().min(1)),
   /** Typed again as the Verify token of the Meta app's webhook (`<worker>/webhooks/platform/meta`). */
   META_WEBHOOK_VERIFY_TOKEN: optionalOrBlank(z.string().min(16)),
   /** The Koomerce Shopify app (`integrations/shopify`); the secret also signs its webhooks. */

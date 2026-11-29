@@ -1,10 +1,8 @@
 'use client'
 
-import { type InventoryReason, type StockState, stockStateOf } from '@commerce/core/catalog'
-import { Button } from '@commerce/ui/shadcn/button'
+import type { InventoryReason } from '@commerce/core/catalog'
 import { Checkbox } from '@commerce/ui/shadcn/checkbox'
 import { Field, FieldDescription, FieldLabel } from '@commerce/ui/shadcn/field'
-import { Input } from '@commerce/ui/shadcn/input'
 import {
   Select,
   SelectContent,
@@ -12,14 +10,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@commerce/ui/shadcn/select'
-import { Switch } from '@commerce/ui/shadcn/switch'
-import MoneyInput from '@/components/fields/money-input'
-import StatusChip from '@/components/layout/status-chip'
-import type { ChipTone } from '@/components/status/tone'
 import { productFormContent } from '@/data/product-form'
+import { productSingleContent } from '@/data/product-form-single'
 import { useCopy } from '@/hooks/use-copy'
 import type { VariantRow } from './form-state'
 import { generateSku } from './sku'
+import SkuBarcodeFields from './sku-barcode-fields'
+import StockLocationTable from './stock-location-table'
 
 type ProductStockSectionProps = {
   variant: VariantRow
@@ -29,142 +26,76 @@ type ProductStockSectionProps = {
   otherSkus: string[]
   /** The store's low-stock threshold (`products.facets`); the default until it loads. */
   lowStockThreshold?: number | undefined
-  featured: boolean
   /** Quantity differs from what is saved, so a reason is needed. */
   quantityChanged: boolean
   reason: InventoryReason
+  /** "Keep selling when out of stock": the product's pre-order switch (`preorderEnabled`). */
+  keepSelling: boolean
   onVariant: (patch: Partial<VariantRow>) => void
-  onFeatured: (value: boolean) => void
   onReason: (reason: InventoryReason) => void
+  onKeepSelling: (value: boolean) => void
 }
 
-/** Chip tone per stock state: good, needs attention soon, a problem, or not counted. */
-const STOCK_TONE: Record<StockState, ChipTone> = {
-  in_stock: 'success',
-  low: 'attention',
-  out: 'danger',
-  unlimited: 'info',
-}
-
-/** Frame 5:5179 and 5:5196: quantity beside a derived status, then the unlimited toggle and the featured tick. */
+/**
+ * The Inventory card's body for a product with no options (Figma 1219:663 / 1219:1467). The
+ * "Track quantity" switch sits in the card header (`track-quantity-switch.tsx`): off is
+ * unlimited stock, on shows the Quantity table and "Keep selling when out of stock".
+ */
 export default function ProductStockSection({
   variant,
   skuStem,
   otherSkus,
   lowStockThreshold,
-  featured,
   quantityChanged,
   reason,
+  keepSelling,
   onVariant,
-  onFeatured,
   onReason,
+  onKeepSelling,
 }: ProductStockSectionProps) {
   // Hooks
-  const { inventory: copy } = useCopy(productFormContent)
+  const { inventory: formCopy } = useCopy(productFormContent)
+  const { inventory: copy } = useCopy(productSingleContent)
 
   // Event handlers
-  const handleUnlimited = (unlimited: boolean) => onVariant({ trackInventory: !unlimited })
-
   const handleGenerateSku = () =>
     onVariant({ sku: generateSku(skuStem, variant.optionValues, otherSkus) })
 
   // Render logic
-  const reasonItems = Object.fromEntries(copy.reasons.map((r) => [r.value, r.label]))
-  const unlimited = !variant.trackInventory
-  const state = stockStateOf(
-    { trackInventory: variant.trackInventory, available: Number(variant.quantity) },
-    lowStockThreshold,
-  )
+  const reasonItems = Object.fromEntries(formCopy.reasons.map((r) => [r.value, r.label]))
+  const tracked = variant.trackInventory
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-4 md:flex-row md:gap-4">
-        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <Field>
-            <FieldLabel htmlFor="variant-quantity">{copy.stockQuantity}</FieldLabel>
-            {unlimited ? (
-              <Input size="kit" id="variant-quantity" value={copy.unlimitedValue} readOnly />
-            ) : (
-              <MoneyInput
-                size="kit"
-                id="variant-quantity"
-                currency={false}
-                value={variant.quantity}
-                onChange={(quantity) => onVariant({ quantity })}
-              />
-            )}
-          </Field>
-          <Field orientation="horizontal" className="gap-3">
-            <Switch
-              id="variant-unlimited"
-              checked={unlimited}
-              onCheckedChange={(value) => handleUnlimited(Boolean(value))}
-            />
-            <FieldLabel
-              htmlFor="variant-unlimited"
-              className="text-body leading-5 font-normal text-foreground"
-            >
-              {copy.unlimited}
-            </FieldLabel>
-          </Field>
-        </div>
-        <Field className="min-w-0 flex-1">
-          <FieldLabel>{copy.stockStatus}</FieldLabel>
-          <div className="flex h-9 items-center">
-            <StatusChip tone={STOCK_TONE[state]}>{copy.stockStates[state]}</StatusChip>
-          </div>
-          {unlimited ? <FieldDescription>{copy.unlimitedHelp}</FieldDescription> : null}
-        </Field>
-      </div>
+      {tracked ? (
+        <StockLocationTable
+          quantity={variant.quantity}
+          lowStockThreshold={lowStockThreshold}
+          onQuantity={(quantity) => onVariant({ quantity })}
+        />
+      ) : (
+        <p className="text-caption text-muted-foreground">{copy.notTracked}</p>
+      )}
 
-      <div className="flex flex-col gap-4 md:flex-row md:gap-4">
-        <Field className="min-w-0 flex-1">
-          <FieldLabel htmlFor="variant-sku">{copy.sku}</FieldLabel>
-          <div className="flex gap-2">
-            <Input
-              size="kit"
-              id="variant-sku"
-              value={variant.sku}
-              onChange={(e) => onVariant({ sku: e.target.value })}
-              autoComplete="off"
-            />
-            <Button
-              type="button"
-              variant="outline"
-              className="h-9 shrink-0"
-              onClick={handleGenerateSku}
-              disabled={!skuStem.trim()}
-              title={copy.skuGenerateHelp}
-            >
-              {copy.skuGenerate}
-            </Button>
-          </div>
-        </Field>
-        <Field className="min-w-0 flex-1">
-          <FieldLabel htmlFor="variant-barcode">{copy.barcode}</FieldLabel>
-          <Input
-            size="kit"
-            id="variant-barcode"
-            value={variant.barcode}
-            onChange={(e) => onVariant({ barcode: e.target.value })}
-            autoComplete="off"
-          />
-        </Field>
-      </div>
-
-      {quantityChanged ? (
-        <Field>
-          <FieldLabel htmlFor="inventory-reason">{copy.reason}</FieldLabel>
+      {/* Feeds stock history; small, and only once the count has changed. */}
+      {tracked && quantityChanged ? (
+        <Field orientation="horizontal" className="gap-3">
+          <FieldLabel
+            htmlFor="inventory-reason"
+            className="shrink-0 text-caption font-normal text-muted-foreground"
+          >
+            {formCopy.reason}
+          </FieldLabel>
           <Select
             items={reasonItems}
             value={reason}
             onValueChange={(r) => onReason(r as InventoryReason)}
           >
-            <SelectTrigger size="lg" id="inventory-reason" className="w-full">
+            <SelectTrigger size="sm" id="inventory-reason" className="min-w-40">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {copy.reasons.map((r) => (
+              {formCopy.reasons.map((r) => (
                 <SelectItem key={r.value} value={r.value}>
                   {r.label}
                 </SelectItem>
@@ -174,19 +105,32 @@ export default function ProductStockSection({
         </Field>
       ) : null}
 
-      <Field orientation="horizontal">
-        <Checkbox
-          id="product-featured"
-          checked={featured}
-          onCheckedChange={(value) => onFeatured(Boolean(value))}
-        />
-        <FieldLabel
-          htmlFor="product-featured"
-          className="text-body leading-5 font-normal text-foreground"
-        >
-          {copy.featured}
-        </FieldLabel>
-      </Field>
+      {tracked ? (
+        <Field orientation="horizontal" className="items-start">
+          <Checkbox
+            id="product-keep-selling"
+            checked={keepSelling}
+            onCheckedChange={(value) => onKeepSelling(Boolean(value))}
+          />
+          <div className="flex flex-col gap-0.5">
+            <FieldLabel
+              htmlFor="product-keep-selling"
+              className="text-body leading-5 font-normal text-foreground"
+            >
+              {copy.keepSelling}
+            </FieldLabel>
+            {keepSelling ? <FieldDescription>{copy.keepSellingHelp}</FieldDescription> : null}
+          </div>
+        </Field>
+      ) : null}
+
+      <SkuBarcodeFields
+        sku={variant.sku}
+        barcode={variant.barcode}
+        canGenerate={Boolean(skuStem.trim())}
+        onGenerate={handleGenerateSku}
+        onVariant={onVariant}
+      />
     </div>
   )
 }

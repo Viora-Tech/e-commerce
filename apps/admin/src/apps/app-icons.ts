@@ -4,9 +4,11 @@
  * every app's admin pages.
  */
 import {
+  BadgePercent,
   BarChart3,
   Bell,
   Blocks,
+  CalendarIcon,
   CreditCard,
   Download,
   FileBarChart,
@@ -19,6 +21,8 @@ import {
   Puzzle,
   Search,
   Settings,
+  ShoppingCart,
+  SocialMedia,
   StarIcon,
   Store,
   Truck,
@@ -29,9 +33,11 @@ import {
 
 /** Icon names a manifest may use, mapped to the admin icon set. */
 const ICONS: Record<string, LucideIcon> = {
+  BadgePercent,
   BarChart3,
   Bell,
   Blocks,
+  Calendar: CalendarIcon,
   CreditCard,
   Download,
   FileBarChart,
@@ -43,6 +49,8 @@ const ICONS: Record<string, LucideIcon> = {
   Puzzle,
   Search,
   Settings,
+  Share: SocialMedia,
+  ShoppingCart,
   Star: StarIcon,
   Store,
   Truck,

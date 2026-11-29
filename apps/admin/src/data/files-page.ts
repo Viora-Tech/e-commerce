@@ -1,0 +1,125 @@
+/**
+ * Copy for Content › Files laid out like Shopify's Files page (30 Nov 2026): the header's
+ * buttons, the folder tree, the table's columns, sort and filters, the row icons, the bulk bar,
+ * the page-wide drop zone and the file page's Information card. Older strings stay in
+ * `data/media.ts`.
+ */
+export const filesPageContent = {
+  header: {
+    more: 'More actions',
+    uploadFromUrl: 'Upload from URL',
+    storage: 'Storage',
+    newFolder: 'New folder',
+    upload: 'Upload files',
+  },
+  tree: {
+    label: 'Folders',
+    root: 'Files',
+    expand: 'Show folders',
+    collapse: 'Hide folders',
+    menu: (name: string) => `${name} folder options`,
+  },
+  resource: { singular: 'file', plural: 'files' },
+  views: {
+    label: 'View',
+    layout: 'Layout',
+    list: 'List',
+    grid: 'Grid',
+  },
+  columns: {
+    name: 'File name',
+    alt: 'Alt text',
+    date: 'Date added',
+    size: 'Size',
+    references: 'References',
+    type: 'Type',
+  },
+  sort: {
+    newest: 'Newest first',
+    oldest: 'Oldest first',
+    az: 'A-Z',
+    za: 'Z-A',
+    largest: 'Largest first',
+    smallest: 'Smallest first',
+  },
+  filters: {
+    size: {
+      label: 'File size',
+      any: 'Any size',
+      small: 'Under 200 KB',
+      medium: '200 KB to 2 MB',
+      large: 'Over 2 MB',
+    },
+    used: { label: 'Used in', any: 'Anywhere', used: 'Used somewhere', unused: 'Not used' },
+    alt: { label: 'Alt text', any: 'Any', with: 'Has alt text', without: 'Missing alt text' },
+    noResults: 'No files match these filters',
+    noResultsBody: 'Try changing the filters or the search.',
+  },
+  references: {
+    count: (n: number) => (n === 1 ? '1 place' : `${n} places`),
+    open: (n: number) => `Show the ${n === 1 ? 'place' : 'places'} using this file`,
+    loading: 'Loading…',
+    failed: 'Could not load where this file is used',
+  },
+  row: {
+    replace: 'Replace',
+    copyLink: 'Copy link',
+    copied: 'Link copied',
+    copyFailed: 'Could not copy the link',
+    optimising: 'Optimising',
+  },
+  replace: {
+    title: 'Replace file',
+    body: 'The image at this link takes the place of this file everywhere it is used. The file keeps its link and name.',
+    label: 'Image link',
+    placeholder: 'https://example.com/photo.jpg',
+    submit: 'Replace',
+    done: 'File replaced. Optimised copies are being made again.',
+    failed: 'Could not replace the file',
+    cancel: 'Cancel',
+    imagesOnly: 'Only images can be replaced from a link',
+  },
+  urlUpload: {
+    title: 'Upload from URL',
+    body: 'Paste the link of an image or MP4 video. It is copied into your files.',
+    label: 'File link',
+    placeholder: 'https://example.com/photo.jpg',
+    submit: 'Upload',
+    failed: 'Could not upload from that link. The site may block downloads.',
+    cancel: 'Cancel',
+  },
+  bulk: {
+    moveTo: 'Move to',
+    delete: 'Delete',
+    deleteTitle: (n: number) => (n === 1 ? 'Delete 1 file?' : `Delete ${n} files?`),
+    deleteBody: (used: number) =>
+      used > 0
+        ? `${used} of them ${used === 1 ? 'is' : 'are'} in use. Those places lose the file immediately. This cannot be undone.`
+        : 'The files are removed from storage. This cannot be undone.',
+    deleted: (n: number) => (n === 1 ? '1 file deleted' : `${n} files deleted`),
+    partlyDeleted: (done: number, total: number) => `${done} of ${total} files deleted`,
+    moveName: (n: number) => (n === 1 ? '1 file' : `${n} files`),
+    cancel: 'Cancel',
+  },
+  drop: {
+    title: 'Drop files to upload',
+    hint: 'Images up to 10 MB and MP4 videos up to 100 MB',
+  },
+  detail: {
+    back: 'Files',
+    information: 'Information',
+    name: 'Name',
+    nameHint: 'Only shown in Files. The link never changes.',
+    saveName: 'Save name',
+    nameSaved: 'Name saved',
+    nameFailed: 'Could not save the name',
+    details: 'Details',
+    added: (when: string) => `Added ${when}`,
+    usedIn: 'Used in',
+    tools: 'Tools',
+    editImage: 'Crop and adjust',
+    makePoster: 'Make poster from video',
+    links: 'Links',
+    previewArea: 'File preview',
+  },
+} as const

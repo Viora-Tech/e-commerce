@@ -36,7 +36,15 @@ type SelectionBarProps = {
   /** The list's bulk actions: its main ones as buttons, the rest in a More menu. */
   actions?: ReactNode
   onClear: () => void
+  /** Shorter buttons with smaller text (`COMPACT_BAR_BUTTON`). */
+  compact?: boolean | undefined
 }
+
+/**
+ * A compact bulk bar's button (Orders, owner 29 Nov 2026): 1.75rem tall, 0.8125rem text and
+ * 0.875rem icons. The list's own bar buttons take it too.
+ */
+export const COMPACT_BAR_BUTTON = 'h-7 gap-1.5 px-2.5 text-caption [&_svg]:size-3.5!'
 
 /**
  * Shopify-style bulk bar: while rows are ticked it takes the table's header row. The page
@@ -57,6 +65,7 @@ export default function SelectionBar({
   onShowSelectedChange,
   actions,
   onClear,
+  compact = false,
 }: SelectionBarProps) {
   // Hooks
   const tableCopy = useCopy(tableContent)
@@ -83,7 +92,7 @@ export default function SelectionBar({
         <DropdownMenuTrigger
           render={<Button variant="ghost" size="sm" />}
           aria-label={tableCopy.selectionMenu}
-          className="-ml-2 shrink-0 tabular-nums"
+          className={cn('-ml-2 shrink-0 tabular-nums', compact && COMPACT_BAR_BUTTON)}
         >
           {selectingAll ? <Spinner className="size-3.5" /> : null}
           {everything && total > 1
@@ -119,7 +128,11 @@ export default function SelectionBar({
         size="sm"
         aria-pressed={showSelected}
         onClick={() => onShowSelectedChange(!showSelected)}
-        className={cn('shrink-0 max-sm:hidden', showSelected && 'bg-muted')}
+        className={cn(
+          'shrink-0 max-sm:hidden',
+          showSelected && 'bg-muted',
+          compact && COMPACT_BAR_BUTTON,
+        )}
       >
         {showLabel}
       </Button>

@@ -82,11 +82,13 @@ export const channelListing = pgTable(
  * Accounts on outside platforms that call us back without naming a store: Meta (the Facebook
  * user who connected, for the deauthorize and data deletion callbacks), WhatsApp (the business
  * account a store connected through Embedded Signup, for its webhooks) and Shopify (the shop
- * the Koomerce migration app is installed on, for `app/uninstalled` and the privacy webhooks).
+ * the Koomerce migration app is installed on, for `app/uninstalled` and the privacy webhooks)
+ * and Social posting (`meta_social`: the Facebook user who connected Pages and Instagram there,
+ * kept apart from Sales channels' `meta` row so neither connection overwrites the other).
  * `stores_for_platform_account()` finds the stores behind an id; `status` and `detail` hold
  * what the platform last told us (a restricted WhatsApp account, a phone number's quality).
  */
-const PLATFORM_ACCOUNT_KINDS = ['meta', 'whatsapp', 'shopify'] as const
+const PLATFORM_ACCOUNT_KINDS = ['meta', 'whatsapp', 'shopify', 'meta_social'] as const
 export type PlatformAccountKind = (typeof PLATFORM_ACCOUNT_KINDS)[number]
 
 export const platformAccount = pgTable(
@@ -110,6 +112,9 @@ export const platformAccount = pgTable(
   (t) => [
     uniqueIndex('platform_account_store').on(t.storeId, t.platform),
     index('platform_account_external').on(t.platform, t.externalId),
-    check('platform_account_platform_check', sql`${t.platform} in ('meta','whatsapp','shopify')`),
+    check(
+      'platform_account_platform_check',
+      sql`${t.platform} in ('meta','whatsapp','shopify','meta_social')`,
+    ),
   ],
 )

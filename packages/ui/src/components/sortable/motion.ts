@@ -13,6 +13,12 @@ export const DRAG_ACTIVATION_PX = 4
 export const TOUCH_DELAY_MS = 200
 export const TOUCH_TOLERANCE_PX = 6
 
+/**
+ * The menu tree's own timing, copied from Shopify's menu editor (dnd-kit's sortable tree):
+ * rows glide aside in 250ms with the plain CSS ease.
+ */
+export const TREE_SORT_TRANSITION = { duration: 250, easing: 'ease' }
+
 /** The useSortable transition: null when motion is reduced. */
 export function sortTransition(reduced: boolean) {
   return reduced ? null : { duration: SORT_DURATION_MS, easing: SORT_EASING }

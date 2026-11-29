@@ -1,4 +1,8 @@
+import { APP_LOGOS } from '@commerce/core/app-logos'
+import { appIcon } from '@/apps/app-icons'
+import { appTileTone } from '@/apps/app-tile'
 import AppLogo from '@/components/apps/app-logo'
+import IconBadge from '@/components/layout/icon-badge'
 import RelativeTime from '@/components/layout/relative-time'
 import StatusChip from '@/components/layout/status-chip'
 import type { ResourceColumnSpec } from '@/components/table/resource-table'
@@ -48,7 +52,11 @@ export function installedColumns(
       className: 'w-[17rem]',
       render: (a) => (
         <div className="flex min-w-0 items-center gap-3">
-          <AppLogo id={a.id} icon={a.admin.icon} size={44} className="size-9 rounded-lg" />
+          {APP_LOGOS[a.id] ? (
+            <AppLogo id={a.id} icon={a.admin.icon} size={44} className="size-9 rounded-lg" />
+          ) : (
+            <IconBadge icon={appIcon(a.admin.icon)} tone={appTileTone(a.id, a.category)} />
+          )}
           <div className={TWO_LINES}>
             <span className="flex min-w-0 items-center gap-1.5">
               <span className={MAIN}>{a.name}</span>

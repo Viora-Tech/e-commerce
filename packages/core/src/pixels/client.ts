@@ -21,6 +21,7 @@ export const PIXEL_EVENTS = [
   'InitiateCheckout',
   'AddPaymentInfo',
   'Purchase',
+  'Search',
 ] as const satisfies readonly PixelEventName[]
 
 export const PURCHASE_TRIGGERS = [
@@ -154,6 +155,57 @@ export function isValidFbc(value: string | null | undefined): value is string {
 /** The click id inside an `_fbc`, so a new click with the same id keeps the old cookie. */
 export function fbclidOf(fbc: string): string {
   return fbc.split('.').slice(3).join('.')
+}
+
+/** When an `_fbc` was made (ms), or null when it is not one. */
+export function fbcCreatedAt(fbc: string | null | undefined): number | null {
+  return isValidFbc(fbc) ? Number(fbc.split('.')[2]) : null
+}
+
+// Ad clicks kept before consent. A shopper from an ad may answer the banner pages later, when
+// the `fbclid` has left the URL. The browser keeps the click id, when it was first seen and the
+// landing page (campaign tags only, `pixelPageUrl`) in its own storage for 7 days; nothing goes
+// to Meta or to us until a yes, and a no clears it (`apps/storefront/src/lib/pixels/ad-click.ts`).
+
+/** localStorage key of the kept ad click. */
+export const AD_CLICK_KEY = 'wc_ad_click'
+/** How long a kept click waits for consent: Meta's own 7-day click window. */
+export const AD_CLICK_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000
+
+export type AdClick = { fbclid: string; at: number; landingUrl: string | null }
+
+/** The ad click in a landing URL, first seen now; null without a plausible `fbclid`. */
+export function adClickFrom(href: string, now: Date): AdClick | null {
+  let clicked: string | null = null
+  try {
+    clicked = new URL(href).searchParams.get('fbclid')
+  } catch {
+    return null
+  }
+  const id = clicked?.trim() ?? ''
+  if (!FBCLID.test(id)) return null
+  return { fbclid: id, at: now.getTime(), landingUrl: pixelPageUrl(href) }
+}
+
+/** A kept click read back: null when malformed, from the future or older than 7 days. */
+export function parseAdClick(raw: string | null | undefined, now: Date): AdClick | null {
+  if (!raw || raw.length > 3000) return null
+  try {
+    const v = JSON.parse(raw) as Partial<AdClick>
+    if (typeof v.fbclid !== 'string' || !FBCLID.test(v.fbclid)) return null
+    if (typeof v.at !== 'number' || !Number.isInteger(v.at)) return null
+    const age = now.getTime() - v.at
+    if (age < -60_000 || age > AD_CLICK_MAX_AGE_MS) return null
+    const landingUrl = typeof v.landingUrl === 'string' ? pixelPageUrl(v.landingUrl) : null
+    return { fbclid: v.fbclid, at: v.at, landingUrl }
+  } catch {
+    return null
+  }
+}
+
+/** The `_fbc` Meta expects for a kept click: its first-seen time, not the moment of consent. */
+export function fbcOfAdClick(click: AdClick): string {
+  return `fb.1.${click.at}.${click.fbclid}`
 }
 
 // Purchase trigger.

@@ -1,7 +1,7 @@
 'use client'
 
 import type { ConsentChannel } from '@commerce/core/privacy'
-import { Download, Plus, Save, Users } from '@commerce/ui/icons'
+import { Building2, Download, Plus, Save, Users } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -247,6 +247,14 @@ function CustomersContent({ initial }: { initial: CustomersInitial }) {
           >
             <Users strokeWidth={1.6} />
             {copy.segmentsLink}
+          </Button>
+          <Button
+            variant="outline"
+            render={<Link href={routes.customers.companies()} />}
+            nativeButton={false}
+          >
+            <Building2 strokeWidth={1.6} />
+            {copy.companiesLink}
           </Button>
           <Button onClick={() => setQ({ new: true })}>
             <Plus strokeWidth={1.6} aria-hidden="true" />

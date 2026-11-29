@@ -13,7 +13,7 @@ import type { QuoteParcel } from './checkout'
 import type { DeliveryConfig } from './config'
 import { shareValue } from './parcels'
 import type { ProviderAnswer } from './routes'
-import { ruleGroups } from './rule-split'
+import { lineKey, ruleGroups } from './rule-split'
 import { cartParcelFor } from './service'
 
 /** A parcel key made by a rule split (`loc:open:2`) rather than by where it leaves from. */
@@ -44,7 +44,9 @@ export function ruleSplitter(
     const productOf = new Map(owners.map((v) => [v.id, v.productId]))
     const unit = new Map(prices.map((p) => [p.variantId, p.unitPricePaise]))
     const groupOf = (variantId: string) => {
-      const at = groups.findIndex((g) => g.includes(productOf.get(variantId) ?? ''))
+      const at = groups.findIndex(
+        (g) => g.includes(variantId) || g.includes(productOf.get(variantId) ?? ''),
+      )
       // A line no group names (no product facts) rides with the first parcel.
       return at < 0 ? 0 : at
     }
@@ -73,7 +75,7 @@ export function ruleSplitter(
           cart: {
             valuePaise,
             weightGrams: box.billedGrams,
-            items: parcel.cart.items.filter((it) => p.products.includes(it.productId)),
+            items: parcel.cart.items.filter((it) => p.products.includes(lineKey(it))),
           },
         }
       }),

@@ -139,7 +139,10 @@ export const NAV_GROUPS: NavGroup[] = [
         label: 'Customers',
         icon: Users,
         permission: permissions.CUSTOMERS_READ,
-        children: [{ href: routes.customers.segments(), label: 'Segments' }],
+        children: [
+          { href: routes.customers.segments(), label: 'Segments' },
+          { href: routes.customers.companies(), label: 'Companies' },
+        ],
       },
       {
         href: routes.content.home(),

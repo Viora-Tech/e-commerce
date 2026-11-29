@@ -1,13 +1,14 @@
 'use client'
 
 import { ADMIN_APPS } from '@/apps/registry'
+import ConversionCard from './conversion-card'
 import CourierOrdersCard from './courier-orders-card'
 import CustomerCard from './customer-card'
 import DeliveryRouteCard from './delivery-route-card'
 import type { OrderDetail } from './order-detail-types'
 import OrderNotesCard from './order-notes-card'
 import ProfitCard from './profit-card'
-import SaleSourceCard from './sale-source-card'
+import ShippingAddressCard from './shipping-address-card'
 import TagsCard from './tags-card'
 
 type OrderSideColumnProps = {
@@ -32,9 +33,13 @@ function appCard(id: string, orderId: string) {
   return Card ? <Card key={id} orderId={orderId} /> : null
 }
 
+/** The COD & RTO app: its risk level shows as the Conversion card's Fraud risk. */
+const COD_RTO_APP = 'cod-rto'
+
 /**
- * The order page's side column, in Shopify's order: customer, notes, where it came from, then
- * invoices, couriers, route, profit, apps, tags.
+ * The order page's side column, separate cards as before (owner, 29 Nov 2026): notes, customer,
+ * shipping address, conversion, delivery option, profit, invoices, couriers, apps, tags (Figma
+ * "Order page · Right column review").
  */
 export default function OrderSideColumn({
   order,
@@ -47,20 +52,14 @@ export default function OrderSideColumn({
   // Render logic
   return (
     <>
+      <OrderNotesCard orderId={order.id} note={order.customerNote} onChanged={onChanged} />
       <CustomerCard order={order} />
-      <OrderNotesCard note={order.customerNote} />
-      <SaleSourceCard attribution={order.attribution} />
-      {/* Invoices sit high in the column, where staff look for them (issue 920). */}
-      {appCards.includes(INVOICES_APP) ? (
-        <div id={INVOICES_ANCHOR} className="scroll-mt-6">
-          {appCard(INVOICES_APP, order.id)}
-        </div>
-      ) : null}
-      <CourierOrdersCard
+      <ShippingAddressCard order={order} />
+      <ConversionCard
         orderId={order.id}
-        rows={order.courierOrders}
-        canRetry={canRetry}
-        onChanged={onChanged}
+        attribution={order.attribution}
+        codRto={appCards.includes(COD_RTO_APP)}
+        hasVisitor={Boolean(order.visitorId)}
       />
       <DeliveryRouteCard order={order} showMargin={showMargin} />
       {readOnly ? null : (
@@ -76,6 +75,18 @@ export default function OrderSideColumn({
           }
         />
       )}
+      {/* Invoices sit under Profit, where staff look for them (issue 920). */}
+      {appCards.includes(INVOICES_APP) ? (
+        <div id={INVOICES_ANCHOR} className="scroll-mt-6">
+          {appCard(INVOICES_APP, order.id)}
+        </div>
+      ) : null}
+      <CourierOrdersCard
+        orderId={order.id}
+        rows={order.courierOrders}
+        canRetry={canRetry}
+        onChanged={onChanged}
+      />
       {appCards.filter((id) => id !== INVOICES_APP).map((id) => appCard(id, order.id))}
       <TagsCard orderId={order.id} tags={order.tags} onChanged={onChanged} />
     </>

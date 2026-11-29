@@ -105,6 +105,54 @@ describe('pixel events in the browser', () => {
     expect(Object.keys(JSON.parse(beacons[0] as string)).sort()).toEqual(['eventId', 'name', 'url'])
   })
 
+  it('sends Search with the words searched for, to the pixel and the collector', async () => {
+    const search: BrowserPixel = { id: '6666666666', events: ['Search'], browserPurchase: true }
+    const id = '0199a000-0000-7000-8000-000000000002'
+    sendPixelEvent([search], { name: 'Search', eventId: id, searchString: ' gaming mouse ' })
+    expect(fbq).toHaveBeenCalledWith(
+      'trackSingle',
+      '6666666666',
+      'Search',
+      { search_string: 'gaming mouse' },
+      { eventID: id },
+    )
+    await new Promise((r) => setTimeout(r, 0))
+    expect(JSON.parse(beacons[0] as string)).toMatchObject({
+      name: 'Search',
+      searchString: ' gaming mouse ',
+    })
+  })
+
+  it('sends Purchase once per order from this browser, with the kept ad landing page', async () => {
+    const store = new Map<string, string>()
+    const localStorage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => store.set(k, v),
+      removeItem: (k: string) => store.delete(k),
+    }
+    store.set(
+      'wc_ad_click',
+      JSON.stringify({
+        fbclid: 'IwAR1',
+        at: Date.now() - 60_000,
+        landingUrl: 'https://w.in/collections/sale?utm_source=facebook&fbclid=IwAR1',
+      }),
+    )
+    vi.stubGlobal('window', {
+      fbq,
+      localStorage,
+      location: { href: 'https://w.in/checkout/thank-you/1', pathname: '/checkout/thank-you/1' },
+    })
+    sendPixelEvent([placed], { name: 'Purchase', eventId: 'ord_once' })
+    sendPixelEvent([placed], { name: 'Purchase', eventId: 'ord_once' })
+    expect(fbq).toHaveBeenCalledTimes(1)
+    await new Promise((r) => setTimeout(r, 0))
+    expect(beacons).toHaveLength(1)
+    expect(JSON.parse(beacons[0] as string)).toMatchObject({
+      landingUrl: 'https://w.in/collections/sale?utm_source=facebook&fbclid=IwAR1',
+    })
+  })
+
   it('sends nothing from sign-in pages', () => {
     vi.stubGlobal('window', {
       fbq,

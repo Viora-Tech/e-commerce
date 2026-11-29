@@ -13,6 +13,7 @@ import { ordersContent } from '@/data/orders'
 import { useCopy } from '@/hooks/use-copy'
 import type { api } from '@/lib/api-client'
 import type { Formatters } from '@/lib/format'
+import { courierName } from '@/lib/order-list-filters'
 import { shownPaymentStatus } from '@/lib/order-next-move'
 import { phoneForDisplay } from '@/lib/phone-display'
 import { routes } from '@/lib/routes'
@@ -31,7 +32,8 @@ function webUrl(url: string | null): string | null {
 }
 
 /* Figma "Table / Cell · Avatar": a 24px muted initials disc, the customer's name 14/20 medium
-   and their email 12/16 muted beneath (owner: a Customer column of its own). */
+   and their email 12/16 muted beneath (owner: a Customer column of its own; owner 29 Nov 2026:
+   keep these taller two-line rows, no compact rows). */
 function CustomerCell({ item }: { item: Item }) {
   // Hooks
   const copy = useCopy(ordersContent)
@@ -53,6 +55,14 @@ function CustomerCell({ item }: { item: Item }) {
       </span>
     </span>
   )
+}
+
+/* The Delivery column's method: the booked courier, else local delivery or pickup, else the
+   checkout's shipping rate, else "Shipping" (Shopify's Delivery method). */
+function deliveryMethod(o: Item, copy: typeof ordersContent): string {
+  if (o.deliveryProvider) return courierName(o.deliveryProvider)
+  if (o.localDelivery) return copy.deliveryMethod[o.localDelivery]
+  return o.shippingRateName ?? copy.deliveryMethod.shipping
 }
 
 /* Figma "Table / Cell · Thumb": a 32px radius-6 muted thumb on a border, the first line title
@@ -263,32 +273,28 @@ export function orderColumns(
     {
       id: 'delivery',
       title: copy.columns.delivery,
-      sortValue: (o) => o.deliveryStatus ?? '',
+      sortValue: (o) => deliveryMethod(o, copy).toLowerCase(),
       minWidth: 7,
-      render: (o) =>
-        o.deliveryStatus ? (
-          webUrl(o.trackingUrl) ? (
-            // The courier's tracking page, in a new tab (#1008); middle-click works too.
-            <a
-              href={webUrl(o.trackingUrl) ?? undefined}
-              target="_blank"
-              rel="noopener noreferrer"
-              title={copy.trackDelivery}
-              aria-label={copy.trackDelivery}
-              onClick={stopRowClick}
-              className="inline-flex rounded-full hover:opacity-80"
-            >
-              <StatusLabel kind="shipment" value={o.deliveryStatus} variant="soft" />
-            </a>
-          ) : (
-            <StatusLabel kind="shipment" value={o.deliveryStatus} variant="soft" />
-          )
+      // The method, not the status (that is the Status column's): Delhivery, Pickup, Standard.
+      render: (o) => {
+        const method = deliveryMethod(o, copy)
+        const tracking = webUrl(o.trackingUrl)
+        return tracking ? (
+          // The courier's tracking page, in a new tab (#1008); middle-click works too.
+          <a
+            href={tracking}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={copy.trackDelivery}
+            onClick={stopRowClick}
+            className="block truncate text-caption text-foreground underline-offset-2 hover:underline"
+          >
+            {method}
+          </a>
         ) : (
-          // Fulfilled by hand (no courier booking) is not "not shipped": it went, untracked.
-          <span className="text-muted-foreground">
-            {o.fulfillmentStatus === 'unfulfilled' ? copy.noDelivery : copy.noTracking}
-          </span>
-        ),
+          <span className="block truncate text-caption text-foreground">{method}</span>
+        )
+      },
     },
     {
       id: 'phone',

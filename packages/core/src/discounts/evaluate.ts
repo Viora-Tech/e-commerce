@@ -12,6 +12,7 @@ import type {
 import { roundToWholeUnit } from '@commerce/money'
 import { bxgyAmount } from './bxgy'
 import { comboAmount } from './combo'
+import { giftOutcome } from './gift'
 
 /** The subset of a `discount` row the evaluator needs; the DB row satisfies it directly. */
 export type DiscountRule = {
@@ -36,6 +37,11 @@ export type DiscountRule = {
   type?: DiscountType | undefined
   /** Minimum items in the cart (eligible items for a products discount). */
   minQuantity?: number | null | undefined
+  /**
+   * Stops applying once the goal reaches this, on the same measure as the minimum (items with
+   * `minQuantity`, else paise). Set only by the Cart drawer's "highest tier only" rewards.
+   */
+  goalBelow?: number | null | undefined
   bxgy?: DiscountBxgy | null | undefined
   /** Combo deal: Combo 1..N, each a set of items with its own discount. */
   combos?: DiscountCombo[] | null | undefined
@@ -103,6 +109,8 @@ export type DiscountRejection =
   | 'not_first_order'
   | 'region'
   | 'no_eligible_items'
+  /** The goal passed the discount's upper bound: a higher reward tier takes over. */
+  | 'next_tier'
 
 export type DiscountOutcome =
   | {
@@ -158,7 +166,7 @@ export function discountClass(
   d: Pick<DiscountRule, 'type' | 'method' | 'appliesTo'>,
 ): DiscountClass {
   const t = discountType(d)
-  return t === 'bxgy' || t === 'combo' ? 'products' : t
+  return t === 'bxgy' || t === 'combo' || t === 'gift' ? 'products' : t
 }
 
 /** Whether the shopper may use it; unknown shoppers (no email yet) are let through for now. */
@@ -239,6 +247,24 @@ export function evaluateDiscount(
 
   const type = discountType(d)
   const total = subtotalPaise(cart.lines)
+
+  if (d.goalBelow != null) {
+    const m = goalMeasure(cart, d)
+    if ((d.minQuantity != null ? m.items : m.amountPaise) >= d.goalBelow) return reject('next_tier')
+  }
+
+  // A gift's goal is measured without the gift unit it gives (`goalMeasure`).
+  if (type === 'gift') {
+    const gift = giftOutcome(cart.lines, d)
+    if (d.minSubtotalPaise !== null && gift.basePaise < d.minSubtotalPaise) {
+      return reject('min_subtotal')
+    }
+    if (d.minQuantity != null && gift.items < d.minQuantity) return reject('min_quantity')
+    const amountPaise = Math.min(gift.amountPaise, total)
+    if (amountPaise <= 0) return reject('no_eligible_items')
+    return { ok: true, discount: d, amountPaise, freeShipping: false, label: d.title }
+  }
+
   if (d.minSubtotalPaise !== null && total < d.minSubtotalPaise) return reject('min_subtotal')
 
   if (type === 'bxgy') {
@@ -290,6 +316,28 @@ export function evaluateDiscount(
   return { ok: true, discount: d, amountPaise, freeShipping: false, label: d.title }
 }
 
+/**
+ * What a discount's goal (minimum amount or minimum quantity) is measured on for this cart, as
+ * `evaluateDiscount` measures it: the whole cart's subtotal, the eligible items for a quantity,
+ * and for a gift the cart without the unit it gives. The Cart drawer's rewards bar reads it, so
+ * "₹X to go" is exactly what checkout will ask for.
+ */
+export function goalMeasure(
+  cart: DiscountCart,
+  d: Pick<DiscountRule, 'type' | 'method' | 'value' | 'appliesTo' | 'appliesToIds'>,
+): { amountPaise: number; items: number } {
+  const type = discountType(d)
+  if (type === 'gift') {
+    const g = giftOutcome(cart.lines, d)
+    return { amountPaise: g.basePaise, items: g.items }
+  }
+  const counted =
+    type === 'bxgy' || type === 'combo'
+      ? cart.lines
+      : linesIn(cart.lines, d.appliesTo, d.appliesToIds)
+  return { amountPaise: subtotalPaise(cart.lines), items: itemCount(counted) }
+}
+
 /** Totals after a discount and before the payment-method adjustment. */
 export function applyDiscount(
   subtotal: number,
@@ -331,6 +379,11 @@ export function describeDiscountValue(
     return n === 1 ? '1 combo' : `${n} combos`
   }
   if (d.method === 'free_shipping') return 'Free shipping'
+  if (d.type === 'gift') {
+    return d.method === 'percent' && d.value === 10_000
+      ? 'Free gift'
+      : `Gift ${(d.method === 'percent' ? percentText : rupeeText)(d.value)} off`
+  }
   if (d.type === 'bxgy') {
     const off =
       d.method === 'percent' && d.value === 10_000

@@ -23,7 +23,7 @@ import { setProductMedia } from '../media/service'
 import { onHandleChange } from '../redirects/handle-change'
 import { noteIndexNowRemoved } from '../seo/indexnow-service'
 import { mediaInStore, variantMediaIds, withKnownMedia } from '../store-scope'
-import { noteProductEvent, noteProductsChanged } from './changes'
+import { goesLive, noteProductEvent, noteProductsChanged, noteProductsPublished } from './changes'
 import { preorderErrors, productRow, variantRow } from './product-rows'
 import type { InventoryReason, ProductWrite } from './schemas'
 import { slugify } from './slug'
@@ -101,6 +101,9 @@ export async function createProduct(
   if (write.mediaIds) await setProductMedia(tx, storeId, id, write.mediaIds)
   await noteProductsChanged(tx, [id], storeId)
   if (!opts.imported) await noteProductEvent(tx, storeId, 'product.created', [id])
+  if (!opts.imported && goesLive(null, write.status ?? 'draft')) {
+    await noteProductsPublished(tx, storeId, [id])
+  }
   return id
 }
 
@@ -115,7 +118,7 @@ export async function updateProduct(
   if (errors.length) throw new InvalidProduct(errors)
   write = await withKnownCampaign(tx, write)
   const [existing] = await tx
-    .select({ id: product.id, handle: product.handle })
+    .select({ id: product.id, handle: product.handle, status: product.status })
     .from(product)
     .where(eq(product.id, id))
   if (!existing) throw new CommerceError('NOT_FOUND', `Product ${id} not found`, { storeId })
@@ -139,6 +142,9 @@ export async function updateProduct(
   if (write.mediaIds) await setProductMedia(tx, storeId, id, write.mediaIds)
   await noteProductsChanged(tx, [id], storeId)
   if (!opts.imported) await noteProductEvent(tx, storeId, 'product.updated', [id])
+  if (!opts.imported && goesLive(existing.status, write.status ?? 'draft')) {
+    await noteProductsPublished(tx, storeId, [id])
+  }
   return id
 }
 

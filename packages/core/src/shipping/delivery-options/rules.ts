@@ -1,17 +1,22 @@
 /** SOURCE OF TRUTH: product and collection route rules for a cart — WHAT: which rules a cart's
- * items match for one delivery option (for each product, only its most specific rules: product
- * > collection / tag / type > every product), and the route pool they leave (intersect the
+ * items match for one delivery option (for each line, only its most specific rules: picked
+ * variants > product > collection / tag / type > every product), and the route pool they leave (intersect the
  * winners; when nothing is common, the most specific, highest-placed rule wins), plus the
  * default route a rule may force / WHY: "Glasspads ship with Delhivery only" must decide the
  * allowed routes before any option picks one, and a rule for one product must beat a rule for
  * every product rather than be cut down by it (#1782). Pure.
  */
-import { RULE_SPECIFICITY, type RouteRule, type RouteSelector } from './config'
+import { type RouteRule, type RouteSelector, ruleSpecificity } from './config'
 import { type Route, selectorMatches } from './routes'
 
-/** What a rule can match on, for one cart line's product. */
+/** What a rule can match on, for one cart line's variant and its product. */
 export type CartItemFacts = {
   productId: string
+  /**
+   * The cart line's variant. Omitted (facts read per product): a rule that picked only some
+   * of this product's variants does not match, so the line falls to the next rule.
+   */
+  variantId?: string | null | undefined
   collectionIds: readonly string[]
   tags: readonly string[]
   productType: string | null
@@ -26,8 +31,11 @@ export function ruleMatchesItem(rule: RouteRule, item: CartItemFacts): boolean {
   switch (rule.target.kind) {
     case 'all':
       return true
-    case 'products':
-      return values.includes(item.productId)
+    case 'products': {
+      if (!values.includes(item.productId)) return false
+      const picked = rule.target.variants?.[item.productId]
+      return !picked || (item.variantId != null && picked.includes(item.variantId))
+    }
     case 'collections':
       return item.collectionIds.some((c) => values.includes(c))
     case 'tags': {
@@ -39,7 +47,7 @@ export function ruleMatchesItem(rule: RouteRule, item: CartItemFacts): boolean {
   }
 }
 
-const specificity = (r: RouteRule) => RULE_SPECIFICITY[r.target.kind] ?? 0
+const specificity = (r: RouteRule) => ruleSpecificity(r)
 
 /** Most specific first, then highest placed. */
 const byRank = (a: RouteRule, b: RouteRule) =>
@@ -70,10 +78,10 @@ export function matchRules(
   const winning = new Set<RouteRule>()
   for (const item of items) {
     const hits = live.filter((r) => ruleMatchesItem(r, item))
-    const best = Math.max(0, ...hits.map(specificity))
+    const best = Math.max(0, ...hits.map((r) => ruleSpecificity(r, item.productId)))
     for (const r of hits) {
       matched.add(r)
-      if (specificity(r) === best) winning.add(r)
+      if (ruleSpecificity(r, item.productId) === best) winning.add(r)
     }
   }
   return {

@@ -1,5 +1,6 @@
 import {
   type AppsSettings,
+  CART_UPSELL_APP_ID,
   installApp,
   LOYALTY_APP_ID,
   lockStoreApps,
@@ -12,6 +13,7 @@ import {
   removeAppInstall,
   seedLoyaltyOnInstall,
   uninstallApp,
+  unpublishCartDrawer,
 } from '@commerce/core'
 import { pauseWorkflowsForRemovedApp } from '@commerce/core/automations/server'
 import { getRegistries, registriesForStore } from '@commerce/core/registries'
@@ -108,6 +110,8 @@ export async function uninstallStoreApp(tx: StoreTx, storeId: string, pluginId: 
     .set({ apps, ...withoutProviders(s, pluginId) })
     .where(eq(store.id, storeId))
   await removeAppInstall(tx, storeId, pluginId)
+  // The Cart drawer's reward and upsell discounts stop with the drawer (`unpublishCartDrawer`).
+  if (pluginId === CART_UPSELL_APP_ID) await unpublishCartDrawer({ storeId, tx })
   // Workflows that use the app's triggers or actions stop, with a note saying why.
   const name = getRegistries().plugins.find((p) => p.id === pluginId)?.name ?? pluginId
   await pauseWorkflowsForRemovedApp(tx, pluginId, name)

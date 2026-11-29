@@ -19,14 +19,16 @@ import Link from 'next/link'
 import IconBadge from '@/components/layout/icon-badge'
 import SectionHead from '@/components/layout/section-head'
 import StatusChip from '@/components/layout/status-chip'
+import type { TileTone } from '@/components/status/tile-tone'
+import { TILE } from '@/components/status/tile-tone'
 import type { ChipTone } from '@/components/status/tone'
 import { homeContent } from '@/data/home'
 import { homeSectionsContent } from '@/data/home-sections'
 import { getCopy } from '@/lib/copy-server'
 import { routes } from '@/lib/routes'
 import EditTodosDialog from './edit-todos-dialog'
-import HomeSlimRow from './home-slim-row'
 import { HOME_SECTION, TODO_GRID, TODO_TILE } from './home-layout'
+import HomeSlimRow from './home-slim-row'
 import { shipWaitDays } from './ship-age'
 import StoreHealthRow from './store-health-row'
 
@@ -49,6 +51,8 @@ type Chip = { label: string; tone: ChipTone }
 type Row = {
   key: string
   icon: IconComponent
+  /** The icon tile's tint: what the to-do is about (`TILE`). */
+  tone: TileTone
   label: string
   help: string
   cta: string
@@ -65,7 +69,14 @@ function queues(
   c: (typeof homeContent)['needsYou']['rows'],
   s: Sections,
   extras: HomeFacts | null,
-): { key: HomeTodo; icon: IconComponent; queue: Queue; copy: RowCopy; chip: Chip | null }[] {
+): {
+  key: HomeTodo
+  icon: IconComponent
+  tone: TileTone
+  queue: Queue
+  copy: RowCopy
+  chip: Chip | null
+}[] {
   const ship = needsYou.ordersToShip
   const waited = shipWaitDays(ship.oldestAt)
   const out = extras?.outOfStock ?? 0
@@ -73,15 +84,31 @@ function queues(
     {
       key: 'ship',
       icon: Truck,
+      tone: TILE.shipping,
       queue: ship,
       copy: c.ordersToShip,
       chip: waited ? { label: s.oldest(waited), tone: 'attention' } : null,
     },
-    { key: 'unpaid', icon: CreditCard, queue: needsYou.unpaid, copy: c.unpaid, chip: null },
-    { key: 'upi', icon: QrCodeIcon, queue: needsYou.upiToVerify, copy: c.upiToVerify, chip: null },
+    {
+      key: 'unpaid',
+      icon: CreditCard,
+      tone: TILE.problem,
+      queue: needsYou.unpaid,
+      copy: c.unpaid,
+      chip: null,
+    },
+    {
+      key: 'upi',
+      icon: QrCodeIcon,
+      tone: TILE.waiting,
+      queue: needsYou.upiToVerify,
+      copy: c.upiToVerify,
+      chip: null,
+    },
     {
       key: 'balance',
       icon: Clock,
+      tone: TILE.waiting,
       queue: needsYou.preorderBalanceDue,
       copy: c.preorderBalanceDue,
       chip: null,
@@ -89,6 +116,7 @@ function queues(
     {
       key: 'preorderShip',
       icon: Package,
+      tone: TILE.shipping,
       queue: needsYou.preorderShipSoon,
       copy: c.preorderShipSoon,
       chip: null,
@@ -96,14 +124,23 @@ function queues(
     {
       key: 'returns',
       icon: RotateCcw,
+      tone: TILE.waiting,
       queue: needsYou.returnsToReview,
       copy: c.returnsToReview,
       chip: null,
     },
-    { key: 'gst', icon: ReceiptIcon, queue: needsYou.gstQueued, copy: c.gstQueued, chip: null },
+    {
+      key: 'gst',
+      icon: ReceiptIcon,
+      tone: TILE.money,
+      queue: needsYou.gstQueued,
+      copy: c.gstQueued,
+      chip: null,
+    },
     {
       key: 'stock',
       icon: WarningIcon,
+      tone: TILE.stock,
       queue: needsYou.lowStock,
       copy: c.lowStock,
       chip: out > 0 ? { label: s.outOfStock(out), tone: 'danger' } : null,
@@ -118,20 +155,22 @@ function buildRows(
   s: Sections,
 ): Row[] {
   const hidden = props.hidden ?? []
-  return queues(props.needsYou, c, s, props.extras).flatMap(({ key, icon, queue, copy, chip }) =>
-    queue && queue.count > 0 && !hidden.includes(key)
-      ? [
-          {
-            key,
-            icon,
-            label: copy.label(queue.count),
-            help: copy.help,
-            cta: copy.cta,
-            href: queue.href,
-            chip,
-          },
-        ]
-      : [],
+  return queues(props.needsYou, c, s, props.extras).flatMap(
+    ({ key, icon, tone, queue, copy, chip }) =>
+      queue && queue.count > 0 && !hidden.includes(key)
+        ? [
+            {
+              key,
+              icon,
+              tone,
+              label: copy.label(queue.count),
+              help: copy.help,
+              cta: copy.cta,
+              href: queue.href,
+              chip,
+            },
+          ]
+        : [],
   )
 }
 
@@ -183,9 +222,7 @@ export default async function NeedsYou(props: NeedsYouProps) {
         <ul className={TODO_GRID}>
           {rows.map((row) => (
             <li key={row.key} className={`${TODO_TILE} card-lift`}>
-              <span className="flex size-10 items-center justify-center rounded-lg bg-muted text-foreground shadow-input [&_svg]:size-5">
-                <row.icon aria-hidden="true" />
-              </span>
+              <IconBadge icon={row.icon} tone={row.tone} />
               <div className="flex min-w-0 flex-col gap-1">
                 <p className="text-card-title text-ink-strong">{row.label}</p>
                 <p className="text-caption font-normal leading-[1.1875rem] text-muted-foreground">

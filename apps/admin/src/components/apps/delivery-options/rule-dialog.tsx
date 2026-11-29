@@ -9,7 +9,6 @@ import { Field, FieldError, FieldGroup, FieldLabel } from '@commerce/ui/shadcn/f
 import { Input } from '@commerce/ui/shadcn/input'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import { itemTabs } from '@/components/discounts/pick-sources'
 import SwitchRow from '@/components/fields/switch-row'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
 import DialogContent from '@/components/layout/dialog-content'
@@ -28,6 +27,7 @@ import { courierRows } from './courier-rows'
 import RuleCourierChips from './rule-courier-chips'
 import { draftOf, type RuleDraft, ruleErrors, ruleInputOf, withValidPreferred } from './rule-draft'
 import RuleMoreFields from './rule-more-fields'
+import { pickedTitles, ruleTabs } from './rule-pick-tabs'
 import { applyPreset, type RulePreset, ruleChips, seededDraft } from './rule-presets'
 import RulePresetsBar from './rule-presets-bar'
 import RulePreviewLine from './rule-preview-line'
@@ -135,7 +135,7 @@ export default function RuleDialog({
   // Render logic
   const d = copy.ruleDialog
   const errors = attempted ? ruleErrors(draft) : null
-  const tabs = itemTabs(discountCopy.value, locale).filter((t) => t.key === draft.kind)
+  const tabs = ruleTabs(discountCopy.value, locale).filter((t) => t.key === draft.kind)
   const chips = ruleChips(catalogue ? courierRows(catalogue.routes) : [], draft.chips)
   const steps = form.steps
 
@@ -254,10 +254,11 @@ export default function RuleDialog({
           open={picking}
           title={d.pickTitle}
           tabs={tabs}
-          selected={{ tab: draft.kind, ids: draft.values }}
+          selected={{ tab: draft.kind, ids: draft.values, variants: draft.variants }}
           onClose={() => setPicking(false)}
           onDone={(r) => {
-            patch({ values: r.ids, titles: r.items.map((i) => i.title) })
+            const variants = draft.kind === 'products' ? r.variants : {}
+            patch({ values: r.ids, variants, titles: pickedTitles(r.items, variants) })
             setPicking(false)
           }}
         />

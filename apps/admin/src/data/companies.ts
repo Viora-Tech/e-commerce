@@ -1,0 +1,146 @@
+/** Copy for Customers › Companies (B2B, 30 Nov 2026): the list, the company page and the customer page's link. */
+export const companiesContent = {
+  title: 'Companies',
+  back: 'Customers',
+  summary: (n: number) => (n === 0 ? 'No companies yet' : n === 1 ? '1 company' : `${n} companies`),
+  add: 'Add company',
+  search: 'Search by name or GSTIN',
+  resource: { singular: 'company', plural: 'companies' },
+  columns: {
+    name: 'Company',
+    gstin: 'GSTIN',
+    contacts: 'Contacts',
+    orders: 'Orders',
+    spent: 'Amount spent',
+  },
+  noGstin: 'No GSTIN',
+  empty: {
+    heading: 'Keep the businesses that buy from you',
+    body: 'A company holds a business’s GSTIN and its billing and shipping address, for GST invoices. Link the customers who order for it and see all their orders together.',
+  },
+  noMatch: 'No company matches your search',
+  loadFailed: 'Could not load companies. Check your connection and try again.',
+} as const
+
+/** The add and edit dialog: name and GSTIN. */
+export const companyFormContent = {
+  addTitle: 'Add company',
+  editTitle: 'Edit company',
+  name: 'Company name',
+  namePlaceholder: 'Acme Traders Pvt Ltd',
+  gstin: 'GSTIN',
+  gstinPlaceholder: '15 characters, like 06AAACW1234A1Z5',
+  gstinHint: 'Optional. Shown on the GST invoices of this company’s orders.',
+  nameRequired: 'Enter the company name',
+  gstinErrors: {
+    shape: 'A GSTIN has 15 characters, like 06AAACW1234A1Z5',
+    state: 'The first two digits are not a GST state code',
+    checksum: 'This GSTIN has a typo: its last character does not match the rest',
+  },
+  cancel: 'Cancel',
+  save: 'Save',
+  created: 'Company added',
+  saved: 'Company saved',
+  failed: 'Could not save the company',
+} as const
+
+/** The company page. */
+export const companyPageContent = {
+  back: 'Companies',
+  since: (date: string) => `Company since ${date}`,
+  summary: {
+    orders: 'Orders',
+    spent: 'Amount spent',
+    contacts: 'Contacts',
+    since: 'Company since',
+  },
+  actions: {
+    more: 'More actions',
+    edit: 'Edit company',
+    delete: 'Delete company',
+    deleteHeading: 'Delete this company?',
+    deleteBody:
+      'The company goes. Its contacts stay as customers and keep their orders; they are only unlinked.',
+    confirm: 'Delete',
+    cancel: 'Cancel',
+    deleted: 'Company deleted',
+    failed: 'Could not delete the company',
+  },
+  contacts: {
+    heading: 'Contacts',
+    add: 'Add contact',
+    addTitle: 'Add a contact',
+    addBody: 'Pick a customer who buys for this company. A customer belongs to one company.',
+    link: 'Add contact',
+    cancel: 'Cancel',
+    remove: (name: string) => `Remove ${name} from this company`,
+    removed: 'Contact removed',
+    added: 'Contact added',
+    failed: 'Could not change the contacts',
+    empty: 'No contacts yet. Add the customers who order for this company.',
+    orders: (n: number) => (n === 1 ? '1 order' : `${n} orders`),
+    unnamed: 'Unnamed customer',
+  },
+  orders: {
+    heading: 'Orders',
+    empty: 'Orders placed by this company’s contacts show up here.',
+    by: (name: string) => `by ${name}`,
+  },
+  details: {
+    heading: 'Company',
+    edit: 'Edit',
+    name: 'Name',
+    gstin: 'GSTIN',
+    noGstin: 'No GSTIN added',
+  },
+  address: {
+    billing: 'Billing address',
+    shipping: 'Shipping address',
+    add: 'Add',
+    edit: 'Edit',
+    none: 'No address added',
+    addTitle: (heading: string) => `Add ${heading.toLowerCase()}`,
+    editTitle: (heading: string) => `Edit ${heading.toLowerCase()}`,
+    name: 'Name',
+    phone: 'Phone',
+    remove: 'Remove address',
+    cancel: 'Cancel',
+    save: 'Save',
+    saved: 'Address saved',
+    failed: 'Could not save the address',
+    required: 'Fill in the name, address, city, state and PIN code',
+  },
+  note: {
+    heading: 'Note',
+    placeholder: 'Only your team sees this, e.g. who to call for payments',
+    save: 'Save note',
+    saved: 'Note saved',
+    failed: 'Could not save the note',
+  },
+  notFound: {
+    heading: 'Company not found',
+    body: 'This company does not exist in the current store.',
+    action: 'Back to companies',
+  },
+} as const
+
+/** The customer page's Business card: the company they buy for. */
+export const customerCompanyContent = {
+  company: 'Company',
+  link: 'Link to a company',
+  change: 'Change',
+  unlink: 'Unlink',
+  linked: 'Linked to the company',
+  unlinked: 'Unlinked from the company',
+  failed: 'Could not change the company',
+  fromCompany: 'The GSTIN and name come from the company. Change them on the company page.',
+  noGstin: 'The company has no GSTIN yet',
+  pickTitle: 'Link to a company',
+  pickBody:
+    'This customer becomes one of the company’s contacts. A customer belongs to one company.',
+  search: 'Search companies',
+  none: 'No company found',
+  searching: 'Searching',
+  noCompanies: 'No companies yet. Add one under Customers › Companies.',
+  cancel: 'Cancel',
+} as const

@@ -1,6 +1,7 @@
 /** SOURCE OF TRUTH: Pixels collector tests — WHAT: the browser body is accepted only in our five events and id shapes, _fbp/_fbc are kept, minted or replaced by a new ad click, the cart gets the shopper's tracking, server copies are planned only for pixels with a token and the event on (never Purchase), and the browser gets unpaused pixels with the "placed"-only Purchase rule / WHY: the collector is the consent and dedup boundary between the browser and Meta */
 import { cart, createDb, pixelConnection, store, withStore } from '@commerce/db'
 import { resetDb } from '@commerce/db/test'
+import { eq } from 'drizzle-orm'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import {
   browserPixels,
@@ -40,6 +41,8 @@ describe('parsePixelBeacon', () => {
       productId: null,
       variantId: uuid,
       quantity: null,
+      searchString: null,
+      landingUrl: null,
     })
     expect(parsePixelBeacon({ name: 'Lead', eventId: uuid })).toBeNull()
     expect(parsePixelBeacon({ name: 'Purchase', eventId: 'hello' })).toBeNull()
@@ -51,6 +54,27 @@ describe('parsePixelBeacon', () => {
       variantId: 'x',
     })
     expect(junk).toMatchObject({ url: null, variantId: null })
+  })
+
+  it('takes Search words (trimmed, 100 characters) and a same-host ad landing page', () => {
+    const b = parsePixelBeacon({
+      name: 'Search',
+      eventId: uuid,
+      url: 'https://w.in/search?q=mouse',
+      searchString: `  gaming   mouse ${'x'.repeat(200)}`,
+      landingUrl: 'https://w.in/collections/sale?utm_source=facebook&fbclid=IwAR1&email=a',
+    })
+    expect(b?.searchString).toHaveLength(100)
+    expect(b?.searchString?.startsWith('gaming mouse x')).toBe(true)
+    expect(b?.landingUrl).toBe('https://w.in/collections/sale?utm_source=facebook&fbclid=IwAR1')
+    const other = parsePixelBeacon({
+      name: 'PageView',
+      eventId: uuid,
+      url: 'https://w.in/',
+      searchString: 'ignored',
+      landingUrl: 'https://evil.example/landing',
+    })
+    expect(other).toMatchObject({ searchString: null, landingUrl: null })
   })
 })
 
@@ -152,6 +176,32 @@ describe('collectPixelEvent', () => {
       installed: true,
       bannerVersion: 3,
     })
+  })
+
+  it('keeps the first landing page on the cart and plans Search with its words', async () => {
+    const s = await seed()
+    await owner
+      .update(pixelConnection)
+      .set({ events: ['PageView', 'Search'] })
+      .where(eq(pixelConnection.id, s.withToken?.id as string))
+    const run = (name: 'PageView' | 'Search', landingUrl: string, searchString?: string) => {
+      const beacon = parsePixelBeacon({ name, eventId: uuid, searchString })
+      return withStore(app, s.storeId, (tx) =>
+        collectPixelEvent(tx, {
+          storeId: s.storeId,
+          beacon: beacon as NonNullable<typeof beacon>,
+          cartId: s.cartId,
+          visitorId: null,
+          tracking: { ...tracking, landingUrl },
+          now,
+        }),
+      )
+    }
+    await run('PageView', 'https://w.in/collections/sale?utm_source=facebook')
+    const jobs = await run('Search', 'https://w.in/search', 'mouse')
+    const [c] = await owner.select().from(cart)
+    expect(c?.tracking?.landingUrl).toBe('https://w.in/collections/sale?utm_source=facebook')
+    expect(jobs).toEqual([expect.objectContaining({ eventName: 'Search', searchString: 'mouse' })])
   })
 
   it('never plans a server Purchase (the order job sends it)', async () => {

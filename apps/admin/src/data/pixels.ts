@@ -8,6 +8,7 @@ export const pixelsContent = {
     InitiateCheckout: 'Checkout started',
     AddPaymentInfo: 'Payment method picked',
     Purchase: 'Purchase',
+    Search: 'Search',
   } as Record<string, string>,
   triggers: {
     placed: 'When the order is placed',

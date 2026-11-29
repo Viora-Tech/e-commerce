@@ -107,6 +107,8 @@ export default [
       usedMin: 'कम से कम',
       usedMax: 'ज़्यादा से ज़्यादा',
       limitReached: 'इस्तेमाल की सीमा पूरी',
+      app: 'किस ऐप ने बनाया',
+      apps: { 'cart-upsell': 'कार्ट ड्रॉअर' },
     },
     kind: { code: 'कोड', automatic: 'अपने-आप' },
     lifecycle: { active: 'चालू', scheduled: 'शेड्यूल', expired: 'खत्म', disabled: 'बंद' },
@@ -137,6 +139,10 @@ export default [
     },
   }),
   translation(discountFormContent, {
+    managed: {
+      body: 'यह डिस्काउंट कार्ट ड्रॉअर ऐप ने किसी इनाम या अपसेल के लिए बनाया है। इसे ऐप में बदलें, पब्लिश करने पर यह यहाँ बदल जाएगा।',
+      link: 'कार्ट एडिटर खोलें',
+    },
     newTitle: 'डिस्काउंट बनाएं',
     newSummary: 'इसे सेट करें, फिर सेव करें।',
     usedTimes: (n) => (n === 1 ? 'एक बार इस्तेमाल हुआ' : `${n} बार इस्तेमाल हुआ`),

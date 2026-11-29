@@ -122,6 +122,15 @@ export default [
   }),
   translation(orderNotesCardContent, {
     title: 'नोट',
-    empty: 'ग्राहक का कोई नोट नहीं',
+    empty: 'कोई नोट नहीं',
+    edit: 'नोट बदलें',
+    dialogTitle: 'ऑर्डर का नोट',
+    dialogBody: 'यह ऑर्डर पर सेव होगा और पैकिंग स्लिप पर छपेगा। ग्राहक को नहीं बताया जाता।',
+    label: 'नोट',
+    placeholder: 'इस ऑर्डर के बारे में नोट लिखें',
+    save: 'सेव करें',
+    cancel: 'रद्द करें',
+    saved: 'नोट सेव हो गया',
+    failed: 'नोट सेव नहीं हो पाया',
   }),
 ]

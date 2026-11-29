@@ -12,7 +12,7 @@ type Props = { searchParams: Promise<SearchParams> }
 export default async function Page({ searchParams }: Props) {
   const query = parseListQuery(await searchParams, GIFT_CARD_STATES)
   const context = await serverContext()
-  const [result, all, products, settings] = await Promise.all([
+  const [result, all] = await Promise.all([
     call(
       appRouter.giftCards.list,
       {
@@ -24,9 +24,7 @@ export default async function Page({ searchParams }: Props) {
       { context },
     ),
     call(appRouter.giftCards.list, { page: 1, perPage: 1 }, { context }),
-    call(appRouter.giftCards.products, undefined, { context }),
-    call(appRouter.giftCards.settings, undefined, { context }),
   ])
 
-  return <GiftCardsPage initial={{ query, result, allCount: all.total, products, settings }} />
+  return <GiftCardsPage initial={{ query, result, allCount: all.total }} />
 }

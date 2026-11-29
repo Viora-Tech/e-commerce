@@ -1,51 +1,39 @@
 'use client'
 
 import StatStrip from '@/components/layout/stat-strip'
+import { customerPageContent } from '@/data/customer-page'
 import { customerDetailContent } from '@/data/customers'
 import { useCopy, useLocale } from '@/hooks/use-copy'
 import { customerStart } from '@/lib/customer-start'
 import { formatPaiseWhole } from '@/lib/money'
 import type { CustomerDetail } from './customer-detail-types'
 import { day } from './customer-detail-types'
+import { customerGroup } from './customer-group'
 
 type CustomerSummaryStripProps = { customer: CustomerDetail }
 
 /**
- * What the customer is worth at a glance, under the header (audit #82): amount spent with the
- * average order, orders with the first one, how long they have been a customer, and the last
- * order. It replaces the Lifetime card that sat at the bottom of the side column.
+ * The strip under the header in Shopify's order: amount spent, orders, customer since and the
+ * group their orders put them in (new, returning, loyal, at risk). One line of figures, no notes.
  */
 export default function CustomerSummaryStrip({ customer }: CustomerSummaryStripProps) {
   // Hooks
   const detail = useCopy(customerDetailContent)
+  const page = useCopy(customerPageContent)
   const locale = useLocale()
 
   // Render logic
   const copy = detail.summary
   const t = customer.totals
-  const none = t.orderCount === 0
+  const group = customerGroup(t)
 
   return (
     <StatStrip
       tiles={[
-        {
-          id: 'spent',
-          label: copy.spent,
-          value: formatPaiseWhole(t.spentPaise, locale),
-          note: none ? copy.noOrders : copy.average(formatPaiseWhole(t.averagePaise, locale)),
-        },
-        {
-          id: 'orders',
-          label: copy.orders,
-          value: String(t.orderCount),
-          note: t.firstOrderAt ? copy.firstOrder(day(t.firstOrderAt, locale)) : copy.noOrders,
-        },
+        { id: 'spent', label: copy.spent, value: formatPaiseWhole(t.spentPaise, locale) },
+        { id: 'orders', label: copy.orders, value: String(t.orderCount) },
         { id: 'since', label: copy.since, value: day(customerStart(customer), locale) },
-        {
-          id: 'last',
-          label: copy.lastOrder,
-          value: t.lastOrderAt ? day(t.lastOrderAt, locale) : '-',
-        },
+        { id: 'group', label: page.group.label, value: page.group[group.kind] },
       ]}
     />
   )

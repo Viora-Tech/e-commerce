@@ -12,6 +12,7 @@ import ProductCollectionsCard from './product-collections-card'
 import ProductPageActions from './product-page-actions'
 import ProductSalesCard from './product-sales-card'
 import StatusCard from './status-card'
+import { matrixOptions } from './variant-reconcile'
 
 type ProductSideProps = {
   form: ProductFormState
@@ -63,6 +64,9 @@ export default function ProductSide({
 
   // Render logic
   const toFix = checklist.filter((item) => item.state === 'warn').length
+  // The featured tick moved here from the single-variant Inventory card (29 Nov); a product
+  // with options never showed it, so it still does not.
+  const single = matrixOptions(form.options).length === 0
 
   return (
     <>
@@ -92,6 +96,8 @@ export default function ProductSide({
         onCategoryId={(categoryId) => onPatch({ categoryId })}
         onProductType={(productType) => onPatch({ productType })}
         onTags={(tags) => onPatch({ tags })}
+        featured={single ? form.featured : undefined}
+        onFeatured={single ? (featured) => onPatch({ featured }) : undefined}
       />
       <ProductCollectionsCard
         productId={productId}

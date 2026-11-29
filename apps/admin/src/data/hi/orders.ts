@@ -246,6 +246,7 @@ export default [
     },
     noDelivery: 'अभी नहीं भेजा',
     noTracking: 'ट्रैकिंग नहीं',
+    deliveryMethod: { shipping: 'शिपिंग', local_delivery: 'लोकल डिलीवरी', pickup: 'पिकअप' },
     sortTitles: {
       order: 'ऑर्डर नंबर',
       customer: 'ग्राहक का नाम',

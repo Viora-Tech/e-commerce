@@ -70,11 +70,7 @@ export default function CollectionRulesBuilder({
   ]
 
   return (
-    <DataCard
-      title={copy.heading}
-      action={<p className="text-body text-muted-foreground">{copy.help}</p>}
-      bodyClassName="flex flex-col gap-3"
-    >
+    <DataCard title={copy.heading} subtitle={copy.help} bodyClassName="flex flex-col gap-3">
       <div className="flex items-center gap-2">
         <span className="text-body text-foreground">{copy.mustMatch}</span>
         <Select value={rules.match} onValueChange={handleMatch}>

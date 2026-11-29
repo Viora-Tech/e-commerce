@@ -207,9 +207,12 @@ export async function saveImageForProcessing(
   return { mediaId: id, url }
 }
 
-export type MediaSort = 'newest' | 'oldest' | 'name' | 'size'
+/** `nameDesc` and `smallest` are the Files table's other directions (Z-A, smallest first). */
+export type MediaSort = 'newest' | 'oldest' | 'name' | 'nameDesc' | 'size' | 'smallest'
 export type MediaSizeBucket = 'small' | 'medium' | 'large'
 export type MediaUsedFilter = 'used' | 'unused'
+/** Files' Alt text filter: files that have alt text, or files still missing it. */
+export type MediaAltFilter = 'with' | 'without'
 
 export type { MediaFileType } from './usage'
 
@@ -221,6 +224,7 @@ export type MediaListInput = {
   fileType?: MediaFileType | undefined
   size?: MediaSizeBucket | undefined
   used?: MediaUsedFilter | undefined
+  alt?: MediaAltFilter | undefined
   /** Only files in this folder (#91); absent lists every folder. */
   folderId?: string | undefined
 }
@@ -284,15 +288,21 @@ export async function listMedia(tx: StoreTx, input: MediaListInput) {
     sizeMax !== null ? sql`${media.size} < ${sizeMax}` : undefined,
     input.used === 'used' ? sql`${mediaUseCount} > 0` : undefined,
     input.used === 'unused' ? sql`${mediaUseCount} = 0` : undefined,
+    input.alt === 'with' ? sql`coalesce(trim(${media.alt}), '') <> ''` : undefined,
+    input.alt === 'without' ? sql`coalesce(trim(${media.alt}), '') = ''` : undefined,
   )
   const orderBy =
     input.sort === 'oldest'
       ? [asc(media.createdAt), asc(media.id)]
       : input.sort === 'name'
         ? [asc(sql`coalesce(${media.name}, ${media.key})`), asc(media.id)]
-        : input.sort === 'size'
-          ? [desc(media.size), desc(media.id)]
-          : [desc(media.createdAt), desc(media.id)]
+        : input.sort === 'nameDesc'
+          ? [desc(sql`coalesce(${media.name}, ${media.key})`), desc(media.id)]
+          : input.sort === 'size'
+            ? [desc(media.size), desc(media.id)]
+            : input.sort === 'smallest'
+              ? [asc(media.size), asc(media.id)]
+              : [desc(media.createdAt), desc(media.id)]
   const [countRow] = await tx.select({ n: sql<number>`count(*)::int` }).from(media).where(where)
   const rows = await tx
     .select(libraryColumns)

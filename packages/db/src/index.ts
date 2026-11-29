@@ -5,6 +5,7 @@ export * as authSchema from './auth-schema'
 export * from './automation-schema'
 export * from './billing-schema'
 export * from './bug-report-schema'
+export * from './cart-upsell-schema'
 export * from './channel-schema'
 export { createDb, type Db } from './client'
 export * from './content-schema'
@@ -50,6 +51,8 @@ export {
   storesWithChannelConnections,
   storesWithDueAffiliateCommissions,
   storesWithDueReviewRequests,
+  storesWithDueSocialPosts,
+  storesWithDueSocialRoutines,
   storesWithExpiredDraftHolds,
   storesWithHomeCardsDue,
   storesWithInboxChatEmails,

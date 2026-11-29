@@ -123,6 +123,7 @@ export const routes = {
     collection: (collectionId: string) => `/products/collections/${id(collectionId)}`,
     giftCards: () => '/products/gift-cards',
     newGiftCard: () => '/products/gift-cards/new',
+    newGiftCardProduct: () => '/products/gift-cards/products/new',
     giftCard: (giftCardId: string) => `/products/gift-cards/${id(giftCardId)}`,
     /** Products › Pre-orders: the overview, then each campaign (#141, #142). */
     preorders: () => '/products/preorders',
@@ -155,6 +156,9 @@ export const routes = {
     segments: () => '/customers/segments',
     newSegment: () => '/customers/segments/new',
     segment: (segmentId: string) => `/customers/segments/${id(segmentId)}`,
+    /** Customers › Companies: businesses that buy from the store (B2B, 30 Nov 2026). */
+    companies: () => '/customers/companies',
+    company: (companyId: string) => `/customers/companies/${id(companyId)}`,
   },
 
   content: {

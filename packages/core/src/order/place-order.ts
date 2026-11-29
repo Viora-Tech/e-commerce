@@ -352,6 +352,7 @@ export async function placeOrder(
       lines: [],
       cartDiscountCode: null,
       cartAttribution: null,
+      cartVisitorId: null,
       cartTracking: null,
       discount: null,
       shipping: null,

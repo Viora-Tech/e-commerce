@@ -65,6 +65,12 @@ export type AppEvent =
   | 'order.edited'
   | 'customer.created'
   | 'customer.updated'
+  /**
+   * A product went live: created as active, or moved from draft to active. Not fired for
+   * imports or for bulk status changes of more than 20 products, so a catalogue import never
+   * floods apps. `orderId` is empty; `productId` is set. Fires once per product per app.
+   */
+  | 'product.published'
 
 export type AppEventPayload = {
   storeId: string
@@ -74,6 +80,8 @@ export type AppEventPayload = {
   refundId?: string | undefined
   /** Set for `customer.created` and `customer.updated`. */
   customerId?: string | undefined
+  /** Set for `product.published`. */
+  productId?: string | undefined
 }
 
 /** What a hook gets to work with. Everything is scoped to the one store. */

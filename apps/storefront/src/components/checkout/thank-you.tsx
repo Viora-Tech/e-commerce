@@ -63,16 +63,15 @@ type ThankYouTemplateProps = {
   codPayOnline?: boolean
   /** The shopper checked out the same items again: say this is their earlier, unpaid checkout. */
   checkedOutAgain?: boolean
+  extra?: ReactNode // An app's card above the order details (Cart drawer's post-purchase offer)
 }
 
 /** Attempts still waiting on the shopper or the gateway. */
 const OPEN_STATUSES: ReadonlySet<string> = new Set(OPEN_ATTEMPT_STATUSES)
 
 /**
- * While the status mark settles and its tick draws (`StatusMark`, 400ms), the headline and the
- * two cards rise in one after another, 50ms apart: an 8px rise with a fade on the strong
- * ease-out, the fade alone with reduced motion. CSS animations, so they play once when the page
- * mounts and never on a re-render.
+ * While the status mark (`StatusMark`, 400ms) settles, the headline and cards rise in 50ms apart
+ * (8px rise and fade, the fade alone with reduced motion); CSS, so they play once on mount.
  */
 const ENTER = [
   'motion-safe:animate-[sf-rise_260ms_var(--ease-out)_140ms_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_140ms_both]',
@@ -89,11 +88,10 @@ function pendingLine(failed: boolean, manual: boolean, qr: boolean, total: strin
 }
 
 /**
- * The result page (Figma Checkout · Polish): the status and what it means, the order number,
- * then what the moment needs. Waiting on a payment that means the UPI QR, the transfer details
- * or Pay now; just paid, "Confirming your payment…"; failed, what was tried and how to go again.
- * Once placed, the Delivery card with its progress and the actions. Order details keep the
- * contact, the payment and the apps' downloads. The summary stays on the right, folded on a phone.
+ * The result page (Figma Checkout · Polish): status, order number, then what the moment needs:
+ * waiting, the UPI QR, transfer details or Pay now; just paid, "Confirming your payment…";
+ * failed, what was tried and how to go again. Once placed, the Delivery card and the actions,
+ * an app's card, order details (contact, payment, downloads); the summary on the right.
  */
 export default function ThankYouTemplate({
   order: o,
@@ -114,6 +112,7 @@ export default function ThankYouTemplate({
   canPayOnline = false,
   codPayOnline = false,
   checkedOutAgain = false,
+  extra = null,
 }: ThankYouTemplateProps) {
   // Render logic
   // An unpaid checkout kept as a draft (#D57) waits for its payment like an open order.
@@ -451,6 +450,7 @@ export default function ThankYouTemplate({
           </div>
         ) : null}
 
+        {extra && !failed && !confirming ? <div className={ENTER[2]}>{extra}</div> : null}
         {failed || confirming ? null : (
           <ThankYouCard
             id="order-details-heading"

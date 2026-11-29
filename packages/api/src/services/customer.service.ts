@@ -1,5 +1,6 @@
 import {
   allCustomersSpentSql,
+  companyOfCustomer,
   customerSpentSql,
   decryptCustomerPhone,
   deleteMetafieldsOf,
@@ -453,7 +454,7 @@ export async function getCustomer(tx: StoreTx, id: string, secret: string) {
   const [raw] = await tx.select().from(customer).where(eq(customer.id, id))
   if (!raw) return null
   const row = { ...raw, phone: decryptCustomerPhone(raw.phone, secret) }
-  const [orders, sent, notes, orderEvents] = await Promise.all([
+  const [orders, sent, notes, orderEvents, linkedCompany] = await Promise.all([
     tx
       .select({
         id: order.id,
@@ -485,12 +486,18 @@ export async function getCustomer(tx: StoreTx, id: string, secret: string) {
           .limit(50)
       : Promise.resolve([]),
     tx
-      .select({ id: customerNote.id, body: customerNote.body, createdAt: customerNote.createdAt })
+      .select({
+        id: customerNote.id,
+        body: customerNote.body,
+        author: customerNote.author,
+        createdAt: customerNote.createdAt,
+      })
       .from(customerNote)
       .where(eq(customerNote.customerId, id))
       .orderBy(desc(customerNote.createdAt))
       .limit(50),
     customerOrderEvents(tx, id),
+    row.companyId ? companyOfCustomer(tx, id) : Promise.resolve(null),
   ])
   // The list still shows test-mode orders; the totals leave them out.
   const real = orders.filter((o) => !o.isTest)
@@ -504,6 +511,8 @@ export async function getCustomer(tx: StoreTx, id: string, secret: string) {
   const { phoneIndex: _phoneIndex, ...customerFields } = row
   return {
     ...customerFields,
+    /** The company (B2B) they buy for, shown in the Business card; null when none. */
+    company: linkedCompany,
     orders,
     notifications: sent,
     /** Staff actions on them, such as an opened WhatsApp chat. */

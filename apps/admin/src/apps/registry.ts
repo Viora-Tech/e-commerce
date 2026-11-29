@@ -20,6 +20,16 @@ import OverviewPage from '@/components/apps/back-in-stock/overview-page'
 import SignupsList from '@/components/apps/back-in-stock/signups-list'
 import BluedartConnectPage from '@/components/apps/bluedart/connect-page'
 import BluedartOverviewPage from '@/components/apps/bluedart/overview-page'
+import CartUpsellAnalyticsPage from '@/components/apps/cart-upsell/analytics-page'
+import CartUpsellCartsPage from '@/components/apps/cart-upsell/carts-page'
+import CartUpsellDiscountBuilderPage from '@/components/apps/cart-upsell/discount-builder-page'
+import CartUpsellDiscountsPage from '@/components/apps/cart-upsell/discounts-page'
+import CartUpsellEditorPage from '@/components/apps/cart-upsell/editor-page'
+import CartUpsellHomePage from '@/components/apps/cart-upsell/home-page'
+import CartUpsellOffersPage from '@/components/apps/cart-upsell/offers-page'
+import CartUpsellSettingsPage from '@/components/apps/cart-upsell/settings-page'
+import CartUpsellSetupPage from '@/components/apps/cart-upsell/setup-page'
+import CartUpsellStickyPage from '@/components/apps/cart-upsell/sticky-page'
 import CashfreeConnectPage from '@/components/apps/cashfree/connect-page'
 import CashfreeOverviewPage from '@/components/apps/cashfree/overview-page'
 import ChatwootCustomerCard from '@/components/apps/chatwoot/customer-card'
@@ -120,6 +130,14 @@ import RunPage from '@/components/apps/shopify-import/run-page'
 import ShopifySettingsPage from '@/components/apps/shopify-import/settings-page'
 import SnapmintConnectPage from '@/components/apps/snapmint/connect-page'
 import SnapmintOverviewPage from '@/components/apps/snapmint/overview-page'
+import SocialAccountsPage from '@/components/apps/social/accounts-page'
+import SocialAutomationsPage from '@/components/apps/social/automations-page'
+import SocialCalendarPage from '@/components/apps/social/calendar-page'
+import SocialComposerPage from '@/components/apps/social/composer-page'
+import SocialHomePage from '@/components/apps/social/home-page'
+import SocialQueuePage from '@/components/apps/social/queue-page'
+import SocialSettingsPage from '@/components/apps/social/settings-page'
+import SocialWelcomePage from '@/components/apps/social/welcome-page'
 import UmamiSettingsPage from '@/components/apps/umami/settings-page'
 import WhatsappConnectHeaderButton from '@/components/apps/whatsapp/connect-header-button'
 import WhatsappMessagesPage from '@/components/apps/whatsapp/messages-page'
@@ -241,6 +259,24 @@ export const ADMIN_APPS: Record<string, AdminApp> = {
     },
     fullPages: ['connect'],
   },
+  'cart-upsell': {
+    pages: {
+      '': CartUpsellHomePage,
+      carts: CartUpsellCartsPage,
+      editor: CartUpsellEditorPage,
+      setup: CartUpsellSetupPage,
+      offers: CartUpsellOffersPage,
+      analytics: CartUpsellAnalyticsPage,
+      discounts: CartUpsellDiscountsPage,
+      'discounts/[id]': CartUpsellDiscountBuilderPage,
+      'sticky-cart': CartUpsellStickyPage,
+      settings: CartUpsellSettingsPage,
+      // The old Help link opens Settings, where Help now lives.
+      help: CartUpsellSettingsPage,
+    },
+    // Upcart's editor fills the window under its own top bar (cart switcher, Publish).
+    fullPages: ['editor'],
+  },
   loyalty: {
     pages: {
       '': LoyaltyProgramPage,
@@ -255,6 +291,31 @@ export const ADMIN_APPS: Record<string, AdminApp> = {
       emails: LoyaltyEmailsPage,
     },
     CustomerCard: LoyaltyCustomerCard,
+  },
+  social: {
+    pages: {
+      '': SocialHomePage,
+      calendar: SocialCalendarPage,
+      posts: SocialQueuePage,
+      'posts/new': SocialComposerPage,
+      'posts/[id]': SocialComposerPage,
+      automations: SocialAutomationsPage,
+      accounts: SocialAccountsPage,
+      settings: SocialSettingsPage,
+      welcome: SocialWelcomePage,
+    },
+    fullPages: ['welcome'],
+    // No floating "…" over the pages (owner, 29 Nov 2026): Settings is in the app's sidebar.
+    ownHeader: [
+      '',
+      'calendar',
+      'posts',
+      'posts/new',
+      'posts/[id]',
+      'automations',
+      'accounts',
+      'settings',
+    ],
   },
   snapmint: {
     pages: {

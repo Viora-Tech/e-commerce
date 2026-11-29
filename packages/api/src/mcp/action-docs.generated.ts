@@ -207,6 +207,37 @@ export const ACTION_DOCS: Record<string, string> = {
   'businessGst.setLocationStorePickup':
     'Pickup in store at this location (audit #163); null turns it off.',
   'businessGst.setMaxParcels': 'The most parcels one order may be split into.',
+  'cartUpsell.activateCart':
+    "Put a cart live (it becomes the store's cart; its discounts are written).",
+  'cartUpsell.analytics': 'The funnel and added revenue for a period and the one to compare with.',
+  'cartUpsell.analyticsCsv': "The period's days and sources as CSV.",
+  'cartUpsell.analyticsTopProducts':
+    "The products the cart's adds sold most of in the period (Top performing products).",
+  'cartUpsell.carts':
+    "Every cart, and each one's opens, orders and added revenue for the period (when given).",
+  'cartUpsell.createTest':
+    'The live cart against a draft cart (or a copy of the live one), live at once.',
+  'cartUpsell.discounts': 'Every app discount and the combinations they take.',
+  'cartUpsell.drawerColours':
+    "The saved drawer colours (null until first saved) and the theme's own colours.",
+  'cartUpsell.endTest': "End the A/B test; keep makes Version B's look Version A's draft first.",
+  'cartUpsell.previewLink':
+    "A signed link that shows a version's draft on the storefront for a day.",
+  'cartUpsell.previewProducts':
+    'Products for the live preview and the pickers: the ids given, or the newest few.',
+  'cartUpsell.publish': "Make a version's draft live (Version A also writes its discounts).",
+  'cartUpsell.saveCombinations':
+    "Upcart's Discount combinations, saved and written onto every app discount.",
+  'cartUpsell.saveDiscount': 'Save the builder: Publish & exit (publish) or Save draft.',
+  'cartUpsell.saveDraft': "Save a version's draft (shoppers see nothing until Publish).",
+  'cartUpsell.setTraffic': 'The share of measured visitors who see Version B.',
+  'cartUpsell.startTest': "Start an A/B test: Version B as a copy of Version A's draft.",
+  'cartUpsell.state':
+    "A version's draft and live config, when it was last published, and the A/B test.",
+  'cartUpsell.themeLook':
+    "The live theme's colours, font and button corners: the preview paints the drawer in them.",
+  'cartUpsell.unpublish':
+    'Take a version off the store (Version A also switches its discounts off and stops B).',
   'catalogs.create': 'Add a catalog: its products, price change and the markets that sell from it.',
   'catalogs.delete': 'Delete a catalog; its markets sell every product at their own prices again.',
   'catalogs.get': 'One catalog with its chosen products, collections and fixed prices.',
@@ -227,6 +258,16 @@ export const ACTION_DOCS: Record<string, string> = {
   'collections.stats': 'Tiles above the category cards.',
   'collections.update':
     'Edit a collection: only the fields sent change; a left-out field keeps its value and null clears it (#1186).',
+  'companies.addContact':
+    'Links an existing customer to the company as a contact (moving them from any other company).',
+  'companies.create': 'Adds a company (name, GSTIN, billing and shipping address, note).',
+  'companies.delete': 'Deletes a company; its contacts stay as customers, only unlinked.',
+  'companies.get':
+    "One company with its contacts, latest orders and totals; null when it is not this store's.",
+  'companies.list':
+    "The store's companies with their contacts, orders and amount spent, searchable by name or GSTIN.",
+  'companies.removeContact': 'Unlinks a customer from the company; the customer stays.',
+  'companies.update': "Changes a company's details; a field left out stays as it is.",
   'customerAccounts.saveApp': "Save the merchant's own Google / Apple / Facebook / Truecaller app.",
   'customerPrivacy.allowEmailAgain':
     '"Allow again": email this customer again; only later bounces count towards a new stop.',
@@ -248,6 +289,8 @@ export const ACTION_DOCS: Record<string, string> = {
     'The same for a selection on the Customers list; each change keeps its own history row.',
   'customers.addAddress':
     "Add an address to the customer's book; the first one becomes their default.",
+  'customers.addNote':
+    "A staff comment on the customer's Timeline, kept in customer_note with who wrote it (the same rows an opened WhatsApp chat or a sent email leave there).",
   'customers.adoptContactPhone':
     "Save the mobile from the customer's latest order (or saved address) as their contact phone, when they have none.",
   'customers.create': 'Add a customer by hand ("Add customer" on the list).',
@@ -711,6 +754,8 @@ export const ACTION_DOCS: Record<string, string> = {
   'orders.sendPaymentReminder':
     '"Send payment reminder" on an unpaid UPI / bank transfer order: by email, WhatsApp (when set up) or both (the default), with the QR and bank details.',
   'orders.sendRecovery': 'Email the shopper a reminder with a link back to their abandoned cart.',
+  'orders.sessions':
+    '"3 sessions over 15 days" and where the first one came from, counted from the anonymous visitor id the order kept.',
   'orders.setCourierCharge': 'What the courier charged for a consignment, typed by the merchant.',
   'orders.setStatus': '"Mark as paid / fulfilled / delivered", or cancel.',
   'orders.sheet': 'Rows for the Orders bulk-edit spreadsheet, in the order the ids were given.',
@@ -726,6 +771,8 @@ export const ACTION_DOCS: Record<string, string> = {
   'orders.toShipCount': 'How many orders are waiting to ship.',
   'orders.updateContact':
     "\"Edit\" on the order page's customer card: this order's contact and shipping address, optionally copied to the customer's saved address, and optionally moved to the customer who has the new email.",
+  'orders.updateNote':
+    "The pencil on the order page's Notes card: add, change or clear the order's note.",
   'orders.whatsappChat':
     '"WhatsApp" click to chat on an order, draft or abandoned checkout: the phone, names and signed links the admin types the chat from.',
   'payments.connect': 'Save pasted keys and make that gateway the main way to get paid.',
@@ -1000,6 +1047,37 @@ export const ACTION_DOCS: Record<string, string> = {
   'shortLinks.totals': 'Links, clicks, orders and revenue across every link, for the summary line.',
   'shortLinks.trend':
     'Clicks, orders and revenue per day over the last 30 days, for the Links chart.',
+  'social.accounts': 'Connected accounts, without tokens.',
+  'social.addXAssisted':
+    'Add the free X account (no API keys): its posts wait for the merchant to tap Post on X.',
+  'social.approvePost':
+    'Release a post that waits for approval (approve first): it goes out at its time, or now.',
+  'social.automations':
+    "The store's automations (new product, weekly routine), caption style filled in.",
+  'social.cancelPost': 'Cancel what has not gone out yet.',
+  'social.captionPreview':
+    "The captions a product post would get on the chosen networks (AI under the product writer's allowance, template otherwise).",
+  'social.connect':
+    'The popup finished: swap the 30-second code, find the Pages and Instagram accounts, save them.',
+  'social.connectInfo': "What the admin's FB.login needs (config_id, response_type: 'code').",
+  'social.createPost':
+    'The composer: a product or uploaded files to chosen accounts, now, later or after approval.',
+  'social.disconnect':
+    'Remove one account: its scheduled posts are cancelled and its token dropped.',
+  'social.markPosted': 'The merchant posted an X copy from its "Post to X" link.',
+  'social.post': "One post and how each account's copy went.",
+  'social.postNow':
+    "Temporary (plan build order step 4): post a product to chosen accounts now or at a time, to test on Waimers' accounts from localhost before the composer exists.",
+  'social.posts': "The queue, calendar and Home lists: posts with each account's result.",
+  'social.retryTarget': "Send one failed account's copy again now.",
+  'social.saveAutomation':
+    'Create (no id) or update an automation: accounts and networks, times, caps, caption style.',
+  'social.saveXKeys':
+    "The store's own X developer keys (X bills the app owner per post; the merchant pays X).",
+  'social.settings':
+    "Caption defaults, approvals, links, the store's time zone, best times and each network's limits.",
+  'social.stats': "Home's counts and the Posts tab counts.",
+  'social.updatePost': 'Change the words or time of a post nothing of which has gone out yet.',
   'staff.cancelInvitation': 'Withdraws an open invitation; its link stops working straight away.',
   'staff.invitations':
     'Open invitations for this store (expired ones flagged), for the Pending invites list.',

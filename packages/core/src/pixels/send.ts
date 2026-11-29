@@ -207,6 +207,7 @@ async function storefrontEvent(
       fbp: job.fbp,
       fbc: job.fbc,
       ...(valuePaise !== null ? { valuePaise, contents } : {}),
+      ...(job.searchString ? { searchString: job.searchString } : {}),
     },
   }
 }

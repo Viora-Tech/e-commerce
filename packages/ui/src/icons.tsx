@@ -46,6 +46,7 @@ import {
   ArrowDataTransferVerticalIcon as HugeArrowDataTransferVerticalIcon,
   ArrowDown02Icon as HugeArrowDown02Icon,
   BrowserIcon as HugeBrowserIcon,
+  Building06Icon as HugeBuilding06Icon,
   Calendar03Icon as HugeCalendar03Icon,
   CancelCircleIcon as HugeCancelCircleIcon,
   ChartUpIcon as HugeChartUpIcon,
@@ -222,6 +223,7 @@ export {
   GoogleLogo,
   InstagramLogo,
   WhatsappLogo,
+  XLogo,
   YoutubeLogo,
 } from './brand/social-logos'
 export const Phone_ = defineIcon(Phone, 'Phone', 'duotone')
@@ -319,6 +321,8 @@ export const Columns_ = defineIcon(HugeLayoutThreeColumnIcon, 'Columns')
 export { Columns_ as Columns }
 export const SquareTerminal = defineIcon(TerminalWindow, 'SquareTerminal')
 export const Pencil = defineIcon(HugePencilEdit01Icon, 'Pencil')
+/** A company (Customers › Companies). */
+export const Building2 = defineIcon(HugeBuilding06Icon, 'Building2')
 export const Trash2 = defineIcon(Trash, 'Trash2')
 export const ImagePlus = defineIcon(HugeImageAdd01Icon, 'ImagePlus')
 export const ImageIcon = defineIcon(Image, 'ImageIcon')

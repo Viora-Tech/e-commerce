@@ -1,25 +1,22 @@
 import type { IconComponent } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
+import { TILE_CLASS, type TileTone } from '@/components/status/tile-tone'
 
 type IconBadgeProps = {
   icon: IconComponent
-  /** Matches `StatusTone`'s meaning: success/warning/info/danger tint the tile, neutral is grey. */
-  tone?: 'success' | 'warning' | 'info' | 'danger' | 'neutral'
+  /**
+   * The tile's tint, by what it shows: pick it from `TILE` (`@/components/status/tile-tone`),
+   * e.g. `TILE.money` for revenue, `TILE.carts` for carts. Neutral (grey) by default.
+   */
+  tone?: TileTone
+  /** `md` is 2.5rem (page headers, help rows, empty states), `sm` is 2rem (cards and rows). */
   size?: 'sm' | 'md'
   className?: string
 }
 
-const TONE = {
-  success: 'bg-success-soft text-success',
-  warning: 'bg-warning-soft text-warning-foreground dark:text-warning',
-  info: 'bg-info-soft text-info',
-  danger: 'bg-danger-soft text-danger',
-  neutral: 'bg-muted text-muted-foreground',
-} as const
-
 const SIZE = { sm: 'size-8 [&_svg]:size-4', md: 'size-10 [&_svg]:size-5' } as const
 
-/** Icon in a soft-tinted rounded square, for page headers and empty states. */
+/** Icon in a soft-tinted rounded square (0.75rem corners): one colour per meaning. */
 export default function IconBadge({
   icon: Icon,
   tone = 'neutral',
@@ -30,7 +27,7 @@ export default function IconBadge({
     <span
       className={cn(
         'flex shrink-0 items-center justify-center rounded-xl',
-        TONE[tone],
+        TILE_CLASS[tone],
         SIZE[size],
         className,
       )}

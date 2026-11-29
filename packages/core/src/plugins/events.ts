@@ -20,6 +20,8 @@ export type AppEventJob = {
   refundId?: string | undefined
   /** Set for `customer.created` and `customer.updated`. */
   customerId?: string | undefined
+  /** Set for `product.published`. */
+  productId?: string | undefined
   /**
    * The outbox row this job came from, for events that repeat for the same subject (a customer
    * edited twice is two jobs). Order events leave it out: one job per (order, event).
@@ -213,14 +215,22 @@ export async function dispatchAppEvent(
         orderId: job.orderId,
         refundId: job.refundId,
         ...(job.customerId ? { customerId: job.customerId } : {}),
+        ...(job.productId ? { productId: job.productId } : {}),
       },
     )
     log(
-      `[${job.event}] ${pluginId} ${job.customerId ? `customer=${job.customerId}` : `order=${job.orderId}`}`,
+      `[${job.event}] ${pluginId} ${subjectOf(job)}`,
     )
     await noteActivity(deps, job.storeId, pluginId, said)
   }
   return { ran: hooks.map((h) => h.pluginId) }
+}
+
+/** What a hook's log line names: the customer, the product or the order. */
+function subjectOf(job: AppEventJob): string {
+  if (job.customerId) return `customer=${job.customerId}`
+  if (job.productId) return `product=${job.productId}`
+  return `order=${job.orderId}`
 }
 
 /**

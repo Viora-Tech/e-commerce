@@ -47,6 +47,7 @@ import {
 } from '../services/customer-segment.service'
 import { customerSheet } from '../services/customer-sheet.service'
 import { customerMergeRoutes, refuseTakenEmail } from './customer-merge'
+import { customerNoteRoutes } from './customer-notes'
 import { customerSignInAsRoutes } from './customer-sign-in-as'
 
 const FiltersSchema = z.object({
@@ -144,6 +145,7 @@ function parseGstin(raw: string | null | undefined): string | null | undefined {
 export const customersRouter = {
   ...customerMergeRoutes,
   ...customerSignInAsRoutes,
+  ...customerNoteRoutes,
   list: can(permissions.CUSTOMERS_READ)
     .input(
       FiltersSchema.extend({

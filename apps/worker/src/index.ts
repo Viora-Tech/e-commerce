@@ -103,6 +103,7 @@ import { createSeoWeeklyEmail, SEO_WEEKLY_EVERY_MS } from './seo-weekly'
 import { shipmentWebhooks } from './shipments-webhook'
 import { createShippingTracker, TRACK_EVERY_MS } from './shipping'
 import { createShopifyTokenSweep, SHOPIFY_TOKEN_SWEEP_EVERY_MS } from './shopify-token-sweep'
+import { createSocialDueSweep, SOCIAL_DUE_EVERY_MS, SOCIAL_ROUTINES_EVERY_MS } from './social'
 import { createStoreActivityPrune, STORE_ACTIVITY_PRUNE_EVERY_MS } from './store-activity'
 import { createStoreCreditExpiry, STORE_CREDIT_EXPIRY_EVERY_MS } from './store-credit-expiry'
 import { createStoreExportWorker } from './store-export'
@@ -238,6 +239,10 @@ const memberReports = createMemberReports(db, {
 })
 const homeCards = createHomeCardsRefresh(db)
 const searchConsole = createSearchConsoleSweep(redis, db)
+const socialDue = createSocialDueSweep(redis, db, {
+  settingsSecret: env.SETTINGS_SECRET,
+  storefrontUrl: env.STOREFRONT_URL,
+})
 const seoWeekly = createSeoWeeklyEmail(db, {
   settingsSecret: env.SETTINGS_SECRET,
   adminUrl: env.ADMIN_URL,
@@ -426,6 +431,18 @@ const sweepList: Sweep[] = [
     schedule: every(SEARCH_CONSOLE_EVERY_MS),
     run: searchConsole.run,
     legacy: { queue: SEARCH_CONSOLE_SWEEP_QUEUE, scheduler: 'search-console-sweep' },
+  },
+  // Social posting app: claims posts whose time has come and queues one publish job each.
+  {
+    name: 'social-due-posts',
+    schedule: every(SOCIAL_DUE_EVERY_MS),
+    run: socialDue.run,
+  },
+  // Social posting app: weekly routines plan the day's posts at best times (captions queued).
+  {
+    name: 'social-routines',
+    schedule: every(SOCIAL_ROUTINES_EVERY_MS),
+    run: socialDue.runRoutines,
   },
   // The weekly SEO email to the owner (Search Console connected), Monday from 9:00 IST.
   {
@@ -680,6 +697,7 @@ const shutdown = async () => {
   await purchaseDocuments.worker.close()
   await purchaseDocuments.queue.close()
   await searchConsole.appJobs.close()
+  await socialDue.appJobs.close()
   await channelSync.worker.close()
   await channelSync.queue.close()
   await queue.close()

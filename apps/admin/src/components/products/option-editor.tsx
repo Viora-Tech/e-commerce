@@ -1,13 +1,17 @@
 'use client'
 
-import { Trash2 } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import { Field, FieldDescription, FieldLabel } from '@commerce/ui/shadcn/field'
+import { Field, FieldLabel } from '@commerce/ui/shadcn/field'
+import { Input } from '@commerce/ui/shadcn/input'
+import { type KeyboardEvent, type ReactNode, useId, useState } from 'react'
 import SuggestInput from '@/components/fields/suggest-input'
-import TagInput from '@/components/fields/tag-input'
+import SortableStack from '@/components/layout/sortable-stack'
+import { reorderLabels } from '@/data/common'
 import { productFormContent } from '@/data/product-form'
 import { useCopy } from '@/hooks/use-copy'
 import type { Facets, OptionRow } from './form-state'
+import OptionValueRow from './option-value-row'
+import { addValue, sameValue } from './option-values'
 
 type OptionEditorProps = {
   /** Position among the options, for field ids. */
@@ -18,7 +22,12 @@ type OptionEditorProps = {
   /** Option names and values the store's other products use, offered first. */
   storeOptions: Facets['options']
   onName: (name: string) => void
+  /** Adds, removes or reorders values (a removal may ask first when it drops stock). */
   onValues: (values: string[]) => void
+  /** Renames one value in place, carrying its variants over. */
+  onRename: (from: string, to: string) => void
+  /** The drag grip that reorders the options. */
+  handle: ReactNode
   onRemove: () => void
   /** Folds the editor back into its chip. */
   onDone: () => void
@@ -66,7 +75,11 @@ function nameSuggestions(copy: VariantsCopy, store: Facets['options'], taken: st
   ).filter((n) => !own.has(n.toLowerCase()))
 }
 
-/** One option opened for editing: its name, its values, remove, and Done to fold it back. */
+/** Values offered in the "Add another value" field. */
+const MAX_SUGGESTIONS = 50
+
+/** One option opened inline (Shopify layout): its name, each value with a grip and a bin,
+ *  "Add another value", Delete and Done to fold it back. */
 export default function OptionEditor({
   index,
   option,
@@ -74,23 +87,48 @@ export default function OptionEditor({
   storeOptions,
   onName,
   onValues,
+  onRename,
+  handle,
   onRemove,
   onDone,
 }: OptionEditorProps) {
   // Hooks
   const { variants: copy } = useCopy(productFormContent)
+  const sortLabels = useCopy(reorderLabels)
+  const [adding, setAdding] = useState('')
+  const listId = useId()
+
+  // Helpers
+  const filled = () => option.values.filter((v) => v.trim())
+
+  // Event handlers
+  const handleAdd = () => {
+    const next = addValue(filled(), adding)
+    if (next) onValues(next)
+    setAdding('')
+  }
+
+  const handleAddKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== 'Enter' && e.key !== ',') return
+    e.preventDefault()
+    handleAdd()
+  }
 
   // Render logic
-  const canFold = option.name.trim() !== '' && option.values.some((v) => v.trim())
+  const values = filled()
+  const canFold = option.name.trim() !== '' && values.length > 0
+  const suggestions = valueSuggestions(copy, storeOptions, option.name).filter(
+    (s) => !values.some((v) => sameValue(v, s)),
+  )
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-border p-4">
-      <div className="grid gap-3 md:grid-cols-[1fr_2fr] md:items-start">
+    <div className="flex items-start gap-3 px-4 py-3">
+      <span className="-my-1.5 -ml-2 flex">{handle}</span>
+      <div className="flex min-w-0 flex-1 flex-col gap-4">
         <Field>
           <FieldLabel htmlFor={`option-name-${index}`}>{copy.optionName}</FieldLabel>
           <SuggestInput
             id={`option-name-${index}`}
-            size="lg"
             value={option.name}
             suggestions={nameSuggestions(copy, storeOptions, otherNames)}
             onChange={onName}
@@ -98,31 +136,60 @@ export default function OptionEditor({
           />
         </Field>
         <Field>
-          <FieldLabel htmlFor={`option-values-${index}`}>{copy.optionValues}</FieldLabel>
-          <TagInput
-            id={`option-values-${index}`}
-            tags={option.values}
-            suggestions={valueSuggestions(copy, storeOptions, option.name)}
-            onChange={onValues}
-            placeholder={copy.optionValuesPlaceholder}
-          />
-          <FieldDescription>{copy.optionValuesHelp}</FieldDescription>
+          <FieldLabel htmlFor={`option-add-${index}`}>{copy.optionValues}</FieldLabel>
+          <div className="flex flex-col gap-1.5">
+            <SortableStack
+              items={values.map((id) => ({ id }))}
+              onReorder={(items) => onValues(items.map((i) => i.id))}
+              getTitle={(i) => i.id}
+              labels={sortLabels}
+              className="flex flex-col gap-1.5"
+              renderItem={(item, ctx) => (
+                <OptionValueRow
+                  optionName={option.name}
+                  value={item.id}
+                  handle={ctx.handle}
+                  isTaken={(to) => values.some((v) => v !== item.id && sameValue(v, to))}
+                  onRename={(to) => onRename(item.id, to)}
+                  onRemove={() => onValues(values.filter((v) => v !== item.id))}
+                />
+              )}
+            />
+            {/* Lines up under the value fields: the grip and the bin keep their room. */}
+            <div className="flex items-center gap-2 pr-10 pl-10">
+              <Input
+                id={`option-add-${index}`}
+                list={listId}
+                value={adding}
+                onChange={(e) => setAdding(e.target.value)}
+                onKeyDown={handleAddKey}
+                onBlur={handleAdd}
+                placeholder={copy.addValue}
+                autoComplete="off"
+                className="flex-1"
+              />
+              <datalist id={listId}>
+                {suggestions.slice(0, MAX_SUGGESTIONS).map((s) => (
+                  <option key={s} value={s} />
+                ))}
+              </datalist>
+            </div>
+          </div>
         </Field>
-      </div>
-      <div className="flex items-center justify-between gap-2">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="text-muted-foreground hover:text-destructive"
-          onClick={onRemove}
-        >
-          <Trash2 aria-hidden="true" />
-          {copy.remove}
-        </Button>
-        <Button type="button" size="sm" onClick={onDone} disabled={!canFold}>
-          {copy.done}
-        </Button>
+        <div className="flex items-center justify-between gap-2">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="bg-destructive/10 text-destructive hover:bg-destructive/20 hover:text-destructive"
+            onClick={onRemove}
+          >
+            {copy.remove}
+          </Button>
+          <Button type="button" variant="secondary" size="sm" onClick={onDone} disabled={!canFold}>
+            {copy.done}
+          </Button>
+        </div>
       </div>
     </div>
   )

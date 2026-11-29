@@ -1,6 +1,7 @@
 import { siteConfig } from '@commerce/config/site'
 import { productFormContent } from '@/data/product-form'
 import { translation } from '@/lib/i18n'
+import productSingle from './product-form-single'
 
 export default [
   translation(productFormContent, {
@@ -226,8 +227,9 @@ export default [
       optionName: 'ऑप्शन का नाम',
       optionNamePlaceholder: 'Size',
       optionValues: 'ऑप्शन की वैल्यू',
-      optionValuesPlaceholder: 'वैल्यू लिखें और Enter दबाएं',
-      optionValuesHelp: 'हर वैल्यू के बाद Enter या कॉमा दबाएं।',
+      addValue: 'एक और वैल्यू जोड़ें',
+      valueLabel: (option, value) => `${option} की वैल्यू ${value}`,
+      valueTaken: (value) => `${value} इस ऑप्शन में पहले से है।`,
       optionValueRemove: (value) => `${value} हटाएं`,
       optionValueSuggestions: {
         size: ['XS', 'S', 'M', 'L', 'XL', 'XXL'],
@@ -240,10 +242,17 @@ export default [
         storage: ['64GB', '128GB', '256GB', '512GB', '1TB'],
         packSize: ['Pack of 1', 'Pack of 2', 'Pack of 3', 'Pack of 6', 'Pack of 12'],
       },
-      remove: 'ऑप्शन हटाएं',
+      remove: 'हटाएं',
       done: 'हो गया',
       editOption: (name) => `ऑप्शन ${name} बदलें`,
-      moreValues: (n) => `+${n} और`,
+      addVariant: 'वेरिएंट जोड़ें',
+      moreActions: 'वेरिएंट के और काम',
+      addVariantDialog: {
+        title: 'वेरिएंट जोड़ें',
+        body: 'हर ऑप्शन की एक वैल्यू चुनें या लिखें। नई वैल्यू उसके बाकी मेल भी जोड़ देती है।',
+        submit: 'वेरिएंट जोड़ें',
+        exists: 'यह वेरिएंट पहले से है।',
+      },
       noMatches: 'खोज से कोई वेरिएंट नहीं मिला।',
       maxOptions: 'ज़्यादा से ज़्यादा 3 ऑप्शन',
       count: (n) => `${n} वेरिएंट`,
@@ -264,7 +273,8 @@ export default [
       saveFirst: 'पहले प्रोडक्ट सेव करें, फिर बाकी जानकारी के लिए यह वेरिएंट खोलें।',
       variantDetails: 'वेरिएंट की जानकारी',
       footer: {
-        stockAcross: (units, n) => `${n} वेरिएंट में ${units} स्टॉक में`,
+        totalAt: (location, units) => `${location} पर कुल स्टॉक: ${units} उपलब्ध`,
+        allLocations: 'सभी लोकेशन',
         marginOn: (pct, profit, title) => `${title} पर मार्जिन ${pct}, मुनाफ़ा ${profit}`,
       },
       tooMany: (n) => `${n} वेरिएंट। इतने सारे बदलने में धीमे होते हैं, कम वैल्यू रखें।`,
@@ -279,6 +289,8 @@ export default [
     },
     variantGroups: {
       search: 'वेरिएंट या SKU खोजें',
+      openSearch: 'वेरिएंट खोजें और फ़िल्टर करें',
+      closeSearch: 'खोज बंद करें',
       groupBy: 'ग्रुप करें',
       noGrouping: 'कोई नहीं',
       noPrice: 'अभी कीमत नहीं',
@@ -286,6 +298,9 @@ export default [
       selectGroup: (value) => `सभी ${value} वेरिएंट चुनें`,
       variants: (n) => `${n} वेरिएंट`,
       stock: (n) => `${n} स्टॉक में`,
+      groupPrice: (value) => `सभी ${value} वेरिएंट की कीमत`,
+      expand: (value) => `${value} वेरिएंट दिखाएं`,
+      collapse: (value) => `${value} वेरिएंट छिपाएं`,
     },
     status: {
       heading: 'स्टेटस',
@@ -490,4 +505,5 @@ export default [
       cancel: 'रहने दें',
     },
   }),
+  productSingle,
 ]

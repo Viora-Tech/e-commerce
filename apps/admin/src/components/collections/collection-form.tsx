@@ -1,14 +1,13 @@
 'use client'
 
 import { emptyCollectionRules } from '@commerce/core/collections'
-import { Eye, Folder, Save, Trash2 } from '@commerce/ui/icons'
+import { Eye, Save, Trash2 } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import ActionMenu from '@/components/layout/action-menu'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
-import FallbackImage from '@/components/layout/fallback-image'
 import PageHeader from '@/components/layout/page-header'
 import ProoflyDetailPage from '@/components/layout/proofly-detail-page'
 import SaveBar from '@/components/layout/save-bar'
@@ -20,7 +19,7 @@ import { useCopy, useFormat } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
 import { routes } from '@/lib/routes'
-import CollectionImageCard from './collection-image-card'
+import CollectionDescriptionCard from './collection-description-card'
 import CollectionProductsCard from './collection-products-card'
 import CollectionRulesBuilder from './collection-rules-builder'
 import CollectionSeoCard from './collection-seo-card'
@@ -135,16 +134,6 @@ export default function CollectionForm({ collection, storefrontOrigin }: Collect
     <PageHeader
       title={form.title || (collection ? collection.title : detail.newTitle)}
       back={{ label: detail.back, href: routes.products.collections() }}
-      lead={{
-        kind: 'tile',
-        node: (
-          <FallbackImage
-            src={form.imageUrl}
-            fallback={<Folder aria-hidden="true" />}
-            className="size-full bg-card object-cover"
-          />
-        ),
-      }}
       badges={
         collection ? (
           <>
@@ -201,15 +190,17 @@ export default function CollectionForm({ collection, storefrontOrigin }: Collect
     <ProoflyDetailPage
       header={header}
       main={
+        /* Left column in Shopify's order (owner, 29 Nov): title, description, collection items,
+           metafields, search engine listing. Conditions sit in the side column, as on Shopify. */
         <>
-          <CollectionTitleCard title={form.title} description={form.description} onChange={patch} />
-          {form.kind === 'automatic' ? (
-            <CollectionRulesBuilder
-              rules={form.rules}
-              matches={matches}
-              onChange={(rules) => patch({ rules })}
-            />
-          ) : null}
+          <CollectionTitleCard
+            title={form.title}
+            imageUrl={form.imageUrl}
+            status={form.status}
+            templateSuffix={form.templateSuffix}
+            onChange={patch}
+          />
+          <CollectionDescriptionCard description={form.description} onChange={patch} />
           <CollectionProductsCard
             kind={form.kind}
             products={form.products}
@@ -217,15 +208,16 @@ export default function CollectionForm({ collection, storefrontOrigin }: Collect
             onSortChange={(sortOrder) => patch({ sortOrder })}
             onProducts={(products) => patch({ products })}
           />
+          <MetafieldsCard ownerType="collection" ownerId={collection?.id ?? null} />
           <CollectionSeoCard
             seoTitle={form.seoTitle}
             seoDescription={form.seoDescription}
             title={form.title}
             host={hostOf(storefrontOrigin)}
             handle={collection?.handle ?? null}
+            imageUrl={form.imageUrl}
             onChange={patch}
           />
-          <MetafieldsCard ownerType="collection" ownerId={collection?.id ?? null} />
         </>
       }
       side={
@@ -238,7 +230,13 @@ export default function CollectionForm({ collection, storefrontOrigin }: Collect
               patch({ kind, rules: kind === 'automatic' ? form.rules : emptyCollectionRules() })
             }
           />
-          <CollectionImageCard imageUrl={form.imageUrl} onChange={patch} />
+          {form.kind === 'automatic' ? (
+            <CollectionRulesBuilder
+              rules={form.rules}
+              matches={matches}
+              onChange={(rules) => patch({ rules })}
+            />
+          ) : null}
           <TemplateSelectCard
             kind="collection"
             value={form.templateSuffix}

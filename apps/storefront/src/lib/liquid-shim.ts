@@ -4,7 +4,8 @@
  * (sliders, reveals, marquees) runs untouched; the calls it makes to Shopify's
  * endpoints are answered by our features instead:
  *
- * - `/cart/add(.js)` → our cart (`/theme-actions/cart-add`), then the cart page.
+ * - `/cart/add(.js)` → our cart (`/theme-actions/cart-add`), then the cart page (or, with the
+ *   Cart drawer app live, our drawer).
  * - `/cart.js` → our cart's count and total, in the fields themes read.
  * - `/cart/change.js`, `/cart/update.js`, `/cart/clear.js` → our cart page.
  * - `?section_id=` / `?sections=` (section rendering) → our renderer of the theme's
@@ -68,6 +69,11 @@ export type LiquidShimConfig = {
    * render the live theme, and a section only the previewed theme has answers 404.
    */
   preview?: LiquidShimPreview | undefined
+  /**
+   * The Cart drawer & upsells app is live: a theme's add to cart opens our drawer
+   * (`commerce:cart-added`) and the theme's call completes, instead of a jump to the cart page.
+   */
+  cartDrawer?: boolean | undefined
 }
 
 export type LiquidShimPreview = { token: string; version?: string }
@@ -186,6 +192,7 @@ const SHIM = `(function () {
     return nativeFetch('/theme-actions/cart-add', {
       method: 'POST', body: body, headers: Object.assign(headers, { accept: 'application/json' })
     }).then(function (res) {
+      if (res.ok && config.cartDrawer) { window.dispatchEvent(new CustomEvent('commerce:cart-added')); return res; }
       if (res.ok) { location.href = prefix + '/cart'; return pending(); }
       return res;
     });

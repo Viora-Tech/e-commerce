@@ -1,6 +1,7 @@
 import type { TranslationPair } from '@/lib/i18n'
 import abandonedDetail from './abandoned-detail'
 import account from './account'
+import actionMenu from './action-menu'
 import activity from './activity'
 import activityLog from './activity-log'
 import affiliateCreatives from './affiliate-creatives'
@@ -27,6 +28,15 @@ import bulkActions from './bulk-actions'
 import bulkEdit from './bulk-edit'
 import bulkShip from './bulk-ship'
 import businessGst from './business-gst'
+import cartUpsell from './cart-upsell'
+import cartUpsellAnalytics from './cart-upsell-analytics'
+import cartUpsellCarts from './cart-upsell-carts'
+import cartUpsellDiscounts from './cart-upsell-discounts'
+import cartUpsellEditor from './cart-upsell-editor'
+import cartUpsellExtras from './cart-upsell-extras'
+import cartUpsellHelp from './cart-upsell-help'
+import cartUpsellSettings from './cart-upsell-settings'
+import cartUpsellSticky from './cart-upsell-sticky'
 import catalogs from './catalogs'
 import chatwoot from './chatwoot'
 import checkoutDraftEdit from './checkout-draft-edit'
@@ -36,6 +46,7 @@ import codRto from './cod-rto'
 import collections from './collections'
 import commandPalette from './command-palette'
 import common from './common'
+import companies from './companies'
 import connectAside from './connect-aside'
 import content from './content'
 import contentBlog from './content-blog'
@@ -45,6 +56,7 @@ import customData from './custom-data'
 import customerAddresses from './customer-addresses'
 import customerGiftCards from './customer-gift-cards'
 import customerMerge from './customer-merge'
+import customerPage from './customer-page'
 import customerPrivacy from './customer-privacy'
 import customerSignInAs from './customer-sign-in-as'
 import customerStoreCredit from './customer-store-credit'
@@ -75,8 +87,10 @@ import emailBuilder from './email-builder'
 import emailDesign from './email-design'
 import emailSuppression from './email-suppression'
 import fedex from './fedex'
+import filesPage from './files-page'
 import filterPanel from './filter-panel'
 import gatewayKeys from './gateway-keys'
+import giftCardDetail from './gift-card-detail'
 import giftCards from './gift-cards'
 import growth from './growth'
 import growthHome from './growth-home'
@@ -115,11 +129,13 @@ import marketingCampaigns from './marketing-campaigns'
 import markets from './markets'
 import mcp from './mcp'
 import meilisearch from './meilisearch'
+import menuEditor from './menu-editor'
 import metaobjects from './metaobjects'
 import monthlyExpenses from './monthly-expenses'
 import navigation from './navigation'
 import notifications from './notifications'
 import onboarding from './onboarding'
+import orderActionsMenu from './order-actions-menu'
 import orderAppActions from './order-app-actions'
 import orderCards from './order-cards'
 import orderDetail from './order-detail'
@@ -183,6 +199,9 @@ import shopifyImportFiles from './shopify-import-files'
 import shopifyImportRun from './shopify-import-run'
 import shopifyImportSettings from './shopify-import-settings'
 import snapmint from './snapmint'
+import social from './social'
+import socialCompose from './social-compose'
+import socialSetup from './social-setup'
 import staff from './staff'
 import staffInvites from './staff-invites'
 import states from './states'
@@ -224,6 +243,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...apps,
   ...abandonedDetail,
   ...customerGiftCards,
+  ...customerPage,
   ...customerMerge,
   ...customerSignInAs,
   ...customerStoreCredit,
@@ -234,6 +254,9 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...automationRecords,
   ...automations,
   ...backInStock,
+  ...social,
+  ...socialCompose,
+  ...socialSetup,
   ...backgroundWork,
   ...billing,
   ...bluedart,
@@ -245,6 +268,15 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...bulkEdit,
   ...bulkShip,
   ...businessGst,
+  ...cartUpsell,
+  ...cartUpsellCarts,
+  ...cartUpsellAnalytics,
+  ...cartUpsellDiscounts,
+  ...cartUpsellEditor,
+  ...cartUpsellExtras,
+  ...cartUpsellHelp,
+  ...cartUpsellSettings,
+  ...cartUpsellSticky,
   ...checkoutRules,
   ...checkoutSettings,
   ...codRto,
@@ -266,9 +298,11 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...content,
   ...contentBlog,
   ...contentFiles,
+  ...filesPage,
   ...createShipment,
   ...customData,
   ...customerAddresses,
+  ...companies,
   ...customers,
   ...customersBulkEdit,
   ...customizeAi,
@@ -282,6 +316,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...shipglobal,
   ...gatewayKeys,
   ...giftCards,
+  ...giftCardDetail,
   ...drafts,
   ...draftStoreCredit,
   ...checkoutDraftEdit,
@@ -319,8 +354,11 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...rollouts,
   ...login,
   ...metaobjects,
+  ...menuEditor,
   ...navigation,
   ...onboarding,
+  ...actionMenu,
+  ...orderActionsMenu,
   ...orderAppActions,
   ...orderCards,
   ...orderDetail,

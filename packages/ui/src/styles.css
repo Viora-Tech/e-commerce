@@ -279,6 +279,12 @@
   --color-violet: var(--violet);
   --color-violet-soft: var(--violet-soft);
   --color-violet-border: var(--violet-border);
+  --color-pink: var(--pink);
+  --color-pink-soft: var(--pink-soft);
+  --color-pink-border: var(--pink-border);
+  --color-teal: var(--teal);
+  --color-teal-soft: var(--teal-soft);
+  --color-teal-border: var(--teal-border);
   --color-neutral: var(--neutral);
   --color-neutral-soft: var(--neutral-soft);
   --color-neutral-border: var(--neutral-border);
@@ -506,6 +512,13 @@
   --violet: #6d28d9;
   --violet-soft: #f5f3ff;
   --violet-border: #ddd6fe;
+  /* Icon tile tones (customers and rewards; shipping and stock), the same recipe as violet. */
+  --pink: #be185d;
+  --pink-soft: #fdf2f8;
+  --pink-border: #fbcfe8;
+  --teal: #0f766e;
+  --teal-soft: #f0fdfa;
+  --teal-border: #99f6e4;
   --neutral: #525252;
   --neutral-soft: #f5f5f5;
   --neutral-border: #e5e5e5;
@@ -654,6 +667,12 @@
   --violet: #a78bfa;
   --violet-soft: rgb(139 92 246 / 0.14);
   --violet-border: rgb(139 92 246 / 0.3);
+  --pink: #f472b6;
+  --pink-soft: rgb(236 72 153 / 0.14);
+  --pink-border: rgb(236 72 153 / 0.3);
+  --teal: #2dd4bf;
+  --teal-soft: rgb(20 184 166 / 0.14);
+  --teal-border: rgb(20 184 166 / 0.3);
   --neutral: #a3a3a3;
   --neutral-soft: rgb(255 255 255 / 0.06);
   --neutral-border: rgb(255 255 255 / 0.12);

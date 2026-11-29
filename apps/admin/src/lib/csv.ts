@@ -18,9 +18,12 @@ export function toCsv(headers: string[], rows: Cell[][]): string {
   return [headers.map(cell).join(','), ...rows.map((r) => r.map(cell).join(','))].join('\r\n')
 }
 
-/** Hands the browser a file without a round trip to the server. */
-export function downloadCsv(filename: string, csv: string): void {
-  const blob = new Blob([`﻿${csv}`], { type: 'text/csv;charset=utf-8' })
+/**
+ * Hands the browser a file without a round trip to the server. The byte-order mark makes
+ * Excel read the file as UTF-8 (₹, Hindi); `bom: false` writes a plain CSV for other tools.
+ */
+export function downloadCsv(filename: string, csv: string, { bom = true } = {}): void {
+  const blob = new Blob([bom ? `﻿${csv}` : csv], { type: 'text/csv;charset=utf-8' })
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url

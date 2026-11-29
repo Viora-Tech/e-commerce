@@ -45,3 +45,14 @@ export function customerSpentSinceSql(customerId: SQL, since: Date): SQL<number>
     where o.customer_id = ${customerId} and o.status <> 'draft' and not o.is_test
       and o.placed_at >= ${since.toISOString()}::timestamptz)`
 }
+
+/**
+ * A company's "Amount spent" (Customers > Companies): the same per-order amount as
+ * `customerSpentSql`, over the orders of every customer linked to the company, leaving out
+ * cancelled orders as well as drafts and test orders. `companyId` is a column of the outer query.
+ */
+export function companySpentSql(companyId: SQL): SQL<number> {
+  return sql<number>`(select coalesce(sum(${sql.raw(ORDER_NET_PAID)}), 0)::bigint from "order" o
+    join "customer" c on c.id = o.customer_id
+    where c.company_id = ${companyId} and o.status not in ('draft', 'cancelled') and not o.is_test)`
+}

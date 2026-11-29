@@ -1,0 +1,43 @@
+/** Copy for the Cart drawer app's Analytics page in Upcart's layout: the cart and test picker, Revenue with filter chips, cart opens, checkouts, conversion rate and top products. */
+
+export const cartUpsellAnalyticsContent = {
+  title: 'Analytics',
+  back: 'Cart drawer',
+  loadFailed: 'Analytics could not load.',
+  exportFailed: 'The CSV could not be made.',
+  download: 'Download CSV',
+  picker: {
+    cart: 'Cart',
+    test: 'Test',
+    search: 'Search',
+    overall: 'Overall',
+    allCarts: 'All carts',
+    live: 'Live carts',
+    drafts: 'Draft carts',
+    none: 'None',
+    liveTests: 'Live tests',
+    pastTests: 'Past tests',
+    noTests: 'No tests yet. Start an A/B test from the carts page.',
+    noPast: 'Ended tests are not kept yet: their numbers stay under each cart.',
+    vs: (a: string, b: string) => `${a} vs ${b}`,
+  },
+  revenue: {
+    title: 'Added revenue',
+    filters: 'Filters',
+    addons: 'Add-ons',
+    upsells: 'Upsells',
+    help: 'Items added from the cart and its offers, in orders that were not cancelled.',
+  },
+  opens: 'Cart opens',
+  checkouts: 'Orders with a cart add',
+  conversion: 'Conversion rate',
+  conversionHelp: 'Orders with a cart add per cart open.',
+  vsBefore: (pct: string) => `${pct} vs before`,
+  top: {
+    title: 'Top performing products',
+    empty: 'No products sold from the cart yet',
+    orders: (n: number) => (n === 1 ? '1 order' : `${n} orders`),
+  },
+  versions: 'Test cart against the live cart',
+  emptyChart: 'Nothing yet for this period',
+}

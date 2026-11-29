@@ -8,6 +8,7 @@ import {
   orderParcelsView,
   orderRefWhere,
   orderViewToken,
+  postPurchaseView,
   STORE_CREDIT_PROVIDER,
   storeCheckoutLook,
   storefrontOriginFor,
@@ -26,7 +27,9 @@ import { after } from 'next/server'
 import ExperimentBeacon from '@/components/analytics/experiment-beacon'
 import PixelTrack from '@/components/analytics/pixel-track'
 import CheckoutBalance from '@/components/checkout/checkout-balance'
+import PostPurchaseHost from '@/components/checkout/post-purchase-host'
 import ThankYouTemplate from '@/components/checkout/thank-you'
+import { requestCartDrawer } from '@/lib/cart-upsell-request'
 import { withThemeLogo } from '@/lib/checkout-look'
 import { currentCustomer } from '@/lib/customer-session'
 import { db } from '@/lib/db'
@@ -187,6 +190,13 @@ export default async function ThankYouPage({ params, searchParams }: Params) {
       env.SETTINGS_SECRET,
     )
   const payToken = tokenFits ? token : orderViewToken(data.order.id, env.SETTINGS_SECRET)
+  // Cart drawer & upsells app: add to this order in one tap (unpaid cash on delivery only).
+  const cartDrawer = isDraft ? null : await requestCartDrawer(storeId)
+  const postPurchase = cartDrawer?.config.postPurchase.enabled
+    ? await inStore(storeId, (tx) =>
+        postPurchaseView({ storeId, tx }, cartDrawer.config.postPurchase, data.order),
+      )
+    : null
   // A purchase for the store's A/B tests (the GrowthBook app and A/B rollouts), after a yes to
   // analytics.
   const measured =
@@ -224,6 +234,15 @@ export default async function ThankYouPage({ params, searchParams }: Params) {
         canPayOnline={data.canPayOnline}
         codPayOnline={data.codPayOnline}
         checkedOutAgain={isDraft && query.again === '1'}
+        extra={
+          postPurchase ? (
+            <PostPurchaseHost
+              data={postPurchase}
+              orderNumber={data.order.number}
+              viewToken={payToken}
+            />
+          ) : null
+        }
         look={await withThemeLogo(storeId, data.look)}
         images={data.images}
         shipTo={data.shipTo}

@@ -15,6 +15,17 @@ export default [
     online: 'ऑनलाइन स्टोर',
     notRecorded: 'सीधे आया, या रिकॉर्ड नहीं हुआ',
     onlineDirect: 'ऑनलाइन स्टोर, सीधे आया या रिकॉर्ड नहीं हुआ',
+    conversion: {
+      title: 'कन्वर्ज़न',
+      fraudRisk: 'धोखे का खतरा',
+      risk: { low: 'कम', medium: 'मध्यम', high: 'ज़्यादा' },
+      source: 'सोर्स',
+      direct: 'सीधे स्टोर पर',
+      landing: 'पहला पेज',
+      sessions: 'विज़िट',
+      sessionsOver: (n, days) => `${days} दिन में ${n} विज़िट`,
+      firstSession: 'पहली विज़िट',
+    },
     channels: {
       direct: 'सीधे',
       organic_search: 'सर्च (फ़्री)',

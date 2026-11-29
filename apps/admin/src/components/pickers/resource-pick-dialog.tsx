@@ -15,8 +15,9 @@ import { resourcePickerContent } from '@/data/resource-picker'
 import { useCopy } from '@/hooks/use-copy'
 import ResourcePickRow from './resource-pick-row'
 import type { PickItem, PickResult, PickTab } from './resource-pick-types'
+import { toggleVariantPick, withoutPartial } from './resource-pick-variants'
 
-export type { PickItem, PickPage, PickResult, PickTab } from './resource-pick-types'
+export type { PickItem, PickPage, PickResult, PickTab, PickVariant } from './resource-pick-types'
 
 type ResourcePickDialogProps = {
   open: boolean
@@ -24,8 +25,12 @@ type ResourcePickDialogProps = {
   description?: string | undefined
   /** One tab per kind of thing; a single tab hides the tab strip. */
   tabs: PickTab[]
-  /** The tab and ids already chosen; the dialog opens on that tab with them ticked. */
-  selected: { tab: string; ids: string[] }
+  /**
+   * The tab and ids already chosen; the dialog opens on that tab with them ticked. `variants`:
+   * product id -> the variants ticked, for a product only partly ticked (rows that carry
+   * `variants` expand so single variants can be ticked, like Shopify's product picker).
+   */
+  selected: { tab: string; ids: string[]; variants?: Record<string, string[]> | undefined }
   onClose: () => void
   onDone: (result: PickResult) => void
   /** One pick only (a link): ticking a row replaces the last pick, no "select all shown". */
@@ -64,6 +69,7 @@ export default function ResourcePickDialog({
   const [attempt, setAttempt] = useState(0)
   const [pickTab, setPickTab] = useState(selected.tab)
   const [pickedIds, setPickedIds] = useState<string[]>(selected.ids)
+  const [partial, setPartial] = useState<Record<string, string[]>>(selected.variants ?? {})
   const [seen, setSeen] = useState<Map<string, PickItem>>(new Map())
   const sentinelRef = useRef<HTMLDivElement>(null)
 
@@ -74,6 +80,7 @@ export default function ResourcePickDialog({
     setTab(selected.tab)
     setPickTab(selected.tab)
     setPickedIds(selected.ids)
+    setPartial(selected.variants ?? {})
     setQuery('')
   }, [open])
 
@@ -141,6 +148,7 @@ export default function ResourcePickDialog({
   // Helpers
   /** Ticking on another tab starts a fresh pick there. */
   const idsOnTab = (key: string): string[] => (pickTab === key ? pickedIds : [])
+  const partialOnTab = (key: string): Record<string, string[]> => (pickTab === key ? partial : {})
 
   // Event handlers
   const handleTab = (next: unknown) => {
@@ -156,6 +164,20 @@ export default function ResourcePickDialog({
     setPickedIds(
       on ? [...base.filter((id) => id !== item.id), item.id] : base.filter((id) => id !== item.id),
     )
+    setPartial(withoutPartial(single ? {} : partialOnTab(tab), [item.id]))
+  }
+
+  /** One variant of a product row (`toggleVariantPick`). */
+  const handleToggleVariant = (item: PickItem, variantId: string, on: boolean) => {
+    const next = toggleVariantPick(
+      { ids: idsOnTab(tab), partial: partialOnTab(tab) },
+      item,
+      variantId,
+      on,
+    )
+    setPickTab(tab)
+    setPickedIds(next.ids)
+    setPartial(next.partial)
   }
 
   const handleTogglePage = (on: boolean) => {
@@ -167,6 +189,12 @@ export default function ResourcePickDialog({
         ? [...base, ...shown.filter((id) => !base.includes(id))]
         : base.filter((id) => !shown.includes(id)),
     )
+    setPartial(withoutPartial(partialOnTab(tab), shown))
+  }
+
+  const handleClear = () => {
+    setPickedIds([])
+    setPartial({})
   }
 
   const handleDone = () => {
@@ -174,6 +202,10 @@ export default function ResourcePickDialog({
       tab: pickTab,
       ids: pickedIds,
       items: pickedIds.map((id) => seen.get(id)).filter((i): i is PickItem => Boolean(i)),
+      variants: withoutPartial(
+        partial,
+        Object.keys(partial).filter((id) => !pickedIds.includes(id)),
+      ),
     })
   }
 
@@ -184,8 +216,11 @@ export default function ResourcePickDialog({
   // Render logic
   const active = tabs.find((t) => t.key === tab) ?? tabs[0]
   const onTab = idsOnTab(tab)
+  const partsOnTab = partialOnTab(tab)
+  const partialVariants = Object.values(partial).reduce((n, ids) => n + ids.length, 0)
   const shownPicked = items.filter((i) => onTab.includes(i.id)).length
-  const allShown = items.length > 0 && shownPicked === items.length
+  const anyPartShown = items.some((i) => partsOnTab[i.id] !== undefined)
+  const allShown = items.length > 0 && shownPicked === items.length && !anyPartShown
   const someShown = shownPicked > 0 && !allShown
   const otherTabPicks = pickTab !== tab && pickedIds.length > 0
   const showEmpty = !loading && !failed && items.length === 0
@@ -262,7 +297,9 @@ export default function ResourcePickDialog({
                   key={item.id}
                   item={item}
                   checked={onTab.includes(item.id)}
+                  partial={partsOnTab[item.id]}
                   onToggle={handleToggle}
+                  onToggleVariant={handleToggleVariant}
                 />
               ))}
             </ul>
@@ -280,9 +317,13 @@ export default function ResourcePickDialog({
             className="flex items-center gap-2 text-caption text-muted-foreground"
             aria-live="polite"
           >
-            {pickedIds.length > 0 ? copy.selectedCount(pickedIds.length) : null}
+            {pickedIds.length > 0
+              ? partialVariants > 0
+                ? copy.selectedWithVariants(pickedIds.length, partialVariants)
+                : copy.selectedCount(pickedIds.length)
+              : null}
             {pickedIds.length > 0 ? (
-              <Button type="button" variant="ghost" size="xs" onClick={() => setPickedIds([])}>
+              <Button type="button" variant="ghost" size="xs" onClick={handleClear}>
                 {copy.clear}
               </Button>
             ) : null}

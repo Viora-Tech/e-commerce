@@ -27,6 +27,7 @@ import { REVIEW_SUMMARY_MARKER } from './review-summary'
 import { SECTION_WRITER_MARKER } from './section-writer'
 import { SEO_ASSISTANT_MARKER } from './seo-assistant/prompt'
 import { SEO_KEYWORDS_MARKER } from './seo-keywords/prompt'
+import { SOCIAL_CAPTION_MARKER } from './social-caption'
 import { STORE_KNOWLEDGE_MARKER } from './store-knowledge'
 
 const USAGE = {
@@ -180,6 +181,23 @@ function generated(prompt: Prompt): string {
       heading: 'Picked for you',
       body: 'We have put together a few things we think you will like. Take a look while they last.',
       button: 'Shop now',
+    })
+  }
+  if (system.includes(SOCIAL_CAPTION_MARKER)) {
+    const title = titleFrom(lastUserText(prompt))
+    return JSON.stringify({
+      captions: {
+        instagram: `Meet the ${title}.\nMade for everyday use, with a clean look that fits right in.\nTap the photo to see it up close.`,
+        facebook: `The ${title} is here. A dependable everyday pick with a clean look. Take a closer look on our store.`,
+        x: `The ${title}: clean, simple and made for every day.`,
+        youtube: `A closer look at the ${title}: what it looks like, how it feels and how it fits into your day.`,
+      },
+      hashtags: title
+        .split(/\s+/)
+        .slice(0, 3)
+        .map((w) => w.replace(/[^\p{L}\p{N}]/gu, '').toLowerCase())
+        .filter(Boolean),
+      altText: `${title} on a plain background`,
     })
   }
   if (system.includes(INBOX_AGENT_MARKER)) {

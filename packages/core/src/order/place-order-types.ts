@@ -178,6 +178,8 @@ export type State = {
   cartDiscountCode: string | null
   /** The cart's marketing touch, copied onto the order for attribution. */
   cartAttribution: MarketingAttribution | null
+  /** The cart's anonymous visitor id, copied onto the order (sessions before it). */
+  cartVisitorId: string | null
   /** The cart's pixel tracking (fbp/fbc, IP, UA, consent), copied onto the order for the Pixels app. */
   cartTracking: PixelTracking | null
   discount: ResolvedDiscount | null

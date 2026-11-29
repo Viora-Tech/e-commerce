@@ -41,6 +41,8 @@ copying: projects relicense (Unleash moved to AGPL, Cal.com moved to MIT).
 | Email | [React Email](https://github.com/resend/react-email) | MIT | Responsive email components | Campaign and transactional emails |
 | Messaging | [Novu](https://github.com/novuhq/novu) | MIT outside `enterprise/packages` | Notification workflows, digests, preference centre | Notifications |
 | Marketing | [Dittofeed](https://github.com/dittofeed/dittofeed) | MIT | Journeys, segments | Automations |
+| Marketing → Social posting | [Postiz](https://github.com/gitroomhq/postiz-app) | AGPL-3.0 (GitHub API, 2026-11-29) | One provider interface per network, a post with one row per network target, preview and per-network caption edits | Ideas only, no code: the Social posting app (`packages/plugin-social`, 2026-11-29) is our own |
+| Marketing → Social posting | [Mixpost Lite](https://github.com/inovector/mixpost) | MIT (GitHub API, 2026-11-29); PHP / Laravel | Shape of the account, post and version tables | Ideas only: nothing ports from PHP; Instagram is in the paid Pro edition |
 | Marketing | [listmonk](https://github.com/knadh/listmonk), [Mautic](https://github.com/mautic/mautic) | AGPL-3.0, GPL-3.0 | | Ideas only |
 | Analytics | [Umami](https://github.com/umami-software/umami) | MIT | Sessions, referrers, visitor map | Live view globe and analytics; adopted as the Umami app (connection plugin, `packages/plugin-umami`, 2026-10-10) |
 | Analytics | [PostHog](https://github.com/PostHog/posthog) | MIT outside `ee/` | Funnels, feature flags, session replay design | Ideas, selective code |

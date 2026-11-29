@@ -30,6 +30,8 @@ export type MetaEventInput = {
   contents?: MetaContent[] | undefined
   /** The order number shown to the merchant (`1042`). */
   orderNumber?: string | number | null | undefined
+  /** Search: the words searched for. */
+  searchString?: string | null | undefined
 }
 
 export type MetaServerEvent = {
@@ -45,7 +47,8 @@ export type MetaServerEvent = {
     fbc?: string
   }
   custom_data?: {
-    currency: 'INR'
+    currency?: 'INR'
+    search_string?: string
     value?: number
     content_ids?: string[]
     contents?: { id: string; quantity: number; item_price: number }[]
@@ -90,6 +93,7 @@ export function buildMetaEvent(e: MetaEventInput): MetaServerEvent {
     if (e.orderNumber != null) custom.order_id = String(e.orderNumber)
     event.custom_data = custom
   }
+  if (e.searchString) event.custom_data = { ...event.custom_data, search_string: e.searchString }
   return event
 }
 

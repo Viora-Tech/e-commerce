@@ -1010,6 +1010,29 @@ export type CustomerAddress = {
   phone?: string | null
 }
 
+/**
+ * A business that buys from the store (Customers > Companies, Shopify's simple B2B companies):
+ * its GSTIN for GST invoices, a billing and a shipping address, and a note. Customers link to it
+ * by `customer.company_id` as its contacts, one company per customer. Deleting a company only
+ * unlinks its contacts.
+ */
+export const company = pgTable(
+  'company',
+  {
+    id: id(),
+    storeId: storeId(),
+    name: text('name').notNull(),
+    /** Validated GSTIN (upper case, `validateGstin`); null when the business has none. */
+    gstin: text('gstin'),
+    note: text('note'),
+    billingAddress: jsonb('billing_address').$type<CustomerAddress>(),
+    shippingAddress: jsonb('shipping_address').$type<CustomerAddress>(),
+    createdAt: createdAt(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('company_store_name').on(t.storeId, t.name)],
+)
+
 /** One row per shopper per store, keyed by lower-cased email; orders link to it. */
 export const customer = pgTable(
   'customer',
@@ -1062,6 +1085,8 @@ export const customer = pgTable(
      */
     anonymisedAt: timestamp('anonymised_at', { withTimezone: true }),
     mergedIntoId: uuid('merged_into_id'), // erased stub merged into this customer (core `mergeCustomers`, FK in 0243)
+    /** The company (B2B) this customer is a contact of; null for a private shopper (0280). */
+    companyId: uuid('company_id').references(() => company.id),
     createdAt: createdAt(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -1070,6 +1095,7 @@ export const customer = pgTable(
     index('customer_store_phone_index').on(t.storeId, t.phoneIndex),
     /** The Customers list's default sort (newest first) and its date filters (0231). */
     index('customer_store_created').on(t.storeId, t.createdAt),
+    index('customer_company').on(t.companyId),
   ],
 )
 
@@ -1272,6 +1298,11 @@ export const cart = pgTable(
     customerName: text('customer_name'),
     /** Where the shopper came from (UTM, referrer, marketing click); copied onto the order. */
     attribution: jsonb('attribution').$type<MarketingAttribution>(),
+    /**
+     * The anonymous `wc_vid` visitor id (consented shoppers only); the order copies it so its
+     * Conversion card can count the visitor's `marketing_session` rows. Null before 29 Nov 2026.
+     */
+    visitorId: text('visitor_id'),
     /** Pixels app: the shopper's fbp/fbc, IP, UA and consent, from the storefront collector. */
     tracking: jsonb('tracking').$type<PixelTracking>(),
     /**
@@ -1479,6 +1510,8 @@ export const order = pgTable(
     tags: text('tags').array().notNull().default([]),
     /** Snapshot of the cart's attribution when the order was placed; drives Marketing reports. */
     attribution: jsonb('attribution').$type<MarketingAttribution>(),
+    /** The cart's anonymous visitor id at placement: sessions before the order. Null on old orders. */
+    visitorId: text('visitor_id'),
     /** Snapshot of the cart's `tracking` (Pixels app); ip/ua are cleared after 30 days. */
     tracking: jsonb('tracking').$type<PixelTracking>(),
     /**
@@ -2224,7 +2257,11 @@ export type DiscountStatus = 'active' | 'disabled'
  * Shopify's four discount types plus combo deals; `method` still says what a products/order/bxgy
  * discount gives (a combo keeps its own discount on each combo).
  */
-export type DiscountType = 'products' | 'order' | 'bxgy' | 'shipping' | 'combo'
+/**
+ * `gift`: a free (or cheaper) gift once a goal is met; the goal is measured without the gift
+ * unit it gives. Written by the Cart drawer & upsells app's reward tiers (`discounts/gift.ts`).
+ */
+export type DiscountType = 'products' | 'order' | 'bxgy' | 'shipping' | 'combo' | 'gift'
 /** `first_time`: only a shopper with no earlier paid order (`discounts/eligibility.ts`). */
 export type DiscountEligibility = 'all' | 'segments' | 'customers' | 'first_time'
 /** Which other discount classes this one may stack with at checkout. */
@@ -2239,7 +2276,8 @@ export type DiscountBxgy = {
     kind: 'quantity' | 'amount'
     quantity: number
     amountPaise: number
-    appliesTo: 'products' | 'collections'
+    /** `all`: any item in the cart (the Cart drawer app's upsell discount); never offered in the form. */
+    appliesTo: 'products' | 'collections' | 'all'
     ids: string[]
   }
   gets: { quantity: number; appliesTo: 'products' | 'collections'; ids: string[] }
@@ -2278,6 +2316,12 @@ export const discount = pgTable(
     minSubtotalPaise: integer('min_subtotal_paise'),
     /** Minimum number of items (eligible items for a products discount) in the cart. */
     minQuantity: integer('min_quantity'),
+    /**
+     * Stops applying once the goal reaches this (same measure as the minimum: items when
+     * `min_quantity` is set, else paise). The Cart drawer's "highest tier only" rewards set it to
+     * the next tier's goal; null (every merchant discount) means no upper bound.
+     */
+    goalBelow: integer('goal_below'),
     appliesTo: text('applies_to').$type<DiscountAppliesTo>().notNull().default('all'),
     /** Product or collection ids when applies_to narrows the scope. */
     appliesToIds: jsonb('applies_to_ids').$type<string[]>().notNull().default([]),
@@ -2313,6 +2357,11 @@ export const discount = pgTable(
     startsAt: timestamp('starts_at', { withTimezone: true }),
     endsAt: timestamp('ends_at', { withTimezone: true }),
     status: text('status').$type<DiscountStatus>().notNull().default('active'),
+    /**
+     * The app that owns this discount (`cart-upsell` for the Cart drawer's reward tiers and
+     * upsell discount); null for a merchant's own. Owned rows are changed only by their app.
+     */
+    managedBy: text('managed_by'),
     createdAt: createdAt(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

@@ -141,6 +141,9 @@ export const deliveryOptionsContent = {
     targets: {
       all: () => 'All products',
       products: (n: number) => (n === 1 ? '1 product' : `${n} products`),
+      /** Some of a product's variants picked: "1 product · 2 variants". */
+      productVariants: (products: number, variants: number) =>
+        `${products === 1 ? '1 product' : `${products} products`} · ${variants === 1 ? '1 variant' : `${variants} variants`}`,
       collections: (n: number) => (n === 1 ? '1 collection' : `${n} collections`),
       tags: (tags: string) => `Tagged ${tags}`,
       types: (types: string) => `Type ${types}`,

@@ -8,7 +8,7 @@ export const DiscountStatusSchema = z.enum(['active', 'disabled'])
  * Shopify's four types (amount off products, amount off order, buy X get Y, free shipping)
  * plus combo deals.
  */
-const DiscountTypeSchema = z.enum(['products', 'order', 'bxgy', 'shipping', 'combo'])
+const DiscountTypeSchema = z.enum(['products', 'order', 'bxgy', 'shipping', 'combo', 'gift'])
 const DiscountEligibilitySchema = z.enum(['all', 'segments', 'customers', 'first_time'])
 
 const DiscountCombinesWithSchema = z.object({
@@ -25,12 +25,18 @@ const scopeSchema = z.object({
 })
 
 /** Buy X get Y: what the shopper buys, what they get, and a per-order cap. */
+const buysFields = {
+  kind: z.enum(['quantity', 'amount']),
+  quantity: z.number().int().min(0).max(10_000),
+  amountPaise: z.number().int().min(0).max(1_000_000_000),
+}
+
+/** `all` (any item) is only written by the Cart drawer app's upsell discount. */
 const DiscountBxgySchema = z.object({
-  buys: scopeSchema.extend({
-    kind: z.enum(['quantity', 'amount']),
-    quantity: z.number().int().min(0).max(10_000),
-    amountPaise: z.number().int().min(0).max(1_000_000_000),
-  }),
+  buys: z.union([
+    scopeSchema.extend(buysFields),
+    z.object({ appliesTo: z.literal('all'), ids: z.array(z.uuid()).max(0), ...buysFields }),
+  ]),
   gets: scopeSchema.extend({ quantity: z.number().int().min(1).max(10_000) }),
   maxUsesPerOrder: z.number().int().min(1).max(10_000).nullable(),
 })
@@ -138,6 +144,9 @@ function checkType(
   if (d.type === 'products' && d.appliesTo === 'all') {
     ctx.addIssue({ code: 'custom', path: ['appliesTo'], message: 'Pick products or collections' })
   }
+  if (d.type === 'gift' && (d.appliesTo !== 'products' || d.method === 'free_shipping')) {
+    ctx.addIssue({ code: 'custom', path: ['appliesTo'], message: 'Pick the gift product' })
+  }
   if (d.type === 'combo' && (!d.combos || d.combos.length === 0)) {
     ctx.addIssue({ code: 'custom', path: ['combos'], message: 'Add at least one combo' })
   }
@@ -165,6 +174,8 @@ export const DiscountInputSchema = z
     minSubtotalPaise: z.number().int().min(0).max(1_000_000_000).nullable().optional(),
     /** Minimum number of items; Shopify offers it instead of a minimum amount. */
     minQuantity: z.number().int().min(1).max(10_000).nullable().optional(),
+    /** Upper bound on the goal (the Cart drawer's "highest tier only"); never on the Discounts form. */
+    goalBelow: z.number().int().min(1).max(1_000_000_000).nullable().optional(),
     appliesTo: DiscountAppliesToSchema.default('all'),
     appliesToIds: z.array(z.uuid()).max(500).default([]),
     /**

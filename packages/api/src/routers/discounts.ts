@@ -5,6 +5,7 @@ import { can, PAGE_SIZE_MAX, SEARCH_MAX } from '../procedures'
 import {
   createDiscount,
   DiscountCodeTaken,
+  DiscountManaged,
   deleteDiscount,
   discountStats,
   duplicateDiscount,
@@ -15,12 +16,15 @@ import {
 } from '../services/discount.service'
 
 const LIFECYCLES = ['active', 'scheduled', 'expired', 'disabled'] as const
-const TYPES = ['products', 'order', 'bxgy', 'shipping', 'combo'] as const
+const TYPES = ['products', 'order', 'bxgy', 'shipping', 'combo', 'gift'] as const
 
 function surfaceCodeClash<T>(work: () => Promise<T>): Promise<T> {
   return work().catch((err: unknown) => {
     if (err instanceof DiscountCodeTaken) {
       throw new ORPCError('CONFLICT', { message: err.message })
+    }
+    if (err instanceof DiscountManaged) {
+      throw new ORPCError('PRECONDITION_FAILED', { message: err.message })
     }
     throw err
   })
@@ -49,6 +53,8 @@ export const discountsRouter = {
         usedMax: z.number().int().min(0).optional(),
         /** Has used up its total limit (true), or has room or no limit (false). */
         limitReached: z.boolean().optional(),
+        /** Made by one of these apps (the app's id, e.g. `cart-upsell`). */
+        managedBy: z.array(z.string().trim().min(1).max(64)).max(10).optional(),
       }),
     )
     .handler(({ context, input }) => listDiscounts(context.tx, input)),
@@ -75,7 +81,9 @@ export const discountsRouter = {
 
   toggle: can(permissions.DISCOUNTS_WRITE)
     .input(z.object({ id: z.uuid(), status: z.enum(['active', 'disabled']) }))
-    .handler(({ context, input }) => setDiscountStatus(context.tx, input.id, input.status)),
+    .handler(({ context, input }) =>
+      surfaceCodeClash(() => setDiscountStatus(context.tx, input.id, input.status)),
+    ),
 
   duplicate: can(permissions.DISCOUNTS_WRITE)
     .input(z.object({ id: z.uuid() }))
@@ -83,5 +91,5 @@ export const discountsRouter = {
 
   delete: can(permissions.DISCOUNTS_WRITE)
     .input(z.object({ id: z.uuid() }))
-    .handler(({ context, input }) => deleteDiscount(context.tx, input.id)),
+    .handler(({ context, input }) => surfaceCodeClash(() => deleteDiscount(context.tx, input.id))),
 }

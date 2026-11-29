@@ -14,8 +14,9 @@ type Loaded = Record<string, Record<string, string[]>>
  * What installed apps say about the orders on screen (`api.apps.orderStates`: `invoiced`,
  * `invoice-pdf`), for the actions gated by `whenState`. Asked once per order, and only when an
  * app has such an action; `forget` asks again after an action ran, and a GST invoices change
- * (the order page's Invoices card) asks again for every order. Unknown orders get null, so
- * their gated actions stay hidden until the answer arrives.
+ * (the order page's Invoices card) asks again for every order. Unknown orders get null (the
+ * menus show their gated actions disabled meanwhile); `retry` asks again for orders still
+ * unknown, e.g. when a menu opens after a failed ask.
  */
 export function useOrderAppStates(
   groups: readonly OrderActionGroup[],
@@ -23,6 +24,7 @@ export function useOrderAppStates(
 ) {
   // Hooks
   const [loaded, setLoaded] = useState<Loaded>({})
+  const [attempt, setAttempt] = useState(0)
   const gated = groups.some((g) => g.actions.some((a) => a.whenState?.length))
   const key = orderIds.join(',')
 
@@ -33,7 +35,8 @@ export function useOrderAppStates(
   }, [])
 
   useEffect(() => {
-    if (!gated || !key) return
+    // `attempt` changes on `retry`: the orders still missing are asked for again.
+    if (!gated || !key || attempt < 0) return
     const missing = key.split(',').filter((id) => !(id in loaded))
     if (missing.length === 0) return
     let live = true
@@ -53,7 +56,7 @@ export function useOrderAppStates(
     return () => {
       live = false
     }
-  }, [gated, key, loaded])
+  }, [gated, key, loaded, attempt])
 
   // Helpers
   const statesOf = (orderId: string): OrderAppStates => loaded[orderId] ?? null
@@ -65,5 +68,9 @@ export function useOrderAppStates(
     })
   }
 
-  return { statesOf, forget }
+  const retry = () => {
+    if (gated && orderIds.some((id) => !(id in loaded))) setAttempt((n) => n + 1)
+  }
+
+  return { statesOf, forget, retry }
 }

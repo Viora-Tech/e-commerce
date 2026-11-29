@@ -14,6 +14,7 @@ import {
 } from '@commerce/core'
 import type { Db } from '@commerce/db'
 import { handleShopifyAppWebhook, isShopifyAppTopic } from '@commerce/plugin-shopify-import/server'
+import { forgetSocialMetaUser } from '@commerce/plugin-social/server'
 import { type Context, Hono } from 'hono'
 import { peerAddress, WEBHOOK_REJECTED_BODY } from './webhook-reply'
 
@@ -36,12 +37,15 @@ export type PlatformWebhookConfig = {
 export type PlatformWebhookHandlers = {
   meta: (db: Db, payload: MetaWebhookPayload, settingsSecret: string) => Promise<number>
   forgetMetaUser: (db: Db, userId: string) => Promise<number>
+  /** Social posting app: the user's connected Pages and Instagram accounts (`meta_social`). */
+  forgetSocialUser: (db: Db, userId: string) => Promise<number>
   shopify: typeof handleShopifyAppWebhook
 }
 
 const DEFAULT_HANDLERS: PlatformWebhookHandlers = {
   meta: (db, payload, settingsSecret) => handleMetaWebhook(db, payload, new Date(), settingsSecret),
   forgetMetaUser: (db, userId) => forgetMetaUser(db, userId),
+  forgetSocialUser: (db, userId) => forgetSocialMetaUser(db, userId),
   shopify: handleShopifyAppWebhook,
 }
 
@@ -117,10 +121,14 @@ export function platformWebhooks(
     return parseMetaSignedRequest(signed, config.metaAppSecret)?.user_id ?? null
   }
 
+  /** Sales channels (`meta`) and Social posting (`meta_social`) each drop this user's access. */
+  const forgetEverywhere = async (userId: string) =>
+    (await handlers.forgetMetaUser(db, userId)) + (await handlers.forgetSocialUser(db, userId))
+
   app.post('/webhooks/platform/meta/deauthorize', async (c) => {
     const userId = await signedUser(c)
     if (!userId) return reject(c, 'meta', 'bad signed_request')
-    const stores = await handlers.forgetMetaUser(db, userId)
+    const stores = await forgetEverywhere(userId)
     c.var.log?.set({ webhook: { platform: 'meta', event: 'deauthorize', stores } })
     return c.json({ ok: true })
   })
@@ -128,7 +136,7 @@ export function platformWebhooks(
   app.post('/webhooks/platform/meta/data-deletion', async (c) => {
     const userId = await signedUser(c)
     if (!userId) return reject(c, 'meta', 'bad signed_request')
-    const stores = await handlers.forgetMetaUser(db, userId)
+    const stores = await forgetEverywhere(userId)
     const code = deletionCode(config.settingsSecret)
     c.var.log?.set({ webhook: { platform: 'meta', event: 'data-deletion', stores } })
     return c.json({

@@ -33,11 +33,13 @@ import {
   AFFILIATE_CIPHER_COLUMNS,
   refreshAffiliatePhoneIndexes,
 } from '@commerce/plugin-affiliates/server'
+import { SOCIAL_CIPHER_COLUMNS } from '@commerce/plugin-social/server'
 
 /** Plugin-owned encrypted columns core does not know about. */
 const PLUGIN_COLUMNS: CipherColumn[] = [
   { label: 'Shopify import tokens', table: 'shopify_import_connection', column: 'access_token' },
   ...AFFILIATE_CIPHER_COLUMNS,
+  ...SOCIAL_CIPHER_COLUMNS,
 ]
 
 async function main() {

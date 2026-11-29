@@ -11,7 +11,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import DataCard from '@/components/layout/data-card'
 import DataCardSkeleton from '@/components/layout/data-card-skeleton'
-import StatusChip from '@/components/layout/status-chip'
+import MoreDetails from '@/components/layout/more-details'
 import TotalsList, { type TotalsLine } from '@/components/layout/totals-list'
 import { profitCardContent } from '@/data/order-cards'
 import { useCopy, useFormat } from '@/hooks/use-copy'
@@ -41,7 +41,9 @@ const NOTE_ORDER: NoteKey[] = [
 
 /**
  * What the order earned after goods, packing, delivery, payment fees and RTO, with why it may be
- * off. While packing, delivery or a fee is an estimate the profit is a floor ("at least").
+ * off. While packing, delivery or a fee is an estimate the profit is a floor ("at least"). One
+ * line (profit · margin · Estimated); the breakdown, notes and the courier charge box open with
+ * View more details (Figma "Order page · Right column review", change 2).
  */
 export default function ProfitCard({ orderId, shipment }: ProfitCardProps) {
   // Hooks
@@ -82,7 +84,7 @@ export default function ProfitCard({ orderId, shipment }: ProfitCardProps) {
   // Early returns
   if (hidden && !profit) return null
   // A card of the loaded one's size while the figures load, so the side column does not jump.
-  if (!profit) return <DataCardSkeleton fields={0} lines={7} />
+  if (!profit) return <DataCardSkeleton fields={0} lines={2} />
 
   // Render logic
   // [label, paise, a cost taken off (shown with a minus), shown at all]
@@ -121,60 +123,74 @@ export default function ProfitCard({ orderId, shipment }: ProfitCardProps) {
     },
   ]
 
+  const marginText =
+    profit.marginBps !== null
+      ? copy.margin(
+          formatPercent(profit.marginBps / 10_000, {
+            locale: fmt.intl,
+            maximumFractionDigits: 1,
+          }),
+        )
+      : null
+
   return (
-    <DataCard
-      title={copy.title}
-      action={
-        profit.estimated ? <StatusChip tone="attention">{copy.estimatedTag}</StatusChip> : null
-      }
-    >
-      <TotalsList lines={lines} />
-      {profit.marginBps !== null ? (
-        <p className="mt-2 text-right text-caption text-muted-foreground">
-          {copy.margin(
-            formatPercent(profit.marginBps / 10_000, {
-              locale: fmt.intl,
-              maximumFractionDigits: 1,
-            }),
-          )}
-        </p>
-      ) : null}
-      {notes.length > 0 ? (
-        <ul className="mt-3 flex flex-col gap-1 text-caption text-muted-foreground">
-          {notes.map((k) => (
-            <li key={k}>{copy.notes[k]}</li>
+    <DataCard title={copy.title}>
+      <div className="flex flex-col gap-3 text-body">
+        <p>
+          <span className={loss ? 'font-medium text-danger' : 'font-medium text-ink-strong'}>
+            {profit.estimated ? copy.atLeast(profitText) : profitText}
+          </span>
+          {[marginText, profit.estimated ? copy.estimatedTag : null].filter(Boolean).map((part) => (
+            <span key={part} className="text-muted-foreground">
+              {` · ${part}`}
+            </span>
           ))}
-        </ul>
-      ) : null}
-      {profit.estimated ? (
-        <p className="mt-2 text-caption text-muted-foreground">{copy.floor}</p>
-      ) : null}
-      {profit.flags.feeMissing || profit.flags.feeFromRate ? (
-        <Link
-          href={routes.settings.costs()}
-          className="mt-2 inline-block text-caption text-primary hover:underline"
-        >
-          {copy.setRates}
-        </Link>
-      ) : null}
-      {shipment ? (
-        <div className="mt-3 flex items-end gap-2">
-          <Field className="flex-1">
-            <FieldLabel htmlFor="profit-courier-charge">{copy.courierLabel}</FieldLabel>
-            <Input
-              id="profit-courier-charge"
-              inputMode="decimal"
-              value={charge}
-              onChange={(e) => setCharge(e.target.value)}
-              disabled={saving}
-            />
-          </Field>
-          <Button variant="outline" onClick={handleSaveCharge} loading={saving} disabled={saving}>
-            <Save aria-hidden="true" />
-            {copy.courierSave}
-          </Button>
-        </div>
-      ) : null}
+        </p>
+        <MoreDetails>
+          <TotalsList lines={lines} />
+          {notes.length > 0 ? (
+            <ul className="flex flex-col gap-1 text-caption text-muted-foreground">
+              {notes.map((k) => (
+                <li key={k}>{copy.notes[k]}</li>
+              ))}
+            </ul>
+          ) : null}
+          {profit.estimated ? (
+            <p className="text-caption text-muted-foreground">{copy.floor}</p>
+          ) : null}
+          {profit.flags.feeMissing || profit.flags.feeFromRate ? (
+            <Link
+              href={routes.settings.costs()}
+              className="inline-block w-fit text-caption text-primary hover:underline"
+            >
+              {copy.setRates}
+            </Link>
+          ) : null}
+          {shipment ? (
+            <div className="flex items-end gap-2">
+              <Field className="flex-1">
+                <FieldLabel htmlFor="profit-courier-charge">{copy.courierLabel}</FieldLabel>
+                <Input
+                  id="profit-courier-charge"
+                  inputMode="decimal"
+                  value={charge}
+                  onChange={(e) => setCharge(e.target.value)}
+                  disabled={saving}
+                />
+              </Field>
+              <Button
+                variant="outline"
+                onClick={handleSaveCharge}
+                loading={saving}
+                disabled={saving}
+              >
+                <Save aria-hidden="true" />
+                {copy.courierSave}
+              </Button>
+            </div>
+          ) : null}
+        </MoreDetails>
+      </div>
     </DataCard>
   )
 }

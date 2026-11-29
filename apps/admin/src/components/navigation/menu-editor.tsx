@@ -2,17 +2,17 @@
 
 import { Trash2 } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import { Field, FieldDescription, FieldLabel } from '@commerce/ui/shadcn/field'
+import { Field, FieldLabel } from '@commerce/ui/shadcn/field'
 import { Input } from '@commerce/ui/shadcn/input'
 import { appendNode, findNode, removeNode, replaceNode } from '@commerce/ui/sortable/tree'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import DataCard from '@/components/layout/data-card'
-import EmptyState from '@/components/layout/empty-state'
+import PageBody from '@/components/layout/page-body'
 import PageHeader from '@/components/layout/page-header'
-import ProoflyDetailPage from '@/components/layout/proofly-detail-page'
 import SaveBar from '@/components/layout/save-bar'
+import { menuEditorContent } from '@/data/menu-editor'
 import { type MenuItem, menusContent } from '@/data/menus'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
@@ -20,7 +20,13 @@ import { routes } from '@/lib/routes'
 import DeleteMenuDialog from './delete-menu-dialog'
 import LinkCheckBanner from './link-check-banner'
 import { useLinkProblems } from './link-problems'
-import MenuItemDialog from './menu-item-dialog'
+import {
+  checkableItems,
+  checkItem,
+  type ItemErrors,
+  invalidItems,
+  tidyItem,
+} from './menu-item-check'
 import MenuTree from './menu-tree'
 import type { MenuPlacement } from './placements'
 
@@ -38,33 +44,55 @@ const snapshot = (draft: Draft) => JSON.stringify(draft)
 const countLinks = (items: MenuItem[]): number =>
   items.reduce((n, item) => n + 1 + countLinks(item.children ?? []), 0)
 
-/** One menu: its items on the left, name, handle and a preview on the right; saved from the save bar. */
+const without = <K, V>(map: ReadonlyMap<K, V>, key: K) => {
+  const next = new Map(map)
+  next.delete(key)
+  return next
+}
+
+/**
+ * One menu, laid out like Shopify's menu page: the name card, then the items as separate cards
+ * in a tree. Adding or editing an item opens it in place (Label and Link); every change shows
+ * the save bar, which saves the whole menu or discards back to the last save.
+ */
 export default function MenuEditor({ menu, placements }: MenuEditorProps) {
   // Hooks
   const copy = useCopy(menusContent)
+  const page = useCopy(menuEditorContent)
   const router = useRouter()
   const [draft, setDraft] = useState<Draft>({ title: menu.title, items: menu.items })
   const [saved, setSaved] = useState(() => snapshot({ title: menu.title, items: menu.items }))
   const [saving, setSaving] = useState(false)
-  const [dialogOpen, setDialogOpen] = useState(false)
-  const [editing, setEditing] = useState<MenuItem | null>(null)
-  const [addParent, setAddParent] = useState<string | null>(null)
+  const [editing, setEditing] = useState<string[]>([])
+  const [focusId, setFocusId] = useState<string | null>(null)
+  const [errors, setErrors] = useState<ReadonlyMap<string, ItemErrors>>(new Map())
+  const [pickedTitles, setPickedTitles] = useState<ReadonlyMap<string, string>>(new Map())
   const [removing, setRemoving] = useState(false)
-  const problems = useLinkProblems(draft.items)
+  const problems = useLinkProblems(checkableItems(draft.items).map(tidyItem))
 
   // Event handlers
   const handleSave = async () => {
+    const invalid = invalidItems(draft.items)
+    if (invalid.size > 0) {
+      setErrors(invalid)
+      setEditing((prev) => [...new Set([...prev, ...invalid.keys()])])
+      toast.error(page.saveBlocked)
+      return
+    }
     setSaving(true)
     try {
+      const items = draft.items.map(tidyItem)
       const row = await api.navigation.save({
         id: menu.id,
         title: draft.title.trim() || menu.title,
         handle: menu.handle,
-        items: draft.items,
+        items,
       })
-      const next = { title: row?.title ?? draft.title, items: row?.items ?? draft.items }
+      const next = { title: row?.title ?? draft.title, items: row?.items ?? items }
       setDraft(next)
       setSaved(snapshot(next))
+      setEditing([])
+      setErrors(new Map())
       toast.success(copy.editor.saved)
     } catch {
       toast.error(copy.editor.failed)
@@ -73,40 +101,57 @@ export default function MenuEditor({ menu, placements }: MenuEditorProps) {
     }
   }
 
-  const handleDiscard = () => setDraft(JSON.parse(saved) as Draft)
+  const handleDiscard = () => {
+    setDraft(JSON.parse(saved) as Draft)
+    setEditing([])
+    setErrors(new Map())
+    setPickedTitles(new Map())
+  }
 
   const handleItemsChange = (items: MenuItem[]) => setDraft((prev) => ({ ...prev, items }))
 
   const handleAdd = (parentId: string | null) => {
-    setEditing(null)
-    setAddParent(parentId)
-    setDialogOpen(true)
+    const item: MenuItem = { id: crypto.randomUUID(), title: '', type: 'url', value: '' }
+    setDraft((prev) => ({ ...prev, items: appendNode(prev.items, item, parentId) }))
+    setEditing((prev) => [...prev, item.id])
+    setFocusId(item.id)
   }
 
-  const handleEdit = (item: MenuItem) => {
-    setEditing(item)
-    setAddParent(null)
-    setDialogOpen(true)
+  const handleEdit = (id: string) => {
+    setEditing((prev) => (prev.includes(id) ? prev : [...prev, id]))
+    setFocusId(id)
+  }
+
+  const handleItemChange = (item: MenuItem, pickedTitle?: string) => {
+    setDraft((prev) => ({ ...prev, items: replaceNode(prev.items, item) }))
+    setPickedTitles((prev) => {
+      const next = new Map(prev)
+      if (pickedTitle) next.set(item.id, pickedTitle)
+      else next.delete(item.id)
+      return next
+    })
+    // A field fixed since the last Done clears its message.
+    if (errors.has(item.id)) {
+      const left = checkItem(item)
+      setErrors((prev) => (left ? new Map(prev).set(item.id, left) : without(prev, item.id)))
+    }
+  }
+
+  const handleDone = (id: string) => {
+    const item = findNode(draft.items, id)
+    const problem = item ? checkItem(item) : null
+    if (problem) {
+      setErrors((prev) => new Map(prev).set(id, problem))
+      return
+    }
+    setErrors((prev) => without(prev, id))
+    setEditing((prev) => prev.filter((e) => e !== id))
   }
 
   const handleRemove = (id: string) => {
     setDraft((prev) => ({ ...prev, items: removeNode(prev.items, id) }))
-  }
-
-  const handleSaveItem = (item: MenuItem) => {
-    setDraft((prev) => ({
-      ...prev,
-      items: findNode(prev.items, item.id)
-        ? replaceNode(prev.items, item)
-        : appendNode(prev.items, item, addParent),
-    }))
-    setDialogOpen(false)
-    setEditing(null)
-  }
-
-  const handleDialogOpenChange = (open: boolean) => {
-    setDialogOpen(open)
-    if (!open) setEditing(null)
+    setEditing((prev) => prev.filter((e) => e !== id))
+    setErrors((prev) => without(prev, id))
   }
 
   // Render logic
@@ -114,83 +159,49 @@ export default function MenuEditor({ menu, placements }: MenuEditorProps) {
   const where = copy.usedInJoin(placements.map((p) => copy.where[p]))
 
   return (
-    <ProoflyDetailPage
-      header={
-        <PageHeader
-          title={draft.title.trim() || menu.title}
-          summary={copy.editor.summary(countLinks(draft.items), where)}
-          back={{ label: copy.editor.back, href: routes.content.menus() }}
-          actions={
-            <Button type="button" variant="outline" onClick={() => setRemoving(true)}>
-              <Trash2 aria-hidden="true" />
-              {copy.editor.deleteMenu}
-            </Button>
-          }
-        />
-      }
-      main={
-        <DataCard title={copy.editor.itemsHeading} subtitle={copy.editor.hint} flush>
-          {/* A hairline under the title, then the banner and the rows edge to edge. */}
-          <div className="border-t border-line">
-            <LinkCheckBanner count={problems.size} />
-            {draft.items.length === 0 ? (
-              <EmptyState variant="plain" size="sm" body={copy.editor.empty} />
-            ) : null}
-            <MenuTree
-              items={draft.items}
-              onChange={handleItemsChange}
-              onEdit={handleEdit}
-              onRemove={handleRemove}
-              onAdd={handleAdd}
-              problems={problems}
-            />
-          </div>
-        </DataCard>
-      }
-      side={
-        <>
-          <DataCard title={copy.editor.previewHeading}>
-            {/* Each top item with what drops down under it, two levels deep (audit #160). */}
-            <div className="flex min-h-14 flex-wrap items-start gap-x-6 gap-y-3 rounded-lg bg-muted px-4 py-3 text-caption text-ink-strong">
-              {draft.items.length === 0 ? (
-                <span className="text-muted-foreground">{copy.editor.previewEmpty}</span>
-              ) : (
-                draft.items.map((item) => (
-                  <div key={item.id} className="flex min-w-0 flex-col gap-1">
-                    <span className="font-medium">{item.title}</span>
-                    {item.children?.map((child) => (
-                      <div key={child.id} className="flex flex-col gap-0.5 pl-2">
-                        <span className="text-foreground">{child.title}</span>
-                        {child.children?.map((leaf) => (
-                          <span key={leaf.id} className="pl-2 text-muted-foreground">
-                            {leaf.title}
-                          </span>
-                        ))}
-                      </div>
-                    ))}
-                  </div>
-                ))
-              )}
-            </div>
-          </DataCard>
-          <DataCard title={copy.editor.detailsHeading} bodyClassName="flex flex-col gap-4">
-            <Field>
-              <FieldLabel htmlFor="menu-title">{copy.create.titleLabel}</FieldLabel>
-              <Input
-                id="menu-title"
-                value={draft.title}
-                onChange={(e) => setDraft((prev) => ({ ...prev, title: e.target.value }))}
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="menu-handle">{copy.editor.handleLabel}</FieldLabel>
-              <Input id="menu-handle" value={menu.handle} readOnly />
-              <FieldDescription>{copy.editor.handleHelp}</FieldDescription>
-            </Field>
-          </DataCard>
-        </>
-      }
-    >
+    <PageBody width="form">
+      <PageHeader
+        title={draft.title.trim() || menu.title}
+        summary={copy.editor.summary(countLinks(draft.items), where)}
+        back={{ label: copy.editor.back, href: routes.content.menus() }}
+        actions={
+          <Button type="button" variant="outline" onClick={() => setRemoving(true)}>
+            <Trash2 aria-hidden="true" />
+            {copy.editor.deleteMenu}
+          </Button>
+        }
+      />
+      <DataCard bodyClassName="flex flex-col gap-2">
+        <Field>
+          <FieldLabel htmlFor="menu-title">{page.nameLabel}</FieldLabel>
+          <Input
+            id="menu-title"
+            value={draft.title}
+            onChange={(e) => setDraft((prev) => ({ ...prev, title: e.target.value }))}
+          />
+        </Field>
+        <p className="text-body text-muted-foreground">{page.handleLine(menu.handle)}</p>
+      </DataCard>
+      {/* overflow-visible: the link picker floats out of the card, as Shopify's does. */}
+      <DataCard title={page.itemsHeading} subtitle={copy.editor.hint} className="overflow-visible">
+        <div className="flex flex-col gap-1">
+          <LinkCheckBanner count={problems.size} />
+          <MenuTree
+            items={draft.items}
+            onChange={handleItemsChange}
+            editing={editing}
+            focusId={focusId}
+            errors={errors}
+            pickedTitles={pickedTitles}
+            onEdit={handleEdit}
+            onItemChange={handleItemChange}
+            onDone={handleDone}
+            onRemove={handleRemove}
+            onAdd={handleAdd}
+            problems={problems}
+          />
+        </div>
+      </DataCard>
       <SaveBar
         open={dirty}
         message={copy.editor.unsaved}
@@ -199,12 +210,6 @@ export default function MenuEditor({ menu, placements }: MenuEditorProps) {
         onSave={handleSave}
         onDiscard={handleDiscard}
         saving={saving}
-      />
-      <MenuItemDialog
-        open={dialogOpen}
-        initial={editing}
-        onSave={handleSaveItem}
-        onOpenChange={handleDialogOpenChange}
       />
       {removing ? (
         <DeleteMenuDialog
@@ -219,6 +224,6 @@ export default function MenuEditor({ menu, placements }: MenuEditorProps) {
           onDeleted={() => router.push(routes.content.menus())}
         />
       ) : null}
-    </ProoflyDetailPage>
+    </PageBody>
   )
 }

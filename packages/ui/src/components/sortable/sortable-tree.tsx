@@ -44,6 +44,8 @@ type SortableTreeProps<T extends TreeNode> = {
   maxLevels?: number
   /** Sideways travel per level, in rem; match the row indentation. */
   indentRem?: number
+  /** Every parent starts closed (Shopify's menu editor); the viewer opens what they need. */
+  startCollapsed?: boolean
 }
 
 type Lifted<T> = { id: string; snapshot: T[] }
@@ -67,6 +69,7 @@ export default function SortableTree<T extends TreeNode>({
   renderAfterGroup,
   maxLevels = TREE_MAX_LEVELS,
   indentRem = 2,
+  startCollapsed = false,
 }: SortableTreeProps<T>) {
   // Hooks
   const prefersReducedMotion = useReducedMotion()
@@ -76,7 +79,13 @@ export default function SortableTree<T extends TreeNode>({
   const [activeId, setActiveId] = useState<string | null>(null)
   const [overId, setOverId] = useState<string | null>(null)
   const [offsetLeft, setOffsetLeft] = useState(0)
-  const [collapsed, setCollapsed] = useState<string[]>([])
+  const [collapsed, setCollapsed] = useState<string[]>(() =>
+    startCollapsed
+      ? flatten(items)
+          .filter((row) => countDescendants(flatten(items), row.id) > 0)
+          .map((row) => row.id)
+      : [],
+  )
   const [lifted, setLifted] = useState<Lifted<T> | null>(null)
   const [announcement, setAnnouncement] = useState('')
   const indentPx = useRef(indentRem * 16)
@@ -270,7 +279,8 @@ export default function SortableTree<T extends TreeNode>({
           })}
         </ul>
       </SortableContext>
-      <SortableOverlay>
+      {/* The row draws its own lifted card; the overlay only carries it. */}
+      <SortableOverlay className="overflow-visible rounded-none border-0 bg-transparent shadow-none scale-100">
         {activeRow
           ? renderRow({
               item: activeRow.item,

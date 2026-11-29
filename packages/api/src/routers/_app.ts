@@ -15,11 +15,13 @@ import { billingRouter } from './billing'
 import { blogRouter } from './blog'
 import { bugReportsRouter } from './bug-reports'
 import { businessGstRouter } from './business-gst'
+import { cartUpsellRouter } from './cart-upsell'
 import { catalogsRouter } from './catalogs'
 import { chatwootRouter } from './chatwoot'
 import { checkoutSettingsRouter } from './checkout-settings'
 import { codRtoRouter } from './cod-rto'
 import { collectionsRouter } from './collections'
+import { companiesRouter } from './companies'
 import { customerAccountsRouter } from './customer-accounts'
 import { customerPrivacyRouter } from './customer-privacy'
 import { customersRouter } from './customers'
@@ -73,6 +75,7 @@ import { shipmentsRouter } from './shipments'
 import { shippingRouter } from './shipping'
 import { shopifyImportRouter } from './shopify-import'
 import { shortLinksRouter } from './short-links'
+import { socialRouter } from './social'
 import { staffRouter } from './staff'
 import { storeRouter } from './store'
 import { storeCreditRouter } from './store-credit'
@@ -121,6 +124,7 @@ export const appRouter = {
   customerAccounts: customerAccountsRouter,
   notifications: notificationsRouter,
   customers: customersRouter,
+  companies: companiesRouter,
   inbox: inboxRouter,
   discounts: discountsRouter,
   marketing: marketingRouter,
@@ -138,9 +142,11 @@ export const appRouter = {
   monthlyExpenses: monthlyExpensesRouter,
   shopifyImport: shopifyImportRouter,
   affiliates: affiliatesRouter,
+  social: socialRouter,
   pixels: pixelsRouter,
   codRto: codRtoRouter,
   loyalty: loyaltyRouter,
+  cartUpsell: cartUpsellRouter,
   deliveryOptions: deliveryOptionsRouter,
   platformApps: platformAppsRouter,
   backInStock: backInStockRouter,

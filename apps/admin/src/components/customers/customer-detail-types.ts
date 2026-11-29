@@ -49,9 +49,10 @@ export type ActivityEvent =
       at: Date | string
       template: string
       channel: string
-      failed: boolean
+      /** queued, sent, failed or skipped (a bounced or complained address). */
+      status: string
     }
-  | { id: string; kind: 'note'; at: Date | string; body: string }
+  | { id: string; kind: 'note'; at: Date | string; body: string; author: string | null }
   | ({ kind: 'orderEvent' } & Omit<CustomerOrderEvent, 'kind'> & {
         event: CustomerOrderEvent['kind']
       })
@@ -59,7 +60,7 @@ export type ActivityEvent =
 type CustomerOrderEvent = CustomerDetail['orderEvents'][number]
 
 /**
- * Orders placed, messages sent, staff notes and the cancellations, returns and refunds on their
+ * Orders placed, messages sent, staff comments and notes and the cancellations, returns and refunds on their
  * orders (#134), newest first: everything recorded about them.
  */
 export function activityFor(customer: CustomerDetail): ActivityEvent[] {
@@ -79,11 +80,17 @@ export function activityFor(customer: CustomerDetail): ActivityEvent[] {
       at: m.createdAt,
       template: m.template,
       channel: m.channel,
-      failed: m.status === 'failed',
+      status: m.status,
     }),
   )
   const notes = customer.notes.map(
-    (n): ActivityEvent => ({ id: `note-${n.id}`, kind: 'note', at: n.createdAt, body: n.body }),
+    (n): ActivityEvent => ({
+      id: `note-${n.id}`,
+      kind: 'note',
+      at: n.createdAt,
+      body: n.body,
+      author: n.author,
+    }),
   )
   const orderEvents = customer.orderEvents.map(
     ({ kind, ...e }): ActivityEvent => ({

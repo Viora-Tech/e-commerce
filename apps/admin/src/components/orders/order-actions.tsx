@@ -1,37 +1,15 @@
 'use client'
 
-import {
-  Bell,
-  CancelCircle,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  CircleCheck,
-  Copy,
-  CreditCard,
-  ExternalLink,
-  FileEdit,
-  FileText,
-  LinkIcon,
-  Package,
-  PackageCheck,
-  Pause,
-  Pencil,
-  Printer,
-  RotateCcw,
-  Send,
-  Truck,
-  Users,
-} from '@commerce/ui/icons'
+import { ChevronLeftIcon, ChevronRightIcon, Pencil, Printer, RotateCcw } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import Link from 'next/link'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import ActionMenu, { type ActionItem } from '@/components/layout/action-menu'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
-import { orderAppActionsContent } from '@/data/order-app-actions'
+import { orderActionsMenuContent } from '@/data/order-actions-menu'
 import { orderDetailContent } from '@/data/order-detail'
 import { orderEditContent } from '@/data/order-edit'
-import { orderHoldContent } from '@/data/order-hold'
 import {
   type OrderFulfillmentStatus,
   type OrderMark,
@@ -40,7 +18,8 @@ import {
   ordersContent,
 } from '@/data/orders'
 import { useCopy } from '@/hooks/use-copy'
-import { MOVE_ACTION, type MoveFacts, nextOrderMove, orderUndos } from '@/lib/order-next-move'
+import { ORDER_MENU_CLASS, orderActionItems } from '@/lib/order-action-menu'
+import { type MoveFacts, nextOrderMove, orderUndos } from '@/lib/order-next-move'
 import { routes } from '@/lib/routes'
 import ShipmentChoicePicker, { type ShipmentChoice } from './shipment-choice'
 
@@ -100,6 +79,8 @@ type OrderActionsProps = {
   customerEmail?: string | null | undefined
   /** Installed apps' actions, grouped under each app (`useOrderAppActions`). */
   appItems?: readonly ActionItem[]
+  /** More actions opened: the page asks again for app states still unknown. */
+  onMenuOpen?: (() => void) | undefined
   /** Imported history: only printing and stepping between orders. */
   readOnly?: boolean
   previousId?: string | undefined
@@ -138,6 +119,7 @@ export default function OrderActions({
   orderNumber,
   customerEmail,
   appItems = [],
+  onMenuOpen,
   readOnly = false,
   previousId,
   nextId,
@@ -145,9 +127,8 @@ export default function OrderActions({
   // Hooks
   const copy = useCopy(orderDetailContent)
   const list = useCopy(ordersContent)
-  const appCopy = useCopy(orderAppActionsContent)
   const editCopy = useCopy(orderEditContent)
-  const holdCopy = useCopy(orderHoldContent)
+  const menu = useCopy(orderActionsMenuContent)
   const [confirm, setConfirm] = useState<'cancelShipment' | null>(null)
   const [pickedShipment, setPickedShipment] = useState<string | null>(null)
   const choosing = shipmentChoices.length > 1
@@ -165,13 +146,12 @@ export default function OrderActions({
     : nextOrderMove(status, paymentStatus, fulfillmentStatus, moveFacts)
   const undos = orderUndos({ status, fulfillmentStatus, packedUnits })
   /* The Next step card owns the main action; the menu keeps the same move for when it is not shown. */
-  const menuMove = move ? { label: copy.actions[MOVE_ACTION[move]], to: move } : undefined
   const refundable = !readOnly && canRefund
-  const moveIcon =
-    menuMove?.to === 'paid' ? CircleCheck : menuMove?.to === 'fulfilled' ? PackageCheck : Package
+  const moveTo = (to: OrderMark) => move === to && { disabled: busy, onSelect: () => onMove(to) }
 
-  /* Figma "Orders / Order detail" header: previous / next order arrows, Print and "More actions"
-     (outline); the main action lives in the Next step card. */
+  /* Figma "Orders / Order detail" header: previous / next order arrows, Edit, Refund, Print and
+     "More actions" (outline, the shared order menu); the main action lives in the Next step
+     card. */
   return (
     <div className="flex items-center gap-2 print:hidden">
       <div className="flex items-center">
@@ -219,143 +199,54 @@ export default function OrderActions({
       <ActionMenu
         label={copy.actions.more}
         trigger="button"
-        items={[
+        compact
+        contentClassName={ORDER_MENU_CLASS}
+        onOpenChange={(open) => open && onMenuOpen?.()}
+        items={orderActionItems(
+          menu.labels,
           {
-            label: menuMove?.label ?? '',
-            icon: moveIcon,
-            hidden: !menuMove,
-            disabled: busy,
-            onSelect: () => menuMove && onMove(menuMove.to),
+            viewStatusPage: onViewStatusPage && { onSelect: onViewStatusPage },
+            copyNumber: orderNumber !== undefined && { onSelect: handleCopyNumber },
+            sameCustomer: Boolean(customerEmail) && {
+              href: `${routes.orders.list()}?query=${encodeURIComponent(customerEmail ?? '')}`,
+            },
+            createShipment: onShip && !readOnly && { disabled: busy, onSelect: onShip },
+            markFulfilled: moveTo('fulfilled'),
+            markDelivered: moveTo('delivered'),
+            hold: onHold && !readOnly && { disabled: busy, onSelect: onHold },
+            markNotShipped: onMarkNotShipped &&
+              undos.unfulfil &&
+              !readOnly && { disabled: busy, onSelect: onMarkNotShipped },
+            markNotDelivered: onMarkNotDelivered &&
+              undos.undeliver &&
+              !readOnly && { disabled: busy, onSelect: onMarkNotDelivered },
+            cancelShipment: onCancelShipment &&
+              !readOnly && {
+                disabled: busy,
+                onSelect: () =>
+                  cancelShipmentBlocked
+                    ? toast.info(cancelShipmentBlocked)
+                    : setConfirm('cancelShipment'),
+              },
+            markPaid: moveTo('paid'),
+            sendOrderLink: onSendOrderLink &&
+              !readOnly && { disabled: busy, onSelect: onSendOrderLink },
+            sendReminder: onSendReminder &&
+              !readOnly && { disabled: busy, onSelect: onSendReminder },
+            askPayOnline: onAskPayOnline &&
+              !readOnly && { disabled: busy, onSelect: onAskPayOnline },
+            requestBalance: onRequestBalance &&
+              !readOnly && { disabled: busy, onSelect: onRequestBalance },
+            viewInvoices: invoicesHref && { href: invoicesHref },
+            duplicate: onDuplicate && { disabled: busy, onSelect: onDuplicate },
+            archive: onArchive && { onSelect: onArchive },
+            restore: onRestore &&
+              undos.restore &&
+              !readOnly && { disabled: busy, onSelect: onRestore },
+            cancel: onCancel && { disabled: busy, onSelect: onCancel },
           },
-          {
-            label: copy.actions.invoices,
-            icon: FileText,
-            hidden: !invoicesHref,
-            href: invoicesHref,
-          },
-          {
-            label: appCopy.createShipment,
-            icon: Truck,
-            hidden: !onShip || readOnly,
-            disabled: busy,
-            onSelect: onShip,
-          },
-          {
-            label: holdCopy.action,
-            icon: Pause,
-            hidden: !onHold || readOnly,
-            disabled: busy,
-            onSelect: onHold,
-          },
-          // Next to the fulfilment actions, not at the bottom under the apps (owner, 2 Nov):
-          // Refund is its own button beside Edit, as on Shopify.
-          {
-            label: copy.actions.cancel,
-            icon: CancelCircle,
-            destructive: true,
-            hidden: !onCancel,
-            disabled: busy,
-            onSelect: onCancel,
-          },
-          {
-            label: copy.payment.preorder.request,
-            icon: Send,
-            hidden: !onRequestBalance || readOnly,
-            disabled: busy,
-            separatorBefore: true,
-            onSelect: onRequestBalance,
-          },
-          {
-            label: copy.payment.transfer.send,
-            icon: Bell,
-            hidden: !onSendReminder || readOnly,
-            disabled: busy,
-            onSelect: onSendReminder,
-          },
-          {
-            label: copy.actions.sendOrderLink,
-            icon: LinkIcon,
-            hidden: !onSendOrderLink || readOnly,
-            disabled: busy,
-            onSelect: onSendOrderLink,
-          },
-          {
-            label: copy.actions.askPayOnline,
-            icon: CreditCard,
-            hidden: !onAskPayOnline || readOnly,
-            disabled: busy,
-            onSelect: onAskPayOnline,
-          },
-          {
-            label: copy.actions.markNotDelivered,
-            icon: RotateCcw,
-            hidden: !onMarkNotDelivered || !undos.undeliver || readOnly,
-            disabled: busy,
-            onSelect: onMarkNotDelivered,
-          },
-          {
-            label: copy.actions.markNotShipped,
-            icon: RotateCcw,
-            hidden: !onMarkNotShipped || !undos.unfulfil || readOnly,
-            disabled: busy,
-            onSelect: onMarkNotShipped,
-          },
-          {
-            label: copy.actions.restore,
-            icon: RotateCcw,
-            hidden: !onRestore || !undos.restore || readOnly,
-            disabled: busy,
-            onSelect: onRestore,
-          },
-          {
-            label: copy.actions.viewStatusPage,
-            icon: ExternalLink,
-            hidden: !onViewStatusPage,
-            onSelect: onViewStatusPage,
-          },
-          {
-            label: list.row.cancelShipment,
-            icon: CancelCircle,
-            destructive: true,
-            hidden: !onCancelShipment || readOnly,
-            disabled: busy,
-            onSelect: () =>
-              cancelShipmentBlocked
-                ? toast.info(cancelShipmentBlocked)
-                : setConfirm('cancelShipment'),
-          },
-          {
-            label: copy.duplicate.action,
-            icon: FileEdit,
-            hidden: !onDuplicate,
-            disabled: busy,
-            separatorBefore: true,
-            onSelect: onDuplicate,
-          },
-          {
-            label: list.row.copyNumber,
-            icon: Copy,
-            hidden: orderNumber === undefined,
-            separatorBefore: !onDuplicate,
-            onSelect: handleCopyNumber,
-          },
-          {
-            label: list.row.sameCustomer,
-            icon: Users,
-            hidden: !customerEmail,
-            href: `${routes.orders.list()}?query=${encodeURIComponent(customerEmail ?? '')}`,
-          },
-          // The order's own action, not an app's: it sits above the Apps group.
-          {
-            label: copy.archive.action,
-            hidden: !onArchive,
-            onSelect: onArchive,
-          },
-          ...(readOnly ? [] : appItems).map((item, i) => ({
-            ...item,
-            heading: i === 0 ? list.row.apps : undefined,
-          })),
-        ]}
+          { apps: readOnly ? [] : appItems, appsHeading: menu.apps, groupLabels: menu.groups },
+        )}
       />
 
       <ConfirmDialog

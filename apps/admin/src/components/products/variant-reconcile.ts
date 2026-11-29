@@ -89,3 +89,11 @@ export function reconcileVariants(
     dropped: variants.filter((_, j) => !used.has(j)),
   }
 }
+
+/** The rows plus one for `combo` at the end ("Add variant" bringing back a deleted combination);
+ *  the same rows when one already has it. */
+export function withVariant(variants: VariantRow[], combo: string[]): VariantRow[] {
+  const title = variantTitle(combo)
+  if (variants.some((v) => variantTitle(v.optionValues) === title)) return variants
+  return [...variants, emptyVariant(combo, variants[0], productBoxOf(variants))]
+}

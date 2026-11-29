@@ -1,0 +1,76 @@
+'use client'
+
+import type { CartOfferDiscount } from '@commerce/core/cart-upsell'
+import { Input } from '@commerce/ui/shadcn/input'
+import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
+import MoneyInput from '@/components/fields/money-input'
+import { cartUpsellExtrasContent } from '@/data/cart-upsell-extras'
+import { useCopy } from '@/hooks/use-copy'
+import EditorField from './editor-field'
+import { paiseToRupees, rupeesToPaise } from './editor-state'
+
+type OfferDiscountFieldProps = {
+  id: string
+  label: string
+  help?: string | undefined
+  value: CartOfferDiscount | null
+  onChange: (next: CartOfferDiscount | null) => void
+}
+
+/** An offer's discount: none, percent off or an amount off (rupees typed, paise kept). */
+export default function OfferDiscountField({
+  id,
+  label,
+  help,
+  value,
+  onChange,
+}: OfferDiscountFieldProps) {
+  // Hooks
+  const {
+    offers: { bundles: copy },
+  } = useCopy(cartUpsellExtrasContent)
+
+  // Event handlers
+  const handleKind = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const v = e.target.value
+    onChange(
+      v === 'percent'
+        ? { method: 'percent', value: 1000 }
+        : v === 'fixed'
+          ? { method: 'fixed', value: 10_000 }
+          : null,
+    )
+  }
+
+  // Render logic
+  return (
+    <EditorField id={id} label={label} help={help}>
+      <NativeSelect id={id} value={value?.method ?? 'none'} onChange={handleKind}>
+        <NativeSelectOption value="none">{copy.none}</NativeSelectOption>
+        <NativeSelectOption value="percent">{copy.percent}</NativeSelectOption>
+        <NativeSelectOption value="fixed">{copy.fixed}</NativeSelectOption>
+      </NativeSelect>
+      {value?.method === 'percent' ? (
+        <Input
+          aria-label={copy.percent}
+          type="number"
+          min={1}
+          max={100}
+          value={value.value / 100}
+          onChange={(e) =>
+            onChange({
+              method: 'percent',
+              value: Math.min(10_000, Math.max(1, Math.round(Number(e.target.value) * 100))),
+            })
+          }
+        />
+      ) : null}
+      {value?.method === 'fixed' ? (
+        <MoneyInput
+          value={paiseToRupees(value.value)}
+          onChange={(v) => onChange({ method: 'fixed', value: rupeesToPaise(v) ?? value.value })}
+        />
+      ) : null}
+    </EditorField>
+  )
+}
