@@ -272,3 +272,12 @@ Saved in `store.apps.settings['cart-upsell'].sticky`; `liveCartDrawers` returns 
 layout mounts `CartSticky` (blocks `CartStickyButton`) in both the Liquid and our-theme branches,
 never in a theme preview and never on cart or checkout pages. It is a link to `/cart`, so the
 live Cart drawer opens on it, and without the drawer it opens the cart page.
+
+**5. Analytics in Upcart's layout.** Left: Cart / Test tabs; Cart has a search, All carts, Live
+carts and Draft carts; Test has the running test (live cart vs test cart) and a Past tests note
+(ended tests are not stored). Right: the pick's name, the period with Compare (previous period,
+last year or none), Added revenue with Add-ons / Upsells filter chips and CSV download, Cart opens,
+Orders with a cart add, Conversion rate (orders with an add per open) with its line, the two
+versions side by side for a test, and Top performing products (`cartUpsell.analyticsTopProducts`,
+`analytics-products.ts`). All from the existing events: `cartUpsell.analytics` filters by
+`cartIds`.

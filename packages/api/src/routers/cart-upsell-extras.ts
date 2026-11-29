@@ -9,6 +9,7 @@ import {
   cartPreviewToken,
   cartUpsellAnalytics,
   cartUpsellCsv,
+  cartUpsellTopProducts,
   createVersionB,
   endVersionB,
   permissions,
@@ -82,6 +83,14 @@ export const cartUpsellExtras = {
     .handler(async ({ context, input }) => {
       await requireCartUpsell(context)
       return cartUpsellAnalytics(ctxOf(context), input)
+    }),
+
+  /** The products the cart's adds sold most of in the period (Top performing products). */
+  analyticsTopProducts: can(permissions.ANALYTICS_READ)
+    .input(Range)
+    .handler(async ({ context, input }) => {
+      await requireCartUpsell(context)
+      return cartUpsellTopProducts(ctxOf(context), input)
     }),
 
   /** The period's days and sources as CSV. */
