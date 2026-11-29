@@ -1,0 +1,269 @@
+/** SOURCE OF TRUTH: the Cart drawer for a shopper's cart — WHAT: reads the cart (repriced), each product's variants for the inline switch, the discount in force through `resolveCartDiscount` (checkout's own), the reward tiers' stored discounts, the upsell products, and builds the drawer data / WHY: every amount the drawer shows is worked out here on the server, by the same code checkout uses */
+import type {
+  DrawerData,
+  DrawerLine,
+  DrawerUpsell,
+  DrawerVariant,
+} from '@commerce/blocks/cart-upsell'
+import {
+  collectionProduct,
+  discount,
+  product,
+  sellableStockForProducts,
+  variant,
+} from '@commerce/db'
+import { and, asc, desc, eq, inArray, notInArray } from 'drizzle-orm'
+import { getCart, productFirstImages } from '../cart/cart'
+import type { StoreContext } from '../context'
+import type { DiscountRule } from '../discounts/evaluate'
+import { type DiscountShopper, resolveCartDiscount, withCollections } from '../discounts/resolve'
+import { pickedRecommendationIdsFor } from '../discovery/recommendations'
+import { buildDrawerData, chooseUpsells, discountLines, upsellTriggered } from './drawer-data'
+import { CART_UPSELL_MANAGER } from './rewards'
+import type { CartDrawerConfig } from './schemas'
+import { sectionOn } from './schemas'
+
+/** Most candidates read before `chooseUpsells` trims them to the merchant's limit. */
+const MAX_CANDIDATES = 12
+
+type ProductCard = DrawerUpsell & { mrpByVariant: Map<string, number | null> }
+
+/** Products with their buyable variants, first image and compare-at prices, in the ids' order. */
+async function productCards(ctx: StoreContext, ids: string[]): Promise<ProductCard[]> {
+  const unique = [...new Set(ids)]
+  if (unique.length === 0) return []
+  const stock = sellableStockForProducts(unique)
+  const rows = await ctx.tx
+    .select({
+      productId: product.id,
+      handle: product.handle,
+      title: product.title,
+      status: product.status,
+      variantId: variant.id,
+      variantTitle: variant.title,
+      pricePaise: variant.pricePaise,
+      mrpPaise: variant.mrpPaise,
+      track: variant.trackInventory,
+      onHand: stock.onHand,
+      reserved: stock.reserved,
+    })
+    .from(product)
+    .innerJoin(variant, eq(variant.productId, product.id))
+    .leftJoin(stock, eq(stock.variantId, variant.id))
+    .where(and(inArray(product.id, unique), eq(variant.hiddenOnStore, false)))
+    .orderBy(asc(variant.position))
+  const images = await productFirstImages(ctx, unique)
+  const byId = new Map<string, ProductCard>()
+  for (const r of rows) {
+    if (r.status !== 'active' || r.pricePaise === null) continue
+    const card =
+      byId.get(r.productId) ??
+      ({
+        productId: r.productId,
+        handle: r.handle,
+        title: r.title,
+        imageUrl: images.get(r.productId) ?? null,
+        compareAtPaise: null,
+        variants: [] as DrawerVariant[],
+        mrpByVariant: new Map<string, number | null>(),
+      } satisfies ProductCard)
+    const free = (r.onHand ?? 0) - (r.reserved ?? 0)
+    const v: DrawerVariant = {
+      id: r.variantId,
+      title: r.variantTitle,
+      pricePaise: r.pricePaise,
+      available: !r.track || free > 0,
+    }
+    card.variants.push(v)
+    card.mrpByVariant.set(r.variantId, r.mrpPaise)
+    if (card.compareAtPaise === null && r.mrpPaise && r.mrpPaise > r.pricePaise) {
+      card.compareAtPaise = r.mrpPaise
+    }
+    byId.set(r.productId, card)
+  }
+  return unique.flatMap((id) => {
+    const c = byId.get(id)
+    return c ? [c] : []
+  })
+}
+
+/**
+ * Upsell candidates in priority order. Picked: the merchant's list. Automatic: each cart
+ * product's complementary then related picks (Search & discovery), then products from the same
+ * collections; on an empty cart, the newest products.
+ */
+async function upsellCandidates(
+  ctx: StoreContext,
+  config: CartDrawerConfig,
+  cartProductIds: string[],
+  collectionIds: string[],
+): Promise<string[]> {
+  const u = config.upsells
+  if (u.mode === 'manual') return u.productIds
+  const ids: string[] = []
+  for (const pid of cartProductIds.slice(0, 4)) {
+    ids.push(...(await pickedRecommendationIdsFor(ctx.tx, pid, 'complementary')))
+    ids.push(...(await pickedRecommendationIdsFor(ctx.tx, pid, 'related')))
+  }
+  if (ids.length < MAX_CANDIDATES && collectionIds.length > 0) {
+    const rows = await ctx.tx
+      .selectDistinct({ id: collectionProduct.productId, position: collectionProduct.position })
+      .from(collectionProduct)
+      .where(
+        and(
+          inArray(collectionProduct.collectionId, collectionIds),
+          cartProductIds.length
+            ? notInArray(collectionProduct.productId, cartProductIds)
+            : undefined,
+        ),
+      )
+      .orderBy(asc(collectionProduct.position))
+      .limit(MAX_CANDIDATES * 2)
+    ids.push(...rows.map((r) => r.id))
+  }
+  if (cartProductIds.length === 0) {
+    const rows = await ctx.tx
+      .select({ id: product.id })
+      .from(product)
+      .where(eq(product.status, 'active'))
+      .orderBy(desc(product.createdAt))
+      .limit(MAX_CANDIDATES)
+    ids.push(...rows.map((r) => r.id))
+  }
+  return [...new Set(ids)].slice(0, MAX_CANDIDATES * 2)
+}
+
+/** The reward tiers' stored discounts, by tier id (only rows the app owns). */
+async function tierRules(
+  ctx: StoreContext,
+  config: CartDrawerConfig,
+): Promise<Map<string, DiscountRule>> {
+  const ids = config.rewards.tiers.flatMap((t) => (t.discountId ? [t.discountId] : []))
+  if (ids.length === 0) return new Map()
+  const rows = await ctx.tx
+    .select()
+    .from(discount)
+    .where(and(inArray(discount.id, ids), eq(discount.managedBy, CART_UPSELL_MANAGER)))
+  const byId = new Map(rows.map((r) => [r.id, r as DiscountRule]))
+  const out = new Map<string, DiscountRule>()
+  for (const t of config.rewards.tiers) {
+    const rule = t.discountId ? byId.get(t.discountId) : undefined
+    if (rule) out.set(t.id, rule)
+  }
+  return out
+}
+
+/** The drawer for this cart (an empty drawer without one). */
+export async function cartUpsellView(
+  ctx: StoreContext,
+  config: CartDrawerConfig,
+  cartId: string | null,
+  shopper: DiscountShopper = {},
+): Promise<DrawerData> {
+  const cart = cartId ? await getCart(ctx, cartId) : null
+  const open = cart?.status === 'open' ? cart : null
+  const productIds = [...new Set((open?.lines ?? []).map((l) => l.productId ?? ''))].filter(Boolean)
+  const withCols = await withCollections(
+    ctx,
+    (open?.lines ?? []).map((l) => ({
+      productId: l.productId ?? '',
+      variantId: l.variantId,
+      quantity: l.quantity,
+      unitPricePaise: l.unitPricePaise,
+    })),
+  )
+  const collections = new Map(withCols.lines.map((l) => [l.productId, l.collectionIds ?? []]))
+  const [cards, resolved, rules] = await Promise.all([
+    productCards(ctx, productIds),
+    open
+      ? resolveCartDiscount(ctx, open.id, open.discountCode, shopper)
+      : Promise.resolve({ outcome: null, codeRejected: null }),
+    tierRules(ctx, config),
+  ])
+  const cardOf = new Map(cards.map((c) => [c.productId, c]))
+  const lines: DrawerLine[] = (open?.lines ?? []).map((l) => {
+    const card = cardOf.get(l.productId ?? '')
+    const mrp = card?.mrpByVariant.get(l.variantId) ?? null
+    return {
+      id: l.id,
+      variantId: l.variantId,
+      productId: l.productId ?? '',
+      handle: l.productHandle,
+      title: l.productTitle,
+      variantTitle: l.variantTitle === 'Default' ? null : l.variantTitle,
+      imageUrl: l.imageUrl,
+      quantity: l.quantity,
+      unitPricePaise: l.unitPricePaise,
+      linePaise: l.linePaise,
+      compareAtPaise: mrp !== null && mrp > l.unitPricePaise ? mrp : null,
+      available: Number.isFinite(l.available) ? l.available : 999,
+      // A pre-order or gift card line keeps its variant: switching would change its rules.
+      variants: l.preorder || l.giftCard ? [] : (card?.variants ?? []),
+    }
+  })
+  const dl = discountLines(lines, collections)
+  const empty = lines.length === 0
+  const wantUpsells =
+    sectionOn(config, 'upsells') &&
+    (empty ? config.upsells.emptyCart : upsellTriggered(config.upsells, dl))
+  const candidateIds = wantUpsells
+    ? await upsellCandidates(ctx, config, productIds, [
+        ...new Set([...collections.values()].flat()),
+      ])
+    : []
+  const upsells: DrawerUpsell[] = chooseUpsells(
+    await productCards(ctx, candidateIds),
+    new Set(productIds),
+    config.upsells,
+  ).map((u) => ({
+    productId: u.productId,
+    handle: u.handle,
+    title: u.title,
+    imageUrl: u.imageUrl,
+    compareAtPaise: u.compareAtPaise,
+    variants: u.variants,
+  }))
+  return buildDrawerData({
+    config,
+    lines,
+    upsells,
+    tierRules: rules,
+    outcome: resolved.outcome,
+    code:
+      resolved.outcome?.parts?.find((p) => p.discount.code)?.discount.code ??
+      resolved.outcome?.discount.code ??
+      null,
+    codeRejected: resolved.codeRejected !== null,
+    collections,
+    now: shopper.now,
+  })
+}
+
+/**
+ * Products for the editor's preview and pickers: the ones asked for, or the newest few with a
+ * price, each with its variants and compare-at price.
+ */
+export async function cartPreviewProducts(
+  ctx: StoreContext,
+  ids: string[] = [],
+): Promise<DrawerUpsell[]> {
+  const wanted =
+    ids.length > 0
+      ? ids
+      : (
+          await ctx.tx
+            .select({ id: product.id })
+            .from(product)
+            .where(eq(product.status, 'active'))
+            .orderBy(desc(product.createdAt))
+            .limit(MAX_CANDIDATES)
+        ).map((r) => r.id)
+  return (await productCards(ctx, wanted)).map((u) => ({
+    productId: u.productId,
+    handle: u.handle,
+    title: u.title,
+    imageUrl: u.imageUrl,
+    compareAtPaise: u.compareAtPaise,
+    variants: u.variants,
+  }))
+}

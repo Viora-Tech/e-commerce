@@ -2142,4 +2142,74 @@ export const APP_CATALOGUE_DATA: CatalogueEntry[] = [
     themeBlocks: ['Points on product', 'Points on product card', 'Redeem in cart'],
     credits: [],
   },
+  {
+    id: 'cart-upsell',
+    name: 'Cart drawer & upsells',
+    kind: 'builtin',
+    category: 'marketing',
+    company: null,
+    description:
+      'A cart drawer that raises order value: a rewards bar with real discounts, upsells, variant switching and savings.',
+    tagline: 'A cart drawer with a rewards bar, upsells and savings, set up in two clicks.',
+    highlights: [
+      'Rewards bar: free shipping, money off or a gift at goals you set, by amount or by items',
+      'Every reward is a real discount, so the bar and checkout always show the same price',
+      'Upsells picked for you from what goes well together, or your own picks, with an optional discount',
+      'Shoppers switch size or colour inside the cart and see what they save',
+      'An editor with a live preview on desktop and phone, and five looks to start from',
+    ],
+    guide: null,
+    worksWith: ['Discounts', 'Search & discovery recommendations', 'Imported Shopify themes'],
+    screenshots: [],
+    keywords: [
+      'cart drawer',
+      'slide cart',
+      'upsell',
+      'cross-sell',
+      'free shipping bar',
+      'rewards',
+      'aov',
+    ],
+    faq: [
+      {
+        question: 'Do I need to create the discounts myself?',
+        answer:
+          'No. Each reward tier makes its own automatic discount when you publish, and changes it when you change the tier.',
+      },
+      {
+        question: 'What happens to my theme’s cart drawer?',
+        answer:
+          'While this drawer is live it replaces the theme’s cart drawer and free shipping bar, so shoppers never see two different messages.',
+      },
+    ],
+    icon: 'ShoppingCart',
+    access: {
+      resources: [
+        {
+          resource: 'orders',
+          level: 'read',
+          why: 'Reads the shopper’s cart to draw the drawer',
+        },
+        {
+          resource: 'products',
+          level: 'read',
+          why: 'Shows variants, compare-at prices and upsell products',
+        },
+        {
+          resource: 'discounts',
+          level: 'read-write',
+          why: 'Makes and updates the automatic discounts behind reward tiers and the upsell offer',
+        },
+        {
+          resource: 'collections',
+          level: 'read',
+          why: 'Finds upsells from the same collections',
+        },
+      ],
+      shares: [],
+    },
+    adminPages: ['Home', 'Editor'],
+    themeBlocks: [],
+    credits: [],
+  },
 ]

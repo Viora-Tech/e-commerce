@@ -1,0 +1,179 @@
+/** SOURCE OF TRUTH: Cart drawer data from a cart — WHAT: turns lines, the resolved discount and the reward tiers into what the drawer draws (`buildDrawerData`), picks the upsells to show (`chooseUpsells`), and builds the editor's preview from sample products with the real evaluator (`previewDrawerData`) / WHY: the storefront and the preview share one sum, so the preview shows what checkout will charge; browser-safe */
+import type {
+  DrawerData,
+  DrawerLine,
+  DrawerRewards,
+  DrawerUpsell,
+} from '@commerce/blocks/cart-upsell'
+import { combineDiscounts } from '../discounts/combine'
+import {
+  type DiscountCart,
+  type DiscountCartLine,
+  type DiscountContext,
+  type DiscountOutcome,
+  type DiscountRule,
+  evaluateDiscount,
+} from '../discounts/evaluate'
+import { inputRule, rewardProgress, tierRule, upsellDiscountInput } from './rewards'
+import { type CartDrawerConfig, type CartUpsells, sectionOn } from './schemas'
+
+type Applied = Extract<DiscountOutcome, { ok: true }>
+
+/** Lines in the evaluator's shape (collections per product when the caller knows them). */
+export function discountLines(
+  lines: DrawerLine[],
+  collections?: ReadonlyMap<string, string[]>,
+): DiscountCartLine[] {
+  return lines.map((l) => ({
+    productId: l.productId,
+    variantId: l.variantId,
+    quantity: l.quantity,
+    unitPricePaise: l.unitPricePaise,
+    collectionIds: collections?.get(l.productId) ?? [],
+  }))
+}
+
+/** Whether the upsell trigger matches this cart (any item, a product, or a collection). */
+export function upsellTriggered(u: CartUpsells, lines: DiscountCartLine[]): boolean {
+  if (lines.length === 0) return false
+  if (u.trigger === 'all' || u.triggerIds.length === 0) return true
+  const ids = new Set(u.triggerIds)
+  return u.trigger === 'products'
+    ? lines.some((l) => ids.has(l.productId))
+    : lines.some((l) => (l.collectionIds ?? []).some((c) => ids.has(c)))
+}
+
+/**
+ * The upsells to show, in the candidates' order: each product once, without what is already in
+ * the cart (when the merchant hides those), only products with a variant to buy, at most `limit`.
+ */
+export function chooseUpsells(
+  candidates: DrawerUpsell[],
+  cartProductIds: ReadonlySet<string>,
+  u: Pick<CartUpsells, 'hideInCart' | 'limit'>,
+): DrawerUpsell[] {
+  const seen = new Set<string>()
+  const out: DrawerUpsell[] = []
+  for (const c of candidates) {
+    if (seen.has(c.productId)) continue
+    seen.add(c.productId)
+    if (u.hideInCart && cartProductIds.has(c.productId)) continue
+    if (!c.variants.some((v) => v.available)) continue
+    out.push(c)
+    if (out.length >= u.limit) break
+  }
+  return out
+}
+
+type BuildInput = {
+  config: CartDrawerConfig
+  lines: DrawerLine[]
+  upsells: DrawerUpsell[]
+  /** Tier id → its discount (stored rows on the storefront, `tierRule` in the preview). */
+  tierRules: ReadonlyMap<string, DiscountRule>
+  /** The discount in force, as `resolveCartDiscount` (or the preview) worked it out. */
+  outcome: Applied | null
+  code: string | null
+  codeRejected: boolean
+  collections?: ReadonlyMap<string, string[]> | undefined
+  now?: Date | undefined
+}
+
+/** What the drawer draws for this cart. Every amount comes from the lines and the outcome. */
+export function buildDrawerData(input: BuildInput): DrawerData {
+  const { config, lines, outcome } = input
+  const dl = discountLines(lines, input.collections)
+  const subtotalPaise = lines.reduce((n, l) => n + l.linePaise, 0)
+  const parts = outcome ? (outcome.parts ?? [outcome]) : []
+  const discountPaise = outcome ? Math.min(outcome.amountPaise, subtotalPaise) : 0
+  const appliedIds = new Set(parts.map((p) => p.discount.id))
+  const compareSavings = lines.reduce(
+    (n, l) =>
+      l.compareAtPaise !== null && l.compareAtPaise > l.unitPricePaise
+        ? n + (l.compareAtPaise - l.unitPricePaise) * l.quantity
+        : n,
+    0,
+  )
+  let rewards: DrawerRewards | null = null
+  if (sectionOn(config, 'rewards') && config.rewards.tiers.length > 0) {
+    const p = rewardProgress(dl, config.rewards, input.tierRules, appliedIds, input.now)
+    rewards = {
+      goal: p.goal,
+      fillPercent: p.fillPercent,
+      nextId: p.next?.id ?? null,
+      done: p.done,
+      doneText: p.doneText,
+      tiers: p.tiers.map((t) => ({
+        id: t.id,
+        label: t.label,
+        kind: t.reward.kind,
+        goal: t.goal,
+        positionPercent: t.positionPercent,
+        reached: t.reached,
+        remaining: t.remaining,
+        applied: t.applied,
+        giftVariantId: t.reward.kind === 'gift' ? t.reward.variantId : null,
+        giftInCart: t.giftInCart,
+        beforeText: t.beforeText,
+        afterText: t.afterText,
+      })),
+    }
+  }
+  return {
+    lines,
+    itemCount: lines.reduce((n, l) => n + l.quantity, 0),
+    subtotalPaise,
+    discounts: parts.map((p) => ({
+      label: p.discount.code ?? p.label,
+      code: p.discount.code,
+      amountPaise: p.amountPaise,
+    })),
+    discountPaise,
+    code: input.code,
+    codeRejected: input.codeRejected,
+    freeShipping: Boolean(outcome?.freeShipping),
+    totalPaise: subtotalPaise - discountPaise,
+    savingsPaise: (config.lineItems.compareAt ? compareSavings : 0) + discountPaise,
+    rewards,
+    upsells: input.upsells,
+  }
+}
+
+/** The tier rules a config stands for before (or without) stored rows. */
+function configTierRules(config: CartDrawerConfig): Map<string, DiscountRule> {
+  return new Map(config.rewards.tiers.map((t) => [t.id, tierRule(t, config.rewards.goal)]))
+}
+
+/**
+ * The editor's live preview: sample lines and upsells priced with the draft's own reward and
+ * upsell discounts through the real evaluator and Combinations, so what the merchant sees is
+ * what checkout will do once published.
+ */
+export function previewDrawerData(
+  config: CartDrawerConfig,
+  lines: DrawerLine[],
+  upsellCandidates: DrawerUpsell[],
+): DrawerData {
+  const tierRules = configTierRules(config)
+  const upsellInput = upsellDiscountInput(config.upsells)
+  const rules = [
+    ...tierRules.values(),
+    ...(upsellInput ? [inputRule(config.upsells.discountId ?? 'upsell', upsellInput)] : []),
+  ]
+  const cart: DiscountCart = { lines: discountLines(lines) }
+  const applied = rules.map((r) => evaluateDiscount(cart, r)).filter((o): o is Applied => o.ok)
+  const outcome = combineDiscounts(cart, null, applied, new Map<string, DiscountContext>())
+  const inCart = new Set(lines.map((l) => l.productId))
+  const showUpsells =
+    sectionOn(config, 'upsells') &&
+    (lines.length === 0 ? config.upsells.emptyCart : upsellTriggered(config.upsells, cart.lines))
+  return buildDrawerData({
+    config,
+    lines,
+    upsells: showUpsells ? chooseUpsells(upsellCandidates, inCart, config.upsells) : [],
+    tierRules,
+    outcome,
+    code: null,
+    codeRejected: false,
+  })
+}

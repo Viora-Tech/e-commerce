@@ -280,6 +280,7 @@ const SENSITIVE_PATHS: Record<string, string> = {
   'affiliates.blocklist.add': 'blocks buyers or affiliates (fraud list)',
   'affiliates.blocklist.remove': 'unblocks buyers or affiliates (fraud list)',
   'inbox.send': 'sends a message to a shopper',
+  'cartUpsell.publish': 'puts the cart drawer live and turns on its reward discounts (money)',
   'returns.storeCredit': "adds a return's value to the customer's store credit balance (money)",
   'giftCards.issue': 'issues a gift card (money)',
   'giftCards.adjust': 'changes a gift card balance (money)',

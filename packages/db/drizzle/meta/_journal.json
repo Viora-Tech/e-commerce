@@ -1814,6 +1814,13 @@
       "when": 1796220000000,
       "tag": "0274_order_visitor_id",
       "breakpoints": true
+    },
+    {
+      "idx": 259,
+      "version": "7",
+      "when": 1796300000000,
+      "tag": "0276_cart_drawer",
+      "breakpoints": true
     }
   ]
 }

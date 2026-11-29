@@ -1,4 +1,4 @@
-import { type DiscountInput, discountType, normaliseCode } from '@commerce/core'
+import { CommerceError, type DiscountInput, discountType, normaliseCode } from '@commerce/core'
 import type {
   DiscountBxgy,
   DiscountCombinesWith,
@@ -303,6 +303,21 @@ export class DiscountCodeTaken extends Error {
   }
 }
 
+/** An app owns this discount (the Cart drawer's reward tiers): only the app changes it. */
+export class DiscountManaged extends CommerceError {
+  constructor() {
+    super('DISCOUNT_MANAGED', 'This discount belongs to the Cart drawer app. Change it there.')
+  }
+}
+
+async function assertNotManaged(tx: StoreTx, id: string) {
+  const [row] = await tx
+    .select({ managedBy: discount.managedBy })
+    .from(discount)
+    .where(eq(discount.id, id))
+  if (row?.managedBy) throw new DiscountManaged()
+}
+
 async function assertCodeFree(tx: StoreTx, code: string | null, exceptId?: string) {
   if (!code) return
   const [clash] = await tx.select({ id: discount.id }).from(discount).where(eq(discount.code, code))
@@ -322,6 +337,7 @@ export async function updateDiscount(
   id: string,
   input: DiscountInput,
 ) {
+  await assertNotManaged(tx, id)
   const row = toRow(storeId, input)
   await assertCodeFree(tx, row.code, id)
   const [updated] = await tx.update(discount).set(row).where(eq(discount.id, id)).returning()
@@ -329,6 +345,7 @@ export async function updateDiscount(
 }
 
 export async function setDiscountStatus(tx: StoreTx, id: string, status: 'active' | 'disabled') {
+  await assertNotManaged(tx, id)
   const [updated] = await tx
     .update(discount)
     .set({ status, updatedAt: new Date() })
@@ -342,6 +359,7 @@ export async function deleteDiscount(
   tx: StoreTx,
   id: string,
 ): Promise<{ outcome: 'deleted' | 'disabled' } | null> {
+  await assertNotManaged(tx, id)
   const [used] = await tx
     .select({ n: count() })
     .from(discountUsage)
@@ -378,6 +396,8 @@ export async function duplicateDiscount(tx: StoreTx, id: string) {
       ...rest,
       title: `${source.title} (copy)`,
       code,
+      // A copy is the merchant's own, even of an app's reward discount.
+      managedBy: null,
       usedCount: 0,
       status: 'disabled',
       updatedAt: new Date(),
