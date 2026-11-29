@@ -28,6 +28,7 @@ import {
 import { useCopy } from '@/hooks/use-copy'
 import { base, instant, pill } from '@/lib/motion'
 import { SIDEBAR_CONTROL, SIDEBAR_LABEL } from '@/lib/sidebar-motion'
+import NavAppLogo from './nav-app-logo'
 
 type NavSectionProps = {
   item: NavItem
@@ -157,7 +158,11 @@ export default function NavSection({ item, pathname, count = 0, counts = {} }: N
              accent fill (the collapsed rail shows only this icon, so it carries it there too). */
         <span className="absolute inset-0 -z-10 rounded-[0.375rem] bg-sidebar-accent" aria-hidden />
       ) : null}
-      <item.icon className={item.iconClassName} />
+      {item.appId ? (
+        <NavAppLogo id={item.appId} fallback={item.icon} className={item.iconClassName} />
+      ) : (
+        <item.icon className={item.iconClassName} />
+      )}
       <span className={cn('min-w-0 flex-1 truncate', SIDEBAR_LABEL)}>{item.label}</span>
       {count > 0 ? <CountPill count={count} title={hint(count)} /> : null}
     </Link>
