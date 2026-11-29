@@ -145,6 +145,10 @@ async function dispatchRow(deps: OutboxRelayDeps, row: Row): Promise<void> {
         ...(payload.customerId ? { customerId: payload.customerId, key: row.id } : {}),
         // An order can be edited many times: each edit is its own job too.
         ...(type === 'order.edited' ? { key: row.id } : {}),
+        // One job per product per app: a second publish of the same product is a no-op.
+        ...(type === 'product.published' && payload.productId
+          ? { productId: payload.productId, key: payload.productId }
+          : {}),
         pluginId,
       })
     }

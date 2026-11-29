@@ -113,6 +113,12 @@ export type OutboxEventType =
   | 'product.created'
   /** A product was edited. Written beside `catalog.products_changed`. */
   | 'product.updated'
+  /**
+   * A product went live: created as active, or moved from draft to active. Not for imports or
+   * bulk status edits of more than `PUBLISHED_EVENT_MAX` products (`noteProductsPublished`).
+   * Apps hear it as the `product.published` hook (the Social posting app's auto-post).
+   */
+  | 'product.published'
   /** A variant's available stock fell to or below the store's low-stock threshold (a crossing). */
   | 'inventory.low'
   /** A variant's available stock reached 0 (a crossing). */
@@ -222,7 +228,7 @@ export type OutboxPayload = {
   commissionId?: string | undefined
   /** The `affiliate_payout` an `affiliate.payout_paid` event is about. */
   payoutId?: string | undefined
-  /** The product a `product.created` / `product.updated` / `inventory.*` event is about. */
+  /** The product a `product.created` / `product.updated` / `product.published` / `inventory.*` event is about. */
   productId?: string | undefined
   /** For `customer.tags_changed`: what changed. */
   tagsAdded?: string[] | undefined
@@ -372,6 +378,8 @@ export const OUTBOX_NOTIFICATION_TEMPLATE: Record<OutboxEventType, TemplateId | 
   'customer.subscribed': null,
   'product.created': null,
   'product.updated': null,
+  // App hook only (`OUTBOX_APP_EVENT`): nobody is emailed when a product goes live.
+  'product.published': null,
   'inventory.low': null,
   'inventory.out': null,
   'automation.app_trigger': null,
@@ -482,6 +490,7 @@ export const OUTBOX_APP_EVENT: Record<OutboxEventType, AppEvent | null> = {
   'customer.subscribed': null,
   'product.created': null,
   'product.updated': null,
+  'product.published': 'product.published',
   'inventory.low': null,
   'inventory.out': null,
   'automation.app_trigger': null,
