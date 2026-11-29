@@ -1,5 +1,6 @@
 /** SOURCE OF TRUTH: Cart drawer & upsells config — WHAT: the zod shape of one cart drawer (section order and On/Off, settings, design, announcement, reward tiers, upsells, line items, footer) and `parseCartDrawerConfig`, which fills defaults and keeps every section key once / WHY: the admin editor, the API, Publish (which writes the reward discounts) and the storefront drawer all read one shape; browser-safe (no database) so the editor imports it */
 import { z } from 'zod'
+import { AddonsSchema, PostPurchaseSchema, ProductOffersSchema, TimerSchema } from './offer-schemas'
 
 export const CART_UPSELL_APP_ID = 'cart-upsell'
 
@@ -7,9 +8,11 @@ export const CART_UPSELL_APP_ID = 'cart-upsell'
 const CART_SECTION_KEYS = [
   'settings',
   'announcement',
+  'timer',
   'rewards',
   'lineItems',
   'upsells',
+  'addons',
   'discountCode',
   'savings',
   'subtotal',
@@ -26,9 +29,11 @@ export type CartSectionGroup = (typeof CART_SECTION_GROUPS)[number]
 export const SECTION_GROUP: Record<CartSectionKey, CartSectionGroup> = {
   settings: 'general',
   announcement: 'header',
+  timer: 'header',
   rewards: 'header',
   lineItems: 'content',
   upsells: 'content',
+  addons: 'content',
   discountCode: 'footer',
   savings: 'footer',
   subtotal: 'footer',
@@ -126,6 +131,11 @@ const MAX_QUANTITY_GOAL = 10_000
 const RewardsSchema = z
   .object({
     goal: z.enum(['amount', 'quantity']).default('amount'),
+    /**
+     * `all`: every tier reached applies (one per kind, the bigger one). `highest`: only the
+     * highest tier reached applies; each tier's discount stops at the next tier's goal.
+     */
+    stacking: z.enum(['all', 'highest']).default('all'),
     showOnEmpty: z.boolean().default(true),
     doneText: text(160).default('Every reward unlocked'),
     tiers: z.array(TierSchema).max(MAX_REWARD_TIERS).default([]),
@@ -157,6 +167,10 @@ const UpsellsSchema = z.object({
   triggerIds: z.array(z.uuid()).max(200).default([]),
   limit: z.number().int().min(1).max(6).default(3),
   layout: z.enum(['carousel', 'list']).default('carousel'),
+  /** `side`: on wide screens the cards sit in a column beside the drawer instead of inside it. */
+  placement: z.enum(['inside', 'side']).default('inside'),
+  /** Star rating on each card (the Reviews app's, when it is installed). */
+  showRating: z.boolean().default(true),
   title: text(60).default('Goes well with'),
   buttonText: text(24).default('Add'),
   hideInCart: z.boolean().default(true),
@@ -199,6 +213,10 @@ export const CartDrawerConfigSchema = z.object({
   upsells: UpsellsSchema.default(UpsellsSchema.parse({})),
   lineItems: LineItemsSchema.default(LineItemsSchema.parse({})),
   footer: FooterSchema.default(FooterSchema.parse({})),
+  timer: TimerSchema.default(TimerSchema.parse({})),
+  addons: AddonsSchema,
+  productOffers: ProductOffersSchema.default(ProductOffersSchema.parse({})),
+  postPurchase: PostPurchaseSchema.default(PostPurchaseSchema.parse({})),
 })
 export type CartDrawerConfig = z.infer<typeof CartDrawerConfigSchema>
 export type CartDrawerDesign = CartDrawerConfig['design']

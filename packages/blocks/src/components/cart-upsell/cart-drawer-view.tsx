@@ -2,10 +2,12 @@
 
 import { cartUpsellDrawerContent as copy } from '../../data/cart-upsell-drawer'
 import Icon from '../icon'
+import CartDrawerAddons from './cart-drawer-addons'
 import CartDrawerCode from './cart-drawer-code'
 import CartDrawerLine from './cart-drawer-line'
 import CartDrawerRewards from './cart-drawer-rewards'
 import CartDrawerSummary from './cart-drawer-summary'
+import CartDrawerTimer from './cart-drawer-timer'
 import CartDrawerUpsells from './cart-drawer-upsells'
 import { drawerStyleVars, ICON_BUTTON, MUTED_TEXT, PRIMARY_BUTTON } from './cart-upsell-styles'
 import type { DrawerActions, DrawerData, DrawerLook, DrawerSectionKey } from './cart-upsell-types'
@@ -19,10 +21,12 @@ type CartDrawerViewProps = {
   actions: DrawerActions
   /** Market prefix for links (`/ae`), or empty. */
   prefix?: string | undefined
+  /** The editor's preview (the timer shows its full time and stores nothing). */
+  preview?: boolean | undefined
 }
 
-const HEADER: ReadonlySet<DrawerSectionKey> = new Set(['announcement', 'rewards'])
-const BODY: ReadonlySet<DrawerSectionKey> = new Set(['lineItems', 'upsells'])
+const HEADER: ReadonlySet<DrawerSectionKey> = new Set(['announcement', 'timer', 'rewards'])
+const BODY: ReadonlySet<DrawerSectionKey> = new Set(['lineItems', 'upsells', 'addons'])
 const SUMMARY = new Set(['savings', 'subtotal', 'trust', 'paymentIcons', 'checkout'] as const)
 type SummaryKey = typeof SUMMARY extends Set<infer K> ? K : never
 
@@ -40,6 +44,7 @@ export default function CartDrawerView({
   pending,
   actions,
   prefix = '',
+  preview,
 }: CartDrawerViewProps) {
   // Helpers
   const on = (k: DrawerSectionKey) => look.sections.some((s) => s.key === k && s.enabled)
@@ -47,10 +52,15 @@ export default function CartDrawerView({
   const showRewards = (key: DrawerSectionKey) =>
     key === 'rewards' && data?.rewards && (data.lines.length > 0 || look.rewards.showOnEmpty)
 
+  // Event handlers
+  const handleGift = (variantId: string) => actions.onAdd(variantId, 'gift')
+
   // Render logic
   const ordered = look.sections.filter((s) => s.enabled).map((s) => s.key)
   const empty = data !== null && data.lines.length === 0
   const upsellsShown = data !== null && on('upsells') && (!empty || look.upsells.emptyCart)
+  // Beside the drawer on wide screens: inside it only on phones.
+  const upsellsClass = look.upsells.placement === 'side' ? 'lg:hidden' : ''
 
   return (
     <div
@@ -85,12 +95,14 @@ export default function CartDrawerView({
             >
               {look.announcement.text}
             </p>
+          ) : k === 'timer' && data && !empty ? (
+            <CartDrawerTimer key={k} timer={look.timer} preview={preview} />
           ) : showRewards(k) && data?.rewards ? (
             <CartDrawerRewards
               key={k}
               rewards={data.rewards}
               pending={pending}
-              onAdd={actions.onAdd}
+              onAdd={handleGift}
             />
           ) : null,
         )}
@@ -130,26 +142,37 @@ export default function CartDrawerView({
                       />
                     ))}
                   </ul>
-                ) : upsellsShown ? (
-                  <CartDrawerUpsells
+                ) : k === 'addons' ? (
+                  <CartDrawerAddons
                     key={k}
-                    upsells={data.upsells}
-                    title={look.upsells.title}
-                    look={look.upsells}
+                    addons={data.addons}
                     pending={pending}
-                    onAdd={actions.onAdd}
+                    onAdd={(id) => actions.onAdd(id, 'addon')}
+                    onRemove={(lineId) => actions.onQuantity(lineId, 0)}
                   />
+                ) : upsellsShown ? (
+                  <div key={k} className={upsellsClass}>
+                    <CartDrawerUpsells
+                      upsells={data.upsells}
+                      title={look.upsells.title}
+                      look={look.upsells}
+                      pending={pending}
+                      onAdd={actions.onAdd}
+                    />
+                  </div>
                 ) : null,
               )
           : null}
         {data && empty && upsellsShown ? (
-          <CartDrawerUpsells
-            upsells={data.upsells}
-            title={look.upsells.emptyTitle}
-            look={look.upsells}
-            pending={pending}
-            onAdd={actions.onAdd}
-          />
+          <div className={upsellsClass}>
+            <CartDrawerUpsells
+              upsells={data.upsells}
+              title={look.upsells.emptyTitle}
+              look={look.upsells}
+              pending={pending}
+              onAdd={actions.onAdd}
+            />
+          </div>
         ) : null}
       </div>
 

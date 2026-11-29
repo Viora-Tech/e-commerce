@@ -1,5 +1,6 @@
 /** SOURCE OF TRUTH: Cart drawer data from a cart — WHAT: turns lines, the resolved discount and the reward tiers into what the drawer draws (`buildDrawerData`), picks the upsells to show (`chooseUpsells`), and builds the editor's preview from sample products with the real evaluator (`previewDrawerData`) / WHY: the storefront and the preview share one sum, so the preview shows what checkout will charge; browser-safe */
 import type {
+  DrawerAddon,
   DrawerData,
   DrawerLine,
   DrawerRewards,
@@ -14,7 +15,7 @@ import {
   type DiscountRule,
   evaluateDiscount,
 } from '../discounts/evaluate'
-import { inputRule, rewardProgress, tierRule, upsellDiscountInput } from './rewards'
+import { inputRule, rewardProgress, tierGoalBelow, tierRule, upsellDiscountInput } from './rewards'
 import { type CartDrawerConfig, type CartUpsells, sectionOn } from './schemas'
 
 type Applied = Extract<DiscountOutcome, { ok: true }>
@@ -75,6 +76,8 @@ type BuildInput = {
   outcome: Applied | null
   code: string | null
   codeRejected: boolean
+  /** The opt-in add-ons, priced on the server. */
+  addons?: DrawerAddon[] | undefined
   collections?: ReadonlyMap<string, string[]> | undefined
   now?: Date | undefined
 }
@@ -112,6 +115,7 @@ export function buildDrawerData(input: BuildInput): DrawerData {
         reached: t.reached,
         remaining: t.remaining,
         applied: t.applied,
+        superseded: t.superseded,
         giftVariantId: t.reward.kind === 'gift' ? t.reward.variantId : null,
         giftInCart: t.giftInCart,
         beforeText: t.beforeText,
@@ -136,12 +140,44 @@ export function buildDrawerData(input: BuildInput): DrawerData {
     savingsPaise: (config.lineItems.compareAt ? compareSavings : 0) + discountPaise,
     rewards,
     upsells: input.upsells,
+    addons: sectionOn(config, 'addons') ? (input.addons ?? []) : [],
   }
+}
+
+/**
+ * The add-ons as the drawer offers them: each with its variant's price from `cards` (null
+ * price: not on sale, left out), and the cart line that holds it when the shopper ticked it.
+ */
+export function drawerAddons(
+  config: CartDrawerConfig,
+  cards: readonly DrawerUpsell[],
+  lines: readonly DrawerLine[],
+): DrawerAddon[] {
+  return config.addons.flatMap((a) => {
+    const v = cards
+      .find((c) => c.productId === a.productId)
+      ?.variants.find((x) => x.id === a.variantId)
+    if (!v) return []
+    const line = lines.find((l) => l.variantId === a.variantId)
+    return [
+      {
+        id: a.id,
+        kind: a.kind,
+        title: a.title,
+        description: a.description,
+        variantId: a.variantId,
+        pricePaise: v.pricePaise,
+        available: v.available,
+        lineId: line?.id ?? null,
+      },
+    ]
+  })
 }
 
 /** The tier rules a config stands for before (or without) stored rows. */
 function configTierRules(config: CartDrawerConfig): Map<string, DiscountRule> {
-  return new Map(config.rewards.tiers.map((t) => [t.id, tierRule(t, config.rewards.goal)]))
+  const r = config.rewards
+  return new Map(r.tiers.map((t) => [t.id, tierRule(t, r.goal, tierGoalBelow(r, t))]))
 }
 
 /**
@@ -175,5 +211,6 @@ export function previewDrawerData(
     outcome,
     code: null,
     codeRejected: false,
+    addons: drawerAddons(config, upsellCandidates, lines),
   })
 }

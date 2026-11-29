@@ -1,6 +1,7 @@
 /** SOURCE OF TRUTH: the Cart drawer & upsells app manifest — WHAT: the built-in, free cart drawer app (listing, access, admin pages) / WHY: the App Store catalogue, Installed apps and the admin sidebar read apps from manifests; the engine is core (`packages/core/src/cart-upsell/`) because its reward tiers own real discounts in the checkout's discount engine. Free on every plan (absent from `APP_PRICING`). Imported by commerce.config.ts. */
 import { definePlugin } from '@commerce/plugins'
 import { CART_UPSELL_APP_ID } from './schemas'
+import { cartUpsellBlocks } from './storefront-blocks'
 
 /**
  * A cart drawer that sells: a rewards bar whose tiers are real automatic discounts (so the bar
@@ -24,6 +25,9 @@ export const cartUpsellPlugin = definePlugin({
       'Upsells picked for you from what goes well together, or your own picks, with an optional discount',
       'Shoppers switch size or colour inside the cart and see what they save',
       'An editor with a live preview on desktop and phone, and five looks to start from',
+      'Quantity breaks and frequently bought together on product pages, with real discounts',
+      'Add to an order after checkout in one tap: cash on delivery orders pay for it on delivery',
+      'A/B test two cart drawers and see opens, adds and added revenue per source',
     ],
     worksWith: ['Discounts', 'Search & discovery recommendations', 'Imported Shopify themes'],
     keywords: [
@@ -50,7 +54,11 @@ export const cartUpsellPlugin = definePlugin({
   },
   access: {
     resources: [
-      { resource: 'orders', level: 'read', why: 'Reads the shopper’s cart to draw the drawer' },
+      {
+        resource: 'orders',
+        level: 'read-write',
+        why: 'Reads the shopper’s cart to draw the drawer, and adds the post-purchase item a shopper picks to their unpaid cash on delivery order',
+      },
       {
         resource: 'products',
         level: 'read',
@@ -66,11 +74,14 @@ export const cartUpsellPlugin = definePlugin({
     summary: 'adds a cart drawer',
   },
   provides: {},
+  storefront: { blocks: cartUpsellBlocks },
   admin: {
     icon: 'ShoppingCart',
     pages: [
       { path: '', title: 'Cart drawer', navLabel: 'Home', icon: 'ShoppingCart' },
       { path: 'editor', title: 'Cart editor', navLabel: 'Editor', icon: 'Blocks' },
+      { path: 'offers', title: 'Offers', navLabel: 'Offers', icon: 'Gift' },
+      { path: 'analytics', title: 'Analytics', navLabel: 'Analytics', icon: 'BarChart3' },
       { path: 'setup', title: 'Set up your cart drawer' },
     ],
   },

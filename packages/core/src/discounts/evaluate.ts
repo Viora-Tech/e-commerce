@@ -37,6 +37,11 @@ export type DiscountRule = {
   type?: DiscountType | undefined
   /** Minimum items in the cart (eligible items for a products discount). */
   minQuantity?: number | null | undefined
+  /**
+   * Stops applying once the goal reaches this, on the same measure as the minimum (items with
+   * `minQuantity`, else paise). Set only by the Cart drawer's "highest tier only" rewards.
+   */
+  goalBelow?: number | null | undefined
   bxgy?: DiscountBxgy | null | undefined
   /** Combo deal: Combo 1..N, each a set of items with its own discount. */
   combos?: DiscountCombo[] | null | undefined
@@ -104,6 +109,8 @@ export type DiscountRejection =
   | 'not_first_order'
   | 'region'
   | 'no_eligible_items'
+  /** The goal passed the discount's upper bound: a higher reward tier takes over. */
+  | 'next_tier'
 
 export type DiscountOutcome =
   | {
@@ -240,6 +247,11 @@ export function evaluateDiscount(
 
   const type = discountType(d)
   const total = subtotalPaise(cart.lines)
+
+  if (d.goalBelow != null) {
+    const m = goalMeasure(cart, d)
+    if ((d.minQuantity != null ? m.items : m.amountPaise) >= d.goalBelow) return reject('next_tier')
+  }
 
   // A gift's goal is measured without the gift unit it gives (`goalMeasure`).
   if (type === 'gift') {

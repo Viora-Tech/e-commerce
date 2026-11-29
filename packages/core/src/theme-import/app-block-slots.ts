@@ -10,7 +10,7 @@ export const APP_BLOCK_SLOT_ATTR = 'data-commerce-app-block'
 export const APP_BLOCK_MISSING_ATTR = 'data-commerce-app-block-missing'
 
 /** Our widgets that stand in for app blocks. */
-export type AppBlockSlot = 'reviews' | 'reviews-carousel'
+export type AppBlockSlot = 'reviews' | 'reviews-carousel' | 'product-offers'
 
 /** A block of a Shopify app (`shopify://apps/<app>/blocks/<block>/<uuid>`), not theme code. */
 const APP_BLOCK = /^shopify:\/\/apps\/([^/]+)\/blocks\/([^/]+)/i
@@ -26,6 +26,13 @@ const REVIEW_WIDGET =
 /** Judge.me's review cards (`shopify://apps/judge-me-reviews/blocks/cards_carousel/<uuid>`). */
 const CARDS_CAROUSEL = /^cards_carousel$/i
 
+/**
+ * Bundle and volume discount apps (Kaching, Bundler, Frequently bought together, Fast Bundle,
+ * Selleasy, Wide bundles): the Cart drawer app's product offers draw in their place.
+ */
+const OFFERS_APPS =
+  /^(kaching[\w-]*|bundler[\w-]*|frequently[\w-]*bought[\w-]*|fbt[\w-]*|fast-bundle[\w-]*|selleasy[\w-]*|wide-bundles?[\w-]*|bundle[\w-]*)$/i
+
 /** Whether a block's type names a Shopify app block rather than a theme block. */
 export function isAppBlockType(type: string): boolean {
   return APP_BLOCK.test(type)
@@ -37,6 +44,7 @@ export function appBlockSlot(type: string): AppBlockSlot | null {
   if (!match) return null
   const [, app = '', block = ''] = match
   if (/^judge-me/i.test(app) && CARDS_CAROUSEL.test(block)) return 'reviews-carousel'
+  if (OFFERS_APPS.test(app)) return 'product-offers'
   return REVIEWS_APPS.test(app) && REVIEW_WIDGET.test(block) ? 'reviews' : null
 }
 

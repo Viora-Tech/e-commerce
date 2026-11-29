@@ -2157,6 +2157,9 @@ export const APP_CATALOGUE_DATA: CatalogueEntry[] = [
       'Upsells picked for you from what goes well together, or your own picks, with an optional discount',
       'Shoppers switch size or colour inside the cart and see what they save',
       'An editor with a live preview on desktop and phone, and five looks to start from',
+      'Quantity breaks and frequently bought together on product pages, with real discounts',
+      'Add to an order after checkout in one tap: cash on delivery orders pay for it on delivery',
+      'A/B test two cart drawers and see opens, adds and added revenue per source',
     ],
     guide: null,
     worksWith: ['Discounts', 'Search & discovery recommendations', 'Imported Shopify themes'],
@@ -2187,8 +2190,8 @@ export const APP_CATALOGUE_DATA: CatalogueEntry[] = [
       resources: [
         {
           resource: 'orders',
-          level: 'read',
-          why: 'Reads the shopper’s cart to draw the drawer',
+          level: 'read-write',
+          why: 'Reads the shopper’s cart to draw the drawer, and adds the post-purchase item a shopper picks to their unpaid cash on delivery order',
         },
         {
           resource: 'products',
@@ -2208,8 +2211,8 @@ export const APP_CATALOGUE_DATA: CatalogueEntry[] = [
       ],
       shares: [],
     },
-    adminPages: ['Home', 'Editor'],
-    themeBlocks: [],
+    adminPages: ['Home', 'Editor', 'Offers', 'Analytics'],
+    themeBlocks: ['Product offers'],
     credits: [],
   },
 ]

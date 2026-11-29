@@ -15,8 +15,28 @@ export const CART_UPSELL_MANAGER = 'cart-upsell'
 /** Every owned discount stacks with the other kinds; one per kind applies (the engine's rule). */
 const STACKS = { products: true, order: true, shipping: true }
 
-/** The automatic discount a tier owns, as the discount form would save it. */
-export function tierDiscountInput(tier: CartRewardTier, goal: CartRewards['goal']): DiscountInput {
+/**
+ * "Highest tier only": a tier's discount stops where the next higher tier starts, so only the
+ * highest tier reached applies. Null (no upper bound) with `all` stacking or for the top tier.
+ */
+export function tierGoalBelow(
+  rewards: Pick<CartRewards, 'stacking' | 'tiers'>,
+  tier: CartRewardTier,
+): number | null {
+  if (rewards.stacking !== 'highest') return null
+  const above = rewards.tiers.map((t) => t.goal).filter((g) => g > tier.goal)
+  return above.length > 0 ? Math.min(...above) : null
+}
+
+/**
+ * The automatic discount a tier owns, as the discount form would save it. `goalBelow` is the
+ * upper bound from `tierGoalBelow` ("highest tier only").
+ */
+export function tierDiscountInput(
+  tier: CartRewardTier,
+  goal: CartRewards['goal'],
+  goalBelow: number | null = null,
+): DiscountInput {
   const r = tier.reward
   const base = {
     title: tier.label,
@@ -24,6 +44,7 @@ export function tierDiscountInput(tier: CartRewardTier, goal: CartRewards['goal'
     code: null,
     minSubtotalPaise: goal === 'amount' ? tier.goal : null,
     minQuantity: goal === 'quantity' ? tier.goal : null,
+    goalBelow,
     productValues: null,
     bxgy: null,
     combos: null,
@@ -135,6 +156,7 @@ export function inputRule(id: string, input: DiscountInput): DiscountRule {
     type: input.type,
     minSubtotalPaise: input.minSubtotalPaise ?? null,
     minQuantity: input.minQuantity ?? null,
+    goalBelow: input.goalBelow ?? null,
     appliesTo: input.appliesTo,
     appliesToIds: input.appliesToIds,
     productValues: input.productValues ?? null,
@@ -155,8 +177,12 @@ export function inputRule(id: string, input: DiscountInput): DiscountRule {
 }
 
 /** The rule a tier stands for before Publish wrote its row (the editor's preview). */
-export function tierRule(tier: CartRewardTier, goal: CartRewards['goal']): DiscountRule {
-  return inputRule(tier.discountId ?? `tier-${tier.id}`, tierDiscountInput(tier, goal))
+export function tierRule(
+  tier: CartRewardTier,
+  goal: CartRewards['goal'],
+  goalBelow: number | null = null,
+): DiscountRule {
+  return inputRule(tier.discountId ?? `tier-${tier.id}`, tierDiscountInput(tier, goal, goalBelow))
 }
 
 export type TierProgress = {
@@ -175,6 +201,8 @@ export type TierProgress = {
    * still add the gift, or when another offer of the same kind gives more.
    */
   applied: boolean
+  /** Reached, and a higher tier took over ("highest tier only"): not an offer that lost. */
+  superseded: boolean
   /** A gift tier: whether the gift is in the cart already. */
   giftInCart: boolean
   beforeText: string
@@ -227,6 +255,7 @@ export function rewardProgress(
       reached,
       remaining: Math.max(0, t.goal - have),
       applied: reached && works && (appliedIds ? appliedIds.has(rule.id) : true),
+      superseded: reached && rule.goalBelow != null && have >= rule.goalBelow,
       giftInCart,
       beforeText: t.beforeText,
       afterText: t.afterText,

@@ -3,9 +3,11 @@
 export type DrawerSectionKey =
   | 'settings'
   | 'announcement'
+  | 'timer'
   | 'rewards'
   | 'lineItems'
   | 'upsells'
+  | 'addons'
   | 'discountCode'
   | 'savings'
   | 'subtotal'
@@ -43,6 +45,9 @@ export type DrawerLook = {
   rewards: { showOnEmpty: boolean }
   upsells: {
     layout: 'carousel' | 'list'
+    /** `side`: beside the drawer on wide screens (inside it on phones). */
+    placement: 'inside' | 'side'
+    showRating: boolean
     title: string
     buttonText: string
     emptyCart: boolean
@@ -57,6 +62,8 @@ export type DrawerLook = {
     checkoutText: string
     note: string
   }
+  /** The per-session countdown (section `timer`). */
+  timer: { minutes: number; text: string; end: 'hide' | 'text'; endText: string }
 }
 
 export type DrawerVariant = { id: string; title: string; pricePaise: number; available: boolean }
@@ -88,6 +95,21 @@ export type DrawerUpsell = {
   imageUrl: string | null
   compareAtPaise: number | null
   variants: DrawerVariant[]
+  /** The product's published reviews (Reviews app), when it has any. */
+  rating?: { value: number; count: number } | null | undefined
+}
+
+/** An opt-in add-on (shipping protection, gift wrap), priced on the server. */
+export type DrawerAddon = {
+  id: string
+  kind: 'protection' | 'gift_wrap' | 'product'
+  title: string
+  description: string
+  variantId: string
+  pricePaise: number
+  available: boolean
+  /** The cart line holding it once ticked; null while not ticked. */
+  lineId: string | null
 }
 
 export type DrawerTier = {
@@ -99,6 +121,8 @@ export type DrawerTier = {
   reached: boolean
   remaining: number
   applied: boolean
+  /** Reached, and a higher tier took over ("highest tier only"). */
+  superseded: boolean
   /** A gift tier's variant, to add it once reached. */
   giftVariantId: string | null
   giftInCart: boolean
@@ -133,14 +157,18 @@ export type DrawerData = {
   savingsPaise: number
   rewards: DrawerRewards | null
   upsells: DrawerUpsell[]
+  addons: DrawerAddon[]
 }
+
+/** Where an add in the drawer came from (the analytics' sources). */
+export type DrawerAddSource = 'upsell' | 'gift' | 'addon'
 
 /** What the drawer asks its host to do; the storefront calls its server actions. */
 export type DrawerActions = {
   onClose: () => void
   onQuantity: (lineId: string, quantity: number) => void
   onSwapVariant: (lineId: string, variantId: string) => void
-  onAdd: (variantId: string) => void
+  onAdd: (variantId: string, source?: DrawerAddSource) => void
   /** Resolves with an error message, or null when the code applied. */
   onApplyCode: (code: string) => Promise<string | null>
   onRemoveCode: () => void

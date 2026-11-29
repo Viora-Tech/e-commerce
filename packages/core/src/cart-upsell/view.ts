@@ -18,7 +18,13 @@ import type { StoreContext } from '../context'
 import type { DiscountRule } from '../discounts/evaluate'
 import { type DiscountShopper, resolveCartDiscount, withCollections } from '../discounts/resolve'
 import { pickedRecommendationIdsFor } from '../discovery/recommendations'
-import { buildDrawerData, chooseUpsells, discountLines, upsellTriggered } from './drawer-data'
+import {
+  buildDrawerData,
+  chooseUpsells,
+  discountLines,
+  drawerAddons,
+  upsellTriggered,
+} from './drawer-data'
 import { CART_UPSELL_MANAGER } from './rewards'
 import type { CartDrawerConfig } from './schemas'
 import { sectionOn } from './schemas'
@@ -26,10 +32,10 @@ import { sectionOn } from './schemas'
 /** Most candidates read before `chooseUpsells` trims them to the merchant's limit. */
 const MAX_CANDIDATES = 12
 
-type ProductCard = DrawerUpsell & { mrpByVariant: Map<string, number | null> }
+export type ProductCard = DrawerUpsell & { mrpByVariant: Map<string, number | null> }
 
 /** Products with their buyable variants, first image and compare-at prices, in the ids' order. */
-async function productCards(ctx: StoreContext, ids: string[]): Promise<ProductCard[]> {
+export async function productCards(ctx: StoreContext, ids: string[]): Promise<ProductCard[]> {
   const unique = [...new Set(ids)]
   if (unique.length === 0) return []
   const stock = sellableStockForProducts(unique)
@@ -211,8 +217,16 @@ export async function cartUpsellView(
         ...new Set([...collections.values()].flat()),
       ])
     : []
+  const addonIds = sectionOn(config, 'addons') ? config.addons.map((a) => a.productId) : []
+  const addonVariants = new Set(config.addons.map((a) => a.variantId))
+  const fetched = await productCards(ctx, [...candidateIds, ...addonIds])
+  const addonCards = fetched.filter((c) => addonIds.includes(c.productId))
+  // An add-on (gift wrap, protection) is offered as an add-on, never as an upsell card.
+  const candidates = fetched.filter(
+    (c) => candidateIds.includes(c.productId) && !c.variants.some((v) => addonVariants.has(v.id)),
+  )
   const upsells: DrawerUpsell[] = chooseUpsells(
-    await productCards(ctx, candidateIds),
+    candidates,
     new Set(productIds),
     config.upsells,
   ).map((u) => ({
@@ -234,6 +248,7 @@ export async function cartUpsellView(
       resolved.outcome?.discount.code ??
       null,
     codeRejected: resolved.codeRejected !== null,
+    addons: drawerAddons(config, addonCards, lines),
     collections,
     now: shopper.now,
   })

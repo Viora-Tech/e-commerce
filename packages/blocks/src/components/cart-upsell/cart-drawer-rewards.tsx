@@ -44,8 +44,12 @@ export default function CartDrawerRewards({ rewards, pending, onAdd }: CartDrawe
   const message = next
     ? fill(next.beforeText, amount(next.remaining), next.label)
     : rewards.doneText || (lastReached ? fill(lastReached.afterText, '', lastReached.label) : '')
-  const giftToAdd = rewards.tiers.find((t) => t.kind === 'gift' && t.reached && !t.giftInCart)
-  const outdone = rewards.tiers.find((t) => t.reached && !t.applied && t.kind !== 'gift')
+  const giftToAdd = rewards.tiers.find(
+    (t) => t.kind === 'gift' && t.reached && !t.superseded && !t.giftInCart,
+  )
+  const outdone = rewards.tiers.find(
+    (t) => t.reached && !t.applied && !t.superseded && t.kind !== 'gift',
+  )
 
   return (
     <div className="flex flex-col gap-3 border-b border-(--cu-line) px-5 py-4">

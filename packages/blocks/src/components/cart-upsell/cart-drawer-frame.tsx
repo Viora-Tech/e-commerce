@@ -11,6 +11,8 @@ type CartDrawerFrameProps = {
   /** The editor's preview: fills its box (absolute) instead of the screen (fixed). */
   framed?: boolean | undefined
   onBackdrop?: (() => void) | undefined
+  /** Upsells beside the panel on wide screens (`CartDrawerSide`). */
+  side?: ReactNode
   children: ReactNode
 }
 
@@ -24,6 +26,7 @@ export default function CartDrawerFrame({
   visible,
   framed,
   onBackdrop,
+  side,
   children,
 }: CartDrawerFrameProps) {
   // Render logic
@@ -31,7 +34,7 @@ export default function CartDrawerFrame({
   const floating = look.settings.style === 'floating'
   const hidden = left ? '-translate-x-[105%]' : 'translate-x-[105%]'
   const place = floating
-    ? `top-3 bottom-3 ${left ? 'left-3' : 'right-3'} overflow-hidden rounded-(--cu-radius)`
+    ? `top-3 bottom-3 ${left ? 'left-3' : 'right-3'}`
     : `top-0 bottom-0 ${left ? 'left-0' : 'right-0'}`
 
   return (
@@ -53,7 +56,18 @@ export default function CartDrawerFrame({
           floating ? 'max-w-[calc(100%-1.5rem)]' : ''
         } transition-transform duration-300 ease-out ${visible ? 'translate-x-0' : hidden}`}
       >
-        {children}
+        <div className={`size-full ${floating ? 'overflow-hidden rounded-(--cu-radius)' : ''}`}>
+          {children}
+        </div>
+        {side ? (
+          <div
+            className={`absolute top-3 hidden max-h-[calc(100%-1.5rem)] lg:block ${
+              left ? 'left-[calc(100%+0.75rem)]' : 'right-[calc(100%+0.75rem)]'
+            }`}
+          >
+            {side}
+          </div>
+        ) : null}
       </div>
     </div>
   )

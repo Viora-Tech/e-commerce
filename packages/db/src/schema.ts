@@ -2290,6 +2290,12 @@ export const discount = pgTable(
     minSubtotalPaise: integer('min_subtotal_paise'),
     /** Minimum number of items (eligible items for a products discount) in the cart. */
     minQuantity: integer('min_quantity'),
+    /**
+     * Stops applying once the goal reaches this (same measure as the minimum: items when
+     * `min_quantity` is set, else paise). The Cart drawer's "highest tier only" rewards set it to
+     * the next tier's goal; null (every merchant discount) means no upper bound.
+     */
+    goalBelow: integer('goal_below'),
     appliesTo: text('applies_to').$type<DiscountAppliesTo>().notNull().default('all'),
     /** Product or collection ids when applies_to narrows the scope. */
     appliesToIds: jsonb('applies_to_ids').$type<string[]>().notNull().default([]),

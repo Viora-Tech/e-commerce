@@ -12,7 +12,9 @@ type CartDrawerUpsellsProps = {
   title: string
   look: DrawerLook['upsells']
   pending: boolean
-  onAdd: (variantId: string) => void
+  onAdd: (variantId: string, source: 'upsell') => void
+  /** Beside the drawer: a column of cards with no carousel. */
+  side?: boolean | undefined
 }
 
 /** The first variant a shopper can buy, else the first. */
@@ -28,6 +30,7 @@ export default function CartDrawerUpsells({
   look,
   pending,
   onAdd,
+  side,
 }: CartDrawerUpsellsProps) {
   // Hooks
   const formatPaise = useFormatPaise()
@@ -46,11 +49,11 @@ export default function CartDrawerUpsells({
   if (upsells.length === 0) return null
 
   // Render logic
-  const carousel = look.layout === 'carousel' && upsells.length > 1
+  const carousel = !side && look.layout === 'carousel' && upsells.length > 1
   const shown = carousel ? [upsells[index % upsells.length] as DrawerUpsell] : upsells
 
   return (
-    <div className="flex flex-col gap-3 border-t border-(--cu-line) px-5 py-4">
+    <div className={`flex flex-col gap-3 px-5 py-4 ${side ? '' : 'border-t border-(--cu-line)'}`}>
       <div className="flex items-center justify-between gap-2">
         <h3 className="m-0 text-[0.875rem]! font-semibold! normal-case! tracking-normal! text-(--cu-ink)!">
           {title}
@@ -101,6 +104,17 @@ export default function CartDrawerUpsells({
                 >
                   {u.title}
                 </a>
+                {look.showRating && u.rating && u.rating.count > 0 ? (
+                  <span className={`${MUTED_TEXT} flex items-center gap-1 text-[0.75rem]!`}>
+                    <span className="text-(--cu-ink)" aria-hidden="true">
+                      <Icon name="star" size={12} />
+                    </span>
+                    <span className="tabular-nums" aria-hidden="true">
+                      {u.rating.value.toFixed(1)} ({u.rating.count})
+                    </span>
+                    <span className="sr-only">{copy.rating(u.rating.value, u.rating.count)}</span>
+                  </span>
+                ) : null}
                 <div className="flex items-baseline gap-1.5">
                   {v ? (
                     <span className="text-[0.8125rem] font-semibold tabular-nums text-(--cu-ink)">
@@ -130,7 +144,7 @@ export default function CartDrawerUpsells({
                 type="button"
                 className={SMALL_BUTTON}
                 disabled={pending || !v?.available}
-                onClick={() => v && onAdd(v.id)}
+                onClick={() => v && onAdd(v.id, 'upsell')}
               >
                 {look.buttonText}
               </button>

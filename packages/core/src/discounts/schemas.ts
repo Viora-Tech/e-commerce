@@ -174,6 +174,8 @@ export const DiscountInputSchema = z
     minSubtotalPaise: z.number().int().min(0).max(1_000_000_000).nullable().optional(),
     /** Minimum number of items; Shopify offers it instead of a minimum amount. */
     minQuantity: z.number().int().min(1).max(10_000).nullable().optional(),
+    /** Upper bound on the goal (the Cart drawer's "highest tier only"); never on the Discounts form. */
+    goalBelow: z.number().int().min(1).max(1_000_000_000).nullable().optional(),
     appliesTo: DiscountAppliesToSchema.default('all'),
     appliesToIds: z.array(z.uuid()).max(500).default([]),
     /**
