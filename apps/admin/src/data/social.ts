@@ -138,7 +138,6 @@ export const socialContent = {
     went: (when: string) => `Posted ${when}`,
     waitingApproval: 'Waits for your approval',
     disconnected: 'Disconnected account',
-    views: { list: 'List', calendar: 'Calendar' },
     actions: 'Post actions',
     tips: {
       approve: 'Lets the post go out at its time.',

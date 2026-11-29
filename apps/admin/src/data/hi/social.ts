@@ -135,7 +135,6 @@ export default [
       went: (when: string) => `${when} को पोस्ट हुई`,
       waitingApproval: 'आपकी मंज़ूरी का इंतज़ार',
       disconnected: 'हटाया गया अकाउंट',
-      views: { list: 'लिस्ट', calendar: 'कैलेंडर' },
       actions: 'पोस्ट के काम',
       tips: {
         approve: 'पोस्ट को अपने समय पर जाने देता है।',
