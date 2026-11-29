@@ -3,6 +3,7 @@
 import { permissions } from '@commerce/core/permissions'
 import { BadgePercent, Copy, Pause, Play, Save, Trash2 } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -226,6 +227,17 @@ export default function DiscountForm({ discount, segmentId = null }: DiscountFor
               )
             }
           />
+          {discount?.managedBy ? (
+            <p className="rounded-lg border border-line bg-muted px-4 py-3 text-body text-muted-foreground">
+              {copy.managed.body}{' '}
+              <Link
+                href="/apps/cart-upsell/editor"
+                className="font-medium text-foreground underline"
+              >
+                {copy.managed.link}
+              </Link>
+            </p>
+          ) : null}
           {serverError || Object.keys(errors).length > 0 ? (
             <SaveErrorAlert
               title={copy.toasts.failed}

@@ -27,6 +27,7 @@ import bulkActions from './bulk-actions'
 import bulkEdit from './bulk-edit'
 import bulkShip from './bulk-ship'
 import businessGst from './business-gst'
+import cartUpsell from './cart-upsell'
 import catalogs from './catalogs'
 import chatwoot from './chatwoot'
 import checkoutDraftEdit from './checkout-draft-edit'
@@ -246,6 +247,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...bulkEdit,
   ...bulkShip,
   ...businessGst,
+  ...cartUpsell,
   ...checkoutRules,
   ...checkoutSettings,
   ...codRto,

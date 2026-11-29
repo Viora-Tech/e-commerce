@@ -18,6 +18,7 @@ import {
   decodeConsent,
   getTheme,
   grievanceOfficerOf,
+  liveCartDrawer,
   liveThemeSettings,
   parseCustomerPrivacySettings,
   parseMarketSettings,
@@ -39,6 +40,7 @@ import { createElement, type ReactNode, Suspense } from 'react'
 import StaffSignInBar from '@/components/account/staff-sign-in-bar'
 import ExperimentBeacon from '@/components/analytics/experiment-beacon'
 import CartDrawer from '@/components/cart/cart-drawer'
+import CartUpsellDrawer from '@/components/cart/cart-upsell-drawer'
 import StoreChrome from '@/components/checkout/store-chrome'
 import InboxLauncher from '@/components/inbox/inbox-launcher'
 import MarketLinks from '@/components/markets/market-links'
@@ -88,6 +90,14 @@ import { liveThemeId, renderTemplate } from '@/lib/template-render'
 import { htmlThemeAttr, resolveThemeMode, THEME_COOKIE, themeViewport } from '@/lib/theme-mode'
 import { isRerender, RERENDER_COOKIE } from '@/lib/themed-rerender'
 import { umamiTrackerOf } from '@/lib/umami'
+
+/**
+ * An imported theme's own cart drawer, cart notification and free-shipping bar (Dawn and its
+ * family, plus the common app slots): hidden while the Cart drawer app's drawer is live, so a
+ * shopper never sees two carts or two different free-shipping messages.
+ */
+const THEME_CART_HIDE_CSS =
+  'cart-drawer,cart-notification,#CartDrawer,#cart-notification,.cart-notification-wrapper,.free-shipping-bar,.cart-drawer__free-shipping{display:none!important}'
 
 type Props = { children: ReactNode; params: Promise<{ storeId: string }> }
 
@@ -307,6 +317,13 @@ export default async function StoreLayout({ children, params }: Props) {
   // exactly one.
   // The Inbox app's chat button: never in a theme preview, and only while the app is on.
   const inboxChat = preview ? null : inboxLauncherOf(current.apps)
+  // The Cart drawer & upsells app, while published: it replaces the theme's own cart drawer,
+  // its free-shipping bar and (imported themes) the jump to the cart page after an add.
+  const cartApp = await storeRead(storeId, 'cart-upsell-live', (tx) => liveCartDrawer(tx, storeId))
+  const cartPrefix = (await headers()).get(MARKET_HEADERS.prefix) ?? ''
+  const cartAppDrawer = cartApp ? (
+    <CartUpsellDrawer look={cartApp} openOnAdd={cartApp.settings.openOnAdd} prefix={cartPrefix} />
+  ) : null
   const chatLogo = inboxChat
     ? await chatLogoUrl({
         storeId,
@@ -417,7 +434,7 @@ export default async function StoreLayout({ children, params }: Props) {
         </head>
         <body {...reactAttrs(liquid.bodyAttrs)} suppressHydrationWarning>
           <LiquidHtml
-            html={`<script${nonce ? ` nonce="${nonce}"` : ''}>${liquidShim({ ...shimConsentOf(consent.initial, consent.bannerVersion, consent.region), prefix: (await headers()).get(MARKET_HEADERS.prefix) ?? '', designMode, preview: shimPreview(preview && (await headers())) })}</script>${liquid.head}`}
+            html={`<script${nonce ? ` nonce="${nonce}"` : ''}>${liquidShim({ ...shimConsentOf(consent.initial, consent.bannerVersion, consent.region), prefix: (await headers()).get(MARKET_HEADERS.prefix) ?? '', designMode, preview: shimPreview(preview && (await headers())), cartDrawer: cartApp !== null })}</script>${liquid.head}`}
           />
           {previewName && !preview?.inFrame ? <PreviewBar themeName={previewName} /> : null}
           {preview ? null : <StaffSignInBar storeId={storeId} />}
@@ -438,7 +455,16 @@ export default async function StoreLayout({ children, params }: Props) {
           </MoneyFormatProvider>
           <LiquidHtml html={liquid.afterFooter} />
           <LiquidReviewsCarousel storeId={storeId} />
-          <ThemeCartAdded cartHref={`${(await headers()).get(MARKET_HEADERS.prefix) ?? ''}/cart`} />
+          {cartAppDrawer ?? (
+            <ThemeCartAdded
+              cartHref={`${(await headers()).get(MARKET_HEADERS.prefix) ?? ''}/cart`}
+            />
+          )}
+          {cartAppDrawer ? (
+            // The theme's own cart drawer and notification stay hidden while ours is live.
+            // biome-ignore lint/security/noDangerouslySetInnerHtml: a fixed selector list, no user input.
+            <style dangerouslySetInnerHTML={{ __html: THEME_CART_HIDE_CSS }} />
+          ) : null}
           <LiquidBoot />
           <AppEmbeds storeId={storeId} appEmbeds={theme.appEmbeds} />
           {tested.length ? <ExperimentBeacon seen={tested} /> : null}
@@ -483,9 +509,10 @@ export default async function StoreLayout({ children, params }: Props) {
           <main id="MainContent">
             <StoreActionsProvider addToCart={addLineAction}>{page}</StoreActionsProvider>
           </main>
-          {theme.cart.type === 'drawer' ? (
-            <CartDrawer freeShippingBar={theme.cart.freeShippingBar} />
-          ) : null}
+          {cartAppDrawer ??
+            (theme.cart.type === 'drawer' ? (
+              <CartDrawer freeShippingBar={theme.cart.freeShippingBar} />
+            ) : null)}
           <StoreChrome>
             <CursorFill />
           </StoreChrome>

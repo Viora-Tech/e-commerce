@@ -6,7 +6,7 @@ type Copy = typeof discountsContent
 
 /** The fields of a discount list row the one-line summary and the two extra columns read. */
 export type DiscountSummaryInput = {
-  type: 'products' | 'order' | 'bxgy' | 'shipping' | 'combo'
+  type: 'products' | 'order' | 'bxgy' | 'shipping' | 'combo' | 'gift'
   method: 'percent' | 'fixed' | 'free_shipping'
   value: number
   appliesTo: 'all' | 'products' | 'collections'

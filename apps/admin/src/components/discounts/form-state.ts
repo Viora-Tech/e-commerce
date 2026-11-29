@@ -168,7 +168,9 @@ const rupees = (paise: number | null | undefined): string =>
 const typed = (stored: number): string => String(stored / 100)
 
 export function fromDiscount(d: LoadedDiscount): DiscountFormState {
-  const type = discountType(d)
+  // A gift is the Cart drawer app's (read-only here): it reads as a products discount.
+  const derived = discountType(d)
+  const type = derived === 'gift' ? 'products' : derived
   const base = emptyForm(type)
   const values = perProductValues(d)
   const bxgy = type === 'bxgy' ? d.bxgy : null
@@ -193,7 +195,8 @@ export function fromDiscount(d: LoadedDiscount): DiscountFormState {
           buysKind: bxgy.buys.kind,
           buysQuantity: bxgy.buys.kind === 'quantity' ? String(bxgy.buys.quantity) : '1',
           buysAmount: bxgy.buys.kind === 'amount' ? rupees(bxgy.buys.amountPaise) : '',
-          buysScope: bxgy.buys.appliesTo,
+          // "Any item" is only written by the Cart drawer app; the form shows it as products.
+          buysScope: bxgy.buys.appliesTo === 'all' ? 'products' : bxgy.buys.appliesTo,
           buysIds: bxgy.buys.ids,
           getsQuantity: String(bxgy.gets.quantity),
           getsScope: bxgy.gets.appliesTo,

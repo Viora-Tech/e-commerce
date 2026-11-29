@@ -20,6 +20,9 @@ import OverviewPage from '@/components/apps/back-in-stock/overview-page'
 import SignupsList from '@/components/apps/back-in-stock/signups-list'
 import BluedartConnectPage from '@/components/apps/bluedart/connect-page'
 import BluedartOverviewPage from '@/components/apps/bluedart/overview-page'
+import CartUpsellEditorPage from '@/components/apps/cart-upsell/editor-page'
+import CartUpsellHomePage from '@/components/apps/cart-upsell/home-page'
+import CartUpsellSetupPage from '@/components/apps/cart-upsell/setup-page'
 import CashfreeConnectPage from '@/components/apps/cashfree/connect-page'
 import CashfreeOverviewPage from '@/components/apps/cashfree/overview-page'
 import ChatwootCustomerCard from '@/components/apps/chatwoot/customer-card'
@@ -240,6 +243,13 @@ export const ADMIN_APPS: Record<string, AdminApp> = {
       connect: DecentroConnectPage,
     },
     fullPages: ['connect'],
+  },
+  'cart-upsell': {
+    pages: {
+      '': CartUpsellHomePage,
+      editor: CartUpsellEditorPage,
+      setup: CartUpsellSetupPage,
+    },
   },
   loyalty: {
     pages: {

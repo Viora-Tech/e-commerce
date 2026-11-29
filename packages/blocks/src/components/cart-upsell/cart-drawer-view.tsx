@@ -1,0 +1,183 @@
+'use client'
+
+import { cartUpsellDrawerContent as copy } from '../../data/cart-upsell-drawer'
+import Icon from '../icon'
+import CartDrawerCode from './cart-drawer-code'
+import CartDrawerLine from './cart-drawer-line'
+import CartDrawerRewards from './cart-drawer-rewards'
+import CartDrawerSummary from './cart-drawer-summary'
+import CartDrawerUpsells from './cart-drawer-upsells'
+import { drawerStyleVars, ICON_BUTTON, MUTED_TEXT, PRIMARY_BUTTON } from './cart-upsell-styles'
+import type { DrawerActions, DrawerData, DrawerLook, DrawerSectionKey } from './cart-upsell-types'
+
+type CartDrawerViewProps = {
+  look: DrawerLook
+  /** Null while the first read runs. */
+  data: DrawerData | null
+  failed?: boolean | undefined
+  pending: boolean
+  actions: DrawerActions
+  /** Market prefix for links (`/ae`), or empty. */
+  prefix?: string | undefined
+}
+
+const HEADER: ReadonlySet<DrawerSectionKey> = new Set(['announcement', 'rewards'])
+const BODY: ReadonlySet<DrawerSectionKey> = new Set(['lineItems', 'upsells'])
+const SUMMARY = new Set(['savings', 'subtotal', 'trust', 'paymentIcons', 'checkout'] as const)
+type SummaryKey = typeof SUMMARY extends Set<infer K> ? K : never
+
+const isSummary = (k: DrawerSectionKey): k is SummaryKey => SUMMARY.has(k as SummaryKey)
+
+/**
+ * The Cart drawer & upsells panel: header with the count and close, then the merchant's
+ * sections in their order (announcement and rewards on top, lines and upsells scrolling, the
+ * footer fixed at the bottom). Shared by the storefront drawer and the editor's live preview.
+ */
+export default function CartDrawerView({
+  look,
+  data,
+  failed,
+  pending,
+  actions,
+  prefix = '',
+}: CartDrawerViewProps) {
+  // Helpers
+  const on = (k: DrawerSectionKey) => look.sections.some((s) => s.key === k && s.enabled)
+
+  const showRewards = (key: DrawerSectionKey) =>
+    key === 'rewards' && data?.rewards && (data.lines.length > 0 || look.rewards.showOnEmpty)
+
+  // Render logic
+  const ordered = look.sections.filter((s) => s.enabled).map((s) => s.key)
+  const empty = data !== null && data.lines.length === 0
+  const upsellsShown = data !== null && on('upsells') && (!empty || look.upsells.emptyCart)
+
+  return (
+    <div
+      className={`cu-drawer flex h-full w-full flex-col bg-(--cu-bg) text-(--cu-ink) antialiased`}
+      style={drawerStyleVars(look)}
+      aria-busy={pending || undefined}
+    >
+      <div className="flex items-center justify-between gap-3 border-b border-(--cu-line) px-5 py-4">
+        <h2 className="m-0 text-[1.0625rem]! font-semibold! normal-case! tracking-normal! text-(--cu-ink)!">
+          {look.settings.title}
+          {look.settings.showCount && data && data.itemCount > 0 ? (
+            <span className="font-normal text-(--cu-muted)"> · {data.itemCount}</span>
+          ) : null}
+        </h2>
+        <button
+          type="button"
+          className={ICON_BUTTON}
+          aria-label={copy.close}
+          onClick={actions.onClose}
+        >
+          <Icon name="close" size={18} />
+        </button>
+      </div>
+
+      {ordered
+        .filter((k) => HEADER.has(k))
+        .map((k) =>
+          k === 'announcement' && look.announcement.text ? (
+            <p
+              key={k}
+              className="m-0 bg-(--cu-line) px-5 py-2 text-center text-[0.8125rem] font-medium text-(--cu-ink)"
+            >
+              {look.announcement.text}
+            </p>
+          ) : showRewards(k) && data?.rewards ? (
+            <CartDrawerRewards
+              key={k}
+              rewards={data.rewards}
+              pending={pending}
+              onAdd={actions.onAdd}
+            />
+          ) : null,
+        )}
+
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        {failed ? (
+          <p className={`${MUTED_TEXT} m-0 px-5 py-10 text-center`}>{copy.failed}</p>
+        ) : data === null ? (
+          <p className={`${MUTED_TEXT} m-0 px-5 py-10 text-center`}>{copy.loading}</p>
+        ) : empty ? (
+          <div className="flex flex-col items-center gap-4 px-5 py-10 text-center">
+            <span className="flex size-12 items-center justify-center rounded-full bg-(--cu-line) text-(--cu-muted)">
+              <Icon name="bag" size={22} />
+            </span>
+            <p className="m-0 text-[0.9375rem] font-medium text-(--cu-ink)">
+              {look.settings.emptyTitle}
+            </p>
+            <a className={`${PRIMARY_BUTTON} max-w-56`} href={`${prefix}${look.settings.emptyUrl}`}>
+              {look.settings.emptyButton}
+            </a>
+          </div>
+        ) : null}
+        {data && !empty
+          ? ordered
+              .filter((k) => BODY.has(k))
+              .map((k) =>
+                k === 'lineItems' ? (
+                  <ul key={k} className="m-0 list-none px-5 py-0">
+                    {data.lines.map((l) => (
+                      <CartDrawerLine
+                        key={l.id}
+                        line={l}
+                        options={look.lineItems}
+                        pending={pending}
+                        onQuantity={actions.onQuantity}
+                        onSwapVariant={actions.onSwapVariant}
+                      />
+                    ))}
+                  </ul>
+                ) : upsellsShown ? (
+                  <CartDrawerUpsells
+                    key={k}
+                    upsells={data.upsells}
+                    title={look.upsells.title}
+                    look={look.upsells}
+                    pending={pending}
+                    onAdd={actions.onAdd}
+                  />
+                ) : null,
+              )
+          : null}
+        {data && empty && upsellsShown ? (
+          <CartDrawerUpsells
+            upsells={data.upsells}
+            title={look.upsells.emptyTitle}
+            look={look.upsells}
+            pending={pending}
+            onAdd={actions.onAdd}
+          />
+        ) : null}
+      </div>
+
+      {data && !empty ? (
+        <div className="border-t border-(--cu-line) pb-5">
+          {ordered.map((k) =>
+            k === 'discountCode' ? (
+              <CartDrawerCode
+                key={k}
+                linkText={look.footer.codeLinkText}
+                code={data.code}
+                rejected={data.codeRejected}
+                pending={pending}
+                onApply={actions.onApplyCode}
+                onRemove={actions.onRemoveCode}
+              />
+            ) : isSummary(k) ? (
+              <CartDrawerSummary
+                key={k}
+                part={k}
+                data={data}
+                footer={look.footer}
+                checkoutHref={`${prefix}/checkout`}
+              />
+            ) : null,
+          )}
+        </div>
+      ) : null}
+    </div>
+  )
+}
