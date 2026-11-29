@@ -281,3 +281,11 @@ Orders with a cart add, Conversion rate (orders with an add per open) with its l
 versions side by side for a test, and Top performing products (`cartUpsell.analyticsTopProducts`,
 `analytics-products.ts`). All from the existing events: `cartUpsell.analytics` filters by
 `cartIds`.
+
+**6. Help (`/apps/cart-upsell/help`) and the app nav.** Upcart's Help & Support rows: Talk to us
+(WhatsApp), Read the guide (`appGuideUrl('cart-upsell')`), then four short videos marked Coming
+soon until they exist. App nav is now Home · Carts · Offers · Discounts · Sticky cart ·
+Analytics · Help (the editor and setup are reached from the pages, not the nav).
+
+Screenshots of ours were not taken: every page needs migration 0279 first. The pairs to shoot
+are listed in the session's `capture/ours-vs-upcart.md`.
