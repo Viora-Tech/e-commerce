@@ -12,8 +12,8 @@ import WhatsappChatDialog from './whatsapp-chat-dialog'
 
 type ContactActionsProps = {
   phone: string | null | undefined
-  /** grid: two equal buttons filling the card; row: side by side; icons: 2rem icon buttons. */
-  layout?: 'grid' | 'row' | 'icons'
+  /** grid: two equal buttons filling the card; row: buttons side by side. */
+  layout?: 'grid' | 'row'
   className?: string
   /**
    * What the WhatsApp chat is about: the button then opens the click-to-chat dialog (pick and
@@ -37,55 +37,34 @@ export default function ContactActions({
   const call = telUrl(phone)
   const wa = whatsappUrl(phone)
   if (!call && !wa) return null
-  const icons = layout === 'icons'
-  const size = icons ? 'icon-sm' : 'sm'
 
   return (
     <div
       className={cn(
-        layout === 'grid'
-          ? 'grid grid-cols-2 gap-2'
-          : icons
-            ? 'flex shrink-0 gap-1'
-            : 'flex flex-wrap gap-2',
+        layout === 'grid' ? 'grid grid-cols-2 gap-2' : 'flex flex-wrap gap-2',
         className,
       )}
     >
       {call ? (
-        <Button
-          variant="outline"
-          size={size}
-          aria-label={copy.call}
-          title={icons ? copy.call : undefined}
-          render={<a href={call} />}
-          nativeButton={false}
-        >
+        <Button variant="outline" size="sm" render={<a href={call} />} nativeButton={false}>
           <Phone />
-          {icons ? null : copy.call}
+          {copy.call}
         </Button>
       ) : null}
       {wa && chat ? (
-        <Button
-          variant="outline"
-          size={size}
-          aria-label={copy.whatsapp}
-          title={icons ? copy.whatsapp : undefined}
-          onClick={() => setChatting(true)}
-        >
+        <Button variant="outline" size="sm" onClick={() => setChatting(true)}>
           <WhatsappLogo />
-          {icons ? null : copy.whatsapp}
+          {copy.whatsapp}
         </Button>
       ) : wa ? (
         <Button
           variant="outline"
-          size={size}
-          aria-label={copy.whatsapp}
-          title={icons ? copy.whatsapp : undefined}
+          size="sm"
           render={<a href={wa} target="_blank" rel="noreferrer" />}
           nativeButton={false}
         >
           <WhatsappLogo />
-          {icons ? null : copy.whatsapp}
+          {copy.whatsapp}
         </Button>
       ) : null}
       {chat ? (

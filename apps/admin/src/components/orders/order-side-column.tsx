@@ -33,9 +33,8 @@ function appCard(id: string, orderId: string) {
 }
 
 /**
- * The order page's side column (owner, 29 Nov 2026): one panel of flat sections split by
- * hairlines, in one fixed order on every order, as on Shopify: notes, customer, shipping
- * address, tags, where it came from, then invoices, couriers, route, profit and apps.
+ * The order page's side column, in Shopify's order: customer, notes, where it came from, then
+ * invoices, couriers, route, profit, apps, tags.
  */
 export default function OrderSideColumn({
   order,
@@ -47,42 +46,38 @@ export default function OrderSideColumn({
 }: OrderSideColumnProps) {
   // Render logic
   return (
-    // `data-layout="sections"` turns each DataCard into a flat section with a hairline under it;
-    // the inner -mb-px tucks the last one's hairline under the panel's edge.
-    <div className="overflow-hidden rounded-lg surface-card">
-      <div data-layout="sections" className="-mb-px flex flex-col">
-        <OrderNotesCard note={order.customerNote} />
-        <CustomerCard order={order} />
-        <TagsCard orderId={order.id} tags={order.tags} onChanged={onChanged} />
-        <SaleSourceCard attribution={order.attribution} />
-        {/* Invoices sit high in the column, where staff look for them (issue 920). */}
-        {appCards.includes(INVOICES_APP) ? (
-          <div id={INVOICES_ANCHOR} className="scroll-mt-6">
-            {appCard(INVOICES_APP, order.id)}
-          </div>
-        ) : null}
-        <CourierOrdersCard
+    <>
+      <CustomerCard order={order} />
+      <OrderNotesCard note={order.customerNote} />
+      <SaleSourceCard attribution={order.attribution} />
+      {/* Invoices sit high in the column, where staff look for them (issue 920). */}
+      {appCards.includes(INVOICES_APP) ? (
+        <div id={INVOICES_ANCHOR} className="scroll-mt-6">
+          {appCard(INVOICES_APP, order.id)}
+        </div>
+      ) : null}
+      <CourierOrdersCard
+        orderId={order.id}
+        rows={order.courierOrders}
+        canRetry={canRetry}
+        onChanged={onChanged}
+      />
+      <DeliveryRouteCard order={order} showMargin={showMargin} />
+      {readOnly ? null : (
+        <ProfitCard
           orderId={order.id}
-          rows={order.courierOrders}
-          canRetry={canRetry}
-          onChanged={onChanged}
+          shipment={
+            order.shipment
+              ? {
+                  id: order.shipment.id,
+                  courierChargePaise: order.shipment.courierChargePaise,
+                }
+              : null
+          }
         />
-        <DeliveryRouteCard order={order} showMargin={showMargin} />
-        {readOnly ? null : (
-          <ProfitCard
-            orderId={order.id}
-            shipment={
-              order.shipment
-                ? {
-                    id: order.shipment.id,
-                    courierChargePaise: order.shipment.courierChargePaise,
-                  }
-                : null
-            }
-          />
-        )}
-        {appCards.filter((id) => id !== INVOICES_APP).map((id) => appCard(id, order.id))}
-      </div>
-    </div>
+      )}
+      {appCards.filter((id) => id !== INVOICES_APP).map((id) => appCard(id, order.id))}
+      <TagsCard orderId={order.id} tags={order.tags} onChanged={onChanged} />
+    </>
   )
 }

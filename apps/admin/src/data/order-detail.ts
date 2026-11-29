@@ -14,11 +14,6 @@ export const orderDetailContent = {
   back: 'Orders',
   title: (n: number) => `Order #${n}`,
   placed: (when: string) => `Placed ${when}`,
-  /** The page title (owner, 29 Nov 2026): just the number, as on Shopify. */
-  heading: (n: number) => `#${n}`,
-  /** The line under it: "28 November 2026 at 11:47 pm from Online store". */
-  placedFrom: (date: string, time: string, channel: string) => `${date} at ${time} from ${channel}`,
-  onlineStore: 'Online store',
   /** #1007: archived orders sit only under the list's Archived tab. */
   archive: {
     action: 'Archive order',
