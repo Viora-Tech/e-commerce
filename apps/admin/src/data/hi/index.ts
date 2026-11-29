@@ -86,6 +86,7 @@ import emailBuilder from './email-builder'
 import emailDesign from './email-design'
 import emailSuppression from './email-suppression'
 import fedex from './fedex'
+import filesPage from './files-page'
 import filterPanel from './filter-panel'
 import gatewayKeys from './gateway-keys'
 import giftCardDetail from './gift-card-detail'
@@ -295,6 +296,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...content,
   ...contentBlog,
   ...contentFiles,
+  ...filesPage,
   ...createShipment,
   ...customData,
   ...customerAddresses,

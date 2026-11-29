@@ -18,9 +18,11 @@ import ActionMenu from '@/components/layout/action-menu'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
 import DataCard from '@/components/layout/data-card'
 import FallbackImage from '@/components/layout/fallback-image'
+import IconBadge from '@/components/layout/icon-badge'
 import PageHeader from '@/components/layout/page-header'
 import ProoflyDetailPage from '@/components/layout/proofly-detail-page'
-import { imageEditorContent } from '@/data/image-editor'
+import { TILE } from '@/components/status/tile-tone'
+import { filesPageContent } from '@/data/files-page'
 import { mediaContent } from '@/data/media'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
@@ -33,6 +35,7 @@ import { contentTypeOf, displayName, fileKind, formatBytes } from './file-meta'
 import ImageEditorDialog from './image-editor-dialog'
 import MediaFileAlt from './media-file-alt'
 import MediaFileLink from './media-file-link'
+import MediaFileName from './media-file-name'
 import MediaFileUsedIn from './media-file-used-in'
 
 export type MediaFileData = Awaited<ReturnType<typeof api.media.get>>
@@ -47,16 +50,18 @@ type MediaFilePageProps = {
 }
 
 /**
- * Content → Files → one file, after Payload's media edit view: a large preview and its
- * links on the left; what the file is, its alt text and the products using it on the right.
+ * Content → Files → one file, in Shopify's layout: the file large on a dotted canvas with its
+ * links below; on the right the Information card (name, alt text, details, used in) and a tool
+ * card per edit the file supports (crop and adjust, poster from video).
  */
 export default function MediaFilePage({ file, usedIn, neighbours, filter }: MediaFilePageProps) {
   // Hooks
   const mediaCopy = useCopy(mediaContent)
   const { details: copy, library, toasts } = useCopy(mediaContent)
-  const { title: editImageLabel } = useCopy(imageEditorContent)
+  const { detail: page } = useCopy(filesPageContent)
   const router = useRouter()
   const [alt, setAlt] = useState(file.alt)
+  const [savedName, setSavedName] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
 
@@ -79,7 +84,7 @@ export default function MediaFilePage({ file, usedIn, neighbours, filter }: Medi
   }
 
   // Render logic
-  const name = displayName(file) || copy.title
+  const name = savedName ?? (displayName(file) || copy.title)
   const type = contentTypeOf(file.contentType, file.key ?? file.url)
   const kind = type?.startsWith('image/')
     ? 'image'
@@ -89,16 +94,20 @@ export default function MediaFilePage({ file, usedIn, neighbours, filter }: Medi
   const typeLabel = fileKind(type) || type || ''
   const size = file.size ? formatBytes(file.size) : ''
   const dimensions = file.width && file.height ? `${file.width} × ${file.height} px` : ''
-  const facts = [
-    { label: copy.type, value: typeLabel },
-    { label: copy.size, value: size },
-    { label: copy.dimensions, value: dimensions },
-    { label: copy.uploaded, value: formatDateTime(file.createdAt) },
-    {
-      label: copy.status,
-      value: file.missing ? copy.missing : (copy.statuses[file.status] ?? file.status),
-    },
-  ].filter((f) => f.value)
+  const status = file.missing
+    ? copy.missing
+    : file.status === 'ready'
+      ? ''
+      : (copy.statuses[file.status] ?? file.status)
+  /* Shopify's tool cards under Information; ours are the edits this file supports. */
+  const tools = [
+    ...(isEditableImage(type)
+      ? [{ label: page.editImage, icon: Pencil, onSelect: () => setEditing(true) }]
+      : []),
+    ...(kind === 'video'
+      ? [{ label: page.makePoster, icon: ImageIcon, onSelect: () => void handleMakePoster() }]
+      : []),
+  ]
   const previousHref = neighbours.previous ? routes.content.file(neighbours.previous, filter) : null
   const nextHref = neighbours.next ? routes.content.file(neighbours.next, filter) : null
 
@@ -108,7 +117,7 @@ export default function MediaFilePage({ file, usedIn, neighbours, filter }: Medi
         <PageHeader
           title={name}
           subtitle={[typeLabel, size, dimensions].filter(Boolean).join(' · ')}
-          back={{ label: copy.back, href: routes.content.files() }}
+          back={{ label: page.back, href: routes.content.files() }}
           lead={{ kind: 'icon', node: kind === 'image' ? <ImageIcon /> : <FileText /> }}
           actions={
             <>
@@ -128,19 +137,10 @@ export default function MediaFilePage({ file, usedIn, neighbours, filter }: Medi
                 <Download aria-hidden="true" />
                 {copy.download}
               </Button>
-              {isEditableImage(type) ? (
-                <Button type="button" variant="outline" onClick={() => setEditing(true)}>
-                  <Pencil aria-hidden="true" />
-                  {editImageLabel}
-                </Button>
-              ) : null}
               <ActionMenu
                 label={copy.more}
                 variant="outline"
                 items={[
-                  ...(kind === 'video'
-                    ? [{ label: copy.makePoster, onSelect: () => void handleMakePoster() }]
-                    : []),
                   { label: copy.delete, onSelect: () => setDeleting(true), destructive: true },
                 ]}
               />
@@ -150,54 +150,89 @@ export default function MediaFilePage({ file, usedIn, neighbours, filter }: Medi
       }
       main={
         <>
-          <DataCard title={copy.preview}>
-            <div className="flex aspect-[4/3] max-h-[36rem] w-full items-center justify-center overflow-hidden rounded-lg border bg-muted">
-              {kind === 'video' ? (
-                // biome-ignore lint/a11y/useMediaCaption: merchant's own upload, previewed in admin.
-                <video src={file.url} controls playsInline className="size-full object-contain" />
-              ) : kind === 'image' ? (
-                <FallbackImage
-                  src={file.url}
-                  alt={alt ?? ''}
-                  className="size-full object-contain"
-                  fallback={<FileText className="size-12 text-muted-foreground" aria-hidden />}
-                />
-              ) : (
-                <FileText className="size-12 text-muted-foreground" aria-hidden />
-              )}
-            </div>
-            {file.missing ? (
-              <p className="mt-3 text-body text-destructive">{copy.missingHint}</p>
-            ) : null}
-          </DataCard>
-          <DataCard title={copy.link}>
+          {/* Shopify's file view: the file large on a dotted canvas. */}
+          <section
+            aria-label={page.previewArea}
+            className="flex min-h-[28rem] items-center justify-center overflow-hidden rounded-lg border bg-muted bg-[radial-gradient(var(--color-border)_0.0625rem,transparent_0.0625rem)] bg-[length:1rem_1rem] p-6 md:min-h-[36rem]"
+          >
+            {kind === 'video' ? (
+              // biome-ignore lint/a11y/useMediaCaption: merchant's own upload, previewed in admin.
+              <video
+                src={file.url}
+                controls
+                playsInline
+                className="max-h-[32rem] max-w-full rounded-md shadow-card"
+              />
+            ) : kind === 'image' ? (
+              <FallbackImage
+                src={file.url}
+                alt={alt ?? ''}
+                className="max-h-[32rem] max-w-full rounded-md object-contain shadow-card"
+                fallback={<FileText className="size-12 text-muted-foreground" aria-hidden />}
+              />
+            ) : (
+              <IconBadge icon={FileText} tone={TILE.media} />
+            )}
+          </section>
+          {file.missing ? <p className="text-body text-destructive">{copy.missingHint}</p> : null}
+          <DataCard title={page.links}>
             <MediaFileLink url={file.url} variants={file.variants} />
           </DataCard>
         </>
       }
       side={
         <>
-          <DataCard title={copy.details}>
-            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-body">
-              {facts.map((f) => (
-                <div key={f.label} className="contents">
-                  <dt className="text-muted-foreground">{f.label}</dt>
-                  <dd className="text-right text-foreground tabular-nums">{f.value}</dd>
-                </div>
+          <DataCard title={page.information}>
+            <div className="flex flex-col gap-4">
+              <MediaFileName key={file.id} id={file.id} name={name} onSaved={setSavedName} />
+              <div className="flex flex-col gap-1.5">
+                <span className="text-body font-medium text-ink-strong">{copy.alt}</span>
+                <MediaFileAlt
+                  key={file.id}
+                  id={file.id}
+                  alt={alt}
+                  onSaved={(_, next) => setAlt(next)}
+                />
+              </div>
+              <div className="flex flex-col gap-0.5">
+                <span className="text-body font-medium text-ink-strong">{page.details}</span>
+                <span className="text-caption text-muted-foreground tabular-nums">
+                  {[typeLabel, dimensions, size].filter(Boolean).join(' · ')}
+                </span>
+                <span className="text-caption text-muted-foreground">
+                  {page.added(formatDateTime(file.createdAt))}
+                </span>
+                {status ? (
+                  <span className="text-caption text-muted-foreground">{status}</span>
+                ) : null}
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <span className="text-body font-medium text-ink-strong">
+                  {page.usedIn}
+                  <span className="ml-1.5 text-caption text-muted-foreground tabular-nums">
+                    {usedIn.length}
+                  </span>
+                </span>
+                <MediaFileUsedIn rows={usedIn} />
+              </div>
+            </div>
+          </DataCard>
+          {tools.length > 0 ? (
+            <ul className="flex flex-col gap-2" aria-label={page.tools}>
+              {tools.map((tool) => (
+                <li key={tool.label}>
+                  <button
+                    type="button"
+                    onClick={tool.onSelect}
+                    className="flex w-full items-center gap-3 rounded-lg border surface-card px-4 py-3 text-left text-body font-medium text-ink-strong transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <IconBadge icon={tool.icon} tone={TILE.media} size="sm" />
+                    {tool.label}
+                  </button>
+                </li>
               ))}
-            </dl>
-          </DataCard>
-          <DataCard title={copy.alt}>
-            <MediaFileAlt
-              key={file.id}
-              id={file.id}
-              alt={alt}
-              onSaved={(_, next) => setAlt(next)}
-            />
-          </DataCard>
-          <DataCard title={copy.usedIn} count={usedIn.length}>
-            <MediaFileUsedIn rows={usedIn} />
-          </DataCard>
+            </ul>
+          ) : null}
         </>
       }
     >

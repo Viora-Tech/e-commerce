@@ -1,0 +1,135 @@
+import { filesPageContent } from '@/data/files-page'
+import { translation } from '@/lib/i18n'
+
+/** Hindi for the Shopify-style Files page. */
+export default [
+  translation(filesPageContent, {
+    header: {
+      more: 'और कार्रवाइयां',
+      uploadFromUrl: 'लिंक से अपलोड करें',
+      storage: 'स्टोरेज',
+      newFolder: 'नया फ़ोल्डर',
+      upload: 'फ़ाइलें अपलोड करें',
+    },
+    tree: {
+      label: 'फ़ोल्डर',
+      root: 'फ़ाइलें',
+      expand: 'फ़ोल्डर दिखाएं',
+      collapse: 'फ़ोल्डर छिपाएं',
+      menu: (name) => `${name} फ़ोल्डर के विकल्प`,
+    },
+    resource: { singular: 'फ़ाइल', plural: 'फ़ाइलें' },
+    views: {
+      label: 'व्यू',
+      layout: 'लेआउट',
+      list: 'सूची',
+      grid: 'ग्रिड',
+    },
+    columns: {
+      name: 'फ़ाइल का नाम',
+      alt: 'फ़ोटो का वर्णन',
+      date: 'जोड़ने की तारीख',
+      size: 'साइज़',
+      references: 'कहां इस्तेमाल',
+      type: 'टाइप',
+    },
+    sort: {
+      newest: 'नई पहले',
+      oldest: 'पुरानी पहले',
+      az: 'A-Z',
+      za: 'Z-A',
+      largest: 'बड़ी पहले',
+      smallest: 'छोटी पहले',
+    },
+    filters: {
+      size: {
+        label: 'फ़ाइल साइज़',
+        any: 'कोई भी साइज़',
+        small: '200 KB से कम',
+        medium: '200 KB से 2 MB',
+        large: '2 MB से ज़्यादा',
+      },
+      used: {
+        label: 'कहां इस्तेमाल',
+        any: 'कहीं भी',
+        used: 'कहीं इस्तेमाल हो रही',
+        unused: 'इस्तेमाल नहीं हो रही',
+      },
+      alt: {
+        label: 'फ़ोटो का वर्णन',
+        any: 'कोई भी',
+        with: 'वर्णन है',
+        without: 'वर्णन नहीं है',
+      },
+      noResults: 'इन फ़िल्टर से कोई फ़ाइल नहीं मिली',
+      noResultsBody: 'फ़िल्टर या खोज बदलकर देखें।',
+    },
+    references: {
+      count: (n) => `${n} जगह`,
+      open: () => 'इस फ़ाइल को इस्तेमाल करने वाली जगहें देखें',
+      loading: 'लोड हो रहा है…',
+      failed: 'यह फ़ाइल कहां इस्तेमाल है, यह लोड नहीं हो पाया',
+    },
+    row: {
+      replace: 'बदलें',
+      copyLink: 'लिंक कॉपी करें',
+      copied: 'लिंक कॉपी हो गया',
+      copyFailed: 'लिंक कॉपी नहीं हो पाया',
+      optimising: 'ऑप्टिमाइज़ हो रही है',
+    },
+    replace: {
+      title: 'फ़ाइल बदलें',
+      body: 'इस लिंक वाली फ़ोटो हर उस जगह इस फ़ाइल की जगह ले लेगी जहां यह इस्तेमाल है। फ़ाइल का लिंक और नाम वही रहेगा।',
+      label: 'फ़ोटो का लिंक',
+      placeholder: 'https://example.com/photo.jpg',
+      submit: 'बदलें',
+      done: 'फ़ाइल बदल गई। छोटी कॉपियां फिर से बन रही हैं।',
+      failed: 'फ़ाइल नहीं बदल पाई',
+      cancel: 'रद्द करें',
+      imagesOnly: 'सिर्फ़ फ़ोटो को लिंक से बदला जा सकता है',
+    },
+    urlUpload: {
+      title: 'लिंक से अपलोड करें',
+      body: 'किसी फ़ोटो या MP4 वीडियो का लिंक डालें। वह आपकी फ़ाइलों में कॉपी हो जाएगा।',
+      label: 'फ़ाइल का लिंक',
+      placeholder: 'https://example.com/photo.jpg',
+      submit: 'अपलोड करें',
+      failed: 'उस लिंक से अपलोड नहीं हो पाया। हो सकता है वह साइट डाउनलोड रोकती हो।',
+      cancel: 'रद्द करें',
+    },
+    bulk: {
+      moveTo: 'यहां डालें',
+      delete: 'हटाएं',
+      deleteTitle: (n) => `${n} फ़ाइल हटाएं?`,
+      deleteBody: (used) =>
+        used > 0
+          ? `इनमें से ${used} इस्तेमाल हो रही हैं। वहां से फ़ाइल तुरंत हट जाएगी। यह वापस नहीं होगा।`
+          : 'फ़ाइलें स्टोरेज से हट जाएंगी। यह वापस नहीं होगा।',
+      deleted: (n) => `${n} फ़ाइल हट गईं`,
+      partlyDeleted: (done, total) => `${total} में से ${done} फ़ाइल हट गईं`,
+      moveName: (n) => `${n} फ़ाइल`,
+      cancel: 'रद्द करें',
+    },
+    drop: {
+      title: 'अपलोड करने के लिए फ़ाइलें छोड़ें',
+      hint: 'फ़ोटो 10 MB तक और MP4 वीडियो 100 MB तक',
+    },
+    detail: {
+      back: 'फ़ाइलें',
+      information: 'जानकारी',
+      name: 'नाम',
+      nameHint: 'सिर्फ़ फ़ाइलों में दिखता है। लिंक कभी नहीं बदलता।',
+      saveName: 'नाम सेव करें',
+      nameSaved: 'नाम सेव हो गया',
+      nameFailed: 'नाम सेव नहीं हो पाया',
+      details: 'विवरण',
+      added: (when) => `${when} को जोड़ी गई`,
+      usedIn: 'कहां इस्तेमाल',
+      tools: 'टूल',
+      editImage: 'काटें और ठीक करें',
+      makePoster: 'वीडियो से पोस्टर बनाएं',
+      links: 'लिंक',
+      previewArea: 'फ़ाइल का प्रीव्यू',
+    },
+  }),
+]
