@@ -1,10 +1,12 @@
 'use client'
 
+import { Eye } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Input } from '@commerce/ui/shadcn/input'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import DataCard from '@/components/layout/data-card'
+import IconBadge from '@/components/layout/icon-badge'
 import { cartUpsellExtrasContent } from '@/data/cart-upsell-extras'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
@@ -16,9 +18,9 @@ type PreviewLinkCardProps = {
 }
 
 /**
- * The sandbox preview: a signed link, good for a day, that shows the saved draft drawer on the
- * store to whoever opens it, without publishing. Says to Save first, since it shows the saved
- * draft.
+ * The sandbox preview as one compact row: a signed link, good for a day, that shows the saved
+ * draft drawer on the store to whoever opens it, without publishing. Once made, the link sits
+ * under the row with Copy and Open, and a reminder that it shows the last saved draft.
  */
 export default function PreviewLinkCard({ hasB }: PreviewLinkCardProps) {
   // Hooks
@@ -52,19 +54,24 @@ export default function PreviewLinkCard({ hasB }: PreviewLinkCardProps) {
 
   // Render logic
   return (
-    <DataCard title={copy.title}>
+    <DataCard>
       <div className="flex flex-col gap-3">
-        <p className="text-body text-muted-foreground">{copy.body}</p>
-        <p className="text-caption text-muted-foreground">{copy.saveFirst}</p>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" disabled={busy} onClick={() => handleMake('a')}>
-            {copy.make}
-          </Button>
-          {hasB ? (
-            <Button variant="outline" disabled={busy} onClick={() => handleMake('b')}>
-              {copy.makeB}
+        <div className="flex flex-wrap items-center gap-3">
+          <IconBadge icon={Eye} size="sm" />
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="text-body-strong">{copy.title}</span>
+            <span className="text-caption text-muted-foreground">{copy.body}</span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {hasB ? (
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => handleMake('b')}>
+                {copy.makeB}
+              </Button>
+            ) : null}
+            <Button size="sm" variant="outline" disabled={busy} onClick={() => handleMake('a')}>
+              {copy.make}
             </Button>
-          ) : null}
+          </div>
         </div>
         {link ? (
           <div className="flex flex-col gap-2">
@@ -82,7 +89,7 @@ export default function PreviewLinkCard({ hasB }: PreviewLinkCardProps) {
               </Button>
             </div>
             <p className="text-caption text-muted-foreground">
-              {copy.expires(format.dateTime(link.expiresAt))}
+              {copy.expires(format.dateTime(link.expiresAt))} · {copy.saveFirst}
             </p>
           </div>
         ) : null}

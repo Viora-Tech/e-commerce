@@ -107,6 +107,8 @@ export default [
       usedMin: 'कम से कम',
       usedMax: 'ज़्यादा से ज़्यादा',
       limitReached: 'इस्तेमाल की सीमा पूरी',
+      app: 'किस ऐप ने बनाया',
+      apps: { 'cart-upsell': 'कार्ट ड्रॉअर' },
     },
     kind: { code: 'कोड', automatic: 'अपने-आप' },
     lifecycle: { active: 'चालू', scheduled: 'शेड्यूल', expired: 'खत्म', disabled: 'बंद' },

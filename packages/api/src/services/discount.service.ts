@@ -124,6 +124,8 @@ export type DiscountListFilters = {
   usedMin?: number | undefined
   usedMax?: number | undefined
   limitReached?: boolean | undefined
+  /** Made and kept up to date by one of these apps (`managed_by`, e.g. the cart drawer). */
+  managedBy?: string[] | undefined
 }
 
 function filtersWhere(f: DiscountListFilters, now: Date) {
@@ -135,6 +137,7 @@ function filtersWhere(f: DiscountListFilters, now: Date) {
     f.lifecycles?.length ? or(...f.lifecycles.map((l) => lifecycleWhere(l, now))) : undefined,
     f.types?.length ? inArray(discount.type, f.types) : undefined,
     f.kinds?.length ? inArray(discount.kind, f.kinds) : undefined,
+    f.managedBy?.length ? inArray(discount.managedBy, f.managedBy) : undefined,
     f.activeTo
       ? or(isNull(discount.startsAt), lt(discount.startsAt, new Date(f.activeTo)))
       : undefined,

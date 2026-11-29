@@ -1,12 +1,14 @@
 'use client'
 
 import type { CartDrawerState } from '@commerce/core'
+import { ArrowLeftRight } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Slider } from '@commerce/ui/shadcn/slider'
 import Link from 'next/link'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import DataCard from '@/components/layout/data-card'
+import IconBadge from '@/components/layout/icon-badge'
 import StatusChip from '@/components/layout/status-chip'
 import { cartUpsellExtrasContent } from '@/data/cart-upsell-extras'
 import { useCopy } from '@/hooks/use-copy'
@@ -56,16 +58,37 @@ export default function AbTestCard({ versionB, aLive, onChanged }: AbTestCardPro
   const handleCommit = (v: number | readonly number[]) =>
     run(() => api.cartUpsell.setTraffic({ percent: firstValue(v) }), copy.saved)
 
+  // Early returns
+  if (!versionB) {
+    return (
+      <DataCard>
+        <div className="flex flex-wrap items-center gap-3">
+          <IconBadge icon={ArrowLeftRight} size="sm" />
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="text-body-strong">{copy.title}</span>
+            <span className="text-caption text-muted-foreground">{copy.body}</span>
+          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy}
+            onClick={() => run(() => api.cartUpsell.startTest(), copy.started)}
+          >
+            {copy.start}
+          </Button>
+        </div>
+      </DataCard>
+    )
+  }
+
   // Render logic
   return (
     <DataCard
       title={copy.title}
       action={
-        versionB ? (
-          <StatusChip tone={versionB.live ? 'success' : 'neutral'}>
-            {versionB.live ? copy.live : copy.paused}
-          </StatusChip>
-        ) : null
+        <StatusChip tone={versionB.live ? 'success' : 'neutral'}>
+          {versionB.live ? copy.live : copy.paused}
+        </StatusChip>
       }
     >
       <div className="flex flex-col gap-4">
@@ -73,73 +96,60 @@ export default function AbTestCard({ versionB, aLive, onChanged }: AbTestCardPro
         <p className="rounded-md bg-muted px-3 py-2 text-caption text-muted-foreground">
           {copy.money}
         </p>
-        {!versionB ? (
-          <div>
+
+        <div className="flex flex-col gap-2">
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="text-body">{copy.traffic}</span>
+            <span className="text-body-strong tabular-nums">{traffic}%</span>
+          </div>
+          <Slider
+            min={1}
+            max={99}
+            step={1}
+            value={[traffic]}
+            onValueChange={handleTraffic}
+            onValueCommitted={handleCommit}
+            aria-label={copy.traffic}
+          />
+          <p className="text-caption text-muted-foreground">{copy.trafficHelp}</p>
+        </div>
+        {!aLive ? <p className="text-caption text-muted-foreground">{copy.needsA}</p> : null}
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" nativeButton={false} render={<Link href={EDITOR} />}>
+            {copy.editB}
+          </Button>
+          {versionB.live ? (
             <Button
               variant="outline"
               disabled={busy}
-              onClick={() => run(() => api.cartUpsell.startTest(), copy.started)}
+              onClick={() => run(() => api.cartUpsell.unpublish({ version: 'b' }), copy.saved)}
             >
-              {copy.start}
+              {copy.unpublishB}
             </Button>
-          </div>
-        ) : (
-          <>
-            <div className="flex flex-col gap-2">
-              <div className="flex items-baseline justify-between gap-3">
-                <span className="text-body">{copy.traffic}</span>
-                <span className="text-body-strong tabular-nums">{traffic}%</span>
-              </div>
-              <Slider
-                min={1}
-                max={99}
-                step={1}
-                value={[traffic]}
-                onValueChange={handleTraffic}
-                onValueCommitted={handleCommit}
-                aria-label={copy.traffic}
-              />
-              <p className="text-caption text-muted-foreground">{copy.trafficHelp}</p>
-            </div>
-            {!aLive ? <p className="text-caption text-muted-foreground">{copy.needsA}</p> : null}
-            <div className="flex flex-wrap gap-2">
-              <Button variant="outline" nativeButton={false} render={<Link href={EDITOR} />}>
-                {copy.editB}
-              </Button>
-              {versionB.live ? (
-                <Button
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => run(() => api.cartUpsell.unpublish({ version: 'b' }), copy.saved)}
-                >
-                  {copy.unpublishB}
-                </Button>
-              ) : (
-                <Button
-                  disabled={busy || !aLive}
-                  onClick={() => run(() => api.cartUpsell.publish({ version: 'b' }), copy.live)}
-                >
-                  {copy.publishB}
-                </Button>
-              )}
-              <Button
-                variant="ghost"
-                disabled={busy}
-                onClick={() => run(() => api.cartUpsell.endTest({ keep: false }), copy.ended)}
-              >
-                {copy.end}
-              </Button>
-              <Button
-                variant="ghost"
-                disabled={busy}
-                onClick={() => run(() => api.cartUpsell.endTest({ keep: true }), copy.ended)}
-              >
-                {copy.keepB}
-              </Button>
-            </div>
-            <p className="text-caption text-muted-foreground">{copy.keepHelp}</p>
-          </>
-        )}
+          ) : (
+            <Button
+              disabled={busy || !aLive}
+              onClick={() => run(() => api.cartUpsell.publish({ version: 'b' }), copy.live)}
+            >
+              {copy.publishB}
+            </Button>
+          )}
+          <Button
+            variant="ghost"
+            disabled={busy}
+            onClick={() => run(() => api.cartUpsell.endTest({ keep: false }), copy.ended)}
+          >
+            {copy.end}
+          </Button>
+          <Button
+            variant="ghost"
+            disabled={busy}
+            onClick={() => run(() => api.cartUpsell.endTest({ keep: true }), copy.ended)}
+          >
+            {copy.keepB}
+          </Button>
+        </div>
+        <p className="text-caption text-muted-foreground">{copy.keepHelp}</p>
       </div>
     </DataCard>
   )

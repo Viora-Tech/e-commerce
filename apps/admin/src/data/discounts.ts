@@ -120,6 +120,8 @@ export const discountsContent = {
     usedMin: 'At least',
     usedMax: 'At most',
     limitReached: 'Usage limit reached',
+    app: 'Made by app',
+    apps: { 'cart-upsell': 'Cart drawer' },
   },
   neverUsed: 'Never',
   kind: { code: 'Code', automatic: 'Automatic' },

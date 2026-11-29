@@ -1,52 +1,48 @@
 'use client'
 
-import { type CartDrawerConfig, tierDiscountInput, tierGoalBelow } from '@commerce/core/cart-upsell'
-import { describeDiscountValue } from '@commerce/core/discounts'
-import { CheckIcon } from '@commerce/ui/icons'
+import { ShoppingCart } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import Link from 'next/link'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import LoadFailedState from '@/components/apps/shared/load-failed-state'
 import DataCard from '@/components/layout/data-card'
+import DateRangePicker from '@/components/layout/date-range-picker'
+import IconBadge from '@/components/layout/icon-badge'
 import PageHeader from '@/components/layout/page-header'
+import SectionHead from '@/components/layout/section-head'
 import SectionPageSkeleton from '@/components/layout/section-page-skeleton'
 import StatusChip from '@/components/layout/status-chip'
 import { cartUpsellContent } from '@/data/cart-upsell'
-import { useCopy, useFormat } from '@/hooks/use-copy'
+import { useCopy } from '@/hooks/use-copy'
 import { useLoad } from '@/hooks/use-load'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
+import { type HomeRange, rangeFor } from '@/lib/home-range'
 import AbTestCard from './ab-test-card'
+import HomeDiscountsCard from './home-discounts-card'
+import HomeEarnings from './home-earnings'
+import HomeHelpRow from './home-help-row'
+import HomeSetupGuide from './home-setup-guide'
+import { stepsDone } from './home-steps'
 import PreviewLinkCard from './preview-link-card'
 
 const HOME = '/apps/cart-upsell'
-const STEPS = ['look', 'rewards', 'upsells', 'publish'] as const
-
-/** Which setup steps are done for this drawer. */
-function stepsDone(
-  draft: CartDrawerConfig,
-  live: boolean,
-): Record<(typeof STEPS)[number], boolean> {
-  const on = (k: string) => draft.sections.some((s) => s.key === k && s.enabled)
-  return {
-    look: true,
-    rewards: on('rewards') && draft.rewards.tiers.length > 0,
-    upsells: on('upsells'),
-    publish: live,
-  }
-}
+const EDITOR = `${HOME}/editor`
+const PRESETS = ['7d', '30d', 'thisMonth', 'lastMonth', 'thisQuarter', 'custom'] as const
 
 /**
- * The app's home: set up (first run), or the drawer's status with Publish and Unpublish, the
- * setup guide, the discounts Publish turns on, and what happens to the theme's own cart.
+ * The app's home in Upcart's layout: the title with Live on your store or Not live, the period
+ * and Open editor; Earnings (three figures with trend lines); a dashed "not live yet" card
+ * until it is published; the Setup guide; the preview link and A/B test as compact rows; the
+ * discounts the app manages; and Help. First run (no draft yet) shows Start setup instead.
  */
 export default function CartUpsellHomePage() {
   // Hooks
   const { home: copy } = useCopy(cartUpsellContent)
-  const format = useFormat()
   const state = useLoad(() => api.cartUpsell.state())
   const [busy, setBusy] = useState(false)
+  const [range, setRange] = useState<HomeRange>(() => rangeFor('30d'))
 
   // Event handlers
   const handlePublish = async (on: boolean) => {
@@ -79,10 +75,10 @@ export default function CartUpsellHomePage() {
   }
   if (!state.data)
     return <SectionPageSkeleton cards={3} title={copy.title} subtitle={copy.summary} />
-  const { draft, live, publishedAt, versionB } = state.data
+  const { draft, live, versionB } = state.data
   if (!draft) {
     return (
-      <div className="mx-auto flex w-full max-w-[50rem] flex-col gap-5">
+      <div className="mx-auto flex w-full max-w-[60rem] flex-col gap-5">
         <PageHeader title={copy.title} summary={copy.summary} />
         <DataCard title={copy.startTitle}>
           <div className="flex flex-col items-start gap-4">
@@ -99,107 +95,70 @@ export default function CartUpsellHomePage() {
   // Render logic
   const isLive = live !== null
   const changed = isLive && JSON.stringify(live) !== JSON.stringify(draft)
-  const status = isLive ? (changed ? 'changes' : 'live') : 'draft'
-  const done = stepsDone(draft, isLive)
-  const doneCount = STEPS.filter((s) => done[s]).length
-  const tiers = draft.sections.some((s) => s.key === 'rewards' && s.enabled)
-    ? draft.rewards.tiers
-    : []
+  const badge = isLive ? (changed ? 'changes' : 'live') : 'off'
 
   return (
-    <div className="mx-auto flex w-full max-w-[50rem] flex-col gap-5">
+    <div className="mx-auto flex w-full max-w-[60rem] flex-col gap-6">
       <PageHeader
         title={copy.title}
         summary={copy.summary}
         badges={
           <StatusChip
-            tone={status === 'live' ? 'success' : status === 'changes' ? 'attention' : 'neutral'}
+            tone={badge === 'live' ? 'success' : badge === 'changes' ? 'attention' : 'neutral'}
           >
-            {copy.status[status]}
+            {copy.badge[badge]}
           </StatusChip>
         }
         actions={
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              nativeButton={false}
-              render={<Link href={`${HOME}/editor`} />}
-            >
-              {copy.openEditor}
-            </Button>
+          <>
+            <DateRangePicker range={range} presets={PRESETS} onApply={(r) => setRange(r)} />
             {isLive ? (
               <Button variant="outline" disabled={busy} onClick={() => handlePublish(false)}>
                 {copy.unpublish}
               </Button>
             ) : null}
-            <Button disabled={busy || (isLive && !changed)} onClick={() => handlePublish(true)}>
-              {copy.publish}
+            {!isLive || changed ? (
+              <Button variant="outline" disabled={busy} onClick={() => handlePublish(true)}>
+                {copy.publish}
+              </Button>
+            ) : null}
+            <Button nativeButton={false} render={<Link href={EDITOR} />}>
+              {copy.openEditor}
             </Button>
-          </div>
+          </>
         }
       />
-      <p className="text-body text-muted-foreground">
-        {publishedAt && isLive
-          ? copy.liveSince(format.dateTime(new Date(publishedAt)))
-          : copy.notLive}
-      </p>
-      <DataCard
-        title={copy.guide}
-        action={
-          <span className="text-caption text-muted-foreground">
-            {copy.guideCount(doneCount, STEPS.length)}
-          </span>
-        }
-      >
-        <ol className="flex flex-col divide-y divide-line">
-          {STEPS.map((s) => (
-            <li key={s} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
-              <span
-                className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border ${
-                  done[s]
-                    ? 'border-success bg-success text-background'
-                    : 'border-dashed border-muted-foreground'
-                }`}
-              >
-                {done[s] ? <CheckIcon className="size-3" /> : null}
-              </span>
-              <span className="flex flex-col gap-0.5">
-                <span className="text-body-strong">{copy.steps[s].title}</span>
-                <span className="text-caption text-muted-foreground">{copy.steps[s].body}</span>
-              </span>
-            </li>
-          ))}
-        </ol>
-      </DataCard>
-      <PreviewLinkCard hasB={versionB !== null} />
-      <AbTestCard versionB={versionB} aLive={isLive} onChanged={state.retry} />
-      <DataCard title={copy.goesLive}>
-        {tiers.length === 0 ? (
-          <p className="text-body text-muted-foreground">{copy.noDiscounts}</p>
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {tiers.map((t) => {
-              const input = tierDiscountInput(
-                t,
-                draft.rewards.goal,
-                tierGoalBelow(draft.rewards, t),
-              )
-              return (
-                <li key={t.id} className="flex items-baseline justify-between gap-3 text-body">
-                  <span>{t.label}</span>
-                  <span className="text-muted-foreground">
-                    {describeDiscountValue(input)} ·{' '}
-                    {draft.rewards.goal === 'amount' ? format.money(t.goal) : t.goal}
-                  </span>
-                </li>
-              )
-            })}
-          </ul>
-        )}
-      </DataCard>
-      <DataCard title={copy.themeTitle}>
-        <p className="text-body text-muted-foreground">{copy.themeBody}</p>
-      </DataCard>
+      <HomeEarnings range={range} />
+      {isLive ? null : (
+        <div className="flex flex-wrap items-center gap-4 rounded-lg border border-line border-dashed bg-muted/40 px-5 py-6">
+          <IconBadge icon={ShoppingCart} />
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="text-body-strong">{copy.offTitle}</span>
+            <span className="text-caption text-muted-foreground">{copy.offBody}</span>
+          </div>
+          <Button variant="outline" size="sm" nativeButton={false} render={<Link href={EDITOR} />}>
+            {copy.openEditor}
+          </Button>
+        </div>
+      )}
+      <HomeSetupGuide
+        done={stepsDone(draft, isLive)}
+        busy={busy}
+        onPublish={() => handlePublish(true)}
+      />
+      <section className="flex flex-col gap-3">
+        <SectionHead title={copy.tools} />
+        <PreviewLinkCard hasB={versionB !== null} />
+        <AbTestCard versionB={versionB} aLive={isLive} onChanged={state.retry} />
+      </section>
+      <section className="flex flex-col gap-3">
+        <SectionHead title={copy.discountsTitle} />
+        <HomeDiscountsCard />
+      </section>
+      <section className="flex flex-col gap-3">
+        <SectionHead title={copy.help} />
+        <HomeHelpRow copy={copy} />
+      </section>
     </div>
   )
 }

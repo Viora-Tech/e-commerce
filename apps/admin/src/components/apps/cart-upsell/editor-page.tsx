@@ -23,6 +23,8 @@ type EditorBodyProps = {
   live: boolean
   /** Version A, or the A/B test's Version B (`?version=b`). */
   version: 'a' | 'b'
+  /** The section to open first (`?section=`), from the home's Setup guide. */
+  start: EditorPick
 }
 
 const HOME = '/apps/cart-upsell'
@@ -32,6 +34,10 @@ const COLUMN = 'min-w-0 rounded-xl border border-line bg-card lg:min-h-0 lg:over
 
 /** `?version=b` edits the A/B test's Version B; anything else Version A. */
 const versionOf = (v: string | null): 'a' | 'b' => (v === 'b' ? 'b' : 'a')
+
+/** Sections the home links straight to; anything else opens Rewards. */
+const OPENABLE: readonly EditorPick[] = ['design', 'rewards', 'upsells', 'addons', 'timer']
+const sectionOf = (v: string | null): EditorPick => OPENABLE.find((s) => s === v) ?? 'rewards'
 
 /**
  * The cart editor (Upcart's and Shopify's theme editor layout): it fills the window under a fixed
@@ -85,16 +91,17 @@ export default function CartUpsellEditorPage() {
       initial={state.data.draft ?? defaultCartDrawerConfig()}
       live={state.data.live !== null}
       version={versionOf(params.get('version'))}
+      start={sectionOf(params.get('section'))}
     />
   )
 }
 
-function EditorBody({ initial, live, version }: EditorBodyProps) {
+function EditorBody({ initial, live, version, start }: EditorBodyProps) {
   // Hooks
   const { editor: copy } = useCopy(cartUpsellContent)
   const [config, setConfig] = useState(initial)
   const [saved, setSaved] = useState(snapshot(initial))
-  const [selected, setSelected] = useState<EditorPick>('rewards')
+  const [selected, setSelected] = useState<EditorPick>(start)
   const [isLive, setIsLive] = useState(live)
   const products = useLoad(() => api.cartUpsell.previewProducts({ ids: [] }))
   const theme = useLoad(() => api.cartUpsell.themeLook())

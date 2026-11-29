@@ -16,7 +16,15 @@ export type CartUpsellPeriod = {
   total: FunnelCounts
   byArm: Record<DrawerArm, FunnelCounts>
   bySource: { source: CartUpsellSource; adds: number; orders: number; revenuePaise: number }[]
-  days: { day: string; opens: number; adds: number; revenuePaise: number }[]
+  /** Per day; `orders` and `addonRevenuePaise` feed the app home's small trend lines. */
+  days: {
+    day: string
+    opens: number
+    adds: number
+    revenuePaise: number
+    addonRevenuePaise: number
+    orders: number
+  }[]
 }
 
 export type CartUpsellAnalytics = { current: CartUpsellPeriod; previous: CartUpsellPeriod }
@@ -50,17 +58,19 @@ type RevenueRow = {
  * `revenue` rows carry the distinct orders per arm and source; the funnel's orders count each
  * order once across sources.
  */
-function foldPeriod(
-  events: EventRow[],
-  revenue: RevenueRow[],
-  days: string[],
-): CartUpsellPeriod {
+function foldPeriod(events: EventRow[], revenue: RevenueRow[], days: string[]): CartUpsellPeriod {
   const total = zero()
   const byArm: Record<DrawerArm, FunnelCounts> = { a: zero(), b: zero() }
   const src = new Map(
     CART_UPSELL_SOURCES.map((s) => [s, { source: s, adds: 0, orders: 0, revenuePaise: 0 }]),
   )
-  const dayMap = new Map(days.map((d) => [d, { day: d, opens: 0, adds: 0, revenuePaise: 0 }]))
+  const dayMap = new Map(
+    days.map((d) => [
+      d,
+      { day: d, opens: 0, adds: 0, revenuePaise: 0, addonRevenuePaise: 0, orders: 0 },
+    ]),
+  )
+  const ordersDay = new Map<string, Set<string>>()
   for (const e of events) {
     const arm = e.arm === 'b' ? byArm.b : byArm.a
     const c = n(e.c)
@@ -88,7 +98,10 @@ function foldPeriod(
     byArm[armKey].revenuePaise += paise
     total.revenuePaise += paise
     const day = dayMap.get(r.day)
-    if (day) day.revenuePaise += paise
+    if (day) {
+      day.revenuePaise += paise
+      if (r.source === 'addon') day.addonRevenuePaise += paise
+    }
     const s = r.source ? src.get(r.source as CartUpsellSource) : undefined
     if (s) {
       s.orders += n(r.orders)
@@ -99,6 +112,13 @@ function foldPeriod(
       ordersAll.add(id)
       ordersArm[armKey].add(id)
     }
+    const seen = ordersDay.get(r.day) ?? new Set<string>()
+    for (const id of ids) seen.add(id)
+    ordersDay.set(r.day, seen)
+  }
+  for (const [d, ids] of ordersDay) {
+    const row = dayMap.get(d)
+    if (row) row.orders = ids.size
   }
   total.orders = ordersAll.size
   byArm.a.orders = ordersArm.a.size
@@ -125,11 +145,14 @@ function periodDays(from: Date, to: Date): string[] {
 }
 
 async function period(ctx: StoreContext, from: Date, to: Date): Promise<CartUpsellPeriod> {
+  // Raw `sql` sends parameters as text: a Date makes the postgres driver throw, so pass ISO.
+  const start = from.toISOString()
+  const end = to.toISOString()
   const day = sql`to_char(e.created_at at time zone 'Asia/Kolkata', 'YYYY-MM-DD')`
   const events = await ctx.tx.execute<EventRow>(sql`
     select e.arm, e.kind, e.source, ${day} as day, count(*) as c, sum(e.amount_paise) as amount
     from cart_upsell_event e
-    where e.store_id = ${ctx.storeId} and e.created_at >= ${from} and e.created_at < ${to}
+    where e.store_id = ${ctx.storeId} and e.created_at >= ${start}::timestamptz and e.created_at < ${end}::timestamptz
     group by 1, 2, 3, 4`)
   // An add counts as revenue once its cart became an order that was not cancelled: the order's
   // line for that variant, up to the units the add put in. Post-purchase adds sit on their order.
@@ -138,7 +161,7 @@ async function period(ctx: StoreContext, from: Date, to: Date): Promise<CartUpse
       select e.arm, e.source, e.cart_id, e.variant_id, sum(e.quantity) as qty, min(e.created_at) as at
       from cart_upsell_event e
       where e.store_id = ${ctx.storeId} and e.kind = 'add' and e.cart_id is not null
-        and e.created_at >= ${from} and e.created_at < ${to}
+        and e.created_at >= ${start}::timestamptz and e.created_at < ${end}::timestamptz
       group by 1, 2, 3, 4
     ), matched as (
       select a.arm, a.source, o.id as order_id, a.at,
@@ -153,7 +176,7 @@ async function period(ctx: StoreContext, from: Date, to: Date): Promise<CartUpse
       from cart_upsell_event e
       join "order" o on o.id = e.order_id and o.status in ('open', 'completed') and not o.is_test
       where e.store_id = ${ctx.storeId} and e.kind = 'post_purchase_add'
-        and e.created_at >= ${from} and e.created_at < ${to}
+        and e.created_at >= ${start}::timestamptz and e.created_at < ${end}::timestamptz
     )
     select arm, source, to_char(at at time zone 'Asia/Kolkata', 'YYYY-MM-DD') as day,
       count(distinct order_id) as orders, sum(revenue) as revenue,

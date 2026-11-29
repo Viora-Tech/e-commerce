@@ -182,3 +182,25 @@ storefront, admin; admin i18n test; storefront routing test.
 - **Tighter rhythm:** 1 rem side padding, header "Cart • n" small bold, 4 rem line pictures,
   default width 24 rem, timer as a tinted "Your items are reserved for {time}" line under the
   header, empty cart message centred.
+
+### App home in Upcart's layout (29 Nov, later)
+
+- **Header:** "Cart drawer" with Live on your store / Live, changes not published / Not live,
+  then the date range picker (Last 30 days), Publish or Unpublish (outline) and Open editor.
+- **Earnings:** three stat tiles (Upsell revenue = added revenue minus add-ons, Add-ons revenue,
+  Orders with cart offers), each against the period before with a trend line. `CartUpsellPeriod.days`
+  gained `addonRevenuePaise` and `orders` for the lines.
+- **Analytics fix:** the analytics queries passed `Date` objects into raw `sql`, which the
+  postgres driver rejects, so the Analytics page and the home's Earnings never loaded. They now
+  pass ISO strings cast to `timestamptz`.
+- **Not live yet:** a dashed card with Open editor until the drawer is published.
+- **Setup guide:** 5 tasks (layout, rewards, upsells, add-ons, publish), "3 of 5 done" with a
+  progress bar, a Done chip and a button per row; it starts folded when everything is done. The
+  editor opens at a section from `?section=design|rewards|upsells|addons|timer`.
+- **Preview link and A/B test** are compact rows under "Try before it goes live"; the A/B card
+  opens out to its full controls once a test exists.
+- **Discounts card:** "n live, n off" for the discounts the app made, View discounts opens
+  `/discounts?app=cart-upsell`. The Discounts list gained a "Made by app" filter
+  (`managedBy` on `discounts.list`).
+- **Help:** Need help? (WhatsApp chat with us) and Read the guide (`appGuideUrl('cart-upsell')`,
+  the Apps page until the app has its own guide page).

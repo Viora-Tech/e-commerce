@@ -53,6 +53,8 @@ export const discountsRouter = {
         usedMax: z.number().int().min(0).optional(),
         /** Has used up its total limit (true), or has room or no limit (false). */
         limitReached: z.boolean().optional(),
+        /** Made by one of these apps (the app's id, e.g. `cart-upsell`). */
+        managedBy: z.array(z.string().trim().min(1).max(64)).max(10).optional(),
       }),
     )
     .handler(({ context, input }) => listDiscounts(context.tx, input)),
