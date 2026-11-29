@@ -20,6 +20,7 @@ export {
   SocialAutomationError,
   saveSocialAutomation,
 } from './automations'
+export { bestSlots } from './best-time'
 export {
   type CaptionStyle,
   CaptionStyleSchema,
@@ -47,6 +48,29 @@ export {
   getSocialPost,
   SocialPostError,
 } from './posts'
+export {
+  cancelSocialPost,
+  ListSocialPostsSchema,
+  listSocialPosts,
+  retrySocialTarget,
+  type SocialQueuePost,
+  socialStats,
+  UpdateSocialPostSchema,
+  updateSocialPost,
+} from './queue'
 export { runDueRoutines } from './routine'
 export { SOCIAL_NETWORKS, type SocialNetwork } from './schema'
-export { loadSocialState, type SocialSettings } from './settings'
+export {
+  loadSocialState,
+  patchSocialSettings,
+  publicSocialSettings,
+  type SocialSettings,
+  SocialSettingsInputSchema,
+} from './settings'
+export {
+  removeSocialXKeys,
+  SOCIAL_X_SCOPES,
+  SocialXKeysSchema,
+  saveSocialXKeys,
+  socialXCallbackUrl,
+} from './x-keys'

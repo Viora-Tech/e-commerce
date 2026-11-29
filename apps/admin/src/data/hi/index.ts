@@ -183,6 +183,9 @@ import shopifyImportFiles from './shopify-import-files'
 import shopifyImportRun from './shopify-import-run'
 import shopifyImportSettings from './shopify-import-settings'
 import snapmint from './snapmint'
+import social from './social'
+import socialCompose from './social-compose'
+import socialSetup from './social-setup'
 import staff from './staff'
 import staffInvites from './staff-invites'
 import states from './states'
@@ -234,6 +237,9 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...automationRecords,
   ...automations,
   ...backInStock,
+  ...social,
+  ...socialCompose,
+  ...socialSetup,
   ...backgroundWork,
   ...billing,
   ...bluedart,

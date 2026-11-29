@@ -5,28 +5,47 @@ import type { StoreTx } from '@commerce/db'
 import {
   AutomationInputSchema,
   approveSocialPost,
+  bestSlots,
   CreateSocialPostSchema,
+  cancelSocialPost,
   createSocialPost,
   deleteSocialAutomation,
   disconnectSocialAccount,
   discoverSocialAccounts,
   getSocialPost,
+  ListSocialPostsSchema,
   listSocialAccounts,
   listSocialAutomations,
+  listSocialPosts,
   loadSocialState,
   MetaGraphError,
+  patchSocialSettings,
+  publicSocialSettings,
+  removeSocialXKeys,
+  retrySocialTarget,
+  SOCIAL_CONNECTORS,
   SOCIAL_ID,
   SOCIAL_JOBS,
+  SOCIAL_NETWORKS,
   SOCIAL_PERMISSIONS,
+  SOCIAL_X_SCOPES,
   SocialAutomationError,
   SocialConnectError,
   SocialConnectSchema,
   type SocialMessageCode,
   SocialPostError,
+  SocialSettingsInputSchema,
+  SocialXKeysSchema,
   saveSocialAccounts,
   saveSocialAutomation,
+  saveSocialXKeys,
   socialMessage,
   socialMetaApp,
+  socialStats,
+  socialXCallbackUrl,
+  storeFacts,
+  UpdateSocialPostSchema,
+  updateSocialPost,
 } from '@commerce/plugin-social/server'
 import { ORPCError } from '@orpc/server'
 import { z } from 'zod'
@@ -51,6 +70,45 @@ const refuse = (code: SocialMessageCode) =>
   new ORPCError('PRECONDITION_FAILED', { message: socialMessage(code), data: { code } })
 
 const Id = z.object({ id: z.uuid() })
+
+/** Make a post and start its JPEG copies; the minute sweep publishes once the time comes. */
+async function createPost(
+  context: Ctx & {
+    session: { user: { id: string } }
+    appJobs?: Parameters<typeof enqueueAppJob>[0] | null | undefined
+  },
+  input: z.output<typeof CreateSocialPostSchema>,
+) {
+  const settings = await installed(context)
+  const { storeId } = context.scope
+  try {
+    const created = await createSocialPost(context.tx, storeId, input, {
+      storefrontUrl: await storefrontOriginFor(
+        context.tx,
+        storeId,
+        loadEnv(process.env).STOREFRONT_URL,
+      ),
+      settings,
+      createdBy: context.session.user.id,
+    })
+    if (context.appJobs) {
+      await enqueueAppJob(
+        context.appJobs,
+        {
+          storeId,
+          pluginId: SOCIAL_ID,
+          name: SOCIAL_JOBS.prepareImage,
+          data: { postId: created.postId },
+        },
+        `image:${created.postId}`,
+      )
+    }
+    return created
+  } catch (err) {
+    if (err instanceof SocialPostError) throw refuse(err.message as SocialMessageCode)
+    throw err
+  }
+}
 
 export const socialRouter = {
   /**
@@ -117,38 +175,104 @@ export const socialRouter = {
    */
   postNow: can(permissions.MARKETING_WRITE)
     .input(CreateSocialPostSchema)
+    .handler(({ context, input }) => createPost(context, input)),
+
+  /** The composer: a product or uploaded files to chosen accounts, now, later or after approval. */
+  createPost: can(permissions.MARKETING_WRITE)
+    .input(CreateSocialPostSchema)
+    .handler(({ context, input }) => createPost(context, input)),
+
+  /** Change the words or time of a post nothing of which has gone out yet. */
+  updatePost: can(permissions.MARKETING_WRITE)
+    .input(UpdateSocialPostSchema)
     .handler(async ({ context, input }) => {
-      const settings = await installed(context)
-      const { storeId } = context.scope
-      try {
-        const created = await createSocialPost(context.tx, storeId, input, {
-          storefrontUrl: await storefrontOriginFor(
-            context.tx,
-            storeId,
-            loadEnv(process.env).STOREFRONT_URL,
-          ),
-          settings,
-          createdBy: context.session.user.id,
+      await installed(context)
+      if (!(await updateSocialPost(context.tx, input))) {
+        throw new ORPCError('PRECONDITION_FAILED', {
+          message: 'This post has started going out and can no longer be edited',
         })
-        // The JPEG copies start now; the minute sweep publishes once the time comes.
-        if (context.appJobs) {
-          await enqueueAppJob(
-            context.appJobs,
-            {
-              storeId,
-              pluginId: SOCIAL_ID,
-              name: SOCIAL_JOBS.prepareImage,
-              data: { postId: created.postId },
-            },
-            `image:${created.postId}`,
-          )
-        }
-        return created
-      } catch (err) {
-        if (err instanceof SocialPostError) throw refuse(err.message as SocialMessageCode)
-        throw err
       }
+      return { ok: true }
     }),
+
+  /** The queue, calendar and Home lists: posts with each account's result. */
+  posts: can(permissions.MARKETING_READ)
+    .input(ListSocialPostsSchema)
+    .handler(async ({ context, input }) => {
+      await installed(context)
+      return listSocialPosts(context.tx, input)
+    }),
+
+  /** Home's counts. */
+  stats: can(permissions.MARKETING_READ).handler(async ({ context }) => {
+    await installed(context)
+    return socialStats(context.tx)
+  }),
+
+  /** Send one failed account's copy again now. */
+  retryTarget: can(permissions.MARKETING_SEND)
+    .input(Id)
+    .handler(async ({ context, input }) => {
+      await installed(context)
+      const r = await retrySocialTarget(context.tx, input.id)
+      if (!r.ok && r.code === 'account_removed') throw refuse('account_removed')
+      if (!r.ok) throw new ORPCError('NOT_FOUND', { message: 'Nothing to retry' })
+      return { ok: true }
+    }),
+
+  /** Cancel what has not gone out yet. */
+  cancelPost: can(permissions.MARKETING_WRITE)
+    .input(Id)
+    .handler(async ({ context, input }) => {
+      await installed(context)
+      if (!(await cancelSocialPost(context.tx, input.id))) {
+        throw new ORPCError('NOT_FOUND', { message: 'Nothing left to cancel' })
+      }
+      return { ok: true }
+    }),
+
+  /** Caption defaults, approvals, links, the store's time zone, best times and each network's limits. */
+  settings: can(permissions.MARKETING_READ).handler(async ({ context }) => {
+    const settings = await installed(context)
+    const { timeZone } = await storeFacts(context.tx, context.scope.storeId)
+    return {
+      settings: publicSocialSettings(settings),
+      timeZone,
+      x: {
+        callbackUrl: socialXCallbackUrl(loadEnv(process.env).ADMIN_URL),
+        scopes: SOCIAL_X_SCOPES,
+        // The X connector (OAuth and posting) is not built yet: keys can be saved now.
+        connectReady: false,
+      },
+      networks: SOCIAL_NETWORKS.map((n) => ({
+        ...SOCIAL_CONNECTORS[n],
+        bestTimes: { weekday: bestSlots([n], 2), weekend: bestSlots([n], 6) },
+      })),
+    }
+  }),
+
+  saveSettings: can(permissions.MARKETING_WRITE)
+    .input(SocialSettingsInputSchema)
+    .handler(async ({ context, input }) => {
+      await installed(context)
+      return publicSocialSettings(
+        await patchSocialSettings(context.tx, context.scope.storeId, input),
+      )
+    }),
+
+  /** The store's own X developer keys (X bills the app owner per post; the merchant pays X). */
+  saveXKeys: can(permissions.MARKETING_WRITE)
+    .input(SocialXKeysSchema)
+    .handler(async ({ context, input }) => {
+      await installed(context)
+      const next = await saveSocialXKeys(context.tx, context.scope.storeId, input, settingsSecret())
+      return publicSocialSettings(next)
+    }),
+
+  removeXKeys: can(permissions.MARKETING_WRITE).handler(async ({ context }) => {
+    await installed(context)
+    return publicSocialSettings(await removeSocialXKeys(context.tx, context.scope.storeId))
+  }),
 
   /** The store's automations (new product, weekly routine), caption style filled in. */
   automations: can(permissions.MARKETING_READ).handler(async ({ context }) => {

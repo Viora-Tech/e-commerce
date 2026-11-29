@@ -11,7 +11,7 @@ import { socialSetupState } from './settings'
  * schedule. Built in-house: Postiz is AGPL (ideas only) and Mixpost Lite is PHP (ideas only);
  * see docs/open-source-radar.md. New products can be posted automatically (`product.published`)
  * and a weekly routine posts in-stock products (worker sweep), with AI captions under the
- * product writer's allowance. Admin pages come after the SS app capture (plan, step 6).
+ * product writer's allowance.
  */
 export const socialPlugin = definePlugin({
   id: SOCIAL_ID,
@@ -72,8 +72,22 @@ export const socialPlugin = definePlugin({
     },
   },
   jobFailed: { [SOCIAL_JOBS.publish]: markTargetFailed },
-  // No pages yet: they wait for the SS app screens (plan, build order step 6).
-  admin: { icon: 'Share', pages: [] },
+  // SS - Social Media Auto Post AI's layout (29 Nov 2026), with Predis's week calendar and
+  // SocialPilot's composer and queue. Welcome is the first-run flow (no tab).
+  admin: {
+    icon: 'Share',
+    pages: [
+      { path: '', title: 'Home', navLabel: 'Home', icon: 'BarChart3' },
+      { path: 'calendar', title: 'Calendar', navLabel: 'Calendar', icon: 'Calendar' },
+      { path: 'posts', title: 'Posts', navLabel: 'Posts', icon: 'FileText' },
+      { path: 'posts/new', title: 'Create post' },
+      { path: 'posts/[id]', title: 'Edit post' },
+      { path: 'automations', title: 'Automations', navLabel: 'Automations', icon: 'Workflow' },
+      { path: 'accounts', title: 'Accounts', navLabel: 'Accounts', icon: 'Users' },
+      { path: 'settings', title: 'Settings', navLabel: 'Settings', icon: 'Settings' },
+      { path: 'welcome', title: 'Get started' },
+    ],
+  },
   setupState: socialSetupState,
   // tested: true only after the owner runs connect → auto-post → scheduled post on live.
 })

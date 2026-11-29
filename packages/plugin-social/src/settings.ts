@@ -23,6 +23,17 @@ export const SocialSettingsSchema = z.object({
   defaultHashtags: z.array(z.string().trim().min(1).max(60)).max(30).catch([]),
   utm: z.boolean().catch(true),
   approveFirst: z.boolean().catch(false),
+  /** The caption tone a new post or automation starts from. */
+  tone: z.enum(['friendly', 'playful', 'premium', 'informative']).catch('friendly'),
+  /** The composer suggests the network's best time instead of now. */
+  bestTime: z.boolean().catch(true),
+  /**
+   * The merchant's own X developer app (owner, 29 Nov: X bills the app owner per post, so each
+   * store brings its keys and pays X directly). The secret is an `encryptSecret` blob and never
+   * leaves the server (`publicSocialSettings`).
+   */
+  xClientId: z.string().trim().min(1).max(200).nullable().catch(null),
+  xClientSecretEnc: z.string().min(1).max(2000).nullable().catch(null),
   connectedAccounts: z.number().int().min(0).catch(0),
   problem: z.string().max(300).nullable().catch(null),
 })
@@ -36,6 +47,10 @@ export function parseSocialSettings(raw: unknown): SocialSettings {
     defaultHashtags: o.defaultHashtags,
     utm: o.utm,
     approveFirst: o.approveFirst,
+    tone: o.tone,
+    bestTime: o.bestTime,
+    xClientId: o.xClientId,
+    xClientSecretEnc: o.xClientSecretEnc,
     connectedAccounts: o.connectedAccounts,
     problem: o.problem,
   })
@@ -46,6 +61,24 @@ export function socialSetupState(raw: unknown): AppSetupState {
   const s = parseSocialSettings(raw)
   return { connected: s.connectedAccounts > 0, problem: s.problem }
 }
+
+/** The settings the admin may see: the X secret only as "saved". */
+export function publicSocialSettings(s: SocialSettings) {
+  const { xClientSecretEnc, ...rest } = s
+  return { ...rest, xSecretSaved: xClientSecretEnc !== null }
+}
+
+/** What the merchant may change on the Settings page (the account cache is the app's own). */
+export const SocialSettingsInputSchema = z.object({
+  brandVoice: z.string().trim().max(500),
+  language: z.enum(['en', 'hi', 'hinglish']),
+  defaultHashtags: z.array(z.string().trim().min(1).max(60)).max(30),
+  utm: z.boolean(),
+  approveFirst: z.boolean(),
+  tone: z.enum(['friendly', 'playful', 'premium', 'informative']),
+  bestTime: z.boolean(),
+})
+export type SocialSettingsInput = z.infer<typeof SocialSettingsInputSchema>
 
 export async function loadSocialState(
   tx: StoreTx,
