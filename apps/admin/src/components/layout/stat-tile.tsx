@@ -1,6 +1,9 @@
-import { ArrowDown, ArrowUp } from '@commerce/ui/icons'
+import { ArrowDown, ArrowUp, type IconComponent } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import { Skeleton } from '@commerce/ui/shadcn/skeleton'
+import type { ReactNode } from 'react'
+import type { TileTone } from '@/components/status/tile-tone'
+import IconBadge from './icon-badge'
 
 type StatTileProps = {
   label: string
@@ -24,6 +27,9 @@ type StatTileProps = {
    * the strip keeps its height when they arrive. A tile with no label is a placeholder.
    */
   loading?: boolean
+  /** A 2rem icon tile before the label, tinted by what the figure is (`TILE` in tile-tone). */
+  icon?: IconComponent | undefined
+  tone?: TileTone | undefined
   className?: string
 }
 
@@ -71,15 +77,28 @@ export default function StatTile({
   active = false,
   spark,
   loading = false,
+  icon,
+  tone,
   className,
 }: StatTileProps) {
+  // Helpers
+  const labelled = (text: ReactNode) =>
+    icon ? (
+      <span className="flex items-center gap-2">
+        <IconBadge icon={icon} tone={tone} size="sm" />
+        {text}
+      </span>
+    ) : (
+      text
+    )
+
   // Early returns
   if (loading) {
     const noted = !label || note !== undefined || trendNote !== undefined || trend !== undefined
     return (
       <div className={cn(CELL, className)} aria-hidden="true">
         {label ? (
-          <span className="text-caption font-normal text-muted-foreground">{label}</span>
+          labelled(<span className="text-caption font-normal text-muted-foreground">{label}</span>)
         ) : (
           <span className="flex h-4.5 items-center">
             <Skeleton className="h-3 w-24" />
@@ -102,7 +121,7 @@ export default function StatTile({
   const good = invert ? !up : up
   const figures = (
     <>
-      <span className="text-caption font-normal text-muted-foreground">{label}</span>
+      {labelled(<span className="text-caption font-normal text-muted-foreground">{label}</span>)}
       <span className="text-stat text-ink-strong tabular-nums">{value}</span>
       {typeof trend === 'number' ? (
         <span

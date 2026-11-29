@@ -1,5 +1,7 @@
+import type { IconComponent } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import StatTile from '@/components/layout/stat-tile'
+import type { TileTone } from '@/components/status/tile-tone'
 
 export type StatStripTile<T extends string> = {
   id: string
@@ -16,6 +18,9 @@ export type StatStripTile<T extends string> = {
   invert?: boolean
   /** A small trend line beside the figure. */
   spark?: number[] | undefined
+  /** A 2rem icon tile before the label, tinted by meaning (`TILE` in tile-tone). */
+  icon?: IconComponent
+  tone?: TileTone
   /** Makes the tile a filter: pressing it picks this value, `null` is the "all" tile. */
   filter?: T | null
 }
@@ -85,6 +90,8 @@ export default function StatStrip<T extends string>({
             note={tile.note}
             invert={tile.invert}
             spark={tile.spark}
+            icon={tile.icon}
+            tone={tile.tone}
             loading={loading}
             active={pickable && active === filter}
             onSelect={pickable && !loading ? () => handlePick(filter) : undefined}
