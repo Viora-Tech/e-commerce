@@ -34,16 +34,22 @@ export type RequestCartDrawer = {
   /** A draft shown through the preview link: nothing is recorded, nothing is live. */
   preview: boolean
   /**
-   * An imported Liquid theme's colours (read from its settings); null on our themes, whose CSS
-   * variables the drawer reads on the page.
+   * An imported Liquid theme's colours (read from its settings), with the merchant's own drawer
+   * colours on top; null on our themes, whose CSS variables the drawer reads on the page, unless
+   * the merchant set the drawer's own colours (then our theme's colours with theirs on top).
    */
   theme: DrawerTheme | null
 }
 
-/** The live theme's drawer colours when it is an imported one, cached per store version. */
+/**
+ * The drawer's colours when the page's own CSS variables are not enough: an imported theme, or
+ * the merchant's own drawer colours. Cached per store version.
+ */
 async function liquidDrawerTheme(storeId: string): Promise<DrawerTheme | null> {
   const look = await storeRead(storeId, 'cart-drawer-theme', (tx) => cartDrawerTheme(tx, storeId))
-  return look.liquid ? look.theme : null
+  if (look.liquid) return look.theme
+  // Our theme with the merchant's own colours: the page already has the theme's font.
+  return look.custom ? { ...look.theme, font: null } : null
 }
 
 /** The live versions, cached per store version (a publish clears it). */

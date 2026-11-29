@@ -2,6 +2,7 @@
 
 export * from './ab'
 export * from './app-discounts'
+export * from './drawer-colours'
 export * from './drawer-data'
 export * from './offer-schemas'
 export * from './offers'
