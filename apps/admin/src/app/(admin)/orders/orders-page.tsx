@@ -360,6 +360,8 @@ function OrdersContent({ initial }: { initial: OrdersInitial }) {
           <OrderRowMenu
             order={o}
             appItems={apps.items('row', o, [o.id])}
+            automations={initial.automations}
+            onOpen={apps.retryStates}
             tagSuggestions={tagSuggestions}
             onChanged={() => {
               router.refresh()
@@ -412,6 +414,7 @@ function OrdersContent({ initial }: { initial: OrdersInitial }) {
         onPageChange={(page) => setQ({ page })}
         onPerPageChange={(n) => setQ({ perPage: n, page: 1 })}
         loadAllIds={loadViewIds}
+        bulkBarCompact
         bulkActions={(ids, clear) => (
           <OrdersBulkActions
             ids={ids}

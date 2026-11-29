@@ -5,6 +5,8 @@ import { permissions } from '@commerce/core/permissions'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import RunAutomationDialog from '@/components/automations/records/run-automation-dialog'
+import { useRunAutomation } from '@/components/automations/records/use-run-automation'
 import TagInput from '@/components/fields/tag-input'
 import type { ActionItem } from '@/components/layout/action-menu'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
@@ -23,6 +25,7 @@ import { useCopy } from '@/hooks/use-copy'
 import { usePermissions } from '@/hooks/use-permissions'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
+import { ORDER_MENU_CLASS, orderActionItems } from '@/lib/order-action-menu'
 import {
   canRemindToPay,
   listCancelsShipment,
@@ -30,7 +33,6 @@ import {
   type OrderMove,
   orderUndos,
 } from '@/lib/order-next-move'
-import { orderActionItems } from '@/lib/order-action-menu'
 import { routes } from '@/lib/routes'
 
 type OrderRowMenuProps = {
@@ -57,6 +59,10 @@ type OrderRowMenuProps = {
   }
   /** Installed apps' actions for this order; shown last under one "Apps" heading. */
   appItems: readonly ActionItem[]
+  /** The Automations app is installed: "Run automation" first under Apps, as on the order page. */
+  automations?: boolean
+  /** The menu opened: the list asks again for app states still unknown. */
+  onOpen?: (() => void) | undefined
   /** Every tag used on the store's orders, offered while typing. */
   tagSuggestions: readonly string[]
   /** The list re-reads its rows after a change here. */
@@ -77,6 +83,8 @@ const PAID = ['paid', 'partially_paid']
 export default function OrderRowMenu({
   order,
   appItems,
+  automations = false,
+  onOpen,
   tagSuggestions,
   onChanged,
 }: OrderRowMenuProps) {
@@ -87,6 +95,7 @@ export default function OrderRowMenu({
   const menu = useCopy(orderActionsMenuContent)
   const shipping = useCopy(shipmentPanelContent)
   const duplicateOrder = useDuplicateOrder()
+  const automation = useRunAutomation('order', automations)
   const { hasPermission } = usePermissions()
   const [dialog, setDialog] = useState<Dialog>(null)
   const [cancelling, setCancelling] = useState<OrderDetail | null>(null)
@@ -242,6 +251,11 @@ export default function OrderRowMenu({
   return (
     <>
       <RowMenu
+        compact
+        searchLabel={menu.search}
+        noMatchesLabel={menu.noMatches}
+        contentClassName={ORDER_MENU_CLASS}
+        onOpenChange={(o) => o && onOpen?.()}
         items={orderActionItems(
           menu.labels,
           {
@@ -291,8 +305,18 @@ export default function OrderRowMenu({
               },
             cancel: cancellable && { onSelect: handleOpenCancel },
           },
-          { apps: appItems, appsHeading: menu.apps, groupLabels: menu.groups },
+          {
+            apps: [...automation.items([order.id]), ...appItems],
+            appsHeading: menu.apps,
+            groupLabels: menu.groups,
+          },
         )}
+      />
+      <RunAutomationDialog
+        subjectType="order"
+        ids={automation.target}
+        onClose={automation.close}
+        onDone={onChanged}
       />
       <MarkDeliveredDialog
         order={dialog === 'deliver' ? order : null}

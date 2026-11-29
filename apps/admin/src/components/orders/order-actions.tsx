@@ -1,6 +1,6 @@
 'use client'
 
-import { ChevronLeftIcon, ChevronRightIcon, Pencil, RotateCcw } from '@commerce/ui/icons'
+import { ChevronLeftIcon, ChevronRightIcon, Pencil, Printer, RotateCcw } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import Link from 'next/link'
 import { useState } from 'react'
@@ -18,7 +18,7 @@ import {
   ordersContent,
 } from '@/data/orders'
 import { useCopy } from '@/hooks/use-copy'
-import { orderActionItems } from '@/lib/order-action-menu'
+import { ORDER_MENU_CLASS, orderActionItems } from '@/lib/order-action-menu'
 import { type MoveFacts, nextOrderMove, orderUndos } from '@/lib/order-next-move'
 import { routes } from '@/lib/routes'
 import ShipmentChoicePicker, { type ShipmentChoice } from './shipment-choice'
@@ -79,6 +79,8 @@ type OrderActionsProps = {
   customerEmail?: string | null | undefined
   /** Installed apps' actions, grouped under each app (`useOrderAppActions`). */
   appItems?: readonly ActionItem[]
+  /** More actions opened: the page asks again for app states still unknown. */
+  onMenuOpen?: (() => void) | undefined
   /** Imported history: only printing and stepping between orders. */
   readOnly?: boolean
   previousId?: string | undefined
@@ -117,6 +119,7 @@ export default function OrderActions({
   orderNumber,
   customerEmail,
   appItems = [],
+  onMenuOpen,
   readOnly = false,
   previousId,
   nextId,
@@ -146,9 +149,9 @@ export default function OrderActions({
   const refundable = !readOnly && canRefund
   const moveTo = (to: OrderMark) => move === to && { disabled: busy, onSelect: () => onMove(to) }
 
-  /* Figma "Orders / Order detail" header: previous / next order arrows, Edit, Refund and "More
-     actions" (outline, the shared order menu, Print inside it); the main action lives in the
-     Next step card. */
+  /* Figma "Orders / Order detail" header: previous / next order arrows, Edit, Refund, Print and
+     "More actions" (outline, the shared order menu); the main action lives in the Next step
+     card. */
   return (
     <div className="flex items-center gap-2 print:hidden">
       <div className="flex items-center">
@@ -185,9 +188,22 @@ export default function OrderActions({
           {copy.actions.refund}
         </Button>
       ) : null}
+      <Button
+        variant="outline"
+        title={copy.actions.print}
+        onClick={() => window.open(printHref, '_blank', 'noopener')}
+      >
+        <Printer aria-hidden="true" />
+        {copy.actions.printShort}
+      </Button>
       <ActionMenu
         label={copy.actions.more}
         trigger="button"
+        compact
+        searchLabel={menu.search}
+        noMatchesLabel={menu.noMatches}
+        contentClassName={ORDER_MENU_CLASS}
+        onOpenChange={(open) => open && onMenuOpen?.()}
         items={orderActionItems(
           menu.labels,
           {
@@ -200,7 +216,6 @@ export default function OrderActions({
             markFulfilled: moveTo('fulfilled'),
             markDelivered: moveTo('delivered'),
             hold: onHold && !readOnly && { disabled: busy, onSelect: onHold },
-            printPackingSlip: { onSelect: () => window.open(printHref, '_blank', 'noopener') },
             markNotShipped: onMarkNotShipped &&
               undos.unfulfil &&
               !readOnly && { disabled: busy, onSelect: onMarkNotShipped },

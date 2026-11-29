@@ -321,6 +321,7 @@ export default function OrderView({ order, appCards = [], appActions = [], back 
                 ...automation.items([order.id], { runsLink: true }),
                 ...apps.items('detail', order, [order.id]),
               ]}
+              onMenuOpen={apps.retryStates}
               readOnly={readOnly}
               previousId={n?.previous?.id}
               nextId={n?.next?.id}

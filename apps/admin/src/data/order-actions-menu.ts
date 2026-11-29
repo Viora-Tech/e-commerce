@@ -58,4 +58,7 @@ export const orderActionsMenuContent = {
     organise: 'Organise',
   } satisfies OrderActionGroupLabels,
   apps: 'Apps',
+  /** The search box at the top of every order menu. */
+  search: 'Search actions',
+  noMatches: 'No actions found',
 }

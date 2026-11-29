@@ -11,6 +11,7 @@ import RunAutomationDialog from '@/components/automations/records/run-automation
 import { useRunAutomation } from '@/components/automations/records/use-run-automation'
 import ActionMenu from '@/components/layout/action-menu'
 import CreateShipmentDialog from '@/components/shipments/create-shipment/create-shipment-dialog'
+import { COMPACT_BAR_BUTTON } from '@/components/table/resource-table/selection-bar'
 import { orderActionsMenuContent } from '@/data/order-actions-menu'
 import { orderAppActionsContent } from '@/data/order-app-actions'
 import { type OrderMark, ordersContent } from '@/data/orders'
@@ -19,7 +20,7 @@ import { BULK_EDIT_IDS_KEY } from '@/data/orders-bulk-edit'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
-import { orderActionItems } from '@/lib/order-action-menu'
+import { ORDER_MENU_CLASS, orderActionItems } from '@/lib/order-action-menu'
 import { routes } from '@/lib/routes'
 import type { OrdersBulkRequest } from './orders-bulk-dialogs'
 import { useOrderAppActions } from './use-order-app-actions'
@@ -153,7 +154,7 @@ export default function OrdersBulkActions({
 
   return (
     <>
-      <Button variant="outline" size="sm" onClick={handleBulkEdit}>
+      <Button variant="outline" size="sm" className={COMPACT_BAR_BUTTON} onClick={handleBulkEdit}>
         <Pencil />
         {copy.bulk.bulkEdit}
       </Button>
@@ -162,19 +163,26 @@ export default function OrdersBulkActions({
         label={copy.bulk.markAs}
         trigger="button"
         buttonSize="sm"
+        triggerClassName={COMPACT_BAR_BUTTON}
         align="start"
         items={markItems}
+        compact
+        searchLabel={menu.search}
+        noMatchesLabel={menu.noMatches}
+        contentClassName={ORDER_MENU_CLASS}
       />
       <ActionMenu
         label={appCopy.bulkMenu}
         trigger="button"
         buttonSize="sm"
+        triggerClassName={COMPACT_BAR_BUTTON}
         align="start"
         items={moreItems}
         disabled={apps.busy}
-        // Wide enough that "Send payment reminders" fits on one line. Its height stays the
-        // menu's own cap so a long list scrolls rather than running off the screen.
-        contentClassName="min-w-64"
+        compact
+        searchLabel={menu.search}
+        noMatchesLabel={menu.noMatches}
+        contentClassName={ORDER_MENU_CLASS}
       />
       <CreateShipmentDialog
         orderIds={apps.shipping?.orderIds ?? []}

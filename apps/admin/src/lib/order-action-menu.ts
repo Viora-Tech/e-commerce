@@ -34,6 +34,13 @@ import type { ActionItem } from '@/components/layout/action-menu'
  * small label (Open, Ship, Payment, Organise, Apps) over each; Cancel order sits last on its
  * own, unlabelled. An action that does not apply is left out, never moved.
  */
+/**
+ * The order menus' panel (owner, 29 Nov 2026): one width for all three, at most 20rem tall (or
+ * the room on screen) with a smooth scroll inside. Used with ActionMenu `compact`.
+ */
+export const ORDER_MENU_CLASS =
+  'w-60 max-h-[min(20rem,var(--available-height))] overscroll-contain scroll-smooth rounded-xl p-1.5 shadow-lg'
+
 export const ORDER_ACTION_GROUPS = ['open', 'ship', 'payment', 'organise', 'danger'] as const
 export type OrderActionGroup = (typeof ORDER_ACTION_GROUPS)[number]
 

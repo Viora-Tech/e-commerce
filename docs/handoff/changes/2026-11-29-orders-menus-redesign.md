@@ -79,3 +79,30 @@ The compact one-line rows were reverted: the owner keeps the original row height
 - **Order page cleanup reverted at owner's request** (`git revert fff3fa481`): header, payment
   card, side column, customer card and timeline are back as on `origin/dev`. Print packing slip
   stays inside More actions (part of the shared menu commit).
+
+## Change after owner check (29 Nov, third round)
+
+- **App actions in the menus.** On localhost the GST invoices items were there but sat at the
+  bottom of a 20rem menu that scrolled, and the invoice-state ones only appear once
+  `api.apps.orderStates` answers (a failed ask left them hidden for good). Now, while the states
+  are unknown, the gated app actions show disabled instead of missing
+  (`useOrderAppActions`), and opening the row ⋯ or the order page More actions asks again for
+  states still unknown (`useOrderAppStates().retry`, `ActionMenu onOpenChange`).
+- **Run automation** now also sits under Apps in the row ⋯ menu (first, as on the order page and
+  the bulk bar) when the Automations app is installed (`OrderRowMenu automations`).
+- **Order page Print** is back as its own header button as on `origin/dev`; Print packing slip
+  is no longer in the order page More actions (bulk keeps Print packing slips).
+- **Order menus' look (owner, Shopify's More actions as reference)**, the same in all three:
+  `ActionMenu compact` + `ORDER_MENU_CLASS`: a "Search actions" box at the top that takes focus
+  and filters as you type (groups with no match drop out with their label;
+  `action-menu-search.tsx`, `action-menu-filter.ts`), 0.8125rem one-line items cut with an
+  ellipsis and the full text in a tooltip when cut (`layout/truncated-text.tsx`), 0.75rem group
+  labels, 2rem rows with a light rounded hover, 15rem wide, at most 20rem tall (or the room on
+  screen) with smooth scroll inside, rounded with a soft shadow on the popover colour. App
+  actions show the app's own logo (`AppLogo`, via `ActionItem.media`). Copy: `search`,
+  `noMatches` in `data/order-actions-menu.ts` + Hindi.
+- **Orders bulk bar buttons** are shorter: 1.75rem tall, 0.8125rem text, 0.875rem icons
+  (`ResourceTable bulkBarCompact`, `COMPACT_BAR_BUTTON` in `selection-bar.tsx`). Other lists
+  keep their bar as it was.
+- Not done: the cut-text tooltip opens on hover only (keyboard focus sits on the menu item, and
+  its accessible name is already the full text).

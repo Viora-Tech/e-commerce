@@ -2,7 +2,7 @@
 
 import { Truck } from '@commerce/ui/icons'
 import { useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { createElement, useState } from 'react'
 import { toast } from 'sonner'
 import { appIcon } from '@/apps/app-icons'
 import {
@@ -20,11 +20,19 @@ import {
   type OrderFacts,
   shipmentHref,
 } from '@/apps/order-actions'
+import AppLogo from '@/components/apps/app-logo'
 import type { ActionItem } from '@/components/layout/action-menu'
 import { orderAppActionsContent } from '@/data/order-app-actions'
 import { useCopy, useLocale } from '@/hooks/use-copy'
 import { errorText } from '@/lib/api-errors'
 import { useOrderAppStates } from './use-order-app-states'
+
+/** An app logo at a menu icon's size (1rem), its glyph or image scaled inside. */
+const APP_LOGO_CLASS = 'size-4 rounded-[0.25rem] [&>img]:size-3 [&>svg]:size-2.5'
+
+/** The groups with every `whenState` test dropped: what a menu offers before the states answer. */
+const ungated = (groups: readonly OrderActionGroup[]): OrderActionGroup[] =>
+  groups.map((g) => ({ ...g, actions: g.actions.map(({ whenState: _, ...a }) => a) }))
 
 /** The bulk Create shipment dialog's orders, and the courier to start on (none: compare all). */
 export type ShippingWith = { orderIds: string[]; providerId?: string | undefined }
@@ -106,12 +114,18 @@ export function useOrderAppActions(
     orderIds: string[],
   ): ActionItem[] => {
     const [first] = orderIds
-    const found = actionsFor(
-      groups,
-      target,
-      order,
-      (a) => isRunnable(a.handler),
-      first && order ? states.statesOf(first) : null,
+    const runnable = (a: OrderAction) => isRunnable(a.handler)
+    const have = first && order ? states.statesOf(first) : null
+    /* Until the app states answer (or when asking failed) the actions they gate show disabled
+       rather than missing, so the Apps group never looks empty; opening the menu asks again. */
+    const waiting = Boolean(first && order && have === null)
+    const found = waiting
+      ? actionsFor(ungated(groups), target, order, runnable)
+      : actionsFor(groups, target, order, runnable, have)
+    const gated = new Set(
+      groups.flatMap((g) =>
+        g.actions.filter((a) => a.whenState?.length).map((a) => `${g.appId}/${a.id}`),
+      ),
     )
     const anyShipment = found.some((g) => g.actions.some((a) => a.handler.type === 'shipment'))
     const appItems = found.flatMap((g) =>
@@ -121,8 +135,15 @@ export function useOrderAppActions(
           id: `app:${g.appId}/${a.id}`,
           label: actionLabel(a, locale),
           icon: appIcon(g.icon),
+          // The app's own logo (as on the Apps page), small, in the icon's place.
+          media: createElement(AppLogo, {
+            id: g.appId,
+            icon: g.icon,
+            size: 28,
+            className: APP_LOGO_CLASS,
+          }),
           heading: i === 0 ? g.appName : undefined,
-          disabled: busy,
+          disabled: busy || (waiting && gated.has(`${g.appId}/${a.id}`)),
           onSelect: () => void run(a, orderIds),
         })),
     )
@@ -139,5 +160,12 @@ export function useOrderAppActions(
     ]
   }
 
-  return { items, busy, shipping, closeShipping: () => setShipping(null) }
+  return {
+    items,
+    busy,
+    shipping,
+    closeShipping: () => setShipping(null),
+    /** Asks again for app states still unknown (a menu just opened). */
+    retryStates: states.retry,
+  }
 }
