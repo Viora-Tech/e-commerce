@@ -1,7 +1,7 @@
 'use client'
 
 import { validateGstin } from '@commerce/core/gstin'
-import { Download, Eye, FileText, Plus, ReceiptIcon, RefreshCw, Save } from '@commerce/ui/icons'
+import { FileText, ReceiptIcon, RefreshCw, Save, Settings } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Input } from '@commerce/ui/shadcn/input'
 import { Label } from '@commerce/ui/shadcn/label'
@@ -44,8 +44,10 @@ const isWaiting = (d: Data) =>
   )
 
 /**
- * GST documents on the order page: queue the order for invoicing, download
- * what was issued, add a buyer GSTIN, credit notes for refunds, slips.
+ * GST documents on the order page as one line each (Figma "Order page · Right column review",
+ * change 7): "No invoice yet · Add to queue", then "INV-12 · Download invoice" once issued.
+ * Slips, the buyer GSTIN, regenerate and the app's pages sit behind the card's menu; credit
+ * notes for refunds and the change guide show under the line when they apply.
  */
 export default function OrderCard({ orderId }: OrderCardProps) {
   // Hooks
@@ -59,6 +61,7 @@ export default function OrderCard({ orderId }: OrderCardProps) {
   const [attempt, setAttempt] = useState(0)
   const [busy, setBusy] = useState<string | null>(null)
   const [gstin, setGstin] = useState('')
+  const [editingGstin, setEditingGstin] = useState(false)
   const polls = useRef(0)
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` is Try again
@@ -159,107 +162,110 @@ export default function OrderCard({ orderId }: OrderCardProps) {
     (k) => data.enabled[k] && !data.documents.some((d) => d.kind === k),
   )
   const issued = data.documents.filter((d) => d.status !== 'draft')
+  const canRegenerate =
+    invoice?.status === 'issued' &&
+    !invoice.reportedPeriod &&
+    !(invoice.source === 'external' && !invoice.number)
+  const link = 'text-link underline-offset-2 hover:underline disabled:opacity-50'
 
   return (
     <DataCard
       title={copy.title}
-      action={
-        <div className="flex items-center gap-3">
-          <Link href={`${APP}/invoices`} className="text-caption font-medium hover:underline">
-            {copy.all}
-          </Link>
-          <Link
-            href={`${APP}/settings`}
-            className="text-caption text-muted-foreground hover:text-foreground"
-          >
-            {copy.settings}
-          </Link>
-        </div>
-      }
+      menu={[
+        { label: copy.all, icon: FileText, href: `${APP}/invoices` },
+        ...slips.map((k) => ({
+          label: k === 'packing_slip' ? copy.issueSlip : copy.issueConfirmation,
+          icon: ReceiptIcon,
+          onSelect: () => void handleSlip(k),
+          disabled: busy !== null,
+        })),
+        {
+          label: copy.editGstin,
+          icon: Save,
+          onSelect: () => setEditingGstin(true),
+          hidden: !editable,
+        },
+        {
+          label: copy.regenerate,
+          icon: RefreshCw,
+          onSelect: () => (invoice ? void handleRegenerate(invoice.id) : undefined),
+          hidden: !canRegenerate,
+          disabled: busy !== null,
+        },
+        { label: copy.settings, icon: Settings, href: `${APP}/settings`, separatorBefore: true },
+      ]}
     >
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-3 text-body">
         {issued.length === 0 && !invoice ? (
-          <p className="flex items-start gap-2 text-body text-muted-foreground">
-            <FileText className="mt-0.5 size-4 shrink-0" strokeWidth={1.6} />
-            {copy.empty}
+          <p>
+            <span className="text-muted-foreground">{copy.noInvoice}</span>
+            {data.enabled.tax_invoice ? (
+              <>
+                <span className="text-muted-foreground"> · </span>
+                <button
+                  type="button"
+                  className={link}
+                  disabled={busy !== null}
+                  onClick={handleQueue}
+                >
+                  {copy.addToQueue}
+                </button>
+              </>
+            ) : null}
           </p>
         ) : null}
         {invoice?.status === 'draft' ? (
-          <div className="flex items-center justify-between gap-3 rounded-[0.5rem] bg-secondary p-2.5">
-            <span className="text-body">{copy.statuses.draft}</span>
-            <Link href={APP} className="text-caption font-medium hover:underline">
+          <p>
+            <span className="text-muted-foreground">{copy.inQueue} · </span>
+            <Link href={APP} className={link}>
               {copy.openQueue}
             </Link>
-          </div>
+          </p>
         ) : null}
         {issued.map((d) => (
-          <div
-            key={d.id}
-            className="flex flex-col gap-2.5 rounded-[0.5rem] border border-border p-2.5"
-          >
-            <div className="flex items-start gap-3">
-              <FileText className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-              <div className="flex min-w-0 flex-1 flex-col">
-                <Link
-                  href={`${APP}/invoices/${d.id}`}
-                  className="truncate text-body font-medium hover:underline"
-                >
-                  {d.number ?? copy.kinds[d.kind]}
-                </Link>
-                <span className="text-caption text-muted-foreground">
-                  {copy.kinds[d.kind]},{' '}
-                  {d.source === 'external' && !d.number
-                    ? ''
-                    : `${formatDay(d.invoiceDate ?? d.issuedAt)}, `}
-                  {formatPaise(d.totalPaise)}
-                  {d.status === 'cancelled' ? `, ${copy.statuses.cancelled}` : ''}
-                  {d.pdfStatus === 'failed' ? `, ${copy.pdfFailed}` : ''}
-                </span>
-                {d.source === 'external' && !d.number ? (
-                  <span className="text-caption text-muted-foreground">
-                    {outsideCopy.noDetails}. {outsideCopy.noDetailsBody}
-                  </span>
-                ) : d.source === 'external' ? (
-                  <span className="text-caption text-muted-foreground">{outsideCopy.outside}</span>
-                ) : null}
-              </div>
-            </div>
-            <div className="flex items-center justify-end gap-2">
-              {d.kind === 'tax_invoice' &&
-              d.status === 'issued' &&
-              !d.reportedPeriod &&
-              !(d.source === 'external' && !d.number) ? (
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={copy.regenerate}
+          <div key={d.id} className="flex flex-col gap-0.5">
+            <p className="min-w-0">
+              <Link href={`${APP}/invoices/${d.id}`} className="hover:underline">
+                {d.number ?? copy.kinds[d.kind]}
+              </Link>
+              <span className="text-muted-foreground">
+                {d.kind === 'tax_invoice' ? '' : ` · ${copy.kinds[d.kind]}`}
+                {` · ${formatPaise(d.totalPaise)}`}
+                {d.status === 'cancelled' ? ` · ${copy.statuses.cancelled}` : ''}
+                {d.pdfStatus === 'failed' ? ` · ${copy.pdfFailed}` : ''}
+                {' · '}
+              </span>
+              {d.source === 'external' ? (
+                <button
+                  type="button"
+                  className={link}
                   disabled={busy !== null}
-                  onClick={() => handleRegenerate(d.id)}
+                  onClick={() => handleView(d.id)}
                 >
-                  <RefreshCw />
-                </Button>
-              ) : null}
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={busy !== null}
-                onClick={() => handleView(d.id)}
-              >
-                <Eye />
-                {copy.view}
-              </Button>
-              {d.source === 'external' ? null : (
-                <Button
-                  variant="outline"
-                  size="sm"
+                  {copy.view}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className={link}
                   disabled={busy !== null}
                   onClick={() => handleDownload(d.id)}
                 >
-                  <Download />
-                  {copy.download}
-                </Button>
+                  {d.kind === 'tax_invoice' ? copy.downloadInvoice : copy.download}
+                </button>
               )}
-            </div>
+            </p>
+            {d.source === 'external' ? (
+              <span className="text-caption text-muted-foreground">
+                {d.number
+                  ? outsideCopy.outside
+                  : `${outsideCopy.noDetails}. ${outsideCopy.noDetailsBody}`}
+              </span>
+            ) : d.status !== 'cancelled' ? (
+              <span className="text-caption text-muted-foreground">
+                {formatDay(d.invoiceDate ?? d.issuedAt)}
+              </span>
+            ) : null}
           </div>
         ))}
         {invoice?.status === 'issued' ? (
@@ -284,7 +290,7 @@ export default function OrderCard({ orderId }: OrderCardProps) {
         {openRefunds.length && invoice?.buyerGstin ? (
           <p className="text-caption text-muted-foreground">{copy.b2bNotice}</p>
         ) : null}
-        {editable ? (
+        {editable && (editingGstin || invoice.buyerGstin) ? (
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={`buyer-gstin-${orderId}`} className="text-caption">
               {copy.buyerGstin}
@@ -312,31 +318,6 @@ export default function OrderCard({ orderId }: OrderCardProps) {
             <span className="text-caption text-muted-foreground">{copy.buyerGstinHelp}</span>
           </div>
         ) : null}
-        <div className="flex flex-wrap gap-2">
-          {!invoice && data.enabled.tax_invoice ? (
-            <Button
-              loading={busy === 'queue'}
-              size="sm"
-              disabled={busy !== null}
-              onClick={handleQueue}
-            >
-              <Plus strokeWidth={1.6} aria-hidden="true" />
-              {copy.queue}
-            </Button>
-          ) : null}
-          {slips.map((k) => (
-            <Button
-              key={k}
-              size="sm"
-              variant="outline"
-              disabled={busy !== null}
-              onClick={() => handleSlip(k)}
-            >
-              <ReceiptIcon strokeWidth={1.6} aria-hidden="true" />
-              {k === 'packing_slip' ? copy.issueSlip : copy.issueConfirmation}
-            </Button>
-          ))}
-        </div>
       </div>
     </DataCard>
   )

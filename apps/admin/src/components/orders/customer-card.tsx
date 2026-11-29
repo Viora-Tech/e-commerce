@@ -1,60 +1,27 @@
 'use client'
 
-import { ArrowLeftRight, Copy, Pencil } from '@commerce/ui/icons'
-import { Button } from '@commerce/ui/shadcn/button'
+import { ArrowLeftRight, Copy, Pencil, Phone, WhatsappLogo } from '@commerce/ui/icons'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import CustomerAvatar from '@/components/customers/customer-avatar'
 import CopyButton from '@/components/fields/copy-button'
-import ActionMenu from '@/components/layout/action-menu'
-import ContactActions from '@/components/layout/contact-actions'
 import DataCard from '@/components/layout/data-card'
 import LabeledGroup from '@/components/layout/labeled-group'
+import WhatsappChatDialog from '@/components/layout/whatsapp-chat-dialog'
 import { orderCustomerContent } from '@/data/customer-merge'
-import { stateName } from '@/data/india'
 import { orderDetailContent } from '@/data/order-detail'
 import { useCopy } from '@/hooks/use-copy'
+import { telUrl, whatsappUrl } from '@/lib/customer-contact'
 import { phoneForDisplay } from '@/lib/phone-display'
 import { routes } from '@/lib/routes'
 import ChangeCustomerDialog from './change-customer-dialog'
 import EditOrderContactDialog from './edit-order-contact-dialog'
+import { courierText, orderPhone, recipientName } from './order-address'
 import type { OrderDetail } from './order-detail-types'
 
 type CustomerCardProps = {
   order: OrderDetail
-}
-
-/**
- * Who ordered and where it goes, one field per line with its own copy button,
- * in the order courier apps ask for them. "Copy all" puts the same fields on
- * the clipboard one per line: name, phone, address, city, state, PIN code.
- */
-type PostalAddress = {
-  line1: string
-  line2?: string | null
-  city: string
-  stateCode: string
-  pincode: string
-  /** ISO country; an address outside India names it (a courier abroad needs it). */
-  country?: string | null
-}
-
-/** The country line of an address outside India; nothing for India. */
-function countryLine(code: string | null | undefined): string | null {
-  if (!code || code === 'IN') return null
-  return new Intl.DisplayNames(['en'], { type: 'region' }).of(code) ?? code
-}
-
-/** An address as lines, as on a parcel. */
-function linesOf(x: PostalAddress): string[] {
-  return [
-    x.line1,
-    x.line2,
-    `${x.city}, ${stateName(x.stateCode)} ${x.pincode}`,
-    countryLine(x.country),
-  ].filter((l): l is string => Boolean(l?.trim()))
 }
 
 type ContactLineProps = { value: string; href: string; what: string }
@@ -63,7 +30,7 @@ type ContactLineProps = { value: string; href: string; what: string }
 function ContactLine({ value, href, what }: ContactLineProps) {
   return (
     <div className="group/row flex min-w-0 items-center gap-1">
-      <a href={href} className="min-w-0 truncate text-link underline-offset-2 hover:underline">
+      <a href={href} className="min-w-0 truncate underline-offset-2 hover:underline">
         {value}
       </a>
       <CopyButton value={value} what={what} />
@@ -71,24 +38,11 @@ function ContactLine({ value, href, what }: ContactLineProps) {
   )
 }
 
-type AddressBlockProps = { lines: string[]; what: string }
-
-/** A postal address as lines, with one copy button for all of it. */
-function AddressBlock({ lines, what }: AddressBlockProps) {
-  return (
-    <div className="flex items-start justify-between gap-2">
-      <p className="min-w-0 break-words">
-        {lines.map((l) => (
-          <span key={l} className="block">
-            {l}
-          </span>
-        ))}
-      </p>
-      <CopyButton value={lines.join('\n')} what={what} visible />
-    </div>
-  )
-}
-
+/**
+ * Who ordered: the name, their order count, email and phone (Figma "Order page · Right column
+ * review", change 6). The address is the Shipping address card's; Edit, Copy for courier, Call,
+ * WhatsApp and Change customer sit behind the card's ⋯ menu.
+ */
 export default function CustomerCard({ order }: CustomerCardProps) {
   // Hooks
   const copy = useCopy(orderDetailContent)
@@ -96,11 +50,12 @@ export default function CustomerCard({ order }: CustomerCardProps) {
   const router = useRouter()
   const [editing, setEditing] = useState(false)
   const [changing, setChanging] = useState(false)
+  const [chatting, setChatting] = useState(false)
 
   // Event handlers
-  const handleCopyAll = async () => {
+  const handleCopyCourier = async () => {
     try {
-      await navigator.clipboard.writeText(allText)
+      await navigator.clipboard.writeText(courierText(order))
       toast.success(c.copied(c.allDetails))
     } catch {
       toast.error(c.copy(c.allDetails.toLowerCase()))
@@ -109,28 +64,10 @@ export default function CustomerCard({ order }: CustomerCardProps) {
 
   // Render logic
   const c = copy.customer
-  const a = order.shippingAddress
-  const name = a?.name || order.customer?.name || ''
-  const phone = order.phone || a?.phone || ''
-  // An address reads as a block, as on a parcel: one row per labelled field made the card very
-  // tall (audit #13). One copy button takes the whole address.
-  const bill = order.billingAddress
-  const billingLines = bill
-    ? [bill.name, ...linesOf(bill), bill.phone].filter((l): l is string => Boolean(l?.trim()))
-    : []
-  // Courier-app order: name, phone, address, city, state, PIN code.
-  const allText = [
-    name,
-    phone,
-    a?.line1,
-    a?.line2,
-    a?.city,
-    a ? stateName(a.stateCode) : '',
-    a?.pincode,
-    countryLine(a?.country),
-  ]
-    .filter((v): v is string => Boolean(v))
-    .join('\n')
+  const name = recipientName(order)
+  const phone = orderPhone(order)
+  const call = telUrl(phone)
+  const wa = whatsappUrl(phone)
   const profileHref = order.customer ? `/customers/${order.customer.id}` : null
 
   return (
@@ -138,88 +75,55 @@ export default function CustomerCard({ order }: CustomerCardProps) {
       title={c.heading}
       // An imported order's contact and addresses can be corrected too; its lines and money
       // stay read-only (the Imported banner says so).
-      action={
-        <div className="flex items-center gap-1">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            title={c.editHint}
-            onClick={() => setEditing(true)}
-          >
-            <Pencil />
-            {c.edit}
-          </Button>
-          <ActionMenu
-            label={moveCopy.changeHint}
-            items={[
-              { label: moveCopy.change, icon: ArrowLeftRight, onSelect: () => setChanging(true) },
-            ]}
-          />
-        </div>
-      }
+      menu={[
+        { label: c.editCustomer, icon: Pencil, onSelect: () => setEditing(true) },
+        {
+          label: c.copyForCourier,
+          icon: Copy,
+          onSelect: handleCopyCourier,
+          hidden: !courierText(order),
+        },
+        { label: c.call, icon: Phone, href: call ?? undefined, hidden: !call },
+        { label: c.whatsapp, icon: WhatsappLogo, onSelect: () => setChatting(true), hidden: !wa },
+        {
+          label: moveCopy.change,
+          icon: ArrowLeftRight,
+          onSelect: () => setChanging(true),
+          separatorBefore: true,
+        },
+      ]}
     >
-      {/* Figma "Orders / Order detail" › Customer: who, then email and phone, the addresses
-          under small headings, Copy all for courier, and Call / WhatsApp at the bottom. The
-          customer's note is the Notes card's. */}
       <div className="flex flex-col gap-4 text-body">
-        <div className="flex items-center gap-2.5">
-          <CustomerAvatar
-            name={name || null}
-            email={order.email}
-            className="size-8 bg-muted font-medium text-foreground"
-          />
-          <div className="flex min-w-0 flex-col">
-            {profileHref ? (
-              <Link
-                href={profileHref}
-                className="truncate font-medium text-ink-strong hover:underline"
-              >
-                {name || order.email}
-              </Link>
-            ) : (
-              <span className="truncate font-medium text-ink-strong">{name || order.email}</span>
-            )}
-            {order.customer ? (
-              order.customerOrderNumber > 0 && order.email ? (
-                <Link
-                  href={`${routes.orders.list()}?query=${encodeURIComponent(order.email)}`}
-                  className="w-fit text-xs text-muted-foreground hover:text-foreground hover:underline"
-                >
-                  {c.orderCount(order.customerOrderNumber)}
-                </Link>
-              ) : null
-            ) : (
-              <span className="text-xs text-muted-foreground">{c.guest}</span>
-            )}
-          </div>
-        </div>
-
-        {/* The name is the line above; email and phone are plain lines, copied on hover. */}
-        {order.email || phone ? (
-          <LabeledGroup label={c.contact}>
-            {order.email ? (
-              <ContactLine value={order.email} href={`mailto:${order.email}`} what={c.email} />
-            ) : null}
-            {phone ? (
-              <ContactLine value={phoneForDisplay(phone)} href={`tel:${phone}`} what={c.phone} />
-            ) : null}
-          </LabeledGroup>
-        ) : null}
-        <LabeledGroup label={c.address}>
-          {a ? (
-            <AddressBlock lines={linesOf(a)} what={c.address} />
+        <div className="flex min-w-0 flex-col gap-0.5">
+          {profileHref ? (
+            <Link
+              href={profileHref}
+              className="w-fit truncate text-link underline-offset-2 hover:underline"
+            >
+              {name || order.email}
+            </Link>
           ) : (
-            <p className="text-muted-foreground">{c.noAddress}</p>
+            <span className="truncate text-ink-strong">{name || order.email}</span>
           )}
-        </LabeledGroup>
-        {bill ? (
-          <LabeledGroup label={c.billingAddress}>
-            <AddressBlock lines={billingLines} what={c.billingAddress} />
-          </LabeledGroup>
-        ) : a ? (
-          <p className="text-xs text-muted-foreground">{c.billingSame}</p>
-        ) : null}
+          {order.customer ? (
+            order.customerOrderNumber > 0 && order.email ? (
+              <Link
+                href={`${routes.orders.list()}?query=${encodeURIComponent(order.email)}`}
+                className="w-fit text-link underline-offset-2 hover:underline"
+              >
+                {c.orderCount(order.customerOrderNumber)}
+              </Link>
+            ) : null
+          ) : (
+            <span className="text-muted-foreground">{c.guest}</span>
+          )}
+          {order.email ? (
+            <ContactLine value={order.email} href={`mailto:${order.email}`} what={c.email} />
+          ) : null}
+          {phone ? (
+            <ContactLine value={phoneForDisplay(phone)} href={`tel:${phone}`} what={c.phone} />
+          ) : null}
+        </div>
 
         {order.buyerGstin ? (
           <LabeledGroup label={c.business}>
@@ -230,21 +134,6 @@ export default function CustomerCard({ order }: CustomerCardProps) {
             </div>
           </LabeledGroup>
         ) : null}
-
-        {allText ? (
-          <div className="flex flex-col gap-1.5">
-            <Button type="button" variant="outline" className="w-full" onClick={handleCopyAll}>
-              <Copy />
-              {c.copyAllCourier}
-            </Button>
-            <p className="text-xs text-muted-foreground">{c.copyAllHint}</p>
-          </div>
-        ) : null}
-        <ContactActions
-          phone={phone}
-          layout="grid"
-          chat={{ target: { kind: 'order', id: order.id }, onOpened: () => router.refresh() }}
-        />
       </div>
 
       {editing ? (
@@ -261,6 +150,15 @@ export default function CustomerCard({ order }: CustomerCardProps) {
         onClose={() => setChanging(false)}
         onChanged={() => router.refresh()}
       />
+      {wa ? (
+        <WhatsappChatDialog
+          open={chatting}
+          kind="order"
+          id={order.id}
+          onClose={() => setChatting(false)}
+          onOpened={() => router.refresh()}
+        />
+      ) : null}
     </DataCard>
   )
 }

@@ -106,3 +106,28 @@ The compact one-line rows were reverted: the owner keeps the original row height
   keep their bar as it was.
 - Not done: the cut-text tooltip opens on hover only (keyboard focus sits on the menu item, and
   its accessible name is already the full text).
+
+## Order page right column (owner, 29 Nov; Figma "Order page · Right column review (29 Nov)")
+
+Separate cards kept (change 1, one panel, skipped: the boxed cards and gaps stay as our look).
+Card order: Notes, Customer, Shipping address, Conversion, Delivery option, Profit, Invoices,
+Courier orders, apps, Tags (`order-side-column.tsx`). Left column unchanged.
+
+- **View more details** toggle: `layout/more-details.tsx` (copy `viewMoreDetails` /
+  `viewLessDetails` in `data/layout.ts` + Hindi).
+- **Profit**: one line "profit · margin · Estimated"; breakdown, notes, fee-rate link and the
+  courier charge box behind View more details.
+- **Delivery option**: route + insured/promised line; the service line and margin rows behind
+  View more details.
+- **Conversion** (`conversion-card.tsx`, replaces "Where it came from" on the order page only;
+  drafts and abandoned checkouts keep `sale-source-card.tsx`): icon rows Fraud risk (COD & RTO
+  risk level, when the app is installed and scored), Source, Landing page; came from, source /
+  medium, visited, campaign, affiliate behind View more details. Agent/social sales keep
+  `SalesChannelCard`. Copy `saleSourceContent.conversion` + Hindi.
+- **Customer**: name, order count, email, phone; ⋯ holds Edit customer, Copy for courier (name,
+  phone, address, city, state, PIN), Call, WhatsApp (click-to-chat dialog), Change customer.
+- **Shipping address** card (`shipping-address-card.tsx`): name, address, phone, billing
+  address; copy icon + ⋯ Edit address. Helpers in `order-address.ts`.
+- **Invoices** (GST app card): one line "No invoice yet · Add to queue", "In the invoice queue ·
+  Open queue", or "INV-12 · ₹x · Download invoice"; slips, buyer GSTIN, regenerate, all
+  invoices and settings in ⋯. Credit notes and the change guide unchanged.
