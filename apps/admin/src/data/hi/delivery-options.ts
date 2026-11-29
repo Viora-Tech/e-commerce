@@ -131,6 +131,7 @@ export default [
       targets: {
         all: () => 'सभी प्रोडक्ट',
         products: (n) => `${n} प्रोडक्ट`,
+        productVariants: (products, variants) => `${products} प्रोडक्ट · ${variants} वेरिएंट`,
         collections: (n) => `${n} कलेक्शन`,
         tags: (tags) => `टैग ${tags}`,
         types: (types) => `टाइप ${types}`,

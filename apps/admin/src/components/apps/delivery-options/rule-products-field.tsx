@@ -8,7 +8,8 @@ import { Input } from '@commerce/ui/shadcn/input'
 import ChoiceField from '@/components/apps/gst-invoices/choice-field'
 import { deliveryOptionsContent } from '@/data/delivery-options'
 import { useCopy } from '@/hooks/use-copy'
-import { KINDS, picks, type RuleDraft } from './rule-draft'
+import { ruleTargetLabel } from './format'
+import { KINDS, picks, type RuleDraft, targetVariants } from './rule-draft'
 
 type RuleProductsFieldProps = {
   draft: RuleDraft
@@ -33,19 +34,20 @@ export default function RuleProductsField({
 
   // Event handlers
   const handleKind = (kind: string) =>
-    onChange({ kind: kind as RuleTargetKind, values: [], titles: [], text: '' })
+    onChange({ kind: kind as RuleTargetKind, values: [], titles: [], variants: {}, text: '' })
 
   // Render logic
   const d = copy.ruleDialog
   const s = d.sentence
   // Names when every pick's title is known (picked in this dialog), else the count.
   const named = draft.titles.length > 0 && draft.titles.length === draft.values.length
-  const counted = copy.rules.targets[draft.kind === 'products' ? 'products' : 'collections']
-  const pickedLabel = named
-    ? draft.titles.join(', ')
-    : draft.values.length
-      ? counted(draft.values.length)
-      : d.browse
+  // The count, "1 product · 2 variants" when some of a product's variants are ticked.
+  const variants = targetVariants(draft) ?? undefined
+  const counted = ruleTargetLabel(
+    { target: { kind: draft.kind, values: draft.values, variants } },
+    copy,
+  )
+  const pickedLabel = named ? draft.titles.join(', ') : draft.values.length ? counted : d.browse
 
   return (
     <div className="flex flex-col gap-2">

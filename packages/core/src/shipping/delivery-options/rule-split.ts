@@ -42,8 +42,11 @@ const shares = (a: ReadonlySet<string>, b: ReadonlySet<string>) => [...a].some((
 
 type Group = { products: string[]; pool: Set<string> }
 
+/** A line's key in `ruleGroups`: its variant when known (rules may hold some variants), else its product. */
+export const lineKey = (item: CartItemFacts): string => item.variantId ?? item.productId
+
 /**
- * The product ids of each parcel this parcel should ship as, or null to keep it whole (one
+ * The line keys (`lineKey`: variant id, or product id for facts read per product) of each parcel this parcel should ship as, or null to keep it whole (one
  * group, no rules, no courier answers, or a courier every product's rules allow).
  */
 export function ruleGroups(
@@ -67,7 +70,7 @@ export function ruleGroups(
   for (const item of items) {
     const winners = matchRules(config.rules, option.id, [item]).winners
     if (winners.length === 0) {
-      loose.push(item.productId)
+      loose.push(lineKey(item))
       continue
     }
     const key = winners
@@ -75,7 +78,7 @@ export function ruleGroups(
       .sort()
       .join(',')
     const group = byRules.get(key) ?? { products: [], pool: poolOf(winners, candidates) }
-    group.products.push(item.productId)
+    group.products.push(lineKey(item))
     byRules.set(key, group)
   }
   const merged: Group[] = []

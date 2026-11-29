@@ -8,7 +8,7 @@
  * ₹139": `ruleCardPricer` prices those cards) and any rule but Free may add a packing charge
  * (switches packed in a box), each rule's once, after rounding (₹49 + ₹20 = ₹69). Pure.
  */
-import { type DeliveryOption, type RouteRule, RULE_SPECIFICITY, type RulePrice } from './config'
+import { type DeliveryOption, type RouteRule, type RulePrice, ruleSpecificity } from './config'
 import type { PricedRoute } from './resolve-types'
 import { roundPrice } from './rounding'
 import type { Route } from './routes'
@@ -43,8 +43,8 @@ export function cartRulePrices(
   let unruled = false
   for (const item of items) {
     const hits = live.filter((r) => ruleMatchesItem(r, item))
-    const best = Math.max(0, ...hits.map((r) => RULE_SPECIFICITY[r.target.kind] ?? 0))
-    const winning = hits.filter((r) => (RULE_SPECIFICITY[r.target.kind] ?? 0) === best)
+    const best = Math.max(0, ...hits.map((r) => ruleSpecificity(r, item.productId)))
+    const winning = hits.filter((r) => ruleSpecificity(r, item.productId) === best)
     if (winning.length === 0 && !unruled) {
       unruled = true
       out.push(OPTION_PRICE)

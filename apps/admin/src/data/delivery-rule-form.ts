@@ -113,6 +113,7 @@ export const deliveryRuleFormContent = {
     why: 'A rule for fewer products should sit above a broader one, so the list reads in the order checkout applies them.',
     kinds: {
       products: 'products',
+      variants: 'some variants',
       collections: 'a collection',
       tags: 'a tag',
       types: 'a product type',

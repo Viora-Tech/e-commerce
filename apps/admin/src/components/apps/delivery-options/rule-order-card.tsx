@@ -9,7 +9,7 @@ import { useLoad } from '@/hooks/use-load'
 import { api } from '@/lib/api-client'
 import { type CollectionTwin, carrierName } from './format'
 import InlineWarning from './inline-warning'
-import { blockingRules, orderAdvice, sortBySpecificity } from './rule-order'
+import { blockingRules, orderAdvice, orderKind, sortBySpecificity } from './rule-order'
 
 type RuleOrderCardProps = {
   rules: RouteRule[]
@@ -35,7 +35,7 @@ export default function RuleOrderCard({ rules, onSort }: RuleOrderCardProps) {
   const twins: CollectionTwin[] = failed ? [] : (data ?? [])
 
   // Helpers
-  const named = (r: RouteRule) => form.order.named(r.name, form.order.kinds[r.target.kind])
+  const named = (r: RouteRule) => form.order.named(r.name, form.order.kinds[orderKind(r)])
 
   // Early returns
   const advice = orderAdvice(rules)

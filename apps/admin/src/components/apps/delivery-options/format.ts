@@ -59,12 +59,18 @@ export const sameSelector = (a: RouteSelector, b: RouteSelector): boolean =>
   (a.channel ?? 'any') === (b.channel ?? 'any') &&
   (a.speed ?? 'any') === (b.speed ?? 'any')
 
-/** "1 collection", "All products", "Tagged “oversize”". */
+/** "1 collection", "1 product · 2 variants", "All products", "Tagged “oversize”". */
 export function ruleTargetLabel(rule: Pick<RouteRule, 'target'>, copy: Copy): string {
   const t = rule.target
   if (t.kind === 'all') return copy.rules.targets.all()
   if (t.kind === 'tags') return copy.rules.targets.tags(t.values.map((v) => `“${v}”`).join(', '))
   if (t.kind === 'types') return copy.rules.targets.types(t.values.join(', '))
+  // Only some variants of a product picked: "1 product · 2 variants".
+  const partly = t.kind === 'products' ? Object.values(t.variants ?? {}) : []
+  if (partly.length > 0) {
+    const variants = partly.reduce((n, ids) => n + ids.length, 0)
+    return copy.rules.targets.productVariants(t.values.length, variants)
+  }
   return copy.rules.targets[t.kind](t.values.length)
 }
 

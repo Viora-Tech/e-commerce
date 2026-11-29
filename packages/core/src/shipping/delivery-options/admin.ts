@@ -24,7 +24,7 @@ import {
   type Route,
   routesFromAnswers,
 } from './routes'
-import { cartParcelFor, loadDeliveryConfig, productFacts } from './service'
+import { cartItemFacts, cartParcelFor, loadDeliveryConfig, productFacts } from './service'
 
 /** Admin calls wait longer than checkout: the merchant is watching the answer arrive. */
 const ADMIN_DEADLINE_MS = 5000
@@ -185,7 +185,13 @@ export async function tryDeliveryPin(
     cart: {
       valuePaise: input.valuePaise,
       weightGrams,
-      items: await productFacts(tx, goods?.productIds ?? input.productIds),
+      // Picked lines: per variant, as checkout reads them (a rule may hold some variants).
+      items: lines
+        ? await cartItemFacts(
+            tx,
+            lines.map((l) => l.variantId),
+          )
+        : await productFacts(tx, input.productIds),
     },
     zone,
     policy,

@@ -329,20 +329,26 @@ export async function cartParcelFor(
   return cartParcel(shipped, boxPresets)
 }
 
-/** What the route rules match on, for each product behind these variants. */
+/**
+ * What the route rules match on, for each of these variants (one fact per variant, carrying
+ * its product's facts), so a rule that picked only some of a product's variants can tell the
+ * cart's lines apart.
+ */
 export async function cartItemFacts(
   tx: StoreTx,
   variantIds: readonly string[],
 ): Promise<CartItemFacts[]> {
   if (variantIds.length === 0) return []
   const rows = await tx
-    .selectDistinct({ productId: variant.productId })
+    .select({ id: variant.id, productId: variant.productId })
     .from(variant)
-    .where(inArray(variant.id, [...variantIds]))
-  return productFacts(
-    tx,
-    rows.map((r) => r.productId),
-  )
+    .where(inArray(variant.id, [...new Set(variantIds)]))
+  const facts = await productFacts(tx, [...new Set(rows.map((r) => r.productId))])
+  const byProduct = new Map(facts.map((f) => [f.productId, f]))
+  return rows.flatMap((r) => {
+    const f = byProduct.get(r.productId)
+    return f ? [{ ...f, variantId: r.id }] : []
+  })
 }
 
 /** The same facts for an order's lines (booking applies the rules to orders on backup). */

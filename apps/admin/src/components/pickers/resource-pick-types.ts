@@ -10,7 +10,15 @@ export type PickItem = {
   thumb?: 'image' | 'initial' | 'none' | undefined
   /** Right-hand detail: price and stock, a product count. */
   meta?: string | undefined
+  /**
+   * A product's variants, on a dialog that picks variants (`variants` on the dialog): with more
+   * than one, the row expands so single variants can be ticked.
+   */
+  variants?: PickVariant[] | undefined
 }
+
+/** One variant under an expandable product row. */
+export type PickVariant = { id: string; title: string; meta?: string | undefined }
 
 export type PickPage = { items: PickItem[]; total: number }
 
@@ -23,5 +31,14 @@ export type PickTab = {
   load: (args: { page: number; search: string }) => Promise<PickPage>
 }
 
-/** What Done hands back: the tab the picks came from and the picked rows that were seen. */
-export type PickResult = { tab: string; ids: string[]; items: PickItem[] }
+/**
+ * What Done hands back: the tab the picks came from and the picked rows that were seen.
+ * `variants`: product id -> the variants ticked, for each product only partly ticked (a product
+ * in `ids` not listed there has every variant ticked).
+ */
+export type PickResult = {
+  tab: string
+  ids: string[]
+  items: PickItem[]
+  variants: Record<string, string[]>
+}

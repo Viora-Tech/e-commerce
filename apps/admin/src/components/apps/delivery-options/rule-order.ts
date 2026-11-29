@@ -5,12 +5,19 @@
  *        products; and pairs of rules with no courier in common, whose products ship as
  *        separate parcels when bought together (owner, 21 Nov 2026: a split, not a block).
  * WHY:   Owner, 20 Nov 2026: the list should read in the order checkout applies rules
- *        (`RULE_SPECIFICITY`), and a one-courier rule leaves PIN codes with no delivery.
+ *        (`RULE_SPECIFICITY`; picked variants above their product, 30 Nov 2026), and a one-courier rule leaves PIN codes with no delivery.
  * WHERE: rule-order-card.tsx on rules-page.tsx. Pure.
  */
-import { type RouteRule, RULE_SPECIFICITY } from '@commerce/core/delivery-options'
+import { type RouteRule, RULE_SPECIFICITY, ruleSpecificity } from '@commerce/core/delivery-options'
 
-const rank = (r: Pick<RouteRule, 'target'>) => RULE_SPECIFICITY[r.target.kind] ?? 0
+/** Picked variants rank above a whole product (`ruleSpecificity`, owner 30 Nov 2026). */
+const rank = (r: Pick<RouteRule, 'target'>) => ruleSpecificity(r)
+
+/** The kind a rule's name is shown with: `variants` for a rule with some variants picked. */
+export const orderKind = (
+  r: Pick<RouteRule, 'target'>,
+): RouteRule['target']['kind'] | 'variants' =>
+  rank(r) === RULE_SPECIFICITY.variants ? 'variants' : r.target.kind
 
 /** Most specific first; rules of the same kind keep their order. */
 export function sortBySpecificity<T extends Pick<RouteRule, 'target' | 'position'>>(

@@ -182,7 +182,8 @@ export type DeliveryOption = DeliveryOptionInput & { id: string; position: numbe
 
 /**
  * What a rule matches. `all`: every product (`values` is `[]`). When rules of different kinds
- * match one product, the most specific wins (`products` > `collections`/`tags`/`types` > `all`,
+ * match one product, the most specific wins (picked variants > `products` >
+ * `collections`/`tags`/`types` > `all`,
  * `RULE_SPECIFICITY` below); rules of the same kind intersect as before.
  */
 /**
@@ -217,13 +218,42 @@ export type RulePrice = z.infer<typeof RulePriceSchema>
 export const RULE_TARGET_KINDS = ['products', 'collections', 'tags', 'types', 'all'] as const
 export type RuleTargetKind = (typeof RULE_TARGET_KINDS)[number]
 
-/** Higher wins: a rule naming the product beats a group rule, which beats an every-product rule. */
-export const RULE_SPECIFICITY: Readonly<Record<RuleTargetKind, number>> = {
+/**
+ * Higher wins: a rule naming some of a product's variants beats a rule naming the product,
+ * which beats a group rule, which beats an every-product rule. `variants` is not a target kind
+ * of its own: it is a `products` rule whose `target.variants` lists variants for that product
+ * (`ruleSpecificity` below reads it per cart line).
+ */
+export const RULE_SPECIFICITY: Readonly<Record<RuleTargetKind | 'variants', number>> = {
+  variants: 4,
   products: 3,
   collections: 2,
   tags: 2,
   types: 2,
   all: 1,
+}
+
+export type RuleTarget = {
+  kind: RuleTargetKind
+  values: readonly string[]
+  variants?: Readonly<Record<string, readonly string[]>> | undefined
+}
+
+/** Whether a `products` rule picked only some variants of this product (or, no product: of any). */
+const picksVariants = (rule: { target: RuleTarget }, productId?: string): boolean => {
+  const v = rule.target.kind === 'products' ? rule.target.variants : undefined
+  if (!v) return false
+  return productId === undefined ? Object.keys(v).length > 0 : v[productId] !== undefined
+}
+
+/**
+ * How specific a rule is (`RULE_SPECIFICITY`), for one cart line's product when given: a
+ * `products` rule counts as `variants` for a product whose variants it picked. Without a
+ * product (sorting rules), any picked variant makes it a `variants` rule.
+ */
+export function ruleSpecificity(rule: { target: RuleTarget }, productId?: string): number {
+  if (picksVariants(rule, productId)) return RULE_SPECIFICITY.variants
+  return RULE_SPECIFICITY[rule.target.kind] ?? 0
 }
 
 export const RouteRuleInputSchema = z
@@ -233,6 +263,17 @@ export const RouteRuleInputSchema = z
       kind: z.enum(RULE_TARGET_KINDS),
       /** Product or collection ids, or tag / product type values; `[]` for `all`. */
       values: z.array(z.string().trim().min(1).max(120)).max(500),
+      /**
+       * `products` only (owner, 30 Nov 2026): product id -> the variant ids the rule holds for
+       * it. A product not listed here holds every variant (rules saved before have none). A
+       * cart line of an unpicked variant falls through to the next matching rule.
+       */
+      variants: z
+        .record(
+          z.string().trim().min(1).max(120),
+          z.array(z.string().trim().min(1).max(120)).min(1).max(500),
+        )
+        .optional(),
     }),
     /** `all`, or the ids of the options it applies to. */
     optionIds: z
