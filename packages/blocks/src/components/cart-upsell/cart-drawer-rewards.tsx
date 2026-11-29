@@ -59,13 +59,13 @@ export default function CartDrawerRewards({ rewards, pending, onAdd }: CartDrawe
   )
 
   return (
-    <div className="flex flex-col gap-2.5 px-5 pt-3 pb-2">
-      <p className="m-0 text-center text-[0.875rem] leading-snug text-(--cu-ink) [&_strong]:font-semibold">
+    <div className="flex flex-col gap-2 border-b border-(--cu-line) px-4 pt-3 pb-1">
+      <p className="m-0 text-center text-[0.8125rem] leading-snug text-(--cu-ink) [&_strong]:font-bold">
         {message}
       </p>
-      <div className="relative mx-1 pt-2 pb-7">
+      <div className="relative mx-2 pt-[0.5625rem] pb-6">
         <div
-          className="relative h-2 w-full overflow-hidden rounded-full bg-(--cu-line)"
+          className="relative h-1.5 w-full overflow-hidden rounded-full bg-(--cu-line)"
           role="progressbar"
           aria-label={copy.rewardsLabel}
           aria-valuemin={0}
@@ -83,7 +83,9 @@ export default function CartDrawerRewards({ rewards, pending, onAdd }: CartDrawe
             className={`absolute top-0 flex flex-col gap-1 ${
               t.positionPercent >= 100
                 ? '-translate-x-full items-end'
-                : '-translate-x-1/2 items-center'
+                : t.positionPercent < 12
+                  ? '-translate-x-3 items-start'
+                  : '-translate-x-1/2 items-center'
             }`}
             style={{ left: `${t.positionPercent}%` }}
           >
@@ -94,7 +96,7 @@ export default function CartDrawerRewards({ rewards, pending, onAdd }: CartDrawe
             >
               <Icon name={ICON[t.kind]} size={12} />
             </span>
-            <span className="max-w-24 truncate text-[0.6875rem] leading-none text-(--cu-ink)">
+            <span className="max-w-24 truncate text-[0.625rem] leading-none text-(--cu-ink)">
               {t.label}
             </span>
           </div>

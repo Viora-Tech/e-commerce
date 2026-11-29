@@ -36,9 +36,14 @@ export async function cartUpsellDrawerAction(): Promise<DrawerData | null> {
   // A signed-in shopper's own discounts (segments, one per customer) show in the drawer too.
   const me = await currentCustomer(storeId)
   return inStore(storeId, async (tx) => {
-    const data = await cartUpsellView({ storeId, tx }, drawer.config, cartId, {
-      email: me?.email,
-    })
+    // The preview link's draft draws its bar from its own tiers (display only).
+    const data = await cartUpsellView(
+      { storeId, tx },
+      drawer.config,
+      cartId,
+      { email: me?.email },
+      drawer.preview,
+    )
     if (!drawer.config.upsells.showRating || data.upsells.length === 0) return data
     // Stars on the upsell cards: the Reviews app's published reviews, when it is installed.
     if (!(await reviewsState(tx, storeId)).installed) return data

@@ -32,7 +32,7 @@ export default function CartDrawerAddons({
 
   // Render logic
   return (
-    <fieldset className="m-0 flex flex-col gap-2 border-0 border-t border-(--cu-line) px-5 py-4">
+    <fieldset className="m-0 flex flex-col gap-2 border-0 border-t border-(--cu-line) px-4 py-3">
       <legend className="sr-only">{copy.addonsTitle}</legend>
       {addons.map((a) => {
         const on = a.lineId !== null

@@ -51,11 +51,11 @@ export default function CartDrawerLine({
 
   return (
     <li
-      className={`flex gap-4 border-b border-(--cu-line) last:border-b-0 ${compact ? 'py-3' : 'py-5'}`}
+      className={`flex gap-3 border-b border-(--cu-line) last:border-b-0 ${compact ? 'py-2.5' : 'py-3.5'}`}
     >
       <a
         href={href}
-        className={`block shrink-0 overflow-hidden rounded-[calc(var(--cu-radius)*0.75)] ${compact ? 'size-14' : 'size-20'}`}
+        className={`block shrink-0 overflow-hidden rounded-[calc(var(--cu-radius)*0.75)] ${compact ? 'size-12' : 'size-16'}`}
       >
         {line.imageUrl ? (
           <img src={line.imageUrl} alt="" loading="lazy" className="size-full object-contain" />
@@ -63,11 +63,11 @@ export default function CartDrawerLine({
           <span className="block size-full bg-(--cu-surface)" />
         )}
       </a>
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <div className="flex items-start justify-between gap-2">
           <a
             href={href}
-            className="line-clamp-2 text-[0.875rem]! font-semibold! leading-snug! text-(--cu-ink)! no-underline!"
+            className="line-clamp-2 text-[0.8125rem]! font-semibold! leading-snug! text-(--cu-ink)! no-underline!"
           >
             {line.title}
           </a>

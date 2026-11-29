@@ -165,3 +165,20 @@ storefront, admin; admin i18n test; storefront routing test.
 - Comparison notes and screenshots: scratchpad `december/capture/ours-vs-upcart.md`. Still
   different: the preview link hides reward tiers until Publish writes their discounts; our footer
   shows more rows by default; no per-line discount chip.
+
+### Closer to Upcart's drawer (29 Nov, later)
+
+- **Rewards bar on the preview link before Publish.** `cartUpsellView(..., draft)` draws the
+  draft's bar from its own tiers (`configTierRules`), reached counting as applied; display only,
+  so prices and checkout stay as they are until Publish writes the discounts. Bar 0.375 rem, round
+  milestone icons on it, 0.625 rem labels under them (a milestone near the start keeps its label
+  inside the bar).
+- **Footer trimmed:** code field + Apply on one row, then "Discounts [chip] - ₹X" rows (now part
+  of Checkout) and "Checkout • ₹total". You save, Totals (subtotal + note) and Trust line are
+  optional sections, off in a new drawer; Totals is no longer always on. The Loyalty app's points
+  box is kept out of the drawer (`data-kl-skip` on `.cu-drawer`); it still shows on the cart page.
+- **Upsells compact:** small "You may also like" heading with small arrows on its right, one slim
+  card per row (3.5 rem picture, title, prices, option select, small Add on the right).
+- **Tighter rhythm:** 1 rem side padding, header "Cart • n" small bold, 4 rem line pictures,
+  default width 24 rem, timer as a tinted "Your items are reserved for {time}" line under the
+  header, empty cart message centred.

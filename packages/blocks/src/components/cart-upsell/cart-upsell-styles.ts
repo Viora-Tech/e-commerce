@@ -49,11 +49,11 @@ export function drawerStyleVars(look: DrawerLook, theme?: DrawerTheme | null): C
 
 /** Checkout and Add: the merchant's accent with its text colour. */
 export const PRIMARY_BUTTON =
-  'inline-flex w-full min-h-12 cursor-pointer items-center justify-center gap-2 rounded-(--cu-btn-radius)! border-0! bg-(--cu-accent)! px-5! text-[0.9375rem]! font-semibold! normal-case! tracking-normal! text-(--cu-accent-ink)! no-underline! shadow-none! transition-[opacity] duration-150 hover:opacity-90 disabled:cursor-default disabled:opacity-60'
+  'inline-flex w-full min-h-11 cursor-pointer items-center justify-center gap-2 rounded-(--cu-btn-radius)! border-0! bg-(--cu-accent)! px-5! text-[0.9375rem]! font-semibold! normal-case! tracking-normal! text-(--cu-accent-ink)! no-underline! shadow-none! transition-[opacity] duration-150 hover:opacity-90 disabled:cursor-default disabled:opacity-60'
 
 /** The small Add button on an upsell card. */
 export const SMALL_BUTTON =
-  'inline-flex h-9 shrink-0 cursor-pointer items-center justify-center rounded-(--cu-btn-radius)! border-0! bg-(--cu-accent)! px-3.5! text-[0.8125rem]! font-semibold! normal-case! tracking-normal! text-(--cu-accent-ink)! shadow-none! transition-[opacity] duration-150 hover:opacity-90 disabled:opacity-60'
+  'inline-flex h-8 shrink-0 cursor-pointer items-center justify-center rounded-(--cu-btn-radius)! border-0! bg-(--cu-accent)! px-3.5! text-[0.8125rem]! font-semibold! normal-case! tracking-normal! text-(--cu-accent-ink)! shadow-none! transition-[opacity] duration-150 hover:opacity-90 disabled:opacity-60'
 
 /** A text button (the code link, remove). */
 export const TEXT_BUTTON =

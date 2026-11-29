@@ -50,7 +50,7 @@ export default function CartDrawerCode({
 
   // Render logic
   return (
-    <div className="flex flex-col gap-2 px-5 pt-4">
+    <div className="flex flex-col gap-2">
       {code ? (
         <div className="flex flex-wrap items-center gap-2">
           <span className={CHIP}>

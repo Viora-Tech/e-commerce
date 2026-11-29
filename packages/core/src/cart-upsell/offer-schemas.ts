@@ -19,7 +19,7 @@ export const MAX_POST_PURCHASE_PRODUCTS = 3
 export const TimerSchema = z.object({
   minutes: z.number().int().min(1).max(60).default(15),
   /** `{time}` is the time left (`9:41`). */
-  text: text(120).default('Complete your order in {time}'),
+  text: text(120).default('Your items are reserved for {time}'),
   end: z.enum(['hide', 'text']).default('hide'),
   endText: text(120).default('Your cart is still here when you are ready'),
 })

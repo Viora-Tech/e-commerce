@@ -137,7 +137,7 @@ describe('Version B and the preview link', () => {
     await as(one.storeId, (ctx) => saveCartDrawerDraft(ctx, defaultCartDrawerConfig()))
     const { token } = await as(one.storeId, (ctx) => cartPreviewToken(ctx, 'a', SECRET))
     const mine = await withStore(app, one.storeId, (tx) => cartPreviewDraft(tx, token, SECRET))
-    expect(mine?.config.settings.title).toBe('Your cart')
+    expect(mine?.config.settings.title).toBe('Cart')
     expect(
       await withStore(app, two.storeId, (tx) => cartPreviewDraft(tx, token, SECRET)),
     ).toBeNull()

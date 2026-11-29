@@ -79,9 +79,11 @@ export default function CartDrawerView({
       className="cu-drawer flex h-full w-full flex-col bg-(--cu-bg) text-(--cu-ink) antialiased"
       style={drawerStyleVars(look, theme)}
       aria-busy={pending || undefined}
+      // The Loyalty app's points box stays on the cart page, not in this slim footer.
+      data-kl-skip=""
     >
-      <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-3">
-        <h2 className="m-0 text-[0.9375rem]! font-semibold! normal-case! tracking-normal! text-(--cu-ink)!">
+      <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+        <h2 className="m-0 text-[0.875rem]! font-bold! normal-case! tracking-normal! text-(--cu-ink)!">
           {look.settings.title}
           {look.settings.showCount && data ? ` • ${data.itemCount}` : null}
         </h2>
@@ -101,7 +103,7 @@ export default function CartDrawerView({
           k === 'announcement' && look.announcement.text ? (
             <p
               key={k}
-              className="m-0 bg-(--cu-surface) px-5 py-2 text-center text-[0.8125rem] text-(--cu-ink)"
+              className="m-0 bg-(--cu-surface) px-4 py-2 text-center text-[0.8125rem] text-(--cu-ink)"
             >
               {look.announcement.text}
             </p>
@@ -117,14 +119,14 @@ export default function CartDrawerView({
           ) : null,
         )}
 
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
         {failed ? (
-          <p className={`${MUTED_TEXT} m-0 px-5 py-10 text-center`}>{copy.failed}</p>
+          <p className={`${MUTED_TEXT} m-0 px-4 py-10 text-center`}>{copy.failed}</p>
         ) : data === null ? (
-          <p className={`${MUTED_TEXT} m-0 px-5 py-10 text-center`}>{copy.loading}</p>
+          <p className={`${MUTED_TEXT} m-0 px-4 py-10 text-center`}>{copy.loading}</p>
         ) : empty ? (
-          <div className="flex flex-col items-center gap-4 px-5 py-14 text-center">
-            <p className="m-0 text-[1.125rem] font-medium text-(--cu-ink)">
+          <div className="flex flex-1 flex-col items-center justify-center gap-4 px-5 py-10 text-center">
+            <p className="m-0 text-[1rem] font-medium text-(--cu-ink)">
               {look.settings.emptyTitle}
             </p>
             <a className={`${PRIMARY_BUTTON} max-w-56`} href={`${prefix}${look.settings.emptyUrl}`}>
@@ -137,7 +139,7 @@ export default function CartDrawerView({
               .filter((k) => BODY.has(k))
               .map((k) =>
                 k === 'lineItems' ? (
-                  <ul key={k} className="m-0 list-none px-5 py-0">
+                  <ul key={k} className="m-0 list-none px-4 py-0">
                     {data.lines.map((l) => (
                       <CartDrawerLine
                         key={l.id}
@@ -186,7 +188,7 @@ export default function CartDrawerView({
       </div>
 
       {data && !empty ? (
-        <div className="border-t border-(--cu-line) pb-4">
+        <div className="flex flex-col gap-2.5 border-t border-(--cu-line) px-4 py-3">
           {ordered.map((k) =>
             k === 'discountCode' ? (
               <CartDrawerCode

@@ -80,6 +80,8 @@ type BuildInput = {
   addons?: DrawerAddon[] | undefined
   collections?: ReadonlyMap<string, string[]> | undefined
   now?: Date | undefined
+  /** The preview link's draft: its tiers have no discounts yet, so reached counts as applied. */
+  draft?: boolean | undefined
 }
 
 /** What the drawer draws for this cart. Every amount comes from the lines and the outcome. */
@@ -99,7 +101,8 @@ export function buildDrawerData(input: BuildInput): DrawerData {
   )
   let rewards: DrawerRewards | null = null
   if (sectionOn(config, 'rewards') && config.rewards.tiers.length > 0) {
-    const p = rewardProgress(dl, config.rewards, input.tierRules, appliedIds, input.now)
+    const applied = input.draft ? null : appliedIds
+    const p = rewardProgress(dl, config.rewards, input.tierRules, applied, input.now)
     rewards = {
       goal: p.goal,
       fillPercent: p.fillPercent,
@@ -174,8 +177,11 @@ export function drawerAddons(
   })
 }
 
-/** The tier rules a config stands for before (or without) stored rows. */
-function configTierRules(config: CartDrawerConfig): Map<string, DiscountRule> {
+/**
+ * The tier rules a config stands for before (or without) stored rows: the editor preview and
+ * the draft preview link draw the bar from these (display only; Publish writes the discounts).
+ */
+export function configTierRules(config: CartDrawerConfig): Map<string, DiscountRule> {
   const r = config.rewards
   return new Map(r.tiers.map((t) => [t.id, tierRule(t, r.goal, tierGoalBelow(r, t))]))
 }

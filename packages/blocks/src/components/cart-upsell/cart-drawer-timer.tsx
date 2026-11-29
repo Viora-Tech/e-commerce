@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react'
 import { cartUpsellDrawerContent as copy } from '../../data/cart-upsell-drawer'
-import Icon from '../icon'
 import type { DrawerLook } from './cart-upsell-types'
 
 type CartDrawerTimerProps = {
@@ -38,7 +37,7 @@ function clock(ms: number): string {
 }
 
 /**
- * The urgency timer: one countdown per browser session, started the first time the drawer
+ * The urgency timer (Upcart's reserved line under the header, on the light tint): one countdown per browser session, started the first time the drawer
  * opens and never reset by a reload. At zero it hides, or shows the merchant's end text. It
  * holds no stock and no price; the words are the merchant's own.
  */
@@ -61,11 +60,10 @@ export default function CartDrawerTimer({ timer, preview }: CartDrawerTimerProps
 
   return (
     <p
-      className="m-0 flex items-center justify-center gap-1.5 border-b border-(--cu-line) px-5 py-2 text-center text-[0.8125rem] font-medium text-(--cu-ink)"
+      className="m-0 bg-(--cu-surface) px-4 py-2 text-center text-[0.8125rem] text-(--cu-ink)"
       role="timer"
       aria-live="off"
     >
-      <Icon name="clock" size={14} />
       <span className="tabular-nums">
         {over ? timer.endText || copy.timeUp : timer.text.replaceAll('{time}', clock(left))}
       </span>

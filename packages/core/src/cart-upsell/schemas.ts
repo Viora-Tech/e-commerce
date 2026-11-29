@@ -4,7 +4,7 @@ import { AddonsSchema, PostPurchaseSchema, ProductOffersSchema, TimerSchema } fr
 
 export const CART_UPSELL_APP_ID = 'cart-upsell'
 
-/** Every section, in its default order. `subtotal` and `checkout` are always on. */
+/** Every section, in its default order. `checkout` is always on. */
 const CART_SECTION_KEYS = [
   'settings',
   'announcement',
@@ -43,12 +43,7 @@ export const SECTION_GROUP: Record<CartSectionKey, CartSectionGroup> = {
 }
 
 /** Sections that cannot be switched off (the drawer needs them). */
-export const ALWAYS_ON: ReadonlySet<CartSectionKey> = new Set([
-  'settings',
-  'lineItems',
-  'subtotal',
-  'checkout',
-])
+export const ALWAYS_ON: ReadonlySet<CartSectionKey> = new Set(['settings', 'lineItems', 'checkout'])
 
 export const MAX_REWARD_TIERS = 4
 const MAX_UPSELL_PRODUCTS = 12
@@ -70,10 +65,10 @@ const SettingsSchema = z.object({
   openOnAdd: z.boolean().default(true),
   style: z.enum(['attached', 'floating']).default('attached'),
   /** Drawer width on desktop, in rem; phones always use the full width. */
-  widthRem: z.number().min(20).max(36).default(26),
+  widthRem: z.number().min(20).max(36).default(24),
   /** Corner radius of a floating drawer and of buttons and cards, in rem. */
   radiusRem: z.number().min(0).max(1.5).default(0.75),
-  title: text(60).default('Your cart'),
+  title: text(60).default('Cart'),
   showCount: z.boolean().default(true),
   emptyTitle: text(80).default('Your cart is empty'),
   emptyButton: text(40).default('Start shopping'),
@@ -168,7 +163,7 @@ const UpsellsSchema = z.object({
   placement: z.enum(['inside', 'side']).default('inside'),
   /** Star rating on each card (the Reviews app's, when it is installed). */
   showRating: z.boolean().default(true),
-  title: text(60).default('Goes well with'),
+  title: text(60).default('You may also like'),
   buttonText: text(24).default('Add'),
   hideInCart: z.boolean().default(true),
   /** Shown on the empty cart too, as "Popular picks". */
@@ -219,16 +214,16 @@ export type CartDrawerConfig = z.infer<typeof CartDrawerConfigSchema>
 export type CartDrawerDesign = CartDrawerConfig['design']
 export type CartDrawerSection = CartDrawerConfig['sections'][number]
 
-/** Sections switched on in a new drawer. */
+/**
+ * Sections switched on in a new drawer: Upcart's footer is the code field and Checkout only, so
+ * You save, Totals and the trust line start off (each one switch away in the editor).
+ */
 const DEFAULT_ON: ReadonlySet<CartSectionKey> = new Set([
   'settings',
   'rewards',
   'lineItems',
   'upsells',
   'discountCode',
-  'savings',
-  'subtotal',
-  'trust',
   'checkout',
 ])
 

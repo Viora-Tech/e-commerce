@@ -84,7 +84,7 @@ export default function PanelFooter({ section, config, onChange }: PanelFooterPr
           ))}
         </fieldset>
       ) : null}
-      {section === 'subtotal' || section === 'checkout' ? (
+      {section === 'checkout' ? (
         <p className="text-caption text-muted-foreground">{copy.alwaysOn}</p>
       ) : null}
     </div>

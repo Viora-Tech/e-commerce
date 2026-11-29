@@ -16,21 +16,21 @@ type CartDrawerUpsellsProps = {
   onAdd: (variantId: string, source: 'upsell') => void
   /** Beside the drawer: a column of cards with no carousel. */
   side?: boolean | undefined
-  /** `compact`: one-line rows; `large`: bigger cards (Upsell-first); else Upcart's cards. */
+  /** `compact`: smaller pictures, no option select; `large`: bigger pictures (Upsell first). */
   size?: 'compact' | 'large' | undefined
 }
 
-/** The carousel's side arrows. */
+/** The carousel's small arrows, beside the heading. */
 const ARROW =
-  'inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full! border-0! bg-transparent! p-0! text-(--cu-muted)! shadow-none! hover:text-(--cu-ink)!'
+  'inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full! border! border-solid! border-(--cu-line)! bg-(--cu-bg)! p-0! text-(--cu-ink)! shadow-none! hover:border-(--cu-muted)!'
 
 /** The first variant a shopper can buy, else the first. */
 const firstAvailable = (u: DrawerUpsell) => u.variants.find((v) => v.available) ?? u.variants[0]
 
 /**
- * "Goes well with" (Upcart's "You'll love these"): a centred heading, then filled cards one at a
- * time with arrows at the sides, or a list. Each card has the picture, title, rating, prices, the
- * option select (when there are several) and a full-width Add; Compact draws one-line rows.
+ * "You may also like": a small heading (with small arrows on its right in the carousel), then
+ * slim cards, one per row: a small picture, the title, rating and prices (the option select under
+ * them when there are several), and a small Add on the right. Upsell-first draws bigger pictures.
  */
 export default function CartDrawerUpsells({
   upsells,
@@ -60,85 +60,79 @@ export default function CartDrawerUpsells({
   // Render logic
   const carousel = !side && look.layout === 'carousel' && upsells.length > 1
   const shown = carousel ? [upsells[index % upsells.length] as DrawerUpsell] : upsells
-  const row = size === 'compact'
-  const image = row ? 'size-12' : size === 'large' ? 'size-24' : 'size-18'
+  const image = size === 'compact' ? 'size-12' : size === 'large' ? 'size-20' : 'size-14'
 
   return (
-    <div className={`flex flex-col gap-3 px-5 ${side ? 'py-4' : 'py-5'}`}>
-      <h3
-        className={`m-0 font-semibold! normal-case! tracking-normal! text-(--cu-ink)! ${
-          row ? 'text-[0.875rem]!' : 'text-center text-[1.125rem]!'
-        }`}
-      >
-        {title}
-      </h3>
-      <div className="flex items-center gap-1">
+    <div className={`flex flex-col gap-2 px-4 ${side ? 'py-4' : 'pt-3 pb-4'}`}>
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="m-0 text-[0.875rem]! font-semibold! normal-case! tracking-normal! text-(--cu-ink)!">
+          {title}
+        </h3>
         {carousel ? (
-          <button
-            type="button"
-            className={`${ARROW} -ml-3`}
-            aria-label={copy.previous}
-            onClick={handlePrev}
-          >
-            <span className="rotate-90">
-              <Icon name="chevron-down" size={14} />
-            </span>
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button type="button" className={ARROW} aria-label={copy.previous} onClick={handlePrev}>
+              <span className="rotate-90">
+                <Icon name="chevron-down" size={12} />
+              </span>
+            </button>
+            <button type="button" className={ARROW} aria-label={copy.next} onClick={handleNext}>
+              <span className="-rotate-90">
+                <Icon name="chevron-down" size={12} />
+              </span>
+            </button>
+          </div>
         ) : null}
-        <ul className="m-0 flex min-w-0 flex-1 list-none flex-col gap-2.5 p-0">
-          {shown.map((u) => {
-            const v = variantOf(u)
-            return (
-              <li
-                key={u.productId}
-                className={`flex gap-3 rounded-(--cu-radius) bg-(--cu-surface) ${
-                  row ? 'items-center p-2' : 'items-start p-3'
-                }`}
+      </div>
+      <ul className="m-0 flex list-none flex-col gap-2 p-0">
+        {shown.map((u) => {
+          const v = variantOf(u)
+          return (
+            <li
+              key={u.productId}
+              className="flex items-center gap-3 rounded-(--cu-radius) bg-(--cu-surface) p-2"
+            >
+              <a
+                href={`/products/${u.handle}`}
+                className={`block shrink-0 overflow-hidden rounded-[calc(var(--cu-radius)*0.75)] bg-(--cu-bg) ${image}`}
               >
+                {u.imageUrl ? (
+                  <img
+                    src={u.imageUrl}
+                    alt=""
+                    loading="lazy"
+                    className="size-full object-contain"
+                  />
+                ) : null}
+              </a>
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <a
                   href={`/products/${u.handle}`}
-                  className={`block shrink-0 overflow-hidden rounded-[calc(var(--cu-radius)*0.75)] bg-(--cu-bg) ${image}`}
+                  className="truncate text-[0.8125rem]! font-semibold! leading-snug! text-(--cu-ink)! no-underline!"
                 >
-                  {u.imageUrl ? (
-                    <img
-                      src={u.imageUrl}
-                      alt=""
-                      loading="lazy"
-                      className="size-full object-contain"
-                    />
-                  ) : null}
+                  {u.title}
                 </a>
-                <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  <a
-                    href={`/products/${u.handle}`}
-                    className="truncate text-[0.8125rem]! font-semibold! text-(--cu-ink)! no-underline!"
-                  >
-                    {u.title}
-                  </a>
-                  {look.showRating && u.rating && u.rating.count > 0 ? (
-                    <span className={`${MUTED_TEXT} flex items-center gap-1 text-[0.75rem]!`}>
-                      <span className="text-(--cu-ink)" aria-hidden="true">
-                        <Icon name="star" size={12} />
-                      </span>
-                      <span className="tabular-nums" aria-hidden="true">
-                        {u.rating.value.toFixed(1)} ({u.rating.count})
-                      </span>
-                      <span className="sr-only">{copy.rating(u.rating.value, u.rating.count)}</span>
+                {look.showRating && u.rating && u.rating.count > 0 ? (
+                  <span className={`${MUTED_TEXT} flex items-center gap-1 text-[0.75rem]!`}>
+                    <span className="text-(--cu-ink)" aria-hidden="true">
+                      <Icon name="star" size={12} />
                     </span>
+                    <span className="tabular-nums" aria-hidden="true">
+                      {u.rating.value.toFixed(1)} ({u.rating.count})
+                    </span>
+                    <span className="sr-only">{copy.rating(u.rating.value, u.rating.count)}</span>
+                  </span>
+                ) : null}
+                <div className="flex items-baseline gap-1.5 text-[0.8125rem] tabular-nums">
+                  {u.compareAtPaise && v && u.compareAtPaise > v.pricePaise ? (
+                    <s className="text-(--cu-muted)">{formatPaise(u.compareAtPaise)}</s>
                   ) : null}
-                  <div className="flex items-baseline gap-1.5 text-[0.8125rem] tabular-nums">
-                    {u.compareAtPaise && v && u.compareAtPaise > v.pricePaise ? (
-                      <s className="text-(--cu-muted)">{formatPaise(u.compareAtPaise)}</s>
-                    ) : null}
-                    {v ? (
-                      <span className="font-medium text-(--cu-ink)">
-                        {formatPaise(v.pricePaise)}
-                      </span>
-                    ) : null}
-                  </div>
-                  {!row && u.variants.length > 1 ? (
+                  {v ? (
+                    <span className="font-medium text-(--cu-ink)">{formatPaise(v.pricePaise)}</span>
+                  ) : null}
+                </div>
+                {size !== 'compact' && u.variants.length > 1 ? (
+                  <span className="mt-1">
                     <CartDrawerSelect
-                      block
                       label={copy.variant(u.title)}
                       value={v?.id}
                       onChange={(id) => setPicked((p) => ({ ...p, [u.productId]: id }))}
@@ -148,45 +142,21 @@ export default function CartDrawerUpsells({
                         disabled: !o.available,
                       }))}
                     />
-                  ) : null}
-                  {row ? null : (
-                    <button
-                      type="button"
-                      className={`${SMALL_BUTTON} mt-1 w-full`}
-                      disabled={pending || !v?.available}
-                      onClick={() => v && onAdd(v.id, 'upsell')}
-                    >
-                      {look.buttonText}
-                    </button>
-                  )}
-                </div>
-                {row ? (
-                  <button
-                    type="button"
-                    className={SMALL_BUTTON}
-                    disabled={pending || !v?.available}
-                    onClick={() => v && onAdd(v.id, 'upsell')}
-                  >
-                    {look.buttonText}
-                  </button>
+                  </span>
                 ) : null}
-              </li>
-            )
-          })}
-        </ul>
-        {carousel ? (
-          <button
-            type="button"
-            className={`${ARROW} -mr-3`}
-            aria-label={copy.next}
-            onClick={handleNext}
-          >
-            <span className="-rotate-90">
-              <Icon name="chevron-down" size={14} />
-            </span>
-          </button>
-        ) : null}
-      </div>
+              </div>
+              <button
+                type="button"
+                className={SMALL_BUTTON}
+                disabled={pending || !v?.available}
+                onClick={() => v && onAdd(v.id, 'upsell')}
+              >
+                {look.buttonText}
+              </button>
+            </li>
+          )
+        })}
+      </ul>
     </div>
   )
 }

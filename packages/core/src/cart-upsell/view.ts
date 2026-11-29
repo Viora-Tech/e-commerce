@@ -21,6 +21,7 @@ import { pickedRecommendationIdsFor } from '../discovery/recommendations'
 import {
   buildDrawerData,
   chooseUpsells,
+  configTierRules,
   discountLines,
   drawerAddons,
   upsellTriggered,
@@ -159,12 +160,17 @@ async function tierRules(
   return out
 }
 
-/** The drawer for this cart (an empty drawer without one). */
+/**
+ * The drawer for this cart (an empty drawer without one). `draft`: the preview link's draft,
+ * whose bar is drawn from its own tiers (display only; its discounts exist only after Publish,
+ * so the prices and checkout are unchanged).
+ */
 export async function cartUpsellView(
   ctx: StoreContext,
   config: CartDrawerConfig,
   cartId: string | null,
   shopper: DiscountShopper = {},
+  draft = false,
 ): Promise<DrawerData> {
   const cart = cartId ? await getCart(ctx, cartId) : null
   const open = cart?.status === 'open' ? cart : null
@@ -184,7 +190,7 @@ export async function cartUpsellView(
     open
       ? resolveCartDiscount(ctx, open.id, open.discountCode, shopper)
       : Promise.resolve({ outcome: null, codeRejected: null }),
-    tierRules(ctx, config),
+    draft ? configTierRules(config) : tierRules(ctx, config),
   ])
   const cardOf = new Map(cards.map((c) => [c.productId, c]))
   const lines: DrawerLine[] = (open?.lines ?? []).map((l) => {
@@ -251,6 +257,7 @@ export async function cartUpsellView(
     addons: drawerAddons(config, addonCards, lines),
     collections,
     now: shopper.now,
+    draft,
   })
 }
 
