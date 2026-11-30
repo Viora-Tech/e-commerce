@@ -6,7 +6,7 @@ import { loadMarketsHome } from './load'
 export const metadata: Metadata = { title: 'Markets' }
 
 export default async function Page() {
-  const { markets, domains, catalogs, defaults, suggestMarket } = await loadMarketsHome(
+  const { markets, domains, catalogs, defaults, suggestMarket, unshipped } = await loadMarketsHome(
     await serverContext(),
   )
   return (
@@ -16,6 +16,7 @@ export default async function Page() {
       catalogs={catalogs}
       defaults={defaults}
       suggestMarket={suggestMarket}
+      unshipped={unshipped}
     />
   )
 }

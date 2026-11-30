@@ -35,6 +35,8 @@ type MarketsListProps = {
   defaults: StoreDefaults
   /** Settings for every market: whether the online store suggests the visitor's market. */
   suggestMarket: boolean
+  /** Countries without shipping (no zone with a rate), by market id; missing counts as none. */
+  unshipped?: Record<string, number> | undefined
 }
 
 type View = 'list' | 'graph'
@@ -49,6 +51,7 @@ export default function MarketsList({
   catalogs,
   defaults,
   suggestMarket,
+  unshipped = {},
 }: MarketsListProps) {
   // Hooks
   const copy = useCopy(marketsContent)
@@ -182,6 +185,7 @@ export default function MarketsList({
               market={m}
               primaryHost={primaryHost}
               customizations={customizations.get(m.id) ?? ''}
+              unshipped={unshipped[m.id] ?? 0}
               canManage={canManage}
               switching={switching === m.id}
               href={routes.markets.detail(m.id)}

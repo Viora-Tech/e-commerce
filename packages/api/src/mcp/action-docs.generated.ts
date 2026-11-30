@@ -564,6 +564,8 @@ export const ACTION_DOCS: Record<string, string> = {
     'Delete a market; one with orders is turned off instead, so its orders keep it.',
   'markets.get': 'One market with its countries.',
   'markets.list': 'Every market with its countries, the primary market (India) first.',
+  'markets.listShipping':
+    "Which of each market's countries a shipping zone with a rate covers, and the connected courier app that ships abroad: the Market page's Shipping card and the list's warning.",
   'markets.saveSettings': 'Save the settings for every market.',
   'markets.setEnabled': 'Turn a market on or off for shoppers; the primary market is always on.',
   'markets.settings':

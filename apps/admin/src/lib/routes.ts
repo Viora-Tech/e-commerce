@@ -320,6 +320,9 @@ export const routes = {
       profileId
         ? `/settings/shipping/zones/new?profile=${id(profileId)}`
         : '/settings/shipping/zones/new',
+    /** A new zone in the General profile, its name and countries filled in (a market's). */
+    newShippingZoneFor: (name: string, countries: readonly string[]) =>
+      `/settings/shipping/zones/new?${new URLSearchParams({ name, countries: countries.join(',') })}`,
     newShippingProfile: () => '/settings/shipping/profiles/new',
     shippingProfile: (profileId: string) => `/settings/shipping/profiles/${id(profileId)}`,
     shippingZone: (zoneId: string) => `/settings/shipping/zones/${id(zoneId)}`,

@@ -1,6 +1,6 @@
 'use client'
 
-import type { CatalogSummary, DomainView, MarketView } from '@commerce/core'
+import type { CatalogSummary, DomainView, MarketShippingCoverage, MarketView } from '@commerce/core'
 import { permissions } from '@commerce/core/permissions'
 import {
   ArrowRight,
@@ -42,6 +42,7 @@ import { INTL_LOCALE } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
 import MarketDialog, { type MarketPart } from './market-dialog'
 import { adjustmentText } from './market-overrides'
+import MarketShippingCard from './market-shipping-card'
 
 type MarketPageProps = {
   market: MarketView
@@ -50,6 +51,8 @@ type MarketPageProps = {
   domains: DomainView[]
   /** The catalog this market sells from (Markets › Catalogs); null sells every product. */
   catalog: CatalogSummary | null
+  /** Which of its countries checkout can charge shipping to; null when it could not be read. */
+  coverage: MarketShippingCoverage | null
 }
 
 /** One setting: its value here, whether the market changes it, and what opens it. */
@@ -79,7 +82,13 @@ type SettingRowProps = {
  * takes from the store (Inherited, store → value, with a plus to customize). Each row opens its
  * part of the market dialog, or the admin page that owns it.
  */
-export default function MarketPage({ market, markets, domains, catalog }: MarketPageProps) {
+export default function MarketPage({
+  market,
+  markets,
+  domains,
+  catalog,
+  coverage,
+}: MarketPageProps) {
   // Hooks
   const copy = useCopy(marketsContent)
   const locale = useLocale()
@@ -317,6 +326,8 @@ export default function MarketPage({ market, markets, domains, catalog }: Market
           </div>
         </div>
       </DataCard>
+
+      <MarketShippingCard name={market.name} coverage={coverage} />
 
       <DataCard title={h.customized} flush={customized.length > 0}>
         {customized.length === 0 ? (

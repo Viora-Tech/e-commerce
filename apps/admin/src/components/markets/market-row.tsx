@@ -18,6 +18,8 @@ type MarketRowProps = {
   primaryHost: string
   /** What this market changes from the store, e.g. "AED · +10% · waimers.in/ae"; '' for none. */
   customizations: string
+  /** How many of its countries no shipping zone with a rate covers: a warning chip when any. */
+  unshipped: number
   /** The market's own page. */
   href: string
   canManage: boolean
@@ -35,6 +37,7 @@ export default function MarketRow({
   market: m,
   primaryHost,
   customizations,
+  unshipped,
   href,
   canManage,
   switching,
@@ -72,6 +75,9 @@ export default function MarketRow({
               {m.name}
             </Link>
             {m.isPrimary ? <StatusChip>{copy.primary}</StatusChip> : null}
+            {unshipped > 0 ? (
+              <StatusChip tone="attention">{copy.shipping.chip(unshipped)}</StatusChip>
+            ) : null}
           </span>
           <span className="truncate pl-6 text-caption text-muted-foreground">{reach}</span>
         </div>

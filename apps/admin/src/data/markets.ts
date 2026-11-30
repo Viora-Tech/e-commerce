@@ -303,4 +303,20 @@ export const marketsContent = {
       ddpHelp: 'Shoppers pay duties with their order, so nothing is due at the door.',
     },
   },
+  /** Whether checkout can charge shipping to a market's countries (owner, 1 Dec 2026). */
+  shipping: {
+    title: 'Shipping',
+    countries: (n: number) => (n === 1 ? '1 country' : `${n} countries`),
+    covered: (countries: string, by: string) => `Ships to ${countries} with ${by}`,
+    uncovered: (countries: string) =>
+      `${countries} have no shipping: shoppers there can't check out`,
+    uncoveredOne: 'This country has no shipping: shoppers there can’t check out',
+    courierReady: (courier: string) =>
+      `${courier} is connected. Add a shipping rate for these countries so checkout can charge for delivery.`,
+    noCourier:
+      'Connect a courier app that ships abroad, like ShipGlobal, then add a shipping rate for these countries.',
+    connect: 'Connect a courier',
+    addRate: 'Add shipping rate',
+    chip: (n: number) => (n === 1 ? '1 country without shipping' : `${n} without shipping`),
+  },
 }

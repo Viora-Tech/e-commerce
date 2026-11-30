@@ -3,7 +3,9 @@ import {
   deleteMarket,
   getMarket,
   getMarketSettings,
+  internationalCouriers,
   listMarkets,
+  loadMarketShippingCoverage,
   MarketCreateSchema,
   MarketEnabledSchema,
   MarketError,
@@ -18,6 +20,8 @@ import {
 import type { StoreTx } from '@commerce/db'
 import { ORPCError } from '@orpc/server'
 import { can } from '../procedures'
+import { storeRegistries } from '../services/apps.service'
+import { loadShippingSettings } from '../services/shipping.service'
 
 type Ctx = { scope: { storeId: string }; tx: StoreTx }
 const ctxOf = (context: Ctx) => ({ storeId: context.scope.storeId, tx: context.tx })
@@ -47,6 +51,19 @@ const manage = () => can(permissions.SETTINGS_MANAGE)
 export const marketsRouter = {
   /** Every market with its countries, the primary market (India) first. */
   list: read().handler(({ context }) => listMarkets(ctxOf(context))),
+
+  /**
+   * Which of each market's countries a shipping zone with a rate covers, and the connected
+   * courier app that ships abroad: the Market page's Shipping card and the list's warning.
+   */
+  listShipping: read().handler(async ({ context }) => {
+    const { tx, scope } = context
+    const [{ shipping }, settings] = await Promise.all([
+      storeRegistries(tx, scope.storeId),
+      loadShippingSettings(tx, scope.storeId),
+    ])
+    return loadMarketShippingCoverage(tx, internationalCouriers(shipping, settings.enabled))
+  }),
 
   /** One market with its countries. */
   get: read()
