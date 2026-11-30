@@ -2,7 +2,7 @@
 
 import type { CatalogSummary, DomainView, MarketView } from '@commerce/core'
 import { MARKET_CURRENCIES } from '@commerce/core/markets'
-import { Field, FieldDescription, FieldLabel } from '@commerce/ui/shadcn/field'
+import { Field, FieldDescription, FieldError, FieldLabel } from '@commerce/ui/shadcn/field'
 import {
   Select,
   SelectContent,
@@ -14,13 +14,20 @@ import { useState } from 'react'
 import FormDialog from '@/components/layout/form-dialog'
 import { marketsContent } from '@/data/markets'
 import { useCopy } from '@/hooks/use-copy'
-import { domainOptions, type FormProblems, formProblems, type MarketForm } from './market-form'
+import CountryPicker from './country-picker'
+import {
+  domainOptions,
+  type FormProblems,
+  formProblems,
+  type MarketForm,
+  withCountries,
+} from './market-form'
 import MarketLanguageFields from './market-language-fields'
 import MarketPricingFields from './market-pricing-fields'
 import MarketReachField from './market-reach-field'
 
 /** A part of a market not created yet that the New market page opens in a dialog. */
-export type NewMarketPart = 'prices' | 'languages' | 'address' | 'catalog'
+export type NewMarketPart = 'prices' | 'languages' | 'address' | 'catalog' | 'domain' | 'countries'
 
 type NewMarketPartDialogProps = {
   part: NewMarketPart
@@ -42,6 +49,8 @@ const PART_PROBLEMS: Record<NewMarketPart, (keyof FormProblems)[]> = {
   languages: ['languages', 'subfolder'],
   address: ['subfolder', 'domain'],
   catalog: [],
+  domain: ['languages', 'subfolder', 'domain'],
+  countries: ['countries'],
 }
 
 /** Select value for "no catalog": every product, the store default. */
@@ -98,6 +107,7 @@ export default function NewMarketPartDialog({
   const n = copy.newPage
   const shown = problemsOf(tried)
   const primaryHost = domains.find((dm) => dm.isPrimary)?.hostname ?? ''
+  const taken = Object.fromEntries(markets.flatMap((m) => m.countries.map((c) => [c, m.name])))
   const currencies: readonly string[] = (MARKET_CURRENCIES as readonly string[]).includes(
     draft.currency,
   )
@@ -137,6 +147,7 @@ export default function NewMarketPartDialog({
               <FieldDescription>{d.currency.help}</FieldDescription>
             </Field>
             <MarketPricingFields
+              show="prices"
               form={draft}
               storeCurrency={storeCurrency}
               adjustmentError={shown.adjustment}
@@ -145,15 +156,28 @@ export default function NewMarketPartDialog({
             />
           </>
         ) : null}
-        {part === 'languages' ? (
+        {part === 'countries' ? (
+          <Field data-invalid={shown.countries ? true : undefined}>
+            <FieldDescription>{d.countries.help}</FieldDescription>
+            <CountryPicker
+              id="new-market-countries"
+              value={draft.countries}
+              taken={taken}
+              invalid={Boolean(shown.countries)}
+              onChange={(countries) => setDraft((f) => withCountries(f, countries, markets))}
+            />
+            {shown.countries ? <FieldError>{shown.countries}</FieldError> : null}
+          </Field>
+        ) : null}
+        {part === 'languages' || part === 'domain' ? (
           <MarketLanguageFields
             locale={draft.locale}
             locales={draft.locales}
-            error={shown.languages ?? shown.subfolder}
+            error={part === 'domain' ? shown.languages : (shown.languages ?? shown.subfolder)}
             onChange={patch}
           />
         ) : null}
-        {part === 'address' ? (
+        {part === 'address' || part === 'domain' ? (
           <MarketReachField
             access={draft.access}
             subfolder={draft.subfolder}
