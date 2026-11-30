@@ -24,13 +24,14 @@ export type RolloutHold = { id: string; name: string; status: RolloutStatus }
 export type RolloutHolds = {
   themes: Record<string, RolloutHold>
   discounts: Record<string, RolloutHold>
+  catalogs: Record<string, RolloutHold>
   checkout: RolloutHold | null
 }
 
 /** Running first, then the next to start, then drafts: the one the chip should name. */
 const RANK: Record<string, number> = { active: 0, paused: 1, scheduled: 2, draft: 3 }
 
-/** Which unended rollout holds each theme, discount and the checkout branding. */
+/** Which unended rollout holds each theme, discount, catalog and the checkout branding. */
 export async function rolloutHolds(ctx: StoreContext): Promise<RolloutHolds> {
   const rows = await ctx.tx
     .select({
@@ -44,7 +45,7 @@ export async function rolloutHolds(ctx: StoreContext): Promise<RolloutHolds> {
     .innerJoin(rollout, eq(rollout.id, rolloutChange.rolloutId))
     .where(inArray(rollout.status, UNENDED))
     .orderBy(asc(rollout.startsAt))
-  const out: RolloutHolds = { themes: {}, discounts: {}, checkout: null }
+  const out: RolloutHolds = { themes: {}, discounts: {}, catalogs: {}, checkout: null }
   const better = (now: RolloutHold | null | undefined, next: RolloutHold) =>
     !now || (RANK[next.status] ?? 9) < (RANK[now.status] ?? 9)
   for (const r of rows) {
@@ -53,7 +54,8 @@ export async function rolloutHolds(ctx: StoreContext): Promise<RolloutHolds> {
       if (better(out.checkout, hold)) out.checkout = hold
       continue
     }
-    const map = r.kind === 'theme' ? out.themes : out.discounts
+    const map =
+      r.kind === 'theme' ? out.themes : r.kind === 'catalog' ? out.catalogs : out.discounts
     if (r.targetId && better(map[r.targetId], hold)) map[r.targetId] = hold
   }
   return out

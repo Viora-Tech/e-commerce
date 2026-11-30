@@ -78,8 +78,8 @@ export type RolloutArm = (typeof ROLLOUT_ARMS)[number]
 const ROLLOUT_AB_EVENT_KINDS = ['exposure', 'add_to_cart', 'purchase'] as const
 export type RolloutAbEventKind = (typeof ROLLOUT_AB_EVENT_KINDS)[number]
 
-/** The live theme, the checkout branding, or one discount's status. */
-const ROLLOUT_CHANGE_KINDS = ['theme', 'checkout_branding', 'discount'] as const
+/** The live theme, the checkout branding, one discount's status, or one catalog's settings (0284). */
+const ROLLOUT_CHANGE_KINDS = ['theme', 'checkout_branding', 'discount', 'catalog'] as const
 export type RolloutChangeKind = (typeof ROLLOUT_CHANGE_KINDS)[number]
 
 /**
@@ -139,9 +139,12 @@ export const rolloutChange = pgTable(
       .notNull()
       .references(() => rollout.id, { onDelete: 'cascade' }),
     kind: text('kind', { enum: ROLLOUT_CHANGE_KINDS }).notNull(),
-    /** The theme to publish or the discount to switch; null for the checkout branding. */
+    /** The theme to publish, the discount to switch or the catalog to change; null for the checkout branding. */
     targetId: uuid('target_id'),
-    /** Checkout branding to set, or `{ "status": "active" | "disabled" }` for a discount. */
+    /**
+     * Checkout branding to set, `{ "status": "active" | "disabled" }` for a discount, or a
+     * catalog's `{ status, priceAdjustmentBp, includeCompareAt }`.
+     */
     value: jsonb('value').notNull().default({}),
     /** Filled when applied: the live theme id, the branding, or the discount's status it replaced. */
     previous: jsonb('previous'),
@@ -159,6 +162,9 @@ export const rolloutChange = pgTable(
     uniqueIndex('rollout_change_discount_once')
       .on(t.rolloutId, t.targetId)
       .where(sql`${t.kind} = 'discount'`),
+    uniqueIndex('rollout_change_catalog_once')
+      .on(t.rolloutId, t.targetId)
+      .where(sql`${t.kind} = 'catalog'`),
     check('rollout_change_kind', sql`${t.kind} in (${oneOf(ROLLOUT_CHANGE_KINDS)})`),
     check(
       'rollout_change_target',

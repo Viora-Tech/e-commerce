@@ -1,7 +1,8 @@
 /** SOURCE OF TRUTH: applyRolloutChange, revertRolloutChange
  * WHAT:  What each kind of rollout change does to the store, and how it is put back: the live
  *        theme (publish another, later republish the one it replaced), the checkout branding
- *        (`store.preferences.checkout.branding`) and a discount's status. Applying records what
+ *        (`store.preferences.checkout.branding`), a discount's status and a catalog's settings
+ *        (catalog-change.ts). Applying records what
  *        was there in `previous`; reverting restores it only while the store still shows what
  *        the rollout set, so anything the merchant changed by hand meanwhile stays.
  * WHY:   An event (a sale weekend) must end exactly where the store was, and must never undo a
@@ -15,6 +16,7 @@ import { CommerceError } from '../errors'
 import { publishTheme } from '../theme/library'
 import { mainThemeId } from '../theme/templates'
 import { snapshotTheme } from '../theme/versions'
+import { applyCatalogSettings, revertCatalogSettings } from './catalog-change'
 
 /** One change as stored. */
 export type StoredRolloutChange = {
@@ -99,6 +101,10 @@ export async function applyRolloutChange(
     if (!target) throw new RolloutChangeError('The theme this rollout publishes was deleted.')
     previous = { themeId: await mainThemeId(ctx.tx) }
     await publishLogged(ctx, target.id)
+  } else if (change.kind === 'catalog') {
+    const done = await applyCatalogSettings(ctx, change.targetId as string, change.value)
+    if ('problem' in done) throw new RolloutChangeError(done.problem)
+    previous = done.previous
   } else if (change.kind === 'checkout_branding') {
     previous = { branding: await storedBranding(ctx) }
     await setBranding(ctx, CheckoutBrandingSchema.parse(change.value))
@@ -147,6 +153,13 @@ export async function revertRolloutChange(
         reverted = true
       }
     }
+  } else if (change.kind === 'catalog') {
+    reverted = await revertCatalogSettings(
+      ctx,
+      change.targetId as string,
+      change.value,
+      change.previous,
+    )
   } else if (change.kind === 'checkout_branding') {
     const now = await storedBranding(ctx)
     if (same(now, CheckoutBrandingSchema.parse(change.value))) {

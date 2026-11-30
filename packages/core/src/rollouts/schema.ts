@@ -3,13 +3,21 @@
  *        API and MCP take it, and the error a refused rollout change raises.
  * WHY:   One schema for the router, the service and the admin form's types.
  */
-import { ROLLOUT_END_ACTIONS, ROLLOUT_KINDS, ROLLOUT_STATUSES } from '@commerce/db'
+import {
+  CATALOG_STATUSES,
+  ROLLOUT_END_ACTIONS,
+  ROLLOUT_KINDS,
+  ROLLOUT_STATUSES,
+} from '@commerce/db'
 import { z } from 'zod'
 import { CheckoutBrandingSchema } from '../checkout/branding'
 import { CommerceError } from '../errors'
 
 /** Most discounts one rollout switches (Shopify's limit). */
 const MAX_ROLLOUT_DISCOUNTS = 250
+
+/** Most catalogs one rollout changes. */
+export const MAX_ROLLOUT_CATALOGS = 50
 
 export class RolloutError extends CommerceError {
   constructor(
@@ -28,6 +36,14 @@ const ChangeSchema = z.discriminatedUnion('kind', [
     kind: z.literal('discount'),
     discountId: z.uuid(),
     status: z.enum(['active', 'disabled']),
+  }),
+  /** Shopify's Catalogs change: the catalog's status, percent and compare-at switch at the start. */
+  z.object({
+    kind: z.literal('catalog'),
+    catalogId: z.uuid(),
+    status: z.enum(CATALOG_STATUSES),
+    priceAdjustmentBp: z.number().int().min(-9000).max(20000),
+    includeCompareAt: z.boolean(),
   }),
 ])
 export type RolloutChangeInput = z.input<typeof ChangeSchema>
@@ -58,7 +74,7 @@ export const RolloutSaveSchema = z.object({
   audience: RolloutAudienceSchema.nullable().default(null),
   changes: z
     .array(ChangeSchema)
-    .max(MAX_ROLLOUT_DISCOUNTS + 2)
+    .max(MAX_ROLLOUT_DISCOUNTS + MAX_ROLLOUT_CATALOGS + 2)
     .default([]),
 })
 export type RolloutSaveInput = z.input<typeof RolloutSaveSchema>

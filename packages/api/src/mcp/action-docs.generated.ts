@@ -932,6 +932,8 @@ export const ACTION_DOCS: Record<string, string> = {
   'rollouts.holds':
     'Which unended rollout holds each theme, each discount and the checkout branding.',
   'rollouts.list': 'Every rollout with its changes, the newest first; statuses narrows the list.',
+  'rollouts.listCatalogs':
+    "Every catalog with its settings now: what a rollout's Catalogs change picks from.",
   'rollouts.listDiscounts':
     'Discounts by title or code, a page at a time: what a rollout can switch on or off.',
   'rollouts.listMarkets': "The store's markets: where an A/B test can be limited to.",

@@ -21,14 +21,16 @@ import { usePermissions } from '@/hooks/use-permissions'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
 import { routes } from '@/lib/routes'
-import AddChangesDialog, { type ChangeKind } from './add-changes-dialog'
+import AddChangesDialog, { CHANGE_KINDS, type ChangeKind } from './add-changes-dialog'
 import RolloutActions from './rollout-actions'
 import RolloutAudienceCard from './rollout-audience-card'
 import RolloutBrandingChange from './rollout-branding-change'
+import RolloutCatalogsChange from './rollout-catalogs-change'
 import RolloutConflictsBanner from './rollout-conflicts-banner'
 import RolloutDetailsCard from './rollout-details-card'
 import RolloutDiscountsChange from './rollout-discounts-change'
 import {
+  catalogChangeBp,
   emptyRollout,
   endProblem,
   fromRollout,
@@ -68,6 +70,7 @@ export default function RolloutForm({ rollout, data, results = null }: RolloutFo
   const [form, setForm] = useState<RolloutFormState>(() => initialForm(rollout))
   const [saved, setSaved] = useState(() => JSON.stringify(initialForm(rollout)))
   const [discountsOpen, setDiscountsOpen] = useState(() => form.discounts.length > 0)
+  const [catalogsOpen, setCatalogsOpen] = useState(() => form.catalogs.length > 0)
   const [adding, setAdding] = useState(false)
   const [attempted, setAttempted] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -81,6 +84,7 @@ export default function RolloutForm({ rollout, data, results = null }: RolloutFo
   const handleSave = async () => {
     setAttempted(true)
     if (!form.name.trim() || endProblem(form)) return
+    if (form.catalogs.some((c) => catalogChangeBp(c) === null)) return
     setBusy(true)
     setServerError(null)
     const input = toRolloutInput(form)
@@ -110,6 +114,7 @@ export default function RolloutForm({ rollout, data, results = null }: RolloutFo
     const back = JSON.parse(saved) as RolloutFormState
     setForm(back)
     setDiscountsOpen(back.discounts.length > 0)
+    setCatalogsOpen(back.catalogs.length > 0)
     setAttempted(false)
     setServerError(null)
   }
@@ -119,6 +124,7 @@ export default function RolloutForm({ rollout, data, results = null }: RolloutFo
     if (kind === 'theme') patch({ themeId: '' })
     if (kind === 'checkout' && data.checkout) patch({ branding: data.checkout.branding })
     if (kind === 'discounts') setDiscountsOpen(true)
+    if (kind === 'catalogs') setCatalogsOpen(true)
   }
 
   // Render logic
@@ -130,16 +136,20 @@ export default function RolloutForm({ rollout, data, results = null }: RolloutFo
   const nameError = attempted && !form.name.trim()
   const endError = attempted && endProblem(form)
   const showDiscounts = discountsOpen || form.discounts.length > 0
+  const showCatalogs = catalogsOpen || form.catalogs.length > 0
   const added: ChangeKind[] = [
+    ...(showCatalogs ? (['catalogs'] as const) : []),
     ...(form.themeId !== null ? (['theme'] as const) : []),
     ...(form.branding ? (['checkout'] as const) : []),
     ...(showDiscounts ? (['discounts'] as const) : []),
   ]
   const noChanges = added.length === 0
-  // An A/B test splits theme changes only: the rest apply to every visitor at once.
+  // An A/B test splits theme changes only: the rest apply to every visitor at once (a catalog's
+  // prices are never split: checkout must charge every shopper in a market the same).
   const unavailable: ChangeKind[] = [
     ...(data.checkout && !form.audience ? [] : (['checkout'] as const)),
     ...(form.audience ? (['discounts'] as const) : []),
+    ...(form.audience || data.catalogs.length === 0 ? (['catalogs'] as const) : []),
   ]
   const headerActions = rollout ? (
     canManage ? (
@@ -203,6 +213,8 @@ export default function RolloutForm({ rollout, data, results = null }: RolloutFo
               endError={endError}
               startDisabled={!changesEditable}
               endDisabled={!canManage || ended}
+              timeline={data.timeline}
+              rolloutId={rollout?.id ?? null}
               onChange={patch}
             />
 
@@ -214,7 +226,7 @@ export default function RolloutForm({ rollout, data, results = null }: RolloutFo
                   <Button
                     variant="outline"
                     onClick={() => setAdding(true)}
-                    disabled={added.length === 3}
+                    disabled={added.length === CHANGE_KINDS.length}
                   >
                     <Plus aria-hidden="true" />
                     {copy.changes.add}
@@ -226,6 +238,18 @@ export default function RolloutForm({ rollout, data, results = null }: RolloutFo
                 <EmptyState variant="inline" body={copy.changes.empty} />
               ) : (
                 <div className="flex flex-col gap-4">
+                  {showCatalogs ? (
+                    <RolloutCatalogsChange
+                      catalogs={form.catalogs}
+                      options={data.catalogs}
+                      disabled={!changesEditable}
+                      onChange={(catalogs) => patch({ catalogs })}
+                      onRemove={() => {
+                        patch({ catalogs: [] })
+                        setCatalogsOpen(false)
+                      }}
+                    />
+                  ) : null}
                   {form.themeId !== null ? (
                     <RolloutThemeChange
                       themeId={form.themeId}

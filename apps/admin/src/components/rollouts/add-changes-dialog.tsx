@@ -1,6 +1,6 @@
 'use client'
 
-import { BadgePercent, Palette, ShoppingCart } from '@commerce/ui/icons'
+import { BadgePercent, Folder, Palette, ShoppingCart } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Dialog, DialogDescription, DialogTitle } from '@commerce/ui/shadcn/dialog'
 import DialogContent from '@/components/layout/dialog-content'
@@ -10,7 +10,7 @@ import StatusChip from '@/components/layout/status-chip'
 import { rolloutsContent } from '@/data/rollouts'
 import { useCopy } from '@/hooks/use-copy'
 
-export type ChangeKind = 'theme' | 'checkout' | 'discounts'
+export type ChangeKind = 'catalogs' | 'theme' | 'checkout' | 'discounts'
 
 type AddChangesDialogProps = {
   open: boolean
@@ -22,13 +22,15 @@ type AddChangesDialogProps = {
   onAdd: (kind: ChangeKind) => void
 }
 
-const KINDS = [
-  { kind: 'theme', icon: Palette },
+/** Shopify's order: Catalogs, Checkout, Discounts, Online store. */
+export const CHANGE_KINDS = [
+  { kind: 'catalogs', icon: Folder },
   { kind: 'checkout', icon: ShoppingCart },
   { kind: 'discounts', icon: BadgePercent },
+  { kind: 'theme', icon: Palette },
 ] as const
 
-/** "Add changes": the online store theme, the checkout branding or discounts. */
+/** "Add changes": catalogs, the checkout branding, discounts or the online store theme. */
 export default function AddChangesDialog({
   open,
   added,
@@ -52,7 +54,7 @@ export default function AddChangesDialog({
           <DialogDescription>{copy.description}</DialogDescription>
         </DialogHeader>
         <ul className="flex flex-col gap-2">
-          {KINDS.map(({ kind, icon: Icon }) => {
+          {CHANGE_KINDS.map(({ kind, icon: Icon }) => {
             const done = added.includes(kind)
             const off = done || unavailable.includes(kind)
             return (
