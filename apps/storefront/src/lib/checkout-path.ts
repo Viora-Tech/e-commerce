@@ -1,10 +1,16 @@
+import { withoutMarketSegment } from './markets'
+
 /**
  * The locked checkout's pages: the form, payment, thank-you and balance pages under
  * `/checkout`. They draw their own frame (`components/checkout/checkout-shell.tsx`) and no
- * theme reaches them. Pure and browser safe: the layout and `StoreChrome` both ask.
+ * theme reaches them, in every market (`/us/checkout` too: the browser's path keeps the market's
+ * folder, the proxy's `x-pathname` does not). Pure and browser safe: the layout and `StoreChrome`
+ * both ask.
  */
-export const isCheckoutPath = (pathname: string): boolean =>
-  pathname === '/checkout' || pathname.startsWith('/checkout/')
+export function isCheckoutPath(pathname: string): boolean {
+  const path = withoutMarketSegment(pathname)
+  return path === '/checkout' || path.startsWith('/checkout/')
+}
 
 /**
  * The imported Shopify theme's page shell for this path, or null on a checkout page. The
