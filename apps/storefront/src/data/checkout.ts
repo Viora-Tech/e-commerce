@@ -324,6 +324,7 @@ export const checkoutContent = {
   shipping: 'Shipping',
   shippingFree: 'Free',
   countryPicker: { search: 'Search countries', empty: 'No country matches that.' },
+  selectPicker: { search: 'Search', empty: 'Nothing matches that.' },
   soldOut: {
     heading: (count: number) =>
       count === 1 ? 'One item just sold out' : `${count} items just sold out`,
