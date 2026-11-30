@@ -25,6 +25,13 @@ export type MarketPricing = {
    * as typed (no rate, adjustment or rounding) wherever the variant is known.
    */
   fixedMinor?: Readonly<Record<string, number>> | undefined
+  /**
+   * Markets › Catalogs: a fixed price's compare-at price in `currency` minor units, by variant
+   * id. A variant with a fixed price shows this compare-at price or none.
+   */
+  compareAtFixedMinor?: Readonly<Record<string, number>> | undefined
+  /** The catalog's "Include compare-at price" is off: no converted compare-at price shows. */
+  hideCompareAt?: boolean | undefined
 }
 
 /** Rupees as rupees: the primary market, or a market whose rate is not known yet. */
@@ -196,4 +203,44 @@ export function formatPresentmentSaving(
     return formatMoney(mrpPaise - pricePaise, 'INR')
   }
   return formatMoney(presentmentMinor(mrpPaise, p) - presentmentMinor(pricePaise, p), p.currency)
+}
+
+/**
+ * A variant's compare-at price as this market shows it, in its currency's minor units, or null
+ * for none (Markets › Catalogs, Shopify's rules): a fixed price shows its own compare-at price
+ * only; "Include compare-at price" off shows none; else the rupee compare-at price converts
+ * with the same rate, adjustment and rounding as the price. Null unless above the price shown.
+ */
+export function presentmentCompareAtMinor(
+  mrpPaise: number | null | undefined,
+  pricePaise: number,
+  p: MarketPricing,
+  variantId?: string | null,
+): number | null {
+  const id = variantId ?? undefined
+  const price = presentmentMinor(pricePaise, p, id)
+  let compare: number | null
+  if (id !== undefined && hasFixedPrice(p, id)) compare = p.compareAtFixedMinor?.[id] ?? null
+  else if (p.hideCompareAt || mrpPaise == null || mrpPaise <= pricePaise) compare = null
+  else compare = presentmentMinor(mrpPaise, p)
+  return compare !== null && compare > price ? compare : null
+}
+
+/** `presentmentCompareAtMinor` as Liquid holds money (hundredths of the currency); null for none. */
+export function presentmentCompareAtCents(
+  mrpPaise: number | null | undefined,
+  pricePaise: number,
+  p: MarketPricing | null,
+  variantId?: string | null,
+): number | null {
+  if (!p) return mrpPaise != null && mrpPaise > pricePaise ? mrpPaise : null
+  const minor = presentmentCompareAtMinor(mrpPaise, pricePaise, p, variantId)
+  if (minor === null) return null
+  if (isRupeePricing(p) && !(variantId && hasFixedPrice(p, variantId))) return minor
+  return Math.round((minor / 10 ** minorDigits(p.currency)) * 100)
+}
+
+/** An amount already in the market's minor units, as a shopper there reads it. */
+export function formatMarketMinor(minor: number, p: MarketPricing): string {
+  return isCurrency(p.currency) ? formatMoney(minor, p.currency) : formatMoney(minor, 'INR')
 }

@@ -2,14 +2,20 @@ import {
   CatalogCreateSchema,
   CatalogError,
   CatalogIdSchema,
+  CatalogMembershipSchema,
+  CatalogPriceCsvSchema,
+  CatalogPriceExportSchema,
   CatalogProductPricesSchema,
   CatalogUpdateSchema,
+  catalogPriceExport,
   catalogProductPrices,
   createCatalog,
   deleteCatalog,
   getCatalog,
   listCatalogs,
+  matchCatalogPriceCsv,
   permissions,
+  setCatalogProducts,
   updateCatalog,
 } from '@commerce/core'
 import type { StoreTx } from '@commerce/db'
@@ -51,6 +57,27 @@ export const catalogsRouter = {
     .input(CatalogProductPricesSchema)
     .handler(({ context, input }) =>
       catalogErrors(() => catalogProductPrices(ctxOf(context), input)),
+    ),
+
+  /** Every live variant with whether the catalog sells it and its fixed prices, for Export. */
+  exportPrices: read()
+    .input(CatalogPriceExportSchema)
+    .handler(({ context, input }) =>
+      catalogErrors(() => catalogPriceExport(ctxOf(context), input.id)),
+    ),
+
+  /** Reads a catalog price CSV and matches its rows to variants; writes nothing. */
+  matchPriceCsv: read()
+    .input(CatalogPriceCsvSchema)
+    .handler(({ context, input }) =>
+      catalogErrors(() => matchCatalogPriceCsv(ctxOf(context), input)),
+    ),
+
+  /** Include products in a catalog or exclude them, from its product table. */
+  setProducts: manage()
+    .input(CatalogMembershipSchema)
+    .handler(({ context, input }) =>
+      catalogErrors(() => setCatalogProducts(ctxOf(context), input)),
     ),
 
   /** Add a catalog: its products, price change and the markets that sell from it. */

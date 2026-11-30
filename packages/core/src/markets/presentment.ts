@@ -11,6 +11,7 @@ export {
   type MarketPricing,
   type MarketRoundingRule,
   presentmentCents,
+  presentmentCompareAtCents,
   presentmentMinor,
   RUPEE_PRICING,
 } from '@commerce/money'

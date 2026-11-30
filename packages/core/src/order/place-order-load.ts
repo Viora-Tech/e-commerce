@@ -12,7 +12,7 @@ import {
   PriceNotSet,
   VariantHidden,
 } from '../errors'
-import { unsoldInMarket } from '../markets/catalogs'
+import { unsoldInMarket } from '../markets/catalog-storefront'
 import {
   campaignApplies,
   campaignNoteSource,

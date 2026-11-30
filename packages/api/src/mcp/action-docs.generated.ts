@@ -244,10 +244,15 @@ export const ACTION_DOCS: Record<string, string> = {
     'Take a version off the store (Version A also switches its discounts off and stops B).',
   'catalogs.create': 'Add a catalog: its products, price change and the markets that sell from it.',
   'catalogs.delete': 'Delete a catalog; its markets sell every product at their own prices again.',
+  'catalogs.exportPrices':
+    'Every live variant with whether the catalog sells it and its fixed prices, for Export.',
   'catalogs.get': 'One catalog with its chosen products, collections and fixed prices.',
   'catalogs.list': 'Every catalog with its product count, price change and markets.',
+  'catalogs.matchPriceCsv':
+    'Reads a catalog price CSV and matches its rows to variants; writes nothing.',
   'catalogs.productPrices':
     "One page of the products a catalog includes or leaves out, with their variants' prices.",
+  'catalogs.setProducts': 'Include products in a catalog or exclude them, from its product table.',
   'catalogs.update': 'Change a catalog; only the parts sent are replaced.',
   'chatwoot.settings.test': 'Reads the profile and inboxes with the saved token; creates nothing.',
   'codRto.forOrder': "The order page's card.",

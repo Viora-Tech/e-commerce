@@ -15,7 +15,11 @@ import {
 } from '@commerce/db'
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { soldInRequestCatalog } from '../markets/catalog-rules'
-import { type MarketPricing, presentmentCents } from '../markets/presentment'
+import {
+  type MarketPricing,
+  presentmentCents,
+  presentmentCompareAtCents,
+} from '../markets/presentment'
 import type { MediaVariants } from '../media/loader'
 import { campaignApplies } from '../preorder/campaigns'
 import { campaignsByIds } from '../preorder/campaigns-service'
@@ -247,8 +251,10 @@ export async function loadProducts(
             title: v.title,
             // A catalog's fixed price for the variant wins (Markets › Catalogs).
             price: price == null ? 0 : presentmentCents(price, pricing, v.id),
+            // The catalog's compare-at rules: a fixed price shows its own compare-at price only,
+            // and "Include compare-at price" off shows none (Markets › Catalogs).
             compareAtPrice:
-              price != null && v.mrp && v.mrp > price ? presentmentCents(v.mrp, pricing) : null,
+              price == null ? null : presentmentCompareAtCents(v.mrp, price, pricing, v.id),
             available: !unsold.has(p.id) && price != null && (qty > 0 || preorder),
             inventoryQuantity: qty,
             preorder,
