@@ -10,7 +10,7 @@ import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
 import { formatDateTime } from '@/lib/format-date'
 import { formatPaise } from '@/lib/money'
-import { saveFile } from './save-file'
+import { openFile } from './save-file'
 
 type Version = Awaited<ReturnType<typeof api.gstInvoices.getEdit>>['versions'][number]
 
@@ -30,7 +30,7 @@ export default function InvoiceHistoryList({ invoiceId, versions }: InvoiceHisto
   const handleOpen = async (version: number) => {
     setBusy(version)
     try {
-      saveFile(await api.gstInvoices.getVersionPdf({ id: invoiceId, version }), 'open')
+      await openFile(() => api.gstInvoices.getVersionPdf({ id: invoiceId, version }))
     } catch (err) {
       toast.error(errorText(err, sheetCopy.failed))
     } finally {

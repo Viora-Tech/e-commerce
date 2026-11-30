@@ -11,7 +11,7 @@ import { gstInvoicesContent } from '@/data/gst-invoices'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
-import { saveFile } from './save-file'
+import { openFile, saveFile } from './save-file'
 
 type InvoicesBulkActionsProps = {
   /** The ticked documents (or every one the filter matches, after "Select all"). */
@@ -62,7 +62,7 @@ export default function InvoicesBulkActions({
     })
   const handlePrint = () =>
     run('print', async () => {
-      saveFile(await api.gstInvoices.bulkPrint({ ids }), 'open')
+      await openFile(() => api.gstInvoices.bulkPrint({ ids }))
       onChanged()
     })
   const handleRecalculate = () =>

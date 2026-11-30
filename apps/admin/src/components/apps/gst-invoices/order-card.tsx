@@ -22,7 +22,7 @@ import { errorText } from '@/lib/api-errors'
 import { formatDay } from '@/lib/format-date'
 import { formatPaise } from '@/lib/money'
 import OrderCardChanges from './order-card-changes'
-import { saveFile } from './save-file'
+import { openFile, saveFile } from './save-file'
 
 type OrderCardProps = { orderId: string }
 
@@ -129,7 +129,7 @@ export default function OrderCard({ orderId }: OrderCardProps) {
   const handleDownload = (id: string) =>
     run(`dl-${id}`, async () => saveFile(await api.gstInvoices.download({ id })))
   const handleView = (id: string) =>
-    run(`view-${id}`, async () => saveFile(await api.gstInvoices.download({ id }), 'open'))
+    run(`view-${id}`, () => openFile(() => api.gstInvoices.download({ id })))
   const handleRegenerate = (id: string) =>
     run(`re-${id}`, () => api.gstInvoices.regenerate({ id, buyerGstin: cleanGstin(gstin) }))
   const handleCredit = (refundId: string) =>

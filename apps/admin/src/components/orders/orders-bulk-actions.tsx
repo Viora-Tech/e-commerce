@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import type { OrderActionGroup } from '@/apps/order-actions'
-import { saveFile } from '@/components/apps/gst-invoices/save-file'
+import { openFile } from '@/components/apps/gst-invoices/save-file'
 import RunAutomationDialog from '@/components/automations/records/run-automation-dialog'
 import { useRunAutomation } from '@/components/automations/records/use-run-automation'
 import ActionMenu from '@/components/layout/action-menu'
@@ -96,7 +96,7 @@ export default function OrdersBulkActions({
   const handlePrintIssued = async (docIds: string[]) => {
     setPrinting(true)
     try {
-      saveFile(await api.gstInvoices.bulkPrint({ ids: docIds }), 'open')
+      await openFile(() => api.gstInvoices.bulkPrint({ ids: docIds }))
     } catch (err) {
       toast.error(errorText(err, bulkCopy.printFailed))
     } finally {

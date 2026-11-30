@@ -30,7 +30,7 @@ import { routes } from '@/lib/routes'
 import InvoiceDetailActions from './invoice-detail-actions'
 import InvoiceLinesCard from './invoice-lines-card'
 import InvoiceVersionsCard from './invoice-versions-card'
-import { saveFile } from './save-file'
+import { openFile, saveFile } from './save-file'
 import TextField from './text-field'
 import UndoRecordedCard from './undo-recorded-card'
 
@@ -102,9 +102,7 @@ export default function InvoiceDetail({ params }: AppPageProps) {
     run('download', async () => saveFile(await api.gstInvoices.download({ id: params.id ?? '' })))
   // Opens the PDF in a new tab, where the browser's viewer prints it (as the list's bulk Print does).
   const handlePrint = () =>
-    run('print', async () =>
-      saveFile(await api.gstInvoices.download({ id: params.id ?? '' }), 'open'),
-    )
+    run('print', async () => openFile(() => api.gstInvoices.download({ id: params.id ?? '' })))
   const handleCancel = () =>
     run(
       'cancel',
