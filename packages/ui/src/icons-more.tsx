@@ -3,9 +3,11 @@
  * call sites still import everything from `@commerce/ui/icons`.
  */
 import {
+  AddCircleIcon,
   AppWindowIcon,
   Archive01Icon,
   CircleIcon,
+  Coins01Icon,
   ArrowShrink02Icon as CornersIn,
   ArrowExpand01Icon as CornersOut,
   EarthIcon,
@@ -21,6 +23,7 @@ import {
   PlayIcon,
   HelpCircleIcon as Question,
   QuoteDownIcon as Quotes,
+  ReturnRequestIcon,
   SidebarLeftIcon as SidebarSimple,
   SparklesIcon,
   Layers01Icon as Stack,
@@ -80,3 +83,8 @@ export const Earth = defineIcon(EarthIcon, 'Earth', 'duotone')
 /** Keep a row in the sidebar, and take it out again (Apps, Sales channels). */
 export const Pin = defineIcon(PinIcon, 'Pin')
 export const PinOff = defineIcon(PinOffIcon, 'PinOff')
+
+/** Markets (Shopify's market page): customize an inherited setting, currency, returns. */
+export const CirclePlus = defineIcon(AddCircleIcon, 'CirclePlus')
+export const Coins = defineIcon(Coins01Icon, 'Coins')
+export const ReturnRequest = defineIcon(ReturnRequestIcon, 'ReturnRequest')

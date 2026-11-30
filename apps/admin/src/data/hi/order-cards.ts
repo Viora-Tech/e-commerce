@@ -1,4 +1,5 @@
 import {
+  courierPickCardContent,
   deliveryRouteCardContent,
   orderNotesCardContent,
   orderStatusCardsContent,
@@ -68,6 +69,13 @@ export default [
     courierSaved: 'कूरियर खर्च सेव हो गया',
     courierInvalid: 'रुपये में रकम लिखें, जैसे 65 या 65.50।',
     failed: 'सेव नहीं हो सका',
+  }),
+  translation(courierPickCardContent, {
+    title: 'चेकआउट पर चुना गया कूरियर',
+    service: (service, app) => `${app} से ${service}`,
+    quoted: (amount) => `कूरियर की कीमत ${amount}`,
+    handling: (amount) => `हैंडलिंग फ़ीस ${amount}`,
+    help: 'शिपमेंट बनाते समय यही कूरियर और सर्विस पहले से चुनी रहती है।',
   }),
   translation(deliveryRouteCardContent, {
     title: 'डिलीवरी विकल्प',

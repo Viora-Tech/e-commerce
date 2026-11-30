@@ -23,15 +23,17 @@ async function orNull<T>(read: Promise<T>): Promise<T | null> {
 
 /** The Markets home and the New market page: markets, domains, catalogs and the store defaults. */
 export async function loadMarketsHome(context: Context) {
-  const [markets, domains, catalogs, products, discounts, taxes, settings] = await Promise.all([
-    call(appRouter.markets.list, undefined, { context }),
-    call(appRouter.domains.list, undefined, { context }),
-    orNull(call(appRouter.catalogs.list, undefined, { context })),
-    orNull(call(appRouter.products.stats, undefined, { context })),
-    orNull(call(appRouter.discounts.stats, undefined, { context })),
-    orNull(call(appRouter.taxes.get, undefined, { context })),
-    orNull(call(appRouter.markets.settings, undefined, { context })),
-  ])
+  const [markets, domains, catalogs, products, discounts, taxes, settings, shipping] =
+    await Promise.all([
+      call(appRouter.markets.list, undefined, { context }),
+      call(appRouter.domains.list, undefined, { context }),
+      orNull(call(appRouter.catalogs.list, undefined, { context })),
+      orNull(call(appRouter.products.stats, undefined, { context })),
+      orNull(call(appRouter.discounts.stats, undefined, { context })),
+      orNull(call(appRouter.taxes.get, undefined, { context })),
+      orNull(call(appRouter.markets.settings, undefined, { context })),
+      orNull(call(appRouter.markets.listShipping, undefined, { context })),
+    ])
   const defaults: StoreDefaults = {
     productCount: products ? Number(products.active) : null,
     discountCount: discounts ? Number(discounts.active) : null,
@@ -44,5 +46,7 @@ export async function loadMarketsHome(context: Context) {
     catalogs: catalogs ?? [],
     defaults,
     suggestMarket: settings?.suggestMarket ?? true,
+    /** Countries without shipping, by market id; empty when it could not be read. */
+    unshipped: Object.fromEntries((shipping ?? []).map((c) => [c.marketId, c.uncovered.length])),
   }
 }

@@ -33,13 +33,25 @@ import MarketPricingFields from './market-pricing-fields'
 import MarketReachField from './market-reach-field'
 
 /** Which fields the dialog shows: all of them (adding), or the one row opened on the market page. */
-export type MarketPart = 'all' | 'name' | 'countries' | 'prices' | 'languages' | 'address'
+export type MarketPart =
+  | 'all'
+  | 'name'
+  | 'countries'
+  | 'prices'
+  | 'languages'
+  | 'address'
+  /** Shopify's Domain / language row: the address and the languages together. */
+  | 'domain'
+  /** Shopify's Taxes and duties row: who pays import duties. */
+  | 'taxes'
 
 type MarketDialogProps = {
   /** The market being changed; null adds a new one. */
   market: MarketView | null
   /** The fields to show; the rest keep their saved values. Default: all. */
   part?: MarketPart
+  /** The dialog's title; default "Edit <name>" (Market conditions for the countries). */
+  title?: string | undefined
   /** Every market of the store, for countries already taken and addresses already in use. */
   markets: MarketView[]
   domains: DomainView[]
@@ -60,6 +72,7 @@ function otherMarkets(markets: MarketView[], market: MarketView | null): MarketV
 export default function MarketDialog({
   market,
   part = 'all',
+  title,
   markets,
   domains,
   onClose,
@@ -72,7 +85,8 @@ export default function MarketDialog({
 
   // Helpers
   const patch = (next: Partial<MarketForm>) => setForm((f) => ({ ...f, ...next }))
-  const shows = (p: MarketPart) => part === 'all' || part === p
+  const shows = (p: MarketPart) =>
+    part === 'all' || part === p || (part === 'domain' && (p === 'languages' || p === 'address'))
   // Empty fields only count once the merchant has tried to save.
   const problemsOf = (missing: boolean) =>
     formProblems(
@@ -135,7 +149,7 @@ export default function MarketDialog({
       onOpenChange={(open) => {
         if (!open) onClose()
       }}
-      title={market ? d.editTitle(market.name) : d.addTitle}
+      title={title ?? (market ? d.editTitle(market.name) : d.addTitle)}
       submitLabel={market ? d.save : d.add}
       onSubmit={handleSubmit}
     >
@@ -216,8 +230,9 @@ export default function MarketDialog({
                 onChange={patch}
               />
             ) : null}
-            {shows('prices') ? (
+            {shows('prices') || shows('taxes') ? (
               <MarketPricingFields
+                show={part === 'prices' ? 'prices' : part === 'taxes' ? 'duties' : 'all'}
                 form={form}
                 storeCurrency={storeCurrency}
                 adjustmentError={shown.adjustment}

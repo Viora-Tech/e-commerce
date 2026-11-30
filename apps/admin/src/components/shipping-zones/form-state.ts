@@ -25,7 +25,15 @@ export type RateDraft = {
   codFee: string
   minDays: string
   maxDays: string
+  /** `courier`: "Calculated by courier", priced live at checkout by `courierAppId`. */
+  kind: 'fixed' | 'courier'
+  courierAppId: string
+  /** Rupees added to the courier's price. */
+  handlingFee: string
 }
+
+/** A connected courier app that ships abroad (`shipping.zones.couriers`). */
+export type AbroadCourier = { id: string; label: string }
 
 export type ZoneFormState = {
   name: string
@@ -56,6 +64,9 @@ export function fromRate(r: LoadedRate): RateDraft {
     codFee: rupees(r.codSurchargePaise),
     minDays: text(r.minTransitDays),
     maxDays: text(r.maxTransitDays),
+    kind: r.courierAppId ? 'courier' : 'fixed',
+    courierAppId: r.courierAppId ?? '',
+    handlingFee: rupees(r.handlingFeePaise),
   }
 }
 
@@ -88,6 +99,9 @@ export const emptyRate = (key: string): RateDraft => ({
   codFee: '',
   minDays: '',
   maxDays: '',
+  kind: 'fixed',
+  courierAppId: '',
+  handlingFee: '',
 })
 
 const num = (s: string): number | null => {
@@ -115,9 +129,13 @@ function bounds(r: RateDraft): { minValue: number | null; maxValue: number | nul
 export function rateErrors(
   copy: RatesCopy,
   r: RateDraft,
-): Partial<Record<'name' | 'price' | 'band' | 'transit', string>> {
-  const errors: Partial<Record<'name' | 'price' | 'band' | 'transit', string>> = {}
+): Partial<Record<'name' | 'price' | 'band' | 'transit' | 'courier', string>> {
+  const errors: Partial<Record<'name' | 'price' | 'band' | 'transit' | 'courier', string>> = {}
   if (!r.name.trim()) errors.name = copy.rate.errors.name
+  if (r.kind === 'courier') {
+    if (!r.courierAppId) errors.courier = copy.rate.errors.courier
+    return errors
+  }
   if (paise(r.price) === null) errors.price = copy.rate.errors.price
   const { minValue, maxValue } = bounds(r)
   if (minValue !== null && maxValue !== null && maxValue <= minValue) {
@@ -130,6 +148,22 @@ export function rateErrors(
 }
 
 export function toRateInput(r: RateDraft): ShippingZoneWrite['rates'][number] {
+  if (r.kind === 'courier') {
+    return {
+      ...(r.id ? { id: r.id } : {}),
+      name: r.name.trim(),
+      condition: 'none',
+      minValue: null,
+      maxValue: null,
+      pricePaise: 0,
+      freeAbovePaise: null,
+      codSurchargePaise: null,
+      minTransitDays: null,
+      maxTransitDays: null,
+      courierAppId: r.courierAppId,
+      handlingFeePaise: paise(r.handlingFee),
+    }
+  }
   return {
     ...(r.id ? { id: r.id } : {}),
     name: r.name.trim(),
@@ -155,6 +189,7 @@ export function toZoneInput(f: ZoneFormState): ShippingZoneWrite {
 
 /** "Any order", "Order value ₹0 to ₹499", "Weight 500 g and up". */
 export function describeCondition(copy: RatesCopy, fmt: Formatters, r: RateDraft): string {
+  if (r.kind === 'courier') return copy.zone.conditions.byWeight
   const { minValue, maxValue } = bounds(r)
   if (r.condition === 'order_value') {
     return copy.zone.conditions.valueBand(
@@ -170,7 +205,19 @@ export function describeCondition(copy: RatesCopy, fmt: Formatters, r: RateDraft
 }
 
 /** "₹49 · Free above ₹999 · COD fee ₹29" for a rate row. */
-export function describePrice(copy: RatesCopy, fmt: Formatters, r: RateDraft): string {
+export function describePrice(
+  copy: RatesCopy,
+  fmt: Formatters,
+  r: RateDraft,
+  couriers: readonly AbroadCourier[] = [],
+): string {
+  if (r.kind === 'courier') {
+    const app = couriers.find((c) => c.id === r.courierAppId)?.label ?? r.courierAppId
+    const fee = paise(r.handlingFee)
+    return [copy.zone.rates.calculated(app), fee ? copy.zone.rates.handling(fmt.money(fee)) : null]
+      .filter(Boolean)
+      .join(' · ')
+  }
   const input = toRateInput(r)
   const parts = [input.pricePaise === 0 ? copy.zone.rates.free : fmt.money(input.pricePaise)]
   if (input.freeAbovePaise !== null) {
@@ -183,6 +230,7 @@ export function describePrice(copy: RatesCopy, fmt: Formatters, r: RateDraft): s
 }
 
 export function describeDelivery(copy: RatesCopy, r: RateDraft): string {
+  if (r.kind === 'courier') return copy.zone.rates.courier
   const lo = whole(r.minDays)
   const hi = whole(r.maxDays)
   if (lo === null || hi === null) return copy.zone.rates.courier

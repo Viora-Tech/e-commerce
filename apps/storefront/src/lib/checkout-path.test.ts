@@ -8,6 +8,13 @@ describe('isCheckoutPath', () => {
     }
   })
 
+  // Owner, 1 Dec 2026: the US market's checkout (`/us/checkout`) showed the theme's header.
+  it('matches the checkout in a market folder', () => {
+    for (const p of ['/us/checkout', '/en-us/checkout/pay/7', '/ae/checkout/thank-you/1']) {
+      expect(isCheckoutPath(p)).toBe(true)
+    }
+  })
+
   it('leaves the rest of the store alone', () => {
     for (const p of ['/', '/cart', '/checkouts', '/products/checkout', '/account']) {
       expect(isCheckoutPath(p)).toBe(false)

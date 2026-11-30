@@ -384,6 +384,7 @@ export async function quoteShipments(
       country: address.country,
       city: address.city,
       shippingPaise: order.shippingPaise,
+      shipping: order.shipping,
     })
     .from(order)
     .innerJoin(address, eq(address.id, order.shippingAddressId))
@@ -444,12 +445,20 @@ export async function quoteShipments(
       const app = await bookingContext(tx, storeId, o.id, r.fulfillmentOrderId)
       const saved = app?.delivery
       if (!app || !saved?.route) {
+        // A "Calculated by courier" rate: the service the shopper paid for starts picked.
+        const pick = o.shipping?.courier
         return {
           orderId: o.id,
           fulfillmentOrderId: r.fulfillmentOrderId ?? null,
           chargedWeightGrams,
           originPincode: from.address.pincode,
-          options: dated,
+          options: pick
+            ? dated.map((row) =>
+                row.providerId === pick.appId && row.serviceId === pick.serviceId
+                  ? { ...row, chosenAtCheckout: true }
+                  : row,
+              )
+            : dated,
           checkout: null,
         }
       }

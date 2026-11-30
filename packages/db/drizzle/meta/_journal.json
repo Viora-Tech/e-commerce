@@ -1863,6 +1863,13 @@
       "when": 1796620000000,
       "tag": "0281_member_sidebar_pins",
       "breakpoints": true
+    },
+    {
+      "idx": 266,
+      "version": "7",
+      "when": 1796700000000,
+      "tag": "0282_courier_calculated_rates",
+      "breakpoints": true
     }
   ]
 }

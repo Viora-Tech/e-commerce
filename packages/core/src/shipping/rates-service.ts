@@ -123,18 +123,24 @@ const coverage = (input: ShippingZoneSave) => {
   }
 }
 
-const rateValues = (r: ShippingZoneWrite['rates'][number], position: number) => ({
-  name: r.name,
-  condition: r.condition,
-  minValue: r.condition === 'none' ? null : r.minValue,
-  maxValue: r.condition === 'none' ? null : r.maxValue,
-  pricePaise: r.pricePaise,
-  freeAbovePaise: r.freeAbovePaise,
-  codSurchargePaise: r.codSurchargePaise,
-  minTransitDays: r.minTransitDays,
-  maxTransitDays: r.maxTransitDays,
-  position,
-})
+const rateValues = (r: ShippingZoneWrite['rates'][number], position: number) => {
+  // A courier-calculated rate is priced live: no band, no fixed price, no threshold, no COD.
+  const courier = r.courierAppId ?? null
+  return {
+    name: r.name,
+    condition: courier ? ('none' as const) : r.condition,
+    minValue: courier || r.condition === 'none' ? null : r.minValue,
+    maxValue: courier || r.condition === 'none' ? null : r.maxValue,
+    pricePaise: courier ? 0 : r.pricePaise,
+    freeAbovePaise: courier ? null : r.freeAbovePaise,
+    codSurchargePaise: courier ? null : r.codSurchargePaise,
+    minTransitDays: courier ? null : r.minTransitDays,
+    maxTransitDays: courier ? null : r.maxTransitDays,
+    courierAppId: courier,
+    handlingFeePaise: courier ? (r.handlingFeePaise ?? null) : null,
+    position,
+  }
+}
 
 /** Replace a zone's rates with `rates`: ids that exist are updated, the rest inserted, missing ones removed. */
 async function syncRates(

@@ -1,41 +1,29 @@
 'use client'
 
 import type { CatalogSummary, DomainView, MarketView } from '@commerce/core'
-import {
-  ArrowRight,
-  BadgePercent,
-  ChevronRight,
-  Earth,
-  type IconComponent,
-  Language,
-  Layers,
-  LinkIcon,
-  Plus,
-  ReceiptIcon,
-  ShieldCheck,
-  Store,
-  Truck,
-} from '@commerce/ui/icons'
+import { BadgePercent, Coins, Layers, LinkIcon, ShoppingCart, Store } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import { Field, FieldDescription, FieldError, FieldLabel } from '@commerce/ui/shadcn/field'
-import { Input } from '@commerce/ui/shadcn/input'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import type { StoreDefaults } from '@/app/(admin)/markets/load'
-import DataCard from '@/components/layout/data-card'
-import EmptyState from '@/components/layout/empty-state'
 import PageBody from '@/components/layout/page-body'
+import PageColumns from '@/components/layout/page-columns'
 import PageHeader from '@/components/layout/page-header'
+import StatusChip from '@/components/layout/status-chip'
 import { marketsContent } from '@/data/markets'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
 import { routes } from '@/lib/routes'
-import CountryPicker from './country-picker'
-import { formOf, formProblems, type MarketForm, marketInput, withCountries } from './market-form'
+import { formOf, formProblems, type MarketForm, marketInput } from './market-form'
+import MarketHierarchyCard from './market-hierarchy-card'
+import MarketNameCard from './market-name-card'
 import { adjustmentText } from './market-overrides'
+import type { MarketSetting } from './market-setting-row'
+import { currencyText, languagesText } from './market-settings'
+import MarketSettingsSections from './market-settings-sections'
 import NewMarketPartDialog, { type NewMarketPart } from './new-market-part-dialog'
 
 type NewMarketPageProps = {
@@ -43,41 +31,19 @@ type NewMarketPageProps = {
   markets: MarketView[]
   domains: DomainView[]
   catalogs: CatalogSummary[]
-  defaults: StoreDefaults
+  /** The store defaults the Markets loader reads; this page shows the plain Shopify wording. */
+  defaults?: StoreDefaults
 }
 
-/** One inherited setting: its value now, whether it still is the store default, what opens it. */
-type InheritRow = {
-  key: string
-  label: string
-  value: string
-  changed: boolean
-  part?: NewMarketPart
-  note?: string | undefined
+/** The row each dialog part belongs to, for the dialog's title. */
+const PART_ROW: Record<NewMarketPart, string> = {
+  prices: 'currency',
+  catalog: 'catalogs',
+  domain: 'domain',
+  languages: 'domain',
+  address: 'domain',
+  countries: '',
 }
-
-type RowListProps = {
-  rows: InheritRow[]
-  changeLabel: (label: string) => string
-  onOpen: (part: NewMarketPart) => void
-}
-
-const ROW =
-  'flex w-full min-w-0 items-center gap-3 rounded-md px-3 py-2.5 text-left text-body transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none'
-
-/** Each setting's glyph, as Shopify's market page shows them. */
-const ROW_ICONS: Record<string, IconComponent> = {
-  prices: ReceiptIcon,
-  catalog: Layers,
-  discounts: BadgePercent,
-  address: LinkIcon,
-  languages: Language,
-  taxes: ShieldCheck,
-  shipping: Truck,
-}
-
-/** Settings whose note is a problem to fix before creating, shown in red. */
-const ERROR_KEYS = new Set(['prices', 'address'])
 
 /** A new market starts from the primary market: the store's currency and languages. */
 function startingForm(primary: MarketView | undefined): MarketForm {
@@ -91,20 +57,18 @@ function startingForm(primary: MarketView | undefined): MarketForm {
 }
 
 /**
- * Markets › New market (audit #118), like Shopify's: a name and countries, then every setting the
- * market inherits from the store defaults, each with its value and a "Store default" or "Changed"
- * chip. A row opens its part in a dialog; nothing is saved until Create market.
+ * Markets › New market, as Shopify's: "New market" with its status badge; a Name card (name,
+ * Active / Draft, Includes with "Add condition" opening Market conditions); Customized and
+ * Inherited rows (Currency, Catalogs, Discounts, Domain / language, Online Store, Checkout and
+ * accounts), each plus opening its part in a dialog; and "Save to show market hierarchy" in the
+ * side column. Nothing is saved until Create market.
  */
-export default function NewMarketPage({
-  markets,
-  domains,
-  catalogs,
-  defaults,
-}: NewMarketPageProps) {
+export default function NewMarketPage({ markets, domains, catalogs }: NewMarketPageProps) {
   // Hooks
   const copy = useCopy(marketsContent)
   const router = useRouter()
   const [form, setForm] = useState<MarketForm>(() => startingForm(markets.find((m) => m.isPrimary)))
+  const [enabled, setEnabled] = useState(true)
   const [catalogId, setCatalogId] = useState<string | null>(null)
   const [part, setPart] = useState<NewMarketPart | null>(null)
   const [tried, setTried] = useState(false)
@@ -125,6 +89,7 @@ export default function NewMarketPage({
     setBusy(true)
     try {
       const created = await api.markets.create(marketInput(form))
+      if (!enabled) await api.markets.setEnabled({ id: created.id, enabled: false })
       const catalog = catalogs.find((c) => c.id === catalogId)
       if (catalog) {
         try {
@@ -144,19 +109,15 @@ export default function NewMarketPage({
     }
   }
 
-  const languageName = (code: string) => copy.languages[code] ?? code
-
   // Render logic
   const n = copy.newPage
+  const p = copy.page
   const d = copy.dialog
-  const h = copy.hub
   const shown = problemsOf(tried)
   const primary = markets.find((m) => m.isPrimary)
   const storeCurrency = primary?.currency ?? 'INR'
   const primaryHost = domains.find((dm) => dm.isPrimary)?.hostname ?? ''
-  const taken = Object.fromEntries(markets.flatMap((m) => m.countries.map((c) => [c, m.name])))
-  const baseLanguages = primary ? [primary.locale, ...primary.locales] : ['en']
-  const languages = [form.locale, ...form.locales]
+  const baseLanguages = primary ? languagesText(primary, copy) : copy.languages.en
   const catalog = catalogs.find((c) => c.id === catalogId) ?? null
   const address =
     form.access === 'subfolder'
@@ -170,86 +131,73 @@ export default function NewMarketPage({
     adjustment !== 0 ||
     form.rounding !== 'none' ||
     form.rate.trim() !== ''
-  const rows: InheritRow[] = [
+  const settings: MarketSetting[] = [
     {
-      key: 'prices',
-      label: n.rows.prices,
-      value: h.prices(
-        `${form.currency} · ${copy.currencies[form.currency] ?? form.currency}`,
-        adjustment === 0
-          ? h.noAdjustment
-          : h.adjustment(adjustmentText(Math.round(adjustment * 100))),
+      key: 'currency',
+      icon: Coins,
+      label: p.rows.currency,
+      value: copy.hub.prices(
+        currencyText(form.currency, copy),
+        adjustment === 0 ? '' : copy.hub.adjustment(adjustmentText(Math.round(adjustment * 100))),
         form.rounding === 'none' ? '' : (d.pricing.roundings[form.rounding] ?? ''),
       ),
-      changed: pricesChanged,
-      part: 'prices',
+      customized: pricesChanged,
+      onOpen: () => setPart('prices'),
       note: shown.adjustment ?? shown.rate,
+      noteTone: 'error',
     },
     {
-      key: 'catalog',
-      label: n.rows.catalog,
-      value: catalog
-        ? h.catalogOf(
-            catalog.name,
-            catalog.scope === 'all'
-              ? h.catalogAllProducts
-              : h.catalogProducts(catalog.productCount),
-          )
-        : n.catalogAll,
-      changed: catalog !== null,
-      part: catalogs.length > 0 ? 'catalog' : undefined,
+      key: 'catalogs',
+      icon: Layers,
+      label: p.rows.catalogs,
+      value: catalog ? catalog.name : p.catalogAll,
+      customized: catalog !== null,
+      onOpen: catalogs.length > 0 ? () => setPart('catalog') : undefined,
     },
     {
       key: 'discounts',
-      label: n.rows.discounts,
-      value: n.discounts(defaults.discountCount),
-      changed: false,
-      note: n.discountsNote,
+      icon: BadgePercent,
+      label: p.rows.discounts,
+      value: p.discountsAll,
+      customized: false,
     },
     {
-      key: 'address',
-      label: n.rows.address,
-      value: address,
-      changed: form.access !== 'subfolder',
-      part: 'address',
-      note: shown.subfolder ?? shown.domain,
+      key: 'domain',
+      icon: LinkIcon,
+      label: p.rows.domain,
+      value: `${address} · ${languagesText(form, copy)}`,
+      customized: form.access !== 'subfolder' || languagesText(form, copy) !== baseLanguages,
+      onOpen: () => setPart('domain'),
+      note: shown.subfolder ?? shown.domain ?? shown.languages,
+      noteTone: 'error',
     },
     {
-      key: 'languages',
-      label: n.rows.languages,
-      value: languages.map(languageName).join(', '),
-      changed: languages.join(',') !== baseLanguages.join(','),
-      part: 'languages',
+      key: 'onlineStore',
+      icon: Store,
+      label: p.rows.onlineStore,
+      value: p.onlineStore,
+      customized: false,
     },
     {
-      key: 'taxes',
-      label: n.rows.taxes,
-      value: n.taxes(
-        copy.graph.taxes(defaults.gstRatePercent),
-        form.duties === 'ddp' ? d.duties.ddp : d.duties.dap,
-      ),
-      changed: form.duties !== 'dap',
-      part: 'prices',
-    },
-    {
-      key: 'shipping',
-      label: n.rows.shipping,
-      value: n.shipping,
-      changed: false,
-      note: n.shippingNote,
+      key: 'checkout',
+      icon: ShoppingCart,
+      label: p.rows.checkout,
+      value: p.checkout,
+      customized: false,
     },
   ]
-  const customized = rows.filter((r) => r.changed)
-  const inherited = rows.filter((r) => !r.changed)
+
   return (
-    // One column, centred, as Shopify's New market: name and countries, then settings.
-    <PageBody width="form">
+    <PageBody width="detail">
       <PageHeader
         title={n.title}
-        summary={n.summary}
         back={{ label: n.back, href: routes.markets.list() }}
-        lead={{ kind: 'icon', node: <Earth aria-hidden="true" /> }}
         size="sm"
+        badges={
+          <StatusChip tone={enabled ? 'success' : 'neutral'}>
+            {enabled ? copy.list.active : copy.list.draft}
+          </StatusChip>
+        }
         actions={
           <>
             <Button
@@ -265,61 +213,26 @@ export default function NewMarketPage({
           </>
         }
       />
-
-      <DataCard title={h.name} bodyClassName="flex flex-col gap-3">
-        <Field data-invalid={shown.name ? true : undefined}>
-          <FieldLabel htmlFor="new-market-name" className="sr-only">
-            {d.name}
-          </FieldLabel>
-          <Input
-            id="new-market-name"
-            value={form.name}
-            maxLength={80}
-            placeholder={d.namePlaceholder}
-            aria-invalid={shown.name ? true : undefined}
-            onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-          />
-          {shown.name ? <FieldError>{shown.name}</FieldError> : null}
-        </Field>
-        <div className="flex flex-col gap-2 rounded-lg border border-border p-3 sm:flex-row sm:items-start">
-          <FieldLabel
-            htmlFor="new-market-countries"
-            className="w-40 shrink-0 pt-1.5 text-body leading-5"
-          >
-            {h.includes}
-          </FieldLabel>
-          <Field className="min-w-0 flex-1" data-invalid={shown.countries ? true : undefined}>
-            <CountryPicker
-              id="new-market-countries"
-              value={form.countries}
-              taken={taken}
-              invalid={Boolean(shown.countries)}
-              onChange={(countries) => setForm((f) => withCountries(f, countries, markets))}
+      <PageColumns
+        main={
+          <div className="flex flex-col gap-6">
+            <MarketNameCard
+              name={form.name}
+              onNameChange={(name) => setForm((f) => ({ ...f, name }))}
+              nameError={shown.name}
+              enabled={enabled}
+              onEnabledChange={setEnabled}
+              statusLocked={false}
+              readOnly={false}
+              countries={form.countries}
+              onEditCountries={() => setPart('countries')}
+              countriesError={shown.countries}
             />
-            {shown.countries ? (
-              <FieldError>{shown.countries}</FieldError>
-            ) : (
-              <FieldDescription>{d.countries.help}</FieldDescription>
-            )}
-          </Field>
-        </div>
-      </DataCard>
-
-      <DataCard title={h.customized} flush={customized.length > 0}>
-        {customized.length === 0 ? (
-          <EmptyState variant="inline" body={h.customizedEmpty} />
-        ) : (
-          <div className="px-2">
-            <RowList rows={customized} changeLabel={n.change} onOpen={setPart} />
+            <MarketSettingsSections settings={settings} />
           </div>
-        )}
-      </DataCard>
-
-      <section className="flex flex-col gap-2">
-        <h2 className="text-card-title text-ink-strong">{h.inherited}</h2>
-        <RowList rows={inherited} changeLabel={n.change} onOpen={setPart} />
-      </section>
-
+        }
+        side={<MarketHierarchyCard name={form.name} saved={false} />}
+      />
       {part ? (
         <NewMarketPartDialog
           part={part}
@@ -329,79 +242,15 @@ export default function NewMarketPage({
           domains={domains}
           catalogs={catalogs}
           storeCurrency={storeCurrency}
-          title={n.change(rows.find((r) => r.part === part)?.label ?? n.title)}
+          title={
+            part === 'countries'
+              ? p.conditions
+              : n.change(settings.find((s) => s.key === PART_ROW[part])?.label ?? n.title)
+          }
           onApply={handleApply}
           onClose={() => setPart(null)}
         />
       ) : null}
     </PageBody>
-  )
-}
-
-/** Setting rows: icon and name, then the value ("store → value" while inherited), a plus to
- * customize an inherited one or a chevron to change a customized one. */
-function RowList({ rows, changeLabel, onOpen }: RowListProps) {
-  return (
-    <ul className="flex flex-col">
-      {rows.map((row) => {
-        const Icon = ROW_ICONS[row.key] ?? Store
-        const body = (
-          <>
-            <span className="flex w-48 shrink-0 items-center gap-2 font-medium text-ink-strong">
-              <Icon aria-hidden="true" className="size-4 text-muted-foreground" />
-              {row.label}
-            </span>
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
-                {row.changed ? null : (
-                  <>
-                    <Store aria-hidden="true" className="size-4 shrink-0" />
-                    <ArrowRight aria-hidden="true" className="size-3.5 shrink-0" />
-                  </>
-                )}
-                <span className="truncate text-ink-strong">{row.value}</span>
-              </span>
-              {row.note ? (
-                <span
-                  className={
-                    ERROR_KEYS.has(row.key)
-                      ? 'text-caption text-destructive'
-                      : 'text-caption text-muted-foreground'
-                  }
-                >
-                  {row.note}
-                </span>
-              ) : null}
-            </span>
-            {row.part ? (
-              row.changed ? (
-                <ChevronRight
-                  aria-hidden="true"
-                  className="size-4 shrink-0 text-muted-foreground"
-                />
-              ) : (
-                <Plus aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-              )
-            ) : null}
-          </>
-        )
-        return (
-          <li key={row.key}>
-            {row.part ? (
-              <button
-                type="button"
-                className={ROW}
-                aria-label={changeLabel(row.label)}
-                onClick={() => row.part && onOpen(row.part)}
-              >
-                {body}
-              </button>
-            ) : (
-              <div className="flex min-w-0 items-center gap-3 px-3 py-2.5 text-body">{body}</div>
-            )}
-          </li>
-        )
-      })}
-    </ul>
   )
 }

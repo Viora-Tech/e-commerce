@@ -49,14 +49,14 @@ export const rolloutsContent = {
     endedOn: (end: string) => `Ended ${end}`,
   },
   empty: {
-    heading: 'Plan your next sale ahead',
-    body: 'Pick a sale theme, a checkout look and the discounts to switch on, set when it starts and ends, and the store changes on time with nobody clicking.',
+    heading: 'Schedule and test changes to your online store',
+    body: 'Prepare changes to themes, discounts and checkout for upcoming launches, limited-time events, or A/B tests.',
     action: 'Create rollout',
     filtered: 'No rollouts with this status.',
   },
   hold: (name: string) => `In rollout: ${name}`,
   form: {
-    newTitle: 'Create rollout',
+    newTitle: 'New rollout',
     meta: 'Times are India time (IST).',
     details: {
       heading: 'Details',
@@ -73,7 +73,7 @@ export const rolloutsContent = {
       heading: 'Changes',
       subtitle: 'What goes live when this rollout starts.',
       add: 'Add changes',
-      empty: 'No changes yet. Add a theme, a checkout look or discounts.',
+      empty: 'Prepare changes for a launch or sales event',
       locked: 'A running rollout keeps its changes. End it to change them.',
       applied: 'Live now',
       remove: 'Remove',

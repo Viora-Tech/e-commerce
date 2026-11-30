@@ -59,8 +59,12 @@ export type ShippingOptionPart = {
 /** Rates of several profiles join their ids with this; a single rate's id is its own. */
 const RATE_ID_JOIN = '+'
 
-/** The rate id an order row keeps (a uuid column): the first part of a joined id. */
-export const primaryRateId = (rateId: string): string => rateId.split(RATE_ID_JOIN)[0] ?? rateId
+/**
+ * The rate id an order row keeps (a uuid column): the first part of a joined id, without a
+ * courier-calculated rate's service (`<rate id>~<service>`, courier-calculated.ts).
+ */
+export const primaryRateId = (rateId: string): string =>
+  (rateId.split(RATE_ID_JOIN)[0] ?? rateId).split('~')[0] ?? rateId
 
 /** General first, then the merchant's order. */
 const profileOrder = (a: ShippingProfileInput, b: ShippingProfileInput) =>
@@ -86,6 +90,7 @@ function combine(
     listPricePaise: option.listPricePaise,
     pricePaise: option.pricePaise,
   }))
+  const courier = picked.find((p) => p.option.courier)?.option.courier
   const names: string[] = []
   for (const p of parts) {
     if (!names.some((n) => n.toLowerCase() === p.name.toLowerCase())) names.push(p.name)
@@ -103,6 +108,8 @@ function combine(
     minTransitDays: maxOrNull(picked.map((p) => p.option.minTransitDays)),
     maxTransitDays: maxOrNull(picked.map((p) => p.option.maxTransitDays)),
     parts,
+    // A courier-priced part names the service booking uses.
+    ...(courier ? { courier } : {}),
   }
 }
 

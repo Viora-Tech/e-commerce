@@ -12,6 +12,7 @@ import SaveErrorAlert from '@/components/approvals/save-error-alert'
 import DataCard from '@/components/layout/data-card'
 import EmptyState from '@/components/layout/empty-state'
 import PageBody from '@/components/layout/page-body'
+import PageColumns from '@/components/layout/page-columns'
 import PageHeader from '@/components/layout/page-header'
 import SaveBar from '@/components/layout/save-bar'
 import { rolloutsContent } from '@/data/rollouts'
@@ -158,8 +159,8 @@ export default function RolloutForm({ rollout, data, results = null }: RolloutFo
         undefined
 
   return (
-    // One form column, centred at the width it had beside the Settings nav.
-    <PageBody width="form">
+    // Shopify's two columns: the rollout on the left, Notes on the right.
+    <PageBody width="detail">
       <SaveBar
         open={dirty && canManage && !ended}
         message={copy.saveBar.message}
@@ -186,90 +187,101 @@ export default function RolloutForm({ rollout, data, results = null }: RolloutFo
       {serverError ? <SaveErrorAlert title={copy.toasts.failed} message={serverError} /> : null}
       {changesEditable ? <RolloutConflictsBanner conflicts={conflicts} /> : null}
 
-      <RolloutDetailsCard
-        form={form}
-        nameError={nameError}
-        nameDisabled={!canManage || ended}
-        kindDisabled={!changesEditable}
-        onChange={patch}
-      />
+      <PageColumns
+        main={
+          <div className="flex flex-col gap-6">
+            <RolloutDetailsCard
+              form={form}
+              nameError={nameError}
+              nameDisabled={!canManage || ended}
+              kindDisabled={!changesEditable}
+              onChange={patch}
+            />
 
-      <RolloutScheduleCard
-        form={form}
-        endError={endError}
-        startDisabled={!changesEditable}
-        endDisabled={!canManage || ended}
-        onChange={patch}
-      />
+            <RolloutScheduleCard
+              form={form}
+              endError={endError}
+              startDisabled={!changesEditable}
+              endDisabled={!canManage || ended}
+              onChange={patch}
+            />
 
-      <DataCard
-        title={copy.changes.heading}
-        subtitle={changesEditable || noChanges ? copy.changes.subtitle : copy.changes.locked}
-        footer={
-          changesEditable ? (
-            <Button variant="outline" onClick={() => setAdding(true)} disabled={added.length === 3}>
-              <Plus aria-hidden="true" />
-              {copy.changes.add}
-            </Button>
-          ) : null
-        }
-      >
-        {noChanges ? (
-          <EmptyState variant="inline" body={copy.changes.empty} />
-        ) : (
-          <div className="flex flex-col gap-4">
-            {form.themeId !== null ? (
-              <RolloutThemeChange
-                themeId={form.themeId}
-                themes={data.themes}
-                disabled={!changesEditable}
-                canCopy={hasPermission(permissions.ONLINE_STORE_WRITE)}
-                onChange={(themeId) => patch({ themeId })}
-                onRemove={() => patch({ themeId: null })}
-              />
-            ) : null}
-            {form.branding ? (
-              <RolloutBrandingChange
-                branding={form.branding}
-                orderNotes={data.checkout?.orderNotes ?? false}
-                storeName={data.checkout?.storeName ?? ''}
-                disabled={!changesEditable || !data.checkout}
-                onChange={(branding) => patch({ branding })}
-                onRemove={() => patch({ branding: null })}
-              />
-            ) : null}
-            {showDiscounts ? (
-              <RolloutDiscountsChange
-                discounts={form.discounts}
-                disabled={!changesEditable}
-                onChange={(discounts) => patch({ discounts })}
-                onRemove={() => {
-                  patch({ discounts: [] })
-                  setDiscountsOpen(false)
-                }}
-              />
+            <DataCard
+              title={copy.changes.heading}
+              subtitle={changesEditable || noChanges ? copy.changes.subtitle : copy.changes.locked}
+              footer={
+                changesEditable ? (
+                  <Button
+                    variant="outline"
+                    onClick={() => setAdding(true)}
+                    disabled={added.length === 3}
+                  >
+                    <Plus aria-hidden="true" />
+                    {copy.changes.add}
+                  </Button>
+                ) : null
+              }
+            >
+              {noChanges ? (
+                <EmptyState variant="inline" body={copy.changes.empty} />
+              ) : (
+                <div className="flex flex-col gap-4">
+                  {form.themeId !== null ? (
+                    <RolloutThemeChange
+                      themeId={form.themeId}
+                      themes={data.themes}
+                      disabled={!changesEditable}
+                      canCopy={hasPermission(permissions.ONLINE_STORE_WRITE)}
+                      onChange={(themeId) => patch({ themeId })}
+                      onRemove={() => patch({ themeId: null })}
+                    />
+                  ) : null}
+                  {form.branding ? (
+                    <RolloutBrandingChange
+                      branding={form.branding}
+                      orderNotes={data.checkout?.orderNotes ?? false}
+                      storeName={data.checkout?.storeName ?? ''}
+                      disabled={!changesEditable || !data.checkout}
+                      onChange={(branding) => patch({ branding })}
+                      onRemove={() => patch({ branding: null })}
+                    />
+                  ) : null}
+                  {showDiscounts ? (
+                    <RolloutDiscountsChange
+                      discounts={form.discounts}
+                      disabled={!changesEditable}
+                      onChange={(discounts) => patch({ discounts })}
+                      onRemove={() => {
+                        patch({ discounts: [] })
+                        setDiscountsOpen(false)
+                      }}
+                    />
+                  ) : null}
+                </div>
+              )}
+            </DataCard>
+
+            <RolloutAudienceCard
+              audience={form.audience}
+              markets={data.markets}
+              toggleDisabled={!changesEditable}
+              audienceLocked={!changesEditable}
+              targetDisabled={!canManage || ended}
+              onChange={(audience) => patch({ audience })}
+            />
+
+            {results && rollout?.startedAt ? (
+              <RolloutResultsCard results={results} outcome={rollout.abOutcome} />
             ) : null}
           </div>
-        )}
-      </DataCard>
-
-      <RolloutAudienceCard
-        audience={form.audience}
-        markets={data.markets}
-        toggleDisabled={!changesEditable}
-        audienceLocked={!changesEditable}
-        targetDisabled={!canManage || ended}
-        onChange={(audience) => patch({ audience })}
-      />
-
-      {results && rollout?.startedAt ? (
-        <RolloutResultsCard results={results} outcome={rollout.abOutcome} />
-      ) : null}
-
-      <RolloutNotesCard
-        notes={form.notes}
-        disabled={!canManage || ended}
-        onChange={(notes) => patch({ notes })}
+        }
+        side={
+          <RolloutNotesCard
+            notes={form.notes}
+            disabled={!canManage || ended}
+            onChange={(notes) => patch({ notes })}
+          />
+        }
       />
 
       <AddChangesDialog

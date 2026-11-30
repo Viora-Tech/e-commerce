@@ -564,6 +564,8 @@ export const ACTION_DOCS: Record<string, string> = {
     'Delete a market; one with orders is turned off instead, so its orders keep it.',
   'markets.get': 'One market with its countries.',
   'markets.list': 'Every market with its countries, the primary market (India) first.',
+  'markets.listShipping':
+    "Which of each market's countries a shipping zone with a rate covers, and the connected courier app that ships abroad: the Market page's Shipping card and the list's warning.",
   'markets.saveSettings': 'Save the settings for every market.',
   'markets.setEnabled': 'Turn a market on or off for shoppers; the primary market is always on.',
   'markets.settings':
@@ -1020,6 +1022,8 @@ export const ACTION_DOCS: Record<string, string> = {
     "Products with their variants as a profile's page lists them: which variants ship under profileId and where the others ship now.",
   'shipping.profiles.update':
     "Rename a profile and set exactly its whole products and single variants (ones in another profile move here; variantIds left out keeps the profile's variants as they are).",
+  'shipping.zones.couriers':
+    'Connected courier apps that ship abroad: the choices of a "Calculated by courier" rate.',
   'shopifyImport.appInstall':
     'Whether this deployment has the platform\'s own Shopify app, so "Install the app" can show.',
   'shopifyImport.claimAppInstall':

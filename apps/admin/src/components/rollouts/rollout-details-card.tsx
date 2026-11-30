@@ -1,19 +1,12 @@
 'use client'
 
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from '@commerce/ui/shadcn/field'
+import { Field, FieldDescription, FieldError, FieldLabel } from '@commerce/ui/shadcn/field'
 import { Input } from '@commerce/ui/shadcn/input'
-import { RadioGroup } from '@commerce/ui/shadcn/radio-group'
+import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
 import DataCard from '@/components/layout/data-card'
 import { rolloutsContent } from '@/data/rollouts'
 import { useCopy } from '@/hooks/use-copy'
 import type { RolloutFormState } from './rollout-form-state'
-import RolloutOption from './rollout-option'
 
 type RolloutDetailsCardProps = {
   form: Pick<RolloutFormState, 'name' | 'kind'>
@@ -24,9 +17,13 @@ type RolloutDetailsCardProps = {
   onChange: (patch: Partial<RolloutFormState>) => void
 }
 
-const KINDS = ['event', 'launch'] as const
+/** Shopify's order in the type select: Launch, then Event. */
+const KINDS = ['launch', 'event'] as const
 
-/** The rollout's name and type: an event (runs between two times) or a launch (stays). */
+/**
+ * Shopify's first rollout card: "Rollout name" with the type select (Launch / Event) beside it.
+ * A launch goes live and stays; an event runs between two times.
+ */
 export default function RolloutDetailsCard({
   form,
   nameError,
@@ -38,41 +35,39 @@ export default function RolloutDetailsCard({
   const { kinds, form: copy } = useCopy(rolloutsContent)
 
   return (
-    <DataCard title={copy.details.heading}>
-      <FieldGroup>
-        <Field data-invalid={nameError ? true : undefined} className="max-w-md">
-          <FieldLabel htmlFor="rollout-name">{copy.details.name}</FieldLabel>
+    <DataCard>
+      <Field data-invalid={nameError ? true : undefined}>
+        <FieldLabel htmlFor="rollout-name">{copy.details.name}</FieldLabel>
+        <div className="flex gap-2">
           <Input
             id="rollout-name"
-            size="lg"
+            className="min-w-0 flex-1"
             value={form.name}
             maxLength={120}
             placeholder={copy.details.namePlaceholder}
             disabled={nameDisabled}
             onChange={(e) => onChange({ name: e.target.value })}
           />
-          {nameError ? <FieldError>{copy.details.nameError}</FieldError> : null}
-        </Field>
-        <Field>
-          <FieldLabel>{copy.details.kind}</FieldLabel>
-          <RadioGroup
+          <NativeSelect
+            aria-label={copy.details.kind}
+            className="w-32"
             value={form.kind}
             disabled={kindDisabled}
-            onValueChange={(v) => onChange({ kind: v === 'launch' ? 'launch' : 'event' })}
+            onChange={(e) => onChange({ kind: e.target.value === 'launch' ? 'launch' : 'event' })}
           >
             {KINDS.map((k) => (
-              <RolloutOption
-                key={k}
-                id={`rollout-kind-${k}`}
-                value={k}
-                label={kinds[k]}
-                help={copy.details.kindHelp[k]}
-              />
+              <NativeSelectOption key={k} value={k}>
+                {kinds[k]}
+              </NativeSelectOption>
             ))}
-          </RadioGroup>
-          {kindDisabled ? <FieldDescription>{copy.changes.locked}</FieldDescription> : null}
-        </Field>
-      </FieldGroup>
+          </NativeSelect>
+        </div>
+        {nameError ? (
+          <FieldError>{copy.details.nameError}</FieldError>
+        ) : (
+          <FieldDescription>{copy.details.kindHelp[form.kind]}</FieldDescription>
+        )}
+      </Field>
     </DataCard>
   )
 }

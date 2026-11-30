@@ -1,4 +1,4 @@
-import { APP_LOGOS } from '@commerce/core/app-logos'
+import { APP_ICONS, APP_LOGOS } from '@commerce/core/app-logos'
 import { appIcon } from '@/apps/app-icons'
 import { appTileTone } from '@/apps/app-tile'
 import AppLogo from '@/components/apps/app-logo'
@@ -52,7 +52,7 @@ export function installedColumns(
       className: 'w-[17rem]',
       render: (a) => (
         <div className="flex min-w-0 items-center gap-3">
-          {APP_LOGOS[a.id] ? (
+          {APP_ICONS[a.id] || APP_LOGOS[a.id] ? (
             <AppLogo id={a.id} icon={a.admin.icon} size={44} className="size-9 rounded-lg" />
           ) : (
             <IconBadge icon={appIcon(a.admin.icon)} tone={appTileTone(a.id, a.category)} />

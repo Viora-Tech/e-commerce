@@ -15,6 +15,7 @@ import type { StoreContext } from '../context'
 import { applyDiscount, subtotalPaise } from '../discounts/evaluate'
 import { resolveCartDiscount } from '../discounts/resolve'
 import { CommerceError } from '../errors'
+import { type CourierQuoting, priceCourierRates } from './courier-calculated'
 import { localOptions, withLocalOptions } from './local-options'
 import { loadLocalOptionLocations } from './local-service'
 import { type ProfileProductEntry, profileProductEntries } from './profile-entries'
@@ -235,20 +236,24 @@ export async function quoteProfileLines(
   lines: readonly ProfileQuoteLine[],
   valuePaise: number,
   to: ShippingDestination,
+  /** Prices "Calculated by courier" rates abroad; left out, those rates are not offered. */
+  courier?: CourierQuoting | undefined,
 ): Promise<{ quote: ShippingQuote; measure: ShippingCartMeasure }> {
-  const profiles = await loadRateProfiles(tx)
-  const general = profiles.find((p) => p.isDefault) as ShippingProfileInput
+  const loaded = await loadRateProfiles(tx)
+  const general = loaded.find((p) => p.isDefault) as ShippingProfileInput
   const profileOf = await lineProfiles(tx, lines.filter(lineShips), general.id)
   const split = splitProfileParts(lines, valuePaise, profileOf)
   if (!split.measure) {
     return { quote: { kind: 'not_configured' }, measure: { valuePaise: 0, weightGrams: 0 } }
   }
+  // "Calculated by courier" rates priced live for each profile's part (abroad only).
+  const { profiles, failed } = await priceCourierRates(tx, loaded, split.parts, to, courier)
+  const zoned = quoteProfiles(profiles, split.parts, to)
+  const quote: ShippingQuote =
+    zoned.kind === 'no_rates' && failed ? { kind: 'no_rates', courierUnavailable: true } : zoned
   // Local delivery and pickup in store at the store's locations come after the zone rates.
   const local = localOptions(await loadLocalOptionLocations(tx), to, split.measure.valuePaise)
-  return {
-    quote: withLocalOptions(quoteProfiles(profiles, split.parts, to), local),
-    measure: split.measure,
-  }
+  return { quote: withLocalOptions(quote, local), measure: split.measure }
 }
 
 /**
@@ -305,7 +310,7 @@ export async function quoteCartShipping(
   ctx: StoreContext,
   cartId: string,
   to: ShippingDestination,
-  opts: { email?: string | null | undefined } = {},
+  opts: { email?: string | null | undefined; courier?: CourierQuoting | undefined } = {},
 ): Promise<CartShippingQuote> {
   const [c] = await ctx.tx
     .select({ discountCode: cart.discountCode })
@@ -330,11 +335,17 @@ export async function quoteCartShipping(
     return { kind: 'not_configured', freeShippingDiscount: false }
   }
   const { outcome } = await resolveCartDiscount(ctx, cartId, c.discountCode, {
-    ...opts,
+    email: opts.email,
     stateCode: to.stateCode,
   })
   const { discountedSubtotalPaise } = applyDiscount(subtotalPaise(lines), 0, outcome)
-  const { quote, measure } = await quoteProfileLines(ctx.tx, lines, discountedSubtotalPaise, to)
+  const { quote, measure } = await quoteProfileLines(
+    ctx.tx,
+    lines,
+    discountedSubtotalPaise,
+    to,
+    opts.courier,
+  )
   const free = outcome?.freeShipping === true
   const afterDiscount = (paise: number) => applyDiscount(0, paise, outcome).shippingPaise
   if (quote.kind !== 'rates' || !free) {

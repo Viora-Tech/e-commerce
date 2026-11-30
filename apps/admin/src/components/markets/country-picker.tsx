@@ -11,6 +11,8 @@ import SearchField from '@/components/fields/search-field'
 import { marketsContent } from '@/data/markets'
 import { useCopy, useLocale } from '@/hooks/use-copy'
 import { INTL_LOCALE, type Locale } from '@/lib/i18n'
+import CountryFlag from './country-flag'
+import { MARKET_REGIONS, type MarketRegion, regionCountries } from './market-regions'
 
 type CountryPickerProps = {
   id: string
@@ -21,42 +23,6 @@ type CountryPickerProps = {
   invalid: boolean
   onChange: (next: string[]) => void
 }
-
-/** Countries a merchant usually sells to together, one click each (audit #115). */
-const REGIONS = {
-  eu: [
-    'AT',
-    'BE',
-    'BG',
-    'HR',
-    'CY',
-    'CZ',
-    'DK',
-    'EE',
-    'FI',
-    'FR',
-    'DE',
-    'GR',
-    'HU',
-    'IE',
-    'IT',
-    'LV',
-    'LT',
-    'LU',
-    'MT',
-    'NL',
-    'PL',
-    'PT',
-    'RO',
-    'SK',
-    'SI',
-    'ES',
-    'SE',
-  ],
-  gulf: ['AE', 'SA', 'QA', 'KW', 'BH', 'OM'],
-  northAmerica: ['US', 'CA'],
-  oceania: ['AU', 'NZ'],
-} as const
 
 /** One `Intl.DisplayNames` per language tag, made on first use. */
 const regionNames = new Map<string, Intl.DisplayNames>()
@@ -91,8 +57,8 @@ export default function CountryPicker({ id, value, taken, invalid, onChange }: C
   }
 
   /** Every country of a region not already here or held by another market. */
-  const handleRegion = (codes: readonly string[]) => {
-    const add = codes.filter((c) => !value.includes(c) && !taken[c])
+  const handleRegion = (region: MarketRegion) => {
+    const add = regionCountries(region).filter((c) => !value.includes(c) && !taken[c])
     if (add.length > 0) onChange([...value, ...add])
   }
 
@@ -118,8 +84,9 @@ export default function CountryPicker({ id, value, taken, invalid, onChange }: C
             return (
               <li
                 key={code}
-                className="inline-flex h-6 items-center gap-1 rounded-md border border-line bg-muted pr-0.5 pl-2 text-caption text-ink-strong"
+                className="inline-flex h-6 items-center gap-1.5 rounded-md border border-line bg-muted pr-0.5 pl-2 text-caption text-ink-strong"
               >
+                <CountryFlag code={code} />
                 {name}
                 <button
                   type="button"
@@ -135,13 +102,13 @@ export default function CountryPicker({ id, value, taken, invalid, onChange }: C
         </ul>
       ) : null}
       <div className="flex flex-wrap gap-1.5">
-        {(Object.keys(REGIONS) as (keyof typeof REGIONS)[]).map((key) => (
+        {(Object.keys(MARKET_REGIONS) as MarketRegion[]).map((key) => (
           <Button
             key={key}
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => handleRegion(REGIONS[key])}
+            onClick={() => handleRegion(key)}
             aria-label={text.addRegion(text.regions[key])}
           >
             <Plus aria-hidden="true" />
@@ -175,6 +142,7 @@ export default function CountryPicker({ id, value, taken, invalid, onChange }: C
                   disabled={Boolean(owner)}
                   onCheckedChange={(on) => handleToggle(r.code, on === true)}
                 />
+                <CountryFlag code={r.code} />
                 <span className="min-w-0 flex-1 truncate">{r.shown}</span>
                 <span className="shrink-0 text-caption text-muted-foreground">
                   {owner ? text.inMarket(owner) : r.code}

@@ -31,6 +31,8 @@ type ZoneFormProps = {
   zone: LoadedZone | null
   /** The shipping profile a new zone joins; null means General. */
   profileId?: string | null | undefined
+  /** A new zone's name and countries, filled in from a market's page; unsaved until Save. */
+  prefill?: { name: string; countryCodes: string[] } | null | undefined
 }
 
 /** Back to Settings → Shipping with "Shipping rates" open, where profiles and areas are listed. */
@@ -39,14 +41,18 @@ const LIST_HREF = '/settings/shipping?open=rates'
 const initialForm = (zone: LoadedZone | null): ZoneFormState =>
   zone ? fromZone(zone) : emptyZone()
 
+/** A new zone's starting form: the prefill when one came, else the empty zone. */
+const startForm = (zone: LoadedZone | null, prefill: ZoneFormProps['prefill']): ZoneFormState =>
+  !zone && prefill?.countryCodes.length ? { ...emptyZone(), ...prefill } : initialForm(zone)
+
 /** Create or edit a shipping zone: its name, states, PIN code rules and rates. */
-export default function ZoneForm({ zone, profileId = null }: ZoneFormProps) {
+export default function ZoneForm({ zone, profileId = null, prefill = null }: ZoneFormProps) {
   // Hooks
   const announceSetup = useSetupNext()
   const { zone: copy } = useCopy(shippingRatesContent)
   const router = useRouter()
   const { hasPermission } = usePermissions()
-  const [form, setForm] = useState<ZoneFormState>(() => initialForm(zone))
+  const [form, setForm] = useState<ZoneFormState>(() => startForm(zone, prefill))
   const [saved, setSaved] = useState(() => JSON.stringify(initialForm(zone)))
   const [busy, setBusy] = useState(false)
   const [attempted, setAttempted] = useState(false)

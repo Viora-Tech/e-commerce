@@ -15,7 +15,15 @@ import DataCard from '@/components/layout/data-card'
 import EmptyState from '@/components/layout/empty-state'
 import { shippingRatesContent } from '@/data/shipping-rates'
 import { useCopy, useFormat } from '@/hooks/use-copy'
-import { describeCondition, describeDelivery, describePrice, type RateDraft } from './form-state'
+import { useLoad } from '@/hooks/use-load'
+import { api } from '@/lib/api-client'
+import {
+  type AbroadCourier,
+  describeCondition,
+  describeDelivery,
+  describePrice,
+  type RateDraft,
+} from './form-state'
 import RateDialog from './rate-dialog'
 
 type ZoneRatesCardProps = {
@@ -33,6 +41,8 @@ export default function ZoneRatesCard({ value, onChange, disabled, cod }: ZoneRa
   const fmt = useFormat()
   const [editing, setEditing] = useState<RateDraft | null>(null)
   const [open, setOpen] = useState(false)
+  // Couriers that ship abroad, for "Calculated by courier" rates; none when the read fails.
+  const { data: couriers } = useLoad<AbroadCourier[]>(() => api.shipping.zones.couriers())
 
   // Event handlers
   const handleAdd = () => {
@@ -56,6 +66,7 @@ export default function ZoneRatesCard({ value, onChange, disabled, cod }: ZoneRa
 
   // Render logic
   const copy = ratesCopy.zone.rates
+  const abroad = couriers ?? []
 
   return (
     <DataCard
@@ -101,7 +112,7 @@ export default function ZoneRatesCard({ value, onChange, disabled, cod }: ZoneRa
                   {describeCondition(ratesCopy, fmt, r)}
                 </TableCell>
                 <TableCell className="whitespace-normal">
-                  {describePrice(ratesCopy, fmt, r)}
+                  {describePrice(ratesCopy, fmt, r, abroad)}
                 </TableCell>
                 <TableCell className="hidden text-muted-foreground lg:table-cell">
                   {describeDelivery(ratesCopy, r)}
@@ -133,7 +144,14 @@ export default function ZoneRatesCard({ value, onChange, disabled, cod }: ZoneRa
           </TableBody>
         </Table>
       )}
-      <RateDialog open={open} rate={editing} onOpenChange={setOpen} onDone={handleDone} cod={cod} />
+      <RateDialog
+        open={open}
+        rate={editing}
+        onOpenChange={setOpen}
+        onDone={handleDone}
+        cod={cod}
+        couriers={abroad}
+      />
     </DataCard>
   )
 }
