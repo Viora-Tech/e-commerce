@@ -1,6 +1,12 @@
 'use client'
 
-import { hasFixedPrice, lowestPresentment } from '@commerce/money'
+import {
+  formatMarketMinor,
+  lowestPresentment,
+  type MarketPricing,
+  presentmentCompareAtMinor,
+  presentmentMinor,
+} from '@commerce/money'
 import { priceContent as copy } from '../data/price'
 import { useFormatPaise, useFormatSaving, useMarketPricing } from '../money-format'
 
@@ -47,10 +53,17 @@ export default function Price({
   const lowest = variants ? lowestPresentment(variants, pricing) : null
   const shownPaise = lowest?.pricePaise ?? pricePaise
   const shownId = lowest?.id ?? variantId ?? undefined
-  const fixed = shownId !== undefined && hasFixedPrice(pricing, shownId)
-  // A fixed price is its own: no MRP or saving converted from rupees beside it. The card's MRP
-  // is its cheapest rupee price's, so it shows only while that is the price shown.
-  const onSale = !fixed && shownPaise === pricePaise && mrpPaise != null && mrpPaise > pricePaise
+  // In a market the catalog decides the compare-at price (its fixed one beside a fixed price,
+  // none when "Include compare-at price" is off). The card's MRP is its cheapest rupee price's,
+  // so it shows only while that is the price shown.
+  const sameRow = shownPaise === pricePaise
+  const marketCompare =
+    pricing && sameRow ? presentmentCompareAtMinor(mrpPaise, pricePaise, pricing, shownId) : null
+  const marketPrice =
+    pricing && marketCompare !== null ? priceMinorOf(pricing, pricePaise, shownId) : null
+  const onSale = pricing
+    ? marketCompare !== null
+    : sameRow && mrpPaise != null && mrpPaise > pricePaise
   const current = formatPaise(shownPaise, shownId)
 
   return (
@@ -59,18 +72,37 @@ export default function Price({
       {onSale ? (
         <>
           <span className="price__compare">
-            <s>{formatPaise(mrpPaise)}</s>
+            <s>
+              {pricing && marketCompare !== null
+                ? formatMarketMinor(marketCompare, pricing)
+                : formatPaise(mrpPaise ?? 0)}
+            </s>
           </span>
           {showSaving ? (
-            <span className="price__save">{copy.save(formatSaving(mrpPaise, pricePaise))}</span>
+            <span className="price__save">
+              {copy.save(
+                pricing && marketCompare !== null && marketPrice !== null
+                  ? formatMarketMinor(marketCompare - marketPrice, pricing)
+                  : formatSaving(mrpPaise ?? 0, pricePaise),
+              )}
+            </span>
           ) : null}
           {percentBadge ? (
             <span className="badge badge--sale price__badge">
-              {`−${Math.round((1 - pricePaise / mrpPaise) * 100)}%`}
+              {`−${
+                marketCompare !== null && marketPrice !== null
+                  ? Math.round((1 - marketPrice / marketCompare) * 100)
+                  : Math.round((1 - pricePaise / (mrpPaise ?? pricePaise)) * 100)
+              }%`}
             </span>
           ) : null}
         </>
       ) : null}
     </div>
   )
+}
+
+/** One unit's price in the market's minor units: its fixed catalog price, else converted. */
+function priceMinorOf(pricing: MarketPricing, paise: number, variantId?: string): number {
+  return presentmentMinor(paise, pricing, variantId)
 }

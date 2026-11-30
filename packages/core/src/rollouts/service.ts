@@ -2,7 +2,7 @@
  *   startRollout, endRollout, pauseRollout, resumeRollout, archiveRollout, deleteRollout,
  *   rolloutConflicts, RolloutError
  * WHAT:  Markets → Rollouts (Shopify's): a set of changes (the live theme, the checkout branding,
- *        discounts on or off) that goes live at a set time, for good (launch) or for a period
+ *        discounts on or off, catalogs' prices) that goes live at a set time, for good (launch) or for a period
  *        that then rolls back or stays (event). Saving checks conflicts with other rollouts;
  *        starting applies every change in one transaction or none.
  * WHY:   A sale prepared ahead goes live at midnight with nobody clicking, and ends exactly where
@@ -21,6 +21,7 @@ import {
 import { and, eq, inArray, ne } from 'drizzle-orm'
 import type { z } from 'zod'
 import type { StoreContext } from '../context'
+import { catalogChangesMustExist, changeTarget, changeValue } from './catalog-change'
 import {
   applyRolloutChange,
   RolloutChangeError,
@@ -63,12 +64,16 @@ function validate(p: Parsed, storeId: string): void {
   if (new Set(discounts.map((d) => d.discountId)).size !== discounts.length) {
     throw new RolloutError('ROLLOUT_INVALID', 'A discount is listed twice', storeId)
   }
+  const catalogs = p.changes.flatMap((c) => (c.kind === 'catalog' ? [c.catalogId] : []))
+  if (new Set(catalogs).size !== catalogs.length) {
+    throw new RolloutError('ROLLOUT_INVALID', 'A catalog is listed twice', storeId)
+  }
   if (p.audience) {
     const splittable: readonly string[] = AB_SPLITTABLE_KINDS
     if (p.changes.some((c) => !splittable.includes(c.kind))) {
       throw new RolloutError(
         'ROLLOUT_INVALID',
-        'An A/B test can split theme changes only. Remove the checkout and discount changes, or turn the test off.',
+        'An A/B test can split theme changes only. Remove the checkout, discount and catalog changes, or turn the test off.',
         storeId,
       )
     }
@@ -140,6 +145,18 @@ export async function rolloutConflicts(
         })
       }
       if (
+        c.kind === 'catalog' &&
+        theirs.some((t) => t.kind === 'catalog' && t.targetId === c.catalogId) &&
+        overlaps(mine, windowOf(o))
+      ) {
+        out.push({
+          level: 'block',
+          rolloutId: o.id,
+          rolloutName: o.name,
+          message: `“${o.name}” changes a catalog here at the same time.`,
+        })
+      }
+      if (
         (c.kind === 'theme' || c.kind === 'checkout_branding') &&
         theirs.some((t) => t.kind === c.kind) &&
         overlaps(mine, windowOf(o))
@@ -185,6 +202,7 @@ export async function rolloutConflicts(
       )
     }
   }
+  await catalogChangesMustExist(ctx, p.changes)
   // One message per clash, not one per discount.
   return out.filter(
     (c, i) => out.findIndex((x) => x.rolloutId === c.rolloutId && x.message === c.message) === i,
@@ -199,13 +217,8 @@ async function writeChanges(ctx: StoreContext, rolloutId: string, p: Parsed): Pr
       storeId: ctx.storeId,
       rolloutId,
       kind: c.kind,
-      targetId: c.kind === 'theme' ? c.themeId : c.kind === 'discount' ? c.discountId : null,
-      value:
-        c.kind === 'checkout_branding'
-          ? c.branding
-          : c.kind === 'discount'
-            ? { status: c.status }
-            : {},
+      targetId: changeTarget(c),
+      value: changeValue(c),
     })),
   )
 }

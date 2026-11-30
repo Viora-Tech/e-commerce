@@ -43,6 +43,9 @@ export type TrackShipmentDetail = {
   current_status_date?: string | null
   current_courier_edd?: string | null
   track_scans?: TrackScan[] | null
+  /** Not in RapidShyp's B2C sample; read when sent, so an existing AWB can name its courier. */
+  courier_name?: string | null
+  courierName?: string | null
 }
 
 export type TrackOrderResponse = {
@@ -108,5 +111,36 @@ export function rapidshypTracking(
     status,
     events,
     ...(expectedDate ? { expectedDate } : {}),
+  }
+}
+
+/**
+ * An order's shipment as Track Order by order id shows it (`findShipmentId`): its id, and for an
+ * order an earlier booking left on RapidShyp (`./booking`, `bookExisting`) its AWB, courier and
+ * whether RapidShyp cancelled it. `said` is what Track Order answered, for staff messages.
+ */
+export type FoundShipment = {
+  id: string | undefined
+  said: string
+  awb?: string | undefined
+  courierName?: string | undefined
+  cancelled?: boolean | undefined
+}
+
+/** The live shipment (one not cancelled) with an id, else a cancelled one, else null. */
+export function foundShipment(shipments: TrackShipmentDetail[]): FoundShipment | null {
+  const withId = shipments.filter((d) => d.shipment_id)
+  const isCancelled = (d: TrackShipmentDetail) =>
+    mapRapidshypStatus(d.current_tracking_status_code, d.shipment_status) === 'cancelled'
+  const hit = withId.find((d) => !isCancelled(d)) ?? withId[0]
+  if (!hit?.shipment_id) return null
+  const awb = hit.awb?.trim()
+  const courierName = (hit.courier_name ?? hit.courierName)?.trim()
+  return {
+    id: String(hit.shipment_id),
+    said: '',
+    ...(awb ? { awb } : {}),
+    ...(courierName ? { courierName } : {}),
+    ...(isCancelled(hit) ? { cancelled: true } : {}),
   }
 }

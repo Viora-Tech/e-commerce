@@ -1,60 +1,67 @@
 'use client'
 
+import type { CatalogView } from '@commerce/core'
 import { Button } from '@commerce/ui/shadcn/button'
-import { Input } from '@commerce/ui/shadcn/input'
+import { Checkbox } from '@commerce/ui/shadcn/checkbox'
 import { Skeleton } from '@commerce/ui/shadcn/skeleton'
 import { useEffect, useState } from 'react'
+import { toast } from 'sonner'
 import SearchField from '@/components/fields/search-field'
 import DataCard from '@/components/layout/data-card'
 import EmptyState from '@/components/layout/empty-state'
 import PillTabs from '@/components/layout/pill-tabs'
-import ProductThumb from '@/components/products/product-thumb'
 import InlineState from '@/components/states/inline-state'
-import SimpleTable from '@/components/table/simple-table'
 import { catalogsContent } from '@/data/catalogs'
-import { useCopy, useFormat } from '@/hooks/use-copy'
+import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
+import { errorText } from '@/lib/api-errors'
+import CatalogCsvActions from './catalog-csv-actions'
 import type { FixedPriceDraft } from './catalog-form-state'
+import CatalogPriceRows, { type PriceField } from './catalog-price-rows'
 
 type Page = Awaited<ReturnType<typeof api.catalogs.productPrices>>
 
 type CatalogPriceTableCardProps = {
   catalogId: string
+  catalogName: string
   /** The adjustment typed on the pricing card, in basis points (null while not a number). */
   adjustmentBp: number | null
+  includeCompareAt: boolean
   /** The market currency fixed prices are typed in; null when prices stay the store's own. */
   currency: string | null
   prices: FixedPriceDraft[]
   disabled: boolean
+  /** The products card has unsaved changes: include / exclude waits for Save or Discard. */
+  membershipLocked: boolean
   onPrices: (prices: FixedPriceDraft[]) => void
+  /** After include / exclude: the catalog as saved, so the form takes its products. */
+  onCatalog: (catalog: CatalogView) => void
 }
 
 const PER_PAGE = 20
 const SEARCH_DELAY_MS = 250
 
-type Tab = 'included' | 'excluded'
-
-/** "Red / M" for a variant row, nothing for a product's only one. */
-function variantName(title: string, count: number): string | null {
-  return count > 1 && title && title !== 'Default' ? title : null
-}
+type Tab = 'included' | 'excluded' | 'all'
 
 /**
- * Markets › Catalog: every product the catalog includes or leaves out, Shopify-style
- * (audit #161), with its store price and the catalog's price. In a market currency the price
- * is typed on the row (a fixed price); blank keeps the adjusted store price.
+ * Markets › Catalog › Products, as Shopify's table: Included / Excluded / All, search, a row per
+ * product (its variants open under it) with the store price and the catalog's price and
+ * compare-at price, ticked rows included in or excluded from the catalog, Export and Import.
  */
 export default function CatalogPriceTableCard({
   catalogId,
+  catalogName,
   adjustmentBp,
+  includeCompareAt,
   currency,
   prices,
   disabled,
+  membershipLocked,
   onPrices,
+  onCatalog,
 }: CatalogPriceTableCardProps) {
   // Hooks
   const { priceTable: copy } = useCopy(catalogsContent)
-  const fmt = useFormat()
   const [tab, setTab] = useState<Tab>('included')
   const [query, setQuery] = useState('')
   const [search, setSearch] = useState('')
@@ -62,24 +69,21 @@ export default function CatalogPriceTableCard({
   const [data, setData] = useState<Page | null>(null)
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  const [selected, setSelected] = useState<string[]>([])
+  const [expanded, setExpanded] = useState<string[]>([])
+  const [moving, setMoving] = useState(false)
 
   useEffect(() => {
     const timer = setTimeout(() => setSearch(query.trim()), SEARCH_DELAY_MS)
     return () => clearTimeout(timer)
   }, [query])
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` (Try again) re-runs the read
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` (Try again, a move) re-runs the read
   useEffect(() => {
     let cancelled = false
     setFailed(false)
     api.catalogs
-      .productPrices({
-        id: catalogId,
-        included: tab === 'included',
-        search: search || undefined,
-        page,
-        perPage: PER_PAGE,
-      })
+      .productPrices({ id: catalogId, tab, search: search || undefined, page, perPage: PER_PAGE })
       .then((next) => !cancelled && setData(next))
       .catch(() => !cancelled && setFailed(true))
     return () => {
@@ -87,28 +91,50 @@ export default function CatalogPriceTableCard({
     }
   }, [catalogId, tab, search, page, attempt])
 
-  // Helpers
-  const adjusted = (paise: number) =>
-    adjustmentBp === null ? paise : Math.round((paise * (10_000 + adjustmentBp)) / 10_000)
-
   // Event handlers
   const handleTab = (next: Tab) => {
     setTab(next)
     setPage(1)
+    setSelected([])
   }
 
   const handleQuery = (next: string) => {
     setQuery(next)
     setPage(1)
+    setSelected([])
   }
 
-  const handleAmount = (variantId: string, label: string, amount: string) => {
+  const handlePrice = (variantId: string, label: string, field: PriceField, value: string) => {
+    const current = prices.find((p) => p.variantId === variantId) ?? {
+      variantId,
+      amount: '',
+      compareAt: '',
+      item: { id: variantId, title: label },
+    }
+    const next = { ...current, [field]: value }
     const rest = prices.filter((p) => p.variantId !== variantId)
-    onPrices(
-      amount.trim() === ''
-        ? rest
-        : [...rest, { variantId, amount, item: { id: variantId, title: label } }],
-    )
+    onPrices(next.amount.trim() === '' && next.compareAt.trim() === '' ? rest : [...rest, next])
+  }
+
+  const handleMove = async (included: boolean) => {
+    setMoving(true)
+    try {
+      const fresh = await api.catalogs.setProducts({
+        id: catalogId,
+        productIds: selected,
+        included,
+      })
+      onCatalog(fresh)
+      toast.success(
+        included ? copy.includedToast(selected.length) : copy.excludedToast(selected.length),
+      )
+      setSelected([])
+      setAttempt((n) => n + 1)
+    } catch (err) {
+      toast.error(errorText(err, copy.moveFailed))
+    } finally {
+      setMoving(false)
+    }
   }
 
   // Render logic
@@ -116,10 +142,28 @@ export default function CatalogPriceTableCard({
   const total = data?.total ?? 0
   const from = total === 0 ? 0 : (page - 1) * PER_PAGE + 1
   const to = Math.min(total, page * PER_PAGE)
-  const editable = tab === 'included' && currency !== null
+  const ids = rows.map((r) => r.productId)
+  const allTicked = ids.length > 0 && ids.every((id) => selected.includes(id))
+  const ticked = rows.filter((r) => selected.includes(r.productId))
+  const canExclude = ticked.some((r) => r.included)
+  const canInclude = ticked.some((r) => !r.included)
+  const selectDisabled = disabled || membershipLocked || moving
 
   return (
-    <DataCard title={copy.heading} subtitle={copy.help}>
+    <DataCard
+      title={copy.heading}
+      subtitle={membershipLocked ? copy.saveFirst : copy.help}
+      action={
+        <CatalogCsvActions
+          catalogId={catalogId}
+          catalogName={catalogName}
+          currency={currency}
+          prices={prices}
+          disabled={disabled}
+          onImported={onPrices}
+        />
+      }
+    >
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <PillTabs
@@ -129,6 +173,7 @@ export default function CatalogPriceTableCard({
             tabs={[
               { value: 'included' as Tab, label: copy.included },
               { value: 'excluded' as Tab, label: copy.excluded },
+              { value: 'all' as Tab, label: copy.all },
             ]}
           />
           <SearchField
@@ -155,81 +200,100 @@ export default function CatalogPriceTableCard({
         ) : rows.length === 0 ? (
           <EmptyState
             variant="inline"
-            body={tab === 'included' ? copy.emptyIncluded : copy.emptyExcluded}
+            body={
+              tab === 'included'
+                ? copy.emptyIncluded
+                : tab === 'excluded'
+                  ? copy.emptyExcluded
+                  : copy.emptyAll
+            }
             className="my-4"
           />
         ) : (
           <div className="overflow-x-auto rounded-lg border border-border">
-            <SimpleTable
-              columns={[
-                { key: 'product', label: copy.product },
-                { key: 'base', label: copy.basePrice, align: 'end', className: 'w-32' },
-                ...(tab === 'included'
-                  ? [
-                      {
-                        key: 'catalog',
-                        label: copy.catalogPrice,
-                        align: 'end' as const,
-                        className: 'w-40',
-                      },
-                    ]
-                  : []),
-              ]}
-            >
-              {rows.flatMap((p) =>
-                p.variants.map((v, i) => {
-                  const sub = variantName(v.title, p.variants.length)
-                  const label = sub ? `${p.title} · ${sub}` : p.title
-                  const fixed = prices.find((x) => x.variantId === v.variantId)?.amount ?? ''
-                  return (
-                    <tr key={v.variantId}>
-                      <td className="px-3 py-2">
-                        <span className="flex min-w-0 items-center gap-3">
-                          {i === 0 ? (
-                            <ProductThumb url={p.imageUrl} />
-                          ) : (
-                            <span aria-hidden="true" className="w-8 shrink-0" />
-                          )}
-                          <span className="flex min-w-0 flex-col">
-                            <span className={i === 0 ? 'truncate text-ink-strong' : 'sr-only'}>
-                              {p.title}
-                            </span>
-                            {sub ? (
-                              <span className="truncate text-caption text-muted-foreground">
-                                {sub}
-                              </span>
-                            ) : null}
-                          </span>
+            <table className="w-full min-w-[40rem] text-body">
+              <thead className="border-b border-border bg-muted/40 text-caption text-muted-foreground">
+                <tr>
+                  <th className="w-10 px-3 py-2 text-left font-medium">
+                    <Checkbox
+                      aria-label={copy.selectAll}
+                      checked={allTicked}
+                      disabled={selectDisabled}
+                      onCheckedChange={(on) => setSelected(on === true ? ids : [])}
+                    />
+                  </th>
+                  {selected.length > 0 ? (
+                    <th colSpan={4} className="px-3 py-2 text-left font-medium">
+                      <span className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-ink-strong">{copy.selected(selected.length)}</span>
+                        <span className="flex gap-2">
+                          {canInclude ? (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              loading={moving}
+                              onClick={() => handleMove(true)}
+                            >
+                              {copy.include}
+                            </Button>
+                          ) : null}
+                          {canExclude ? (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              loading={moving}
+                              onClick={() => handleMove(false)}
+                            >
+                              {copy.exclude}
+                            </Button>
+                          ) : null}
                         </span>
-                      </td>
-                      <td className="px-3 py-2 text-right tabular-nums text-muted-foreground">
-                        {v.pricePaise === null ? copy.noPrice : fmt.money(v.pricePaise)}
-                      </td>
-                      {tab === 'included' ? (
-                        <td className="px-3 py-2 text-right tabular-nums">
-                          {editable ? (
-                            <Input
-                              inputMode="decimal"
-                              aria-label={`${copy.catalogPrice}: ${label}`}
-                              placeholder={copy.auto}
-                              title={copy.autoHelp}
-                              value={fixed}
-                              disabled={disabled}
-                              onChange={(e) => handleAmount(v.variantId, label, e.target.value)}
-                              className="ml-auto w-32 text-right"
-                            />
-                          ) : v.pricePaise === null ? (
-                            copy.noPrice
-                          ) : (
-                            fmt.money(adjusted(v.pricePaise))
-                          )}
-                        </td>
-                      ) : null}
-                    </tr>
-                  )
-                }),
-              )}
-            </SimpleTable>
+                      </span>
+                    </th>
+                  ) : (
+                    <>
+                      <th className="px-3 py-2 text-left font-medium">{copy.product}</th>
+                      <th className="w-32 px-3 py-2 text-right font-medium">{copy.basePrice}</th>
+                      <th className="w-36 px-3 py-2 text-right font-medium">
+                        {currency ? copy.priceIn(currency) : copy.catalogPrice}
+                      </th>
+                      <th className="w-36 px-3 py-2 text-right font-medium">{copy.compareAt}</th>
+                    </>
+                  )}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {rows.map((r) => (
+                  <CatalogPriceRows
+                    key={r.productId}
+                    row={r}
+                    showMembership={tab === 'all'}
+                    selected={selected.includes(r.productId)}
+                    expanded={expanded.includes(r.productId)}
+                    editable={r.included && currency !== null}
+                    adjustmentBp={adjustmentBp}
+                    includeCompareAt={includeCompareAt}
+                    currency={currency}
+                    prices={prices}
+                    disabled={disabled}
+                    selectDisabled={selectDisabled}
+                    onSelect={(on) =>
+                      setSelected((s) =>
+                        on ? [...s, r.productId] : s.filter((id) => id !== r.productId),
+                      )
+                    }
+                    onToggle={() =>
+                      setExpanded((s) =>
+                        s.includes(r.productId)
+                          ? s.filter((id) => id !== r.productId)
+                          : [...s, r.productId],
+                      )
+                    }
+                    onPrice={handlePrice}
+                  />
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
         {total > PER_PAGE ? (

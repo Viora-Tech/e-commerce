@@ -25,8 +25,12 @@
  * ORDER IDS: orders go to RapidShyp under our order number (`2471`), with a suffix for the
  * order's later bookings (`2471-2`; `courierOrderRef`), so merchants find them by number on
  * RapidShyp's panel. "Order ... already exists" moves to the next suffix, except for a picked
- * courier: that order is the one an earlier click left there for the merchant, so staff are sent
- * to it instead of a second copy being made (owner, 14 Nov 2026). `providerRef` (what
+ * courier: that order is the one an earlier click left there, so no second copy is made
+ * (owner, 14 Nov 2026). Instead it is found by order id and booked (`bookExisting`, 1 Dec 2026):
+ * Track Order shows its shipment (and AWB, once it has one), else Approve Order gives the id; the
+ * picked courier is then assigned as for a pushed order. Already on an AWB, that AWB is returned;
+ * cancelled there, or not found, or the courier refused, staff are told what to do on RapidShyp.
+ * `providerRef` (what
  * `cancel_order` takes) is RapidShyp's echo of the id, else the id we sent. Known refusal
  * remarks are put in the merchant's words (`./remarks`), RapidShyp's own in brackets after them.
  */
@@ -54,6 +58,7 @@ import {
   createdShipmentId,
   shipmentIdOf,
 } from './shipment-id'
+import type { FoundShipment } from './track'
 
 /** The adapter's own calls this flow is built from (auth, base URL and error mapping included). */
 export type BookingCalls = {
@@ -68,7 +73,7 @@ export type BookingCalls = {
   findShipmentId: (
     orderRef: string,
     contact: { phone: string; email?: string | undefined },
-  ) => Promise<{ id: string | undefined; said: string }>
+  ) => Promise<FoundShipment>
   /** Waits between lookups; tests pass one that does not. */
   wait?: (ms: number) => Promise<void>
   cancel: (orderId: string) => Promise<void>
@@ -238,16 +243,18 @@ async function bookChosen(
   input: CreateShipmentInput,
   courierCode: string,
 ): Promise<CreateShipmentResult> {
-  const { ref, result } = await sendOrder<CreateOrderOnlyResponse>(
-    calls,
-    input,
-    CREATE_ORDER,
-    1,
-  ).catch((error: unknown) => {
+  let sent: { ref: string; result: CreateOrderOnlyResponse }
+  try {
+    sent = await sendOrder<CreateOrderOnlyResponse>(calls, input, CREATE_ORDER, 1)
+  } catch (error) {
     const reason = error instanceof CourierError ? error.reason : undefined
-    throw isDuplicateOrderRemark(reason) ? alreadyThere(calls, input, reason, error) : error
-  })
-  if (isDuplicateOrderRemark(result.remarks)) throw alreadyThere(calls, input, result.remarks)
+    if (!isDuplicateOrderRemark(reason)) throw error
+    return bookExisting(calls, input, courierCode, reason)
+  }
+  const { ref, result } = sent
+  if (isDuplicateOrderRemark(result.remarks)) {
+    return bookExisting(calls, input, courierCode, result.remarks)
+  }
   if (!result.order_id && !createdShipmentId(result)) {
     throw orderRefused(calls.provider, 'RapidShyp rejected the order', result.remarks)
   }
@@ -282,7 +289,97 @@ async function bookChosen(
   return finishBooking(calls, shipmentId, assigned, { orderRef })
 }
 
-/** RapidShyp already holds this order number: an earlier booking left it there, no courier. */
+/** RapidShyp's words for an order it has cancelled (Track Order status, or a refusal remark). */
+const CANCELLED_REMARK = /cancel/i
+
+/**
+ * RapidShyp already holds this order number: an earlier booking left it there. Find it and put the
+ * picked courier on it, never a second copy (`2473-2`). Track Order by order id gives its shipment
+ * once it has an AWB (and says if it is cancelled); before that, Approve Order gives the id.
+ */
+async function bookExisting(
+  calls: BookingCalls,
+  input: CreateShipmentInput,
+  courierCode: string,
+  remark: string | undefined,
+): Promise<CreateShipmentResult> {
+  const ref = courierOrderRef(input)
+  const found = await calls
+    .findShipmentId(ref, { phone: input.to.phone, email: input.to.email })
+    .catch(
+      (error: unknown): FoundShipment => ({
+        id: undefined,
+        said: `failed: ${error instanceof Error ? error.message : String(error)}`,
+      }),
+    )
+  if (found.cancelled) {
+    throw cancelledThere(calls, ref, `track_order: shipment ${found.id} cancelled`)
+  }
+  if (found.id && found.awb)
+    return alreadyBooked(calls, ref, { ...found, id: found.id, awb: found.awb })
+  const approved = found.id ? { id: found.id, said: '' } : await approveForShipmentId(calls, ref)
+  const why = `create_order: ${remark ?? ''}; track_order: ${found.said || `shipment ${found.id}`}; approve_orders: ${approved.said}`
+  if (!approved.id) {
+    throw CANCELLED_REMARK.test(approved.said)
+      ? cancelledThere(calls, ref, why)
+      : alreadyThere(calls, input, why)
+  }
+  // The order still has the package of the earlier booking: it ships, and bills, as this one.
+  await updatePushedPackage(calls.post, calls.provider, calls.config.storeName, ref, input)
+  let assigned: AssignedAwb
+  try {
+    assigned = await calls.assignAwb(approved.id, courierCode)
+  } catch (error) {
+    // No answer at all (timeout, outage, auth) keeps its own kind, as for any booking.
+    if (!(error instanceof CourierError)) throw error
+    if (error.kind !== 'rejected' && error.reason === undefined) throw error
+    const said = error.reason?.trim() || error.message
+    throw CANCELLED_REMARK.test(said)
+      ? cancelledThere(calls, ref, `${why}; assign_awb: ${said}`)
+      : alreadyThere(calls, input, `${why}; assign_awb: ${said}`, error)
+  }
+  return finishBooking(calls, approved.id, assigned, { orderRef: ref })
+}
+
+/**
+ * The order an earlier booking left on RapidShyp already has an AWB: that is the booking, nothing
+ * is booked again and no pickup is asked for (Create pickup does that if it is not on one). With
+ * no courier name from Track Order, staff are given the AWB to add by hand instead.
+ */
+async function alreadyBooked(
+  calls: BookingCalls,
+  ref: string,
+  found: FoundShipment & { id: string; awb: string },
+): Promise<CreateShipmentResult> {
+  if (!found.courierName) {
+    throw new CourierError(
+      'rejected',
+      calls.provider,
+      `Order ${ref} is already booked on RapidShyp from an earlier booking, on AWB ${found.awb}, but RapidShyp did not say which courier. Check order ${ref} in RapidShyp (Orders, search ${ref}), then add AWB ${found.awb} here with Ship › Shipped yourself.`,
+      { reason: `track_order: shipment ${found.id}, AWB ${found.awb}, no courier name` },
+    )
+  }
+  const given = await calls.generateLabel([found.id]).catch(() => undefined)
+  const labelUrl = given && /^https:\/\//i.test(given) ? given : undefined
+  return {
+    waybill: found.awb,
+    providerRef: ref,
+    ...(labelUrl ? { labelUrl } : { labelViaProvider: true }),
+    bookedService: { label: found.courierName },
+  }
+}
+
+/** The order with this number is cancelled on RapidShyp: say so, and make no second copy. */
+function cancelledThere(calls: BookingCalls, ref: string, reason: string): CourierError {
+  return new CourierError(
+    'rejected',
+    calls.provider,
+    `Order ${ref} is on RapidShyp from an earlier booking but cancelled there, so it cannot be booked again under ${ref}, and we did not make a second copy. Book it in RapidShyp, then add its AWB here with Ship › Shipped yourself.`,
+    { reason },
+  )
+}
+
+/** The order is on RapidShyp but we could not put the courier on it: the merchant does, there. */
 function alreadyThere(
   calls: BookingCalls,
   input: CreateShipmentInput,

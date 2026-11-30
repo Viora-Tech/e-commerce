@@ -3,6 +3,7 @@
 import { FieldLabel } from '@commerce/ui/shadcn/field'
 import { Input } from '@commerce/ui/shadcn/input'
 import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
+import { Switch } from '@commerce/ui/shadcn/switch'
 import type { ReactNode } from 'react'
 import DataCard from '@/components/layout/data-card'
 import PickedField from '@/components/pickers/picked-field'
@@ -12,7 +13,7 @@ import type { CatalogFormState, FixedPriceDraft } from './catalog-form-state'
 import { catalogTab } from './catalog-pick-sources'
 
 type CatalogPricesCardProps = {
-  form: Pick<CatalogFormState, 'percent' | 'direction' | 'prices'>
+  form: Pick<CatalogFormState, 'percent' | 'direction' | 'includeCompareAt' | 'prices'>
   /** The currency fixed prices are typed in: the first market abroad picked; null without one. */
   currency: string | null
   /** A rupee market uses the catalog: its prices stay the products' own. */
@@ -48,6 +49,7 @@ export default function CatalogPricesCard({
           form.prices.find((p) => p.variantId === id) ?? {
             variantId: id,
             amount: '',
+            compareAt: '',
             item: { id, title: '' },
           },
       ),
@@ -99,7 +101,23 @@ export default function CatalogPricesCard({
                   <NativeSelectOption value="up">{copy.direction.up}</NativeSelectOption>
                   <NativeSelectOption value="down">{copy.direction.down}</NativeSelectOption>
                 </NativeSelect>
+                {/* Shopify's switch beside the adjustment: compare-at prices move with it. */}
+                <label
+                  htmlFor="catalog-compare-at"
+                  className="inline-flex h-9 items-center gap-2 text-body text-ink-strong"
+                >
+                  <Switch
+                    id="catalog-compare-at"
+                    checked={form.includeCompareAt}
+                    disabled={disabled}
+                    onCheckedChange={(on) => onChange({ includeCompareAt: on })}
+                  />
+                  {copy.includeCompareAt}
+                </label>
               </div>
+              <p className="text-caption text-muted-foreground">
+                {form.includeCompareAt ? copy.includeCompareAtOn : copy.includeCompareAtOff}
+              </p>
             </PriceRow>
             <PriceRow label={copy.overrides}>
               {currency ? (

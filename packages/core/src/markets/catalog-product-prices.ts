@@ -15,6 +15,8 @@ export const CatalogProductPricesSchema = z.object({
   id: z.uuid(),
   /** The Included tab, or Excluded (products the catalog does not sell). */
   included: z.boolean().default(true),
+  /** Shopify's tabs; overrides `included` when sent. All lists both, each row marked. */
+  tab: z.enum(['included', 'excluded', 'all']).optional(),
   search: z.string().trim().max(200).optional(),
   page: z.number().int().min(1).default(1),
   perPage: z.number().int().min(1).max(50).default(20),
@@ -25,7 +27,16 @@ export type CatalogProductPriceRow = {
   productId: string
   title: string
   imageUrl: string | null
-  variants: { variantId: string; title: string; pricePaise: number | null }[]
+  /** The catalog sells it (always true on the Included tab). */
+  included: boolean
+  variants: {
+    variantId: string
+    title: string
+    sku: string | null
+    pricePaise: number | null
+    /** The store's compare-at price (MRP), for comparison. */
+    mrpPaise: number | null
+  }[]
 }
 
 /** One page of a catalog's included or excluded live products, A–Z, with their variants. */
@@ -39,15 +50,22 @@ export async function catalogProductPrices(
     .from(catalog)
     .where(eq(catalog.id, input.id))
   if (!row) throw new CatalogError('CATALOG_NOT_FOUND', 'Catalog not found', ctx.storeId)
+  const tab = input.tab ?? (input.included ? 'included' : 'excluded')
   // "All products" leaves nothing out; "Chosen" sells its products and its collections' products.
-  const membership =
+  const inCatalog =
     row.scope === 'all'
-      ? input.included
-        ? undefined
-        : sql`false`
-      : input.included
-        ? sql`${product.id} in ${chosenProducts(input.id)}`
-        : sql`${product.id} not in ${chosenProducts(input.id)}`
+      ? sql<boolean>`true`
+      : sql<boolean>`${product.id} in ${chosenProducts(input.id)}`
+  const membership =
+    tab === 'all'
+      ? undefined
+      : row.scope === 'all'
+        ? tab === 'included'
+          ? undefined
+          : sql`false`
+        : tab === 'included'
+          ? sql`${product.id} in ${chosenProducts(input.id)}`
+          : sql`${product.id} not in ${chosenProducts(input.id)}`
   const where = and(
     eq(product.status, 'active'),
     eq(product.isSystemTest, false),
@@ -56,7 +74,7 @@ export async function catalogProductPrices(
   )
   const [counted] = await ctx.tx.select({ n: count() }).from(product).where(where)
   const products = await ctx.tx
-    .select({ productId: product.id, title: product.title })
+    .select({ productId: product.id, title: product.title, included: inCatalog })
     .from(product)
     .where(where)
     .orderBy(asc(product.title), asc(product.id))
@@ -70,7 +88,9 @@ export async function catalogProductPrices(
         productId: variant.productId,
         variantId: variant.id,
         title: variant.title,
+        sku: variant.sku,
         pricePaise: variant.pricePaise,
+        mrpPaise: variant.mrpPaise,
       })
       .from(variant)
       .where(and(inArray(variant.productId, ids), isNull(variant.archivedAt)))
@@ -85,6 +105,7 @@ export async function catalogProductPrices(
     total: Number(counted?.n ?? 0),
     rows: products.map((p) => ({
       ...p,
+      included: Boolean(p.included),
       imageUrl: images.find((i) => i.productId === p.productId)?.url ?? null,
       variants: variants
         .filter((v) => v.productId === p.productId)

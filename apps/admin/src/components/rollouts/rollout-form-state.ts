@@ -10,6 +10,41 @@ export type DiscountPick = {
   status: 'active' | 'disabled'
 }
 
+/** One catalog the rollout changes, as the form edits it: the percent is typed text. */
+export type CatalogChangeForm = {
+  catalogId: string
+  name: string | null
+  status: 'active' | 'draft'
+  percent: string
+  direction: 'up' | 'down'
+  includeCompareAt: boolean
+}
+
+/** Basis points from a catalog change's typed percent; null when it is not a number. */
+export function catalogChangeBp(c: CatalogChangeForm): number | null {
+  const n = Number(c.percent.trim() || '0')
+  if (!Number.isFinite(n) || n < 0) return null
+  return Math.round(n * 100) * (c.direction === 'down' ? -1 : 1)
+}
+
+/** A catalog's settings as a change starts from them. */
+export function catalogChangeFrom(c: {
+  id: string
+  name: string | null
+  status: 'active' | 'draft'
+  priceAdjustmentBp: number
+  includeCompareAt: boolean
+}): CatalogChangeForm {
+  return {
+    catalogId: c.id,
+    name: c.name,
+    status: c.status,
+    percent: String(Math.abs(c.priceAdjustmentBp) / 100),
+    direction: c.priceAdjustmentBp < 0 ? 'down' : 'up',
+    includeCompareAt: c.includeCompareAt,
+  }
+}
+
 /** An A/B test's audience as the form edits it; the target is the field's text. */
 export type AudienceForm = {
   split: number
@@ -31,6 +66,8 @@ export type RolloutFormState = {
   themeId: string | null
   branding: CheckoutBranding | null
   discounts: DiscountPick[]
+  /** Catalogs whose status, percent and compare-at switch change at the start. */
+  catalogs: CatalogChangeForm[]
   notes: string
   /** Null: the changes go live for everyone; set: an A/B test, Control vs Treatment. */
   audience: AudienceForm | null
@@ -51,6 +88,7 @@ export function emptyRollout(): RolloutFormState {
     themeId: null,
     branding: null,
     discounts: [],
+    catalogs: [],
     notes: '',
     audience: null,
   }
@@ -70,6 +108,19 @@ export function fromRollout(r: RolloutView): RolloutFormState {
       branding?.kind === 'checkout_branding' ? (branding.branding as CheckoutBranding) : null,
     discounts: r.changes.flatMap((c) =>
       c.kind === 'discount' ? [{ id: c.discountId, title: c.label, status: c.status }] : [],
+    ),
+    catalogs: r.changes.flatMap((c) =>
+      c.kind === 'catalog'
+        ? [
+            catalogChangeFrom({
+              id: c.catalogId,
+              name: c.label,
+              status: c.status,
+              priceAdjustmentBp: c.priceAdjustmentBp,
+              includeCompareAt: c.includeCompareAt,
+            }),
+          ]
+        : [],
     ),
     notes: r.notes,
     audience: r.audience
@@ -98,6 +149,14 @@ export function toRolloutInput(f: RolloutFormState) {
       kind: 'discount' as const,
       discountId: d.id,
       status: d.status,
+    })),
+    ...f.catalogs.map((c) => ({
+      kind: 'catalog' as const,
+      catalogId: c.catalogId,
+      status: c.status,
+      // A typo saves no change to the percent; the field shows its error first.
+      priceAdjustmentBp: catalogChangeBp(c) ?? 0,
+      includeCompareAt: c.includeCompareAt,
     })),
   ]
   return {
@@ -133,7 +192,9 @@ type Copy = typeof rolloutsContent
 /** "Theme · Checkout · 3 discounts" for the list. */
 export function changesSummary(r: RolloutView, copy: Copy): string {
   const discounts = r.changes.filter((c) => c.kind === 'discount').length
+  const catalogs = r.changes.filter((c) => c.kind === 'catalog').length
   const parts = [
+    catalogs > 0 ? copy.summary.catalogs(catalogs) : null,
     r.changes.some((c) => c.kind === 'theme') ? copy.summary.theme : null,
     r.changes.some((c) => c.kind === 'checkout_branding') ? copy.summary.checkout : null,
     discounts > 0 ? copy.summary.discounts(discounts) : null,

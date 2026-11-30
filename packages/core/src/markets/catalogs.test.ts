@@ -20,15 +20,8 @@ import type { StoreContext } from '../context'
 import { NotSoldInMarket } from '../errors'
 import { catalogProductPrices } from './catalog-product-prices'
 import { combineAdjustments, soldInRequestCatalog, withCatalogPricing } from './catalog-rules'
-import {
-  createCatalog,
-  deleteCatalog,
-  getCatalog,
-  listCatalogs,
-  storeMarketCatalogs,
-  unsoldInMarket,
-  updateCatalog,
-} from './catalogs'
+import { storeMarketCatalogs, unsoldInMarket } from './catalog-storefront'
+import { createCatalog, deleteCatalog, getCatalog, listCatalogs, updateCatalog } from './catalogs'
 import { storeMarketPricing } from './rates'
 import { createMarket, ensurePrimaryMarket, listMarkets } from './service'
 
@@ -247,7 +240,13 @@ describe('catalog price table (audit #161)', () => {
     const inChosen = await inStore(storeId, (ctx) => catalogProductPrices(ctx, { id: chosen.id }))
     expect(inChosen.total).toBe(1)
     expect(inChosen.rows[0]?.variants).toEqual([
-      { variantId: shirt.variantId, title: 'Default', pricePaise: 100_000 },
+      {
+        variantId: shirt.variantId,
+        title: 'Default',
+        sku: null,
+        pricePaise: 100_000,
+        mrpPaise: null,
+      },
     ])
     const out = await inStore(storeId, (ctx) =>
       catalogProductPrices(ctx, { id: chosen.id, included: false }),

@@ -95,7 +95,12 @@ import { eddDaysFromToday } from './edd'
 import { packageDetails } from './package'
 import { scheduleRapidshypPickups } from './pickup'
 import { explainRapidshypRemark, rapidshypRefusal } from './remarks'
-import { rapidshypTracking, type TrackOrderResponse } from './track'
+import {
+  type FoundShipment,
+  foundShipment,
+  rapidshypTracking,
+  type TrackOrderResponse,
+} from './track'
 
 export const RAPIDSHYP_BASE_URL = 'https://api.rapidshyp.com'
 
@@ -549,7 +554,7 @@ export class RapidshypProvider implements ShippingProvider {
   private async findShipmentId(
     orderId: string,
     contact: { phone: string; email?: string | undefined },
-  ): Promise<{ id: string | undefined; said: string }> {
+  ): Promise<FoundShipment> {
     const phone = contact.phone.replace(/\D/g, '').slice(-10)
     const asks = [{ orderId }, { orderId, contact: phone }]
     const said: string[] = []
@@ -557,8 +562,8 @@ export class RapidshypProvider implements ShippingProvider {
       try {
         const data = await this.postJson<TrackOrderResponse>('/rapidshyp/apis/v1/track_order', body)
         const shipments = data.records?.flatMap((r) => r.shipment_details ?? []) ?? []
-        const hit = shipments.find((d) => d.shipment_id)
-        if (hit?.shipment_id) return { id: String(hit.shipment_id), said: '' }
+        const found = foundShipment(shipments)
+        if (found) return found
         said.push(
           `${'contact' in body ? 'with phone' : 'by order id'}: success ${String(data.success)}, "${data.msg ?? ''}", ${data.records?.length ?? 0} records, ${shipments.length} shipments`,
         )

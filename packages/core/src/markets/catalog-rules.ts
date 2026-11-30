@@ -13,6 +13,10 @@ export type CatalogPricing = {
   adjustmentBp: number
   /** Fixed prices in the market's currency minor units, by variant id. */
   fixedMinor: Readonly<Record<string, number>>
+  /** A fixed price's compare-at price, same units, by variant id (absent: none). */
+  compareAtMinor?: Readonly<Record<string, number>> | undefined
+  /** "Include compare-at price": false shows no converted compare-at price. Default true. */
+  includeCompareAt?: boolean | undefined
 }
 
 /** Two adjustments one after the other, as one: +10% then -10% is -1%, not 0. */
@@ -22,7 +26,8 @@ export function combineAdjustments(marketBp: number, catalogBp: number): number 
 
 /**
  * A market's pricing with its catalog on top: the catalog's percent after the market's own
- * adjustment, then the market's rounding; fixed prices as typed. A rupee market keeps its
+ * adjustment, then the market's rounding; fixed prices (and their compare-at prices) as typed;
+ * "Include compare-at price" off hides converted compare-at prices. A rupee market keeps its
  * pricing as it is: its checkout charges the product's own price, so a catalog there only
  * chooses products (the admin refuses price changes for one).
  */
@@ -32,11 +37,15 @@ export function withCatalogPricing(
 ): MarketPricing | null {
   if (!base || !catalog || base.currency === 'INR') return base
   const hasFixed = Object.keys(catalog.fixedMinor).length > 0
-  if (catalog.adjustmentBp === 0 && !hasFixed) return base
+  const hideCompareAt = catalog.includeCompareAt === false
+  if (catalog.adjustmentBp === 0 && !hasFixed && !hideCompareAt) return base
+  const compareAt = catalog.compareAtMinor ?? {}
   return {
     ...base,
     adjustmentBp: combineAdjustments(base.adjustmentBp, catalog.adjustmentBp),
     ...(hasFixed ? { fixedMinor: catalog.fixedMinor } : {}),
+    ...(Object.keys(compareAt).length > 0 ? { compareAtFixedMinor: compareAt } : {}),
+    ...(hideCompareAt ? { hideCompareAt: true } : {}),
   }
 }
 

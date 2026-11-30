@@ -1870,6 +1870,20 @@
       "when": 1796700000000,
       "tag": "0282_courier_calculated_rates",
       "breakpoints": true
+    },
+    {
+      "idx": 267,
+      "version": "7",
+      "when": 1796780000000,
+      "tag": "0283_catalog_compare_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 268,
+      "version": "7",
+      "when": 1796860000000,
+      "tag": "0284_rollout_catalog_change",
+      "breakpoints": true
     }
   ]
 }

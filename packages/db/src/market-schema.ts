@@ -142,6 +142,11 @@ export const catalog = pgTable(
     scope: text('scope', { enum: CATALOG_SCOPES }).notNull().default('all'),
     /** Basis points on top of the market's converted price (and its adjustment): -1000 is 10% off. */
     priceAdjustmentBp: integer('price_adjustment_bp').notNull().default(0),
+    /**
+     * Shopify's "Include compare-at price" (0283): on, compare-at prices move with the
+     * adjustment; off, the catalog's markets show no compare-at price.
+     */
+    includeCompareAt: boolean('include_compare_at').notNull().default(true),
     createdAt: createdAt(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -210,12 +215,18 @@ export const catalogPrice = pgTable(
       .references(() => variant.id, { onDelete: 'cascade' }),
     currency: text('currency').notNull(),
     amountMinor: bigint('amount_minor', { mode: 'number' }).notNull(),
+    /** The variant's compare-at price beside its fixed price, same units (0283); null shows none. */
+    compareAtMinor: bigint('compare_at_minor', { mode: 'number' }),
     createdAt: createdAt(),
   },
   (t) => [
     uniqueIndex('catalog_price_unique').on(t.catalogId, t.variantId),
     check('catalog_price_currency', sql`${t.currency} ~ '^[A-Z]{3}$'`),
     check('catalog_price_positive', sql`${t.amountMinor} > 0`),
+    check(
+      'catalog_price_compare_at_positive',
+      sql`${t.compareAtMinor} is null or ${t.compareAtMinor} > 0`,
+    ),
   ],
 )
 

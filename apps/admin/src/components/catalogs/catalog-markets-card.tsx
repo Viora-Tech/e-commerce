@@ -1,11 +1,13 @@
 'use client'
 
 import type { CatalogSummary, MarketView } from '@commerce/core'
-import { Globe, XIcon } from '@commerce/ui/icons'
-import ActionMenu from '@/components/layout/action-menu'
+import { Globe, Plus, XIcon } from '@commerce/ui/icons'
+import { Button } from '@commerce/ui/shadcn/button'
+import { useState } from 'react'
 import EmptyState from '@/components/layout/empty-state'
 import { catalogsContent } from '@/data/catalogs'
 import { useCopy } from '@/hooks/use-copy'
+import CatalogAssignMarketsDialog from './catalog-assign-markets-dialog'
 
 type CatalogMarketsCardProps = {
   /** The catalog being edited; null while it is new. */
@@ -20,7 +22,7 @@ type CatalogMarketsCardProps = {
 
 /**
  * The markets that sell from this catalog, as Shopify's row: a chip per market with a remove
- * button, and "Add market" for the rest. A market uses one catalog, so a note says which
+ * button, and "Add a market", which opens Shopify's Assign markets dialog. A market uses one catalog, so a note says which
  * catalog a picked market leaves.
  */
 export default function CatalogMarketsCard({
@@ -33,6 +35,7 @@ export default function CatalogMarketsCard({
 }: CatalogMarketsCardProps) {
   // Hooks
   const { form: copy } = useCopy(catalogsContent)
+  const [assigning, setAssigning] = useState(false)
 
   // Render logic
   const otherCatalog = (m: MarketView) =>
@@ -40,7 +43,6 @@ export default function CatalogMarketsCard({
       ? (catalogs.find((c) => c.id === m.catalogId)?.name ?? null)
       : null
   const picked = markets.filter((m) => marketIds.includes(m.id))
-  const rest = markets.filter((m) => !marketIds.includes(m.id))
   const moves = picked.flatMap((m) => {
     const other = otherCatalog(m)
     return other ? [`${m.name}: ${copy.movesFrom(other)}`] : []
@@ -75,24 +77,15 @@ export default function CatalogMarketsCard({
                 </button>
               </span>
             ))}
-            {rest.length > 0 ? (
-              <ActionMenu
-                label={copy.addMarket}
-                trigger="button"
-                variant="outline"
-                size="sm"
-                align="start"
-                disabled={disabled}
-                items={rest.map((m) => {
-                  const other = otherCatalog(m)
-                  return {
-                    label: other ? `${m.name} · ${copy.usesOther(other)}` : m.name,
-                    icon: Globe,
-                    onSelect: () => onChange([...marketIds, m.id]),
-                  }
-                })}
-              />
-            ) : null}
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={disabled}
+              onClick={() => setAssigning(true)}
+            >
+              <Plus aria-hidden="true" />
+              {copy.addMarket}
+            </Button>
           </div>
         )}
         {picked.some((m) => m.currency === 'INR') ? (
@@ -105,6 +98,17 @@ export default function CatalogMarketsCard({
         ))}
         <p className="text-caption text-muted-foreground">{copy.marketsHelp}</p>
       </div>
+      <CatalogAssignMarketsDialog
+        open={assigning}
+        onOpenChange={setAssigning}
+        markets={markets}
+        marketIds={marketIds}
+        noteOf={(m) => {
+          const other = otherCatalog(m)
+          return other ? copy.usesOther(other) : null
+        }}
+        onDone={onChange}
+      />
     </div>
   )
 }

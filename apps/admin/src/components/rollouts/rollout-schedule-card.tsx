@@ -14,6 +14,8 @@ import { rolloutsContent } from '@/data/rollouts'
 import { useCopy } from '@/hooks/use-copy'
 import type { RolloutFormState } from './rollout-form-state'
 import RolloutOption from './rollout-option'
+import type { TimelineRollout } from './rollout-page-data'
+import RolloutTimeline from './rollout-timeline'
 
 type RolloutScheduleCardProps = {
   form: Pick<RolloutFormState, 'kind' | 'startsAt' | 'endsAt' | 'endAction'>
@@ -22,15 +24,24 @@ type RolloutScheduleCardProps = {
   startDisabled: boolean
   /** The end and what happens at it are fixed once the rollout ended. */
   endDisabled: boolean
+  /** Other rollouts, for the timeline strip at the top. */
+  timeline: TimelineRollout[]
+  /** This rollout, left out of the strip; null while new. */
+  rolloutId: string | null
   onChange: (patch: Partial<RolloutFormState>) => void
 }
 
-/** When the rollout starts and, for an event, when it ends and what happens then. */
+/**
+ * When the rollout starts and, for an event, when it ends and what happens then, under
+ * Shopify's strip of other rollouts around today.
+ */
 export default function RolloutScheduleCard({
   form,
   endError,
   startDisabled,
   endDisabled,
+  timeline,
+  rolloutId,
   onChange,
 }: RolloutScheduleCardProps) {
   // Hooks
@@ -42,6 +53,7 @@ export default function RolloutScheduleCard({
   return (
     <DataCard title={copy.heading}>
       <FieldGroup>
+        <RolloutTimeline rollouts={timeline} selfId={rolloutId} />
         <div className="grid gap-4 md:grid-cols-2">
           <Field>
             <FieldLabel htmlFor="rollout-start">{copy.start}</FieldLabel>

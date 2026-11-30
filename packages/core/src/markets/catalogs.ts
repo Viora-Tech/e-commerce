@@ -1,10 +1,10 @@
 /** SOURCE OF TRUTH: listCatalogs, getCatalog, createCatalog, updateCatalog, deleteCatalog,
- *   storeMarketCatalogs, unsoldInMarket, CatalogError
+ *   CatalogError (the storefront's half, `storeMarketCatalogs` and `unsoldInMarket`, is
+ *   catalog-storefront.ts)
  * WHAT:  Markets › Catalogs, Shopify style: a named set of products (all, or chosen products and
  *        collections) with optional price changes (a percent, fixed prices per variant), used by
  *        the markets it is given to (one catalog per market). A draft catalog is kept but not
- *        applied. `storeMarketCatalogs` is what the storefront reads; `unsoldInMarket` is the
- *        cart and checkout's check.
+ *        applied.
  * WHY:   A market abroad may sell part of the range at its own prices. India (no catalog) sells
  *        everything at the product's own price, exactly as before.
  * WHERE: `catalogs.*` (api), Markets › Catalogs (admin), `storeMarketPricing`, addToCart, placeOrder.
@@ -20,7 +20,6 @@ import {
   catalogProduct,
   collection,
   collectionProduct,
-  type Db,
   market,
   product,
   type StoreTx,
@@ -30,7 +29,6 @@ import { and, asc, count, eq, inArray, isNull, notInArray, type SQL, sql } from 
 import { z } from 'zod'
 import type { StoreContext } from '../context'
 import { CommerceError } from '../errors'
-import type { CatalogPricing } from './catalog-rules'
 
 /** Why a catalog change was refused, in words the merchant can act on. */
 export class CatalogError extends CommerceError {
@@ -50,6 +48,8 @@ const PriceSchema = z.object({
     .toUpperCase()
     .regex(/^[A-Z]{3}$/),
   amountMinor: z.number().int().positive().max(1_000_000_000_000),
+  /** Shopify's compare-at price beside the fixed price, same units; null shows none. */
+  compareAtMinor: z.number().int().positive().max(1_000_000_000_000).nullable().default(null),
 })
 
 const fields = {
@@ -58,6 +58,8 @@ const fields = {
   scope: z.enum(CATALOG_SCOPES),
   /** -9000 to +20000 basis points: 90% off to 200% more. */
   priceAdjustmentBp: z.number().int().min(-9000).max(20000),
+  /** Shopify's "Include compare-at price": compare-at prices move with the adjustment. */
+  includeCompareAt: z.boolean(),
   productIds: z.array(z.uuid()).max(MAX_ITEMS),
   collectionIds: z.array(z.uuid()).max(MAX_ITEMS),
   prices: z.array(PriceSchema).max(MAX_ITEMS),
@@ -70,6 +72,7 @@ export const CatalogCreateSchema = z.object({
   status: fields.status.default('active'),
   scope: fields.scope.default('all'),
   priceAdjustmentBp: fields.priceAdjustmentBp.default(0),
+  includeCompareAt: fields.includeCompareAt.default(true),
   productIds: fields.productIds.default([]),
   collectionIds: fields.collectionIds.default([]),
   prices: fields.prices.default([]),
@@ -84,6 +87,7 @@ export const CatalogUpdateSchema = z.object({
   status: fields.status.optional(),
   scope: fields.scope.optional(),
   priceAdjustmentBp: fields.priceAdjustmentBp.optional(),
+  includeCompareAt: fields.includeCompareAt.optional(),
   productIds: fields.productIds.optional(),
   collectionIds: fields.collectionIds.optional(),
   prices: fields.prices.optional(),
@@ -103,6 +107,7 @@ export type CatalogSummary = {
   status: CatalogStatus
   scope: CatalogScope
   priceAdjustmentBp: number
+  includeCompareAt: boolean
   /** Products it sells today: every active product for `all`. */
   productCount: number
   fixedPriceCount: number
@@ -117,6 +122,7 @@ export type CatalogPriceView = {
   variantTitle: string
   currency: string
   amountMinor: number
+  compareAtMinor: number | null
   /** The variant's own price, for comparison. */
   pricePaise: number | null
 }
@@ -181,6 +187,7 @@ async function summaries(tx: StoreTx, id?: string): Promise<CatalogSummary[]> {
     status: r.status,
     scope: r.scope,
     priceAdjustmentBp: r.priceAdjustmentBp,
+    includeCompareAt: r.includeCompareAt,
     productCount: r.scope === 'all' ? Number(all?.n ?? 0) : (counts.get(r.id) ?? 0),
     fixedPriceCount: Number(prices.find((p) => p.catalogId === r.id)?.n ?? 0),
     markets: markets.filter((m) => m.catalogId === r.id).map(({ catalogId: _c, ...m }) => m),
@@ -214,6 +221,7 @@ export async function getCatalog(ctx: StoreContext, id: string): Promise<Catalog
       variantTitle: variant.title,
       currency: catalogPrice.currency,
       amountMinor: catalogPrice.amountMinor,
+      compareAtMinor: catalogPrice.compareAtMinor,
       pricePaise: variant.pricePaise,
     })
     .from(catalogPrice)
@@ -234,6 +242,7 @@ type Draft = {
   status: CatalogStatus
   scope: CatalogScope
   priceAdjustmentBp: number
+  includeCompareAt: boolean
   productIds: string[]
   collectionIds: string[]
   prices: z.infer<typeof PriceSchema>[]
@@ -249,6 +258,9 @@ async function checkDraft(ctx: StoreContext, d: Draft): Promise<Draft> {
   const collectionIds = [...new Set(d.collectionIds)]
   const marketIds = [...new Set(d.marketIds)]
   const prices = [...new Map(d.prices.map((p) => [p.variantId, p])).values()]
+  if (prices.some((p) => p.compareAtMinor !== null && p.compareAtMinor <= p.amountMinor)) {
+    throw invalid(ctx, 'A compare-at price must be higher than its price')
+  }
   const known = async (ids: string[], table: typeof product | typeof collection) =>
     ids.length === 0
       ? 0
@@ -290,7 +302,10 @@ async function checkDraft(ctx: StoreContext, d: Draft): Promise<Draft> {
   // A rupee market charges the product's own price at checkout: a catalog there only chooses
   // products, so its prices could never match what the shopper pays.
   const rupee = markets.find((m) => m.currency === 'INR')
-  if (rupee && (d.priceAdjustmentBp !== 0 || prices.some((p) => p.currency === 'INR'))) {
+  if (
+    rupee &&
+    (d.priceAdjustmentBp !== 0 || !d.includeCompareAt || prices.some((p) => p.currency === 'INR'))
+  ) {
     throw invalid(
       ctx,
       `${rupee.name} sells in rupees, where checkout charges each product's own price. Change the price on the product, or leave this catalog's prices as they are.`,
@@ -354,6 +369,7 @@ export async function createCatalog(
       status: d.status,
       scope: d.scope,
       priceAdjustmentBp: d.priceAdjustmentBp,
+      includeCompareAt: d.includeCompareAt,
     })
     .returning({ id: catalog.id })
   if (!row) throw new Error('catalog insert returned nothing')
@@ -378,6 +394,7 @@ export async function updateCatalog(
     status: parsed.status ?? current.status,
     scope: parsed.scope ?? current.scope,
     priceAdjustmentBp: parsed.priceAdjustmentBp ?? current.priceAdjustmentBp,
+    includeCompareAt: parsed.includeCompareAt ?? current.includeCompareAt,
     productIds: parsed.productIds ?? current.productIds,
     collectionIds: parsed.collectionIds ?? current.collectionIds,
     prices:
@@ -386,6 +403,7 @@ export async function updateCatalog(
         variantId: p.variantId,
         currency: p.currency,
         amountMinor: p.amountMinor,
+        compareAtMinor: p.compareAtMinor,
       })),
     marketIds: parsed.marketIds ?? current.markets.map((m) => m.id),
   })
@@ -396,6 +414,7 @@ export async function updateCatalog(
       status: d.status,
       scope: d.scope,
       priceAdjustmentBp: d.priceAdjustmentBp,
+      includeCompareAt: d.includeCompareAt,
     })
     .where(eq(catalog.id, parsed.id))
   const parts = new Set(
@@ -413,87 +432,4 @@ export async function deleteCatalog(ctx: StoreContext, id: string): Promise<void
   if (gone.length === 0) {
     throw new CatalogError('CATALOG_NOT_FOUND', 'Catalog not found', ctx.storeId)
   }
-}
-
-/** What one market's active catalog does on the storefront. */
-export type MarketCatalog = {
-  catalogId: string
-  /** Sells chosen products only: listings hide the rest, the cart and checkout refuse them. */
-  chosen: boolean
-  pricing: CatalogPricing
-}
-
-/**
- * Each market's active catalog by market id (read under the store's RLS); markets without
- * one, or with a draft, are absent. Fixed prices are kept only in the market's own currency.
- */
-export async function storeMarketCatalogs(tx: Db | StoreTx): Promise<Map<string, MarketCatalog>> {
-  const rows = await tx
-    .select({
-      marketId: market.id,
-      currency: market.currency,
-      catalogId: catalog.id,
-      scope: catalog.scope,
-      adjustmentBp: catalog.priceAdjustmentBp,
-    })
-    .from(market)
-    .innerJoin(catalog, eq(catalog.id, market.catalogId))
-    .where(eq(catalog.status, 'active'))
-  if (rows.length === 0) return new Map()
-  const prices = await tx
-    .select({
-      catalogId: catalogPrice.catalogId,
-      variantId: catalogPrice.variantId,
-      currency: catalogPrice.currency,
-      amountMinor: catalogPrice.amountMinor,
-    })
-    .from(catalogPrice)
-    .where(
-      inArray(
-        catalogPrice.catalogId,
-        rows.map((r) => r.catalogId),
-      ),
-    )
-  return new Map(
-    rows.map((r) => [
-      r.marketId,
-      {
-        catalogId: r.catalogId,
-        chosen: r.scope === 'chosen',
-        pricing: {
-          adjustmentBp: r.adjustmentBp,
-          fixedMinor: Object.fromEntries(
-            prices
-              .filter((p) => p.catalogId === r.catalogId && p.currency === r.currency)
-              .map((p) => [p.variantId, p.amountMinor]),
-          ),
-        },
-      },
-    ]),
-  )
-}
-
-/**
- * Of these products, the ones the market's catalog does not sell: none without a market, a
- * catalog, or when its catalog is a draft or sells everything. The cart and checkout refuse them.
- */
-export async function unsoldInMarket(
-  tx: StoreTx,
-  marketId: string | null | undefined,
-  productIds: string[],
-): Promise<string[]> {
-  if (!marketId || productIds.length === 0) return []
-  const [m] = await tx
-    .select({ catalogId: catalog.id })
-    .from(market)
-    .innerJoin(catalog, eq(catalog.id, market.catalogId))
-    .where(and(eq(market.id, marketId), eq(catalog.status, 'active'), eq(catalog.scope, 'chosen')))
-  if (!m) return []
-  const wanted = [...new Set(productIds)]
-  const sold = await tx
-    .select({ id: product.id })
-    .from(product)
-    .where(and(inArray(product.id, wanted), sql`${product.id} in ${chosenProducts(m.catalogId)}`))
-  const ok = new Set(sold.map((r) => r.id))
-  return wanted.filter((id) => !ok.has(id))
 }

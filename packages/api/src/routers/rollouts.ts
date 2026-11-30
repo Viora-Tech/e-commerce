@@ -13,6 +13,7 @@ import {
   RolloutStatusSchema,
   resumeRollout,
   rolloutAbResults,
+  rolloutCatalogOptions,
   rolloutConflicts,
   rolloutDiscountOptions,
   rolloutHolds,
@@ -54,7 +55,7 @@ const manage = () => can(permissions.ROLLOUTS_MANAGE)
 const IdSchema = z.object({ id: z.uuid() })
 
 /**
- * Markets → Rollouts: changes to the live theme, the checkout branding and discounts that go
+ * Markets → Rollouts: changes to the live theme, the checkout branding, discounts and catalogs that go
  * live at a set time, for good (launch) or for a period that then rolls back or stays (event).
  */
 export const rolloutsRouter = {
@@ -82,6 +83,9 @@ export const rolloutsRouter = {
 
   /** The theme library, the live theme first: what a rollout can publish. */
   listThemes: read().handler(({ context }) => rolloutThemeOptions(ctxOf(context))),
+
+  /** Every catalog with its settings now: what a rollout's Catalogs change picks from. */
+  listCatalogs: read().handler(({ context }) => rolloutCatalogOptions(ctxOf(context))),
 
   /** The store's markets: where an A/B test can be limited to. */
   listMarkets: read().handler(({ context }) => rolloutMarketOptions(ctxOf(context))),

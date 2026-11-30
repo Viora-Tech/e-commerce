@@ -12,7 +12,7 @@
 import { type Db, exchangeRate, market, type StoreTx } from '@commerce/db'
 import { and, desc, eq, inArray } from 'drizzle-orm'
 import { withCatalogPricing } from './catalog-rules'
-import { storeMarketCatalogs } from './catalogs'
+import { storeMarketCatalogs } from './catalog-storefront'
 import { type MarketPricing, marketPricing } from './presentment'
 
 /** The ECB's latest euro reference rates (XML, about 30 currencies, INR among them). */

@@ -329,6 +329,7 @@ describe('what the admin shows', () => {
     expect(await inStore(s.storeId, rolloutHolds)).toEqual({
       themes: {},
       discounts: {},
+      catalogs: {},
       checkout: null,
     })
   })

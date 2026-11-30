@@ -781,26 +781,176 @@ describe('RapidshypProvider order ids', () => {
     expect(r.providerRef).toBe('2471-2')
   })
 
-  it('sends staff to the order already there for a picked courier, never a second copy', async () => {
-    const f = fakeFetch({
-      '/rapidshyp/apis/v1/create_order': () =>
-        json({ status: false, remarks: 'Order already exists with this orderId' }, 400),
-    })
-    const p = new RapidshypProvider({ ...config, fetchImpl: f.impl })
-    const err = (await p
-      .createShipment({
-        ...sampleShipment,
-        orderNumber: 2473,
-        serviceId: 'BD',
-        serviceLabel: 'Blue Dart Air',
+  describe('a picked courier for an order an earlier booking left on RapidShyp', () => {
+    const duplicate = () =>
+      json({ status: false, remarks: 'Order already exists with this orderId' }, 400)
+    const notTracked = () => json({ success: false, msg: 'Order not found', records: [] })
+    const tracked = (detail: Record<string, unknown>) =>
+      json({
+        success: true,
+        records: [{ shipment_details: [{ shipment_id: 'S-2526', ...detail }] }],
       })
-      .catch((e: unknown) => e)) as CourierError
-    expect(err).toBeInstanceOf(CourierError)
-    expect(err.message).toBe(
-      'Order 2473 is already on RapidShyp from an earlier booking. Open order 2473 in RapidShyp (Orders, search 2473) and assign Blue Dart Air there, then add its AWB here with Ship › Shipped yourself.',
-    )
-    expect(describeCourierFailureForStaff(err)).toBe(err.message)
-    expect(f.calls.filter((c) => c.url.pathname.endsWith('/create_order'))).toHaveLength(1)
+    const book = (fetchImpl: typeof fetch) =>
+      new RapidshypProvider({ ...config, fetchImpl, wait: async () => {} }).createShipment({
+        ...sampleShipment,
+        orderNumber: 2526,
+        serviceId: 'EK2',
+        serviceLabel: 'EKart Surface 2 Kg (RapidShyp)',
+      })
+    const failure = (fetchImpl: typeof fetch) =>
+      book(fetchImpl).catch((e: unknown) => e) as Promise<CourierError>
+    const paths = (f: ReturnType<typeof fakeFetch>) =>
+      f.calls.map((c) => c.url.pathname.split('/').pop())
+    const manual =
+      'Order 2526 is already on RapidShyp from an earlier booking. Open order 2526 in RapidShyp (Orders, search 2526) and assign EKart Surface 2 Kg (RapidShyp) there, then add its AWB here with Ship › Shipped yourself.'
+
+    it('finds that order and puts the picked courier on it, never a second copy', async () => {
+      const f = fakeFetch({
+        '/rapidshyp/apis/v1/create_order': duplicate,
+        '/rapidshyp/apis/v1/track_order': notTracked,
+        '/rapidshyp/apis/v1/approve_orders': () =>
+          json({
+            status: 'success',
+            data: [{ order_id: '2526', shipment: [{ shipment_id: 'S-2526' }] }],
+          }),
+        '/rapidshyp/apis/v1/order_update': () => json({ status: 'success' }),
+        '/rapidshyp/apis/v1/assign_awb': () =>
+          json({
+            status: 'SUCCESS',
+            awb: 'EK-1',
+            courier_code: 'EK2',
+            courier_name: 'EKart Surface 2 Kg',
+          }),
+        '/rapidshyp/apis/v1/schedule_pickup': () => json({ status: 'SUCCESS', awb: 'EK-1' }),
+        '/rapidshyp/apis/v1/generate_label': () =>
+          json({
+            status: true,
+            labelData: [{ shipmentId: 'S-2526', labelURL: 'https://l/ek.pdf' }],
+          }),
+      })
+      expect(await book(f.impl)).toEqual({
+        waybill: 'EK-1',
+        providerRef: '2526',
+        labelUrl: 'https://l/ek.pdf',
+        bookedService: { id: 'EK2', label: 'EKart Surface 2 Kg' },
+        pickupScheduled: true,
+      })
+      expect(paths(f)).toEqual([
+        'create_order',
+        'track_order',
+        'track_order',
+        'approve_orders',
+        'order_update',
+        'assign_awb',
+        'schedule_pickup',
+        'generate_label',
+      ])
+      const assign = f.calls.find((c) => c.url.pathname.endsWith('/assign_awb'))
+      expect(JSON.parse(assign?.init?.body as string)).toEqual({
+        shipment_id: 'S-2526',
+        courier_code: 'EK2',
+      })
+      // One order id only: never 2526-2.
+      expect(
+        f.calls
+          .filter((c) => c.url.pathname.endsWith('/create_order'))
+          .map((c) => JSON.parse(c.init?.body as string).orderId),
+      ).toEqual(['2526'])
+    })
+
+    it('returns the AWB the order already has, with its courier, and books nothing again', async () => {
+      const f = fakeFetch({
+        '/rapidshyp/apis/v1/create_order': duplicate,
+        '/rapidshyp/apis/v1/track_order': () =>
+          tracked({ awb: 'BD-9', shipment_status: 'READY_TO_SHIP', courier_name: 'Blue Dart Air' }),
+        '/rapidshyp/apis/v1/generate_label': () =>
+          json({
+            status: true,
+            labelData: [{ shipmentId: 'S-2526', labelURL: 'https://l/bd.pdf' }],
+          }),
+      })
+      expect(await book(f.impl)).toEqual({
+        waybill: 'BD-9',
+        providerRef: '2526',
+        labelUrl: 'https://l/bd.pdf',
+        bookedService: { label: 'Blue Dart Air' },
+      })
+      expect(paths(f)).toEqual(['create_order', 'track_order', 'generate_label'])
+    })
+
+    it('gives the AWB to add by hand when RapidShyp does not name its courier', async () => {
+      const f = fakeFetch({
+        '/rapidshyp/apis/v1/create_order': duplicate,
+        '/rapidshyp/apis/v1/track_order': () =>
+          tracked({ awb: 'BD-9', shipment_status: 'READY_TO_SHIP' }),
+      })
+      const err = await failure(f.impl)
+      expect(err).toBeInstanceOf(CourierError)
+      expect(err.message).toBe(
+        'Order 2526 is already booked on RapidShyp from an earlier booking, on AWB BD-9, but RapidShyp did not say which courier. Check order 2526 in RapidShyp (Orders, search 2526), then add AWB BD-9 here with Ship › Shipped yourself.',
+      )
+      expect(paths(f)).toEqual(['create_order', 'track_order'])
+    })
+
+    it('says the order is cancelled on RapidShyp, and makes no copy', async () => {
+      const f = fakeFetch({
+        '/rapidshyp/apis/v1/create_order': duplicate,
+        '/rapidshyp/apis/v1/track_order': () =>
+          tracked({
+            awb: 'BD-9',
+            shipment_status: 'CANCELLED',
+            current_tracking_status_code: 'CAN',
+          }),
+      })
+      const err = await failure(f.impl)
+      expect(err.message).toBe(
+        'Order 2526 is on RapidShyp from an earlier booking but cancelled there, so it cannot be booked again under 2526, and we did not make a second copy. Book it in RapidShyp, then add its AWB here with Ship › Shipped yourself.',
+      )
+      expect(paths(f)).toEqual(['create_order', 'track_order'])
+    })
+
+    it('reads a cancelled refusal from assign_awb the same way', async () => {
+      const f = fakeFetch({
+        '/rapidshyp/apis/v1/create_order': duplicate,
+        '/rapidshyp/apis/v1/track_order': notTracked,
+        '/rapidshyp/apis/v1/approve_orders': () =>
+          json({ status: 'success', data: [{ shipment: [{ shipment_id: 'S-2526' }] }] }),
+        '/rapidshyp/apis/v1/order_update': () => json({ status: 'success' }),
+        '/rapidshyp/apis/v1/assign_awb': () =>
+          json({ status: 'FAILED', remarks: 'Order is cancelled' }, 400),
+      })
+      expect((await failure(f.impl)).message).toContain('cancelled there')
+    })
+
+    it('keeps sending staff to RapidShyp when the courier is refused', async () => {
+      const f = fakeFetch({
+        '/rapidshyp/apis/v1/create_order': duplicate,
+        '/rapidshyp/apis/v1/track_order': notTracked,
+        '/rapidshyp/apis/v1/approve_orders': () =>
+          json({ status: 'success', data: [{ shipment: [{ shipment_id: 'S-2526' }] }] }),
+        '/rapidshyp/apis/v1/order_update': () => json({ status: 'success' }),
+        '/rapidshyp/apis/v1/assign_awb': () =>
+          json({ status: 'FAILED', remarks: 'Courier not serviceable' }, 400),
+      })
+      const err = await failure(f.impl)
+      expect(err).toBeInstanceOf(CourierError)
+      expect(err.message).toBe(manual)
+      expect(describeCourierFailureForStaff(err)).toBe(err.message)
+      expect(err.reason).toContain('assign_awb: Courier not serviceable')
+      expect(paths(f)).not.toContain('cancel_order')
+    })
+
+    it('keeps sending staff to RapidShyp when the order cannot be found', async () => {
+      const f = fakeFetch({
+        '/rapidshyp/apis/v1/create_order': duplicate,
+        '/rapidshyp/apis/v1/track_order': notTracked,
+        '/rapidshyp/apis/v1/approve_orders': () =>
+          json({ status: 'failed', remark: 'Not approved' }),
+      })
+      const err = await failure(f.impl)
+      expect(err.message).toBe(manual)
+      expect(paths(f)).toEqual(['create_order', 'track_order', 'track_order', 'approve_orders'])
+    })
   })
 
   it('pushes a pending order under the order number', async () => {

@@ -27,6 +27,7 @@ import {
   adjustmentBp,
   amountMinor,
   type CatalogFormState,
+  compareAtMinor,
   emptyCatalog,
   fromCatalog,
 } from './catalog-form-state'
@@ -89,10 +90,18 @@ export default function CatalogForm({ catalog, markets, catalogs }: CatalogFormP
             variantId: p.variantId,
             currency,
             amountMinor: amountMinor(p.amount, currency),
+            compareAtMinor: compareAtMinor(p.compareAt, currency),
           }))
         : []
-    if (bp === null || prices.some((p) => p.amountMinor === null)) {
+    if (
+      bp === null ||
+      prices.some((p) => p.amountMinor === null || Number.isNaN(p.compareAtMinor))
+    ) {
       setError(copy.toasts.badAmount)
+      return
+    }
+    if (prices.some((p) => p.compareAtMinor !== null && p.compareAtMinor <= (p.amountMinor ?? 0))) {
+      setError(copy.toasts.compareAtLow)
       return
     }
     setBusy(true)
@@ -102,6 +111,7 @@ export default function CatalogForm({ catalog, markets, catalogs }: CatalogFormP
       status: form.status,
       scope: form.scope,
       priceAdjustmentBp: rupeeLocked ? 0 : bp,
+      includeCompareAt: rupeeLocked ? true : form.includeCompareAt,
       productIds: form.productIds,
       collectionIds: form.collectionIds,
       marketIds: form.marketIds,
@@ -128,6 +138,18 @@ export default function CatalogForm({ catalog, markets, catalogs }: CatalogFormP
     }
   }
 
+  /** Include / exclude saved from the product table: the form and its saved copy take it. */
+  const handleCatalog = (fresh: CatalogView) => {
+    const members = {
+      scope: fresh.scope,
+      productIds: fresh.productIds,
+      collectionIds: fresh.collectionIds,
+    }
+    setForm((f) => ({ ...f, ...members }))
+    setSaved((s) => JSON.stringify({ ...(JSON.parse(s) as CatalogFormState), ...members }))
+    router.refresh()
+  }
+
   const handleDiscard = () => {
     setForm(JSON.parse(saved) as CatalogFormState)
     setError(null)
@@ -150,6 +172,11 @@ export default function CatalogForm({ catalog, markets, catalogs }: CatalogFormP
   const canManage = hasPermission(permissions.SETTINGS_MANAGE)
   const dirty = JSON.stringify(form) !== saved
   const { rupeeLocked, currency } = pricingOf(markets, form.marketIds)
+  const savedForm = JSON.parse(saved) as CatalogFormState
+  const membershipLocked =
+    form.scope !== savedForm.scope ||
+    JSON.stringify([form.productIds, form.collectionIds]) !==
+      JSON.stringify([savedForm.productIds, savedForm.collectionIds])
 
   return (
     // One form column, centred, as Rollouts.
@@ -242,11 +269,15 @@ export default function CatalogForm({ catalog, markets, catalogs }: CatalogFormP
       {catalog ? (
         <CatalogPriceTableCard
           catalogId={catalog.id}
+          catalogName={catalog.name}
           adjustmentBp={rupeeLocked ? 0 : adjustmentBp(form)}
+          includeCompareAt={rupeeLocked || form.includeCompareAt}
           currency={rupeeLocked ? null : currency}
           prices={form.prices}
           disabled={!canManage}
+          membershipLocked={membershipLocked}
           onPrices={(prices) => patch({ prices })}
+          onCatalog={handleCatalog}
         />
       ) : null}
 

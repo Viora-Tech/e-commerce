@@ -10,6 +10,13 @@ type CourierPickCardProps = {
   order: OrderDetail
 }
 
+/** The couriers that ship abroad, as their apps are named (`shipglobal` → ShipGlobal). */
+const COURIER_NAMES: Record<string, string> = {
+  shipglobal: 'ShipGlobal',
+  'dhl-express': 'DHL Express',
+  fedex: 'FedEx',
+}
+
 /**
  * The courier service the shopper picked at checkout from a "Calculated by courier" rate
  * ("ShipGlobal Direct via ShipGlobal"), what the courier quoted and the handling fee. Nothing
@@ -34,7 +41,7 @@ export default function CourierPickCard({ order }: CourierPickCardProps) {
     <DataCard title={copy.title}>
       <div className="flex flex-col gap-1 text-body">
         <p className="font-medium text-ink-strong">
-          {copy.service(pick.serviceLabel, cap(pick.appId))}
+          {copy.service(pick.serviceLabel, COURIER_NAMES[pick.appId] ?? cap(pick.appId))}
         </p>
         <p className="text-caption text-muted-foreground">{details.join(' · ')}</p>
         <p className="text-caption text-muted-foreground">{copy.help}</p>
