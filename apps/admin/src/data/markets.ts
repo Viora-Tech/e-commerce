@@ -92,6 +92,13 @@ export const marketsContent = {
       heading: 'No markets found',
       body: 'Try changing the filters or search term',
     },
+    search: 'Search in all markets',
+    filter: 'Filter',
+    sort: 'Sort',
+    settings: 'Market settings',
+    /** A suggested market from shoppers' countries, as Shopify's list rows. */
+    suggest: (country: string) => `Create ${country} Market`,
+    dismiss: 'Dismiss',
   },
   /** One market's page and the New market page, as Shopify's (1 Dec 2026). */
   page: {

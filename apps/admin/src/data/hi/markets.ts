@@ -93,6 +93,12 @@ export default [
         heading: 'कोई मार्केट नहीं मिला',
         body: 'फ़िल्टर या खोज के शब्द बदलकर देखें',
       },
+      search: 'सभी मार्केट में खोजें',
+      filter: 'फ़िल्टर',
+      sort: 'क्रम',
+      settings: 'मार्केट सेटिंग',
+      suggest: (country: string) => `${country} मार्केट बनाएँ`,
+      dismiss: 'हटाएँ',
     },
     page: {
       region: 'क्षेत्र',

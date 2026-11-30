@@ -22,6 +22,7 @@ import { ORPCError } from '@orpc/server'
 import { can } from '../procedures'
 import { storeRegistries } from '../services/apps.service'
 import { syncMarketCourierZone } from '../services/markets-shipping.service'
+import { suggestedMarketCountries } from '../services/markets-suggestions.service'
 import { loadShippingSettings } from '../services/shipping.service'
 
 type Ctx = { scope: { storeId: string }; tx: StoreTx }
@@ -71,6 +72,11 @@ export const marketsRouter = {
     ])
     return loadMarketShippingCoverage(tx, internationalCouriers(shipping, settings.enabled))
   }),
+
+  /** The busiest countries (by shoppers' carts) no market sells to yet: the list's suggestions. */
+  suggestions: read().handler(({ context }) =>
+    suggestedMarketCountries(context.tx, context.scope.storeId),
+  ),
 
   /** One market with its countries. */
   get: read()

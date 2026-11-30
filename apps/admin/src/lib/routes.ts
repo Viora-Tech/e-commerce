@@ -231,6 +231,9 @@ export const routes = {
   markets: {
     list: () => '/markets',
     new: () => '/markets/new',
+    /** New market for one country, named after it (a suggested market on the list). */
+    newFor: (country: string, name: string) =>
+      `/markets/new?${new URLSearchParams({ country, name }).toString()}`,
     detail: (marketId: string) => `/markets/${id(marketId)}`,
   },
 

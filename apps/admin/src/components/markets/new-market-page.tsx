@@ -17,7 +17,7 @@ import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
 import { routes } from '@/lib/routes'
-import { formOf, formProblems, type MarketForm, marketInput } from './market-form'
+import { formOf, formProblems, type MarketForm, marketInput, withCountries } from './market-form'
 import MarketHierarchyCard from './market-hierarchy-card'
 import MarketNameCard from './market-name-card'
 import { adjustmentText } from './market-overrides'
@@ -33,6 +33,8 @@ type NewMarketPageProps = {
   catalogs: CatalogSummary[]
   /** The store defaults the Markets loader reads; this page shows the plain Shopify wording. */
   defaults?: StoreDefaults
+  /** A suggested market from the list: its country and name filled in (`?country=US&name=…`). */
+  start?: { country: string; name: string } | undefined
 }
 
 /** The row each dialog part belongs to, for the dialog's title. */
@@ -63,11 +65,17 @@ function startingForm(primary: MarketView | undefined): MarketForm {
  * accounts), each plus opening its part in a dialog; and "Save to show market hierarchy" in the
  * side column. Nothing is saved until Create market.
  */
-export default function NewMarketPage({ markets, domains, catalogs }: NewMarketPageProps) {
+export default function NewMarketPage({ markets, domains, catalogs, start }: NewMarketPageProps) {
   // Hooks
   const copy = useCopy(marketsContent)
   const router = useRouter()
-  const [form, setForm] = useState<MarketForm>(() => startingForm(markets.find((m) => m.isPrimary)))
+  const [form, setForm] = useState<MarketForm>(() => {
+    const blank = startingForm(markets.find((m) => m.isPrimary))
+    const taken = markets.some((m) => start && m.countries.includes(start.country))
+    return start && !taken
+      ? withCountries({ ...blank, name: start.name }, [start.country], markets)
+      : blank
+  })
   const [enabled, setEnabled] = useState(true)
   const [catalogId, setCatalogId] = useState<string | null>(null)
   const [part, setPart] = useState<NewMarketPart | null>(null)

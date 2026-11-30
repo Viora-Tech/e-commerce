@@ -575,6 +575,8 @@ export const ACTION_DOCS: Record<string, string> = {
   'markets.setEnabled': 'Turn a market on or off for shoppers; the primary market is always on.',
   'markets.settings':
     "Settings for every market: whether the storefront suggests the visitor's market.",
+  'markets.suggestions':
+    "The busiest countries (by shoppers' carts) no market sells to yet: the list's suggestions.",
   'markets.update': 'Change a market; the primary market only changes its name and languages.',
   'media.backgroundWork':
     'Images still processing and a running import: the "store may be slower" notice.',
