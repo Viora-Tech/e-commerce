@@ -51,3 +51,20 @@ rest, no UK), United Kingdom, Southeast Asia, East Asia, Australia and NZ. Flags
 - Customize popovers anchored to the row — we open the market dialog instead (pricing has too
   many fields for a popover).
 - Company / retail location conditions in Market conditions — regions only.
+
+## Catalogs and Rollouts (second commit)
+
+- Catalogs: empty state and "Add a market" in Shopify's words. The catalog page already followed
+  Shopify's New catalog (Title + status, Markets, Pricing with Set prices in and Price
+  adjustment, Products); nothing else changed.
+- Rollouts: list empty state in Shopify's words; the page is two columns with Notes on the right;
+  the first card is "Rollout name" with a Launch / Event select beside it (was a radio group);
+  "New rollout" title; empty Changes reads "Prepare changes for a launch or sales event".
+
+## Still missing against Shopify (not built)
+
+- Catalogs: "Include compare-at price", per-product compare-at prices, the Included / Excluded /
+  All product table with prices inline, CSV Export / Import, B2B and Channels tabs in Assign
+  markets.
+- Rollouts: Catalogs as a change type, the timeline strip of other rollouts, traffic split
+  (experiments) as Shopify shows it.

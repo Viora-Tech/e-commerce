@@ -24,8 +24,8 @@ export const catalogsContent = {
   adjustment: (percent: string) => `${percent} on converted prices`,
   fixedPrices: (n: number) => `${n} fixed ${n === 1 ? 'price' : 'prices'}`,
   empty: {
-    heading: 'Sell a different range abroad',
-    body: 'A catalog chooses the products a market sells, and can raise or lower its prices. India without a catalog keeps selling everything at your own prices.',
+    heading: 'Personalize buying with catalogs',
+    body: 'Create custom product and pricing offerings for your customers with catalogs.',
   },
   form: {
     back: 'Catalogs',
@@ -37,7 +37,7 @@ export const catalogsContent = {
     actions: 'More actions',
     details: 'Details',
     name: 'Title',
-    addMarket: 'Add market',
+    addMarket: 'Add a market',
     pricing: 'Pricing',
     setPricesIn: 'Set prices in',
     storeCurrency: (code: string) => `Store currency (${code})`,

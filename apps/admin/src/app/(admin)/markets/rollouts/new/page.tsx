@@ -3,7 +3,7 @@ import RolloutForm from '@/components/rollouts/rollout-form'
 import { serverContext } from '@/lib/api'
 import { loadRolloutPage } from '../load'
 
-export const metadata: Metadata = { title: 'Create rollout' }
+export const metadata: Metadata = { title: 'New rollout' }
 
 export default async function NewRolloutPage() {
   const context = await serverContext()
