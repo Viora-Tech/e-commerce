@@ -143,7 +143,12 @@ describe('catalog compare-at prices', () => {
         createCatalog(ctx, {
           name: 'Gulf',
           prices: [
-            { variantId: shirt.variantId, currency: 'AED', amountMinor: 4900, compareAtMinor: 4900 },
+            {
+              variantId: shirt.variantId,
+              currency: 'AED',
+              amountMinor: 4900,
+              compareAtMinor: 4900,
+            },
           ],
         }),
       ),

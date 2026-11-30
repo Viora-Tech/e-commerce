@@ -9,9 +9,9 @@
  */
 import {
   catalog,
+  catalogCollection,
   catalogProduct,
   collectionProduct,
-  catalogCollection,
   product,
 } from '@commerce/db'
 import { and, eq, inArray, sql } from 'drizzle-orm'

@@ -58,7 +58,7 @@ const sale = (catalogId: string, h = 0): RolloutSaveInput => ({
   ],
 })
 
-const settings = async (storeId: string, id: string) => {
+const settings = async (id: string) => {
   const [row] = await owner
     .select({
       status: catalog.status,
@@ -81,13 +81,13 @@ describe('rollout catalog change', () => {
     expect(holds.discounts[s.catalogId]).toBeUndefined()
 
     await inStore(s.storeId, (ctx) => startRollout(ctx, r.id, at(0)))
-    expect(await settings(s.storeId, s.catalogId)).toEqual({
+    expect(await settings(s.catalogId)).toEqual({
       status: 'active',
       priceAdjustmentBp: -1000,
       includeCompareAt: false,
     })
     await inStore(s.storeId, (ctx) => endRollout(ctx, r.id, 'rollback', at(48)))
-    expect(await settings(s.storeId, s.catalogId)).toEqual({
+    expect(await settings(s.catalogId)).toEqual({
       status: 'draft',
       priceAdjustmentBp: 0,
       includeCompareAt: true,
@@ -100,7 +100,7 @@ describe('rollout catalog change', () => {
     await inStore(s.storeId, (ctx) => startRollout(ctx, r.id, at(0)))
     await owner.update(catalog).set({ priceAdjustmentBp: -2000 }).where(eq(catalog.id, s.catalogId))
     await inStore(s.storeId, (ctx) => endRollout(ctx, r.id, 'rollback', at(48)))
-    expect((await settings(s.storeId, s.catalogId))?.priceAdjustmentBp).toBe(-2000)
+    expect((await settings(s.catalogId))?.priceAdjustmentBp).toBe(-2000)
   })
 
   it('blocks a second rollout changing the same catalog at the same time', async () => {
