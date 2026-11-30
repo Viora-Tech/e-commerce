@@ -54,7 +54,12 @@ import { storePaymentFallbacks, storePaymentProviders, storeUnavailableMethods }
 import { clientIp, rateLimited } from './rate-limit'
 import { requestStoreId } from './request-store'
 import { noteAbAddToCart } from './rollout-ab'
-import { cartShippingHint, checkoutParcels, estimateForPincode } from './shipping'
+import {
+  cartShippingHint,
+  checkoutParcels,
+  estimateForPincode,
+  storeCourierQuoter,
+} from './shipping'
 import { storeSignIn } from './sign-in-methods'
 import { inStore } from './store-context'
 
@@ -416,6 +421,8 @@ export async function checkoutAction(submitted: CheckoutForm): Promise<CheckoutR
         ...(me && form.useStoreCredit === true ? { storeCredit: { customerId: me.id } } : {}),
         // A delivery option id is not a rate row: the app prices it instead.
         shippingRateId: delivery ? null : form.shippingRate || null,
+        // Abroad, "Calculated by courier" rates are re-priced (cached or live), never trusted.
+        ...(abroad ? { courierQuoter: storeCourierQuoter(storeId) } : {}),
         ...(delivery ? { delivery } : {}),
         deliveryEstimates,
         secret: settingsSecret(),

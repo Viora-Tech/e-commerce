@@ -275,6 +275,7 @@ export const createOrder: WorkflowStep<State> = {
               : {}),
             ...(delivery ? { delivery } : {}),
             ...(shipping.local && !delivery ? { local: shipping.local } : {}),
+            ...(shipping.courier && !delivery ? { courier: shipping.courier } : {}),
           }
         : null,
       paymentAdjustmentPaise: adjustmentPaise,

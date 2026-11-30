@@ -3,6 +3,7 @@
 import { ADMIN_APPS } from '@/apps/registry'
 import ConversionCard from './conversion-card'
 import CourierOrdersCard from './courier-orders-card'
+import CourierPickCard from './courier-pick-card'
 import CustomerCard from './customer-card'
 import DeliveryRouteCard from './delivery-route-card'
 import type { OrderDetail } from './order-detail-types'
@@ -62,6 +63,7 @@ export default function OrderSideColumn({
         hasVisitor={Boolean(order.visitorId)}
       />
       <DeliveryRouteCard order={order} showMargin={showMargin} />
+      <CourierPickCard order={order} />
       {readOnly ? null : (
         <ProfitCard
           orderId={order.id}

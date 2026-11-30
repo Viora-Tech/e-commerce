@@ -90,6 +90,15 @@ export const deliveryRouteCardContent = {
   marginUnknown: 'The margin shows once the parcel is booked and its courier charge is known.',
 }
 
+/** The order page's card for a "Calculated by courier" rate: the service the shopper picked. */
+export const courierPickCardContent = {
+  title: 'Courier chosen at checkout',
+  service: (service: string, app: string) => `${service} via ${app}`,
+  quoted: (amount: string) => `Courier quoted ${amount}`,
+  handling: (amount: string) => `Handling fee ${amount}`,
+  help: 'Create shipment starts on this service with this courier.',
+}
+
 /** The order page's Partly shipped card (Figma 918:10852). Dates come formatted. */
 export const partlyShippedContent = {
   title: (orderNumber: number) => `Order #${orderNumber}`,

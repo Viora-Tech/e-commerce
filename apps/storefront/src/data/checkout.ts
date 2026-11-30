@@ -419,6 +419,8 @@ export const checkoutContent = {
     noRates: (pincode: string) => `We do not ship to ${pincode} yet.`,
     /** An address abroad that no shipping zone covers. */
     noRatesAbroad: 'We do not ship to this country yet.',
+    /** A courier prices shipping here, but gave no price just now (down, slow, or no service). */
+    courierUnavailable: "Shipping isn't available to this address.",
     pending: 'Enter your PIN code to see delivery options.',
     pendingAbroad: 'Enter your address to see delivery options.',
     free: 'Free delivery',

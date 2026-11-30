@@ -2206,6 +2206,24 @@ export type OrderShippingSnapshot = {
   delivery?: OrderDeliveryRoute | undefined
   /** Local delivery or pickup in store at one of the store's locations (audit #163). */
   local?: OrderLocalDelivery | undefined
+  /** A "Calculated by courier" rate: the courier service the shopper picked and paid for. */
+  courier?: OrderCourierPick | undefined
+}
+
+/**
+ * The courier service a "Calculated by courier" rate was priced on at checkout (ShipGlobal's
+ * "ShipGlobal Direct"); Create shipment books this service with this app.
+ */
+export type OrderCourierPick = {
+  /** The courier app (`shipglobal`). */
+  appId: string
+  /** The service as the courier names it in its rates; booking sends it back. */
+  serviceId: string
+  serviceLabel: string
+  carrier: string | null
+  /** What the courier quoted, before the handling fee. */
+  courierCostPaise: number
+  handlingFeePaise: number
 }
 
 /** The location an order is delivered from by the store itself, or collected at. */

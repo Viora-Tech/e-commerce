@@ -1,3 +1,4 @@
+import type { OrderCourierPick } from '@commerce/db'
 import { z } from 'zod'
 import type { LocalOptionInfo } from './local-options'
 import type { ShippingOptionPart } from './profiles'
@@ -34,6 +35,16 @@ export type ShippingZoneRateInput = {
   minTransitDays: number | null
   maxTransitDays: number | null
   position: number
+  /**
+   * "Calculated by courier": the courier app that prices this rate live (`courier-calculated.ts`
+   * turns it into one fixed-price rate per service before this engine runs). One left
+   * unpriced here is never offered: no courier answer is never ₹0.
+   */
+  courierAppId?: string | null | undefined
+  /** Added to each courier price of a calculated rate. */
+  handlingFeePaise?: number | null | undefined
+  /** On a rate priced from a courier's answer: the service the shopper picks. */
+  courier?: OrderCourierPick | undefined
 }
 
 export type ShippingZoneInput = {
@@ -117,6 +128,8 @@ export type ShippingRateOption = {
   parts?: ShippingOptionPart[] | undefined
   /** Local delivery or pickup in store at a location (`local-options.ts`); no rate row. */
   local?: LocalOptionInfo | undefined
+  /** A "Calculated by courier" rate: the courier service and its live price. */
+  courier?: OrderCourierPick | undefined
 }
 
 /** A rule pattern: six digits, or 1 to 5 digits followed by `*`. */
@@ -214,6 +227,8 @@ export function ratesForZone(
 ): ShippingRateOption[] {
   const options: (ShippingRateOption & { position: number })[] = []
   for (const rate of zone.rates) {
+    // A courier-calculated rate nobody priced (no address abroad, courier down): not offered.
+    if (rate.courierAppId) continue
     const price = priceRate(rate, cart)
     if (price === null) continue
     options.push({
@@ -227,6 +242,7 @@ export function ratesForZone(
       minTransitDays: rate.minTransitDays,
       maxTransitDays: rate.maxTransitDays,
       position: rate.position,
+      ...(rate.courier ? { courier: rate.courier } : {}),
     })
   }
   return options
@@ -237,8 +253,12 @@ export function ratesForZone(
 export type ShippingQuote =
   /** The store has no zones: shipping is free, as it was before rates existed. */
   | { kind: 'not_configured' }
-  /** Zones exist but none covers this address, or no rate fits this cart. */
-  | { kind: 'no_rates' }
+  /**
+   * Zones exist but none covers this address, or no rate fits this cart. `courierUnavailable`:
+   * a courier-calculated rate covered it but the courier gave no price (down, too slow, or no
+   * service there), so checkout says shipping is not available rather than "we do not ship".
+   */
+  | { kind: 'no_rates'; courierUnavailable?: boolean | undefined }
   | { kind: 'rates'; options: ShippingRateOption[] }
 
 /**
@@ -310,6 +330,14 @@ export const ShippingRateWriteSchema = z
     codSurchargePaise: paise.nullable().default(null),
     minTransitDays: z.number().int().min(0).max(60).nullable().default(null),
     maxTransitDays: z.number().int().min(0).max(60).nullable().default(null),
+    /** "Calculated by courier": the courier app id (`shipglobal`); null is a fixed price. */
+    courierAppId: z
+      .string()
+      .trim()
+      .regex(/^[a-z0-9-]{2,40}$/)
+      .nullable()
+      .optional(),
+    handlingFeePaise: paise.nullable().optional(),
   })
   .refine((r) => r.minValue === null || r.maxValue === null || r.minValue < r.maxValue, {
     message: 'The upper bound must be above the lower bound',

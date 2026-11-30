@@ -22,6 +22,7 @@ import { assertWaybillFree } from '../order/waybill-owner'
 import { insertOutboxEvent } from '../outbox/write'
 import { noteAwbChanged } from './awb-change'
 import { bookedCourier, noteCourierSwapped, recordPickupAtBooking } from './booking-truth'
+import { withCourierPick } from './courier-calculated'
 import { deliveryForParcel, noteOffRoute } from './delivery-options/booking'
 import { bookingInsurancePaise, declaredValuePaise } from './delivery-options/insurance'
 import { bookedCarrier } from './delivery-options/routes'
@@ -163,10 +164,12 @@ export async function createShipmentForOrder(
   ctx: StoreContext,
   provider: ShippingProvider,
   orderId: string,
-  options: CreateShipmentOptions = {},
+  requested: CreateShipmentOptions = {},
 ): Promise<ShipmentRow> {
   const [o] = await ctx.tx.select().from(order).where(eq(order.id, orderId)).for('update')
   if (!o) throw new Error('order not found')
+  // No service picked: the one the shopper chose at checkout ("Calculated by courier").
+  const options = withCourierPick(requested, o.shipping, provider.id)
   if (!o.shippingAddressId) throw new Error('order has no shipping address')
   /* A live booking is reused (for the parcel, when one was named); a cancelled label or a
      parcel that came back (RTO) gets a new one. */

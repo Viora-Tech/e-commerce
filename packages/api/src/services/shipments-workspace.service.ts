@@ -49,6 +49,8 @@ type OrderShippingContext = {
   city: string
   totalPaise: number
   paymentMethod: string | null
+  /** The courier app a "Calculated by courier" rate was priced by at checkout, if any. */
+  shipping: { courier?: { appId: string } | undefined } | null
 }
 
 /** Destination, value and payment mode for a batch of orders, joined once rather than per order.
@@ -69,6 +71,7 @@ async function loadOrderShippingContexts(
       stateCode: address.stateCode,
       country: address.country,
       city: address.city,
+      shipping: order.shipping,
     })
     .from(order)
     .innerJoin(address, eq(address.id, order.shippingAddressId))
@@ -355,7 +358,9 @@ async function bookOrders(
         continue
       }
       try {
-        let provider = overrideId ? providers.find((p) => p.id === overrideId) : undefined
+        // The merchant's pick, else the courier app the shopper's rate was priced by.
+        const chosenApp = overrideId ?? o.shipping?.courier?.appId
+        let provider = chosenApp ? providers.find((p) => p.id === chosenApp) : undefined
         if (!provider) {
           const query: RateQuery = {
             originPincode: settings.policy.originPincode,

@@ -2,6 +2,7 @@ import 'server-only'
 import { loadEnv } from '@commerce/config'
 import {
   activeDeliveryConfig,
+  type CourierQuoter,
   cartShippingHintFor,
   type DeliveryEstimate,
   domesticShippingProvider,
@@ -9,6 +10,7 @@ import {
   parseShippingSettings,
   previewCartParcels,
   quoteCartShipping,
+  resolveShippingProviders,
   type Serviceability,
   type ShippingRateOption,
   type ShippingSettings,
@@ -27,7 +29,6 @@ import {
   sharedRedis,
 } from '@commerce/queue'
 import {
-  computeDeliveryEstimate,
   describeCourierFailure,
   estimateDelivery,
   formatDeliveryRange,
@@ -48,6 +49,7 @@ import {
 } from './delivery-options'
 import { itemTitle, parcelFrom, pricedParcels, type ShopperParcel } from './parcels'
 import { arrivalLabel, fastestRate, type RateWindow, rateWindow } from './rate-dates'
+import { abroadShipping, providerOptions } from './shipping-abroad'
 
 const env = () => loadEnv(process.env)
 
@@ -57,6 +59,33 @@ export async function loadShippingSettings(
 ): Promise<ShippingSettings> {
   const [s] = await tx.select({ shipping: store.shipping }).from(store).where(eq(store.id, storeId))
   return parseShippingSettings(s?.shipping)
+}
+
+/**
+ * Asks a connected courier app (ShipGlobal) for its services to an address abroad: the
+ * "Calculated by courier" rates, at checkout and again when the order is placed. Core caches
+ * the answer and bounds the wait (`courier-calculated.ts`). An app that is not connected
+ * throws, so its rate is not offered.
+ */
+export function storeCourierQuoter(storeId: string): CourierQuoter {
+  return async (tx, q) => {
+    const settings = await loadShippingSettings(tx, storeId)
+    const { shipping } = await registriesForStore(tx, storeId)
+    const provider = resolveShippingProviders(
+      shipping,
+      settings,
+      env().SETTINGS_SECRET,
+    ).providers.find((p) => p.id === q.appId)
+    if (!provider) throw new Error(`courier app ${q.appId} is not connected`)
+    return providerOptions(provider, {
+      originPincode: settings.policy.originPincode,
+      destinationPincode: q.postcode,
+      destinationCountry: q.countryCode,
+      weightGrams: q.weightGrams,
+      declaredValuePaise: q.valuePaise,
+      paymentMode: 'prepaid',
+    })
+  }
 }
 
 /**
@@ -165,7 +194,11 @@ export type CheckoutShipping = {
    * `free`: the store has no rates (shipping is free). `none`: nothing covers
    * this address. `rates`: the options, cheapest first.
    */
-  rates: { kind: 'free' } | { kind: 'none' } | { kind: 'rates'; options: CheckoutRate[] }
+  rates:
+    | { kind: 'free' }
+    /** `courierUnavailable`: a courier-calculated rate covers it but the courier gave no price. */
+    | { kind: 'none'; courierUnavailable?: boolean | undefined }
+    | { kind: 'rates'; options: CheckoutRate[] }
   /** "Ships in 2 parcels": filled only when the order would split across warehouses. */
   parcels: ShopperParcel[]
   /** The courier's (or the store's default) arrival for this PIN code, for free shipping. */
@@ -302,7 +335,10 @@ export async function checkoutShipping(
       nothingShips: true,
     }
   }
-  if (isAbroad(to.countryCode)) return abroadShipping(tx, storeId, cartId, to)
+  if (isAbroad(to.countryCode)) {
+    const settings = await loadShippingSettings(tx, storeId)
+    return abroadShipping(tx, storeId, cartId, to, settings, storeCourierQuoter(storeId))
+  }
   const fromApp = await deliveryOptionsShipping(tx, storeId, cartId, to, opts)
   if (fromApp) return fromApp
   const delivery = await estimateForPincode(tx, storeId, to.pincode)
@@ -325,74 +361,6 @@ export async function checkoutShipping(
     rates: { kind: 'rates', options: datedRates(quote.options, settings, delivery, now) },
     dispatchCutoffAt: dispatchCutoffAt(delivery, toShippingPolicy(settings), now),
   }
-}
-
-/**
- * An address abroad: the country zones' rates for the cart (`placeOrder` prices the same), with
- * no Indian courier asked and no cash on delivery. A rate with its own transit days shows its
- * dates; others show none, as the store's Indian dispatch days do not say when a parcel abroad
- * lands. `delivery` stands in as "serviceable, prepaid only" for the rest of the checkout.
- */
-async function abroadShipping(
-  tx: StoreTx,
-  storeId: string,
-  cartId: string,
-  to: { pincode: string; stateCode: string; countryCode?: string | undefined },
-): Promise<CheckoutShipping> {
-  const delivery: DeliveryEstimate = {
-    ok: true,
-    serviceable: true,
-    pincode: to.pincode,
-    codAvailable: false,
-    dateRange: '',
-    earliestDate: '',
-    latestDate: '',
-    dispatchDate: '',
-    dispatchLabel: '',
-    dispatchesToday: false,
-    fallback: true,
-    provider: 'abroad',
-  }
-  const quote = await quoteCartShipping({ storeId, tx }, cartId, {
-    pincode: to.pincode,
-    stateCode: to.stateCode,
-    countryCode: to.countryCode,
-  })
-  if (quote.kind === 'not_configured') {
-    return { delivery, rates: { kind: 'free' }, parcels: [], arrives: null }
-  }
-  if (quote.kind === 'no_rates') {
-    return { delivery, rates: { kind: 'none' }, parcels: [], arrives: null }
-  }
-  const policy = toShippingPolicy(await loadShippingSettings(tx, storeId))
-  const now = new Date()
-  const windowOf = (o: ShippingRateOption): RateWindow | null => {
-    if (o.minTransitDays === null || o.maxTransitDays === null) return null
-    try {
-      const e = computeDeliveryEstimate({
-        now,
-        minTransitDays: o.minTransitDays,
-        maxTransitDays: o.maxTransitDays,
-        policy,
-      })
-      return { earliest: e.earliestDate, latest: e.latestDate, source: 'rate' }
-    } catch {
-      return null
-    }
-  }
-  const options: CheckoutRate[] = quote.options.map((o) => {
-    const window = windowOf(o)
-    return {
-      id: o.rateId,
-      name: o.name,
-      pricePaise: o.pricePaise,
-      dateRange: window ? formatDeliveryRange(window.earliest, window.latest) : null,
-      codSurchargePaise: null,
-      arrives: window ? arrivalLabel(window, now, policy.timeZone) : null,
-      fastest: false,
-    }
-  })
-  return { delivery, rates: { kind: 'rates', options }, parcels: [], arrives: null }
 }
 
 /**

@@ -107,11 +107,17 @@ const resolveShipping: WorkflowStep<State> = {
     if (!to || !lines.some(lineShips)) return { shipping: null }
     const { discountedSubtotalPaise } = applyDiscount(sumPaise(lines), 0, applied)
     // One rate per shipping profile in the cart, summed (rule in shipping/profiles.ts).
-    const { quote } = await quoteProfileLines(ctx.tx, lines, discountedSubtotalPaise, {
-      stateCode: to.stateCode,
-      pincode: to.pincode,
-      countryCode: to.countryCode,
-    })
+    // A courier-calculated rate is re-priced here (cached quote or live), never the client's.
+    const courier = input.courierQuoter
+      ? { storeId: ctx.storeId, quoter: input.courierQuoter }
+      : undefined
+    const { quote } = await quoteProfileLines(
+      ctx.tx,
+      lines,
+      discountedSubtotalPaise,
+      { stateCode: to.stateCode, pincode: to.pincode, countryCode: to.countryCode },
+      courier,
+    )
     // The Delivery options app quotes Indian couriers by PIN code; abroad prices by country zone.
     const fromApp =
       input.delivery && !isAbroad(to.countryCode)

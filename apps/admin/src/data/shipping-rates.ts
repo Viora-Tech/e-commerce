@@ -121,7 +121,7 @@ export const shippingRatesContent = {
         'Every country no other zone names. A zone that names the country, or India’s own zones, always comes first.',
       none: 'Pick at least one country, or Rest of world.',
       abroadNote:
-        'Checkout prices addresses abroad from these rates in your store currency. Book international parcels with DHL Express or FedEx.',
+        'Checkout prices addresses abroad from these rates in your store currency. A "Calculated by courier" rate asks ShipGlobal for its live price instead. Book international parcels with ShipGlobal, DHL Express or FedEx.',
     },
     regions: {
       heading: 'States',
@@ -158,10 +158,13 @@ export const shippingRatesContent = {
       freeAbove: (amount: string) => `Free above ${amount}`,
       codFee: (amount: string) => `COD fee ${amount}`,
       courier: 'Courier estimate',
+      calculated: (app: string) => `Calculated by ${app}`,
+      handling: (amount: string) => `+ ${amount} handling`,
       days: (min: number, max: number) => (min === max ? `${min} days` : `${min} to ${max} days`),
     },
     conditions: {
       none: 'Any order',
+      byWeight: 'Cart weight and address',
       valueBand: (from: string, to: string | null) =>
         to ? `Order value ${from} to ${to}` : `Order value ${from} and up`,
       weightBand: (from: string, to: string | null) =>
@@ -190,6 +193,22 @@ export const shippingRatesContent = {
     namePlaceholder: 'Standard, Express',
     nameHelp: 'Shown to shoppers at checkout.',
     price: 'Price',
+    kind: 'How it is priced',
+    kinds: [
+      { value: 'fixed', label: 'Fixed price' },
+      { value: 'courier', label: 'Calculated by courier' },
+    ],
+    courier: {
+      app: 'Courier',
+      appHelp:
+        "Checkout asks this courier for its live price from the cart weight and the address abroad, and shows each of its services with its delivery days. If the courier does not answer, shoppers see “Shipping isn't available to this address”, never a free rate.",
+      handlingFee: 'Handling fee (optional)',
+      handlingFeeHelp: "Added to the courier's price, for packing and paperwork.",
+      none: 'Connect a courier that ships abroad, such as ShipGlobal, to price this rate live.',
+      connect: 'Find a courier in the App Store',
+      weightNote:
+        'Products need a weight for this: a cart with no weight gets no price, so it cannot check out.',
+    },
     condition: 'Applies to',
     conditions: [
       { value: 'none', label: 'Every order' },
@@ -216,6 +235,7 @@ export const shippingRatesContent = {
       price: 'Enter a price, 0 for free.',
       band: 'Up to must be above from.',
       transit: 'Max days must be at least min days.',
+      courier: 'Pick the courier that prices this rate.',
     },
   },
 } as const

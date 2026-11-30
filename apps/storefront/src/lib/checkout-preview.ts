@@ -349,7 +349,9 @@ export function deliveryLine(s: CheckoutShipping | null, checking: boolean): str
   if (!d?.ok) return null
   if (!d.serviceable) return content.delivery.unserviceable(d.pincode)
   if (s?.rates.kind === 'none') {
-    // `abroadShipping`: no courier was asked, so it is the country nobody ships to.
+    // A courier-calculated rate whose courier gave no price: not "we do not ship there".
+    if (s.rates.courierUnavailable) return content.delivery.courierUnavailable
+    // `abroadShipping`: no zone covers it, so it is the country nobody ships to.
     return d.provider === 'abroad'
       ? content.delivery.noRatesAbroad
       : content.delivery.noRates(d.pincode)

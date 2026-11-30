@@ -409,6 +409,13 @@ export const shippingRate = pgTable(
     /** Delivery promise for this rate; null uses the courier's estimate. */
     minTransitDays: integer('min_transit_days'),
     maxTransitDays: integer('max_transit_days'),
+    /**
+     * "Calculated by courier" (migration 0282): the courier app (`shipglobal`) that prices this
+     * rate live at checkout from the cart's weight and the address. Null is a fixed price.
+     */
+    courierAppId: text('courier_app_id'),
+    /** Added to every courier price of a calculated rate; null adds nothing. */
+    handlingFeePaise: integer('handling_fee_paise'),
     position: integer('position').notNull().default(0),
     createdAt: createdAt(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

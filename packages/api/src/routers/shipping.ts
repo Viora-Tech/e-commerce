@@ -20,6 +20,7 @@ import {
 import { ORPCError } from '@orpc/server'
 import { z } from 'zod'
 import { BULK_MAX, can } from '../procedures'
+import { abroadCouriers } from '../services/markets-shipping.service'
 
 const notFound = (err: unknown): never => {
   if (err instanceof CommerceError && err.code === 'NOT_FOUND') {
@@ -118,6 +119,11 @@ export const shippingRouter = {
 
   zones: {
     list: can(permissions.SETTINGS_READ).handler(({ context }) => listShippingZones(context.tx)),
+
+    /** Connected courier apps that ship abroad: the choices of a "Calculated by courier" rate. */
+    couriers: can(permissions.SETTINGS_READ).handler(({ context }) =>
+      abroadCouriers(context.tx, context.scope.storeId),
+    ),
 
     get: can(permissions.SETTINGS_READ)
       .input(z.object({ id: z.uuid() }))

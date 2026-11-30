@@ -21,6 +21,7 @@ import type { StoreTx } from '@commerce/db'
 import { ORPCError } from '@orpc/server'
 import { can } from '../procedures'
 import { storeRegistries } from '../services/apps.service'
+import { syncMarketCourierZone } from '../services/markets-shipping.service'
 import { loadShippingSettings } from '../services/shipping.service'
 
 type Ctx = { scope: { storeId: string }; tx: StoreTx }
@@ -42,6 +43,12 @@ async function marketErrors<T>(fn: () => Promise<T>): Promise<T> {
     }
     throw err
   }
+}
+
+/** The market as saved, after its automatic courier zone is in place (when a courier ships abroad). */
+async function withCourierZone<T extends { id: string }>(context: Ctx, saved: T): Promise<T> {
+  await syncMarketCourierZone(context.tx, context.scope.storeId, saved.id)
+  return saved
 }
 
 const read = () => can(permissions.SETTINGS_READ)
@@ -73,17 +80,25 @@ export const marketsRouter = {
   /** Add a market: its countries, currency, languages, prices and how shoppers reach it. */
   create: manage()
     .input(MarketCreateSchema)
-    .handler(({ context, input }) => marketErrors(() => createMarket(ctxOf(context), input))),
+    .handler(({ context, input }) =>
+      marketErrors(async () => withCourierZone(context, await createMarket(ctxOf(context), input))),
+    ),
 
   /** Change a market; the primary market only changes its name and languages. */
   update: manage()
     .input(MarketUpdateSchema)
-    .handler(({ context, input }) => marketErrors(() => updateMarket(ctxOf(context), input))),
+    .handler(({ context, input }) =>
+      marketErrors(async () => withCourierZone(context, await updateMarket(ctxOf(context), input))),
+    ),
 
   /** Turn a market on or off for shoppers; the primary market is always on. */
   setEnabled: manage()
     .input(MarketEnabledSchema)
-    .handler(({ context, input }) => marketErrors(() => setMarketEnabled(ctxOf(context), input))),
+    .handler(({ context, input }) =>
+      marketErrors(async () =>
+        withCourierZone(context, await setMarketEnabled(ctxOf(context), input)),
+      ),
+    ),
 
   /** Settings for every market: whether the storefront suggests the visitor's market. */
   settings: read().handler(({ context }) => getMarketSettings(ctxOf(context))),

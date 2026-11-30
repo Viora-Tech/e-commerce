@@ -19,6 +19,7 @@ import type { FallbackTry } from '../payments/fallback'
 import type { PaymentRowStatus } from '../payments/transitions'
 import type { PreorderCampaignTerms } from '../preorder/campaigns'
 import type { resolvePreorderSettings } from '../preorder/settings'
+import type { CourierQuoter } from '../shipping/courier-calculated'
 import type { OrderDeliveryInput } from '../shipping/delivery-options/order'
 import type { ShippingRateOption } from '../shipping/rates'
 import type { RoutedParcel } from './routing'
@@ -103,6 +104,11 @@ export type PlaceOrderInput = {
   shippingRateId?: string | null | undefined
   /** Delivery options app: the choice and the quote snapshot's answers (`priceOrderDelivery`). */
   delivery?: OrderDeliveryInput | undefined
+  /**
+   * Prices "Calculated by courier" rates for an address abroad, from the quote checkout just
+   * cached or live (`courier-calculated.ts`). Left out, those rates are not offered.
+   */
+  courierQuoter?: CourierQuoter | undefined
   /**
    * The shopper pressed "Yes, order again" after being told they placed these items a little
    * while ago (`DuplicateCheckout` kind `placed`). Never skips the unpaid-duplicate block.
