@@ -6,7 +6,7 @@ import { Earth, ListTree, ListView } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Card } from '@commerce/ui/shadcn/card'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import type { StoreDefaults } from '@/app/(admin)/markets/load'
@@ -25,6 +25,7 @@ import MarketSuggestionCard from './market-suggestion-card'
 import MarketsGraph from './markets-graph'
 import MarketsTable from './markets-table'
 import MarketsToolbar, { type MarketSort, type MarketStatus } from './markets-toolbar'
+import MarketsTopBar from './markets-top-bar'
 
 type MarketsListProps = {
   /** Every market, the primary one (India) first. */
@@ -74,7 +75,8 @@ export default function MarketsList({
   const copy = useCopy(marketsContent)
   const router = useRouter()
   const { hasPermission } = usePermissions()
-  const [graph, setGraph] = useState(false)
+  // Shopify's graph is its own page (Markets / Markets graph view): here `?view=graph`.
+  const graph = useSearchParams().get('view') === 'graph'
   const [query, setQuery] = useState('')
   const [statuses, setStatuses] = useState<MarketStatus[]>([])
   const [sort, setSort] = useState<MarketSort>('name-asc')
@@ -151,24 +153,33 @@ export default function MarketsList({
 
   return (
     <PageBody>
-      <div className="flex items-center gap-2">
-        <h1 className="flex min-w-0 flex-1 items-center gap-2 text-body font-semibold text-ink-strong">
-          <Earth aria-hidden="true" className="size-4 shrink-0" />
-          {copy.title}
-        </h1>
-        <MarketSuggestionCard suggestMarket={suggestMarket} canManage={canManage} />
-        <Button variant="outline" onClick={() => setGraph((g) => !g)}>
-          {graph ? <ListView aria-hidden="true" /> : <ListTree aria-hidden="true" />}
-          {graph ? l.listView : l.graphView}
-        </Button>
-        {canManage ? (
-          <Button render={<Link href={routes.markets.new()} />} nativeButton={false}>
-            {l.create}
-          </Button>
-        ) : null}
-      </div>
+      <MarketsTopBar
+        section={{ label: copy.title, href: routes.markets.list(), icon: Earth }}
+        back={graph ? routes.markets.list() : undefined}
+        current={graph ? copy.graph.title : undefined}
+        actions={
+          <>
+            {graph ? null : (
+              <MarketSuggestionCard suggestMarket={suggestMarket} canManage={canManage} />
+            )}
+            <Button
+              variant="outline"
+              nativeButton={false}
+              render={<Link href={graph ? routes.markets.list() : routes.markets.graph()} />}
+            >
+              {graph ? <ListView aria-hidden="true" /> : <ListTree aria-hidden="true" />}
+              {graph ? l.listView : l.graphView}
+            </Button>
+            {canManage ? (
+              <Button render={<Link href={routes.markets.new()} />} nativeButton={false}>
+                {l.create}
+              </Button>
+            ) : null}
+          </>
+        }
+      />
       {graph ? (
-        <MarketsGraph markets={shown} domains={domains} catalogs={catalogs} defaults={defaults} />
+        <MarketsGraph markets={shown} domains={domains} defaults={defaults} />
       ) : (
         <Card className="gap-0 overflow-hidden rounded-lg p-0">
           <MarketsToolbar

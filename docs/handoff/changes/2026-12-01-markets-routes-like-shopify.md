@@ -73,3 +73,13 @@ Shared pieces in `apps/admin/src/components/markets/`:
 - Markets list sort is Shopify's "Sort by": Market name, Created (ids are time-ordered UUIDv7),
   Status, then A–Z / Z–A. The Includes column shows "🌐 27 regions" past three countries; the
   market page's chips end in "+24 more ⌄", which opens the full country list.
+
+## Graph view (/markets?view=graph)
+
+- Its own page as on Shopify: "‹ Markets / Markets graph view" bar with List view and Create
+  market (`routes.markets.graph()`); List view goes back to /markets.
+- Shopify's canvas: centred on a dotted background, "Store defaults" as grey tiles (domain and
+  language, products and currency, discounts, business entity, checkout, shipping, returns,
+  taxes), curved lines to one small node per market (name and flag, every market including
+  India), each opening its market. The per-market override chips moved out (the list's
+  Customizations column shows them).

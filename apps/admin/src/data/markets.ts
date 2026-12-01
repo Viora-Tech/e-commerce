@@ -216,6 +216,17 @@ export const marketsContent = {
     off: 'Off',
     countries: (n: number) => `${n} ${n === 1 ? 'country' : 'countries'}`,
     empty: 'No other markets yet. Add one to see what it changes.',
+    /** Shopify's graph page: its name in the bar, and the small labels under each tile. */
+    title: 'Markets graph view',
+    tiles: {
+      discounts: 'Discounts',
+      entity: 'Business entity',
+      checkout: 'Checkout and accounts',
+      shipping: 'Shipping options',
+      shippingValue: 'Varies by market',
+      returns: 'Returns and cancellations',
+      taxes: 'Taxes and duties',
+    },
   },
   /** The New market page (audit #118): what the market inherits, each part changeable. */
   newPage: {

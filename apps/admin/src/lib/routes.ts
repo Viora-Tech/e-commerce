@@ -230,6 +230,8 @@ export const routes = {
   /** The countries the store sells to (top-level, like Shopify; was under Settings). */
   markets: {
     list: () => '/markets',
+    /** Shopify's "Markets graph view": the list page in its graph mode. */
+    graph: () => '/markets?view=graph',
     new: () => '/markets/new',
     /** New market for one country, named after it (a suggested market on the list). */
     newFor: (country: string, name: string) =>
