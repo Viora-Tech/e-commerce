@@ -64,6 +64,11 @@ appearance, payments or checkout). One line per page:
   Grievance officer), Customer accounts (Deleting an account), each with an icon and a quiet line.
   Details unchanged. Not copied: Shopify Network Intelligence, marketing opt-in settings, data
   hosting location.
+- **Policies** (/settings/policies): the policies list is now on the first screen, as Shopify's:
+  Return and cancellation rules (Return rules, to Settings › Returns), Written policies (each
+  policy with its status, as before), Policy details (Business name on policies, Grievance officer),
+  and the "not legal advice" note at the foot instead of the top. `?open=policies` still opens
+  the list on its own. Fixed the file's existing `lint:components` ordering errors.
 
 Checked: tsc (admin, no errors in these files), biome, `lint:components`, domains vitest. Not yet
 looked at on localhost after the change: the browser extension disconnected mid-session.
