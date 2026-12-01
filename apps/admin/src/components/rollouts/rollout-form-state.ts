@@ -81,7 +81,7 @@ export const MAX_DISCOUNTS = 250
 export function emptyRollout(): RolloutFormState {
   return {
     name: '',
-    kind: 'event',
+    kind: 'launch',
     startsAt: '',
     endsAt: '',
     endAction: 'rollback',

@@ -58,8 +58,10 @@ Shared pieces in `apps/admin/src/components/markets/`:
 - Changes, Audience and Notes headings sit above their boxes; empty Changes shows Shopify's
   centred line with a small grey "Add changes"; Notes has no help line (tooltip instead).
 - Draft badge is blue, as Shopify's.
-- Left different: our type defaults to Event (Shopify: Launch); our Audience is the A/B switch,
-  not Shopify's Traffic split / allocation / Eligibility rows with the reach ring.
+- A new rollout starts as a Launch, as Shopify's (was Event).
+- Left different: our Audience is the A/B switch (split, traffic and markets behind it), not
+  Shopify's always-shown Traffic split / allocation / Eligibility rows with the reach ring;
+  Shopify's third type, Experiment, is locked on Shopify too.
 
 ## Behaviour added (Shopify's buttons and menus)
 
