@@ -1,17 +1,17 @@
 'use client'
 
 import { shortLinkPath, tagSummary } from '@commerce/core/marketing'
-import { ExternalLink, Plus, Trash2 } from '@commerce/ui/icons'
+import { ExternalLink, Folder, LinkIcon, Plus, Trash2 } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { type ReactNode, useEffect, useState } from 'react'
 import { toast } from 'sonner'
+import AnalyticsTopBar from '@/components/analytics/analytics-top-bar'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
 import EmptyState from '@/components/layout/empty-state'
 import PageBody from '@/components/layout/page-body'
-import PageHeader from '@/components/layout/page-header'
 import ResourceTable, { type ResourceColumnSpec } from '@/components/table/resource-table'
 import RowMenu from '@/components/table/row-menu'
-import { growthLinksContent, growthOverviewContent } from '@/data/growth'
+import { growthLinksContent } from '@/data/growth'
 import { growthCampaignTabsContent } from '@/data/growth-home'
 import { linkQrContent } from '@/data/growth-report'
 import { useCopy, useFormat } from '@/hooks/use-copy'
@@ -104,7 +104,6 @@ function linkColumns(
 export default function LinksPage({ storefrontOrigin, tabs }: LinksPageProps) {
   // Hooks
   const copy = useCopy(growthLinksContent)
-  const overview = useCopy(growthOverviewContent)
   const tabsCopy = useCopy(growthCampaignTabsContent)
   const qrCopy = useCopy(linkQrContent)
   const fmt = useFormat()
@@ -190,19 +189,20 @@ export default function LinksPage({ storefrontOrigin, tabs }: LinksPageProps) {
 
   return (
     <PageBody>
-      <PageHeader
-        title={tabs ? tabsCopy.title : copy.title}
-        summary={
-          totals === null
-            ? undefined
-            : empty
-              ? copy.noLinks
-              : copy.summary(totals.links, fmt.number(totals.clicks), fmt.number(totals.orders))
+      <AnalyticsTopBar
+        section={
+          tabs
+            ? { label: tabsCopy.title, href: routes.growth.campaigns(), icon: Folder }
+            : { label: copy.title, href: routes.growth.trackingLinks(), icon: LinkIcon }
         }
-        back={{ label: overview.title, href: routes.growth.home() }}
         actions={newButton}
       />
       {tabs}
+      {totals === null || empty ? null : (
+        <p className="text-caption text-muted-foreground">
+          {copy.summary(totals.links, fmt.number(totals.clicks), fmt.number(totals.orders))}
+        </p>
+      )}
       <LinksTrendCard reloadKey={reloadKey} />
       {empty ? (
         <EmptyState

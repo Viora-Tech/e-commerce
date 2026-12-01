@@ -41,6 +41,18 @@ export const campaignsContent = {
     heading: 'Send your first campaign',
     body: 'Reach a group of customers on WhatsApp or email with an offer, a restock or news. We show who opened it and what they bought.',
   },
+  /** Shopify's empty Campaigns page: the main card and the marketing apps band under it. */
+  intro: {
+    heading: 'Centralize your campaigns',
+    body: 'Send email and WhatsApp campaigns to groups of customers, tag your links and ads with a campaign name, and see the visits, orders and sales each campaign brings.',
+    learnMore: 'Learn more',
+    picture: 'A folder of campaign results',
+    apps: {
+      heading: 'Generate traffic with marketing apps',
+      body: 'Grow your audience on social platforms, capture new leads with newsletter sign-ups, increase conversion with chat, and more.',
+      action: 'Browse marketing apps',
+    },
+  },
   columns: {
     name: 'Campaign',
     status: 'Status',

@@ -1,21 +1,19 @@
 'use client'
 
 import { siteConfig } from '@commerce/config/site'
+import { Folder } from '@commerce/ui/icons'
+import { Skeleton } from '@commerce/ui/shadcn/skeleton'
 import { campaignColumns } from '@/components/growth/campaigns/campaign-columns'
 import CampaignsTabs from '@/components/growth/campaigns/campaigns-tabs'
 import PageBody from '@/components/layout/page-body'
-import PageHeaderSkeleton from '@/components/layout/page-header-skeleton'
 import ResourceTable from '@/components/table/resource-table'
 import { campaignReportContent, campaignsContent } from '@/data/marketing-campaigns'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 
-/* Automations and Create campaign. */
-const HEADER_ACTIONS = 2
-
 function noop() {}
 
 /**
- * Campaigns while the route loads: the back link, the header's two buttons, the Campaigns |
+ * Campaigns while the route loads: the slim "Campaigns" bar with its two buttons, the Campaigns |
  * Tracking links tabs and the table with the real campaign columns.
  */
 export default function CampaignsSkeleton() {
@@ -27,7 +25,12 @@ export default function CampaignsSkeleton() {
   // Render logic
   return (
     <PageBody>
-      <PageHeaderSkeleton back actions={HEADER_ACTIONS} />
+      <div className="flex min-h-8 items-center gap-2 text-body">
+        <Folder aria-hidden="true" className="size-4 text-muted-foreground" />
+        <span className="flex-1 font-semibold text-ink-strong">{copy.title}</span>
+        <Skeleton className="h-9 w-44 rounded-lg" />
+        <Skeleton className="h-9 w-36 rounded-lg" />
+      </div>
       <CampaignsTabs value="campaigns" />
       <ResourceTable
         resourceName={copy.resource}

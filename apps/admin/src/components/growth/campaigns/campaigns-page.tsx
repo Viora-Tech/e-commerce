@@ -2,12 +2,12 @@
 
 import type { CampaignPerformanceRow } from '@commerce/api'
 import { siteConfig } from '@commerce/config/site'
-import { Send } from '@commerce/ui/icons'
+import { Folder } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import Link from 'next/link'
 import { type ReactNode, useState } from 'react'
-import EmptyState from '@/components/layout/empty-state'
-import ProoflyListPage from '@/components/layout/proofly-list-page'
+import AnalyticsTopBar from '@/components/analytics/analytics-top-bar'
+import PageBody from '@/components/layout/page-body'
 import ResourceTable from '@/components/table/resource-table'
 import ViewSelect from '@/components/table/view-select'
 import { growthCampaignTabsContent } from '@/data/growth-home'
@@ -17,6 +17,7 @@ import type { api } from '@/lib/api-client'
 import { routes } from '@/lib/routes'
 import { campaignColumns } from './campaign-columns'
 import CampaignRowMenu from './campaign-row-menu'
+import CampaignsIntro from './campaigns-intro'
 import CreateCampaignMenu from './create-campaign-menu'
 import TrackedCampaignsCard from './tracked-campaigns-card'
 
@@ -36,8 +37,10 @@ function inStatus(campaigns: Item[], status: Tab): number {
 }
 
 /**
- * Growth > Campaigns: every email and WhatsApp campaign with its results and this year's
- * sessions and sales, filtered by status, then the campaigns found on tracking links.
+ * Growth > Campaigns, as Shopify's: the slim "Campaigns" bar (Marketing automations and Create
+ * campaign on the right), our Campaigns | Tracking links tabs, then every email and WhatsApp
+ * campaign with its results and this year's sessions and sales, and the campaigns found on
+ * tracking links. With none yet, Shopify's intro card with the marketing apps band.
  */
 export default function CampaignsPage({ campaigns, performance, tabs }: CampaignsPageProps) {
   // Hooks
@@ -51,43 +54,34 @@ export default function CampaignsPage({ campaigns, performance, tabs }: Campaign
   const [perPage, setPerPage] = useState<number>(siteConfig.ui.rowsPerPage.default)
 
   // Render logic
-  const sentCount = campaigns.filter((c) => c.status === 'sent').length
-  const sales = campaigns.reduce((n, c) => n + c.stats.revenuePaise, 0)
-  const back = { label: copy.back, href: routes.growth.home() }
-  const summary = copy.summary(campaigns.length, sentCount, fmt.money(sales))
   const ytd = new Map(performance.flatMap((r) => (r.id ? [[r.id, r] as const] : [])))
   const tracked = performance.filter((r) => r.kind === 'utm')
-  const actions = (
-    <div className="flex items-center gap-2">
-      <Button
-        variant="outline"
-        render={<Link href={routes.growth.automations()} />}
-        nativeButton={false}
-      >
-        {tabsCopy.automations}
-      </Button>
-      <CreateCampaignMenu />
-    </div>
+  const topBar = (
+    <AnalyticsTopBar
+      section={{ label: copy.title, href: routes.growth.campaigns(), icon: Folder }}
+      actions={
+        <>
+          <Button
+            variant="outline"
+            render={<Link href={routes.growth.automations()} />}
+            nativeButton={false}
+          >
+            {tabsCopy.automations}
+          </Button>
+          <CreateCampaignMenu />
+        </>
+      }
+    />
   )
 
   if (campaigns.length === 0) {
     return (
-      <ProoflyListPage
-        title={copy.title}
-        summary={copy.summaryEmpty}
-        back={back}
-        actions={actions}
-        controls={tabs}
-      >
-        <EmptyState
-          variant="page"
-          heading={copy.empty.heading}
-          body={copy.empty.body}
-          icon={Send}
-          action={<CreateCampaignMenu />}
-        />
+      <PageBody>
+        {topBar}
+        {tabs}
+        <CampaignsIntro />
         <TrackedCampaignsCard rows={tracked} />
-      </ProoflyListPage>
+      </PageBody>
     )
   }
 
@@ -98,13 +92,9 @@ export default function CampaignsPage({ campaigns, performance, tabs }: Campaign
   const items = filtered.slice((page - 1) * perPage, page * perPage)
 
   return (
-    <ProoflyListPage
-      title={copy.title}
-      summary={summary}
-      back={back}
-      actions={actions}
-      controls={tabs}
-    >
+    <PageBody>
+      {topBar}
+      {tabs}
       <ResourceTable
         resourceName={copy.resource}
         columns={campaignColumns(copy, fmt, reportCopy.rate, { rows: ytd, copy: tabsCopy })}
@@ -157,6 +147,6 @@ export default function CampaignsPage({ campaigns, performance, tabs }: Campaign
         empty={{ heading: copy.empty.heading }}
       />
       <TrackedCampaignsCard rows={tracked} />
-    </ProoflyListPage>
+    </PageBody>
   )
 }

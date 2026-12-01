@@ -1,7 +1,7 @@
 'use client'
 
 import { type CampaignProblem, campaignProblems } from '@commerce/core/marketing'
-import { CircleAlert, CircleCheck, CircleDashed, Send, Trash2 } from '@commerce/ui/icons'
+import { CircleAlert, CircleCheck, CircleDashed, Folder, Send, Trash2 } from '@commerce/ui/icons'
 import { Alert, AlertDescription, AlertTitle } from '@commerce/ui/shadcn/alert'
 import { Button } from '@commerce/ui/shadcn/button'
 import Link from 'next/link'
@@ -12,8 +12,9 @@ import SaveErrorAlert from '@/components/approvals/save-error-alert'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
 import DataCard from '@/components/layout/data-card'
 import PageBody from '@/components/layout/page-body'
-import PageHeader from '@/components/layout/page-header'
 import SaveBar from '@/components/layout/save-bar'
+import MarketsTopBar from '@/components/markets/markets-top-bar'
+import StatusLabel from '@/components/status/status-label'
 import { campaignEditorContent } from '@/data/marketing-campaigns'
 import { useCopy } from '@/hooks/use-copy'
 import { useLoad } from '@/hooks/use-load'
@@ -179,9 +180,11 @@ export default function CampaignEditor({
         onDiscard={() => setForm(JSON.parse(saved) as CampaignForm)}
         saving={busy}
       />
-      <PageHeader
-        title={title}
-        back={{ label: copy.breadcrumb, href: routes.growth.campaigns() }}
+      <MarketsTopBar
+        section={{ label: copy.breadcrumb, href: routes.growth.campaigns(), icon: Folder }}
+        back={routes.growth.campaigns()}
+        current={title}
+        badge={campaign ? <StatusLabel kind="campaign" value="draft" variant="soft" /> : null}
         actions={
           <div className="flex items-center gap-2">
             {campaign ? (
