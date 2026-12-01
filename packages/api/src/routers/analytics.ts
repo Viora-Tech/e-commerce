@@ -24,6 +24,8 @@ const rangeInput = z.object({
   /** ISO dates, read only when `key` is `custom`. */
   from: z.iso.date().optional(),
   to: z.iso.date().optional(),
+  /** What the previous figures compare against; `none` leaves them out of reports. */
+  compare: z.enum(['previous', 'year', 'none']).optional(),
 })
 
 export const analyticsRouter = {

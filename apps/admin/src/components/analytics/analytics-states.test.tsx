@@ -9,6 +9,7 @@ import ReportTable from '@/components/analytics/report-table'
 import ReportsHomeSkeleton from '@/components/analytics/reports-home-skeleton'
 import ChartCard from '@/components/layout/chart-card'
 import { analyticsContent } from '@/data/analytics'
+import { analyticsDashboardContent } from '@/data/analytics-dashboard'
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
@@ -98,7 +99,7 @@ describe('Analytics skeletons', () => {
   it('overview: the real title and six KPI cells', () => {
     const view = render(<AnalyticsSkeleton />)
     expect(view.getByText(analyticsContent.title)).toBeTruthy()
-    expect(view.getByText(analyticsContent.salesOverTime.title)).toBeTruthy()
+    expect(view.getByText(analyticsDashboardContent.cards.totalSales.title)).toBeTruthy()
   })
 
   it('reports home: the real title', () => {

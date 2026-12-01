@@ -13,11 +13,16 @@ export const DAY_MS = 86_400_000
 /** Ranges the picker offers; `custom` carries its own from/to. */
 export type RangeKey = 'today' | '7d' | '30d' | '90d' | 'custom'
 
+/** What the previous figures compare against: the span just before, or the same dates a year earlier. */
+export type RangeCompare = 'previous' | 'year' | 'none'
+
 export type RangeInput = {
   key: RangeKey
   /** ISO dates (YYYY-MM-DD), only read when `key` is `custom`. */
   from?: string | undefined
   to?: string | undefined
+  /** Default `previous`. `none` still resolves the span before; callers may skip reading it. */
+  compare?: RangeCompare | undefined
 }
 
 export type ResolvedRange = {
@@ -62,8 +67,31 @@ function listDays(from: Date, count: number): string[] {
   return Array.from({ length: count }, (_, i) => istIsoDate(new Date(from.getTime() + i * DAY_MS)))
 }
 
+/** The same IST dates one calendar year earlier (29 Feb falls back to 28 Feb). */
+function yearEarlier(d: Date): Date {
+  const iso = istIsoDate(d)
+  const year = Number(iso.slice(0, 4)) - 1
+  const md = iso.slice(5) === '02-29' ? '02-28' : iso.slice(5)
+  return istDayStart(`${year}-${md}`)
+}
+
+/** Shopify's "Compare to: Previous year": the same span, a calendar year back. */
+function withCompare(range: ResolvedRange, compare: RangeCompare | undefined): ResolvedRange {
+  if (compare !== 'year') return range
+  const previousFrom = yearEarlier(range.from)
+  return {
+    ...range,
+    previousFrom,
+    previousTo: new Date(previousFrom.getTime() + (range.to.getTime() - range.from.getTime())),
+  }
+}
+
 /** Turns a picker selection into concrete instants plus the matching previous period. */
 export function resolveRange(input: RangeInput, now = new Date()): ResolvedRange {
+  return withCompare(resolveSpan(input, now), input.compare)
+}
+
+function resolveSpan(input: RangeInput, now: Date): ResolvedRange {
   if (input.key === 'custom' && input.from && input.to) {
     const first = istDayStart(input.from)
     const lastDay = istDayStart(input.to)

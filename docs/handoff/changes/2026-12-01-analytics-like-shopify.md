@@ -1,0 +1,28 @@
+# Analytics pages match Shopify's side by side (2026-12-01)
+
+Every page under Admin → Analytics was compared with Shopify's Analytics in Chrome and rebuilt to
+look and work like it, keeping our separate cards with gaps.
+
+## Analytics dashboard (`/analytics`)
+
+- Slim top bar: icon, "Analytics", "Refreshed today at …", a ⋯ menu (Export, Customize) and
+  **New exploration** (opens the custom query editor). The big title and summary line are gone.
+- Date pill (the shared Home picker: presets, two months, Apply) and a **Compare to** pill that
+  shows the compared dates (No comparison, Previous period, Previous year). Both live in the URL
+  (`?range=custom&from&to&preset=yesterday&compare=year`).
+- Four metric cards with sparklines (default Gross sales, Returning customers, Sessions, Orders;
+  Shopify's "Orders fulfilled" is not tracked per day, so Sessions sits there). Customize swaps a
+  card's metric (Home's metric list) and hides cards with ×; kept per browser (localStorage).
+- Shopify's card grid: Total sales over time (two columns) beside Total sales breakdown, then
+  sales by channel, AOV over time, sales by product, sessions over time, conversion rate over time,
+  conversion rate breakdown (four columns), sessions by device and by location, sales by state,
+  sessions by referrer and landing page, sales by payment method. Titles have a dotted underline
+  with the definition on hover and open the matching report. Empty cards say "No data for this date
+  range". Line charts draw this range solid and the compared range dashed, with a dated legend; a
+  single day is drawn by hour.
+- Data: the lines come from `dashboard.analytics` (same counting as Home: cancelled and test
+  orders out, real-shopper sessions); the lists from `analytics.overview` and the Umami app.
+- API: `analytics.overview` / `analytics.report` take `range.compare` (`previous` | `year` |
+  `none`); `resolveRange` moves the previous span a calendar year back for `year`, and a report
+  skips the previous read for `none`.
+- Removed: KPI strip, old breakdown, top products, visitors section and range tabs on this page.

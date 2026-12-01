@@ -1,35 +1,50 @@
+import { BarChart3 } from '@commerce/ui/icons'
+import { cn } from '@commerce/ui/lib/utils'
 import { Skeleton } from '@commerce/ui/shadcn/skeleton'
-import DataCard from '@/components/layout/data-card'
-import DataCardSkeleton from '@/components/layout/data-card-skeleton'
 import PageBody from '@/components/layout/page-body'
-import PageHeaderSkeleton from '@/components/layout/page-header-skeleton'
-import StatStrip from '@/components/layout/stat-strip'
 import { analyticsContent } from '@/data/analytics'
+import { analyticsDashboardContent } from '@/data/analytics-dashboard'
+import { DASH_CARD, DASH_TITLE } from './analytics-styles'
 
-const KPIS = 6
+const METRICS = ['m1', 'm2', 'm3', 'm4']
+const CARDS = ['c1', 'c2', 'c3', 'c4']
 
 /**
- * The Analytics overview while it loads, in its own shape (`analytics-overview.tsx`): the page
- * shell, the real title with the Export button, the range row, the six-cell KPI strip (three
- * columns, as KpiStrip draws it), the sales chart card at the chart's height and the two
- * side-by-side cards under it.
+ * The Analytics dashboard while it loads, in its own shape (`analytics-overview.tsx`): the slim
+ * title bar, the date and compare pills, four metric cards, the total sales chart beside its
+ * breakdown, then a row of three cards.
  */
 export default function AnalyticsSkeleton() {
   // Render logic
   return (
     <PageBody aria-busy="true">
-      <PageHeaderSkeleton title={analyticsContent.title} actions={1} />
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Skeleton className="h-9 w-80 max-w-full rounded-lg" />
-        <Skeleton className="h-3.5 w-48" />
+      <div className="flex min-h-8 items-center gap-2 text-body">
+        <BarChart3 aria-hidden="true" className="size-4 text-muted-foreground" />
+        <span className="font-semibold text-ink-strong">{analyticsContent.title}</span>
       </div>
-      <StatStrip loading tiles={[]} placeholders={KPIS} columns={3} />
-      <DataCard title={analyticsContent.salesOverTime.title}>
-        <Skeleton className="h-[14.5rem] w-full" />
-      </DataCard>
-      <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-        <DataCardSkeleton fields={0} lines={6} />
-        <DataCardSkeleton fields={0} lines={6} />
+      <div className="flex gap-2">
+        <Skeleton className="h-7 w-28 rounded-lg" />
+        <Skeleton className="h-7 w-36 rounded-lg" />
+      </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {METRICS.map((id) => (
+          <div key={id} className={cn(DASH_CARD, 'h-[3.75rem] py-3')}>
+            <Skeleton className="h-3.5 w-24" />
+            <Skeleton className="h-3.5 w-14" />
+          </div>
+        ))}
+      </div>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className={cn(DASH_CARD, 'lg:col-span-2')}>
+          <span className={DASH_TITLE}>{analyticsDashboardContent.cards.totalSales.title}</span>
+          <Skeleton className="h-[16rem] w-full" />
+        </div>
+        {CARDS.map((id) => (
+          <div key={id} className={cn(DASH_CARD, 'min-h-[13rem]')}>
+            <Skeleton className="h-3.5 w-40" />
+            <Skeleton className="h-full min-h-[9rem] w-full" />
+          </div>
+        ))}
       </div>
     </PageBody>
   )

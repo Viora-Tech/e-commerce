@@ -50,10 +50,10 @@ export type ReportResult = {
 
 const num = (v: ReportValue | undefined): number | null => (typeof v === 'number' ? v : null)
 
-function previousSpan(span: ReportSpan, from: Date): ReportSpan {
+function previousSpan(span: ReportSpan, from: Date, to: Date): ReportSpan {
   return {
     from,
-    to: span.from,
+    to,
     days: span.days.map((_, i) => istIsoDate(new Date(from.getTime() + i * DAY_MS))),
     now: span.now,
   }
@@ -105,7 +105,8 @@ export async function analyticsReport(
   const now = opts.now ?? new Date()
   const range = resolveRange(opts.range ?? { key: '30d' }, now)
   const span: ReportSpan = { from: range.from, to: range.to, days: range.days, now }
-  const before = report.ranged ? previousSpan(span, range.previousFrom) : null
+  const comparing = report.ranged && opts.range?.compare !== 'none'
+  const before = comparing ? previousSpan(span, range.previousFrom, range.previousTo) : null
 
   const current = await build(tx, span)
   const previous = before ? await build(tx, before) : null
