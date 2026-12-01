@@ -3,7 +3,13 @@
 import type { LoyaltySettings } from '@commerce/core/loyalty'
 import { Field, FieldDescription, FieldLabel } from '@commerce/ui/shadcn/field'
 import { Input } from '@commerce/ui/shadcn/input'
-import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@commerce/ui/shadcn/select'
 import { Switch } from '@commerce/ui/shadcn/switch'
 import { useState } from 'react'
 import NumberRow from '@/components/apps/cod-rto/number-row'
@@ -112,31 +118,40 @@ export default function ProgramSettingsCard({ settings, onChange }: ProgramSetti
         <div className="grid gap-5 sm:grid-cols-2">
           <Field>
             <FieldLabel htmlFor="loyalty-tier-basis">{c.tierBasis}</FieldLabel>
-            <NativeSelect
-              id="loyalty-tier-basis"
+            <Select
               value={s.tierBasis}
-              onChange={(e) =>
-                onChange({ tierBasis: e.target.value === 'spend' ? 'spend' : 'points' })
+              onValueChange={(v) =>
+                v !== null && onChange({ tierBasis: v === 'spend' ? 'spend' : 'points' })
               }
             >
-              <NativeSelectOption value="points">{c.tierBasisPoints}</NativeSelectOption>
-              <NativeSelectOption value="spend">{c.tierBasisSpend}</NativeSelectOption>
-            </NativeSelect>
+              <SelectTrigger id="loyalty-tier-basis">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="points">{c.tierBasisPoints}</SelectItem>
+                <SelectItem value="spend">{c.tierBasisSpend}</SelectItem>
+              </SelectContent>
+            </Select>
           </Field>
           <Field>
             <FieldLabel htmlFor="loyalty-tier-window">{c.tierWindow}</FieldLabel>
-            <NativeSelect
-              id="loyalty-tier-window"
+            <Select
               value={s.tierWindow}
-              onChange={(e) =>
+              onValueChange={(v) =>
+                v !== null &&
                 onChange({
-                  tierWindow: e.target.value === 'rolling_12m' ? 'rolling_12m' : 'lifetime',
+                  tierWindow: v === 'rolling_12m' ? 'rolling_12m' : 'lifetime',
                 })
               }
             >
-              <NativeSelectOption value="lifetime">{c.tierWindowLifetime}</NativeSelectOption>
-              <NativeSelectOption value="rolling_12m">{c.tierWindowRolling}</NativeSelectOption>
-            </NativeSelect>
+              <SelectTrigger id="loyalty-tier-window">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="lifetime">{c.tierWindowLifetime}</SelectItem>
+                <SelectItem value="rolling_12m">{c.tierWindowRolling}</SelectItem>
+              </SelectContent>
+            </Select>
           </Field>
         </div>
       </ListRow>

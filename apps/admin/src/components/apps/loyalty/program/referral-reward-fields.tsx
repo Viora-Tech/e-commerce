@@ -3,7 +3,13 @@
 import type { ReferralReward } from '@commerce/core/loyalty'
 import { Field, FieldDescription, FieldLabel } from '@commerce/ui/shadcn/field'
 import { Input } from '@commerce/ui/shadcn/input'
-import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@commerce/ui/shadcn/select'
 import { loyaltyProgramContent } from '@/data/loyalty-program'
 import { useCopy } from '@/hooks/use-copy'
 
@@ -49,17 +55,21 @@ export default function ReferralRewardFields({
       <div className="grid gap-5 sm:grid-cols-2">
         <Field>
           <FieldLabel htmlFor={`${id}-kind`}>{c.kind}</FieldLabel>
-          <NativeSelect
-            id={`${id}-kind`}
+          <Select
             value={reward.kind}
-            onChange={(e) => handleKind(e.target.value as ReferralReward['kind'])}
+            onValueChange={(v) => v !== null && handleKind(v as ReferralReward['kind'])}
           >
-            {KINDS.map((k) => (
-              <NativeSelectOption key={k} value={k}>
-                {c.kinds[k]}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+            <SelectTrigger id={`${id}-kind`}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {KINDS.map((k) => (
+                <SelectItem key={k} value={k}>
+                  {c.kinds[k]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </Field>
         <Field>
           <FieldLabel htmlFor={`${id}-value`}>{c.value[reward.kind]}</FieldLabel>

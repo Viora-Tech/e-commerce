@@ -8,13 +8,23 @@ import {
   InputGroupInput,
   InputGroupText,
 } from '@commerce/ui/shadcn/input-group'
-import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
 import { RadioGroup, RadioGroupItem } from '@commerce/ui/shadcn/radio-group'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@commerce/ui/shadcn/select'
 import MoneyInput from '@/components/fields/money-input'
 import DataCard from '@/components/layout/data-card'
 import { loyaltyRewardContent } from '@/data/loyalty-reward'
 import { useCopy } from '@/hooks/use-copy'
 import { givesCode, type RewardForm } from '@/lib/loyalty-reward-form'
+
+/* The select keeps `null` for "nothing chosen", so the empty choice travels under this
+   stand-in. */
+const NONE = '__none__'
 
 type RewardRulesCardProps = {
   form: RewardForm
@@ -48,20 +58,24 @@ export default function RewardRulesCard({ form, tiers, onChange }: RewardRulesCa
           <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_12rem]">
             <Field>
               <FieldLabel htmlFor="reward-tier">{copy.tierLabel}</FieldLabel>
-              <NativeSelect
-                id="reward-tier"
-                value={form.minTierId ?? ''}
-                onChange={(e) => onChange({ minTierId: e.target.value || null })}
+              <Select
+                value={form.minTierId ?? NONE}
+                onValueChange={(v) => v !== null && onChange({ minTierId: v === NONE ? null : v })}
               >
-                <NativeSelectOption value="">
-                  {lowest ? copy.everyoneFrom(lowest) : copy.everyone}
-                </NativeSelectOption>
-                {tiers.map((t) => (
-                  <NativeSelectOption key={t.id} value={t.id}>
-                    {copy.minTier(t.name)}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
+                <SelectTrigger id="reward-tier">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NONE}>
+                    {lowest ? copy.everyoneFrom(lowest) : copy.everyone}
+                  </SelectItem>
+                  {tiers.map((t) => (
+                    <SelectItem key={t.id} value={t.id}>
+                      {copy.minTier(t.name)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </Field>
             <Field>
               <FieldLabel htmlFor="reward-cost">{custom ? copy.costPerStep : copy.cost}</FieldLabel>

@@ -2,7 +2,13 @@
 
 import type { CartDrawerConfig } from '@commerce/core/cart-upsell'
 import { Input } from '@commerce/ui/shadcn/input'
-import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@commerce/ui/shadcn/select'
 import { ToggleGroup, ToggleGroupItem } from '@commerce/ui/shadcn/toggle-group'
 import AppliesToPicker from '@/components/discounts/applies-to-picker'
 import MoneyInput from '@/components/fields/money-input'
@@ -34,8 +40,8 @@ export default function PanelUpsells({ config, onChange }: PanelUpsellsProps) {
   const handle = (patch: Partial<Upsells>) =>
     onChange((c) => ({ ...c, upsells: { ...c.upsells, ...patch } }))
 
-  const handleDiscountKind = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const v = e.target.value
+  const handleDiscountKind = (v: string | null) => {
+    if (v === null) return
     handle({
       discount:
         v === 'percent'
@@ -80,19 +86,23 @@ export default function PanelUpsells({ config, onChange }: PanelUpsellsProps) {
         </div>
       ) : null}
       <EditorField id="cu-up-trigger" label={copy.trigger}>
-        <NativeSelect
-          id="cu-up-trigger"
+        <Select
           value={u.trigger}
-          onChange={(e) =>
-            handle({ trigger: e.target.value as Upsells['trigger'], triggerIds: [] })
+          onValueChange={(v) =>
+            v !== null && handle({ trigger: v as Upsells['trigger'], triggerIds: [] })
           }
         >
-          {TRIGGERS.map((t) => (
-            <NativeSelectOption key={t} value={t}>
-              {copy.triggers[t]}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
+          <SelectTrigger id="cu-up-trigger">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {TRIGGERS.map((t) => (
+              <SelectItem key={t} value={t}>
+                {copy.triggers[t]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </EditorField>
       {u.trigger !== 'all' ? (
         <AppliesToPicker
@@ -176,15 +186,16 @@ export default function PanelUpsells({ config, onChange }: PanelUpsellsProps) {
       />
       {u.mode === 'manual' ? (
         <EditorField id="cu-up-discount" label={copy.discount} help={copy.discountHelp}>
-          <NativeSelect
-            id="cu-up-discount"
-            value={u.discount?.method ?? 'none'}
-            onChange={handleDiscountKind}
-          >
-            <NativeSelectOption value="none">{copy.none}</NativeSelectOption>
-            <NativeSelectOption value="percent">{copy.percentOff}</NativeSelectOption>
-            <NativeSelectOption value="fixed">{copy.amountOff}</NativeSelectOption>
-          </NativeSelect>
+          <Select value={u.discount?.method ?? 'none'} onValueChange={handleDiscountKind}>
+            <SelectTrigger id="cu-up-discount">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">{copy.none}</SelectItem>
+              <SelectItem value="percent">{copy.percentOff}</SelectItem>
+              <SelectItem value="fixed">{copy.amountOff}</SelectItem>
+            </SelectContent>
+          </Select>
           {u.discount?.method === 'percent' ? (
             <Input
               aria-label={copy.percentOff}

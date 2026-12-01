@@ -2,7 +2,13 @@
 
 import type { CartOfferDiscount } from '@commerce/core/cart-upsell'
 import { Input } from '@commerce/ui/shadcn/input'
-import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@commerce/ui/shadcn/select'
 import MoneyInput from '@/components/fields/money-input'
 import { cartUpsellExtrasContent } from '@/data/cart-upsell-extras'
 import { useCopy } from '@/hooks/use-copy'
@@ -31,8 +37,8 @@ export default function OfferDiscountField({
   } = useCopy(cartUpsellExtrasContent)
 
   // Event handlers
-  const handleKind = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const v = e.target.value
+  const handleKind = (v: string | null) => {
+    if (v === null) return
     onChange(
       v === 'percent'
         ? { method: 'percent', value: 1000 }
@@ -45,11 +51,16 @@ export default function OfferDiscountField({
   // Render logic
   return (
     <EditorField id={id} label={label} help={help}>
-      <NativeSelect id={id} value={value?.method ?? 'none'} onChange={handleKind}>
-        <NativeSelectOption value="none">{copy.none}</NativeSelectOption>
-        <NativeSelectOption value="percent">{copy.percent}</NativeSelectOption>
-        <NativeSelectOption value="fixed">{copy.fixed}</NativeSelectOption>
-      </NativeSelect>
+      <Select value={value?.method ?? 'none'} onValueChange={handleKind}>
+        <SelectTrigger id={id}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="none">{copy.none}</SelectItem>
+          <SelectItem value="percent">{copy.percent}</SelectItem>
+          <SelectItem value="fixed">{copy.fixed}</SelectItem>
+        </SelectContent>
+      </Select>
       {value?.method === 'percent' ? (
         <Input
           aria-label={copy.percent}

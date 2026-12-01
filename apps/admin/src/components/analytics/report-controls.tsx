@@ -1,8 +1,14 @@
 'use client'
 
 import type { ReportDefinition } from '@commerce/api'
-import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
 import { RadioGroup, RadioGroupItem } from '@commerce/ui/shadcn/radio-group'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@commerce/ui/shadcn/select'
 import { useId } from 'react'
 import { analyticsContent } from '@/data/analytics'
 import { analyticsDashboardContent } from '@/data/analytics-dashboard'
@@ -79,15 +85,15 @@ export default function ReportControls({
         <label htmlFor={`${id}-viz`} className={LABEL}>
           {copy.visualization}
         </label>
-        <NativeSelect
-          id={`${id}-viz`}
-          size="sm"
-          value={shape}
-          onChange={(e) => onShape(e.target.value === 'bars' ? 'bars' : 'series')}
-        >
-          <NativeSelectOption value="series">{copy.line}</NativeSelectOption>
-          <NativeSelectOption value="bars">{copy.bar}</NativeSelectOption>
-        </NativeSelect>
+        <Select value={shape} onValueChange={(v) => onShape(v === 'bars' ? 'bars' : 'series')}>
+          <SelectTrigger id={`${id}-viz`} size="sm">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="series">{copy.line}</SelectItem>
+            <SelectItem value="bars">{copy.bar}</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
     </aside>
   )

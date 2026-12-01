@@ -4,7 +4,13 @@ import type { CartRewards, CartRewardTier } from '@commerce/core/cart-upsell'
 import { Trash2 } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Input } from '@commerce/ui/shadcn/input'
-import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@commerce/ui/shadcn/select'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@commerce/ui/shadcn/tooltip'
 import AppliesToPicker from '@/components/discounts/applies-to-picker'
 import MoneyInput from '@/components/fields/money-input'
@@ -52,8 +58,9 @@ export default function TierEditor({ index, tier, goal, onChange, onRemove }: Ti
   )
 
   // Event handlers
-  const handleKind = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const next = rewardOf(e.target.value as Kind, tier.reward)
+  const handleKind = (kind: Kind | null) => {
+    if (kind === null) return
+    const next = rewardOf(kind, tier.reward)
     if (next) onChange({ ...tier, reward: next })
     else onChange({ ...tier, reward: { kind: 'gift', productId: '', variantId: '', title: '' } })
   }
@@ -115,13 +122,18 @@ export default function TierEditor({ index, tier, goal, onChange, onRemove }: Ti
           )}
         </EditorField>
         <EditorField id={`cu-kind-${tier.id}`} label={copy.reward}>
-          <NativeSelect id={`cu-kind-${tier.id}`} value={r.kind} onChange={handleKind}>
-            {KINDS.map((k) => (
-              <NativeSelectOption key={k} value={k}>
-                {copy.kinds[k]}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+          <Select value={r.kind} onValueChange={handleKind}>
+            <SelectTrigger id={`cu-kind-${tier.id}`}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {KINDS.map((k) => (
+                <SelectItem key={k} value={k}>
+                  {copy.kinds[k]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </EditorField>
       </div>
       {r.kind === 'percent' ? (
@@ -165,23 +177,27 @@ export default function TierEditor({ index, tier, goal, onChange, onRemove }: Ti
           />
           {product && product.variants.length > 0 ? (
             <EditorField id={`cu-giftv-${tier.id}`} label={copy.giftVariant}>
-              <NativeSelect
-                id={`cu-giftv-${tier.id}`}
-                value={r.variantId}
-                onChange={(e) =>
+              <Select
+                value={r.variantId || null}
+                onValueChange={(id) =>
+                  id !== null &&
                   onChange({
                     ...tier,
-                    reward: { ...r, variantId: e.target.value, title: product.title },
+                    reward: { ...r, variantId: id, title: product.title },
                   })
                 }
               >
-                <NativeSelectOption value="">{copy.pickGift}</NativeSelectOption>
-                {product.variants.map((v) => (
-                  <NativeSelectOption key={v.id} value={v.id}>
-                    {v.title}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
+                <SelectTrigger id={`cu-giftv-${tier.id}`}>
+                  <SelectValue placeholder={copy.pickGift} />
+                </SelectTrigger>
+                <SelectContent>
+                  {product.variants.map((v) => (
+                    <SelectItem key={v.id} value={v.id}>
+                      {v.title}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </EditorField>
           ) : (
             <p className="text-caption text-muted-foreground">{copy.pickGift}</p>

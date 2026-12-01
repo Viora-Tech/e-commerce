@@ -1,7 +1,13 @@
 'use client'
 
 import { Label } from '@commerce/ui/shadcn/label'
-import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@commerce/ui/shadcn/select'
 import { Slider } from '@commerce/ui/shadcn/slider'
 import { useState } from 'react'
 import FormDialog from '@/components/layout/form-dialog'
@@ -57,18 +63,19 @@ export default function CreateTestDialog({
       <div className="flex flex-col gap-5">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="cu-test-cart">{copy.cart}</Label>
-          <NativeSelect
-            id="cu-test-cart"
-            value={cartId}
-            onChange={(e) => setCartId(e.target.value)}
-          >
-            <NativeSelectOption value={COPY_OF_LIVE}>{copy.copyOfLive}</NativeSelectOption>
-            {drafts.map((d) => (
-              <NativeSelectOption key={d.id} value={d.id}>
-                {d.name}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+          <Select value={cartId} onValueChange={(v) => v !== null && setCartId(v)}>
+            <SelectTrigger id="cu-test-cart">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={COPY_OF_LIVE}>{copy.copyOfLive}</SelectItem>
+              {drafts.map((d) => (
+                <SelectItem key={d.id} value={d.id}>
+                  {d.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
         <div className="flex flex-col gap-2">
           <div className="flex items-baseline justify-between gap-3">

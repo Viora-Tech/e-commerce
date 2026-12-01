@@ -3,7 +3,13 @@
 import { ExternalLink, RefreshCw } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Input } from '@commerce/ui/shadcn/input'
-import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@commerce/ui/shadcn/select'
 import { Switch } from '@commerce/ui/shadcn/switch'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
@@ -303,19 +309,23 @@ export default function SettingsPage() {
           description={copy.privacy.help}
           htmlFor="chatwoot-consent"
         >
-          <NativeSelect
-            id="chatwoot-consent"
+          <Select
             value={form.consent}
-            onChange={(e) =>
-              patch({ consent: CONSENTS.find((c) => c === e.target.value) ?? 'necessary' })
+            onValueChange={(v) =>
+              v !== null && patch({ consent: CONSENTS.find((c) => c === v) ?? 'necessary' })
             }
           >
-            {CONSENTS.map((c) => (
-              <NativeSelectOption key={c} value={c}>
-                {copy.privacy.options[c]}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+            <SelectTrigger id="chatwoot-consent">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {CONSENTS.map((c) => (
+                <SelectItem key={c} value={c}>
+                  {copy.privacy.options[c]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </SettingsRow>
       </SettingsCard>
       <p className="text-caption text-muted-foreground">{copy.credit}</p>
