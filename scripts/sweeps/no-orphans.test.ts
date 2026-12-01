@@ -1270,11 +1270,6 @@ const ALLOWLIST: AllowEntry[] = [
     reason: 'no external importer today — investigate before removing',
   },
   {
-    file: 'packages/editor/src/utils/can-use-dom.ts',
-    names: ['CAN_USE_DOM'],
-    reason: 'no external importer today — investigate before removing',
-  },
-  {
     file: 'packages/invoices/src/gstr1.ts',
     names: ['B2CL_THRESHOLD_PAISE', 'documentsIssued'],
     reason: 'no external importer today — investigate before removing',
