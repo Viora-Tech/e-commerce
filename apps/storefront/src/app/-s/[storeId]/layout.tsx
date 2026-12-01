@@ -232,6 +232,9 @@ export default async function StoreLayout({ children, params }: Props) {
   const themeLayout = themeId ? await liquidLayoutFor(storeId, themeId) : null
   const liquid = liquidLayoutForPath(themeLayout, pathname)
   const themeChrome = liquid !== null || themeLayout === null
+  // The tab icon on our own shell: an imported theme's favicon (also on its checkout, where its
+  // shell is skipped), else Theme settings → Favicon.
+  const pageFavicon = themeLayout?.favicon ?? theme.brand.favicon?.url ?? null
 
   const cartCount = (await requestCart(storeId))?.itemCount ?? 0
   const jar = await cookies()
@@ -508,7 +511,8 @@ export default async function StoreLayout({ children, params }: Props) {
           // biome-ignore lint/security/noDangerouslySetInnerHtml: cleanCustomCss strips anything that could close the style tag or open HTML
           <style dangerouslySetInnerHTML={{ __html: cleanCustomCss(theme.customCss) }} />
         ) : null}
-        {theme.brand.favicon ? <link rel="icon" href={theme.brand.favicon.url} /> : null}
+        {/* On checkout an imported theme's shell is skipped, not its favicon (owner, 1 Dec 2026). */}
+        {pageFavicon ? <link rel="icon" href={pageFavicon} /> : null}
       </head>
       <body>
         {/* Prices in blocks (cards, product, search) read the store's format. */}
