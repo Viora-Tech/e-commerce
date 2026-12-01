@@ -1,28 +1,28 @@
 'use client'
 
 import type { RolloutHold, WebPerformance } from '@commerce/core'
-import type { ThemePackId } from '@commerce/core/theme'
-import { Copy, Palette, Plus, Upload } from '@commerce/ui/icons'
-import { Alert, AlertDescription, AlertTitle } from '@commerce/ui/shadcn/alert'
+import type { ThemePackId, ThemePresetId } from '@commerce/core/theme'
+import { Copy, Palette, Plus, Store } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import NameDialog from '@/components/fields/name-dialog'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
-import DataCard from '@/components/layout/data-card'
 import EmptyState from '@/components/layout/empty-state'
 import PageBody from '@/components/layout/page-body'
-import PageHeader from '@/components/layout/page-header'
-import StatusChip from '@/components/layout/status-chip'
+import MarketsSection from '@/components/markets/markets-section'
+import MarketsTopBar from '@/components/markets/markets-top-bar'
+import StoreAccessBanner from '@/components/online-store/store-access-banner'
 import { themesContent } from '@/data/themes'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { routes } from '@/lib/routes'
 import AddThemeDialog, { type ThemeStart } from './add-theme-dialog'
-import AddThemeMenu from './add-theme-menu'
 import CurrentThemeCard from './current-theme-card'
 import PublishThemeDialog from './customize/publish-theme-dialog'
+import DiscoverThemes from './discover-themes'
+import ImportThemeMenu from './import-theme-menu'
+import RolloutsPromoCard from './rollouts-promo-card'
 import type { ThemeAction } from './theme-actions-menu'
 import ThemeLibraryRow from './theme-library-row'
 import ThemePacksCard from './theme-packs-card'
@@ -76,8 +76,9 @@ function download(theme: ThemeItem): void {
 }
 
 /**
- * Online Store › Themes (Figma "Online store / Themes", 682:64096): the live theme with its
- * storefront preview, the theme library, and the Shopify import callout.
+ * Online Store › Themes, as Shopify's Online Store page: the slim "Online Store" bar with Preview
+ * store, the live theme, the Rollouts card, Draft themes (Import, New) and Discover themes (our
+ * presets and the Shopify zip import); our web performance and section packs follow.
  */
 
 export default function ThemesLibrary({
@@ -96,7 +97,7 @@ export default function ThemesLibrary({
   const [pending, setPending] = useState<string | null>(null)
   /** The Add theme dialog, open on a preset or on "Start from scratch"; null when closed. */
   const [adding, setAdding] = useState<'preset' | 'blank' | null>(null)
-  const { title } = useCopy(themesContent)
+  const presetCopy = useCopy(themesContent.presets)
   const copy = useCopy(themesContent.library)
   const renameCopy = useCopy(themesContent.renameDialog)
   const [renaming, setRenaming] = useState<ThemeItem | null>(null)
@@ -128,6 +129,14 @@ export default function ThemesLibrary({
           : await api.themes.create({ preset: start, name })
       upsert(created)
       setAdding(null)
+      toast.success(copy.duplicated(created.name))
+    })
+
+  /** Discover themes › Add: the preset lands in Draft themes under its own name. */
+  const handleAddPreset = (preset: ThemePresetId) =>
+    run(`preset:${preset}`, async () => {
+      const created = await api.themes.create({ preset, name: presetCopy.items[preset].label })
+      upsert(created)
       toast.success(copy.duplicated(created.name))
     })
 
@@ -190,54 +199,60 @@ export default function ThemesLibrary({
   const live = themes.find((t) => t.role === 'main')
   const library = themes.filter((t) => t.role !== 'main')
   const busy = pending !== null
-  const addMenu = (
-    <AddThemeMenu
-      disabled={busy}
-      onAddPreset={() => setAdding('preset')}
-      onStartBlank={() => setAdding('blank')}
-      onDuplicateLive={live ? () => handleAction(live, 'duplicate') : undefined}
-    />
-  )
+  const addingPreset = pending?.startsWith('preset:')
+    ? (pending.slice('preset:'.length) as ThemePresetId)
+    : null
 
   return (
     <PageBody>
-      <PageHeader
-        title={title}
-        summary={copy.subtitle}
+      <MarketsTopBar
+        section={{ label: copy.section, href: routes.onlineStore.themes(), icon: Store }}
         actions={
-          <>
-            <Link
-              href={`${routes.onlineStore.preferences()}#password`}
-              title={copy.visibility.change}
-              className="rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <StatusChip tone={passwordOn ? 'attention' : 'success'}>
-                {passwordOn ? copy.visibility.locked : copy.visibility.public}
-              </StatusChip>
-            </Link>
-            {addMenu}
-          </>
+          <Button
+            variant="outline"
+            size="sm"
+            nativeButton={false}
+            render={<a href={origin} target="_blank" rel="noreferrer" />}
+          >
+            {copy.previewStore}
+          </Button>
         }
       />
-      {live ? (
-        <CurrentThemeCard
-          theme={live}
-          origin={origin}
-          busy={busy}
-          onAction={(action) => handleAction(live, action)}
-        />
-      ) : null}
-      {performance ? <WebPerformanceStrip data={performance} /> : null}
-      <DataCard title={copy.libraryHeading} subtitle={copy.libraryBody} action={addMenu} flush>
-        {library.length === 0 ? (
-          <EmptyState
-            icon={Palette}
-            heading={copy.emptyTitle}
-            body={copy.emptyBody}
-            className="border-t border-border"
-            action={
-              <div className="flex flex-wrap justify-center gap-2">
-                {live ? (
+      <div className="mx-auto flex w-full max-w-[50rem] flex-col gap-6">
+        {passwordOn ? <StoreAccessBanner /> : null}
+        {live ? (
+          <CurrentThemeCard
+            theme={live}
+            origin={origin}
+            busy={busy}
+            onAction={(action) => handleAction(live, action)}
+          />
+        ) : null}
+        <RolloutsPromoCard />
+        <MarketsSection
+          title={copy.draftHeading}
+          action={
+            <div className="flex items-center gap-2">
+              <ImportThemeMenu disabled={busy} />
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={busy}
+                onClick={() => setAdding('preset')}
+              >
+                <Plus aria-hidden="true" />
+                {copy.newTheme}
+              </Button>
+            </div>
+          }
+        >
+          {library.length === 0 ? (
+            <EmptyState
+              icon={Palette}
+              heading={copy.emptyTitle}
+              body={copy.emptyBody}
+              action={
+                live ? (
                   <Button
                     variant="outline"
                     disabled={busy}
@@ -247,49 +262,33 @@ export default function ThemesLibrary({
                     <Copy aria-hidden="true" />
                     {copy.duplicateCurrent}
                   </Button>
-                ) : null}
-                <Button variant="outline" disabled={busy} onClick={() => setAdding('preset')}>
-                  <Plus aria-hidden />
-                  {copy.addFromPreset}
-                </Button>
-              </div>
-            }
-          />
-        ) : (
-          <ul className="divide-y divide-border border-t border-border">
-            {library.map((t) => (
-              <ThemeLibraryRow
-                key={t.id}
-                theme={t}
-                origin={origin}
-                hold={holds[t.id]}
-                busy={busy}
-                publishing={pending === `publish:${t.id}`}
-                canPublish={canPublish}
-                onPublish={() => setConfirming(t)}
-                onAction={(action) => handleAction(t, action)}
-              />
-            ))}
-          </ul>
-        )}
-      </DataCard>
-      <Alert
-        action={
-          <Button
-            variant="outline"
-            nativeButton={false}
-            render={<Link href={routes.onlineStore.themeImportNew()} />}
-          >
-            <Upload aria-hidden="true" />
-            {copy.importAction}
-          </Button>
-        }
-      >
-        <Upload aria-hidden="true" />
-        <AlertTitle className="text-body">{copy.importHeading}</AlertTitle>
-        <AlertDescription className="text-caption">{copy.importBody}</AlertDescription>
-      </Alert>
-      {canManagePacks ? <ThemePacksCard themes={themes} onSaved={handlePacks} /> : null}
+                ) : undefined
+              }
+            />
+          ) : (
+            <ul className="divide-y divide-border">
+              {library.map((t) => (
+                <ThemeLibraryRow
+                  key={t.id}
+                  theme={t}
+                  origin={origin}
+                  hold={holds[t.id]}
+                  busy={busy}
+                  publishing={pending === `publish:${t.id}`}
+                  canPublish={canPublish}
+                  onPublish={() => setConfirming(t)}
+                  onAction={(action) => handleAction(t, action)}
+                />
+              ))}
+            </ul>
+          )}
+        </MarketsSection>
+        <MarketsSection title={copy.discoverHeading} card={false}>
+          <DiscoverThemes busy={busy} adding={addingPreset} onAdd={handleAddPreset} />
+        </MarketsSection>
+        {performance ? <WebPerformanceStrip data={performance} /> : null}
+        {canManagePacks ? <ThemePacksCard themes={themes} onSaved={handlePacks} /> : null}
+      </div>
       <AddThemeDialog
         // Remounted per opening, so "Start from scratch" opens with the blank choice picked.
         key={adding ?? 'closed'}

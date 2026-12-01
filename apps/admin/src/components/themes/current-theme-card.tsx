@@ -1,6 +1,5 @@
 'use client'
 
-import { Eye, Palette } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Card } from '@commerce/ui/shadcn/card'
 import Link from 'next/link'
@@ -21,12 +20,21 @@ type CurrentThemeCardProps = {
   onAction: (action: ThemeAction) => void
 }
 
-const ACTIONS = ['duplicate', 'rename', 'versions', 'download'] as const
+const ACTIONS = ['rename', 'duplicate', 'download', 'versions'] as const
+
+/** "https://www.waimers.in" as Shopify titles the live theme: the store's address. */
+function hostOf(origin: string): string {
+  try {
+    return new URL(origin).host
+  } catch {
+    return origin
+  }
+}
 
 /**
- * The live theme (Figma "Online store / Themes", Current theme 683:78385): the storefront on
- * desktop and phone across the card, then a footer bar with the name, Live and any unsaved
- * edits, when and by whom it was saved, and the kebab, Preview and Customize.
+ * The live theme, as Shopify's Online Store page opens: the storefront picture across the card,
+ * then the store's address as the title, the theme's name and when it was saved, Edit theme and
+ * the ⋯ (Preview, Rename, Duplicate, Edit code, Download, Version history).
  */
 export default function CurrentThemeCard({ theme, origin, busy, onAction }: CurrentThemeCardProps) {
   // Hooks
@@ -44,22 +52,28 @@ export default function CurrentThemeCard({ theme, origin, busy, onAction }: Curr
         cover={theme.cover}
         covers={theme.covers}
       />
-      <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-4 md:px-6 md:py-5">
-        <div className="flex min-w-0 flex-col gap-1">
-          <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-            <h2 className="min-w-0 truncate text-section-title leading-7 font-semibold text-ink-strong">
-              {theme.name}
+      <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-4 md:px-5">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <h2 className="min-w-0 truncate text-section-title font-semibold text-ink-strong">
+              {hostOf(origin)}
             </h2>
-            <StatusChip tone="success">{copy.live}</StatusChip>
-            {theme.imported ? <StatusChip tone="info">{importCopy.badge}</StatusChip> : null}
+            {theme.imported ? (
+              <StatusChip tone="info" dot={false}>
+                {importCopy.badge}
+              </StatusChip>
+            ) : null}
             {theme.hasDraft ? (
-              <StatusChip tone="attention">
+              <StatusChip tone="attention" dot={false}>
                 <span title={copy.unsavedHelp}>{copy.unsaved}</span>
               </StatusChip>
             ) : null}
           </div>
-          <p className="text-body text-muted-foreground">
-            {savedLine(copy, formatWhen(theme.updatedAt), theme.updatedBy)}
+          <p className="text-caption text-muted-foreground">
+            {copy.liveLine(
+              theme.name,
+              savedLine(copy, formatWhen(theme.updatedAt), theme.updatedBy),
+            )}
             {theme.imported ? (
               <>
                 {' · '}
@@ -73,30 +87,24 @@ export default function CurrentThemeCard({ theme, origin, busy, onAction }: Curr
             ) : null}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            nativeButton={false}
+            render={<Link href={routes.onlineStore.themeEditor(theme.id)} />}
+          >
+            {copy.editTheme}
+          </Button>
           <ThemeActionsMenu
             actions={ACTIONS}
+            label={copy.liveActions}
+            variant="plain"
+            previewHref={previewUrl(origin, theme.previewToken)}
             codeHref={routes.onlineStore.themeCode(theme.id)}
             disabled={busy}
             onAction={onAction}
           />
-          <Button
-            variant="outline"
-            nativeButton={false}
-            render={
-              <a href={previewUrl(origin, theme.previewToken)} target="_blank" rel="noreferrer" />
-            }
-          >
-            <Eye aria-hidden="true" />
-            {copy.preview}
-          </Button>
-          <Button
-            nativeButton={false}
-            render={<Link href={routes.onlineStore.themeEditor(theme.id)} />}
-          >
-            <Palette aria-hidden="true" />
-            {copy.customize}
-          </Button>
         </div>
       </div>
     </Card>

@@ -1,7 +1,6 @@
 'use client'
 
 import type { RolloutHold } from '@commerce/core'
-import { Globe } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import Link from 'next/link'
 import StatusChip from '@/components/layout/status-chip'
@@ -30,12 +29,12 @@ type ThemeLibraryRowProps = {
   onAction: (action: ThemeAction) => void
 }
 
-const ACTIONS = ['duplicate', 'rename', 'versions', 'download', 'delete'] as const
+const ACTIONS = ['rename', 'duplicate', 'download', 'versions', 'delete'] as const
 
 /**
- * One unpublished theme (Figma "Theme row", 683:78564): its home page picture, the name with a
- * Preset or Imported tag, when and by whom it was saved, then Publish and the kebab, which holds
- * Customize and the rest.
+ * One draft theme, as Shopify's Draft themes rows: its home page picture, the name and when it
+ * was saved, then Publish, Edit theme and the ⋯ (Preview, Rename, Duplicate, Edit code,
+ * Download, Version history, Delete).
  */
 export default function ThemeLibraryRow({
   theme,
@@ -55,8 +54,8 @@ export default function ThemeLibraryRow({
   // Render logic
   const picture = shot ?? theme.cover
   return (
-    <li className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-4 md:px-5">
-      <span className="flex aspect-[104/68] w-26 shrink-0 overflow-hidden rounded-md border border-border bg-muted">
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-3 p-3 md:px-4">
+      <span className="flex aspect-[104/68] w-26 shrink-0 overflow-hidden rounded-lg border border-border bg-muted">
         {picture ? (
           // biome-ignore lint/performance/noImgElement: a small stored webp from the store's storage.
           <img
@@ -70,21 +69,21 @@ export default function ThemeLibraryRow({
           <ThemeSwatch
             theme={theme.settings}
             name={theme.name}
-            className="size-full rounded-md border-0 p-2"
+            className="size-full rounded-lg border-0 p-2"
           />
         )}
       </span>
-      <div className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
+      <div className="flex min-w-0 flex-1 basis-48 flex-col gap-0.5">
         <span className="flex min-w-0 flex-wrap items-center gap-2">
-          <span className="truncate text-body font-medium text-foreground">{theme.name}</span>
+          <span className="truncate text-body font-medium text-ink-strong">{theme.name}</span>
           {theme.imported ? (
-            <StatusChip tone="info">{importCopy.addPanel.title}</StatusChip>
-          ) : (
-            <StatusChip>{copy.preset}</StatusChip>
-          )}
+            <StatusChip tone="info" dot={false}>
+              {importCopy.addPanel.title}
+            </StatusChip>
+          ) : null}
           <RolloutHoldChip hold={hold} />
           {theme.hasDraft ? (
-            <StatusChip tone="attention">
+            <StatusChip tone="attention" dot={false}>
               <span title={copy.unsavedHelp}>{copy.unsaved}</span>
             </StatusChip>
           ) : null}
@@ -106,15 +105,27 @@ export default function ThemeLibraryRow({
       </div>
       <div className="flex items-center gap-2">
         {canPublish ? (
-          <Button variant="outline" disabled={busy} loading={publishing} onClick={onPublish}>
-            <Globe aria-hidden="true" />
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            loading={publishing}
+            onClick={onPublish}
+          >
             {copy.publish}
           </Button>
         ) : null}
+        <Button
+          variant="outline"
+          size="sm"
+          nativeButton={false}
+          render={<Link href={routes.onlineStore.themeEditor(theme.id)} />}
+        >
+          {copy.editTheme}
+        </Button>
         <ThemeActionsMenu
           actions={ACTIONS}
           variant="plain"
-          customizeHref={routes.onlineStore.themeEditor(theme.id)}
           codeHref={routes.onlineStore.themeCode(theme.id)}
           previewHref={previewUrl(origin, theme.previewToken)}
           disabled={busy}
