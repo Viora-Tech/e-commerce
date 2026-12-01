@@ -62,3 +62,12 @@ look and work like it, keeping our separate cards with gaps.
   hour); the visitor count polls every 15 s and today's totals every minute.
 - Left out: Shopify's "New vs returning customers" card (we count returning customers, not new
   ones, per day) and the location search box.
+
+## New exploration (`/analytics/reports/query`) and AI answer (`/analytics/reports/answer`)
+
+- Both use the slim "‹ Reports / name" bar. New exploration: More actions (Export, Print,
+  Rename and Delete on a saved query) and Save as report / Save as new. The editor, Controls and
+  Data reference panel were already Shopify's explore layout and stay as they were.
+- AI answer: Save report in the bar; the question moved into the snapshot note; the table card
+  has no "Details" title. Opening a saved query or answer marks it viewed for the Reports list.
+- Loading skeletons for the report, query and answer pages follow the new bars.

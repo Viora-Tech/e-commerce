@@ -1,24 +1,25 @@
 'use client'
 
 import type { AnswerSnapshot } from '@commerce/api'
-import { Bookmark, CircleAlert } from '@commerce/ui/icons'
+import { Bookmark, CircleAlert, FileText } from '@commerce/ui/icons'
 import { Alert, AlertDescription } from '@commerce/ui/shadcn/alert'
 import { Button } from '@commerce/ui/shadcn/button'
+import { Card } from '@commerce/ui/shadcn/card'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import NameDialog from '@/components/fields/name-dialog'
-import DataCard from '@/components/layout/data-card'
 import EmptyState from '@/components/layout/empty-state'
 import PageBody from '@/components/layout/page-body'
-import PageHeader from '@/components/layout/page-header'
 import { analyticsContent } from '@/data/analytics'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import { ANSWER_SLUG, answerReport, stashedAnswer } from '@/lib/answer-report'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
+import { markReportViewed } from '@/lib/report-views'
 import { routes } from '@/lib/routes'
 import { useStorageScope } from '@/lib/storage-scope'
+import AnalyticsTopBar from './analytics-top-bar'
 import ReportChart from './report-chart'
 import ReportSkeleton from './report-skeleton'
 import ReportTable from './report-table'
@@ -53,6 +54,10 @@ export default function AnswerReportView({ saved: initialSaved }: AnswerReportVi
     setHanded(stashedAnswer(storageScope))
   }, [initialSaved, storageScope])
 
+  useEffect(() => {
+    if (saved) markReportViewed(`saved:${saved.id}`)
+  }, [saved])
+
   // Event handlers
   const handleSave = async (name: string) => {
     const snapshot = saved?.snapshot ?? handed
@@ -83,9 +88,10 @@ export default function AnswerReportView({ saved: initialSaved }: AnswerReportVi
   if (!snapshot) {
     return (
       <PageBody>
-        <PageHeader
-          title={c.answer.title}
-          back={{ label: c.back, href: routes.analytics.reports() }}
+        <AnalyticsTopBar
+          section={{ label: c.title, href: routes.analytics.reports(), icon: FileText }}
+          back={routes.analytics.reports()}
+          current={c.answer.title}
         />
         <EmptyState variant="dashed" size="sm" body={c.answer.empty} />
       </PageBody>
@@ -98,13 +104,13 @@ export default function AnswerReportView({ saved: initialSaved }: AnswerReportVi
 
   return (
     <PageBody>
-      <PageHeader
-        title={title}
-        summary={snapshot.question ? c.answer.asked(snapshot.question) : undefined}
-        back={{ label: c.back, href: routes.analytics.reports() }}
+      <AnalyticsTopBar
+        section={{ label: c.title, href: routes.analytics.reports(), icon: FileText }}
+        back={routes.analytics.reports()}
+        current={title}
         actions={
           saved ? null : (
-            <Button onClick={() => setNaming(true)}>
+            <Button size="sm" onClick={() => setNaming(true)}>
               <Bookmark aria-hidden />
               {c.save.button}
             </Button>
@@ -113,12 +119,15 @@ export default function AnswerReportView({ saved: initialSaved }: AnswerReportVi
       />
       <Alert tone="info">
         <CircleAlert aria-hidden="true" />
-        <AlertDescription>{c.answer.snapshot(fmt.day(snapshot.answeredAt))}</AlertDescription>
+        <AlertDescription>
+          {snapshot.question ? `${c.answer.asked(snapshot.question)} ` : null}
+          {c.answer.snapshot(fmt.day(snapshot.answeredAt))}
+        </AlertDescription>
       </Alert>
       {snapshot.chart ? <ReportChart report={report} data={result} /> : null}
-      <DataCard title={c.details}>
+      <Card className="gap-0 overflow-hidden rounded-lg p-0">
         <ReportTable report={report} data={result} />
-      </DataCard>
+      </Card>
       {naming ? (
         <NameDialog
           title={c.save.title}

@@ -1,17 +1,19 @@
 import { Skeleton } from '@commerce/ui/shadcn/skeleton'
 import DataCard from '@/components/layout/data-card'
 import PageBody from '@/components/layout/page-body'
-import PageHeaderSkeleton from '@/components/layout/page-header-skeleton'
 
 /**
- * The custom query page while it loads (`query/query-report-view.tsx`): the header with the
- * back link and Export and Save, the editor beside its 18rem side panel, and the result card.
+ * The custom query page while it loads (`query/query-report-view.tsx`): the slim "Reports / New
+ * exploration" bar with More actions and Save, the editor beside its 18rem side panel, and the result card.
  */
 export default function QuerySkeleton() {
   // Render logic
   return (
     <PageBody aria-busy="true">
-      <PageHeaderSkeleton back actions={2} />
+      <div className="flex min-h-8 items-center justify-between gap-2">
+        <Skeleton className="h-5 w-64 max-w-full" />
+        <Skeleton className="h-8 w-56 rounded-lg" />
+      </div>
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <Skeleton className="h-72 w-full rounded-lg" />
         <Skeleton className="h-72 w-full rounded-lg" />
