@@ -31,6 +31,10 @@ export type NavChild = {
   base?: string
 }
 
+/**
+ * Like Shopify, a section's own link opens its first page (Orders opens the orders list), so no
+ * child repeats it (no "All orders"; owner, 1 Dec 2026).
+ */
 export type NavItem = {
   href: string
   label: string
@@ -101,7 +105,6 @@ export const NAV_GROUPS: NavGroup[] = [
         icon: ShoppingBag,
         permission: permissions.ORDERS_READ,
         children: [
-          { href: routes.orders.list(), label: 'All orders' },
           { href: routes.orders.drafts(), label: 'Drafts', permission: permissions.DRAFTS_READ },
           {
             href: routes.orders.abandonedCheckouts(),
@@ -122,7 +125,6 @@ export const NAV_GROUPS: NavGroup[] = [
         icon: Package,
         permission: permissions.PRODUCTS_READ,
         children: [
-          { href: routes.products.list(), label: 'All products' },
           { href: routes.products.collections(), label: 'Collections' },
           { href: routes.products.giftCards(), label: 'Gift cards' },
           { href: routes.products.preorders(), label: 'Pre-orders' },
@@ -134,7 +136,6 @@ export const NAV_GROUPS: NavGroup[] = [
         icon: Boxes,
         permission: permissions.INVENTORY_READ,
         children: [
-          { href: routes.stock.inventory(), label: 'Inventory' },
           { href: routes.stock.purchaseOrders(), label: 'Purchase orders' },
           { href: routes.stock.inboundShipments(), label: 'Inbound shipments' },
           { href: routes.stock.suppliers(), label: 'Suppliers' },
@@ -181,9 +182,8 @@ export const NAV_GROUPS: NavGroup[] = [
         children: [
           { href: routes.growth.attribution(), label: 'Attribution' },
           { href: routes.growth.autopilot(), label: 'Autopilot' },
-          { href: routes.growth.campaigns(), label: 'Campaigns' },
-          // Tracking links live as a tab of Campaigns; the menu still names them (#1024).
-          { href: routes.growth.links(), label: 'Tracking links' },
+          // Tracking links is a tab on Campaigns, so its page lights Campaigns.
+          { href: routes.growth.campaigns(), label: 'Campaigns', base: routes.growth.links() },
         ],
       },
       {
@@ -216,7 +216,6 @@ export const NAV_GROUPS: NavGroup[] = [
         permission: permissions.ONLINE_STORE_READ,
         excludes: [routes.onlineStore.blog()],
         children: [
-          { href: routes.onlineStore.themes(), label: 'Themes' },
           { href: routes.onlineStore.pages(), label: 'Pages' },
           { href: routes.onlineStore.preferences(), label: 'Preferences' },
           { href: routes.onlineStore.seo(), label: 'SEO' },
@@ -238,10 +237,7 @@ export const NAV_GROUPS: NavGroup[] = [
         label: 'Social media',
         icon: SocialMedia,
         permission: permissions.ONLINE_STORE_READ,
-        children: [
-          { href: routes.salesChannels.socialMeta(), label: 'Meta' },
-          { href: routes.salesChannels.socialChannel('google'), label: 'Google' },
-        ],
+        children: [{ href: routes.salesChannels.socialChannel('google'), label: 'Google' }],
       },
     ],
   },
