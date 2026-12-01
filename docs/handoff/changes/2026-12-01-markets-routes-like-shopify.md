@@ -60,3 +60,13 @@ Shared pieces in `apps/admin/src/components/markets/`:
 - Draft badge is blue, as Shopify's.
 - Left different: our type defaults to Event (Shopify: Launch); our Audience is the A/B switch,
   not Shopify's Traffic split / allocation / Eligibility rows with the reach ring.
+
+## Behaviour added (Shopify's buttons and menus)
+
+- Market page › More actions › View activity: a wide "Store activity log" dialog filtered to
+  this market (`market-activity-dialog.tsx`). Backend: `StoreActivityQuerySchema` takes an
+  optional `resourceId` (packages/core/src/activity/store-activity.ts). No migration.
+- Inherited rows another page owns now open Shopify's ⊕ menu instead of leaving the page:
+  Catalogs (Use <catalog> puts this market on it; Create catalog opens New catalog with the
+  market picked via `?market=`), Discounts (Create a discount), Shipping (Add shipping option →
+  new shipping zone for this market's countries), Returns (Edit return rules).

@@ -5,7 +5,12 @@ import { loadCatalogPage } from '../load'
 
 export const metadata: Metadata = { title: 'New catalog' }
 
-export default async function Page() {
+type Props = { searchParams: Promise<{ market?: string | string[] }> }
+
+/** New catalog; `?market=<id>` (a market page's Catalogs ⊕) starts it on that market. */
+export default async function Page({ searchParams }: Props) {
+  const { market } = await searchParams
   const { markets, catalogs } = await loadCatalogPage(await serverContext())
-  return <CatalogForm catalog={null} markets={markets} catalogs={catalogs} />
+  const start = markets.find((m) => m.id === market)?.id
+  return <CatalogForm catalog={null} markets={markets} catalogs={catalogs} startMarketId={start} />
 }

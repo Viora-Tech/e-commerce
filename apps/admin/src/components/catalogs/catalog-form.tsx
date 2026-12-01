@@ -41,6 +41,8 @@ type CatalogFormProps = {
   catalog: CatalogView | null
   markets: MarketView[]
   catalogs: CatalogSummary[]
+  /** New catalog only: the market it starts on (from a market page's Catalogs ⊕). */
+  startMarketId?: string | undefined
 }
 
 const initialForm = (c: CatalogView | null): CatalogFormState =>
@@ -63,12 +65,22 @@ function pricingOf(markets: MarketView[], marketIds: string[]) {
  * actions on a saved catalog), the title with its solid status badge, a card with the title,
  * status and markets, then the Pricing and Products sections in one centred 60rem column.
  */
-export default function CatalogForm({ catalog, markets, catalogs }: CatalogFormProps) {
+export default function CatalogForm({
+  catalog,
+  markets,
+  catalogs,
+  startMarketId,
+}: CatalogFormProps) {
   // Hooks
   const copy = useCopy(catalogsContent)
   const router = useRouter()
   const { hasPermission } = usePermissions()
-  const [form, setForm] = useState<CatalogFormState>(() => initialForm(catalog))
+  // A new catalog started from a market page has that market picked (and so is unsaved).
+  const [form, setForm] = useState<CatalogFormState>(() =>
+    !catalog && startMarketId
+      ? { ...initialForm(null), marketIds: [startMarketId] }
+      : initialForm(catalog),
+  )
   const [saved, setSaved] = useState(() => JSON.stringify(initialForm(catalog)))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)

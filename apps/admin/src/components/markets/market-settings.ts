@@ -14,7 +14,7 @@ import type { marketsContent } from '@/data/markets'
 import { routes } from '@/lib/routes'
 import type { MarketPart } from './market-dialog'
 import { adjustmentText } from './market-overrides'
-import type { MarketSetting } from './market-setting-row'
+import type { MarketSetting, MarketSettingMenuItem } from './market-setting-row'
 
 type Copy = typeof marketsContent
 
@@ -31,6 +31,10 @@ type MarketSettingsInput = {
   coverage: MarketShippingCoverage | null
   /** Country names for the shipping row ("United Arab Emirates"). */
   regionName: (code: string) => string
+  /** Every catalog, for the Catalogs ⊕ menu; leave out for no menu. */
+  catalogs?: CatalogSummary[] | undefined
+  /** Puts this market on a catalog (the Catalogs ⊕ menu); null for a member who cannot. */
+  onUseCatalog?: ((catalogId: string) => void) | null | undefined
 }
 
 /** Countries named before "and N more". */
@@ -80,6 +84,8 @@ export function marketSettings({
   onOpen,
   coverage,
   regionName,
+  catalogs,
+  onUseCatalog,
 }: MarketSettingsInput): MarketSetting[] {
   const p = copy.page
   const own = !market.isPrimary
@@ -106,6 +112,28 @@ export function marketSettings({
     own &&
     (Boolean(market.subfolder || market.hostname) ||
       languagesText(market, copy) !== languagesText(primary, copy))
+  const m = p.menu
+  const countries = market.isPrimary && market.countries.length === 0 ? ['IN'] : market.countries
+  // Shopify's ⊕ menus, for a member who can change markets, on a market that is not the store's.
+  const menus = own && onOpen !== null
+  const catalogMenu: MarketSettingMenuItem[] | undefined =
+    menus && catalogs
+      ? [
+          ...(onUseCatalog
+            ? catalogs.map((c) => ({
+                key: c.id,
+                label: m.useCatalog(c.name),
+                icon: Layers,
+                onSelect: () => onUseCatalog(c.id),
+              }))
+            : []),
+          {
+            key: 'create',
+            label: m.createCatalog,
+            href: routes.catalogs.new({ market: market.id }),
+          },
+        ]
+      : undefined
   const catalogValue = catalog
     ? copy.hub.catalogOf(
         catalog.name,
@@ -131,6 +159,7 @@ export function marketSettings({
         catalog?.status === 'draft' ? `${catalogValue} · ${copy.hub.catalogDraft}` : catalogValue,
       customized: catalog !== null,
       href: catalog ? routes.catalogs.detail(catalog.id) : routes.catalogs.list(),
+      menu: catalogMenu,
     },
     {
       key: 'discounts',
@@ -139,6 +168,9 @@ export function marketSettings({
       value: p.discountsAll,
       customized: false,
       href: routes.discounts.list(),
+      menu: menus
+        ? [{ key: 'create', label: m.createDiscount, href: routes.discounts.new() }]
+        : undefined,
     },
     {
       key: 'domain',
@@ -161,14 +193,18 @@ export function marketSettings({
       key: 'shipping',
       icon: Truck,
       label: p.shipping,
-      value: shippingText(
-        market.isPrimary && market.countries.length === 0 ? ['IN'] : market.countries,
-        coverage,
-        regionName,
-        copy,
-      ),
+      value: shippingText(countries, coverage, regionName, copy),
       customized: false,
       href: routes.settings.shipping(),
+      menu: menus
+        ? [
+            {
+              key: 'add',
+              label: m.addShipping,
+              href: routes.settings.newShippingZoneFor(market.name, countries),
+            },
+          ]
+        : undefined,
     },
     {
       key: 'returns',
@@ -177,6 +213,9 @@ export function marketSettings({
       value: p.returns,
       customized: false,
       href: routes.settings.returns(),
+      menu: menus
+        ? [{ key: 'rules', label: m.returnRules, href: routes.settings.returns() }]
+        : undefined,
     },
     {
       key: 'onlineStore',

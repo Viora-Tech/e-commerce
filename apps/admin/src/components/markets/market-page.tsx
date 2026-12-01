@@ -2,7 +2,7 @@
 
 import type { CatalogSummary, DomainView, MarketShippingCoverage, MarketView } from '@commerce/core'
 import { permissions } from '@commerce/core/permissions'
-import { Earth, ExternalLink, Trash2 } from '@commerce/ui/icons'
+import { Earth, ExternalLink, History, Trash2 } from '@commerce/ui/icons'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -17,6 +17,7 @@ import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
 import { INTL_LOCALE } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
+import MarketActivityDialog from './market-activity-dialog'
 import MarketBadge from './market-badge'
 import MarketDialog, { type MarketPart } from './market-dialog'
 import MarketHierarchyCard from './market-hierarchy-card'
@@ -35,6 +36,8 @@ type MarketPageProps = {
   domains: DomainView[]
   /** The catalog this market sells from (Markets › Catalogs); null sells every product. */
   catalog: CatalogSummary | null
+  /** Every catalog, for the Catalogs ⊕ menu. */
+  catalogs?: CatalogSummary[] | undefined
   /** Which of its countries checkout can charge shipping to; null when it could not be read. */
   coverage: MarketShippingCoverage | null
 }
@@ -52,6 +55,7 @@ export default function MarketPage({
   markets,
   domains,
   catalog,
+  catalogs = [],
   coverage,
 }: MarketPageProps) {
   // Hooks
@@ -64,6 +68,7 @@ export default function MarketPage({
   const [enabled, setEnabled] = useState(market.enabled)
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [activity, setActivity] = useState(false)
 
   // Event handlers
   const handleDiscard = () => {
@@ -91,6 +96,21 @@ export default function MarketPage({
   const handleSaved = () => {
     setPart(null)
     router.refresh()
+  }
+  // Catalogs ⊕ › Use <catalog>: adds this market to that catalog (a market sells from one).
+  const handleUseCatalog = async (catalogId: string) => {
+    const picked = catalogs.find((c) => c.id === catalogId)
+    if (!picked) return
+    try {
+      await api.catalogs.update({
+        id: picked.id,
+        marketIds: [...picked.markets.map((m) => m.id), market.id],
+      })
+      toast.success(copy.page.menu.catalogSet(picked.name))
+      router.refresh()
+    } catch (err) {
+      toast.error(errorText(err, copy.toasts.failed))
+    }
   }
   const handleDelete = async () => {
     try {
@@ -122,6 +142,8 @@ export default function MarketPage({
     onOpen: canManage ? setPart : null,
     coverage,
     regionName: (code) => regions.of(code) ?? code,
+    catalogs,
+    onUseCatalog: canManage ? handleUseCatalog : null,
   })
 
   return (
@@ -144,6 +166,12 @@ export default function MarketPage({
             trigger="button"
             variant="outline"
             items={[
+              {
+                label: p.viewActivity,
+                icon: History,
+                onSelect: () => setActivity(true),
+                hidden: !hasPermission(permissions.ACTIVITY_READ),
+              },
               {
                 label: p.viewStore,
                 icon: ExternalLink,
@@ -210,6 +238,7 @@ export default function MarketPage({
           onSaved={handleSaved}
         />
       ) : null}
+      <MarketActivityDialog marketId={market.id} open={activity} onOpenChange={setActivity} />
       <ConfirmDialog
         open={deleting}
         onOpenChange={setDeleting}

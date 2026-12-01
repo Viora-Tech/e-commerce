@@ -151,6 +151,26 @@ export const marketsContent = {
     save: 'Save',
     discard: 'Discard',
     saved: 'Market saved',
+    /** More actions › View activity: Shopify's store activity log for this market. */
+    viewActivity: 'View activity',
+    activity: {
+      title: 'Store activity log',
+      filter: 'Resource is',
+      resource: 'Market',
+      empty: 'No activity matches your filters',
+      emptyBody: 'Changes made to this market from now on show here.',
+      failed: 'Activity could not load.',
+      by: (name: string) => `by ${name}`,
+    },
+    /** The ⊕ menus of rows another page owns, as Shopify's popovers. */
+    menu: {
+      useCatalog: (name: string) => `Use ${name}`,
+      createCatalog: 'Create catalog',
+      createDiscount: 'Create a discount',
+      addShipping: 'Add shipping option',
+      returnRules: 'Edit return rules',
+      catalogSet: (name: string) => `Selling from ${name}`,
+    },
   },
   /** List / Graph switch over the markets (audit #117). */
   view: { label: 'View', list: 'List', graph: 'Graph' },

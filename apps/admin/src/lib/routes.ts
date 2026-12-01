@@ -240,7 +240,11 @@ export const routes = {
   /** Which products each market sells and at what prices (Markets › Catalogs, as in Shopify). */
   catalogs: {
     list: () => '/markets/catalogs',
-    new: () => '/markets/catalogs/new',
+    /** `market` starts the new catalog on that market (a market page's Catalogs ⊕). */
+    new: (opts?: { market?: string }) =>
+      opts?.market
+        ? `/markets/catalogs/new?${new URLSearchParams({ market: opts.market })}`
+        : '/markets/catalogs/new',
     detail: (catalogId: string) => `/markets/catalogs/${id(catalogId)}`,
   },
 

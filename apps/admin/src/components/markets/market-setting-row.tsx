@@ -1,5 +1,11 @@
 import { ArrowRight, ChevronRight, CirclePlus, type IconComponent, Store } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@commerce/ui/shadcn/dropdown-menu'
 import Link from 'next/link'
 
 /** One setting on a market page: its value here, whether the market changes it, what opens it. */
@@ -18,6 +24,16 @@ export type MarketSetting = {
   href?: string | undefined
   /** The same for every market (Online Store, Checkout): no ⊕ to customize it, as on Shopify. */
   fixed?: boolean
+  /** Shopify's small menu under the ⊕ ("Create catalog", "Add shipping option"). */
+  menu?: MarketSettingMenuItem[] | undefined
+}
+
+export type MarketSettingMenuItem = {
+  key: string
+  label: string
+  icon?: IconComponent | undefined
+  href?: string | undefined
+  onSelect?: (() => void) | undefined
 }
 
 type MarketSettingRowProps = {
@@ -38,7 +54,7 @@ export default function MarketSettingRow({ setting: s, actionLabel }: MarketSett
   // Render logic
   const Icon = s.icon
   const trailing =
-    !s.onOpen && !s.href ? null : s.customized ? (
+    !s.onOpen && !s.href && !s.menu ? null : s.customized ? (
       s.onOpen ? (
         <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
       ) : null
@@ -78,7 +94,30 @@ export default function MarketSettingRow({ setting: s, actionLabel }: MarketSett
 
   return (
     <li>
-      {s.onOpen ? (
+      {s.menu && !s.customized ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={<button type="button" className={ROW} aria-label={actionLabel} />}
+          >
+            {body}
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="min-w-52">
+            {s.menu.map((m) => {
+              const ItemIcon = m.icon ?? CirclePlus
+              return (
+                <DropdownMenuItem
+                  key={m.key}
+                  onClick={m.onSelect}
+                  render={m.href ? <Link href={m.href} /> : undefined}
+                >
+                  <ItemIcon aria-hidden="true" />
+                  {m.label}
+                </DropdownMenuItem>
+              )
+            })}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : s.onOpen ? (
         <button type="button" className={ROW} aria-label={actionLabel} onClick={s.onOpen}>
           {body}
         </button>
