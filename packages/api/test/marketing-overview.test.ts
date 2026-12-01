@@ -120,6 +120,23 @@ describe('marketing overview', () => {
     const total = o.sources.reduce((n, s) => n + s.salesPaise, 0)
     for (const s of o.sources) expect(s.shareOfSales).toBeCloseTo(s.salesPaise / total, 5)
     expect(drop?.sourceKey).toBe('instagram')
+
+    // Attribution's traffic pill: Marketing drops direct visits and orders, and orders with no
+    // tracked visit; Organic keeps social, search and email.
+    const marketing = await withStore(app, storeId, (tx) =>
+      marketingOverview(tx, { range: { key: '7d' }, traffic: 'marketing' }),
+    )
+    const mk = Object.fromEntries(marketing.kpis.map((k) => [k.id, k.value]))
+    expect(mk.sessions).toBe(3)
+    expect(mk.orders).toBe(2)
+    expect(mk.total_sales).toBe(350000)
+    expect(marketing.channels.some((c) => c.channel === 'direct')).toBe(false)
+    expect(marketing.funnel.visits).toBe(4)
+    const paid = await withStore(app, storeId, (tx) =>
+      marketingOverview(tx, { range: { key: '7d' }, traffic: 'paid' }),
+    )
+    expect(paid.kpis.every((k) => k.value === 0)).toBe(true)
+    expect(paid.campaigns).toEqual([])
   })
 
   it('normalises sources to plain merchant-facing names', () => {

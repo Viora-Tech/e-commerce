@@ -6,8 +6,27 @@ import {
   campaignRates,
   channelMatches,
   splitByCustomerType,
+  trafficMatches,
   trafficType,
 } from './growth-report'
+
+describe('traffic pill', () => {
+  it('marketing keeps paid, organic and unknown but not direct or untracked', () => {
+    expect(trafficMatches('paid_search', 'marketing')).toBe(true)
+    expect(trafficMatches('email', 'marketing')).toBe(true)
+    expect(trafficMatches('something_new', 'marketing')).toBe(true)
+    expect(trafficMatches('direct', 'marketing')).toBe(false)
+    expect(trafficMatches(null, 'marketing')).toBe(false)
+  })
+  it('paid and organic match their own type; all keeps everything', () => {
+    expect(trafficMatches('paid_social', 'paid')).toBe(true)
+    expect(trafficMatches('social', 'paid')).toBe(false)
+    expect(trafficMatches('social', 'organic')).toBe(true)
+    expect(trafficMatches('direct', 'organic')).toBe(false)
+    expect(trafficMatches(null, 'all')).toBe(true)
+    expect(trafficMatches('direct', 'all')).toBe(true)
+  })
+})
 
 const email: CampaignCounts = {
   channel: 'email',

@@ -5,7 +5,9 @@ import {
   EMPTY_SPLIT,
   type MarketingChannel,
   TRAFFIC_TYPES,
+  type TrafficFilter,
   type TrafficType,
+  trafficMatches,
   trafficType,
 } from '@commerce/core/marketing'
 import {
@@ -421,15 +423,22 @@ async function campaignRows(
  */
 export async function marketingOverview(
   tx: StoreTx,
-  opts: { range?: RangeInput; now?: Date } = {},
+  opts: { range?: RangeInput; now?: Date; traffic?: TrafficFilter } = {},
 ): Promise<MarketingOverview> {
   const range = resolveRange(opts.range ?? { key: '30d' }, opts.now ?? new Date())
-  const [sessions, sessionsPrev, orders, ordersPrev] = await Promise.all([
+  const [allSessions, sessionsPrevAll, ordersAll, ordersPrevAll] = await Promise.all([
     sessionsIn(tx, range.from, range.to),
     sessionsIn(tx, range.previousFrom, range.previousTo),
     ordersIn(tx, range.from, range.to),
     ordersIn(tx, range.previousFrom, range.previousTo),
   ])
+  // Attribution's traffic pill: every figure and list counts only the matching visits and orders.
+  const traffic = opts.traffic ?? 'all'
+  const keep = (r: { channel: string | null }) => trafficMatches(r.channel, traffic)
+  const sessions = allSessions.filter(keep)
+  const sessionsPrev = sessionsPrevAll.filter(keep)
+  const orders = ordersAll.filter(keep)
+  const ordersPrev = ordersPrevAll.filter(keep)
   const sources = sourceRows(sessions, orders)
   const attributed = orders.filter(isAttributed)
   const attributedPrev = ordersPrev.filter(isAttributed)
@@ -560,6 +569,7 @@ export async function marketingOverview(
     trafficTypes: trafficTypes(sessions),
     campaigns: await campaignRows(tx, sessions, orders),
     outcomes: await growthOutcomes(tx, range, opts.now ?? new Date()),
-    funnel: await storeFunnel(tx, range.from, range.to, sessions.length),
+    // The funnel's carts are not split by traffic, so its visits stay every visit.
+    funnel: await storeFunnel(tx, range.from, range.to, allSessions.length),
   }
 }
