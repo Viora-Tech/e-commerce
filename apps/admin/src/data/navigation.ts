@@ -237,7 +237,11 @@ export const NAV_GROUPS: NavGroup[] = [
         label: 'Social media',
         icon: SocialMedia,
         permission: permissions.ONLINE_STORE_READ,
-        children: [{ href: routes.salesChannels.socialChannel('google'), label: 'Google' }],
+        // Meta and Google each have their own page in the sidebar (owner, 1 Dec 2026).
+        children: [
+          { href: routes.salesChannels.socialMeta(), label: 'Meta' },
+          { href: routes.salesChannels.socialChannel('google'), label: 'Google' },
+        ],
       },
     ],
   },

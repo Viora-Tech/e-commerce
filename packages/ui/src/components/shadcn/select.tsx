@@ -121,7 +121,7 @@ function SelectContent({
           data-align-trigger={alignItemWithTrigger}
           className={cn(
             /* Glass popover (Select docs): 12px radius, p-1.5, scrolls past 20rem. */
-            'glass-popover relative isolate z-50 max-h-[min(20rem,var(--available-height))] w-(--anchor-width) min-w-36 overflow-x-hidden overflow-y-auto rounded-lg p-1.5 text-popover-foreground outline-none motion-menu data-[align-trigger=true]:transition-none!',
+            'glass-popover relative isolate z-50 max-h-[min(20rem,var(--available-height))] w-max min-w-[max(9rem,var(--anchor-width))] max-w-[min(24rem,var(--available-width))] overflow-x-hidden overflow-y-auto rounded-lg p-1.5 text-popover-foreground outline-none motion-menu data-[align-trigger=true]:transition-none!',
             className,
           )}
           {...props}

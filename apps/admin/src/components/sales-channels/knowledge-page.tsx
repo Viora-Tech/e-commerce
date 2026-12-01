@@ -87,28 +87,33 @@ export default function KnowledgePage({ data: initial }: KnowledgePageProps) {
 
   return (
     <PageBody>
-      <MarketsTopBar
-        section={{ label: home.section, href: routes.salesChannels.agentic(), icon: AgenticSales }}
-        back={routes.salesChannels.agentic()}
-        current={copy.title}
-        actions={
-          <Popover>
-            <PopoverTrigger render={<Button variant="secondary" size="sm" />}>
-              {copy.whatIsThis}
-            </PopoverTrigger>
-            <PopoverContent align="end" className="w-80 gap-2 p-4">
-              <p className="text-body text-foreground">{copy.subtitle}</p>
-              <p className="text-body font-semibold text-ink-strong">{copy.whereHeading}</p>
-              <ul className="flex list-disc flex-col gap-1 pl-4 text-caption text-muted-foreground">
-                {copy.where.map((line) => (
-                  <li key={line}>{line}</li>
-                ))}
-              </ul>
-            </PopoverContent>
-          </Popover>
-        }
-      />
+      {/* The bar runs as wide as the content under it (owner, 1 Dec 2026: try it). */}
       <div className="mx-auto flex w-full max-w-[60rem] flex-col gap-4">
+        <MarketsTopBar
+          section={{
+            label: home.section,
+            href: routes.salesChannels.agentic(),
+            icon: AgenticSales,
+          }}
+          back={routes.salesChannels.agentic()}
+          current={copy.title}
+          actions={
+            <Popover>
+              <PopoverTrigger render={<Button variant="secondary" size="sm" />}>
+                {copy.whatIsThis}
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-80 gap-2 p-4">
+                <p className="text-body text-foreground">{copy.subtitle}</p>
+                <p className="text-body font-semibold text-ink-strong">{copy.whereHeading}</p>
+                <ul className="flex list-disc flex-col gap-1 pl-4 text-caption text-muted-foreground">
+                  {copy.where.map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+              </PopoverContent>
+            </Popover>
+          }
+        />
         <KnowledgeTabs current="facts" />
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_16rem]">
           <div className="flex min-w-0 flex-col gap-6">
