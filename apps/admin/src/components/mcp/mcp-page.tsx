@@ -2,14 +2,14 @@
 
 import type { ApiGrantView, McpOverview } from '@commerce/core'
 import type { McpSettings } from '@commerce/core/api-access'
+import { History, LayoutGrid, Lock, PlugConnect, ShieldCheck } from '@commerce/ui/icons'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import SaveBar from '@/components/layout/save-bar'
 import SettingsDrill from '@/components/settings/settings-drill'
 import SettingsDrillPanel from '@/components/settings/settings-drill-panel'
-import SettingsLinkRow from '@/components/settings/settings-link-row'
-import SettingsList from '@/components/settings/settings-list'
+import SettingsSectionsHome from '@/components/settings/settings-sections-home'
 import { mcpContent } from '@/data/mcp'
 import { settingsContent } from '@/data/settings'
 import { settingsRowsContent } from '@/data/settings-rows'
@@ -88,6 +88,8 @@ export default function McpPage({ overview, grants, serverUrl }: McpPageProps) {
     },
   ]
 
+  const value: Record<string, string> = Object.fromEntries(rows.map((row) => [row.id, row.value]))
+
   return (
     <div className="flex flex-col gap-4">
       <SaveBar
@@ -113,17 +115,65 @@ export default function McpPage({ overview, grants, serverUrl }: McpPageProps) {
             />
           ),
         }}
-        after={
-          <SettingsList>
-            <li>
-              <SettingsLinkRow
-                href={routes.settings.mcp('activity')}
-                title={copy.activity.heading}
-                description={copy.activity.help}
-                value={m.activityValue}
-              />
-            </li>
-          </SettingsList>
+        home={
+          <SettingsSectionsHome
+            sections={[
+              {
+                id: 'mcp-connect',
+                heading: m.setupHeading,
+                rows: [
+                  {
+                    id: 'connect',
+                    icon: <PlugConnect />,
+                    title: m.connect,
+                    hint: m.connectHint,
+                    value: value.connect,
+                  },
+                  {
+                    id: 'apps',
+                    icon: <LayoutGrid />,
+                    title: m.apps,
+                    hint: m.appsHint,
+                    value: value.apps,
+                  },
+                ],
+              },
+              {
+                id: 'mcp-access',
+                heading: m.accessHeading,
+                rows: [
+                  {
+                    id: 'permissions',
+                    icon: <ShieldCheck />,
+                    title: m.permissions,
+                    hint: m.permissionsHint,
+                    value: value.permissions,
+                  },
+                  {
+                    id: 'tokens',
+                    icon: <Lock />,
+                    title: m.tokens,
+                    hint: m.tokensHint,
+                    value: value.tokens,
+                  },
+                ],
+              },
+              {
+                id: 'mcp-activity',
+                heading: m.activityHeading,
+                rows: [
+                  {
+                    id: 'activity',
+                    icon: <History />,
+                    title: copy.activity.heading,
+                    hint: copy.activity.help,
+                    value: m.activityValue,
+                    href: routes.settings.mcp('activity'),
+                  },
+                ],
+              },
+            ]}
+          />
         }
       >
         <SettingsDrillPanel id="connect">
