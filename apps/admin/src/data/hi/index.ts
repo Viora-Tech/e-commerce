@@ -10,6 +10,7 @@ import affiliatePortalDomain from './affiliate-portal-domain'
 import affiliates from './affiliates'
 import affiliatesLayout from './affiliates-layout'
 import agentReadiness from './agent-readiness'
+import agenticHome from './agentic-home'
 import ai from './ai'
 import analytics from './analytics'
 import appInstall from './app-install'
@@ -200,6 +201,7 @@ import shopifyImportRun from './shopify-import-run'
 import shopifyImportSettings from './shopify-import-settings'
 import snapmint from './snapmint'
 import social from './social'
+import socialChannel from './social-channel'
 import socialCompose from './social-compose'
 import socialSetup from './social-setup'
 import staff from './staff'
@@ -255,6 +257,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...automations,
   ...backInStock,
   ...social,
+  ...socialChannel,
   ...socialCompose,
   ...socialSetup,
   ...backgroundWork,
@@ -424,6 +427,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...storeData,
   ...storeHealth,
   ...agentReadiness,
+  ...agenticHome,
   ...seoHealth,
   ...storageWarning,
   ...table,

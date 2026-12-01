@@ -7,7 +7,6 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import DataCard from '@/components/layout/data-card'
 import { salesChannelsContent } from '@/data/sales-channels'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
@@ -23,7 +22,7 @@ type MetaConnectionCardProps = {
 }
 
 /**
- * Facebook, Instagram and WhatsApp share one Meta sign-in and catalog. Once one is on, the
+ * Shopify-style side list on the Meta page. Facebook, Instagram and WhatsApp share one Meta sign-in and catalog. Once one is on, the
  * others turn on here without signing in again; each keeps its own status and sales.
  */
 export default function MetaConnectionCard({ channel, surfaces }: MetaConnectionCardProps) {
@@ -57,51 +56,56 @@ export default function MetaConnectionCard({ channel, surfaces }: MetaConnection
   // Render logic
   const signedIn = surfaces.some((s) => isLive(s.state) && s.state.status !== 'disconnected')
   return (
-    <DataCard title={copy.title} subtitle={copy.subtitle} flush>
-      <ul className="divide-y divide-border border-t border-border">
+    <section className="flex flex-col gap-2" aria-labelledby="meta-surfaces">
+      <div className="flex flex-col">
+        <h2 id="meta-surfaces" className="text-body font-semibold text-ink-strong">
+          {copy.title}
+        </h2>
+        <p className="text-caption text-muted-foreground">{copy.subtitle}</p>
+      </div>
+      <ul className="flex flex-col">
         {surfaces.map((s) => {
           const on = isLive(s.state) && s.state.status !== 'disconnected'
           return (
-            // Wraps in the narrow side column instead of clipping at the right (audit #173).
-            <li key={s.channel} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
-              <ChannelLogo channel={s.channel} size="sm" />
-              <div className="flex min-w-0 flex-1 basis-28 flex-col">
-                <span className="truncate text-body font-medium">{names[s.channel].name}</span>
+            <li key={s.channel} className="flex items-center gap-2.5 py-1.5">
+              <ChannelLogo
+                channel={s.channel}
+                size="sm"
+                className="size-6 rounded [&_svg]:size-3.5"
+              />
+              <div className="flex min-w-0 flex-1 flex-col items-start">
+                <span className="truncate text-body text-foreground">{names[s.channel].name}</span>
+                <ChannelStatusChip status={chipStatus(s.state)} />
                 <span className="text-caption text-muted-foreground">
                   {copy.sales(format.money(s.revenuePaise))}
                 </span>
               </div>
-              <div className="ml-auto flex shrink-0 items-center gap-2">
-                <ChannelStatusChip status={chipStatus(s.state)} />
-                {s.channel === channel ? (
-                  <span className="text-right text-caption text-muted-foreground">
-                    {copy.thisPage}
-                  </span>
-                ) : signedIn && !on ? (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    loading={busy === s.channel}
-                    disabled={busy !== null}
-                    onClick={() => handleTurnOn(s.channel)}
-                  >
-                    {copy.turnOn}
-                  </Button>
-                ) : (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    nativeButton={false}
-                    render={<Link href={routes.salesChannels.socialChannel(s.channel)} />}
-                  >
-                    {copy.open}
-                  </Button>
-                )}
-              </div>
+              {s.channel === channel ? (
+                <span className="shrink-0 text-caption text-muted-foreground">{copy.thisPage}</span>
+              ) : signedIn && !on ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  loading={busy === s.channel}
+                  disabled={busy !== null}
+                  onClick={() => handleTurnOn(s.channel)}
+                >
+                  {copy.turnOn}
+                </Button>
+              ) : (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  nativeButton={false}
+                  render={<Link href={routes.salesChannels.socialChannel(s.channel)} />}
+                >
+                  {copy.open}
+                </Button>
+              )}
             </li>
           )
         })}
       </ul>
-    </DataCard>
+    </section>
   )
 }
