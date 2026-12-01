@@ -55,6 +55,10 @@ appearance, payments or checkout). One line per page:
   Messages to you, each with an icon and Shopify-like line), Advanced (dev only). Status line and
   every detail unchanged (UI only). Wider column checked: the Customer messages table fits. Not
   copied: Fulfillment request notification, Webhooks (none in Notifications).
+- **Custom data** (/settings/custom-data, Shopify's Metafields and metaobjects): Extra fields and
+  Content types headings now sit above their cards, Add content type beside the Content types
+  heading (Shopify's Add definition), icon tiles in the settings style. Rows and counts unchanged;
+  `#content-types` still scrolls there. Not copied: Shopify's definitions search and Added-by column.
 
 Checked: tsc (admin, no errors in these files), biome, `lint:components`, domains vitest. Not yet
 looked at on localhost after the change: the browser extension disconnected mid-session.
