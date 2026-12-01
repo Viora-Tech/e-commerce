@@ -47,7 +47,7 @@ export function snapmintChecksum(
  * document shows `"order_value": 10000` in JSON, so a JSON number loses how Snapmint wrote it
  * (`10000`, `10000.0`, `10000.00`); each spelling is tried. All of them still need both keys.
  */
-export function orderValueSpellings(v: unknown): string[] {
+function orderValueSpellings(v: unknown): string[] {
   const out = new Set<string>([text(v)])
   const n = typeof v === 'number' ? v : Number(text(v))
   if (text(v) !== '' && Number.isFinite(n)) {

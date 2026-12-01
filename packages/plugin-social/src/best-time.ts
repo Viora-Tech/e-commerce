@@ -113,7 +113,7 @@ export function slotsInWindow(slots: readonly Slot[], window: Slot): Slot[] {
 }
 
 /** Posts on one account stay at least this far apart where the day allows. */
-export const MIN_GAP_MINUTES = 120
+const MIN_GAP_MINUTES = 120
 
 /**
  * `count` minutes of the day for posts, each at a random minute inside a slot (so posts do

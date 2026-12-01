@@ -42,7 +42,7 @@ export async function storeFacts(tx: StoreTx, storeId: string) {
 }
 
 /** When this product last went out (or is set to), any source; cancelled and failed posts do not count. */
-export async function lastPostedAt(tx: StoreTx, productId: string): Promise<Date | null> {
+async function lastPostedAt(tx: StoreTx, productId: string): Promise<Date | null> {
   const [row] = await tx
     .select({ at: socialPost.createdAt })
     .from(socialPost)
@@ -66,7 +66,7 @@ export async function automationPostsSince(tx: StoreTx, automationId: string, si
   return Number(row?.n ?? 0)
 }
 
-export async function connectedAccountChoices(tx: StoreTx) {
+async function connectedAccountChoices(tx: StoreTx) {
   return tx
     .select({ id: socialAccount.id, network: socialAccount.network, status: socialAccount.status })
     .from(socialAccount)

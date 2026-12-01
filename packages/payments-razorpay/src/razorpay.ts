@@ -49,7 +49,7 @@ const NOTES_MAX_KEYS = 15
 const NOTE_MAX_LEN = 256
 
 /** Razorpay cardless-EMI provider code for Snapmint. Enabled from the Razorpay dashboard, no extra API. */
-export const SNAPMINT_PROVIDER = 'snapmint'
+const SNAPMINT_PROVIDER = 'snapmint'
 
 function clip(value: string | undefined): string | undefined {
   if (!value) return undefined

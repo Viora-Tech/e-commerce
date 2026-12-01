@@ -445,7 +445,7 @@ export function sectionSettingsField(
  * scheme and dark mode). None of these names is a CSS colour, so they never clash with a
  * typed custom colour, which `safeColour` still checks.
  */
-export const SECTION_BACKGROUND_TOKENS = {
+const SECTION_BACKGROUND_TOKENS = {
   ink: 'var(--color-ink)',
   brand: 'var(--color-brand)',
   background: 'var(--color-bg)',

@@ -14,7 +14,7 @@ export class SocialAutomationError extends Error {
 }
 
 /** An automation as the admin sees it, caption style filled in. */
-export const publicAutomation = (row: SocialAutomationRow) => ({
+const publicAutomation = (row: SocialAutomationRow) => ({
   ...row,
   postsPerDay: postsPerDayFor(row.kind, row.postsPerDay),
   captionStyle: parseCaptionStyle(row.captionStyle),

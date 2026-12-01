@@ -16,7 +16,7 @@ import { type CardPricer, codExtraPaise } from './rule-price'
 export type Candidate = { route: Route; priced: PricedRoute }
 
 /** A courier list shows at least this many cards when that many couriers can deliver. */
-export const MIN_LIST_CARDS = 3
+const MIN_LIST_CARDS = 3
 
 /** What the store pays for a candidate: courier cost plus insurance. */
 export const storeCost = (c: Candidate): number =>
@@ -31,8 +31,6 @@ export function byCheapest(a: Candidate, b: Candidate): number {
   )
 }
 
-export { upToNine } from './rounding'
-
 /** How a list card's "+₹" is rounded: the option's rounding, or (on the old ₹10 rule) the
  *  "Round extras up to ₹…9" switch as before. */
 const extraRounding = (option: DeliveryOption): PriceRounding =>
@@ -41,8 +39,6 @@ const extraRounding = (option: DeliveryOption): PriceRounding =>
     : option.couriers.roundTo9
       ? 'nine'
       : 'off'
-
-export { codExtraPaise } from './rule-price'
 
 /**
  * A card's price on cash on delivery. The option shows the courier's COD charge separately:
@@ -67,7 +63,7 @@ function withCod(
 
 /** What a courier costs the shopper on its own: its cost and insurance plus the option's markup,
  *  rounded the option's way (the full price a `full` list charges for a dearer courier). */
-export function fullPricePaise(c: Candidate, option: DeliveryOption): number {
+function fullPricePaise(c: Candidate, option: DeliveryOption): number {
   const cost = c.priced.courierCostPaise
   const markup = option.price.markupPaise + Math.ceil((cost * option.price.markupPercent) / 100)
   return roundPrice(storeCost(c) + markup, option.price.rounding)
@@ -88,7 +84,7 @@ const NO_EXTRAS: OwnExtras = { packingPaise: 0, insurance: true }
  * the cart's packing, and its insurance rounded the same way on its own, so two couriers of one
  * aggregator add the same insurance (owner, 28 Nov 2026: Amazon and Ekart both via RapidShyp).
  */
-export function ownPricePaise(c: Candidate, option: DeliveryOption, extras: OwnExtras): number {
+function ownPricePaise(c: Candidate, option: DeliveryOption, extras: OwnExtras): number {
   const cost = c.priced.courierCostPaise
   const markup = option.price.markupPaise + Math.ceil((cost * option.price.markupPercent) / 100)
   const insurance = extras.insurance ? (c.priced.insurancePaise ?? 0) : 0
@@ -105,11 +101,7 @@ export function ownPricePaise(c: Candidate, option: DeliveryOption, extras: OwnE
  * cheaper courier's shipping never hides or grows its insurance (owner, 28 Nov 2026: Amazon and
  * Ekart, both RapidShyp at the same insurance rate, showed +₹49 and +₹59 against Delhivery).
  */
-export function differenceExtraPaise(
-  c: Candidate,
-  winner: Candidate,
-  option: DeliveryOption,
-): number {
+function differenceExtraPaise(c: Candidate, winner: Candidate, option: DeliveryOption): number {
   const how = extraRounding(option)
   const freight = Math.max(0, c.priced.courierCostPaise - winner.priced.courierCostPaise)
   const insurance = Math.max(

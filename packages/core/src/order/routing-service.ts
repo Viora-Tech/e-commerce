@@ -46,7 +46,7 @@ type Level = { id: string; variantId: string; locationId: string; onHand: number
  * Every location that ships online orders, with what it bills under, ready for routing. A store
  * whose merchant switched every location off still sells from its default location.
  */
-export async function loadRoutingLocations(
+async function loadRoutingLocations(
   tx: StoreTx,
   storeId: string,
 ): Promise<Omit<RoutingLocation, 'available'>[]> {

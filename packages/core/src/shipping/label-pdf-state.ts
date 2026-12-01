@@ -32,7 +32,7 @@ export type GState = {
 }
 
 /** Whiter than this (0–1) is paper, not ink. */
-export const WHITE = 0.95
+const WHITE = 0.95
 export const isWhite = (vals: number[]): boolean => {
   if (vals.length === 1) return (vals[0] as number) >= WHITE
   if (vals.length === 3) return vals.every((v) => v >= WHITE)

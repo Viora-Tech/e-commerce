@@ -5,7 +5,7 @@ import type { SocialNetwork } from './schema'
 /** Instagram's content publishing limit per account, per rolling 24 hours. */
 export const IG_DAILY_LIMIT = 100
 /** From this many of our own publishes, also ask Meta (`content_publishing_limit`). */
-export const IG_LIMIT_CHECK_FROM = 95
+const IG_LIMIT_CHECK_FROM = 95
 const DAY_MS = 24 * 60 * 60_000
 /** A post moved past the limit waits this long after the oldest one leaves the window. */
 const LIMIT_MARGIN_MS = 60_000
@@ -42,8 +42,8 @@ export const shouldAskMetaQuota = (publishedInWindow: number) =>
   publishedInWindow >= IG_LIMIT_CHECK_FROM
 
 /** Above this share of Meta's rate limit (percent), an account's posts wait. */
-export const USAGE_SLOW_DOWN_AT = 80
-export const SLOW_DOWN_MS = 10 * 60_000
+const USAGE_SLOW_DOWN_AT = 80
+const SLOW_DOWN_MS = 10 * 60_000
 
 /** When an account's next post may go, given Meta's reported usage; null: no wait. */
 export function slowDownUntil(usagePercent: number, now: Date): Date | null {

@@ -12,7 +12,7 @@
  * `bulk.ts`. Purchase orders need 2026-10 or later:
  * https://shopify.dev/changelog/purchase-order-read-api
  */
-export const SHOPIFY_API_VERSION = '2026-10'
+const SHOPIFY_API_VERSION = '2026-10'
 
 export class ShopifyError extends Error {
   constructor(

@@ -45,7 +45,7 @@ export const SCHEMES = [
   { label: 'Mist', value: 'scheme-5' },
 ]
 
-export const frame = {
+const frame = {
   settings: sectionSettingsField(SCHEMES),
 } as const
 const frameDefaults: Frame = { settings: defaultSectionSettings() }

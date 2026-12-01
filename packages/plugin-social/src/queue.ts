@@ -14,13 +14,7 @@ import {
 import { xIntentUrl } from './x-intent'
 
 /** The queue's tabs; `all` is the calendar (a date range, nothing cancelled). */
-export const SOCIAL_QUEUE_TABS = [
-  'scheduled',
-  'needs_approval',
-  'published',
-  'failed',
-  'all',
-] as const
+const SOCIAL_QUEUE_TABS = ['scheduled', 'needs_approval', 'published', 'failed', 'all'] as const
 export type SocialQueueTab = (typeof SOCIAL_QUEUE_TABS)[number]
 
 export const ListSocialPostsSchema = z.object({

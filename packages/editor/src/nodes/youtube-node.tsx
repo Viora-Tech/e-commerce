@@ -4,7 +4,6 @@ import type {
   DOMConversionMap,
   DOMConversionOutput,
   DOMExportOutput,
-  LexicalNode,
   NodeKey,
   SerializedLexicalNode,
   Spread,
@@ -142,8 +141,4 @@ export class YouTubeNode extends DecoratorNode<JSX.Element> {
 
 export function $createYouTubeNode(videoID: string): YouTubeNode {
   return $applyNodeReplacement(new YouTubeNode(videoID))
-}
-
-export function $isYouTubeNode(node: LexicalNode | null | undefined): node is YouTubeNode {
-  return node instanceof YouTubeNode
 }

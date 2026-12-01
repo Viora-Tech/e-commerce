@@ -30,7 +30,7 @@ import {
 import { $isParagraphNode, $isTextNode, type LexicalNode } from 'lexical'
 import { $createImageNode, $isImageNode, ImageNode } from '../nodes/image-node'
 
-export const HR: ElementTransformer = {
+const HR: ElementTransformer = {
   dependencies: [HorizontalRuleNode],
   export: (node: LexicalNode) => ($isHorizontalRuleNode(node) ? '***' : null),
   regExp: /^(---|\*\*\*|___)\s?$/,
@@ -43,7 +43,7 @@ export const HR: ElementTransformer = {
   type: 'element',
 }
 
-export const IMAGE: TextMatchTransformer = {
+const IMAGE: TextMatchTransformer = {
   dependencies: [ImageNode],
   export: (node) => ($isImageNode(node) ? `![${node.getAltText()}](${node.getSrc()})` : null),
   importRegExp: /!(?:\[([^[]*)\])(?:\(([^(]+)\))/,
@@ -59,7 +59,7 @@ export const IMAGE: TextMatchTransformer = {
 const TABLE_ROW_REG_EXP = /^(?:\|)(.+)(?:\|)\s?$/
 const TABLE_ROW_DIVIDER_REG_EXP = /^(\| ?:?-*:? ?)+\|\s?$/
 
-export const TABLE: ElementTransformer = {
+const TABLE: ElementTransformer = {
   dependencies: [TableNode, TableRowNode],
   export: (node: LexicalNode) => {
     if (!$isTableNode(node)) return null

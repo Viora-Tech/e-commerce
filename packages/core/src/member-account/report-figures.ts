@@ -109,7 +109,7 @@ async function periodTotals(tx: StoreTx, span: Span, groups: OrderGroup[]): Prom
 }
 
 /** Each group into the bar it falls in, by its IST day and hour. */
-export function bucketGroups(
+function bucketGroups(
   period: ReportPeriod,
   groups: Pick<OrderGroup, 'day' | 'hour' | 'orders' | 'salesPaise'>[],
 ) {

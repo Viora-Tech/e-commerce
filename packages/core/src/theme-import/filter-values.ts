@@ -71,7 +71,7 @@ export const str = (value: unknown): string => {
 }
 
 /** `a.b.c` in the locale, or undefined. */
-export function lookup(tree: Record<string, unknown>, key: string): unknown {
+function lookup(tree: Record<string, unknown>, key: string): unknown {
   let node: unknown = tree
   for (const part of key.split('.')) {
     if (typeof node !== 'object' || node === null) return undefined

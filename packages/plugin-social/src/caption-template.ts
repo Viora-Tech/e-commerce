@@ -58,7 +58,7 @@ export function templateCaption(network: SocialNetwork, facts: TemplateFacts): s
 }
 
 /** The store's name and the collection as hashtags, after the merchant's default ones. */
-export function templateHashtags(
+function templateHashtags(
   facts: Pick<TemplateFacts, 'storeName' | 'collection'>,
   defaults: readonly string[],
   max: number,

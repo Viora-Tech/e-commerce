@@ -57,7 +57,7 @@ type PagesResponse = {
 }
 
 /** Step 1: the code from `FB.login` (`response_type: 'code'`) becomes the access token. */
-export async function exchangeSocialCode(
+async function exchangeSocialCode(
   fetchImpl: typeof fetch,
   app: SocialMetaApp,
   code: string,

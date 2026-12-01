@@ -17,7 +17,7 @@ import { SOCIAL_ID } from './ids'
  * account is connected, removed or loses access, so `setupState` (which only sees settings)
  * can say Connected, Needs setup or Error.
  */
-export const SocialSettingsSchema = z.object({
+const SocialSettingsSchema = z.object({
   brandVoice: z.string().trim().max(500).catch(''),
   language: z.enum(['en', 'hi', 'hinglish']).catch('en'),
   defaultHashtags: z.array(z.string().trim().min(1).max(60)).max(30).catch([]),

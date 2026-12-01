@@ -30,7 +30,7 @@ export type SocialMessageCode =
   | 'automation_exists'
   | 'automation_missing'
 
-export const socialMessages: Record<SocialMessageCode, string> = {
+const socialMessages: Record<SocialMessageCode, string> = {
   sold_out: 'Sold out, not posted',
   product_gone: 'The product was archived or deleted, not posted',
   no_image: 'The product has no picture, not posted',
@@ -61,7 +61,7 @@ export const socialMessages: Record<SocialMessageCode, string> = {
 }
 
 /** Hindi, same keys (docs/i18n-glossary.md: plain Hindi, brand and product names in English). */
-export const socialMessagesHi: Record<SocialMessageCode, string> = {
+const socialMessagesHi: Record<SocialMessageCode, string> = {
   sold_out: 'स्टॉक खत्म, पोस्ट नहीं किया',
   product_gone: 'प्रोडक्ट आर्काइव या डिलीट हो गया, पोस्ट नहीं किया',
   no_image: 'प्रोडक्ट की कोई फ़ोटो नहीं है, पोस्ट नहीं किया',
