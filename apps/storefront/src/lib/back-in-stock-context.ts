@@ -10,7 +10,7 @@ import {
 } from '@commerce/plugin-back-in-stock/server'
 import { eq } from 'drizzle-orm'
 
-export type BackInStockContext = {
+type BackInStockContext = {
   /** The app is installed and its campaign is live and covers this product. */
   installed: boolean
   /** Whether the form asks for a WhatsApp number. */

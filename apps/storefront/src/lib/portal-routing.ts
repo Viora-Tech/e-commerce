@@ -69,7 +69,7 @@ export function routeForPortalHost(storeId: string, pathname: string): Route {
   return { kind: 'rewrite', path: portalInternalPath(storeId, pathname) }
 }
 
-export type PortalRedirectInput = {
+type PortalRedirectInput = {
   hostname: string
   /** Request port, empty when none. */
   port: string

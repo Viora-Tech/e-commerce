@@ -11,7 +11,7 @@ import { honoIslandFile, islandFileType } from '@/lib/hono-island/route'
 
 const DIR = join(import.meta.dir, '..', '..', 'dist', 'island')
 
-export type IslandBuild = { entry: string; css: string }
+type IslandBuild = { entry: string; css: string }
 
 let build: IslandBuild | null | undefined
 

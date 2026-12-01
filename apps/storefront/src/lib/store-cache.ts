@@ -98,7 +98,7 @@ const storeStamp = cache(async (storeId: string): Promise<string | null> => {
   return null
 })
 
-export type CacheOptions = {
+type CacheOptions = {
   ttlMs?: number
   /** Size to charge the budget, when walking the value (`approxSize`) would be wasted work. */
   size?: number

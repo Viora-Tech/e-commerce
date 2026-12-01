@@ -76,7 +76,7 @@ export type LiquidShimConfig = {
   cartDrawer?: boolean | undefined
 }
 
-export type LiquidShimPreview = { token: string; version?: string }
+type LiquidShimPreview = { token: string; version?: string }
 
 /** The shim's `preview` from the proxy's verified headers; none for a page that is not a preview. */
 export function shimPreview(headers: Headers | null): LiquidShimPreview | undefined {

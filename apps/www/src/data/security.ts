@@ -2,7 +2,7 @@ import { siteConfig } from '@commerce/config/site'
 
 const brand = siteConfig.brand.name
 
-export type SecurityNodeKey =
+type SecurityNodeKey =
   | 'shopper'
   | 'edge'
   | 'apps'

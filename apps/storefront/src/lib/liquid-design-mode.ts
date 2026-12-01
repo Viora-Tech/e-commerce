@@ -21,9 +21,9 @@ import type {
 } from '@commerce/core/theme-design-mode'
 
 /** What the page was last told, per section: its placement as JSON. */
-export type KnownSections = ReadonlyMap<string, string>
+type KnownSections = ReadonlyMap<string, string>
 
-export type DesignPlan = {
+type DesignPlan = {
   /** Sections to (re)render: new ones and ones whose settings or blocks changed. */
   render: DesignModeSection[]
   /** Sections no longer on the page. */

@@ -28,7 +28,7 @@ export const SOFT_DELAY_MS = 60_000
 /** The longest a stream of soft notifications can hold its bump back. */
 const SOFT_MAX_WAIT_MS = 10 * 60_000
 
-export type StoreVersionsOptions = {
+type StoreVersionsOptions = {
   now?: () => number
   /** How long soft notifications wait (and coalesce) before they bump the version. */
   softDelayMs?: number

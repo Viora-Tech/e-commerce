@@ -21,7 +21,7 @@ import { peerAddress, WEBHOOK_REJECTED_BODY } from './webhook-reply'
 /** Platform-wide apps are busier than one store's gateway, so the per-IP allowance is wider. */
 const PLATFORM_IP_RULE = { limit: 600, windowMs: 60_000 }
 
-export type PlatformWebhookConfig = {
+type PlatformWebhookConfig = {
   /** META_APP_SECRET: signs Meta's webhooks and `signed_request`. */
   metaAppSecret: string | null
   /** META_WEBHOOK_VERIFY_TOKEN: the string typed into the Meta app's webhook settings. */

@@ -7,7 +7,7 @@ import {
   AccordionTrigger,
 } from '@commerce/ui/shadcn/accordion'
 
-export type FaqEntry = { question: string; answer: string }
+type FaqEntry = { question: string; answer: string }
 
 type FaqListProps = { items: readonly FaqEntry[]; defaultOpen?: number; className?: string }
 

@@ -42,7 +42,7 @@ function ageLabel(at: Date | string, now: Date): string {
   return `${years} ${years === 1 ? 'year' : 'years'} ago`
 }
 
-export type ProductReviews = {
+type ProductReviews = {
   widget: ReviewsWidgetContext
   summary: RatingSummary
 }

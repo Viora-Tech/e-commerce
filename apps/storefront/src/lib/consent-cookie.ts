@@ -23,7 +23,7 @@ export const CONSENT_PENDING_HEADER = 'x-consent-pending'
 type HeaderReader = Pick<Headers, 'get'>
 
 /** One request's consent: the region it is in, the saved answer, and what counts. */
-export type RequestConsent = {
+type RequestConsent = {
   region: PageConsentRegion
   stored: StoredConsent | null
   bannerVersion: number

@@ -17,7 +17,7 @@ import { parseVisitorId, VISITOR_COOKIE, VISITOR_COOKIE_MAX_AGE } from './visito
  */
 
 /** What the proxy worked out about the page request, for `finishPageResponse`. */
-export type PageRequest = {
+type PageRequest = {
   request: NextRequest
   storeId: string
   /** The forwarded request headers (market and consent headers already set). */

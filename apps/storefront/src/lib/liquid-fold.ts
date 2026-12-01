@@ -29,7 +29,7 @@ const SCRIPT = tag('script')
 /** One attribute as written: its lower-cased name and its raw text (`name` or `name="value"`). */
 const ATTR = /([^\s=/>]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?/g
 
-export type Attr = { name: string; raw: string }
+type Attr = { name: string; raw: string }
 
 export function attributes(source: string): Attr[] {
   return [...source.matchAll(ATTR)].map((m) => ({ name: (m[1] ?? '').toLowerCase(), raw: m[0] }))

@@ -38,7 +38,7 @@ export function portalHref(base: string, path: string): string {
   return `${base}${path}`
 }
 
-export type PortalStore = {
+type PortalStore = {
   name: string
   logoUrl: string | null
   logoDarkUrl: string | null
@@ -83,7 +83,7 @@ export const portalStore = cache(async (storeId: string): Promise<PortalStore> =
   }
 })
 
-export type PortalViewer = {
+type PortalViewer = {
   me: Awaited<ReturnType<typeof currentCustomer>>
   /** Their affiliate record, if they have one. */
   affiliate: AffiliateRow | null

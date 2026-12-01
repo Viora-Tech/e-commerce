@@ -17,7 +17,7 @@ import { logger } from '@commerce/observability/logging'
 
 /** Who is waiting. Lower goes first. */
 export const PRIORITY = { shopper: 0, visitor: 1, bot: 2 } as const
-export type RenderPriority = (typeof PRIORITY)[keyof typeof PRIORITY]
+type RenderPriority = (typeof PRIORITY)[keyof typeof PRIORITY]
 
 /** Cache-miss renders one process runs at once when `STOREFRONT_RENDER_SLOTS` is unset. */
 const DEFAULT_RENDER_SLOTS = 4
@@ -75,7 +75,7 @@ type Waiter = {
   onAbort: (() => void) | undefined
 }
 
-export type RenderQueueStats = {
+type RenderQueueStats = {
   slots: number
   running: number
   queued: number

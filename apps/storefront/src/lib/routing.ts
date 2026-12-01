@@ -28,7 +28,7 @@ export const HONO_PREFIX = '/-x'
 const internal = (pathname: string, prefix: string) =>
   pathname === prefix || pathname.startsWith(`${prefix}/`)
 
-export type Route =
+type Route =
   | {
       kind: 'rewrite'
       path: string
@@ -243,7 +243,7 @@ export function listingSearch(params: URLSearchParams): string {
   return qs.length <= 2000 ? qs : ''
 }
 
-export type PrimaryRedirectInput = {
+type PrimaryRedirectInput = {
   /** Request hostname, lower case, no port. */
   hostname: string
   /** Request port, empty when none. */

@@ -8,7 +8,7 @@
 export const PENDING_REFERRAL_KEY = 'wc_ref_pending'
 
 /** What the tab keeps: the ref as it was in the link, and when the page was opened (ms). */
-export type PendingReferral = { code: string; at: number }
+type PendingReferral = { code: string; at: number }
 
 type TabStorage = {
   getItem(key: string): string | null

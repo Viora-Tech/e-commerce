@@ -13,7 +13,7 @@ import { inStore } from './store-context'
 /** Typing the address asks a few times; the hook also remembers each answer. */
 const VISIBILITY_IP_RULE = { limit: 30, windowMs: 60_000 }
 
-export type LenderVisibilityInput = {
+type LenderVisibilityInput = {
   /** The provider to ask (`snapmint`). */
   providerId: string
   amountPaise: number

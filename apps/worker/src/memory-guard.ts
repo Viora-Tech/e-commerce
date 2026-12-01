@@ -18,7 +18,7 @@ import { logger } from '@commerce/observability/logging'
 export type MemoryLevel = 'normal' | 'slow' | 'critical'
 
 /** Shares of the limit (0–1). `exitAfterMs`: how long at or above `exit` before the clean exit. */
-export type MemoryThresholds = {
+type MemoryThresholds = {
   slow: number
   critical: number
   resume: number
@@ -35,7 +35,7 @@ export const DEFAULT_THRESHOLDS: MemoryThresholds = {
 }
 
 /** How a worker is treated as memory climbs. */
-export type QueuePriority = 'critical' | 'normal' | 'bulk'
+type QueuePriority = 'critical' | 'normal' | 'bulk'
 
 /**
  * Keep running at `critical`: payments, order emails and what feeds them (the outbox relay),
@@ -185,7 +185,7 @@ type Watched = {
   paused: boolean
 }
 
-export type MemoryGuardOptions = {
+type MemoryGuardOptions = {
   workers: readonly (readonly [GuardedWorker, string])[]
   limitBytes: number
   thresholds?: MemoryThresholds

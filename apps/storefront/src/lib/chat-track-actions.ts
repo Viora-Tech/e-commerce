@@ -42,7 +42,7 @@ import { contactMatches, orderNumberFrom } from './track-order'
  * own last orders, filtered by their customer id on top of RLS.
  */
 
-export type ChatTrackResult =
+type ChatTrackResult =
   | { status: 'found'; order: ChatOrderView }
   | { status: 'not-found' }
   | { status: 'limited' }

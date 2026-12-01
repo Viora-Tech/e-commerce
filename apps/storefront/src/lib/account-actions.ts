@@ -61,7 +61,7 @@ async function me(sid: string) {
   return c
 }
 
-export type CodeRequestState = { ok: boolean; email?: string; error?: string }
+type CodeRequestState = { ok: boolean; email?: string; error?: string }
 
 /** Existing per-email resend lockout (`requestLoginCode`'s `too_soon`) stays; this is a coarser backstop against bursts. */
 const OTP_SEND_EMAIL_RULE = { limit: 5, windowMs: 10 * 60 * 1000 }
@@ -162,7 +162,7 @@ export async function signOutAction(): Promise<void> {
   redirect('/')
 }
 
-export type FormResult = { ok: true } | { ok: false; errors: Record<string, string> }
+type FormResult = { ok: true } | { ok: false; errors: Record<string, string> }
 
 export async function saveAddressAction(
   addressId: string | null,

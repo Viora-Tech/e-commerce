@@ -35,7 +35,7 @@ const DROP_REQUEST = new Set([
   HONO_HOST_HEADER,
 ])
 
-export type HonoPage = { html: string; verdict: HonoVerdict }
+type HonoPage = { html: string; verdict: HonoVerdict }
 
 /** The service's page for this request and the verdict on it; `html` is empty unless used. */
 export async function fetchHonoPage(req: Request): Promise<HonoPage> {

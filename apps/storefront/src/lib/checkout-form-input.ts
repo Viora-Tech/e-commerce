@@ -13,7 +13,7 @@ import type { CheckoutMethod } from '@/lib/payments'
 import type { CartDepositTerms } from '@/lib/preorder'
 
 /** Settings → Customer accounts, as the Contact card needs it. */
-export type CheckoutSignIn = {
+type CheckoutSignIn = {
   /** Code methods the store can send, in order; never empty. */
   methods: LoginMethod[]
   /** `account_required`: the shopper signs in before anything else. */

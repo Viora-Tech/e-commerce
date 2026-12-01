@@ -21,7 +21,7 @@ export const ISLAND_MODULES = {
   market: MARKET_BANNER_MODULE,
 } as const
 
-export type IslandModuleName = keyof typeof ISLAND_MODULES
+type IslandModuleName = keyof typeof ISLAND_MODULES
 
 const versions = new Map<IslandModuleName, string>()
 

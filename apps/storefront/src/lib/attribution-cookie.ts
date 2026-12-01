@@ -27,7 +27,7 @@ export const MARKETING_CLICK_MAX_AGE = 10 * 60
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-export type MarketingClick = {
+type MarketingClick = {
   messageId: string
   campaignId?: string | undefined
   automationId?: string | undefined

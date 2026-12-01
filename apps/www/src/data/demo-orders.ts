@@ -2,7 +2,7 @@
  * DEMO DATA. These pins and order chips on the marketing globe are made up for illustration:
  * no real orders, shoppers or amounts. Do not present them as live figures.
  */
-export type DemoOrder = {
+type DemoOrder = {
   id: string
   city: string
   lat: number

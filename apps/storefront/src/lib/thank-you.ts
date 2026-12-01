@@ -12,10 +12,10 @@ import { type ChatOrderEnd, type ChatOrderProgressInput, chatOrderProgress } fro
 /** Confirmed → Packed → Shipped → Delivered; "out for delivery" reads as shipped. */
 export const THANK_YOU_STEPS = ['confirmed', 'packed', 'shipped', 'delivered'] as const
 
-export type ThankYouStep = (typeof THANK_YOU_STEPS)[number]
+type ThankYouStep = (typeof THANK_YOU_STEPS)[number]
 
 /** The progress bar's state: the furthest step reached, or the end state that replaces it. */
-export type ThankYouProgress = { reached: number; end: null } | { reached: null; end: ChatOrderEnd }
+type ThankYouProgress = { reached: number; end: null } | { reached: null; end: ChatOrderEnd }
 
 /** The order's statuses as the page reads them; a draft counts as open. */
 export type ThankYouProgressInput = Omit<ChatOrderProgressInput, 'status'> & {

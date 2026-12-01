@@ -39,7 +39,7 @@ export function runningAbTests(storeId: string): Promise<ActiveAbTest[]> {
 }
 
 /** The visitor's arm in one running test, and the theme that arm draws (null: the live one). */
-export type RequestRolloutArm = { rolloutId: string; arm: Arm; themeId: string | null }
+type RequestRolloutArm = { rolloutId: string; arm: Arm; themeId: string | null }
 
 /** The anonymous visitor id, when the shopper allowed analytics and is not a crawler. */
 async function measuredVisitor(storeId: string): Promise<string | null> {

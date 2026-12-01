@@ -36,7 +36,7 @@ export function originFromHost(
   return { origin: `${proto}://${parsed.hostname}${port}`, hostname: parsed.hostname }
 }
 
-export type StoreResolverOptions<T> = {
+type StoreResolverOptions<T> = {
   lookup: (hostname: string) => Promise<T | null>
   ttlMs?: number
   /** Most keys kept; the least recently used go first. Default `RESOLVER_MAX_ENTRIES`. */
@@ -56,7 +56,7 @@ export type StoreResolverOptions<T> = {
  */
 const RESOLVER_MAX_ENTRIES = 10_000
 
-export type StoreResolver<T> = {
+type StoreResolver<T> = {
   (key: string): Promise<T | null>
   /** Drops the answers that belong to `storeId`, and every miss (see `storeOf`). */
   forgetStore: (storeId: string) => void

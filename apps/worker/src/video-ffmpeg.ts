@@ -171,7 +171,7 @@ export function parseProbe(json: string): VideoFacts {
   }
 }
 
-export type RunResult = { code: number | null; stdout: string; stderr: string; timedOut: boolean }
+type RunResult = { code: number | null; stdout: string; stderr: string; timedOut: boolean }
 
 /** Appends `chunk` to `kept` up to the cap; the rest is dropped. */
 function capped(kept: string, chunk: Buffer): string {

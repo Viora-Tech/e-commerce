@@ -34,10 +34,10 @@ export const MARKET_HEADERS = {
   languages: 'x-market-languages',
 } as const
 
-export type MarketVia = 'prefix' | 'domain' | 'cookie' | 'primary'
+type MarketVia = 'prefix' | 'domain' | 'cookie' | 'primary'
 
 /** Where a market and language live: another host (null: this one) and the path prefix there. */
-export type MarketRoot = { hostname: string | null; prefix: string }
+type MarketRoot = { hostname: string | null; prefix: string }
 
 export type MarketPick = {
   market: StoreMarketRoute

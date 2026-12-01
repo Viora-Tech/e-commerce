@@ -37,7 +37,7 @@ import { readPreview } from './storefront-gate'
 /** Payment marks the theme's footer draws, from the methods this store offers. */
 const PAYMENT_TYPES = ['upi', 'visa', 'master', 'rupay', 'american_express']
 
-export type ImportedTheme = { bundle: ThemeBundle; shopifyHost: string | null }
+type ImportedTheme = { bundle: ThemeBundle; shopifyHost: string | null }
 
 /** Runs `read` in `tx` when the caller holds one, else in a transaction of its own. */
 function within<T>(storeId: string, tx: StoreTx | null, read: (tx: StoreTx) => Promise<T>) {

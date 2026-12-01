@@ -8,7 +8,7 @@
  */
 
 /** A box in viewport pixels, as `getBoundingClientRect()` gives it. */
-export type Box = { top: number; bottom: number; left: number; right: number }
+type Box = { top: number; bottom: number; left: number; right: number }
 
 /** How close to the window's bottom edge a bar must reach to count as pinned there. */
 export const EDGE_PX = 32

@@ -20,7 +20,7 @@
 
 export const NONCE_HEADER = 'x-nonce'
 
-export type CspHeader = {
+type CspHeader = {
   name: 'Content-Security-Policy' | 'Content-Security-Policy-Report-Only'
   value: string
 }

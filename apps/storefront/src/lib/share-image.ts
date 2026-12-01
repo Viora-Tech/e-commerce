@@ -3,7 +3,7 @@ import { liveThemeSettings, storeShareSettings } from '@commerce/core'
 import { liveLiquidLogoUrl } from './inbox-logo'
 import { storeRead } from './store-cache'
 
-export type ShareImage = { url: string; alt: string }
+type ShareImage = { url: string; alt: string }
 
 /** Link previews need about this width. Originals can be megabytes, too big for some apps. */
 const SHARE_WIDTH = 1200

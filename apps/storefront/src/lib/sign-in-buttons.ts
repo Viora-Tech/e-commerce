@@ -1,7 +1,7 @@
 import type { SignInOptions, SocialProvider } from '@commerce/core/customer-accounts'
 
 /** One quick sign-in button under the code form. */
-export type QuickButton =
+type QuickButton =
   | { kind: 'social'; provider: SocialProvider }
   | { kind: 'truecaller' }
   | { kind: 'passkey' }

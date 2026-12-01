@@ -103,7 +103,7 @@ export function recommendedMethodId(
   return methods.some((m) => m.id === chosen) ? chosen : null
 }
 
-export type MethodView = {
+type MethodView = {
   title: string
   hint: string | null
   icon: 'phone' | 'card' | 'cash' | 'bank'
@@ -170,7 +170,7 @@ export function processorNames(methods: CheckoutMethod[]): string[] {
   return [...new Set(methods.flatMap((m) => gatewayBrand(m) ?? []))]
 }
 
-export type CheckoutTotalsInput = {
+type CheckoutTotalsInput = {
   cart: CartView
   methods: CheckoutMethod[]
   settings: CheckoutSettings

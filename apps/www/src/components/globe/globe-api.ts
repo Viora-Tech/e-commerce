@@ -1,5 +1,5 @@
 /** Screen-space position of a globe pin, in client pixels. */
-export type GlobePin = { id: string; x: number; y: number }
+type GlobePin = { id: string; x: number; y: number }
 
 /** What the hero globe lets the build sequence do. Filled in by the WebGL globe once it runs. */
 export type GlobeApi = {

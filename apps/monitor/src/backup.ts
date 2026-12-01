@@ -15,7 +15,7 @@ export const BACKUP_PREFIX = 'postgres/daily/'
 /** The backup runs once a day; 26 hours leaves room for a late or retried run. */
 export const STALE_HOURS = 26
 
-export type BackupObject = { key: string; uploaded: Date }
+type BackupObject = { key: string; uploaded: Date }
 
 /** What the last hourly check saw. Stored in KV, written only when it changes. */
 export type BackupState = {

@@ -6,7 +6,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
  * sent, plus the request memo `React.cache` keeps in Next (`./react-cache.ts`). One per request,
  * set by the server around the page render.
  */
-export type RequestContext = { headers: Headers; memo: Map<unknown, Map<string, unknown>> }
+type RequestContext = { headers: Headers; memo: Map<unknown, Map<string, unknown>> }
 
 export const requestContext = new AsyncLocalStorage<RequestContext>()
 

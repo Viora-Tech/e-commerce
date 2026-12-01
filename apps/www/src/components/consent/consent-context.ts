@@ -2,7 +2,7 @@
 
 import { createContext, useContext } from 'react'
 
-export type ConsentApi = { openPreferences: () => void }
+type ConsentApi = { openPreferences: () => void }
 
 export const ConsentContext = createContext<ConsentApi | null>(null)
 

@@ -35,7 +35,7 @@ export type DeliveryChoiceCard = {
 }
 
 /** How a route travels, read from its service: Blue Dart Apex and "Air" services fly. */
-export type DeliveryMode = 'air' | 'express' | 'surface'
+type DeliveryMode = 'air' | 'express' | 'surface'
 
 function deliveryMode(route: { serviceLabel: string; speed: string }): DeliveryMode {
   if (/\bair\b|apex/i.test(route.serviceLabel)) return 'air'
@@ -146,7 +146,7 @@ function courierLogo(route: {
 }
 
 /** One parcel's window for one card, by the parcel's `locationId:status` key. */
-export type ParcelDates = {
+type ParcelDates = {
   key: string
   earliest: string | null
   latest: string | null

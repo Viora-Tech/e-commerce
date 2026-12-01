@@ -3,7 +3,7 @@ import { siteConfig } from '@commerce/config/site'
 const brand = siteConfig.brand.name
 const docs = siteConfig.urls.docs
 
-export type FeatureGroup = 'sell' | 'ship' | 'grow' | 'run'
+type FeatureGroup = 'sell' | 'ship' | 'grow' | 'run'
 
 export type FeatureModule = {
   key: string

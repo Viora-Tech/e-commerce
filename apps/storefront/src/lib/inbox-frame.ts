@@ -16,7 +16,7 @@ export const CHAT_ACTIVE_KEY = 'inbox:active'
 const CHAT_MESSAGE_KEY = 'wcChat'
 
 /** Page → frame. */
-export type ChatPageMessage = { wcChat: 'open' } | { wcChat: 'close' }
+type ChatPageMessage = { wcChat: 'open' } | { wcChat: 'close' }
 
 /** Frame → page. */
 export type ChatFrameMessage =

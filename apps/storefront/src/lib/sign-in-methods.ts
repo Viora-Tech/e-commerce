@@ -37,7 +37,7 @@ export async function deliverableMethods(tx: StoreTx, storeId: string): Promise<
   return devChannels() && !methods.includes('email') ? ['email', ...methods] : methods
 }
 
-export type StoreSignIn = {
+type StoreSignIn = {
   /** What the sign-in form offers, in order; never empty. */
   methods: LoginMethod[]
   checkout: CheckoutAccountMode

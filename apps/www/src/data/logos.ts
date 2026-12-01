@@ -20,7 +20,7 @@ export type BrandKey =
   | 'rupay'
   | 'bhim'
 
-export type Brand = {
+type Brand = {
   name: string
   /** Absent when no official file could be found: a text mark is shown. */
   file?: string

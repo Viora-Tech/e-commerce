@@ -54,7 +54,7 @@ async function takeRemoved(redis: IORedis, storeId: string): Promise<string[]> {
   return Array.isArray(list) ? list.filter((p): p is string => typeof p === 'string') : []
 }
 
-export type IndexNowStoreRun = { storeId: string; host: string | null; urls: number; ok: boolean }
+type IndexNowStoreRun = { storeId: string; host: string | null; urls: number; ok: boolean }
 
 /**
  * One store's run: the changes since its cursor plus its deleted paths, sent once. The first run

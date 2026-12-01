@@ -234,7 +234,7 @@ export async function renderLiquidSections(
   return out
 }
 
-export type LiquidLayout = Awaited<ReturnType<typeof renderLiquidLayout>> & {
+type LiquidLayout = Awaited<ReturnType<typeof renderLiquidLayout>> & {
   fontsHref: string | null
 }
 

@@ -18,7 +18,7 @@ export const isQuotable = (raw: string, countryCode: string): boolean =>
 type Asked = { pincode: string; stateCode: string; countryCode: string }
 
 /** The Delivery options app's choice Pay sends: the quote, the sub-choice and the tick. */
-export type DeliveryChoiceForm = {
+type DeliveryChoiceForm = {
   quoteId: string
   routeKey: string | null
   insured: boolean

@@ -48,7 +48,7 @@ async function shopper(sid: string) {
   return c
 }
 
-export type PhotoUploadResult = { ok: true; url: string } | { ok: false; error: string }
+type PhotoUploadResult = { ok: true; url: string } | { ok: false; error: string }
 
 /**
  * One return photo. The bytes go through the server (not a presigned upload)
@@ -83,7 +83,7 @@ export async function uploadReturnPhotoAction(form: FormData): Promise<PhotoUplo
   }
 }
 
-export type ReturnRequestInput = {
+type ReturnRequestInput = {
   orderNumber: number
   lines: { orderLineId: string; quantity: number }[]
   /** A built-in code, or `custom:<words>` for one of the store's own reasons. */

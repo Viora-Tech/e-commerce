@@ -3,13 +3,13 @@ import { siteConfig } from '@commerce/config/site'
 const brand = siteConfig.brand.name
 const docs = siteConfig.urls.docs
 
-export type GuideSection = {
+type GuideSection = {
   heading: string
   paragraphs: readonly string[]
   bullets?: readonly string[]
 }
 
-export type Guide = {
+type Guide = {
   slug: string
   title: string
   description: string

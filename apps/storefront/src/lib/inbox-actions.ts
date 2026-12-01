@@ -87,7 +87,7 @@ export async function chatStateAction() {
 
 export type ChatState = NonNullable<Awaited<ReturnType<typeof chatStateAction>>>
 
-export type ChatSendInput = {
+type ChatSendInput = {
   body?: string
   clientId: string
   /** From the photo upload (`/inbox/photo`), signed for this store. */
@@ -100,7 +100,7 @@ export type ChatSendInput = {
   website?: string
 }
 
-export type ChatSendResult =
+type ChatSendResult =
   | { ok: true; message: ShopperMessage; conversationId: string }
   | { ok: false; error: 'sign_in' | 'blocked' | 'busy' | 'invalid' | 'failed' }
 

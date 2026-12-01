@@ -14,7 +14,7 @@ import { logger } from '@commerce/observability/logging'
  * graphs in one process, and must share one listener (one Postgres connection).
  */
 
-export type StoreChangeListener = {
+type StoreChangeListener = {
   /** A write to a rendered table of this store committed (`soft`: media processing). */
   onChange?: (storeId: string, soft: boolean) => void
   /** Listening (again): anything before this may have been missed. Called at once if live. */
@@ -23,7 +23,7 @@ export type StoreChangeListener = {
   onLost?: () => void
 }
 
-export type StoreChangeHub = {
+type StoreChangeHub = {
   /** Adds a listener; returns its removal. */
   subscribe: (listener: StoreChangeListener) => () => void
   change: (storeId: string, soft: boolean) => void

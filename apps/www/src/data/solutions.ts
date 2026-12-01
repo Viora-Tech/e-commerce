@@ -5,7 +5,7 @@ const docs = siteConfig.urls.docs
 const { starter, growth } = siteConfig.plans
 const trial = siteConfig.trialDays
 
-export type Solution = {
+type Solution = {
   slug: string
   /** The page title in search results (the brand is added after it). */
   metaTitle: string

@@ -37,7 +37,7 @@ export type CollectionDetail = {
   templateSuffix: string | null
 }
 
-export type CollectionCard = {
+type CollectionCard = {
   handle: string
   title: string
   imageUrl: string | null
@@ -137,7 +137,7 @@ function orderFor(sort: CollectionSort) {
   return asc(collectionProduct.position)
 }
 
-export type CollectionProducts = { items: CardProduct[]; total: number }
+type CollectionProducts = { items: CardProduct[]; total: number }
 
 /**
  * Products in a collection as cards. Price sorts are applied in memory over

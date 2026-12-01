@@ -5,7 +5,7 @@ import { DEMO_ORDERS } from './demo-orders'
  * brand, waimers.in) with three of its real products and prices; the order, shopper and city are
  * made up. Other typed categories use simple templates with a generic fallback.
  */
-export type DemoProduct = { name: string; price: number }
+type DemoProduct = { name: string; price: number }
 
 export type DemoStore = {
   name: string

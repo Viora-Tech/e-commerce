@@ -5,7 +5,7 @@ const brand = siteConfig.brand.name
 
 export type ChangeTag = 'New' | 'Improved' | 'Fixed'
 
-export type ChangelogEntry = {
+type ChangelogEntry = {
   date: string
   tags: readonly ChangeTag[]
   title: string

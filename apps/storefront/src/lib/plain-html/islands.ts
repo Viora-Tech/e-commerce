@@ -48,7 +48,7 @@ import { islandModuleUrl } from './modules'
  * `window.__commerceIsland(name, fn)`; `fn` gets the module's config and the helpers `send`,
  * `inline`, `external` and `idle`.
  */
-export type IslandConfig = {
+type IslandConfig = {
   /** Settings › Customer privacy: answers for an older banner version do not count. */
   bannerVersion: number
   /**
