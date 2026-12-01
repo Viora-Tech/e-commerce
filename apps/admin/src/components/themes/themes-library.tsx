@@ -225,6 +225,8 @@ export default function ThemesLibrary({
       />
       <div className="mx-auto flex w-full max-w-[60.5rem] flex-col gap-10">
         {passwordOn ? <StoreAccessBanner /> : null}
+        {/* Speed stats sit at the top, above the live theme, as in Shopify (owner, 1 Dec 2026). */}
+        {performance ? <WebPerformanceStrip data={performance} /> : null}
         {live ? (
           <CurrentThemeCard
             theme={live}
@@ -315,7 +317,6 @@ export default function ThemesLibrary({
             {copy.learnMoreThemes}
           </a>
         </p>
-        {performance ? <WebPerformanceStrip data={performance} /> : null}
         {canManagePacks ? <ThemePacksCard themes={themes} onSaved={handlePacks} /> : null}
       </div>
       <AddThemeDialog

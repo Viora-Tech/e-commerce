@@ -110,6 +110,12 @@ export const themesContent = {
     ratings: { good: 'Good', 'needs-work': 'Needs work', poor: 'Poor' } as Record<string, string>,
     samples: (n: number) => (n === 1 ? '1 reading' : `${n} readings`),
     devices: 'Page loads by device',
+    /** Shopify's strip at the top of Themes: the period pill and short metric names. */
+    days: (n: number) => `${n} days`,
+    short: { LCP: 'LCP P75', INP: 'INP P75', CLS: 'Cumulative Layout Shift' } as Record<
+      string,
+      string
+    >,
     mobile: 'Mobile',
     desktop: 'Desktop',
     loads: (n: number) => (n === 1 ? '1 load' : `${n} loads`),

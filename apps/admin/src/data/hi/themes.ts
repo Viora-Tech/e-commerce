@@ -99,6 +99,8 @@ export default [
     ratings: { good: 'अच्छा', 'needs-work': 'सुधार चाहिए', poor: 'खराब' },
     samples: (n) => `${n} रीडिंग`,
     devices: 'डिवाइस के हिसाब से पेज लोड',
+    days: (n) => `${n} दिन`,
+    short: { LCP: 'LCP P75', INP: 'INP P75', CLS: 'लेआउट शिफ्ट (CLS)' },
     mobile: 'मोबाइल',
     desktop: 'डेस्कटॉप',
     loads: (n) => `${n} लोड`,
