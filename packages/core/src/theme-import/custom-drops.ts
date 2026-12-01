@@ -315,7 +315,7 @@ class MetafieldDrop extends Drop {
 }
 
 /** Who the extra fields belong to; null for owners we keep no extra fields on (variants, pages, the shop). */
-export type MetafieldOwnerRef = { type: LiquidMetafieldOwner; id: string } | null
+type MetafieldOwnerRef = { type: LiquidMetafieldOwner; id: string } | null
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 

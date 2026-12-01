@@ -5,10 +5,10 @@ import { and, asc, count, desc, eq, ilike, inArray, sql } from 'drizzle-orm'
 
 // Services are the only code that runs queries. They receive a store-scoped tx.
 
-export type CollectionKind = 'manual' | 'automatic'
-export type CollectionStatus = 'draft' | 'active'
+type CollectionKind = 'manual' | 'automatic'
+type CollectionStatus = 'draft' | 'active'
 
-export type CollectionListItem = {
+type CollectionListItem = {
   id: string
   handle: string
   title: string
@@ -56,7 +56,7 @@ export async function listCollections(tx: StoreTx): Promise<CollectionListItem[]
   return rows.map((r) => ({ ...r, productCount: counts.get(r.id) ?? 0 }))
 }
 
-export type CollectionStats = {
+type CollectionStats = {
   total: number
   automatic: number
   manual: number
@@ -122,7 +122,7 @@ export async function getCollection(tx: StoreTx, id: string) {
   }
 }
 
-export type CollectionProductRow = {
+type CollectionProductRow = {
   id: string
   title: string
   handle: string
@@ -134,7 +134,7 @@ export type CollectionProductRow = {
   featured: boolean
 }
 
-export type CollectionProductsInput = {
+type CollectionProductsInput = {
   collectionId?: string | undefined
   search?: string | undefined
   /** Frame tabs: all products, featured, on sale, out of stock. */

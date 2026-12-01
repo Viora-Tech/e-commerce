@@ -12,7 +12,7 @@ import { computeParcelGst, mergeOrderGst } from '../tax/parcel-gst'
 import type { ParcelMoney } from './fulfillment-orders'
 import type { RoutedParcel } from './routing'
 
-export type ParcelTax = {
+type ParcelTax = {
   /** The parcel holding the most value: what the order is billed from. */
   origin: OrderTaxOrigin
   /** The parcels' summed GST; null for an order without parcels (gift cards only). */

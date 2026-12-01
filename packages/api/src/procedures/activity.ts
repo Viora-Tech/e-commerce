@@ -99,7 +99,7 @@ export async function recordedPath(
 }
 
 /** What a handler may add to its row: the record's fields before and after the change. */
-export type ActivityNote = {
+type ActivityNote = {
   before?: Record<string, unknown> | null
   after?: Record<string, unknown> | null
   resourceId?: string | null
@@ -108,7 +108,7 @@ export type ActivityNote = {
 }
 
 /** `context.activity` in a store handler. */
-export type ActivityRecorder = {
+type ActivityRecorder = {
   note: (note: ActivityNote) => void
   /** Leave this call out of the log (a handler that turned out to change nothing). */
   skip: () => void

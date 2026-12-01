@@ -14,8 +14,8 @@ import type { ReportColumnKind } from '../analytics-reports'
 export const ANSWER_TABLE_LIMITS = { rows: 62, columns: 8, text: 200 } as const
 
 export type AnswerColumn = { id: string; kind: ReportColumnKind }
-export type AnswerCell = string | number | null
-export type AnswerRow = { key: string; values: Record<string, AnswerCell> }
+type AnswerCell = string | number | null
+type AnswerRow = { key: string; values: Record<string, AnswerCell> }
 /** A line or bar over time (`x` is a day or month column) or bars by category. */
 export type AnswerChart = { kind: 'line' | 'bar'; x: string; y: string }
 

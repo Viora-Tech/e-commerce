@@ -14,7 +14,7 @@ import { and, asc, count, desc, eq, gte, ilike, inArray, lt, or, sql } from 'dri
 type Page = { page: number; perPage: number }
 
 /** The Suppliers filter panel; arrays are "any of", each part combines with search. */
-export type SupplierListFilters = {
+type SupplierListFilters = {
   countries?: string[] | undefined
   currencies?: string[] | undefined
   hasGstin?: boolean | undefined
@@ -116,7 +116,7 @@ export async function getSupplier(tx: StoreTx, id: string) {
 }
 
 /** The Inbound shipments filter panel; arrays are "any of", each part combines with the others. */
-export type InboundShipmentListFilters = {
+type InboundShipmentListFilters = {
   statuses?: InboundShipmentStatus[] | undefined
   /** Expected in [from, to); ISO times. The expected day starts at midnight India time. */
   expectedFrom?: string | undefined

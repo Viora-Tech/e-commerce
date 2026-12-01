@@ -21,7 +21,7 @@ type Copy = ReactNode
 
 /** `metafieldKey` fills the body from the product's own field (`custom.<key>`) when it has one. */
 export type MainProductAccordion = { title: Copy; body: Copy; metafieldKey: string }
-export type MainProductBadge = { icon: string; label: Copy }
+type MainProductBadge = { icon: string; label: Copy }
 
 export type MainProductSettings = {
   /** Our extras (off on an imported theme, `./imported-defaults.ts`): the EMI line under the price. */

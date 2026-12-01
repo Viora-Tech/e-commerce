@@ -72,7 +72,7 @@ function templateHashtags(
     .slice(0, max)
 }
 
-export type MergedCaptions = {
+type MergedCaptions = {
   captions: Record<SocialNetwork, string>
   hashtags: string[]
   /** True when at least one network kept an AI caption. */

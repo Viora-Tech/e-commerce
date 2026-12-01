@@ -125,7 +125,7 @@ const element = (type: string, children: LexNode[], extra: Record<string, unknow
   ...extra,
 })
 
-export type HtmlConversion = { doc: RichText | null; images: { src: string; alt: string }[] }
+type HtmlConversion = { doc: RichText | null; images: { src: string; alt: string }[] }
 
 /** Convert. Returns a null document for empty or whitespace-only HTML. */
 export function htmlToRichText(html: string | null | undefined): HtmlConversion {

@@ -18,7 +18,7 @@ import {
   VISIBILITY_ORDER_VALUE_CAP,
 } from './cart'
 
-export type SnapmintVisibilityRequest = {
+type SnapmintVisibilityRequest = {
   body: Record<string, unknown>
   /** The shopper's IP for `x-forwarded-for`, when we have one. */
   ip: string | null

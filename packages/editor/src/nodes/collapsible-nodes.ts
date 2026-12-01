@@ -12,15 +12,12 @@ import type {
 } from 'lexical'
 import { $applyNodeReplacement, $createParagraphNode, $isElementNode, ElementNode } from 'lexical'
 
-export type SerializedCollapsibleContainerNode = Spread<
+type SerializedCollapsibleContainerNode = Spread<
   { open: boolean; type: 'collapsible-container' },
   SerializedElementNode
 >
-export type SerializedCollapsibleTitleNode = Spread<
-  { type: 'collapsible-title' },
-  SerializedElementNode
->
-export type SerializedCollapsibleContentNode = Spread<
+type SerializedCollapsibleTitleNode = Spread<{ type: 'collapsible-title' }, SerializedElementNode>
+type SerializedCollapsibleContentNode = Spread<
   { type: 'collapsible-content' },
   SerializedElementNode
 >

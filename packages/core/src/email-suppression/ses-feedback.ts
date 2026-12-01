@@ -1,6 +1,6 @@
 /** SOURCE OF TRUTH: parseSesFeedback — WHAT: an SES bounce or complaint notification (configuration-set event publishing, `eventType`, or identity notifications, `notificationType`) as one plain shape: who bounced or complained, how, and which store the mail came from / WHY: the suppression service decides from this alone, whichever way SES delivered it */
 
-export type SesFeedbackRecipient = { email: string; detail: string | null }
+type SesFeedbackRecipient = { email: string; detail: string | null }
 
 export type SesFeedback = {
   kind: 'bounce' | 'complaint'

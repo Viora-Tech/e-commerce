@@ -7,7 +7,7 @@
 import type { CreateShipmentInput, ReturnPickupInput } from '@commerce/shipping'
 
 /** The account fields every payload carries. */
-export type DelhiveryBookingAccount = { clientName: string; pickupLocationName: string }
+type DelhiveryBookingAccount = { clientName: string; pickupLocationName: string }
 
 export type WaybillResponse = string | { waybill?: string; response?: string }
 

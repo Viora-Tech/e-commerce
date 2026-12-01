@@ -14,7 +14,7 @@ import { errorMessage, findMapping, type ImportContext, saveMapping } from './ru
 import type { NFile } from './types'
 
 /** What a Shopify file becomes: our media id, or why it stays behind. */
-export type HostedFile =
+type HostedFile =
   | { ok: true; mediaId: string }
   | { ok: false; reason: LeftBehindReason; detail?: string | undefined; message: string }
 

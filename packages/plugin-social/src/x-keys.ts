@@ -8,7 +8,7 @@ export const SocialXKeysSchema = z.object({
   clientId: z.string().trim().min(10).max(200),
   clientSecret: z.string().trim().min(10).max(500),
 })
-export type SocialXKeysInput = z.infer<typeof SocialXKeysSchema>
+type SocialXKeysInput = z.infer<typeof SocialXKeysSchema>
 
 /** The OAuth 2.0 callback the merchant enters in their X app (the connect route comes with the X connector). */
 export const socialXCallbackUrl = (adminUrl: string) =>

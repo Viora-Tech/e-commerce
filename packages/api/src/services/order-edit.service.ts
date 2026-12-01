@@ -45,7 +45,7 @@ function asRpcError(err: unknown): never {
   throw err
 }
 
-export type PaymentsDeps = { registry: PaymentRegistry; secret: string }
+type PaymentsDeps = { registry: PaymentRegistry; secret: string }
 
 /** What "Refund" can offer on this order: how much, and whether to the original payment. */
 export async function orderRefundOptions(

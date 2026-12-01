@@ -18,9 +18,9 @@ import { getStore } from './store.service'
  * rest (OAuth, buckets, senders) connect on their own page after installing.
  */
 
-export type ConnectKind = 'shipping' | 'payments'
+type ConnectKind = 'shipping' | 'payments'
 
-export type ConnectForm = {
+type ConnectForm = {
   providerId: string
   kind: ConnectKind
   label: string

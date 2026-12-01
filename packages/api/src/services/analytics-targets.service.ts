@@ -15,14 +15,14 @@ import { DAY_MS, istDayStart, istIsoDate } from './analytics-buckets'
 import { homeAnalytics } from './home-analytics.service'
 
 /** What the dashboard's figures need beyond the transaction: the store and its visitor counts. */
-export type TargetReadOptions = {
+type TargetReadOptions = {
   storeId: string
   visitors?: VisitorSource | undefined
   /** Today as an IST day; tests pin it. */
   today?: string | undefined
 }
 
-export type TargetInput = {
+type TargetInput = {
   name: string
   metric: TargetMetric
   targetValue: number

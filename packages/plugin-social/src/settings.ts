@@ -78,7 +78,6 @@ export const SocialSettingsInputSchema = z.object({
   tone: z.enum(['friendly', 'playful', 'premium', 'informative']),
   bestTime: z.boolean(),
 })
-export type SocialSettingsInput = z.infer<typeof SocialSettingsInputSchema>
 
 export async function loadSocialState(
   tx: StoreTx,

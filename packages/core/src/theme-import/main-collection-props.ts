@@ -18,7 +18,7 @@ const num = (v: unknown): number | null => {
 }
 
 /** A section's theme blocks as the import stores them. */
-export type BlocksOf = (section: ShopifyJsonTemplate['sections'][string]) => LiquidBlockItem[]
+type BlocksOf = (section: ShopifyJsonTemplate['sections'][string]) => LiquidBlockItem[]
 
 /** The first of `ids` any section sets, in the template's order. */
 function first(sections: ThemeCardSection[], ids: string[]): unknown {

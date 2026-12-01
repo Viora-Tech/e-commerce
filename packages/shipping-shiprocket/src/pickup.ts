@@ -14,7 +14,7 @@ import {
 
 const GENERATE_PICKUP = '/courier/generate/pickup'
 
-export type GeneratePickupResponse = {
+type GeneratePickupResponse = {
   pickup_status?: number | string
   message?: string
   response?: { pickup_scheduled_date?: string; pickup_token_number?: string; data?: string }

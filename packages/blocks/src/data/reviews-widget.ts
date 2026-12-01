@@ -73,5 +73,3 @@ export const reviewsWidgetContent = {
     },
   },
 }
-
-export type ReviewsWidgetCopy = typeof reviewsWidgetContent

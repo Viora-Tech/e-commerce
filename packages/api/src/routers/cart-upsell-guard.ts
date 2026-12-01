@@ -3,7 +3,7 @@ import { CartDrawerIncomplete, CartDrawerNotSetUp, cartUpsellInstalled } from '@
 import type { StoreTx } from '@commerce/db'
 import { ORPCError } from '@orpc/server'
 
-export type CartUpsellCtx = { tx: StoreTx; scope: { storeId: string } }
+type CartUpsellCtx = { tx: StoreTx; scope: { storeId: string } }
 
 export const cartUpsellCtx = (context: CartUpsellCtx) => ({
   storeId: context.scope.storeId,

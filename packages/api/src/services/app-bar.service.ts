@@ -5,7 +5,7 @@ import type { StoreTx } from '@commerce/db'
 import type { AppBarSummary } from '@commerce/plugins'
 
 /** One installed app's app bar extras, as `store.shell` returns them. */
-export type AppBarExtras = {
+type AppBarExtras = {
   statusPill: {
     label: string
     tone: 'neutral' | 'success' | 'attention' | 'danger'

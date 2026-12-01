@@ -20,7 +20,7 @@ import {
 import { eq } from 'drizzle-orm'
 
 /** What the app's settings page shows: the saved settings and whether shoppers see an offer yet. */
-export type EmiSettingsView = {
+type EmiSettingsView = {
   settings: EmiWidgetSettings
   readiness: EmiReadiness
   /** True when Razorpay's own widget will show (Razorpay chosen and a key id saved). */

@@ -6,7 +6,7 @@
  */
 
 export type Operand = number | { name: string } | { str: Uint8Array } | Operand[] | null
-export type Token =
+type Token =
   | { t: 'operand'; v: Operand }
   | { t: 'op'; v: string }
   | { t: 'open' }

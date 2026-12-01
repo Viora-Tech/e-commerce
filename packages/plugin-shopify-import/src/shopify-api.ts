@@ -374,7 +374,7 @@ type GSellingPlanGroup = {
 const PREORDER_PLAN = /pre[-s]?order/i
 
 /** A pre-order selling plan group: what becomes one pre-order campaign here (#142). */
-export type PreorderPlanGroup = {
+type PreorderPlanGroup = {
   /** Shopify gid of the selling plan group. */
   id: string
   name: string

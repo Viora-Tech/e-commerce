@@ -1,6 +1,6 @@
 /** SOURCE OF TRUTH: which customer a proven phone number signs in as — WHAT: phone sign-in (a code or Truecaller) only lands on a customer whose phone was itself proven, or who has no email / WHY: checkout, the profile form and staff edits store a phone nobody proved, so matching on those would let anyone who typed a victim's email with their own number at checkout sign in as the victim */
 
-export type PhoneSignInCandidate = {
+type PhoneSignInCandidate = {
   id: string
   email: string | null
   phoneVerifiedAt: Date | null

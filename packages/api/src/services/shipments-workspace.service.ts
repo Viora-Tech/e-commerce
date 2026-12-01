@@ -79,7 +79,7 @@ async function loadOrderShippingContexts(
   return rows
 }
 
-export type ShipmentListFilter = {
+type ShipmentListFilter = {
   page: number
   perPage: number
   search?: string | undefined
@@ -97,7 +97,7 @@ export type ShipmentListFilter = {
 
 /** A shipment's delivery-problem (NDR) states, as stored. */
 export const SHIPMENT_NDR_STATUSES = ['none', 'pending', 'action_taken', 'resolved'] as const
-export type ShipmentNdrFilter = (typeof SHIPMENT_NDR_STATUSES)[number]
+type ShipmentNdrFilter = (typeof SHIPMENT_NDR_STATUSES)[number]
 
 /** The Shipments workspace's list: every shipment with its order number, filterable and searchable. */
 export async function listShipments(

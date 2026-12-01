@@ -27,7 +27,7 @@ import { gstinState } from '../tax/gstin'
 import { stateCode } from '../tax/states'
 import { type RoutedParcel, type RoutingLocation, routeOrder } from './routing'
 
-export type RouteLineInput = {
+type RouteLineInput = {
   key: string
   variantId: string
   quantity: number

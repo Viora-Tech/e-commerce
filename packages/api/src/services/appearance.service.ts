@@ -3,7 +3,7 @@ import type { StoreTx } from '@commerce/db'
 import { store, storeMember } from '@commerce/db'
 import { and, eq } from 'drizzle-orm'
 
-export type AccentChoice = {
+type AccentChoice = {
   /** The member's own pick, null when they follow the store default. */
   mine: string | null
   /** The owner's pick for everyone who has not chosen, null for Ocean Green. */

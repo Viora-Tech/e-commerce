@@ -12,9 +12,9 @@ import { desc, eq } from 'drizzle-orm'
 import { describeShipment, type ShipmentDetails } from './shipping.service'
 
 /** An order on the other end of a shared box. */
-export type BoxOrder = { orderId: string; number: number }
+type BoxOrder = { orderId: string; number: number }
 
-export type OrderShipmentDetails = ShipmentDetails & {
+type OrderShipmentDetails = ShipmentDetails & {
   /** Set when this order rides in another order's box: that order. Its actions live there. */
   sameBoxAs: BoxOrder | null
   /** The other orders packed in this order's box. */

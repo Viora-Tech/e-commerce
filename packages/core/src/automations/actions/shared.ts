@@ -196,7 +196,7 @@ export async function stampCause(tx: StoreTx, ctx: ActionContext): Promise<void>
     )
 }
 
-export type ClaimedMessage = { id: string; alreadySent: boolean }
+type ClaimedMessage = { id: string; alreadySent: boolean }
 
 /** The message row's node key: the node, and inside a For each its pass (`notify#2`). */
 const messageNodeKey = (ctx: Pick<ActionContext, 'nodeId' | 'iteration'>) =>

@@ -35,15 +35,15 @@ import { getStore, updateStoreNotifications } from './store.service'
 /** The apps that carry messages, by the kind of channel they give a store. */
 const CHANNEL_APPS = { email: 'ses', whatsapp: 'whatsapp' } as const
 
-export type ChannelKind = keyof typeof CHANNEL_APPS
+type ChannelKind = keyof typeof CHANNEL_APPS
 
 /**
  * `connected`: the app is installed and its account saved and switched on.
  * `installed`: installed but not connected yet. `missing`: not installed.
  */
-export type ChannelState = 'connected' | 'installed' | 'missing'
+type ChannelState = 'connected' | 'installed' | 'missing'
 
-export type ChannelStatus = {
+type ChannelStatus = {
   kind: ChannelKind
   appId: string
   state: ChannelState

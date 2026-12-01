@@ -42,7 +42,7 @@ export async function createPage(
   return p ?? null
 }
 
-export type PageUpdate = {
+type PageUpdate = {
   title?: string | undefined
   handle?: string | undefined
   body?: unknown

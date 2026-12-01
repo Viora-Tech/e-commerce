@@ -17,7 +17,7 @@ export async function getAction(
   return row ? oneView(ctx.tx, row, now) : null
 }
 
-export type ActivityPage = { items: ActionView[]; hasMore: boolean }
+type ActivityPage = { items: ActionView[]; hasMore: boolean }
 
 /** Settings → AI → Activity: the store's AI actions, newest first, including ones still waiting for approval. */
 export async function listActivity(

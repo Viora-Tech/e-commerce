@@ -55,7 +55,7 @@ export type EditField = {
   value: string | number | null
 }
 
-export type Proposal<Resolved> = {
+type Proposal<Resolved> = {
   /** One plain line, e.g. "Create discount DIWALI10: 10% off collection Mice". */
   summary: string
   preview: ActionPreview
@@ -63,7 +63,7 @@ export type Proposal<Resolved> = {
   resolved: Resolved
 }
 
-export type Executed = {
+type Executed = {
   /** Shown on the card and in Activity once it ran, e.g. "Discount DIWALI10 created". */
   message: string
   /** Admin link to what changed, e.g. `/discounts/<id>`. */

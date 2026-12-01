@@ -48,14 +48,14 @@ export class SnapmintApiError extends Error {
   }
 }
 
-export type SnapmintKeys = {
+type SnapmintKeys = {
   merchantId: string
   merchantKey: string
   merchantToken: string
   mode: 'test' | 'live'
 }
 
-export type SnapmintCall = {
+type SnapmintCall = {
   host: 'pay' | 'api' | 'ext'
   method: 'GET' | 'POST'
   path: string

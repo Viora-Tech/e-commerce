@@ -8,7 +8,7 @@ import { setMarketingConsent } from '../privacy/marketing-consent'
 
 type Change = { field?: string; value?: Record<string, unknown> }
 
-export type WhatsappReport = {
+type WhatsappReport = {
   /** The WhatsApp message id (`wamid…`), our `provider_ref`. */
   id: string
   status: 'delivered' | 'read' | 'failed'

@@ -57,7 +57,7 @@ const RUN_QUERY_MUTATION = `mutation RunBulkQuery($query: String!) {
   }
 }`
 
-export type BulkPollOptions = {
+type BulkPollOptions = {
   /** Overridable in tests; production defaults to something well within Shopify's own guidance. */
   intervalMs?: number
   maxPolls?: number
@@ -159,7 +159,7 @@ type ChildMapping = { field: string; asPage: boolean }
 type RawNode = { id: string; __parentId?: string } & Record<string, unknown>
 type WithChildren = RawNode & { __children: Map<string, WithChildren[]> }
 
-export type ChildMappingOf = (gidType: string) => ChildMapping | null
+type ChildMappingOf = (gidType: string) => ChildMapping | null
 
 /**
  * Reassemble a bulk-operation JSONL stream into the same nested shape a paged

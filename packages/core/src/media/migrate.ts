@@ -10,7 +10,6 @@ import {
 } from './settings'
 
 const MigrateStorageJobSchema = z.object({ targetProviderId: z.string().min(1) })
-export type MigrateStorageJobData = z.infer<typeof MigrateStorageJobSchema>
 
 /** Rows in a batch small enough that one slow object store call cannot stall the job for long. */
 const BATCH_SIZE = 25

@@ -6,7 +6,7 @@
  * enough to show every tool end to end.
  */
 
-export type MockStep = { tool: string; input: Record<string, unknown> }
+type MockStep = { tool: string; input: Record<string, unknown> }
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
 

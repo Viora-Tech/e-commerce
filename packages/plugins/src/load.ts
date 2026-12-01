@@ -24,7 +24,7 @@ export type Registries = {
 }
 
 /** Which plugin contributed a provider id, per kind. Lets settings pages link back to the app. */
-export type ProviderOwners = Record<ProviderKind, Record<string, string>>
+type ProviderOwners = Record<ProviderKind, Record<string, string>>
 
 export type LoadedPlugins = Registries & {
   plugins: PluginManifest[]

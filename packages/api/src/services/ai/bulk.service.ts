@@ -19,7 +19,7 @@ import { withStore } from '@commerce/db'
 import { ORPCError } from '@orpc/server'
 import { type AiCallContext, checkAiAvailable, refusal } from './guard'
 
-export type BulkStartInput = AiJobOptions & { productIds: string[] }
+type BulkStartInput = AiJobOptions & { productIds: string[] }
 
 export async function startBulkWrite(
   context: AiCallContext & { aiBulk?: AiBulkQueue | undefined },

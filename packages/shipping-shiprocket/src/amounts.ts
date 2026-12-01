@@ -23,7 +23,7 @@ import type { CreateShipmentInput } from '@commerce/shipping'
 
 const rupees = (paise: number) => Math.round(paise) / 100
 
-export type ShiprocketOrderAmounts = {
+type ShiprocketOrderAmounts = {
   sub_total: number
   shipping_charges: number
   transaction_charges: number

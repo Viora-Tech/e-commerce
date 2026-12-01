@@ -32,7 +32,7 @@ export type ParcelGstInput = {
 }
 
 /** One parcel's share of the order's money, and the GST inside its total. */
-export type ParcelGst = {
+type ParcelGst = {
   key: string
   subtotalPaise: number
   discountPaise: number

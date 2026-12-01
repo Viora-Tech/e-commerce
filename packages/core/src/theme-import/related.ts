@@ -34,7 +34,7 @@ export function pickedRecommendationIds(
 /** Shopify allows 1 to 10 recommendations per request. */
 export const MAX_RECOMMENDATIONS = 10
 
-export type RelatedCandidate = {
+type RelatedCandidate = {
   id: string
   type: string
   /** The brand; optional so callers that never had one still rank. */

@@ -8,7 +8,7 @@ import {
 import { customer, type StoreTx } from '@commerce/db'
 import { eq } from 'drizzle-orm'
 
-export type EmailSuppressionView = {
+type EmailSuppressionView = {
   email: string
   reason: EmailSuppressionRow['reason']
   detail: string | null

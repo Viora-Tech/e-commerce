@@ -115,5 +115,3 @@ export async function previewCosts(
     },
   }
 }
-
-export type CostPreview = Awaited<ReturnType<typeof previewCosts>>

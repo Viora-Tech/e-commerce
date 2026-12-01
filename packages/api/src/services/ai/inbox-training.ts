@@ -27,7 +27,7 @@ import { type AiCallContext, finishAiCall, startAiCall } from './guard'
 const VARIANT_B =
   'Write a second version of the reply in the same language as the shopper: keep the same facts, but change the wording, the length and the order, so the store can compare two styles.'
 
-export type PracticeScenario = {
+type PracticeScenario = {
   category: InboxTrainingCategory
   index: number
   question: string

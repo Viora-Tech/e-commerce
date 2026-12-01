@@ -73,7 +73,7 @@ export async function orderFacts(tx: StoreTx, span: ReportSpan): Promise<OrderFa
   return rows.map((r) => ({ ...r, cancelled: r.status === 'cancelled' }))
 }
 
-export type RefundFact = { orderId: string; at: Date; amountPaise: number; reason: string | null }
+type RefundFact = { orderId: string; at: Date; amountPaise: number; reason: string | null }
 
 /** Refunds that actually returned money (gateway processed or settled by hand) in the span. */
 export async function refundFacts(tx: StoreTx, span: ReportSpan): Promise<RefundFact[]> {

@@ -8,7 +8,7 @@ import { type Frame, framed, type Image, imageField, noImage } from '../framed'
 import { inlineText, inlineTextarea } from '../inline-fields'
 import type { ZeroDriftLoaders } from './loaders'
 
-export type ReviewBlock = {
+type ReviewBlock = {
   name: string
   body: string
   rating: number

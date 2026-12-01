@@ -86,7 +86,7 @@ export async function copyImage(
  */
 export const THEME_MEDIA_LIMITS = { images: 300, videos: 20, totalMs: 3 * 60_000 } as const
 
-export type MediaBudget = { deadline: number; images: number; videos: number }
+type MediaBudget = { deadline: number; images: number; videos: number }
 
 export const newMediaBudget = (now = Date.now()): MediaBudget => ({
   deadline: now + THEME_MEDIA_LIMITS.totalMs,
@@ -115,9 +115,9 @@ export async function inBatches<T>(items: T[], limit: number, work: (item: T) =>
   }
 }
 
-export type HostedImage = { url: string; width: number | null; height: number | null }
+type HostedImage = { url: string; width: number | null; height: number | null }
 /** A copied video: the main mp4, its poster picture and a smaller mp4 for phones, when there are. */
-export type HostedVideo = { url: string; poster: HostedImage | null; mobileUrl: string | null }
+type HostedVideo = { url: string; poster: HostedImage | null; mobileUrl: string | null }
 
 /** What the import copied from the old store: images by Files name, videos by Files name. */
 export type Hosted = { images: Map<string, HostedImage>; videos: Map<string, HostedVideo> }
@@ -135,7 +135,7 @@ export function collectShopVideos(value: unknown, into: Set<string>): void {
 }
 
 /** One `<video>` on the live page: its mp4s and poster, all on the store's CDN. */
-export type LiveVideo = { src: string; mobileSrc: string | null; poster: string | null }
+type LiveVideo = { src: string; mobileSrc: string | null; poster: string | null }
 
 /** Longest `<video>` element read from the live page; a real one is a few hundred characters. */
 const VIDEO_ELEMENT_MAX = 4_000

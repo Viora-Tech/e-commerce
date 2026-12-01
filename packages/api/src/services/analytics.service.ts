@@ -457,7 +457,7 @@ export async function analyticsLive(
   }
 }
 
-export type SaleDay = { day: string; revenuePaise: number; orders: number }
+type SaleDay = { day: string; revenuePaise: number; orders: number }
 
 /**
  * The store's own biggest sales days in the last year, for the date picker's "Big sale days":

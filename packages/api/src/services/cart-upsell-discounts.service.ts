@@ -20,7 +20,7 @@ import { assertCodeFree, deleteDiscount, toRow } from './discount.service'
 
 const MANAGER = CART_UPSELL_DISCOUNT_MANAGER
 
-export type AppDiscountRow = {
+type AppDiscountRow = {
   id: string
   title: string
   code: string | null

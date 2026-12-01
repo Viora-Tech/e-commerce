@@ -57,7 +57,7 @@ export type RoutedParcel = {
   lines: { key: string; quantity: number }[]
 }
 
-export type RoutingResult =
+type RoutingResult =
   | { kind: 'routed'; parcels: RoutedParcel[] }
   | { kind: 'out_of_stock'; variantId: string }
   | { kind: 'no_location' }

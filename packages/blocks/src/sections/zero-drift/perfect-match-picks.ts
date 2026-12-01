@@ -2,7 +2,7 @@ import { perfectMatchContent as copy } from '../../data/zero-drift/perfect-match
 import type { CardProduct } from '../../types'
 
 /** Port of the product resolution in sections/perfect-match.liquid. */
-export type MatchPickInput = {
+type MatchPickInput = {
   /** Products the merchant picked by hand, in order. */
   curated: CardProduct[]
   /** Candidates of each category's collection, in category order. */

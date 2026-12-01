@@ -38,7 +38,7 @@ type Charges = {
   cod_charges?: number | string | null
 }
 
-export type OrderShowResponse = { data?: { awb_data?: { charges?: Charges | null } | null } }
+type OrderShowResponse = { data?: { awb_data?: { charges?: Charges | null } | null } }
 
 const paise = (v: unknown) => {
   const n = Number(v)

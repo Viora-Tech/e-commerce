@@ -42,7 +42,7 @@ export type AiUsageTotals = {
   credits: number
 }
 
-export type QuotaCheck = { ok: true } | { ok: false; reason: 'credits' | 'calls' | 'tokens' }
+type QuotaCheck = { ok: true } | { ok: false; reason: 'credits' | 'calls' | 'tokens' }
 
 /**
  * ₹ per million tokens for each tier, from the providers' list prices at ₹85 a dollar

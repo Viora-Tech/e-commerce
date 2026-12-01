@@ -1,6 +1,6 @@
 /** SOURCE OF TRUTH: custom analytics query tokenizer — WHAT: words, quoted text, operators and the shared cursor / WHY: the parser, the condition parser and the suggestions read the same tokens */
 
-export type TokenKind = 'word' | 'string' | 'punct' | 'op'
+type TokenKind = 'word' | 'string' | 'punct' | 'op'
 
 /**
  * One piece of a query with its 1-based line. `upper` is the word in capitals for keyword

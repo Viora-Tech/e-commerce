@@ -194,7 +194,7 @@ export type AuthorizeRequest = {
   requested: ApiScopes
 }
 
-export type AuthorizeCheck =
+type AuthorizeCheck =
   /** Show the consent page. */
   | { ok: true; request: AuthorizeRequest }
   /** Never redirect: the client or its redirect address is not trusted. */

@@ -30,7 +30,7 @@ export function normalizeStorePath(path: string): string {
   return nested?.[1] ?? bare
 }
 
-export type LinkTarget =
+type LinkTarget =
   | { kind: 'internal'; path: string }
   | { kind: 'old_store'; url: string }
   | { kind: 'other' }

@@ -16,10 +16,10 @@ export function courierOverview(
 }
 
 /** A pickup booked with the courier from today on: the next one per place. */
-export type NextPickup = { date: string; timeFrom: string; parcels: number }
+type NextPickup = { date: string; timeFrom: string; parcels: number }
 
 /** A place the courier collects this store's parcels from, as the Pickup locations card lists it. */
-export type CourierPickupPlace = {
+type CourierPickupPlace = {
   /** The location's id; null for the courier account's own (the Connect page's pickup location). */
   locationId: string | null
   /** The name registered on the courier's dashboard; what a booking sends. */

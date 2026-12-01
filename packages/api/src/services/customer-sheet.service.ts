@@ -4,7 +4,7 @@ import { customer, customerAddress } from '@commerce/db'
 import { and, eq, inArray } from 'drizzle-orm'
 
 /** The customer's default address-book entry, whole, so a city or PIN edit can resave it. */
-export type CustomerSheetAddress = {
+type CustomerSheetAddress = {
   id: string
   name: string
   line1: string

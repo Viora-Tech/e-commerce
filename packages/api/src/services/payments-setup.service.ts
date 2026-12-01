@@ -66,7 +66,7 @@ export type PaymentsEnv = {
 const WEBHOOK_GRACE_MS = 15 * 60_000
 const WEBHOOK_LOOKBACK_MS = 14 * 24 * 60 * 60_000
 
-export type PaymentProblem =
+type PaymentProblem =
   /** Payments are captured but the gateway's updates (webhook) never reach us. */
   | { code: 'webhook_silent'; fix: 'reregister' | 'dashboard' }
   /** The "Connect Razorpay" access could not be renewed; the merchant reconnects. */
@@ -76,7 +76,7 @@ export type PaymentProblem =
   /** Every online method is off, so the gateway is connected but unused. */
   | { code: 'no_online_methods' }
 
-export type GatewayStatus = {
+type GatewayStatus = {
   id: string
   label: string
   mode: 'test' | 'live' | null
@@ -86,7 +86,7 @@ export type GatewayStatus = {
   problems: PaymentProblem[]
 }
 
-export type GatewayApp = {
+type GatewayApp = {
   /** Plugin id, which is also the gateway's provider id. */
   id: string
   name: string

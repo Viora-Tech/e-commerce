@@ -44,7 +44,7 @@ export type CornerRadius = 'none' | 'sm' | 'md' | 'lg'
 export type Shadow = 'none' | 'sm' | 'md'
 export type EntranceAnimation = 'none' | 'fade' | 'slide-up' | 'zoom'
 
-export type ResponsivePadding = { mobile: number; tablet: number; desktop: number }
+type ResponsivePadding = { mobile: number; tablet: number; desktop: number }
 
 export type SectionSettingsValue = {
   layout: { contentWidth: ContentWidth; alignment: Alignment; gap: number }

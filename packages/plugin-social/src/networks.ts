@@ -2,7 +2,7 @@
 import type { GraphClient } from './graph'
 import { MetaGraphError } from './meta-error'
 
-export type PublishInput = {
+type PublishInput = {
   /** Instagram user id or Facebook Page id. */
   externalId: string
   token: string
@@ -24,7 +24,7 @@ export class ContainerGoneError extends Error {
   }
 }
 
-export type InstagramDeps = {
+type InstagramDeps = {
   graph: GraphClient
   /** Saves a new container id at once, so a retry reuses it. */
   onContainer: (containerId: string) => Promise<void>

@@ -14,7 +14,7 @@ export const SOCIAL_PERMISSIONS = [
 ] as const
 
 /** A Page or Instagram account found behind the token, with the token it publishes with. */
-export type DiscoveredAccount = {
+type DiscoveredAccount = {
   network: 'facebook' | 'instagram'
   externalId: string
   pageId: string

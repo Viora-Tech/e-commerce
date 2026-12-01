@@ -153,7 +153,7 @@ function describeConnectionError(label: string, error: unknown): string {
  * lookup for the origin PIN, against itself) to prove the token and account
  * actually work. Never books a shipment, never logs or returns the token.
  */
-export type PickupLocationOption = {
+type PickupLocationOption = {
   name: string
   city?: string | undefined
   pincode?: string | undefined

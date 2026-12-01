@@ -5,7 +5,7 @@ import type { StoreContext } from '../context'
 import { isOpenCheckoutDraft } from '../order/checkout-draft'
 import { invoiceUrl, thankYouUrl } from '../preorder/balance-link'
 
-export type DraftInvoiceLink = {
+type DraftInvoiceLink = {
   /** The pay link; undefined without a storefront origin. */
   actionUrl: string | undefined
   /** A shopper's checkout draft (the "Send payment link" button), not a staff draft. */

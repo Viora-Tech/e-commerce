@@ -12,10 +12,7 @@ import { $applyNodeReplacement, DecoratorNode } from 'lexical'
 import type { JSX } from 'react'
 import { useState } from 'react'
 
-export type SerializedYouTubeNode = Spread<
-  { type: 'youtube'; videoID: string },
-  SerializedLexicalNode
->
+type SerializedYouTubeNode = Spread<{ type: 'youtube'; videoID: string }, SerializedLexicalNode>
 
 const SAFE_ID = /^[a-zA-Z0-9_-]+$/
 

@@ -42,7 +42,7 @@ type ApiRecord = {
 
 type ApiAnswer = { status?: string; total?: number; records?: ApiRecord[]; error?: string }
 
-export type PinDirectoryDeps = {
+type PinDirectoryDeps = {
   /** data.gov.in API key; absent skips the live lookup. */
   apiKey?: string | undefined
   fetchImpl?: typeof fetch | undefined

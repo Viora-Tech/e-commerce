@@ -172,7 +172,7 @@ export async function disconnectSearchConsole(
   return searchConsoleView(defaultSearchConsoleSettings, env.app !== null)
 }
 
-export type SearchConsoleProperties = {
+type SearchConsoleProperties = {
   properties: (SearchConsoleSite & { usable: boolean })[]
   /** The property matching the store's live domain, to pre-select. */
   suggested: string | null
@@ -259,7 +259,7 @@ export async function refreshSearchConsole(
 }
 
 /** One sitemap as the Sitemaps page lists it. */
-export type SearchConsoleSitemap = {
+type SearchConsoleSitemap = {
   url: string
   lastSubmitted: string | null
   lastDownloaded: string | null

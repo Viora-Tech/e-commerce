@@ -13,7 +13,7 @@ import { normalisePhone } from './audience'
 /** Why a marketing step was skipped when the address is not the consenting customer's own. */
 export const RECIPIENT_MISMATCH = 'recipient_mismatch'
 
-export type RecipientCustomer = {
+type RecipientCustomer = {
   email: string | null
   /** Decrypted `customer.phone`. */
   phone: string | null

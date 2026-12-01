@@ -2,7 +2,7 @@ import type { NavigationItem, StoreTx } from '@commerce/db'
 import { navigationMenu } from '@commerce/db'
 import { asc, eq, sql } from 'drizzle-orm'
 
-export type NavigationMenuListRow = {
+type NavigationMenuListRow = {
   id: string
   title: string
   handle: string

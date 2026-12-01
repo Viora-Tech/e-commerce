@@ -126,7 +126,7 @@ export type CustomQueryResult =
     }
   | { ok: false; error: QueryError }
 
-export type CustomQueryOptions = {
+type CustomQueryOptions = {
   now?: Date
   /** Full names for staff who read customers (default), first names for the AI, else none. */
   customerNames?: CustomerNames

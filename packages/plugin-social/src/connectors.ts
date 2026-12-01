@@ -2,7 +2,7 @@
 import type { SocialMessageCode } from './copy'
 import type { SocialMedia, SocialNetwork } from './schema'
 
-export type SocialConnector = {
+type SocialConnector = {
   network: SocialNetwork
   label: string
   /** False until the network's publishing is built: its targets end "not connected yet". */

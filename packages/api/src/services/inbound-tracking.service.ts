@@ -5,7 +5,7 @@ import { inboundShipment, type StoreTx, store } from '@commerce/db'
 import type { ShippingRegistry } from '@commerce/shipping'
 import { eq } from 'drizzle-orm'
 
-export type InboundTrackingResult =
+type InboundTrackingResult =
   /** The carrier gave a date (or none yet); `expectedAt` is what the shipment now has. */
   | { ok: true; expectedAt: string | null; delivered: boolean }
   /** Nothing to read: no number, a carrier we cannot track, or its app is not connected. */

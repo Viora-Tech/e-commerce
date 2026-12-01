@@ -74,7 +74,7 @@ export type IndiaPostConfig = {
   tariffOverride?: TariffCard | undefined
 }
 
-export type IndiaPostDeps = {
+type IndiaPostDeps = {
   fetchImpl?: typeof fetch | undefined
   loadDirectory?: (() => Promise<PincodeDirectory | null>) | undefined
   now?: (() => number) | undefined

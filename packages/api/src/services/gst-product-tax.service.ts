@@ -6,9 +6,9 @@ import { and, asc, count, eq, ilike, inArray, isNull, ne, type SQL, sql } from '
 export const GST_RATES = [0, 3, 5, 12, 18, 28, 40] as const
 
 export const PRODUCT_TAX_FILTERS = ['all', 'missing_hsn', 'missing_rate', 'gst_off'] as const
-export type ProductTaxFilter = (typeof PRODUCT_TAX_FILTERS)[number]
+type ProductTaxFilter = (typeof PRODUCT_TAX_FILTERS)[number]
 
-export type ProductTaxMatch = { filter: ProductTaxFilter; search?: string | undefined }
+type ProductTaxMatch = { filter: ProductTaxFilter; search?: string | undefined }
 
 /** Most products one change touches ("all matching" on a large catalogue). */
 const MAX_MATCH = 5000
@@ -54,7 +54,7 @@ function grouped(tx: StoreTx, match: ProductTaxMatch) {
     .having(having[match.filter])
 }
 
-export type ProductTaxRow = {
+type ProductTaxRow = {
   id: string
   title: string
   /** The product's first photo, for the row's thumbnail. */
@@ -122,7 +122,7 @@ export async function listProductTax(
   return { items, total: total?.n ?? 0, storeRatePercent: s?.rate ?? 18 }
 }
 
-export type ProductTaxChange = {
+type ProductTaxChange = {
   hsCode?: string | null | undefined
   gstRatePercent?: number | null | undefined
   taxable?: boolean | undefined

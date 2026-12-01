@@ -22,7 +22,7 @@ import {
 import { ORPCError } from '@orpc/server'
 
 /** The app page: the saved settings plus live numbers from Meilisearch when it answers. */
-export type MeilisearchPageView = MeilisearchSettingsView & {
+type MeilisearchPageView = MeilisearchSettingsView & {
   /** Products in the live index, or null when Meilisearch did not answer (or is not set up). */
   documents: number | null
   /** Meilisearch is still applying writes. */

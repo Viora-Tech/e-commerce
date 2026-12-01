@@ -13,7 +13,7 @@ import type { ProductFieldText } from './types'
 
 type Fields = Record<string, ProductFieldText> | undefined
 
-export type SpecCell = { label: string; value: string; icon: string; group: string | null }
+type SpecCell = { label: string; value: string; icon: string; group: string | null }
 export type SpecRow = { label: string; value: string; sub: string }
 
 const lines = (text: string) =>

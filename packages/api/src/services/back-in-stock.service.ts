@@ -1,7 +1,7 @@
 import { product, type StoreTx, variant } from '@commerce/db'
 import { eq, inArray } from 'drizzle-orm'
 
-export type VariantInfo = { label: string; productTitle: string; variantTitle: string | null }
+type VariantInfo = { label: string; productTitle: string; variantTitle: string | null }
 
 /**
  * Reads the Back in stock router needs beyond the plugin's own services: each variant's

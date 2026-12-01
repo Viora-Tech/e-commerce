@@ -1,7 +1,7 @@
 import {
   DEFAULT_GST_RATE_PERCENT,
-  LOW_STOCK_THRESHOLD,
   goesLive,
+  LOW_STOCK_THRESHOLD,
   listedPriceRange,
   noteProductEvent,
   noteProductsChanged,
@@ -35,7 +35,7 @@ import { and, asc, count, desc, eq, gte, ilike, inArray, isNull, lt, or, sql } f
 
 export type ProductStatus = 'draft' | 'active' | 'archived'
 
-export type ProductListItem = {
+type ProductListItem = {
   id: string
   handle: string
   title: string
@@ -52,9 +52,9 @@ export type ProductListItem = {
   available: number
 }
 
-export type ProductStockFilter = StockFilter
+type ProductStockFilter = StockFilter
 
-export type ProductListInput = {
+type ProductListInput = {
   page: number
   perPage: number
   search?: string | undefined
@@ -320,7 +320,7 @@ function optionFacets(rows: { name: string; value: string }[]) {
   return [...byName.values()].slice(0, OPTION_FACETS_MAX)
 }
 
-export type ProductPatch = {
+type ProductPatch = {
   title?: string | undefined
   handle?: string | undefined
   vendor?: string | null | undefined
@@ -349,7 +349,7 @@ export async function updateProduct(tx: StoreTx, storeId: string, id: string, pa
   return row ?? null
 }
 
-export type VariantPatch = {
+type VariantPatch = {
   pricePaise?: number | undefined
   mrpPaise?: number | null | undefined
   sku?: string | null | undefined

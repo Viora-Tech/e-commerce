@@ -30,7 +30,7 @@ function jwtExpiry(token: string): number | null {
   }
 }
 
-export type GatewayOptions = {
+type GatewayOptions = {
   baseUrl: string
   clientId: string
   clientSecret: string

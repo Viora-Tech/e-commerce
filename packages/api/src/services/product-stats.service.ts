@@ -5,7 +5,7 @@ import { and, count, desc, eq, isNull, sql } from 'drizzle-orm'
 
 // Stock tiles and the stock movement history for the products screens.
 
-export type ProductStats = {
+type ProductStats = {
   total: number
   active: number
   draft: number
@@ -65,7 +65,7 @@ export async function productStats(tx: StoreTx): Promise<ProductStats> {
   }
 }
 
-export type AdjustmentRow = {
+type AdjustmentRow = {
   id: string
   variantTitle: string
   delta: number

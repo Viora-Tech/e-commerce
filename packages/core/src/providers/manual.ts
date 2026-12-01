@@ -7,7 +7,7 @@ import type {
   WebhookVerification,
 } from '@commerce/payments'
 
-export type ManualConfig = {
+type ManualConfig = {
   upiId?: string | undefined
   payeeName?: string | undefined
   bankName?: string | undefined

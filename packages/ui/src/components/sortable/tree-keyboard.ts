@@ -9,7 +9,7 @@ import {
 } from './tree'
 
 /** One keyboard step while a row is picked up. */
-export type KeyMove = 'up' | 'down' | 'in' | 'out'
+type KeyMove = 'up' | 'down' | 'in' | 'out'
 
 export const KEY_MOVES: Record<string, KeyMove> = {
   ArrowUp: 'up',

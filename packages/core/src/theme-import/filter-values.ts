@@ -31,7 +31,7 @@ export type LiquidRuntime = {
   onCustomer?: (() => void) | undefined
 }
 
-export type Named = Record<string, unknown>
+type Named = Record<string, unknown>
 
 /** Liquid passes `key: value` filter arguments as `[key, value]` pairs. */
 export function splitArgs(args: unknown[]): { positional: unknown[]; named: Named } {

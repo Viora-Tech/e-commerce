@@ -25,9 +25,9 @@ type TrafficAnswer = {
   shopifyqlQuery: { tableData: { rows: unknown } | null; parseErrors: string[] }
 }
 
-export type TrafficDay = { day: string; sessions: number; visitors: number }
+type TrafficDay = { day: string; sessions: number; visitors: number }
 
-export type TrafficImport = {
+type TrafficImport = {
   days: number
   sessions: number
   from: string | null

@@ -74,7 +74,7 @@ export function postsPerDayFor(kind: 'new_product' | 'routine', saved: number | 
 export const routinePostsPerWeek = (a: { days: readonly number[]; postsPerDay: number }) =>
   new Set(a.days).size * Math.min(a.postsPerDay, ROUTINE_MAX_PER_DAY)
 
-export type AccountChoice = { id: string; network: SocialNetwork; status: string }
+type AccountChoice = { id: string; network: SocialNetwork; status: string }
 
 /**
  * The accounts an automation's post goes to: the chosen accounts that are still connected
@@ -143,7 +143,7 @@ export function newProductDueAt(
   return zonedInstant(day, from, timeZone)
 }
 
-export type RoutineDayPlan = {
+type RoutineDayPlan = {
   /** Post times for this run, in the future, sorted. */
   times: Date[]
   /** When the routine runs next: just after local midnight of the next chosen day. */

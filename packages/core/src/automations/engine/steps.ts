@@ -105,7 +105,7 @@ export async function moveTo(
   return { kind: 'continue' }
 }
 
-export type StepRow = typeof automationStepRun.$inferSelect
+type StepRow = typeof automationStepRun.$inferSelect
 
 /** The loop a run is inside, stored on `automation_run.loop` (see `loops.ts`). */
 export type RunLoop = { node: string; items: { type: string; id: string }[]; index: number }
@@ -134,7 +134,7 @@ export async function stepRow(
   return row ?? null
 }
 
-export type StepWrite = Partial<typeof automationStepRun.$inferInsert> & {
+type StepWrite = Partial<typeof automationStepRun.$inferInsert> & {
   status: StepRow['status']
 }
 

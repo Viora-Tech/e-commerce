@@ -10,7 +10,7 @@ const DAY_MS = 24 * 60 * 60_000
 /** A post moved past the limit waits this long after the oldest one leaves the window. */
 const LIMIT_MARGIN_MS = 60_000
 
-export type DailyLimitDecision = { ok: true } | { ok: false; retryAt: Date }
+type DailyLimitDecision = { ok: true } | { ok: false; retryAt: Date }
 
 /**
  * May this Instagram account publish now? `publishedAt` are its publishes we recorded (any

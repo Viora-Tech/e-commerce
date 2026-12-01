@@ -2,7 +2,7 @@
 import type { SocialNetwork } from './schema'
 
 /** Minutes after local midnight. */
-export type Slot = { from: number; to: number }
+type Slot = { from: number; to: number }
 
 const hm = (h: number, m = 0) => h * 60 + m
 
@@ -50,7 +50,7 @@ export function parseClock(value: string): number | null {
   return h < 24 && min < 60 ? hm(h, min) : null
 }
 
-export type LocalDay = { year: number; month: number; day: number; weekday: number; minute: number }
+type LocalDay = { year: number; month: number; day: number; weekday: number; minute: number }
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 

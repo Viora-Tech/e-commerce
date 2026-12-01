@@ -34,7 +34,7 @@ function namesStale(
   return (snap.discountLabel?.trim() || null) !== (o.discountLabel?.trim() || null)
 }
 
-export type EditRevision = {
+type EditRevision = {
   /** Queued drafts rebuilt from the edited order. */
   regenerated: number
   /** Issued invoices cancelled because the edit added to what they bill (a new one follows). */

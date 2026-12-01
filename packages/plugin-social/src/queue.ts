@@ -15,7 +15,7 @@ import { xIntentUrl } from './x-intent'
 
 /** The queue's tabs; `all` is the calendar (a date range, nothing cancelled). */
 const SOCIAL_QUEUE_TABS = ['scheduled', 'needs_approval', 'published', 'failed', 'all'] as const
-export type SocialQueueTab = (typeof SOCIAL_QUEUE_TABS)[number]
+type SocialQueueTab = (typeof SOCIAL_QUEUE_TABS)[number]
 
 export const ListSocialPostsSchema = z.object({
   tab: z.enum(SOCIAL_QUEUE_TABS).default('scheduled'),
@@ -24,7 +24,7 @@ export const ListSocialPostsSchema = z.object({
   to: z.coerce.date().optional(),
   limit: z.number().int().min(1).max(500).default(100),
 })
-export type ListSocialPostsInput = z.input<typeof ListSocialPostsSchema>
+type ListSocialPostsInput = z.input<typeof ListSocialPostsSchema>
 
 const TAB_STATUSES: Record<Exclude<SocialQueueTab, 'all'>, SocialPostStatus[]> = {
   scheduled: ['draft', 'scheduled', 'publishing'],
@@ -116,7 +116,7 @@ export async function listSocialPosts(tx: StoreTx, raw: ListSocialPostsInput) {
 }
 export type SocialQueuePost = Awaited<ReturnType<typeof listSocialPosts>>[number]
 
-export type QueueChangeResult = { ok: true } | { ok: false; code: 'not_found' | 'account_removed' }
+type QueueChangeResult = { ok: true } | { ok: false; code: 'not_found' | 'account_removed' }
 
 /** Send a failed account's copy again now (the account must still be connected). */
 export async function retrySocialTarget(
@@ -198,7 +198,7 @@ export const UpdateSocialPostSchema = z.object({
   /** Absent: keep the time. */
   scheduledAt: z.coerce.date().optional(),
 })
-export type UpdateSocialPostInput = z.input<typeof UpdateSocialPostSchema>
+type UpdateSocialPostInput = z.input<typeof UpdateSocialPostSchema>
 
 /**
  * Change the words and time of a post nothing of which has gone out yet. Accounts stay as they

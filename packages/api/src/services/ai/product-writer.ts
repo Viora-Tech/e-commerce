@@ -25,13 +25,13 @@ import { ORPCError } from '@orpc/server'
 import { type AiCallContext, finishAiCall, startAiCall } from './guard'
 import { logModelFailure } from './model-failure'
 
-export type WriteProductInput = ProductWriterInput & {
+type WriteProductInput = ProductWriterInput & {
   mediaIds: string[]
   tone: WriterTone
   language: WriterLanguage
 }
 
-export type WriteProductResult = {
+type WriteProductResult = {
   copy: ProductCopy
   /** How many photos the model actually looked at. */
   photosUsed: number

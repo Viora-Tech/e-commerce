@@ -18,7 +18,7 @@ const METAFIELD_DEFINITIONS_QUERY = `query MetafieldDefinitions($ownerType: Meta
   }
 }`
 
-export type GMetafieldDefinition = Omit<GFieldDefinition, 'required'> & {
+type GMetafieldDefinition = Omit<GFieldDefinition, 'required'> & {
   id: string
   namespace: string
   metafieldsCount: number

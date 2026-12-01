@@ -11,7 +11,7 @@ import { useReducedMotion } from '../../../use-reduced-motion'
 import Icon from '../../icon'
 import FeaturedCarouselSlide from './featured-carousel-slide'
 
-export type FeaturedCarouselProps = {
+type FeaturedCarouselProps = {
   /** The ReactNode props are strings in storage but React nodes while editing on the canvas. */
   eyebrow: ReactNode
   heading: ReactNode

@@ -15,7 +15,7 @@ export type AuthInvitation = {
 }
 
 /** One open invitation on the Staff page. */
-export type PendingInvite = {
+type PendingInvite = {
   id: string
   email: string
   roleId: string | null

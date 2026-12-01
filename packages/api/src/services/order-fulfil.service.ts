@@ -118,7 +118,7 @@ export function fulfilRpcError(err: unknown): never {
   throw err
 }
 
-export type OrderBalance = {
+type OrderBalance = {
   /** Sum of payments the gateway has actually taken. */
   capturedPaise: number
   /** Taken but not yet captured (a gateway hold, or cash still to collect). */

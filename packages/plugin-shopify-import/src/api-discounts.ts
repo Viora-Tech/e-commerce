@@ -68,7 +68,7 @@ const DISCOUNT_CODES_QUERY = `query DiscountCodes($id: ID!, $cursor: String) {
 
 type GCode = { code: string; asyncUsageCount: number | null }
 
-export type GDiscount = {
+type GDiscount = {
   __typename: string
   title: string
   status: string

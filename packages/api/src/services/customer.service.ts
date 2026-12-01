@@ -54,10 +54,10 @@ const WINDOW_DAYS = 7
  */
 const notDraft = and(ne(order.status, 'draft'), notTestOrder)
 
-export type CustomerSegmentName = 'new' | 'returning' | 'subscribed'
-export type CustomerSort = 'recent' | 'name' | 'orders' | 'spent'
+type CustomerSegmentName = 'new' | 'returning' | 'subscribed'
+type CustomerSort = 'recent' | 'name' | 'orders' | 'spent'
 
-export type CustomerFilters = {
+type CustomerFilters = {
   /** Two-letter state code from the default address. */
   stateCode?: string | undefined
   minSpentPaise?: number | undefined
@@ -82,7 +82,7 @@ export type CustomerFilters = {
   lastOrderTo?: string | undefined
 }
 
-export type CustomerQuery = {
+type CustomerQuery = {
   search?: string | undefined
   /** Exactly these customers, e.g. the ones a discount is limited to. */
   ids?: string[] | undefined
@@ -106,7 +106,7 @@ export type CustomerListItem = {
   createdAt: Date
 }
 
-export type CustomerStats = {
+type CustomerStats = {
   total: number
   /** How many existed a week ago, so the tile can show a change (frame 5:3026). */
   totalPrevious: number
@@ -268,7 +268,7 @@ export async function customerStats(tx: StoreTx, now = new Date()): Promise<Cust
   }
 }
 
-export type CustomerOverview = {
+type CustomerOverview = {
   /** Headline figures above the chart, covering the last seven days. */
   activeCustomers: number
   repeatCustomers: number
@@ -373,7 +373,7 @@ export async function listAllCustomers(
 /** Most of each kind of order event the customer Timeline loads. */
 const ORDER_EVENTS_MAX = 30
 
-export type CustomerOrderEvent = {
+type CustomerOrderEvent = {
   id: string
   kind: 'cancelled' | 'return' | 'refund'
   at: Date

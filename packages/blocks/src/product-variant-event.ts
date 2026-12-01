@@ -12,7 +12,7 @@
 
 const VARIANT_CHANGED = 'variant:changed'
 
-export type VariantChangedDetail = { productId: string; variantId: string }
+type VariantChangedDetail = { productId: string; variantId: string }
 
 export function announceVariant(detail: VariantChangedDetail) {
   document.dispatchEvent(new CustomEvent<VariantChangedDetail>(VARIANT_CHANGED, { detail }))

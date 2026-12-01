@@ -11,10 +11,10 @@
 import { createHash } from 'node:crypto'
 import { safeEqual } from '@commerce/payments'
 
-export type ChecksumKeys = { merchantToken: string; merchantKey: string }
+type ChecksumKeys = { merchantToken: string; merchantKey: string }
 
 /** The fields the checksum covers, as Snapmint posts them (null and missing read as ''). */
-export type ChecksumFields = {
+type ChecksumFields = {
   status?: unknown
   order_id?: unknown
   order_value?: unknown
