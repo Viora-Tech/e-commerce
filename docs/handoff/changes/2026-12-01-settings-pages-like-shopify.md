@@ -73,12 +73,24 @@ appearance, payments or checkout). One line per page:
   return requests, Return reasons, Exchanges and auto-approval) and Refunds (Refund suggestion),
   icons and quiet lines. Values and details unchanged. Not copied: cancellation rules (no
   customer self-cancel window setting).
+- **Pages with no Shopify twin, restyled in the same look** (content kept):
+  - AI: Usage, Features and privacy, Activity sections with icons and quiet lines.
+  - MCP & API: Connect (Connect an app, Connected apps), Access (Permissions, API tokens),
+    Activity (the activity log row, moved from the loose list under the rows).
+  - Costs for profit: one "Costs counted in profit" section, icons and short lines per row.
+  - Monthly expenses: "Your expenses" heading over its card with Add expense beside it (was in the
+    page header). Fixed the file's existing `lint:components` ordering errors.
+  - Approvals: "Changes that need a second person" section (Waiting for you, Your requests).
+  - Printed documents: one "Documents" card (Shopify's Documents list) with a row per template:
+    icon, name with its Default / Edited chip, what it is for, Edit; the GST app note stays under
+    Invoice.
+  - Left as they were: Store health (its severity cards with coloured chips already read as
+    Shopify-style sections) and Activity log (a filtered table page, like Shopify's store
+    activity log).
 
 Checked: tsc (admin, no errors in these files), biome, `lint:components`, domains vitest. Not yet
 looked at on localhost after the change: the browser extension disconnected mid-session.
 
-Stopped here on the owner's call (one agent at a time). Still to do, in order: Customer accounts,
-Store details (Shopify General), Shipping and delivery, Taxes and duties, Locations,
-Notifications, Custom data, Customer privacy, Policies, Returns, then the pages with no Shopify
-twin restyled as Shopify settings pages (AI, MCP, Costs, Expenses, Store health, Approvals,
-Templates, Activity).
+Part C is done: every page in the list above has had its pass (second agent, 1 Dec evening).
+Checked per batch: biome on touched files, `lint:components` (no new errors), `tsc -p apps/admin`,
+related vitest (shipping-zones, navigation, settings-card, customer-privacy).

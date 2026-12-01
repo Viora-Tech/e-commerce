@@ -16,6 +16,8 @@ export const documentTemplatesContent = {
       body: 'A simple invoice with prices and totals, for stores without the GST invoices app.',
     },
   },
+  /** The list's heading, as Shopify's Documents card (owner, 1 Dec 2026). */
+  listHeading: 'Documents',
   custom: 'Edited',
   standard: 'Default',
   edit: 'Edit',
