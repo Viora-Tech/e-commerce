@@ -49,26 +49,26 @@ export default function MarketsToolbar({
   // Hooks
   const copy = useCopy(marketsContent)
 
-  // Helpers
-  const [field, dir] = sort.split('-') as [MarketSortField, 'asc' | 'desc']
-  const fieldLabel: Record<MarketSortField, string> = {
-    name: copy.list.sortName,
-    created: copy.list.sortCreated,
-    status: copy.list.sortStatus,
-  }
-
   // Event handlers
   const handleStatus = (status: MarketStatus, checked: boolean) =>
     onStatusesChange(checked ? [...statuses, status] : statuses.filter((s) => s !== status))
   const handleField = (next: unknown) => {
+    const dir = sort.endsWith('desc') ? 'desc' : 'asc'
     if (FIELDS.includes(next as MarketSortField)) onSortChange(`${next as MarketSortField}-${dir}`)
   }
   const handleDir = (next: unknown) => {
+    const field = sort.split('-')[0] as MarketSortField
     if (next === 'asc' || next === 'desc') onSortChange(`${field}-${next}`)
   }
 
   // Render logic
   const l = copy.list
+  const [field, dir] = sort.split('-') as [MarketSortField, 'asc' | 'desc']
+  const fieldLabel: Record<MarketSortField, string> = {
+    name: l.sortName,
+    created: l.sortCreated,
+    status: l.sortStatus,
+  }
 
   return (
     <div className="flex items-center gap-2 border-b px-3 py-2">

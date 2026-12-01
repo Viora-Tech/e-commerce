@@ -75,8 +75,7 @@ export default function MarketsList({
   const copy = useCopy(marketsContent)
   const router = useRouter()
   const { hasPermission } = usePermissions()
-  // Shopify's graph is its own page (Markets / Markets graph view): here `?view=graph`.
-  const graph = useSearchParams().get('view') === 'graph'
+  const searchParams = useSearchParams()
   const [query, setQuery] = useState('')
   const [statuses, setStatuses] = useState<MarketStatus[]>([])
   const [sort, setSort] = useState<MarketSort>('name-asc')
@@ -134,6 +133,8 @@ export default function MarketsList({
   const handleSortName = () => setSort((s) => (s === 'name-asc' ? 'name-desc' : 'name-asc'))
 
   // Render logic
+  // Shopify's graph is its own page (Markets / Markets graph view): here `?view=graph`.
+  const graph = searchParams.get('view') === 'graph'
   const l = copy.list
   const canManage = hasPermission(permissions.SETTINGS_MANAGE)
   const shown = markets.map((m) => ({ ...m, enabled: enabledNow[m.id] ?? m.enabled }))
