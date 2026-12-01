@@ -9,10 +9,11 @@ import {
   STANDARD_METHOD_FEES,
 } from '@commerce/core/profit'
 import { parseRupees } from '@commerce/money'
+import { CreditCard, Globe, ReceiptIcon, Truck } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { FieldLabel } from '@commerce/ui/shadcn/field'
 import { Input } from '@commerce/ui/shadcn/input'
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { toast } from 'sonner'
 import EmptyState from '@/components/layout/empty-state'
 import SaveBar from '@/components/layout/save-bar'
@@ -20,6 +21,7 @@ import SectionPageSkeleton from '@/components/layout/section-page-skeleton'
 import SettingsCard from '@/components/settings/settings-card'
 import SettingsDrill from '@/components/settings/settings-drill'
 import SettingsDrillPanel from '@/components/settings/settings-drill-panel'
+import SettingsSectionsHome from '@/components/settings/settings-sections-home'
 import { SETTINGS_SKELETON_ROWS } from '@/components/settings/settings-skeleton-rows'
 import LoadFailed from '@/components/states/load-failed'
 import { profitCostsContent } from '@/data/profit-costs'
@@ -31,6 +33,22 @@ import { usePermissions } from '@/hooks/use-permissions'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
 import FeeRateRow, { type FeeRateText } from './fee-rate-row'
+
+/** Each row's icon tile on the first screen, by row id. */
+const ICONS: Record<string, ReactNode> = {
+  methods: <CreditCard />,
+  gateways: <Globe />,
+  delivery: <Truck />,
+  'cod-fee': <ReceiptIcon />,
+}
+
+/** Each row's quiet line key in `settingsRowsContent.costs`, by row id. */
+const HINTS: Record<string, 'methodsHint' | 'gatewaysHint' | 'deliveryHint' | 'codHint'> = {
+  methods: 'methodsHint',
+  gateways: 'gatewaysHint',
+  delivery: 'deliveryHint',
+  'cod-fee': 'codHint',
+}
 
 type View = Awaited<ReturnType<typeof api.profitCosts.get>>
 type Form = {
@@ -239,6 +257,23 @@ export default function CostsSettings() {
       ) : (
         <SettingsDrill
           rows={rows}
+          home={
+            <SettingsSectionsHome
+              sections={[
+                {
+                  id: 'costs-profit',
+                  heading: rowsCopy.costs.heading,
+                  rows: rows.map((row) => ({
+                    id: row.id,
+                    title: row.title,
+                    value: row.value,
+                    icon: ICONS[row.id],
+                    hint: rowsCopy.costs[HINTS[row.id] ?? 'gatewaysHint'],
+                  })),
+                },
+              ]}
+            />
+          }
           backLabel={copy.title}
           header={{
             title: copy.title,
