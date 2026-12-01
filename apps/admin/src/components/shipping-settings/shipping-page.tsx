@@ -1,5 +1,15 @@
 'use client'
 
+import {
+  Boxes,
+  Clock,
+  Globe,
+  MapPinLineIcon,
+  Package,
+  Printer,
+  SquareTerminal,
+  Truck,
+} from '@commerce/ui/icons'
 import { useQueryState } from 'nuqs'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -12,6 +22,9 @@ import CourierRuleFields from '@/components/settings/courier-rule-fields'
 import HealthLine from '@/components/settings/health-line'
 import SettingsDrill from '@/components/settings/settings-drill'
 import SettingsDrillPanel from '@/components/settings/settings-drill-panel'
+import SettingsSectionsHome, {
+  type SectionsHomeSection,
+} from '@/components/settings/settings-sections-home'
 import { SETTINGS_SKELETON_ROWS } from '@/components/settings/settings-skeleton-rows'
 import ShippingPolicyFields from '@/components/settings/shipping-policy-fields'
 import ShippingTryPin from '@/components/settings/shipping-try-pin'
@@ -26,6 +39,7 @@ import { useLoad } from '@/hooks/use-load'
 import { useSetupNext } from '@/hooks/use-setup-next'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
+import { routes } from '@/lib/routes'
 import DemoCourierSection from './demo-courier-section'
 
 type Loaded = Awaited<ReturnType<typeof api.store.getShipping>>
@@ -49,7 +63,6 @@ export default function ShippingPage() {
   const rowsCopy = useCopy(settingsRowsContent)
   // Create shipment's Ship from › Edit opens More options at the pickup address.
   const [focus] = useQueryState('focus')
-  const focusAddress = focus === 'address'
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const [form, setForm] = useState<Settings | null>(null)
   const [saved, setSaved] = useState<string | null>(null)
@@ -109,6 +122,7 @@ export default function ShippingPage() {
   if (!loaded || !form) return <SectionPageSkeleton rows={SETTINGS_SKELETON_ROWS.shipping} />
 
   // Render logic
+  const focusAddress = focus === 'address'
   const dirty = saved !== null && JSON.stringify(form) !== saved
   const couriers = form.enabled.filter((id) => id !== DEMO_COURIER).map(labelOf)
   const r = rowsCopy.shipping
@@ -155,6 +169,86 @@ export default function ShippingPage() {
       : []),
   ]
 
+  const value: Record<string, string> = Object.fromEntries(rows.map((row) => [row.id, row.value]))
+  const sections: SectionsHomeSection[] = [
+    {
+      id: 'shipping-main',
+      heading: r.shippingHeading,
+      rows: [
+        {
+          id: 'rates',
+          icon: <Globe />,
+          title: r.rates,
+          hint: r.ratesHint,
+          value: value.rates,
+        },
+        {
+          id: 'boxes',
+          icon: <Package />,
+          title: r.packages,
+          hint: r.packagesHint,
+          value: value.boxes,
+        },
+        {
+          id: 'dispatch',
+          icon: <Clock />,
+          title: r.dispatch,
+          hint: r.dispatchHint,
+          value: value.dispatch,
+        },
+        {
+          id: 'split',
+          icon: <Boxes />,
+          title: r.split,
+          hint: r.splitHint,
+          value: value.split,
+        },
+        {
+          id: 'courier',
+          icon: <Truck />,
+          title: r.courier,
+          hint: r.courierHint,
+          value: value.courier,
+        },
+      ],
+    },
+    {
+      id: 'shipping-dates',
+      heading: r.datesHeading,
+      rows: [{ id: 'pincode', icon: <MapPinLineIcon />, title: r.pincode, hint: r.pincodeHint }],
+    },
+    {
+      id: 'shipping-documents',
+      heading: r.documentsHeading,
+      rows: [
+        {
+          id: 'documents',
+          icon: <Printer />,
+          title: r.documents,
+          hint: r.documentsHint,
+          href: routes.settings.templates(),
+        },
+      ],
+    },
+    ...(DEV
+      ? [
+          {
+            id: 'shipping-dev',
+            heading: r.devHeading,
+            rows: [
+              {
+                id: 'demo',
+                icon: <SquareTerminal />,
+                title: r.demo,
+                hint: r.demoHint,
+                value: value.demo,
+              },
+            ],
+          },
+        ]
+      : []),
+  ]
+
   return (
     <div className="flex flex-col gap-4">
       <SaveBar
@@ -182,6 +276,7 @@ export default function ShippingPage() {
             </span>
           ),
         }}
+        home={<SettingsSectionsHome sections={sections} />}
         before={
           <HealthLine
             tone={couriers.length > 0 ? 'ok' : 'warn'}

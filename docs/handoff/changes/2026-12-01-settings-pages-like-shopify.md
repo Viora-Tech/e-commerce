@@ -31,6 +31,16 @@ appearance, payments or checkout). One line per page:
   Order processing (no such settings; fulfilment is per order), Brand, Shopify's help links,
   Organizations and store transfers. `general-settings.tsx` already had `lint:components`
   ordering errors before this change; left as they were.
+- **Shipping and delivery** (/settings/shipping): first screen in Shopify's sections through the
+  new shared `settings/settings-sections-home.tsx` (a heading over a card of icon rows with a quiet
+  line, the value and ›; pass it as `SettingsDrill`'s `home`). Shipping: Shipping rates, Packages,
+  Dispatch, Split shipping, Which courier ships; Delivery dates: Check a PIN code; Documents:
+  Printed documents (to Settings › Printed documents, Shopify's Documents table); Development: Demo
+  courier (dev only). Courier status line, details and every value unchanged (UI only). Wider
+  column checked: Shipping rates profiles table fits. Not copied: Shopify's Markets banner, Local
+  delivery / Pickup in store rows (ours live on each location), Delivery customizations, Custom
+  order fulfillment. Also fixed the file's existing `lint:components` ordering errors (moved one
+  derived line into render logic).
 
 Checked: tsc (admin, no errors in these files), biome, `lint:components`, domains vitest. Not yet
 looked at on localhost after the change: the browser extension disconnected mid-session.

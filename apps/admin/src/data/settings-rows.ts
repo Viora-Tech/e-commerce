@@ -23,6 +23,15 @@ export const settingsRowsContent = {
     invoiceNext: (sample: string) => `Next: ${sample}`,
     einvoice: 'E-invoicing (IRN)',
     einvoiceValue: 'Coming soon',
+    /** Shopify's section headings and each row's quiet line (owner, 1 Dec 2026). */
+    registrationsHeading: 'Tax registrations',
+    gstNumbersHint: 'Your GSTINs, one for each state you are registered in',
+    registrationHint: 'The legal name and GSTIN on your invoices',
+    calculationHeading: 'Tax calculation',
+    chargingHint: 'The GST rate, and whether your prices include it',
+    invoicesHeading: 'Invoices',
+    invoicesHint: 'How your tax invoices are numbered',
+    einvoiceHint: 'Invoice reference numbers from the GST portal',
   },
 
   notifications: {
@@ -38,6 +47,13 @@ export const settingsRowsContent = {
     notConnected: 'Not connected',
     advanced: 'Advanced',
     advancedValue: 'Developer log and email designs',
+    /** Shopify's section headings and each row's quiet line (owner, 1 Dec 2026). */
+    senderHeading: 'Sender email',
+    sendingHint: 'The email and WhatsApp apps your messages go out through',
+    messagesHeading: 'Messages',
+    customersHint: 'Notify customers about order, shipping and account events',
+    youHint: 'Notify you and your staff about new orders and store events',
+    advancedHint: 'For developers: the message log and email designs',
   },
 
   policies: {
@@ -143,6 +159,20 @@ export const settingsRowsContent = {
     pincode: 'Check a PIN code',
     pincodeValue: 'Delivery dates and couriers',
     demo: 'Demo courier',
+    /** Shopify's section headings and each row's quiet line (owner, 1 Dec 2026). */
+    shippingHeading: 'Shipping',
+    ratesHint: 'Where you ship and what it costs',
+    packagesHint: 'Box sizes, for accurate courier rates',
+    dispatchHint: 'Where orders go out from, and the daily cut-off',
+    splitHint: 'When one order can go out in more than one parcel',
+    courierHint: 'The courier each order is booked with',
+    datesHeading: 'Delivery dates',
+    pincodeHint: 'See the delivery date and couriers for any PIN code',
+    documentsHeading: 'Documents',
+    documents: 'Printed documents',
+    documentsHint: 'Pick list, packing slip and invoice',
+    devHeading: 'Development',
+    demoHint: 'A pretend courier for testing, never used for real orders',
   },
 
   approvals: {

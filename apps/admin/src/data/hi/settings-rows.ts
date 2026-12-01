@@ -21,6 +21,14 @@ export default [
       invoiceNext: (sample) => `अगला: ${sample}`,
       einvoice: 'ई-इनवॉइस (IRN)',
       einvoiceValue: 'जल्द आ रहा है',
+      registrationsHeading: 'टैक्स रजिस्ट्रेशन',
+      gstNumbersHint: 'आपके GSTIN, हर उस राज्य के लिए एक जहाँ आप रजिस्टर्ड हैं',
+      registrationHint: 'इनवॉइस पर छपने वाला कानूनी नाम और GSTIN',
+      calculationHeading: 'टैक्स का हिसाब',
+      chargingHint: 'GST रेट, और क्या आपकी कीमतों में GST शामिल है',
+      invoicesHeading: 'इनवॉइस',
+      invoicesHint: 'आपके टैक्स इनवॉइस पर नंबर कैसे लगते हैं',
+      einvoiceHint: 'GST पोर्टल से इनवॉइस रेफ़रेंस नंबर',
     },
 
     notifications: {
@@ -36,6 +44,12 @@ export default [
       notConnected: 'कनेक्ट नहीं',
       advanced: 'एडवांस्ड',
       advancedValue: 'डेवलपर लॉग और ईमेल डिज़ाइन',
+      senderHeading: 'भेजने वाला ईमेल',
+      sendingHint: 'वे ईमेल और WhatsApp ऐप जिनसे आपके मैसेज जाते हैं',
+      messagesHeading: 'मैसेज',
+      customersHint: 'ऑर्डर, शिपिंग और अकाउंट की खबर ग्राहकों को भेजें',
+      youHint: 'नए ऑर्डर और स्टोर की खबर आपको और आपके स्टाफ़ को भेजें',
+      advancedHint: 'डेवलपर के लिए: मैसेज लॉग और ईमेल डिज़ाइन',
     },
 
     policies: {
@@ -137,6 +151,19 @@ export default [
       pincode: 'PIN कोड जाँचें',
       pincodeValue: 'डिलीवरी की तारीख़ और कूरियर',
       demo: 'डेमो कूरियर',
+      shippingHeading: 'शिपिंग',
+      ratesHint: 'आप कहाँ भेजते हैं और उसका खर्च',
+      packagesHint: 'डिब्बों का साइज़, ताकि कूरियर रेट सही आए',
+      dispatchHint: 'ऑर्डर कहाँ से जाते हैं, और रोज़ का कट-ऑफ़ समय',
+      splitHint: 'कब एक ऑर्डर एक से ज़्यादा पार्सल में जा सकता है',
+      courierHint: 'हर ऑर्डर किस कूरियर से बुक होता है',
+      datesHeading: 'डिलीवरी की तारीख़',
+      pincodeHint: 'किसी भी PIN कोड के लिए डिलीवरी की तारीख़ और कूरियर देखें',
+      documentsHeading: 'डॉक्यूमेंट',
+      documents: 'प्रिंट होने वाले डॉक्यूमेंट',
+      documentsHint: 'पिक लिस्ट, पैकिंग स्लिप और इनवॉइस',
+      devHeading: 'डेवलपमेंट',
+      demoHint: 'टेस्टिंग के लिए नकली कूरियर, असली ऑर्डर में कभी नहीं',
     },
 
     approvals: {
