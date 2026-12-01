@@ -3,7 +3,6 @@ import {
   FieldGroup,
   FieldList,
   FieldRichText,
-  FieldSwatch,
   FieldText,
   FieldTextarea,
   FieldToggle,
@@ -45,5 +44,3 @@ export function iconForField(field: FieldLike): IconComponent {
       return FieldText
   }
 }
-
-export { FieldSwatch }

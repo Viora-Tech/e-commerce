@@ -1,5 +1,5 @@
 /** A goal below ₹1 is meaningless. */
-export const MIN_GOAL_PAISE = 100
+const MIN_GOAL_PAISE = 100
 /**
  * Hard ceiling for a single store's monthly sales goal: ₹1,00,00,000 (one crore). Generous
  * headroom above what any Waimers-scale merchant sells in a month today, while still

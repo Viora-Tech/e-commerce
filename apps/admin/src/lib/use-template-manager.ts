@@ -21,7 +21,7 @@ export type PendingTemplate = { action: 'rename' | 'delete'; kind: AlternateKind
 const names = customizeContent.templates
 
 /** First free `<suffix>-copy`, `<suffix>-copy-2`… among the theme's alternates of that kind. */
-export function copyName(suffix: string, taken: string[]): string {
+function copyName(suffix: string, taken: string[]): string {
   const base = names.copySuffix(suffix).slice(0, 40)
   if (!taken.includes(base)) return base
   for (let n = 2; n < 100; n++) {

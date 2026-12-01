@@ -13,7 +13,7 @@ const SETTLE_MS = 2500
  * With `forgetBlank`, a capture that comes out blank also drops the stored picture, which is
  * known to be blank: the Themes page then shows its placeholder instead of a white rectangle.
  */
-export async function sendThumbnail(themeId: string, forgetBlank = false): Promise<void> {
+async function sendThumbnail(themeId: string, forgetBlank = false): Promise<void> {
   const image = await captureThemeThumbnail()
   if (!image) {
     console.warn('Theme picture: the canvas gave no usable picture', { themeId })

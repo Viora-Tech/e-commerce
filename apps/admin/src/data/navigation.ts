@@ -63,7 +63,7 @@ export type NavGroup = { label?: string; items: NavItem[] }
 export const SALES_CHANNELS_GROUP = 'Sales channels'
 
 /** The Inbox sales channel's sidebar entry, shown while the Inbox app is installed. */
-export const INBOX_NAV: NavItem = {
+const INBOX_NAV: NavItem = {
   href: routes.salesChannels.inbox(),
   label: 'Inbox',
   icon: MessageSquare,
@@ -353,7 +353,7 @@ export function isSectionActive(pathname: string, item: NavItem): boolean {
 }
 
 /** A child is active for its exact path or its own nested pages. */
-export function isChildActive(pathname: string, child: NavChild): boolean {
+function isChildActive(pathname: string, child: NavChild): boolean {
   const under = (href: string) => pathname === href || pathname.startsWith(`${href}/`)
   return under(child.href) || (child.base !== undefined && under(child.base))
 }

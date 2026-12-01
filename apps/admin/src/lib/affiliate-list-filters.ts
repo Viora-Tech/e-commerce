@@ -23,11 +23,11 @@ import {
 import { formatPaise } from '@/lib/money'
 
 /** As stored on the affiliate and on each commission. */
-export const AFFILIATE_STATUSES = ['pending', 'approved', 'rejected', 'suspended'] as const
+const AFFILIATE_STATUSES = ['pending', 'approved', 'rejected', 'suspended'] as const
 type AffiliateStatus = (typeof AFFILIATE_STATUSES)[number]
-export const COMMISSION_STATUSES = ['pending', 'approved', 'paid', 'reversed'] as const
+const COMMISSION_STATUSES = ['pending', 'approved', 'paid', 'reversed'] as const
 type CommissionStatus = (typeof COMMISSION_STATUSES)[number]
-export const COMMISSION_SOURCES = ['link', 'coupon', 'lifetime'] as const
+const COMMISSION_SOURCES = ['link', 'coupon', 'lifetime'] as const
 type CommissionSource = (typeof COMMISSION_SOURCES)[number]
 
 type Copy = typeof affiliatesContent

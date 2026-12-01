@@ -2,7 +2,6 @@ import type {
   CampaignProblem,
   EmailBlockType,
   MarketingCampaignStatus,
-  MergeTag,
 } from '@commerce/core/marketing'
 
 /** Copy for Marketing > Campaigns: the list, the email and WhatsApp editors and the report. */
@@ -237,20 +236,6 @@ export const campaignEditorContent = {
     previewTitle: 'Preview',
   },
 } as const
-
-export const MERGE_TAG_LABELS: Record<MergeTag, string> = {
-  first_name: 'First name',
-  name: 'Full name',
-  store_name: 'Store name',
-  shop_url: 'Store link',
-  discount_code: 'Discount code',
-  checkout_url: 'Checkout link',
-  cart_total: 'Cart total',
-  order_number: 'Order number',
-  product_title: 'Viewed product',
-  product_url: 'Viewed product link',
-  product_price: 'Viewed product price',
-}
 
 export const campaignReportContent = {
   breadcrumb: 'Campaigns',

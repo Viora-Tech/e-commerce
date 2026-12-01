@@ -1,6 +1,5 @@
-import { itemPath, NAVIGATION_ITEM_TYPES } from '@commerce/core/navigation'
+import { itemPath, type NAVIGATION_ITEM_TYPES } from '@commerce/core/navigation'
 
-export { NAVIGATION_ITEM_TYPES }
 export type NavigationItemType = (typeof NAVIGATION_ITEM_TYPES)[number]
 
 /**

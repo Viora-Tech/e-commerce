@@ -33,9 +33,6 @@ export const CHROME_META = 'text-micro leading-4 text-muted-foreground tabular-n
 /** A group heading inside a panel: 11px medium muted, sentence case (never all caps). */
 export const CHROME_GROUP_LABEL = 'text-micro leading-4 font-medium text-muted-foreground'
 
-/** Panel and dialog titles: 13px semibold, tight tracking. */
-export const CHROME_HEADING = 'text-caption leading-5 font-semibold tracking-tight'
-
 /** The 32px row every list in the sidebars uses. */
 export const CHROME_ROW = 'relative flex h-8 items-center rounded-lg text-caption font-normal'
 
@@ -49,12 +46,5 @@ export const CHROME_ROW_HOVER = 'hover:bg-muted/60 hover:text-foreground'
 export const CHROME_ROW_SELECTED =
   'bg-primary/10 text-foreground before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-primary'
 
-/** The fade behind a row's trailing actions, matching the row's own background. */
-export const CHROME_ROW_FADE = 'from-card via-card'
-
 /** A floating side panel on the editor backdrop. */
 export const CHROME_PANEL = 'flex shrink-0 flex-col overflow-hidden bg-card'
-
-/** A small square icon button in the chrome (row actions, panel header actions). */
-export const CHROME_ICON_BUTTON =
-  'flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground [&_svg]:size-3.5'

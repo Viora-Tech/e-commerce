@@ -95,7 +95,7 @@ export function lineOffset(text: string, line: number): number {
 }
 
 /** A locked library section's place among the open tabs: `library/SplitHero`. */
-export const LIBRARY_PREFIX = 'library/'
+const LIBRARY_PREFIX = 'library/'
 
 export const libraryPath = (type: string) => `${LIBRARY_PREFIX}${type}`
 

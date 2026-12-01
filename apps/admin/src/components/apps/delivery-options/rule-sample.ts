@@ -24,7 +24,7 @@ export type SampleCard = {
 }
 
 /** Made-up courier costs: Surface from ₹52, Air from ₹86, a little more per courier. */
-export function exampleCost(index: number, speed: 'standard' | 'express'): number {
+function exampleCost(index: number, speed: 'standard' | 'express'): number {
   return (speed === 'express' ? 8600 : 5200) + index * 900
 }
 

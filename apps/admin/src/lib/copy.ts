@@ -33,8 +33,3 @@ export function localize<T>(en: T, locale: Locale): T {
 export function addTranslations(pairs: readonly TranslationPair[]): void {
   for (const [en, hi] of pairs) hindi.set(en, hi)
 }
-
-/** Whether `en` has a registered Hindi translation (for tests and the coverage report). */
-export function hasTranslation(en: unknown): boolean {
-  return hindi.has(en)
-}

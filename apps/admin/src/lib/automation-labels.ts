@@ -73,7 +73,7 @@ export function durationText(
 }
 
 /** Rules in a group, nested ones included. */
-export function countRules(group: RuleGroup): number {
+function countRules(group: RuleGroup): number {
   return group.rules.reduce((n, r) => n + ('join' in r ? countRules(r) : 1), 0)
 }
 

@@ -38,7 +38,7 @@ const quote = (text: string) =>
   text.length > QUOTE_MAX ? `${text.slice(0, QUOTE_MAX - 1).trimEnd()}…` : text
 
 /** A `font_picker` handle's family as people read it: one of the store's typefaces by its own name. */
-export function fontLabel(handle: string): string {
+function fontLabel(handle: string): string {
   const family = fontHandleFamily(handle)
   const ours = THEME_FONT_IDS.find((id) => fontFamilyKey(THEME_FONTS[id].label) === family)
   return ours ? THEME_FONTS[ours].label : fontFamilyLabel(family)
@@ -62,7 +62,7 @@ export const swatchValue = (value: unknown, fallback: unknown): string =>
   swatchHex(value) ?? swatchHex(fallback) ?? PICKER_START
 
 /** What one setting is set to, in a few words; null when it says nothing (off, empty). */
-export function settingSummary(
+function settingSummary(
   setting: ShopifySetting,
   value: unknown,
   locale: Record<string, unknown>,

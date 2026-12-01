@@ -174,7 +174,7 @@ function markFromPaste(value: string) {
   return (MARKS as readonly string[]).includes(v) ? v : ''
 }
 
-export function pastedValue(key: string, value: string) {
+function pastedValue(key: string, value: string) {
   if (key === 'stateCode') return stateFromPaste(value)
   if (key === 'mark') return markFromPaste(value)
   return value.trim()

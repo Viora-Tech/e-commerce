@@ -7,16 +7,7 @@ import type { Transition } from 'motion/react'
  */
 /** Same curve as the `--ease-out` token in @commerce/ui styles.css (docs/conventions.md, "Motion"). */
 export const EASE_OUT: readonly [number, number, number, number] = [0.23, 1, 0.32, 1]
-
-/** Something moving across the screen (docs/conventions.md, "Motion"). */
-export const EASE_IN_OUT: readonly [number, number, number, number] = [0.77, 0, 0.175, 1]
-
-/** Sheets and drawers (docs/conventions.md, "Motion"). */
-export const EASE_DRAWER: readonly [number, number, number, number] = [0.32, 0.72, 0, 1]
-
-export const fast: Transition = { duration: 0.15, ease: EASE_OUT }
 export const base: Transition = { duration: 0.2, ease: EASE_OUT }
-export const slow: Transition = { duration: 0.25, ease: EASE_OUT }
 
 /** Active pill slide: stiff, critically damped, no bounce. */
 export const pill: Transition = { type: 'spring', stiffness: 700, damping: 50, mass: 0.6 }
@@ -48,14 +39,10 @@ export const MOTION_MS = {
   searchRotateEvery: 4500,
   searchRoll: 600,
 } as const
-
-/** Pressed cards shrink here; entering cards start here (docs/conventions.md, "Motion"). */
-export const PRESS_SCALE = 0.97
 export const ENTER_SCALE = 0.96
 
 /** Sections settle with an 8px rise; to-do cards lift 2px on hover. */
 export const ENTER_RISE_PX = 8
-export const LIFT_PX = 2
 
 /** Sections settle, one after another, on the first Home visit of a session. */
 export const enter: Transition = { duration: MOTION_MS.enter / 1000, ease: EASE_OUT }

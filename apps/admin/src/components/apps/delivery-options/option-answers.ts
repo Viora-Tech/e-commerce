@@ -72,7 +72,7 @@ export function fasterAmounts(o: Pricing): { extraPaise: number | null; fullPais
 const DEFAULTS = DeliveryOptionInputSchema.parse({ name: '-' })
 
 /** The courier list's "More settings", each named once, in the order they show. */
-export const LIST_MORE_KEYS = [
+const LIST_MORE_KEYS = [
   'markup',
   'freeAbove',
   'min',

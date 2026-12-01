@@ -18,7 +18,7 @@ import { moneyRangeGroup, paiseBound } from '@/lib/list-filter-groups'
 import { hasPick, NO_PICK, pickSignature, pickSummary } from '@/lib/product-filter-selection'
 
 /** The Orders filter panel (Figma "Orders · Filter"): what a merchant ticks, by group. */
-export const PAYMENT_FILTERS = [
+const PAYMENT_FILTERS = [
   'paid',
   'unpaid',
   'payment_pending',
@@ -27,22 +27,16 @@ export const PAYMENT_FILTERS = [
   'refund_needed',
 ] as const
 /** `on_hold` is not a stored status: fulfilment held (#1011), sent as its own flag. */
-export const FULFILMENT_FILTERS = [
-  'unfulfilled',
-  'shipped',
-  'delivered',
-  'returned',
-  'on_hold',
-] as const
-export const DATE_FILTERS = ['today', '7d', '30d', '90d'] as const
+const FULFILMENT_FILTERS = ['unfulfilled', 'shipped', 'delivered', 'returned', 'on_hold'] as const
+const DATE_FILTERS = ['today', '7d', '30d', '90d'] as const
 /** Stored payment methods are gateway names, so the panel splits only cash on delivery from prepaid. */
-export const METHOD_FILTERS = ['cod', 'prepaid'] as const
+const METHOD_FILTERS = ['cod', 'prepaid'] as const
 /** Where the order ships: India, or abroad (an export, zero-rated under LUT). */
-export const DESTINATION_FILTERS = ['india', 'international'] as const
+const DESTINATION_FILTERS = ['india', 'international'] as const
 /** Where the visit came from (`order.attribution`); `untracked` is an order with none recorded. */
-export const CHANNEL_FILTERS = [...MARKETING_CHANNELS, 'untracked'] as const
+const CHANNEL_FILTERS = [...MARKETING_CHANNELS, 'untracked'] as const
 /** Where the order's customer returns stand; `none` is an order nobody asked to return. */
-export const RETURN_FILTERS = ['none', 'requested', 'in_progress', 'done', 'declined'] as const
+const RETURN_FILTERS = ['none', 'requested', 'in_progress', 'done', 'declined'] as const
 
 export type PaymentFilter = (typeof PAYMENT_FILTERS)[number]
 export type FulfilmentFilter = (typeof FULFILMENT_FILTERS)[number]
@@ -99,7 +93,7 @@ export const NO_ORDER_FACETS: OrderFacets = {
 }
 
 /** The most products, and separately variants, the API takes (its `PICKED_MAX`). */
-export const PICKED_MAX = 100
+const PICKED_MAX = 100
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 

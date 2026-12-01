@@ -10,7 +10,7 @@ import RunStatusChip from './run-status-chip'
 type Copy = (typeof automationsContent)['runs']
 
 /** "1.2 s", "3 min", "2 h" between two moments; null while still running. */
-export function durationOf(run: Pick<RunSummary, 'startedAt' | 'finishedAt'>): string | null {
+function durationOf(run: Pick<RunSummary, 'startedAt' | 'finishedAt'>): string | null {
   if (!run.finishedAt) return null
   const ms = new Date(run.finishedAt).getTime() - new Date(run.startedAt).getTime()
   if (ms < 1000) return `${Math.max(0, ms)} ms`

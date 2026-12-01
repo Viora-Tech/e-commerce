@@ -12,7 +12,7 @@ export const DEFAULT_LOCALE: Locale = 'en'
 /** The cookie that remembers the member's admin language, read by the root layout. */
 export const LOCALE_COOKIE = 'admin_locale'
 /** One year: a language choice is long-lived. */
-export const LOCALE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365
+const LOCALE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365
 
 /** BCP 47 tag for `Intl` and `@commerce/money`: Indian English or Hindi (India). */
 export const INTL_LOCALE: Record<Locale, string> = { en: 'en-IN', hi: 'hi-IN' }

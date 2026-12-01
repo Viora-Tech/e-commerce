@@ -21,7 +21,7 @@ export function resourceLabel(resource: string, copy: Copy): string {
 }
 
 /** The app's overall level across what it declares: read only, write only, or both. */
-export function overallLevel(app: AppSummary): AccessLevel | null {
+function overallLevel(app: AppSummary): AccessLevel | null {
   const levels = new Set(app.access.resources.map((r) => r.level))
   if (levels.size === 0) return null
   if (levels.has('read-write') || (levels.has('read') && levels.has('write'))) return 'read-write'

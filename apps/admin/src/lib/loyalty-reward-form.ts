@@ -2,7 +2,7 @@
 import type { RewardRow } from '@commerce/core'
 import type { LoyaltyRewardType, RewardInput } from '@commerce/core/loyalty'
 
-export const AMOUNT = '{amount}'
+const AMOUNT = '{amount}'
 
 export type RewardForm = {
   type: LoyaltyRewardType

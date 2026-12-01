@@ -4,9 +4,6 @@
  */
 export type SearchParams = Record<string, string | string[] | undefined>
 
-/** Rows per page on every list; lives here (not in a client module) so server pages can import it. */
-export const LIST_PER_PAGE = 25
-
 export type ListQuery<S extends string> = { page: number; query: string; status: S | null }
 
 function first(v: string | string[] | undefined): string | undefined {

@@ -85,7 +85,7 @@ export const EMPTY_ADDRESS: DraftFormState['address'] = {
   phone: '',
 }
 
-export const EMPTY_BILLING: DraftFormState['billing'] = {
+const EMPTY_BILLING: DraftFormState['billing'] = {
   ...EMPTY_ADDRESS,
   businessName: '',
   gstin: '',
@@ -122,7 +122,7 @@ type AddressRow = {
 }
 
 /** A saved address (an order snapshot or a customer's book entry) as the form's fields. */
-export const addressToForm = (a: AddressRow): DraftFormState['address'] => ({
+const addressToForm = (a: AddressRow): DraftFormState['address'] => ({
   name: a.name,
   line1: a.line1,
   line2: a.line2 ?? '',
@@ -337,7 +337,7 @@ export function savedCodeCheck(d: Draft | null): DraftCodeCheck | null {
 export const draftStateCode = (f: DraftFormState): string | null =>
   addressPayload(f.address, f.phone)?.stateCode ?? null
 
-export const draftSubtotal = (lines: DraftLine[]): number =>
+const draftSubtotal = (lines: DraftLine[]): number =>
   lines.reduce((sum, l) => sum + l.quantity * l.unitPricePaise, 0)
 
 /**
@@ -469,7 +469,10 @@ export const draftToPay = (totalPaise: number, storeCreditPaise: number): number
  * balance that fell since it was applied is used as it is, never a refusal). A null balance
  * (not loaded yet, or not readable) leaves the applied amount.
  */
-export const draftStoreCreditUsable = (appliedPaise: number, balancePaise: number | null): number =>
+export const draftStoreCreditUsable = (
+  appliedPaise: number,
+  balancePaise: number | null,
+): number =>
   balancePaise === null ? appliedPaise : Math.max(0, Math.min(appliedPaise, balancePaise))
 
 export type DraftStoreCreditProblem = 'no_customer' | 'over_total'

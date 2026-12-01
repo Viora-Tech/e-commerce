@@ -14,10 +14,7 @@ export function pinKey(item: Pick<NavItem, 'href' | 'base'>): string {
 }
 
 /** The pins in force: the saved list, or the default rows while nothing was ever saved. */
-export function effectivePins(
-  pins: readonly string[] | null,
-  defaults: readonly string[],
-): string[] {
+function effectivePins(pins: readonly string[] | null, defaults: readonly string[]): string[] {
   return [...(pins ?? defaults)]
 }
 

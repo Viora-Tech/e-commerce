@@ -63,7 +63,7 @@ const entry = (label: string, tone: StatusTone, glyph?: IconComponent): StatusEn
   glyph,
 })
 
-export const STATUS = {
+const STATUS = {
   /** An order's lifecycle; drafts and archived-like states read neutral. */
   order: {
     draft: entry(ordersContent.status.draft, 'neutral'),

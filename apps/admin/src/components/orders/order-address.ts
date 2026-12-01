@@ -12,7 +12,7 @@ type PostalAddress = {
 }
 
 /** The country line of an address outside India; nothing for India. */
-export function countryLine(code: string | null | undefined): string | null {
+function countryLine(code: string | null | undefined): string | null {
   if (!code || code === 'IN') return null
   return new Intl.DisplayNames(['en'], { type: 'region' }).of(code) ?? code
 }

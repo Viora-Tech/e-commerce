@@ -33,7 +33,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 /** How often the page re-reads while a file on it is still being optimised. */
 const OPTIMISING_POLL_MS = 5_000
 
-export function fetchMedia(q: MediaListQuery) {
+function fetchMedia(q: MediaListQuery) {
   return api.media.list({
     page: q.page,
     perPage: q.perPage,

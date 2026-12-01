@@ -3,7 +3,7 @@ import type { DrawerLine, DrawerUpsell } from '@commerce/blocks/cart-upsell'
 import type { CartDrawerConfig } from '@commerce/core/cart-upsell'
 
 /** How many store products the preview puts in the cart. */
-export const SAMPLE_LINES = 2
+const SAMPLE_LINES = 2
 
 /** The preview's cart: the first products with their first buyable variant, one of each. */
 export function sampleLines(products: DrawerUpsell[]): DrawerLine[] {

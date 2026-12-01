@@ -514,8 +514,6 @@ export const ADMIN_APPS: Record<string, AdminApp> = {
   },
 }
 
-export { appIcon } from './app-icons'
-
 /**
  * The manifest page matching a path under the app root, with its params:
  * `invoices/abc` matches `invoices/[id]` with `{ id: 'abc' }`.

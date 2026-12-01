@@ -20,7 +20,7 @@ const count = (value: number) => formatNumber(value)
 const decimal = (value: number) => formatNumber(value, { maximumFractionDigits: 1 })
 const monthName = new Intl.DateTimeFormat('en-IN', { month: 'short', year: 'numeric' })
 
-export const NUMERIC_KINDS: ReadonlySet<ReportColumnKind> = new Set([
+const NUMERIC_KINDS: ReadonlySet<ReportColumnKind> = new Set([
   'count',
   'money',
   'percent',

@@ -19,7 +19,7 @@ export const CHECK_DELAY_MS = 250
 type Checked = { source: string; result: ParseResult }
 
 /** Two queries that only differ in spacing, case or comments run once. */
-export const queryKey = (result: ParseResult): string | null =>
+const queryKey = (result: ParseResult): string | null =>
   result.ok ? JSON.stringify(result.query) : null
 
 /** The parsed query, or the starter's when the text does not parse. */

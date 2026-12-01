@@ -5,7 +5,7 @@ import { catalogCards } from './customize-config'
 import type { PreviewResource } from './customize-preview'
 
 /** Templates that preview with a chosen resource, and the resource they need. */
-export const RESOURCE_KINDS = ['product', 'collection', 'page'] as const
+const RESOURCE_KINDS = ['product', 'collection', 'page'] as const
 export type ResourceKind = (typeof RESOURCE_KINDS)[number]
 
 export const resourceKindOf = (key: TemplateKey): ResourceKind | null =>

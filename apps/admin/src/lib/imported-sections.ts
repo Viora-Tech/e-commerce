@@ -63,7 +63,7 @@ function names(rule: unknown, place: ImportedPlace): boolean {
  * Shopify's placement rules: with `enabled_on` a section goes only where it names, with
  * `disabled_on` anywhere but there, with neither anywhere.
  */
-export function allowedIn(schema: ShopifySectionSchema, place: ImportedPlace): boolean {
+function allowedIn(schema: ShopifySectionSchema, place: ImportedPlace): boolean {
   if (schema.enabled_on) return names(schema.enabled_on, place)
   if (schema.disabled_on) return !names(schema.disabled_on, place)
   return true

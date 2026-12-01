@@ -22,7 +22,7 @@ export const ACTION_VARIANT: Record<
 }
 
 /** One rate in plain words: "Standard: ₹49 for orders under ₹499". Bounds show as Shopify set them. */
-export function rateText(r: SettingsRatePreview, copy: Copy, fmt: Formatters): string {
+function rateText(r: SettingsRatePreview, copy: Copy, fmt: Formatters): string {
   const price = r.pricePaise === 0 ? copy.rates.free : fmt.money(r.pricePaise)
   // Our upper bound is excluded; Shopify's (shown here) was included, one paisa or gram lower.
   const upper = r.max === null ? null : r.max - 1

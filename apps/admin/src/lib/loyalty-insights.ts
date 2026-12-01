@@ -49,7 +49,7 @@ export function peekPointsCsv(text: string): CsvPeek {
 }
 
 /** The members table's sortable columns, as the API's `sort`. */
-export const MEMBER_SORTS = {
+const MEMBER_SORTS = {
   name: 'name',
   lifetime: 'lifetime_points',
   spent: 'total_spent',

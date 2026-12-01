@@ -159,7 +159,7 @@ const CONTENT_WIDTH = 552
 const SHAPES = ['', '1', '0.75', '0.5625', '1.25'] as const
 
 /** The class the server turns into `object-fit: cover` (see `compileEmailDesign`). */
-export const FIT_CLASS = 'k-fit'
+const FIT_CLASS = 'k-fit'
 
 const SOCIAL_NETWORKS = [
   'instagram',

@@ -20,7 +20,7 @@ import {
 } from '@/lib/list-filter-parts'
 
 /** Where a review came from, as stored. */
-export const REVIEW_SOURCES = ['storefront', 'judgeme'] as const
+const REVIEW_SOURCES = ['storefront', 'judgeme'] as const
 type ReviewSource = (typeof REVIEW_SOURCES)[number]
 
 const RATINGS = [5, 4, 3, 2, 1] as const

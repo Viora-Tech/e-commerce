@@ -19,7 +19,7 @@ export const HEAD =
 export const CELL = 'h-15 border-t border-border px-3 py-1.5 text-body first:pl-3 last:pr-3'
 
 /** A compact body cell: one-line 2.5rem rows (Orders, as on Shopify). */
-export const CELL_COMPACT = 'h-10 border-t border-border px-3 py-1 text-body first:pl-3 last:pr-3'
+const CELL_COMPACT = 'h-10 border-t border-border px-3 py-1 text-body first:pl-3 last:pr-3'
 
 /** The body cell for each `ResourceTable` density. */
 export const CELL_BY_DENSITY = { default: CELL, compact: CELL_COMPACT } as const

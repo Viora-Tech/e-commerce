@@ -28,7 +28,7 @@ export type RangeState = {
   compare?: RangeCompare | undefined
 }
 
-export const DEFAULT_RANGE: RangeState = { key: '30d' }
+const DEFAULT_RANGE: RangeState = { key: '30d' }
 
 const KEYS: readonly RangeKey[] = ['today', '7d', '30d', '90d', 'custom']
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/

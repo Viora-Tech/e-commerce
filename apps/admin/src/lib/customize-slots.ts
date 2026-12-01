@@ -103,7 +103,7 @@ export function parsePropPath(path: string): (string | number)[] {
 const ROOT_ZONES = [MAIN_ZONE, HEADER_ZONE, FOOTER_ZONE]
 
 /** Is this one of the document's own zones (template, header, footer), not a slot? */
-export const isRootZone = (zone: string) => ROOT_ZONES.includes(zone)
+const isRootZone = (zone: string) => ROOT_ZONES.includes(zone)
 
 /**
  * Calls `fn` for every block in the document, at every depth, with where it sits; returning
@@ -201,10 +201,7 @@ export function slotOwner(
 }
 
 /** Where a single drag moved one row, from the list before and after it. */
-export function movedIndexes(
-  before: string[],
-  after: string[],
-): { from: number; to: number } | null {
+function movedIndexes(before: string[], after: string[]): { from: number; to: number } | null {
   const first = before.findIndex((id, i) => id !== after[i])
   if (first === -1) return null
   let last = before.length - 1

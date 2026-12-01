@@ -71,7 +71,7 @@ export type PriceCalculation = {
 }
 
 /** The courier's lines in the order the drawer lists them (Figma 898:7790). */
-export const CHARGE_ORDER: readonly ChargeKind[] = [
+const CHARGE_ORDER: readonly ChargeKind[] = [
   'freight',
   'fuel',
   'cod',
@@ -82,7 +82,7 @@ export const CHARGE_ORDER: readonly ChargeKind[] = [
 ]
 
 /** A gap between the courier's parts and its total up to this is rounding; above it, unitemised. */
-export const ROUNDING_LIMIT_PAISE = 100
+const ROUNDING_LIMIT_PAISE = 100
 
 /** "0.40", "0.89", "1.05": a rate in basis points as a percentage with two decimals. */
 export const ratePercent = (bps: number): string => (bps / 100).toFixed(2)

@@ -18,14 +18,14 @@ import { hasDateFilter, parseAsDateFilter } from '@/lib/date-filter'
  */
 
 /** The Date presets: GST is filed month by month, so this and last month come first. */
-export const GST_DATE_PRESETS = ['this_month', 'last_month', '7d', '30d', '90d'] as const
+const GST_DATE_PRESETS = ['this_month', 'last_month', '7d', '30d', '90d'] as const
 type GstDatePreset = (typeof GST_DATE_PRESETS)[number]
 
-export const QUEUE_VIEWS = ['ready', 'fix'] as const
+const QUEUE_VIEWS = ['ready', 'fix'] as const
 export type QueueView = (typeof QUEUE_VIEWS)[number]
-export const PAYMENTS = ['prepaid', 'cod'] as const
-export const SOURCES = ['koomerce', 'external'] as const
-export const DOC_STATUSES = ['issued', 'cancelled'] as const
+const PAYMENTS = ['prepaid', 'cod'] as const
+const SOURCES = ['koomerce', 'external'] as const
+const DOC_STATUSES = ['issued', 'cancelled'] as const
 
 /** The Invoices list's document type views (GST returns treat each apart). */
 export const INVOICE_TABS = ['tax_invoice', 'credit_note', 'vouchers', 'exports', 'all'] as const
@@ -117,7 +117,7 @@ export function istDateBounds(d: DateFilterValue, now = new Date()): { from?: Da
 }
 
 /** `?sort=taxable.desc` as the table's sort, for these columns only; else null (the default). */
-export function parseSort(param: string | null, ids: readonly string[]): TableSort | null {
+function parseSort(param: string | null, ids: readonly string[]): TableSort | null {
   const match = /^([a-z]+)\.(asc|desc)$/.exec(param ?? '')
   return match?.[1] && ids.includes(match[1]) ? { id: match[1], desc: match[2] === 'desc' } : null
 }

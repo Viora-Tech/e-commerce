@@ -137,14 +137,6 @@ export function formatDate(value: Date | string, locale: Locale = 'en'): string 
   return formats(locale).medium.format(new Date(value))
 }
 
-/** "01-10-2026": the numeric day the list frames show (frame 5:2617). */
-export function formatNumericDate(value: Date | string): string {
-  return formatPattern(value, { day: '2-digit', month: '2-digit', year: 'numeric' }).replaceAll(
-    '/',
-    '-',
-  )
-}
-
 /** The IST calendar day `YYYY-MM-DD`: groups everything placed that day, and sorts as text. */
 export function dayKey(value: Date | string): string {
   return zoneDayKey(new Date(value))

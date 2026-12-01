@@ -26,8 +26,7 @@ import { routes } from '@/lib/routes'
 type Row = Awaited<ReturnType<typeof api.search.recommendations.list>>[number]
 
 /** The editor for one product's picks. */
-export const editorHref = (productId: string) =>
-  routes.apps.page(SEARCH_ID, 'recommendations', productId)
+const editorHref = (productId: string) => routes.apps.page(SEARCH_ID, 'recommendations', productId)
 
 /**
  * The Search & discovery app's Recommendations page: the products that have hand-picked

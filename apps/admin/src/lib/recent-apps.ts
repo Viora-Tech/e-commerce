@@ -5,7 +5,7 @@
  */
 
 /** How many apps the sidebar lists under Apps before "View all apps". */
-export const SIDEBAR_RECENT_APPS = 3
+const SIDEBAR_RECENT_APPS = 3
 
 /** How many app ids are remembered, so an app dropped from the top few can climb back. */
 export const RECENT_APPS_MAX = 10

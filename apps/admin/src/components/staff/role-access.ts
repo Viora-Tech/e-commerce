@@ -148,7 +148,7 @@ export function areaActionChanges(
 }
 
 /** Every permission on the statement, area by area. */
-export function allPermissions(): Permission[] {
+function allPermissions(): Permission[] {
   return (Object.keys(statement) as Resource[]).flatMap(resourcePermissions)
 }
 

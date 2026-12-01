@@ -56,11 +56,6 @@ export function isLocked(block: DesignBlock): boolean {
   return block.type === 'slot' && slotLocked(block.slot)
 }
 
-/** Whether the block's settings can be changed (built-in data blocks cannot). */
-export function isEditable(block: DesignBlock): boolean {
-  return block.type !== 'slot'
-}
-
 export function addBlock(design: EmailTemplateDesign, block: FreeBlock, after?: string) {
   const at = after ? design.blocks.findIndex((b) => b.id === after) : -1
   const blocks = [...design.blocks]
@@ -154,8 +149,4 @@ export function blockProblem(
   const empty =
     (block.type === 'button' && !block.label.trim()) || (block.type === 'image' && !block.src)
   return unknown.length > 0 || badLink || empty ? { unknown, badLink, empty } : null
-}
-
-export function subjectUnknown(design: EmailTemplateDesign, variables: readonly string[]) {
-  return unknownVariables(design.subject ?? '', variables)
 }

@@ -33,7 +33,7 @@ function listen<T>(name: string, handler: (detail: T) => void): () => void {
 }
 
 /** The inspector scrolls to the field (and focuses it, or opens its image picker). */
-export function requestFieldFocus(request: FieldFocusRequest): void {
+function requestFieldFocus(request: FieldFocusRequest): void {
   window.dispatchEvent(new CustomEvent(FIELD_EVENT, { detail: request }))
 }
 

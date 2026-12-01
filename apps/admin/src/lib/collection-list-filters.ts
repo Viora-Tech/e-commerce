@@ -4,10 +4,10 @@ import type { collectionsListContent } from '@/data/collections'
 import { dateFilterBounds, hasDateFilter, parseAsDateFilter } from '@/lib/date-filter'
 
 /** Shown on the online store, or hidden (the Visibility column). */
-export const VISIBILITY_FILTERS = ['active', 'draft'] as const
+const VISIBILITY_FILTERS = ['active', 'draft'] as const
 /** Hand picked or rule based (the Type column, audit #29). */
-export const KIND_FILTERS = ['manual', 'automatic'] as const
-export const UPDATED_FILTERS = ['7d', '30d', '90d'] as const
+const KIND_FILTERS = ['manual', 'automatic'] as const
+const UPDATED_FILTERS = ['7d', '30d', '90d'] as const
 type UpdatedFilter = (typeof UPDATED_FILTERS)[number]
 
 const DAYS: Record<UpdatedFilter, number> = { '7d': 7, '30d': 30, '90d': 90 }

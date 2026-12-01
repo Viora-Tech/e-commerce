@@ -21,7 +21,7 @@ export function cycleScope(scope: PaletteScope, step: 1 | -1): PaletteScope {
 }
 
 /** The words typed, lowercase, without empties. */
-export function queryWords(query: string): string[] {
+function queryWords(query: string): string[] {
   return query.toLowerCase().split(/\s+/).filter(Boolean)
 }
 

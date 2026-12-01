@@ -17,7 +17,7 @@ import {
 import { formatPaise } from '@/lib/money'
 
 /** The Created and Last order presets; a custom from–to is the date group's own option. */
-export const CUSTOMER_DATE_FILTERS = ['7d', '30d', '90d'] as const
+const CUSTOMER_DATE_FILTERS = ['7d', '30d', '90d'] as const
 type CustomerDateFilter = (typeof CUSTOMER_DATE_FILTERS)[number]
 
 const DAYS: Record<CustomerDateFilter, number> = { '7d': 7, '30d': 30, '90d': 90 }

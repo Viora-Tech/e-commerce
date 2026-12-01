@@ -48,7 +48,7 @@ export function selectorLabel(sel: RouteSelector, copy: Copy): string {
   return `${carrierName(sel.carrier, copy.routeDialog.anyCourier)}${speed}${channel}`
 }
 
-export function channelLabel(channel: string, copy: Copy): string {
+function channelLabel(channel: string, copy: Copy): string {
   const known = copy.routeDialog.channels as Record<string, string>
   return known[channel] ?? channel
 }
@@ -92,19 +92,4 @@ export function ruleRouteLabels(
     ...(preferred ? [mark(labelOf(preferred), rule.forceRoute === true)] : []),
     ...rest.map(labelOf),
   ]
-}
-
-/** "Glasspads: 1 collection → all options → Delhivery, Blue Dart, insured". */
-export function ruleSummary(rule: RouteRule, optionNames: Map<string, string>, copy: Copy): string {
-  const options =
-    rule.optionIds === 'all'
-      ? copy.rules.allOptions
-      : rule.optionIds.map((id) => optionNames.get(id) ?? '?').join(', ')
-  const routes = ruleRouteLabels(rule, copy, (label) => label).join(', ')
-  const alts = rule.alternatives.length
-    ? copy.rules.orAlt(rule.alternatives.map((r) => selectorLabel(r, copy)).join(', '))
-    : ''
-  const insured = rule.insurance === 'required' ? `, ${copy.rules.insured}` : ''
-  const target = ruleTargetLabel(rule, copy)
-  return `${rule.name}: ${copy.rules.summary(target, options, `${routes}${alts}${insured}`)}`
 }

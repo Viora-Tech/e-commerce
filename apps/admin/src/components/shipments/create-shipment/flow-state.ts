@@ -207,9 +207,6 @@ export function startingPick(options: CourierRateRow[], preferred?: string | nul
 
 export type BulkMode = 'one' | 'recommended' | 'cheapest' | 'fastest'
 
-/** Bulk step 1: every parcel keeps its products' own weight and box unless one box is picked. */
-export const OWN_WEIGHT = 'own'
-
 export type BulkSkip = {
   order: DraftOrder
   reason: NonNullable<DraftOrder['blocked']> | BulkParcelSkip

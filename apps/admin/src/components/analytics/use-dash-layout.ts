@@ -4,7 +4,7 @@ import { HOME_METRICS, type HomeMetric } from '@commerce/core/home-metrics'
 import { useEffect, useState } from 'react'
 
 /** The dashboard's cards under the metric row, in Shopify's order. */
-export const DASH_CARDS = [
+const DASH_CARDS = [
   'totalSales',
   'breakdown',
   'channels',
@@ -24,7 +24,7 @@ export const DASH_CARDS = [
 export type DashCardId = (typeof DASH_CARDS)[number]
 
 /** Shopify's four top cards, with sessions where Shopify has "Orders fulfilled" (not tracked per day). */
-export const DEFAULT_METRICS: readonly HomeMetric[] = ['gross', 'returning', 'sessions', 'orders']
+const DEFAULT_METRICS: readonly HomeMetric[] = ['gross', 'returning', 'sessions', 'orders']
 
 type DashLayout = { metrics: HomeMetric[]; hidden: DashCardId[] }
 

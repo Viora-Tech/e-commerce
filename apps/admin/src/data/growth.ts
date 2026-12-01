@@ -1,24 +1,4 @@
 import type { OverviewChannel, SourceKey } from '@commerce/api'
-import { routes } from '@/lib/routes'
-
-/** Copy for the Growth section (was Marketing): campaigns, automations, links. */
-export const growthContent = {
-  index: {
-    heading: 'Growth',
-    body: 'Campaigns and automations that bring shoppers back: email, WhatsApp and discount-led promotions.',
-    action: { label: 'View discounts', href: routes.discounts.list() },
-  },
-  campaigns: {
-    heading: 'No campaigns',
-    body: 'A campaign is a one-off send to a segment of your customers: a launch, a sale or a restock.',
-    action: { label: 'View discounts', href: routes.discounts.list() },
-  },
-  automations: {
-    heading: 'No automations',
-    body: 'Automations run on their own: abandoned-checkout reminders, post-purchase follow-ups, win-back messages.',
-    action: { label: 'Notification settings', href: routes.settings.notifications() },
-  },
-} as const
 
 export const CHANNEL_LABELS: Record<OverviewChannel, string> = {
   direct: 'Direct',

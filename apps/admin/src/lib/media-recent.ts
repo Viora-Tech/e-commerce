@@ -7,7 +7,7 @@ import { type StorageScope, scopedStorageKey } from '@/lib/storage-scope'
  * defensively and quietly does nothing where storage is blocked or no store is picked.
  */
 const KEY = 'media.pick.recent'
-export const RECENT_MEDIA_MAX = 6
+const RECENT_MEDIA_MAX = 6
 
 /** The recent list after picking `picked`: newest first, one entry per file, capped. */
 export function pushRecentMedia(

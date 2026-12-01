@@ -12,7 +12,7 @@ export type QueryHistory = {
   kind: 'typing' | 'edit'
 }
 
-export const HISTORY_MAX = 100
+const HISTORY_MAX = 100
 /** Keystrokes closer together than this undo as one step. */
 export const TYPING_MERGE_MS = 800
 

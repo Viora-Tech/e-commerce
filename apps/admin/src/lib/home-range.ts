@@ -63,7 +63,7 @@ function pad(n: number): string {
 }
 
 /** A preset as dates, ending no later than today. `custom` keeps the last range. */
-export function presetRange(preset: RangePreset, now = new Date()): { from: string; to: string } {
+function presetRange(preset: RangePreset, now = new Date()): { from: string; to: string } {
   const today = istToday(now)
   const year = Number(today.slice(0, 4))
   const month = Number(today.slice(5, 7))

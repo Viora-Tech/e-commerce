@@ -32,7 +32,7 @@ const RESOURCE_TIMEOUT_MS = 4000
 /** The lighter retry gives slow files less time, so it cannot hang on what blocked the first. */
 const LIGHT_TIMEOUT_MS = 2000
 /** One attempt that has not finished by now is given up (logged), so a capture never hangs. */
-export const ATTEMPT_TIMEOUT_MS = 30_000
+const ATTEMPT_TIMEOUT_MS = 30_000
 
 /** Marks, on a video's parent, which posters stand in for its videos in the clone. */
 const POSTER_SLOT = 'data-screenshot-posters'
