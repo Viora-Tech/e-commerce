@@ -11,8 +11,8 @@ import EmptyState from '@/components/layout/empty-state'
 import PageHeader from '@/components/layout/page-header'
 import SectionPageSkeleton from '@/components/layout/section-page-skeleton'
 import StatStrip from '@/components/layout/stat-strip'
+import PaymentsSection from '@/components/payments/payments-section'
 import SettingsLinkRow from '@/components/settings/settings-link-row'
-import SettingsList from '@/components/settings/settings-list'
 import InlineState from '@/components/states/inline-state'
 import { monthlyExpensesContent } from '@/data/monthly-expenses'
 import { useCopy, useFormat } from '@/hooks/use-copy'
@@ -48,12 +48,11 @@ export default function MonthlyExpensesSettings() {
     e.endsOn === null
       ? copy.from(monthName(e.startsOn))
       : copy.range(monthName(e.startsOn), monthName(e.endsOn))
-  const reload = retry
 
   // Event handlers
   const handleSaved = () => {
     setEditing(null)
-    reload()
+    retry()
   }
   const handleDelete = async () => {
     if (!deleting) return
@@ -61,7 +60,7 @@ export default function MonthlyExpensesSettings() {
       await api.monthlyExpenses.delete({ id: deleting.id })
       toast.success(copy.deleted)
       setDeleting(null)
-      reload()
+      retry()
     } catch (err) {
       toast.error(errorText(err, copy.failed))
       throw err
@@ -72,7 +71,12 @@ export default function MonthlyExpensesSettings() {
   const canManage = hasPermission(permissions.SETTINGS_MANAGE)
   const month = view ? view.today.slice(0, 7) : ''
   const addButton = canManage ? (
-    <Button onClick={() => setEditing({ expense: null })} disabled={!view}>
+    <Button
+      variant="outline"
+      size="sm"
+      onClick={() => setEditing({ expense: null })}
+      disabled={!view}
+    >
       <Plus aria-hidden="true" />
       {copy.add}
     </Button>
@@ -80,7 +84,7 @@ export default function MonthlyExpensesSettings() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title={copy.title} subtitle={copy.intro} actions={addButton} />
+      <PageHeader title={copy.title} subtitle={copy.intro} />
       {failed && !view ? (
         <InlineState kind="error" onRetry={retry} />
       ) : !view ? (
@@ -101,10 +105,12 @@ export default function MonthlyExpensesSettings() {
               },
             ]}
           />
-          <SettingsList
+          <PaymentsSection
+            id="expenses-list"
             heading={copy.listTitle}
             description={view.gstClaimable ? copy.gst.claimable : copy.gst.notClaimable}
-            after={view.expenses.length === 0 ? <EmptyState heading={copy.empty} /> : undefined}
+            action={addButton}
+            empty={view.expenses.length === 0 ? <EmptyState heading={copy.empty} /> : undefined}
           >
             {view.expenses.map((e) => (
               <li key={e.id} className="flex items-center">
@@ -128,7 +134,7 @@ export default function MonthlyExpensesSettings() {
                 ) : null}
               </li>
             ))}
-          </SettingsList>
+          </PaymentsSection>
         </>
       )}
       {editing ? (
