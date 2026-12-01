@@ -2,9 +2,9 @@
 
 import { Button } from '@commerce/ui/shadcn/button'
 import SwitchRow from '@/components/fields/switch-row'
-import SettingsCard from '@/components/settings/settings-card'
 import { honoProductContent } from '@/data/hono-product'
 import { useCopy } from '@/hooks/use-copy'
+import PreferencesSection from './preferences-section'
 
 type HonoProductCardProps = {
   checked: boolean
@@ -31,7 +31,7 @@ export default function HonoProductCard({
   const copy = useCopy(honoProductContent)
 
   return (
-    <SettingsCard title={copy.heading} description={copy.body}>
+    <PreferencesSection title={copy.heading} description={copy.body}>
       <SwitchRow
         id="delivery-hono-product"
         label={copy.toggle}
@@ -58,6 +58,6 @@ export default function HonoProductCard({
           {copy.preview}
         </Button>
       </div>
-    </SettingsCard>
+    </PreferencesSection>
   )
 }

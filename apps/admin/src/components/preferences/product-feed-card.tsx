@@ -1,9 +1,9 @@
 'use client'
 
 import SwitchRow from '@/components/fields/switch-row'
-import SettingsCard from '@/components/settings/settings-card'
 import { productFeedContent } from '@/data/product-feed'
 import { useCopy } from '@/hooks/use-copy'
+import PreferencesSection from './preferences-section'
 
 type ProductFeedCardProps = {
   checked: boolean
@@ -34,7 +34,7 @@ export default function ProductFeedCard({
   const copy = useCopy(productFeedContent)
 
   return (
-    <SettingsCard title={copy.heading} description={copy.body}>
+    <PreferencesSection title={copy.heading} description={copy.body}>
       <SwitchRow
         id="feeds-products"
         label={copy.toggle}
@@ -70,6 +70,6 @@ export default function ProductFeedCard({
           {saved ? null : <p className="text-caption text-muted-foreground">{copy.saveFirst}</p>}
         </div>
       ) : null}
-    </SettingsCard>
+    </PreferencesSection>
   )
 }

@@ -1,10 +1,10 @@
 import { PREFERENCE_LIMITS } from '@commerce/core/preferences'
 
-/** Copy for Online Store › Preferences. */
+/** Copy for Online Store › Preferences, in Shopify's order and words where Shopify has them. */
 export const preferencesContent = {
   title: 'Preferences',
-  subtitle:
-    'How your storefront shows up in search and social, who can visit it, and what it tracks.',
+  /** The slim bar: "‹ Online Store / Preferences". */
+  section: 'Online Store',
   unsaved: 'Unsaved preferences',
   save: 'Save',
   discard: 'Discard',
@@ -12,26 +12,17 @@ export const preferencesContent = {
   failed: 'Could not save preferences',
   loadFailed: 'Could not load preferences',
   seo: {
-    heading: 'Title and meta description',
-    body: 'Search engines and AI assistants show these for your home page.',
+    /** Shopify's one card for the share picture, home page title and description. */
+    heading: 'Social sharing image and SEO',
     title: 'Home page title',
     titleHelp: 'Leave blank to use your store name.',
     description: 'Meta description',
-    descriptionHelp: 'One or two sentences about what you sell.',
-    count: (n: number, max: number) => `${n} of ${max} characters`,
-    preview: 'Search result preview',
-  },
-  share: {
-    heading: 'Share preview',
-    body: 'How the link looks on WhatsApp.',
-    noDescription: 'Add a meta description so search results say what you sell.',
+    descriptionPlaceholder: 'Enter a description to be shown on search engines like Google',
+    count: (n: number, max: number) => `${n} of ${max} characters used`,
   },
   social: {
-    heading: 'Social sharing image',
-    body: 'Shown when your store link is shared on WhatsApp, Instagram, X or Facebook. 1200 by 628 works best.',
-    pick: 'Choose image',
-    placeholder: 'Choose an image from your files',
-    placeholderHint: '1200 × 628 pixels, JPG or PNG',
+    pick: 'Add image',
+    placeholderHint: 'Recommended: 1200 × 628 px',
     change: 'Change',
     remove: 'Remove',
     dialog: 'Choose a social sharing image',
@@ -40,17 +31,15 @@ export const preferencesContent = {
     altHelp: 'Read aloud by screen readers when the image is shared.',
   },
   password: {
-    heading: 'Password protection',
-    body: 'Only visitors with the password can see your storefront. Useful before launch.',
-    enabled: 'Restrict access with a password',
+    heading: 'Store access',
+    enabled: 'Private mode',
+    enabledHelp: 'Displays a landing page that requires a password to enter your store',
     password: 'Password',
     passwordHelp: `At least ${PREFERENCE_LIMITS.passwordMin} characters. Changing it signs every visitor out.`,
-    message: 'Message for visitors',
+    message: 'Message to your visitors',
     messageHelp: 'Shown on the password page, e.g. "Opening soon".',
   },
   indexing: {
-    heading: 'Search engine visibility',
-    body: 'Whether Google, Bing and AI assistants can list your store. Changes reach robots.txt, your sitemap and every page within a minute.',
     search: 'Let search engines index my store',
     searchHelp:
       'Turn off while you set up or test. Pages carry a noindex tag and robots.txt asks crawlers to stay out; pages already listed drop out over the following weeks.',
