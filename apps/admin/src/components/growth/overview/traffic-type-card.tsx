@@ -25,7 +25,7 @@ export default function TrafficTypeCard({ counts }: TrafficTypeCardProps) {
   const total = TRAFFIC_TYPES.reduce((n, t) => n + counts[t], 0)
 
   return (
-    <Card inset={5} gap={4} className="min-w-0">
+    <Card inset={5} gap={4} className="h-full min-w-0">
       <MetricLabel help={copy.help} className="text-body-strong text-foreground">
         {copy.label}
       </MetricLabel>

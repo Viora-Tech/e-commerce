@@ -17,6 +17,8 @@ type AttributedSalesCardProps = {
   days: string[]
   /** Attribution's full-width version: a taller chart with a daily / weekly switch. */
   detailed?: boolean
+  /** Dated legend (Shopify's "1 Nov – 1 Dec 2026"); no dashed line when `previous` is null. */
+  legend?: { current: string; previous: string | null }
 }
 
 type Grain = 'day' | 'week'
@@ -42,6 +44,7 @@ export default function AttributedSalesCard({
   total,
   days,
   detailed = false,
+  legend,
 }: AttributedSalesCardProps) {
   // Hooks
   const copy = useCopy(growthHomeContent.attributed)
@@ -93,13 +96,39 @@ export default function AttributedSalesCard({
       <GrowthTrendChart
         points={points}
         series={[
-          { key: 'before', label: copy.previous, color: 'var(--muted-foreground)', dashed: true },
-          { key: 'value', label: copy.current, color: 'var(--chart-1)' },
+          ...(legend && legend.previous === null
+            ? []
+            : [
+                {
+                  key: 'before',
+                  label: legend?.previous ?? copy.previous,
+                  color: 'var(--muted-foreground)',
+                  dashed: true,
+                },
+              ]),
+          { key: 'value', label: legend?.current ?? copy.current, color: 'var(--chart-1)' },
         ]}
         formatValue={fmt.moneyCompact}
         emptyNote={copy.empty}
         className={detailed ? 'h-64' : 'h-44'}
       />
+      {legend ? (
+        <ul className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-caption text-muted-foreground">
+          <li className="flex items-center gap-1.5">
+            <span aria-hidden className="size-2 rounded-full bg-chart-1" />
+            {legend.current}
+          </li>
+          {legend.previous ? (
+            <li className="flex items-center gap-1.5">
+              <span
+                aria-hidden
+                className="size-2 rounded-full border border-dashed border-muted-foreground"
+              />
+              {legend.previous}
+            </li>
+          ) : null}
+        </ul>
+      ) : null}
     </Card>
   )
 }
