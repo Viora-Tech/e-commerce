@@ -50,6 +50,11 @@ appearance, payments or checkout). One line per page:
   "Your locations" heading (Shopify's + Location), the heading and "How orders are sent" now
   sit above their cards. Rows, drag order and the parcels setting unchanged. Not copied: the POS
   column and Point of Sale card (no POS).
+- **Notifications** (/settings/notifications): first screen in Shopify's sections: Sender email
+  (heading with its line; Sender email, How messages are sent), Messages (Customer messages,
+  Messages to you, each with an icon and Shopify-like line), Advanced (dev only). Status line and
+  every detail unchanged (UI only). Wider column checked: the Customer messages table fits. Not
+  copied: Fulfillment request notification, Webhooks (none in Notifications).
 
 Checked: tsc (admin, no errors in these files), biome, `lint:components`, domains vitest. Not yet
 looked at on localhost after the change: the browser extension disconnected mid-session.

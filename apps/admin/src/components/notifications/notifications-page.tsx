@@ -1,6 +1,6 @@
 'use client'
 
-import { Palette, PlugConnect } from '@commerce/ui/icons'
+import { Bell, Inbox, Palette, PlugConnect, SquareTerminal, UserRound } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import Link from 'next/link'
 import { useQueryState } from 'nuqs'
@@ -12,6 +12,7 @@ import HelpFooter from '@/components/payments/help-footer'
 import HealthLine from '@/components/settings/health-line'
 import SettingsDrill from '@/components/settings/settings-drill'
 import SettingsDrillPanel from '@/components/settings/settings-drill-panel'
+import SettingsSectionsHome from '@/components/settings/settings-sections-home'
 import { SETTINGS_SKELETON_ROWS } from '@/components/settings/settings-skeleton-rows'
 import SettingsTable from '@/components/settings/settings-table'
 import WhatsThisHelp from '@/components/settings/whats-this-help'
@@ -174,9 +175,65 @@ export default function NotificationsPage() {
     ...(DEV ? [{ id: 'advanced', title: r.advanced, value: r.advancedValue }] : []),
   ]
 
+  const value: Record<string, string | undefined> = Object.fromEntries(
+    drillRows.map((row) => [row.id, row.value]),
+  )
+  const home = (
+    <SettingsSectionsHome
+      sections={[
+        {
+          id: 'notifications-sender',
+          heading: r.senderHeading,
+          description: senderEmailCopy.help,
+          rows: [
+            { id: 'sender', icon: <Inbox />, title: r.sender, value: value.sender },
+            {
+              id: 'how-messages-are-sent',
+              icon: <PlugConnect />,
+              title: r.sending,
+              hint: r.sendingHint,
+              value: value['how-messages-are-sent'],
+            },
+          ],
+        },
+        {
+          id: 'notifications-messages',
+          heading: r.messagesHeading,
+          rows: [
+            {
+              id: 'messages',
+              icon: <UserRound />,
+              title: r.customers,
+              hint: r.customersHint,
+              value: value.messages,
+            },
+            { id: 'you', icon: <Bell />, title: r.you, hint: r.youHint, value: value.you },
+          ],
+        },
+        ...(DEV
+          ? [
+              {
+                id: 'notifications-advanced',
+                heading: r.advanced,
+                rows: [
+                  {
+                    id: 'advanced',
+                    icon: <SquareTerminal />,
+                    title: r.advanced,
+                    hint: r.advancedHint,
+                  },
+                ],
+              },
+            ]
+          : []),
+      ]}
+    />
+  )
+
   return (
     <div className="flex flex-col gap-4">
       <SettingsDrill
+        home={home}
         rows={drillRows}
         backLabel={r.back}
         header={{
