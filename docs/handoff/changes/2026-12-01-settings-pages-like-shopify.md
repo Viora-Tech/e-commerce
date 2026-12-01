@@ -41,6 +41,11 @@ appearance, payments or checkout). One line per page:
   delivery / Pickup in store rows (ours live on each location), Delivery customizations, Custom
   order fulfillment. Also fixed the file's existing `lint:components` ordering errors (moved one
   derived line into render logic).
+- **Taxes and duties** (/settings/taxes, GST and invoices): first screen in Shopify-style sections
+  via `settings-sections-home`: Tax registrations (GST numbers, GST registration), Tax
+  calculation (How you charge GST), Invoices (Invoice numbers, E-invoicing coming soon), each with
+  an icon and a quiet line. UI only: values, save and every detail unchanged. Not copied: Shopify
+  Tax service, the tax regions table and duties / customs (no such settings for India).
 
 Checked: tsc (admin, no errors in these files), biome, `lint:components`, domains vitest. Not yet
 looked at on localhost after the change: the browser extension disconnected mid-session.
