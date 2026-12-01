@@ -10,10 +10,9 @@ import {
   orderLine,
   orderNote,
   type ParcelDeliveryEstimate,
-  type StoreTx,
   store,
 } from '@commerce/db'
-import { eq, sql } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import { isAbroad, taxRegimeFor } from '../checkout/address-abroad'
 import { tagsForRisk } from '../cod-rto/risk'
 import { applyDiscount } from '../discounts/evaluate'
@@ -29,6 +28,7 @@ import { StoreAddressSchema } from '../settings/general'
 import { saveParcelIds } from '../shipping/delivery-options/booking'
 import { rateRowId } from '../shipping/local-options'
 import { primaryRateId } from '../shipping/profiles'
+import { storeExportMode } from '../tax/export-mode'
 import { computeOrderGst } from '../tax/gst'
 import { parseStoreTax } from '../tax/settings'
 import type { WorkflowStep } from '../workflow/run'
@@ -181,7 +181,7 @@ export const createOrder: WorkflowStep<State> = {
     // An export (address abroad) has no Indian GST state; under a LUT it carries no GST at all.
     const countryCode = input.checkout?.address.countryCode
     const abroad = isAbroad(countryCode)
-    const mode = abroad ? await exportMode(ctx.tx, ctx.storeId) : null
+    const mode = abroad ? await storeExportMode(ctx.tx, ctx.storeId) : null
     const taxRegime = taxRegimeFor(countryCode, mode)
     const zeroRated = taxRegime === 'export_lut'
     const shipToState = abroad ? null : (input.checkout?.address.stateCode ?? null)
@@ -458,15 +458,4 @@ export const createOrder: WorkflowStep<State> = {
     // The shopper's open draft used again stays; the rolled-back transaction restores it.
     if (!draft?.reuse && !rewrite) await ctx.tx.delete(order).where(eq(order.id, orderId))
   },
-}
-
-/**
- * The GST invoices app's export setting (`invoice_settings.settings.exportMode`): `igst` when
- * the store pays IGST on exports and claims it back, else `lut` (no row, or the app's default).
- */
-async function exportMode(tx: StoreTx, storeId: string): Promise<'lut' | 'igst'> {
-  const rows = await tx.execute<{ mode: string | null }>(
-    sql`select settings ->> 'exportMode' as mode from invoice_settings where store_id = ${storeId} limit 1`,
-  )
-  return rows[0]?.mode === 'igst' ? 'igst' : 'lut'
 }

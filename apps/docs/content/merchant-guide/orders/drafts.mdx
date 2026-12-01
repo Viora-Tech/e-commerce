@@ -14,6 +14,30 @@ dates) and **Total** (a min and max in rupees). Open a draft, add products, set 
 invoice** (the customer gets a pay link) or **Convert to order**. A converted draft is billed
 for GST the same way a checkout order is, including the warehouse's GST number.
 
+## Customers outside India
+
+A draft can ship to any country. In **Shipping address**, pick the **Country/region** first:
+the countries your [markets](/merchant-guide/markets) sell to are listed first, then every other
+country. India keeps the PIN code and state. Elsewhere the form asks for the city, the **State,
+province or region** (a list for the US, Canada and Australia, free text elsewhere), the
+**Postal/ZIP code** (checked for countries with a known format, optional where most addresses
+have none) and a phone with its country code. The billing address has the same picker.
+
+- **Market**: under the country, the draft says which market it sells under. Prices are charged
+  in rupees, as at checkout, with about what the customer sees in their currency. When **no
+  market sells to that country**, a warning says so with **Create market**; **Send invoice** and
+  **Convert to order** stay off until a market includes the country. Products the market's
+  catalog does not sell also stop the convert.
+- **Shipping**: **Add shipping** lists the rates for that address from your shipping zones,
+  including live courier prices (one line per ShipGlobal service) when a zone's rate is
+  **Calculated by courier**, then **Custom rate**. The order books the service you picked when
+  you create its shipment. Changing the country removes a rate picked for the old one.
+- **GST**: an order to another country is an export. Under your LUT it shows **GST 0% (export)**
+  and the order carries no GST, the same as a checkout from abroad and as the GST invoice prints
+  it. If the GST invoices app is set to pay IGST on exports, the line shows the IGST instead.
+- **Payment**: cash on delivery is not offered abroad. The invoice's pay page is the same as a
+  checkout's.
+
 ## Paying with store credit
 
 When the draft's customer has [store credit](/merchant-guide/customers/customers#store-credit), the

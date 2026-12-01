@@ -5,6 +5,7 @@ import {
   contactPhoneFrom,
   customItemErrors,
   customItemLine,
+  draftStateCode,
   draftStoreCreditMax,
   draftStoreCreditProblem,
   draftStoreCreditUsable,
@@ -12,6 +13,7 @@ import {
   EMPTY_ADDRESS,
   emptyDraft,
   formToDraft,
+  missingAddressParts,
   patchDraft,
   stateFor,
 } from './draft-form-state'
@@ -135,5 +137,49 @@ describe('store credit on a draft (store credit step 3)', () => {
     expect(patchDraft(withCustomer, { customerId: 'c1' }).storeCreditPaise).toBe(50_000)
     expect(patchDraft(withCustomer, { note: 'hi' }).storeCreditPaise).toBe(50_000)
     expect(patchDraft(withCustomer, { storeCreditPaise: 0 }).storeCreditPaise).toBe(0)
+  })
+})
+
+describe('a draft address abroad', () => {
+  const us = {
+    ...EMPTY_ADDRESS,
+    name: 'Jordan Lee',
+    line1: '500 Market St',
+    city: 'San Francisco',
+    stateCode: 'CA',
+    pincode: '94105',
+    phone: '+14155550100',
+    countryCode: 'US',
+  }
+
+  it("is judged by its country's rule, not India's PIN code", () => {
+    expect(missingAddressParts(us)).toEqual([])
+    expect(missingAddressParts({ ...us, pincode: '9410' })).toEqual(['pincode'])
+    expect(missingAddressParts({ ...us, stateCode: '' })).toEqual(['stateCode'])
+    // The UAE mostly has no postcode and needs no region.
+    expect(missingAddressParts({ ...us, countryCode: 'AE', stateCode: '', pincode: '' })).toEqual(
+      [],
+    )
+  })
+
+  it('is sent with its country, and has no Indian state for discount checks', () => {
+    const f = { ...emptyDraft(), address: us }
+    expect(formToDraft(f).shipping).toMatchObject({ countryCode: 'US', stateCode: 'CA' })
+    expect(draftStateCode(f)).toBeNull()
+    expect(
+      draftStateCode({
+        ...f,
+        address: { ...us, countryCode: 'IN', stateCode: 'HR', pincode: '122001' },
+      }),
+    ).toBe('HR')
+  })
+
+  it('drops a rate priced for another country when the country changes', () => {
+    const rate = { rateId: 'r~SGD', name: 'ShipGlobal Direct' }
+    const f = { ...emptyDraft(), address: us, shippingPaise: 125_000, shippingRate: rate }
+    const moved = patchDraft(f, { address: { ...us, countryCode: 'CA' } })
+    expect(moved).toMatchObject({ shippingRate: null, shippingPaise: 0 })
+    const typed = patchDraft(f, { address: { ...us, city: 'Oakland' } })
+    expect(typed).toMatchObject({ shippingRate: rate, shippingPaise: 125_000 })
   })
 })

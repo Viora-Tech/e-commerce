@@ -1,13 +1,31 @@
-import { stateForPincode, stateMatchesPincode } from '@commerce/core/checkout-settings'
+import { isAbroad } from '@commerce/core/checkout-address'
 import { validateGstin } from '@commerce/core/gstin'
 import type { PaymentTerms } from '@commerce/core/payment-terms'
+import {
+  addressPayload,
+  addressToForm,
+  type DraftAddressForm,
+  EMPTY_ADDRESS,
+} from '@/components/drafts/draft-address-state'
 import type { api } from '@/lib/api-client'
+
+export {
+  type AddressPart,
+  EMPTY_ADDRESS,
+  missingAddressParts,
+  stateFor,
+} from '@/components/drafts/draft-address-state'
 
 type Draft = NonNullable<Awaited<ReturnType<typeof api.orders.getDraft>>>
 
 type Found = NonNullable<Awaited<ReturnType<typeof api.customers.get>>>
 
 type SavedAddress = Found['addresses'][number]
+
+/** The rate picked in "Add shipping" (`DraftShippingRateSchema` in core). */
+export type DraftShippingRate = NonNullable<
+  Parameters<typeof api.orders.saveDraft>[0]['draft']['shippingRate']
+>
 
 /** The server's answer for a discount code on this draft (`orders.checkDraftDiscount`). */
 export type DraftCodeCheck = Awaited<ReturnType<typeof api.orders.checkDraftDiscount>>
@@ -44,15 +62,7 @@ export type DraftFormState = {
   customerName: string
   email: string
   phone: string
-  address: {
-    name: string
-    line1: string
-    line2: string
-    city: string
-    stateCode: string
-    pincode: string
-    phone: string
-  }
+  address: DraftAddressForm
   /** "Billing address is the same as shipping"; on for a new draft. */
   billingSameAsShipping: boolean
   /** The billing address when it differs: the shipping parts plus a company and its GSTIN. */
@@ -63,6 +73,8 @@ export type DraftFormState = {
   /** A store discount code; when set it replaces the manual discount. '' for none. */
   discountCode: string
   shippingPaise: number
+  /** The rate picked in "Add shipping" (a courier service abroad); null for a typed charge. */
+  shippingRate: DraftShippingRate | null
   paymentMethod: string
   /** "Payment due later" terms (#1029); '' = paid now. */
   paymentTerms: string
@@ -74,17 +86,6 @@ export type DraftFormState = {
    * from the balance only when the draft converts. Picking another customer clears it.
    */
   storeCreditPaise: number
-}
-
-export const EMPTY_ADDRESS: DraftFormState['address'] = {
-  name: '',
-  line1: '',
-  line2: '',
-  city: '',
-  // Blank, not a guess: the merchant picks it, or the PIN code fills it (#1028).
-  stateCode: '',
-  pincode: '',
-  phone: '',
 }
 
 const EMPTY_BILLING: DraftFormState['billing'] = {
@@ -106,43 +107,13 @@ export const emptyDraft = (): DraftFormState => ({
   discountLabel: '',
   discountCode: '',
   shippingPaise: 0,
+  shippingRate: null,
   paymentMethod: 'manual',
   paymentTerms: '',
   paymentDueDate: '',
   note: '',
   storeCreditPaise: 0,
 })
-
-type AddressRow = {
-  name: string
-  line1: string
-  line2: string | null
-  city: string
-  stateCode: string
-  pincode: string
-  phone: string
-}
-
-/** A saved address (an order snapshot or a customer's book entry) as the form's fields. */
-const addressToForm = (a: AddressRow): DraftFormState['address'] => ({
-  name: a.name,
-  line1: a.line1,
-  line2: a.line2 ?? '',
-  city: a.city,
-  stateCode: stateFor(a.pincode, a.stateCode),
-  pincode: a.pincode,
-  phone: a.phone,
-})
-
-/**
- * The state an address should show: its own when the PIN code allows it, else the one state the
- * PIN code belongs to (a saved "Haryana" on a Thane PIN, #1028), else what it had.
- */
-export function stateFor(pincode: string, stateCode: string | null | undefined): string {
-  const saved = (stateCode ?? '').trim().toUpperCase()
-  if (saved && stateMatchesPincode(pincode, saved)) return saved
-  return stateForPincode(pincode) ?? saved
-}
 
 /**
  * The phone for the draft's contact field when a customer is picked: their contact phone, else
@@ -173,6 +144,21 @@ function billingToForm(d: Draft): Pick<DraftFormState, 'billingSameAsShipping' |
       businessName: d.buyerBusinessName ?? '',
       gstin: d.buyerGstin ?? '',
     },
+  }
+}
+
+/** The rate a saved draft was given in "Add shipping" (its order snapshot), if any. */
+function shippingRateFrom(d: Draft): DraftShippingRate | null {
+  const s = d.shipping
+  if (!s?.rateId) return null
+  return {
+    rateId: s.rateId,
+    name: s.rateName,
+    zoneId: s.zoneId,
+    zoneName: s.zoneName,
+    minTransitDays: s.minTransitDays,
+    maxTransitDays: s.maxTransitDays,
+    courier: s.courier ?? null,
   }
 }
 
@@ -214,48 +200,12 @@ export function draftToForm(d: Draft): DraftFormState {
     discountLabel: d.discountCode ? '' : (d.discountLabel ?? ''),
     discountCode: d.discountCode ?? '',
     shippingPaise: d.shippingPaise,
+    shippingRate: shippingRateFrom(d),
     paymentMethod: d.paymentMethod ?? 'manual',
     paymentTerms: d.paymentTerms ?? '',
     paymentDueDate: d.paymentDueAt ? new Date(d.paymentDueAt).toISOString().slice(0, 10) : '',
     note: d.note,
     storeCreditPaise: d.storeCreditPaise,
-  }
-}
-
-/** The parts an address needs before an order can ship to it, in form order. */
-export type AddressPart = 'name' | 'line1' | 'city' | 'stateCode' | 'pincode' | 'phone'
-
-/**
- * What the address still lacks. Its phone may be left blank when the customer's phone is
- * filled in: that number is used (#844: the draft could not be converted because the phone
- * was only typed in the Customer card).
- */
-export function missingAddressParts(
-  a: DraftFormState['address'],
-  fallbackPhone = '',
-): AddressPart[] {
-  const missing: AddressPart[] = []
-  if (!a.name.trim()) missing.push('name')
-  if (!a.line1.trim()) missing.push('line1')
-  if (!a.city.trim()) missing.push('city')
-  if (!a.stateCode) missing.push('stateCode')
-  if (!/^\d{6}$/.test(a.pincode.trim())) missing.push('pincode')
-  if (!a.phone.trim() && !fallbackPhone.trim()) missing.push('phone')
-  return missing
-}
-
-/** Only an address with the required parts is sent; a half-typed one is dropped. */
-function addressPayload(a: DraftFormState['address'], fallbackPhone = '') {
-  if (missingAddressParts(a, fallbackPhone).length > 0) return null
-  const phone = a.phone.trim() || fallbackPhone.trim()
-  return {
-    name: a.name,
-    line1: a.line1,
-    ...(a.line2 ? { line2: a.line2 } : {}),
-    city: a.city,
-    stateCode: a.stateCode,
-    pincode: a.pincode.trim(),
-    phone,
   }
 }
 
@@ -314,6 +264,7 @@ export function formToDraft(f: DraftFormState) {
     discountLabel: f.discountLabel || null,
     discountCode: f.discountCode || null,
     shippingPaise: f.shippingPaise,
+    shippingRate: f.shippingRate,
     paymentMethod: f.paymentMethod || null,
     paymentTerms: (f.paymentTerms || null) as PaymentTerms | null,
     paymentDueDate: f.paymentTerms === 'fixed' && f.paymentDueDate ? f.paymentDueDate : null,
@@ -336,9 +287,12 @@ export function savedCodeCheck(d: Draft | null): DraftCodeCheck | null {
   }
 }
 
-/** The shipping state a code is checked against: only a complete address has one, as on save. */
+/**
+ * The shipping state a code is checked against: only a complete address in India has one, as on
+ * save (an address abroad has no Indian state).
+ */
 export const draftStateCode = (f: DraftFormState): string | null =>
-  addressPayload(f.address, f.phone)?.stateCode ?? null
+  isAbroad(f.address.countryCode) ? null : (addressPayload(f.address, f.phone)?.stateCode ?? null)
 
 const draftSubtotal = (lines: DraftLine[]): number =>
   lines.reduce((sum, l) => sum + l.quantity * l.unitPricePaise, 0)
@@ -449,14 +403,22 @@ export const draftForCustomer = (found: Found): DraftFormState => {
 
 /**
  * A change to the form. Store credit belongs to the customer it was applied for, so picking
- * another customer (or none) clears it.
+ * another customer (or none) clears it; a picked shipping rate belongs to the country it was
+ * priced for, so another country clears it and its charge.
  */
 export function patchDraft(f: DraftFormState, next: Partial<DraftFormState>): DraftFormState {
   const merged = { ...f, ...next }
   const otherCustomer = next.customerId !== undefined && next.customerId !== f.customerId
+  // A rate was priced for the old country (a courier service abroad): it goes with it.
+  const otherCountry =
+    next.address !== undefined && next.address.countryCode !== f.address.countryCode
+  const shipping =
+    otherCountry && f.shippingRate && next.shippingRate === undefined
+      ? { shippingRate: null, shippingPaise: 0 }
+      : {}
   return otherCustomer && next.storeCreditPaise === undefined
-    ? { ...merged, storeCreditPaise: 0 }
-    : merged
+    ? { ...merged, ...shipping, storeCreditPaise: 0 }
+    : { ...merged, ...shipping }
 }
 
 /** The most store credit the draft can take: the balance, but never more than the total. */

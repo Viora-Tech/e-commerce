@@ -79,6 +79,7 @@ import dhlExpress from './dhl-express'
 import discounts from './discounts'
 import documentTemplates from './document-templates'
 import domains from './domains'
+import draftAbroad from './draft-abroad'
 import draftStoreCredit from './draft-store-credit'
 import drafts from './drafts'
 import dtdc from './dtdc'
@@ -325,6 +326,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...giftCards,
   ...giftCardDetail,
   ...drafts,
+  ...draftAbroad,
   ...draftStoreCredit,
   ...checkoutDraftEdit,
   ...domains,

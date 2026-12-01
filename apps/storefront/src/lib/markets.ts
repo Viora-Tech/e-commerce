@@ -1,3 +1,4 @@
+import { marketForCountry } from '@commerce/core/markets'
 import type { StoreMarketRoute } from '@commerce/db'
 
 /**
@@ -178,7 +179,8 @@ export function pickMarket(input: {
   const named = fromSegment(live, home, first.toLowerCase())
   if (named) return finish(named.market, named.locale, 'prefix', `/${first}`, `/${rest.join('/')}`)
   if (byDomain) return finish(byDomain, byDomain.locale, 'domain')
-  const chosen = saved ? live.find((m) => m.countries.includes(saved.country)) : undefined
+  // The same rule a draft order's shipping country picks its market by.
+  const chosen = saved ? marketForCountry(live, saved.country) : null
   if (chosen) {
     const locale =
       saved?.locale && languagesOf(chosen).includes(saved.locale) ? saved.locale : chosen.locale

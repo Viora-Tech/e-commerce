@@ -41,6 +41,12 @@ import {
   sendRecovery,
   storeAbandonedStats,
 } from '../services/draft.service'
+import {
+  assertStoreDraftSellable,
+  quoteStoreDraftShipping,
+  storeDraftMarket,
+  storeDraftSellable,
+} from '../services/draft-abroad.service'
 import { draftCreator } from '../services/draft-creator.service'
 import { takeOverStoreCheckoutDraft } from '../services/draft-take-over.service'
 import { markDraftSeen } from '../services/drafts-seen.service'
@@ -141,6 +147,8 @@ export const draftAndAbandonedRoutes = {
         totalPaise: z.number().int().min(0),
         reductionPaise: z.number().int().min(0).default(0),
         stateCode: z.string().trim().max(3).nullish(),
+        /** The shipping country: abroad is an export, zero-rated under a LUT. */
+        countryCode: z.string().trim().length(2).nullish(),
       }),
     )
     .handler(({ context, input }) =>
@@ -149,7 +157,41 @@ export const draftAndAbandonedRoutes = {
         totalPaise: input.totalPaise,
         reductionPaise: input.reductionPaise,
         stateCode: input.stateCode ?? null,
+        countryCode: input.countryCode ?? null,
       }),
+    ),
+
+  /**
+   * The market a draft's shipping country falls in (the storefront's rule), its prices for
+   * display, and the draft's products its catalog does not sell. Abroad with no market: blocked.
+   */
+  draftMarket: can(permissions.DRAFTS_READ)
+    .input(
+      z.object({
+        countryCode: z.string().trim().length(2),
+        variantIds: z.array(z.uuid()).max(PAGE_SIZE_MAX).default([]),
+      }),
+    )
+    .handler(({ context, input }) => storeDraftMarket(context.tx, context.scope.storeId, input)),
+
+  /**
+   * "Add shipping" on a draft: the store's rates for its lines to its address, abroad with
+   * the courier's live services ("Calculated by courier"), cheapest first. Nothing is saved.
+   */
+  quoteDraftShipping: can(permissions.DRAFTS_WRITE)
+    .input(
+      z.object({
+        lines: DraftInputSchema.shape.lines,
+        valuePaise: z.number().int().min(0),
+        to: z.object({
+          countryCode: z.string().trim().length(2),
+          pincode: z.string().trim().max(12),
+          stateCode: z.string().trim().max(80),
+        }),
+      }),
+    )
+    .handler(({ context, input }) =>
+      quoteStoreDraftShipping(context.tx, context.scope.storeId, input),
     ),
 
   /**
@@ -185,6 +227,8 @@ export const draftAndAbandonedRoutes = {
       if (!draft.email) {
         throw new ORPCError('BAD_REQUEST', { message: 'Add an email address first' })
       }
+      // Abroad with no market selling there: the pay link would end in a refused convert.
+      await assertStoreDraftSellable(context.tx, context.scope.storeId, draft)
       if (draft.storeCreditPaise > 0 && draft.storeCreditPaise >= draft.totalPaise) {
         throw new ORPCError('BAD_REQUEST', {
           message:
@@ -207,7 +251,7 @@ export const draftAndAbandonedRoutes = {
       let skipped = 0
       for (const id of input.ids) {
         const email = await draftEmail(context.tx, context.scope.storeId, id)
-        if (!email) {
+        if (!email || !(await storeDraftSellable(context.tx, context.scope.storeId, id))) {
           skipped++
           continue
         }

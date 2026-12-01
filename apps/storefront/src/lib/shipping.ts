@@ -4,13 +4,13 @@ import {
   activeDeliveryConfig,
   type CourierQuoter,
   cartShippingHintFor,
+  courierQuoterFor,
   type DeliveryEstimate,
   domesticShippingProvider,
   getCart,
   parseShippingSettings,
   previewCartParcels,
   quoteCartShipping,
-  resolveShippingProviders,
   type Serviceability,
   type ShippingRateOption,
   type ShippingSettings,
@@ -49,7 +49,7 @@ import {
 } from './delivery-options'
 import { itemTitle, parcelFrom, pricedParcels, type ShopperParcel } from './parcels'
 import { arrivalLabel, fastestRate, type RateWindow, rateWindow } from './rate-dates'
-import { abroadShipping, providerOptions } from './shipping-abroad'
+import { abroadShipping } from './shipping-abroad'
 
 const env = () => loadEnv(process.env)
 
@@ -68,24 +68,11 @@ export async function loadShippingSettings(
  * throws, so its rate is not offered.
  */
 export function storeCourierQuoter(storeId: string): CourierQuoter {
-  return async (tx, q) => {
-    const settings = await loadShippingSettings(tx, storeId)
-    const { shipping } = await registriesForStore(tx, storeId)
-    const provider = resolveShippingProviders(
-      shipping,
-      settings,
-      env().SETTINGS_SECRET,
-    ).providers.find((p) => p.id === q.appId)
-    if (!provider) throw new Error(`courier app ${q.appId} is not connected`)
-    return providerOptions(provider, {
-      originPincode: settings.policy.originPincode,
-      destinationPincode: q.postcode,
-      destinationCountry: q.countryCode,
-      weightGrams: q.weightGrams,
-      declaredValuePaise: q.valuePaise,
-      paymentMode: 'prepaid',
-    })
-  }
+  return courierQuoterFor(
+    storeId,
+    env().SETTINGS_SECRET,
+    async (tx) => (await registriesForStore(tx, storeId)).shipping,
+  )
 }
 
 /**

@@ -12,6 +12,8 @@ import { useCopy } from '@/hooks/use-copy'
 type DraftBillingCardProps = {
   form: DraftFormState
   onChange: (patch: Partial<DraftFormState>) => void
+  /** The countries the store's markets sell to: the Country picker lists them first. */
+  countries: readonly string[]
 }
 
 /**
@@ -19,7 +21,7 @@ type DraftBillingCardProps = {
  * a billing address with an optional company and GSTIN (checked like checkout's) for the GST
  * invoice. The place of supply stays the shipping state, as at checkout.
  */
-export default function DraftBillingCard({ form, onChange }: DraftBillingCardProps) {
+export default function DraftBillingCard({ form, onChange, countries }: DraftBillingCardProps) {
   // Hooks
   const copy = useCopy(draftEditorContent)
 
@@ -56,6 +58,7 @@ export default function DraftBillingCard({ form, onChange }: DraftBillingCardPro
           idPrefix="draft-bill"
           address={form.billing}
           onChange={(address) => set(address)}
+          countries={countries}
           afterName={
             <>
               <Field>
