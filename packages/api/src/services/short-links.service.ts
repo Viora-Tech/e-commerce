@@ -52,7 +52,7 @@ const countedOrder = and(ne(order.status, 'draft'), ne(order.status, 'cancelled'
  * Clicks, orders and revenue per link. Orders are the ones whose attribution carries the link
  * (`attribution.linkId`, stamped by the storefront when the visit came through `/l/<slug>`).
  */
-export async function shortLinkStats(
+async function shortLinkStats(
   tx: StoreTx,
   linkIds: string[],
 ): Promise<Map<string, ShortLinkStats>> {

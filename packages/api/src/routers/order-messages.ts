@@ -24,10 +24,7 @@ import { customMessage } from './custom-message'
 import { assertNotImported } from './imported-order'
 
 /** The store's WhatsApp channel (Meta Cloud API) for order messages, or null when none is set up. */
-export async function storeWhatsappChannel(
-  tx: Parameters<typeof storeRegistries>[0],
-  storeId: string,
-) {
+async function storeWhatsappChannel(tx: Parameters<typeof storeRegistries>[0], storeId: string) {
   const { notifications } = await storeRegistries(tx, storeId)
   const channels = await storeNotificationChannels(tx, storeId, {
     registry: notifications,

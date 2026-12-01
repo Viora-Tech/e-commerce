@@ -14,7 +14,7 @@ import {
   withManualCollection,
 } from '@commerce/core'
 import type { StoreTx } from '@commerce/db'
-import { customer, order, payment, refund } from '@commerce/db'
+import { order, payment, refund } from '@commerce/db'
 import type { ShippingRegistry } from '@commerce/shipping'
 import { ORPCError } from '@orpc/server'
 import { and, asc, count, desc, eq, gt, inArray, lt, lte, ne, notInArray, sum } from 'drizzle-orm'
@@ -134,7 +134,7 @@ export type OrderBalance = {
  * overpayment (an edit that lowered the total) but never puts the customer back in debt: money
  * sent back from the Refund button, without changing the order, leaves nothing to collect.
  */
-export function balanceOf(totalPaise: number, capturedPaise: number, refundedPaise: number) {
+function balanceOf(totalPaise: number, capturedPaise: number, refundedPaise: number) {
   const due = totalPaise - capturedPaise
   return due >= 0 ? due : Math.min(0, due + refundedPaise)
 }
@@ -287,14 +287,4 @@ async function stampCollection(
     .update(payment)
     .set({ checkoutSession: withManualCollection(row.checkoutSession, input.collected) })
     .where(eq(payment.id, row.id))
-}
-
-/** Customer name for the header, without pulling the whole record. */
-export async function customerName(tx: StoreTx, customerId: string | null) {
-  if (!customerId) return null
-  const [row] = await tx
-    .select({ name: customer.name })
-    .from(customer)
-    .where(eq(customer.id, customerId))
-  return row?.name ?? null
 }

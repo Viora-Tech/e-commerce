@@ -44,7 +44,7 @@ export const notDraft = ne(order.status, 'draft')
 export const onHoldSql = sql<boolean>`exists (select 1 from ${fulfillmentOrder} where ${fulfillmentOrder.orderId} = ${order.id} and ${fulfillmentOrder.heldAt} is not null and ${fulfillmentOrder.status} in ('open', 'on_hold'))`
 
 /** "#1234" or "1234" is an order number; anything else is a name or an email. */
-export function orderNumberFromSearch(search: string): number | null {
+function orderNumberFromSearch(search: string): number | null {
   const match = /^#?(\d{1,9})$/.exec(search.trim())
   return match ? Number(match[1]) : null
 }

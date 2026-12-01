@@ -79,7 +79,7 @@ export type DiscountStats = {
   usedThisMonth: number
 }
 
-export function lifecycleOf(
+function lifecycleOf(
   d: { status: string; startsAt: Date | null; endsAt: Date | null },
   now = new Date(),
 ): DiscountLifecycle {

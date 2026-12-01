@@ -4,7 +4,6 @@ import {
   CannotShipToState,
   CommerceError,
   CUSTOM_ITEM_HANDLE,
-  captureCartContact,
   checkDraftDiscountCode,
   convertDraft,
   createDraft,
@@ -37,7 +36,6 @@ import {
 import type { StoreTx } from '@commerce/db'
 import {
   address,
-  cart,
   customer,
   notification,
   order,
@@ -367,8 +365,6 @@ export const listStoreAbandoned = (
 
 export const storeAbandonedStats = (tx: StoreTx, storeId: string, days?: number) =>
   abandonedStats(ctxOf(tx, storeId), { days })
-
-export { captureCartContact }
 
 /** Send one recovery message now, from the admin's row action. */
 export async function sendRecovery(

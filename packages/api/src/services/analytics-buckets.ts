@@ -38,7 +38,7 @@ export type ResolvedRange = {
   days: string[]
 }
 
-export const DEFAULT_RANGE = '30d' as const
+const DEFAULT_RANGE = '30d' as const
 const RANGE_DAYS: Record<Exclude<RangeKey, 'custom'>, number> = {
   today: 1,
   '7d': 7,

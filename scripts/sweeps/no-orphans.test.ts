@@ -136,12 +136,6 @@ const ALLOWLIST: AllowEntry[] = [
       'the cart sums behind formatPresentmentLine / formatPresentmentCart, exported for presentment-cart.test.ts',
   },
   {
-    file: 'packages/api/src/procedures/store.ts',
-    names: ['STEP_UP_REQUIRED'],
-    reason:
-      "the step-up error code; kept for the admin's re-verify dialog (A5 task 4), which matches on it",
-  },
-  {
     file: 'packages/api/src/services/ai/answer-table.ts',
     names: ['ANSWER_TABLE_LIMITS', 'TABLE_SHOWN'],
     reason: "the AI answer table's caps, exported for ai-answer-table.test.ts",
@@ -712,48 +706,6 @@ const ALLOWLIST: AllowEntry[] = [
       'from #180; thrown in this file only, no importer checks for it yet — investigate before removing',
   },
   {
-    file: 'packages/plugin-shopify-import/src/shopify-api.ts',
-    names: ['PRODUCTS_BULK_QUERY'],
-    reason:
-      'from #180; used in this file only, exported for inspection, investigate before removing',
-  },
-  {
-    file: 'packages/api/src/services/analytics-buckets.ts',
-    names: ['DEFAULT_RANGE'],
-    reason: 'no external importer today — investigate before removing',
-  },
-  {
-    file: 'packages/api/src/services/collection.service.ts',
-    names: ['collectionByHandle', 'activeCollections'],
-    reason: 'no external importer today — investigate before removing',
-  },
-  {
-    file: 'packages/api/src/services/customer.service.ts',
-    names: ['lapsedSince'],
-    reason: 'no external importer today — investigate before removing',
-  },
-  {
-    file: 'packages/api/src/services/discount.service.ts',
-    names: ['lifecycleOf'],
-    reason: 'no external importer today — investigate before removing',
-  },
-  {
-    file: 'packages/api/src/services/order-fulfil.service.ts',
-    names: ['customerName', 'balanceOf'],
-    reason:
-      'no external importer today — customerName and balanceOf are used inside this file only (balanceOf by orderBalance); investigate before removing',
-  },
-  {
-    file: 'packages/api/src/services/page.service.ts',
-    names: ['getPublishedPageByHandle'],
-    reason: 'no external importer today — investigate before removing',
-  },
-  {
-    file: 'packages/api/src/services/staff.service.ts',
-    names: ['assertGrantable'],
-    reason: 'no external importer today — investigate before removing',
-  },
-  {
     file: 'packages/core/src/accounts/addresses.ts',
     names: ['MAX_ADDRESSES'],
     reason: 'no external importer today — investigate before removing',
@@ -935,11 +887,6 @@ const ALLOWLIST: AllowEntry[] = [
   {
     file: 'packages/core/src/marketing/send.ts',
     names: ['withUtm'],
-    reason: 'no external importer today — investigate before removing',
-  },
-  {
-    file: 'packages/core/src/media/migrate.ts',
-    names: ['MigrateStorageJobSchema'],
     reason: 'no external importer today — investigate before removing',
   },
   {
@@ -1261,12 +1208,7 @@ const ALLOWLIST: AllowEntry[] = [
   },
   {
     file: 'packages/editor/src/nodes/youtube-node.tsx',
-    names: ['$createYouTubeNode', '$isYouTubeNode'],
-    reason: 'no external importer today — investigate before removing',
-  },
-  {
-    file: 'packages/editor/src/plugins/markdown-transformers.ts',
-    names: ['HR', 'IMAGE', 'TABLE'],
+    names: ['$createYouTubeNode'],
     reason: 'no external importer today — investigate before removing',
   },
   {
@@ -1316,13 +1258,7 @@ const ALLOWLIST: AllowEntry[] = [
   },
   {
     file: 'packages/payments-razorpay/src/razorpay.ts',
-    names: [
-      'SNAPMINT_PROVIDER',
-      'buildOrderNotes',
-      'buildReceipt',
-      'buildDisplayConfig',
-      'buildMethodDisplayConfig',
-    ],
+    names: ['buildOrderNotes', 'buildReceipt', 'buildDisplayConfig', 'buildMethodDisplayConfig'],
     reason: 'no external importer today — investigate before removing',
   },
   {
@@ -1480,11 +1416,6 @@ const ALLOWLIST: AllowEntry[] = [
     reason: 'no external importer today — investigate before removing',
   },
   {
-    file: 'packages/plugin-shopify-import/src/html.ts',
-    names: ['decodeEntities'],
-    reason: 'no external importer today — investigate before removing',
-  },
-  {
     file: 'packages/plugin-shopify-import/src/api-files.ts',
     names: ['mapFile'],
     reason: 'Shopify file → our file shape (best mp4 pick), exported for its unit test',
@@ -1501,27 +1432,12 @@ const ALLOWLIST: AllowEntry[] = [
   },
   {
     file: 'packages/plugin-shopify-import/src/shopify-api.ts',
-    names: ['SHOP_QUERY', 'PRODUCTS_QUERY', 'PRODUCT_VARIANTS_QUERY', 'mapVariant', 'mapProduct'],
-    reason: 'no external importer today — investigate before removing',
-  },
-  {
-    file: 'packages/plugin-shopify-import/src/shopify-client.ts',
-    names: ['SHOPIFY_API_VERSION'],
-    reason: 'no external importer today — investigate before removing',
-  },
-  {
-    file: 'packages/plugin-shopify-import/src/write-content.ts',
-    names: ['navigationItem'],
-    reason: 'no external importer today — investigate before removing',
-  },
-  {
-    file: 'packages/plugin-shopify-import/src/write-customers.ts',
-    names: ['matchCustomer'],
+    names: ['mapVariant', 'mapProduct'],
     reason: 'no external importer today — investigate before removing',
   },
   {
     file: 'packages/plugin-shopify-import/src/write-orders.ts',
-    names: ['PLACEHOLDER_HANDLE', 'statusFor'],
+    names: ['PLACEHOLDER_HANDLE'],
     reason: 'no external importer today — investigate before removing',
   },
   {
@@ -1545,11 +1461,6 @@ const ALLOWLIST: AllowEntry[] = [
     names: ['shopifyCounts', 'importStatus'],
     reason:
       'the two halves of remainingStatus (Shopify counts, then the numbers); exported for their unit tests',
-  },
-  {
-    file: 'packages/plugin-shopify-import/src/write-orders.ts',
-    names: ['writeOrder'],
-    reason: 'one-record writer the batched writer falls back to; exported for its unit tests',
   },
   {
     file: 'packages/queue/src/visitors.ts',
@@ -1616,28 +1527,13 @@ const ALLOWLIST: AllowEntry[] = [
   },
   {
     file: 'packages/api/src/services/growth-outcomes.service.ts',
-    names: ['OUTCOME_KINDS'],
-    reason: 'no external importer today — investigate before removing',
-  },
-  {
-    file: 'packages/api/src/services/growth-outcomes.service.ts',
     names: ['isEarned', 'outcomeTotals'],
     reason: 'exported for its unit test; no other importer today',
-  },
-  {
-    file: 'packages/api/src/services/short-links.service.ts',
-    names: ['shortLinkStats'],
-    reason: 'no external importer today — investigate before removing',
   },
   {
     file: 'packages/auth/src/merchant.ts',
     names: ['validateMerchantUserInfo'],
     reason: 'exported for its unit test; no other importer today',
-  },
-  {
-    file: 'packages/blocks/src/section-settings.ts',
-    names: ['SECTION_BACKGROUND_TOKENS'],
-    reason: 'no external importer today — investigate before removing',
   },
   {
     file: 'packages/core/src/catalog/bulk-edit-schemas.ts',
@@ -1647,16 +1543,6 @@ const ALLOWLIST: AllowEntry[] = [
   {
     file: 'packages/core/src/order/profit-service.ts',
     names: ['ShipmentNotFound'],
-    reason: 'no external importer today — investigate before removing',
-  },
-  {
-    file: 'packages/core/src/order/routing-service.ts',
-    names: ['loadRoutingLocations'],
-    reason: 'no external importer today — investigate before removing',
-  },
-  {
-    file: 'packages/core/src/order/routing.ts',
-    names: ['MAX_ROUTING_LOCATIONS'],
     reason: 'no external importer today — investigate before removing',
   },
   {
@@ -1942,7 +1828,7 @@ const ALLOWLIST: AllowEntry[] = [
   },
   {
     file: 'packages/core/src/loyalty/fixtures.test-util.ts',
-    names: ['DAY', 'T0', 'settingsWith', 'addCustomer', 'signIn', 'deliveredOrder'],
+    names: ['T0', 'settingsWith', 'addCustomer', 'signIn', 'deliveredOrder'],
     reason: 'test-only fixtures shared by the loyalty v2 suites',
   },
 ]

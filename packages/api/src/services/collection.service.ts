@@ -232,35 +232,3 @@ export async function searchProducts(tx: StoreTx, search: string, limit = 20) {
     pricePaise: r.pricePaise === null ? null : Number(r.pricePaise),
   }))
 }
-
-/** Storefront: one collection with its products, sorted as the merchant chose. */
-export async function collectionByHandle(tx: StoreTx, handle: string) {
-  const [row] = await tx
-    .select()
-    .from(collection)
-    .where(and(eq(collection.handle, handle), eq(collection.status, 'active')))
-  if (!row) return null
-  const [image] = row.imageMediaId
-    ? await tx.select({ url: media.url }).from(media).where(eq(media.id, row.imageMediaId))
-    : []
-  return { ...row, imageUrl: image?.url ?? null }
-}
-
-export async function activeCollections(tx: StoreTx) {
-  const rows = await tx
-    .select({
-      id: collection.id,
-      handle: collection.handle,
-      title: collection.title,
-      imageUrl: media.url,
-    })
-    .from(collection)
-    .leftJoin(media, eq(media.id, collection.imageMediaId))
-    .where(eq(collection.status, 'active'))
-    .orderBy(asc(collection.title))
-  const counts = await countsByCollection(
-    tx,
-    rows.map((r) => r.id),
-  )
-  return rows.map((r) => ({ ...r, productCount: counts.get(r.id) ?? 0 }))
-}

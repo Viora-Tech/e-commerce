@@ -31,7 +31,6 @@ import {
   inArray,
   isNull,
   lt,
-  lte,
   ne,
   or,
   sql,
@@ -616,14 +615,4 @@ export async function customerTags(tx: StoreTx): Promise<string[]> {
     .select({ tag: sql<string>`distinct unnest(${customer.tags})` })
     .from(customer)
   return rows.map((r) => r.tag).sort()
-}
-
-/** Customers whose last order predates the window; the win-back building block. */
-export async function lapsedSince(tx: StoreTx, days: number, secret: string, now = new Date()) {
-  const cutoff = new Date(now.getTime() - days * DAY_MS)
-  const items = await tx
-    .select(SELECTION)
-    .from(c)
-    .where(and(sql`${lastOrderSql} is not null`, lte(sql`${lastOrderSql}`, cutoff)))
-  return items.map((item) => decryptListItem(item, secret))
 }

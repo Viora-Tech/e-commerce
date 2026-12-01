@@ -71,7 +71,7 @@ export type ActorContext = {
 }
 
 /** Refuses grants the actor does not hold, so nobody can promote themselves. */
-export function assertGrantable(actor: ActorContext, next: readonly string[]): Permission[] {
+function assertGrantable(actor: ActorContext, next: readonly string[]): Permission[] {
   const clean = sanitisePermissions(next)
   if (actor.isOwner) return clean
   const beyond = clean.filter((p) => !actor.permissions.includes(p))

@@ -39,7 +39,6 @@ export {
   type OrderReturnFilter,
   orderCouriers,
   orderFacets,
-  orderNumberFromSearch,
 } from './order-list-where'
 export { ORDER_VIEWS, type OrderView, viewFilter } from './order-views'
 

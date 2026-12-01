@@ -14,7 +14,7 @@ import { and, count, eq, gte, lt, ne, sql } from 'drizzle-orm'
 /** What earned the money: our campaigns, automations, discount codes and short links. */
 export type OutcomeKind = 'campaigns' | 'automations' | 'discounts' | 'links'
 
-export const OUTCOME_KINDS: OutcomeKind[] = ['campaigns', 'automations', 'discounts', 'links']
+const OUTCOME_KINDS: OutcomeKind[] = ['campaigns', 'automations', 'discounts', 'links']
 
 export type OutcomeRow = {
   kind: OutcomeKind
