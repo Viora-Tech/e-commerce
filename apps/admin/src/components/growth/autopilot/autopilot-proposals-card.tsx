@@ -5,8 +5,8 @@ import { Sparkle } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import DataCard from '@/components/layout/data-card'
 import EmptyState from '@/components/layout/empty-state'
+import MarketsSection from '@/components/markets/markets-section'
 import { growthAutopilotContent } from '@/data/growth-home'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
@@ -20,7 +20,10 @@ type AutopilotProposalsCardProps = {
 
 const waitingCount = (v: AutopilotView) => v.proposals.filter((p) => p.status === 'proposed').length
 
-/** "Plan campaigns" and the proposals it made, each waiting for approve or dismiss. */
+/**
+ * Shopify's Autopilot "Activity", heading above the box: Plan campaigns on the heading's right,
+ * then the proposals it made, each waiting for approve or dismiss.
+ */
 export default function AutopilotProposalsCard({ view, onChange }: AutopilotProposalsCardProps) {
   // Hooks
   const copy = useCopy(growthAutopilotContent)
@@ -63,11 +66,12 @@ export default function AutopilotProposalsCard({ view, onChange }: AutopilotProp
     : p.subtitle
 
   return (
-    <DataCard
-      title={p.title}
-      subtitle={subtitle}
+    <MarketsSection
+      title={copy.sections.activity}
+      className="flex flex-col gap-3 p-5"
       action={
         <Button
+          size="sm"
           loading={planning}
           disabled={!enabled || planning}
           onClick={() => void handlePlan()}
@@ -77,6 +81,7 @@ export default function AutopilotProposalsCard({ view, onChange }: AutopilotProp
         </Button>
       }
     >
+      <p className="text-caption text-muted-foreground">{subtitle}</p>
       {view.proposals.length === 0 ? (
         <EmptyState variant="inline" body={enabled ? p.empty : p.offHint} />
       ) : (
@@ -106,6 +111,6 @@ export default function AutopilotProposalsCard({ view, onChange }: AutopilotProp
           ))}
         </ul>
       )}
-    </DataCard>
+    </MarketsSection>
   )
 }

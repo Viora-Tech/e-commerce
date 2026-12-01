@@ -172,9 +172,17 @@ export const growthCampaignTabsContent = {
 } as const
 
 export const growthAutopilotContent = {
-  title: 'Autopilot',
-  summary: 'Plans email campaigns from your store’s numbers. Nothing is sent until you approve it.',
-  back: 'Growth',
+  title: 'Campaign Autopilot',
+  /** Shopify's big status line; the words between ** are drawn bold. */
+  headline: {
+    on: 'Autopilot is planning email campaigns from your store’s **carts**, **products**, **customers** and the **festival calendar**. Nothing is sent until you approve it.',
+    off: 'Turn on Autopilot and it plans email campaigns from your store’s **carts**, **products**, **customers** and the **festival calendar**, while you stay in control.',
+  },
+  sections: {
+    activity: 'Activity',
+    configuration: 'Configuration',
+    connect: 'Connect to a channel',
+  },
   status: {
     on: 'On',
     off: 'Off',

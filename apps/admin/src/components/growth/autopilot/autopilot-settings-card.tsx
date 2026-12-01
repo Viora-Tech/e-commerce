@@ -110,7 +110,7 @@ export default function AutopilotSettingsCard({ settings, onSaved }: AutopilotSe
       </fieldset>
       <fieldset className="flex flex-col gap-3">
         <legend className="mb-2 text-eyebrow text-muted-foreground">{s.budgetLabel}</legend>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4">
           <Label className="flex flex-col items-start gap-1.5 font-normal">
             <span className="text-body text-foreground">{s.messages}</span>
             <Input
