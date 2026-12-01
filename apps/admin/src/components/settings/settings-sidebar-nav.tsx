@@ -96,7 +96,8 @@ export default function SettingsSidebarNav() {
 
   return (
     <nav aria-label={copy.nav.label} className="flex flex-col gap-0.5">
-      <div className={cn(BLOCK, 'pt-1')}>
+      {/* More room under the settings search (owner, 1 Dec 2026). */}
+      <div className={cn(BLOCK, 'pt-4')}>
         <ul className="flex flex-col gap-1">
           <SettingsRow
             section={SETTINGS_HOME}
