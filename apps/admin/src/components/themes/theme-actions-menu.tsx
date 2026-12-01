@@ -1,26 +1,16 @@
 'use client'
 
-import {
-  Braces,
-  Copy,
-  Download,
-  Eye,
-  History,
-  type IconComponent,
-  Pencil,
-  Trash2,
-} from '@commerce/ui/icons'
+import { Eye, History, type IconComponent, Pencil, Trash2 } from '@commerce/ui/icons'
 import ActionMenu from '@/components/layout/action-menu'
 import { themesContent } from '@/data/themes'
 import { useCopy } from '@/hooks/use-copy'
 
 export type ThemeAction = 'rename' | 'duplicate' | 'versions' | 'download' | 'delete'
 
-const ACTION_ICONS: Record<Exclude<ThemeAction, 'delete'>, IconComponent> = {
+/* Shopify draws an icon on Preview, Rename, the version line and Delete only. */
+const ACTION_ICONS: Partial<Record<ThemeAction, IconComponent>> = {
   rename: Pencil,
-  duplicate: Copy,
   versions: History,
-  download: Download,
 }
 
 /* Shopify's groups: Preview, Rename | Duplicate, Edit code, Download | Version, Delete. */
@@ -30,10 +20,14 @@ type ThemeActionsMenuProps = {
   actions: readonly ThemeAction[]
   /** Edit code, after Duplicate (Shopify's place). */
   codeHref?: string
+  /** An imported theme's import report, after Download (where Shopify has its theme tools). */
+  reportHref?: string | undefined
+  /** The ⋯ drawn by the caller (the live card's white one on the picture). */
+  triggerClassName?: string
   /** The storefront showing this theme, opened in a new tab; first, as Shopify's Preview. */
   previewHref?: string
   /** The live theme's ⋯ sits on its card in a rim; rows keep the bare kebab. */
-  variant?: 'default' | 'outline' | 'plain'
+  variant?: 'default' | 'outline' | 'plain' | 'bare'
   /** The trigger's name for screen readers (the live card's "Live theme actions"). */
   label?: string
   disabled?: boolean
@@ -41,12 +35,15 @@ type ThemeActionsMenuProps = {
 }
 
 /**
- * The ⋯ on a theme, in Shopify's order: Preview, Rename, then Duplicate, Edit code and
- * Download, then Version history and Delete. Edit theme is its own button beside it.
+ * The ⋯ on a theme, in Shopify's order: Preview, Rename, then Duplicate, Edit code, Download
+ * (and an imported theme's report), then Version history, then Delete. Edit theme is its own
+ * button beside it.
  */
 export default function ThemeActionsMenu({
   actions,
   codeHref,
+  reportHref,
+  triggerClassName,
   previewHref,
   variant = 'outline',
   label,
@@ -73,6 +70,7 @@ export default function ThemeActionsMenu({
       size="md"
       align="end"
       disabled={disabled}
+      triggerClassName={triggerClassName}
       items={[
         {
           label: labels.preview,
@@ -83,8 +81,9 @@ export default function ThemeActionsMenu({
         },
         item('rename'),
         item('duplicate'),
-        { label: labels.editCode, icon: Braces, href: codeHref, hidden: !codeHref },
+        { label: labels.editCode, href: codeHref, hidden: !codeHref },
         item('download'),
+        { label: labels.importReport, href: reportHref, hidden: !reportHref },
         item('versions'),
         {
           label: labels.delete,

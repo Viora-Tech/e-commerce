@@ -7,7 +7,7 @@ import { themesContent } from '@/data/themes'
 const isBlank = vi.fn<(url: string) => Promise<boolean | null>>()
 vi.mock('@/lib/blank-image', () => ({ isBlankImage: (url: string) => isBlank(url) }))
 
-const { default: ThemePreviewStage } = await import('./theme-preview-stage')
+const { default: ThemeCoverPicture } = await import('./theme-cover-picture')
 
 const copy = themesContent.library
 const SHOT = 'https://cdn.test/stores/s/themes/t/thumbnail.webp?v=1'
@@ -19,20 +19,12 @@ afterEach(() => {
 })
 
 function stage(picture: string | null, cover: string | null) {
-  render(
-    <ThemePreviewStage
-      name="Glide"
-      origin="https://shop.test"
-      settings={defaultTheme}
-      picture={picture}
-      cover={cover}
-    />,
-  )
+  render(<ThemeCoverPicture name="Glide" settings={defaultTheme} picture={picture} cover={cover} />)
 }
 
 const shown = () => screen.queryByRole('img', { name: copy.thumbnail('Glide') })
 
-describe('ThemePreviewStage', () => {
+describe('ThemeCoverPicture', () => {
   it('shows the screenshot when there is one', () => {
     isBlank.mockResolvedValue(false)
     stage(SHOT, COVER)
@@ -70,26 +62,6 @@ describe('ThemePreviewStage', () => {
     expect(shown()?.getAttribute('title')).toBe(copy.pictureHint)
   })
 
-  it('shows the cover in the phone frame, then the screenshot, then the swatch', async () => {
-    isBlank.mockResolvedValue(null)
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-    const { container } = render(
-      <ThemePreviewStage
-        name="Glide"
-        origin="https://shop.test"
-        settings={defaultTheme}
-        picture={SHOT}
-        cover={COVER}
-      />,
-    )
-    const phone = () => container.querySelector('img[alt=""]') as HTMLElement
-    expect(phone().getAttribute('src')).toBe(COVER)
-    fireEvent.error(phone())
-    await waitFor(() => expect(phone()?.getAttribute('src')).toBe(SHOT))
-    fireEvent.error(phone())
-    await waitFor(() => expect(container.querySelector('img')).toBeNull())
-  })
-
   it('keeps the swatch only when there is neither', () => {
     stage(null, null)
     const swatch = shown()
@@ -109,9 +81,8 @@ describe('ThemePreviewStage', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const NEXT = 'http://localhost:3200/uploads/stores/s/media/slide-2-poster.jpg'
     render(
-      <ThemePreviewStage
+      <ThemeCoverPicture
         name="Glide"
-        origin="https://shop.test"
         settings={defaultTheme}
         picture={null}
         cover={COVER}

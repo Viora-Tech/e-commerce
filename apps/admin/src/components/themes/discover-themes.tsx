@@ -27,8 +27,8 @@ const TILES = [0, 1, 2, 3]
 
 /**
  * Shopify's "Discover themes" grid: a big picture of each preset drawn in its own colours, type
- * and corners (a header, a headline with its button, four products), the name, "Free preset"
- * and Add, which puts it in Draft themes. The last tile is Shopify's "Explore more themes",
+ * and corners (a header, a headline with its button, four products), the name, "by <brand>"
+ * (Shopify's "by Shopify") and Add, which puts it in Draft themes. The last tile is Shopify's "Explore more themes",
  * here the way in for a Shopify theme zip.
  */
 export default function DiscoverThemes({ busy, adding, onAdd }: DiscoverThemesProps) {
@@ -38,7 +38,7 @@ export default function DiscoverThemes({ busy, adding, onAdd }: DiscoverThemesPr
 
   // Render logic
   return (
-    <div className="grid gap-x-3 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="grid gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
       {THEME_PRESET_IDS.map((id) => {
         const p = THEME_PRESETS[id]
         const label = presets.items[id].label
@@ -95,8 +95,8 @@ export default function DiscoverThemes({ busy, adding, onAdd }: DiscoverThemesPr
             </div>
             <div className="flex items-start justify-between gap-3">
               <div className="flex min-w-0 flex-col">
-                <span className="truncate text-body font-medium text-ink-strong">{label}</span>
-                <span className="text-caption text-muted-foreground">{copy.presetBy}</span>
+                <span className="truncate text-body font-semibold text-ink-strong">{label}</span>
+                <span className="text-body text-muted-foreground">{copy.presetBy}</span>
               </div>
               <Button
                 variant="outline"
@@ -112,8 +112,8 @@ export default function DiscoverThemes({ busy, adding, onAdd }: DiscoverThemesPr
           </div>
         )
       })}
-      <div className="flex aspect-square flex-col justify-center gap-1 rounded-xl border border-border bg-card p-4">
-        <h3 className="text-body font-semibold text-ink-strong">{copy.bringHeading}</h3>
+      <div className="flex aspect-square flex-col justify-center gap-1 rounded-xl border border-border bg-card p-5">
+        <h3 className="text-card-title text-ink-strong">{copy.bringHeading}</h3>
         <p className="text-body text-muted-foreground">{copy.importBody}</p>
         <div className="mt-3">
           <Button

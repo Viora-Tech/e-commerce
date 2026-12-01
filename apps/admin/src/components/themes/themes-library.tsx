@@ -1,9 +1,11 @@
 'use client'
 
+import { siteConfig } from '@commerce/config/site'
 import type { RolloutHold, WebPerformance } from '@commerce/core'
 import type { ThemePackId, ThemePresetId } from '@commerce/core/theme'
 import { Copy, Palette, Plus, Store } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
+import Link from 'next/link'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import NameDialog from '@/components/fields/name-dialog'
@@ -53,6 +55,8 @@ function hostOf(origin: string): string {
   }
 }
 
+const THEMES_DOCS_URL = `${siteConfig.urls.docs}/merchant-guide/online-store/themes`
+
 /** Live first, then the library by last saved, as the server orders them. */
 function order(themes: ThemeItem[]): ThemeItem[] {
   return [...themes].sort((a, b) => {
@@ -77,8 +81,9 @@ function download(theme: ThemeItem): void {
 
 /**
  * Online Store › Themes, as Shopify's Online Store page: the slim "Online Store" bar with Preview
- * store, the live theme, the Rollouts card, Draft themes (Import, New) and Discover themes (our
- * presets and the Shopify zip import); our web performance and section packs follow.
+ * store, the live theme, the Rollouts card, Draft themes (Import, New), Discover themes (our
+ * presets and the Shopify zip import) and "Learn more about themes"; our web performance and
+ * section packs follow at the bottom.
  */
 
 export default function ThemesLibrary({
@@ -218,7 +223,7 @@ export default function ThemesLibrary({
           </Button>
         }
       />
-      <div className="mx-auto flex w-full max-w-[50rem] flex-col gap-6">
+      <div className="mx-auto flex w-full max-w-[60.5rem] flex-col gap-10">
         {passwordOn ? <StoreAccessBanner /> : null}
         {live ? (
           <CurrentThemeCard
@@ -266,7 +271,7 @@ export default function ThemesLibrary({
               }
             />
           ) : (
-            <ul className="divide-y divide-border">
+            <ul>
               {library.map((t) => (
                 <ThemeLibraryRow
                   key={t.id}
@@ -283,9 +288,33 @@ export default function ThemesLibrary({
             </ul>
           )}
         </MarketsSection>
-        <MarketsSection title={copy.discoverHeading} card={false}>
+        <MarketsSection
+          title={copy.discoverHeading}
+          card={false}
+          action={
+            <Button
+              variant="outline"
+              size="sm"
+              nativeButton={false}
+              render={<Link href={routes.onlineStore.themeImportNew()} />}
+            >
+              {copy.importAction}
+            </Button>
+          }
+        >
           <DiscoverThemes busy={busy} adding={addingPreset} onAdd={handleAddPreset} />
         </MarketsSection>
+        <p className="text-center text-body text-ink-strong">
+          {copy.learnMoreAbout}{' '}
+          <a
+            href={THEMES_DOCS_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="underline underline-offset-2 hover:no-underline"
+          >
+            {copy.learnMoreThemes}
+          </a>
+        </p>
         {performance ? <WebPerformanceStrip data={performance} /> : null}
         {canManagePacks ? <ThemePacksCard themes={themes} onSaved={handlePacks} /> : null}
       </div>

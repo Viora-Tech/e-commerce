@@ -1,5 +1,6 @@
 'use client'
 
+import { siteConfig } from '@commerce/config/site'
 import { cn } from '@commerce/ui/lib/utils'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Card } from '@commerce/ui/shadcn/card'
@@ -21,9 +22,11 @@ const BARS = [
   },
 ] as const
 
+const ROLLOUTS_DOCS_URL = `${siteConfig.urls.docs}/merchant-guide/rollouts`
+
 /**
- * Shopify's "Schedule changes to your online store" card under the live theme: the line, Try
- * Rollouts (our Markets › Rollouts) and, on the right, a small timeline drawn with theme tokens in
+ * Shopify's "Schedule changes to your online store" card under the live theme: the line with
+ * Learn more (our merchant guide), Try Rollouts (our Markets › Rollouts) and, on the right, a small timeline drawn with theme tokens in
  * place of Shopify's photo.
  */
 export default function RolloutsPromoCard() {
@@ -33,10 +36,24 @@ export default function RolloutsPromoCard() {
 
   // Render logic
   return (
-    <Card inset="none" gap="none" className="grid items-center gap-4 p-4 md:grid-cols-[1fr_16rem]">
-      <div className="flex flex-col items-start gap-1">
+    <Card
+      inset="none"
+      gap="none"
+      className="grid items-stretch gap-4 p-2 pl-5 md:grid-cols-[1fr_35%]"
+    >
+      <div className="flex flex-col items-start gap-1 py-3">
         <h2 className="text-body font-semibold text-ink-strong">{copy.heading}</h2>
-        <p className="text-body text-muted-foreground">{copy.body}</p>
+        <p className="text-body text-muted-foreground">
+          {copy.body}{' '}
+          <a
+            href={ROLLOUTS_DOCS_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="font-semibold text-ink-strong hover:underline"
+          >
+            {copy.learnMore}
+          </a>
+        </p>
         <Button
           variant="outline"
           size="sm"
@@ -49,7 +66,7 @@ export default function RolloutsPromoCard() {
       </div>
       <div
         aria-hidden="true"
-        className="hidden grid-cols-8 gap-y-1.5 rounded-lg bg-muted p-3 md:grid"
+        className="hidden grid-cols-8 content-center gap-y-1.5 rounded-lg bg-muted p-4 md:grid"
       >
         {BARS.map((b) => (
           <span

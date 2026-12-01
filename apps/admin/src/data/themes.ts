@@ -1,3 +1,4 @@
+import { siteConfig } from '@commerce/config/site'
 import type { ContrastPair, ThemePresetId } from '@commerce/core/theme'
 
 /** Copy for Online Store › Themes: the library and the full-screen theme editor. */
@@ -11,7 +12,7 @@ export const themesContent = {
     /** The slim top bar's section name, as Shopify's Online Store page. */
     section: 'Online Store',
     previewStore: 'Preview store',
-    /** The live theme's subtitle: "Glide · Last saved 25 Nov by Asha". */
+    /** The live theme's subtitle: "Glide · Last saved: 25 Nov by Asha". */
     liveLine: (name: string, saved: string) => `${name} · ${saved}`,
     editTheme: 'Edit theme',
     /** The live theme card's ⋯ menu (Shopify's has no label on the button). */
@@ -22,7 +23,8 @@ export const themesContent = {
     importZip: 'Upload zip file',
     newTheme: 'New',
     discoverHeading: 'Discover themes',
-    presetBy: 'Free preset',
+    /** Shopify's "by Shopify" under each Discover tile: who made the preset. */
+    presetBy: `by ${siteConfig.brand.name}`,
     addPresetTheme: 'Add',
     addPresetLabel: (name: string) => `Add ${name}`,
     bringHeading: 'Bring your Shopify theme',
@@ -30,17 +32,26 @@ export const themesContent = {
       heading: 'Schedule changes to your online store',
       body: 'Prepare changes to your theme for upcoming launches, limited-time events, or A/B tests. Launch together with discounts, catalogs, and checkout updates.',
       action: 'Try Rollouts',
+      learnMore: 'Learn more',
     },
+    /** The ▾ beside a draft's Publish, as Shopify's: rollouts that will publish it. */
+    publishOptions: 'Publish options',
+    noRollouts: 'No rollouts found',
+    createRollout: 'Create rollout',
+    /** The line under Discover themes, as Shopify's "Learn more about themes". */
+    learnMoreAbout: 'Learn more about',
+    learnMoreThemes: 'themes',
     /** The library's read failed (the page shows Try again). */
     loadFailed: 'Could not load themes',
     live: 'Live',
-    lastSaved: (when: string) => `Last saved ${when.charAt(0).toLowerCase()}${when.slice(1)}`,
+    lastSaved: (when: string) => `Last saved: ${when.charAt(0).toLowerCase()}${when.slice(1)}`,
     savedBy: (saved: string, who: string) => `${saved} by ${who}`,
     unsaved: 'Unsaved changes',
     unsavedHelp:
       'Edits in Customize that are not saved yet. Open Customize to save or discard them.',
     customize: 'Customize',
     editCode: 'Edit code',
+    importReport: 'Import report',
     preview: 'Preview',
     publish: 'Publish',
     rename: 'Rename',

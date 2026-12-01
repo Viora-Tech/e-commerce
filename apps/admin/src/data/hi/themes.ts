@@ -1,3 +1,4 @@
+import { siteConfig } from '@commerce/config/site'
 import { customizeContent } from '@/data/customize'
 import { themesContent } from '@/data/themes'
 import { translation } from '@/lib/i18n'
@@ -20,7 +21,7 @@ export default [
     importZip: 'zip फ़ाइल अपलोड करें',
     newTheme: 'नई',
     discoverHeading: 'थीम खोजें',
-    presetBy: 'मुफ़्त प्रीसेट',
+    presetBy: `${siteConfig.brand.name} की ओर से`,
     addPresetTheme: 'जोड़ें',
     addPresetLabel: (name: string) => `${name} जोड़ें`,
     bringHeading: 'अपनी Shopify थीम लाएँ',
@@ -28,7 +29,13 @@ export default [
       heading: 'अपने ऑनलाइन स्टोर के बदलाव शेड्यूल करें',
       body: 'आने वाले लॉन्च, सीमित समय के इवेंट या A/B टेस्ट के लिए थीम के बदलाव पहले से तैयार रखें। इन्हें डिस्काउंट, कैटलॉग और चेकआउट के बदलावों के साथ एक साथ लॉन्च करें।',
       action: 'रोलआउट आज़माएँ',
+      learnMore: 'और जानें',
     },
+    publishOptions: 'पब्लिश के विकल्प',
+    noRollouts: 'कोई रोलआउट नहीं मिला',
+    createRollout: 'रोलआउट बनाएँ',
+    learnMoreAbout: 'और जानें:',
+    learnMoreThemes: 'थीम',
     loadFailed: 'थीम लोड नहीं हो पाईं',
     live: 'लाइव',
     lastSaved: (when: string) => `आख़िरी बार सेव: ${when}`,
@@ -37,6 +44,7 @@ export default [
     unsavedHelp: 'कस्टमाइज़ में किए बदलाव अभी सेव नहीं हुए। सेव या रद्द करने के लिए कस्टमाइज़ खोलें।',
     customize: 'कस्टमाइज़ करें',
     editCode: 'कोड बदलें',
+    importReport: 'इंपोर्ट रिपोर्ट',
     preview: 'प्रीव्यू',
     publish: 'पब्लिश करें',
     rename: 'नाम बदलें',
