@@ -108,6 +108,16 @@ export default translation(analyticsDashboardContent, {
     remove: 'हटाएं',
     actions: (name) => `${name} के विकल्प`,
   },
+  reportPage: {
+    controls: 'कंट्रोल',
+    metrics: 'आंकड़े',
+    dimensions: 'किस हिसाब से',
+    visualization: 'चार्ट',
+    line: 'लाइन',
+    bar: 'बार',
+    save: 'रिपोर्ट सेव करें',
+    snapshotDims: 'कोई नहीं',
+  },
   breakdownLines: {
     gross: 'ग्रॉस बिक्री',
     discounts: 'छूट',

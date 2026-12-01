@@ -111,6 +111,16 @@ export const analyticsDashboardContent = {
     remove: 'Delete',
     actions: (name: string) => `Actions for ${name}`,
   },
+  reportPage: {
+    controls: 'Controls',
+    metrics: 'Metrics',
+    dimensions: 'Dimensions',
+    visualization: 'Visualization',
+    line: 'Line',
+    bar: 'Bar',
+    save: 'Save report',
+    snapshotDims: 'No dimension',
+  },
   breakdownLines: {
     gross: 'Gross sales',
     discounts: 'Discounts',

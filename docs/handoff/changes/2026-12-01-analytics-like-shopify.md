@@ -38,3 +38,14 @@ look and work like it, keeping our separate cards with gaps.
 - Removed (Shopify has none of them here): the AI ask box and chips, the Saved reports cards
   section and the template tiles. Asking in plain words stays in the top bar's Ask AI and in New
   exploration's AI box. Reports that are "Not built yet" are no longer listed.
+
+## Report page (`/analytics/reports/<slug>`)
+
+- Slim bar: ‹, "Reports / name", "Refreshed today at …", **More actions** (Export, Print, Save
+  report). The big title, description, "What I understood" and the Bar/Line tabs are gone.
+- Date and Compare to pills (snapshot reports have none) with a **Controls** toggle on the right.
+- Chart card headed like Shopify's (metric name small and bold, total and change, dated legend);
+  the table sits in its own card under it with no "Details" title.
+- Controls panel: Metrics (any number column of the report; the chart redraws from the rows),
+  Dimensions (the first column) and Visualization (Line or Bar).
+- Opening a report marks it viewed for the Reports list.
