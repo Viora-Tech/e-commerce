@@ -1,14 +1,9 @@
 'use client'
 
 import type { AnalyticsOverview, HomeAnalytics } from '@commerce/api'
-import { BarChart3, Download, MoreHorizontal, Pencil, Plus, RotateCcw } from '@commerce/ui/icons'
+import { BarChart3, Plus, RotateCcw } from '@commerce/ui/icons'
+import { cn } from '@commerce/ui/lib/utils'
 import { Button } from '@commerce/ui/shadcn/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@commerce/ui/shadcn/dropdown-menu'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import PageBody from '@/components/layout/page-body'
@@ -31,7 +26,13 @@ import AnalyticsRangeBar from './analytics-range-bar'
 import AnalyticsTopBar from './analytics-top-bar'
 import DashGrid from './dash-grid'
 import MetricCard from './metric-card'
+import OverviewMoreMenu from './overview-more-menu'
 import RangeFailed from './range-failed'
+import TargetCards from './targets/target-cards'
+import TargetsLayer from './targets/targets-layer'
+import TargetsMenu from './targets/targets-menu'
+import { useTargets } from './targets/use-targets'
+import { useAutoRefresh } from './use-auto-refresh'
 import { useDashLayout } from './use-dash-layout'
 import { useVisitorReport } from './use-visitor-report'
 
@@ -50,7 +51,9 @@ const TIME = { hour: 'numeric', minute: '2-digit' } as const
 /**
  * Analytics, laid out as Shopify's dashboard: the slim "Analytics · Refreshed …" bar with More
  * actions and New exploration, the date and compare pills, four metric cards, then the card grid.
- * Customize lets the viewer swap the top metrics and hide cards (kept in this browser).
+ * Customize lets the viewer swap the top metrics and hide cards (kept in this browser). The ⋯ menu
+ * also turns on auto-refresh (every five minutes) and full screen; Try targets adds Shopify's
+ * target cards above the grid.
  */
 export default function AnalyticsOverviewPage({
   initialRange,
@@ -68,7 +71,19 @@ export default function AnalyticsOverviewPage({
   const [attempt, setAttempt] = useState(0)
   const [customizing, setCustomizing] = useState(false)
   const [refreshedAt, setRefreshedAt] = useState<Date | null>(null)
+  const [fullscreen, setFullscreen] = useState(false)
   const visitors = useVisitorReport(range)
+  const targets = useTargets()
+  const autoRefresh = useAutoRefresh(() => {
+    setAttempt((n) => n + 1)
+    targets.reload()
+  })
+
+  useEffect(() => {
+    const sync = () => setFullscreen(document.fullscreenElement !== null)
+    document.addEventListener('fullscreenchange', sync)
+    return () => document.removeEventListener('fullscreenchange', sync)
+  }, [])
 
   useEffect(() => {
     setFailed(false)
@@ -120,6 +135,13 @@ export default function AnalyticsOverviewPage({
     downloadCsv(`sales-${from}-to-${to}.csv`, toCsv(['Day', 'Total sales (INR)'], rows))
   }
 
+  /* The whole window goes full screen and the dashboard covers it, so menus, dialogs and the
+   * target page (portalled to the body) still show on top. */
+  const handleFullscreen = () => {
+    if (document.fullscreenElement) void document.exitFullscreen()
+    else void document.documentElement.requestFullscreen?.()
+  }
+
   // Render logic
   const compared = comparedSpan(range)
   const actions = customizing ? (
@@ -134,24 +156,18 @@ export default function AnalyticsOverviewPage({
     </>
   ) : (
     <>
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          aria-label={copy.more}
-          render={<Button variant="outline" size="icon-sm" />}
-        >
-          <MoreHorizontal aria-hidden="true" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-44">
-          <DropdownMenuItem onClick={handleExport}>
-            <Download aria-hidden="true" />
-            {copy.export}
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => setCustomizing(true)}>
-            <Pencil aria-hidden="true" />
-            {copy.customize}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <OverviewMoreMenu
+        autoRefresh={autoRefresh.on}
+        onAutoRefresh={autoRefresh.toggle}
+        fullscreen={fullscreen}
+        onFullscreen={handleFullscreen}
+        onCustomize={() => setCustomizing(true)}
+        onExport={handleExport}
+      />
+      <TargetsMenu
+        onCreate={() => targets.setSeed({ kind: 'new' })}
+        onSuggest={() => targets.setSuggesting(true)}
+      />
       <Button size="sm" nativeButton={false} render={<Link href={routes.analytics.query()} />}>
         {copy.newExploration}
       </Button>
@@ -159,7 +175,7 @@ export default function AnalyticsOverviewPage({
   )
 
   return (
-    <PageBody>
+    <PageBody className={cn(fullscreen && 'fixed inset-0 z-40 overflow-y-auto bg-background')}>
       <AnalyticsTopBar
         section={{ label: copy.title, href: routes.analytics.home(), icon: BarChart3 }}
         meta={refreshedAt ? copy.refreshed(fmt.pattern(refreshedAt, TIME).toLowerCase()) : null}
@@ -197,6 +213,11 @@ export default function AnalyticsOverviewPage({
               />
             ))}
           </div>
+          <TargetCards
+            targets={targets.list}
+            onEdit={(target) => targets.setSeed({ kind: 'edit', target })}
+            onChanged={targets.reload}
+          />
           <DashGrid
             overview={data.overview}
             metrics={data.metrics}
@@ -209,6 +230,7 @@ export default function AnalyticsOverviewPage({
           />
         </>
       )}
+      <TargetsLayer targets={targets} />
     </PageBody>
   )
 }
