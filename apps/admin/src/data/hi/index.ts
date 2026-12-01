@@ -22,6 +22,7 @@ import automations from './automations'
 import backInStock from './back-in-stock'
 import backgroundWork from './background-work'
 import billing from './billing'
+import billingPage from './billing-page'
 import bluedart from './bluedart'
 import brokenLinks from './broken-links'
 import bugReport from './bug-report'
@@ -264,6 +265,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...socialSetup,
   ...backgroundWork,
   ...billing,
+  ...billingPage,
   ...bluedart,
   ...brokenLinks,
   ...mcp,

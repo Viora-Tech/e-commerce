@@ -125,7 +125,7 @@ describe('the Hindi files', () => {
     const routes = new Set<string>([
       SETTINGS_HOME.href,
       SETTINGS_NAV.href,
-      ...SETTINGS_SECTIONS.map((s) => s.href),
+      ...SETTINGS_SECTIONS.flatMap((s) => [s.href, ...(s.children ?? []).map((c) => c.href)]),
       ...PAGE_TITLES_FOR_TESTS.map(([href]) => href),
       ...NAV_GROUPS.flatMap((g) =>
         g.items.flatMap((i) => [i.href, ...(i.children ?? []).map((c) => c.href)]),

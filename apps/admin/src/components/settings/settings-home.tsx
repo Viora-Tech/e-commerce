@@ -14,6 +14,7 @@ const LINK = 'text-foreground underline underline-offset-2 hover:text-ink-strong
 
 /** Each row's icon tile by what the page is about (Figma "Colour tiles", 29 Nov 2026); grey otherwise. */
 const TONES: Record<string, TileTone> = {
+  [routes.settings.plan()]: TILE.money,
   [routes.settings.billing()]: TILE.money,
   [routes.settings.payments()]: TILE.money,
   [routes.settings.taxes()]: TILE.money,
@@ -29,7 +30,6 @@ const TONES: Record<string, TileTone> = {
   [routes.settings.staff()]: TILE.customers,
   [routes.settings.templates()]: TILE.design,
   [routes.settings.ai()]: TILE.ai,
-  [routes.account.appearance()]: TILE.design,
 }
 
 /** `/settings`: the setup checklist, then every settings page as rows under its group. */

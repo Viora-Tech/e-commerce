@@ -8,7 +8,7 @@ export const appInstallContent = {
       `${name} is included in ${plan} and up. On your plan it is a monthly add-on; it installs as soon as the payment goes through.`,
     price: (price: string) => `${price} / month + 18% GST`,
     renew:
-      'Renews monthly. Stop any time in Plan & billing; it keeps working until the paid month ends.',
+      'Renews monthly. Stop any time in Settings › Plan; it keeps working until the paid month ends.',
     plans: 'See plans',
     pay: (price: string) => `Buy for ${price} / month`,
     cancel: 'Cancel',

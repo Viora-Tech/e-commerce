@@ -71,7 +71,7 @@ export default function InstallBuyStep({ appId, appName, access, onCancel }: Ins
         <Button
           variant="outline"
           nativeButton={false}
-          render={<Link href={routes.settings.billing()} />}
+          render={<Link href={routes.settings.plan()} />}
         >
           {copy.buy.plans}
         </Button>

@@ -1,3 +1,4 @@
+import { type Permission, permissions } from '@commerce/core/permissions'
 import type { SetupItemId } from '@commerce/core/setup-tasks'
 import type { LucideIcon } from '@commerce/ui/icons'
 import {
@@ -9,8 +10,8 @@ import {
   Globe,
   History,
   Home,
+  Layers,
   MapPinLineIcon,
-  Palette,
   PlugConnect,
   Printer,
   ReceiptIcon,
@@ -31,6 +32,10 @@ export type SettingsSection = {
   /** The one line under the title: what this page is for. */
   body: string
   icon: LucideIcon
+  /** Who sees the row in the settings sidebar; Settings › view (`settings.read`) when left out. */
+  permission?: Permission
+  /** Pages under this one, listed beneath its row while it is open (Staff › Roles). */
+  children?: { href: string; title: string }[]
 }
 
 /** The six headings the settings pages sit under, in the rail and on the Settings home. */
@@ -82,10 +87,16 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
         icon: MapPinLineIcon,
       },
       {
+        href: routes.settings.plan(),
+        title: 'Plan',
+        body: 'Your plan, what your store used this month, and the apps you pay for.',
+        icon: Layers,
+      },
+      {
         href: routes.settings.billing(),
-        title: 'Plan & billing',
-        body: 'Your plan, what your store used this month, and your invoices.',
-        icon: CreditCard,
+        title: 'Billing',
+        body: 'What this billing cycle adds up to, your past bills and how you pay them.',
+        icon: ReceiptIcon,
       },
     ],
   },
@@ -189,6 +200,8 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
         title: 'Staff',
         body: 'Who can sign in to this store and what they can do.',
         icon: UserCog,
+        permission: permissions.STAFF_READ,
+        children: [{ href: routes.settings.staffRoles(), title: 'Roles' }],
       },
       {
         href: routes.settings.approvals(),
@@ -201,6 +214,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
         title: 'Activity log',
         body: 'Who changed what in the store, when, and from where.',
         icon: History,
+        permission: permissions.ACTIVITY_READ,
       },
       {
         href: routes.settings.ai(),
@@ -219,14 +233,6 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
         title: 'Custom data',
         body: 'Extra fields on products and collections, and your content types.',
         icon: Braces,
-      },
-      {
-        // Your own light/dark and accent, plus the owner's store default accent. It lives under
-        // Account only (#81); this entry is the way there from Settings.
-        href: routes.account.appearance(),
-        title: 'Appearance',
-        body: 'Light or dark mode and your accent colour, just for you.',
-        icon: Palette,
       },
     ],
   },

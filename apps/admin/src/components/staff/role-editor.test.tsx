@@ -42,7 +42,13 @@ const administrator: EditableRole = {
   needsApproval: ordersAsk as Permission[],
 }
 
-const ordersTable = () => within(screen.getByRole('region', { name: 'Orders' }))
+/** Opens the Orders area (Shopify's accordion row) and returns its list of permissions. */
+async function openOrders(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: /^Orders/ }))
+  const list = document.getElementById('perm-group-orders')
+  if (!list) throw new Error('Orders did not open')
+  return within(list)
+}
 
 beforeEach(() => {
   router.push.mockReset()
@@ -54,37 +60,35 @@ beforeEach(() => {
 })
 
 describe('RoleEditor', { timeout: 20_000 }, () => {
-  it('shows one radio row per permission with exactly one level picked', () => {
-    render(<RoleEditor initial={administrator} />)
-    const groups = ordersTable().getAllByRole('radiogroup')
-    expect(groups).toHaveLength(orders.length)
-    for (const group of groups) {
-      expect(within(group).getAllByRole('radio', { checked: true })).toHaveLength(1)
-    }
-    // Read can never ask: its row shows "–" under Ask first, so the columns still line up.
-    const read = groups.find((g) => within(g).queryByText('Read'))
-    expect(read && within(read).getByText('Never asks')).toBeTruthy()
-    expect(read && within(read).getAllByRole('radio')).toHaveLength(2)
-  })
-
-  it('keeps a built-in role’s grants locked: Off cannot be picked', () => {
-    render(<RoleEditor initial={administrator} />)
-    for (const off of ordersTable().getAllByRole('radio', { name: 'Off' })) {
-      expect((off as HTMLInputElement).disabled).toBe(true)
-    }
-  })
-
-  it('Allow all, then Save: saves the ticks and drops every cached Staff page (#1623)', async () => {
+  it('opens an area to one checkbox per permission, plus Ask first where it can wait', async () => {
     const user = userEvent.setup()
     render(<RoleEditor initial={administrator} />)
-    await user.click(ordersTable().getByRole('button', { name: 'Allow all' }))
-    for (const radio of ordersTable().getAllByRole('radio', { name: 'Allowed' })) {
-      expect((radio as HTMLInputElement).checked).toBe(true)
-    }
+    const list = await openOrders(user)
+    expect(list.getByText('View')).toBeTruthy()
+    // Every grant is ticked; View can never ask, so only the others carry an Ask first box.
+    const asks = list.getAllByRole('checkbox', { name: /^Ask first:/ })
+    expect(asks).toHaveLength(ordersAsk.length)
+    expect(list.getAllByRole('checkbox')).toHaveLength(orders.length + ordersAsk.length)
+  })
+
+  it('keeps a built-in role’s grants: unticking View changes nothing', async () => {
+    const user = userEvent.setup()
+    render(<RoleEditor initial={administrator} />)
+    const list = await openOrders(user)
+    const view = list.getAllByRole('checkbox')[0] as HTMLElement
+    await user.click(view)
+    expect(view.getAttribute('aria-checked')).toBe('true')
+  })
+
+  it('unticking Ask first, then Save: saves the ticks and drops every cached Staff page (#1623)', async () => {
+    const user = userEvent.setup()
+    render(<RoleEditor initial={administrator} />)
+    const list = await openOrders(user)
+    for (const ask of list.getAllByRole('checkbox', { name: /^Ask first:/ })) await user.click(ask)
     expect(screen.getByText(`${orders.length} allowed`)).toBeTruthy()
 
     await user.click(screen.getByRole('button', { name: 'Save role' }))
-    await waitFor(() => expect(router.push).toHaveBeenCalledWith('/settings/staff?open=roles'))
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith('/settings/staff/roles'))
     // A built-in role's grants are never sent; only the owner's Ask first ticks are.
     expect(staff.saveRole).not.toHaveBeenCalled()
     expect(staff.saveRoleApprovals).toHaveBeenCalledWith({ roleId: 'r1', permissions: [] })
@@ -92,10 +96,14 @@ describe('RoleEditor', { timeout: 20_000 }, () => {
     expect(router.refresh).toHaveBeenCalled()
   })
 
-  it('a member who is not the owner cannot change Ask first and has no Save', () => {
+  it('a member who is not the owner cannot change Ask first and has no Save', async () => {
     access.isOwner = false
+    const user = userEvent.setup()
     render(<RoleEditor initial={administrator} />)
-    expect(ordersTable().queryByRole('button', { name: 'Allow all' })).toBeNull()
+    const list = await openOrders(user)
+    const ask = list.getAllByRole('checkbox', { name: /^Ask first:/ })[0] as HTMLElement
+    await user.click(ask)
+    expect(ask.getAttribute('aria-checked')).toBe('true')
     expect(screen.queryByRole('button', { name: 'Save role' })).toBeNull()
   })
 })

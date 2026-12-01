@@ -75,7 +75,7 @@ export default function UsageMeter({ usage }: UsageMeterProps) {
       {note ? (
         <p className="text-caption text-muted-foreground">
           {note}{' '}
-          <Link href={routes.settings.billing()} className="font-medium text-ink-strong underline">
+          <Link href={routes.settings.plan()} className="font-medium text-ink-strong underline">
             {copy.upgrade}
           </Link>
         </p>

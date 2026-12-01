@@ -17,7 +17,7 @@ type ChangePlanPageProps = {
 }
 
 /**
- * Settings → Plan & billing → Change plan (Figma 931:10521): the plans as cards, the one that
+ * Settings → Plan → Change plan (Figma 931:10521): the plans as cards, the one that
  * costs less at this month's pace marked Suggested, Compare everything, and the "Move to Pro?"
  * confirm (931:11086) with what it costs now.
  */
@@ -38,7 +38,7 @@ export default function ChangePlanPage({ view, boughtApps }: ChangePlanPageProps
       <PageHeader
         title={c.title}
         subtitle={c.subtitle}
-        back={{ label: c.back, href: routes.settings.billing() }}
+        back={{ label: c.back, href: routes.settings.plan() }}
       />
       <PlanChooser
         current={view.plan}

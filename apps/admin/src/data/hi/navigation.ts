@@ -82,9 +82,13 @@ export const hindiPageNames: Record<string, { title: string; body?: string }> = 
     title: 'लोकेशन और गोदाम',
     body: 'आपका स्टॉक कहाँ रखा है, और हर जगह किस GST नंबर से बिल बनता है।',
   },
+  '/settings/plan': {
+    title: 'प्लान',
+    body: 'आपका प्लान, इस महीने स्टोर ने कितना इस्तेमाल किया, और वे ऐप जिनका आप पैसा देते हैं।',
+  },
   '/settings/billing': {
-    title: 'प्लान और बिलिंग',
-    body: 'आपका प्लान, इस महीने स्टोर ने कितना इस्तेमाल किया, और आपके इनवॉइस।',
+    title: 'बिलिंग',
+    body: 'इस बिलिंग साइकिल का कुल, आपके पिछले बिल और आप उन्हें कैसे भरते हैं।',
   },
   '/settings/mcp': {
     title: 'MCP और API',
@@ -145,6 +149,10 @@ export const hindiPageNames: Record<string, { title: string; body?: string }> = 
   '/settings/staff': {
     title: 'स्टाफ़',
     body: 'कौन इस स्टोर में साइन इन कर सकता है और क्या-क्या कर सकता है।',
+  },
+  '/settings/staff/roles': {
+    title: 'रोल',
+    body: 'हर रोल क्या देख और बदल सकता है।',
   },
   '/settings/approvals': {
     title: 'मंज़ूरियाँ',

@@ -377,8 +377,8 @@ export const routes = {
     templates: () => '/settings/templates',
     template: (kind: string) => `/settings/templates/${id(kind)}`,
     staff: () => '/settings/staff',
-    /** Settings → Staff with its Roles row open. */
-    staffRoles: () => '/settings/staff?open=roles',
+    /** Settings → Staff → Roles: every role, Shopify's roles list. */
+    staffRoles: () => '/settings/staff/roles',
     newRole: () => '/settings/staff/roles/new',
     role: (roleId: string) => `/settings/staff/roles/${id(roleId)}`,
     ai: () => '/settings/ai',
@@ -386,9 +386,16 @@ export const routes = {
     approvals: () => '/settings/approvals',
     /** Who changed what in the store (Settings → Activity log). */
     activityLog: () => '/settings/activity',
-    appearance: () => '/settings/appearance',
+    /** Settings → Plan: your plan, this month's usage and the apps you pay for. */
+    plan: () => '/settings/plan',
+    /** Settings → Plan → Change plan: every plan side by side. */
+    billingPlans: () => '/settings/plan/change',
+    /** Settings → Billing: the current billing cycle and past bills (Shopify's Billing). */
     billing: () => '/settings/billing',
-    billingPlans: () => '/settings/billing/plans',
+    /** Settings → Billing → the current billing cycle's breakdown. */
+    billingUpcoming: () => '/settings/billing/upcoming',
+    /** Settings → Billing → Billing profile: how you pay, where invoices go, the currency. */
+    billingProfile: () => '/settings/billing/profile',
     /** Settings → MCP & API; `activity` is its full activity log. */
     mcp: (page?: 'activity') => (page ? `/settings/mcp/${page}` : '/settings/mcp'),
   },
