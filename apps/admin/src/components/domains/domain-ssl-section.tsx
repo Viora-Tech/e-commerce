@@ -16,7 +16,7 @@ type DomainSslSectionProps = {
   onChange: (next: DomainView) => void
 }
 
-/** The certificate state of one domain, what to do about it, and "Retry certificate". */
+/** The certificate row's details: its state in words, what to do about it, and "Retry certificate". */
 export default function DomainSslSection({ domain, canManage, onChange }: DomainSslSectionProps) {
   // Hooks
   const copy = useCopy(domainsContent.detail)
@@ -56,7 +56,6 @@ export default function DomainSslSection({ domain, canManage, onChange }: Domain
 
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-body-strong text-ink-strong">{copy.ssl.heading}</p>
       <p className="text-body text-muted-foreground">{text}</p>
       {domain.sslStatus === 'failed' && domain.error && !domain.heldElsewhere ? (
         <p className="text-caption text-destructive">{domain.error}</p>

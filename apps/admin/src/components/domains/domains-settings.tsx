@@ -3,21 +3,20 @@
 import type { DomainView } from '@commerce/core'
 import type { DomainTargets } from '@commerce/core/domains'
 import { permissions } from '@commerce/core/permissions'
-import { Globe, PlugConnect } from '@commerce/ui/icons'
+import { ExternalLink, Globe, PlugConnect, Settings } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import Link from 'next/link'
 import { useState } from 'react'
-import EmptyState from '@/components/layout/empty-state'
+import ActionMenu from '@/components/layout/action-menu'
 import PageHeader from '@/components/layout/page-header'
 import StatusChip from '@/components/layout/status-chip'
-import SettingsCard from '@/components/settings/settings-card'
-import SettingsLinkRow from '@/components/settings/settings-link-row'
-import SettingsList from '@/components/settings/settings-list'
+import SettingsTable from '@/components/settings/settings-table'
+import SettingsTableCell from '@/components/settings/settings-table-cell'
+import SettingsTableRow from '@/components/settings/settings-table-row'
 import { domainEdgeContent, domainsContent } from '@/data/domains'
 import { useCopy } from '@/hooks/use-copy'
 import { usePermissions } from '@/hooks/use-permissions'
 import { routes } from '@/lib/routes'
-import ChangePrimaryDialog from './change-primary-dialog'
 import ConnectDomainDialog from './connect-domain-dialog'
 import DomainStatusBadge from './domain-status-badge'
 
@@ -29,7 +28,23 @@ type DomainsSettingsProps = {
   targets: DomainTargets
 }
 
-/** Settings → Domains: the primary domain, every hostname, and connecting a new one. */
+/** A domain that sends its visitors on to the primary: Shopify nests these under it. */
+const redirects = (d: DomainView) => !d.isPrimary && (d.redirectToPrimary || d.redirectOnly)
+
+/** Primary first with its redirecting domains under it, then every other domain. */
+function ordered(domains: DomainView[]): { domain: DomainView; nested: boolean }[] {
+  const primary = domains.find((d) => d.isPrimary)
+  if (!primary) return domains.map((domain) => ({ domain, nested: false }))
+  return [
+    { domain: primary, nested: false },
+    ...domains.filter(redirects).map((domain) => ({ domain, nested: true })),
+    ...domains
+      .filter((d) => !d.isPrimary && !redirects(d))
+      .map((domain) => ({ domain, nested: false })),
+  ]
+}
+
+/** Settings → Domains, as Shopify's: one table of every domain, primary first, and Connect existing. */
 export default function DomainsSettings({
   domains,
   apexRedirectOnly,
@@ -40,31 +55,20 @@ export default function DomainsSettings({
   const { hasPermission } = usePermissions()
   const edge = useCopy(domainEdgeContent)
   const [connectOpen, setConnectOpen] = useState(false)
-  const [primaryOpen, setPrimaryOpen] = useState(false)
 
-  // Derived
-  function trafficLabel(d: DomainView): string {
-    if (d.isPrimary) return copy.list.isPrimary
-    return d.redirectToPrimary ? copy.list.redirects : copy.list.serves
-  }
-  /** The quiet line under a domain: what kind it is, what to do next, and how it serves traffic. */
-  function domainLine(d: DomainView): string {
-    return [
-      d.kind === 'platform' ? copy.list.platform : null,
-      d.kind === 'custom' && d.status === 'pending' ? copy.list.addRecords : null,
-      d.isPrimary ? null : trafficLabel(d),
-    ]
-      .filter(Boolean)
-      .join(' · ')
+  // Helpers
+  /** The quiet line under a domain: what it still needs, or why it is not live. */
+  const domainLine = (d: DomainView): string | null => {
+    if (d.heldElsewhere) return edge.held
+    if (d.sslStatus === 'failed' && d.error) return d.error
+    if (d.kind === 'custom' && d.status === 'pending') return copy.list.addRecords
+    if (d.kind === 'platform' && !d.isPrimary) return copy.list.platform
+    return null
   }
 
   // Render logic
   const canManage = hasPermission(permissions.SETTINGS_MANAGE)
-  const primary = domains.find((d) => d.isPrimary) ?? null
-  const hasCustom = domains.some((d) => d.kind === 'custom')
-  const eligible = domains.filter(
-    (d) => d.status === 'active' && d.sslStatus === 'active' && !d.redirectOnly,
-  )
+  const rows = ordered(domains)
 
   return (
     <div className="flex flex-col gap-4">
@@ -72,9 +76,8 @@ export default function DomainsSettings({
         title={copy.title}
         subtitle={copy.intro}
         actions={
-          // With no custom domain the empty state carries the one Connect button (#73).
-          canManage && hasCustom ? (
-            <Button onClick={() => setConnectOpen(true)}>
+          canManage ? (
+            <Button variant="outline" onClick={() => setConnectOpen(true)}>
               <PlugConnect aria-hidden="true" />
               {copy.connect}
             </Button>
@@ -82,85 +85,79 @@ export default function DomainsSettings({
         }
       />
 
-      <SettingsCard
-        title={copy.primary.heading}
-        description={copy.primary.body}
-        bodyClassName="flex flex-wrap items-center justify-between gap-3"
+      <SettingsTable
+        actions
+        columns={[{ label: copy.list.columns.domain }, { label: copy.list.columns.status }]}
       >
-        {primary ? (
-          <Link
-            href={routes.settings.domain(primary.id)}
-            className="flex min-w-0 items-center gap-2 text-body-strong text-ink-strong hover:underline"
-          >
-            <Globe className="size-4 shrink-0 text-muted-foreground" />
-            <span className="truncate">{primary.hostname}</span>
-          </Link>
-        ) : (
-          <EmptyState variant="inline" body={copy.primary.none} />
-        )}
-        {canManage && eligible.length > 1 ? (
-          <Button variant="outline" size="sm" onClick={() => setPrimaryOpen(true)}>
-            {copy.primary.change}
-          </Button>
-        ) : null}
-      </SettingsCard>
-
-      <SettingsList
-        heading={copy.list.heading}
-        after={
-          hasCustom ? null : (
-            <EmptyState
-              heading={copy.empty.heading}
-              body={copy.empty.body}
-              icon={Globe}
-              action={
-                canManage ? (
-                  <Button onClick={() => setConnectOpen(true)}>
-                    <PlugConnect aria-hidden="true" />
-                    {copy.empty.action}
-                  </Button>
-                ) : undefined
-              }
-            />
+        {rows.map(({ domain: d, nested }) => {
+          const line = domainLine(d)
+          const failed = d.heldElsewhere || (d.sslStatus === 'failed' && d.error)
+          return (
+            <SettingsTableRow key={d.id} href={routes.settings.domain(d.id)}>
+              <SettingsTableCell>
+                <span className={nested ? 'ml-6 flex gap-2 border-l pl-3' : 'flex gap-2'}>
+                  {nested ? null : (
+                    <Globe
+                      aria-hidden="true"
+                      className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                    />
+                  )}
+                  <span className="flex min-w-0 flex-col gap-0.5">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <Link
+                        href={routes.settings.domain(d.id)}
+                        className="truncate text-body-strong text-ink-strong hover:underline"
+                      >
+                        {d.hostname}
+                      </Link>
+                      {d.isPrimary ? (
+                        <StatusChip variant="outline" dot={false}>
+                          {copy.list.isPrimary}
+                        </StatusChip>
+                      ) : null}
+                    </span>
+                    {line ? (
+                      <span
+                        className={`text-caption ${failed ? 'text-destructive' : 'text-muted-foreground'}`}
+                      >
+                        {line}
+                      </span>
+                    ) : null}
+                  </span>
+                </span>
+              </SettingsTableCell>
+              <SettingsTableCell>
+                <DomainStatusBadge domain={d} />
+              </SettingsTableCell>
+              <SettingsTableCell className="w-12 text-right">
+                <ActionMenu
+                  label={copy.list.actions(d.hostname)}
+                  items={[
+                    {
+                      label: copy.list.preview,
+                      icon: ExternalLink,
+                      href: `https://${d.hostname}`,
+                      newTab: true,
+                      hidden: d.status !== 'active',
+                    },
+                    {
+                      label: copy.list.details,
+                      icon: Settings,
+                      href: routes.settings.domain(d.id),
+                    },
+                  ]}
+                />
+              </SettingsTableCell>
+            </SettingsTableRow>
           )
-        }
-      >
-        {domains.map((d) => (
-          <li key={d.id}>
-            <SettingsLinkRow
-              href={routes.settings.domain(d.id)}
-              title={
-                <>
-                  <span className="truncate">{d.hostname}</span>
-                  {d.isPrimary ? <StatusChip>{copy.list.isPrimary}</StatusChip> : null}
-                </>
-              }
-              description={
-                d.heldElsewhere ? (
-                  <span className="text-destructive">{edge.held}</span>
-                ) : d.sslStatus === 'failed' && d.error ? (
-                  <span className="text-destructive">{d.error}</span>
-                ) : (
-                  domainLine(d) || undefined
-                )
-              }
-              value={<DomainStatusBadge domain={d} />}
-            />
-          </li>
-        ))}
-      </SettingsList>
+        })}
+      </SettingsTable>
 
       <ConnectDomainDialog
         open={connectOpen}
         onOpenChange={setConnectOpen}
         apexRedirectOnly={apexRedirectOnly}
         targets={targets}
-      />
-      <ChangePrimaryDialog
-        open={primaryOpen}
-        onOpenChange={setPrimaryOpen}
-        domains={eligible}
-        currentId={primary?.id ?? null}
       />
     </div>
   )
