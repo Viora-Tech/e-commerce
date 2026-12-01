@@ -29,3 +29,18 @@ Shared pieces in `apps/admin/src/components/markets/`:
   Shipping, Online Store, Checkout and accounts.
 - Left different: Discounts and Shipping have no ⊕ here (nothing to set before the market
   exists); our save bar sits at the bottom as everywhere in our admin.
+
+## Catalogs (/markets/catalogs, /markets/catalogs/[id], /markets/catalogs/new)
+
+- List: small "Catalogs" title with its icon, no summary line, Create catalog without the plus.
+  One card: All / Active / Draft tabs on top, grey header row, plain rows, solid status badges.
+- Catalog page and New catalog: slim "‹ Catalogs" bar (More actions → Delete on a saved one),
+  title with solid badge, one centred 60rem column.
+- Top card has no "Details" heading or help lines; "Add a market" is a plain ⊕ button (the
+  one-catalog-per-market rule is its label's tooltip; moves and rupee notes still show).
+- Pricing and Products headings sit above their boxes; Pricing loses its help line and the
+  compare-at caption. Products' heading carries the auto-include switch and Export / Import,
+  then the products table (tabs and search inside the card, grey header). A new catalog says
+  "Save the catalog to see its products and set their prices." where the table will be.
+- Left different: we keep the Price overrides row and the Store price column (fixed prices by
+  variant); Shopify's Rules column and list-level Export / Import are not built.

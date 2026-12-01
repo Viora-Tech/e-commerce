@@ -2,8 +2,8 @@
 
 import type { CatalogSummary, CatalogView, MarketView } from '@commerce/core'
 import { permissions } from '@commerce/core/permissions'
-import { Trash2 } from '@commerce/ui/icons'
-import { Field, FieldDescription, FieldGroup, FieldLabel } from '@commerce/ui/shadcn/field'
+import { Layers, Trash2 } from '@commerce/ui/icons'
+import { Field, FieldGroup, FieldLabel } from '@commerce/ui/shadcn/field'
 import { Input } from '@commerce/ui/shadcn/input'
 import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
 import { useRouter } from 'next/navigation'
@@ -12,17 +12,17 @@ import { toast } from 'sonner'
 import SaveErrorAlert from '@/components/approvals/save-error-alert'
 import ActionMenu from '@/components/layout/action-menu'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
-import DataCard from '@/components/layout/data-card'
 import PageBody from '@/components/layout/page-body'
-import PageHeader from '@/components/layout/page-header'
 import SaveBar from '@/components/layout/save-bar'
-import StatusChip from '@/components/layout/status-chip'
+import MarketBadge from '@/components/markets/market-badge'
+import MarketsTopBar from '@/components/markets/markets-top-bar'
 import { catalogsContent } from '@/data/catalogs'
 import { useCopy } from '@/hooks/use-copy'
 import { usePermissions } from '@/hooks/use-permissions'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
 import { routes } from '@/lib/routes'
+import CatalogCsvActions from './catalog-csv-actions'
 import {
   adjustmentBp,
   amountMinor,
@@ -59,8 +59,9 @@ function pricingOf(markets: MarketView[], marketIds: string[]) {
 }
 
 /**
- * Create or edit a catalog as a full page (no drawers): its name and status, the markets that
- * sell from it, the products it sells and its price change, Shopify style.
+ * Create or edit a catalog as a full page, laid out as Shopify's: the slim "‹ Catalogs" bar (More
+ * actions on a saved catalog), the title with its solid status badge, a card with the title,
+ * status and markets, then the Pricing and Products sections in one centred 60rem column.
  */
 export default function CatalogForm({ catalog, markets, catalogs }: CatalogFormProps) {
   // Hooks
@@ -179,8 +180,7 @@ export default function CatalogForm({ catalog, markets, catalogs }: CatalogFormP
       JSON.stringify([savedForm.productIds, savedForm.collectionIds])
 
   return (
-    // One form column, centred, as Rollouts.
-    <PageBody width="form">
+    <PageBody>
       <SaveBar
         open={dirty && canManage}
         message={f.unsaved}
@@ -190,20 +190,15 @@ export default function CatalogForm({ catalog, markets, catalogs }: CatalogFormP
         onDiscard={handleDiscard}
         saving={busy}
       />
-      <PageHeader
-        title={catalog ? catalog.name : f.newTitle}
-        back={{ label: f.back, href: routes.catalogs.list() }}
-        badges={
-          catalog ? (
-            <StatusChip tone={catalog.status === 'active' ? 'success' : 'neutral'}>
-              {copy.statuses[catalog.status]}
-            </StatusChip>
-          ) : undefined
-        }
+      <MarketsTopBar
+        section={{ label: copy.title, href: routes.catalogs.list(), icon: Layers }}
+        back={routes.catalogs.list()}
         actions={
           catalog && canManage ? (
             <ActionMenu
               label={f.actions}
+              trigger="button"
+              variant="outline"
               items={[
                 {
                   label: f.delete,
@@ -216,11 +211,21 @@ export default function CatalogForm({ catalog, markets, catalogs }: CatalogFormP
           ) : null
         }
       />
-      {error ? <SaveErrorAlert title={copy.toasts.failed} message={error} /> : null}
+      <div className="mx-auto flex w-full max-w-[60rem] flex-col gap-6">
+        <div className="flex min-w-0 items-center gap-3">
+          <h1 className="min-w-0 truncate text-page-title text-ink-strong">
+            {catalog ? catalog.name : f.newTitle}
+          </h1>
+          {catalog ? (
+            <MarketBadge tone={catalog.status === 'active' ? 'success' : 'neutral'}>
+              {copy.statuses[catalog.status]}
+            </MarketBadge>
+          ) : null}
+        </div>
+        {error ? <SaveErrorAlert title={copy.toasts.failed} message={error} /> : null}
 
-      <DataCard title={f.details}>
-        <FieldGroup>
-          {/* Shopify's top card: the title with its status beside it, then the markets row. */}
+        {/* Shopify's top card: the title with its status beside it, then the markets row. */}
+        <FieldGroup className="gap-4 rounded-xl border bg-card p-4 shadow-xs">
           <Field>
             <FieldLabel htmlFor="catalog-name">{f.name}</FieldLabel>
             <div className="flex gap-2">
@@ -236,6 +241,7 @@ export default function CatalogForm({ catalog, markets, catalogs }: CatalogFormP
               <NativeSelect
                 id="catalog-status"
                 aria-label={f.status}
+                title={f.statusHelp}
                 className="w-32"
                 value={form.status}
                 disabled={!canManage}
@@ -245,7 +251,6 @@ export default function CatalogForm({ catalog, markets, catalogs }: CatalogFormP
                 <NativeSelectOption value="draft">{copy.statuses.draft}</NativeSelectOption>
               </NativeSelect>
             </div>
-            <FieldDescription>{f.statusHelp}</FieldDescription>
           </Field>
           <CatalogMarketsCard
             catalogId={catalog?.id ?? null}
@@ -256,38 +261,53 @@ export default function CatalogForm({ catalog, markets, catalogs }: CatalogFormP
             onChange={(marketIds) => patch({ marketIds })}
           />
         </FieldGroup>
-      </DataCard>
 
-      <CatalogPricesCard
-        form={form}
-        currency={currency}
-        rupeeLocked={rupeeLocked}
-        disabled={!canManage}
-        onChange={patch}
-      />
-
-      {catalog ? (
-        <CatalogPriceTableCard
-          catalogId={catalog.id}
-          catalogName={catalog.name}
-          adjustmentBp={rupeeLocked ? 0 : adjustmentBp(form)}
-          includeCompareAt={rupeeLocked || form.includeCompareAt}
-          currency={rupeeLocked ? null : currency}
-          prices={form.prices}
+        <CatalogPricesCard
+          form={form}
+          currency={currency}
+          rupeeLocked={rupeeLocked}
           disabled={!canManage}
-          membershipLocked={membershipLocked}
-          onPrices={(prices) => patch({ prices })}
-          onCatalog={handleCatalog}
+          onChange={patch}
         />
-      ) : null}
 
-      <CatalogProductsCard
-        scope={form.scope}
-        productIds={form.productIds}
-        collectionIds={form.collectionIds}
-        disabled={!canManage}
-        onChange={patch}
-      />
+        <CatalogProductsCard
+          scope={form.scope}
+          productIds={form.productIds}
+          collectionIds={form.collectionIds}
+          disabled={!canManage}
+          onChange={patch}
+          actions={
+            catalog ? (
+              <CatalogCsvActions
+                catalogId={catalog.id}
+                catalogName={catalog.name}
+                currency={rupeeLocked ? null : currency}
+                prices={form.prices}
+                disabled={!canManage}
+                onImported={(prices) => patch({ prices })}
+              />
+            ) : null
+          }
+        >
+          {catalog ? (
+            <CatalogPriceTableCard
+              catalogId={catalog.id}
+              adjustmentBp={rupeeLocked ? 0 : adjustmentBp(form)}
+              includeCompareAt={rupeeLocked || form.includeCompareAt}
+              currency={rupeeLocked ? null : currency}
+              prices={form.prices}
+              disabled={!canManage}
+              membershipLocked={membershipLocked}
+              onPrices={(prices) => patch({ prices })}
+              onCatalog={handleCatalog}
+            />
+          ) : (
+            <p className="rounded-xl border bg-card px-3 py-3 text-body text-muted-foreground shadow-xs">
+              {f.tableAfterSave}
+            </p>
+          )}
+        </CatalogProductsCard>
+      </div>
 
       <ConfirmDialog
         open={deleting}

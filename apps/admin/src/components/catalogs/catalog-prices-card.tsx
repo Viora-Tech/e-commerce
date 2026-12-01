@@ -5,7 +5,7 @@ import { Input } from '@commerce/ui/shadcn/input'
 import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
 import { Switch } from '@commerce/ui/shadcn/switch'
 import type { ReactNode } from 'react'
-import DataCard from '@/components/layout/data-card'
+import MarketsSection from '@/components/markets/markets-section'
 import PickedField from '@/components/pickers/picked-field'
 import { catalogsContent } from '@/data/catalogs'
 import { useCopy } from '@/hooks/use-copy'
@@ -64,7 +64,7 @@ export default function CatalogPricesCard({
     currency && !rupeeLocked ? copy.marketCurrency(currency) : copy.storeCurrency(STORE_CURRENCY)
 
   return (
-    <DataCard title={copy.pricing} subtitle={rupeeLocked ? undefined : copy.pricesHelp}>
+    <MarketsSection title={copy.pricing} className="p-3">
       <div className="divide-y divide-border rounded-lg border border-border">
         <PriceRow label={copy.setPricesIn}>
           <p className="pt-1.5 text-body text-ink-strong">{pricesIn}</p>
@@ -115,9 +115,6 @@ export default function CatalogPricesCard({
                   {copy.includeCompareAt}
                 </label>
               </div>
-              <p className="text-caption text-muted-foreground">
-                {form.includeCompareAt ? copy.includeCompareAtOn : copy.includeCompareAtOff}
-              </p>
             </PriceRow>
             <PriceRow label={copy.overrides}>
               {currency ? (
@@ -157,7 +154,7 @@ export default function CatalogPricesCard({
           </>
         )}
       </div>
-    </DataCard>
+    </MarketsSection>
   )
 }
 

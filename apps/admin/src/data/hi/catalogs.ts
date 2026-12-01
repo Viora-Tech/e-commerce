@@ -46,6 +46,7 @@ export default [
       storeCurrency: (code) => `स्टोर की करेंसी (${code})`,
       marketCurrency: (code) => `${code}, मार्केट की करेंसी`,
       autoInclude: 'सभी प्रोडक्ट अपने-आप शामिल करें',
+      tableAfterSave: 'इसके प्रोडक्ट देखने और उनकी कीमतें तय करने के लिए कैटलॉग सेव करें।',
       autoIncludeHelp: 'आपका हर प्रोडक्ट, आज और आगे भी। प्रोडक्ट और कलेक्शन चुनने के लिए बंद करें।',
       overrides: 'तय कीमतें',
       namePlaceholder: 'खाड़ी रेंज',

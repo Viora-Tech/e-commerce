@@ -43,6 +43,8 @@ export const catalogsContent = {
     storeCurrency: (code: string) => `Store currency (${code})`,
     marketCurrency: (code: string) => `${code}, the market’s currency`,
     autoInclude: 'Automatically include all products',
+    /** New catalog: the products table comes after the first save. */
+    tableAfterSave: 'Save the catalog to see its products and set their prices.',
     autoIncludeHelp:
       'Every product you sell, today and later. Turn off to pick products and collections.',
     overrides: 'Price overrides',
