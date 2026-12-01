@@ -1,8 +1,9 @@
 'use client'
 
+import { cn } from '@commerce/ui/lib/utils'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@commerce/ui/shadcn/tooltip'
 import dynamic from 'next/dynamic'
-import { DASH_CARD, DASH_TITLE } from './analytics-styles'
+import { DASH_CARD, DASH_TITLE, LIVE_GLASS } from './analytics-styles'
 
 type LiveStatCardProps = {
   title: string
@@ -22,7 +23,7 @@ export default function LiveStatCard({ title, help, value, series }: LiveStatCar
   const drawn = series.some((v) => v !== 0)
 
   return (
-    <div className={`${DASH_CARD} flex-row items-end justify-between gap-2 py-3`}>
+    <div className={cn(DASH_CARD, LIVE_GLASS, 'flex-row items-end justify-between gap-2 py-3')}>
       <div className="flex min-w-0 flex-col gap-1">
         <Tooltip>
           <TooltipTrigger render={<span className={`${DASH_TITLE} max-w-full truncate`} />}>

@@ -7,6 +7,7 @@ import type {
   HomeAnalytics,
 } from '@commerce/api'
 import { Eye, EyeOff, FullViewIcon, Globe } from '@commerce/ui/icons'
+import { cn } from '@commerce/ui/lib/utils'
 import { Button } from '@commerce/ui/shadcn/button'
 import { useEffect, useRef, useState } from 'react'
 import { formatMetric } from '@/components/home/analytics/metric-meta'
@@ -16,6 +17,7 @@ import { api } from '@/lib/api-client'
 import { istToday } from '@/lib/home-range'
 import { formatCompact, formatPaiseWhole } from '@/lib/money'
 import { routes } from '@/lib/routes'
+import { LIVE_GLASS } from './analytics-styles'
 import AnalyticsTopBar from './analytics-top-bar'
 import DashCard from './dash-card'
 import LiveGlobeHero from './live-globe/live-globe-hero'
@@ -182,7 +184,7 @@ export default function LiveView({ initial, globe, today: initialToday }: LiveVi
           series={m.orders.series}
         />
       </div>
-      <DashCard title={c.behavior} help={c.behaviorHelp} className="min-h-0">
+      <DashCard title={c.behavior} help={c.behaviorHelp} className={cn(LIVE_GLASS, 'min-h-0')}>
         <dl className="grid grid-cols-3 divide-x divide-border">
           {[
             { id: 'carts', label: c.carts, value: data.activeCarts },
@@ -202,7 +204,7 @@ export default function LiveView({ initial, globe, today: initialToday }: LiveVi
         title={c.locations}
         help={copy.cards.locations.help}
         empty={locations.length === 0}
-        className="min-h-[10rem]"
+        className={cn(LIVE_GLASS, 'min-h-[10rem]')}
       >
         <RankedList rows={locations} />
       </DashCard>
@@ -210,7 +212,7 @@ export default function LiveView({ initial, globe, today: initialToday }: LiveVi
         title={c.products}
         help={copy.cards.products.help}
         empty={products.length === 0}
-        className="min-h-[10rem]"
+        className={cn(LIVE_GLASS, 'min-h-[10rem]')}
       >
         <RankedList rows={products} />
       </DashCard>
