@@ -20,7 +20,7 @@ export const PRIORITY = { shopper: 0, visitor: 1, bot: 2 } as const
 export type RenderPriority = (typeof PRIORITY)[keyof typeof PRIORITY]
 
 /** Cache-miss renders one process runs at once when `STOREFRONT_RENDER_SLOTS` is unset. */
-export const DEFAULT_RENDER_SLOTS = 4
+const DEFAULT_RENDER_SLOTS = 4
 /** Once someone has waited this long for a slot, crawlers get a 503 instead of a place in line. */
 export const BUSY_WAIT_MS = 5_000
 /** What the 503 tells a crawler, in seconds. */

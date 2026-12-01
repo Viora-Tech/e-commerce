@@ -3,7 +3,7 @@ import { type Theme, type ThemeMode, themeColorVars } from '@commerce/core'
 import type { Viewport } from 'next'
 
 export const THEME_COOKIE = 'theme'
-export const THEME_MODES: readonly ThemeMode[] = ['light', 'dark', 'system']
+const THEME_MODES: readonly ThemeMode[] = ['light', 'dark', 'system']
 
 export function parseThemeMode(value: string | undefined | null, fallback: ThemeMode): ThemeMode {
   return (THEME_MODES as readonly string[]).includes(value ?? '') ? (value as ThemeMode) : fallback

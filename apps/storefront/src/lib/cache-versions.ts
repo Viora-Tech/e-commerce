@@ -26,7 +26,7 @@ type StoreState = {
 export const SOFT_DELAY_MS = 60_000
 
 /** The longest a stream of soft notifications can hold its bump back. */
-export const SOFT_MAX_WAIT_MS = 10 * 60_000
+const SOFT_MAX_WAIT_MS = 10 * 60_000
 
 export type StoreVersionsOptions = {
   now?: () => number

@@ -11,7 +11,7 @@ import type {
   ShopperPaymentState,
 } from '@commerce/core'
 
-export const CHAT_TRACK_STEPS = [
+const CHAT_TRACK_STEPS = [
   'confirmed',
   'packed',
   'shipped',

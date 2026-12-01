@@ -31,7 +31,7 @@ function thumbnailOf(image: ProductDetail['images'][number] | undefined): string
 const DAY = 24 * 60 * 60 * 1000
 
 /** "Today", "2 days ago", "3 weeks ago": how old a review is, from the server's clock. */
-export function ageLabel(at: Date | string, now: Date): string {
+function ageLabel(at: Date | string, now: Date): string {
   const days = Math.max(0, Math.floor((now.getTime() - new Date(at).getTime()) / DAY))
   if (days === 0) return 'Today'
   if (days === 1) return 'Yesterday'

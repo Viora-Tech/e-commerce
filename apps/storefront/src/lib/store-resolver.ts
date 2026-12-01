@@ -9,7 +9,7 @@ const HOST_HEADER =
   /^([a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*)(?::(\d{1,5}))?$/
 
 /** Hostname and port from a Host header: lowercased, null if it is not a plain host[:port]. */
-export function parseHostHeader(host: string | null): { hostname: string; port: string } | null {
+function parseHostHeader(host: string | null): { hostname: string; port: string } | null {
   const match = HOST_HEADER.exec(host?.trim().toLowerCase() ?? '')
   if (!match?.[1] || match[1].length > 253) return null
   return { hostname: match[1], port: match[2] ?? '' }
@@ -54,7 +54,7 @@ export type StoreResolverOptions<T> = {
  * How many keys a resolver keeps. A bot sending random Host headers fills it with misses; the
  * least recently used go first, so real shops stay. 10k short keys is well under a megabyte.
  */
-export const RESOLVER_MAX_ENTRIES = 10_000
+const RESOLVER_MAX_ENTRIES = 10_000
 
 export type StoreResolver<T> = {
   (key: string): Promise<T | null>

@@ -63,7 +63,7 @@ function nextAddCount(variantId: string): number {
 }
 
 /** The event id both copies carry. */
-export function eventIdFor(detail: CommerceTrackDetail): string {
+function eventIdFor(detail: CommerceTrackDetail): string {
   if (detail.eventId) return detail.eventId
   if (detail.name === 'AddToCart' && detail.variantId) {
     return addToCartEventId(detail.variantId, nextAddCount(detail.variantId))
@@ -99,7 +99,7 @@ const SENT_PURCHASES_KEY = 'wc_px_purchases'
  * (a reload, a link from the order email) after Meta's 48 h dedup window. Records the id and
  * says whether it was new; without storage it always says yes (Meta still dedups within 48 h).
  */
-export function firstPurchaseSend(eventId: string): boolean {
+function firstPurchaseSend(eventId: string): boolean {
   try {
     const raw = window.localStorage.getItem(SENT_PURCHASES_KEY)
     const ids = (raw ? JSON.parse(raw) : []) as string[]

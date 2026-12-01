@@ -31,7 +31,7 @@ export type ShippingRow =
   | { kind: 'pending' }
 
 /** How much each applied card covers, in order, and what is left to pay. Preview only. */
-export function spendCards(cards: AppliedGiftCard[], totalPaise: number) {
+function spendCards(cards: AppliedGiftCard[], totalPaise: number) {
   let left = totalPaise
   const rows = cards.map((c) => {
     const amountPaise = Math.min(c.balancePaise, left)
@@ -42,7 +42,7 @@ export function spendCards(cards: AppliedGiftCard[], totalPaise: number) {
 }
 
 /** Whether the applied cards cover the order before any payment fee; enough to decide COD, preview only. */
-export const coveredByCardsBefore = (cards: AppliedGiftCard[], goodsPaise: number): boolean =>
+const coveredByCardsBefore = (cards: AppliedGiftCard[], goodsPaise: number): boolean =>
   cards.reduce((sum, c) => sum + c.balancePaise, 0) >= goodsPaise
 
 /**
@@ -383,7 +383,7 @@ export function deliveryBy(
  * The payment fee the order will carry: a rate's own COD fee replaces the
  * store's, as `placeOrder` does. Preview only; the server decides.
  */
-export function previewAdjustment(
+function previewAdjustment(
   method: CheckoutMethod | undefined,
   rate: CheckoutRate | undefined,
 ): PaymentAdjustmentValue | undefined {

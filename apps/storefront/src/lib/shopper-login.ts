@@ -10,7 +10,6 @@ import {
   listCustomerPasskeys,
   loadCustomerAccountSettings,
   loadOwnLoginApps,
-  loginReadiness,
   magicLinkIsLive,
   platformLoginApps,
   sessionLifetime,
@@ -91,11 +90,6 @@ export async function storeLoginSetup(storeId: string): Promise<{
 export async function storeLoginApp<P extends LoginProvider>(storeId: string, provider: P) {
   const { settings, platform, own } = await storeLoginSetup(storeId)
   return appFor(settings, platform, own, provider)
-}
-
-export async function storeReadiness(storeId: string) {
-  const { platform, own } = await storeLoginSetup(storeId)
-  return loginReadiness(platform, own)
 }
 
 /**

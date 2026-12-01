@@ -144,7 +144,7 @@ export type CollectionProducts = { items: CardProduct[]; total: number }
  * the page's rows because the card price is the cheapest live variant, which
  * is computed after the join rather than stored on the product.
  */
-export async function listCollectionProducts(
+async function listCollectionProducts(
   tx: StoreTx,
   collectionId: string,
   options: { sort: CollectionSort; page: number; perPage: number },

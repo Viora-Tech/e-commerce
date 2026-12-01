@@ -1,6 +1,6 @@
 /** Cookie the product page appends its handle to; the Recently viewed section reads it. */
 export const RECENTLY_VIEWED_COOKIE = 'recently_viewed'
-export const RECENTLY_VIEWED_MAX = 12
+const RECENTLY_VIEWED_MAX = 12
 
 const HANDLE = /^[a-z0-9-]{1,120}$/
 

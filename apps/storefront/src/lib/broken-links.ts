@@ -37,7 +37,7 @@ function buffer() {
 let timer: ReturnType<typeof setTimeout> | null = null
 
 /** Write and clear the buffer. Exported for tests. */
-export async function flushBrokenLinks(): Promise<void> {
+async function flushBrokenLinks(): Promise<void> {
   timer = null
   const state = buffer()
   const pending = state.pending
@@ -53,7 +53,7 @@ export async function flushBrokenLinks(): Promise<void> {
 }
 
 /** Count one 404 for `rawPath` (the public path) when it looks like a page someone expected. */
-export function noteBrokenLink(storeId: string, rawPath: string, referer: string | null): void {
+function noteBrokenLink(storeId: string, rawPath: string, referer: string | null): void {
   if (!shouldLogBrokenLink(rawPath)) return
   const path = brokenLinkPath(rawPath)
   if (!path || path === '/') return

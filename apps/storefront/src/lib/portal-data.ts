@@ -25,7 +25,7 @@ import { inStore } from './store-context'
 const DAY_MS = 86_400_000
 
 /** The first India day of a range: N-1 days before today, or the day they joined for `all`. */
-export function rangeFrom(range: PortalRange, joined: Date, now = new Date()): string {
+function rangeFrom(range: PortalRange, joined: Date, now = new Date()): string {
   const today = indiaToday(now)
   if (range === 'all') {
     const first = indiaToday(joined)
@@ -107,10 +107,7 @@ export function totalsOf(points: ActivityPoint[]): ActivityTotals {
 }
 
 /** The same number of days just before a range (`30d` → the 30 days before those), or null for `all`. */
-export function previousRange(
-  range: PortalRange,
-  now = new Date(),
-): { from: string; to: string } | null {
+function previousRange(range: PortalRange, now = new Date()): { from: string; to: string } | null {
   if (range === 'all') return null
   const days = Number.parseInt(range, 10)
   return {

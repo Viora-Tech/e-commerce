@@ -31,7 +31,7 @@ import { inStore } from './store-context'
  */
 
 /** The hidden field the write-a-review form adds; a person never fills it. */
-export const REVIEW_HONEYPOT = 'review_website'
+const REVIEW_HONEYPOT = 'review_website'
 
 const PHOTO_RULE = { limit: 30, windowMs: 10 * 60_000 }
 const SUBMIT_RULE = { limit: 10, windowMs: 60 * 60_000 }

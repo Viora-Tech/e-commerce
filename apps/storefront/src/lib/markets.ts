@@ -71,7 +71,7 @@ export function fallbackMarket(currency = 'INR'): StoreMarketRoute {
   }
 }
 
-export const languagesOf = (m: StoreMarketRoute) => [m.locale, ...m.locales]
+const languagesOf = (m: StoreMarketRoute) => [m.locale, ...m.locales]
 const placeOf = (subfolder: string) => subfolder.split('-').pop() ?? subfolder
 const liveMarkets = (markets: StoreMarketRoute[]) => markets.filter((m) => m.enabled || m.isPrimary)
 

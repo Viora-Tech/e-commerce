@@ -90,7 +90,7 @@ function settleBoundary(s: Shared, storeId: string, stamp: string): void {
  * null when caching is off. Right after a change, until the store's next scheduled change is
  * known (a few milliseconds), it is null too: nothing is cached that could outlive a launch.
  */
-export const storeStamp = cache(async (storeId: string): Promise<string | null> => {
+const storeStamp = cache(async (storeId: string): Promise<string | null> => {
   const s = shared()
   const stamp = s.versions.stamp(storeId)
   if (!stamp || !s.versions.needsBoundary(storeId)) return stamp

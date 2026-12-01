@@ -17,7 +17,7 @@ import {
 import type { StoreTx } from '@commerce/db'
 import { z } from 'zod'
 
-export const AGENT_MCP_PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'] as const
+const AGENT_MCP_PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'] as const
 
 type RpcId = string | number | null
 export type RpcMessage = { jsonrpc: '2.0'; id?: RpcId; method: string; params?: unknown }
@@ -65,7 +65,7 @@ type Tool = {
   input: z.ZodType
 }
 
-export const AGENT_TOOLS: Tool[] = [
+const AGENT_TOOLS: Tool[] = [
   {
     name: 'search_catalog',
     title: 'Search products',

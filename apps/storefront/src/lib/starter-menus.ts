@@ -3,7 +3,7 @@ import { toNavLinks } from '@commerce/core'
 import { collectionsContent } from '@/data/collections'
 
 /** Collections a store with no menu at all shows in its header, after "Shop all". */
-export const STARTER_MENU_COLLECTIONS = 4
+const STARTER_MENU_COLLECTIONS = 4
 
 /** A store with no footer menu yet gets two plain columns, so its footer is never blank. */
 export function starterFooterColumns(collections: readonly { handle: string; title: string }[]) {

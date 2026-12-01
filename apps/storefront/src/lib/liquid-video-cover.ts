@@ -18,7 +18,7 @@ import { AUTO_POSTER_ATTR } from './liquid-video-poster'
 const VIDEO = tag('video')
 
 /** The cover a video had before the storefront took it away. */
-export const COVER_ATTR = 'data-cover'
+const COVER_ATTR = 'data-cover'
 
 /** `html` with each background video's cover moved out of sight, the first one loading early. */
 export function withoutVideoCovers(html: string): string {

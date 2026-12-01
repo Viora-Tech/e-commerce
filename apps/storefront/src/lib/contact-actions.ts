@@ -11,7 +11,7 @@ import { inStore } from './store-context'
 const CONTACT_RULE = { limit: 5, windowMs: 10 * 60_000 }
 
 /** The hidden field our form tag adds; a person never fills it (see `engine.ts` FormTag). */
-export const HONEYPOT_FIELD = 'contact_website'
+const HONEYPOT_FIELD = 'contact_website'
 
 export type ContactOutcome = 'posted' | 'invalid' | 'limited' | 'unavailable'
 

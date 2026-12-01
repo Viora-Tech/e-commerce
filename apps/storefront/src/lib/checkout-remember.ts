@@ -8,7 +8,7 @@ import type { CheckoutFormState } from '@/lib/checkout-form-state'
  * never payment, GSTIN, notes or gift cards, and the entry is dropped after 90 days.
  */
 
-export const REMEMBERED_FIELDS = [
+const REMEMBERED_FIELDS = [
   'name',
   'email',
   'phone',

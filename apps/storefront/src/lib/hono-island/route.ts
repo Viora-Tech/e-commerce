@@ -20,7 +20,7 @@ import { HONO_PREFIX } from '../routing'
 export const HONO_COOKIE = 'wc_hono'
 
 /** The query a link sets the cookie with (`?hono=<signed token>|off|clear`). */
-export const HONO_PREVIEW_PARAM = 'hono'
+const HONO_PREVIEW_PARAM = 'hono'
 
 /** How long a preview (`on`) or an opt-out (`off`) lasts in that browser. */
 export const HONO_COOKIE_MAX_AGE = 7 * 24 * 60 * 60

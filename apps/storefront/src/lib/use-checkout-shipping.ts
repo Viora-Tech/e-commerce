@@ -9,7 +9,7 @@ import { retryOnce } from '@/lib/retry-once'
 import type { CheckoutRate, CheckoutShipping } from '@/lib/shipping'
 import { checkoutShippingAction } from '@/lib/shipping-actions'
 
-export const isFullPincode = (v: string): boolean => /^[1-9]\d{5}$/.test(cleanPincode(v))
+const isFullPincode = (v: string): boolean => /^[1-9]\d{5}$/.test(cleanPincode(v))
 
 /** Enough of the address to quote: six PIN digits in India, a postcode that will do abroad. */
 export const isQuotable = (raw: string, countryCode: string): boolean =>
@@ -27,10 +27,7 @@ export type DeliveryChoiceForm = {
 }
 
 /** Each parcel's picked courier card: the one picked, else its first (its own pick). */
-export function pickedParcelCards(
-  rate: CheckoutRate | undefined,
-  keys: readonly (string | null)[],
-) {
+function pickedParcelCards(rate: CheckoutRate | undefined, keys: readonly (string | null)[]) {
   return (rate?.delivery?.parcels ?? []).map(
     (p, i) => p.choices.find((c) => c.routeKey === keys[i]) ?? p.choices[0],
   )

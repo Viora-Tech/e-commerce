@@ -7,7 +7,7 @@ import { cookies } from 'next/headers'
 import { rateLimited } from './rate-limit'
 import { inStore } from './store-context'
 
-export const CHECKOUT_DEVICE_COOKIE = 'wc_ckd'
+const CHECKOUT_DEVICE_COOKIE = 'wc_ckd'
 const ONE_YEAR_S = 60 * 60 * 24 * 365
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -16,7 +16,7 @@ const IP_UNPAID_CHECKOUTS_PER_HOUR = 20
 const UNPAID_CHECKOUT_WINDOW_MS = 3_600_000
 
 /** Our own id, or null for anything else (a tampered value is treated as a new device). */
-export function parseCheckoutDeviceId(value: string | undefined): string | null {
+function parseCheckoutDeviceId(value: string | undefined): string | null {
   return value && UUID.test(value) ? value : null
 }
 

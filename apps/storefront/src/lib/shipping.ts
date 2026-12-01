@@ -220,7 +220,7 @@ export type CheckoutShipping = {
 }
 
 /** Today's cut-off as an instant, when the estimate says the order still dispatches today. */
-export function dispatchCutoffAt(
+function dispatchCutoffAt(
   delivery: DeliveryEstimate,
   policy: { cutoff: string; timeZone: string },
   now: Date,

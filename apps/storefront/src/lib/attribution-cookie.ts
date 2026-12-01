@@ -2,7 +2,6 @@ import {
   type Attribution,
   decodeAttribution,
   decodeReferral,
-  encodeAttribution,
   withReferral,
 } from '@commerce/core/marketing'
 import { cookies } from 'next/headers'
@@ -66,5 +65,3 @@ export async function readAttribution(): Promise<Attribution | null> {
     decodeReferral(jar.get(REFERRAL_COOKIE)?.value),
   )
 }
-
-export { encodeAttribution }

@@ -31,14 +31,14 @@ import {
  *
  * next/font only accepts literal options, hence the repetition.
  */
-export const archivo = Archivo({
+const archivo = Archivo({
   subsets: ['latin'],
   weight: ['400', '500', '600', '700'],
   variable: '--font-archivo',
   display: 'swap',
 })
 
-export const figtree = Figtree({
+const figtree = Figtree({
   subsets: ['latin'],
   weight: ['400', '500', '600', '700'],
   style: 'normal',
