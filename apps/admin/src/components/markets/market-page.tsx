@@ -2,23 +2,22 @@
 
 import type { CatalogSummary, DomainView, MarketShippingCoverage, MarketView } from '@commerce/core'
 import { permissions } from '@commerce/core/permissions'
-import { ExternalLink, Trash2 } from '@commerce/ui/icons'
+import { Earth, ExternalLink, Trash2 } from '@commerce/ui/icons'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import ActionMenu from '@/components/layout/action-menu'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
 import PageBody from '@/components/layout/page-body'
-import PageColumns from '@/components/layout/page-columns'
-import PageHeader from '@/components/layout/page-header'
 import SaveBar from '@/components/layout/save-bar'
-import StatusChip from '@/components/layout/status-chip'
 import { marketsContent } from '@/data/markets'
-import { useCopy } from '@/hooks/use-copy'
+import { useCopy, useLocale } from '@/hooks/use-copy'
 import { usePermissions } from '@/hooks/use-permissions'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
+import { INTL_LOCALE } from '@/lib/i18n'
 import { routes } from '@/lib/routes'
+import MarketBadge from './market-badge'
 import MarketDialog, { type MarketPart } from './market-dialog'
 import MarketHierarchyCard from './market-hierarchy-card'
 import MarketMoreSettingsCard from './market-more-settings-card'
@@ -26,6 +25,8 @@ import MarketNameCard from './market-name-card'
 import { marketSettings } from './market-settings'
 import MarketSettingsSections from './market-settings-sections'
 import MarketShippingCard from './market-shipping-card'
+import MarketsDetailColumns from './markets-detail-columns'
+import MarketsTopBar from './markets-top-bar'
 
 type MarketPageProps = {
   market: MarketView
@@ -39,12 +40,12 @@ type MarketPageProps = {
 }
 
 /**
- * One market's page, laid out as Shopify's: the name with its Region and status badges and More
- * actions; a Name card (name, Active / Draft, Includes with flags); Customized and Inherited
- * settings in Shopify's order, each opening its part of the market dialog or the page that owns
- * it; and a side column with the market hierarchy, the parent market and "More settings for …"
- * (Shipping, Customer privacy, Policies), where the shipping warning sits too. Name and status
- * save from the save bar.
+ * One market's page, laid out as Shopify's: the slim top bar (‹, Markets, More actions), the
+ * name with solid Region and status badges; a Name card (name, Active / Draft, Includes with
+ * flags); Customized and Inherited settings in Shopify's order (Shipping among them), each
+ * opening its part of the market dialog or the page that owns it; and a narrow side column with
+ * the market hierarchy, the parent market and "More settings for …" (Customer privacy, Policies),
+ * where the shipping warning sits too. Name and status save from the save bar.
  */
 export default function MarketPage({
   market,
@@ -55,6 +56,7 @@ export default function MarketPage({
 }: MarketPageProps) {
   // Hooks
   const copy = useCopy(marketsContent)
+  const locale = useLocale()
   const router = useRouter()
   const { hasPermission } = usePermissions()
   const [part, setPart] = useState<MarketPart | null>(null)
@@ -110,6 +112,7 @@ export default function MarketPage({
     : (market.hostname ?? primaryHost)
   const dirty = name.trim() !== market.name || enabled !== market.enabled
   const countries = market.isPrimary && market.countries.length === 0 ? ['IN'] : market.countries
+  const regions = new Intl.DisplayNames([INTL_LOCALE[locale]], { type: 'region' })
   const settings = marketSettings({
     market,
     primary: markets.find((m) => m.isPrimary) ?? market,
@@ -117,10 +120,12 @@ export default function MarketPage({
     primaryHost,
     copy,
     onOpen: canManage ? setPart : null,
+    coverage,
+    regionName: (code) => regions.of(code) ?? code,
   })
 
   return (
-    <PageBody width="detail">
+    <PageBody>
       <SaveBar
         open={dirty && canManage}
         message={p.unsaved}
@@ -130,19 +135,9 @@ export default function MarketPage({
         onSave={handleSave}
         onDiscard={handleDiscard}
       />
-      <PageHeader
-        title={market.name}
-        back={{ label: copy.hub.back, href: routes.markets.list() }}
-        size="sm"
-        badges={
-          <>
-            <StatusChip>{p.region}</StatusChip>
-            {market.isPrimary ? <StatusChip>{copy.primary}</StatusChip> : null}
-            <StatusChip tone={market.enabled ? 'success' : 'neutral'}>
-              {market.enabled ? copy.list.active : copy.list.draft}
-            </StatusChip>
-          </>
-        }
+      <MarketsTopBar
+        section={{ label: copy.title, href: routes.markets.list(), icon: Earth }}
+        back={routes.markets.list()}
         actions={
           <ActionMenu
             label={p.moreActions}
@@ -167,9 +162,19 @@ export default function MarketPage({
           />
         }
       />
-      <PageColumns
+      <MarketsDetailColumns
+        title={market.name}
+        badges={
+          <>
+            <MarketBadge>{p.region}</MarketBadge>
+            {market.isPrimary ? <MarketBadge>{copy.primary}</MarketBadge> : null}
+            <MarketBadge tone={market.enabled ? 'success' : 'neutral'}>
+              {market.enabled ? copy.list.active : copy.list.draft}
+            </MarketBadge>
+          </>
+        }
         main={
-          <div className="flex flex-col gap-6">
+          <>
             <MarketNameCard
               name={name}
               onNameChange={setName}
@@ -182,16 +187,16 @@ export default function MarketPage({
               onEditCountries={market.isPrimary ? undefined : () => setPart('countries')}
             />
             <MarketSettingsSections settings={settings} />
-          </div>
+          </>
         }
         side={
-          <div className="flex flex-col gap-6">
+          <>
             <MarketHierarchyCard name={market.name} saved />
-            <MarketMoreSettingsCard name={market.name} countries={countries} coverage={coverage} />
+            <MarketMoreSettingsCard name={market.name} />
             {coverage && coverage.uncovered.length > 0 ? (
               <MarketShippingCard name={market.name} coverage={coverage} />
             ) : null}
-          </div>
+          </>
         }
       />
       {part ? (

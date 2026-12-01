@@ -46,6 +46,10 @@ export default function MarketsToolbar({
   // Hooks
   const copy = useCopy(marketsContent)
 
+  // Helpers
+  const sortLabel = (s: MarketSort) =>
+    `${s.startsWith('name') ? copy.list.sortName : copy.list.sortStatus} · ${s.endsWith('asc') ? copy.list.az : copy.list.za}`
+
   // Event handlers
   const handleStatus = (status: MarketStatus, checked: boolean) =>
     onStatusesChange(checked ? [...statuses, status] : statuses.filter((s) => s !== status))
@@ -55,8 +59,6 @@ export default function MarketsToolbar({
 
   // Render logic
   const l = copy.list
-  const sortLabel = (s: MarketSort) =>
-    `${s.startsWith('name') ? l.sortName : l.sortStatus} · ${s.endsWith('asc') ? l.az : l.za}`
 
   return (
     <div className="flex items-center gap-2 border-b px-3 py-2">

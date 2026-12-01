@@ -16,6 +16,8 @@ export type MarketSetting = {
   onOpen?: (() => void) | undefined
   /** Or the admin page that owns it. Neither: shown, not clickable. */
   href?: string | undefined
+  /** The same for every market (Online Store, Checkout): no ⊕ to customize it, as on Shopify. */
+  fixed?: boolean
 }
 
 type MarketSettingRowProps = {
@@ -25,23 +27,24 @@ type MarketSettingRowProps = {
 }
 
 const ROW =
-  'flex w-full min-w-0 items-center gap-3 rounded-md px-3 py-2.5 text-left text-body transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none'
+  'flex w-full min-w-0 items-center gap-3 rounded-md px-3 py-2 text-left text-body transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none'
 
 /**
  * A row of Shopify's market page: icon and name, then the value. An inherited row reads
- * "store → value" with a circled plus to customize it; a customized row shows its own value and a
- * chevron. Rows another page owns link there without a trailing icon.
+ * "store → value" with a circled plus to customize it (also when another page owns it, except the
+ * fixed Online Store and Checkout rows); a customized row shows its own value and a chevron.
  */
 export default function MarketSettingRow({ setting: s, actionLabel }: MarketSettingRowProps) {
   // Render logic
   const Icon = s.icon
-  const trailing = s.onOpen ? (
-    s.customized ? (
-      <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-    ) : (
+  const trailing =
+    !s.onOpen && !s.href ? null : s.customized ? (
+      s.onOpen ? (
+        <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+      ) : null
+    ) : s.fixed ? null : (
       <CirclePlus aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
     )
-  ) : null
   const body = (
     <>
       <span className="flex w-52 shrink-0 items-center gap-2 font-medium text-ink-strong">
@@ -84,7 +87,7 @@ export default function MarketSettingRow({ setting: s, actionLabel }: MarketSett
           {body}
         </Link>
       ) : (
-        <div className="flex min-w-0 items-center gap-3 px-3 py-2.5 text-body">{body}</div>
+        <div className="flex min-w-0 items-center gap-3 px-3 py-2 text-body">{body}</div>
       )}
     </li>
   )

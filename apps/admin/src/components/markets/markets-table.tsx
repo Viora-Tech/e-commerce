@@ -5,10 +5,10 @@ import { ChevronsUpDown } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import { useRouter } from 'next/navigation'
 import type { ReactNode } from 'react'
-import StatusChip from '@/components/layout/status-chip'
 import { marketsContent } from '@/data/markets'
 import { useCopy } from '@/hooks/use-copy'
 import { routes } from '@/lib/routes'
+import MarketBadge from './market-badge'
 import MarketIncludes from './market-includes'
 import MarketNameCell from './market-name-cell'
 import MarketSuggestedRows from './market-suggested-rows'
@@ -86,9 +86,9 @@ export default function MarketsTable({
               <MarketNameCell market={m} unshipped={unshipped[m.id] ?? 0} />
             </td>
             <td className={CELL}>
-              <StatusChip tone={m.enabled ? 'success' : 'neutral'} dot={false}>
+              <MarketBadge tone={m.enabled ? 'success' : 'neutral'}>
                 {m.enabled ? copy.list.active : copy.list.draft}
-              </StatusChip>
+              </MarketBadge>
             </td>
             <td className={CELL}>
               <MarketIncludes countries={m.countries} />
