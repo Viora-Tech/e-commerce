@@ -23,19 +23,20 @@ describe('Pages list skeleton', () => {
     const skeleton = render(<PagesListSkeleton />).container
     const loaded = render(
       <ResourceTable
+        fill
         resourceName={pagesListContent.resource}
         columns={pageColumns(pagesListContent, fmt)}
         items={[]}
         getId={(p) => p.id}
         href={() => ''}
         rowActions={() => null}
+        defaultHidden={['template']}
         query=""
         onQueryChange={() => undefined}
         page={1}
         perPage={25}
         total={0}
         onPageChange={() => undefined}
-        selectable={false}
       />,
     ).container
 

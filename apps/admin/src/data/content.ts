@@ -39,14 +39,19 @@ export const contentContent = {
 
 export const pagesListContent = {
   title: 'Pages',
-  summary: (total: number, live: number, hidden: number) => {
-    if (total === 0) return 'Pages like About us, Contact and FAQs.'
-    const parts = [`${total} ${total === 1 ? 'page' : 'pages'}`]
-    if (live > 0) parts.push(`${live} live on your store`)
-    if (hidden > 0) parts.push(`${hidden} hidden`)
-    return parts.join(' · ')
-  },
   add: 'Add page',
+  /** Shopify's bulk bar on Pages: Make visible, Hide, then Delete pages. */
+  bulk: {
+    show: 'Make visible',
+    hide: 'Hide',
+    delete: 'Delete pages',
+    shown: (n: number) => (n === 1 ? '1 page is visible' : `${n} pages are visible`),
+    hidden: (n: number) => (n === 1 ? '1 page hidden' : `${n} pages hidden`),
+    deleted: (n: number) => (n === 1 ? '1 page deleted' : `${n} pages deleted`),
+    deleteTitle: (n: number) => (n === 1 ? 'Delete 1 page?' : `Delete ${n} pages?`),
+    deleteBody:
+      'The pages leave your store and links to them stop working. This cannot be undone. The home page is never deleted from here.',
+  },
   open: 'Open page',
   loadFailed: 'Could not load pages',
   row: {
@@ -65,12 +70,18 @@ export const pagesListContent = {
   },
   search: 'Search pages',
   resource: { singular: 'page', plural: 'pages' },
-  tabs: { all: 'All', live: 'Published', hidden: 'Hidden' },
-  columns: { title: 'Title', template: 'Template', visibility: 'Visibility', updated: 'Updated' },
+  tabs: { all: 'All', live: 'Visible', hidden: 'Hidden' },
+  columns: {
+    title: 'Title',
+    visibility: 'Visibility',
+    content: 'Content',
+    template: 'Template',
+    updated: 'Updated',
+  },
   template: { default: 'Default page' },
   /** Refund, privacy, terms, shipping and contact pages: Settings › Policies edits them (#133). */
   policy: 'Policy',
-  visibility: { live: 'Published', hidden: 'Hidden' },
+  visibility: { live: 'Visible', hidden: 'Hidden' },
   empty: {
     heading: 'No pages yet',
     body: 'Add a page to start building with the editor.',

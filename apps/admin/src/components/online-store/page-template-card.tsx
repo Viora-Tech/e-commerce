@@ -2,7 +2,6 @@
 
 import { Pencil } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import { Field, FieldDescription } from '@commerce/ui/shadcn/field'
 import {
   Select,
   SelectContent,
@@ -11,7 +10,7 @@ import {
   SelectValue,
 } from '@commerce/ui/shadcn/select'
 import Link from 'next/link'
-import DataCard from '@/components/layout/data-card'
+import MarketsSection from '@/components/markets/markets-section'
 import { onlineStoreContent } from '@/data/online-store'
 import { useCopy } from '@/hooks/use-copy'
 
@@ -19,14 +18,17 @@ type PageTemplateCardProps = {
   /** Page alternates of the live theme (`page.<suffix>`). */
   suffixes: string[]
   value: string
-  /** Customize on this page's template. */
-  contentHref: string
+  /** Customize on this page's template; none before the page is saved. */
+  contentHref?: string | undefined
   onChange: (suffix: string) => void
 }
 
 const DEFAULT = '__default'
 
-/** Which theme template lays the page out, and the way into Customize to arrange it. */
+/**
+ * Shopify's page Template: the label above with a small button on its right (here, Edit content
+ * in Customize), then the template select.
+ */
 export default function PageTemplateCard({
   suffixes,
   value,
@@ -50,27 +52,37 @@ export default function PageTemplateCard({
   ]
 
   return (
-    <DataCard title={copy.heading} bodyClassName="flex flex-col gap-4">
-      <Field>
-        <Select items={items} value={value || DEFAULT} onValueChange={handleChange}>
-          <SelectTrigger className="w-full" aria-label={copy.heading}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {items.map((i) => (
-              <SelectItem key={i.value} value={i.value}>
-                {i.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <FieldDescription>{copy.help}</FieldDescription>
-      </Field>
-      <Button variant="outline" nativeButton={false} render={<Link href={contentHref} />}>
-        <Pencil aria-hidden="true" />
-        {copy.editContent}
-      </Button>
-      <p className="text-caption text-muted-foreground">{copy.editHelp}</p>
-    </DataCard>
+    <MarketsSection
+      title={copy.heading}
+      size="side"
+      className="p-4"
+      action={
+        contentHref ? (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={copy.editContent}
+            title={copy.editContent}
+            nativeButton={false}
+            render={<Link href={contentHref} />}
+          >
+            <Pencil aria-hidden="true" />
+          </Button>
+        ) : null
+      }
+    >
+      <Select items={items} value={value || DEFAULT} onValueChange={handleChange}>
+        <SelectTrigger className="w-full" aria-label={copy.heading}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {items.map((i) => (
+            <SelectItem key={i.value} value={i.value}>
+              {i.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </MarketsSection>
   )
 }

@@ -42,14 +42,18 @@ export default [
 
   translation(pagesListContent, {
     title: 'पेज',
-    summary: (total, live, hidden) => {
-      if (total === 0) return 'हमारे बारे में, संपर्क और FAQ जैसे पेज।'
-      const parts = [`${total} पेज`]
-      if (live > 0) parts.push(`${live} स्टोर पर चालू`)
-      if (hidden > 0) parts.push(`${hidden} छिपे`)
-      return parts.join(' · ')
-    },
     add: 'पेज जोड़ें',
+    bulk: {
+      show: 'दिखाएं',
+      hide: 'छिपाएं',
+      delete: 'पेज डिलीट करें',
+      shown: (n) => `${n} पेज अब दिख रहे हैं`,
+      hidden: (n) => `${n} पेज छिप गए`,
+      deleted: (n) => `${n} पेज डिलीट हो गए`,
+      deleteTitle: (n) => `${n} पेज डिलीट करें?`,
+      deleteBody:
+        'पेज स्टोर से हट जाएंगे और उनके लिंक काम नहीं करेंगे। यह वापस नहीं होगा। होम पेज यहाँ से कभी डिलीट नहीं होता।',
+    },
     open: 'पेज खोलें',
     loadFailed: 'पेज लोड नहीं हो पाए',
     row: {
@@ -68,11 +72,17 @@ export default [
     },
     search: 'पेज खोजें',
     resource: { singular: 'पेज', plural: 'पेज' },
-    tabs: { all: 'सभी', live: 'चालू', hidden: 'छिपे' },
-    columns: { title: 'नाम', template: 'टेम्पलेट', visibility: 'दिखना', updated: 'बदलाव' },
+    tabs: { all: 'सभी', live: 'दिख रहे', hidden: 'छिपे' },
+    columns: {
+      title: 'नाम',
+      visibility: 'दिखना',
+      content: 'कंटेंट',
+      template: 'टेम्पलेट',
+      updated: 'बदलाव',
+    },
     template: { default: 'आम पेज' },
     policy: 'पॉलिसी',
-    visibility: { live: 'चालू', hidden: 'छिपा' },
+    visibility: { live: 'दिख रहा', hidden: 'छिपा' },
     empty: {
       heading: 'अभी कोई पेज नहीं',
       body: 'एडिटर से बनाना शुरू करने के लिए एक पेज जोड़ें।',
@@ -81,6 +91,11 @@ export default [
   }),
 
   translation(onlineStoreContent, {
+    access: {
+      heading: 'स्टोर तक पहुँच सीमित है',
+      body: 'सिर्फ़ पासवर्ड वाले विज़िटर ही आपका ऑनलाइन स्टोर खोल सकते हैं।',
+      action: 'पहुँच बदलें',
+    },
     pages: {
       title: 'पेज',
       add: 'पेज जोड़ें',
@@ -91,52 +106,56 @@ export default [
         heading: 'अभी कोई पेज नहीं',
         body: 'एडिटर से बनाना शुरू करने के लिए एक पेज जोड़ें।',
       },
-      create: {
-        title: 'पेज जोड़ें',
-        titleLabel: 'नाम',
-        handleLabel: 'पता (URL)',
-        handlePrefix: '/pages/',
-        handleHelp: 'खाली छोड़ें तो नाम से बन जाएगा। होम पेज के लिए "home" लिखें।',
-        cancel: 'रद्द करें',
-        confirm: 'बनाएं',
-        failed: 'पेज नहीं बन पाया',
-      },
     },
     form: {
-      heading: 'पेज',
       back: 'पेज',
       backSeo: 'SEO',
+      addTitle: 'पेज जोड़ें',
       title: 'नाम',
+      titlePlaceholder: 'जैसे, हमारे बारे में, साइज़ चार्ट, FAQ',
       content: 'कंटेंट',
       unsaved: 'बदलाव सेव नहीं हुए',
       save: 'सेव करें',
       saving: 'सेव हो रहा है',
       discard: 'रद्द करें',
       saved: 'पेज सेव हो गया',
+      created: 'पेज बन गया',
       failed: 'पेज सेव नहीं हो पाया',
-      viewLive: 'स्टोर पर देखें',
+      duplicate: 'डुप्लिकेट करें',
+      duplicated: 'पेज की कॉपी बन गई',
+      copyTitle: (title: string) => `${title} (कॉपी)`,
+      view: 'देखें',
+      moreActions: 'और विकल्प',
+      deletePage: 'पेज डिलीट करें',
+      deleteTitle: (title: string) => `${title} डिलीट करें?`,
+      deleteBody: 'पेज स्टोर से हट जाएगा और इसके लिंक काम नहीं करेंगे। यह वापस नहीं होगा।',
+      deleteConfirm: 'पेज डिलीट करें',
+      cancel: 'रद्द करें',
+      deleted: 'पेज डिलीट हो गया',
+      previous: 'पिछला पेज',
+      next: 'अगला पेज',
       seo: {
         heading: 'सर्च इंजन में दिखना',
+        edit: 'सर्च इंजन लिस्टिंग बदलें',
+        empty: 'सर्च इंजन में यह पेज कैसा दिखेगा, देखने के लिए टाइटल और विवरण जोड़ें',
         handle: 'पता (URL)',
         seoTitle: 'पेज का टाइटल',
         seoDescription: 'छोटा विवरण',
-        help: 'खाली छोड़ें तो पेज का नाम और कंटेंट इस्तेमाल होगा।',
+        count: (n: number, max: number) => `${max} में से ${n} अक्षर`,
       },
       visibility: {
         heading: 'दिखना',
-        visible: 'चालू',
+        visible: 'दिख रहा',
         hidden: 'छिपा',
-        visibleHelp: 'ग्राहक यह पेज खोल सकते हैं।',
-        hiddenHelp: 'सिर्फ़ कस्टमाइज़ में इसका प्रीव्यू दिखेगा।',
+        asOf: (when: string) => `${when} से`,
       },
       template: {
-        heading: 'थीम टेम्पलेट',
+        heading: 'टेम्पलेट',
         default: 'आम पेज',
-        help: 'लाइव थीम इसी टेम्पलेट से पेज सजाती है।',
-        editContent: 'कंटेंट बदलें',
-        editHelp: 'सेक्शन सजाने के लिए टेम्पलेट कस्टमाइज़ में खुलेगा।',
+        editContent: 'कस्टमाइज़ में कंटेंट बदलें',
         inTemplate: (name: string) =>
           `इस पेज का कंटेंट उसके थीम टेम्पलेट "${name}" से आता है। उसे कस्टमाइज़ में बदलें।`,
+        inTemplateAction: 'कंटेंट बदलें',
         writeHere: 'इसकी जगह यहाँ टेक्स्ट लिखें',
       },
     },
