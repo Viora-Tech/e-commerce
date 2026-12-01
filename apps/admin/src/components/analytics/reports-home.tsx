@@ -1,46 +1,90 @@
 'use client'
 
-import type { ReportCategory, ReportDefinition } from '@commerce/api'
-import { ChevronRightIcon, ListTree } from '@commerce/ui/icons'
+import type { ReportDefinition } from '@commerce/api'
+import { siteConfig } from '@commerce/config/site'
+import { ArrowUpDown, FileText } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
+import { Card } from '@commerce/ui/shadcn/card'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@commerce/ui/shadcn/dropdown-menu'
 import Link from 'next/link'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import NameDialog from '@/components/fields/name-dialog'
+import SearchField from '@/components/fields/search-field'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
 import EmptyState from '@/components/layout/empty-state'
 import PageBody from '@/components/layout/page-body'
-import PageHeader from '@/components/layout/page-header'
-import SectionHead from '@/components/layout/section-head'
 import { analyticsContent } from '@/data/analytics'
+import { analyticsDashboardContent } from '@/data/analytics-dashboard'
 import { useCopy } from '@/hooks/use-copy'
+import { rangeQuery } from '@/lib/analytics-range'
+import { ANSWER_SLUG } from '@/lib/answer-report'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
+import { type ReportViews, readReportViews } from '@/lib/report-views'
 import { routes } from '@/lib/routes'
-import ReportsAsk from './reports-ask'
-import SavedReportCard from './saved-report-card'
+import AnalyticsTopBar from './analytics-top-bar'
+import ReportsListRow, { type ReportListItem } from './reports-list-row'
 
 type Saved = Awaited<ReturnType<typeof api.analytics.savedReports>>[number]
 
 type ReportsHomeProps = {
   reports: readonly ReportDefinition[]
   saved: Saved[]
-  /** The AI assistant is on for this store and member. */
-  assistant: boolean
 }
 
-const CATEGORIES = Object.keys(analyticsContent.reports.categories) as ReportCategory[]
+type SortKey = 'name' | 'category' | 'viewed' | 'creator'
+
+const SORTS: readonly SortKey[] = ['name', 'category', 'viewed', 'creator']
+const HEAD = 'h-9 px-3 text-left text-caption font-medium text-muted-foreground'
+
+function savedHref(saved: Saved): string {
+  if (saved.reportSlug === 'query') return `${routes.analytics.query()}?saved=${saved.id}`
+  if (saved.reportSlug === ANSWER_SLUG) return `${routes.analytics.answer()}?saved=${saved.id}`
+  return `${routes.analytics.report(saved.reportSlug)}${rangeQuery(saved.range)}`
+}
+
+function compareBy(key: SortKey): (a: ReportListItem, b: ReportListItem) => number {
+  if (key === 'viewed') return (a, b) => (a.viewed ?? '').localeCompare(b.viewed ?? '')
+  return (a, b) => a[key].localeCompare(b[key])
+}
 
 /**
- * Analytics → Reports (Figma "Marketing / Reports home"): an ask box whose answers, tables and
- * charts show on this page (read-only), the reports the merchant saved, and the ready-made reports by topic.
+ * Analytics → Reports, laid out as Shopify's: the slim "Reports" bar with New exploration, a
+ * full-width search box with a sort button, then one table of every report (saved ones and the
+ * ready-made ones) with its category, when it was last opened here and who made it. Saved
+ * reports get a ⋯ menu on hover to rename or delete them.
  */
-export default function ReportsHome({ reports, saved: initialSaved, assistant }: ReportsHomeProps) {
+export default function ReportsHome({ reports, saved: initialSaved }: ReportsHomeProps) {
   // Hooks
-  const { reports: c, query: queryCopy } = useCopy(analyticsContent)
+  const copy = useCopy(analyticsDashboardContent)
+  const legacy = useCopy(analyticsContent).reports
   const [saved, setSaved] = useState(initialSaved)
   const [renaming, setRenaming] = useState<Saved | null>(null)
   const [deleting, setDeleting] = useState<Saved | null>(null)
+  const [query, setQuery] = useState('')
+  const [sort, setSort] = useState<SortKey>('viewed')
+  const [descending, setDescending] = useState(true)
+  const [views, setViews] = useState<ReportViews>({})
+
+  useEffect(() => {
+    setViews(readReportViews())
+  }, [])
+
+  // Helpers
+  const categoryOf = (slug: string) => {
+    if (slug === 'query') return copy.reportsList.custom
+    if (slug === ANSWER_SLUG) return copy.reportsList.answer
+    const report = reports.find((r) => r.slug === slug)
+    return report ? legacy.categories[report.category] : copy.reportsList.custom
+  }
 
   // Event handlers
   const handleRename = async (name: string) => {
@@ -48,7 +92,7 @@ export default function ReportsHome({ reports, saved: initialSaved, assistant }:
     try {
       await api.analytics.renameSavedReport({ id: renaming.id, name })
       setSaved((all) => all.map((s) => (s.id === renaming.id ? { ...s, name } : s)))
-      toast.success(c.saved.renamed)
+      toast.success(legacy.saved.renamed)
       setRenaming(null)
     } catch (err) {
       toast.error(errorText(err, String(err)))
@@ -59,99 +103,130 @@ export default function ReportsHome({ reports, saved: initialSaved, assistant }:
     try {
       await api.analytics.deleteSavedReport({ id: deleting.id })
       setSaved((all) => all.filter((s) => s.id !== deleting.id))
-      toast.success(c.saved.deleted)
+      toast.success(legacy.saved.deleted)
     } catch (err) {
       toast.error(errorText(err, String(err)))
     } finally {
       setDeleting(null)
     }
   }
+  const handleSort = (next: unknown) => {
+    if ((SORTS as readonly unknown[]).includes(next)) setSort(next as SortKey)
+  }
 
   // Render logic
+  const c = copy.reportsList
+  const items: ReportListItem[] = [
+    ...saved.map((s) => ({
+      key: `saved:${s.id}`,
+      name: s.name,
+      category: categoryOf(s.reportSlug),
+      href: savedHref(s),
+      viewed: views[`saved:${s.id}`] ?? null,
+      creator: c.team,
+      saved: { onRename: () => setRenaming(s), onDelete: () => setDeleting(s) },
+    })),
+    ...reports
+      .filter((r) => r.available)
+      .map((r) => ({
+        key: `report:${r.slug}`,
+        name: r.title,
+        category: legacy.categories[r.category],
+        href: routes.analytics.report(r.slug),
+        viewed: views[`report:${r.slug}`] ?? null,
+        creator: siteConfig.brand.name,
+      })),
+  ]
+  const q = query.trim().toLowerCase()
+  const shown = items
+    .filter((i) => !q || `${i.name} ${i.category}`.toLowerCase().includes(q))
+    .sort((a, b) => {
+      const order = compareBy(sort)(a, b)
+      /* Unviewed reports keep the catalogue order under the viewed ones (Shopify's list). */
+      if (order === 0) return 0
+      return descending ? -order : order
+    })
+
   return (
     <PageBody>
-      <PageHeader
-        title={c.title}
-        summary={c.home.intro}
+      <AnalyticsTopBar
+        section={{ label: c.title, href: routes.analytics.reports(), icon: FileText }}
         actions={
-          <Button
-            variant="outline"
-            nativeButton={false}
-            render={<Link href={routes.analytics.query()} />}
-          >
-            <ListTree />
-            {queryCopy.open}
+          <Button size="sm" nativeButton={false} render={<Link href={routes.analytics.query()} />}>
+            {copy.newExploration}
           </Button>
         }
       />
-      <ReportsAsk enabled={assistant} />
-      <section className="flex flex-col gap-3">
-        <SectionHead title={c.saved.title} intro={c.saved.subtitle} />
-        {saved.length === 0 ? (
-          <EmptyState variant="dashed" size="sm" body={c.saved.empty} />
-        ) : (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {saved.map((s) => (
-              <SavedReportCard
-                key={s.id}
-                saved={s}
-                onRename={() => setRenaming(s)}
-                onDelete={() => setDeleting(s)}
-              />
+      <Card className="gap-0 overflow-hidden rounded-lg p-0">
+        <div className="flex items-center gap-2 border-b px-2 py-2">
+          <SearchField
+            size="sm"
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={c.search}
+            aria-label={c.search}
+            className="flex-1 border-transparent shadow-none"
+          />
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              aria-label={c.sort}
+              render={<Button variant="outline" size="icon-sm" />}
+            >
+              <ArrowUpDown aria-hidden="true" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-44">
+              <DropdownMenuRadioGroup value={sort} onValueChange={handleSort}>
+                {SORTS.map((key) => (
+                  <DropdownMenuRadioItem key={key} value={key}>
+                    {c.sortBy[key]}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+              <DropdownMenuSeparator />
+              <DropdownMenuRadioGroup
+                value={descending ? 'desc' : 'asc'}
+                onValueChange={(v) => setDescending(v === 'desc')}
+              >
+                <DropdownMenuRadioItem value="asc">
+                  {sort === 'viewed' ? c.ascending : c.ascendingText}
+                </DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="desc">
+                  {sort === 'viewed' ? c.descending : c.descendingText}
+                </DropdownMenuRadioItem>
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+        <table className="w-full table-fixed border-collapse text-body">
+          <thead className="bg-muted/60">
+            <tr>
+              <th className={HEAD}>{c.columns.name}</th>
+              <th className={`${HEAD} hidden w-[22%] sm:table-cell`}>{c.columns.category}</th>
+              <th className={`${HEAD} hidden w-[16%] md:table-cell`}>{c.columns.viewed}</th>
+              <th className={`${HEAD} hidden w-[16%] lg:table-cell`}>{c.columns.creator}</th>
+              <th className="w-12" />
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((item) => (
+              <ReportsListRow key={item.key} item={item} />
             ))}
+          </tbody>
+        </table>
+        {shown.length === 0 ? (
+          <div className="border-t">
+            <EmptyState variant="plain" body={c.noMatch} />
           </div>
-        )}
-      </section>
-      <section className="flex flex-col gap-5">
-        <SectionHead title={c.templates.title} intro={c.templates.subtitle} />
-        {CATEGORIES.map((category) => {
-          const items = reports.filter((r) => r.category === category)
-          if (items.length === 0) return null
-          return (
-            <div key={category} className="flex flex-col gap-3">
-              <h3 className="text-body-strong text-foreground">{c.categories[category]}</h3>
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-                {items.map((report) =>
-                  report.available ? (
-                    <Link key={report.slug} href={routes.analytics.report(report.slug)}>
-                      <div className="flex h-full flex-col gap-1 rounded-lg p-5 surface-card card-lift">
-                        <div className="flex items-start justify-between gap-2">
-                          <p className="text-body-strong text-foreground">{report.title}</p>
-                          <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" />
-                        </div>
-                        <p className="text-caption text-muted-foreground">{report.description}</p>
-                      </div>
-                    </Link>
-                  ) : (
-                    <div
-                      key={report.slug}
-                      className="flex h-full flex-col gap-1 rounded-lg p-5 surface-card opacity-60"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <p className="text-body-strong text-foreground">{report.title}</p>
-                        <span className="shrink-0 text-caption text-muted-foreground">
-                          {c.soon}
-                        </span>
-                      </div>
-                      <p className="text-caption text-muted-foreground">{report.description}</p>
-                      {report.missing ? (
-                        <p className="mt-1 text-caption text-muted-foreground">{report.missing}</p>
-                      ) : null}
-                    </div>
-                  ),
-                )}
-              </div>
-            </div>
-          )
-        })}
-      </section>
+        ) : null}
+      </Card>
       {renaming ? (
         <NameDialog
-          title={c.rename.title}
-          label={c.save.name}
-          cancelLabel={c.save.cancel}
+          title={legacy.rename.title}
+          label={legacy.save.name}
+          cancelLabel={legacy.save.cancel}
           maxLength={120}
-          submitLabel={c.rename.confirm}
+          submitLabel={legacy.rename.confirm}
           initialName={renaming.name}
           onCancel={() => setRenaming(null)}
           onSubmit={handleRename}
@@ -161,10 +236,10 @@ export default function ReportsHome({ reports, saved: initialSaved, assistant }:
         tone="destructive"
         open={deleting !== null}
         onOpenChange={(open) => !open && setDeleting(null)}
-        title={c.remove.title(deleting?.name ?? '')}
-        body={c.remove.body}
-        confirmLabel={c.remove.confirm}
-        cancelLabel={c.remove.cancel}
+        title={legacy.remove.title(deleting?.name ?? '')}
+        body={legacy.remove.body}
+        confirmLabel={legacy.remove.confirm}
+        cancelLabel={legacy.remove.cancel}
         onConfirm={handleDelete}
       />
     </PageBody>

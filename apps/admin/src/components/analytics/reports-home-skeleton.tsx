@@ -1,56 +1,35 @@
+import { FileText } from '@commerce/ui/icons'
 import { Skeleton } from '@commerce/ui/shadcn/skeleton'
 import PageBody from '@/components/layout/page-body'
-import PageHeaderSkeleton from '@/components/layout/page-header-skeleton'
 import { analyticsContent } from '@/data/analytics'
 
-const SAVED = 3
-const TEMPLATES = 6
-
-/** A section head (title and intro line) as SectionHead draws it. */
-const HEAD = (
-  <div className="flex flex-col gap-1">
-    <Skeleton className="h-5 w-40" />
-    <Skeleton className="h-3.5 w-72 max-w-full" />
-  </div>
-)
+const ROWS = ['r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7', 'r8', 'r9', 'r10']
 
 /**
- * Analytics, Reports while it loads (`reports-home.tsx`): the real title with the Write a query
- * button, the ask box and its chips, a row of saved-report cards, then the ready-made report
- * tiles under their topic.
+ * Analytics, Reports while it loads (`reports-home.tsx`): the slim "Reports" bar, then the one
+ * table card with its search row, grey header and rows.
  */
 export default function ReportsHomeSkeleton() {
   // Render logic
   return (
     <PageBody aria-busy="true">
-      <PageHeaderSkeleton title={analyticsContent.reports.title} actions={1} />
-      <div className="flex flex-col gap-3">
-        <Skeleton className="h-15 w-full rounded-lg" />
-        <div className="flex flex-wrap gap-2">
-          <Skeleton className="h-8 w-36 rounded-full" />
-          <Skeleton className="h-8 w-44 rounded-full" />
-          <Skeleton className="h-8 w-32 rounded-full" />
-        </div>
+      <div className="flex min-h-8 items-center gap-2 text-body">
+        <FileText aria-hidden="true" className="size-4 text-muted-foreground" />
+        <span className="font-semibold text-ink-strong">{analyticsContent.reports.title}</span>
       </div>
-      <section className="flex flex-col gap-3">
-        {HEAD}
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {Array.from({ length: SAVED }, (_, i) => (
-            <Skeleton key={`saved-${i.toString()}`} className="h-36 rounded-lg" />
-          ))}
+      <div className="overflow-hidden rounded-lg border bg-card shadow-xs">
+        <div className="border-b p-2">
+          <Skeleton className="h-8 w-full rounded-md" />
         </div>
-      </section>
-      <section className="flex flex-col gap-5">
-        {HEAD}
-        <div className="flex flex-col gap-3">
-          <Skeleton className="h-4 w-24" />
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {Array.from({ length: TEMPLATES }, (_, i) => (
-              <Skeleton key={`template-${i.toString()}`} className="h-24 rounded-lg" />
-            ))}
+        <div className="h-9 bg-muted/60" />
+        {ROWS.map((id) => (
+          <div key={id} className="flex h-9 items-center gap-6 border-t px-3">
+            <Skeleton className="h-3.5 w-56" />
+            <Skeleton className="ml-auto h-3.5 w-20" />
+            <Skeleton className="h-3.5 w-20" />
           </div>
-        </div>
-      </section>
+        ))}
+      </div>
     </PageBody>
   )
 }

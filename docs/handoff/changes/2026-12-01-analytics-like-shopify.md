@@ -26,3 +26,15 @@ look and work like it, keeping our separate cards with gaps.
   `none`); `resolveRange` moves the previous span a calendar year back for `year`, and a report
   skips the previous read for `none`.
 - Removed: KPI strip, old breakdown, top products, visitors section and range tabs on this page.
+
+## Reports (`/analytics/reports`)
+
+- Slim "Reports" bar with **New exploration**; one table card: full-width "Search reports" box
+  with a sort button (Name, Category, Last viewed, Created by; oldest/newest or A to Z), grey
+  header, columns Name, Category, Last viewed, Created by. Saved reports are rows too ("Your
+  team"), with a ⋯ menu on hover to rename or delete. No pagination footer (short list).
+- "Last viewed" is per browser (`lib/report-views.ts`, localStorage), as Shopify's list is per
+  viewer; a report page marks itself viewed when opened.
+- Removed (Shopify has none of them here): the AI ask box and chips, the Saved reports cards
+  section and the template tiles. Asking in plain words stays in the top bar's Ask AI and in New
+  exploration's AI box. Reports that are "Not built yet" are no longer listed.
