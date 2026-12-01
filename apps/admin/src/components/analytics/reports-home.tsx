@@ -65,7 +65,7 @@ function compareBy(key: SortKey): (a: ReportListItem, b: ReportListItem) => numb
 export default function ReportsHome({ reports, saved: initialSaved }: ReportsHomeProps) {
   // Hooks
   const copy = useCopy(analyticsDashboardContent)
-  const legacy = useCopy(analyticsContent).reports
+  const legacy = useCopy(analyticsContent.reports)
   const [saved, setSaved] = useState(initialSaved)
   const [renaming, setRenaming] = useState<Saved | null>(null)
   const [deleting, setDeleting] = useState<Saved | null>(null)

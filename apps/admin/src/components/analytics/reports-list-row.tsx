@@ -34,7 +34,7 @@ function sameDay(a: Date, b: Date): boolean {
  */
 export default function ReportsListRow({ item }: ReportsListRowProps) {
   // Hooks
-  const copy = useCopy(analyticsDashboardContent).reportsList
+  const copy = useCopy(analyticsDashboardContent.reportsList)
   const fmt = useFormat()
 
   // Render logic
