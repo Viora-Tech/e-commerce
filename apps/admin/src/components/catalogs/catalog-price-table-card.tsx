@@ -16,6 +16,8 @@ import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
 import type { FixedPriceDraft } from './catalog-form-state'
 import CatalogPriceRows, { type PriceField } from './catalog-price-rows'
+import CatalogProductFilters, { type CatalogProductFilter } from './catalog-product-filters'
+import CatalogProductSortMenu, { type CatalogProductSort } from './catalog-product-sort'
 
 type Page = Awaited<ReturnType<typeof api.catalogs.productPrices>>
 
@@ -62,6 +64,8 @@ export default function CatalogPriceTableCard({
   const [tab, setTab] = useState<Tab>('included')
   const [query, setQuery] = useState('')
   const [search, setSearch] = useState('')
+  const [filter, setFilter] = useState<CatalogProductFilter>({})
+  const [sort, setSort] = useState<CatalogProductSort>('title-asc')
   const [page, setPage] = useState(1)
   const [data, setData] = useState<Page | null>(null)
   const [failed, setFailed] = useState(false)
@@ -80,17 +84,31 @@ export default function CatalogPriceTableCard({
     let cancelled = false
     setFailed(false)
     api.catalogs
-      .productPrices({ id: catalogId, tab, search: search || undefined, page, perPage: PER_PAGE })
+      .productPrices({
+        id: catalogId,
+        tab,
+        search: search || undefined,
+        ...filter,
+        sort,
+        page,
+        perPage: PER_PAGE,
+      })
       .then((next) => !cancelled && setData(next))
       .catch(() => !cancelled && setFailed(true))
     return () => {
       cancelled = true
     }
-  }, [catalogId, tab, search, page, attempt])
+  }, [catalogId, tab, search, filter, sort, page, attempt])
 
   // Event handlers
   const handleTab = (next: Tab) => {
     setTab(next)
+    setPage(1)
+    setSelected([])
+  }
+
+  const handleFilter = (next: CatalogProductFilter) => {
+    setFilter(next)
     setPage(1)
     setSelected([])
   }
@@ -163,15 +181,23 @@ export default function CatalogPriceTableCard({
               { value: 'all' as Tab, label: copy.all },
             ]}
           />
-          <SearchField
-            className="w-full sm:w-56"
-            value={query}
-            onChange={(e) => handleQuery(e.target.value)}
-            placeholder={copy.search}
-            aria-label={copy.search}
-            autoComplete="off"
-          />
+          <div className="flex w-full items-center gap-2 sm:w-auto">
+            <SearchField
+              className="w-full sm:w-56"
+              value={query}
+              onChange={(e) => handleQuery(e.target.value)}
+              placeholder={copy.search}
+              aria-label={copy.search}
+              autoComplete="off"
+            />
+            <CatalogProductSortMenu sort={sort} onSortChange={setSort} />
+          </div>
         </div>
+        <CatalogProductFilters
+          facets={data?.facets ?? null}
+          filter={filter}
+          onFilterChange={handleFilter}
+        />
         {failed ? (
           <InlineState
             kind="error"

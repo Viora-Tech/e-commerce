@@ -83,3 +83,7 @@ Shared pieces in `apps/admin/src/components/markets/`:
   taxes), curved lines to one small node per market (name and flag, every market including
   India), each opening its market. The per-market override chips moved out (the list's
   Customizations column shows them).
+- Catalog products table: Shopify's filter pills (Product vendor, Tagged with, Product type,
+  each with Clear) and a sort icon (product title A–Z / Z–A). Backend: `CatalogProductPricesSchema`
+  takes `vendor`, `productType`, `tag`, `sort`; the response adds `facets` (distinct vendors,
+  types and tags of live products). No migration.

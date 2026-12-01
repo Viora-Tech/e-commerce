@@ -114,6 +114,17 @@ export const catalogsContent = {
     excluded: 'Excluded',
     all: 'All',
     search: 'Search products',
+    /** Shopify's filter pills and sort on the table. */
+    filters: {
+      vendor: 'Product vendor',
+      tag: 'Tagged with',
+      type: 'Product type',
+      none: 'Nothing to filter by yet',
+      clear: 'Clear',
+      sort: 'Sort products',
+      az: 'Product title A–Z',
+      za: 'Product title Z–A',
+    },
     product: 'Product',
     basePrice: 'Store price',
     catalogPrice: 'Catalog price',
