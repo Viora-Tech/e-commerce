@@ -49,6 +49,8 @@ const PAGE_TITLES: [prefix: string, title: string][] = [
   ['/online-store/preferences', 'Preferences'],
   ['/apps', 'Apps'],
   ['/sales-channels/inbox', 'Inbox'],
+  ['/sales-channels/inbox/agent', 'Agent'],
+  ['/sales-channels/inbox/agent/practice', 'Practice scenarios'],
   ['/sales-channels/inbox/conversations', 'Conversations'],
   ['/sales-channels/inbox/quick-replies', 'Quick replies'],
   ['/sales-channels/inbox/knowledge', 'Knowledge base'],

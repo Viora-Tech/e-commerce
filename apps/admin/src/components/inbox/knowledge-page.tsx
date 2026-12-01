@@ -149,7 +149,7 @@ export default function KnowledgePage({ aiOn }: KnowledgePageProps) {
               variant="outline"
               size="sm"
               nativeButton={false}
-              render={<Link href={routes.salesChannels.inboxSettings('ai')} />}
+              render={<Link href={routes.salesChannels.inboxAgent()} />}
             >
               {copy.aiSettings}
             </Button>

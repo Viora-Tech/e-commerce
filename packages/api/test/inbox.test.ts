@@ -201,6 +201,45 @@ describe('inbox realtime', () => {
   })
 })
 
+describe('inbox agent training', () => {
+  it('writes two practice replies without messaging anyone, then keeps the pick', async () => {
+    const saved = process.env.AI_PROVIDER
+    process.env.AI_PROVIDER = 'mock'
+    try {
+      const m = await merchant('train@example.com', 'store-train')
+      await install(m.storeId)
+      const before = await call(appRouter.inbox.training.progress, undefined, { context: m.ctx })
+      expect(before).toMatchObject({ total: 0, level: 1, activeProducts: 0 })
+      const scenario = await call(
+        appRouter.inbox.training.scenario,
+        { category: 'store_policies', index: 1 },
+        { context: m.ctx },
+      )
+      expect(scenario.question).toMatch(/cash on delivery/i)
+      expect(scenario.responses).toHaveLength(2)
+      expect(scenario.responses[0]).not.toBe('')
+      expect(await owner.select().from(inboxMessage)).toHaveLength(0)
+      const after = await call(
+        appRouter.inbox.training.choose,
+        {
+          category: 'store_policies',
+          question: scenario.question,
+          answer: scenario.responses[1],
+          source: 'b',
+        },
+        { context: m.ctx },
+      )
+      expect(after.counts.store_policies).toBe(1)
+      const settings = await call(appRouter.inbox.settings.get, undefined, { context: m.ctx })
+      expect(settings.settings.training.examples[0]?.source).toBe('b')
+      expect(classifyAction('inbox.training.progress')).toBe('read')
+    } finally {
+      if (saved === undefined) delete process.env.AI_PROVIDER
+      else process.env.AI_PROVIDER = saved
+    }
+  })
+})
+
 describe('inbox permissions', () => {
   it('admins get every inbox grant; the Staff role gets none', () => {
     const admin = SYSTEM_ROLES.find((r) => r.slug === 'admin')

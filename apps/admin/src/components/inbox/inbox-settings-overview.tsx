@@ -29,7 +29,7 @@ const GROUPS: { key: 'inbox' | 'chat'; rows: Row[] }[] = [
     rows: [
       { key: 'quickReplies', icon: Send, href: routes.salesChannels.inboxQuickReplies() },
       { key: 'chat', icon: MessageSquare, href: routes.salesChannels.inboxSettings('chat') },
-      { key: 'ai', icon: UserCog, href: routes.salesChannels.inboxSettings('ai') },
+      { key: 'ai', icon: UserCog, href: routes.salesChannels.inboxAgent() },
       { key: 'contact', icon: UserRound, href: routes.salesChannels.inboxSettings('contact') },
     ],
   },

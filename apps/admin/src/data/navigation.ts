@@ -74,6 +74,7 @@ const INBOX_NAV: NavItem = {
   permission: permissions.INBOX_READ,
   countKind: 'unread',
   children: [
+    { href: routes.salesChannels.inboxAgent(), label: 'Agent' },
     { href: routes.salesChannels.inboxConversations(), label: 'Conversations' },
     { href: routes.salesChannels.inboxQuickReplies(), label: 'Quick replies' },
     { href: routes.salesChannels.inboxKnowledge(), label: 'Knowledge base' },

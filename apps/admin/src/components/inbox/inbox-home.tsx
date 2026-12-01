@@ -47,12 +47,12 @@ export default async function InboxHome({
 }: InboxHomeProps) {
   const h = await getCopy(inboxHomeContent)
   const todos = [
-    settings.ai.voice === ''
+    settings.ai.voice === '' && settings.training.examples.length === 0
       ? {
           key: 'train',
           icon: AiIcon,
           ...h.todos.train,
-          href: routes.salesChannels.inboxSettings('ai'),
+          href: routes.salesChannels.inboxPractice(),
         }
       : null,
     settings.availability === 'always'
@@ -186,7 +186,7 @@ export default async function InboxHome({
                     variant="secondary"
                     size="sm"
                     nativeButton={false}
-                    render={<Link href={routes.salesChannels.inboxSettings('ai')} />}
+                    render={<Link href={routes.salesChannels.inboxAgent()} />}
                   >
                     <Pencil aria-hidden="true" />
                     {h.agent.edit}
@@ -198,12 +198,12 @@ export default async function InboxHome({
                     align="end"
                     items={[
                       {
-                        label: h.agent.trainingMenu.knowledge,
-                        href: routes.salesChannels.agenticKnowledge(),
+                        label: h.agent.trainingMenu.real,
+                        href: routes.salesChannels.inboxConversations(),
                       },
                       {
-                        label: h.agent.trainingMenu.answers,
-                        href: routes.salesChannels.inboxKnowledge(),
+                        label: h.agent.trainingMenu.practice,
+                        href: routes.salesChannels.inboxPractice(),
                       },
                     ]}
                   />

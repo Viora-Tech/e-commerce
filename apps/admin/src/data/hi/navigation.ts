@@ -16,6 +16,8 @@ export const hindiPageNames: Record<string, { title: string; body?: string }> = 
   '/sales-channels/agentic/controls': { title: 'कंट्रोल' },
   '/sales-channels/social': { title: 'सोशल मीडिया' },
   '/sales-channels/inbox': { title: 'इनबॉक्स' },
+  '/sales-channels/inbox/agent': { title: 'एजेंट' },
+  '/sales-channels/inbox/agent/practice': { title: 'प्रैक्टिस के सवाल' },
   '/sales-channels/inbox/conversations': { title: 'बातचीत' },
   '/sales-channels/inbox/quick-replies': { title: 'झटपट जवाब' },
   '/sales-channels/inbox/knowledge': { title: 'नॉलेज बेस' },

@@ -26,8 +26,8 @@ export const inboxHomeContent = {
     edit: 'Edit',
     training: 'Training',
     trainingMenu: {
-      knowledge: 'Knowledge base',
-      answers: 'Questions & answers',
+      real: 'Real conversations',
+      practice: 'Practice scenarios',
     },
     assign: 'Assign agent to conversations',
     toggle: 'Agent on',

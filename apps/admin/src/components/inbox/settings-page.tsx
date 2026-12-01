@@ -26,7 +26,6 @@ import { usePermissions } from '@/hooks/use-permissions'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
 import { routes } from '@/lib/routes'
-import AiAgentSettings from './ai-agent-settings'
 import BlockedSenders from './blocked-senders'
 import HoursEditor from './hours-editor'
 import InboxSettingsOverview from './inbox-settings-overview'
@@ -46,15 +45,14 @@ function wholeNumber(raw: string, min: number, max: number, fallback: number): n
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback
 }
 
-/** The sections the overview links to, each its own page as in Shopify Inbox (1 Dec 2026). */
-const SECTIONS = ['chat', 'hours', 'ai', 'contact', 'privacy', 'blocked'] as const
+/** The sections the overview links to, each its own page as in Shopify Inbox (1 Dec 2026); Agent has its own page. */
+const SECTIONS = ['chat', 'hours', 'contact', 'privacy', 'blocked'] as const
 type Section = (typeof SECTIONS)[number]
 
 /** Each section's name in the overview's rows. */
 const ROW = {
   chat: 'chat',
   hours: 'hours',
-  ai: 'ai',
   contact: 'contact',
   privacy: 'privacy',
   blocked: 'blocked',
@@ -62,7 +60,7 @@ const ROW = {
 
 /**
  * Sales channels › Inbox › Settings: the chat button and greeting, business hours and the away
- * message, the AI agent, what is asked of guests, the unanswered email, retention, and blocked senders.
+ * message, what is asked of guests, the unanswered email, retention, and blocked senders.
  */
 export default function SettingsPage({ settings, timeZone, section }: SettingsPageProps) {
   // Hooks
@@ -80,7 +78,9 @@ export default function SettingsPage({ settings, timeZone, section }: SettingsPa
   const handleSave = async () => {
     setSaving(true)
     try {
-      const next = await api.inbox.settings.save(form)
+      // The agent's settings and training are saved on the Agent pages, never from here.
+      const { ai: _ai, training: _training, ...rest } = form
+      const next = await api.inbox.settings.save(rest)
       setSaved(next)
       setForm(next)
       toast.success(copy.settings.saved)
@@ -211,9 +211,6 @@ export default function SettingsPage({ settings, timeZone, section }: SettingsPa
               />
             </SettingsRow>
           </SettingsCard>
-        </div>
-        <div hidden={tab !== 'ai'} className="flex flex-col gap-6">
-          <AiAgentSettings value={form.ai} onChange={(ai) => patch({ ai })} />
         </div>
         <div hidden={tab !== 'contact'} className="flex flex-col gap-6">
           <SettingsCard title={s.contact.title}>

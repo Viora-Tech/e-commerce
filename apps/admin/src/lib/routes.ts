@@ -289,7 +289,14 @@ export const routes = {
     inboxQuickReplies: () => '/sales-channels/inbox/quick-replies',
     /** The answers the Inbox AI agent quotes. */
     inboxKnowledge: () => '/sales-channels/inbox/knowledge',
-    /** Inbox settings: the overview, or one section of it (hours, ai, contact). */
+    /** Shopify Inbox's Agent page: training, persona and capabilities. */
+    inboxAgent: () => '/sales-channels/inbox/agent',
+    /** Agent › Practice scenarios, on one category (support, store_policies, sales). */
+    inboxPractice: (category?: string) =>
+      category
+        ? `/sales-channels/inbox/agent/practice?category=${id(category)}`
+        : '/sales-channels/inbox/agent/practice',
+    /** Inbox settings: the overview, or one section of it (hours, contact, privacy). */
     inboxSettings: (section?: string) =>
       section
         ? `/sales-channels/inbox/settings?section=${id(section)}`

@@ -7,6 +7,7 @@ import {
   retryAfterSeconds,
 } from '@commerce/core'
 import {
+  activeProductCount,
   assignConversation,
   bringOverImportedFacts,
   createKnowledge,
@@ -16,7 +17,9 @@ import {
   deleteQuickReply,
   getConversation,
   INBOX_LIMITS,
+  INBOX_TRAINING_CATEGORIES,
   InboxSettingsPatchSchema,
+  InboxTrainingChoiceSchema,
   importedFactsSource,
   inboxAssignees,
   inboxCounts,
@@ -45,6 +48,7 @@ import {
   SetStatusSchema,
   StaffSendSchema,
   saveInboxSettings,
+  saveTrainingExample,
   seenEvents,
   setConversationStatus,
   setKnowledgePublished,
@@ -52,6 +56,7 @@ import {
   staffSend,
   statusEvents,
   takeOverConversation,
+  trainingProgress,
   typingEvent,
   updateKnowledge,
   updateQuickReply,
@@ -66,6 +71,7 @@ import {
   suggestInboxReplies,
   summariseInboxChat,
 } from '../services/ai/inbox-assist'
+import { practiceScenario } from '../services/ai/inbox-training'
 
 type Ctx = ApiContext & { tx: StoreTx; scope: StoreScope; afterCommit: (fn: AfterCommit) => void }
 
@@ -395,6 +401,33 @@ export const inboxRouter = {
         await requireInstalled(context)
         await refusal(() => removeBlock(storeCtx(context), input.id))
         return { ok: true }
+      }),
+  },
+  training: {
+    /** The Training list (picks per category, level) and the Agent page's active products. */
+    progress: can(permissions.INBOX_READ).handler(async ({ context }) => {
+      const state = await requireInstalled(context)
+      return {
+        ...trainingProgress(state.settings.training.examples),
+        activeProducts: await activeProductCount(context.tx),
+      }
+    }),
+    /** A simulated shopper question and the agent's two replies. Nothing is sent or saved. */
+    scenario: canDetached(permissions.INBOX_MANAGE)
+      .input(
+        z.object({
+          category: z.enum(INBOX_TRAINING_CATEGORIES),
+          index: z.number().int().min(0).max(1000),
+        }),
+      )
+      .handler(({ context, input, signal }) => practiceScenario(context, input, signal)),
+    /** Keeps the reply the merchant picked or wrote; later answers copy its tone and wording. */
+    choose: can(permissions.INBOX_MANAGE)
+      .input(InboxTrainingChoiceSchema)
+      .handler(async ({ context, input }) => {
+        await requireInstalled(context)
+        const examples = await saveTrainingExample(context.tx, context.scope.storeId, input)
+        return trainingProgress(examples)
       }),
   },
   settings: {

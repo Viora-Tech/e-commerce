@@ -29,8 +29,8 @@ export default [
       edit: 'बदलें',
       training: 'ट्रेनिंग',
       trainingMenu: {
-        knowledge: 'नॉलेज बेस',
-        answers: 'सवाल और जवाब',
+        real: 'असली बातचीत',
+        practice: 'प्रैक्टिस के सवाल',
       },
       assign: 'बातचीत एजेंट को सौंपें',
       toggle: 'एजेंट चालू',

@@ -2,7 +2,6 @@
 import {
   aiModel,
   clampInboxAgent,
-  descriptionText,
   generateStructured,
   INBOX_AGENT_MIN_CONFIDENCE,
   type InboxAgentHandoffReason,
@@ -18,22 +17,17 @@ import {
   inboxConversation,
   inboxMessage,
   order,
-  page,
-  product,
   type StoreTx,
   withStore,
 } from '@commerce/db'
-import { and, asc, desc, eq, ilike, inArray, isNotNull, ne, or } from 'drizzle-orm'
+import { and, desc, eq, inArray } from 'drizzle-orm'
 import { admitAiCall } from '../ai/quota'
 import { recordAiUsage } from '../ai/usage'
-import { POLICY_TYPES, policyHandle } from '../policies/client'
-import { publishedFactEntries } from '../sales-channels/knowledge-service'
+import { inboxAiPack } from './ai-pack'
 import { aiMayAnswer, asksForHuman } from './ai-rules'
 import { messageEvents, statusEvents } from './events'
-import { publishedKnowledge } from './knowledge'
-import { asksForRefundOrCancel, pickKnowledge, questionWords } from './knowledge-rules'
+import { asksForRefundOrCancel } from './knowledge-rules'
 import { appendMessage, type InboxConversationRow, type InboxMessageRow } from './messages'
-import { productCards } from './panel'
 import type { InboxPublish } from './realtime'
 import { isInboxAvailable } from './settings'
 import { inboxState } from './state'
@@ -60,15 +54,10 @@ export async function enqueueInboxAiReply(queue: InboxAiQueue, job: InboxAiJob):
   })
 }
 
-/** Products the agent sees: active ones whose title matches a word of the question. */
-const SEARCH_PRODUCTS = 6
 /** Messages of the conversation the agent reads, newest last. */
 const THREAD_TURNS = 12
 /** The signed-in shopper's own orders the agent sees. */
 const SHOPPER_ORDERS = 5
-/** Past question-and-reply pairs the agent learns from, out of this many matching questions. */
-const PAST_ANSWERS = 3
-const PAST_CANDIDATES = 30
 
 /** What a hand-off posts to the shopper, by whether staff are online now. */
 const HANDOFF_LINE = {
@@ -80,49 +69,6 @@ export type InboxAiRunResult =
   | { done: 'skipped'; why: string }
   | { done: 'answered'; events: InboxPublish[] }
   | { done: 'handed_off'; reason: InboxAgentHandoffReason; events: InboxPublish[] }
-
-/** Active products whose title matches a word of `question`, as the AI reads them. */
-export async function inboxAiProducts(
-  tx: StoreTx,
-  question: string,
-): Promise<InboxAgentInput['products']> {
-  const words = questionWords(question)
-  if (words.length === 0) return []
-  const rows = await tx
-    .select({ id: product.id, description: product.description })
-    .from(product)
-    .where(
-      and(eq(product.status, 'active'), or(...words.map((w) => ilike(product.title, `%${w}%`)))),
-    )
-    .limit(SEARCH_PRODUCTS)
-  const cards = await productCards(
-    tx,
-    rows.map((r) => r.id),
-  )
-  return rows.flatMap((r) => {
-    const c = cards[r.id]
-    if (!c || c.minPricePaise === null) return []
-    return [
-      {
-        id: c.id,
-        title: c.title,
-        pricePaise: c.minPricePaise,
-        inStock: c.available,
-        url: `/products/${c.handle}`,
-        summary: descriptionText(r.description).slice(0, 300),
-      },
-    ]
-  })
-}
-
-/** The store's published policy pages, as the AI reads them. */
-export async function inboxAiPolicies(tx: StoreTx): Promise<InboxAgentInput['policies']> {
-  const rows = await tx
-    .select({ title: page.title, body: page.body })
-    .from(page)
-    .where(and(inArray(page.handle, POLICY_TYPES.map(policyHandle)), isNotNull(page.publishedAt)))
-  return rows.map((r) => ({ title: r.title, body: descriptionText(r.body).slice(0, 1500) }))
-}
 
 async function loadOrders(
   tx: StoreTx,
@@ -152,60 +98,6 @@ async function loadOrders(
     status: o.status === 'cancelled' ? 'cancelled' : (o.fulfillmentStatus ?? o.status),
     totalPaise: o.totalPaise,
   }))
-}
-
-/**
- * The team's past answers to questions like this one: earlier shopper messages in other chats that
- * share a word with it, each paired with the first staff reply after it. Most words in common
- * first, then the newest. Notes and cards are never examples.
- */
-async function loadPastAnswers(
-  tx: StoreTx,
-  question: string,
-  conversationId: string,
-): Promise<InboxAgentInput['pastAnswers']> {
-  const words = questionWords(question)
-  if (words.length === 0) return []
-  const m = inboxMessage
-  const asked = await tx
-    .select({ id: m.id, conversationId: m.conversationId, body: m.body })
-    .from(m)
-    .where(
-      and(
-        eq(m.sender, 'shopper'),
-        eq(m.kind, 'text'),
-        ne(m.conversationId, conversationId),
-        or(...words.map((w) => ilike(m.body, `%${w}%`))),
-      ),
-    )
-    .orderBy(desc(m.id))
-    .limit(PAST_CANDIDATES)
-  if (asked.length === 0) return []
-  const replies = await tx
-    .select({ id: m.id, conversationId: m.conversationId, body: m.body })
-    .from(m)
-    .where(
-      and(
-        eq(m.sender, 'staff'),
-        eq(m.kind, 'text'),
-        inArray(m.conversationId, [...new Set(asked.map((a) => a.conversationId))]),
-      ),
-    )
-    .orderBy(asc(m.id))
-  const score = (body: string) => words.filter((w) => body.toLowerCase().includes(w)).length
-  // `asked` is newest first and the sort is stable, so ties keep the newest.
-  const ranked = [...asked].sort((x, y) => score(y.body) - score(x.body))
-  const pairs: InboxAgentInput['pastAnswers'] = []
-  const used = new Set<string>()
-  for (const a of ranked) {
-    if (pairs.length === PAST_ANSWERS) break
-    if (used.has(a.conversationId)) continue
-    const reply = replies.find((r) => r.conversationId === a.conversationId && r.id > a.id)
-    if (!reply?.body.trim()) continue
-    used.add(a.conversationId)
-    pairs.push({ question: a.body, answer: reply.body })
-  }
-  return pairs
 }
 
 type Loaded = {
@@ -408,20 +300,11 @@ export async function runInboxAiReply(opts: RunInboxAiOptions): Promise<InboxAiR
   if (!model) return { done: 'skipped', why: 'ai_off' }
 
   const pack = await withStore(db, job.storeId, async (tx) => ({
-    products: await inboxAiProducts(tx, l.question.body),
-    // One Knowledge base: the Inbox answers first, then the published store facts.
-    answers: pickKnowledge(
-      [
-        ...(await publishedKnowledge(tx)),
-        ...(await publishedFactEntries({ tx, storeId: job.storeId })),
-      ],
-      l.question.body,
-    ),
-    policies: await inboxAiPolicies(tx),
+    ...(await inboxAiPack(tx, job.storeId, l.question.body, {
+      settings: l.state.settings,
+      conversationId: l.conversation.id,
+    })),
     orders: await loadOrders(tx, l.conversation.customerId),
-    pastAnswers: l.state.settings.ai.learn
-      ? await loadPastAnswers(tx, l.question.body, l.conversation.id)
-      : [],
   }))
   let out: InboxAgentOutput
   let usage = { inputTokens: 0, outputTokens: 0 }
