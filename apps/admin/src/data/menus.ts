@@ -24,6 +24,8 @@ export type MenuListItem = {
   title: string
   handle: string
   itemCount: number
+  /** The top-level items' titles, "Shop, Guides, About" (Shopify's Menu items column). */
+  topItems?: string
   updatedAt: Date | string
 }
 
@@ -59,20 +61,15 @@ export const storefrontContent = {
 
 export const menusContent = {
   title: 'Menus',
-  summary: (n: number, where: string) => {
-    if (n === 0) return 'The links shoppers use to move around your store.'
-    const count = `${n} ${n === 1 ? 'menu' : 'menus'}`
-    return where ? `${count} · used in your ${where}` : count
-  },
   usedInJoin: (parts: string[]) => parts.join(' and '),
   resource: { singular: 'menu', plural: 'menus' },
-  add: 'Add menu',
-  redirects: 'Redirects',
+  add: 'Create menu',
+  redirects: 'URL redirects',
   headerFooter: 'Header and footer',
   columns: {
     title: 'Menu',
     handle: 'Handle',
-    items: 'Links',
+    items: 'Menu items',
     usedIn: 'Used in',
     status: 'Status',
     updated: 'Updated',

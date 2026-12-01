@@ -203,19 +203,15 @@ export default [
 
   translation(menusContent, {
     title: 'मेन्यू',
-    summary: (n, where) => {
-      if (n === 0) return 'वे लिंक जिनसे ग्राहक आपके स्टोर में घूमते हैं।'
-      return where ? `${n} मेन्यू · आपके ${where} में इस्तेमाल हो रहे` : `${n} मेन्यू`
-    },
     usedInJoin: (parts) => parts.join(' और '),
     resource: { singular: 'मेन्यू', plural: 'मेन्यू' },
-    add: 'मेन्यू जोड़ें',
-    redirects: 'रीडायरेक्ट',
+    add: 'मेन्यू बनाएं',
+    redirects: 'URL रीडायरेक्ट',
     headerFooter: 'हेडर और फ़ुटर',
     columns: {
       title: 'मेन्यू',
       handle: 'हैंडल',
-      items: 'लिंक',
+      items: 'मेन्यू आइटम',
       usedIn: 'कहां लगा है',
       status: 'स्टेटस',
       updated: 'बदलाव',

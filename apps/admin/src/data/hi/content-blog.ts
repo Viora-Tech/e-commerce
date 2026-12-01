@@ -5,15 +5,7 @@ import { translation } from '@/lib/i18n'
 export default [
   translation(blogListContent, {
     heading: 'ब्लॉग पोस्ट',
-    add: 'पोस्ट लिखें',
-    summary: (all, live, scheduled, drafts) => {
-      if (all === 0) return 'आपके ग्राहकों के लिए कहानियां, लॉन्च और गाइड।'
-      const parts = [`${all} पोस्ट`]
-      if (live > 0) parts.push(`${live} चालू`)
-      if (scheduled > 0) parts.push(`${scheduled} तय समय पर`)
-      if (drafts > 0) parts.push(`${drafts} ड्राफ़्ट`)
-      return parts.join(' · ')
-    },
+    add: 'ब्लॉग पोस्ट बनाएं',
     manageBlogs: 'ब्लॉग संभालें',
     resource: { singular: 'ब्लॉग पोस्ट', plural: 'ब्लॉग पोस्ट' },
     none: 'कोई नहीं',
@@ -64,8 +56,8 @@ export default [
       deleteTitle: (title) => `${title} हटाएं?`,
     },
     empty: {
-      heading: 'अपनी पहली ब्लॉग पोस्ट लिखें',
-      body: 'पोस्ट आपके स्टोर के ब्लॉग पर छपती हैं और सर्च में ग्राहकों तक पहुंचने में मदद करती हैं।',
+      heading: 'एक ब्लॉग पोस्ट लिखें',
+      body: 'ब्लॉग पोस्ट आपके प्रोडक्ट और ब्रांड के आसपास ग्राहकों का समुदाय बनाने का बढ़िया तरीका हैं।',
     },
   }),
 

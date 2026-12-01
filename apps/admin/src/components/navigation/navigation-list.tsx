@@ -2,19 +2,20 @@
 
 import { siteConfig } from '@commerce/config/site'
 import type { NavigationSettings } from '@commerce/core/navigation'
-import { ArrowLeftRight, Plus } from '@commerce/ui/icons'
+import { ListTree } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
-import ProoflyListPage from '@/components/layout/proofly-list-page'
+import PageBody from '@/components/layout/page-body'
+import MarketsTopBar from '@/components/markets/markets-top-bar'
 import ResourceTable from '@/components/table/resource-table'
 import { type MenuListItem, menusContent } from '@/data/menus'
 import { useCopy } from '@/hooks/use-copy'
 import { routes } from '@/lib/routes'
 import CreateMenuDialog from './create-menu-dialog'
 import MenuActions from './menu-actions'
-import { menuColumns } from './menu-columns'
+import { MENU_HIDDEN_COLUMNS, menuColumns } from './menu-columns'
 import { placementsFor, type ThemeMenuPlacements } from './placements'
 import StorefrontNavigationDialog from './storefront-navigation-dialog'
 
@@ -64,42 +65,38 @@ export default function NavigationList({
     (m) => !needle || m.title.toLowerCase().includes(needle) || m.handle.includes(needle),
   )
   const shown = matching.slice((page - 1) * perPage, page * perPage)
-  const where = copy.usedInJoin([
-    ...new Set(initialMenus.flatMap((m) => usedIn(m)).map((p) => copy.where[p])),
-  ])
 
   const columns = menuColumns(copy, usedIn)
 
   const addButton = (
-    <Button type="button" onClick={() => setCreating(true)}>
-      <Plus strokeWidth={1.6} />
+    <Button type="button" size="sm" onClick={() => setCreating(true)}>
       {copy.add}
     </Button>
   )
 
   return (
-    <ProoflyListPage
-      title={copy.title}
-      summary={copy.summary(initialMenus.length, where)}
-      actions={
-        <>
-          {initialMenus.length > 0 ? (
-            <Button type="button" variant="outline" onClick={() => setAssigning(true)}>
-              {copy.headerFooter}
+    <PageBody>
+      <MarketsTopBar
+        section={{ label: copy.title, href: routes.content.menus(), icon: ListTree }}
+        actions={
+          <>
+            {initialMenus.length > 0 ? (
+              <Button type="button" variant="outline" size="sm" onClick={() => setAssigning(true)}>
+                {copy.headerFooter}
+              </Button>
+            ) : null}
+            <Button
+              variant="outline"
+              size="sm"
+              nativeButton={false}
+              render={<Link href={routes.content.redirects()} />}
+            >
+              {copy.redirects}
             </Button>
-          ) : null}
-          <Button
-            variant="outline"
-            nativeButton={false}
-            render={<Link href={routes.content.redirects()} />}
-          >
-            <ArrowLeftRight aria-hidden="true" />
-            {copy.redirects}
-          </Button>
-          {addButton}
-        </>
-      }
-    >
+            {addButton}
+          </>
+        }
+      />
       <ResourceTable
         fill
         resourceName={copy.resource}
@@ -108,6 +105,8 @@ export default function NavigationList({
         getId={(m) => m.id}
         href={(m) => routes.content.menu(m.id)}
         rowActions={(m) => <MenuActions menu={m} />}
+        defaultSort={{ id: 'title', desc: false }}
+        defaultHidden={MENU_HIDDEN_COLUMNS}
         query={query}
         onQueryChange={handleQuery}
         page={page}
@@ -130,6 +129,6 @@ export default function NavigationList({
         onSaved={handleSettingsSaved}
       />
       <CreateMenuDialog open={creating} onOpenChange={setCreating} />
-    </ProoflyListPage>
+    </PageBody>
   )
 }

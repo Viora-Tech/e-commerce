@@ -11,15 +11,7 @@ const status: Record<ArticleStatus, string> = {
 
 export const blogListContent = {
   heading: 'Blog posts',
-  add: 'Write post',
-  summary: (all: number, live: number, scheduled: number, drafts: number) => {
-    if (all === 0) return 'Stories, launches and guides for your shoppers.'
-    const parts = [`${all} ${all === 1 ? 'post' : 'posts'}`]
-    if (live > 0) parts.push(`${live} live`)
-    if (scheduled > 0) parts.push(`${scheduled} scheduled`)
-    if (drafts > 0) parts.push(`${drafts} ${drafts === 1 ? 'draft' : 'drafts'}`)
-    return parts.join(' · ')
-  },
+  add: 'Create blog post',
   manageBlogs: 'Manage blogs',
   resource: { singular: 'blog post', plural: 'blog posts' },
   none: 'None',
@@ -70,8 +62,8 @@ export const blogListContent = {
     deleteTitle: (title: string) => `Delete ${title}?`,
   },
   empty: {
-    heading: 'Write your first blog post',
-    body: 'Posts publish to your storefront blog and help search engines find you for the topics your shoppers care about.',
+    heading: 'Write a blog post',
+    body: 'Blog posts are a great way to build a community around your products and your brand.',
   },
 } as const
 
