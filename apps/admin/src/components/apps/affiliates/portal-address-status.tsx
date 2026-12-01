@@ -21,7 +21,7 @@ type PortalAddressStatusProps = {
   onDisconnect: () => void
 }
 
-export type PortalPhase = 'live' | 'pending' | 'certificate' | 'failed'
+type PortalPhase = 'live' | 'pending' | 'certificate' | 'failed'
 
 /** Where the portal host stands, in the Domains page's terms: live only once SSL is active too. */
 export function portalPhase(d: DomainView): PortalPhase {
@@ -79,7 +79,9 @@ export default function PortalAddressStatus({
           {copy.manage}
         </Button>
       </div>
-      <p className={`text-body ${phase === 'failed' ? 'text-destructive' : 'text-muted-foreground'}`}>
+      <p
+        className={`text-body ${phase === 'failed' ? 'text-destructive' : 'text-muted-foreground'}`}
+      >
         {line}
       </p>
       {canManage ? (

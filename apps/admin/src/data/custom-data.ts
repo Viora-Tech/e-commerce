@@ -15,7 +15,7 @@ import type { customDataContent } from './metaobjects'
 
 type Tab = keyof (typeof customDataContent)['tabs']
 
-export type CustomDataOwner = {
+type CustomDataOwner = {
   owner: MetafieldOwnerType
   /** The address segment under /settings/custom-data. */
   slug: string

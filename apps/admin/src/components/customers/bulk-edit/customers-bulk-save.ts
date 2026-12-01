@@ -16,7 +16,7 @@ import {
 const BATCH = 10
 
 /** What happened to one row: the cells that saved, and the first server message if one failed. */
-export type RowResult = { id: string; done: string[]; error: string | null }
+type RowResult = { id: string; done: string[]; error: string | null }
 
 async function saveRow(row: GridRow, base: GridRow, fallback: string): Promise<RowResult> {
   const done: string[] = []

@@ -38,7 +38,7 @@ import MediaFileLink from './media-file-link'
 import MediaFileName from './media-file-name'
 import MediaFileUsedIn from './media-file-used-in'
 
-export type MediaFileData = Awaited<ReturnType<typeof api.media.get>>
+type MediaFileData = Awaited<ReturnType<typeof api.media.get>>
 
 type MediaFilePageProps = {
   file: MediaFileData

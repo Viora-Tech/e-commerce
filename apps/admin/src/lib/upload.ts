@@ -11,7 +11,7 @@ export type UploadedMedia = {
   contentType: string
 }
 
-export type UploadProgress = (fraction: number) => void
+type UploadProgress = (fraction: number) => void
 
 const MB = 1024 * 1024
 const GB = 1024 * MB

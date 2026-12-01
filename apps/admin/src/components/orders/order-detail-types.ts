@@ -3,7 +3,6 @@ import type { StatusValue } from '@/data/status'
 import type { api } from '@/lib/api-client'
 
 export type OrderDetail = NonNullable<Awaited<ReturnType<typeof api.orders.get>>>
-export type OrderStatus = OrderDetail['status']
 export type OrderPayment = OrderDetail['payments'][number]
 export type OrderRefund = OrderDetail['refunds'][number]
 export type OrderShipment = OrderDetail['shipment']

@@ -3,8 +3,6 @@ import type { api } from '@/lib/api-client'
 import { formatDate, formatDateTime } from '@/lib/format-date'
 
 export type CustomerDetail = NonNullable<Awaited<ReturnType<typeof api.customers.get>>>
-export type CustomerOrder = CustomerDetail['orders'][number]
-export type CustomerMessage = CustomerDetail['notifications'][number]
 
 export const when = formatDateTime
 

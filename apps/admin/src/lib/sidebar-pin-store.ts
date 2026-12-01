@@ -4,7 +4,7 @@
  * 2026, Shopify's "Pin to your navigation"). The sidebar publishes what is pinned and how to
  * toggle a key (`useSidebarPins` saves it); readers subscribe. Null until the sidebar mounts.
  */
-export type SidebarPinState = {
+type SidebarPinState = {
   /** Row keys pinned now (`/apps/<id>` for an app), the defaults while nothing was saved. */
   pinned: ReadonlySet<string>
   toggle: (key: string) => void

@@ -17,7 +17,7 @@ import OrderPageFrame from '@/components/orders/order-page-frame'
  * - `narrow`: one 52rem centred column (market, rollout).
  * - `full`: one full-width column (growth pages, segment, SEO).
  */
-export type DetailFrame = 'detail' | 'order' | 'columns' | 'page' | 'narrow' | 'full'
+type DetailFrame = 'detail' | 'order' | 'columns' | 'page' | 'narrow' | 'full'
 
 type DetailPageSkeletonProps = {
   frame?: DetailFrame

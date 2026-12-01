@@ -335,7 +335,7 @@ function partOf(l: BulkLine, e: OrderEdit | undefined) {
 }
 
 /** Where a row's pick came from, for the Courier cell's hint ("Recommended · Change"). */
-export type PickSource = 'shopper' | 'hand' | 'rule' | 'via' | 'own'
+type PickSource = 'shopper' | 'hand' | 'rule' | 'via' | 'own'
 
 export function pickSource(line: BulkLine, rule: BulkRule): PickSource {
   const pick = line.pick

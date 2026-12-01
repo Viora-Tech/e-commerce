@@ -14,7 +14,7 @@ import { SECTION_ICONS } from './customize-puck'
  *
  * Plain logic with no JSX, so it sits outside the component-structure rule.
  */
-export type SectionKind = 'layout' | 'text' | 'media' | 'product' | 'app'
+type SectionKind = 'layout' | 'text' | 'media' | 'product' | 'app'
 
 const KINDS: Record<string, SectionKind> = {
   Header: 'layout',

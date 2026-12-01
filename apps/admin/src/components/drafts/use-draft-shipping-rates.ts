@@ -7,7 +7,7 @@ import { type DraftFormState, linePayload } from '@/components/drafts/draft-form
 import { api } from '@/lib/api-client'
 
 /** The store's rates for the draft's address (`orders.quoteDraftShipping`). */
-export type DraftShippingQuote = Awaited<ReturnType<typeof api.orders.quoteDraftShipping>>
+type DraftShippingQuote = Awaited<ReturnType<typeof api.orders.quoteDraftShipping>>
 
 export type DraftRatesState =
   /** India, or an address not complete yet: only a typed charge. */

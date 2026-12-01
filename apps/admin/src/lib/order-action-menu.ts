@@ -44,7 +44,7 @@ export const ORDER_MENU_CLASS =
   'w-60 max-h-[min(20rem,var(--available-height))] overscroll-contain scroll-smooth rounded-xl p-1.5 shadow-lg'
 
 const ORDER_ACTION_GROUPS = ['open', 'ship', 'payment', 'organise', 'danger'] as const
-export type OrderActionGroup = (typeof ORDER_ACTION_GROUPS)[number]
+type OrderActionGroup = (typeof ORDER_ACTION_GROUPS)[number]
 
 type OrderActionDef = { group: OrderActionGroup; icon: IconComponent; danger?: true }
 
@@ -94,7 +94,7 @@ const ORDER_ACTIONS = {
 export type OrderActionId = keyof typeof ORDER_ACTIONS
 
 /** What a menu passes for one action; the label comes from `data/order-actions-menu.ts`. */
-export type OrderActionEntry = Pick<
+type OrderActionEntry = Pick<
   ActionItem,
   'href' | 'newTab' | 'onSelect' | 'disabled' | 'description' | 'id'
 > & {

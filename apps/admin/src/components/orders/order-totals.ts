@@ -3,7 +3,7 @@ import type { orderDetailContent } from '@/data/order-detail'
 import type { Formatters } from '@/lib/format'
 import type { OrderDetail } from './order-detail-types'
 
-export type TotalRow = {
+type TotalRow = {
   label: string
   value: string
   /** Small grey note beside the label: "2 items", the checkout rate's name, the code. */

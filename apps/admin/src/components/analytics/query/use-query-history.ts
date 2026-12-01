@@ -3,7 +3,7 @@
 import { useState } from 'react'
 
 /** Undo / redo for the query text: typing, control edits, Format and AI answers. */
-export type QueryHistory = {
+type QueryHistory = {
   past: string[]
   present: string
   future: string[]

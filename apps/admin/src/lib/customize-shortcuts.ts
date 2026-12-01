@@ -8,7 +8,7 @@
  *        undo/redo are Puck's, full view is `full-view-exit.tsx`.
  */
 
-export type ShortcutId =
+type ShortcutId =
   | 'undo'
   | 'redo'
   | 'save'

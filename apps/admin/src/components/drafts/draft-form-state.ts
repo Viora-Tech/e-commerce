@@ -31,7 +31,7 @@ export type DraftShippingRate = NonNullable<
 export type DraftCodeCheck = Awaited<ReturnType<typeof api.orders.checkDraftDiscount>>
 
 /** A one-off line not in the catalogue (audit #28). */
-export type DraftCustomItem = {
+type DraftCustomItem = {
   /** False: no GST on this line. */
   taxable: boolean
   /** Optional HSN printed on the invoice; '' for none. */

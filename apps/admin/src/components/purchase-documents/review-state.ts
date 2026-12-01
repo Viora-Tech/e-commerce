@@ -284,7 +284,7 @@ export function initialReview(
   }
 }
 
-export type ApplyProblem = 'nothing' | 'needRate' | 'needMatch' | 'badNumber'
+type ApplyProblem = 'nothing' | 'needRate' | 'needMatch' | 'badNumber'
 
 const rupees = (s: string) => parseAmountMinor(s || '0', 'INR', true)
 

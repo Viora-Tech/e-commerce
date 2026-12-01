@@ -15,7 +15,7 @@ export type ImageAdjust = {
   sharpen: number
 }
 
-export type CropArea = { x: number; y: number; width: number; height: number }
+type CropArea = { x: number; y: number; width: number; height: number }
 
 export type ImageEdit = {
   /** In pixels of the rotated (and flipped) photo, as react-easy-crop reports it. */

@@ -61,7 +61,7 @@ export const KIND_TONE = {
   loop: 'bg-violet-soft text-violet',
 } as const
 
-export type NodeView = {
+type NodeView = {
   kind: string
   title: string
   detail: string | null

@@ -81,7 +81,7 @@ type ListResult = Awaited<ReturnType<typeof api.orders.list>>
 type Item = ListResult['items'][number]
 
 /** First page, summary counts and tab counts rendered on the server so nothing paints empty. */
-export type OrdersInitial = {
+type OrdersInitial = {
   query: ListQuery<OrderListFilter>
   perPage: number
   result: ListResult

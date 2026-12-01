@@ -27,7 +27,7 @@ export function courierInitials(label: string): string {
 }
 
 /** The drawer's Air / Surface tabs (Figma 898:7790): air, express and priority services fly. */
-export type CourierMode = 'air' | 'surface'
+type CourierMode = 'air' | 'surface'
 
 const AIR = /\b(air|express|priority|apex|premium)\b/i
 

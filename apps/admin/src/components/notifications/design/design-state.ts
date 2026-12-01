@@ -135,7 +135,7 @@ function textsOf(block: DesignBlock): string[] {
   }
 }
 
-export type BlockProblem = { unknown: string[]; badLink: boolean; empty: boolean }
+type BlockProblem = { unknown: string[]; badLink: boolean; empty: boolean }
 
 /** What is wrong with a block before it can be saved; null when it is fine. */
 export function blockProblem(

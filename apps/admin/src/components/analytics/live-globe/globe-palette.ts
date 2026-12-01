@@ -1,7 +1,7 @@
 import { hexToRgb01, type Rgb01, readCssColorVar } from '@/lib/cobe-colors'
 import type { GlobeThemePreset } from './globe-settings'
 
-export type GlobePalette = {
+type GlobePalette = {
   /** Land colour (the WebGL globe's `C` uniform). */
   base: Rgb01
   /** Ocean colour (the WebGL globe's `O` uniform). */
@@ -73,7 +73,7 @@ const THEME_COLORS: Record<
   mono: { land: [0.5, 0.5, 0.5], ocean: [0.14, 0.14, 0.14], accent: [0.85, 0.85, 0.85] },
 }
 
-export type GlobeLookColors = {
+type GlobeLookColors = {
   theme: GlobeThemePreset
   customLand: string | null
   customOcean: string | null

@@ -30,7 +30,7 @@ import { useCopy } from '@/hooks/use-copy'
 
 type FieldCopy = { label: string; help: string }
 
-export type ExportCourierCopy = CourierGuideCopy & {
+type ExportCourierCopy = CourierGuideCopy & {
   title: string
   intro: string
   testConnection: string

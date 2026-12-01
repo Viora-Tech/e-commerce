@@ -12,7 +12,7 @@ export type SourceSectionKind = 'product' | 'collection' | 'shop' | 'metaobject'
 export type SourceRow = { path: string; label: string }
 
 /** A content type entry ("Large") and the fields of it that fit the setting. */
-export type SourceEntry = { key: string; name: string; fields: SourceRow[] }
+type SourceEntry = { key: string; name: string; fields: SourceRow[] }
 
 export type SourceSection = {
   key: string
@@ -24,7 +24,7 @@ export type SourceSection = {
   entries: SourceEntry[]
 }
 
-export type SourceSectionTitles = Record<Exclude<SourceSectionKind, 'metaobject'>, string>
+type SourceSectionTitles = Record<Exclude<SourceSectionKind, 'metaobject'>, string>
 
 const KIND: Record<SourceOption['group'], SourceSectionKind> = {
   product: 'product',

@@ -4,10 +4,10 @@ import type { PaymentModeId } from '@/data/payment-modes'
 export type ModeKeys = Record<PaymentModeId, boolean>
 
 /** One key set's state on the Live/Test control: checkout runs on it, it waits, or it is missing. */
-export type KeySetStatus = 'in-use' | 'saved' | 'missing'
+type KeySetStatus = 'in-use' | 'saved' | 'missing'
 
 /** What a click on Live or Test does: nothing, refuse (keys missing), or ask first. */
-export type SwitchDecision =
+type SwitchDecision =
   | { kind: 'same' }
   | { kind: 'blocked'; missing: PaymentModeId }
   | { kind: 'confirm'; to: PaymentModeId }

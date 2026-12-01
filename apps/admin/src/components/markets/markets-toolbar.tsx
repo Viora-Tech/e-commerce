@@ -18,7 +18,7 @@ import { marketsContent } from '@/data/markets'
 import { useCopy } from '@/hooks/use-copy'
 
 export type MarketStatus = 'active' | 'draft'
-export type MarketSortField = 'name' | 'created' | 'status'
+type MarketSortField = 'name' | 'created' | 'status'
 export type MarketSort = `${MarketSortField}-${'asc' | 'desc'}`
 
 type MarketsToolbarProps = {

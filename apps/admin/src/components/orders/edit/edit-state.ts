@@ -6,7 +6,7 @@ import type { OrderDetail, OrderLine } from '../order-detail-types'
 export type VariantResult = Awaited<ReturnType<typeof api.products.searchVariants>>[number]
 
 /** An item the edit adds, keyed by variant (adding the same one again raises its quantity). */
-export type AddedLine = {
+type AddedLine = {
   variantId: string
   title: string
   variantTitle: string

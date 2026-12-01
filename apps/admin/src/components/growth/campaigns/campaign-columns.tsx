@@ -7,7 +7,7 @@ import type { campaignReportContent, campaignsContent } from '@/data/marketing-c
 import type { api } from '@/lib/api-client'
 import type { Formatters } from '@/lib/format'
 
-export type CampaignRow = Awaited<ReturnType<typeof api.marketing.campaigns.list>>[number]
+type CampaignRow = Awaited<ReturnType<typeof api.marketing.campaigns.list>>[number]
 
 type Copy = typeof campaignsContent
 

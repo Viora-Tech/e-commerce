@@ -151,7 +151,7 @@ export const shortcutsContent = {
 } as const
 
 /** A create or open shortcut; its words are in `paletteContent.actions`. */
-export type QuickAction = {
+type QuickAction = {
   id: keyof typeof paletteContent.actions
   href: string
   icon: LucideIcon

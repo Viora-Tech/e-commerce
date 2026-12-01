@@ -158,7 +158,7 @@ export type AppPageProps = { params: Record<string, string> }
  * under `/apps/<pluginId>/<path>` inside the app shell, only for stores that
  * installed the app.
  */
-export type AdminApp = {
+type AdminApp = {
   /** Keyed by the manifest page path, e.g. `''`, `'settings'`, `'invoices/[id]'`. */
   pages: Record<string, ComponentType<AppPageProps>>
   OrderCard?: ComponentType<{ orderId: string }>

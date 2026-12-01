@@ -31,7 +31,7 @@ import {
 type SuppliersResult = Awaited<ReturnType<typeof api.suppliers.list>>
 
 /** First page rendered on the server so the table never paints empty. */
-export type SuppliersInitial = {
+type SuppliersInitial = {
   query: ListQuery<never>
   result: SuppliersResult
   /** Countries and currencies in use, for the filter pickers. */

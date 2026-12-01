@@ -13,7 +13,7 @@ import { systemLine } from '@/lib/inbox-view'
 
 export type ThreadData = Awaited<ReturnType<typeof api.inbox.get>>
 export type ThreadMessage = ThreadData['messages'][number]
-export type ThreadCards = ThreadData['cards']
+type ThreadCards = ThreadData['cards']
 
 type MessageItemProps = {
   message: ThreadMessage

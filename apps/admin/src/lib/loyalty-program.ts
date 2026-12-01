@@ -11,7 +11,7 @@ const TIER_COLOR_PRESETS = [
   { background: '#1f2937', text: '#f9fafb' },
 ] as const
 
-export type TierColors = { background: string; text: string }
+type TierColors = { background: string; text: string }
 
 /** The preset for the n-th tier, going round the list. */
 const presetAt = (n: number): TierColors => {

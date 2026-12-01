@@ -13,7 +13,7 @@ import { roundPrice } from '@commerce/core/delivery-options'
 import { parseRupees } from '@commerce/money'
 import { type RuleDraft, splitChip } from './rule-draft'
 
-export type SampleCard = {
+type SampleCard = {
   id: string
   carrier: string
   speed: 'standard' | 'express'

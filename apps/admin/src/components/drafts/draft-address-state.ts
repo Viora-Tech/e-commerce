@@ -32,7 +32,7 @@ export const EMPTY_ADDRESS: DraftAddressForm = {
   countryCode: HOME_COUNTRY,
 }
 
-export type AddressRow = {
+type AddressRow = {
   name: string
   line1: string
   line2: string | null

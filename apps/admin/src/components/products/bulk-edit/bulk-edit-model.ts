@@ -102,8 +102,6 @@ export const VARIANT_COLUMNS = [
 ] as const
 /** Yes/No cells, picked from a list. */
 export const BOOLEAN_COLUMNS = ['featured', 'taxIncluded', 'trackInventory'] as const
-export type ProductColumn = (typeof PRODUCT_COLUMNS)[number]
-export type VariantColumn = (typeof VARIANT_COLUMNS)[number]
 export const STATUSES = ['draft', 'active', 'archived'] as const
 
 /** A column key: a plain cell, or `stock:<locationId>`. */

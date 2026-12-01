@@ -2,7 +2,7 @@ import { CircleAlert, CircleCheck } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import type { ReactNode } from 'react'
 
-export type HealthTone = 'ok' | 'warn' | 'bad'
+type HealthTone = 'ok' | 'warn' | 'bad'
 
 type HealthLineProps = {
   tone: HealthTone

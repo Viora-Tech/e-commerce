@@ -19,7 +19,7 @@ import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
 
-export type InvitableRole = { id: string; name: string; slug: string }
+type InvitableRole = { id: string; name: string; slug: string }
 
 type InviteDialogProps = {
   open: boolean

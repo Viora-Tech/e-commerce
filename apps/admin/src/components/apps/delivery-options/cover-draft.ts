@@ -17,7 +17,7 @@ export type CoverDraftRow = {
   fragile: Choice
   used: Choice
 }
-export type CoverDraft = Record<InsuredCourier, CoverDraftRow>
+type CoverDraft = Record<InsuredCourier, CoverDraftRow>
 
 const choiceOf = (v: boolean | undefined): Choice =>
   v === undefined ? 'default' : v ? 'yes' : 'no'

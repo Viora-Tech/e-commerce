@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { agenticHomeContent } from '@/data/agentic-home'
 import { useCopy } from '@/hooks/use-copy'
 
-export type ChannelStep = {
+type ChannelStep = {
   id: string
   done: boolean
   title: string

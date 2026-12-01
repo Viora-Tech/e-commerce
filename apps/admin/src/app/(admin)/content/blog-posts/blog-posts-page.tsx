@@ -40,7 +40,7 @@ type Counts = Awaited<ReturnType<typeof api.blog.counts>>
 type Blogs = Awaited<ReturnType<typeof api.blog.blogs>>
 
 /** First page rendered on the server so the table never paints empty. */
-export type BlogPostsInitial = {
+type BlogPostsInitial = {
   query: ListQuery<ArticleTab>
   perPage: number
   result: ListResult

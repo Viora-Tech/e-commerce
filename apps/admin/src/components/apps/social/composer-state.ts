@@ -3,7 +3,7 @@ import type { PickedMedia } from '@/components/media/media-pick-dialog'
 import { addDays } from './calendar-dates'
 import type { CaptionTone, SocialAccount, SocialNetwork, SocialSettingsData } from './social-types'
 
-export type PickedProduct = {
+type PickedProduct = {
   id: string
   title: string
   imageUrl: string | null

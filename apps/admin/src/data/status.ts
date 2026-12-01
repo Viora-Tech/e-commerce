@@ -50,7 +50,7 @@ import { staffContent } from '@/data/staff'
  */
 export type StatusTone = 'success' | 'pending' | 'error' | 'info' | 'accent' | 'neutral'
 
-export type StatusEntry = {
+type StatusEntry = {
   label: string
   tone: StatusTone
   /** 24px glyph for the `glyph` variant; falls back to the dot when absent. */

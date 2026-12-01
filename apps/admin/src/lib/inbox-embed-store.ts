@@ -10,7 +10,7 @@ import { api } from './api-client'
  * chat button where the store will show it). One copy, so a change in the panel moves the
  * button on the canvas at once.
  */
-export type InboxEmbedState = {
+type InboxEmbedState = {
   settings: InboxSettings | null
   loadFailed: boolean
 }

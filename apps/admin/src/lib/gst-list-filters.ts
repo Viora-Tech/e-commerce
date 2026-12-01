@@ -22,14 +22,14 @@ const GST_DATE_PRESETS = ['this_month', 'last_month', '7d', '30d', '90d'] as con
 type GstDatePreset = (typeof GST_DATE_PRESETS)[number]
 
 const QUEUE_VIEWS = ['ready', 'fix'] as const
-export type QueueView = (typeof QUEUE_VIEWS)[number]
+type QueueView = (typeof QUEUE_VIEWS)[number]
 const PAYMENTS = ['prepaid', 'cod'] as const
 const SOURCES = ['koomerce', 'external'] as const
 const DOC_STATUSES = ['issued', 'cancelled'] as const
 
 /** The Invoices list's document type views (GST returns treat each apart). */
 export const INVOICE_TABS = ['tax_invoice', 'credit_note', 'vouchers', 'exports', 'all'] as const
-export type InvoiceTab = (typeof INVOICE_TABS)[number]
+type InvoiceTab = (typeof INVOICE_TABS)[number]
 
 const QUEUE_SORT_IDS = ['date', 'number', 'taxable', 'gst'] as const
 const INVOICE_SORT_IDS = ['date', 'number', 'total'] as const

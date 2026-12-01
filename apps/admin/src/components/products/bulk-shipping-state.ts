@@ -3,7 +3,7 @@ export const KEEP = '__keep'
 /** Select value that clears the box. */
 export const NONE = '__none'
 
-export type BulkShippingChoice = {
+type BulkShippingChoice = {
   /** Whole grams, or undefined when the field is empty or not a positive number. */
   weightGrams: number | undefined
   /** undefined keeps the box, null clears it, a string sets that preset. */

@@ -55,7 +55,7 @@ function loadSdk(appId: string, version: string): Promise<FbSdk> {
   return loading
 }
 
-export type EmbeddedSignupResult =
+type EmbeddedSignupResult =
   | { kind: 'done'; code: string; wabaId: string; phoneNumberId: string }
   | { kind: 'cancelled' }
   | { kind: 'error'; message: string | null }
@@ -147,7 +147,7 @@ export async function runEmbeddedSignup(input: {
   })
 }
 
-export type BusinessLoginResult =
+type BusinessLoginResult =
   | { kind: 'done'; code: string }
   | { kind: 'cancelled' }
   | { kind: 'error' }

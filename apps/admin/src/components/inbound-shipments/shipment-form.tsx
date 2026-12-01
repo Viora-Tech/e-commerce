@@ -28,7 +28,7 @@ import ShipmentGlanceCard from './shipment-glance-card'
 import ShipmentOrdersCard from './shipment-orders-card'
 import ShipmentTrackingCard from './shipment-tracking-card'
 
-export type LoadedShipment = Awaited<ReturnType<typeof api.inboundShipments.get>>
+type LoadedShipment = Awaited<ReturnType<typeof api.inboundShipments.get>>
 
 type ShipmentFormProps = {
   shipment: LoadedShipment | null

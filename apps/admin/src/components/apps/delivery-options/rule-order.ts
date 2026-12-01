@@ -29,7 +29,7 @@ export function sortBySpecificity<T extends Pick<RouteRule, 'target' | 'position
     .map((x) => x.r)
 }
 
-export type OrderAdvice = { specific: RouteRule; broad: RouteRule }
+type OrderAdvice = { specific: RouteRule; broad: RouteRule }
 
 /** Each broader rule placed above a more specific one, nearest pair first. */
 export function orderAdvice(rules: readonly RouteRule[]): OrderAdvice[] {
@@ -42,7 +42,7 @@ export function orderAdvice(rules: readonly RouteRule[]): OrderAdvice[] {
   return out
 }
 
-export type RuleWarning =
+type RuleWarning =
   | { rule: RouteRule; kind: 'oneCourier' | 'allOneCourier'; carrier: string }
   /** `rule` and `other` share no courier: a cart with both ships as separate parcels. */
   | { rule: RouteRule; kind: 'separateParcels'; other: RouteRule }

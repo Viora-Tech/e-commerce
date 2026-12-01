@@ -19,7 +19,7 @@ const FOLDER_ORDER = [
   'locales',
 ]
 
-export type CodeFolder<T extends { path: string }> = { name: string; files: T[] }
+type CodeFolder<T extends { path: string }> = { name: string; files: T[] }
 
 /**
  * A textarea reports every line break as `\n`, so Edit code holds text that way from the start:

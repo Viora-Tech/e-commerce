@@ -9,7 +9,7 @@ export function fieldErrorsOf(err: unknown): Record<string, string> {
   return data?.errors ?? {}
 }
 
-export type ValidationIssue = {
+type ValidationIssue = {
   /** Dotted path into the request, e.g. `variants.0.sku`. */
   path: string
   message: string
@@ -45,7 +45,7 @@ type RawIssue = {
 }
 
 /** The copy `describeValidation` speaks with (`validationContent` in the member's language). */
-export type ValidationCopy = {
+type ValidationCopy = {
   issue: (field: string, reason: string) => string
   more: (n: number) => string
   item: (n: number) => string

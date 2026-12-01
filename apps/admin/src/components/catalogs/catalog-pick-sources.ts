@@ -3,7 +3,7 @@ import type { catalogsContent } from '@/data/catalogs'
 import { api } from '@/lib/api-client'
 
 /** The Browse tabs a catalog picks from. */
-export type CatalogPickKind = 'products' | 'collections' | 'variants'
+type CatalogPickKind = 'products' | 'collections' | 'variants'
 
 type FormCopy = (typeof catalogsContent)['form']
 

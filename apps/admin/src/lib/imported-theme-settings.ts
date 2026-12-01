@@ -16,7 +16,7 @@ import {
  * group's row, the row's icon, the font choices, and which values changed since the last save.
  */
 
-export type ImportedSummaryCopy = {
+type ImportedSummaryCopy = {
   /** No setting of the group says anything worth a summary. */
   empty: string
   /** A `color_scheme_group`: how many schemes. */

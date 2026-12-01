@@ -21,7 +21,7 @@ import { settingKindOf } from './dynamic-sources'
 export type LoopCatalog = Awaited<ReturnType<typeof api.themes.templates.loopSources>>
 
 /** One readable field of a list's source: an entry field, or a product field. */
-export type LoopSourceField = { key: string; name: string; type: SourceType }
+type LoopSourceField = { key: string; name: string; type: SourceType }
 
 /** Each item field that can take a value from a list, and the kind of setting it is. */
 export function itemKinds(arrayFields: Record<string, FieldLike>): Record<string, SettingKind> {

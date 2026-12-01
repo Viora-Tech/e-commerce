@@ -36,7 +36,7 @@ type DiscountStats = Awaited<ReturnType<typeof api.discounts.stats>>
 type ListResult = Awaited<ReturnType<typeof api.discounts.list>>
 
 /** First page, the summary counts and the all-discounts count rendered on the server. */
-export type DiscountsInitial = {
+type DiscountsInitial = {
   query: ListQuery<DiscountLifecycle>
   result: ListResult
   stats: DiscountStats

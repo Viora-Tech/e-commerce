@@ -61,7 +61,7 @@ function moneyRange(
 /* ---------------------------------------------------------------- Affiliates */
 
 /** What the Affiliates filter panel holds; arrays are "any of", empty for no filter. */
-export type AffiliateFilters = {
+type AffiliateFilters = {
   status: AffiliateStatus[]
   /** Program ids. */
   program: string[]
@@ -160,7 +160,7 @@ export function affiliateFilterGroups(
 /* ---------------------------------------------------------------- Commissions */
 
 /** What the Commissions filter panel holds; arrays are "any of", empty for no filter. */
-export type CommissionFilters = {
+type CommissionFilters = {
   status: CommissionStatus[]
   source: CommissionSource[]
   /** Affiliate ids. */

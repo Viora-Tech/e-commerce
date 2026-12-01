@@ -1,7 +1,7 @@
 import { type AutomationStep, conditionHolds } from '@commerce/core/marketing'
 
 /** A made-up shopper the test run walks through the flow with. */
-export type TestShopper = {
+type TestShopper = {
   id: string
   cartValuePaise: number
   items: number
@@ -23,7 +23,7 @@ export type TestEvent =
   | { kind: 'condition'; passed: boolean }
   | { kind: 'end' }
 
-export type TestRun = {
+type TestRun = {
   events: TestEvent[]
   /** Whether the shopper reached the end, or a condition stopped them. */
   reachedEnd: boolean

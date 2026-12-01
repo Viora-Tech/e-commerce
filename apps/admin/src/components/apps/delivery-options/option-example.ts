@@ -22,7 +22,7 @@ export type ExampleCard = {
   extraPaise: number | null
 }
 
-export type OptionExample = {
+type OptionExample = {
   cards: ExampleCard[]
   /** The option's free-above threshold, said after the line; null: none. */
   freeAbovePaise: number | null

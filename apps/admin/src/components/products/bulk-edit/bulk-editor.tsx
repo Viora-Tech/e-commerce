@@ -41,7 +41,7 @@ import {
 import BulkSetAllDialog from './bulk-set-all-dialog'
 import { useHiddenColumns } from './use-hidden-columns'
 
-export type BulkEditSheet = {
+type BulkEditSheet = {
   locations: { id: string; name: string; isDefault: boolean }[]
   collections: SheetCollection[]
   rows: SheetRow[]

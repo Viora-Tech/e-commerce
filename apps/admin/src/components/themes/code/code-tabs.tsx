@@ -6,7 +6,7 @@ import type { ReactNode } from 'react'
 import { themeCodeContent } from '@/data/theme-code'
 import { useCopy } from '@/hooks/use-copy'
 
-export type CodeTab = { path: string; label: string; locked: boolean; dirty: boolean }
+type CodeTab = { path: string; label: string; locked: boolean; dirty: boolean }
 
 type CodeTabsProps = {
   tabs: readonly CodeTab[]

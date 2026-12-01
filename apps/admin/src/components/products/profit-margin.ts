@@ -1,7 +1,7 @@
 import { margin } from './form-state'
 
 /** The read-only Profit and Margin boxes of the pricing card, as text. */
-export type ProfitMarginText = { profit: string; margin: string }
+type ProfitMarginText = { profit: string; margin: string }
 
 /**
  * Profit (price minus cost) and margin (profit over price) for the Profit and Margin boxes,

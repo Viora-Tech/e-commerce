@@ -13,7 +13,7 @@ import { Skeleton } from '@commerce/ui/shadcn/skeleton'
 import { tableContent } from '@/data/table'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 
-export type ViewOption<V extends string | null> = { value: V; label: string; count?: number }
+type ViewOption<V extends string | null> = { value: V; label: string; count?: number }
 
 type ViewSelectProps<V extends string | null> = {
   value: V

@@ -64,7 +64,7 @@ type InventoryStats = Awaited<ReturnType<typeof api.inventory.stats>>
 type ListResult = Awaited<ReturnType<typeof api.inventory.list>>
 
 /** First page rendered on the server so the table never paints empty. */
-export type InventoryInitial = {
+type InventoryInitial = {
   query: ListQuery<never>
   locationId: string
   /** The view the first page was read in (`?group=`, Products unless SKUs was asked for). */

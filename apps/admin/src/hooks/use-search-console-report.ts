@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '@/lib/api-client'
 
-export type SearchConsoleReport = Awaited<ReturnType<typeof api.searchConsole.report>>
+type SearchConsoleReport = Awaited<ReturnType<typeof api.searchConsole.report>>
 export type SearchConsoleReady = Extract<SearchConsoleReport, { state: 'ready' }>
 
 /**

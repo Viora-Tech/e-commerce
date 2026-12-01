@@ -4,7 +4,7 @@ import type { entryListContent } from '@/data/metaobjects'
 import type { useFormat } from '@/hooks/use-copy'
 import type { api } from '@/lib/api-client'
 
-export type EntryRow = Awaited<ReturnType<typeof api.metaobjects.entries>>['rows'][number]
+type EntryRow = Awaited<ReturnType<typeof api.metaobjects.entries>>['rows'][number]
 
 type ListCopy = typeof entryListContent
 

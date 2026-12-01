@@ -7,7 +7,7 @@ import type { reviewsContent } from '@/data/reviews'
 import type { api } from '@/lib/api-client'
 import ReviewStars from './review-stars'
 
-export type ReviewRow = Awaited<ReturnType<typeof api.reviews.list>>['rows'][number]
+type ReviewRow = Awaited<ReturnType<typeof api.reviews.list>>['rows'][number]
 
 /** Columns of the reviews list, after the approved design (Apps, Reviews 18:2). */
 export function reviewColumns(copy: typeof reviewsContent): ResourceColumnSpec<ReviewRow>[] {

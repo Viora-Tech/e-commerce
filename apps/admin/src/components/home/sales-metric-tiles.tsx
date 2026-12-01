@@ -29,7 +29,7 @@ import { instant, pill } from '@/lib/motion'
 import MetricPicker from './analytics/metric-picker'
 import { TILE_BOX, TILE_GRID, TILE_LABEL, TILE_NOTE, TILE_VALUE } from './home-layout'
 
-export type MetricTileData = {
+type MetricTileData = {
   metric: HomeMetric
   label: string
   display: string

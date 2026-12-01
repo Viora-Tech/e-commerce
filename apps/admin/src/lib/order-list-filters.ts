@@ -222,7 +222,7 @@ function whenAny(values: readonly unknown[], group: FilterGroup): FilterGroup[] 
 }
 
 /** What the page hands the Product picker group: the names it knows, and the picker itself. */
-export type ProductPickerSlot = {
+type ProductPickerSlot = {
   /** Product ids to titles, variant ids to "Title · Size" (`namesFromRows`). */
   names: ReadonlyMap<string, string>
   control: ReactNode

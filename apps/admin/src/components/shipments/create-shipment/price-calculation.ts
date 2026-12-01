@@ -18,7 +18,7 @@ export type ParcelSize = {
   dimensionsCm?: { length: number; width: number; height: number } | undefined
 }
 
-export type WeightCalculation = {
+type WeightCalculation = {
   /** The parcel on the scale; null when the page did not pass the package. */
   deadGrams: number | null
   /** L × W × H ÷ divisor, when a box size is known. */
@@ -39,7 +39,7 @@ export type WeightCalculation = {
 
 type ChargeKind = CourierRateRow['charges'][number]['kind']
 
-export type CalculationLine =
+type CalculationLine =
   /** One line the courier itemised. */
   | { kind: 'charge'; charge: ChargeKind; paise: number }
   /** The courier gave one figure only (RapidShyp; Shiprocket without parts): never split. */

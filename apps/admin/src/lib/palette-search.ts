@@ -33,7 +33,7 @@ export function matchesWords(texts: readonly (string | undefined)[], query: stri
   return words.every((w) => haystack.includes(w))
 }
 
-export type TextPart = { text: string; match: boolean }
+type TextPart = { text: string; match: boolean }
 
 /** `text` cut into parts, the parts that contain a typed word marked, for highlighting. */
 export function highlightParts(text: string, query: string): TextPart[] {

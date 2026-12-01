@@ -5,7 +5,7 @@ import PaymentsSection from '@/components/payments/payments-section'
 import { useDrillNav } from './settings-drill'
 import SettingsLinkRow from './settings-link-row'
 
-export type SectionsHomeRow = {
+type SectionsHomeRow = {
   id: string
   title: ReactNode
   /** The quiet line under the title (what the setting is for). */

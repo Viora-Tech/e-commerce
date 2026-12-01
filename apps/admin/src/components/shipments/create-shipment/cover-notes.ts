@@ -8,7 +8,7 @@ import { coveredPaise } from '@commerce/core/delhivery-protect'
  * refunds uninsured (Shiprocket ₹2,500). `usedNotCovered`: insurance is on but the parcel holds
  * an open-box or used product this courier does not cover. `deductibleBps`: the claim excess.
  */
-export type CoverNotes = {
+type CoverNotes = {
   valuePaise: number
   coveredPaise: number
   capped: boolean

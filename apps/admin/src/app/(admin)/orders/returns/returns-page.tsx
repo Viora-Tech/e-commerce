@@ -36,7 +36,7 @@ type ListResult = Awaited<ReturnType<typeof api.returns.list>>
 type Item = ListResult['items'][number]
 type Counts = Awaited<ReturnType<typeof api.returns.counts>>
 
-export type ReturnsInitial = {
+type ReturnsInitial = {
   query: ListQuery<ReturnListFilter>
   perPage: number
   result: ListResult

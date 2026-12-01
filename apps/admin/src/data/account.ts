@@ -2,7 +2,7 @@ import type { LucideIcon } from '@commerce/ui/icons'
 import { Bell, Language, Monitor, Palette, ShieldCheck, Store, UserRound } from '@commerce/ui/icons'
 import { routes } from '@/lib/routes'
 
-export type AccountPage = {
+type AccountPage = {
   /** Its name in `accountContent.pages`, so the rail and the menu follow the admin language. */
   id: keyof typeof accountContent.pages
   href: string

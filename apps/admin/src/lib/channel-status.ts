@@ -27,7 +27,7 @@ export function agentChipStatus(s: ChannelState): ChannelStatus {
 }
 
 /** What the card's button does next. */
-export type ChannelAction = 'connect' | 'view_request' | 'reconnect' | 'manage'
+type ChannelAction = 'connect' | 'view_request' | 'reconnect' | 'manage'
 
 export function channelAction(s: ChannelState): ChannelAction {
   if (needsReconnect(s)) return 'reconnect'
@@ -36,7 +36,7 @@ export function channelAction(s: ChannelState): ChannelAction {
   return 'manage'
 }
 
-export type ChannelBar = {
+type ChannelBar = {
   tone: SyncTone
   title: string
   detail: string

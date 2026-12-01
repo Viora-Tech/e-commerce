@@ -42,7 +42,7 @@ export function localeFromCookieHeader(header: string | null | undefined): Local
  * is the explicit way to say "not yet". `rg untranslated apps/admin/src/data/hi` lists them.
  */
 export const untranslated: unique symbol = Symbol('untranslated')
-export type Untranslated = typeof untranslated
+type Untranslated = typeof untranslated
 
 /** `as const` copy returns literal text (`'COD available.'`); the Hindi only has to return text. */
 type WidenText<R> = R extends string ? string : R
@@ -105,7 +105,7 @@ export function mergeCopy<T>(en: T, hi: unknown): T {
 }
 
 /** A problem `translationProblems` found, with the dotted path to it. */
-export type TranslationProblem = { path: string; kind: 'unknown' | 'mismatch' }
+type TranslationProblem = { path: string; kind: 'unknown' | 'mismatch' }
 
 /**
  * Keys in the Hindi overlay that the English does not have, or whose kind differs (text vs

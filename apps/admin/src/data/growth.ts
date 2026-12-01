@@ -169,7 +169,6 @@ export const LINK_PLACEMENTS = [
   { id: 'influencer', label: 'Influencer', source: 'influencer', medium: 'influencer' },
   { id: 'other', label: 'Somewhere else', source: 'other', medium: 'referral' },
 ] as const
-export type LinkPlacementId = (typeof LINK_PLACEMENTS)[number]['id']
 
 export const growthLinksContent = {
   title: 'Links',

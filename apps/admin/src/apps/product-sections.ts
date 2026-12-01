@@ -10,7 +10,7 @@ import ReviewsSection from '@/components/apps/reviews/product-section'
 import AutomationsSection from '@/components/automations/records/product-section'
 
 /** One saved variant, as an app section reads it. */
-export type ProductSectionVariant = { id: string; label: string; hsCode: string; gstRate: string }
+type ProductSectionVariant = { id: string; label: string; hsCode: string; gstRate: string }
 
 export type ProductSectionProps = {
   productId: string

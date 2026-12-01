@@ -13,12 +13,12 @@ export type ProductApp = { id: string; name: string; icon: string | null }
 
 type ActionLabel = keyof (typeof productPageContent)['actions']
 
-export type ProductAppTarget =
+type ProductAppTarget =
   | { kind: 'link'; href: (productId: string) => string }
   /** A tab of the product page, and the id of the field to focus there. */
   | { kind: 'tab'; tab: 'shipping' | 'seo' | 'more'; focus?: string }
 
-export type ProductAppAction = {
+type ProductAppAction = {
   id: string
   label: ActionLabel
   /** Icon name from `./app-icons`. */

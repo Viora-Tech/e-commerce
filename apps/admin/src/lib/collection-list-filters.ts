@@ -13,7 +13,7 @@ type UpdatedFilter = (typeof UPDATED_FILTERS)[number]
 const DAYS: Record<UpdatedFilter, number> = { '7d': 7, '30d': 30, '90d': 90 }
 
 /** The Collections filter panel. The list is loaded whole, so it filters in the browser. */
-export type CollectionFilters = {
+type CollectionFilters = {
   visibility: (typeof VISIBILITY_FILTERS)[number][]
   kind: (typeof KIND_FILTERS)[number][]
   /** "yes" has an image, "no" has none; null for either. */

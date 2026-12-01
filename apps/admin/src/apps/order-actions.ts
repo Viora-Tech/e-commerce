@@ -13,7 +13,7 @@ export type OrderActionGroup = Awaited<ReturnType<typeof api.apps.orderActions>>
 /** `OrderAction` from `@commerce/plugins`, as the API sends it. */
 export type OrderAction = OrderActionGroup['actions'][number]
 export type OrderActionTarget = OrderAction['targets'][number]
-export type OrderActionCondition = NonNullable<OrderAction['requires']>[number]
+type OrderActionCondition = NonNullable<OrderAction['requires']>[number]
 
 /** What the conditions look at, from an Orders list row or the order page. */
 export type OrderFacts = {

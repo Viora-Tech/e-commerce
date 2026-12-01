@@ -17,7 +17,7 @@ import RelativeTime from '@/components/layout/relative-time'
 import { backInStockContent } from '@/data/back-in-stock'
 import { useCopy } from '@/hooks/use-copy'
 
-export type DemandRow = {
+type DemandRow = {
   variantId: string
   label: string
   waiting: number

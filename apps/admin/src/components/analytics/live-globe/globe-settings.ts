@@ -13,7 +13,7 @@ export type GlobeLayerSettings = {
   glow: boolean
 }
 
-export type GlobeMotionSpeed = 'slow' | 'normal' | 'fast'
+type GlobeMotionSpeed = 'slow' | 'normal' | 'fast'
 export type GlobeStartView = 'india' | 'mine' | 'world'
 
 export type GlobeMotionSettings = {
@@ -23,11 +23,11 @@ export type GlobeMotionSettings = {
   rememberZoom: boolean
 }
 
-export type GlobeStyle = 'solid' | 'dotted'
+type GlobeStyle = 'solid' | 'dotted'
 export type GlobeThemePreset = 'accent' | 'night' | 'ocean' | 'mono'
 /** How fine the dotted land is: more, smaller dots (`fine`, the Home card's look) or fewer,
  * bigger ones. */
-export type GlobeDotSize = 'fine' | 'medium' | 'bold'
+type GlobeDotSize = 'fine' | 'medium' | 'bold'
 
 export type GlobeLookSettings = {
   /** Land: filled continents, or dots (drawn in the shader; `webgl/dot-layout.ts`). */
@@ -46,9 +46,9 @@ export type GlobeLookSettings = {
   customBorder: string | null
 }
 
-export type GlobeTimeRange = '1h' | '24h' | '7d'
+type GlobeTimeRange = '1h' | '24h' | '7d'
 
-export type GlobeDataSettings = {
+type GlobeDataSettings = {
   timeRange: GlobeTimeRange
   /** Marker size scales with order value, and the top 10% get a soft glow. */
   highlightBigOrders: boolean

@@ -30,7 +30,7 @@ type FieldLike = {
 }
 
 /** One slot of a block, as the tree lists it. */
-export type SlotZone = {
+type SlotZone = {
   /** Puck's zone name: `<parentId>:<propPath>`. */
   zone: string
   propPath: string

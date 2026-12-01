@@ -3,7 +3,7 @@
 import { CircleCheck, CircleDashed, TriangleAlert } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 
-export type ChecklistState = 'done' | 'warn' | 'todo'
+type ChecklistState = 'done' | 'warn' | 'todo'
 
 export type ChecklistItem = {
   id: string

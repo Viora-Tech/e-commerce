@@ -39,7 +39,7 @@ type Item = ListResult['rows'][number]
 type Query = ListQuery<GiftCardStateFilter>
 type Copy = typeof giftCardsContent
 
-export type GiftCardsInitial = {
+type GiftCardsInitial = {
   query: Query
   result: ListResult
   allCount: number

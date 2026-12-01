@@ -3,7 +3,7 @@ import { cn } from '@commerce/ui/lib/utils'
 import StatTile from '@/components/layout/stat-tile'
 import type { TileTone } from '@/components/status/tile-tone'
 
-export type StatStripTile<T extends string> = {
+type StatStripTile<T extends string> = {
   id: string
   label: string
   /** Already formatted (money, count). */

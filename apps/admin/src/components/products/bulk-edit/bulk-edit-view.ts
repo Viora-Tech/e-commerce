@@ -15,7 +15,7 @@ import {
  * with several is one `product` row (its variants summed up) and, when expanded, one `variant`
  * row per variant under it.
  */
-export type ViewKind = 'single' | 'product' | 'variant'
+type ViewKind = 'single' | 'product' | 'variant'
 
 export type ViewRow = GridRow & {
   /** `product:<productId>` for a product row, the variant id otherwise. */

@@ -15,7 +15,7 @@ export type TemplateChange =
   | { type: 'deleted'; kind: AlternateKind; suffix: string }
 
 /** The alternate a rename or delete dialog is open for. */
-export type PendingTemplate = { action: 'rename' | 'delete'; kind: AlternateKind; suffix: string }
+type PendingTemplate = { action: 'rename' | 'delete'; kind: AlternateKind; suffix: string }
 
 /** Template names are slugs, so the copy suffix stays English whatever the admin language. */
 const names = customizeContent.templates

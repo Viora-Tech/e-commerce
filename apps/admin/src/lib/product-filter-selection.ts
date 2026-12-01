@@ -7,7 +7,7 @@
 export type ProductPick = { productIds: string[]; variantIds: string[] }
 
 /** A product as the picker lists it: its id and its variants' ids, in order. */
-export type PickProduct = { id: string; variantIds: readonly string[] }
+type PickProduct = { id: string; variantIds: readonly string[] }
 
 export const NO_PICK: ProductPick = { productIds: [], variantIds: [] }
 

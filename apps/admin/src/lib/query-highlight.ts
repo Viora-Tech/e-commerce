@@ -6,7 +6,7 @@ import {
 } from '@commerce/core/analytics-query'
 
 export type QueryTone = 'plain' | 'keyword' | 'field' | 'value' | 'comment'
-export type QueryToken = { text: string; tone: QueryTone }
+type QueryToken = { text: string; tone: QueryTone }
 
 const KEYWORDS = new Set([
   'FROM',

@@ -34,7 +34,7 @@ export type StaffMemberRow = {
   createdAt: string | Date
 }
 
-export type RoleOption = { id: string; name: string; slug: string }
+type RoleOption = { id: string; name: string; slug: string }
 
 type MembersCardProps = {
   members: StaffMemberRow[]

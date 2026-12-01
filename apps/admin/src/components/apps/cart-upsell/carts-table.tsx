@@ -24,7 +24,7 @@ export type CartRow = {
   trafficPercent: number | null
 }
 
-export type CartRowStats = Record<string, { opens: number; orders: number; revenuePaise: number }>
+type CartRowStats = Record<string, { opens: number; orders: number; revenuePaise: number }>
 
 type CartsTableProps = {
   rows: CartRow[]

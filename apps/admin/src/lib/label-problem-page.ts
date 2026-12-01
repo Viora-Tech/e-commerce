@@ -12,7 +12,7 @@ const escapeHtml = (text: string) =>
     .replace(/'/g, '&#39;')
 
 /** Why there is no label: not made yet, the courier refused, none on file, or our own failure. */
-export type LabelProblem = 'not_ready' | 'courier' | 'not_found' | 'unknown'
+type LabelProblem = 'not_ready' | 'courier' | 'not_found' | 'unknown'
 
 /**
  * 409 for a label not made yet (try again later), 424 when the courier refused (its words in

@@ -31,7 +31,7 @@ import { runBatched, toastOutcome } from '@/lib/run-batched'
 type Collections = Awaited<ReturnType<typeof api.collections.list>>
 type Row = Collections[number]
 
-export type CollectionsInitial = {
+type CollectionsInitial = {
   collections: Collections
   /** The store's public origin, for the row menu's "View on store". */
   storefrontOrigin: string

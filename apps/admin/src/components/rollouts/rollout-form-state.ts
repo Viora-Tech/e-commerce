@@ -1,4 +1,4 @@
-import type { RolloutChangeInput, RolloutConflict, RolloutView } from '@commerce/core'
+import type { RolloutChangeInput, RolloutView } from '@commerce/core'
 import type { CheckoutBranding } from '@commerce/core/checkout-settings'
 import { fromLocalInput, toLocalInput } from '@/components/discounts/form-state'
 import type { rolloutsContent } from '@/data/rollouts'
@@ -72,9 +72,6 @@ export type RolloutFormState = {
   /** Null: the changes go live for everyone; set: an A/B test, Control vs Treatment. */
   audience: AudienceForm | null
 }
-
-/** Server-checked clashes, as the conflict banner shows them. */
-export type Conflicts = RolloutConflict[]
 
 export const MAX_DISCOUNTS = 250
 

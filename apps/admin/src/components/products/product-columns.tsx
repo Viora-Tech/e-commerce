@@ -6,7 +6,7 @@ import type { productsListContent } from '@/data/products'
 import type { api } from '@/lib/api-client'
 import type { Formatters } from '@/lib/format'
 
-export type ProductRow = Awaited<ReturnType<typeof api.products.list>>['items'][number]
+type ProductRow = Awaited<ReturnType<typeof api.products.list>>['items'][number]
 
 /** Ink for the units-left line, by the same stock state the `?stock=` filter uses. */
 const STOCK_TEXT: Record<StockState, string> = {

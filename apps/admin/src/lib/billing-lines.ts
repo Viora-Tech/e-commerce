@@ -2,7 +2,7 @@ import type { AppBill, PlanBill, UsageBillView } from '@commerce/core'
 import type { PlanId } from '@commerce/core/billing'
 
 /** A bill's payment state on Settings › Billing (Shopify's "Payment status"). */
-export type BillState = 'due' | 'paid' | 'cancelled' | 'carried' | 'merged'
+type BillState = 'due' | 'paid' | 'cancelled' | 'carried' | 'merged'
 
 /** The status tabs above Past bills; `all` keeps every bill. */
 export type BillTab = 'all' | 'paid' | 'due' | 'cancelled'

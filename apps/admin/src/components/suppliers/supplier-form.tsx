@@ -32,7 +32,7 @@ import { routes } from '@/lib/routes'
 import SupplierContactsField, { type ContactDraft } from './supplier-contacts-field'
 import SupplierOrdersCard from './supplier-orders-card'
 
-export type LoadedSupplier = Awaited<ReturnType<typeof api.suppliers.get>>
+type LoadedSupplier = Awaited<ReturnType<typeof api.suppliers.get>>
 
 type SupplierFormProps = { supplier: LoadedSupplier | null }
 

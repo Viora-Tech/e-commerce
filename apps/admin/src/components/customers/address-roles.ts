@@ -27,7 +27,7 @@ export function flagsFor(role: AddressRole | null): RoleFlags {
   }
 }
 
-export type AddressBook = {
+type AddressBook = {
   shipping: CustomerAddressRow | null
   /** A separate billing address; null means billing is the same as shipping. */
   billing: CustomerAddressRow | null

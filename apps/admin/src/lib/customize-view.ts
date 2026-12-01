@@ -7,7 +7,7 @@ import { createContext, useContext, useEffect, useState } from 'react'
  * rail and both panels hidden). The two panels are remembered in this browser (`localStorage`),
  * so each member's editor opens the way they left it; full view is never remembered.
  */
-export type PanelState = { left: boolean; right: boolean }
+type PanelState = { left: boolean; right: boolean }
 
 export const DEFAULT_PANELS: PanelState = { left: true, right: true }
 
@@ -27,7 +27,7 @@ export function parsePanelState(raw: string | null): PanelState {
   }
 }
 
-export type EditorView = PanelState & {
+type EditorView = PanelState & {
   full: boolean
   setLeft: (open: boolean) => void
   setRight: (open: boolean) => void

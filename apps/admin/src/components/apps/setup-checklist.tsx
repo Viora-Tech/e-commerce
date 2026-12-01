@@ -4,7 +4,7 @@ import { Button } from '@commerce/ui/shadcn/button'
 import Link from 'next/link'
 import IconBadge from '@/components/layout/icon-badge'
 
-export type SetupStep = { label: string; done: boolean; href?: string; action?: string }
+type SetupStep = { label: string; done: boolean; href?: string; action?: string }
 
 type SetupChecklistProps = {
   heading: string

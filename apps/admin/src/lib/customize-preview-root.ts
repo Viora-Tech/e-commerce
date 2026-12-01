@@ -14,9 +14,9 @@ import { useSyncExternalStore } from 'react'
 /** next-themes' values with `attribute="class"` (components/layout/theme-provider.tsx). */
 const ADMIN_MODE_CLASSES = ['light', 'dark'] as const
 
-export type PreviewMode = 'light' | 'dark'
+type PreviewMode = 'light' | 'dark'
 
-export type PreviewRootSpec = {
+type PreviewRootSpec = {
   mode: PreviewMode
   /**
    * Also set the inline `color-scheme` to the mode, as an imported theme's toggle script does.

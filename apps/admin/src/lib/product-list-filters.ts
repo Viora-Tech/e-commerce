@@ -21,7 +21,7 @@ import { formatPaise } from '@/lib/money'
 
 /** The Created presets; a custom from–to is the date group's own option. */
 const CREATED_FILTERS = ['7d', '30d', '90d'] as const
-export type CreatedFilter = (typeof CREATED_FILTERS)[number]
+type CreatedFilter = (typeof CREATED_FILTERS)[number]
 
 const DAYS: Record<CreatedFilter, number> = { '7d': 7, '30d': 30, '90d': 90 }
 

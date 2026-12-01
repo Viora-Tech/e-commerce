@@ -18,7 +18,7 @@ import {
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@commerce/ui/shadcn/field'
 import { Input } from '@commerce/ui/shadcn/input'
 
-export type CourierAdvancedCopy = {
+type CourierAdvancedCopy = {
   trigger: string
   baseUrlLabel: string
   baseUrlHelp: string

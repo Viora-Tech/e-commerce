@@ -6,7 +6,7 @@ import { type ReactNode, useState } from 'react'
 import SearchField from '@/components/fields/search-field'
 import EmptyState from '@/components/layout/empty-state'
 
-export type PickerItem = {
+type PickerItem = {
   id: string
   label: string
   hint?: string | undefined

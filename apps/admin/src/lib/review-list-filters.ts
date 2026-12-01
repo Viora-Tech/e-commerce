@@ -26,7 +26,7 @@ type ReviewSource = (typeof REVIEW_SOURCES)[number]
 const RATINGS = [5, 4, 3, 2, 1] as const
 
 /** What the Reviews filter panel holds; arrays are "any of", empty for no filter. */
-export type ReviewFilters = {
+type ReviewFilters = {
   /** Stars, 1–5. */
   rating: number[]
   /** Product ids. */

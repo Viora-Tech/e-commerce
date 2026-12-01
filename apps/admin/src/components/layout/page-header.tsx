@@ -8,14 +8,12 @@ import { useCopy } from '@/hooks/use-copy'
 import BackLink from './back-link'
 
 /** The "‹ Parent" link: a route, or an in-page step back. */
-export type PageHeaderBack =
-  | { label: string; href: string }
-  | { label: string; onClick: () => void }
+type PageHeaderBack = { label: string; href: string } | { label: string; onClick: () => void }
 
 type LeadTone = 'success' | 'warning' | 'info' | 'danger' | 'neutral'
 
 /** What sits before the title: a record tile or glyph, a person's avatar, or an app logo. */
-export type PageHeaderLead = {
+type PageHeaderLead = {
   kind: 'tile' | 'avatar' | 'logo' | 'icon'
   node: ReactNode
   /** Tints an `icon` lead when the record has a clear meaning, e.g. `success` for a fulfilled order. */

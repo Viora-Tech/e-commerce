@@ -35,7 +35,7 @@ export type LinkTarget = {
 }
 
 /** What a stored href turned out to be. */
-export type ParsedHref =
+type ParsedHref =
   | { kind: 'empty' }
   | { kind: 'home' }
   | { kind: LinkKind; handle: string; blog?: string | undefined }

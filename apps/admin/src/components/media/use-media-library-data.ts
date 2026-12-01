@@ -4,7 +4,7 @@ import type { FileTab } from './file-meta'
 
 export type MediaListResult = Awaited<ReturnType<typeof api.media.list>>
 export type MediaListItem = MediaListResult['items'][number]
-export type MediaListInput = Parameters<typeof api.media.list>[0]
+type MediaListInput = Parameters<typeof api.media.list>[0]
 
 export type FileCounts = { all: number; image: number; video: number; document: number }
 

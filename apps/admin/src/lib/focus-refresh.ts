@@ -36,7 +36,7 @@ export function holdForUnsaved(): () => void {
   }
 }
 
-export type RefreshFacts = {
+type RefreshFacts = {
   now: number
   pathname: string
   online: boolean

@@ -1,7 +1,7 @@
 /** Where a checkout draft's payment link went; matches the API's `channel`. */
 export type LinkChannel = 'email' | 'whatsapp' | 'both'
 
-export type LinkTooSoon = { channel: 'email' | 'whatsapp'; minutes: number }
+type LinkTooSoon = { channel: 'email' | 'whatsapp'; minutes: number }
 
 const MINUTE_MS = 60_000
 

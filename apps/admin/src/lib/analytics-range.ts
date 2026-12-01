@@ -15,7 +15,7 @@ import {
 } from './home-range'
 import type { SearchParams } from './list-query'
 
-export type RangeKey = 'today' | '7d' | '30d' | '90d' | 'custom'
+type RangeKey = 'today' | '7d' | '30d' | '90d' | 'custom'
 
 export type RangeState = {
   key: RangeKey

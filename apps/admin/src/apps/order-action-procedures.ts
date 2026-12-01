@@ -14,16 +14,13 @@ type Copy = typeof orderAppActionsContent
 /** A button on the result toast: `href` opens an admin page, `run` does anything else. */
 export type OrderActionButton = { label: string; href?: string; run?: () => Promise<void> }
 
-export type OrderActionResult = {
+type OrderActionResult = {
   message: string
   action?: OrderActionButton | undefined
   secondary?: OrderActionButton | undefined
 }
 
-export type OrderActionProcedure = (
-  orderIds: readonly string[],
-  copy: Copy,
-) => Promise<OrderActionResult>
+type OrderActionProcedure = (orderIds: readonly string[], copy: Copy) => Promise<OrderActionResult>
 
 /** `gstInvoices.queue.add` takes at most this many orders a call. */
 const QUEUE_BATCH = 100

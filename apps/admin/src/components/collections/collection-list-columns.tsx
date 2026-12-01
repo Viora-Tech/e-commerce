@@ -6,7 +6,7 @@ import type { api } from '@/lib/api-client'
 import type { Formatters } from '@/lib/format'
 import { ruleSummary } from './rule-summary'
 
-export type CollectionRow = Awaited<ReturnType<typeof api.collections.list>>[number]
+type CollectionRow = Awaited<ReturnType<typeof api.collections.list>>[number]
 
 type ListCopy = typeof collectionsListContent.list
 

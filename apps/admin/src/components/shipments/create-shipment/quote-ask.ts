@@ -6,9 +6,9 @@ import { type PackageForm, parsePackage, quoteRequest, type ShipmentDraft } from
  * stops typing, and never twice for the same parcel.
  */
 
-export type QuoteRequest = ReturnType<typeof quoteRequest>
+type QuoteRequest = ReturnType<typeof quoteRequest>
 
-export type QuoteAsk =
+type QuoteAsk =
   /** No usable weight (or COD amount) yet: nothing to ask. */
   | { state: 'needs_package' }
   /** Some of length, width and height typed, not all: wait for the rest. */

@@ -8,7 +8,7 @@ import type { api } from '@/lib/api-client'
 import type { Formatters } from '@/lib/format'
 import { combinationsLabel, discountListSummary, eligibilityLabel } from './discount-list-summary'
 
-export type DiscountRow = Awaited<ReturnType<typeof api.discounts.list>>['items'][number]
+type DiscountRow = Awaited<ReturnType<typeof api.discounts.list>>['items'][number]
 
 type Copy = typeof discountsContent
 

@@ -39,9 +39,9 @@ export type SettingsSection = {
 }
 
 /** The six headings the settings pages sit under, in the rail and on the Settings home. */
-export type SettingsGroupId = 'store' | 'selling' | 'taxes' | 'customers' | 'messages' | 'team'
+type SettingsGroupId = 'store' | 'selling' | 'taxes' | 'customers' | 'messages' | 'team'
 
-export type SettingsGroup = {
+type SettingsGroup = {
   id: SettingsGroupId
   sections: SettingsSection[]
 }

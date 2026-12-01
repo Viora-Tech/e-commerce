@@ -9,9 +9,9 @@ import { loyaltyProgramContent } from '@/data/loyalty-program'
 import { useCopy } from '@/hooks/use-copy'
 
 /** The setup steps in order; `live` is the end state (the bar hides then). */
-export type SetupStep = 'rate' | 'activate' | 'placements' | 'live'
+type SetupStep = 'rate' | 'activate' | 'placements' | 'live'
 
-export type SetupState = {
+type SetupState = {
   /** The program is live (not paused). */
   live: boolean
   /** The live theme has the loyalty widget app embed switched on. */

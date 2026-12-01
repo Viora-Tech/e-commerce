@@ -14,11 +14,11 @@ import {
 
 /** Shopify's four types plus combo deals, as stored on the discount. */
 const DISCOUNT_TYPES = ['products', 'order', 'bxgy', 'shipping', 'combo'] as const
-export type DiscountTypeFilter = (typeof DISCOUNT_TYPES)[number]
+type DiscountTypeFilter = (typeof DISCOUNT_TYPES)[number]
 
 /** Code (typed at checkout) or automatic. */
 const DISCOUNT_KINDS = ['code', 'automatic'] as const
-export type DiscountKindFilter = (typeof DISCOUNT_KINDS)[number]
+type DiscountKindFilter = (typeof DISCOUNT_KINDS)[number]
 
 /** The Active dates presets: ran at some point in the last N days. */
 const ACTIVE_FILTERS = ['7d', '30d', '90d'] as const
@@ -30,10 +30,10 @@ const YES_NO = ['yes', 'no'] as const
 
 /** Apps that make and keep their own discounts (`managed_by`), for the "Made by" filter. */
 const DISCOUNT_APPS = ['cart-upsell'] as const
-export type DiscountAppFilter = (typeof DISCOUNT_APPS)[number]
+type DiscountAppFilter = (typeof DISCOUNT_APPS)[number]
 
 /** What the Discounts filter panel holds; arrays are "any of", empty for no filter. */
-export type DiscountFilters = {
+type DiscountFilters = {
   lifecycle: DiscountLifecycle[]
   type: DiscountTypeFilter[]
   kind: DiscountKindFilter[]

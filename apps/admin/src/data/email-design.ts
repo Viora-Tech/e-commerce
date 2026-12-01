@@ -3,7 +3,7 @@
  * transactional email (order placed, shipped, sign-in code...). Plain words for a shop owner.
  */
 
-export type DesignPaletteType =
+type DesignPaletteType =
   | 'logo'
   | 'heading'
   | 'text'

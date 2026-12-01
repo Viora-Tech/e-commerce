@@ -11,7 +11,7 @@ import type { FilterGroup } from '@/components/table/filter-panel'
 export type TableSort = { id: string; desc: boolean }
 
 /** A column's width classes and its smallest readable width, as the table measures them. */
-export type ColumnWidth = { className?: string | undefined; minWidth?: number | undefined }
+type ColumnWidth = { className?: string | undefined; minWidth?: number | undefined }
 
 /** The smallest width (rem) a column without its own width keeps before the table scrolls. */
 const DEFAULT_MIN_REM = 8
@@ -54,7 +54,7 @@ export function tableMinWidth(columns: ColumnWidth[]): number {
 }
 
 /** What decides which rows the list shows: its view, filters, search and page. */
-export type ListScope = {
+type ListScope = {
   view: unknown
   filterGroups: FilterGroup[] | undefined
   applied: { key: string; label: string }[] | undefined
