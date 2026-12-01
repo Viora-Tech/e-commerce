@@ -88,6 +88,8 @@ describe('marketing overview', () => {
     expect(kpi.sessions).toBe(4)
     expect(kpi.attributed_sales).toBe(350000)
     expect(kpi.attributed_orders).toBe(2)
+    // Attribution's Orders tile counts every order, any source; drafts and cancels stay out.
+    expect(kpi.orders).toBe(4)
     expect(kpi.conversion).toBe(0.75)
     // Sessions over time carries the period before, day by day, for the dashed line.
     const sessions = o.kpis.find((k) => k.id === 'sessions')

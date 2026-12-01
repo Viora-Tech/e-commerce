@@ -43,7 +43,8 @@ export const growthHomeContent = {
     empty: 'No sessions yet in this period',
   },
   channels: {
-    label: 'Top channels',
+    label: 'Top performing marketing channels',
+    viewAll: 'View all',
     help: 'The channels that brought the most sales or sessions in this period.',
     metrics: { sales: 'Sales', sessions: 'Sessions' },
     empty: 'No channel activity yet in this period',
@@ -119,15 +120,24 @@ export const growthHomeContent = {
 
 export const growthAttributionContent = {
   title: 'Attribution',
-  summary: 'Where your sessions and sales come from, by source, channel and campaign.',
-  back: 'Growth',
-  compare: 'Compared with the previous period of the same length',
   loadFailed: 'Could not load attribution for these dates',
+  /** Shopify's attribution model pill and menu; we credit by one model only. */
   model: {
-    title: 'How sales are credited',
-    body: 'Last non-direct click: an order is credited to the last channel, link or campaign the shopper came from in the 30 days before buying. A later direct visit does not take the credit away. Orders with no tracked visit (imports, drafts, API) count as not tracked.',
-    window: '30-day window',
+    title: 'Attribution model',
     rule: 'Last non-direct click',
+    ruleBody: 'Direct is ignored, 100% credit given to the last channel clicked',
+    window: 'A 30-day attribution window applies.',
+    untracked: 'Orders with no tracked visit (imports, drafts, API) count as not tracked.',
+  },
+  /** Shopify's four tiles, every order and session from any source. */
+  tiles: {
+    total_sales: {
+      label: 'Total sales',
+      help: 'Order totals of every order placed in the range, from any source.',
+    },
+    orders: { label: 'Orders', help: 'Every order placed in the range, from any source.' },
+    aov: { label: 'Average order value', help: 'Total sales divided by orders.' },
+    sessions: { label: 'Sessions', help: 'Visits to your store from every source.' },
   },
   funnel: {
     title: 'From visit to order',

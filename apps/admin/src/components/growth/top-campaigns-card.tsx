@@ -1,5 +1,6 @@
 import type { CampaignRow } from '@commerce/api'
 import { formatNumber } from '@commerce/money'
+import { Button } from '@commerce/ui/shadcn/button'
 import { TableCell } from '@commerce/ui/shadcn/table'
 import Link from 'next/link'
 import DataCard from '@/components/layout/data-card'
@@ -11,10 +12,14 @@ import { growthOverviewContent } from '@/data/growth'
 import { useCopy } from '@/hooks/use-copy'
 import { formatPaiseWhole } from '@/lib/money'
 
-type TopCampaignsCardProps = { rows: CampaignRow[] }
+type TopCampaignsCardProps = {
+  rows: CampaignRow[]
+  /** Shopify's "View all": the Campaigns page. */
+  viewAllHref?: string
+}
 
 /** Campaigns ranked by the sales they drove: tagged links, email and WhatsApp sends, automations. */
-export default function TopCampaignsCard({ rows }: TopCampaignsCardProps) {
+export default function TopCampaignsCard({ rows, viewAllHref }: TopCampaignsCardProps) {
   // Hooks
   const copy = useCopy(growthOverviewContent).campaigns
 
@@ -28,7 +33,22 @@ export default function TopCampaignsCard({ rows }: TopCampaignsCardProps) {
   const c = copy.columns
 
   return (
-    <DataCard title={copy.title} flush={rows.length > 0}>
+    <DataCard
+      title={copy.title}
+      flush={rows.length > 0}
+      action={
+        viewAllHref ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            nativeButton={false}
+            render={<Link href={viewAllHref} />}
+          >
+            {copy.viewAll}
+          </Button>
+        ) : null
+      }
+    >
       {rows.length === 0 ? (
         <EmptyState variant="inline" body={copy.empty} />
       ) : (

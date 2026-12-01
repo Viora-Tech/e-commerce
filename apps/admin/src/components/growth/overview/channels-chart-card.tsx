@@ -1,8 +1,10 @@
 'use client'
 
 import type { ChannelRow, OverviewChannel } from '@commerce/api'
+import { Button } from '@commerce/ui/shadcn/button'
 import { Card } from '@commerce/ui/shadcn/card'
 import dynamic from 'next/dynamic'
+import Link from 'next/link'
 import { useState } from 'react'
 import ChartLoading from '@/components/layout/chart-loading'
 import PillTabs from '@/components/layout/pill-tabs'
@@ -15,6 +17,8 @@ type ChannelsChartCardProps = {
   channels: ChannelRow[]
   /** Attribution's taller card. */
   detailed?: boolean
+  /** Shopify's "View all": the full channel report. */
+  viewAllHref?: string
 }
 
 type Metric = 'sales' | 'sessions'
@@ -44,7 +48,11 @@ function metricValue(row: ChannelRow, metric: Metric): number {
  * Shopify's "Top channels": sales (or sessions) per channel as horizontal bars, the largest
  * first. With no activity yet the usual channels sit at zero under a muted note.
  */
-export default function ChannelsChartCard({ channels, detailed = false }: ChannelsChartCardProps) {
+export default function ChannelsChartCard({
+  channels,
+  detailed = false,
+  viewAllHref,
+}: ChannelsChartCardProps) {
   // Hooks
   const copy = useCopy(growthHomeContent.channels)
   const fmt = useFormat()
@@ -67,15 +75,27 @@ export default function ChannelsChartCard({ channels, detailed = false }: Channe
         <MetricLabel help={copy.help} className="text-body-strong text-foreground">
           {copy.label}
         </MetricLabel>
-        <PillTabs
-          variant="segmented"
-          tabs={[
-            { value: 'sales', label: copy.metrics.sales },
-            { value: 'sessions', label: copy.metrics.sessions },
-          ]}
-          value={metric}
-          onChange={setMetric}
-        />
+        <div className="flex items-center gap-2">
+          <PillTabs
+            variant="segmented"
+            tabs={[
+              { value: 'sales', label: copy.metrics.sales },
+              { value: 'sessions', label: copy.metrics.sessions },
+            ]}
+            value={metric}
+            onChange={setMetric}
+          />
+          {viewAllHref ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              nativeButton={false}
+              render={<Link href={viewAllHref} />}
+            >
+              {copy.viewAll}
+            </Button>
+          ) : null}
+        </div>
       </div>
       <div className={detailed ? 'relative h-72 w-full' : 'relative h-56 w-full'}>
         <ChannelsChartPlot

@@ -46,7 +46,14 @@ export {
 export type OverviewChannel = MarketingChannel | 'untracked'
 
 export type MarketingKpi = {
-  id: 'sessions' | 'attributed_sales' | 'attributed_orders' | 'conversion' | 'total_sales' | 'aov'
+  id:
+    | 'sessions'
+    | 'attributed_sales'
+    | 'attributed_orders'
+    | 'conversion'
+    | 'total_sales'
+    | 'orders'
+    | 'aov'
   value: number
   previous: number
   delta: number | null
@@ -515,6 +522,14 @@ export async function marketingOverview(
       previous: totalSalesPrev,
       delta: delta(totalSales, totalSalesPrev),
       series: totalByDay,
+    },
+    {
+      // Every order in the range, any source (Attribution's Orders tile).
+      id: 'orders',
+      value: orders.length,
+      previous: ordersPrev.length,
+      delta: delta(orders.length, ordersPrev.length),
+      series: everyOrderByDay,
     },
     {
       id: 'aov',

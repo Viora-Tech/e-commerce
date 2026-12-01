@@ -68,6 +68,8 @@ const rangeInput = z.object({
   /** ISO dates, read only when `key` is `custom`. */
   from: z.iso.date().optional(),
   to: z.iso.date().optional(),
+  /** What the dashed line and the changes compare with (Attribution's compare pill). */
+  compare: z.enum(['previous', 'year', 'none']).optional(),
 })
 
 const env = () => {

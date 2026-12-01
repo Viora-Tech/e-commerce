@@ -88,6 +88,10 @@ export const growthOverviewContent = {
       label: 'Revenue',
       help: 'Order totals of every order placed in the range, from any source. Same as Revenue in Analytics.',
     },
+    orders: {
+      label: 'Orders',
+      help: 'Every order placed in the range, from any source.',
+    },
     aov: {
       label: 'Average order value',
       help: 'Total sales divided by orders.',
@@ -135,7 +139,8 @@ export const growthOverviewContent = {
     },
   },
   campaigns: {
-    title: 'Top campaigns',
+    title: 'Top performing marketing campaigns',
+    viewAll: 'View all',
     empty:
       'Nothing to show yet. Tag links with utm_campaign, or send an email or WhatsApp campaign, and results land here.',
     columns: {
