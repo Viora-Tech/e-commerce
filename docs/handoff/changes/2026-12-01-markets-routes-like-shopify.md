@@ -70,3 +70,6 @@ Shared pieces in `apps/admin/src/components/markets/`:
   Catalogs (Use <catalog> puts this market on it; Create catalog opens New catalog with the
   market picked via `?market=`), Discounts (Create a discount), Shipping (Add shipping option →
   new shipping zone for this market's countries), Returns (Edit return rules).
+- Markets list sort is Shopify's "Sort by": Market name, Created (ids are time-ordered UUIDv7),
+  Status, then A–Z / Z–A. The Includes column shows "🌐 27 regions" past three countries; the
+  market page's chips end in "+24 more ⌄", which opens the full country list.

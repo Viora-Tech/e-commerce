@@ -47,9 +47,10 @@ function statusOf(m: MarketView): MarketStatus {
   return m.enabled ? 'active' : 'draft'
 }
 
-/** The markets in the chosen order, by name or status, A–Z or Z–A. */
+/** The markets in the chosen order, by name, created (ids are time-ordered) or status, A–Z or Z–A. */
 function sorted(markets: MarketView[], sort: MarketSort): MarketView[] {
-  const key = (m: MarketView) => (sort.startsWith('name') ? m.name.toLowerCase() : statusOf(m))
+  const key = (m: MarketView) =>
+    sort.startsWith('name') ? m.name.toLowerCase() : sort.startsWith('created') ? m.id : statusOf(m)
   const dir = sort.endsWith('asc') ? 1 : -1
   return [...markets].sort((a, b) => key(a).localeCompare(key(b)) * dir)
 }

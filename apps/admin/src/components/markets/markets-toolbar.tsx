@@ -1,12 +1,14 @@
 'use client'
 
-import { ArrowUpDown, Filter, Search } from '@commerce/ui/icons'
+import { ArrowDown, ArrowUp, ArrowUpDown, Filter, Search } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import { Button } from '@commerce/ui/shadcn/button'
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
@@ -16,7 +18,8 @@ import { marketsContent } from '@/data/markets'
 import { useCopy } from '@/hooks/use-copy'
 
 export type MarketStatus = 'active' | 'draft'
-export type MarketSort = 'name-asc' | 'name-desc' | 'status-asc' | 'status-desc'
+export type MarketSortField = 'name' | 'created' | 'status'
+export type MarketSort = `${MarketSortField}-${'asc' | 'desc'}`
 
 type MarketsToolbarProps = {
   query: string
@@ -27,13 +30,13 @@ type MarketsToolbarProps = {
   onSortChange: (sort: MarketSort) => void
 }
 
-const SORTS: MarketSort[] = ['name-asc', 'name-desc', 'status-asc', 'status-desc']
+const FIELDS: MarketSortField[] = ['name', 'created', 'status']
 const ICON_BUTTON = 'size-8 rounded-lg'
 
 /**
  * The bar above Shopify's markets table: one search box across the width ("Search in all
- * markets"), then a filter and a sort icon button. Filter picks Active / Draft; sort is by market
- * name or status, A–Z or Z–A.
+ * markets"), then a filter and a sort icon button. Filter picks Active / Draft; sort is Shopify's
+ * "Sort by" Market name, Created or Status, then A–Z or Z–A.
  */
 export default function MarketsToolbar({
   query,
@@ -47,14 +50,21 @@ export default function MarketsToolbar({
   const copy = useCopy(marketsContent)
 
   // Helpers
-  const sortLabel = (s: MarketSort) =>
-    `${s.startsWith('name') ? copy.list.sortName : copy.list.sortStatus} · ${s.endsWith('asc') ? copy.list.az : copy.list.za}`
+  const [field, dir] = sort.split('-') as [MarketSortField, 'asc' | 'desc']
+  const fieldLabel: Record<MarketSortField, string> = {
+    name: copy.list.sortName,
+    created: copy.list.sortCreated,
+    status: copy.list.sortStatus,
+  }
 
   // Event handlers
   const handleStatus = (status: MarketStatus, checked: boolean) =>
     onStatusesChange(checked ? [...statuses, status] : statuses.filter((s) => s !== status))
-  const handleSort = (next: unknown) => {
-    if (SORTS.includes(next as MarketSort)) onSortChange(next as MarketSort)
+  const handleField = (next: unknown) => {
+    if (FIELDS.includes(next as MarketSortField)) onSortChange(`${next as MarketSortField}-${dir}`)
+  }
+  const handleDir = (next: unknown) => {
+    if (next === 'asc' || next === 'desc') onSortChange(`${field}-${next}`)
   }
 
   // Render logic
@@ -106,16 +116,27 @@ export default function MarketsToolbar({
             </Button>
           }
         />
-        <DropdownMenuContent align="end" className="min-w-48">
-          <DropdownMenuRadioGroup value={sort} onValueChange={handleSort}>
-            {SORTS.map((s, i) => (
-              <span key={s} className="contents">
-                {i === 2 ? <DropdownMenuSeparator /> : null}
-                <DropdownMenuRadioItem value={s} closeOnClick>
-                  {sortLabel(s)}
+        <DropdownMenuContent align="end" className="min-w-44">
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>{l.sortBy}</DropdownMenuLabel>
+            <DropdownMenuRadioGroup value={field} onValueChange={handleField}>
+              {FIELDS.map((f) => (
+                <DropdownMenuRadioItem key={f} value={f}>
+                  {fieldLabel[f]}
                 </DropdownMenuRadioItem>
-              </span>
-            ))}
+              ))}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuGroup>
+          <DropdownMenuSeparator />
+          <DropdownMenuRadioGroup value={dir} onValueChange={handleDir}>
+            <DropdownMenuRadioItem value="asc">
+              <ArrowUp aria-hidden="true" />
+              {l.az}
+            </DropdownMenuRadioItem>
+            <DropdownMenuRadioItem value="desc">
+              <ArrowDown aria-hidden="true" />
+              {l.za}
+            </DropdownMenuRadioItem>
           </DropdownMenuRadioGroup>
         </DropdownMenuContent>
       </DropdownMenu>

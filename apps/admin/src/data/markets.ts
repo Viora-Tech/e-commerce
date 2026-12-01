@@ -84,7 +84,13 @@ export const marketsContent = {
     resource: { singular: 'market', plural: 'markets' },
     active: 'Active',
     draft: 'Draft',
+    sortBy: 'Sort by',
+    /** Includes column past three countries: Shopify's "27 regions". */
+    regions: (n: number) => `${n} regions`,
+    /** Market page chips: "+24 more". */
+    more: (n: number) => `+${n} more`,
     sortName: 'Market name',
+    sortCreated: 'Created',
     sortStatus: 'Status',
     az: 'A–Z',
     za: 'Z–A',
