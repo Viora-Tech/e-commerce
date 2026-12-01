@@ -289,7 +289,11 @@ export const routes = {
     inboxQuickReplies: () => '/sales-channels/inbox/quick-replies',
     /** The answers the Inbox AI agent quotes. */
     inboxKnowledge: () => '/sales-channels/inbox/knowledge',
-    inboxSettings: () => '/sales-channels/inbox/settings',
+    /** Inbox settings: the overview, or one section of it (hours, ai, contact). */
+    inboxSettings: (section?: string) =>
+      section
+        ? `/sales-channels/inbox/settings?section=${id(section)}`
+        : '/sales-channels/inbox/settings',
     /** Facebook, Instagram and WhatsApp share one Meta page, a tab each. */
     socialMeta: () => '/sales-channels/social/meta',
     socialChannel: (channel: string) =>

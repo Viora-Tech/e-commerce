@@ -271,5 +271,9 @@ describe('cards, featured products, assignees, numbers', () => {
     const metrics = await inStore(storeId, (ctx) => inboxMetrics(ctx))
     expect(metrics).toMatchObject({ conversations: 2, messages: 3, answered: 1 })
     expect(metrics.medianFirstResponseMinutes).toBe(0)
+    // The home's period picker: three days on, "Today" sees none and "Last 7 days" both.
+    const later = new Date(Date.now() + 3 * 86_400_000)
+    expect((await inStore(storeId, (ctx) => inboxMetrics(ctx, later, 1))).conversations).toBe(0)
+    expect((await inStore(storeId, (ctx) => inboxMetrics(ctx, later, 7))).conversations).toBe(2)
   })
 })

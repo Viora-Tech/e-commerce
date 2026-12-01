@@ -151,7 +151,7 @@ export const inboxContent = {
   quickReplies: {
     title: 'Quick replies',
     subtitle: 'Saved answers you insert by typing / and the shortcut in a chat.',
-    add: 'Add quick reply',
+    add: 'Create quick reply',
     edit: 'Edit',
     delete: 'Delete',
     moveUp: 'Move up',

@@ -241,11 +241,13 @@ export const inboxRouter = {
     await requireInstalled(context)
     return inboxAssignees(context.tx)
   }),
-  /** The Inbox home's numbers for the last 30 days. */
-  metrics: can(permissions.INBOX_READ).handler(async ({ context }) => {
-    await requireInstalled(context)
-    return inboxMetrics(storeCtx(context))
-  }),
+  /** The Inbox home's numbers; `days` is the Metrics period (Today, 7, 30, 90 days, a year). */
+  metrics: can(permissions.INBOX_READ)
+    .input(z.object({ days: z.number().int().min(1).max(366).optional() }).optional())
+    .handler(async ({ context, input }) => {
+      await requireInstalled(context)
+      return inboxMetrics(storeCtx(context), new Date(), input?.days ?? 30)
+    }),
   /** Active discount codes staff may share in a chat. */
   shareableDiscounts: can(permissions.INBOX_REPLY).handler(async ({ context }) => {
     await requireInstalled(context)

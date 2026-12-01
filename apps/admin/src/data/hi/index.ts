@@ -109,6 +109,7 @@ import honoProduct from './hono-product'
 import imageEditor from './image-editor'
 import inbox from './inbox'
 import inboxConversations from './inbox-conversations'
+import inboxHome from './inbox-home'
 import inboxKnowledge from './inbox-knowledge'
 import indiaPost from './india-post'
 import installedApps from './installed-apps'
@@ -402,6 +403,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...profitReport,
   ...inbox,
   ...inboxConversations,
+  ...inboxHome,
   ...inboxKnowledge,
   ...monthlyExpenses,
   ...purchasing,
