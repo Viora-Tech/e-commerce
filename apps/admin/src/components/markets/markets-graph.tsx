@@ -72,7 +72,12 @@ export default function MarketsGraph({ markets, domains, defaults }: MarketsGrap
   ]
 
   return (
-    <div className="flex min-h-[36rem] items-center justify-center overflow-x-auto rounded-xl bg-[radial-gradient(var(--color-border)_0.0625rem,transparent_0.0625rem)] bg-size-[1rem_1rem] p-6 lg:p-10">
+    // `data-page-fill`: from md the dotted canvas takes the whole panel under the top bar, as
+    // Shopify's graph view does (owner, 1 Dec 2026).
+    <div
+      data-page-fill
+      className="flex min-h-[36rem] items-center justify-center overflow-auto rounded-xl md:min-h-0 md:flex-1 bg-[radial-gradient(var(--color-border)_0.0625rem,transparent_0.0625rem)] bg-size-[1rem_1rem] p-6 lg:p-10"
+    >
       <div className="flex w-full flex-col gap-6 lg:w-auto lg:flex-row lg:items-center lg:gap-0">
         <section
           aria-labelledby="store-defaults"

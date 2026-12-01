@@ -3,7 +3,7 @@
  * WHAT:  Two speed-ups for an imported theme's own CSS files (`/theme-assets/<theme>/<file>.css`):
  *        - `bundleThemeStylesheets`: in rendered HTML, every run of the theme's plain stylesheet
  *          links with no other CSS between them (no `<style>`, no other stylesheet) becomes one
- *          link to `~bundle.css?f=a.css,b.css&v=<hash>`, which the theme-assets route answers
+ *          link to `~bundle.css?b=<base64url of a.css,b.css>&v=<hash>`, which the theme-assets route answers
  *          with the files joined in the same order.
  *        - `minifyCss`: comments and whitespace out, on serve.
  * WHY:   Since the 17 Nov CSS split (#1773) a Waimers page linked about 35 theme stylesheets,
@@ -43,11 +43,27 @@ export function bundleVersion(parts: readonly Pick<Part, 'file' | 'version'>[]):
   return hash.digest('base64url').slice(0, 12)
 }
 
+/**
+ * The bundle's file list as an opaque token (base64url of `a.css,b.css`). Ad blockers (Brave
+ * Shields, uBlock, AdGuard) block any URL holding words like `cookie-banner`, `signup-popup`,
+ * `newsletter` or `social`, so a readable list (`?f=...section-cookie-banner.css...`) lost the
+ * whole bundle and every section under the header drew unstyled (owner, 1 Dec 2026).
+ */
+export function encodeBundleFiles(files: readonly string[]): string {
+  return Buffer.from(files.join(','), 'utf8').toString('base64url')
+}
+
+/** The file list a `?b=` token names, as the comma list `bundleFiles` reads; null if unreadable. */
+export function decodeBundleFiles(token: string | null): string | null {
+  if (!token || !/^[\w-]+$/.test(token)) return null
+  return Buffer.from(token, 'base64url').toString('utf8')
+}
+
 /** The bundle link for a run of the theme's stylesheet links. */
 function bundleLink(parts: readonly Part[]): string {
   const themeId = parts[0]?.themeId ?? ''
-  const files = parts.map((p) => encodeURIComponent(p.file)).join(',')
-  return `<link rel="stylesheet" href="/theme-assets/${themeId}/${BUNDLE_FILE}?f=${files}&amp;v=${bundleVersion(parts)}">`
+  const files = encodeBundleFiles(parts.map((p) => p.file))
+  return `<link rel="stylesheet" href="/theme-assets/${themeId}/${BUNDLE_FILE}?b=${files}&amp;v=${bundleVersion(parts)}">`
 }
 
 const decodeEntities = (s: string) =>
