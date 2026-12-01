@@ -537,6 +537,7 @@ export class RapidshypProvider implements ShippingProvider {
       provider: this.id,
       config: this.config,
       post: <T>(path: string, body: unknown) => this.postJson<T>(path, body),
+      get: <T>(path: string) => this.getJson<T>(path),
       assignAwb: (shipmentId, courierCode) => this.assignAwb(shipmentId, courierCode),
       findShipmentId: (orderRef, contact) => this.findShipmentId(orderRef, contact),
       ...(this.config.wait ? { wait: this.config.wait } : {}),
