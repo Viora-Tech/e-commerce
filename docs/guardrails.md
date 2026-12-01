@@ -353,8 +353,8 @@ Keeps what the admin design audit removed (14 Nov 2026) from coming back, over `
    customizer chrome (`themes/customize/`, `lib/customize-*`) is skipped. Allowed: the phone-size
    input that stops iOS zoom, search-result previews, storefront look-alike previews, the gift card
    code, and order/product page files the wave 3 page passes own.
-3. **Retired kit parts**: imports of `components/kit/` parts other than `kit-list-row`,
-   `kit-progress` and `kit-thumb` fail, and so does a new file in `components/kit/`. Use Button,
+3. **Retired kit parts**: imports of `components/kit/` parts other than `kit-progress`
+   and `kit-thumb` fail, and so does a new file in `components/kit/`. Use Button,
    Field, SearchField and SimpleTable.
 4. **`rounded-2xl` / `rounded-3xl`**: cards are `rounded-lg`. Allowed: logo and icon tiles, chat
    bubbles and reply pills, the command palette, the live globe glass label, two banners.
