@@ -19,3 +19,13 @@ Shared pieces in `apps/admin/src/components/markets/`:
   countries warning card stays.
 - ⊕ on every inherited row that can be customized, not on Online Store or Checkout.
 - The hierarchy picture's market node is empty, as on Shopify.
+
+## New market (/markets/new)
+
+- Slim "‹ Markets" bar; no Cancel / Create market buttons. Shopify's "Unsaved changes" bar
+  (Discard, Save) shows once anything is filled in; Save creates the market.
+- Solid status badge; same columns and section headings as the market page.
+- Rows in Shopify's order with Shipping added: Currency, Catalogs, Discounts, Domain / language,
+  Shipping, Online Store, Checkout and accounts.
+- Left different: Discounts and Shipping have no ⊕ here (nothing to set before the market
+  exists); our save bar sits at the bottom as everywhere in our admin.
