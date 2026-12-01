@@ -181,13 +181,13 @@ export const giftCardProductContent = {
 
 /** Settings → Payments → Gift card expiry: the store-wide expiry for cards sold on the store. */
 export const giftCardSettingsContent = {
-  row: 'Gift card expiry',
+  row: 'Gift card expiration',
   never: 'Never expire',
   after: (n: number, unit: 'months' | 'years') =>
     unit === 'years'
       ? `Expire after ${n} ${n === 1 ? 'year' : 'years'}`
       : `Expire after ${n} months`,
-  title: 'Gift card expiry',
+  title: 'Gift card expiration',
   help: 'Applies to gift cards shoppers buy on your store. Cards you make by hand take the date you pick.',
   neverOption: 'Gift cards never expire',
   expireOption: 'Gift cards expire',

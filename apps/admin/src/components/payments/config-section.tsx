@@ -32,8 +32,9 @@ const ICONS: Record<(typeof CONFIG_ROWS)[number], IconComponent> = {
 }
 
 /**
- * "Payment configuration": capture, payment method customizations, supported methods and More,
- * each an icon row with its current value that opens its detail in place (`?open=`).
+ * "Payment configuration", in Shopify's order: payment capture method, payment method
+ * customizations and gift card expiration, then ours (supported methods, More, bank transfer
+ * and fees), each an icon row with its current value that opens its detail (`?open=`).
  */
 export default function ConfigSection({ rows }: ConfigSectionProps) {
   // Hooks
@@ -42,16 +43,14 @@ export default function ConfigSection({ rows }: ConfigSectionProps) {
   const open = useDrillNav()
 
   return (
-    <PaymentsSection
-      id="payments-config"
-      heading={overview.config.heading}
-      description={overview.config.help}
-    >
+    <PaymentsSection id="payments-config" heading={overview.config.heading}>
       {CONFIG_ROWS.flatMap((id) => {
         const row = rows.find((r) => r.id === id)
         if (!row) return []
         const Icon = ICONS[id]
         return [
+          // Shopify's order: capture, customizations, then gift card expiration; ours follow.
+          id === PAYMENT_ROWS.methods ? <GiftCardExpiryRow key="gift-card-expiry" /> : null,
           <li key={id}>
             <SettingsLinkRow
               onClick={() => open(id)}
@@ -69,7 +68,6 @@ export default function ConfigSection({ rows }: ConfigSectionProps) {
           </li>,
         ]
       })}
-      <GiftCardExpiryRow />
       <li>
         <SettingsLinkRow
           href={routes.settings.paymentsAdvanced()}

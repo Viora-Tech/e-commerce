@@ -3,12 +3,13 @@ import type { ReactNode } from 'react'
 type PaymentsSectionProps = {
   id: string
   heading: string
-  description: string
+  /** One line under the heading; Shopify leaves it out on some sections. */
+  description?: string | undefined
   /** The header's button ("+ Add provider"), right-aligned beside the heading. */
   action?: ReactNode
   /** `li` rows, usually each holding a `SettingsLinkRow`; or an empty state when `empty`. */
-  children: ReactNode
-  /** Shown inside the card instead of the row list. */
+  children?: ReactNode
+  /** Shown inside the card instead of the row list: an empty state or a padded form body. */
   empty?: ReactNode
 }
 
@@ -31,7 +32,7 @@ export default function PaymentsSection({
           <h2 id={`${id}-heading`} className="text-card-title text-ink-strong">
             {heading}
           </h2>
-          <p className="text-caption text-muted-foreground">{description}</p>
+          {description ? <p className="text-caption text-muted-foreground">{description}</p> : null}
         </div>
         {action}
       </header>

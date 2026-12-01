@@ -45,6 +45,9 @@ export const paymentProvidersContent = {
       connection: 'Connection',
       lastPayment: 'Last payment',
       noPaymentsYet: 'No payments yet',
+      /** Shopify's provider page: the account section's heading. */
+      account: 'Connected account',
+      status: 'Status',
     },
     methods: {
       heading: 'Payment methods',
