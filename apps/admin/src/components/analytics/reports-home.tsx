@@ -2,7 +2,7 @@
 
 import type { ReportDefinition } from '@commerce/api'
 import { siteConfig } from '@commerce/config/site'
-import { ArrowUpDown, FileText } from '@commerce/ui/icons'
+import { ArrowDown, ArrowUp, ArrowUpDown, FileText } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Card } from '@commerce/ui/shadcn/card'
 import {
@@ -114,6 +114,14 @@ export default function ReportsHome({ reports, saved: initialSaved }: ReportsHom
     if ((SORTS as readonly unknown[]).includes(next)) setSort(next as SortKey)
   }
 
+  const sortOf = (key: SortKey) =>
+    sort === key ? (descending ? 'descending' : 'ascending') : undefined
+  const arrow = (key: SortKey) => {
+    if (sort !== key) return null
+    const Icon = descending ? ArrowDown : ArrowUp
+    return <Icon aria-hidden="true" className="ml-1 inline size-3.5 align-[-0.125rem]" />
+  }
+
   // Render logic
   const c = copy.reportsList
   const items: ReportListItem[] = [
@@ -201,10 +209,22 @@ export default function ReportsHome({ reports, saved: initialSaved }: ReportsHom
         <table className="w-full table-fixed border-collapse text-body">
           <thead className="bg-muted/60">
             <tr>
-              <th className={HEAD}>{c.columns.name}</th>
-              <th className={`${HEAD} hidden w-[22%] sm:table-cell`}>{c.columns.category}</th>
-              <th className={`${HEAD} hidden w-[16%] md:table-cell`}>{c.columns.viewed}</th>
-              <th className={`${HEAD} hidden w-[16%] lg:table-cell`}>{c.columns.creator}</th>
+              <th className={HEAD} aria-sort={sortOf('name')}>
+                {c.columns.name}
+                {arrow('name')}
+              </th>
+              <th className={`${HEAD} hidden w-[22%] sm:table-cell`} aria-sort={sortOf('category')}>
+                {c.columns.category}
+                {arrow('category')}
+              </th>
+              <th className={`${HEAD} hidden w-[16%] md:table-cell`} aria-sort={sortOf('viewed')}>
+                {c.columns.viewed}
+                {arrow('viewed')}
+              </th>
+              <th className={`${HEAD} hidden w-[16%] lg:table-cell`} aria-sort={sortOf('creator')}>
+                {c.columns.creator}
+                {arrow('creator')}
+              </th>
               <th className="w-12" />
             </tr>
           </thead>

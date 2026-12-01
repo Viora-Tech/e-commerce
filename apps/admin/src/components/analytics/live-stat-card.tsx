@@ -25,14 +25,16 @@ export default function LiveStatCard({ title, help, value, series }: LiveStatCar
     <div className={`${DASH_CARD} flex-row items-end justify-between gap-2 py-3`}>
       <div className="flex min-w-0 flex-col gap-1">
         <Tooltip>
-          <TooltipTrigger render={<span className={DASH_TITLE} />}>{title}</TooltipTrigger>
+          <TooltipTrigger render={<span className={`${DASH_TITLE} max-w-full truncate`} />}>
+            {title}
+          </TooltipTrigger>
           <TooltipContent side="top" align="start" className="max-w-[16rem]">
             {help}
           </TooltipContent>
         </Tooltip>
         <span className="text-body-strong text-ink-strong tabular-nums">{value}</span>
       </div>
-      <div className="h-7 w-16 shrink-0" aria-hidden="true">
+      <div className="h-7 w-12 shrink-0" aria-hidden="true">
         {drawn ? (
           <OverTimePlot
             spark
