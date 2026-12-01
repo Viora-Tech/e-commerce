@@ -275,7 +275,7 @@ function collapseSection(el: HTMLElement, reducedMotion: boolean): Promise<void>
   return animation.finished.catch(() => undefined).then(() => undefined)
 }
 
-export type DeleteTarget = { index: number; zone: string }
+type DeleteTarget = { index: number; zone: string }
 
 /**
  * The one path every "delete a section" trigger goes through — the canvas

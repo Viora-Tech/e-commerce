@@ -12,7 +12,7 @@ import type { StoreTx } from '@commerce/db'
 import { storeMember } from '@commerce/db'
 import { and, eq } from 'drizzle-orm'
 
-export type StaffMember = {
+type StaffMember = {
   id: string
   userId: string
   name: string | null
@@ -63,7 +63,7 @@ export async function storeRoles(tx: StoreTx, storeId: string): Promise<StoreRol
   return await listRoles(tx, storeId)
 }
 
-export type ActorContext = {
+type ActorContext = {
   storeId: string
   userId: string
   isOwner: boolean
@@ -71,7 +71,7 @@ export type ActorContext = {
 }
 
 /** Refuses grants the actor does not hold, so nobody can promote themselves. */
-export function assertGrantable(actor: ActorContext, next: readonly string[]): Permission[] {
+function assertGrantable(actor: ActorContext, next: readonly string[]): Permission[] {
   const clean = sanitisePermissions(next)
   if (actor.isOwner) return clean
   const beyond = clean.filter((p) => !actor.permissions.includes(p))

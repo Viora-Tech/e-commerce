@@ -10,7 +10,7 @@ const SES_TIMEOUTS = {
   requestTimeout: 15_000,
 }
 
-export type SesClientConfig = {
+type SesClientConfig = {
   region: string
   accessKeyId: string
   secretAccessKey: string

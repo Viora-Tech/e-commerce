@@ -34,7 +34,7 @@ const isEmptyValue = (v: unknown) =>
   (typeof v === 'object' && !Array.isArray(v) && Object.keys(v as object).length === 0)
 
 /** Required fields left empty, by field key. */
-export function missingFields(fields: FieldSpec[], config: Record<string, unknown>): FieldSpec[] {
+function missingFields(fields: FieldSpec[], config: Record<string, unknown>): FieldSpec[] {
   return fields.filter((f) => f.required && isEmptyValue(config[f.key]))
 }
 

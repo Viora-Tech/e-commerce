@@ -8,7 +8,7 @@ import {
   rangeKeyOf,
 } from '@commerce/core/analytics-query'
 import { useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import PageBody from '@/components/layout/page-body'
 import SaveBar from '@/components/layout/save-bar'
@@ -17,6 +17,7 @@ import { useCopy } from '@/hooks/use-copy'
 import type { RangeState } from '@/lib/analytics-range'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
+import { markReportViewed } from '@/lib/report-views'
 import { routes } from '@/lib/routes'
 import QueryAiInput from './query-ai-input'
 import QueryEditorCard from './query-editor-card'
@@ -68,6 +69,10 @@ export default function QueryReportView({
   const [name, setName] = useState(initialSaved?.name ?? null)
   const [collapsed, setCollapsed] = useState(false)
   const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    if (saved) markReportViewed(`saved:${saved.id}`)
+  }, [saved])
 
   // Helpers
   const applyText = (text: string) => {

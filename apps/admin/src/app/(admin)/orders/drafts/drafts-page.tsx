@@ -40,7 +40,7 @@ type ListResult = Awaited<ReturnType<typeof api.orders.listDrafts>>
 type Item = ListResult['items'][number]
 type Query = ListQuery<DraftListFilter> & DraftFilters
 
-export type DraftsInitial = {
+type DraftsInitial = {
   query: ListQuery<DraftListFilter>
   perPage: number
   result: ListResult

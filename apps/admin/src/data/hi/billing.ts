@@ -4,8 +4,8 @@ import { translation } from '@/lib/i18n'
 
 export default [
   translation(billingContent, {
-    title: 'प्लान और बिलिंग',
-    subtitle: 'आपका प्लान, इस महीने का इस्तेमाल, और आपके बिल।',
+    title: 'प्लान',
+    subtitle: 'आपका प्लान, इस महीने का इस्तेमाल, और वे ऐप जिनका आप पैसा देते हैं।',
     viewAllPlans: 'सारे प्लान देखें',
     compareYes: 'हाँ',
     compareNo: 'नहीं',
@@ -158,7 +158,7 @@ export default [
       action: 'प्लान बदलें',
       subtitle:
         'कीमतों में 18% GST शामिल नहीं है। ऑर्डर कभी नहीं रुकते: शामिल ऑर्डर के बाद हर ऑर्डर पर थोड़ी फ़ीस लगती है।',
-      back: 'प्लान और बिलिंग',
+      back: 'प्लान',
       basedOn: (orders) => `इस महीने के ${orders} ऑर्डर के हिसाब से`,
       current: 'मौजूदा',
       currentPlan: 'मौजूदा प्लान',

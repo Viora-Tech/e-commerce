@@ -22,6 +22,14 @@ export const dateRangeContent = {
     line: (sales: string, orders: number) =>
       `${sales} · ${orders} ${orders === 1 ? 'order' : 'orders'}`,
   },
+  /** Shopify's "Last [30] [Days] [x] Include today" row. */
+  last: {
+    label: 'Last',
+    count: 'How many',
+    unit: 'Unit',
+    units: { days: 'Days', weeks: 'Weeks', months: 'Months' },
+    includeToday: 'Include today',
+  },
   rangeLabel: 'Date range',
   from: 'From',
   to: 'To',

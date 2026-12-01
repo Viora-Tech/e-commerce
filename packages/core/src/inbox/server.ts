@@ -1,6 +1,7 @@
 /** SOURCE OF TRUTH: `@commerce/core/inbox/server` — WHAT: everything Inbox does with the database: conversations, messages, the shopper side, quick replies, blocks, rate limits and settings state / WHY: the admin API, the storefront widget and the stream routes import one entry point. Server only. */
 
 export * from './ai-agent'
+export * from './ai-pack'
 export * from './assist'
 export * from './blocks'
 export * from './chat-email-rules'

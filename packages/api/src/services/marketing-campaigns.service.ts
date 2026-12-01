@@ -35,7 +35,7 @@ export async function marketingDeps(
   }
 }
 
-export type CampaignDetail = NonNullable<Awaited<ReturnType<typeof getCampaign>>> & {
+type CampaignDetail = NonNullable<Awaited<ReturnType<typeof getCampaign>>> & {
   stats: CampaignStats
   segmentName: string | null
   /** The newest orders credited to it, for "Orders from this campaign". */
@@ -67,7 +67,7 @@ export async function campaignDetail(tx: StoreTx, id: string): Promise<CampaignD
   }
 }
 
-export type MarketingSetup = {
+type MarketingSetup = {
   /** Label of the channel that will carry email, or null when none can. */
   email: string | null
   whatsapp: string | null
@@ -132,7 +132,7 @@ export async function emailBrand(
   }
 }
 
-export type TemplatesResult =
+type TemplatesResult =
   | { ok: true; templates: ChannelTemplate[] }
   | { ok: false; reason: 'no_channel' | 'not_listable' | 'error'; message?: string }
 

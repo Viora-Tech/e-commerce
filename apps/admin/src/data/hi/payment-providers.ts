@@ -48,6 +48,8 @@ export default [
         connection: 'कनेक्शन',
         lastPayment: 'आख़िरी पेमेंट',
         noPaymentsYet: 'अभी कोई पेमेंट नहीं',
+        account: 'जुड़ा हुआ अकाउंट',
+        status: 'स्थिति',
       },
       methods: {
         heading: 'पेमेंट के तरीके',

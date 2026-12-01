@@ -1,6 +1,7 @@
 'use client'
 
 import { financialYear, formatSeriesNumber } from '@commerce/invoices'
+import { BadgePercent, Building2, FileEdit, FileText, ReceiptIcon } from '@commerce/ui/icons'
 import { type ReactNode, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import SaveBar from '@/components/layout/save-bar'
@@ -17,6 +18,7 @@ import { errorText } from '@/lib/api-errors'
 import { isForbidden } from '@/lib/forbidden'
 import SettingsDrill, { type DrillHeader } from '../settings-drill'
 import SettingsDrillPanel from '../settings-drill-panel'
+import SettingsSectionsHome from '../settings-sections-home'
 import ChargingCard from './charging-card'
 import GstExplainer from './gst-explainer'
 import NumberingCard from './numbering-card'
@@ -167,6 +169,68 @@ export default function TaxesSettings({
         ]
       : []
 
+  const value: Record<string, string> = Object.fromEntries(rows.map((row) => [row.id, row.value]))
+  const home = (
+    <SettingsSectionsHome
+      sections={[
+        {
+          id: 'taxes-registrations',
+          heading: t.registrationsHeading,
+          rows: [
+            {
+              id: 'gst-numbers',
+              icon: <ReceiptIcon />,
+              title: t.gstNumbers,
+              hint: t.gstNumbersHint,
+              value: value['gst-numbers'],
+            },
+            {
+              id: 'registration',
+              icon: <Building2 />,
+              title: t.registration,
+              hint: t.registrationHint,
+              value: value.registration,
+            },
+          ],
+        },
+        {
+          id: 'taxes-calculation',
+          heading: t.calculationHeading,
+          rows: [
+            {
+              id: 'charging',
+              icon: <BadgePercent />,
+              title: t.charging,
+              hint: t.chargingHint,
+              value: value.charging,
+            },
+          ],
+        },
+        {
+          id: 'taxes-invoices',
+          heading: t.invoicesHeading,
+          rows: [
+            {
+              id: 'invoice-numbers',
+              icon: <FileText />,
+              title: t.invoices,
+              hint: t.invoicesHint,
+              value: value['invoice-numbers'],
+            },
+            {
+              id: 'e-invoice',
+              icon: <FileEdit />,
+              title: t.einvoice,
+              hint: t.einvoiceHint,
+              value: value['e-invoice'],
+              disabled: true,
+            },
+          ],
+        },
+      ]}
+    />
+  )
+
   return (
     <div className="flex flex-col gap-4">
       <SaveBar
@@ -189,7 +253,7 @@ export default function TaxesSettings({
       ) : !form || !view ? (
         <SectionPageSkeleton header={Boolean(header)} rows={SETTINGS_SKELETON_ROWS.taxes} />
       ) : (
-        <SettingsDrill rows={rows} backLabel={t.back} header={header}>
+        <SettingsDrill rows={rows} backLabel={t.back} header={header} home={home}>
           <SettingsDrillPanel id="gst-numbers">{gstNumbers}</SettingsDrillPanel>
           <SettingsDrillPanel id="registration">
             <RegistrationCard

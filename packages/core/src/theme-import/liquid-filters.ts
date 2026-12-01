@@ -14,7 +14,7 @@ import {
   type StorefrontFilterConfig,
 } from '../catalog/filter-config'
 
-export type LiquidFilterValue = {
+type LiquidFilterValue = {
   label: string
   value: string
   param_name: string
@@ -44,7 +44,7 @@ export type LiquidFilter = {
 }
 
 /** Where the filter links go and what they keep: the page, its search terms and sort. */
-export type LiquidFilterPage = {
+type LiquidFilterPage = {
   path: string
   q?: string | undefined
   sort?: string | null | undefined

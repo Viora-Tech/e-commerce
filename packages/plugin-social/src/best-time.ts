@@ -2,7 +2,7 @@
 import type { SocialNetwork } from './schema'
 
 /** Minutes after local midnight. */
-export type Slot = { from: number; to: number }
+type Slot = { from: number; to: number }
 
 const hm = (h: number, m = 0) => h * 60 + m
 
@@ -50,7 +50,7 @@ export function parseClock(value: string): number | null {
   return h < 24 && min < 60 ? hm(h, min) : null
 }
 
-export type LocalDay = { year: number; month: number; day: number; weekday: number; minute: number }
+type LocalDay = { year: number; month: number; day: number; weekday: number; minute: number }
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
@@ -113,7 +113,7 @@ export function slotsInWindow(slots: readonly Slot[], window: Slot): Slot[] {
 }
 
 /** Posts on one account stay at least this far apart where the day allows. */
-export const MIN_GAP_MINUTES = 120
+const MIN_GAP_MINUTES = 120
 
 /**
  * `count` minutes of the day for posts, each at a random minute inside a slot (so posts do

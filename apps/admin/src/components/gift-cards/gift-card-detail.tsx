@@ -23,7 +23,7 @@ import NotesSection from './notes-section'
 import SideSection from './side-section'
 import UsageLimitDialog from './usage-limit-dialog'
 
-export type GiftCardDetailData = NonNullable<Awaited<ReturnType<typeof api.giftCards.get>>>
+type GiftCardDetailData = NonNullable<Awaited<ReturnType<typeof api.giftCards.get>>>
 
 type GiftCardDetailProps = { initial: GiftCardDetailData }
 

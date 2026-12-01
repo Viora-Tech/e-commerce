@@ -38,13 +38,13 @@ type CourierListProps = {
 }
 
 /** Rows shown before "Show N more couriers". */
-export const COURIERS_SHOWN = 3
+const COURIERS_SHOWN = 3
 
 /**
  * The row tagged Fastest: the first (cheapest, rows come cheapest first) of those arriving on
  * the earliest day; -1 when no date is known, or when every row arrives that day (no news).
  */
-export function fastestIndex(rows: ReadonlyArray<{ earliest?: string | null | undefined }>) {
+function fastestIndex(rows: ReadonlyArray<{ earliest?: string | null | undefined }>) {
   const known = rows.map((r) => r.earliest ?? null)
   const first = known.filter((e): e is string => e !== null).sort()[0]
   if (!first || known.every((e) => e === first)) return -1
@@ -53,7 +53,7 @@ export function fastestIndex(rows: ReadonlyArray<{ earliest?: string | null | un
 
 /** The right-hand side: the first (included) courier's price, then what each other one adds,
  *  or (`full`, owner 21 Nov 2026) each courier's own full price. */
-export function rowPrice(
+function rowPrice(
   i: number,
   pricePaise: number,
   basePaise: number,

@@ -4,7 +4,7 @@ import type { FileTab } from './file-meta'
 
 export type MediaListResult = Awaited<ReturnType<typeof api.media.list>>
 export type MediaListItem = MediaListResult['items'][number]
-export type MediaListInput = Parameters<typeof api.media.list>[0]
+type MediaListInput = Parameters<typeof api.media.list>[0]
 
 export type FileCounts = { all: number; image: number; video: number; document: number }
 
@@ -33,7 +33,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 /** How often the page re-reads while a file on it is still being optimised. */
 const OPTIMISING_POLL_MS = 5_000
 
-export function fetchMedia(q: MediaListQuery) {
+function fetchMedia(q: MediaListQuery) {
   return api.media.list({
     page: q.page,
     perPage: q.perPage,

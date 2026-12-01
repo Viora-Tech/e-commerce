@@ -15,7 +15,7 @@ const CANDIDATES_PER_POST = 5
 const IDLE_MS = 24 * 60 * 60_000
 
 /** Products the routine may post, best first, `need` of them (fewer when the shop runs out). */
-export async function pickRoutineProducts(
+async function pickRoutineProducts(
   tx: StoreTx,
   routine: Pick<SocialAutomationRow, 'productSource' | 'collectionId' | 'noRepeatDays'>,
   need: number,

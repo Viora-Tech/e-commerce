@@ -9,7 +9,7 @@ export const SIDEBAR_PIN_KEY_MAX = 200
  * The saved pins as a clean list (unique keys, capped), or null when the member never pinned
  * anything, so the admin shows its default rows.
  */
-export function parseSidebarPins(value: unknown): string[] | null {
+function parseSidebarPins(value: unknown): string[] | null {
   if (!Array.isArray(value)) return null
   const keys = value.filter(
     (k): k is string => typeof k === 'string' && k.length > 0 && k.length <= SIDEBAR_PIN_KEY_MAX,

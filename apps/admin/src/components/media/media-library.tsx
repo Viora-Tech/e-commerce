@@ -52,7 +52,7 @@ import { useUploadQueue } from './use-upload-queue'
 
 export type { FileCounts }
 
-export type MediaLibraryInitial = {
+type MediaLibraryInitial = {
   query: MediaListQuery
   result: MediaListResult
   counts: FileCounts

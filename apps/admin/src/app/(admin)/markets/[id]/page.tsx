@@ -19,7 +19,7 @@ async function load(id: string) {
   const market = markets.find((m) => m.id === id) ?? null
   const catalog = catalogs.find((c) => c.id === market?.catalogId) ?? null
   const coverage = shipping?.find((c) => c.marketId === id) ?? null
-  return { markets, domains, market, catalog, coverage }
+  return { markets, domains, market, catalog, catalogs, coverage }
 }
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
@@ -33,7 +33,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 export default async function Page({ params }: Params) {
   const { id } = await params
   if (!UUID.test(id)) notFound()
-  const { markets, domains, market, catalog, coverage } = await load(id)
+  const { markets, domains, market, catalog, catalogs, coverage } = await load(id)
   if (!market) notFound()
   return (
     <MarketPage
@@ -41,6 +41,7 @@ export default async function Page({ params }: Params) {
       markets={markets}
       domains={domains}
       catalog={catalog}
+      catalogs={catalogs}
       coverage={coverage}
     />
   )

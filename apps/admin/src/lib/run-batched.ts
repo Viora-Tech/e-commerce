@@ -1,9 +1,9 @@
 import { toast } from 'sonner'
 
 /** Calls in flight at once while a bulk action loops single-item endpoints. */
-export const BULK_BATCH = 10
+const BULK_BATCH = 10
 
-export type BatchOutcome = { done: number; failed: number }
+type BatchOutcome = { done: number; failed: number }
 
 /**
  * Bulk work that has no ids[] endpoint: runs `task` for every id, ten at a time, so a large

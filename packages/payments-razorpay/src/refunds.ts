@@ -15,7 +15,7 @@ type RzpRefund = {
   notes?: Record<string, string> | unknown[] | null
 }
 
-export type RefundResult = { providerRefundId: string; status: 'pending' | 'processed' }
+type RefundResult = { providerRefundId: string; status: 'pending' | 'processed' }
 
 const resultOf = (r: RzpRefund): RefundResult => ({
   providerRefundId: r.id,

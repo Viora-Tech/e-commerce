@@ -2,7 +2,7 @@ import type { LiquidMarket } from '@commerce/core'
 import { MARKET_HEADERS } from './markets'
 
 /** The page's market for an imported theme, and what its render cache is keyed by. */
-export type LiquidMarketScope = { market: LiquidMarket | undefined; key: string }
+type LiquidMarketScope = { market: LiquidMarket | undefined; key: string }
 
 const NO_MARKET: LiquidMarketScope = { market: undefined, key: '' }
 

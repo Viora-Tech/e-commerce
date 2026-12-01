@@ -1,7 +1,7 @@
 import type { MarketView } from '@commerce/core'
 
 /** A setting a market changes from the store defaults, as the Graph view lists it. */
-export type MarketOverride = {
+type MarketOverride = {
   key: 'currency' | 'catalog' | 'domain' | 'languages' | 'adjustment'
   value: string
 }

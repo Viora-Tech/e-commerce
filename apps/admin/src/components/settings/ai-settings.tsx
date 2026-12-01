@@ -8,7 +8,14 @@ import {
   type WritingQuality,
 } from '@commerce/ai/client'
 import { AI_CREDIT_PACK } from '@commerce/core/billing'
-import { CircleAlert, CreditCard, ShieldCheck } from '@commerce/ui/icons'
+import {
+  AiIcon,
+  BarChart3,
+  CircleAlert,
+  CreditCard,
+  History,
+  ShieldCheck,
+} from '@commerce/ui/icons'
 import { Alert, AlertDescription, AlertTitle } from '@commerce/ui/shadcn/alert'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Progress } from '@commerce/ui/shadcn/progress'
@@ -32,6 +39,7 @@ import SettingsCard from './settings-card'
 import SettingsDrill from './settings-drill'
 import SettingsDrillPanel from './settings-drill-panel'
 import SettingsRow from './settings-row'
+import SettingsSectionsHome from './settings-sections-home'
 
 type Loaded = Awaited<ReturnType<typeof api.ai.settings>>
 
@@ -146,6 +154,8 @@ export default function AiSettings() {
         ]
       : []
 
+  const value: Record<string, string> = Object.fromEntries(rows.map((row) => [row.id, row.value]))
+
   return (
     <div className="flex flex-col gap-4">
       <SaveBar
@@ -166,6 +176,58 @@ export default function AiSettings() {
       ) : (
         <SettingsDrill
           rows={rows}
+          home={
+            <SettingsSectionsHome
+              sections={[
+                {
+                  id: 'ai-usage',
+                  heading: a.usageHeading,
+                  rows: [
+                    {
+                      id: 'usage',
+                      title: a.usage,
+                      value: value.usage,
+                      icon: <BarChart3 />,
+                      hint: a.usageHint,
+                    },
+                  ],
+                },
+                {
+                  id: 'ai-features',
+                  heading: a.featuresHeading,
+                  rows: [
+                    {
+                      id: 'features',
+                      title: a.features,
+                      value: value.features,
+                      icon: <AiIcon />,
+                      hint: a.featuresHint,
+                    },
+                    {
+                      id: 'privacy',
+                      title: a.privacy,
+                      value: value.privacy,
+                      icon: <ShieldCheck />,
+                      hint: a.privacyHint,
+                    },
+                  ],
+                },
+                {
+                  id: 'ai-activity',
+                  heading: a.activityHeading,
+                  rows: [
+                    {
+                      id: 'activity',
+                      title: a.activity,
+                      value: value.activity,
+                      icon: <History />,
+                      hint: a.activityHint,
+                    },
+                  ],
+                },
+              ]}
+            />
+          }
           backLabel={copy.settings.title}
           header={{
             title: copy.settings.title,

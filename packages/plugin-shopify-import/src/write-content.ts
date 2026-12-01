@@ -428,7 +428,7 @@ export async function writeArticle(ctx: ImportContext, a: NArticle) {
 }
 
 /** A Shopify menu link → our destination type, from the item type and its URL path. */
-export function navigationItem(item: NMenuItem, id: () => string, depth = 1): NavigationItem {
+function navigationItem(item: NMenuItem, id: () => string, depth = 1): NavigationItem {
   let path = item.url ?? ''
   try {
     if (/^https?:\/\//i.test(path)) {

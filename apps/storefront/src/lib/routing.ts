@@ -21,14 +21,14 @@ export const ACCOUNTS_PREFIX = '/-a'
 /** Internal segment for a page sent as plain HTML (`lib/plain-html`), with no React runtime. */
 export const PLAIN_PREFIX = '/-h'
 /** Internal segment for the Inbox chat frame a plain HTML page opens (`lib/inbox-frame.ts`). */
-export const CHAT_FRAME_PREFIX = '/-c'
+const CHAT_FRAME_PREFIX = '/-c'
 /** Internal segment for a product page forwarded to the Bun + Hono service (`lib/hono-island`). */
 export const HONO_PREFIX = '/-x'
 
 const internal = (pathname: string, prefix: string) =>
   pathname === prefix || pathname.startsWith(`${prefix}/`)
 
-export type Route =
+type Route =
   | {
       kind: 'rewrite'
       path: string
@@ -243,7 +243,7 @@ export function listingSearch(params: URLSearchParams): string {
   return qs.length <= 2000 ? qs : ''
 }
 
-export type PrimaryRedirectInput = {
+type PrimaryRedirectInput = {
   /** Request hostname, lower case, no port. */
   hostname: string
   /** Request port, empty when none. */

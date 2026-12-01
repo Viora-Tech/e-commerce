@@ -10,7 +10,7 @@ import { storeRead } from '../store-cache'
 import { storefrontLock } from '../storefront-gate'
 import { feedCsv, feedRows, feedXml } from './shape'
 
-export type FeedFormat = 'xml' | 'csv'
+type FeedFormat = 'xml' | 'csv'
 
 const CONTENT_TYPE: Record<FeedFormat, string> = {
   xml: 'application/xml; charset=utf-8',

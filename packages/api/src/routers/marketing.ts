@@ -35,6 +35,7 @@ import {
   updateGrowthAutomation,
 } from '@commerce/core'
 import { compileEmailDesign } from '@commerce/core/email-design-compile'
+import { TRAFFIC_FILTERS } from '@commerce/core/marketing'
 import { ORPCError } from '@orpc/server'
 import { z } from 'zod'
 import { can, canDetached } from '../procedures'
@@ -68,6 +69,8 @@ const rangeInput = z.object({
   /** ISO dates, read only when `key` is `custom`. */
   from: z.iso.date().optional(),
   to: z.iso.date().optional(),
+  /** What the dashed line and the changes compare with (Attribution's compare pill). */
+  compare: z.enum(['previous', 'year', 'none']).optional(),
 })
 
 const env = () => {
@@ -280,8 +283,16 @@ export const marketingRouter = {
 
   /** Sessions, attributed sales, channels and top campaigns for one range. */
   overview: can(permissions.MARKETING_READ)
-    .input(z.object({ range: rangeInput.default({ key: '30d' }) }))
-    .handler(({ context, input }) => marketingOverview(context.tx, { range: input.range })),
+    .input(
+      z.object({
+        range: rangeInput.default({ key: '30d' }),
+        /** Attribution's traffic pill; Growth's overview counts all traffic. */
+        traffic: z.enum(TRAFFIC_FILTERS).default('all'),
+      }),
+    )
+    .handler(({ context, input }) =>
+      marketingOverview(context.tx, { range: input.range, traffic: input.traffic }),
+    ),
 
   /**
    * Google Search for the Growth page (#1022): Search Console's last 28 days against the 28

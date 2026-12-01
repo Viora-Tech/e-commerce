@@ -126,7 +126,7 @@ export async function variantProfiles(
   return new Map(rows.map((r) => [r.variantId, r.profileId]))
 }
 
-export type Placeable = { variantId: string; productId: string }
+type Placeable = { variantId: string; productId: string }
 
 /** The profile each shipping line ships under (variant, then product, then General). */
 export async function lineProfiles(

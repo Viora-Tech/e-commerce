@@ -1,15 +1,32 @@
 'use client'
 
-import { Copy, Download, ListTree, Pencil, Save, Trash2 } from '@commerce/ui/icons'
+import {
+  ChevronDown,
+  Copy,
+  Download,
+  FileText,
+  Pencil,
+  Printer,
+  Save,
+  Trash2,
+} from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@commerce/ui/shadcn/dropdown-menu'
 import { useState } from 'react'
 import NameDialog from '@/components/fields/name-dialog'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
-import PageHeader from '@/components/layout/page-header'
 import { analyticsContent } from '@/data/analytics'
+import { analyticsDashboardContent } from '@/data/analytics-dashboard'
 import { useCopy } from '@/hooks/use-copy'
 import { downloadReportCsv } from '@/lib/report-csv'
 import { routes } from '@/lib/routes'
+import AnalyticsTopBar from '../analytics-top-bar'
 import type { Ran } from './use-query-runner'
 
 type QueryHeaderProps = {
@@ -33,7 +50,10 @@ const fileName = (name: string | null) =>
       .replace(/^-|-$/g, '') || 'custom-query'
   }.csv`
 
-/** The custom query page's title and actions: export, save as a report, rename, delete. */
+/**
+ * The custom query page's bar, as Shopify's "Reports / New exploration": the ‹ button, the
+ * saved name or "New exploration", More actions (Export, Print, Rename, Delete) and Save.
+ */
 export default function QueryHeader({
   name,
   ran,
@@ -44,6 +64,7 @@ export default function QueryHeader({
   // Hooks
   const copy = useCopy(analyticsContent.query)
   const { rename, save: nameCopy } = useCopy(analyticsContent.reports)
+  const dash = useCopy(analyticsDashboardContent)
   const [dialog, setDialog] = useState<Dialog>(null)
 
   // Event handlers
@@ -66,49 +87,55 @@ export default function QueryHeader({
 
   return (
     <>
-      <PageHeader
-        title={name ?? copy.title}
-        summary={copy.summary}
-        back={{ label: copy.back, href: routes.analytics.reports() }}
-        lead={{ kind: 'icon', node: <ListTree aria-hidden="true" /> }}
+      <AnalyticsTopBar
+        section={{
+          label: dash.reportsList.title,
+          href: routes.analytics.reports(),
+          icon: FileText,
+        }}
+        back={routes.analytics.reports()}
+        current={name ?? dash.newExploration}
         actions={
           <>
-            {saved ? (
-              <>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={rename.title}
-                  onClick={() => setDialog('rename')}
+            <DropdownMenu>
+              <DropdownMenuTrigger render={<Button variant="outline" size="sm" />}>
+                {dash.more}
+                <ChevronDown aria-hidden="true" data-icon="inline-end" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="min-w-44">
+                <DropdownMenuItem
+                  disabled={!ran}
+                  onClick={() => ran && downloadReportCsv(fileName(name), ran.report, ran.result)}
                 >
-                  <Pencil />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={copy.save.delete}
-                  onClick={() => setDialog('delete')}
-                >
-                  <Trash2 />
-                </Button>
-              </>
-            ) : null}
-            {ran ? (
-              <Button
-                variant="outline"
-                onClick={() => downloadReportCsv(fileName(name), ran.report, ran.result)}
-              >
-                <Download />
-                {copy.export}
-              </Button>
-            ) : null}
+                  <Download aria-hidden="true" />
+                  {dash.export}
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => window.print()}>
+                  <Printer aria-hidden="true" />
+                  {dash.print}
+                </DropdownMenuItem>
+                {saved ? (
+                  <>
+                    <DropdownMenuItem onClick={() => setDialog('rename')}>
+                      <Pencil aria-hidden="true" />
+                      {rename.title}
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem variant="destructive" onClick={() => setDialog('delete')}>
+                      <Trash2 aria-hidden="true" />
+                      {copy.save.delete}
+                    </DropdownMenuItem>
+                  </>
+                ) : null}
+              </DropdownMenuContent>
+            </DropdownMenu>
             {saved ? (
-              <Button variant="outline" onClick={() => setDialog('saveAs')}>
+              <Button variant="outline" size="sm" onClick={() => setDialog('saveAs')}>
                 <Copy />
                 {copy.save.saveAs}
               </Button>
             ) : (
-              <Button onClick={() => setDialog('save')}>
+              <Button size="sm" onClick={() => setDialog('save')}>
                 <Save />
                 {copy.save.button}
               </Button>

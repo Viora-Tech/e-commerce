@@ -60,6 +60,8 @@ export const StoreActivityQuerySchema = z.object({
   /** A member's user id. */
   actorUserId: z.string().min(1).max(120).optional(),
   area: z.string().min(1).max(60).optional(),
+  /** One record's changes (a market page's "View activity"). */
+  resourceId: z.string().min(1).max(120).optional(),
   source: z.enum(STORE_ACTIVITY_SOURCES).optional(),
   /** Matches the action (`shipping.zones`) or the summary ("Kinja"). */
   search: z.string().trim().max(200).optional(),
@@ -98,6 +100,7 @@ export async function listStoreActivity(
   const where: SQL[] = []
   if (q.actorUserId) where.push(eq(storeActivity.actorUserId, q.actorUserId))
   if (q.area) where.push(eq(storeActivity.area, q.area))
+  if (q.resourceId) where.push(eq(storeActivity.resourceId, q.resourceId))
   if (q.source) where.push(eq(storeActivity.source, q.source))
   if (q.from) where.push(gte(storeActivity.createdAt, new Date(q.from)))
   if (q.to) where.push(lt(storeActivity.createdAt, new Date(q.to)))

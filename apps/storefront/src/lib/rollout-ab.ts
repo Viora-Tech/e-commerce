@@ -39,7 +39,7 @@ export function runningAbTests(storeId: string): Promise<ActiveAbTest[]> {
 }
 
 /** The visitor's arm in one running test, and the theme that arm draws (null: the live one). */
-export type RequestRolloutArm = { rolloutId: string; arm: Arm; themeId: string | null }
+type RequestRolloutArm = { rolloutId: string; arm: Arm; themeId: string | null }
 
 /** The anonymous visitor id, when the shopper allowed analytics and is not a crawler. */
 async function measuredVisitor(storeId: string): Promise<string | null> {
@@ -79,24 +79,22 @@ function noteExposure(storeId: string, rolloutId: string, visitorId: string, arm
  * This request's arm in the first running test the visitor is in, once per request; null outside
  * every test. Records the exposure (after the response) the first time a visitor is drawn.
  */
-export const requestRolloutArm = cache(
-  async (storeId: string): Promise<RequestRolloutArm | null> => {
-    const tests = await runningAbTests(storeId)
-    if (tests.length === 0) return null
-    const visitorId = await measuredVisitor(storeId)
-    if (!visitorId) return null
-    const marketId = await requestMarketId()
-    for (const test of tests) {
-      const { marketIds, traffic, split } = test.audience
-      if (marketIds.length > 0 && (!marketId || !marketIds.includes(marketId))) continue
-      const arm = assignArm({ rolloutId: test.id, visitorId, traffic, split })
-      if (!arm) continue
-      noteExposure(storeId, test.id, visitorId, arm)
-      return { rolloutId: test.id, arm, themeId: arm === 'treatment' ? test.themeId : null }
-    }
-    return null
-  },
-)
+const requestRolloutArm = cache(async (storeId: string): Promise<RequestRolloutArm | null> => {
+  const tests = await runningAbTests(storeId)
+  if (tests.length === 0) return null
+  const visitorId = await measuredVisitor(storeId)
+  if (!visitorId) return null
+  const marketId = await requestMarketId()
+  for (const test of tests) {
+    const { marketIds, traffic, split } = test.audience
+    if (marketIds.length > 0 && (!marketId || !marketIds.includes(marketId))) continue
+    const arm = assignArm({ rolloutId: test.id, visitorId, traffic, split })
+    if (!arm) continue
+    noteExposure(storeId, test.id, visitorId, arm)
+    return { rolloutId: test.id, arm, themeId: arm === 'treatment' ? test.themeId : null }
+  }
+  return null
+})
 
 /** The theme a Treatment visitor sees instead of the live one; null for everyone else. */
 export async function abThemeId(storeId: string): Promise<string | null> {

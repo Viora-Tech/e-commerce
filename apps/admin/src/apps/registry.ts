@@ -158,7 +158,7 @@ export type AppPageProps = { params: Record<string, string> }
  * under `/apps/<pluginId>/<path>` inside the app shell, only for stores that
  * installed the app.
  */
-export type AdminApp = {
+type AdminApp = {
   /** Keyed by the manifest page path, e.g. `''`, `'settings'`, `'invoices/[id]'`. */
   pages: Record<string, ComponentType<AppPageProps>>
   OrderCard?: ComponentType<{ orderId: string }>
@@ -173,8 +173,13 @@ export type AdminApp = {
    */
   fullPages?: readonly string[]
   /**
-   * Pages whose own header draws the app's actions (one row, one "…" menu with the app's
-   * Settings and Uninstall, read through `useAppShell`), so the shell floats none beside it.
+   * Full pages that also drop the app frame's top bar: editors with their own top bar that fill
+   * the window. Every other page, full or not, sits under the bar (owner, 1 Dec 2026).
+   */
+  frameless?: readonly string[]
+  /**
+   * Pages whose own header draws the app's actions (its status and primary buttons), so the
+   * app frame's top bar shows none of them; the bar keeps the app's "…" menu.
    */
   ownHeader?: readonly string[]
 }
@@ -204,6 +209,7 @@ export const ADMIN_APPS: Record<string, AdminApp> = {
       'runs/[id]': AutomationRunPage,
     },
     fullPages: ['workflows/[id]'],
+    frameless: ['workflows/[id]'],
     OrderCard: AutomationsOrderCard,
     CustomerCard: AutomationsCustomerCard,
   },
@@ -276,6 +282,7 @@ export const ADMIN_APPS: Record<string, AdminApp> = {
     },
     // Upcart's editor fills the window under its own top bar (cart switcher, Publish).
     fullPages: ['editor'],
+    frameless: ['editor'],
   },
   loyalty: {
     pages: {
@@ -513,8 +520,6 @@ export const ADMIN_APPS: Record<string, AdminApp> = {
     fullPages: ['connect'],
   },
 }
-
-export { appIcon } from './app-icons'
 
 /**
  * The manifest page matching a path under the app root, with its params:

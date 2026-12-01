@@ -124,5 +124,3 @@ export const reviewsWidgetsContent = {
   openTab: 'Open customer reviews',
   of: (product: string) => `on ${product}`,
 }
-
-export type ReviewsWidgetsCopy = typeof reviewsWidgetsContent

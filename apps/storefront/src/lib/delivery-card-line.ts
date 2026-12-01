@@ -3,7 +3,7 @@ import { deliveryOptionsContent as appCopy } from '@/data/delivery-options'
 
 type Mode = 'air' | 'express' | 'surface'
 
-export type CardLineInput = {
+type CardLineInput = {
   /** The card's title, so a mode it already names ("Blue Dart Air", "Surface") is not repeated. */
   title: string
   /** How the route travels; null when no route backs the card (zone rate). */
@@ -17,7 +17,7 @@ export type CardLineInput = {
 }
 
 /** The countdown shows only in the last hours before the cut-off, when it is useful urgency. */
-export const COUNTDOWN_WINDOW_MINUTES = 6 * 60
+const COUNTDOWN_WINDOW_MINUTES = 6 * 60
 
 const MODE_WORD: Record<Mode, RegExp> = {
   air: /\bair\b/i,

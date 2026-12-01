@@ -13,7 +13,7 @@ type ZeroPriceWarningProps = {
 }
 
 /** True for a variant shoppers can see at ₹0 (#934). A blank price is "no price yet", not ₹0. */
-export const showsFree = (v: Pick<VariantRow, 'price' | 'hiddenOnStore'>) =>
+const showsFree = (v: Pick<VariantRow, 'price' | 'hiddenOnStore'>) =>
   !v.hiddenOnStore && rupees.toPaise(v.price) === 0
 
 /**

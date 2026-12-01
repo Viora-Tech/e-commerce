@@ -35,7 +35,7 @@ import { inStore } from './store-context'
  * form. Payout details are encrypted before they are saved and never logged.
  */
 
-export type AffiliateActionResult = { ok: true } | { ok: false; error: string }
+type AffiliateActionResult = { ok: true } | { ok: false; error: string }
 
 const APPLY_RULE = { limit: 5, windowMs: 60 * 60_000 }
 const PAYOUT_RULE = { limit: 10, windowMs: 60 * 60_000 }
@@ -148,7 +148,7 @@ export async function requestCodeAction(
   return { ok: true }
 }
 
-export type JoinActionResult =
+type JoinActionResult =
   | { ok: true; code: string; couponCode: string | null }
   | { ok: false; error: 'busy' | 'closed' }
 

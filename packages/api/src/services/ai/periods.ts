@@ -21,7 +21,7 @@ const AI_PERIODS = [
   'this_year',
   'custom',
 ] as const
-export type AiPeriod = (typeof AI_PERIODS)[number]
+type AiPeriod = (typeof AI_PERIODS)[number]
 
 /** The tools' shared input: a named period, or N days, or a custom from–to (both days count). */
 export const periodInput = (defaultDays: number) => ({
@@ -36,14 +36,14 @@ export const periodInput = (defaultDays: number) => ({
   to: z.iso.date().optional().describe('Custom period: last day, YYYY-MM-DD (included).'),
 })
 
-export type PeriodInput = {
+type PeriodInput = {
   period: AiPeriod
   days: number
   from?: string | undefined
   to?: string | undefined
 }
 
-export type ResolvedPeriod = {
+type ResolvedPeriod = {
   from: Date
   to: Date
   /** The window just before, the same length. */

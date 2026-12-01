@@ -21,6 +21,14 @@ export default [
       invoiceNext: (sample) => `अगला: ${sample}`,
       einvoice: 'ई-इनवॉइस (IRN)',
       einvoiceValue: 'जल्द आ रहा है',
+      registrationsHeading: 'टैक्स रजिस्ट्रेशन',
+      gstNumbersHint: 'आपके GSTIN, हर उस राज्य के लिए एक जहाँ आप रजिस्टर्ड हैं',
+      registrationHint: 'इनवॉइस पर छपने वाला कानूनी नाम और GSTIN',
+      calculationHeading: 'टैक्स का हिसाब',
+      chargingHint: 'GST रेट, और क्या आपकी कीमतों में GST शामिल है',
+      invoicesHeading: 'इनवॉइस',
+      invoicesHint: 'आपके टैक्स इनवॉइस पर नंबर कैसे लगते हैं',
+      einvoiceHint: 'GST पोर्टल से इनवॉइस रेफ़रेंस नंबर',
     },
 
     notifications: {
@@ -36,6 +44,12 @@ export default [
       notConnected: 'कनेक्ट नहीं',
       advanced: 'एडवांस्ड',
       advancedValue: 'डेवलपर लॉग और ईमेल डिज़ाइन',
+      senderHeading: 'भेजने वाला ईमेल',
+      sendingHint: 'वे ईमेल और WhatsApp ऐप जिनसे आपके मैसेज जाते हैं',
+      messagesHeading: 'मैसेज',
+      customersHint: 'ऑर्डर, शिपिंग और अकाउंट की खबर ग्राहकों को भेजें',
+      youHint: 'नए ऑर्डर और स्टोर की खबर आपको और आपके स्टाफ़ को भेजें',
+      advancedHint: 'डेवलपर के लिए: मैसेज लॉग और ईमेल डिज़ाइन',
     },
 
     policies: {
@@ -44,6 +58,15 @@ export default [
       published: (n, total) => `${total} में से ${n} पब्लिश`,
       business: 'पॉलिसी पर बिज़नेस का नाम',
       grievance: 'ग्रीवेंस ऑफ़िसर',
+      returnsHeading: 'रिटर्न और कैंसिल के नियम',
+      returnsHeadingHint: 'रिटर्न रिक्वेस्ट की शर्तें और फ़ीस तय करें',
+      returnsRow: 'रिटर्न के नियम',
+      returnsHint: 'कौन, कब तक रिटर्न कर सकता है, और उसका खर्च',
+      writtenHeading: 'लिखी हुई पॉलिसी',
+      writtenHint: 'खरीदार इन्हें आपके ऑनलाइन स्टोर के फ़ुटर और चेकआउट पर देखते हैं',
+      detailsHeading: 'पॉलिसी की जानकारी',
+      businessHint: 'हर पॉलिसी पर छपने वाला कानूनी नाम',
+      grievanceHint: 'भारतीय कानून के मुताबिक आपकी पॉलिसी में दर्ज',
     },
 
     returns: {
@@ -58,6 +81,13 @@ export default [
       refund: 'रिफ़ंड का सुझाव',
       original: 'जैसे पेमेंट किया',
       storeCredit: 'स्टोर क्रेडिट',
+      rulesHeading: 'रिटर्न के नियम',
+      rulesHeadingHint: 'ऑर्डर के डिलीवर हो चुके सामान पर लागू',
+      requestsHint: 'क्या ग्राहक रिटर्न माँग सकते हैं, और कितने दिन तक',
+      reasonsHint: 'वे वजहें जिनमें से ग्राहक चुनते हैं',
+      rulesHint: 'एक्सचेंज दें, और रिक्वेस्ट अपने-आप मंज़ूर करें',
+      refundHeading: 'रिफ़ंड',
+      refundHint: 'रिटर्न मंज़ूर करने पर रिफ़ंड का सुझाव कैसे दिया जाए',
     },
 
     privacy: {
@@ -70,6 +100,14 @@ export default [
       grievance: 'ग्रीवेंस ऑफ़िसर',
       accounts: 'ग्राहक अकाउंट',
       accountsValue: 'अकाउंट डिलीट करना',
+      settingsHeading: 'प्राइवेसी सेटिंग',
+      policy: 'प्राइवेसी पॉलिसी',
+      policyHint: 'आपके ऑनलाइन स्टोर पर पब्लिश',
+      bannerHint: 'एनालिटिक्स और मार्केटिंग कुकी से पहले खरीदारों से पूछता है',
+      requestsHeading: 'डेटा रिक्वेस्ट',
+      requestsHint: 'ग्राहक जो अपना डेटा देखना, ठीक करना या डिलीट करना चाहते हैं',
+      grievanceHint: 'प्राइवेसी की शिकायत के लिए ग्राहक किससे संपर्क करें',
+      accountsHint: 'ग्राहक अपने अकाउंट पेज से अपना अकाउंट डिलीट कर सकते हैं',
     },
 
     staff: {
@@ -89,11 +127,23 @@ export default [
       privacyValue: 'आपका डेटा आपका ही रहता है',
       activity: 'AI की गतिविधि',
       activityValue: 'हर बदलाव, Undo के साथ',
+      usageHeading: 'इस्तेमाल',
+      usageHint: 'इस महीने इस्तेमाल हुए AI क्रेडिट, और ज़्यादा खरीदना',
+      featuresHeading: 'फ़ीचर और प्राइवेसी',
+      featuresHint: 'हर AI मदद चालू या बंद करें, और लिखने की क्वालिटी चुनें',
+      privacyHint: 'AI को क्या दिखाया जाता है, और वह क्या कभी नहीं रखता',
+      activityHeading: 'गतिविधि',
+      activityHint: 'AI का किया हर बदलाव, Undo के साथ',
     },
 
     costs: {
       ratesSet: (n, total) => `${total} में से ${n} भरे`,
       noGateways: 'अभी कोई गेटवे नहीं',
+      heading: 'मुनाफ़े में गिने जाने वाले खर्च',
+      methodsHint: 'हर पेमेंट तरीके का प्रति ऑर्डर खर्च',
+      gatewaysHint: 'हर पेमेंट गेटवे की प्रति ऑर्डर फ़ीस',
+      deliveryHint: 'कूरियर का बिल आने से पहले एक पार्सल का खर्च',
+      codHint: 'कैश लेने के लिए कूरियर कितना लेता है',
     },
 
     mcp: {
@@ -108,6 +158,13 @@ export default [
       tokensValue: (n) => (n === 0 ? 'कोई नहीं' : `${n} चालू`),
       activity: 'गतिविधि',
       activityValue: 'ऐप की हर रिक्वेस्ट',
+      setupHeading: 'कनेक्ट करें',
+      connectHint: 'सर्वर का पता और हर AI ऐप के स्टेप',
+      appsHint: 'वे AI ऐप जो आपके स्टोर में साइन इन हुए',
+      accessHeading: 'एक्सेस',
+      permissionsHint: 'कनेक्ट हुए ऐप क्या पढ़ और बदल सकते हैं',
+      tokensHint: 'उन स्क्रिप्ट और ऐप के लिए की जो साइन इन नहीं कर सकते',
+      activityHeading: 'गतिविधि',
     },
 
     billing: {
@@ -137,11 +194,27 @@ export default [
       pincode: 'PIN कोड जाँचें',
       pincodeValue: 'डिलीवरी की तारीख़ और कूरियर',
       demo: 'डेमो कूरियर',
+      shippingHeading: 'शिपिंग',
+      ratesHint: 'आप कहाँ भेजते हैं और उसका खर्च',
+      packagesHint: 'डिब्बों का साइज़, ताकि कूरियर रेट सही आए',
+      dispatchHint: 'ऑर्डर कहाँ से जाते हैं, और रोज़ का कट-ऑफ़ समय',
+      splitHint: 'कब एक ऑर्डर एक से ज़्यादा पार्सल में जा सकता है',
+      courierHint: 'हर ऑर्डर किस कूरियर से बुक होता है',
+      datesHeading: 'डिलीवरी की तारीख़',
+      pincodeHint: 'किसी भी PIN कोड के लिए डिलीवरी की तारीख़ और कूरियर देखें',
+      documentsHeading: 'डॉक्यूमेंट',
+      documents: 'प्रिंट होने वाले डॉक्यूमेंट',
+      documentsHint: 'पिक लिस्ट, पैकिंग स्लिप और इनवॉइस',
+      devHeading: 'डेवलपमेंट',
+      demoHint: 'टेस्टिंग के लिए नकली कूरियर, असली ऑर्डर में कभी नहीं',
     },
 
     approvals: {
       waitingValue: (n) => (n === 0 ? 'कुछ बाकी नहीं' : `${n} बाकी`),
       mineValue: (n) => (n === 0 ? '30 दिन में कोई नहीं' : `30 दिन में ${n}`),
+      heading: 'वे बदलाव जिन्हें दूसरे व्यक्ति की मंज़ूरी चाहिए',
+      waitingHint: 'दूसरे मेंबर के माँगे बदलाव, आपकी मंज़ूरी के इंतज़ार में',
+      mineHint: 'पिछले 30 दिन में आपके माँगे बदलाव',
     },
   }),
 ]

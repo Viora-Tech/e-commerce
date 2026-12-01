@@ -11,7 +11,7 @@ import type {
   ShopperPaymentState,
 } from '@commerce/core'
 
-export const CHAT_TRACK_STEPS = [
+const CHAT_TRACK_STEPS = [
   'confirmed',
   'packed',
   'shipped',
@@ -22,7 +22,7 @@ export const CHAT_TRACK_STEPS = [
 export type ChatTrackStepKey = (typeof CHAT_TRACK_STEPS)[number]
 
 /** `current` is the latest step reached: done like the ones before it, and drawn bold. */
-export type ChatTrackStepState = 'done' | 'current' | 'todo'
+type ChatTrackStepState = 'done' | 'current' | 'todo'
 
 export type ChatTrackStep = { key: ChatTrackStepKey; state: ChatTrackStepState }
 

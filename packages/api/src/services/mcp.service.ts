@@ -18,7 +18,7 @@ export async function storeNameAndSlug(
   return row ?? null
 }
 
-export type McpCustomer = {
+type McpCustomer = {
   name: string | null
   email: string | null
   phone: string | null

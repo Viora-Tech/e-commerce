@@ -22,7 +22,7 @@ export class CashfreeApiError extends Error {
   }
 }
 
-export type CashfreeKeys = { appId: string; secretKey: string; mode: 'test' | 'live' }
+type CashfreeKeys = { appId: string; secretKey: string; mode: 'test' | 'live' }
 
 export async function cashfreeRequest<T>(
   fetchImpl: typeof fetch,

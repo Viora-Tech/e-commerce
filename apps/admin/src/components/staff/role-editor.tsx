@@ -154,7 +154,7 @@ export default function RoleEditor({ initial }: RoleEditorProps) {
       <PageHeader
         title={title}
         subtitle={subtitle}
-        back={{ label: copy.roleForm.back, href: routes.settings.staffRoles() }}
+        back={{ label: copy.roleForm.backRoles, href: routes.settings.staffRoles() }}
       />
       <SettingsCard bodyClassName="gap-5">
         <Field>

@@ -15,7 +15,7 @@ export type PredictiveResults = {
   collections: PredictiveCollection[]
 }
 
-export type PredictiveCollection = {
+type PredictiveCollection = {
   id: string
   handle: string
   title: string

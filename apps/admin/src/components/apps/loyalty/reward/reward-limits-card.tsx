@@ -9,7 +9,13 @@ import {
   InputGroupInput,
   InputGroupText,
 } from '@commerce/ui/shadcn/input-group'
-import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@commerce/ui/shadcn/select'
 import DataCard from '@/components/layout/data-card'
 import { loyaltyRewardContent } from '@/data/loyalty-reward'
 import { useCopy } from '@/hooks/use-copy'
@@ -94,16 +100,20 @@ export default function RewardLimitsCard({ form, used, onChange }: RewardLimitsC
           <div className="grid gap-5 sm:grid-cols-2">
             <Field>
               <FieldLabel htmlFor="reward-code-expires">{copy.codeExpires}</FieldLabel>
-              <NativeSelect
-                id="reward-code-expires"
+              <Select
                 value={expires ? 'days' : 'never'}
-                onChange={(e) =>
-                  onChange({ codeDays: e.target.value === 'days' ? DAYS_START : '' })
+                onValueChange={(v) =>
+                  v !== null && onChange({ codeDays: v === 'days' ? DAYS_START : '' })
                 }
               >
-                <NativeSelectOption value="never">{copy.never}</NativeSelectOption>
-                <NativeSelectOption value="days">{copy.afterDays}</NativeSelectOption>
-              </NativeSelect>
+                <SelectTrigger id="reward-code-expires">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="never">{copy.never}</SelectItem>
+                  <SelectItem value="days">{copy.afterDays}</SelectItem>
+                </SelectContent>
+              </Select>
             </Field>
             {expires ? (
               <Field>

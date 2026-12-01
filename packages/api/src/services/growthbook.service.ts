@@ -36,7 +36,7 @@ export type GrowthbookEnv = {
 }
 
 /** What the app page's experiment list draws: a state, never a thrown error. */
-export type GrowthbookExperimentsView =
+type GrowthbookExperimentsView =
   | { state: 'not-connected' }
   /** Shoppers are assigned, but no secret key is saved to list experiments with. */
   | { state: 'no-key' }

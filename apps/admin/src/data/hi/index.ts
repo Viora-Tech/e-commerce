@@ -10,17 +10,20 @@ import affiliatePortalDomain from './affiliate-portal-domain'
 import affiliates from './affiliates'
 import affiliatesLayout from './affiliates-layout'
 import agentReadiness from './agent-readiness'
+import agenticHome from './agentic-home'
 import ai from './ai'
 import analytics from './analytics'
 import appInstall from './app-install'
 import approvals from './approvals'
 import apps from './apps'
+import appsPages from './apps-pages'
 import assistant from './assistant'
 import automationRecords from './automation-records'
 import automations from './automations'
 import backInStock from './back-in-stock'
 import backgroundWork from './background-work'
 import billing from './billing'
+import billingPage from './billing-page'
 import bluedart from './bluedart'
 import brokenLinks from './broken-links'
 import bugReport from './bug-report'
@@ -77,6 +80,7 @@ import dhlExpress from './dhl-express'
 import discounts from './discounts'
 import documentTemplates from './document-templates'
 import domains from './domains'
+import draftAbroad from './draft-abroad'
 import draftStoreCredit from './draft-store-credit'
 import drafts from './drafts'
 import dtdc from './dtdc'
@@ -107,7 +111,9 @@ import homeSections from './home-sections'
 import honoProduct from './hono-product'
 import imageEditor from './image-editor'
 import inbox from './inbox'
+import inboxAgent from './inbox-agent'
 import inboxConversations from './inbox-conversations'
+import inboxHome from './inbox-home'
 import inboxKnowledge from './inbox-knowledge'
 import indiaPost from './india-post'
 import installedApps from './installed-apps'
@@ -200,6 +206,7 @@ import shopifyImportRun from './shopify-import-run'
 import shopifyImportSettings from './shopify-import-settings'
 import snapmint from './snapmint'
 import social from './social'
+import socialChannel from './social-channel'
 import socialCompose from './social-compose'
 import socialSetup from './social-setup'
 import staff from './staff'
@@ -241,6 +248,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...affiliatePortalDomain,
   ...appInstall,
   ...apps,
+  ...appsPages,
   ...abandonedDetail,
   ...customerGiftCards,
   ...customerPage,
@@ -255,10 +263,12 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...automations,
   ...backInStock,
   ...social,
+  ...socialChannel,
   ...socialCompose,
   ...socialSetup,
   ...backgroundWork,
   ...billing,
+  ...billingPage,
   ...bluedart,
   ...brokenLinks,
   ...mcp,
@@ -318,6 +328,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...giftCards,
   ...giftCardDetail,
   ...drafts,
+  ...draftAbroad,
   ...draftStoreCredit,
   ...checkoutDraftEdit,
   ...domains,
@@ -398,7 +409,9 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...profitCosts,
   ...profitReport,
   ...inbox,
+  ...inboxAgent,
   ...inboxConversations,
+  ...inboxHome,
   ...inboxKnowledge,
   ...monthlyExpenses,
   ...purchasing,
@@ -424,6 +437,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...storeData,
   ...storeHealth,
   ...agentReadiness,
+  ...agenticHome,
   ...seoHealth,
   ...storageWarning,
   ...table,

@@ -15,7 +15,7 @@ import { eq } from 'drizzle-orm'
  * `config` is null (nothing shown) until the app is on, its gateway is set up
  * and EMI is on at checkout.
  */
-export type StoreEmiOffers = { installed: boolean; config: EmiOffersConfig | null }
+type StoreEmiOffers = { installed: boolean; config: EmiOffersConfig | null }
 
 export async function storeEmiOffers(tx: StoreTx, storeId: string): Promise<StoreEmiOffers> {
   const [s] = await tx

@@ -22,6 +22,10 @@ type KnowledgeFactProps = {
   busy: boolean
   onSave: (value: KnowledgeValueInput) => Promise<boolean>
   onPublish: (published: boolean) => void
+  /** Opens straight in the editor (a fact added from the group's + label chips). */
+  startOpen?: boolean
+  /** Cancel on a fact that was only being added. */
+  onCancel?: () => void
 }
 
 type Draft = { text: string; tags: string; faq: { q: string; a: string }[] }
@@ -41,10 +45,12 @@ export default function KnowledgeFact({
   busy,
   onSave,
   onPublish,
+  startOpen = false,
+  onCancel,
 }: KnowledgeFactProps) {
   // Hooks
   const copy = useCopy(agentKnowledgeContent)
-  const [draft, setDraft] = useState<Draft | null>(null)
+  const [draft, setDraft] = useState<Draft | null>(startOpen ? draftOf(fact) : null)
 
   // Event handlers
   const handleSave = async () => {
@@ -61,6 +67,10 @@ export default function KnowledgeFact({
           ? { faq: draft.faq.filter((f) => f.q.trim() && f.a.trim()) }
           : { text: draft.text }
     if (await onSave(value)) setDraft(null)
+  }
+  const handleCancel = () => {
+    setDraft(null)
+    onCancel?.()
   }
   const handleFaq = (index: number, part: 'q' | 'a', value: string) =>
     setDraft((d) =>
@@ -86,12 +96,17 @@ export default function KnowledgeFact({
         {fact ? (
           <span
             className={cn(
-              'shrink-0 rounded-full border px-2.5 py-0.5 text-caption',
-              published
-                ? 'border-transparent bg-success-soft text-success'
-                : 'border-dashed border-border text-muted-foreground',
+              'inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-0.5 text-caption font-medium',
+              published ? 'bg-success-soft text-success' : 'bg-muted text-muted-foreground',
             )}
           >
+            <span
+              aria-hidden="true"
+              className={cn(
+                'size-1.5 rounded-full',
+                published ? 'bg-success' : 'bg-muted-foreground',
+              )}
+            />
             {published ? copy.published : copy.unpublished}
           </span>
         ) : null}
@@ -168,7 +183,7 @@ export default function KnowledgeFact({
             <Button size="sm" disabled={busy} onClick={handleSave}>
               {copy.save}
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => setDraft(null)}>
+            <Button size="sm" variant="ghost" onClick={handleCancel}>
               {copy.cancel}
             </Button>
           </div>

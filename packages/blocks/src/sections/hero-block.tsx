@@ -15,7 +15,7 @@ import { heroFields } from './hero-fields'
 import type { SingleProductLoader } from './library'
 
 /** One slide as stored. Slides saved before the Zero Drift refresh hold only the first six keys. */
-export type HeroSlideProps = {
+type HeroSlideProps = {
   heading: string
   subheading?: string | undefined
   image: Image

@@ -2,10 +2,16 @@
 
 import { FieldLabel } from '@commerce/ui/shadcn/field'
 import { Input } from '@commerce/ui/shadcn/input'
-import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@commerce/ui/shadcn/select'
 import { Switch } from '@commerce/ui/shadcn/switch'
 import type { ReactNode } from 'react'
-import DataCard from '@/components/layout/data-card'
+import MarketsSection from '@/components/markets/markets-section'
 import PickedField from '@/components/pickers/picked-field'
 import { catalogsContent } from '@/data/catalogs'
 import { useCopy } from '@/hooks/use-copy'
@@ -64,7 +70,7 @@ export default function CatalogPricesCard({
     currency && !rupeeLocked ? copy.marketCurrency(currency) : copy.storeCurrency(STORE_CURRENCY)
 
   return (
-    <DataCard title={copy.pricing} subtitle={rupeeLocked ? undefined : copy.pricesHelp}>
+    <MarketsSection title={copy.pricing} className="p-3">
       <div className="divide-y divide-border rounded-lg border border-border">
         <PriceRow label={copy.setPricesIn}>
           <p className="pt-1.5 text-body text-ink-strong">{pricesIn}</p>
@@ -89,18 +95,21 @@ export default function CatalogPricesCard({
                     %
                   </span>
                 </div>
-                <NativeSelect
-                  aria-label={copy.adjustLabel}
-                  className="w-36"
+                <Select
                   value={form.direction}
                   disabled={disabled}
-                  onChange={(e) =>
-                    onChange({ direction: e.target.value === 'down' ? 'down' : 'up' })
+                  onValueChange={(v) =>
+                    v !== null && onChange({ direction: v === 'down' ? 'down' : 'up' })
                   }
                 >
-                  <NativeSelectOption value="up">{copy.direction.up}</NativeSelectOption>
-                  <NativeSelectOption value="down">{copy.direction.down}</NativeSelectOption>
-                </NativeSelect>
+                  <SelectTrigger aria-label={copy.adjustLabel} className="w-36">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="up">{copy.direction.up}</SelectItem>
+                    <SelectItem value="down">{copy.direction.down}</SelectItem>
+                  </SelectContent>
+                </Select>
                 {/* Shopify's switch beside the adjustment: compare-at prices move with it. */}
                 <label
                   htmlFor="catalog-compare-at"
@@ -115,9 +124,6 @@ export default function CatalogPricesCard({
                   {copy.includeCompareAt}
                 </label>
               </div>
-              <p className="text-caption text-muted-foreground">
-                {form.includeCompareAt ? copy.includeCompareAtOn : copy.includeCompareAtOff}
-              </p>
             </PriceRow>
             <PriceRow label={copy.overrides}>
               {currency ? (
@@ -157,7 +163,7 @@ export default function CatalogPricesCard({
           </>
         )}
       </div>
-    </DataCard>
+    </MarketsSection>
   )
 }
 

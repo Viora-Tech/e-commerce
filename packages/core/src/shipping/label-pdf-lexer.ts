@@ -6,7 +6,7 @@
  */
 
 export type Operand = number | { name: string } | { str: Uint8Array } | Operand[] | null
-export type Token =
+type Token =
   | { t: 'operand'; v: Operand }
   | { t: 'op'; v: string }
   | { t: 'open' }
@@ -15,10 +15,9 @@ export type Token =
   | { t: 'dictClose' }
   | { t: 'end' }
 
-export const isSpace = (c: number) =>
-  c === 0 || c === 9 || c === 10 || c === 12 || c === 13 || c === 32
+const isSpace = (c: number) => c === 0 || c === 9 || c === 10 || c === 12 || c === 13 || c === 32
 /** ( ) < > [ ] { } / % */
-export const isDelim = (c: number) =>
+const isDelim = (c: number) =>
   c === 40 ||
   c === 41 ||
   c === 60 ||
@@ -29,7 +28,7 @@ export const isDelim = (c: number) =>
   c === 125 ||
   c === 47 ||
   c === 37
-export const hexVal = (c: number) =>
+const hexVal = (c: number) =>
   c >= 48 && c <= 57 ? c - 48 : c >= 65 && c <= 70 ? c - 55 : c >= 97 && c <= 102 ? c - 87 : -1
 
 export class Lexer {

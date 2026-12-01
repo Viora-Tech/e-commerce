@@ -42,7 +42,7 @@ import { ALREADY_REQUESTED, proposeAction } from './service'
 import { freshTaint, type Taint } from './taint'
 import type { ActionView } from './views'
 
-export type AssistantInput = {
+type AssistantInput = {
   message: string
   history: AiMessage[]
   page: AssistantPageContext

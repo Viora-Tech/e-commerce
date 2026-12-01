@@ -2,7 +2,6 @@ import type {
   CampaignProblem,
   EmailBlockType,
   MarketingCampaignStatus,
-  MergeTag,
 } from '@commerce/core/marketing'
 
 /** Copy for Marketing > Campaigns: the list, the email and WhatsApp editors and the report. */
@@ -41,6 +40,18 @@ export const campaignsContent = {
   empty: {
     heading: 'Send your first campaign',
     body: 'Reach a group of customers on WhatsApp or email with an offer, a restock or news. We show who opened it and what they bought.',
+  },
+  /** Shopify's empty Campaigns page: the main card and the marketing apps band under it. */
+  intro: {
+    heading: 'Centralize your campaigns',
+    body: 'Send email and WhatsApp campaigns to groups of customers, tag your links and ads with a campaign name, and see the visits, orders and sales each campaign brings.',
+    learnMore: 'Learn more',
+    picture: 'A folder of campaign results',
+    apps: {
+      heading: 'Generate traffic with marketing apps',
+      body: 'Grow your audience on social platforms, capture new leads with newsletter sign-ups, increase conversion with chat, and more.',
+      action: 'Browse marketing apps',
+    },
   },
   columns: {
     name: 'Campaign',
@@ -237,20 +248,6 @@ export const campaignEditorContent = {
     previewTitle: 'Preview',
   },
 } as const
-
-export const MERGE_TAG_LABELS: Record<MergeTag, string> = {
-  first_name: 'First name',
-  name: 'Full name',
-  store_name: 'Store name',
-  shop_url: 'Store link',
-  discount_code: 'Discount code',
-  checkout_url: 'Checkout link',
-  cart_total: 'Cart total',
-  order_number: 'Order number',
-  product_title: 'Viewed product',
-  product_url: 'Viewed product link',
-  product_price: 'Viewed product price',
-}
 
 export const campaignReportContent = {
   breadcrumb: 'Campaigns',

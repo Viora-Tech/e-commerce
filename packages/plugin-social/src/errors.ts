@@ -2,7 +2,7 @@
 import type { SocialMessageCode } from './copy'
 import { MetaGraphError } from './meta-error'
 
-export type MetaErrorKind =
+type MetaErrorKind =
   /** Try again later: Meta was down or busy, or the picture is not ready yet. */
   | 'retry'
   /** Meta asked us to slow down: move this account's posts back, do not spend a retry. */
@@ -12,7 +12,7 @@ export type MetaErrorKind =
   /** This post will never go out as it is. */
   | 'final'
 
-export type MetaErrorClass = { kind: MetaErrorKind; code: SocialMessageCode }
+type MetaErrorClass = { kind: MetaErrorKind; code: SocialMessageCode }
 
 /** Graph throttling codes: app, user, Page and per-call limits. */
 const RATE_LIMIT_CODES = new Set([4, 17, 32, 613])

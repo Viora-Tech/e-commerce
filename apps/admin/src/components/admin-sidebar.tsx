@@ -34,7 +34,9 @@ import {
 import { useCopy, useLocale } from '@/hooks/use-copy'
 import { usePermissions } from '@/hooks/use-permissions'
 import { useRecentApps } from '@/hooks/use-recent-apps'
+import { isSettingsPath, useSettingsExit } from '@/hooks/use-settings-exit'
 import { useSidebarPins } from '@/hooks/use-sidebar-pins'
+import SidebarPinPublisher from './sidebar-pin-publisher'
 import { errorText } from '@/lib/api-errors'
 import { authClient } from '@/lib/auth-client'
 import { withSalesChannels } from '@/lib/nav-channels'
@@ -53,6 +55,8 @@ import SidebarUsageCard, { type SidebarUsage } from './layout/sidebar-usage-card
 import UserMenu from './layout/user-menu'
 import NavGroupBlock from './nav-group-block'
 import NavGroupHeading from './nav-group-heading'
+import SettingsRailHeader from './settings/settings-rail-header'
+import SettingsSidebarNav from './settings/settings-sidebar-nav'
 
 type StoreOption = { id: string; name: string; slug: string }
 
@@ -160,6 +164,7 @@ export default function AdminSidebar({
   )
   const [switchingId, setSwitchingId] = useState<string | null>(null)
   const { pins, toggle } = useSidebarPins(savedPins, copy.pinFailed)
+  const settingsExit = useSettingsExit(pathname)
 
   // Event handlers
   const handleTogglePin = (item: NavItem) => toggle(pinKey(item), defaultPins)
@@ -202,158 +207,181 @@ export default function AdminSidebar({
   )
   // Installed apps need settings.read; without it and with no app rows the Apps group hides.
   const showApps = apps.length > 0 || permissionsLoading || hasPermission(permissions.SETTINGS_READ)
+  /* Shopify's settings mode (owner, 1 Dec 2026): anywhere under /settings the sidebar becomes the
+     settings menu, with "‹ Settings" back to where you were; leaving Settings brings it back. */
+  const inSettings = isSettingsPath(pathname)
 
   return (
     <Sidebar collapsible="icon" className="group-data-[side=left]:border-r-0">
+      {/* Menus outside the sidebar (an app's "…", the Apps list) pin and unpin the same rows. */}
+      <SidebarPinPublisher
+        pinned={pins ?? defaultPins}
+        onToggle={(key) => toggle(key, defaultPins)}
+      />
       <SidebarHeader
         className={`gap-0.5 px-2.5 pt-3 pb-0 transition-[padding] group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:px-2 ${SIDEBAR_DURATION}`}
       >
-        <DropdownMenu>
-          <DropdownMenuTrigger aria-label={copy.switchStore} className={ROW_TRIGGER}>
-            {/* The store's key tile: its logo when the theme has one, else the store glyph. */}
-            <span
-              aria-hidden="true"
-              className={cn(
-                'flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-sm',
-                logoUrl ? 'border border-hairline bg-card' : 'key-primary',
-              )}
-            >
-              {logoUrl ? (
-                <Image
-                  src={logoUrl}
-                  alt=""
-                  width={36}
-                  height={36}
-                  className="size-full object-contain"
+        {inSettings ? (
+          <SettingsRailHeader exitHref={settingsExit} />
+        ) : (
+          <>
+            <DropdownMenu>
+              <DropdownMenuTrigger aria-label={copy.switchStore} className={ROW_TRIGGER}>
+                {/* The store's key tile: its logo when the theme has one, else the store glyph. */}
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-sm',
+                    logoUrl ? 'border border-hairline bg-card' : 'key-primary',
+                  )}
+                >
+                  {logoUrl ? (
+                    <Image
+                      src={logoUrl}
+                      alt=""
+                      width={36}
+                      height={36}
+                      className="size-full object-contain"
+                    />
+                  ) : (
+                    <Store className="size-4" />
+                  )}
+                </span>
+                <span className={cn('flex min-w-0 flex-1 flex-col', SIDEBAR_LABEL)}>
+                  <span className="truncate text-body font-semibold text-sidebar-foreground">
+                    {storeName}
+                  </span>
+                  {role ? (
+                    <span className="truncate text-period text-muted-foreground">{role}</span>
+                  ) : null}
+                </span>
+                <ChevronsUpDown
+                  className={cn('size-4 shrink-0 text-muted-foreground', SIDEBAR_CONTROL)}
                 />
-              ) : (
-                <Store className="size-4" />
-              )}
-            </span>
-            <span className={cn('flex min-w-0 flex-1 flex-col', SIDEBAR_LABEL)}>
-              <span className="truncate text-body font-semibold text-sidebar-foreground">
-                {storeName}
-              </span>
-              {role ? (
-                <span className="truncate text-period text-muted-foreground">{role}</span>
-              ) : null}
-            </span>
-            <ChevronsUpDown
-              className={cn('size-4 shrink-0 text-muted-foreground', SIDEBAR_CONTROL)}
-            />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className={SIDEBAR_MENU}>
-            <DropdownMenuGroup>
-              <DropdownMenuLabel className="text-period font-medium text-muted-foreground">
-                {copy.stores}
-              </DropdownMenuLabel>
-            </DropdownMenuGroup>
-            {stores.map((s) => (
-              <DropdownMenuItem
-                key={s.id}
-                aria-current={s.id === activeStoreId ? 'true' : undefined}
-                disabled={switchingId !== null || s.id === activeStoreId}
-                onClick={() => handleSwitchStore(s.id)}
-                // The open store is marked, not dimmed: dimmed, the other store looked picked.
-                className={cn(
-                  s.id === activeStoreId &&
-                    'bg-accent font-medium text-accent-foreground data-disabled:opacity-100',
-                )}
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className={SIDEBAR_MENU}>
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel className="text-period font-medium text-muted-foreground">
+                    {copy.stores}
+                  </DropdownMenuLabel>
+                </DropdownMenuGroup>
+                {stores.map((s) => (
+                  <DropdownMenuItem
+                    key={s.id}
+                    aria-current={s.id === activeStoreId ? 'true' : undefined}
+                    disabled={switchingId !== null || s.id === activeStoreId}
+                    onClick={() => handleSwitchStore(s.id)}
+                    // The open store is marked, not dimmed: dimmed, the other store looked picked.
+                    className={cn(
+                      s.id === activeStoreId &&
+                        'bg-accent font-medium text-accent-foreground data-disabled:opacity-100',
+                    )}
+                  >
+                    {/* Figma "State · Switching store": the picked store spins until Home reloads. */}
+                    {switchingId === s.id ? <Spinner /> : <Store className="size-4" />}
+                    <span className="min-w-0 flex-1 truncate">{s.name}</span>
+                    {s.id === activeStoreId ? (
+                      <CheckIcon aria-hidden className="size-4 shrink-0" />
+                    ) : null}
+                  </DropdownMenuItem>
+                ))}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem render={<Link href={routes.selectStore()} />}>
+                  {copy.allStores}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            {/* Figma "State · Domain pill hover": a link to the live store, named in a tooltip. */}
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <a
+                    href={storefrontUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={copy.openStoreAddress(domain)}
+                    className={cn(
+                      'key-neutral flex h-8 items-center gap-2 rounded-sm pr-2 pl-2.5 text-caption leading-5 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      SIDEBAR_BLOCK,
+                    )}
+                  />
+                }
               >
-                {/* Figma "State · Switching store": the picked store spins until Home reloads. */}
-                {switchingId === s.id ? <Spinner /> : <Store className="size-4" />}
-                <span className="min-w-0 flex-1 truncate">{s.name}</span>
-                {s.id === activeStoreId ? (
-                  <CheckIcon aria-hidden className="size-4 shrink-0" />
-                ) : null}
-              </DropdownMenuItem>
-            ))}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem render={<Link href={routes.selectStore()} />}>
-              {copy.allStores}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-        {/* Figma "State · Domain pill hover": a link to the live store, named in a tooltip. */}
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <a
-                href={storefrontUrl}
-                target="_blank"
-                rel="noreferrer"
-                aria-label={copy.openStoreAddress(domain)}
-                className={cn(
-                  'key-neutral flex h-8 items-center gap-2 rounded-sm pr-2 pl-2.5 text-caption leading-5 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                  SIDEBAR_BLOCK,
-                )}
-              />
-            }
-          >
-            <Globe className="size-3.5 shrink-0 text-muted-foreground" />
-            <span className="min-w-0 flex-1 truncate">{domain}</span>
-            <ExternalLink className="size-3.5 shrink-0 text-muted-foreground" />
-          </TooltipTrigger>
-          <TooltipContent side="right" sideOffset={8}>
-            {copy.openStoreAddress(domain)}
-          </TooltipContent>
-        </Tooltip>
+                <Globe className="size-3.5 shrink-0 text-muted-foreground" />
+                <span className="min-w-0 flex-1 truncate">{domain}</span>
+                <ExternalLink className="size-3.5 shrink-0 text-muted-foreground" />
+              </TooltipTrigger>
+              <TooltipContent side="right" sideOffset={8}>
+                {copy.openStoreAddress(domain)}
+              </TooltipContent>
+            </Tooltip>
+          </>
+        )}
       </SidebarHeader>
 
       <SidebarContent className="no-scrollbar gap-0.5 pt-0.5">
-        {groups.map((group) => {
-          const label = group.label ? navGroupName(group.label, locale) : undefined
-          if (group.label === SALES_CHANNELS_GROUP && label) {
-            return (
-              <NavGroupBlock
-                key={group.label}
-                label={label}
-                heading={
-                  <NavGroupHeading
+        {inSettings ? <SettingsSidebarNav /> : null}
+        {inSettings
+          ? null
+          : groups.map((group) => {
+              const label = group.label ? navGroupName(group.label, locale) : undefined
+              if (group.label === SALES_CHANNELS_GROUP && label) {
+                return (
+                  <NavGroupBlock
+                    key={group.label}
                     label={label}
-                    menu={{ title: copy.allChannels, items: channelMenu }}
+                    heading={
+                      <NavGroupHeading
+                        label={label}
+                        menu={{ title: copy.allChannels, items: channelMenu }}
+                        pathname={pathname}
+                      />
+                    }
+                    items={channelRows}
                     pathname={pathname}
+                    counts={navCounts}
+                    onTogglePin={handleTogglePin}
                   />
-                }
-                items={channelRows}
-                pathname={pathname}
-                counts={navCounts}
-                onTogglePin={handleTogglePin}
-              />
-            )
-          }
-          if (group.label === APPS_GROUP && label) {
-            if (!showApps) return null
-            return (
-              <NavGroupBlock
-                key={group.label}
-                label={label}
-                heading={
-                  <NavGroupHeading label={label} href={routes.apps.list()} pathname={pathname} />
-                }
-                items={appRowsShown}
-                pathname={pathname}
-                counts={navCounts}
-                onTogglePin={handleTogglePin}
-              />
-            )
-          }
-          return (
-            <NavGroupBlock
-              key={group.label}
-              label={label}
-              items={localizeNavItems(group.items, locale)}
-              pathname={pathname}
-              counts={navCounts}
-            />
-          )
-        })}
-        <NavGroupBlock
-          label={navGroupName(SETTINGS_GROUP, locale)}
-          items={localizeNavItems([SETTINGS_NAV], locale)}
-          pathname={pathname}
-          counts={navCounts}
-        />
+                )
+              }
+              if (group.label === APPS_GROUP && label) {
+                if (!showApps) return null
+                return (
+                  <NavGroupBlock
+                    key={group.label}
+                    label={label}
+                    heading={
+                      <NavGroupHeading
+                        label={label}
+                        href={routes.apps.list()}
+                        pathname={pathname}
+                      />
+                    }
+                    items={appRowsShown}
+                    pathname={pathname}
+                    counts={navCounts}
+                    onTogglePin={handleTogglePin}
+                  />
+                )
+              }
+              return (
+                <NavGroupBlock
+                  key={group.label}
+                  label={label}
+                  items={localizeNavItems(group.items, locale)}
+                  pathname={pathname}
+                  counts={navCounts}
+                />
+              )
+            })}
+        {inSettings ? null : (
+          <NavGroupBlock
+            label={navGroupName(SETTINGS_GROUP, locale)}
+            items={localizeNavItems([SETTINGS_NAV], locale)}
+            pathname={pathname}
+            counts={navCounts}
+          />
+        )}
       </SidebarContent>
 
       <SidebarFooter

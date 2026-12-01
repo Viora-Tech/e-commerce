@@ -2,7 +2,7 @@
 
 import type { SourceRow } from '@commerce/api'
 import { Card } from '@commerce/ui/shadcn/card'
-import EmptyState from '@/components/layout/empty-state'
+import type { ReactNode } from 'react'
 import { SOURCE_LABELS } from '@/data/growth'
 import { growthHomeContent } from '@/data/growth-home'
 import { useCopy, useFormat } from '@/hooks/use-copy'
@@ -10,12 +10,20 @@ import { formatRate } from '@/lib/analytics-range'
 import MetricLabel from '../metric-label'
 import SourceIcon from '../source-icon'
 
-type TopSourceCardsProps = { sources: SourceRow[] }
+type TopSourceCardsProps = {
+  sources: SourceRow[]
+  /** The card before the sources (Shopify's "Sessions by traffic type"). */
+  leading: ReactNode
+}
 
-const SHOWN = 4
+/** With the leading card they fill a two-by-two grid. */
+const SHOWN = 3
 
-/** Shopify's row of top-source cards: icon and name, sessions, order value, orders and conversion. */
-export default function TopSourceCards({ sources }: TopSourceCardsProps) {
+/**
+ * Shopify's grid under the chart: the leading card, then the top sources, each with its icon and
+ * name, sessions, order value, orders and conversion rate.
+ */
+export default function TopSourceCards({ sources, leading }: TopSourceCardsProps) {
   // Hooks
   const copy = useCopy(growthHomeContent.sources)
   const fmt = useFormat()
@@ -26,12 +34,9 @@ export default function TopSourceCards({ sources }: TopSourceCardsProps) {
     .sort((a, b) => b.sessions - a.sessions || b.salesPaise - a.salesPaise)
     .slice(0, SHOWN)
 
-  if (top.length === 0) {
-    return <EmptyState variant="inline" body={copy.empty} />
-  }
-
   return (
-    <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <ul className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <li className="min-w-0">{leading}</li>
       {top.map((s) => (
         <li key={s.source} className="min-w-0">
           <Card inset={5} gap="none" className="h-full justify-between gap-8">

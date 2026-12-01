@@ -29,7 +29,7 @@ type GraphErrorBody = {
   }
 }
 
-export type GraphResult<T> = { data: T; usage: number }
+type GraphResult<T> = { data: T; usage: number }
 
 export type GraphClient = {
   get<T>(path: string, token: string, params?: Record<string, string>): Promise<GraphResult<T>>

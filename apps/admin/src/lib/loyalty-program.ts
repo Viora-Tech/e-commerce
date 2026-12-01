@@ -3,7 +3,7 @@ import type { EarnRuleRow, TierRow } from '@commerce/core'
 import type { LoyaltySettings, TierInput } from '@commerce/core/loyalty'
 
 /** Colours a new tier's member card starts with (the card's own preview, not admin chrome). */
-export const TIER_COLOR_PRESETS = [
+const TIER_COLOR_PRESETS = [
   { background: '#4b5563', text: '#ffffff' },
   { background: '#b45309', text: '#ffffff' },
   { background: '#6b7280', text: '#ffffff' },
@@ -11,7 +11,7 @@ export const TIER_COLOR_PRESETS = [
   { background: '#1f2937', text: '#f9fafb' },
 ] as const
 
-export type TierColors = { background: string; text: string }
+type TierColors = { background: string; text: string }
 
 /** The preset for the n-th tier, going round the list. */
 const presetAt = (n: number): TierColors => {
@@ -61,7 +61,7 @@ export function spendDraftOf(rules: readonly EarnRuleRow[], settings: LoyaltySet
   }
 }
 
-export function tierDraftOf(t: TierRow, index: number): TierDraft {
+function tierDraftOf(t: TierRow, index: number): TierDraft {
   return {
     key: t.id,
     id: t.id,

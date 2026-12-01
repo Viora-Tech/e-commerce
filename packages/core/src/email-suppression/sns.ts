@@ -5,7 +5,7 @@ import { createVerify, X509Certificate } from 'node:crypto'
  * The SNS JSON envelope (HTTP/S subscription, raw message delivery OFF). Field names and the
  * signing recipe follow AWS's "Verifying the signatures of Amazon SNS messages".
  */
-export type SnsEnvelope = {
+type SnsEnvelope = {
   Type: 'Notification' | 'SubscriptionConfirmation' | 'UnsubscribeConfirmation'
   MessageId: string
   TopicArn: string
@@ -151,7 +151,7 @@ async function certFor(url: string, fetcher: CertFetcher): Promise<string> {
   return pending
 }
 
-export type SnsVerifyResult =
+type SnsVerifyResult =
   | { ok: true }
   | { ok: false; reason: 'cert_url' | 'cert_fetch' | 'cert_invalid' | 'signature' }
 

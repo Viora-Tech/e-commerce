@@ -7,7 +7,7 @@ import type {
 } from '@commerce/notifications'
 import { renderEmail } from '@commerce/notifications'
 
-export type LogChannelConfig = Record<string, never>
+type LogChannelConfig = Record<string, never>
 
 /**
  * Prints the rendered email to the worker console instead of sending it.

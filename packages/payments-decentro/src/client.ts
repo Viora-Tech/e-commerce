@@ -22,7 +22,7 @@ export type DecentroCredentials = {
 }
 
 /** Every Decentro reply carries these; `api_status` (or `status` on refunds) is the call, not the money. */
-export type DecentroEnvelope<T> = {
+type DecentroEnvelope<T> = {
   decentro_txn_id?: string
   api_status?: string
   status?: string

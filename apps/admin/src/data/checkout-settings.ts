@@ -203,3 +203,63 @@ export const checkoutBrandingContent = {
     showSummary: 'Show order summary',
   },
 } as const
+
+/**
+ * Settings → Checkout's first screen, laid out like Shopify's Checkout settings (owner, 1 Dec
+ * 2026): one titled section per topic, each over its own card.
+ */
+export const checkoutPageContent = {
+  style: {
+    heading: 'Checkout style',
+    description: 'How your checkout looks. Themes never change it, so it always works.',
+    name: (store: string) => (store ? `${store} checkout` : 'Your checkout'),
+    active: 'Active',
+    value: 'Logo, colours, type and order notes',
+    edit: 'Edit',
+  },
+  contact: {
+    heading: 'Customer contact method',
+    description:
+      'Shoppers get order and shipping updates on the mobile number and email they enter at checkout.',
+    mobile: 'Mobile number',
+    mobileHint: 'Always asked for. Couriers call it on delivery; we add +91.',
+  },
+  info: {
+    heading: 'Customer information',
+    name: 'Full name',
+    nameOptions: { full: 'Full name in one field', split: 'Require first and last name' },
+    company: 'Company name',
+    line2: 'Address line 2 (landmark, apartment)',
+    requirement: { hidden: "Don't include", optional: 'Optional', required: 'Required' },
+  },
+  processing: {
+    heading: 'Order processing',
+    description: 'What happens to an order after checkout.',
+  },
+  abandoned: {
+    heading: 'Abandoned checkouts',
+    description: "Shoppers who started checking out but didn't place the order.",
+    body: 'See each abandoned checkout and send the shopper a reminder with a link back to their cart.',
+    action: 'View abandoned checkouts',
+  },
+  language: {
+    heading: 'Checkout language',
+    languages: 'English and Hindi',
+    edit: 'Edit checkout content',
+  },
+  advanced: {
+    heading: 'Advanced preferences',
+    address: 'Address collection',
+    cartLimit: 'Add-to-cart limit',
+    cartLimitHint: 'The most units of one product a shopper can buy in one order.',
+    on: 'On',
+    off: 'Off',
+  },
+  rules: {
+    heading: 'Checkout rules',
+    description:
+      'What an order needs before it can be placed, and how the ways to pay are shown at checkout.',
+    minimumHint: 'The smallest order you accept, after discounts and before shipping.',
+    codHint: 'Fee, largest order and blocked PIN codes. Set in Settings, Payments.',
+  },
+} as const

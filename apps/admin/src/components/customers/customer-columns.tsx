@@ -10,7 +10,7 @@ export type CustomerRow = Awaited<ReturnType<typeof api.customers.list>>['items'
 
 type CustomerColumnCopy = typeof customersContent
 
-export function displayName(item: CustomerRow, copy: CustomerColumnCopy): string {
+function displayName(item: CustomerRow, copy: CustomerColumnCopy): string {
   return item.name ?? item.email ?? copy.unnamed
 }
 

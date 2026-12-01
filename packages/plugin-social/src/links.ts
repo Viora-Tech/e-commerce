@@ -1,7 +1,7 @@
 /** SOURCE OF TRUTH: Social posting product links — WHAT: the storefront product URL with the app's UTM tags / WHY: the store's own analytics (visits) can count clicks per post and per network */
 import type { SocialNetwork } from './schema'
 
-export const SOCIAL_UTM_CAMPAIGN = 'koomerce_social'
+const SOCIAL_UTM_CAMPAIGN = 'koomerce_social'
 
 export function socialProductLink(input: {
   storefrontUrl: string

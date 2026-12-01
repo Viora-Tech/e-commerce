@@ -9,7 +9,7 @@ import CountdownTiles from './countdown-tiles'
 import HeroChip from './hero-chip'
 import Picture from './picture'
 
-export type HeroImage = {
+type HeroImage = {
   url: string
   alt: string
   focal?: FocalPoint | undefined

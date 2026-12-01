@@ -2,7 +2,7 @@ import type { LoadFailure } from '@/hooks/use-load'
 import { isForbidden } from './forbidden'
 
 /** A server read that failed, as a page tells the member: no access (FORBIDDEN) or plain error. */
-export type Failed = { failed: LoadFailure }
+type Failed = { failed: LoadFailure }
 
 /**
  * For a server page's `.catch(...)`: turns the error into `{ failed }`, so the page can show

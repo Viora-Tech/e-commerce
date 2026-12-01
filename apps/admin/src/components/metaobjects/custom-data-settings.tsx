@@ -7,8 +7,8 @@ import { Skeleton } from '@commerce/ui/shadcn/skeleton'
 import Link from 'next/link'
 import EmptyState from '@/components/layout/empty-state'
 import PageHeader from '@/components/layout/page-header'
+import PaymentsSection from '@/components/payments/payments-section'
 import SettingsLinkRow from '@/components/settings/settings-link-row'
-import SettingsList from '@/components/settings/settings-list'
 import LoadFailed from '@/components/states/load-failed'
 import { CUSTOM_DATA_OWNERS, customDataOverviewContent } from '@/data/custom-data'
 import { customDataContent } from '@/data/metaobjects'
@@ -55,6 +55,7 @@ export default function CustomDataSettings() {
   const addType = canManage ? (
     <Button
       variant="outline"
+      size="sm"
       nativeButton={false}
       render={<Link href={routes.content.newContentType()} />}
     >
@@ -66,7 +67,11 @@ export default function CustomDataSettings() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title={copy.title} subtitle={copy.intro} />
-      <SettingsList heading={page.overview.fieldsHeading} description={page.overview.fieldsBody}>
+      <PaymentsSection
+        id="extra-fields"
+        heading={page.overview.fieldsHeading}
+        description={page.overview.fieldsBody}
+      >
         {CUSTOM_DATA_OWNERS.map((o) => {
           const Icon = o.icon
           const n = data?.counts[o.owner]
@@ -75,7 +80,7 @@ export default function CustomDataSettings() {
               <SettingsLinkRow
                 href={routes.settings.customDataOwner(o.slug)}
                 leading={
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-line bg-muted/40 text-muted-foreground [&_svg]:size-4">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground [&_svg]:size-4">
                     <Icon aria-hidden="true" />
                   </span>
                 }
@@ -94,48 +99,45 @@ export default function CustomDataSettings() {
             </li>
           )
         })}
-      </SettingsList>
+      </PaymentsSection>
 
-      <section id="content-types" className="scroll-mt-6">
-        <SettingsList
-          heading={copy.metaobjects.heading}
-          description={copy.metaobjects.body}
-          after={
-            data && data.metaobjects.length === 0 ? (
-              <EmptyState
-                icon={Database}
-                heading={page.overview.typesEmptyHeading}
-                body={page.overview.typesEmptyBody}
-                action={addType}
+      <PaymentsSection
+        id="content-types"
+        heading={copy.metaobjects.heading}
+        description={copy.metaobjects.body}
+        action={data && data.metaobjects.length > 0 ? addType : null}
+        empty={
+          data && data.metaobjects.length === 0 ? (
+            <EmptyState
+              icon={Database}
+              heading={page.overview.typesEmptyHeading}
+              body={page.overview.typesEmptyBody}
+              action={addType}
+            />
+          ) : undefined
+        }
+      >
+        {failed && data === null ? (
+          <li>
+            <LoadFailed failed={failed} onRetry={retry} size="inline" />
+          </li>
+        ) : data === null ? (
+          <li className="px-5 py-4">
+            <Skeleton className="h-4 w-40" />
+          </li>
+        ) : (
+          data.metaobjects.map((d) => (
+            <li key={d.id}>
+              <SettingsLinkRow
+                href={`${entriesPath(d.type)}/definition`}
+                title={d.name}
+                description={<span className="font-mono">{d.type}</span>}
+                value={<span className="tabular-nums">{copy.metaobjects.entries(d.entries)}</span>}
               />
-            ) : null
-          }
-          footer={data && data.metaobjects.length > 0 ? addType : null}
-        >
-          {failed && data === null ? (
-            <li>
-              <LoadFailed failed={failed} onRetry={retry} size="inline" />
             </li>
-          ) : data === null ? (
-            <li className="px-5 py-4">
-              <Skeleton className="h-4 w-40" />
-            </li>
-          ) : (
-            data.metaobjects.map((d) => (
-              <li key={d.id}>
-                <SettingsLinkRow
-                  href={`${entriesPath(d.type)}/definition`}
-                  title={d.name}
-                  description={<span className="font-mono">{d.type}</span>}
-                  value={
-                    <span className="tabular-nums">{copy.metaobjects.entries(d.entries)}</span>
-                  }
-                />
-              </li>
-            ))
-          )}
-        </SettingsList>
-      </section>
+          ))
+        )}
+      </PaymentsSection>
     </div>
   )
 }

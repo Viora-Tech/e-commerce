@@ -39,7 +39,6 @@ export {
   type OrderReturnFilter,
   orderCouriers,
   orderFacets,
-  orderNumberFromSearch,
 } from './order-list-where'
 export { ORDER_VIEWS, type OrderView, viewFilter } from './order-views'
 
@@ -97,9 +96,9 @@ export async function listOrderLinePeek(tx: StoreTx, orderId: string) {
     .limit(LINE_PEEK_MAX)
 }
 
-export type OrderWindow = { value: number; previous: number }
+type OrderWindow = { value: number; previous: number }
 
-export type OrderStats = {
+type OrderStats = {
   total: OrderWindow
   /** Open orders still waiting for their money. */
   unpaid: OrderWindow

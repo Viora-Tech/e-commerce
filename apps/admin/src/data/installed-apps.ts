@@ -1,7 +1,7 @@
 import { siteConfig } from '@commerce/config/site'
 /** Copy for Apps → Installed apps (Figma "Installed apps · List" and its permissions sheet). */
 export const installedAppsContent = {
-  title: 'Installed apps',
+  title: 'Apps',
   browseStore: 'Browse App Store',
   /** The line under the title. Empty parts are left out. */
   summary: {

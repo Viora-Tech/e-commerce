@@ -1,5 +1,6 @@
 'use client'
 
+import { isAbroad } from '@commerce/core/checkout-address'
 import { orderRef } from '@commerce/core/draft-number'
 import { CircleCheck, FileEdit, Send, Trash2, WhatsappLogo } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
@@ -11,6 +12,7 @@ import { toast } from 'sonner'
 import DraftActionsCard from '@/components/drafts/draft-actions-card'
 import DraftAddressCard from '@/components/drafts/draft-address-card'
 import DraftBillingCard from '@/components/drafts/draft-billing-card'
+import { useCountryName } from '@/components/drafts/draft-country-name'
 import DraftCustomerCard from '@/components/drafts/draft-customer-card'
 import {
   type DraftFormState,
@@ -28,9 +30,11 @@ import {
   savedCodeCheck,
 } from '@/components/drafts/draft-form-state'
 import DraftHoldCard from '@/components/drafts/draft-hold-card'
+import DraftMarketNote from '@/components/drafts/draft-market-note'
 import DraftProductsCard from '@/components/drafts/draft-products-card'
 import DraftStoreCreditCard from '@/components/drafts/draft-store-credit-card'
 import DraftTotalsCard from '@/components/drafts/draft-totals-card'
+import { useDraftMarket } from '@/components/drafts/use-draft-market'
 import ActionMenu from '@/components/layout/action-menu'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
 import DataCard from '@/components/layout/data-card'
@@ -42,6 +46,7 @@ import StatusChip from '@/components/layout/status-chip'
 import WhatsappChatDialog from '@/components/layout/whatsapp-chat-dialog'
 import SaleSourceCard from '@/components/orders/sale-source-card'
 import SendMessageDialog, { type CustomMessage } from '@/components/orders/send-message-dialog'
+import { draftAbroadContent } from '@/data/draft-abroad'
 import { draftStoreCreditContent } from '@/data/draft-store-credit'
 import { draftEditorContent, draftsContent } from '@/data/drafts'
 import { whatsappChatContent } from '@/data/whatsapp-chat'
@@ -74,6 +79,8 @@ export default function DraftForm({ draft, invoiceSent = false, initial }: Draft
   const fmt = useFormat()
   const chatCopy = useCopy(whatsappChatContent)
   const creditCopy = useCopy(draftStoreCreditContent)
+  const { actions: abroadCopy } = useCopy(draftAbroadContent)
+  const countryName = useCountryName()
   const [id, setId] = useState<string | null>(draft?.id ?? null)
   // What follows the # in the title: "D12" (audit #26).
   const [number, setNumber] = useState<string | null>(draft ? orderRef(draft) : null)
@@ -88,6 +95,11 @@ export default function DraftForm({ draft, invoiceSent = false, initial }: Draft
   const [chatting, setChatting] = useState(false)
   // The picked customer's store credit balance; null until loaded (or not readable).
   const [creditBalance, setCreditBalance] = useState<number | null>(null)
+  // The market the shipping country sells under (abroad: none blocks Convert and Send invoice).
+  const market = useDraftMarket(
+    form.address.countryCode,
+    form.lines.map((l) => l.variantId),
+  )
 
   // A draft saved on "Create draft order" stays on this page (the address is swapped in place),
   // so the tab title follows it: "Draft #D12" (audit #32).
@@ -201,18 +213,28 @@ export default function DraftForm({ draft, invoiceSent = false, initial }: Draft
   const creditProblem = draftStoreCreditProblem(form, totalPaise)
   const creditPaise = draftStoreCreditUsable(form.storeCreditPaise, creditBalance)
   const paidByCredit = creditPaise > 0 && draftToPay(totalPaise, creditPaise) === 0
+  // Abroad, as checkout: a market must sell there, its catalog's products only, never COD.
+  const marketHint = market?.blocked
+    ? abroadCopy.noMarket(countryName(market.country))
+    : market?.unsoldVariantIds.length
+      ? abroadCopy.notSold
+      : isAbroad(form.address.countryCode) && form.paymentMethod === 'cod'
+        ? abroadCopy.codAbroad
+        : null
   // Why Convert is off, shown on the button and in the Actions card; core refuses the same.
   const convertHint = creditProblem
     ? creditCopy.problems[creditProblem]
-    : !id || dirty
-      ? copy.actions.saveFirst
-      : draftMissingAddress(saved)
-        ? missingAddressHint(saved)
-        : draftIncompleteBilling(saved)
-          ? copy.actions.needsBilling
-          : form.paymentTerms === 'fixed' && !form.paymentDueDate
-            ? copy.terms.needsDate
-            : null
+    : marketHint
+      ? marketHint
+      : !id || dirty
+        ? copy.actions.saveFirst
+        : draftMissingAddress(saved)
+          ? missingAddressHint(saved)
+          : draftIncompleteBilling(saved)
+            ? copy.actions.needsBilling
+            : form.paymentTerms === 'fixed' && !form.paymentDueDate
+              ? copy.terms.needsDate
+              : null
   const convertButton = (
     <Button
       disabled={busy !== null || convertHint !== null}
@@ -252,8 +274,14 @@ export default function DraftForm({ draft, invoiceSent = false, initial }: Draft
           <>
             <Button
               variant="outline"
-              disabled={!id || dirty || busy !== null || paidByCredit}
-              title={paidByCredit ? creditCopy.nothingToInvoice : undefined}
+              disabled={!id || dirty || busy !== null || paidByCredit || market?.blocked === true}
+              title={
+                paidByCredit
+                  ? creditCopy.nothingToInvoice
+                  : market?.blocked
+                    ? (marketHint ?? undefined)
+                    : undefined
+              }
               onClick={() => setReviewing(true)}
             >
               <Send aria-hidden="true" />
@@ -337,8 +365,17 @@ export default function DraftForm({ draft, invoiceSent = false, initial }: Draft
               onChange={(storeCreditPaise) => patch({ storeCreditPaise })}
               onBalance={setCreditBalance}
             />
-            <DraftAddressCard address={form.address} onChange={(address) => patch({ address })} />
-            <DraftBillingCard form={form} onChange={patch} />
+            <DraftAddressCard
+              address={form.address}
+              onChange={(address) => patch({ address })}
+              countries={market?.countries ?? ['IN']}
+              market={<DraftMarketNote info={market} totalPaise={totalPaise} />}
+            />
+            <DraftBillingCard
+              form={form}
+              onChange={patch}
+              countries={market?.countries ?? ['IN']}
+            />
             <DraftActionsCard
               hint={convertHint}
               paymentMethod={form.paymentMethod}

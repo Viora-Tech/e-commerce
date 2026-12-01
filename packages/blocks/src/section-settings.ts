@@ -44,7 +44,7 @@ export type CornerRadius = 'none' | 'sm' | 'md' | 'lg'
 export type Shadow = 'none' | 'sm' | 'md'
 export type EntranceAnimation = 'none' | 'fade' | 'slide-up' | 'zoom'
 
-export type ResponsivePadding = { mobile: number; tablet: number; desktop: number }
+type ResponsivePadding = { mobile: number; tablet: number; desktop: number }
 
 export type SectionSettingsValue = {
   layout: { contentWidth: ContentWidth; alignment: Alignment; gap: number }
@@ -445,7 +445,7 @@ export function sectionSettingsField(
  * scheme and dark mode). None of these names is a CSS colour, so they never clash with a
  * typed custom colour, which `safeColour` still checks.
  */
-export const SECTION_BACKGROUND_TOKENS = {
+const SECTION_BACKGROUND_TOKENS = {
   ink: 'var(--color-ink)',
   brand: 'var(--color-brand)',
   background: 'var(--color-bg)',

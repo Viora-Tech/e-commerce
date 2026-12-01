@@ -17,7 +17,7 @@ import { debouncedAsk, quoteAsk } from './quote-ask'
 const QUOTE_DEBOUNCE_MS = 600
 
 /** No courier chosen yet. */
-export const NO_PICK = ''
+const NO_PICK = ''
 
 /**
  * Live rates for the page. The couriers are asked only for a complete, valid package, 600 ms

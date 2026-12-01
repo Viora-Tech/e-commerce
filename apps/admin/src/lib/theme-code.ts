@@ -19,7 +19,7 @@ const FOLDER_ORDER = [
   'locales',
 ]
 
-export type CodeFolder<T extends { path: string }> = { name: string; files: T[] }
+type CodeFolder<T extends { path: string }> = { name: string; files: T[] }
 
 /**
  * A textarea reports every line break as `\n`, so Edit code holds text that way from the start:
@@ -95,7 +95,7 @@ export function lineOffset(text: string, line: number): number {
 }
 
 /** A locked library section's place among the open tabs: `library/SplitHero`. */
-export const LIBRARY_PREFIX = 'library/'
+const LIBRARY_PREFIX = 'library/'
 
 export const libraryPath = (type: string) => `${LIBRARY_PREFIX}${type}`
 

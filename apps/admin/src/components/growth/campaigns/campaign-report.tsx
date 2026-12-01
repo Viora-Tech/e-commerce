@@ -2,7 +2,7 @@
 
 import { designHtmlOf, type EmailBlock, parseEmailBlocks, utmName } from '@commerce/core/marketing'
 import { formatNumber } from '@commerce/money'
-import { Copy, InfoIcon, Send, TriangleAlert, WhatsappLogo } from '@commerce/ui/icons'
+import { Copy, Folder, InfoIcon, Send, TriangleAlert, WhatsappLogo } from '@commerce/ui/icons'
 import { Alert, AlertDescription } from '@commerce/ui/shadcn/alert'
 import { Button } from '@commerce/ui/shadcn/button'
 import Link from 'next/link'
@@ -13,8 +13,8 @@ import DataCard from '@/components/layout/data-card'
 import EmptyState from '@/components/layout/empty-state'
 import KeyValueList from '@/components/layout/key-value-list'
 import PageBody from '@/components/layout/page-body'
-import PageHeader from '@/components/layout/page-header'
 import StatStrip from '@/components/layout/stat-strip'
+import MarketsTopBar from '@/components/markets/markets-top-bar'
 import StatusLabel from '@/components/status/status-label'
 import {
   campaignEditorContent,
@@ -149,15 +149,11 @@ export default function CampaignReport({
 
   return (
     <PageBody>
-      <PageHeader
-        title={campaign.name}
-        summary={headline(campaign)}
-        back={{ label: copy.breadcrumb, href: routes.growth.campaigns() }}
-        lead={{
-          kind: 'icon',
-          node: email ? <Send aria-hidden="true" /> : <WhatsappLogo aria-hidden="true" />,
-        }}
-        badges={<StatusLabel kind="campaign" value={campaign.status} variant="soft" />}
+      <MarketsTopBar
+        section={{ label: copy.breadcrumb, href: routes.growth.campaigns(), icon: Folder }}
+        back={routes.growth.campaigns()}
+        current={campaign.name}
+        badge={<StatusLabel kind="campaign" value={campaign.status} variant="soft" />}
         actions={
           <>
             {campaign.status === 'scheduled' || campaign.status === 'sending' ? (
@@ -182,6 +178,14 @@ export default function CampaignReport({
           </>
         }
       />
+      <p className="flex items-center gap-2 text-body text-muted-foreground">
+        {email ? (
+          <Send aria-hidden="true" className="size-4" />
+        ) : (
+          <WhatsappLogo aria-hidden="true" className="size-4" />
+        )}
+        {headline(campaign)}
+      </p>
       <StatStrip
         tiles={[
           {

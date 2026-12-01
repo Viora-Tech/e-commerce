@@ -163,12 +163,8 @@ export default function PaymentsOverview({ setup, onReload, onOpenGuide }: Payme
         home={home}
         header={{
           title: copy.title,
-          subtitle: (
-            <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              {copy.intro}
-              <WhatsThis />
-            </span>
-          ),
+          // Shopify's page has a bare title; the help link is all that sits under ours.
+          subtitle: <WhatsThis />,
           actions,
           notice: (
             <>

@@ -2,7 +2,13 @@
 
 import { ArrowLeft, Pencil } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@commerce/ui/shadcn/select'
 import { Switch } from '@commerce/ui/shadcn/switch'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -72,18 +78,21 @@ export default function EditorBar({
         <ArrowLeft aria-hidden />
       </Button>
       {carts.length > 1 ? (
-        <NativeSelect
-          aria-label={copy.switchCart}
+        <Select
           value={current}
-          className="h-8 max-w-[14rem]"
-          onChange={(e) => router.push(`${EDITOR}?cart=${e.target.value}`)}
+          onValueChange={(v) => v !== null && router.push(`${EDITOR}?cart=${v}`)}
         >
-          {carts.map((c) => (
-            <NativeSelectOption key={c.id} value={c.id}>
-              {c.name}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
+          <SelectTrigger size="sm" aria-label={copy.switchCart} className="max-w-[14rem]">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {carts.map((c) => (
+              <SelectItem key={c.id} value={c.id}>
+                {c.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       ) : (
         <h1 className="max-w-[14rem] truncate text-body-strong">{name}</h1>
       )}

@@ -1,23 +1,25 @@
 'use client'
 
 import { siteConfig } from '@commerce/config/site'
+import { FileEdit } from '@commerce/ui/icons'
+import { Skeleton } from '@commerce/ui/shadcn/skeleton'
 import { articleColumns } from '@/components/blog/article-columns'
-import ListPageSkeleton from '@/components/layout/list-page-skeleton'
+import PageBody from '@/components/layout/page-body'
+import MarketsTopBar from '@/components/markets/markets-top-bar'
 import ResourceTable from '@/components/table/resource-table'
 import ViewSelect from '@/components/table/view-select'
 import { blogListContent } from '@/data/blog'
 import { filterPanelContent } from '@/data/filter-panel'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import { blogPostFilterGroups, NO_BLOG_POST_FILTERS } from '@/lib/blog-post-list-filters'
+import { routes } from '@/lib/routes'
 
-/* Manage blogs and Write post; the list has no stat strip. */
-const HEADER_ACTIONS = 2
 const NO_FACETS = { blogs: [], tags: [], authors: [] }
 
 function noop() {}
 
 /**
- * Blog posts while the route loads: the real title, two header buttons and the real
+ * Blog posts while the route loads: the real "Blog posts" bar, stand-ins for its two buttons and the real
  * ResourceTable in its loading state with the post columns, view select and filter button.
  */
 export default function BlogPostsSkeleton() {
@@ -29,6 +31,7 @@ export default function BlogPostsSkeleton() {
   // Render logic
   const table = (
     <ResourceTable
+      fill
       resourceName={copy.resource}
       columns={articleColumns(copy, fmt)}
       items={[]}
@@ -62,5 +65,13 @@ export default function BlogPostsSkeleton() {
     />
   )
 
-  return <ListPageSkeleton title={copy.heading} actions={HEADER_ACTIONS} tiles={0} table={table} />
+  return (
+    <PageBody aria-busy="true">
+      <MarketsTopBar
+        section={{ label: copy.heading, href: routes.content.blogPosts(), icon: FileEdit }}
+        actions={<Skeleton className="h-8 w-56 rounded-md" />}
+      />
+      {table}
+    </PageBody>
+  )
 }

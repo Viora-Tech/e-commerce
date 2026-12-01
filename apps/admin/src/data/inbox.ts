@@ -84,17 +84,6 @@ export const inboxContent = {
       },
     },
     ai: {
-      title: 'AI agent',
-      description:
-        'Answers shoppers from your products, policies and the notes below. It hands the chat to your team when it is not sure, when someone asks for a person, or for refunds and order problems. It stops as soon as you reply.',
-      mode: {
-        label: 'When the AI answers',
-        options: {
-          off: 'Off',
-          away: 'Only while you are away',
-          all: 'Every chat, until your team replies',
-        },
-      },
       knowledge: {
         label: 'What the AI should know',
         help: 'Delivery times, sizing, COD, returns: anything not on your product pages. The AI never makes up prices, stock or dates.',
@@ -102,26 +91,11 @@ export const inboxContent = {
           'We ship in 2 to 4 days. COD is available up to ₹5,000. Sizes run true to fit.',
         count: (n: number, max: number) => `${n} / ${max}`,
       },
-      learn: {
-        label: 'Learn from your team’s replies',
-        help: 'The AI reads how your team answered similar questions before and answers the same way. Notes are never used.',
-      },
-      voice: {
-        label: 'Brand voice',
-        help: 'How the AI should sound: friendly or formal, short or chatty, words you use. It changes the tone only, never the rules.',
-        placeholder: 'Warm and short. Call shoppers "aap". Sign off with "Team Waimers".',
-        count: (n: number, max: number) => `${n} / ${max}`,
-      },
       questions: {
         label: 'Suggested questions',
         help: 'Buttons shoppers tap before they write. Leave them empty to show your first published answers while the AI is on.',
         placeholder: 'How long does delivery take?',
         slot: (n: number) => `Question ${n}`,
-      },
-      knowledgeBase: {
-        label: 'Knowledge base',
-        help: 'Questions and answers the AI quotes: shipping time, warranty, returns, COD. Publish the ones it may use.',
-        action: 'Open knowledge base',
       },
       usage: 'Each answer uses your plan’s AI allowance.',
     },
@@ -151,7 +125,7 @@ export const inboxContent = {
   quickReplies: {
     title: 'Quick replies',
     subtitle: 'Saved answers you insert by typing / and the shortcut in a chat.',
-    add: 'Add quick reply',
+    add: 'Create quick reply',
     edit: 'Edit',
     delete: 'Delete',
     moveUp: 'Move up',

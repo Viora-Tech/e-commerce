@@ -81,7 +81,7 @@ export type BlockFieldLike = {
 }
 
 /** One Shopify "block": an item of one of the section's array fields (a slide, a column, a logo). */
-export type SectionBlock = { key: string; index: number; title: string }
+type SectionBlock = { key: string; index: number; title: string }
 
 /** A section's array fields and their items, in field order. */
 export type BlockList = {

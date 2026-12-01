@@ -58,17 +58,10 @@ import { makePosterFile, type PosterFile } from './video-poster'
  * `missing`: the original is gone from the bucket; the row is marked (`markMediaMissing`) and no
  * sweep retries it.
  */
-export type CompactResult =
-  | 'made'
-  | 'skipped'
-  | 'small'
-  | 'lean'
-  | 'not-smaller'
-  | 'poster'
-  | 'missing'
+type CompactResult = 'made' | 'skipped' | 'small' | 'lean' | 'not-smaller' | 'poster' | 'missing'
 
 /** The ffmpeg side, swappable in tests (no ffmpeg there). */
-export type VideoTools = {
+type VideoTools = {
   probe: (input: string) => Promise<VideoFacts>
   encode: (input: string, output: string, opts: EncodeOptions) => Promise<void>
   /** Whether the sound track is silence (the copy then has none). Missing: sound is kept. */

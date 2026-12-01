@@ -144,7 +144,7 @@ export function rulePick(
 }
 
 /** Why no courier row could be picked for an order whose couriers answered. */
-export function courierProblem(
+function courierProblem(
   quote: ParcelQuote,
   paymentMode: 'cod' | 'prepaid',
   rule: BulkRule,
@@ -161,7 +161,7 @@ export function courierProblem(
 
 /** Insurance for one order: the row editor's switch, else on when the batch's switch is on or the
  *  shopper paid for it at checkout. */
-export const orderInsured = (order: DraftOrder, edit: OrderEdit | undefined, all: boolean) =>
+const orderInsured = (order: DraftOrder, edit: OrderEdit | undefined, all: boolean) =>
   edit?.insured ?? (all || order.deliveryChoice?.insured === true)
 
 /** Every ticked order as the table shows it. */
@@ -335,7 +335,7 @@ function partOf(l: BulkLine, e: OrderEdit | undefined) {
 }
 
 /** Where a row's pick came from, for the Courier cell's hint ("Recommended · Change"). */
-export type PickSource = 'shopper' | 'hand' | 'rule' | 'via' | 'own'
+type PickSource = 'shopper' | 'hand' | 'rule' | 'via' | 'own'
 
 export function pickSource(line: BulkLine, rule: BulkRule): PickSource {
   const pick = line.pick

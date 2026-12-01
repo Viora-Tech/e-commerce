@@ -18,7 +18,7 @@ type Copy = typeof deliveryOptionsContent
 type Pages = typeof deliveryPagesContent
 type Form = typeof deliveryRuleFormContent
 
-export type RulePreview = { text: string; off: boolean }
+type RulePreview = { text: string; off: boolean }
 
 const unique = (items: string[]) => [...new Set(items)]
 

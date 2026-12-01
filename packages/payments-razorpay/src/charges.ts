@@ -39,7 +39,7 @@ export type RzpPaymentCharges = {
 }
 
 /** Razorpay's card entity, the fields fee rates depend on. */
-export type RzpCard = {
+type RzpCard = {
   /** credit, debit, prepaid, unknown. */
   type?: string | null
   /** American Express, Diners Club, Maestro, MasterCard, RuPay, Unknown, Visa. */

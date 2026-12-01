@@ -1,7 +1,7 @@
 import { ORPCError } from '@orpc/client'
 
 /** The order that already has the tracking number typed, from `orders.fulfil`'s CONFLICT. */
-export type AwbClash = { waybill: string; orderId: string; orderNumber: number; live: boolean }
+type AwbClash = { waybill: string; orderId: string; orderNumber: number; live: boolean }
 
 /** The clash a packing call was refused with, or null for any other error. */
 export function awbClash(err: unknown): AwbClash | null {

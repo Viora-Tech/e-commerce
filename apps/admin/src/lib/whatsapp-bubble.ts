@@ -1,8 +1,6 @@
 /** SOURCE OF TRUTH: WhatsApp preview bubble parts — WHAT: splits a WhatsApp message into text and links, each link with a short label (host and path, no signed token) / WHY: the "Send payment link" preview printed the whole signed pay link, a long token, in the message (owner, 29 Nov 2026) */
 
-export type BubblePart =
-  | { kind: 'text'; text: string }
-  | { kind: 'link'; href: string; label: string }
+type BubblePart = { kind: 'text'; text: string } | { kind: 'link'; href: string; label: string }
 
 /** Longest link label before it is cut with an ellipsis. */
 const LABEL_MAX = 40

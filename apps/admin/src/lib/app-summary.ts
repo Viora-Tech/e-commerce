@@ -46,4 +46,4 @@ export type AppSummary = {
   billing: AppAccess
 }
 
-export type AccessLevel = 'read' | 'write' | 'read-write'
+type AccessLevel = 'read' | 'write' | 'read-write'

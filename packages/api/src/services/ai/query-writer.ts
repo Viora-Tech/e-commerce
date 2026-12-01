@@ -22,9 +22,9 @@ import { type AiCallContext, finishAiCall, startAiCall } from './guard'
 import { logModelFailure } from './model-failure'
 
 /** One model answer for a request, told what was wrong with the last one when retrying. */
-export type QueryAsk = (problem?: { query: string; error: string }) => Promise<string>
+type QueryAsk = (problem?: { query: string; error: string }) => Promise<string>
 
-export type WrittenQuery = { ok: true; source: string } | { ok: false; error: QueryError }
+type WrittenQuery = { ok: true; source: string } | { ok: false; error: QueryError }
 
 const errorText = (e: QueryError) =>
   `line ${e.line}: ${e.message}${e.suggestion ? ` Did you mean ${e.suggestion}?` : ''}`

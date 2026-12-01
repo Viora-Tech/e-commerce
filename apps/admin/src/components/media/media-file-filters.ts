@@ -6,7 +6,7 @@ export const SIZE_FILTERS = ['small', 'medium', 'large'] as const
 export const USED_FILTERS = ['used', 'unused'] as const
 export const ALT_FILTERS = ['with', 'without'] as const
 
-export type FilesFilterPatch = Partial<Pick<MediaListQuery, 'size' | 'used' | 'alt'>>
+type FilesFilterPatch = Partial<Pick<MediaListQuery, 'size' | 'used' | 'alt'>>
 
 /** Every Files filter cleared. */
 export const CLEAR_FILES_FILTERS: Required<FilesFilterPatch> = {

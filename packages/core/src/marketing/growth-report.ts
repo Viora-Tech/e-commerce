@@ -26,6 +26,21 @@ export function trafficType(channel: string | null | undefined): TrafficType {
   return (MARKETING_CHANNELS as readonly string[]).includes(channel) ? 'organic' : 'unknown'
 }
 
+/** Shopify Attribution's traffic pill: All, Marketing (paid, organic, unknown), Paid, Organic. */
+export const TRAFFIC_FILTERS = ['all', 'marketing', 'paid', 'organic'] as const
+export type TrafficFilter = (typeof TRAFFIC_FILTERS)[number]
+
+/**
+ * Whether a session or order with this channel counts under the traffic pill. An order with no
+ * tracked visit (no channel) is not traffic at all, so it only counts under All.
+ */
+export function trafficMatches(channel: string | null | undefined, filter: TrafficFilter): boolean {
+  if (filter === 'all') return true
+  if (!channel || channel === 'untracked') return false
+  const type = trafficType(channel)
+  return filter === 'marketing' ? type !== 'direct' : type === filter
+}
+
 /** Orders and sales from first-time buyers and from buyers who had ordered before. */
 export type CustomerSplit = {
   newOrders: number

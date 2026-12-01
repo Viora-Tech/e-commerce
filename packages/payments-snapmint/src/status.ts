@@ -47,7 +47,7 @@ const str = (v: unknown): string =>
   v === null || v === undefined ? '' : typeof v === 'string' ? v : String(v)
 
 /** `success` in the document's sample; anything else is read as not approved. */
-export const postSucceeded = (post: SnapmintPost): boolean =>
+const postSucceeded = (post: SnapmintPost): boolean =>
   str(post.status).trim().toLowerCase() === 'success'
 
 /** The event a checksum-verified post describes, before the order status API is asked. */
@@ -78,7 +78,7 @@ export function normaliseSnapmintPost(post: SnapmintPost): WebhookEvent {
 export const snapmintEventId = (post: SnapmintPost): string =>
   `${str(post.order_id)}:${str(post.status).trim().toLowerCase() || 'unknown'}`
 
-export class SnapmintNotConfirmedYet extends Error {}
+class SnapmintNotConfirmedYet extends Error {}
 
 /**
  * The event to apply once the order status API has answered. The amount is the one in the

@@ -37,7 +37,7 @@ export type UmamiEnv = {
 }
 
 /** What the Analytics page's visitor section draws. */
-export type UmamiReportView =
+type UmamiReportView =
   | { state: 'not-installed' }
   /** Installed, but no address, website or API key yet. */
   | { state: 'not-connected'; tracking: boolean }

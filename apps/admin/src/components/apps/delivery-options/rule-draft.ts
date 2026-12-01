@@ -82,7 +82,7 @@ export const picks = (kind: RuleTargetKind): boolean =>
 
 const isThrough = (v: string): v is Through => THROUGH.some((t) => t === v)
 
-export const chipId = (carrier: string, speed: DeliverySpeed): string => `${carrier}:${speed}`
+const chipId = (carrier: string, speed: DeliverySpeed): string => `${carrier}:${speed}`
 
 /** A chip's carrier and speed. */
 export function splitChip(id: string): { carrier: string; speed: DeliverySpeed | 'any' } {
@@ -106,7 +106,7 @@ function chipsOfRule(rule: RouteRule): Pick<RuleDraft, 'chips' | 'through' | 'pr
   return { chips, through, preferred: def ? `${def.carrier}:${def.speed ?? 'any'}` : null }
 }
 
-export function blankDraft(): RuleDraft {
+function blankDraft(): RuleDraft {
   return {
     name: '',
     kind: 'collections',
@@ -175,7 +175,7 @@ export function draftOf(rule: RouteRule | null): RuleDraft {
 }
 
 /** Whether the included courier is among the ticked chips. */
-export function preferredTicked(d: Pick<RuleDraft, 'chips' | 'preferred'>): boolean {
+function preferredTicked(d: Pick<RuleDraft, 'chips' | 'preferred'>): boolean {
   if (d.preferred === null) return true
   const { carrier, speed } = splitChip(d.preferred)
   return speed === 'any'
@@ -190,13 +190,13 @@ export function withValidPreferred(d: RuleDraft): RuleDraft {
 }
 
 /** Tags or types as typed: "oversize, fragile" → ["oversize", "fragile"]. */
-export const typedValues = (text: string): string[] =>
+const typedValues = (text: string): string[] =>
   text
     .split(/[,\n]/)
     .map((v) => v.trim())
     .filter(Boolean)
 
-export const targetValues = (d: RuleDraft): string[] =>
+const targetValues = (d: RuleDraft): string[] =>
   d.kind === 'all' ? [] : picks(d.kind) ? d.values : typedValues(d.text)
 
 /** The partly ticked products still picked, or null when every picked product is whole. */

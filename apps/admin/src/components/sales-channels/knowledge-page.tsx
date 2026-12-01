@@ -7,37 +7,41 @@ import {
   type KnowledgeKey,
   type KnowledgeValueInput,
 } from '@commerce/core/agent-knowledge'
-import { AiIcon, ChevronRight, CircleCheck, CircleDashed, RefreshCw } from '@commerce/ui/icons'
+import { AgenticSales, AiIcon, RefreshCw, Search } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
+import { Input } from '@commerce/ui/shadcn/input'
+import { Popover, PopoverContent, PopoverTrigger } from '@commerce/ui/shadcn/popover'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import DataCard from '@/components/layout/data-card'
 import EmptyState from '@/components/layout/empty-state'
 import PageBody from '@/components/layout/page-body'
-import PageColumns from '@/components/layout/page-columns'
-import PageHeader from '@/components/layout/page-header'
-import KnowledgeTabs from './knowledge-tabs'
 import RelativeTime from '@/components/layout/relative-time'
+import MarketsTopBar from '@/components/markets/markets-top-bar'
 import { agentKnowledgeContent } from '@/data/agent-knowledge'
-import { salesChannelsContent } from '@/data/sales-channels'
+import { agenticHomeContent } from '@/data/agentic-home'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { routes } from '@/lib/routes'
-import KnowledgeFact from './knowledge-fact'
+import KnowledgeGroup from './knowledge-group'
+import KnowledgePolicies from './knowledge-policies'
+import KnowledgeTabs from './knowledge-tabs'
 
 type KnowledgePageProps = { data: KnowledgeOverview }
 
 /**
- * Agentic sales → Knowledge base, after Shopify's: facts by group, each published on its own or
- * with "Publish all"; on the side, how many are published, the policies agents read, and Rescan.
+ * Agentic › Knowledge base, copied from Shopify's: the slim "‹ Agentic / Knowledge base" bar with
+ * "What is this?", each category's name and Publish all above its card, missing facts as
+ * "+ name" chips; on the right a search box, Status (published facts and Request rescan) and the
+ * policies agents read.
  */
 export default function KnowledgePage({ data: initial }: KnowledgePageProps) {
   // Hooks
   const copy = useCopy(agentKnowledgeContent)
-  const shared = useCopy(salesChannelsContent.overview)
+  const home = useCopy(agenticHomeContent)
   const [data, setData] = useState(initial)
   const [busy, setBusy] = useState<'scan' | KnowledgeKey | 'group' | null>(null)
+  const [adding, setAdding] = useState<KnowledgeKey | null>(null)
+  const [query, setQuery] = useState('')
 
   // Event handlers
   const handleScan = async () => {
@@ -65,6 +69,7 @@ export default function KnowledgePage({ data: initial }: KnowledgePageProps) {
     }
   }
   const handlePublish = async (keys: KnowledgeKey[], published: boolean) => {
+    if (keys.length === 0) return
     setBusy(keys.length === 1 ? (keys[0] as KnowledgeKey) : 'group')
     try {
       setData(await api.salesChannels.knowledgePublish({ keys, published }))
@@ -77,98 +82,101 @@ export default function KnowledgePage({ data: initial }: KnowledgePageProps) {
 
   // Render logic
   const hasFacts = data.counts.total > 0
-  const scanButton = (
-    <Button
-      variant={hasFacts ? 'outline' : 'default'}
-      disabled={busy !== null}
-      onClick={handleScan}
-    >
-      {busy === 'scan' ? <RefreshCw className="animate-spin" /> : <AiIcon />}
-      {busy === 'scan' ? copy.scanning : hasFacts ? copy.rescan : copy.scan}
-    </Button>
-  )
+  const words = query.trim().toLowerCase()
+  const scanLabel = busy === 'scan' ? copy.scanning : hasFacts ? copy.requestRescan : copy.scan
 
   return (
     <PageBody>
-      <PageHeader
-        title={copy.title}
-        subtitle={copy.subtitle}
-        back={{ label: shared.title, href: routes.salesChannels.agentic() }}
-        actions={scanButton}
-      />
-      <KnowledgeTabs current="facts" />
-      <PageColumns
-        main={
-          hasFacts ? (
-            KNOWLEDGE_GROUPS.map((group) => {
-              const facts = KNOWLEDGE_FACTS.filter((f) => f.group === group)
-              const present = facts.filter((f) => data.facts[f.key])
-              const unpublished = present.filter((f) => !data.facts[f.key]?.published)
-              return (
-                <DataCard
+      {/* The bar runs as wide as the content under it (owner, 1 Dec 2026: try it). */}
+      <div className="mx-auto flex w-full max-w-[60rem] flex-col gap-4">
+        <MarketsTopBar
+          section={{
+            label: home.section,
+            href: routes.salesChannels.agentic(),
+            icon: AgenticSales,
+          }}
+          back={routes.salesChannels.agentic()}
+          current={copy.title}
+          actions={
+            <Popover>
+              <PopoverTrigger render={<Button variant="secondary" size="sm" />}>
+                {copy.whatIsThis}
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-80 gap-2 p-4">
+                <p className="text-body text-foreground">{copy.subtitle}</p>
+                <p className="text-body font-semibold text-ink-strong">{copy.whereHeading}</p>
+                <ul className="flex list-disc flex-col gap-1 pl-4 text-caption text-muted-foreground">
+                  {copy.where.map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+              </PopoverContent>
+            </Popover>
+          }
+        />
+        <KnowledgeTabs current="facts" />
+        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_16rem]">
+          <div className="flex min-w-0 flex-col gap-6">
+            {hasFacts ? (
+              KNOWLEDGE_GROUPS.map((group) => (
+                <KnowledgeGroup
                   key={group}
-                  title={copy.groups[group]}
-                  action={
-                    <div className="flex items-center gap-3">
-                      <span className="text-caption text-muted-foreground tabular-nums">
-                        {copy.groupCount(present.length - unpublished.length, present.length)}
-                      </span>
-                      {unpublished.length > 0 ? (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={busy !== null}
-                          onClick={() =>
-                            handlePublish(
-                              unpublished.map((f) => f.key),
-                              true,
-                            )
-                          }
-                        >
-                          {copy.publishAll}
-                        </Button>
-                      ) : null}
-                    </div>
-                  }
-                  flush
-                >
-                  <ul className="flex flex-col divide-y divide-border border-t border-border">
-                    {facts.map((f) => (
-                      <KnowledgeFact
-                        key={f.key}
-                        id={`fact-${f.key}`}
-                        label={copy.facts[f.key]}
-                        kind={f.kind}
-                        fact={data.facts[f.key]}
-                        busy={busy !== null}
-                        onSave={(value) => handleSave(f.key, value)}
-                        onPublish={(published) => handlePublish([f.key], published)}
-                      />
-                    ))}
-                  </ul>
-                </DataCard>
-              )
-            })
-          ) : (
-            <EmptyState
-              variant="page"
-              icon={AiIcon}
-              heading={copy.emptyHeading}
-              body={copy.emptyBody}
-              action={scanButton}
-            />
-          )
-        }
-        side={
-          <>
-            <DataCard title={copy.status}>
+                  group={group}
+                  defs={KNOWLEDGE_FACTS.filter((f) => f.group === group)}
+                  facts={data.facts}
+                  query={words}
+                  busy={busy !== null}
+                  adding={adding}
+                  onAdd={setAdding}
+                  onSave={handleSave}
+                  onPublish={handlePublish}
+                />
+              ))
+            ) : (
+              <EmptyState
+                variant="page"
+                icon={AiIcon}
+                heading={copy.emptyHeading}
+                body={copy.emptyBody}
+                action={
+                  <Button disabled={busy !== null} onClick={handleScan}>
+                    {busy === 'scan' ? <RefreshCw className="animate-spin" /> : <AiIcon />}
+                    {scanLabel}
+                  </Button>
+                }
+              />
+            )}
+          </div>
+          <aside className="flex flex-col gap-5">
+            <div className="relative">
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+              />
+              <Input
+                type="search"
+                aria-label={copy.search}
+                placeholder={copy.search}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                className="pl-8"
+              />
+            </div>
+            <section className="flex flex-col gap-2" aria-labelledby="knowledge-status">
+              <h2 id="knowledge-status" className="text-body font-semibold text-ink-strong">
+                {copy.status}
+              </h2>
               <div className="flex items-center justify-between gap-3 text-body">
                 <span className="text-foreground">{copy.publishedFacts}</span>
                 <span className="text-muted-foreground tabular-nums">
                   {copy.publishedOf(data.counts.published, data.counts.total)}
                 </span>
               </div>
-              <p className="mt-3 text-caption text-muted-foreground">
+            </section>
+            <KnowledgePolicies policies={data.policies} />
+            <hr className="border-border" />
+            <section className="flex flex-col gap-2">
+              <p className="text-caption text-muted-foreground">
                 {data.scannedAt ? (
                   <>
                     {copy.lastScanned} <RelativeTime value={data.scannedAt} />
@@ -177,46 +185,23 @@ export default function KnowledgePage({ data: initial }: KnowledgePageProps) {
                   copy.neverScanned
                 )}
               </p>
-              <p className="mt-1 text-caption text-muted-foreground">{copy.scanNote}</p>
-            </DataCard>
-            <DataCard title={copy.policies} flush>
-              <ul className="flex flex-col divide-y divide-border border-t border-border">
-                {data.policies.map((p) => (
-                  <li key={p.type}>
-                    <Link
-                      href={routes.settings.policies()}
-                      className="group flex items-center gap-2.5 px-5 py-2.5 text-body transition-colors duration-150 hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring/70 focus-visible:outline-none focus-visible:ring-inset motion-reduce:transition-none"
-                    >
-                      {p.published ? (
-                        <CircleCheck aria-hidden className="size-4 shrink-0 text-success" />
-                      ) : (
-                        <CircleDashed
-                          aria-hidden
-                          className="size-4 shrink-0 text-muted-foreground"
-                        />
-                      )}
-                      <span className="min-w-0 flex-1 truncate text-foreground">{p.title}</span>
-                      {p.published ? null : (
-                        <span className="text-caption text-muted-foreground">
-                          {copy.policyHidden}
-                        </span>
-                      )}
-                      <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </DataCard>
-            <DataCard title={copy.whereHeading}>
-              <ul className="flex list-disc flex-col gap-1.5 pl-4 text-caption text-muted-foreground">
-                {copy.where.map((line) => (
-                  <li key={line}>{line}</li>
-                ))}
-              </ul>
-            </DataCard>
-          </>
-        }
-      />
+              {hasFacts ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="w-full"
+                  disabled={busy !== null}
+                  onClick={handleScan}
+                >
+                  {busy === 'scan' ? <RefreshCw className="animate-spin" /> : null}
+                  {scanLabel}
+                </Button>
+              ) : null}
+              <p className="text-caption text-muted-foreground">{copy.scanNote}</p>
+            </section>
+          </aside>
+        </div>
+      </div>
     </PageBody>
   )
 }

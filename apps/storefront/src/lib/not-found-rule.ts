@@ -1,4 +1,4 @@
-export type NotFoundRequest = {
+type NotFoundRequest = {
   /** The store renders an imported Shopify theme. */
   imported: boolean
   /** Answered with the RSC payload alone (a client navigation, an action). */

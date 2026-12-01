@@ -70,7 +70,7 @@ export function buildSnapmintOrderId(input: CreatePaymentInput): string {
     .slice(0, ORDER_ID_MAX_LEN)
 }
 
-export type SnapmintAddress = {
+type SnapmintAddress = {
   addressLine1: string
   addressLine2?: string
   zip: number

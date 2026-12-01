@@ -209,7 +209,7 @@ export function mapShiprocketStatus(status: string | undefined): ShipmentStatus 
 const NO_BOX_CM = 10
 
 /** The parcel's box as Shiprocket's order APIs take it (cm), like RapidShyp's `packageDetails`. */
-export function boxCm(box: CreateShipmentInput['dimensionsCm']) {
+function boxCm(box: CreateShipmentInput['dimensionsCm']) {
   const side = (cm: number | undefined) => (cm && cm > 0 ? Math.round(cm * 100) / 100 : NO_BOX_CM)
   return { length: side(box?.length), breadth: side(box?.width), height: side(box?.height) }
 }

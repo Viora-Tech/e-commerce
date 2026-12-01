@@ -8,7 +8,7 @@ export const addDays = (d: Date, n: number) =>
   new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)
 
 /** Sunday of the week `d` is in. */
-export const startOfWeek = (d: Date) => addDays(startOfDay(d), -d.getDay())
+const startOfWeek = (d: Date) => addDays(startOfDay(d), -d.getDay())
 
 /** "2026-11-29" in local time, to group posts by day. */
 export const localKey = (d: Date) =>

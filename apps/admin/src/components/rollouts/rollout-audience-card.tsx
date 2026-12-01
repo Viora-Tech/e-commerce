@@ -9,7 +9,7 @@ import { Input } from '@commerce/ui/shadcn/input'
 import { Label } from '@commerce/ui/shadcn/label'
 import { Slider } from '@commerce/ui/shadcn/slider'
 import { Switch } from '@commerce/ui/shadcn/switch'
-import DataCard from '@/components/layout/data-card'
+import MarketsSection from '@/components/markets/markets-section'
 import { rolloutsContent } from '@/data/rollouts'
 import { useCopy } from '@/hooks/use-copy'
 import { type AudienceForm, DEFAULT_AUDIENCE } from './rollout-form-state'
@@ -61,7 +61,7 @@ export default function RolloutAudienceCard({
   const copy = form.audience
 
   return (
-    <DataCard title={copy.heading} subtitle={copy.subtitle}>
+    <MarketsSection title={copy.heading} className="p-4">
       <FieldGroup>
         <Field>
           <Label
@@ -177,6 +177,6 @@ export default function RolloutAudienceCard({
           </>
         ) : null}
       </FieldGroup>
-    </DataCard>
+    </MarketsSection>
   )
 }

@@ -14,7 +14,7 @@ import { PLAIN_PREFIX } from '../routing'
  */
 
 /** The page kinds the plain path draws so far. */
-export type PlainKind = 'home' | 'page'
+type PlainKind = 'home' | 'page'
 
 /** Our own route under `/pages/` (`app/-s/[storeId]/pages/wishlist`), never a theme page. */
 const OWN_PAGES = new Set(['wishlist'])

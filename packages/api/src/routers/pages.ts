@@ -2,6 +2,7 @@ import { permissions } from '@commerce/core'
 import { z } from 'zod'
 import { can } from '../procedures'
 import { createPage, deletePage, getPage, listPages, updatePage } from '../services/page.service'
+import { pageBodies } from '../services/page-bodies'
 
 const handle = z
   .string()
@@ -17,7 +18,12 @@ const templateSuffix = z
 const body = z.record(z.string(), z.unknown()).nullable()
 
 export const pagesRouter = {
-  list: can(permissions.ONLINE_STORE_READ).handler(({ context }) => listPages(context.tx)),
+  /** Each page with its content (`body`), for the list's Content column, as Shopify's. */
+  list: can(permissions.ONLINE_STORE_READ).handler(async ({ context }) => {
+    const rows = await listPages(context.tx)
+    const bodies = await pageBodies(context.tx)
+    return rows.map((r) => ({ ...r, body: bodies.get(r.id) ?? null }))
+  }),
 
   get: can(permissions.ONLINE_STORE_READ)
     .input(z.object({ id: z.uuid() }))

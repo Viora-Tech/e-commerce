@@ -18,7 +18,7 @@ export const ANONYMOUS_SESSION_TTL_SECONDS = 30 * 60
 /** Prefix that keeps cookieless ids apart from the cookie ids (UUIDs) in reports. */
 const ID_PREFIX = 'anon:'
 
-export type AnonymousVisitInput = {
+type AnonymousVisitInput = {
   secret: string
   /** IST calendar day, `YYYY-MM-DD`. */
   day: string

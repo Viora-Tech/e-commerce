@@ -12,7 +12,7 @@
 
 export class ShopifyOAuthError extends Error {}
 
-export type ClientCredentialsToken = {
+type ClientCredentialsToken = {
   accessToken: string
   /** ISO timestamp; refresh a little before this. */
   expiresAt: string

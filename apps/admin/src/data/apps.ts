@@ -43,7 +43,7 @@ export const appsContent = {
   },
   statusError: 'Error',
   listing: {
-    back: 'Installed apps',
+    back: 'Apps',
     installed: 'Installed',
     whatItDoes: 'What it does',
     access: 'What it can access',

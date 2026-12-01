@@ -28,7 +28,7 @@ import { aiStoreFacts, effectiveAiPlan } from '@commerce/core/ai-runtime'
 import type { StoreScope } from '../../procedures'
 import { ASSISTANT_PERMISSIONS } from './assistant/registry'
 
-export type AiStatus = {
+type AiStatus = {
   /** A gateway key is set (or the dev mock is on). False: hide every AI button. */
   configured: boolean
   /** Which AI buttons this member sees: configured, turned on for the store, and allowed by their role. */
@@ -69,7 +69,7 @@ export async function aiStatus(ctx: StoreContext, scope: StoreScope): Promise<Ai
   }
 }
 
-export type AiSettingsView = {
+type AiSettingsView = {
   configured: boolean
   provider: 'gateway' | 'openrouter' | 'mock' | null
   plan: AiPlan

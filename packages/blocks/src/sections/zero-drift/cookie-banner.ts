@@ -14,7 +14,7 @@ import { inlineRichtext, inlineText } from '../inline-fields'
  *        these settings, the admin canvas a static `components/sections/zero-drift/cookie-banner.tsx`.
  */
 
-export type CookieBannerPosition = (typeof copy.positionOptions)[number]['value']
+type CookieBannerPosition = (typeof copy.positionOptions)[number]['value']
 
 /** The banner's look and labels. Inline-edited copy arrives as React nodes in the editor. */
 export type CookieBannerSettings = {

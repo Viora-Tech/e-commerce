@@ -18,11 +18,11 @@ import { checkoutContent } from '@/data/checkout'
  */
 
 /** Where a window came from: the courier's answer, the rate's own days, or the store's defaults. */
-export type WindowSource = 'courier' | 'rate' | 'policy'
+type WindowSource = 'courier' | 'rate' | 'policy'
 
 export type RateWindow = { earliest: string; latest: string; source: WindowSource }
 
-export type RateDays = { minTransitDays: number | null; maxTransitDays: number | null }
+type RateDays = { minTransitDays: number | null; maxTransitDays: number | null }
 
 const copy = checkoutContent.delivery
 

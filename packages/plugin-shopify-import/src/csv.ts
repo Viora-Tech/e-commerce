@@ -10,7 +10,7 @@ export type CsvRow = {
   matching: (test: (header: string) => boolean) => { header: string; value: string }[]
 }
 
-export type CsvTable = { headers: string[]; rows: CsvRow[] }
+type CsvTable = { headers: string[]; rows: CsvRow[] }
 
 export function readTable(text: string): CsvTable {
   const raw = parseCsv(text)

@@ -64,7 +64,7 @@ export async function assignVisitor(storeId: string, visitorId: string): Promise
   return evaluator ? evaluator.assign(visitorId) : NO_ASSIGNMENTS
 }
 
-export type RequestExperiments = {
+type RequestExperiments = {
   /** The anonymous visitor id, when the shopper allowed analytics and has one. */
   visitorId: string | null
   assignments: Assignments

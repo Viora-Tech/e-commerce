@@ -65,7 +65,7 @@ export const align = {
   ],
 } as const
 
-export type RenderArgs = Record<string, unknown> & { puck?: { isEditing?: boolean } }
+type RenderArgs = Record<string, unknown> & { puck?: { isEditing?: boolean } }
 
 /** A block config: its fields plus the `style` panel, its defaults plus the default style. */
 export const component = (

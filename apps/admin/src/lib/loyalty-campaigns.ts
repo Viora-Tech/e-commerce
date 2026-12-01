@@ -53,7 +53,7 @@ export function timelineWeeks(now: Date, before = 2, after = 9): Date[] {
   return Array.from({ length: before + 1 + after }, (_, i) => new Date(first + i * WEEK_MS))
 }
 
-export type TimelineBar = {
+type TimelineBar = {
   id: string
   /** Left edge and width as fractions (0..1) of the strip. */
   left: number

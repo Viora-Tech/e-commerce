@@ -14,7 +14,7 @@ export type AutopayState = Awaited<ReturnType<typeof api.billing.autopay>>
 
 type AutopayRowProps = { autopay: AutopayState; billingReady: boolean }
 
-/** Plan & billing → Next bill: UPI AutoPay on, waiting for the mandate, failed, or off. */
+/** Billing profile and the cycle card: UPI AutoPay on, waiting for the mandate, failed, or off. */
 export default function AutopayRow({ autopay, billingReady }: AutopayRowProps) {
   // Hooks
   const copy = useCopy(billingContent)

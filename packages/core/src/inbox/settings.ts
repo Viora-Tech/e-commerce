@@ -1,6 +1,7 @@
 /** SOURCE OF TRUTH: InboxSettingsSchema, parseInboxSettings, isInboxAvailable — WHAT: the Inbox app's settings (greeting, away message, availability and weekly hours, contact capture, require sign-in, email fallback, retention, and the widget's look), kept in `store.apps.settings.inbox` with no table, and whether staff are "online" now in the store's time zone / WHY: the widget's away line, the contact-capture rule and the email fallback all hang on one reading of these. Pure. */
 import { wallClock } from '@commerce/dates'
 import { z } from 'zod'
+import { InboxTrainingSchema, parseInboxTraining } from './training'
 import { InboxWidgetSchema, parseInboxWidget } from './widget'
 
 const Time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'A time like 09:30')
@@ -31,8 +32,8 @@ export type InboxAiMode = (typeof INBOX_AI_MODES)[number]
 
 /** Longest store knowledge the merchant can give the AI agent (FAQ, sizing, delivery notes). */
 export const INBOX_AI_KNOWLEDGE_MAX = 4000
-/** Longest brand voice note: how the AI agent should sound, in the merchant's words. */
-export const INBOX_AI_VOICE_MAX = 500
+/** Longest persona (Shopify's Agent › Persona): how the AI agent should sound, in the merchant's words. */
+export const INBOX_AI_VOICE_MAX = 4000
 /** Question buttons a shopper can tap before writing (audit #139): how many, and how long. */
 export const INBOX_QUESTIONS_MAX = 4
 export const INBOX_QUESTION_MAX = 80
@@ -81,10 +82,13 @@ export const InboxSettingsSchema = z.object({
     voice: '',
     questions: [],
   }),
+  /** Replies picked in Agent › Practice scenarios (`training.ts`); saved by its own call only. */
+  training: z.preprocess((v) => parseInboxTraining(v), InboxTrainingSchema),
 })
 export type InboxSettings = z.infer<typeof InboxSettingsSchema>
 
-export const InboxSettingsPatchSchema = InboxSettingsSchema.partial()
+/** Training is saved by `inbox.training.choose` only, so a settings form never overwrites it. */
+export const InboxSettingsPatchSchema = InboxSettingsSchema.omit({ training: true }).partial()
 export type InboxSettingsPatch = z.infer<typeof InboxSettingsPatchSchema>
 
 export const DEFAULT_INBOX_SETTINGS: InboxSettings = InboxSettingsSchema.parse({})

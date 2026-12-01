@@ -11,7 +11,7 @@ const plural = (n: number, one: string, many: string) =>
   `${n.toLocaleString('en-IN')} ${n === 1 ? one : many}`
 
 /** What a reason line can say: the Shopify value it is about, and the two sides of a difference. */
-export type ReasonValues = { name: string; detail: string; from: string; to: string }
+type ReasonValues = { name: string; detail: string; from: string; to: string }
 
 /** Shopify importer › Store settings: check what Shopify has, choose parts, import, see what happened. */
 export const shopifyImportSettingsContent = {

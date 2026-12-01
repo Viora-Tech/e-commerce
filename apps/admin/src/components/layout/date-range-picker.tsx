@@ -4,8 +4,14 @@ import { ChevronDown, Clock } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Calendar } from '@commerce/ui/shadcn/calendar'
-import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
 import { Popover, PopoverContent, PopoverTrigger } from '@commerce/ui/shadcn/popover'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@commerce/ui/shadcn/select'
 import { Switch } from '@commerce/ui/shadcn/switch'
 import { useId, useState } from 'react'
 import { dateRangeContent } from '@/data/date-range'
@@ -19,6 +25,7 @@ import {
   rangeFor,
 } from '@/lib/home-range'
 import BigSaleDays from './big-sale-days'
+import LastRangeRow from './last-range-row'
 
 type DateRangePickerProps = {
   range: HomeRange
@@ -73,6 +80,8 @@ export default function DateRangePicker({
   const switchId = useId()
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState(range)
+  /** Bumped by the Last row so the calendar re-opens on the new span's months. */
+  const [jump, setJump] = useState(0)
   const [comparing, setComparing] = useState(compare !== 'none')
   const [against, setAgainst] = useState<Exclude<RangeCompare, 'none'>>(
     compare === 'year' ? 'year' : 'previous',
@@ -96,6 +105,11 @@ export default function DateRangePicker({
     if (!picked?.from) return
     const from = toIso(picked.from)
     setDraft({ preset: 'custom', from, to: picked.to ? toIso(picked.to) : from })
+  }
+
+  const handleLast = (picked: { from: string; to: string }) => {
+    setDraft({ preset: 'custom', ...picked })
+    setJump((n) => n + 1)
   }
 
   const handleApply = () => {
@@ -145,6 +159,7 @@ export default function DateRangePicker({
           ))}
         </ul>
         <div className="flex min-w-0 flex-col gap-3 p-3">
+          <LastRangeRow onPick={handleLast} />
           <div className="flex items-center gap-2 text-body">
             <span className="flex h-8 flex-1 items-center rounded-sm border border-input px-2.5 tabular-nums">
               <span className="sr-only">{copy.from} </span>
@@ -159,6 +174,7 @@ export default function DateRangePicker({
             </span>
           </div>
           <Calendar
+            key={jump}
             mode="range"
             numberOfMonths={2}
             defaultMonth={monthBefore(toDate(draft.to))}
@@ -174,18 +190,21 @@ export default function DateRangePicker({
                   <Switch id={switchId} checked={comparing} onCheckedChange={setComparing} />
                   <label htmlFor={switchId}>{copy.compareTo}</label>
                 </span>
-                <NativeSelect
-                  size="sm"
-                  aria-label={copy.compareTo}
+                <Select
                   value={against}
                   disabled={!comparing}
-                  onChange={(e) => setAgainst(e.target.value === 'year' ? 'year' : 'previous')}
+                  onValueChange={(v) =>
+                    v !== null && setAgainst(v === 'year' ? 'year' : 'previous')
+                  }
                 >
-                  <NativeSelectOption value="previous">
-                    {copy.compareOptions.previous}
-                  </NativeSelectOption>
-                  <NativeSelectOption value="year">{copy.compareOptions.year}</NativeSelectOption>
-                </NativeSelect>
+                  <SelectTrigger size="sm" aria-label={copy.compareTo}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="previous">{copy.compareOptions.previous}</SelectItem>
+                    <SelectItem value="year">{copy.compareOptions.year}</SelectItem>
+                  </SelectContent>
+                </Select>
               </>
             ) : null}
             <span className="flex-1" />

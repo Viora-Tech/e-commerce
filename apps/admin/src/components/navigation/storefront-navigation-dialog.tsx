@@ -32,7 +32,7 @@ import { useRowIds } from '@/hooks/use-row-ids'
 import { api } from '@/lib/api-client'
 
 /** A menu as far as this dialog cares: what it is called, and the handle a pointer stores. */
-export type MenuOption = { handle: string; title: string }
+type MenuOption = { handle: string; title: string }
 
 type StorefrontNavigationDialogProps = {
   open: boolean

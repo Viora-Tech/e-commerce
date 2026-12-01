@@ -20,7 +20,7 @@ import { ORPCError } from '@orpc/server'
 import { type AiCallContext, finishAiCall, startAiCall } from './guard'
 import { logModelFailure } from './model-failure'
 
-export type SuggestKeywordsInput = {
+type SuggestKeywordsInput = {
   /** The saved product, for its Search Console queries; null while it is new. */
   productId: string | null
   title: string
@@ -34,7 +34,7 @@ export type SuggestKeywordsInput = {
   current: string[]
 }
 
-export type SuggestKeywordsResult = {
+type SuggestKeywordsResult = {
   keywords: SuggestedKeyword[]
   /** How many real Search Console queries grounded the suggestions (0 without a connection). */
   searchQueries: number

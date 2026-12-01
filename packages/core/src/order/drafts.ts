@@ -12,10 +12,12 @@ import { convertCheckoutDraft, isCheckoutDraft } from './checkout-draft'
 import { CustomItemSchema, ensureCustomItemVariant } from './custom-item'
 import { DraftAddressSchema, DraftBillingSchema, writeAddress, writeBilling } from './draft-billing'
 import { draftMoney } from './draft-discount'
+import { assertDraftOrderSellable } from './draft-market'
 import { routeAndBillDraft } from './draft-place'
 import { markPreorderLines } from './draft-preorder'
 import { draftPlaceholder, isDraftPlaceholder } from './draft-ref'
 import { releaseDraftHold, reserveDraft } from './draft-reserve'
+import { DraftShippingRateSchema, draftShippingColumns } from './draft-shipping-rate'
 import { draftStoreCredit, setDraftStoreCredit, spendDraftStoreCredit } from './draft-store-credit'
 import { takeDraftNumber, takeOrderNumber } from './order-number'
 import { PaymentTermsSchema, paymentDueAt } from './payment-terms'
@@ -82,6 +84,8 @@ export const DraftInputSchema = z.object({
   /** A store discount code; when set it replaces the manual discount above. */
   discountCode: z.string().trim().max(60).nullish(),
   shippingPaise: z.number().int().min(0).default(0),
+  /** The rate picked in "Add shipping" (a courier service abroad); null for a typed charge. */
+  shippingRate: DraftShippingRateSchema.nullish(),
   paymentMethod: z.string().trim().max(60).nullish(),
   /** "Payment due later" (#1029): place the order now, collect by these terms. */
   paymentTerms: PaymentTermsSchema.nullish(),
@@ -224,7 +228,11 @@ export async function createDraft(ctx: StoreContext, input: DraftInput) {
   if (!o) throw new CommerceError('DRAFT_INSERT_FAILED', 'draft insert returned nothing')
   const lines = await writeLines(ctx, o.id, input)
   const t = await draftMoney(ctx, lines, input)
-  await ctx.tx.update(order).set(t).where(eq(order.id, o.id))
+  const ship = draftShippingColumns(input.shippingRate, t.shippingPaise)
+  await ctx.tx
+    .update(order)
+    .set({ ...t, ...ship })
+    .where(eq(order.id, o.id))
   await setDraftStoreCredit(ctx, {
     orderId: o.id,
     customerId: input.customerId ?? null,
@@ -258,6 +266,7 @@ export async function updateDraft(ctx: StoreContext, id: string, input: DraftInp
       paymentMethod: input.paymentMethod ?? null,
       ...draftTerms(input),
       ...t,
+      ...draftShippingColumns(input.shippingRate, t.shippingPaise, existing.shipping),
     })
     .where(eq(order.id, id))
     .returning({ id: order.id })
@@ -298,13 +307,13 @@ export async function deleteDraft(ctx: StoreContext, id: string) {
   return (await deleteDrafts(ctx, [id])) === 1
 }
 
+/** Payment rows that never took money: a draft's delete removes them with it. */
+const UNFINISHED_PAYMENTS = new Set<string>(['created', 'pending', 'failed', 'cancelled'])
+
 /**
  * Delete several drafts at once (the list's bulk action). Only rows still in `draft` go; an id
  * that converted in the meantime is left alone, and the count says how many went.
  */
-/** Payment rows that never took money: a draft's delete removes them with it. */
-const UNFINISHED_PAYMENTS = new Set<string>(['created', 'pending', 'failed', 'cancelled'])
-
 export async function deleteDrafts(ctx: StoreContext, ids: readonly string[]) {
   if (ids.length === 0) return 0
   // Locked so a conversion running at the same time waits, then finds the row gone.
@@ -398,6 +407,8 @@ export async function convertDraft(
   ) {
     throw new DraftNeedsShippingAddress(ctx.storeId)
   }
+  // Abroad: a market must sell there (its catalog's products only), and never on COD.
+  await assertDraftOrderSellable(ctx, id, opts.paymentMethod ?? o.paymentMethod)
   /* A code on the draft counts a use now, under checkout's lock and limits, so usage limits
      and per-customer caps hold and the code's usage lists this order. Out of uses: refused
      (DiscountUnavailable), and the merchant removes the code to place it. */
@@ -414,7 +425,7 @@ export async function convertDraft(
   // Its own hold (#1030) is given back first, so the stock below is held once, for the order.
   await releaseDraftHold(ctx, o)
   // Routed, held and billed like a checkout (draft-place.ts); its stock guard stops an oversell.
-  const { parcels, preorders, billed } = await routeAndBillDraft(ctx, o, lines)
+  const { parcels, preorders, billed, taxRegime } = await routeAndBillDraft(ctx, o, lines)
   await markPreorderLines(ctx, lines, parcels, preorders)
 
   // Cost at sale is the variant's cost when the draft becomes an order (order/profit.ts).
@@ -454,6 +465,8 @@ export async function convertDraft(
       paymentMethod: method,
       placedAt,
       paymentDueAt: dueAt,
+      // Zero-rated under a LUT when it ships abroad, as a checkout abroad is.
+      taxRegime,
       ...(billed.tax
         ? {
             taxPaise: billed.tax.taxPaise,

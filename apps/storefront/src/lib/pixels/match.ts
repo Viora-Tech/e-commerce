@@ -20,7 +20,7 @@ import {
 const ME_PATH = '/api/px/me'
 
 /** How long the pixel waits for `/api/px/me` before starting without matching. */
-export const MATCH_WAIT_MS = 1500
+const MATCH_WAIT_MS = 1500
 
 async function sha256Hex(value: string): Promise<string> {
   const bytes = new TextEncoder().encode(value)

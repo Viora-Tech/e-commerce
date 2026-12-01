@@ -38,7 +38,7 @@ export const BLUEDART_PATHS = {
 export type BluedartProfile = { LoginID: string; LicenceKey: string; Api_type: 'S' }
 
 /** Blue Dart's common error envelope. On HTTP 400 it sometimes arrives as `error-response: [..]`. */
-export type BluedartStatus = { StatusCode?: string; StatusInformation?: string }
+type BluedartStatus = { StatusCode?: string; StatusInformation?: string }
 type ErrorFields = {
   IsError?: boolean | string
   Status?: BluedartStatus[]
@@ -105,7 +105,7 @@ export type TrackScan = {
   }
 }
 
-export type TrackShipment = {
+type TrackShipment = {
   WaybillNo?: string
   Status?: string
   StatusType?: string
@@ -223,7 +223,7 @@ export function pickupSlot(now: Date): { date: Date; time: string } {
   return { date, time: '1600' }
 }
 
-export type WaybillOptions = {
+type WaybillOptions = {
   customerCode: string
   originArea: string
   productCode: string

@@ -27,7 +27,7 @@ import {
 import { loadPostableProduct } from './stock'
 import { unpostableReason } from './stock-rules'
 
-export type PublishDeps = {
+type PublishDeps = {
   fetch: typeof fetch
   app: SocialMetaApp | null
   now: () => Date
@@ -45,7 +45,7 @@ const NOT_READY_MS = 60_000
 /** After this many not-ready rounds the container is given up and a new one made. */
 const MAX_NOT_READY = 10
 
-export type PublishJobData = { targetId: string }
+type PublishJobData = { targetId: string }
 
 const targetIdOf = (data: unknown): string | null => {
   const id = (data as Partial<PublishJobData> | null)?.targetId

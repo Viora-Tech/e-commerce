@@ -85,7 +85,7 @@ async function setShortCookie(name: string, value: string, maxAgeSeconds: number
   })
 }
 
-export type ActionResult = { ok: boolean; error?: string }
+type ActionResult = { ok: boolean; error?: string }
 
 /** "Email me a sign-in link": a one-time link to the store's own domain. */
 export async function requestMagicLinkAction(
@@ -267,7 +267,7 @@ export async function startTruecallerAction(
   }
 }
 
-export type TruecallerPollResult =
+type TruecallerPollResult =
   | { state: 'pending' }
   | { state: 'failed'; error?: string }
   | { state: 'ready'; next: string }

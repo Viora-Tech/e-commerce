@@ -29,6 +29,7 @@ import { useSetupNext } from '@/hooks/use-setup-next'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
 import GeneralCompletion, { detailsDone } from './general-completion'
+import GeneralHome from './general-home'
 import SettingsCard from './settings-card'
 import SettingsDrill from './settings-drill'
 import SettingsDrillPanel from './settings-drill-panel'
@@ -181,9 +182,20 @@ export default function GeneralSettings() {
           backLabel={copy.rows.back}
           header={{
             title: copy.title,
-            subtitle: copy.intro,
             notice: savedDetails ? <GeneralCompletion details={savedDetails} /> : null,
           }}
+          home={
+            <GeneralHome
+              form={form}
+              addressMissing={addressMissing}
+              formatsValue={`${form.currency} · ${timezoneItems[form.timezone] ?? form.timezone}`}
+              needsFix={{
+                'store-details': errorIn(errors, ['name', 'contactEmail', 'contactPhone']),
+                address: errorIn(errors, ['address.pincode']),
+                formats: errorIn(errors, ['moneyFormat']),
+              }}
+            />
+          }
         >
           <SettingsDrillPanel id="store-details">
             <SettingsCard

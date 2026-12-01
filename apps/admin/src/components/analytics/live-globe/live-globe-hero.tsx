@@ -1,6 +1,7 @@
 'use client'
 
 import type { DashboardSummary } from '@commerce/api'
+import { cn } from '@commerce/ui/lib/utils'
 import { useReducedMotion } from 'motion/react'
 import { useTheme } from 'next-themes'
 import type { ComponentType, ReactNode } from 'react'
@@ -15,12 +16,12 @@ import type { GlobeCanvasProps } from './types'
 
 type LiveGlobeHeroProps = {
   initial: DashboardSummary
-  /** The page title, summary and Pause button: a glass pill over the top-left of the globe. */
+  /** The slim "Live view · Just now" bar with its buttons, above the globe. */
   header: ReactNode
-  /** The stats card: the left edge on wide screens, stacked at the bottom on phones. */
-  left: ReactNode
-  /** The activity card: the right edge on wide screens, under the stats on phones. */
-  right: ReactNode
+  /** The column of metric cards: the left edge on wide screens, at the bottom on phones. */
+  panel: ReactNode
+  /** The eye button hid the panel: the globe takes the whole stage. */
+  panelHidden?: boolean
 }
 
 /** Where the camera eases to on load: a point roughly in the middle of India. Also "Start
@@ -44,11 +45,16 @@ function loadGlobe(): Promise<ComponentType<GlobeCanvasProps>> {
 }
 
 /**
- * The Live view stage (Shopify Live View): our own WebGL globe (lazy-loaded, see `loadGlobe`)
- * fills the whole panel as a free-flowing backdrop, and the stats float above it. Zooming
- * grows the globe underneath the cards.
+ * The Live view stage, laid out as Shopify's Live View: the slim bar on top, a scrolling column
+ * of metric cards on the left and our own WebGL globe (lazy-loaded, see `loadGlobe`) filling the
+ * rest. Hiding the panel gives the globe the whole stage.
  */
-export default function LiveGlobeHero({ initial, header, left, right }: LiveGlobeHeroProps) {
+export default function LiveGlobeHero({
+  initial,
+  header,
+  panel,
+  panelHidden = false,
+}: LiveGlobeHeroProps) {
   // Hooks
   const copy = useCopy(liveGlobeContent)
   const locale = useLocale()
@@ -113,47 +119,45 @@ export default function LiveGlobeHero({ initial, header, left, right }: LiveGlob
         : INDIA_FOCUS
 
   return (
-    <section className="relative size-full">
-      {webglOk ? (
-        <div className="absolute inset-0">
-          {Globe ? (
-            <Globe
-              className="h-full"
-              markers={markers}
-              arcs={arcs}
-              reducedMotion={Boolean(reducedMotion)}
-              dark={dark}
-              focus={focus}
-              activeId={activeId}
-              onActiveChange={setActiveId}
-              settings={settings}
-              onSettingsChange={update}
-              onSettingsReset={reset}
-            />
-          ) : null}
-          <p className="pointer-events-none absolute right-4 bottom-2 hidden text-caption text-muted-foreground lg:block">
-            {copy.credit}
-          </p>
-        </div>
-      ) : null}
-      <div className="pointer-events-none relative z-10 flex size-full flex-col gap-3 p-3 md:p-5">
-        {/* Stops short of the top-right, where the globe keeps its own gear and zoom buttons. */}
-        <div className="glass-bar pointer-events-auto w-fit max-w-[calc(100%-9.5rem)] rounded-2xl px-4 py-3 md:max-w-[calc(100%-11rem)]">
-          {header}
-        </div>
-        {webglOk ? null : (
-          <p className="mx-auto hidden max-w-md text-center text-caption text-muted-foreground lg:block">
+    <section className="flex size-full flex-col">
+      <div className="px-3 pt-3 pb-2 md:px-5 md:pt-4">{header}</div>
+      <div className="relative min-h-0 flex-1">
+        {webglOk ? (
+          <div
+            className={cn(
+              'absolute inset-0 transition-[left] duration-200',
+              !panelHidden && 'lg:left-[29rem]',
+            )}
+          >
+            {Globe ? (
+              <Globe
+                className="h-full"
+                markers={markers}
+                arcs={arcs}
+                reducedMotion={Boolean(reducedMotion)}
+                dark={dark}
+                focus={focus}
+                activeId={activeId}
+                onActiveChange={setActiveId}
+                settings={settings}
+                onSettingsChange={update}
+                onSettingsReset={reset}
+              />
+            ) : null}
+            <p className="pointer-events-none absolute right-4 bottom-2 hidden text-caption text-muted-foreground lg:block">
+              {copy.credit}
+            </p>
+          </div>
+        ) : (
+          <p className="absolute inset-x-0 top-1/3 mx-auto hidden max-w-md text-center text-caption text-muted-foreground lg:block">
             {copy.heroUnsupported}
           </p>
         )}
-        <div className="flex min-h-0 flex-1 flex-col justify-end gap-3 lg:flex-row lg:items-start lg:justify-between">
-          <div className="pointer-events-auto flex max-h-[55%] min-w-0 flex-col gap-3 overflow-y-auto lg:max-h-full lg:w-[22rem] lg:shrink-0">
-            {left}
+        {panelHidden ? null : (
+          <div className="absolute inset-x-0 bottom-0 z-10 flex max-h-[55%] flex-col gap-3 overflow-y-auto px-3 pb-3 md:px-5 lg:top-0 lg:right-auto lg:max-h-none lg:w-[29rem] lg:pr-3">
+            {panel}
           </div>
-          <div className="pointer-events-auto flex max-h-[40%] min-w-0 flex-col gap-3 overflow-y-auto lg:max-h-full lg:w-[22rem] lg:shrink-0">
-            {right}
-          </div>
-        </div>
+        )}
       </div>
     </section>
   )

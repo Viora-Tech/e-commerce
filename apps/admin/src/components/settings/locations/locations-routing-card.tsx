@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import ChoiceField from '@/components/apps/gst-invoices/choice-field'
-import SettingsCard from '@/components/settings/settings-card'
+import PaymentsSection from '@/components/payments/payments-section'
 import { businessGstContent } from '@/data/business-gst'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
@@ -50,23 +50,30 @@ export default function LocationsRoutingCard({ maxParcels, canManage }: Location
   const options = CHOICES.map((n) => ({ value: String(n), label: copy.parcels(n) }))
 
   return (
-    <SettingsCard title={copy.heading} description={copy.help}>
-      {canManage ? (
-        <div className="max-w-80">
-          <ChoiceField
-            id="max-parcels"
-            label={copy.maxParcels}
-            value={value}
-            options={options}
-            onChange={handleChange}
-            help={copy.maxParcelsHelp}
-          />
+    <PaymentsSection
+      id="locations-routing"
+      heading={copy.heading}
+      description={copy.help}
+      empty={
+        <div className="p-5">
+          {canManage ? (
+            <div className="max-w-80">
+              <ChoiceField
+                id="max-parcels"
+                label={copy.maxParcels}
+                value={value}
+                options={options}
+                onChange={handleChange}
+                help={copy.maxParcelsHelp}
+              />
+            </div>
+          ) : (
+            <p className="text-body">
+              {copy.maxParcels}: {copy.parcels(maxParcels)}
+            </p>
+          )}
         </div>
-      ) : (
-        <p className="text-body">
-          {copy.maxParcels}: {copy.parcels(maxParcels)}
-        </p>
-      )}
-    </SettingsCard>
+      }
+    />
   )
 }

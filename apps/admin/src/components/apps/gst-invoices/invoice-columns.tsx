@@ -11,7 +11,7 @@ import type { api } from '@/lib/api-client'
 import { formatPaise } from '@/lib/money'
 import { routes } from '@/lib/routes'
 
-export type InvoiceRow = Awaited<ReturnType<typeof api.gstInvoices.list>>['rows'][number]
+type InvoiceRow = Awaited<ReturnType<typeof api.gstInvoices.list>>['rows'][number]
 
 type Copy = {
   list: (typeof gstInvoicesContent)['list']

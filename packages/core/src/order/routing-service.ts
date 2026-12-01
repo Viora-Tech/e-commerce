@@ -27,7 +27,7 @@ import { gstinState } from '../tax/gstin'
 import { stateCode } from '../tax/states'
 import { type RoutedParcel, type RoutingLocation, routeOrder } from './routing'
 
-export type RouteLineInput = {
+type RouteLineInput = {
   key: string
   variantId: string
   quantity: number
@@ -46,7 +46,7 @@ type Level = { id: string; variantId: string; locationId: string; onHand: number
  * Every location that ships online orders, with what it bills under, ready for routing. A store
  * whose merchant switched every location off still sells from its default location.
  */
-export async function loadRoutingLocations(
+async function loadRoutingLocations(
   tx: StoreTx,
   storeId: string,
 ): Promise<Omit<RoutingLocation, 'available'>[]> {

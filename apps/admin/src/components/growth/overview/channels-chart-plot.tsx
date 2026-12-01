@@ -6,12 +6,11 @@ import {
   ChartTooltip,
   ChartTooltipContent,
 } from '@commerce/ui/shadcn/chart'
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
+import { Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis } from 'recharts'
 
 type ChannelsChartPlotProps = {
-  points: { label: string; value: number }[]
-  /** Nothing tracked yet: the usual channels at zero, with no tooltip. */
-  flat: boolean
+  /** One bar per channel; `color` is its traffic type's chart colour. */
+  points: { label: string; value: number; color: string }[]
   /** The metric's name, for the tooltip. */
   label: string
   format: (n: number) => string
@@ -20,7 +19,7 @@ type ChannelsChartPlotProps = {
 const AXIS_TICK = { fontSize: 12, fill: 'var(--muted-foreground)' }
 
 /** The bars of `ChannelsChartCard`, which holds their height while recharts loads. */
-export default function ChannelsChartPlot({ points, flat, label, format }: ChannelsChartPlotProps) {
+export default function ChannelsChartPlot({ points, label, format }: ChannelsChartPlotProps) {
   // Render logic
   const config = { value: { label, color: 'var(--chart-1)' } } satisfies ChartConfig
 
@@ -34,8 +33,6 @@ export default function ChannelsChartPlot({ points, flat, label, format }: Chann
           axisLine={{ stroke: 'var(--border)' }}
           allowDecimals={false}
           tick={AXIS_TICK}
-          domain={flat ? [0, 1] : [0, 'auto']}
-          ticks={flat ? [0] : undefined}
           tickFormatter={(v: number) => format(v)}
         />
         <YAxis
@@ -43,32 +40,28 @@ export default function ChannelsChartPlot({ points, flat, label, format }: Chann
           dataKey="label"
           tickLine={false}
           axisLine={false}
-          width={104}
+          width={112}
           tick={AXIS_TICK}
         />
-        {flat ? null : (
-          <ChartTooltip
-            cursor={{ fill: 'var(--muted)' }}
-            content={
-              <ChartTooltipContent
-                hideIndicator
-                formatter={(v) => (
-                  <span className="flex w-full items-center justify-between gap-3">
-                    <span className="text-muted-foreground">{label}</span>
-                    <span className="font-semibold tabular-nums">{format(Number(v))}</span>
-                  </span>
-                )}
-              />
-            }
-          />
-        )}
-        <Bar
-          dataKey="value"
-          fill="var(--chart-1)"
-          radius={4}
-          maxBarSize={22}
-          isAnimationActive={false}
+        <ChartTooltip
+          cursor={{ fill: 'var(--muted)' }}
+          content={
+            <ChartTooltipContent
+              hideIndicator
+              formatter={(v) => (
+                <span className="flex w-full items-center justify-between gap-3">
+                  <span className="text-muted-foreground">{label}</span>
+                  <span className="font-semibold tabular-nums">{format(Number(v))}</span>
+                </span>
+              )}
+            />
+          }
         />
+        <Bar dataKey="value" radius={4} maxBarSize={22} isAnimationActive={false}>
+          {points.map((p) => (
+            <Cell key={p.label} fill={p.color} />
+          ))}
+        </Bar>
       </BarChart>
     </ChartContainer>
   )

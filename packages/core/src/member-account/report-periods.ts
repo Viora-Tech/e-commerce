@@ -1,7 +1,7 @@
 /** SOURCE OF TRUTH: team report periods — WHAT: which days a daily summary, weekly or monthly report covers, the period before it, its bars and its history columns, with their labels / WHY: pure, so the date edges (a week across two months, the 1st, IST midnight) are tested without a database */
 import { dayKey, formatInZone, startOfDay, startOfMonth, wallClock } from '@commerce/dates'
 
-export type ReportKind = 'daily' | 'weekly' | 'monthly'
+type ReportKind = 'daily' | 'weekly' | 'monthly'
 
 export type Span = { from: Date; to: Date }
 

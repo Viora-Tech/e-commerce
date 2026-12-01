@@ -14,7 +14,7 @@ export const SOCIAL_PERMISSIONS = [
 ] as const
 
 /** A Page or Instagram account found behind the token, with the token it publishes with. */
-export type DiscoveredAccount = {
+type DiscoveredAccount = {
   network: 'facebook' | 'instagram'
   externalId: string
   pageId: string
@@ -57,7 +57,7 @@ type PagesResponse = {
 }
 
 /** Step 1: the code from `FB.login` (`response_type: 'code'`) becomes the access token. */
-export async function exchangeSocialCode(
+async function exchangeSocialCode(
   fetchImpl: typeof fetch,
   app: SocialMetaApp,
   code: string,

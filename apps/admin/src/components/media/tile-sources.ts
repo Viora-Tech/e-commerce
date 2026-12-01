@@ -2,7 +2,7 @@
 import { type MediaVariants, pickVariantUrls } from '@commerce/core/media-loader'
 
 /** Tile width the variant is chosen for: a 4:3 tile is at most ~18rem wide, 2x for retina. */
-export const TILE_IMAGE_WIDTH = 640
+const TILE_IMAGE_WIDTH = 640
 
 /**
  * The URLs an image tile tries, best first: the pipeline's WebP copy at about the tile's width

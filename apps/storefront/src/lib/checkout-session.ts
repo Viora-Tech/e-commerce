@@ -13,7 +13,7 @@ import { cookies, headers } from 'next/headers'
  * or its theme code. Holds a signed {storeId, cartId, customerId} — the shopper's identity never
  * crosses as a readable cookie, only inside the signature.
  */
-export const CHECKOUT_SESSION_COOKIE = 'wc_checkout'
+const CHECKOUT_SESSION_COOKIE = 'wc_checkout'
 
 export async function writeCheckoutSession(p: CheckoutPayload): Promise<void> {
   const proto = (await headers()).get('x-forwarded-proto')
@@ -30,8 +30,4 @@ export async function readCheckoutSession(): Promise<CheckoutPayload | null> {
   if (!token) return null
   const v = verifyCheckoutSession(token, settingsSecret())
   return v.ok ? { storeId: v.storeId, cartId: v.cartId, customerId: v.customerId } : null
-}
-
-export async function clearCheckoutSession(): Promise<void> {
-  ;(await cookies()).delete(CHECKOUT_SESSION_COOKIE)
 }

@@ -14,15 +14,12 @@ export function pinKey(item: Pick<NavItem, 'href' | 'base'>): string {
 }
 
 /** The pins in force: the saved list, or the default rows while nothing was ever saved. */
-export function effectivePins(
-  pins: readonly string[] | null,
-  defaults: readonly string[],
-): string[] {
+function effectivePins(pins: readonly string[] | null, defaults: readonly string[]): string[] {
   return [...(pins ?? defaults)]
 }
 
 /** One row to draw: pinned, or shown only because the page on screen is inside it. */
-export type PinnedRow = { item: NavItem; key: string; pinned: boolean }
+type PinnedRow = { item: NavItem; key: string; pinned: boolean }
 
 /**
  * The rows to show, in the given order: every pinned row, plus an unpinned one while

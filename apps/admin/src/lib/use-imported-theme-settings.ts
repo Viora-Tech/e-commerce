@@ -9,7 +9,7 @@ import type { LiquidEditorInfo } from './use-liquid-theme'
 /** How long edits must stay still before the canvas head is rendered again with them. */
 const HEAD_SETTLE_MS = 300
 
-export type ImportedThemeSettings = {
+type ImportedThemeSettings = {
   /** Saved values with the unsaved edits over them, by setting id. */
   values: Record<string, unknown>
   /** What changed since the last save (a removed value is null). */

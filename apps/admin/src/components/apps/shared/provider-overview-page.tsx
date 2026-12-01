@@ -29,7 +29,7 @@ import {
   type SettingsKind,
 } from './provider-settings'
 
-export type OverviewCopy = {
+type OverviewCopy = {
   title: string
   subtitle: string
   notConnected: string

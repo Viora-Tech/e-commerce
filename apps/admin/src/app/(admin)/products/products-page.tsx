@@ -46,7 +46,7 @@ type BulkAction = Parameters<typeof api.products.bulk>[0]['action']
 type BulkResult = Awaited<ReturnType<typeof api.products.bulk>>
 
 /** First page rendered on the server so the table never paints empty. */
-export type ProductsInitial = {
+type ProductsInitial = {
   query: ListQuery<ProductStatus>
   result: ListResult
   stats: Stats

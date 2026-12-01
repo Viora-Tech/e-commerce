@@ -12,7 +12,7 @@ import Picture from '../components/picture'
 import { cx } from '../slot-types'
 import { useReducedMotion } from '../use-reduced-motion'
 
-export type TooltipPerson = {
+type TooltipPerson = {
   id: string
   name: ReactNode
   designation: ReactNode

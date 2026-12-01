@@ -7,7 +7,7 @@ import PillTabs from '@/components/layout/pill-tabs'
 import { useVisited } from '@/hooks/use-visited'
 import type { ProductLayout } from '@/lib/product-layout'
 
-export type ProductTabItem = {
+type ProductTabItem = {
   id: string
   label: string
   /** One line saying what the tab covers, shown above its cards. */

@@ -15,7 +15,7 @@ export type MessageGroupId =
   | 'app'
   | 'you'
 
-export type ChannelId = 'email' | 'whatsapp'
+type ChannelId = 'email' | 'whatsapp'
 
 export const notificationsSettingsContent = {
   title: 'Notifications',

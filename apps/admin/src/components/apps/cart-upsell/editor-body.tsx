@@ -1,7 +1,13 @@
 'use client'
 
 import type { CartDrawerConfig } from '@commerce/core/cart-upsell'
-import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@commerce/ui/shadcn/select'
 import { type CSSProperties, useState } from 'react'
 import { toast } from 'sonner'
 import { cartUpsellEditorContent } from '@/data/cart-upsell-editor'
@@ -137,16 +143,17 @@ export default function EditorBody({
             <label htmlFor="cu-version" className="text-caption font-medium">
               {copy.version.label}
             </label>
-            <NativeSelect
-              id="cu-version"
-              value={source}
-              onChange={(e) => handleSource(e.target.value)}
-            >
-              <NativeSelectOption value="draft">{copy.version.draft}</NativeSelectOption>
-              <NativeSelectOption value="live" disabled={!liveConfig}>
-                {liveConfig ? copy.version.live : copy.version.noLive}
-              </NativeSelectOption>
-            </NativeSelect>
+            <Select value={source} onValueChange={(v) => v !== null && handleSource(v)}>
+              <SelectTrigger id="cu-version">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="draft">{copy.version.draft}</SelectItem>
+                <SelectItem value="live" disabled={!liveConfig}>
+                  {liveConfig ? copy.version.live : copy.version.noLive}
+                </SelectItem>
+              </SelectContent>
+            </Select>
             {source === 'live' ? (
               <p className="text-caption text-muted-foreground">{copy.version.liveHelp}</p>
             ) : null}

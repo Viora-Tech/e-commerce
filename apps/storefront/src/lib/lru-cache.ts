@@ -7,7 +7,7 @@
 
 type Entry<V> = { value: V; size: number; expiresAt: number }
 
-export type LruOptions = {
+type LruOptions = {
   /** Total size the cache may hold; the least recently used entries go first. 0 turns it off. */
   maxSize: number
   now?: () => number

@@ -7,7 +7,6 @@ import { Skeleton } from '@commerce/ui/shadcn/skeleton'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import SearchField from '@/components/fields/search-field'
-import DataCard from '@/components/layout/data-card'
 import EmptyState from '@/components/layout/empty-state'
 import PillTabs from '@/components/layout/pill-tabs'
 import InlineState from '@/components/states/inline-state'
@@ -15,15 +14,15 @@ import { catalogsContent } from '@/data/catalogs'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
-import CatalogCsvActions from './catalog-csv-actions'
 import type { FixedPriceDraft } from './catalog-form-state'
 import CatalogPriceRows, { type PriceField } from './catalog-price-rows'
+import CatalogProductFilters, { type CatalogProductFilter } from './catalog-product-filters'
+import CatalogProductSortMenu, { type CatalogProductSort } from './catalog-product-sort'
 
 type Page = Awaited<ReturnType<typeof api.catalogs.productPrices>>
 
 type CatalogPriceTableCardProps = {
   catalogId: string
-  catalogName: string
   /** The adjustment typed on the pricing card, in basis points (null while not a number). */
   adjustmentBp: number | null
   includeCompareAt: boolean
@@ -46,11 +45,11 @@ type Tab = 'included' | 'excluded' | 'all'
 /**
  * Markets › Catalog › Products, as Shopify's table: Included / Excluded / All, search, a row per
  * product (its variants open under it) with the store price and the catalog's price and
- * compare-at price, ticked rows included in or excluded from the catalog, Export and Import.
+ * compare-at price, ticked rows included in or excluded from the catalog. Export and Import sit on
+ * the Products heading.
  */
 export default function CatalogPriceTableCard({
   catalogId,
-  catalogName,
   adjustmentBp,
   includeCompareAt,
   currency,
@@ -65,6 +64,8 @@ export default function CatalogPriceTableCard({
   const [tab, setTab] = useState<Tab>('included')
   const [query, setQuery] = useState('')
   const [search, setSearch] = useState('')
+  const [filter, setFilter] = useState<CatalogProductFilter>({})
+  const [sort, setSort] = useState<CatalogProductSort>('title-asc')
   const [page, setPage] = useState(1)
   const [data, setData] = useState<Page | null>(null)
   const [failed, setFailed] = useState(false)
@@ -83,17 +84,31 @@ export default function CatalogPriceTableCard({
     let cancelled = false
     setFailed(false)
     api.catalogs
-      .productPrices({ id: catalogId, tab, search: search || undefined, page, perPage: PER_PAGE })
+      .productPrices({
+        id: catalogId,
+        tab,
+        search: search || undefined,
+        ...filter,
+        sort,
+        page,
+        perPage: PER_PAGE,
+      })
       .then((next) => !cancelled && setData(next))
       .catch(() => !cancelled && setFailed(true))
     return () => {
       cancelled = true
     }
-  }, [catalogId, tab, search, page, attempt])
+  }, [catalogId, tab, search, filter, sort, page, attempt])
 
   // Event handlers
   const handleTab = (next: Tab) => {
     setTab(next)
+    setPage(1)
+    setSelected([])
+  }
+
+  const handleFilter = (next: CatalogProductFilter) => {
+    setFilter(next)
     setPage(1)
     setSelected([])
   }
@@ -150,22 +165,12 @@ export default function CatalogPriceTableCard({
   const selectDisabled = disabled || membershipLocked || moving
 
   return (
-    <DataCard
-      title={copy.heading}
-      subtitle={membershipLocked ? copy.saveFirst : copy.help}
-      action={
-        <CatalogCsvActions
-          catalogId={catalogId}
-          catalogName={catalogName}
-          currency={currency}
-          prices={prices}
-          disabled={disabled}
-          onImported={onPrices}
-        />
-      }
-    >
-      <div className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="flex flex-col overflow-hidden rounded-xl border bg-card shadow-xs">
+      {membershipLocked ? (
+        <p className="border-b px-3 py-2 text-caption text-muted-foreground">{copy.saveFirst}</p>
+      ) : null}
+      <div className="flex flex-col">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-3 py-2">
           <PillTabs
             variant="segmented"
             value={tab}
@@ -176,15 +181,23 @@ export default function CatalogPriceTableCard({
               { value: 'all' as Tab, label: copy.all },
             ]}
           />
-          <SearchField
-            className="w-full sm:w-64"
-            value={query}
-            onChange={(e) => handleQuery(e.target.value)}
-            placeholder={copy.search}
-            aria-label={copy.search}
-            autoComplete="off"
-          />
+          <div className="flex w-full items-center gap-2 sm:w-auto">
+            <SearchField
+              className="w-full sm:w-56"
+              value={query}
+              onChange={(e) => handleQuery(e.target.value)}
+              placeholder={copy.search}
+              aria-label={copy.search}
+              autoComplete="off"
+            />
+            <CatalogProductSortMenu sort={sort} onSortChange={setSort} />
+          </div>
         </div>
+        <CatalogProductFilters
+          facets={data?.facets ?? null}
+          filter={filter}
+          onFilterChange={handleFilter}
+        />
         {failed ? (
           <InlineState
             kind="error"
@@ -192,7 +205,7 @@ export default function CatalogPriceTableCard({
             onRetry={() => setAttempt((n) => n + 1)}
           />
         ) : data === null ? (
-          <div className="flex flex-col gap-2" role="status" aria-label={copy.loading}>
+          <div className="flex flex-col gap-2 p-3" role="status" aria-label={copy.loading}>
             <Skeleton className="h-10 w-full" />
             <Skeleton className="h-10 w-full" />
             <Skeleton className="h-10 w-4/5" />
@@ -210,9 +223,9 @@ export default function CatalogPriceTableCard({
             className="my-4"
           />
         ) : (
-          <div className="overflow-x-auto rounded-lg border border-border">
+          <div className="overflow-x-auto border-t border-border">
             <table className="w-full min-w-[40rem] text-body">
-              <thead className="border-b border-border bg-muted/40 text-caption text-muted-foreground">
+              <thead className="border-b border-border bg-muted/60 text-caption text-muted-foreground">
                 <tr>
                   <th className="w-10 px-3 py-2 text-left font-medium">
                     <Checkbox
@@ -297,7 +310,7 @@ export default function CatalogPriceTableCard({
           </div>
         )}
         {total > PER_PAGE ? (
-          <div className="flex items-center justify-end gap-2 text-caption text-muted-foreground">
+          <div className="flex items-center justify-end gap-2 border-t px-3 py-2 text-caption text-muted-foreground">
             <span className="tabular-nums">{copy.page(from, to, total)}</span>
             <Button
               variant="outline"
@@ -318,6 +331,6 @@ export default function CatalogPriceTableCard({
           </div>
         ) : null}
       </div>
-    </DataCard>
+    </div>
   )
 }

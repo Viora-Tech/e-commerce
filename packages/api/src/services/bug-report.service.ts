@@ -31,7 +31,7 @@ export const SCREENSHOT_DATA_URL_MAX =
   'data:image/jpeg;base64,'.length + Math.ceil(SCREENSHOT_MAX_BYTES / 3) * 4
 
 /** What the browser sends (already length-checked by the router). */
-export type BugReportInput = {
+type BugReportInput = {
   summary: string
   details?: string | undefined
   path: string
@@ -41,7 +41,7 @@ export type BugReportInput = {
 }
 
 /** What the server adds. */
-export type BugReportContext = {
+type BugReportContext = {
   storeName: string
   storeId: string
   reporter: { name: string; email: string; role: string }
@@ -56,7 +56,7 @@ export type BugReportContext = {
   public?: boolean
 }
 
-export type BugIssue = { title: string; body: string }
+type BugIssue = { title: string; body: string }
 
 /** `@name` in typed text would ping a GitHub user; a zero-width space after `@` stops it. */
 function noMentions(text: string): string {
@@ -150,7 +150,7 @@ export function buildBugIssue(input: BugReportInput, ctx: BugReportContext): Bug
   return { title: summary, body }
 }
 
-export type Screenshot = {
+type Screenshot = {
   bytes: Uint8Array
   contentType: 'image/png' | 'image/jpeg'
   ext: 'png' | 'jpg'

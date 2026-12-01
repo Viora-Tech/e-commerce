@@ -1,5 +1,6 @@
 'use client'
 
+import { Inbox, Send } from '@commerce/ui/icons'
 import { Skeleton } from '@commerce/ui/shadcn/skeleton'
 import { useEffect, useState } from 'react'
 import ActionCard from '@/components/assistant/action-card'
@@ -8,6 +9,7 @@ import EmptyState from '@/components/layout/empty-state'
 import PageHeader from '@/components/layout/page-header'
 import SettingsDrill from '@/components/settings/settings-drill'
 import SettingsDrillPanel from '@/components/settings/settings-drill-panel'
+import SettingsSectionsHome from '@/components/settings/settings-sections-home'
 import { approvalsContent } from '@/data/approvals'
 import { settingsRowsContent } from '@/data/settings-rows'
 import { useCopy } from '@/hooks/use-copy'
@@ -66,7 +68,36 @@ export default function ApprovalsPage() {
       {failed ? (
         <p className="text-body text-muted-foreground">{copy.failed}</p>
       ) : (
-        <SettingsDrill rows={rows} backLabel={copy.title}>
+        <SettingsDrill
+          rows={rows}
+          backLabel={copy.title}
+          home={
+            <SettingsSectionsHome
+              sections={[
+                {
+                  id: 'approvals-list',
+                  heading: rowsCopy.approvals.heading,
+                  rows: [
+                    {
+                      id: 'waiting',
+                      title: copy.waiting.heading,
+                      value: rows[0]?.value,
+                      icon: <Inbox />,
+                      hint: rowsCopy.approvals.waitingHint,
+                    },
+                    {
+                      id: 'mine',
+                      title: copy.mine.heading,
+                      value: rows[1]?.value,
+                      icon: <Send />,
+                      hint: rowsCopy.approvals.mineHint,
+                    },
+                  ],
+                },
+              ]}
+            />
+          }
+        >
           <SettingsDrillPanel id="waiting">
             <DataCard title={copy.waiting.heading} subtitle={copy.waiting.help}>
               {waiting === null ? (

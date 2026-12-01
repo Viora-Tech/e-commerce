@@ -134,6 +134,26 @@ export function pickAreaLevel(
   return next
 }
 
+/**
+ * Shopify's group and "Select all permissions" checkboxes: on grants every row of `among` that is
+ * off (rows already asking first keep asking); off turns them all off. Each row goes through
+ * `pickLevel`, so a locked role or a pick the rules refuse leaves that row as it is.
+ */
+export function setGranted(
+  access: RoleAccess,
+  among: readonly Permission[],
+  on: boolean,
+  rules: EditRules,
+): RoleAccess {
+  let next = access
+  for (const permission of among) {
+    const current = levelOf(next, permission, rules.showAsk)
+    if (on && current === 'off') next = pickLevel(next, permission, 'allowed', rules)
+    if (!on && current !== 'off') next = pickLevel(next, permission, 'off', rules)
+  }
+  return next
+}
+
 /** Whether an area's quick action would change anything (otherwise its button is disabled). */
 export function areaActionChanges(
   access: RoleAccess,
@@ -148,7 +168,7 @@ export function areaActionChanges(
 }
 
 /** Every permission on the statement, area by area. */
-export function allPermissions(): Permission[] {
+function allPermissions(): Permission[] {
   return (Object.keys(statement) as Resource[]).flatMap(resourcePermissions)
 }
 

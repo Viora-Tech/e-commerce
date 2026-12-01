@@ -3,7 +3,7 @@ export const domainsContent = {
   title: 'Domains',
   intro:
     'The addresses your online store answers on. Shoppers on any other domain are sent to your primary one.',
-  connect: 'Connect existing domain',
+  connect: 'Connect existing',
   primary: {
     heading: 'Primary domain',
     body: 'Shoppers see this domain in the address bar, in emails and in search results.',
@@ -13,6 +13,10 @@ export const domainsContent = {
   list: {
     heading: 'All domains',
     columns: { domain: 'Domain', status: 'Status', traffic: 'Traffic' },
+    actions: (host: string) => `Actions for ${host}`,
+    preview: 'Preview domain',
+    details: 'Domain details',
+    redirectsTo: (primary: string) => `Redirects to ${primary}`,
     platform: 'Included with your store',
     manage: 'Manage',
     redirects: 'Redirects to primary',
@@ -38,7 +42,7 @@ export const domainsContent = {
     title: 'Connect existing domain',
     body: 'Enter a domain you own. You add the DNS records at your registrar (GoDaddy, Hostinger, BigRock, Cloudflare) on the next screen.',
     label: 'Domain',
-    placeholder: 'yourbrand.in',
+    placeholder: 'example.com, shop.example.com',
     twin: (twin: string) => `Also connect ${twin} and send its visitors here`,
     cancel: 'Cancel',
     submit: 'Next',
@@ -47,6 +51,45 @@ export const domainsContent = {
   },
   detail: {
     back: 'Domains',
+    view: 'View',
+    settingsMenu: 'Domain settings',
+    platformMeta: 'Included with your store',
+    addedOn: (date: string) => `Added on ${date}`,
+    checks: {
+      dnsDone: 'DNS records are pointing to your store',
+      dnsPending: 'Add these DNS records at your domain registrar',
+      dnsFailed: 'DNS records do not match yet',
+      liveDone: 'Domain is live',
+      livePending: 'Waiting for the domain to go live',
+      sslDone: 'SSL certificate provisioned for secure connections',
+      sslPending: 'Getting the SSL certificate',
+      sslFailed: 'SSL certificate needs attention',
+      showRecords: 'Show DNS records',
+    },
+    target: {
+      heading: 'Domain target and type',
+      help: 'Where this domain leads, and how it behaves next to your primary domain.',
+      target: 'Target',
+      onlineStore: 'Online store',
+      type: 'Type',
+      primary: 'Primary domain',
+      redirecting: 'Redirecting domain',
+      alias: 'Alias domain',
+      change: 'Change',
+    },
+    typeDialog: {
+      title: (host: string) => `Change domain type for ${host}`,
+      primaryHelp: 'Shown in the address bar when visitors browse your online store.',
+      current: '(Current)',
+      redirectHelp: (primary: string | null) =>
+        primary
+          ? `Sends visitors to ${primary}, keeping the page they asked for.`
+          : 'Sends visitors to the primary domain, keeping the page they asked for.',
+      aliasHelp:
+        "Shows your online store but doesn't redirect or change the address bar. Two addresses with the same pages can hurt search ranking.",
+      submit: 'Change domain type',
+      cancel: 'Cancel',
+    },
     records: {
       heading: 'DNS records',
       body: 'Sign in to your domain registrar and add these records. Changes usually take a few minutes, sometimes up to 48 hours.',

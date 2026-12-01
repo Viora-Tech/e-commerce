@@ -10,7 +10,7 @@ type Copy = typeof storeHealthContent
 /** How many state names a line spells out before "and N more". */
 const STATES_SHOWN = 4
 
-export type HealthLink = { href: string; external: boolean }
+type HealthLink = { href: string; external: boolean }
 
 /** Where each problem gets fixed; couriers are apps, browsed on the App Store website. */
 export function healthLink(issue: HealthIssue): HealthLink {

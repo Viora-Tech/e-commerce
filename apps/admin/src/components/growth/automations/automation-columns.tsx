@@ -4,7 +4,7 @@ import type { ResourceColumnSpec } from '@/components/table/resource-table'
 import type { automationsContent } from '@/data/marketing-automations'
 import type { api } from '@/lib/api-client'
 
-export type AutomationRow = Awaited<ReturnType<typeof api.marketing.automations.list>>[number]
+type AutomationRow = Awaited<ReturnType<typeof api.marketing.automations.list>>[number]
 
 type Copy = typeof automationsContent
 

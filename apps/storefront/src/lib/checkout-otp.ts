@@ -33,9 +33,9 @@ export type OtpActions = {
   ) => Promise<{ error: string } | undefined>
 }
 
-export type OtpRequest = { channel: OtpChannel; phone: string; email: string; method: PhoneMethod }
+type OtpRequest = { channel: OtpChannel; phone: string; email: string; method: PhoneMethod }
 
-export type OtpSent = { ok: true; sentTo: string } | { ok: false; error: string; field?: 'phone' }
+type OtpSent = { ok: true; sentTo: string } | { ok: false; error: string; field?: 'phone' }
 
 const errors = accountContent.login.errors
 

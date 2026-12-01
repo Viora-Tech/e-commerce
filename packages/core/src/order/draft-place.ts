@@ -1,9 +1,11 @@
 /** SOURCE OF TRUTH: placing a draft's goods — WHAT: route a draft's lines to warehouses, hold their stock, bill each parcel's GST and write its fulfillment orders / WHY: a staff draft (`convertDraft`) and a paid checkout draft (`convertCheckoutDraft`) become orders the same way, under the same oversell guard */
 import { address, order, type orderLine, store } from '@commerce/db'
 import { eq } from 'drizzle-orm'
+import { isAbroad } from '../checkout/address-abroad'
 import type { StoreContext } from '../context'
 import { StoreAddressSchema } from '../settings/general'
 import { saveParcelIds } from '../shipping/delivery-options/booking'
+import { exportTaxRegime } from '../tax/export-mode'
 import { chargedGstRate, parseStoreTax } from '../tax/settings'
 import { draftPreorders, routingPreorder } from './draft-preorder'
 import { createFulfillmentOrders } from './fulfillment-orders'
@@ -23,7 +25,7 @@ type DraftRow = {
 /**
  * Route the draft's lines like a checkout (order/routing.ts) and hold their stock; its stock
  * guard throws `OutOfStock` rather than oversell. Then bill each parcel from its GSTIN (with no
- * shipping state it is IGST) and write the parcels. The caller gives back any hold the draft
+ * shipping state it is IGST; an export under a LUT is zero-rated) and write the parcels. The caller gives back any hold the draft
  * had first, so the stock is held once, for the order.
  */
 export async function routeAndBillDraft(
@@ -31,12 +33,17 @@ export async function routeAndBillDraft(
   o: DraftRow,
   lines: (typeof orderLine.$inferSelect)[],
 ) {
-  const [shipTo] = o.shippingAddressId
+  const [shipAddress] = o.shippingAddressId
     ? await ctx.tx
-        .select({ stateCode: address.stateCode })
+        .select({ stateCode: address.stateCode, country: address.country })
         .from(address)
         .where(eq(address.id, o.shippingAddressId))
     : []
+  // An export (address abroad) has no Indian GST state, and under a LUT carries no GST at all:
+  // the same rule as a checkout abroad (`createOrder`).
+  const taxRegime = await exportTaxRegime(ctx.tx, ctx.storeId, shipAddress?.country)
+  const zeroRated = taxRegime === 'export_lut'
+  const shipTo = shipAddress && !isAbroad(shipAddress.country) ? shipAddress : null
   const preorders = await draftPreorders(
     ctx,
     lines.map((l) => l.variantId),
@@ -72,7 +79,7 @@ export async function routeAndBillDraft(
       return {
         grossPaise: quantity * (line?.unitPricePaise ?? 0),
         ratePercent:
-          !line || line.giftCard
+          !line || line.giftCard || zeroRated
             ? 0
             : chargedGstRate(line.gstRatePercent ?? s?.gstRatePercent ?? 18, storeTax),
       }
@@ -110,5 +117,5 @@ export async function routeAndBillDraft(
         variantIds: p.lines.flatMap((l) => variantOf(l.key) ?? []),
       })),
     )
-  return { parcels, preorders, billed }
+  return { parcels, preorders, billed, taxRegime }
 }

@@ -24,7 +24,7 @@ type FactoryLookup = {
     | undefined
 }
 
-export type AvailableProvider = {
+type AvailableProvider = {
   id: string
   label: string
   fields: ProviderField[]

@@ -1,95 +1,107 @@
 'use client'
 
-import type { AnalyticsOverview } from '@commerce/api'
-import { Download } from '@commerce/ui/icons'
+import type { AnalyticsOverview, HomeAnalytics } from '@commerce/api'
+import { BarChart3, Plus, RotateCcw } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import { Button } from '@commerce/ui/shadcn/button'
+import Link from 'next/link'
 import { useEffect, useState } from 'react'
-import ChartCard from '@/components/layout/chart-card'
 import PageBody from '@/components/layout/page-body'
-import PageHeader from '@/components/layout/page-header'
-import { methodLabel } from '@/components/orders/order-detail-types'
-import { analyticsContent } from '@/data/analytics'
-import { INDIAN_STATES } from '@/data/india'
-import { orderDetailContent } from '@/data/order-detail'
-import { useCopy } from '@/hooks/use-copy'
+import { analyticsDashboardContent } from '@/data/analytics-dashboard'
+import { useCopy, useFormat } from '@/hooks/use-copy'
 import type { LoadFailure } from '@/hooks/use-load'
-import { formatDay, type RangeState, rangeQuery, sameRange } from '@/lib/analytics-range'
+import {
+  apiRange,
+  comparedSpan,
+  type RangeState,
+  rangeQuery,
+  sameRange,
+  toHomeRange,
+} from '@/lib/analytics-range'
 import { api } from '@/lib/api-client'
 import { downloadCsv, toCsv } from '@/lib/csv'
 import { isForbidden } from '@/lib/forbidden'
-import { formatPaiseCompact, formatPaiseWhole } from '@/lib/money'
 import { routes } from '@/lib/routes'
-import BreakdownCard, { type BreakdownRow } from './breakdown-card'
-import FunnelCard from './funnel-card'
-import KpiStrip from './kpi-strip'
+import AnalyticsRangeBar from './analytics-range-bar'
+import AnalyticsTopBar from './analytics-top-bar'
+import DashGrid from './dash-grid'
+import MetricCard from './metric-card'
+import OverviewMoreMenu from './overview-more-menu'
 import RangeFailed from './range-failed'
-import RangePicker from './range-picker'
-import SalesBreakdownCard from './sales-breakdown-card'
-import TopProductsCard from './top-products-card'
-import VisitorsSection from './visitors-section'
+import TargetCards from './targets/target-cards'
+import TargetsLayer from './targets/targets-layer'
+import TargetsMenu from './targets/targets-menu'
+import { useTargets } from './targets/use-targets'
+import { useAutoRefresh } from './use-auto-refresh'
+import { useDashLayout } from './use-dash-layout'
+import { useVisitorReport } from './use-visitor-report'
 
 type AnalyticsOverviewPageProps = {
   initialRange: RangeState
   initial: AnalyticsOverview
+  initialMetrics: HomeAnalytics
 }
 
-function stateName(code: string | null): string {
-  if (!code) return '-'
-  return INDIAN_STATES.find((s) => s.code === code)?.name ?? code
-}
+type Loaded = { overview: AnalyticsOverview; metrics: HomeAnalytics }
 
-function toStateRows(overview: AnalyticsOverview): BreakdownRow[] {
-  return overview.salesByState.map((r) => ({
-    key: r.stateCode ?? 'unknown',
-    label: stateName(r.stateCode),
-    meta: `${r.orders}`,
-    revenuePaise: r.revenuePaise,
-    share: r.share,
-  }))
-}
+const SHORT = { day: 'numeric', month: 'short' } as const
+const LONG = { day: 'numeric', month: 'short', year: 'numeric' } as const
+const TIME = { hour: 'numeric', minute: '2-digit' } as const
 
-function toMethodRows(
-  overview: AnalyticsOverview,
-  detail: typeof orderDetailContent,
-): BreakdownRow[] {
-  return overview.paymentMethods.map((r) => ({
-    key: r.method,
-    label: methodLabel(r.method, detail),
-    meta: `${r.orders}`,
-    revenuePaise: r.revenuePaise,
-    share: r.share,
-  }))
-}
-
-/** Analytics overview: range picker, KPI tiles, the sales curve and the breakdown cards. */
+/**
+ * Analytics, laid out as Shopify's dashboard: the slim "Analytics · Refreshed …" bar with More
+ * actions and New exploration, the date and compare pills, four metric cards, then the card grid.
+ * Customize lets the viewer swap the top metrics and hide cards (kept in this browser). The ⋯ menu
+ * also turns on auto-refresh (every five minutes) and full screen; Try targets adds Shopify's
+ * target cards above the grid.
+ */
 export default function AnalyticsOverviewPage({
   initialRange,
   initial,
+  initialMetrics,
 }: AnalyticsOverviewPageProps) {
   // Hooks
-  const copy = useCopy(analyticsContent)
-  const detailCopy = useCopy(orderDetailContent)
+  const copy = useCopy(analyticsDashboardContent)
+  const fmt = useFormat()
+  const layout = useDashLayout()
   const [range, setRange] = useState(initialRange)
-  const [data, setData] = useState(initial)
+  const [data, setData] = useState<Loaded>({ overview: initial, metrics: initialMetrics })
   const [loading, setLoading] = useState(false)
   const [failed, setFailed] = useState<LoadFailure | false>(false)
   const [attempt, setAttempt] = useState(0)
+  const [customizing, setCustomizing] = useState(false)
+  const [refreshedAt, setRefreshedAt] = useState<Date | null>(null)
+  const [fullscreen, setFullscreen] = useState(false)
+  const visitors = useVisitorReport(range)
+  const targets = useTargets()
+  const autoRefresh = useAutoRefresh(() => {
+    setAttempt((n) => n + 1)
+    targets.reload()
+  })
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` re-runs the read (Try again)
+  useEffect(() => {
+    const sync = () => setFullscreen(document.fullscreenElement !== null)
+    document.addEventListener('fullscreenchange', sync)
+    return () => document.removeEventListener('fullscreenchange', sync)
+  }, [])
+
   useEffect(() => {
     setFailed(false)
-    if (sameRange(range, initialRange)) {
-      setData(initial)
+    setRefreshedAt(new Date())
+    if (sameRange(range, initialRange) && attempt === 0) {
+      setData({ overview: initial, metrics: initialMetrics })
       setLoading(false)
       return
     }
     let live = true
     setLoading(true)
-    api.analytics
-      .overview({ range })
-      .then((next) => {
-        if (live) setData(next)
+    const { from, to } = toHomeRange(range)
+    Promise.all([
+      api.analytics.overview({ range: apiRange(range) }),
+      api.dashboard.analytics({ from, to, compare: range.compare ?? 'previous' }),
+    ])
+      .then(([overview, metrics]) => {
+        if (live) setData({ overview, metrics })
       })
       .catch((err: unknown) => {
         if (live) setFailed(isForbidden(err) ? 'no-access' : 'error')
@@ -100,7 +112,15 @@ export default function AnalyticsOverviewPage({
     return () => {
       live = false
     }
-  }, [range, initialRange, initial, attempt])
+  }, [range, initialRange, initial, initialMetrics, attempt])
+
+  // Helpers
+  const day = (iso: string, opts: Intl.DateTimeFormatOptions) =>
+    fmt.pattern(new Date(`${iso}T00:00:00`), opts)
+  const spanLabel = (span: { from: string; to: string }) =>
+    span.from === span.to
+      ? day(span.from, LONG)
+      : `${day(span.from, SHORT)} – ${day(span.to, LONG)}`
 
   // Event handlers
   const handleRange = (next: RangeState) => {
@@ -109,45 +129,70 @@ export default function AnalyticsOverviewPage({
   }
 
   const handleExport = () => {
-    const rows = data.salesOverTime.day.map((p) => [p.label, p.value / 100])
-    downloadCsv(
-      copy.salesOverTime.exportFile(data.range.from, data.range.to),
-      toCsv([...copy.salesOverTime.exportHeaders], rows),
-    )
+    const sales = data.metrics.metrics.sales
+    const rows = data.metrics.labels.map((l, i) => [l, (sales.series[i] ?? 0) / 100])
+    const { from, to } = toHomeRange(range)
+    downloadCsv(`sales-${from}-to-${to}.csv`, toCsv(['Day', 'Total sales (INR)'], rows))
+  }
+
+  /* The whole window goes full screen and the dashboard covers it, so menus, dialogs and the
+   * target page (portalled to the body) still show on top. */
+  const handleFullscreen = () => {
+    if (document.fullscreenElement) void document.exitFullscreen()
+    else void document.documentElement.requestFullscreen?.()
   }
 
   // Render logic
-  const dayPoints = data.salesOverTime.day.map((p) => ({ ...p, label: formatDay(p.label) }))
-  const weekPoints = data.salesOverTime.week.map((p) => ({ ...p, label: formatDay(p.label) }))
-  /* A preset range ends today, still running: its last point is drawn dashed (audit #147). */
-  const live = range.key !== 'custom'
-  const totalPaise = data.salesOverTime.day.reduce((sum, p) => sum + p.value, 0)
-  const best = data.salesOverTime.day.reduce<(typeof data.salesOverTime.day)[number] | null>(
-    (top, p) => (p.value > (top?.value ?? 0) ? p : top),
-    null,
+  const compared = comparedSpan(range)
+  const actions = customizing ? (
+    <>
+      <Button variant="outline" size="sm" onClick={layout.reset}>
+        <RotateCcw aria-hidden="true" />
+        {copy.reset}
+      </Button>
+      <Button size="sm" onClick={() => setCustomizing(false)}>
+        {copy.done}
+      </Button>
+    </>
+  ) : (
+    <>
+      <OverviewMoreMenu
+        autoRefresh={autoRefresh.on}
+        onAutoRefresh={autoRefresh.toggle}
+        fullscreen={fullscreen}
+        onFullscreen={handleFullscreen}
+        onCustomize={() => setCustomizing(true)}
+        onExport={handleExport}
+      />
+      <TargetsMenu
+        onCreate={() => targets.setSeed({ kind: 'new' })}
+        onSuggest={() => targets.setSuggesting(true)}
+      />
+      <Button size="sm" nativeButton={false} render={<Link href={routes.analytics.query()} />}>
+        {copy.newExploration}
+      </Button>
+    </>
   )
 
   return (
-    <PageBody>
-      <PageHeader
-        title={copy.title}
-        summary={copy.intro}
-        actions={
-          <Button variant="outline" onClick={handleExport}>
-            <Download aria-hidden="true" />
-            {copy.salesOverTime.export}
-          </Button>
-        }
+    <PageBody className={cn(fullscreen && 'fixed inset-0 z-40 overflow-y-auto bg-background')}>
+      <AnalyticsTopBar
+        section={{ label: copy.title, href: routes.analytics.home(), icon: BarChart3 }}
+        meta={refreshedAt ? copy.refreshed(fmt.pattern(refreshedAt, TIME).toLowerCase()) : null}
+        actions={actions}
       />
-      {/* Figma 658:65755: the range pills sit on their own row under the title. */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <RangePicker value={range} onChange={handleRange} />
-        <span className="text-caption text-muted-foreground">
-          {`${formatDay(data.range.from)} – ${formatDay(data.range.to)} · ${copy.compare}`}
-        </span>
-      </div>
-      {/* Figma 306:16434: KPIs in one row, the sales chart full width, then funnel + top
-          products side by side; the state and payment breakdowns follow. */}
+      <AnalyticsRangeBar value={range} onChange={handleRange} />
+      {customizing && layout.hidden.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-2 text-caption text-muted-foreground">
+          {copy.hidden}
+          {layout.hidden.map((id) => (
+            <Button key={id} variant="outline" size="sm" onClick={() => layout.show(id)}>
+              <Plus aria-hidden="true" />
+              {copy.cards[id].title}
+            </Button>
+          ))}
+        </div>
+      ) : null}
       {failed ? (
         <RangeFailed
           failed={failed}
@@ -156,52 +201,36 @@ export default function AnalyticsOverviewPage({
         />
       ) : (
         <>
-          <KpiStrip kpis={data.kpis} loading={loading} />
-          <ChartCard
-            title={copy.salesOverTime.title}
-            subtitle={copy.salesOverTime.subtitle(
-              formatPaiseWhole(totalPaise),
-              copy.salesOverTime.spans[range.key],
-              best ? formatDay(best.label) : null,
-            )}
-            periods={[
-              { id: 'day', label: copy.salesOverTime.day, data: dayPoints, partialLast: live },
-              { id: 'week', label: copy.salesOverTime.week, data: weekPoints, partialLast: live },
-            ]}
-            seriesKey={`sales-${range.key}`}
-            seriesLabel={copy.salesOverTime.series}
-            formatValue={formatPaiseCompact}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {layout.metrics.map((metric, slot) => (
+              <MetricCard
+                key={metric}
+                metric={metric}
+                figures={data.metrics.metrics[metric]}
+                customizing={customizing}
+                onPick={(next) => layout.pickMetric(slot, next)}
+                loading={loading}
+              />
+            ))}
+          </div>
+          <TargetCards
+            targets={targets.list}
+            onEdit={(target) => targets.setSeed({ kind: 'edit', target })}
+            onChanged={targets.reload}
+          />
+          <DashGrid
+            overview={data.overview}
+            metrics={data.metrics}
+            visitors={visitors}
+            rangeLabel={spanLabel(toHomeRange(range))}
+            comparedLabel={compared ? spanLabel(compared) : null}
+            hidden={layout.hidden}
+            onHide={customizing ? layout.hide : null}
             loading={loading}
           />
-          {/* The cards under the chart dim while the new range loads (no stale-looking figures). */}
-          <div
-            aria-busy={loading || undefined}
-            className={cn(
-              'flex flex-col gap-6 transition-opacity duration-150',
-              loading && 'pointer-events-none opacity-50',
-            )}
-          >
-            <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-              <FunnelCard steps={data.funnel} />
-              <TopProductsCard products={data.topProducts} />
-            </div>
-            <SalesBreakdownCard copy={copy.salesBreakdown} breakdown={data.salesBreakdown} />
-            <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
-              <BreakdownCard
-                title={copy.byState.title}
-                rows={toStateRows(data)}
-                empty={copy.byState.empty}
-              />
-              <BreakdownCard
-                title={copy.paymentMethods.title}
-                rows={toMethodRows(data, detailCopy)}
-                empty={copy.paymentMethods.empty}
-              />
-            </div>
-          </div>
         </>
       )}
-      <VisitorsSection range={range} />
+      <TargetsLayer targets={targets} />
     </PageBody>
   )
 }

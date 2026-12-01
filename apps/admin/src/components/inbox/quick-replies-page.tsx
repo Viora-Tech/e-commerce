@@ -1,21 +1,23 @@
 'use client'
 
 import { permissions } from '@commerce/core/permissions'
-import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from '@commerce/ui/icons'
+import { ArrowDown, ArrowUp, Inbox, Pencil, Trash2 } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
 import EmptyState from '@/components/layout/empty-state'
-import PageHeader from '@/components/layout/page-header'
+import MarketsTopBar from '@/components/markets/markets-top-bar'
 import SettingsTableCell from '@/components/settings/settings-table-cell'
 import SettingsTableRow from '@/components/settings/settings-table-row'
 import { inboxContent } from '@/data/inbox'
+import { inboxHomeContent } from '@/data/inbox-home'
 import { useCopy } from '@/hooks/use-copy'
 import { useLoad } from '@/hooks/use-load'
 import { usePermissions } from '@/hooks/use-permissions'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
+import { routes } from '@/lib/routes'
 import InboxTable from './inbox-table'
 import QuickReplyDialog, { type QuickReply } from './quick-reply-dialog'
 
@@ -26,6 +28,7 @@ type Editing = { reply: QuickReply | null } | null
 export default function QuickRepliesPage() {
   // Hooks
   const copy = useCopy(inboxContent)
+  const home = useCopy(inboxHomeContent.settings)
   const { hasPermission } = usePermissions()
   const [editing, setEditing] = useState<Editing>(null)
   const [deleting, setDeleting] = useState<QuickReply | null>(null)
@@ -75,81 +78,87 @@ export default function QuickRepliesPage() {
   const q = copy.quickReplies
   const canManage = hasPermission(permissions.INBOX_MANAGE)
   const addButton = canManage ? (
-    <Button onClick={() => setEditing({ reply: null })} disabled={!replies}>
-      <Plus aria-hidden="true" />
+    <Button size="sm" onClick={() => setEditing({ reply: null })} disabled={!replies}>
       {q.add}
     </Button>
   ) : null
 
   return (
     <>
-      <PageHeader title={q.title} subtitle={q.subtitle} actions={addButton} />
-      <InboxTable
-        heading={q.listTitle}
-        columns={[
-          { label: q.columns.shortcut },
-          { label: q.columns.title },
-          { label: q.columns.body, className: 'hidden md:table-cell' },
-        ]}
-        actions={canManage}
-        loading={!replies}
-        failed={failed}
-        failedHeading={q.loadFailed}
-        onRetry={reload}
-        after={replies?.length === 0 ? <EmptyState heading={q.empty} /> : undefined}
-      >
-        {replies?.map((r, i) => (
-          <SettingsTableRow key={r.id}>
-            <SettingsTableCell>
-              <code className="text-body font-mono">/{r.shortcut}</code>
-            </SettingsTableCell>
-            <SettingsTableCell>{r.title}</SettingsTableCell>
-            <SettingsTableCell className="hidden max-w-md truncate md:table-cell">
-              {r.body}
-            </SettingsTableCell>
-            {canManage ? (
-              <SettingsTableCell className="text-right">
-                <span className="inline-flex gap-1">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={q.moveUp}
-                    disabled={i === 0}
-                    onClick={() => handleMove(i, -1)}
-                  >
-                    <ArrowUp className="size-4" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={q.moveDown}
-                    disabled={i === (replies?.length ?? 0) - 1}
-                    onClick={() => handleMove(i, 1)}
-                  >
-                    <ArrowDown className="size-4" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={q.edit}
-                    onClick={() => setEditing({ reply: r })}
-                  >
-                    <Pencil className="size-4" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={q.delete}
-                    onClick={() => setDeleting(r)}
-                  >
-                    <Trash2 className="size-4" />
-                  </Button>
-                </span>
+      <MarketsTopBar
+        section={{ label: home.title, href: routes.salesChannels.inboxSettings(), icon: Inbox }}
+        back={routes.salesChannels.inboxSettings()}
+        current={q.title}
+        actions={addButton}
+      />
+      <div className="mx-auto w-full max-w-[50rem]">
+        <InboxTable
+          heading={q.listTitle}
+          columns={[
+            { label: q.columns.shortcut },
+            { label: q.columns.title },
+            { label: q.columns.body, className: 'hidden md:table-cell' },
+          ]}
+          actions={canManage}
+          loading={!replies}
+          failed={failed}
+          failedHeading={q.loadFailed}
+          onRetry={reload}
+          after={replies?.length === 0 ? <EmptyState heading={q.empty} /> : undefined}
+        >
+          {replies?.map((r, i) => (
+            <SettingsTableRow key={r.id}>
+              <SettingsTableCell>
+                <code className="text-body font-mono">/{r.shortcut}</code>
               </SettingsTableCell>
-            ) : null}
-          </SettingsTableRow>
-        ))}
-      </InboxTable>
+              <SettingsTableCell>{r.title}</SettingsTableCell>
+              <SettingsTableCell className="hidden max-w-md truncate md:table-cell">
+                {r.body}
+              </SettingsTableCell>
+              {canManage ? (
+                <SettingsTableCell className="text-right">
+                  <span className="inline-flex gap-1">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={q.moveUp}
+                      disabled={i === 0}
+                      onClick={() => handleMove(i, -1)}
+                    >
+                      <ArrowUp className="size-4" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={q.moveDown}
+                      disabled={i === (replies?.length ?? 0) - 1}
+                      onClick={() => handleMove(i, 1)}
+                    >
+                      <ArrowDown className="size-4" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={q.edit}
+                      onClick={() => setEditing({ reply: r })}
+                    >
+                      <Pencil className="size-4" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={q.delete}
+                      onClick={() => setDeleting(r)}
+                    >
+                      <Trash2 className="size-4" />
+                    </Button>
+                  </span>
+                </SettingsTableCell>
+              ) : null}
+            </SettingsTableRow>
+          ))}
+        </InboxTable>
+      </div>
       {editing ? (
         <QuickReplyDialog
           reply={editing.reply}

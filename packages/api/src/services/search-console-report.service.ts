@@ -34,7 +34,7 @@ const LIST_MAX = 100
 const OPPORTUNITY_MAX = 50
 
 /** One search, or one page, with this period's numbers, the period before and the change. */
-export type SearchEntry = {
+type SearchEntry = {
   key: string
   current: SearchStats
   previous: SearchStats
@@ -44,17 +44,17 @@ export type SearchEntry = {
 }
 
 /** A page: its path, the URL Google showed most, the store item behind it and its top search. */
-export type SearchPageEntry = SearchEntry & {
+type SearchPageEntry = SearchEntry & {
   url: string
   item: SearchItem | null
   topQuery: string | null
 }
 
 /** One device or country. */
-export type SearchSegment = { key: string; stats: SearchStats }
+type SearchSegment = { key: string; stats: SearchStats }
 
 /** What the app's pages draw. A state for every case, never an error for a missing setup. */
-export type SearchConsoleReport =
+type SearchConsoleReport =
   | { state: 'not-installed' }
   | { state: 'not-connected'; available: boolean }
   | { state: 'no-property'; reconnect: boolean }
@@ -178,7 +178,7 @@ export async function searchConsoleReport(
 }
 
 /** The product page's "Google search" card. */
-export type ProductSearchCard =
+type ProductSearchCard =
   | { state: 'hidden' }
   | { state: 'not-connected' }
   | {
@@ -209,7 +209,7 @@ export async function productSearchCard(
 /** How many searches the Growth page's Google Search card lists. */
 const SUMMARY_QUERIES = 5
 
-export type SearchConsoleSummary =
+type SearchConsoleSummary =
   | Exclude<SearchConsoleReport, { state: 'ready' }>
   | {
       state: 'ready'

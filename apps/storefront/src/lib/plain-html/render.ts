@@ -145,7 +145,7 @@ type Seo = {
 }
 
 /** The page, or why it goes to the React page instead (sent back as `x-plain-skip-reason`). */
-export type PlainResult = { html: string } | { skip: string }
+type PlainResult = { html: string } | { skip: string }
 
 const skip = (reason: string): PlainResult => ({ skip: reason })
 

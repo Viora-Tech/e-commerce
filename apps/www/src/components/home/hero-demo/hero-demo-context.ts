@@ -5,7 +5,7 @@ import type { GlobeApi } from '../../globe/globe-api'
 
 export type DemoPhase = 'idle' | 'running' | 'done'
 
-export type HeroDemoApi = {
+type HeroDemoApi = {
   phase: DemoPhase
   /** The text the current run was started with. */
   text: string

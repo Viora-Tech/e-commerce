@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import PageBody from '@/components/layout/page-body'
+import PageBody, { type PageWidth } from '@/components/layout/page-body'
 import PageHeader from '@/components/layout/page-header'
 
 type ProoflyListPageProps = {
@@ -13,6 +13,8 @@ type ProoflyListPageProps = {
   controls?: ReactNode
   /** A `StatStrip`; its tiles may act as filters. */
   stats?: ReactNode
+  /** PageBody's width; full by default. */
+  width?: PageWidth
   children: ReactNode
 }
 
@@ -31,11 +33,12 @@ export default function ProoflyListPage({
   actions,
   controls,
   stats,
+  width,
   children,
 }: ProoflyListPageProps) {
   // Render logic
   return (
-    <PageBody>
+    <PageBody width={width}>
       <PageHeader title={title} summary={summary} back={back} actions={actions} />
       {controls}
       {stats}

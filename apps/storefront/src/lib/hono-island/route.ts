@@ -20,7 +20,7 @@ import { HONO_PREFIX } from '../routing'
 export const HONO_COOKIE = 'wc_hono'
 
 /** The query a link sets the cookie with (`?hono=<signed token>|off|clear`). */
-export const HONO_PREVIEW_PARAM = 'hono'
+const HONO_PREVIEW_PARAM = 'hono'
 
 /** How long a preview (`on`) or an opt-out (`off`) lasts in that browser. */
 export const HONO_COOKIE_MAX_AGE = 7 * 24 * 60 * 60
@@ -89,7 +89,7 @@ export function wantsHono(input: HonoRouteInput): boolean {
  * signed for this store), `off` (opt out), `clear` (follow the store's switch again), or `keep`
  * (a token that did not verify: a shared, guessed or expired link changes nothing).
  */
-export type HonoPreviewLink = { cookie: 'on' | 'off' | 'clear' | 'keep'; location: string }
+type HonoPreviewLink = { cookie: 'on' | 'off' | 'clear' | 'keep'; location: string }
 
 /** A page asked with `?hono=`: what to do, and the same URL without it; null without the param. */
 export function honoPreviewLink(
@@ -125,7 +125,7 @@ export function honoPath(storeId: string, pathname: string): string {
 }
 
 /** What a forward is signed for: the store, the shopper's host and the outer nonce. */
-export type HonoForward = { storeId: string; host: string; nonce: string }
+type HonoForward = { storeId: string; host: string; nonce: string }
 
 const sign = (secret: string, f: HonoForward) =>
   createHmac('sha256', secret)

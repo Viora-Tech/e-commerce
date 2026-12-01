@@ -27,7 +27,7 @@ import { parseVisitorId, VISITOR_COOKIE } from './visitor-cookie'
 /** The cookie the preview link sets (`app/-s/[storeId]/cart-preview/route.ts`). */
 export const CART_PREVIEW_COOKIE = 'wc_cart_preview'
 
-export type RequestCartDrawer = {
+type RequestCartDrawer = {
   config: CartDrawerConfig
   drawerId: string
   arm: DrawerArm

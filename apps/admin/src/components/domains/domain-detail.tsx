@@ -2,27 +2,25 @@
 
 import type { DomainView } from '@commerce/core'
 import { permissions } from '@commerce/core/permissions'
-import { ExternalLink, RefreshCw, Trash2 } from '@commerce/ui/icons'
+import { ExternalLink, Trash2 } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import { Label } from '@commerce/ui/shadcn/label'
-import { Switch } from '@commerce/ui/shadcn/switch'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
+import ActionMenu from '@/components/layout/action-menu'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
 import PageHeader from '@/components/layout/page-header'
-import SaveBar from '@/components/layout/save-bar'
-import SettingsCard from '@/components/settings/settings-card'
 import { domainEdgeContent, domainsContent } from '@/data/domains'
 import { useCopy } from '@/hooks/use-copy'
 import { usePermissions } from '@/hooks/use-permissions'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
-import { formatDateTime } from '@/lib/format-date'
+import { formatDate } from '@/lib/format-date'
 import { routes } from '@/lib/routes'
-import DnsRecordsCard from './dns-records-card'
-import DomainSslSection from './domain-ssl-section'
+import DomainChecksCard from './domain-checks-card'
 import DomainStatusBadge from './domain-status-badge'
+import DomainTargetCard from './domain-target-card'
+import DomainTypeDialog, { type DomainType } from './domain-type-dialog'
 
 /** How often the page re-checks a domain that is still settling. */
 const POLL_MS = 10_000
@@ -40,7 +38,7 @@ const settling = (d: DomainView) =>
 const edgeUnconfirmed = (d: DomainView) =>
   d.status === 'active' && d.edgeRecords !== null && d.sslStatus !== 'active'
 
-/** One domain: records to add, connection and SSL state, traffic, primary and removal. */
+/** One domain, as Shopify's page: the checklist (DNS, live, certificate), then target and type. */
 export default function DomainDetail({ initial, primaryHostname }: DomainDetailProps) {
   // Hooks
   const copy = useCopy(domainsContent.detail)
@@ -52,8 +50,7 @@ export default function DomainDetail({ initial, primaryHostname }: DomainDetailP
   const [checking, setChecking] = useState(false)
   const [saving, setSaving] = useState(false)
   const [confirmRemove, setConfirmRemove] = useState(false)
-  /** The redirect switch as edited; the save bar records it. */
-  const [redirect, setRedirect] = useState(initial.redirectToPrimary)
+  const [typeOpen, setTypeOpen] = useState(false)
 
   // Poll while DNS or the certificate is still settling, only while the tab is visible.
   useEffect(() => {
@@ -68,8 +65,8 @@ export default function DomainDetail({ initial, primaryHostname }: DomainDetailP
     return () => clearInterval(timer)
   }, [hasPermission, domain])
 
-  // Derived
-  function connectionText(d: DomainView, edge: typeof domainEdgeContent): string {
+  // Helpers
+  const connectionText = (d: DomainView): string => {
     if (d.heldElsewhere) return edge.held
     if (edgeUnconfirmed(d)) return d.error ?? edge.settling
     if (d.status === 'active') return copy.verification.connected
@@ -77,7 +74,6 @@ export default function DomainDetail({ initial, primaryHostname }: DomainDetailP
     return copy.verification.pending
   }
 
-  // Helpers
   const run = async (fn: () => Promise<void>) => {
     setSaving(true)
     try {
@@ -96,7 +92,7 @@ export default function DomainDetail({ initial, primaryHostname }: DomainDetailP
       const next = await api.domains.verify({ id: domain.id })
       setDomain(next)
       if (next.heldElsewhere) toast.error(edge.held)
-      else if (edgeUnconfirmed(next)) toast.info(connectionText(next, edge))
+      else if (edgeUnconfirmed(next)) toast.info(connectionText(next))
       else if (next.status === 'active') toast.success(copy.verification.verified)
       else if (next.status === 'pending') toast.info(copy.verification.stillPending)
       else toast.error(next.error ?? copy.verification.failed)
@@ -107,18 +103,19 @@ export default function DomainDetail({ initial, primaryHostname }: DomainDetailP
     }
   }
 
-  const handleSaveRedirect = () =>
+  // Same calls as before: "Primary" is setPrimary, "Redirecting"/"Alias" is setRedirect.
+  const handleType = (type: DomainType) =>
     run(async () => {
-      const next = await api.domains.setRedirect({ id: domain.id, redirectToPrimary: redirect })
-      setDomain(next)
-      setRedirect(next.redirectToPrimary)
-      toast.success(copy.traffic.saved)
-    })
-
-  const handlePrimary = () =>
-    run(async () => {
-      setDomain(await api.domains.setPrimary({ id: domain.id }))
-      toast.success(copy.madePrimary(domain.hostname))
+      if (type === 'primary') {
+        setDomain(await api.domains.setPrimary({ id: domain.id }))
+        toast.success(copy.madePrimary(domain.hostname))
+      } else {
+        setDomain(
+          await api.domains.setRedirect({ id: domain.id, redirectToPrimary: type === 'redirect' }),
+        )
+        toast.success(copy.traffic.saved)
+      }
+      setTypeOpen(false)
       router.refresh()
     })
 
@@ -135,132 +132,74 @@ export default function DomainDetail({ initial, primaryHostname }: DomainDetailP
   const canManage = hasPermission(permissions.SETTINGS_MANAGE)
   const isCustom = domain.kind === 'custom'
   const canBePrimary = domain.status === 'active' && domain.sslStatus === 'active'
-  const lastChecked = domain.lastCheckedAt
-    ? copy.verification.checked(formatDateTime(domain.lastCheckedAt))
-    : copy.verification.never
   const removeNote = !isCustom ? copy.platformNote : domain.isPrimary ? copy.primaryNote : null
   const visitUrl = domain.status === 'active' ? `https://${domain.hostname}` : null
+  const meta = isCustom ? copy.addedOn(formatDate(domain.createdAt)) : copy.platformMeta
 
   return (
     <div className="flex flex-col gap-4">
-      <SaveBar
-        open={redirect !== domain.redirectToPrimary}
-        message={copy.traffic.unsaved}
-        saveLabel={copy.traffic.save}
-        discardLabel={copy.traffic.discard}
-        onSave={handleSaveRedirect}
-        onDiscard={() => setRedirect(domain.redirectToPrimary)}
-        saving={saving}
-      />
       <PageHeader
         title={domain.hostname}
+        subtitle={meta}
         back={{ label: copy.back, href: routes.settings.domains() }}
+        badges={<DomainStatusBadge domain={domain} />}
         actions={
           <>
-            <DomainStatusBadge domain={domain} />
             {visitUrl ? (
               <Button
                 variant="outline"
-                size="sm"
                 nativeButton={false}
                 render={<a href={visitUrl} target="_blank" rel="noreferrer" />}
               >
-                <ExternalLink className="size-4" />
-                {domain.hostname}
+                <ExternalLink aria-hidden="true" />
+                {copy.view}
               </Button>
+            ) : null}
+            {canManage ? (
+              <ActionMenu
+                trigger="button"
+                label={copy.settingsMenu}
+                items={[
+                  {
+                    label: copy.remove,
+                    icon: Trash2,
+                    destructive: true,
+                    disabled: removeNote !== null || saving,
+                    description: removeNote,
+                    onSelect: () => setConfirmRemove(true),
+                  },
+                ]}
+              />
             ) : null}
           </>
         }
       />
 
-      {isCustom ? <DnsRecordsCard records={domain.records} /> : null}
+      <DomainChecksCard
+        domain={domain}
+        canManage={canManage}
+        checking={checking}
+        onVerify={handleVerify}
+        onChange={setDomain}
+        connectionText={connectionText(domain)}
+        unconfirmed={edgeUnconfirmed(domain)}
+      />
 
-      {isCustom ? (
-        <SettingsCard title={copy.verification.heading} bodyClassName="flex flex-col gap-3">
-          <p
-            className={`text-body ${domain.status === 'failed' || domain.heldElsewhere ? 'text-destructive' : 'text-foreground'}`}
-          >
-            {connectionText(domain, edge)}
-          </p>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span className="text-caption text-muted-foreground">{lastChecked}</span>
-            {canManage ? (
-              <Button
-                loading={checking}
-                variant="outline"
-                size="sm"
-                disabled={checking}
-                onClick={handleVerify}
-              >
-                <RefreshCw aria-hidden="true" />
-                {copy.verification.verify}
-              </Button>
-            ) : null}
-          </div>
-          <div className="border-border border-t pt-3">
-            <DomainSslSection domain={domain} canManage={canManage} onChange={setDomain} />
-          </div>
-        </SettingsCard>
-      ) : (
-        <SettingsCard>
-          <DomainSslSection domain={domain} canManage={canManage} onChange={setDomain} />
-        </SettingsCard>
-      )}
+      <DomainTargetCard
+        domain={domain}
+        canChange={canManage && !domain.isPrimary && !domain.redirectOnly}
+        onChange={() => setTypeOpen(true)}
+      />
 
-      <SettingsCard title={copy.traffic.heading} bodyClassName="flex flex-col gap-4">
-        {domain.isPrimary ? (
-          <p className="text-body text-muted-foreground">{copy.traffic.primaryHelp}</p>
-        ) : domain.redirectOnly ? (
-          <p className="text-body text-muted-foreground">
-            {edge.apexRedirects(`www.${domain.hostname}`)}
-          </p>
-        ) : (
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="domain-redirect">{copy.traffic.redirectLabel}</Label>
-              <p className="text-caption text-muted-foreground">
-                {copy.traffic.redirectHelp(primaryHostname)}
-              </p>
-            </div>
-            <Switch
-              id="domain-redirect"
-              checked={redirect}
-              disabled={!canManage || saving}
-              onCheckedChange={setRedirect}
-            />
-          </div>
-        )}
-        {!domain.isPrimary && !domain.redirectOnly && canManage ? (
-          <div className="border-border flex flex-wrap items-center justify-between gap-3 border-t pt-4">
-            <p className="text-caption text-muted-foreground">
-              {canBePrimary ? copy.primaryHelpShort : copy.primaryBlocked}
-            </p>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={!canBePrimary || saving}
-              onClick={handlePrimary}
-            >
-              {copy.makePrimary}
-            </Button>
-          </div>
-        ) : null}
-      </SettingsCard>
-
-      {canManage ? (
-        <div className="flex flex-wrap items-center justify-end gap-3">
-          {removeNote ? <p className="text-caption text-muted-foreground">{removeNote}</p> : null}
-          <Button
-            variant="destructive"
-            disabled={removeNote !== null || saving}
-            onClick={() => setConfirmRemove(true)}
-          >
-            <Trash2 aria-hidden="true" />
-            {copy.remove}
-          </Button>
-        </div>
-      ) : null}
-
+      <DomainTypeDialog
+        open={typeOpen}
+        onOpenChange={setTypeOpen}
+        domain={domain}
+        primaryHostname={primaryHostname}
+        canBePrimary={canBePrimary}
+        saving={saving}
+        onSave={handleType}
+      />
       <ConfirmDialog
         tone="destructive"
         open={confirmRemove}

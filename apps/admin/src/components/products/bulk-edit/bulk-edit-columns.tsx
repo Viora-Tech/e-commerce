@@ -23,7 +23,7 @@ export type SheetLocation = { id: string; name: string }
 /** Where a column sits in the Columns menu. */
 export type ColumnGroup = 'product' | 'variant'
 
-export type ColumnDef = {
+type ColumnDef = {
   key: string
   group: ColumnGroup
   width: number
@@ -105,7 +105,7 @@ function afterMoney(keys: string[]): number {
 }
 
 /** Expand state for the product rows (#985). */
-export type ExpandControl = {
+type ExpandControl = {
   expanded: ReadonlySet<string>
   onToggle: (productId: string) => void
 }

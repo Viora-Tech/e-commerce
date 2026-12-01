@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import StatusChip from '@/components/layout/status-chip'
 
-export type IssueSeverity = 'high' | 'medium' | 'low'
+type IssueSeverity = 'high' | 'medium' | 'low'
 
 const TONE = { high: 'danger', medium: 'attention', low: 'neutral' } as const
 

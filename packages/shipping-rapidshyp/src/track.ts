@@ -19,7 +19,7 @@ import {
 } from '@commerce/shipping'
 import { mapRapidshypStatus } from './status'
 
-export type TrackScan = {
+type TrackScan = {
   /** RapidShyp's wording ("Order registered", "In transit"). */
   scan?: string | null
   /** "DD-MM-YYYY HH:MM:SS", India time. */
@@ -34,7 +34,7 @@ export type TrackScan = {
   location?: string | null
 }
 
-export type TrackShipmentDetail = {
+type TrackShipmentDetail = {
   shipment_id?: string
   awb?: string
   shipment_status?: string

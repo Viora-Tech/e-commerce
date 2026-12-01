@@ -14,7 +14,7 @@ import { gatewayName } from './gateway-health'
 /** The template id the alert is logged under in `notification` (no order, email only). */
 const TEMPLATE = 'gateway_keys_refused'
 
-export type GatewayAlertDeps = {
+type GatewayAlertDeps = {
   settingsSecret: string
   /** Admin origin for the link in the email (`ADMIN_URL`). */
   adminUrl: string

@@ -4,7 +4,6 @@ import type {
   DOMConversionMap,
   DOMConversionOutput,
   DOMExportOutput,
-  LexicalNode,
   NodeKey,
   SerializedLexicalNode,
   Spread,
@@ -13,10 +12,7 @@ import { $applyNodeReplacement, DecoratorNode } from 'lexical'
 import type { JSX } from 'react'
 import { useState } from 'react'
 
-export type SerializedYouTubeNode = Spread<
-  { type: 'youtube'; videoID: string },
-  SerializedLexicalNode
->
+type SerializedYouTubeNode = Spread<{ type: 'youtube'; videoID: string }, SerializedLexicalNode>
 
 const SAFE_ID = /^[a-zA-Z0-9_-]+$/
 
@@ -142,8 +138,4 @@ export class YouTubeNode extends DecoratorNode<JSX.Element> {
 
 export function $createYouTubeNode(videoID: string): YouTubeNode {
   return $applyNodeReplacement(new YouTubeNode(videoID))
-}
-
-export function $isYouTubeNode(node: LexicalNode | null | undefined): node is YouTubeNode {
-  return node instanceof YouTubeNode
 }

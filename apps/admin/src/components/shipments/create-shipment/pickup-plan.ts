@@ -3,9 +3,6 @@ import { todayKey } from '@/lib/format-date'
 
 /** A start time as typed: "14:00" or "9:30". */
 export const TIME_24H = /^\d{1,2}:\d{2}$/
-
-/** How many days ahead the pickup day cards go: today, tomorrow, the day after. */
-export const PICKUP_DAYS = 3
 const DAY_MS = 24 * 60 * 60 * 1000
 
 /** From this hour (the store's clock, Asia/Kolkata) the pickup starts on tomorrow, not today. */
@@ -43,7 +40,7 @@ export const pickupReady = (plan: PickupPlan, today: string = todayKey()): boole
   plan.date !== '' && plan.date >= today && TIME_24H.test(plan.timeFrom)
 
 /** Couriers stop taking same-day pickups at about 2 pm in India (Delhivery's cut-off). */
-export const PICKUP_CUTOFF_HOUR = 14
+const PICKUP_CUTOFF_HOUR = 14
 
 /** One day card in the Create pickup drawer (Figma 905:8280). */
 export type PickupDay = {

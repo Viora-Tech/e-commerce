@@ -6,7 +6,7 @@ import { ORPCError } from '@orpc/server'
 import { and, count, desc, eq, gte, ilike, inArray, isNotNull, lt, ne, or, sql } from 'drizzle-orm'
 import { bucketByDay, istIsoDate, resolveRange } from './analytics-buckets'
 
-export type ShortLinkInput = {
+type ShortLinkInput = {
   name: string
   slug: string
   /** A path on the store (`storeDestination` turns what the merchant typed into one). */
@@ -18,7 +18,7 @@ export type ShortLinkInput = {
   utmTerm?: string | undefined
 }
 
-export type ShortLinkStats = { clicks: number; orders: number; revenuePaise: number }
+type ShortLinkStats = { clicks: number; orders: number; revenuePaise: number }
 
 const clean = (v: string | undefined) => v?.trim() || null
 
@@ -52,7 +52,7 @@ const countedOrder = and(ne(order.status, 'draft'), ne(order.status, 'cancelled'
  * Clicks, orders and revenue per link. Orders are the ones whose attribution carries the link
  * (`attribution.linkId`, stamped by the storefront when the visit came through `/l/<slug>`).
  */
-export async function shortLinkStats(
+async function shortLinkStats(
   tx: StoreTx,
   linkIds: string[],
 ): Promise<Map<string, ShortLinkStats>> {
@@ -181,7 +181,7 @@ export async function deleteShortLink(tx: StoreTx, id: string) {
 }
 
 /** One day of Growth → Links: clicks on every link, and the orders and revenue they brought. */
-export type ShortLinkTrendDay = {
+type ShortLinkTrendDay = {
   day: string
   clicks: number
   orders: number

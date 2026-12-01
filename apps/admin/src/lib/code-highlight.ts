@@ -2,7 +2,7 @@ import type { CodeLanguage } from '@commerce/core/theme-code'
 
 export type CodeTone = 'plain' | 'muted' | 'string' | 'number' | 'keyword' | 'property'
 
-export type CodeToken = { text: string; tone: CodeTone }
+type CodeToken = { text: string; tone: CodeTone }
 
 /** One pattern per tone, tried in order at each position; the first match wins. */
 type Rule = [RegExp, CodeTone]

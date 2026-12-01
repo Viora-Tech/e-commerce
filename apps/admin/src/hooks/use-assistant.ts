@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api } from '@/lib/api-client'
 import { scopedStorageKey, useStorageScope } from '@/lib/storage-scope'
 
-export type AssistantEvent =
+type AssistantEvent =
   Awaited<ReturnType<typeof api.ai.assistant>> extends AsyncIterable<infer E> ? E : never
 export type ActionView = Extract<AssistantEvent, { type: 'proposal' }>['action']
 export type AssistantSource = Extract<AssistantEvent, { type: 'source' }>

@@ -5,7 +5,7 @@ import { api } from '@/lib/api-client'
 import { todayKey } from '@/lib/format-date'
 
 /** What the order spent in store credit, and the expiry to pre-fill when it goes back. */
-export type StoreCreditReturnDefault = {
+type StoreCreditReturnDefault = {
   spentPaise: number
   /** `YYYY-MM-DD`, never before today (a past date cannot be picked); '' never expires. */
   expiresOn: string

@@ -2,7 +2,7 @@
  * GSAP, loaded on demand. The core plus ScrollTrigger and SplitText are pulled in with dynamic
  * imports the first time a section needs them, so none of it is in the first-load bundle.
  */
-export type GsapKit = {
+type GsapKit = {
   gsap: typeof import('gsap').gsap
   ScrollTrigger: typeof import('gsap/ScrollTrigger').ScrollTrigger
   SplitText: typeof import('gsap/SplitText').SplitText

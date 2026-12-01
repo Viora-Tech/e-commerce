@@ -3,13 +3,13 @@ import type { api } from '@/lib/api-client'
 
 /** Shared types and small rules for the Social posting app's admin pages. */
 export type SocialPost = Awaited<ReturnType<typeof api.social.posts>>[number]
-export type SocialTarget = SocialPost['targets'][number]
+type SocialTarget = SocialPost['targets'][number]
 export type SocialAccount = Awaited<ReturnType<typeof api.social.accounts>>[number]
 export type SocialAutomation = Awaited<ReturnType<typeof api.social.automations>>[number]
 export type SocialSettingsData = Awaited<ReturnType<typeof api.social.settings>>
 export type SocialNetwork = SocialAccount['network']
-export type PostStatus = SocialPost['status']
-export type TargetStatus = SocialTarget['status']
+type PostStatus = SocialPost['status']
+type TargetStatus = SocialTarget['status']
 export type CaptionTone = 'friendly' | 'playful' | 'premium' | 'informative'
 
 /** Display order everywhere: the two Meta networks first. */

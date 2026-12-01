@@ -31,7 +31,7 @@ import { inStore } from './store-context'
  */
 
 /** The hidden field the write-a-review form adds; a person never fills it. */
-export const REVIEW_HONEYPOT = 'review_website'
+const REVIEW_HONEYPOT = 'review_website'
 
 const PHOTO_RULE = { limit: 30, windowMs: 10 * 60_000 }
 const SUBMIT_RULE = { limit: 10, windowMs: 60 * 60_000 }
@@ -42,7 +42,7 @@ const HELPFUL_RULE = { limit: 1, windowMs: 30 * 24 * 60 * 60_000 }
 /** What a shopper may upload as a review photo; GIF and AVIF are not needed for reviews. */
 const PHOTO_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
 
-export type ReviewJson =
+type ReviewJson =
   | { ok: true; status?: 'published' | 'pending'; token?: string; url?: string; count?: number }
   | { ok: false; error: string; field?: string }
 

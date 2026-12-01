@@ -1,7 +1,7 @@
 'use client'
 
 import { permissions } from '@commerce/core/permissions'
-import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from '@commerce/ui/icons'
+import { ArrowDown, ArrowUp, Inbox, Pencil, Plus, Trash2 } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Switch } from '@commerce/ui/shadcn/switch'
 import Link from 'next/link'
@@ -10,11 +10,12 @@ import { toast } from 'sonner'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
 import EmptyState from '@/components/layout/empty-state'
 import NoticeBar from '@/components/layout/notice-bar'
-import PageHeader from '@/components/layout/page-header'
+import MarketsTopBar from '@/components/markets/markets-top-bar'
 import KnowledgeTabs from '@/components/sales-channels/knowledge-tabs'
 import SettingsCard from '@/components/settings/settings-card'
 import SettingsTableCell from '@/components/settings/settings-table-cell'
 import SettingsTableRow from '@/components/settings/settings-table-row'
+import { inboxHomeContent } from '@/data/inbox-home'
 import { inboxKnowledgeContent } from '@/data/inbox-knowledge'
 import { useCopy } from '@/hooks/use-copy'
 import { useLoad } from '@/hooks/use-load'
@@ -46,6 +47,7 @@ type Editing = { entry: KnowledgeEntry | null } | null
 export default function KnowledgePage({ aiOn }: KnowledgePageProps) {
   // Hooks
   const copy = useCopy(inboxKnowledgeContent)
+  const inbox = useCopy(inboxHomeContent)
   const { hasPermission } = usePermissions()
   const [editing, setEditing] = useState<Editing>(null)
   const [deleting, setDeleting] = useState<KnowledgeEntry | null>(null)
@@ -133,13 +135,10 @@ export default function KnowledgePage({ aiOn }: KnowledgePageProps) {
 
   return (
     <>
-      <PageHeader
-        title={copy.title}
-        subtitle={
-          view && view.counts.total > 0
-            ? `${copy.publishedOf(view.counts.published, view.counts.total)} · ${copy.subtitle}`
-            : copy.subtitle
-        }
+      <MarketsTopBar
+        section={{ label: inbox.section, href: routes.salesChannels.inbox(), icon: Inbox }}
+        back={routes.salesChannels.inbox()}
+        current={copy.title}
         actions={addButton}
       />
       <KnowledgeTabs current="answers" />
@@ -150,7 +149,7 @@ export default function KnowledgePage({ aiOn }: KnowledgePageProps) {
               variant="outline"
               size="sm"
               nativeButton={false}
-              render={<Link href={routes.salesChannels.inboxSettings()} />}
+              render={<Link href={routes.salesChannels.inboxAgent()} />}
             >
               {copy.aiSettings}
             </Button>

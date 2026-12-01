@@ -79,7 +79,7 @@ const num = (f: Field<number> | undefined) =>
 const unsure = (fields: Field<unknown>[]) =>
   fields.some((f) => f.value !== null && f.confidence < LOW_CONFIDENCE)
 
-export const variantName = (v: { productTitle: string; variantTitle: string }) =>
+const variantName = (v: { productTitle: string; variantTitle: string }) =>
   v.variantTitle && v.variantTitle !== 'Default'
     ? `${v.productTitle} / ${v.variantTitle}`
     : v.productTitle
@@ -284,7 +284,7 @@ export function initialReview(
   }
 }
 
-export type ApplyProblem = 'nothing' | 'needRate' | 'needMatch' | 'badNumber'
+type ApplyProblem = 'nothing' | 'needRate' | 'needMatch' | 'badNumber'
 
 const rupees = (s: string) => parseAmountMinor(s || '0', 'INR', true)
 
@@ -296,7 +296,7 @@ const orderLine = (review: DocumentReview, line: ReviewLine) =>
  * Paise per order line for a goods adjustment: order quantity × (invoice price − order price),
  * for ticked lines on order lines priced in the document's currency.
  */
-export function priceDifferences(review: DocumentReview, s: ReviewState) {
+function priceDifferences(review: DocumentReview, s: ReviewState) {
   const order = ownOrder(review)
   if (!order || order.currency !== s.currency) return []
   return s.lines.flatMap((l) => {

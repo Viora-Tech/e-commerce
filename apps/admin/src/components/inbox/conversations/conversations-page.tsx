@@ -9,7 +9,13 @@ import {
 import { permissions } from '@commerce/core/permissions'
 import { MessageSquare } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
-import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@commerce/ui/shadcn/select'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import EmptyState from '@/components/layout/empty-state'
@@ -224,18 +230,19 @@ export default function ConversationsPage({ initialView, initialId }: Conversati
         )}
       >
         <div className="border-b border-hairline p-3 lg:hidden">
-          <NativeSelect
-            aria-label={copy.filters.title}
-            value={view}
-            onChange={(e) => handleView(viewOf(e.target.value))}
-          >
-            {INBOX_VIEWS.map((v) => (
-              <NativeSelectOption key={v} value={v}>
-                {copy.filters[v]}
-                {counts && counts[v] > 0 ? ` (${counts[v]})` : ''}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+          <Select value={view} onValueChange={(v) => v !== null && handleView(viewOf(v))}>
+            <SelectTrigger aria-label={copy.filters.title}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {INBOX_VIEWS.map((v) => (
+                <SelectItem key={v} value={v}>
+                  {copy.filters[v]}
+                  {counts && counts[v] > 0 ? ` (${counts[v]})` : ''}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
         <ConversationList
           rows={rows}

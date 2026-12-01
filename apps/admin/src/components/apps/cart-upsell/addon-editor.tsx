@@ -3,7 +3,13 @@
 import type { CartAddon } from '@commerce/core/cart-upsell'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Input } from '@commerce/ui/shadcn/input'
-import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@commerce/ui/shadcn/select'
 import AppliesToPicker from '@/components/discounts/applies-to-picker'
 import { cartUpsellExtrasContent } from '@/data/cart-upsell-extras'
 import { useCopy } from '@/hooks/use-copy'
@@ -32,8 +38,8 @@ export default function AddonEditor({ addon, onChange, onRemove }: AddonEditorPr
   )
 
   // Event handlers
-  const handleKind = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const kind = e.target.value as CartAddon['kind']
+  const handleKind = (kind: CartAddon['kind'] | null) => {
+    if (kind === null) return
     onChange({ ...addon, kind, ...copy.defaults[kind] })
   }
 
@@ -48,13 +54,18 @@ export default function AddonEditor({ addon, onChange, onRemove }: AddonEditorPr
     <div className="flex flex-col gap-3 rounded-lg border border-line p-3">
       <div className="flex items-center justify-between gap-2">
         <EditorField id={`cu-addon-kind-${addon.id}`} label={copy.kind}>
-          <NativeSelect id={`cu-addon-kind-${addon.id}`} value={addon.kind} onChange={handleKind}>
-            {KINDS.map((k) => (
-              <NativeSelectOption key={k} value={k}>
-                {copy.kinds[k]}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+          <Select value={addon.kind} onValueChange={handleKind}>
+            <SelectTrigger id={`cu-addon-kind-${addon.id}`}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {KINDS.map((k) => (
+                <SelectItem key={k} value={k}>
+                  {copy.kinds[k]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </EditorField>
         <Button variant="ghost" size="sm" onClick={onRemove}>
           {copy.remove}
@@ -69,18 +80,21 @@ export default function AddonEditor({ addon, onChange, onRemove }: AddonEditorPr
         />
         {product && product.variants.length > 0 ? (
           <EditorField id={`cu-addon-v-${addon.id}`} label={copy.option}>
-            <NativeSelect
-              id={`cu-addon-v-${addon.id}`}
-              value={addon.variantId}
-              onChange={(e) => onChange({ ...addon, variantId: e.target.value })}
+            <Select
+              value={addon.variantId || null}
+              onValueChange={(v) => v !== null && onChange({ ...addon, variantId: v })}
             >
-              <NativeSelectOption value="">{copy.pickProduct}</NativeSelectOption>
-              {product.variants.map((v) => (
-                <NativeSelectOption key={v.id} value={v.id}>
-                  {v.title}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
+              <SelectTrigger id={`cu-addon-v-${addon.id}`}>
+                <SelectValue placeholder={copy.pickProduct} />
+              </SelectTrigger>
+              <SelectContent>
+                {product.variants.map((v) => (
+                  <SelectItem key={v.id} value={v.id}>
+                    {v.title}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </EditorField>
         ) : (
           <p className="text-caption text-muted-foreground">{copy.pickProduct}</p>

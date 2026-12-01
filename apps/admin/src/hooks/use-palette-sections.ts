@@ -60,7 +60,7 @@ function localizeLink(
 const allowed = (link: { permission?: Permission }, can: (p: Permission) => boolean) =>
   !link.permission || can(link.permission)
 
-export type PaletteView = {
+type PaletteView = {
   /** What is on screen: nothing when empty, only Ask AI while records load. */
   shown: PaletteSection[]
   rows: PaletteRow[]

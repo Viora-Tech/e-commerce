@@ -89,7 +89,7 @@ export async function updateStoreNotifications(
   return s ?? null
 }
 
-export type StoreGeneralPatch = {
+type StoreGeneralPatch = {
   name: string
   contactEmail: string | null
   contactPhone: string | null

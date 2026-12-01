@@ -2,11 +2,13 @@ import type { NavigationItem, StoreTx } from '@commerce/db'
 import { navigationMenu } from '@commerce/db'
 import { asc, eq, sql } from 'drizzle-orm'
 
-export type NavigationMenuListRow = {
+type NavigationMenuListRow = {
   id: string
   title: string
   handle: string
   itemCount: number
+  /** The top-level items' titles in order, "Shop, Guides, About" (Shopify's Menu items column). */
+  topItems: string
   updatedAt: Date
 }
 
@@ -18,6 +20,7 @@ export async function listMenus(tx: StoreTx): Promise<NavigationMenuListRow[]> {
       handle: navigationMenu.handle,
       // Every item at every level, not just the top row of the menu.
       itemCount: sql<number>`jsonb_array_length(jsonb_path_query_array(${navigationMenu.items}, 'strict $.**.id'))`,
+      topItems: sql<string>`coalesce((select string_agg(t.e->>'title', ', ' order by t.n) from jsonb_array_elements(${navigationMenu.items}) with ordinality as t(e, n)), '')`,
       updatedAt: navigationMenu.updatedAt,
     })
     .from(navigationMenu)

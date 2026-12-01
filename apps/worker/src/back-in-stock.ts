@@ -21,7 +21,7 @@ import {
 } from '@commerce/queue'
 import { eq } from 'drizzle-orm'
 
-export type BackInStockOpts = {
+type BackInStockOpts = {
   settingsSecret: string
   storefrontUrl: string | null
 }

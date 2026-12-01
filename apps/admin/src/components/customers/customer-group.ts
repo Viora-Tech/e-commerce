@@ -1,11 +1,11 @@
 import { ACTIVE_WINDOW_DAYS } from '@/data/customers'
 
 /** Orders it takes to count as loyal. */
-export const LOYAL_ORDERS = 3
+const LOYAL_ORDERS = 3
 
 const DAY_MS = 86_400_000
 
-export type CustomerGroup =
+type CustomerGroup =
   | { kind: 'new' }
   | { kind: 'returning' }
   | { kind: 'loyal'; orders: number }

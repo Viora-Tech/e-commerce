@@ -19,7 +19,7 @@ import { eq } from 'drizzle-orm'
 import { type AiCallContext, finishAiCall, startAiCall } from './guard'
 import { logModelFailure } from './model-failure'
 
-export type SectionProposalView = {
+type SectionProposalView = {
   type: SectionWriterType
   summary: string
   /** Text props to lay over the section's defaults. */

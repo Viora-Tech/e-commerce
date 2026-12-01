@@ -16,7 +16,7 @@ import { inStore } from './store-context'
  */
 const APPLY_DISCOUNT_RULE = { limit: 20, windowMs: 10 * 60_000 }
 
-export type DiscountActionResult = { ok: true } | { ok: false; reason: CodeRejection }
+type DiscountActionResult = { ok: true } | { ok: false; reason: CodeRejection }
 
 /** Try a code against the cart and keep it when it works. Never reveals why a code is unknown. */
 export async function applyDiscountAction(code: string): Promise<DiscountActionResult> {

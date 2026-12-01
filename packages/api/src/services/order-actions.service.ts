@@ -9,7 +9,7 @@ import {
 import { storeAppStates } from './installed-apps.service'
 
 /** One app's order actions, under its name and icon (the menus' "by app" grouping). */
-export type OrderActionGroup = {
+type OrderActionGroup = {
   appId: string
   appName: string
   /** The app's admin icon name; null for the default. */

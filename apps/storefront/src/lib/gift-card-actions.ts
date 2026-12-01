@@ -12,7 +12,7 @@ const GIFT_CARD_CHECK_RULE = { limit: 10, windowMs: 60_000 }
 /** A card the shopper applied at checkout. The code stays in the browser; the server re-checks it on submit. */
 export type AppliedGiftCard = { code: string; lastCharacters: string; balancePaise: number }
 
-export type GiftCardCheck = { ok: true; card: AppliedGiftCard } | { ok: false; reason: string }
+type GiftCardCheck = { ok: true; card: AppliedGiftCard } | { ok: false; reason: string }
 
 /** Check a typed code and report its balance. Says why a card cannot be used, never whose it is. */
 export async function checkGiftCardAction(code: string): Promise<GiftCardCheck> {

@@ -12,7 +12,7 @@ export const CLOCKS = ['12h', '24h'] as const
 export type Clock = (typeof CLOCKS)[number]
 
 export const WEEK_STARTS = ['mon', 'sun'] as const
-export type WeekStart = (typeof WEEK_STARTS)[number]
+type WeekStart = (typeof WEEK_STARTS)[number]
 
 export type Region = { clock: Clock; weekStart: WeekStart }
 

@@ -19,7 +19,7 @@ export const NONCE_HEADER = 'x-nonce'
 
 export const ADMIN_FRAME_ANCESTORS = "frame-ancestors 'self'"
 
-export type CspHeader = {
+type CspHeader = {
   name: 'Content-Security-Policy' | 'Content-Security-Policy-Report-Only'
   value: string
 }

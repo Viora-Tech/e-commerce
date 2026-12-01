@@ -12,7 +12,7 @@ import {
 } from '@commerce/ui/shadcn/combobox'
 
 /** One labelled block of choices, e.g. "Suppliers" then "Used on products". */
-export type ComboGroup = { label: string; items: string[] }
+type ComboGroup = { label: string; items: string[] }
 
 type ComboInputProps = {
   id?: string | undefined

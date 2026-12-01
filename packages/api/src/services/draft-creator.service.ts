@@ -2,7 +2,7 @@ import { type StoreActivitySource, type StoreTx, storeActivity } from '@commerce
 import { and, asc, eq, or, sql } from 'drizzle-orm'
 
 /** Who made a staff draft, for its "Where it came from" card. */
-export type DraftCreator = {
+type DraftCreator = {
   /** The member's name, else their email; null when the log row kept neither. */
   name: string | null
   /** Admin, the AI assistant, an MCP client or an access token. */

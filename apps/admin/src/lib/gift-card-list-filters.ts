@@ -5,8 +5,8 @@ import type { giftCardsContent } from '@/data/gift-cards'
 import { dateFilterBounds, hasDateFilter, parseAsDateFilter } from '@/lib/date-filter'
 import { formatPaise } from '@/lib/money'
 
-export const SOURCE_FILTERS = ['manual', 'purchase'] as const
-export const ISSUED_FILTERS = ['7d', '30d', '90d'] as const
+const SOURCE_FILTERS = ['manual', 'purchase'] as const
+const ISSUED_FILTERS = ['7d', '30d', '90d'] as const
 type IssuedFilter = (typeof ISSUED_FILTERS)[number]
 
 const DAYS: Record<IssuedFilter, number> = { '7d': 7, '30d': 30, '90d': 90 }

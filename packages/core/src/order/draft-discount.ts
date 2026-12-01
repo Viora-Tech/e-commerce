@@ -1,6 +1,7 @@
 /** SOURCE OF TRUTH: discount codes on admin draft orders — WHAT: checks a store discount code against a draft's lines with checkout's evaluator, and prices the draft with it / WHY: a phone or WhatsApp order must honour the same codes, limits and eligibility as the storefront */
 import { product, variant } from '@commerce/db'
 import { eq, inArray } from 'drizzle-orm'
+import { isAbroad } from '../checkout/address-abroad'
 import type { StoreContext } from '../context'
 import { applyDiscount, normaliseCode } from '../discounts/evaluate'
 import { type CodeRejection, checkCodeOn, withCollections } from '../discounts/resolve'
@@ -151,7 +152,8 @@ export async function draftMoney(
       code,
       lines,
       email: input.email,
-      stateCode: input.shipping?.stateCode ?? null,
+      // Abroad has no Indian state for state-limited codes, as at checkout.
+      stateCode: isAbroad(input.shipping?.countryCode) ? null : (input.shipping?.stateCode ?? null),
       shippingPaise: input.shippingPaise,
     })
     if (!check.ok) throw new DraftDiscountRejected(check.code, check.reason, ctx.storeId)

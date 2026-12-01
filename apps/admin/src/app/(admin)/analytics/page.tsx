@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import AnalyticsOverviewPage from '@/components/analytics/analytics-overview'
-import { parseRange } from '@/lib/analytics-range'
+import { apiRange, parseRange, toHomeRange } from '@/lib/analytics-range'
 import { appRouter, call, serverContext } from '@/lib/api'
 import type { SearchParams } from '@/lib/list-query'
 
@@ -11,6 +11,14 @@ type Props = { searchParams: Promise<SearchParams> }
 export default async function Page({ searchParams }: Props) {
   const range = parseRange(await searchParams)
   const context = await serverContext()
-  const overview = await call(appRouter.analytics.overview, { range }, { context })
-  return <AnalyticsOverviewPage initialRange={range} initial={overview} />
+  const { from, to } = toHomeRange(range)
+  const [overview, metrics] = await Promise.all([
+    call(appRouter.analytics.overview, { range: apiRange(range) }, { context }),
+    call(
+      appRouter.dashboard.analytics,
+      { from, to, compare: range.compare ?? 'previous' },
+      { context },
+    ),
+  ])
+  return <AnalyticsOverviewPage initialRange={range} initial={overview} initialMetrics={metrics} />
 }

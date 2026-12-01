@@ -2,29 +2,39 @@
 
 import { INBOX_CONTACT_CAPTURE, type InboxSettings } from '@commerce/core/inbox'
 import { permissions } from '@commerce/core/permissions'
+import { Inbox } from '@commerce/ui/icons'
 import { Input } from '@commerce/ui/shadcn/input'
-import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@commerce/ui/shadcn/select'
 import { Switch } from '@commerce/ui/shadcn/switch'
 import { Textarea } from '@commerce/ui/shadcn/textarea'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import PageHeader from '@/components/layout/page-header'
-import PillTabs from '@/components/layout/pill-tabs'
 import SaveBar from '@/components/layout/save-bar'
+import MarketsTopBar from '@/components/markets/markets-top-bar'
 import SettingsCard from '@/components/settings/settings-card'
 import SettingsRow from '@/components/settings/settings-row'
 import { inboxContent } from '@/data/inbox'
+import { inboxHomeContent } from '@/data/inbox-home'
 import { useCopy } from '@/hooks/use-copy'
 import { usePermissions } from '@/hooks/use-permissions'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
-import AiAgentSettings from './ai-agent-settings'
+import { routes } from '@/lib/routes'
 import BlockedSenders from './blocked-senders'
 import HoursEditor from './hours-editor'
+import InboxSettingsOverview from './inbox-settings-overview'
 
 type SettingsPageProps = {
   settings: InboxSettings
   timeZone: string
+  /** One section (`?section=hours`); none shows Shopify's settings overview. */
+  section?: string | undefined
 }
 
 const AVAILABILITY = ['always', 'hours', 'offline'] as const
@@ -35,22 +45,31 @@ function wholeNumber(raw: string, min: number, max: number, fallback: number): n
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback
 }
 
-/** The page's tabs, in order (owner 18 Nov 2026: tabs, not one long page). */
-const SECTIONS = ['chat', 'hours', 'ai', 'contact', 'privacy', 'blocked'] as const
+/** The sections the overview links to, each its own page as in Shopify Inbox (1 Dec 2026); Agent has its own page. */
+const SECTIONS = ['chat', 'hours', 'contact', 'privacy', 'blocked'] as const
 type Section = (typeof SECTIONS)[number]
+
+/** Each section's name in the overview's rows. */
+const ROW = {
+  chat: 'chat',
+  hours: 'hours',
+  contact: 'contact',
+  privacy: 'privacy',
+  blocked: 'blocked',
+} as const satisfies Record<Section, keyof typeof inboxHomeContent.settings.rows>
 
 /**
  * Sales channels › Inbox › Settings: the chat button and greeting, business hours and the away
- * message, the AI agent, what is asked of guests, the unanswered email, retention, and blocked senders.
+ * message, what is asked of guests, the unanswered email, retention, and blocked senders.
  */
-export default function SettingsPage({ settings, timeZone }: SettingsPageProps) {
+export default function SettingsPage({ settings, timeZone, section }: SettingsPageProps) {
   // Hooks
   const copy = useCopy(inboxContent)
+  const home = useCopy(inboxHomeContent)
   const { hasPermission } = usePermissions()
   const [saved, setSaved] = useState(settings)
   const [form, setForm] = useState(settings)
   const [saving, setSaving] = useState(false)
-  const [tab, setTab] = useState<Section>('chat')
 
   // Helpers
   const patch = (next: Partial<InboxSettings>) => setForm((f) => ({ ...f, ...next }))
@@ -59,7 +78,9 @@ export default function SettingsPage({ settings, timeZone }: SettingsPageProps) 
   const handleSave = async () => {
     setSaving(true)
     try {
-      const next = await api.inbox.settings.save(form)
+      // The agent's settings and training are saved on the Agent pages, never from here.
+      const { ai: _ai, training: _training, ...rest } = form
+      const next = await api.inbox.settings.save(rest)
       setSaved(next)
       setForm(next)
       toast.success(copy.settings.saved)
@@ -74,6 +95,24 @@ export default function SettingsPage({ settings, timeZone }: SettingsPageProps) 
   const s = copy.settings
   const canManage = hasPermission(permissions.INBOX_MANAGE)
   const dirty = JSON.stringify(form) !== JSON.stringify(saved)
+  const tab = SECTIONS.find((id) => id === section) ?? null
+  const inbox = { label: home.section, href: routes.salesChannels.inbox(), icon: Inbox }
+
+  // Early returns
+  if (!tab) {
+    return (
+      <>
+        <MarketsTopBar
+          section={inbox}
+          back={routes.salesChannels.inbox()}
+          current={home.settings.title}
+        />
+        <div className="mx-auto w-full max-w-[60rem]">
+          <InboxSettingsOverview />
+        </div>
+      </>
+    )
+  }
 
   return (
     <>
@@ -86,15 +125,19 @@ export default function SettingsPage({ settings, timeZone }: SettingsPageProps) 
         onDiscard={() => setForm(saved)}
         saving={saving}
       />
-      <PageHeader title={s.title} summary={s.subtitle} />
-      <PillTabs
-        variant="underline"
-        label={s.jump.label}
-        value={tab}
-        onChange={setTab}
-        tabs={SECTIONS.map((id) => ({ value: id, label: s.jump[id] }))}
+      <MarketsTopBar
+        section={{
+          ...inbox,
+          label: home.settings.title,
+          href: routes.salesChannels.inboxSettings(),
+        }}
+        back={routes.salesChannels.inboxSettings()}
+        current={home.settings.rows[ROW[tab]].title}
       />
-      <fieldset disabled={!canManage} className="flex min-w-0 flex-col gap-6">
+      <fieldset
+        disabled={!canManage}
+        className="mx-auto flex w-full max-w-[45rem] min-w-0 flex-col gap-6"
+      >
         <div hidden={tab !== 'chat'} className="flex flex-col gap-6">
           <SettingsCard title={s.chat.title}>
             <SettingsRow
@@ -127,21 +170,26 @@ export default function SettingsPage({ settings, timeZone }: SettingsPageProps) 
         <div hidden={tab !== 'hours'} className="flex flex-col gap-6">
           <SettingsCard title={s.availability.title} description={s.availability.help(timeZone)}>
             <SettingsRow label={s.availability.label} htmlFor="inbox-availability">
-              <NativeSelect
-                id="inbox-availability"
+              <Select
                 value={form.availability}
-                onChange={(e) =>
+                onValueChange={(v) =>
+                  v !== null &&
                   patch({
-                    availability: AVAILABILITY.find((a) => a === e.target.value) ?? 'always',
+                    availability: AVAILABILITY.find((a) => a === v) ?? 'always',
                   })
                 }
               >
-                {AVAILABILITY.map((a) => (
-                  <NativeSelectOption key={a} value={a}>
-                    {s.availability.options[a]}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
+                <SelectTrigger id="inbox-availability">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {AVAILABILITY.map((a) => (
+                    <SelectItem key={a} value={a}>
+                      {s.availability.options[a]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </SettingsRow>
             {form.availability === 'hours' ? (
               <SettingsRow label={s.availability.hours}>
@@ -164,9 +212,6 @@ export default function SettingsPage({ settings, timeZone }: SettingsPageProps) 
             </SettingsRow>
           </SettingsCard>
         </div>
-        <div hidden={tab !== 'ai'} className="flex flex-col gap-6">
-          <AiAgentSettings value={form.ai} onChange={(ai) => patch({ ai })} />
-        </div>
         <div hidden={tab !== 'contact'} className="flex flex-col gap-6">
           <SettingsCard title={s.contact.title}>
             <SettingsRow
@@ -174,22 +219,26 @@ export default function SettingsPage({ settings, timeZone }: SettingsPageProps) 
               description={s.contact.capture.help}
               htmlFor="inbox-capture"
             >
-              <NativeSelect
-                id="inbox-capture"
+              <Select
                 value={form.contactCapture}
-                onChange={(e) =>
+                onValueChange={(v) =>
+                  v !== null &&
                   patch({
-                    contactCapture:
-                      INBOX_CONTACT_CAPTURE.find((c) => c === e.target.value) ?? 'optional',
+                    contactCapture: INBOX_CONTACT_CAPTURE.find((c) => c === v) ?? 'optional',
                   })
                 }
               >
-                {INBOX_CONTACT_CAPTURE.map((c) => (
-                  <NativeSelectOption key={c} value={c}>
-                    {s.contact.capture.options[c]}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
+                <SelectTrigger id="inbox-capture">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {INBOX_CONTACT_CAPTURE.map((c) => (
+                    <SelectItem key={c} value={c}>
+                      {s.contact.capture.options[c]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </SettingsRow>
             <SettingsRow
               label={s.contact.signIn.label}
@@ -259,7 +308,11 @@ export default function SettingsPage({ settings, timeZone }: SettingsPageProps) 
           </SettingsCard>
         </div>
       </fieldset>
-      {tab === 'blocked' ? <BlockedSenders /> : null}
+      {tab === 'blocked' ? (
+        <div className="mx-auto w-full max-w-[45rem]">
+          <BlockedSenders />
+        </div>
+      ) : null}
     </>
   )
 }

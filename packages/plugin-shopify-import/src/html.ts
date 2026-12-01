@@ -51,7 +51,7 @@ const ENTITIES: Record<string, string> = {
   rupee: '₹',
 }
 
-export function decodeEntities(text: string): string {
+function decodeEntities(text: string): string {
   return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, code: string) => {
     if (code[0] === '#') {
       const n =
@@ -125,7 +125,7 @@ const element = (type: string, children: LexNode[], extra: Record<string, unknow
   ...extra,
 })
 
-export type HtmlConversion = { doc: RichText | null; images: { src: string; alt: string }[] }
+type HtmlConversion = { doc: RichText | null; images: { src: string; alt: string }[] }
 
 /** Convert. Returns a null document for empty or whitespace-only HTML. */
 export function htmlToRichText(html: string | null | undefined): HtmlConversion {

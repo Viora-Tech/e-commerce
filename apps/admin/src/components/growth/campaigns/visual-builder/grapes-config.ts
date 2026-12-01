@@ -30,7 +30,7 @@ export type PickRequest =
   /** An image or button asked to link to a product or collection page. */
   | { kind: 'link'; component: Component }
 
-export type EmailEditorOptions = {
+type EmailEditorOptions = {
   container: HTMLElement
   design: EmailDesign | null
   brand: EmailBrand
@@ -159,7 +159,7 @@ const CONTENT_WIDTH = 552
 const SHAPES = ['', '1', '0.75', '0.5625', '1.25'] as const
 
 /** The class the server turns into `object-fit: cover` (see `compileEmailDesign`). */
-export const FIT_CLASS = 'k-fit'
+const FIT_CLASS = 'k-fit'
 
 const SOCIAL_NETWORKS = [
   'instagram',

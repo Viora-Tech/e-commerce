@@ -9,7 +9,7 @@ import LogoCarouselTrack from './logo-carousel-track'
 
 export type LogoCarouselDisplay = 'tiles' | 'logos' | 'press'
 
-export type LogoCarouselItem = {
+type LogoCarouselItem = {
   collectionHandle: string
   image: { url: string; alt: string; focal?: { x: number; y: number } | undefined }
   href: string

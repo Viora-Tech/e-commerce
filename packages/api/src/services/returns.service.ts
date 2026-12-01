@@ -149,7 +149,7 @@ export const createStoreReturn = (
   input: Omit<RequestReturnInput, 'requestedBy' | 'customerId'>,
 ) => run(() => requestReturn({ storeId, tx }, { ...input, requestedBy: 'merchant' }))
 
-export type PickupChoice =
+type PickupChoice =
   | { method: 'courier'; providerId: string }
   | { method: 'customer' }
   | { method: 'later' }

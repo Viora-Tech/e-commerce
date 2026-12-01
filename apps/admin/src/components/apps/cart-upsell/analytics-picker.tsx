@@ -7,7 +7,7 @@ import { useState } from 'react'
 import { cartUpsellAnalyticsContent } from '@/data/cart-upsell-analytics'
 import { useCopy } from '@/hooks/use-copy'
 
-export type AnalyticsCart = { id: string; name: string; role: 'a' | 'b' | null; live: boolean }
+type AnalyticsCart = { id: string; name: string; role: 'a' | 'b' | null; live: boolean }
 
 /** What the page reports on: every cart, one cart, or the running test (live cart vs test cart). */
 export type AnalyticsPick =

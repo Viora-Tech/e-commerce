@@ -66,7 +66,7 @@ export type RolloutView = {
 /** Rollouts not yet over: they hold their theme, branding and discounts. */
 export const UNENDED: RolloutStatus[] = ['draft', 'scheduled', 'active', 'paused']
 
-export type RolloutRow = typeof rollout.$inferSelect
+type RolloutRow = typeof rollout.$inferSelect
 export type ChangeRow = typeof rolloutChange.$inferSelect
 
 /** Theme and discount names by id, for the changes' labels. */

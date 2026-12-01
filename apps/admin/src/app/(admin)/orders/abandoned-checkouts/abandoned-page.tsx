@@ -41,7 +41,7 @@ type ListResult = Awaited<ReturnType<typeof api.orders.listAbandoned>>
 type AbandonedStats = Awaited<ReturnType<typeof api.orders.abandonedStats>>
 type Item = ListResult['items'][number]
 
-export type AbandonedInitial = {
+type AbandonedInitial = {
   query: ListQuery<AbandonedListFilter>
   perPage: number
   result: ListResult

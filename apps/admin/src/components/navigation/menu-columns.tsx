@@ -3,7 +3,11 @@ import type { ResourceColumnSpec } from '@/components/table/resource-table'
 import type { MenuListItem, menusContent } from '@/data/menus'
 import type { MenuPlacement } from './placements'
 
-/** Columns of the Menus list; `usedIn` says where the theme and settings place each menu. */
+/**
+ * Columns of the Menus list, as Shopify's: Menu and Menu items (the top-level titles), then our
+ * Used in; Status starts hidden (the columns menu shows it). `usedIn` says where the theme and
+ * settings place each menu.
+ */
 export function menuColumns(
   copy: typeof menusContent,
   usedIn: (m: MenuListItem) => MenuPlacement[],
@@ -12,24 +16,26 @@ export function menuColumns(
     {
       id: 'title',
       title: copy.columns.title,
+      align: 'start',
       sortValue: (m) => m.title,
       hideable: false,
-      render: (m) => (
-        <span className="flex min-w-0 flex-col">
-          <span className="truncate font-medium text-ink-strong">{m.title}</span>
-          <span className="truncate text-caption text-muted-foreground">{m.handle}</span>
-        </span>
-      ),
+      render: (m) => <span className="truncate font-medium text-ink-strong">{m.title}</span>,
     },
     {
       id: 'items',
       title: copy.columns.items,
-      sortValue: (m) => m.itemCount,
-      render: (m) => <span className="tabular-nums">{copy.itemCount(m.itemCount)}</span>,
+      align: 'start',
+      sortValue: (m) => m.topItems ?? '',
+      render: (m) => (
+        <span className="block max-w-[28rem] truncate" title={m.topItems}>
+          {m.topItems || copy.itemCount(m.itemCount)}
+        </span>
+      ),
     },
     {
       id: 'usedIn',
       title: copy.columns.usedIn,
+      align: 'start',
       render: (m) => {
         const placements = usedIn(m)
         return placements.length > 0 ? (
@@ -43,10 +49,13 @@ export function menuColumns(
       id: 'status',
       title: copy.columns.status,
       render: (m) => (
-        <StatusChip tone={usedIn(m).length > 0 ? 'success' : 'neutral'}>
+        <StatusChip tone={usedIn(m).length > 0 ? 'success' : 'neutral'} dot={false}>
           {usedIn(m).length > 0 ? copy.status.active : copy.status.unused}
         </StatusChip>
       ),
     },
   ]
 }
+
+/** Columns that start hidden on the Menus list (and its skeleton). */
+export const MENU_HIDDEN_COLUMNS = ['status']

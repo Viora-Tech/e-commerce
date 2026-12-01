@@ -25,8 +25,6 @@ export function recommendationsParams(params: URLSearchParams) {
   }
 }
 
-export type RecommendationsParams = ReturnType<typeof recommendationsParams>
-
 /** A section id a theme may send: Shopify's `template--123__related-products` or a plain type. */
 export const validSectionId = (id: string) => /^[a-z0-9_-]{1,120}$/i.test(id)
 

@@ -2,7 +2,7 @@ import { cn } from '@commerce/ui/lib/utils'
 import type { ComponentType, ReactNode } from 'react'
 import RelativeTime from './relative-time'
 
-export type TimelineTone = 'neutral' | 'success' | 'danger' | 'pending'
+type TimelineTone = 'neutral' | 'success' | 'danger' | 'pending'
 
 export type TimelineItem = {
   id: string

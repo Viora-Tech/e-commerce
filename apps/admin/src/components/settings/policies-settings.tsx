@@ -2,7 +2,7 @@
 
 import type { PolicySettings, StorePolicy } from '@commerce/core'
 import { REQUIRED_POLICY_TYPES } from '@commerce/core/policies'
-import { InfoIcon } from '@commerce/ui/icons'
+import { Building2, InfoIcon, RotateCcw, UserCog } from '@commerce/ui/icons'
 import { Alert, AlertDescription, AlertTitle } from '@commerce/ui/shadcn/alert'
 import { Button } from '@commerce/ui/shadcn/button'
 import Link from 'next/link'
@@ -12,6 +12,7 @@ import PageHeader from '@/components/layout/page-header'
 import SaveBar from '@/components/layout/save-bar'
 import SectionPageSkeleton from '@/components/layout/section-page-skeleton'
 import StatusChip from '@/components/layout/status-chip'
+import PaymentsSection from '@/components/payments/payments-section'
 import { SETTINGS_SKELETON_ROWS } from '@/components/settings/settings-skeleton-rows'
 import { policiesContent } from '@/data/policies'
 import { settingsContent } from '@/data/settings'
@@ -27,6 +28,7 @@ import SettingsDrill from './settings-drill'
 import SettingsDrillPanel from './settings-drill-panel'
 import SettingsLinkRow from './settings-link-row'
 import SettingsList from './settings-list'
+import SettingsSectionsHome from './settings-sections-home'
 import SettingsTextRow from './settings-text-row'
 
 type PolicyRowProps = {
@@ -62,14 +64,6 @@ export default function PoliciesSettings() {
       .catch(() => setFailed(true))
   }, [])
 
-  // Derived
-  const officerFields: { key: keyof Officer; type: string; placeholder?: string }[] = [
-    { key: 'name', type: 'text' },
-    { key: 'designation', type: 'text', placeholder: copy.grievance.designationPlaceholder },
-    { key: 'email', type: 'email' },
-    { key: 'phone', type: 'tel' },
-  ]
-
   // Helpers
   const patchOfficer = (key: keyof Officer, value: string) =>
     setForm((f) => (f ? { ...f, grievanceOfficer: { ...f.grievanceOfficer, [key]: value } } : f))
@@ -101,6 +95,12 @@ export default function PoliciesSettings() {
   }
 
   // Render logic
+  const officerFields: { key: keyof Officer; type: string; placeholder?: string }[] = [
+    { key: 'name', type: 'text' },
+    { key: 'designation', type: 'text', placeholder: copy.grievance.designationPlaceholder },
+    { key: 'email', type: 'email' },
+    { key: 'phone', type: 'tel' },
+  ]
   const dirty = form !== null && saved !== null && JSON.stringify(form) !== saved
   const r = rowsCopy.policies
   const rows =
@@ -137,6 +137,60 @@ export default function PoliciesSettings() {
     </Alert>
   )
 
+  const value: Record<string, string> = Object.fromEntries(rows.map((row) => [row.id, row.value]))
+  const home = policies ? (
+    <div className="flex flex-col gap-6">
+      <SettingsSectionsHome
+        sections={[
+          {
+            id: 'policies-returns',
+            heading: r.returnsHeading,
+            description: r.returnsHeadingHint,
+            rows: [
+              {
+                id: 'returns',
+                icon: <RotateCcw />,
+                title: r.returnsRow,
+                hint: r.returnsHint,
+                href: routes.settings.returns(),
+              },
+            ],
+          },
+        ]}
+      />
+      <PaymentsSection id="policies-written" heading={r.writtenHeading} description={r.writtenHint}>
+        {policies.map((p) => (
+          <PolicyRow key={p.type} policy={p} />
+        ))}
+      </PaymentsSection>
+      <SettingsSectionsHome
+        sections={[
+          {
+            id: 'policies-details',
+            heading: r.detailsHeading,
+            rows: [
+              {
+                id: 'business',
+                icon: <Building2 />,
+                title: r.business,
+                hint: r.businessHint,
+                value: value.business,
+              },
+              {
+                id: 'grievance',
+                icon: <UserCog />,
+                title: r.grievance,
+                hint: r.grievanceHint,
+                value: value.grievance,
+              },
+            ],
+          },
+        ]}
+      />
+      {disclaimer}
+    </div>
+  ) : null
+
   return (
     <div className="flex flex-col gap-4">
       <SaveBar
@@ -161,8 +215,8 @@ export default function PoliciesSettings() {
           header={{
             title: copy.title,
             subtitle: copy.subtitle,
-            notice: disclaimer,
           }}
+          home={home}
         >
           <SettingsDrillPanel id="policies">
             <SettingsList>

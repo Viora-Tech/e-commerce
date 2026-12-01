@@ -44,7 +44,7 @@ export async function writeCustomerToken(
  * up the session and draw the "Signed in as … by staff" bar. Only a hint: the bar shows only
  * when the session itself records a staff member; ordinary shoppers never pay for the lookup.
  */
-export const STAFF_MARKER_COOKIE = 'wc_staff_as'
+const STAFF_MARKER_COOKIE = 'wc_staff_as'
 
 export async function writeStaffMarker(expiresAt: Date): Promise<void> {
   const proto = (await headers()).get('x-forwarded-proto')

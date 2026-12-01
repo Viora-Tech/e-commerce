@@ -12,9 +12,9 @@ import {
   type SchedulePickupResult,
 } from '@commerce/shipping'
 
-export const GENERATE_PICKUP = '/courier/generate/pickup'
+const GENERATE_PICKUP = '/courier/generate/pickup'
 
-export type GeneratePickupResponse = {
+type GeneratePickupResponse = {
   pickup_status?: number | string
   message?: string
   response?: { pickup_scheduled_date?: string; pickup_token_number?: string; data?: string }
@@ -23,7 +23,7 @@ export type GeneratePickupResponse = {
 type Post = <T>(path: string, body: unknown) => Promise<T>
 
 /** Shiprocket took the pickup request. */
-export const pickupTaken = (r: GeneratePickupResponse | undefined) => Number(r?.pickup_status) === 1
+const pickupTaken = (r: GeneratePickupResponse | undefined) => Number(r?.pickup_status) === 1
 
 /** At booking: true when Shiprocket took the pickup; any refusal or error leaves it to Create pickup. */
 export async function pickupAtBooking(

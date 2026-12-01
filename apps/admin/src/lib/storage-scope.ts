@@ -18,7 +18,7 @@ export const StorageScopeContext = createContext<StorageScope | null>(null)
  * The unscoped keys used before stored values were scoped. Their owner store is unknown, so they are never
  * migrated: they are removed once and forgotten.
  */
-export const LEGACY_UNSCOPED_KEYS = {
+const LEGACY_UNSCOPED_KEYS = {
   local: ['media.pick.recent', 'customize.link.recent', 'home-suggestions-dismissed'],
   session: ['customize.clipboard', 'admin-answer-report:v1', 'setup_next_shown_done'],
 } as const

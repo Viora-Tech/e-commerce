@@ -22,7 +22,7 @@ export type ImageData = {
   key?: NodeKey | undefined
 }
 
-export type SerializedImageNode = Spread<
+type SerializedImageNode = Spread<
   { type: 'image'; src: string; altText: string; width: number | null; showCaption: boolean },
   SerializedLexicalNode
 >

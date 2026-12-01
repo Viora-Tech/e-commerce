@@ -4,7 +4,7 @@ import { formatPaise } from '@/lib/money'
 
 /** The "last N days" presets most list date filters offer; a custom from–to is the group's own. */
 export const DAY_PRESETS = ['7d', '30d', '90d'] as const
-export type DayPreset = (typeof DAY_PRESETS)[number]
+type DayPreset = (typeof DAY_PRESETS)[number]
 
 const DAYS: Record<DayPreset, number> = { '7d': 7, '30d': 30, '90d': 90 }
 

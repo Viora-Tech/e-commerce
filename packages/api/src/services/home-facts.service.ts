@@ -7,12 +7,12 @@ import { isoDate, startOfDay } from './dashboard-buckets'
 import { viewFilter } from './order.service'
 
 /** Orders still "To ship" after this many days are probably shipped outside Koomerce. */
-export const STALE_TO_SHIP_DAYS = 30
+const STALE_TO_SHIP_DAYS = 30
 /** How many days of orders the payment mix reads (the same 30 days as the summary's mixes). */
 const MIX_DAYS = 30
 
 /** How an order was paid, as Home names it; the admin turns each into words. */
-export const PAYMENT_MIX_METHODS = [
+const PAYMENT_MIX_METHODS = [
   'upi',
   'card',
   'netbanking',

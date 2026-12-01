@@ -186,5 +186,26 @@ export function currencyForCountry(country: string): string | null {
   return hit?.[0] ?? null
 }
 
+/** What `marketForCountry` reads of a market. */
+export type CountryMarketInput = {
+  isPrimary: boolean
+  enabled: boolean
+  countries: readonly string[]
+}
+
+/**
+ * The market that sells to `country`: the first live one (enabled, or the primary, which is
+ * always live) whose countries include it, in the order given. The storefront picks a shopper's
+ * market by their country this way (`pickMarket` in apps/storefront `markets.ts`), and a draft
+ * order by its shipping country. Null when no live market sells there.
+ */
+export function marketForCountry<M extends CountryMarketInput>(
+  markets: readonly M[],
+  country: string,
+): M | null {
+  const code = country.trim().toUpperCase()
+  return markets.find((m) => (m.enabled || m.isPrimary) && m.countries.includes(code)) ?? null
+}
+
 // A rupee price in a market's currency (pure, browser safe).
 export * from './presentment'

@@ -8,7 +8,7 @@ import { refundedPaise } from '../order/refund'
 import { settleRefunds, syncRefundedStatus } from './refund-settle'
 
 /** Shown on the refund row, so staff can tell it was not made from Koomerce. */
-export const GATEWAY_REFUND_REASON = 'Refunded on the payment gateway'
+const GATEWAY_REFUND_REASON = 'Refunded on the payment gateway'
 
 const rupees = (paise: number) =>
   `₹${(paise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`

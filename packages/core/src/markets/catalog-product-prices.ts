@@ -6,7 +6,7 @@
  * WHERE: `catalogs.productPrices` (api), the catalog page's "Products and prices" card.
  */
 import { catalog, media, product, productMedia, variant } from '@commerce/db'
-import { and, asc, count, eq, ilike, inArray, isNull, sql } from 'drizzle-orm'
+import { and, asc, count, desc, eq, ilike, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import type { StoreContext } from '../context'
 import { CatalogError, chosenProducts } from './catalogs'
@@ -18,6 +18,12 @@ export const CatalogProductPricesSchema = z.object({
   /** Shopify's tabs; overrides `included` when sent. All lists both, each row marked. */
   tab: z.enum(['included', 'excluded', 'all']).optional(),
   search: z.string().trim().max(200).optional(),
+  /** Shopify's filters on the table: Product vendor, Product type, Tagged with. */
+  vendor: z.string().trim().min(1).max(200).optional(),
+  productType: z.string().trim().min(1).max(200).optional(),
+  tag: z.string().trim().min(1).max(200).optional(),
+  /** Shopify's sort: product title A–Z or Z–A. */
+  sort: z.enum(['title-asc', 'title-desc']).default('title-asc'),
   page: z.number().int().min(1).default(1),
   perPage: z.number().int().min(1).max(50).default(20),
 })
@@ -39,11 +45,43 @@ export type CatalogProductPriceRow = {
   }[]
 }
 
+/** The values the table's filters offer: vendors, types and tags of live products. */
+export type CatalogProductFacets = { vendors: string[]; types: string[]; tags: string[] }
+
+const FACET_LIMIT = 200
+
+/** Vendors, product types and tags of the store's live products, A–Z, for the filter menus. */
+async function productFacets(ctx: StoreContext): Promise<CatalogProductFacets> {
+  const live = and(eq(product.status, 'active'), eq(product.isSystemTest, false))
+  const [vendors, types, tags] = await Promise.all([
+    ctx.tx
+      .selectDistinct({ v: product.vendor })
+      .from(product)
+      .where(and(live, isNotNull(product.vendor), ne(product.vendor, '')))
+      .orderBy(asc(product.vendor))
+      .limit(FACET_LIMIT),
+    ctx.tx
+      .selectDistinct({ v: product.productType })
+      .from(product)
+      .where(and(live, isNotNull(product.productType), ne(product.productType, '')))
+      .orderBy(asc(product.productType))
+      .limit(FACET_LIMIT),
+    ctx.tx
+      .selectDistinct({ v: sql<string>`unnest(${product.tags})` })
+      .from(product)
+      .where(live)
+      .orderBy(sql`1`)
+      .limit(FACET_LIMIT),
+  ])
+  const list = (rows: { v: string | null }[]) => rows.flatMap((r) => (r.v ? [r.v] : []))
+  return { vendors: list(vendors), types: list(types), tags: list(tags) }
+}
+
 /** One page of a catalog's included or excluded live products, A–Z, with their variants. */
 export async function catalogProductPrices(
   ctx: StoreContext,
   raw: CatalogProductPricesInput,
-): Promise<{ rows: CatalogProductPriceRow[]; total: number }> {
+): Promise<{ rows: CatalogProductPriceRow[]; total: number; facets: CatalogProductFacets }> {
   const input = CatalogProductPricesSchema.parse(raw)
   const [row] = await ctx.tx
     .select({ scope: catalog.scope })
@@ -71,17 +109,24 @@ export async function catalogProductPrices(
     eq(product.isSystemTest, false),
     membership,
     input.search ? ilike(product.title, `%${input.search}%`) : undefined,
+    input.vendor ? eq(product.vendor, input.vendor) : undefined,
+    input.productType ? eq(product.productType, input.productType) : undefined,
+    input.tag ? sql`${input.tag} = any(${product.tags})` : undefined,
   )
-  const [counted] = await ctx.tx.select({ n: count() }).from(product).where(where)
+  const [[counted], facets] = await Promise.all([
+    ctx.tx.select({ n: count() }).from(product).where(where),
+    productFacets(ctx),
+  ])
+  const titleOrder = input.sort === 'title-desc' ? desc(product.title) : asc(product.title)
   const products = await ctx.tx
     .select({ productId: product.id, title: product.title, included: inCatalog })
     .from(product)
     .where(where)
-    .orderBy(asc(product.title), asc(product.id))
+    .orderBy(titleOrder, asc(product.id))
     .limit(input.perPage)
     .offset((input.page - 1) * input.perPage)
   const ids = products.map((p) => p.productId)
-  if (ids.length === 0) return { rows: [], total: Number(counted?.n ?? 0) }
+  if (ids.length === 0) return { rows: [], total: Number(counted?.n ?? 0), facets }
   const [variants, images] = await Promise.all([
     ctx.tx
       .select({
@@ -103,6 +148,7 @@ export async function catalogProductPrices(
   ])
   return {
     total: Number(counted?.n ?? 0),
+    facets,
     rows: products.map((p) => ({
       ...p,
       included: Boolean(p.included),

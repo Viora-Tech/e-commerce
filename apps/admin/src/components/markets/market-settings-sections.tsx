@@ -1,10 +1,9 @@
 'use client'
 
-import DataCard from '@/components/layout/data-card'
-import EmptyState from '@/components/layout/empty-state'
 import { marketsContent } from '@/data/markets'
 import { useCopy } from '@/hooks/use-copy'
 import MarketSettingRow, { type MarketSetting } from './market-setting-row'
+import MarketsSection from './markets-section'
 
 type MarketSettingsSectionsProps = {
   /** Every setting, in Shopify's order; each lands in Customized or Inherited. */
@@ -12,9 +11,9 @@ type MarketSettingsSectionsProps = {
 }
 
 /**
- * Shopify's two settings blocks on a market page: Customized (what this market changes, in a
- * card, or "Create unique configurations…" while empty), then Inherited (what it takes from the
- * store, a bare list under its heading).
+ * Shopify's two settings blocks on a market page, each heading above its block: Customized (what
+ * this market changes, in a card, or "Create unique configurations…" while empty), then Inherited
+ * (what it takes from the store, a bare list).
  */
 export default function MarketSettingsSections({ settings }: MarketSettingsSectionsProps) {
   // Hooks
@@ -27,30 +26,29 @@ export default function MarketSettingsSections({ settings }: MarketSettingsSecti
 
   return (
     <>
-      <DataCard title={p.customized} flush={customized.length > 0}>
+      <MarketsSection title={p.customized}>
         {customized.length === 0 ? (
-          <EmptyState variant="inline" body={p.customizedEmpty} />
+          <p className="px-3 py-3 text-body text-muted-foreground">{p.customizedEmpty}</p>
         ) : (
-          <ul className="flex flex-col divide-y divide-border px-2">
+          <ul className="flex flex-col divide-y divide-border p-1">
             {customized.map((s) => (
               <MarketSettingRow key={s.key} setting={s} actionLabel={p.open(s.label)} />
             ))}
           </ul>
         )}
-      </DataCard>
+      </MarketsSection>
       {inherited.length > 0 ? (
-        <section className="flex flex-col gap-2">
-          <h2 className="text-card-title text-ink-strong">{p.inherited}</h2>
+        <MarketsSection title={p.inherited} card={false}>
           <ul className="flex flex-col">
             {inherited.map((s) => (
               <MarketSettingRow
                 key={s.key}
                 setting={s}
-                actionLabel={s.onOpen ? p.customize(s.label) : s.label}
+                actionLabel={s.onOpen || (s.href && !s.fixed) ? p.customize(s.label) : s.label}
               />
             ))}
           </ul>
-        </section>
+        </MarketsSection>
       ) : null}
     </>
   )

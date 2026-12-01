@@ -7,9 +7,8 @@ import RelativeTime from '@/components/layout/relative-time'
 import StatusChip from '@/components/layout/status-chip'
 import type { ResourceColumnSpec } from '@/components/table/resource-table'
 import type { installedAppsContent } from '@/data/installed-apps'
-import { accessDetail, accessNames, STATUS_TONE } from '@/lib/app-access'
+import { STATUS_TONE } from '@/lib/app-access'
 import type { AppSummary } from '@/lib/app-summary'
-import type { Formatters } from '@/lib/format'
 
 type Copy = typeof installedAppsContent
 
@@ -36,10 +35,13 @@ function activityCell(app: AppSummary, copy: Copy) {
   )
 }
 
-/** Columns of the Installed apps table (Figma "Installed apps · List"). */
+/**
+ * Columns of the Apps list, as Shopify's Settings › Apps: the app (icon, name, maker, plus a
+ * Needs setup or Error chip) and its last activity. What it can access and when it was installed
+ * are in View details (the permissions dialog).
+ */
 export function installedColumns(
   copy: Copy,
-  fmt: Formatters,
   byline: (app: AppSummary) => string,
 ): ResourceColumnSpec<AppSummary>[] {
   return [
@@ -49,7 +51,7 @@ export function installedColumns(
       sortValue: (a) => a.name.toLowerCase(),
       sortLabels: { asc: copy.sort.az, desc: copy.sort.za, first: 'asc' },
       hideable: false,
-      className: 'w-[17rem]',
+      className: 'min-w-[17rem]',
       render: (a) => (
         <div className="flex min-w-0 items-center gap-3">
           {APP_ICONS[a.id] || APP_LOGOS[a.id] ? (
@@ -60,6 +62,11 @@ export function installedColumns(
           <div className={TWO_LINES}>
             <span className="flex min-w-0 items-center gap-1.5">
               <span className={MAIN}>{a.name}</span>
+              {a.status === 'needsSetup' || a.status === 'error' ? (
+                <StatusChip tone={STATUS_TONE[a.status]} className="h-4.5 shrink-0 text-period">
+                  {copy.status[a.status]}
+                </StatusChip>
+              ) : null}
               {a.tested ? null : (
                 <StatusChip tone="attention" className="h-4.5 shrink-0 text-period">
                   {copy.untested}
@@ -70,42 +77,6 @@ export function installedColumns(
           </div>
         </div>
       ),
-    },
-    {
-      id: 'status',
-      title: copy.columns.status,
-      align: 'center',
-      className: 'w-[8.75rem]',
-      render: (a) =>
-        a.status ? (
-          <StatusChip tone={STATUS_TONE[a.status]}>{copy.status[a.status]}</StatusChip>
-        ) : null,
-    },
-    {
-      id: 'access',
-      title: copy.columns.access,
-      className: 'w-[14.75rem]',
-      render: (a) => (
-        <div className={TWO_LINES} title={a.access.resources.map((r) => r.why).join('\n')}>
-          <span className={MAIN}>{accessNames(a, copy)}</span>
-          <span className={SUB}>{accessDetail(a, copy)}</span>
-        </div>
-      ),
-    },
-    {
-      id: 'installed',
-      title: copy.columns.installed,
-      sortValue: (a) => (a.installedAt ? new Date(a.installedAt) : null),
-      sortLabels: { desc: copy.sort.newest, asc: copy.sort.oldest },
-      className: 'w-[7.75rem]',
-      render: (a) =>
-        a.installedAt ? (
-          <span className={MAIN}>{fmt.date(a.installedAt)}</span>
-        ) : (
-          <span className={SUB} title={copy.unknownDate}>
-            —
-          </span>
-        ),
     },
     {
       id: 'activity',

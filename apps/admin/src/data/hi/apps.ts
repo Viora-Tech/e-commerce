@@ -43,7 +43,7 @@ export default [
     statusError: 'गड़बड़ी',
     listing: {
       installed: 'इंस्टॉल है',
-      back: 'इंस्टॉल किए ऐप्स',
+      back: 'ऐप्स',
       whatItDoes: 'यह क्या करता है',
       access: 'यह किस तक पहुंच सकता है',
       trust: 'आप कभी भी ऐप्स से इसकी पहुंच हटा सकते हैं।',

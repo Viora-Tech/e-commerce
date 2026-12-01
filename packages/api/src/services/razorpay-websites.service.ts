@@ -25,7 +25,7 @@ export async function razorpayWebsites(tx: StoreTx, storeId: string): Promise<st
   return [...new Set(rows.map((r) => r.hostname.toLowerCase()))].filter((h) => !LOCAL.test(h))
 }
 
-export type WebsiteBlock = {
+type WebsiteBlock = {
   /** When the latest blocked payment was tried. */
   at: string
   orderId: string

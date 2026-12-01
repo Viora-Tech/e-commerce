@@ -5,6 +5,7 @@ import {
   type StorePreferences,
   StorePreferencesSchema,
 } from '@commerce/core/preferences'
+import { Store } from '@commerce/ui/icons'
 import { Alert, AlertDescription } from '@commerce/ui/shadcn/alert'
 import { Button } from '@commerce/ui/shadcn/button'
 import Link from 'next/link'
@@ -12,18 +13,17 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import SwitchRow from '@/components/fields/switch-row'
 import PageBody from '@/components/layout/page-body'
-import PageColumns from '@/components/layout/page-columns'
-import PageHeader from '@/components/layout/page-header'
 import SaveBar from '@/components/layout/save-bar'
-import SettingsCard from '@/components/settings/settings-card'
+import MarketsTopBar from '@/components/markets/markets-top-bar'
 import { preferencesContent } from '@/data/preferences'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
 import { routes } from '@/lib/routes'
 import HonoProductCard from './hono-product-card'
-import PreferencesPreviews from './preferences-previews'
 import PreferencesRelated from './preferences-related'
+import PreferencesSection from './preferences-section'
+import PreferencesTracking from './preferences-tracking'
 import ProductFeedCard from './product-feed-card'
 import SocialImageField from './social-image-field'
 import TextSetting from './text-setting'
@@ -31,9 +31,12 @@ import TextSetting from './text-setting'
 /** The verification fields, in the order the card lists them. */
 const VERIFICATION_FIELDS = ['google', 'bing', 'meta', 'pinterest'] as const
 
+/** The inner box Shopify draws around a group of switches inside a card. */
+const INNER_BOX = 'flex flex-col gap-3 rounded-lg border border-border p-3'
+
 type PreferencesFormProps = {
   initial: StorePreferences
-  /** The storefront's address, for the search and share previews. */
+  /** The storefront's address, for the share card. */
   storefrontOrigin: string
   /** The store's name, which the storefront uses while the home page title is blank. */
   storeName: string
@@ -54,9 +57,10 @@ function validate(form: StorePreferences): Errors {
 }
 
 /**
- * Online Store › Preferences: search listing, social image, password page, search engine and
- * AI crawler access, site verification, spam protection, consent, tags, and links to the
- * storefront settings that live elsewhere.
+ * Online Store › Preferences, as Shopify's: the slim "‹ Online Store / Preferences" bar, one
+ * centred column with Store access, Social sharing image and SEO (with our search engine
+ * switches in Shopify's inner box), Spam protection and the Save button; then our own settings
+ * below the rule (storefront speed, product feeds, site verification, consent, tags, links).
  */
 export default function PreferencesForm({
   initial,
@@ -101,6 +105,7 @@ export default function PreferencesForm({
   // Render logic
   const dirty = JSON.stringify(form) !== JSON.stringify(saved)
   const errors = attempted ? validate(form) : {}
+  const host = storefrontOrigin.replace(/^https?:\/\//, '')
 
   return (
     <PageBody>
@@ -113,20 +118,61 @@ export default function PreferencesForm({
         onDiscard={handleDiscard}
         saving={busy}
       />
-      <PageHeader
-        title={copy.title}
-        subtitle={copy.subtitle}
-        save={{ dirty, saving: busy, onSave: handleSave, label: copy.save }}
+      <MarketsTopBar
+        section={{ label: copy.section, href: routes.onlineStore.themes(), icon: Store }}
+        back={routes.onlineStore.themes()}
+        current={copy.title}
       />
+      <div className="mx-auto flex w-full max-w-[50rem] flex-col gap-6">
+        <PreferencesSection id="password" title={copy.password.heading}>
+          <div className={INNER_BOX}>
+            <SwitchRow
+              id="password-enabled"
+              label={copy.password.enabled}
+              description={copy.password.enabledHelp}
+              checked={form.password.enabled}
+              onChange={(enabled) => patch('password', { enabled })}
+            />
+            {form.password.enabled ? (
+              <div className="flex flex-col gap-4 rounded-md bg-muted p-3">
+                <TextSetting
+                  id="store-password"
+                  label={copy.password.password}
+                  value={form.password.password}
+                  maxLength={PREFERENCE_LIMITS.password}
+                  onChange={(password) => patch('password', { password })}
+                  help={copy.password.passwordHelp}
+                  error={errors['password.password']}
+                />
+                <TextSetting
+                  id="store-password-message"
+                  label={copy.password.message}
+                  value={form.password.message}
+                  maxLength={PREFERENCE_LIMITS.message}
+                  multiline
+                  onChange={(message) => patch('password', { message })}
+                  help={copy.password.messageHelp}
+                />
+              </div>
+            ) : null}
+          </div>
+        </PreferencesSection>
 
-      <PageColumns
-        main={
-          <>
-            <SettingsCard title={copy.seo.heading} description={copy.seo.body}>
+        <PreferencesSection title={copy.seo.heading}>
+          <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.75fr)]">
+            <SocialImageField
+              value={form.seo.image}
+              onChange={(image) => patch('seo', { image })}
+              host={host}
+              title={form.seo.title || storeName || host}
+              storeName={storeName}
+            />
+            <div className="flex min-w-0 flex-col gap-4">
               <TextSetting
                 id="seo-title"
                 label={copy.seo.title}
                 value={form.seo.title}
+                placeholder={storeName || host}
                 maxLength={PREFERENCE_LIMITS.seoTitle}
                 onChange={(title) => patch('seo', { title })}
                 help={copy.seo.titleHelp}
@@ -136,18 +182,11 @@ export default function PreferencesForm({
                 id="seo-description"
                 label={copy.seo.description}
                 value={form.seo.description}
+                placeholder={copy.seo.descriptionPlaceholder}
                 maxLength={PREFERENCE_LIMITS.seoDescription}
                 multiline
                 onChange={(description) => patch('seo', { description })}
-                help={copy.seo.descriptionHelp}
                 error={errors['seo.description']}
-              />
-            </SettingsCard>
-
-            <SettingsCard title={copy.social.heading} description={copy.social.body}>
-              <SocialImageField
-                value={form.seo.image}
-                onChange={(image) => patch('seo', { image })}
               />
               {form.seo.image ? (
                 <TextSetting
@@ -159,190 +198,111 @@ export default function PreferencesForm({
                   help={copy.social.altHelp}
                 />
               ) : null}
-            </SettingsCard>
-
-            <SettingsCard
-              id="password"
-              title={copy.password.heading}
-              description={copy.password.body}
-            >
-              <SwitchRow
-                id="password-enabled"
-                label={copy.password.enabled}
-                checked={form.password.enabled}
-                onChange={(enabled) => patch('password', { enabled })}
-                weight="semibold"
-                divided
-              />
-              {form.password.enabled ? (
-                <>
-                  <TextSetting
-                    id="store-password"
-                    label={copy.password.password}
-                    value={form.password.password}
-                    maxLength={PREFERENCE_LIMITS.password}
-                    onChange={(password) => patch('password', { password })}
-                    help={copy.password.passwordHelp}
-                    error={errors['password.password']}
-                  />
-                  <TextSetting
-                    id="store-password-message"
-                    label={copy.password.message}
-                    value={form.password.message}
-                    maxLength={PREFERENCE_LIMITS.message}
-                    multiline
-                    onChange={(message) => patch('password', { message })}
-                    help={copy.password.messageHelp}
-                  />
-                </>
-              ) : null}
-            </SettingsCard>
-
-            <SettingsCard title={copy.indexing.heading} description={copy.indexing.body}>
-              {form.password.enabled ? (
-                <Alert tone="info" className="mb-4">
-                  <AlertDescription className="text-caption">
-                    {copy.indexing.locked}
-                  </AlertDescription>
-                </Alert>
-              ) : null}
-              <SwitchRow
-                id="indexing-search"
-                label={copy.indexing.search}
-                description={copy.indexing.searchHelp}
-                checked={form.indexing.searchEngines}
-                onChange={(searchEngines) => patch('indexing', { searchEngines })}
-                weight="semibold"
-                divided
-              />
-              <SwitchRow
-                id="indexing-ai"
-                label={copy.indexing.ai}
-                description={
-                  form.indexing.searchEngines ? copy.indexing.aiHelp : copy.indexing.aiNeedsSearch
-                }
-                checked={form.indexing.searchEngines && form.indexing.aiCrawlers}
-                disabled={!form.indexing.searchEngines}
-                onChange={(aiCrawlers) => patch('indexing', { aiCrawlers })}
-                weight="semibold"
-                divided
-              />
-            </SettingsCard>
-
-            <SettingsCard title={copy.delivery.heading} description={copy.delivery.body}>
-              <SwitchRow
-                id="delivery-plain-html"
-                label={copy.delivery.plainHtml}
-                description={copy.delivery.plainHtmlHelp}
-                checked={form.delivery.plainHtml}
-                onChange={(plainHtml) => patch('delivery', { plainHtml })}
-                weight="semibold"
-                divided
-              />
-            </SettingsCard>
-
-            {honoPreviewToken ? (
-              <HonoProductCard
-                checked={form.delivery.honoProduct}
-                onChange={(honoProduct) => patch('delivery', { honoProduct })}
-                previewHref={`${storefrontOrigin}/?hono=${encodeURIComponent(honoPreviewToken)}`}
-                stopHref={`${storefrontOrigin}/?hono=clear`}
-              />
+            </div>
+          </div>
+          <div className={INNER_BOX}>
+            {form.password.enabled ? (
+              <Alert tone="info">
+                <AlertDescription className="text-caption">{copy.indexing.locked}</AlertDescription>
+              </Alert>
             ) : null}
-
-            <ProductFeedCard
-              checked={form.feeds.products}
-              saved={saved.feeds.products}
-              onChange={(products) => patch('feeds', { products })}
-              storefrontOrigin={storefrontOrigin}
+            <SwitchRow
+              id="indexing-search"
+              label={copy.indexing.search}
+              description={copy.indexing.searchHelp}
+              checked={form.indexing.searchEngines}
+              onChange={(searchEngines) => patch('indexing', { searchEngines })}
+              divided
             />
+            <SwitchRow
+              id="indexing-ai"
+              label={copy.indexing.ai}
+              description={
+                form.indexing.searchEngines ? copy.indexing.aiHelp : copy.indexing.aiNeedsSearch
+              }
+              checked={form.indexing.searchEngines && form.indexing.aiCrawlers}
+              disabled={!form.indexing.searchEngines}
+              onChange={(aiCrawlers) => patch('indexing', { aiCrawlers })}
+              divided
+            />
+          </div>
+        </PreferencesSection>
 
-            <SettingsCard
-              title={copy.verification.heading}
-              description={copy.verification.body}
-              bodyClassName="gap-5"
-            >
-              {VERIFICATION_FIELDS.map((key) => (
-                <TextSetting
-                  key={key}
-                  id={`verification-${key}`}
-                  label={copy.verification[key]}
-                  value={form.verification[key]}
-                  placeholder={copy.verification.placeholder}
-                  onChange={(v) => patch('verification', { [key]: v })}
-                  help={copy.verification[`${key}Help`]}
-                  error={errors[`verification.${key}`]}
-                />
-              ))}
-            </SettingsCard>
+        <PreferencesSection title={copy.spam.heading}>
+          <p className="text-body text-muted-foreground">{copy.spam.body}</p>
+        </PreferencesSection>
 
-            <SettingsCard title={copy.spam.heading}>
-              <p className="text-body text-muted-foreground">{copy.spam.body}</p>
-            </SettingsCard>
+        <div className="flex justify-end">
+          <Button disabled={!dirty || busy} loading={busy} onClick={handleSave}>
+            {copy.save}
+          </Button>
+        </div>
+        <hr className="border-border" />
 
-            <SettingsCard title={copy.privacy.heading} description={copy.privacy.body}>
-              <Button
-                variant="outline"
-                className="self-end"
-                render={<Link href="/settings/privacy?open=banner" />}
-                nativeButton={false}
-              >
-                {copy.privacy.link}
-              </Button>
-            </SettingsCard>
+        <PreferencesSection title={copy.delivery.heading} description={copy.delivery.body}>
+          <SwitchRow
+            id="delivery-plain-html"
+            label={copy.delivery.plainHtml}
+            description={copy.delivery.plainHtmlHelp}
+            checked={form.delivery.plainHtml}
+            onChange={(plainHtml) => patch('delivery', { plainHtml })}
+          />
+        </PreferencesSection>
 
-            <SettingsCard title={copy.tracking.heading} description={copy.tracking.body}>
-              <TextSetting
-                id="tracking-ga4"
-                label={copy.tracking.ga4}
-                value={form.tracking.ga4}
-                placeholder={copy.tracking.ga4Placeholder}
-                onChange={(ga4) => patch('tracking', { ga4 })}
-                help={copy.tracking.analytics}
-                error={errors['tracking.ga4']}
-              />
-              <TextSetting
-                id="tracking-gtm"
-                label={copy.tracking.gtm}
-                value={form.tracking.gtm}
-                placeholder={copy.tracking.gtmPlaceholder}
-                onChange={(gtm) => patch('tracking', { gtm })}
-                help={copy.tracking.analytics}
-                error={errors['tracking.gtm']}
-              />
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-col gap-1">
-                  <span className="text-body font-medium">{copy.tracking.metaPixel}</span>
-                  <span className="text-caption text-muted-foreground">
-                    {copy.tracking.metaPixelMoved}
-                  </span>
-                </div>
-                <Button
-                  variant="outline"
-                  render={<Link href={routes.apps.page('pixels')} />}
-                  nativeButton={false}
-                >
-                  {copy.tracking.metaPixelLink}
-                </Button>
-              </div>
-              <TextSetting
-                id="tracking-google-ads"
-                label={copy.tracking.googleAds}
-                value={form.tracking.googleAds}
-                placeholder={copy.tracking.googleAdsPlaceholder}
-                onChange={(googleAds) => patch('tracking', { googleAds })}
-                help={copy.tracking.marketing}
-                error={errors['tracking.googleAds']}
-              />
-            </SettingsCard>
+        {honoPreviewToken ? (
+          <HonoProductCard
+            checked={form.delivery.honoProduct}
+            onChange={(honoProduct) => patch('delivery', { honoProduct })}
+            previewHref={`${storefrontOrigin}/?hono=${encodeURIComponent(honoPreviewToken)}`}
+            stopHref={`${storefrontOrigin}/?hono=clear`}
+          />
+        ) : null}
 
-            <PreferencesRelated />
-          </>
-        }
-        side={
-          <PreferencesPreviews seo={form.seo} origin={storefrontOrigin} storeName={storeName} />
-        }
-      />
+        <ProductFeedCard
+          checked={form.feeds.products}
+          saved={saved.feeds.products}
+          onChange={(products) => patch('feeds', { products })}
+          storefrontOrigin={storefrontOrigin}
+        />
+
+        <PreferencesSection
+          title={copy.verification.heading}
+          description={copy.verification.body}
+          className="gap-5"
+        >
+          {VERIFICATION_FIELDS.map((key) => (
+            <TextSetting
+              key={key}
+              id={`verification-${key}`}
+              label={copy.verification[key]}
+              value={form.verification[key]}
+              placeholder={copy.verification.placeholder}
+              onChange={(v) => patch('verification', { [key]: v })}
+              help={copy.verification[`${key}Help`]}
+              error={errors[`verification.${key}`]}
+            />
+          ))}
+        </PreferencesSection>
+
+        <PreferencesSection title={copy.privacy.heading} description={copy.privacy.body}>
+          <Button
+            variant="outline"
+            className="self-start"
+            render={<Link href="/settings/privacy?open=banner" />}
+            nativeButton={false}
+          >
+            {copy.privacy.link}
+          </Button>
+        </PreferencesSection>
+
+        <PreferencesTracking
+          tracking={form.tracking}
+          errors={errors}
+          onChange={(p) => patch('tracking', p)}
+        />
+
+        <PreferencesRelated />
+      </div>
     </PageBody>
   )
 }

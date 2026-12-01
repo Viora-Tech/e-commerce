@@ -17,7 +17,7 @@ export const methodNames: Record<MethodId, { name: string; help: string }> = {
   cod: { name: 'Cash on delivery', help: 'Shopper pays the courier in cash' },
 }
 
-export type GatewayCatalogueEntry = {
+type GatewayCatalogueEntry = {
   id: string
   name: string
   /** Two letters in the logo tile; we do not ship other companies' logos. */

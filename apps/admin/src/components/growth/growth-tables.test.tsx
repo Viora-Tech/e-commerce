@@ -3,11 +3,12 @@ import type { CampaignRow } from '@commerce/api'
 import type { PlanBill } from '@commerce/core'
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import BillsCard from '@/components/billing/bills-card'
+import PastBillsCard from '@/components/billing/past-bills-card'
 import MarketsAreaSkeleton from '@/components/markets/markets-area-skeleton'
 import { HEAD } from '@/components/table/resource-table/styles'
-import { billingContent } from '@/data/billing'
-import { growthOverviewContent } from '@/data/growth'
+import { billingPageContent } from '@/data/billing-page'
+import { growthAttributionContent } from '@/data/growth-home'
+import { billLines } from '@/lib/billing-lines'
 import TopCampaignsCard from './top-campaigns-card'
 
 vi.mock('next/navigation', () => ({
@@ -43,12 +44,13 @@ const campaign: CampaignRow = {
 describe('growth, billing and markets tables on SimpleTable', () => {
   it('Top campaigns: the list header and one row per campaign, in a titled card', () => {
     render(<TopCampaignsCard rows={[campaign]} />)
-    const c = growthOverviewContent.campaigns
+    const c = growthAttributionContent.campaigns
     expect(screen.getByRole('heading', { name: c.title })).toBeTruthy()
+    expect(screen.getByText(c.insight('Diwali sale', '₹4,800'))).toBeTruthy()
     const h = heads()
     expect(h.labels).toEqual([
       c.columns.campaign,
-      c.columns.source,
+      c.columns.channel,
       c.columns.sessions,
       c.columns.orders,
       c.columns.sales,
@@ -57,7 +59,7 @@ describe('growth, billing and markets tables on SimpleTable', () => {
     expect(screen.getAllByRole('row')).toHaveLength(2)
   })
 
-  it('Invoices: named columns over each bill', () => {
+  it('Past bills: named columns over each bill', () => {
     const bill: PlanBill = {
       id: 'b1',
       plan: 'starter',
@@ -70,9 +72,16 @@ describe('growth, billing and markets tables on SimpleTable', () => {
       paidAt: new Date('2026-10-01T00:00:00Z'),
       url: 'https://pay.example/1042',
     }
-    render(<BillsCard bills={[bill]} />)
-    const cols = billingContent.bills.columns
-    expect(heads().labels).toEqual([cols.invoice, cols.period, cols.amount, cols.status, ''])
+    render(<PastBillsCard lines={billLines({ plan: [bill], fees: [], apps: [] })} appNames={{}} />)
+    const cols = billingPageContent.past.columns
+    expect(heads().labels).toEqual([
+      cols.date,
+      cols.number,
+      cols.type,
+      cols.status,
+      cols.amount,
+      '',
+    ])
     expect(screen.getByText('#1042')).toBeTruthy()
   })
 

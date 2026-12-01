@@ -16,7 +16,7 @@ import type { LeftBehindReason } from './client'
 import { htmlToRichText, type RichText } from './html'
 import type { NFieldDefinition, NFieldValue } from './types'
 
-export type FieldMapping =
+type FieldMapping =
   | {
       ok: true
       type: FieldType
@@ -233,7 +233,7 @@ const KIND_WORDS: Record<ReferenceType, string> = {
   article_reference: 'a blog post',
 }
 
-export type ConvertedFields = {
+type ConvertedFields = {
   values: Record<string, unknown>
   /** One line per value that could not be kept, for the issue list. */
   problems: string[]

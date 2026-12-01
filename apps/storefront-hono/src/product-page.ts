@@ -129,7 +129,7 @@ async function renderIsland(island: IslandProps): Promise<string> {
 /** Our product section's loaders are never called: the config only supplies `MainProduct`. */
 const noCards = async () => []
 
-export type ProductResult = { html: string } | { skip: string } | { notFound: true }
+type ProductResult = { html: string } | { skip: string } | { notFound: true }
 
 export async function renderProductPage(storeId: string, handle: string): Promise<ProductResult> {
   const found = await loadProduct(storeId, handle)

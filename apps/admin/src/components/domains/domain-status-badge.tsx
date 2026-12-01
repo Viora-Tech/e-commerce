@@ -10,7 +10,7 @@ type DomainStatusBadgeProps = {
 type Tone = 'success' | 'attention' | 'danger' | 'info'
 
 /** One badge for DNS and SSL together, worst state first, as Shopify shows it. */
-export function domainStatus(
+function domainStatus(
   d: DomainStatusBadgeProps['domain'],
   copy: typeof domainsContent,
   certificate: typeof domainCertificateContent,

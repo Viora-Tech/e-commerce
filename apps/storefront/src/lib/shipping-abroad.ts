@@ -8,41 +8,9 @@ import {
   toShippingPolicy,
 } from '@commerce/core'
 import type { StoreTx } from '@commerce/db'
-import {
-  computeDeliveryEstimate,
-  formatDeliveryRange,
-  type RateOption,
-  type RateQuery,
-  type ShippingProvider,
-} from '@commerce/shipping'
+import { computeDeliveryEstimate, formatDeliveryRange } from '@commerce/shipping'
 import { arrivalLabel, type RateWindow } from './rate-dates'
 import type { CheckoutRate, CheckoutShipping } from './shipping'
-
-/**
- * A courier app's services for one parcel abroad: every service it quotes, or its one price
- * as a single service when it only quotes one. Empty when it has no price.
- */
-export async function providerOptions(
-  provider: ShippingProvider,
-  query: RateQuery,
-): Promise<RateOption[]> {
-  if (provider.quoteOptions) return provider.quoteOptions(query)
-  const one = provider.quoteRate ? await provider.quoteRate(query) : null
-  if (!one) return []
-  return [
-    {
-      serviceId: '',
-      serviceLabel: provider.label,
-      carrier: null,
-      pricePaise: one.pricePaise,
-      minTransitDays: one.minTransitDays,
-      maxTransitDays: one.maxTransitDays,
-      codAvailable: false,
-      charges: [],
-      chargeableWeightGrams: null,
-    },
-  ]
-}
 
 /**
  * An address abroad: the country zones' rates for the cart (`placeOrder` prices the same), with

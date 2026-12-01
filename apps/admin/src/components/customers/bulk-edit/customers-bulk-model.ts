@@ -51,7 +51,7 @@ export const DETAIL_KEYS = ['name', 'phone', 'tags', 'note', 'gstin', 'businessN
 
 /** Cells of the default address, saved by `customers.updateAddress`. */
 export const ADDRESS_KEYS = ['city', 'stateCode', 'pincode'] as const
-export const isAddressKey = (key: string) => (ADDRESS_KEYS as readonly string[]).includes(key)
+const isAddressKey = (key: string) => (ADDRESS_KEYS as readonly string[]).includes(key)
 
 /** Consent cells and the channel each one sets through `customerPrivacy.setConsent`. */
 export const CONSENT_KEYS = {
@@ -87,7 +87,7 @@ export function toGridRow(r: CustomerSheetRow): GridRow {
 }
 
 /** "hr" or "Haryana" reads as HR, like the server's state check; null when it is neither. */
-export function stateCodeOf(value: string): string | null {
+function stateCodeOf(value: string): string | null {
   const v = value.trim()
   if (v.toUpperCase() in INDIAN_STATE_NAMES) return v.toUpperCase()
   const named = Object.entries(INDIAN_STATE_NAMES).find(
@@ -97,7 +97,7 @@ export function stateCodeOf(value: string): string | null {
 }
 
 /** The `validateGstin` reason a typed GSTIN fails on; null when blank or valid. */
-export function gstinReason(value: string): 'shape' | 'state' | 'checksum' | null {
+function gstinReason(value: string): 'shape' | 'state' | 'checksum' | null {
   if (value.trim() === '') return null
   const check = validateGstin(value)
   return check.ok ? null : ((check.reason as 'shape' | 'state' | 'checksum') ?? 'shape')
@@ -243,7 +243,7 @@ export const shownKeys = (hidden: ReadonlySet<string>): string[] =>
   COLUMN_KEYS.filter((k) => k === 'email' || !hidden.has(k))
 
 /** SMS and WhatsApp reach a phone, so subscribing to them needs one (#999). */
-export const PHONE_CONSENT_KEYS: readonly ConsentKey[] = ['acceptsWhatsapp', 'acceptsSms']
+const PHONE_CONSENT_KEYS: readonly ConsentKey[] = ['acceptsWhatsapp', 'acceptsSms']
 
 /** Whether a consent column can be turned on: email needs an email, SMS and WhatsApp a phone. */
 export const canSubscribe = (row: GridRow, key: ConsentKey) =>

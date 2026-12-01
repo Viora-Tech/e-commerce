@@ -12,7 +12,7 @@ import { isLinkTextField } from './customize-links'
  * values. The binding format and every rule live in `@commerce/core/dynamic-sources`.
  */
 
-export type DynamicSourceScope = {
+type DynamicSourceScope = {
   template: TemplateKey
   productId: string | null
   collectionId: string | null

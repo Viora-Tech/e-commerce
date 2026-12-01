@@ -13,10 +13,10 @@ export const CHAT_FRAME_PATH = '/inbox/frame'
 export const CHAT_ACTIVE_KEY = 'inbox:active'
 
 /** The key every chat message carries, so other `message` events are ignored. */
-export const CHAT_MESSAGE_KEY = 'wcChat'
+const CHAT_MESSAGE_KEY = 'wcChat'
 
 /** Page → frame. */
-export type ChatPageMessage = { wcChat: 'open' } | { wcChat: 'close' }
+type ChatPageMessage = { wcChat: 'open' } | { wcChat: 'close' }
 
 /** Frame → page. */
 export type ChatFrameMessage =

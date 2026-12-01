@@ -2,7 +2,6 @@ import {
   type Attribution,
   decodeAttribution,
   decodeReferral,
-  encodeAttribution,
   withReferral,
 } from '@commerce/core/marketing'
 import { cookies } from 'next/headers'
@@ -28,7 +27,7 @@ export const MARKETING_CLICK_MAX_AGE = 10 * 60
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-export type MarketingClick = {
+type MarketingClick = {
   messageId: string
   campaignId?: string | undefined
   automationId?: string | undefined
@@ -66,5 +65,3 @@ export async function readAttribution(): Promise<Attribution | null> {
     decodeReferral(jar.get(REFERRAL_COOKIE)?.value),
   )
 }
-
-export { encodeAttribution }

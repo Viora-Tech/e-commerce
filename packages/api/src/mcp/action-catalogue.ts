@@ -190,6 +190,7 @@ const READ_PATHS = new Set([
   'inbox.metrics',
   'inbox.shareableDiscounts',
   'inbox.cards',
+  'inbox.training.progress',
   'apps.testConnection',
   'collections.products',
   'giftCards.products',

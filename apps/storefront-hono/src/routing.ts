@@ -43,7 +43,7 @@ function cookieValue(header: string | null, name: string): string | undefined {
   return undefined
 }
 
-export type Routed = {
+type Routed = {
   storeId: string
   /** The request headers the page reads, as the proxy forwards them. */
   headers: Headers

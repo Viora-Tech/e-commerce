@@ -47,9 +47,9 @@ const NumberingInputSchema = z.object({
 })
 
 export const TaxesInputSchema = TaxesFormSchema.extend({ numbering: NumberingInputSchema })
-export type TaxesInput = z.infer<typeof TaxesInputSchema>
+type TaxesInput = z.infer<typeof TaxesInputSchema>
 
-export type TaxesView = {
+type TaxesView = {
   form: TaxesForm
   numbering: {
     prefix: string

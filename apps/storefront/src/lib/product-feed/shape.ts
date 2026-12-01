@@ -10,7 +10,7 @@ import { PRODUCT_FEED } from '@/data/product-feed'
 import type { FeedProduct } from '../shopify-json/shape'
 import { rupees } from '../shopify-json/shape'
 
-export type FeedRow = {
+type FeedRow = {
   id: string
   /** The product's id: Google's `item_group_id`, the same for every variant of one product. */
   groupId: string

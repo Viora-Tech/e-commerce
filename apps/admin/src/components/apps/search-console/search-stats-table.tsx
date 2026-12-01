@@ -10,7 +10,7 @@ import { searchConsoleContent } from '@/data/search-console'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import { formatRate } from '@/lib/analytics-range'
 
-export type SearchStatsRow = {
+type SearchStatsRow = {
   key: string
   /** The search, or the page's title and path. */
   label: ReactNode

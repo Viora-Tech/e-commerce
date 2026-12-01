@@ -10,7 +10,7 @@ import { useCopy, useFormat } from '@/hooks/use-copy'
 import { todayKey } from '@/lib/format-date'
 
 /** What the booking cost and when it lands, for the Booked drawer's Shipment box (Figma 905:7783). */
-export type BookedFacts = {
+type BookedFacts = {
   orderNumber: number
   customerName: string | null
   /** "YYYY-MM-DD", the courier's latest expected delivery day. */

@@ -16,7 +16,7 @@ const BATCH = 10
 type Part = 'contact' | 'tags' | 'mark'
 
 /** What happened to one row: the parts that saved, and the first server message if one failed. */
-export type RowResult = { id: string; done: Part[]; error: string | null }
+type RowResult = { id: string; done: Part[]; error: string | null }
 
 const PART_KEYS: Record<Part, readonly string[]> = {
   contact: CONTACT_KEYS,

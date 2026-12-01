@@ -22,7 +22,7 @@ type SearchQueryTableProps = {
 }
 
 /** Where a shortcut opens: Synonyms with a new line, or Boosts with the pin dialog, for this search. */
-export function shortcutHref(shortcut: Shortcut, query: string): string {
+function shortcutHref(shortcut: Shortcut, query: string): string {
   const q = encodeURIComponent(query)
   return shortcut === 'synonym'
     ? `${routes.apps.page(SEARCH_ID, 'synonyms')}?add=${q}`

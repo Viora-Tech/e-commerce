@@ -207,9 +207,6 @@ export function startingPick(options: CourierRateRow[], preferred?: string | nul
 
 export type BulkMode = 'one' | 'recommended' | 'cheapest' | 'fastest'
 
-/** Bulk step 1: every parcel keeps its products' own weight and box unless one box is picked. */
-export const OWN_WEIGHT = 'own'
-
 export type BulkSkip = {
   order: DraftOrder
   reason: NonNullable<DraftOrder['blocked']> | BulkParcelSkip
@@ -217,7 +214,7 @@ export type BulkSkip = {
 
 /** Why an order with several parcels stays out of a bulk booking: more than one is ready to go,
  *  or every one waits for pre-order stock. Either way it books from its own page. */
-export type BulkParcelSkip = 'several_parcels' | 'all_on_hold'
+type BulkParcelSkip = 'several_parcels' | 'all_on_hold'
 
 /** The parcel a bulk booking takes for an order: its only parcel, or its one ready (open)
  *  parcel when the others are pre-orders on hold, which stay untouched; `held` counts those. */
@@ -253,7 +250,7 @@ export function bulkSplit(orders: DraftOrder[]): {
   return { ready, skipped }
 }
 
-export type CourierTotal = {
+type CourierTotal = {
   providerId: string
   label: string
   /** Sum of the live prices it quoted. */

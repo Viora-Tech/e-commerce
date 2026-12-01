@@ -32,9 +32,9 @@ import {
 // Services are the only code that runs queries. They receive a store-scoped tx.
 
 /** A `?stock=` filter, or every row. */
-export type StockFilter = 'all' | CoreStockFilter
+type StockFilter = 'all' | CoreStockFilter
 
-export type InventoryQuery = {
+type InventoryQuery = {
   locationId: string
   search?: string | undefined
   stock?: StockFilter | undefined
@@ -57,7 +57,7 @@ export type InventoryQuery = {
 
 /** "Stock changed" filter: within the last N days, or not for over 90 days (or never). */
 export const STOCK_CHANGED_FILTERS = ['1d', '7d', '30d', '90d', 'stale'] as const
-export type StockChangedFilter = (typeof STOCK_CHANGED_FILTERS)[number]
+type StockChangedFilter = (typeof STOCK_CHANGED_FILTERS)[number]
 
 const CHANGED_DAYS: Record<Exclude<StockChangedFilter, 'stale'>, number> = {
   '1d': 1,
@@ -73,7 +73,7 @@ function changedWithin(locationId: string, days: number): SQL {
     and a.created_at >= now() - make_interval(days => ${days}))`
 }
 
-export type InventoryRow = {
+type InventoryRow = {
   variantId: string
   productId: string
   productTitle: string

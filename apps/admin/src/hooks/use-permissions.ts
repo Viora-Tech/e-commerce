@@ -4,7 +4,7 @@ import type { Permission } from '@commerce/core/permissions'
 import { useEffect, useState } from 'react'
 import { api } from '@/lib/api-client'
 
-export type CurrentMember = {
+type CurrentMember = {
   userId: string
   roleId: string
   roleName: string

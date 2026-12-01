@@ -43,7 +43,7 @@ export function childAt(def: WorkflowDefinition, edge: Edge): NodeId | null {
 }
 
 /** Short, readable ids (`action_2`), unique within the definition. */
-export function freshNodeId(def: WorkflowDefinition, kind: WorkflowNode['kind']): NodeId {
+function freshNodeId(def: WorkflowDefinition, kind: WorkflowNode['kind']): NodeId {
   let n = 1
   while (def.nodes[`${kind}_${n}`]) n++
   return `${kind}_${n}`
@@ -137,7 +137,7 @@ export function edgeTo(def: WorkflowDefinition, id: NodeId): Edge | null {
 }
 
 /** `id` and every node under it. */
-export function subtreeIds(def: WorkflowDefinition, id: NodeId): NodeId[] {
+function subtreeIds(def: WorkflowDefinition, id: NodeId): NodeId[] {
   const out: NodeId[] = []
   const stack = [id]
   while (stack.length > 0) {
@@ -202,7 +202,7 @@ export function firstRule(fields: ConditionFieldDescriptor[]): Rule {
 }
 
 /** The steps above an edge, nearest first (what a new step there comes after). */
-export function stepsAbove(def: WorkflowDefinition, edge: Edge): NodeId[] {
+function stepsAbove(def: WorkflowDefinition, edge: Edge): NodeId[] {
   const out: NodeId[] = []
   let at: Edge | null = edge
   while (at && at.parent !== null && !out.includes(at.parent)) {

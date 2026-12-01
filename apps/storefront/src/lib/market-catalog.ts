@@ -25,7 +25,7 @@ export const requestMarketId = cache(async (): Promise<string | null> => {
 })
 
 /** The market's active catalog, or null (no catalog, or a draft one). */
-export async function marketCatalogFor(
+async function marketCatalogFor(
   storeId: string,
   marketId: string | null | undefined,
 ): Promise<MarketCatalog | null> {

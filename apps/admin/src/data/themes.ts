@@ -1,3 +1,4 @@
+import { siteConfig } from '@commerce/config/site'
 import type { ContrastPair, ThemePresetId } from '@commerce/core/theme'
 
 /** Copy for Online Store › Themes: the library and the full-screen theme editor. */
@@ -8,43 +9,65 @@ export const themesContent = {
   failed: 'Could not save the theme',
   tabs: { label: 'Online store', themes: 'Themes', preferences: 'Preferences', seo: 'SEO' },
   library: {
-    subtitle: 'The look of your storefront. One theme is live; keep others ready to publish.',
+    /** The slim top bar's section name, as Shopify's Online Store page. */
+    section: 'Online Store',
+    previewStore: 'Preview store',
+    /** The live theme's subtitle: "Glide · Last saved: 25 Nov by Asha". */
+    liveLine: (name: string, saved: string) => `${name} · ${saved}`,
+    editTheme: 'Edit theme',
+    /** The live theme card's ⋯ menu (Shopify's has no label on the button). */
+    liveActions: 'Live theme actions',
+    /** Shopify's Online Store cards, top to bottom. */
+    draftHeading: 'Draft themes',
+    importMenu: 'Import',
+    importZip: 'Upload zip file',
+    newTheme: 'New',
+    discoverHeading: 'Discover themes',
+    /** Shopify's "by Shopify" under each Discover tile: who made the preset. */
+    presetBy: `by ${siteConfig.brand.name}`,
+    addPresetTheme: 'Add',
+    addPresetLabel: (name: string) => `Add ${name}`,
+    bringHeading: 'Bring your Shopify theme',
+    rollouts: {
+      heading: 'Schedule changes to your online store',
+      body: 'Prepare changes to your theme for upcoming launches, limited-time events, or A/B tests. Launch together with discounts, catalogs, and checkout updates.',
+      action: 'Try Rollouts',
+      learnMore: 'Learn more',
+    },
+    /** The ▾ beside a draft's Publish, as Shopify's: rollouts that will publish it. */
+    publishOptions: 'Publish options',
+    noRollouts: 'No rollouts found',
+    createRollout: 'Create rollout',
+    /** The line under Discover themes, as Shopify's "Learn more about themes". */
+    learnMoreAbout: 'Learn more about',
+    learnMoreThemes: 'themes',
     /** The library's read failed (the page shows Try again). */
     loadFailed: 'Could not load themes',
-    /** Who can see the store, beside Add theme, like Shopify's "Public ▾" (audit #125). */
-    visibility: { public: 'Public', locked: 'Password on', change: 'Change who can see the store' },
     live: 'Live',
-    lastSaved: (when: string) => `Last saved ${when.charAt(0).toLowerCase()}${when.slice(1)}`,
+    lastSaved: (when: string) => `Last saved: ${when.charAt(0).toLowerCase()}${when.slice(1)}`,
     savedBy: (saved: string, who: string) => `${saved} by ${who}`,
     unsaved: 'Unsaved changes',
     unsavedHelp:
       'Edits in Customize that are not saved yet. Open Customize to save or discard them.',
     customize: 'Customize',
     editCode: 'Edit code',
+    importReport: 'Import report',
     preview: 'Preview',
     publish: 'Publish',
     rename: 'Rename',
     duplicate: 'Duplicate',
     download: 'Download theme settings',
-    versions: 'Versions',
+    versions: 'Version history',
     delete: 'Delete',
     actions: 'Theme actions',
     thumbnail: (name: string) => `${name} on your storefront`,
     pictureHint: 'The picture updates each time you save the home page in Customize.',
     coverHint:
       'Your home page cover. A full picture is taken when you save the home page in Customize.',
-    libraryHeading: 'Theme library',
-    libraryBody: 'Themes you have added or copied. Publish one to make it live.',
-    libraryEmpty: 'No other themes yet. Add one from a preset or duplicate the current theme.',
-    emptyTitle: 'No other themes yet',
-    emptyBody: 'Add one from a preset or duplicate the current theme.',
-    duplicateCurrent: 'Duplicate current theme',
-    addFromPreset: 'Add from preset',
-    startBlank: 'Start from scratch',
-    add: 'Add theme',
-    uploadZip: 'Upload Shopify theme zip',
+    emptyTitle: 'No draft themes yet',
+    emptyBody: 'Add one from a preset below, or duplicate the live theme.',
+    duplicateCurrent: 'Duplicate live theme',
     preset: 'Preset',
-    importHeading: 'Moving from Shopify? Bring your theme with you',
     importBody:
       'Upload the theme zip Shopify emails you. It keeps its look and runs on our cart, checkout (UPI, COD, GST) and accounts. Your live theme does not change.',
     importAction: 'Upload theme zip',
@@ -87,6 +110,12 @@ export const themesContent = {
     ratings: { good: 'Good', 'needs-work': 'Needs work', poor: 'Poor' } as Record<string, string>,
     samples: (n: number) => (n === 1 ? '1 reading' : `${n} readings`),
     devices: 'Page loads by device',
+    /** Shopify's strip at the top of Themes: the period pill and short metric names. */
+    days: (n: number) => `${n} days`,
+    short: { LCP: 'LCP P75', INP: 'INP P75', CLS: 'Cumulative Layout Shift' } as Record<
+      string,
+      string
+    >,
     mobile: 'Mobile',
     desktop: 'Desktop',
     loads: (n: number) => (n === 1 ? '1 load' : `${n} loads`),

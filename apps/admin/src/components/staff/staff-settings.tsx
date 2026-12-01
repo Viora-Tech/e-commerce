@@ -1,23 +1,24 @@
 'use client'
 
 import { permissions } from '@commerce/core/permissions'
-import { Plus, UserPlus } from '@commerce/ui/icons'
+import { UserPlus } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useQueryState } from 'nuqs'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import { revalidateStaff } from '@/app/(admin)/settings/staff/actions'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
 import PageHeader from '@/components/layout/page-header'
 import SectionPageSkeleton from '@/components/layout/section-page-skeleton'
 import SettingsDrill from '@/components/settings/settings-drill'
 import SettingsDrillPanel from '@/components/settings/settings-drill-panel'
+import SettingsLinkRow from '@/components/settings/settings-link-row'
+import SettingsList from '@/components/settings/settings-list'
 import { SETTINGS_SKELETON_ROWS } from '@/components/settings/settings-skeleton-rows'
 import InviteDialog from '@/components/staff/invite-dialog'
 import MembersCard, { type StaffMemberRow } from '@/components/staff/members-card'
 import PendingInvitesCard, { type PendingInviteRow } from '@/components/staff/pending-invites-card'
-import RolesCard, { type RoleRow } from '@/components/staff/roles-card'
+import type { RoleRow } from '@/components/staff/roles-card'
 import LoadFailed from '@/components/states/load-failed'
 import { settingsRowsContent } from '@/data/settings-rows'
 import { staffContent } from '@/data/staff'
@@ -46,22 +47,28 @@ async function fetchTeam(): Promise<Team> {
 }
 
 /**
- * Team and roles for this store, Shopify-style (#147): rows for members, pending invites and
- * roles, each opening in place (`?open=`). Server procedures re-check every action.
+ * Team for this store, Shopify-style (#147): rows for members and pending invites, each opening
+ * in place (`?open=`), and a row to Roles, which has its own page as in Shopify (owner, 1 Dec
+ * 2026). Server procedures re-check every action.
  */
 export default function StaffSettings() {
   // Hooks
   const copy = useCopy(staffContent)
   const rowsCopy = useCopy(settingsRowsContent)
+  const router = useRouter()
   const { member, hasPermission } = usePermissions()
   const [members, setMembers] = useState<StaffMemberRow[] | null>(null)
   const [roles, setRoles] = useState<RoleRow[] | null>(null)
   const [invites, setInvites] = useState<PendingInviteRow[]>([])
   const [inviteOpen, setInviteOpen] = useState(false)
   const [pendingRemove, setPendingRemove] = useState<StaffMemberRow | null>(null)
-  const [pendingDelete, setPendingDelete] = useState<RoleRow | null>(null)
   const [open] = useQueryState('open')
   const [failed, setFailed] = useState<LoadFailure | false>(false)
+
+  // Roles moved to their own page; an old `?open=roles` link lands there.
+  useEffect(() => {
+    if (open === 'roles') router.replace(routes.settings.staffRoles())
+  }, [open, router])
 
   useEffect(() => {
     let live = true
@@ -124,20 +131,6 @@ export default function StaffSettings() {
     }
   }
 
-  const handleDeleteRole = async () => {
-    const target = pendingDelete
-    if (!target) return
-    setPendingDelete(null)
-    try {
-      await api.staff.deleteRole({ id: target.id })
-      toast.success(copy.roles.deleted)
-      void revalidateStaff().catch(() => undefined)
-      reload()
-    } catch (err) {
-      toast.error(errorText(err, copy.errors.load))
-    }
-  }
-
   // Early returns
   // Until the team arrives the rows would show blank values; a failed read says so.
   if (!members) {
@@ -156,26 +149,17 @@ export default function StaffSettings() {
   const rows = [
     { id: 'members', title: s.members, value: members ? s.membersValue(members.length) : '' },
     { id: 'invites', title: s.invites, value: s.invitesValue(invites.length) },
-    { id: 'roles', title: s.roles, value: roles ? s.rolesValue(roles.length) : '' },
   ]
 
   // Inside a row the header names it and leads back to Staff (one back link, as other settings
-  // pages); its action sits in the header too: Create role on Roles, Invite member elsewhere.
+  // pages); Invite member sits in the header too.
   const openRow = rows.find((r) => r.id === open)
-  const action =
-    openRow?.id === 'roles' ? (
-      canManage ? (
-        <Button nativeButton={false} render={<Link href={routes.settings.newRole()} />}>
-          <Plus aria-hidden="true" />
-          {copy.roles.create}
-        </Button>
-      ) : undefined
-    ) : canInvite ? (
-      <Button onClick={() => setInviteOpen(true)}>
-        <UserPlus aria-hidden="true" />
-        {copy.members.invite}
-      </Button>
-    ) : undefined
+  const action = canInvite ? (
+    <Button onClick={() => setInviteOpen(true)}>
+      <UserPlus aria-hidden="true" />
+      {copy.members.invite}
+    </Button>
+  ) : undefined
 
   return (
     <div className="flex flex-col gap-4">
@@ -185,7 +169,22 @@ export default function StaffSettings() {
         back={openRow ? { label: copy.title, href: routes.settings.staff() } : undefined}
         actions={action}
       />
-      <SettingsDrill rows={rows} backLabel={copy.title} backRow={false}>
+      <SettingsDrill
+        rows={rows}
+        backLabel={copy.title}
+        backRow={false}
+        after={
+          <SettingsList>
+            <li>
+              <SettingsLinkRow
+                href={routes.settings.staffRoles()}
+                title={copy.roles.openRoles}
+                value={copy.roles.openRolesValue(roles?.length ?? 0)}
+              />
+            </li>
+          </SettingsList>
+        }
+      >
         <SettingsDrillPanel id="members">
           <MembersCard
             members={members ?? []}
@@ -198,15 +197,6 @@ export default function StaffSettings() {
         </SettingsDrillPanel>
         <SettingsDrillPanel id="invites">
           <PendingInvitesCard invites={invites} canInvite={canInvite} onChanged={reload} />
-        </SettingsDrillPanel>
-        <SettingsDrillPanel id="roles">
-          <RolesCard
-            roles={roles ?? []}
-            members={members ?? []}
-            canManage={canManage}
-            isOwner={member?.isOwner === true}
-            onDelete={setPendingDelete}
-          />
         </SettingsDrillPanel>
       </SettingsDrill>
 
@@ -228,22 +218,6 @@ export default function StaffSettings() {
         cancelLabel={copy.members.confirmRemove.cancel}
         tone="default"
         onConfirm={handleRemove}
-      />
-
-      <ConfirmDialog
-        tone="destructive"
-        open={pendingDelete !== null}
-        onOpenChange={() => setPendingDelete(null)}
-        title={copy.roles.confirmDelete.title}
-        body={
-          pendingDelete?.memberCount
-            ? copy.roles.confirmDelete.hasMembers(pendingDelete.memberCount)
-            : copy.roles.confirmDelete.body
-        }
-        confirmLabel={copy.roles.confirmDelete.confirm}
-        cancelLabel={copy.roles.confirmDelete.cancel}
-        confirmDisabled={Boolean(pendingDelete?.memberCount)}
-        onConfirm={handleDeleteRole}
       />
     </div>
   )

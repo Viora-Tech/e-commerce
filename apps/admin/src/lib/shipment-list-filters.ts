@@ -5,8 +5,8 @@ import { dateFilterBounds, hasDateFilter, parseAsDateFilter } from '@/lib/date-f
 import { DAY_PRESETS, daysBackStart } from '@/lib/list-filter-groups'
 
 /** A shipment's delivery-problem (NDR) states, as stored (`shipment.ndr_status`). */
-export const NDR_FILTERS = ['none', 'pending', 'action_taken', 'resolved'] as const
-export const SHIPMENT_METHOD_FILTERS = ['cod', 'prepaid'] as const
+const NDR_FILTERS = ['none', 'pending', 'action_taken', 'resolved'] as const
+const SHIPMENT_METHOD_FILTERS = ['cod', 'prepaid'] as const
 type NdrFilter = (typeof NDR_FILTERS)[number]
 type MethodFilter = (typeof SHIPMENT_METHOD_FILTERS)[number]
 

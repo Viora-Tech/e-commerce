@@ -147,7 +147,7 @@ export function rateErrors(
   return errors
 }
 
-export function toRateInput(r: RateDraft): ShippingZoneWrite['rates'][number] {
+function toRateInput(r: RateDraft): ShippingZoneWrite['rates'][number] {
   if (r.kind === 'courier') {
     return {
       ...(r.id ? { id: r.id } : {}),

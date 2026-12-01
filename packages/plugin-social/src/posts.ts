@@ -44,7 +44,7 @@ export const CreateSocialPostSchema = z
     message: 'Pick a product or add a picture or video',
     path: ['mediaIds'],
   })
-export type CreateSocialPostInput = z.input<typeof CreateSocialPostSchema>
+type CreateSocialPostInput = z.input<typeof CreateSocialPostSchema>
 
 export class SocialPostError extends Error {
   constructor(message: string) {

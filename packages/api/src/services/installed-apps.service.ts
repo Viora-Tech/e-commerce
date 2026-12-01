@@ -7,9 +7,9 @@ import { connectFormFor } from './app-connect.service'
 import { storeAppsAndProviders } from './apps.service'
 
 /** Connected: working. Needs setup: installed but no account yet. Error: a recorded failure. */
-export type AppStatus = 'connected' | 'needsSetup' | 'error'
+type AppStatus = 'connected' | 'needsSetup' | 'error'
 
-export type StoreAppSummary = PluginSummary & {
+type StoreAppSummary = PluginSummary & {
   installed: boolean
   /** For a `connection`: installed AND the merchant has saved working credentials for it. */
   connected: boolean

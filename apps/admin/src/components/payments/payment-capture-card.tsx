@@ -1,6 +1,12 @@
 'use client'
 
-import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@commerce/ui/shadcn/select'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import SettingsCard from '@/components/settings/settings-card'
@@ -69,19 +75,25 @@ export default function PaymentCaptureCard({
             description={state?.manualSupported ? undefined : copy.unavailable}
             htmlFor={`capture-${g.id}`}
           >
-            <NativeSelect
-              id={`capture-${g.id}`}
-              aria-label={copy.label(g.name)}
-              className="max-w-48"
+            <Select
               value={state?.mode ?? 'automatic'}
               disabled={busy !== null || !state?.manualSupported}
-              onChange={(e) => handleChange(g.id, e.target.value)}
+              onValueChange={(v) => v !== null && handleChange(g.id, v)}
             >
-              <NativeSelectOption value="automatic">{copy.automatic}</NativeSelectOption>
-              <NativeSelectOption value="manual" disabled={!state?.manualSupported}>
-                {copy.manual}
-              </NativeSelectOption>
-            </NativeSelect>
+              <SelectTrigger
+                id={`capture-${g.id}`}
+                aria-label={copy.label(g.name)}
+                className="max-w-48"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="automatic">{copy.automatic}</SelectItem>
+                <SelectItem value="manual" disabled={!state?.manualSupported}>
+                  {copy.manual}
+                </SelectItem>
+              </SelectContent>
+            </Select>
           </SettingsRow>
         )
       })}

@@ -84,7 +84,7 @@ export default function PlanMoveDialog({
       if (r.scheduled) {
         toast.success(copy.dialog.scheduledToast(copy.plans[target.plan].name))
         onClose()
-        router.push(routes.settings.billing())
+        router.push(routes.settings.plan())
         router.refresh()
       } else if (r.bill?.url) {
         window.location.assign(r.bill.url)

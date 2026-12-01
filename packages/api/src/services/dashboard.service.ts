@@ -67,14 +67,14 @@ const LATEST_PRODUCTS = 3
 const MAP_ORDERS = 200
 
 /** The Live view globe's "Time range" setting, and how far back each one looks. */
-export type GlobeMapRange = '1h' | '24h' | '7d'
+type GlobeMapRange = '1h' | '24h' | '7d'
 const MAP_RANGE_MS: Record<GlobeMapRange, number> = {
   '1h': 3_600_000,
   '24h': 86_400_000,
   '7d': 7 * 86_400_000,
 }
 
-export type DashboardWindow = {
+type DashboardWindow = {
   /** Current window value. */
   value: number
   /** Same metric for the window before. */

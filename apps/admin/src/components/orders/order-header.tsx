@@ -22,7 +22,7 @@ import {
   paidMethod,
 } from './order-detail-types'
 
-export type Neighbours = Awaited<ReturnType<typeof api.orders.neighbours>>
+type Neighbours = Awaited<ReturnType<typeof api.orders.neighbours>>
 
 type OrderHeaderProps = {
   order: OrderDetail

@@ -37,7 +37,7 @@ export type CollectionDetail = {
   templateSuffix: string | null
 }
 
-export type CollectionCard = {
+type CollectionCard = {
   handle: string
   title: string
   imageUrl: string | null
@@ -137,14 +137,14 @@ function orderFor(sort: CollectionSort) {
   return asc(collectionProduct.position)
 }
 
-export type CollectionProducts = { items: CardProduct[]; total: number }
+type CollectionProducts = { items: CardProduct[]; total: number }
 
 /**
  * Products in a collection as cards. Price sorts are applied in memory over
  * the page's rows because the card price is the cheapest live variant, which
  * is computed after the join rather than stored on the product.
  */
-export async function listCollectionProducts(
+async function listCollectionProducts(
   tx: StoreTx,
   collectionId: string,
   options: { sort: CollectionSort; page: number; perPage: number },

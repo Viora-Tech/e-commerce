@@ -72,7 +72,7 @@ export type LocalStock = {
  */
 export type StockLocationRef = { id: string | null; sourceId: string | null }
 
-export type StockLineWrite = { variantId: string; quantity: number; unitPriceMinor: number }
+type StockLineWrite = { variantId: string; quantity: number; unitPriceMinor: number }
 
 export type PurchaseOrderWrite = {
   sourceId: string

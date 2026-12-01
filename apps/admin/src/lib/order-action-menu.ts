@@ -43,13 +43,13 @@ import type { ActionItem } from '@/components/layout/action-menu'
 export const ORDER_MENU_CLASS =
   'w-60 max-h-[min(20rem,var(--available-height))] overscroll-contain scroll-smooth rounded-xl p-1.5 shadow-lg'
 
-export const ORDER_ACTION_GROUPS = ['open', 'ship', 'payment', 'organise', 'danger'] as const
-export type OrderActionGroup = (typeof ORDER_ACTION_GROUPS)[number]
+const ORDER_ACTION_GROUPS = ['open', 'ship', 'payment', 'organise', 'danger'] as const
+type OrderActionGroup = (typeof ORDER_ACTION_GROUPS)[number]
 
 type OrderActionDef = { group: OrderActionGroup; icon: IconComponent; danger?: true }
 
 /** Key order is menu order inside each group. */
-export const ORDER_ACTIONS = {
+const ORDER_ACTIONS = {
   // 1. Open
   open: { group: 'open', icon: AppWindow },
   openNewTab: { group: 'open', icon: ExternalLink },
@@ -94,7 +94,7 @@ export const ORDER_ACTIONS = {
 export type OrderActionId = keyof typeof ORDER_ACTIONS
 
 /** What a menu passes for one action; the label comes from `data/order-actions-menu.ts`. */
-export type OrderActionEntry = Pick<
+type OrderActionEntry = Pick<
   ActionItem,
   'href' | 'newTab' | 'onSelect' | 'disabled' | 'description' | 'id'
 > & {

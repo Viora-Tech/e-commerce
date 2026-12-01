@@ -15,6 +15,7 @@ import DraftShippingDialog from '@/components/drafts/draft-shipping-dialog'
 import { useDraftCodeCheck } from '@/components/drafts/use-draft-code-check'
 import { type DraftGst, useDraftGst } from '@/components/drafts/use-draft-gst'
 import DataCard from '@/components/layout/data-card'
+import { draftAbroadContent } from '@/data/draft-abroad'
 import { draftStoreCreditContent } from '@/data/draft-store-credit'
 import { draftEditorContent } from '@/data/drafts'
 import { useCopy, useFormat } from '@/hooks/use-copy'
@@ -45,6 +46,7 @@ export default function DraftTotalsCard({
   // Hooks
   const copy = useCopy(draftEditorContent)
   const credit = useCopy(draftStoreCreditContent)
+  const { totals: abroad } = useCopy(draftAbroadContent)
   const fmt = useFormat()
   const { check, apply } = useDraftCodeCheck(form, savedCheck)
   const [editing, setEditing] = useState<'discount' | 'shipping' | null>(null)
@@ -89,9 +91,10 @@ export default function DraftTotalsCard({
       {form.shippingPaise > 0 ? (
         <Row
           label={t.shipping}
+          note={form.shippingRate?.name}
           amount={fmt.money(form.shippingPaise)}
           onEdit={() => setEditing('shipping')}
-          onRemove={() => onChange({ shippingPaise: 0 })}
+          onRemove={() => onChange({ shippingPaise: 0, shippingRate: null })}
           editLabel={t.edit(t.shipping)}
           removeLabel={t.remove(t.shipping)}
         />
@@ -101,7 +104,16 @@ export default function DraftTotalsCard({
       {waived > 0 ? (
         <Row label={t.code.freeShipping} amount={`−${fmt.money(waived)}`} muted />
       ) : null}
-      {gst && gst.taxPaise > 0 ? (
+      {gst?.regime === 'export_lut' ? (
+        <Row label={abroad.gstExport} note={abroad.gstExportNote} amount={fmt.money(0)} muted />
+      ) : gst?.regime === 'export_igst' && gst.taxPaise > 0 ? (
+        <Row
+          label={abroad.igstExport(gst.ratePercent)}
+          note={abroad.igstExportNote}
+          amount={fmt.money(gst.taxPaise)}
+          muted
+        />
+      ) : gst && gst.taxPaise > 0 ? (
         <Row
           label={t.gstEstimated(gst.ratePercent)}
           note={t.gstIncluded}
@@ -119,9 +131,7 @@ export default function DraftTotalsCard({
           <Row label={credit.line} amount={`−${fmt.money(creditPaise)}`} muted />
           <div className="flex items-center justify-between text-body font-semibold text-ink-strong">
             <p>{credit.toPay}</p>
-            <p className="tabular-nums">
-              {fmt.money(draftToPay(totals.totalPaise, creditPaise))}
-            </p>
+            <p className="tabular-nums">{fmt.money(draftToPay(totals.totalPaise, creditPaise))}</p>
           </div>
         </>
       ) : null}
@@ -135,8 +145,9 @@ export default function DraftTotalsCard({
       <DraftShippingDialog
         open={editing === 'shipping'}
         onOpenChange={(open) => setEditing(open ? 'shipping' : null)}
-        shippingPaise={form.shippingPaise}
-        onApply={(shippingPaise) => onChange({ shippingPaise })}
+        form={form}
+        valuePaise={totals.subtotalPaise - totals.discountPaise}
+        onApply={(shippingPaise, shippingRate) => onChange({ shippingPaise, shippingRate })}
       />
     </DataCard>
   )

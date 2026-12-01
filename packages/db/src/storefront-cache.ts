@@ -114,6 +114,7 @@ export const STOREFRONT_CACHE_EXEMPT: Record<string, string> = {
   ai_job_item: ADMIN,
   ai_settings: ADMIN,
   ai_usage: LOG,
+  analytics_target: ADMIN,
   api_activity: LOG,
   api_auth_code: ADMIN,
   api_grant: ADMIN,

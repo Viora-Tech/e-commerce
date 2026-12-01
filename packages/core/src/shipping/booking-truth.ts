@@ -27,7 +27,7 @@ type Asked = {
   quotedChargePaise?: number | undefined
 }
 
-export type BookedCourier = {
+type BookedCourier = {
   serviceLabel: string | null
   /** Null: keep the carrier worked out from the pick. */
   carrier: string | null

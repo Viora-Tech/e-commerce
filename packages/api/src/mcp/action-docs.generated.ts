@@ -112,6 +112,15 @@ export const ACTION_DOCS: Record<string, string> = {
     'The report catalogue; static, so the page can render before any query runs.',
   'analytics.savedReports':
     "Reports saved under the merchant's own name: a catalogue report and its range.",
+  'analytics.targets.create':
+    'Saves a new target (Create target → Save to dashboard) and answers it with its progress.',
+  'analytics.targets.delete': 'Deletes a target for good.',
+  'analytics.targets.list': 'Every target with its current figure, progress, status and days left.',
+  'analytics.targets.setOnDashboard':
+    '"Remove from dashboard" (and back): the target stays, only its card goes.',
+  'analytics.targets.suggestions':
+    'Suggested targets for this month from last month and the last three months.',
+  'analytics.targets.update': 'Saves an edited target over the old one.',
   'analytics.updateSavedQuery':
     'Saves a custom query\'s edited text over the saved one ("Save" on a saved query).',
   'apiAccess.createToken': 'The plain token is in this answer only; the store keeps a hash.',
@@ -449,7 +458,8 @@ export const ACTION_DOCS: Record<string, string> = {
   'inbox.list':
     'One page of conversations in a tab (Open, Mine, Unassigned, Closed, Blocked), newest first, with search.',
   'inbox.markSeen': 'Marks everything in the thread read for staff.',
-  'inbox.metrics': "The Inbox home's numbers for the last 30 days.",
+  'inbox.metrics':
+    "The Inbox home's numbers; days is the Metrics period (Today, 7, 30, 90 days, a year).",
   'inbox.panel':
     'The customer panel: verified customer or possible match, live cart, recent orders (with orders access).',
   'inbox.quickReplies.create': 'Adds a saved reply with a /shortcut.',
@@ -472,6 +482,11 @@ export const ACTION_DOCS: Record<string, string> = {
   'inbox.sync':
     'The polling fallback: messages and changed conversations since a message id, and the counts.',
   'inbox.takeOver': 'Take a conversation over from the AI agent: it stops answering there.',
+  'inbox.training.choose':
+    'Keeps the reply the merchant picked or wrote; later answers copy its tone and wording.',
+  'inbox.training.progress':
+    "The Training list (picks per category, level) and the Agent page's active products.",
+  'inbox.training.scenario': "A simulated shopper question and the agent's two replies.",
   'inbox.typing': '"Typing…" to the shopper; never stored, at most one every 3 seconds.',
   'inventory.bulkEdit': 'Same edit across selected rows; all or nothing.',
   'inventory.edit': 'One inline edit: returns the new on-hand count.',
@@ -575,6 +590,8 @@ export const ACTION_DOCS: Record<string, string> = {
   'markets.setEnabled': 'Turn a market on or off for shoppers; the primary market is always on.',
   'markets.settings':
     "Settings for every market: whether the storefront suggests the visitor's market.",
+  'markets.suggestions':
+    "The busiest countries (by shoppers' carts) no market sells to yet: the list's suggestions.",
   'markets.update': 'Change a market; the primary market only changes its name and languages.',
   'media.backgroundWork':
     'Images still processing and a running import: the "store may be slower" notice.',
@@ -675,6 +692,8 @@ export const ACTION_DOCS: Record<string, string> = {
   'orders.deleteDrafts': "The list's bulk delete; ids that are no longer drafts are skipped.",
   'orders.deleteTestOrders':
     '"Delete test orders": removes every order of this store paid on a gateway\'s test keys (is_test), with its dependent rows.',
+  'orders.draftMarket':
+    "The market a draft's shipping country falls in (the storefront's rule), its prices for display, and the draft's products its catalog does not sell.",
   'orders.draftTiles':
     'The stat cards above the drafts list: open drafts, invoices sent, and their total value.',
   'orders.duplicateOrder':
@@ -731,6 +750,8 @@ export const ACTION_DOCS: Record<string, string> = {
     'The reminder as the shopper would get it, for the "Review email" dialog.',
   'orders.profit':
     'What the order earned: net sales less goods, courier, fees and RTO (order/profit.ts).',
+  'orders.quoteDraftShipping':
+    '"Add shipping" on a draft: the store\'s rates for its lines to its address, abroad with the courier\'s live services ("Calculated by courier"), cheapest first.',
   'orders.refreshTracking': 'Fetch the latest tracking events for a shipment from its courier.',
   'orders.refund':
     'Send money back through the gateway (or record a cash/UPI refund); partial amounts allowed.',
@@ -786,6 +807,7 @@ export const ACTION_DOCS: Record<string, string> = {
     "The pencil on the order page's Notes card: add, change or clear the order's note.",
   'orders.whatsappChat':
     '"WhatsApp" click to chat on an order, draft or abandoned checkout: the phone, names and signed links the admin types the chat from.',
+  'pages.list': "Each page with its content (body), for the list's Content column, as Shopify's.",
   'payments.connect': 'Save pasted keys and make that gateway the main way to get paid.',
   'payments.fixWebhook':
     'The health line\'s "Fix" for payment updates on a Connect Razorpay account.',

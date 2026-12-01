@@ -91,7 +91,7 @@ export const rupeesToPaise = (v: unknown): number => {
 
 const phone10 = (raw: string) => Number(raw.replace(/\D/g, '').slice(-10))
 
-export function location(a: ShipmentAddress, name?: string) {
+function location(a: ShipmentAddress, name?: string) {
   return {
     name: name ?? a.name,
     phone: phone10(a.phone),

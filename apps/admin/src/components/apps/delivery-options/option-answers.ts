@@ -72,7 +72,7 @@ export function fasterAmounts(o: Pricing): { extraPaise: number | null; fullPais
 const DEFAULTS = DeliveryOptionInputSchema.parse({ name: '-' })
 
 /** The courier list's "More settings", each named once, in the order they show. */
-export const LIST_MORE_KEYS = [
+const LIST_MORE_KEYS = [
   'markup',
   'freeAbove',
   'min',
@@ -84,7 +84,7 @@ export const LIST_MORE_KEYS = [
   'insurance',
   'codFee',
 ] as const
-export type ListMoreKey = (typeof LIST_MORE_KEYS)[number]
+type ListMoreKey = (typeof LIST_MORE_KEYS)[number]
 
 /** Which of the courier list's "More settings" differ from a new option's. */
 export function listMoreChanged(o: DeliveryOption): ListMoreKey[] {

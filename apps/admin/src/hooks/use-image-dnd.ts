@@ -32,8 +32,8 @@ export const IMAGE_LIFT_SPRING = {
 } as const
 /** Uploads arriving as tiles. */
 export const IMAGE_ENTER_MS = 180
-export const IMAGE_DROP_MS = 240
-export const IMAGE_DROP_EASING = 'cubic-bezier(0.2, 0.9, 0.25, 1)'
+const IMAGE_DROP_MS = 240
+const IMAGE_DROP_EASING = 'cubic-bezier(0.2, 0.9, 0.25, 1)'
 /** The pick-up shadow layer and the lifted frame carry these attributes so the drop can fade them. */
 export const LIFT_SHADOW_ATTR = 'data-lift-shadow'
 export const LIFT_FRAME_ATTR = 'data-lift-frame'

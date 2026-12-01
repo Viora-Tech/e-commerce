@@ -3,7 +3,13 @@
 import { Button } from '@commerce/ui/shadcn/button'
 import { Dialog, DialogDescription, DialogTitle } from '@commerce/ui/shadcn/dialog'
 import { Field, FieldLabel } from '@commerce/ui/shadcn/field'
-import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@commerce/ui/shadcn/select'
 import { type FormEvent, useState } from 'react'
 import { toast } from 'sonner'
 import DialogContent from '@/components/layout/dialog-content'
@@ -72,18 +78,19 @@ export default function MoveToFolderDialog({
           </DialogHeader>
           <Field>
             <FieldLabel htmlFor="media-move-folder">{copy.moveTarget}</FieldLabel>
-            <NativeSelect
-              id="media-move-folder"
-              value={target}
-              onChange={(e) => setTarget(e.target.value)}
-            >
-              <NativeSelectOption value={NONE}>{copy.noFolder}</NativeSelectOption>
-              {folders.map((f) => (
-                <NativeSelectOption key={f.id} value={f.id}>
-                  {f.name}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
+            <Select value={target} onValueChange={(v) => v !== null && setTarget(v)}>
+              <SelectTrigger id="media-move-folder">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NONE}>{copy.noFolder}</SelectItem>
+                {folders.map((f) => (
+                  <SelectItem key={f.id} value={f.id}>
+                    {f.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </Field>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose} disabled={busy}>

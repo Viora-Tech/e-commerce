@@ -287,7 +287,7 @@ function approvalQueued(id: string | null, permission: Permission | null, alread
 }
 
 /** Code the admin reads as "re-verify first": it opens the step-up dialog and retries the call. */
-export const STEP_UP_REQUIRED = 'STEP_UP_REQUIRED'
+const STEP_UP_REQUIRED = 'STEP_UP_REQUIRED'
 
 function stepUpRequired(path: string) {
   return new ORPCError(STEP_UP_REQUIRED, {

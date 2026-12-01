@@ -3,7 +3,7 @@
 
 import { createContext, useContext } from 'react'
 
-export type ThemeScriptsView = { on: boolean; setOn: (on: boolean) => void }
+type ThemeScriptsView = { on: boolean; setOn: (on: boolean) => void }
 
 /** Null when the theme has no scripts view (our own themes): the switch is not drawn. */
 export const ThemeScriptsViewContext = createContext<ThemeScriptsView | null>(null)

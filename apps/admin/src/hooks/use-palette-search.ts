@@ -15,7 +15,7 @@ import type { PaletteScope } from '@/lib/palette-search'
 
 const DEBOUNCE_MS = 150
 
-export type PaletteStatus = 'idle' | 'loading' | 'ready' | 'error'
+type PaletteStatus = 'idle' | 'loading' | 'ready' | 'error'
 
 type Settled = {
   key: string

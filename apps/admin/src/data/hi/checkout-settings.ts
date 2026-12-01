@@ -1,4 +1,8 @@
-import { checkoutBrandingContent, checkoutRecommendedContent } from '@/data/checkout-settings'
+import {
+  checkoutBrandingContent,
+  checkoutPageContent,
+  checkoutRecommendedContent,
+} from '@/data/checkout-settings'
 import { translation } from '@/lib/i18n'
 
 export default [
@@ -126,6 +130,59 @@ export default [
       totalLabel: 'कुल',
       total: '₹7,548',
       showSummary: 'ऑर्डर सारांश देखें',
+    },
+  }),
+  translation(checkoutPageContent, {
+    style: {
+      heading: 'चेकआउट का स्टाइल',
+      description: 'आपका चेकआउट कैसा दिखता है। थीम इसे कभी नहीं बदलतीं, इसलिए यह हमेशा चलता है।',
+      name: (store: string) => (store ? `${store} चेकआउट` : 'आपका चेकआउट'),
+      active: 'चालू',
+      value: 'लोगो, रंग, फ़ॉन्ट और ऑर्डर नोट',
+      edit: 'बदलें',
+    },
+    contact: {
+      heading: 'ग्राहक से संपर्क का तरीका',
+      description: 'चेकआउट पर डाले गए मोबाइल नंबर और ईमेल पर ग्राहकों को ऑर्डर और शिपिंग के अपडेट मिलते हैं।',
+      mobile: 'मोबाइल नंबर',
+      mobileHint: 'हमेशा पूछा जाता है। डिलीवरी पर कूरियर इसी पर कॉल करते हैं; हम +91 जोड़ते हैं।',
+    },
+    info: {
+      heading: 'ग्राहक की जानकारी',
+      name: 'पूरा नाम',
+      nameOptions: { full: 'एक ही फ़ील्ड में पूरा नाम', split: 'पहला और आख़िरी नाम ज़रूरी' },
+      company: 'कंपनी का नाम',
+      line2: 'पते की दूसरी लाइन (लैंडमार्क, फ़्लैट)',
+      requirement: { hidden: 'न दिखाएं', optional: 'वैकल्पिक', required: 'ज़रूरी' },
+    },
+    processing: {
+      heading: 'ऑर्डर प्रोसेसिंग',
+      description: 'चेकआउट के बाद ऑर्डर के साथ क्या होता है।',
+    },
+    abandoned: {
+      heading: 'छोड़े गए चेकआउट',
+      description: 'वे ग्राहक जिन्होंने चेकआउट शुरू किया पर ऑर्डर नहीं किया।',
+      body: 'हर छोड़ा गया चेकआउट देखें और ग्राहक को उसके कार्ट के लिंक के साथ रिमाइंडर भेजें।',
+      action: 'छोड़े गए चेकआउट देखें',
+    },
+    language: {
+      heading: 'चेकआउट की भाषा',
+      languages: 'अंग्रेज़ी और हिंदी',
+      edit: 'चेकआउट का टेक्स्ट बदलें',
+    },
+    advanced: {
+      heading: 'एडवांस्ड पसंद',
+      address: 'पता लेने का तरीका',
+      cartLimit: 'कार्ट में जोड़ने की सीमा',
+      cartLimitHint: 'एक ऑर्डर में एक प्रोडक्ट की ज़्यादा से ज़्यादा कितनी यूनिट खरीदी जा सकती हैं।',
+      on: 'चालू',
+      off: 'बंद',
+    },
+    rules: {
+      heading: 'चेकआउट के नियम',
+      description: 'ऑर्डर देने से पहले क्या ज़रूरी है, और चेकआउट पर पेमेंट के तरीके कैसे दिखते हैं।',
+      minimumHint: 'आपका सबसे छोटा ऑर्डर, डिस्काउंट के बाद और शिपिंग से पहले।',
+      codHint: 'फ़ीस, सबसे बड़ा ऑर्डर और ब्लॉक किए गए PIN कोड। सेटिंग्स, पेमेंट्स में सेट होते हैं।',
     },
   }),
 ]

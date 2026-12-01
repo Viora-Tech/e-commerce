@@ -5,7 +5,7 @@ import { requestCartDrawer } from './cart-upsell-request'
 import { storeRead } from './store-cache'
 import { inStore } from './store-context'
 
-export type ProductCartOffers = {
+type ProductCartOffers = {
   data: ProductOffersData
   /** The drawer's look, so the offers match it. */
   look: DrawerLook

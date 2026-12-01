@@ -353,8 +353,8 @@ Keeps what the admin design audit removed (14 Nov 2026) from coming back, over `
    customizer chrome (`themes/customize/`, `lib/customize-*`) is skipped. Allowed: the phone-size
    input that stops iOS zoom, search-result previews, storefront look-alike previews, the gift card
    code, and order/product page files the wave 3 page passes own.
-3. **Retired kit parts**: imports of `components/kit/` parts other than `kit-list-row`,
-   `kit-progress` and `kit-thumb` fail, and so does a new file in `components/kit/`. Use Button,
+3. **Retired kit parts**: imports of `components/kit/` parts other than `kit-progress`
+   and `kit-thumb` fail, and so does a new file in `components/kit/`. Use Button,
    Field, SearchField and SimpleTable.
 4. **`rounded-2xl` / `rounded-3xl`**: cards are `rounded-lg`. Allowed: logo and icon tiles, chat
    bubbles and reply pills, the command palette, the live globe glass label, two banners.
@@ -371,6 +371,14 @@ whatever its specificity; every storefront page carries an unlayered `* { margin
 `justify-center` (`components/system/system-panel.tsx` for a system page's card), or write the
 margin important (`mx-auto!`). Ratchet per file with a count: new fails, a listed file gaining one
 fails, stale fails.
+
+### ae. `admin-native-select` (`scripts/sweeps/admin-native-select.test.ts`)
+
+No browser dropdowns in the admin (owner, 1 Dec 2026). Importing
+`@commerce/ui/shadcn/native-select` or writing a raw `<select>` in any `apps/admin/src/**/*.tsx`
+fails. **Fix**: the shadcn popover `Select` from `@commerce/ui/shadcn/select` (id, aria-label, size
+and className on `SelectTrigger`); an option whose value is `''` travels under a stand-in such as
+`'__none__'`. No allow-list. The storefront still uses NativeSelect, so it stays in packages/ui.
 
 ### The `no-restyle` guard (`bun run lint:design`)
 

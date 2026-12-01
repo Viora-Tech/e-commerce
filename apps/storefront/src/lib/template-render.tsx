@@ -47,7 +47,7 @@ import { storeRead } from './store-cache'
 import { inStore } from './store-context'
 import { readPreview } from './storefront-gate'
 
-export type TemplateOptions = {
+type TemplateOptions = {
   /** The resource's assigned alternate (`product.template_suffix`); blank for the default. */
   suffix?: string | null | undefined
   /** `?view=` from the Customize preview, which wins over `suffix` while previewing. */

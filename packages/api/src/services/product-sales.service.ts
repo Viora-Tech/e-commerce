@@ -8,7 +8,7 @@ import { counted } from './reports/types'
 /** The window the product page's sales card covers. */
 const PRODUCT_SALES_DAYS = 90
 
-export type ProductSalesCard = ProductSales & { days: number; from: Date }
+type ProductSalesCard = ProductSales & { days: number; from: Date }
 
 /**
  * "Sales past 90 days" on the product page (#56): units sold (net of returns), buyers and net revenue of the

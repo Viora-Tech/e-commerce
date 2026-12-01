@@ -36,9 +36,9 @@ import { type AiCallContext, finishAiCall, startAiCall } from './guard'
 /** The feature whose switch and allowance the drafts count against. */
 const FEATURE: AiFeature = 'productWriter'
 
-export type SeoDraftRef = { resource: SeoAssistantResource; id: string }
+type SeoDraftRef = { resource: SeoAssistantResource; id: string }
 
-export type SeoDraftResult =
+type SeoDraftResult =
   | ({ ok: true } & SeoDraftRef & SeoDraft & { queries: number })
   | ({ ok: false } & SeoDraftRef & { reason: 'not_found' | 'model_failed' })
 

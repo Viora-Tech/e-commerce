@@ -44,7 +44,7 @@ export function saleSourceRows(a: SaleAttribution, copy: Copy): SaleSourceRow[] 
 }
 
 /** The few fields of a touch a list row carries (`ListTouch` from the drafts and abandoned lists). */
-export type SaleTouch = Pick<SaleAttribution, 'channel' | 'source' | 'medium' | 'referrer'>
+type SaleTouch = Pick<SaleAttribution, 'channel' | 'source' | 'medium' | 'referrer'>
 
 /**
  * The Source column's word for a touch, as the card would put it: the AI agent or social channel

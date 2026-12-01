@@ -45,7 +45,6 @@ const RAW_SIZE_ALLOW: Record<string, string> = {
   [`${ADMIN}/components/products/seo-card.tsx`]: 'search-result preview mimics Google sizes',
   [`${ADMIN}/components/gift-cards/code-reveal-dialog.tsx`]:
     'the gift card code in mono at 1rem, read out to a shopper',
-  [`${ADMIN}/components/themes/button-settings.tsx`]: 'preview of the storefront button',
   [`${ADMIN}/components/themes/theme-swatch.tsx`]: 'preview of the storefront heading font',
   [`${ADMIN}/components/orders/customer-card.tsx`]:
     'order page: wave 3 page pass 2 owns the file; swap text-xs for text-period there',
@@ -58,7 +57,7 @@ const RAW_SIZE_ALLOW: Record<string, string> = {
 }
 
 /** Kit parts still in use; everything else in `components/kit/` was retired by the audit. */
-const LIVE_KIT = new Set(['kit-list-row', 'kit-progress', 'kit-thumb'])
+const LIVE_KIT = new Set(['kit-progress', 'kit-thumb'])
 
 const ROUNDED_ALLOW: Record<string, string> = {
   [`${ADMIN}/components/apps/app-logo.tsx`]: 'app logo tile (4.5rem), an icon shape, not a card',

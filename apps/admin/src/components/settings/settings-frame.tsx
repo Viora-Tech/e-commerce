@@ -5,7 +5,7 @@ import type { ReactNode } from 'react'
 import PageBody from '@/components/layout/page-body'
 
 type SettingsFrameProps = {
-  /** The settings menu column (desktop) and its phone version. */
+  /** The phone-only settings nav (search on the home list, a back link elsewhere). */
   nav: ReactNode
   children: ReactNode
 }
@@ -20,8 +20,8 @@ const FULL_WIDTH = [
 ]
 
 /**
- * The settings area's frame: the settings menu on the left with the page beside it, in the
- * settings width; a full-width page (`FULL_WIDTH`) gets the whole content area without the menu.
+ * The settings area's frame: one centred column (the menu now lives in the sidebar, Shopify's
+ * settings mode); a full-width page (`FULL_WIDTH`) gets the whole content area.
  */
 export default function SettingsFrame({ nav, children }: SettingsFrameProps) {
   // Hooks
@@ -34,9 +34,9 @@ export default function SettingsFrame({ nav, children }: SettingsFrameProps) {
 
   // Render logic
   return (
-    <PageBody width="settings" className="md:flex-row md:items-start md:gap-8">
+    <PageBody width="form">
       {nav}
-      <div className="flex w-full min-w-0 flex-1 flex-col gap-6">{children}</div>
+      <div className="flex w-full min-w-0 flex-col gap-6">{children}</div>
     </PageBody>
   )
 }

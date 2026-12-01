@@ -20,7 +20,7 @@ export const SOCIAL_CIPHER_COLUMNS: CipherColumn[] = [
 /** What the admin may see of an account: never the token. */
 export type PublicSocialAccount = Omit<SocialAccountRow, 'tokenEnc' | 'storeId'>
 
-export function publicSocialAccount(a: SocialAccountRow): PublicSocialAccount {
+function publicSocialAccount(a: SocialAccountRow): PublicSocialAccount {
   const { tokenEnc: _token, storeId: _store, ...rest } = a
   return rest
 }

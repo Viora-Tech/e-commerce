@@ -25,7 +25,7 @@ const MAX_FOUND_IMAGES = 10
 const likeText = (text: string) => `%${text.replace(/[\\%_]/g, (c) => `\\${c}`)}%`
 
 /** The whole phrase, or else any of its words of 3+ letters ("glass mousepad" → glass, mousepad). */
-export function searchTerms(query: string): string[] {
+function searchTerms(query: string): string[] {
   const phrase = query.trim().replace(/\s+/g, ' ').slice(0, 80)
   if (!phrase) return []
   const words = phrase.split(' ').filter((w) => w.length >= 3)

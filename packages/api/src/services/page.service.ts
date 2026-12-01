@@ -22,14 +22,6 @@ export async function getPage(tx: StoreTx, id: string) {
   return p ?? null
 }
 
-export async function getPublishedPageByHandle(tx: StoreTx, handle: string) {
-  const [p] = await tx
-    .select({ id: page.id, title: page.title, publishedData: page.publishedData })
-    .from(page)
-    .where(eq(page.handle, handle))
-  return p?.publishedData ? { id: p.id, title: p.title, data: p.publishedData } : null
-}
-
 const EMPTY_LAYOUT = { root: { props: {} }, content: [], zones: {} }
 
 export async function createPage(
@@ -50,7 +42,7 @@ export async function createPage(
   return p ?? null
 }
 
-export type PageUpdate = {
+type PageUpdate = {
   title?: string | undefined
   handle?: string | undefined
   body?: unknown

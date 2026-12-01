@@ -3,7 +3,7 @@ import { rem } from '../../element-style'
 import { asSlot, cx } from '../../slot-types'
 import ElementBox from './element-box'
 
-export type ColumnsLayout = {
+type ColumnsLayout = {
   desktop: string
   tablet: 'same' | 'stack' | 'two'
   mobile: 'stack' | 'same'

@@ -1,39 +1,51 @@
 'use client'
 
-import { Field, FieldLabel } from '@commerce/ui/shadcn/field'
+import { Field, FieldDescription, FieldLabel } from '@commerce/ui/shadcn/field'
 import { RadioGroup, RadioGroupItem } from '@commerce/ui/shadcn/radio-group'
-import DataCard from '@/components/layout/data-card'
+import MarketsSection from '@/components/markets/markets-section'
 import { onlineStoreContent } from '@/data/online-store'
-import { useCopy } from '@/hooks/use-copy'
+import { useCopy, useFormat } from '@/hooks/use-copy'
 
-type PageVisibilityCardProps = { visible: boolean; onChange: (visible: boolean) => void }
+type PageVisibilityCardProps = {
+  visible: boolean
+  /** When the saved page went live, for Shopify's "As of …" under Visible. */
+  publishedAt: Date | string | null
+  onChange: (visible: boolean) => void
+}
 
-/** Visible to shoppers or hidden, as Shopify's page visibility card. */
-export default function PageVisibilityCard({ visible, onChange }: PageVisibilityCardProps) {
+/** Shopify's page Visibility: the label above, Visible ("As of" its date) or Hidden. */
+export default function PageVisibilityCard({
+  visible,
+  publishedAt,
+  onChange,
+}: PageVisibilityCardProps) {
   // Hooks
   const {
     form: { visibility: copy },
   } = useCopy(onlineStoreContent)
+  const fmt = useFormat()
 
   // Render logic
   return (
-    <DataCard title={copy.heading} bodyClassName="flex flex-col gap-4">
+    <MarketsSection title={copy.heading} size="side" className="p-4">
       <RadioGroup
         value={visible ? 'visible' : 'hidden'}
         onValueChange={(v) => onChange(v === 'visible')}
       >
         {(['visible', 'hidden'] as const).map((option) => (
-          <Field key={option} orientation="horizontal">
+          <Field key={option} orientation="horizontal" className="items-start">
             <RadioGroupItem id={`page-visibility-${option}`} value={option} />
-            <FieldLabel htmlFor={`page-visibility-${option}`} className="font-normal">
-              {copy[option]}
-            </FieldLabel>
+            <div className="flex flex-col gap-0.5">
+              <FieldLabel htmlFor={`page-visibility-${option}`} className="font-normal">
+                {copy[option]}
+              </FieldLabel>
+              {option === 'visible' && visible && publishedAt ? (
+                <FieldDescription>{copy.asOf(fmt.dateTime(publishedAt))}</FieldDescription>
+              ) : null}
+            </div>
           </Field>
         ))}
       </RadioGroup>
-      <p className="text-body text-muted-foreground">
-        {visible ? copy.visibleHelp : copy.hiddenHelp}
-      </p>
-    </DataCard>
+    </MarketsSection>
   )
 }

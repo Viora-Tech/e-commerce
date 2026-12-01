@@ -21,7 +21,7 @@ export function cycleScope(scope: PaletteScope, step: 1 | -1): PaletteScope {
 }
 
 /** The words typed, lowercase, without empties. */
-export function queryWords(query: string): string[] {
+function queryWords(query: string): string[] {
   return query.toLowerCase().split(/\s+/).filter(Boolean)
 }
 
@@ -33,7 +33,7 @@ export function matchesWords(texts: readonly (string | undefined)[], query: stri
   return words.every((w) => haystack.includes(w))
 }
 
-export type TextPart = { text: string; match: boolean }
+type TextPart = { text: string; match: boolean }
 
 /** `text` cut into parts, the parts that contain a typed word marked, for highlighting. */
 export function highlightParts(text: string, query: string): TextPart[] {

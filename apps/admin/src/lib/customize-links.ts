@@ -35,7 +35,7 @@ export type LinkTarget = {
 }
 
 /** What a stored href turned out to be. */
-export type ParsedHref =
+type ParsedHref =
   | { kind: 'empty' }
   | { kind: 'home' }
   | { kind: LinkKind; handle: string; blog?: string | undefined }
@@ -155,7 +155,7 @@ export function isLinkTextField(
 /** A link the merchant picked recently, as the picker's "Recent" list keeps it. */
 export type RecentLink = { href: string; title: string; kind: LinkKind | 'home' | 'url' }
 
-export const RECENT_LINKS_MAX = 5
+const RECENT_LINKS_MAX = 5
 
 /** The recent list after a pick: newest first, one entry per href, capped. */
 export function pushRecentLink(

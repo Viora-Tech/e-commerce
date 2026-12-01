@@ -10,7 +10,12 @@ import { api } from '@/lib/api-client'
 
 const ESTIMATE_DELAY_MS = 400
 
-export type DraftGst = { taxPaise: number; ratePercent: number | null }
+export type DraftGst = {
+  taxPaise: number
+  ratePercent: number | null
+  /** `export_lut`: zero-rated export; `export_igst`: IGST paid on export. Absent: domestic. */
+  regime?: 'domestic_gst' | 'export_lut' | 'export_igst' | undefined
+}
 
 /**
  * "GST (estimated)" for the draft as typed (audit #30): the server works it out the way
@@ -29,6 +34,8 @@ export function useDraftGst(
     totalPaise: Math.max(0, totals.totalPaise),
     reductionPaise: totals.discountPaise,
     stateCode: draftStateCode(form),
+    // Abroad is an export: zero-rated under the store's LUT, as at checkout.
+    countryCode: form.address.countryCode,
   }
   const key = JSON.stringify(request)
 
@@ -42,7 +49,12 @@ export function useDraftGst(
     const timer = setTimeout(() => {
       api.orders
         .estimateDraftGst(request)
-        .then((r) => live && r && setGst({ taxPaise: r.taxPaise, ratePercent: r.ratePercent }))
+        .then(
+          (r) =>
+            live &&
+            r &&
+            setGst({ taxPaise: r.taxPaise, ratePercent: r.ratePercent, regime: r.regime }),
+        )
         .catch(() => undefined)
     }, ESTIMATE_DELAY_MS)
     return () => {

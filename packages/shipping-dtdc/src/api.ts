@@ -61,7 +61,7 @@ export type CancelResponse = {
   failures?: Array<{ reference_number?: string; reason?: string; message?: string }>
 }
 
-export type TrackDetail = {
+type TrackDetail = {
   strCode?: string
   strAction?: string
   strOrigin?: string

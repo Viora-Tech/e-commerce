@@ -85,7 +85,7 @@ export const paymentRulesContent = {
     manual: 'Manual payment methods',
     manualNone: 'All off',
     manualKinds: { upi: 'UPI ID', bank: 'Bank transfer', cod: 'Cash on delivery' },
-    capture: 'Payment capture',
+    capture: 'Payment capture method',
     captureAutomatic: 'Automatic',
     captureManual: (names: string) => `Manual for ${names}`,
     rules: 'Payment method customizations',

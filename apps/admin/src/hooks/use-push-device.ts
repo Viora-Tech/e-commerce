@@ -10,7 +10,7 @@ import { api } from '@/lib/api-client'
  * - `blocked`: the member said no to notifications for this site, only browser settings undo it
  * - `off` / `on`: whether this browser is saved for the member in this store
  */
-export type PushDeviceState = 'loading' | 'unsupported' | 'install' | 'blocked' | 'off' | 'on'
+type PushDeviceState = 'loading' | 'unsupported' | 'install' | 'blocked' | 'off' | 'on'
 
 const SW_URL = '/push-sw.js'
 

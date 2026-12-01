@@ -5,7 +5,13 @@ import { type LoyaltySettings, pointsLabel } from '@commerce/core/loyalty'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Field, FieldDescription, FieldLabel } from '@commerce/ui/shadcn/field'
 import { Input } from '@commerce/ui/shadcn/input'
-import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@commerce/ui/shadcn/select'
 import { useState } from 'react'
 import ColourInput from '@/components/metaobjects/colour-input'
 import { loyaltyProgramContent } from '@/data/loyalty-program'
@@ -14,6 +20,10 @@ import { type TierDraft, thresholdFieldValue, thresholdFromField } from '@/lib/l
 import { formatPaiseWhole } from '@/lib/money'
 import ListRow from './list-row'
 import MemberCardPreview from './member-card-preview'
+
+/* The select keeps `null` for "nothing chosen", so the empty choice travels under this
+   stand-in. */
+const NONE = '__none__'
 
 type TierPanelProps = {
   tier: TierDraft
@@ -147,19 +157,22 @@ export default function TierPanel({
           onToggle={() => toggle('reward')}
         >
           <Field>
-            <NativeSelect
-              id={`${id}-reward`}
-              aria-label={c.reward}
-              value={tier.rewardId ?? ''}
-              onChange={(e) => onChange({ rewardId: e.target.value || null })}
+            <Select
+              value={tier.rewardId ?? NONE}
+              onValueChange={(v) => v !== null && onChange({ rewardId: v === NONE ? null : v })}
             >
-              <NativeSelectOption value="">{c.rewardNone}</NativeSelectOption>
-              {rewards.map((r) => (
-                <NativeSelectOption key={r.id} value={r.id}>
-                  {r.title}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
+              <SelectTrigger id={`${id}-reward`} aria-label={c.reward}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NONE}>{c.rewardNone}</SelectItem>
+                {rewards.map((r) => (
+                  <SelectItem key={r.id} value={r.id}>
+                    {r.title}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             <FieldDescription>{c.rewardHelp}</FieldDescription>
           </Field>
         </ListRow>

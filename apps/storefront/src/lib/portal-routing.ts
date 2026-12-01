@@ -13,7 +13,7 @@
 /** Internal segment the portal's pages live under; never in a public URL. */
 export const PORTAL_PREFIX = '/-f'
 /** The subdomain the portal answers on. */
-export const PORTAL_SUBDOMAIN = 'affiliate'
+const PORTAL_SUBDOMAIN = 'affiliate'
 /** The portal's path on the store's own domains. */
 export const PORTAL_PATH = '/affiliate'
 /** Where the portal's links start: `''` on the portal host, `/affiliate` on a store domain. */
@@ -69,7 +69,7 @@ export function routeForPortalHost(storeId: string, pathname: string): Route {
   return { kind: 'rewrite', path: portalInternalPath(storeId, pathname) }
 }
 
-export type PortalRedirectInput = {
+type PortalRedirectInput = {
   hostname: string
   /** Request port, empty when none. */
   port: string

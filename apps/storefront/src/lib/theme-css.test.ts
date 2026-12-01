@@ -4,6 +4,8 @@ import {
   bundleFiles,
   bundleThemeStylesheets,
   bundleVersion,
+  decodeBundleFiles,
+  encodeBundleFiles,
   joinCss,
   MAX_BUNDLE_FILES,
   minifyCss,
@@ -23,16 +25,16 @@ describe('bundleThemeStylesheets', () => {
       { file: 'price.css', version: 'abc123' },
     ])
     expect(out).toBe(
-      `<head><link rel="stylesheet" href="/theme-assets/${T}/${BUNDLE_FILE}?f=base.css,card.css,price.css&amp;v=${v}">\n</head><body><div></div></body>`,
+      `<head><link rel="stylesheet" href="/theme-assets/${T}/${BUNDLE_FILE}?b=${encodeBundleFiles(['base.css', 'card.css', 'price.css'])}&amp;v=${v}">\n</head><body><div></div></body>`,
     )
   })
 
   it('never joins across other CSS: a <style> or another stylesheet ends the run', () => {
     const html = `${link('a.css')}${link('b.css')}<style>.x{color:red}</style>${link('c.css')}<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter">${link('d.css')}${link('e.css')}`
     const out = bundleThemeStylesheets(html)
-    expect(out.match(/~bundle\.css\?f=([^&]+)/g)).toEqual([
-      '~bundle.css?f=a.css,b.css',
-      '~bundle.css?f=d.css,e.css',
+    expect(out.match(/~bundle\.css\?b=([^&]+)/g)).toEqual([
+      `~bundle.css?b=${encodeBundleFiles(['a.css', 'b.css'])}`,
+      `~bundle.css?b=${encodeBundleFiles(['d.css', 'e.css'])}`,
     ])
     // A run of one stays as it was.
     expect(out).toContain(link('c.css'))
@@ -46,7 +48,7 @@ describe('bundleThemeStylesheets', () => {
 
   it('keeps a file linked twice where it was, so the later copy still wins', () => {
     const out = bundleThemeStylesheets(`${link('a.css')}${link('b.css')}${link('a.css')}`)
-    expect(out).toContain('?f=a.css,b.css,a.css&amp;')
+    expect(out).toContain(`?b=${encodeBundleFiles(['a.css', 'b.css', 'a.css'])}&amp;`)
   })
 
   it('does not touch links inside comments, scripts, templates or noscript', () => {
@@ -60,6 +62,20 @@ describe('bundleThemeStylesheets', () => {
     expect(bundleThemeStylesheets(html)).toBe(html)
     const many = Array.from({ length: MAX_BUNDLE_FILES + 2 }, (_, n) => link(`f${n}.css`)).join('')
     expect(bundleThemeStylesheets(many).match(/~bundle\.css/g)).toHaveLength(2)
+  })
+
+  it('names no file in the bundle URL, so ad blockers find no words to block', () => {
+    const out = bundleThemeStylesheets(
+      `${link('section-cookie-banner.css')}${link('section-signup-popup.css')}${link('section-newsletter.css')}`,
+    )
+    expect(out).not.toMatch(/cookie|popup|newsletter/)
+    const token = /\?b=([^&]+)/.exec(out)?.[1] ?? null
+    expect(bundleFiles(decodeBundleFiles(token))).toEqual([
+      'section-cookie-banner.css',
+      'section-signup-popup.css',
+      'section-newsletter.css',
+    ])
+    expect(decodeBundleFiles('not a token!')).toBeNull()
   })
 
   it('changes the bundle URL when any file changes', () => {

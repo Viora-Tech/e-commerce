@@ -27,7 +27,7 @@ type CollectionItemsToolbarProps = {
   onSort: (sort: CollectionSort) => void
 }
 
-export const PER_ROW_CHOICES = [3, 4, 5, 6] as const
+const PER_ROW_CHOICES = [3, 4, 5, 6] as const
 
 const TOGGLE =
   'flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4'

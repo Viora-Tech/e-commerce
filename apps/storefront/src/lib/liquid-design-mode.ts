@@ -21,9 +21,9 @@ import type {
 } from '@commerce/core/theme-design-mode'
 
 /** What the page was last told, per section: its placement as JSON. */
-export type KnownSections = ReadonlyMap<string, string>
+type KnownSections = ReadonlyMap<string, string>
 
-export type DesignPlan = {
+type DesignPlan = {
   /** Sections to (re)render: new ones and ones whose settings or blocks changed. */
   render: DesignModeSection[]
   /** Sections no longer on the page. */
@@ -68,7 +68,7 @@ export function planDesignUpdate(
 }
 
 /** Shopify's wrapper id for a section (`render.ts` `sectionWrapper`). */
-export const sectionElementId = (sectionId: string) => `shopify-section-${sectionId}`
+const sectionElementId = (sectionId: string) => `shopify-section-${sectionId}`
 
 const WRAPPER_PREFIX = 'shopify-section-'
 
@@ -86,7 +86,7 @@ export function clickTarget(
 }
 
 /** Fires one of Shopify's editor events on `el`, bubbling, as Shopify's editor does. */
-export function fire(el: Element, name: string, detail: Record<string, unknown>): void {
+function fire(el: Element, name: string, detail: Record<string, unknown>): void {
   el.dispatchEvent(new CustomEvent(`shopify:${name}`, { bubbles: true, detail }))
 }
 
@@ -99,7 +99,7 @@ const RUNNABLE = /^(|text\/javascript|application\/javascript|module)$/i
  * An external file the page already loaded is not loaded twice (Shopify does not either); the
  * theme's custom elements re-initialise when they are connected.
  */
-export function runSectionScripts(root: Element, nonce: string): void {
+function runSectionScripts(root: Element, nonce: string): void {
   const doc = root.ownerDocument
   for (const old of root.querySelectorAll('script')) {
     if (!RUNNABLE.test(old.type.trim())) continue
@@ -113,7 +113,7 @@ export function runSectionScripts(root: Element, nonce: string): void {
 }
 
 /** The page's CSP nonce, read from a script that already ran with it. */
-export function pageNonce(doc: Document): string {
+function pageNonce(doc: Document): string {
   for (const s of doc.scripts) if (s.nonce) return s.nonce
   return ''
 }

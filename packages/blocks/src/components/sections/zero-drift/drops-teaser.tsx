@@ -3,7 +3,7 @@ import { dropsTeaserContent as copy } from '../../../data/zero-drift/drops-tease
 import { safeHref } from '../../../slot-types'
 import RichCopy from '../../rich-copy'
 
-export type DropView = {
+type DropView = {
   period: ReactNode
   title: ReactNode
   text: ReactNode

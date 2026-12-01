@@ -6,14 +6,14 @@
  * it, like Shopify's editor. Pure, so it is tested without a canvas.
  */
 
-export type ClickTarget = {
+type ClickTarget = {
   /** The clicked image's address (`src`, or the URL inside a Next image link). */
   image: string | null
   /** The clicked element's words. */
   text: string
 }
 
-export type FieldHit = { field: string; image: boolean }
+type FieldHit = { field: string; image: boolean }
 
 /** Words as compared: tags dropped, entities and spacing squashed, lower case. */
 export function plainText(value: string): string {

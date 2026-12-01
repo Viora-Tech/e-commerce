@@ -17,6 +17,7 @@ import SelectProductsDialog, {
 import { draftEditorContent } from '@/data/drafts'
 import { useCopy } from '@/hooks/use-copy'
 import { formatPaise } from '@/lib/money'
+import { routes } from '@/lib/routes'
 
 type DraftProductsCardProps = {
   lines: DraftLine[]
@@ -47,6 +48,7 @@ function addPicked(lines: DraftLine[], picked: PickedProducts): DraftLine[] {
       next.push({
         key: variantId,
         variantId,
+        productId: product.id,
         title: product.title,
         variantTitle: v.title,
         sku: v.sku,
@@ -125,6 +127,7 @@ export default function DraftProductsCard({ lines, onChange }: DraftProductsCard
                 key={l.key}
                 imageUrl={l.imageUrl ?? null}
                 title={lineTitle(l)}
+                href={l.productId && !l.custom ? routes.products.detail(l.productId) : undefined}
                 subtitle={
                   l.custom
                     ? [copy.products.customLabel, l.custom.taxable ? null : copy.products.noGst]

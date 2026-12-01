@@ -1,7 +1,7 @@
 'use client'
 
 import { siteConfig } from '@commerce/config/site'
-import { Pencil } from '@commerce/ui/icons'
+import { FileEdit } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Kbd } from '@commerce/ui/shadcn/kbd'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@commerce/ui/shadcn/tooltip'
@@ -13,7 +13,8 @@ import ArticleBulkActions from '@/components/blog/article-bulk-actions'
 import { articleColumns } from '@/components/blog/article-columns'
 import ArticleRowMenu from '@/components/blog/article-row-menu'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
-import ProoflyListPage from '@/components/layout/proofly-list-page'
+import PageBody from '@/components/layout/page-body'
+import MarketsTopBar from '@/components/markets/markets-top-bar'
 import { appliedFromGroups } from '@/components/table/filter-panel'
 import ResourceTable from '@/components/table/resource-table'
 import ViewSelect from '@/components/table/view-select'
@@ -39,7 +40,7 @@ type Counts = Awaited<ReturnType<typeof api.blog.counts>>
 type Blogs = Awaited<ReturnType<typeof api.blog.blogs>>
 
 /** First page rendered on the server so the table never paints empty. */
-export type BlogPostsInitial = {
+type BlogPostsInitial = {
   query: ListQuery<ArticleTab>
   perPage: number
   result: ListResult
@@ -170,34 +171,38 @@ function BlogPostsContent({ initial, storefrontOrigin }: BlogPostsPageProps) {
   const filtered = applied.length > 0 || q.query.length > 0
 
   return (
-    <ProoflyListPage
-      title={copy.heading}
-      summary={copy.summary(counts.all, counts.published, counts.scheduled, counts.draft)}
-      actions={
-        <>
-          <Button
-            variant="outline"
-            nativeButton={false}
-            render={<Link href={routes.content.blogs()} />}
-          >
-            {copy.manageBlogs}
-          </Button>
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button nativeButton={false} render={<Link href={routes.content.newBlogPost()} />}>
-                  <Pencil strokeWidth={1.6} />
-                  {copy.add}
-                </Button>
-              }
-            />
-            <TooltipContent>
-              {copy.add} <Kbd>N</Kbd>
-            </TooltipContent>
-          </Tooltip>
-        </>
-      }
-    >
+    <PageBody>
+      <MarketsTopBar
+        section={{ label: copy.heading, href: routes.content.blogPosts(), icon: FileEdit }}
+        actions={
+          <>
+            <Button
+              variant="outline"
+              size="sm"
+              nativeButton={false}
+              render={<Link href={routes.content.blogs()} />}
+            >
+              {copy.manageBlogs}
+            </Button>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    size="sm"
+                    nativeButton={false}
+                    render={<Link href={routes.content.newBlogPost()} />}
+                  >
+                    {copy.add}
+                  </Button>
+                }
+              />
+              <TooltipContent>
+                {copy.add} <Kbd>N</Kbd>
+              </TooltipContent>
+            </Tooltip>
+          </>
+        }
+      />
       <ResourceTable
         fill
         resourceName={copy.resource}
@@ -264,7 +269,6 @@ function BlogPostsContent({ initial, storefrontOrigin }: BlogPostsPageProps) {
                     nativeButton={false}
                     render={<Link href={routes.content.newBlogPost()} />}
                   >
-                    <Pencil strokeWidth={1.6} />
                     {copy.add}
                   </Button>
                 ),
@@ -283,7 +287,7 @@ function BlogPostsContent({ initial, storefrontOrigin }: BlogPostsPageProps) {
         busy={busy}
         onConfirm={handleConfirmDelete}
       />
-    </ProoflyListPage>
+    </PageBody>
   )
 }
 

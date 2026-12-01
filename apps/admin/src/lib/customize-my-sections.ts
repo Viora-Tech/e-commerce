@@ -30,7 +30,7 @@ const subscribe = (listener: () => void) => {
 }
 
 /** Loads (or reloads) the saved sections the theme being edited can use. */
-export async function refreshMySections(themeId: string): Promise<void> {
+async function refreshMySections(themeId: string): Promise<void> {
   const same = state.themeId === themeId
   set({
     status: same && state.items.length ? state.status : 'loading',

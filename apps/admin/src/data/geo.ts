@@ -11,7 +11,7 @@
  * way; only the coordinates never leave the browser.
  */
 
-export type GeoPoint = { lat: number; lng: number }
+type GeoPoint = { lat: number; lng: number }
 
 type StateCentroid = GeoPoint & { name: string }
 
@@ -267,7 +267,7 @@ export function resolveStateCode(value: string | null | undefined): string | nul
   return STATE_BY_NAME[v.toLowerCase()] ?? null
 }
 
-export type ResolvedLocation = GeoPoint & { source: 'city' | 'state' }
+type ResolvedLocation = GeoPoint & { source: 'city' | 'state' }
 
 /** A buyer's shipping city + state code -> a map point: the city's coordinates when we know
  * it, otherwise the state's centroid. Null only when the state code itself is unknown. */

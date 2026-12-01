@@ -4,14 +4,14 @@ export const PRICE_ROUNDINGS = ['nine', 'fifty', 'ten', 'off'] as const
 export type PriceRounding = (typeof PRICE_ROUNDINGS)[number]
 
 /** Rupees rounded up so they end in 9 (₹37 → ₹39, ₹40 → ₹49); paise in, paise out. */
-export function upToNine(paise: number): number {
+function upToNine(paise: number): number {
   if (paise <= 0) return 0
   const rupees = Math.ceil(paise / 100)
   return (rupees + ((9 - (rupees % 10) + 10) % 10)) * 100
 }
 
 /** Rupees rounded up so they end in 49 or 99 (₹43 → ₹49, ₹58 → ₹99, ₹100 → ₹149). */
-export function upToFortyNine(paise: number): number {
+function upToFortyNine(paise: number): number {
   if (paise <= 0) return 0
   const rupees = Math.ceil(paise / 100)
   return (rupees + ((49 - (rupees % 50) + 50) % 50)) * 100

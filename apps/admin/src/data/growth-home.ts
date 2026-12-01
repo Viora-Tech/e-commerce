@@ -7,10 +7,10 @@ export const AUTOPILOT_DOCS_URL = `${siteConfig.urls.docs}/merchant-guide/growth
 
 export const growthHomeContent = {
   title: 'Growth',
-  /** The page header's line (audit #52). */
-  summary: 'How marketing brings visits and sales, and what to try next.',
   hero: {
-    title: 'Campaign Autopilot',
+    /** Shopify's hero headline. */
+    title: 'Run your marketing on autopilot',
+    dismiss: 'Dismiss',
     body: 'Campaign Autopilot plans campaigns for your store on email, from cart reminders to festive sales, and keeps refining the plan while you stay in control.',
     on: 'Autopilot is on. Proposed campaigns wait for your approval.',
     waiting: (n: number) =>
@@ -21,12 +21,9 @@ export const growthHomeContent = {
     illustration: 'Sales by channel',
   },
   performance: {
-    title: 'Performance',
+    title: 'Marketing performance',
     viewDetails: 'View details',
     loadFailed: 'Could not load growth for these dates',
-    /** The charts live on Attribution only (audit #152). */
-    more: 'Sales over time, channels and traffic types are on Attribution.',
-    open: 'Open Attribution',
   },
   attributed: {
     label: 'Sales attributed to marketing',
@@ -46,7 +43,8 @@ export const growthHomeContent = {
     empty: 'No sessions yet in this period',
   },
   channels: {
-    label: 'Top channels',
+    label: 'Top performing marketing channels',
+    viewAll: 'View all',
     help: 'The channels that brought the most sales or sessions in this period.',
     metrics: { sales: 'Sales', sessions: 'Sessions' },
     empty: 'No channel activity yet in this period',
@@ -122,15 +120,96 @@ export const growthHomeContent = {
 
 export const growthAttributionContent = {
   title: 'Attribution',
-  summary: 'Where your sessions and sales come from, by source, channel and campaign.',
-  back: 'Growth',
-  compare: 'Compared with the previous period of the same length',
   loadFailed: 'Could not load attribution for these dates',
+  /** Shopify's attribution model pill and menu; we credit by one model only. */
   model: {
-    title: 'How sales are credited',
-    body: 'Last non-direct click: an order is credited to the last channel, link or campaign the shopper came from in the 30 days before buying. A later direct visit does not take the credit away. Orders with no tracked visit (imports, drafts, API) count as not tracked.',
-    window: '30-day window',
+    title: 'Attribution model',
     rule: 'Last non-direct click',
+    ruleBody: 'Direct is ignored, 100% credit given to the last channel clicked',
+    window: 'A 30-day attribution window applies.',
+    untracked: 'Orders with no tracked visit (imports, drafts, API) count as not tracked.',
+  },
+  /** Shopify's four tiles, from the traffic type picked in the pill. */
+  tiles: {
+    total_sales: {
+      label: 'Total sales',
+      help: 'Order totals of the orders placed in the range, from the traffic type picked above.',
+    },
+    orders: {
+      label: 'Orders',
+      help: 'Orders placed in the range, from the traffic type picked above.',
+    },
+    aov: { label: 'Average order value', help: 'Total sales divided by orders.' },
+    sessions: {
+      label: 'Sessions',
+      help: 'Visits to your store from the traffic type picked above.',
+    },
+  },
+  /** "‹" back to Growth from the slim bar. */
+  back: 'Growth',
+  /** Shopify's view switcher beside the title. */
+  views: { label: 'View', performance: 'Performance', path: 'Path to purchase' },
+  /** Shopify's traffic pill: every figure and list on the Performance view follows it. */
+  traffic: {
+    label: 'Traffic type',
+    all: {
+      label: 'All traffic',
+      body: 'Paid, organic, unknown, direct, and unattributed traffic.',
+    },
+    marketing: { label: 'Marketing traffic', body: 'Paid, organic, and unknown traffic.' },
+    paid: { label: 'Paid traffic', body: 'Ads: paid search, paid social and other paid.' },
+    organic: {
+      label: 'Organic traffic',
+      body: 'Search, social, email, WhatsApp, AI assistants and referrals.',
+    },
+  },
+  noData: 'No data for this date range',
+  viewAll: 'View all',
+  channels: {
+    title: 'Top performing marketing channels',
+    help: 'The 10 channels that brought the most sales in this range, coloured by traffic type.',
+    insight: (channel: string, sales: string, share: string) =>
+      `${channel} brought the most sales: ${sales}, ${share} of the sales from these channels.`,
+  },
+  campaigns: {
+    title: 'Top performing marketing campaigns',
+    help: 'The 10 campaigns that brought the most sales in this range: tagged links, email and WhatsApp sends, automations.',
+    insight: (campaign: string, sales: string) => `${campaign} brought the most sales: ${sales}.`,
+    columns: {
+      campaign: 'Campaign',
+      channel: 'Channel',
+      sessions: 'Sessions',
+      orders: 'Orders',
+      sales: 'Total sales',
+    },
+  },
+  /** Shopify's Path to purchase view; we keep one channel per order, not each visit. */
+  path: {
+    touchpoints: {
+      label: 'Median marketing touchpoints',
+      help: 'How many marketing visits a buyer makes before ordering.',
+    },
+    timeToPurchase: {
+      label: 'Median time to purchase',
+      help: 'Time from the first marketing visit to the order.',
+    },
+    between: {
+      label: 'Median time between marketing touchpoints',
+      help: 'Time between one marketing visit and the next.',
+    },
+    table: {
+      title: 'Total sales by marketing channel path',
+      help: 'Total sales, orders and average order value for each sequence of channels before an order.',
+    },
+    notTracked:
+      'Not tracked yet. Koomerce keeps the last channel before each order, not every visit on the way, so there are no channel paths to show.',
+  },
+  /** Our own reports, folded under Shopify's two cards so nothing is lost. */
+  more: {
+    title: 'More from Koomerce',
+    body: 'Sales by source, the visit-to-order funnel and what marketing earned.',
+    show: 'Show',
+    hide: 'Hide',
   },
   funnel: {
     title: 'From visit to order',
@@ -165,9 +244,17 @@ export const growthCampaignTabsContent = {
 } as const
 
 export const growthAutopilotContent = {
-  title: 'Autopilot',
-  summary: 'Plans email campaigns from your store’s numbers. Nothing is sent until you approve it.',
-  back: 'Growth',
+  title: 'Campaign Autopilot',
+  /** Shopify's big status line; the words between ** are drawn bold. */
+  headline: {
+    on: 'Autopilot is planning email campaigns from your store’s **carts**, **products**, **customers** and the **festival calendar**. Nothing is sent until you approve it.',
+    off: 'Turn on Autopilot and it plans email campaigns from your store’s **carts**, **products**, **customers** and the **festival calendar**, while you stay in control.',
+  },
+  sections: {
+    activity: 'Activity',
+    configuration: 'Configuration',
+    connect: 'Connect to a channel',
+  },
   status: {
     on: 'On',
     off: 'Off',
@@ -265,6 +352,37 @@ export const growthAutopilotContent = {
       meta: 'Coming with the Facebook & Instagram app',
       google: 'Coming with the Google app',
     },
+  },
+  back: 'Growth',
+  /** Shopify's banner over the page while Autopilot cannot run; ours while it is off. */
+  offBanner: {
+    title: 'Autopilot is off',
+    body: 'Turn it on and Autopilot plans email campaigns for you to approve. Nothing is sent until you approve it.',
+    action: 'Turn on',
+  },
+  activity: {
+    today: 'Today',
+    yesterday: 'Yesterday',
+    checked: 'Looked at your carts, products, customers and the festival calendar',
+    empty: 'Nothing yet. Choose Plan campaigns and Autopilot looks at your store.',
+    offEmpty: 'Turn Autopilot on to see what it plans here.',
+  },
+  /** Shopify's Configuration rows: a label on the left, its value as a pill on the right. */
+  config: {
+    status: 'Autopilot',
+    goals: 'Goals',
+    goalsValue: (n: number) => (n === 0 ? 'None' : n === 1 ? '1 goal' : `${n} goals`),
+    emails: 'Emails per week',
+    campaigns: 'Campaigns per week',
+    discount: 'Largest discount',
+    discountValue: (pct: number) => (pct === 0 ? 'No codes' : `${pct}%`),
+    permissions: 'Permissions',
+    permissionsValue: 'Approve each',
+    permissionsHelp: 'Every campaign waits for your approval. Autopilot never sends on its own.',
+  },
+  connect: {
+    info: 'Learn more',
+    add: 'Connect a channel',
   },
   learnMore: 'How Autopilot works',
   failed: 'That did not work. Please try again.',

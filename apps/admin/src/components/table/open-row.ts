@@ -10,7 +10,7 @@
 import type { MouseEvent } from 'react'
 
 /** Controls inside a row that keep their own click (a menu, a switch, the name link itself). */
-export const OWN_CLICK =
+const OWN_CLICK =
   'a, button, input, select, textarea, label, [role="menuitem"], [role="switch"], [role="checkbox"]'
 
 const MIDDLE = 1

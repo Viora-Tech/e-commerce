@@ -30,7 +30,7 @@ function reportBannerShown(): void {
   }
 }
 
-export type ConsentState = {
+type ConsentState = {
   /** `pending` until a page drawn without the region has learned it. */
   region: PageConsentRegion
   /** What counts now: a choice made here, else `effectiveConsent` for the region. */

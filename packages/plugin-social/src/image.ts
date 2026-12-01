@@ -9,7 +9,7 @@ import { type SocialMedia, socialPost } from './schema'
 /** A source picture bigger than this is not copied (the upload pipeline caps masters well below). */
 const MAX_SOURCE_BYTES = 25 * 1024 * 1024
 
-export class SocialImageError extends Error {
+class SocialImageError extends Error {
   constructor(message: string) {
     super(message)
     this.name = 'SocialImageError'

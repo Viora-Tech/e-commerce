@@ -35,7 +35,7 @@ const ungated = (groups: readonly OrderActionGroup[]): OrderActionGroup[] =>
   groups.map((g) => ({ ...g, actions: g.actions.map(({ whenState: _, ...a }) => a) }))
 
 /** The bulk Create shipment dialog's orders, and the courier to start on (none: compare all). */
-export type ShippingWith = { orderIds: string[]; providerId?: string | undefined }
+type ShippingWith = { orderIds: string[]; providerId?: string | undefined }
 
 /**
  * Installed apps' order actions as menu items, Shopify style: each app's name heads its

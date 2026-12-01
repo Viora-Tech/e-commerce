@@ -50,7 +50,7 @@ export const TIER_CALL_WEIGHT: Record<ModelTier, number> = { fast: 1, strong: 3 
 export const WRITING_QUALITIES = ['standard', 'best'] as const
 export type WritingQuality = (typeof WRITING_QUALITIES)[number]
 
-export type FeatureModel = {
+type FeatureModel = {
   /** Tier the feature uses at "standard" quality. */
   tier: ModelTier
   /** True for long-writing features: "Best" writing quality moves them to the strong tier. */

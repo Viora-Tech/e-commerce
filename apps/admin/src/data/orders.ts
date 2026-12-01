@@ -17,7 +17,7 @@ import type {
 } from '@/lib/order-list-filters'
 
 /** The order moves live in core (`ORDER_MARKS`); re-exported for the admin's order screens. */
-export { ORDER_MARKS, type OrderMark } from '@commerce/core/order-status'
+export type { OrderMark } from '@commerce/core/order-status'
 export type { OrderFulfillmentStatus, OrderPaymentStatus, OrderStatus }
 
 /** What "Mark as" records, on the detail page and in the list's bulk menu. */

@@ -10,7 +10,14 @@ import { storefrontOrigin } from '@/lib/storefront-origin'
 
 export const metadata: Metadata = { title: 'Inbox' }
 
-export default async function Page() {
+type PageProps = { searchParams: Promise<{ days?: string | string[] }> }
+
+/** The home's Metrics periods, in days (Today, 7, 30, 90, a year); 30 by default. */
+const PERIODS = [1, 7, 30, 90, 365]
+
+export default async function Page({ searchParams }: PageProps) {
+  const asked = Number((await searchParams).days)
+  const days = PERIODS.includes(asked) ? asked : 30
   const context = await serverContext()
   const view = await read(call(appRouter.inbox.settings.get, undefined, { context }))
   if (view === 'not-installed') return <NotInstalled />
@@ -18,7 +25,7 @@ export default async function Page() {
   const home = await read(
     Promise.all([
       call(appRouter.inbox.counts, undefined, { context }),
-      call(appRouter.inbox.metrics, undefined, { context }),
+      call(appRouter.inbox.metrics, { days }, { context }),
       call(appRouter.inbox.quickReplies.list, undefined, { context }),
       storefrontOrigin(),
     ]),
@@ -32,6 +39,7 @@ export default async function Page() {
         availableNow={isInboxAvailable(view.settings, view.timeZone)}
         unread={counts.unread}
         quickReplies={replies.length}
+        days={days}
         metrics={metrics}
         storefrontUrl={storefrontUrl}
       />

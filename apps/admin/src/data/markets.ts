@@ -84,7 +84,13 @@ export const marketsContent = {
     resource: { singular: 'market', plural: 'markets' },
     active: 'Active',
     draft: 'Draft',
+    sortBy: 'Sort by',
+    /** Includes column past three countries: Shopify's "27 regions". */
+    regions: (n: number) => `${n} regions`,
+    /** Market page chips: "+24 more". */
+    more: (n: number) => `+${n} more`,
     sortName: 'Market name',
+    sortCreated: 'Created',
     sortStatus: 'Status',
     az: 'A–Z',
     za: 'Z–A',
@@ -92,6 +98,13 @@ export const marketsContent = {
       heading: 'No markets found',
       body: 'Try changing the filters or search term',
     },
+    search: 'Search in all markets',
+    filter: 'Filter',
+    sort: 'Sort',
+    settings: 'Market settings',
+    /** A suggested market from shoppers' countries, as Shopify's list rows. */
+    suggest: (country: string) => `Create ${country} Market`,
+    dismiss: 'Dismiss',
   },
   /** One market's page and the New market page, as Shopify's (1 Dec 2026). */
   page: {
@@ -144,6 +157,26 @@ export const marketsContent = {
     save: 'Save',
     discard: 'Discard',
     saved: 'Market saved',
+    /** More actions › View activity: Shopify's store activity log for this market. */
+    viewActivity: 'View activity',
+    activity: {
+      title: 'Store activity log',
+      filter: 'Resource is',
+      resource: 'Market',
+      empty: 'No activity matches your filters',
+      emptyBody: 'Changes made to this market from now on show here.',
+      failed: 'Activity could not load.',
+      by: (name: string) => `by ${name}`,
+    },
+    /** The ⊕ menus of rows another page owns, as Shopify's popovers. */
+    menu: {
+      useCatalog: (name: string) => `Use ${name}`,
+      createCatalog: 'Create catalog',
+      createDiscount: 'Create a discount',
+      addShipping: 'Add shipping option',
+      returnRules: 'Edit return rules',
+      catalogSet: (name: string) => `Selling from ${name}`,
+    },
   },
   /** List / Graph switch over the markets (audit #117). */
   view: { label: 'View', list: 'List', graph: 'Graph' },
@@ -183,6 +216,17 @@ export const marketsContent = {
     off: 'Off',
     countries: (n: number) => `${n} ${n === 1 ? 'country' : 'countries'}`,
     empty: 'No other markets yet. Add one to see what it changes.',
+    /** Shopify's graph page: its name in the bar, and the small labels under each tile. */
+    title: 'Markets graph view',
+    tiles: {
+      discounts: 'Discounts',
+      entity: 'Business entity',
+      checkout: 'Checkout and accounts',
+      shipping: 'Shipping options',
+      shippingValue: 'Varies by market',
+      returns: 'Returns and cancellations',
+      taxes: 'Taxes and duties',
+    },
   },
   /** The New market page (audit #118): what the market inherits, each part changeable. */
   newPage: {
@@ -319,6 +363,15 @@ export const marketsContent = {
         southeastAsia: 'Southeast Asia',
         eastAsia: 'East Asia',
         oceania: 'Australia and NZ',
+        southAsia: 'South Asia',
+        middleEast: 'Rest of Middle East',
+        centralAsia: 'Central Asia',
+        nordics: 'Nordics',
+        eu: 'European Union',
+        centralAmericaCaribbean: 'Central America and Caribbean',
+        africa: 'Africa',
+        pacificIslands: 'Pacific Islands',
+        restOfWorld: 'Rest of world',
       },
       addRegion: (name: string) => `Add ${name}`,
     },

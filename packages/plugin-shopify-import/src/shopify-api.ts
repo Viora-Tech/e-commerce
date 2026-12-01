@@ -18,8 +18,6 @@ const rupees = (v: string | null | undefined): number | null =>
 
 export const PAGE_INFO = 'pageInfo { hasNextPage endCursor }'
 
-export const SHOP_QUERY = '{ shop { name myshopifyDomain } }'
-
 /** Scopes actually granted to the token, not just what the app declares. */
 const SCOPES_QUERY = '{ shop { name } currentAppInstallation { accessScopes { handle } } }'
 
@@ -48,7 +46,7 @@ const VARIANT_FIELDS = `id title sku barcode price compareAtPrice taxable invent
  * before an expensive page (see `shopify-client.ts`), so a bigger page that
  * spends more of the budget per round trip beats many tiny ones.
  */
-export const PRODUCTS_QUERY = `query Products($cursor: String, $query: String) {
+const PRODUCTS_QUERY = `query Products($cursor: String, $query: String) {
   products(first: 25, after: $cursor, sortKey: ID, query: $query) {
     ${PAGE_INFO}
     nodes {
@@ -63,7 +61,7 @@ export const PRODUCTS_QUERY = `query Products($cursor: String, $query: String) {
   }
 }`
 
-export const PRODUCT_VARIANTS_QUERY = `query Variants($id: ID!, $cursor: String) {
+const PRODUCT_VARIANTS_QUERY = `query Variants($id: ID!, $cursor: String) {
   product(id: $id) { variants(first: 100, after: $cursor) { ${PAGE_INFO} nodes { ${VARIANT_FIELDS} } } }
 }`
 
@@ -236,7 +234,7 @@ export function mapProduct(p: GProduct, variants: GVariant[], onlineStore = fals
  * cost bucket. See the header of `bulk.ts` for the shapes and limits, cited
  * from shopify.dev.
  */
-export const PRODUCTS_BULK_QUERY = `{
+const PRODUCTS_BULK_QUERY = `{
   products {
     edges {
       node {
@@ -376,7 +374,7 @@ type GSellingPlanGroup = {
 const PREORDER_PLAN = /pre[-s]?order/i
 
 /** A pre-order selling plan group: what becomes one pre-order campaign here (#142). */
-export type PreorderPlanGroup = {
+type PreorderPlanGroup = {
   /** Shopify gid of the selling plan group. */
   id: string
   name: string

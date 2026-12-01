@@ -1,7 +1,6 @@
 'use client'
 
 import type { ThemeMediaRef } from '@commerce/core/theme'
-import { ImageIcon } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import Image from 'next/image'
 import { useState } from 'react'
@@ -12,13 +11,24 @@ import { useCopy } from '@/hooks/use-copy'
 type SocialImageFieldProps = {
   value: ThemeMediaRef | null
   onChange: (value: ThemeMediaRef | null) => void
+  /** The share card's lines under the picture, as a shared link shows: address, title, store. */
+  host: string
+  title: string
+  storeName: string
 }
 
 /**
- * The Open Graph image, picked from the media library and shown at share-card shape. Empty,
- * the whole share-card box is the button that opens the picker; the actions sit on the right.
+ * Shopify's social sharing tile: the picture at share-card shape (empty, "Add image" and the
+ * recommended size), which opens the media library, and under it the link's address, title and
+ * store name as a shared link shows them. Change and Remove follow once there is a picture.
  */
-export default function SocialImageField({ value, onChange }: SocialImageFieldProps) {
+export default function SocialImageField({
+  value,
+  onChange,
+  host,
+  title,
+  storeName,
+}: SocialImageFieldProps) {
   // Hooks
   const copy = useCopy(preferencesContent.social)
   const [picking, setPicking] = useState(false)
@@ -31,39 +41,39 @@ export default function SocialImageField({ value, onChange }: SocialImageFieldPr
 
   // Render logic
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-2">
+      <div className="overflow-hidden rounded-lg border border-border">
+        <button
+          type="button"
+          onClick={() => setPicking(true)}
+          aria-label={value ? copy.change : copy.pick}
+          className="relative flex aspect-[1200/628] w-full flex-col items-center justify-center gap-1 bg-muted px-4 text-center transition-colors hover:bg-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          {value ? (
+            <Image src={value.url} alt="" fill sizes="20rem" className="object-cover" />
+          ) : (
+            <>
+              <span className="text-body font-medium text-ink-strong">{copy.pick}</span>
+              <span className="text-caption text-muted-foreground">{copy.placeholderHint}</span>
+            </>
+          )}
+        </button>
+        <div className="flex flex-col gap-0.5 border-t border-border p-2.5">
+          <span className="truncate text-micro text-muted-foreground uppercase">{host}</span>
+          <span className="truncate text-body font-semibold text-ink-strong">{title}</span>
+          <span className="truncate text-caption text-muted-foreground">{storeName}</span>
+        </div>
+      </div>
       {value ? (
-        <button
-          type="button"
-          onClick={() => setPicking(true)}
-          aria-label={copy.change}
-          className="relative block aspect-[1200/628] w-full overflow-hidden rounded-lg border border-border bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          <Image src={value.url} alt="" fill sizes="40rem" className="object-cover" />
-        </button>
-      ) : (
-        <button
-          type="button"
-          onClick={() => setPicking(true)}
-          className="flex aspect-[1200/628] w-full flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border bg-muted/40 px-4 text-center transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          <span className="flex size-10 items-center justify-center rounded-full bg-background text-muted-foreground">
-            <ImageIcon className="size-5" aria-hidden />
-          </span>
-          <span className="text-body-strong text-foreground">{copy.placeholder}</span>
-          <span className="text-caption text-muted-foreground">{copy.placeholderHint}</span>
-        </button>
-      )}
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        {value ? (
-          <Button type="button" variant="ghost" onClick={() => onChange(null)}>
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button type="button" variant="ghost" size="sm" onClick={() => onChange(null)}>
             {copy.remove}
           </Button>
-        ) : null}
-        <Button type="button" variant="outline" onClick={() => setPicking(true)}>
-          {value ? copy.change : copy.pick}
-        </Button>
-      </div>
+          <Button type="button" variant="outline" size="sm" onClick={() => setPicking(true)}>
+            {copy.change}
+          </Button>
+        </div>
+      ) : null}
       <MediaPickDialog
         open={picking}
         title={copy.dialog}

@@ -2,7 +2,13 @@
 
 import { GST_STATE_CODES, gstState } from '@commerce/core/gstin'
 import { FieldLabel } from '@commerce/ui/shadcn/field'
-import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@commerce/ui/shadcn/select'
 import { gstInvoiceEditContent } from '@/data/gst-invoice-edit'
 import { useCopy } from '@/hooks/use-copy'
 import type { EditForm } from './invoice-edit-form'
@@ -63,17 +69,21 @@ export default function InvoiceEditBuyer({ form, exported, onChange }: InvoiceEd
           {exported ? (
             <p className="text-body text-muted-foreground">{copy.exportPlace}</p>
           ) : (
-            <NativeSelect
-              id="edit-buyer-place"
+            <Select
               value={form.placeOfSupply}
-              onChange={(e) => onChange({ placeOfSupply: e.target.value })}
+              onValueChange={(v) => v !== null && onChange({ placeOfSupply: v })}
             >
-              {STATES.map((s) => (
-                <NativeSelectOption key={s.code} value={s.code}>
-                  {`${s.name} (${s.gstCode})`}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
+              <SelectTrigger id="edit-buyer-place">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {STATES.map((s) => (
+                  <SelectItem key={s.code} value={s.code}>
+                    {`${s.name} (${s.gstCode})`}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           )}
         </div>
       </div>

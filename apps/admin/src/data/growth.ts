@@ -1,24 +1,4 @@
 import type { OverviewChannel, SourceKey } from '@commerce/api'
-import { routes } from '@/lib/routes'
-
-/** Copy for the Growth section (was Marketing): campaigns, automations, links. */
-export const growthContent = {
-  index: {
-    heading: 'Growth',
-    body: 'Campaigns and automations that bring shoppers back: email, WhatsApp and discount-led promotions.',
-    action: { label: 'View discounts', href: routes.discounts.list() },
-  },
-  campaigns: {
-    heading: 'No campaigns',
-    body: 'A campaign is a one-off send to a segment of your customers: a launch, a sale or a restock.',
-    action: { label: 'View discounts', href: routes.discounts.list() },
-  },
-  automations: {
-    heading: 'No automations',
-    body: 'Automations run on their own: abandoned-checkout reminders, post-purchase follow-ups, win-back messages.',
-    action: { label: 'Notification settings', href: routes.settings.notifications() },
-  },
-} as const
 
 export const CHANNEL_LABELS: Record<OverviewChannel, string> = {
   direct: 'Direct',
@@ -108,6 +88,10 @@ export const growthOverviewContent = {
       label: 'Revenue',
       help: 'Order totals of every order placed in the range, from any source. Same as Revenue in Analytics.',
     },
+    orders: {
+      label: 'Orders',
+      help: 'Every order placed in the range, from any source.',
+    },
     aov: {
       label: 'Average order value',
       help: 'Total sales divided by orders.',
@@ -155,7 +139,8 @@ export const growthOverviewContent = {
     },
   },
   campaigns: {
-    title: 'Top campaigns',
+    title: 'Top performing marketing campaigns',
+    viewAll: 'View all',
     empty:
       'Nothing to show yet. Tag links with utm_campaign, or send an email or WhatsApp campaign, and results land here.',
     columns: {
@@ -184,7 +169,6 @@ export const LINK_PLACEMENTS = [
   { id: 'influencer', label: 'Influencer', source: 'influencer', medium: 'influencer' },
   { id: 'other', label: 'Somewhere else', source: 'other', medium: 'referral' },
 ] as const
-export type LinkPlacementId = (typeof LINK_PLACEMENTS)[number]['id']
 
 export const growthLinksContent = {
   title: 'Links',

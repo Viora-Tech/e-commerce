@@ -29,7 +29,13 @@ function listItems(lines: string[], key: string): { at: number; value: string }[
     if (!line.trim()) continue
     const t = line.trim()
     if (!t.startsWith('- ') || indentOf(line) < keyIndent) break
-    out.push({ at: i, value: t.slice(2).trim().replace(/^['"]|['"]$/g, '') })
+    out.push({
+      at: i,
+      value: t
+        .slice(2)
+        .trim()
+        .replace(/^['"]|['"]$/g, ''),
+    })
   }
   return out
 }
@@ -98,7 +104,7 @@ export function oneHopApexConfig(
 }
 
 /** What `ensureOneHopApex` needs from the Dokploy client. */
-export type TraefikConfigClient = {
+type TraefikConfigClient = {
   readTraefikConfig?: (() => Promise<string | null>) | undefined
   updateTraefikConfig?: ((config: string) => Promise<void>) | undefined
 }

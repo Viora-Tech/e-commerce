@@ -4,7 +4,13 @@ import { PIXEL_EVENTS, PURCHASE_TRIGGERS, triggerMayBeTooLate } from '@commerce/
 import { Button } from '@commerce/ui/shadcn/button'
 import { Checkbox } from '@commerce/ui/shadcn/checkbox'
 import { Label } from '@commerce/ui/shadcn/label'
-import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@commerce/ui/shadcn/select'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import PixelDialog from '@/components/apps/pixels/pixel-dialog'
@@ -184,19 +190,22 @@ export default function PixelCard({ pixel, onChanged }: PixelCardProps) {
       </fieldset>
       <div className="flex flex-col gap-2">
         <Label htmlFor={`${pixel.id}-trigger`}>{c.purchase}</Label>
-        <NativeSelect
-          id={`${pixel.id}-trigger`}
-          className="w-full sm:w-80"
+        <Select
           value={pixel.purchaseTrigger}
           disabled={busy}
-          onChange={(e) => handleTrigger(e.target.value)}
+          onValueChange={(v) => v !== null && handleTrigger(v)}
         >
-          {PURCHASE_TRIGGERS.map((t) => (
-            <NativeSelectOption key={t} value={t}>
-              {copy.triggers[t]}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
+          <SelectTrigger id={`${pixel.id}-trigger`} className="w-full sm:w-80">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {PURCHASE_TRIGGERS.map((t) => (
+              <SelectItem key={t} value={t}>
+                {copy.triggers[t]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         {triggerMayBeTooLate(pixel.purchaseTrigger) ? (
           <p className="text-caption text-warning-foreground dark:text-warning">{c.lateWarning}</p>
         ) : null}

@@ -1,5 +1,11 @@
 /** Copy for the Online Store sales channel. */
 export const onlineStoreContent = {
+  /** Shopify's yellow banner on Online Store pages while the store asks for a password. */
+  access: {
+    heading: 'Store access is restricted',
+    body: 'Only visitors with the password can access your online store.',
+    action: 'Manage access',
+  },
   pages: {
     title: 'Pages',
     add: 'Add page',
@@ -7,55 +13,62 @@ export const onlineStoreContent = {
     columns: { title: 'Title', url: 'URL', status: 'Status', updated: 'Updated' },
     status: { published: 'Published', draft: 'Draft' },
     empty: { heading: 'No pages yet', body: 'Add a page to start building with the editor.' },
-    create: {
-      title: 'Add page',
-      titleLabel: 'Title',
-      handleLabel: 'URL handle',
-      handlePrefix: '/pages/',
-      handleHelp: "Leave blank to derive from the title. Use 'home' for the home page.",
-      cancel: 'Cancel',
-      confirm: 'Create',
-      failed: 'Could not create the page',
-    },
   },
+  /** A page, and Add page, as Shopify's page form. */
   form: {
-    /** The main card: the page's title and text. */
-    heading: 'Page',
     back: 'Pages',
     /** Opened from an SEO issue's Edit (audit #176). */
     backSeo: 'SEO',
+    /** The new page's title above the form, as Shopify's. */
+    addTitle: 'Add page',
     title: 'Title',
+    titlePlaceholder: 'e.g., About us, Sizing chart, FAQ',
     content: 'Content',
     unsaved: 'Unsaved changes',
     save: 'Save',
     saving: 'Saving',
     discard: 'Discard',
     saved: 'Page saved',
+    created: 'Page created',
     failed: 'Could not save the page',
-    viewLive: 'View on store',
+    /** Shopify's bar: Duplicate, View, More actions ▾ (Delete page), previous and next page. */
+    duplicate: 'Duplicate',
+    duplicated: 'Page duplicated',
+    copyTitle: (title: string) => `${title} (copy)`,
+    view: 'View',
+    moreActions: 'More actions',
+    deletePage: 'Delete page',
+    deleteTitle: (title: string) => `Delete ${title}?`,
+    deleteBody: 'The page leaves your store and links to it stop working. This cannot be undone.',
+    deleteConfirm: 'Delete page',
+    cancel: 'Cancel',
+    deleted: 'Page deleted',
+    previous: 'Previous page',
+    next: 'Next page',
     seo: {
       heading: 'Search engine listing',
+      edit: 'Edit search engine listing',
+      empty:
+        'Add a title and description to see how this page might appear in a search engine listing',
       handle: 'URL handle',
       seoTitle: 'Page title',
       seoDescription: 'Meta description',
-      help: 'Leave blank to use the page title and content.',
+      count: (n: number, max: number) => `${n} of ${max} characters used`,
     },
     visibility: {
       heading: 'Visibility',
       visible: 'Visible',
       hidden: 'Hidden',
-      visibleHelp: 'Shoppers can open this page.',
-      hiddenHelp: 'Only Customize can preview this page.',
+      asOf: (when: string) => `As of ${when}`,
     },
     template: {
-      heading: 'Theme template',
+      heading: 'Template',
       default: 'Default page',
-      help: 'The live theme lays the page out with this template.',
-      editContent: 'Edit content',
-      editHelp: 'Opens the template in Customize to arrange its sections.',
+      editContent: 'Edit content in Customize',
       /** In place of an empty Content box on a template page (audit #145). */
       inTemplate: (name: string) =>
         `This page's content comes from its theme template "${name}". Edit it in Customize.`,
+      inTemplateAction: 'Edit content',
       writeHere: 'Write text here instead',
     },
   },

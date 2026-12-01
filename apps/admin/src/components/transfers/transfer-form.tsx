@@ -21,7 +21,7 @@ import RouteCard from './route-card'
 import TransferLinesCard, { type TransferLine } from './transfer-lines-card'
 import TransferSummaryCard from './transfer-summary-card'
 
-export type LoadedTransfer = NonNullable<Awaited<ReturnType<typeof api.transfers.get>>>
+type LoadedTransfer = NonNullable<Awaited<ReturnType<typeof api.transfers.get>>>
 
 type TransferFormProps = {
   transfer: LoadedTransfer | null

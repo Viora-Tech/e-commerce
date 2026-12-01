@@ -15,9 +15,9 @@ import {
 } from '@commerce/db'
 import { and, eq } from 'drizzle-orm'
 
-export type InvitationState = 'pending' | 'accepted' | 'cancelled' | 'expired'
+type InvitationState = 'pending' | 'accepted' | 'cancelled' | 'expired'
 
-export type InvitationPreview =
+type InvitationPreview =
   | { state: 'missing' }
   | {
       state: InvitationState

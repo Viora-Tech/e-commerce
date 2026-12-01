@@ -42,7 +42,7 @@ import { periodInput, resolvePeriod } from './periods'
 
 export type Fact = { label: string; value: string }
 /** `table`: the rows behind the facts, for the admin only (taken off before the model reads it). */
-export type ToolOutput = { facts: Fact[]; table?: AnswerTable }
+type ToolOutput = { facts: Fact[]; table?: AnswerTable }
 
 /** The custom query runs in India time; a store elsewhere gets a snapshot instead. */
 const QUERY_TIME_ZONE = 'Asia/Kolkata'

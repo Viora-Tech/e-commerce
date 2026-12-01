@@ -9,7 +9,7 @@ import { methodLabel, type OrderDetail } from './order-detail-types'
 
 export type EntryKind = 'order' | 'payment' | 'refund' | 'notification' | 'shipment' | 'note'
 
-export type Entry = {
+type Entry = {
   id: string
   at: Date
   kind: EntryKind
@@ -18,7 +18,7 @@ export type Entry = {
   tone?: 'destructive' | undefined
 }
 
-export type EntryDay = {
+type EntryDay = {
   key: string
   label: string
   entries: Entry[]

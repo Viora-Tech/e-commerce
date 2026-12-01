@@ -24,7 +24,7 @@ export const SocialCaptionPreviewSchema = z.object({
   networks: z.array(z.enum(SOCIAL_NETWORKS)).min(1).max(SOCIAL_NETWORKS.length),
   style: CaptionStyleSchema.partial().default({}),
 })
-export type SocialCaptionPreviewInput = z.input<typeof SocialCaptionPreviewSchema>
+type SocialCaptionPreviewInput = z.input<typeof SocialCaptionPreviewSchema>
 
 export async function previewSocialCaption(
   context: { db: Db; scope: StoreScope },

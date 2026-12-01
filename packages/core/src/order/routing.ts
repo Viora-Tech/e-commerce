@@ -23,7 +23,7 @@
  */
 
 /** Only this many locations, in preference order, are tried in combinations (keeps it fast). */
-export const MAX_ROUTING_LOCATIONS = 8
+const MAX_ROUTING_LOCATIONS = 8
 
 export type RoutingLine = {
   /** The caller's key for the line (its index or id), echoed back on the parcels. */
@@ -57,7 +57,7 @@ export type RoutedParcel = {
   lines: { key: string; quantity: number }[]
 }
 
-export type RoutingResult =
+type RoutingResult =
   | { kind: 'routed'; parcels: RoutedParcel[] }
   | { kind: 'out_of_stock'; variantId: string }
   | { kind: 'no_location' }

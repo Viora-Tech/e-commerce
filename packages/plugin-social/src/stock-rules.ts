@@ -1,7 +1,7 @@
 /** SOURCE OF TRUTH: Social posting's sold-out and postable rules — WHAT: pure checks on a product's status, pictures and stock / WHY: shared by post creation, the last-moment publish check and their tests */
 import type { SocialMessageCode } from './copy'
 
-export type StockVariant = {
+type StockVariant = {
   trackInventory: boolean
   /** On hand minus reserved, over every location. */
   available: number

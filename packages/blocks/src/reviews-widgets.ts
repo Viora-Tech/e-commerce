@@ -72,7 +72,7 @@ export function clipText(text: string, max: number): string {
 }
 
 /** What a Reviews section draws: its reviews, or why it has none (the editor shows a hint). */
-export type ReviewsWidgetState =
+type ReviewsWidgetState =
   | { kind: 'ready'; data: StoreReviews }
   | { kind: 'notInstalled' }
   | { kind: 'empty' }

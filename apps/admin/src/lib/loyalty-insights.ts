@@ -49,13 +49,13 @@ export function peekPointsCsv(text: string): CsvPeek {
 }
 
 /** The members table's sortable columns, as the API's `sort`. */
-export const MEMBER_SORTS = {
+const MEMBER_SORTS = {
   name: 'name',
   lifetime: 'lifetime_points',
   spent: 'total_spent',
   joined: 'joined',
 } as const
-export type MemberSortColumn = keyof typeof MEMBER_SORTS
+type MemberSortColumn = keyof typeof MEMBER_SORTS
 
 /** `lifetime.desc` (the URL's `sort`) as a table sort; null for anything else (the default). */
 export function parseMemberSort(raw: string): { id: MemberSortColumn; desc: boolean } | null {

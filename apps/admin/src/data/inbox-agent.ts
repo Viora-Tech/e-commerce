@@ -1,0 +1,86 @@
+/** Copy for Inbox › Agent and Agent › Practice scenarios, copied from Shopify Inbox (1 Dec 2026). */
+export const inboxAgentContent = {
+  title: 'Agent',
+  viewConversations: 'View conversations',
+  more: 'More actions',
+  menu: {
+    settings: 'Inbox settings',
+    knowledge: 'Knowledge base',
+  },
+  training: {
+    title: 'Improve your agent with training',
+    body: 'Rate messages to shape your agent’s voice in sales, support, and store policy conversations.',
+    real: 'Real conversations',
+    practice: 'Practice scenarios',
+    badge: 'Trainer',
+  },
+  persona: {
+    title: 'Persona',
+    picker: 'Persona',
+    name: 'Default',
+    active: 'Active',
+    line: 'Written by you for your store',
+    label: 'Persona text',
+    placeholder:
+      'Role and identity\nYou are the store’s chat helper: calm, practical and quick.\n\nVoice and tone\nWarm and short. Call shoppers "aap". Lead with the answer, then one useful detail.\n\nDo\nName limits and tradeoffs clearly.\n\nAvoid\nWriting like an ad or pushing a product in every reply.',
+    count: (n: number, max: number) => `${n} / ${max}`,
+  },
+  capabilities: {
+    title: 'Capabilities',
+    products: {
+      title: 'Product information',
+      body: 'Recommend products and share details for your active products',
+      chip: 'Your products',
+    },
+    policies: {
+      title: 'Store policies & FAQs',
+      body: 'Answer common questions about shipping, payments, and policies',
+      chip: 'Knowledge Base',
+    },
+    learn: {
+      title: 'Learn from your team',
+      body: 'Answer the way your team answered similar questions before',
+    },
+    orders: {
+      title: 'Order lookup',
+      body: 'Answer questions about a signed-in customer’s own orders',
+    },
+    handoff: {
+      title: 'Human hand-off',
+      body: 'Agent will pass conversations to staff when customers ask to, or for refunds and order problems',
+    },
+  },
+  practice: {
+    title: 'Practice scenarios',
+    body: 'Pick the response you prefer to help improve your agent’s voice in sales, store policy, and support conversations',
+    category: 'Conversation type',
+    categories: {
+      support: 'Support',
+      store_policies: 'Store policies',
+      sales: 'Sales',
+    },
+    question: 'Simulated customer question',
+    responseA: 'Response A',
+    responseB: 'Response B',
+    pick: (label: string) => `Pick ${label}`,
+    back: 'Back',
+    next: 'Next',
+    write: 'Write response instead',
+    writeLabel: 'Your answer',
+    writePlaceholder: 'Write the answer you’d send to a customer.',
+    submit: 'Submit your answer',
+    loading: 'Writing two responses…',
+    saved: 'Saved. Your agent will answer more like this.',
+    failed: 'Could not save your pick. Please try again.',
+    loadFailed: 'Could not write the responses.',
+    retry: 'Try again',
+    progress: {
+      title: 'Training',
+      none: '—',
+      shaping: 'You’ve started shaping your agent’s voice',
+      badge: 'Apprentice',
+      level: (n: number) => `Level ${n}`,
+      bar: (into: number, per: number) => `${into} of ${per} picks to the next level`,
+    },
+  },
+} as const

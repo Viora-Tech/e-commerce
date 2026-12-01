@@ -1,29 +1,37 @@
 'use client'
 
 import type { CatalogSummary, DomainView, MarketView } from '@commerce/core'
-import { BadgePercent, Coins, Layers, LinkIcon, ShoppingCart, Store } from '@commerce/ui/icons'
-import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
+import {
+  BadgePercent,
+  Coins,
+  Earth,
+  Layers,
+  LinkIcon,
+  ShoppingCart,
+  Store,
+  Truck,
+} from '@commerce/ui/icons'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import type { StoreDefaults } from '@/app/(admin)/markets/load'
 import PageBody from '@/components/layout/page-body'
-import PageColumns from '@/components/layout/page-columns'
-import PageHeader from '@/components/layout/page-header'
-import StatusChip from '@/components/layout/status-chip'
+import SaveBar from '@/components/layout/save-bar'
 import { marketsContent } from '@/data/markets'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
 import { routes } from '@/lib/routes'
-import { formOf, formProblems, type MarketForm, marketInput } from './market-form'
+import MarketBadge from './market-badge'
+import { formOf, formProblems, type MarketForm, marketInput, withCountries } from './market-form'
 import MarketHierarchyCard from './market-hierarchy-card'
 import MarketNameCard from './market-name-card'
 import { adjustmentText } from './market-overrides'
 import type { MarketSetting } from './market-setting-row'
 import { currencyText, languagesText } from './market-settings'
 import MarketSettingsSections from './market-settings-sections'
+import MarketsDetailColumns from './markets-detail-columns'
+import MarketsTopBar from './markets-top-bar'
 import NewMarketPartDialog, { type NewMarketPart } from './new-market-part-dialog'
 
 type NewMarketPageProps = {
@@ -33,6 +41,8 @@ type NewMarketPageProps = {
   catalogs: CatalogSummary[]
   /** The store defaults the Markets loader reads; this page shows the plain Shopify wording. */
   defaults?: StoreDefaults
+  /** A suggested market from the list: its country and name filled in (`?country=US&name=…`). */
+  start?: { country: string; name: string } | undefined
 }
 
 /** The row each dialog part belongs to, for the dialog's title. */
@@ -57,17 +67,25 @@ function startingForm(primary: MarketView | undefined): MarketForm {
 }
 
 /**
- * Markets › New market, as Shopify's: "New market" with its status badge; a Name card (name,
- * Active / Draft, Includes with "Add condition" opening Market conditions); Customized and
- * Inherited rows (Currency, Catalogs, Discounts, Domain / language, Online Store, Checkout and
- * accounts), each plus opening its part in a dialog; and "Save to show market hierarchy" in the
- * side column. Nothing is saved until Create market.
+ * Markets › New market, as Shopify's: the slim "‹ Markets" bar and the "Unsaved changes" bar
+ * (Discard, Save); "New market" with its solid status badge; a Name card (name, Active / Draft,
+ * Includes with "Add condition" opening Market conditions); Customized and Inherited rows in
+ * Shopify's order (Currency, Catalogs, Discounts, Domain / language, Shipping, Online Store,
+ * Checkout and accounts), a plus opening its part in a dialog; and "Save to show market
+ * hierarchy" in the side column. The save bar shows once anything is filled in; nothing is saved
+ * until Save.
  */
-export default function NewMarketPage({ markets, domains, catalogs }: NewMarketPageProps) {
+export default function NewMarketPage({ markets, domains, catalogs, start }: NewMarketPageProps) {
   // Hooks
   const copy = useCopy(marketsContent)
   const router = useRouter()
-  const [form, setForm] = useState<MarketForm>(() => startingForm(markets.find((m) => m.isPrimary)))
+  const [form, setForm] = useState<MarketForm>(() => {
+    const blank = startingForm(markets.find((m) => m.isPrimary))
+    const taken = markets.some((m) => start && m.countries.includes(start.country))
+    return start && !taken
+      ? withCountries({ ...blank, name: start.name }, [start.country], markets)
+      : blank
+  })
   const [enabled, setEnabled] = useState(true)
   const [catalogId, setCatalogId] = useState<string | null>(null)
   const [part, setPart] = useState<NewMarketPart | null>(null)
@@ -131,6 +149,15 @@ export default function NewMarketPage({ markets, domains, catalogs }: NewMarketP
     adjustment !== 0 ||
     form.rounding !== 'none' ||
     form.rate.trim() !== ''
+  // Shopify shows its save bar once anything is filled in or changed.
+  const dirty =
+    form.name.trim() !== '' ||
+    form.countries.length > 0 ||
+    catalogId !== null ||
+    !enabled ||
+    pricesChanged ||
+    form.access !== 'subfolder' ||
+    languagesText(form, copy) !== baseLanguages
   const settings: MarketSetting[] = [
     {
       key: 'currency',
@@ -172,6 +199,13 @@ export default function NewMarketPage({ markets, domains, catalogs }: NewMarketP
       noteTone: 'error',
     },
     {
+      key: 'shipping',
+      icon: Truck,
+      label: p.shipping,
+      value: p.shippingUnknown,
+      customized: false,
+    },
+    {
       key: 'onlineStore',
       icon: Store,
       label: p.rows.onlineStore,
@@ -188,34 +222,29 @@ export default function NewMarketPage({ markets, domains, catalogs }: NewMarketP
   ]
 
   return (
-    <PageBody width="detail">
-      <PageHeader
-        title={n.title}
-        back={{ label: n.back, href: routes.markets.list() }}
-        size="sm"
-        badges={
-          <StatusChip tone={enabled ? 'success' : 'neutral'}>
-            {enabled ? copy.list.active : copy.list.draft}
-          </StatusChip>
-        }
-        actions={
-          <>
-            <Button
-              variant="outline"
-              render={<Link href={routes.markets.list()} />}
-              nativeButton={false}
-            >
-              {n.cancel}
-            </Button>
-            <Button onClick={handleCreate} loading={busy}>
-              {n.create}
-            </Button>
-          </>
-        }
+    <PageBody>
+      <SaveBar
+        open={dirty}
+        message={p.unsaved}
+        saveLabel={p.save}
+        discardLabel={p.discard}
+        saving={busy}
+        onSave={handleCreate}
+        onDiscard={() => router.push(routes.markets.list())}
       />
-      <PageColumns
+      <MarketsTopBar
+        section={{ label: copy.title, href: routes.markets.list(), icon: Earth }}
+        back={routes.markets.list()}
+      />
+      <MarketsDetailColumns
+        title={n.title}
+        badges={
+          <MarketBadge tone={enabled ? 'success' : 'neutral'}>
+            {enabled ? copy.list.active : copy.list.draft}
+          </MarketBadge>
+        }
         main={
-          <div className="flex flex-col gap-6">
+          <>
             <MarketNameCard
               name={form.name}
               onNameChange={(name) => setForm((f) => ({ ...f, name }))}
@@ -229,7 +258,7 @@ export default function NewMarketPage({ markets, domains, catalogs }: NewMarketP
               countriesError={shown.countries}
             />
             <MarketSettingsSections settings={settings} />
-          </div>
+          </>
         }
         side={<MarketHierarchyCard name={form.name} saved={false} />}
       />

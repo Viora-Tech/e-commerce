@@ -11,7 +11,7 @@ export type HomeSignals = {
 }
 
 /** Just the part of an app listing row we read (`apps.list`). */
-export type HomeAppRow = {
+type HomeAppRow = {
   id: string
   name: string
   installed: boolean

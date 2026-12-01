@@ -26,6 +26,11 @@ type InstallFlowProps = {
   onClose: () => void
   /** Called once the app is installed, before the Done step shows. */
   onInstalled: () => void
+  /**
+   * The member already read the permissions on the install page (`/apps/install`): skip that
+   * step, so connecting the account installs straight away.
+   */
+  confirmed?: boolean
 }
 
 type Step = 'loading' | 'buy' | 'connect' | 'permissions' | 'done'
@@ -35,7 +40,13 @@ type Step = 'loading' | 'buy' | 'connect' | 'permissions' | 'done'
  * connects first, then the permissions, then Done; any other app goes straight to permissions.
  * Installing and saving the account happen in one request, so nothing is left half connected.
  */
-export default function InstallFlow({ appId, apps, onClose, onInstalled }: InstallFlowProps) {
+export default function InstallFlow({
+  appId,
+  apps,
+  onClose,
+  onInstalled,
+  confirmed = false,
+}: InstallFlowProps) {
   // Hooks
   const copy = useCopy(appInstallContent)
   const router = useRouter()
@@ -72,14 +83,17 @@ export default function InstallFlow({ appId, apps, onClose, onInstalled }: Insta
       return
     }
     if (app.connectsIn !== 'flow') {
-      setStep('permissions')
+      if (confirmed) void handleInstall()
+      else setStep('permissions')
       return
     }
     api.apps
       .connectForm({ id: app.id })
       .then((f) => {
         setForm(f)
-        setStep(f ? 'connect' : 'permissions')
+        if (f) setStep('connect')
+        else if (confirmed) void handleInstall()
+        else setStep('permissions')
       })
       .catch(() => {
         toast.error(copy.connect.loadFailed)
@@ -114,17 +128,20 @@ export default function InstallFlow({ appId, apps, onClose, onInstalled }: Insta
   }
 
   const handleContinue = async () => {
-    if (test.status === 'ok' || (await runTest())) setStep('permissions')
+    if (!(test.status === 'ok' || (await runTest()))) return
+    if (confirmed) await handleInstall(true)
+    else setStep('permissions')
   }
 
-  const handleInstall = async () => {
+  /** `tested`: the connection test just passed (its state may not have re-rendered yet). */
+  const handleInstall = async (tested = false) => {
     const app = currentApp()
     if (!app) return
     setBusy(true)
     try {
       await api.apps.install({
         id: app.id,
-        ...(form && test.status === 'ok'
+        ...(form && (tested || test.status === 'ok')
           ? { connect: { providerId: form.providerId, fields: values } }
           : {}),
       })
@@ -142,12 +159,18 @@ export default function InstallFlow({ appId, apps, onClose, onInstalled }: Insta
 
   // Render logic
   const app = currentApp()
-  const steps = form
-    ? [copy.steps.connect, copy.steps.permissions, copy.steps.done]
-    : [copy.steps.permissions, copy.steps.done]
-  const index = { loading: 0, buy: 0, connect: 0, permissions: form ? 1 : 0, done: form ? 2 : 1 }[
-    step
+  const steps = [
+    ...(form ? [copy.steps.connect] : []),
+    ...(confirmed ? [] : [copy.steps.permissions]),
+    copy.steps.done,
   ]
+  const index = {
+    loading: 0,
+    buy: 0,
+    connect: 0,
+    permissions: form ? 1 : 0,
+    done: steps.length - 1,
+  }[step]
 
   return (
     <Dialog open={app !== null} onOpenChange={(open) => !open && !busy && onClose()}>

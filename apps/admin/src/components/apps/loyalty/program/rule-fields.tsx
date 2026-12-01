@@ -9,7 +9,13 @@ import {
   InputGroupInput,
   InputGroupText,
 } from '@commerce/ui/shadcn/input-group'
-import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@commerce/ui/shadcn/select'
 import DataCard from '@/components/layout/data-card'
 import { loyaltyRulesContent } from '@/data/loyalty-rules'
 import { useCopy } from '@/hooks/use-copy'
@@ -106,17 +112,23 @@ export default function RuleFields({ form, name, onChange }: RuleFieldsProps) {
               {form.type === 'social' ? (
                 <Field>
                   <FieldLabel htmlFor="rule-action">{e.action}</FieldLabel>
-                  <NativeSelect
-                    id="rule-action"
+                  <Select
                     value={form.action}
-                    onChange={(ev) => onChange({ action: ev.target.value as RuleForm['action'] })}
+                    onValueChange={(v) =>
+                      v !== null && onChange({ action: v as RuleForm['action'] })
+                    }
                   >
-                    {ACTIONS.map((a) => (
-                      <NativeSelectOption key={a} value={a}>
-                        {e.actions[a]}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
+                    <SelectTrigger id="rule-action">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {ACTIONS.map((a) => (
+                        <SelectItem key={a} value={a}>
+                          {e.actions[a]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </Field>
               ) : null}
             </div>

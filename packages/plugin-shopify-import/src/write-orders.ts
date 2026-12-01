@@ -52,7 +52,7 @@ export const orderSourceId = (o: Pick<NOrder, 'sourceId' | 'name'>) =>
  * fulfilment pair (`importedOrderStatuses` in core, shared with the
  * recompute so both read the source the same way).
  */
-export function statusFor(
+function statusFor(
   o: Pick<NOrder, 'cancelledAt' | 'financialStatus' | 'fulfillmentStatus' | 'deliveryStatuses'>,
 ): ReturnType<typeof importedOrderStatuses> {
   return importedOrderStatuses(o)
@@ -397,7 +397,7 @@ function reportOrder(ctx: ImportContext, o: NOrder, r: Outcome) {
   }
 }
 
-export async function writeOrder(
+async function writeOrder(
   ctx: ImportContext,
   o: NOrder,
   cache: Map<string, string> = new Map(),

@@ -1,50 +1,52 @@
 'use client'
 
-import {
-  Braces,
-  Copy,
-  Download,
-  Eye,
-  History,
-  type IconComponent,
-  Palette,
-  Pencil,
-  Trash2,
-} from '@commerce/ui/icons'
+import { Eye, History, type IconComponent, Pencil, Trash2 } from '@commerce/ui/icons'
 import ActionMenu from '@/components/layout/action-menu'
 import { themesContent } from '@/data/themes'
 import { useCopy } from '@/hooks/use-copy'
 
 export type ThemeAction = 'rename' | 'duplicate' | 'versions' | 'download' | 'delete'
 
-const ACTION_ICONS: Record<Exclude<ThemeAction, 'delete'>, IconComponent> = {
+/* Shopify draws an icon on Preview, Rename, the version line and Delete only. */
+const ACTION_ICONS: Partial<Record<ThemeAction, IconComponent>> = {
   rename: Pencil,
-  duplicate: Copy,
   versions: History,
-  download: Download,
 }
+
+/* Shopify's groups: Preview, Rename | Duplicate, Edit code, Download | Version, Delete. */
+const GROUP_START: Partial<Record<ThemeAction, true>> = { duplicate: true, versions: true }
 
 type ThemeActionsMenuProps = {
   actions: readonly ThemeAction[]
-  /** Customize as the menu's first item (Figma "menu open"), for cards whose button is off-screen. */
-  customizeHref?: string
-  /** Edit code, after Customize (Figma 699:93894: Themes › ⋯ › Edit code). */
+  /** Edit code, after Duplicate (Shopify's place). */
   codeHref?: string
-  /** The storefront showing this theme (a theme that is not live), opened in a new tab. */
+  /** An imported theme's import report, after Download (where Shopify has its theme tools). */
+  reportHref?: string | undefined
+  /** The ⋯ drawn by the caller (the live card's white one on the picture). */
+  triggerClassName?: string
+  /** The storefront showing this theme, opened in a new tab; first, as Shopify's Preview. */
   previewHref?: string
-  /** The live theme card's kebab is a key button beside Customize (Figma); rows keep the rim. */
-  variant?: 'default' | 'outline' | 'plain'
+  /** The live theme's ⋯ sits on its card in a rim; rows keep the bare kebab. */
+  variant?: 'default' | 'outline' | 'plain' | 'bare'
+  /** The trigger's name for screen readers (the live card's "Live theme actions"). */
+  label?: string
   disabled?: boolean
   onAction: (action: ThemeAction) => void
 }
 
-/** The kebab on a theme card: customize, edit code, preview, duplicate, rename, versions, download settings, delete. */
+/**
+ * The ⋯ on a theme, in Shopify's order: Preview, Rename, then Duplicate, Edit code, Download
+ * (and an imported theme's report), then Version history, then Delete. Edit theme is its own
+ * button beside it.
+ */
 export default function ThemeActionsMenu({
   actions,
-  customizeHref,
   codeHref,
+  reportHref,
+  triggerClassName,
   previewHref,
   variant = 'outline',
+  label,
   disabled,
   onAction,
 }: ThemeActionsMenuProps) {
@@ -52,19 +54,24 @@ export default function ThemeActionsMenu({
   const labels = useCopy(themesContent.library)
 
   // Render logic
-  const safe = actions.filter((a): a is Exclude<ThemeAction, 'delete'> => a !== 'delete')
-  const canDelete = actions.includes('delete')
+  const has = (a: ThemeAction) => actions.includes(a)
+  const item = (a: Exclude<ThemeAction, 'delete'>) => ({
+    label: labels[a],
+    icon: ACTION_ICONS[a],
+    hidden: !has(a),
+    separatorBefore: GROUP_START[a] === true,
+    onSelect: () => onAction(a),
+  })
 
   return (
     <ActionMenu
-      label={labels.actions}
+      label={label ?? labels.actions}
       variant={variant}
       size="md"
-      align="start"
+      align="end"
       disabled={disabled}
+      triggerClassName={triggerClassName}
       items={[
-        { label: labels.customize, icon: Palette, href: customizeHref, hidden: !customizeHref },
-        { label: labels.editCode, icon: Braces, href: codeHref, hidden: !codeHref },
         {
           label: labels.preview,
           icon: Eye,
@@ -72,16 +79,17 @@ export default function ThemeActionsMenu({
           newTab: true,
           hidden: !previewHref,
         },
-        ...safe.map((a) => ({
-          label: labels[a],
-          icon: ACTION_ICONS[a],
-          onSelect: () => onAction(a),
-        })),
+        item('rename'),
+        item('duplicate'),
+        { label: labels.editCode, href: codeHref, hidden: !codeHref },
+        item('download'),
+        { label: labels.importReport, href: reportHref, hidden: !reportHref },
+        item('versions'),
         {
           label: labels.delete,
           icon: Trash2,
           destructive: true,
-          hidden: !canDelete,
+          hidden: !has('delete'),
           onSelect: () => onAction('delete'),
         },
       ]}

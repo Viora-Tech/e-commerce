@@ -1,13 +1,17 @@
 'use client'
 
-import { CircleCheck } from '@commerce/ui/icons'
+import { CircleCheck, Clock, ReceiptIcon } from '@commerce/ui/icons'
+import { Button } from '@commerce/ui/shadcn/button'
+import Link from 'next/link'
+import type { ReactNode } from 'react'
 import { toast } from 'sonner'
-import SettingsCard from '@/components/settings/settings-card'
 import { paymentProvidersContent } from '@/data/payment-providers'
 import { gatewayCatalogue, paymentsSetupContent } from '@/data/payments-setup'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
+import { routes } from '@/lib/routes'
 import GatewayProblem from './gateway-problem'
+import PaymentsSection from './payments-section'
 import type { GatewayApp, PaymentsSetup } from './types'
 
 type ProviderAboutCardProps = {
@@ -17,13 +21,14 @@ type ProviderAboutCardProps = {
 }
 
 /**
- * "About <provider>": what it is and what it costs, how it is connected, its last payment, and
- * (for the main provider) whether it works, each problem with its one-click fix.
+ * The top of a provider's page, as Shopify's: "Connected account" (how it is connected, what it
+ * is, Manage keys), then a card of icon rows: fees, its last payment and (for the main
+ * provider) whether it works, each problem with its one-click fix.
  */
 export default function ProviderAboutCard({ setup, gateway, onReload }: ProviderAboutCardProps) {
   // Hooks
   const {
-    provider: { about: copy },
+    provider: { about: copy, manageKeys },
   } = useCopy(paymentProvidersContent)
   const { main, methods: methodsCopy } = useCopy(paymentsSetupContent)
   const catalogue = useCopy(gatewayCatalogue)
@@ -49,15 +54,32 @@ export default function ProviderAboutCard({ setup, gateway, onReload }: Provider
   const healthy = status ? status.problems.length === 0 : null
 
   return (
-    <SettingsCard title={copy.heading(gateway.name)} description={entry?.blurb}>
-      <dl className="grid gap-4 text-body sm:grid-cols-3">
-        {entry ? <Fact label={copy.fees} value={entry.fees} /> : null}
-        <Fact
-          label={copy.connection}
-          value={status?.via === 'oauth' ? main.viaOauth : main.viaKeys}
-        />
+    <>
+      <PaymentsSection id="provider-account" heading={copy.account}>
+        <li className="flex flex-wrap items-center gap-3 px-5 py-4">
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="text-body font-medium text-ink-strong">
+              {status?.via === 'oauth' ? main.viaOauth : main.viaKeys}
+            </span>
+            {entry ? (
+              <span className="text-caption text-muted-foreground">{entry.blurb}</span>
+            ) : null}
+          </span>
+          <Button
+            variant="outline"
+            size="sm"
+            nativeButton={false}
+            render={<Link href={routes.apps.connect(gateway.id)} />}
+          >
+            {manageKeys}
+          </Button>
+        </li>
+      </PaymentsSection>
+      <ul className="flex flex-col overflow-hidden rounded-lg surface-card [&>li]:border-hairline [&>li]:border-b [&>li:last-child]:border-b-0">
+        {entry ? <Fact icon={<ReceiptIcon />} label={copy.fees} value={entry.fees} /> : null}
         {status ? (
           <Fact
+            icon={<Clock />}
             label={copy.lastPayment}
             value={
               status.lastPayment
@@ -66,41 +88,46 @@ export default function ProviderAboutCard({ setup, gateway, onReload }: Provider
             }
           />
         ) : null}
-      </dl>
-      {healthy === true && gateway.connected ? (
-        <p className="mt-4 flex items-center gap-1.5 text-caption font-medium text-success">
-          <CircleCheck aria-hidden="true" className="size-3.5" />
-          {main.working}
-        </p>
-      ) : null}
-      {status && healthy === false ? (
-        <ul className="mt-4 flex flex-col gap-2">
-          {status.problems.map((p) => (
-            <GatewayProblem
-              key={p.code}
-              problem={p}
-              gatewayId={gateway.id}
-              onFixed={onReload}
-              onTurnOnUpi={handleTurnOnUpi}
-            />
-          ))}
-        </ul>
-      ) : null}
-    </SettingsCard>
+        {healthy === true && gateway.connected ? (
+          <Fact icon={<CircleCheck />} label={copy.status} value={main.working} />
+        ) : null}
+        {status && healthy === false ? (
+          <li className="px-5 py-4">
+            <ul className="flex flex-col gap-2">
+              {status.problems.map((p) => (
+                <GatewayProblem
+                  key={p.code}
+                  problem={p}
+                  gatewayId={gateway.id}
+                  onFixed={onReload}
+                  onTurnOnUpi={handleTurnOnUpi}
+                />
+              ))}
+            </ul>
+          </li>
+        ) : null}
+      </ul>
+    </>
   )
 }
 
 type FactProps = {
+  icon: ReactNode
   label: string
   value: string
 }
 
-/** One label over its value. */
-function Fact({ label, value }: FactProps) {
+/** One icon row, Shopify's provider-page detail: the label over its value. */
+function Fact({ icon, label, value }: FactProps) {
   return (
-    <div className="flex flex-col gap-0.5">
-      <dt className="text-caption text-muted-foreground">{label}</dt>
-      <dd className="font-medium text-foreground">{value}</dd>
-    </div>
+    <li className="flex items-start gap-3 px-5 py-4">
+      <span aria-hidden="true" className="mt-0.5 text-muted-foreground [&_svg]:size-4">
+        {icon}
+      </span>
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="text-body font-medium text-ink-strong">{label}</span>
+        <span className="text-caption text-muted-foreground">{value}</span>
+      </span>
+    </li>
   )
 }

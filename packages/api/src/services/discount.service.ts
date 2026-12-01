@@ -33,9 +33,9 @@ import {
 const DAY_MS = 86_400_000
 
 /** Where a discount is in its life right now; derived, not stored. */
-export type DiscountLifecycle = 'active' | 'scheduled' | 'expired' | 'disabled'
+type DiscountLifecycle = 'active' | 'scheduled' | 'expired' | 'disabled'
 
-export type DiscountListItem = {
+type DiscountListItem = {
   id: string
   title: string
   kind: 'code' | 'automatic'
@@ -72,14 +72,14 @@ export type DiscountListItem = {
   usage: DiscountUsageSummary
 }
 
-export type DiscountStats = {
+type DiscountStats = {
   active: number
   scheduled: number
   expired: number
   usedThisMonth: number
 }
 
-export function lifecycleOf(
+function lifecycleOf(
   d: { status: string; startsAt: Date | null; endsAt: Date | null },
   now = new Date(),
 ): DiscountLifecycle {
@@ -114,7 +114,7 @@ function lifecycleWhere(lifecycle: DiscountLifecycle | undefined, now: Date) {
 }
 
 /** The list's filter panel; arrays are "any of", each part combines with the others. */
-export type DiscountListFilters = {
+type DiscountListFilters = {
   lifecycles?: DiscountLifecycle[] | undefined
   types?: DiscountType[] | undefined
   kinds?: ('code' | 'automatic')[] | undefined

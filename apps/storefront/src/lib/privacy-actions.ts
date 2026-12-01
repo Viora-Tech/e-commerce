@@ -114,7 +114,7 @@ export async function recordConsentAction(choice: {
   return { ok: true }
 }
 
-export type PhoneCodeState = { ok: boolean; mobile?: string; error?: string }
+type PhoneCodeState = { ok: boolean; mobile?: string; error?: string }
 
 /** Send a sign-in code by SMS or WhatsApp, if the store offers that method. */
 export async function requestPhoneCodeAction(
@@ -203,7 +203,7 @@ export async function requestDataCopyAction(): Promise<{ ok: boolean; error?: st
   return { ok: true }
 }
 
-export type DeletionCodeState = { ok: boolean; hint?: string; error?: string }
+type DeletionCodeState = { ok: boolean; hint?: string; error?: string }
 
 /** Step one of deleting an account: a code to the customer's email or mobile. */
 export async function requestDeletionCodeAction(): Promise<DeletionCodeState> {

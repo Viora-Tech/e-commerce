@@ -21,7 +21,7 @@ import { ORPCError } from '@orpc/server'
 import { and, asc, desc, eq, inArray, isNotNull, ne, sql } from 'drizzle-orm'
 import { storeName } from './shipments-operations.service'
 
-export type ManifestSheetInput = {
+type ManifestSheetInput = {
   /** The ticked rows; left out, every parcel in To be picked up (booked, on a pickup). */
   shipmentIds?: string[] | undefined
   /** Only this courier's parcels (a courier app's page). */

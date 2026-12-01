@@ -53,7 +53,7 @@ export function optionCandidates(
   )
 }
 
-export type Need = {
+type Need = {
   insured: boolean
   cod: boolean
   /** A rule requires insurance: the store pays it under a rule's Free or Fixed price. */
@@ -141,7 +141,7 @@ function pickByStrategy(
   return { winner: best, why: { kind: option.strategy } }
 }
 
-export type PickResult = {
+type PickResult = {
   fits: Candidate[]
   dropped: Map<string, DropReason | null>
   picked: { winner: Candidate; why: WhyPicked } | null

@@ -52,7 +52,7 @@ type ListResult = Awaited<ReturnType<typeof api.customers.list>>
 type ConsentChange = { ids: string[]; channel: ConsentChannel; granted: boolean }
 
 /** First page, stat cards and the all-customers count from the server so nothing paints empty. */
-export type CustomersInitial = {
+type CustomersInitial = {
   query: ListQuery<CustomerSegment>
   perPage: number
   result: ListResult

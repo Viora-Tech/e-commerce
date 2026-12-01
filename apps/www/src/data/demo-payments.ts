@@ -16,7 +16,7 @@ export type PaymentStep =
   | 'paid'
   | 'confirmed'
 
-export type PaymentMethod = {
+type PaymentMethod = {
   key: 'upi' | 'card' | 'netbanking' | 'wallets' | 'cod'
   label: string
   steps: readonly PaymentStep[]

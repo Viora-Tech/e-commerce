@@ -6,7 +6,7 @@ import type {
   SendResult,
 } from '@commerce/notifications'
 
-export type LogSmsChannelConfig = Record<string, never>
+type LogSmsChannelConfig = Record<string, never>
 
 /** The one-line SMS each template becomes; only sign-in codes are texted today. */
 function smsText(message: Message): string {

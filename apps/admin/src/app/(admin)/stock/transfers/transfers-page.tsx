@@ -39,7 +39,7 @@ import {
 type ListResult = Awaited<ReturnType<typeof api.transfers.list>>
 
 /** First page rendered on the server so the table never paints empty. */
-export type TransfersInitial = {
+type TransfersInitial = {
   query: ListQuery<TransferStatus>
   result: ListResult
   allCount: number

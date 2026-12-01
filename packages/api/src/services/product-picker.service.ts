@@ -7,7 +7,7 @@ import type { ProductStatus } from './product.service'
 // The product and variant pickers: the draft order editor's variant search and the
 // "Select products" dialog. Services are the only code that runs queries.
 
-export type VariantSearchRow = {
+type VariantSearchRow = {
   variantId: string
   productId: string
   title: string
@@ -84,7 +84,7 @@ export async function searchVariants(
     .orderBy(asc(product.title), asc(product.id), asc(variant.position))
 }
 
-export type PickProductVariant = {
+type PickProductVariant = {
   id: string
   title: string
   sku: string | null
@@ -95,7 +95,7 @@ export type PickProductVariant = {
   available: number
 }
 
-export type PickProductRow = {
+type PickProductRow = {
   id: string
   title: string
   status: ProductStatus
@@ -109,7 +109,7 @@ export type PickProductRow = {
   variants: PickProductVariant[]
 }
 
-export type PickProductsInput = {
+type PickProductsInput = {
   search?: string | undefined
   collectionId?: string | undefined
   productType?: string | undefined

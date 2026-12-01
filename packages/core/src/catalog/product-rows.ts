@@ -4,7 +4,7 @@ import { nextVariantPreorderOverride, validateDepositAgainstPrice } from '../pre
 import type { ProductWrite } from './schemas'
 import { type VariantInput, variantTitle } from './variants'
 
-export type ProductFields = Omit<ProductWrite, 'options' | 'variants' | 'inventoryReason'>
+type ProductFields = Omit<ProductWrite, 'options' | 'variants' | 'inventoryReason'>
 
 export function productRow(fields: ProductFields) {
   return {

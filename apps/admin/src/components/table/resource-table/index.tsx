@@ -47,7 +47,7 @@ export type { AppliedFilter, ResourceColumnSpec, TableSort }
 
 type CellMeta = { align?: CellAlign; className?: string; minWidth?: number }
 
-export type ResourceTableProps<T extends RowData> = {
+type ResourceTableProps<T extends RowData> = {
   resourceName: { singular: string; plural: string }
   columns: ResourceColumnSpec<T>[]
   items: T[]

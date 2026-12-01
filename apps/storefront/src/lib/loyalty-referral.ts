@@ -12,7 +12,7 @@ export function loyaltyRefCode(raw: string | null | undefined): string | null {
   return /^[A-Z0-9]{6,12}$/.test(v) ? v : null
 }
 
-export type LoyaltyRefLandingInput = {
+type LoyaltyRefLandingInput = {
   /** The landing URL's `?ref=`. */
   param: string | null
   /** The cookie already set, if any. */

@@ -8,7 +8,13 @@ import {
   type StickyCart,
 } from '@commerce/core/cart-upsell'
 import { Palette } from '@commerce/ui/icons'
-import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@commerce/ui/shadcn/select'
 import { ToggleGroup, ToggleGroupItem } from '@commerce/ui/shadcn/toggle-group'
 import SwitchRow from '@/components/fields/switch-row'
 import DataCard from '@/components/layout/data-card'
@@ -78,43 +84,46 @@ export default function StickyDesignCard({ value, onChange }: StickyDesignCardPr
           {copy.colours}
         </p>
         <EditorField id="cu-sticky-position" label={copy.position}>
-          <NativeSelect
-            id="cu-sticky-position"
-            value={value.position}
-            onChange={(e) => handlePosition(e.target.value)}
-          >
-            {STICKY_POSITIONS.map((p) => (
-              <NativeSelectOption key={p} value={p}>
-                {copy.positions[p]}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+          <Select value={value.position} onValueChange={(v) => v !== null && handlePosition(v)}>
+            <SelectTrigger id="cu-sticky-position">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {STICKY_POSITIONS.map((p) => (
+                <SelectItem key={p} value={p}>
+                  {copy.positions[p]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </EditorField>
         <EditorField id="cu-sticky-devices" label={copy.devices}>
-          <NativeSelect
-            id="cu-sticky-devices"
-            value={value.devices}
-            onChange={(e) => handleDevices(e.target.value)}
-          >
-            {STICKY_DEVICES.map((d) => (
-              <NativeSelectOption key={d} value={d}>
-                {copy.deviceOptions[d]}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+          <Select value={value.devices} onValueChange={(v) => v !== null && handleDevices(v)}>
+            <SelectTrigger id="cu-sticky-devices">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {STICKY_DEVICES.map((d) => (
+                <SelectItem key={d} value={d}>
+                  {copy.deviceOptions[d]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </EditorField>
         <EditorField id="cu-sticky-pages" label={copy.pages}>
-          <NativeSelect
-            id="cu-sticky-pages"
-            value={value.pages}
-            onChange={(e) => handlePages(e.target.value)}
-          >
-            {STICKY_PAGES.map((p) => (
-              <NativeSelectOption key={p} value={p}>
-                {copy.pageOptions[p]}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+          <Select value={value.pages} onValueChange={(v) => v !== null && handlePages(v)}>
+            <SelectTrigger id="cu-sticky-pages">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {STICKY_PAGES.map((p) => (
+                <SelectItem key={p} value={p}>
+                  {copy.pageOptions[p]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </EditorField>
         <SwitchRow
           label={copy.showCount}

@@ -1,8 +1,10 @@
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
+import AppInstallPage from '@/components/apps/install/app-install-page'
 import InstallStorePicker from '@/components/apps/install/install-store-picker'
-import InstalledApps from '@/components/apps/installed/installed-apps'
+import UnknownApp from '@/components/apps/install/unknown-app'
 import { getSession } from '@/lib/auth'
+import { openHref } from '@/lib/app-access'
 import { routes } from '@/lib/routes'
 import { listApps, listStores, storesWithApp } from '@/lib/shell-data'
 
@@ -13,23 +15,24 @@ type Props = { searchParams: Promise<{ app?: string | string[]; store?: string |
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value)
 
 /**
- * `/apps/install?app=<pluginId>`: the install flow for one app, over the Installed apps list. The
- * entry point for the App Store website: sign-in comes first like any admin page (the layout
- * returns here after it), then a member of several stores picks one (`&store=<id>` once picked),
- * then Connect, Permissions and Done.
+ * `/apps/install?app=<pluginId>`: Shopify's install page for one app. The entry point for the
+ * App Store (in the admin and on the website): sign-in comes first like any admin page (the
+ * layout returns here after it), then a member of several stores picks one (`&store=<id>` once
+ * picked), then the install page. An app already installed opens instead.
  */
 export default async function Page({ searchParams }: Props) {
   const params = await searchParams
   const id = first(params.app)
-  if (!id) redirect(routes.apps.list())
+  if (!id) redirect(routes.apps.store())
 
   const [session, stores] = await Promise.all([getSession(), listStores()])
   const activeId =
     (session?.session as { activeOrganizationId?: string | null } | undefined)
       ?.activeOrganizationId ?? null
   const chosen = first(params.store)
+  const apps = await listApps().catch(() => [])
   if (stores.length > 1 && chosen !== activeId) {
-    const [apps, installedIn] = await Promise.all([listApps().catch(() => []), storesWithApp(id)])
+    const installedIn = await storesWithApp(id)
     return (
       <InstallStorePicker
         appId={id}
@@ -40,5 +43,8 @@ export default async function Page({ searchParams }: Props) {
       />
     )
   }
-  return <InstalledApps installId={id} />
+  const app = apps.find((a) => a.id === id && !a.builtIn)
+  if (!app) return <UnknownApp />
+  if (app.installed) redirect(openHref(app) ?? routes.apps.list())
+  return <AppInstallPage app={app} />
 }

@@ -38,7 +38,7 @@ import { routes } from '@/lib/routes'
 type ShipmentsResult = Awaited<ReturnType<typeof api.inboundShipments.list>>
 
 /** First page rendered on the server so the table never paints empty. */
-export type InboundShipmentsInitial = {
+type InboundShipmentsInitial = {
   query: ListQuery<InboundShipmentStatus>
   result: ShipmentsResult
   allCount: number

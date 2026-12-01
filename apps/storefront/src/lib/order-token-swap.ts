@@ -15,7 +15,7 @@ const ORDER_PAGE = /^\/checkout\/(?:thank-you|pay)\/\d{1,12}\/?$/
 /** `<orderId>.<expiresMs>.<mac>`: url-safe characters only, so it is safe in a cookie. */
 const TOKEN_SHAPE = /^[A-Za-z0-9_-]{1,64}\.\d{1,16}\.[A-Za-z0-9_-]{1,100}$/
 
-export type OrderTokenSwap = {
+type OrderTokenSwap = {
   /** The token to keep in the cookie, or null when `t` was not one (it is dropped anyway). */
   token: string | null
   /** The cookie's path: the page itself, without a trailing slash. */

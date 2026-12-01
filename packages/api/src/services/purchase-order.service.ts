@@ -16,7 +16,7 @@ import { and, asc, count, desc, eq, gte, ilike, inArray, lt, or, sql } from 'dri
 
 // Services are the only code that runs queries. They receive a store-scoped tx.
 
-export type PurchaseOrderStatusFilter = 'all' | PurchaseOrderStatus
+type PurchaseOrderStatusFilter = 'all' | PurchaseOrderStatus
 
 /**
  * What the search box means by a number: `12`, `#12`, `PO12`, `#PO12` and `po 12`
@@ -56,7 +56,7 @@ const goodsOf = (po: OrderMoney, l: LineMoney) =>
   convertToPaise(l.quantity * l.unitPriceMinor, po.currency, po.fxRate)
 
 /** The list's filter panel; arrays are "any of", each part combines with the tab and search. */
-export type PurchaseOrderListFilters = {
+type PurchaseOrderListFilters = {
   statuses?: PurchaseOrderStatus[] | undefined
   supplierIds?: string[] | undefined
   locationIds?: string[] | undefined

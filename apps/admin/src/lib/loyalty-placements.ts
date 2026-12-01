@@ -18,7 +18,7 @@ export const LOYALTY_PLACEMENTS: readonly Placement[] = [
   { id: 'referralPopup', kind: 'embed', type: 'loyalty/ReferralPopup' },
 ]
 
-export type PlacementStatus = 'ready' | 'off' | 'unknown'
+type PlacementStatus = 'ready' | 'off' | 'unknown'
 
 /**
  * An embed is Ready when the live theme has it switched on, Off when not; a block's place is in

@@ -40,14 +40,14 @@ export type WhatsappDeps = {
   previousSecrets?: string[] | undefined
 }
 
-export type TemplateState = 'approved' | 'pending' | 'rejected' | 'not_submitted'
+type TemplateState = 'approved' | 'pending' | 'rejected' | 'not_submitted'
 
 /**
  * `live`: the saved access token and WhatsApp Business Account ID let us read and submit
  * templates with Meta. `no_waba`: a number and token are saved but not the account ID.
  * `no_connection`: nothing usable is saved yet.
  */
-export type TemplateAccess = 'live' | 'no_waba' | 'no_connection'
+type TemplateAccess = 'live' | 'no_waba' | 'no_connection'
 
 /** Meta's review status, in the four words the Templates page uses. */
 function templateState(status: string | undefined): TemplateState {
@@ -196,7 +196,7 @@ export async function whatsappTemplates(tx: StoreTx, storeId: string, deps: What
   }
 }
 
-export type SubmitResult =
+type SubmitResult =
   | { id: TemplateId; ok: true; status: TemplateState }
   | { id: TemplateId; ok: false; error: string }
 

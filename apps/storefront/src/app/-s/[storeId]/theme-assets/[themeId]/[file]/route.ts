@@ -1,6 +1,13 @@
 import { themeAssetFile } from '@commerce/core'
 import { inStore } from '@/lib/store-context'
-import { BUNDLE_FILE, bundleFiles, bundleVersion, joinCss, minifyCss } from '@/lib/theme-css'
+import {
+  BUNDLE_FILE,
+  bundleFiles,
+  bundleVersion,
+  decodeBundleFiles,
+  joinCss,
+  minifyCss,
+} from '@/lib/theme-css'
 
 type Params = { params: Promise<{ storeId: string; themeId: string; file: string }> }
 
@@ -30,7 +37,7 @@ function minifiedCss(key: string, body: Uint8Array): string {
  * the file's checksum (`?v=`), so a matching request is cached for a year; fonts
  * answer any origin because the Customize canvas (the admin) loads them too.
  *
- * CSS is served minified (`lib/theme-css.ts`), and `~bundle.css?f=a.css,b.css&v=<hash>` answers
+ * CSS is served minified (`lib/theme-css.ts`), and `~bundle.css?b=<coded list>&v=<hash>` answers
  * a run of the theme's stylesheets joined in order, as the renderer links them.
  */
 export async function GET(req: Request, { params }: Params) {
@@ -66,7 +73,8 @@ export async function GET(req: Request, { params }: Params) {
 
 /** A run of the theme's stylesheets, joined in order and minified; cached for a year when current. */
 async function bundle(storeId: string, themeId: string, search: URLSearchParams) {
-  const files = bundleFiles(search.get('f'))
+  // `b=` is the coded list pages link now; `f=` (readable) is kept for pages cached before.
+  const files = bundleFiles(decodeBundleFiles(search.get('b')) ?? search.get('f'))
   if (!files) return notFound()
   const assets = await inStore(storeId, async (tx) => {
     const out = []

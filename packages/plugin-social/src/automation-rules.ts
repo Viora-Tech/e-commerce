@@ -17,13 +17,13 @@ import { SOCIAL_NETWORKS, type SocialMedia, type SocialNetwork } from './schema'
 const Clock = z.string().regex(/^([01]?\d|2[0-3]):[0-5]\d$/, 'Use HH:MM')
 
 /** Default routine days: Tuesday, Thursday and Saturday (three posts a week). */
-export const DEFAULT_ROUTINE_DAYS = [2, 4, 6]
+const DEFAULT_ROUTINE_DAYS = [2, 4, 6]
 /** Default for "never post the same product again within". */
-export const DEFAULT_NO_REPEAT_DAYS = 30
+const DEFAULT_NO_REPEAT_DAYS = 30
 /** Default cap of automatic new-product posts per day (plan, risks: imports and bulk edits). */
-export const DEFAULT_NEW_PRODUCT_DAILY_CAP = 5
+const DEFAULT_NEW_PRODUCT_DAILY_CAP = 5
 /** The routine never posts more than this per day, whatever is saved. */
-export const ROUTINE_MAX_PER_DAY = 3
+const ROUTINE_MAX_PER_DAY = 3
 
 /** What the merchant saves for one automation (API input; the UI comes later). */
 export const AutomationInputSchema = z
@@ -74,7 +74,7 @@ export function postsPerDayFor(kind: 'new_product' | 'routine', saved: number | 
 export const routinePostsPerWeek = (a: { days: readonly number[]; postsPerDay: number }) =>
   new Set(a.days).size * Math.min(a.postsPerDay, ROUTINE_MAX_PER_DAY)
 
-export type AccountChoice = { id: string; network: SocialNetwork; status: string }
+type AccountChoice = { id: string; network: SocialNetwork; status: string }
 
 /**
  * The accounts an automation's post goes to: the chosen accounts that are still connected
@@ -143,7 +143,7 @@ export function newProductDueAt(
   return zonedInstant(day, from, timeZone)
 }
 
-export type RoutineDayPlan = {
+type RoutineDayPlan = {
   /** Post times for this run, in the future, sorted. */
   times: Date[]
   /** When the routine runs next: just after local midnight of the next chosen day. */

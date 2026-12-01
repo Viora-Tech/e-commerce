@@ -9,7 +9,7 @@
  */
 import type { PickItem } from './resource-pick-types'
 
-export type VariantPicks = { ids: string[]; partial: Record<string, string[]> }
+type VariantPicks = { ids: string[]; partial: Record<string, string[]> }
 
 /** These products' partial ticks dropped (ticked or unticked whole). */
 export const withoutPartial = (

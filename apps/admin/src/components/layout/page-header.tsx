@@ -8,14 +8,12 @@ import { useCopy } from '@/hooks/use-copy'
 import BackLink from './back-link'
 
 /** The "‹ Parent" link: a route, or an in-page step back. */
-export type PageHeaderBack =
-  | { label: string; href: string }
-  | { label: string; onClick: () => void }
+type PageHeaderBack = { label: string; href: string } | { label: string; onClick: () => void }
 
 type LeadTone = 'success' | 'warning' | 'info' | 'danger' | 'neutral'
 
 /** What sits before the title: a record tile or glyph, a person's avatar, or an app logo. */
-export type PageHeaderLead = {
+type PageHeaderLead = {
   kind: 'tile' | 'avatar' | 'logo' | 'icon'
   node: ReactNode
   /** Tints an `icon` lead when the record has a clear meaning, e.g. `success` for a fulfilled order. */
@@ -95,9 +93,8 @@ export default function PageHeader({
   const line = summary ?? subtitle
 
   return (
-    // `data-page-header`: an app page's shell leaves room beside it for its floating actions.
-    // `data-page-back`: a detail page's header (back link above the title) instead starts below
-    // them, so its own actions keep the right edge (AppShellActions).
+    // `data-page-header` / `data-page-back`: marks the page header and a detail page's header
+    // (back link above the title) for page-level styling and tests.
     <div data-page-header="" data-page-back={back ? '' : undefined} className="flex flex-col gap-3">
       {back ? (
         'href' in back ? (

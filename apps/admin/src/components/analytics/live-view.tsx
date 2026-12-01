@@ -1,122 +1,230 @@
 'use client'
 
-import type { AnalyticsLive, DashboardSummary } from '@commerce/api'
-import { Pause, Play } from '@commerce/ui/icons'
+import type {
+  AnalyticsLive,
+  AnalyticsOverview,
+  DashboardSummary,
+  HomeAnalytics,
+} from '@commerce/api'
+import { Eye, EyeOff, FullViewIcon, Globe } from '@commerce/ui/icons'
+import { cn } from '@commerce/ui/lib/utils'
 import { Button } from '@commerce/ui/shadcn/button'
-import { Card } from '@commerce/ui/shadcn/card'
-import { useEffect, useState } from 'react'
-import CountUp from '@/components/layout/count-up'
-import EmptyState from '@/components/layout/empty-state'
-import MiniBars from '@/components/layout/mini-bars'
-import PageHeader from '@/components/layout/page-header'
-import { analyticsContent } from '@/data/analytics'
-import { useCopy } from '@/hooks/use-copy'
+import { useEffect, useRef, useState } from 'react'
+import { formatMetric } from '@/components/home/analytics/metric-meta'
+import { analyticsDashboardContent } from '@/data/analytics-dashboard'
+import { useCopy, useFormat } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
+import { istToday } from '@/lib/home-range'
 import { formatCompact, formatPaiseWhole } from '@/lib/money'
 import { routes } from '@/lib/routes'
-import LiveEventRow from './live-event-row'
+import { LIVE_GLASS } from './analytics-styles'
+import AnalyticsTopBar from './analytics-top-bar'
+import DashCard from './dash-card'
 import LiveGlobeHero from './live-globe/live-globe-hero'
+import LiveStatCard from './live-stat-card'
+import RankedList, { type RankedRow } from './ranked-list'
+import { useVisitorReport } from './use-visitor-report'
 
-type LiveViewProps = { initial: AnalyticsLive; globe: DashboardSummary }
+type LiveViewProps = {
+  initial: AnalyticsLive
+  globe: DashboardSummary
+  today: { overview: AnalyticsOverview; metrics: HomeAnalytics }
+}
 
 const POLL_MS = 15_000
+/* Today's totals change slowly; they refresh every fourth tick. */
+const TODAY_EVERY = 4
 
-/** Stats and activity cards float over the globe on the glass surface (solid under reduced transparency). */
-const FLOATING_CARD = 'glass-bar gap-0 bg-glass-bar p-5'
+function shares<T>(
+  items: T[],
+  label: (t: T) => string,
+  value: (t: T) => number,
+  show: (n: number) => string,
+): RankedRow[] {
+  const top = Math.max(0, ...items.map(value))
+  return items.map((t, i) => ({
+    key: `${label(t)}-${i}`,
+    label: label(t),
+    value: show(value(t)),
+    share: top > 0 ? value(t) / top : 0,
+  }))
+}
 
-/** Visitors, carts and orders as they happen, with the live orders globe; refreshes itself every
- *  15 seconds. The globe polls dashboard data on its own, independent cadence. */
-export default function LiveView({ initial, globe }: LiveViewProps) {
+/**
+ * Live view, laid out as Shopify's Live View: the slim "Live view · Just now" bar with the eye
+ * (hide the panel) and full-screen buttons, a column of cards on the left (visitors right now,
+ * today's sales, sessions and orders, customer behavior, sessions by location, sales by
+ * product) and the globe filling the rest. Refreshes itself every 15 seconds.
+ */
+export default function LiveView({ initial, globe, today: initialToday }: LiveViewProps) {
   // Hooks
-  const analyticsCopy = useCopy(analyticsContent)
-  const { live: c } = useCopy(analyticsContent)
+  const copy = useCopy(analyticsDashboardContent)
+  const fmt = useFormat()
   const [data, setData] = useState(initial)
-  const [paused, setPaused] = useState(false)
+  const [today, setToday] = useState(initialToday)
+  const [hidden, setHidden] = useState(false)
+  const [full, setFull] = useState(false)
+  const stage = useRef<HTMLDivElement>(null)
+  const visitors = useVisitorReport({ key: 'custom', from: istToday(), to: istToday() })
 
   useEffect(() => {
-    if (paused) return
     let live = true
-    const tick = () => {
+    let tick = 0
+    const poll = () => {
+      tick += 1
       /* A missed poll keeps the last figures; the next tick asks again. */
       api.analytics
         .live()
-        .then((next) => {
-          if (live) setData(next)
-        })
+        .then((next) => live && setData(next))
+        .catch(() => undefined)
+      if (tick % TODAY_EVERY !== 0) return
+      const date = istToday()
+      Promise.all([
+        api.analytics.overview({ range: { key: 'today' } }),
+        api.dashboard.analytics({ from: date, to: date, compare: 'none' }),
+      ])
+        .then(([overview, metrics]) => live && setToday({ overview, metrics }))
         .catch(() => undefined)
     }
-    const timer = setInterval(tick, POLL_MS)
+    const timer = setInterval(poll, POLL_MS)
     return () => {
       live = false
       clearInterval(timer)
     }
-  }, [paused])
+  }, [])
+
+  useEffect(() => {
+    const sync = () => setFull(document.fullscreenElement !== null)
+    document.addEventListener('fullscreenchange', sync)
+    return () => document.removeEventListener('fullscreenchange', sync)
+  }, [])
+
+  // Event handlers
+  const handleFullscreen = () => {
+    if (document.fullscreenElement) void document.exitFullscreen()
+    else void stage.current?.requestFullscreen()
+  }
 
   // Render logic
-  const bars = data.visitors.perMinute.map((value, i) => ({ label: String(i), value }))
+  const c = copy.live
+  const m = today.metrics.metrics
+  const checkouts = today.overview.funnel.find((s) => s.id === 'checkouts')?.value ?? 0
+  const locations =
+    visitors?.state === 'ready'
+      ? shares(
+          visitors.report.breakdowns.countries,
+          (r) => r.label ?? '-',
+          (r) => r.count,
+          formatCompact,
+        )
+      : []
+  const products = shares(
+    today.overview.topProducts,
+    (p) => p.title,
+    (p) => p.revenuePaise,
+    formatPaiseWhole,
+  )
+  const header = (
+    <AnalyticsTopBar
+      section={{ label: c.title, href: routes.analytics.live(), icon: Globe }}
+      meta={
+        <>
+          <span aria-hidden="true" className="size-2 rounded-full bg-info ring-3 ring-info/20" />
+          {c.justNow}
+        </>
+      }
+      actions={
+        <>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-pressed={hidden}
+            aria-label={hidden ? c.showPanel : c.hidePanel}
+            onClick={() => setHidden((v) => !v)}
+          >
+            {hidden ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={full ? c.exitFullscreen : c.fullscreen}
+            onClick={handleFullscreen}
+          >
+            <FullViewIcon aria-hidden="true" />
+          </Button>
+        </>
+      }
+    />
+  )
+  const panel = (
+    <>
+      <div className="grid grid-cols-2 gap-3">
+        <LiveStatCard
+          title={c.visitors}
+          help={c.visitorsHelp}
+          value={formatCompact(data.visitors.last30)}
+          series={data.visitors.perMinute}
+        />
+        <LiveStatCard
+          title={c.totalSales}
+          help={c.todayHelp}
+          value={formatMetric(fmt, 'sales', m.sales.value)}
+          series={m.sales.series}
+        />
+        <LiveStatCard
+          title={c.sessions}
+          help={c.todayHelp}
+          value={formatMetric(fmt, 'sessions', m.sessions.value)}
+          series={m.sessions.series}
+        />
+        <LiveStatCard
+          title={c.orders}
+          help={c.todayHelp}
+          value={formatMetric(fmt, 'orders', m.orders.value)}
+          series={m.orders.series}
+        />
+      </div>
+      <DashCard title={c.behavior} help={c.behaviorHelp} className={cn(LIVE_GLASS, 'min-h-0')}>
+        <dl className="grid grid-cols-3 divide-x divide-border">
+          {[
+            { id: 'carts', label: c.carts, value: data.activeCarts },
+            { id: 'checkout', label: c.checkingOut, value: checkouts },
+            { id: 'purchased', label: c.purchased, value: m.orders.value },
+          ].map((s) => (
+            <div key={s.id} className="flex flex-col gap-1 px-2 first:pl-0 last:pr-0">
+              <dt className="truncate text-caption text-muted-foreground">{s.label}</dt>
+              <dd className="text-body-strong text-ink-strong tabular-nums">
+                {formatCompact(s.value)}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </DashCard>
+      <DashCard
+        title={c.locations}
+        help={copy.cards.locations.help}
+        empty={locations.length === 0}
+        className={cn(LIVE_GLASS, 'min-h-[10rem]')}
+      >
+        <RankedList rows={locations} />
+      </DashCard>
+      <DashCard
+        title={c.products}
+        help={copy.cards.products.help}
+        empty={products.length === 0}
+        className={cn(LIVE_GLASS, 'min-h-[10rem]')}
+      >
+        <RankedList rows={products} />
+      </DashCard>
+    </>
+  )
 
   return (
-    <div className="h-[calc(100svh-3.5rem)] min-h-[34rem] w-full md:h-[calc(100svh-4rem)]">
-      <LiveGlobeHero
-        initial={globe}
-        header={
-          <PageHeader
-            title={c.title}
-            summary={c.people(data.visitors.last30)}
-            back={{ label: analyticsCopy.title, href: routes.analytics.home() }}
-            actions={
-              <Button variant="outline" onClick={() => setPaused((p) => !p)}>
-                {paused ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}
-                {paused ? c.resume : c.pause}
-              </Button>
-            }
-          />
-        }
-        left={
-          <Card className={FLOATING_CARD}>
-            <p className="text-body text-muted-foreground">{c.visitors}</p>
-            <p className="mt-2 text-stat text-ink-strong tabular-nums">
-              <CountUp value={formatCompact(data.visitors.last30)} />
-            </p>
-            <p className="mt-5 text-body font-medium text-muted-foreground">{c.perMinute}</p>
-            <MiniBars data={bars} className="mt-3 h-14" />
-            <div className="mt-5 grid grid-cols-3 gap-3">
-              <div>
-                <p className="text-caption text-muted-foreground">{c.activeCarts}</p>
-                <p className="mt-1 text-stat-sm text-foreground tabular-nums">
-                  {formatCompact(data.activeCarts)}
-                </p>
-              </div>
-              <div>
-                <p className="text-caption text-muted-foreground">{c.ordersLastHour}</p>
-                <p className="mt-1 text-stat-sm text-foreground tabular-nums">
-                  {formatCompact(data.ordersLastHour)}
-                </p>
-              </div>
-              <div>
-                <p className="text-caption text-muted-foreground">{c.revenueLastHour}</p>
-                <p className="mt-1 text-stat-sm text-foreground tabular-nums">
-                  {formatPaiseWhole(data.revenueLastHourPaise)}
-                </p>
-              </div>
-            </div>
-          </Card>
-        }
-        right={
-          <Card className={FLOATING_CARD}>
-            <p className="text-card-title text-foreground">{c.events}</p>
-            {data.events.length === 0 ? (
-              <EmptyState variant="inline" body={c.eventsEmpty} className="mt-4" />
-            ) : (
-              <ul className="mt-4 flex flex-col gap-4">
-                {data.events.map((event) => (
-                  <LiveEventRow key={event.id} event={event} />
-                ))}
-              </ul>
-            )}
-          </Card>
-        }
-      />
+    <div
+      ref={stage}
+      className="h-[calc(100svh-3.5rem)] min-h-[34rem] w-full bg-background md:h-[calc(100svh-4rem)]"
+    >
+      <LiveGlobeHero initial={globe} header={header} panel={panel} panelHidden={hidden} />
     </div>
   )
 }

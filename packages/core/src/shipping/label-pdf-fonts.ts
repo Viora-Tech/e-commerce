@@ -10,7 +10,7 @@ export type Font = { twoByte: boolean; width: (code: number) => number }
 /** A font the page names but does not describe: a generous average glyph. */
 export const FALLBACK_FONT: Font = { twoByte: false, width: () => 600 }
 
-export const num = (d: PDFDict | undefined, key: string): number | undefined =>
+const num = (d: PDFDict | undefined, key: string): number | undefined =>
   d?.lookupMaybe(PDFName.of(key), PDFNumber)?.asNumber()
 
 export function readFont(dict: PDFDict | undefined): Font {

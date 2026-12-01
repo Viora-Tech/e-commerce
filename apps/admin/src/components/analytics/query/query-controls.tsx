@@ -18,7 +18,13 @@ import { cn } from '@commerce/ui/lib/utils'
 import { Checkbox } from '@commerce/ui/shadcn/checkbox'
 import { Input } from '@commerce/ui/shadcn/input'
 import { Label } from '@commerce/ui/shadcn/label'
-import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@commerce/ui/shadcn/select'
 import { useId } from 'react'
 import { analyticsContent } from '@/data/analytics'
 import { useCopy } from '@/hooks/use-copy'
@@ -32,6 +38,10 @@ type QueryControlsProps = {
 }
 
 const LABEL = 'text-caption font-medium text-muted-foreground'
+
+/* The select keeps `null` for "nothing chosen", so the None / No sort options travel under this
+   stand-in. */
+const NONE = '__none__'
 
 /**
  * The query's clauses as form controls (Shopify's ShopifyQL editor side panel): table,
@@ -73,19 +83,22 @@ export default function QueryControls({ query, enabled, onChange }: QueryControl
           <label htmlFor={`${id}-table`} className={LABEL}>
             {copy.controls.table}
           </label>
-          <NativeSelect
-            id={`${id}-table`}
-            size="sm"
-            className="w-full"
+          <Select
             value={query.table}
-            onChange={(e) => onChange(setTable(query, e.target.value as QueryTable))}
+            disabled={!enabled}
+            onValueChange={(v) => v !== null && onChange(setTable(query, v as QueryTable))}
           >
-            {QUERY_TABLE_NAMES.map((t) => (
-              <NativeSelectOption key={t} value={t}>
-                {t}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+            <SelectTrigger id={`${id}-table`} size="sm" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {QUERY_TABLE_NAMES.map((t) => (
+                <SelectItem key={t} value={t}>
+                  {t}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
         <div className="flex flex-col gap-1.5">
           <p className={LABEL} id={`${id}-metrics`}>
@@ -119,52 +132,61 @@ export default function QueryControls({ query, enabled, onChange }: QueryControl
           <label htmlFor={`${id}-dim`} className={LABEL}>
             {copy.controls.dimension}
           </label>
-          <NativeSelect
-            id={`${id}-dim`}
-            size="sm"
-            className="w-full"
-            value={query.groupBy[0] ?? ''}
-            onChange={(e) => onChange(setGroupBy(query, e.target.value || null))}
+          <Select
+            value={query.groupBy[0] ?? NONE}
+            disabled={!enabled}
+            onValueChange={(v) => v !== null && onChange(setGroupBy(query, v === NONE ? null : v))}
           >
-            <NativeSelectOption value="">{copy.controls.none}</NativeSelectOption>
-            {dims.map((d) => (
-              <NativeSelectOption key={d.name} value={d.name}>
-                {d.name}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+            <SelectTrigger id={`${id}-dim`} size="sm" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NONE}>{copy.controls.none}</SelectItem>
+              {dims.map((d) => (
+                <SelectItem key={d.name} value={d.name}>
+                  {d.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
         <div className="flex flex-col gap-1.5">
           <label htmlFor={`${id}-sort`} className={LABEL}>
             {copy.controls.sort}
           </label>
           <div className="flex gap-2">
-            <NativeSelect
-              id={`${id}-sort`}
-              size="sm"
-              className="min-w-0 flex-1"
-              value={query.orderBy?.field ?? ''}
-              onChange={(e) => handleSort(e.target.value)}
+            <Select
+              value={query.orderBy?.field ?? NONE}
+              disabled={!enabled}
+              onValueChange={(v) => v !== null && handleSort(v === NONE ? '' : v)}
             >
-              <NativeSelectOption value="">{copy.controls.noSort}</NativeSelectOption>
-              {sortable.map((f) => (
-                <NativeSelectOption key={f} value={f}>
-                  {f}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-            <NativeSelect
-              size="sm"
-              aria-label={copy.controls.direction}
+              <SelectTrigger id={`${id}-sort`} size="sm" className="min-w-0 flex-1">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NONE}>{copy.controls.noSort}</SelectItem>
+                {sortable.map((f) => (
+                  <SelectItem key={f} value={f}>
+                    {f}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select
               disabled={!enabled || !query.orderBy}
               value={query.orderBy?.dir ?? 'desc'}
-              onChange={(e) =>
-                onChange(setOrderBy(query, query.orderBy?.field ?? null, e.target.value as 'asc'))
+              onValueChange={(v) =>
+                v !== null && onChange(setOrderBy(query, query.orderBy?.field ?? null, v))
               }
             >
-              <NativeSelectOption value="desc">{copy.controls.desc}</NativeSelectOption>
-              <NativeSelectOption value="asc">{copy.controls.asc}</NativeSelectOption>
-            </NativeSelect>
+              <SelectTrigger size="sm" aria-label={copy.controls.direction}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="desc">{copy.controls.desc}</SelectItem>
+                <SelectItem value="asc">{copy.controls.asc}</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
         </div>
         <div className="flex flex-col gap-1.5">

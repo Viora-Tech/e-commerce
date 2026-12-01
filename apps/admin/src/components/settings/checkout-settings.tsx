@@ -7,8 +7,13 @@ import {
 } from '@commerce/core/checkout-settings'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Field, FieldLabel } from '@commerce/ui/shadcn/field'
-import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
-import { Switch } from '@commerce/ui/shadcn/switch'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@commerce/ui/shadcn/select'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
@@ -19,6 +24,7 @@ import RolloutHoldChip from '@/components/rollouts/rollout-hold-chip'
 import CartLimitCard from '@/components/settings/cart-limit-card'
 import CheckoutBrandingSettings from '@/components/settings/checkout-branding-settings'
 import CheckoutFieldsCard from '@/components/settings/checkout-fields-card'
+import CheckoutHome from '@/components/settings/checkout-home'
 import CheckoutTextCard, { editedCount } from '@/components/settings/checkout-text-card'
 import RupeeInput from '@/components/settings/rupee-input'
 import SettingsDrill from '@/components/settings/settings-drill'
@@ -33,7 +39,7 @@ import {
 } from '@/data/checkout-settings'
 import { PAYMENTS_PAGE_HREF } from '@/data/payments-setup'
 import { settingsContent } from '@/data/settings'
-import { useCopy, useFormat } from '@/hooks/use-copy'
+import { useCopy } from '@/hooks/use-copy'
 import { useLoad } from '@/hooks/use-load'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
@@ -43,15 +49,19 @@ type Form = { settings: Settings; codFee: PaymentAdjustment | null }
 
 type Loaded = CheckoutSettingsView & { pincodeDirectory: boolean }
 
+/* The select keeps `null` for "nothing chosen", so Automatic (stored as '') travels under this
+   stand-in. */
+const AUTOMATIC = '__automatic__'
+
 /** A way to pay's name for the Recommended choice; a provider without copy shows its id. */
 const methodName = (names: Record<string, string>, id: string) => names[id] ?? id
 
 const formOf = (v: Loaded): Form => ({ settings: v.settings, codFee: v.codFee })
 
 /**
- * Settings → Checkout, Shopify-style (#147): a short list of rows (contact, address, minimum
- * order, cash on delivery, branding), each with its current value, opening its detail in
- * place. One save covers every detail.
+ * Settings → Checkout, laid out like Shopify's Checkout settings (owner, 1 Dec 2026): titled
+ * sections on the first screen (`CheckoutHome`), bigger details (branding, checkout content,
+ * cart limit, minimum order, form fields) opening in place. One save covers everything.
  */
 export default function CheckoutSettings() {
   // Hooks
@@ -60,7 +70,6 @@ export default function CheckoutSettings() {
   const brandingCopy = useCopy(checkoutBrandingContent)
   const recCopy = useCopy(checkoutRecommendedContent)
   const rules = useCopy(checkoutRulesContent)
-  const fmt = useFormat()
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const [form, setForm] = useState<Form | null>(null)
   const [saved, setSaved] = useState<string | null>(null)
@@ -140,104 +149,33 @@ export default function CheckoutSettings() {
     { value: RECOMMENDED_METHOD.none, label: recCopy.none },
   ]
   const textEdits = s ? editedCount(s.content.en) + editedCount(s.content.hi) : 0
-  const rows =
-    s && loaded
-      ? [
-          {
-            id: 'contact',
-            title: r.contact,
-            help: `${copy.contact.phone}. ${copy.contact.phoneHint}`,
-            value: s.email === 'optional' ? r.emailOptional : r.emailRequired,
-          },
-          {
-            // One switch: in the row itself, not a page of its own (#100).
-            id: 'address',
-            title: copy.address.pincodeFirst,
-            value:
-              s.pincodeFirst && !loaded.pincodeDirectory
-                ? copy.address.directoryMissing
-                : copy.address.pincodeFirstHint,
-            control: (
-              <Switch
-                aria-label={copy.address.pincodeFirst}
-                checked={s.pincodeFirst}
-                onCheckedChange={(pincodeFirst) => patch({ pincodeFirst })}
-              />
-            ),
-          },
-          {
-            id: 'minimum',
-            title: r.minimum,
-            value: s.minimumOrderPaise > 0 ? fmt.money(s.minimumOrderPaise) : r.noMinimum,
-          },
-          {
-            id: 'fields',
-            title: rules.rows.fields,
-            value: rules.rows.fieldsValue(
-              s.fields.name === 'split' ? rules.rows.nameSplit : rules.rows.nameFull,
-              s.fields.company === 'required'
-                ? rules.rows.companyRequired
-                : s.fields.company === 'optional'
-                  ? rules.rows.companyOptional
-                  : rules.rows.companyHidden,
-            ),
-          },
-          {
-            id: 'cod',
-            title: r.cod,
-            value: loaded.codEnabled ? r.codOn : r.codOff,
-            help: copy.cod.moved,
-          },
-          {
-            // One choice: in the row itself, like the PIN code switch.
-            id: 'recommended',
-            title: recCopy.title,
-            value: recCopy.hint,
-            control: (
-              <NativeSelect
-                aria-label={recCopy.title}
-                value={s.recommendedMethod}
-                onChange={(e) => patch({ recommendedMethod: e.target.value })}
-              >
-                {recommendedOptions.map((o) => (
-                  <NativeSelectOption key={o.value} value={o.value}>
-                    {o.label}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-            ),
-          },
-          {
-            id: 'cart-limit',
-            title: rules.rows.cartLimit,
-            value:
-              s.cartLimit.maxPerProduct > 0
-                ? rules.rows.limitValue(s.cartLimit.maxPerProduct)
-                : s.cartLimit.overrides.length > 0
-                  ? rules.rows.overrides(s.cartLimit.overrides.length)
-                  : rules.rows.noLimit,
-          },
-          {
-            id: 'content',
-            title: rules.rows.content,
-            value: textEdits > 0 ? rules.rows.contentEdited(textEdits) : rules.rows.contentDefault,
-          },
-          {
-            // Order processing: one switch, in the row like the PIN code one.
-            id: 'archive-cancelled',
-            title: r.archiveCancelled,
-            value: r.archiveCancelledHint,
-            control: (
-              <Switch
-                aria-label={r.archiveCancelled}
-                checked={s.archiveCancelled}
-                onCheckedChange={(archiveCancelled) => patch({ archiveCancelled })}
-              />
-            ),
-          },
-          { id: 'branding', title: r.branding, value: r.brandingValue },
-        ]
-      : []
+  // The details that open in place (`?open=`, old `#anchors`); the first screen is `CheckoutHome`.
+  const rows = [
+    { id: 'contact', title: r.contact },
+    { id: 'minimum', title: r.minimum },
+    { id: 'fields', title: rules.rows.fields },
+    { id: 'cod', title: r.cod, help: copy.cod.moved },
+    { id: 'cart-limit', title: rules.rows.cartLimit },
+    { id: 'content', title: rules.rows.content },
+    { id: 'branding', title: r.branding },
+  ]
+  const recommendedSelect = s ? (
+    <Select
+      value={s.recommendedMethod || AUTOMATIC}
+      onValueChange={(v) => v !== null && patch({ recommendedMethod: v === AUTOMATIC ? '' : v })}
+    >
+      <SelectTrigger aria-label={recCopy.title}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {recommendedOptions.map((o) => (
+          <SelectItem key={o.value} value={o.value || AUTOMATIC}>
+            {o.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  ) : null
 
   return (
     <div className="flex flex-col gap-4">
@@ -258,10 +196,17 @@ export default function CheckoutSettings() {
         <SettingsDrill
           rows={rows}
           backLabel={r.back}
-          header={{
-            title: copy.title,
-            subtitle: copy.subtitle,
-          }}
+          header={{ title: copy.title }}
+          home={
+            <CheckoutHome
+              settings={s}
+              storeName={loaded.storeName}
+              pincodeDirectory={loaded.pincodeDirectory}
+              textEdits={textEdits}
+              recommended={recommendedSelect}
+              patch={patch}
+            />
+          }
         >
           <SettingsDrillPanel id="contact">
             <SettingsCard>

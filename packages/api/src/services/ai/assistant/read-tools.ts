@@ -41,7 +41,7 @@ import { day, type Fact, money, read, safeTitle, type ToolEnv } from '../store-t
 import { findCollections, oneProduct, ProposalProblem } from './actions/resolve'
 
 /** `table`: the rows for the admin only; the assistant takes it off before the model reads it. */
-export type ReadOutput = { facts: Fact[]; shared?: string[]; table?: AnswerTable }
+type ReadOutput = { facts: Fact[]; shared?: string[]; table?: AnswerTable }
 
 function guarded(env: ToolEnv, text: string | null | undefined, max = 400): string {
   const g = guardData(text, max)

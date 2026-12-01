@@ -40,7 +40,6 @@ const ALLOWLIST: Record<string, number> = {
   'apps/admin/src/components/privacy/data-request-detail.tsx': 1,
   'apps/admin/src/components/returns/return-outcome-card.tsx': 2,
   'apps/admin/src/components/themes/customize/link-target-rows.tsx': 1,
-  'apps/admin/src/components/themes/customizer-top-bar.tsx': 1,
   'apps/admin/src/data/apps.ts': 4,
   'apps/admin/src/data/media.ts': 1,
   'apps/admin/src/data/orders.ts': 2,

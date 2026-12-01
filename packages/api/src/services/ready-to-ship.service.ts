@@ -23,9 +23,9 @@ import { alias } from 'drizzle-orm/pg-core'
 export const orderNumberIn = (search: string | undefined): number | null =>
   search && /^#?\d{1,9}$/.test(search) ? Number(search.replace('#', '')) : null
 
-export type ReadyToShipFilter = { page: number; perPage: number; search?: string | undefined }
+type ReadyToShipFilter = { page: number; perPage: number; search?: string | undefined }
 
-export type ReadyToShipRow = {
+type ReadyToShipRow = {
   /** The row's own id: its parcel, or the order when it ships whole (no open parcel). */
   id: string
   orderId: string

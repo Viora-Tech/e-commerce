@@ -1,4 +1,5 @@
 export * from './ai-schema'
+export * from './analytics-schema'
 export * from './api-access-schema'
 export * from './app-schema'
 export * as authSchema from './auth-schema'

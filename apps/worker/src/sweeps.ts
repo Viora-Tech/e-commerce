@@ -2,7 +2,7 @@ import { logger } from '@commerce/observability/logging'
 import { type IORedis, KEEP_FINISHED, Queue, SWEEPS_QUEUE, Worker } from '@commerce/queue'
 
 /** When a sweep runs: every N ms, or a cron pattern (India time unless `tz` says otherwise). */
-export type SweepSchedule = { every: number } | { pattern: string; tz?: string }
+type SweepSchedule = { every: number } | { pattern: string; tz?: string }
 
 /**
  * One scheduled job: what it runs and when. `name` is its job name and scheduler id on the shared

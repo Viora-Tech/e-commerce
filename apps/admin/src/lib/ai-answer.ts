@@ -5,7 +5,7 @@
  */
 
 export type AnswerSpan = { text: string; bold: boolean }
-export type AnswerBlock = { type: 'p'; spans: AnswerSpan[] } | { type: 'ul'; items: AnswerSpan[][] }
+type AnswerBlock = { type: 'p'; spans: AnswerSpan[] } | { type: 'ul'; items: AnswerSpan[][] }
 
 const BULLET = /^\s*(?:[-*•]|\d+[.)])\s+/
 

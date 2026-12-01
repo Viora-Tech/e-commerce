@@ -1,7 +1,7 @@
 import { CONSENT_COOKIE, decodeConsent } from '@commerce/core/consent'
 
 /** Search & discovery events from the browser, sent through the page-view beacon. */
-export type DiscoveryBeaconEvent =
+type DiscoveryBeaconEvent =
   | { kind: 'search'; query: string; results: number }
   | { kind: 'impression'; source: 'related' | 'complementary'; handle: string }
   | {

@@ -1,10 +1,10 @@
 import { siteConfig } from '@commerce/config/site'
 import type { PlanId } from '@commerce/core/billing'
 
-/** Copy for Settings → Plan & billing, Change plan and Move to (Figma 931:9997, 931:10521, 931:11086). */
+/** Copy for Settings → Plan, Change plan and Move to (Figma 931:9997, 931:10521, 931:11086). */
 export const billingContent = {
-  title: 'Plan & billing',
-  subtitle: 'Your plan, what this month used, and your bills.',
+  title: 'Plan',
+  subtitle: 'Your plan, what this month used, and the apps you pay for.',
   viewAllPlans: 'View all plans',
   compareYes: 'Yes',
   compareNo: 'No',
@@ -165,7 +165,7 @@ export const billingContent = {
     action: 'Change plan',
     subtitle:
       'Prices exclude 18% GST. Orders never stop: past the included orders, each one adds a small fee.',
-    back: 'Plan & billing',
+    back: 'Plan',
     basedOn: (orders: string) => `Based on ${orders} orders this month`,
     current: 'Current',
     currentPlan: 'Current plan',

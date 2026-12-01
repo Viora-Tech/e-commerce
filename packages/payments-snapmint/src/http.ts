@@ -48,14 +48,14 @@ export class SnapmintApiError extends Error {
   }
 }
 
-export type SnapmintKeys = {
+type SnapmintKeys = {
   merchantId: string
   merchantKey: string
   merchantToken: string
   mode: 'test' | 'live'
 }
 
-export type SnapmintCall = {
+type SnapmintCall = {
   host: 'pay' | 'api' | 'ext'
   method: 'GET' | 'POST'
   path: string
@@ -75,7 +75,7 @@ export type SnapmintCall = {
 const HOSTS = { pay: PAY_HOSTS, api: API_HOSTS, ext: EXT_HOSTS } as const
 
 /** Visibility V2's `Authorization: Basic base64(mid:merchantSecret)`; the secret is the key. */
-export const snapmintBasicAuth = (keys: Pick<SnapmintKeys, 'merchantId' | 'merchantKey'>) =>
+const snapmintBasicAuth = (keys: Pick<SnapmintKeys, 'merchantId' | 'merchantKey'>) =>
   `Basic ${btoa(`${keys.merchantId}:${keys.merchantKey}`)}`
 
 export async function snapmintRequest<T>(

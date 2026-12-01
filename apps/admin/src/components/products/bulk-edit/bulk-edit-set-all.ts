@@ -33,7 +33,7 @@ export const SET_ALL_ACTIONS = {
 
 export type SetAllKey = keyof typeof SET_ALL_ACTIONS
 export type SetAllAction = (typeof SET_ALL_ACTIONS)[SetAllKey][number]
-export type MoneyAction = (typeof MONEY_ACTIONS)[number]
+type MoneyAction = (typeof MONEY_ACTIONS)[number]
 export type SetAllChange = { key: SetAllKey; action: SetAllAction; value: string }
 
 export const SET_ALL_KEYS = Object.keys(SET_ALL_ACTIONS) as SetAllKey[]

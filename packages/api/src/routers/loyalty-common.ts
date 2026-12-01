@@ -6,7 +6,7 @@ import { LoyaltyError, type LoyaltySettings, loyaltyState, StoreCreditError } fr
 import type { StoreTx } from '@commerce/db'
 import { ORPCError } from '@orpc/server'
 
-export type LoyaltyCtx = { tx: StoreTx; scope: { storeId: string } }
+type LoyaltyCtx = { tx: StoreTx; scope: { storeId: string } }
 
 /** The app's settings; PRECONDITION_FAILED when the store has not installed it. */
 export async function requireInstalled(context: LoyaltyCtx): Promise<LoyaltySettings> {

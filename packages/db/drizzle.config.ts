@@ -6,6 +6,7 @@ export default defineConfig({
     './src/schema.ts',
     './src/shipping-schema.ts',
     './src/ai-schema.ts',
+    './src/analytics-schema.ts',
     './src/api-access-schema.ts',
     './src/app-schema.ts',
     './src/automation-schema.ts',

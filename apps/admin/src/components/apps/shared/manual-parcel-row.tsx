@@ -2,7 +2,13 @@
 
 import { ExternalLink, Printer, Save } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@commerce/ui/shadcn/select'
 import Link from 'next/link'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -113,18 +119,18 @@ export default function ManualParcelRow({
         </span>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <NativeSelect
-          size="sm"
-          aria-label={copy.status}
-          value={status}
-          onChange={(e) => setStatus(e.target.value as ManualStatus)}
-        >
-          {STATUSES.map((s) => (
-            <NativeSelectOption key={s} value={s}>
-              {copy.statuses[s] ?? s}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
+        <Select value={status} onValueChange={(v) => v !== null && setStatus(v as ManualStatus)}>
+          <SelectTrigger size="sm" aria-label={copy.status}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {STATUSES.map((s) => (
+              <SelectItem key={s} value={s}>
+                {copy.statuses[s] ?? s}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <Button loading={saving} size="sm" onClick={handleSave} disabled={!changed || saving}>
           <Save aria-hidden="true" />
           {copy.update}

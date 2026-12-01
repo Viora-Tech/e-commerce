@@ -14,7 +14,7 @@ const PHOTO_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
 /** Per IP and store; the per-conversation limit (5 an hour) applies when it is sent. */
 const PHOTO_RULE = { limit: 10, windowMs: 60 * 60_000 }
 
-export type ChatPhotoJson = { ok: true; token: string; url: string } | { ok: false; error: string }
+type ChatPhotoJson = { ok: true; token: string; url: string } | { ok: false; error: string }
 
 /**
  * One chat photo, saved like an upload (the media pipeline strips location data and makes the

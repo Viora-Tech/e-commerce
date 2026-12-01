@@ -23,11 +23,7 @@ export const customerSourceId = (c: Pick<NCustomer, 'sourceId' | 'email' | 'phon
  * (`customer.phone_index`), never `eq(customer.phone, ...)` — that would never hit
  * once a row's phone is encrypted (`packages/core/src/customers/phone-crypto.ts`).
  */
-export async function matchCustomer(
-  tx: StoreTx,
-  c: NCustomer,
-  secret: string,
-): Promise<string | null> {
+async function matchCustomer(tx: StoreTx, c: NCustomer, secret: string): Promise<string | null> {
   const mapped = await findMapping(tx, 'customers', customerSourceId(c))
   if (mapped) {
     const [row] = await tx.select({ id: customer.id }).from(customer).where(eq(customer.id, mapped))

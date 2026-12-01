@@ -17,9 +17,15 @@ type AttributedSalesCardProps = {
   days: string[]
   /** Attribution's full-width version: a taller chart with a daily / weekly switch. */
   detailed?: boolean
+  /** Dated legend (Shopify's "1 Nov – 1 Dec 2026"); no dashed line when `previous` is null. */
+  legend?: { current: string; previous: string | null }
 }
 
 type Grain = 'day' | 'week'
+type Series = 'value' | 'before'
+
+const LEGEND_BUTTON =
+  'flex items-center gap-1.5 rounded-sm px-1 transition-opacity hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-[pressed=false]:opacity-50'
 
 /** Day-by-day values folded into 7-day buckets, labelled by each week's first day. */
 function byWeek(days: string[], current: number[], before: number[]): TrendPoint[] {
@@ -42,11 +48,19 @@ export default function AttributedSalesCard({
   total,
   days,
   detailed = false,
+  legend,
 }: AttributedSalesCardProps) {
   // Hooks
   const copy = useCopy(growthHomeContent.attributed)
   const fmt = useFormat()
   const [grain, setGrain] = useState<Grain>('day')
+  /** Shopify's legend entries are buttons: each hides or shows its line. */
+  const [hidden, setHidden] = useState<Series[]>([])
+
+  // Event handlers
+  const handleLegend = (key: Series) => {
+    setHidden((now) => (now.includes(key) ? now.filter((k) => k !== key) : [...now, key]))
+  }
 
   // Render logic
   const current = attributed?.series ?? []
@@ -93,13 +107,55 @@ export default function AttributedSalesCard({
       <GrowthTrendChart
         points={points}
         series={[
-          { key: 'before', label: copy.previous, color: 'var(--muted-foreground)', dashed: true },
-          { key: 'value', label: copy.current, color: 'var(--chart-1)' },
+          ...((legend && legend.previous === null) || hidden.includes('before')
+            ? []
+            : [
+                {
+                  key: 'before',
+                  label: legend?.previous ?? copy.previous,
+                  color: 'var(--muted-foreground)',
+                  dashed: true,
+                },
+              ]),
+          ...(hidden.includes('value')
+            ? []
+            : [{ key: 'value', label: legend?.current ?? copy.current, color: 'var(--chart-1)' }]),
         ]}
         formatValue={fmt.moneyCompact}
         emptyNote={copy.empty}
         className={detailed ? 'h-64' : 'h-44'}
       />
+      {legend ? (
+        <ul className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-caption text-muted-foreground">
+          <li>
+            <button
+              type="button"
+              aria-pressed={!hidden.includes('value')}
+              className={LEGEND_BUTTON}
+              onClick={() => handleLegend('value')}
+            >
+              <span aria-hidden className="size-2 rounded-full bg-chart-1" />
+              {legend.current}
+            </button>
+          </li>
+          {legend.previous ? (
+            <li>
+              <button
+                type="button"
+                aria-pressed={!hidden.includes('before')}
+                className={LEGEND_BUTTON}
+                onClick={() => handleLegend('before')}
+              >
+                <span
+                  aria-hidden
+                  className="size-2 rounded-full border border-dashed border-muted-foreground"
+                />
+                {legend.previous}
+              </button>
+            </li>
+          ) : null}
+        </ul>
+      ) : null}
     </Card>
   )
 }

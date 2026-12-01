@@ -50,7 +50,7 @@ import { staffContent } from '@/data/staff'
  */
 export type StatusTone = 'success' | 'pending' | 'error' | 'info' | 'accent' | 'neutral'
 
-export type StatusEntry = {
+type StatusEntry = {
   label: string
   tone: StatusTone
   /** 24px glyph for the `glyph` variant; falls back to the dot when absent. */
@@ -63,7 +63,7 @@ const entry = (label: string, tone: StatusTone, glyph?: IconComponent): StatusEn
   glyph,
 })
 
-export const STATUS = {
+const STATUS = {
   /** An order's lifecycle; drafts and archived-like states read neutral. */
   order: {
     draft: entry(ordersContent.status.draft, 'neutral'),

@@ -8,13 +8,6 @@ const OWED: ReadonlySet<string> = new Set(['unpaid', 'authorized', 'partially_pa
 const TO_PACK: ReadonlySet<string> = new Set(['unfulfilled', 'partially_fulfilled'])
 const ON_ITS_WAY: ReadonlySet<string> = new Set(['fulfilled', 'shipped', 'partially_delivered'])
 
-/** The order page's action label for each move (`orderDetailContent.actions`). */
-export const MOVE_ACTION = {
-  paid: 'markPaid',
-  fulfilled: 'fulfil',
-  delivered: 'deliver',
-} as const satisfies Record<OrderMove, string>
-
 /** What else decides the move, beyond the three statuses. */
 export type MoveFacts = {
   /** Cash on delivery: the courier collects it, so it never blocks packing. */

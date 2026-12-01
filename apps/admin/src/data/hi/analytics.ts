@@ -1,6 +1,8 @@
 import { siteConfig } from '@commerce/config/site'
 import { analyticsContent } from '@/data/analytics'
 import { translation } from '@/lib/i18n'
+import analyticsDashboard from './analytics-dashboard'
+import analyticsTargets from './analytics-targets'
 
 export default [
   translation(analyticsContent, {
@@ -462,4 +464,6 @@ export default [
       updating: 'हर 15 सेकंड में अपडेट',
     },
   }),
+  analyticsDashboard,
+  analyticsTargets,
 ]

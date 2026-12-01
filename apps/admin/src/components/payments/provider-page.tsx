@@ -1,6 +1,6 @@
 'use client'
 
-import { CircleCheck, Pause, PlugConnect, StarIcon } from '@commerce/ui/icons'
+import { PlugConnect, StarIcon } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Card, CardContent } from '@commerce/ui/shadcn/card'
 import Link from 'next/link'
@@ -8,13 +8,11 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import ActionMenu from '@/components/layout/action-menu'
 import BackLink from '@/components/layout/back-link'
-import ConfirmDialog from '@/components/layout/confirm-dialog'
 import PageHeader from '@/components/layout/page-header'
 import SectionPageSkeleton from '@/components/layout/section-page-skeleton'
 import StatusChip from '@/components/layout/status-chip'
 import SettingsCard from '@/components/settings/settings-card'
 import LoadFailed from '@/components/states/load-failed'
-import { paymentModesContent } from '@/data/payment-modes'
 import { paymentProvidersContent } from '@/data/payment-providers'
 import { gatewayCatalogue, PAYMENTS_PAGE_HREF, paymentsSetupContent } from '@/data/payments-setup'
 import { razorpayWebsitesContent } from '@/data/razorpay-websites'
@@ -26,13 +24,13 @@ import GatewayLogo from './gateway-logo'
 import GatewayModeSwitch from './gateway-mode-switch'
 import PaymentCaptureCard from './payment-capture-card'
 import ProviderAboutCard from './provider-about-card'
+import ProviderActiveButton from './provider-active-button'
 import ProviderMethodsCard from './provider-methods-card'
 import { mainProviderId, providerStatus } from './provider-status'
 import ProviderStatusChip from './provider-status-chip'
 import RazorpayWebsiteList from './razorpay-website-list'
 import TestModeBar from './test-mode-bar'
-import { type GatewayApp, isGatewayId, isModeGateway, type PaymentsSetup, routesFor } from './types'
-import { useGatewayActive } from './use-gateway-active'
+import { type GatewayApp, isGatewayId, type PaymentsSetup, routesFor } from './types'
 
 type ProviderPageProps = {
   providerId: string
@@ -42,9 +40,10 @@ type ProviderPageProps = {
 const WEBSITES_ID = 'razorpay-websites'
 
 /**
- * One payment provider's page (Settings → Payments → Razorpay), Shopify style: its name and
- * status with Manage keys and More actions (make main, deactivate), then About, Live/Test,
- * payment capture, the ways to pay it takes and, for Razorpay, the websites it must allow.
+ * One payment provider's page (Settings → Payments → Razorpay), laid out like Shopify's: its
+ * name and status (More actions: make main), Connected account with Manage keys, a card of
+ * fees and health, Live/Test, payment capture, the ways to pay it takes, Razorpay's websites,
+ * and Activate / Deactivate at the foot, right-aligned.
  */
 export default function ProviderPage({ providerId }: ProviderPageProps) {
   // Hooks
@@ -150,6 +149,7 @@ export default function ProviderPage({ providerId }: ProviderPageProps) {
           <RazorpayWebsiteList websites={setup.razorpayWebsites} />
         </SettingsCard>
       ) : null}
+      <ProviderActiveButton setup={setup} gateway={gateway} onChanged={reload} />
     </div>
   )
 }
@@ -160,15 +160,10 @@ type ProviderActionsProps = {
   onChanged: () => Promise<void>
 }
 
-/** The header's Manage keys and More actions (make main provider, deactivate / activate). */
+/** The header's More actions: make this the main provider (with several to choose from). */
 function ProviderActions({ setup, gateway, onChanged }: ProviderActionsProps) {
   // Hooks
   const { provider: copy } = useCopy(paymentProvidersContent)
-  const { active: activeCopy } = useCopy(paymentModesContent)
-  const { asking, setAsking, busy, deactivate, activate, confirmOff } = useGatewayActive(
-    gateway,
-    onChanged,
-  )
   const [saving, setSaving] = useState(false)
 
   // Event handlers
@@ -188,62 +183,20 @@ function ProviderActions({ setup, gateway, onChanged }: ProviderActionsProps) {
     }
   }
 
-  // Render logic
+  // Early returns
   const canMakeMain =
     isGatewayId(gateway.id) &&
     setup.routing.gateways.length > 1 &&
     mainProviderId(setup) !== gateway.id
-  const canSwitch = isModeGateway(gateway.id)
-  const online = setup.gateways.filter((g) => g.connected)
-  const onlyOnline = online.length === 1 && online[0]?.id === gateway.id
+  if (!canMakeMain) return null
 
   return (
-    <>
-      <Button
-        variant="outline"
-        nativeButton={false}
-        render={<Link href={routes.apps.connect(gateway.id)} />}
-      >
-        {copy.manageKeys}
-      </Button>
-      <ActionMenu
-        label={copy.more}
-        trigger="button"
-        variant="outline"
-        loading={saving || busy}
-        disabled={!canMakeMain && !canSwitch}
-        items={[
-          {
-            label: copy.makeMain,
-            icon: StarIcon,
-            onSelect: handleMakeMain,
-            hidden: !canMakeMain,
-          },
-          {
-            label: activeCopy.activate(gateway.name),
-            icon: CircleCheck,
-            onSelect: activate,
-            hidden: !canSwitch || gateway.connected,
-          },
-          {
-            label: activeCopy.deactivate(gateway.name),
-            icon: Pause,
-            destructive: true,
-            onSelect: deactivate,
-            hidden: !canSwitch || !gateway.connected,
-          },
-        ]}
-      />
-      <ConfirmDialog
-        tone="destructive"
-        open={asking}
-        onOpenChange={setAsking}
-        title={activeCopy.offTitle}
-        body={onlyOnline ? `${activeCopy.offBody} ${activeCopy.onlyOnline}` : activeCopy.offBody}
-        confirmLabel={activeCopy.confirmOff}
-        busy={busy}
-        onConfirm={confirmOff}
-      />
-    </>
+    <ActionMenu
+      label={copy.more}
+      trigger="button"
+      variant="outline"
+      loading={saving}
+      items={[{ label: copy.makeMain, icon: StarIcon, onSelect: handleMakeMain }]}
+    />
   )
 }

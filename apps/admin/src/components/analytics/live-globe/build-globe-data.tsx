@@ -6,7 +6,7 @@ import type { Locale } from '@/lib/i18n'
 import { formatPaise } from '@/lib/money'
 import type { GlobeArc, GlobeMarker } from './types'
 
-export type GlobeData = {
+type GlobeData = {
   markers: GlobeMarker[]
   arcs: GlobeArc[]
   newestOrderId: string | null

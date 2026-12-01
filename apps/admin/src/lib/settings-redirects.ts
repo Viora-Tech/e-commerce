@@ -6,7 +6,7 @@
  * Temporary (307) rather than permanent: browsers cache a 308 for good, and settings may move
  * again. A test checks every source is gone from the app and every destination is a real page.
  */
-export type SettingsRedirect = { source: string; destination: string }
+type SettingsRedirect = { source: string; destination: string }
 
 export const SETTINGS_REDIRECTS: SettingsRedirect[] = [
   // "General" is now "Store details".

@@ -5,7 +5,7 @@ import Link from 'next/link'
 import EmptyState from './empty-state'
 import PageBody from './page-body'
 
-export type SectionEmptyContent = {
+type SectionEmptyContent = {
   heading: string
   body: string
   /** Optional link to the nearest thing that works today. */

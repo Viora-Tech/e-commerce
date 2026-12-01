@@ -40,7 +40,7 @@ type PurchaseOrderCounts = Awaited<ReturnType<typeof api.purchaseOrders.counts>>
 type ListResult = Awaited<ReturnType<typeof api.purchaseOrders.list>>
 
 /** First page rendered on the server so the table never paints empty. */
-export type PurchaseOrdersInitial = {
+type PurchaseOrdersInitial = {
   query: ListQuery<PurchaseOrderStatus>
   result: ListResult
   counts: PurchaseOrderCounts

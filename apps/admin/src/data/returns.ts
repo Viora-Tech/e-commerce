@@ -252,32 +252,6 @@ export const orderReturnsContent = {
   },
 } as const
 
-/** Shipments workspace RTO tab. */
-export const rtoTabContent = {
-  tab: 'RTO',
-  period: 'Last 30 days',
-  tiles: {
-    count: 'Parcels came back',
-    rate: 'RTO rate',
-    goods: 'Value of goods',
-    courier: 'Courier charges',
-    open: 'Waiting for you',
-  },
-  rateOf: (n: number) => `of ${n} shipments`,
-  missing: (n: number) =>
-    n === 1 ? '1 RTO has no charge added' : `${n} RTOs have no charge added`,
-  listTitle: 'RTO parcels',
-  empty: 'No parcels came back. Nice.',
-  columns: {
-    task: 'RTO',
-    order: 'Order',
-    customer: 'Customer',
-    value: 'Value',
-    status: 'Status',
-    when: 'Came back',
-  },
-} as const
-
 /** Settings → Returns. */
 export const returnSettingsContent = {
   title: 'Returns',

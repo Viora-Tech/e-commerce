@@ -1,6 +1,7 @@
 'use client'
 
 import { RETURN_REASONS, type ReturnPolicy, type ReturnReason } from '@commerce/core/returns'
+import { ArrowLeftRight, ClipboardList, CreditCard, RotateCcw } from '@commerce/ui/icons'
 import { Input } from '@commerce/ui/shadcn/input'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -23,6 +24,7 @@ import SettingsCard from './settings-card'
 import SettingsDrill from './settings-drill'
 import SettingsDrillPanel from './settings-drill-panel'
 import SettingsRow from './settings-row'
+import SettingsSectionsHome from './settings-sections-home'
 
 const clampDays = (raw: string): number => {
   const n = Math.round(Number(raw))
@@ -115,6 +117,55 @@ export default function ReturnsSettings() {
       ]
     : []
 
+  const value: Record<string, string> = Object.fromEntries(rows.map((row) => [row.id, row.value]))
+  const home = (
+    <SettingsSectionsHome
+      sections={[
+        {
+          id: 'returns-rules',
+          heading: r.rulesHeading,
+          description: r.rulesHeadingHint,
+          rows: [
+            {
+              id: 'requests',
+              icon: <RotateCcw />,
+              title: r.requests,
+              hint: r.requestsHint,
+              value: value.requests,
+            },
+            {
+              id: 'reasons',
+              icon: <ClipboardList />,
+              title: r.reasons,
+              hint: r.reasonsHint,
+              value: value.reasons,
+            },
+            {
+              id: 'rules',
+              icon: <ArrowLeftRight />,
+              title: r.rules,
+              hint: r.rulesHint,
+              value: value.rules,
+            },
+          ],
+        },
+        {
+          id: 'returns-refunds',
+          heading: r.refundHeading,
+          rows: [
+            {
+              id: 'refund',
+              icon: <CreditCard />,
+              title: r.refund,
+              hint: r.refundHint,
+              value: value.refund,
+            },
+          ],
+        },
+      ]}
+    />
+  )
+
   return (
     <div className="flex flex-col gap-4">
       <SaveBar
@@ -133,6 +184,7 @@ export default function ReturnsSettings() {
       ) : (
         <SettingsDrill
           rows={rows}
+          home={home}
           backLabel={r.back}
           header={{
             title: copy.title,

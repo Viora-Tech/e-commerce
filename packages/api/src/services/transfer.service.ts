@@ -21,7 +21,7 @@ import { lineDetails } from './purchase-order.service'
 type TransferStatus = 'draft' | 'in_transit' | 'received'
 
 /** The list's filter panel; arrays are "any of", each part combines with the tab and search. */
-export type TransferListFilters = {
+type TransferListFilters = {
   statuses?: TransferStatus[] | undefined
   fromLocationIds?: string[] | undefined
   toLocationIds?: string[] | undefined

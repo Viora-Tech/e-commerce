@@ -11,7 +11,7 @@ const count = (n: number) => n.toLocaleString('en-IN')
 /** The paid plans' fee rates, lowest to highest: "0.5–1%". */
 const feeRange = `${pro.feePercent}–${starter.feePercent}%`
 
-export type PlanKey = PlanId
+type PlanKey = PlanId
 
 export type Plan = {
   key: PlanKey

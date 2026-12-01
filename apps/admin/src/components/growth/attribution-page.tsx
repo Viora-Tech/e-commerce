@@ -1,119 +1,155 @@
 'use client'
 
-import type { MarketingOverview } from '@commerce/api'
+import type { MarketingKpi, MarketingOverview } from '@commerce/api'
+import type { TrafficFilter } from '@commerce/core/marketing'
+import { TrendingUp } from '@commerce/ui/icons'
 import { useState } from 'react'
-import RangePicker from '@/components/analytics/range-picker'
-import DataCard from '@/components/layout/data-card'
+import AnalyticsRangeBar from '@/components/analytics/analytics-range-bar'
+import AnalyticsTopBar from '@/components/analytics/analytics-top-bar'
 import PageBody from '@/components/layout/page-body'
-import PageHeader from '@/components/layout/page-header'
-import StatusChip from '@/components/layout/status-chip'
 import PageState from '@/components/states/page-state'
-import { growthOverviewContent } from '@/data/growth'
 import { growthAttributionContent } from '@/data/growth-home'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import { type RangeState, rangeQuery } from '@/lib/analytics-range'
 import { routes } from '@/lib/routes'
-import BestSourceCallout from './best-source-callout'
-import FunnelCard from './funnel-card'
-import GrowthKpiStrip from './growth-kpi-strip'
-import OutcomesCard from './outcomes-card'
-import AttributedSalesCard from './overview/attributed-sales-card'
+import AttributionModelMenu from './attribution-model-menu'
+import AttributionMore from './attribution-more'
+import AttributionTile from './attribution-tile'
+import AttributionTrafficMenu from './attribution-traffic-menu'
+import AttributionViewMenu from './attribution-view-menu'
 import ChannelsChartCard from './overview/channels-chart-card'
-import SessionsCard from './overview/sessions-card'
-import TrafficTypeCard from './overview/traffic-type-card'
-import SourceOrChannelCard from './source-or-channel-card'
+import PathToPurchaseView from './path-to-purchase-view'
 import TopCampaignsCard from './top-campaigns-card'
 import { useOverviewRange } from './use-overview-range'
+
+type View = 'performance' | 'path'
 
 type AttributionPageProps = {
   initialRange: RangeState
   initial: MarketingOverview
+  /** The traffic pill the server read (`?traffic=`); Shopify's default is Marketing traffic. */
+  initialTraffic: TrafficFilter
+  /** `?view=path` opens Path to purchase. */
+  initialView: View
+}
+
+/** Shopify's four tiles, in its order. */
+const TILES = ['total_sales', 'orders', 'aov', 'sessions'] as const
+
+/** The page's address for a range, traffic pill and view, defaults left out. */
+function pageUrl(range: RangeState, traffic: TrafficFilter, view: View): string {
+  const base = rangeQuery(range)
+  const extra = [
+    traffic !== 'marketing' ? `traffic=${traffic}` : null,
+    view === 'path' ? 'view=path' : null,
+  ].filter(Boolean)
+  const query = extra.length > 0 ? `${base ? `${base}&` : '?'}${extra.join('&')}` : base
+  return `${routes.growth.attribution()}${query}`
 }
 
 /**
- * Growth → Attribution, the detailed report behind the overview: the tiles against the
- * previous period, sessions by traffic type, how credit is given, attributed sales and
- * sessions over time, a by-channel chart, sales by source or channel (first-time vs returning, paid/organic, campaigns under
- * each source), what marketing earned and the top campaigns.
+ * Growth → Attribution as Shopify's: the slim bar ("‹" to Growth, the title and the
+ * Performance / Path to purchase switch), the date and compare pills with the attribution model
+ * and traffic pills on the right, Total sales / Orders / Average order value / Sessions, then Top
+ * performing marketing channels and campaigns. Our own reports sit folded under them.
  */
-export default function AttributionPage({ initialRange, initial }: AttributionPageProps) {
+export default function AttributionPage({
+  initialRange,
+  initial,
+  initialTraffic,
+  initialView,
+}: AttributionPageProps) {
   // Hooks
   const copy = useCopy(growthAttributionContent)
-  const report = useCopy(growthOverviewContent)
   const fmt = useFormat()
   const [range, setRange] = useState(initialRange)
-  const { data, loading, failed, retry } = useOverviewRange(range, initialRange, initial)
+  const [traffic, setTraffic] = useState(initialTraffic)
+  const [view, setView] = useState(initialView)
+  const { data, loading, failed, retry } = useOverviewRange(
+    range,
+    initialRange,
+    initial,
+    traffic,
+    initialTraffic,
+  )
+
+  // Helpers
+  const kpi = (id: MarketingKpi['id']) => data.kpis.find((k) => k.id === id)
+  const tileValue = (id: (typeof TILES)[number], value: number) => {
+    if (id === 'sessions' || id === 'orders') return fmt.number(value)
+    if (id === 'aov' && value === 0) return '-'
+    return fmt.moneyWhole(value)
+  }
 
   // Event handlers
   const handleRange = (next: RangeState) => {
     setRange(next)
-    window.history.replaceState(null, '', `${routes.growth.attribution()}${rangeQuery(next)}`)
+    window.history.replaceState(null, '', pageUrl(next, traffic, view))
+  }
+
+  const handleTraffic = (next: TrafficFilter) => {
+    setTraffic(next)
+    window.history.replaceState(null, '', pageUrl(range, next, view))
+  }
+
+  const handleView = (next: View) => {
+    setView(next)
+    window.history.replaceState(null, '', pageUrl(range, traffic, next))
   }
 
   // Render logic
-  const kpi = (id: string) => data.kpis.find((k) => k.id === id)
-  const o = data.outcomes
-  const bestRow = data.sources.find((r) => r.source === data.bestSource) ?? null
+  const comparing = (range.compare ?? 'previous') !== 'none'
 
   return (
     <PageBody>
-      <PageHeader
-        title={copy.title}
-        summary={copy.summary}
-        back={{ label: copy.back, href: routes.growth.home() }}
+      <AnalyticsTopBar
+        section={{ label: copy.title, href: routes.growth.attribution(), icon: TrendingUp }}
+        back={routes.growth.home()}
+        after={<AttributionViewMenu value={view} onChange={handleView} />}
       />
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <RangePicker value={range} onChange={handleRange} />
-        <span className="text-caption text-muted-foreground">{copy.compare}</span>
-      </div>
-      {failed === 'no-access' ? (
+      <AnalyticsRangeBar
+        value={range}
+        onChange={handleRange}
+        actions={
+          view === 'performance' ? (
+            <>
+              <AttributionModelMenu />
+              <AttributionTrafficMenu value={traffic} onChange={handleTraffic} />
+            </>
+          ) : null
+        }
+      />
+      {view === 'path' ? (
+        <PathToPurchaseView />
+      ) : failed === 'no-access' ? (
         <PageState kind="no-access" />
       ) : failed ? (
         <PageState kind="error" heading={copy.loadFailed} onRetry={retry} />
       ) : (
         <>
-          <GrowthKpiStrip kpis={data.kpis} loading={loading} />
-          <FunnelCard funnel={data.funnel} />
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <TrafficTypeCard counts={data.trafficTypes} />
-            <DataCard title={copy.model.title} bodyClassName="flex flex-col gap-3">
-              <div className="flex flex-wrap gap-2">
-                <StatusChip dot={false}>{copy.model.rule}</StatusChip>
-                <StatusChip dot={false}>{copy.model.window}</StatusChip>
-              </div>
-              <p className="text-caption text-muted-foreground">{copy.model.body}</p>
-            </DataCard>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {TILES.map((id) => {
+              const k = kpi(id)
+              return (
+                <AttributionTile
+                  key={id}
+                  label={copy.tiles[id].label}
+                  help={copy.tiles[id].help}
+                  value={k ? tileValue(id, k.value) : '-'}
+                  delta={comparing ? (k?.delta ?? null) : null}
+                  series={k?.series ?? []}
+                  previousSeries={comparing ? k?.previousSeries : undefined}
+                  loading={loading}
+                />
+              )
+            })}
           </div>
-          <AttributedSalesCard
-            attributed={kpi('attributed_sales')}
-            total={kpi('total_sales')}
-            days={data.range.days}
-            detailed
-          />
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <SessionsCard sessions={kpi('sessions')} days={data.range.days} detailed />
-            <ChannelsChartCard channels={data.channels} detailed />
-          </div>
-          <SourceOrChannelCard
-            sources={data.sources}
+          <ChannelsChartCard
             channels={data.channels}
-            campaigns={data.campaigns}
+            viewAllHref={routes.analytics.report('sales-by-channel')}
           />
-          {bestRow ? (
-            <div className="grid grid-cols-1 items-stretch gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-              <OutcomesCard outcomes={o} />
-              <BestSourceCallout source={bestRow} />
-            </div>
-          ) : (
-            <OutcomesCard outcomes={o} />
-          )}
-          <p className="text-caption text-muted-foreground">
-            {report.outcomes.summary(
-              fmt.money(o.earnedPaise),
-              report.outcomes.periods[data.range.key] ?? report.outcomes.periods.custom ?? '',
-            )}
-          </p>
-          <TopCampaignsCard rows={data.campaigns} />
+          <TopCampaignsCard rows={data.campaigns} viewAllHref={routes.growth.campaigns()} />
+          <AttributionMore data={data} />
         </>
       )}
     </PageBody>

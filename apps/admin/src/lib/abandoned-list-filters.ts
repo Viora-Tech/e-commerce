@@ -6,12 +6,12 @@ import { dateFilterBounds, hasDateFilter, parseAsDateFilter } from '@/lib/date-f
 import { DAY_PRESETS, daysBackStart, moneyRangeGroup, paiseBound } from '@/lib/list-filter-groups'
 
 /** Mirrors ABANDONED_CONTACTS in core: an email, a phone number, or both. */
-export const CONTACT_FILTERS = ['email', 'phone', 'both'] as const
-export type ContactFilter = (typeof CONTACT_FILTERS)[number]
+const CONTACT_FILTERS = ['email', 'phone', 'both'] as const
+type ContactFilter = (typeof CONTACT_FILTERS)[number]
 
 /** Mirrors ABANDONED_CHANNELS in core: a channel, or `untracked` (none recorded). */
-export const SOURCE_FILTERS = [...MARKETING_CHANNELS, 'untracked'] as const
-export type SourceFilter = (typeof SOURCE_FILTERS)[number]
+const SOURCE_FILTERS = [...MARKETING_CHANNELS, 'untracked'] as const
+type SourceFilter = (typeof SOURCE_FILTERS)[number]
 
 /** The Abandoned checkouts filter panel. With no Last active the list keeps its 30 day window. */
 export type AbandonedFilters = {

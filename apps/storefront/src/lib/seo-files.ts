@@ -17,7 +17,7 @@ import {
 } from '@/data/seo'
 
 /** One indexable URL on the store's host. */
-export type IndexEntry = { path: string; title?: string; updatedAt?: Date | null }
+type IndexEntry = { path: string; title?: string; updatedAt?: Date | null }
 
 export type StoreIndex = {
   products: (IndexEntry & { title: string; fromPaise: number | null })[]
@@ -188,7 +188,7 @@ export function emptySitemapXml(): string {
 }
 
 /** Which crawlers robots.txt welcomes (`storefrontLock`). */
-export type CrawlerAccess = { search: boolean; ai: boolean }
+type CrawlerAccess = { search: boolean; ai: boolean }
 
 /**
  * robots.txt. Every crawler, search and AI alike, may read the catalogue; carts,

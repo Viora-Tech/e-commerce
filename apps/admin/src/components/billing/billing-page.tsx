@@ -1,136 +1,108 @@
 'use client'
 
-import type { PlanView } from '@commerce/core'
-import type { BillingInterval, NextBill, PlanId } from '@commerce/core/billing'
-import { CircleAlert, CreditCard, InfoIcon } from '@commerce/ui/icons'
+import type { AppBill, PlanView } from '@commerce/core'
+import type { NextBill } from '@commerce/core/billing'
+import { CircleAlert, CreditCard, Download, ReceiptIcon } from '@commerce/ui/icons'
 import { Alert, AlertDescription } from '@commerce/ui/shadcn/alert'
 import { Button } from '@commerce/ui/shadcn/button'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
-import { useState } from 'react'
-import { toast } from 'sonner'
 import PageHeader from '@/components/layout/page-header'
 import { billingContent } from '@/data/billing'
+import { billingPageContent } from '@/data/billing-page'
 import { useCopy, useFormat } from '@/hooks/use-copy'
-import { api } from '@/lib/api-client'
-import { daysUntil } from '@/lib/billing'
+import { billLines } from '@/lib/billing-lines'
+import { downloadCsv, toCsv } from '@/lib/csv'
 import { routes } from '@/lib/routes'
-import AppsCard, { type BoughtApp } from './apps-card'
 import type { AutopayState } from './autopay-row'
-import BillsCard from './bills-card'
-import ComparePlansDialog from './compare-plans-dialog'
-import CurrentPlanCard from './current-plan-card'
-import NextBillCard from './next-bill-card'
-import PlanMoveDialog, { type PlanTarget } from './plan-move-dialog'
-import UnlimitedPlanCard from './unlimited-plan-card'
-import UsageBillsCard from './usage-bills-card'
+import BillingCycleCard from './billing-cycle-card'
+import PastBillsCard from './past-bills-card'
 
 type BillingPageProps = {
   view: PlanView
-  apps: BoughtApp[]
+  appBills: AppBill[]
+  /** Paid app names by id. */
+  appNames: Record<string, string>
   autopay: AutopayState
   /** `projectNextBill` for this store; null with nothing to renew. */
   nextBill: NextBill | null
 }
 
 /**
- * Figma "Plan & billing" (931:9997): one open page. The plan with its usage and the usage nudge
- * beside the next bill, then apps, invoices and per-order fee bills. Plans are picked on Change
- * plan; the trial banner's "Pick a plan" opens them in a popup.
+ * Settings › Billing, laid out as Shopify's (owner, 1 Dec 2026): Billing profile top right, the
+ * current billing cycle card, then Past bills with Export bills, status tabs and one table of
+ * every plan, per-order fee and app bill. Everything is read from the store's real bills.
  */
-export default function BillingPage({ view, apps, autopay, nextBill }: BillingPageProps) {
+export default function BillingPage({
+  view,
+  appBills,
+  appNames,
+  autopay,
+  nextBill,
+}: BillingPageProps) {
   // Hooks
-  const copy = useCopy(billingContent)
+  const copy = useCopy(billingPageContent)
+  const plan = useCopy(billingContent)
   const format = useFormat()
-  const router = useRouter()
-  const [comparing, setComparing] = useState(false)
-  const [target, setTarget] = useState<PlanTarget | null>(null)
 
   // Event handlers
-  const handleChoose = (plan: PlanId, interval: BillingInterval) => {
-    setComparing(false)
-    setTarget({ plan, interval })
-  }
-  const handleCloseMove = () => setTarget(null)
-
-  const handleKeepPlan = async () => {
-    await api.billing.keepPlan()
-    toast.success(copy.current.kept)
-    router.refresh()
-  }
-
-  // Early returns
-  // A Koomerce store: nothing to choose, pay or downgrade; its apps still show.
-  if (view.unlimited)
-    return (
-      <div className="flex w-full flex-col gap-4">
-        <PageHeader title={copy.title} subtitle={copy.subtitle} />
-        <UnlimitedPlanCard view={view} />
-        <AppsCard apps={apps} />
-      </div>
+  const handleExport = () => {
+    const cols = copy.past.columns
+    const all = billLines({ plan: view.bills, fees: view.usageBills, apps: appBills })
+    const rows = all.map((l) => [
+      l.issuedAt.toISOString().slice(0, 10),
+      l.number === null ? '' : `#${l.number}`,
+      l.kind === 'plan' && l.plan
+        ? copy.past.types.plan(plan.plans[l.plan].name)
+        : l.kind === 'fees'
+          ? copy.past.types.fees(l.subject)
+          : copy.past.types.app(appNames[l.subject] ?? l.subject),
+      copy.past.states[l.status],
+      (l.amountPaise / 100).toFixed(2),
+    ])
+    downloadCsv(
+      copy.past.exportName,
+      toCsv([cols.date, cols.number, cols.type, cols.status, `${cols.amount} (INR)`], rows),
     )
+  }
 
   // Render logic
-  const trialDays = daysUntil(view.trialEndsAt)
-  const banner =
-    view.status === 'paused'
-      ? { tone: 'danger' as const, text: copy.banners.paused }
-      : view.due
-        ? {
-            tone: 'attention' as const,
-            text: copy.banners.due(
-              format.money(view.due.amountPaise),
-              format.date(view.due.periodStart),
-            ),
-          }
-        : view.status === 'trialing'
-          ? {
-              tone: 'info' as const,
-              text: trialDays > 0 ? copy.banners.trial(trialDays) : copy.banners.trialOver,
-            }
-          : null
-  const appNames = Object.fromEntries(apps.map((a) => [a.id, a.name]))
-  const bought = Object.fromEntries(apps.filter((a) => a.access).map((a) => [a.id, a.name]))
+  const lines = billLines({ plan: view.bills, fees: view.usageBills, apps: appBills })
 
   return (
-    <div className="flex w-full flex-col gap-4">
+    <div className="flex w-full flex-col gap-6">
       <PageHeader
         title={copy.title}
-        subtitle={copy.subtitle}
         actions={
-          <>
-            <Button
-              variant="outline"
-              nativeButton={false}
-              render={<Link href={`${routes.settings.billingPlans()}#compare`} />}
-            >
-              {copy.viewAllPlans}
-            </Button>
-            <Button nativeButton={false} render={<Link href={routes.settings.billingPlans()} />}>
-              {copy.changePlan.action}
-            </Button>
-          </>
+          <Button
+            variant="outline"
+            nativeButton={false}
+            render={<Link href={routes.settings.billingProfile()} />}
+          >
+            <ReceiptIcon aria-hidden="true" />
+            {copy.profileAction}
+          </Button>
         }
       />
-      {banner ? (
-        <Alert variant={banner.tone === 'danger' ? 'destructive' : 'default'}>
-          {banner.tone === 'info' ? <InfoIcon /> : <CircleAlert />}
+      {view.due ? (
+        <Alert>
+          <CircleAlert />
           <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
-            <span>{banner.text}</span>
-            {view.due?.url ? (
+            <span>
+              {plan.banners.due(
+                format.money(view.due.amountPaise),
+                format.date(view.due.periodStart),
+              )}
+            </span>
+            {view.due.url ? (
               <Button
                 size="sm"
                 nativeButton={false}
                 render={<a href={view.due.url} target="_blank" rel="noopener noreferrer" />}
               >
                 <CreditCard aria-hidden="true" />
-                {copy.banners.pay}
+                {plan.banners.pay}
               </Button>
-            ) : (
-              <Button size="sm" onClick={() => setComparing(true)}>
-                {copy.banners.choose}
-              </Button>
-            )}
+            ) : null}
           </AlertDescription>
         </Alert>
       ) : null}
@@ -138,41 +110,30 @@ export default function BillingPage({ view, apps, autopay, nextBill }: BillingPa
         <Alert>
           <CircleAlert />
           <AlertDescription>
-            {copy.banners.unpaidFees(format.money(view.unpaidFees))}
+            {plan.banners.unpaidFees(format.money(view.unpaidFees))}
           </AlertDescription>
         </Alert>
       ) : null}
-      {view.fairUseNotice ? (
-        <Alert>
-          <InfoIcon />
-          <AlertDescription>{copy.banners.fairUse}</AlertDescription>
-        </Alert>
-      ) : null}
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_19rem]">
-        <CurrentPlanCard view={view} onKeepPlan={handleKeepPlan} />
-        {nextBill ? (
-          <NextBillCard
-            bill={nextBill}
-            appNames={appNames}
-            autopay={autopay}
-            billingReady={view.billingReady}
-          />
-        ) : null}
-      </div>
-      <AppsCard apps={apps} />
-      <BillsCard bills={view.bills} invoiceEmail={view.invoiceEmail} />
-      {view.usageBills.length > 0 ? <UsageBillsCard bills={view.usageBills} /> : null}
-      <ComparePlansDialog
-        open={comparing}
-        onOpenChange={setComparing}
-        current={view.plan}
-        currentInterval={view.interval}
-        paid={view.status === 'active'}
-        busy={null}
-        founding={view.founding}
-        onChoose={handleChoose}
-      />
-      <PlanMoveDialog view={view} target={target} onClose={handleCloseMove} boughtApps={bought} />
+      <section aria-labelledby="billing-cycle" className="flex flex-col gap-3">
+        <h2 id="billing-cycle" className="text-card-title text-ink-strong">
+          {copy.cycle.heading}
+        </h2>
+        <BillingCycleCard bill={nextBill} periodStart={view.periodStart} autopay={autopay} linked />
+      </section>
+      <section aria-labelledby="past-bills" className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="past-bills" className="text-card-title text-ink-strong">
+            {copy.past.heading}
+          </h2>
+          {lines.length > 0 ? (
+            <Button size="sm" variant="outline" onClick={handleExport}>
+              <Download aria-hidden="true" />
+              {copy.past.export}
+            </Button>
+          ) : null}
+        </div>
+        <PastBillsCard lines={lines} appNames={appNames} />
+      </section>
     </div>
   )
 }

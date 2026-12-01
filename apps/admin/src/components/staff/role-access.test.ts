@@ -12,6 +12,7 @@ import {
   type RoleAccess,
   resourcePermissions,
   roleEditorKey,
+  setGranted,
   setLevel,
 } from './role-access'
 
@@ -146,5 +147,27 @@ describe('role editor key (#1623)', () => {
     expect(roleEditorKey({ ...role, permissions: [...role.permissions].reverse() })).toBe(
       roleEditorKey(role),
     )
+  })
+})
+
+describe('setGranted (Shopify group and Select all checkboxes)', () => {
+  const open: EditRules = { grantsLocked: false, askEditable: true, showAsk: true }
+  const orders = resourcePermissions('orders')
+
+  it('grants every off row and keeps a row that already asks first', () => {
+    const asking = setLevel(empty, p('orders.refund'), 'ask', true)
+    const next = setGranted(asking, orders, true, open)
+    expect([...next.granted].sort()).toEqual([...orders].sort())
+    expect(next.asks).toEqual(['orders.refund'])
+  })
+
+  it('turns every row off, ticks included', () => {
+    const all = setGranted(empty, orders, true, open)
+    expect(sorted(setGranted(all, orders, false, open))).toEqual({ granted: [], asks: [] })
+  })
+
+  it('leaves a locked role as it is', () => {
+    const locked: EditRules = { grantsLocked: true, askEditable: false, showAsk: true }
+    expect(setGranted(empty, orders, true, locked)).toEqual(empty)
   })
 })

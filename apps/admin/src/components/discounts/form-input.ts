@@ -9,7 +9,7 @@ import {
   usesPerProduct,
 } from './form-state'
 
-export type FormErrors = Partial<
+type FormErrors = Partial<
   Record<
     | 'title'
     | 'code'

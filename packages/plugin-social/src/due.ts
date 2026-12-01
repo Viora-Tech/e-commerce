@@ -4,9 +4,9 @@ import { sql } from 'drizzle-orm'
 import { failLongHeldTargets } from './accounts'
 
 /** Targets claimed per store per sweep; the next minute takes the rest. */
-export const CLAIM_BATCH = 20
+const CLAIM_BATCH = 20
 /** A target `publishing` this long had its job lost (worker restart): it is claimed again. */
-export const STUCK_AFTER_MS = 15 * 60_000
+const STUCK_AFTER_MS = 15 * 60_000
 
 /**
  * Claim due targets in this store's transaction: `scheduled` ones whose `due_at` passed, and

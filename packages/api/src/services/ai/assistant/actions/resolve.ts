@@ -58,7 +58,7 @@ export function shortDay(env: Pick<ActionEnv, 'store'>, at: Date): string {
 
 const norm = (s: string) => s.trim().toLowerCase()
 
-export type FoundCollection = { id: string; title: string; handle: string; kind: string }
+type FoundCollection = { id: string; title: string; handle: string; kind: string }
 
 /** Collections by title or handle (case-insensitive), the store's own only. */
 export async function findCollections(
@@ -89,7 +89,7 @@ export async function findCollections(
   return { found: [...new Map(found.map((c) => [c.id, c])).values()], missing }
 }
 
-export type FoundProduct = { id: string; title: string; handle: string }
+type FoundProduct = { id: string; title: string; handle: string }
 
 /** Products by handle or exact title (case-insensitive), the store's own only. */
 export async function findProductsByName(

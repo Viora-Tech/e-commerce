@@ -24,7 +24,7 @@ import { storeRegistries } from './apps.service'
 import { storageProviderFor } from './media.service'
 
 /** What Account → Profile shows: the signed-in member's own row, nothing about the store. */
-export type MemberProfile = {
+type MemberProfile = {
   id: string
   name: string
   email: string
@@ -126,7 +126,7 @@ async function deleteOwnAvatar(
 }
 
 /** One row of Account → Stores. */
-export type MemberStore = {
+type MemberStore = {
   organizationId: string
   name: string
   slug: string
@@ -271,7 +271,7 @@ export async function forgetStoreMembership(db: Db, storeId: string, userId: str
 }
 
 /** One row of Account → Sign-in & security → Recent sign-ins. */
-export type RecentSignIn = {
+type RecentSignIn = {
   id: string
   method: string
   device: DeviceDescription
@@ -322,7 +322,7 @@ export async function googleLinkedAt(db: Db, userId: string): Promise<Date | nul
 }
 
 /** A signed-in device as Account → Sessions shows it. Never carries the session token. */
-export type MemberSession = {
+type MemberSession = {
   id: string
   device: DeviceDescription
   ipMasked: string | null

@@ -28,6 +28,7 @@ import { createKnowledge } from './knowledge'
 import type { ShopperIdentity } from './rules'
 import { DEFAULT_INBOX_SETTINGS, type InboxAiMode } from './settings'
 import { shopperSend } from './shopper'
+import { inboxState, saveInboxSettings, saveTrainingExample } from './state'
 
 const owner = createDb(process.env.DATABASE_URL_OWNER as string)
 const app = createDb(process.env.DATABASE_URL as string)
@@ -311,6 +312,29 @@ describe('runInboxAiReply', () => {
     expect(seen).not.toContain('Secret draft')
     expect(seen).toContain('BRAND VOICE')
     expect(seen).toContain('call shoppers aap')
+  })
+
+  it('reads the replies picked in Practice scenarios, and a settings save keeps them', async () => {
+    const s = await newStore('all')
+    await inStore(s, ({ tx }) =>
+      saveTrainingExample(tx, s, {
+        category: 'store_policies',
+        question: 'Do you offer cash on delivery?',
+        answer: 'Yes, COD is fine up to 5000 rupees.',
+        source: 'written',
+      }),
+    )
+    await inStore(s, ({ tx }) => saveInboxSettings(tx, s, { greeting: 'Namaste' }))
+    const state = await inStore(s, ({ tx }) => inboxState(tx, s))
+    expect(state.settings.training.examples).toHaveLength(1)
+    let seen = ''
+    const model = textModelSpy((prompt) => {
+      seen = prompt
+    })
+    const asked = await say(s, guest(), 'Is cash on delivery available?')
+    expect((await run(s, asked.conversation.id, asked.message.id, model)).done).toBe('answered')
+    expect(seen).toContain('PREFERRED REPLIES')
+    expect(seen).toContain('COD is fine up to 5000 rupees')
   })
 
   it('stays quiet after staff take over, and the admin shows the AI as active until then', async () => {

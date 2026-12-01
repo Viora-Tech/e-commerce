@@ -21,7 +21,7 @@ import SettingsSection from './settings-section'
 
 export type { ProviderDef, ProviderFieldDef } from './provider-card'
 
-export type ProviderValues = Record<string, Record<string, string>>
+type ProviderValues = Record<string, Record<string, string>>
 
 /** The enabled list plus per-provider config; the generic part of every settings blob. */
 export type ProviderState = { enabled: string[]; providers: ProviderValues }

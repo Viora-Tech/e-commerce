@@ -1,26 +1,36 @@
 'use client'
 
 import { siteConfig } from '@commerce/config/site'
-import { Plus } from '@commerce/ui/icons'
+import { FileText } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
+import Link from 'next/link'
 import { parseAsInteger, parseAsString, parseAsStringLiteral, useQueryStates } from 'nuqs'
 import { Suspense, useEffect, useState } from 'react'
-import ProoflyListPage from '@/components/layout/proofly-list-page'
+import PageBody from '@/components/layout/page-body'
+import MarketsTopBar from '@/components/markets/markets-top-bar'
 import ResourceTable from '@/components/table/resource-table'
 import ViewSelect from '@/components/table/view-select'
 import { pagesListContent } from '@/data/content'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { routes } from '@/lib/routes'
-import CreatePageDialog from './create-page-dialog'
-import { type PageItem, pageColumns, pageUrl } from './page-columns'
+import { type PageItem, pageColumns, pageExcerpt, pageUrl } from './page-columns'
 import PageRowMenu from './page-row-menu'
+import PagesBulkActions from './pages-bulk-actions'
+import StoreAccessBanner from './store-access-banner'
 
-type PagesListProps = { storefrontOrigin: string }
+type PagesListProps = {
+  storefrontOrigin: string
+  /** The storefront asks for a password: Shopify's "Store access is restricted" banner shows. */
+  passwordOn?: boolean
+}
 
 const TABS = ['live', 'hidden'] as const
 
-function PagesContent({ storefrontOrigin }: PagesListProps) {
+/** Shopify sorts Pages by Updated, newest first. */
+const DEFAULT_SORT = { id: 'updated', desc: true }
+
+function PagesContent({ storefrontOrigin, passwordOn = false }: PagesListProps) {
   // Hooks
   const copy = useCopy(pagesListContent)
   const fmt = useFormat()
@@ -37,7 +47,6 @@ function PagesContent({ storefrontOrigin }: PagesListProps) {
   const [loading, setLoading] = useState(true)
   /** The last read failed: the table says so (with Try again) instead of "No pages yet". */
   const [failed, setFailed] = useState(false)
-  const [creating, setCreating] = useState(false)
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     if (attempt < 0) return
@@ -54,7 +63,7 @@ function PagesContent({ storefrontOrigin }: PagesListProps) {
   }, [attempt])
 
   // Helpers
-  /* After a row action: a failed read lands in the table too, not as stale rows. */
+  /* After a row or bulk action: a failed read lands in the table too, not as stale rows. */
   const reload = () => {
     api.pages.list().then(
       (list) => {
@@ -79,25 +88,32 @@ function PagesContent({ storefrontOrigin }: PagesListProps) {
   const matching = items.filter(
     (p) =>
       (q.tab === null || (q.tab === 'live') === Boolean(p.publishedAt)) &&
-      (needle === '' || p.title.toLowerCase().includes(needle) || p.handle.includes(needle)),
+      (needle === '' ||
+        p.title.toLowerCase().includes(needle) ||
+        p.handle.includes(needle) ||
+        pageExcerpt(p).toLowerCase().includes(needle)),
   )
   const pageRows = matching.slice((q.page - 1) * q.perPage, q.page * q.perPage)
 
   const columns = pageColumns(copy, fmt)
 
   const addButton = (
-    <Button type="button" onClick={() => setCreating(true)}>
-      <Plus strokeWidth={1.6} />
+    <Button
+      size="sm"
+      nativeButton={false}
+      render={<Link href={`${routes.onlineStore.pages()}/new`} />}
+    >
       {copy.add}
     </Button>
   )
 
   return (
-    <ProoflyListPage
-      title={copy.title}
-      summary={copy.summary(items.length, live, hidden)}
-      actions={addButton}
-    >
+    <PageBody>
+      <MarketsTopBar
+        section={{ label: copy.title, href: routes.onlineStore.pages(), icon: FileText }}
+        actions={addButton}
+      />
+      {passwordOn ? <StoreAccessBanner /> : null}
       <ResourceTable
         fill
         resourceName={copy.resource}
@@ -105,11 +121,21 @@ function PagesContent({ storefrontOrigin }: PagesListProps) {
         items={pageRows}
         getId={(p) => p.id}
         href={(p) => routes.onlineStore.page(p.id)}
+        defaultSort={DEFAULT_SORT}
+        defaultHidden={['template']}
+        columnsStorageKey="pages-list"
         rowActions={(p) => (
           <PageRowMenu
             page={p}
             path={pageUrl(p.handle)}
             storefrontOrigin={storefrontOrigin}
+            onChanged={reload}
+          />
+        )}
+        bulkActions={(ids, clear) => (
+          <PagesBulkActions
+            pages={items.filter((p) => ids.includes(p.id))}
+            clear={clear}
             onChanged={reload}
           />
         )}
@@ -134,23 +160,21 @@ function PagesContent({ storefrontOrigin }: PagesListProps) {
         total={matching.length}
         onPageChange={(page) => setQ({ page })}
         onPerPageChange={(perPage) => setQ({ perPage, page: 1 })}
-        selectable={false}
         empty={
           items.length === 0
             ? { heading: copy.empty.heading, body: copy.empty.body, action: addButton }
             : { heading: copy.noMatch.heading, body: copy.noMatch.body }
         }
       />
-      <CreatePageDialog open={creating} onOpenChange={setCreating} />
-    </ProoflyListPage>
+    </PageBody>
   )
 }
 
-/** Content › Pages: every page, published or hidden. */
-export default function PagesList({ storefrontOrigin }: PagesListProps) {
+/** Online Store › Pages, as Shopify's: the slim bar with Add page, then the pages table. */
+export default function PagesList(props: PagesListProps) {
   return (
     <Suspense>
-      <PagesContent storefrontOrigin={storefrontOrigin} />
+      <PagesContent {...props} />
     </Suspense>
   )
 }

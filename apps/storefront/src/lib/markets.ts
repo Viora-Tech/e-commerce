@@ -1,3 +1,4 @@
+import { marketForCountry } from '@commerce/core/markets'
 import type { StoreMarketRoute } from '@commerce/db'
 
 /**
@@ -33,10 +34,10 @@ export const MARKET_HEADERS = {
   languages: 'x-market-languages',
 } as const
 
-export type MarketVia = 'prefix' | 'domain' | 'cookie' | 'primary'
+type MarketVia = 'prefix' | 'domain' | 'cookie' | 'primary'
 
 /** Where a market and language live: another host (null: this one) and the path prefix there. */
-export type MarketRoot = { hostname: string | null; prefix: string }
+type MarketRoot = { hostname: string | null; prefix: string }
 
 export type MarketPick = {
   market: StoreMarketRoute
@@ -71,7 +72,7 @@ export function fallbackMarket(currency = 'INR'): StoreMarketRoute {
   }
 }
 
-export const languagesOf = (m: StoreMarketRoute) => [m.locale, ...m.locales]
+const languagesOf = (m: StoreMarketRoute) => [m.locale, ...m.locales]
 const placeOf = (subfolder: string) => subfolder.split('-').pop() ?? subfolder
 const liveMarkets = (markets: StoreMarketRoute[]) => markets.filter((m) => m.enabled || m.isPrimary)
 
@@ -178,7 +179,8 @@ export function pickMarket(input: {
   const named = fromSegment(live, home, first.toLowerCase())
   if (named) return finish(named.market, named.locale, 'prefix', `/${first}`, `/${rest.join('/')}`)
   if (byDomain) return finish(byDomain, byDomain.locale, 'domain')
-  const chosen = saved ? live.find((m) => m.countries.includes(saved.country)) : undefined
+  // The same rule a draft order's shipping country picks its market by.
+  const chosen = saved ? marketForCountry(live, saved.country) : null
   if (chosen) {
     const locale =
       saved?.locale && languagesOf(chosen).includes(saved.locale) ? saved.locale : chosen.locale

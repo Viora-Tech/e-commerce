@@ -27,7 +27,7 @@ import type { LocalStock, PurchaseOrderWrite, TransferWrite } from './settings-p
 
 /* ------------------------------------------------------------ what is here */
 
-export type LocalLocation = LocationDetails & { id: string; isDefault: boolean }
+type LocalLocation = LocationDetails & { id: string; isDefault: boolean }
 
 export type LocalRate = {
   id: string
@@ -62,7 +62,7 @@ export type LocalShippingProfile = {
   productIds: string[]
 }
 
-export type LocalPolicy = {
+type LocalPolicy = {
   type: PolicyType
   exists: boolean
   title: string
@@ -70,7 +70,7 @@ export type LocalPolicy = {
   published: boolean
 }
 
-export type LocalField = {
+type LocalField = {
   id: string
   ownerType: string
   namespace: string

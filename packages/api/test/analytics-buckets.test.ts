@@ -4,6 +4,7 @@ import {
   bucketByDay,
   buildFunnel,
   conversionRate,
+  DAY_MS,
   delta,
   istIsoDate,
   resolveRange,
@@ -42,6 +43,23 @@ describe('resolveRange', () => {
 
   it('falls back to the default when a custom range has no dates', () => {
     expect(resolveRange({ key: 'custom' }, now).days).toHaveLength(30)
+  })
+})
+
+describe('resolveRange compare', () => {
+  it('previous year: the same IST dates a calendar year back, same length', () => {
+    const r = resolveRange(
+      { key: 'custom', from: '2026-09-01', to: '2026-09-05', compare: 'year' },
+      now,
+    )
+    expect(istIsoDate(r.previousFrom)).toBe('2025-09-01')
+    expect(r.previousTo.getTime() - r.previousFrom.getTime()).toBe(5 * DAY_MS)
+  })
+
+  it('previous period stays the default', () => {
+    const r = resolveRange({ key: 'custom', from: '2026-09-01', to: '2026-09-05' }, now)
+    expect(istIsoDate(r.previousFrom)).toBe('2026-08-27')
+    expect(r.previousTo.getTime()).toBe(r.from.getTime())
   })
 })
 

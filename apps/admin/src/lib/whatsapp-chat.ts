@@ -8,7 +8,7 @@ export type WhatsappChatTarget = { kind: 'order' | 'customer' | 'checkout'; id: 
 export type WhatsappChatInfo = Awaited<ReturnType<typeof api.orders.whatsappChat>>
 
 /** Every message, in the order the picker lists them. */
-export const CHAT_TEMPLATES: readonly WhatsappChatTemplate[] = [
+const CHAT_TEMPLATES: readonly WhatsappChatTemplate[] = [
   'payment',
   'order_confirmation',
   'shipping_update',

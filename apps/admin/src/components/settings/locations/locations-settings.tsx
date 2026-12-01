@@ -20,8 +20,8 @@ import { toast } from 'sonner'
 import AddLocationDialog from '@/components/inventory/add-location-dialog'
 import PageHeader from '@/components/layout/page-header'
 import StatusChip from '@/components/layout/status-chip'
+import PaymentsSection from '@/components/payments/payments-section'
 import SettingsLinkRow from '@/components/settings/settings-link-row'
-import SettingsList from '@/components/settings/settings-list'
 import { businessGstContent } from '@/data/business-gst'
 import { reorderLabels } from '@/data/common'
 import { useCopy } from '@/hooks/use-copy'
@@ -110,17 +110,17 @@ export default function LocationsSettings({ view }: LocationsSettingsProps) {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader
-        title={copy.title}
-        subtitle={copy.intro}
-        actions={
-          <Button onClick={() => setAdding(true)}>
+      <PageHeader title={copy.title} subtitle={copy.intro} />
+      <PaymentsSection
+        id="locations-all"
+        heading={copy.heading}
+        action={
+          <Button variant="outline" size="sm" onClick={() => setAdding(true)}>
             <Plus aria-hidden="true" />
             {copy.add}
           </Button>
         }
-      />
-      <SettingsList heading={copy.heading}>
+      >
         <DndContext
           id={dndId}
           sensors={sensors}
@@ -175,7 +175,7 @@ export default function LocationsSettings({ view }: LocationsSettingsProps) {
             ))}
           </SortableContext>
         </DndContext>
-      </SettingsList>
+      </PaymentsSection>
       <LocationsRoutingCard maxParcels={view.maxParcels} canManage={canManage} />
       <AddLocationDialog open={adding} onOpenChange={setAdding} onCreated={handleCreated} />
     </div>

@@ -17,7 +17,7 @@ import { defaultLoyaltySettings, type LoyaltySettings, LoyaltySettingsSchema } f
 export const owner = createDb(process.env.DATABASE_URL_OWNER as string)
 export const app = createDb(process.env.DATABASE_URL as string)
 
-export const DAY = 24 * 60 * 60 * 1000
+const DAY = 24 * 60 * 60 * 1000
 export const T0 = new Date('2026-11-23T06:00:00Z')
 export const at = (days: number) => new Date(T0.getTime() + days * DAY)
 

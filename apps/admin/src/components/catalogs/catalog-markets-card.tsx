@@ -1,7 +1,7 @@
 'use client'
 
 import type { CatalogSummary, MarketView } from '@commerce/core'
-import { Globe, Plus, XIcon } from '@commerce/ui/icons'
+import { CirclePlus, Globe, XIcon } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { useState } from 'react'
 import EmptyState from '@/components/layout/empty-state'
@@ -50,7 +50,10 @@ export default function CatalogMarketsCard({
 
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-border p-3 sm:flex-row sm:items-start">
-      <span className="w-40 shrink-0 pt-1 text-body font-medium text-ink-strong">
+      <span
+        title={copy.marketsHelp}
+        className="w-40 shrink-0 pt-1 text-body font-medium text-ink-strong"
+      >
         {copy.markets}
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-2">
@@ -78,12 +81,12 @@ export default function CatalogMarketsCard({
               </span>
             ))}
             <Button
-              variant="outline"
+              variant="ghost"
               size="sm"
               disabled={disabled}
               onClick={() => setAssigning(true)}
             >
-              <Plus aria-hidden="true" />
+              <CirclePlus aria-hidden="true" />
               {copy.addMarket}
             </Button>
           </div>
@@ -96,7 +99,6 @@ export default function CatalogMarketsCard({
             {note}
           </p>
         ))}
-        <p className="text-caption text-muted-foreground">{copy.marketsHelp}</p>
       </div>
       <CatalogAssignMarketsDialog
         open={assigning}

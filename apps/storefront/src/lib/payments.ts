@@ -78,7 +78,7 @@ export async function storePaymentProviders(tx: StoreTx, storeId: string) {
  * Gateway ids checkout hides now: their keys were refused and have not passed a check since
  * (`payments/gateway-health.ts`; one past its cool-down is checked here first).
  */
-export async function storeHiddenGateways(
+async function storeHiddenGateways(
   tx: StoreTx,
   storeId: string,
   providers: PaymentProvider[],

@@ -13,7 +13,7 @@ export type TaxonomyCategory = {
   level: number
 }
 
-export type TaxonomyRow = readonly [id: string, name: string]
+type TaxonomyRow = readonly [id: string, name: string]
 
 let cached: Promise<TaxonomyCategory[]> | null = null
 

@@ -11,7 +11,7 @@ import { eq } from 'drizzle-orm'
 import type { PlatformCodeSender } from '../accounts/deliver-code'
 import { getPlatformEmail } from '../sender-email/platform'
 
-export type PlanBillEmail = {
+type PlanBillEmail = {
   /**
    * `fair_use`: two months over the plan's visits; nothing is owed (`amountPaise` 0).
    * `autopay_failed`: Razorpay halted the plan's UPI AutoPay mandate (its retries failed).

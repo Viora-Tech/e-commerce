@@ -30,13 +30,13 @@ export type CheckoutFieldKey =
 
 type ExtraKey = 'lastName' | 'line2' | 'businessName'
 
-export type CheckoutFieldValues = Record<Exclude<CheckoutFieldKey, ExtraKey>, string> &
+type CheckoutFieldValues = Record<Exclude<CheckoutFieldKey, ExtraKey>, string> &
   Partial<Record<ExtraKey, string>> & {
     /** The delivery country; left out means India. Abroad `stateCode` is the region. */
     countryCode?: string | undefined
   }
 
-export type CheckoutFieldRules = {
+type CheckoutFieldRules = {
   /** Settings → Checkout: email can be left empty. */
   emailRequired: boolean
   /** The shopper opened the business section, so a GSTIN they typed is checked. */

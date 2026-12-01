@@ -13,7 +13,7 @@ export const HEADER_ZONE = 'root:header'
 export const FOOTER_ZONE = 'root:footer'
 export const MAIN_ZONE = 'root:default-zone'
 
-export type CustomizeParts = { header: TemplateData; main: TemplateData; footer: TemplateData }
+type CustomizeParts = { header: TemplateData; main: TemplateData; footer: TemplateData }
 
 export type CustomizeDoc = {
   root: { props: Record<string, unknown> }

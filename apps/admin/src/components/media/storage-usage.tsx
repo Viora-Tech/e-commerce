@@ -4,7 +4,7 @@ import { getCopy } from '@/lib/copy-server'
 import { formatBytes } from './file-meta'
 import StorageLargestFiles, { type LargestFile } from './storage-largest-files'
 
-export type StorageUsageData = {
+type StorageUsageData = {
   totalBytes: number
   image: { bytes: number }
   video: { bytes: number }

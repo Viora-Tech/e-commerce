@@ -1,23 +1,25 @@
 'use client'
 
 import { siteConfig } from '@commerce/config/site'
-import { Trash2 } from '@commerce/ui/icons'
+import { SquareTerminal, Trash2 } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Skeleton } from '@commerce/ui/shadcn/skeleton'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import AppStoreLink from '@/components/apps/app-store-link'
-import InstallFlow from '@/components/apps/install/install-flow'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
 import ProoflyListPage from '@/components/layout/proofly-list-page'
 import ResourceTable from '@/components/table/resource-table'
 import RowMenu from '@/components/table/row-menu'
 import ViewSelect from '@/components/table/view-select'
+import { appsPagesContent } from '@/data/apps-pages'
 import { installedAppsContent } from '@/data/installed-apps'
-import { useCopy, useFormat } from '@/hooks/use-copy'
+import { useSidebarPinState } from '@/hooks/use-app-pin'
+import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
+import { appGuideUrl } from '@/lib/app-guide-url'
 import {
   APP_STATUSES,
   type AppStatus,
@@ -33,20 +35,28 @@ import { matchesQuery } from '@/lib/apps-gallery'
 import { routes } from '@/lib/routes'
 import { installedColumns } from './installed-columns'
 import PermissionsDialog from './permissions-dialog'
-import StatusPills from './status-pills'
+import AppsAttentionBanner from './apps-attention-banner'
 
 type InstalledAppsProps = {
-  /** `/apps/install?app=<id>`: open the install flow for this app over the list. */
-  installId?: string | undefined
+  /** `/apps?details=<id>` (the app frame's "Manage app"): open that app's details. */
+  detailsId?: string | undefined
 }
 
 const DEFAULT_PER_PAGE = siteConfig.ui.rowsPerPage.default
 
-/** Apps → Installed apps (Figma "Installed apps · List"): only what this store installed. */
-export default function InstalledApps({ installId }: InstalledAppsProps) {
+/** The developer docs' first-app guide: Shopify's "Develop apps" beside the App Store button. */
+const DEVELOP_URL = `${siteConfig.urls.docs}/developer-docs/building/first-app`
+
+/**
+ * Apps (Shopify's Settings › Apps and sales channels, owner 1 Dec 2026): the installed apps as
+ * rows (icon, name, maker, last activity) with a "…" each, a yellow banner for apps that need
+ * attention, and Develop apps and App Store at the top. Installing happens on `/apps/install`.
+ */
+export default function InstalledApps({ detailsId }: InstalledAppsProps) {
   // Hooks
   const copy = useCopy(installedAppsContent)
-  const fmt = useFormat()
+  const pages = useCopy(appsPagesContent)
+  const pins = useSidebarPinState()
   const router = useRouter()
   const [apps, setApps] = useState<AppSummary[] | null>(null)
   const [failed, setFailed] = useState(false)
@@ -59,7 +69,7 @@ export default function InstalledApps({ installId }: InstalledAppsProps) {
   const [uninstalling, setUninstalling] = useState<AppSummary | null>(null)
   const [disconnecting, setDisconnecting] = useState<AppSummary | null>(null)
   const [bulk, setBulk] = useState<{ ids: string[]; clear: () => void } | null>(null)
-  const [installing, setInstalling] = useState<string | null>(installId ?? null)
+  const [detailsOpened, setDetailsOpened] = useState(false)
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: load once per mount
   useEffect(() => {
@@ -71,10 +81,18 @@ export default function InstalledApps({ installId }: InstalledAppsProps) {
   }, [])
 
   // Helpers
+  // Only an app with its own pages has a sidebar row to pin.
+  const pinnable = (a: AppSummary) => a.admin.pages.length > 0 && pins !== null
   const load = async () => {
     setFailed(false)
     try {
-      setApps(await api.apps.list())
+      const list = await api.apps.list()
+      setApps(list)
+      // "Manage app" from an app's top bar lands here with that app's details open.
+      if (detailsId && !detailsOpened) {
+        setDetailsOpened(true)
+        setPermissionsApp(list.find((a) => a.id === detailsId && a.installed) ?? null)
+      }
     } catch {
       setFailed(true)
     }
@@ -147,9 +165,16 @@ export default function InstalledApps({ installId }: InstalledAppsProps) {
     }
   }
 
-  const handleInstallClosed = () => {
-    setInstalling(null)
-    if (installId) router.replace(routes.apps.list())
+  const handleDetailsClosed = () => {
+    setPermissionsApp(null)
+    if (detailsId) router.replace(routes.apps.list())
+  }
+
+  const handleTogglePin = (app: AppSummary) => {
+    const key = routes.apps.page(app.id)
+    const pinned = pins?.pinned.has(key) ?? false
+    pins?.toggle(key)
+    toast.success(pinned ? pages.menu.unpinned(app.name) : pages.menu.pinned(app.name))
   }
 
   // Render logic
@@ -170,7 +195,12 @@ export default function InstalledApps({ installId }: InstalledAppsProps) {
         ].join(' · ')
   const byId = new Map(installed.map((a) => [a.id, a]))
   const bulkNames = (bulk?.ids ?? []).map((id) => byId.get(id)?.name ?? id)
-  const browse = <AppStoreLink>{copy.browseStore}</AppStoreLink>
+  const browse = (
+    <Button variant="outline" nativeButton={false} render={<Link href={routes.apps.store()} />}>
+      {pages.list.appStore}
+    </Button>
+  )
+  const attention = installed.filter((a) => a.status === 'needsSetup' || a.status === 'error')
   return (
     <ProoflyListPage
       title={copy.title}
@@ -184,22 +214,28 @@ export default function InstalledApps({ installId }: InstalledAppsProps) {
           summary
         )
       }
-      actions={<AppStoreLink>{copy.browseStore}</AppStoreLink>}
-      controls={
-        installed.length > 0 ? (
-          <StatusPills
-            value={status}
-            counts={counts}
-            total={installed.length}
-            onChange={handleStatusChange}
-          />
-        ) : null
+      width="form"
+      actions={
+        <>
+          <Button
+            variant="outline"
+            nativeButton={false}
+            render={<a href={DEVELOP_URL} target="_blank" rel="noopener noreferrer" />}
+          >
+            <SquareTerminal aria-hidden="true" />
+            {pages.list.developApps}
+          </Button>
+          <Button nativeButton={false} render={<Link href={routes.apps.store()} />}>
+            {pages.list.appStore}
+          </Button>
+        </>
       }
+      controls={<AppsAttentionBanner apps={attention} />}
     >
       <ResourceTable
         fill
         resourceName={copy.resource}
-        columns={installedColumns(copy, fmt, byline)}
+        columns={installedColumns(copy, byline)}
         items={pageItems}
         getId={(a) => a.id}
         href={(a) => openHref(a) ?? routes.apps.page(a.id)}
@@ -240,7 +276,8 @@ export default function InstalledApps({ installId }: InstalledAppsProps) {
         rowActions={(a) => (
           <RowMenu
             items={[
-              { label: copy.menu.open, href: openHref(a) ?? undefined, hidden: !openHref(a) },
+              { label: pages.menu.open, href: openHref(a) ?? undefined, hidden: !openHref(a) },
+              { label: pages.menu.details, onSelect: () => setPermissionsApp(a) },
               a.status === 'needsSetup'
                 ? { label: copy.menu.connect, href: connectHref(a) ?? undefined }
                 : {
@@ -248,7 +285,14 @@ export default function InstalledApps({ installId }: InstalledAppsProps) {
                     href: settingsHref(a) ?? undefined,
                     hidden: !settingsHref(a),
                   },
-              { label: copy.menu.permissions, onSelect: () => setPermissionsApp(a) },
+              {
+                label: pins?.pinned.has(routes.apps.page(a.id))
+                  ? pages.menu.unpin
+                  : pages.menu.pin,
+                onSelect: () => handleTogglePin(a),
+                hidden: !pinnable(a),
+              },
+              { label: pages.menu.support, href: appGuideUrl(a.id), newTab: true },
               {
                 label: copy.menu.disconnect,
                 onSelect: () => setDisconnecting(a),
@@ -274,7 +318,7 @@ export default function InstalledApps({ installId }: InstalledAppsProps) {
         app={permissionsApp}
         storeName={storeName}
         byline={byline}
-        onClose={() => setPermissionsApp(null)}
+        onClose={handleDetailsClosed}
         onRemove={setUninstalling}
       />
 
@@ -309,12 +353,6 @@ export default function InstalledApps({ installId }: InstalledAppsProps) {
         onConfirm={handleDisconnect}
       />
 
-      <InstallFlow
-        appId={installing}
-        apps={apps}
-        onClose={handleInstallClosed}
-        onInstalled={() => void afterChange()}
-      />
     </ProoflyListPage>
   )
 }

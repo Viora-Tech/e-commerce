@@ -35,9 +35,9 @@ export type DeliveryChoiceCard = {
 }
 
 /** How a route travels, read from its service: Blue Dart Apex and "Air" services fly. */
-export type DeliveryMode = 'air' | 'express' | 'surface'
+type DeliveryMode = 'air' | 'express' | 'surface'
 
-export function deliveryMode(route: { serviceLabel: string; speed: string }): DeliveryMode {
+function deliveryMode(route: { serviceLabel: string; speed: string }): DeliveryMode {
   if (/\bair\b|apex/i.test(route.serviceLabel)) return 'air'
   return route.speed === 'express' ? 'express' : 'surface'
 }
@@ -122,14 +122,14 @@ const COURIER_LOGOS: Record<string, { file: string; light?: boolean }> = {
 }
 
 /** "Amazon Shipping" → "AS", "DTDC" → "DT". */
-export function courierInitials(name: string): string {
+function courierInitials(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean)
   const letters =
     words.length > 1 ? words.map((w) => w[0] ?? '').join('') : (words[0] ?? '').slice(0, 2)
   return letters.slice(0, 2).toUpperCase() || '?'
 }
 
-export function courierLogo(route: {
+function courierLogo(route: {
   carrierKey: string
   carrier: string
   showCarrier: boolean
@@ -146,7 +146,7 @@ export function courierLogo(route: {
 }
 
 /** One parcel's window for one card, by the parcel's `locationId:status` key. */
-export type ParcelDates = {
+type ParcelDates = {
   key: string
   earliest: string | null
   latest: string | null

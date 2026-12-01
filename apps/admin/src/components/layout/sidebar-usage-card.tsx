@@ -60,7 +60,7 @@ export default function SidebarUsageCard({ usage }: SidebarUsageCardProps) {
       </div>
       {usage.planName ? (
         <Link
-          href={routes.settings.billing()}
+          href={routes.settings.plan()}
           className="flex h-7 items-center gap-1.5 rounded-sm pt-2 pb-1 pl-2 text-period text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <ChevronUpIcon className="size-3.5 shrink-0" aria-hidden />

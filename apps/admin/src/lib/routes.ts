@@ -230,14 +230,23 @@ export const routes = {
   /** The countries the store sells to (top-level, like Shopify; was under Settings). */
   markets: {
     list: () => '/markets',
+    /** Shopify's "Markets graph view": the list page in its graph mode. */
+    graph: () => '/markets?view=graph',
     new: () => '/markets/new',
+    /** New market for one country, named after it (a suggested market on the list). */
+    newFor: (country: string, name: string) =>
+      `/markets/new?${new URLSearchParams({ country, name }).toString()}`,
     detail: (marketId: string) => `/markets/${id(marketId)}`,
   },
 
   /** Which products each market sells and at what prices (Markets › Catalogs, as in Shopify). */
   catalogs: {
     list: () => '/markets/catalogs',
-    new: () => '/markets/catalogs/new',
+    /** `market` starts the new catalog on that market (a market page's Catalogs ⊕). */
+    new: (opts?: { market?: string }) =>
+      opts?.market
+        ? `/markets/catalogs/new?${new URLSearchParams({ market: opts.market })}`
+        : '/markets/catalogs/new',
     detail: (catalogId: string) => `/markets/catalogs/${id(catalogId)}`,
   },
 
@@ -280,7 +289,18 @@ export const routes = {
     inboxQuickReplies: () => '/sales-channels/inbox/quick-replies',
     /** The answers the Inbox AI agent quotes. */
     inboxKnowledge: () => '/sales-channels/inbox/knowledge',
-    inboxSettings: () => '/sales-channels/inbox/settings',
+    /** Shopify Inbox's Agent page: training, persona and capabilities. */
+    inboxAgent: () => '/sales-channels/inbox/agent',
+    /** Agent › Practice scenarios, on one category (support, store_policies, sales). */
+    inboxPractice: (category?: string) =>
+      category
+        ? `/sales-channels/inbox/agent/practice?category=${id(category)}`
+        : '/sales-channels/inbox/agent/practice',
+    /** Inbox settings: the overview, or one section of it (hours, contact, privacy). */
+    inboxSettings: (section?: string) =>
+      section
+        ? `/sales-channels/inbox/settings?section=${id(section)}`
+        : '/sales-channels/inbox/settings',
     /** Facebook, Instagram and WhatsApp share one Meta page, a tab each. */
     socialMeta: () => '/sales-channels/social/meta',
     socialChannel: (channel: string) =>
@@ -291,6 +311,11 @@ export const routes = {
 
   apps: {
     list: () => '/apps',
+    /** The Apps list with one app's details open (the app frame's "Manage app"). */
+    details: (pluginId: string) => `/apps?details=${encodeURIComponent(pluginId)}`,
+    /** Browsing apps to add, inside the admin (Shopify's App Store home). */
+    store: (category?: string) =>
+      category ? `/apps/store?category=${encodeURIComponent(category)}` : '/apps/store',
     /**
      * The install flow for one app: where the App Store website's Install button lands
      * (`appStoreUrl` in `@commerce/config/site` is the store itself, outside the admin).
@@ -357,8 +382,8 @@ export const routes = {
     templates: () => '/settings/templates',
     template: (kind: string) => `/settings/templates/${id(kind)}`,
     staff: () => '/settings/staff',
-    /** Settings → Staff with its Roles row open. */
-    staffRoles: () => '/settings/staff?open=roles',
+    /** Settings → Staff → Roles: every role, Shopify's roles list. */
+    staffRoles: () => '/settings/staff/roles',
     newRole: () => '/settings/staff/roles/new',
     role: (roleId: string) => `/settings/staff/roles/${id(roleId)}`,
     ai: () => '/settings/ai',
@@ -366,9 +391,16 @@ export const routes = {
     approvals: () => '/settings/approvals',
     /** Who changed what in the store (Settings → Activity log). */
     activityLog: () => '/settings/activity',
-    appearance: () => '/settings/appearance',
+    /** Settings → Plan: your plan, this month's usage and the apps you pay for. */
+    plan: () => '/settings/plan',
+    /** Settings → Plan → Change plan: every plan side by side. */
+    billingPlans: () => '/settings/plan/change',
+    /** Settings → Billing: the current billing cycle and past bills (Shopify's Billing). */
     billing: () => '/settings/billing',
-    billingPlans: () => '/settings/billing/plans',
+    /** Settings → Billing → the current billing cycle's breakdown. */
+    billingUpcoming: () => '/settings/billing/upcoming',
+    /** Settings → Billing → Billing profile: how you pay, where invoices go, the currency. */
+    billingProfile: () => '/settings/billing/profile',
     /** Settings → MCP & API; `activity` is its full activity log. */
     mcp: (page?: 'activity') => (page ? `/settings/mcp/${page}` : '/settings/mcp'),
   },

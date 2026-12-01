@@ -2,8 +2,8 @@ import type { FormErrors } from './form-state'
 
 /** Tabs in page order (Figma 631:7713 / 631:11672). A product without options prices itself on
  *  "Price & stock"; once options exist that moves into the variants table. */
-export const SINGLE_TABS = ['overview', 'price', 'shipping', 'seo', 'more'] as const
-export const MATRIX_TABS = ['overview', 'variants', 'shipping', 'seo', 'more'] as const
+const SINGLE_TABS = ['overview', 'price', 'shipping', 'seo', 'more'] as const
+const MATRIX_TABS = ['overview', 'variants', 'shipping', 'seo', 'more'] as const
 
 export type ProductTabId = (typeof SINGLE_TABS)[number] | (typeof MATRIX_TABS)[number]
 
