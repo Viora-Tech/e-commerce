@@ -1,10 +1,13 @@
 import { cn } from '@commerce/ui/lib/utils'
+import Link from 'next/link'
 import type { ReactNode } from 'react'
 import ProductThumb from '@/components/products/product-thumb'
 
 type LineItemRowProps = {
   imageUrl: string | null
   title: string
+  /** Where the title goes when clicked (the product page); plain text when missing. */
+  href?: string | undefined
   /** The line under the title: variant, quantity, notes ("Red / M · 2 returned"). */
   subtitle?: ReactNode
   /** A muted column before the amount, e.g. "× 2". */
@@ -22,6 +25,7 @@ type LineItemRowProps = {
 export default function LineItemRow({
   imageUrl,
   title,
+  href,
   subtitle,
   quantity,
   controls,
@@ -33,7 +37,16 @@ export default function LineItemRow({
     <li className={cn('flex items-center gap-3 py-3 first:pt-0 last:pb-0', className)}>
       <ProductThumb url={imageUrl} alt={title} className="size-10" />
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-body-strong text-foreground">{title}</span>
+        {href ? (
+          <Link
+            href={href}
+            className="truncate text-body-strong text-foreground underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none"
+          >
+            {title}
+          </Link>
+        ) : (
+          <span className="truncate text-body-strong text-foreground">{title}</span>
+        )}
         {subtitle ? (
           <span className="truncate text-caption text-muted-foreground">{subtitle}</span>
         ) : null}

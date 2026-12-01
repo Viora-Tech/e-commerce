@@ -157,6 +157,8 @@ export async function getDraft(tx: StoreTx, id: string) {
       .select({
         id: orderLine.id,
         variantId: orderLine.variantId,
+        /** For the product link on the draft page; null on a removed product. */
+        productId: variant.productId,
         title: orderLine.title,
         variantTitle: orderLine.variantTitle,
         quantity: orderLine.quantity,

@@ -25,6 +25,8 @@ export type DraftLine = {
   key: string
   /** '' on a custom item. */
   variantId: string
+  /** The product's id, for the link to its page; missing on a custom item. */
+  productId?: string | null
   title: string
   variantTitle: string
   sku: string | null
@@ -198,6 +200,7 @@ export function draftToForm(d: Draft): DraftFormState {
         : {
             key: l.variantId,
             variantId: l.variantId,
+            productId: l.productId ?? null,
             title: l.title ?? '',
             variantTitle: l.variantTitle ?? '',
             sku: l.sku ?? null,
