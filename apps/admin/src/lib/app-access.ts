@@ -1,6 +1,6 @@
 import type { ChipTone } from '@/components/status/tone'
 import type { installedAppsContent } from '@/data/installed-apps'
-import type { AccessLevel, AppSummary } from '@/lib/app-summary'
+import type { AppSummary } from '@/lib/app-summary'
 import { routes } from '@/lib/routes'
 
 type Copy = typeof installedAppsContent
@@ -18,32 +18,6 @@ export const STATUS_TONE: Record<AppStatus, ChipTone> = {
 /** A resource's name in the member's language; an unknown one shows as declared. */
 export function resourceLabel(resource: string, copy: Copy): string {
   return copy.resources[resource] ?? resource
-}
-
-/** The app's overall level across what it declares: read only, write only, or both. */
-function overallLevel(app: AppSummary): AccessLevel | null {
-  const levels = new Set(app.access.resources.map((r) => r.level))
-  if (levels.size === 0) return null
-  if (levels.has('read-write') || (levels.has('read') && levels.has('write'))) return 'read-write'
-  return levels.has('write') ? 'write' : 'read'
-}
-
-/** "Orders, customers" for the Can access column (first three resources, order events last). */
-export function accessNames(app: AppSummary, copy: Copy, limit = 3): string {
-  const names = app.access.resources.slice(0, limit).map((r) => resourceLabel(r.resource, copy))
-  return copy.joinResources(names)
-}
-
-/** "Read · makes invoices" under the names; "Read only" when an app only looks. */
-export function accessDetail(app: AppSummary, copy: Copy): string {
-  const level = overallLevel(app)
-  const word =
-    level === null
-      ? ''
-      : level === 'read' && !app.access.summary
-        ? copy.readOnly
-        : copy.levels[level]
-  return word ? copy.accessLine(word, app.access.summary) : (app.access.summary ?? '')
 }
 
 /** Which settings page keeps the account of each kind of provider the app contributes. */

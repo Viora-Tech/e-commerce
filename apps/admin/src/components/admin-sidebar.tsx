@@ -36,6 +36,7 @@ import { usePermissions } from '@/hooks/use-permissions'
 import { useRecentApps } from '@/hooks/use-recent-apps'
 import { isSettingsPath, useSettingsExit } from '@/hooks/use-settings-exit'
 import { useSidebarPins } from '@/hooks/use-sidebar-pins'
+import SidebarPinPublisher from './sidebar-pin-publisher'
 import { errorText } from '@/lib/api-errors'
 import { authClient } from '@/lib/auth-client'
 import { withSalesChannels } from '@/lib/nav-channels'
@@ -212,6 +213,11 @@ export default function AdminSidebar({
 
   return (
     <Sidebar collapsible="icon" className="group-data-[side=left]:border-r-0">
+      {/* Menus outside the sidebar (an app's "…", the Apps list) pin and unpin the same rows. */}
+      <SidebarPinPublisher
+        pinned={pins ?? defaultPins}
+        onToggle={(key) => toggle(key, defaultPins)}
+      />
       <SidebarHeader
         className={`gap-0.5 px-2.5 pt-3 pb-0 transition-[padding] group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:px-2 ${SIDEBAR_DURATION}`}
       >

@@ -311,6 +311,11 @@ export const routes = {
 
   apps: {
     list: () => '/apps',
+    /** The Apps list with one app's details open (the app frame's "Manage app"). */
+    details: (pluginId: string) => `/apps?details=${encodeURIComponent(pluginId)}`,
+    /** Browsing apps to add, inside the admin (Shopify's App Store home). */
+    store: (category?: string) =>
+      category ? `/apps/store?category=${encodeURIComponent(category)}` : '/apps/store',
     /**
      * The install flow for one app: where the App Store website's Install button lands
      * (`appStoreUrl` in `@commerce/config/site` is the store itself, outside the admin).

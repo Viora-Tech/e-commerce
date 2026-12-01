@@ -95,9 +95,8 @@ export default function PageHeader({
   const line = summary ?? subtitle
 
   return (
-    // `data-page-header`: an app page's shell leaves room beside it for its floating actions.
-    // `data-page-back`: a detail page's header (back link above the title) instead starts below
-    // them, so its own actions keep the right edge (AppShellActions).
+    // `data-page-header` / `data-page-back`: marks the page header and a detail page's header
+    // (back link above the title) for page-level styling and tests.
     <div data-page-header="" data-page-back={back ? '' : undefined} className="flex flex-col gap-3">
       {back ? (
         'href' in back ? (

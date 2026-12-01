@@ -4,7 +4,7 @@ import { translation } from '@/lib/i18n'
 
 export default [
   translation(installedAppsContent, {
-    title: 'इंस्टॉल किए गए ऐप्स',
+    title: 'ऐप्स',
     browseStore: 'ऐप स्टोर देखें',
     summary: {
       installed: (n: number) => (n === 1 ? '1 ऐप इंस्टॉल है' : `${n} ऐप इंस्टॉल हैं`),

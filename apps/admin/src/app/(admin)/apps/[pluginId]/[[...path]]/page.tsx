@@ -2,6 +2,7 @@ import { catalogueApp } from '@commerce/core/app-catalogue'
 import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
 import { ADMIN_APPS, matchAppPage } from '@/apps/registry'
+import AppFrameBar from '@/components/apps/app-frame-bar'
 import AppListing from '@/components/apps/app-listing'
 import AppShell from '@/components/apps/app-shell'
 import PageBody from '@/components/layout/page-body'
@@ -54,9 +55,20 @@ export default async function AppPage({ params }: Params) {
   const match = matchAppPage(app.admin.pages, path)
   const Page = match ? registered.pages[match.page.path] : undefined
   if (!match || !Page) notFound()
+  const settingsHref = app.admin.pages.some((p) => p.path === 'settings')
+    ? routes.apps.settings(app.id)
+    : undefined
   if (registered.fullPages?.includes(match.page.path)) {
     return (
       <PageBody>
+        {registered.frameless?.includes(match.page.path) ? null : (
+          <AppFrameBar
+            appId={app.id}
+            name={app.name}
+            icon={app.admin.icon}
+            settingsHref={settingsHref}
+          />
+        )}
         <Page params={match.params} />
       </PageBody>
     )
@@ -84,7 +96,7 @@ export default async function AppPage({ params }: Params) {
               : undefined
       }
       // The "…" menu's Settings item: the app's own settings page, when it has one.
-      hasSettings={app.admin.pages.some((p) => p.path === 'settings')}
+      hasSettings={settingsHref !== undefined}
       tabs={tabs}
       active={match.page.path}
       headerAction={registered.HeaderAction ? <registered.HeaderAction /> : undefined}

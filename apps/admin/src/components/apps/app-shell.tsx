@@ -12,9 +12,8 @@ import { getCopy, getLocale } from '@/lib/copy-server'
 import { formatAgo } from '@/lib/format-date'
 import { PAGE_FILL_CHAIN } from '@/lib/page-fill'
 import { routes } from '@/lib/routes'
+import AppFrameBar from './app-frame-bar'
 import AppNav from './app-nav'
-import AppShellActions from './app-shell-actions'
-import AppShellContext from './app-shell-context'
 
 type AppShellProps = {
   appId: string
@@ -39,7 +38,7 @@ type AppShellProps = {
   fixHref?: string | undefined
   /** The app's one primary action, top right of the page. */
   headerAction?: ReactNode
-  /** The page draws the app's actions in its own header (registry `ownHeader`): float none. */
+  /** The page draws the app's actions in its own header (registry `ownHeader`): the bar shows none. */
   ownHeader?: boolean
   children: ReactNode
 }
@@ -48,14 +47,16 @@ const hrefFor = (appId: string, path: string) =>
   path ? routes.apps.page(appId, ...path.split('/')) : routes.apps.page(appId)
 
 /**
- * An installed app's pages: the app's status pill and its one primary action top right, when it
- * has them. No title row (the sidebar names the open app) and no floating "…" menu (owner,
- * 29 Nov 2026): Settings is a page in the app's sidebar, Uninstall is on the Installed apps list.
- * On desktop the app's pages live in the main sidebar under its row; phones keep the in-page menu.
+ * An installed app's pages inside Shopify's embedded-app frame (owner, 1 Dec 2026; replaces the
+ * 25 and 29 Nov "no title row, no floating …" layout): a slim bar with the app's icon and name,
+ * its status pill and primary action, and the "…" with Manage app, Settings, Pin to sidebar and
+ * Uninstall. On desktop the app's pages live in the main sidebar under its row; phones keep the
+ * in-page menu.
  */
 export default async function AppShell({
   appId,
   name,
+  icon,
   statusPill,
   tabs,
   active,
@@ -80,23 +81,30 @@ export default async function AppShell({
 
   return (
     <PageBody>
-      {/* No app title row and no gap (owner, 25 Nov 2026): the sidebar names the open app and
-          each page has its own title. The app's status pill and action float top right;
-          only the first heading leaves room for them (AppShellActions), so tables and cards keep
-          the page's full width like Orders (owner, 26 Nov 2026). */}
-      <div className={cn('relative flex flex-col gap-5', PAGE_FILL_CHAIN)}>
-        {ownHeader || (!pillText && !headerAction) ? null : (
-          <AppShellActions>
-            {pillText && statusPill ? (
-              // Shown in full (owner, 26 Nov 2026: "GSTIN … · numbering 2026-27" was cut); the
-              // page header's room grows with it (AppShellActions).
-              <StatusChip tone={statusPill.tone} variant="outline" className="whitespace-nowrap">
-                {pillText}
-              </StatusChip>
-            ) : null}
-            {headerAction}
-          </AppShellActions>
-        )}
+      <div className={cn('flex flex-col gap-5', PAGE_FILL_CHAIN)}>
+        <AppFrameBar
+          appId={appId}
+          name={name}
+          icon={icon}
+          settingsHref={hasSettings ? hrefFor(appId, 'settings') : undefined}
+          actions={
+            ownHeader || (!pillText && !headerAction) ? undefined : (
+              <>
+                {pillText && statusPill ? (
+                  // Shown in full (owner, 26 Nov 2026: "GSTIN … · numbering 2026-27" was cut).
+                  <StatusChip
+                    tone={statusPill.tone}
+                    variant="outline"
+                    className="hidden whitespace-nowrap sm:inline-flex"
+                  >
+                    {pillText}
+                  </StatusChip>
+                ) : null}
+                {headerAction}
+              </>
+            )
+          }
+        />
         {status === 'needsSetup' || status === 'error' ? (
           // Figma "WhatsApp · Needs setup": the raised card with what is wrong and the way out.
           <NextStepBanner
@@ -151,15 +159,7 @@ export default async function AppShell({
             </div>
           ) : null}
           <div className={cn('flex min-w-0 flex-1 flex-col gap-5', PAGE_FILL_CHAIN)}>
-            <AppShellContext
-              value={{
-                appId,
-                name,
-                settingsHref: hasSettings ? hrefFor(appId, 'settings') : undefined,
-              }}
-            >
-              {children}
-            </AppShellContext>
+            {children}
           </div>
         </div>
       </div>

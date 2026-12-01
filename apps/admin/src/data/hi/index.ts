@@ -16,6 +16,7 @@ import analytics from './analytics'
 import appInstall from './app-install'
 import approvals from './approvals'
 import apps from './apps'
+import appsPages from './apps-pages'
 import assistant from './assistant'
 import automationRecords from './automation-records'
 import automations from './automations'
@@ -247,6 +248,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...affiliatePortalDomain,
   ...appInstall,
   ...apps,
+  ...appsPages,
   ...abandonedDetail,
   ...customerGiftCards,
   ...customerPage,
