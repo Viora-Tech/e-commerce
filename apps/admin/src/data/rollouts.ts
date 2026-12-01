@@ -164,6 +164,11 @@ export const rolloutsContent = {
     timeline: {
       label: 'Other rollouts around today',
       none: 'No other rollouts in this period',
+      hint: 'No other rollouts in this period. Click a day to set when this one publishes.',
+      thisRollout: 'This rollout',
+      pick: (day: string) => `Publish on ${day}`,
+      earlier: 'Earlier week',
+      later: 'Later week',
       more: (n: number) => `${n} more in this period`,
       kinds: { launch: 'Launch', event: 'Event' },
     },

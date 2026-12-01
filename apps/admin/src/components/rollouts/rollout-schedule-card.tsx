@@ -53,7 +53,14 @@ export default function RolloutScheduleCard({
   return (
     <DataCard>
       <FieldGroup>
-        <RolloutTimeline rollouts={timeline} selfId={rolloutId} />
+        <RolloutTimeline
+          rollouts={timeline}
+          selfId={rolloutId}
+          form={form}
+          startDisabled={startDisabled}
+          endDisabled={endDisabled}
+          onPick={onChange}
+        />
         <div className="grid gap-4 border-t pt-4 md:grid-cols-2">
           <Field>
             <FieldLabel htmlFor="rollout-start">{copy.start}</FieldLabel>
