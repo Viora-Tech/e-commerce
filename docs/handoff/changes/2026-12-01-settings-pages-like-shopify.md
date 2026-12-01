@@ -46,6 +46,10 @@ appearance, payments or checkout). One line per page:
   calculation (How you charge GST), Invoices (Invoice numbers, E-invoicing coming soon), each with
   an icon and a quiet line. UI only: values, save and every detail unchanged. Not copied: Shopify
   Tax service, the tax regions table and duties / customs (no such settings for India).
+- **Locations** (/settings/locations): Add location moved from the page header to beside the
+  "Your locations" heading (Shopify's + Location), the heading and "How orders are sent" now
+  sit above their cards. Rows, drag order and the parcels setting unchanged. Not copied: the POS
+  column and Point of Sale card (no POS).
 
 Checked: tsc (admin, no errors in these files), biome, `lint:components`, domains vitest. Not yet
 looked at on localhost after the change: the browser extension disconnected mid-session.
