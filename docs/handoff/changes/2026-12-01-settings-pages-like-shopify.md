@@ -59,6 +59,11 @@ appearance, payments or checkout). One line per page:
   Content types headings now sit above their cards, Add content type beside the Content types
   heading (Shopify's Add definition), icon tiles in the settings style. Rows and counts unchanged;
   `#content-types` still scrolls there. Not copied: Shopify's definitions search and Added-by column.
+- **Customer privacy** (/settings/privacy): first screen in Shopify's sections: Privacy settings
+  (Privacy policy, opening its policy page; Cookie banner), Data requests (Data requests,
+  Grievance officer), Customer accounts (Deleting an account), each with an icon and a quiet line.
+  Details unchanged. Not copied: Shopify Network Intelligence, marketing opt-in settings, data
+  hosting location.
 
 Checked: tsc (admin, no errors in these files), biome, `lint:components`, domains vitest. Not yet
 looked at on localhost after the change: the browser extension disconnected mid-session.

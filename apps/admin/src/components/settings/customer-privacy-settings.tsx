@@ -3,7 +3,15 @@
 import type { GrievanceOfficer, CustomerPrivacySettings as Settings } from '@commerce/core'
 import { BANNER_REGIONS, type BannerRegions } from '@commerce/core/consent'
 import { PRIVACY_LIMITS } from '@commerce/core/privacy'
-import { Eye, Pencil } from '@commerce/ui/icons'
+import {
+  Eye,
+  FileText,
+  MessageSquare,
+  Pencil,
+  ShieldCheck,
+  Trash2,
+  UserCog,
+} from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Input } from '@commerce/ui/shadcn/input'
 import { RadioGroup, RadioGroupItem } from '@commerce/ui/shadcn/radio-group'
@@ -26,6 +34,7 @@ import SettingsCard from './settings-card'
 import SettingsDrill from './settings-drill'
 import SettingsDrillPanel from './settings-drill-panel'
 import SettingsRow from './settings-row'
+import SettingsSectionsHome from './settings-sections-home'
 
 type Overview = {
   settings: Settings
@@ -158,6 +167,66 @@ export default function CustomerPrivacySettings() {
       ]
     : []
 
+  const value: Record<string, string> = Object.fromEntries(rows.map((row) => [row.id, row.value]))
+  const home = (
+    <SettingsSectionsHome
+      sections={[
+        {
+          id: 'privacy-settings',
+          heading: r.settingsHeading,
+          rows: [
+            {
+              id: 'policy',
+              icon: <FileText />,
+              title: r.policy,
+              hint: r.policyHint,
+              href: routes.settings.policy('privacy-policy'),
+            },
+            {
+              id: 'banner',
+              icon: <ShieldCheck />,
+              title: r.banner,
+              hint: r.bannerHint,
+              value: value.banner,
+            },
+          ],
+        },
+        {
+          id: 'privacy-requests',
+          heading: r.requestsHeading,
+          rows: [
+            {
+              id: 'requests',
+              icon: <MessageSquare />,
+              title: r.requests,
+              hint: r.requestsHint,
+              value: value.requests,
+            },
+            {
+              id: 'grievance',
+              icon: <UserCog />,
+              title: r.grievance,
+              hint: r.grievanceHint,
+              value: value.grievance,
+            },
+          ],
+        },
+        {
+          id: 'privacy-accounts',
+          heading: r.accounts,
+          rows: [
+            {
+              id: 'accounts',
+              icon: <Trash2 />,
+              title: r.accountsValue,
+              hint: r.accountsHint,
+            },
+          ],
+        },
+      ]}
+    />
+  )
+
   return (
     <div className="flex flex-col gap-4">
       <SaveBar
@@ -175,6 +244,7 @@ export default function CustomerPrivacySettings() {
         <>
           <SettingsDrill
             rows={rows}
+            home={home}
             backLabel={r.back}
             header={{
               title: copy.title,
