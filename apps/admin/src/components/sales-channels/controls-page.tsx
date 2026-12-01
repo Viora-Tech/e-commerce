@@ -66,7 +66,7 @@ export default function ControlsPage({ view: initial, collections }: ControlsPag
   const rows = copy.rows
 
   return (
-    <PageBody>
+    <PageBody width="detail">
       <SaveBar
         open={dirty}
         message={copy.unsaved}

@@ -115,7 +115,7 @@ export default function ReadinessPage({ report, aiBulk }: ReadinessPageProps) {
   const aiCount = Math.min(report.aiFixable.length, AI_RUN_MAX)
 
   return (
-    <PageBody>
+    <PageBody width="detail">
       <PageHeader
         title={copy.title}
         subtitle={copy.subtitle}
