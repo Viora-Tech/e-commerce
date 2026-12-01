@@ -2,19 +2,18 @@
 
 import type { RolloutAbResults, RolloutView } from '@commerce/core'
 import { permissions } from '@commerce/core/permissions'
-import { CircleAlert, Plus, Save } from '@commerce/ui/icons'
+import { CircleAlert, Clock } from '@commerce/ui/icons'
 import { Alert, AlertDescription, AlertTitle } from '@commerce/ui/shadcn/alert'
 import { Button } from '@commerce/ui/shadcn/button'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import SaveErrorAlert from '@/components/approvals/save-error-alert'
-import DataCard from '@/components/layout/data-card'
-import EmptyState from '@/components/layout/empty-state'
 import PageBody from '@/components/layout/page-body'
-import PageColumns from '@/components/layout/page-columns'
-import PageHeader from '@/components/layout/page-header'
 import SaveBar from '@/components/layout/save-bar'
+import MarketsDetailColumns from '@/components/markets/markets-detail-columns'
+import MarketsSection from '@/components/markets/markets-section'
+import MarketsTopBar from '@/components/markets/markets-top-bar'
 import { rolloutsContent } from '@/data/rollouts'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import { usePermissions } from '@/hooks/use-permissions'
@@ -151,14 +150,18 @@ export default function RolloutForm({ rollout, data, results = null }: RolloutFo
     ...(form.audience ? (['discounts'] as const) : []),
     ...(form.audience || data.catalogs.length === 0 ? (['catalogs'] as const) : []),
   ]
-  const headerActions = rollout ? (
-    canManage ? (
-      <RolloutActions rollout={rollout} dirty={dirty} />
-    ) : null
-  ) : canManage ? (
-    <Button loading={busy} onClick={handleSave} disabled={busy || !dirty}>
-      <Save aria-hidden="true" />
-      {copy.saveBar.save}
+  // A new rollout saves from the save bar, as Shopify's; a saved one has its actions here.
+  const headerActions =
+    rollout && canManage ? <RolloutActions rollout={rollout} dirty={dirty} /> : null
+  // Shopify's "Add changes": a small grey button in the Changes box.
+  const addButton = changesEditable ? (
+    <Button
+      variant="secondary"
+      size="sm"
+      onClick={() => setAdding(true)}
+      disabled={added.length === CHANGE_KINDS.length}
+    >
+      {copy.changes.add}
     </Button>
   ) : null
   const subtitle = rollout?.endedAt
@@ -170,7 +173,7 @@ export default function RolloutForm({ rollout, data, results = null }: RolloutFo
 
   return (
     // Shopify's two columns: the rollout on the left, Notes on the right.
-    <PageBody width="detail">
+    <PageBody>
       <SaveBar
         open={dirty && canManage && !ended}
         message={copy.saveBar.message}
@@ -180,11 +183,11 @@ export default function RolloutForm({ rollout, data, results = null }: RolloutFo
         onDiscard={handleDiscard}
         saving={busy}
       />
-      <PageHeader
-        title={rollout ? rollout.name : copy.newTitle}
-        subtitle={subtitle}
-        back={{ label: listTitle, href: routes.rollouts.list() }}
-        badges={rollout ? <RolloutStatusChip status={rollout.status} /> : undefined}
+      <MarketsTopBar
+        section={{ label: listTitle, href: routes.rollouts.list(), icon: Clock }}
+        back={routes.rollouts.list()}
+        current={rollout ? rollout.name : copy.newTitle}
+        badge={<RolloutStatusChip status={rollout ? rollout.status : 'draft'} />}
         actions={headerActions}
       />
       {rollout?.error ? (
@@ -197,9 +200,10 @@ export default function RolloutForm({ rollout, data, results = null }: RolloutFo
       {serverError ? <SaveErrorAlert title={copy.toasts.failed} message={serverError} /> : null}
       {changesEditable ? <RolloutConflictsBanner conflicts={conflicts} /> : null}
 
-      <PageColumns
+      <MarketsDetailColumns
         main={
-          <div className="flex flex-col gap-6">
+          <>
+            {subtitle ? <p className="text-body text-muted-foreground">{subtitle}</p> : null}
             <RolloutDetailsCard
               form={form}
               nameError={nameError}
@@ -218,26 +222,19 @@ export default function RolloutForm({ rollout, data, results = null }: RolloutFo
               onChange={patch}
             />
 
-            <DataCard
-              title={copy.changes.heading}
-              subtitle={changesEditable || noChanges ? copy.changes.subtitle : copy.changes.locked}
-              footer={
-                changesEditable ? (
-                  <Button
-                    variant="outline"
-                    onClick={() => setAdding(true)}
-                    disabled={added.length === CHANGE_KINDS.length}
-                  >
-                    <Plus aria-hidden="true" />
-                    {copy.changes.add}
-                  </Button>
-                ) : null
-              }
-            >
+            <MarketsSection title={copy.changes.heading}>
+              {changesEditable || noChanges ? null : (
+                <p className="border-b px-4 py-2 text-caption text-muted-foreground">
+                  {copy.changes.locked}
+                </p>
+              )}
               {noChanges ? (
-                <EmptyState variant="inline" body={copy.changes.empty} />
+                <div className="flex flex-col items-center gap-2 px-4 py-5 text-center">
+                  <p className="text-body text-ink-strong">{copy.changes.empty}</p>
+                  {addButton}
+                </div>
               ) : (
-                <div className="flex flex-col gap-4">
+                <div className="flex flex-col gap-4 p-4">
                   {showCatalogs ? (
                     <RolloutCatalogsChange
                       catalogs={form.catalogs}
@@ -281,9 +278,10 @@ export default function RolloutForm({ rollout, data, results = null }: RolloutFo
                       }}
                     />
                   ) : null}
+                  {addButton ? <div className="flex justify-center">{addButton}</div> : null}
                 </div>
               )}
-            </DataCard>
+            </MarketsSection>
 
             <RolloutAudienceCard
               audience={form.audience}
@@ -297,7 +295,7 @@ export default function RolloutForm({ rollout, data, results = null }: RolloutFo
             {results && rollout?.startedAt ? (
               <RolloutResultsCard results={results} outcome={rollout.abOutcome} />
             ) : null}
-          </div>
+          </>
         }
         side={
           <RolloutNotesCard

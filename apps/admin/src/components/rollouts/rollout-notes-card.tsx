@@ -1,8 +1,7 @@
 'use client'
 
-import { Field, FieldDescription } from '@commerce/ui/shadcn/field'
 import { Textarea } from '@commerce/ui/shadcn/textarea'
-import DataCard from '@/components/layout/data-card'
+import MarketsSection from '@/components/markets/markets-section'
 import { rolloutsContent } from '@/data/rollouts'
 import { useCopy } from '@/hooks/use-copy'
 
@@ -18,20 +17,18 @@ export default function RolloutNotesCard({ notes, disabled, onChange }: RolloutN
   const { notes: copy } = useCopy(rolloutsContent).form
 
   return (
-    <DataCard title={copy.heading}>
-      <Field>
-        <Textarea
-          id="rollout-notes"
-          aria-label={copy.heading}
-          rows={4}
-          maxLength={2000}
-          value={notes}
-          placeholder={copy.placeholder}
-          disabled={disabled}
-          onChange={(e) => onChange(e.target.value)}
-        />
-        <FieldDescription>{copy.help}</FieldDescription>
-      </Field>
-    </DataCard>
+    <MarketsSection title={copy.heading} size="side" className="p-3">
+      <Textarea
+        id="rollout-notes"
+        aria-label={copy.heading}
+        title={copy.help}
+        rows={4}
+        maxLength={2000}
+        value={notes}
+        placeholder={copy.placeholder}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    </MarketsSection>
   )
 }

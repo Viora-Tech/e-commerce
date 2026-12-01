@@ -1,6 +1,6 @@
 'use client'
 
-import { Field, FieldDescription, FieldError, FieldLabel } from '@commerce/ui/shadcn/field'
+import { Field, FieldError, FieldLabel } from '@commerce/ui/shadcn/field'
 import { Input } from '@commerce/ui/shadcn/input'
 import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
 import DataCard from '@/components/layout/data-card'
@@ -50,6 +50,7 @@ export default function RolloutDetailsCard({
           />
           <NativeSelect
             aria-label={copy.details.kind}
+            title={copy.details.kindHelp[form.kind]}
             className="w-32"
             value={form.kind}
             disabled={kindDisabled}
@@ -62,11 +63,7 @@ export default function RolloutDetailsCard({
             ))}
           </NativeSelect>
         </div>
-        {nameError ? (
-          <FieldError>{copy.details.nameError}</FieldError>
-        ) : (
-          <FieldDescription>{copy.details.kindHelp[form.kind]}</FieldDescription>
-        )}
+        {nameError ? <FieldError>{copy.details.nameError}</FieldError> : null}
       </Field>
     </DataCard>
   )

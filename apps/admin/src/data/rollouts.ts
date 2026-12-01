@@ -54,6 +54,14 @@ export const rolloutsContent = {
     body: 'Prepare changes to themes, discounts and checkout for upcoming launches, limited-time events, or A/B tests.',
     action: 'Create rollout',
     filtered: 'No rollouts with this status.',
+    /** Shopify's three lines under the button. */
+    points: {
+      schedule: 'Schedule updates to launch on your store',
+      event: 'Set up limited-time events and switch back automatically',
+      test: 'Experiment with a test audience to see what works best',
+    },
+    /** The bars of the small timeline picture beside it. */
+    bars: { launch: 'Launch', event: 'Event', treatment: 'Treatment', control: 'Control' },
   },
   hold: (name: string) => `In rollout: ${name}`,
   form: {

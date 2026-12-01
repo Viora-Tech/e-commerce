@@ -44,3 +44,19 @@ Shared pieces in `apps/admin/src/components/markets/`:
   "Save the catalog to see its products and set their prices." where the table will be.
 - Left different: we keep the Price overrides row and the Store price column (fixed prices by
   variant); Shopify's Rules column and list-level Export / Import are not built.
+
+## Rollouts (/markets/rollouts, /markets/rollouts/[id], /markets/rollouts/new)
+
+- List: small "Rollouts" title, no summary line. With no rollouts, Shopify's empty page
+  (`rollouts-empty.tsx`): two-line headline, line, "+ Create rollout", three feature lines and a
+  small Launch / Event / Treatment / Control timeline drawn with theme tokens (no image). With
+  rollouts: one card with status tabs on top, grey header, plain rows, solid badges.
+- Rollout page and New rollout: Shopify's bar "‹ Rollouts / name [status]" with the actions on
+  the right; no big title. New rollout saves from the save bar (no Save button in the bar).
+- Name card loses its help line (now the type select's tooltip); the schedule card loses its
+  "Scheduling" heading (timeline, a rule, then the dates; the IST note joins the start help).
+- Changes, Audience and Notes headings sit above their boxes; empty Changes shows Shopify's
+  centred line with a small grey "Add changes"; Notes has no help line (tooltip instead).
+- Draft badge is blue, as Shopify's.
+- Left different: our type defaults to Event (Shopify: Launch); our Audience is the A/B switch,
+  not Shopify's Traffic split / allocation / Eligibility rows with the reach ring.

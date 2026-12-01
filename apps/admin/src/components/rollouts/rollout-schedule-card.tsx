@@ -51,10 +51,10 @@ export default function RolloutScheduleCard({
   const isEvent = form.kind === 'event'
 
   return (
-    <DataCard title={copy.heading}>
+    <DataCard>
       <FieldGroup>
         <RolloutTimeline rollouts={timeline} selfId={rolloutId} />
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 border-t pt-4 md:grid-cols-2">
           <Field>
             <FieldLabel htmlFor="rollout-start">{copy.start}</FieldLabel>
             <DateField
@@ -64,7 +64,7 @@ export default function RolloutScheduleCard({
               disabled={startDisabled}
               onChange={(v) => onChange({ startsAt: v })}
             />
-            <FieldDescription>{copy.startHelp}</FieldDescription>
+            <FieldDescription>{`${copy.startHelp} ${copy.tz}`}</FieldDescription>
           </Field>
           {isEvent ? (
             <Field data-invalid={endError ? true : undefined}>
@@ -105,7 +105,6 @@ export default function RolloutScheduleCard({
             </RadioGroup>
           </Field>
         ) : null}
-        <FieldDescription>{copy.tz}</FieldDescription>
       </FieldGroup>
     </DataCard>
   )
