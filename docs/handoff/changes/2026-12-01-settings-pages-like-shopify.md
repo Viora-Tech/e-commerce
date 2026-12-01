@@ -69,6 +69,10 @@ appearance, payments or checkout). One line per page:
   policy with its status, as before), Policy details (Business name on policies, Grievance officer),
   and the "not legal advice" note at the foot instead of the top. `?open=policies` still opens
   the list on its own. Fixed the file's existing `lint:components` ordering errors.
+- **Returns** (/settings/returns, Shopify's Policies › Default rules): Return rules section (Online
+  return requests, Return reasons, Exchanges and auto-approval) and Refunds (Refund suggestion),
+  icons and quiet lines. Values and details unchanged. Not copied: cancellation rules (no
+  customer self-cancel window setting).
 
 Checked: tsc (admin, no errors in these files), biome, `lint:components`, domains vitest. Not yet
 looked at on localhost after the change: the browser extension disconnected mid-session.

@@ -62,6 +62,16 @@ export const settingsRowsContent = {
     published: (n: number, total: number) => `${n} of ${total} published`,
     business: 'Business name on policies',
     grievance: 'Grievance officer',
+    /** Shopify's section headings and each row's quiet line (owner, 1 Dec 2026). */
+    returnsHeading: 'Return and cancellation rules',
+    returnsHeadingHint: 'Set conditions and fees for return requests',
+    returnsRow: 'Return rules',
+    returnsHint: 'Who can return, by when, and what it costs',
+    writtenHeading: 'Written policies',
+    writtenHint: 'Shoppers find them in the footer of your online store and at checkout',
+    detailsHeading: 'Policy details',
+    businessHint: 'The legal name every policy prints',
+    grievanceHint: 'Named in your policies, as Indian law asks',
   },
 
   returns: {
@@ -76,6 +86,14 @@ export const settingsRowsContent = {
     refund: 'Refund suggestion',
     original: 'How they paid',
     storeCredit: 'Store credit',
+    /** Shopify's section headings and each row's quiet line (owner, 1 Dec 2026). */
+    rulesHeading: 'Return rules',
+    rulesHeadingHint: 'Applied to delivered items in an order',
+    requestsHint: 'Whether customers can ask for a return, and for how long',
+    reasonsHint: 'The reasons customers pick from',
+    rulesHint: 'Offer exchanges, and approve requests automatically',
+    refundHeading: 'Refunds',
+    refundHint: 'How the refund is suggested when you accept a return',
   },
 
   privacy: {
@@ -89,6 +107,15 @@ export const settingsRowsContent = {
     grievance: 'Grievance officer',
     accounts: 'Customer accounts',
     accountsValue: 'Deleting an account',
+    /** Shopify's section headings and each row's quiet line (owner, 1 Dec 2026). */
+    settingsHeading: 'Privacy settings',
+    policy: 'Privacy policy',
+    policyHint: 'Published on your online store',
+    bannerHint: 'Asks shoppers before analytics and marketing cookies',
+    requestsHeading: 'Data requests',
+    requestsHint: 'Customers asking to see, correct or delete their data',
+    grievanceHint: 'Who customers contact with a privacy complaint',
+    accountsHint: 'Customers can delete their account from their account page',
   },
 
   staff: {
@@ -109,11 +136,25 @@ export const settingsRowsContent = {
     privacyValue: 'Your data stays yours',
     activity: 'AI activity',
     activityValue: 'Every change, with Undo',
+    /** Shopify-style section headings and each row's quiet line (owner, 1 Dec 2026). */
+    usageHeading: 'Usage',
+    usageHint: 'AI credits used this month, and buying more',
+    featuresHeading: 'Features and privacy',
+    featuresHint: 'Turn each AI helper on or off, and pick the writing quality',
+    privacyHint: 'What the AI is shown, and what it never keeps',
+    activityHeading: 'Activity',
+    activityHint: 'Every change the AI made, with Undo',
   },
 
   costs: {
     ratesSet: (n: number, total: number) => `${n} of ${total} set`,
     noGateways: 'No gateways yet',
+    /** Shopify-style section heading and each row's quiet line (owner, 1 Dec 2026). */
+    heading: 'Costs counted in profit',
+    methodsHint: 'What each way to pay costs you per order',
+    gatewaysHint: 'Each payment gateway’s fee on an order',
+    deliveryHint: 'What a parcel costs you when the courier’s bill is not in yet',
+    codHint: 'What the courier charges to collect cash',
   },
 
   mcp: {
@@ -128,6 +169,14 @@ export const settingsRowsContent = {
     tokensValue: (n: number) => (n === 0 ? 'None' : n === 1 ? '1 active' : `${n} active`),
     activity: 'Activity',
     activityValue: 'Every request an app made',
+    /** Shopify-style section headings and each row's quiet line (owner, 1 Dec 2026). */
+    setupHeading: 'Connect',
+    connectHint: 'The server address and the steps for each AI app',
+    appsHint: 'AI apps that signed in to your store',
+    accessHeading: 'Access',
+    permissionsHint: 'What connected apps may read and change',
+    tokensHint: 'Keys for scripts and apps that cannot sign in',
+    activityHeading: 'Activity',
   },
 
   billing: {
@@ -178,5 +227,9 @@ export const settingsRowsContent = {
   approvals: {
     waitingValue: (n: number) => (n === 0 ? 'Nothing waiting' : `${n} waiting`),
     mineValue: (n: number) => (n === 0 ? 'None in 30 days' : `${n} in 30 days`),
+    /** Shopify-style section heading and each row's quiet line (owner, 1 Dec 2026). */
+    heading: 'Changes that need a second person',
+    waitingHint: 'Changes other members asked for, waiting for you',
+    mineHint: 'Changes you asked for in the last 30 days',
   },
 } as const
