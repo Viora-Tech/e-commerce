@@ -49,3 +49,16 @@ look and work like it, keeping our separate cards with gaps.
 - Controls panel: Metrics (any number column of the report; the chart redraws from the rows),
   Dimensions (the first column) and Visualization (Line or Bar).
 - Opening a report marks it viewed for the Reports list.
+
+## Live view (`/analytics/live`)
+
+- Slim "Live view · Just now" bar with an eye button (hide the metrics panel, globe takes the
+  stage) and full screen. The glass header pill, Pause button and Latest activity card are gone.
+- Left column of cards as in Shopify: Visitors right now, Total sales, Sessions, Orders (today,
+  with sparklines), Customer behavior (active carts, checking out, purchased), Sessions by
+  location (Umami, today) and Total sales by product (today). The globe fills the rest, keeping
+  its own settings and zoom buttons.
+- Today's figures come from `analytics.overview` (today) and `dashboard.analytics` (today, by
+  hour); the visitor count polls every 15 s and today's totals every minute.
+- Left out: Shopify's "New vs returning customers" card (we count returning customers, not new
+  ones, per day) and the location search box.
