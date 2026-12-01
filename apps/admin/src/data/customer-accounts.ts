@@ -89,6 +89,22 @@ export const customerAccountsContent = {
     extrasValue: 'Sign-in link, Truecaller and more',
     deletionValue: 'From their account page',
   },
+  /** The first screen, laid out as Shopify's Customer accounts page (owner, 1 Dec 2026). */
+  home: {
+    checkoutHeading: 'Checkout',
+    accountsHeading: 'Customer accounts',
+    manage: 'Manage',
+    checkoutHint: 'Whether customers must sign in before they pay',
+    methodsHint: 'One-time codes customers sign in with',
+    providersHint: 'Google, Apple, Facebook or Truecaller instead of a code',
+    extrasHint: 'Sign-in link by email, passkeys and remember this device',
+    orderActions: 'Order actions',
+    orderActionsHint:
+      'Customers can buy again or ask for a return from their account. Set conditions with return rules.',
+    deletionHint: 'Customers can delete their account from their account page',
+    url: 'URL',
+    urlHint: 'Use this URL anywhere you’d like customers to reach their account',
+  },
   deletion: {
     heading: 'Deleting an account',
     body: 'Customers can delete their account from their account page. They confirm with a code, are signed out everywhere, and a deletion request lands in Customer privacy for you to finish.',

@@ -14,6 +14,15 @@ appearance, payments or checkout). One line per page:
   separate "Primary domain" card and the redirect switch + save bar are gone (the type dialog
   replaces both). Not copied: Buy new domain and Transfer domain (we do not sell domains).
 
+- **Customer accounts** (/settings/customer-accounts): first screen as Shopify's page
+  (`customer-accounts-home.tsx`): a "Checkout" section (At checkout) and a "Customer accounts"
+  section with two cards of icon rows, each with a quiet line and a Manage button: Ways to sign
+  in, Sign in with an account they already have, More ways to sign in; then Order actions (to
+  Returns settings), Deleting an account, and the store's account URL with Copy (from
+  `storefrontOrigin()`). Details unchanged and still open in place (`?open=`). Not copied:
+  "Show sign-in links" and the Store credit switch (we have no such settings; store credit always
+  shows in the account), Shopify's Customize for account branding.
+
 Checked: tsc (admin, no errors in these files), biome, `lint:components`, domains vitest. Not yet
 looked at on localhost after the change: the browser extension disconnected mid-session.
 

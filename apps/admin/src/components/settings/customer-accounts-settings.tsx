@@ -27,9 +27,15 @@ import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
 import { routes } from '@/lib/routes'
+import CustomerAccountsHome from './customer-accounts-home'
 import SettingsCard from './settings-card'
 import SettingsDrill from './settings-drill'
 import SettingsDrillPanel from './settings-drill-panel'
+
+type CustomerAccountsSettingsProps = {
+  /** The store's public `/account` address, shown to copy. */
+  accountUrl: string
+}
 
 type Loaded = {
   settings: Settings
@@ -43,7 +49,7 @@ type Loaded = {
 }
 
 /** Settings → Customer accounts: guest checkout, and every way customers can sign in. */
-export default function CustomerAccountsSettings() {
+export default function CustomerAccountsSettings({ accountUrl }: CustomerAccountsSettingsProps) {
   // Hooks
   const copy = useCopy(customerAccountsContent)
   const settingsCopy = useCopy(settingsContent)
@@ -160,8 +166,17 @@ export default function CustomerAccountsSettings() {
           backLabel={copy.rows.back}
           header={{
             title: copy.title,
-            subtitle: copy.subtitle,
           }}
+          home={
+            <CustomerAccountsHome
+              accountUrl={accountUrl}
+              values={{
+                checkout: rows[0]?.value ?? '',
+                'sign-in': rows[1]?.value ?? '',
+                providers: rows[2]?.value ?? '',
+              }}
+            />
+          }
         >
           <SettingsDrillPanel id="checkout">
             <SettingsCard>
