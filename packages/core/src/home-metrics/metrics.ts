@@ -51,3 +51,5 @@ export function parseHomeTiles(value: unknown): HomeMetric[] {
     return HOME_METRICS.includes(picked) ? (picked as HomeMetric) : fallback
   })
 }
+
+export * from './targets'

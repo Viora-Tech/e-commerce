@@ -336,6 +336,7 @@ const NAMESPACE_TABLE: Record<string, string> = {
   pixels: 'pixel_connection',
   'pixels.log': 'pixel_event_log',
   analytics: 'saved_report',
+  'analytics.targets': 'analytics_target',
   ai: 'ai_action',
   companies: 'company',
   cartUpsell: 'cart_drawer',

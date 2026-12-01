@@ -112,6 +112,15 @@ export const ACTION_DOCS: Record<string, string> = {
     'The report catalogue; static, so the page can render before any query runs.',
   'analytics.savedReports':
     "Reports saved under the merchant's own name: a catalogue report and its range.",
+  'analytics.targets.create':
+    'Saves a new target (Create target → Save to dashboard) and answers it with its progress.',
+  'analytics.targets.delete': 'Deletes a target for good.',
+  'analytics.targets.list': 'Every target with its current figure, progress, status and days left.',
+  'analytics.targets.setOnDashboard':
+    '"Remove from dashboard" (and back): the target stays, only its card goes.',
+  'analytics.targets.suggestions':
+    'Suggested targets for this month from last month and the last three months.',
+  'analytics.targets.update': 'Saves an edited target over the old one.',
   'analytics.updateSavedQuery':
     'Saves a custom query\'s edited text over the saved one ("Save" on a saved query).',
   'apiAccess.createToken': 'The plain token is in this answer only; the store keeps a hash.',

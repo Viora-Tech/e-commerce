@@ -61,6 +61,10 @@ export {
   type ReportColumnKind,
   type ReportDefinition,
 } from './services/analytics-reports'
+export type {
+  AnalyticsTargetView,
+  TargetSuggestion,
+} from './services/analytics-targets.service'
 export type { CampaignPerformanceRow } from './services/campaign-performance.service'
 export type { CustomerSheetRow } from './services/customer-sheet.service'
 export type {
@@ -75,12 +79,12 @@ export type {
   OutcomeRow,
 } from './services/growth-outcomes.service'
 export type { CampaignDay, CampaignLinkRow, CampaignReport } from './services/growth-report.service'
-export type { HomeFacts, PaymentMixMethod } from './services/home-facts.service'
 export type {
   HomeAnalytics,
   HomeCompare,
   HomeMetricFigures,
 } from './services/home-analytics.service'
+export type { HomeFacts, PaymentMixMethod } from './services/home-facts.service'
 export type {
   CampaignRow,
   ChannelRow,

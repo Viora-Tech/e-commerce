@@ -16,6 +16,7 @@ import {
   saveReport,
   updateSavedQuery,
 } from '../services/saved-reports.service'
+import { analyticsTargetsRouter } from './analytics-targets'
 
 const QUERY_MAX = 4000
 
@@ -136,4 +137,7 @@ export const analyticsRouter = {
   deleteSavedReport: can(permissions.ANALYTICS_READ)
     .input(z.object({ id: z.uuid() }))
     .handler(({ context, input }) => deleteSavedReport(context.tx, input.id)),
+
+  /** Dashboard targets ("Try targets"): goals for a metric over a month, with progress. */
+  targets: analyticsTargetsRouter,
 }
