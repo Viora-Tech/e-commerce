@@ -6,7 +6,13 @@ import { Package, Plus, Trash2 } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Field, FieldLabel } from '@commerce/ui/shadcn/field'
 import { Input } from '@commerce/ui/shadcn/input'
-import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@commerce/ui/shadcn/select'
 import DataCard from '@/components/layout/data-card'
 import EmptyState from '@/components/layout/empty-state'
 import { shippingSettingsContent } from '@/data/shipping'
@@ -101,19 +107,25 @@ export default function BoxPresetsFields({ value, onChange }: BoxPresetsFieldsPr
                 </Field>
                 <Field>
                   <FieldLabel htmlFor={`box-kind-${box.id}`}>{copy.kind}</FieldLabel>
-                  <NativeSelect
-                    id={`box-kind-${box.id}`}
-                    data-field-path={`boxPresets.${i}.kind`}
-                    className="w-full"
+                  <Select
                     value={box.kind}
-                    onChange={(e) => handleKind(box.id, e.target.value as PackageKind)}
+                    onValueChange={(v) => v !== null && handleKind(box.id, v as PackageKind)}
                   >
-                    {KINDS.map((k) => (
-                      <NativeSelectOption key={k} value={k}>
-                        {copy.kinds[k]}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
+                    <SelectTrigger
+                      id={`box-kind-${box.id}`}
+                      data-field-path={`boxPresets.${i}.kind`}
+                      className="w-full"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {KINDS.map((k) => (
+                        <SelectItem key={k} value={k}>
+                          {copy.kinds[k]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </Field>
                 <Field>
                   <FieldLabel htmlFor={`box-length-${box.id}`}>{copy.length}</FieldLabel>

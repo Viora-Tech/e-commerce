@@ -4,8 +4,14 @@ import { PREORDER_OWN_FIELDS, type PreorderOwnField } from '@commerce/core/preor
 import { Checkbox } from '@commerce/ui/shadcn/checkbox'
 import { Field, FieldDescription, FieldLabel } from '@commerce/ui/shadcn/field'
 import { Input } from '@commerce/ui/shadcn/input'
-import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
 import { RadioGroup, RadioGroupItem } from '@commerce/ui/shadcn/radio-group'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@commerce/ui/shadcn/select'
 import { Switch } from '@commerce/ui/shadcn/switch'
 import { Textarea } from '@commerce/ui/shadcn/textarea'
 import Link from 'next/link'
@@ -17,6 +23,10 @@ import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { routes } from '@/lib/routes'
 import type { ProductFormState } from './form-state'
+
+/* The select keeps `null` for "nothing chosen", so the empty choice travels under this
+   stand-in. */
+const NONE = '__none__'
 
 type PreorderPaymentMode = ProductFormState['preorderPaymentMode']
 
@@ -83,21 +93,25 @@ export default function ProductPreorderSection({
     <div className="flex flex-col gap-4">
       <Field>
         <FieldLabel htmlFor="preorder-campaign">{copy.campaign}</FieldLabel>
-        <NativeSelect
-          id="preorder-campaign"
-          value={form.preorderCampaignId ?? ''}
+        <Select
+          value={form.preorderCampaignId ?? NONE}
           disabled={campaigns === null}
-          onChange={(e) => handleCampaign(e.target.value)}
+          onValueChange={(v) => v !== null && handleCampaign(v === NONE ? '' : v)}
         >
-          <NativeSelectOption value="">
-            {campaigns === null ? copy.campaignLoading : copy.campaignNone}
-          </NativeSelectOption>
-          {(campaigns ?? []).map((c) => (
-            <NativeSelectOption key={c.id} value={c.id}>
-              {c.status === 'paused' ? copy.campaignPaused(c.name) : c.name}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
+          <SelectTrigger id="preorder-campaign">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={NONE}>
+              {campaigns === null ? copy.campaignLoading : copy.campaignNone}
+            </SelectItem>
+            {(campaigns ?? []).map((c) => (
+              <SelectItem key={c.id} value={c.id}>
+                {c.status === 'paused' ? copy.campaignPaused(c.name) : c.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <FieldDescription>{copy.campaignHelp}</FieldDescription>
       </Field>
       <Link

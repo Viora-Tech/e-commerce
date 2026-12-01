@@ -5,7 +5,13 @@ import { Button } from '@commerce/ui/shadcn/button'
 import { Dialog, DialogDescription, DialogTitle } from '@commerce/ui/shadcn/dialog'
 import { Field, FieldDescription, FieldLabel } from '@commerce/ui/shadcn/field'
 import { Input } from '@commerce/ui/shadcn/input'
-import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@commerce/ui/shadcn/select'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import DialogContent from '@/components/layout/dialog-content'
@@ -99,15 +105,20 @@ export default function BulkShippingDialog({ ids, onClose, onDone }: BulkShippin
         </Field>
         <Field>
           <FieldLabel htmlFor="bulk-box">{copy.box}</FieldLabel>
-          <NativeSelect id="bulk-box" value={box} onChange={(e) => setBox(e.target.value)}>
-            <NativeSelectOption value={KEEP}>{copy.keepBox}</NativeSelectOption>
-            {boxes.map((b) => (
-              <NativeSelectOption key={b.id} value={b.id}>
-                {copy.boxSize(b.name, b.lengthCm, b.widthCm, b.heightCm, b.weightGrams ?? 0)}
-              </NativeSelectOption>
-            ))}
-            <NativeSelectOption value={NONE}>{copy.noBox}</NativeSelectOption>
-          </NativeSelect>
+          <Select value={box} onValueChange={(v) => v !== null && setBox(v)}>
+            <SelectTrigger id="bulk-box">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={KEEP}>{copy.keepBox}</SelectItem>
+              {boxes.map((b) => (
+                <SelectItem key={b.id} value={b.id}>
+                  {copy.boxSize(b.name, b.lengthCm, b.widthCm, b.heightCm, b.weightGrams ?? 0)}
+                </SelectItem>
+              ))}
+              <SelectItem value={NONE}>{copy.noBox}</SelectItem>
+            </SelectContent>
+          </Select>
         </Field>
         <Field>
           <FieldLabel htmlFor="bulk-option">{copy.option}</FieldLabel>

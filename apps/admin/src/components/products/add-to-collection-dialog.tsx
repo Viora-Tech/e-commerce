@@ -4,7 +4,13 @@ import { CheckIcon } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Dialog, DialogDescription, DialogTitle } from '@commerce/ui/shadcn/dialog'
 import { Field, FieldLabel } from '@commerce/ui/shadcn/field'
-import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@commerce/ui/shadcn/select'
 import { Skeleton } from '@commerce/ui/shadcn/skeleton'
 import { useEffect, useState } from 'react'
 import DialogContent from '@/components/layout/dialog-content'
@@ -76,17 +82,18 @@ export default function AddToCollectionDialog({
         ) : (
           <Field>
             <FieldLabel htmlFor="bulk-collection">{copy.label}</FieldLabel>
-            <NativeSelect
-              id="bulk-collection"
-              value={picked}
-              onChange={(e) => setPicked(e.target.value)}
-            >
-              {collections.map((c) => (
-                <NativeSelectOption key={c.id} value={c.id}>
-                  {c.title}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
+            <Select value={picked} onValueChange={(v) => v !== null && setPicked(v)}>
+              <SelectTrigger id="bulk-collection">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {collections.map((c) => (
+                  <SelectItem key={c.id} value={c.id}>
+                    {c.title}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </Field>
         )}
         <DialogFooter>

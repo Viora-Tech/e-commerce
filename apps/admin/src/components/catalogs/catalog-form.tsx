@@ -5,7 +5,13 @@ import { permissions } from '@commerce/core/permissions'
 import { Layers, Trash2 } from '@commerce/ui/icons'
 import { Field, FieldGroup, FieldLabel } from '@commerce/ui/shadcn/field'
 import { Input } from '@commerce/ui/shadcn/input'
-import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@commerce/ui/shadcn/select'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -250,18 +256,26 @@ export default function CatalogForm({
                 disabled={!canManage}
                 onChange={(e) => patch({ name: e.target.value })}
               />
-              <NativeSelect
-                id="catalog-status"
-                aria-label={f.status}
-                title={f.statusHelp}
-                className="w-32"
+              <Select
                 value={form.status}
                 disabled={!canManage}
-                onChange={(e) => patch({ status: e.target.value === 'draft' ? 'draft' : 'active' })}
+                onValueChange={(v) =>
+                  v !== null && patch({ status: v === 'draft' ? 'draft' : 'active' })
+                }
               >
-                <NativeSelectOption value="active">{copy.statuses.active}</NativeSelectOption>
-                <NativeSelectOption value="draft">{copy.statuses.draft}</NativeSelectOption>
-              </NativeSelect>
+                <SelectTrigger
+                  id="catalog-status"
+                  aria-label={f.status}
+                  title={f.statusHelp}
+                  className="w-32"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="active">{copy.statuses.active}</SelectItem>
+                  <SelectItem value="draft">{copy.statuses.draft}</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
           </Field>
           <CatalogMarketsCard

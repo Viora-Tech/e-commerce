@@ -3,7 +3,13 @@
 import { INBOX_CONTACT_CAPTURE, type InboxSettings } from '@commerce/core/inbox'
 import { permissions } from '@commerce/core/permissions'
 import { Input } from '@commerce/ui/shadcn/input'
-import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@commerce/ui/shadcn/select'
 import { Switch } from '@commerce/ui/shadcn/switch'
 import { Textarea } from '@commerce/ui/shadcn/textarea'
 import { useState } from 'react'
@@ -127,21 +133,26 @@ export default function SettingsPage({ settings, timeZone }: SettingsPageProps) 
         <div hidden={tab !== 'hours'} className="flex flex-col gap-6">
           <SettingsCard title={s.availability.title} description={s.availability.help(timeZone)}>
             <SettingsRow label={s.availability.label} htmlFor="inbox-availability">
-              <NativeSelect
-                id="inbox-availability"
+              <Select
                 value={form.availability}
-                onChange={(e) =>
+                onValueChange={(v) =>
+                  v !== null &&
                   patch({
-                    availability: AVAILABILITY.find((a) => a === e.target.value) ?? 'always',
+                    availability: AVAILABILITY.find((a) => a === v) ?? 'always',
                   })
                 }
               >
-                {AVAILABILITY.map((a) => (
-                  <NativeSelectOption key={a} value={a}>
-                    {s.availability.options[a]}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
+                <SelectTrigger id="inbox-availability">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {AVAILABILITY.map((a) => (
+                    <SelectItem key={a} value={a}>
+                      {s.availability.options[a]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </SettingsRow>
             {form.availability === 'hours' ? (
               <SettingsRow label={s.availability.hours}>
@@ -174,22 +185,26 @@ export default function SettingsPage({ settings, timeZone }: SettingsPageProps) 
               description={s.contact.capture.help}
               htmlFor="inbox-capture"
             >
-              <NativeSelect
-                id="inbox-capture"
+              <Select
                 value={form.contactCapture}
-                onChange={(e) =>
+                onValueChange={(v) =>
+                  v !== null &&
                   patch({
-                    contactCapture:
-                      INBOX_CONTACT_CAPTURE.find((c) => c === e.target.value) ?? 'optional',
+                    contactCapture: INBOX_CONTACT_CAPTURE.find((c) => c === v) ?? 'optional',
                   })
                 }
               >
-                {INBOX_CONTACT_CAPTURE.map((c) => (
-                  <NativeSelectOption key={c} value={c}>
-                    {s.contact.capture.options[c]}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
+                <SelectTrigger id="inbox-capture">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {INBOX_CONTACT_CAPTURE.map((c) => (
+                    <SelectItem key={c} value={c}>
+                      {s.contact.capture.options[c]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </SettingsRow>
             <SettingsRow
               label={s.contact.signIn.label}

@@ -7,7 +7,13 @@ import {
 } from '@commerce/core/checkout-settings'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Field, FieldLabel } from '@commerce/ui/shadcn/field'
-import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@commerce/ui/shadcn/select'
 import { Switch } from '@commerce/ui/shadcn/switch'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
@@ -42,6 +48,10 @@ import SettingsCard from './settings-card'
 type Form = { settings: Settings; codFee: PaymentAdjustment | null }
 
 type Loaded = CheckoutSettingsView & { pincodeDirectory: boolean }
+
+/* The select keeps `null` for "nothing chosen", so Automatic (stored as '') travels under this
+   stand-in. */
+const AUTOMATIC = '__automatic__'
 
 /** A way to pay's name for the Recommended choice; a provider without copy shows its id. */
 const methodName = (names: Record<string, string>, id: string) => names[id] ?? id
@@ -194,17 +204,23 @@ export default function CheckoutSettings() {
             title: recCopy.title,
             value: recCopy.hint,
             control: (
-              <NativeSelect
-                aria-label={recCopy.title}
-                value={s.recommendedMethod}
-                onChange={(e) => patch({ recommendedMethod: e.target.value })}
+              <Select
+                value={s.recommendedMethod || AUTOMATIC}
+                onValueChange={(v) =>
+                  v !== null && patch({ recommendedMethod: v === AUTOMATIC ? '' : v })
+                }
               >
-                {recommendedOptions.map((o) => (
-                  <NativeSelectOption key={o.value} value={o.value}>
-                    {o.label}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
+                <SelectTrigger aria-label={recCopy.title}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {recommendedOptions.map((o) => (
+                    <SelectItem key={o.value} value={o.value || AUTOMATIC}>
+                      {o.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             ),
           },
           {

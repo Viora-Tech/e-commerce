@@ -10,8 +10,14 @@ import {
 import { Checkbox } from '@commerce/ui/shadcn/checkbox'
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@commerce/ui/shadcn/field'
 import { Input } from '@commerce/ui/shadcn/input'
-import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
 import { RadioGroup } from '@commerce/ui/shadcn/radio-group'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@commerce/ui/shadcn/select'
 import MoneyInput from '@/components/fields/money-input'
 import DataCard from '@/components/layout/data-card'
 import EmptyState from '@/components/layout/empty-state'
@@ -62,23 +68,28 @@ export default function CampaignRulesCard({
             {copy.discount}
           </FieldLabel>
           <div className="flex flex-wrap items-center gap-3">
-            <NativeSelect
-              id="campaign-discount-type"
+            <Select
               value={form.discountType}
               disabled={disabled}
-              onChange={(e) =>
+              onValueChange={(v) =>
+                v !== null &&
                 onChange({
-                  discountType: oneOf(CAMPAIGN_DISCOUNT_TYPES, e.target.value, 'none'),
+                  discountType: oneOf(CAMPAIGN_DISCOUNT_TYPES, v, 'none'),
                   discountValue: '',
                 })
               }
             >
-              {CAMPAIGN_DISCOUNT_TYPES.map((t) => (
-                <NativeSelectOption key={t} value={t}>
-                  {copy.discountTypes[t]}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
+              <SelectTrigger id="campaign-discount-type">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {CAMPAIGN_DISCOUNT_TYPES.map((t) => (
+                  <SelectItem key={t} value={t}>
+                    {copy.discountTypes[t]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             {form.discountType === 'percentage' ? (
               <Input
                 type="number"

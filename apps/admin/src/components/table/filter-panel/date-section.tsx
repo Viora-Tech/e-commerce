@@ -1,10 +1,20 @@
 'use client'
 
-import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@commerce/ui/shadcn/select'
 import DateField from '@/components/fields/date-field'
 import { filterPanelContent } from '@/data/filter-panel'
 import { useCopy } from '@/hooks/use-copy'
 import { DATE_CUSTOM, type DateGroup } from './types'
+
+/* The select keeps `null` for "nothing chosen", so the empty choice travels under this
+   stand-in. */
+const NONE = '__none__'
 
 type DateSectionProps = { group: DateGroup }
 
@@ -29,20 +39,23 @@ export default function DateSection({ group }: DateSectionProps) {
 
   return (
     <div className="flex flex-col gap-2">
-      <NativeSelect
-        className="w-full"
-        aria-label={group.label}
-        value={group.value.preset ?? ''}
-        onChange={(e) => handlePreset(e.target.value)}
+      <Select
+        value={group.value.preset ?? NONE}
+        onValueChange={(v) => v !== null && handlePreset(v === NONE ? '' : v)}
       >
-        <NativeSelectOption value="">{group.anyLabel}</NativeSelectOption>
-        {group.presets.map((p) => (
-          <NativeSelectOption key={p.value} value={p.value}>
-            {p.label}
-          </NativeSelectOption>
-        ))}
-        <NativeSelectOption value={DATE_CUSTOM}>{copy.custom}</NativeSelectOption>
-      </NativeSelect>
+        <SelectTrigger aria-label={group.label} className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={NONE}>{group.anyLabel}</SelectItem>
+          {group.presets.map((p) => (
+            <SelectItem key={p.value} value={p.value}>
+              {p.label}
+            </SelectItem>
+          ))}
+          <SelectItem value={DATE_CUSTOM}>{copy.custom}</SelectItem>
+        </SelectContent>
+      </Select>
       {custom ? (
         <div className="flex gap-2">
           <div className="flex min-w-0 flex-1 flex-col gap-1">

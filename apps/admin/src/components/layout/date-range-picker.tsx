@@ -4,8 +4,14 @@ import { ChevronDown, Clock } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Calendar } from '@commerce/ui/shadcn/calendar'
-import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
 import { Popover, PopoverContent, PopoverTrigger } from '@commerce/ui/shadcn/popover'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@commerce/ui/shadcn/select'
 import { Switch } from '@commerce/ui/shadcn/switch'
 import { useId, useState } from 'react'
 import { dateRangeContent } from '@/data/date-range'
@@ -174,18 +180,21 @@ export default function DateRangePicker({
                   <Switch id={switchId} checked={comparing} onCheckedChange={setComparing} />
                   <label htmlFor={switchId}>{copy.compareTo}</label>
                 </span>
-                <NativeSelect
-                  size="sm"
-                  aria-label={copy.compareTo}
+                <Select
                   value={against}
                   disabled={!comparing}
-                  onChange={(e) => setAgainst(e.target.value === 'year' ? 'year' : 'previous')}
+                  onValueChange={(v) =>
+                    v !== null && setAgainst(v === 'year' ? 'year' : 'previous')
+                  }
                 >
-                  <NativeSelectOption value="previous">
-                    {copy.compareOptions.previous}
-                  </NativeSelectOption>
-                  <NativeSelectOption value="year">{copy.compareOptions.year}</NativeSelectOption>
-                </NativeSelect>
+                  <SelectTrigger size="sm" aria-label={copy.compareTo}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="previous">{copy.compareOptions.previous}</SelectItem>
+                    <SelectItem value="year">{copy.compareOptions.year}</SelectItem>
+                  </SelectContent>
+                </Select>
               </>
             ) : null}
             <span className="flex-1" />

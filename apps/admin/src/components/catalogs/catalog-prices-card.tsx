@@ -2,7 +2,13 @@
 
 import { FieldLabel } from '@commerce/ui/shadcn/field'
 import { Input } from '@commerce/ui/shadcn/input'
-import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@commerce/ui/shadcn/select'
 import { Switch } from '@commerce/ui/shadcn/switch'
 import type { ReactNode } from 'react'
 import MarketsSection from '@/components/markets/markets-section'
@@ -89,18 +95,21 @@ export default function CatalogPricesCard({
                     %
                   </span>
                 </div>
-                <NativeSelect
-                  aria-label={copy.adjustLabel}
-                  className="w-36"
+                <Select
                   value={form.direction}
                   disabled={disabled}
-                  onChange={(e) =>
-                    onChange({ direction: e.target.value === 'down' ? 'down' : 'up' })
+                  onValueChange={(v) =>
+                    v !== null && onChange({ direction: v === 'down' ? 'down' : 'up' })
                   }
                 >
-                  <NativeSelectOption value="up">{copy.direction.up}</NativeSelectOption>
-                  <NativeSelectOption value="down">{copy.direction.down}</NativeSelectOption>
-                </NativeSelect>
+                  <SelectTrigger aria-label={copy.adjustLabel} className="w-36">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="up">{copy.direction.up}</SelectItem>
+                    <SelectItem value="down">{copy.direction.down}</SelectItem>
+                  </SelectContent>
+                </Select>
                 {/* Shopify's switch beside the adjustment: compare-at prices move with it. */}
                 <label
                   htmlFor="catalog-compare-at"

@@ -10,7 +10,13 @@ import {
 } from '@commerce/core/inbox'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Input } from '@commerce/ui/shadcn/input'
-import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@commerce/ui/shadcn/select'
 import { Switch } from '@commerce/ui/shadcn/switch'
 import { Textarea } from '@commerce/ui/shadcn/textarea'
 import Link from 'next/link'
@@ -36,22 +42,27 @@ export default function AiAgentSettings({ value, onChange }: AiAgentSettingsProp
   return (
     <SettingsCard title={a.title} description={a.description}>
       <SettingsRow label={a.mode.label} description={a.usage} htmlFor="inbox-ai-mode">
-        <NativeSelect
-          id="inbox-ai-mode"
+        <Select
           value={value.mode}
-          onChange={(e) =>
+          onValueChange={(v) =>
+            v !== null &&
             onChange({
               ...value,
-              mode: INBOX_AI_MODES.find((m) => m === e.target.value) ?? 'off',
+              mode: INBOX_AI_MODES.find((m) => m === v) ?? 'off',
             })
           }
         >
-          {INBOX_AI_MODES.map((m) => (
-            <NativeSelectOption key={m} value={m}>
-              {a.mode.options[m]}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
+          <SelectTrigger id="inbox-ai-mode">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {INBOX_AI_MODES.map((m) => (
+              <SelectItem key={m} value={m}>
+                {a.mode.options[m]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </SettingsRow>
       {value.mode === 'off' ? null : (
         <SettingsRow label={a.learn.label} description={a.learn.help} htmlFor="inbox-ai-learn">

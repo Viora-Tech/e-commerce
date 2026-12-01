@@ -2,7 +2,13 @@
 
 import { Field, FieldError, FieldLabel } from '@commerce/ui/shadcn/field'
 import { Input } from '@commerce/ui/shadcn/input'
-import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@commerce/ui/shadcn/select'
 import DataCard from '@/components/layout/data-card'
 import { rolloutsContent } from '@/data/rollouts'
 import { useCopy } from '@/hooks/use-copy'
@@ -48,20 +54,28 @@ export default function RolloutDetailsCard({
             disabled={nameDisabled}
             onChange={(e) => onChange({ name: e.target.value })}
           />
-          <NativeSelect
-            aria-label={copy.details.kind}
-            title={copy.details.kindHelp[form.kind]}
-            className="w-32"
+          <Select
             value={form.kind}
             disabled={kindDisabled}
-            onChange={(e) => onChange({ kind: e.target.value === 'launch' ? 'launch' : 'event' })}
+            onValueChange={(v) =>
+              v !== null && onChange({ kind: v === 'launch' ? 'launch' : 'event' })
+            }
           >
-            {KINDS.map((k) => (
-              <NativeSelectOption key={k} value={k}>
-                {kinds[k]}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+            <SelectTrigger
+              aria-label={copy.details.kind}
+              title={copy.details.kindHelp[form.kind]}
+              className="w-32"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {KINDS.map((k) => (
+                <SelectItem key={k} value={k}>
+                  {kinds[k]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
         {nameError ? <FieldError>{copy.details.nameError}</FieldError> : null}
       </Field>

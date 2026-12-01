@@ -4,7 +4,13 @@ import { CirclePlus, Pencil } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Field, FieldError, FieldLabel } from '@commerce/ui/shadcn/field'
 import { Input } from '@commerce/ui/shadcn/input'
-import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@commerce/ui/shadcn/select'
 import DataCard from '@/components/layout/data-card'
 import { marketsContent } from '@/data/markets'
 import { useCopy } from '@/hooks/use-copy'
@@ -64,16 +70,19 @@ export default function MarketNameCard({
             aria-invalid={nameError ? true : undefined}
             onChange={(e) => onNameChange(e.target.value)}
           />
-          <NativeSelect
-            aria-label={p.status}
-            className="w-28"
+          <Select
             value={enabled ? 'active' : 'draft'}
             disabled={readOnly || statusLocked}
-            onChange={(e) => onEnabledChange(e.target.value === 'active')}
+            onValueChange={(v) => v !== null && onEnabledChange(v === 'active')}
           >
-            <NativeSelectOption value="active">{copy.list.active}</NativeSelectOption>
-            <NativeSelectOption value="draft">{copy.list.draft}</NativeSelectOption>
-          </NativeSelect>
+            <SelectTrigger aria-label={p.status} className="w-28">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="active">{copy.list.active}</SelectItem>
+              <SelectItem value="draft">{copy.list.draft}</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
         {nameError ? <FieldError>{nameError}</FieldError> : null}
       </Field>

@@ -4,7 +4,13 @@ import type { RolloutCatalogOption } from '@commerce/core'
 import { Folder, Plus, Trash2, X } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Input } from '@commerce/ui/shadcn/input'
-import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@commerce/ui/shadcn/select'
 import { Switch } from '@commerce/ui/shadcn/switch'
 import { useState } from 'react'
 import DataCard from '@/components/layout/data-card'
@@ -138,20 +144,24 @@ export default function RolloutCatalogsChange({
                   )}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <NativeSelect
-                    aria-label={copy.statusOf(name)}
-                    className="w-32"
+                  <Select
                     value={c.status}
                     disabled={disabled}
-                    onChange={(e) =>
+                    onValueChange={(v) =>
+                      v !== null &&
                       patch(c.catalogId, {
-                        status: e.target.value === 'draft' ? 'draft' : 'active',
+                        status: v === 'draft' ? 'draft' : 'active',
                       })
                     }
                   >
-                    <NativeSelectOption value="active">{copy.statuses.active}</NativeSelectOption>
-                    <NativeSelectOption value="draft">{copy.statuses.draft}</NativeSelectOption>
-                  </NativeSelect>
+                    <SelectTrigger aria-label={copy.statusOf(name)} className="w-32">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="active">{copy.statuses.active}</SelectItem>
+                      <SelectItem value="draft">{copy.statuses.draft}</SelectItem>
+                    </SelectContent>
+                  </Select>
                   {rupee ? null : (
                     <>
                       <div className="relative w-24">
@@ -168,18 +178,22 @@ export default function RolloutCatalogsChange({
                           %
                         </span>
                       </div>
-                      <NativeSelect
-                        aria-label={copy.directionOf(name)}
-                        className="w-32"
+                      <Select
                         value={c.direction}
                         disabled={disabled}
-                        onChange={(e) =>
-                          patch(c.catalogId, { direction: e.target.value === 'up' ? 'up' : 'down' })
+                        onValueChange={(v) =>
+                          v !== null &&
+                          patch(c.catalogId, { direction: v === 'up' ? 'up' : 'down' })
                         }
                       >
-                        <NativeSelectOption value="down">{copy.decrease}</NativeSelectOption>
-                        <NativeSelectOption value="up">{copy.increase}</NativeSelectOption>
-                      </NativeSelect>
+                        <SelectTrigger aria-label={copy.directionOf(name)} className="w-32">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="down">{copy.decrease}</SelectItem>
+                          <SelectItem value="up">{copy.increase}</SelectItem>
+                        </SelectContent>
+                      </Select>
                       <label
                         htmlFor={`rollout-compare-${c.catalogId}`}
                         className="inline-flex h-9 items-center gap-2 text-body text-foreground"

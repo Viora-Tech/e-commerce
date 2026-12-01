@@ -8,7 +8,13 @@ import { Checkbox } from '@commerce/ui/shadcn/checkbox'
 import { Dialog, DialogDescription, DialogTitle } from '@commerce/ui/shadcn/dialog'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@commerce/ui/shadcn/field'
 import { Input } from '@commerce/ui/shadcn/input'
-import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@commerce/ui/shadcn/select'
 import { Switch } from '@commerce/ui/shadcn/switch'
 import { Textarea } from '@commerce/ui/shadcn/textarea'
 import { useState } from 'react'
@@ -161,15 +167,18 @@ export default function PaymentRuleDialog({
           </Field>
           <Field>
             <FieldLabel htmlFor="payment-rule-match">{copy.match}</FieldLabel>
-            <NativeSelect
-              id="payment-rule-match"
-              className="max-w-64"
+            <Select
               value={draft.match}
-              onChange={(e) => patch({ match: e.target.value === 'all' ? 'all' : 'any' })}
+              onValueChange={(v) => v !== null && patch({ match: v === 'all' ? 'all' : 'any' })}
             >
-              <NativeSelectOption value="any">{copy.matchAny}</NativeSelectOption>
-              <NativeSelectOption value="all">{copy.matchAll}</NativeSelectOption>
-            </NativeSelect>
+              <SelectTrigger id="payment-rule-match" className="max-w-64">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="any">{copy.matchAny}</SelectItem>
+                <SelectItem value="all">{copy.matchAll}</SelectItem>
+              </SelectContent>
+            </Select>
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field>
