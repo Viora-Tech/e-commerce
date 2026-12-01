@@ -41,7 +41,7 @@ function reasonOf(p: AutopilotProposalView, copy: Copy, fmt: Formatters): string
   }
 }
 
-/** One proposal: what and why, who it reaches, when, the offer, and approve or dismiss. */
+/** One proposal in Activity: what and why, who it reaches, when, the offer, and approve or dismiss. */
 export default function AutopilotProposalRow({
   proposal: p,
   busy,
@@ -69,7 +69,7 @@ export default function AutopilotProposalRow({
   ].filter(Boolean)
 
   return (
-    <li className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0" aria-busy={busy || undefined}>
+    <div className="flex min-w-0 flex-col gap-2" aria-busy={busy || undefined}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex min-w-0 flex-col gap-1">
           <p className="text-body-strong text-foreground">{copy.goals[p.goal].title}</p>
@@ -85,7 +85,7 @@ export default function AutopilotProposalRow({
       ) : null}
       <p className="text-caption text-muted-foreground">{meta.join(' · ')}</p>
       {waiting ? (
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button variant="ghost" disabled={busy} loading={dismissing} onClick={onDismiss}>
             {copy.dismiss}
           </Button>
@@ -103,6 +103,6 @@ export default function AutopilotProposalRow({
           </Button>
         </div>
       ) : null}
-    </li>
+    </div>
   )
 }

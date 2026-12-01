@@ -12,6 +12,8 @@ type AnalyticsTopBarProps = {
   current?: string | undefined
   /** Muted text after the title ("Refreshed today at 2:13 am", the live dot). */
   meta?: ReactNode
+  /** Right after the title, always shown (Shopify's "Performance" view switcher). */
+  after?: ReactNode
   /** Buttons on the right. */
   actions?: ReactNode
 }
@@ -26,6 +28,7 @@ export default function AnalyticsTopBar({
   back,
   current,
   meta,
+  after,
   actions,
 }: AnalyticsTopBarProps) {
   // Render logic
@@ -63,6 +66,7 @@ export default function AnalyticsTopBar({
         ) : (
           <h1 className="truncate font-semibold text-ink-strong">{section.label}</h1>
         )}
+        {after}
         {meta ? (
           <span className="hidden shrink-0 items-center gap-1.5 text-muted-foreground sm:flex">
             {meta}

@@ -7,7 +7,7 @@ import BillsCard from '@/components/billing/bills-card'
 import MarketsAreaSkeleton from '@/components/markets/markets-area-skeleton'
 import { HEAD } from '@/components/table/resource-table/styles'
 import { billingContent } from '@/data/billing'
-import { growthOverviewContent } from '@/data/growth'
+import { growthAttributionContent } from '@/data/growth-home'
 import TopCampaignsCard from './top-campaigns-card'
 
 vi.mock('next/navigation', () => ({
@@ -43,12 +43,13 @@ const campaign: CampaignRow = {
 describe('growth, billing and markets tables on SimpleTable', () => {
   it('Top campaigns: the list header and one row per campaign, in a titled card', () => {
     render(<TopCampaignsCard rows={[campaign]} />)
-    const c = growthOverviewContent.campaigns
+    const c = growthAttributionContent.campaigns
     expect(screen.getByRole('heading', { name: c.title })).toBeTruthy()
+    expect(screen.getByText(c.insight('Diwali sale', '₹4,800'))).toBeTruthy()
     const h = heads()
     expect(h.labels).toEqual([
       c.columns.campaign,
-      c.columns.source,
+      c.columns.channel,
       c.columns.sessions,
       c.columns.orders,
       c.columns.sales,

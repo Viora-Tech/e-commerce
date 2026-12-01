@@ -9,7 +9,7 @@ export default function AutopilotHeadline({ text }: AutopilotHeadlineProps) {
   const parts = text.split('**')
 
   return (
-    <p className="text-page-title text-balance text-foreground">
+    <p className="text-balance text-page-title font-normal text-foreground">
       {parts.map((part, i) =>
         i % 2 === 1 ? (
           // biome-ignore lint/suspicious/noArrayIndexKey: the parts never reorder

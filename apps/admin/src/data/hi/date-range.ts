@@ -24,6 +24,13 @@ export default [
       failed: 'आपके सबसे अच्छे दिन लोड नहीं हुए।',
       line: (sales, orders) => `${sales} · ${orders} ऑर्डर`,
     },
+    last: {
+      label: 'पिछले',
+      count: 'कितने',
+      unit: 'इकाई',
+      units: { days: 'दिन', weeks: 'हफ़्ते', months: 'महीने' },
+      includeToday: 'आज भी शामिल करें',
+    },
     rangeLabel: 'तारीखें',
     from: 'से',
     to: 'तक',

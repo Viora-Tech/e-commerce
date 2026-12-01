@@ -25,6 +25,7 @@ import {
   rangeFor,
 } from '@/lib/home-range'
 import BigSaleDays from './big-sale-days'
+import LastRangeRow from './last-range-row'
 
 type DateRangePickerProps = {
   range: HomeRange
@@ -79,6 +80,8 @@ export default function DateRangePicker({
   const switchId = useId()
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState(range)
+  /** Bumped by the Last row so the calendar re-opens on the new span's months. */
+  const [jump, setJump] = useState(0)
   const [comparing, setComparing] = useState(compare !== 'none')
   const [against, setAgainst] = useState<Exclude<RangeCompare, 'none'>>(
     compare === 'year' ? 'year' : 'previous',
@@ -102,6 +105,11 @@ export default function DateRangePicker({
     if (!picked?.from) return
     const from = toIso(picked.from)
     setDraft({ preset: 'custom', from, to: picked.to ? toIso(picked.to) : from })
+  }
+
+  const handleLast = (picked: { from: string; to: string }) => {
+    setDraft({ preset: 'custom', ...picked })
+    setJump((n) => n + 1)
   }
 
   const handleApply = () => {
@@ -151,6 +159,7 @@ export default function DateRangePicker({
           ))}
         </ul>
         <div className="flex min-w-0 flex-col gap-3 p-3">
+          <LastRangeRow onPick={handleLast} />
           <div className="flex items-center gap-2 text-body">
             <span className="flex h-8 flex-1 items-center rounded-sm border border-input px-2.5 tabular-nums">
               <span className="sr-only">{copy.from} </span>
@@ -165,6 +174,7 @@ export default function DateRangePicker({
             </span>
           </div>
           <Calendar
+            key={jump}
             mode="range"
             numberOfMonths={2}
             defaultMonth={monthBefore(toDate(draft.to))}

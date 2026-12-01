@@ -23,6 +23,8 @@ export default function TrafficTypeCard({ counts }: TrafficTypeCardProps) {
 
   // Render logic
   const total = TRAFFIC_TYPES.reduce((n, t) => n + counts[t], 0)
+  // Shopify lists only the types that had sessions; all four while there are none yet.
+  const listed = total === 0 ? TRAFFIC_TYPES : TRAFFIC_TYPES.filter((t) => counts[t] > 0)
 
   return (
     <Card inset={5} gap={4} className="h-full min-w-0">
@@ -30,7 +32,7 @@ export default function TrafficTypeCard({ counts }: TrafficTypeCardProps) {
         {copy.label}
       </MetricLabel>
       <dl className="flex flex-wrap gap-x-8 gap-y-2">
-        {TRAFFIC_TYPES.map((t) => (
+        {listed.map((t) => (
           <div key={t} className="flex flex-col gap-0.5">
             <dt className="flex items-center gap-1.5 text-caption text-muted-foreground">
               <span aria-hidden className={`size-2 rounded-full ${COLOURS[t]}`} />

@@ -142,3 +142,31 @@ export function decodeHomeRange(
   if (from > today) return null
   return { range: { preset: 'custom', from, to: earlier(to, today) }, compare: c }
 }
+
+/** Shopify's "Last [30] [Days] [x] Include today" row in the date picker. */
+export const LAST_UNITS = ['days', 'weeks', 'months'] as const
+export type LastUnit = (typeof LAST_UNITS)[number]
+
+/**
+ * The last `count` days, weeks or months as IST dates, ending today or (without today)
+ * yesterday. A month back keeps the day of the month, clamped to a shorter month's last day.
+ */
+export function lastRange(
+  count: number,
+  unit: LastUnit,
+  includeToday: boolean,
+  now = new Date(),
+): { from: string; to: string } {
+  const n = Math.min(999, Math.max(1, Math.floor(Number.isFinite(count) ? count : 1)))
+  const today = istToday(now)
+  const to = includeToday ? today : addDays(today, -1)
+  if (unit === 'days') return { from: addDays(to, -(n - 1)), to }
+  if (unit === 'weeks') return { from: addDays(to, -(n * 7 - 1)), to }
+  const [y, m, d] = to.split('-').map(Number) as [number, number, number]
+  const monthIndex = y * 12 + (m - 1) - n
+  const year = Math.floor(monthIndex / 12)
+  const month = (monthIndex % 12) + 1
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate()
+  const back = `${year}-${pad(month)}-${pad(Math.min(d, lastDay))}`
+  return { from: addDays(back, 1), to }
+}
