@@ -29,9 +29,21 @@ const productUses = `(select count(*)::int from (
   union select v.product_id from variant_media vm join variant v on v.id = vm.variant_id where vm.media_id = media.id
 ) p)`
 const collectionUses = `(select count(*)::int from collection c where c.image_media_id = media.id)`
-const articleUses = `(select count(*)::int from article a
-  where a.image_media_id = media.id or position(media.url in coalesce(a.body::text, '')) > 0)`
-const pageUses = `(select count(*)::int from page pg where position(media.url in coalesce(pg.body::text, '')) > 0)`
+/*
+ * Blog posts and pages hold a file as its address inside their body. The bodies are read once per
+ * query, not once per file: each `array(...)` is uncorrelated, so Postgres runs it once (an
+ * InitPlan) and every file is then matched in memory. Casting every body to text again for each
+ * file made the Files "Unused" filter take about 15 s on 3,000 files (local test, 2 Dec 2026).
+ * The arrays share one order (by id), so `unnest` zips each post's id, image and body together.
+ */
+const articleUses = `(select count(*)::int from unnest(
+    array(select a.image_media_id from article a order by a.id),
+    array(select coalesce(a.body::text, '') from article a order by a.id)
+  ) as a(image_media_id, body)
+  where a.image_media_id = media.id or position(media.url in a.body) > 0)`
+const pageUses = `(select count(*)::int
+  from unnest(array(select coalesce(pg.body::text, '') from page pg)) as pg(body)
+  where position(media.url in pg.body) > 0)`
 const reviewUses = `(select count(distinct rm.review_id)::int from review_media rm where rm.media_id = media.id)`
 
 /** How many products, collections, blog posts, pages and reviews use the file, plus 1 when a theme does. */

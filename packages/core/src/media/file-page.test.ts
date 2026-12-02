@@ -1,12 +1,18 @@
 /** SOURCE OF TRUTH: Files library file page tests — WHAT getMedia, mediaNeighbours and mediaUsedIn / WHY the file page must stay store-scoped and in list order */
-import { createDb, store, withStore } from '@commerce/db'
+import { article, blog, createDb, page, store, withStore } from '@commerce/db'
 import { resetDb } from '@commerce/db/test'
 import { MemoryStorageProvider } from '@commerce/storage/testing'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { createProduct } from '../catalog/products'
 import { markMediaMissing } from './compact-video'
 import { getMedia, mediaNeighbours, mediaUsedIn } from './library'
-import { confirmUpload, createUploadIntent, deleteMedia, markMediaProcessed } from './service'
+import {
+  confirmUpload,
+  createUploadIntent,
+  deleteMedia,
+  listMedia,
+  markMediaProcessed,
+} from './service'
 
 const owner = createDb(process.env.DATABASE_URL_OWNER as string)
 const app = createDb(process.env.DATABASE_URL as string)
@@ -99,6 +105,78 @@ describe('mediaUsedIn', () => {
 
     expect(await withStore(app, storeB, (tx) => mediaUsedIn(tx, a))).toEqual([])
     expect(await withStore(app, storeA, (tx) => mediaUsedIn(tx, a))).toHaveLength(1)
+  })
+})
+
+/** A Lexical-ish body that links the file by its address, as the rich text editor saves it. */
+const bodyWith = (url: string) => ({ root: { children: [{ type: 'image', src: url }] } })
+
+async function urlOf(storeId: string, id: string) {
+  const row = await withStore(app, storeId, (tx) => getMedia(tx, id))
+  return row?.url as string
+}
+
+describe('usedBy from blog posts and pages', () => {
+  it('counts a post by its cover or its body, a page by its body, and only this store’s', async () => {
+    const storeA = await seedStore('a')
+    const storeB = await seedStore('b')
+    const provider = new MemoryStorageProvider()
+    const cover = await readyUpload(storeA, provider, 'cover.png')
+    const inline = await readyUpload(storeA, provider, 'inline.png')
+    const unused = await readyUpload(storeA, provider, 'unused.png')
+    const [blogA] = await owner
+      .insert(blog)
+      .values({ storeId: storeA, title: 'News', handle: 'news' })
+      .returning()
+    const [blogB] = await owner
+      .insert(blog)
+      .values({ storeId: storeB, title: 'News', handle: 'news' })
+      .returning()
+    const inlineUrl = await urlOf(storeA, inline)
+    await owner.insert(article).values([
+      // One post with the file as both cover and body still counts once.
+      {
+        storeId: storeA,
+        blogId: blogA?.id as string,
+        title: 'One',
+        handle: 'one',
+        imageMediaId: cover,
+        body: bodyWith(await urlOf(storeA, cover)),
+      },
+      {
+        storeId: storeA,
+        blogId: blogA?.id as string,
+        title: 'Two',
+        handle: 'two',
+        body: bodyWith(inlineUrl),
+      },
+      // Another store's post naming the same address must not count here.
+      {
+        storeId: storeB,
+        blogId: blogB?.id as string,
+        title: 'B',
+        handle: 'b',
+        body: bodyWith(await urlOf(storeA, unused)),
+      },
+    ])
+    await owner
+      .insert(page)
+      .values({
+        storeId: storeA,
+        handle: 'about',
+        title: 'About',
+        data: {},
+        body: bodyWith(inlineUrl),
+      })
+
+    const list = await withStore(app, storeA, (tx) => listMedia(tx, { page: 1, perPage: 10 }))
+    const usedBy = Object.fromEntries(list.items.map((f) => [f.id, f.usedBy]))
+    expect(usedBy).toEqual({ [cover]: 1, [inline]: 2, [unused]: 0 })
+
+    const onlyUnused = await withStore(app, storeA, (tx) =>
+      listMedia(tx, { page: 1, perPage: 10, used: 'unused' }),
+    )
+    expect(onlyUnused.items.map((f) => f.id)).toEqual([unused])
   })
 })
 
