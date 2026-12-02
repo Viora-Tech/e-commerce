@@ -4,6 +4,7 @@ import { PlugConnect } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
+import CourierBillCard from '@/components/apps/shared/courier-bill-card'
 import { loadProviderSettings, readTestedFlag } from '@/components/apps/shared/provider-settings'
 import EmptyState from '@/components/layout/empty-state'
 import PageColumns from '@/components/layout/page-columns'
@@ -169,6 +170,7 @@ export default function OverviewPage() {
               onRetry={places.retry}
             />
             <ConnectionCard saved={account?.saved ?? null} tested={tested} />
+            <CourierBillCard provider={PROVIDER} />
           </>
         }
       />

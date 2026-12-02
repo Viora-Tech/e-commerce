@@ -5,6 +5,7 @@ import { eq } from 'drizzle-orm'
 import type { StoreContext } from '../context'
 import { recomputeOrderStatuses } from '../order/recompute'
 import { refundedPaise } from '../order/refund'
+import { paiseFromGateway, paymentPresentment } from './presentment-charge'
 import { settleRefunds, syncRefundedStatus } from './refund-settle'
 
 /** Shown on the refund row, so staff can tell it was not made from Koomerce. */
@@ -68,7 +69,11 @@ export async function refundProcessed(
   }
   if (p.status !== 'captured' && p.status !== 'refunded') return false
   const left = p.amountPaise - (await refundedPaise(ctx, p.id))
-  const amountPaise = Math.min(Math.round(e.amountPaise), left)
+  // Markets: a payment taken in dollars reports its refunds in cents; booked in rupees at the
+  // payment's own rate, with the cents kept on the row.
+  const charge = paymentPresentment(p)
+  const reportedPaise = paiseFromGateway(p, e.amountPaise)
+  const amountPaise = Math.min(reportedPaise, left)
   if (amountPaise <= 0) return false
 
   await ctx.tx.insert(refund).values({
@@ -81,11 +86,12 @@ export async function refundProcessed(
     providerRefundId: e.providerRefundId,
     method: null,
     giftCardId: null,
+    ...(charge ? { currency: charge.currency, amountMinor: Math.round(e.amountPaise) } : {}),
   })
   await syncRefundedStatus(ctx, p.id)
   await recomputeOrderStatuses(ctx, p.orderId)
   const capped =
-    amountPaise < e.amountPaise ? ` (the gateway reported ${rupees(e.amountPaise)})` : ''
+    amountPaise < reportedPaise ? ` (the gateway reported ${rupees(reportedPaise)})` : ''
   await ctx.tx.insert(orderNote).values({
     storeId: ctx.storeId,
     orderId: p.orderId,

@@ -5,6 +5,7 @@ import {
   checkRateLimit,
   createMemoryRateLimitStore,
   gatewayName,
+  IntlBankSchema,
   MANUAL_ROW_IDS,
   MODE_GATEWAY_IDS,
   markGatewayHealthy,
@@ -23,7 +24,7 @@ import { z } from 'zod'
 import { can } from '../procedures'
 import { getStoreApps, storeRegistries } from '../services/apps.service'
 import { savePaymentAdjustment } from '../services/payments-adjustment.service'
-import { saveManualPaymentMethod } from '../services/payments-manual.service'
+import { saveIntlBank, saveManualPaymentMethod } from '../services/payments-manual.service'
 import {
   completeRazorpayOAuth,
   fixRazorpayWebhook,
@@ -193,6 +194,15 @@ export const paymentsRouter = {
         fields: input.fields,
         adjustment: input.adjustment,
       })
+      return { ok: true }
+    }),
+
+  /** "Bank transfer abroad" (Markets): the store's accounts per currency and the switch. */
+  saveIntlBank: can(permissions.PAYMENTS_MANAGE)
+    .input(IntlBankSchema)
+    .handler(async ({ context, input }) => {
+      const { payments } = await storeRegistries(context.tx, context.scope.storeId)
+      await saveIntlBank(context.tx, context.scope.storeId, payments, paymentsEnv(), input)
       return { ok: true }
     }),
 

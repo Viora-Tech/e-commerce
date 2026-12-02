@@ -42,8 +42,8 @@ function trackPaymentInfo(cart: CartView, methodId: string): void {
  */
 export default function CheckoutPaymentStep({ ck }: CheckoutPaymentStepProps) {
   // Hooks
-  // A market in another currency: Pay charges rupees, said here beside the ways to pay too,
-  // since a phone keeps the summary (and its note) folded away.
+  // A market in another currency with a way to pay that charges rupees: said here beside the
+  // ways to pay too, since a phone keeps the summary (and its note) folded away.
   const money = useFormatPaise()
   const pricing = useMarketPricing()
 
@@ -55,10 +55,12 @@ export default function CheckoutPaymentStep({ ck }: CheckoutPaymentStepProps) {
 
   // Render logic
   const { totals } = ck
+  // Markets: a way to pay that charges the market's currency ($44.55) needs no rupee note.
+  const chargedInMarket = totals.offered.some((m) => m.id === totals.payment && m.abroad)
 
   return (
     <div className="flex flex-col gap-4">
-      {pricing && !totals.coveredByCards ? (
+      {pricing && !totals.coveredByCards && !chargedInMarket ? (
         <p className="rounded-ck border border-ck-line bg-ck-canvas px-4 py-3 text-[0.8125rem] text-ck-ink">
           {content.chargedInRupees(ck.payNow, money(totals.payNowPaise))}
         </p>

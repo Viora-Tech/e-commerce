@@ -5,6 +5,7 @@ import type { StoreContext } from '../context'
 import { refundToStoreCredit, StoreCreditError } from '../customers/store-credit'
 import { CommerceError } from '../errors'
 import { changeGiftCardBalance, GIFT_CARD_PROVIDER } from '../gift-cards/service'
+import { refundPresentment } from '../payments/presentment-charge'
 import { STORE_CREDIT_PROVIDER } from '../payments/split-tender'
 import { recomputeOrderStatuses } from './recompute'
 
@@ -140,6 +141,7 @@ export async function refundPayment(
   }
   let status: 'pending' | 'processed' | 'manual' = 'manual'
   let providerRefundId: string | null = null
+  let refundCurrency: { currency: string; amountMinor: number } | null = null
   if (toGiftCard) {
     // Money paid from a gift card goes back onto the same card.
     if (!p.providerPaymentId) throw new RefundNotAllowed('Gift card payment has no card')
@@ -150,12 +152,22 @@ export async function refundPayment(
     if (!p.providerPaymentId) {
       throw new RefundNotAllowed('Gateway has not reported a payment id for this payment yet')
     }
+    // Markets: a payment taken in dollars goes back in dollars, at the payment's own rate.
+    const presentment = refundPresentment(p, already, input.amountPaise)
+    if (presentment && presentment.amountMinor <= 0) {
+      throw new RefundNotAllowed('This refund is less than one unit of the payment currency')
+    }
     const r = await provider.refund(p.providerPaymentId, input.amountPaise, input.reason, {
       providerRef: p.providerRef,
       refundKey: `rf_${p.id.replace(/-/g, '').slice(0, 20)}_${already}`,
+      ...(presentment ? { presentment } : {}),
     })
+    refundCurrency = presentment
     status = r.status
     providerRefundId = r.providerRefundId
+  } else if (!storeCredit) {
+    // Sent back by hand (a transfer abroad): the row says what that is in the payment's currency.
+    refundCurrency = refundPresentment(p, already, input.amountPaise)
   }
 
   const [row] = await ctx.tx
@@ -170,6 +182,9 @@ export async function refundPayment(
       providerRefundId,
       method,
       giftCardId: null,
+      ...(refundCurrency
+        ? { currency: refundCurrency.currency, amountMinor: refundCurrency.amountMinor }
+        : {}),
     })
     .returning()
   if (toGiftCard && row && p.providerPaymentId) {

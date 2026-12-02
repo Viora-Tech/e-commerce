@@ -77,7 +77,7 @@ stores with work through a SECURITY DEFINER function, then opens one `withStore`
 | review-summaries | 15 min | Refreshes review summaries with new reviews |
 | shipping-tracker (`{shipping}-track`) | 30 min | Polls tracking for every open shipment |
 | payment-fees | 30 min | Asks gateways for fees their webhook did not carry |
-| courier-charges | 1 hour | Reads back what Shiprocket billed for shipments booked without a charge: 3 h after booking, then daily for 7 days; never replaces a charge typed in Profit |
+| courier-charges | 1 hour | Reads back what couriers billed: an empty charge (`actualCharge`, daily for 7 days, never over a typed one) and, for couriers with `billedCharges` (Shiprocket), the full bill with the charged weight, 3 h after booking then daily for 30 days, so re-weighs reach profit and Weight disputes (core `billed-charges.ts`) |
 | store-credit-expiry, import-snapshot-cleanup, affiliate-commissions, home-cards, search-console-sweep, billing-sweep | 1 h | Expire credit; delete week-old import previews; approve commissions past their hold; rebuild Home cards; queue Search Console syncs; bill plans, mark due, pause after grace |
 | refund-sync, api-activity-prune, store-activity-prune, automations-prune, pixels-prune, shopify-token-sweep | 1 day | Settle late refunds; delete old MCP/API activity (90 days), activity log (1 year), automation and pixel logs; swap Shopify tokens |
 | retention-prune | daily schedule | Deletes data past each table's retention |

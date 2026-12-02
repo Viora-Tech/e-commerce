@@ -140,6 +140,27 @@ describe('createCustomer (admin "Add customer")', () => {
     })
   })
 
+  it('takes a number abroad in E.164 and still refuses it a second time', async () => {
+    const storeId = await makeStore()
+    const made = await create(storeId, { name: 'Sam', phone: '+13143419560' })
+    if (!made.ok) throw new Error(`create failed: ${JSON.stringify(made)}`)
+    const [row] = await owner.select().from(customer)
+    expect(decryptCustomerPhone(row?.phone, SECRET)).toBe('+13143419560')
+    expect(row?.phoneIndex).toBe(phoneBlindIndex('+13143419560', SECRET))
+    expect(await create(storeId, { phone: '+1 (314) 341-9560' })).toEqual({
+      ok: false,
+      reason: 'duplicate',
+      field: 'phone',
+      existingId: made.id,
+    })
+    // Ten digits without a "+" are still read as an Indian mobile, never as another country's.
+    expect(await create(storeId, { phone: '3143419560' })).toMatchObject({
+      ok: false,
+      reason: 'invalid',
+      errors: { phone: expect.any(String) },
+    })
+  })
+
   it('keeps stores apart: the same email is fine in another store', async () => {
     const a = await makeStore('a')
     const b = await makeStore('b')

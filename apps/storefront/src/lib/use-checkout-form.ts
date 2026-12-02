@@ -1,3 +1,4 @@
+import { useFormatCart } from '@commerce/blocks'
 import { isAbroad } from '@commerce/core/checkout-address'
 import {
   applyCheckoutText,
@@ -78,9 +79,13 @@ export function useCheckoutForm(input: CheckoutFormInput) {
   const emiMinPaise = input.emiMinPaise ?? null
   const signIn = input.signIn ?? GUEST_EMAIL
   const countries = input.countries?.length ? input.countries : INDIA_ONLY
-  /** A country the picker offers; anything else (an old draft) is India. */
+  /** A country the picker offers; anything else (an old draft) is India, or the market's first abroad. */
   const offeredCountry = (code: string | undefined) =>
-    code && countries.includes(code) ? code : 'IN'
+    code && countries.includes(code)
+      ? code
+      : countries.includes('IN')
+        ? 'IN'
+        : (countries[0] ?? 'IN')
   const startCountry = offeredCountry(input.defaultCountry)
   /** Settings → Checkout → Form fields (#154). */
   const splitName = settings.fields.name === 'split'
@@ -88,6 +93,7 @@ export function useCheckoutForm(input: CheckoutFormInput) {
   /** Our checkout words with the store's own wording over them (#158). */
   const copy = applyCheckoutText(content, input.text ?? {})
   const router = useRouter()
+  const cartMoney = useFormatCart()
 
   const { methods, drop: dropUnavailable } = useUnavailableMethods(input.methods, cart)
   const [pending, start] = useTransition()
@@ -417,11 +423,16 @@ export function useCheckoutForm(input: CheckoutFormInput) {
   }
   const shortfall = totals.shortfallPaise
   const updating = checking && !digitalOnly
+  // Markets: a way to pay that charges the market's currency says the amount in it on Pay.
+  const chargedInMarket = offered.some((m) => m.id === payment && m.abroad)
   const { payNow, emiMonthly, payLabel } = payView(payNowPaise, {
     emiMinPaise,
     coveredByCards,
     cod: payment === 'cod',
     placeOrder: copy.placeOrder,
+    format: chargedInMarket
+      ? (paise) => cartMoney.cart(paise, cart.lines, cart.subtotalPaise)
+      : undefined,
   })
 
   return {

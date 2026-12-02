@@ -9,7 +9,7 @@ import {
 } from '../settings/secrets'
 import { PaymentAdjustmentSchema } from './adjustments'
 import { CaptureModeSchema } from './capture'
-import { ManualRowsSchema, manualConfigForCheckout } from './manual-rows'
+import { IntlBankSchema, ManualRowsSchema, manualConfigForCheckout } from './manual-rows'
 import { PaymentMethodRulesSchema } from './method-rules'
 import { CheckoutMethodSchema } from './methods'
 import { baseProviderId, isGatewayInactive } from './modes'
@@ -78,6 +78,8 @@ export const PaymentSettingsSchema = z.object({
   routing: PaymentRoutingSchema.optional(),
   /** "Manual payment methods": the UPI ID and Bank transfer rows' switches and notes (./manual-rows). */
   manualRows: ManualRowsSchema.optional(),
+  /** "Bank transfer abroad" (Markets): the store's accounts in other currencies (./manual-rows). */
+  intlBank: IntlBankSchema.optional(),
   /** "Payment rules" (#150): hide a way to pay by order total, PIN code or product (./method-rules). */
   methodRules: PaymentMethodRulesSchema.optional(),
   /**
@@ -177,7 +179,11 @@ export function resolvePaymentProviders(
     const r = registry.create(
       id,
       id === 'manual'
-        ? manualConfigForCheckout(config as Record<string, string>, decrypted.manualRows)
+        ? manualConfigForCheckout(
+            config as Record<string, string>,
+            decrypted.manualRows,
+            decrypted.intlBank,
+          )
         : config,
     )
     if (r.ok) providers.push(r.provider)

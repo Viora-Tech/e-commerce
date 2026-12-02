@@ -244,3 +244,15 @@ export function presentmentCompareAtCents(
 export function formatMarketMinor(minor: number, p: MarketPricing): string {
   return isCurrency(p.currency) ? formatMoney(minor, p.currency) : formatMoney(minor, 'INR')
 }
+
+/**
+ * An amount in any currency's minor units, by its ISO code (a payment taken in a market's
+ * currency, `payment.currency`): formatted like the rest when the code is known, else the code
+ * and the plain number ("XYZ 12.50").
+ */
+export function formatCurrencyMinor(minor: number, currency: string): string {
+  const code = currency.toUpperCase()
+  if (isCurrency(code)) return formatMoney(minor, code)
+  const digits = minorDigits(code)
+  return `${code} ${(minor / 10 ** digits).toFixed(digits)}`
+}

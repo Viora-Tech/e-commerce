@@ -12,6 +12,7 @@ import type { api } from '@/lib/api-client'
 import PickupForm from './create-shipment/pickup-form'
 import EditTrackingDialog from './edit-tracking-dialog'
 import ShipmentCancelDialog from './shipment-cancel-dialog'
+import ShipmentRechargeNote from './shipment-recharge-note'
 
 /** A booked shipment as `shipments.get` (and the order's `shipment`) describe it. */
 export type ShipmentDetailsData = Awaited<ReturnType<typeof api.shipments.get>>
@@ -109,6 +110,8 @@ export default function ShipmentDetails({
         ) : null}
         <Fact label={copy.created}>{fmt.dateTime(shipment.createdAt)}</Fact>
       </dl>
+
+      <ShipmentRechargeNote shipment={shipment} />
 
       {requesting ? (
         <PickupForm

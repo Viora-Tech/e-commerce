@@ -49,18 +49,18 @@ export default function DomainCheckRow({
     </span>
   )
 
-  if (!children) return <div className="px-4 py-3">{head}</div>
+  if (!children) return <div className="px-2 py-2">{head}</div>
 
   return (
     <Collapsible defaultOpen={initialOpen}>
-      <CollapsibleTrigger className="group/check flex w-full items-start justify-between gap-3 px-4 py-3 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <CollapsibleTrigger className="group/check flex w-full items-start justify-between gap-3 rounded-md px-2 py-2 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         {head}
         <ChevronDown
           aria-hidden="true"
           className="mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform group-data-[panel-open]/check:rotate-180"
         />
       </CollapsibleTrigger>
-      <CollapsibleContent className="flex flex-col gap-3 px-4 pb-4 pl-10">
+      <CollapsibleContent className="flex flex-col gap-3 px-2 pt-1 pb-3 pl-8">
         {children}
       </CollapsibleContent>
     </Collapsible>

@@ -12,11 +12,14 @@ import {
   type ParcelDeliveryEstimate,
   store,
 } from '@commerce/db'
+import { minorDigits } from '@commerce/money'
 import { eq } from 'drizzle-orm'
 import { isAbroad, taxRegimeFor } from '../checkout/address-abroad'
 import { tagsForRisk } from '../cod-rto/risk'
 import { applyDiscount } from '../discounts/evaluate'
 import { recordDiscountUses, releaseOrderDiscountUses } from '../discounts/usage'
+import { chargedPricing, orderPresentment } from '../markets/order-presentment'
+import { storeMarketPricing } from '../markets/rates'
 import { insertOutboxEvent } from '../outbox/write'
 import { applyPaymentAdjustment } from '../payments/adjustments'
 import { parsePaymentSettings } from '../payments/settings'
@@ -77,6 +80,7 @@ export const createOrder: WorkflowStep<State> = {
     cartAttribution,
     cartVisitorId,
     cartTracking,
+    cartMarketId,
     shipping,
     delivery,
     backupRateId,
@@ -126,11 +130,22 @@ export const createOrder: WorkflowStep<State> = {
       shipping?.pricePaise ?? 0,
       applied,
     )
-    const adjustment = paymentAdjustmentFor(
-      input.paymentProvider.id,
-      parsePaymentSettings(s.payments).adjustments[input.paymentProvider.id],
-      shipping,
-    )
+    // Markets: the checkout page's market (else the cart's) prices the order in its currency.
+    const wantedMarket = input.marketId !== undefined ? input.marketId : cartMarketId
+    const markets = wantedMarket ? await storeMarketPricing(ctx.tx) : null
+    // Only a market the store has (a stale header never breaks the order's market reference).
+    const marketId = wantedMarket && markets?.has(wantedMarket) ? wantedMarket : null
+    const pricing = marketId ? chargedPricing(markets?.get(marketId) ?? null) : null
+    // The UPI / bank transfer discount is an Indian one: a transfer abroad never takes it.
+    const chargedAbroad = pricing !== null && minorDigits(pricing.currency) === 2
+    const adjustment =
+      chargedAbroad && input.paymentProvider.id === 'manual'
+        ? null
+        : paymentAdjustmentFor(
+            input.paymentProvider.id,
+            parsePaymentSettings(s.payments).adjustments[input.paymentProvider.id],
+            shipping,
+          )
     const { adjustmentPaise, totalPaise: afterAdjustment } = applyPaymentAdjustment(
       discountedSubtotalPaise,
       adjustment,
@@ -214,6 +229,14 @@ export const createOrder: WorkflowStep<State> = {
         shipToState,
         storeState: origin.stateCode,
       })
+    const presentment = orderPresentment(pricing, {
+      lines,
+      subtotalPaise,
+      shippingPaise,
+      discountPaise,
+      taxPaise: tax.taxPaise,
+      totalPaise,
+    })
     const values = {
       storeId: ctx.storeId,
       number: orderNumber,
@@ -305,6 +328,16 @@ export const createOrder: WorkflowStep<State> = {
       rtoRisk: risk?.risk ?? null,
       depositPaise: preorderLines.length > 0 ? depositPaise : null,
       balanceDuePaise: preorderLines.length > 0 ? balanceDuePaise : null,
+      // Markets: what the shopper saw in their currency; null figures on a rupee order (a
+      // rewrite in India clears an earlier abroad try's).
+      marketId,
+      presentmentCurrency: presentment?.presentmentCurrency ?? null,
+      exchangeRate: presentment?.exchangeRate ?? null,
+      presentmentSubtotalMinor: presentment?.presentmentSubtotalMinor ?? null,
+      presentmentShippingMinor: presentment?.presentmentShippingMinor ?? null,
+      presentmentDiscountMinor: presentment?.presentmentDiscountMinor ?? null,
+      presentmentTaxMinor: presentment?.presentmentTaxMinor ?? null,
+      presentmentTotalMinor: presentment?.presentmentTotalMinor ?? null,
     }
     // The same items again on the shopper's open draft: the row (id, #D number) is written over.
     // The cart's own order paid another way: the same row too.
@@ -343,6 +376,7 @@ export const createOrder: WorkflowStep<State> = {
         variantTitle: l.variantTitle,
         quantity: l.quantity,
         unitPricePaise: l.unitPricePaise,
+        presentmentUnitPriceMinor: presentment?.lineUnitMinor[i] ?? null,
         gstRatePercent: lineGstRate(l, s.gstRatePercent, storeTax),
         hsCode: l.giftCard ? null : l.hsCode,
         giftCard: l.giftCard,

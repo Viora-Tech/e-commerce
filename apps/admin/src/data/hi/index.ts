@@ -54,6 +54,7 @@ import connectAside from './connect-aside'
 import content from './content'
 import contentBlog from './content-blog'
 import contentFiles from './content-files'
+import courierRecharges from './courier-recharges'
 import createShipment from './create-shipment'
 import customData from './custom-data'
 import customerAddresses from './customer-addresses'
@@ -117,6 +118,7 @@ import inboxHome from './inbox-home'
 import inboxKnowledge from './inbox-knowledge'
 import indiaPost from './india-post'
 import installedApps from './installed-apps'
+import intlBank from './intl-bank'
 import inventory from './inventory'
 import labelSheet from './label-sheet'
 import layout from './layout'
@@ -386,6 +388,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...payments,
   ...paymentModes,
   ...paymentProviders,
+  ...intlBank,
   ...paymentRouting,
   ...paymentRules,
   ...paymentsSetup,
@@ -422,6 +425,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...settings,
   ...settingsRows,
   ...shipmentLost,
+  ...courierRecharges,
   ...shipments,
   ...shipping,
   ...shippingRates,

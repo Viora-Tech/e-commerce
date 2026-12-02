@@ -92,6 +92,8 @@ export const routes = {
     shipmentPickups: () => '/orders/shipments/pickups',
     /** Deliveries the courier could not make (NDR). */
     shipmentProblems: () => '/orders/shipments/attention',
+    /** Parcels the courier re-charged (re-weighed): raise a weight dispute per AWB. */
+    shipmentWeightDisputes: () => '/orders/shipments/weight-disputes',
     returns: () => '/orders/returns',
     returnDetail: (returnId: string) => `/orders/returns/${id(returnId)}`,
   },

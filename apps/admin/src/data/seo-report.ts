@@ -19,6 +19,17 @@ export const seoReportContent = {
     low: (n: number) => `${n} low`,
     issues: (n: number) => (n === 1 ? 'issue' : 'issues'),
     resources: { product: 'Products', collection: 'Collections', page: 'Pages', menu: 'Menus' },
+    /** The summary tiles (Booster SEO's report tiles): a label over one big number. */
+    tiles: {
+      high: 'High impact issues',
+      medium: 'Medium impact issues',
+      low: 'Low impact issues',
+      product: 'Product issues',
+      collection: 'Collection issues',
+      page: 'Page issues',
+      menu: 'Menu issues',
+    },
+    note: (outOf: string, band: string) => `${outOf} · ${band}`,
   },
   fix: {
     heading: 'Fix with AI',
@@ -40,6 +51,7 @@ export const seoReportContent = {
     resource: { product: 'Product', collection: 'Collection', page: 'Page', menu: 'Menu' },
     edit: 'Edit',
     more: (n: number) => `Show ${n} more`,
+    columns: { impact: 'Impact', item: 'Item', problem: 'Problem', action: 'Action' },
   },
   kinds: {
     title_missing: () => 'No search title.',

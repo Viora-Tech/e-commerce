@@ -29,6 +29,11 @@ export type CreatePaymentInput = {
   draftNumber?: number | undefined
   amountPaise: number
   currency: 'INR'
+  /**
+   * Markets: charge the shopper in their market's currency instead of rupees. Set only for a
+   * provider with `chargesPresentment`; `amountPaise` stays the rupee figure the store books.
+   */
+  presentment?: PresentmentCharge | undefined
   customer: PaymentCustomer
   /** The store's name, shown on the gateway's page unless the gateway has its own name set. */
   merchantName?: string | undefined
@@ -64,6 +69,9 @@ export type CreatePaymentInput = {
    */
   capture?: 'manual' | undefined
 }
+
+/** An amount in a currency other than rupees: ISO 4217 code and that currency's minor units. */
+export type PresentmentCharge = { currency: string; amountMinor: number }
 
 export type PaymentShipping = {
   name: string
@@ -140,7 +148,25 @@ export type ManualInstructions = {
   reference: string
   upi?: { id: string; payeeName: string; deepLink: string } | undefined
   bank?: { bankName: string; accountName: string; accountNumber: string; ifsc: string } | undefined
+  /** Markets: the store's own account in the shopper's currency (an international transfer). */
+  intlBank?: IntlBankDetails | undefined
+  /** What to send in `intlBank`'s currency: the amount in its minor units. */
+  amount?: PresentmentCharge | undefined
   note?: string | undefined
+}
+
+/** A bank account abroad (or a Razorpay global account) the shopper pays by transfer. */
+export type IntlBankDetails = {
+  currency: string
+  bankName: string
+  accountHolder: string
+  /** Account number or IBAN. */
+  accountNumber: string
+  /** ABA routing number, sort code, BSB, transit number… whatever the account's country uses. */
+  routingCode?: string | undefined
+  swift?: string | undefined
+  /** The merchant's own words: what to put as the reference, fees, how long it takes. */
+  instructions?: string | undefined
 }
 
 export type CreatePaymentResult = {
@@ -193,7 +219,10 @@ export type WebhookEvent =
       /** The attempt's idempotency key, when the gateway echoes it back (notes). */
       idempotencyKey?: string | null | undefined
       providerPaymentId: string
+      /** In `currency`'s minor units: paise for rupees, cents for a market's dollars. */
       amountPaise: number
+      /** ISO code of `amountPaise`, when the gateway says; unset is rupees. */
+      currency?: string | undefined
       orderId: string | null
       /** The fee and method, when the event carries them. */
       charges?: PaymentCharges | undefined
@@ -205,7 +234,9 @@ export type WebhookEvent =
       /** The attempt's idempotency key, when the gateway echoes it back (notes). */
       idempotencyKey?: string | null | undefined
       providerPaymentId: string
+      /** In `currency`'s minor units. */
       amountPaise: number
+      currency?: string | undefined
       orderId: string | null
       raw: unknown
     }
@@ -232,7 +263,9 @@ export type WebhookEvent =
       type: 'refund.processed'
       providerRef: string
       providerRefundId: string
+      /** In `currency`'s minor units (the payment's currency). */
       amountPaise: number
+      currency?: string | undefined
       orderId: string | null
       raw: unknown
     }
@@ -268,6 +301,13 @@ export interface PaymentProvider {
    * orders. Unset means unknown, which is treated as live.
    */
   readonly mode?: 'test' | 'live' | undefined
+  /**
+   * Markets: can charge an order in its market's currency (`CreatePaymentInput.presentment`),
+   * and capture and refund it in that currency. Unset: always rupees.
+   */
+  readonly chargesPresentment?: boolean | undefined
+  /** Markets: PayPal is on in the gateway's account (Razorpay shows it on non-rupee orders). */
+  readonly offersPaypal?: boolean | undefined
 
   createPayment(input: CreatePaymentInput): Promise<CreatePaymentResult>
 
@@ -301,6 +341,8 @@ export interface PaymentProvider {
   capture?(
     providerPaymentId: string,
     amountPaise: number,
+    /** Markets: the payment was taken in this currency; capture that amount in it. */
+    presentment?: PresentmentCharge,
   ): Promise<{ status: PaymentStatus; providerPaymentId: string }>
 
   /**
@@ -398,6 +440,11 @@ export type RefundContext = {
   providerRef?: string | undefined
   /** Our refund row key, when the gateway wants a merchant refund id. */
   refundKey?: string | undefined
+  /**
+   * Markets: the payment was taken in another currency; refund this many of its minor units
+   * (the rupee amount converted at the payment's own rate) instead of `amountPaise`.
+   */
+  presentment?: PresentmentCharge | undefined
 }
 
 export type ConnectionTestResult = { ok: boolean; message: string }

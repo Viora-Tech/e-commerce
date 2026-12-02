@@ -166,6 +166,7 @@ export const loadCart: WorkflowStep<State> = {
       cartAttribution: c.attribution ?? null,
       cartVisitorId: c.visitorId ?? null,
       cartTracking: c.tracking ?? null,
+      cartMarketId: c.marketId ?? null,
     }
   },
 }

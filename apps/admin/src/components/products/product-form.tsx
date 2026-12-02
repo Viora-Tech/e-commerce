@@ -245,7 +245,6 @@ export default function ProductForm({
   const handleUpdateInventory = () => {
     handleSelectTab(single ? 'price' : 'variants')
   }
-
   const handleDiscard = () => {
     /* Restore the last saved snapshot, not the page prop: after a save the prop
        still holds the old product until the router refresh lands. */
@@ -429,6 +428,7 @@ export default function ProductForm({
               onUpdateInventory={handleUpdateInventory}
               onSetStatus={() => void handleSave('active')}
               lowStockThreshold={facets.lowStockThreshold}
+              productId={product.id}
             />
           ) : null}
           {/* A change sent for approval shows as a calm notice, not "Save failed" (#1531). */}

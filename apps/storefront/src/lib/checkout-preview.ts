@@ -137,6 +137,15 @@ export function methodView(m: CheckoutMethod): MethodView {
       icon: 'card',
       brand: null,
     }
+  // Markets: a transfer abroad, to the shop's account in the shopper's currency.
+  if (m.id === 'manual' && m.abroad) {
+    return {
+      title: content.methods.bankAbroad,
+      hint: content.methods.bankAbroadHint(m.abroad.currency),
+      icon: 'bank',
+      brand: null,
+    }
+  }
   if (m.id === 'manual') {
     const kinds = m.manualKinds
     const title =
@@ -153,6 +162,15 @@ export function methodView(m: CheckoutMethod): MethodView {
     }
   }
   const brand = gatewayBrand(m)
+  // Abroad a gateway takes cards (and PayPal), never UPI or netbanking.
+  if (brand && m.abroad) {
+    return {
+      title: brand,
+      hint: m.abroad.paypal ? content.methods.gatewayAbroadPaypal : content.methods.gatewayAbroad,
+      icon: 'card',
+      brand,
+    }
+  }
   if (brand) {
     const takes = takesUpi(m) ? content.methods.gatewayWithUpi : content.methods.gatewayNoUpi
     return {
@@ -413,9 +431,16 @@ export function shippingRow(
 /** The Pay button's amount and words, and the EMI line's monthly amount when the store offers EMI on it. */
 export function payView(
   payNowPaise: number,
-  o: { emiMinPaise: number | null; coveredByCards: boolean; cod: boolean; placeOrder: string },
+  o: {
+    emiMinPaise: number | null
+    coveredByCards: boolean
+    cod: boolean
+    placeOrder: string
+    /** Markets: the amount as the way to pay charges it ($44.55); rupees when unset. */
+    format?: ((paise: number) => string) | undefined
+  },
 ): { payNow: string; emiMonthly: string | null; payLabel: string } {
-  const payNow = formatPaise(payNowPaise)
+  const payNow = (o.format ?? formatPaise)(payNowPaise)
   const emiMonthly =
     o.emiMinPaise !== null && payNowPaise >= o.emiMinPaise && payNowPaise > 0
       ? formatPaise(lowestEmiPaise(payNowPaise))

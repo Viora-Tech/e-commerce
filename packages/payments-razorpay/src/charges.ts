@@ -25,6 +25,14 @@ export type RzpPayment = RzpPaymentCharges & {
 
 /** The payment entity's fields fees depend on. */
 export type RzpPaymentCharges = {
+  /** ISO code of `amount`; `INR` unless the order was in a market's currency. */
+  currency?: string | null
+  /**
+   * Set only when `currency` is not INR: the payment converted to `base_currency` (INR), "used
+   * to calculate fees and settlements" (https://razorpay.com/docs/payments/international-payments/currency-conversion/).
+   */
+  base_amount?: number | null
+  base_currency?: string | null
   /** card, netbanking, wallet, emi, upi, cardless_emi, paylater. */
   method?: string | null
   international?: boolean | null
@@ -96,11 +104,14 @@ const paise = (v: number | null | undefined): number | null =>
  */
 export function chargesOf(p: RzpPaymentCharges & { amount: number }): PaymentCharges {
   const feePaise = paise(p.fee)
+  // A payment in dollars: what settles in rupees is `base_amount`; the fee is worked out on it.
+  const foreign = Boolean(p.currency && p.currency.toUpperCase() !== 'INR')
+  const gross = foreign ? paise(p.base_amount) : paise(p.amount)
   return {
     feePaise,
     feeTaxPaise: feePaise === null ? null : Math.min(paise(p.tax) ?? 0, feePaise),
     method: methodOf(p),
-    grossPaise: paise(p.amount) ?? undefined,
+    grossPaise: gross ?? undefined,
   }
 }
 

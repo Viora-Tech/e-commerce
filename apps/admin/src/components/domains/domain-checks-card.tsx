@@ -85,9 +85,9 @@ export default function DomainChecksCard({
   }[sslState]
 
   return (
-    <SettingsCard bodyClassName="flex flex-col gap-2">
-      <DomainStatusBanner tone={tone} title={bannerText.title} body={bannerText.body} />
-      <div className="-mx-4 -mb-2 flex flex-col divide-y">
+    <SettingsCard bodyClassName="flex flex-col">
+      <DomainStatusBanner tone={tone} label={`${bannerText.title}. ${bannerText.body}`} />
+      <div className="-mx-2 -mb-1 flex flex-col pt-3">
         {isCustom ? (
           <DomainCheckRow state={dnsState} title={dnsTitle} defaultOpen={dnsState !== 'done'}>
             <DnsRecordsTable records={domain.records} />

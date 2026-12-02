@@ -33,6 +33,7 @@ import {
   shipmentDetails,
   shipmentLabelFile,
 } from '../services/shipping.service'
+import { courierChargeProcedures } from './shipments-charges'
 import { courierAppProcedures, pickupTime } from './shipments-courier'
 import { lostParcelProcedures } from './shipments-lost'
 import { printProcedures } from './shipments-print'
@@ -131,6 +132,7 @@ export const shipmentsRouter = {
 
   ...courierAppProcedures,
   ...lostParcelProcedures,
+  ...courierChargeProcedures,
 
   /** Ready to ship tab: paid, unfulfilled orders - the main Shopify-style booking flow. */
   readyToShip: can(permissions.ORDERS_READ)

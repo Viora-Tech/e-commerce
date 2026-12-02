@@ -7,6 +7,7 @@ import { OutOfStock } from '../errors'
 import { convertCheckoutDraft, isCheckoutDraft } from '../order/checkout-draft'
 import { recomputeOrderStatuses } from '../order/recompute'
 import { insertOutboxEvent } from '../outbox/write'
+import { gatewayAmountShort } from './presentment-charge'
 import { isSplitTender, SPLIT_TENDER_PROVIDERS } from './split-tender'
 import { nextPaymentStatus } from './transitions'
 
@@ -117,6 +118,11 @@ export async function applyPaymentStatus(
      * and reconciliation captures — there is no gateway amount to check.
      */
     capturedAmountPaise?: number | null
+    /**
+     * The currency of `capturedAmountPaise` when the gateway said (a payment abroad is reported
+     * in dollars, compared with what the attempt asked in dollars). Unset: rupees.
+     */
+    capturedCurrency?: string | null | undefined
     /** Why a failure happened, in the gateway's words; stored on the attempt when it fails. */
     error?: string | null | undefined
   },
@@ -156,7 +162,7 @@ export async function applyPaymentStatus(
   if (
     input.capturedAmountPaise != null &&
     (next === 'captured' || next === 'authorized') &&
-    gatewayPaidTooLittle(p.amountPaise, input.capturedAmountPaise)
+    gatewayAmountShort(p, input.capturedAmountPaise, input.capturedCurrency)
   ) {
     return {
       payment: p,

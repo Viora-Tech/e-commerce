@@ -22,6 +22,16 @@ export default [
       low: (n: number) => `${n} कम`,
       issues: () => 'समस्याएँ',
       resources: { product: 'प्रोडक्ट', collection: 'कलेक्शन', page: 'पेज', menu: 'मेन्यू' },
+      tiles: {
+        high: 'ज़्यादा असर वाली समस्याएँ',
+        medium: 'मध्यम असर वाली समस्याएँ',
+        low: 'कम असर वाली समस्याएँ',
+        product: 'प्रोडक्ट की समस्याएँ',
+        collection: 'कलेक्शन की समस्याएँ',
+        page: 'पेज की समस्याएँ',
+        menu: 'मेन्यू की समस्याएँ',
+      },
+      note: (outOf: string, band: string) => `${outOf} · ${band}`,
     },
     fix: {
       heading: 'AI से ठीक करें',
@@ -43,6 +53,7 @@ export default [
       resource: { product: 'प्रोडक्ट', collection: 'कलेक्शन', page: 'पेज', menu: 'मेन्यू' },
       edit: 'बदलें',
       more: (n: number) => `${n} और दिखाएं`,
+      columns: { impact: 'असर', item: 'आइटम', problem: 'समस्या', action: 'काम' },
     },
     kinds: {
       title_missing: () => 'कोई सर्च टाइटल नहीं।',

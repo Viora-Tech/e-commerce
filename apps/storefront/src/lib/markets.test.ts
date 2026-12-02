@@ -239,6 +239,7 @@ describe('marketHeaders → liquidMarketFor', () => {
       'x-market-country': 'OM',
       'x-market-prefix': '/ar-ae',
       'x-market-countries': 'IN,AE,OM,QA,US,CA,FR,DE',
+      'x-market-own-countries': 'AE,OM,QA',
       'x-market-country-currencies': 'IN:INR,AE:AED,OM:AED,QA:AED,US:USD,CA:USD,FR:EUR,DE:EUR',
       'x-market-languages': 'en=/ae,ar=/ar-ae',
     })

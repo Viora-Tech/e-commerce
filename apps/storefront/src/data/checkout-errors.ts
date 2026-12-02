@@ -9,6 +9,10 @@ export const checkoutErrorsContent = {
   gatewayUnavailable:
     'Online payment is temporarily unavailable. Please choose another payment method.',
   codAbroad: 'Cash on delivery is only offered in India. Pick another payment method.',
+  /** A way to pay that cannot take the market's currency (UPI on /us). */
+  methodNotAbroad: 'This payment method is not available in your country. Pick another one.',
+  /** An address outside the shopper's market abroad (an Indian address on /us). */
+  outsideMarket: 'This checkout ships to the countries in the list only. Enter an address there.',
   noShipping: (pincode: string) => `We do not ship to ${pincode} yet. Try another address.`,
   cannotShipToState: "We can't deliver this item to your state yet.",
   priceNotSet:

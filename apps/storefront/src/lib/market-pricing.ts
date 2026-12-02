@@ -1,5 +1,6 @@
 import 'server-only'
 import { type MarketPricing, presentmentCents, storeMarketPricing } from '@commerce/core'
+import { minorDigits } from '@commerce/money'
 import { headers } from 'next/headers'
 import { MARKET_HEADERS } from './markets'
 import { cachedForStore } from './store-cache'
@@ -38,4 +39,14 @@ export function pricingKey(p: MarketPricing | null): string {
 /** Paise as this request's market shows money to an imported theme: hundredths of its currency. */
 export async function requestPriceCents(storeId: string, paise: number): Promise<number> {
   return presentmentCents(paise, await requestMarketPricing(storeId))
+}
+
+/**
+ * The currency checkout charges this request's market in: its own when it is not rupees and has
+ * two decimals (USD, GBP, EUR, AED, CAD, AUD; core `attemptPresentment` agrees), else null and
+ * the order is charged in rupees as before.
+ */
+export async function requestChargeCurrency(storeId: string): Promise<string | null> {
+  const c = (await requestMarketPricing(storeId))?.currency?.toUpperCase()
+  return c && c !== 'INR' && minorDigits(c) === 2 ? c : null
 }

@@ -44,6 +44,7 @@
 
 import { logger } from '@commerce/observability/logging'
 import {
+  type BilledCharge,
   type CancelRef,
   COURIER_TIMEOUT_MS,
   CourierError,
@@ -80,6 +81,7 @@ import {
   type WebhookRequest,
 } from '@commerce/shipping'
 import { orderAmounts } from './amounts'
+import { billedChargesOf } from './billed'
 import { type AssignedCourier, actualChargeOf, bookedCharge, bookedService } from './booked'
 import { cancelByAwb } from './cancel'
 import { SHIPROCKET_CAPABILITIES } from './client'
@@ -637,6 +639,11 @@ export class ShiprocketProvider implements ShippingProvider {
   /** What Shiprocket billed for a booked shipment, by its shipment id (`providerRef`, `./booked`). */
   async actualCharge(ref: CancelRef): Promise<number | null> {
     return actualChargeOf(<T>(path: string) => this.getJson<T>(path), ref.providerRef)
+  }
+
+  /** Shiprocket's bill with the weight it charged, per waybill (`./billed`). */
+  async billedCharges(refs: readonly CancelRef[]): Promise<Map<string, BilledCharge | null>> {
+    return billedChargesOf(<T>(path: string) => this.getJson<T>(path), refs)
   }
 
   /** Create pickup for booked parcels whose pickup Shiprocket refused at booking (`./pickup`). */

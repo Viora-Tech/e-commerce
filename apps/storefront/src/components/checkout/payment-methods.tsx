@@ -29,6 +29,8 @@ const panel = content.methodPanel
 function marksFor(m: CheckoutMethod): readonly PaymentMarkName[] {
   if (m.id === 'decentro') return panel.upiApps
   if (m.id !== 'razorpay' && m.id !== 'cashfree') return []
+  // Abroad: foreign card networks and PayPal; no UPI or RuPay.
+  if (m.abroad) return [...panel.cardMarksAbroad, ...(m.abroad.paypal ? [panel.paypalMark] : [])]
   const cards = !m.methods || m.methods.includes('card')
   return [...(takesUpi(m) ? [panel.upiMark] : []), ...(cards ? panel.cardMarks : [])]
 }

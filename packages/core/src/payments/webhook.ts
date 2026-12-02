@@ -119,13 +119,17 @@ async function processEvent(ctx: StoreContext, e: WebhookEvent): Promise<Process
       status: e.type === 'payment.captured' ? 'captured' : 'authorized',
       providerPaymentId: e.providerPaymentId,
       capturedAmountPaise: e.amountPaise,
+      capturedCurrency: e.currency,
     })
     if (r?.rejected === 'underpaid') {
       // Kept for the merchant to look at, never applied: the order stays unpaid.
       return {
         applied: false,
         capturedOrderId: null,
-        error: `amount mismatch: gateway reported ${e.amountPaise} paise, attempt is ${r.payment.amountPaise}`,
+        error:
+          r.payment.currency !== 'INR' || (e.currency && e.currency !== 'INR')
+            ? `amount mismatch: gateway reported ${e.amountPaise} ${e.currency ?? 'INR'} minor units, attempt is ${r.payment.amountMinor ?? r.payment.amountPaise} ${r.payment.currency}`
+            : `amount mismatch: gateway reported ${e.amountPaise} paise, attempt is ${r.payment.amountPaise}`,
       }
     }
     applied = r !== null

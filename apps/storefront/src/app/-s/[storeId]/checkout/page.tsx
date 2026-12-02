@@ -22,11 +22,13 @@ import CheckoutForm from '@/components/checkout/checkout-form'
 import { emiHintContent } from '@/data/product'
 import { readCartId } from '@/lib/cart-cookie'
 import { withThemeLogo } from '@/lib/checkout-look'
+import { checkoutMarket } from '@/lib/checkout-market'
 import { readCheckoutSession } from '@/lib/checkout-session'
 import { requestConsent } from '@/lib/consent-cookie'
 import { currentCustomer } from '@/lib/customer-session'
 import { cartDiscountView } from '@/lib/discount-view'
 import { storeEmiOffers } from '@/lib/emi-offers'
+import { requestChargeCurrency } from '@/lib/market-pricing'
 import { MARKET_HEADERS } from '@/lib/markets'
 import { storeCheckoutMethods, storeOffersEmi, storePaymentMethodRules } from '@/lib/payments'
 import { cartDepositTerms } from '@/lib/preorder'
@@ -62,6 +64,8 @@ export default async function CheckoutPage({ params }: Params) {
     cart?.status === 'converted' &&
     (await inStore(storeId, (tx) => cartAwaitsAnotherMethod({ storeId, tx }, cart.id)))
   if (!cart || (cart.status !== 'open' && !reopened) || cart.lines.length === 0) redirect('/cart')
+  // Markets: a market in another currency (/us) is charged in it, by the ways to pay that can.
+  const chargeCurrency = await requestChargeCurrency(storeId)
   // Settings → Customer accounts can require an account: the contact step then signs the
   // shopper in with the store's own codes and providers before anything else (`checkoutAction`
   // refuses an order without one regardless).
@@ -79,7 +83,7 @@ export default async function CheckoutPage({ params }: Params) {
     countries,
   ] = await Promise.all([
     storeSignIn(storeId),
-    inStore(storeId, (tx) => storeCheckoutMethods(tx, storeId)),
+    inStore(storeId, (tx) => storeCheckoutMethods(tx, storeId, { currency: chargeCurrency })),
     cartDiscountView(cart.id, cart.discountCode),
     currentCustomer(storeId),
     inStore(storeId, (tx) => cartDepositTerms(tx, storeId, cart.id)),
@@ -93,21 +97,34 @@ export default async function CheckoutPage({ params }: Params) {
     // The Country picker: India plus every country a shipping zone covers.
     inStore(storeId, (tx) => storeCheckoutCountries(tx)),
   ])
+  const requestHeaders = await headers()
+  // A market abroad (/us): only its own countries, no saved Indian addresses, no EMI line.
+  const market = checkoutMarket({
+    ownCountries: requestHeaders.get(MARKET_HEADERS.ownCountries),
+    marketCountry: requestHeaders.get(MARKET_HEADERS.country),
+    offered: countries,
+  })
   // The EMI line under the total: the EMI app's own minimum once installed, else the older hint's.
-  const emiMinPaise = emiApp.installed
-    ? (emiApp.config?.minPricePaise ?? null)
-    : (await inStore(storeId, (tx) => storeOffersEmi(tx, storeId)))
-      ? emiHintContent.minPricePaise
-      : null
-  // A signed-in shopper checks out as themselves, with their address book to pick from.
-  const addresses = me ? await inStore(storeId, (tx) => listAddresses({ storeId, tx }, me.id)) : []
+  // EMI (Snapmint, card EMI) is an Indian way to pay: none on a market abroad.
+  const emiMinPaise = market.abroad
+    ? null
+    : emiApp.installed
+      ? (emiApp.config?.minPricePaise ?? null)
+      : (await inStore(storeId, (tx) => storeOffersEmi(tx, storeId)))
+        ? emiHintContent.minPricePaise
+        : null
+  // A signed-in shopper checks out as themselves, with their address book to pick from. The
+  // book holds Indian addresses (PIN codes), so a market abroad offers none of them.
+  const addresses =
+    me && !market.abroad
+      ? await inStore(storeId, (tx) => listAddresses({ storeId, tx }, me.id))
+      : []
   // Their store credit, offered in the summary; a guest has none to see.
   const storeCreditPaise = me
     ? (await inStore(storeId, (tx) => storeCreditOf({ storeId, tx }, me.id, 1))).balancePaise
     : 0
   const itemCount = cart.lines.reduce((n, l) => n + l.quantity, 0)
   // Settings → Checkout → Checkout content (#158): the store's wording in the shopper's language.
-  const requestHeaders = await headers()
   const text = checkoutTextFor(settings.content, requestHeaders.get(MARKET_HEADERS.locale) ?? 'en')
   // "Share this order with our advertising partners": only when the store sends Purchase to an
   // ad pixel server side, and not when the banner already has their yes to marketing.
@@ -119,7 +136,7 @@ export default async function CheckoutPage({ params }: Params) {
   // A new address opens in the shopper's market country, or the country they browse from.
   const defaultCountry = defaultCheckoutCountry(
     requestHeaders.get(MARKET_HEADERS.country),
-    countries,
+    market.countries,
     requestHeaders.get('x-visitor-country'),
   )
   return (
@@ -148,7 +165,7 @@ export default async function CheckoutPage({ params }: Params) {
         text={text}
         priceChangedNote={priceChangedNote(requestHeaders.get(MARKET_HEADERS.locale))}
         methodRules={methodRules}
-        countries={countries}
+        countries={market.countries}
         defaultCountry={defaultCountry}
         orderSharing={orderSharing}
         policies={policies}

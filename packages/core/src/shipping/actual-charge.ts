@@ -50,7 +50,10 @@ export async function syncActualCharges(
 ): Promise<ActualChargeSyncResult> {
   const now = opts.now ?? new Date()
   const result: ActualChargeSyncResult = { asked: 0, recorded: 0, failed: 0 }
-  const byId = new Map(providers.filter((p) => p.actualCharge).map((p) => [p.id, p]))
+  // A courier that reads its whole bill (`billedCharges`) is asked by the billed charge sweep.
+  const byId = new Map(
+    providers.filter((p) => p.actualCharge && !p.billedCharges).map((p) => [p.id, p]),
+  )
   if (byId.size === 0) return result
 
   const rows = await withStore(db, storeId, (tx) =>

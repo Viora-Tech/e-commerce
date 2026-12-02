@@ -69,3 +69,61 @@ describe('manual payment', () => {
     }
   })
 })
+
+describe('bank transfer abroad', () => {
+  const intlAccounts = JSON.stringify([
+    {
+      currency: 'USD',
+      bankName: 'Example Bank NA',
+      accountHolder: 'Example Store',
+      accountNumber: '000123456789',
+      routingCode: '000000000',
+      swift: 'EXAMPUS0',
+      instructions: 'Quote the order number.',
+    },
+  ])
+
+  it('shows only the account in the order currency, with the amount in it', async () => {
+    const p = new ManualPaymentProvider({ ...config, intlAccounts })
+    const r = await p.createPayment({
+      orderId: 'o1',
+      orderNumber: 7,
+      amountPaise: 294_300,
+      currency: 'INR',
+      presentment: { currency: 'USD', amountMinor: 4455 },
+      customer: {},
+    })
+    const i = r.session.kind === 'manual' ? r.session.instructions : null
+    expect(i?.upi).toBeUndefined()
+    expect(i?.bank).toBeUndefined()
+    expect(i?.intlBank).toMatchObject({ currency: 'USD', swift: 'EXAMPUS0' })
+    expect(i?.amount).toEqual({ currency: 'USD', amountMinor: 4455 })
+    expect(i?.note).toBe('Quote the order number.')
+  })
+
+  it('refuses a currency without an account', async () => {
+    const p = new ManualPaymentProvider({ ...config, intlAccounts })
+    await expect(
+      p.createPayment({
+        orderId: 'o1',
+        amountPaise: 100,
+        currency: 'INR',
+        presentment: { currency: 'GBP', amountMinor: 100 },
+        customer: {},
+      }),
+    ).rejects.toThrow('GBP')
+  })
+
+  it('an India order never sees the accounts abroad', async () => {
+    const p = new ManualPaymentProvider({ ...config, intlAccounts })
+    const r = await p.createPayment({
+      orderId: 'o1',
+      amountPaise: 100,
+      currency: 'INR',
+      customer: {},
+    })
+    const i = r.session.kind === 'manual' ? r.session.instructions : null
+    expect(i?.intlBank).toBeUndefined()
+    expect(i?.upi).toBeDefined()
+  })
+})

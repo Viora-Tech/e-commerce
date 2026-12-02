@@ -17,6 +17,7 @@ import {
   primaryShippingProvider,
   type RateLimitRule,
   readShippingLabel,
+  rechargeOf,
   recordProviderActivity,
   returnShipmentToBooked,
   returnShipmentToSender,
@@ -507,6 +508,8 @@ export async function describeShipment(
     /* The courier's name when it scheduled the parcel's pickup at booking: only Cancel shipment stops it. */
     pickupByCourier: pickupHeldByCourier(registry, row.provider, row.pickupId),
     cancelBlock: cancelBlock(row, { courierCancels: courierCancels(registry, row.provider) }),
+    /* The courier billed more than booked, or at a higher weight than sent (its re-weigh). */
+    recharge: rechargeOf(row),
   }
 }
 

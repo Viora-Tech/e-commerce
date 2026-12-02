@@ -106,6 +106,31 @@ export const shipment = pgTable(
     claimAmountPaise: integer('claim_amount_paise'),
     /** The courier's claim or ticket number, and any note. */
     claimNote: text('claim_note'),
+    /*
+     * The courier's own bill read back after booking (0287, 2 Dec 2026): its API (Shiprocket) or
+     * the merchant's wallet export (Delhivery). `courier_charge_paise` and `insurance_paise` then
+     * hold the billed amounts, profit reads those; the two `booked_*` keep what was saved before,
+     * so a re-weigh shows as "+₹Z".
+     */
+    /** The courier charge before the first bill replaced it; null until a bill is read. */
+    bookedChargePaise: integer('booked_charge_paise'),
+    /** The insurance before the first bill replaced it; null until a bill names insurance. */
+    bookedInsurancePaise: integer('booked_insurance_paise'),
+    /** What the courier billed for freight (refunds netted off, GST included). */
+    billedChargePaise: integer('billed_charge_paise'),
+    /** What the courier billed for insurance (Delhivery Protect), when the bill names it. */
+    billedInsurancePaise: integer('billed_insurance_paise'),
+    /** The weight the courier charged (its re-weigh), in grams. */
+    chargedWeightGrams: integer('charged_weight_grams'),
+    /** When the courier made its latest charge for this parcel. */
+    billedAt: timestamp('billed_at', { withTimezone: true }),
+    /** The courier's zone and mode for the latest charge ("D", "E"), when it says. */
+    billedZone: text('billed_zone'),
+    billedMode: text('billed_mode'),
+    /** Where the bill came from. */
+    billedSource: text('billed_source', { enum: ['api', 'import'] }),
+    /** Each courier charge and refund read for this parcel, oldest first (`ChargeEntry[]`). */
+    chargeHistory: jsonb('charge_history'),
     createdAt: createdAt(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -115,6 +140,10 @@ export const shipment = pgTable(
     index('shipment_store_ndr').on(t.storeId, t.ndrStatus),
     index('shipment_pickup_id').on(t.pickupId),
     index('shipment_fulfillment_order').on(t.fulfillmentOrderId),
+    // Weight disputes list: billed parcels, newest charge first.
+    index('shipment_store_billed')
+      .on(t.storeId, t.billedAt)
+      .where(sql`${t.billedChargePaise} is not null`),
   ],
 )
 

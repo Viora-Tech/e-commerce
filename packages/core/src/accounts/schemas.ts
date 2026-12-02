@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { GSTIN_MESSAGES, validateGstin } from '../tax/gstin'
 import { INDIAN_STATE_NAMES } from '../tax/states'
 import { MOBILE_PATTERN, PINCODE_PATTERN } from './patterns'
+import { normalisePhone } from './phone'
 
 /**
  * Pure validation for storefront accounts, safe to import from client components
@@ -18,6 +19,22 @@ export function normaliseMobile(raw: string): string | null {
   const local = digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits
   const trimmed = local.length === 11 && local.startsWith('0') ? local.slice(1) : local
   return MOBILE_PATTERN.test(trimmed) ? trimmed : null
+}
+
+/**
+ * A customer's contact phone as staff type it: an Indian mobile as its ten digits (exactly as
+ * `normaliseMobile`, so phone sign-in and the blind index still find it), any other valid
+ * number written with its country code ("+1 314 341 9560", "0044…") in E.164. Null when it is
+ * neither; a foreign number needs its "+" so ten digits are never misread as another country's.
+ */
+export function normaliseContactPhone(raw: string): string | null {
+  const mobile = normaliseMobile(raw)
+  if (mobile) return mobile
+  const text = raw.trim().replace(/^00/, '+')
+  if (!text.startsWith('+')) return null
+  const e164 = normalisePhone(text)
+  // An Indian number that is not a mobile (a landline) stays refused, as before.
+  return e164 && !e164.startsWith('+91') ? e164 : null
 }
 
 const text = (max: number) => z.string().trim().min(1, 'Required').max(max, 'Too long')

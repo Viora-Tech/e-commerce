@@ -7,6 +7,7 @@ import {
   type GatewaySupports,
   gatewayOffersEmi,
   hiddenGateways,
+  intlBankAccountFor,
   isGatewayHidden,
   isGatewayProvider,
   MANUAL_ROW_IDS,
@@ -40,6 +41,11 @@ export type CheckoutMethod = {
   test?: boolean | undefined
   /** For the shop's own UPI ID / bank transfer: which of the two rows are on. */
   manualKinds?: ManualRowId[] | undefined
+  /**
+   * Markets: on a market in another currency, this way to pay charges in it (Razorpay's cards
+   * and PayPal, or a bank transfer to the shop's account in that currency).
+   */
+  abroad?: { currency: string; paypal?: boolean | undefined } | undefined
 }
 
 /** The online methods each gateway can take, from its app's factory. */
@@ -105,6 +111,8 @@ export async function storeUnavailableMethods(
 export async function storeCheckoutMethods(
   tx: StoreTx,
   storeId: string,
+  /** Markets: the checkout's currency; another than rupees offers only what works abroad. */
+  opts: { currency?: string | null | undefined } = {},
 ): Promise<CheckoutMethod[]> {
   const providers = await storePaymentProviders(tx, storeId)
   const settings = await loadSettings(tx, storeId)
@@ -112,6 +120,10 @@ export async function storeCheckoutMethods(
   const manual = settings.providers.manual
   // A gateway that refused the store's keys stays off checkout until they pass a check again.
   const hidden = await storeHiddenGateways(tx, storeId, providers)
+  const currency = opts.currency?.toUpperCase()
+  if (currency && currency !== 'INR') {
+    return methodsAbroad(providers, hidden, settings, currency)
+  }
   // Each gateway carries the methods routed to it (all of them for a single gateway); a
   // gateway that takes none is left out.
   return providers.flatMap((p) => {
@@ -120,6 +132,14 @@ export async function storeCheckoutMethods(
       ? methodsForGateway(settings, p.id, supports)
       : undefined
     if (methods && methods.length === 0) return []
+    const manualKinds =
+      p.id === 'manual'
+        ? MANUAL_ROW_IDS.filter(
+            (k) => manualRowOn(settings.manualRows, k) && manualRowReady(k, manual),
+          )
+        : undefined
+    // On only for transfers abroad (no UPI ID or Indian bank row on): nothing to offer in India.
+    if (manualKinds?.length === 0) return []
     return [
       {
         id: p.id,
@@ -127,12 +147,39 @@ export async function storeCheckoutMethods(
         adjustment: settings.adjustments[p.id],
         methods,
         test: p.mode === 'test' ? true : undefined,
-        manualKinds:
-          p.id === 'manual'
-            ? MANUAL_ROW_IDS.filter(
-                (k) => manualRowOn(settings.manualRows, k) && manualRowReady(k, manual),
-              )
-            : undefined,
+        manualKinds,
+      },
+    ]
+  })
+}
+
+/**
+ * Ways to pay on a market abroad (/us): only providers that charge in the market's currency.
+ * A gateway (Razorpay) offers cards and PayPal there, whatever its Indian method row says; the
+ * shop's own transfer offers its account in that currency, never the UPI ID or Indian bank, and
+ * without the UPI discount. UPI apps, Snapmint and cash on delivery are Indian ways to pay.
+ */
+function methodsAbroad(
+  providers: PaymentProvider[],
+  hidden: ReadonlySet<string>,
+  settings: Awaited<ReturnType<typeof loadSettings>>,
+  currency: string,
+): CheckoutMethod[] {
+  return providers.flatMap((p): CheckoutMethod[] => {
+    if (isGatewayHidden(hidden, p.id) || p.chargesPresentment !== true) return []
+    if (p.id === 'manual') {
+      if (!intlBankAccountFor(settings.intlBank, currency)) return []
+      return [{ id: p.id, label: p.label, manualKinds: [], abroad: { currency } }]
+    }
+    if (!isGatewayProvider(p.id)) return []
+    return [
+      {
+        id: p.id,
+        label: p.label,
+        adjustment: settings.adjustments[p.id],
+        methods: ['card'],
+        test: p.mode === 'test' ? true : undefined,
+        abroad: { currency, paypal: p.offersPaypal === true },
       },
     ]
   })

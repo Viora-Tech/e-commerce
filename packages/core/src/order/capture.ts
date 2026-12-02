@@ -5,6 +5,7 @@ import { eq } from 'drizzle-orm'
 import type { StoreContext } from '../context'
 import { CommerceError } from '../errors'
 import { applyPaymentStatus } from '../payments/confirm'
+import { paymentPresentment } from '../payments/presentment-charge'
 
 class CaptureNotAllowed extends CommerceError {
   constructor(message: string, storeId?: string) {
@@ -39,7 +40,11 @@ export async function capturePayment(
   if (!p.providerPaymentId) {
     throw new CaptureNotAllowed('The gateway has not reported a payment id yet', ctx.storeId)
   }
-  const r = await provider.capture(p.providerPaymentId, p.amountPaise)
+  // Markets: a payment authorised in dollars is captured in dollars (the gateway refuses others).
+  const presentment = paymentPresentment(p)
+  const r = presentment
+    ? await provider.capture(p.providerPaymentId, p.amountPaise, presentment)
+    : await provider.capture(p.providerPaymentId, p.amountPaise)
   return applyPaymentStatus(ctx, {
     paymentId: p.id,
     status: r.status,

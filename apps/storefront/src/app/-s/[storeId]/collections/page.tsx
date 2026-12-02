@@ -4,6 +4,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { collectionsContent as copy } from '@/data/collections'
 import { listCollections } from '@/lib/collections'
+import { sectionStylesHref } from '@/lib/section-styles'
 import { marketCanonical } from '@/lib/seo'
 import { inStore } from '@/lib/store-context'
 
@@ -22,6 +23,10 @@ export default async function CollectionsIndex({ params }: Params) {
 
   return (
     <section className="section-collection page-width">
+      {/* The tiles use the collection-list section's styles (display: grid, square media), which
+          an imported theme's page only links when it shows one of our sections; this page always
+          needs them. React keeps one link per href. */}
+      <link rel="stylesheet" href={sectionStylesHref()} precedence="sections" />
       <header className="collection__header">
         <h1 className="collection__title">{copy.indexTitle}</h1>
         <p className="collection__description">{copy.indexIntro}</p>

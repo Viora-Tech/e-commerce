@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { StoreGeneralSchema } from '../settings/general'
 import { isValidPhone, lenientPhone, normalisePhone } from './phone'
+import { normaliseContactPhone, normaliseMobile } from './schemas'
 
 describe('normalisePhone', () => {
   it('reads a ten digit Indian number as +91', () => {
@@ -63,5 +64,28 @@ describe('StoreGeneralSchema contactPhone', () => {
     expect(parse('').data?.contactPhone).toBe('')
     expect(parse(undefined).data?.contactPhone).toBe('')
     expect(parse('12345').success).toBe(false)
+  })
+})
+
+describe('normaliseContactPhone (staff-typed customer phone)', () => {
+  it('keeps an Indian mobile as its ten digits, exactly as normaliseMobile', () => {
+    for (const raw of ['9876543210', '+91 98765 43210', '09876543210', '919876543210']) {
+      expect(normaliseContactPhone(raw)).toBe('9876543210')
+      expect(normaliseContactPhone(raw)).toBe(normaliseMobile(raw))
+    }
+  })
+
+  it('takes a number abroad written with its country code, in E.164', () => {
+    expect(normaliseContactPhone('+13143419560')).toBe('+13143419560')
+    expect(normaliseContactPhone('+1 (314) 341-9560')).toBe('+13143419560')
+    expect(normaliseContactPhone('0044 20 7946 0958')).toBe('+442079460958')
+    expect(normaliseContactPhone('+971 50 123 4567')).toBe('+971501234567')
+  })
+
+  it('refuses digits without a "+", Indian landlines and nonsense', () => {
+    expect(normaliseContactPhone('3143419560')).toBeNull()
+    expect(normaliseContactPhone('+91 11 2345 6789')).toBeNull()
+    expect(normaliseContactPhone('+1 123')).toBeNull()
+    expect(normaliseContactPhone('abc')).toBeNull()
   })
 })
