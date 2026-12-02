@@ -36,7 +36,8 @@ export default function ReviewDialog({ id, onOpenChange, onApplied, onReset }: R
   const [review, setReview] = useState<DocumentReview | null>(null)
   const [state, setState] = useState<ReviewState | null>(null)
   const [file, setFile] = useState<{ url: string; type: string } | null>(null)
-  const [failed, setFailed] = useState(false)
+  // Why the document could not be opened (null while it loads or once it has).
+  const [failed, setFailed] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: loaded once per document; the labels are read at that moment
@@ -61,7 +62,12 @@ export default function ReviewDialog({ id, onOpenChange, onApplied, onReset }: R
           }),
         )
       })
-      .catch(() => !cancelled && setFailed(true))
+      .catch((err: unknown) => {
+        if (cancelled) return
+        // The reason, not only "could not open": a bare generic line hid the real failure.
+        console.error('purchase document review failed to load', err)
+        setFailed(errorText(err, ''))
+      })
     return () => {
       cancelled = true
       if (url) URL.revokeObjectURL(url)
@@ -105,6 +111,7 @@ export default function ReviewDialog({ id, onOpenChange, onApplied, onReset }: R
 
   // Render logic
   const applied = review?.document.status === 'applied'
+  const failedText = failed === null ? null : [copy.loadFailed, failed].filter(Boolean).join(' ')
   const title = review ? copy.title(docCopy.kinds[review.document.kind]) : copy.loading
 
   return (
@@ -112,7 +119,7 @@ export default function ReviewDialog({ id, onOpenChange, onApplied, onReset }: R
       <DialogContent size="full" panel busy={busy}>
         <DialogHeader className="border-b">
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{failed ? copy.loadFailed : copy.intro}</DialogDescription>
+          <DialogDescription>{failedText ?? copy.intro}</DialogDescription>
         </DialogHeader>
         <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
           <ReviewPreview file={file} name={review?.document.fileName ?? ''} />
@@ -133,7 +140,7 @@ export default function ReviewDialog({ id, onOpenChange, onApplied, onReset }: R
               </>
             ) : (
               <p className="py-10 text-center text-body text-muted-foreground">
-                {failed ? copy.loadFailed : copy.loading}
+                {failedText ?? copy.loading}
               </p>
             )}
           </div>
