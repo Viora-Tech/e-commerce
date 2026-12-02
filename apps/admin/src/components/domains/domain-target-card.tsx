@@ -67,7 +67,7 @@ export default function DomainTargetCard({ domain, canChange, onChange }: Domain
           note={note}
           action={
             canChange ? (
-              <Button variant="outline" size="sm" onClick={onChange}>
+              <Button variant="secondary" size="sm" onClick={onChange}>
                 {copy.target.change}
               </Button>
             ) : null

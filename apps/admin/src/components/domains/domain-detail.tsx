@@ -199,7 +199,7 @@ export default function DomainDetail({ initial, primaryHostname }: DomainDetailP
 
       <DomainTargetCard
         domain={domain}
-        canChange={canManage && !domain.isPrimary && !domain.redirectOnly}
+        canChange={canManage && !domain.redirectOnly}
         onChange={() => setTypeOpen(true)}
       />
 
