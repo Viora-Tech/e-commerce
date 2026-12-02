@@ -5,7 +5,22 @@ export const seoAssistantContent = {
     'Your products, collections and pages on Google: what people search, where you rank, and what to rewrite first.',
   loadFailed: 'Could not load search opportunities',
   tabs: { report: 'Report', assistant: 'Search opportunities' },
+  /** The summary tiles over the list (Booster SEO's report tiles). */
+  tiles: {
+    pages: 'Pages on Google',
+    views: 'Views on Google',
+    clicks: 'Clicks from Google',
+    band: 'At position 4–15',
+  },
   states: {
+    /** Booster SEO's "Connect Google Search Console" checklist: three numbered steps. */
+    steps: {
+      install: '1. Install the free Google Search Console app',
+      connect: '2. Sign in with Google and pick your store’s property',
+      data: '3. Google sends its first numbers (a new property can take a few days)',
+      done: 'Done',
+      waiting: 'Waiting for Google',
+    },
     notInstalledTitle: 'Connect Google Search Console',
     notInstalled:
       'Search opportunities read your real Google numbers. Install the free Google Search Console app and connect your Google account.',

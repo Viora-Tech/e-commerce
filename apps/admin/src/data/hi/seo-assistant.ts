@@ -8,7 +8,20 @@ export default [
       'Google पर आपके प्रोडक्ट, कलेक्शन और पेज: लोग क्या खोजते हैं, आप किस जगह दिखते हैं, और पहले क्या दोबारा लिखें।',
     loadFailed: 'सर्च के मौक़े लोड नहीं हो सके',
     tabs: { report: 'रिपोर्ट', assistant: 'सर्च के मौक़े' },
+    tiles: {
+      pages: 'Google पर पेज',
+      views: 'Google पर व्यू',
+      clicks: 'Google से क्लिक',
+      band: 'जगह 4–15 पर',
+    },
     states: {
+      steps: {
+        install: '1. मुफ़्त Google Search Console ऐप इंस्टॉल करें',
+        connect: '2. Google से साइन इन करें और अपने स्टोर की प्रॉपर्टी चुनें',
+        data: '3. Google अपने पहले नंबर भेजता है (नई प्रॉपर्टी में कुछ दिन लग सकते हैं)',
+        done: 'हो गया',
+        waiting: 'Google का इंतज़ार',
+      },
       notInstalledTitle: 'Google Search Console जोड़ें',
       notInstalled:
         'सर्च के मौक़े आपके असली Google नंबर पढ़ते हैं। मुफ़्त Google Search Console ऐप इंस्टॉल करें और अपना Google अकाउंट जोड़ें।',

@@ -39,7 +39,10 @@ const toTarget = (r: SeoAssistantRow): SeoFixTarget => ({
   seoDescription: r.seoDescription,
 })
 
-/** The pages to improve, biggest chance first, filterable, with a selection for Fix with AI. */
+/**
+ * The pages to improve, biggest chance first, with Booster SEO's tabs-with-counts filter and a
+ * selection for Fix with AI.
+ */
 export default function SeoOpportunityList({
   rows,
   syncedAt,
@@ -73,6 +76,11 @@ export default function SeoOpportunityList({
       : filter === 'gaps'
         ? rows.filter((r) => r.gaps.length > 0)
         : rows
+  const counts = {
+    all: rows.length,
+    band: rows.filter((r) => r.inBand).length,
+    gaps: rows.filter((r) => r.gaps.length > 0).length,
+  }
   const visible = matching.slice(0, shown)
   const rest = matching.length - visible.length
   const room = selected.length < SEO_ASSISTANT_LIMITS.draftMax
@@ -83,12 +91,12 @@ export default function SeoOpportunityList({
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <PillTabs
-            variant="pill"
+            variant="underline"
             label={copy.heading}
-            tabs={FILTERS.map((f) => ({ value: f, label: copy.filters[f] }))}
+            tabs={FILTERS.map((f) => ({ value: f, label: copy.filters[f], count: counts[f] }))}
             value={filter}
             onChange={handleFilter}
-            className="flex-wrap"
+            className="overflow-x-auto"
           />
           {aiOn ? (
             <div className="flex items-center gap-2">

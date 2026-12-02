@@ -37,12 +37,14 @@ export default function SeoFixCard({ fixable, aiOn, max, onFix }: SeoFixCardProp
         <p className="text-body text-muted-foreground">{copy.nothing}</p>
       ) : (
         <div className="flex flex-col items-start gap-2">
-          {available.map((field) => (
-            <Button variant="outline" key={field} onClick={() => onFix(field)}>
-              <AiIcon className="size-4" />
-              {copy[field](fixable[field].length)}
-            </Button>
-          ))}
+          <div className="flex flex-wrap gap-2">
+            {available.map((field) => (
+              <Button variant="outline" key={field} onClick={() => onFix(field)}>
+                <AiIcon className="size-4" />
+                {copy[field](fixable[field].length)}
+              </Button>
+            ))}
+          </div>
           {capped ? <p className="text-caption text-muted-foreground">{copy.capped(max)}</p> : null}
         </div>
       )}
