@@ -3,7 +3,7 @@ import { strToU8, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import { rechargeOf } from '../recharge'
 import { delhiveryWalletBills } from './delhivery-wallet'
-import { courierBills, courierBillTables } from './import'
+import { readCourierBill } from './import'
 import { simpleBills } from './simple-bill'
 import { xlsxSheets } from './xlsx'
 
@@ -161,7 +161,9 @@ describe('simple bill sheet', () => {
   })
 
   it('refuses a file with no AWB or charge column', () => {
-    expect(() => courierBills([[['Name', 'Phone']]])).toThrow(/AWB/)
+    expect(() =>
+      readCourierBill(new TextEncoder().encode('Name,Phone' + String.fromCharCode(10) + 'A,1')),
+    ).toThrow(/AWB/)
   })
 })
 
@@ -222,15 +224,13 @@ describe('xlsx reader', () => {
   })
 
   it('an uploaded wallet .xlsx and the same rows as CSV give the same bills', () => {
-    const fromXlsx = courierBills(
-      courierBillTables(xlsx({ Deductions: DEDUCTIONS, Refunds: REFUNDS })),
-    )
+    const fromXlsx = readCourierBill(xlsx({ Deductions: DEDUCTIONS, Refunds: REFUNDS }))
     expect(fromXlsx.format).toBe('delhivery_wallet')
     expect(fromXlsx.bills.get('9000000001')?.freightPaise).toBe(76_939)
     const csv = [...DEDUCTIONS, ...REFUNDS.slice(1)]
       .map((r) => r.map((c) => `"${c.replace(/"/g, '""')}"`).join(','))
       .join('\n')
-    const fromCsv = courierBills(courierBillTables(new TextEncoder().encode(csv)))
+    const fromCsv = readCourierBill(new TextEncoder().encode(csv))
     expect(fromCsv.bills.get('9000000001')?.freightPaise).toBe(76_939)
   })
 })

@@ -26,11 +26,11 @@ import { RECHARGE_MIN_GRAMS, RECHARGE_MIN_PAISE, rechargeOf } from './recharge'
 const DAY_MS = 86_400_000
 
 /** A product whose parcels were re-charged this often in the window gets the warning. */
-export const PRODUCT_RECHARGE_MIN = 2
-export const PRODUCT_RECHARGE_DAYS = 60
+const PRODUCT_RECHARGE_MIN = 2
+const PRODUCT_RECHARGE_DAYS = 60
 
 /** `rechargeOf(...).recharged` in SQL, for a live (not cancelled) billed shipment. */
-export function rechargedWhere(): SQL {
+function rechargedWhere(): SQL {
   return and(
     isNotNull(shipment.billedChargePaise),
     ne(shipment.status, 'cancelled'),

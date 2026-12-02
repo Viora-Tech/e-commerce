@@ -1,4 +1,4 @@
-/** SOURCE OF TRUTH: importCourierBill, courierBillTables, courierBills
+/** SOURCE OF TRUTH: importCourierBill, readCourierBill
  * WHAT:  the merchant uploads a courier's billing or wallet export (.xlsx or .csv) and Koomerce
  *        records each AWB's bill on its shipment (applyBilledCharges): Delhivery's wallet export
  *        as downloaded, or any courier's bill in simple columns (simple-bill.ts).
@@ -28,7 +28,7 @@ export class CourierBillUnreadable extends CommerceError {
 }
 
 /** The file's tables (one per sheet, header row first): an .xlsx, else CSV text. */
-export function courierBillTables(bytes: Uint8Array): string[][][] {
+function courierBillTables(bytes: Uint8Array): string[][][] {
   if (bytes.length > COURIER_BILL_MAX_BYTES) {
     throw new CourierBillUnreadable('The file is too large. Export a shorter date range.')
   }
@@ -46,7 +46,7 @@ export function courierBillTables(bytes: Uint8Array): string[][][] {
 }
 
 /** Each AWB's bill and the format it was read as. Throws when no table is a known bill. */
-export function courierBills(tables: readonly string[][][]): {
+function courierBills(tables: readonly string[][][]): {
   format: CourierBillFormat
   bills: Map<string, BilledCharge>
 } {
@@ -67,12 +67,17 @@ export type CourierBillImportResult = BillApplyResult & {
   parcels: number
 }
 
+/** Each AWB's bill in an uploaded file (.xlsx or CSV) and the format it was read as. */
+export function readCourierBill(bytes: Uint8Array) {
+  return courierBills(courierBillTables(bytes))
+}
+
 /** Reads the file and records its bills on this store's `provider` shipments. */
 export async function importCourierBill(
   tx: StoreTx,
   input: { provider: string; bytes: Uint8Array; now?: Date | undefined },
 ): Promise<CourierBillImportResult> {
-  const { format, bills } = courierBills(courierBillTables(input.bytes))
+  const { format, bills } = readCourierBill(input.bytes)
   const r = await applyBilledCharges(tx, input.provider, bills, {
     source: 'import',
     now: input.now,

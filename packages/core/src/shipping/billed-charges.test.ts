@@ -13,7 +13,7 @@ import { resetDb } from '@commerce/db/test'
 import type { BilledCharge, ShippingProvider } from '@commerce/shipping'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
-import { applyBilledCharges, dueForBillAsk, syncBilledCharges } from './billed-charges'
+import { applyBilledCharges, syncBilledCharges } from './billed-charges'
 import { listWeightDisputes, productRecharges } from './weight-disputes'
 
 const owner = createDb(process.env.DATABASE_URL_OWNER as string)
@@ -216,8 +216,6 @@ describe('syncBilledCharges', () => {
     expect(asked).toEqual([[due.waybill]])
     expect(r).toEqual({ asked: 1, updated: 1, failed: 0 })
     expect((await get(due.id))?.billedSource).toBe('api')
-    expect(dueForBillAsk(ago(27 * HOUR + 1), NOW, HOUR)).toBe(true)
-    expect(dueForBillAsk(ago(28 * HOUR + 1), NOW, HOUR)).toBe(false)
   })
 })
 

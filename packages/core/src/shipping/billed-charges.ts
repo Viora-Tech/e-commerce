@@ -20,17 +20,17 @@ import { and, eq, gt, inArray, lte, ne } from 'drizzle-orm'
 
 const HOUR_MS = 3_600_000
 /** First ask this long after booking; then once a day. */
-export const BILL_FIRST_ASK_MS = 3 * HOUR_MS
-export const BILL_EVERY_MS = 24 * HOUR_MS
+const BILL_FIRST_ASK_MS = 3 * HOUR_MS
+const BILL_EVERY_MS = 24 * HOUR_MS
 /** Couriers re-weigh at the hub and again at delivery; a month covers RTOs too. */
-export const BILL_GIVE_UP_MS = 30 * 24 * HOUR_MS
+const BILL_GIVE_UP_MS = 30 * 24 * HOUR_MS
 /** Waybills per `billedCharges` call. */
 const BATCH = 20
 /** History entries kept per shipment. */
 const HISTORY_MAX = 40
 
 /** True when a shipment booked at `bookedAt` is due an ask in the run at `now` (see actual-charge.ts). */
-export function dueForBillAsk(bookedAt: Date, now: Date, runEveryMs: number): boolean {
+function dueForBillAsk(bookedAt: Date, now: Date, runEveryMs: number): boolean {
   const age = now.getTime() - bookedAt.getTime()
   if (age < BILL_FIRST_ASK_MS || age >= BILL_GIVE_UP_MS) return false
   return (age - BILL_FIRST_ASK_MS) % BILL_EVERY_MS < runEveryMs
@@ -39,7 +39,7 @@ export function dueForBillAsk(bookedAt: Date, now: Date, runEveryMs: number): bo
 const entryKey = (e: BilledChargeEntry) => e.ref || `${e.at}|${e.paise}|${e.kind}`
 
 /** Old history plus the new entries, each once (by its ref), oldest first, capped. */
-export function mergeChargeHistory(
+function mergeChargeHistory(
   old: unknown,
   add: readonly BilledChargeEntry[] | undefined,
 ): BilledChargeEntry[] {
