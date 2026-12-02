@@ -7,7 +7,16 @@ type PaymentMarkProps = {
   size?: 'word' | 'chip'
 }
 
-export type PaymentMarkName = 'GPay' | 'PhonePe' | 'Paytm' | 'UPI' | 'VISA' | 'Mastercard' | 'RuPay'
+export type PaymentMarkName =
+  | 'GPay'
+  | 'PhonePe'
+  | 'Paytm'
+  | 'UPI'
+  | 'VISA'
+  | 'Mastercard'
+  | 'RuPay'
+  | 'AMEX'
+  | 'PayPal'
 
 /** The marks with a real logo file; the others stay drawn in type. */
 const LOGOS: Partial<Record<PaymentMarkName, PaymentLogoName>> = {
@@ -32,6 +41,8 @@ const CHIPS: Record<PaymentMarkName, ChipLook> = {
   VISA: { bg: '#1A1F71', fg: '#FFFFFF', border: false, italic: true },
   Mastercard: { bg: '#FFFFFF', fg: '#3C4043', border: true },
   RuPay: { bg: '#FFFFFF', fg: '#097A44', border: true },
+  AMEX: { bg: '#2E77BC', fg: '#FFFFFF', border: false },
+  PayPal: { bg: '#FFFFFF', fg: '#003087', border: true, italic: true },
 }
 
 /** "Google" in its four colours, each letter with a stable key. */

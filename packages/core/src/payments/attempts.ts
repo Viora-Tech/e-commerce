@@ -30,6 +30,7 @@ import { applyPaymentStatus } from './confirm'
 import { type FallbackTry, runWithFallbacks } from './fallback'
 import { noteGatewayKeysRefused } from './gateway-health'
 import { isGatewayProvider, type OnlineMethodId } from './methods'
+import { attemptPresentment } from './presentment-charge'
 import { methodsForGateway } from './routing'
 import { parsePaymentSettings } from './settings'
 import { SPLIT_TENDER_PROVIDERS } from './split-tender'
@@ -141,6 +142,8 @@ async function claimAttempt(
   attemptId: string,
   methodsOverride?: OnlineMethodId[] | undefined,
   shopperIp?: string | undefined,
+  /** The provider charges in a market's currency (`PaymentProvider.chargesPresentment`). */
+  chargesPresentment = false,
 ) {
   const [claimed] = await ctx.tx
     .update(payment)
@@ -184,6 +187,15 @@ async function claimAttempt(
   // manual capture for this gateway; a pre-order balance is always captured at once.
   const capture =
     gateway?.capture === 'manual' && claimed.purpose !== 'balance' ? 'manual' : undefined
+  // Markets: an order placed on /us is charged in dollars, as its checkout showed it, by a
+  // provider that can (Razorpay, a bank transfer abroad); the row records what was asked.
+  const presentment = chargesPresentment ? attemptPresentment(o, claimed.amountPaise) : null
+  if (presentment) {
+    await ctx.tx
+      .update(payment)
+      .set({ currency: presentment.currency, amountMinor: presentment.amountMinor })
+      .where(eq(payment.id, claimed.id))
+  }
   const request: CreatePaymentInput = {
     orderId: o.id,
     // A checkout draft has no order number yet: the gateway shows its draft number (#D57).
@@ -191,6 +203,7 @@ async function claimAttempt(
     draftNumber: o.status === 'draft' ? (o.draftNumber ?? undefined) : undefined,
     amountPaise: claimed.amountPaise,
     currency: 'INR',
+    ...(presentment ? { presentment } : {}),
     idempotencyKey: claimed.idempotencyKey ?? attemptKey(o.id, claimed.attempt),
     customer: {
       email: o.email ?? undefined,
@@ -305,7 +318,13 @@ export async function startPaymentAttempt(
   options: StartOptions = {},
 ): Promise<StartedPayment> {
   const claim = await withStore(db, storeId, (tx) =>
-    claimAttempt({ storeId, tx }, attemptId, options.methods, options.shopperIp),
+    claimAttempt(
+      { storeId, tx },
+      attemptId,
+      options.methods,
+      options.shopperIp,
+      provider.chargesPresentment === true,
+    ),
   )
   if (!claim) {
     const current = await withStore(
@@ -377,7 +396,13 @@ export async function startPaymentAttempt(
     // Only money actually taken needs returning; providerRef doubles as the
     // payment id for providers that capture at creation.
     if (result.status !== 'pending' && result.status !== 'failed') {
-      const owed = await refundTaken(provider, attemptId, result.providerRef, claim.attempt, log)
+      const owed = await refundTaken(
+        provider,
+        attemptId,
+        result.providerRef,
+        { amountPaise: claim.attempt.amountPaise, presentment: claim.request.presentment },
+        log,
+      )
       if (owed) error = `${error}. ${owed}`
     }
     // Always: an attempt left `created` with gateway_requested_at set can never be claimed again.

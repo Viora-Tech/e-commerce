@@ -289,6 +289,13 @@ export const checkoutContent = {
     /** Only bank transfer is on. */
     manualBank: 'Bank deposit',
     manualHint: 'We confirm your order once the money arrives',
+    /** Markets: a gateway abroad (Razorpay) takes cards, and PayPal when the store turned it on. */
+    gatewayAbroad: 'Visa, Mastercard or American Express',
+    gatewayAbroadPaypal: 'Visa, Mastercard, American Express or PayPal',
+    /** Markets: a transfer to the shop's account in the shopper's currency. */
+    bankAbroad: 'Bank transfer',
+    bankAbroadHint: (currency: string) =>
+      `Send ${currency} to our bank account. We confirm your order once the money arrives.`,
     /** Snapmint's cardless EMI (its own app, not inside a gateway's window). */
     snapmint: 'Snapmint',
     snapmintHint: 'EMI on UPI & cards, no credit card needed',
@@ -308,6 +315,9 @@ export const checkoutContent = {
     /** The small marks under each way to pay. */
     upiApps: ['GPay', 'PhonePe', 'Paytm'],
     cardMarks: ['VISA', 'Mastercard', 'RuPay'],
+    /** Abroad: the networks that take a foreign card, and PayPal when it is on. */
+    cardMarksAbroad: ['VISA', 'Mastercard', 'AMEX'],
+    paypalMark: 'PayPal',
     upiMark: 'UPI',
   },
   /** Under the Pay button: the gateways that handle the money. */

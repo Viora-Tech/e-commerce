@@ -21,6 +21,7 @@ import CodSettingsSection from './cod-settings-section'
 import ConfigSection from './config-section'
 import GatewayKeysBanner from './gateway-keys-banner'
 import HelpFooter from './help-footer'
+import IntlBankCard from './intl-bank-card'
 import ManualMethodsCard from './manual-methods-card'
 import ManualSection from './manual-section'
 import MethodsList from './methods-list'
@@ -179,6 +180,7 @@ export default function PaymentsOverview({ setup, onReload, onOpenGuide }: Payme
             setup={setup}
             onReload={onReload}
           />
+          <IntlBankCard intlBank={setup.intlBank} onReload={onReload} />
           <CodSettingsSection codOn={codOn} />
         </SettingsDrillPanel>
 

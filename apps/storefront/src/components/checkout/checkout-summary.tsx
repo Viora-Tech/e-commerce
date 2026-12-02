@@ -53,6 +53,8 @@ type CheckoutSummaryProps = {
   priceChangedNote?: string | undefined
   /** Shipping abroad: no PIN code to ask for, and no Indian "inclusive of taxes" line (#64, #210). */
   abroad?: boolean
+  /** Markets: the way to pay picked charges the market's currency, so no "charged in rupees" note. */
+  chargedInMarket?: boolean
 }
 
 function shippingValue(
@@ -93,6 +95,7 @@ export default function CheckoutSummary({
   updating,
   words = content,
   abroad = false,
+  chargedInMarket = false,
   priceChangedNote = cartContent.priceChanged,
 }: CheckoutSummaryProps) {
   // Hooks
@@ -250,7 +253,7 @@ export default function CheckoutSummary({
           ) : null}
         </dl>
 
-        {pricing ? (
+        {pricing && !chargedInMarket ? (
           <p className="rounded-ck bg-ck-summary-line p-3 text-[0.8125rem] text-ck-summary-muted">
             {content.chargedInRupees(formatPaise(payNowPaise), money(payNowPaise))}
           </p>

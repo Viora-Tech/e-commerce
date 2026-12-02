@@ -63,6 +63,8 @@ export class RazorpayUpiQrProvider extends RazorpayProvider {
   override readonly id = RAZORPAY_UPI_ID
   override readonly label = 'UPI — confirmed automatically'
   readonly webhookId = 'razorpay'
+  /** A UPI QR takes rupees only. */
+  override readonly chargesPresentment = false
 
   constructor(
     config: RazorpayConfig,

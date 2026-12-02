@@ -118,6 +118,7 @@ import inboxHome from './inbox-home'
 import inboxKnowledge from './inbox-knowledge'
 import indiaPost from './india-post'
 import installedApps from './installed-apps'
+import intlBank from './intl-bank'
 import inventory from './inventory'
 import labelSheet from './label-sheet'
 import layout from './layout'
@@ -387,6 +388,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...payments,
   ...paymentModes,
   ...paymentProviders,
+  ...intlBank,
   ...paymentRouting,
   ...paymentRules,
   ...paymentsSetup,

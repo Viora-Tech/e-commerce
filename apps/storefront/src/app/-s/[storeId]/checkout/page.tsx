@@ -28,6 +28,7 @@ import { requestConsent } from '@/lib/consent-cookie'
 import { currentCustomer } from '@/lib/customer-session'
 import { cartDiscountView } from '@/lib/discount-view'
 import { storeEmiOffers } from '@/lib/emi-offers'
+import { requestChargeCurrency } from '@/lib/market-pricing'
 import { MARKET_HEADERS } from '@/lib/markets'
 import { storeCheckoutMethods, storeOffersEmi, storePaymentMethodRules } from '@/lib/payments'
 import { cartDepositTerms } from '@/lib/preorder'
@@ -63,6 +64,8 @@ export default async function CheckoutPage({ params }: Params) {
     cart?.status === 'converted' &&
     (await inStore(storeId, (tx) => cartAwaitsAnotherMethod({ storeId, tx }, cart.id)))
   if (!cart || (cart.status !== 'open' && !reopened) || cart.lines.length === 0) redirect('/cart')
+  // Markets: a market in another currency (/us) is charged in it, by the ways to pay that can.
+  const chargeCurrency = await requestChargeCurrency(storeId)
   // Settings → Customer accounts can require an account: the contact step then signs the
   // shopper in with the store's own codes and providers before anything else (`checkoutAction`
   // refuses an order without one regardless).
@@ -80,7 +83,7 @@ export default async function CheckoutPage({ params }: Params) {
     countries,
   ] = await Promise.all([
     storeSignIn(storeId),
-    inStore(storeId, (tx) => storeCheckoutMethods(tx, storeId)),
+    inStore(storeId, (tx) => storeCheckoutMethods(tx, storeId, { currency: chargeCurrency })),
     cartDiscountView(cart.id, cart.discountCode),
     currentCustomer(storeId),
     inStore(storeId, (tx) => cartDepositTerms(tx, storeId, cart.id)),

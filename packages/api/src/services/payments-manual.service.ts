@@ -1,6 +1,7 @@
 /** Settings → Payments: saving a manual way to pay (UPI ID or bank transfer row). Split out of payments-setup.service.ts. */
 import {
   anyManualRowLive,
+  type IntlBank,
   type ManualRow,
   type ManualRowId,
   type ManualRows,
@@ -62,7 +63,7 @@ export function saveManualPaymentMethod(
     const note = input.note.trim()
     rows[input.kind] = note ? { on: input.on, note } : { on: input.on }
     const manualRows: ManualRows = { upi: rows.upi, bank: rows.bank }
-    const live = anyManualRowLive(manual, manualRows)
+    const live = anyManualRowLive(manual, manualRows, s.intlBank)
     const enabled = live
       ? wasOn
         ? s.enabled
@@ -78,5 +79,38 @@ export function saveManualPaymentMethod(
       enabled,
       adjustments,
     }
+  })
+}
+
+/**
+ * "Bank transfer abroad" (Markets): the store's own accounts in other currencies, typed by the
+ * merchant, and whether shoppers on a market in one of those currencies are offered it. It rides
+ * on the `manual` provider, which stays at checkout while this or a UPI ID / bank row is live.
+ */
+export function saveIntlBank(
+  tx: StoreTx,
+  storeId: string,
+  registry: PaymentRegistry,
+  env: Pick<PaymentsEnv, 'secret' | 'previousSecrets'>,
+  intlBank: IntlBank,
+) {
+  if (intlBank.on && intlBank.accounts.length === 0) {
+    throw new ORPCError('BAD_REQUEST', { message: 'Add an account first.' })
+  }
+  return writeSettings(tx, storeId, registry, env, (s) => {
+    const manual = s.providers.manual ?? {}
+    // The UPI ID and bank rows as they stand (a row never saved counts as on, as at checkout).
+    const wasOn = s.enabled.includes('manual')
+    const rows: ManualRows = s.manualRows ?? {
+      upi: { on: wasOn && manualRowOn(s.manualRows, 'upi') },
+      bank: { on: wasOn && manualRowOn(s.manualRows, 'bank') },
+    }
+    const live = anyManualRowLive(manual, rows, intlBank)
+    const enabled = live
+      ? wasOn
+        ? s.enabled
+        : [...s.enabled, 'manual']
+      : s.enabled.filter((x) => x !== 'manual')
+    return { ...s, intlBank, manualRows: rows, enabled }
   })
 }

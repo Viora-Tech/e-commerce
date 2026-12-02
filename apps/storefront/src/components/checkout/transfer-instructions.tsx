@@ -1,4 +1,5 @@
-import type { ManualInstructions } from '@commerce/payments'
+import { formatCurrencyMinor } from '@commerce/money'
+import type { IntlBankDetails, ManualInstructions } from '@commerce/payments'
 import { toDataURL } from 'qrcode'
 import CopyButton from '@/components/checkout/copy-button'
 import PaymentMark from '@/components/checkout/payment-mark'
@@ -12,6 +13,21 @@ type TransferInstructionsProps = {
 
 const HEADING = `${CK_HEADING} text-[1.0625rem]! leading-[1.5625rem]!`
 
+/** A transfer abroad's rows: label, value, whether it gets Copy. Blank optional rows are left out. */
+function intlRows(a: IntlBankDetails, amount: string, reference: string) {
+  const r = content.intlBank.rows
+  const rows: [string, string | undefined, boolean][] = [
+    [r.amount, amount, true],
+    [r.bankName, a.bankName, false],
+    [r.accountHolder, a.accountHolder, true],
+    [r.accountNumber, a.accountNumber, true],
+    [r.routingCode, a.routingCode, true],
+    [r.swift, a.swift, true],
+    [r.reference, reference, true],
+  ]
+  return rows.flatMap(([label, value, copy]) => (value ? [[label, value, copy] as const] : []))
+}
+
 /**
  * "UPI or bank transfer to the shop", in the checkout's look: the shop's UPI QR beside what to
  * pay and where, then its bank details, each with Copy so nothing is retyped. Drawn on the
@@ -21,7 +37,11 @@ export default async function TransferInstructions({
   instructions,
   amountLabel,
 }: TransferInstructionsProps) {
-  const { upi, bank, reference, note } = instructions
+  const { upi, bank, intlBank, reference, note } = instructions
+  // Abroad the amount is the one to send, in the account's currency ($44.55), not rupees.
+  const amount = instructions.amount
+    ? formatCurrencyMinor(instructions.amount.amountMinor, instructions.amount.currency)
+    : amountLabel
   const qr = upi ? await toDataURL(upi.deepLink, { margin: 1, width: UPI_QR_SIZE }) : null
   const payRows: [string, string][] = upi
     ? [
@@ -43,7 +63,7 @@ export default async function TransferInstructions({
   return (
     <>
       <p className="text-[0.875rem] leading-5 text-pretty text-ck-muted">
-        {content.intro(amountLabel, reference)}
+        {content.intro(amount, reference)}
       </p>
       {upi ? (
         <section
@@ -93,6 +113,22 @@ export default async function TransferInstructions({
           <h2 className={HEADING}>{content.bank.heading}</h2>
           <dl className="m-0! divide-y divide-ck-line">
             {bankRows.map(([label, value, copy]) => (
+              <div key={label} className="flex items-center gap-3 py-2.5 sm:gap-6">
+                <dt className="w-28 shrink-0 text-[0.75rem] font-medium text-ck-faint">{label}</dt>
+                <dd className="m-0! min-w-0 flex-1 text-[0.875rem] text-ck-ink [overflow-wrap:anywhere]">
+                  {value}
+                </dd>
+                {copy ? <CopyButton value={value} label={label} /> : null}
+              </div>
+            ))}
+          </dl>
+        </section>
+      ) : null}
+      {intlBank ? (
+        <section className={`${CK_CARD} flex flex-col gap-2.5 p-5`}>
+          <h2 className={HEADING}>{content.intlBank.heading(intlBank.currency)}</h2>
+          <dl className="m-0! divide-y divide-ck-line">
+            {intlRows(intlBank, amount, reference).map(([label, value, copy]) => (
               <div key={label} className="flex items-center gap-3 py-2.5 sm:gap-6">
                 <dt className="w-28 shrink-0 text-[0.75rem] font-medium text-ck-faint">{label}</dt>
                 <dd className="m-0! min-w-0 flex-1 text-[0.875rem] text-ck-ink [overflow-wrap:anywhere]">

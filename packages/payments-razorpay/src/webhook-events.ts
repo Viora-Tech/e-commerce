@@ -18,9 +18,14 @@ export type RzpWebhookBody = {
   event?: string
   payload?: {
     payment?: { entity?: RzpPayment }
-    refund?: { entity?: { id: string; amount: number; payment_id: string } }
+    refund?: { entity?: { id: string; amount: number; payment_id: string; currency?: string } }
     qr_code?: { entity?: RzpQrCode }
   }
+}
+
+/** The event's currency when Razorpay names one (a payment abroad is in its market's currency). */
+function currencyOf(c: string | null | undefined): { currency?: string } {
+  return c ? { currency: c.toUpperCase() } : {}
 }
 
 /** A QR closes as `paid` once its single payment lands; that close is not a failure. */
@@ -62,6 +67,7 @@ export function normaliseRazorpayWebhook(body: RzpWebhookBody): WebhookEvent {
         providerPaymentId: pay.id,
         idempotencyKey,
         amountPaise: Number(pay.amount),
+        ...currencyOf(pay.currency),
         orderId,
         charges: chargesOf(pay),
         raw: body,
@@ -86,6 +92,7 @@ export function normaliseRazorpayWebhook(body: RzpWebhookBody): WebhookEvent {
         providerPaymentId: pay.id,
         idempotencyKey,
         amountPaise: Number(pay.amount),
+        ...currencyOf(pay.currency),
         orderId,
         charges: chargesOf(pay),
         raw: body,
@@ -98,6 +105,7 @@ export function normaliseRazorpayWebhook(body: RzpWebhookBody): WebhookEvent {
         providerPaymentId: pay.id,
         idempotencyKey,
         amountPaise: Number(pay.amount),
+        ...currencyOf(pay.currency),
         orderId,
         raw: body,
       }
@@ -120,6 +128,7 @@ export function normaliseRazorpayWebhook(body: RzpWebhookBody): WebhookEvent {
         providerRef: pay?.order_id ?? '',
         providerRefundId: r.id,
         amountPaise: Number(r.amount),
+        ...currencyOf(r.currency ?? pay?.currency),
         orderId,
         raw: body,
       }

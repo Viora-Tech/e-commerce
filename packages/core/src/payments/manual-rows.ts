@@ -28,6 +28,63 @@ export const ManualRowsSchema = z.object({
 })
 export type ManualRows = z.infer<typeof ManualRowsSchema>
 
+/*
+ * Bank transfer abroad (Markets): the store's own accounts in other currencies (a bank abroad, or
+ * Razorpay's global accounts in USD, GBP, EUR…), one per currency, typed by the merchant. A
+ * shopper on a market in that currency is offered "Bank transfer" with that account; the order
+ * waits as pending payment like the UPI ID and bank rows, on the same `manual` provider.
+ */
+
+const text = (max: number) => z.string().trim().max(max)
+
+export const IntlBankAccountSchema = z.object({
+  /** ISO 4217, upper case: the market currency this account takes. */
+  currency: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z]{3}$/),
+  bankName: text(120).min(1),
+  accountHolder: text(120).min(1),
+  /** Account number or IBAN. */
+  accountNumber: text(64).min(1),
+  /** ABA routing number, sort code, BSB, transit number: whatever the account's country uses. */
+  routingCode: text(64).optional(),
+  swift: text(16).optional(),
+  /** What the shopper reads with the details: the reference to quote, fees, how long it takes. */
+  instructions: text(500).optional(),
+})
+export type IntlBankAccount = z.infer<typeof IntlBankAccountSchema>
+
+export const IntlBankSchema = z.object({
+  on: z.boolean(),
+  accounts: z
+    .array(IntlBankAccountSchema)
+    .max(12)
+    .refine((a) => new Set(a.map((x) => x.currency)).size === a.length, {
+      message: 'one account per currency',
+    }),
+})
+export type IntlBank = z.infer<typeof IntlBankSchema>
+
+/** The account a shopper paying in `currency` is shown; null when the method is off or has none. */
+export function intlBankAccountFor(
+  intl: IntlBank | undefined,
+  currency: string | null | undefined,
+): IntlBankAccount | null {
+  if (!intl?.on || !currency) return null
+  const c = currency.toUpperCase()
+  if (c === 'INR') return null
+  return intl.accounts.find((a) => a.currency === c) ?? null
+}
+
+/** True when bank transfer abroad is on with at least one account. */
+export const intlBankLive = (intl: IntlBank | undefined): boolean =>
+  Boolean(intl?.on && intl.accounts.length > 0)
+
+/** The `manual` provider config key that carries the accounts abroad to checkout (JSON). */
+export const INTL_ACCOUNTS_KEY = 'intlAccounts'
+
 type ManualConfig = Record<string, string | undefined>
 
 /** The details a row needs before it can be switched on. */
@@ -53,8 +110,11 @@ const BANK_KEYS = ['bankName', 'accountName', 'accountNumber', 'ifsc'] as const
 export function manualConfigForCheckout(
   cfg: Record<string, string>,
   rows: ManualRows | undefined,
+  intl?: IntlBank | undefined,
 ): Record<string, string> {
   const out = { ...cfg }
+  delete out[INTL_ACCOUNTS_KEY]
+  if (intlBankLive(intl)) out[INTL_ACCOUNTS_KEY] = JSON.stringify(intl?.accounts)
   const notes: string[] = []
   if (cfg.note?.trim()) notes.push(cfg.note.trim())
   for (const id of MANUAL_ROW_IDS) {
@@ -71,6 +131,14 @@ export function manualConfigForCheckout(
 }
 
 /** True when at least one row is on and has its details: the `manual` provider belongs at checkout. */
-export function anyManualRowLive(cfg: ManualConfig | undefined, rows: ManualRows | undefined) {
-  return MANUAL_ROW_IDS.some((id) => manualRowOn(rows, id) && manualRowReady(id, cfg))
+export function anyManualRowLive(
+  cfg: ManualConfig | undefined,
+  rows: ManualRows | undefined,
+  /** Bank transfer abroad keeps the `manual` provider at checkout too. */
+  intl?: IntlBank | undefined,
+) {
+  return (
+    intlBankLive(intl) ||
+    MANUAL_ROW_IDS.some((id) => manualRowOn(rows, id) && manualRowReady(id, cfg))
+  )
 }

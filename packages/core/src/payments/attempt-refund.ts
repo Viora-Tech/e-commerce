@@ -1,5 +1,5 @@
 /** SOURCE OF TRUTH: compensating refund — WHAT: refunds money a capture-at-creation gateway took for an attempt whose answer could not be recorded, with a stable key, never throwing / WHY: a throwing refund skipped markFailed and left the attempt unclaimable (#1791) */
-import { type PaymentProvider, readableError } from '@commerce/payments'
+import { type PaymentProvider, type PresentmentCharge, readableError } from '@commerce/payments'
 
 /**
  * Give back money a capture-at-creation gateway took for an attempt we could not record. The
@@ -11,13 +11,15 @@ export async function refundTaken(
   provider: PaymentProvider,
   attemptId: string,
   providerRef: string,
-  attempt: { amountPaise: number },
+  /** `presentment`: the attempt was charged in a market's currency; refunded in it. */
+  attempt: { amountPaise: number; presentment?: PresentmentCharge | undefined },
   log: Pick<Console, 'error'>,
 ): Promise<string | null> {
   try {
     await provider.refund(providerRef, attempt.amountPaise, undefined, {
       providerRef,
       refundKey: `rfc_${attemptId.replace(/-/g, '').slice(0, 20)}`,
+      ...(attempt.presentment ? { presentment: attempt.presentment } : {}),
     })
     return null
   } catch (refundErr) {

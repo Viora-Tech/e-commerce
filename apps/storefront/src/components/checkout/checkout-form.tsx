@@ -1,6 +1,6 @@
 'use client'
 
-import { formatPaise } from '@commerce/blocks'
+import { useFormatPaise } from '@commerce/blocks'
 import CheckoutAddressBook from '@/components/checkout/checkout-address-book'
 import CheckoutAgreement from '@/components/checkout/checkout-agreement'
 import CheckoutCard from '@/components/checkout/checkout-card'
@@ -56,6 +56,8 @@ const FORM_ID = 'checkout-form'
 export default function CheckoutForm(props: CheckoutFormProps) {
   // Hooks
   const ck = useCheckoutForm(props)
+  // In a market's currency on /us ($12.30), as the order summary shows it; rupees in India.
+  const money = useFormatPaise()
   useCheckoutMatch(ck.form, props.customer?.id)
   const gstPaise = useCheckoutGst({
     totalPaise: ck.totals.totalPaise,
@@ -87,7 +89,7 @@ export default function CheckoutForm(props: CheckoutFormProps) {
       : null
   const shortfall =
     ck.shortfall > 0
-      ? content.minimumOrder(formatPaise(ck.settings.minimumOrderPaise), formatPaise(ck.shortfall))
+      ? content.minimumOrder(money(ck.settings.minimumOrderPaise), money(ck.shortfall))
       : null
   const error =
     problemText(ck.error) ??
@@ -109,7 +111,7 @@ export default function CheckoutForm(props: CheckoutFormProps) {
             ck.payNow,
             express.shippingLine(
               rate.name || content.delivery.standard,
-              rate.pricePaise === 0 ? content.shippingFree : formatPaise(rate.pricePaise),
+              rate.pricePaise === 0 ? content.shippingFree : money(rate.pricePaise),
             ),
           )
         : express.noShippingYet
@@ -150,7 +152,7 @@ export default function CheckoutForm(props: CheckoutFormProps) {
     ck.deliveryApp.insurance?.on === true,
   )
   const shippingLine = rate
-    ? `${rate.name || content.delivery.standard} · ${rate.pricePaise === 0 ? content.shippingFree : formatPaise(rate.pricePaise)}`
+    ? `${rate.name || content.delivery.standard} · ${rate.pricePaise === 0 ? content.shippingFree : money(rate.pricePaise)}`
     : shippingValue?.kind === 'pending'
       ? null
       : content.shippingFree
@@ -227,6 +229,7 @@ export default function CheckoutForm(props: CheckoutFormProps) {
             }
             updating={ck.updating}
             abroad={ck.abroad}
+            chargedInMarket={totals.offered.some((m) => m.id === totals.payment && m.abroad)}
           />
         </SummaryDisclosure>
       }

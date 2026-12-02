@@ -48,10 +48,16 @@ import { cleanParcelKeys, deliveryForOrder, type ParcelKeysForm } from './delive
 import { discoveryVisitor, recordDiscoveryCartAdd } from './discovery-events'
 import { hasChatCookie, postChatCartLine } from './inbox'
 import { requestMarketId } from './market-catalog'
+import { requestChargeCurrency } from './market-pricing'
 import { MARKET_HEADERS } from './markets'
 import { afterOrderPlaced } from './order-placed-extras'
 import { nudgeOutbox } from './outbox'
-import { storePaymentFallbacks, storePaymentProviders, storeUnavailableMethods } from './payments'
+import {
+  storeCheckoutMethods,
+  storePaymentFallbacks,
+  storePaymentProviders,
+  storeUnavailableMethods,
+} from './payments'
 import { clientIp, rateLimited } from './rate-limit'
 import { requestStoreId } from './request-store'
 import { noteAbAddToCart } from './rollout-ab'
@@ -391,15 +397,27 @@ export async function checkoutAction(submitted: CheckoutForm): Promise<CheckoutR
   /* The order and its stock are committed first; the gateway is asked after
      that, so a slow gateway never holds stock locks. A gateway failure leaves
      the order placed and the shopper retries from the thank-you page. */
+  // Markets: the page's market prices the order; in another currency only what can charge it.
+  const marketId = await requestMarketId()
+  const chargeCurrency = await requestChargeCurrency(storeId)
   const placed = await inStore(storeId, async (tx) => {
     const providers = await storePaymentProviders(tx, storeId)
     const provider = providers.find((p) => p.id === form.payment)
     if (!provider) throw new Error(`payment method ${form.payment} is not enabled`)
+    if (chargeCurrency && chargeCurrency !== 'INR') {
+      const offered = await storeCheckoutMethods(tx, storeId, { currency: chargeCurrency })
+      if (!offered.some((m) => m.id === provider.id)) return { notAbroad: true as const }
+    }
     // A gateway that refused the store's keys is off checkout: no order, pay another way.
     const unavailable = await storeUnavailableMethods(tx, storeId, providers)
     if (unavailable.includes(provider.id)) return { unavailable }
     // Several gateways on: who to try next if this one cannot open the payment.
-    const fallbacks = await storePaymentFallbacks(tx, storeId, providers, provider.id)
+    const chain = await storePaymentFallbacks(tx, storeId, providers, provider.id)
+    // Abroad, a fallback must charge the market's currency too (never rupees on /us).
+    const fallbacks =
+      chargeCurrency && chargeCurrency !== 'INR'
+        ? chain.filter((f) => f.provider.chargesPresentment === true)
+        : chain
     const giftCardIds: string[] = []
     const codes = Array.isArray(form.giftCards) ? form.giftCards.slice(0, MAX_GIFT_CARDS) : []
     for (const code of codes) {
@@ -408,6 +426,12 @@ export async function checkoutAction(submitted: CheckoutForm): Promise<CheckoutR
     return { provider, fallbacks, giftCardIds }
   })
     .then(async (ready): Promise<PlacedAndPaid | NonNullable<CheckoutResult>> => {
+      if ('notAbroad' in ready) {
+        const refused: NonNullable<CheckoutResult> = {
+          error: checkoutContent.errors.methodNotAbroad,
+        }
+        return refused
+      }
       if ('unavailable' in ready) {
         const refused: NonNullable<CheckoutResult> = {
           error: checkoutContent.errors.gatewayUnavailable,
@@ -418,6 +442,7 @@ export async function checkoutAction(submitted: CheckoutForm): Promise<CheckoutR
       const { provider, fallbacks, giftCardIds } = ready
       return placeOrderAndPay(db(), storeId, {
         cartId,
+        marketId,
         paymentProvider: provider,
         paymentFallbacks: fallbacks,
         shopperIp: ip,

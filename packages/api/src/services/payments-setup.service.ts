@@ -297,6 +297,8 @@ export async function paymentsSetup(
       adjustment: settings.adjustments.manual ?? null,
       cod: settings.enabled.includes('cod'),
     },
+    /** "Bank transfer abroad" (Markets): the store's accounts in other currencies. */
+    intlBank: settings.intlBank ?? { on: false, accounts: [] },
     /**
      * Several gateways at once (audit #148/#150): the connected ones in fallback order with
      * their on/off, and which one takes each online method now.

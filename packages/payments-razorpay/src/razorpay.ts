@@ -8,6 +8,7 @@ import type {
   PaymentProvider,
   PaymentProviderFactory,
   PaymentStatus,
+  PresentmentCharge,
   RefundContext,
   WebhookVerification,
 } from '@commerce/payments'
@@ -30,6 +31,11 @@ export type RazorpayConfig = {
   displayName?: string | undefined
   /** Surface EMI (Snapmint cardless EMI first) as its own block at the top of Checkout. */
   enableEmi?: boolean | undefined
+  /**
+   * PayPal is on in the Razorpay dashboard: shoppers on a market abroad are told they can pay
+   * with it (Razorpay shows PayPal only when the order is not in rupees).
+   */
+  enablePaypal?: boolean | undefined
 }
 
 /** True for a "Connect Razorpay" (OAuth) connection rather than pasted API keys. */
@@ -178,6 +184,28 @@ export function buildDisplayConfig(enableEmi: boolean | undefined): Record<strin
 }
 
 /**
+ * Checkout `config.display` for an order charged in a market's currency (USD, GBP…): Razorpay's
+ * own window, minus the Indian methods that cannot take that currency anyway (UPI, netbanking,
+ * EMI). Cards and PayPal stay: Razorpay shows PayPal only on a non-rupee order, once it is on in
+ * the Razorpay dashboard, and lists it among wallets, so wallets are not hidden. `hide` and the
+ * method codes are Razorpay's documented Checkout options
+ * (https://razorpay.com/docs/payments/payment-gateway/web-integration/standard/configure-payment-methods/understand-configuration/).
+ */
+export function buildAbroadDisplayConfig(): Record<string, unknown> {
+  return {
+    display: {
+      hide: [
+        { method: 'upi' },
+        { method: 'netbanking' },
+        { method: 'emi' },
+        { method: 'cardless_emi' },
+      ],
+      preferences: { show_default_blocks: true },
+    },
+  }
+}
+
+/**
  * Every method on leaves Razorpay's own window alone, with its logos, offers, live UPI QR and EMI
  * in Razorpay's position. Custom blocks render as plain rows, so they are only for hiding methods.
  */
@@ -188,6 +216,13 @@ function checkoutConfig(
   if (!methods?.length) return buildDisplayConfig(enableEmi)
   const all = (Object.keys(METHOD_BLOCKS) as PaymentMethodKind[]).every((m) => methods.includes(m))
   return all ? buildDisplayConfig(false) : buildMethodDisplayConfig(methods)
+}
+
+/** What Razorpay's order is for: the market's currency and minor units, or the rupee amount. */
+export function chargeOf(input: CreatePaymentInput): { amount: number; currency: string } {
+  return input.presentment
+    ? { amount: input.presentment.amountMinor, currency: input.presentment.currency }
+    : { amount: input.amountPaise, currency: input.currency }
 }
 
 const RAZORPAY_STATUS: Record<string, PaymentStatus> = {
@@ -211,11 +246,15 @@ function hmacHex(secret: string, body: string): string {
 export class RazorpayProvider implements PaymentProvider {
   readonly id: string = 'razorpay'
   readonly label: string = 'UPI, cards, netbanking (Razorpay)'
+  /** Markets: an order on /us is charged in dollars (Razorpay international payments). */
+  readonly chargesPresentment: boolean = true
+  readonly offersPaypal: boolean
   readonly mode: 'test' | 'live' | undefined
   protected readonly client: Razorpay
 
   constructor(protected readonly config: RazorpayConfig) {
     this.mode = razorpayMode(config.keyId) ?? undefined
+    this.offersPaypal = config.enablePaypal === true
     // An OAuth connection calls the API as the merchant with a Bearer token;
     // pasted keys use basic auth. The SDK supports both (`oauthToken`).
     this.client = isOAuthConfig(config)
@@ -224,9 +263,11 @@ export class RazorpayProvider implements PaymentProvider {
   }
 
   async createPayment(input: CreatePaymentInput): Promise<CreatePaymentResult> {
+    // Markets: the market's currency and amount in its smallest unit (cents), else rupees.
+    const charge = chargeOf(input)
     const order = await this.client.orders.create({
-      amount: input.amountPaise,
-      currency: input.currency,
+      amount: charge.amount,
+      currency: charge.currency,
       receipt: buildReceipt(input),
       // Manual capture (#150): Razorpay only authorises; `capture` takes the money later.
       payment_capture: input.capture !== 'manual',
@@ -243,8 +284,8 @@ export class RazorpayProvider implements PaymentProvider {
         options: {
           key: this.config.keyId,
           order_id: order.id,
-          amount: input.amountPaise,
-          currency: input.currency,
+          amount: charge.amount,
+          currency: charge.currency,
           name: this.config.displayName ?? input.merchantName ?? 'Checkout',
           prefill: {
             email: input.customer.email,
@@ -252,7 +293,10 @@ export class RazorpayProvider implements PaymentProvider {
             name: input.customer.name,
           },
           // UPI intent on mobile, dynamic QR on desktop; Checkout decides by device.
-          config: checkoutConfig(input.methods, this.config.enableEmi),
+          // Abroad: cards and PayPal only, whatever the store's Indian method row says.
+          config: input.presentment
+            ? buildAbroadDisplayConfig()
+            : checkoutConfig(input.methods, this.config.enableEmi),
         },
       },
     }
@@ -281,11 +325,12 @@ export class RazorpayProvider implements PaymentProvider {
   }
 
   /** Captures an authorised payment (`POST /payments/:id/capture`) for the amount given. */
-  async capture(providerPaymentId: string, amountPaise: number) {
+  async capture(providerPaymentId: string, amountPaise: number, presentment?: PresentmentCharge) {
+    // Razorpay captures in the payment's own currency only.
     const p = (await this.client.payments.capture(
       providerPaymentId,
-      amountPaise,
-      'INR',
+      presentment?.amountMinor ?? amountPaise,
+      presentment?.currency ?? 'INR',
     )) as unknown as RzpPayment
     const status: PaymentStatus = RAZORPAY_STATUS[p.status] ?? 'pending'
     return { status, providerPaymentId: p.id }
@@ -333,7 +378,9 @@ export class RazorpayProvider implements PaymentProvider {
 
   /** Idempotent on `context.refundKey`: a retry returns the refund already made (refunds.ts). */
   refund(providerPaymentId: string, amountPaise: number, note?: string, context?: RefundContext) {
-    return refundOnce(this.client, providerPaymentId, amountPaise, note, context?.refundKey)
+    // A payment in dollars is refunded in cents: Razorpay takes the payment's own currency.
+    const amount = context?.presentment?.amountMinor ?? amountPaise
+    return refundOnce(this.client, providerPaymentId, amount, note, context?.refundKey)
   }
 
   parseWebhook(input: {
@@ -387,6 +434,12 @@ export const razorpayFactory: PaymentProviderFactory<RazorpayConfig> = {
       type: 'boolean',
       help: 'Turn Snapmint on under Razorpay Dashboard > Payment Methods first; this only moves EMI to the top of Checkout.',
     },
+    {
+      key: 'enablePaypal',
+      label: 'Offer PayPal to shoppers abroad',
+      type: 'boolean',
+      help: 'Turn PayPal on in your Razorpay dashboard first. Razorpay shows it only on orders in another currency than rupees.',
+    },
     // Written by "Connect Razorpay" (OAuth), never typed in; hidden from forms.
     { key: 'accessToken', label: 'Access token', secret: true, hidden: true },
     { key: 'refreshToken', label: 'Refresh token', secret: true, hidden: true },
@@ -396,8 +449,9 @@ export const razorpayFactory: PaymentProviderFactory<RazorpayConfig> = {
     { key: 'webhookId', label: 'Webhook id', hidden: true },
   ],
   validateConfig(raw) {
-    const r = (raw ?? {}) as Partial<Omit<RazorpayConfig, 'enableEmi'>> & {
+    const r = (raw ?? {}) as Partial<Omit<RazorpayConfig, 'enableEmi' | 'enablePaypal'>> & {
       enableEmi?: boolean | string | undefined
+      enablePaypal?: boolean | string | undefined
     }
     const errors: string[] = []
     const oauth = Boolean(r.accessToken)
@@ -414,6 +468,7 @@ export const razorpayFactory: PaymentProviderFactory<RazorpayConfig> = {
         accessToken: oauth ? r.accessToken : undefined,
         displayName: r.displayName,
         enableEmi: r.enableEmi === true || r.enableEmi === 'true',
+        enablePaypal: r.enablePaypal === true || r.enablePaypal === 'true',
       },
     }
   },

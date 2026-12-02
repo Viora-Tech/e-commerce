@@ -26,6 +26,19 @@ export const manualPaymentContent = {
       reference: 'Reference',
     },
   },
+  /** Markets: a transfer to the shop's account in the shopper's currency (USD, GBP…). */
+  intlBank: {
+    heading: (currency: string) => `Bank transfer in ${currency}`,
+    rows: {
+      amount: 'Amount',
+      bankName: 'Bank',
+      accountHolder: 'Account holder',
+      accountNumber: 'Account number or IBAN',
+      routingCode: 'Routing code',
+      swift: 'SWIFT / BIC',
+      reference: 'Reference',
+    },
+  },
 } as const
 
 /** "UPI — confirmed automatically": the Razorpay UPI QR on the thank-you page. */

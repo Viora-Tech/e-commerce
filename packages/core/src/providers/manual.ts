@@ -1,6 +1,7 @@
 import type {
   CreatePaymentInput,
   CreatePaymentResult,
+  IntlBankDetails,
   ManualInstructions,
   PaymentProvider,
   PaymentProviderFactory,
@@ -15,6 +16,38 @@ type ManualConfig = {
   accountNumber?: string | undefined
   ifsc?: string | undefined
   note?: string | undefined
+  /** Bank transfer abroad: the accounts per currency, as JSON (`manualConfigForCheckout`). */
+  intlAccounts?: string | undefined
+}
+
+/** The accounts abroad carried in the config; bad JSON or bad rows are left out. */
+export function parseIntlAccounts(raw: string | undefined): IntlBankDetails[] {
+  if (!raw) return []
+  try {
+    const list: unknown = JSON.parse(raw)
+    if (!Array.isArray(list)) return []
+    return list.flatMap((a: Partial<IntlBankDetails>) =>
+      a &&
+      typeof a.currency === 'string' &&
+      typeof a.bankName === 'string' &&
+      typeof a.accountHolder === 'string' &&
+      typeof a.accountNumber === 'string'
+        ? [
+            {
+              currency: a.currency.toUpperCase(),
+              bankName: a.bankName,
+              accountHolder: a.accountHolder,
+              accountNumber: a.accountNumber,
+              routingCode: typeof a.routingCode === 'string' ? a.routingCode : undefined,
+              swift: typeof a.swift === 'string' ? a.swift : undefined,
+              instructions: typeof a.instructions === 'string' ? a.instructions : undefined,
+            },
+          ]
+        : [],
+    )
+  } catch {
+    return []
+  }
 }
 
 /** UPI deep link per NPCI's linking spec: amount fixed, order number as the note. */
@@ -44,6 +77,8 @@ export class ManualPaymentProvider implements PaymentProvider {
   readonly id = 'manual'
   /** What shoppers see at checkout; the admin calls it "UPI to your own ID — you confirm it". */
   readonly label = 'UPI or bank transfer to the shop'
+  /** Markets: an order abroad is paid by transfer to the store's account in its currency. */
+  readonly chargesPresentment = true
 
   constructor(private readonly config: ManualConfig) {}
 
@@ -57,6 +92,24 @@ export class ManualPaymentProvider implements PaymentProvider {
           ? `Order D${input.draftNumber}`
           : input.orderId
     const c = this.config
+    // An order in a market's currency: only the store's account in that currency, never the
+    // Indian UPI ID or bank account (they cannot take dollars).
+    if (input.presentment) {
+      const currency = input.presentment.currency
+      const account = parseIntlAccounts(c.intlAccounts).find((a) => a.currency === currency)
+      if (!account) throw new Error(`No bank account for ${currency} payments is set up`)
+      const instructions: ManualInstructions = {
+        reference,
+        intlBank: account,
+        amount: input.presentment,
+        note: account.instructions,
+      }
+      return {
+        providerRef,
+        status: 'pending',
+        session: { kind: 'manual', provider: this.id, providerRef, instructions },
+      }
+    }
     const instructions: ManualInstructions = {
       reference,
       upi:
@@ -133,7 +186,8 @@ export const manualFactory: PaymentProviderFactory<ManualConfig> = {
     const r = normaliseManualConfig((raw ?? {}) as ManualConfig)
     const hasUpi = Boolean(r.upiId && r.payeeName)
     const hasBank = Boolean(r.bankName && r.accountName && r.accountNumber && r.ifsc)
-    if (!hasUpi && !hasBank) {
+    const hasIntl = parseIntlAccounts(r.intlAccounts).length > 0
+    if (!hasUpi && !hasBank && !hasIntl) {
       return { ok: false, errors: ['enter a UPI ID with payee name, or full bank details'] }
     }
     if (r.upiId && !/^[\w.-]+@[\w.-]+$/.test(r.upiId)) {

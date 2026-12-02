@@ -58,6 +58,11 @@ export type CheckoutDetails = {
 
 export type PlaceOrderInput = {
   cartId: string
+  /**
+   * Markets: the market the checkout page was in (the storefront's /us); undefined uses the
+   * cart's own. Its currency is what the order is shown and, where the gateway can, charged in.
+   */
+  marketId?: string | null | undefined
   paymentProvider: PaymentProvider
   /**
    * Gateways to try, in order, when `paymentProvider` cannot open the payment (an error, or no
@@ -188,6 +193,8 @@ export type State = {
   cartVisitorId: string | null
   /** The cart's pixel tracking (fbp/fbc, IP, UA, consent), copied onto the order for the Pixels app. */
   cartTracking: PixelTracking | null
+  /** The market the cart was filled in (null: the primary market); prices the order abroad. */
+  cartMarketId: string | null
   discount: ResolvedDiscount | null
   /** The rate charged; null when nothing ships or the store has no rates. */
   shipping: ShippingRateOption | null
