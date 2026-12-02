@@ -1,9 +1,12 @@
 /** SOURCE OF TRUTH: courier bill reader tests (pure) — Delhivery wallet export, simple bill sheets, the .xlsx reader, rechargeOf. Rows copied from a real Delhivery wallet export's shape with made-up AWBs and no account names. */
+
+import type { StoreTx } from '@commerce/db'
 import { strToU8, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
+import { parseCsv } from '../../catalog/import-csv'
 import { rechargeOf } from '../recharge'
 import { delhiveryWalletBills } from './delhivery-wallet'
-import { readCourierBill } from './import'
+import { importCourierBill } from './import'
 import { simpleBills } from './simple-bill'
 import { xlsxSheets } from './xlsx'
 
@@ -160,10 +163,13 @@ describe('simple bill sheet', () => {
     expect(g.get('A2')).toMatchObject({ freightPaise: 8000, chargedWeightGrams: 750 })
   })
 
-  it('refuses a file with no AWB or charge column', () => {
-    expect(() =>
-      readCourierBill(new TextEncoder().encode('Name,Phone' + String.fromCharCode(10) + 'A,1')),
-    ).toThrow(/AWB/)
+  it('refuses a file with no AWB or charge column', async () => {
+    await expect(
+      importCourierBill({} as StoreTx, {
+        provider: 'delhivery',
+        bytes: new TextEncoder().encode(`Name,Phone${String.fromCharCode(10)}A,1`),
+      }),
+    ).rejects.toThrow(/AWB/)
   })
 })
 
@@ -224,14 +230,15 @@ describe('xlsx reader', () => {
   })
 
   it('an uploaded wallet .xlsx and the same rows as CSV give the same bills', () => {
-    const fromXlsx = readCourierBill(xlsx({ Deductions: DEDUCTIONS, Refunds: REFUNDS }))
-    expect(fromXlsx.format).toBe('delhivery_wallet')
-    expect(fromXlsx.bills.get('9000000001')?.freightPaise).toBe(76_939)
+    const fromXlsx = delhiveryWalletBills(
+      xlsxSheets(xlsx({ Deductions: DEDUCTIONS, Refunds: REFUNDS })).map((s) => s.rows),
+    )
+    expect(fromXlsx.get('9000000001')?.freightPaise).toBe(76_939)
     const csv = [...DEDUCTIONS, ...REFUNDS.slice(1)]
       .map((r) => r.map((c) => `"${c.replace(/"/g, '""')}"`).join(','))
       .join('\n')
-    const fromCsv = readCourierBill(new TextEncoder().encode(csv))
-    expect(fromCsv.bills.get('9000000001')?.freightPaise).toBe(76_939)
+    const fromCsv = delhiveryWalletBills([parseCsv(csv)])
+    expect(fromCsv.get('9000000001')?.freightPaise).toBe(76_939)
   })
 })
 

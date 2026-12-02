@@ -1,4 +1,4 @@
-/** SOURCE OF TRUTH: importCourierBill, readCourierBill
+/** SOURCE OF TRUTH: importCourierBill
  * WHAT:  the merchant uploads a courier's billing or wallet export (.xlsx or .csv) and Koomerce
  *        records each AWB's bill on its shipment (applyBilledCharges): Delhivery's wallet export
  *        as downloaded, or any courier's bill in simple columns (simple-bill.ts).
@@ -68,7 +68,7 @@ export type CourierBillImportResult = BillApplyResult & {
 }
 
 /** Each AWB's bill in an uploaded file (.xlsx or CSV) and the format it was read as. */
-export function readCourierBill(bytes: Uint8Array) {
+function readCourierBill(bytes: Uint8Array) {
   return courierBills(courierBillTables(bytes))
 }
 
