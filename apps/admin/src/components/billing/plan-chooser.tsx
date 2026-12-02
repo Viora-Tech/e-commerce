@@ -139,7 +139,7 @@ export default function PlanChooser({
                 </h3>
                 <p className="text-caption text-muted-foreground">{copy.plans[p].blurb}</p>
               </div>
-              <p className="flex items-baseline gap-1">
+              <p className="flex items-baseline gap-1 whitespace-nowrap">
                 <span className="text-page-title text-ink-strong tabular-nums">
                   {format.money(foundingPrice ?? plan.pricePaise[interval])}
                 </span>
