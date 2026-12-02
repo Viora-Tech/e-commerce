@@ -4,8 +4,6 @@ import type { PlanId } from '@commerce/core/billing'
 /** Copy for Settings → Plan, Change plan and Move to (Figma 931:9997, 931:10521, 931:11086). */
 export const billingContent = {
   title: 'Plan',
-  subtitle: 'Your plan, what this month used, and the apps you pay for.',
-  viewAllPlans: 'View all plans',
   compareYes: 'Yes',
   compareNo: 'No',
   plans: {
@@ -74,13 +72,17 @@ export const billingContent = {
     gb: (gb: string) => `${gb} GB`,
   },
   banners: {
-    trial: (days: number) =>
-      `Your free trial ends in ${days} ${days === 1 ? 'day' : 'days'}. Pick a plan to keep selling without a break.`,
-    trialOver: 'Your free trial is over. Pick a plan to keep your store running.',
+    /** Shopify-style banners: a bold title, one plain line, then the action under the text. */
+    trialTitle: (days: number) => `Your free trial ends in ${days} ${days === 1 ? 'day' : 'days'}`,
+    trialBody: 'Pick a plan to keep selling without a break.',
+    trialOverTitle: 'Your free trial is over',
+    trialOverBody: 'Pick a plan to keep your store running.',
+    dueTitle: (amount: string) => `${amount} is due for your plan`,
+    dueBody: (date: string) => `Pay by ${date} to keep everything running.`,
     due: (amount: string, date: string) =>
       `${amount} is due for your plan. Pay by ${date} to keep everything running.`,
-    paused:
-      'Your plan is paused because the last bill was not paid. Pay it to switch everything back on.',
+    pausedTitle: 'Your plan is paused',
+    pausedBody: 'The last bill was not paid. Pay it to switch everything back on.',
     choose: 'Pick a plan',
     pay: 'Pay now',
     unpaidFees: (amount: string) =>

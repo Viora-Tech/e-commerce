@@ -16,6 +16,8 @@ import { routes } from '@/lib/routes'
 type CurrentPlanCardProps = {
   view: PlanView
   onKeepPlan: () => void
+  /** Shopify keeps "Change plan" on the plan card; hidden while the trial banner offers it. */
+  showChangePlan?: boolean
 }
 
 const STATUS_TONE = {
@@ -30,7 +32,11 @@ const STATUS_TONE = {
  * Figma 931:9997 plan card: the plan with its status chip, what it includes, the price, this
  * month's usage bars and, when a bigger plan costs less at this pace, the "See Pro" nudge.
  */
-export default function CurrentPlanCard({ view, onKeepPlan }: CurrentPlanCardProps) {
+export default function CurrentPlanCard({
+  view,
+  onKeepPlan,
+  showChangePlan = false,
+}: CurrentPlanCardProps) {
   // Hooks
   const copy = useCopy(billingContent)
   const format = useFormat()
@@ -102,6 +108,17 @@ export default function CurrentPlanCard({ view, onKeepPlan }: CurrentPlanCardPro
             <span className="text-caption text-muted-foreground line-through">
               {copy.founding.was(format.money(listPrice))}
             </span>
+          ) : null}
+          {showChangePlan ? (
+            <Button
+              variant="outline"
+              size="sm"
+              className="mt-2"
+              nativeButton={false}
+              render={<Link href={routes.settings.billingPlans()} />}
+            >
+              {copy.changePlan.action}
+            </Button>
           ) : null}
         </div>
       </div>
