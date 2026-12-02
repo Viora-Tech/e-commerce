@@ -1,4 +1,5 @@
-/** SOURCE OF TRUTH: parcelCost, DELIVERY_ESTIMATE, buildDeliveryRates, estimateDelivery
+/** SOURCE OF TRUTH: parcelCost, DELIVERY_ESTIMATE, buildDeliveryRates, estimateDelivery,
+ *   insuranceBeforeGst
  * WHAT:  What packing and delivery cost one parcel of an order, real when known and a cautious
  *        estimate until then. Pure, no database: safe for client components.
  * WHY:   A fresh order used to show courier ₹0 and no packing at all, so it read better than it
@@ -14,6 +15,9 @@
  *                        destination state (any courier, when none is booked yet and the store
  *                        has none switched on);
  *                     2. else the store's default delivery cost per parcel (₹100 out of the box)
+ *          insurance = what each live consignment's shipping insurance cost at booking
+ *                     (`shipment.insurance_paise`, stored with its 18% GST), before GST like
+ *                     the courier charge; nothing before booking or when not insured
  *          No estimate for a parcel of a cancelled order that was never booked, a parcel that
  *          was cancelled, one with nothing to ship (gift cards) or an order with no address to
  *          ship to. A cancelled consignment keeps its packing; its charge does not count
@@ -63,12 +67,27 @@ export function estimateDelivery(
   return defaultPaise
 }
 
+/** GST on a courier's insurance fee: 18% (as `FEE_GST_BPS` in ./profit). */
+const INSURANCE_GST_BPS = 1_800
+
+/**
+ * A booking's insurance cost before GST. `shipment.insurance_paise` keeps the price the drawer
+ * showed, GST included (Delhivery Protect and route rates add 18%; Shiprocket's figure has it
+ * inside); profit leaves GST out as it does for the courier charge.
+ */
+export function insuranceBeforeGst(paise: number | null | undefined): number {
+  if (paise == null || paise <= 0) return 0
+  return Math.round((paise * 10_000) / (10_000 + INSURANCE_GST_BPS))
+}
+
 /** One consignment of a parcel, as profit reads it. */
 export type ParcelShipment = {
   provider: string
   cancelled: boolean
   courierChargePaise: number | null
   packingCostPaise: number | null
+  /** Its insurance as booked, GST included; 0 or null when not insured or not known. */
+  insurancePaise?: number | null | undefined
 }
 
 /** One parcel's facts (PARCEL_COSTS). */
@@ -107,6 +126,8 @@ export type ParcelCost = {
   courierPaise: number
   /** Some or all of the delivery is an estimate. */
   courierEstimated: boolean
+  /** Shipping insurance paid at booking, before GST (0 when none). */
+  insurancePaise?: number | undefined
 }
 
 /** PARCEL_COSTS for one parcel; null when the parcel costs nothing at all. */
@@ -123,6 +144,7 @@ export function parcelCost(p: ParcelFacts, ctx: ParcelOrderContext): ParcelCost 
   const live = p.shipments.filter((s) => !s.cancelled)
   let courierPaise = 0
   let courierEstimated = false
+  const insurancePaise = live.reduce((sum, s) => sum + insuranceBeforeGst(s.insurancePaise), 0)
   const estimate = (courier: string | null) =>
     estimateDelivery(ctx.rates, courier, ctx.stateCode, ctx.defaultDeliveryPaise)
   if (live.length > 0) {
@@ -139,5 +161,12 @@ export function parcelCost(p: ParcelFacts, ctx: ParcelOrderContext): ParcelCost 
       p.quotePaise != null && p.quotePaise > 0 ? p.quotePaise : estimate(ctx.defaultCourier)
     courierEstimated = true
   }
-  return { packingPaise, packingEstimated, packingMissing, courierPaise, courierEstimated }
+  return {
+    packingPaise,
+    packingEstimated,
+    packingMissing,
+    courierPaise,
+    courierEstimated,
+    insurancePaise,
+  }
 }

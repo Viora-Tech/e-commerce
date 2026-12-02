@@ -15,6 +15,8 @@
  *          − packing   = each parcel's box (order/profit-estimates.ts, PARCEL_COSTS)
  *          − courier   = what the courier charged per live consignment, else a cautious
  *                        estimate per parcel (PARCEL_COSTS)
+ *          − insurance = the shipping insurance each live consignment was booked with,
+ *                        before GST like the courier charge (PARCEL_COSTS)
  *          − fees      = what the gateway kept, per payment (paymentFee):
  *                        1. actual: `payment.fee_paise`, the gateway's own figure;
  *                        2. else the store's rate for how the shopper paid
@@ -259,6 +261,8 @@ export type OrderProfit = {
   goodsPaise: number
   packingPaise: number
   courierPaise: number
+  /** Shipping insurance paid at booking, before GST. */
+  insurancePaise: number
   feesPaise: number
   rtoPaise: number
   profitPaise: number
@@ -320,12 +324,14 @@ export function computeOrderProfit(input: ProfitInput): OrderProfit {
 
   let packingPaise = 0
   let courierPaise = 0
+  let insurancePaise = 0
   let courierEstimated = false
   let packingEstimated = false
   let packingMissing = false
   for (const p of input.parcels) {
     packingPaise += Math.max(0, p.packingPaise)
     courierPaise += Math.max(0, p.courierPaise)
+    insurancePaise += Math.max(0, p.insurancePaise ?? 0)
     courierEstimated ||= p.courierEstimated
     packingEstimated ||= p.packingEstimated
     packingMissing ||= p.packingMissing
@@ -346,12 +352,13 @@ export function computeOrderProfit(input: ProfitInput): OrderProfit {
 
   const rtoPaise = Math.max(0, input.rtoPaise)
   const profitPaise =
-    netSalesPaise - goodsPaise - packingPaise - courierPaise - feesPaise - rtoPaise
+    netSalesPaise - goodsPaise - packingPaise - courierPaise - insurancePaise - feesPaise - rtoPaise
   return {
     netSalesPaise,
     goodsPaise,
     packingPaise,
     courierPaise,
+    insurancePaise,
     feesPaise,
     rtoPaise,
     profitPaise,
@@ -373,12 +380,13 @@ export function computeOrderProfit(input: ProfitInput): OrderProfit {
 
 /**
  * Split an order's profit over its lines (for profit by product): net sales by each line's
- * share of the goods value, its own goods cost, and the order's packing, courier, fees and RTO
+ * share of the goods value, its own goods cost, and the order's packing, courier, insurance, fees and RTO
  * by the same share. Whole paise, largest remainder, so the lines add back to the order exactly.
  */
 export function allocateProfit(
   profit: Pick<OrderProfit, 'netSalesPaise' | 'courierPaise' | 'feesPaise' | 'rtoPaise'> & {
     packingPaise?: number
+    insurancePaise?: number
   },
   lines: readonly { grossPaise: number; goodsPaise: number }[],
 ): { netSalesPaise: number; goodsPaise: number; profitPaise: number }[] {
@@ -386,7 +394,11 @@ export function allocateProfit(
   const share = (amount: number) => largestRemainder(amount, weights)
   const net = share(profit.netSalesPaise)
   const overhead = share(
-    (profit.packingPaise ?? 0) + profit.courierPaise + profit.feesPaise + profit.rtoPaise,
+    (profit.packingPaise ?? 0) +
+      profit.courierPaise +
+      (profit.insurancePaise ?? 0) +
+      profit.feesPaise +
+      profit.rtoPaise,
   )
   return lines.map((l, i) => {
     const netSalesPaise = net[i] ?? 0

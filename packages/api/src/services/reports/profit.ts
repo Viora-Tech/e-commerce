@@ -65,7 +65,8 @@ function moneyColumns(group: Profited[]) {
     netSales,
     costOfGoods: sumOf(group, (p) => p.profit.goodsPaise),
     packingCost: sumOf(group, (p) => p.profit.packingPaise),
-    courierCost: sumOf(group, (p) => p.profit.courierPaise),
+    // Delivery as the order's Profit card adds it up: the courier charge and its insurance.
+    courierCost: sumOf(group, (p) => p.profit.courierPaise + p.profit.insurancePaise),
     gatewayFees: sumOf(group, (p) => p.profit.feesPaise),
     rtoCost: sumOf(group, (p) => p.profit.rtoPaise),
     profit,

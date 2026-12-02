@@ -24,6 +24,7 @@ export const profitCardContent = {
   goods: 'Cost of goods',
   packing: 'Packing',
   courier: 'Delivery',
+  insurance: 'Shipping insurance',
   fees: 'Payment fees',
   rto: 'RTO costs',
   profit: 'Profit',

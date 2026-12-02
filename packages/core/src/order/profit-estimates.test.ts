@@ -4,6 +4,7 @@ import {
   buildDeliveryRates,
   DEFAULT_DELIVERY_PAISE,
   estimateDelivery,
+  insuranceBeforeGst,
   type ParcelFacts,
   type ParcelOrderContext,
   type ParcelShipment,
@@ -66,6 +67,7 @@ describe('parcelCost', () => {
       packingMissing: false,
       courierPaise: 8_500,
       courierEstimated: true,
+      insurancePaise: 0,
     })
   })
 
@@ -101,6 +103,7 @@ describe('parcelCost', () => {
       packingMissing: false,
       courierPaise: 6_500,
       courierEstimated: false,
+      insurancePaise: 0,
     })
   })
 
@@ -137,6 +140,7 @@ describe('parcelCost', () => {
       packingMissing: false,
       courierPaise: 0,
       courierEstimated: false,
+      insurancePaise: 0,
     })
   })
 
@@ -151,5 +155,29 @@ describe('parcelCost', () => {
       ctx(),
     )
     expect(cost).toMatchObject({ packingPaise: 900, courierPaise: 7_000, courierEstimated: false })
+  })
+})
+
+describe('shipping insurance', () => {
+  it('a booking keeps its insurance before the 18% GST stored with it', () => {
+    // #2532: ₹43.93 insurance with GST, as the bulk drawer charged it, is ₹37.23 before GST.
+    expect(insuranceBeforeGst(4_393)).toBe(3_723)
+    expect(insuranceBeforeGst(0)).toBe(0)
+    expect(insuranceBeforeGst(null)).toBe(0)
+    expect(insuranceBeforeGst(undefined)).toBe(0)
+  })
+
+  it('counts each live consignment, not a cancelled one, and nothing before booking', () => {
+    const cost = parcelCost(
+      parcel({
+        shipments: [
+          booked({ cancelled: true, courierChargePaise: 4_437, insurancePaise: 4_393 }),
+          booked({ courierChargePaise: 4_437, insurancePaise: 4_393 }),
+        ],
+      }),
+      ctx(),
+    )
+    expect(cost).toMatchObject({ courierPaise: 4_437, insurancePaise: 3_723 })
+    expect(parcelCost(parcel(), ctx())?.insurancePaise).toBe(0)
   })
 })

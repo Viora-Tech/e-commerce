@@ -218,6 +218,17 @@ describe('computeOrderProfit', () => {
     expect(p.estimated).toBe(true)
   })
 
+  it('shipping insurance paid at booking comes off as its own line', () => {
+    // #2532: Delhivery charged ₹44.37 and the insurance ₹37.23, both before GST.
+    const p = computeOrderProfit(
+      base({ parcels: [parcel({ courierPaise: 4_437, insurancePaise: 3_723 })] }),
+    )
+    expect(p).toMatchObject({ courierPaise: 4_437, insurancePaise: 3_723 })
+    expect(p.profitPaise).toBe(100_000 - 50_000 - 4_437 - 3_723 - 2_785)
+    // A parcel from before insurance was counted reads as none.
+    expect(computeOrderProfit(base()).insurancePaise).toBe(0)
+  })
+
   it('a box with no cost counts nothing and is flagged; real costs are not estimated', () => {
     const p = computeOrderProfit(
       base({ parcels: [parcel({ packingMissing: true, courierPaise: 6_500 })], payments: [] }),
@@ -264,6 +275,7 @@ describe('allocateProfit', () => {
         netSalesPaise: 100_001,
         packingPaise: 800,
         courierPaise: 6_500,
+        insurancePaise: 1_000,
         feesPaise: 2_785,
         rtoPaise: 0,
       },
@@ -274,7 +286,7 @@ describe('allocateProfit', () => {
     )
     expect(shares.reduce((n, s) => n + s.netSalesPaise, 0)).toBe(100_001)
     expect(shares.map((s) => s.netSalesPaise)).toEqual([66_667, 33_334])
-    const overhead = 800 + 6_500 + 2_785
+    const overhead = 800 + 6_500 + 1_000 + 2_785
     expect(shares.reduce((n, s) => n + s.profitPaise, 0)).toBe(100_001 - 50_000 - overhead)
   })
 })
