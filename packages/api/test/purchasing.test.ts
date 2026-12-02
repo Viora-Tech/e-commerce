@@ -129,6 +129,21 @@ describe('purchasing routers', () => {
       { id: shipmentId, purchaseOrderId: poId },
       { context: m.ctx },
     )
+    // The shipment's Browse dialog shows which shipment an open purchase order is already on.
+    const open = await call(
+      appRouter.purchaseOrders.list,
+      { statuses: ['draft', 'ordered', 'partially_received'] },
+      { context: m.ctx },
+    )
+    expect(open.rows).toEqual([
+      expect.objectContaining({
+        id: poId,
+        inboundShipmentId: shipmentId,
+        inboundShipmentReference: 'MSKU1234567',
+        units: 8,
+      }),
+    ])
+    expect(open.rows[0]?.inboundShipmentNumber).toEqual(expect.any(Number))
     // ₹400 freight by weight (1 kg : 3 kg), ₹340 BCD by value, ₹600 IGST recoverable
     await call(
       appRouter.purchaseCharges.add,

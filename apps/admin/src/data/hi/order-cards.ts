@@ -32,6 +32,7 @@ export default [
     goods: 'माल की लागत',
     packing: 'पैकिंग',
     courier: 'डिलीवरी',
+    insurance: 'शिपिंग इंश्योरेंस',
     fees: 'पेमेंट फ़ीस',
     rto: 'RTO खर्च',
     profit: 'मुनाफ़ा',

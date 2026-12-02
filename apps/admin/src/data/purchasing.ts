@@ -283,6 +283,24 @@ export const inboundShipmentFormContent = {
     added: 'Purchase order added. Costs updated.',
     removed: 'Purchase order removed. Costs updated.',
     elsewhere: 'On another shipment',
+    browse: 'Browse',
+    browseTitle: 'Add purchase orders',
+    browseSearch: 'Search by supplier or PO number',
+    browseEmpty: 'No open purchase orders. Draft, ordered and partly received ones show here.',
+    expected: (date: string) => `Expected ${date}`,
+    noExpected: 'No expected date',
+    /** A purchase order already on a shipment: `#IS3` and its reference, if any. */
+    onShipment: (shipment: string) => `On ${shipment}`,
+    onThis: 'On this shipment',
+    shipmentLabel: (n: number, reference: string | null) =>
+      reference ? `#IS${n} (${reference})` : `#IS${n}`,
+    selected: (n: number) => `${n} selected`,
+    cancel: 'Cancel',
+    add: (n: number) => (n > 0 ? `Add ${n}` : 'Add'),
+    addedMany: (n: number) =>
+      n === 1
+        ? 'Purchase order added. Costs updated.'
+        : `${n} purchase orders added. Costs updated.`,
   },
   notes: { heading: 'Notes', placeholder: 'Forwarder, vessel or anything else' },
   saveFirst: 'Save the shipment first, then add its orders and charges.',

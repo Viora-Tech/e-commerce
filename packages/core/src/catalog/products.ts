@@ -20,6 +20,7 @@ import { and, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm'
 import { CommerceError } from '../errors'
 import { adjustStock, setStock } from '../inventory/levels'
 import { setProductMedia } from '../media/service'
+import { fillMissingSaleCost } from '../order/sale-cost-backfill'
 import { onHandleChange } from '../redirects/handle-change'
 import { noteIndexNowRemoved } from '../seo/indexnow-service'
 import { mediaInStore, variantMediaIds, withKnownMedia } from '../store-scope'
@@ -185,6 +186,7 @@ export async function setOptionsAndVariants(
   }
 
   let position = 0
+  const costed: string[] = []
   for (const input of variants) {
     const title = variantTitle(input.optionValues)
     const upd =
@@ -199,6 +201,7 @@ export async function setOptionsAndVariants(
         })
         .where(eq(variant.id, upd.id))
       await link(upd.id, input)
+      if (input.costPaise != null) costed.push(upd.id)
       const current = images.get(upd.id) ?? []
       await writeVariantMedia(tx, storeId, upd.id, nextVariantMedia(input, current), current)
       if (input.onHand !== undefined) {
@@ -222,6 +225,8 @@ export async function setOptionsAndVariants(
       await setOnHand(tx, storeId, id, input.onHand, 'received', undefined, stock.allowNegative)
   }
 
+  // Orders that sold a variant before it had a cost take the one just entered.
+  if (costed.length) await fillMissingSaleCost(tx, storeId, costed)
   if (diff.remove.length)
     await removeVariants(
       tx,

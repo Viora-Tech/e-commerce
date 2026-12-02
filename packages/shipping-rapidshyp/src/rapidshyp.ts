@@ -58,6 +58,11 @@
  *    job's regular poll (packages/core/src/shipping - `listOpenShipments`)
  *    is how this store learns about scans; there is no `parseWebhook` here.
  *  - Wallet balance: no endpoint documented. Left manual, per the PR.
+ *  - `actualCharge` (the billed charge read back after booking, 2 Dec 2026): no API gives it.
+ *    Get Order Info's `shipping_charges` / `cod_charges` are the order's own amounts we sent,
+ *    and GET Shipment Details (`/session/shipment/fetch_shipment_details_with_shipmetId`) is a
+ *    panel-session endpoint (Bearer login token, not the API key) with no freight field either.
+ *    The merchant still types RapidShyp's wallet figure in Profit.
  *  - Update Pickup Location: the docs page for it is a literal "Coming
  *    Soon....." placeholder.
  */

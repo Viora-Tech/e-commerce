@@ -17,6 +17,7 @@ import {
   variant,
 } from '@commerce/db'
 import { and, asc, eq, inArray, ne, or, sql } from 'drizzle-orm'
+import { fillMissingSaleCost } from '../order/sale-cost-backfill'
 import {
   type CostCharge,
   type CostLine,
@@ -169,7 +170,13 @@ export async function loadCosting(
  * the share still on hand counts (see `revaluedCost`). The variant row is locked first so a
  * receipt and a revaluation of the same variant queue.
  */
-async function revalueVariant(tx: StoreTx, variantId: string, deltaPaise: number, units: number) {
+async function revalueVariant(
+  tx: StoreTx,
+  storeId: string,
+  variantId: string,
+  deltaPaise: number,
+  units: number,
+) {
   const [v] = await tx
     .select({ cost: variant.costPaise })
     .from(variant)
@@ -180,6 +187,8 @@ async function revalueVariant(tx: StoreTx, variantId: string, deltaPaise: number
   const next = revaluedCost({ onHand, cost: v.cost, deltaPaise, units })
   if (next.cost !== v.cost) {
     await tx.update(variant).set({ costPaise: next.cost }).where(eq(variant.id, variantId))
+    // A first cost reaches the orders that sold this variant with none (sale-cost-backfill.ts).
+    if (v.cost === null && next.cost !== null) await fillMissingSaleCost(tx, storeId, [variantId])
   }
 }
 
@@ -229,7 +238,7 @@ export async function recost(
     const booked = line.costedUnits * cost.landedUnitPaise
     const delta = booked - line.bookedCostPaise
     if (delta !== 0 && line.costedUnits > 0) {
-      await revalueVariant(tx, line.variantId, delta, line.costedUnits)
+      await revalueVariant(tx, storeId, line.variantId, delta, line.costedUnits)
     }
     if (
       unitCostPaise !== line.unitCostPaise ||

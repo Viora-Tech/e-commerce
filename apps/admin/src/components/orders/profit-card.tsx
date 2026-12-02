@@ -40,7 +40,7 @@ const NOTE_ORDER: NoteKey[] = [
 ]
 
 /**
- * What the order earned after goods, packing, delivery, payment fees and RTO, with why it may be
+ * What the order earned after goods, packing, delivery, shipping insurance, payment fees and RTO, with why it may be
  * off. While packing, delivery or a fee is an estimate the profit is a floor ("at least"). One
  * line (profit · margin · Estimated); the breakdown, notes and the courier charge box open with
  * View more details (Figma "Order page · Right column review", change 2).
@@ -93,6 +93,7 @@ export default function ProfitCard({ orderId, shipment }: ProfitCardProps) {
     [copy.goods, profit.goodsPaise, true, true],
     [copy.packing, profit.packingPaise, true, true],
     [copy.courier, profit.courierPaise, true, true],
+    [copy.insurance, profit.insurancePaise, true, profit.insurancePaise > 0],
     [copy.fees, profit.feesPaise, true, true],
     [copy.rto, profit.rtoPaise, true, profit.rtoPaise > 0],
   ]

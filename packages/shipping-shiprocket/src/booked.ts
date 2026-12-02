@@ -68,3 +68,23 @@ export async function bookedCharge(
   )
   return chargePaise ? { chargePaise } : {}
 }
+
+type ShipmentShowResponse = { data?: { order_id?: number | string | null } | null }
+
+/**
+ * What Shiprocket billed for a booked shipment, read back later (core's courier charge sweep):
+ * `GET /shipments/{shipment_id}` gives its Shiprocket order id (`data.order_id`), then
+ * `GET /orders/show/{order_id}` its charges, read as at booking (`chargeOf`). Null while
+ * Shiprocket has no freight for it. A failed call throws, so the sweep logs it and asks again.
+ */
+export async function actualChargeOf(
+  get: <T>(path: string) => Promise<T>,
+  shipmentId: string | null | undefined,
+): Promise<number | null> {
+  const id = Number(shipmentId)
+  if (!Number.isInteger(id) || id <= 0) return null
+  const shown = await get<ShipmentShowResponse>(`/shipments/${id}`)
+  const orderId = Number(shown?.data?.order_id)
+  if (!Number.isInteger(orderId) || orderId <= 0) return null
+  return chargeOf(await get<OrderShowResponse>(`/orders/show/${orderId}`)) ?? null
+}

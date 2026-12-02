@@ -15,6 +15,7 @@ import {
   variant,
 } from '@commerce/db'
 import { eq } from 'drizzle-orm'
+import { fillMissingSaleCost } from '../order/sale-cost-backfill'
 import { lockCostingGroup, onHandEverywhere, recost } from './costing'
 import { weightedAverageCost } from './landed-cost'
 import { adjustIncoming, adjustStock, InventoryError } from './levels'
@@ -97,6 +98,10 @@ export async function receivePurchaseOrder(
     await adjustIncoming(tx, storeId, line.variantId, po.locationId, -(accepted + rejected))
     if (accepted > 0) {
       cost = await bookCost(tx, line.variantId, accepted, unit)
+      // A first cost reaches the orders that sold this variant with none (sale-cost-backfill.ts).
+      if (cost.before === null && cost.after !== null) {
+        await fillMissingSaleCost(tx, storeId, [line.variantId])
+      }
       await adjustStock(tx, {
         storeId,
         variantId: line.variantId,

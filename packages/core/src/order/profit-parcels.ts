@@ -136,6 +136,7 @@ export async function orderParcelCosts(
       status: shipment.status,
       courierChargePaise: shipment.courierChargePaise,
       packingCostPaise: shipment.packingCostPaise,
+      insurancePaise: shipment.insurancePaise,
       createdAt: shipment.createdAt,
     })
     .from(shipment)
@@ -154,6 +155,7 @@ export async function orderParcelCosts(
     cancelled: c.status === 'cancelled',
     courierChargePaise: c.courierChargePaise,
     packingCostPaise: c.packingCostPaise,
+    insurancePaise: c.insurancePaise,
   })
   const byAge = (a: { createdAt: Date }, b: { createdAt: Date }) =>
     a.createdAt.getTime() - b.createdAt.getTime()

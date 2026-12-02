@@ -21,6 +21,7 @@ import { recomputeCommissionForEdit } from '../src/commission-edit'
 import { applyRefunds, creditOrder } from '../src/commissions'
 import { affiliateCommission, affiliatePayout } from '../src/schema'
 import { type AffiliateSettings, defaultAffiliateSettings } from '../src/settings'
+import { topProducts } from '../src/stats'
 
 const owner = createDb(process.env.DATABASE_URL_OWNER as string)
 const app = createDb(process.env.DATABASE_URL as string)
@@ -234,5 +235,18 @@ describe('recomputeCommissionForEdit', () => {
     const c = await commission(t.commissionId)
     expect(c?.status).toBe('pending')
     expect(c?.commissionPaise).toBe(100_00)
+  })
+})
+
+describe('top products', () => {
+  it('shares a big order’s commission over its lines without overflowing', async () => {
+    // ₹100 commission × a ₹3,540 line (3 × ₹1,180) is 3.5 billion in paise², past a 32-bit
+    // integer: the Affiliates overview failed with "integer out of range" (local test, 2 Dec).
+    const { storeId, lineId } = await credited()
+    await owner.update(orderLine).set({ quantity: 3 }).where(eq(orderLine.id, lineId))
+    const top = await inStore(storeId, (tx) => topProducts(tx, {}))
+    expect(top).toEqual([
+      expect.objectContaining({ title: 'Mat', orders: 1, units: 3, commissionPaise: 100_00 }),
+    ])
   })
 })

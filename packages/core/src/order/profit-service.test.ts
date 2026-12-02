@@ -347,6 +347,26 @@ describe('packing and delivery estimates', () => {
     expect(profit?.flags).toMatchObject({ packingEstimated: false, courierEstimated: false })
   })
 
+  it('the insurance a consignment was booked with comes off, before its GST', async () => {
+    const t = await seed()
+    const placed = await place(t)
+    await owner.insert(shipment).values({
+      storeId: t.storeId,
+      orderId: placed.orderId,
+      provider: 'delhivery',
+      waybill: 'INS1',
+      courierChargePaise: 4_437,
+      insured: true,
+      // Stored as the drawer priced it, 18% GST included.
+      insurancePaise: 4_393,
+    })
+    const profit = await inStore(t, (ctx) => orderProfit(ctx, placed.orderId))
+    expect(profit).toMatchObject({ courierPaise: 4_437, insurancePaise: 3_723 })
+    const plain = await place(t)
+    const without = await inStore(t, (ctx) => orderProfit(ctx, plain.orderId))
+    expect(without?.insurancePaise).toBe(0)
+  })
+
   it('delivery is estimated at the highest real charge to the same state in 60 days', async () => {
     const t = await seed()
     const first = await place(t)

@@ -410,11 +410,13 @@ export default [
       },
     },
     sales: {
-      heading: (days) => `पिछले ${days} दिन की बिक्री`,
-      units: 'बिकी यूनिट',
-      buyers: 'खरीदार',
-      net: 'कुल नेट कमाई',
-      empty: 'इस दौरान अभी कोई बिक्री नहीं। टेस्ट, ड्राफ़्ट और कैंसल ऑर्डर नहीं गिने जाते।',
+      heading: 'बिक्री',
+      summary: (units, _unitCount, buyers, _buyerCount, days) =>
+        `${units} यूनिट · ${buyers} खरीदार · पिछले ${days} दिन`,
+      chart: (days) => `हर दिन की नेट बिक्री, पिछले ${days} दिन`,
+      empty: 'इस प्रोडक्ट की हाल में कोई बिक्री नहीं',
+      emptyNote: 'टेस्ट, ड्राफ़्ट और कैंसल ऑर्डर नहीं गिने जाते।',
+      viewDetails: 'पूरी जानकारी देखें',
       viewOrders: (n) => `${n} ऑर्डर देखें`,
     },
     history: {

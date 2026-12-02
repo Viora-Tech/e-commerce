@@ -1,6 +1,10 @@
 /** SOURCE OF TRUTH: product page "Sales past 90 days" maths (#56): units, buyers, net of discount and refund shares */
 import { describe, expect, it } from 'vitest'
-import { type ProductSaleLine, summariseProductSales } from '../src/services/product-sales'
+import {
+  dailyNetPaise,
+  type ProductSaleLine,
+  summariseProductSales,
+} from '../src/services/product-sales'
 
 const line = (patch: Partial<ProductSaleLine>): ProductSaleLine => ({
   orderId: 'o1',
@@ -60,5 +64,29 @@ describe('summariseProductSales', () => {
       new Map([['o1', 500_00]]),
     )
     expect(sales.netPaise).toBe(0)
+  })
+})
+
+describe('dailyNetPaise', () => {
+  it('puts each order’s net on the day it was placed, oldest day first, 0 on quiet days', () => {
+    const days = ['2026-11-30', '2026-12-01', '2026-12-02']
+    const daily = dailyNetPaise(
+      [
+        line({ orderId: 'o1', day: '2026-11-30' }),
+        line({
+          orderId: 'o2',
+          day: '2026-12-02',
+          orderSubtotalPaise: 400_00,
+          orderDiscountPaise: 40_00,
+        }),
+        line({ orderId: 'o3', day: '2026-12-02' }),
+        // Before the window: left out.
+        line({ orderId: 'o4', day: '2026-08-01' }),
+      ],
+      new Map([['o3', 100_00]]),
+      days,
+    )
+    // o2 carries a quarter of its cart's discount; o3 was refunded in full.
+    expect(daily).toEqual([100_00, 0, 90_00])
   })
 })

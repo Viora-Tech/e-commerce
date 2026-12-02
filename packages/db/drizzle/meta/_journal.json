@@ -1891,6 +1891,13 @@
       "when": 1796940000000,
       "tag": "0285_analytics_targets",
       "breakpoints": true
+    },
+    {
+      "idx": 270,
+      "version": "7",
+      "when": 1797020000000,
+      "tag": "0286_variant_media_index",
+      "breakpoints": true
     }
   ]
 }

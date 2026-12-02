@@ -125,8 +125,9 @@ const positive = (s: string): number | null => {
 
 /**
  * What the row editor applies: only what differs from the order's own package and payment, so an
- * untouched order keeps booking exactly as it did. Insurance is always kept: the batch switch
- * may change, the order's own choice should not.
+ * untouched order keeps booking exactly as it did. Insurance is kept only when the editor's own
+ * switch changed it (or an earlier edit did): an untouched popup leaves the order on the batch
+ * switch, so flipping "Shipping insurance" still changes it (owner, 2 Dec 2026).
  */
 export function formToEdit(form: EditForm, line: BulkLine, before?: OrderEdit): OrderEdit {
   const parcel = formParcel(line, form)
@@ -134,7 +135,8 @@ export function formToEdit(form: EditForm, line: BulkLine, before?: OrderEdit): 
   const weight = positive(form.weight)
   const [l, w, h] = [positive(form.length), positive(form.width), positive(form.height)]
   const dims = l !== null && w !== null && h !== null ? { length: l, width: w, height: h } : null
-  const out: OrderEdit = { insured: form.insured }
+  const out: OrderEdit = {}
+  if (form.insured !== line.insured || before?.insured !== undefined) out.insured = form.insured
   const missing = parcel?.lines.some((x) => x.weightGrams === null) ?? false
   if (weight !== null && (missing || weight !== parcel?.weightGrams || before?.weightGrams)) {
     out.weightGrams = Math.round(weight)

@@ -188,6 +188,13 @@ export function useBulkShip(orderIds: string[], courier: string | undefined) {
 
   // Render logic
   const insured = insuredAll ?? draft?.insureByDefault ?? true
+  /** The header switch is "for all": it also clears each row's own insurance choice. */
+  const handleInsuredAll = (on: boolean) => {
+    setInsuredAll(on)
+    setEdits((all) =>
+      Object.fromEntries(Object.entries(all).map(([id, { insured: _own, ...rest }]) => [id, rest])),
+    )
+  }
   const lines = draft
     ? bulkLines({ draft, quotes, asking, edits, rule, providerId, insuredAll: insured })
     : []
@@ -210,7 +217,7 @@ export function useBulkShip(orderIds: string[], courier: string | undefined) {
     tick: handleTick,
     setUnticked,
     insured,
-    setInsured: setInsuredAll,
+    setInsured: handleInsuredAll,
     wallets,
     busy,
     book: handleBook,

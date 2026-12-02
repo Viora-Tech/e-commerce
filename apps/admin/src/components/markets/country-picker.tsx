@@ -10,6 +10,7 @@ import { useState } from 'react'
 import SearchField from '@/components/fields/search-field'
 import { marketsContent } from '@/data/markets'
 import { useCopy, useLocale } from '@/hooks/use-copy'
+import { useHydrated } from '@/hooks/use-hydrated'
 import { INTL_LOCALE, type Locale } from '@/lib/i18n'
 import CountryFlag from './country-flag'
 import { MARKET_REGIONS, type MarketRegion, regionCountries } from './market-regions'
@@ -50,6 +51,9 @@ export default function CountryPicker({ id, value, taken, invalid, onChange }: C
   const copy = useCopy(marketsContent)
   const locale = useLocale()
   const [query, setQuery] = useState('')
+  // Country names come from the runtime's ICU data, which differs between the server and each
+  // browser, so the names render only once hydrated (an SSR'd list failed hydration, #418).
+  const hydrated = useHydrated()
 
   // Event handlers
   const handleToggle = (code: string, on: boolean) => {
@@ -65,7 +69,9 @@ export default function CountryPicker({ id, value, taken, invalid, onChange }: C
   // Render logic
   const text = copy.dialog.countries
   const q = query.trim().toLowerCase()
-  const rows = COUNTRY_CODES.map((code) => ({ code, ...namesOf(code, locale) }))
+  const codes = hydrated ? COUNTRY_CODES : []
+  const rows = codes
+    .map((code) => ({ code, ...namesOf(code, locale) }))
     .filter(
       (r) =>
         !q ||
@@ -77,7 +83,7 @@ export default function CountryPicker({ id, value, taken, invalid, onChange }: C
 
   return (
     <div className="flex flex-col gap-2">
-      {value.length > 0 ? (
+      {hydrated && value.length > 0 ? (
         <ul className="flex flex-wrap gap-1.5">
           {value.map((code) => {
             const name = namesOf(code, locale).shown
@@ -124,7 +130,7 @@ export default function CountryPicker({ id, value, taken, invalid, onChange }: C
         onChange={(e) => setQuery(e.target.value)}
       />
       <div className="max-h-56 overflow-y-auto overscroll-contain rounded-lg border border-line p-1">
-        {rows.length === 0 ? (
+        {!hydrated ? null : rows.length === 0 ? (
           <p className="px-2 py-3 text-center text-body text-muted-foreground">{text.none}</p>
         ) : (
           rows.map((r) => {

@@ -20,6 +20,16 @@ const router = {
   broken: base.handler(() => {
     throw new Error('nope')
   }),
+  // Shaped like purchaseDocuments.download and shipments.manifestSheet: the batch protocol cannot
+  // carry a file, so these must still work when called in the same tick as another read.
+  purchaseDocuments: {
+    download: base.handler(() => new File(['%PDF-1.4'], 'bill.pdf', { type: 'application/pdf' })),
+  },
+  unlisted: {
+    sheet: base.handler(() => ({
+      file: new File(['%PDF-1.4'], 'sheet.pdf', { type: 'application/pdf' }),
+    })),
+  },
   ai: {
     assistant: base.handler(async function* () {
       yield 'a'
@@ -84,6 +94,25 @@ describe('createApiClient batching', () => {
     for await (const part of stream) parts.push(part)
     expect(parts).toEqual(['a', 'b'])
     expect(requests).toContain('/api/rpc/ai/assistant')
+  })
+
+  it('a listed file download called with another read is sent on its own and both succeed', async () => {
+    serve()
+    const api = client(true)
+    const [orders, file] = await Promise.all([api.orders.list(), api.purchaseDocuments.download()])
+    expect(orders).toBe('orders for member-1')
+    expect(file).toBeInstanceOf(Blob)
+    expect(file.type).toBe('application/pdf')
+    expect(requests).toContain('/api/rpc/purchaseDocuments/download')
+  })
+
+  it('a file answer from a procedure not on the list is retried on its own once', async () => {
+    serve()
+    const api = client(true)
+    const [orders, sheet] = await Promise.all([api.orders.list(), api.unlisted.sheet()])
+    expect(orders).toBe('orders for member-1')
+    expect(sheet.file).toBeInstanceOf(Blob)
+    expect(requests).toEqual(['/api/rpc/__batch__', '/api/rpc/unlisted/sheet'])
   })
 
   it('without batch, each call is its own request with its own lookup', async () => {

@@ -294,7 +294,9 @@ export async function topProducts(
   tx: StoreTx,
   opts: { programId?: string | undefined; limit?: number | undefined } = {},
 ): Promise<TopProduct[]> {
-  const lineValue = sql`${orderLine.unitPricePaise} * ${orderLine.quantity}`
+  // Numeric, not integer: commission × line value passes 2³¹ paise² on a ₹3,000 order line
+  // ("integer out of range"), and integer division would also truncate each line's share.
+  const lineValue = sql`${orderLine.unitPricePaise}::numeric * ${orderLine.quantity}`
   const orderValue = sql`nullif(sum(${lineValue}) over (partition by ${orderLine.orderId}), 0)`
   const rows = await tx.execute<{
     product_id: string

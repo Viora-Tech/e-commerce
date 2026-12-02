@@ -672,6 +672,8 @@ export const variant = pgTable(
     ),
     index('variant_product').on(t.productId),
     index('variant_store_sku').on(t.storeId, t.sku).where(sql`${t.sku} is not null`),
+    // Files: which variants show a file (the library's "Used in" count, 0286).
+    index('variant_media_id').on(t.mediaId).where(sql`${t.mediaId} is not null`),
   ],
 )
 

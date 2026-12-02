@@ -100,6 +100,8 @@ export default [
     samples: (n) => `${n} रीडिंग`,
     devices: 'डिवाइस के हिसाब से पेज लोड',
     days: (n) => `${n} दिन`,
+    scrollBack: 'पिछले आँकड़े दिखाएँ',
+    scrollOn: 'और आँकड़े दिखाएँ',
     short: { LCP: 'LCP P75', INP: 'INP P75', CLS: 'लेआउट शिफ्ट (CLS)' },
     mobile: 'मोबाइल',
     desktop: 'डेस्कटॉप',

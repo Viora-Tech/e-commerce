@@ -14,6 +14,7 @@ import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
 import { routes } from '@/lib/routes'
+import ShipmentOrdersBrowseDialog from './shipment-orders-browse-dialog'
 
 type ShipmentOrdersCardProps = {
   shipmentId: string
@@ -23,7 +24,14 @@ type ShipmentOrdersCardProps = {
 
 type Hit = Awaited<ReturnType<typeof api.purchaseOrders.list>>['rows'][number]
 
-/** The purchase orders that came in this shipment; adding or removing one recosts them all. */
+/** Purchase orders still to come in: what the empty search box offers first. */
+const OPEN_PO_STATUSES = ['draft', 'ordered', 'partially_received'] as const
+
+/**
+ * The purchase orders that came in this shipment; adding or removing one recosts them all. The
+ * search box offers the latest open ones before anything is typed; Browse lists them all to
+ * tick several at once.
+ */
 export default function ShipmentOrdersCard({
   shipmentId,
   orders,
@@ -34,24 +42,35 @@ export default function ShipmentOrdersCard({
   const [search, setSearch] = useState('')
   const [results, setResults] = useState<Hit[]>([])
   const [busy, setBusy] = useState(false)
+  const [focused, setFocused] = useState(false)
+  const [browsing, setBrowsing] = useState(false)
 
   useEffect(() => {
-    if (search.trim() === '') {
+    const term = search.trim()
+    // Focused and empty: the latest open purchase orders, as Shopify's pickers offer.
+    if (term === '' && !focused) {
       setResults([])
       return
     }
     let stale = false
-    const timer = setTimeout(() => {
-      api.purchaseOrders
-        .list({ search, perPage: 8 })
-        .then((r) => !stale && setResults(r.rows))
-        .catch(() => !stale && setResults([]))
-    }, 250)
+    const timer = setTimeout(
+      () => {
+        api.purchaseOrders
+          .list(
+            term === ''
+              ? { statuses: [...OPEN_PO_STATUSES], perPage: 8 }
+              : { search: term, perPage: 8 },
+          )
+          .then((r) => !stale && setResults(r.rows))
+          .catch(() => !stale && setResults([]))
+      },
+      term === '' ? 0 : 250,
+    )
     return () => {
       stale = true
       clearTimeout(timer)
     }
-  }, [search])
+  }, [search, focused])
 
   // Helpers
   const run = async (work: () => Promise<unknown>, done: string) => {
@@ -74,6 +93,25 @@ export default function ShipmentOrdersCard({
     return run(() => api.inboundShipments.attach({ id: shipmentId, purchaseOrderId }), copy.added)
   }
 
+  const handleAddMany = async (ids: string[]) => {
+    setBusy(true)
+    let added = 0
+    try {
+      // One at a time: each attach recosts the shipment under its lock.
+      for (const purchaseOrderId of ids) {
+        await api.inboundShipments.attach({ id: shipmentId, purchaseOrderId })
+        added += 1
+      }
+      toast.success(copy.addedMany(added))
+    } catch (err) {
+      toast.error(errorText(err, String(err)))
+    } finally {
+      setBusy(false)
+      // Reload even after a failure part way: the ones before it were added.
+      if (added > 0) onChanged()
+    }
+  }
+
   const handleRemove = (purchaseOrderId: string) =>
     run(() => api.inboundShipments.detach({ purchaseOrderId }), copy.removed)
 
@@ -83,8 +121,12 @@ export default function ShipmentOrdersCard({
 
   return (
     <DataCard title={copy.heading} count={orders.length} flush>
-      <div className="px-5 pb-4">
+      <div className="flex items-start gap-2 px-5 pb-4">
         <RecordCombobox
+          className="min-w-0 flex-1"
+          list="popover"
+          open={focused}
+          onOpenChange={setFocused}
           placeholder={copy.search}
           disabled={busy}
           query={search}
@@ -103,6 +145,9 @@ export default function ShipmentOrdersCard({
             </>
           )}
         />
+        <Button variant="outline" disabled={busy} onClick={() => setBrowsing(true)}>
+          {copy.browse}
+        </Button>
       </div>
       {orders.length === 0 ? (
         <EmptyState
@@ -143,6 +188,12 @@ export default function ShipmentOrdersCard({
           ))}
         </ul>
       )}
+      <ShipmentOrdersBrowseDialog
+        open={browsing}
+        onOpenChange={setBrowsing}
+        shipmentId={shipmentId}
+        onAdd={handleAddMany}
+      />
     </DataCard>
   )
 }
