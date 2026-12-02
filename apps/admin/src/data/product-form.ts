@@ -366,13 +366,16 @@ export const productFormContent = {
       note: 'Note',
     },
   },
-  /** "Sales past 90 days" on the product page (#56). */
+  /** Shopify's "Sales" card on the product page (#56): net sales, a 90-day line, units, buyers. */
   sales: {
-    heading: (days: number) => `Sales past ${days} days`,
-    units: 'Units sold',
-    buyers: 'Buyers',
-    net: 'Net revenue',
-    empty: 'No sales yet in this window. Test, draft and cancelled orders are left out.',
+    heading: 'Sales',
+    /** Units and buyers come formatted. */
+    summary: (units: string, unitCount: number, buyers: string, buyerCount: number, days: number) =>
+      `${units} unit${unitCount === 1 ? '' : 's'} · ${buyers} buyer${buyerCount === 1 ? '' : 's'} · last ${days} days`,
+    chart: (days: number) => `Net sales per day, last ${days} days`,
+    empty: 'No recent sales of this product',
+    emptyNote: 'Test, draft and cancelled orders are left out.',
+    viewDetails: 'View details',
     viewOrders: (n: number) => `View ${n} order${n === 1 ? '' : 's'}`,
   },
   history: {
