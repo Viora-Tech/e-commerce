@@ -16,7 +16,7 @@ const LOGOS: ReadonlyArray<{ match: RegExp; src: string; light?: boolean }> = [
   { match: /india\s*post|speed\s*post/i, src: '/app-logos/india-post.png' },
   { match: /\bdhl\b/i, src: '/app-logos/dhl-express.svg', light: true },
   { match: /fedex/i, src: '/app-logos/fedex.svg', light: true },
-  { match: /ship\s*global/i, src: '/app-logos/shiprocket.png' },
+  { match: /ship\s*global/i, src: '/app-logos/shipglobal.png' },
 ]
 
 /** The carrier's logo (the carrier, not the aggregator it books through), or null. */

@@ -37,6 +37,7 @@ import {
   zonedNow,
 } from '@commerce/shipping'
 import { eq } from 'drizzle-orm'
+import type { CourierLogo } from './delivery-cards'
 import {
   type CheckoutDelivery,
   cardExtras,
@@ -173,6 +174,10 @@ export type CheckoutRate = {
   delivery?: DeliveryCardExtras | undefined
   /** Local delivery or pickup in store: the location's pickup time and instructions. */
   instructions?: string | null | undefined
+  /** A "Calculated by courier" rate abroad: the courier's logo on the card (ShipGlobal). */
+  logo?: CourierLogo | null | undefined
+  /** Listed only after "Show N more": abroad, beyond the cheapest, fastest and next cheapest. */
+  more?: boolean | undefined
 }
 
 export type CheckoutShipping = {

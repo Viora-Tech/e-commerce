@@ -95,6 +95,7 @@ export default function DeliveryMethod({
 }: DeliveryMethodProps) {
   // Hooks
   const money = useFormatPaise()
+  const [allShown, setAllShown] = useState(false)
   const [nowMs, setNowMs] = useState(() => Date.now())
   useEffect(() => {
     if (!shipping?.dispatchCutoffAt) return
@@ -179,6 +180,9 @@ export default function DeliveryMethod({
   const minutesLeft = minutesUntil(shipping.dispatchCutoffAt, nowMs)
   // A cart split by product rules: each parcel's own courier list replaces the parcel list.
   const perParcel = rates.some((r) => r.delivery?.parcels?.length)
+  // Abroad: the cheapest, fastest and next cheapest first; the picked one always stays listed.
+  const tucked = rates.filter((r) => r.more && r.id !== selectedId).length
+  const listed = allShown ? rates : rates.filter((r) => !r.more || r.id === selectedId)
 
   return (
     <div
@@ -210,7 +214,7 @@ export default function DeliveryMethod({
             }
           />
         ) : (
-          rates.map((o) => {
+          listed.map((o) => {
             const choices = o.delivery?.choices ?? []
             const parcels = o.delivery?.parcels ?? []
             if (parcels.length > 0) {
@@ -280,7 +284,7 @@ export default function DeliveryMethod({
                   value={o.id}
                   checked={picked}
                   icon={o.fastest ? 'plane' : 'truck'}
-                  logo={sub ? null : (o.delivery?.logo ?? null)}
+                  logo={sub ? null : (o.delivery?.logo ?? o.logo ?? null)}
                   onChange={() => onSelect(o.id)}
                   title={
                     <span className="flex flex-wrap items-center gap-2">
@@ -324,6 +328,16 @@ export default function DeliveryMethod({
             )
           })
         )}
+        {!free && (tucked > 0 || allShown) && rates.some((r) => r.more) ? (
+          <button
+            type="button"
+            onClick={() => setAllShown((v) => !v)}
+            aria-expanded={allShown}
+            className="flex w-full items-center justify-center gap-1.5 rounded-ck border border-dashed border-ck-line-strong bg-ck-soft/40 px-3.5 py-2.5 text-[0.875rem] font-semibold text-ck-ink transition-colors duration-150 hover:border-ck-accent-lift hover:bg-ck-accent-soft focus-visible:outline-2 focus-visible:outline-ck-accent motion-reduce:transition-none"
+          >
+            {allShown ? appCopy.showLess : appCopy.showMore(tucked)}
+          </button>
+        ) : null}
       </fieldset>
       {onCourierRequest && rates.some((r) => r.delivery?.layout === 'list') ? (
         <CheckoutField
