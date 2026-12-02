@@ -7,6 +7,7 @@ import { Button } from '@commerce/ui/shadcn/button'
 import { productBannerContent } from '@/data/products'
 import { useCopy } from '@/hooks/use-copy'
 import type { ProductFormState } from './form-state'
+import ProductRechargeWarning from './product-recharge-warning'
 
 type ProductBannerProps = {
   form: ProductFormState
@@ -14,14 +15,20 @@ type ProductBannerProps = {
   onSetStatus: (status: 'active') => void
   /** The store's low-stock threshold (`products.facets`). */
   lowStockThreshold: number
+  /** The saved product: its couriers' re-weigh warning shows under the banner. */
+  productId: string
 }
 
-/** The one next step above a saved product: out of stock, running low, draft or archived. */
+/**
+ * The one next step above a saved product: out of stock, running low, draft or archived; and,
+ * apart from it, the warning when couriers keep re-weighing its parcels.
+ */
 export default function ProductBanner({
   form,
   onUpdateInventory,
   onSetStatus,
   lowStockThreshold,
+  productId,
 }: ProductBannerProps) {
   // Hooks
   const copy = useCopy(productBannerContent)
@@ -57,21 +64,25 @@ export default function ProductBanner({
       onAction: onUpdateInventory,
     }
   }
-  if (!banner) return null
+  const recharges = <ProductRechargeWarning productId={productId} />
+  if (!banner) return recharges
 
   return (
-    <Alert
-      tone="warning"
-      role="status"
-      action={
-        <Button variant="outline" size="sm" onClick={banner.onAction}>
-          {banner.action}
-        </Button>
-      }
-    >
-      <TriangleAlert aria-hidden />
-      <AlertTitle className="text-body">{banner.heading}</AlertTitle>
-      <AlertDescription className="text-caption">{banner.body}</AlertDescription>
-    </Alert>
+    <>
+      <Alert
+        tone="warning"
+        role="status"
+        action={
+          <Button variant="outline" size="sm" onClick={banner.onAction}>
+            {banner.action}
+          </Button>
+        }
+      >
+        <TriangleAlert aria-hidden />
+        <AlertTitle className="text-body">{banner.heading}</AlertTitle>
+        <AlertDescription className="text-caption">{banner.body}</AlertDescription>
+      </Alert>
+      {recharges}
+    </>
   )
 }

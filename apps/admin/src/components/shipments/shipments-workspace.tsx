@@ -6,7 +6,7 @@ import {
   SHIPMENT_TABS,
   type ShipmentTab,
 } from '@commerce/core/shipment-tabs'
-import { Clock, Settings, Truck } from '@commerce/ui/icons'
+import { Clock, ReceiptIcon, Settings, Truck } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -19,6 +19,7 @@ import ProoflyListPage from '@/components/layout/proofly-list-page'
 import StatusChip from '@/components/layout/status-chip'
 import BookByNumberDialog from '@/components/shipments/book-by-number-dialog'
 import ResourceTable from '@/components/table/resource-table'
+import { courierRechargesContent } from '@/data/courier-recharges'
 import { shipmentFiltersContent } from '@/data/order-list-filters'
 import { shipmentLostContent } from '@/data/shipment-lost'
 import { shipmentPartsContent, shipmentsContent } from '@/data/shipments'
@@ -84,6 +85,7 @@ function ShipmentsContent() {
   const partsCopy = useCopy(shipmentPartsContent)
   const lostCopy = useCopy(shipmentLostContent)
   const filterCopy = useCopy(shipmentFiltersContent)
+  const rechargeCopy = useCopy(courierRechargesContent)
   const router = useRouter()
   const fmt = useFormat()
   const [q, setQ] = useQueryStates(
@@ -261,6 +263,14 @@ function ShipmentsContent() {
             {/* A "…" menu holding one item hid it; the button says what it does (audit #40). */}
             <Button variant="outline" onClick={() => setByNumber(true)}>
               {copy.byNumberSheet.title}
+            </Button>
+            <Button
+              variant="outline"
+              nativeButton={false}
+              render={<Link href={routes.orders.shipmentWeightDisputes()} />}
+            >
+              <ReceiptIcon aria-hidden="true" />
+              {rechargeCopy.disputes.button}
             </Button>
             <Button
               variant="outline"

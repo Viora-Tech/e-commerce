@@ -54,6 +54,7 @@ import connectAside from './connect-aside'
 import content from './content'
 import contentBlog from './content-blog'
 import contentFiles from './content-files'
+import courierRecharges from './courier-recharges'
 import createShipment from './create-shipment'
 import customData from './custom-data'
 import customerAddresses from './customer-addresses'
@@ -422,6 +423,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...settings,
   ...settingsRows,
   ...shipmentLost,
+  ...courierRecharges,
   ...shipments,
   ...shipping,
   ...shippingRates,
