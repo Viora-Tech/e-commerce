@@ -263,3 +263,50 @@ export const checkoutPageContent = {
     codHint: 'Fee, largest order and blocked PIN codes. Set in Settings, Payments.',
   },
 } as const
+
+/**
+ * Settings → Checkout → Customize: the full-screen checkout editor (Shopify's checkout editor),
+ * over the real storefront checkout. Translated in `data/hi/checkout-settings.ts`.
+ */
+export const checkoutEditorContent = {
+  title: 'Customize checkout',
+  exit: 'Exit',
+  sectionsTab: 'Sections',
+  settingsTab: 'Settings',
+  page: 'Page',
+  pages: {
+    checkout: 'Checkout',
+    thankYou: 'Thank you',
+    soon: 'Soon',
+  },
+  desktop: 'Desktop',
+  mobile: 'Mobile',
+  save: 'Save',
+  saved: 'Checkout saved',
+  failed: 'Could not save. Try again.',
+  discard: 'Discard',
+  unsaved: 'Unsaved changes',
+  loading: 'Loading your checkout…',
+  frame: 'Checkout preview',
+  previewNote: 'A sample order from your products. Nothing you do here places an order.',
+  sections: {
+    heading: 'Checkout',
+    header: 'Header',
+    logo: 'Logo',
+    main: 'Main',
+    contact: 'Contact',
+    delivery: 'Delivery',
+    shipping: 'Shipping method',
+    payment: 'Payment',
+    payNow: 'Pay now',
+    summary: 'Order summary',
+    items: 'Items in cart',
+    total: 'Total',
+    footer: 'Footer',
+    policies: 'Policies',
+    fieldsHint: 'Fields, wording and rules are in Checkout settings.',
+    openSettings: 'Open checkout settings',
+  },
+  /** Where each section's look is set: the Settings panel card it opens. */
+  customizeCta: 'Customize',
+} as const

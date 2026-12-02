@@ -337,6 +337,7 @@ export const routes = {
     paymentProviders: () => '/settings/payments/providers',
     paymentProvider: (providerId: string) => `/settings/payments/providers/${id(providerId)}`,
     checkout: () => '/settings/checkout',
+    checkoutEditor: () => '/settings/checkout/editor',
     /** `open` opens one section in place (`dispatch` holds the ship-from address). */
     shipping: (open?: 'rates' | 'boxes' | 'dispatch' | 'split' | 'courier' | 'pincode') =>
       open ? `/settings/shipping?open=${open}` : '/settings/shipping',

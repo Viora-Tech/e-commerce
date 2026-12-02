@@ -1,6 +1,6 @@
 'use client'
 
-import type { CheckoutSettingsView, PaymentAdjustment, RolloutHold } from '@commerce/core'
+import type { CheckoutSettingsView, PaymentAdjustment } from '@commerce/core'
 import {
   RECOMMENDED_METHOD,
   type CheckoutSettings as Settings,
@@ -15,14 +15,12 @@ import {
   SelectValue,
 } from '@commerce/ui/shadcn/select'
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
 import SaveBar from '@/components/layout/save-bar'
 import SectionPageSkeleton from '@/components/layout/section-page-skeleton'
 import ChoiceList from '@/components/returns/choice-list'
-import RolloutHoldChip from '@/components/rollouts/rollout-hold-chip'
 import CartLimitCard from '@/components/settings/cart-limit-card'
-import CheckoutBrandingSettings from '@/components/settings/checkout-branding-settings'
 import CheckoutFieldsCard from '@/components/settings/checkout-fields-card'
 import CheckoutHome from '@/components/settings/checkout-home'
 import CheckoutTextCard, { editedCount } from '@/components/settings/checkout-text-card'
@@ -75,16 +73,7 @@ export default function CheckoutSettings() {
   const [saved, setSaved] = useState<string | null>(null)
   const [codKey, setCodKey] = useState(0)
   const [busy, setBusy] = useState(false)
-  // The rollout that will replace the branding ("In rollout: Diwali sale"), when one does.
-  const [hold, setHold] = useState<RolloutHold | null>(null)
 
-  useEffect(() => {
-    // Members without Rollouts: read just see no chip.
-    api.rollouts
-      .holds()
-      .then((h) => setHold(h.checkout))
-      .catch(() => undefined)
-  }, [])
   const { failed, retry } = useLoad(async () => {
     const v = await api.checkoutSettings.get()
     setLoaded(v)
@@ -96,10 +85,6 @@ export default function CheckoutSettings() {
   // Helpers
   const patch = (p: Partial<Settings>) =>
     setForm((f) => (f ? { ...f, settings: { ...f.settings, ...p } } : f))
-  const patchBranding = (p: Partial<Settings['branding']>) =>
-    setForm((f) =>
-      f ? { ...f, settings: { ...f.settings, branding: { ...f.settings.branding, ...p } } } : f,
-    )
 
   // Event handlers
   const handleSave = async () => {
@@ -157,7 +142,6 @@ export default function CheckoutSettings() {
     { id: 'cod', title: r.cod, help: copy.cod.moved },
     { id: 'cart-limit', title: rules.rows.cartLimit },
     { id: 'content', title: rules.rows.content },
-    { id: 'branding', title: r.branding },
   ]
   const recommendedSelect = s ? (
     <Select
@@ -265,20 +249,6 @@ export default function CheckoutSettings() {
           </SettingsDrillPanel>
           <SettingsDrillPanel id="content">
             <CheckoutTextCard text={s.content} onChange={(content) => patch({ content })} />
-          </SettingsDrillPanel>
-          <SettingsDrillPanel id="branding" className="flex flex-col gap-3">
-            {hold ? (
-              <div>
-                <RolloutHoldChip hold={hold} />
-              </div>
-            ) : null}
-            <CheckoutBrandingSettings
-              branding={s.branding}
-              orderNotes={s.orderNotes}
-              storeName={loaded.storeName}
-              onBranding={patchBranding}
-              onOrderNotes={(orderNotes) => patch({ orderNotes })}
-            />
           </SettingsDrillPanel>
         </SettingsDrill>
       )}

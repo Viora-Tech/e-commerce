@@ -492,7 +492,7 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
   {
     title: 'Checkout branding',
     where: 'Selling › Checkout',
-    href: '/settings/checkout?open=branding',
+    href: '/settings/checkout/editor',
     keywords: [
       'checkout logo',
       'checkout colour',
