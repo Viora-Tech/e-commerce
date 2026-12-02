@@ -83,7 +83,7 @@ export default function DomainsSettings({
         }
       />
 
-      <DataCard className="h-auto p-1">
+      <DataCard className="h-auto px-1.5 py-1">
         <Table className="border-separate border-spacing-0">
           <TableHeader>
             <TableRow className="border-0 hover:bg-transparent">

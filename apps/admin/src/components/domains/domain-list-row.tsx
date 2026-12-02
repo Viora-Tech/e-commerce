@@ -29,8 +29,8 @@ type DomainListRowProps = {
 /** Cell sides: rounded ends so the hover fill reads as one pill, as on Shopify. */
 const CELL = 'h-9.5 px-2 py-1.5 first:rounded-l-lg last:rounded-r-lg'
 
-/** The tree line's x: the centre of the parent's 1rem globe, which sits after 0.5rem of padding. */
-const LINE = 'pointer-events-none absolute left-4 border-border'
+/** The tree line's x: the centre of the parent's 1.5rem icon tile, after 0.5rem of padding. */
+const LINE = 'pointer-events-none absolute left-5 border-muted-foreground/40'
 
 type IconLinkProps = {
   label: string
@@ -48,6 +48,7 @@ function IconLink({ label, href, newTab, children }: IconLinkProps) {
           <Button
             variant="ghost"
             size="icon-sm"
+            className="size-7 rounded-full text-muted-foreground"
             aria-label={label}
             nativeButton={false}
             render={
@@ -87,7 +88,7 @@ export default function DomainListRow({ domain, tree }: DomainListRowProps) {
         {tree === 'parent' ? (
           <span
             aria-hidden="true"
-            className={cn(LINE, 'top-[calc(50%+0.625rem)] bottom-0 border-l')}
+            className={cn(LINE, 'top-[calc(50%+0.75rem)] bottom-0 border-l')}
           />
         ) : null}
         {nested ? (
@@ -99,23 +100,29 @@ export default function DomainListRow({ domain, tree }: DomainListRowProps) {
         {tree === 'child' ? (
           <span aria-hidden="true" className={cn(LINE, 'top-1/2 bottom-0 border-l')} />
         ) : null}
-        <span className={cn('flex min-w-0 items-center gap-2', nested && 'pl-5')}>
-          <Glyph
+        <span className={cn('flex min-w-0 items-center gap-2', nested && 'pl-6')}>
+          <span
             aria-hidden="true"
-            className={cn('size-4 shrink-0', nested ? 'text-muted-foreground' : 'text-ink-strong')}
-          />
+            className="flex size-6 shrink-0 items-center justify-center rounded-lg bg-card"
+          >
+            <Glyph className={cn('size-4', nested ? 'text-muted-foreground' : 'text-ink-strong')} />
+          </span>
           <Link href={href} className="truncate text-body text-ink-strong hover:underline">
             {domain.hostname}
           </Link>
           {domain.isPrimary ? (
-            <StatusChip variant="outline" dot={false}>
+            <StatusChip
+              variant="outline"
+              dot={false}
+              className="h-6.5 rounded-lg px-2 text-body font-normal text-foreground"
+            >
               {copy.list.isPrimary}
             </StatusChip>
           ) : null}
         </span>
       </TableCell>
       <TableCell className={CELL}>
-        <DomainStatusBadge domain={domain} dot={false} />
+        <DomainStatusBadge domain={domain} variant="pill" />
       </TableCell>
       <TableCell className={cn(CELL, 'text-right')}>
         <span className="inline-flex items-center gap-0.5 opacity-0 transition-opacity group-hover/row:opacity-100 focus-within:opacity-100">

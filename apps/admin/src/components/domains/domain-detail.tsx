@@ -152,7 +152,7 @@ export default function DomainDetail({ initial, primaryHostname }: DomainDetailP
         title={domain.hostname}
         subtitle={meta}
         back={{ label: copy.back, href: routes.settings.domains() }}
-        badges={<DomainStatusBadge domain={domain} dot={false} />}
+        badges={<DomainStatusBadge domain={domain} variant="pill" />}
         actions={
           <>
             {visitUrl ? (

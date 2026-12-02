@@ -67,7 +67,7 @@ export default function DomainChecksCard({
       : 'attention'
   const bannerText = {
     success: { title: banner.connected.title, body: banner.connected.body(domain.hostname) },
-    attention: banner.pending,
+    attention: !isCustom || dnsState === 'done' ? banner.securing : banner.pending,
     danger: banner.failed,
   }[tone]
   const lastChecked = domain.lastCheckedAt

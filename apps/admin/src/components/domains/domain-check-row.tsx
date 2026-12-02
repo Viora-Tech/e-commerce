@@ -7,7 +7,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@commerce/ui/shadcn/collapsible'
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 
 type DomainCheckRowProps = {
   state: 'done' | 'waiting' | 'failed'
@@ -33,6 +33,10 @@ export default function DomainCheckRow({
   children,
   defaultOpen = false,
 }: DomainCheckRowProps) {
+  // Hooks
+  // Base UI warns when an uncontrolled Collapsible's default changes, which it does as checks pass.
+  const [initialOpen] = useState(defaultOpen)
+
   // Render logic
   const { Icon, tone } = GLYPH[state]
   const head = (
@@ -48,7 +52,7 @@ export default function DomainCheckRow({
   if (!children) return <div className="px-4 py-3">{head}</div>
 
   return (
-    <Collapsible defaultOpen={defaultOpen}>
+    <Collapsible defaultOpen={initialOpen}>
       <CollapsibleTrigger className="group/check flex w-full items-start justify-between gap-3 px-4 py-3 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         {head}
         <ChevronDown

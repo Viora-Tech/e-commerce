@@ -214,6 +214,10 @@ export const domainStatusCardContent = {
     title: 'Finish connecting your domain',
     body: 'Add the DNS records at your domain registrar. We check every few minutes, and this page updates on its own.',
   },
+  securing: {
+    title: 'Securing your domain',
+    body: 'Your DNS records are in place. We are getting the SSL certificate; this takes a few minutes.',
+  },
   failed: {
     title: 'Your domain needs attention',
     body: 'Something stopped this domain from connecting. Open the check below to see what to fix.',

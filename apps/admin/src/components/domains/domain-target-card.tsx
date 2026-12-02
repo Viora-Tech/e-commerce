@@ -56,13 +56,13 @@ export default function DomainTargetCard({ domain, canChange, onChange }: Domain
       </h2>
       <SettingsCard bodyClassName="flex flex-col divide-y">
         <TargetRow
-          icon={<Store aria-hidden="true" className="size-4" />}
+          icon={<Store aria-hidden="true" className="size-5" />}
           label={copy.target.target}
         >
           {copy.target.onlineStore}
         </TargetRow>
         <TargetRow
-          icon={<Globe aria-hidden="true" className="size-4" />}
+          icon={<Globe aria-hidden="true" className="size-5" />}
           label={copy.target.type}
           note={note}
           action={
@@ -92,10 +92,10 @@ function TargetRow({ icon, label, children, note, action }: TargetRowProps) {
   return (
     <div className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
       <div className="flex min-w-0 items-start gap-3">
-        <span className="mt-0.5 text-muted-foreground">{icon}</span>
+        <span className="mt-0.5 text-foreground">{icon}</span>
         <div className="flex min-w-0 flex-col gap-0.5">
-          <span className="text-body-strong text-ink-strong">{label}</span>
-          <span className="text-body text-muted-foreground">{children}</span>
+          <span className="text-body text-foreground">{label}</span>
+          <span className="text-caption text-muted-foreground">{children}</span>
           {note ? <span className="text-caption text-muted-foreground">{note}</span> : null}
         </div>
       </div>
