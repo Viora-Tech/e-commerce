@@ -160,6 +160,9 @@ async function factsFor(tx: StoreTx, ids: string[]): Promise<ProfitFacts[]> {
     const returned = rtos.filter((r) => r.orderId === id)
     // Cancelled or sent back undelivered: it will not be paid in full, so count what was taken.
     const notCompleting = o.status === 'cancelled' || returned.length > 0
+    // Paid for more than the total (edited down after payment): refunds of the difference come
+    // off what was taken, not the lower total (PROFIT_FORMULA, net sales).
+    const taken = paid.reduce((n, p) => n + p.amountPaise, 0)
     return [
       {
         orderId: id,
@@ -167,7 +170,7 @@ async function factsFor(tx: StoreTx, ids: string[]): Promise<ProfitFacts[]> {
         totalPaise: o.totalPaise,
         taxPaise: o.taxPaise,
         refundedPaise: refundedOf.get(id) ?? 0,
-        collectedPaise: notCompleting ? paid.reduce((n, p) => n + p.amountPaise, 0) : null,
+        collectedPaise: notCompleting || taken > o.totalPaise ? taken : null,
         lines: lines
           .filter((l) => l.orderId === id)
           .map((l) => ({

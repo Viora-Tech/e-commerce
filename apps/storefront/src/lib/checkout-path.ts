@@ -9,7 +9,8 @@ import { withoutMarketSegment } from './markets'
  */
 export function isCheckoutPath(pathname: string): boolean {
   const path = withoutMarketSegment(pathname)
-  return path === '/checkout' || path.startsWith('/checkout/')
+  // The admin checkout editor's preview draws the same checkout (it stays framable, see csp.ts).
+  return path === '/checkout' || path.startsWith('/checkout/') || path === '/checkout-preview'
 }
 
 /**

@@ -15,6 +15,11 @@ describe('isCheckoutPath', () => {
     }
   })
 
+  // The admin checkout editor's preview draws the checkout bare, like the checkout itself.
+  it('matches the checkout editor preview', () => {
+    expect(isCheckoutPath('/checkout-preview')).toBe(true)
+  })
+
   it('leaves the rest of the store alone', () => {
     for (const p of ['/', '/cart', '/checkouts', '/products/checkout', '/account']) {
       expect(isCheckoutPath(p)).toBe(false)

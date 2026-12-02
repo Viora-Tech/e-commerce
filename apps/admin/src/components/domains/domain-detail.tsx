@@ -10,7 +10,7 @@ import { toast } from 'sonner'
 import ActionMenu from '@/components/layout/action-menu'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
 import PageHeader from '@/components/layout/page-header'
-import { domainEdgeContent, domainsContent } from '@/data/domains'
+import { domainEdgeContent, domainStatusCardContent, domainsContent } from '@/data/domains'
 import { useCopy } from '@/hooks/use-copy'
 import { usePermissions } from '@/hooks/use-permissions'
 import { api } from '@/lib/api-client'
@@ -38,13 +38,17 @@ const settling = (d: DomainView) =>
 const edgeUnconfirmed = (d: DomainView) =>
   d.status === 'active' && d.edgeRecords !== null && d.sslStatus !== 'active'
 
-/** One domain, as Shopify's page: the checklist (DNS, live, certificate), then target and type. */
+/**
+ * One domain, as Shopify's page: title with its status badge, "Managed by · Added on", the status
+ * card (banner + DNS, live, certificate checks), then target and type.
+ */
 export default function DomainDetail({ initial, primaryHostname }: DomainDetailProps) {
   // Hooks
   const copy = useCopy(domainsContent.detail)
   const domainsCopy = useCopy(domainsContent)
   const { hasPermission } = usePermissions()
   const edge = useCopy(domainEdgeContent)
+  const status = useCopy(domainStatusCardContent)
   const router = useRouter()
   const [domain, setDomain] = useState(initial)
   const [checking, setChecking] = useState(false)
@@ -134,7 +138,13 @@ export default function DomainDetail({ initial, primaryHostname }: DomainDetailP
   const canBePrimary = domain.status === 'active' && domain.sslStatus === 'active'
   const removeNote = !isCustom ? copy.platformNote : domain.isPrimary ? copy.primaryNote : null
   const visitUrl = domain.status === 'active' ? `https://${domain.hostname}` : null
-  const meta = isCustom ? copy.addedOn(formatDate(domain.createdAt)) : copy.platformMeta
+  // Shopify: "Managed by <provider> · Added on <date>". We only know the manager of our own
+  // platform domains; a custom domain's registrar is unknown, so it shows the date alone.
+  const meta = isCustom
+    ? copy.addedOn(formatDate(domain.createdAt))
+    : status.managedBy(status.platform)
+  // Shopify shows no status card on its own healthy platform domain, only target and type.
+  const showChecks = isCustom || domain.status !== 'active' || domain.sslStatus !== 'active'
 
   return (
     <div className="flex flex-col gap-4">
@@ -142,7 +152,7 @@ export default function DomainDetail({ initial, primaryHostname }: DomainDetailP
         title={domain.hostname}
         subtitle={meta}
         back={{ label: copy.back, href: routes.settings.domains() }}
-        badges={<DomainStatusBadge domain={domain} />}
+        badges={<DomainStatusBadge domain={domain} variant="pill" />}
         actions={
           <>
             {visitUrl ? (
@@ -155,7 +165,7 @@ export default function DomainDetail({ initial, primaryHostname }: DomainDetailP
                 {copy.view}
               </Button>
             ) : null}
-            {canManage ? (
+            {canManage && isCustom ? (
               <ActionMenu
                 trigger="button"
                 label={copy.settingsMenu}
@@ -175,15 +185,17 @@ export default function DomainDetail({ initial, primaryHostname }: DomainDetailP
         }
       />
 
-      <DomainChecksCard
-        domain={domain}
-        canManage={canManage}
-        checking={checking}
-        onVerify={handleVerify}
-        onChange={setDomain}
-        connectionText={connectionText(domain)}
-        unconfirmed={edgeUnconfirmed(domain)}
-      />
+      {showChecks ? (
+        <DomainChecksCard
+          domain={domain}
+          canManage={canManage}
+          checking={checking}
+          onVerify={handleVerify}
+          onChange={setDomain}
+          connectionText={connectionText(domain)}
+          unconfirmed={edgeUnconfirmed(domain)}
+        />
+      ) : null}
 
       <DomainTargetCard
         domain={domain}

@@ -16,7 +16,6 @@ import { useSetupNext } from '@/hooks/use-setup-next'
 import { api } from '@/lib/api-client'
 import { routes } from '@/lib/routes'
 import ActiveProvidersCard from './active-providers-card'
-import AddGatewayDialog from './add-gateway-dialog'
 import AdvancedSection from './advanced-section'
 import CodSettingsSection from './cod-settings-section'
 import ConfigSection from './config-section'
@@ -62,7 +61,6 @@ export default function PaymentsOverview({ setup, onReload, onOpenGuide }: Payme
   const router = useRouter()
   const [methods, setMethods] = useState<CheckoutMethodRow[]>(setup.methods)
   const [savingMethods, setSavingMethods] = useState(false)
-  const [addOpen, setAddOpen] = useState(false)
   const [opening, setOpening] = useState(false)
   const [confirmingCodOff, setConfirmingCodOff] = useState(false)
 
@@ -91,7 +89,8 @@ export default function PaymentsOverview({ setup, onReload, onOpenGuide }: Payme
     setOpening(false)
   }
 
-  const handleOpenAdd = () => setAddOpen(true)
+  // Shopify opens a full page of providers, not a dialog.
+  const handleOpenAdd = () => router.push(routes.settings.paymentProviders())
 
   const saveCod = (on: boolean) =>
     saveMethods(methods.map((m) => (m.id === 'cod' ? { ...m, on } : m)))
@@ -107,17 +106,6 @@ export default function PaymentsOverview({ setup, onReload, onOpenGuide }: Payme
   const handleCodOff = () => {
     setConfirmingCodOff(false)
     void saveCod(false)
-  }
-
-  const handleConnect = async (id: string) => {
-    try {
-      if (!setup.gateways.find((g) => g.id === id)?.installed) await api.apps.install({ id })
-      router.push(routes.apps.connect(id))
-      // A just-installed app gets its sidebar link from the server layout.
-      router.refresh()
-    } catch {
-      toast.error(copy.add.installFailed)
-    }
   }
 
   // Render logic
@@ -243,12 +231,6 @@ export default function PaymentsOverview({ setup, onReload, onOpenGuide }: Payme
 
       <HelpFooter page="payments" />
 
-      <AddGatewayDialog
-        open={addOpen}
-        onOpenChange={setAddOpen}
-        gateways={setup.gateways}
-        onConnect={handleConnect}
-      />
       <ConfirmDialog
         tone="destructive"
         open={confirmingCodOff}

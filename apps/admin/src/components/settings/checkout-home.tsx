@@ -95,7 +95,13 @@ export default function CheckoutHome({
             </span>
             <span className="text-caption text-muted-foreground">{copy.style.value}</span>
           </span>
-          <Button variant="outline" size="sm" onClick={() => open('branding')}>
+          {/* Shopify's Customize: the full-screen checkout editor over the real checkout. */}
+          <Button
+            variant="outline"
+            size="sm"
+            nativeButton={false}
+            render={<Link href={routes.settings.checkoutEditor()} />}
+          >
             {copy.style.edit}
           </Button>
         </li>

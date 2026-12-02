@@ -258,6 +258,31 @@ describe('computeOrderProfit', () => {
     expect(p).toMatchObject({ netSalesPaise: 0, goodsPaise: 0, profitPaise: -13_500 })
     expect(p.marginBps).toBeNull()
   })
+
+  it('an order edited down after payment takes its refund off what was paid, once', () => {
+    // #2510: paid ₹7,999, edited to ₹6,500, ₹1,499 refunded; GST inside the total ₹991.53.
+    const edited = { totalPaise: 650_000, taxPaise: 99_153, refundedPaise: 149_900 }
+    const p = computeOrderProfit(base({ ...edited, collectedPaise: 799_900 }))
+    expect(p.netSalesPaise).toBe(550_847)
+  })
+
+  it('a refund on an unchanged paid order counts the same whether collected is known or not', () => {
+    const order = { totalPaise: 650_000, taxPaise: 99_153, refundedPaise: 100_000 }
+    // (650000 − 100000) × 550847 ÷ 650000, half up.
+    const expected = Math.round((550_000 * 550_847) / 650_000)
+    expect(computeOrderProfit(base({ ...order, collectedPaise: 650_000 })).netSalesPaise).toBe(
+      expected,
+    )
+    // Unpaid or cash on delivery: nothing taken yet, the total less refunds.
+    expect(computeOrderProfit(base({ ...order, collectedPaise: null })).netSalesPaise).toBe(
+      expected,
+    )
+  })
+
+  it('a cancelled order that took nothing has no net sales, even with a refund on record', () => {
+    const p = computeOrderProfit(base({ collectedPaise: 0, refundedPaise: 10_000, payments: [] }))
+    expect(p.netSalesPaise).toBe(0)
+  })
 })
 
 describe('feeOn', () => {

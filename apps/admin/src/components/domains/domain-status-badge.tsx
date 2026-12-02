@@ -1,13 +1,27 @@
 import type { DomainView } from '@commerce/core'
+import { cn } from '@commerce/ui/lib/utils'
 import StatusChip from '@/components/layout/status-chip'
 import { domainCertificateContent, domainEdgeContent, domainsContent } from '@/data/domains'
 import { useCopy } from '@/hooks/use-copy'
 
 type DomainStatusBadgeProps = {
   domain: Pick<DomainView, 'status' | 'sslStatus' | 'sslReason' | 'heldElsewhere'>
+  /**
+   * `chip` (default): the admin's status chip with its dot. `pill`: Shopify's domain badge, a
+   * filled 1.25rem pill with no border or dot (the list and the domain page).
+   */
+  variant?: 'chip' | 'pill'
 }
 
 type Tone = 'success' | 'attention' | 'danger' | 'info'
+
+/** Shopify's filled badge, from our tokens: the tone's border colour as the fill. */
+const PILL: Record<Tone, string> = {
+  success: 'bg-success-border',
+  attention: 'bg-warning-border',
+  danger: 'bg-danger-border',
+  info: 'bg-info-border',
+}
 
 /** One badge for DNS and SSL together, worst state first, as Shopify shows it. */
 function domainStatus(
@@ -30,7 +44,7 @@ function domainStatus(
 }
 
 /** Status pill for a domain row or header. */
-export default function DomainStatusBadge({ domain }: DomainStatusBadgeProps) {
+export default function DomainStatusBadge({ domain, variant = 'chip' }: DomainStatusBadgeProps) {
   // Hooks
   const copy = useCopy(domainsContent)
   const certificate = useCopy(domainCertificateContent)
@@ -39,5 +53,15 @@ export default function DomainStatusBadge({ domain }: DomainStatusBadgeProps) {
   // Render logic
   const { label, tone } = domainStatus(domain, copy, certificate, edge)
 
-  return <StatusChip tone={tone}>{label}</StatusChip>
+  return (
+    <StatusChip
+      tone={tone}
+      dot={variant === 'chip'}
+      className={
+        variant === 'pill' ? cn('h-5 rounded-lg border-transparent px-1.5', PILL[tone]) : undefined
+      }
+    >
+      {label}
+    </StatusChip>
+  )
 }

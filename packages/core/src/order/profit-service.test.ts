@@ -297,6 +297,29 @@ describe('order profit', () => {
     const [cancelled] = await inStore(t, (ctx) => profitFacts(ctx.tx, [second.orderId]))
     expect(cancelled?.collectedPaise).toBe(118_000)
   })
+
+  it('an order paid for more than its total (edited down) takes the refund off what was paid', async () => {
+    const t = await seed()
+    const placed = await place(t)
+    const [pay] = await owner.select().from(payment).where(eq(payment.orderId, placed.orderId))
+    // Paid ₹1,500, then the order was edited down to ₹1,180 and the ₹320 difference refunded.
+    await owner
+      .update(payment)
+      .set({ amountPaise: 150_000 })
+      .where(eq(payment.id, pay?.id as string))
+    await owner.insert(refund).values({
+      storeId: t.storeId,
+      orderId: placed.orderId,
+      paymentId: pay?.id as string,
+      amountPaise: 32_000,
+      status: 'processed',
+    })
+    const [facts] = await inStore(t, (ctx) => profitFacts(ctx.tx, [placed.orderId]))
+    expect(facts).toMatchObject({ refundedPaise: 32_000, collectedPaise: 150_000 })
+    expect((await inStore(t, (ctx) => orderProfit(ctx, placed.orderId)))?.netSalesPaise).toBe(
+      100_000,
+    )
+  })
 })
 
 describe('packing and delivery estimates', () => {

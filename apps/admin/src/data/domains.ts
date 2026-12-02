@@ -200,3 +200,29 @@ export const domainBareGuideContent = {
   aliasNo:
     'Use the A record even if your DNS host offers ALIAS or CNAME flattening: only our own address lets the bare domain send visitors to www.',
 } as const
+
+/**
+ * The domain page's status card (Shopify's banner over the checks) and its header line.
+ * Translated in `data/hi/domains.ts`.
+ */
+export const domainStatusCardContent = {
+  connected: {
+    title: 'Your domain is connected',
+    body: (host: string) => `Shoppers can reach your store at ${host}.`,
+  },
+  pending: {
+    title: 'Finish connecting your domain',
+    body: 'Add the DNS records at your domain registrar. We check every few minutes, and this page updates on its own.',
+  },
+  securing: {
+    title: 'Securing your domain',
+    body: 'Your DNS records are in place. We are getting the SSL certificate; this takes a few minutes.',
+  },
+  failed: {
+    title: 'Your domain needs attention',
+    body: 'Something stopped this domain from connecting. Open the check below to see what to fix.',
+  },
+  managedBy: (name: string) => `Managed by ${name}`,
+  platform: 'Koomerce',
+  targetInfo: 'About domain target and type',
+} as const
