@@ -14,6 +14,8 @@
  *  - After the order: create a shipment (waybill + label), track it, cancel it.
  */
 
+import type { BilledCharge } from './billed'
+
 export type ServiceabilityQuery = {
   originPincode: string
   destinationPincode: string
@@ -529,6 +531,16 @@ export type ShippingProvider = {
    * charge still empty. Throw CourierError when the call itself failed.
    */
   actualCharge?(ref: CancelRef): Promise<number | null>
+  /**
+   * Optional: the courier's bill for booked shipments, read back after booking (core's billed
+   * charge sweep, `syncBilledCharges`): what it charged for freight and at which weight, so a
+   * re-weigh after pickup ("booked 1.47 kg, charged 4.06 kg, +₹507") reaches profit and the
+   * Weight disputes list. The map has an entry per waybill asked: its bill, or null while the
+   * courier has not priced it. Only for a courier whose API really returns its bill; one that
+   * only shows it in its panel (Delhivery's wallet) is reconciled by importing the export.
+   * Throw CourierError when the call itself failed.
+   */
+  billedCharges?(refs: readonly CancelRef[]): Promise<Map<string, BilledCharge | null>>
   /** Present only when `capabilities` includes `wallet`. */
   getWalletBalance?(): Promise<WalletBalance>
   /**

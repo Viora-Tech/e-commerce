@@ -1016,6 +1016,8 @@ export const ACTION_DOCS: Record<string, string> = {
     "A courier app's Pickup locations: the account's own place, then every location with courier pickup on, each with the next pickup booked there with that courier.",
   'shipments.get':
     'One booked shipment for its details view: courier and service, AWB, status, COD or prepaid, package, pickup, the label link the admin may open, and whether it can still be cancelled (and why not).',
+  'shipments.importCourierBill':
+    "The courier's wallet export or bill sheet (.xlsx or .csv, base64), read on the server and recorded on this store's shipments with provider by AWB.",
   'shipments.indiaPostLabel':
     'Our own India Post address label (Code 128 article number), as a PDF.',
   'shipments.label':
@@ -1027,6 +1029,8 @@ export const ACTION_DOCS: Record<string, string> = {
   'shipments.manifestSheet':
     'The pickup manifest as one A4 PDF (Shipments › To be picked up, "Print manifest"): one page per courier pickup listing AWB, order, ship-to, city and PIN, weight and COD or Prepaid, with the count and…',
   'shipments.markLost': '"Mark as lost": the courier said so but its feed did not.',
+  'shipments.productRecharges':
+    "A product page's warning: its parcels re-charged in the last 60 days.",
   'shipments.quote':
     "Create shipment, step 2: every connected courier's price, delivery date and COD support per parcel, with Cheapest / Fastest / Recommended.",
   'shipments.readyToShip':
@@ -1041,6 +1045,8 @@ export const ACTION_DOCS: Record<string, string> = {
     'The courier claim on a lost parcel: not filed, filed, paid or rejected, its amount and note.',
   'shipments.updateTracking': "Correct a shipment's tracking number, courier or tracking link.",
   'shipments.wallets': 'One card per connected courier - each has its own account and balance.',
+  'shipments.weightDisputes':
+    'Shipments › Weight disputes: parcels billed above their booking or at a higher weight.',
   'shipping.profiles.collectionProducts':
     'Products of the picked collections, for "Add a collection\'s products".',
   'shipping.profiles.create':

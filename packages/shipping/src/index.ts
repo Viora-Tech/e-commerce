@@ -1,4 +1,5 @@
 export { courierBaseUrlProblem } from './base-url'
+export type * from './billed'
 export {
   ASSUMED_WEIGHT_GRAMS,
   COURIER_TIMEOUT_MS,
