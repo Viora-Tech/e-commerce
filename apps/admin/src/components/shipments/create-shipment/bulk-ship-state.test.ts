@@ -362,11 +362,10 @@ describe('quote request and edit popup', () => {
     const form = editForm(l, undefined, d.boxes)
     expect(form).toMatchObject({ boxId: 'own', weight: '820', length: '48' })
     const untouched = formToEdit(form, l)
-    expect(untouched).toEqual({ insured: false })
+    expect(untouched).toEqual({})
     expect(repriced(undefined, untouched)).toBe(false)
     const boxed = formToEdit({ ...withEditBox(form, 'small', l, d.boxes), weight: '950' }, l)
     expect(boxed).toEqual({
-      insured: false,
       weightGrams: 950,
       dimensionsCm: { length: 30, width: 20, height: 10 },
       boxId: 'small',
