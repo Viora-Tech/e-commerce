@@ -61,3 +61,30 @@ export const paymentProvidersContent = {
     },
   },
 } as const
+
+/**
+ * Settings → Payments → Add payment provider (Shopify's "Third-party payment providers" list and
+ * a provider's page before it is connected). Translated in `data/hi/payment-providers.ts`.
+ */
+export const addProviderContent = {
+  title: 'Payment providers',
+  back: 'Payments',
+  search: 'Filter payment providers',
+  filter: 'Filter by payment method',
+  clearFilter: 'Clear',
+  noResults: 'No providers match',
+  noResultsHelp: 'Try another word, or clear the payment method filter.',
+  fees: (fees: string) => `Fees · ${fees}`,
+  connected: 'Connected',
+  comingSoon: 'Coming soon',
+  open: (name: string) => `Open ${name}`,
+  detail: {
+    about: (name: string) => `About ${name}`,
+    methods: 'Payment methods',
+    methodsHelp: (name: string) => `The ways to pay ${name} takes at your checkout.`,
+    connect: 'Connect',
+    connecting: 'Opening…',
+    comingSoonHelp: 'This provider is not available yet. It will appear here when it is.',
+    learnMore: 'Setup guide',
+  },
+} as const

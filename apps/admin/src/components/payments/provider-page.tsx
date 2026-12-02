@@ -1,16 +1,12 @@
 'use client'
 
-import { PlugConnect, StarIcon } from '@commerce/ui/icons'
-import { Button } from '@commerce/ui/shadcn/button'
-import { Card, CardContent } from '@commerce/ui/shadcn/card'
-import Link from 'next/link'
+import { StarIcon } from '@commerce/ui/icons'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import ActionMenu from '@/components/layout/action-menu'
 import BackLink from '@/components/layout/back-link'
 import PageHeader from '@/components/layout/page-header'
 import SectionPageSkeleton from '@/components/layout/section-page-skeleton'
-import StatusChip from '@/components/layout/status-chip'
 import SettingsCard from '@/components/settings/settings-card'
 import LoadFailed from '@/components/states/load-failed'
 import { paymentProvidersContent } from '@/data/payment-providers'
@@ -19,13 +15,13 @@ import { razorpayWebsitesContent } from '@/data/razorpay-websites'
 import { useCopy } from '@/hooks/use-copy'
 import { useLoad } from '@/hooks/use-load'
 import { api } from '@/lib/api-client'
-import { routes } from '@/lib/routes'
 import GatewayLogo from './gateway-logo'
 import GatewayModeSwitch from './gateway-mode-switch'
 import PaymentCaptureCard from './payment-capture-card'
 import ProviderAboutCard from './provider-about-card'
 import ProviderActiveButton from './provider-active-button'
 import ProviderMethodsCard from './provider-methods-card'
+import ProviderPreview from './provider-preview'
 import { mainProviderId, providerStatus } from './provider-status'
 import ProviderStatusChip from './provider-status-chip'
 import RazorpayWebsiteList from './razorpay-website-list'
@@ -76,7 +72,11 @@ export default function ProviderPage({ providerId }: ProviderPageProps) {
 
   const gateway = setup.gateways.find((g) => g.id === providerId)
   const entry = catalogue.find((g) => g.id === providerId)
-  if (!gateway) {
+  // Not connected yet (or not shipped yet): Shopify's provider page from the Add provider list.
+  if (entry && !gateway?.configured) {
+    return <ProviderPreview entry={entry} gateway={gateway ?? null} />
+  }
+  if (!gateway?.configured) {
     return (
       <div className="flex flex-col gap-4">
         <BackLink href={PAYMENTS_PAGE_HREF} label={setupCopy.backToPayments} />
@@ -90,33 +90,6 @@ export default function ProviderPage({ providerId }: ProviderPageProps) {
   const lead = {
     kind: 'logo' as const,
     node: <GatewayLogo id={gateway.id} monogram={monogramOf(gateway.id)} size="lg" />,
-  }
-
-  if (!gateway.configured) {
-    return (
-      <div className="flex flex-col gap-4">
-        <PageHeader
-          title={gateway.name}
-          back={back}
-          lead={lead}
-          badges={<StatusChip tone="neutral">{copy.provider.notConnected}</StatusChip>}
-        />
-        <Card>
-          <CardContent className="flex flex-col gap-3">
-            {entry ? <p className="text-body text-foreground">{entry.blurb}</p> : null}
-            {entry ? <p className="text-body text-muted-foreground">{entry.fees}</p> : null}
-            <Button
-              className="w-fit self-end"
-              nativeButton={false}
-              render={<Link href={routes.apps.connect(gateway.id)} />}
-            >
-              <PlugConnect aria-hidden="true" />
-              {setupCopy.main.connect}
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
-    )
   }
 
   const several = setup.routing.gateways.length > 1

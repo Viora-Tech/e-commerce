@@ -1,4 +1,4 @@
-import { paymentProvidersContent } from '@/data/payment-providers'
+import { addProviderContent, paymentProvidersContent } from '@/data/payment-providers'
 import { translation } from '@/lib/i18n'
 
 export default [
@@ -61,6 +61,28 @@ export default [
         saved: 'सेव हो गया।',
         saveFailed: 'सेव नहीं हो सका। फिर से कोशिश करें।',
       },
+    },
+  }),
+  translation(addProviderContent, {
+    title: 'पेमेंट प्रोवाइडर',
+    back: 'पेमेंट',
+    search: 'पेमेंट प्रोवाइडर खोजें',
+    filter: 'पेमेंट तरीके से छाँटें',
+    clearFilter: 'हटाएँ',
+    noResults: 'कोई प्रोवाइडर नहीं मिला',
+    noResultsHelp: 'कोई दूसरा शब्द आज़माएँ, या पेमेंट तरीके का फ़िल्टर हटाएँ।',
+    fees: (fees: string) => `फ़ीस · ${fees}`,
+    connected: 'कनेक्टेड',
+    comingSoon: 'जल्द आ रहा है',
+    open: (name: string) => `${name} खोलें`,
+    detail: {
+      about: (name: string) => `${name} के बारे में`,
+      methods: 'पेमेंट तरीके',
+      methodsHelp: (name: string) => `आपके चेकआउट पर ${name} से लिए जाने वाले पेमेंट तरीके।`,
+      connect: 'कनेक्ट करें',
+      connecting: 'खुल रहा है…',
+      comingSoonHelp: 'यह प्रोवाइडर अभी उपलब्ध नहीं है। उपलब्ध होने पर यह यहाँ दिखेगा।',
+      learnMore: 'सेटअप गाइड',
     },
   }),
 ]
