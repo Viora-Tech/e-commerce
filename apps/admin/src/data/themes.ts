@@ -112,6 +112,8 @@ export const themesContent = {
     devices: 'Page loads by device',
     /** Shopify's strip at the top of Themes: the period pill and short metric names. */
     days: (n: number) => `${n} days`,
+    scrollBack: 'Show earlier stats',
+    scrollOn: 'Show more stats',
     short: { LCP: 'LCP P75', INP: 'INP P75', CLS: 'Cumulative Layout Shift' } as Record<
       string,
       string
