@@ -17,6 +17,7 @@ import {
 import { and, asc, eq, inArray, isNull, notInArray, or } from 'drizzle-orm'
 import { setStock } from '../inventory/levels'
 import type { ManualReason } from '../inventory/schemas'
+import { fillMissingSaleCost } from '../order/sale-cost-backfill'
 import { onHandleChange } from '../redirects/handle-change'
 import {
   type BulkEditError,
@@ -196,6 +197,7 @@ export async function bulkEdit(
     product: r.product ? normaliseProduct(r.product) : undefined,
     variant: r.variant ? normaliseVariant(r.variant) : undefined,
   }))
+  const costed: string[] = []
   for (const r of normalised) {
     const cur = current.get(r.variantId)
     if (!cur) {
@@ -439,6 +441,7 @@ export async function bulkEdit(
           .where(eq(variant.id, r.variantId))
         updatedVariants += 1
         if (keys.some((k) => BOX_KEYS.includes(k))) boxEdited.add(r.variantId)
+        if (keys.includes('costPaise') && r.variant.costPaise != null) costed.push(r.variantId)
         undoRow(r.variantId).variant = Object.fromEntries(
           keys.map((k) => [k, cur[k]]),
         ) as VariantCells
@@ -463,6 +466,8 @@ export async function bulkEdit(
   await settleEditedBoxes(tx, boxEdited)
 
   const editedProducts = [...undo.keys()].flatMap((v) => current.get(v)?.productId ?? [])
+  // Orders that sold a variant before it had a cost take the one just entered.
+  if (costed.length) await fillMissingSaleCost(tx, storeId, costed)
   await noteProductsChanged(tx, editedProducts, storeId)
   await noteProductEvent(tx, storeId, 'product.updated', editedProducts)
   await noteProductsPublished(
