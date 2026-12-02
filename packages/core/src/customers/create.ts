@@ -3,7 +3,7 @@ import { customer } from '@commerce/db'
 import { and, inArray, isNull, ne, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { createAddress } from '../accounts/addresses'
-import { AddressInputSchema, fieldErrors, normaliseMobile } from '../accounts/schemas'
+import { AddressInputSchema, fieldErrors, normaliseContactPhone } from '../accounts/schemas'
 import type { StoreContext } from '../context'
 import type { PrivacyActor } from '../privacy/audit'
 import { CONSENT_CHANNELS, type ConsentChannel } from '../privacy/client'
@@ -47,9 +47,10 @@ function cleanTags(tags: readonly string[]): string[] {
 }
 
 /**
- * The customer who already has this ten digit mobile. Checkout stores the number as typed, so
- * both the bare and the 91-prefixed forms are looked up: by blind index on encrypted rows, by
- * the plain value on rows the phone backfill has not reached.
+ * The customer who already has this phone: a ten digit Indian mobile, or a number abroad in
+ * E.164 (`+1…`). Checkout stores an Indian number as typed, so both the bare and the
+ * 91-prefixed forms are looked up: by blind index on encrypted rows, by the plain value on rows
+ * the phone backfill has not reached.
  */
 export async function customerWithPhone(
   ctx: StoreContext,
@@ -58,7 +59,9 @@ export async function customerWithPhone(
   /** Leave this customer out (the one about to take the number). */
   exceptId?: string,
 ): Promise<string | null> {
-  const forms = [mobile, `91${mobile}`]
+  const abroad = mobile.startsWith('+')
+  const forms = abroad ? [mobile] : [mobile, `91${mobile}`]
+  const plain = abroad ? [mobile, mobile.slice(1)] : [...forms, `+91${mobile}`, `+91 ${mobile}`]
   const [row] = await ctx.tx
     .select({ id: customer.id })
     .from(customer)
@@ -70,10 +73,7 @@ export async function customerWithPhone(
             customer.phoneIndex,
             forms.map((f) => phoneBlindIndex(f, secret)),
           ),
-          and(
-            isNull(customer.phoneIndex),
-            inArray(customer.phone, [...forms, `+91${mobile}`, `+91 ${mobile}`]),
-          ),
+          and(isNull(customer.phoneIndex), inArray(customer.phone, plain)),
         ),
       ),
     )
@@ -121,8 +121,11 @@ export async function createCustomer(
     if (parsed.success) email = parsed.data
     else errors.email = 'Enter a valid email address'
   }
-  const mobile = rawPhone ? normaliseMobile(rawPhone) : null
-  if (rawPhone && !mobile) errors.phone = 'Enter a ten digit mobile number'
+  // An Indian mobile as ten digits (as before); a number abroad in E.164 (`+13143419560`).
+  const mobile = rawPhone ? normaliseContactPhone(rawPhone) : null
+  if (rawPhone && !mobile) {
+    errors.phone = 'Enter a ten digit mobile number, or a number abroad with its country code'
+  }
   if (!rawEmail && !rawPhone) errors.email = 'Add an email or a mobile number'
   if (name && name.length > 200) errors.name = 'Too long'
   const note = input.note?.trim() || null
