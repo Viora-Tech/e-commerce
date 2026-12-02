@@ -36,6 +36,7 @@ import { readAttribution } from './attribution-cookie'
 import { clearCartId, readCartId, writeCartId } from './cart-cookie'
 import { checkoutCartId } from './checkout-context'
 import { checkoutErrorMessage } from './checkout-errors'
+import { outsideMarket } from './checkout-market'
 import { redirectAfterCheckout } from './checkout-redirect'
 import { repeatCheckoutResult, tooManyFromIp } from './checkout-repeat'
 import type { CheckoutResult } from './checkout-result'
@@ -330,6 +331,11 @@ export async function checkoutAction(submitted: CheckoutForm): Promise<CheckoutR
   const countryCode = checkoutCountry(form.countryCode)
   const abroad = isAbroad(countryCode)
   if (abroad && form.payment === 'cod') return { error: checkoutContent.errors.codAbroad }
+  // A market abroad (/us) ships to its own countries only: never a saved Indian address there.
+  const own = (await headers()).get(MARKET_HEADERS.ownCountries)
+  if (!nothingShips && outsideMarket(own, countryCode)) {
+    return { error: checkoutContent.errors.outsideMarket }
+  }
   // Cash on delivery is collected by the courier: with nothing to ship there is no one to collect it.
   if (nothingShips && !digitalOnly && form.payment === 'cod') {
     return { error: checkoutContent.errors.codUnavailable }

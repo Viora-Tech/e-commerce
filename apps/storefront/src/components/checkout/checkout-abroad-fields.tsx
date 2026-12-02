@@ -33,6 +33,15 @@ type CheckoutAbroadFieldsProps = {
 
 const abroad = content.abroad
 
+/** The country's own name for a field ("ZIP code"), marked optional when it is; else ours. */
+const fieldLabel = (
+  name: string | undefined,
+  required: boolean,
+  fallback: string,
+  fallbackOptional: string,
+): string =>
+  name ? (required ? name : abroad.optional(name)) : required ? fallback : fallbackOptional
+
 /**
  * The Delivery card's fields for an address outside India: name, street, apartment, then
  * city, region and postcode as the country writes them. No PIN code lookup or courier check:
@@ -57,7 +66,19 @@ export default function CheckoutAbroadFields({
   const regionNeeded = regionRequired(values.countryCode)
   // US states, Canadian provinces, Australian states: a list, so couriers get the code.
   const regions = regionList(values.countryCode)
-  const regionLabel = regionNeeded ? abroad.region : abroad.regionOptional
+  // "State" and "ZIP code" in the US, "Province" and "Postal code" in Canada.
+  const regionLabel = fieldLabel(
+    abroad.regionNames[values.countryCode],
+    regionNeeded,
+    abroad.region,
+    abroad.regionOptional,
+  )
+  const postcodeLabel = fieldLabel(
+    abroad.postcodeNames[values.countryCode],
+    postcodeRequired,
+    abroad.postcode,
+    abroad.postcodeOptional,
+  )
   const status = checking
     ? { text: content.delivery.checking, bad: false }
     : unserviceable
@@ -135,7 +156,7 @@ export default function CheckoutAbroadFields({
         )}
         <CheckoutField
           id={fieldId('pincode')}
-          label={postcodeRequired ? abroad.postcode : abroad.postcodeOptional}
+          label={postcodeLabel}
           required={postcodeRequired}
           autoComplete="postal-code"
           maxLength={12}

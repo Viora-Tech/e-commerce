@@ -28,6 +28,8 @@ export const MARKET_HEADERS = {
   prefix: 'x-market-prefix',
   /** Every country the store sells to, across its markets: `IN,AE,OM`. */
   countries: 'x-market-countries',
+  /** The countries of the shopper's own market (`US`, `AE,SA,QA`): checkout ships only there abroad. */
+  ownCountries: 'x-market-own-countries',
   /** Each country's currency, from the market selling there: `IN:INR,AE:AED`. */
   countryCurrencies: 'x-market-country-currencies',
   /** The market's languages, its own first, each with where it lives: `en=/ae,ar=/ar-ae`. */
@@ -218,6 +220,7 @@ export function marketHeaders(
     [MARKET_HEADERS.locale, pick.locale],
     [MARKET_HEADERS.prefix, pick.root.hostname ? '' : pick.root.prefix],
     [MARKET_HEADERS.countries, [...new Set(live.flatMap((m) => m.countries))].join(',')],
+    [MARKET_HEADERS.ownCountries, pick.market.countries.join(',')],
     [MARKET_HEADERS.countryCurrencies, countryCurrencies(live)],
     [MARKET_HEADERS.languages, languages.join(',')],
   ]

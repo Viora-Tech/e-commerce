@@ -78,9 +78,13 @@ export function useCheckoutForm(input: CheckoutFormInput) {
   const emiMinPaise = input.emiMinPaise ?? null
   const signIn = input.signIn ?? GUEST_EMAIL
   const countries = input.countries?.length ? input.countries : INDIA_ONLY
-  /** A country the picker offers; anything else (an old draft) is India. */
+  /** A country the picker offers; anything else (an old draft) is India, or the market's first abroad. */
   const offeredCountry = (code: string | undefined) =>
-    code && countries.includes(code) ? code : 'IN'
+    code && countries.includes(code)
+      ? code
+      : countries.includes('IN')
+        ? 'IN'
+        : (countries[0] ?? 'IN')
   const startCountry = offeredCountry(input.defaultCountry)
   /** Settings → Checkout → Form fields (#154). */
   const splitName = settings.fields.name === 'split'

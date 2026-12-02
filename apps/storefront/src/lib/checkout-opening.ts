@@ -8,7 +8,11 @@ import {
 import type { RememberedDetails } from '@/lib/checkout-remember'
 import { cleanPincode } from '@/lib/checkout-validation'
 
-/** This tab's draft as the form it reopens: a signed-in email wins, and the pick must be on offer. */
+/**
+ * This tab's draft as the form it reopens: a signed-in email wins, and the pick must be on offer.
+ * A draft from another country (an Indian address left in the tab, now on /us) starts the
+ * address over in the country on offer, so no PIN code or Indian street goes abroad.
+ */
 export function openFromDraft(
   draft: CheckoutFormState,
   form: CheckoutFormState,
@@ -18,9 +22,10 @@ export function openFromDraft(
     payments,
   }: { email?: string | null | undefined; countryCode: string; payments: string[] },
 ): CheckoutFormState {
+  const moved = countryCode !== (draft.countryCode || 'IN')
   return {
     ...draft,
-    countryCode,
+    ...(moved ? startOver(draft, countryCode) : { countryCode }),
     email: email ?? draft.email,
     payment: payments.includes(draft.payment) ? draft.payment : form.payment,
   }
@@ -34,7 +39,17 @@ export function openFromRemembered(
 ): CheckoutFormState {
   return country === (remembered.countryCode ?? 'IN')
     ? { ...form, ...remembered, countryCode: country }
-    : { ...form, ...remembered, ...addressForCountry(country) }
+    : { ...form, ...remembered, ...startOver(remembered, country) }
+}
+
+/** The address fields empty for a new country, the phone as that country's field reads it. */
+function startOver(form: { phone: string }, country: string) {
+  return {
+    ...addressForCountry(country),
+    line1: '',
+    line2: '',
+    phone: phoneForCountry(form.phone, country),
+  }
 }
 
 /** The form as the order action takes it. Settings → Checkout can split the name (#154). */

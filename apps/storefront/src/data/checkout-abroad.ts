@@ -12,6 +12,20 @@ export const checkoutAbroadContent = {
   regionOptional: 'State, province or region (optional)',
   postcode: 'Postcode',
   postcodeOptional: 'Postcode (optional)',
+  /** The region field as the country names it; others use `region`. */
+  regionNames: {
+    US: 'State',
+    CA: 'Province',
+    AU: 'State or territory',
+    AE: 'Emirate',
+    GB: 'County',
+    IE: 'County',
+  } as Partial<Record<string, string>>,
+  /** The postcode field as the country names it; others use `postcode`. */
+  postcodeNames: { US: 'ZIP code', CA: 'Postal code', IE: 'Eircode' } as Partial<
+    Record<string, string>
+  >,
+  optional: (label: string) => `${label} (optional)`,
   phone: 'Phone number',
   phoneHint: 'With the country code. The courier may call it on delivery.',
   phoneInvalid: 'Enter a phone number with its country code, like +61 412 345 678',
