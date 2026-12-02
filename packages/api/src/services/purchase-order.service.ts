@@ -114,10 +114,14 @@ export async function listPurchaseOrders(
       currency: purchaseOrder.currency,
       fxRate: purchaseOrder.fxRate,
       inboundShipmentId: purchaseOrder.inboundShipmentId,
+      /** The shipment it already came on (a picker shows it as taken). */
+      inboundShipmentNumber: inboundShipment.number,
+      inboundShipmentReference: inboundShipment.reference,
       createdAt: purchaseOrder.createdAt,
     })
     .from(purchaseOrder)
     .innerJoin(location, eq(location.id, purchaseOrder.locationId))
+    .leftJoin(inboundShipment, eq(inboundShipment.id, purchaseOrder.inboundShipmentId))
     .where(where)
     .orderBy(desc(purchaseOrder.number))
     .limit(q.perPage)
