@@ -43,16 +43,24 @@ export default function PracticeProgress({ progress }: PracticeProgressProps) {
           ))}
         </dl>
       </section>
-      <div className="flex items-start gap-3">
-        <span
-          aria-hidden="true"
-          className="flex size-12 shrink-0 flex-col items-center justify-center rounded-lg bg-primary-soft"
-        >
-          <AiIcon className="size-5 text-primary" />
-          <span className="text-micro text-primary">{p.badge}</span>
-        </span>
-        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <p className="text-body text-muted-foreground">{p.shaping}</p>
+      {/* The level as a round medal with its name in a pill, then the bar to the next level
+          (owner, 2 Dec 2026: the squeezed "Apprentice" tile looked wrong). */}
+      <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3">
+        <div className="flex items-center gap-3">
+          <span
+            aria-hidden="true"
+            className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary-soft ring-1 ring-primary/30"
+          >
+            <AiIcon className="size-5 text-primary" />
+          </span>
+          <div className="flex min-w-0 flex-col gap-1">
+            <span className="w-fit rounded-full bg-primary-soft px-2 py-0.5 text-caption font-medium text-primary">
+              {p.badge}
+            </span>
+            <p className="text-body text-muted-foreground">{p.shaping}</p>
+          </div>
+        </div>
+        <div className="flex flex-col gap-1.5">
           <Progress
             value={progress.intoLevel}
             max={INBOX_TRAINING_PER_LEVEL}
@@ -63,7 +71,7 @@ export default function PracticeProgress({ progress }: PracticeProgressProps) {
             <span className="text-muted-foreground">{p.level(progress.level + 1)}</span>
           </div>
         </div>
-      </div>
+      </section>
     </aside>
   )
 }
