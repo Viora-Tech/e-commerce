@@ -80,7 +80,7 @@ import {
   type WebhookRequest,
 } from '@commerce/shipping'
 import { orderAmounts } from './amounts'
-import { type AssignedCourier, bookedCharge, bookedService } from './booked'
+import { type AssignedCourier, actualChargeOf, bookedCharge, bookedService } from './booked'
 import { cancelByAwb } from './cancel'
 import { SHIPROCKET_CAPABILITIES } from './client'
 import { pickupAtBooking, scheduleShiprocketPickup } from './pickup'
@@ -632,6 +632,11 @@ export class ShiprocketProvider implements ShippingProvider {
     await cancelByAwb(this.id, (ref?.waybill || waybillOrRef).trim(), (path, body) =>
       this.postJson(path, body),
     )
+  }
+
+  /** What Shiprocket billed for a booked shipment, by its shipment id (`providerRef`, `./booked`). */
+  async actualCharge(ref: CancelRef): Promise<number | null> {
+    return actualChargeOf(<T>(path: string) => this.getJson<T>(path), ref.providerRef)
   }
 
   /** Create pickup for booked parcels whose pickup Shiprocket refused at booking (`./pickup`). */

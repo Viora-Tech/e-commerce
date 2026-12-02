@@ -290,6 +290,12 @@ const ALLOWLIST: AllowEntry[] = [
   { path: 'apps/worker/src/shipments-webhook.ts', exact: true, reason: WORKER },
   { path: 'apps/worker/src/shipping.ts', exact: true, reason: WORKER },
   { path: 'apps/worker/src/order-push.ts', exact: true, reason: WORKER },
+  {
+    path: 'apps/worker/src/courier-charges.ts',
+    exact: true,
+    reason:
+      'courier charge sweep lists stores through a SECURITY DEFINER helper (ids only) and reads the store shipping settings to resolve couriers, like order-push; the shipment queries live in core shipping/actual-charge.ts',
+  },
   { path: 'apps/worker/src/store-export.ts', exact: true, reason: WORKER },
   { path: 'apps/worker/src/home-cards.ts', exact: true, reason: WORKER },
   { path: 'apps/worker/src/review-summaries.ts', exact: true, reason: WORKER },

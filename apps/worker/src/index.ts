@@ -56,6 +56,7 @@ import { createBackInStockWorker } from './back-in-stock'
 import { BILLING_EVERY_MS, createBillingSweep } from './billing'
 import { BUG_REPORT_SYNC_EVERY_MS, createBugReportSync } from './bug-report-sync'
 import { CHANNEL_SYNC_EVERY_MS, createChannelSync } from './channel-sync'
+import { COURIER_CHARGES_EVERY_MS, createCourierChargeSync } from './courier-charges'
 import {
   CERTIFICATE_EVERY_MS,
   createCertificateSweep,
@@ -154,6 +155,7 @@ const unpaidExpiry = createUnpaidOrderExpiry(db, { settingsSecret: env.SETTINGS_
 const preorderBalance = createPreorderBalanceJob(db, { settingsSecret: env.SETTINGS_SECRET })
 const storeCreditExpiry = createStoreCreditExpiry(db)
 const paymentFees = createPaymentFeeSync(db, { settingsSecret: env.SETTINGS_SECRET })
+const courierCharges = createCourierChargeSync(db, { settingsSecret: env.SETTINGS_SECRET })
 const refundSync = createRefundSync(db, { settingsSecret: env.SETTINGS_SECRET })
 const tracker = createShippingTracker(db, { settingsSecret: env.SETTINGS_SECRET })
 const orderPusher = createOrderPusher(db, { settingsSecret: env.SETTINGS_SECRET })
@@ -333,6 +335,12 @@ const sweepList: Sweep[] = [
     schedule: every(PAYMENT_FEES_EVERY_MS),
     run: paymentFees.run,
     legacy: { queue: PAYMENT_FEES_QUEUE, scheduler: 'sync-payment-fees' },
+  },
+  // Couriers whose quote is not their bill: the billed charge read back after booking.
+  {
+    name: 'courier-charges',
+    schedule: every(COURIER_CHARGES_EVERY_MS),
+    run: courierCharges.run,
   },
   // Gateways without refund webhooks (Decentro): pending refunds asked about once a day.
   {

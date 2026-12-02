@@ -189,3 +189,39 @@ describe('Shiprocket booking truth', () => {
     expect(chargeOf({ data: { awb_data: null } })).toBeUndefined()
   })
 })
+
+describe('Shiprocket actual charge (read back after booking)', () => {
+  const login = { '/auth/login': () => json({ token: 'tok' }) }
+
+  it('reads the billed freight plus COD by shipment id: shipment -> order -> charges', async () => {
+    const f = fakeFetch({
+      ...login,
+      '/shipments/777': () => json({ data: { id: 777, order_id: 901 } }),
+      '/orders/show/901': () =>
+        json({ data: { awb_data: { charges: { freight_charges: '74.47', cod_charges: '30' } } } }),
+    })
+    const p = new ShiprocketProvider({ ...config, fetchImpl: f.impl })
+    expect(await p.actualCharge({ waybill: 'AWB1', providerRef: '777' })).toBe(10447)
+    expect(f.calls.map((c) => c.path).filter((x) => !x.endsWith('/auth/login'))).toEqual([
+      '/v1/external/shipments/777',
+      '/v1/external/orders/show/901',
+    ])
+  })
+
+  it('is null while Shiprocket has not priced the AWB, or without a shipment id', async () => {
+    const f = fakeFetch({
+      ...login,
+      '/shipments/777': () => json({ data: { order_id: 901 } }),
+      '/orders/show/901': () => json({ data: { awb_data: { charges: { freight_charges: '' } } } }),
+    })
+    const p = new ShiprocketProvider({ ...config, fetchImpl: f.impl })
+    expect(await p.actualCharge({ waybill: 'AWB1', providerRef: '777' })).toBeNull()
+    expect(await p.actualCharge({ waybill: 'AWB1', providerRef: null })).toBeNull()
+  })
+
+  it('throws when the call fails, so the sweep logs it and asks again', async () => {
+    const f = fakeFetch({ ...login, '/shipments/777': () => json({ message: 'down' }, 500) })
+    const p = new ShiprocketProvider({ ...config, fetchImpl: f.impl })
+    await expect(p.actualCharge({ waybill: 'AWB1', providerRef: '777' })).rejects.toThrow()
+  })
+})

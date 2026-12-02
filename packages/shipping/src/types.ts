@@ -520,6 +520,15 @@ export type ShippingProvider = {
   schedulePickup?(input: SchedulePickupInput): Promise<SchedulePickupResult>
   /** Present only when `capabilities` includes `ndr`. */
   ndrAction?(input: NdrActionInput): Promise<NdrActionResult>
+  /**
+   * Optional: what the courier billed for a booked shipment, in paise, read back after the
+   * booking (`ref` is the stored shipment's waybill and `providerRef`). Null while the courier
+   * has not priced it yet. For a courier whose quote is not its bill (`quoteIsCharge: false`)
+   * and whose booking answer can come before the price: core's courier charge sweep
+   * (`syncActualCharges`) asks a few hours after booking and daily for a week, and fills only a
+   * charge still empty. Throw CourierError when the call itself failed.
+   */
+  actualCharge?(ref: CancelRef): Promise<number | null>
   /** Present only when `capabilities` includes `wallet`. */
   getWalletBalance?(): Promise<WalletBalance>
   /**
