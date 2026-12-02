@@ -2,6 +2,7 @@ import {
   domainBareGuideContent,
   domainCertificateContent,
   domainEdgeContent,
+  domainStatusCardContent,
 } from '@/data/domains'
 import { translation } from '@/lib/i18n'
 
@@ -39,5 +40,22 @@ export default [
       'अगर आपका DNS होस्ट @ के लिए ALIAS या CNAME flattening देता है, तो A रिकॉर्ड की जगह उसे www वाली वैल्यू पर लगा सकते हैं।',
     aliasNo:
       'आपका DNS होस्ट ALIAS या CNAME flattening दे, तब भी A रिकॉर्ड ही लगाएँ: सिर्फ़ हमारा अपना पता ही बिना www वाले डोमेन से विज़िटर को www पर भेज सकता है।',
+  }),
+  translation(domainStatusCardContent, {
+    connected: {
+      title: 'आपका डोमेन जुड़ गया है',
+      body: (host: string) => `ग्राहक ${host} पर आपके स्टोर तक पहुँच सकते हैं।`,
+    },
+    pending: {
+      title: 'अपना डोमेन जोड़ना पूरा करें',
+      body: 'अपने डोमेन रजिस्ट्रार पर DNS रिकॉर्ड जोड़ें। हम हर कुछ मिनट में जाँचते हैं, और यह पेज अपने आप अपडेट होता है।',
+    },
+    failed: {
+      title: 'आपके डोमेन पर ध्यान देना है',
+      body: 'किसी वजह से यह डोमेन नहीं जुड़ पाया। क्या ठीक करना है, यह देखने के लिए नीचे की जाँच खोलें।',
+    },
+    managedBy: (name: string) => `${name} द्वारा प्रबंधित`,
+    platform: 'Koomerce',
+    targetInfo: 'डोमेन टारगेट और टाइप के बारे में',
   }),
 ]
