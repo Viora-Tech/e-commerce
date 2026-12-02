@@ -59,6 +59,7 @@ export const STORE_ROUTE_SEGMENTS: ReadonlySet<string> = new Set([
   'cart',
   'cart-preview',
   'checkout',
+  'checkout-preview',
   'cod',
   'collections',
   'collections.json',
