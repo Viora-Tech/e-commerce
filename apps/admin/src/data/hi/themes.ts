@@ -24,6 +24,7 @@ export default [
     presetBy: `${siteConfig.brand.name} की ओर से`,
     addPresetTheme: 'जोड़ें',
     addPresetLabel: (name: string) => `${name} जोड़ें`,
+    presetPreviewAlt: (name: string) => `${name} थीम का पूर्वावलोकन`,
     bringHeading: 'अपनी Shopify थीम लाएँ',
     rollouts: {
       heading: 'अपने ऑनलाइन स्टोर के बदलाव शेड्यूल करें',

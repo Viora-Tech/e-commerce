@@ -27,6 +27,7 @@ export const themesContent = {
     presetBy: `by ${siteConfig.brand.name}`,
     addPresetTheme: 'Add',
     addPresetLabel: (name: string) => `Add ${name}`,
+    presetPreviewAlt: (name: string) => `${name} theme preview`,
     bringHeading: 'Bring your Shopify theme',
     rollouts: {
       heading: 'Schedule changes to your online store',
