@@ -5,6 +5,8 @@ import { useCopy } from '@/hooks/use-copy'
 
 type DomainStatusBadgeProps = {
   domain: Pick<DomainView, 'status' | 'sslStatus' | 'sslReason' | 'heldElsewhere'>
+  /** Draw the chip's dot (default). Shopify's domain badges are a plain tinted pill. */
+  dot?: boolean
 }
 
 type Tone = 'success' | 'attention' | 'danger' | 'info'
@@ -30,7 +32,7 @@ function domainStatus(
 }
 
 /** Status pill for a domain row or header. */
-export default function DomainStatusBadge({ domain }: DomainStatusBadgeProps) {
+export default function DomainStatusBadge({ domain, dot = true }: DomainStatusBadgeProps) {
   // Hooks
   const copy = useCopy(domainsContent)
   const certificate = useCopy(domainCertificateContent)
@@ -39,5 +41,9 @@ export default function DomainStatusBadge({ domain }: DomainStatusBadgeProps) {
   // Render logic
   const { label, tone } = domainStatus(domain, copy, certificate, edge)
 
-  return <StatusChip tone={tone}>{label}</StatusChip>
+  return (
+    <StatusChip tone={tone} dot={dot}>
+      {label}
+    </StatusChip>
+  )
 }

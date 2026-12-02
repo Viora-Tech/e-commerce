@@ -3,22 +3,17 @@
 import type { DomainView } from '@commerce/core'
 import type { DomainTargets } from '@commerce/core/domains'
 import { permissions } from '@commerce/core/permissions'
-import { ExternalLink, Globe, PlugConnect, Settings } from '@commerce/ui/icons'
+import { PlugConnect } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
+import { Table, TableBody, TableHead, TableHeader, TableRow } from '@commerce/ui/shadcn/table'
 import { useState } from 'react'
-import ActionMenu from '@/components/layout/action-menu'
+import DataCard from '@/components/layout/data-card'
 import PageHeader from '@/components/layout/page-header'
-import StatusChip from '@/components/layout/status-chip'
-import SettingsTable from '@/components/settings/settings-table'
-import SettingsTableCell from '@/components/settings/settings-table-cell'
-import SettingsTableRow from '@/components/settings/settings-table-row'
-import { domainEdgeContent, domainsContent } from '@/data/domains'
+import { domainsContent } from '@/data/domains'
 import { useCopy } from '@/hooks/use-copy'
 import { usePermissions } from '@/hooks/use-permissions'
-import { routes } from '@/lib/routes'
 import ConnectDomainDialog from './connect-domain-dialog'
-import DomainStatusBadge from './domain-status-badge'
+import DomainListRow, { type DomainTree } from './domain-list-row'
 
 type DomainsSettingsProps = {
   domains: DomainView[]
@@ -31,20 +26,35 @@ type DomainsSettingsProps = {
 /** A domain that sends its visitors on to the primary: Shopify nests these under it. */
 const redirects = (d: DomainView) => !d.isPrimary && (d.redirectToPrimary || d.redirectOnly)
 
-/** Primary first with its redirecting domains under it, then every other domain. */
-function ordered(domains: DomainView[]): { domain: DomainView; nested: boolean }[] {
+/**
+ * Primary first with its redirecting domains under it (joined by tree lines), then every other
+ * domain.
+ */
+function ordered(domains: DomainView[]): { domain: DomainView; tree: DomainTree }[] {
   const primary = domains.find((d) => d.isPrimary)
-  if (!primary) return domains.map((domain) => ({ domain, nested: false }))
+  if (!primary) return domains.map((domain) => ({ domain, tree: 'none' }))
+  const children = domains.filter(redirects)
   return [
-    { domain: primary, nested: false },
-    ...domains.filter(redirects).map((domain) => ({ domain, nested: true })),
+    { domain: primary, tree: children.length > 0 ? 'parent' : 'none' },
+    ...children.map((domain, i) => ({
+      domain,
+      tree: i === children.length - 1 ? ('last' as const) : ('child' as const),
+    })),
     ...domains
       .filter((d) => !d.isPrimary && !redirects(d))
-      .map((domain) => ({ domain, nested: false })),
+      .map((domain) => ({ domain, tree: 'none' as const })),
   ]
 }
 
-/** Settings → Domains, as Shopify's: one table of every domain, primary first, and Connect existing. */
+/** Shopify's grey header cells, inset in the card with rounded ends. */
+const HEAD_CELL =
+  'h-8 bg-muted px-2 py-0 text-period font-medium text-muted-foreground first:rounded-l-lg last:rounded-r-lg'
+
+/**
+ * Settings → Domains, copied from Shopify: no intro line, Connect existing at the right of the
+ * title, and one compact table (grey header row; the primary domain with its globe and Primary
+ * badge; its redirecting domains joined to it by tree lines; Preview and Edit on hover).
+ */
 export default function DomainsSettings({
   domains,
   apexRedirectOnly,
@@ -53,18 +63,7 @@ export default function DomainsSettings({
   // Hooks
   const copy = useCopy(domainsContent)
   const { hasPermission } = usePermissions()
-  const edge = useCopy(domainEdgeContent)
   const [connectOpen, setConnectOpen] = useState(false)
-
-  // Helpers
-  /** The quiet line under a domain: what it still needs, or why it is not live. */
-  const domainLine = (d: DomainView): string | null => {
-    if (d.heldElsewhere) return edge.held
-    if (d.sslStatus === 'failed' && d.error) return d.error
-    if (d.kind === 'custom' && d.status === 'pending') return copy.list.addRecords
-    if (d.kind === 'platform' && !d.isPrimary) return copy.list.platform
-    return null
-  }
 
   // Render logic
   const canManage = hasPermission(permissions.SETTINGS_MANAGE)
@@ -74,7 +73,6 @@ export default function DomainsSettings({
     <div className="flex flex-col gap-4">
       <PageHeader
         title={copy.title}
-        subtitle={copy.intro}
         actions={
           canManage ? (
             <Button variant="outline" onClick={() => setConnectOpen(true)}>
@@ -85,73 +83,24 @@ export default function DomainsSettings({
         }
       />
 
-      <SettingsTable
-        actions
-        columns={[{ label: copy.list.columns.domain }, { label: copy.list.columns.status }]}
-      >
-        {rows.map(({ domain: d, nested }) => {
-          const line = domainLine(d)
-          const failed = d.heldElsewhere || (d.sslStatus === 'failed' && d.error)
-          return (
-            <SettingsTableRow key={d.id} href={routes.settings.domain(d.id)}>
-              <SettingsTableCell>
-                <span className={nested ? 'ml-6 flex gap-2 border-l pl-3' : 'flex gap-2'}>
-                  {nested ? null : (
-                    <Globe
-                      aria-hidden="true"
-                      className="mt-0.5 size-4 shrink-0 text-muted-foreground"
-                    />
-                  )}
-                  <span className="flex min-w-0 flex-col gap-0.5">
-                    <span className="flex min-w-0 items-center gap-2">
-                      <Link
-                        href={routes.settings.domain(d.id)}
-                        className="truncate text-body-strong text-ink-strong hover:underline"
-                      >
-                        {d.hostname}
-                      </Link>
-                      {d.isPrimary ? (
-                        <StatusChip variant="outline" dot={false}>
-                          {copy.list.isPrimary}
-                        </StatusChip>
-                      ) : null}
-                    </span>
-                    {line ? (
-                      <span
-                        className={`text-caption ${failed ? 'text-destructive' : 'text-muted-foreground'}`}
-                      >
-                        {line}
-                      </span>
-                    ) : null}
-                  </span>
-                </span>
-              </SettingsTableCell>
-              <SettingsTableCell>
-                <DomainStatusBadge domain={d} />
-              </SettingsTableCell>
-              <SettingsTableCell className="w-12 text-right">
-                <ActionMenu
-                  label={copy.list.actions(d.hostname)}
-                  items={[
-                    {
-                      label: copy.list.preview,
-                      icon: ExternalLink,
-                      href: `https://${d.hostname}`,
-                      newTab: true,
-                      hidden: d.status !== 'active',
-                    },
-                    {
-                      label: copy.list.details,
-                      icon: Settings,
-                      href: routes.settings.domain(d.id),
-                    },
-                  ]}
-                />
-              </SettingsTableCell>
-            </SettingsTableRow>
-          )
-        })}
-      </SettingsTable>
+      <DataCard className="h-auto p-1">
+        <Table className="border-separate border-spacing-0">
+          <TableHeader>
+            <TableRow className="border-0 hover:bg-transparent">
+              <TableHead className={HEAD_CELL}>{copy.list.columns.domain}</TableHead>
+              <TableHead className={`${HEAD_CELL} w-32`}>{copy.list.columns.status}</TableHead>
+              <TableHead className={`${HEAD_CELL} w-20`}>
+                <span className="sr-only">{copy.list.manage}</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map(({ domain, tree }) => (
+              <DomainListRow key={domain.id} domain={domain} tree={tree} />
+            ))}
+          </TableBody>
+        </Table>
+      </DataCard>
 
       <ConnectDomainDialog
         open={connectOpen}
