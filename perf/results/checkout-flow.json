@@ -1,0 +1,9 @@
+{
+  "checkoutPageMs": 280,
+  "quoteMs": 20,
+  "placeOrderMs": 550,
+  "finalUrl": "/checkout/thank-you/D17",
+  "paymentOptions": ["Snapmint", "Cash on delivery"],
+  "errors": [],
+  "alert": ""
+}

@@ -1,0 +1,569 @@
+[
+  {
+    "proc": "dashboard.summary",
+    "route": "(explicit)",
+    "input": "{\"json\":{\"mapRange\":\"24h\"}}",
+    "p50": 77,
+    "p95": 79,
+    "max": 79,
+    "status": 200
+  },
+  {
+    "proc": "seo.health",
+    "route": "/settings/store-health",
+    "input": "{}",
+    "p50": 56,
+    "p95": 61,
+    "max": 61,
+    "status": 200
+  },
+  {
+    "proc": "analytics.overview",
+    "route": "(explicit)",
+    "input": "{\"json\":{\"range\":{\"key\":\"90d\"}}}",
+    "p50": 48,
+    "p95": 52,
+    "max": 52,
+    "status": 200
+  },
+  {
+    "proc": "loyalty.members.list",
+    "route": "/apps/loyalty/members",
+    "input": "{\"json\":{\"page\":1,\"perPage\":50,\"status\":\"all\",\"sort\":\"joined\",\"dir\":\"desc\"}}",
+    "p50": 43,
+    "p95": 49,
+    "max": 49,
+    "status": 200
+  },
+  {
+    "proc": "orders.list",
+    "route": "(explicit)",
+    "input": "{\"json\":{\"page\":20,\"perPage\":50}}",
+    "p50": 43,
+    "p95": 50,
+    "max": 50,
+    "status": 200
+  },
+  {
+    "proc": "analytics.overview",
+    "route": "(explicit)",
+    "input": "{\"json\":{\"range\":{\"key\":\"30d\"}}}",
+    "p50": 41,
+    "p95": 43,
+    "max": 43,
+    "status": 200
+  },
+  {
+    "proc": "orders.list",
+    "route": "(explicit)",
+    "input": "{\"json\":{\"page\":1,\"perPage\":50,\"search\":\"ra\"}}",
+    "p50": 38,
+    "p95": 41,
+    "max": 41,
+    "status": 200
+  },
+  {
+    "proc": "deliveryOptions.status",
+    "route": "/apps/delivery-options",
+    "input": "{}",
+    "p50": 35,
+    "p95": 59,
+    "max": 59,
+    "status": 200
+  },
+  {
+    "proc": "orders.list",
+    "route": "(explicit)",
+    "input": "{\"json\":{\"page\":1,\"perPage\":50,\"product\":\"pad\"}}",
+    "p50": 35,
+    "p95": 37,
+    "max": 37,
+    "status": 200
+  },
+  {
+    "proc": "notifications.preview",
+    "route": "/settings/notifications/[messageId]",
+    "input": "{\"json\":{\"id\":\"order_placed\"}}",
+    "p50": 32,
+    "p95": 34,
+    "max": 34,
+    "status": 200
+  },
+  {
+    "proc": "activity.feed",
+    "route": "/settings/payments/advanced",
+    "input": "{}",
+    "p50": 31,
+    "p95": 36,
+    "max": 36,
+    "status": 200
+  },
+  {
+    "proc": "backInStock.overview",
+    "route": "/apps/back-in-stock",
+    "input": "{\"json\":{\"from\":\"2026-11-02T18:30:00.000Z\",\"to\":\"2026-12-02T18:30:00.000Z\"},\"meta\":[[1,\"from\"],[1,\"to\"]]}",
+    "p50": 29,
+    "p95": 31,
+    "max": 31,
+    "status": 200
+  },
+  {
+    "proc": "orders.listPage",
+    "route": "(explicit)",
+    "input": "{\"json\":{\"page\":1,\"perPage\":50}}",
+    "p50": 29,
+    "p95": 41,
+    "max": 41,
+    "status": 200
+  },
+  {
+    "proc": "deliveryOptions.overview",
+    "route": "/apps/delivery-options",
+    "input": "{}",
+    "p50": 28,
+    "p95": 44,
+    "max": 44,
+    "status": 200
+  },
+  {
+    "proc": "orders.list",
+    "route": "(explicit)",
+    "input": "{\"json\":{\"page\":1,\"perPage\":50}}",
+    "p50": 27,
+    "p95": 31,
+    "max": 31,
+    "status": 200
+  },
+  {
+    "proc": "orders.list",
+    "route": "(explicit)",
+    "input": "{\"json\":{\"page\":1,\"perPage\":50,\"destination\":\"international\"}}",
+    "p50": 27,
+    "p95": 34,
+    "max": 34,
+    "status": 200
+  },
+  {
+    "proc": "apps.list",
+    "route": "/apps",
+    "input": "{}",
+    "p50": 26,
+    "p95": 28,
+    "max": 28,
+    "status": 200
+  },
+  {
+    "proc": "products.list",
+    "route": "/online-store/pages/[id]/content",
+    "input": "{\"json\":{\"page\":1,\"perPage\":100,\"status\":\"active\"}}",
+    "p50": 26,
+    "p95": 30,
+    "max": 30,
+    "status": 200
+  },
+  {
+    "proc": "staff.members",
+    "route": "/settings/staff",
+    "input": "{}",
+    "p50": 25,
+    "p95": 28,
+    "max": 28,
+    "status": 200
+  },
+  {
+    "proc": "returns.forOrder",
+    "route": "/orders/[id]",
+    "input": "{\"json\":{\"orderId\":\"01a23293-c560-77e9-93ee-cffb887d3193\"}}",
+    "p50": 24,
+    "p95": 25,
+    "max": 25,
+    "status": 200
+  },
+  {
+    "proc": "customerAccounts.get",
+    "route": "/settings/customer-accounts",
+    "input": "{}",
+    "p50": 24,
+    "p95": 26,
+    "max": 26,
+    "status": 200
+  },
+  {
+    "proc": "orders.list",
+    "route": "(explicit)",
+    "input": "{\"json\":{\"page\":1,\"perPage\":50,\"view\":\"unfulfilled\"}}",
+    "p50": 24,
+    "p95": 32,
+    "max": 32,
+    "status": 200
+  },
+  {
+    "proc": "shipments.counts",
+    "route": "/orders/shipments",
+    "input": "{}",
+    "p50": 23,
+    "p95": 25,
+    "max": 25,
+    "status": 200
+  },
+  {
+    "proc": "products.list",
+    "route": "(explicit)",
+    "input": "{\"json\":{\"page\":1,\"perPage\":50}}",
+    "p50": 23,
+    "p95": 26,
+    "max": 26,
+    "status": 200
+  },
+  {
+    "proc": "shipments.courierOverview",
+    "route": "/apps/delhivery",
+    "input": "{\"json\":{\"provider\":\"delhivery\"}}",
+    "p50": 22,
+    "p95": 33,
+    "max": 33,
+    "status": 200
+  },
+  {
+    "proc": "taxes.get",
+    "route": "/settings/taxes",
+    "input": "{}",
+    "p50": 22,
+    "p95": 26,
+    "max": 26,
+    "status": 200
+  },
+  {
+    "proc": "orders.list",
+    "route": "(explicit)",
+    "input": "{\"json\":{\"page\":1,\"perPage\":50,\"view\":\"unpaid\",\"paymentMethod\":\"cod\"}}",
+    "p50": 22,
+    "p95": 28,
+    "max": 28,
+    "status": 200
+  },
+  {
+    "proc": "customers.list",
+    "route": "(explicit)",
+    "input": "{\"json\":{\"page\":1,\"perPage\":8,\"search\":\"ra\"}}",
+    "p50": 22,
+    "p95": 28,
+    "max": 28,
+    "status": 200
+  },
+  {
+    "proc": "gstInvoices.forOrder",
+    "route": "/orders/[id]",
+    "input": "{\"json\":{\"orderId\":\"01a23293-c560-77e9-93ee-cffb887d3193\"}}",
+    "p50": 21,
+    "p95": 23,
+    "max": 23,
+    "status": 200
+  },
+  {
+    "proc": "inbox.knowledge.list",
+    "route": "/sales-channels/inbox/knowledge",
+    "input": "{}",
+    "p50": 21,
+    "p95": 41,
+    "max": 41,
+    "status": 200
+  },
+  {
+    "proc": "products.list",
+    "route": "(explicit)",
+    "input": "{\"json\":{\"page\":1,\"perPage\":8,\"search\":\"pad\"}}",
+    "p50": 21,
+    "p95": 23,
+    "max": 23,
+    "status": 200
+  },
+  {
+    "proc": "customers.list",
+    "route": "(explicit)",
+    "input": "{\"json\":{\"page\":1,\"perPage\":50}}",
+    "p50": 21,
+    "p95": 23,
+    "max": 23,
+    "status": 200
+  },
+  {
+    "proc": "shipments.wallets",
+    "route": "/orders/shipments",
+    "input": "{}",
+    "p50": 20,
+    "p95": 21,
+    "max": 21,
+    "status": 200
+  },
+  {
+    "proc": "dashboard.summaryExtras",
+    "route": "(explicit)",
+    "input": "{}",
+    "p50": 20,
+    "p95": 22,
+    "max": 22,
+    "status": 200
+  },
+  {
+    "proc": "gstInvoices.get",
+    "route": "/apps/gst-invoices/invoices/[id]",
+    "input": "{\"json\":{\"id\":\"01a1eedd-79d1-7249-9450-1f1e43f732d9\"}}",
+    "p50": 19,
+    "p95": 21,
+    "max": 21,
+    "status": 200
+  },
+  {
+    "proc": "shipments.list",
+    "route": "/apps/delhivery",
+    "input": "{\"json\":{\"provider\":\"delhivery\",\"page\":1,\"perPage\":4}}",
+    "p50": 19,
+    "p95": 21,
+    "max": 21,
+    "status": 200
+  },
+  {
+    "proc": "store.getPayments",
+    "route": "/settings/payments/advanced",
+    "input": "{}",
+    "p50": 18,
+    "p95": 20,
+    "max": 20,
+    "status": 200
+  },
+  {
+    "proc": "store.getShipping",
+    "route": "/orders/shipments",
+    "input": "{}",
+    "p50": 18,
+    "p95": 26,
+    "max": 26,
+    "status": 200
+  },
+  {
+    "proc": "staff.roles",
+    "route": "/settings/staff",
+    "input": "{}",
+    "p50": 18,
+    "p95": 20,
+    "max": 20,
+    "status": 200
+  },
+  {
+    "proc": "orders.facets",
+    "route": "/orders",
+    "input": "{}",
+    "p50": 18,
+    "p95": 20,
+    "max": 20,
+    "status": 200
+  },
+  {
+    "proc": "customers.overview",
+    "route": "(explicit)",
+    "input": "{}",
+    "p50": 18,
+    "p95": 19,
+    "max": 19,
+    "status": 200
+  },
+  {
+    "proc": "ai.status",
+    "route": "/settings/payments/advanced",
+    "input": "{}",
+    "p50": 17,
+    "p95": 19,
+    "max": 19,
+    "status": 200
+  },
+  {
+    "proc": "notifications.overview",
+    "route": "/settings/notifications/branding",
+    "input": "{}",
+    "p50": 17,
+    "p95": 18,
+    "max": 18,
+    "status": 200
+  },
+  {
+    "proc": "store.current",
+    "route": "/apps",
+    "input": "{}",
+    "p50": 17,
+    "p95": 19,
+    "max": 19,
+    "status": 200
+  },
+  {
+    "proc": "inbox.counts",
+    "route": "/sales-channels/inbox/conversations",
+    "input": "{}",
+    "p50": 17,
+    "p95": 20,
+    "max": 20,
+    "status": 200
+  },
+  {
+    "proc": "appearance.get",
+    "route": "/account/appearance",
+    "input": "{}",
+    "p50": 17,
+    "p95": 19,
+    "max": 19,
+    "status": 200
+  },
+  {
+    "proc": "shortLinks.trend",
+    "route": "/growth/links",
+    "input": "{}",
+    "p50": 17,
+    "p95": 21,
+    "max": 21,
+    "status": 200
+  },
+  {
+    "proc": "shortLinks.list",
+    "route": "/growth/links",
+    "input": "{\"json\":{\"page\":1,\"perPage\":25}}",
+    "p50": 17,
+    "p95": 21,
+    "max": 21,
+    "status": 200
+  },
+  {
+    "proc": "discounts.list",
+    "route": "/apps/cart-upsell",
+    "input": "{\"json\":{\"page\":1,\"perPage\":1,\"managedBy\":[\"cart-upsell\"]}}",
+    "p50": 17,
+    "p95": 18,
+    "max": 18,
+    "status": 200
+  },
+  {
+    "proc": "discounts.list",
+    "route": "/apps/cart-upsell",
+    "input": "{\"json\":{\"page\":1,\"perPage\":1,\"managedBy\":[\"cart-upsell\"],\"lifecycle\":\"active\"}}",
+    "p50": 17,
+    "p95": 18,
+    "max": 18,
+    "status": 200
+  },
+  {
+    "proc": "activityLog.listPeople",
+    "route": "/settings/activity",
+    "input": "{}",
+    "p50": 17,
+    "p95": 18,
+    "max": 18,
+    "status": 200
+  },
+  {
+    "proc": "activityLog.list",
+    "route": "/settings/activity",
+    "input": "{\"json\":{\"limit\":50,\"offset\":0}}",
+    "p50": 17,
+    "p95": 19,
+    "max": 19,
+    "status": 200
+  },
+  {
+    "proc": "inbox.list",
+    "route": "(explicit)",
+    "input": "{\"json\":{\"view\":\"open\"}}",
+    "p50": 17,
+    "p95": 20,
+    "max": 20,
+    "status": 200
+  },
+  {
+    "proc": "umami.report",
+    "route": "/analytics",
+    "input": "{\"json\":{\"range\":{\"key\":\"custom\",\"from\":\"2026-11-03\",\"to\":\"2026-12-02\"}}}",
+    "p50": 16,
+    "p95": 18,
+    "max": 18,
+    "status": 200
+  },
+  {
+    "proc": "inbox.quickReplies.list",
+    "route": "/sales-channels/inbox/conversations",
+    "input": "{}",
+    "p50": 16,
+    "p95": 19,
+    "max": 19,
+    "status": 200
+  },
+  {
+    "proc": "shipments.listPickups",
+    "route": "/orders/shipments/[id]",
+    "input": "{}",
+    "p50": 16,
+    "p95": 16,
+    "max": 16,
+    "status": 200
+  },
+  {
+    "proc": "checkoutSettings.get",
+    "route": "/settings/checkout",
+    "input": "{}",
+    "p50": 16,
+    "p95": 20,
+    "max": 20,
+    "status": 200
+  },
+  {
+    "proc": "loyalty.tiers.list",
+    "route": "/apps/loyalty/members",
+    "input": "{}",
+    "p50": 16,
+    "p95": 17,
+    "max": 17,
+    "status": 200
+  },
+  {
+    "proc": "orders.stats",
+    "route": "(explicit)",
+    "input": "{}",
+    "p50": 16,
+    "p95": 26,
+    "max": 26,
+    "status": 200
+  },
+  {
+    "proc": "staff.me",
+    "route": "/settings/payments/advanced",
+    "input": "{}",
+    "p50": 15,
+    "p95": 18,
+    "max": 18,
+    "status": 200
+  },
+  {
+    "proc": "approvals.counts",
+    "route": "/settings/payments/advanced",
+    "input": "{}",
+    "p50": 15,
+    "p95": 17,
+    "max": 17,
+    "status": 200
+  },
+  {
+    "proc": "analytics.targets.list",
+    "route": "/analytics",
+    "input": "{}",
+    "p50": 15,
+    "p95": 19,
+    "max": 19,
+    "status": 200
+  },
+  {
+    "proc": "inbox.settings.get",
+    "route": "/online-store/themes/[id]/editor",
+    "input": "{}",
+    "p50": 15,
+    "p95": 16,
+    "max": 16,
+    "status": 200
+  }
+]

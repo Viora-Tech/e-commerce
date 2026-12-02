@@ -1,0 +1,54 @@
+{
+  "runs": 30,
+  "rows": [
+    {
+      "page": "home",
+      "path": "/",
+      "p50": 122,
+      "p95": 144,
+      "max": 161
+    },
+    {
+      "page": "collection",
+      "path": "/collections/1337gears",
+      "p50": 133,
+      "p95": 163,
+      "max": 163
+    },
+    {
+      "page": "product",
+      "path": "/products/8k-dongle",
+      "p50": 122,
+      "p95": 151,
+      "max": 165
+    },
+    {
+      "page": "cart",
+      "path": "/cart",
+      "p50": 117,
+      "p95": 137,
+      "max": 187
+    },
+    {
+      "page": "checkout",
+      "path": "/checkout",
+      "p50": 54,
+      "p95": 67,
+      "max": 95
+    },
+    {
+      "page": "search",
+      "path": "/search?q=8k",
+      "p50": 132,
+      "p95": 150,
+      "max": 154
+    },
+    {
+      "page": "page",
+      "path": "/pages/about",
+      "p50": 118,
+      "p95": 153,
+      "max": 156
+    }
+  ]
+}
