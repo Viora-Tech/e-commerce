@@ -6,9 +6,12 @@
  * WHY:   Margin is what a merchant decides prices and ads on. Shopify cannot show it for
  *        imported goods because it has no landed cost; we do (inventory/landed-cost.ts).
  *        PROFIT_FORMULA, all integer paise:
- *          net sales   = what the shopper paid less refunds, without the GST inside it
- *                        ((total − refunded) × (total − GST) ÷ total, rounded half up); a
- *                        cancelled or RTO'd order counts only the money actually collected
+ *          net sales   = what the shopper keeps paid, without the GST inside it
+ *                        (kept × (total − GST) ÷ total, rounded half up). Kept is the order
+ *                        total less refunds; when the money taken is known (a cancelled or
+ *                        RTO'd order, or one paid for more than its total, e.g. edited down
+ *                        after payment) it is that money less refunds, never more than the
+ *                        total. A refund is taken off once, from what was actually paid
  *          − goods     = each unit's cost at sale (`order_line.cost_at_sale_paise`, the
  *                        weighted average landed cost when it sold) for units not put back
  *                        in stock after a return
@@ -241,8 +244,9 @@ export type ProfitInput = {
   taxPaise: number
   refundedPaise: number
   /**
-   * Money actually taken, for an order that will not be paid in full (cancelled, or sent back
-   * undelivered): its net sales come from this instead of the order total. Null for a live order.
+   * Money actually taken (before refunds), for an order that will not be paid in full (cancelled,
+   * or sent back undelivered) or one paid for more than its total (edited down after payment):
+   * its net sales come from this less refunds, capped at the total. Null otherwise.
    */
   collectedPaise: number | null
   lines: readonly ProfitLine[]
@@ -302,8 +306,13 @@ export type OrderProfit = {
 /** PROFIT_FORMULA as a pure function: see the header. */
 export function computeOrderProfit(input: ProfitInput): OrderProfit {
   const total = Math.max(0, input.totalPaise)
-  const base = input.collectedPaise === null ? total : Math.min(total, input.collectedPaise)
-  const kept = Math.max(0, base - Math.max(0, input.refundedPaise))
+  const refunded = Math.max(0, input.refundedPaise)
+  // Refunds come off what was actually taken, then capped at the total: an order edited down
+  // after payment refunds the difference, which must not also come off the lower total.
+  const kept =
+    input.collectedPaise === null
+      ? Math.max(0, total - refunded)
+      : Math.min(total, Math.max(0, input.collectedPaise - refunded))
   const exGst = Math.max(0, total - Math.max(0, input.taxPaise))
   const netSalesPaise = total > 0 ? Math.round((kept * exGst) / total) : 0
 
