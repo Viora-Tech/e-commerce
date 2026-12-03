@@ -15,6 +15,7 @@ import {
 import { defaultCheckoutCountry } from '@commerce/core/checkout-address'
 import { initiateCheckoutEventId } from '@commerce/core/pixels'
 import { orderSharingOffered } from '@commerce/core/pixels/server'
+import { storeMarkets } from '@commerce/db'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import PixelTrack from '@/components/analytics/pixel-track'
@@ -22,10 +23,11 @@ import CheckoutForm from '@/components/checkout/checkout-form'
 import { emiHintContent } from '@/data/product'
 import { readCartId } from '@/lib/cart-cookie'
 import { withThemeLogo } from '@/lib/checkout-look'
-import { checkoutMarket } from '@/lib/checkout-market'
+import { abroadStorePath, checkoutMarket, sellsElsewhere } from '@/lib/checkout-market'
 import { readCheckoutSession } from '@/lib/checkout-session'
 import { requestConsent } from '@/lib/consent-cookie'
 import { currentCustomer } from '@/lib/customer-session'
+import { db } from '@/lib/db'
 import { cartDiscountView } from '@/lib/discount-view'
 import { storeEmiOffers } from '@/lib/emi-offers'
 import { requestChargeCurrency } from '@/lib/market-pricing'
@@ -81,6 +83,7 @@ export default async function CheckoutPage({ params }: Params) {
     emiApp,
     methodRules,
     countries,
+    markets,
   ] = await Promise.all([
     storeSignIn(storeId),
     inStore(storeId, (tx) => storeCheckoutMethods(tx, storeId, { currency: chargeCurrency })),
@@ -96,14 +99,24 @@ export default async function CheckoutPage({ params }: Params) {
     inStore(storeId, (tx) => storePaymentMethodRules(tx, storeId)),
     // The Country picker: India plus every country a shipping zone covers.
     inStore(storeId, (tx) => storeCheckoutCountries(tx)),
+    // The store's markets (enabled or not): with markets abroad, India's checkout is India only.
+    storeMarkets(db(), storeId),
   ])
   const requestHeaders = await headers()
+  const own = requestHeaders.get(MARKET_HEADERS.ownCountries)
   // A market abroad (/us): only its own countries, no saved Indian addresses, no EMI line.
+  // India's market: India only once other markets sell abroad (their catalogs, their prices).
+  const elsewhere = sellsElsewhere(markets, own)
   const market = checkoutMarket({
-    ownCountries: requestHeaders.get(MARKET_HEADERS.ownCountries),
+    ownCountries: own,
     marketCountry: requestHeaders.get(MARKET_HEADERS.country),
     offered: countries,
+    sellsElsewhere: elsewhere,
   })
+  // "Shipping outside India?": the same cart in the shopper's country store, or the store abroad.
+  const abroadStore = elsewhere
+    ? abroadStorePath(markets, own, requestHeaders.get('x-visitor-country'))
+    : null
   // The EMI line under the total: the EMI app's own minimum once installed, else the older hint's.
   // EMI (Snapmint, card EMI) is an Indian way to pay: none on a market abroad.
   const emiMinPaise = market.abroad
@@ -167,6 +180,7 @@ export default async function CheckoutPage({ params }: Params) {
         methodRules={methodRules}
         countries={market.countries}
         defaultCountry={defaultCountry}
+        abroadStore={abroadStore}
         orderSharing={orderSharing}
         policies={policies}
         look={look}

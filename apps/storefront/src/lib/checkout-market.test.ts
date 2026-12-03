@@ -1,6 +1,6 @@
 /** SOURCE OF TRUTH: tests for checkout on a market abroad — WHAT: the countries, the EMI switch, the server refusal and the draft reopening on /us / WHY: a US checkout once took a saved Delhi address, said "PIN code" and offered EMI in rupees */
 import { describe, expect, it } from 'vitest'
-import { checkoutMarket, outsideMarket } from './checkout-market'
+import { abroadStorePath, checkoutMarket, outsideMarket, sellsElsewhere } from './checkout-market'
 import { openFromDraft } from './checkout-opening'
 import { payView } from './checkout-preview'
 
@@ -70,6 +70,95 @@ describe('outsideMarket (checkoutAction)', () => {
     expect(outsideMarket('AE,SA,QA', 'SA')).toBe(false)
     expect(outsideMarket('IN', 'US')).toBe(false)
     expect(outsideMarket(null, 'IN')).toBe(false)
+  })
+})
+
+/** Waimers: India (primary), International at /us, UK and UAE & Gulf disabled. */
+const market = (
+  countries: string[],
+  extra: Partial<{
+    isPrimary: boolean
+    enabled: boolean
+    subfolder: string | null
+    hostname: string | null
+  }> = {},
+) => ({ isPrimary: false, enabled: true, subfolder: null, hostname: null, countries, ...extra })
+const INDIA = market(['IN'], { isPrimary: true })
+const UK = market(['GB'], { subfolder: 'uk', enabled: false })
+const WAIMERS = [
+  INDIA,
+  market(['US'], { subfolder: 'us' }),
+  UK,
+  market(['AE', 'SA', 'QA'], { subfolder: 'ae', enabled: false }),
+]
+
+describe('India checkout with markets abroad', () => {
+  it('knows when other markets sell abroad, enabled or not', () => {
+    expect(sellsElsewhere(WAIMERS, 'IN')).toBe(true)
+    expect(sellsElsewhere([INDIA, UK], 'IN')).toBe(true)
+    // No market rows, or only India's: nothing elsewhere.
+    expect(sellsElsewhere([], 'IN')).toBe(false)
+    expect(sellsElsewhere([INDIA], 'IN')).toBe(false)
+    expect(sellsElsewhere(WAIMERS, null)).toBe(false)
+  })
+
+  it('offers India only once markets abroad exist; a store without them keeps every zone', () => {
+    expect(
+      checkoutMarket({
+        ownCountries: 'IN',
+        marketCountry: 'IN',
+        offered: OFFERED,
+        sellsElsewhere: true,
+      }),
+    ).toEqual({ abroad: false, countries: ['IN'] })
+    expect(
+      checkoutMarket({
+        ownCountries: 'IN',
+        marketCountry: 'IN',
+        offered: OFFERED,
+        sellsElsewhere: false,
+      }).countries,
+    ).toEqual(OFFERED)
+    // The market abroad is untouched by it.
+    expect(
+      checkoutMarket({
+        ownCountries: 'US',
+        marketCountry: 'US',
+        offered: OFFERED,
+        sellsElsewhere: true,
+      }),
+    ).toEqual({ abroad: true, countries: ['US'] })
+  })
+
+  it('refuses an address abroad on India checkout only when markets sell abroad', () => {
+    expect(outsideMarket('IN', 'US', true)).toBe(true)
+    expect(outsideMarket('IN', 'DE', true)).toBe(true)
+    expect(outsideMarket('IN', 'IN', true)).toBe(false)
+    expect(outsideMarket('IN', 'US', false)).toBe(false)
+    expect(outsideMarket(null, 'US', true)).toBe(false)
+    // The market abroad as before.
+    expect(outsideMarket('US', 'IN', true)).toBe(true)
+    expect(outsideMarket('US', 'US', true)).toBe(false)
+  })
+
+  it("links the shopper's own country store when enabled, else the enabled store abroad", () => {
+    expect(abroadStorePath(WAIMERS, 'IN', 'US')).toBe('/us/checkout')
+    // UK is disabled; Germany has no market: both go to /us.
+    expect(abroadStorePath(WAIMERS, 'IN', 'GB')).toBe('/us/checkout')
+    expect(abroadStorePath(WAIMERS, 'IN', 'DE')).toBe('/us/checkout')
+    expect(abroadStorePath(WAIMERS, 'IN', null)).toBe('/us/checkout')
+    const ukOn = WAIMERS.map((m) => (m.subfolder === 'uk' ? { ...m, enabled: true } : m))
+    expect(abroadStorePath(ukOn, 'IN', 'gb')).toBe('/uk/checkout')
+  })
+
+  it('shows no link when no market abroad is enabled, or it lives on its own domain', () => {
+    const off = WAIMERS.map((m) => (m.isPrimary ? m : { ...m, enabled: false }))
+    expect(abroadStorePath(off, 'IN', 'US')).toBeNull()
+    expect(
+      abroadStorePath([INDIA, market(['US'], { hostname: 'us.example.com' })], 'IN', 'US'),
+    ).toBeNull()
+    // Never from a market abroad's own checkout.
+    expect(abroadStorePath(WAIMERS, 'US', 'GB')).toBeNull()
   })
 })
 

@@ -482,6 +482,8 @@ export function useCheckoutForm(input: CheckoutFormInput) {
     done,
     countries,
     abroad,
+    /** "Shipping outside India? Shop on our international store." links here; null: no note. */
+    abroadStore: input.abroadStore ?? null,
     /** Enough of the address to quote shipping (six PIN digits, or a postcode that will do). */
     addressQuotable: isQuotable(form.pincode, form.countryCode),
     set,

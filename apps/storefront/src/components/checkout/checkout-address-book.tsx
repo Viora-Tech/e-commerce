@@ -104,6 +104,16 @@ export default function CheckoutAddressBook({ ck }: CheckoutAddressBookProps) {
       onLeave={ck.handleLeave}
     />
   ) : null
+  // India's checkout of a store with markets abroad: where an address abroad orders instead.
+  const otherStore =
+    ck.abroadStore && !totals.digitalOnly ? (
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-ck bg-ck-soft px-4 py-3">
+        <p className="m-0 text-[0.875rem] text-ck-muted">{content.abroad.otherStore}</p>
+        <a href={ck.abroadStore} className={`${CK_BUTTON_SECONDARY} h-9! shrink-0`}>
+          {content.abroad.otherStoreButton}
+        </a>
+      </div>
+    ) : null
   const form = (
     <>
       {picker}
@@ -114,7 +124,11 @@ export default function CheckoutAddressBook({ ck }: CheckoutAddressBookProps) {
   if (!cards) {
     return (
       <div className="flex flex-col gap-4">
-        <div className={`${CK_PANEL} flex flex-col gap-4 p-5`}>{form}</div>
+        <div className={`${CK_PANEL} flex flex-col gap-4 p-5`}>
+          {picker}
+          {otherStore}
+          {fields}
+        </div>
         {gst}
       </div>
     )
@@ -157,6 +171,7 @@ export default function CheckoutAddressBook({ ck }: CheckoutAddressBookProps) {
           {book.add}
         </button>
       )}
+      {otherStore}
       {gst}
     </div>
   )

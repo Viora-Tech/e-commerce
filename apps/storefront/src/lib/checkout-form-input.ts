@@ -54,6 +54,11 @@ export type CheckoutFormInput = {
   /** The country a new address opens in: the shopper's market country when offered. */
   defaultCountry?: string
   /**
+   * India's checkout of a store with markets abroad: the same checkout in the shopper's country
+   * store (`/us/checkout`), linked under the address. Null when no market abroad is enabled.
+   */
+  abroadStore?: string | null
+  /**
    * Offer "Share this order with our advertising partners": the store sends Purchase to an ad
    * pixel server side and the shopper has not already said yes to marketing on the banner.
    */

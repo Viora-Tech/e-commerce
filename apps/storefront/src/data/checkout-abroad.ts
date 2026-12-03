@@ -38,4 +38,7 @@ export const checkoutAbroadContent = {
   line2Missing: 'Enter the apartment or suite',
   shipsTo: (country: string) => `Ships to ${country}`,
   noCod: 'Cash on delivery is only offered for addresses in India.',
+  /** India's checkout, when the store sells abroad through markets: where to order instead. */
+  otherStore: 'Shipping outside India? Shop on our international store.',
+  otherStoreButton: 'Go to international store',
 }
