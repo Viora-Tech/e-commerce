@@ -245,7 +245,9 @@ export default function OrderActions({
               !readOnly && { disabled: busy, onSelect: onRestore },
             cancel: onCancel && { disabled: busy, onSelect: onCancel },
           },
-          { apps: readOnly ? [] : appItems, appsHeading: menu.apps, groupLabels: menu.groups },
+          // Apps' actions show on imported orders too, as on the Orders list's row menu: each
+          // action's own conditions decide (GST invoices bills imported orders as well).
+          { apps: appItems, appsHeading: menu.apps, groupLabels: menu.groups },
         )}
       />
 
