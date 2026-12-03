@@ -116,12 +116,18 @@ for cotton T-shirts) and **GST rate (%)**. Leave the rate blank to use the store
 Until you file the month's GSTR-1, a wrong invoice can be corrected in place, as Zoho Books and
 Tally allow. Open the invoice from **Invoices** and select **Edit invoice**.
 
-- **What you can change:** each item's quantity, unit price and discount, the shipping and other
-  charges, and the buyer's name, address, GSTIN and place of supply. Set a quantity to 0 to
-  take an item off.
+- **What you can change:** the invoice date, each item's quantity, unit price and discount, the
+  shipping and other charges, and the buyer's name, address, GSTIN and place of supply. Set a
+  quantity to 0 to take an item off.
 - **What is worked out again:** CGST and SGST (or IGST), the taxable value, the totals, the
   amount in words and the HSN summary, with the same tax rules as when the invoice was issued.
-- **What stays:** the invoice number and date.
+- **What stays:** the invoice number.
+- **Invoice date:** you can only pick a day between the dates of the invoices just before and
+  just after this number in its series (cancelled ones count too), within the same financial
+  year and never in the future, so your numbers stay in date order. The field says which days,
+  for example "Between 2 Dec 2026 and 5 Dec 2026 (the invoices before and after this number)".
+  The new date's month must also be open and not past its GSTR-1 due date. Changing the date
+  asks for a reason, which goes into the edit history and the order's timeline.
 - After you save, the PDF is drawn again, the GSTR-1 export, the Returns page and the Queue's
   **Issued this month** figures use the new amounts, and you can **Email corrected invoice to
   buyer**. The order's timeline notes the change.
@@ -138,6 +144,18 @@ Editing is allowed while all of these hold:
 Otherwise the invoice page says why it is locked (for example "November 2026 is marked filed"
 or "The GSTR-1 due date for November 2026 has passed"). From the 1st to the 11th, the Queue and
 Invoices pages remind you: "File November GSTR-1 by 11 Dec, then mark November filed."
+
+### Undo a cancel (Restore invoice)
+
+Cancelled an invoice by mistake? Open it from **Invoices**, select **⋯** then **Restore
+invoice**, give a reason and, if you like, pick a new date (same rule as above). The invoice is
+issued again under the **same number**, its PDF is drawn again, the old version is kept in
+**Edit history** and the order's timeline notes it. If the order went back into the invoice
+queue after the cancel, that queued invoice is removed.
+
+Restoring is allowed while its month is not marked filed or closed, today is on or before that
+month's GSTR-1 due date, and the order has no other issued invoice for the same goods (cancel
+that one first). Credit notes cannot be restored.
 
 <Callout type="warning">
   Once the month is filed, an invoice keeps its amounts for good. To correct it then, issue a
