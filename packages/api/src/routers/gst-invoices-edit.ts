@@ -1,7 +1,9 @@
 /**
  * SOURCE OF TRUTH: GST invoice edit procedures — WHAT: `getEdit` (may it be edited now, the
- * form's values and the version history), `saveEdit` (correct an issued tax invoice in place and
- * redraw its PDF) and `getVersionPdf` (an earlier version as a PDF) / WHY: kept out of
+ * form's values, the version history, the days its date may move to and, when cancelled,
+ * whether the cancel can be undone), `saveEdit` (correct an issued tax invoice in place,
+ * optionally on a new date, and redraw its PDF), `restore` (undo a cancel, owner 3 Dec 2026)
+ * and `getVersionPdf` (an earlier version as a PDF) / WHY: kept out of
  * gst-invoices.ts (500-line cap) and spread into `gstInvoicesRouter`; editing is allowed until the
  * month's GSTR-1 is filed or due (owner, 28 Nov 2026), the rules live in the plugin's
  * edit-invoice.ts
@@ -12,12 +14,15 @@ import {
   documentsByIds,
   editInvoice,
   InvoiceError,
+  invoiceDateWindow,
   invoiceEditLock,
+  invoiceRestoreLock,
   invoiceVersionSnapshot,
   invoiceVersions,
   pdfFilename,
   renderAndStore,
   renderSnapshot,
+  restoreInvoice,
 } from '@commerce/plugin-gst-invoices/server'
 import { z } from 'zod'
 import { can } from '../procedures'
@@ -35,19 +40,30 @@ const getEdit = can(permissions.ORDERS_READ)
       lock: await invoiceEditLock(context.tx, context.scope.storeId, row),
       form: editableOf(doc),
       versions: await invoiceVersions(context.tx, row.id),
+      /** The days (IST, inclusive) its date may move to; null outside a series. */
+      dates: await invoiceDateWindow(context.tx, row),
+      /** For a cancelled tax invoice: may the cancel be undone now. */
+      restore:
+        row.kind === 'tax_invoice' && row.status === 'cancelled'
+          ? await invoiceRestoreLock(context.tx, context.scope.storeId, row)
+          : null,
     }
   })
 
 /**
  * Correct an issued tax invoice in place: quantities, prices, discounts, charges and the
- * buyer; taxes and totals are worked out again, the number and date stay, the old version is
- * kept and the PDF is drawn again.
+ * buyer, and the invoice date between the numbers either side; taxes and totals are worked out
+ * again, the number stays, the old version is kept and the PDF is drawn again.
  */
+const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
+
 const saveEdit = can(permissions.ORDERS_WRITE)
   .input(
     z.object({
       id: z.uuid(),
       edit: InvoiceEditSchema,
+      /** A new invoice date (`YYYY-MM-DD`, IST); the number stays. */
+      invoiceDate: Day.nullable().optional(),
       reason: z.string().trim().max(200).nullable().optional(),
     }),
   )
@@ -57,6 +73,7 @@ const saveEdit = can(permissions.ORDERS_WRITE)
     try {
       const saved = await editInvoice(context.tx, context.scope.storeId, input.id, {
         edit: input.edit,
+        invoiceDate: input.invoiceDate ?? null,
         reason: input.reason ?? null,
         author: context.session.user.email,
       })
@@ -68,6 +85,35 @@ const saveEdit = can(permissions.ORDERS_WRITE)
       })
       const done = await renderAndStore(renderDeps(context), saved.row.id)
       return { id: done.id, number: done.number, version: saved.version, changes: saved.changes }
+    } catch (err) {
+      asOrpc(err)
+    }
+  })
+
+/**
+ * Undo a cancel: the tax invoice is issued again under its own number (optionally on a new
+ * date), the queued draft for the same parcel is removed and the PDF is drawn again.
+ */
+const restore = can(permissions.ORDERS_WRITE)
+  .input(
+    z.object({
+      id: z.uuid(),
+      reason: z.string().trim().min(3).max(200),
+      invoiceDate: Day.nullable().optional(),
+    }),
+  )
+  .handler(async ({ context, input }) => {
+    await requireInstalled(context)
+    queueChanged(context)
+    try {
+      const row = await restoreInvoice(context.tx, context.scope.storeId, input.id, {
+        reason: input.reason,
+        invoiceDate: input.invoiceDate ?? null,
+        author: context.session.user.email,
+      })
+      context.activity.note({ resourceId: row.id, label: row.number })
+      const done = await renderAndStore(renderDeps(context), row.id)
+      return { id: done.id, number: done.number }
     } catch (err) {
       asOrpc(err)
     }
@@ -91,4 +137,4 @@ const getVersionPdf = can(permissions.ORDERS_READ)
   })
 
 /** Mounted on `gstInvoices` in one line, so that router stays within the file-size sweep. */
-export const invoiceEditProcedures = { getEdit, saveEdit, getVersionPdf }
+export const invoiceEditProcedures = { getEdit, saveEdit, restore, getVersionPdf }

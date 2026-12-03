@@ -1366,8 +1366,18 @@ const ALLOWLIST: AllowEntry[] = [
   },
   {
     file: 'packages/plugin-gst-invoices/src/edit-invoice.ts',
-    names: ['gstr1DueDate', 'editLockOf'],
+    names: ['gstr1DueDate'],
     reason: 'the edit lock rule and due date, pure and tested directly by edit-lock.test.ts',
+  },
+  {
+    file: 'packages/plugin-gst-invoices/src/invoice-date.ts',
+    names: ['invoiceDateRange'],
+    reason: 'the series-order date rule, pure and tested directly by invoice-date.test.ts',
+  },
+  {
+    file: 'packages/plugin-gst-invoices/src/restore-invoice.ts',
+    names: ['restoreLockOf'],
+    reason: 'the undo-cancel rule, pure and tested directly by invoice-date.test.ts',
   },
   {
     file: 'packages/plugin-gst-invoices/src/credit-notes.ts',

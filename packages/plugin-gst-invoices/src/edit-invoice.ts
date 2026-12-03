@@ -3,14 +3,19 @@
  * WHAT:  When an issued tax invoice may be corrected in place (`editLockOf`: not cancelled, its
  *        month not marked filed or closed, today on or before that month's GSTR-1 due date, no
  *        IRN, no credit note against it), the save (`editInvoice`: rebuild with the issue
- *        engine, keep the replaced snapshot as a version, note it on the order) and the history.
+ *        engine, keep the replaced snapshot as a version, note it on the order), the history
+ *        and `checkNewInvoiceDate` (a new invoice date: between the numbers either side, in the
+ *        same financial year, into an open month; shared with "Restore invoice").
  * WHY:   Before the return is filed a wrong invoice is corrected, not credited (owner, 28 Nov
- *        2026). The number and date never change; GSTR-1, the PDF and the dashboards read the
- *        invoice row, which always holds the latest version.
+ *        2026). The number never changes. The date may move (owner, 3 Dec 2026, after 12
+ *        invoices went out with the wrong date), but only between its neighbours' dates so the
+ *        series stays in date order (invoice-date.ts). GSTR-1, the PDF and the dashboards read
+ *        the invoice row, which always holds the latest version.
  * WHERE: `gstInvoices.getEdit`, `saveEdit` and `getVersionPdf` (packages/api/src/routers/
  *        gst-invoices-edit.ts); the admin's invoice page edit sheet and history card.
  */
 import { validateGstin } from '@commerce/core/gstin'
+import { dayKey } from '@commerce/dates'
 import type { StoreTx } from '@commerce/db'
 import {
   type DocumentSnapshot,
@@ -21,13 +26,20 @@ import {
 } from '@commerce/invoices'
 import { and, count, desc, eq, ne, sql } from 'drizzle-orm'
 import {
+  dateFromDay,
+  invoiceDateMessage,
+  invoiceDateProblem,
+  invoiceDateWindow,
+  invoiceDayLabel,
+} from './invoice-date'
+import {
   InvoiceError,
   type InvoiceRow,
   regenerateDocument,
   totalsColumns,
   writeLines,
 } from './issue'
-import { getPeriod, periodOf, periodRange } from './periods'
+import { getPeriod, periodLabel, periodOf, periodRange } from './periods'
 import { noteOnOrder } from './record-external'
 import { invoice, invoiceVersion } from './schema'
 
@@ -189,19 +201,77 @@ async function editCount(tx: StoreTx, invoiceId: string): Promise<number> {
 }
 
 /**
+ * May the invoice be dated `day` (`YYYY-MM-DD`, IST)? Inside its series window
+ * (`invoiceDateWindow`) and into a month that is open, not filed and not past its GSTR-1 due
+ * date. Takes the store's issue lock first so no number is issued beside it meanwhile.
+ * Returns the instant to store.
+ */
+export async function checkNewInvoiceDate(
+  tx: StoreTx,
+  storeId: string,
+  row: InvoiceRow,
+  day: string,
+  now: Date,
+): Promise<Date> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`gst-invoices:issue:${storeId}`}))`)
+  const range = await invoiceDateWindow(tx, row, now)
+  if (!range) {
+    throw new InvoiceError('invalid', 'This document has no series number, so its date cannot move')
+  }
+  const problem = invoiceDateProblem(range, day, now)
+  if (problem) {
+    throw new InvoiceError(
+      problem === 'before_previous' ? 'backdated' : 'invalid',
+      invoiceDateMessage(problem, range),
+    )
+  }
+  const at = dateFromDay(day, now)
+  const period = periodOf(at)
+  const month = await getPeriod(tx, storeId, period, row.gstRegistrationId)
+  if (month?.gstr1FiledAt) {
+    throw new InvoiceError('locked', `${periodLabel(period)} is marked filed; pick another date`)
+  }
+  if (month?.closedAt) {
+    throw new InvoiceError(
+      'closed',
+      `${periodLabel(period)} is closed; reopen it or pick another date`,
+    )
+  }
+  if (now.getTime() >= gstr1DueDate(period).getTime() + DAY) {
+    throw new InvoiceError(
+      'locked',
+      `The GSTR-1 due date for ${periodLabel(period)} has passed; pick another date`,
+    )
+  }
+  return at
+}
+
+/** "Invoice date 2 Dec 2026 → 3 Dec 2026", for the version history and the order's timeline. */
+export const dateChange = (from: Date, to: Date) =>
+  `Invoice date ${invoiceDayLabel(dayKey(from))} → ${invoiceDayLabel(dayKey(to))}`
+
+/**
  * Save an edit: checked against the lock rule under the row's lock, rebuilt by the issue
  * engine, the replaced snapshot kept as the next version, the PDF marked to render again and
- * the change noted on the order's timeline. The number and date stay.
+ * the change noted on the order's timeline. The number stays; `invoiceDate` (`YYYY-MM-DD`)
+ * moves the date when it differs from the current day ({@link checkNewInvoiceDate}).
  */
 export async function editInvoice(
   tx: StoreTx,
   storeId: string,
   invoiceId: string,
-  input: { edit: InvoiceEdit; reason?: string | null; author: string | null; now?: Date },
+  input: {
+    edit: InvoiceEdit
+    invoiceDate?: string | null | undefined
+    reason?: string | null
+    author: string | null
+    now?: Date
+  },
 ) {
+  const now = input.now ?? new Date()
   const [row] = await tx.select().from(invoice).where(eq(invoice.id, invoiceId)).for('update')
   if (!row) throw new InvoiceError('not_found', `invoice ${invoiceId} not found`)
-  const lock = await invoiceEditLock(tx, storeId, row, input.now)
+  const lock = await invoiceEditLock(tx, storeId, row, now)
   if (lock.reason) {
     throw new InvoiceError('locked', LOCK_MESSAGES[lock.reason](lock.period ?? ''))
   }
@@ -221,8 +291,16 @@ export async function editInvoice(
     }[built.reason]
     throw new InvoiceError('invalid', why)
   }
-  const doc = built.doc
-  const changes = editChanges(prior, doc)
+  const oldAt = row.invoiceDate ?? row.issuedAt
+  const newAt =
+    input.invoiceDate && input.invoiceDate !== dayKey(oldAt)
+      ? await checkNewInvoiceDate(tx, storeId, row, input.invoiceDate, now)
+      : null
+  if (newAt && !input.reason?.trim()) {
+    throw new InvoiceError('invalid', 'Say why the invoice date changes')
+  }
+  const doc = newAt ? { ...built.doc, issuedAt: newAt.toISOString() } : built.doc
+  const changes = [...(newAt ? [dateChange(oldAt, newAt)] : []), ...editChanges(prior, built.doc)]
   if (changes.length === 0) throw new InvoiceError('invalid', 'Nothing changed')
   const version = (await editCount(tx, invoiceId)) + 1
   const reason = input.reason?.trim() || null
@@ -239,6 +317,7 @@ export async function editInvoice(
     .update(invoice)
     .set({
       snapshot: doc,
+      ...(newAt ? { invoiceDate: newAt } : {}),
       ...totalsColumns(doc),
       pdfStatus: 'pending',
       pdfError: null,
