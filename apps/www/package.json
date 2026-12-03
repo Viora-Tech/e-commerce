@@ -15,7 +15,7 @@
     "@commerce/money": "workspace:*",
     "@commerce/ui": "workspace:*",
     "gsap": "3.15.0",
-    "next": "16.4.5",
+    "next": "16.5.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "shadcn": "^4.13.0",
