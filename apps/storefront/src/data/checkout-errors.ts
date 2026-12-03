@@ -13,6 +13,9 @@ export const checkoutErrorsContent = {
   methodNotAbroad: 'This payment method is not available in your country. Pick another one.',
   /** An address outside the shopper's market abroad (an Indian address on /us). */
   outsideMarket: 'This checkout ships to the countries in the list only. Enter an address there.',
+  /** An address abroad on India's checkout, when markets abroad sell there instead. */
+  indiaOnly:
+    'This checkout ships within India only. For an address outside India, shop on our international store.',
   noShipping: (pincode: string) => `We do not ship to ${pincode} yet. Try another address.`,
   cannotShipToState: "We can't deliver this item to your state yet.",
   priceNotSet:

@@ -196,7 +196,8 @@ export default function OrderCard({ orderId }: OrderCardProps) {
       ]}
     >
       <div className="flex flex-col gap-3 text-body">
-        {issued.length === 0 && !invoice ? (
+        {/* No live tax invoice: a cancelled one, a packing slip or a confirmation still lets it queue. */}
+        {!invoice ? (
           <p>
             <span className="text-muted-foreground">{copy.noInvoice}</span>
             {data.enabled.tax_invoice ? (
