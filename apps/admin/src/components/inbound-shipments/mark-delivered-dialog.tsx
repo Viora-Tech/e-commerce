@@ -2,8 +2,10 @@
 
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { updatePastOrders } from '@/components/landed-cost/past-order-costs'
+import PastOrdersField from '@/components/landed-cost/past-orders-field'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
-import { inboundShipmentFormContent } from '@/data/purchasing'
+import { inboundShipmentFormContent, pastOrderCostsContent } from '@/data/purchasing'
 import { useCopy } from '@/hooks/use-copy'
 import { useLoad } from '@/hooks/use-load'
 import { api } from '@/lib/api-client'
@@ -30,6 +32,7 @@ export default function MarkDeliveredDialog({
 }: MarkDeliveredDialogProps) {
   // Hooks
   const { deliver: copy } = useCopy(inboundShipmentFormContent)
+  const pastCopy = useCopy(pastOrderCostsContent)
   const { data, loading } = useLoad(
     async () =>
       shipmentId
@@ -39,8 +42,8 @@ export default function MarkDeliveredDialog({
         : null,
     [shipmentId],
   )
-  const outstanding: Outstanding | null = loading ? null : data
   const [busy, setBusy] = useState(false)
+  const [pastOrders, setPastOrders] = useState(false)
 
   // Event handlers
   const handleConfirm = async () => {
@@ -49,6 +52,8 @@ export default function MarkDeliveredDialog({
     try {
       const { units } = await api.inboundShipments.receive({ id: shipmentId })
       toast.success(copy.done(units))
+      if (pastOrders) await updatePastOrders({ inboundShipmentId: shipmentId }, pastCopy)
+      setPastOrders(false)
       onClose()
       onDone()
     } catch (err) {
@@ -59,6 +64,7 @@ export default function MarkDeliveredDialog({
   }
 
   // Render logic
+  const outstanding: Outstanding | null = loading ? null : data
   const body = !outstanding
     ? copy.loading
     : outstanding.units > 0
@@ -89,6 +95,11 @@ export default function MarkDeliveredDialog({
             ))}
           </ul>
           <p className="text-caption text-muted-foreground">{copy.shortHint}</p>
+          <PastOrdersField
+            id="shipment-deliver-past"
+            checked={pastOrders}
+            onCheckedChange={setPastOrders}
+          />
         </div>
       ) : null}
     </ConfirmDialog>

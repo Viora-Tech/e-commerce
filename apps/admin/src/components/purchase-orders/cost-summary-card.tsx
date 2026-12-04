@@ -1,6 +1,7 @@
 'use client'
 
 import { purchaseOrderTotals } from '@commerce/core/inventory'
+import PastOrdersField from '@/components/landed-cost/past-orders-field'
 import DataCard from '@/components/layout/data-card'
 import { purchaseOrderFormContent } from '@/data/inventory'
 import { useCopy } from '@/hooks/use-copy'
@@ -11,10 +12,12 @@ type CostSummaryCardProps = {
   form: PoForm
   /** The order's own charges with their GST, as last saved. */
   chargesPaise: number
+  /** "Also update the cost on orders already sold" for the next save; absent on drafts. */
+  pastOrders?: { checked: boolean; onCheckedChange: (checked: boolean) => void } | undefined
 }
 
 /** Goods in rupees (converted at the order's rate) plus the order's charges, to the total. */
-export default function CostSummaryCard({ form, chargesPaise }: CostSummaryCardProps) {
+export default function CostSummaryCard({ form, chargesPaise, pastOrders }: CostSummaryCardProps) {
   // Hooks
   const { cost: copy } = useCopy(purchaseOrderFormContent)
 
@@ -51,6 +54,15 @@ export default function CostSummaryCard({ form, chargesPaise }: CostSummaryCardP
         <span>{copy.total}</span>
         <span className="tabular-nums">{formatPaise(totals.totalPaise)}</span>
       </div>
+      {pastOrders ? (
+        <div className="border-line border-t pt-3">
+          <PastOrdersField
+            id="po-save-past"
+            checked={pastOrders.checked}
+            onCheckedChange={pastOrders.onCheckedChange}
+          />
+        </div>
+      ) : null}
     </DataCard>
   )
 }

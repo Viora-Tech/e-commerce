@@ -9,11 +9,14 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { variantLabel } from '@/components/inventory/variant-picker'
 import KitThumb from '@/components/kit/kit-thumb'
+import { updatePastOrders } from '@/components/landed-cost/past-order-costs'
+import PastOrdersField from '@/components/landed-cost/past-orders-field'
 import type { CostPreview, PreviewLine } from '@/components/landed-cost/types'
 import DialogContent from '@/components/layout/dialog-content'
 import DialogFooter from '@/components/layout/dialog-footer'
 import DialogHeader from '@/components/layout/dialog-header'
 import { purchaseOrderFormContent } from '@/data/inventory'
+import { pastOrderCostsContent } from '@/data/purchasing'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
@@ -58,7 +61,9 @@ export default function ReceiveDialog({
   const { receiving: copy } = useCopy(purchaseOrderFormContent)
   const fmt = useFormat()
   const [counts, setCounts] = useState<Counts>({})
+  const pastCopy = useCopy(pastOrderCostsContent)
   const [busy, setBusy] = useState(false)
+  const [pastOrders, setPastOrders] = useState(false)
 
   // Helpers
   const countOf = (lineId: string) => ({
@@ -101,7 +106,9 @@ export default function ReceiveDialog({
           ? copy.doneRejected(result.units, result.rejected)
           : copy.done(result.units),
       )
+      if (pastOrders) await updatePastOrders({ purchaseOrderId: po.id }, pastCopy)
       setCounts({})
+      setPastOrders(false)
       onOpenChange(false)
       onReceived()
     } catch (err) {
@@ -173,6 +180,11 @@ export default function ReceiveDialog({
             )
           })}
         </ul>
+        <PastOrdersField
+          id="po-receive-past"
+          checked={pastOrders}
+          onCheckedChange={setPastOrders}
+        />
         <DialogFooter>
           <Button variant="ghost" className="mr-auto" onClick={handleAll}>
             {copy.all}

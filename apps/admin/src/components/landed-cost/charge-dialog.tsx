@@ -17,7 +17,12 @@ import DateField from '@/components/fields/date-field'
 import DialogContent from '@/components/layout/dialog-content'
 import DialogFooter from '@/components/layout/dialog-footer'
 import DialogHeader from '@/components/layout/dialog-header'
-import { chargesContent, PURCHASE_CHARGE_KINDS, SPLIT_METHODS } from '@/data/purchasing'
+import {
+  chargesContent,
+  PURCHASE_CHARGE_KINDS,
+  pastOrderCostsContent,
+  SPLIT_METHODS,
+} from '@/data/purchasing'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
@@ -25,6 +30,8 @@ import { type ChargeDraft, chargeFields, draftFrom, figuresOf } from './charge-d
 import ChargeLinesField from './charge-lines-field'
 import CurrencySelect from './currency-select'
 import OptionSelect from './option-select'
+import { updatePastOrders } from './past-order-costs'
+import PastOrdersField from './past-orders-field'
 import type { ChargeOwner, PreviewCharge, PreviewLine } from './types'
 
 type ChargeDialogProps = {
@@ -47,8 +54,10 @@ export default function ChargeDialog({
 }: ChargeDialogProps) {
   // Hooks
   const copy = useCopy(chargesContent)
+  const pastCopy = useCopy(pastOrderCostsContent)
   const [d, setD] = useState<ChargeDraft>(() => draftFrom(charge))
   const [busy, setBusy] = useState(false)
+  const [pastOrders, setPastOrders] = useState(false)
 
   // Helpers
   const patch = (next: Partial<ChargeDraft>) => setD((prev) => ({ ...prev, ...next }))
@@ -68,6 +77,7 @@ export default function ChargeDialog({
       if (charge) await api.purchaseCharges.update({ id: charge.id, ...built.fields })
       else await api.purchaseCharges.add({ ...owner, ...built.fields })
       toast.success(charge ? copy.saved : copy.added)
+      if (pastOrders) await updatePastOrders(owner, pastCopy)
       onOpenChange(false)
       onSaved()
     } catch (err) {
@@ -207,6 +217,7 @@ export default function ChargeDialog({
             />
           </Field>
         </FieldGroup>
+        <PastOrdersField id="charge-past" checked={pastOrders} onCheckedChange={setPastOrders} />
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {copy.dialog.cancel}

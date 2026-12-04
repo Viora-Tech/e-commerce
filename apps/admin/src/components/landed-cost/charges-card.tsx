@@ -8,12 +8,14 @@ import ConfirmDialog from '@/components/layout/confirm-dialog'
 import DataCard from '@/components/layout/data-card'
 import EmptyState from '@/components/layout/empty-state'
 import StatusChip from '@/components/layout/status-chip'
-import { chargesContent, warningText } from '@/data/purchasing'
+import { chargesContent, pastOrderCostsContent, warningText } from '@/data/purchasing'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
 import { formatMinor } from '@/lib/money'
 import ChargeDialog from './charge-dialog'
+import { updatePastOrders } from './past-order-costs'
+import PastOrdersField from './past-orders-field'
 import type { ChargeOwner, CostPreview, PreviewCharge } from './types'
 
 type ChargesCardProps = {
@@ -47,7 +49,9 @@ export default function ChargesCard({
   const copy = useCopy(chargesContent)
   const fmt = useFormat()
   const [editing, setEditing] = useState<Editing>(null)
+  const pastCopy = useCopy(pastOrderCostsContent)
   const [removing, setRemoving] = useState<string | null>(null)
+  const [pastOrders, setPastOrders] = useState(false)
 
   // Event handlers
   const handleRemove = async () => {
@@ -55,11 +59,13 @@ export default function ChargesCard({
     try {
       await api.purchaseCharges.remove({ id: removing })
       toast.success(copy.removed)
+      if (pastOrders && owner) await updatePastOrders(owner, pastCopy)
       onChanged()
     } catch (err) {
       toast.error(errorText(err, copy.failed))
     } finally {
       setRemoving(null)
+      setPastOrders(false)
     }
   }
 
@@ -195,7 +201,13 @@ export default function ChargesCard({
         confirmLabel={copy.confirmRemove.confirm}
         cancelLabel={copy.confirmRemove.cancel}
         onConfirm={handleRemove}
-      />
+      >
+        <PastOrdersField
+          id="charge-remove-past"
+          checked={pastOrders}
+          onCheckedChange={setPastOrders}
+        />
+      </ConfirmDialog>
     </DataCard>
   )
 }

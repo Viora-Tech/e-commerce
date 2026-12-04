@@ -259,6 +259,42 @@ describe('purchasing routers', () => {
     expect(back.status).toBe('ordered')
   })
 
+  it('updates the cost on sold orders only for purchase orders of this store', async () => {
+    const a = await merchant('past-a@example.com', 'past-a')
+    const b = await merchant('past-b@example.com', 'past-b')
+    const v = await seedVariant(a.storeId, 100)
+    const [loc] = await call(appRouter.inventory.locations, undefined, { context: a.ctx })
+    const id = await call(
+      appRouter.purchaseOrders.save,
+      {
+        supplierName: 'Local mill',
+        locationId: loc?.id as string,
+        markOrdered: true,
+        lines: [{ variantId: v, quantity: 2, unitPriceMinor: 10_000 }],
+      },
+      { context: a.ctx },
+    )
+    // Nothing sold yet: nothing to update.
+    expect(
+      await call(
+        appRouter.purchaseOrders.updatePastOrderCosts,
+        { purchaseOrderId: id },
+        {
+          context: a.ctx,
+        },
+      ),
+    ).toEqual({ lines: 0 })
+    await expect(
+      call(
+        appRouter.purchaseOrders.updatePastOrderCosts,
+        { purchaseOrderId: id },
+        {
+          context: b.ctx,
+        },
+      ),
+    ).rejects.toBeTruthy()
+  })
+
   it('prints a purchase order as a PDF and offers the variant cost in the product picker', async () => {
     const m = await merchant('pdf@example.com', 'pdf-a')
     const v = await seedVariant(m.storeId, 250, 41_000)

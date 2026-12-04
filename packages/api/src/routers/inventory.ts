@@ -37,6 +37,7 @@ import {
   syncStockCollections,
   TransferInputSchema,
   updateLocation,
+  updatePastOrderCosts,
 } from '@commerce/core'
 import type { StoreTx } from '@commerce/db'
 import { renderPurchaseOrderToBuffer } from '@commerce/invoices/render'
@@ -303,6 +304,19 @@ export const purchaseOrdersRouter = {
     .handler(({ context, input }) =>
       friendly(() => cancelPurchaseOrder(context.tx, context.scope.storeId, input.id)),
     ),
+
+  /**
+   * "Also update the cost on orders already sold": after a save, receipt, charge or document
+   * on this order (or shipment), sold lines with no cost or an estimated one take the landed
+   * cost. Never touches stock. Returns how many order lines changed.
+   */
+  updatePastOrderCosts: can(permissions.INVENTORY_WRITE)
+    .input(
+      z.union([z.object({ purchaseOrderId: z.uuid() }), z.object({ inboundShipmentId: z.uuid() })]),
+    )
+    .handler(async ({ context, input }) => ({
+      lines: await friendly(() => updatePastOrderCosts(context.tx, context.scope.storeId, input)),
+    })),
 
   /** Undo a close or a cancel. */
   reopen: can(permissions.INVENTORY_WRITE)
