@@ -136,7 +136,11 @@ export async function quoteDeclaredValuePaise(
   orderTotalPaise: number,
   fallback: number,
 ): Promise<number> {
-  if (!fulfillmentOrderId) return orderTotalPaise
+  /* No parcel yet (an order older than parcels, or imported from Shopify): the drawer asks with
+     the value of the units still to ship, below the order's total when some already left
+     (#2117: a ₹8,499 mouse insured on ₹19,700, owner 4 Dec 2026). */
+  if (!fulfillmentOrderId)
+    return isPartOfParcel(orderTotalPaise, fallback) ? fallback : orderTotalPaise
   const live = await tx
     .select({ id: fulfillmentOrder.id, totalPaise: fulfillmentOrder.totalPaise })
     .from(fulfillmentOrder)
