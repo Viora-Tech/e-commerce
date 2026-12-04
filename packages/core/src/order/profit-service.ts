@@ -17,6 +17,7 @@ import {
   returnRequestLine,
   type StoreTx,
   shipment,
+  shipmentSharedOrder,
   store,
   variant,
 } from '@commerce/db'
@@ -36,6 +37,7 @@ import {
   type ProfitInput,
   parseMethodDetail,
   parseProfitCosts,
+  unitsBackInStock,
   withProfitCosts,
 } from './profit'
 import { orderParcelCosts } from './profit-parcels'
@@ -148,6 +150,18 @@ async function factsFor(tx: StoreTx, ids: string[]): Promise<ProfitFacts[]> {
     .select({ orderId: returnRequest.orderId, courierCostPaise: returnRequest.courierCostPaise })
     .from(returnRequest)
     .where(and(inArray(returnRequest.orderId, ids), eq(returnRequest.kind, 'rto')))
+  // Orders with any consignment that was not a cancelled booking, their own or a box shared
+  // with another order: a cancelled order without one never let goods leave.
+  const ownBoxes = await tx
+    .selectDistinct({ orderId: shipment.orderId })
+    .from(shipment)
+    .where(and(inArray(shipment.orderId, ids), ne(shipment.status, 'cancelled')))
+  const sharedBoxes = await tx
+    .selectDistinct({ orderId: shipmentSharedOrder.orderId })
+    .from(shipmentSharedOrder)
+    .innerJoin(shipment, eq(shipment.id, shipmentSharedOrder.shipmentId))
+    .where(and(inArray(shipmentSharedOrder.orderId, ids), ne(shipment.status, 'cancelled')))
+  const shipped = new Set([...ownBoxes, ...sharedBoxes].map((r) => r.orderId))
   const storeId = orders[0]?.storeId
   const claimable = storeId ? await feeGstClaimable(tx, storeId) : false
   const restockedOf = new Map(restocked.map((r) => [r.orderLineId, r.units]))
@@ -178,7 +192,12 @@ async function factsFor(tx: StoreTx, ids: string[]): Promise<ProfitFacts[]> {
             variantId: l.variantId,
             grossPaise: l.quantity * l.unitPricePaise,
             quantity: l.quantity,
-            restockedQuantity: restockedOf.get(l.id) ?? 0,
+            restockedQuantity: unitsBackInStock({
+              quantity: l.quantity,
+              returnedToStock: restockedOf.get(l.id) ?? 0,
+              cancelled: o.status === 'cancelled',
+              shipped: shipped.has(id),
+            }),
             costAtSalePaise: l.costAtSalePaise,
             costEstimated: l.costEstimated,
             giftCard: l.giftCard,

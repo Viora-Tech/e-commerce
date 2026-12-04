@@ -373,6 +373,7 @@ export default [
         igst: 'IGST',
         paidBack: 'पैसा वापस',
         slow: 'धीमा',
+        loss: 'घाटे में बिक रहा',
         noCost: 'लागत नहीं',
       },
       notSet: 'सेट नहीं',

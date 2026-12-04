@@ -13,6 +13,7 @@ import {
   product,
   refund,
   shipment,
+  shipmentSharedOrder,
   store,
   variant,
   withStore,
@@ -319,6 +320,81 @@ describe('order profit', () => {
     expect((await inStore(t, (ctx) => orderProfit(ctx, placed.orderId)))?.netSalesPaise).toBe(
       100_000,
     )
+  })
+})
+
+describe('goods on cancelled orders', () => {
+  it('a cancelled order that never shipped counts no goods, but still its fee', async () => {
+    const t = await seed()
+    await inStore(t, (ctx) =>
+      saveProfitCosts(ctx.tx, t.storeId, {
+        gatewayFees: { razorpay: { percentBps: 200, fixedPaise: 0 } },
+        codFee: null,
+      }),
+    )
+    const placed = await place(t, 2)
+    await inStore(t, (ctx) => cancelOrder(ctx, placed.orderId, { notifyCustomer: false }))
+    const [facts] = await inStore(t, (ctx) => profitFacts(ctx.tx, [placed.orderId]))
+    expect(facts?.lines[0]?.restockedQuantity).toBe(2)
+    const profit = await inStore(t, (ctx) => orderProfit(ctx, placed.orderId))
+    expect(profit?.goodsPaise).toBe(0)
+    expect(profit?.feesPaise).toBeGreaterThan(0)
+  })
+
+  it('a cancelled order that shipped still counts its goods', async () => {
+    const t = await seed()
+    const placed = await place(t, 2)
+    await owner
+      .insert(shipment)
+      .values({ storeId: t.storeId, orderId: placed.orderId, provider: 'manual', waybill: 'C1' })
+    await owner.update(order).set({ status: 'cancelled' }).where(eq(order.id, placed.orderId))
+    const [facts] = await inStore(t, (ctx) => profitFacts(ctx.tx, [placed.orderId]))
+    expect(facts?.lines[0]?.restockedQuantity).toBe(0)
+    expect((await inStore(t, (ctx) => orderProfit(ctx, placed.orderId)))?.goodsPaise).toBe(100_000)
+  })
+
+  it('a cancelled order whose only booking was cancelled counts no goods', async () => {
+    const t = await seed()
+    const placed = await place(t, 2)
+    await owner.insert(shipment).values({
+      storeId: t.storeId,
+      orderId: placed.orderId,
+      provider: 'manual',
+      waybill: 'C2',
+      status: 'cancelled',
+    })
+    await owner.update(order).set({ status: 'cancelled' }).where(eq(order.id, placed.orderId))
+    const [facts] = await inStore(t, (ctx) => profitFacts(ctx.tx, [placed.orderId]))
+    expect(facts?.lines[0]?.restockedQuantity).toBe(2)
+    expect((await inStore(t, (ctx) => orderProfit(ctx, placed.orderId)))?.goodsPaise).toBe(0)
+  })
+
+  it('a shared box counts as shipped only while its booking is not cancelled', async () => {
+    const t = await seed()
+    const host = await place(t, 1)
+    const extra = await place(t, 2)
+    const [box] = await owner
+      .insert(shipment)
+      .values({ storeId: t.storeId, orderId: host.orderId, provider: 'manual', waybill: 'S1' })
+      .returning({ id: shipment.id })
+    await owner
+      .insert(shipmentSharedOrder)
+      .values({ storeId: t.storeId, shipmentId: box?.id as string, orderId: extra.orderId })
+    await owner.update(order).set({ status: 'cancelled' }).where(eq(order.id, extra.orderId))
+    const goods = async () =>
+      (await inStore(t, (ctx) => orderProfit(ctx, extra.orderId)))?.goodsPaise
+    expect(await goods()).toBe(100_000)
+    await owner
+      .update(shipment)
+      .set({ status: 'cancelled' })
+      .where(eq(shipment.id, box?.id as string))
+    expect(await goods()).toBe(0)
+  })
+
+  it('an open order counts its goods', async () => {
+    const t = await seed()
+    const placed = await place(t, 2)
+    expect((await inStore(t, (ctx) => orderProfit(ctx, placed.orderId)))?.goodsPaise).toBe(100_000)
   })
 })
 

@@ -8,7 +8,9 @@
  *   the product is marked estimated.
  * - Back: the product's share of each order (allocateProfit, as profit by product splits it):
  *   net sales less payment fees, delivery, packing and RTO, which is profit + cost of goods.
- * - Paid back: Back ≥ Put in. Slow: stock left and no sale in the last 30 days.
+ * - Paid back: Back ≥ Put in and Profit so far not below 0. Loss: Profit so far below 0 (a
+ *   product selling at a loss is never Paid back, even with Back ≥ Put in). Slow: stock left
+ *   and no sale in the last 30 days; a loss product can also be Slow.
  * - No cost: a variant with no received purchase order lines and no variant cost has no Put in
  *   at all. Its money (Back, profit, unsold stock) is left out of the row and of the summary,
  *   so its sales cannot inflate Earned back. A product where every active variant is like that
@@ -63,6 +65,8 @@ export type PaybackProductRow = {
   lastSoldAt: Date | null
   /** No variant has a cost: left out of the summary, shown with a No cost badge. */
   noCost: boolean
+  /** Profit so far below 0 on a costed product: Selling at a loss, never Paid back. */
+  loss: boolean
 }
 
 /** The four tiles across the top, over every product. */
@@ -75,6 +79,8 @@ export type PaybackSummary = {
   products: number
   paidProducts: number
   slowProducts: number
+  /** Costed products whose Profit so far is below 0. */
+  lossProducts: number
   estimatedProducts: number
   /** Products with no cost at all, left out of every total above. */
   noCostProducts: number
@@ -100,10 +106,10 @@ export function variantPutIn(v: PaybackVariantFacts): VariantPayback {
 }
 
 export function paybackStatus(
-  row: Pick<PaybackProductRow, 'payback' | 'left' | 'lastSoldAt'>,
+  row: Pick<PaybackProductRow, 'payback' | 'left' | 'lastSoldAt' | 'profitPaise'>,
   now: Date,
 ): PaybackStatus {
-  if (row.payback !== null && row.payback >= 1) return 'paid'
+  if (row.payback !== null && row.payback >= 1 && row.profitPaise >= 0) return 'paid'
   const slowSince = now.getTime() - SLOW_AFTER_DAYS * DAY_MS
   if (row.left > 0 && (row.lastSoldAt === null || row.lastSoldAt.getTime() < slowSince)) {
     return 'slow'
@@ -139,6 +145,7 @@ export function productPayback(
       unsoldPaise: 0,
       lastSoldAt: null,
       noCost: !costed.has(v.productId),
+      loss: false,
     }
     row.bought += v.receivedUnits
     row.sold += v.soldUnits
@@ -161,7 +168,8 @@ export function productPayback(
     .map((r) => {
       if (r.noCost) return { ...r, payback: null, status: 'noCost' as const }
       const payback = r.putInPaise > 0 ? r.backPaise / r.putInPaise : null
-      return { ...r, payback, status: paybackStatus({ ...r, payback }, now) }
+      const status = paybackStatus({ ...r, payback }, now)
+      return { ...r, payback, status, loss: r.profitPaise < 0 }
     })
     .sort((a, b) => b.putInPaise - a.putInPaise || a.title.localeCompare(b.title))
   const counted = rows.filter((r) => !r.noCost)
@@ -179,6 +187,7 @@ export function productPayback(
       products: counted.length,
       paidProducts: rows.filter((r) => r.status === 'paid').length,
       slowProducts: rows.filter((r) => r.status === 'slow').length,
+      lossProducts: rows.filter((r) => r.loss).length,
       estimatedProducts: rows.filter((r) => r.estimated).length,
       noCostProducts: rows.length - counted.length,
     },

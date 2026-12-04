@@ -63,18 +63,94 @@ describe('variantPutIn', () => {
 
 describe('paybackStatus', () => {
   it('is paid back at 100% and above, even with stock left and no recent sale', () => {
-    expect(paybackStatus({ payback: 1, left: 5, lastSoldAt: daysAgo(90) }, NOW)).toBe('paid')
-    expect(paybackStatus({ payback: 1.4, left: 0, lastSoldAt: null }, NOW)).toBe('paid')
+    expect(
+      paybackStatus({ payback: 1, left: 5, lastSoldAt: daysAgo(90), profitPaise: 0 }, NOW),
+    ).toBe('paid')
+    expect(
+      paybackStatus({ payback: 1.4, left: 0, lastSoldAt: null, profitPaise: 100_00 }, NOW),
+    ).toBe('paid')
   })
 
   it('is slow with stock left and no sale in the last 30 days', () => {
-    expect(paybackStatus({ payback: 0.4, left: 3, lastSoldAt: daysAgo(31) }, NOW)).toBe('slow')
-    expect(paybackStatus({ payback: null, left: 3, lastSoldAt: null }, NOW)).toBe('slow')
+    expect(
+      paybackStatus({ payback: 0.4, left: 3, lastSoldAt: daysAgo(31), profitPaise: 0 }, NOW),
+    ).toBe('slow')
+    expect(paybackStatus({ payback: null, left: 3, lastSoldAt: null, profitPaise: 0 }, NOW)).toBe(
+      'slow',
+    )
   })
 
   it('is neither when it sold recently or nothing is left', () => {
-    expect(paybackStatus({ payback: 0.4, left: 3, lastSoldAt: daysAgo(29) }, NOW)).toBeNull()
-    expect(paybackStatus({ payback: 0.4, left: 0, lastSoldAt: daysAgo(200) }, NOW)).toBeNull()
+    expect(
+      paybackStatus({ payback: 0.4, left: 3, lastSoldAt: daysAgo(29), profitPaise: 0 }, NOW),
+    ).toBeNull()
+    expect(
+      paybackStatus({ payback: 0.4, left: 0, lastSoldAt: daysAgo(200), profitPaise: 0 }, NOW),
+    ).toBeNull()
+  })
+})
+
+describe('selling at a loss', () => {
+  it('is never paid back while profit so far is below 0, even with Back ≥ Put in', () => {
+    expect(
+      paybackStatus({ payback: 1.2, left: 0, lastSoldAt: daysAgo(2), profitPaise: -1 }, NOW),
+    ).toBeNull()
+    expect(
+      paybackStatus({ payback: 1.2, left: 4, lastSoldAt: daysAgo(60), profitPaise: -500_00 }, NOW),
+    ).toBe('slow')
+  })
+
+  it('marks the row as a loss, counts it under Loss and not under Paid back', () => {
+    const { rows, summary } = productPayback(
+      [
+        facts({
+          receivedUnits: 10,
+          receivedCostPaise: 10000_00,
+          soldUnits: 10,
+          backPaise: 11000_00,
+          profitPaise: -2000_00,
+          lastSoldAt: daysAgo(1),
+        }),
+        facts({
+          variantId: 'v2',
+          productId: 'p2',
+          title: 'Pad',
+          receivedUnits: 5,
+          receivedCostPaise: 5000_00,
+          soldUnits: 2,
+          onHand: 3,
+          backPaise: 1000_00,
+          profitPaise: -100_00,
+          lastSoldAt: daysAgo(45),
+        }),
+        facts({
+          variantId: 'v3',
+          productId: 'p3',
+          title: 'Keyboard',
+          receivedUnits: 1,
+          receivedCostPaise: 1000_00,
+          soldUnits: 1,
+          backPaise: 1500_00,
+          profitPaise: 500_00,
+          lastSoldAt: daysAgo(1),
+        }),
+      ],
+      NOW,
+    )
+    const by = new Map(rows.map((r) => [r.productId, r]))
+    expect(by.get('p1')).toMatchObject({ status: null, loss: true })
+    expect(by.get('p2')).toMatchObject({ status: 'slow', loss: true })
+    expect(by.get('p3')).toMatchObject({ status: 'paid', loss: false })
+    expect(summary).toMatchObject({ paidProducts: 1, slowProducts: 1, lossProducts: 2 })
+  })
+
+  it('never marks a no-cost product as a loss', () => {
+    const { rows, summary } = productPayback(
+      [facts({ costPaise: null, soldUnits: 1, backPaise: -50_00, profitPaise: -50_00 })],
+      NOW,
+    )
+    expect(rows[0]).toMatchObject({ status: 'noCost', loss: false })
+    expect(summary.lossProducts).toBe(0)
   })
 })
 

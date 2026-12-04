@@ -109,7 +109,9 @@ it. Merchant guide: [Edit an order](/merchant-guide/orders/edit-an-order).
 
 Orders and sales on Home and Analytics leave out cancelled orders; sessions count real shoppers
 only. Profit uses each line's cost at sale
-(`order_line.cost_at_sale_paise`, from the weighted average cost purchase orders keep). Merchant
+(`order_line.cost_at_sale_paise`, from the weighted average cost purchase orders keep); a
+cancelled order that never shipped (a cancelled courier booking does not count as shipped)
+counts no goods, because cancelling released its stock. Merchant
 guide: [Analytics](/merchant-guide/analytics/overview).
 
 ## Who hears about it
