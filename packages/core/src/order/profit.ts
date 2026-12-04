@@ -15,8 +15,9 @@
  *          − goods     = each unit's cost at sale (`order_line.cost_at_sale_paise`, the
  *                        weighted average landed cost when it sold) for units not put back
  *                        in stock after a return. A cancelled order that never shipped (no
- *                        shipment rows) counts none: cancelling released its stock, so no
- *                        goods left (unitsBackInStock). A cancelled order that did ship
+ *                        shipment rows, or only cancelled courier bookings) counts none:
+ *                        cancelling released its stock, so no goods left (unitsBackInStock).
+ *                        A cancelled order that did ship
  *                        counts what returns did not put back, as any other order
  *          − packing   = each parcel's box (order/profit-estimates.ts, PARCEL_COSTS)
  *          − courier   = what the courier charged per live consignment, else a cautious
@@ -217,6 +218,7 @@ export function unitsBackInStock(input: {
   quantity: number
   returnedToStock: number
   cancelled: boolean
+  /** Any shipment (own or shared box) that is not a cancelled courier booking. */
   shipped: boolean
 }): number {
   if (input.cancelled && !input.shipped) return Math.max(0, input.quantity)

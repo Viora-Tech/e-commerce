@@ -596,7 +596,8 @@ the actual fee, else the method rate (Razorpay and Cashfree payments), else the 
 `computeOrderProfit` (`packages/core/src/order/profit.ts`, PROFIT_FORMULA header, pure) turns the
 facts from `profitFacts` (`profit-service.ts`) into net sales ex GST − goods − courier − fees − RTO,
 with flags for anything unknown. Goods count units not back in stock (`unitsBackInStock`): what
-returns put back, or every unit of a cancelled order with no shipment (its own or a shared box),
+returns put back, or every unit of a cancelled order with no shipment (its own or a shared box) other than cancelled
+courier bookings,
 since cancelling released that stock. Courier, RTO and fees on cancelled orders still count. `orders.profit` feeds the order page's Profit card; the Finance
 reports `profit-by-month` and `profit-by-product` (`packages/api/src/services/reports/profit.ts`,
 order overheads shared over lines by value, `allocateProfit`) read the same facts.
