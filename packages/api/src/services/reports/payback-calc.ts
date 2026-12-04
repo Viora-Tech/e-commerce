@@ -9,6 +9,11 @@
  * - Back: the product's share of each order (allocateProfit, as profit by product splits it):
  *   net sales less payment fees, delivery, packing and RTO, which is profit + cost of goods.
  * - Paid back: Back ≥ Put in. Slow: stock left and no sale in the last 30 days.
+ * - No cost: a variant with no received purchase order lines and no variant cost has no Put in
+ *   at all. Its money (Back, profit, unsold stock) is left out of the row and of the summary,
+ *   so its sales cannot inflate Earned back. A product where every active variant is like that
+ *   is shown with status 'noCost'; one where only some are keeps its row from the costed
+ *   variants and is marked estimated.
  */
 
 export const SLOW_AFTER_DAYS = 30
@@ -37,7 +42,7 @@ export type PaybackVariantFacts = {
   lastSoldAt: Date | null
 }
 
-export type PaybackStatus = 'paid' | 'slow' | null
+export type PaybackStatus = 'paid' | 'slow' | 'noCost' | null
 
 export type PaybackProductRow = {
   productId: string
@@ -56,6 +61,8 @@ export type PaybackProductRow = {
   /** Left × variant cost: cash still sitting in unsold stock. */
   unsoldPaise: number
   lastSoldAt: Date | null
+  /** No variant has a cost: left out of the summary, shown with a No cost badge. */
+  noCost: boolean
 }
 
 /** The four tiles across the top, over every product. */
@@ -69,9 +76,18 @@ export type PaybackSummary = {
   paidProducts: number
   slowProducts: number
   estimatedProducts: number
+  /** Products with no cost at all, left out of every total above. */
+  noCostProducts: number
 }
 
 type VariantPayback = { putInPaise: number; estimated: boolean }
+
+/** Bought on a purchase order or given a cost; anything else has no Put in to weigh against. */
+export const variantHasCost = (v: PaybackVariantFacts) =>
+  v.receivedUnits > 0 || (v.costPaise ?? 0) > 0
+
+const isActive = (v: PaybackVariantFacts) =>
+  v.receivedUnits > 0 || v.soldUnits > 0 || v.onHand > 0 || v.backPaise !== 0
 
 /** One variant's Put in: its purchase orders, else (sold + on hand) at its cost. */
 export function variantPutIn(v: PaybackVariantFacts): VariantPayback {
@@ -103,8 +119,11 @@ export function productPayback(
   now: Date,
 ): { rows: PaybackProductRow[]; summary: PaybackSummary } {
   const byProduct = new Map<string, PaybackProductRow>()
+  const costed = new Set<string>()
+  for (const v of variants) if (isActive(v) && variantHasCost(v)) costed.add(v.productId)
   for (const v of variants) {
     const put = variantPutIn(v)
+    const counts = variantHasCost(v) || !costed.has(v.productId)
     const row = byProduct.get(v.productId) ?? {
       productId: v.productId,
       title: v.title,
@@ -119,27 +138,35 @@ export function productPayback(
       estimated: false,
       unsoldPaise: 0,
       lastSoldAt: null,
+      noCost: !costed.has(v.productId),
     }
     row.bought += v.receivedUnits
     row.sold += v.soldUnits
     row.left += Math.max(0, v.onHand)
+    row.lastSoldAt = later(row.lastSoldAt, v.lastSoldAt)
+    byProduct.set(v.productId, row)
+    // A no-cost variant of a product that has costed ones: units only, money left out.
+    if (!counts) {
+      row.estimated ||= isActive(v)
+      continue
+    }
     row.putInPaise += put.putInPaise
     row.backPaise += v.backPaise
     row.profitPaise += v.profitPaise
-    row.estimated ||= put.estimated
+    row.estimated ||= put.estimated && !row.noCost
     row.unsoldPaise += Math.max(0, v.onHand) * (v.costPaise ?? 0)
-    row.lastSoldAt = later(row.lastSoldAt, v.lastSoldAt)
-    byProduct.set(v.productId, row)
   }
   const rows = [...byProduct.values()]
     .filter((r) => r.bought > 0 || r.sold > 0 || r.left > 0 || r.backPaise !== 0)
     .map((r) => {
+      if (r.noCost) return { ...r, payback: null, status: 'noCost' as const }
       const payback = r.putInPaise > 0 ? r.backPaise / r.putInPaise : null
       return { ...r, payback, status: paybackStatus({ ...r, payback }, now) }
     })
     .sort((a, b) => b.putInPaise - a.putInPaise || a.title.localeCompare(b.title))
-  const investedPaise = rows.reduce((n, r) => n + r.putInPaise, 0)
-  const backPaise = rows.reduce((n, r) => n + r.backPaise, 0)
+  const counted = rows.filter((r) => !r.noCost)
+  const investedPaise = counted.reduce((n, r) => n + r.putInPaise, 0)
+  const backPaise = counted.reduce((n, r) => n + r.backPaise, 0)
   const payback = investedPaise > 0 ? backPaise / investedPaise : null
   return {
     rows,
@@ -148,11 +175,12 @@ export function productPayback(
       backPaise,
       payback,
       paidBack: payback !== null && payback >= 1,
-      unsoldStockPaise: rows.reduce((n, r) => n + r.unsoldPaise, 0),
-      products: rows.length,
+      unsoldStockPaise: counted.reduce((n, r) => n + r.unsoldPaise, 0),
+      products: counted.length,
       paidProducts: rows.filter((r) => r.status === 'paid').length,
       slowProducts: rows.filter((r) => r.status === 'slow').length,
       estimatedProducts: rows.filter((r) => r.estimated).length,
+      noCostProducts: rows.length - counted.length,
     },
   }
 }

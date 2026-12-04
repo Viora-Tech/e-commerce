@@ -166,13 +166,129 @@ describe('productPayback', () => {
     expect(summary).toMatchObject({ slowProducts: 1, estimatedProducts: 1 })
   })
 
-  it('leaves payback empty when nothing was put in', () => {
+  it('shows a product with no cost at all as No cost and leaves it out of every total', () => {
     const { rows, summary } = productPayback(
+      [
+        facts({
+          productId: 'costed',
+          title: 'Pad',
+          receivedUnits: 4,
+          receivedCostPaise: 2000_00,
+          soldUnits: 2,
+          onHand: 2,
+          backPaise: 1500_00,
+          profitPaise: 500_00,
+          lastSoldAt: daysAgo(1),
+        }),
+        facts({
+          productId: 'free',
+          title: 'Sample',
+          costPaise: null,
+          soldUnits: 5,
+          onHand: 3,
+          backPaise: 9000_00,
+          profitPaise: 9000_00,
+          lastSoldAt: daysAgo(1),
+        }),
+        facts({
+          productId: 'zero',
+          title: 'Zero cost',
+          costPaise: 0,
+          soldUnits: 1,
+          backPaise: 100_00,
+        }),
+      ],
+      NOW,
+    )
+    const free = rows.find((r) => r.productId === 'free')
+    expect(free).toMatchObject({
+      noCost: true,
+      status: 'noCost',
+      payback: null,
+      putInPaise: 0,
+      estimated: false,
+      sold: 5,
+      left: 3,
+    })
+    expect(rows.find((r) => r.productId === 'zero')).toMatchObject({ status: 'noCost' })
+    expect(summary).toMatchObject({
+      investedPaise: 2000_00,
+      backPaise: 1500_00,
+      unsoldStockPaise: 2000_00,
+      products: 1,
+      noCostProducts: 2,
+      slowProducts: 0,
+      paidProducts: 0,
+    })
+    expect(summary.payback).toBeCloseTo(0.75)
+  })
+
+  it('counts only the costed variants of a partly costed product and marks it estimated', () => {
+    const { rows, summary } = productPayback(
+      [
+        facts({
+          variantId: 'black',
+          receivedUnits: 10,
+          receivedCostPaise: 10000_00,
+          soldUnits: 6,
+          onHand: 4,
+          backPaise: 8000_00,
+          profitPaise: 2000_00,
+          lastSoldAt: daysAgo(3),
+        }),
+        facts({
+          variantId: 'white',
+          costPaise: null,
+          soldUnits: 4,
+          onHand: 1,
+          backPaise: 6000_00,
+          profitPaise: 6000_00,
+          lastSoldAt: daysAgo(1),
+        }),
+        facts({ variantId: 'never', costPaise: null }),
+      ],
+      NOW,
+    )
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({
+      noCost: false,
+      estimated: true,
+      sold: 10,
+      left: 5,
+      putInPaise: 10000_00,
+      backPaise: 8000_00,
+      profitPaise: 2000_00,
+      unsoldPaise: 4000_00,
+      status: null,
+      lastSoldAt: daysAgo(1),
+    })
+    expect(rows[0]?.payback).toBeCloseTo(0.8)
+    expect(summary).toMatchObject({
+      investedPaise: 10000_00,
+      backPaise: 8000_00,
+      noCostProducts: 0,
+      estimatedProducts: 1,
+    })
+  })
+
+  it('does not mark a costed product estimated for a no-cost variant that never moved', () => {
+    const { rows } = productPayback(
+      [
+        facts({ variantId: 'a', receivedUnits: 2, receivedCostPaise: 1000_00, onHand: 2 }),
+        facts({ variantId: 'b', costPaise: null }),
+      ],
+      NOW,
+    )
+    expect(rows[0]).toMatchObject({ estimated: false, noCost: false })
+  })
+
+  it('leaves payback empty when nothing was put in', () => {
+    const { summary } = productPayback(
       [facts({ costPaise: null, soldUnits: 1, backPaise: 300_00, lastSoldAt: daysAgo(1) })],
       NOW,
     )
-    expect(rows[0]?.payback).toBeNull()
     expect(summary.payback).toBeNull()
     expect(summary.paidBack).toBe(false)
+    expect(summary.backPaise).toBe(0)
   })
 })

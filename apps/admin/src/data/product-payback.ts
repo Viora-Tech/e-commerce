@@ -17,6 +17,7 @@ export const productPaybackContent = {
     paid: 'Paid back',
     notYet: 'Not yet',
     slow: 'Slow',
+    noCost: 'No cost',
   },
   columns: {
     product: 'Product',
@@ -36,6 +37,11 @@ export const productPaybackContent = {
   slowHelp: 'Stock left and no sale in the last 30 days',
   estimated: 'Estimated',
   estimatedHelp: 'No purchase order or landed cost yet, so the variant cost stands in',
+  noCost: 'No cost',
+  noCostHelp: 'No purchase order and no variant cost, so it is left out of the totals above',
+  noCostNote: (n: number) =>
+    `${n} ${n === 1 ? 'product has' : 'products have'} no cost and ${n === 1 ? 'is' : 'are'} left out of these totals.`,
+  noCostShow: 'Show them',
   noPutIn: '-',
   empty: 'No products match this filter.',
   allTime: 'All time, from your purchase orders, stock and every order so far.',

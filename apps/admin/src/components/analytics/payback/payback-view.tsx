@@ -24,7 +24,7 @@ type PaybackViewProps = {
 
 /**
  * Product payback: four summary cards for the whole business, then the products table with
- * All / Paid back / Not yet / Slow filters and sortable columns. All time, so no range bar.
+ * All / Paid back / Not yet / Slow / No cost filters and sortable columns. All time, so no range bar.
  */
 export default function PaybackView({ rows, summary }: PaybackViewProps) {
   // Hooks
@@ -40,7 +40,7 @@ export default function PaybackView({ rows, summary }: PaybackViewProps) {
 
   // Render logic
   const f = copy.filters
-  const tabs = (['all', 'paid', 'notYet', 'slow'] as const).map((value) => ({
+  const tabs = (['all', 'paid', 'notYet', 'slow', 'noCost'] as const).map((value) => ({
     value,
     label: f[value],
     count: count(value),
@@ -49,7 +49,7 @@ export default function PaybackView({ rows, summary }: PaybackViewProps) {
 
   return (
     <div className="flex flex-col gap-4">
-      <PaybackSummary summary={summary} />
+      <PaybackSummary summary={summary} onShowNoCost={() => setFilter('noCost')} />
       <Card className="gap-0 overflow-hidden rounded-lg p-0">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2">
           <PillTabs tabs={tabs} value={filter} onChange={setFilter} label={f.label} />

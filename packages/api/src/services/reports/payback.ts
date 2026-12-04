@@ -142,7 +142,10 @@ const productPaybackReport: ReportBuilder = async (tx, span) => {
       left: sumOf(rows, (r) => r.left),
       putIn: summary.investedPaise,
       back: summary.backPaise,
-      profitSoFar: sumOf(rows, (r) => r.profitPaise),
+      profitSoFar: sumOf(
+        rows.filter((r) => !r.noCost),
+        (r) => r.profitPaise,
+      ),
       payback: summary.payback,
     },
     payback: summary,

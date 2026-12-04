@@ -33,17 +33,31 @@ reports, order pages and product pages unchanged.
 - Merchant guide: `apps/docs/content/merchant-guide/analytics/product-payback.mdx`, linked from
   `overview.mdx`.
 
+## Follow-up: products with no cost (owner-approved, same day)
+
+- A variant "has a cost" when it has received PO lines or `cost_paise > 0`
+  (`variantHasCost`). A product whose active variants (received, sold, on hand or Back ≠ 0) all
+  lack a cost gets `noCost: true`, status `noCost` (`paybackStatus` column value `noCost`,
+  label "No cost"), payback null, and is left out of every summary total (invested, earned back,
+  payback, unsold stock, `products`) and of the `profitSoFar` total. `summary.noCostProducts`
+  counts them.
+- Partly costed product: Put in, Back, Profit so far and unsold stock count only the costed
+  variants; Sold, Left, Bought and last sale count all; the row is marked estimated (a no-cost
+  variant that never moved does not mark it).
+- Admin: fifth tab **No cost** (Not yet excludes no-cost rows), grey "No cost" chip in place of
+  the payback bar, and under the cards "{n} products have no cost and are left out of these
+  totals." with a **Show them** button that switches to the No cost tab.
+
 ## Known limits
 
 - Stock that predates purchase orders is not in Put in when the variant has any received PO line
   (Left can exceed Bought). Spec as approved; revisit if the owner wants opening stock counted.
-- Products with no cost anywhere show Put in ₹0 and no payback %.
 - On the local copy most variants still lack costs, so 183 of 187 Waimers products are
   estimated and the business payback reads very high.
 
 ## Tests
 
-- `packages/api/test/product-payback.test.ts` (11 pure tests): passed.
+- `packages/api/test/product-payback.test.ts` (14 pure tests after the no-cost follow-up): passed.
 - Typecheck `packages/api`, `apps/admin`: passed. `apps/admin` `src/lib/i18n.test.ts`: passed.
 - `lint:components`: no findings in the new files.
 - Ran the builder against the local database (Waimers: 187 rows, ~1.5 s).

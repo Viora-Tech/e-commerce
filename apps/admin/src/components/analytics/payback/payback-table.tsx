@@ -9,7 +9,7 @@ import { useCopy } from '@/hooks/use-copy'
 import { formatCell } from '@/lib/report-format'
 import { routes } from '@/lib/routes'
 import PaybackBar from './payback-bar'
-import { isPaid, isSlow, type PaybackSort, type PaybackSortKey } from './payback-rows'
+import { isNoCost, isPaid, isSlow, type PaybackSort, type PaybackSortKey } from './payback-rows'
 import PaybackSortHead from './payback-sort-head'
 
 type PaybackTableProps = {
@@ -88,7 +88,13 @@ export default function PaybackTable({ rows, sort, onSort }: PaybackTableProps) 
             </TableCell>
           ))}
           <TableCell>
-            <PaybackBar value={num(row.values.payback)} />
+            {isNoCost(row) ? (
+              <div className="flex justify-end" title={copy.noCostHelp}>
+                <StatusChip tone="neutral">{copy.noCost}</StatusChip>
+              </div>
+            ) : (
+              <PaybackBar value={num(row.values.payback)} />
+            )}
           </TableCell>
           <TableCell>
             <div className="flex flex-wrap gap-1">

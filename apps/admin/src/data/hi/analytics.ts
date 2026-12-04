@@ -373,6 +373,7 @@ export default [
         igst: 'IGST',
         paidBack: 'पैसा वापस',
         slow: 'धीमा',
+        noCost: 'लागत नहीं',
       },
       notSet: 'सेट नहीं',
       hours: (n) => `${n} घंटे`,

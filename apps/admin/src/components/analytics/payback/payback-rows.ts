@@ -2,7 +2,7 @@ import type { ReportRow } from '@commerce/api'
 
 /** The Product payback table's filters, sortable columns and row reading. */
 
-export type PaybackFilter = 'all' | 'paid' | 'notYet' | 'slow'
+export type PaybackFilter = 'all' | 'paid' | 'notYet' | 'slow' | 'noCost'
 
 export type PaybackSortKey =
   | 'product'
@@ -20,11 +20,13 @@ export const DEFAULT_SORT: PaybackSort = { key: 'putIn', desc: true }
 
 export const isPaid = (row: ReportRow) => row.values.paybackStatus === 'paidBack'
 export const isSlow = (row: ReportRow) => row.values.paybackStatus === 'slow'
+export const isNoCost = (row: ReportRow) => row.values.paybackStatus === 'noCost'
 
 export function filterRows(rows: readonly ReportRow[], filter: PaybackFilter): ReportRow[] {
   if (filter === 'paid') return rows.filter(isPaid)
-  if (filter === 'notYet') return rows.filter((r) => !isPaid(r))
+  if (filter === 'notYet') return rows.filter((r) => !isPaid(r) && !isNoCost(r))
   if (filter === 'slow') return rows.filter(isSlow)
+  if (filter === 'noCost') return rows.filter(isNoCost)
   return [...rows]
 }
 

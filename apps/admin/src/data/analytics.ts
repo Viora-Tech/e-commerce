@@ -371,6 +371,7 @@ export const analyticsContent = {
       igst: 'IGST',
       paidBack: 'Paid back',
       slow: 'Slow',
+      noCost: 'No cost',
     } as Record<string, string>,
     notSet: 'Not set',
     hours: (n: string) => `${n} h`,
