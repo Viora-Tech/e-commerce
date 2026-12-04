@@ -30,12 +30,6 @@ export default function DocumentsGroup({ settings, onChange, kind, onKind }: Doc
   // Hooks
   const copy = useCopy(gstInvoicesContent.settings.groups.documents)
 
-  // Derived
-  const templateOptions = [
-    { value: STORE, label: copy.sameAsStore },
-    ...TEMPLATE_IDS.map((t) => ({ value: t, label: copy.templateNames[t] })),
-  ]
-
   // Helpers
   const set = (patch: Partial<DocumentConfig>) =>
     onChange({
@@ -43,11 +37,17 @@ export default function DocumentsGroup({ settings, onChange, kind, onKind }: Doc
       documents: { ...settings.documents, [kind]: { ...settings.documents[kind], ...patch } },
     })
 
+  // Derived
+  const templateOptions = [
+    { value: STORE, label: copy.sameAsStore },
+    ...TEMPLATE_IDS.map((t) => ({ value: t, label: copy.templateNames[t] })),
+  ]
+
   // Render logic
   const config = settings.documents[kind]
 
   return (
-    <EditorGroup title={copy.title} body={copy.body} defaultOpen>
+    <EditorGroup title={copy.title} body={copy.body}>
       <PillTabs
         variant="segmented"
         className="max-w-full flex-wrap"

@@ -53,7 +53,7 @@ export default function SellerGroup({
   ]
 
   return (
-    <EditorGroup title={copy.title} body={copy.body} defaultOpen>
+    <EditorGroup title={copy.title} body={copy.body}>
       <TextField
         id="gst-legal-name"
         label={copy.legalName}

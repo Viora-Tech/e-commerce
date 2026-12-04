@@ -107,6 +107,7 @@ import gstInvoiceEdit from './gst-invoice-edit'
 import gstInvoices from './gst-invoices'
 import gstListFilters from './gst-list-filters'
 import gstQueuePage from './gst-queue-page'
+import gstSettingsPages from './gst-settings-pages'
 import home from './home'
 import homeSections from './home-sections'
 import honoProduct from './hono-product'
@@ -352,6 +353,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...gstInvoices,
   ...gstListFilters,
   ...gstQueuePage,
+  ...gstSettingsPages,
   ...home,
   ...homeSections,
   ...honoProduct,

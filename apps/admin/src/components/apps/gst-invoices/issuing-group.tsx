@@ -8,10 +8,11 @@ import { gstInvoicesContent } from '@/data/gst-invoices'
 import { useCopy } from '@/hooks/use-copy'
 import ChoiceField from './choice-field'
 import EditorGroup from './editor-group'
+import MoreOptions from './more-options'
 import TextField from './text-field'
 import type { GroupProps } from './types'
 
-/** Queue rules, pre-orders, exports, links and the printed terms. */
+/** Queue rules, pre-orders, links and exports; barcode and LUT details sit under More options. */
 export default function IssuingGroup({ settings, onChange, errors }: GroupProps) {
   // Hooks
   const copy = useCopy(gstInvoicesContent.settings.groups)
@@ -89,13 +90,15 @@ export default function IssuingGroup({ settings, onChange, errors }: GroupProps)
           onChange={(storefrontLink) => onChange({ ...settings, storefrontLink })}
           weight="normal"
         />
-        <ChoiceField
-          id="gst-barcode"
-          label={copy.issuing.barcode}
-          value={settings.barcodeValue}
-          options={barcodeOptions}
-          onChange={(v) => onChange({ ...settings, barcodeValue: v as 'order' | 'document' })}
-        />
+        <MoreOptions>
+          <ChoiceField
+            id="gst-barcode"
+            label={copy.issuing.barcode}
+            value={settings.barcodeValue}
+            options={barcodeOptions}
+            onChange={(v) => onChange({ ...settings, barcodeValue: v as 'order' | 'document' })}
+          />
+        </MoreOptions>
       </EditorGroup>
       <EditorGroup title={copy.exports.title} body={copy.exports.body}>
         <ChoiceField
@@ -106,50 +109,27 @@ export default function IssuingGroup({ settings, onChange, errors }: GroupProps)
           onChange={(v) => onChange({ ...settings, exportMode: v as 'lut' | 'igst' })}
         />
         {settings.exportMode === 'lut' ? (
-          <div className="grid gap-4 md:grid-cols-2">
-            <TextField
-              id="gst-lut"
-              label={copy.exports.lutNumber}
-              value={settings.lutNumber}
-              maxLength={40}
-              onChange={(lutNumber) => onChange({ ...settings, lutNumber })}
-            />
-            <TextField
-              id="gst-lut-fy"
-              label={copy.exports.lutFy}
-              help={copy.exports.lutFyHelp}
-              value={settings.lutFy}
-              maxLength={7}
-              onChange={(lutFy) => onChange({ ...settings, lutFy })}
-              error={errors.lutFy}
-            />
-          </div>
+          <MoreOptions defaultOpen={Boolean(errors.lutFy)}>
+            <div className="grid gap-4 md:grid-cols-2">
+              <TextField
+                id="gst-lut"
+                label={copy.exports.lutNumber}
+                value={settings.lutNumber}
+                maxLength={40}
+                onChange={(lutNumber) => onChange({ ...settings, lutNumber })}
+              />
+              <TextField
+                id="gst-lut-fy"
+                label={copy.exports.lutFy}
+                help={copy.exports.lutFyHelp}
+                value={settings.lutFy}
+                maxLength={7}
+                onChange={(lutFy) => onChange({ ...settings, lutFy })}
+                error={errors.lutFy}
+              />
+            </div>
+          </MoreOptions>
         ) : null}
-      </EditorGroup>
-      <EditorGroup title={copy.text.title} body={copy.text.body}>
-        <TextField
-          id="gst-terms"
-          label={copy.text.terms}
-          value={settings.terms}
-          multiline
-          maxLength={1000}
-          onChange={(terms) => onChange({ ...settings, terms })}
-        />
-        <TextField
-          id="gst-notes"
-          label={copy.text.notes}
-          value={settings.notes}
-          multiline
-          maxLength={500}
-          onChange={(notes) => onChange({ ...settings, notes })}
-        />
-        <TextField
-          id="gst-footer"
-          label={copy.text.footer}
-          value={settings.footer}
-          maxLength={300}
-          onChange={(footer) => onChange({ ...settings, footer })}
-        />
       </EditorGroup>
     </>
   )

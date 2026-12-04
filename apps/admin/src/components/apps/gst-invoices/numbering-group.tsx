@@ -16,6 +16,7 @@ import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import ChoiceField from './choice-field'
 import EditorGroup from './editor-group'
+import MoreOptions from './more-options'
 import SeriesNextField from './series-next-field'
 import TextField from './text-field'
 import type { GroupProps } from './types'
@@ -65,14 +66,14 @@ export default function NumberingGroup({ settings, onChange, errors }: GroupProp
     loadNext(setNext)
   }, [])
 
-  // Derived
-  const kindOptions = SERIES_KINDS.map((k) => ({ value: k, label: kinds[k] }))
-  const ruleOptions = SERIES_RULES.map((r) => ({ value: r, label: copy.rules[r] }))
-
   // Helpers
   const setSeries = (series: Series[]) => onChange({ ...settings, series })
   const patch = (i: number, p: Partial<Series>) =>
     setSeries(settings.series.map((s, j) => (j === i ? { ...s, ...p } : s)))
+
+  // Derived
+  const kindOptions = SERIES_KINDS.map((k) => ({ value: k, label: kinds[k] }))
+  const ruleOptions = SERIES_RULES.map((r) => ({ value: r, label: copy.rules[r] }))
 
   // Render logic
   const fy = financialYear(new Date())
@@ -86,28 +87,19 @@ export default function NumberingGroup({ settings, onChange, errors }: GroupProp
             key={s.id}
             className="flex flex-col gap-2 rounded-[0.625rem] border border-border p-3"
           >
-            <div className="grid gap-2 sm:grid-cols-[1fr_9rem_9rem]">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <Input
                 size="lg"
                 aria-label={copy.name}
                 value={s.name}
                 maxLength={40}
                 onChange={(e) => patch(i, { name: e.target.value })}
+                className="min-w-0 flex-1"
               />
-              <ChoiceField
-                id={`series-kind-${s.id}`}
-                label={copy.kind}
-                value={s.kind}
-                options={kindOptions}
-                onChange={(v) => patch(i, { kind: v as Series['kind'] })}
-              />
-              <ChoiceField
-                id={`series-rule-${s.id}`}
-                label={copy.rule}
-                value={s.rule}
-                options={ruleOptions}
-                onChange={(v) => patch(i, { rule: v as Series['rule'] })}
-              />
+              {/* Document and Used for sit under More options; this line says what they are. */}
+              <span className="text-caption text-muted-foreground">
+                {kinds[s.kind]} · {copy.rules[s.rule]}
+              </span>
             </div>
             <div className="grid items-end gap-2 sm:grid-cols-[1fr_6rem_auto]">
               <TextField
@@ -135,15 +127,6 @@ export default function NumberingGroup({ settings, onChange, errors }: GroupProp
                 <Trash2 />
               </Button>
             </div>
-            <TextField
-              id={`series-previous-${s.id}`}
-              label={copy.previous}
-              help={copy.previousHelp}
-              value={s.carriedFrom?.fyStartYear === fy.startYear ? s.carriedFrom.last : ''}
-              maxLength={20}
-              onChange={(v) => patch(i, { carriedFrom: carriedFrom(v, fy.startYear) })}
-              error={errors[`series.${i}.carriedFrom.last`]}
-            />
             <div className="flex flex-wrap items-end justify-between gap-2">
               <SeriesNextField
                 seriesId={s.id}
@@ -154,6 +137,33 @@ export default function NumberingGroup({ settings, onChange, errors }: GroupProp
                 {copy.next(next[s.id] ?? formatSeriesNumber(s, fy, 1))}
               </p>
             </div>
+            <MoreOptions defaultOpen={Boolean(errors[`series.${i}.carriedFrom.last`])}>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <ChoiceField
+                  id={`series-kind-${s.id}`}
+                  label={copy.kind}
+                  value={s.kind}
+                  options={kindOptions}
+                  onChange={(v) => patch(i, { kind: v as Series['kind'] })}
+                />
+                <ChoiceField
+                  id={`series-rule-${s.id}`}
+                  label={copy.rule}
+                  value={s.rule}
+                  options={ruleOptions}
+                  onChange={(v) => patch(i, { rule: v as Series['rule'] })}
+                />
+              </div>
+              <TextField
+                id={`series-previous-${s.id}`}
+                label={copy.previous}
+                help={copy.previousHelp}
+                value={s.carriedFrom?.fyStartYear === fy.startYear ? s.carriedFrom.last : ''}
+                maxLength={20}
+                onChange={(v) => patch(i, { carriedFrom: carriedFrom(v, fy.startYear) })}
+                error={errors[`series.${i}.carriedFrom.last`]}
+              />
+            </MoreOptions>
           </div>
         ))}
       </div>

@@ -25,7 +25,7 @@ export default function LookGroup({ settings, onChange, errors }: GroupProps) {
   const fonts = FONT_IDS.map((f) => ({ value: f, label: copy.fonts[f] }))
 
   return (
-    <EditorGroup title={copy.title} body={copy.body} defaultOpen>
+    <EditorGroup title={copy.title} body={copy.body}>
       <Field>
         <FieldLabel>{copy.template}</FieldLabel>
         <div className="grid gap-2 sm:grid-cols-2">

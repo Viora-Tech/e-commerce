@@ -72,7 +72,8 @@ import GstOrderCard from '@/components/apps/gst-invoices/order-card'
 import ProductsTaxPage from '@/components/apps/gst-invoices/products-tax-page'
 import QueuePage from '@/components/apps/gst-invoices/queue-page'
 import ReturnsPage from '@/components/apps/gst-invoices/returns-page'
-import GstSettingsEditor from '@/components/apps/gst-invoices/settings-editor'
+import GstSettingsHome from '@/components/apps/gst-invoices/settings-home'
+import GstSettingsSectionPage from '@/components/apps/gst-invoices/settings-section-page'
 import IndiaPostConnectPage from '@/components/apps/india-post/connect-page'
 import IndiaPostLabelPage from '@/components/apps/india-post/label-page'
 import IndiaPostOverviewPage from '@/components/apps/india-post/overview-page'
@@ -421,7 +422,9 @@ export const ADMIN_APPS: Record<string, AdminApp> = {
       'invoices/[id]': InvoiceDetail,
       reports: ReturnsPage,
       products: ProductsTaxPage,
-      settings: GstSettingsEditor,
+      settings: GstSettingsHome,
+      // Business details, Invoice design, Documents, Numbering, Issuing & exports (owner, 4 Dec 2026).
+      'settings/[section]': GstSettingsSectionPage,
     },
     OrderCard: GstOrderCard,
   },
