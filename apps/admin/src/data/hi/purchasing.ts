@@ -3,6 +3,7 @@ import {
   inboundShipmentFormContent,
   inboundShipmentsContent,
   landedCostContent,
+  pastOrderCostsContent,
   poCurrencyContent,
   poShipmentContent,
   purchaseOrderBulkContent,
@@ -185,7 +186,7 @@ export default [
       orders: 'ऑर्डर',
       arrived: 'पहुँची',
     },
-    none: 'कोई नहीं',
+    none: '—',
     filters: {
       status: 'स्थिति',
       expected: 'कब तक आएगी',
@@ -448,5 +449,14 @@ export default [
         confirm: 'मिटाएं',
       },
     },
+  }),
+  translation(pastOrderCostsContent, {
+    label: 'पहले बिक चुके ऑर्डर की लागत भी बदलें',
+    hint: 'बिके हुए ऑर्डर वही लागत रखते हैं जो बिकते समय थी, जब तक आप इसे टिक न करें।',
+    done: (n) =>
+      n === 0
+        ? 'किसी बिके ऑर्डर की लाइन में नई लागत की ज़रूरत नहीं थी'
+        : `${n} बिकी ऑर्डर लाइनों की लागत बदली गई`,
+    failed: 'सेव हो गया, पर बिके ऑर्डर की लागत नहीं बदली जा सकी',
   }),
 ]

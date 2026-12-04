@@ -21,7 +21,9 @@ export const purchaseOrderColumns = (
       <span className="flex min-w-0 flex-col">
         <span className="text-body-strong">{copy.number(r.number)}</span>
         {r.name ? (
-          <span className="truncate text-caption text-muted-foreground">{r.name}</span>
+          <span className="truncate text-caption text-muted-foreground" title={r.name}>
+            {r.name}
+          </span>
         ) : null}
       </span>
     ),
@@ -34,7 +36,9 @@ export const purchaseOrderColumns = (
     className: 'w-56 px-3',
     render: (r) => (
       <span className="flex min-w-0 flex-col">
-        <span className="truncate text-body text-ink-strong">{r.supplierName}</span>
+        <span className="truncate text-body text-ink-strong" title={r.supplierName}>
+          {r.supplierName}
+        </span>
         <span className="text-caption text-muted-foreground">{copy.billsIn(r.currency)}</span>
       </span>
     ),
@@ -44,7 +48,11 @@ export const purchaseOrderColumns = (
     title: copy.columns.destination,
     sortValue: (r) => r.locationName,
     className: 'max-w-48',
-    render: (r) => <span className="block truncate text-muted-foreground">{r.locationName}</span>,
+    render: (r) => (
+      <span className="block truncate text-muted-foreground" title={r.locationName}>
+        {r.locationName}
+      </span>
+    ),
   },
   {
     id: 'status',
