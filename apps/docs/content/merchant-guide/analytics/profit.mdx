@@ -27,7 +27,8 @@ is a **floor**: you made at least this much, based on the costs you entered.
    collected counts.
 2. **Less the cost of goods**: what each item cost you *when it sold*. This is saved on the order
    when it is placed, so later cost changes do not change old orders. Items returned to stock do
-   not count.
+   not count, and neither do the items of an order cancelled before it shipped: cancelling put
+   them back in stock. Its delivery and payment fees still count.
 3. **Less packing**: the cost of the box each parcel goes in, once per parcel, from your boxes in
    **[Settings → Shipping](/merchant-guide/settings/shipping)**. The box is the one the products
    pick (else your main box). When the parcel is booked or packed, that box's cost is saved on it,

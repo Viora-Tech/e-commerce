@@ -13,6 +13,7 @@ import {
   parseProfitCosts,
   paymentFee,
   STANDARD_METHOD_FEES,
+  unitsBackInStock,
   withProfitCosts,
 } from './profit'
 
@@ -460,5 +461,45 @@ describe('paymentFee', () => {
     )
     expect(p.feesPaise).toBe(1_000 + 1_360)
     expect(p.feeSource).toBe('mixed')
+  })
+})
+
+describe('cancelled orders and goods (unitsBackInStock)', () => {
+  const line = (restockedQuantity: number) => ({
+    quantity: 13,
+    restockedQuantity,
+    costAtSalePaise: 1_872_200,
+    costEstimated: false,
+    giftCard: false,
+  })
+
+  it('a cancelled order that never shipped has every unit back in stock', () => {
+    expect(
+      unitsBackInStock({ quantity: 13, returnedToStock: 0, cancelled: true, shipped: false }),
+    ).toBe(13)
+    // Fees and the courier still count: only the goods drop out.
+    const profit = computeOrderProfit(
+      base({ collectedPaise: 118_000, refundedPaise: 118_000, lines: [line(13)] }),
+    )
+    expect(profit.goodsPaise).toBe(0)
+    expect(profit.feesPaise).toBe(2_785)
+    expect(profit.courierPaise).toBe(6_500)
+    expect(profit.profitPaise).toBe(-2_785 - 6_500)
+  })
+
+  it('a cancelled order that shipped keeps what returns decided', () => {
+    expect(
+      unitsBackInStock({ quantity: 13, returnedToStock: 4, cancelled: true, shipped: true }),
+    ).toBe(4)
+    expect(computeOrderProfit(base({ lines: [line(4)] })).goodsPaise).toBe(9 * 1_872_200)
+  })
+
+  it('an order that was not cancelled is unchanged', () => {
+    expect(
+      unitsBackInStock({ quantity: 13, returnedToStock: 0, cancelled: false, shipped: false }),
+    ).toBe(0)
+    expect(
+      unitsBackInStock({ quantity: 2, returnedToStock: 1, cancelled: false, shipped: true }),
+    ).toBe(1)
   })
 })

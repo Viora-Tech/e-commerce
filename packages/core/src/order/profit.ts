@@ -1,6 +1,6 @@
 /** SOURCE OF TRUTH: computeOrderProfit, PROFIT_FORMULA, ProfitCostSettingsSchema,
  *   parseProfitCosts, withProfitCosts, allocateProfit, paymentFee, methodRateIdOf,
- *   STANDARD_METHOD_FEES
+ *   STANDARD_METHOD_FEES, unitsBackInStock
  * WHAT:  What an order actually earned, and the fee rates the merchant pays that it needs.
  *        Pure, no database: safe for client components (`@commerce/core/profit`).
  * WHY:   Margin is what a merchant decides prices and ads on. Shopify cannot show it for
@@ -14,7 +14,10 @@
  *                        total. A refund is taken off once, from what was actually paid
  *          − goods     = each unit's cost at sale (`order_line.cost_at_sale_paise`, the
  *                        weighted average landed cost when it sold) for units not put back
- *                        in stock after a return
+ *                        in stock after a return. A cancelled order that never shipped (no
+ *                        shipment rows) counts none: cancelling released its stock, so no
+ *                        goods left (unitsBackInStock). A cancelled order that did ship
+ *                        counts what returns did not put back, as any other order
  *          − packing   = each parcel's box (order/profit-estimates.ts, PARCEL_COSTS)
  *          − courier   = what the courier charged per live consignment, else a cautious
  *                        estimate per parcel (PARCEL_COSTS)
@@ -195,11 +198,29 @@ export function feeOn(amountPaise: number, rate: FeeRate): number {
 
 export type ProfitLine = {
   quantity: number
-  /** Units of this line a return put back in stock (they were not, in the end, sold). */
+  /**
+   * Units of this line back in stock (not, in the end, sold): what returns put back, or every
+   * unit of a cancelled order that never shipped (unitsBackInStock).
+   */
   restockedQuantity: number
   costAtSalePaise: number | null
   costEstimated: boolean
   giftCard: boolean
+}
+
+/**
+ * Units of a line that are back in stock, so not sold (PROFIT_FORMULA, goods): all of them
+ * when the order was cancelled before anything shipped (cancelling released the stock),
+ * otherwise what returns put back.
+ */
+export function unitsBackInStock(input: {
+  quantity: number
+  returnedToStock: number
+  cancelled: boolean
+  shipped: boolean
+}): number {
+  if (input.cancelled && !input.shipped) return Math.max(0, input.quantity)
+  return Math.max(0, input.returnedToStock)
 }
 
 export type ProfitPayment = {
