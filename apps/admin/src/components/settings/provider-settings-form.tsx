@@ -19,7 +19,7 @@ import ProviderCard, { type ProviderDef } from './provider-card'
 import SectionTabs, { type SectionTab } from './section-tabs'
 import SettingsSection from './settings-section'
 
-export type { ProviderDef, ProviderFieldDef } from './provider-card'
+export type { ProviderDef } from './provider-card'
 
 type ProviderValues = Record<string, Record<string, string>>
 

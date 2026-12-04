@@ -44,9 +44,9 @@ export type PaybackVariantFacts = {
   lastSoldAt: Date | null
 }
 
-export type PaybackStatus = 'paid' | 'slow' | 'noCost' | null
+type PaybackStatus = 'paid' | 'slow' | 'noCost' | null
 
-export type PaybackProductRow = {
+type PaybackProductRow = {
   productId: string
   title: string
   bought: number

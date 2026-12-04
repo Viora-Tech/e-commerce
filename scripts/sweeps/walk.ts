@@ -110,7 +110,7 @@ export function loadSourceFile(file: string): ts.SourceFile {
   )
 }
 
-export type ImportInfo = {
+type ImportInfo = {
   specifier: string
   line: number
   /** Brings in a runtime value (not a type-only import/re-export or side-effect-free type). */
@@ -168,7 +168,7 @@ export function isClientDirective(sf: ts.SourceFile): boolean {
   )
 }
 
-export type ExportedValue = { name: string; line: number; kind: 'function' | 'const' | 'class' }
+type ExportedValue = { name: string; line: number; kind: 'function' | 'const' | 'class' }
 
 /** Top-level exported function/const/class declarations (types are exempt). */
 export function exportedValues(sf: ts.SourceFile): ExportedValue[] {
@@ -233,7 +233,7 @@ export function findIntlNumberFormat(sf: ts.SourceFile): number[] {
  */
 const LOOKS_SECRET = /secret|token|password/i
 
-export type ProviderFieldViolation = { key: string; line: number }
+type ProviderFieldViolation = { key: string; line: number }
 
 /**
  * `ProviderField` object literals (`{ key: '...', label: '...', ... }`, the

@@ -11,7 +11,7 @@
  */
 import { strFromU8, unzipSync } from 'fflate'
 
-export type Sheet = { name: string; rows: string[][] }
+type Sheet = { name: string; rows: string[][] }
 
 /** Files over this many bytes unzipped are refused (a wallet export for a year is ~2 MB). */
 const MAX_UNZIPPED_BYTES = 40_000_000

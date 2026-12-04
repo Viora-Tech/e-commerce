@@ -13,7 +13,7 @@ import { providerSettingsContent } from '@/data/provider-settings'
 import { useCopy } from '@/hooks/use-copy'
 
 /** One field of a provider's config, as its factory declares it. */
-export type ProviderFieldDef = {
+type ProviderFieldDef = {
   key: string
   label: string
   secret?: boolean | undefined

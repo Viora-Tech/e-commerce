@@ -10,7 +10,6 @@ import {
 import type { api } from '@/lib/api-client'
 
 export {
-  type AddressPart,
   EMPTY_ADDRESS,
   missingAddressParts,
   stateFor,

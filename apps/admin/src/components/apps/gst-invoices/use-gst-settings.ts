@@ -10,7 +10,7 @@ import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
 import { issuesByPath, type MediaRef } from './types'
 
-export type LoadedSettings = {
+type LoadedSettings = {
   settings: InvoiceSettings
   storeName: string
   logo: MediaRef

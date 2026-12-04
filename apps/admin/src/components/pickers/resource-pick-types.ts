@@ -18,7 +18,7 @@ export type PickItem = {
 }
 
 /** One variant under an expandable product row. */
-export type PickVariant = { id: string; title: string; meta?: string | undefined }
+type PickVariant = { id: string; title: string; meta?: string | undefined }
 
 export type PickPage = { items: PickItem[]; total: number }
 
