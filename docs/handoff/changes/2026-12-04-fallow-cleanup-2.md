@@ -50,11 +50,13 @@ New since 1 Dec and kept: the 7 "unused files" are `perf/*.ts` (strobe scripts r
 
 ## Left to do / for the owner
 
-- **Dependencies to remove (needs `bun install`, so owner OK first)**: `@orpc/zod`
-  (packages/api), `@phosphor-icons/react` (packages/ui), `simple-icons` (apps/www, dev),
-  `@theguild/remark-mermaid` (apps/docs, check MDX config first). The plugin deps fallow flags in
-  apps/storefront, apps/worker and storefront-hono are loaded through `commerce.config.ts` and
-  turbo prune: keep. Unlisted deps are all in `docs/research` and `integrations/assets`: ignore.
+- **Dependencies removed (owner OK, one `bun install`)**: `@orpc/zod` (packages/api),
+  `@phosphor-icons/react` (packages/ui; apps/docs keeps its own copy), `simple-icons` (apps/www,
+  dev), `@theguild/remark-mermaid` (apps/docs: `next.config.mjs` only names it as an alias key
+  pointing at our wrapper; nextra 4.6 brings it as its own dependency). Typecheck passes in all
+  four packages. The plugin deps fallow flags in apps/storefront, apps/worker and storefront-hono
+  are loaded through `commerce.config.ts` and turbo prune: keep. Unlisted deps are all in
+  `docs/research` and `integrations/assets`: ignore.
 - **Remaining exports/types (39 + 79)**: re-exports through barrels, package entry points,
   `packages/notifications/*` (off limits for this job), test fixtures and
   `packages/api/test/support/legacy`, the invoices PDF default exports, the storefront-hono
