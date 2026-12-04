@@ -16,12 +16,18 @@ import { and, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 const CHUNK = 500
 
 /** Lines without a cost whose variant has one now (RLS and `storeId`: this store only). */
-async function fill(tx: StoreTx, storeId: string, variantIds: readonly string[] | null) {
+async function fill(
+  tx: StoreTx,
+  storeId: string,
+  variantIds: readonly string[] | null,
+  purchaseOrderId: string | null,
+) {
   const rows = await tx
     .update(orderLine)
     .set({
       costAtSalePaise: sql`(select ${variant.costPaise} from ${variant} where ${variant.id} = ${orderLine.variantId})`,
       costEstimated: true,
+      costPurchaseOrderId: purchaseOrderId,
     })
     .where(
       and(
@@ -44,22 +50,26 @@ async function fill(tx: StoreTx, storeId: string, variantIds: readonly string[] 
 
 /**
  * Give these variants' cost to their order lines that sold with none. Call it in the
- * transaction that sets a variant's cost; returns how many lines were filled.
+ * transaction that sets a variant's cost; returns how many lines were filled. Pass the
+ * purchase order when its receipt or charges gave the first cost, so "Also update the cost on
+ * orders already sold" for that order may move these lines later (past-order-costs.ts); a cost
+ * typed on the product leaves it null, and that feature never touches them.
  */
 export async function fillMissingSaleCost(
   tx: StoreTx,
   storeId: string,
   variantIds: readonly string[],
+  purchaseOrderId: string | null = null,
 ): Promise<number> {
   const ids = [...new Set(variantIds)]
   let filled = 0
   for (let i = 0; i < ids.length; i += CHUNK) {
-    filled += await fill(tx, storeId, ids.slice(i, i + CHUNK))
+    filled += await fill(tx, storeId, ids.slice(i, i + CHUNK), purchaseOrderId)
   }
   return filled
 }
 
 /** fillMissingSaleCost for every variant of the store (the one-off for older orders). */
 export async function backfillMissingSaleCosts(tx: StoreTx, storeId: string): Promise<number> {
-  return fill(tx, storeId, null)
+  return fill(tx, storeId, null, null)
 }

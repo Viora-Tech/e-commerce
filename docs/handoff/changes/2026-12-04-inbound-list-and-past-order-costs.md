@@ -44,9 +44,17 @@ Suppliers and stock lists keep their own "None" (not asked).
   sold lines of that variant where the cost is null or estimated and differs. Excludes draft,
   cancelled, `payment_status = 'refunded'` and test orders and gift card lines. No stock, level or
   adjustment writes. Same rules as the hand refills of 4 Dec (scratchpad `bankfx/bf`, `so`).
-- "Set by an earlier version of this same PO": the refill marks lines `cost_estimated`, so a later
-  run for the same order moves them again. No migration needed. Side effect: any estimated line
-  of the variant (also one filled from another order) takes this order's landed cost when ticked.
+- Fixed 5 Dec (migration 0288): the first version moved every estimated line of the variant,
+  so shipment B's cost overwrote mice already costed from shipment A, and hand refills too. Now
+  `order_line.cost_purchase_order_id` (new nullable uuid, no FK) records which purchase order gave
+  the line its cost. The box only changes orders with no cost yet, or ones this purchase order
+  (or its inbound shipment group) already costed; orders costed by another purchase order or by
+  hand never change. Rule: `cost_at_sale_paise IS NULL OR (cost_estimated AND
+  cost_purchase_order_id IN group.orderIds)`; the refill sets the column to the variant's PO in
+  the group (the PO asked for when it holds the variant, else the lowest id; any group member
+  matches later). A first cost from receiving or from recosting a PO (`fillMissingSaleCost` with
+  the PO id) also records it; a first cost typed on the product, the one-off backfill and old
+  4 Dec SQL refills leave it null, so the box never touches them. Draft placement clears it.
 - API: `purchaseOrders.updatePastOrderCosts` (INVENTORY_WRITE), returns `{ lines }`. The admin
   calls it after the save/receive/charge/apply call succeeds (separate request, so the save is
   never undone by it). MCP action docs regenerated (also picked up a missing

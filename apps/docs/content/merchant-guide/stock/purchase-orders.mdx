@@ -202,12 +202,15 @@ the cost on orders already sold**. The box is off each time and appears when you
 After saving you see **Updated cost on N sold order lines**. Only these lines change:
 
 - lines of the products on this order (or on every order of its inbound shipment),
-- lines that had **no cost** or an **estimated** one (a cost filled in after the sale, including
-  one set earlier by this box), never a cost recorded at the moment of sale,
+- orders with **no cost yet**, or ones **this purchase order already costed** (earlier with this
+  box, or when its first delivery gave the product its first cost), so fixing this order's
+  charges or exchange rate later moves them again,
+- orders costed by **another purchase order** or **by hand**, and costs recorded at the moment
+  of sale, never change,
 - not cancelled, fully refunded or test orders, and not gift cards.
 
 They take the product's **landed cost** from this order (averaged by units when the shipment has
-the product on more than one order) and count as estimated. Stock and stock history do not
+the product on more than one order) and count as estimated, costed by this order. Stock and stock history do not
 change. Profit reports follow straight away.
 
 ## Cancel, close and reopen

@@ -1,12 +1,16 @@
 /** SOURCE OF TRUTH: updatePastOrderCosts, landedCostByVariant — "Also update the cost on orders
  * already sold" — WHAT: after a purchase order or inbound shipment is costed (received, its
  * lines, charges or exchange rate edited, or a document applied), gives its variants' sold
- * order lines the new landed unit cost, but only lines whose cost was empty or estimated
- * (`cost_estimated`, which this also sets, so a later run for the same order may move them
- * again). Snapshotted costs, cancelled, fully refunded, test and draft orders, gift cards and
- * stock are never touched. WHY: sold orders keep the cost they had when sold; when the
- * merchant ticks the box, profit follows the real landed cost (before 4 Dec 2026 this was done
- * by hand with guarded SQL refills).
+ * order lines the new landed unit cost, but only lines with no cost yet, or lines this same
+ * costing group (the purchase order, or every purchase order on its inbound shipment) costed
+ * before (`order_line.cost_purchase_order_id` in the group, set here and by a first cost from
+ * receiving, so editing that order's charges later moves them again). Lines costed by another
+ * purchase order, fixed by hand (SQL refills: estimated, no purchase order) or snapshotted at
+ * sale never change; nor do cancelled, fully refunded, test and draft orders, gift cards and
+ * stock. WHY: sold orders keep the cost they had when sold; when the merchant ticks the box,
+ * profit follows the real landed cost (before 4 Dec 2026 this was done by hand with guarded
+ * SQL refills). 5 Dec: the first version moved every estimated line, so shipment B's cost
+ * overwrote mice already costed from shipment A.
  */
 import { order, orderLine, purchaseOrder, purchaseOrderLine, type StoreTx } from '@commerce/db'
 import { and, eq, inArray, isNull, ne, notInArray, or, sql } from 'drizzle-orm'
@@ -17,6 +21,7 @@ import { divRound } from './landed-cost'
 const COSTED_STATUSES = ['ordered', 'partially_received', 'received', 'closed'] as const
 
 export type LandedLine = {
+  purchaseOrderId?: string
   variantId: string
   quantity: number
   received: number
@@ -44,6 +49,27 @@ export function landedCostByVariant(lines: readonly LandedLine[]): Map<string, n
 }
 
 /**
+ * The purchase order recorded as each variant's cost source: the one asked for when it holds
+ * the variant, else the first (by id) of the group that does. On a shipment with the variant
+ * on several orders any group member will do, since the refill matches by group membership.
+ */
+function costSourceByVariant(
+  lines: readonly LandedLine[],
+  preferred: string | null,
+): Map<string, string> {
+  const out = new Map<string, string>()
+  for (const l of lines) {
+    if (l.landedUnitCostPaise === null || !l.purchaseOrderId) continue
+    const had = out.get(l.variantId)
+    if (had === preferred) continue
+    if (had === undefined || l.purchaseOrderId === preferred || l.purchaseOrderId < had) {
+      out.set(l.variantId, l.purchaseOrderId)
+    }
+  }
+  return out
+}
+
+/**
  * Give the landed cost of this purchase order's costing group (the order, or every live order
  * on its inbound shipment) to the matching sold order lines. Run it after the write that
  * costed the group; returns how many order lines changed.
@@ -57,6 +83,7 @@ export async function updatePastOrderCosts(
   if (group.orderIds.length === 0) return 0
   const lines = await tx
     .select({
+      purchaseOrderId: purchaseOrderLine.purchaseOrderId,
       variantId: purchaseOrderLine.variantId,
       quantity: purchaseOrderLine.quantity,
       received: purchaseOrderLine.received,
@@ -71,6 +98,7 @@ export async function updatePastOrderCosts(
       ),
     )
   const costs = landedCostByVariant(lines)
+  const sourceOf = costSourceByVariant(lines, 'purchaseOrderId' in of ? of.purchaseOrderId : null)
 
   const soldOrders = tx
     .select({ id: order.id })
@@ -87,13 +115,24 @@ export async function updatePastOrderCosts(
   for (const [variantId, cost] of costs) {
     const rows = await tx
       .update(orderLine)
-      .set({ costAtSalePaise: cost, costEstimated: true })
+      .set({
+        costAtSalePaise: cost,
+        costEstimated: true,
+        costPurchaseOrderId: sourceOf.get(variantId) ?? null,
+      })
       .where(
         and(
           eq(orderLine.storeId, storeId),
           eq(orderLine.variantId, variantId),
           eq(orderLine.giftCard, false),
-          or(isNull(orderLine.costAtSalePaise), eq(orderLine.costEstimated, true)),
+          // No cost yet, or one this group gave before; another order's or a hand-fixed cost stays.
+          or(
+            isNull(orderLine.costAtSalePaise),
+            and(
+              eq(orderLine.costEstimated, true),
+              inArray(orderLine.costPurchaseOrderId, group.orderIds),
+            ),
+          ),
           sql`${orderLine.costAtSalePaise} is distinct from ${cost}`,
           inArray(orderLine.orderId, soldOrders),
         ),

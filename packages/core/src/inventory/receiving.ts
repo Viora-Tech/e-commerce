@@ -100,7 +100,7 @@ export async function receivePurchaseOrder(
       cost = await bookCost(tx, line.variantId, accepted, unit)
       // A first cost reaches the orders that sold this variant with none (sale-cost-backfill.ts).
       if (cost.before === null && cost.after !== null) {
-        await fillMissingSaleCost(tx, storeId, [line.variantId])
+        await fillMissingSaleCost(tx, storeId, [line.variantId], po.id)
       }
       await adjustStock(tx, {
         storeId,

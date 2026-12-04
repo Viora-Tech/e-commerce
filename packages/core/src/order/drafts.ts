@@ -433,6 +433,8 @@ export async function convertDraft(
     .update(orderLine)
     .set({
       costAtSalePaise: sql`(select v.cost_paise from variant v where v.id = ${orderLine.variantId})`,
+      // A snapshot, not a purchase order's cost: "update orders already sold" leaves it alone.
+      costPurchaseOrderId: null,
     })
     .where(and(eq(orderLine.orderId, id), eq(orderLine.giftCard, false)))
 

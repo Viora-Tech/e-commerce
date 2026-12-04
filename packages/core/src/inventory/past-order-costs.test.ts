@@ -1,4 +1,4 @@
-/** SOURCE OF TRUTH: "Also update the cost on orders already sold" tests — WHAT: after a purchase order is costed, sold lines with no cost or an estimated one take its landed unit cost; snapshots, cancelled, refunded, test and draft orders and stock stay as they are / WHY: owner request 4 Dec 2026 (manual BoE refills done by hand before) */
+/** SOURCE OF TRUTH: "Also update the cost on orders already sold" tests — WHAT: after a purchase order is costed, sold lines with no cost, or ones this order costed before, take its landed unit cost; another order's cost and hand-fixed costs stay; snapshots, cancelled, refunded, test and draft orders and stock stay as they are / WHY: owner request 4 Dec 2026 (manual BoE refills done by hand before), narrowed 5 Dec (shipment B overwrote A's costs) */
 import {
   cart,
   cartLine,
@@ -249,6 +249,100 @@ describe('updatePastOrderCosts', () => {
       costEstimated: true,
     })
     expect(await refill()).toBe(0)
+  })
+
+  it('fills a line with no cost and records the purchase order it came from', async () => {
+    const c = await seed('waimers')
+    const sold = await sell(c.storeId, c.white)
+    const poId = await receivedOrder(c)
+    // Receiving gave white its first cost: the line is filled and tagged with this order.
+    expect(await lineOf(sold.lineId)).toMatchObject({
+      costAtSalePaise: 80_000,
+      costEstimated: true,
+      costPurchaseOrderId: poId,
+    })
+    // A line still with no cost (e.g. one the first-cost fill could not reach) is filled too.
+    await owner
+      .update(orderLine)
+      .set({ costAtSalePaise: null, costEstimated: false, costPurchaseOrderId: null })
+      .where(eq(orderLine.id, sold.lineId))
+    expect(
+      await withStore(app, c.storeId, (tx) =>
+        updatePastOrderCosts(tx, c.storeId, { purchaseOrderId: poId }),
+      ),
+    ).toBe(1)
+    expect(await lineOf(sold.lineId)).toMatchObject({
+      costAtSalePaise: 80_000,
+      costEstimated: true,
+      costPurchaseOrderId: poId,
+    })
+  })
+
+  it('never moves a cost given by another purchase order or fixed by hand', async () => {
+    const c = await seed('waimers')
+    const fromA = await sell(c.storeId, c.white)
+    const byHand = await sell(c.storeId, c.white)
+    const mine = await sell(c.storeId, c.white)
+    const shipmentA = await receivedOrder(c)
+    // Shipment A costed fromA at ₹1,200; byHand was a 4 Dec SQL refill (estimated, no order).
+    await owner
+      .update(orderLine)
+      .set({ costAtSalePaise: 120_000, costEstimated: true, costPurchaseOrderId: shipmentA })
+      .where(eq(orderLine.id, fromA.lineId))
+    await owner
+      .update(orderLine)
+      .set({ costAtSalePaise: 110_000, costEstimated: true, costPurchaseOrderId: null })
+      .where(eq(orderLine.id, byHand.lineId))
+    await owner
+      .update(orderLine)
+      .set({ costAtSalePaise: null, costEstimated: false, costPurchaseOrderId: null })
+      .where(eq(orderLine.id, mine.lineId))
+
+    // Shipment B arrives at ₹1,500 a unit.
+    const shipmentB = await withStore(app, c.storeId, (tx) =>
+      savePurchaseOrder(tx, c.storeId, {
+        supplierName: 'Shenzhen Mice',
+        locationId: c.loc,
+        currency: 'INR',
+        fxRate: '1',
+        markOrdered: true,
+        lines: [{ variantId: c.white, quantity: 10, unitPriceMinor: 150_000 }],
+      }),
+    )
+    const refill = () =>
+      withStore(app, c.storeId, (tx) =>
+        updatePastOrderCosts(tx, c.storeId, { purchaseOrderId: shipmentB }),
+      )
+    expect(await refill()).toBe(1)
+    expect(await lineOf(fromA.lineId)).toMatchObject({
+      costAtSalePaise: 120_000,
+      costPurchaseOrderId: shipmentA,
+    })
+    expect(await lineOf(byHand.lineId)).toMatchObject({
+      costAtSalePaise: 110_000,
+      costPurchaseOrderId: null,
+    })
+    expect(await lineOf(mine.lineId)).toMatchObject({
+      costAtSalePaise: 150_000,
+      costEstimated: true,
+      costPurchaseOrderId: shipmentB,
+    })
+
+    // B's ₹1,000 clearing bill: ₹100 more a unit → only B's own line moves to ₹1,600.
+    await withStore(app, c.storeId, (tx) =>
+      addPurchaseCharge(tx, c.storeId, {
+        purchaseOrderId: shipmentB,
+        kind: 'cha_fee',
+        amountMinor: 100_000,
+        currency: 'INR',
+        fxRate: '1',
+        gstPaise: 0,
+      }),
+    )
+    expect(await refill()).toBe(1)
+    expect(await lineOf(mine.lineId)).toMatchObject({ costAtSalePaise: 160_000 })
+    expect(await lineOf(fromA.lineId)).toMatchObject({ costAtSalePaise: 120_000 })
+    expect(await lineOf(byHand.lineId)).toMatchObject({ costAtSalePaise: 110_000 })
   })
 
   it('leaves orders alone for a draft purchase order and for another store', async () => {
