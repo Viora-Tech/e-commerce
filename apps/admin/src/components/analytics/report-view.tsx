@@ -37,6 +37,7 @@ import { routes } from '@/lib/routes'
 import AnalyticsRangeBar from './analytics-range-bar'
 import { RANGE_PILL } from './analytics-styles'
 import AnalyticsTopBar from './analytics-top-bar'
+import PaybackView from './payback/payback-view'
 import ProfitInsightsCard from './profit-insights-card'
 import RangeFailed from './range-failed'
 import ReportChart from './report-chart'
@@ -189,7 +190,7 @@ export default function ReportView({ report, initialRange, initial }: ReportView
         <div
           className={cn(
             'grid grid-cols-1 items-start gap-4',
-            controls && 'lg:grid-cols-[minmax(0,1fr)_16rem]',
+            controls && !data.payback && 'lg:grid-cols-[minmax(0,1fr)_16rem]',
           )}
         >
           {/* The figures dim while the new range loads, so the old ones are not read as new. */}
@@ -201,12 +202,18 @@ export default function ReportView({ report, initialRange, initial }: ReportView
             )}
           >
             {data.profit ? <ProfitInsightsCard insights={data.profit} /> : null}
-            <ReportChart report={report} data={data} shape={shape} metric={metric} />
-            <Card className="gap-0 overflow-hidden rounded-lg p-0">
-              <ReportTable report={report} data={data} />
-            </Card>
+            {data.payback ? (
+              <PaybackView rows={data.rows} summary={data.payback} />
+            ) : (
+              <>
+                <ReportChart report={report} data={data} shape={shape} metric={metric} />
+                <Card className="gap-0 overflow-hidden rounded-lg p-0">
+                  <ReportTable report={report} data={data} />
+                </Card>
+              </>
+            )}
           </div>
-          {controls ? (
+          {controls && !data.payback ? (
             <ReportControls
               report={report}
               metric={metric}

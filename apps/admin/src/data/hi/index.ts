@@ -167,6 +167,7 @@ import productBulkShipping from './product-bulk-shipping'
 import productFeed from './product-feed'
 import productForm from './product-form'
 import productPage from './product-page'
+import productPayback from './product-payback'
 import productShipping from './product-shipping'
 import products from './products'
 import profitCosts from './profit-costs'
@@ -413,6 +414,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...purchaseDocuments,
   ...profitCosts,
   ...profitReport,
+  ...productPayback,
   ...inbox,
   ...inboxAgent,
   ...inboxConversations,

@@ -1,0 +1,57 @@
+---
+title: Product payback
+description: For each product, the money you put into its stock against the cash its sales have brought back, and which products have already paid for themselves.
+---
+
+# Product payback
+
+Open it from **Analytics → Reports → Finance → Product payback**.
+
+[Profit](/merchant-guide/analytics/profit) tells you what each sale earned. Product payback asks a
+different question: **has the money I spent on this product's stock come back yet?** Once it has,
+every unit still on the shelf is pure profit.
+
+The report covers **all time**, so there is no date range: it reads every purchase order, your
+stock now and every order so far.
+
+## The four cards at the top
+
+These are for the whole business, all products together.
+
+- **Invested in stock**: everything you put into stock (the **Put in** column added up).
+- **Earned back**: the cash your sales brought back (the **Back** column added up).
+- **Payback**: earned back divided by invested. At 100% or more you see **Business paid back**.
+- **Cash in unsold stock**: units on hand times each variant's cost, money still sitting on the
+  shelf.
+
+## The columns
+
+| Column | What it means |
+| --- | --- |
+| **Bought** | Units received on your purchase orders. |
+| **Sold** | Units on orders that were not drafts, test orders or cancelled, less any put back in stock after a return. |
+| **Left** | Units on hand now, across your locations. |
+| **Put in** | Units received times their **landed cost** (price plus freight, customs and the rest) from each purchase order. |
+| **Back** | The product's share of each order's sales after payment fees, delivery, packing and RTO costs. That is its profit plus its cost of goods, split the same way as **Profit by product**. |
+| **Profit so far** | The product's profit, as **Profit by product** shows it, over all time. |
+| **Payback** | Back divided by Put in, as a bar and a percentage. |
+
+Click a row to open the product.
+
+## Badges
+
+- **Paid back** (green): Back is 100% of Put in or more. The stock you have left is pure profit.
+- **Slow** (amber): stock is left and nothing has sold in the last 30 days.
+- **Estimated**: a variant has no received purchase order, so Put in uses (sold + on hand) times
+  the variant's cost; or a purchase order has not been landed-costed yet, so the supplier price
+  stands in. Add the purchase order or its costs to make it exact.
+
+Use the **All / Paid back / Not yet / Slow** tabs to filter, and click a column header to sort.
+
+## Good to know
+
+- Back counts what you kept after selling costs, not the full price the customer paid, so a
+  product reaches 100% only once it has truly paid for its stock.
+- Cancelled orders add their real costs (courier, fees) to Back, as they do in Profit, but never
+  count as units sold.
+- **Export CSV** in **More actions** saves the table.

@@ -256,6 +256,27 @@ const ENTRIES: Entry[] = [
     chart: 'bars',
   },
   {
+    slug: 'product-payback',
+    title: 'Product payback',
+    description:
+      'Money put into the stock of each product against the cash its sales brought back, all time: which products have paid for themselves and which are slow.',
+    category: 'finance',
+    ranged: false,
+    columns: [
+      c('product', 'text'),
+      c('bought', 'count'),
+      c('sold', 'count'),
+      c('left', 'count'),
+      c('putIn', 'money'),
+      c('back', 'money'),
+      c('profitSoFar', 'money'),
+      c('payback', 'percent'),
+      c('paybackStatus', 'label'),
+    ],
+    metric: 'back',
+    chart: 'bars',
+  },
+  {
     slug: 'payments-by-method',
     title: 'Payments by method',
     description:

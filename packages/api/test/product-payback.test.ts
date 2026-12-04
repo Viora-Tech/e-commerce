@@ -1,0 +1,178 @@
+import { describe, expect, it } from 'vitest'
+import {
+  type PaybackVariantFacts,
+  paybackStatus,
+  productPayback,
+  variantPutIn,
+} from '../src/services/reports/payback-calc'
+
+const NOW = new Date('2026-12-04T12:00:00Z')
+const daysAgo = (n: number) => new Date(NOW.getTime() - n * 24 * 60 * 60 * 1000)
+
+function facts(over: Partial<PaybackVariantFacts>): PaybackVariantFacts {
+  return {
+    variantId: 'v1',
+    productId: 'p1',
+    title: 'Mouse',
+    costPaise: 1000_00,
+    receivedUnits: 0,
+    receivedCostPaise: 0,
+    receivedCostEstimated: false,
+    soldUnits: 0,
+    onHand: 0,
+    backPaise: 0,
+    profitPaise: 0,
+    lastSoldAt: null,
+    ...over,
+  }
+}
+
+describe('variantPutIn', () => {
+  it('uses received units at landed cost when the variant was bought on a purchase order', () => {
+    expect(
+      variantPutIn(facts({ receivedUnits: 10, receivedCostPaise: 9000_00, soldUnits: 4 })),
+    ).toEqual({ putInPaise: 9000_00, estimated: false })
+  })
+
+  it('carries the unlanded flag from the purchase order lines', () => {
+    expect(
+      variantPutIn(
+        facts({ receivedUnits: 2, receivedCostPaise: 1500_00, receivedCostEstimated: true }),
+      ),
+    ).toEqual({ putInPaise: 1500_00, estimated: true })
+  })
+
+  it('falls back to (sold + on hand) × variant cost and marks it estimated', () => {
+    expect(variantPutIn(facts({ soldUnits: 3, onHand: 2, costPaise: 500_00 }))).toEqual({
+      putInPaise: 2500_00,
+      estimated: true,
+    })
+  })
+
+  it('puts in nothing for a variant never bought, sold or stocked', () => {
+    expect(variantPutIn(facts({}))).toEqual({ putInPaise: 0, estimated: false })
+  })
+
+  it('counts an unknown variant cost as zero', () => {
+    expect(variantPutIn(facts({ soldUnits: 3, costPaise: null }))).toEqual({
+      putInPaise: 0,
+      estimated: true,
+    })
+  })
+})
+
+describe('paybackStatus', () => {
+  it('is paid back at 100% and above, even with stock left and no recent sale', () => {
+    expect(paybackStatus({ payback: 1, left: 5, lastSoldAt: daysAgo(90) }, NOW)).toBe('paid')
+    expect(paybackStatus({ payback: 1.4, left: 0, lastSoldAt: null }, NOW)).toBe('paid')
+  })
+
+  it('is slow with stock left and no sale in the last 30 days', () => {
+    expect(paybackStatus({ payback: 0.4, left: 3, lastSoldAt: daysAgo(31) }, NOW)).toBe('slow')
+    expect(paybackStatus({ payback: null, left: 3, lastSoldAt: null }, NOW)).toBe('slow')
+  })
+
+  it('is neither when it sold recently or nothing is left', () => {
+    expect(paybackStatus({ payback: 0.4, left: 3, lastSoldAt: daysAgo(29) }, NOW)).toBeNull()
+    expect(paybackStatus({ payback: 0.4, left: 0, lastSoldAt: daysAgo(200) }, NOW)).toBeNull()
+  })
+})
+
+describe('productPayback', () => {
+  it('sums variants into one product row and divides back by put in', () => {
+    const { rows, summary } = productPayback(
+      [
+        facts({
+          variantId: 'v1',
+          receivedUnits: 10,
+          receivedCostPaise: 10000_00,
+          soldUnits: 8,
+          onHand: 2,
+          backPaise: 9000_00,
+          profitPaise: 1000_00,
+          lastSoldAt: daysAgo(40),
+        }),
+        facts({
+          variantId: 'v2',
+          receivedUnits: 5,
+          receivedCostPaise: 5000_00,
+          soldUnits: 5,
+          backPaise: 7000_00,
+          profitPaise: 2000_00,
+          lastSoldAt: daysAgo(2),
+        }),
+      ],
+      NOW,
+    )
+    expect(rows).toHaveLength(1)
+    const [row] = rows
+    expect(row).toMatchObject({
+      productId: 'p1',
+      bought: 15,
+      sold: 13,
+      left: 2,
+      putInPaise: 15000_00,
+      backPaise: 16000_00,
+      profitPaise: 3000_00,
+      status: 'paid',
+      estimated: false,
+      unsoldPaise: 2000_00,
+    })
+    expect(row?.payback).toBeCloseTo(16 / 15)
+    expect(row?.lastSoldAt).toEqual(daysAgo(2))
+    expect(summary).toMatchObject({
+      investedPaise: 15000_00,
+      backPaise: 16000_00,
+      paidBack: true,
+      unsoldStockPaise: 2000_00,
+      products: 1,
+      paidProducts: 1,
+    })
+  })
+
+  it('marks the whole business not yet paid back below 100% and orders by money put in', () => {
+    const { rows, summary } = productPayback(
+      [
+        facts({
+          productId: 'small',
+          title: 'Pad',
+          receivedUnits: 4,
+          receivedCostPaise: 2000_00,
+          soldUnits: 1,
+          onHand: 3,
+          backPaise: 700_00,
+          lastSoldAt: daysAgo(60),
+        }),
+        facts({
+          productId: 'big',
+          title: 'Keyboard',
+          costPaise: 3000_00,
+          soldUnits: 2,
+          onHand: 1,
+          backPaise: 5000_00,
+          lastSoldAt: daysAgo(1),
+        }),
+        facts({ productId: 'none', title: 'Never stocked' }),
+      ],
+      NOW,
+    )
+    expect(rows.map((r) => r.productId)).toEqual(['big', 'small'])
+    expect(rows[0]).toMatchObject({ putInPaise: 9000_00, estimated: true, status: null })
+    expect(rows[1]).toMatchObject({ putInPaise: 2000_00, status: 'slow' })
+    expect(summary.investedPaise).toBe(11000_00)
+    expect(summary.backPaise).toBe(5700_00)
+    expect(summary.payback).toBeCloseTo(5700 / 11000)
+    expect(summary.paidBack).toBe(false)
+    expect(summary).toMatchObject({ slowProducts: 1, estimatedProducts: 1 })
+  })
+
+  it('leaves payback empty when nothing was put in', () => {
+    const { rows, summary } = productPayback(
+      [facts({ costPaise: null, soldUnits: 1, backPaise: 300_00, lastSoldAt: daysAgo(1) })],
+      NOW,
+    )
+    expect(rows[0]?.payback).toBeNull()
+    expect(summary.payback).toBeNull()
+    expect(summary.paidBack).toBe(false)
+  })
+})

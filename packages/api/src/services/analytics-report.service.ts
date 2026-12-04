@@ -5,10 +5,12 @@ import { customerBuilders } from './reports/customers'
 import { fulfilmentBuilders } from './reports/fulfilment'
 import { inventoryBuilders } from './reports/inventory'
 import { orderBuilders } from './reports/orders'
+import { paybackBuilders } from './reports/payback'
 import { paymentBuilders } from './reports/payments'
 import { profitBuilders } from './reports/profit'
 import { salesBuilders } from './reports/sales'
 import type {
+  PaybackSummary,
   ProfitInsights,
   ReportBuilder,
   ReportData,
@@ -17,13 +19,14 @@ import type {
   ReportValue,
 } from './reports/types'
 
-export type { ProfitInsights, ReportRow, ReportValue } from './reports/types'
+export type { PaybackSummary, ProfitInsights, ReportRow, ReportValue } from './reports/types'
 
 const BUILDERS: Record<string, ReportBuilder> = {
   ...salesBuilders,
   ...orderBuilders,
   ...paymentBuilders,
   ...profitBuilders,
+  ...paybackBuilders,
   ...fulfilmentBuilders,
   ...customerBuilders,
   ...inventoryBuilders,
@@ -46,6 +49,8 @@ export type ReportResult = {
   chart: ReportChartPoint[]
   /** Profit reports only: averages, net profit and how much is still estimated. */
   profit: ProfitInsights | null
+  /** Product payback only: invested, earned back and cash in unsold stock. */
+  payback?: PaybackSummary | null
 }
 
 const num = (v: ReportValue | undefined): number | null => (typeof v === 'number' ? v : null)
@@ -136,5 +141,6 @@ export async function analyticsReport(
     previousTotals: previous?.totals ?? null,
     chart: chartOf(report, current, previous),
     profit: current.profit ?? null,
+    payback: current.payback ?? null,
   }
 }
