@@ -302,7 +302,10 @@ export async function prepareShipments(
           draftParcel(
             { id: null, position: 1, locationName: null, pickupLocationId: from.locationId },
             picked,
-            o.totalPaise,
+            /* Some units already left (shipped before a Shopify import, or by hand): what is
+               left is worth its own lines, not the order (#2117: a ₹8,499 mouse insured on
+               ₹19,700, owner 4 Dec 2026). */
+            unpacked.length > 0 && own.some((l) => l.fulfilledQuantity > 0) ? null : o.totalPaise,
             null,
           ),
         )

@@ -1,8 +1,8 @@
 import { newId, type StoreTx, store, theme, themeTemplate } from '@commerce/db'
 import { and, desc, eq, ne, sql } from 'drizzle-orm'
 import { storeAppsRow } from '../apps/store-apps'
-import { CommerceError } from '../errors'
 import { copyThemeImport } from '../theme-import/bundle-store'
+import { ThemeLibraryError } from './library-error'
 import { applyThemePreset } from './presets'
 import { defaultTheme, parseTheme, type Theme, type ThemePresetId, ThemeSchema } from './schema'
 import { copyTemplates } from './templates'
@@ -21,6 +21,8 @@ import {
  * storefront. Everything runs inside a store transaction, so RLS scopes every
  * query to the store; ids alone are enough in the where clauses.
  */
+
+export { ThemeLibraryError, type ThemeLibraryErrorCode } from './library-error'
 
 /** Shopify's limit; enough for drafts and seasonal looks without unbounded rows. */
 export const MAX_THEMES = 20
@@ -46,27 +48,6 @@ export type ThemeRecord = {
   createdAt: Date
   updatedAt: Date
   publishedAt: Date | null
-}
-
-export type ThemeLibraryErrorCode =
-  | 'THEME_NOT_FOUND'
-  | 'THEME_LIVE'
-  | 'THEME_LIMIT'
-  | 'THEME_NAME_INVALID'
-  /** A connected setting reads a dynamic source it cannot have. */
-  | 'THEME_SOURCE_INVALID'
-  /** A "My sections" entry breaks a rule (name, size, how many). */
-  | 'THEME_SECTION_INVALID'
-  /** An uploaded Shopify theme zip that cannot be imported. */
-  | 'THEME_IMPORT_INVALID'
-  /** A file saved in Edit code that does not read (JSON, Liquid, CSS) or may not be changed. */
-  | 'THEME_CODE_INVALID'
-
-export class ThemeLibraryError extends CommerceError {
-  declare readonly code: ThemeLibraryErrorCode
-  constructor(code: ThemeLibraryErrorCode, message: string) {
-    super(code, message)
-  }
 }
 
 const PRESET_NAMES: Record<ThemePresetId, string> = {

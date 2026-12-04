@@ -247,10 +247,6 @@ export const guides = {
 export type GuideId = keyof typeof guides
 export type GuideIcon = (typeof guides)[GuideId]['icon']
 
-export const relatedGuidesCopy = {
-  heading: 'Related guides',
-}
-
 export const videoTipCopy = {
   label: 'Video tip',
   placeholder: 'Coming soon: a 30-second video',

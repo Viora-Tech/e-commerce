@@ -1,6 +1,6 @@
 export type ConsentChoice = { analytics: boolean; marketing: boolean }
 
-export const CONSENT_COOKIE = 'cookie_consent'
+const CONSENT_COOKIE = 'cookie_consent'
 const ONE_YEAR_SECONDS = 60 * 60 * 24 * 365
 const CHANGE_EVENT = 'consent-change'
 
@@ -8,7 +8,7 @@ const CHANGE_EVENT = 'consent-change'
 export const ESSENTIAL_ONLY: ConsentChoice = { analytics: false, marketing: false }
 export const ACCEPT_ALL: ConsentChoice = { analytics: true, marketing: true }
 
-export function readConsentCookie(cookieString: string): string {
+function readConsentCookie(cookieString: string): string {
   const match = cookieString.split('; ').find((part) => part.startsWith(`${CONSENT_COOKIE}=`))
   return match ? match.slice(CONSENT_COOKIE.length + 1) : ''
 }

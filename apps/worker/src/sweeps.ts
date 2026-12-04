@@ -24,7 +24,7 @@ export type Sweep = {
  * in milliseconds, and a few call couriers, gateways or GitHub, so a handful of slots keeps a
  * slow one from holding up the minute ticks (unpaid orders, pre-order balances).
  */
-export const SWEEP_CONCURRENCY = 6
+const SWEEP_CONCURRENCY = 6
 
 /**
  * The shared queue and its one worker. A sweep never overlaps itself: if its next run comes due

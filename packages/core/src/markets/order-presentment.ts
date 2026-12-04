@@ -22,7 +22,7 @@ type OrderMoney = {
   totalPaise: number
 }
 
-export type OrderPresentment = {
+type OrderPresentment = {
   presentmentCurrency: string
   exchangeRate: string
   presentmentSubtotalMinor: number

@@ -18,7 +18,7 @@ export type DraftAddressForm = {
   countryCode: string
 }
 
-export const HOME_COUNTRY = 'IN'
+const HOME_COUNTRY = 'IN'
 
 export const EMPTY_ADDRESS: DraftAddressForm = {
   name: '',
@@ -71,7 +71,7 @@ export function addressToForm(a: AddressRow): DraftAddressForm {
 }
 
 /** The parts an address needs before an order can ship to it, in form order. */
-export type AddressPart = 'name' | 'line1' | 'city' | 'stateCode' | 'pincode' | 'phone'
+type AddressPart = 'name' | 'line1' | 'city' | 'stateCode' | 'pincode' | 'phone'
 
 /** Checkout's words are the server's; the form only needs to know which part is wrong. */
 const ANY = { postcode: '-', postcodeInvalid: '-', region: '-', regionInvalid: '-' }

@@ -21,7 +21,7 @@ type ManualConfig = {
 }
 
 /** The accounts abroad carried in the config; bad JSON or bad rows are left out. */
-export function parseIntlAccounts(raw: string | undefined): IntlBankDetails[] {
+function parseIntlAccounts(raw: string | undefined): IntlBankDetails[] {
   if (!raw) return []
   try {
     const list: unknown = JSON.parse(raw)

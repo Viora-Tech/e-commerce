@@ -76,9 +76,6 @@ export const PLANS: readonly Plan[] = [
   },
 ]
 
-/** Days of Growth a new store gets free. */
-export const TRIAL_DAYS = trial
-
 export const pricingContent = {
   mostPopular: 'Most popular',
   recommended: 'Recommended for you',

@@ -33,7 +33,7 @@ export function sellsElsewhere(
   return markets.some((m) => m.countries.some((c) => !own.includes(c.toUpperCase())))
 }
 
-export type CheckoutMarket = {
+type CheckoutMarket = {
   /** The market sells outside India: no saved (Indian) addresses, no EMI, no PIN code. */
   abroad: boolean
   /** The countries the Country picker offers. */

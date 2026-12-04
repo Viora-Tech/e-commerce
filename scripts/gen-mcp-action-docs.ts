@@ -15,7 +15,7 @@ import ts from 'typescript'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const ROUTERS = path.join(ROOT, 'packages/api/src/routers')
-export const ACTION_DOCS_FILE = path.join(ROOT, 'packages/api/src/mcp/action-docs.generated.ts')
+const ACTION_DOCS_FILE = path.join(ROOT, 'packages/api/src/mcp/action-docs.generated.ts')
 
 /** Longest description kept: the search result is one line. */
 const MAX_LENGTH = 200

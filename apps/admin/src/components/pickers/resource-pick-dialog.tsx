@@ -17,7 +17,7 @@ import ResourcePickRow from './resource-pick-row'
 import type { PickItem, PickResult, PickTab } from './resource-pick-types'
 import { toggleVariantPick, withoutPartial } from './resource-pick-variants'
 
-export type { PickItem, PickPage, PickResult, PickTab, PickVariant } from './resource-pick-types'
+export type { PickItem, PickPage, PickResult, PickTab } from './resource-pick-types'
 
 type ResourcePickDialogProps = {
   open: boolean

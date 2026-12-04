@@ -10,10 +10,10 @@
  */
 export const CPU_HOT_READINGS = 3
 /** A reading more than this after the last hot one starts a new streak (cron every 5 minutes). */
-export const READING_GAP_MS = 7.5 * 60_000
+const READING_GAP_MS = 7.5 * 60_000
 export const CPU_QUIET_MS = 60 * 60_000
-export const DEFAULT_CORES = 2
-export const DEFAULT_THRESHOLD = 85
+const DEFAULT_CORES = 2
+const DEFAULT_THRESHOLD = 85
 
 export type ServerReading = {
   kind: 'CPU' | 'Memory' | 'Disk' | null
@@ -29,7 +29,7 @@ export type ServerReading = {
 }
 
 /** "140%" or 140 → 140; anything else → null. */
-export function percent(value: unknown): number | null {
+function percent(value: unknown): number | null {
   const n = typeof value === 'number' ? value : Number.parseFloat(String(value ?? ''))
   return Number.isFinite(n) && n >= 0 ? n : null
 }

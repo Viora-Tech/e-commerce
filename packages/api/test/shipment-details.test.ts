@@ -293,3 +293,117 @@ describe('shipments.schedulePickup input', () => {
     ).rejects.toMatchObject({ code: 'BAD_REQUEST' })
   })
 })
+
+/**
+ * An imported order with no parcels yet, one item already shipped before the import (a ₹11,999
+ * glass pad) and one left to ship (a ₹8,499 mouse); the order's total is ₹19,700. The parcel
+ * left is worth its own line, not the order: Delhivery Protect was priced on ₹19,700.
+ */
+async function seedPartlyShippedImport(storeId: string, padShipped: number) {
+  const [a] = await owner
+    .insert(address)
+    .values({
+      storeId,
+      name: 'Ravi',
+      line1: '1 Park Street',
+      city: 'Kolkata',
+      stateCode: 'WB',
+      pincode: '700016',
+      phone: '9999999999',
+    })
+    .returning()
+  const [o] = await owner
+    .insert(order)
+    .values({
+      storeId,
+      number: 2117,
+      status: 'open',
+      subtotalPaise: 2049800,
+      discountPaise: 79800,
+      totalPaise: 1970000,
+      paymentMethod: 'prepaid',
+      paymentStatus: 'partially_refunded',
+      // Taken over from Shopify (`takeOver` clears `importedFrom`), so it ships from here.
+      shippingAddressId: a?.id as string,
+    })
+    .returning()
+  for (const [handle, title, price, shipped] of [
+    ['glass-pad', 'Glass pad', 1199900, padShipped],
+    ['mouse', 'Mouse', 849900, 0],
+  ] as const) {
+    const [p] = await owner
+      .insert(product)
+      .values({ storeId, handle, title, status: 'active' })
+      .returning()
+    const [v] = await owner
+      .insert(variant)
+      .values({ storeId, productId: p?.id as string, title: 'Default', pricePaise: price })
+      .returning()
+    await owner.insert(orderLine).values({
+      storeId,
+      orderId: o?.id as string,
+      variantId: v?.id as string,
+      title,
+      variantTitle: 'Default',
+      quantity: 1,
+      fulfilledQuantity: shipped,
+      unitPricePaise: price,
+    })
+  }
+  return o?.id as string
+}
+
+async function quoteFirstParcel(m: Awaited<ReturnType<typeof merchant>>, orderId: string) {
+  const draft = await call(appRouter.shipments.prepare, { orderIds: [orderId] }, { context: m.ctx })
+  const o = draft.orders[0]
+  const parcel = o?.parcels[0]
+  const [quote] = await call(
+    appRouter.shipments.quote,
+    {
+      parcels: [
+        {
+          orderId,
+          fulfillmentOrderId: parcel?.id ?? undefined,
+          pickupLocationId: parcel?.pickupLocationId,
+          weightGrams: 500,
+          paymentMode: o?.paymentMode,
+          declaredValuePaise: parcel?.valuePaise,
+        },
+      ],
+    },
+    { context: m.ctx },
+  )
+  return { parcel, quote }
+}
+
+describe('Create shipment: the value insured when part of the order already shipped', () => {
+  it('an imported order with one item shipped declares only the item left (₹8,499, not ₹19,700)', async () => {
+    const m = await merchant('imported@example.com', 'imported')
+    const orderId = await seedPartlyShippedImport(m.storeId, 1)
+    const { parcel, quote } = await quoteFirstParcel(m, orderId)
+    expect(parcel?.lines.map((l) => l.title)).toEqual(['Mouse'])
+    expect(parcel?.valuePaise).toBe(849900)
+    expect(quote?.options.map((r) => r.cover?.valuePaise)).toEqual(quote?.options.map(() => 849900))
+    // Booking declares (and insures) the same value the drawer priced.
+    const booked = await call(
+      appRouter.orders.createShipment,
+      {
+        orderId,
+        providerId: 'fake',
+        fulfillmentOrderId: parcel?.id ?? undefined,
+        insured: true,
+      },
+      { context: m.ctx },
+    )
+    const [row] = await owner.select().from(shipment).where(eq(shipment.id, booked.id))
+    expect(row?.declaredValuePaise).toBe(849900)
+  })
+
+  it('the whole order shipping in one parcel still declares the order total', async () => {
+    const m = await merchant('whole@example.com', 'whole')
+    const orderId = await seedPartlyShippedImport(m.storeId, 0)
+    const { parcel, quote } = await quoteFirstParcel(m, orderId)
+    expect(parcel?.valuePaise).toBe(1970000)
+    expect(quote?.options[0]?.cover?.valuePaise).toBe(1970000)
+  })
+})

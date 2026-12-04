@@ -18,7 +18,7 @@
  *   variants and is marked estimated.
  */
 
-export const SLOW_AFTER_DAYS = 30
+const SLOW_AFTER_DAYS = 30
 const DAY_MS = 24 * 60 * 60 * 1000
 
 /** Everything known about one variant, already summed. */
@@ -44,9 +44,9 @@ export type PaybackVariantFacts = {
   lastSoldAt: Date | null
 }
 
-export type PaybackStatus = 'paid' | 'slow' | 'noCost' | null
+type PaybackStatus = 'paid' | 'slow' | 'noCost' | null
 
-export type PaybackProductRow = {
+type PaybackProductRow = {
   productId: string
   title: string
   bought: number
@@ -89,8 +89,7 @@ export type PaybackSummary = {
 type VariantPayback = { putInPaise: number; estimated: boolean }
 
 /** Bought on a purchase order or given a cost; anything else has no Put in to weigh against. */
-export const variantHasCost = (v: PaybackVariantFacts) =>
-  v.receivedUnits > 0 || (v.costPaise ?? 0) > 0
+const variantHasCost = (v: PaybackVariantFacts) => v.receivedUnits > 0 || (v.costPaise ?? 0) > 0
 
 const isActive = (v: PaybackVariantFacts) =>
   v.receivedUnits > 0 || v.soldUnits > 0 || v.onHand > 0 || v.backPaise !== 0

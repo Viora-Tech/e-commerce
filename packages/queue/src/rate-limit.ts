@@ -5,7 +5,7 @@ import {
   type RateLimitRule,
   rateLimitKey,
 } from '@commerce/core'
-import { sharedRedis } from './index'
+import { sharedRedis } from './redis'
 
 const g = globalThis as unknown as {
   __commerceRateLimitStore?: ReturnType<typeof createRedisRateLimitStore>

@@ -36,7 +36,7 @@ function webPushSender(vapid: PushOptions['vapid']): PushSender {
   }
 }
 
-export function createPushWorker(connection: IORedis, db: Db, opts: PushOptions) {
+function createPushWorker(connection: IORedis, db: Db, opts: PushOptions) {
   const send = webPushSender(opts.vapid)
   const queue = new Queue<PushJob>(PUSH_QUEUE, { connection })
   const worker = new Worker<PushJob>(

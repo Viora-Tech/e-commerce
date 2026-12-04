@@ -16,7 +16,6 @@
   "dependencies": {
     "@commerce/config": "workspace:*",
     "@phosphor-icons/react": "^2.1.10",
-    "@theguild/remark-mermaid": "^0.3.0",
     "mermaid": "^11.17.2",
     "next": "16.5.0",
     "nextra": "4.6.0",

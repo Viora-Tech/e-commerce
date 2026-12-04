@@ -1,5 +1,5 @@
 import { type InboxHub, type PubSubPublisher, processInboxHub } from '@commerce/core/inbox/server'
-import { createConnection, sharedRedis } from './index'
+import { createConnection, sharedRedis } from './redis'
 
 /**
  * SOURCE OF TRUTH KEYWORDS: inboxHub, inboxPublisher

@@ -15,7 +15,7 @@ import { setPriority } from 'node:os'
 import { type CopyShape, LANDSCAPE_COPY } from '@commerce/core'
 
 /** An encode taking longer than this is stopped (a broken file, a very long upload). */
-export const ENCODE_TIMEOUT_MS = 15 * 60_000
+const ENCODE_TIMEOUT_MS = 15 * 60_000
 
 /** ffprobe reads only the headers; anything longer is a broken file. */
 const PROBE_TIMEOUT_MS = 60_000
@@ -72,7 +72,7 @@ export function ffmpegArgs(input: string, output: string, opts: EncodeOptions = 
 export const POSTER_AT_SEC = 1
 
 /** Frames the poster is picked from (ffmpeg's `thumbnail` filter: the most typical one). */
-export const POSTER_PICK_FRAMES = 12
+const POSTER_PICK_FRAMES = 12
 
 /**
  * ffmpeg's arguments for the poster frame as a lossless PNG (the poster, `./video-poster.ts`, is
@@ -122,7 +122,7 @@ export function volumeArgs(input: string): string[] {
 }
 
 /** A sound track whose loudest moment is at or under this (dBFS) is silence. */
-export const SILENT_DB = -60
+const SILENT_DB = -60
 
 /** The loudest moment (dBFS) from `volumedetect`'s report, or null when it gave none. */
 export function parseMaxVolume(stderr: string): number | null {

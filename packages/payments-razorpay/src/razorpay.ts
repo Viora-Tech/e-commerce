@@ -219,7 +219,7 @@ function checkoutConfig(
 }
 
 /** What Razorpay's order is for: the market's currency and minor units, or the rupee amount. */
-export function chargeOf(input: CreatePaymentInput): { amount: number; currency: string } {
+function chargeOf(input: CreatePaymentInput): { amount: number; currency: string } {
   return input.presentment
     ? { amount: input.presentment.amountMinor, currency: input.presentment.currency }
     : { amount: input.amountPaise, currency: input.currency }

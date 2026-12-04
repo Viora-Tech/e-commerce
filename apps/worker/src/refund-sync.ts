@@ -14,7 +14,7 @@ const PER_STORE_LIMIT = 100
  * gateway, record processed or failed (core payments/refund-sync.ts). One store failing is
  * logged and skipped; the next run tries again.
  */
-export async function syncAllPendingRefunds(db: Db, settingsSecret: string) {
+async function syncAllPendingRefunds(db: Db, settingsSecret: string) {
   const totals: RefundSyncResult = { checked: 0, processed: 0, failed: 0, errors: 0 }
   const storeIds = await storesWithPendingGatewayRefunds(db)
   for (const storeId of storeIds) {

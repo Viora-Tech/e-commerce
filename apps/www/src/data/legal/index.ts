@@ -1,22 +1,4 @@
 import { siteConfig } from '@commerce/config/site'
-import { acceptableUseDoc } from './acceptable-use'
-import { cookiesDoc } from './cookies'
-import { dataDeletionDoc } from './data-deletion'
-import { privacyDoc } from './privacy'
-import { refundsDoc } from './refunds'
-import { shippingDoc } from './shipping'
-import { termsDoc } from './terms'
-import type { LegalDoc } from './types'
-
-export const LEGAL_DOCS: readonly LegalDoc[] = [
-  privacyDoc,
-  termsDoc,
-  cookiesDoc,
-  refundsDoc,
-  shippingDoc,
-  acceptableUseDoc,
-  dataDeletionDoc,
-]
 
 export const legalContent = {
   breadcrumbRoot: 'Legal',
