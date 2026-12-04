@@ -42,8 +42,9 @@ import {
 } from '@commerce/core/pixels/server'
 import { logger } from '@commerce/observability/logging'
 import { Queue } from 'bullmq'
-import IORedis from 'ioredis'
+import type IORedis from 'ioredis'
 import type { QueueLimits } from './fair'
+import { createConnection } from './redis'
 
 export const HEARTBEAT_QUEUE = '{system}-heartbeat'
 /**
@@ -177,10 +178,6 @@ export async function trimFinishedJobs(connection: IORedis, queueNames: readonly
       await queue.close()
     }
   }
-}
-
-export function createConnection(redisUrl: string): IORedis {
-  return new IORedis(redisUrl, { maxRetriesPerRequest: null })
 }
 
 /** Producer side of the notifications queue; satisfies core's NotificationQueue. */
@@ -413,13 +410,6 @@ export function pixelSendQueue(redisUrl: string): PixelSendQueue {
   return g.__pixelSendQueue
 }
 
-/** One process-wide Redis connection for caches; same globalThis caching as the queue. */
-export function sharedRedis(redisUrl: string): IORedis {
-  const g = globalThis as { __commerceRedis?: IORedis }
-  if (!g.__commerceRedis) g.__commerceRedis = createConnection(redisUrl)
-  return g.__commerceRedis
-}
-
 export { Queue, Worker } from 'bullmq'
 export type { default as IORedis } from 'ioredis'
 export * from './cache'
@@ -427,4 +417,5 @@ export * from './fair'
 export * from './health'
 export { inboxHub, inboxPublisher } from './inbox'
 export { redisRateLimiter } from './rate-limit'
+export { createConnection, sharedRedis } from './redis'
 export * from './visitors'

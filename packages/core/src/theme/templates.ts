@@ -3,7 +3,7 @@ import { and, eq, isNotNull, sql } from 'drizzle-orm'
 import { bindingProblems } from '../dynamic-sources/format'
 import { assertTemplateBindings, InvalidBindings } from '../dynamic-sources/service'
 import { sanitizeTemplateEmbeds } from './embeds'
-import { ThemeLibraryError } from './library'
+import { ThemeLibraryError } from './library-error'
 import { reassignTemplate } from './template-assignments'
 import { templateCovers } from './template-cover'
 import {

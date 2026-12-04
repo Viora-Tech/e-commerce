@@ -31,7 +31,7 @@ import { getAutomation } from './automations-crud'
 import { browseProductFacts, dueBrowseViews } from './browse'
 import { BROWSE_DEFAULT_AFTER_MINUTES, browseKey } from './browse-rules'
 import { applyMergeTags, type EmailCartLine, type MergeValues } from './email'
-import { markEngineConversions } from './growth-engine'
+import { CONVERSION_WINDOW_DAYS, markEngineConversions } from './growth-engine'
 import { issuePersonalCode } from './personal-code'
 import { RECIPIENT_MISMATCH, recipientIsCustomers } from './recipient'
 import {
@@ -46,8 +46,6 @@ import {
 export type AutomationRow = typeof marketingAutomation.$inferSelect
 type RunRow = typeof marketingAutomationRun.$inferSelect
 
-/** A run started more than this long ago no longer gets credit for an order. */
-export const CONVERSION_WINDOW_DAYS = 14
 /** Baskets older than this are not chased, however the settings read. */
 const ABANDONED_LOOKBACK_DAYS = 7
 const RUNS_PER_TICK = 50

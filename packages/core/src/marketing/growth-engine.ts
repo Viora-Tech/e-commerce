@@ -12,10 +12,11 @@ import type { WorkflowDefinition } from '../automations/definition'
 import { notTestCartContact } from '../cart/test-contact'
 import { decryptCustomerPhone } from '../customers/phone-crypto'
 import { SEND_WHATSAPP_ACTION } from './automation-engine-map'
-import { CONVERSION_WINDOW_DAYS } from './automations'
 import { dueBrowseViews } from './browse'
 import { BROWSE_DEFAULT_AFTER_MINUTES, browseKey } from './browse-rules'
 
+/** A run started more than this long ago no longer gets credit for an order. */
+export const CONVERSION_WINDOW_DAYS = 14
 const ABANDONED_LOOKBACK_DAYS = 7
 const DAY_MS = 86_400_000
 const SWEEP_LIMIT = 200
