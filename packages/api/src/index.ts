@@ -46,6 +46,7 @@ export type {
   AnalyticsOverview,
 } from './services/analytics.service'
 export type {
+  PaybackSummary,
   ProfitInsights,
   ReportChartPoint,
   ReportResult,

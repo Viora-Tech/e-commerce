@@ -107,6 +107,7 @@ import gstInvoiceEdit from './gst-invoice-edit'
 import gstInvoices from './gst-invoices'
 import gstListFilters from './gst-list-filters'
 import gstQueuePage from './gst-queue-page'
+import gstSettingsPages from './gst-settings-pages'
 import home from './home'
 import homeSections from './home-sections'
 import honoProduct from './hono-product'
@@ -166,6 +167,7 @@ import productBulkShipping from './product-bulk-shipping'
 import productFeed from './product-feed'
 import productForm from './product-form'
 import productPage from './product-page'
+import productPayback from './product-payback'
 import productShipping from './product-shipping'
 import products from './products'
 import profitCosts from './profit-costs'
@@ -352,6 +354,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...gstInvoices,
   ...gstListFilters,
   ...gstQueuePage,
+  ...gstSettingsPages,
   ...home,
   ...homeSections,
   ...honoProduct,
@@ -411,6 +414,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...purchaseDocuments,
   ...profitCosts,
   ...profitReport,
+  ...productPayback,
   ...inbox,
   ...inboxAgent,
   ...inboxConversations,

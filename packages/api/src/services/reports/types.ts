@@ -2,6 +2,9 @@ import { notTestOrder, type ProfitAverages, type ProfitVerdict } from '@commerce
 import type { StoreTx } from '@commerce/db'
 import { order } from '@commerce/db'
 import { and, gte, lt, ne } from 'drizzle-orm'
+import type { PaybackSummary } from './payback-calc'
+
+export type { PaybackSummary } from './payback-calc'
 
 export type ReportValue = string | number | null
 
@@ -21,6 +24,8 @@ export type ReportData = {
   series?: { label: string; value: number }[]
   /** The Profit reports' summary tiles. */
   profit?: ProfitInsights
+  /** The Product payback report's summary tiles. */
+  payback?: PaybackSummary
 }
 
 /**

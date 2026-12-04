@@ -312,6 +312,8 @@ export const gstInvoicesPlugin = definePlugin({
       { path: 'products', title: 'Products', navLabel: 'Products', icon: 'Package' },
       { path: 'settings', title: 'Settings', navLabel: 'Settings', icon: 'Settings' },
       { path: 'invoices/[id]', title: 'Invoice' },
+      // One Settings card's page: business, design, documents, numbering or issuing.
+      { path: 'settings/[section]', title: 'Settings' },
     ],
     orderDetailCard: true,
     // Test-mode orders are hidden: they get no GST invoice (see `isTestOrder`). Generate and Add

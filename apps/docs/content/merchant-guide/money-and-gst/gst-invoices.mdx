@@ -50,9 +50,15 @@ Go to **Apps**, find **GST invoices** under **Built-in apps**, and select **Inst
 appears under **Apps** in the sidebar with four pages: **Queue**, **Invoices**, **Returns** and
 **Settings**.
 
+**Settings** shows five cards: **Business details**, **Invoice design**, **Documents**,
+**Numbering** and **Issuing & exports**. Each card says what is set now; select **Edit** to open
+that card's own page, change it, then **Save**. The live PDF preview is on **Invoice design** and
+**Documents**. Settings you rarely need (a series' document and rule, the last number from your
+previous system, the barcode and your LUT details) sit under **More options**.
+
 ### Business details
 
-Open **Settings → Business details** and enter your **Legal name** (exactly as on your GST
+Open **Settings → Business details** (select **Edit**) and enter your **Legal name** (exactly as on your GST
 registration), **GSTIN** (for example `27AAPFU0939F1ZV`, checked as you type), **State**,
 **Logo**, **Signature** and **Signatory name**. These print as the supplier on every document,
 as CGST rule 46 requires. Legal name, GSTIN and address can also be edited in
@@ -65,25 +71,25 @@ as CGST rule 46 requires. Legal name, GSTIN and address can also be edited in
 
 ### Numbering series
 
-Under **Numbering series**, set a **Prefix** (use `{FY}` to put the financial year in, e.g.
+On **Settings → Numbering**, under **Numbering series**, set a **Prefix** (use `{FY}` to put the financial year in, e.g.
 `INV/{FY}/` gives `INV/26-27/0042`), the number of **Digits**, and what the series is **Used
-for**: Domestic, Export or **B2B (buyer GSTIN)**. **Add series** for credit notes and vouchers.
+for**: Domestic, Export or **B2B (buyer GSTIN)** (under the series' **More options**). **Add series** for credit notes and vouchers.
 Set **HSN digits** (4, 6 or 8) and a **Default HSN** for products that don't have one. The
 domestic tax invoice series (its prefix, next number and whether it starts again every April)
 is also on **Settings → GST & invoices → Invoice numbers**.
 
 ### Template and style
 
-Choose **Classic**, **Minimal**, **GST compact**, or one of the colour-band layouts: **Logo left**, **Logo centre**, **Logo right** (signature on the left) and **White header** (a white header under a thin colour rule). All four are tinted in your accent colour. The preview updates as you type.
+On **Settings → Invoice design**, choose **Classic**, **Minimal**, **GST compact**, or one of the colour-band layouts: **Logo left**, **Logo centre**, **Logo right** (signature on the left) and **White header** (a white header under a thin colour rule). All four are tinted in your accent colour. The preview updates as you type.
 
 <Screenshot
   name="GST invoice template preview"
-  caption="Apps → GST invoices → Settings → Template and style with the Classic template selected and the live preview showing a sample tax invoice with HSN codes, IGST 12% and 18% lines and a ₹3,679 total."
+  caption="Apps → GST invoices → Settings → Invoice design → Template and style with the Classic template selected and the live preview showing a sample tax invoice with HSN codes, IGST 12% and 18% lines and a ₹3,679 total."
 />
 
 ### Queue and delivery
 
-Pick **Queue orders**: **When payment is received**, **When the order ships** or **Only when I
+On **Settings → Issuing & exports**, pick **Queue orders**: **When payment is received**, **When the order ships** or **Only when I
 add them**. Turn on **Issue queued invoices straight away** if you don't want to review each
 one.
 
