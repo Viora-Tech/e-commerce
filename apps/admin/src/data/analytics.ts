@@ -371,6 +371,7 @@ export const analyticsContent = {
       igst: 'IGST',
       paidBack: 'Paid back',
       slow: 'Slow',
+      loss: 'Selling at a loss',
       noCost: 'No cost',
     } as Record<string, string>,
     notSet: 'Not set',

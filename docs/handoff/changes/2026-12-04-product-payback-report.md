@@ -48,6 +48,12 @@ reports, order pages and product pages unchanged.
   the payback bar, and under the cards "{n} products have no cost and are left out of these
   totals." with a **Show them** button that switches to the No cost tab.
 
+- Loss follow-up (owner approved): a product whose Profit so far is below 0 is never Paid back
+  (`paybackStatus` needs profit ≥ 0), gets `loss: true` (report value `loss: 1`, summary
+  `lossProducts`) and a red "Selling at a loss" chip; new **Loss** tab with count between Slow
+  and No cost. A loss product may also be Slow and still shows under Not yet. Export label
+  `loss` when it is not Slow. Hindi copy added.
+
 ## Known limits
 
 - Stock that predates purchase orders is not in Put in when the variant has any received PO line
@@ -57,7 +63,8 @@ reports, order pages and product pages unchanged.
 
 ## Tests
 
-- `packages/api/test/product-payback.test.ts` (14 pure tests after the no-cost follow-up): passed.
+- `packages/api/test/product-payback.test.ts` (14 pure tests after the no-cost follow-up, 17
+  after the loss follow-up): passed.
 - Typecheck `packages/api`, `apps/admin`: passed. `apps/admin` `src/lib/i18n.test.ts`: passed.
 - `lint:components`: no findings in the new files.
 - Ran the builder against the local database (Waimers: 187 rows, ~1.5 s).

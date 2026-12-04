@@ -17,6 +17,7 @@ export const productPaybackContent = {
     paid: 'Paid back',
     notYet: 'Not yet',
     slow: 'Slow',
+    loss: 'Loss',
     noCost: 'No cost',
   },
   columns: {
@@ -35,6 +36,8 @@ export const productPaybackContent = {
   paidBackHelp: 'Remaining stock is pure profit',
   slow: 'Slow',
   slowHelp: 'Stock left and no sale in the last 30 days',
+  loss: 'Selling at a loss',
+  lossHelp: 'Profit so far is below zero, so it has not paid back even if Back covers Put in',
   estimated: 'Estimated',
   estimatedHelp: 'No purchase order or landed cost yet, so the variant cost stands in',
   noCost: 'No cost',

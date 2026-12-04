@@ -44,7 +44,11 @@ Click a row to open the product.
 
 ## Badges
 
-- **Paid back** (green): Back is 100% of Put in or more. The stock you have left is pure profit.
+- **Paid back** (green): Back is 100% of Put in or more, and Profit so far is not below zero.
+  The stock you have left is pure profit.
+- **Selling at a loss** (red): Profit so far is below zero. Such a product never shows Paid back,
+  even when Back reaches Put in, because its sales cost you more than they brought in. It can
+  also be Slow.
 - **Slow** (amber): stock is left and nothing has sold in the last 30 days.
 - **Estimated**: a variant has no received purchase order, so Put in uses (sold + on hand) times
   the variant's cost; or a purchase order has not been landed-costed yet, so the supplier price
@@ -55,7 +59,8 @@ Click a row to open the product.
   or a cost, so there is nothing to pay back against. These products are left out of the cards.
   Add a cost on the product or a purchase order to bring them in.
 
-Use the **All / Paid back / Not yet / Slow / No cost** tabs to filter, and click a column header to sort.
+Use the **All / Paid back / Not yet / Slow / Loss / No cost** tabs to filter (**Loss** lists the
+products selling at a loss), and click a column header to sort.
 
 ## Good to know
 

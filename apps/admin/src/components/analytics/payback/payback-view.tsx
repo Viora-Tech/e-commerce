@@ -24,7 +24,7 @@ type PaybackViewProps = {
 
 /**
  * Product payback: four summary cards for the whole business, then the products table with
- * All / Paid back / Not yet / Slow / No cost filters and sortable columns. All time, so no range bar.
+ * All / Paid back / Not yet / Slow / Loss / No cost filters and sortable columns. All time, so no range bar.
  */
 export default function PaybackView({ rows, summary }: PaybackViewProps) {
   // Hooks
@@ -40,7 +40,7 @@ export default function PaybackView({ rows, summary }: PaybackViewProps) {
 
   // Render logic
   const f = copy.filters
-  const tabs = (['all', 'paid', 'notYet', 'slow', 'noCost'] as const).map((value) => ({
+  const tabs = (['all', 'paid', 'notYet', 'slow', 'loss', 'noCost'] as const).map((value) => ({
     value,
     label: f[value],
     count: count(value),

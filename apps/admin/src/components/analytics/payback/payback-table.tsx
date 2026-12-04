@@ -9,7 +9,14 @@ import { useCopy } from '@/hooks/use-copy'
 import { formatCell } from '@/lib/report-format'
 import { routes } from '@/lib/routes'
 import PaybackBar from './payback-bar'
-import { isNoCost, isPaid, isSlow, type PaybackSort, type PaybackSortKey } from './payback-rows'
+import {
+  isLoss,
+  isNoCost,
+  isPaid,
+  isSlow,
+  type PaybackSort,
+  type PaybackSortKey,
+} from './payback-rows'
 import PaybackSortHead from './payback-sort-head'
 
 type PaybackTableProps = {
@@ -101,6 +108,11 @@ export default function PaybackTable({ rows, sort, onSort }: PaybackTableProps) 
               {isPaid(row) ? (
                 <span title={copy.paidBackHelp}>
                   <StatusChip tone="success">{copy.paidBack}</StatusChip>
+                </span>
+              ) : null}
+              {isLoss(row) ? (
+                <span title={copy.lossHelp}>
+                  <StatusChip tone="danger">{copy.loss}</StatusChip>
                 </span>
               ) : null}
               {isSlow(row) ? (
