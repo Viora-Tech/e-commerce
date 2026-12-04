@@ -399,6 +399,24 @@ describe('Create shipment: the value insured when part of the order already ship
     expect(row?.declaredValuePaise).toBe(849900)
   })
 
+  it('a quote that names no value, or the stale whole-order value, still prices the item left', async () => {
+    /* The page asks with the draft's value; a draft read before the fix (or a caller that sends
+       none) asked with ₹19,700 and live showed RapidShyp insurance ₹175.33 (owner, 4 Dec 2026). */
+    const m = await merchant('novalue@example.com', 'novalue')
+    const orderId = await seedPartlyShippedImport(m.storeId, 1)
+    for (const declaredValuePaise of [undefined, 1970000]) {
+      const [quote] = await call(
+        appRouter.shipments.quote,
+        { parcels: [{ orderId, weightGrams: 515, paymentMode: 'prepaid', declaredValuePaise }] },
+        { context: m.ctx },
+      )
+      expect(quote?.options.length).toBeGreaterThan(0)
+      expect(quote?.options.map((r) => r.cover?.valuePaise)).toEqual(
+        quote?.options.map(() => 849900),
+      )
+    }
+  })
+
   it('the whole order shipping in one parcel still declares the order total', async () => {
     const m = await merchant('whole@example.com', 'whole')
     const orderId = await seedPartlyShippedImport(m.storeId, 0)
