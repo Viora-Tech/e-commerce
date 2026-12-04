@@ -4,8 +4,8 @@
  * about the machine's cores; the cap keeps it under the DB pool (`createDb`'s `max: 10`), since
  * each row in flight holds its own `withStore` transaction while it works.
  */
-export const DEFAULT_CONCURRENCY = 2
-export const MAX_CONCURRENCY = 8
+const DEFAULT_CONCURRENCY = 2
+const MAX_CONCURRENCY = 8
 
 /** `--concurrency <n>` from argv: default 2, clamped to 1..8; anything not a number is an error. */
 export function parseConcurrency(argv: string[]): number {

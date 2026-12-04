@@ -25,9 +25,9 @@ function visit(node: ts.Node, fn: (n: ts.Node) => void): void {
 /* ---------------------------------------------------------------- near-duplicate-files */
 
 /** A file pair is a near duplicate above this share of identical normalised lines. */
-export const NEAR_DUPLICATE_RATIO = 0.85
+const NEAR_DUPLICATE_RATIO = 0.85
 /** Files shorter than this (normalised lines) are never compared. */
-export const NEAR_DUPLICATE_MIN_LINES = 40
+const NEAR_DUPLICATE_MIN_LINES = 40
 /** Lines found in more files than this are boilerplate (`}`, `return (`) and not counted. */
 const COMMON_LINE_FILES = 40
 
@@ -108,7 +108,7 @@ export async function nearDuplicatePairs(): Promise<string[]> {
  * Helpers with ONE home. Declaring a function/const with one of these names anywhere else is
  * a copy (re-exports and imports are fine). Value: the owner file(s).
  */
-export const HELPER_OWNERS: Record<string, string[]> = {
+const HELPER_OWNERS: Record<string, string[]> = {
   settingsSecret: ['packages/config/src/env.ts'],
   safeEqual: ['packages/payments/src/safe-equal.ts'],
   readableError: ['packages/payments/src/readable-error.ts'],
@@ -220,7 +220,7 @@ const UTILITIES =
   'bg|text|border|border-[trblxy]|ring|ring-offset|fill|stroke|from|via|to|outline|divide|placeholder|decoration|shadow|accent|caret'
 
 /** A Tailwind palette class (`bg-red-500`, `text-gray-300/50`): a raw colour, not a theme token. */
-export const TAILWIND_PALETTE_CLASS = new RegExp(
+const TAILWIND_PALETTE_CLASS = new RegExp(
   `(?:^|[\\s"'\`:])(?:${UTILITIES})-(?:${PALETTE})-\\d{2,3}(?:/\\d{1,3})?\\b`,
 )
 

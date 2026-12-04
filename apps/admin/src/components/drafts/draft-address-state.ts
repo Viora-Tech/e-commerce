@@ -18,7 +18,7 @@ export type DraftAddressForm = {
   countryCode: string
 }
 
-export const HOME_COUNTRY = 'IN'
+const HOME_COUNTRY = 'IN'
 
 export const EMPTY_ADDRESS: DraftAddressForm = {
   name: '',

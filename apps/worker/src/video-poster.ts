@@ -14,7 +14,7 @@ import { firstFrameFile } from './video-ffmpeg'
 export type PosterFile = { width: number; height: number; size: number }
 
 /** WebP of the PNG frame at `frame` into `output`, sized and stepped down to fit the budget. */
-export async function encodePoster(frame: string, output: string): Promise<PosterFile> {
+async function encodePoster(frame: string, output: string): Promise<PosterFile> {
   const meta = await sharp(frame).metadata()
   if (!meta.width || !meta.height) throw new Error('first frame has no size')
   const width = posterWidthFor(meta.width, meta.height)

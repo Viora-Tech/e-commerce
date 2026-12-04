@@ -16,7 +16,7 @@ import type { PluginManifest } from '@commerce/plugins'
 import type { CatalogueEntry } from '../packages/core/src/apps/catalogue'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-export const CATALOGUE_FILE = path.join(ROOT, 'packages/core/src/apps/catalogue.generated.ts')
+const CATALOGUE_FILE = path.join(ROOT, 'packages/core/src/apps/catalogue.generated.ts')
 
 /** The listed apps, in config order. Throws when a listed app is missing a category. */
 export function collectCatalogue(plugins: PluginManifest[]): CatalogueEntry[] {

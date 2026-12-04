@@ -125,7 +125,7 @@ function lineOf(sf: ts.SourceFile, node: ts.Node): number {
 }
 
 /** Whether an import/re-export statement brings in a runtime value rather than only types. */
-export function bringsValues(stmt: ts.ImportDeclaration | ts.ExportDeclaration): boolean {
+function bringsValues(stmt: ts.ImportDeclaration | ts.ExportDeclaration): boolean {
   if (ts.isExportDeclaration(stmt)) {
     if (stmt.isTypeOnly) return false
     const clause = stmt.exportClause
@@ -231,7 +231,7 @@ export function findIntlNumberFormat(sf: ts.SourceFile): number[] {
  * `packages/core/src/settings/secrets.ts`'s `SECRET_KEY`, which is the actual runtime
  * safety net; this sweep fails if the two ever drift apart.
  */
-export const LOOKS_SECRET = /secret|token|password/i
+const LOOKS_SECRET = /secret|token|password/i
 
 export type ProviderFieldViolation = { key: string; line: number }
 

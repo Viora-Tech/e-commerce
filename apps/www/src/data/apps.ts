@@ -162,9 +162,6 @@ export function priceRows(price: CataloguePrice): { plan: string; value: string 
 export const maker = (app: Pick<CatalogueApp, 'kind' | 'company'>) =>
   app.kind === 'builtin' || !app.company ? us : app.company
 
-/** "by Koomerce" or "by Razorpay". */
-export const byline = (app: Pick<CatalogueApp, 'kind' | 'company'>) => `by ${maker(app)}`
-
 /**
  * The app's questions: its own (from the listing), then the ones every app answers from its
  * data: price, the outside account it needs, what leaves the store, and removing it.

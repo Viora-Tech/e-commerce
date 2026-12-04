@@ -46,7 +46,7 @@ export async function syncStoreFees(
  * Every store with a recent Razorpay or Cashfree capture whose fee is not known yet. One store
  * failing is logged and skipped; the next run tries again.
  */
-export async function syncAllStoreFees(db: Db, settingsSecret: string, opts: FeeSyncOptions = {}) {
+async function syncAllStoreFees(db: Db, settingsSecret: string, opts: FeeSyncOptions = {}) {
   const totals: FeeSyncResult = { checked: 0, recorded: 0, pending: 0, failed: 0 }
   const storeIds = await storesWithUnknownPaymentFees(db)
   for (const storeId of storeIds) {

@@ -12,7 +12,7 @@ type ScreenshotProps = {
 }
 
 /** `"Settings → Payments"` → `settings-payments`: the file name under public/screenshots. */
-export const screenshotSlug = (name: string): string =>
+const screenshotSlug = (name: string): string =>
   name
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')

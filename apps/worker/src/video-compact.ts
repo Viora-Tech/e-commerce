@@ -96,7 +96,7 @@ export async function downloadToFile(
 }
 
 /** The file at `path` into the bucket at `key`, streamed when the provider can. */
-export async function uploadFromFile(
+async function uploadFromFile(
   provider: StorageProvider,
   key: string,
   path: string,
