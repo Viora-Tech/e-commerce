@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import type { TemplateSection } from '@commerce/core/theme'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { customizeContent } from '@/data/customize'
+import { getLayerHover, setLayerHover } from '@/lib/customize-layers'
 import SectionTreeItem from './section-tree-item'
 
 const tree = customizeContent.tree
@@ -192,5 +193,21 @@ describe('SectionTreeItem', () => {
     const user = setup(hero(), { parentName: 'Columns', depth: 1 })
     await user.click(screen.getByRole('button', { name: tree.more('Hero') }))
     expect(await screen.findByRole('menuitem', { name: tree.moveOut('Columns') })).toBeTruthy()
+  })
+
+  it('hovering the row marks its block for the canvas, and a canvas hover lights the row', async () => {
+    const user = setup()
+    const row = screen.getByRole('button', { name: tree.select('Hero') })
+      .parentElement as HTMLElement
+    await user.hover(row)
+    expect(getLayerHover()).toEqual({ id: 'hero-1', from: 'tree' })
+    await user.unhover(row)
+    expect(getLayerHover().id).toBeNull()
+
+    expect(row.className).not.toContain('bg-muted/60 text-foreground')
+    act(() => setLayerHover('hero-1', 'canvas'))
+    expect(row.className).toContain('bg-muted/60 text-foreground')
+    act(() => setLayerHover('other', 'canvas'))
+    expect(row.className).not.toContain('bg-muted/60 text-foreground')
   })
 })

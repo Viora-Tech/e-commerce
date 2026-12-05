@@ -376,7 +376,6 @@ export const customizeContent = {
     templates: 'Templates',
     headerGroup: 'Header group',
     footerGroup: 'Footer group',
-    templateOf: (name: string) => `Template: ${name}`,
     everyPage: 'On every page',
   },
   tree: {

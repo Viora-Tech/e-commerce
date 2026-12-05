@@ -1,9 +1,7 @@
 'use client'
 
 import type { TemplateKey } from '@commerce/core/theme'
-import { Plus } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
-import { Button } from '@commerce/ui/shadcn/button'
 import { Puck, useGetPuck } from '@puckeditor/core'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import type { ReactNode } from 'react'
@@ -292,22 +290,10 @@ export default function CustomizeLayout({
                         !showLeft && '-translate-x-3 opacity-0',
                       )}
                     >
-                      {panel === 'add' || panel === 'sections' ? (
+                      {panel === 'add' ? (
                         <PanelIdentity
                           title={identity.title(store.name, templateLabel)}
                           domain={store.domain}
-                        />
-                      ) : null}
-                      {panel === 'sections' ? (
-                        <PanelTitle
-                          size="md"
-                          title={panels.sections}
-                          action={
-                            <Button variant="outline" onClick={() => setPanel('add')}>
-                              <Plus aria-hidden />
-                              {panels.addSection}
-                            </Button>
-                          }
                         />
                       ) : null}
                       {title ? <PanelTitle title={title} /> : null}

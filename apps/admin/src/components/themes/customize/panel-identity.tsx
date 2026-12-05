@@ -6,7 +6,7 @@ type PanelIdentityProps = {
 }
 
 /**
- * The top of the editor's left panel in the Add and Layers views (Figma 369:4900 "Identity",
+ * The top of the editor's left panel in the Add view (Figma 369:4900 "Identity",
  * 369:121298): which store and page are being edited and the store's address, over a hairline.
  * The other panels open straight on their own head (`PanelTitle`), as their frames do.
  */

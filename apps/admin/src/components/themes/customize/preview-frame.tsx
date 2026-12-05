@@ -19,6 +19,7 @@ import {
   scrollToSection,
 } from '@/lib/customize-canvas-motion'
 import type { CustomizeDoc } from '@/lib/customize-doc'
+import { installLayerHover, LAYER_HOVER_CSS } from '@/lib/customize-layers'
 import { CANVAS_DROP_CSS, installMediaDrop } from '@/lib/customize-media-drop'
 import { installPreviewRoot } from '@/lib/customize-preview-root'
 import { useCustomizePuck } from '@/lib/customize-puck'
@@ -212,6 +213,20 @@ export default function PreviewFrame({ children, document }: PreviewFrameProps) 
     document.head.appendChild(style)
     return () => style.remove()
   }, [document, selectedId])
+
+  // Hovering a Layers row outlines its block here; hovering a block here highlights its row
+  // (lib/customize-layers).
+  useEffect(() => {
+    if (!document) return
+    const style = document.createElement('style')
+    style.textContent = LAYER_HOVER_CSS
+    document.head.appendChild(style)
+    const uninstall = installLayerHover(document)
+    return () => {
+      style.remove()
+      uninstall()
+    }
+  }, [document])
 
   // Sections scrolled out of view stop animating, so an idle editor stays idle.
   useEffect(() => {

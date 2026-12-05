@@ -17,6 +17,7 @@ import {
   withBlockAdded,
   withBlockRemoved,
 } from '@/lib/customize-insert'
+import { clearLayerHover, setLayerHover, useLayerHovered } from '@/lib/customize-layers'
 import {
   type LiquidBlockRow,
   liquidBlockRows,
@@ -85,6 +86,7 @@ export default function SectionTreeItem({
   const reducedMotion = useReducedMotion()
   const importedTheme = useImportedTheme()
   const liquidBlocks = useLiquidBlocks()
+  const hovered = useLayerHovered(section.props.id)
   // Containers start open, so what they hold is visible; sections with blocks start closed.
   const [open, setOpen] = useState(() => hasSlots(fields as SlotFields))
   const [savingCopy, setSavingCopy] = useState(false)
@@ -200,6 +202,10 @@ export default function SectionTreeItem({
         section={section}
         name={name}
         selected={selected}
+        hovered={hovered}
+        onHover={(on) =>
+          on ? setLayerHover(section.props.id, 'tree') : clearLayerHover(section.props.id)
+        }
         locked={locked}
         handle={handle}
         blocksOpen={hasBlocks ? open : null}

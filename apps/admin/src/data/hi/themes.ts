@@ -446,8 +446,9 @@ export default [
     },
   }),
   translation(customizeContent.panels, {
-    sections: 'लेयर',
-    addSection: 'जोड़ें',
+    searchLayers: 'लेयर खोजें',
+    closeSearch: 'खोज बंद करें',
+    noLayers: (query: string) => `“${query}” से कोई लेयर नहीं मिली`,
     theme: 'थीम सेटिंग्स',
     pages: 'पेज',
     newPage: 'नया पेज',
@@ -467,7 +468,6 @@ export default [
     templates: 'टेम्पलेट',
     headerGroup: 'हेडर ग्रुप',
     footerGroup: 'फ़ुटर ग्रुप',
-    templateOf: (name: string) => `टेम्पलेट: ${name}`,
     everyPage: 'हर पेज पर',
   }),
   translation(customizeContent.inspector, {

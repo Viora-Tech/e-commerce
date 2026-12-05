@@ -45,6 +45,10 @@ type SectionRowProps = {
   /** The name shown: the merchant's own (Rename) or the section type's label. */
   name: string
   selected: boolean
+  /** Its block is under the pointer on the page: the row lights up as on hover. */
+  hovered?: boolean | undefined
+  /** The pointer entering (true) or leaving (false) the row, to outline its block on the page. */
+  onHover?: ((on: boolean) => void) | undefined
   /** Main sections and the header and footer can only move, hide and be renamed. */
   locked: boolean
   handle: ReactNode
@@ -77,6 +81,8 @@ export default function SectionRow({
   section,
   name,
   selected,
+  hovered = false,
+  onHover,
   locked,
   handle,
   blocksOpen,
@@ -145,11 +151,15 @@ export default function SectionRow({
     <div
       ref={rowRef}
       onContextMenu={handleContextMenu}
+      onPointerEnter={() => onHover?.(true)}
+      onPointerLeave={() => onHover?.(false)}
       className={cn(
         'group gap-0.5 pr-1',
         CHROME_ROW,
         CHROME_TRANSITION,
-        selected ? CHROME_ROW_SELECTED : cn('text-foreground/85', CHROME_ROW_HOVER),
+        selected
+          ? CHROME_ROW_SELECTED
+          : cn('text-foreground/85', CHROME_ROW_HOVER, hovered && 'bg-muted/60 text-foreground'),
       )}
     >
       <span className="opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100">
@@ -233,7 +243,9 @@ export default function SectionRow({
             // The selected wash is translucent, so the fade layers a card base under it.
             selected
               ? 'from-[color-mix(in_oklab,var(--primary)_10%,var(--card))] via-[color-mix(in_oklab,var(--primary)_10%,var(--card))]'
-              : 'from-card via-card group-hover:from-[color-mix(in_oklab,var(--muted)_60%,var(--card))] group-hover:via-[color-mix(in_oklab,var(--muted)_60%,var(--card))]',
+              : hovered
+                ? 'from-[color-mix(in_oklab,var(--muted)_60%,var(--card))] via-[color-mix(in_oklab,var(--muted)_60%,var(--card))]'
+                : 'from-card via-card group-hover:from-[color-mix(in_oklab,var(--muted)_60%,var(--card))] group-hover:via-[color-mix(in_oklab,var(--muted)_60%,var(--card))]',
             hidden || menuOpen ? 'flex' : 'hidden group-hover:flex group-focus-within:flex',
           )}
         >

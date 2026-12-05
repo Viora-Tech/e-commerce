@@ -127,8 +127,9 @@ export const inspectorContent = {
     },
   },
   panels: {
-    sections: 'Layers',
-    addSection: 'Add',
+    searchLayers: 'Search layers',
+    closeSearch: 'Close search',
+    noLayers: (query: string) => `No layers match “${query}”`,
     theme: 'Theme settings',
     pages: 'Pages',
     newPage: 'New page',
