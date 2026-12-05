@@ -24,6 +24,11 @@ export const gstInvoiceActionsContent = {
   },
   bulk: {
     more: 'More actions',
+    /** Print or Download zip when no ticked document has a PDF (#1842). */
+    noPdf: 'None of the selected invoices has a PDF. Recorded invoices need Make PDF first.',
+    /** Print or Download zip went ahead without the recorded invoices that have no PDF. */
+    leftOut: (n: number) =>
+      `${n} recorded ${n === 1 ? 'invoice' : 'invoices'} without a PDF ${n === 1 ? 'was' : 'were'} left out`,
   },
   /** The Queue's bulk bar: Issue N invoices, then ⋯ with these. */
   queueBulk: {

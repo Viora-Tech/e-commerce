@@ -384,6 +384,8 @@ export const ACTION_DOCS: Record<string, string> = {
   'gstInvoices.bulkEmail': 'Queue an email of each document to its buyer; poll batch for progress.',
   'gstInvoices.bulkPrint': 'One merged PDF for the printer.',
   'gstInvoices.cancel': 'Cancel an issued invoice that has not been reported in a filed GSTR-1.',
+  'gstInvoices.checkBulkPdfs':
+    'Check a bulk print or download before it runs: how many selected documents have a PDF, and how many recorded invoices without one would be left out.',
   'gstInvoices.download': "One document's PDF.",
   'gstInvoices.emailInvoice':
     '"Email invoice to customer": the order\'s issued invoice PDFs to its email (./gst-invoices-order-actions).',
@@ -411,6 +413,8 @@ export const ACTION_DOCS: Record<string, string> = {
     'Bulk "Mark as already invoiced" without details, from the ticked Queue rows.',
   'gstInvoices.queue.stats':
     'The four figures above the queue: issued this month and its taxable value, credit notes this month, and the next invoice number with the day its series starts again.',
+  'gstInvoices.recordedPdfCheck':
+    '"Make PDF" on an invoice recorded from outside Koomerce (gst-invoices-record.ts).',
   'gstInvoices.returns.gstr1Csv': 'The GSTR-1 totals per table, as a CSV for Excel.',
   'gstInvoices.returns.gstr1Json': 'The GSTR-1 JSON for the portal\'s "Prepare offline → Upload".',
   'gstInvoices.returns.gstr3b': 'GSTR-3B 3.1 and 3.2 as a CSV or a one-page PDF.',

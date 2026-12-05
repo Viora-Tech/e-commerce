@@ -45,7 +45,9 @@ export class InvoiceError extends Error {
       | 'locked'
       | 'closed'
       | 'backdated'
-      | 'expired',
+      | 'expired'
+      /** A bulk print or download where none of the selected documents has a PDF. */
+      | 'no_pdf',
     message: string,
   ) {
     super(message)

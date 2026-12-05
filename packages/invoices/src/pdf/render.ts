@@ -58,6 +58,8 @@ export async function renderGstr3bToBuffer(sheet: Gstr3bSheet): Promise<Uint8Arr
 
 /** One PDF holding every page of `files`, in order: bulk print. */
 export async function mergePdfs(files: readonly Uint8Array[]): Promise<Uint8Array> {
+  // An empty merge saves a blank one-page PDF that looks like a print (#1842): refuse it.
+  if (files.length === 0) throw new Error('mergePdfs needs at least one PDF')
   const out = await PDFDocument.create()
   for (const bytes of files) {
     const src = await PDFDocument.load(bytes)
