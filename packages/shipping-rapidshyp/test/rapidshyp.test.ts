@@ -1102,6 +1102,88 @@ describe('RapidshypProvider order ids', () => {
         ])
       })
 
+      // Order 2537 (5 Dec 2026): Update Order answered HTTP 400 and staff saw only "HTTP 400".
+      describe('a refused Update Order always says why', () => {
+        const pending = {
+          '/rapidshyp/apis/v1/create_order': duplicate,
+          '/rapidshyp/apis/v1/get_orders_info': info({
+            order_status: 'PENDING',
+            shipment_lines: [],
+          }),
+          '/rapidshyp/apis/v1/track_order': notTracked,
+        }
+        const refusedWith = async (answer: () => Response) => {
+          const f = fakeFetch({ ...pending, '/rapidshyp/apis/v1/order_update': answer })
+          const err = await failure(f.impl)
+          expect(paths(f)).not.toContain('approve_orders')
+          expect(paths(f)).not.toContain('assign_awb')
+          return err
+        }
+
+        it('names the fields RapidShyp did not update when it gives no remark', async () => {
+          const err = await refusedWith(() =>
+            json(
+              {
+                status: 'failure',
+                partial_update: false,
+                not_updated_fields: 'packageDetails',
+                remarks: '',
+              },
+              400,
+            ),
+          )
+          expect(err.message).toContain('RapidShyp said: not updated: packageDetails')
+          expect(err.reason).toBe('order_update: not updated: packageDetails')
+        })
+
+        it('reads a remark nested under data, whatever the key case', async () => {
+          const err = await refusedWith(() =>
+            json({ status: 400, data: { Message: 'Order is not editable' } }, 400),
+          )
+          expect(err.message).toContain('RapidShyp said: Order is not editable')
+        })
+
+        it('shows a body with no known field in short, without links or tokens', async () => {
+          const err = await refusedWith(() =>
+            json(
+              {
+                status: 'FAILED',
+                code: 'E42',
+                token: 'secret-abc',
+                labelUrl: 'https://s3.example/label.pdf',
+                note: 'see https://panel.example/x',
+              },
+              400,
+            ),
+          )
+          expect(err.message).toContain('"status":"FAILED"')
+          expect(err.message).toContain('"code":"E42"')
+          expect(err.message).toContain('[link]')
+          expect(err.message).not.toContain('secret-abc')
+          expect(err.message).not.toContain('https://')
+        })
+
+        it('says the reply was empty rather than only "HTTP 400"', async () => {
+          const err = await refusedWith(() => new Response('', { status: 400 }))
+          expect(err.message).toContain('returned HTTP 400 with an empty reply, no reason given')
+        })
+
+        it('sends staff to book on RapidShyp, since booking here would ask Update Order again', async () => {
+          const err = await refusedWith(() => json({ remarks: 'Order can not be updated' }, 400))
+          expect(err.kind).toBe('rejected')
+          expect(err.message).toBe(
+            "RapidShyp would not take this parcel's weight and size for order 2526, so it was not booked (it would bill the size it was first sent with). Open order 2526 in RapidShyp, set the package and book it there, then add its AWB here with Ship › Shipped yourself. RapidShyp said: Order can not be updated",
+          )
+        })
+
+        it('reads a 200 that skipped the package: remark and fields', async () => {
+          const err = await refusedWith(() =>
+            json({ status: 'success', remarks: 'success', not_updated_fields: 'packageDetails' }),
+          )
+          expect(err.message).toContain('RapidShyp said: not updated: packageDetails')
+        })
+      })
+
       it('takes the shipment id Update Order answers with, approving after it', async () => {
         const f = fakeFetch({
           '/rapidshyp/apis/v1/create_order': duplicate,

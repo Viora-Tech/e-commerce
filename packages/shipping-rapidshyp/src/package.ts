@@ -38,7 +38,17 @@ type OrderUpdateResponse = {
  * package it was pushed with (no box, so the 10 cm cube, and the order's weight then) unless it
  * is updated. Order #2088 (22 Nov 2026) was booked on its pushed order and billed as
  * 0.5 kg, 10 x 10 x 10 cm while the merchant had typed 1 kg, 37 x 14 x 4 cm.
- * Refused, nothing is booked: the order would bill the package it was first sent with.
+ *
+ * The body is the docs' own minimum: `orderId` and `store_name` (mandatory) and `packageDetails`
+ * (cm, weight in grams); the address, pickup and payment blocks are "conditionally mandatory",
+ * sent only to change them, so they are left out (checked against the docs page, 5 Dec 2026).
+ *
+ * Refused, nothing is booked: the order would bill the package it was first sent with. Booking
+ * here again would ask Update Order again, so staff are sent to book it on RapidShyp's panel and
+ * add the AWB here (orders 2529 on 1 Dec and 2537 on 5 Dec 2026 were refused with HTTP 400).
+ * RapidShyp's own words are always in the message: its remark, the fields it did not update, or
+ * what its reply was (`courierFetch`). Cancelling the pushed order and sending a fresh one is not
+ * done: an order is never cancelled or copied (`2537-2`) by a booking (`./existing`).
  * Taken, the shipment id RapidShyp answers with (`updated_shipment_details`) comes back, if any.
  */
 export async function updatePushedPackage(
@@ -53,8 +63,8 @@ export async function updatePushedPackage(
   throw new CourierError(
     'rejected',
     provider,
-    `RapidShyp would not take this parcel's weight and size for order ${orderRef}, so it was not booked (it would bill the size it was first sent with). Open order ${orderRef} in RapidShyp, set the package there, then book again. (${refused})`,
-    { reason: refused },
+    `RapidShyp would not take this parcel's weight and size for order ${orderRef}, so it was not booked (it would bill the size it was first sent with). Open order ${orderRef} in RapidShyp, set the package and book it there, then add its AWB here with Ship › Shipped yourself. RapidShyp said: ${refused}`,
+    { reason: `order_update: ${refused}` },
   )
 }
 
@@ -73,13 +83,23 @@ async function packageRefusal(
     })
     const ok = String(r?.status ?? '').toLowerCase() === 'success'
     const skipped = (r?.not_updated_fields ?? '').toLowerCase().includes('package')
-    if (!ok || skipped) {
-      return { refused: r?.remarks?.trim() || r?.not_updated_fields || 'no detail' }
-    }
+    if (!ok || skipped) return { refused: updateRemark(r) }
     const line = r?.updated_shipment_details?.find((d) => d?.shipment_id ?? d?.shipmentId)
     const id = line?.shipment_id ?? line?.shipmentId
     return { refused: null, shipmentId: id != null && String(id) !== '' ? String(id) : undefined }
   } catch (error) {
+    if (error instanceof CourierError) return { refused: error.reason?.trim() || error.message }
     return { refused: error instanceof Error ? error.message : String(error) }
   }
+}
+
+/** A 200 that did not take the package: the remark and the fields left as they were. */
+function updateRemark(r: OrderUpdateResponse | undefined): string {
+  const remark = r?.remarks?.trim()
+  const fields = r?.not_updated_fields?.trim()
+  const parts = [
+    remark && remark.toLowerCase() !== 'success' ? remark : '',
+    fields ? `not updated: ${fields}` : '',
+  ].filter(Boolean)
+  return parts.length ? parts.join('; ') : `status ${r?.status ?? 'missing'}, no remark`
 }
