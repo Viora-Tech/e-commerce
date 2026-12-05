@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CONSENT_BANNER_MODULE, MARKET_BANNER_MODULE } from './banner-modules'
 import { CHATWOOT_MODULE } from './chatwoot-module'
 import { islandScript } from './islands'
@@ -26,11 +26,15 @@ describe('banner and Chatwoot island modules', () => {
     expect(() => new Function(code)).not.toThrow()
   })
 
-  it('the market card gets its copy as templates', () => {
+  it('the market pop-up gets its copy as templates, in the page language', () => {
     const code = islandScript({ ...base, marketBanner: true })
     expect(code).toContain('/api/islands/market.js?v=')
     expect(code).toContain('Shopping from {country}?')
-    expect(code).toContain('Shop in {currency}')
+    expect(code).toContain('Continue to {store} ({symbol})')
+    expect(code).toContain('Stay on {store} ({symbol})')
+    expect(code).toContain('{country} store')
+    const hindi = islandScript({ ...base, marketBanner: true, locale: 'hi' })
+    expect(hindi).toContain('{store} पर जाएँ ({symbol})')
   })
 
   it('Chatwoot waits for the category the store picked', () => {
@@ -55,3 +59,154 @@ describe('plain page region check', () => {
     expect(code).toContain('settle(c.fallback, false)')
   })
 })
+
+describe('market pop-up module', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('opens a modal dialog with the flag, heading, Continue and Stay; Escape stays', async () => {
+    const page = fakePage({
+      suggestion: {
+        country: 'US',
+        currency: 'USD',
+        current: { country: 'IN', currency: 'INR', language: 'en' },
+      },
+    })
+    const island = islandScript({ ...base, marketBanner: true })
+    const config = JSON.parse(island.split('var c = ')[1]?.split(';\n')[0] ?? '{}').market.config
+    page.run(MARKET_BANNER_MODULE, config)
+    await new Promise((r) => setTimeout(r, 0))
+
+    const dialog = page.body.children[0]
+    expect(dialog?.tag).toBe('dialog')
+    expect(dialog?.attrs['aria-modal']).toBe('true')
+    expect(dialog?.attrs['aria-labelledby']).toBe('wc-market-h')
+    expect(dialog?.modal).toBe(true)
+    const texts = page.texts(dialog)
+    expect(texts).toContain('🇺🇸')
+    expect(texts).toContain('Shopping from United States?')
+    expect(texts).toContain('Continue to United States store ($)')
+    expect(texts).toContain('Stay on India store (₹)')
+    expect(page.focused?.attrs.type).toBe('submit')
+
+    dialog?.fire('cancel')
+    expect(page.posts).toEqual([{ country_code: 'IN', language_code: 'en' }])
+    expect(page.body.children).toHaveLength(0)
+  })
+
+  it('a click on the dimmed page stays; a click inside the panel does not', async () => {
+    const page = fakePage({
+      suggestion: {
+        country: 'US',
+        currency: 'USD',
+        current: { country: 'IN', currency: 'INR', language: 'en' },
+      },
+    })
+    const island = islandScript({ ...base, marketBanner: true })
+    const config = JSON.parse(island.split('var c = ')[1]?.split(';\n')[0] ?? '{}').market.config
+    page.run(MARKET_BANNER_MODULE, config)
+    await new Promise((r) => setTimeout(r, 0))
+
+    const dialog = page.body.children[0]
+    dialog?.fire('click', dialog.children[0])
+    expect(page.posts).toEqual([])
+    dialog?.fire('click')
+    expect(page.posts).toHaveLength(1)
+    expect(page.body.children).toHaveLength(0)
+  })
+})
+
+type FakeNode = {
+  tag: string
+  attrs: Record<string, string>
+  children: FakeNode[]
+  textContent: string
+  modal: boolean
+  fire: (type: string, target?: FakeNode) => void
+}
+
+/** Just enough of a browser to run the market module: elements, fetch and a modal dialog. */
+function fakePage(answer: unknown) {
+  const posts: Record<string, string>[] = []
+  const state = { focused: null as FakeNode | null }
+  const make = (tag: string): FakeNode => {
+    const listeners: Record<string, ((e: unknown) => void)[]> = {}
+    let parent: FakeNode | null = null
+    const node = {
+      tag,
+      attrs: {} as Record<string, string>,
+      children: [] as FakeNode[],
+      textContent: '',
+      innerHTML: '',
+      modal: false,
+      open: false,
+      fire: (type: string, target?: FakeNode) => {
+        for (const fn of listeners[type] ?? []) fn({ target: target ?? node, preventDefault() {} })
+      },
+      setAttribute: (k: string, v: string) => {
+        node.attrs[k] = v
+      },
+      appendChild: (kid: FakeNode & { setParent: (p: FakeNode) => void }) => {
+        kid.setParent(node)
+        node.children.push(kid)
+      },
+      setParent: (p: FakeNode) => {
+        parent = p
+      },
+      addEventListener: (type: string, fn: (e: unknown) => void) => {
+        listeners[type] = [...(listeners[type] ?? []), fn]
+      },
+      remove: () => {
+        if (parent) parent.children = parent.children.filter((k) => k !== node)
+      },
+      showModal: () => {
+        node.modal = true
+        node.open = true
+      },
+      close: () => {
+        node.open = false
+      },
+      focus: () => {
+        state.focused = node
+      },
+    }
+    return node
+  }
+  const body = make('body')
+  return {
+    body,
+    posts,
+    get focused() {
+      return state.focused
+    },
+    texts: function texts(node: FakeNode | undefined): string[] {
+      if (!node) return []
+      return [node.textContent, ...node.children.flatMap((kid) => texts(kid))].filter(Boolean)
+    },
+    run: (code: string, config: unknown) => {
+      vi.stubGlobal('window', {
+        self: 1,
+        top: 1,
+        __commerceIsland: (_: string, fn: (c: unknown) => void) => fn(config),
+      })
+      vi.stubGlobal('location', { pathname: '/products/tee', search: '' })
+      vi.stubGlobal('document', {
+        documentElement: { lang: 'en' },
+        head: make('head'),
+        body,
+        createElement: make,
+      })
+      vi.stubGlobal('fetch', (_url: string, init?: { body?: FormData }) => {
+        if (init?.body) {
+          posts.push({
+            country_code: String(init.body.get('country_code')),
+            language_code: String(init.body.get('language_code')),
+          })
+        }
+        return Promise.resolve({ ok: true, json: () => Promise.resolve(answer) })
+      })
+      new Function(code)()
+    },
+  }
+}
