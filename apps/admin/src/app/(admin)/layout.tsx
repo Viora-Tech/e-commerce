@@ -7,6 +7,7 @@ import { redirect } from 'next/navigation'
 import type { ReactNode } from 'react'
 import AdminFrame from '@/components/admin-frame'
 import AccentStyle from '@/components/layout/accent-style'
+import RefreshNavCounts from '@/components/layout/refresh-nav-counts'
 import RefreshOnFocus from '@/components/layout/refresh-on-focus'
 import StorageScopeProvider from '@/components/layout/storage-scope-provider'
 import { billingContent } from '@/data/billing'
@@ -121,6 +122,8 @@ export default async function AdminLayout({ children }: { children: ReactNode })
       <AccentStyle organizationId={active?.id ?? null} />
       {/* Back on the tab after 30 s or more: the page is read again (new orders show). */}
       {active ? <RefreshOnFocus /> : null}
+      {/* After a booking or invoice action: read again so the sidebar counts follow. */}
+      {active ? <RefreshNavCounts /> : null}
       {/* Browser-stored conveniences (recents, badges) are kept per store and member. */}
       <StorageScopeProvider storeId={active?.id ?? null} userId={session.user.id}>
         <AdminFrame

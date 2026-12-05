@@ -85,21 +85,27 @@ function rememberBar(key: string, entry: CachedBar): void {
  * `appBar` read, keyed by app id. Runs inside `store.shell`, so every admin page pays for it:
  * only installed apps with the hook are asked, each with one statement in a savepoint (a failed
  * read must not abort the shell's transaction; that app just shows no extras), and each answer
- * is reused for a minute (`APP_BAR_TTL_MS`). A store with none of these apps runs no statement.
+ * is reused for a minute (`APP_BAR_TTL_MS`) unless `fresh` asks for a new read. A store with
+ * none of these apps runs no statement.
  */
 export async function installedAppBars(
   tx: StoreTx,
   storeId: string,
   installedIds: ReadonlySet<string>,
   can: (permission: Permission) => boolean,
-  now = Date.now(),
+  opts: {
+    now?: number
+    /** Read every app afresh (and cache that): the admin just made a change that moves a count. */
+    fresh?: boolean
+  } = {},
 ): Promise<Record<string, AppBarExtras>> {
+  const now = opts.now ?? Date.now()
   const out: Record<string, AppBarExtras> = {}
   for (const p of getRegistries().plugins) {
     const read = p.appBar
     if (!read || !installedIds.has(p.id)) continue
     const key = `${storeId}:${p.id}`
-    const cached = cachedBar(key, can, now)
+    const cached = opts.fresh ? undefined : cachedBar(key, can, now)
     if (cached !== undefined) {
       if (cached) out[p.id] = cached
       continue
