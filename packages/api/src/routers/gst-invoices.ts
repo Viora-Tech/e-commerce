@@ -53,7 +53,13 @@ import {
   generateInvoice,
   invoiceFixProcedures,
 } from './gst-invoices-order-actions'
-import { recordExternal, recordExternalMany, undoExternal } from './gst-invoices-record'
+import {
+  makeRecordedPdfProcedure,
+  recordExternal,
+  recordExternalMany,
+  recordedPdfCheckProcedure,
+  undoExternal,
+} from './gst-invoices-record'
 import { returnsProcedures } from './gst-invoices-returns'
 import { Selection, selectedIds } from './gst-invoices-selection'
 import { seriesNext, seriesProcedures } from './gst-invoices-series'
@@ -357,6 +363,9 @@ export const gstInvoicesRouter = {
   ...invoiceFixProcedures,
   ...invoiceEditProcedures,
   ...fileProcedures,
+  /** "Make PDF" on an invoice recorded from outside Koomerce (gst-invoices-record.ts). */
+  recordedPdfCheck: recordedPdfCheckProcedure,
+  makeRecordedPdf: makeRecordedPdfProcedure,
 
   /** Queue an email of each document to its buyer; poll `batch` for progress. */
   bulkEmail: can(permissions.ORDERS_WRITE)

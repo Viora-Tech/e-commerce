@@ -4,18 +4,22 @@
  * without them for old orders whose details are gone (`recordExternalMany` for many rows).
  * Mounted on `gstInvoices.queue.recordExternal` from `./gst-invoices.ts`. No PDF is drawn, so
  * nothing goes to the render worker. `gstInvoices.queue.undoExternal` puts a recorded invoice
- * back in the queue (a typo), while its month is not filed.
+ * back in the queue (a typo), while its month is not filed. `recordedPdfCheck` and
+ * `makeRecordedPdf` are "Make PDF" on such an invoice (owner, 5 Dec 2026): its PDF under the
+ * recorded number and date, mounted on `gstInvoices.recordedPdfCheck` / `makeRecordedPdf`.
  */
 import { permissions } from '@commerce/core'
 import {
+  makeRecordedPdf,
   RECORD_MANY_MAX,
   recordAlreadyInvoiced,
+  recordedPdfCheck,
   recordManyWithoutDetails,
   undoExternalInvoice,
 } from '@commerce/plugin-gst-invoices/server'
 import { z } from 'zod'
 import { can } from '../procedures'
-import { asOrpc, queueChanged, requireInstalled } from './gst-invoices-context'
+import { asOrpc, queueChanged, renderDeps, requireInstalled } from './gst-invoices-context'
 
 export const recordExternal = can(permissions.ORDERS_WRITE)
   .input(
@@ -77,6 +81,37 @@ export const undoExternal = can(permissions.ORDERS_WRITE)
         author: context.session.user.email,
       })
       return { id: row.id }
+    } catch (err) {
+      asOrpc(err)
+    }
+  })
+
+/** What "Make PDF" will do: the recorded and the order's figures, or why it is refused. */
+export const recordedPdfCheckProcedure = can(permissions.ORDERS_READ)
+  .input(z.object({ id: z.uuid() }))
+  .handler(async ({ context, input }) => {
+    await requireInstalled(context)
+    try {
+      return await recordedPdfCheck(context.tx, context.scope.storeId, input.id)
+    } catch (err) {
+      asOrpc(err)
+    }
+  })
+
+/**
+ * "Make PDF" on a recorded invoice: the store's template, the recorded number and date, no new
+ * number. `acceptDifference` confirms the warning when the order now works out differently.
+ */
+export const makeRecordedPdfProcedure = can(permissions.ORDERS_WRITE)
+  .input(z.object({ id: z.uuid(), acceptDifference: z.boolean().optional() }))
+  .handler(async ({ context, input }) => {
+    await requireInstalled(context)
+    try {
+      const row = await makeRecordedPdf(renderDeps(context), input.id, {
+        acceptDifference: input.acceptDifference,
+        author: context.session.user.email,
+      })
+      return { id: row.id, number: row.number ?? '' }
     } catch (err) {
       asOrpc(err)
     }

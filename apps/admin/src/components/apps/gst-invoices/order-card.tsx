@@ -21,6 +21,7 @@ import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
 import { formatDay } from '@/lib/format-date'
 import { formatPaise } from '@/lib/money'
+import MakePdfButton from './make-pdf-button'
 import OrderCardChanges from './order-card-changes'
 import { openFile, saveFile } from './save-file'
 
@@ -28,6 +29,9 @@ type OrderCardProps = { orderId: string }
 
 type Data = Awaited<ReturnType<typeof api.gstInvoices.forOrder>>
 const APP = '/apps/gst-invoices'
+
+/** Recorded from outside Koomerce and still without a PDF (Make PDF draws one). */
+const noPdf = (d: Data['documents'][number]) => d.source === 'external' && d.pdfStatus === 'none'
 
 const cleanGstin = (v: string) => (v.trim() ? v.trim().toUpperCase() : null)
 
@@ -236,7 +240,15 @@ export default function OrderCard({ orderId }: OrderCardProps) {
                 {d.pdfStatus === 'failed' ? ` · ${copy.pdfFailed}` : ''}
                 {' · '}
               </span>
-              {d.source === 'external' ? (
+              {noPdf(d) && d.status === 'issued' && d.kind === 'tax_invoice' && d.number ? (
+                <MakePdfButton
+                  invoiceId={d.id}
+                  number={d.number}
+                  look="link"
+                  disabled={busy !== null}
+                  onMade={() => void reload()}
+                />
+              ) : noPdf(d) ? (
                 <button
                   type="button"
                   className={link}
@@ -258,9 +270,13 @@ export default function OrderCard({ orderId }: OrderCardProps) {
             </p>
             {d.source === 'external' ? (
               <span className="text-caption text-muted-foreground">
-                {d.number
-                  ? outsideCopy.outside
-                  : `${outsideCopy.noDetails}. ${outsideCopy.noDetailsBody}`}
+                {!d.number
+                  ? `${outsideCopy.noDetails}. ${outsideCopy.noDetailsBody}`
+                  : !noPdf(d)
+                    ? `${outsideCopy.pdfMade} · ${formatDay(d.invoiceDate ?? d.issuedAt)}`
+                    : d.status === 'cancelled'
+                      ? outsideCopy.cancelledNoPdf
+                      : outsideCopy.outside}
               </span>
             ) : d.status !== 'cancelled' ? (
               <span className="text-caption text-muted-foreground">

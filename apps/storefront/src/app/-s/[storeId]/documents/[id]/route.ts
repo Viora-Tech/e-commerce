@@ -7,6 +7,7 @@ import { verifyDocumentLink } from '@commerce/invoices/link'
 import {
   GST_INVOICES_ID,
   getDocument,
+  hasPdf,
   pdfBytes,
   pdfFilename,
 } from '@commerce/plugin-gst-invoices/server'
@@ -53,8 +54,8 @@ export const GET = withEvlog(async (req: Request, { params }: Params) => {
       ),
   }
   const row = await deps.inStore((tx) => getDocument(tx, id))
-  // Recorded, invoiced outside Koomerce: there is no PDF of ours to serve.
-  if (!row || row.source === 'external') return notFound()
+  // Recorded, invoiced outside Koomerce: no PDF of ours to serve until "Make PDF" made one.
+  if (!row || !hasPdf(row)) return notFound()
   const bytes = await pdfBytes(deps, row.id)
   return new Response(bytes as Uint8Array<ArrayBuffer>, {
     headers: {
