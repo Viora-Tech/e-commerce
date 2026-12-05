@@ -10,9 +10,13 @@ import { store } from '@commerce/db'
 import {
   applyEmiSettingsPatch,
   EMI_PAY_LATER_ID,
+  EMI_PROVIDERS,
+  type EmiProvider,
+  type EmiProviderStatus,
   type EmiReadiness,
   type EmiWidgetSettings,
   type EmiWidgetSettingsPatch,
+  emiProviderStatus,
   emiReadiness,
   parseEmiWidgetSettings,
   razorpayKeyIdOf,
@@ -23,10 +27,10 @@ import { eq } from 'drizzle-orm'
 type EmiSettingsView = {
   settings: EmiWidgetSettings
   readiness: EmiReadiness
-  /** True when Razorpay's own widget will show (Razorpay chosen and a key id saved). */
+  /** True when Razorpay's own widget will show (Razorpay ticked and a key id saved). */
   officialWidget: boolean
-  /** Gateways the store has turned on, so the page can say which still need setting up. */
-  gatewaysOn: string[]
+  /** Every provider the app can show, ticked or not, with what it still needs. */
+  providers: { id: EmiProvider; status: EmiProviderStatus }[]
 }
 
 async function loadRow(tx: StoreTx, storeId: string, lock = false) {
@@ -44,7 +48,7 @@ function viewOf(settings: EmiWidgetSettings, payments: ReturnType<typeof parsePa
     settings,
     readiness: emiReadiness(settings, payments),
     officialWidget: razorpayKeyIdOf(settings, payments) !== null,
-    gatewaysOn: payments.enabled,
+    providers: EMI_PROVIDERS.map((id) => ({ id, status: emiProviderStatus(id, payments) })),
   } satisfies EmiSettingsView
 }
 

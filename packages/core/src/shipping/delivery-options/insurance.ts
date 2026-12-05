@@ -125,6 +125,33 @@ export function isPartOfParcel(parcelTotalPaise: number | null, askedPaise: numb
 }
 
 /**
+ * What the units of an order still to ship are worth at their line prices, or null when none
+ * has shipped yet (the whole order goes, worth the order's total). Gift cards and lines that
+ * need no shipping never travel.
+ */
+export async function unshippedValuePaise(tx: StoreTx, orderId: string): Promise<number | null> {
+  const lines = await tx
+    .select({
+      quantity: orderLine.quantity,
+      fulfilledQuantity: orderLine.fulfilledQuantity,
+      unitPricePaise: orderLine.unitPricePaise,
+    })
+    .from(orderLine)
+    .where(
+      and(
+        eq(orderLine.orderId, orderId),
+        eq(orderLine.requiresShipping, true),
+        eq(orderLine.giftCard, false),
+      ),
+    )
+  if (!lines.some((l) => l.fulfilledQuantity > 0)) return null
+  return lines.reduce(
+    (sum, l) => sum + Math.max(0, l.quantity - l.fulfilledQuantity) * l.unitPricePaise,
+    0,
+  )
+}
+
+/**
  * `declaredValuePaise` for the Create shipment quote, read as booking reads it, so the drawer's
  * insurance is priced on exactly the value the courier is sent. `fallback` (the value the
  * drawer asked with) stands in for a parcel with no total saved.
@@ -136,11 +163,15 @@ export async function quoteDeclaredValuePaise(
   orderTotalPaise: number,
   fallback: number,
 ): Promise<number> {
-  /* No parcel yet (an order older than parcels, or imported from Shopify): the drawer asks with
-     the value of the units still to ship, below the order's total when some already left
-     (#2117: a ₹8,499 mouse insured on ₹19,700, owner 4 Dec 2026). */
-  if (!fulfillmentOrderId)
+  /* No parcel yet (an order older than parcels, or imported from Shopify): when some units
+     already left, what ships is worth the lines still to ship, whatever value the caller asked
+     with (none, or a draft read before #1838's first fix): booking splits the shipped units off
+     and declares those lines (#2117: a ₹8,499 mouse insured on ₹19,700, owner 4 Dec 2026). */
+  if (!fulfillmentOrderId) {
+    const left = await unshippedValuePaise(tx, orderId)
+    if (left !== null) return left
     return isPartOfParcel(orderTotalPaise, fallback) ? fallback : orderTotalPaise
+  }
   const live = await tx
     .select({ id: fulfillmentOrder.id, totalPaise: fulfillmentOrder.totalPaise })
     .from(fulfillmentOrder)

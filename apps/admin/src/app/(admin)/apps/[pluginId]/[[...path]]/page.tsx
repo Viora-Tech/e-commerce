@@ -41,7 +41,7 @@ export default async function AppPage({ params }: Params) {
   if (!app.installed) {
     const entry = catalogueApp(pluginId)
     return (
-      <PageBody>
+      <PageBody width="detail">
         <AppListing
           app={app}
           highlights={entry?.highlights ?? []}

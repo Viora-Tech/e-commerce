@@ -176,6 +176,7 @@ async function revalueVariant(
   variantId: string,
   deltaPaise: number,
   units: number,
+  purchaseOrderId: string,
 ) {
   const [v] = await tx
     .select({ cost: variant.costPaise })
@@ -188,7 +189,9 @@ async function revalueVariant(
   if (next.cost !== v.cost) {
     await tx.update(variant).set({ costPaise: next.cost }).where(eq(variant.id, variantId))
     // A first cost reaches the orders that sold this variant with none (sale-cost-backfill.ts).
-    if (v.cost === null && next.cost !== null) await fillMissingSaleCost(tx, storeId, [variantId])
+    if (v.cost === null && next.cost !== null) {
+      await fillMissingSaleCost(tx, storeId, [variantId], purchaseOrderId)
+    }
   }
 }
 
@@ -238,7 +241,14 @@ export async function recost(
     const booked = line.costedUnits * cost.landedUnitPaise
     const delta = booked - line.bookedCostPaise
     if (delta !== 0 && line.costedUnits > 0) {
-      await revalueVariant(tx, storeId, line.variantId, delta, line.costedUnits)
+      await revalueVariant(
+        tx,
+        storeId,
+        line.variantId,
+        delta,
+        line.costedUnits,
+        line.purchaseOrderId,
+      )
     }
     if (
       unitCostPaise !== line.unitCostPaise ||

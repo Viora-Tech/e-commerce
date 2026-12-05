@@ -100,6 +100,30 @@ function readOperator(s: State, field: string): { op: QueryOperator; negate: boo
     : fail(line, `After ${field} use =, !=, <, <=, > or >= and a number.`)
 }
 
+/**
+ * A field with a closed list of values (payment_status, fulfillment_status) refuses any other
+ * value for =, != and IN: "payment_status = 'cancelled'" used to run and quietly return 0.
+ */
+function checkKnownValues(
+  s: State,
+  field: string,
+  op: QueryOperator,
+  values: (string | number)[],
+): void {
+  const known = fieldOf(s.table, field)?.values
+  if (!known || !['=', '!=', 'in'].includes(op)) return
+  const unknown = values.map((v) => String(v).toLowerCase()).find((v) => !known.includes(v))
+  if (unknown === undefined) return
+  const cancelled = unknown.startsWith('cancel')
+    ? ' Cancelled orders are not a status here: FROM sales SHOW cancelled_orders, cancelled_sales or cancel_rate.'
+    : ''
+  fail(
+    s.cursor.line(),
+    `${field} is never “${unknown}”; it is one of ${known.join(', ')}.${cancelled}`,
+    cancelled ? null : closest(unknown, known),
+  )
+}
+
 function comparison(s: State): QueryCondition {
   const field = readField(s)
   const { op, negate } = readOperator(s, field)
@@ -130,6 +154,7 @@ function comparison(s: State): QueryCondition {
     }
     values.push(v)
   }
+  checkKnownValues(s, field, op, values)
   const node: QueryCondition = { kind: 'compare', field, op, values }
   return negate ? { kind: 'not', item: node } : node
 }

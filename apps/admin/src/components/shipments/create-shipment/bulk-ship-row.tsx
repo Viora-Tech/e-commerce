@@ -6,11 +6,13 @@ import { Button } from '@commerce/ui/shadcn/button'
 import { Checkbox } from '@commerce/ui/shadcn/checkbox'
 import { Spinner } from '@commerce/ui/shadcn/spinner'
 import { TableCell, TableRow } from '@commerce/ui/shadcn/table'
+import Link from 'next/link'
 import type { MouseEvent } from 'react'
 import StatusChip from '@/components/layout/status-chip'
 import { bulkShipContent } from '@/data/bulk-ship'
 import { createShipmentContent } from '@/data/create-shipment'
 import { useCopy, useFormat } from '@/hooks/use-copy'
+import { routes } from '@/lib/routes'
 import { problemText } from './bulk-problem-text'
 import { type BulkLine, type BulkRule, type OrderEdit, pickSource } from './bulk-ship-state'
 import CourierMark from './courier-mark'
@@ -140,7 +142,19 @@ export default function BulkShipRow({
         />
       </TableCell>
       <TableCell className="py-4">
-        <p className="font-medium text-ink-strong">#{order.orderNumber}</p>
+        <p className="font-medium text-ink-strong">
+          {/* A new tab, so the ticked orders and their edits here stay as they are. The row's
+              own click skips links (INTERACTIVE), so this never opens the row's editor. */}
+          <Link
+            href={routes.orders.detail(order.orderId)}
+            target="_blank"
+            rel="noopener"
+            title={copy.openOrder(order.orderNumber)}
+            className="underline-offset-2 hover:underline"
+          >
+            #{order.orderNumber}
+          </Link>
+        </p>
         <p className="text-caption text-muted-foreground">{shortName(order.customerName)}</p>
       </TableCell>
       <TableCell className="py-4 text-ink-strong">

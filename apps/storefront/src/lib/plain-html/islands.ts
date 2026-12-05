@@ -5,9 +5,9 @@ import {
   REGION_CHECK_TIMEOUT_MS,
   REGION_FALLBACK,
 } from '@commerce/core/consent'
-import { marketSuggestionContent } from '@/data/markets'
 import { consentContent } from '@/data/online-store'
 import type { ChatwootChat } from '../chatwoot'
+import { marketSuggestionCopy } from '../market-labels'
 import type { BrowserPixel } from '../pixels/track'
 import { PRIVATE_PREFIXES } from '../tracking-paths'
 import { fbqInit, gtmInit } from '../tracking-snippets'
@@ -72,6 +72,22 @@ type IslandConfig = {
   consentBanner?: { message: string } | null | undefined
   /** Preferences › Markets › suggest the visitor's market, with more than one market live. */
   marketBanner?: boolean | undefined
+  /** The page's language (`MARKET_HEADERS.locale`): the market pop-up's words follow it. */
+  locale?: string | undefined
+}
+
+/** The market pop-up's words as templates the module fills in (`{country}`, `{store}`, `{symbol}`). */
+function marketCopyTemplates(locale: string) {
+  const copy = marketSuggestionCopy(locale)
+  return {
+    label: copy.label,
+    close: copy.close,
+    question: copy.question('{country}'),
+    body: copy.body('{currency}'),
+    store: copy.store('{country}'),
+    switch: copy.switch('{store}', '{symbol}'),
+    stay: copy.stay('{store}', '{symbol}'),
+  }
 }
 
 /** The island script's body for `config`; `<` is escaped so no value can close the script. */
@@ -126,13 +142,7 @@ export function islandScript(config: IslandConfig): string {
       ? {
           src: islandModuleUrl('market'),
           config: {
-            copy: {
-              ...marketSuggestionContent,
-              question: marketSuggestionContent.question('{country}'),
-              body: marketSuggestionContent.body('{currency}'),
-              switch: marketSuggestionContent.switch('{currency}'),
-              stay: marketSuggestionContent.stay('{currency}'),
-            },
+            copy: marketCopyTemplates(config.locale ?? 'en'),
           },
         }
       : null,

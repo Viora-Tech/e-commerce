@@ -54,12 +54,23 @@ const REASON_KEYS = [
   'rmk',
   'error',
   'errors',
+  'reason',
+  'error_message',
+  'errormessage',
   'description',
   'detail',
+  // RapidShyp's Update Order names the fields it left as they were ("packageDetails").
+  'not_updated_fields',
+  // A wrapper object around the real answer.
+  'data',
+  'result',
 ]
 const MAX_REASON = 200
+/** Keys whose values never go into a reason: credentials and links. */
+const SECRET_KEY = /token|key|secret|password|auth|url|link|path/i
+const URL_TEXT = /https?:\/\/\S+/gi
 
-/** The first readable reason in a courier's JSON error body (nested one level), or null. */
+/** The first readable reason in a courier's JSON error body (nested two levels), or null. */
 function reasonFrom(value: unknown, depth = 0): string | null {
   if (typeof value === 'string') return value.trim() || null
   if (depth > 2 || value === null || typeof value !== 'object') return null
@@ -67,31 +78,62 @@ function reasonFrom(value: unknown, depth = 0): string | null {
     const parts = value.map((v) => reasonFrom(v, depth + 1)).filter((v): v is string => !!v)
     return parts.length ? parts.join('; ') : null
   }
-  const record = value as Record<string, unknown>
+  // Keys are matched case-blind: some couriers answer `Message` or `Remarks`.
+  const byKey = new Map(
+    Object.entries(value as Record<string, unknown>).map(([k, v]) => [k.toLowerCase(), v]),
+  )
   for (const key of REASON_KEYS) {
-    const found = reasonFrom(record[key], depth + 1)
-    if (found) return found
+    const found = reasonFrom(byKey.get(key), depth + 1)
+    if (!found) continue
+    return key === 'not_updated_fields' ? `not updated: ${found}` : found
   }
   return null
 }
 
 /**
- * Why a courier refused a request, from its error body: the JSON message or remarks, else
- * short plain text. HTML error pages and empty bodies give undefined.
+ * A JSON error body with no field we know, as short text staff can still read: its own keys and
+ * values, credentials, links and URLs left out (`{"status":"failure","partial_update":false}`).
+ */
+function bodySnippet(body: unknown): string | null {
+  const scrubbed = JSON.stringify(body, (key, v) => {
+    if (key && SECRET_KEY.test(key)) return undefined
+    return typeof v === 'string' ? v.replace(URL_TEXT, '[link]') : v
+  })
+  if (!scrubbed || scrubbed === '{}' || scrubbed === '[]' || scrubbed === 'null') return null
+  return scrubbed
+}
+
+/**
+ * Why a courier refused a request, from its error body: the JSON message or remarks, else the
+ * JSON body itself in short (no credentials or links), else short plain text. HTML error pages
+ * and empty bodies give undefined (`courierFetch` says which it was).
  */
 export async function courierRefusalReason(response: Response): Promise<string | undefined> {
+  return (await readRefusal(response)).reason
+}
+
+type Refusal = { reason: string | undefined; empty: 'empty' | 'html' | null }
+
+async function readRefusal(response: Response): Promise<Refusal> {
   const text = await response.text().catch(() => '')
-  if (!text.trim()) return undefined
+  if (!text.trim()) return { reason: undefined, empty: 'empty' }
   let reason: string | null
   try {
-    reason = reasonFrom(JSON.parse(text))
+    const body: unknown = JSON.parse(text)
+    reason = reasonFrom(body) ?? bodySnippet(body)
   } catch {
-    reason = /<[a-z!]/i.test(text) ? null : text.trim()
+    if (/<[a-z!]/i.test(text)) return { reason: undefined, empty: 'html' }
+    reason = text.trim().replace(URL_TEXT, '[link]')
   }
-  if (!reason) return undefined
+  if (!reason) return { reason: undefined, empty: 'empty' }
   const flat = reason.replace(/\s+/g, ' ')
-  return flat.length > MAX_REASON ? `${flat.slice(0, MAX_REASON - 1)}…` : flat
+  return {
+    reason: flat.length > MAX_REASON ? `${flat.slice(0, MAX_REASON - 1)}…` : flat,
+    empty: null,
+  }
 }
+
+const NO_REASON = { empty: 'an empty reply', html: 'an error page' } as const
 
 /**
  * `no_pickup_location`: the courier has no pickup location (warehouse) by the name we sent; the
@@ -165,13 +207,16 @@ export async function courierFetch(
     }
     if (!response.ok) {
       // A 4xx is the courier refusing what we sent: keep its reason for staff.
-      const reason = response.status < 500 ? await courierRefusalReason(response) : undefined
+      const refusal: Refusal | null = response.status < 500 ? await readRefusal(response) : null
+      const reason = refusal?.reason
+      // No reason to show: say what came back, so "HTTP 400" is never all staff see.
+      const why = refusal?.empty ? ` with ${NO_REASON[refusal.empty]}, no reason given` : ''
       throw new CourierError(
         'unavailable',
         provider,
         reason
           ? `${provider} refused the request: ${reason}`
-          : `${provider} returned HTTP ${response.status}.`,
+          : `${provider} returned HTTP ${response.status}${why}.`,
         { status: response.status, reason },
       )
     }

@@ -1905,6 +1905,13 @@
       "when": 1797100000000,
       "tag": "0287_shipment_billed_charge",
       "breakpoints": true
+    },
+    {
+      "idx": 272,
+      "version": "7",
+      "when": 1797180000000,
+      "tag": "0288_order_line_cost_purchase_order",
+      "breakpoints": true
     }
   ]
 }

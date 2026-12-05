@@ -2,43 +2,40 @@
 
 import { Icon } from '@commerce/blocks'
 import { usePathname } from 'next/navigation'
-import { type FormEvent, useEffect, useState } from 'react'
-import { marketSuggestionContent as copy } from '@/data/markets'
-import { countryName } from '@/lib/checkout-countries'
+import {
+  type FormEvent,
+  type MouseEvent,
+  type SyntheticEvent,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react'
+import { currencySymbol, flagEmoji, marketSuggestionCopy, regionName } from '@/lib/market-labels'
 import { isSuggestionFreePath, type MarketSuggestion as Suggestion } from '@/lib/market-suggestion'
 
 /** The country selector's own action: saves the choice and goes back to the page in that market. */
 const SWITCH_ACTION = '/theme-actions/localization'
 
-/* Same sizing as the cookie banner's buttons: they share a row and wrap when they do not fit. */
-const BUTTON = 'btn btn--small min-w-fit grow basis-32'
-
 const here = () => window.location.pathname + window.location.search
 
-/** Our header and the common theme ones (Dawn's `.header-wrapper`, `sticky-header`). */
-const HEADER = 'sticky-header, .header-wrapper, .shopify-section-header, header'
-
-/** Where the card's top sits: just under the header bar, so it never covers its icons (#56). */
-function belowHeader(): number {
-  const header = document.querySelector(HEADER)
-  const bottom = header ? header.getBoundingClientRect().bottom : 0
-  return Math.max(12, Math.round(bottom) + 12)
-}
-
 /**
- * "Shopping from the UAE? Shop in AED": a small card offering the market of the visitor's
- * country when the page shows another one. Asked for after the page loads
- * (`/theme-actions/market-suggestion`), so cached pages stay the same for every visitor; it never
- * redirects by itself. "Shop in" posts the country selector's form (same page, new market);
- * "Stay" saves the market shown, so it is not offered again. Not in frames (theme editor,
- * thumbnails) and never on checkout or account pages.
+ * "Shopping from the United States? Continue to United States store ($)": a centred pop-up over
+ * a dimmed page offering the market of the visitor's country when the page shows another one.
+ * Asked for after the page loads (`/theme-actions/market-suggestion`), so cached pages stay the
+ * same for every visitor; it never redirects by itself. "Continue" posts the country selector's
+ * form (same page, new market); "Stay", the close button, Escape and a click outside save the
+ * market shown, so it is not offered again. Not in frames (theme editor, thumbnails) and never on
+ * checkout or account pages.
  */
 export default function MarketSuggestion() {
   // Hooks
   const pathname = usePathname()
+  const headingId = useId()
+  const dialogRef = useRef<HTMLDialogElement>(null)
+  const continueRef = useRef<HTMLButtonElement>(null)
   const [suggestion, setSuggestion] = useState<Suggestion | null>(null)
   const [closed, setClosed] = useState(false)
-  const [top, setTop] = useState<number | null>(null)
 
   useEffect(() => {
     if (window.self !== window.top) return
@@ -59,17 +56,14 @@ export default function MarketSuggestion() {
       .catch(() => {})
     return () => controller.abort()
   }, [])
+  // The dialog is drawn only while it is offered: open it as a modal and focus "Continue".
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-run whenever the dialog may have appeared.
   useEffect(() => {
-    if (!suggestion) return
-    const place = () => setTop(belowHeader())
-    place()
-    window.addEventListener('resize', place)
-    window.addEventListener('scroll', place, { passive: true })
-    return () => {
-      window.removeEventListener('resize', place)
-      window.removeEventListener('scroll', place)
-    }
-  }, [suggestion])
+    const dialog = dialogRef.current
+    if (!dialog || dialog.open) return
+    dialog.showModal()
+    continueRef.current?.focus()
+  }, [suggestion, closed, pathname])
 
   // Event handlers
   const handleSwitch = (event: FormEvent<HTMLFormElement>) => {
@@ -88,53 +82,75 @@ export default function MarketSuggestion() {
       () => {},
     )
   }
+  // Escape: the same as "Stay".
+  const handleCancel = (event: SyntheticEvent<HTMLDialogElement>) => {
+    event.preventDefault()
+    handleStay()
+  }
+  // A click on the dimmed page around the panel lands on the dialog itself.
+  const handleBackdrop = (event: MouseEvent<HTMLDialogElement>) => {
+    if (event.target === event.currentTarget) handleStay()
+  }
 
   // Early returns
-  if (!suggestion || closed || top === null || isSuggestionFreePath(pathname)) return null
+  if (!suggestion || closed || isSuggestionFreePath(pathname)) return null
 
   // Render logic
-  const country = countryName(suggestion.country)
+  const language = suggestion.current.language
+  const copy = marketSuggestionCopy(language)
+  const country = regionName(suggestion.country, language)
+  const store = copy.store(country)
+  const stayStore = copy.store(regionName(suggestion.current.country, language))
 
   return (
-    <div
-      style={{ top }}
-      className="pointer-events-none fixed inset-x-3 top-[max(0.75rem,env(safe-area-inset-top))] z-50 flex justify-center sm:inset-x-auto sm:right-5 sm:justify-end"
+    // biome-ignore lint/a11y/useKeyWithClickEvents: Escape closes the dialog natively (onCancel)
+    <dialog
+      ref={dialogRef}
+      aria-modal="true"
+      aria-labelledby={headingId}
+      onCancel={handleCancel}
+      onClick={handleBackdrop}
+      className="m-auto! w-[min(26rem,calc(100vw-2rem))] max-w-none overflow-visible rounded-lg border border-line bg-surface p-0 text-ink shadow-lg transition-[opacity,scale] duration-200 ease-out [overflow-wrap:anywhere] backdrop:bg-black/50 starting:scale-[0.97] starting:opacity-0 motion-reduce:transition-none"
     >
-      <section
-        aria-label={copy.label}
-        className="pointer-events-auto flex w-full min-w-0 flex-col gap-3 rounded-lg border border-line bg-surface p-4 text-ink shadow-lg transition-[opacity,scale] duration-200 ease-out [overflow-wrap:anywhere] starting:scale-[0.97] starting:opacity-0 motion-reduce:starting:scale-100 sm:w-[22rem]"
-      >
-        <div className="flex items-start gap-3">
-          <div className="flex min-w-0 grow flex-col gap-1">
-            <p className="text-base font-semibold">{copy.question(country)}</p>
-            <p className="text-sm text-muted">{copy.body(suggestion.currency)}</p>
-          </div>
-          <button
-            type="button"
-            className="-m-1 shrink-0 touch-manipulation p-1 text-muted"
-            aria-label={copy.close}
-            onClick={handleStay}
-          >
-            <Icon name="close" size={18} />
-          </button>
+      <div className="relative flex flex-col items-center gap-4 p-6 text-center">
+        <button
+          type="button"
+          className="absolute top-3 right-3 touch-manipulation p-1 text-muted"
+          aria-label={copy.close}
+          onClick={handleStay}
+        >
+          <Icon name="close" size={18} />
+        </button>
+        <span aria-hidden="true" className="text-[2.5rem] leading-none">
+          {flagEmoji(suggestion.country)}
+        </span>
+        <div className="flex flex-col gap-1">
+          <h2 id={headingId} className="text-lg font-semibold">
+            {copy.question(country)}
+          </h2>
+          <p className="text-sm text-muted">{copy.body(suggestion.currency)}</p>
         </div>
         <form
           method="post"
           action={SWITCH_ACTION}
           onSubmit={handleSwitch}
-          className="flex flex-wrap gap-2"
+          className="flex w-full flex-col items-center gap-2"
         >
           <input type="hidden" name="country_code" defaultValue={suggestion.country} />
           <input type="hidden" name="language_code" defaultValue="" />
           <input type="hidden" name="return_to" defaultValue="/" />
-          <button type="button" className={`${BUTTON} btn--secondary`} onClick={handleStay}>
-            {copy.stay(suggestion.current.currency)}
+          <button ref={continueRef} type="submit" className="btn btn--primary w-full">
+            {copy.switch(store, currencySymbol(suggestion.currency, language))}
           </button>
-          <button type="submit" className={`${BUTTON} btn--primary`}>
-            {copy.switch(suggestion.currency)}
+          <button
+            type="button"
+            className="min-h-11 touch-manipulation px-2 text-sm text-muted underline underline-offset-4"
+            onClick={handleStay}
+          >
+            {copy.stay(stayStore, currencySymbol(suggestion.current.currency, language))}
           </button>
         </form>
-      </section>
-    </div>
+      </div>
+    </dialog>
   )
 }

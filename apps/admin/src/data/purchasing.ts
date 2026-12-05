@@ -195,7 +195,8 @@ export const inboundShipmentsContent = {
     orders: 'Orders',
     arrived: 'Arrived',
   },
-  none: 'None',
+  /** An empty cell in the list. */
+  none: '—',
   filters: {
     status: 'Status',
     expected: 'Expected',
@@ -480,3 +481,17 @@ export const purchaseOrderBulkContent = {
     },
   },
 } as const
+
+/**
+ * "Also update the cost on orders already sold": the opt-in box on receiving, saving a
+ * purchase order, its charges and its documents, and the line shown after saving.
+ */
+export const pastOrderCostsContent = {
+  label: 'Also update the cost on orders already sold',
+  hint: 'Sold orders keep the cost they had when sold unless you tick this.',
+  done: (n: number) =>
+    n === 0
+      ? 'No sold order lines needed a new cost'
+      : `Updated cost on ${n} sold order ${n === 1 ? 'line' : 'lines'}`,
+  failed: 'Saved, but the cost on sold orders could not be updated',
+}

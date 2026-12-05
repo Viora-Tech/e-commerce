@@ -176,7 +176,7 @@ export default [
     },
     number: (n: number) => `#PO${n}`,
     receivedOf: (received: number, units: number) => `${units} में से ${received}`,
-    none: 'कोई नहीं',
+    none: '—',
     filters: {
       status: 'स्थिति',
       supplier: 'सप्लायर',

@@ -1,3 +1,4 @@
+import { cn } from '@commerce/ui/lib/utils'
 import RelativeTime from '@/components/layout/relative-time'
 import StatusLabel from '@/components/status/status-label'
 import type { ResourceColumnSpec } from '@/components/table/resource-table'
@@ -9,6 +10,13 @@ export type InboundShipmentRow = Awaited<
 >['rows'][number]
 
 const quiet = (text: string) => <span className="text-muted-foreground-soft">{text}</span>
+
+/** Long text stays inside its column with "…"; the full text shows on hover. */
+const clipped = (text: string, className?: string) => (
+  <span className={cn('block truncate', className)} title={text}>
+    {text}
+  </span>
+)
 
 /** Columns of the inbound shipment list. */
 export const inboundShipmentColumns = (
@@ -27,21 +35,21 @@ export const inboundShipmentColumns = (
     sortValue: (r) => r.reference ?? '',
     align: 'start',
     className: 'w-48 px-3',
-    render: (r) =>
-      r.reference ? <span className="truncate">{r.reference}</span> : quiet(copy.none),
+    render: (r) => (r.reference ? clipped(r.reference) : quiet(copy.none)),
   },
   {
     id: 'billOfEntry',
     title: copy.columns.billOfEntry,
     sortValue: (r) => r.billOfEntryNo ?? '',
-    render: (r) =>
-      r.billOfEntryNo ? <span className="tabular-nums">{r.billOfEntryNo}</span> : quiet(copy.none),
+    className: 'w-40',
+    render: (r) => (r.billOfEntryNo ? clipped(r.billOfEntryNo, 'tabular-nums') : quiet(copy.none)),
   },
   {
     id: 'port',
     title: copy.columns.port,
     sortValue: (r) => r.port ?? '',
-    render: (r) => r.port ?? quiet(copy.none),
+    className: 'w-40',
+    render: (r) => (r.port ? clipped(r.port) : quiet(copy.none)),
   },
   {
     id: 'status',

@@ -107,6 +107,7 @@ export const analyticsContent = {
     types: {
       money: '₹',
       number: 'number',
+      percent: '%',
       text: 'text',
       date: 'day',
       month: 'month',

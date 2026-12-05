@@ -1,8 +1,9 @@
 import 'server-only'
-import { headers } from 'next/headers'
+import { cookies, headers } from 'next/headers'
 import { cache } from 'react'
 import { appRouter, call, serverContext } from './api'
 import { auth } from './auth'
+import { NAV_COUNTS_FRESH_COOKIE } from './nav-counts'
 
 /**
  * Reads the admin shell and its pages both need, once per server render (React `cache`): the
@@ -25,10 +26,15 @@ export const storesWithApp = cache(async (appId: string) =>
 /**
  * The layout's per-page store reads in one call (`store.shell`), so one transaction: the
  * helpers below read their part of it. Rejects without a store, like the calls it replaced.
+ * Just after a booking or invoice action (`lib/nav-counts` cookie) the apps' sidebar counts
+ * are read afresh rather than from the server's one-minute cache.
  */
-const shell = cache(async () =>
-  call(appRouter.store.shell, undefined, { context: await serverContext() }),
-)
+const shell = cache(async () => {
+  const freshCounts = (await cookies()).has(NAV_COUNTS_FRESH_COOKIE)
+  return call(appRouter.store.shell, freshCounts ? { freshCounts } : undefined, {
+    context: await serverContext(),
+  })
+})
 
 /** The active store's apps (installed and not); rejects without a store or permission. */
 export const listApps = cache(async () => {

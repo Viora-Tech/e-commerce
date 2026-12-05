@@ -29,8 +29,10 @@ const ANALYTICS_QUERY_DESCRIPTION = [
 
 const cellText = (env: ToolEnv, type: QueryFieldType | undefined, v: unknown): string => {
   if (v == null) return 'none'
-  if (typeof v === 'number')
+  if (typeof v === 'number') {
+    if (type === 'percent') return `${(v * 100).toFixed(1).replace(/\.0$/, '')}%`
     return type && MONEY.has(type) ? money(env, v) : v.toLocaleString('en-IN')
+  }
   return safeTitle(env, String(v)) || '(none)'
 }
 
@@ -64,8 +66,10 @@ export function queryTools(env: ToolEnv, opts: { readCustomers: boolean }): AiTo
           }
           const { report, result, days } = out
           const types = new Map(report.columns.map((c) => [c.id, c.kind]))
-          const fieldType = (id: string): QueryFieldType | undefined =>
-            types.get(id) === 'money' ? 'money' : undefined
+          const fieldType = (id: string): QueryFieldType | undefined => {
+            const kind = types.get(id)
+            return kind === 'money' || kind === 'percent' ? kind : undefined
+          }
           const dims = report.columns.filter((c) => !(c.id in result.totals)).map((c) => c.id)
           const metrics = Object.keys(result.totals)
           const prev = result.previousTotals

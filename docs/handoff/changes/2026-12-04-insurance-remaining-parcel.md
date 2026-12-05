@@ -50,3 +50,40 @@ the order already shipped": draft value, quote cover value and booked `declared_
 If the shipped and unshipped lines sell from different locations, `ensureFulfillmentOrders`
 makes two parcels at booking time and a booking with no parcel named carries every line. Not
 seen on Waimers (one location); worth a look if a second warehouse is added.
+
+## Follow-up (4 Dec, after release 3b5008b61)
+
+The owner still saw RapidShyp Amazon Surface insurance ₹175.33 (89 bps × ₹19,700) on #2117's
+/ship page, and a quote with no `declaredValuePaise` still covered ₹19,700.
+
+What was checked on live (read-only):
+
+- `shipments.prepare` for #2117 returns one parcel (no id) with only the mouse and
+  `valuePaise` 849900: the draft fix works.
+- `shipments.quote` with that value prices every row on ₹8,499: Delhivery Protect ₹34 + GST,
+  RapidShyp `courier_rate` ₹75.64 + ₹13.62 GST (89 bps). The open /ship tab, reloaded at
+  16:46:20 UTC, shows value ₹8,499 and ₹75.64 + ₹13.62 insurance.
+- So the ₹175.33 came from a draft read while the old container still answered (deploy at
+  16:45 UTC); the page passes the draft's value as the quote's `declaredValuePaise` unchanged.
+
+Why the first fix still left a hole: `quoteDeclaredValuePaise` with no parcel trusted the value
+the caller sent and fell back to the order's total when none (or the whole total) was sent. A
+stale draft, or any caller without a value (the bulk flow drops a non-finite one), priced on
+₹19,700 though booking declares the lines left.
+
+Fix:
+
+- `unshippedValuePaise` (`insurance.ts`): the order's shipping lines still to ship at their line
+  prices, or null when nothing has shipped. With no parcel and some units shipped,
+  `quoteDeclaredValuePaise` returns it whatever value was asked.
+- `quoteShipments` asks the couriers' rate APIs with that same value (was the asked value or the
+  order total), so a courier-side figure that follows the declared value agrees too.
+- Booking was already right (shipped units split off, lines declared, recorded insurance priced
+  on that value by `bookingInsurancePaise`); the earlier test covers it.
+
+Test: `shipment-details.test.ts`, "a quote that names no value, or the stale whole-order value,
+still prices the item left" (failed before: cover ₹19,700). File run: 8 passed. Typecheck: api
+clean; core has only the existing `market-currency-payment.test.ts` errors (not touched).
+
+Not changed: the bulk "Book all" path (`shipments-workspace.service.ts`) still compares rates on
+the order total to pick a courier when no route is saved; the booking itself declares the lines.

@@ -27,6 +27,73 @@ export const assistantContent = {
     sources: (n: number) => (n === 1 ? 'Data used' : `Data used (${n})`),
     sourcesHide: 'Hide data',
     shared: (what: string) => `Shared with the AI: ${what}.`,
+    /** Seconds since the question was sent, beside the loader ("4.2s"). */
+    elapsed: (seconds: string) => `${seconds}s`,
+    dictate: 'Speak your question',
+    stopDictate: 'Stop listening',
+    listening: 'Listening…',
+  },
+
+  /** "Checked 3 things": one line per lookup the AI made, in plain words (Beautiful UI Thinking). */
+  thinking: {
+    working: 'Checking your store',
+    done: (n: number) => (n === 1 ? 'Checked 1 thing' : `Checked ${n} things`),
+    fallback: 'Checked your store',
+    steps: {
+      salesSummary: 'Read sales numbers',
+      topProducts: 'Looked at top products',
+      lowStock: 'Checked stock levels',
+      stockSummary: 'Checked stock value',
+      slowMovers: 'Found slow sellers',
+      orderRates: 'Checked order rates',
+      pendingOrders: 'Read orders to ship',
+      abandonedCheckouts: 'Read abandoned checkouts',
+      orderDetails: 'Opened the order',
+      findProducts: 'Searched products',
+      productDetails: 'Read the product',
+      listCollections: 'Read collections',
+      analyticsQuery: 'Ran a store numbers query',
+      sectionSettings: 'Read a page section',
+      findImages: 'Found store pictures',
+    } as Record<string, string>,
+  },
+
+  /** Chips in an answer that open the page its numbers came from. */
+  links: {
+    analytics: 'Analytics',
+    reports: 'Reports',
+    orders: 'Orders',
+    abandoned: 'Abandoned checkouts',
+    stock: 'Inventory',
+    products: 'Products',
+    collections: 'Collections',
+  } as Record<string, string>,
+
+  /** Questions offered under an answer, picked by the lookups it used. */
+  followUps: {
+    heading: 'Follow-ups',
+    byTool: {
+      salesSummary: ['Which products sold most this week?', 'Abandoned checkouts this week?'],
+      topProducts: ['Which products are running out?', 'How were sales this week?'],
+      lowStock: ['Which products sell slowly?', 'Top products this month?'],
+      stockSummary: ['Which products are running out?', 'Which products sell slowly?'],
+      slowMovers: ['Which products are running out?', 'Top products this month?'],
+      pendingOrders: ['Which orders are late?', 'Abandoned checkouts this week?'],
+      abandonedCheckouts: ['How were sales this week?', 'Which orders are late?'],
+      orderDetails: ['Draft a reply to this customer', 'Which orders are late?'],
+      orderRates: ['How were sales this week?', 'Which orders are late?'],
+      findProducts: ['Which products are running out?', 'Top products this month?'],
+      productDetails: ['Improve the search title and description', 'Suggest better tags'],
+      listCollections: ['Top products this month?', 'Which products are running out?'],
+      analyticsQuery: ['Show the same for last month', 'Which products sold most this week?'],
+    } as Record<string, string[]>,
+  },
+
+  /** The insight card over an answer's chart: one line with the number. */
+  insight: {
+    total: (what: string) => `${what} in total`,
+    latest: (what: string) => `${what}, latest`,
+    top: (name: string) => `${name} leads`,
   },
 
   pages: {
@@ -103,6 +170,9 @@ export const assistantContent = {
     snapshot: 'Opens as a snapshot: these numbers will not update.',
     /** Above the query an analytics answer ran, shown with its table (Sidekick-style). */
     queryUsed: 'Query used',
+    /** Status chips over a table (Beautiful UI Filter Table). */
+    all: 'All',
+    filterBy: 'Filter by status',
   },
 
   /** "Show query": which lookup ran and with what, in plain words. */
@@ -142,6 +212,13 @@ export const assistantContent = {
 
   card: {
     approve: 'Approve',
+    /** The recommendation card: the question, then Accept or Not now. */
+    ask: 'Want me to do this?',
+    accept: 'Accept',
+    notNow: 'Not now',
+    applyChanges: (n: number) => (n === 1 ? 'Apply 1 change' : `Apply ${n} changes`),
+    changes: (n: number) => (n === 1 ? '1 change' : `${n} changes`),
+    proposed: 'Proposed changes',
     edit: 'Edit',
     cancel: 'Cancel',
     save: 'Update preview',

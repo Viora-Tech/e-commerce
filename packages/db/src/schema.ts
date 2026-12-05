@@ -1722,6 +1722,13 @@ export const orderLine = pgTable(
     costAtSalePaise: integer('cost_at_sale_paise'),
     /** The cost was filled in later from the variant's cost then, not snapshotted at sale (0105). */
     costEstimated: boolean('cost_estimated').notNull().default(false),
+    /**
+     * The purchase order whose landed cost this line was given (0288): set by the opt-in
+     * "Also update the cost on orders already sold" and by a purchase order's first cost
+     * reaching lines with none; null for a cost snapshotted at sale or filled any other way.
+     * No foreign key: a deleted purchase order leaves orders alone.
+     */
+    costPurchaseOrderId: uuid('cost_purchase_order_id'),
     /** Markets: one unit's price as the shopper saw it, in the order's presentment currency. */
     presentmentUnitPriceMinor: bigint('presentment_unit_price_minor', { mode: 'number' }),
   },

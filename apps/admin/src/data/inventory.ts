@@ -209,7 +209,8 @@ export const purchaseOrdersContent = {
   number: (n: number) => `#PO${n}`,
   receivedOf: (received: number, units: number) => `${received} of ${units}`,
   billsIn: (currency: string) => `Bills in ${currency}`,
-  none: 'None',
+  /** An empty cell in the list. */
+  none: '—',
   filters: {
     status: 'Status',
     supplier: 'Supplier',

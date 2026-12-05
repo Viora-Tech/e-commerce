@@ -6,16 +6,24 @@ import {
   type EmiOffersConfig,
   emiOffersConfig,
   parseEmiWidgetSettings,
+  snapmintMerchantIdOf,
+  withSnapmintTerms,
 } from '@commerce/plugin-emi/offer'
 import { eq } from 'drizzle-orm'
+import { snapmintPlanTerms } from './snapmint-terms'
 
 /**
  * `installed: false` leaves the product page on its older built-in EMI hint.
  * Once the EMI & pay later app is installed it owns the line under the price:
- * `config` is null (nothing shown) until the app is on, its gateway is set up
- * and EMI is on at checkout.
+ * `config` is null (nothing shown) until the app is on and at least one ticked
+ * provider is ready. `snapmintMerchantId` is set when Snapmint is one of them,
+ * so `withSnapmintPlans` can read the merchant's plans outside the transaction.
  */
-type StoreEmiOffers = { installed: boolean; config: EmiOffersConfig | null }
+type StoreEmiOffers = {
+  installed: boolean
+  config: EmiOffersConfig | null
+  snapmintMerchantId: string | null
+}
 
 export async function storeEmiOffers(tx: StoreTx, storeId: string): Promise<StoreEmiOffers> {
   const [s] = await tx
@@ -23,7 +31,22 @@ export async function storeEmiOffers(tx: StoreTx, storeId: string): Promise<Stor
     .from(store)
     .where(eq(store.id, storeId))
   const apps = parseAppsSettings(s?.apps)
-  if (!apps.installed.includes(EMI_PAY_LATER_ID)) return { installed: false, config: null }
+  if (!apps.installed.includes(EMI_PAY_LATER_ID)) {
+    return { installed: false, config: null, snapmintMerchantId: null }
+  }
   const settings = parseEmiWidgetSettings(appSettingsOf(apps, EMI_PAY_LATER_ID))
-  return { installed: true, config: emiOffersConfig(settings, parsePaymentSettings(s?.payments)) }
+  const payments = parsePaymentSettings(s?.payments)
+  const config = emiOffersConfig(settings, payments)
+  return {
+    installed: true,
+    config,
+    snapmintMerchantId: config ? snapmintMerchantIdOf(settings, payments) : null,
+  }
+}
+
+/** The product page's offers with the merchant's Snapmint plans in (a network read, cached). */
+export async function withSnapmintPlans(offers: StoreEmiOffers): Promise<StoreEmiOffers> {
+  if (!offers.config || !offers.snapmintMerchantId) return offers
+  const terms = await snapmintPlanTerms(offers.snapmintMerchantId)
+  return { ...offers, config: withSnapmintTerms(offers.config, terms) }
 }

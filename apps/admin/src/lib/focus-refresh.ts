@@ -36,6 +36,11 @@ export function holdForUnsaved(): () => void {
   }
 }
 
+/** A form has unsaved changes right now (other refreshes wait for it too). */
+export function hasUnsaved(): boolean {
+  return unsaved > 0
+}
+
 type RefreshFacts = {
   now: number
   pathname: string

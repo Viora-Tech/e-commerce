@@ -820,6 +820,8 @@ export const ACTION_DOCS: Record<string, string> = {
     'A payment app\'s "Extra charge" card: its fee or discount at checkout; null removes it.',
   'payments.saveCapture':
     '"Payment capture" (#150): automatic, or authorise now and capture from the order page.',
+  'payments.saveIntlBank':
+    '"Bank transfer abroad" (Markets): the store\'s accounts per currency and the switch.',
   'payments.saveManual':
     'One "Manual payment methods" row (UPI ID, bank transfer): details, on/off and note (#149).',
   'payments.saveMethodRules':
@@ -902,6 +904,8 @@ export const ACTION_DOCS: Record<string, string> = {
   'purchaseOrders.reopen': 'Undo a close or a cancel.',
   'purchaseOrders.setLineWeight':
     "A product's weight from the packing list, set on its line (#1054).",
+  'purchaseOrders.updatePastOrderCosts':
+    '"Also update the cost on orders already sold": after a save, receipt, charge or document on this order (or shipment), sold lines with no cost or an estimated one take the landed cost.',
   'reauth.passkeyOptions':
     'WebAuthn options for a passkey step-up; the challenge is kept server-side on the session.',
   'reauth.sendOtp': "Mail a fresh step-up code to the member's own address.",

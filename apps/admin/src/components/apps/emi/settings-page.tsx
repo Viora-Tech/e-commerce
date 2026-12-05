@@ -1,11 +1,9 @@
 'use client'
 
 import { lowestEmiPaise } from '@commerce/core/emi'
-import { EMI_GATEWAYS, type EmiGateway } from '@commerce/plugin-emi/offer'
+import type { EmiProvider } from '@commerce/plugin-emi/offer'
 import { Input } from '@commerce/ui/shadcn/input'
-import { RadioGroup, RadioGroupItem } from '@commerce/ui/shadcn/radio-group'
 import { Switch } from '@commerce/ui/shadcn/switch'
-import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import LoadFailedState from '@/components/apps/shared/load-failed-state'
@@ -21,7 +19,7 @@ import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
 import { formatPaise } from '@/lib/money'
-import { routes } from '@/lib/routes'
+import ProviderOption from './provider-option'
 
 type View = Awaited<ReturnType<typeof api.emi.settings.get>>
 type Settings = View['settings']
@@ -29,12 +27,24 @@ type Settings = View['settings']
 /** Example price for the preview: ₹12,000, or the merchant's minimum when that is higher. */
 const PREVIEW_PAISE = 1_200_000
 
-const GATEWAY_LINKS: Record<EmiGateway, string> = {
-  razorpay: '/apps/razorpay',
-  cashfree: '/apps/cashfree',
+/** The one thing to tell; each provider row says what it still needs. */
+function statusOf(view: View, copy: (typeof emiContent)['status']): string {
+  switch (view.readiness) {
+    case 'ready':
+      return copy.ready
+    case 'off':
+      return copy.off
+    case 'no-provider':
+      return copy.noProvider
+    default:
+      return copy.notReady
+  }
 }
 
-/** On/off, which gateway, lowest price, and a preview of the shopper's line. */
+/** Providers in one order (the server keeps a fixed one), so ticking back is not "unsaved". */
+const sorted = (s: Settings) => ({ ...s, providers: [...s.providers].sort() })
+
+/** On/off, which providers, lowest price, and a preview of the shopper's line. */
 export default function SettingsPage() {
   // Hooks
   const copy = useCopy(emiContent)
@@ -58,33 +68,19 @@ export default function SettingsPage() {
     )
   }, [loadAttempt])
 
-  // Derived
-  /** The one thing to tell (and, when something is missing, the one link to fix it). */
-  function statusOf(view: View) {
-    const gateway = copy.gateway.options[view.settings.gateway].label
-    switch (view.readiness) {
-      case 'ready':
-        return { text: copy.status.ready, link: null }
-      case 'off':
-        return { text: copy.status.off, link: null }
-      case 'gateway-not-set-up':
-        return {
-          text: copy.status.gatewayNotSetUp(gateway),
-          link: {
-            href: GATEWAY_LINKS[view.settings.gateway],
-            label: copy.status.gatewaySetUpLink(gateway),
-          },
-        }
-      default:
-        return {
-          text: copy.status.emiOff,
-          link: { href: routes.settings.payments(), label: copy.status.emiOffLink },
-        }
-    }
-  }
-
   // Helpers
   const patch = (next: Partial<Settings>) => setForm((f) => (f ? { ...f, ...next } : f))
+  const toggleProvider = (id: EmiProvider, on: boolean) =>
+    setForm((f) =>
+      f
+        ? {
+            ...f,
+            providers: on
+              ? [...f.providers.filter((p) => p !== id), id]
+              : f.providers.filter((p) => p !== id),
+          }
+        : f,
+    )
 
   // Event handlers
   const handleSave = async () => {
@@ -122,10 +118,9 @@ export default function SettingsPage() {
   if (!view || !form) return <SectionPageSkeleton cards={2} />
 
   // Render logic
-  const status = statusOf(view)
+  const status = statusOf(view, copy.status)
   const examplePaise = Math.max(PREVIEW_PAISE, form.minPricePaise)
-  const usesWidget = form.gateway === 'razorpay' && view.officialWidget
-  const dirty = JSON.stringify(form) !== JSON.stringify(view.settings)
+  const dirty = JSON.stringify(sorted(form)) !== JSON.stringify(sorted(view.settings))
 
   return (
     <div className="flex flex-col gap-5">
@@ -139,14 +134,7 @@ export default function SettingsPage() {
         saving={busy}
       />
       <PageHeader title={copy.title} summary={copy.subtitle} />
-      <NoticeBar>
-        {status.text}{' '}
-        {status.link ? (
-          <Link href={status.link.href} className="font-medium underline">
-            {status.link.label}
-          </Link>
-        ) : null}
-      </NoticeBar>
+      <NoticeBar>{status}</NoticeBar>
       <SettingsCard>
         <SettingsRow label={copy.show.label} description={copy.show.help} htmlFor="emi-enabled">
           <Switch
@@ -155,23 +143,19 @@ export default function SettingsPage() {
             onCheckedChange={(v) => patch({ enabled: v })}
           />
         </SettingsRow>
-        <SettingsRow label={copy.gateway.title} description={copy.gateway.help}>
-          <RadioGroup
-            value={form.gateway}
-            onValueChange={(v) => patch({ gateway: v as EmiGateway })}
-          >
-            {EMI_GATEWAYS.map((id) => (
-              <label key={id} htmlFor={`emi-gateway-${id}`} className="flex items-start gap-2">
-                <RadioGroupItem id={`emi-gateway-${id}`} value={id} className="mt-0.5" />
-                <span className="flex flex-col">
-                  <span className="text-body">{copy.gateway.options[id].label}</span>
-                  <span className="text-caption text-muted-foreground">
-                    {copy.gateway.options[id].help}
-                  </span>
-                </span>
-              </label>
+        <SettingsRow label={copy.providers.title} description={copy.providers.help}>
+          <div className="flex flex-col gap-3">
+            {view.providers.map((p) => (
+              <ProviderOption
+                key={p.id}
+                id={p.id}
+                status={p.status}
+                checked={form.providers.includes(p.id)}
+                officialWidget={view.officialWidget}
+                onCheckedChange={(on) => toggleProvider(p.id, on)}
+              />
             ))}
-          </RadioGroup>
+          </div>
         </SettingsRow>
         <SettingsRow
           label={copy.minPrice.label}
@@ -193,9 +177,7 @@ export default function SettingsPage() {
           <span className="text-body text-primary">
             {copy.preview.line(formatPaise(lowestEmiPaise(examplePaise)))}
           </span>
-          <span className="text-caption text-muted-foreground">
-            {usesWidget ? copy.gateway.officialWidget : copy.gateway.simpleLine} {copy.preview.note}
-          </span>
+          <span className="text-caption text-muted-foreground">{copy.preview.note}</span>
         </SettingsRow>
       </SettingsCard>
     </div>

@@ -5,11 +5,13 @@ export {
   type DeliveryEstimateResult,
   default as DeliveryCheckerBlock,
 } from './app-blocks/delivery-checker-block'
-export {
-  default as EmiOffersBlock,
-  type EmiOffersContext,
-  type EmiOffersCopy,
-} from './app-blocks/emi-offers-block'
+export { default as EmiOffersBlock } from './app-blocks/emi-offers-block'
+export type {
+  EmiOffersContext,
+  EmiPlan,
+  EmiProviderId,
+  EmiProviderOffer,
+} from './app-blocks/emi-offers-types'
 export {
   default as NotifyMeBlock,
   type NotifyMeBlockContext,
@@ -48,6 +50,7 @@ export { default as SectionHeading } from './components/section-heading'
 export { default as ZeroDriftCookieBanner } from './components/sections/zero-drift/cookie-banner'
 export { default as StoreActionsProvider } from './components/store-actions-provider'
 export { default as ThemeToggle } from './components/theme-toggle'
+export { emiOffersContent } from './data/emi-offers'
 export { type MenuCollection, type SearchShortcut, searchShortcuts } from './header-menu'
 export { formatPaise } from './money'
 export { MoneyFormatContext, useFormatCart, useFormatPaise, useMarketPricing } from './money-format'

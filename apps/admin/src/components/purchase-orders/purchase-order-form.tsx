@@ -14,6 +14,7 @@ import type { StoreLocation } from '@/components/inventory/location-select'
 import NotesCard from '@/components/inventory/notes-card'
 import ChargesCard from '@/components/landed-cost/charges-card'
 import LandedCostCard from '@/components/landed-cost/landed-cost-card'
+import { updatePastOrders } from '@/components/landed-cost/past-order-costs'
 import type { CostPreview } from '@/components/landed-cost/types'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
 import NoticeBar from '@/components/layout/notice-bar'
@@ -28,7 +29,7 @@ import {
   purchaseOrderFormContent,
   purchaseOrdersContent,
 } from '@/data/inventory'
-import { poCurrencyContent } from '@/data/purchasing'
+import { pastOrderCostsContent, poCurrencyContent } from '@/data/purchasing'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText, focusField } from '@/lib/api-errors'
@@ -96,6 +97,8 @@ export default function PurchaseOrderForm({
   const [form, setForm] = useState<PoForm>(() => initialForm(po, locations))
   const [saved, setSaved] = useState(() => JSON.stringify(initialForm(po, locations)))
   const [busy, setBusy] = useState(false)
+  const pastCopy = useCopy(pastOrderCostsContent)
+  const [pastOrders, setPastOrders] = useState(false)
   /** Save, Mark as ordered or Reopen, whichever was pressed, so only its button spins while `busy`. */
   const [pending, setPending] = useState<'save' | 'markOrdered' | 'reopen' | null>(null)
   const [dialog, setDialog] = useState<Dialog>(null)
@@ -159,6 +162,8 @@ export default function PurchaseOrderForm({
       const id = await persist()
       if (!id) return
       toast.success(po ? copy.saved : copy.created)
+      if (pastOrders) await updatePastOrders({ purchaseOrderId: id }, pastCopy)
+      setPastOrders(false)
       reopen(id)
     })
   }
@@ -373,7 +378,15 @@ export default function PurchaseOrderForm({
             onChange={patch}
           />
           {po ? <ShipmentLinkCard shipment={po.shipment} /> : null}
-          <CostSummaryCard form={form} chargesPaise={po?.totals.chargesPaise ?? 0} />
+          <CostSummaryCard
+            form={form}
+            chargesPaise={po?.totals.chargesPaise ?? 0}
+            pastOrders={
+              po && !draft && !finished
+                ? { checked: pastOrders, onCheckedChange: setPastOrders }
+                : undefined
+            }
+          />
           <NotesCard
             id="po-note"
             heading={copy.notes.heading}

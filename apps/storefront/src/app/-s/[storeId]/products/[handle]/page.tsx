@@ -44,7 +44,7 @@ import { addLineAction } from '@/lib/cart-actions'
 import { addOfferAction } from '@/lib/cart-offer-actions'
 import { productCartOffers } from '@/lib/cart-offers'
 import { getProductByHandle, getProductSeo, type ProductDetail } from '@/lib/catalog'
-import { storeEmiOffers } from '@/lib/emi-offers'
+import { storeEmiOffers, withSnapmintPlans } from '@/lib/emi-offers'
 import { MARKET_HEADERS } from '@/lib/markets'
 import { storeOffersEmi, storeUpiDiscount } from '@/lib/payments'
 import { productForView } from '@/lib/product-view-props'
@@ -193,7 +193,8 @@ export default async function ProductPage({ params, searchParams }: Params) {
       loadProductPageExtras(tx, product.id, product.vendor),
     ),
     storeRead(storeId, 'upi-discount', (tx) => storeUpiDiscount(tx, storeId)),
-    storeRead(storeId, 'emi-offers', (tx) => storeEmiOffers(tx, storeId)),
+    // Snapmint's plans are read outside the transaction (a network call, kept for hours).
+    storeRead(storeId, 'emi-offers', (tx) => storeEmiOffers(tx, storeId)).then(withSnapmintPlans),
     storeRead(storeId, `back-in-stock|${product.id}`, (tx) =>
       backInStockContext(tx, storeId, product.id),
     ),

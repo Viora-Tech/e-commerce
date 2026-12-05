@@ -313,6 +313,7 @@ export async function renderPlainPage(storeId: string): Promise<PlainResult> {
     chatwoot,
     consentBanner: themeBanner ? null : { message: privacy.bannerMessage },
     marketBanner,
+    locale: lang,
   })}</script>`
 
   const mainHtml = draw(content, main)

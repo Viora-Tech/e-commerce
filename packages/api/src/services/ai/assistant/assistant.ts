@@ -32,6 +32,8 @@ import { z } from 'zod'
 import { type AnswerTable, type CallInput, callInputs, detachTable } from '../answer-table'
 import { type AiCallContext, finishAiCall, type StartedAiCall, startAiCall } from '../guard'
 import { queryTools } from '../query-tool'
+import { rateTools } from '../rate-tools'
+import { stockTools } from '../stock-tools'
 import { type Fact, storeTools, type ToolEnv } from '../store-tools'
 import { ProposalProblem } from './actions/resolve'
 import { type FoundImage, findImages } from './find-images'
@@ -124,6 +126,8 @@ function toolsFor(
   const env: ToolEnv = { db: context.db, store: call.store, now: () => new Date(), taint }
   const reads = {
     ...storeTools(env),
+    ...stockTools(env),
+    ...rateTools(env),
     ...readTools(env),
     ...queryTools(env, { readCustomers: context.scope.can(permissions.CUSTOMERS_READ) }),
   }

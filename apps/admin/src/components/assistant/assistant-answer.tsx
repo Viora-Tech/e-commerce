@@ -1,22 +1,39 @@
+import { ExternalLink } from '@commerce/ui/icons'
+import Link from 'next/link'
 import { type AnswerSpan, parseAnswer } from '@/lib/ai-answer'
 
 type AssistantAnswerProps = {
   /** Light markdown from the model, possibly half-streamed. */
   text: string
+  /** Still streaming: each new word resolves out of a soft blur (Beautiful UI Streaming Text). */
+  streaming?: boolean
+  /** Pages the answer's numbers came from, as small chips at the end of the words. */
+  links?: { href: string; label: string }[]
 }
 
-/** The model's words as paragraphs and bullet lists. Plain React text: no HTML from the model. */
-export default function AssistantAnswer({ text }: AssistantAnswerProps) {
+/**
+ * The model's words as paragraphs and bullet lists. Plain React text: no HTML from the model.
+ * Words are split into their own spans so the ones that arrive later blur in on their own;
+ * words already shown keep their element and do not play again.
+ */
+export default function AssistantAnswer({
+  text,
+  streaming = false,
+  links = [],
+}: AssistantAnswerProps) {
   // Render logic
   const blocks = parseAnswer(text)
+  const chips = links.length ? <SourceChips links={links} /> : null
+  const lastIndex = blocks.length - 1
 
   return (
-    <div className="flex flex-col gap-2 text-body text-ink-strong">
+    <div className="flex flex-col gap-2 text-body leading-relaxed text-ink-strong">
       {blocks.map((block, i) =>
         block.type === 'p' ? (
           // biome-ignore lint/suspicious/noArrayIndexKey: blocks are re-parsed from streamed text
           <p key={i}>
-            <Spans spans={block.spans} />
+            <Spans spans={block.spans} streaming={streaming} />
+            {i === lastIndex ? chips : null}
           </p>
         ) : (
           // biome-ignore lint/suspicious/noArrayIndexKey: blocks are re-parsed from streamed text
@@ -24,7 +41,8 @@ export default function AssistantAnswer({ text }: AssistantAnswerProps) {
             {block.items.map((item, j) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: list items are re-parsed from streamed text
               <li key={j}>
-                <Spans spans={item} />
+                <Spans spans={item} streaming={streaming} />
+                {i === lastIndex && j === block.items.length - 1 ? chips : null}
               </li>
             ))}
           </ul>
@@ -34,16 +52,43 @@ export default function AssistantAnswer({ text }: AssistantAnswerProps) {
   )
 }
 
-function Spans({ spans }: { spans: AnswerSpan[] }) {
-  return spans.map((s, i) =>
-    s.bold ? (
+function Spans({ spans, streaming }: { spans: AnswerSpan[]; streaming: boolean }) {
+  return spans.map((s, i) => {
+    const words = s.text.split(/(\s+)/).map((word, j) =>
+      word.trim() ? (
+        <span
+          // biome-ignore lint/suspicious/noArrayIndexKey: words keep their place as the text grows
+          key={j}
+          className={streaming ? 'animate-blur-in motion-reduce:animate-none' : undefined}
+        >
+          {word}
+        </span>
+      ) : (
+        word
+      ),
+    )
+    return s.bold ? (
       // biome-ignore lint/suspicious/noArrayIndexKey: spans have no identity beyond their order
       <strong key={i} className="font-semibold text-ink-strong">
-        {s.text}
+        {words}
       </strong>
     ) : (
       // biome-ignore lint/suspicious/noArrayIndexKey: spans have no identity beyond their order
-      <span key={i}>{s.text}</span>
-    ),
-  )
+      <span key={i}>{words}</span>
+    )
+  })
+}
+
+/** Inline chips linking to the admin pages behind the answer. */
+function SourceChips({ links }: { links: { href: string; label: string }[] }) {
+  return links.map((link) => (
+    <Link
+      key={link.href}
+      href={link.href}
+      className="ml-1.5 inline-flex h-5 -translate-y-px items-center gap-1 rounded-md bg-muted px-1.5 align-middle text-caption font-medium text-muted-foreground ring-1 ring-border transition-colors duration-150 animate-in fade-in zoom-in-95 hover:bg-secondary hover:text-foreground"
+    >
+      {link.label}
+      <ExternalLink className="size-3" aria-hidden="true" />
+    </Link>
+  ))
 }

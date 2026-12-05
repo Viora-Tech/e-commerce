@@ -32,6 +32,7 @@ import type { LiveVisitors, VisitorSource } from '../context'
 import { istIsoDate } from './analytics-buckets'
 import { isoDate, paymentMethodLabel, startOfDay, statusBucket, zeros } from './dashboard-buckets'
 import { type OrderStatus, viewFilter } from './order.service'
+import { SALES_ORDER } from './sales-definition'
 import {
   countWhere,
   int,
@@ -559,7 +560,8 @@ export async function dashboardSummary(
     tx
       .select({ day: revenueDay, paise: sumInt(order.totalPaise) })
       .from(order)
-      .where(and(notDraft, liveOrder, gte(order.placedAt, ninetyDaysAgo)))
+      // The shared sales rule (sales-definition.ts): Ask AI and the query read the same total.
+      .where(and(SALES_ORDER, gte(order.placedAt, ninetyDaysAgo)))
       .groupBy(revenueDay)
       .orderBy(revenueDay),
     /* Orders with a shipping address over the globe's chosen time range, for its markers/arcs. */

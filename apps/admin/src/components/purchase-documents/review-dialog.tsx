@@ -5,11 +5,13 @@ import { Button } from '@commerce/ui/shadcn/button'
 import { Dialog, DialogDescription, DialogTitle } from '@commerce/ui/shadcn/dialog'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
+import { updatePastOrders } from '@/components/landed-cost/past-order-costs'
+import PastOrdersField from '@/components/landed-cost/past-orders-field'
 import DialogContent from '@/components/layout/dialog-content'
 import DialogFooter from '@/components/layout/dialog-footer'
 import DialogHeader from '@/components/layout/dialog-header'
 import { documentReviewContent, purchaseDocumentsContent } from '@/data/purchase-documents'
-import { chargesContent } from '@/data/purchasing'
+import { chargesContent, pastOrderCostsContent } from '@/data/purchasing'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
@@ -32,6 +34,7 @@ export default function ReviewDialog({ id, onOpenChange, onApplied, onReset }: R
   const copy = useCopy(documentReviewContent)
   const docCopy = useCopy(purchaseDocumentsContent)
   const chargeCopy = useCopy(chargesContent)
+  const pastCopy = useCopy(pastOrderCostsContent)
   const fmt = useFormat()
   const [review, setReview] = useState<DocumentReview | null>(null)
   const [state, setState] = useState<ReviewState | null>(null)
@@ -39,6 +42,7 @@ export default function ReviewDialog({ id, onOpenChange, onApplied, onReset }: R
   // Why the document could not be opened (null while it loads or once it has).
   const [failed, setFailed] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [pastOrders, setPastOrders] = useState(false)
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: loaded once per document; the labels are read at that moment
   useEffect(() => {
@@ -89,6 +93,13 @@ export default function ReviewDialog({ id, onOpenChange, onApplied, onReset }: R
     try {
       await api.purchaseDocuments.apply(built.input)
       toast.success(copy.applied)
+      const { purchaseOrderId, inboundShipmentId } = review.document
+      const owner = purchaseOrderId
+        ? { purchaseOrderId }
+        : inboundShipmentId
+          ? { inboundShipmentId }
+          : null
+      if (pastOrders && owner) await updatePastOrders(owner, pastCopy)
       onApplied()
     } catch (err) {
       toast.error(errorText(err, docCopy.failed))
@@ -146,6 +157,15 @@ export default function ReviewDialog({ id, onOpenChange, onApplied, onReset }: R
           </div>
         </div>
         <DialogFooter>
+          {applied ? null : (
+            <div className="mr-auto">
+              <PastOrdersField
+                id="document-apply-past"
+                checked={pastOrders}
+                onCheckedChange={setPastOrders}
+              />
+            </div>
+          )}
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {copy.cancel}
           </Button>

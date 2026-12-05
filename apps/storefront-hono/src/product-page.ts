@@ -26,7 +26,7 @@ import type { ProductDetail } from '@/lib/catalog'
 import { chatwootChatFor } from '@/lib/chatwoot'
 import { requestRegion, shimConsentOf } from '@/lib/consent-cookie'
 import { NONCE_HEADER } from '@/lib/csp'
-import { storeEmiOffers } from '@/lib/emi-offers'
+import { storeEmiOffers, withSnapmintPlans } from '@/lib/emi-offers'
 import { requestExperiments } from '@/lib/experiments'
 import { HONO_ISLAND_PATH } from '@/lib/hono-island/route'
 import { inboxLauncherOf } from '@/lib/inbox-launcher'
@@ -165,7 +165,7 @@ export async function renderProductPage(storeId: string, handle: string): Promis
       loadProductPageExtras(tx, product.id),
     ),
     storeRead(storeId, 'upi-discount', (tx) => storeUpiDiscount(tx, storeId)),
-    storeRead(storeId, 'emi-offers', (tx) => storeEmiOffers(tx, storeId)),
+    storeRead(storeId, 'emi-offers', (tx) => storeEmiOffers(tx, storeId)).then(withSnapmintPlans),
     storeRead(storeId, `back-in-stock|${product.id}`, (tx) =>
       backInStockContext(tx, storeId, product.id),
     ),

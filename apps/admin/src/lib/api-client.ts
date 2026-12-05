@@ -7,6 +7,7 @@ import { focusFirstIssue, withReadableValidation } from '@/lib/api-errors'
 import { showApprovalNotice } from '@/lib/approval-notice'
 import { localize } from '@/lib/copy'
 import { localeFromCookieHeader } from '@/lib/i18n'
+import { changesNavCounts, noteCountsChanged } from '@/lib/nav-counts'
 import { isStepUpRequired, requestStepUp } from '@/lib/step-up-gate'
 
 /**
@@ -41,16 +42,21 @@ export const api = createApiClient(
   `${base}/api/rpc`,
   undefined,
   [
-    async ({ next }) => {
+    async ({ next, path }) => {
       try {
-        return await next()
+        const result = await next()
+        // A booking, status change or invoice action: the sidebar counts are read again.
+        if (changesNavCounts(path)) noteCountsChanged()
+        return result
       } catch (err) {
         // A sensitive action refused for a stale session (A5): re-verify in the step-up dialog,
         // then retry the call once. When no dialog is mounted or the member cancels, fall through
         // to the original error.
         if (isStepUpRequired(err) && (await requestStepUp())) {
           try {
-            return await next()
+            const result = await next()
+            if (changesNavCounts(path)) noteCountsChanged()
+            return result
           } catch (retryErr) {
             throw readable(retryErr)
           }

@@ -419,11 +419,19 @@ export async function quoteShipments(
           }
         : null
       const chargedWeightGrams = effectiveWeightGrams(r.weightGrams ?? ASSUMED_WEIGHT_GRAMS, dims)
+      // Priced on exactly the value booking declares to the courier, the couriers' rates too.
+      const value = await quoteDeclaredValuePaise(
+        tx,
+        o.id,
+        r.fulfillmentOrderId,
+        o.totalPaise,
+        r.declaredValuePaise ?? o.totalPaise,
+      )
       const options = await compareCourierRates(providers, {
         originPincode: from.address.pincode,
         destinationPincode: o.pincode,
         weightGrams: chargedWeightGrams,
-        declaredValuePaise: r.declaredValuePaise ?? o.totalPaise,
+        declaredValuePaise: value,
         paymentMode: r.paymentMode ?? (o.paymentMethod === 'cod' ? 'cod' : 'prepaid'),
         destinationCountry: o.country,
         destinationCity: o.city,
@@ -432,14 +440,6 @@ export async function quoteShipments(
       /* What the drawer's Shipping insurance switch adds to each row: Delhivery Protect for this
          parcel's products, the route's own rate, or nothing known (couriers quote none). */
       const facts = await parcelInsuranceFacts(tx, storeId, o.id, r.fulfillmentOrderId)
-      // Priced on exactly the value booking declares to the courier.
-      const value = await quoteDeclaredValuePaise(
-        tx,
-        o.id,
-        r.fulfillmentOrderId,
-        o.totalPaise,
-        r.declaredValuePaise ?? o.totalPaise,
-      )
       const dated = datedCourierRows(options, policy, now).map((row) => ({
         ...row,
         insurance: row.problem ? null : rowInsurance(row, facts, value),

@@ -70,7 +70,19 @@ export default function BulkResult({ results, lines, couriers, onClose }: BulkRe
                     <li key={x.orderId} className="flex items-center justify-between gap-3">
                       <div className="flex min-w-0 flex-col">
                         <span className="font-medium text-ink-strong">
-                          #{line?.order.orderNumber ?? '—'}
+                          {line ? (
+                            <Link
+                              href={routes.orders.detail(x.orderId)}
+                              target="_blank"
+                              rel="noopener"
+                              title={copy.openOrder(line.order.orderNumber)}
+                              className="underline-offset-2 hover:underline"
+                            >
+                              #{line.order.orderNumber}
+                            </Link>
+                          ) : (
+                            '#—'
+                          )}
                           {where ? ` · ${where}` : ''}
                         </span>
                         <span className="text-caption text-muted-foreground">

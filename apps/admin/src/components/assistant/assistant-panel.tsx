@@ -51,6 +51,7 @@ export default function AssistantPanel({
   // Render logic
   const where = copy.pages[page] ?? copy.pages.other ?? ''
   const chips = copy.chips[page] ?? copy.chips.other ?? []
+  const asked = turns.map((t) => t.message)
 
   return (
     <section
@@ -103,7 +104,14 @@ export default function AssistantPanel({
         ) : (
           <ol className="flex flex-col gap-7">
             {turns.map((turn) => (
-              <AssistantTurnView key={turn.id} turn={turn} onAction={onAction} />
+              <AssistantTurnView
+                key={turn.id}
+                turn={turn}
+                onAction={onAction}
+                onFollowUp={onSend}
+                asked={asked}
+                busy={busy}
+              />
             ))}
           </ol>
         )}
