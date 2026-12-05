@@ -11,6 +11,7 @@ import {
   StoreActionsProvider,
   searchShortcuts,
 } from '@commerce/blocks'
+import { cardShowsEmi } from '@commerce/blocks/imported-defaults'
 import { richtextNode } from '@commerce/blocks/richtext-node'
 import { loadEnv } from '@commerce/config'
 import {
@@ -18,20 +19,17 @@ import {
   decodeConsent,
   getTheme,
   grievanceOfficerOf,
-  liveThemeSettings,
   parseCustomerPrivacySettings,
   parseMarketSettings,
   parseNavigationSettings,
   parsePreferences,
-  publishedPolicyLinks,
   searchIndexable,
   themeRootAttrs,
   themeToCss,
   toFooterColumns,
 } from '@commerce/core'
-import { market, navigationMenu, store } from '@commerce/db'
+import { isAbroad } from '@commerce/core/checkout-address'
 import { browserSentryMeta } from '@commerce/observability'
-import { eq } from 'drizzle-orm'
 import type { Metadata, Viewport } from 'next'
 import { cookies, headers } from 'next/headers'
 import { notFound } from 'next/navigation'
@@ -46,6 +44,7 @@ import InboxLauncher from '@/components/inbox/inbox-launcher'
 import MarketLinks from '@/components/markets/market-links'
 import MarketSuggestion from '@/components/markets/market-suggestion'
 import ConsentManager from '@/components/privacy/consent-manager'
+import EmiTileProvider from '@/components/product/emi-tile-provider'
 import PredictiveSearch from '@/components/search/predictive-search'
 import AppEmbeds from '@/components/theme/app-embeds'
 import LiquidBoot from '@/components/theme/liquid-boot'
@@ -66,6 +65,8 @@ import { listCollections } from '@/lib/collections'
 import { requestRegion, shimConsentOf } from '@/lib/consent-cookie'
 import { COOKIE_SETTINGS_HASH } from '@/lib/cookie-settings'
 import { NONCE_HEADER } from '@/lib/csp'
+import { storeTileEmi } from '@/lib/emi-offers'
+import { tileEmiConfig } from '@/lib/emi-tiles'
 import { requestExperiments } from '@/lib/experiments'
 import { themeFontVariables } from '@/lib/fonts'
 import { inboxLauncherOf } from '@/lib/inbox-launcher'
@@ -78,7 +79,6 @@ import { mediaByUrl } from '@/lib/media-lookup'
 import { subscribeAction } from '@/lib/newsletter-actions'
 import { storePixels } from '@/lib/pixels/pixels'
 import { requestCart } from '@/lib/request-cart'
-import { abThemeId } from '@/lib/rollout-ab'
 import { heightForWidth } from '@/lib/section-images'
 import { sectionStylesHref } from '@/lib/section-styles'
 import { requestOrigin, verificationMeta } from '@/lib/seo'
@@ -86,81 +86,19 @@ import { storeShareImages } from '@/lib/share-image'
 import { menuLinks, starterFooterColumns } from '@/lib/starter-menus'
 import { storeRead } from '@/lib/store-cache'
 import { inStore } from '@/lib/store-context'
-import { readPreview } from '@/lib/storefront-gate'
+import {
+  layoutData,
+  liveMarketCount,
+  liveTheme,
+  previewRequest,
+  THEME_CART_HIDE_CSS,
+  themedRerender,
+} from '@/lib/store-layout'
 import { liveThemeId, renderTemplate } from '@/lib/template-render'
 import { htmlThemeAttr, resolveThemeMode, THEME_COOKIE, themeViewport } from '@/lib/theme-mode'
-import { isRerender, RERENDER_COOKIE } from '@/lib/themed-rerender'
 import { umamiTrackerOf } from '@/lib/umami'
 
-/**
- * An imported theme's own cart drawer, cart notification and free-shipping bar (Dawn and its
- * family, plus the common app slots): hidden while the Cart drawer app's drawer is live, so a
- * shopper never sees two carts or two different free-shipping messages.
- */
-const THEME_CART_HIDE_CSS =
-  'cart-drawer,cart-notification,#CartDrawer,#cart-notification,.cart-notification-wrapper,.free-shipping-bar,.cart-drawer__free-shipping{display:none!important}'
-
 type Props = { children: ReactNode; params: Promise<{ storeId: string }> }
-
-/** The theme preview the proxy verified and forwarded, if any. */
-async function previewRequest(storeId: string) {
-  const h = await headers()
-  const preview = readPreview(storeId, h.get('x-theme-preview'))
-  return preview ? { ...preview, inFrame: h.get('sec-fetch-dest') === 'iframe' } : null
-}
-
-/**
- * The browser's second load of a not-found page under an imported theme (`lib/themed-rerender.ts`):
- * the page renders inside a Suspense boundary, so the theme's shell is rendered on the server.
- */
-async function themedRerender() {
-  const pathname = (await headers()).get('x-pathname') ?? '/'
-  return isRerender((await cookies()).get(RERENDER_COOKIE)?.value, pathname)
-}
-
-/**
- * The live theme's settings, cached per store version; an A/B rollout's Treatment theme's for a
- * visitor in that arm (`lib/rollout-ab.ts`).
- */
-async function liveTheme(storeId: string) {
-  const tested = await abThemeId(storeId)
-  const treatment = tested
-    ? await storeRead(storeId, `theme-settings|${tested}`, (tx) => getTheme(tx, tested))
-    : null
-  return (
-    treatment?.settings ??
-    storeRead(storeId, 'live-theme-settings', (tx) => liveThemeSettings(tx, storeId))
-  )
-}
-
-/** What every page's layout reads from the store, cached per store version. */
-function layoutData(storeId: string) {
-  return storeRead(storeId, 'layout', async (tx) => {
-    const [s] = await tx
-      .select({
-        name: store.name,
-        preferences: store.preferences,
-        navigation: store.navigation,
-        apps: store.apps,
-        moneyFormat: store.moneyFormat,
-      })
-      .from(store)
-      .where(eq(store.id, storeId))
-    return {
-      current: s ?? null,
-      menus: await tx.select().from(navigationMenu),
-      policies: await publishedPolicyLinks({ tx, storeId }),
-    }
-  })
-}
-
-/** How many markets shoppers can be in (the primary is always on), cached per store version. */
-function liveMarketCount(storeId: string) {
-  return storeRead(storeId, 'live-market-count', async (tx) => {
-    const rows = await tx.select({ id: market.id }).from(market).where(eq(market.enabled, true))
-    return rows.length
-  })
-}
 
 /** Browser chrome and colour-scheme hint in the mode this request renders. */
 export async function generateViewport({ params }: Pick<Props, 'params'>): Promise<Viewport> {
@@ -232,6 +170,14 @@ export default async function StoreLayout({ children, params }: Props) {
   const themeLayout = themeId ? await liquidLayoutFor(storeId, themeId) : null
   const liquid = liquidLayoutForPath(themeLayout, pathname)
   const themeChrome = liquid !== null || themeLayout === null
+  // EMI & pay later app: "or ₹X/month with EMI" under each product tile's price, worked out
+  // per tile from this one config (`lib/emi-tiles.ts`); off on an imported theme unless turned on.
+  const showEmiOnCards = cardShowsEmi(theme.cards.showEmi, themeLayout !== null)
+  const tileEmi = tileEmiConfig({
+    config: showEmiOnCards ? await storeTileEmi(storeId) : null,
+    abroad: isAbroad((await headers()).get(MARKET_HEADERS.country) ?? 'IN'),
+    showOnCards: showEmiOnCards,
+  })
   // The tab icon on our own shell: an imported theme's favicon (also on its checkout, where its
   // shell is skipped), else Theme settings → Favicon.
   const pageFavicon = themeLayout?.favicon ?? theme.brand.favicon?.url ?? null
@@ -453,17 +399,19 @@ export default async function StoreLayout({ children, params }: Props) {
           <LiquidHtml html={liquid.beforeHeader} />
           {/* React sections inside the theme (cards, product, search) read the store's price format. */}
           <MoneyFormatProvider format={current.moneyFormat} pricing={pricing}>
-            {liquid.headerWrapper
-              ? createElement(
-                  liquid.headerWrapper.tag,
-                  reactAttrs(liquid.headerWrapper.attrs),
-                  header,
-                )
-              : header}
-            <main id="MainContent" tabIndex={-1} {...reactAttrs(liquid.mainAttrs)}>
-              {page}
-            </main>
-            {footer}
+            <EmiTileProvider config={tileEmi}>
+              {liquid.headerWrapper
+                ? createElement(
+                    liquid.headerWrapper.tag,
+                    reactAttrs(liquid.headerWrapper.attrs),
+                    header,
+                  )
+                : header}
+              <main id="MainContent" tabIndex={-1} {...reactAttrs(liquid.mainAttrs)}>
+                {page}
+              </main>
+              {footer}
+            </EmiTileProvider>
           </MoneyFormatProvider>
           <LiquidHtml html={liquid.afterFooter} />
           <LiquidReviewsCarousel storeId={storeId} />
@@ -517,29 +465,31 @@ export default async function StoreLayout({ children, params }: Props) {
       <body>
         {/* Prices in blocks (cards, product, search) read the store's format. */}
         <MoneyFormatProvider format={current.moneyFormat} pricing={pricing}>
-          {previewName && !preview?.inFrame ? <PreviewBar themeName={previewName} /> : null}
-          {preview ? null : <StaffSignInBar storeId={storeId} />}
-          <StoreChrome>{header}</StoreChrome>
-          <main id="MainContent">
-            <StoreActionsProvider addToCart={addLineAction}>{page}</StoreActionsProvider>
-          </main>
-          {cartAppDrawer ??
-            (theme.cart.type === 'drawer' ? (
-              <CartDrawer freeShippingBar={theme.cart.freeShippingBar} />
-            ) : null)}
-          {cartSticky}
-          <StoreChrome>
-            <CursorFill />
-          </StoreChrome>
-          <ThemePreviewBridge adminOrigin={adminOrigin} />
-          {preview || themedConsent ? null : <ConsentManager {...consent} />}
-          {suggestMarket ? <MarketSuggestion /> : null}
-          {marketPrefix ? <MarketLinks prefix={marketPrefix} /> : null}
-          <StoreChrome>{footer}</StoreChrome>
-          {inboxChat ? (
-            <InboxLauncher widget={inboxChat} storeName={current.name} logoUrl={chatLogo} />
-          ) : null}
-          <AppEmbeds storeId={storeId} appEmbeds={theme.appEmbeds} />
+          <EmiTileProvider config={tileEmi}>
+            {previewName && !preview?.inFrame ? <PreviewBar themeName={previewName} /> : null}
+            {preview ? null : <StaffSignInBar storeId={storeId} />}
+            <StoreChrome>{header}</StoreChrome>
+            <main id="MainContent">
+              <StoreActionsProvider addToCart={addLineAction}>{page}</StoreActionsProvider>
+            </main>
+            {cartAppDrawer ??
+              (theme.cart.type === 'drawer' ? (
+                <CartDrawer freeShippingBar={theme.cart.freeShippingBar} />
+              ) : null)}
+            {cartSticky}
+            <StoreChrome>
+              <CursorFill />
+            </StoreChrome>
+            <ThemePreviewBridge adminOrigin={adminOrigin} />
+            {preview || themedConsent ? null : <ConsentManager {...consent} />}
+            {suggestMarket ? <MarketSuggestion /> : null}
+            {marketPrefix ? <MarketLinks prefix={marketPrefix} /> : null}
+            <StoreChrome>{footer}</StoreChrome>
+            {inboxChat ? (
+              <InboxLauncher widget={inboxChat} storeName={current.name} logoUrl={chatLogo} />
+            ) : null}
+            <AppEmbeds storeId={storeId} appEmbeds={theme.appEmbeds} />
+          </EmiTileProvider>
         </MoneyFormatProvider>
       </body>
     </html>

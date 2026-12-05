@@ -32,8 +32,12 @@ import { isCancelledOrder, isTestOrder } from './queue'
 import { gstToken, orderIssuer, sameRegistration } from './registration'
 import { invoice, invoiceSequence } from './schema'
 
-/** A recorded invoice has no PDF here: nothing to draw, download, print or email. */
-export const hasPdf = (row: Pick<InvoiceRow, 'source'>) => row.source !== 'external'
+/**
+ * Whether the invoice has a PDF here to download, print or email: every one issued in Koomerce,
+ * and a recorded one only once "Make PDF" drew it (`recorded-pdf.ts`; `pdf_status` none until then).
+ */
+export const hasPdf = (row: Pick<InvoiceRow, 'source' | 'pdfStatus'>) =>
+  row.source !== 'external' || row.pdfStatus !== 'none'
 
 /** The running number at the end of a document number (`VI/26-27/642` → 642), or null. */
 const trailingSeq = (number: string): number | null => {

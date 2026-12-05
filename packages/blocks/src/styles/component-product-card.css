@@ -820,6 +820,22 @@
 :root[data-card-wishlist="off"] .product-card__wishlist:not(:where(.shopify-section *)) {
   display: none;
 }
+/* EMI & pay later app: "or ₹X/month with EMI" under the price (product-card-emi.tsx). One
+   small muted line; the server leaves it out unless the app, price and market allow it, and
+   Theme settings → Product cards → "Show EMI on product cards" hides it live in the preview. */
+.product-card__emi:not(:where(.shopify-section *)) {
+  margin: 0;
+  padding-top: 0.125rem;
+  font-size: 0.75rem;
+  line-height: 1.3;
+  color: var(--color-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:root[data-card-emi="off"] .product-card__emi:not(:where(.shopify-section *)) {
+  display: none;
+}
 :root[data-card-style="minimal"] .product-card__media:not(:where(.shopify-section *)) {
   border: 0;
   box-shadow: none;

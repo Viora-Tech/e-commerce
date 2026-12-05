@@ -65,4 +65,31 @@ export const gstAlreadyInvoicedContent = {
     'The order goes back to the Queue and this invoice leaves your GST returns until you issue or record it again.',
   undone: (number: string) => `${number} undone. The order is back in the Queue.`,
   undoFailed: 'Could not undo that invoice',
+  /**
+   * "Make PDF" on a recorded invoice (owner, 5 Dec 2026): its PDF with the store's template,
+   * under the recorded number and date. No new number, no change to the GST returns.
+   */
+  makePdf: 'Make PDF',
+  makePdfLabel: (number: string) => `Make a PDF for ${number}`,
+  makePdfTitle: (number: string) => `Make a PDF for ${number}?`,
+  makePdfBody: (number: string, date: string) =>
+    `Koomerce draws ${number} with your invoice template, under its own number and date (${date}), from the order's items, buyer and addresses. No new number is taken and your GST returns stay the same.`,
+  makePdfChecking: 'Checking the order...',
+  /** Shown before making it when the order now works out differently from the record. */
+  makePdfDiffers:
+    'The order now works out differently from what was recorded. The PDF keeps the recorded amounts, which your GST returns count.',
+  makePdfRecorded: (taxable: string, tax: string) => `Recorded: taxable ${taxable}, GST ${tax}`,
+  makePdfOrder: (taxable: string, tax: string) => `Order now: taxable ${taxable}, GST ${tax}`,
+  makePdfUsesOrder:
+    "This invoice was recorded without amounts, so the PDF and your GST returns take the order's.",
+  makePdfConfirm: 'Make PDF',
+  makePdfKeep: 'Keep recorded amounts and make PDF',
+  madePdf: (number: string) => `PDF made for ${number}`,
+  makePdfFailed: 'Could not make the PDF',
+  /** Badge in the Invoices list and line on the invoice page once Make PDF ran. */
+  pdfMade: 'Recorded · PDF made in Koomerce',
+  pdfMadeHelp:
+    'Invoiced outside Koomerce under this number and date. Koomerce made its PDF with Make PDF, so it prints and emails like any invoice.',
+  /** A cancelled recorded invoice: no Make PDF until it is issued again. */
+  cancelledNoPdf: 'Cancelled. Restore it so it is issued again, then make its PDF.',
 } as const

@@ -47,5 +47,24 @@ export default [
       'ऑर्डर Queue में वापस चला जाएगा और यह इनवॉइस आपके GST रिटर्न से तब तक हट जाएगा, जब तक आप इसे फिर से नहीं बनाते या दर्ज करते।',
     undone: (number) => `${number} वापस लिया गया। ऑर्डर फिर से Queue में है।`,
     undoFailed: 'यह इनवॉइस वापस नहीं लिया जा सका',
+    makePdf: 'PDF बनाएँ',
+    makePdfLabel: (number) => `${number} की PDF बनाएँ`,
+    makePdfTitle: (number) => `${number} की PDF बनाएँ?`,
+    makePdfBody: (number, date) =>
+      `Koomerce ${number} को आपके इनवॉइस टेम्पलेट में, उसके अपने नंबर और तारीख़ (${date}) के साथ, ऑर्डर के सामान, खरीदार और पतों से बनाएगा। कोई नया नंबर नहीं लिया जाता और आपके GST रिटर्न वैसे ही रहते हैं।`,
+    makePdfChecking: 'ऑर्डर जाँचा जा रहा है...',
+    makePdfDiffers:
+      'ऑर्डर का हिसाब अब दर्ज की गई रकम से अलग निकलता है। PDF में दर्ज की गई रकम ही रहेगी, जो आपके GST रिटर्न में गिनी जाती है।',
+    makePdfRecorded: (taxable, tax) => `दर्ज: टैक्स योग्य ${taxable}, GST ${tax}`,
+    makePdfOrder: (taxable, tax) => `ऑर्डर अभी: टैक्स योग्य ${taxable}, GST ${tax}`,
+    makePdfUsesOrder: 'यह इनवॉइस बिना रकम के दर्ज हुआ था, इसलिए PDF और आपके GST रिटर्न ऑर्डर की रकम लेंगे।',
+    makePdfConfirm: 'PDF बनाएँ',
+    makePdfKeep: 'दर्ज रकम रखें और PDF बनाएँ',
+    madePdf: (number) => `${number} की PDF बन गई`,
+    makePdfFailed: 'PDF नहीं बन सकी',
+    pdfMade: 'दर्ज किया · PDF Koomerce में बनी',
+    pdfMadeHelp:
+      'इनवॉइस इसी नंबर और तारीख़ से Koomerce के बाहर बना। इसकी PDF Koomerce ने "PDF बनाएँ" से बनाई, इसलिए यह किसी भी इनवॉइस की तरह प्रिंट और ईमेल होता है।',
+    cancelledNoPdf: 'रद्द है। इसे वापस लाएँ ताकि यह फिर से जारी हो, फिर इसकी PDF बनाएँ।',
   }),
 ]

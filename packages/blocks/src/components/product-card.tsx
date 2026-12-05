@@ -2,6 +2,7 @@ import { productCardContent as copy } from '../data/product-card'
 import type { CardProduct } from '../types'
 import Picture from './picture'
 import Price from './price'
+import ProductCardEmi from './product-card-emi'
 import ProductCardQuickAdd from './product-card-quick-add'
 import ProductCardSaleBadge from './product-card-sale-badge'
 import ProductCardWishlist from './product-card-wishlist'
@@ -113,6 +114,8 @@ export default function ProductCard({
               variants={product.variantPrices}
             />
           </div>
+          {/* EMI & pay later app: drawn only where the page provides its offer (`emi-tile.ts`). */}
+          <ProductCardEmi pricePaise={product.pricePaise} />
         </div>
       </a>
       <ProductCardWishlist handle={product.handle} title={product.title} />

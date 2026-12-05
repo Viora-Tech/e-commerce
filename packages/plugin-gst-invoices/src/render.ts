@@ -7,6 +7,7 @@ import {
 import type { StorageProvider } from '@commerce/storage'
 import { and, eq } from 'drizzle-orm'
 import { getDocument, InvoiceError, type InvoiceRow, loadSettings } from './issue'
+import { hasPdf } from './record-external'
 import { invoice } from './schema'
 
 export type RenderDeps = {
@@ -86,8 +87,8 @@ export async function renderAndStore(deps: RenderDeps, invoiceId: string): Promi
 async function renderOnce(deps: RenderDeps, invoiceId: string): Promise<InvoiceRow | null> {
   const row = await deps.inStore((tx) => getDocument(tx, invoiceId))
   if (!row) throw new InvoiceError('not_found', `invoice ${invoiceId} not found`)
-  // Recorded, invoiced outside Koomerce: there is no PDF of ours to draw.
-  if (row.source === 'external') return row
+  // Recorded, invoiced outside Koomerce: no PDF of ours to draw until "Make PDF" made one.
+  if (!hasPdf(row)) return row
   try {
     const bytes = await renderSnapshot(deps, printableSnapshot(row))
     const storage = await deps.storage()
@@ -118,7 +119,7 @@ async function renderOnce(deps: RenderDeps, invoiceId: string): Promise<InvoiceR
 export async function pdfBytes(deps: RenderDeps, invoiceId: string): Promise<Uint8Array> {
   let row = await deps.inStore((tx) => getDocument(tx, invoiceId))
   if (!row) throw new InvoiceError('not_found', `invoice ${invoiceId} not found`)
-  if (row.source === 'external') {
+  if (!hasPdf(row)) {
     throw new InvoiceError(
       'invalid',
       `${row.number ?? 'This invoice'} was issued outside Koomerce, so there is no PDF here`,

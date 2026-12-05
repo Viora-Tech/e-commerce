@@ -29,6 +29,7 @@ import { PAGE_FILL_CHAIN } from '@/lib/page-fill'
 import { routes } from '@/lib/routes'
 import FilingReminder from './filing-reminder'
 import { invoiceColumns } from './invoice-columns'
+import InvoiceRowMenu from './invoice-row-menu'
 import InvoicesBulkActions from './invoices-bulk-actions'
 import { useGstNumbers } from './use-gst-numbers'
 
@@ -123,6 +124,12 @@ function InvoicesTable() {
         items={failed ? [] : (data?.rows ?? [])}
         getId={(r) => r.id}
         href={(r) => routes.apps.page('gst-invoices', 'invoices', r.id)}
+        // "Make PDF" on an issued recorded invoice that has none yet (owner, 5 Dec 2026).
+        rowActions={(r) =>
+          r.source === 'external' && r.status === 'issued' && r.number && r.pdfStatus === 'none' ? (
+            <InvoiceRowMenu invoiceId={r.id} number={r.number} onChanged={handleReload} />
+          ) : null
+        }
         loading={loading && data === null}
         query={q.query}
         onQueryChange={(query) => setQ({ query, page: 1 }, { history: 'replace' })}

@@ -98,7 +98,12 @@ export function invoiceColumns(copy: Copy): ResourceColumnSpec<InvoiceRow>[] {
         // A recorded invoice has no PDF here: say so, so no one waits for a print.
         <span className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap">
           <StatusLabel kind="gstDoc" value={r.status} variant="soft" />
-          {r.source === 'external' ? (
+          {r.source === 'external' && r.pdfStatus !== 'none' ? (
+            // Made with Make PDF: a real PDF now, under the recorded number and date.
+            <span title={copy.record.pdfMadeHelp}>
+              <StatusChip tone="neutral">{copy.record.pdfMade}</StatusChip>
+            </span>
+          ) : r.source === 'external' ? (
             <span title={r.number ? copy.record.notPrintedHelp : copy.record.noDetailsBody}>
               <StatusChip tone="neutral">{copy.record.notPrinted}</StatusChip>
             </span>

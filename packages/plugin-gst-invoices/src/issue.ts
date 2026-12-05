@@ -45,7 +45,9 @@ export class InvoiceError extends Error {
       | 'locked'
       | 'closed'
       | 'backdated'
-      | 'expired',
+      | 'expired'
+      /** A bulk print or download where none of the selected documents has a PDF. */
+      | 'no_pdf',
     message: string,
   ) {
     super(message)
@@ -556,8 +558,8 @@ export async function regenerateDocument(
       snapshot: doc,
       gstRegistrationId: row.status === 'draft' ? (issuer?.id ?? null) : row.gstRegistrationId,
       ...totalsColumns(doc),
-      // An invoice recorded from outside Koomerce has no PDF to draw again.
-      pdfStatus: row.source === 'external' ? 'none' : 'pending',
+      // A recorded invoice has no PDF to draw again, unless "Make PDF" made one.
+      pdfStatus: row.source === 'external' && row.pdfStatus === 'none' ? 'none' : 'pending',
       pdfError: null,
       updatedAt: new Date(),
     })

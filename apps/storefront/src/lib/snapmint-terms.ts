@@ -64,6 +64,19 @@ export async function snapmintPlanTerms(
   return Promise.race([run, waited()])
 }
 
+/**
+ * The merchant's Snapmint plans if this process already has them, never waiting: for product
+ * tiles in lists (`emi-tiles.ts`), which must not hold a page for Snapmint. On a miss the read
+ * starts in the background (as `snapmintPlanTerms` would) and the tiles show the estimate.
+ */
+export function keptSnapmintPlanTerms(merchantId: string | null): SnapmintPlanTerms[] | null {
+  if (!isSnapmintMerchantId(merchantId)) return null
+  const hit = kept.get(merchantId)
+  if (hit && Date.now() - hit.at < (hit.ok ? KEEP_MS : KEEP_FAILED_MS)) return hit.terms
+  if (!pending.has(merchantId)) pending.set(merchantId, readTerms(merchantId))
+  return hit?.ok ? hit.terms : null
+}
+
 /** Null after `WAIT_MS`: the page goes on with the estimate while the read finishes. */
 function waited(): Promise<null> {
   return new Promise((resolve) => {

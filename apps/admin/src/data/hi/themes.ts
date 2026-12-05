@@ -138,6 +138,23 @@ export default [
     mobile: 'मोबाइल',
   }),
   translation(themesContent.preview.modes, { light: 'लाइट', dark: 'डार्क' }),
+  translation(themesContent.cards, {
+    ratio: 'इमेज का आकार',
+    ratios: { square: 'चौकोर', portrait: 'पोर्ट्रेट', landscape: 'लैंडस्केप', natural: 'असली आकार' },
+    vendor: 'वेंडर दिखाएं',
+    saleBadge: 'सेल बैज दिखाएं',
+    hoverImage: 'होवर पर दूसरी इमेज',
+    radius: 'कोनों की गोलाई',
+    style: 'कार्ड स्टाइल',
+    styles: { standard: 'स्टैंडर्ड', minimal: 'मिनिमल' },
+    rating: 'रेटिंग दिखाएं',
+    ratingHelp: 'Reviews ऐप के स्टार, उन प्रोडक्ट पर जिनके रिव्यू हैं।',
+    quickAdd: 'क्विक ऐड दिखाएं',
+    wishlist: 'विशलिस्ट दिखाएं',
+    emi: 'प्रोडक्ट कार्ड पर EMI दिखाएं',
+    emiHelp:
+      'कीमत के नीचे एक छोटी लाइन "या EMI पर ₹X/महीना", जब EMI & pay later ऐप चालू हो। विदेश के ग्राहकों को नहीं दिखती।',
+  }),
   translation(customizeContent.bar, {
     themes: 'थीम',
     device: 'प्रीव्यू का साइज़',

@@ -30,6 +30,7 @@ import { routes } from '@/lib/routes'
 import InvoiceDetailActions from './invoice-detail-actions'
 import InvoiceLinesCard from './invoice-lines-card'
 import InvoiceVersionsCard from './invoice-versions-card'
+import MakePdfButton from './make-pdf-button'
 import { openFile, saveFile } from './save-file'
 import TextField from './text-field'
 import UndoRecordedCard from './undo-recorded-card'
@@ -167,13 +168,27 @@ export default function InvoiceDetail({ params }: AppPageProps) {
 
   // Render logic
   const s = doc.snapshot
-  /** Recorded, invoiced outside Koomerce: no PDF to print or download. */
-  const outside = doc.source === 'external'
+  /** Recorded, invoiced outside Koomerce. */
+  const recorded = doc.source === 'external'
+  /** Recorded, and its PDF made here with Make PDF: prints and downloads like any invoice. */
+  const pdfMade = recorded && doc.pdfStatus !== 'none'
+  /** Recorded with no PDF: nothing to print or download until Make PDF. */
+  const outside = recorded && !pdfMade
   /** Recorded without number or date: in the previous system's returns, not ours. */
   const noDetails = outside && !doc.number
   const live = doc.kind === 'tax_invoice' && doc.status === 'issued' && !doc.reportedPeriod
   /** "Already invoiced" can be undone until the month is filed (the server checks it too). */
-  const undoable = outside && live
+  const undoable = recorded && live
+  /** Make PDF: an issued recorded invoice with its number and date (owner, 5 Dec 2026). */
+  const canMakePdf =
+    outside && doc.kind === 'tax_invoice' && doc.status === 'issued' && doc.number !== null
+  const recordedNote = noDetails
+    ? outsideCopy.noDetailsBody
+    : pdfMade
+      ? outsideCopy.pdfMadeHelp
+      : outside && doc.status === 'cancelled'
+        ? outsideCopy.cancelledNoPdf
+        : outsideCopy.outsideBody
   // One without details is only undone: cancelling would queue the order again.
   const cancellable = live && !noDetails
   const facts = [
@@ -204,8 +219,19 @@ export default function InvoiceDetail({ params }: AppPageProps) {
         summary={copy.summary(s.order.name, doc.invoiceDate ? formatDay(doc.invoiceDate) : null)}
         actions={
           outside ? (
-            <span className="text-body text-muted-foreground">
-              {noDetails ? outsideCopy.noDetails : outsideCopy.outside}
+            <span className="flex items-center gap-3">
+              <span className="text-body text-muted-foreground">
+                {noDetails ? outsideCopy.noDetails : outsideCopy.outside}
+              </span>
+              {canMakePdf ? (
+                <MakePdfButton
+                  invoiceId={doc.id}
+                  number={doc.number ?? s.order.name}
+                  look="button"
+                  disabled={busy !== null}
+                  onMade={handleEdited}
+                />
+              ) : null}
             </span>
           ) : (
             <InvoiceDetailActions
@@ -235,10 +261,8 @@ export default function InvoiceDetail({ params }: AppPageProps) {
         {s.exportSupply ? (
           <p className="mt-3 text-caption font-medium">{s.exportSupply.endorsement}</p>
         ) : null}
-        {outside ? (
-          <p className="mt-3 text-caption text-muted-foreground">
-            {noDetails ? outsideCopy.noDetailsBody : outsideCopy.outsideBody}
-          </p>
+        {recorded ? (
+          <p className="mt-3 text-caption text-muted-foreground">{recordedNote}</p>
         ) : null}
         {doc.reportedPeriod ? (
           <p className="mt-3 text-caption text-muted-foreground">
@@ -250,7 +274,7 @@ export default function InvoiceDetail({ params }: AppPageProps) {
         ) : null}
       </DataCard>
       <InvoiceLinesCard snapshot={s} />
-      {edit && !outside ? (
+      {edit && !recorded ? (
         <InvoiceVersionsCard invoiceId={doc.id} versions={edit.versions} />
       ) : null}
       {s.exportSupply && doc.status !== 'cancelled' && !doc.reportedPeriod ? (

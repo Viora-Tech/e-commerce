@@ -121,8 +121,11 @@ describe('themeToCssVars', () => {
       'data-card-rating': 'on',
       'data-card-quick-add': 'off',
       'data-card-wishlist': 'on',
+      'data-card-emi': 'on',
       'data-cart': 'page',
     })
+    const noEmi = { ...defaultTheme, cards: { ...defaultTheme.cards, showEmi: false } }
+    expect(themeRootAttrs(noEmi)['data-card-emi']).toBe('off')
   })
 })
 

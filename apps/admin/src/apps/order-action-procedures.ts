@@ -82,13 +82,16 @@ export const ORDER_ACTION_PROCEDURES: Record<string, OrderActionProcedure> = {
     }
     return { message: copy.gst.emailed(numbers) }
   },
-  // Each issued invoice PDF of the order (a split order has one per parcel); recorded ones have none.
+  // Each issued invoice PDF of the order (a split order has one per parcel); recorded ones only once Make PDF drew one.
   'gst-invoices/download': async (orderIds, copy) => {
     let count = 0
     for (const orderId of orderIds) {
       const { documents } = await api.gstInvoices.forOrder({ orderId })
       const pdfs = documents.filter(
-        (d) => d.kind === 'tax_invoice' && d.status === 'issued' && d.source !== 'external',
+        (d) =>
+          d.kind === 'tax_invoice' &&
+          d.status === 'issued' &&
+          (d.source !== 'external' || d.pdfStatus !== 'none'),
       )
       for (const d of pdfs) await pdf(d.id, 'download')()
       count += pdfs.length

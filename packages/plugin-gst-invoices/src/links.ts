@@ -1,6 +1,6 @@
 import { documentLinkPath, orderInvoiceLinkPath } from '@commerce/invoices/link'
 import type { OrderLink, OrderLinkContext } from '@commerce/plugins'
-import { and, eq, inArray, ne } from 'drizzle-orm'
+import { and, eq, inArray, ne, or } from 'drizzle-orm'
 import { loadSettings } from './issue'
 import { isPreorder } from './queue'
 import { invoice } from './schema'
@@ -42,8 +42,8 @@ export async function orderLinks(ctx: OrderLinkContext, orderId: string): Promis
           inArray(invoice.kind, ['tax_invoice', 'credit_note']),
           // A draft is not a document yet and a cancelled one is void: only issued ones are offered.
           eq(invoice.status, 'issued'),
-          // Recorded, invoiced outside Koomerce: no PDF of ours to link to.
-          ne(invoice.source, 'external'),
+          // Recorded, invoiced outside Koomerce: no PDF of ours to link to until "Make PDF".
+          or(ne(invoice.source, 'external'), ne(invoice.pdfStatus, 'none')),
         ),
       )
       .orderBy(invoice.issuedAt),

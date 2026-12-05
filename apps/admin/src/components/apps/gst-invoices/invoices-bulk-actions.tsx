@@ -41,6 +41,18 @@ export default function InvoicesBulkActions({
   const [busy, setBusy] = useState<string | null>(null)
 
   // Helpers
+  /**
+   * Before a print or zip: refuse when no ticked document has a PDF (recorded invoices have
+   * none until Make PDF), else return how many will be left out (#1842).
+   */
+  const checkPdfs = async () => {
+    const r = await api.gstInvoices.checkBulkPdfs({ ids })
+    if (r.withPdf === 0) throw new Error(actionsCopy.noPdf)
+    return r.skipped
+  }
+  const reportLeftOut = (skipped: number) => {
+    if (skipped > 0) toast.info(actionsCopy.leftOut(skipped))
+  }
   const run = async (action: string, fn: () => Promise<void>) => {
     setBusy(action)
     const id = toast.loading(copy.working)
@@ -57,12 +69,20 @@ export default function InvoicesBulkActions({
   // Event handlers
   const handleDownload = () =>
     run('download', async () => {
+      const skipped = await checkPdfs()
       saveFile(await api.gstInvoices.bulkDownload({ ids }))
+      reportLeftOut(skipped)
       onChanged()
     })
   const handlePrint = () =>
     run('print', async () => {
-      await openFile(() => api.gstInvoices.bulkPrint({ ids }))
+      let skipped = 0
+      // The check runs inside openFile, after the print tab opened at the click: a refusal closes it.
+      await openFile(async () => {
+        skipped = await checkPdfs()
+        return api.gstInvoices.bulkPrint({ ids })
+      })
+      reportLeftOut(skipped)
       onChanged()
     })
   const handleRecalculate = () =>
