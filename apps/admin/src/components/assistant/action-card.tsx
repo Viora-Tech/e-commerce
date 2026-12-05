@@ -55,8 +55,9 @@ const BADGE: Record<string, 'attention' | 'success' | 'danger' | 'neutral'> = {
 }
 
 /**
- * A change the assistant prepared: what it is, every value before and after, and Cancel, Edit
- * or Approve (primary, on the right). Nothing runs until Approve; the card then shows the
+ * A change the assistant prepared, laid out as Beautiful UI's Recommendation Card (MIT,
+ * beautifului.dev): the question, what it will do, every value before and after, then Not now,
+ * Edit or Accept on the right (no confidence line: the assistant does not give one). Nothing runs until Approve; the card then shows the
  * result, a link to what changed and Undo when the change can be undone.
  *
  * A change waiting in Approvals (the asker's role needs approval for it) shows who asked and
@@ -109,66 +110,69 @@ export default function ActionCard({ action, onChange }: ActionCardProps) {
   const asker = member?.userId === action.requestedById
   const waitsForOther = open && action.needsApprover && asker
   const showAsker = action.requestedBy && (action.source === 'mcp' || action.needsApprover)
+  const changeCount = action.preview.rows.length + action.preview.more
 
   return (
     <article
-      className={`flex flex-col overflow-hidden rounded-xl border bg-card shadow-xs ${open ? 'border-border-strong' : 'border-border'} ${quiet ? 'opacity-70' : ''}`}
+      className={`flex flex-col overflow-hidden rounded-xl border bg-card shadow-xs animate-fade-up motion-reduce:animate-none ${open ? 'border-border-strong' : 'border-border'} ${quiet ? 'opacity-70' : ''}`}
     >
-      <header className="flex items-start gap-3 px-4 pt-3.5 pb-3">
-        <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted">
-          <Icon className="size-4 text-ink-strong" aria-hidden="true" />
-        </span>
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <h3 className="text-body font-semibold break-words text-ink-strong">
-            {action.preview.title}
-          </h3>
-          {open && action.preview.undoable !== null ? (
-            <p className="text-caption text-muted-foreground">
-              {action.preview.undoable ? copy.card.willUndo : copy.card.noUndo}
-            </p>
-          ) : null}
-          {showAsker && action.requestedBy ? (
-            <p className="text-caption text-muted-foreground">
-              {[
-                approvals.askedBy(action.requestedBy, fmt.when(action.createdAt)),
-                approvals.sources[action.source] ?? action.source,
-              ].join(' · ')}
-            </p>
+      <div className="flex flex-col px-4 pt-3.5 pb-3.5">
+        <header className="flex items-start gap-3">
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            {open && !action.needsApprover ? (
+              <p className="flex items-center gap-1.5 text-caption text-muted-foreground">
+                <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+                {copy.card.ask}
+              </p>
+            ) : null}
+            <h3 className="text-card-title font-medium break-words text-ink-strong">
+              {action.preview.title}
+            </h3>
+            {showAsker && action.requestedBy ? (
+              <p className="text-caption text-muted-foreground">
+                {[
+                  approvals.askedBy(action.requestedBy, fmt.when(action.createdAt)),
+                  approvals.sources[action.source] ?? action.source,
+                ].join(' · ')}
+              </p>
+            ) : null}
+          </div>
+          {open && !action.needsApprover ? null : (
+            <StatusChip tone={BADGE[action.status] ?? 'neutral'}>
+              {copy.card.status[action.status] ?? action.status}
+            </StatusChip>
+          )}
+        </header>
+
+        {action.flagged && open ? (
+          <p className="mt-3 flex gap-2 rounded-lg bg-warning/15 px-3 py-2 text-caption text-warning-foreground dark:text-warning">
+            <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+            {copy.card.flagged}
+          </p>
+        ) : null}
+
+        <div className="mt-3 text-muted-foreground">
+          {editing && open ? (
+            <ActionEditForm
+              fields={action.editable}
+              busy={busy !== null}
+              onSave={handleSave}
+              onBack={() => setEditing(false)}
+            />
+          ) : (
+            <ActionDiff preview={action.preview} />
+          )}
+          {action.preview.notes.length && !editing ? (
+            <ul className="mt-3 flex flex-col gap-1">
+              {action.preview.notes.map((note) => (
+                <li key={note} className="flex gap-1.5 text-caption text-muted-foreground">
+                  <InfoIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                  {note}
+                </li>
+              ))}
+            </ul>
           ) : null}
         </div>
-        <StatusChip tone={BADGE[action.status] ?? 'neutral'}>
-          {copy.card.status[action.status] ?? action.status}
-        </StatusChip>
-      </header>
-
-      {action.flagged && open ? (
-        <p className="mx-4 mb-3 flex gap-2 rounded-lg bg-warning/15 px-3 py-2 text-caption text-warning-foreground dark:text-warning">
-          <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-          {copy.card.flagged}
-        </p>
-      ) : null}
-
-      <div className="px-4 pb-3.5">
-        {editing && open ? (
-          <ActionEditForm
-            fields={action.editable}
-            busy={busy !== null}
-            onSave={handleSave}
-            onBack={() => setEditing(false)}
-          />
-        ) : (
-          <ActionDiff preview={action.preview} />
-        )}
-        {action.preview.notes.length && !editing ? (
-          <ul className="mt-3 flex flex-col gap-1">
-            {action.preview.notes.map((note) => (
-              <li key={note} className="flex gap-1.5 text-caption text-muted-foreground">
-                <InfoIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-                {note}
-              </li>
-            ))}
-          </ul>
-        ) : null}
       </div>
 
       {waitsForOther && !editing ? (
@@ -189,24 +193,47 @@ export default function ActionCard({ action, onChange }: ActionCardProps) {
       ) : null}
 
       {open && !editing && !waitsForOther ? (
-        <footer className="flex flex-wrap items-center justify-end gap-2 border-border border-t bg-muted/30 px-4 py-2.5">
-          <Button
-            variant="link"
-            onClick={handleCancel}
-            disabled={busy !== null}
-            loading={busy === 'cancel'}
-            className="h-auto px-0"
-          >
-            {action.needsApprover ? copy.card.reject : copy.card.cancel}
-          </Button>
-          {action.editable.length && !action.needsApprover ? (
-            <Button variant="outline" onClick={() => setEditing(true)} disabled={busy !== null}>
-              {copy.card.edit}
+        <footer className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-border border-t px-4 py-2.5">
+          <span className="min-w-0 text-caption text-muted-foreground">
+            {action.preview.undoable === null
+              ? null
+              : action.preview.undoable
+                ? copy.card.willUndo
+                : copy.card.noUndo}
+          </span>
+          <span className="-mr-0.5 flex items-center gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleCancel}
+              disabled={busy !== null}
+              loading={busy === 'cancel'}
+            >
+              {action.needsApprover ? copy.card.reject : copy.card.notNow}
             </Button>
-          ) : null}
-          <Button onClick={handleApprove} disabled={busy !== null} loading={busy === 'approve'}>
-            {copy.card.approve}
-          </Button>
+            {action.editable.length && !action.needsApprover ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setEditing(true)}
+                disabled={busy !== null}
+              >
+                {copy.card.edit}
+              </Button>
+            ) : null}
+            <Button
+              size="sm"
+              onClick={handleApprove}
+              disabled={busy !== null}
+              loading={busy === 'approve'}
+            >
+              {action.needsApprover
+                ? copy.card.approve
+                : changeCount > 1
+                  ? copy.card.applyChanges(changeCount)
+                  : copy.card.accept}
+            </Button>
+          </span>
         </footer>
       ) : null}
 

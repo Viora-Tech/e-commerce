@@ -352,6 +352,50 @@
       stroke-dashoffset: 0;
     }
   }
+
+  /* Ask AI (after Beautiful UI, MIT): pixel loader cells, shimmering status text, words that
+     resolve out of a soft blur, and rows that rise in. Callers add motion-reduce:animate-none. */
+  --animate-pixel-on: pixel-on 650ms ease-in-out infinite;
+  --animate-shimmer-text: shimmer-text 1.4s linear infinite;
+  --animate-blur-in: blur-in 320ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  --animate-fade-up: fade-up 320ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  @keyframes pixel-on {
+    0%,
+    100% {
+      opacity: 0.15;
+    }
+    35% {
+      opacity: 1;
+    }
+  }
+  @keyframes shimmer-text {
+    from {
+      background-position: 100% 0;
+    }
+    to {
+      background-position: -100% 0;
+    }
+  }
+  @keyframes blur-in {
+    from {
+      opacity: 0;
+      filter: blur(0.25rem);
+    }
+    to {
+      opacity: 1;
+      filter: blur(0);
+    }
+  }
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(0.375rem);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
 }
 
 /*

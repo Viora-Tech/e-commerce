@@ -12,13 +12,16 @@ import {
   TableRow,
 } from '@commerce/ui/shadcn/table'
 import { useRouter } from 'next/navigation'
+import { useState } from 'react'
 import { analyticsContent } from '@/data/analytics'
 import { assistantContent } from '@/data/assistant'
 import { useCopy } from '@/hooks/use-copy'
 import { openAsReportHref, snapshotOf, stashAnswer } from '@/lib/answer-report'
+import { statusFilters } from '@/lib/assistant-ui'
 import { columnLabel, formatCell, isNumericKind } from '@/lib/report-format'
 import { useStorageScope } from '@/lib/storage-scope'
 import AnswerChart from './answer-chart'
+import TableStatusChips from './table-status-chips'
 
 type AnswerTableCardProps = {
   table: AnswerTable
@@ -31,7 +34,8 @@ type AnswerTableCardProps = {
 /**
  * The rows behind an answer as a compact table with a small chart (#192). Every cell comes
  * from the tool's own output, never from the model. "Open as report" opens it live as a
- * custom query when it can be written as one, else as a snapshot that says so (#102).
+ * custom query when it can be written as one, else as a snapshot that says so (#102). A table
+ * with a status column (orders: Paid, Pending…) gets Beautiful UI Filter Table chips on top.
  */
 export default function AnswerTableCard({ table, tool, question }: AnswerTableCardProps) {
   // Hooks
@@ -39,6 +43,7 @@ export default function AnswerTableCard({ table, tool, question }: AnswerTableCa
   const copy = useCopy(assistantContent)
   const columns = useCopy(analyticsContent.reports.columns)
   const router = useRouter()
+  const [status, setStatus] = useState<string | null>(null)
 
   // Event handlers
   const handleOpen = () => {
@@ -54,6 +59,9 @@ export default function AnswerTableCard({ table, tool, question }: AnswerTableCa
   const what = copy.tools[tool] ?? tool
   // An analytics query answer shows the query it ran, as Shopify Sidekick does.
   const isQuery = tool === 'analyticsQuery' && Boolean(table.query)
+  const filters = statusFilters(table)
+  const rows =
+    filters && status ? table.rows.filter((r) => r.values[filters.column] === status) : table.rows
 
   return (
     <div className="flex flex-col gap-2 rounded-xl border border-border bg-card p-3">
@@ -62,6 +70,15 @@ export default function AnswerTableCard({ table, tool, question }: AnswerTableCa
         <p className="text-caption text-muted-foreground">{copy.table.rows(table.rows.length)}</p>
       </div>
       <AnswerChart table={table} />
+      {filters ? (
+        <TableStatusChips
+          kind={filters.kind}
+          options={filters.options}
+          total={table.rows.length}
+          value={status}
+          onChange={setStatus}
+        />
+      ) : null}
       <div className="max-h-60 overflow-auto rounded-lg border border-border">
         <Table className="text-caption">
           <TableHeader>
@@ -77,8 +94,8 @@ export default function AnswerTableCard({ table, tool, question }: AnswerTableCa
             </TableRow>
           </TableHeader>
           <TableBody>
-            {table.rows.map((row) => (
-              <TableRow key={row.key}>
+            {rows.map((row) => (
+              <TableRow key={row.key} className="animate-in fade-in duration-200">
                 {table.columns.map((column) => (
                   <TableCell
                     key={column.id}

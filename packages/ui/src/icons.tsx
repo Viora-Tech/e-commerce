@@ -45,6 +45,7 @@ import {
   Analytics02Icon as HugeAnalytics02Icon,
   ArrowDataTransferVerticalIcon as HugeArrowDataTransferVerticalIcon,
   ArrowDown02Icon as HugeArrowDown02Icon,
+  ArrowMoveDownRightIcon as HugeArrowMoveDownRightIcon,
   BrowserIcon as HugeBrowserIcon,
   Building06Icon as HugeBuilding06Icon,
   Calendar03Icon as HugeCalendar03Icon,
@@ -75,6 +76,7 @@ import {
   Logout01Icon as HugeLogout01Icon,
   MarketAnalysisIcon as HugeMarketAnalysisIcon,
   Message01Icon as HugeMessage01Icon,
+  Mic01Icon as HugeMic01Icon,
   NotificationSquareIcon as HugeNotificationSquareIcon,
   PackageDeliveredIcon as HugePackageDeliveredIcon,
   PackageOpenIcon as HugePackageOpenIcon,
@@ -354,6 +356,8 @@ export const Eye_ = defineIcon(Eye, 'Eye')
 export { Eye_ as Eye }
 export const Undo = defineIcon(HugeUndo02Icon, 'Undo')
 export const Redo = defineIcon(HugeRedo02Icon, 'Redo')
+export const Mic = defineIcon(HugeMic01Icon, 'Mic')
+export const CornerDownRight = defineIcon(HugeArrowMoveDownRightIcon, 'CornerDownRight')
 export const PanelTop = defineIcon(HugeLayoutTopIcon, 'PanelTop')
 export const PanelBottom = defineIcon(HugeLayoutBottomIcon, 'PanelBottom')
 export const ListView = defineIcon(HugeListViewIcon, 'ListView')
