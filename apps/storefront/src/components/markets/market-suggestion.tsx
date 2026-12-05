@@ -110,7 +110,7 @@ export default function MarketSuggestion() {
       aria-labelledby={headingId}
       onCancel={handleCancel}
       onClick={handleBackdrop}
-      className="m-auto w-[min(26rem,calc(100vw-2rem))] max-w-none overflow-visible rounded-lg border border-line bg-surface p-0 text-ink shadow-lg transition-[opacity,scale] duration-200 ease-out [overflow-wrap:anywhere] backdrop:bg-black/50 starting:scale-[0.97] starting:opacity-0 motion-reduce:transition-none"
+      className="m-auto! w-[min(26rem,calc(100vw-2rem))] max-w-none overflow-visible rounded-lg border border-line bg-surface p-0 text-ink shadow-lg transition-[opacity,scale] duration-200 ease-out [overflow-wrap:anywhere] backdrop:bg-black/50 starting:scale-[0.97] starting:opacity-0 motion-reduce:transition-none"
     >
       <div className="relative flex flex-col items-center gap-4 p-6 text-center">
         <button
