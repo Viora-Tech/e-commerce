@@ -3,11 +3,12 @@
 import { siteConfig } from '@commerce/config/site'
 import {
   AiIcon,
+  FileText,
   HelpCircle,
+  ImageIcon,
   Layers,
   Palette,
-  type Plus,
-  Puzzle,
+  Plus,
   Settings,
 } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
@@ -16,24 +17,25 @@ import type { ReactElement, ReactNode } from 'react'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
 import { CHROME_FOCUS, CHROME_TRANSITION } from '@/lib/customize-chrome'
-
-export type RailPanel = 'add' | 'ai' | 'pages' | 'sections' | 'apps' | 'theme' | 'settings' | 'help'
+import type { RailPanel } from '@/lib/customize-panel'
 
 type CustomizeRailProps = {
   active: RailPanel
   onChange: (panel: RailPanel) => void
-  /** The store's logo for the tile at the top; its first letter when it has none. */
-  store: { name: string; logoUrl: string | null }
 }
 
+type RailItem = 'sections' | 'add' | 'ai' | 'pages' | 'media' | 'theme' | 'settings'
+
 /**
- * The rail's panels. Add section opens from Layers' "+ Add" (and `/`), and pages from the top
- * bar's page picker, which also creates and manages templates, so neither repeats here.
+ * The rail's panels, top to bottom as in Figma 682:82056. App embeds and Audit have no button:
+ * they open from the top bar's ⋯ menu.
  */
-const ITEMS: { panel: RailPanel; icon: typeof Plus }[] = [
-  { panel: 'ai', icon: AiIcon },
+const ITEMS: { panel: RailItem; icon: typeof Plus }[] = [
   { panel: 'sections', icon: Layers },
-  { panel: 'apps', icon: Puzzle },
+  { panel: 'add', icon: Plus },
+  { panel: 'ai', icon: AiIcon },
+  { panel: 'pages', icon: FileText },
+  { panel: 'media', icon: ImageIcon },
   { panel: 'theme', icon: Palette },
   { panel: 'settings', icon: Settings },
 ]
@@ -54,33 +56,20 @@ const ITEM = cn(
 const ACTIVE = 'bg-primary-soft text-primary hover:bg-primary-soft hover:text-primary'
 
 /**
- * The far-left icon rail (Figma 369:4864): the store's tile on top, the panels in the middle,
- * help pinned to the bottom. Each button names itself in a tooltip on the right.
+ * The far-left icon rail (Figma 682:82056): the panels from the top, help pinned to the bottom.
+ * Each button names itself in a tooltip on the right.
  */
-export default function CustomizeRail({ active, onChange, store }: CustomizeRailProps) {
+export default function CustomizeRail({ active, onChange }: CustomizeRailProps) {
   // Hooks
   const copy = useCopy(customizeContent.rail)
 
   // Render logic
-  const initial = (store.name.charAt(0) || siteConfig.brand.name.charAt(0)).toUpperCase()
-
   return (
     <nav
       aria-label={copy.label}
       className="flex w-16 shrink-0 flex-col items-center gap-3 border-r border-border bg-card py-4"
     >
-      <span
-        aria-hidden
-        className="key-primary flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-[0.5625rem] text-caption font-semibold"
-      >
-        {store.logoUrl ? (
-          // biome-ignore lint/performance/noImgElement: the store's own small logo, from any host.
-          <img src={store.logoUrl} alt="" className="size-full bg-card object-contain p-0.5" />
-        ) : (
-          initial
-        )}
-      </span>
-      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3">
+      <div className="flex min-h-0 flex-1 flex-col items-center gap-3">
         {ITEMS.map(({ panel, icon: Icon }) => (
           <RailTip
             key={panel}

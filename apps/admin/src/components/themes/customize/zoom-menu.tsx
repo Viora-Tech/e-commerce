@@ -22,7 +22,7 @@ import {
 } from '@/lib/customize-zoom'
 
 /**
- * The top bar's "1440 PX / 60 %" readout (Figma builder top bar): the width the page is laid
+ * The top bar's "1440 PX · 76%" readout (Figma 682:82056): the width the page is laid
  * out at and the canvas zoom. It opens zoom in / out, Fit and the fixed 25–200 % levels.
  */
 export default function ZoomMenu() {
@@ -42,9 +42,11 @@ export default function ZoomMenu() {
         aria-label={copy.label(devicePx, pct)}
         title={copy.label(devicePx, pct)}
         className={cn(
-          'flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2 text-caption text-muted-foreground tabular-nums transition-colors duration-150 hover:bg-muted/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/70 focus-visible:outline-none data-[popup-open]:bg-muted/60 data-[popup-open]:text-foreground motion-reduce:transition-none',
+          'flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2 font-mono text-caption text-muted-foreground tabular-nums transition-colors duration-150 hover:bg-muted/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/70 focus-visible:outline-none data-[popup-open]:bg-muted/60 data-[popup-open]:text-foreground motion-reduce:transition-none',
         )}
       >
+        <span>{copy.px(devicePx)}</span>
+        <span aria-hidden>·</span>
         <span>{pct}</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="center" className="min-w-40">

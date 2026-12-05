@@ -44,7 +44,6 @@ import type { PreviewDevice } from '../theme-preview'
 import { previewUrl, type ThemeItem } from '../theme-types'
 import ThemeVersionHistory from '../theme-version-history'
 import AppsPanel from './apps-panel'
-import CanvasDock from './canvas-dock'
 import CreateTemplateDialog, { type AlternateKind } from './create-template-dialog'
 import CustomizeContexts from './customize-contexts'
 import CustomizeHotkeys from './customize-hotkeys'
@@ -72,7 +71,7 @@ type CustomizeEditorProps = {
   preloadedLiquid?: LiquidEditorInfo | null | undefined
   /** The store being edited: the rail's tile and the left panel's heading. */
   store: { id: string | null; name: string; domain: string; logoUrl: string | null }
-  /** The signed-in member, for the top bar's avatar. */
+  /** The signed-in member, named in Version history. */
   user: { name: string; email: string }
   /** AI is set up (the "AI connected" chip) and the assistant is on for this member (AI tab). */
   ai: { connected: boolean; assistant: boolean }
@@ -343,10 +342,7 @@ export default function CustomizeEditor({
       previewHref={previewUrl(origin, record.previewToken, previewPath)}
       codeHref={routes.onlineStore.themeCode(record.id)}
       aiConnected={ai.connected}
-      user={user}
-      modeSwitch={
-        <CanvasDock mode={mode} darkMode={settings.darkMode.enabled} onMode={setModePick} />
-      }
+      preview={{ mode, darkMode: settings.darkMode.enabled, onMode: setModePick }}
       onDevice={setDevice}
       onDiscard={handleDiscard}
       onSave={handleSave}

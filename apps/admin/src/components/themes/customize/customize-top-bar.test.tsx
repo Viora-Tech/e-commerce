@@ -14,8 +14,8 @@ vi.mock('@/lib/customize-puck', async (original) => ({
   useCustomizePuck: (select: (s: unknown) => unknown) =>
     select({ history: { back: vi.fn(), forward: vi.fn(), hasPast: false, hasFuture: false } }),
 }))
-vi.mock('@/components/layout/user-menu', () => ({ default: () => null }))
 vi.mock('./zoom-menu', () => ({ default: () => null }))
+vi.mock('./editor-more-menu', () => ({ default: () => null }))
 
 function setup(props: Partial<ComponentProps<typeof CustomizeTopBar>>) {
   const handlers = {
@@ -36,10 +36,9 @@ function setup(props: Partial<ComponentProps<typeof CustomizeTopBar>>) {
       device="desktop"
       previewHref="/preview"
       codeHref="/code"
-      modeSwitch={null}
+      preview={{ mode: 'light', darkMode: false, onMode: vi.fn() }}
       pickers={null}
       aiConnected={false}
-      user={{ name: 'Owner', email: 'owner@example.com' }}
       {...handlers}
       {...props}
     />,
@@ -57,9 +56,11 @@ describe('CustomizeTopBar: Save and Publish (Figma 369:126247)', () => {
     expect(screen.getByText(themesContent.editor.draft)).toBeTruthy()
   })
 
-  it('puts Save beside Publish on a draft theme with changes, and the chip says so', async () => {
+  it('puts Save beside Publish on a draft theme with changes, and the status says so', async () => {
     const { onSave, onPublish, user } = setup({ dirty: true })
-    expect(screen.getAllByText(copy.unsaved).length).toBeGreaterThan(0)
+    expect(screen.getByRole('status').textContent).toBe(copy.unsaved)
+    // The chip keeps naming the theme's state (Figma 682:82056).
+    expect(screen.getByText(themesContent.editor.draft)).toBeTruthy()
     await user.click(button(copy.save) as HTMLElement)
     expect(onSave).toHaveBeenCalled()
     await user.click(button(copy.publish) as HTMLElement)
@@ -96,5 +97,23 @@ describe('CustomizeTopBar: Save and Publish (Figma 369:126247)', () => {
       new KeyboardEvent('keydown', { key: 's', metaKey: true, bubbles: true }),
     )
     expect(onSave).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows "All changes saved" when nothing is unsaved', () => {
+    setup({ live: true })
+    expect(screen.getByRole('status').textContent).toBe(copy.upToDate)
+    expect(screen.getByText(themesContent.editor.live)).toBeTruthy()
+  })
+
+  it('says Saving… while Save runs', () => {
+    setup({ live: true, dirty: true, saving: true })
+    expect(screen.getByRole('status').textContent).toBe(copy.saving)
+  })
+
+  it('goes back to Themes with an icon-only chevron', () => {
+    setup({})
+    const back = screen.getByRole('button', { name: themesContent.editor.back })
+    expect(back.getAttribute('href')).toBeTruthy()
+    expect(back.textContent).toBe('')
   })
 })

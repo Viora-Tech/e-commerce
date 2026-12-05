@@ -12,7 +12,7 @@ export const customizeContent = {
     add: 'Add section',
     ai: 'Build with AI',
     pages: 'Pages',
-    apps: 'App embeds',
+    media: 'Media',
     theme: 'Theme settings',
     settings: 'Page settings',
     help: 'Help with the editor',

@@ -1,4 +1,4 @@
-/** SOURCE OF TRUTH: the "Interactive preview" switch's state — WHAT: whether the Customize canvas shows the imported theme's page with its own scripts running / WHY: the canvas (customize-layout) owns the state and the top bar draws the switch, so it never floats over the store page */
+/** SOURCE OF TRUTH: the "Interactive preview" switch's state — WHAT: whether the Customize canvas shows the imported theme's page with its own scripts running / WHY: the canvas (customize-layout) owns the state and the top bar's ⋯ menu draws the switch, so it never floats over the store page */
 'use client'
 
 import { createContext, useContext } from 'react'

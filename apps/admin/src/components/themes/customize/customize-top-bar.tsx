@@ -5,7 +5,6 @@ import {
   Eye,
   Globe,
   Monitor,
-  MoreHorizontal,
   Redo,
   Save,
   Smartphone,
@@ -14,31 +13,20 @@ import {
 } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import { Button } from '@commerce/ui/shadcn/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@commerce/ui/shadcn/dropdown-menu'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import StatusChip from '@/components/layout/status-chip'
-import UserMenu from '@/components/layout/user-menu'
 import { customizeContent } from '@/data/customize'
 import { themesContent } from '@/data/themes'
 import { useCopy } from '@/hooks/use-copy'
 import { useCustomizePuck } from '@/lib/customize-puck'
 import type { EditorKey } from '@/lib/customize-shortcuts'
 import { displayThemeName } from '@/lib/customize-theme-name'
-import { initials } from '@/lib/initials'
 import { routes } from '@/lib/routes'
 import { useEditorKeys } from '@/lib/use-editor-keys'
 import type { PreviewDevice } from '../theme-preview'
-import FullViewButton from './full-view-button'
-import ThemeScriptsToggle from './theme-scripts-toggle'
+import EditorMoreMenu from './editor-more-menu'
+import SaveStatus from './save-status'
 import ZoomMenu from './zoom-menu'
 
 type CustomizeTopBarProps = {
@@ -57,12 +45,10 @@ type CustomizeTopBarProps = {
   codeHref: string
   /** Template and resource pickers. */
   pickers: ReactNode
-  /** The light and dark preview switch, beside the device switch. */
-  modeSwitch: ReactNode
-  /** An AI gateway is set up: the green "AI connected" chip shows. */
+  /** The preview's light or dark look, switched from the ⋯ menu when the theme has a dark mode. */
+  preview: { mode: 'light' | 'dark'; darkMode: boolean; onMode: (mode: 'light' | 'dark') => void }
+  /** An AI gateway is set up: "AI connected" shows in the ⋯ menu. */
   aiConnected: boolean
-  /** The signed-in member, for the avatar and its menu at the far right. */
-  user: { name: string; email: string }
   onDevice: (device: PreviewDevice) => void
   onDiscard: () => void
   onSave: () => void
@@ -81,12 +67,12 @@ const ICON_BUTTON =
   'flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors duration-150 hover:bg-muted/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/70 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40 motion-reduce:transition-none [&_svg]:size-4'
 
 /**
- * Customize's bar (Figma 369:4810): back to Themes, theme name and Live chip on the left; the
- * page switcher centred; device switch, the "1440 PX / 60 %" zoom readout, "AI connected", undo
- * and redo, Preview, Save, Publish and the member's avatar on the right.
- * With changes the chip reads "Unsaved changes" (Figma 369:126247). On a draft theme Save
- * (outline, only with changes) keeps them and Publish (the key button) makes the theme live,
- * saving first. On the live theme saving is publishing, so Publish alone commits the changes.
+ * Customize's bar (Figma 682:82056): an icon-only back chevron, the theme name and its Live or
+ * Draft chip on the left; the page switcher, the device switch and the "1440 PX · 76%" zoom
+ * readout in the centre; undo, redo, the save status, Preview, Save or Publish and ⋯ on the
+ * right. Everything else (full view, light/dark preview, theme scripts, Audit, App embeds) is in
+ * the ⋯ menu. On a draft theme Save (outline, only with changes) keeps the changes and Publish
+ * (the key button) makes the theme live, saving first. On the live theme saving is publishing.
  */
 export default function CustomizeTopBar({
   name,
@@ -100,9 +86,8 @@ export default function CustomizeTopBar({
   previewHref,
   codeHref,
   pickers,
-  modeSwitch,
+  preview,
   aiConnected,
-  user,
   onDevice,
   onDiscard,
   onSave,
@@ -130,29 +115,27 @@ export default function CustomizeTopBar({
       <div className="flex min-w-0 items-center gap-3">
         <Button
           variant="ghost"
-          className="gap-1.5 rounded-lg px-2"
+          size="icon"
+          className="shrink-0 rounded-lg"
+          aria-label={editor.back}
           title={editor.back}
           nativeButton={false}
           render={<Link href={routes.onlineStore.themes()} />}
         >
           <ChevronLeftIcon aria-hidden weight="regular" className="size-4" />
-          {copy.themes}
         </Button>
+        <span aria-hidden className="h-5 w-px shrink-0 bg-border" />
         <div className="flex min-w-0 items-center gap-2">
           <h1 className="truncate text-sm leading-5 font-semibold text-foreground normal-case">
             {displayThemeName(name)}
           </h1>
-          {dirty ? (
-            <StatusChip tone="attention">{copy.unsaved}</StatusChip>
-          ) : (
-            <StatusChip tone={live ? 'success' : 'neutral'}>
-              {live ? editor.live : editor.draft}
-            </StatusChip>
-          )}
+          <StatusChip tone={live ? 'success' : 'neutral'}>
+            {live ? editor.live : editor.draft}
+          </StatusChip>
         </div>
       </div>
-      <div className="flex items-center gap-2">{pickers}</div>
-      <div className="flex items-center justify-end gap-2">
+      <div className="flex items-center gap-2">
+        {pickers}
         <fieldset
           aria-label={copy.device}
           className="m-0 flex min-w-0 items-center gap-0.5 rounded-[0.625rem] bg-muted p-[0.1875rem]"
@@ -176,10 +159,9 @@ export default function CustomizeTopBar({
             </button>
           ))}
         </fieldset>
-        {modeSwitch}
-        <ThemeScriptsToggle />
         <ZoomMenu />
-        <FullViewButton className={ICON_BUTTON} />
+      </div>
+      <div className="flex min-w-0 items-center justify-end gap-2">
         <button
           type="button"
           onClick={history.back}
@@ -200,9 +182,7 @@ export default function CustomizeTopBar({
         >
           <Redo aria-hidden weight="regular" />
         </button>
-        <span role="status" aria-live="polite" className="sr-only">
-          {dirty ? copy.unsaved : copy.upToDate}
-        </span>
+        <SaveStatus dirty={dirty} saving={saving} />
         <Button
           variant="outline"
           nativeButton={false}
@@ -211,38 +191,6 @@ export default function CustomizeTopBar({
           <Eye aria-hidden />
           {copy.preview}
         </Button>
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <Button
-                variant="ghost"
-                size="icon"
-                className="rounded-lg"
-                aria-label={copy.more}
-                title={copy.more}
-              >
-                <MoreHorizontal aria-hidden className="size-4" />
-              </Button>
-            }
-          />
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={onVersions}>{copy.versions}</DropdownMenuItem>
-            <DropdownMenuItem render={<Link href={codeHref} />}>{copy.editCode}</DropdownMenuItem>
-            <DropdownMenuItem disabled={!dirty || saving} onClick={onDiscard}>
-              {copy.discard}
-            </DropdownMenuItem>
-            {aiConnected ? (
-              <>
-                <DropdownMenuSeparator />
-                <DropdownMenuGroup>
-                  <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">
-                    {copy.aiConnected}
-                  </DropdownMenuLabel>
-                </DropdownMenuGroup>
-              </>
-            ) : null}
-          </DropdownMenuContent>
-        </DropdownMenu>
         {!live && dirty ? (
           <Button
             loading={saving && !publishing}
@@ -272,12 +220,14 @@ export default function CustomizeTopBar({
             {copy.publish}
           </Button>
         ) : null}
-        <UserMenu
-          user={user}
-          bugReports={false}
-          triggerLabel={copy.account}
-          triggerClassName="flex size-8 shrink-0 items-center justify-center rounded-full bg-avatar text-caption leading-[1.1875rem] font-semibold text-avatar-foreground transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
-          trigger={initials(user.name, user.email)}
+        <EditorMoreMenu
+          dirty={dirty}
+          saving={saving}
+          codeHref={codeHref}
+          aiConnected={aiConnected}
+          preview={preview}
+          onDiscard={onDiscard}
+          onVersions={onVersions}
         />
       </div>
     </header>

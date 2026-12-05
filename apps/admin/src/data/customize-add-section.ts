@@ -1,4 +1,4 @@
-/** Copy for Customize › Add section: the section/block browser, the apps tab and the audit tab. */
+/** Copy for Customize › Add section: the section/block browser, the apps tab and the audit panel. */
 export const addSectionContent = {
   addSection: {
     search: 'Search layouts',
@@ -118,8 +118,6 @@ export const addSectionContent = {
     },
   },
   audit: {
-    tabs: { sections: 'Sections', audit: 'Audit' },
-    tabsLabel: 'Sections or audit',
     hint: 'Things on this page shoppers could trip over. Pick one to fix it.',
     empty: 'Nothing to fix',
     emptyHint: 'Pictures have descriptions, buttons go somewhere and the colours are easy to read.',

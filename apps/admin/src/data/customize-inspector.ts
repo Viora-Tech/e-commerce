@@ -43,6 +43,7 @@ export const inspectorContent = {
     codePublished: (n: number) =>
       n === 1 ? '1 file from Edit code published too.' : `${n} files from Edit code published too.`,
     upToDate: 'All changes saved',
+    saving: 'Saving…',
     draftFailed: 'Could not keep your draft. Check your connection.',
     discard: 'Discard',
     discarded: 'Changes discarded',
@@ -51,7 +52,11 @@ export const inspectorContent = {
     editCode: 'Edit code',
     versions: 'Version history',
     aiConnected: 'AI connected',
-    account: 'Your account',
+    /** The ⋯ menu's views of the left panel that have no rail button (Figma 682:82056). */
+    audit: 'Audit this page',
+    appEmbeds: 'App embeds',
+    previewDark: 'Preview in dark mode',
+    previewLight: 'Preview in light mode',
   },
   image: {
     choose: 'Choose image',
@@ -130,6 +135,10 @@ export const inspectorContent = {
     apps: 'App embeds',
     settings: 'Page settings',
     help: 'Help',
+    audit: 'Audit',
+    media: 'Media',
+    mediaSoon:
+      'Your store’s pictures will be here, ready to drag onto the page. For now, pick a picture in an image setting.',
   },
   link: {
     placeholder: 'Choose a link',

@@ -14,6 +14,7 @@ import { type AskAiRequest, onAskAi } from '@/lib/customize-canvas-events'
 import { CHROME_PANEL } from '@/lib/customize-chrome'
 import type { InsertTarget } from '@/lib/customize-insert'
 import { InsertContext } from '@/lib/customize-insert-context'
+import { PanelOpenerContext, type RailPanel } from '@/lib/customize-panel'
 import { useCustomizePuck } from '@/lib/customize-puck'
 import type { ResourceKind } from '@/lib/customize-resource'
 import type { EditorKey } from '@/lib/customize-shortcuts'
@@ -25,15 +26,18 @@ import type { PreviewDevice } from '../theme-preview'
 import AddSectionDialog from './add-section-dialog'
 import AddSectionPanel from './add-section-panel'
 import AiPanel from './ai-panel'
-import CustomizeRail, { type RailPanel } from './customize-rail'
+import AuditPanel from './audit-panel'
+import CustomizeRail from './customize-rail'
 import FullViewExit from './full-view-exit'
 import HelpPanel from './help-panel'
+import MediaPanel from './media-panel'
 import PageSettingsPanel from './page-settings-panel'
 import PanelIdentity from './panel-identity'
 import PanelTitle from './panel-title'
 import PanelToggle from './panel-toggle'
+import PhoneBody, { PHONE_CHROME } from './phone-body'
 import SectionInspector from './section-inspector'
-import SectionsPanel from './sections-panel'
+import SectionsTree from './sections-tree'
 import ShortcutsDialog from './shortcuts-dialog'
 import ThemeScriptsFrame from './theme-scripts-frame'
 
@@ -47,6 +51,8 @@ const PANEL_SLIDE =
   'transition-[width] duration-[var(--duration-modal)] ease-drawer motion-reduce:transition-none'
 const PANEL_CONTENT =
   'transition-[opacity,transform] duration-[var(--duration-popover)] ease-out motion-reduce:transition-none'
+/** The tallest phone screen drawn, in CSS px at 100% (an iPhone's 390 × 844 viewport). */
+const PHONE_SCREEN_PX = 844
 
 type CustomizeLayoutProps = {
   topBar: ReactNode
@@ -59,7 +65,7 @@ type CustomizeLayoutProps = {
   /** Floating controls over the bottom of the canvas. */
   device: PreviewDevice
   loading: boolean
-  /** The store, for the rail's tile and the left panel's "<Store> · <Template>" heading. */
+  /** The store, for the left panel's "<Store> · <Template>" heading and the AI panel. */
   store: { id: string | null; name: string; domain: string; logoUrl: string | null }
   /** The open template's name, as the page switcher shows it. */
   templateLabel: string
@@ -174,6 +180,8 @@ export default function CustomizeLayout({
   // its switch.
   const titles: Partial<Record<RailPanel, string>> = {
     apps: panels.apps,
+    media: panels.media,
+    audit: panels.audit,
     settings: panels.settings,
     help: panels.help,
   }
@@ -190,7 +198,9 @@ export default function CustomizeLayout({
       />
     ),
     pages,
-    sections: <SectionsPanel onOpenTheme={() => setPanel('theme')} templateLabel={templateLabel} />,
+    sections: <SectionsTree templateLabel={templateLabel} />,
+    media: <MediaPanel />,
+    audit: <AuditPanel onOpenTheme={() => setPanel('theme')} />,
     apps,
     theme: settings,
     help: <HelpPanel />,
@@ -221,149 +231,159 @@ export default function CustomizeLayout({
   // Nothing picked, nothing to edit: the panel used to sit there saying so and squeeze the
   // preview (audit #128). It slides in when a section is selected.
   const showRight = view.right && !view.full && Boolean(selectedItem)
+  // The phone preview sits in a phone body (Figma 685:4123); its notch strip and rim come off the
+  // screen's height.
+  const phone = device === 'mobile' && !view.full
+  const screenHeight = phone
+    ? `min(${room.height}px - ${PHONE_CHROME}, ${PHONE_SCREEN_PX * zoom}px)`
+    : `${room.height}px`
+  const canvas = (
+    <div
+      style={{ width: devicePx * zoom, height: screenHeight }}
+      className={cn(
+        'shrink-0 overflow-clip bg-card',
+        !phone && 'mx-auto',
+        !fullBleed && !phone && 'rounded-[0.625rem] shadow-popover',
+        resize && `transition-[width] ${resize}`,
+        room.width === 0 && 'invisible',
+        loading && 'pointer-events-none opacity-60 transition-opacity duration-200',
+      )}
+    >
+      <div
+        style={{
+          width: devicePx,
+          height: `calc(${screenHeight} / ${zoom})`,
+          transform: `scale(${zoom})`,
+        }}
+        className={cn(
+          'relative origin-top-left',
+          resize && `transition-[width,transform] ${resize}`,
+        )}
+      >
+        <Puck.Preview />
+        {scripts && scriptsFrame ? <ThemeScriptsFrame {...scriptsFrame} /> : null}
+      </div>
+    </div>
+  )
 
   return (
     <EditorViewContext.Provider value={view}>
       <CanvasZoomContext.Provider value={zoomState}>
         <ThemeScriptsViewContext value={scriptsView}>
           <InsertContext.Provider value={setInserting}>
-            <div data-editor-chrome="" className="flex h-svh flex-col bg-sidebar">
-              {view.full ? null : topBar}
-              <div className={cn('flex min-h-0 flex-1', !view.full && 'border-t border-border')}>
-                {view.full ? null : (
-                  <CustomizeRail active={panel} onChange={openPanel} store={store} />
-                )}
-                <aside
-                  inert={!showLeft}
-                  aria-hidden={!showLeft}
-                  className={cn(
-                    CHROME_PANEL,
-                    PANEL_SLIDE,
-                    showLeft ? 'w-[19rem] border-r border-border' : 'w-0',
-                  )}
-                >
-                  <div
+            <PanelOpenerContext value={openPanel}>
+              <div data-editor-chrome="" className="flex h-svh flex-col bg-sidebar">
+                {view.full ? null : topBar}
+                <div className={cn('flex min-h-0 flex-1', !view.full && 'border-t border-border')}>
+                  {view.full ? null : <CustomizeRail active={panel} onChange={openPanel} />}
+                  <aside
+                    inert={!showLeft}
+                    aria-hidden={!showLeft}
                     className={cn(
-                      'flex min-h-0 w-[19rem] flex-1 flex-col',
-                      PANEL_CONTENT,
-                      !showLeft && '-translate-x-3 opacity-0',
-                    )}
-                  >
-                    {panel === 'add' || panel === 'sections' ? (
-                      <PanelIdentity
-                        title={identity.title(store.name, templateLabel)}
-                        domain={store.domain}
-                      />
-                    ) : null}
-                    {panel === 'sections' ? (
-                      <PanelTitle
-                        size="md"
-                        title={panels.sections}
-                        action={
-                          <Button variant="outline" onClick={() => setPanel('add')}>
-                            <Plus aria-hidden />
-                            {panels.addSection}
-                          </Button>
-                        }
-                      />
-                    ) : null}
-                    {title ? <PanelTitle title={title} /> : null}
-                    <AnimatePresence mode="wait" initial={false}>
-                      <motion.div
-                        key={panel}
-                        initial={reducedMotion ? false : { opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={reducedMotion ? undefined : { opacity: 0 }}
-                        transition={{ duration: reducedMotion ? 0 : 0.15, ease: 'easeOut' }}
-                        className={cn(
-                          'flex min-h-0 flex-1 flex-col',
-                          // The Add panel sits in the panel's own 16px gutter (Figma 369:4899).
-                          panel === 'add' && 'px-4 pt-4',
-                          // The Add panel (AddSectionBrowser, `fill`) owns its own internal
-                          // scroll below a sticky search box and tabs — scrolling here too
-                          // would carry that header away with the list. Every other panel
-                          // (Sections tree, Theme settings) has no such header and still
-                          // wants this level to scroll.
-                          panel === 'add' || panel === 'pages' || panel === 'ai'
-                            ? 'overflow-hidden'
-                            : 'overflow-y-auto',
-                        )}
-                      >
-                        {panelContent}
-                      </motion.div>
-                    </AnimatePresence>
-                  </div>
-                </aside>
-                <main id="main" className="relative flex min-w-0 flex-1 bg-muted">
-                  {/* The page is laid out at the device's real width and scaled (CSS transform) to
-                the zoom; the outer box takes the scaled size, so a zoom wider than the space
-                scrolls sideways. Inside the canvas everything keeps its own coordinates. */}
-                  <div
-                    ref={setStage}
-                    data-canvas-stage=""
-                    className={cn(
-                      'flex min-h-0 min-w-0 flex-1 overflow-x-auto overflow-y-hidden',
-                      !view.full && 'p-3 px-6',
+                      CHROME_PANEL,
+                      PANEL_SLIDE,
+                      showLeft ? 'w-[19rem] border-r border-border' : 'w-0',
                     )}
                   >
                     <div
-                      style={{ width: devicePx * zoom, height: room.height }}
                       className={cn(
-                        'mx-auto shrink-0 overflow-clip bg-card',
-                        !fullBleed && 'rounded-[0.625rem] shadow-popover',
-                        resize && `transition-[width] ${resize}`,
-                        room.width === 0 && 'invisible',
-                        loading && 'pointer-events-none opacity-60 transition-opacity duration-200',
+                        'flex min-h-0 w-[19rem] flex-1 flex-col',
+                        PANEL_CONTENT,
+                        !showLeft && '-translate-x-3 opacity-0',
                       )}
                     >
-                      <div
-                        style={{
-                          width: devicePx,
-                          height: room.height / zoom,
-                          transform: `scale(${zoom})`,
-                        }}
-                        className={cn(
-                          'relative origin-top-left',
-                          resize && `transition-[width,transform] ${resize}`,
-                        )}
-                      >
-                        <Puck.Preview />
-                        {scripts && scriptsFrame ? <ThemeScriptsFrame {...scriptsFrame} /> : null}
-                      </div>
+                      {panel === 'add' || panel === 'sections' ? (
+                        <PanelIdentity
+                          title={identity.title(store.name, templateLabel)}
+                          domain={store.domain}
+                        />
+                      ) : null}
+                      {panel === 'sections' ? (
+                        <PanelTitle
+                          size="md"
+                          title={panels.sections}
+                          action={
+                            <Button variant="outline" onClick={() => setPanel('add')}>
+                              <Plus aria-hidden />
+                              {panels.addSection}
+                            </Button>
+                          }
+                        />
+                      ) : null}
+                      {title ? <PanelTitle title={title} /> : null}
+                      <AnimatePresence mode="wait" initial={false}>
+                        <motion.div
+                          key={panel}
+                          initial={reducedMotion ? false : { opacity: 0 }}
+                          animate={{ opacity: 1 }}
+                          exit={reducedMotion ? undefined : { opacity: 0 }}
+                          transition={{ duration: reducedMotion ? 0 : 0.15, ease: 'easeOut' }}
+                          className={cn(
+                            'flex min-h-0 flex-1 flex-col',
+                            // The Add panel sits in the panel's own 16px gutter (Figma 369:4899).
+                            panel === 'add' && 'px-4 pt-4',
+                            // The Add panel (AddSectionBrowser, `fill`) owns its own internal
+                            // scroll below a sticky search box and tabs — scrolling here too
+                            // would carry that header away with the list. Every other panel
+                            // (Sections tree, Theme settings) has no such header and still
+                            // wants this level to scroll.
+                            panel === 'add' || panel === 'pages' || panel === 'ai'
+                              ? 'overflow-hidden'
+                              : 'overflow-y-auto',
+                          )}
+                        >
+                          {panelContent}
+                        </motion.div>
+                      </AnimatePresence>
                     </div>
-                  </div>
-                  {view.full ? null : (
-                    <>
-                      <PanelToggle side="left" />
-                      <PanelToggle side="right" />
-                    </>
-                  )}
-                  <FullViewExit />
-                </main>
-                <aside
-                  inert={!showRight}
-                  aria-hidden={!showRight}
-                  data-inspector=""
-                  className={cn(
-                    CHROME_PANEL,
-                    PANEL_SLIDE,
-                    showRight ? 'w-[21.25rem] border-l border-border' : 'w-0',
-                  )}
-                >
-                  <div
+                  </aside>
+                  <main id="main" className="relative flex min-w-0 flex-1 bg-muted">
+                    {/* The page is laid out at the device's real width and scaled (CSS transform) to
+                the zoom; the outer box takes the scaled size, so a zoom wider than the space
+                scrolls sideways. Inside the canvas everything keeps its own coordinates. */}
+                    <div
+                      ref={setStage}
+                      data-canvas-stage=""
+                      className={cn(
+                        'flex min-h-0 min-w-0 flex-1 overflow-x-auto overflow-y-hidden',
+                        !view.full && 'p-3 px-6',
+                      )}
+                    >
+                      {phone ? <PhoneBody>{canvas}</PhoneBody> : canvas}
+                    </div>
+                    {view.full ? null : (
+                      <>
+                        <PanelToggle side="left" />
+                        <PanelToggle side="right" />
+                      </>
+                    )}
+                    <FullViewExit />
+                  </main>
+                  <aside
+                    inert={!showRight}
+                    aria-hidden={!showRight}
+                    data-inspector=""
                     className={cn(
-                      'flex min-h-0 w-[21.25rem] flex-1 flex-col',
-                      PANEL_CONTENT,
-                      !showRight && 'translate-x-3 opacity-0',
+                      CHROME_PANEL,
+                      PANEL_SLIDE,
+                      showRight ? 'w-[21.25rem] border-l border-border' : 'w-0',
                     )}
                   >
-                    <SectionInspector />
-                  </div>
-                </aside>
+                    <div
+                      className={cn(
+                        'flex min-h-0 w-[21.25rem] flex-1 flex-col',
+                        PANEL_CONTENT,
+                        !showRight && 'translate-x-3 opacity-0',
+                      )}
+                    >
+                      <SectionInspector />
+                    </div>
+                  </aside>
+                </div>
               </div>
-            </div>
-            <AddSectionDialog target={inserting} onClose={() => setInserting(null)} />
-            <ShortcutsDialog open={shortcuts} onOpenChange={setShortcuts} />
+              <AddSectionDialog target={inserting} onClose={() => setInserting(null)} />
+              <ShortcutsDialog open={shortcuts} onOpenChange={setShortcuts} />
+            </PanelOpenerContext>
           </InsertContext.Provider>
         </ThemeScriptsViewContext>
       </CanvasZoomContext.Provider>
