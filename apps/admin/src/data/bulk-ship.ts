@@ -79,6 +79,8 @@ export const bulkShipContent = {
   payOnlineSent: (name: string | null) =>
     name ? `Payment link sent to ${name}` : 'Payment link sent to the customer',
   edit: (n: number) => `Edit order #${n}`,
+  /** The order number's link: it opens in a new tab so the ticked orders stay as they are. */
+  openOrder: (n: number) => `Open order #${n} in a new tab`,
   footer: {
     ready: 'Ready',
     readyValue: (n: number, total: number) => `${n} of ${total}`,

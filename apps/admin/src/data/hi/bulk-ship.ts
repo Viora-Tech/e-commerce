@@ -77,6 +77,7 @@ export default [
     payOnlineSent: (name) =>
       name ? `${name} को भुगतान का लिंक भेज दिया` : 'ग्राहक को भुगतान का लिंक भेज दिया',
     edit: (n) => `ऑर्डर #${n} बदलें`,
+    openOrder: (n) => `ऑर्डर #${n} नए टैब में खोलें`,
     footer: {
       ready: 'तैयार',
       readyValue: (n, total) => `${total} में से ${n}`,

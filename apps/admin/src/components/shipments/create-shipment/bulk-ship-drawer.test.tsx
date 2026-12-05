@@ -130,8 +130,18 @@ describe('BulkShipDrawer: editing a row in place', () => {
 
   it('opens from a click on the row itself', async () => {
     await open()
-    fireEvent.click(screen.getByText('#1043'))
+    fireEvent.click(screen.getByText('#1043').closest('td') as HTMLElement)
     expect(screen.getByRole('group', { name: 'Edit shipment · #1043' })).toBeTruthy()
+  })
+
+  it('links the order number to the order in a new tab, without opening the editor', async () => {
+    await open()
+    const link = screen.getByRole('link', { name: '#1043' })
+    expect(link.getAttribute('href')).toBe('/orders/b')
+    expect(link.getAttribute('target')).toBe('_blank')
+    expect(link.getAttribute('rel')).toBe('noopener')
+    fireEvent.click(link)
+    expect(screen.queryByRole('group', { name: 'Edit shipment · #1043' })).toBeNull()
   })
 
   it('keeps only one row open at a time', async () => {
