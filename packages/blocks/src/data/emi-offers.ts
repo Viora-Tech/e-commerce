@@ -1,26 +1,32 @@
 /**
- * Shopper copy for the EMI & pay later app: the line under the price and its plans list
- * (`app-blocks/emi-offers-block.tsx`, `emi-plans-list.tsx`). `@commerce/plugin-emi/copy`
- * re-exports it for the app.
+ * Shopper copy for the EMI & pay later app: the card under the price and its plans sheet
+ * (`app-blocks/emi-offers-block.tsx`, `emi-plans-list.tsx`, `emi-plan-row.tsx`).
+ * `@commerce/plugin-emi/copy` re-exports it for the app. Amounts arrive already formatted in
+ * whole rupees (`emi-offers-view.ts`).
  */
 export const emiOffersContent = {
   providers: { razorpay: 'Razorpay', snapmint: 'Snapmint', cashfree: 'Cashfree' },
-  /** The line: the provider's own plan ("or ₹1,250/month with Snapmint EMI"). */
-  line: (monthly: string, provider: string) => `or ${monthly}/month with ${provider} EMI`,
-  /** The line when the figure is worked out from common tenures, not the provider's terms. */
-  lineFrom: (monthly: string, provider: string) => `or from ${monthly}/month with ${provider} EMI`,
+  /** The small marks on the card. */
+  marks: { snapmint: 'snapmint', upi: 'UPI', razorpay: 'Razorpay', cashfree: 'Cashfree' },
+  badge: 'EMI',
+  /** The card's amount from the provider's own plan: "₹675/month". */
+  perMonth: (monthly: string) => `${monthly}/month`,
+  /** The card's amount when it is worked out from the price: "from ₹675/month". */
+  fromPerMonth: (monthly: string) => `from ${monthly}/month`,
+  noExtraCost: 'No extra cost',
   viewPlans: 'View plans',
-  heading: 'Pay in monthly instalments',
-  forPrice: (price: string) => `Plans for ${price}`,
-  /** One plan: "₹2,250/month × 3". */
-  plan: (monthly: string, months: number) => `${monthly}/month × ${months}`,
-  monthsLabel: (months: number) => `${months} months`,
-  /** Snapmint's part paid at checkout. */
-  downPayment: (amount: string) => `${amount} now`,
-  noCost: 'No cost EMI',
-  extra: (amount: string) => `${amount} more than the price in total`,
-  from: (monthly: string) => `from ${monthly}/month`,
-  estimate: 'Estimate. Your bank or lender sets the final plan at checkout.',
-  checkout: 'Pick EMI at checkout to choose a plan.',
+  /** The card as a screen reader hears it. */
+  cardLabel: (amount: string) => `EMI ${amount}. View plans`,
+  kicker: 'EMI & pay later',
+  heading: (price: string) => `${price} in easy monthly parts`,
+  tabs: { upi: 'UPI / Debit card', card: 'Credit card' },
+  /** One plan row: "₹675" then "/month × 3". */
+  months: (months: number) => `/month × ${months}`,
+  today: (amount: string) => `${amount} today`,
+  total: (amount: string) => `Total ${amount}`,
+  /** What a plan adds to the price in total. */
+  extra: (amount: string) => `+${amount}`,
+  estimate: 'Worked out from the price. The lender sets the real amount.',
+  checkout: 'You choose your plan at checkout. The final amount is set there.',
   close: 'Close',
 } as const

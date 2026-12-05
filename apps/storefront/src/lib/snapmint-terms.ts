@@ -11,12 +11,19 @@ import {
  * widget script (`@commerce/plugin-emi/offer`, `snapmint-script.ts`). Kept per merchant id in
  * this process for a few hours, so a product page asks Snapmint at most once in that time; a
  * failed read is kept for a short while and the page shows Snapmint as an estimate meanwhile.
- * The product page never waits long: past the timeout it goes on without the plans.
+ * The product page never waits long: past `WAIT_MS` it goes on without the plans (estimate),
+ * but the read itself carries on in the background (up to `READ_TIMEOUT_MS`) and fills the
+ * cache, so the next page has the real plans. Before, one slow first read (a cold dev server
+ * compiling the page, a slow TLS handshake) was aborted at 1.5 s and the failure kept for
+ * 10 minutes, so pages showed the estimate even though Snapmint answered fine.
  */
 
 const KEEP_MS = 6 * 60 * 60_000
 const KEEP_FAILED_MS = 10 * 60_000
-const TIMEOUT_MS = 1_500
+/** How long a product page waits for the plans. */
+const WAIT_MS = 1_500
+/** How long the read itself may take before it counts as failed. */
+const READ_TIMEOUT_MS = 10_000
 
 type Kept = { at: number; terms: SnapmintPlanTerms[] | null; ok: boolean }
 
@@ -26,7 +33,7 @@ const pending = new Map<string, Promise<SnapmintPlanTerms[] | null>>()
 async function readTerms(merchantId: string): Promise<SnapmintPlanTerms[] | null> {
   try {
     const res = await fetch(snapmintMerchantScriptUrl(merchantId), {
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(READ_TIMEOUT_MS),
       cache: 'no-store',
     })
     const terms = res.ok ? parseSnapmintPlanTerms(await res.text()) : null
@@ -53,5 +60,13 @@ export async function snapmintPlanTerms(
     pending.set(merchantId, run)
   }
   // A stale copy answers at once while the new read runs.
-  return hit?.ok ? hit.terms : run
+  if (hit?.ok) return hit.terms
+  return Promise.race([run, waited()])
+}
+
+/** Null after `WAIT_MS`: the page goes on with the estimate while the read finishes. */
+function waited(): Promise<null> {
+  return new Promise((resolve) => {
+    setTimeout(() => resolve(null), WAIT_MS).unref?.()
+  })
 }
