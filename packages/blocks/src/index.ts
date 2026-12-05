@@ -12,6 +12,7 @@ export type {
   EmiProviderId,
   EmiProviderOffer,
 } from './app-blocks/emi-offers-types'
+export { tileEmiLine } from './app-blocks/emi-offers-view'
 export {
   default as NotifyMeBlock,
   type NotifyMeBlockContext,
@@ -51,6 +52,7 @@ export { default as ZeroDriftCookieBanner } from './components/sections/zero-dri
 export { default as StoreActionsProvider } from './components/store-actions-provider'
 export { default as ThemeToggle } from './components/theme-toggle'
 export { emiOffersContent } from './data/emi-offers'
+export { EmiTileContext, type EmiTileOffer } from './emi-tile'
 export { type MenuCollection, type SearchShortcut, searchShortcuts } from './header-menu'
 export { formatPaise } from './money'
 export { MoneyFormatContext, useFormatCart, useFormatPaise, useMarketPricing } from './money-format'

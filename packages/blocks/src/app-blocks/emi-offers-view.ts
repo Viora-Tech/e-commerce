@@ -96,3 +96,16 @@ export function emiMarks(offer: EmiOffersContext): EmiMark[] {
     p.id === 'snapmint' ? ['snapmint', 'upi'] : [p.id],
   )
 }
+
+/**
+ * The small line under a product tile's price (`product-card-emi.tsx`): the same amount the
+ * product page's card names (the cheapest monthly, whole rupees), and whether it is only worked
+ * out from the price (then the tile says "from"). Null when there is no offer for the price.
+ */
+export function tileEmiLine(
+  offer: EmiOffersContext | null | undefined,
+): { monthly: string; estimate: boolean } | null {
+  if (!offer || offer.providers.length === 0) return null
+  const estimate = offer.providers.find((p) => p.id === offer.cheapest)?.estimate ?? true
+  return { monthly: formatRupees(offer.monthlyPaise), estimate }
+}

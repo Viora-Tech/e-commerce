@@ -283,6 +283,9 @@ export const themesContent = {
     ratingHelp: 'Stars from the Reviews app, on products that have reviews.',
     quickAdd: 'Show quick add',
     wishlist: 'Show wishlist',
+    emi: 'Show EMI on product cards',
+    emiHelp:
+      'A small "or ₹X/month with EMI" line under the price, when the EMI & pay later app is on. Not shown to shoppers abroad.',
   },
   cart: {
     type: 'Cart opens as',

@@ -10,7 +10,8 @@ import {
   withSnapmintTerms,
 } from '@commerce/plugin-emi/offer'
 import { eq } from 'drizzle-orm'
-import { snapmintPlanTerms } from './snapmint-terms'
+import { keptSnapmintPlanTerms, snapmintPlanTerms } from './snapmint-terms'
+import { storeRead } from './store-cache'
 
 /**
  * `installed: false` leaves the product page on its older built-in EMI hint.
@@ -49,4 +50,15 @@ export async function withSnapmintPlans(offers: StoreEmiOffers): Promise<StoreEm
   if (!offers.config || !offers.snapmintMerchantId) return offers
   const terms = await snapmintPlanTerms(offers.snapmintMerchantId)
   return { ...offers, config: withSnapmintTerms(offers.config, terms) }
+}
+
+/**
+ * The store's EMI config for product tiles in lists, with the merchant's Snapmint plans only
+ * when this process already holds them: a list page never waits for Snapmint, so on a cold
+ * cache the tiles show the estimate ("or from ₹X/month"). Same cached read as the product page.
+ */
+export async function storeTileEmi(storeId: string): Promise<EmiOffersConfig | null> {
+  const offers = await storeRead(storeId, 'emi-offers', (tx) => storeEmiOffers(tx, storeId))
+  if (!offers.config) return null
+  return withSnapmintTerms(offers.config, keptSnapmintPlanTerms(offers.snapmintMerchantId))
 }

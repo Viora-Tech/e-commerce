@@ -106,6 +106,8 @@ export function themeRootAttrs(theme: Theme): Record<string, string> {
     'data-card-rating': theme.cards.showRating ? 'on' : 'off',
     'data-card-quick-add': theme.cards.showQuickAdd ? 'on' : 'off',
     'data-card-wishlist': theme.cards.showWishlist ? 'on' : 'off',
+    // Our own themes only (an imported theme's shell has no such attributes): unset reads as on.
+    'data-card-emi': theme.cards.showEmi === false ? 'off' : 'on',
     'data-cart': theme.cart.type,
   }
 }

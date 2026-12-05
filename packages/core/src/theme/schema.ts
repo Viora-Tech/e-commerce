@@ -147,6 +147,12 @@ export const ThemeSchema = z.object({
       /** Quick add on every card (a section can still turn it on for itself). */
       showQuickAdd: z.boolean().default(false),
       showWishlist: z.boolean().default(true),
+      /**
+       * "or ₹X/month with EMI" under the price, from the EMI & pay later app. Unset means the
+       * theme's default: on for our own themes, off for an imported one
+       * (`cardShowsEmi` in `@commerce/blocks/imported-defaults`).
+       */
+      showEmi: z.boolean().optional(),
     })
     .default(DEFAULT_CARDS),
   /** Theme settings → Cart: the drawer or the cart page, and what it shows. */

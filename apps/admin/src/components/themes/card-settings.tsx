@@ -21,15 +21,13 @@ export default function CardSettings({ theme, onChange }: CardSettingsProps) {
   // Hooks
   const copy = useCopy(themesContent)
 
-  // Derived
-  const styles = STYLES.map((value) => ({ value, label: copy.cards.styles[value] }))
-  const ratios = RATIOS.map((value) => ({ value, label: copy.cards.ratios[value] }))
-
   // Helpers
   const setCards = (patch: Partial<Theme['cards']>) =>
     onChange({ ...theme, cards: { ...theme.cards, ...patch } })
 
   // Render logic
+  const styles = STYLES.map((value) => ({ value, label: copy.cards.styles[value] }))
+  const ratios = RATIOS.map((value) => ({ value, label: copy.cards.ratios[value] }))
   const cards = theme.cards
 
   return (
@@ -75,6 +73,14 @@ export default function CardSettings({ theme, onChange }: CardSettingsProps) {
         label={copy.cards.wishlist}
         checked={cards.showWishlist}
         onChange={(showWishlist) => setCards({ showWishlist })}
+        weight="normal"
+      />
+      <SwitchRow
+        label={copy.cards.emi}
+        description={copy.cards.emiHelp}
+        // Unset reads as on: our own themes show it until turned off (`cardShowsEmi`).
+        checked={cards.showEmi ?? true}
+        onChange={(showEmi) => setCards({ showEmi })}
         weight="normal"
       />
       <SwitchRow
