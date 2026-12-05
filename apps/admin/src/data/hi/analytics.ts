@@ -111,6 +111,7 @@ export default [
       types: {
         money: '₹',
         number: 'संख्या',
+        percent: '%',
         text: 'टेक्स्ट',
         date: 'दिन',
         month: 'महीना',

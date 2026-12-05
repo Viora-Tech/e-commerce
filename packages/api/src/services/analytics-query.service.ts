@@ -18,6 +18,7 @@ import { order, type StoreTx } from '@commerce/db'
 import { type SQL, sql } from 'drizzle-orm'
 import { istDayStart } from './analytics-buckets'
 import {
+  CANCELLED_METRICS,
   type CustomerNames,
   havingSql,
   type TableSql,
@@ -38,6 +39,7 @@ import type { ReportRow, ReportValue } from './reports/types'
 const KIND: Record<QueryFieldType, ReportColumnKind> = {
   money: 'money',
   number: 'count',
+  percent: 'percent',
   text: 'text',
   date: 'date',
   month: 'month',
@@ -108,7 +110,13 @@ async function firstDay(tx: StoreTx): Promise<string | null> {
 }
 
 const value = (v: unknown): ReportValue =>
-  v == null ? null : typeof v === 'number' ? v : /^-?\d+$/.test(String(v)) ? Number(v) : String(v)
+  v == null
+    ? null
+    : typeof v === 'number'
+      ? v
+      : /^-?\d+(\.\d+)?(e-?\d+)?$/.test(String(v))
+        ? Number(v)
+        : String(v)
 
 const keyOf = (r: Record<string, unknown>, dims: number) =>
   dims ? Array.from({ length: dims }, (_, i) => String(r[`k${i}`] ?? '')).join(' · ') : 'total'
@@ -164,7 +172,8 @@ export async function runCustomQuery(
         ? spanOf({ from: lastYear(days.from), to: lastYear(days.to) })
         : null
 
-  const t = tableSql(q.table, names)
+  const withCancelled = queryFields(q).some((f) => CANCELLED_METRICS.has(f))
+  const t = tableSql(q.table, names, { withCancelled })
   const plan: Plan = {
     q,
     t,

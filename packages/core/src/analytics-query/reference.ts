@@ -62,6 +62,24 @@ export const QUERY_EXAMPLES: readonly { ask: string; query: string }[] = [
       "FROM sales\n  SHOW net_sales, discounts, orders\n  WHERE discount_code != ''\n  GROUP BY discount_code\n  SINCE -6m UNTIL today\n  ORDER BY net_sales DESC\n  LIMIT 20",
   },
   {
+    ask: 'how many orders were cancelled this month, and the cancel rate',
+    query: 'FROM sales\n  SHOW cancelled_orders, cancelled_sales, cancel_rate\n  DURING this_month',
+  },
+  {
+    ask: 'new vs returning customers last month',
+    query: 'FROM sales\n  SHOW new_customers, returning_customers, orders\n  DURING last_month',
+  },
+  {
+    ask: 'most profitable products last month',
+    query:
+      'FROM products\n  SHOW gross_profit, sales_with_cost, net_quantity, products_without_cost\n  GROUP BY product_title\n  DURING last_month\n  ORDER BY gross_profit DESC\n  LIMIT 10',
+  },
+  {
+    ask: 'return rate by product type last month',
+    query:
+      'FROM products\n  SHOW return_rate, ordered_quantity, returned_quantity\n  GROUP BY product_type\n  DURING last_month\n  ORDER BY return_rate DESC',
+  },
+  {
     ask: 'products with the most returns in 2025',
     query:
       'FROM products\n  SHOW ordered_quantity, returned_quantity, net_quantity\n  GROUP BY product_title\n  HAVING returned_quantity > 0\n  SINCE 2025-01-01 UNTIL 2025-12-31\n  ORDER BY returned_quantity DESC\n  LIMIT 10',
@@ -94,7 +112,9 @@ export function queryLanguageReference(): string {
     'Text values go in single quotes and match without caring about case. For a product the merchant names, use product_title CONTAINS with the most distinctive word of its name (the model name), not the whole title.',
     'A time is -30d (days ago), -4w (weeks), -3m (months), -2y (years), today, yesterday or a date like 2026-10-01.',
     `"All time" or "ever" is DURING all_time (from the store's first order). "Last month" is DURING last_month (the calendar month); "this month" is DURING this_month. A range covers at most ${QUERY_RANGE_MAX_YEARS} years and is never cut short: a longer one is refused.`,
-    'Dates are India time. Cancelled, draft and test orders are never counted.',
+    'Dates are India time. Draft and test orders are never counted. Cancelled orders are left out of every number except cancelled_orders, cancelled_sales and cancel_rate (FROM sales): count cancelled orders with those, never with a WHERE on a status.',
+    'percent fields are shares (0.163 = 16.3%); in HAVING write the percent, e.g. HAVING return_rate > 10.',
+    'Profit: gross_profit only covers lines whose product had a cost price; always show products_without_cost with it and say how many were left out.',
     '"Units sold" (how many sold) is net_quantity: units ordered minus units returned, a return counted on its order\'s date. ordered_quantity is before returns; returned_quantity is what came back.',
     'There are no joins, functions or other clauses.',
     '',

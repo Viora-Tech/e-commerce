@@ -20,6 +20,7 @@ import {
   variant,
 } from '@commerce/db'
 import { type SQL, sql } from 'drizzle-orm'
+import { PLACED_ORDER, SALES_ORDER } from './sales-definition'
 
 /** Units sold on a line (ordered minus returned), for tools that sum it beside the query. */
 export { NET_UNITS }
@@ -70,26 +71,57 @@ function orderExprs(names: CustomerNames): Record<string, SQL> {
   }
 }
 
-/** Placed, real orders that are not cancelled: what every sales number counts. */
-const LIVE_ORDER = sql`${order.status} not in ('draft', 'cancelled') and ${notTestOrder}`
+/** Placed, real orders that are not cancelled: what every sales number counts (`sales-definition.ts`). */
+const LIVE_ORDER: SQL = SALES_ORDER
+/** Placed, real orders, cancelled ones too: the rows when a query reads a cancelled_* metric. */
+const PLACED: SQL = PLACED_ORDER
+/** Inside an aggregate: the row is an order that is not cancelled. */
+const KEPT = sql`${order.status} <> 'cancelled'`
+
+/** Metrics that read cancelled orders; any other metric leaves them out with FILTER. */
+export const CANCELLED_METRICS = new Set(['cancelled_orders', 'cancelled_sales', 'cancel_rate'])
+
+/** This order is the customer's first one ever (not cancelled, not a test): a new customer. */
+const FIRST_ORDER = sql`not exists (select 1 from ${order} earlier
+  where earlier.customer_id = ${order.customerId} and earlier.placed_at < ${order.placedAt}
+    and earlier.status not in ('draft', 'cancelled') and not earlier.is_test)`
 
 const ORDER_JOINS = sql`left join ${address} on ${address.id} = ${order.shippingAddressId}
   left join ${customer} on ${customer.id} = ${order.customerId}`
 
-export function tableSql(table: QueryTable, names: CustomerNames): TableSql {
+/** A money sum over orders not cancelled. */
+const keptSum = (x: SQL) => sql`coalesce(sum(${x}) filter (where ${KEPT}), 0)::bigint`
+
+/**
+ * `withCancelled`: the query reads a cancelled_* metric, so cancelled orders are rows too;
+ * every other metric still leaves them out (FILTER), so its numbers never change.
+ */
+export function tableSql(
+  table: QueryTable,
+  names: CustomerNames,
+  opts: { withCancelled?: boolean } = {},
+): TableSql {
   if (table === 'sales') {
+    const customersExpr = sql`count(distinct ${order.customerId}) filter (where ${KEPT})`
+    const newExpr = sql`count(distinct ${order.customerId}) filter (where ${KEPT} and ${FIRST_ORDER})`
     return {
       exprs: {
-        net_sales: sql`coalesce(sum(${order.subtotalPaise} - ${order.discountPaise}), 0)::bigint`,
-        gross_sales: sql`coalesce(sum(${order.subtotalPaise}), 0)::bigint`,
-        discounts: sql`coalesce(sum(${order.discountPaise}), 0)::bigint`,
-        shipping: sql`coalesce(sum(${order.shippingPaise}), 0)::bigint`,
-        taxes: sql`coalesce(sum(${order.taxPaise}), 0)::bigint`,
-        total_sales: sql`coalesce(sum(${order.totalPaise}), 0)::bigint`,
-        orders: sql`count(*)::int`,
-        average_order_value: sql`coalesce(round(avg(${order.totalPaise})), 0)::bigint`,
-        cod_orders: sql`(count(*) filter (where ${order.paymentMethod} = 'cod'))::int`,
-        customers: sql`count(distinct ${order.customerId})::int`,
+        // The shared definitions (sales-definition.ts), kept to orders not cancelled.
+        net_sales: keptSum(sql`${order.subtotalPaise} - ${order.discountPaise}`),
+        gross_sales: keptSum(sql`${order.subtotalPaise}`),
+        discounts: keptSum(sql`${order.discountPaise}`),
+        shipping: keptSum(sql`${order.shippingPaise}`),
+        taxes: keptSum(sql`${order.taxPaise}`),
+        total_sales: keptSum(sql`${order.totalPaise}`),
+        orders: sql`(count(*) filter (where ${KEPT}))::int`,
+        average_order_value: sql`coalesce(round(avg(${order.totalPaise}) filter (where ${KEPT})), 0)::bigint`,
+        cod_orders: sql`(count(*) filter (where ${KEPT} and ${order.paymentMethod} = 'cod'))::int`,
+        customers: sql`${customersExpr}::int`,
+        new_customers: sql`${newExpr}::int`,
+        returning_customers: sql`(${customersExpr} - ${newExpr})::int`,
+        cancelled_orders: sql`(count(*) filter (where not ${KEPT}))::int`,
+        cancelled_sales: sql`coalesce(sum(${order.totalPaise}) filter (where not ${KEPT}), 0)::bigint`,
+        cancel_rate: sql`coalesce((count(*) filter (where not ${KEPT}))::float8 / nullif(count(*), 0), 0)`,
         ...calendar(sql`${order.placedAt}`),
         ...orderExprs(names),
         payment_status: sql`${order.paymentStatus}`,
@@ -105,7 +137,7 @@ export function tableSql(table: QueryTable, names: CustomerNames): TableSql {
             where ol2.order_id = ${order.id} and ${test(sql`coalesce(v2.sku, '')`)})`,
       },
       from: sql`${order} ${ORDER_JOINS}`,
-      base: LIVE_ORDER,
+      base: opts.withCancelled ? PLACED : LIVE_ORDER,
       at: sql`${order.placedAt}`,
     }
   }
@@ -116,9 +148,14 @@ export function tableSql(table: QueryTable, names: CustomerNames): TableSql {
         ordered_quantity: sql`coalesce(sum(${orderLine.quantity}), 0)::int`,
         gross_sales: sql`coalesce(sum(${orderLine.quantity} * ${orderLine.unitPricePaise}), 0)::bigint`,
         cost: sql`coalesce(sum(${orderLine.quantity} * ${orderLine.costAtSalePaise}), 0)::bigint`,
+        // Profit only where the cost is known: a missing cost is never read as ₹0 (audit, 5 Dec).
+        gross_profit: sql`coalesce(sum(${NET_UNITS} * (${orderLine.unitPricePaise} - ${orderLine.costAtSalePaise})) filter (where ${orderLine.costAtSalePaise} is not null), 0)::bigint`,
+        sales_with_cost: sql`coalesce(sum(${NET_UNITS} * ${orderLine.unitPricePaise}) filter (where ${orderLine.costAtSalePaise} is not null), 0)::bigint`,
+        products_without_cost: sql`(count(distinct coalesce(${product.id}::text, ${orderLine.title})) filter (where ${orderLine.costAtSalePaise} is null))::int`,
         orders: sql`count(distinct ${order.id})::int`,
         customers: sql`count(distinct ${order.customerId})::int`,
         returned_quantity: sql`coalesce(sum(${RETURNED_UNITS}), 0)::int`,
+        return_rate: sql`coalesce(sum(${RETURNED_UNITS})::float8 / nullif(sum(${orderLine.quantity}), 0), 0)`,
         product_title: sql`coalesce(${product.title}, ${orderLine.title}, '')`,
         variant_title: sql`coalesce(${variant.title}, ${orderLine.variantTitle}, '')`,
         sku: sql`coalesce(${variant.sku}, '')`,
@@ -134,9 +171,10 @@ export function tableSql(table: QueryTable, names: CustomerNames): TableSql {
         product_tag: (test) =>
           sql`exists (select 1 from unnest(${product.tags}) as tag(value) where ${test(sql`tag.value`)})`,
       },
+      // Left joins: a line whose variant or product was deleted still counts, under its own title.
       from: sql`${orderLine} join ${order} on ${order.id} = ${orderLine.orderId}
-        join ${variant} on ${variant.id} = ${orderLine.variantId}
-        join ${product} on ${product.id} = ${variant.productId}
+        left join ${variant} on ${variant.id} = ${orderLine.variantId}
+        left join ${product} on ${product.id} = ${variant.productId}
         ${ORDER_JOINS}`,
       base: LIVE_ORDER,
       at: sql`${order.placedAt}`,
@@ -235,7 +273,9 @@ export function havingSql(c: QueryCondition, t: TableSql, table: QueryTable): SQ
   const expr = t.exprs[c.field]
   if (!expr || field?.role !== 'metric') throw new Error(`No SQL for HAVING field ${c.field}`)
   const n = Number(c.values[0])
-  const value = field.type === 'money' ? Math.round(n * 100) : n
+  // Money is typed in rupees (kept in paise), a percent as 16.3 (kept as 0.163).
+  const value =
+    field.type === 'money' ? Math.round(n * 100) : field.type === 'percent' ? n / 100 : n
   const op = c.op === '!=' ? sql.raw('<>') : SQL_OP[c.op as keyof typeof SQL_OP]
   if (!op) throw new Error(`HAVING cannot use ${c.op}`)
   return sql`${expr} ${op} ${value}::numeric`

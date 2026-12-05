@@ -228,9 +228,46 @@ describe('reference and suggestions', () => {
     expect(suggest(w, w.length).map((s) => s.value)).toEqual(['collection'])
     const a = "FROM products SHOW net_quantity WHERE vendor = 'x' AND sk"
     expect(suggest(a, a.length).map((s) => s.value)).toEqual(['sku'])
-    const h = 'FROM products SHOW net_quantity GROUP BY sku HAVING ret'
+    const h = 'FROM products SHOW net_quantity GROUP BY sku HAVING returne'
     expect(suggest(h, h.length).map((s) => s.value)).toEqual(['returned_quantity'])
     const d = 'FROM sales SHOW orders DURING last_'
     expect(suggest(d, d.length).map((s) => s.value)).toContain('last_month')
+  })
+})
+
+describe('Ask AI accuracy (5 Dec): no silent zeros', () => {
+  test('a status value that never exists is refused, pointing cancelled at its metrics', () => {
+    const p = problem("FROM sales SHOW orders WHERE payment_status = 'cancelled' DURING this_month")
+    expect(p?.message).toContain('cancelled_orders')
+    expect(p?.suggestion).toBeNull()
+    expect(
+      problem("FROM sales SHOW orders WHERE fulfillment_status IN ('shipped', 'lost')"),
+    ).not.toBeNull()
+  })
+
+  test('known status values still work, in any case', () => {
+    expect(problem("FROM sales SHOW orders WHERE payment_status = 'Partially_Refunded'")).toBeNull()
+    expect(problem("FROM sales SHOW orders WHERE fulfillment_status != 'delivered'")).toBeNull()
+  })
+
+  test('cancelled orders, rates, profit and new customers are fields', () => {
+    expect(
+      problem('FROM sales SHOW cancelled_orders, cancelled_sales, cancel_rate DURING this_month'),
+    ).toBeNull()
+    expect(
+      problem('FROM sales SHOW new_customers, returning_customers DURING last_month'),
+    ).toBeNull()
+    expect(
+      problem(
+        'FROM products SHOW gross_profit, products_without_cost, return_rate GROUP BY product_title HAVING return_rate > 10',
+      ),
+    ).toBeNull()
+  })
+
+  test('the reference tells the model how to count cancelled orders and profit', () => {
+    const ref = queryLanguageReference()
+    expect(ref).toContain('cancelled_orders')
+    expect(ref).toContain('products_without_cost')
+    expect(ref).not.toContain('Cancelled, draft and test orders are never counted')
   })
 })

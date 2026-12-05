@@ -108,12 +108,13 @@ export type AbandonedListFilters = {
 export const convertedToSale = sql<boolean>`(${cart.status} = 'converted' and not exists (select 1 from ${order} where ${order.cartId} = "cart"."id" and ${paymentNotFinished}))`
 
 /** Carts with a contact, at least one line and no activity for the grace period. */
-function abandonedWhere(now: Date, since: Date) {
+function abandonedWhere(now: Date, since: Date, until?: Date) {
+  const settled = now.getTime() - ABANDONED_AFTER_MS
   return and(
     or(isNotNull(cart.email), isNotNull(cart.phone)),
     notTestCartContact,
     gte(cart.updatedAt, since),
-    lt(cart.updatedAt, new Date(now.getTime() - ABANDONED_AFTER_MS)),
+    lt(cart.updatedAt, new Date(Math.min(settled, until?.getTime() ?? settled))),
     sql`${lineCount} > 0`,
     // A cart that became an order with no reminder was never abandoned: the shopper simply
     // checked out. Counting it as "recovered" inflated the recovery rate (audit #187).
@@ -187,14 +188,20 @@ export async function listAbandoned(
 
 export async function abandonedStats(
   ctx: StoreContext,
-  opts: { days?: number | undefined; now?: Date | undefined } = {},
+  opts: {
+    days?: number | undefined
+    now?: Date | undefined
+    /** A calendar window instead of the last `days` (the AI's "this week"). */
+    since?: Date | undefined
+    until?: Date | undefined
+  } = {},
 ): Promise<AbandonedStats> {
   const now = opts.now ?? new Date()
-  const since = new Date(now.getTime() - (opts.days ?? 7) * 86_400_000)
+  const since = opts.since ?? new Date(now.getTime() - (opts.days ?? 7) * 86_400_000)
   const rows = await ctx.tx
     .select({ recovered: convertedToSale, subtotalPaise: subtotal, sentAt: cart.recoverySentAt })
     .from(cart)
-    .where(abandonedWhere(now, since))
+    .where(abandonedWhere(now, since, opts.until))
   const recovered = rows.filter((r) => r.recovered).length
   return {
     carts: rows.length,

@@ -31,6 +31,8 @@ import { ACTIONS, READ_TOOL_PERMISSION } from '../services/ai/assistant/registry
 import { ALREADY_REQUESTED, approveAction, proposeAction } from '../services/ai/assistant/service'
 import { freshTaint } from '../services/ai/assistant/taint'
 import { queryTools } from '../services/ai/query-tool'
+import { rateTools } from '../services/ai/rate-tools'
+import { stockTools } from '../services/ai/stock-tools'
 import { type Fact, storeTools, type ToolEnv } from '../services/ai/store-tools'
 import { findCustomerForMcp } from '../services/mcp.service'
 import { adminActionTools, callAdminActionTool } from './admin-actions'
@@ -44,6 +46,9 @@ const READ_LABELS: Record<string, string> = {
   pendingOrders: 'read orders waiting to ship',
   orderDetails: 'read an order',
   lowStock: 'read low stock',
+  stockSummary: 'read stock',
+  slowMovers: 'read products not selling',
+  orderRates: 'read cancel, refund and return rates',
   findProducts: 'looked up products',
   productDetails: 'read a product',
   listCollections: 'read collections',
@@ -124,6 +129,8 @@ function customerDetailsTool(env: McpEnv): AiTool {
 function readToolsFor(env: McpEnv, toolEnv: ToolEnv): AiToolSet {
   const all: AiToolSet = {
     ...storeTools(toolEnv),
+    ...stockTools(toolEnv),
+    ...rateTools(toolEnv),
     ...readTools(toolEnv),
     ...queryTools(toolEnv, { readCustomers: can(env, permissions.CUSTOMERS_READ) }),
   }

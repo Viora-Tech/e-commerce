@@ -1,11 +1,22 @@
 /** SOURCE OF TRUTH: custom analytics query schema — WHAT: tables, fields and operators a query can read / WHY: every field maps to one fixed SQL expression */
+import { ORDER_FULFILLMENT_STATUSES, ORDER_PAYMENT_STATUSES } from '../order/aggregate-status'
+
 /**
  * What a custom analytics query can read (Figma "Analytics · Report — query editor", "Data you
  * can query"). Every field here maps to one fixed SQL expression on the server; nothing a
  * merchant types ever reaches SQL except as a bound value. Tables are listed only when they run.
  */
 
-export type QueryFieldType = 'money' | 'number' | 'text' | 'date' | 'month' | 'state' | 'payment'
+/** `percent` values are shares from 0 to 1 (0.163 is 16.3%). */
+export type QueryFieldType =
+  | 'money'
+  | 'number'
+  | 'percent'
+  | 'text'
+  | 'date'
+  | 'month'
+  | 'state'
+  | 'payment'
 
 export type QueryField = {
   name: string
@@ -15,6 +26,11 @@ export type QueryField = {
   description: string
   /** A dimension that only filters (WHERE), because one row can have many (collections, tags). */
   filterOnly?: boolean
+  /**
+   * Every value the field can hold. WHERE with = / != / IN and another value is refused, so a
+   * condition that can never match (payment_status = 'cancelled') is an error, never a silent 0.
+   */
+  values?: readonly string[]
 }
 
 const metric = (name: string, type: QueryFieldType, description: string): QueryField => ({
@@ -29,6 +45,7 @@ const dim = (name: string, type: QueryFieldType, description: string): QueryFiel
   role: 'dimension',
   description,
 })
+const oneOf = (field: QueryField, values: readonly string[]): QueryField => ({ ...field, values })
 const filter = (name: string, description: string): QueryField => ({
   name,
   type: 'text',
@@ -63,7 +80,7 @@ const orderDims: QueryField[] = [
 export const QUERY_TABLES = {
   sales: {
     description:
-      'One row per placed order, dated when placed (drafts, test and cancelled orders left out).',
+      'One row per placed order, dated when placed (drafts and test orders left out). Cancelled orders count only in cancelled_orders, cancelled_sales and cancel_rate; every other number leaves them out.',
     fields: [
       metric('net_sales', 'money', 'after discounts, before shipping and tax'),
       metric('gross_sales', 'money', 'before discounts'),
@@ -75,10 +92,29 @@ export const QUERY_TABLES = {
       metric('average_order_value', 'money', 'total sales ÷ orders'),
       metric('cod_orders', 'number', 'cash on delivery orders'),
       metric('customers', 'number', 'different customers who ordered'),
+      metric(
+        'new_customers',
+        'number',
+        'customers whose first order ever (not cancelled) is in the range',
+      ),
+      metric(
+        'returning_customers',
+        'number',
+        'customers in the range who had ordered before it (customers − new_customers)',
+      ),
+      metric('cancelled_orders', 'number', 'orders placed in the range and cancelled'),
+      metric('cancelled_sales', 'money', 'what the cancelled orders were worth'),
+      metric('cancel_rate', 'percent', 'cancelled orders ÷ all orders placed (cancelled included)'),
       ...calendar('placed'),
       ...orderDims,
-      dim('payment_status', 'text', 'paid, unpaid, partially_refunded, refunded, …'),
-      dim('fulfillment_status', 'text', 'unfulfilled, shipped, delivered, returned, …'),
+      oneOf(
+        dim('payment_status', 'text', ORDER_PAYMENT_STATUSES.join(', ')),
+        ORDER_PAYMENT_STATUSES,
+      ),
+      oneOf(
+        dim('fulfillment_status', 'text', ORDER_FULFILLMENT_STATUSES.join(', ')),
+        ORDER_FULFILLMENT_STATUSES,
+      ),
       filter('product_title', 'orders with a line of this product'),
       filter('sku', 'orders with a line of this SKU'),
     ],
@@ -90,10 +126,22 @@ export const QUERY_TABLES = {
       metric('net_quantity', 'number', 'units sold: ordered minus returned'),
       metric('ordered_quantity', 'number', 'units ordered, before returns'),
       metric('gross_sales', 'money', 'units × price'),
-      metric('cost', 'money', 'cost at sale, when known'),
+      metric('cost', 'money', 'cost at sale × units ordered, lines with a known cost only'),
+      metric(
+        'gross_profit',
+        'money',
+        '(price − cost at sale) × units sold, on lines with a known cost only; before order discounts and shipping. Show products_without_cost beside it',
+      ),
+      metric('sales_with_cost', 'money', 'units sold × price on lines with a known cost'),
+      metric(
+        'products_without_cost',
+        'number',
+        'different products sold with no cost price (left out of gross_profit)',
+      ),
       metric('orders', 'number', 'orders it was in'),
       metric('customers', 'number', 'different customers who bought it'),
       metric('returned_quantity', 'number', 'units sent back (returns and RTO not rejected)'),
+      metric('return_rate', 'percent', 'returned_quantity ÷ ordered_quantity'),
       dim('product_title', 'text', 'product name (today’s)'),
       dim('variant_title', 'text', 'variant name, e.g. Black / Wireless'),
       dim('sku', 'text', 'variant SKU'),

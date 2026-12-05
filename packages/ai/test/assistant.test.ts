@@ -71,6 +71,30 @@ describe('assistant prompt', () => {
     expect(readOnly).toContain('cannot change anything')
     expect(readOnly).toContain('Hindi')
   })
+
+  it('asks for short, plain answers with Indian money, the period and no arithmetic (5 Dec)', () => {
+    const prompt = assistantInstructions({
+      storeName: 'Glide',
+      today: 'Saturday, 5 December 2026',
+      language: 'en',
+      page: 'Home',
+      canPropose: [],
+      canQuery: true,
+    })
+    expect(prompt).toContain('First line: the answer in one short sentence with the number')
+    expect(prompt).toContain('₹7,41,162')
+    expect(prompt).toContain('up ₹5,000 (12%) from the same days last week')
+    expect(prompt).toContain('never add, subtract or divide')
+    expect(prompt).toContain('at most 3 to 5 short bullets')
+    expect(prompt).toContain('No tables unless asked')
+    expect(prompt).toContain('Do not write AOV, SKU')
+    expect(prompt).toContain('profit leaves them out')
+    expect(prompt).toContain('Never guess')
+    // Rates default to the last full month; unsold stock is not low stock.
+    expect(prompt).toContain('use last month (the last full month)')
+    expect(prompt).toContain('slowMovers')
+    expect(prompt).toContain('cancelled_orders')
+  })
 })
 
 describe('page context', () => {

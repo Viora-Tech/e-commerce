@@ -16,6 +16,7 @@ import {
   store,
   storeMember,
   variant,
+  withStore,
 } from '@commerce/db'
 import { resetDb } from '@commerce/db/test'
 import { call } from '@orpc/server'
@@ -24,7 +25,10 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ApiContext } from '../src/context'
 import { appRouter } from '../src/routers/_app'
 import type { AssistantEvent } from '../src/services/ai/assistant/assistant'
+import { rateTools } from '../src/services/ai/rate-tools'
+import { stockTools } from '../src/services/ai/stock-tools'
 import { storeTools } from '../src/services/ai/store-tools'
+import { runCustomQuery } from '../src/services/analytics-query.service'
 
 /*
  * The AI engine against the test database, never a real provider: AI_PROVIDER=mock uses the
@@ -354,10 +358,14 @@ describe('assistant: answering questions', () => {
     expect(sources.map((s) => s.status)).toEqual(['running', 'done'])
     expect(sources[1]).toMatchObject({ tool: 'salesSummary' })
     const done = sources[1] as Extract<AssistantEvent, { type: 'source' }>
-    // The label carries the dates (calendar periods, #103).
+    // The period carries the dates (calendar periods, #103); sales is Home's number.
     expect(done.facts).toContainEqual({
-      label: expect.stringMatching(/^Net sales, last 7 days/),
-      value: '₹2,450 (the same length before: ₹0)',
+      label: 'Period',
+      value: expect.stringMatching(/^the last 7 days/),
+    })
+    expect(done.facts).toContainEqual({
+      label: 'Sales (what shoppers paid, cancelled orders left out)',
+      value: '₹2,450 (before: ₹0)',
     })
     const text = events.flatMap((e) => (e.type === 'text' ? [e.delta] : [])).join('')
     expect(text).toContain('₹2,450')
@@ -438,11 +446,12 @@ describe('store tools (read-only, against the database)', () => {
       unitPricePaise: 30000,
     })
 
-    const tools = storeTools({
+    const toolEnv = {
       db: app,
       store: { name: 'A', slug: 'tools-a', currency: 'INR', timezone: 'Asia/Kolkata' },
       now: () => new Date(),
-    })
+    }
+    const tools = { ...storeTools(toolEnv), ...stockTools(toolEnv) }
     const runtime = {
       storeId: a.storeId,
       userId: 'u',
@@ -460,7 +469,7 @@ describe('store tools (read-only, against the database)', () => {
     expect(top).toContain('Mouse')
     expect(top).toContain('3 sold, ₹1,500')
 
-    const low = await run('lowStock', { threshold: 5, limit: 10 })
+    const low = await run('lowStock', { kind: 'low', threshold: 5, limit: 10 })
     expect(low).toContain('Mouse')
     expect(low).not.toContain('Keyboard')
     expect(low).not.toContain('Secret')
@@ -470,9 +479,174 @@ describe('store tools (read-only, against the database)', () => {
     expect(pending).toContain('#7')
     expect(pending).not.toContain('#8')
 
-    const carts = await run('abandonedCheckouts', { days: 7 })
+    const carts = await run('abandonedCheckouts', { period: 'days', days: 7 })
     expect(carts).toContain('₹300')
     // No contact details ever reach the model.
     expect(carts).not.toContain('x@example.com')
+  })
+})
+
+describe('Ask AI accuracy (5 Dec, against the database)', () => {
+  const runtime = (storeId: string) => ({
+    storeId,
+    userId: 'u',
+    plan: 'starter' as const,
+    feature: 'assistant' as const,
+  })
+  const env = {
+    db: app,
+    store: { name: 'A', slug: 'acc', currency: 'INR', timezone: 'Asia/Kolkata' },
+    now: () => new Date(),
+  }
+  const tools = () => ({ ...storeTools(env), ...stockTools(env), ...rateTools(env) })
+  const facts = async (storeId: string, name: string, input: unknown) => {
+    const out = (await tools()[name]?.run(input, runtime(storeId))) as {
+      facts: { label: string; value: string }[]
+    }
+    return Object.fromEntries(out.facts.map((f) => [f.label, f.value]))
+  }
+  const placed = (storeId: string, n: number, extra: Partial<typeof order.$inferInsert>) => ({
+    storeId,
+    number: n,
+    subtotalPaise: 100000,
+    totalPaise: 100000,
+    status: 'open' as const,
+    paymentStatus: 'paid' as const,
+    fulfillmentStatus: 'unfulfilled' as const,
+    placedAt: daysAgo(1),
+    ...extra,
+  })
+
+  it('pendingOrders: partly refunded is paid, COD is its own line, test orders left out', async () => {
+    const a = await merchant('a@example.com', 'acc-pending')
+    await owner
+      .insert(order)
+      .values([
+        placed(a.storeId, 1, { paymentStatus: 'partially_refunded' }),
+        placed(a.storeId, 2, { paymentStatus: 'unpaid', paymentMethod: 'cod' }),
+        placed(a.storeId, 3, { paymentStatus: 'paid', isTest: true }),
+        placed(a.storeId, 4, { paymentStatus: 'paid', fulfillmentStatus: 'shipped' }),
+      ])
+    const f = await facts(a.storeId, 'pendingOrders', { olderThanDays: 0 })
+    expect(f['Orders waiting to ship (same as the Orders page Unfulfilled tab)']).toBe(
+      '2 orders, ₹2,000',
+    )
+    expect(f['Paid (partly refunded counts as paid)']).toBe('1')
+    expect(f['Cash on delivery (collected at the door)']).toBe('1')
+    expect(f['Other payment still due']).toBe('0')
+  })
+
+  it('stock tools leave drafts out, split low / out / oversold and value stock at cost', async () => {
+    const a = await merchant('a@example.com', 'acc-stock')
+    const low = await seedCatalog(a.storeId, 'Mouse', 2)
+    await seedCatalog(a.storeId, 'Pad', 0)
+    await seedCatalog(a.storeId, 'Cable', -1)
+    const plenty = await seedCatalog(a.storeId, 'Keyboard', 40)
+    const draft = await seedCatalog(a.storeId, 'Draft thing', 0)
+    await owner.update(variant).set({ costPaise: 50000 }).where(eq(variant.id, plenty))
+    const [d] = await owner.select().from(variant).where(eq(variant.id, draft))
+    await owner
+      .update(product)
+      .set({ status: 'draft' })
+      .where(eq(product.id, d?.productId as string))
+    // Everything but the Mouse is old; the Mouse sold yesterday.
+    await owner.update(product).set({ createdAt: daysAgo(200) })
+    const [o] = await owner
+      .insert(order)
+      .values(placed(a.storeId, 1, {}))
+      .returning()
+    await owner.insert(orderLine).values({
+      storeId: a.storeId,
+      orderId: o?.id as string,
+      variantId: low,
+      quantity: 1,
+      unitPricePaise: 100000,
+    })
+
+    const s = await facts(a.storeId, 'stockSummary', {})
+    expect(s.Counted).toContain('4 products for sale')
+    expect(s['Units in stock']).toBe('42')
+    expect(s['Stock value at cost price']).toBe(
+      '₹20,000 (1 variants in stock have no cost price, so this leaves them out)',
+    )
+    expect(s['Out of stock (0 left)']).toBe('1 variants')
+    expect(s['Oversold (sold more than in stock)']).toBe('1 variants')
+
+    const out = JSON.stringify(
+      await tools().lowStock?.run({ kind: 'out', limit: 10 }, runtime(a.storeId)),
+    )
+    expect(out).toContain('Pad')
+    expect(out).not.toContain('Draft thing')
+    const lowList = JSON.stringify(
+      await tools().lowStock?.run({ kind: 'low', limit: 10 }, runtime(a.storeId)),
+    )
+    expect(lowList).toContain('Mouse')
+    expect(lowList).not.toContain('Pad')
+
+    const slow = await facts(a.storeId, 'slowMovers', { days: 60, limit: 10 })
+    expect(slow['Products with stock and no sale in the last 60 days']).toBe('1 products, 40 units')
+    expect(slow.Keyboard).toBe('40 in stock, ₹20,000 at cost, never sold')
+  })
+
+  it('orderRates works out cancel and refund rates for the last full month by default', async () => {
+    const a = await merchant('a@example.com', 'acc-rates')
+    const prevMonth = new Date(Date.now() - 86_400_000)
+    prevMonth.setUTCDate(15)
+    prevMonth.setUTCMonth(prevMonth.getUTCMonth() - 1)
+    await owner.insert(order).values([
+      placed(a.storeId, 1, { placedAt: prevMonth }),
+      placed(a.storeId, 2, { placedAt: prevMonth, status: 'cancelled' }),
+      placed(a.storeId, 3, { placedAt: prevMonth }),
+      placed(a.storeId, 4, { placedAt: prevMonth }),
+      // This month: not in the default period.
+      placed(a.storeId, 5, { placedAt: new Date(), status: 'cancelled' }),
+    ])
+    const f = await facts(a.storeId, 'orderRates', { period: 'last_month', days: 30 })
+    expect(f['Period (orders placed)']).toMatch(/^last month/)
+    expect(f.Cancelled).toMatch(/^25% \(1 of 4\)/)
+  })
+
+  it('one sales number: salesSummary, the analytics query and Home agree; cancelled can be counted', async () => {
+    const a = await merchant('a@example.com', 'acc-sales')
+    await owner.insert(order).values([
+      placed(a.storeId, 1, { placedAt: new Date(), subtotalPaise: 100000, totalPaise: 110000 }),
+      placed(a.storeId, 2, {
+        placedAt: new Date(),
+        subtotalPaise: 200000,
+        discountPaise: 20000,
+        totalPaise: 190000,
+      }),
+      placed(a.storeId, 3, { placedAt: new Date(), status: 'cancelled', totalPaise: 50000 }),
+      placed(a.storeId, 4, { placedAt: new Date(), isTest: true, totalPaise: 999900 }),
+    ])
+    const f = await facts(a.storeId, 'salesSummary', { period: 'today', days: 7 })
+    expect(f['Sales (what shoppers paid, cancelled orders left out)']).toMatch(/^₹3,000 /)
+    expect(f['Net sales (after discounts, before shipping and GST)']).toMatch(/^₹2,800 /)
+    expect(f['Cancelled orders (not in sales)']).toMatch(/^1 worth ₹500 /)
+    expect(f['Compared with']).toContain('yesterday up to the same time')
+
+    const q = await withStore(app, a.storeId, (tx) =>
+      runCustomQuery(
+        tx,
+        'FROM sales SHOW total_sales, net_sales, orders, cancelled_orders, cancel_rate DURING today',
+      ),
+    )
+    if (!q.ok) throw new Error(q.error.message)
+    expect(q.result.totals).toMatchObject({
+      total_sales: 300000,
+      net_sales: 280000,
+      orders: 2,
+      cancelled_orders: 1,
+    })
+    expect(q.result.totals.cancel_rate).toBeCloseTo(1 / 3)
+    const plain = await withStore(app, a.storeId, (tx) =>
+      runCustomQuery(tx, 'FROM sales SHOW total_sales, orders DURING today'),
+    )
+    if (!plain.ok) throw new Error(plain.error.message)
+    expect(plain.result.totals).toMatchObject({ total_sales: 300000, orders: 2 })
+
+    const home = await call(appRouter.dashboard.summary, undefined, { context: a.ctx })
+    // The goal ring's month to date: the same ₹3,000 (cancelled and test orders left out).
+    expect(home.month.toDatePaise).toBe(300000)
   })
 })
