@@ -10,32 +10,37 @@ export const emiContent = {
   status: {
     ready: 'Live. Shoppers see this on product pages.',
     off: 'Turned off. Shoppers do not see EMI offers.',
-    gatewayNotSetUp: (gateway: string) =>
-      `Set up ${gateway} first. Offers show once ${gateway} is taking payments.`,
-    gatewaySetUpLink: (gateway: string) => `Set up ${gateway}`,
-    emiOff: 'Turn on EMI at checkout first, so shoppers can actually pay in parts.',
-    emiOffLink: 'Open payment settings',
+    noProvider: 'Tick at least one provider below so shoppers see an EMI offer.',
+    notReady: 'None of the ticked providers is ready yet. Each one below says what it needs.',
   },
   show: {
     title: 'Product pages',
     label: 'Show EMI offers',
-    help: 'Adds “or ₹X/month” under the price.',
+    help: 'Adds “or ₹X/month” under the price, with View plans for every plan.',
   },
-  gateway: {
+  providers: {
     title: 'Who gives the EMI',
-    help: 'Pick the payment company your checkout uses for EMI and pay later.',
+    help: 'Tick each one to show. The line under the price names the one with the lowest monthly amount.',
     options: {
       razorpay: {
-        label: 'Razorpay',
-        help: 'Shows Razorpay’s own offers box with your banks, plans and offers.',
+        label: 'Razorpay EMI',
+        help: 'Card EMI and pay later inside Razorpay checkout. Its plans list shows Razorpay’s own offers box with your banks and offers.',
+      },
+      snapmint: {
+        label: 'Snapmint',
+        help: 'EMI on UPI and debit cards, no credit card needed. Shows the plans Snapmint set for your account, with the part paid now.',
       },
       cashfree: {
-        label: 'Cashfree',
-        help: 'Shows a simple monthly price.',
+        label: 'Cashfree EMI',
+        help: 'Card EMI and pay later inside Cashfree checkout. Shows a simple monthly estimate.',
       },
     },
+    ready: 'Ready',
+    notConnected: (name: string) => `Not connected. It shows once ${name} is taking payments.`,
+    connectLink: (name: string) => `Connect ${name}`,
+    emiOff: 'Turn on EMI at checkout first, so shoppers can actually pay in parts.',
+    emiOffLink: 'Open payment settings',
     officialWidget: 'Using Razorpay’s offers box with your Razorpay key.',
-    simpleLine: 'Showing a simple monthly price.',
   },
   minPrice: {
     title: 'Lowest price',
@@ -45,7 +50,7 @@ export const emiContent = {
   preview: {
     title: 'Preview',
     example: (price: string) => `On a ${price} product:`,
-    line: (monthly: string) => `or ${monthly}/month with EMI or pay later`,
-    note: 'Simple estimate over 12 months. The final plan is set by the bank or lender at checkout.',
+    line: (monthly: string) => `or from ${monthly}/month with EMI · View plans`,
+    note: 'Simple estimate over 12 months. Snapmint shows its own plans, and the bank or lender sets the final plan at checkout.',
   },
 } as const

@@ -1,127 +1,84 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
-import { afterLoadWhenIdle } from '../idle'
+import { useRef, useState } from 'react'
+import Icon from '../components/icon'
+import { emiOffersContent as copy } from '../data/emi-offers'
 import { useFormatPaise } from '../money-format'
-import {
-  AFFORDABILITY_ELEMENT_ID,
-  claimAffordabilitySlot,
-  isDarkTheme,
-  loadAffordabilityScript,
-  releaseAffordabilitySlot,
-  renderAffordability,
-} from './razorpay-affordability'
-
-/**
- * One product price's EMI offer, worked out by the EMI & pay later app
- * (`emiOfferFor` in `@commerce/plugin-emi/offer`) and handed to this block
- * through `puck.metadata.appBlockContext.emiOffers`, or by the buy box's
- * under-price slot for the selected variant.
- */
-export type EmiOffersContext = {
-  amountPaise: number
-  /** Our own "from ₹X/month" figure: shown first, and kept whenever Razorpay's widget is not. */
-  monthlyPaise: number
-  /** Public Razorpay key id when the store shows Razorpay's official widget; null for the plain line. */
-  razorpayKeyId: string | null
-}
-
-export type EmiOffersCopy = {
-  /**
-   * The line, from the monthly figure. A server component must pass the finished string
-   * instead: functions cannot cross into this client component.
-   */
-  label: string | ((monthly: string) => string)
-  detail: string
-}
+import type { EmiOffersContext } from './emi-offers-types'
+import EmiPlansList from './emi-plans-list'
 
 type EmiOffersBlockProps = {
   context: EmiOffersContext | null | undefined
-  copy: EmiOffersCopy
 }
 
-const DARK_QUERY = '(prefers-color-scheme: dark)'
-
 /**
- * "or ₹X/month with EMI or pay later" under a product price. With Razorpay
- * chosen, Razorpay's Affordability Widget replaces the line once it loads,
- * showing the merchant's real lenders, plans and offers. The plain line stays
- * when the script is blocked or fails, when another copy of this block
- * already holds the widget, and in the dark theme (the widget's dark mode is
- * a Razorpay Dashboard setting we cannot read, so we do not risk a light
- * panel on a dark page). The line is static text, so it renders on the
- * server with no layout shift; the widget only fades in when the shopper
- * allows motion. Razorpay's script is third-party and not needed to read the
- * page, so it is fetched only after the page has loaded and gone idle.
+ * The EMI & pay later app under a product price: one line naming the cheapest monthly option
+ * across the providers the store turned on ("or ₹1,250/month with Snapmint EMI · View plans"),
+ * and a dialog listing every provider's plans. The offer is worked out by the app
+ * (`emiOfferFor` in `@commerce/plugin-emi/offer-for`) for the selected variant, or handed to the
+ * app block through `puck.metadata.appBlockContext.emiOffers`. The line is static text, so it
+ * renders on the server with no layout shift; Razorpay's own widget loads only inside the open
+ * list (`emi-razorpay-widget.tsx`).
  */
-export default function EmiOffersBlock({ context, copy }: EmiOffersBlockProps) {
+export default function EmiOffersBlock({ context }: EmiOffersBlockProps) {
   // Hooks
   const formatPaise = useFormatPaise()
-  const [dark, setDark] = useState<boolean | null>(null)
-  const [widgetShown, setWidgetShown] = useState(false)
-  const slot = useRef<HTMLDivElement>(null)
+  const [open, setOpen] = useState(false)
+  const dialogRef = useRef<HTMLDialogElement>(null)
 
-  useEffect(() => {
-    const root = document.documentElement
-    const media = window.matchMedia(DARK_QUERY)
-    const update = () => setDark(isDarkTheme(root, media.matches))
-    update()
-    media.addEventListener('change', update)
-    const observer = new MutationObserver(update)
-    observer.observe(root, { attributes: true, attributeFilter: ['data-theme'] })
-    return () => {
-      media.removeEventListener('change', update)
-      observer.disconnect()
-    }
-  }, [])
-
-  useEffect(() => {
-    const el = slot.current
-    const keyId = context?.razorpayKeyId
-    const amount = context?.amountPaise ?? 0
-    // `dark` is null until the theme is read, so a dark page never flashes the widget.
-    if (!el || !keyId || amount <= 0 || dark !== false) return
-    const owner = {}
-    if (!claimAffordabilitySlot(owner)) return
-    let live = true
-    el.id = AFFORDABILITY_ELEMENT_ID
-    const cancelIdle = afterLoadWhenIdle(() => {
-      loadAffordabilityScript(document, window)
-        .then(() => {
-          if (live) setWidgetShown(renderAffordability(window, { key: keyId, amount }))
-        })
-        .catch(() => {
-          if (live) setWidgetShown(false)
-        })
-    })
-    return () => {
-      live = false
-      cancelIdle()
-      releaseAffordabilitySlot(owner)
-      el.removeAttribute('id')
-      el.replaceChildren()
-      setWidgetShown(false)
-    }
-  }, [context?.razorpayKeyId, context?.amountPaise, dark])
+  // Event handlers
+  const handleOpen = () => {
+    dialogRef.current?.showModal()
+    setOpen(true)
+  }
+  const handleClose = () => dialogRef.current?.close()
+  const handleClosed = () => setOpen(false)
 
   // Early returns
-  if (!context) return null
+  if (!context || context.providers.length === 0) return null
 
   // Render logic
+  const cheapest = context.providers.find((p) => p.id === context.cheapest)
   const monthly = formatPaise(context.monthlyPaise)
+  const name = copy.providers[context.cheapest]
+  const line = cheapest?.estimate ? copy.lineFrom(monthly, name) : copy.line(monthly, name)
 
   return (
     <div className="emi-offers">
-      {widgetShown ? null : (
-        <p className="emi-offers__line text-small">
-          {typeof copy.label === 'string' ? copy.label : copy.label(monthly)}
-          <span className="emi-offers__detail text-caption">{copy.detail}</span>
-        </p>
-      )}
-      <div
-        ref={slot}
-        className={widgetShown ? 'emi-offers__widget is-shown' : 'emi-offers__widget'}
-      />
+      <p className="emi-offers__line text-small">
+        <span>{line}</span>
+        <button
+          type="button"
+          className="emi-offers__more"
+          aria-haspopup="dialog"
+          onClick={handleOpen}
+        >
+          {copy.viewPlans}
+        </button>
+      </p>
+      <dialog
+        ref={dialogRef}
+        className="offer-modal emi-offers__dialog"
+        aria-label={copy.heading}
+        onClose={handleClosed}
+      >
+        <div className="offer-modal__panel">
+          <div className="offer-modal__head">
+            <h2 className="offer-modal__heading">{copy.heading}</h2>
+            <button
+              type="button"
+              className="offer-modal__close"
+              aria-label={copy.close}
+              onClick={handleClose}
+            >
+              <Icon name="close" size={20} />
+            </button>
+          </div>
+          <div className="offer-modal__body">
+            {open ? <EmiPlansList offer={context} active={open} /> : null}
+          </div>
+        </div>
+      </dialog>
     </div>
   )
 }

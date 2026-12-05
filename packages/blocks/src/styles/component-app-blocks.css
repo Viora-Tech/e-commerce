@@ -21,22 +21,125 @@
   margin: 0;
 }
 
-/* EMI & pay later: "or ₹X/month" under a price, or Razorpay's Affordability
-   Widget in its place. Colours come from the theme tokens, so the line follows
-   light and dark; the widget itself is Razorpay's and is only shown in light. */
+/* EMI & pay later: "or ₹X/month with Snapmint EMI · View plans" under a price, and the plans
+   list in the theme's offer dialog (component-offer-modal.css). Colours come from the theme
+   tokens, so it follows light and dark; Razorpay's widget inside the list is Razorpay's own and
+   only shown in light. */
 .emi-offers {
   margin-top: 0.35rem;
 }
 
 .emi-offers__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
   margin: 0;
   color: var(--color-brand);
 }
 
-.emi-offers__detail {
-  display: block;
-  margin-top: 0.125rem;
+.emi-offers__more {
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--color-muted);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.125rem;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.emi-offers__more::before {
+  content: "\00b7";
+  display: inline-block;
+  margin-inline-end: var(--space-2);
+  text-decoration: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .emi-offers__more:hover {
+    color: var(--color-ink);
+  }
+}
+
+.emi-offers__more:focus-visible {
+  outline: 0.125rem solid var(--color-brand);
+  outline-offset: 0.125rem;
+}
+
+.emi-plans {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.emi-plans__for {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+
+.emi-plans__provider {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 0.0625rem solid var(--color-line);
+  border-radius: var(--radius-s);
+}
+
+.emi-plans__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.emi-plans__mark {
+  font-family: var(--font-heading);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.emi-plans__from {
+  color: var(--color-brand);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.emi-plans__list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.emi-plans__plan {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+  font-size: 0.9375rem;
+}
+
+.emi-plans__now {
+  color: var(--color-muted);
+}
+
+.emi-plans__tag {
+  color: var(--color-brand);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.emi-plans__note {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.8125rem;
 }
 
 .emi-offers__widget:empty {
@@ -62,3 +165,4 @@
     opacity: 1;
   }
 }
+

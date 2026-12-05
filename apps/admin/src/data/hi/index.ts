@@ -91,6 +91,7 @@ import emailBranding from './email-branding'
 import emailBuilder from './email-builder'
 import emailDesign from './email-design'
 import emailSuppression from './email-suppression'
+import emi from './emi'
 import fedex from './fedex'
 import filesPage from './files-page'
 import filterPanel from './filter-panel'
@@ -470,6 +471,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...sesSetup,
   ...shadowfax,
   ...snapmint,
+  ...emi,
   ...growthbook,
   ...whatsappSignup,
   ...whatsappChat,

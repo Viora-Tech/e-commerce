@@ -1,29 +1,33 @@
 ---
 title: EMI & pay later
-description: Show "or ₹X/month" under your product prices so shoppers see they can pay in parts. On/off, Razorpay or Cashfree, and a lowest price.
+description: Show "or ₹X/month with Snapmint EMI · View plans" under your product prices so shoppers see they can pay in parts. Razorpay, Snapmint and Cashfree, more than one at a time.
 ---
 
 # EMI & pay later
 
 **EMI & pay later** is a built-in app. It adds a short line under the price on your product
-pages, like **or ₹1,000/month with EMI or pay later**, so shoppers see a big purchase can be
-split into monthly payments. With Razorpay it shows Razorpay's own offers box instead, with
-your real banks, plans and offers.
+pages, like **or ₹1,250/month with Snapmint EMI · View plans**, so shoppers see a big purchase
+can be split into monthly payments. The line names the cheapest monthly option across the EMI
+providers you tick. **View plans** opens a list of every provider with its plans.
 
 ## What this is for
 
 - Helping shoppers say yes to higher-priced products.
-- Showing no-cost EMI or bank offers you already set up in Razorpay, before checkout.
+- Showing your Snapmint plans, and the no-cost EMI or bank offers you set up in Razorpay,
+  before checkout.
 
 ## Before you start
 
-The app only shows offers shoppers can actually use, so two things need to be on first:
+The app only shows offers shoppers can actually use. Each provider you tick needs:
 
-1. **Razorpay or Cashfree is taking payments** (Settings → Payments).
-2. **EMI is on at checkout**: in Settings → Payments, under "Shoppers can pay with", turn on
-   **EMI**.
+| Provider | What it needs |
+| --- | --- |
+| **Razorpay EMI** | Razorpay taking payments, and **EMI** on at checkout (Settings → Payments, under "Shoppers can pay with"). |
+| **Snapmint** | The Snapmint app connected (**Apps → Snapmint → Connect**) and Snapmint on in Settings → Payments. |
+| **Cashfree EMI** | Cashfree taking payments, and **EMI** on at checkout. |
 
-The app's page tells you, in one line, which of these is still missing and links to it.
+The app's page shows, under each provider, whether it is **Ready** or what it still needs,
+with a link to fix it.
 
 ## Set it up
 
@@ -33,14 +37,18 @@ The app's page tells you, in one line, which of these is still missing and links
 
 Open **Apps**, find **EMI & pay later** under Built-in apps, and select **Install**.
 
-### Pick who gives the EMI
+### Tick who gives the EMI
 
-Open **Apps → EMI & pay later**. Under **Who gives the EMI**, pick the payment company your
-checkout uses:
+Open **Apps → EMI & pay later**. Under **Who gives the EMI**, tick each provider to show.
+More than one can be on:
 
-- **Razorpay** shows Razorpay's offers box, with your banks, tenures and offers from your
-  Razorpay account.
-- **Cashfree** shows a simple monthly price.
+- **Razorpay EMI**: its part of the plans list shows Razorpay's own offers box, with your
+  banks, tenures and offers from your Razorpay account.
+- **Snapmint**: shows the plans Snapmint set for your account, with the part the shopper pays
+  now and the monthly amount.
+- **Cashfree EMI**: shows a simple monthly estimate.
+
+A provider that is not connected yet can't be ticked; its row links to where you connect it.
 
 ### Set the lowest price
 
@@ -54,41 +62,57 @@ over your lowest price on your store to check.
 
 </Steps>
 
-## How the monthly price is worked out
+## What shoppers see
 
-The simple line divides the price by 12 months and rounds up, the way a no-cost EMI plan
-looks: a ₹12,000 product shows **or ₹1,000/month**. It is an estimate; the real plan (tenure,
-interest, eligibility) is decided by the bank or lender at checkout.
+- **The line under the price** names the provider with the lowest monthly amount, for example
+  **or ₹1,000/month with Snapmint EMI · View plans**. When the figure is an estimate (see
+  below) it says **or from ₹1,000/month**. It follows the variant the shopper picks.
+- **View plans** opens a small window listing each provider you ticked, with its plans:
+  - **Snapmint**: each plan as **₹3,000 now + ₹2,250/month × 3**, and **No cost EMI** when the
+    plan adds nothing to the price, or how much it adds in total when it does.
+  - **Razorpay**: Razorpay's offers box with your real banks, plans and offers. If it can't
+    load (a slow connection, an ad blocker, dark mode), the estimate shows instead.
+  - **Cashfree**: the estimate.
 
-With **Razorpay**, Razorpay's offers box replaces the line once it loads and shows the real
-plans for your account. If it can't load (a slow connection, or an ad blocker), the simple
-line stays, so there is always something under the price.
+## How the amounts are worked out
+
+- **Snapmint** uses the plans Snapmint set for your account (the same ones Snapmint's own
+  product-page widget shows): the part paid now and each monthly amount, in whole rupees. A
+  plan only shows on prices inside the range Snapmint set for it. We read your plans from
+  Snapmint a few times a day using your Snapmint merchant ID; if Snapmint can't be reached,
+  Snapmint shows the estimate for a while instead.
+- **The estimate** (Cashfree, Razorpay before its box loads, and Snapmint when its plans can't
+  be read) divides the price over 3, 6, 9 and 12 months and rounds up, the way a no-cost plan
+  looks: a ₹12,000 product shows **from ₹1,000/month**. It never claims no cost or interest,
+  because the real plan is decided by the bank or lender at checkout.
 
 ## Where it shows
 
 - **Under the price** on every product page, following the variant the shopper picks. The
   theme editor's **EMI hint under the price** switch on the product section turns it off.
 - **Anywhere else on the product page**: in the theme editor, **Add → Apps → EMI offers**.
-  This copy uses the product's first available variant.
+  It shows the same line and plans list, for the product's first available variant.
 
-Only one Razorpay offers box can show on a page. If you place both, one of them shows it and
-the other shows the simple line, so there is no need to add the block when the line under the
-price is on.
+Only one Razorpay offers box can show on a page. If both the line and the block are on the
+page and both lists are open, one shows Razorpay's box and the other the estimate.
 
 ## Dark mode, phones and motion
 
-- The simple line uses your theme's colours, so it looks right in light and dark mode.
-- In **dark mode** the simple line shows instead of Razorpay's box, so shoppers never get a
-  bright white panel on a dark page.
-- It fits phone screens, and it only fades in when the shopper's phone allows animations.
+- The line and the plans list use your theme's colours, so they look right in light and dark
+  mode.
+- In **dark mode** Razorpay's part of the list shows the estimate instead of Razorpay's box,
+  so shoppers never get a bright white panel on a dark page.
+- It fits phone screens, and Razorpay's box only fades in when the shopper's phone allows
+  animations.
 
 ## Common problems and fixes
 
 | Problem | Why it happens | Fix |
 | --- | --- | --- |
-| Nothing shows under the price | EMI is off at checkout, or the gateway isn't set up. | Follow the link at the top of **Apps → EMI & pay later**. |
-| Nothing shows on one product | It costs less than your lowest price. | Lower the **Lowest price**. |
-| Simple line instead of Razorpay's box | Cashfree is picked, the page is in dark mode, or Razorpay's box couldn't load. | Pick Razorpay, or check in light mode. |
+| Nothing shows under the price | None of the ticked providers is ready. | Follow the link under each provider in **Apps → EMI & pay later**. |
+| Nothing shows on one product | It costs less than your lowest price, or no ticked provider has a plan for that price. | Lower the **Lowest price**, or tick another provider. |
+| Snapmint shows "from ₹X/month" | Snapmint's plans for your account couldn't be read just now. | Wait a few minutes; it tries again on its own. |
+| Estimate instead of Razorpay's box | The page is in dark mode, or Razorpay's box couldn't load. | Check in light mode. |
 | Razorpay's box shows no offers | No EMI or offers are set up in your Razorpay account. | Set them up in the Razorpay Dashboard. |
 
 ## FAQ
@@ -102,10 +126,19 @@ any other payment.
 
 </FaqItem>
 
-<FaqItem question="Is my Razorpay secret key shared?">
+<FaqItem question="Are my secret keys shared?">
 
 No. Razorpay's offers box only needs your public **Key ID** (the `rzp_...` value), the same one
-checkout already uses in the shopper's browser. Your secret key stays encrypted on the server.
+checkout already uses in the shopper's browser. Snapmint's plans are read on our server with
+your **Merchant ID**, which is public. Your Razorpay secret and your Snapmint merchant key and
+token stay encrypted on the server.
+
+</FaqItem>
+
+<FaqItem question="I set this up before. Do I need to change anything?">
+
+No. The provider you picked before is ticked for you. Tick **Snapmint** too if you want its
+plans shown.
 
 </FaqItem>
 

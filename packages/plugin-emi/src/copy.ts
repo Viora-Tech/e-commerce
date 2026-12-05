@@ -1,5 +1,6 @@
-/** Shopper-facing copy for the EMI & pay later block. Never inline this in the block. */
-export const emiOffersCopy = {
-  label: (monthly: string) => `or ${monthly}/month with EMI or pay later`,
-  detail: 'Pick EMI or pay later at checkout. Your bank or lender decides the final plan.',
-} as const
+/**
+ * Shopper-facing copy for the EMI & pay later line and its plans list. It lives with the block
+ * in `@commerce/blocks` (`data/emi-offers.ts`), which the client block reads directly; this
+ * re-export keeps the app's own name for it. Never inline it in the block.
+ */
+export { emiOffersContent as emiOffersCopy } from '@commerce/blocks'

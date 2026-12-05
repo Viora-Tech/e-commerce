@@ -17,7 +17,7 @@ const props = (over: Partial<IslandProps> = {}): IslandProps =>
     upiDiscount: { type: 'percent', value: 5 },
     policyPanels: [],
     underPrice: 'emi-offers',
-    emiConfig: { minPricePaise: 300000, razorpayKeyId: null },
+    emiConfig: { minPricePaise: 300000, providers: [{ id: 'razorpay', razorpayKeyId: null }] },
     notifyMe: { whatsappEnabled: true },
     moneyFormat: 'Rs. {{amount}}',
     pricing: null,

@@ -1297,18 +1297,25 @@ export const APP_CATALOGUE_DATA: CatalogueEntry[] = [
     category: 'marketing',
     company: null,
     description:
-      'Show "or ₹X/month" on product pages so shoppers see they can pay in parts with EMI or pay later.',
-    tagline: '"Or ₹X/month" under product prices, and an EMI offers block.',
-    highlights: ['Shows the lowest EMI under each price', 'An EMI offers block for product pages'],
+      'Show "or ₹X/month" on product pages with the cheapest EMI from Razorpay, Snapmint or Cashfree, and every plan in a list.',
+    tagline: '"Or ₹X/month" under product prices, with every EMI plan a tap away.',
+    highlights: [
+      'Names the cheapest monthly option under each price',
+      'Razorpay, Snapmint and Cashfree plans in one list',
+      'An EMI offers block for product pages',
+    ],
     guide: '/merchant-guide/apps/emi-and-pay-later',
-    worksWith: ['EMI offers block in your theme', 'Razorpay, for EMI at checkout'],
+    worksWith: [
+      'EMI offers block in your theme',
+      'Razorpay, Snapmint or Cashfree, for EMI at checkout',
+    ],
     screenshots: [],
-    keywords: ['emi', 'pay later', 'bnpl'],
+    keywords: ['emi', 'pay later', 'bnpl', 'snapmint', 'no cost emi'],
     faq: [
       {
         question: 'What do I need before it shows anything?',
         answer:
-          'Razorpay or Cashfree taking payments, and EMI turned on at checkout in Settings → Payments. The app’s page tells you which of the two is still missing.',
+          'At least one provider you tick taking payments: Razorpay or Cashfree with EMI turned on at checkout in Settings → Payments, or Snapmint connected. The app’s page shows what each one still needs.',
       },
       {
         question: 'Does it show on every product?',
@@ -1316,9 +1323,14 @@ export const APP_CATALOGUE_DATA: CatalogueEntry[] = [
           'Only on products at or above the lowest price you set, ₹1,000 by default. Cheaper products show nothing.',
       },
       {
-        question: 'What is the difference between Razorpay and Cashfree here?',
+        question: 'Can I show more than one provider?',
         answer:
-          'With Razorpay it shows Razorpay’s own offers box, with your banks, tenures and offers. With Cashfree it shows a simple monthly price.',
+          'Yes. Tick each one. The line under the price names the one with the lowest monthly amount, and View plans lists them all.',
+      },
+      {
+        question: 'Where do the plans come from?',
+        answer:
+          'Razorpay’s list shows Razorpay’s own offers box with your banks and offers. Snapmint’s plans are the ones Snapmint set for your account. When a provider’s own plans are not known, it shows a simple estimate marked “from”.',
       },
     ],
     icon: 'CreditCard',
@@ -1332,13 +1344,17 @@ export const APP_CATALOGUE_DATA: CatalogueEntry[] = [
         {
           resource: 'store-settings',
           level: 'read',
-          why: 'Your public Razorpay key id, for its widget',
+          why: 'Your public Razorpay key id for its widget, and your Snapmint merchant id for your plans',
         },
       ],
       shares: [
         {
-          when: 'On product pages, with Razorpay chosen',
+          when: 'When a shopper opens the plans, with Razorpay ticked',
           what: 'The product price and your public Razorpay key id, to Razorpay’s widget',
+        },
+        {
+          when: 'A few times a day, with Snapmint ticked',
+          what: 'Your Snapmint merchant id, to Snapmint, to read your plans',
         },
       ],
     },
@@ -2211,7 +2227,7 @@ export const APP_CATALOGUE_DATA: CatalogueEntry[] = [
       ],
       shares: [],
     },
-    adminPages: ['Home', 'Editor', 'Offers', 'Analytics'],
+    adminPages: ['Home', 'Carts', 'Offers', 'Discounts', 'Sticky cart', 'Analytics', 'Settings'],
     themeBlocks: ['Product offers'],
     credits: [],
   },

@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { emiBlocks } from '../src/blocks'
+import { emiOfferFor } from '../src/offer'
 import { emiPlugin } from '../src/plugin'
 
 const block = emiBlocks[0]
@@ -19,14 +20,21 @@ describe('EMI & pay later app', () => {
         puck: {
           metadata: {
             appBlockContext: {
-              emiOffers: { amountPaise: 1_200_000, monthlyPaise: 100_000, razorpayKeyId: null },
+              emiOffers: emiOfferFor(
+                {
+                  minPricePaise: 0,
+                  providers: [{ id: 'razorpay', razorpayKeyId: null }, { id: 'cashfree' }],
+                },
+                1_200_000,
+              ),
             },
           },
         },
       }) as React.ReactElement,
     )
-    expect(html).toContain('or ₹1,000/month with EMI or pay later')
-    expect(html).toContain('emi-offers__widget')
+    expect(html).toContain('or from ₹1,000/month with Razorpay EMI')
+    expect(html).toContain('View plans')
+    expect(html).toContain('<dialog')
   })
 
   it('draws nothing without an offer (app off, or price under the minimum)', () => {
