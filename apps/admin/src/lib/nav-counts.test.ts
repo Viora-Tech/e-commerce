@@ -21,6 +21,7 @@ describe('changesNavCounts', () => {
     expect(changesNavCounts(['shipments', 'quote'])).toBe(false)
     expect(changesNavCounts(['gstInvoices', 'queue', 'list'])).toBe(false)
     expect(changesNavCounts(['store', 'shell'])).toBe(false)
+    expect(changesNavCounts(['gstInvoices', 'forOrders'])).toBe(false)
   })
 })
 

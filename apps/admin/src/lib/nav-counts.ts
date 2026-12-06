@@ -64,7 +64,6 @@ const COUNT_CHANGING_CALLS: ReadonlySet<string> = new Set([
   'gstInvoices.regenerate',
   'gstInvoices.cancel',
   'gstInvoices.creditNote',
-  'gstInvoices.forOrders',
   'gstInvoices.saveEdit',
   'gstInvoices.restore',
   'gstInvoices.emailInvoice',
