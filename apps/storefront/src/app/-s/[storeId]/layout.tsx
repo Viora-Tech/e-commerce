@@ -11,12 +11,12 @@ import {
   StoreActionsProvider,
   searchShortcuts,
 } from '@commerce/blocks'
-import { cardShowsEmi } from '@commerce/blocks/imported-defaults'
 import { richtextNode } from '@commerce/blocks/richtext-node'
 import { loadEnv } from '@commerce/config'
 import {
   CONSENT_COOKIE,
   decodeConsent,
+  emiRootAttrs,
   getTheme,
   grievanceOfficerOf,
   parseCustomerPrivacySettings,
@@ -28,7 +28,6 @@ import {
   themeToCss,
   toFooterColumns,
 } from '@commerce/core'
-import { isAbroad } from '@commerce/core/checkout-address'
 import { browserSentryMeta } from '@commerce/observability'
 import type { Metadata, Viewport } from 'next'
 import { cookies, headers } from 'next/headers'
@@ -65,8 +64,7 @@ import { listCollections } from '@/lib/collections'
 import { requestRegion, shimConsentOf } from '@/lib/consent-cookie'
 import { COOKIE_SETTINGS_HASH } from '@/lib/cookie-settings'
 import { NONCE_HEADER } from '@/lib/csp'
-import { storeTileEmi } from '@/lib/emi-offers'
-import { tileEmiConfig } from '@/lib/emi-tiles'
+import { requestTileEmi } from '@/lib/emi-offers'
 import { requestExperiments } from '@/lib/experiments'
 import { themeFontVariables } from '@/lib/fonts'
 import { inboxLauncherOf } from '@/lib/inbox-launcher'
@@ -170,14 +168,8 @@ export default async function StoreLayout({ children, params }: Props) {
   const themeLayout = themeId ? await liquidLayoutFor(storeId, themeId) : null
   const liquid = liquidLayoutForPath(themeLayout, pathname)
   const themeChrome = liquid !== null || themeLayout === null
-  // EMI & pay later app: "or ₹X/month with EMI" under each product tile's price, worked out
-  // per tile from this one config (`lib/emi-tiles.ts`); off on an imported theme unless turned on.
-  const showEmiOnCards = cardShowsEmi(theme.cards.showEmi, themeLayout !== null)
-  const tileEmi = tileEmiConfig({
-    config: showEmiOnCards ? await storeTileEmi(storeId) : null,
-    abroad: isAbroad((await headers()).get(MARKET_HEADERS.country) ?? 'IN'),
-    showOnCards: showEmiOnCards,
-  })
+  // EMI & pay later app: "or ₹X/month with EMI" under each tile's price (`lib/emi-tiles.ts`).
+  const tileEmi = await requestTileEmi(storeId, theme, preview !== null)
   // The tab icon on our own shell: an imported theme's favicon (also on its checkout, where its
   // shell is skipped), else Theme settings → Favicon.
   const pageFavicon = themeLayout?.favicon ?? theme.brand.favicon?.url ?? null
@@ -383,7 +375,12 @@ export default async function StoreLayout({ children, params }: Props) {
     const tested = preview ? [] : Object.keys((await requestExperiments(storeId)).assignments)
     const liquidFavicon = liquid.favicon ?? theme.brand.favicon?.url ?? null
     return (
-      <html lang={lang} {...reactAttrs(liquid.htmlAttrs)} suppressHydrationWarning>
+      <html
+        lang={lang}
+        {...reactAttrs(liquid.htmlAttrs)}
+        {...emiRootAttrs(theme)}
+        suppressHydrationWarning
+      >
         <head>
           {sentryMeta}
           {liquid.fontsHref ? <link rel="stylesheet" href={liquid.fontsHref} /> : null}

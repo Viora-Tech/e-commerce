@@ -8,9 +8,10 @@ import type {
 
 /** Copy for "Connect dynamic source" in Online Store › Themes › Customize. */
 export const dynamicSourcesContent = {
-  /** "Use content from…" on repeatable fields (FAQ items, quotes, logos, people, photos). */
+  /** "Use store content" on repeatable fields (FAQ items, quotes, logos, people, photos); short
+   * enough to sit beside "Add item" in the 21rem settings panel. */
   loops: {
-    use: 'Use content from…',
+    use: 'Use store content',
     title: 'Use content from your store',
     intro:
       'Fill these rows from a content type or a collection. They update when that content changes.',

@@ -115,3 +115,25 @@ export function normalizeDoc(doc: CustomizeDoc, config: Config, imported = false
     ),
   }
 }
+
+type LoadedPart = { data: TemplateData; saved?: TemplateData | undefined }
+
+/**
+ * The page as loaded (drafts over saved) and as last saved, both normalised: a draft that only
+ * differs before normalising (an add then undo) then compares as no change.
+ */
+export function loadedDocs(
+  parts: { header: LoadedPart; main: LoadedPart; footer: LoadedPart },
+  config: Config,
+  imported = false,
+): { doc: CustomizeDoc; savedDoc: CustomizeDoc } {
+  const pick = (saved: boolean): CustomizeParts => ({
+    header: (saved && parts.header.saved) || parts.header.data,
+    main: (saved && parts.main.saved) || parts.main.data,
+    footer: (saved && parts.footer.saved) || parts.footer.data,
+  })
+  return {
+    doc: normalizeDoc(composeDoc(pick(false)), config, imported),
+    savedDoc: normalizeDoc(composeDoc(pick(true)), config, imported),
+  }
+}

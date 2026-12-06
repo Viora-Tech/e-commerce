@@ -9,6 +9,7 @@ import {
   Layers,
   Palette,
   Plus,
+  Puzzle,
   Settings,
 } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
@@ -27,12 +28,12 @@ type CustomizeRailProps = {
   onAdd: (anchor: InsertAnchor) => void
 }
 
-type RailItem = 'sections' | 'add' | 'ai' | 'pages' | 'media' | 'theme' | 'settings'
+type RailItem = 'sections' | 'add' | 'ai' | 'pages' | 'media' | 'theme' | 'apps' | 'settings'
 type RailPanelItem = Exclude<RailItem, 'add'>
 
 /**
- * The rail's panels, top to bottom as in Figma 682:82056. App embeds and Audit have no button:
- * they open from the top bar's ⋯ menu.
+ * The rail's panels, top to bottom as in Figma 1234:163: App embeds sits after Theme settings,
+ * like Shopify. Audit has no button: it opens from the top bar's ⋯ menu.
  */
 const ITEMS: { panel: RailItem; icon: typeof Plus }[] = [
   { panel: 'sections', icon: Layers },
@@ -41,6 +42,7 @@ const ITEMS: { panel: RailItem; icon: typeof Plus }[] = [
   { panel: 'pages', icon: FileText },
   { panel: 'media', icon: ImageIcon },
   { panel: 'theme', icon: Palette },
+  { panel: 'apps', icon: Puzzle },
   { panel: 'settings', icon: Settings },
 ]
 

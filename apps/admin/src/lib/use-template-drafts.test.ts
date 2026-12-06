@@ -23,10 +23,12 @@ describe('useTemplateDrafts unsaved state', () => {
     expect(drafts.compare([part('Saved') as never])).toEqual({ stored: false, unsaved: false })
   })
 
-  it('treats a row loaded from a leftover draft as unsaved', () => {
+  it('treats a leftover draft as unsaved only when it differs from the saved page', () => {
     const drafts = setup()
-    drafts.prime([part('Draft') as never], [true])
+    drafts.prime([part('Draft') as never], [part('Saved') as never])
     expect(drafts.compare([part('Draft') as never]).unsaved).toBe(true)
+    drafts.prime([part('Same') as never], [part('Same') as never])
+    expect(drafts.compare([part('Same') as never]).unsaved).toBe(false)
   })
 
   it('takes the stored content as saved after Save', async () => {

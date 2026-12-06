@@ -3,6 +3,7 @@ import {
   fontFamilyKey,
   fontFamilyLabel,
   fontHandleFamily,
+  humanKey,
   isValueSetting,
   type ShopifySetting,
   schemaText,
@@ -68,7 +69,7 @@ function settingSummary(
   locale: Record<string, unknown>,
   copy: ImportedSummaryCopy,
 ): string | null {
-  const label = schemaText(setting.label, locale) || setting.id || ''
+  const label = schemaText(setting.label, locale) || humanKey(setting.id ?? '')
   switch (setting.type) {
     case 'checkbox':
       return value === true ? label : null
@@ -122,38 +123,6 @@ export function importedGroupSummary(
     .flatMap((s) => settingSummary(s, current[s.id], locale, copy) ?? [])
   return parts.length ? parts.slice(0, SUMMARY_PARTS).join(' · ') : copy.empty
 }
-
-/** Which icon a group's row shows, read from its (English) name. */
-export type ImportedGroupIcon =
-  | 'brand'
-  | 'colours'
-  | 'typography'
-  | 'layout'
-  | 'cart'
-  | 'social'
-  | 'search'
-  | 'products'
-  | 'media'
-  | 'code'
-  | 'prices'
-  | 'other'
-
-const ICON_RULES: [RegExp, ImportedGroupIcon][] = [
-  [/logo|favicon|brand|identity/i, 'brand'],
-  [/colou?r|scheme/i, 'colours'],
-  [/typo|font|text/i, 'typography'],
-  [/layout|width|spacing|grid/i, 'layout'],
-  [/cart|checkout/i, 'cart'],
-  [/social/i, 'social'],
-  [/search/i, 'search'],
-  [/product|card|badge|collection|variant/i, 'products'],
-  [/image|media|video/i, 'media'],
-  [/css|code|script/i, 'code'],
-  [/currenc|price|discount/i, 'prices'],
-]
-
-export const importedGroupIcon = (name: string): ImportedGroupIcon =>
-  ICON_RULES.find(([re]) => re.test(name))?.[1] ?? 'other'
 
 /**
  * The fonts a `font_picker` offers: the store's curated typefaces in the setting's weight and

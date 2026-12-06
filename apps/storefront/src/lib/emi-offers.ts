@@ -1,5 +1,7 @@
 import 'server-only'
 import { appSettingsOf, parseAppsSettings, parsePaymentSettings } from '@commerce/core'
+import { isAbroad } from '@commerce/core/checkout-address'
+import { emiPlacement, type Theme } from '@commerce/core/theme'
 import { type StoreTx, store } from '@commerce/db'
 import {
   EMI_PAY_LATER_ID,
@@ -10,6 +12,9 @@ import {
   withSnapmintTerms,
 } from '@commerce/plugin-emi/offer'
 import { eq } from 'drizzle-orm'
+import { headers } from 'next/headers'
+import { tileEmiConfig } from './emi-tiles'
+import { MARKET_HEADERS } from './markets'
 import { keptSnapmintPlanTerms, snapmintPlanTerms } from './snapmint-terms'
 import { storeRead } from './store-cache'
 
@@ -61,4 +66,22 @@ export async function storeTileEmi(storeId: string): Promise<EmiOffersConfig | n
   const offers = await storeRead(storeId, 'emi-offers', (tx) => storeEmiOffers(tx, storeId))
   if (!offers.config) return null
   return withSnapmintTerms(offers.config, keptSnapmintPlanTerms(offers.snapmintMerchantId))
+}
+
+/**
+ * The tiles' EMI config for this request (`tileEmiConfig`): where the theme's "EMI offers" embed
+ * puts the offer on cards. A preview always draws it: the canvas hides it while the embed is off
+ * (`data-card-emi`), so switching the embed on shows it without a reload.
+ */
+export async function requestTileEmi(
+  storeId: string,
+  theme: Pick<Theme, 'appEmbeds'>,
+  preview: boolean,
+): Promise<EmiOffersConfig | null> {
+  const showOnCards = preview || emiPlacement(theme).onCards
+  return tileEmiConfig({
+    config: showOnCards ? await storeTileEmi(storeId) : null,
+    abroad: isAbroad((await headers()).get(MARKET_HEADERS.country) ?? 'IN'),
+    showOnCards,
+  })
 }

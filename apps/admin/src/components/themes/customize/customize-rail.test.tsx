@@ -7,8 +7,8 @@ import CustomizeRail from './customize-rail'
 
 const copy = customizeContent.rail
 
-describe('CustomizeRail (Figma 682:82056)', () => {
-  it('lists the panels in Figma order, help last, with no App embeds button', () => {
+describe('CustomizeRail (Figma 1234:163)', () => {
+  it('lists the panels in Figma order, App embeds after Theme settings, help last', () => {
     render(<CustomizeRail active="sections" onChange={vi.fn()} onAdd={vi.fn()} />)
     const names = screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'))
     expect(names).toEqual([
@@ -18,6 +18,7 @@ describe('CustomizeRail (Figma 682:82056)', () => {
       copy.pages,
       copy.media,
       copy.theme,
+      copy.apps,
       copy.settings,
       copy.help,
     ])

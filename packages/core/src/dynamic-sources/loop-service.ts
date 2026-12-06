@@ -198,7 +198,7 @@ export async function previewCollectionProducts(
   })
 }
 
-/** What a loop can read, for the editor's "Use content from…": content types and collections. */
+/** What a loop can read, for the editor's "Use store content": content types and collections. */
 export async function loadLoopCatalog(tx: StoreTx) {
   const [types, collections] = await Promise.all([
     tx

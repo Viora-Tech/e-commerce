@@ -190,16 +190,32 @@ export function liquidSectionKey(props: { id?: unknown; sectionKey?: unknown }):
   return derived.slice(-40) || key || 'section'
 }
 
-/** `t:sections.hero.name` labels resolve through the theme's schema locale. */
+/**
+ * A schema key as words a merchant can read: its last part, `_` and `-` as spaces, first letter
+ * capital (`t:settings_schema.logo.logo_width` → "Logo width"). The editor never shows key paths.
+ */
+export function humanKey(key: string): string {
+  const last = key.split('.').filter(Boolean).pop() ?? key
+  const words = last.replace(/[_-]+/g, ' ').trim()
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : ''
+}
+
+/**
+ * `t:sections.hero.name` labels resolve through the theme's schema locale; a key the locale
+ * lacks reads as words (`humanKey`), never as the key path.
+ */
 export function schemaText(value: string | undefined, locale: Record<string, unknown>): string {
   if (!value) return ''
   if (!value.startsWith('t:')) return value
+  const path = value.slice(2)
+  // `…name` / `…label` parts say nothing on their own: name the group above them.
+  const fallback = humanKey(path.replace(/\.(name|label|content|info)$/, ''))
   let node: unknown = locale
-  for (const part of value.slice(2).split('.')) {
-    if (typeof node !== 'object' || node === null) return value.slice(2)
+  for (const part of path.split('.')) {
+    if (typeof node !== 'object' || node === null) return fallback
     node = (node as Record<string, unknown>)[part]
   }
-  return typeof node === 'string' ? node : (value.slice(2).split('.').pop() ?? value)
+  return typeof node === 'string' ? node : fallback
 }
 
 /**

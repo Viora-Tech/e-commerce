@@ -64,18 +64,14 @@ export function useTemplateDrafts(themeId: string, onError: () => void) {
   }
 
   /**
-   * Remembers what is stored, so only real edits are written. `drafts` names the rows that
-   * loaded from an unsaved draft: their saved content is unknown, so they count as unsaved.
+   * Remembers what is stored, so only real edits are written, and what was saved (`savedParts`, the
+   * same rows without their drafts; `parts` itself when left out), so "unsaved" compares content.
    */
-  const prime = (parts: Part[], drafts: readonly boolean[] = []) => {
+  const prime = (parts: Part[], savedParts: Part[] = parts) => {
     if (timer.current) clearTimeout(timer.current)
     latest.current = null
-    saved.current = new Map()
-    parts.forEach((part, i) => {
-      const json = stableJson(part.data)
-      sent.current.set(keyOf(part), json)
-      if (!drafts[i]) saved.current.set(keyOf(part), json)
-    })
+    for (const part of parts) sent.current.set(keyOf(part), stableJson(part.data))
+    saved.current = new Map(savedParts.map((part) => [keyOf(part), stableJson(part.data)]))
   }
 
   /** Whether `parts` differ from what is stored (`stored`) and from what was saved (`unsaved`). */

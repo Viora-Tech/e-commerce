@@ -1,6 +1,11 @@
 'use client'
 
-import { type ShopifySetting, schemaText, settingField } from '@commerce/core/theme-import'
+import {
+  humanKey,
+  type ShopifySetting,
+  schemaText,
+  settingField,
+} from '@commerce/core/theme-import'
 import { Input } from '@commerce/ui/shadcn/input'
 import { useId } from 'react'
 import { FIELD_INPUT } from '@/lib/customize-field-styles'
@@ -73,7 +78,7 @@ export default function ImportedSettingField({
   if (!flat && setting.type !== 'image_picker') return null
 
   // Render logic
-  const label = schemaText(setting.label, locale) || setting.id || setting.type
+  const label = schemaText(setting.label, locale) || humanKey(setting.id ?? setting.type)
   const info = setting.info ? plain(schemaText(setting.info, locale)) : ''
   const text = typeof value === 'string' ? value : ''
   const control =

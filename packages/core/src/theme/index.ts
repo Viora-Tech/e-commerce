@@ -1,4 +1,5 @@
 export * from './app-embeds'
+export * from './emi-embed'
 export * from './css'
 export * from './custom-sections'
 export * from './custom-sections-service'

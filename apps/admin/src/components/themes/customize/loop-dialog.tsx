@@ -39,7 +39,7 @@ type LoopDialogProps = {
 const NONE = '__none'
 
 /**
- * "Use content from…": pick a content type or a collection's products, how many rows, and what
+ * "Use store content": pick a content type or a collection's products, how many rows, and what
  * each row's fields show. The first map is guessed by name and meaning, and can be changed.
  */
 export default function LoopDialog({

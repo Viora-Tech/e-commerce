@@ -151,9 +151,6 @@ export default [
     ratingHelp: 'Reviews ऐप के स्टार, उन प्रोडक्ट पर जिनके रिव्यू हैं।',
     quickAdd: 'क्विक ऐड दिखाएं',
     wishlist: 'विशलिस्ट दिखाएं',
-    emi: 'प्रोडक्ट कार्ड पर EMI दिखाएं',
-    emiHelp:
-      'कीमत के नीचे एक छोटी लाइन "या EMI पर ₹X/महीना", जब EMI & pay later ऐप चालू हो। विदेश के ग्राहकों को नहीं दिखती।',
   }),
   translation(customizeContent.bar, {
     themes: 'थीम',
@@ -204,6 +201,7 @@ export default [
     pages: 'पेज',
     media: 'मीडिया',
     theme: 'थीम सेटिंग्स',
+    apps: 'ऐप एम्बेड',
     ai: 'AI से बनाएँ',
     settings: 'पेज सेटिंग्स',
     help: 'एडिटर में मदद',
@@ -260,6 +258,14 @@ export default [
     ],
   }),
   translation(customizeContent.themePanel, {
+    previewMode: 'प्रीव्यू मोड',
+    palette: 'पैलेट',
+    colourSchemes: 'रंग स्कीम',
+    schemesHelp: (mode: string) => `${mode} पेज कौन से रंग इस्तेमाल करें, चुनें।`,
+    schemeModes: { light: 'लाइट', dark: 'डार्क' },
+    schemeIn: { light: 'लाइट पेज', dark: 'डार्क पेज' },
+    pickScheme: (name: string) => `${name} इस्तेमाल करें`,
+    moreSettings: 'और सेटिंग',
     reset: 'प्रीसेट पर वापस',
     resetHelp: 'यह थीम जिस प्रीसेट से शुरू हुई, उसकी हर सेटिंग वापस लाएँ',
     colours: 'रंग',

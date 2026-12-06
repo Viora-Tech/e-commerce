@@ -192,7 +192,10 @@ function ProductViewBody({
                 <p className="product-info__tax-note">{copy.ui.inclusiveOfTaxes}</p>
               ) : null}
               {s.showEmiHint && UnderPrice && variant.pricePaise != null ? (
-                <UnderPrice pricePaise={variant.pricePaise} />
+                // The EMI offers embed's place: the canvas hides it while the embed is off.
+                <div className="product-info__under-price">
+                  <UnderPrice pricePaise={variant.pricePaise} />
+                </div>
               ) : null}
             </div>
           ) : null}

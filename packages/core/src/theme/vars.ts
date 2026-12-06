@@ -1,3 +1,4 @@
+import { emiPlacement } from './emi-embed'
 import { fontStack } from './fonts'
 import type { ColorScheme, StatusColors, Theme } from './schema'
 
@@ -106,9 +107,22 @@ export function themeRootAttrs(theme: Theme): Record<string, string> {
     'data-card-rating': theme.cards.showRating ? 'on' : 'off',
     'data-card-quick-add': theme.cards.showQuickAdd ? 'on' : 'off',
     'data-card-wishlist': theme.cards.showWishlist ? 'on' : 'off',
-    // Our own themes only (an imported theme's shell has no such attributes): unset reads as on.
-    'data-card-emi': theme.cards.showEmi === false ? 'off' : 'on',
+    // The EMI & pay later app's "EMI offers" embed (`emi-embed.ts`): the canvas hides the
+    // line on cards and the card under the price at once when the embed goes off.
+    ...emiRootAttrs(theme),
     'data-cart': theme.cart.type,
+  }
+}
+
+/**
+ * The EMI offers embed on the root (`emi-embed.ts`), also on an imported theme's shell, so the
+ * editor's canvas hides the card under the price and the line on cards the moment it goes off.
+ */
+export function emiRootAttrs(theme: Pick<Theme, 'appEmbeds'>): Record<string, string> {
+  const placed = emiPlacement(theme)
+  return {
+    'data-card-emi': placed.onCards ? 'on' : 'off',
+    'data-emi-price': placed.underPrice ? 'on' : 'off',
   }
 }
 

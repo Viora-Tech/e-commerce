@@ -88,10 +88,19 @@ over your lowest price on your store to check.
 
 ## Where it shows
 
-- **Under the price** on every product page, following the variant the shopper picks. The
-  theme editor's **EMI hint under the price** switch on the product section turns it off.
-- **Anywhere else on the product page**: in the theme editor, **Add → Apps → EMI offers**.
-  It shows the same line and plans list, for the product's first available variant.
+Installing the app shows nothing on its own. Turn it on in **Online Store → Themes →
+Customize → App embeds → EMI offers**, then click **Save**. The embed has two places, each with
+**Show** or **Hide**:
+
+- **Under the price on product pages**, following the variant the shopper picks.
+- **On product cards**: a small "or ₹X/month with EMI" line under the price in product grids,
+  search and related products.
+
+A store that had the line on before December 2026 keeps it: the embed opens already switched on
+for the places that were on.
+
+To show it anywhere else on the product page, add the block in the theme editor: **Add → Apps →
+EMI offers**. It shows the same line and plans list, for the product's first available variant.
 
 Only one Razorpay offers box can show on a page. If both the line and the block are on the
 page and both lists are open, one shows Razorpay's box and the other the estimate.
@@ -109,7 +118,8 @@ page and both lists are open, one shows Razorpay's box and the other the estimat
 
 | Problem | Why it happens | Fix |
 | --- | --- | --- |
-| Nothing shows under the price | None of the ticked providers is ready. | Follow the link under each provider in **Apps → EMI & pay later**. |
+| Nothing shows under the price | The **EMI offers** app embed is off, or none of the ticked providers is ready. | Turn it on in **Customize → App embeds**, and save. |
+| Still nothing under the price | None of the ticked providers is ready. | Follow the link under each provider in **Apps → EMI & pay later**. |
 | Nothing shows on one product | It costs less than your lowest price, or no ticked provider has a plan for that price. | Lower the **Lowest price**, or tick another provider. |
 | Snapmint shows "from ₹X/month" | Snapmint's plans for your account couldn't be read just now. | Wait a few minutes; it tries again on its own. |
 | Estimate instead of Razorpay's box | The page is in dark mode, or Razorpay's box couldn't load. | Check in light mode. |

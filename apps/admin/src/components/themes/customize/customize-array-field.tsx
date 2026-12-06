@@ -61,7 +61,7 @@ function thumbnailOf(item: Record<string, unknown>, arrayFields: Record<string, 
  * Puck's `array` field: each item as a collapsible, reorderable card — a Hero
  * slide, a logo, an FAQ entry — instead of Puck's own flat item list. Each
  * card's own fields render through `AutoField`, so they still go through our
- * `text`/`number`/`select`/… overrides. "Use content from…" fills the rows from a
+ * `text`/`number`/`select`/… overrides. "Use store content" fills the rows from a
  * content type or a collection instead; while linked the list is read-only.
  */
 export default function CustomizeArrayField({

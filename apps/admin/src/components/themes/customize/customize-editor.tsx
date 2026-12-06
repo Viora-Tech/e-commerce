@@ -10,8 +10,9 @@ import { toast } from 'sonner'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
+import { sameThemeSettings } from '@/lib/customize-app-embeds'
 import { createCustomizeConfig } from '@/lib/customize-config'
-import { type CustomizeDoc, composeDoc, normalizeDoc } from '@/lib/customize-doc'
+import { type CustomizeDoc, loadedDocs } from '@/lib/customize-doc'
 import {
   FONT_SAMPLES,
   isDesktopHome,
@@ -167,10 +168,11 @@ export default function CustomizeEditor({
       ([header, main, footer]) => {
         if (!active) return
         window.clearTimeout(timer)
-        const parts = { header: header.data, main: main.data, footer: footer.data }
-        const doc = normalizeDoc(composeDoc(parts), config, record.imported)
-        drafts.prime(partsOf(ref, doc), [header.draft, main.draft, footer.draft])
-        setTemplatesDirty(leftoverDrafts([header, main, footer], !loaded, handleDiscard, copy))
+        const { doc, savedDoc } = loadedDocs({ header, main, footer }, config, record.imported)
+        const loadedParts = partsOf(ref, doc)
+        drafts.prime(loadedParts, partsOf(ref, savedDoc))
+        const changed = drafts.compare(loadedParts).unsaved
+        setTemplatesDirty(leftoverDrafts([{ draft: changed }], !loaded, handleDiscard, copy))
         setLoaded({ ref, doc, nonce })
         setSwitching(false)
       },
@@ -191,7 +193,7 @@ export default function CustomizeEditor({
   // Drafts live on the server: leaving only loses a write in flight, or unsaved theme settings.
   useLeaveWarning(
     () =>
-      JSON.stringify(settings) !== JSON.stringify(record.settings) ||
+      !sameThemeSettings(settings, record.settings, installedApps) ||
       importedSettings.dirty ||
       drafts.pending(),
   )
@@ -228,7 +230,7 @@ export default function CustomizeEditor({
     try {
       await drafts.flush()
       const { published } = await codeDrafts.commit()
-      if (JSON.stringify(settings) !== JSON.stringify(record.settings)) {
+      if (!sameThemeSettings(settings, record.settings, installedApps)) {
         const next = await api.themes.update({ id: record.id, settings })
         setRecord(next)
         setSettings(next.settings)
@@ -319,7 +321,7 @@ export default function CustomizeEditor({
   }
 
   // Render logic
-  const settingsDirty = JSON.stringify(settings) !== JSON.stringify(record.settings)
+  const settingsDirty = !sameThemeSettings(settings, record.settings, installedApps)
   const dirty = templatesDirty || settingsDirty || importedSettings.dirty || codeDrafts.count > 0
   const mode = settings.darkMode.enabled
     ? (modePick ?? previewDefaultMode(settings.darkMode, deviceDark))

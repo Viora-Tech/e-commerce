@@ -13,7 +13,7 @@ import type { FieldLike } from './customize-field-shape'
 import { settingKindOf } from './dynamic-sources'
 
 /**
- * Admin side of lists bound to store data ("Use content from…" on a repeatable field). The
+ * Admin side of lists bound to store data ("Use store content" on a repeatable field). The
  * format and every rule live in `@commerce/core/dynamic-sources` (`loops.ts`); this file only
  * reads the editor's fields, fetches the catalog and preview rows, and guesses a first map.
  */
