@@ -1,7 +1,9 @@
-/** SOURCE OF TRUTH: moving an order to another customer — tests moveOrderToCustomer (timelines, discount uses, refusals) and emailOwnerForOrder */
+/** SOURCE OF TRUTH: moving an order to another customer — tests moveOrderToCustomer (timelines, discount uses, refusals, copying the new customer's contact) and emailOwnerForOrder */
 import {
+  address,
   createDb,
   customer,
+  customerAddress,
   customerNote,
   discount,
   discountUsage,
@@ -78,7 +80,13 @@ describe('moveOrderToCustomer', () => {
     const result = await run((ctx) =>
       moveOrderToCustomer(ctx, { orderId, customerId: newId, author: 'owner@w.in' }),
     )
-    expect(result).toEqual({ ok: true, fromCustomerId: oldId, toCustomerId: newId, changed: true })
+    expect(result).toEqual({
+      ok: true,
+      fromCustomerId: oldId,
+      toCustomerId: newId,
+      changed: true,
+      copied: [],
+    })
     const [o] = await owner.select().from(order).where(eq(order.id, orderId))
     expect(o?.customerId).toBe(newId)
     // The order keeps the email it has.
@@ -138,5 +146,122 @@ describe('moveOrderToCustomer', () => {
     expect(
       await run((ctx) => emailOwnerForOrder(ctx, { orderId, email: 'nobody@x.in' })),
     ).toBeNull()
+  })
+
+  describe('copyContact', () => {
+    /**
+     * The new customer has an email, a phone and a default address in Delhi; the order still
+     * has the old customer's contact and a Mumbai parcel address.
+     */
+    async function seedWithContact(fulfillmentStatus: 'unfulfilled' | 'shipped') {
+      const ids = await seed()
+      await owner
+        .update(customer)
+        .set({ name: 'Jazvir', phone: '9876543210' })
+        .where(eq(customer.id, ids.newId))
+      await owner.insert(customerAddress).values({
+        storeId: ids.storeId,
+        customerId: ids.newId,
+        name: 'Jazvir Vora',
+        line1: '12 Lodhi Road',
+        city: 'New Delhi',
+        stateCode: 'DL',
+        pincode: '110003',
+        phone: '9876543210',
+        isDefault: true,
+      })
+      const [old] = await owner
+        .insert(address)
+        .values({
+          storeId: ids.storeId,
+          name: 'Rudra',
+          line1: '1 Marine Drive',
+          city: 'Mumbai',
+          stateCode: 'MH',
+          pincode: '400001',
+          phone: '9123456780',
+        })
+        .returning()
+      await owner
+        .update(order)
+        .set({
+          email: 'valorantrudrra@gmail.com',
+          phone: '9123456780',
+          shippingAddressId: old?.id,
+          fulfillmentStatus,
+        })
+        .where(eq(order.id, ids.orderId))
+      return { ...ids, oldAddressId: old?.id as string }
+    }
+
+    const copyContact = { secret: 'test-secret', lockTax: false }
+
+    it("puts the new customer's email, phone and default address on an unpacked order", async () => {
+      const { storeId, newId, orderId } = await seedWithContact('unfulfilled')
+      const result = await ctxFor(storeId)((ctx) =>
+        moveOrderToCustomer(ctx, { orderId, customerId: newId, author: 'a', copyContact }),
+      )
+      expect(result.ok && result.copied).toEqual(['email', 'phone', 'address'])
+      const [o] = await owner.select().from(order).where(eq(order.id, orderId))
+      expect(o?.customerId).toBe(newId)
+      expect(o?.email).toBe('vorajazvir@gmail.com')
+      expect(o?.phone).toBe('9876543210')
+      // Billing followed the shipping address before and still does.
+      expect(o?.billingAddressId).toBeNull()
+      const [ship] = await owner
+        .select()
+        .from(address)
+        .where(eq(address.id, o?.shippingAddressId as string))
+      expect(ship).toMatchObject({ name: 'Jazvir Vora', city: 'New Delhi', pincode: '110003' })
+      const notes = await owner.select().from(orderNote).where(eq(orderNote.orderId, orderId))
+      expect(notes.map((n) => n.body)).toContain(
+        'Customer changed from Rudra to Jazvir and used their email, phone and shipping address',
+      )
+    })
+
+    it('keeps the shipped address on a packed order and a separate billing address', async () => {
+      const { storeId, newId, orderId, oldAddressId } = await seedWithContact('shipped')
+      const [bill] = await owner
+        .insert(address)
+        .values({
+          storeId,
+          name: 'Rudra Pvt Ltd',
+          line1: '9 Nariman Point',
+          city: 'Mumbai',
+          stateCode: 'MH',
+          pincode: '400021',
+          phone: '9123456780',
+        })
+        .returning()
+      await owner.update(order).set({ billingAddressId: bill?.id }).where(eq(order.id, orderId))
+      const result = await ctxFor(storeId)((ctx) =>
+        moveOrderToCustomer(ctx, { orderId, customerId: newId, author: 'a', copyContact }),
+      )
+      expect(result.ok && result.copied).toEqual(['email', 'phone'])
+      const [o] = await owner.select().from(order).where(eq(order.id, orderId))
+      expect(o?.email).toBe('vorajazvir@gmail.com')
+      expect(o?.phone).toBe('9876543210')
+      expect(o?.shippingAddressId).toBe(oldAddressId)
+      expect(o?.billingAddressId).toBe(bill?.id)
+      const notes = await owner.select().from(orderNote).where(eq(orderNote.orderId, orderId))
+      expect(notes.map((n) => n.body)).toContain(
+        'Customer changed from Rudra to Jazvir and used their email and phone',
+      )
+    })
+
+    it('left off, the order keeps its own contact and address', async () => {
+      const { storeId, newId, orderId, oldAddressId } = await seedWithContact('unfulfilled')
+      const result = await ctxFor(storeId)((ctx) =>
+        moveOrderToCustomer(ctx, { orderId, customerId: newId, author: 'a' }),
+      )
+      expect(result.ok && result.copied).toEqual([])
+      const [o] = await owner.select().from(order).where(eq(order.id, orderId))
+      expect(o?.customerId).toBe(newId)
+      expect(o?.email).toBe('valorantrudrra@gmail.com')
+      expect(o?.phone).toBe('9123456780')
+      expect(o?.shippingAddressId).toBe(oldAddressId)
+      const notes = await owner.select().from(orderNote).where(eq(orderNote.orderId, orderId))
+      expect(notes.map((n) => n.body)).toEqual(['Customer changed from Rudra to Jazvir'])
+    })
   })
 })
