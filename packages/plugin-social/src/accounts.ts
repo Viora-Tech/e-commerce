@@ -158,7 +158,7 @@ export async function failLongHeldTargets(tx: StoreTx, now = new Date()): Promis
         isNull(socialPostTarget.dueAt),
         // Only targets held for a lost account; ones waiting for a caption or approval stay.
         eq(socialPostTarget.errorCode, 'token_invalid'),
-        sql`${socialPostTarget.updatedAt} < ${cutoff}`,
+        sql`${socialPostTarget.updatedAt} < ${cutoff.toISOString()}`,
       ),
     )
     .returning({ postId: socialPostTarget.postId })
