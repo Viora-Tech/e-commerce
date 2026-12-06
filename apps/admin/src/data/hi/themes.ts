@@ -1,7 +1,7 @@
 import { siteConfig } from '@commerce/config/site'
 import { customizeContent } from '@/data/customize'
 import { themesContent } from '@/data/themes'
-import { translation } from '@/lib/i18n'
+import { translation, untranslated } from '@/lib/i18n'
 
 export default [
   translation(themesContent.tabs, {
@@ -390,9 +390,6 @@ export default [
     tipsTitle: 'शुरू करने के तरीक़े',
     tips: ['पेज पर किसी सेक्शन पर क्लिक करें।', 'बाईं ओर Layers में कोई चुनें।', 'रेल में + से नया जोड़ें।'],
   }),
-  translation(customizeContent.identity, {
-    title: (store: string, template: string) => `${store} · ${template}`,
-  }),
   translation(customizeContent.ai, {
     title: 'इस पेज पर आप क्या बनाना या बदलना चाहते हैं?',
     newChat: 'नई बातचीत',
@@ -500,6 +497,40 @@ export default [
     cancel: 'रद्द करें',
     publish: 'पब्लिश करें',
     saveAndPublish: 'सेव करके पब्लिश करें',
+  }),
+  translation(customizeContent.addSection, {
+    search: 'सेक्शन खोजें',
+    searchBlocks: 'ब्लॉक खोजें',
+    tabs: { sections: 'सेक्शन', blocks: 'ब्लॉक', apps: 'ऐप', mine: 'मेरे सेक्शन' },
+    tabsLabel: 'क्या जोड़ना है',
+    toggleGroup: (name: string) => `${name} दिखाएँ या छिपाएँ`,
+    empty: 'कोई सेक्शन नहीं मिला',
+    emptyBlocks: 'कोई ब्लॉक नहीं मिला',
+    emptyHint: 'कोई और शब्द आज़माएँ, या खोज साफ़ करें।',
+    by: (source: string) => `${source} की ओर से`,
+    picture: (label: string) => `${label}, अपनी डिफ़ॉल्ट सेटिंग के साथ`,
+    add: 'सेक्शन जोड़ें',
+    addBlock: 'ब्लॉक जोड़ें',
+    addNamed: (label: string) => `${label} जोड़ें`,
+    generate: { label: 'AI से सेक्शन बनाएँ', soon: 'जल्द' },
+    build: { layout: 'लेआउट', elements: 'एलिमेंट' },
+    preview: {
+      styles: 'स्टाइल',
+      style: (style: string) => `${style} स्टाइल जोड़ें`,
+      stylePicture: (label: string, style: string) => `${label}, ${style} स्टाइल`,
+      imported: 'आपकी थीम का सेक्शन। यह थीम की अपनी सेटिंग से शुरू होता है।',
+      saved: (date: string) => `आपका सेव किया सेक्शन, ${date} का`,
+      hint: 'यहाँ देखने के लिए किसी सेक्शन पर पॉइंटर रखें।',
+    },
+    lands: {
+      after: (name: string, where: string) => `${where}, ${name} के बाद जाएगा`,
+      first: (where: string) => `${where}, सबसे ऊपर जाएगा`,
+      where: { header: 'हेडर में', footer: 'फ़ुटर में', template: 'इस पेज पर' },
+    },
+    limit: (max: number) =>
+      `इस पेज पर ${max} सेक्शन हैं, एक पेज में इससे ज़्यादा नहीं आते। नया जोड़ने के लिए कोई हटाएँ या छिपाएँ।`,
+    descriptions: untranslated,
+    appsEmpty: untranslated,
   }),
   translation(customizeContent.addBlock, {
     search: 'ब्लॉक खोजें',

@@ -9,7 +9,7 @@ const copy = customizeContent.rail
 
 describe('CustomizeRail (Figma 682:82056)', () => {
   it('lists the panels in Figma order, help last, with no App embeds button', () => {
-    render(<CustomizeRail active="sections" onChange={vi.fn()} />)
+    render(<CustomizeRail active="sections" onChange={vi.fn()} onAdd={vi.fn()} />)
     const names = screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'))
     expect(names).toEqual([
       copy.sections,
@@ -25,8 +25,17 @@ describe('CustomizeRail (Figma 682:82056)', () => {
 
   it('opens the picked panel', async () => {
     const onChange = vi.fn()
-    render(<CustomizeRail active="sections" onChange={onChange} />)
+    render(<CustomizeRail active="sections" onChange={onChange} onAdd={vi.fn()} />)
     await userEvent.setup().click(screen.getByRole('button', { name: copy.media }))
     expect(onChange).toHaveBeenCalledWith('media')
+  })
+
+  it('opens the Add popover beside the "+" instead of a panel', async () => {
+    const onChange = vi.fn()
+    const onAdd = vi.fn()
+    render(<CustomizeRail active="sections" onChange={onChange} onAdd={onAdd} />)
+    await userEvent.setup().click(screen.getByRole('button', { name: copy.add }))
+    expect(onChange).not.toHaveBeenCalled()
+    expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ x: expect.any(Number) }))
   })
 })

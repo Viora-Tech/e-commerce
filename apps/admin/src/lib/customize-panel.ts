@@ -6,7 +6,6 @@ import { createContext, useContext } from 'react'
 /** Every view of the left panel. App embeds and Audit have no rail button (Figma 682:82056). */
 export type RailPanel =
   | 'sections'
-  | 'add'
   | 'ai'
   | 'pages'
   | 'media'

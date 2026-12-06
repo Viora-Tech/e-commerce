@@ -6,11 +6,9 @@ export const themeImportContent = {
   button: 'Import Shopify theme',
   badge: 'Imported',
   reportLink: 'Import report',
-  /** The Customize Add panel's group of the imported theme's own sections. */
+  /** The Add popover's group of the imported theme's own sections. */
   addPanel: {
     title: 'Imported from Shopify',
-    badge: 'Shopify',
-    cardLabel: (name: string) => `${name}, a section from your Shopify theme`,
     added: (name: string) => `${name} added`,
   },
   /** The inspector of an imported section (Figma 698:92941). */

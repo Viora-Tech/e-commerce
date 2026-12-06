@@ -11,8 +11,8 @@ import { themeEditorAppsContent } from '@/data/theme-editor-apps'
 import { useCopy } from '@/hooks/use-copy'
 import { type AskAiRequest, onAskAi } from '@/lib/customize-canvas-events'
 import { CHROME_PANEL } from '@/lib/customize-chrome'
-import type { InsertTarget } from '@/lib/customize-insert'
-import { InsertContext } from '@/lib/customize-insert-context'
+import { type CustomizeDoc, MAIN_ZONE, zoneSections } from '@/lib/customize-doc'
+import { anchorOf, InsertContext, type InsertRequest } from '@/lib/customize-insert-context'
 import { PanelOpenerContext, type RailPanel } from '@/lib/customize-panel'
 import { useCustomizePuck } from '@/lib/customize-puck'
 import type { ResourceKind } from '@/lib/customize-resource'
@@ -22,8 +22,7 @@ import { type CanvasZoom, CanvasZoomContext, DEVICE_PX, fitZoom } from '@/lib/cu
 import { ThemeScriptsViewContext } from '@/lib/theme-scripts-view'
 import { useEditorKeys } from '@/lib/use-editor-keys'
 import type { PreviewDevice } from '../theme-preview'
-import AddSectionDialog from './add-section-dialog'
-import AddSectionPanel from './add-section-panel'
+import AddSectionAnchored from './add-section-anchored'
 import AiPanel from './ai-panel'
 import AuditPanel from './audit-panel'
 import CustomizeRail from './customize-rail'
@@ -31,7 +30,6 @@ import FullViewExit from './full-view-exit'
 import HelpPanel from './help-panel'
 import MediaPanel from './media-panel'
 import PageSettingsPanel from './page-settings-panel'
-import PanelIdentity from './panel-identity'
 import PanelTitle from './panel-title'
 import PanelToggle from './panel-toggle'
 import PhoneBody, { PHONE_CHROME } from './phone-body'
@@ -116,11 +114,10 @@ export default function CustomizeLayout({
   const [panel, setPanel] = useState<RailPanel>('sections')
   const [aiTarget, setAiTarget] = useState<AskAiRequest | null>(null)
   const view = useEditorViewState()
-  const [inserting, setInserting] = useState<InsertTarget | null>(null)
+  const [inserting, setInserting] = useState<InsertRequest | null>(null)
   const [shortcuts, setShortcuts] = useState(false)
   const reducedMotion = useReducedMotion()
   const panels = useCopy(customizeContent.panels)
-  const identity = useCopy(customizeContent.identity)
   const [zoomMode, setZoomMode] = useState<CanvasZoom>('fit')
   // The real store page is the canvas by default; the ⋯ menu can go back to the drawn one.
   const [scripts, setScripts] = useState(true)
@@ -183,13 +180,23 @@ export default function CustomizeLayout({
     } else if (key === 'addSection') {
       e.preventDefault()
       if (view.full) view.setFull(false)
-      openPanel('add')
+      const rail = document.querySelector('[data-rail-add]')
+      if (rail) handleAddFromRail(anchorOf(rail))
     }
+  }
+  /**
+   * The rail's "+" (and `/`): Layers stays in view and the Add popover opens beside the "+",
+   * adding at the end of the page (Shopify has no separate Add panel).
+   */
+  const handleAddFromRail = (anchor: InsertRequest['anchor']) => {
+    const data = getPuck().appState.data as unknown as CustomizeDoc
+    const count = zoneSections(data, MAIN_ZONE).length
+    openPanel('sections')
+    setInserting({ zone: MAIN_ZONE, index: count, anchor, side: 'right' })
   }
 
   // Render logic
-  // Pages, AI and Theme settings draw their own head (each has its own action); Add opens on
-  // its switch.
+  // Pages, AI and Theme settings draw their own head (each has its own action).
   const titles: Partial<Record<RailPanel, string>> = {
     apps: panels.apps,
     media: panels.media,
@@ -199,7 +206,6 @@ export default function CustomizeLayout({
   }
   const title = titles[panel]
   const content: Record<RailPanel, ReactNode> = {
-    add: <AddSectionPanel />,
     ai: (
       <AiPanel
         storeId={store.id}
@@ -294,7 +300,9 @@ export default function CustomizeLayout({
               <div data-editor-chrome="" className="flex h-svh flex-col bg-sidebar">
                 {view.full ? null : topBar}
                 <div className={cn('flex min-h-0 flex-1', !view.full && 'border-t border-border')}>
-                  {view.full ? null : <CustomizeRail active={panel} onChange={openPanel} />}
+                  {view.full ? null : (
+                    <CustomizeRail active={panel} onChange={openPanel} onAdd={handleAddFromRail} />
+                  )}
                   <aside
                     inert={!showLeft}
                     aria-hidden={!showLeft}
@@ -311,12 +319,6 @@ export default function CustomizeLayout({
                         !showLeft && '-translate-x-3 opacity-0',
                       )}
                     >
-                      {panel === 'add' ? (
-                        <PanelIdentity
-                          title={identity.title(store.name, templateLabel)}
-                          domain={store.domain}
-                        />
-                      ) : null}
                       {title ? <PanelTitle title={title} /> : null}
                       <AnimatePresence mode="wait" initial={false}>
                         <motion.div
@@ -327,14 +329,9 @@ export default function CustomizeLayout({
                           transition={{ duration: reducedMotion ? 0 : 0.15, ease: 'easeOut' }}
                           className={cn(
                             'flex min-h-0 flex-1 flex-col',
-                            // The Add panel sits in the panel's own 16px gutter (Figma 369:4899).
-                            panel === 'add' && 'px-4 pt-4',
-                            // The Add panel (AddSectionBrowser, `fill`) owns its own internal
-                            // scroll below a sticky search box and tabs — scrolling here too
-                            // would carry that header away with the list. Every other panel
-                            // (Sections tree, Theme settings) has no such header and still
-                            // wants this level to scroll.
-                            panel === 'add' || panel === 'pages' || panel === 'ai'
+                            // Pages and AI own their scroll below a fixed head; every other
+                            // panel scrolls here.
+                            panel === 'pages' || panel === 'ai'
                               ? 'overflow-hidden'
                               : 'overflow-y-auto',
                           )}
@@ -396,7 +393,7 @@ export default function CustomizeLayout({
                   </aside>
                 </div>
               </div>
-              <AddSectionDialog target={inserting} onClose={() => setInserting(null)} />
+              <AddSectionAnchored request={inserting} onClose={() => setInserting(null)} />
               <ShortcutsDialog open={shortcuts} onOpenChange={setShortcuts} />
               <SectionUrlSync />
             </PanelOpenerContext>

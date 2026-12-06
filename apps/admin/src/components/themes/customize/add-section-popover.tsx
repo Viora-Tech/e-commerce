@@ -8,8 +8,7 @@ import { useState } from 'react'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
 import { CHROME_FOCUS, CHROME_ROW_HOVER, CHROME_TRANSITION } from '@/lib/customize-chrome'
-import AddBlockPicker from './add-block-picker'
-import AddSectionBrowser from './add-section-browser'
+import AddPicker from './add-picker'
 
 type AddSectionPopoverProps = {
   /** Puck zone the section lands in. */
@@ -28,7 +27,10 @@ type AddSectionPopoverProps = {
   slot?: boolean | undefined
 }
 
-/** The Sections tree's "+" points: the shared Add browser in a popover, inserting at `index`. */
+/**
+ * The Layers tree's "+" points: the Add popover (Figma 1231:163) beside the row, the tree still in
+ * view, inserting at `index`. Inside a section's slot it adds blocks (Blocks | Apps).
+ */
 export default function AddSectionPopover({
   zone,
   group,
@@ -85,23 +87,17 @@ export default function AddSectionPopover({
         align="start"
         side="right"
         sideOffset={12}
-        className={cn(
-          'relative flex max-w-[calc(100vw-2rem)] flex-col gap-0 p-0',
-          slot ? 'w-64' : 'w-96',
-        )}
+        collisionPadding={16}
+        className="w-[min(41rem,calc(100vw-2rem))] gap-0 overflow-hidden p-0"
       >
-        {/* A section's own slot gets the compact block picker (Figma 696:87552). */}
-        {slot ? (
-          <AddBlockPicker zone={zone} index={index} count={count} onAdd={() => setOpen(false)} />
-        ) : (
-          <AddSectionBrowser
-            zone={zone}
-            group={group}
-            index={index}
-            count={count}
-            onAdd={() => setOpen(false)}
-          />
-        )}
+        <AddPicker
+          mode={slot ? 'block' : 'section'}
+          zone={zone}
+          group={group}
+          index={index}
+          count={count}
+          onDone={() => setOpen(false)}
+        />
       </PopoverContent>
     </Popover>
   )

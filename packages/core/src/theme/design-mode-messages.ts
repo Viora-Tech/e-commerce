@@ -64,6 +64,16 @@ export type DesignModeAction = {
   sectionId: string
 }
 
+/**
+ * The "Add section" pill under a section in the page was clicked: the editor opens its Add
+ * popover beside `rect` (the pill, in the page's viewport pixels) to add after that section.
+ */
+export type DesignModeAdd = {
+  type: 'theme-design:add'
+  sectionId: string
+  rect: { x: number; y: number; width: number; height: number }
+}
+
 /** The pointer over a section in the page (null: over none). */
 export type DesignModeHovered = { type: 'theme-design:hovered'; sectionId: string | null }
 
@@ -75,6 +85,7 @@ export type DesignModeMessage =
   | DesignModeState
   | DesignModeClicked
   | DesignModeAction
+  | DesignModeAdd
   | DesignModeHovered
   | DesignModeHover
 
@@ -83,6 +94,7 @@ const TYPES = new Set([
   'theme-design:state',
   'theme-design:clicked',
   'theme-design:action',
+  'theme-design:add',
   'theme-design:hovered',
   'theme-design:hover',
 ])

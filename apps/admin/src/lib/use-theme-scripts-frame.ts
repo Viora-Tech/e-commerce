@@ -9,6 +9,7 @@ import {
 import type { PuckAction } from '@puckeditor/core'
 import { type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 import type { CustomizeDoc } from './customize-doc'
+import { anchorInFrame, useRequestInsert } from './customize-insert-context'
 import { getLayerHover, setLayerHover, subscribeLayerHover } from './customize-layers'
 import { useCustomizePuck } from './customize-puck'
 import { locateBlock, zoneItems } from './customize-slots'
@@ -63,9 +64,10 @@ function runAction(
  * Keeps the canvas (the real store page in a frame) in step with the editor: once the page says
  * it is ready (and after any reload or link followed), it gets every imported section with its
  * unsaved settings and names, the selection and the Inspector switch, again on each change. Back
- * from the page: a click selects a section, the toolbar duplicates, hides or removes it, hovering
- * lights its Layers row (and a hovered row outlines it there), and a page change is reported to
- * `onPage`. Messages go only to and are taken only from `origin` and that frame.
+ * from the page: a click selects a section, the toolbar duplicates, hides or removes it, the
+ * "Add section" pill opens the Add popover after it, hovering lights its Layers row (and a
+ * hovered row outlines it there), and a page change is reported to `onPage`. Messages go only
+ * to and are taken only from `origin` and that frame.
  */
 export function useThemeScriptsFrame(
   frame: RefObject<HTMLIFrameElement | null>,
@@ -77,6 +79,7 @@ export function useThemeScriptsFrame(
   const { focus, setFocus } = useLiquidBlocks()
   const doc = useCustomizePuck((s) => s.appState.data as unknown as CustomizeDoc)
   const dispatch = useCustomizePuck((s) => s.dispatch)
+  const requestInsert = useRequestInsert()
   const selectedId = useCustomizePuck((s) => {
     const id = s.selectedItem?.props?.id
     return typeof id === 'string' ? id : null
@@ -122,6 +125,15 @@ export function useThemeScriptsFrame(
         )
         return
       }
+      // The page's "Add section" pill: the Add popover beside it, adding after that section.
+      if (data.type === 'theme-design:add') {
+        const puckId = puckIdForSection(current, known, data.sectionId)
+        const at = puckId ? locateBlock(current, puckId) : null
+        const el = frame.current
+        if (!at || !el || typeof data.rect !== 'object' || data.rect === null) return
+        requestInsert({ zone: at.zone, index: at.index + 1, anchor: anchorInFrame(el, data.rect) })
+        return
+      }
       if (data.type !== 'theme-design:clicked' && data.type !== 'theme-design:action') return
       const puckId = puckIdForSection(current, known, data.sectionId)
       if (!puckId) return
@@ -146,7 +158,7 @@ export function useThemeScriptsFrame(
       window.removeEventListener('message', handleMessage)
       unsubscribe()
     }
-  }, [frame, origin, dispatch, setFocus])
+  }, [frame, origin, dispatch, setFocus, requestInsert])
 
   useEffect(() => {
     if (!ready) return

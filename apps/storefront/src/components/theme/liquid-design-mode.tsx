@@ -68,8 +68,15 @@ export default function LiquidDesignMode({ adminOrigin }: LiquidDesignModeProps)
     let hovered: string | null = null
     let queue = Promise.resolve()
     const post = (message: object) => window.parent.postMessage(message, adminOrigin)
-    const overlay = createDesignOverlay(document, (action: DesignAction, sectionId) =>
-      post({ type: 'theme-design:action', action, sectionId }),
+    const overlay = createDesignOverlay(
+      document,
+      (action: DesignAction, sectionId) => post({ type: 'theme-design:action', action, sectionId }),
+      (sectionId, r) =>
+        post({
+          type: 'theme-design:add',
+          sectionId,
+          rect: { x: r.left, y: r.top, width: r.width, height: r.height },
+        }),
     )
 
     const apply = async (state: DesignModeState) => {

@@ -42,9 +42,6 @@ export const customizeContent = {
       'Add a new one with + in the rail.',
     ],
   },
-  identity: {
-    title: (store: string, template: string) => `${store} · ${template}`,
-  },
   loading: {
     message: (store: string) => `Opening ${store} in the editor…`,
     failedTitle: 'We couldn’t reach your storefront',
@@ -491,10 +488,6 @@ export const customizeContent = {
     empty: 'No products found',
     loading: 'Loading…',
     clear: 'Remove product',
-  },
-  insertDialog: {
-    title: 'Add section',
-    description: 'Pick a section. It goes in where you clicked.',
   },
   toolbar: {
     label: (name: string) => `${name} actions`,

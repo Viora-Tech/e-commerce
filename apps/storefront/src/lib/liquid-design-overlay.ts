@@ -6,7 +6,9 @@
  * - hover: a thin outline round the section under the pointer (or the Layers row hovered in the
  *   editor) with its name in a tab at the top left;
  * - selection: the same outline and tab, plus a toolbar under the section with Duplicate, Hide
- *   and Remove, which the editor carries out.
+ *   and Remove, which the editor carries out;
+ * - an "Add section" pill on the bottom edge of the hovered (else the selected) section, which
+ *   opens the editor's Add popover to add after it (Figma 1231:163).
  *
  * Everything sits in one fixed layer above the page that takes no clicks except the toolbar's.
  * Styles are set on the elements (the theme's page has no Tailwind); sizes in rem. Browser only.
@@ -119,6 +121,38 @@ function toolbar(doc: Document, onAction: (a: DesignAction) => void) {
   return { bar, buttons }
 }
 
+/** The "Add section" pill (Figma 1231:163): accent, white text, a plus. */
+function addPill(doc: Document, onClick: (pill: HTMLButtonElement) => void): HTMLButtonElement {
+  const pill = styled(doc, 'button', {
+    position: 'fixed',
+    display: 'none',
+    alignItems: 'center',
+    gap: '0.25rem',
+    height: '1.5rem',
+    padding: '0 0.625rem 0 0.5rem',
+    border: '0',
+    borderRadius: '100rem',
+    background: ACCENT,
+    color: '#fff',
+    font: '500 0.75rem/1 system-ui, -apple-system, sans-serif',
+    whiteSpace: 'nowrap',
+    boxShadow: '0 0 0 0.125rem #fff, 0 0.25rem 0.75rem rgba(0,0,0,0.25)',
+    cursor: 'pointer',
+    pointerEvents: 'auto',
+    textTransform: 'none',
+    letterSpacing: 'normal',
+  })
+  pill.type = 'button'
+  pill.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>`
+  pill.append(doc.createTextNode(copy.addSection))
+  pill.addEventListener('click', (e) => {
+    e.preventDefault()
+    e.stopPropagation()
+    onClick(pill)
+  })
+  return pill
+}
+
 const sectionEl = (doc: Document, id: string | null) =>
   id ? doc.getElementById(`${WRAPPER_PREFIX}${id}`) : null
 
@@ -143,6 +177,7 @@ function place(frame: HTMLElement, el: HTMLElement | null): DOMRect | null {
 export function createDesignOverlay(
   doc: Document,
   onAction: (action: DesignAction, sectionId: string) => void,
+  onAdd: (sectionId: string, pill: DOMRect) => void = () => undefined,
 ): DesignOverlay {
   const root = styled(doc, 'div', {
     position: 'fixed',
@@ -159,7 +194,10 @@ export function createDesignOverlay(
   let enabled = true
   let frameReq = 0
   const tools = toolbar(doc, (action) => selectedId && onAction(action, selectedId))
-  root.append(hover.frame, selected.frame, tools.bar)
+  /** The section the pill adds after: the hovered one, else the selected one. */
+  let pillId: string | null = null
+  const pill = addPill(doc, (el) => pillId && onAdd(pillId, el.getBoundingClientRect()))
+  root.append(hover.frame, selected.frame, tools.bar, pill)
   doc.body.append(root)
 
   const name = (id: string) => sections.get(id)?.name || copy.section
@@ -184,6 +222,18 @@ export function createDesignOverlay(
       Object.assign(tools.bar.style, { display: 'flex', top: `${top}px` })
       const width = tools.bar.offsetWidth
       tools.bar.style.left = `${Math.max(8, rect.left + rect.width / 2 - width / 2)}px`
+    }
+    // The pill sits on the bottom edge of the hovered (else selected) section, centred.
+    pillId = enabled ? (hoverId ?? selectedId) : null
+    const pillRect = pillId ? sectionEl(doc, pillId)?.getBoundingClientRect() : null
+    if (!pillRect || pillRect.height === 0) {
+      pill.style.display = 'none'
+    } else {
+      pill.style.display = 'flex'
+      const view = doc.documentElement.clientHeight
+      const top = Math.min(pillRect.bottom - pill.offsetHeight / 2, view - pill.offsetHeight - 8)
+      pill.style.top = `${Math.max(8, top)}px`
+      pill.style.left = `${pillRect.left + pillRect.width / 2 - pill.offsetWidth / 2}px`
     }
     // The tab sits inside the outline when the section starts at the top of the screen.
     for (const [b, r] of [

@@ -17,14 +17,18 @@ import type { ReactElement, ReactNode } from 'react'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
 import { CHROME_FOCUS, CHROME_TRANSITION } from '@/lib/customize-chrome'
+import { anchorOf, type InsertAnchor } from '@/lib/customize-insert-context'
 import type { RailPanel } from '@/lib/customize-panel'
 
 type CustomizeRailProps = {
   active: RailPanel
   onChange: (panel: RailPanel) => void
+  /** The "+": opens the Add popover beside it (`anchor`), Layers kept in view. */
+  onAdd: (anchor: InsertAnchor) => void
 }
 
 type RailItem = 'sections' | 'add' | 'ai' | 'pages' | 'media' | 'theme' | 'settings'
+type RailPanelItem = Exclude<RailItem, 'add'>
 
 /**
  * The rail's panels, top to bottom as in Figma 682:82056. App embeds and Audit have no button:
@@ -59,7 +63,7 @@ const ACTIVE = 'bg-primary-soft text-primary hover:bg-primary-soft hover:text-pr
  * The far-left icon rail (Figma 682:82056): the panels from the top, help pinned to the bottom.
  * Each button names itself in a tooltip on the right.
  */
-export default function CustomizeRail({ active, onChange }: CustomizeRailProps) {
+export default function CustomizeRail({ active, onChange, onAdd }: CustomizeRailProps) {
   // Hooks
   const copy = useCopy(customizeContent.rail)
 
@@ -70,23 +74,42 @@ export default function CustomizeRail({ active, onChange }: CustomizeRailProps) 
       className="flex w-16 shrink-0 flex-col items-center gap-3 border-r border-border bg-card py-4"
     >
       <div className="flex min-h-0 flex-1 flex-col items-center gap-3">
-        {ITEMS.map(({ panel, icon: Icon }) => (
-          <RailTip
-            key={panel}
-            label={copy[panel]}
-            trigger={
-              <button
-                type="button"
-                onClick={() => onChange(panel)}
-                aria-label={copy[panel]}
-                aria-current={active === panel ? 'true' : undefined}
-                className={cn(ITEM, active === panel && ACTIVE)}
-              />
-            }
-          >
-            <Icon aria-hidden weight={active === panel ? 'fill' : 'duotone'} />
-          </RailTip>
-        ))}
+        {ITEMS.map(({ panel, icon: Icon }) =>
+          panel === 'add' ? (
+            // Not a panel: the Add popover opens beside it (Figma 1231:163).
+            <RailTip
+              key={panel}
+              label={copy.add}
+              trigger={
+                <button
+                  type="button"
+                  data-rail-add=""
+                  onClick={(e) => onAdd(anchorOf(e.currentTarget))}
+                  aria-label={copy.add}
+                  className={ITEM}
+                />
+              }
+            >
+              <Icon aria-hidden weight="duotone" />
+            </RailTip>
+          ) : (
+            <RailTip
+              key={panel}
+              label={copy[panel]}
+              trigger={
+                <button
+                  type="button"
+                  onClick={() => onChange(panel as RailPanelItem)}
+                  aria-label={copy[panel]}
+                  aria-current={active === panel ? 'true' : undefined}
+                  className={cn(ITEM, active === panel && ACTIVE)}
+                />
+              }
+            >
+              <Icon aria-hidden weight={active === panel ? 'fill' : 'duotone'} />
+            </RailTip>
+          ),
+        )}
       </div>
       <RailTip
         label={copy.help}

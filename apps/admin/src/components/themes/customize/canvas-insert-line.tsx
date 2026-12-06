@@ -10,7 +10,7 @@ import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
 import { type CustomizeDoc, locateSection } from '@/lib/customize-doc'
 import { type CanvasEdge, edgeNear, type SectionBox, targetForEdge } from '@/lib/customize-insert'
-import { useRequestInsert } from '@/lib/customize-insert-context'
+import { anchorInFrame, anchorOf, useRequestInsert } from '@/lib/customize-insert-context'
 import { UNZOOMED, useCanvasZoom } from '@/lib/customize-zoom'
 
 type CanvasInsertLineProps = {
@@ -57,7 +57,7 @@ function visibleSpan(doc: Document, zoom: number): { left: number; right: number
 /**
  * The canvas's "+" between sections: move the pointer near the edge between
  * two sections and a thin accent line with a "+" appears there; clicking it
- * opens the Add section browser for that exact spot. Drawn as our own layer
+ * opens the Add popover beside it for that exact spot. Drawn as our own layer
  * in the preview (not in Puck's per-section overlay, which unmounts as soon
  * as the pointer leaves its section and would make the "+" unreachable).
  */
@@ -145,9 +145,11 @@ export default function CanvasInsertLine({ document }: CanvasInsertLineProps) {
   const handleInsert = () => {
     if (!hit) return
     const located = locateSection(getPuck().appState.data as unknown as CustomizeDoc, hit.id)
-    if (!located) return
+    const frame = document.defaultView?.frameElement
+    if (!located || !frame || !buttonRef.current) return
+    const anchor = anchorInFrame(frame, anchorOf(buttonRef.current))
     setHit(null)
-    requestInsert(targetForEdge(hit, located))
+    requestInsert({ ...targetForEdge(hit, located), anchor })
   }
 
   // Render logic

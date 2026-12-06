@@ -3,7 +3,12 @@ import type { ReactNode } from 'react'
 import { SECTION_ICONS } from '@/lib/customize-puck'
 import SectionIcon from './section-icon'
 
-type SectionPreviewProps = { type: string; className?: string }
+type SectionPreviewProps = {
+  type: string
+  /** An imported section's file name, for its glyph. */
+  handle?: string | undefined
+  className?: string
+}
 
 const bar = 'rounded-full bg-muted-foreground/30'
 
@@ -116,21 +121,45 @@ const SHAPES: Record<string, () => ReactNode> = {
 }
 
 /**
- * A small static layout mockup for a section type, shown in the add-section preview pane. A
- * type with no mockup (the Layout and Elements blocks, app blocks) shows its own glyph on its
- * kind's tile, the one it wears in Layers, instead of every block sharing the same text lines.
+ * The stand-in for a type with no mockup (the layout and element blocks, app blocks, imported
+ * sections, sections that need a store to draw): a neutral page sketch with the type's own glyph
+ * on its kind's tile, never a bare file icon.
  */
-export default function SectionPreview({ type, className }: SectionPreviewProps) {
+function Sketch({ type, handle }: { type: string; handle?: string | undefined }) {
   // Render logic
-  const key = SECTION_ICONS[type]
-  const render = key ? (SHAPES[key] ?? SHAPES.text) : null
-  const shape = render ? (
-    render()
-  ) : (
-    <div className="flex size-full items-center justify-center bg-muted">
-      <SectionIcon type={type} tile="md" className="size-10 rounded-xl [&>svg]:size-5" />
+  return (
+    <div className="flex size-full flex-col justify-center gap-2 bg-muted p-[8%]">
+      <div className="flex items-center gap-2">
+        <SectionIcon
+          type={type}
+          handle={handle}
+          tile="md"
+          className="size-9 rounded-xl [&>svg]:size-[1.125rem]"
+        />
+        <div className="flex flex-1 flex-col gap-1.5">
+          <div className={cn(bar, 'h-2 w-1/2')} />
+          <div className={cn(bar, 'h-1.5 w-1/3')} />
+        </div>
+      </div>
+      <div className="grid flex-1 grid-cols-3 gap-1.5">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="rounded-md border border-muted-foreground/25 bg-background/60" />
+        ))}
+      </div>
+      <div className={cn(bar, 'h-1.5 w-2/3')} />
     </div>
   )
+}
+
+/**
+ * A small static layout mockup for a section type, where it has no picture from
+ * `bun run section-previews`. A type with no mockup shows `Sketch`.
+ */
+export default function SectionPreview({ type, handle, className }: SectionPreviewProps) {
+  // Render logic
+  const key = handle ? null : SECTION_ICONS[type]
+  const render = key ? SHAPES[key] : null
+  const shape = render ? render() : <Sketch type={type} handle={handle} />
   return (
     <div className={cn('overflow-hidden rounded-md border border-border', className)}>{shape}</div>
   )
