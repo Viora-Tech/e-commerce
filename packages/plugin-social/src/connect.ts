@@ -54,8 +54,8 @@ export async function saveSocialAccounts(
   if (ids.length) {
     // Held while the account lost access (`due_at` null): due again now.
     await tx.execute(sql`
-      update social_post_target set due_at = ${now}, error_code = null, error_message = null,
-        updated_at = ${now}
+      update social_post_target set due_at = ${now.toISOString()}, error_code = null, error_message = null,
+        updated_at = ${now.toISOString()}
       where status = 'scheduled' and due_at is null and error_code = 'token_invalid'
         and account_id in (${sql.join(
           ids.map((id) => sql`${id}::uuid`),
