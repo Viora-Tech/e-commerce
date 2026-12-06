@@ -2,8 +2,7 @@
 
 import type { TemplateSection } from '@commerce/core/theme'
 import type { LiquidBlockItem } from '@commerce/core/theme-import'
-import { ChevronLeftIcon, Eye, EyeOff, Trash2 } from '@commerce/ui/icons'
-import { Button } from '@commerce/ui/shadcn/button'
+import { ChevronLeftIcon, Eye, EyeOff } from '@commerce/ui/icons'
 import { AutoField, type Field } from '@puckeditor/core'
 import { motion, useReducedMotion } from 'motion/react'
 import { customizeContent } from '@/data/customize'
@@ -21,7 +20,8 @@ import {
 import { useCustomizePuck } from '@/lib/customize-puck'
 import { locateBlock } from '@/lib/customize-slots'
 import { useImportedTheme, useLiquidBlocks } from '@/lib/customize-theme-context'
-import InspectorCard from './inspector-card'
+import InspectorHead from './inspector-head'
+import InspectorRemove from './inspector-remove'
 import PoliciesSourceNote from './policies-source-note'
 
 type LiquidBlockInspectorProps = {
@@ -36,8 +36,9 @@ type ObjectFieldShape = { objectFields?: Record<string, Field> }
 
 /**
  * The right pane for one block of an imported Shopify section, picked in Layers (Shopify's
- * block view): "‹ Section" back to the section's own settings, the block's name with hide and
- * remove, then only this block type's settings. Every edit replaces the section's props, so it
+ * block view, Figma 1229:163's pattern): "‹ Section" back to the section's own settings above
+ * the block's name, hide in the ⋯ menu, × to close, only this block type's settings, and a red
+ * "Remove block" at the bottom. Every edit replaces the section's props, so it
  * is one undo step and the canvas re-renders the section.
  */
 export default function LiquidBlockInspector({
@@ -93,81 +94,78 @@ export default function LiquidBlockInspector({
       initial={reducedMotion ? false : { opacity: 0, x: 8 }}
       animate={{ opacity: 1, x: 0 }}
       transition={{ duration: reducedMotion ? 0 : 0.2, ease: 'easeOut' }}
-      className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto overscroll-contain p-4"
+      className="flex min-h-0 flex-1 flex-col"
       aria-label={inspector.label}
     >
-      <button
-        type="button"
-        onClick={() => setFocus(null)}
-        className={`-ml-1 flex items-center gap-1 self-start rounded-md px-1 text-xs leading-[1.0625rem] text-muted-foreground hover:text-foreground ${CHROME_FOCUS}`}
-      >
-        <ChevronLeftIcon aria-hidden className="size-3.5" />
-        {tree.backToSection(sectionLabel)}
-      </button>
-      <header className="flex shrink-0 items-center gap-1">
-        <h2 className="min-w-0 flex-1 truncate text-base leading-[1.4375rem] font-semibold text-foreground">
-          {row.title}
-        </h2>
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          className="text-muted-foreground"
-          onClick={() => replaceProps(withLiquidBlockToggled(section.props, index))}
-          aria-label={row.hidden ? tree.showBlock(row.title) : tree.hideBlock(row.title)}
-          title={row.hidden ? tree.showBlock(row.title) : tree.hideBlock(row.title)}
+      <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto overscroll-contain p-4">
+        <InspectorHead
+          context={
+            <button
+              type="button"
+              onClick={() => setFocus(null)}
+              className={`-ml-1 flex items-center gap-1 rounded-md px-1 hover:text-foreground ${CHROME_FOCUS}`}
+            >
+              <ChevronLeftIcon aria-hidden className="size-3.5" />
+              {tree.backToSection(sectionLabel)}
+            </button>
+          }
+          title={row.title}
+          actions={[
+            {
+              label: row.hidden ? inspector.show : inspector.hide,
+              icon: row.hidden ? Eye : EyeOff,
+              onSelect: () => replaceProps(withLiquidBlockToggled(section.props, index)),
+            },
+          ]}
+          onClose={() => {
+            setFocus(null)
+            dispatch({ type: 'setUi', ui: { itemSelector: null } })
+          }}
         >
           <PoliciesSourceNote names={[row.type, row.typeName, row.title, sectionLabel]} />
-          {row.hidden ? (
-            <EyeOff aria-hidden className="size-4" />
-          ) : (
-            <Eye aria-hidden className="size-4" />
-          )}
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          className="text-muted-foreground hover:text-danger"
-          onClick={() => {
-            setFocus(null)
-            replaceProps(withLiquidBlockRemoved(section.props, index))
-          }}
-          aria-label={tree.removeBlock(row.title)}
-          title={tree.removeBlock(row.title)}
-        >
-          <Trash2 aria-hidden className="size-4" />
-        </Button>
-      </header>
-      {row.typeName ? (
-        <p className="-mt-2.5 text-xs leading-[1.0625rem] text-muted-foreground">{row.typeName}</p>
-      ) : null}
-      {row.hidden ? (
-        <p className="rounded-lg border border-border bg-muted/40 p-3 text-xs leading-[1.0625rem] text-muted-foreground">
-          {tree.blockHiddenNote}
-        </p>
-      ) : null}
-      {entries.length > 0 ? (
-        <InspectorCard title={inspector.content}>
-          {entries.map(([key, field]) => (
-            <AutoField
-              key={key}
-              field={field}
-              value={block.settings?.[key]}
-              onChange={(value: unknown) =>
-                replaceProps(
-                  withLiquidBlockSettings(section.props, index, {
-                    ...block.settings,
-                    [key]: value,
-                  }),
-                )
-              }
-            />
-          ))}
-        </InspectorCard>
-      ) : (
-        <p className="px-1 text-caption font-normal text-muted-foreground">
-          {inspector.emptyFields}
-        </p>
-      )}
+        </InspectorHead>
+        {row.typeName ? (
+          <p className="-mt-2.5 text-xs leading-[1.0625rem] text-muted-foreground">
+            {row.typeName}
+          </p>
+        ) : null}
+        {row.hidden ? (
+          <p className="rounded-lg border border-border bg-muted/40 p-3 text-xs leading-[1.0625rem] text-muted-foreground">
+            {tree.blockHiddenNote}
+          </p>
+        ) : null}
+        {entries.length > 0 ? (
+          <div className="flex flex-col gap-3.5">
+            {entries.map(([key, field]) => (
+              <AutoField
+                key={key}
+                field={field}
+                value={block.settings?.[key]}
+                onChange={(value: unknown) =>
+                  replaceProps(
+                    withLiquidBlockSettings(section.props, index, {
+                      ...block.settings,
+                      [key]: value,
+                    }),
+                  )
+                }
+              />
+            ))}
+          </div>
+        ) : (
+          <p className="px-1 text-caption font-normal text-muted-foreground">
+            {inspector.emptyFields}
+          </p>
+        )}
+      </div>
+      <InspectorRemove
+        label={inspector.removeBlock}
+        ariaLabel={tree.removeBlock(row.title)}
+        onRemove={() => {
+          setFocus(null)
+          replaceProps(withLiquidBlockRemoved(section.props, index))
+        }}
+      />
     </motion.section>
   )
 }

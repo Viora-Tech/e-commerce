@@ -168,7 +168,7 @@ export default function CanvasInsertLine({ document }: CanvasInsertLineProps) {
           // Fixed palette plus the admin accent: this sits over storefront colours.
           className="pointer-events-none fixed z-50 flex h-0 items-center justify-center"
         >
-          <span className="absolute inset-x-0 h-[calc(0.125rem/var(--canvas-zoom,1))] rounded-full bg-[var(--admin-accent)]" />
+          <span className="absolute inset-x-0 h-[calc(0.125rem/var(--canvas-zoom,1))] rounded-full bg-[#2c6ecb]" />
           <button
             ref={buttonRef}
             type="button"
@@ -178,7 +178,7 @@ export default function CanvasInsertLine({ document }: CanvasInsertLineProps) {
             // `!`: the store's unlayered `button` styles beat Tailwind here (#908).
             className={cn(
               UNZOOMED,
-              'pointer-events-auto relative m-0! flex h-6! w-auto! min-w-0! items-center gap-1 rounded-full! border-0! bg-[var(--admin-accent)]! pr-2.5! pl-1.5! text-xs! leading-none! font-medium! tracking-normal! whitespace-nowrap text-white! normal-case! shadow-md ring-2 ring-white transition-transform duration-150 hover:scale-105 motion-reduce:transition-none',
+              'pointer-events-auto relative m-0! flex h-6! w-auto! min-w-0! items-center gap-1 rounded-full! border-0! bg-[#2c6ecb]! pr-2.5! pl-1.5! text-xs! leading-none! font-medium! tracking-normal! whitespace-nowrap text-white! normal-case! shadow-md ring-2 ring-white transition-transform duration-150 hover:scale-105 motion-reduce:transition-none',
             )}
           >
             <Plus aria-hidden className="size-3.5" />

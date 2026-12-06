@@ -8,6 +8,7 @@ import { ThemePacksContext } from '@/lib/customize-theme-context'
 import AddPicker from './add-picker'
 
 const copy = customizeContent.addSection
+const G = copy.groups
 
 // A Puck store with a few labelled sections, a slot block and one app block.
 const dispatch = vi.fn()
@@ -92,25 +93,44 @@ beforeEach(() => {
 
 describe('AddPicker (Figma 1231:163)', () => {
   it('opens the first category only; the others fold out from their heading', async () => {
-    const { user } = setup()
-    expect(category('Banners').getAttribute('aria-expanded')).toBe('true')
+    const { user } = setup({ index: 0 })
+    expect(category(G.hero).getAttribute('aria-expanded')).toBe('true')
     expect(row('Hero')).toBeTruthy()
     expect(findRow('Rich text')).toBeNull()
-    await user.click(category('Text'))
+    await user.click(category(G.text))
     expect(row('Rich text')).toBeTruthy()
-    await user.click(category('Text'))
+    await user.click(category(G.text))
     expect(findRow('Rich text')).toBeNull()
   })
 
+  it('lists short groups, the one likely wanted at the "+" first (Figma 1231:163)', () => {
+    setup({ index: 0 })
+    const titles = screen
+      .getAllByRole('button', { expanded: false })
+      .concat(screen.getAllByRole('button', { expanded: true }))
+      .map((b) => b.getAttribute('aria-label'))
+    expect(titles).toContain(G.new)
+    expect(titles).not.toContain('Banners')
+    expect(screen.getAllByRole('button', { expanded: true })[0]?.getAttribute('aria-label')).toBe(
+      G.hero,
+    )
+  })
+
+  it('opens what is new further down a page', () => {
+    setup({ index: 2 })
+    expect(category(G.new).getAttribute('aria-expanded')).toBe('true')
+    expect(category(G.hero).getAttribute('aria-expanded')).toBe('false')
+  })
+
   it('names sections in sentence case, never in capitals', () => {
-    setup()
+    setup({ index: 0 })
     expect(row('Hero').textContent).toBe('Hero')
     expect(row('Hero').className).not.toMatch(/uppercase/)
   })
 
   it('adds a clicked section where the "+" was clicked and selects it', async () => {
     const { onDone, user } = setup()
-    await user.click(category('Text'))
+    await user.click(category(G.text))
     await user.click(row('Rich text'))
     expect(dispatch.mock.calls.map(([action]) => action)).toEqual([
       {
@@ -126,22 +146,23 @@ describe('AddPicker (Figma 1231:163)', () => {
 
   it('keeps the insert index inside the zone', async () => {
     const { user } = setup({ index: 9, count: 3 })
+    await user.click(category(G.hero))
     await user.click(row('Hero'))
     expect(dispatch.mock.calls[0]?.[0]).toMatchObject({ destinationIndex: 3 })
   })
 
   it('moves with the arrow keys and adds with Enter', async () => {
-    const { user } = setup()
+    const { user } = setup({ index: 0 })
     const search = screen.getByRole('searchbox', { name: copy.search })
     await user.click(search)
-    // Row 1 is the Banners heading, row 2 its first section.
+    // Row 1 is the Hero heading, row 2 its first section.
     await user.keyboard('{ArrowDown}{ArrowDown}{Enter}')
     expect(dispatch.mock.calls[0]?.[0]).toMatchObject({ type: 'insert', componentType: 'Hero' })
   })
 
   it('previews the row under the pointer with its description and an Add button', async () => {
     const { user } = setup()
-    await user.click(category('Text'))
+    await user.click(category(G.text))
     await user.hover(row('Rich text'))
     expect(screen.getByText(copy.descriptions.RichText ?? '')).toBeTruthy()
     await user.click(screen.getByRole('button', { name: copy.add }))
@@ -149,11 +170,11 @@ describe('AddPicker (Figma 1231:163)', () => {
   })
 
   it('adds a section in a style picked in the preview', async () => {
-    const { onDone, user } = setup()
+    const { onDone, user } = setup({ index: 0 })
     await user.hover(row('Hero'))
     await user.click(screen.getByRole('button', { name: copy.preview.style('Split') }))
     const [insert, replace] = dispatch.mock.calls.map(([action]) => action)
-    expect(insert).toMatchObject({ type: 'insert', componentType: 'Hero', destinationIndex: 1 })
+    expect(insert).toMatchObject({ type: 'insert', componentType: 'Hero', destinationIndex: 0 })
     expect(replace.data.props.slides).toEqual([
       expect.objectContaining({ heading: 'Hi', layout: 'split', splitMediaPosition: 'right' }),
     ])
@@ -239,7 +260,7 @@ describe('AddPicker (Figma 1231:163)', () => {
     expect(screen.queryByText(copy.limit(25))).toBeNull()
     unmount()
     puck.appState.data.content = Array.from({ length: 25 }, (_, i) => section(i))
-    setup()
+    setup({ index: 0 })
     expect(screen.getByText(copy.limit(25))).toBeTruthy()
     expect(row('Hero').closest('[inert]')).not.toBeNull()
   })
@@ -260,34 +281,28 @@ describe('AddPicker in a section (blocks)', () => {
 })
 
 describe('AddPicker theme packs', () => {
-  const ZERO_DRIFT = 'Zero Drift theme'
-
-  const renderWith = (packs: string[], group: 'footer' | null = null) =>
+  const renderWith = (packs: string[]) =>
     render(
       <ThemePacksContext.Provider value={packs}>
         <AddPicker
           mode="section"
           zone="root:default-zone"
-          group={group}
-          index={0}
-          count={0}
+          group={null}
+          index={2}
+          count={2}
           onDone={vi.fn()}
         />
       </ThemePacksContext.Provider>,
     )
 
-  const follows = (first: HTMLElement, second: HTMLElement) =>
-    Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING)
-
   it('leaves the Zero Drift sections out for a store that has not turned the pack on', () => {
     renderWith([])
-    expect(screen.queryByRole('button', { name: ZERO_DRIFT })).toBeNull()
+    expect(screen.queryByRole('button', { name: G.popups })).toBeNull()
   })
 
-  it('offers them after our own groups once the pack is on', () => {
+  it('files them into the same short groups once the pack is on', () => {
     renderWith(['zero-drift'])
-    const zeroDrift = category(ZERO_DRIFT)
-    expect(follows(category('Banners'), zeroDrift)).toBe(true)
-    expect(follows(category('More'), zeroDrift)).toBe(true)
+    expect(category(G.popups)).toBeTruthy()
+    expect(category(G.productPage)).toBeTruthy()
   })
 })

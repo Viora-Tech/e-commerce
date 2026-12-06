@@ -1,6 +1,6 @@
 'use client'
 
-import { Copy, Eye, EyeOff, MoreHorizontal } from '@commerce/ui/icons'
+import { ArrowDown, ArrowUp, Copy, MoreHorizontal } from '@commerce/ui/icons'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { customizeContent } from '@/data/customize'
@@ -8,8 +8,9 @@ import { useCopy } from '@/hooks/use-copy'
 
 type BlockToolbarMoreProps = {
   label: string
-  hidden: boolean
-  onToggleHidden: () => void
+  /** Null when it is already first / last. */
+  onMoveUp: (() => void) | null
+  onMoveDown: (() => void) | null
   onCopy: () => void
 }
 
@@ -17,14 +18,14 @@ const ITEM =
   'flex h-8 w-full items-center gap-2 rounded-md border-0! bg-transparent! px-2 text-left text-xs text-popover-foreground! transition-colors duration-150 hover:bg-accent! focus-visible:bg-accent! focus-visible:outline-none motion-reduce:transition-none'
 
 /**
- * The toolbar's "more" button and its small menu: hide or show the block on the page, and
- * copy it (paste with Cmd/Ctrl+V, `customize-hotkeys.tsx`). Drawn inside the toolbar rather
+ * The toolbar's "more" button and its small menu: move the block up or down, and copy it
+ * (paste with Cmd/Ctrl+V, `customize-hotkeys.tsx`). Drawn inside the toolbar rather
  * than portalled, so it sits on the canvas with the bar and never leaves the preview.
  */
 export default function BlockToolbarMore({
   label,
-  hidden,
-  onToggleHidden,
+  onMoveUp,
+  onMoveDown,
   onCopy,
 }: BlockToolbarMoreProps) {
   // Hooks
@@ -72,25 +73,38 @@ export default function BlockToolbarMore({
             role="menu"
             onKeyDown={handleKeyDown}
             aria-label={copy.more(label)}
-            initial={reducedMotion ? false : { opacity: 0, y: -4 }}
+            initial={reducedMotion ? false : { opacity: 0, y: 4 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
+            exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 4 }}
             transition={{ duration: reducedMotion ? 0 : 0.15, ease: 'easeOut' }}
-            className="glass-popover absolute top-[calc(100%+0.375rem)] right-0 z-20 flex w-44 flex-col rounded-[0.625rem] border border-glass-border p-1"
+            className="glass-popover absolute right-0 bottom-[calc(100%+0.375rem)] z-20 flex w-52 flex-col rounded-[0.625rem] border border-glass-border p-1"
           >
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => handlePick(onToggleHidden)}
-              className={ITEM}
-            >
-              {hidden ? (
-                <Eye aria-hidden weight="regular" className="size-3.5 text-muted-foreground" />
-              ) : (
-                <EyeOff aria-hidden weight="regular" className="size-3.5 text-muted-foreground" />
-              )}
-              {hidden ? copy.show : copy.hide}
-            </button>
+            {onMoveUp ? (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => handlePick(onMoveUp)}
+                className={ITEM}
+              >
+                <ArrowUp aria-hidden weight="regular" className="size-3.5 text-muted-foreground" />
+                {copy.moveUp(label)}
+              </button>
+            ) : null}
+            {onMoveDown ? (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => handlePick(onMoveDown)}
+                className={ITEM}
+              >
+                <ArrowDown
+                  aria-hidden
+                  weight="regular"
+                  className="size-3.5 text-muted-foreground"
+                />
+                {copy.moveDown(label)}
+              </button>
+            ) : null}
             <button
               type="button"
               role="menuitem"

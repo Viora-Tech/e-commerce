@@ -1,15 +1,7 @@
 'use client'
 
 import { SINGLE_SECTIONS } from '@commerce/core/theme'
-import {
-  AiIcon,
-  ArrowDown,
-  ArrowUp,
-  ChevronUpIcon,
-  Copy,
-  GripVertical,
-  Trash2,
-} from '@commerce/ui/icons'
+import { AiIcon, ChevronUpIcon, Copy, Eye, EyeOff, Trash2 } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import { registerOverlayPortal } from '@puckeditor/core'
 import { motion, useReducedMotion } from 'motion/react'
@@ -37,19 +29,26 @@ type BlockToolbarBarProps = {
 }
 
 /*
- * Figma: "Builder / Block toolbar" (500:5981, Online store page), built from the "Selected
- * label" chip (369:5850) and the glass link popover (369:124622). Puck mounts this overlay in
- * the canvas with the admin's stylesheet, so admin tokens apply and light/dark follow the admin.
+ * Figma 1229:163 (selected) and 1228:10743 (hovered): the block's name on a tab at the top-left
+ * of its outline, and under it a toolbar with "Ask for changes", Duplicate, Hide and Remove (the
+ * same order as the real-store overlay, apps/storefront/src/lib/liquid-design-overlay.ts). Puck
+ * mounts this overlay in the canvas with the admin's stylesheet, so admin tokens apply and
+ * light/dark follow the admin.
  */
 const BAR =
-  'glass-popover pointer-events-auto sticky top-1 z-10 flex h-[1.875rem] w-fit items-center gap-0.5 rounded-[0.625rem] border border-glass-border p-[0.1875rem]'
+  'glass-popover pointer-events-auto flex h-9 w-fit items-center gap-0.5 rounded-[0.625rem] border border-glass-border p-1 shadow-md'
 
-const CHIP =
-  'inline-flex max-w-[14rem] items-center rounded-[0.3125rem] px-2 py-0.5 text-xs leading-[1.0625rem] font-medium whitespace-nowrap'
+// The name tab sits on the outline's top-left corner, square at the bottom like Figma's, in the
+// editor blue both canvases share (the real-store overlay's ACCENT, vendor-puck.css outline).
+const TAB =
+  'inline-flex h-[1.375rem] max-w-[16rem] items-center gap-1 rounded-t-[0.3125rem] bg-[#2c6ecb] px-2 text-xs leading-[1.0625rem] font-medium whitespace-nowrap text-white'
 
 // `!`: the bar sits in the store's page, whose unlayered `button` styles beat Tailwind (#906).
 const TOOL =
-  'flex size-6 shrink-0 items-center justify-center rounded-[0.375rem] border-0! bg-transparent! p-0! text-foreground/80! transition-colors duration-150 hover:bg-accent! hover:text-foreground! focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-35 motion-reduce:transition-none'
+  'flex size-7 shrink-0 items-center justify-center rounded-[0.375rem] border-0! bg-transparent! p-0! text-foreground/80! transition-colors duration-150 hover:bg-accent! hover:text-foreground! focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-35 motion-reduce:transition-none'
+
+const ASK =
+  'flex h-7 shrink-0 items-center gap-1.5 rounded-[0.375rem] border-0! bg-transparent! px-2! text-xs font-medium text-foreground! transition-colors duration-150 hover:bg-accent! focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-reduce:transition-none'
 
 const SEPARATOR = 'mx-0.5 h-4 w-px shrink-0 bg-border'
 
@@ -58,18 +57,14 @@ const SEPARATOR = 'mx-0.5 h-4 w-px shrink-0 bg-border'
  * `componentOverlay` override) only for the hovered and the selected block, so the document
  * subscription below is one or two per canvas rather than one per block.
  *
- * - Selected: the block's name chip, "select container" for a block inside a layout block,
- *   move up/down, duplicate, delete, Ask AI (the AI panel aimed at this block) and a "more"
- *   menu (hide, copy). Moves use the same Puck
- *   actions as the Sections tree and Alt+Up/Down, so undo covers them and the block stays
- *   selected.
- * - Text editing: the name chip, then bold, italic, underline, link and clear formatting in
- *   place of the block actions. `BlockToolbarFormat` portals Puck's inline menu into the slot,
- *   and the bar's `:has()` rule swaps the groups, so no state has to cross the portal.
- * - Hovered: the name only, in a quiet chip.
+ * - Selected: the name tab (also the handle that drags a section; "select container" beside it
+ *   for a block inside a layout block, and Puck's text formatting while text is edited), and
+ *   under the block the toolbar: Ask for changes (the AI panel aimed at this block), Duplicate,
+ *   Hide, Remove, then a "more" menu (move up/down, copy). Moves use the same Puck actions as
+ *   the Sections tree and Alt+Up/Down, so undo covers them and the block stays selected.
+ * - Hovered: the name tab only.
  *
- * It rests on the block's top edge and sticks to the top of the canvas while a tall block
- * scrolls under it (a block at the very top shows it just inside).
+ * Both stick to the canvas edges while a tall block scrolls under them.
  */
 export default function BlockToolbarBar({
   isSelected,
@@ -84,22 +79,24 @@ export default function BlockToolbarBar({
   const data = useCustomizePuck((s) => s.appState.data as unknown as CustomizeDoc)
   const reducedMotion = useReducedMotion()
   const [bar, setBar] = useState<HTMLDivElement | null>(null)
-  // Marks the bar as Puck chrome: pressing its buttons neither drags the block nor counts as
-  // a click on the canvas (which would clear the selection and close the bar).
+  const [tab, setTab] = useState<HTMLDivElement | null>(null)
+  // Marks the bar and the name tab as Puck chrome: pressing their buttons neither drags the
+  // block nor counts as a click on the canvas (which would clear the selection).
   useEffect(() => (bar ? registerOverlayPortal(bar, { disableDrag: true }) : undefined), [bar])
-  // The grip is the one place a section is picked up on the canvas: its press is handed to the
-  // section (lib/customize-canvas-interaction). Same capture phase as the portal's guard above,
-  // which keeps the press itself from reaching the section.
+  useEffect(() => (tab ? registerOverlayPortal(tab, { disableDrag: true }) : undefined), [tab])
+  // The name tab is the one place a section is picked up on the canvas: its press is handed to
+  // the section (lib/customize-canvas-interaction). Same capture phase as the portal's guard
+  // above, which keeps the press itself from reaching the section.
   useEffect(() => {
-    if (!bar) return
+    if (!tab) return
     const handlePointerDown = (e: PointerEvent) => {
-      // The bar is in the canvas frame, whose elements are not this window's `Element`.
+      // The tab is in the canvas frame, whose elements are not this window's `Element`.
       const target = e.target as Element | null
       if (target?.closest?.('[data-section-grip]')) forwardSectionDrag(e, componentId)
     }
-    bar.addEventListener('pointerdown', handlePointerDown, true)
-    return () => bar.removeEventListener('pointerdown', handlePointerDown, true)
-  }, [bar, componentId])
+    tab.addEventListener('pointerdown', handlePointerDown, true)
+    return () => tab.removeEventListener('pointerdown', handlePointerDown, true)
+  }, [tab, componentId])
 
   // Helpers
   const labelOf = (type: string): string => components[type]?.label ?? type
@@ -157,6 +154,7 @@ export default function BlockToolbarBar({
   const typeLabel = labelOf(componentType)
   const label = block ? sectionName(block, typeLabel) : typeLabel
   const locked = SINGLE_SECTIONS.has(componentType)
+  const hidden = block?.props._hidden === true
   const { zone, index } = located
   const count = zoneItems(data, zone).length
   const owner = slotOwner(data, zone)
@@ -170,128 +168,110 @@ export default function BlockToolbarBar({
 
   return (
     <>
-      {/* A band from the bar's height (1.875rem on screen, at any canvas zoom) above the block to
-          its bottom: the bar sits on the block's top edge, flush with its left side (Figma
-          369:5160), and sticks to the top of the canvas while the block scrolls under it. The bar
-          and chip undo the canvas zoom (`UNZOOMED`). */}
-      <div className="pointer-events-none absolute inset-x-0 -top-[calc(1.875rem/var(--canvas-zoom,1))] bottom-0">
+      {/* A band from the tab's height above the block to the toolbar's height below it (on
+          screen, at any canvas zoom): the tab rests on the block's top-left edge and the toolbar
+          under its bottom edge, each sticking to the canvas edge while the block scrolls. The
+          tab and bar undo the canvas zoom (`UNZOOMED`). */}
+      <div className="pointer-events-none absolute inset-x-0 -top-[calc(1.375rem/var(--canvas-zoom,1))] -bottom-[calc(3rem/var(--canvas-zoom,1))] flex flex-col justify-between">
+        <motion.div
+          ref={isSelected ? setTab : undefined}
+          {...fade}
+          // A click that reached Puck's canvas would clear the selection and close the bar.
+          onClick={(e) => e.stopPropagation()}
+          className={cn('sticky top-0 flex w-fit items-end gap-1', UNZOOMED)}
+        >
+          <span
+            {...(isSelected && !locked ? { 'data-section-grip': '' } : {})}
+            title={isSelected && !locked ? copy.toolbar.drag(label) : undefined}
+            className={cn(
+              TAB,
+              isSelected && 'pointer-events-auto',
+              isSelected && !locked && 'cursor-grab active:cursor-grabbing',
+            )}
+          >
+            <span className="truncate">{label}</span>
+          </span>
+          {isSelected && owner && ownerLabel ? (
+            <button
+              type="button"
+              onClick={handleSelectParent}
+              aria-label={copy.toolbar.selectParent(ownerLabel)}
+              title={copy.toolbar.selectParent(ownerLabel)}
+              className={cn(TOOL, 'pointer-events-auto mb-0.5 size-5 bg-popover!')}
+            >
+              <ChevronUpIcon aria-hidden weight="regular" className="size-3.5" />
+            </button>
+          ) : null}
+          {/* Puck's B/I/U plus link and clear formatting land here while text is edited. */}
+          {isSelected ? (
+            <span
+              {...{ [BLOCK_TOOLBAR_FORMAT_SLOT]: '' }}
+              className="glass-popover pointer-events-auto mb-0.5 flex items-center gap-0.5 rounded-[0.5rem] border border-glass-border p-0.5 empty:hidden"
+            />
+          ) : null}
+        </motion.div>
         {isSelected ? (
           <motion.div
             ref={setBar}
-            // A click that reached Puck's canvas would clear the selection and close the bar.
             onClick={(e) => e.stopPropagation()}
             role="toolbar"
             aria-label={copy.toolbar.label(label)}
             {...fade}
-            className={cn(
-              BAR,
-              UNZOOMED,
-              // While text is being edited the format controls replace the block actions.
-              '[&:has([data-block-toolbar-format]>*)_[data-block-actions]]:hidden',
-            )}
+            className={cn(BAR, UNZOOMED, 'sticky bottom-1.5 self-center')}
           >
+            <button
+              type="button"
+              onClick={() => requestAskAi({ blockId: componentId, label })}
+              aria-label={copy.toolbar.askAi(label)}
+              className={ASK}
+            >
+              <AiIcon aria-hidden weight="regular" className="size-3.5 text-primary" />
+              {copy.toolbar.askForChanges}
+            </button>
+            <span aria-hidden className={SEPARATOR} />
             {locked ? null : (
-              <span
-                data-section-grip=""
-                role="img"
-                aria-label={copy.toolbar.drag(label)}
-                title={copy.toolbar.drag(label)}
-                className={cn(TOOL, 'w-4 cursor-grab active:cursor-grabbing')}
+              <button
+                type="button"
+                onClick={handleDuplicate}
+                aria-label={copy.tree.duplicate(label)}
+                title={copy.tree.duplicate(label)}
+                className={TOOL}
               >
-                <GripVertical aria-hidden weight="bold" className="size-3.5" />
-              </span>
+                <Copy aria-hidden weight="regular" className="size-4" />
+              </button>
             )}
-            <span className={cn(CHIP, 'bg-primary text-primary-foreground')}>
-              <span className="truncate">{label}</span>
-            </span>
-            <span data-block-actions="" className="contents">
-              {owner && ownerLabel ? (
-                <button
-                  type="button"
-                  onClick={handleSelectParent}
-                  aria-label={copy.toolbar.selectParent(ownerLabel)}
-                  title={copy.toolbar.selectParent(ownerLabel)}
-                  className={TOOL}
-                >
-                  <ChevronUpIcon aria-hidden weight="regular" className="size-3.5" />
-                </button>
-              ) : null}
-              <button
-                type="button"
-                onClick={() => handleMove(-1)}
-                disabled={index === 0}
-                aria-label={copy.toolbar.moveUp(label)}
-                title={copy.toolbar.moveUp(label)}
-                className={TOOL}
-              >
-                <ArrowUp aria-hidden weight="regular" className="size-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => handleMove(1)}
-                disabled={index === count - 1}
-                aria-label={copy.toolbar.moveDown(label)}
-                title={copy.toolbar.moveDown(label)}
-                className={TOOL}
-              >
-                <ArrowDown aria-hidden weight="regular" className="size-3.5" />
-              </button>
-              {locked ? null : (
-                <>
-                  <span aria-hidden className={SEPARATOR} />
-                  <button
-                    type="button"
-                    onClick={handleDuplicate}
-                    aria-label={copy.tree.duplicate(label)}
-                    title={copy.tree.duplicate(label)}
-                    className={TOOL}
-                  >
-                    <Copy aria-hidden weight="regular" className="size-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleRemove}
-                    aria-label={copy.tree.remove(label)}
-                    title={copy.tree.remove(label)}
-                    className={cn(TOOL, 'hover:bg-danger-soft! hover:text-danger!')}
-                  >
-                    <Trash2 aria-hidden weight="regular" className="size-3.5" />
-                  </button>
-                </>
+            <button
+              type="button"
+              onClick={handleToggleHidden}
+              aria-label={hidden ? copy.toolbar.showNamed(label) : copy.toolbar.hideNamed(label)}
+              title={hidden ? copy.toolbar.showNamed(label) : copy.toolbar.hideNamed(label)}
+              className={TOOL}
+            >
+              {hidden ? (
+                <Eye aria-hidden weight="regular" className="size-4" />
+              ) : (
+                <EyeOff aria-hidden weight="regular" className="size-4" />
               )}
-              <span aria-hidden className={SEPARATOR} />
+            </button>
+            {locked ? null : (
               <button
                 type="button"
-                onClick={() => requestAskAi({ blockId: componentId, label })}
-                aria-label={copy.toolbar.askAi(label)}
-                title={copy.toolbar.askAi(label)}
-                className={cn(TOOL, 'hover:text-primary!')}
+                onClick={handleRemove}
+                aria-label={copy.tree.remove(label)}
+                title={copy.tree.remove(label)}
+                className={cn(TOOL, 'hover:bg-danger-soft! hover:text-danger!')}
               >
-                <AiIcon aria-hidden weight="regular" className="size-3.5" />
+                <Trash2 aria-hidden weight="regular" className="size-4" />
               </button>
-              <BlockToolbarMore
-                label={label}
-                hidden={block?.props._hidden === true}
-                onToggleHidden={handleToggleHidden}
-                onCopy={handleCopy}
-              />
-            </span>
-            {/* Puck's B/I/U plus link and clear formatting land here while text is edited. */}
-            <span {...{ [BLOCK_TOOLBAR_FORMAT_SLOT]: '' }} className="contents" />
-          </motion.div>
-        ) : (
-          <motion.span
-            {...fade}
-            className={cn(
-              CHIP,
-              UNZOOMED,
-              // Rests on the block's edge like the bar (the 1.875rem band minus its own height).
-              'sticky top-1 mt-[0.4375rem] w-fit border border-border bg-popover text-popover-foreground',
             )}
-          >
-            <span className="truncate">{label}</span>
-          </motion.span>
-        )}
+            <BlockToolbarMore
+              label={label}
+              onMoveUp={index > 0 ? () => handleMove(-1) : null}
+              onMoveDown={index < count - 1 ? () => handleMove(1) : null}
+              onCopy={handleCopy}
+            />
+          </motion.div>
+        ) : null}
       </div>
     </>
   )

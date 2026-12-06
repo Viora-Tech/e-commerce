@@ -55,7 +55,8 @@ export type DesignModeClicked = {
 }
 
 /** The selection toolbar's buttons. */
-export const DESIGN_ACTIONS = ['duplicate', 'hide', 'remove'] as const
+/** The selection toolbar's buttons, in the order both canvases show them (Figma 1229:163). */
+export const DESIGN_ACTIONS = ['ask', 'duplicate', 'hide', 'remove'] as const
 export type DesignAction = (typeof DESIGN_ACTIONS)[number]
 
 export type DesignModeAction = {

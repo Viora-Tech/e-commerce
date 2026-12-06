@@ -6,12 +6,21 @@ export const inspectorContent = {
     inside: (name: string) => `In ${name}`,
     remove: (name: string) => `Remove ${name}`,
     label: 'Section settings',
-    tabs: { basic: 'Basic', advanced: 'Advanced' },
-    content: 'Content',
-    tabHints: {
-      basic: 'Basic: everyday changes',
-      advanced: 'Advanced: layout, spacing and style',
+    /** The small line above the name (Figma 1229:163): where the section sits. */
+    context: {
+      template: (page: string) => `Template · ${page}`,
+      header: 'Header group',
+      footer: 'Footer group',
     },
+    close: 'Close settings',
+    more: (name: string) => `More for ${name}`,
+    duplicate: 'Duplicate',
+    hide: 'Hide',
+    show: 'Show',
+    askForChanges: 'Ask for changes',
+    /** The red button at the bottom of the panel. */
+    removeSection: 'Remove section',
+    removeBlock: 'Remove block',
   },
   bar: {
     themes: 'Themes',

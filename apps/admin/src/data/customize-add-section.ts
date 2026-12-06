@@ -20,6 +20,23 @@ export const addSectionContent = {
     generate: { label: 'Generate a section with AI', soon: 'Soon' },
     /** Sections offered at the top level that are build-your-own blocks. */
     build: { layout: 'Layout', elements: 'Elements' },
+    /** The short groups sections are listed in (`lib/customize-picker-groups.ts`). */
+    groups: {
+      new: 'New',
+      hero: 'Hero',
+      products: 'Products',
+      collections: 'Collections',
+      productPage: 'Product page',
+      promo: 'Promotions',
+      story: 'Story and trust',
+      logos: 'Logos and brands',
+      text: 'Text and features',
+      numbers: 'Numbers and team',
+      media: 'Media',
+      engage: 'Engage',
+      popups: 'Pop-ups and chat',
+      more: 'More',
+    },
     preview: {
       styles: 'Styles',
       style: (style: string) => `Add the ${style} style`,

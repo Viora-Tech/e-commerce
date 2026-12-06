@@ -160,13 +160,17 @@ export default function AddPickerList({
               className="size-4 shrink-0 text-muted-foreground"
             />
             <span className="min-w-0 flex-1 truncate">{row.item.label}</span>
-            <Plus
+            {/* Figma 1231:163: the hovered row's "+" at the right edge; the whole row adds. */}
+            <span
               aria-hidden
+              data-row-add
               className={cn(
-                'size-4 shrink-0 text-muted-foreground opacity-0 group-hover/item:opacity-100',
+                'grid size-6 shrink-0 place-items-center rounded-md text-foreground opacity-0 group-hover/item:opacity-100 hover:bg-background',
                 isActive && 'opacity-100',
               )}
-            />
+            >
+              <Plus className="size-4" />
+            </span>
           </button>
         )
       })}

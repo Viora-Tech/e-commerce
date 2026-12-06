@@ -8,7 +8,9 @@ import {
 } from '@commerce/core/theme-design-mode'
 import type { PuckAction } from '@puckeditor/core'
 import { type RefObject, useEffect, useMemo, useRef, useState } from 'react'
+import { requestAskAi } from './customize-canvas-events'
 import type { CustomizeDoc } from './customize-doc'
+import { sectionName } from './customize-insert'
 import { anchorInFrame, useRequestInsert } from './customize-insert-context'
 import { getLayerHover, setLayerHover, subscribeLayerHover } from './customize-layers'
 import { useCustomizePuck } from './customize-puck'
@@ -43,7 +45,12 @@ function runAction(
 ): void {
   const at = locateBlock(doc, puckId)
   if (!at) return
-  if (action === 'duplicate') {
+  if (action === 'ask') {
+    // The AI panel, aimed at this section (as the drawn canvas's "Ask for changes").
+    const block = zoneItems(doc, at.zone)[at.index]
+    dispatch({ type: 'setUi', ui: { itemSelector: at } })
+    if (block) requestAskAi({ blockId: puckId, label: sectionName(block, block.type) })
+  } else if (action === 'duplicate') {
     dispatch({ type: 'duplicate', sourceIndex: at.index, sourceZone: at.zone })
   } else if (action === 'remove') {
     dispatch({ type: 'setUi', ui: { itemSelector: null } })
@@ -64,7 +71,8 @@ function runAction(
  * Keeps the canvas (the real store page in a frame) in step with the editor: once the page says
  * it is ready (and after any reload or link followed), it gets every imported section with its
  * unsaved settings and names, the selection and the Inspector switch, again on each change. Back
- * from the page: a click selects a section, the toolbar duplicates, hides or removes it, the
+ * from the page: a click selects a section, the toolbar asks AI for changes to it, duplicates, hides or
+ * removes it, the
  * "Add section" pill opens the Add popover after it, hovering lights its Layers row (and a
  * hovered row outlines it there), and a page change is reported to `onPage`. Messages go only
  * to and are taken only from `origin` and that frame.

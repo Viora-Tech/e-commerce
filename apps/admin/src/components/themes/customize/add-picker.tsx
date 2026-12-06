@@ -71,7 +71,7 @@ export default function AddPicker({ mode, zone, group, index, count, onDone }: A
   const components = useCustomizePuck((s) => s.config.components)
   const doc = useCustomizePuck((s) => s.appState.data as unknown as CustomizeDoc)
   const theme = useImportedTheme()
-  const categories = useAddPicker({ mode, tab, zone, group })
+  const categories = useAddPicker({ mode, tab, zone, group, index })
 
   // Helpers
   const labelOf = (type: string) => components[type]?.label ?? type

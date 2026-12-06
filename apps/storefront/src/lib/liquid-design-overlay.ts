@@ -5,15 +5,15 @@
  *
  * - hover: a thin outline round the section under the pointer (or the Layers row hovered in the
  *   editor) with its name in a tab at the top left;
- * - selection: the same outline and tab, plus a toolbar under the section with Duplicate, Hide
- *   and Remove, which the editor carries out;
- * - an "Add section" pill on the bottom edge of the hovered (else the selected) section, which
+ * - selection: the same outline and tab, plus a toolbar under the section with Ask for changes,
+ *   Duplicate, Hide and Remove, which the editor carries out;
+ * - an "Add section" pill on the bottom edge of the hovered section (not the selected one), which
  *   opens the editor's Add popover to add after it (Figma 1231:163).
  *
  * Everything sits in one fixed layer above the page that takes no clicks except the toolbar's.
  * Styles are set on the elements (the theme's page has no Tailwind); sizes in rem. Browser only.
  */
-import type { DesignAction } from '@commerce/core/theme-design-mode'
+import { DESIGN_ACTIONS, type DesignAction } from '@commerce/core/theme-design-mode'
 import { themeDesignContent as copy } from '@/data/theme-design'
 
 const ACCENT = '#2c6ecb'
@@ -31,8 +31,9 @@ export type DesignOverlay = {
   destroy: () => void
 }
 
-/** Lucide's copy, eye-off and trash-2 glyphs, 16 px. */
+/** Lucide's sparkles, copy, eye-off and trash-2 glyphs, 16 px. */
 const ICONS: Record<DesignAction, string> = {
+  ask: '<path d="M9.94 15.5A2 2 0 0 0 8.5 14.06l-6.14-1.58a.5.5 0 0 1 0-.96L8.5 9.94A2 2 0 0 0 9.94 8.5l1.58-6.14a.5.5 0 0 1 .96 0L14.06 8.5A2 2 0 0 0 15.5 9.94l6.14 1.58a.5.5 0 0 1 0 .96L15.5 14.06a2 2 0 0 0-1.44 1.44l-1.58 6.14a.5.5 0 0 1-.96 0z"/>',
   duplicate:
     '<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
   hide: '<path d="M10.73 5.08A10.4 10.4 0 0 1 12 5c7 0 10 7 10 7a13 13 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.5 13.5 0 0 0 2 12s3 7 10 7a9.7 9.7 0 0 0 5.39-1.61"/><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="m2 2 20 20"/>',
@@ -87,12 +88,19 @@ function toolbar(doc: Document, onAction: (a: DesignAction) => void) {
     pointerEvents: 'auto',
   })
   const buttons = new Map<DesignAction, HTMLButtonElement>()
-  for (const action of ['duplicate', 'hide', 'remove'] as const) {
+  // "Ask for changes" first with its words, then the icon buttons (same order as the admin's
+  // drawn canvas, apps/admin block-toolbar-bar.tsx).
+  for (const action of DESIGN_ACTIONS) {
+    const ask = action === 'ask'
     const b = styled(doc, 'button', {
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
-      width: '2rem',
+      gap: '0.375rem',
+      width: ask ? 'auto' : '2rem',
+      padding: ask ? '0 0.625rem' : '0',
+      font: '500 0.8125rem/1 system-ui, -apple-system, sans-serif',
+      marginRight: ask ? '0.25rem' : '0',
       height: '2rem',
       border: '0',
       borderRadius: '0.5rem',
@@ -104,6 +112,7 @@ function toolbar(doc: Document, onAction: (a: DesignAction) => void) {
     b.title = copy[action]
     b.setAttribute('aria-label', copy[action])
     b.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[action]}</svg>`
+    if (ask) b.append(doc.createTextNode(copy.ask))
     b.addEventListener('mouseenter', () => {
       b.style.background = 'rgba(255,255,255,0.1)'
     })
@@ -223,8 +232,9 @@ export function createDesignOverlay(
       const width = tools.bar.offsetWidth
       tools.bar.style.left = `${Math.max(8, rect.left + rect.width / 2 - width / 2)}px`
     }
-    // The pill sits on the bottom edge of the hovered (else selected) section, centred.
-    pillId = enabled ? (hoverId ?? selectedId) : null
+    // The pill sits on the bottom edge of the hovered section, centred; never on the selected
+    // one, whose toolbar sits there (Figma 1229:163 shows none).
+    pillId = enabled && hoverId !== selectedId ? hoverId : null
     const pillRect = pillId ? sectionEl(doc, pillId)?.getBoundingClientRect() : null
     if (!pillRect || pillRect.height === 0) {
       pill.style.display = 'none'

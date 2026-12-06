@@ -388,7 +388,7 @@ export default function CustomizeLayout({
                         !showRight && 'translate-x-3 opacity-0',
                       )}
                     >
-                      <SectionInspector />
+                      <SectionInspector page={templateLabel} />
                     </div>
                   </aside>
                 </div>

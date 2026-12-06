@@ -169,7 +169,7 @@ export default function CustomizeEditor({
         window.clearTimeout(timer)
         const parts = { header: header.data, main: main.data, footer: footer.data }
         const doc = normalizeDoc(composeDoc(parts), config, record.imported)
-        drafts.prime(partsOf(ref, doc))
+        drafts.prime(partsOf(ref, doc), [header.draft, main.draft, footer.draft])
         setTemplatesDirty(leftoverDrafts([header, main, footer], !loaded, handleDiscard, copy))
         setLoaded({ ref, doc, nonce })
         setSwitching(false)
@@ -200,11 +200,12 @@ export default function CustomizeEditor({
   const handleChange = (data: Data) => {
     if (!loaded) return
     const parts = partsOf(loaded.ref, data as unknown as CustomizeDoc)
-    // Comparing serialises the whole page; once there are changes, the debounced write
-    // compares each row itself, so a keystroke skips it.
-    if (!templatesDirty && !drafts.differs(parts)) return
-    setTemplatesDirty(true)
-    drafts.schedule(parts)
+    // Unsaved means the page differs from what was saved (Shopify): an undo back to it turns
+    // Save grey again. A change from what is stored is written as a draft.
+    const { stored, unsaved } = drafts.compare(parts)
+    if (unsaved !== templatesDirty) setTemplatesDirty(unsaved)
+    // A write still waiting is replaced too, or an undo before it fired would write the edit.
+    if (stored || drafts.pending()) drafts.schedule(parts)
   }
 
   const handleCreateFor = (kind: AlternateKind) => {
@@ -233,6 +234,7 @@ export default function CustomizeEditor({
         setSettings(next.settings)
       }
       await importedSettings.save()
+      drafts.markSaved()
       setTemplatesDirty(false)
       const saved = record.role === 'main' ? copy.savedLive : copy.savedDraft
       toast.success(copy.saved, {

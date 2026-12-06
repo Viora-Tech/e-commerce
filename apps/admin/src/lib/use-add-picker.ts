@@ -15,6 +15,7 @@ import { BLOCK_GROUPS, type BlockGroupId, slotAllows } from './customize-add-blo
 import type { PickerCategory, PickerItem } from './customize-add-picker'
 import { type CustomizeDoc, zoneSections } from './customize-doc'
 import { useMySections } from './customize-my-sections'
+import { likelyGroup, pickerGroups } from './customize-picker-groups'
 import { useCustomizePuck } from './customize-puck'
 import {
   useEditingThemeId,
@@ -29,7 +30,14 @@ import { importedSections, sectionTypeCounts, shopifyTemplateName } from './impo
 export type PickerMode = 'section' | 'block'
 export type PickerTab = 'main' | 'apps'
 
-type Options = { mode: PickerMode; tab: PickerTab; zone: string; group: SectionGroup | null }
+type Options = {
+  mode: PickerMode
+  tab: PickerTab
+  zone: string
+  group: SectionGroup | null
+  /** Where the section goes; the group most likely wanted there is listed (and open) first. */
+  index?: number
+}
 
 /** Library categories that are blocks to build with rather than whole sections; offered last. */
 const BUILD = ['layout', 'elements'] as const
@@ -38,7 +46,7 @@ const IMPORTED_TYPE = 'LiquidSection'
 type Owners = Record<string, { appName: string; appIcon?: string }>
 
 /** The categories the popover lists for `tab`, in order. */
-export function useAddPicker({ mode, tab, zone, group }: Options): PickerCategory[] {
+export function useAddPicker({ mode, tab, zone, group, index = 0 }: Options): PickerCategory[] {
   const copy = useCopy(customizeContent.addSection)
   const blockCopy = useCopy(customizeContent.addBlock)
   const groups = useCopy(customizeContent.groups)
@@ -123,10 +131,15 @@ export function useAddPicker({ mode, tab, zone, group }: Options): PickerCategor
     return out.filter((c) => c.items.length > 0)
   }
   const library = Object.entries(sectionCategories(themePacks))
-  for (const [id, c] of library) {
-    if (c && !(BUILD as readonly string[]).includes(id))
-      out.push(category(id, c.title, c.components))
-  }
+  const sections = library.flatMap(([id, c]) =>
+    c && !(BUILD as readonly string[]).includes(id) ? c.components : [],
+  )
+  const short = pickerGroups([...new Set(sections)]).map((g) =>
+    category(g.id, copy.groups[g.id.startsWith('more') ? 'more' : (g.id as never)], g.types),
+  )
+  // The group most likely wanted at this "+" goes first, so it is the one open.
+  const likely = likelyGroup(template, index)
+  out.push(...short.filter((c) => c.id === likely), ...short.filter((c) => c.id !== likely))
   if (saved.items.length > 0) {
     out.push({
       id: 'mine',

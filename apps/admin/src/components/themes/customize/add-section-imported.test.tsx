@@ -81,7 +81,9 @@ describe('AddPicker: imported Shopify sections', () => {
     // Sections without a preset are the theme's to place, not the merchant's to add.
     expect(findRow('Header')).toBeNull()
     // The library is still there, in its own (folded) groups.
-    expect(screen.getByRole('button', { name: 'Text' })).toBeTruthy()
+    expect(
+      screen.getByRole('button', { name: customizeContent.addSection.groups.text }),
+    ).toBeTruthy()
   })
 
   it('has no such group for one of our own themes', () => {
