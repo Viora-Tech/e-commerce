@@ -20,7 +20,7 @@ import type { EditorKey } from '@/lib/customize-shortcuts'
 import { EditorToolsContext, type VersionBatch } from '@/lib/customize-tools'
 import { EditorViewContext, useEditorViewState } from '@/lib/customize-view'
 import { type CanvasZoom, CanvasZoomContext, DEVICE_PX, fitZoom } from '@/lib/customize-zoom'
-import { ThemeScriptsViewContext } from '@/lib/theme-scripts-view'
+import { lastScriptsView, ThemeScriptsViewContext } from '@/lib/theme-scripts-view'
 import { useEditorKeys } from '@/lib/use-editor-keys'
 import type { PreviewDevice } from '../theme-preview'
 import AddSectionAnchored from './add-section-anchored'
@@ -136,8 +136,8 @@ export default function CustomizeLayout({
   const panels = useCopy(customizeContent.panels)
   const [zoomMode, setZoomMode] = useState<CanvasZoom>('fit')
   // The real store page is the canvas by default; the ⋯ menu can go back to the drawn one.
-  const [scripts, setScripts] = useState(true)
-  const [inspector, setInspector] = useState(true)
+  const [scripts, setScriptsState] = useState(lastScriptsView.on)
+  const [inspector, setInspectorState] = useState(lastScriptsView.inspector)
   const scriptsCopy = useCopy(themeEditorAppsContent)
   const dispatch = useCustomizePuck((s) => s.dispatch)
   // Only whether something is selected: the whole item changes on every keystroke.
@@ -183,6 +183,14 @@ export default function CustomizeLayout({
   }, [dispatch, getPuck, view.full])
 
   // Event handlers
+  const setScripts = (on: boolean) => {
+    lastScriptsView.on = on
+    setScriptsState(on)
+  }
+  const setInspector = (on: boolean) => {
+    lastScriptsView.inspector = on
+    setInspectorState(on)
+  }
   /** A rail tab opens the left panel if it was hidden. */
   const openPanel = (next: RailPanel) => {
     setPanel(next)

@@ -8,8 +8,6 @@ import { pathForRoute, routeForPath } from './storefront-route'
 type Ref = { key: TemplateKind; suffix: string }
 
 type StoreCanvasInput = {
-  /** An imported theme: only those have the real store page as their canvas. */
-  imported: boolean
   origin: string
   token: string
   ref: Ref
@@ -53,7 +51,6 @@ const RESOURCE: Partial<Record<TemplateKind, ResourceKind>> = {
  * page (`previewPath`), so a reload opens the same page.
  */
 export function useStoreCanvas({
-  imported,
   origin,
   token,
   ref,
@@ -70,7 +67,8 @@ export function useStoreCanvas({
       : null,
   )
   const path = visited ?? own
-  const framed = imported && (visited !== null || OWN_PAGE.has(ref.key))
+  // Every theme, imported or our own, has the real store page as its canvas (batch F).
+  const framed = visited !== null || OWN_PAGE.has(ref.key)
   const { pickHandle } = preview
 
   /** The canvas landed on `page`: follow its template and resource. */

@@ -165,9 +165,28 @@ function addPill(doc: Document, onClick: (pill: HTMLButtonElement) => void): HTM
 const sectionEl = (doc: Document, id: string | null) =>
   id ? doc.getElementById(`${WRAPPER_PREFIX}${id}`) : null
 
+/**
+ * A section's box on screen. Our own themes' wrappers are `display: contents` (no box of their
+ * own, so the page lays out as on the store): their box is their children's together.
+ */
+export function boxOf(el: Element | null | undefined): DOMRect | null {
+  if (!el) return null
+  const view = el.ownerDocument.defaultView
+  if (view?.getComputedStyle(el).display !== 'contents') return el.getBoundingClientRect()
+  const boxes = [...el.children]
+    .map((child) => boxOf(child))
+    .filter((r): r is DOMRect => r !== null && r.height > 0)
+  if (!boxes.length) return null
+  const left = Math.min(...boxes.map((r) => r.left))
+  const top = Math.min(...boxes.map((r) => r.top))
+  const right = Math.max(...boxes.map((r) => r.right))
+  const bottom = Math.max(...boxes.map((r) => r.bottom))
+  return new DOMRect(left, top, right - left, bottom - top)
+}
+
 /** Puts an outline on a section's on-screen box; false when it is not on the page. */
 function place(frame: HTMLElement, el: HTMLElement | null): DOMRect | null {
-  const rect = el?.getBoundingClientRect()
+  const rect = boxOf(el)
   if (!rect || rect.height === 0) {
     frame.style.display = 'none'
     return null
@@ -235,7 +254,7 @@ export function createDesignOverlay(
     // The pill sits on the bottom edge of the hovered section, centred; never on the selected
     // one, whose toolbar sits there (Figma 1229:163 shows none).
     pillId = enabled && hoverId !== selectedId ? hoverId : null
-    const pillRect = pillId ? sectionEl(doc, pillId)?.getBoundingClientRect() : null
+    const pillRect = pillId ? boxOf(sectionEl(doc, pillId)) : null
     if (!pillRect || pillRect.height === 0) {
       pill.style.display = 'none'
     } else {

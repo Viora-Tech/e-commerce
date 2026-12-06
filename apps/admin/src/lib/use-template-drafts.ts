@@ -9,6 +9,7 @@ import {
 import { useRef } from 'react'
 import { api } from '@/lib/api-client'
 import { type CustomizeDoc, splitDoc } from './customize-doc'
+import { notifyDraftsWritten } from './draft-writes'
 
 type Ref = { key: TemplateKey; suffix: string }
 type Part = { template: TemplateKey; suffix: string; data: TemplateData }
@@ -44,12 +45,16 @@ export function useTemplateDrafts(themeId: string, onError: () => void) {
 
   // Helpers
   const write = async (parts: Part[]) => {
+    let wrote = false
     for (const part of parts) {
       const json = stableJson(part.data)
       if (sent.current.get(keyOf(part)) === json) continue
       sent.current.set(keyOf(part), json)
       await api.themes.templates.saveDraft({ themeId, ...part })
+      wrote = true
     }
+    // The store-page canvas fetches the page again now that it shows this edit.
+    if (wrote) notifyDraftsWritten()
   }
 
   const flush = async () => {

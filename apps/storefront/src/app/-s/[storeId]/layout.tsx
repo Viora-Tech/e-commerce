@@ -478,6 +478,8 @@ export default async function StoreLayout({ children, params }: Props) {
               <CursorFill />
             </StoreChrome>
             <ThemePreviewBridge adminOrigin={adminOrigin} />
+            {/* Customize's real-store-page canvas: it checks `?theme-design-mode=1` in a frame itself. */}
+            {preview ? <LiquidDesignMode adminOrigin={adminOrigin} own /> : null}
             {preview || themedConsent ? null : <ConsentManager {...consent} />}
             {suggestMarket ? <MarketSuggestion /> : null}
             {marketPrefix ? <MarketLinks prefix={marketPrefix} /> : null}

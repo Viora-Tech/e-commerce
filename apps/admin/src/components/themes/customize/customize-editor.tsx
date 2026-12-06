@@ -136,9 +136,8 @@ export default function CustomizeEditor({
   // (`settings_schema.json`), kept by Save, and its head for the canvas with them in place.
   const liquidTheme = useLiquidTheme(record.id, preloadedLiquid)
   const importedSettings = useImportedThemeSettings(record.id, liquidTheme.info)
-  // An imported theme's canvas is the real store page (`use-store-canvas`).
+  // Every theme's canvas is the real store page (`use-store-canvas`).
   const canvas = useStoreCanvas({
-    imported: Boolean(liquidTheme.info),
     origin,
     token: record.previewToken,
     ref,

@@ -455,6 +455,8 @@ export default [
     noLayers: (query: string) => `“${query}” से कोई लेयर नहीं मिली`,
     theme: 'थीम सेटिंग्स',
     pages: 'पेज',
+    checkout: 'चेकआउट',
+    checkoutHint: 'चेकआउट एडिटर',
     newPage: 'नया पेज',
     apps: 'ऐप एम्बेड',
     settings: 'पेज सेटिंग्स',

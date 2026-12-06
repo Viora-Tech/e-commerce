@@ -141,6 +141,9 @@ export const inspectorContent = {
     noLayers: (query: string) => `No layers match “${query}”`,
     theme: 'Theme settings',
     pages: 'Pages',
+    /** The page picker's Checkout: opens the Checkout editor (Settings → Checkout). */
+    checkout: 'Checkout',
+    checkoutHint: 'Checkout editor',
     newPage: 'New page',
     apps: 'App embeds',
     settings: 'Page settings',

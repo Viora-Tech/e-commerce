@@ -41,6 +41,27 @@ function setup(overrides: Partial<Parameters<typeof TemplateList>[0]> = {}) {
 const option = (name: string | RegExp) => screen.getByRole('option', { name })
 
 describe('TemplateList', () => {
+  it('lists Checkout under Pages and opens the Checkout editor with the way back', async () => {
+    const assign = vi.fn()
+    const original = window.location
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: {
+        ...original,
+        pathname: '/online-store/themes/t/editor',
+        search: '?template=home',
+        assign,
+      },
+    })
+    const { props, user } = setup()
+    await user.click(screen.getByRole('option', { name: /^Checkout/ }))
+    expect(props.onAction).toHaveBeenCalled()
+    expect(assign).toHaveBeenCalledWith(
+      `/settings/checkout/editor?from=${encodeURIComponent('/online-store/themes/t/editor?template=home')}`,
+    )
+    Object.defineProperty(window, 'location', { configurable: true, value: original })
+  })
+
   it('lists every kind by name, templates marked "Default"', () => {
     setup()
     const products = screen.getByRole('group', { name: copy.names.product })

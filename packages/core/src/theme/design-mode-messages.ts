@@ -16,6 +16,9 @@
  *   send `action`. Hovering a section sends `hovered`; Customize sends `hover` for a Layers row.
  * - Inspector off: links work like on the store (the preview stays on), and `ready` tells the
  *   editor where they led.
+ * - Our own themes use the same frame: `state` then only names the sections (ids are Puck ids,
+ *   wrapped `#shopify-section-<id>` in design mode), and `refresh` re-fetches the page once the
+ *   editor's drafts are written.
  */
 export const THEME_DESIGN_MODE_PARAM = 'theme-design-mode'
 
@@ -81,6 +84,12 @@ export type DesignModeHovered = { type: 'theme-design:hovered'; sectionId: strin
 /** A Layers row hovered in the editor: outline its section in the page (null: none). */
 export type DesignModeHover = { type: 'theme-design:hover'; sectionId: string | null }
 
+/**
+ * Our own themes: the editor wrote its drafts, so the page fetches itself again (keeping its
+ * scroll) and shows the unsaved edits. An imported theme's sections come with `state` instead.
+ */
+export type DesignModeRefresh = { type: 'theme-design:refresh' }
+
 export type DesignModeMessage =
   | DesignModeReady
   | DesignModeState
@@ -89,6 +98,7 @@ export type DesignModeMessage =
   | DesignModeAdd
   | DesignModeHovered
   | DesignModeHover
+  | DesignModeRefresh
 
 const TYPES = new Set([
   'theme-design:ready',
@@ -98,6 +108,7 @@ const TYPES = new Set([
   'theme-design:add',
   'theme-design:hovered',
   'theme-design:hover',
+  'theme-design:refresh',
 ])
 
 export function isDesignModeMessage(data: unknown): data is DesignModeMessage {

@@ -31,7 +31,10 @@ function handleOfHref(href: string): string {
  */
 export async function listResources(kind: ResourceKind, query = ''): Promise<ResourceOption[]> {
   const rows = await searchLinkTargets(kind, query)
-  return rows.map((t) => ({ id: t.id, title: t.title, handle: handleOfHref(t.href) }))
+  // A page whose address is the home page ("/") has no page of its own to preview a template on.
+  return rows
+    .map((t) => ({ id: t.id, title: t.title, handle: handleOfHref(t.href) }))
+    .filter((o) => o.handle !== '')
 }
 
 /** One product, collection or page by its id or its handle (a page the canvas opened). */

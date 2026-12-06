@@ -2,7 +2,15 @@
 
 import type { CheckoutSettingsView, PaymentAdjustment } from '@commerce/core'
 import type { CheckoutSettings as Settings } from '@commerce/core/checkout-settings'
-import { ListTree, Monitor, Palette, ShoppingCart, Smartphone, X } from '@commerce/ui/icons'
+import {
+  ChevronLeftIcon,
+  ListTree,
+  Monitor,
+  Palette,
+  ShoppingCart,
+  Smartphone,
+  X,
+} from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import { Button } from '@commerce/ui/shadcn/button'
 import {
@@ -32,6 +40,8 @@ type CheckoutEditorProps = {
   origin: string
   /** Signed preview token (`signThemePreviewToken`) the storefront checks before drawing. */
   previewToken: string
+  /** Opened from the theme editor's page picker: exit goes back there, named so. */
+  backHref?: string | null | undefined
 }
 
 type Form = { settings: Settings; codFee: PaymentAdjustment | null }
@@ -45,7 +55,11 @@ const formOf = (v: CheckoutSettingsView): Form => ({ settings: v.settings, codFe
  * store's real checkout in a frame that redraws with every unsaved change. Saving writes the
  * whole checkout settings, as Settings → Checkout does.
  */
-export default function CheckoutEditor({ origin, previewToken }: CheckoutEditorProps) {
+export default function CheckoutEditor({
+  origin,
+  previewToken,
+  backHref = null,
+}: CheckoutEditorProps) {
   // Hooks
   const copy = useCopy(checkoutEditorContent)
   const [form, setForm] = useState<Form | null>(null)
@@ -121,16 +135,28 @@ export default function CheckoutEditor({ origin, previewToken }: CheckoutEditorP
     <div className="flex h-dvh flex-col bg-background text-foreground">
       <header className="grid h-13 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 border-b border-border px-2">
         <div className="flex items-center gap-1">
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={copy.exit}
-            title={copy.exit}
-            nativeButton={false}
-            render={<Link href={routes.settings.checkout()} />}
-          >
-            <X aria-hidden="true" />
-          </Button>
+          {backHref ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              nativeButton={false}
+              render={<Link href={backHref} />}
+            >
+              <ChevronLeftIcon aria-hidden="true" />
+              {copy.backToTheme}
+            </Button>
+          ) : (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={copy.exit}
+              title={copy.exit}
+              nativeButton={false}
+              render={<Link href={routes.settings.checkout()} />}
+            >
+              <X aria-hidden="true" />
+            </Button>
+          )}
           <span aria-hidden="true" className="mx-1 h-5 w-px bg-border" />
           {railButton('sections', copy.sectionsTab, ListTree)}
           {railButton('settings', copy.settingsTab, Palette)}

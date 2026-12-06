@@ -21,7 +21,7 @@ type ThemeScriptsFrameProps = {
 }
 
 /**
- * The canvas for an imported theme: the real store page on the store's own address, in a frame,
+ * The canvas for every theme (imported, and our own since batch F): the real store page on the store's own address, in a frame,
  * with the draft theme and its own scripts running (Shopify's way). The editor's sections, unsaved
  * settings, selection and Inspector go to it over postMessage; it re-renders what changed and
  * draws the hover and selection marks (`apps/storefront/src/lib/liquid-design-mode.ts`). The frame

@@ -6,8 +6,10 @@ import {
   type DesignModeState,
   designFramePage,
   isDesignModeMessage,
+  THEME_DESIGN_MODE_PARAM,
 } from '@commerce/core/theme-design-mode'
 import { THEME_PREVIEW_PARAM } from '@commerce/core/theme-preview'
+import { useRouter } from 'next/navigation'
 import { useEffect } from 'react'
 import { designFrameHref } from '@/lib/liquid-design-links'
 import {
@@ -18,11 +20,16 @@ import {
   reorderSections,
   selectionEvents,
 } from '@/lib/liquid-design-mode'
-import { createDesignOverlay, inOverlay, sectionIdAt } from '@/lib/liquid-design-overlay'
+import { boxOf, createDesignOverlay, inOverlay, sectionIdAt } from '@/lib/liquid-design-overlay'
 
 type LiquidDesignModeProps = {
   /** The admin's origin; the only sender whose messages are applied, the only one told of clicks. */
   adminOrigin: string
+  /**
+   * Our own theme: the page is drawn by the server from the drafts, so `state` only names the
+   * sections and `refresh` fetches the page again; no Liquid is rendered here.
+   */
+  own?: boolean | undefined
 }
 
 /** Renders the editor's sections here, with their unsaved settings (`lib/liquid-editor-sections.ts`). */
@@ -57,11 +64,15 @@ async function renderSections(
  * Inspector off: store links open in the frame with the preview kept on, and the editor follows
  * (`theme-design:ready` carries the page).
  */
-export default function LiquidDesignMode({ adminOrigin }: LiquidDesignModeProps) {
+export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDesignModeProps) {
   // Hooks
+  const router = useRouter()
   useEffect(() => {
-    const token = new URLSearchParams(window.location.search).get(THEME_PREVIEW_PARAM)
+    const query = new URLSearchParams(window.location.search)
+    const token = query.get(THEME_PREVIEW_PARAM)
     if (!token || window.parent === window) return
+    // Our own theme mounts this on every preview page: only Customize's canvas frame turns it on.
+    if (own && query.get(THEME_DESIGN_MODE_PARAM) !== '1') return
     let known = new Map<string, string>()
     let selected: DesignModeSelection = null
     let inspector = true
@@ -79,7 +90,29 @@ export default function LiquidDesignMode({ adminOrigin }: LiquidDesignModeProps)
         }),
     )
 
+    /** Our own theme: the marks follow the editor; the server draws the sections. */
+    const mark = (state: DesignModeState) => {
+      const next = state.selected?.sectionId ?? null
+      if (next && next !== selected?.sectionId) {
+        const el = document.getElementById(`shopify-section-${next}`)
+        const box = boxOf(el)
+        const view = document.documentElement.clientHeight
+        if (box && (box.top < 0 || box.top > view))
+          window.scrollBy({ top: box.top - 80, behavior: 'smooth' })
+      }
+      selected = state.selected
+      overlay.setSections(
+        new Map(
+          Object.values(state.zones)
+            .flat()
+            .map((s) => [s.id, { name: s.name ?? '', locked: s.locked === true }]),
+        ),
+      )
+      overlay.setSelected(next)
+    }
+
     const apply = async (state: DesignModeState) => {
+      if (own) return mark(state)
       const plan = planDesignUpdate(known, selected, state)
       for (const id of plan.remove) removeSection(document, id)
       const html = await renderSections(token, plan.render).catch(() => null)
@@ -113,6 +146,7 @@ export default function LiquidDesignMode({ adminOrigin }: LiquidDesignModeProps)
       if (event.origin !== adminOrigin || !isDesignModeMessage(event.data)) return
       const data = event.data
       if (data.type === 'theme-design:hover') overlay.setHover(data.sectionId)
+      if (data.type === 'theme-design:refresh' && own) router.refresh()
       if (data.type !== 'theme-design:state') return
       inspector = data.inspector !== false
       overlay.setEnabled(inspector)
@@ -183,7 +217,7 @@ export default function LiquidDesignMode({ adminOrigin }: LiquidDesignModeProps)
       document.documentElement.removeEventListener('pointerleave', handleLeave)
       overlay.destroy()
     }
-  }, [adminOrigin])
+  }, [adminOrigin, own, router])
 
   // Render logic
   return null
