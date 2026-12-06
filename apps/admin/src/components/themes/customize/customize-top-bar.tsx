@@ -26,6 +26,7 @@ import { routes } from '@/lib/routes'
 import { useEditorKeys } from '@/lib/use-editor-keys'
 import type { PreviewDevice } from '../theme-preview'
 import EditorMoreMenu from './editor-more-menu'
+import InspectorToggle from './inspector-toggle'
 import SaveStatus from './save-status'
 import ZoomMenu from './zoom-menu'
 
@@ -70,7 +71,7 @@ const ICON_BUTTON =
  * Customize's bar (Figma 682:82056): an icon-only back chevron, the theme name and its Live or
  * Draft chip on the left; the page switcher, the device switch and the "1440 PX · 76%" zoom
  * readout in the centre; undo, redo, the save status, Preview, Save or Publish and ⋯ on the
- * right. Everything else (full view, light/dark preview, theme scripts, Audit, App embeds) is in
+ * right. The Inspector arrow sits before undo while the canvas is the real store page. Everything else (full view, light/dark preview, the store-page canvas, Audit, App embeds) is in
  * the ⋯ menu. On a draft theme Save (outline, only with changes) keeps the changes and Publish
  * (the key button) makes the theme live, saving first. On the live theme saving is publishing.
  */
@@ -162,6 +163,7 @@ export default function CustomizeTopBar({
         <ZoomMenu />
       </div>
       <div className="flex min-w-0 items-center justify-end gap-2">
+        <InspectorToggle className={ICON_BUTTON} />
         <button
           type="button"
           onClick={history.back}

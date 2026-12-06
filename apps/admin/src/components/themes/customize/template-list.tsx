@@ -41,7 +41,7 @@ type TemplateListProps = {
 
 /**
  * Figma's page list (381:6609 in the Pages panel, 369:125349 in the top bar's popover): a 40px
- * search, uppercase "PAGES" / "TEMPLATES" labels, 35px rows with the kind's glyph, the open one
+ * search, sentence-case "Pages" / "Templates" labels, 35px rows with the kind's glyph, the open one
  * tinted rather than ticked. The kinds' own headings stay for screen readers only.
  */
 const LOOK =
@@ -117,7 +117,7 @@ export default function TemplateList({
           <div key={section}>
             <p
               className={cn(
-                'pt-4 pb-2 text-xs leading-[1.0625rem] font-medium tracking-[0.04em] text-muted-foreground uppercase',
+                'pt-4 pb-2 text-xs leading-[1.0625rem] font-medium text-muted-foreground',
                 fill ? 'px-0' : 'px-2',
               )}
             >

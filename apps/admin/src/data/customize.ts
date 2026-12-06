@@ -367,6 +367,7 @@ export const customizeContent = {
     page: 'Choose a page',
     search: 'Search',
     empty: 'Nothing to preview yet',
+    noMatch: 'Nothing matches',
   },
   groups: {
     header: 'Header',

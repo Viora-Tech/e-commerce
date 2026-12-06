@@ -1,23 +1,77 @@
 'use client'
 
-import { isDesignModeMessage } from '@commerce/core/theme-design-mode'
-import { type RefObject, useEffect, useRef, useState } from 'react'
+import {
+  type DesignAction,
+  type DesignModeMessage,
+  isDesignAction,
+  isDesignModeMessage,
+} from '@commerce/core/theme-design-mode'
+import type { PuckAction } from '@puckeditor/core'
+import { type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 import type { CustomizeDoc } from './customize-doc'
+import { getLayerHover, setLayerHover, subscribeLayerHover } from './customize-layers'
 import { useCustomizePuck } from './customize-puck'
-import { locateBlock } from './customize-slots'
+import { locateBlock, zoneItems } from './customize-slots'
 import { useImportedTheme, useLiquidBlocks } from './customize-theme-context'
-import { designFrameSelection, designFrameZones, puckIdForSection } from './liquid-design-frame'
+import {
+  designFrameSelection,
+  designFrameZones,
+  puckIdForSection,
+  sectionIdForPuck,
+} from './liquid-design-frame'
 
-/** How long edits must settle before the page re-renders (as the canvas waits, `liquid-canvas-section`). */
+/** How long edits must settle before the page re-renders the sections that changed. */
 const SETTLE_MS = 180
 
+/** A stable empty record, so the memo below holds while no theme is loaded. */
+const NONE = {}
+
+type FrameOptions = {
+  /** Inspector on: clicks select. Off: links navigate like on the store. */
+  inspector: boolean
+  /** The frame landed on a page (its first load, a reload, or a link followed inside it). */
+  onPage: (path: string) => void
+}
+
+/** Duplicate, hide or remove a section, as the Layers menu and the shortcuts do. */
+function runAction(
+  dispatch: (action: PuckAction) => void,
+  doc: CustomizeDoc,
+  puckId: string,
+  action: DesignAction,
+): void {
+  const at = locateBlock(doc, puckId)
+  if (!at) return
+  if (action === 'duplicate') {
+    dispatch({ type: 'duplicate', sourceIndex: at.index, sourceZone: at.zone })
+  } else if (action === 'remove') {
+    dispatch({ type: 'setUi', ui: { itemSelector: null } })
+    dispatch({ type: 'remove', index: at.index, zone: at.zone })
+  } else {
+    const block = zoneItems(doc, at.zone)[at.index]
+    if (!block) return
+    dispatch({
+      type: 'replace',
+      destinationIndex: at.index,
+      destinationZone: at.zone,
+      data: { ...block, props: { ...block.props, _hidden: block.props._hidden !== true } },
+    })
+  }
+}
+
 /**
- * Keeps the "Theme scripts" frame in step with the editor: once the store page says it is ready
- * (and after any reload), it gets every imported section with its unsaved settings and the
- * selection, again on each change; a click on a section there selects it here. Messages go only to
- * and are taken only from `origin` and that frame.
+ * Keeps the canvas (the real store page in a frame) in step with the editor: once the page says
+ * it is ready (and after any reload or link followed), it gets every imported section with its
+ * unsaved settings and names, the selection and the Inspector switch, again on each change. Back
+ * from the page: a click selects a section, the toolbar duplicates, hides or removes it, hovering
+ * lights its Layers row (and a hovered row outlines it there), and a page change is reported to
+ * `onPage`. Messages go only to and are taken only from `origin` and that frame.
  */
-export function useThemeScriptsFrame(frame: RefObject<HTMLIFrameElement | null>, origin: string) {
+export function useThemeScriptsFrame(
+  frame: RefObject<HTMLIFrameElement | null>,
+  origin: string,
+  { inspector, onPage }: FrameOptions,
+) {
   const [ready, setReady] = useState(0)
   const theme = useImportedTheme()
   const { focus, setFocus } = useLiquidBlocks()
@@ -27,34 +81,71 @@ export function useThemeScriptsFrame(frame: RefObject<HTMLIFrameElement | null>,
     const id = s.selectedItem?.props?.id
     return typeof id === 'string' ? id : null
   })
-  const schemas = theme?.schemas ?? {}
-  const message = JSON.stringify({
-    type: 'theme-design:state',
-    zones: designFrameZones(doc, schemas),
-    selected: designFrameSelection(doc, schemas, selectedId, focus),
-  })
-  // The latest doc for the click handler, without re-subscribing on every edit.
-  const latest = useRef({ doc, schemas })
+  const schemas = theme?.schemas ?? NONE
+  const locale = theme?.schemaLocale ?? NONE
+  // Serialising every section is the costly part: only when the page or selection changed.
+  const message = useMemo(
+    () =>
+      JSON.stringify({
+        type: 'theme-design:state',
+        zones: designFrameZones(doc, schemas, locale),
+        selected: designFrameSelection(doc, schemas, selectedId, focus),
+        inspector,
+      }),
+    [doc, schemas, locale, selectedId, focus, inspector],
+  )
+  // The latest doc and callbacks for the message handler, without re-subscribing on every edit.
+  const latest = useRef({ doc, schemas, onPage })
 
   useEffect(() => {
-    latest.current = { doc, schemas }
+    latest.current = { doc, schemas, onPage }
   })
 
   useEffect(() => {
+    const post = (data: DesignModeMessage) =>
+      frame.current?.contentWindow?.postMessage(data, origin)
     const handleMessage = (event: MessageEvent) => {
       if (event.origin !== origin || event.source !== frame.current?.contentWindow) return
       if (!isDesignModeMessage(event.data)) return
-      if (event.data.type === 'theme-design:ready') setReady((n) => n + 1)
-      if (event.data.type !== 'theme-design:clicked') return
+      const data = event.data
       const { doc: current, schemas: known } = latest.current
-      const puckId = puckIdForSection(current, known, event.data.sectionId)
-      const at = puckId ? locateBlock(current, puckId) : null
-      if (!puckId || !at) return
+      if (data.type === 'theme-design:ready') {
+        setReady((n) => n + 1)
+        if (typeof data.path === 'string' && data.path.startsWith('/'))
+          latest.current.onPage(data.path)
+        return
+      }
+      if (data.type === 'theme-design:hovered') {
+        setLayerHover(
+          data.sectionId ? puckIdForSection(current, known, data.sectionId) : null,
+          'canvas',
+        )
+        return
+      }
+      if (data.type !== 'theme-design:clicked' && data.type !== 'theme-design:action') return
+      const puckId = puckIdForSection(current, known, data.sectionId)
+      if (!puckId) return
+      if (data.type === 'theme-design:action') {
+        if (isDesignAction(data.action)) runAction(dispatch, current, puckId, data.action)
+        return
+      }
+      const at = locateBlock(current, puckId)
+      if (!at) return
       dispatch({ type: 'setUi', ui: { itemSelector: at } })
-      setFocus(event.data.blockId ? { sectionId: puckId, blockId: event.data.blockId } : null)
+      setFocus(data.blockId ? { sectionId: puckId, blockId: data.blockId } : null)
     }
+    // A Layers row hovered: outline its section in the page.
+    const unsubscribe = subscribeLayerHover(() => {
+      const hover = getLayerHover()
+      if (hover.from !== 'tree') return
+      const { doc: current, schemas: known } = latest.current
+      post({ type: 'theme-design:hover', sectionId: sectionIdForPuck(current, known, hover.id) })
+    })
     window.addEventListener('message', handleMessage)
-    return () => window.removeEventListener('message', handleMessage)
+    return () => {
+      window.removeEventListener('message', handleMessage)
+      unsubscribe()
+    }
   }, [frame, origin, dispatch, setFocus])
 
   useEffect(() => {

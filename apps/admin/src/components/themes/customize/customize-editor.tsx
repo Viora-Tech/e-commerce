@@ -1,7 +1,6 @@
 'use client'
 
 import type { TemplateKind } from '@commerce/core/theme'
-import { designModeUrl } from '@commerce/core/theme-design-mode'
 import { type Data, Puck } from '@puckeditor/core'
 import '@/styles/vendor-puck.css'
 import '@/styles/vendor-blocks.css'
@@ -22,21 +21,20 @@ import {
   revealInserted,
   sameRef,
 } from '@/lib/customize-editor'
-import { withLiquidCanvas } from '@/lib/customize-liquid-metadata'
 import { CUSTOMIZE_OVERRIDES } from '@/lib/customize-overrides'
-import { previewMetadata } from '@/lib/customize-preview'
 import { customizePreviewPath } from '@/lib/customize-preview-path'
 import { previewDefaultMode, useDeviceDark } from '@/lib/customize-preview-root'
 import { useThemePacks } from '@/lib/customize-theme-context'
 import { scopeFor } from '@/lib/dynamic-sources'
 import { useInboxEmbedFor } from '@/lib/inbox-embed-store'
-import { designFramePath } from '@/lib/liquid-design-frame'
 import { routes } from '@/lib/routes'
 import { useCodeDrafts } from '@/lib/use-code-drafts'
+import { useCustomizeMetadata } from '@/lib/use-customize-metadata'
 import { useCustomizePreview } from '@/lib/use-customize-preview'
 import { useImportedThemeSettings } from '@/lib/use-imported-theme-settings'
 import { useLeaveWarning } from '@/lib/use-leave-warning'
 import { type LiquidEditorInfo, useLiquidTheme } from '@/lib/use-liquid-theme'
+import { useStoreCanvas } from '@/lib/use-store-canvas'
 import { partsOf, useTemplateDrafts } from '@/lib/use-template-drafts'
 import type { TemplateChange } from '@/lib/use-template-manager'
 import { useThemeThumbnail } from '@/lib/use-theme-thumbnail'
@@ -66,7 +64,13 @@ type CustomizeEditorProps = {
   canPublish: boolean
   /** Installed app ids, read on the server so Puck mounts once with the real Apps tab. */
   installedApps: string[]
-  initial: { template: TemplateKind; suffix: string; resource: string | null }
+  initial: {
+    template: TemplateKind
+    suffix: string
+    resource: string | null
+    /** The store page the canvas was on (`?previewPath=`), for an imported theme. */
+    previewPath?: string | null | undefined
+  }
   /** An imported theme's schemas and head, loaded with the page (#1314); null for ours. */
   preloadedLiquid?: LiquidEditorInfo | null | undefined
   /** The store being edited: the rail's tile and the left panel's heading. */
@@ -133,12 +137,23 @@ export default function CustomizeEditor({
   // (`settings_schema.json`), kept by Save, and its head for the canvas with them in place.
   const liquidTheme = useLiquidTheme(record.id, preloadedLiquid)
   const importedSettings = useImportedThemeSettings(record.id, liquidTheme.info)
+  // An imported theme's canvas is the real store page (`use-store-canvas`).
+  const canvas = useStoreCanvas({
+    imported: Boolean(liquidTheme.info),
+    origin,
+    token: record.previewToken,
+    ref,
+    preview,
+    initialPath: initial.previewPath ?? null,
+    onTemplate: (next) => void handleTemplate(next, true),
+  })
   // The Themes page's picture of this theme, retaken on Save of the home page.
   const thumbnail = useThemeThumbnail({
     themeId: record.id,
     picture: record.thumbnailUrl ?? null,
     onSavedHome: isDesktopHome(loaded, device) && !switching && !templatesDirty,
   })
+  const metadata = useCustomizeMetadata(preview, settings.brand, record.id, liquidTheme, loaded)
   useInboxEmbedFor(installedApps) // the canvas draws the Inbox chat button (CanvasInboxLauncher)
   // biome-ignore lint/correctness/useExhaustiveDependencies: `drafts` only holds refs; reloading keys on the theme, template, discard nonce and retry.
   useEffect(() => {
@@ -197,7 +212,9 @@ export default function CustomizeEditor({
     setCreating('open')
   }
 
-  const handleTemplate = async (next: TemplateRef) => {
+  /** A template picked by hand opens its own page; the canvas following a link keeps its page. */
+  const handleTemplate = async (next: TemplateRef, fromCanvas = false) => {
+    if (!fromCanvas) canvas.reset()
     if (sameRef(next, ref)) return
     setSwitching(true)
     await drafts.flush()
@@ -305,25 +322,9 @@ export default function CustomizeEditor({
   const mode = settings.darkMode.enabled
     ? (modePick ?? previewDefaultMode(settings.darkMode, deviceDark))
     : 'light'
-  const logo = settings.brand.logo
-    ? { url: settings.brand.logo.url, width: settings.brand.logoWidth }
-    : null
-  const base = previewMetadata({ ...preview, logo })
   const liquidInfo = liquidTheme.info
-  const metadata = withLiquidCanvas(base, {
-    themeId: record.id,
-    info: liquidInfo,
-    fields: liquidTheme.fields,
-    doc: loaded?.doc ?? null,
-  })
   const liquidHead = importedSettings.head
-  // The "Theme scripts" view: the page on the store's address, where the theme's JS may run.
-  const scriptsPath = designFramePath(ref.key, ref.suffix, preview.resource)
   const previewPath = customizePreviewPath(ref.key, ref.suffix, preview.resource) // Preview button
-  const scriptsFrame =
-    liquidInfo && scriptsPath
-      ? { src: designModeUrl(origin, record.previewToken, scriptsPath), origin }
-      : null
   const sourceScope = scopeFor(ref.key, preview.kind, preview.resourceId)
   // Keep showing the previously loaded template (dimmed via `switching`) while the
   // next one fetches, instead of unmounting the whole editor to a blank "Connecting" screen.
@@ -362,9 +363,9 @@ export default function CustomizeEditor({
           {preview.kind ? (
             <ResourcePicker
               kind={preview.kind}
-              value={preview.resourceId}
+              value={preview.selected}
               options={preview.options}
-              onChange={preview.setResourceId}
+              onChange={canvas.pickResource}
             />
           ) : null}
         </>
@@ -391,11 +392,7 @@ export default function CustomizeEditor({
     />
   )
   const previewResource = preview.kind
-    ? {
-        kind: preview.kind,
-        id: preview.resourceId,
-        title: preview.options.find((o) => o.id === preview.resourceId)?.title ?? null,
-      }
+    ? { kind: preview.kind, id: preview.resourceId, title: preview.selected?.title ?? null }
     : null
 
   return (
@@ -449,7 +446,7 @@ export default function CustomizeEditor({
               previewResource={previewResource}
               aiEnabled={ai.assistant}
               theme={{ name: record.name, live: record.role === 'main' }}
-              scriptsFrame={scriptsFrame}
+              scriptsFrame={canvas.scriptsFrame}
             />
           </CustomizeContexts>
         </Puck>

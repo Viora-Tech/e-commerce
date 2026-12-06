@@ -7,6 +7,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import type { ReactNode } from 'react'
 import { useEffect, useState } from 'react'
 import { customizeContent } from '@/data/customize'
+import { themeEditorAppsContent } from '@/data/theme-editor-apps'
 import { useCopy } from '@/hooks/use-copy'
 import { type AskAiRequest, onAskAi } from '@/lib/customize-canvas-events'
 import { CHROME_PANEL } from '@/lib/customize-chrome'
@@ -35,6 +36,7 @@ import PanelTitle from './panel-title'
 import PanelToggle from './panel-toggle'
 import PhoneBody, { PHONE_CHROME } from './phone-body'
 import SectionInspector from './section-inspector'
+import SectionUrlSync from './section-url-sync'
 import SectionsTree from './sections-tree'
 import ShortcutsDialog from './shortcuts-dialog'
 import ThemeScriptsFrame from './theme-scripts-frame'
@@ -76,10 +78,18 @@ type CustomizeLayoutProps = {
   /** The theme being edited, for the AI tab: its name and whether it is live. */
   theme: { name: string; live: boolean }
   /**
-   * An imported theme's page on the store's own address, for the "Theme scripts" view (its
-   * JavaScript runs there, never in the admin). Null when the open page has no store address.
+   * An imported theme's canvas: the real store page on the store's own address (its JavaScript
+   * runs there, never in the admin). Null for our own themes and pages a frame cannot show.
    */
-  scriptsFrame?: { src: string; origin: string } | null | undefined
+  scriptsFrame?:
+    | {
+        origin: string
+        token: string
+        path: string | null
+        onNavigate: (path: string) => void
+      }
+    | null
+    | undefined
 }
 
 /**
@@ -112,9 +122,13 @@ export default function CustomizeLayout({
   const panels = useCopy(customizeContent.panels)
   const identity = useCopy(customizeContent.identity)
   const [zoomMode, setZoomMode] = useState<CanvasZoom>('fit')
-  const [scripts, setScripts] = useState(false)
+  // The real store page is the canvas by default; the ⋯ menu can go back to the drawn one.
+  const [scripts, setScripts] = useState(true)
+  const [inspector, setInspector] = useState(true)
+  const scriptsCopy = useCopy(themeEditorAppsContent)
   const dispatch = useCustomizePuck((s) => s.dispatch)
-  const selectedItem = useCustomizePuck((s) => s.selectedItem)
+  // Only whether something is selected: the whole item changes on every keystroke.
+  const hasSelection = useCustomizePuck((s) => s.selectedItem !== null)
   const getPuck = useGetPuck()
   // Called later, on a key press, so it can use the handler declared below.
   useEditorKeys((key, e) => handleKey(key, e))
@@ -223,12 +237,15 @@ export default function CustomizeLayout({
   const fit = fitZoom(devicePx, room.width)
   const zoom = fullBleed ? 1 : zoomMode === 'fit' ? fit : zoomMode
   const zoomState = { zoom, mode: zoomMode, fit, devicePx, setMode: setZoomMode }
-  const scriptsView = scriptsFrame ? { on: scripts, setOn: setScripts } : null
+  const scriptsView = scriptsFrame
+    ? { on: scripts, setOn: setScripts, inspector, setInspector }
+    : null
+  const storePage = scripts && scriptsFrame ? scriptsFrame : null
   const resize = reducedMotion ? '' : 'duration-200 ease-out'
   const showLeft = view.left && !view.full
   // Nothing picked, nothing to edit: the panel used to sit there saying so and squeeze the
   // preview (audit #128). It slides in when a section is selected.
-  const showRight = view.right && !view.full && Boolean(selectedItem)
+  const showRight = view.right && !view.full && hasSelection
   // The phone preview sits in a phone body (Figma 685:4123); its notch strip and rim come off the
   // screen's height.
   const phone = device === 'mobile' && !view.full
@@ -258,8 +275,12 @@ export default function CustomizeLayout({
           resize && `transition-[width,transform] ${resize}`,
         )}
       >
-        <Puck.Preview />
-        {scripts && scriptsFrame ? <ThemeScriptsFrame {...scriptsFrame} /> : null}
+        {/* The real store page replaces Puck's drawn canvas (and its per-section renders). */}
+        {storePage ? (
+          <ThemeScriptsFrame {...storePage} inspector={inspector && !view.full} />
+        ) : (
+          <Puck.Preview />
+        )}
       </div>
     </div>
   )
@@ -343,6 +364,14 @@ export default function CustomizeLayout({
                         <PanelToggle side="right" />
                       </>
                     )}
+                    {storePage && !inspector && !view.full ? (
+                      <p
+                        role="status"
+                        className="pointer-events-none absolute bottom-6 left-1/2 -translate-x-1/2 rounded-full bg-popover px-4 py-2 text-caption text-popover-foreground shadow-popover"
+                      >
+                        {scriptsCopy.inspectorHint}
+                      </p>
+                    ) : null}
                     <FullViewExit />
                   </main>
                   <aside
@@ -369,6 +398,7 @@ export default function CustomizeLayout({
               </div>
               <AddSectionDialog target={inserting} onClose={() => setInserting(null)} />
               <ShortcutsDialog open={shortcuts} onOpenChange={setShortcuts} />
+              <SectionUrlSync />
             </PanelOpenerContext>
           </InsertContext.Provider>
         </ThemeScriptsViewContext>

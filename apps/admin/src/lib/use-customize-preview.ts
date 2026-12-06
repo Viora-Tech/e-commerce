@@ -4,30 +4,42 @@ import type { NotifyMeWidget } from '@commerce/blocks'
 import type { CardProduct } from '@commerce/blocks/puck'
 import type { TemplateKey } from '@commerce/core/theme'
 import { notifyWidgetOf } from '@commerce/plugin-back-in-stock/settings-schema'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '@/lib/api-client'
 import { catalogCards } from './customize-config'
 import type { PreviewContext, PreviewResource } from './customize-preview'
 import {
+  findResource,
   listResources,
   loadResource,
+  type ResourceKind,
   type ResourceOption,
   resourceKindOf,
 } from './customize-resource'
 
+type Wanted = { kind: ResourceKind | null; want: { id: string } | { handle: string } }
+
 /**
  * Everything the Customize preview draws dynamic sections from: the store's menus,
- * its products, and the product, collection or page chosen in the resource picker.
+ * its products, and the product, collection or page chosen in the resource picker (or opened by
+ * a link followed in the store-page canvas, `pickHandle`). The picker searches on the server
+ * (`listResources`), so a catalogue of any size can be previewed.
  */
 export function useCustomizePreview(template: TemplateKey, initialResource: string | null) {
   // Hooks
   const [context, setContext] = useState<PreviewContext | null>(null)
   const [cards, setCards] = useState<CardProduct[]>([])
   const [options, setOptions] = useState<ResourceOption[]>([])
-  const [resourceId, setResourceId] = useState<string | null>(initialResource)
+  const [selected, setSelected] = useState<ResourceOption | null>(null)
   const [resource, setResource] = useState<PreviewResource>(null)
   const [notifyMe, setNotifyMe] = useState<NotifyMeWidget | null>(null)
   const kind = resourceKindOf(template)
+  // The resource to pick once the template's kind is loaded (the URL's, or a page the canvas
+  // opened on another template); null: the kind's first one.
+  const wanted = useRef<Wanted | null>(
+    initialResource ? { kind: null, want: { id: initialResource } } : null,
+  )
+  const resourceId = selected?.id ?? null
 
   useEffect(() => {
     api.themes.templates.previewContext().then(setContext, () => setContext(null))
@@ -43,13 +55,22 @@ export function useCustomizePreview(template: TemplateKey, initialResource: stri
   useEffect(() => {
     setOptions([])
     setResource(null)
+    setSelected(null)
     if (!kind) return
     let active = true
-    listResources(kind).then((next) => {
+    const load = async () => {
+      const first = await listResources(kind)
       if (!active) return
-      setOptions(next)
-      setResourceId((id) => (id && next.some((o) => o.id === id) ? id : (next[0]?.id ?? null)))
-    })
+      setOptions(first)
+      const w = wanted.current
+      wanted.current = null
+      const found =
+        w && (w.kind === null || w.kind === kind)
+          ? await findResource(kind, w.want).catch(() => null)
+          : null
+      if (active) setSelected(found ?? first[0] ?? null)
+    }
+    load().catch(() => undefined)
     return () => {
       active = false
     }
@@ -67,5 +88,35 @@ export function useCustomizePreview(template: TemplateKey, initialResource: stri
     }
   }, [kind, resourceId])
 
-  return { context, cards, kind, options, resourceId, setResourceId, resource, notifyMe }
+  /**
+   * Previews the product, collection or page with this handle: now when the template already
+   * has that kind, else once the template switch to it loads.
+   */
+  const pickHandle = useCallback(
+    (to: ResourceKind, handle: string) => {
+      if (to !== kind) {
+        wanted.current = { kind: to, want: { handle } }
+        return
+      }
+      if (selected?.handle === handle) return
+      findResource(to, { handle }).then(
+        (found) => found && setSelected(found),
+        () => undefined,
+      )
+    },
+    [kind, selected?.handle],
+  )
+
+  return {
+    context,
+    cards,
+    kind,
+    options,
+    resourceId,
+    selected,
+    setSelected,
+    pickHandle,
+    resource,
+    notifyMe,
+  }
 }

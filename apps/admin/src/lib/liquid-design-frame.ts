@@ -3,6 +3,7 @@ import {
   LIQUID_SECTION,
   liquidPlacement,
   type ShopifySectionSchema,
+  schemaText,
 } from '@commerce/core/theme-import'
 import { type CustomizeDoc, FOOTER_ZONE, HEADER_ZONE } from './customize-doc'
 import type { LiquidBlockFocus } from './customize-theme-context'
@@ -22,9 +23,13 @@ const GROUPS: [zone: string | null, location: string][] = [
   [FOOTER_ZONE, 'footer-group'],
 ]
 
-type Placed = DesignModeSection & { puckId: string }
+type Placed = DesignModeSection & { puckId: string; hidden: boolean }
 
-function placed(doc: CustomizeDoc, schemas: Schemas): Record<string, Placed[]> {
+function placed(
+  doc: CustomizeDoc,
+  schemas: Schemas,
+  locale: Record<string, unknown> = {},
+): Record<string, Placed[]> {
   const out: Record<string, Placed[]> = {}
   for (const [zone, location] of GROUPS) {
     const items = zone ? (doc.zones[zone] ?? []) : doc.content
@@ -32,22 +37,42 @@ function placed(doc: CustomizeDoc, schemas: Schemas): Record<string, Placed[]> {
       if (item.type !== LIQUID_SECTION) return []
       const props = item.props as Record<string, unknown>
       const type = typeof props.sectionType === 'string' ? props.sectionType : ''
-      const placement = liquidPlacement(props, schemas[type], location, index)
-      return [{ id: placement.id, placement, puckId: String(props.id ?? '') }]
+      const schema = schemas[type]
+      const placement = liquidPlacement(props, schema, location, index)
+      const custom = typeof props._name === 'string' ? props._name.trim() : ''
+      return [
+        {
+          id: placement.id,
+          placement,
+          puckId: String(props.id ?? ''),
+          name: custom || schemaText(schema?.name, locale) || type,
+          // The template's main section (Shopify's `main-*`) is one per page.
+          locked: type.startsWith('main-'),
+          hidden: props._hidden === true,
+        },
+      ]
     })
   }
   return out
 }
 
-/** The page's imported sections by group, each in page order. */
+/** The page's imported sections by group, each in page order; hidden ones left off the page. */
 export function designFrameZones(
   doc: CustomizeDoc,
   schemas: Schemas,
+  locale: Record<string, unknown> = {},
 ): Record<string, DesignModeSection[]> {
   return Object.fromEntries(
-    Object.entries(placed(doc, schemas)).map(([location, list]) => [
+    Object.entries(placed(doc, schemas, locale)).map(([location, list]) => [
       location,
-      list.map(({ id, placement }) => ({ id, placement })),
+      list
+        .filter((s) => !s.hidden)
+        .map(({ id, placement, name, locked }) => ({
+          id,
+          placement,
+          name,
+          locked,
+        })),
     ]),
   )
 }
@@ -80,19 +105,15 @@ export function puckIdForSection(
   return hit?.puckId || null
 }
 
-/**
- * The store page the frame opens for the template being edited: the home page, or the product
- * chosen in the resource picker on the default product template. Null for templates whose page
- * the storefront would not draw with this template (alternates, collections and pages for now).
- */
-export function designFramePath(
-  template: string,
-  suffix: string,
-  resource: { kind: string; product?: { handle: string } } | null,
+/** A section's Shopify id from its Puck id (a Layers row), or null. */
+export function sectionIdForPuck(
+  doc: CustomizeDoc,
+  schemas: Schemas,
+  puckId: string | null,
 ): string | null {
-  if (suffix) return null
-  if (template === 'home') return '/'
-  if (template === 'product' && resource?.product?.handle)
-    return `/products/${encodeURIComponent(resource.product.handle)}`
-  return null
+  if (!puckId) return null
+  const hit = Object.values(placed(doc, schemas))
+    .flat()
+    .find((s) => s.puckId === puckId)
+  return hit?.id ?? null
 }

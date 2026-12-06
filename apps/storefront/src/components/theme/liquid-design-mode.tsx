@@ -1,12 +1,15 @@
 'use client'
 
 import {
+  type DesignAction,
   type DesignModeSelection,
   type DesignModeState,
+  designFramePage,
   isDesignModeMessage,
 } from '@commerce/core/theme-design-mode'
 import { THEME_PREVIEW_PARAM } from '@commerce/core/theme-preview'
 import { useEffect } from 'react'
+import { designFrameHref } from '@/lib/liquid-design-links'
 import {
   clickTarget,
   placeSection,
@@ -15,6 +18,7 @@ import {
   reorderSections,
   selectionEvents,
 } from '@/lib/liquid-design-mode'
+import { createDesignOverlay, inOverlay, sectionIdAt } from '@/lib/liquid-design-overlay'
 
 type LiquidDesignModeProps = {
   /** The admin's origin; the only sender whose messages are applied, the only one told of clicks. */
@@ -43,11 +47,15 @@ async function renderSections(
 }
 
 /**
- * The storefront half of Customize's "Theme scripts" canvas. Mounted only on a page the proxy
- * opened in design mode (a verified preview token, in a frame, `?theme-design-mode=1`): the
- * theme's own scripts run here on the store's address, never in the admin, and this applies what
- * the editor sends, firing Shopify's theme editor events (`lib/liquid-design-mode.ts`). A click on
- * a section tells the editor to select it; links and forms stay on the page.
+ * The storefront half of Customize's canvas: the real store page, in a frame the proxy opened in
+ * design mode (a verified preview token, in a frame, `?theme-design-mode=1`). The theme's own
+ * scripts run here on the store's address, never in the admin; this applies what the editor
+ * sends, firing Shopify's theme editor events (`lib/liquid-design-mode.ts`), and draws the
+ * editor's hover and selection marks (`lib/liquid-design-overlay.ts`).
+ *
+ * Inspector on: a click selects its section in the editor; links and forms stay put.
+ * Inspector off: store links open in the frame with the preview kept on, and the editor follows
+ * (`theme-design:ready` carries the page).
  */
 export default function LiquidDesignMode({ adminOrigin }: LiquidDesignModeProps) {
   // Hooks
@@ -56,7 +64,13 @@ export default function LiquidDesignMode({ adminOrigin }: LiquidDesignModeProps)
     if (!token || window.parent === window) return
     let known = new Map<string, string>()
     let selected: DesignModeSelection = null
+    let inspector = true
+    let hovered: string | null = null
     let queue = Promise.resolve()
+    const post = (message: object) => window.parent.postMessage(message, adminOrigin)
+    const overlay = createDesignOverlay(document, (action: DesignAction, sectionId) =>
+      post({ type: 'theme-design:action', action, sectionId }),
+    )
 
     const apply = async (state: DesignModeState) => {
       const plan = planDesignUpdate(known, selected, state)
@@ -78,31 +92,89 @@ export default function LiquidDesignMode({ adminOrigin }: LiquidDesignModeProps)
       selectionEvents(document, plan.select, true)
       known = next
       selected = state.selected
+      overlay.setSections(
+        new Map(
+          Object.values(state.zones)
+            .flat()
+            .map((s) => [s.id, { name: s.name ?? '', locked: s.locked === true }]),
+        ),
+      )
+      overlay.setSelected(state.selected?.sectionId ?? null)
     }
 
     const handleMessage = (event: MessageEvent) => {
       if (event.origin !== adminOrigin || !isDesignModeMessage(event.data)) return
-      if (event.data.type !== 'theme-design:state') return
-      const state = event.data
-      queue = queue.then(() => apply(state)).catch(() => undefined)
+      const data = event.data
+      if (data.type === 'theme-design:hover') overlay.setHover(data.sectionId)
+      if (data.type !== 'theme-design:state') return
+      inspector = data.inspector !== false
+      overlay.setEnabled(inspector)
+      queue = queue.then(() => apply(data)).catch(() => undefined)
     }
     const handleClick = (event: MouseEvent) => {
+      if (inOverlay(event.target)) return
       const target = event.target instanceof Element ? event.target : null
-      if (target?.closest('a[href]')) event.preventDefault()
+      const link = target?.closest<HTMLAnchorElement>('a[href]')
+      if (!inspector) {
+        if (!link || event.defaultPrevented) return
+        event.preventDefault()
+        const to = designFrameHref(link.href, window.location.href, token)
+        if (to) window.location.assign(to)
+        return
+      }
+      if (link) event.preventDefault()
       const hit = clickTarget(target)
       if (!hit) return
-      window.parent.postMessage({ type: 'theme-design:clicked', ...hit }, adminOrigin)
+      post({ type: 'theme-design:clicked', ...hit })
     }
-    const handleSubmit = (event: SubmitEvent) => event.preventDefault()
+    const handleSubmit = (event: SubmitEvent) => {
+      const form = event.target instanceof HTMLFormElement ? event.target : null
+      // Inspector off: a search (GET) form keeps the preview on; anything else stays put.
+      if (!inspector && form && form.method.toLowerCase() === 'get') {
+        const to = designFrameHref(form.action || window.location.href, window.location.href, token)
+        if (to) {
+          for (const [name, value] of new URL(to).searchParams) {
+            if (form.elements.namedItem(name)) continue
+            const input = document.createElement('input')
+            Object.assign(input, { type: 'hidden', name, value })
+            form.append(input)
+          }
+          return
+        }
+      }
+      event.preventDefault()
+    }
+    const handlePointer = (event: PointerEvent) => {
+      if (!inspector) return
+      const id = inOverlay(event.target) ? hovered : sectionIdAt(event.target)
+      if (id === hovered) return
+      hovered = id
+      overlay.setHover(id)
+      post({ type: 'theme-design:hovered', sectionId: id })
+    }
+    const handleLeave = () => {
+      if (hovered === null) return
+      hovered = null
+      overlay.setHover(null)
+      post({ type: 'theme-design:hovered', sectionId: null })
+    }
 
     window.addEventListener('message', handleMessage)
     document.addEventListener('click', handleClick, true)
     document.addEventListener('submit', handleSubmit, true)
-    window.parent.postMessage({ type: 'theme-design:ready' }, adminOrigin)
+    document.addEventListener('pointerover', handlePointer, true)
+    document.documentElement.addEventListener('pointerleave', handleLeave)
+    post({
+      type: 'theme-design:ready',
+      path: designFramePage(window.location.pathname, window.location.search),
+    })
     return () => {
       window.removeEventListener('message', handleMessage)
       document.removeEventListener('click', handleClick, true)
       document.removeEventListener('submit', handleSubmit, true)
+      document.removeEventListener('pointerover', handlePointer, true)
+      document.documentElement.removeEventListener('pointerleave', handleLeave)
+      overlay.destroy()
     }
   }, [adminOrigin])
 

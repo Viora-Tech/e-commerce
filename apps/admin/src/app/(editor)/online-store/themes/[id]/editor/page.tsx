@@ -14,7 +14,12 @@ export const metadata: Metadata = { title: 'Customize theme' }
 
 type Props = {
   params: Promise<{ id: string }>
-  searchParams: Promise<{ template?: string; suffix?: string; resource?: string }>
+  searchParams: Promise<{
+    template?: string
+    suffix?: string
+    resource?: string
+    previewPath?: string
+  }>
 }
 
 const isKind = (value: string | undefined): value is TemplateKind =>
@@ -72,6 +77,11 @@ export default async function Page({ params, searchParams }: Props) {
           suffix: query.suffix && TEMPLATE_SUFFIX.test(query.suffix) ? query.suffix : '',
           resource:
             query.resource && /^[0-9a-f-]{36}$/.test(query.resource) ? query.resource : null,
+          // The store page the canvas was on: a path on the store, nothing else.
+          previewPath:
+            query.previewPath && /^\/(?!\/)[^\s]{0,300}$/.test(query.previewPath)
+              ? query.previewPath
+              : null,
         }}
       />
     </ThemePacksProvider>
