@@ -1,6 +1,8 @@
 'use client'
 
-import { FieldDescription } from '@commerce/ui/shadcn/field'
+import { shippingAddressSettled } from '@commerce/core/order-edit-rules'
+import { Checkbox } from '@commerce/ui/shadcn/checkbox'
+import { Field, FieldDescription, FieldLabel } from '@commerce/ui/shadcn/field'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import CustomerPicker, { type PickedCustomer } from '@/components/customers/customer-picker'
@@ -18,7 +20,11 @@ type ChangeCustomerDialogProps = {
   onChanged: () => void
 }
 
-/** Order page › Customer › "Change customer": move this order to another existing customer. */
+/**
+ * Order page › Customer › "Change customer": move this order to another existing customer, and
+ * (ticked by default) use their email, phone and default shipping address on it. Once anything
+ * is packed only the email and phone are copied.
+ */
 export default function ChangeCustomerDialog({
   order,
   open,
@@ -29,11 +35,13 @@ export default function ChangeCustomerDialog({
   const copy = useCopy(orderCustomerContent)
   const [picked, setPicked] = useState<PickedCustomer | null>(null)
   const [saving, setSaving] = useState(false)
+  const [copyContact, setCopyContact] = useState(true)
 
   // Event handlers
   const handleOpenChange = (next: boolean) => {
     if (next) return
     setPicked(null)
+    setCopyContact(true)
     onClose()
   }
 
@@ -41,7 +49,11 @@ export default function ChangeCustomerDialog({
     if (!picked) return
     setSaving(true)
     try {
-      await api.orders.changeCustomer({ orderId: order.id, customerId: picked.id })
+      await api.orders.changeCustomer({
+        orderId: order.id,
+        customerId: picked.id,
+        copyContact,
+      })
       toast.success(copy.done)
       handleOpenChange(false)
       onChanged()
@@ -56,6 +68,10 @@ export default function ChangeCustomerDialog({
   const current = order.customer
     ? copy.current(order.customer.name || order.email || '')
     : copy.guest
+  const pickedName = picked ? picked.name?.trim() || picked.email || '' : ''
+  const copyLabel = shippingAddressSettled(order)
+    ? copy.copyContactShipped(pickedName)
+    : copy.copyContact(pickedName)
 
   return (
     <FormDialog
@@ -77,6 +93,19 @@ export default function ChangeCustomerDialog({
           value={picked}
           onPick={setPicked}
         />
+        {picked ? (
+          <Field orientation="horizontal">
+            <Checkbox
+              id="order-change-customer-copy"
+              checked={copyContact}
+              onCheckedChange={(v) => setCopyContact(v === true)}
+            />
+            <div className="flex flex-col gap-1">
+              <FieldLabel htmlFor="order-change-customer-copy">{copyLabel}</FieldLabel>
+              {copyContact ? null : <FieldDescription>{copy.copyContactOff}</FieldDescription>}
+            </div>
+          </Field>
+        ) : null}
       </div>
     </FormDialog>
   )

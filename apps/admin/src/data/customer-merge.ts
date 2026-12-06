@@ -60,7 +60,12 @@ export const orderCustomerContent = {
   change: 'Change customer',
   changeHint: 'Move this order to another existing customer',
   title: 'Change customer',
-  body: 'The order moves to the customer you pick and shows in their account. It keeps its own email, phone and address.',
+  body: 'The order moves to the customer you pick and shows in their account.',
+  copyContact: (name: string) =>
+    `Also use ${name}'s email, phone and default shipping address on this order`,
+  copyContactShipped: (name: string) =>
+    `Also use ${name}'s email and phone on this order. The shipping address stays as shipped.`,
+  copyContactOff: 'Unticked, the order keeps its own email, phone and address.',
   current: (name: string) => `Now: ${name}`,
   guest: 'Now: a guest checkout',
   confirm: 'Move order',

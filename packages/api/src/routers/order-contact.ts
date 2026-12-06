@@ -1,4 +1,5 @@
 /** Who an order is for: the contact edit, "Change customer", who else has an email, and the order note. Mounted on `orders`. */
+import { settingsSecret } from '@commerce/config'
 import {
   emailOwnerForOrder,
   InvalidOrderContact,
@@ -118,18 +119,47 @@ export const orderContactRoutes = {
     ),
 
   /**
-   * "Change customer" on the order page: the order moves to another existing customer (it keeps
-   * its own email, phone and addresses), with a line on its timeline and on both customers'.
+   * "Change customer" on the order page: the order moves to another existing customer, with a
+   * line on its timeline and on both customers'. With `copyContact` it also takes their email,
+   * phone and default shipping address (only email and phone once anything is packed);
+   * without, it keeps its own.
    */
   changeCustomer: can(permissions.ORDERS_WRITE, () => [permissions.CUSTOMERS_WRITE])
-    .input(z.object({ orderId: z.uuid(), customerId: z.uuid() }))
+    .input(
+      z.object({
+        orderId: z.uuid(),
+        customerId: z.uuid(),
+        copyContact: z.boolean().default(false),
+      }),
+    )
     .handler(async ({ context, input }) => {
-      const result = await moveOrderToCustomer(
-        { storeId: context.scope.storeId, tx: context.tx },
-        { ...input, author: context.session.user.email },
-      )
-      if (!result.ok) moveRefused(result)
-      return { changed: result.changed, fromCustomerId: result.fromCustomerId }
+      const { copyContact, ...move } = input
+      const imported = copyContact
+        ? await importedSource(context.tx, { orderId: input.orderId })
+        : null
+      try {
+        const result = await moveOrderToCustomer(
+          { storeId: context.scope.storeId, tx: context.tx },
+          {
+            ...move,
+            author: context.session.user.email,
+            copyContact: copyContact
+              ? { secret: settingsSecret(), lockTax: imported !== null }
+              : undefined,
+          },
+        )
+        if (!result.ok) moveRefused(result)
+        return {
+          changed: result.changed,
+          fromCustomerId: result.fromCustomerId,
+          copied: result.copied,
+        }
+      } catch (err) {
+        if (err instanceof InvalidOrderContact) {
+          throw new ORPCError('BAD_REQUEST', { message: err.message, data: { errors: err.errors } })
+        }
+        throw err
+      }
     }),
 
   /**

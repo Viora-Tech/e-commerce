@@ -1,4 +1,4 @@
-/** SOURCE OF TRUTH: canTakeOver, canStaffCancel, cancelsWithoutRefund, canEditOrder, editsAfterShipping, canHoldFulfillment — WHAT: which orders staff may take over, cancel, edit and hold / WHY: the admin hides the actions and the server refuses them by the same rules; pure, so the browser can import it (`@commerce/core/order-edit-rules`) */
+/** SOURCE OF TRUTH: canTakeOver, canStaffCancel, cancelsWithoutRefund, canEditOrder, editsAfterShipping, shippingAddressSettled, canHoldFulfillment — WHAT: which orders staff may take over, cancel, edit and hold / WHY: the admin hides the actions and the server refuses them by the same rules; pure, so the browser can import it (`@commerce/core/order-edit-rules`) */
 import { UNFULFILLED_STATUSES } from './aggregate-status'
 
 type OrderFacts = { importedFrom: string | null; status: string; fulfillmentStatus: string }
@@ -52,6 +52,14 @@ export function canEditOrder(o: OrderFacts): boolean {
 /** Everything is packed or already on its way: an edit will not change what was sent. */
 export function editsAfterShipping(o: Pick<OrderFacts, 'fulfillmentStatus'>): boolean {
   return !(UNFULFILLED_STATUSES as readonly string[]).includes(o.fulfillmentStatus)
+}
+
+/**
+ * Something on the order is packed or already on its way: its shipping address is what went on
+ * the parcel, so "Change customer" copies only the new customer's email and phone.
+ */
+export function shippingAddressSettled(o: Pick<OrderFacts, 'fulfillmentStatus'>): boolean {
+  return o.fulfillmentStatus !== 'unfulfilled'
 }
 
 /** Why staff hold an order's fulfilment (#1011); `other` leans on the note. */
