@@ -20,11 +20,11 @@ export async function claimDueTargets(
   await failLongHeldTargets(tx, now)
   const stuck = new Date(now.getTime() - STUCK_AFTER_MS)
   const rows = await tx.execute<{ id: string }>(sql`
-    update social_post_target t set status = 'publishing', updated_at = ${now}
+    update social_post_target t set status = 'publishing', updated_at = ${now.toISOString()}
     where t.id in (
       select id from social_post_target
-      where (status = 'scheduled' and due_at is not null and due_at <= ${now})
-         or (status = 'publishing' and updated_at < ${stuck})
+      where (status = 'scheduled' and due_at is not null and due_at <= ${now.toISOString()})
+         or (status = 'publishing' and updated_at < ${stuck.toISOString()})
       order by due_at nulls last
       limit ${limit}
       for update skip locked
@@ -33,7 +33,7 @@ export async function claimDueTargets(
   const ids = rows.map((r) => r.id)
   if (ids.length) {
     await tx.execute(sql`
-      update social_post set status = 'publishing', updated_at = ${now}
+      update social_post set status = 'publishing', updated_at = ${now.toISOString()}
       where status = 'scheduled' and id in (
         select post_id from social_post_target where id in (${sql.join(
           ids.map((id) => sql`${id}::uuid`),
