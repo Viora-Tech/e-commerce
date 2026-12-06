@@ -23,7 +23,7 @@ type FoldedGroupProps = {
 export default function FoldedGroup({ title, summary, children }: FoldedGroupProps) {
   // Render logic
   return (
-    <Collapsible className="border-t border-border">
+    <Collapsible className="border-t border-border" data-folded-group={title}>
       <CollapsibleTrigger
         className={`group flex w-full items-center gap-2 rounded-md py-3 text-left ${CHROME_FOCUS}`}
       >

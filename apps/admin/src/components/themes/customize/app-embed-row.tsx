@@ -3,12 +3,12 @@
 import type { ResolvedAppEmbed } from '@commerce/core/theme'
 import { cn } from '@commerce/ui/lib/utils'
 import { Switch } from '@commerce/ui/shadcn/switch'
-import { appIcon } from '@/apps/app-icons'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
 import { appEmbedIconName } from '@/lib/customize-app-embeds'
 import { CHROME_LABEL, CHROME_META } from '@/lib/customize-chrome'
 import AppEmbedField, { type AppEmbedFieldDef } from './app-embed-field'
+import AppEmbedIcon from './app-embed-icon'
 import MoreSettings from './more-settings'
 
 type AppEmbedRowProps = {
@@ -36,7 +36,6 @@ export default function AppEmbedRow({ embed: e, onSet }: AppEmbedRowProps) {
   )
 
   // Render logic
-  const Icon = appIcon(appEmbedIconName(e.appId))
   const fields = Object.entries(e.embed.fields) as [string, AppEmbedFieldDef][]
   const basic = fields.filter(([, def]) => !def.metadata?.advanced)
   const advanced = fields.filter(([, def]) => def.metadata?.advanced)
@@ -44,12 +43,7 @@ export default function AppEmbedRow({ embed: e, onSet }: AppEmbedRowProps) {
   return (
     <li className="rounded-xl border border-border bg-card">
       <div className="flex items-center gap-3 p-3">
-        <span
-          aria-hidden
-          className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground [&_svg]:size-4"
-        >
-          <Icon />
-        </span>
+        <AppEmbedIcon name={appEmbedIconName(e.appId)} />
         <span className="flex min-w-0 flex-1 flex-col" title={e.appName}>
           <span className={cn(CHROME_LABEL, 'truncate text-foreground')}>{e.embed.label}</span>
           <span className={cn(CHROME_META, 'truncate')}>{e.embed.description ?? e.appName}</span>

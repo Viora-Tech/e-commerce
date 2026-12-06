@@ -4,9 +4,9 @@
  * the preview token lives in the server barrel only.
  */
 export * from './app-embeds'
-export * from './emi-embed'
 export * from './css'
 export * from './custom-sections'
+export * from './emi-embed'
 export * from './fonts'
 export * from './nested-blocks'
 export * from './presets'
@@ -15,3 +15,4 @@ export * from './schema'
 export * from './templates-data'
 export * from './theme-packs'
 export * from './vars'
+export * from './version-changes'

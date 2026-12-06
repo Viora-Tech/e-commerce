@@ -17,6 +17,7 @@ import { PanelOpenerContext, type RailPanel } from '@/lib/customize-panel'
 import { useCustomizePuck } from '@/lib/customize-puck'
 import type { ResourceKind } from '@/lib/customize-resource'
 import type { EditorKey } from '@/lib/customize-shortcuts'
+import { EditorToolsContext, type VersionBatch } from '@/lib/customize-tools'
 import { EditorViewContext, useEditorViewState } from '@/lib/customize-view'
 import { type CanvasZoom, CanvasZoomContext, DEVICE_PX, fitZoom } from '@/lib/customize-zoom'
 import { ThemeScriptsViewContext } from '@/lib/theme-scripts-view'
@@ -38,6 +39,8 @@ import SectionUrlSync from './section-url-sync'
 import SectionsTree from './sections-tree'
 import ShortcutsDialog from './shortcuts-dialog'
 import ThemeScriptsFrame from './theme-scripts-frame'
+import VersionHistoryPanel from './version-history-panel'
+import VersionPreview from './version-preview'
 
 /**
  * Side panels close by narrowing to nothing (the canvas grows into the room, like a drawer)
@@ -88,6 +91,13 @@ type CustomizeLayoutProps = {
       }
     | null
     | undefined
+  /** Version history (Figma 1234:479): the theme, who is editing, and the canvas page. */
+  versions: {
+    theme: { id: string; name: string; live: boolean }
+    me: string
+    preview: { origin: string; token: string; path: string }
+    onRestored: () => void
+  }
 }
 
 /**
@@ -109,6 +119,7 @@ export default function CustomizeLayout({
   aiEnabled,
   theme,
   scriptsFrame = null,
+  versions,
 }: CustomizeLayoutProps) {
   // Hooks
   const [panel, setPanel] = useState<RailPanel>('sections')
@@ -116,6 +127,9 @@ export default function CustomizeLayout({
   const view = useEditorViewState()
   const [inserting, setInserting] = useState<InsertRequest | null>(null)
   const [shortcuts, setShortcuts] = useState(false)
+  const [versionsOpen, setVersionsOpen] = useState(false)
+  const [previewing, setPreviewing] = useState<VersionBatch | null>(null)
+  const [commandOpen, setCommandOpen] = useState(false)
   const reducedMotion = useReducedMotion()
   const panels = useCopy(customizeContent.panels)
   const [zoomMode, setZoomMode] = useState<CanvasZoom>('fit')
@@ -251,9 +265,18 @@ export default function CustomizeLayout({
   const showLeft = view.left && !view.full
   // Nothing picked, nothing to edit: the panel used to sit there saying so and squeeze the
   // preview (audit #128). It slides in when a section is selected.
-  const showRight = view.right && !view.full && hasSelection
-  // The phone preview sits in a phone body (Figma 685:4123); its notch strip and rim come off the
-  // screen's height.
+  const showRight = !view.full && (versionsOpen || (view.right && hasSelection))
+  const tools = {
+    versionsOpen,
+    setVersionsOpen,
+    previewing,
+    setPreviewing,
+    commandOpen,
+    setCommandOpen,
+    openShortcuts: () => setShortcuts(true),
+  }
+  // The phone preview sits in a phone body (Figma 1235:311); its rim comes off the screen's
+  // height.
   const phone = device === 'mobile' && !view.full
   const screenHeight = phone
     ? `min(${room.height}px - ${PHONE_CHROME}, ${PHONE_SCREEN_PX * zoom}px)`
@@ -292,114 +315,137 @@ export default function CustomizeLayout({
   )
 
   return (
-    <EditorViewContext.Provider value={view}>
-      <CanvasZoomContext.Provider value={zoomState}>
-        <ThemeScriptsViewContext value={scriptsView}>
-          <InsertContext.Provider value={setInserting}>
-            <PanelOpenerContext value={openPanel}>
-              <div data-editor-chrome="" className="flex h-svh flex-col bg-sidebar">
-                {view.full ? null : topBar}
-                <div className={cn('flex min-h-0 flex-1', !view.full && 'border-t border-border')}>
-                  {view.full ? null : (
-                    <CustomizeRail active={panel} onChange={openPanel} onAdd={handleAddFromRail} />
-                  )}
-                  <aside
-                    inert={!showLeft}
-                    aria-hidden={!showLeft}
-                    className={cn(
-                      CHROME_PANEL,
-                      PANEL_SLIDE,
-                      showLeft ? 'w-[19rem] border-r border-border' : 'w-0',
-                    )}
+    <EditorToolsContext value={tools}>
+      <EditorViewContext.Provider value={view}>
+        <CanvasZoomContext.Provider value={zoomState}>
+          <ThemeScriptsViewContext value={scriptsView}>
+            <InsertContext.Provider value={setInserting}>
+              <PanelOpenerContext value={openPanel}>
+                <div data-editor-chrome="" className="flex h-svh flex-col bg-sidebar">
+                  {view.full ? null : topBar}
+                  <div
+                    className={cn('flex min-h-0 flex-1', !view.full && 'border-t border-border')}
                   >
-                    <div
+                    {view.full ? null : (
+                      <CustomizeRail
+                        active={panel}
+                        onChange={openPanel}
+                        onAdd={handleAddFromRail}
+                      />
+                    )}
+                    <aside
+                      inert={!showLeft}
+                      aria-hidden={!showLeft}
                       className={cn(
-                        'flex min-h-0 w-[19rem] flex-1 flex-col',
-                        PANEL_CONTENT,
-                        !showLeft && '-translate-x-3 opacity-0',
+                        CHROME_PANEL,
+                        PANEL_SLIDE,
+                        showLeft ? 'w-[19rem] border-r border-border' : 'w-0',
                       )}
                     >
-                      {title ? <PanelTitle title={title} /> : null}
-                      <AnimatePresence mode="wait" initial={false}>
-                        <motion.div
-                          key={panel}
-                          initial={reducedMotion ? false : { opacity: 0 }}
-                          animate={{ opacity: 1 }}
-                          exit={reducedMotion ? undefined : { opacity: 0 }}
-                          transition={{ duration: reducedMotion ? 0 : 0.15, ease: 'easeOut' }}
-                          className={cn(
-                            'flex min-h-0 flex-1 flex-col',
-                            // Pages and AI own their scroll below a fixed head; every other
-                            // panel scrolls here.
-                            panel === 'pages' || panel === 'ai'
-                              ? 'overflow-hidden'
-                              : 'overflow-y-auto',
-                          )}
-                        >
-                          {panelContent}
-                        </motion.div>
-                      </AnimatePresence>
-                    </div>
-                  </aside>
-                  <main id="main" className="relative flex min-w-0 flex-1 bg-muted">
-                    {/* The page is laid out at the device's real width and scaled (CSS transform) to
+                      <div
+                        className={cn(
+                          'flex min-h-0 w-[19rem] flex-1 flex-col',
+                          PANEL_CONTENT,
+                          !showLeft && '-translate-x-3 opacity-0',
+                        )}
+                      >
+                        {title ? <PanelTitle title={title} /> : null}
+                        <AnimatePresence mode="wait" initial={false}>
+                          <motion.div
+                            key={panel}
+                            initial={reducedMotion ? false : { opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={reducedMotion ? undefined : { opacity: 0 }}
+                            transition={{ duration: reducedMotion ? 0 : 0.15, ease: 'easeOut' }}
+                            className={cn(
+                              'flex min-h-0 flex-1 flex-col',
+                              // Pages and AI own their scroll below a fixed head; every other
+                              // panel scrolls here.
+                              panel === 'pages' || panel === 'ai'
+                                ? 'overflow-hidden'
+                                : 'overflow-y-auto',
+                            )}
+                          >
+                            {panelContent}
+                          </motion.div>
+                        </AnimatePresence>
+                      </div>
+                    </aside>
+                    <main id="main" className="relative flex min-w-0 flex-1 bg-muted">
+                      {/* The page is laid out at the device's real width and scaled (CSS transform) to
                 the zoom; the outer box takes the scaled size, so a zoom wider than the space
                 scrolls sideways. Inside the canvas everything keeps its own coordinates. */}
-                    <div
-                      ref={setStage}
-                      data-canvas-stage=""
-                      className={cn(
-                        'flex min-h-0 min-w-0 flex-1 overflow-x-auto overflow-y-hidden',
-                        !view.full && 'p-3 px-6',
-                      )}
-                    >
-                      {phone ? <PhoneBody>{canvas}</PhoneBody> : canvas}
-                    </div>
-                    {view.full ? null : (
-                      <>
-                        <PanelToggle side="left" />
-                        <PanelToggle side="right" />
-                      </>
-                    )}
-                    {storePage && !inspector && !view.full ? (
-                      <p
-                        role="status"
-                        className="pointer-events-none absolute bottom-6 left-1/2 -translate-x-1/2 rounded-full bg-popover px-4 py-2 text-caption text-popover-foreground shadow-popover"
+                      <div
+                        ref={setStage}
+                        data-canvas-stage=""
+                        className={cn(
+                          'flex min-h-0 min-w-0 flex-1 overflow-x-auto overflow-y-hidden',
+                          !view.full && 'p-3 px-6',
+                        )}
                       >
-                        {scriptsCopy.inspectorHint}
-                      </p>
-                    ) : null}
-                    <FullViewExit />
-                  </main>
-                  <aside
-                    inert={!showRight}
-                    aria-hidden={!showRight}
-                    data-inspector=""
-                    className={cn(
-                      CHROME_PANEL,
-                      PANEL_SLIDE,
-                      showRight ? 'w-[21.25rem] border-l border-border' : 'w-0',
-                    )}
-                  >
-                    <div
+                        {phone ? <PhoneBody>{canvas}</PhoneBody> : canvas}
+                      </div>
+                      {view.full ? null : (
+                        <>
+                          <PanelToggle side="left" />
+                          <PanelToggle side="right" />
+                        </>
+                      )}
+                      {storePage && !inspector && !view.full ? (
+                        <p
+                          role="status"
+                          className="pointer-events-none absolute bottom-6 left-1/2 -translate-x-1/2 rounded-full bg-popover px-4 py-2 text-caption text-popover-foreground shadow-popover"
+                        >
+                          {scriptsCopy.inspectorHint}
+                        </p>
+                      ) : null}
+                      <FullViewExit />
+                      {previewing && !view.full ? (
+                        <VersionPreview
+                          batch={previewing}
+                          preview={{ ...versions.preview, themeId: versions.theme.id }}
+                          onRestored={versions.onRestored}
+                        />
+                      ) : null}
+                    </main>
+                    <aside
+                      inert={!showRight}
+                      aria-hidden={!showRight}
+                      data-inspector=""
                       className={cn(
-                        'flex min-h-0 w-[21.25rem] flex-1 flex-col',
-                        PANEL_CONTENT,
-                        !showRight && 'translate-x-3 opacity-0',
+                        CHROME_PANEL,
+                        PANEL_SLIDE,
+                        showRight ? 'w-[21.25rem] border-l border-border' : 'w-0',
                       )}
                     >
-                      <SectionInspector page={templateLabel} />
-                    </div>
-                  </aside>
+                      <div
+                        className={cn(
+                          'flex min-h-0 w-[21.25rem] flex-1 flex-col',
+                          PANEL_CONTENT,
+                          !showRight && 'translate-x-3 opacity-0',
+                        )}
+                      >
+                        {versionsOpen ? (
+                          <VersionHistoryPanel
+                            theme={versions.theme}
+                            me={versions.me}
+                            onRestored={versions.onRestored}
+                          />
+                        ) : (
+                          <SectionInspector page={templateLabel} />
+                        )}
+                      </div>
+                    </aside>
+                  </div>
                 </div>
-              </div>
-              <AddSectionAnchored request={inserting} onClose={() => setInserting(null)} />
-              <ShortcutsDialog open={shortcuts} onOpenChange={setShortcuts} />
-              <SectionUrlSync />
-            </PanelOpenerContext>
-          </InsertContext.Provider>
-        </ThemeScriptsViewContext>
-      </CanvasZoomContext.Provider>
-    </EditorViewContext.Provider>
+                <AddSectionAnchored request={inserting} onClose={() => setInserting(null)} />
+                <ShortcutsDialog open={shortcuts} onOpenChange={setShortcuts} />
+                <SectionUrlSync />
+              </PanelOpenerContext>
+            </InsertContext.Provider>
+          </ThemeScriptsViewContext>
+        </CanvasZoomContext.Provider>
+      </EditorViewContext.Provider>
+    </EditorToolsContext>
   )
 }

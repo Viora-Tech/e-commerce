@@ -112,6 +112,7 @@ export const customizeContent = {
       deselect: 'Deselect',
       device: 'Switch device',
       fullView: 'Full view',
+      commandBar: 'Search and run anything',
       shortcuts: 'Show these shortcuts',
     },
     guide: 'Open the editor guide',

@@ -13,6 +13,7 @@ import {
   liveThemeLogoUrl,
   permissions,
   publishTheme,
+  putBackDrafts,
   queueThemeScreenshot,
   renameTheme,
   restoreThemeVersion,
@@ -233,13 +234,34 @@ const versionsRouter = {
     .input(z.object({ themeId: z.string().uuid() }))
     .handler(({ context, input }) => listThemeVersions(context.tx, input.themeId)),
 
+  /** Puts a version back as the drafts; `replaced` is what Undo hands to `putBack`. */
   restore: can(permissions.ONLINE_STORE_WRITE)
     .input(z.object({ themeId: z.string().uuid(), batchId: z.string().uuid() }))
     .handler(({ context, input }) =>
-      libraryErrors(async () => ({
-        restored: await restoreThemeVersion(context.tx, context.scope.storeId, input),
-      })),
+      libraryErrors(() => restoreThemeVersion(context.tx, context.scope.storeId, input)),
     ),
+
+  /** Undo of a restore: the drafts as they were before it. */
+  putBack: can(permissions.ONLINE_STORE_WRITE)
+    .input(
+      z.object({
+        themeId: z.string().uuid(),
+        replaced: z
+          .array(
+            z.object({
+              template: z.string().max(40),
+              suffix: z.string().max(40),
+              draft: z.unknown(),
+              created: z.boolean(),
+            }),
+          )
+          .max(200),
+      }),
+    )
+    .handler(async ({ context, input }) => {
+      await putBackDrafts(context.tx, input.themeId, input.replaced)
+      return { ok: true }
+    }),
 }
 
 /** Online Store › Themes: the library, Shopify style. One theme is live (`main`). */

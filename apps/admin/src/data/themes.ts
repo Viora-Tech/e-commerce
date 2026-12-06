@@ -140,7 +140,7 @@ export const themesContent = {
   versionHistory: {
     title: 'Version history',
     body: (name: string) =>
-      `Each time ${name} went live: when it was published, and each save of the live theme. The newest 20 of each page are kept.`,
+      `Every save and publish of ${name}. The newest 20 of each page are kept.`,
     now: 'Now',
     current: 'Current draft',
     /** The library's "Now" row: it does not know who made the drafts. */
@@ -159,7 +159,7 @@ export const themesContent = {
     restoreFailed: 'Could not restore that version',
     loading: 'Loading versions',
     failed: 'Could not load versions',
-    empty: 'No versions yet. One is kept the next time this theme goes live.',
+    empty: 'No versions yet. One is kept each time you save.',
   },
   renameDialog: {
     title: 'Rename theme',

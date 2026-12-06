@@ -1,6 +1,6 @@
 'use client'
 
-import type { AlternateKind, TemplateKind } from '@commerce/core/theme'
+import { type AlternateKind, TEMPLATE_KINDS, type TemplateKind } from '@commerce/core/theme'
 import { ChevronDown, Home } from '@commerce/ui/icons'
 import { Popover, PopoverContent, PopoverTrigger } from '@commerce/ui/shadcn/popover'
 import { Spinner } from '@commerce/ui/shadcn/spinner'
@@ -26,6 +26,14 @@ type TemplatePickerProps = {
   /** An alternate was renamed, duplicated or deleted from the picker's manager. */
   onManaged: (change: TemplateChange) => void
 }
+
+/** Every page and template of a theme: each kind's default, then the stored alternates. */
+export const editorPages = (alternates: { template: string; suffix: string }[]): TemplateRef[] => [
+  ...TEMPLATE_KINDS.map((key) => ({ key, suffix: '' })),
+  ...alternates
+    .filter((a) => a.suffix && (TEMPLATE_KINDS as readonly string[]).includes(a.template))
+    .map((a) => ({ key: a.template as TemplateKind, suffix: a.suffix })),
+]
 
 export const templateLabel = (ref: TemplateRef, copy: typeof customizeContent.templates) =>
   ref.suffix ? copy.alternate(copy.names[ref.key], ref.suffix) : copy.names[ref.key]

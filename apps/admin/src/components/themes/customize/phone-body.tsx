@@ -5,20 +5,23 @@ type PhoneBodyProps = {
 }
 
 /**
- * The phone around the mobile preview (Figma 685:4123): a dark body with rounded corners and a
- * notch strip above the 390 px screen. Its chrome is `PHONE_CHROME` tall, which the layout
- * takes off the screen's height.
+ * The phone around the mobile preview (Figma 1235:311, which replaces 685:4123): a dark rim with
+ * rounded corners around the 390 px screen, the dynamic island drawn over the top of the screen
+ * as on a real phone, and the phone centred in the canvas. Its rim is `PHONE_CHROME` tall in all,
+ * which the layout takes off the screen's height.
  */
-export const PHONE_CHROME = '4rem'
+export const PHONE_CHROME = '1.5rem'
 
 export default function PhoneBody({ children }: PhoneBodyProps) {
   // Render logic
   return (
-    <div className="mx-auto flex shrink-0 flex-col self-start rounded-[2.75rem] bg-neutral-900 p-2.5 shadow-popover ring-1 ring-border">
-      <div className="flex h-11 shrink-0 items-center justify-center rounded-t-[2.125rem] bg-neutral-950">
-        <span aria-hidden className="h-6 w-24 rounded-full bg-black" />
-      </div>
-      <div className="overflow-clip rounded-b-[2.125rem]">{children}</div>
+    <div className="relative mx-auto flex shrink-0 flex-col self-center rounded-[3rem] bg-neutral-900 p-3 shadow-popover ring-1 ring-border">
+      <span
+        aria-hidden
+        data-phone-island
+        className="pointer-events-none absolute top-5 left-1/2 z-10 h-7 w-[6.5rem] -translate-x-1/2 rounded-full bg-black"
+      />
+      <div className="overflow-clip rounded-[2.25rem]">{children}</div>
     </div>
   )
 }

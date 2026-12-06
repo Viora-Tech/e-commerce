@@ -41,7 +41,6 @@ import type { TemplateChange } from '@/lib/use-template-manager'
 import { useThemeThumbnail } from '@/lib/use-theme-thumbnail'
 import type { PreviewDevice } from '../theme-preview'
 import { previewUrl, type ThemeItem } from '../theme-types'
-import ThemeVersionHistory from '../theme-version-history'
 import AppsPanel from './apps-panel'
 import CreateTemplateDialog, { type AlternateKind } from './create-template-dialog'
 import CustomizeContexts from './customize-contexts'
@@ -54,7 +53,7 @@ import PagesPanel from './pages-panel'
 import PublishThemeDialog from './publish-theme-dialog'
 import ResourcePicker from './resource-picker'
 import SectionRemovedToast from './section-removed-toast'
-import TemplatePicker, { type TemplateRef, templateLabel } from './template-picker'
+import TemplatePicker, { editorPages, type TemplateRef, templateLabel } from './template-picker'
 import ThemePanel from './theme-panel'
 import { useEditorMessages } from './use-editor-messages'
 
@@ -117,7 +116,6 @@ export default function CustomizeEditor({
   const [saving, setSaving] = useState(false)
   const [publishing, setPublishing] = useState(false)
   const [confirmPublish, setConfirmPublish] = useState(false)
-  const [versionsOpen, setVersionsOpen] = useState(false)
   const [creating, setCreating] = useState<'closed' | 'open' | 'busy'>('closed')
   const [creatingKind, setCreatingKind] = useState<AlternateKind | null>(null)
   const [device, setDevice] = useState<PreviewDevice>('desktop')
@@ -352,7 +350,11 @@ export default function CustomizeEditor({
       onDiscard={handleDiscard}
       onSave={handleSave}
       onPublish={() => setConfirmPublish(true)}
-      onVersions={() => setVersionsOpen(true)}
+      record={record}
+      onRecord={setRecord}
+      pages={editorPages(alternates)}
+      onTemplate={handleTemplate}
+      onSettings={setSettings}
       pickers={
         <>
           <TemplatePicker
@@ -451,6 +453,12 @@ export default function CustomizeEditor({
               aiEnabled={ai.assistant}
               theme={{ name: record.name, live: record.role === 'main' }}
               scriptsFrame={canvas.scriptsFrame}
+              versions={{
+                theme: { id: record.id, name: record.name, live: record.role === 'main' },
+                me: user.name || user.email,
+                preview: { origin, token: record.previewToken, path: previewPath },
+                onRestored: handleRestored,
+              }}
             />
           </CustomizeContexts>
         </Puck>
@@ -461,15 +469,6 @@ export default function CustomizeEditor({
           onRetry={() => setAttempt((n) => n + 1)}
         />
       )}
-      <ThemeVersionHistory
-        open={versionsOpen}
-        theme={record}
-        origin={origin}
-        where="editor"
-        me={user.name || user.email}
-        onOpenChange={setVersionsOpen}
-        onRestored={handleRestored}
-      />
       <PublishThemeDialog
         open={confirmPublish}
         name={record.name}

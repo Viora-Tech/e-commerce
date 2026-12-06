@@ -1,9 +1,10 @@
 'use client'
 
+import type { Theme } from '@commerce/core/theme'
 import {
   ChevronLeftIcon,
-  Eye,
   Globe,
+  History,
   Monitor,
   Redo,
   Save,
@@ -17,17 +18,22 @@ import Link from 'next/link'
 import type { ReactNode } from 'react'
 import StatusChip from '@/components/layout/status-chip'
 import { customizeContent } from '@/data/customize'
+import { customizeToolsContent } from '@/data/customize-tools'
 import { themesContent } from '@/data/themes'
 import { useCopy } from '@/hooks/use-copy'
 import { useCustomizePuck } from '@/lib/customize-puck'
 import type { EditorKey } from '@/lib/customize-shortcuts'
 import { displayThemeName } from '@/lib/customize-theme-name'
+import { useEditorTools } from '@/lib/customize-tools'
 import { routes } from '@/lib/routes'
 import { useEditorKeys } from '@/lib/use-editor-keys'
 import type { PreviewDevice } from '../theme-preview'
+import type { ThemeItem } from '../theme-types'
+import CommandBar from './command-bar'
 import EditorMoreMenu from './editor-more-menu'
 import InspectorToggle from './inspector-toggle'
 import SaveStatus from './save-status'
+import type { TemplateRef } from './template-picker'
 import ZoomMenu from './zoom-menu'
 
 type CustomizeTopBarProps = {
@@ -54,8 +60,14 @@ type CustomizeTopBarProps = {
   onDiscard: () => void
   onSave: () => void
   onPublish: () => void
-  /** Opens Version history beside the canvas (Figma 697:4526). */
-  onVersions: () => void
+  /** The theme being edited, for the ⋯ menu's foot, Rename and Duplicate. */
+  record: ThemeItem
+  onRecord: (record: ThemeItem) => void
+  /** Every page and template, for the command bar. */
+  pages: TemplateRef[]
+  onTemplate: (ref: TemplateRef) => void
+  /** Theme settings changed from the command bar (an app embed switched). */
+  onSettings: (next: Theme) => void
 }
 
 const DEVICES = [
@@ -70,8 +82,8 @@ const ICON_BUTTON =
 /**
  * Customize's bar (Figma 682:82056): an icon-only back chevron, the theme name and its Live or
  * Draft chip on the left; the page switcher, the device switch and the "1440 PX · 76%" zoom
- * readout in the centre; undo, redo, the save status, Preview, Save or Publish and ⋯ on the
- * right. The Inspector arrow sits before undo while the canvas is the real store page. Everything else (full view, light/dark preview, the store-page canvas, Audit, App embeds) is in
+ * readout in the centre; undo, redo, the save status (or "Viewing an old version" while Version
+ * history shows one), Save or Publish and ⋯ on the right; Preview is in ⋯ (Figma 1232:354). The Inspector arrow sits before undo while the canvas is the real store page. Everything else (full view, light/dark preview, the store-page canvas, Audit, App embeds) is in
  * the ⋯ menu. On a draft theme Save (outline, only with changes) keeps the changes and Publish
  * (the key button) makes the theme live, saving first. On the live theme saving is publishing.
  */
@@ -93,16 +105,26 @@ export default function CustomizeTopBar({
   onDiscard,
   onSave,
   onPublish,
-  onVersions,
+  record,
+  onRecord,
+  pages,
+  onTemplate,
+  onSettings,
 }: CustomizeTopBarProps) {
   // Hooks
   const copy = useCopy(customizeContent.bar)
   const editor = useCopy(themesContent.editor)
   const devices = useCopy(themesContent.preview.devices)
+  const versionsCopy = useCopy(customizeToolsContent.versions)
   const history = useCustomizePuck((s) => s.history)
-  // ⌘/Ctrl + S saves (on the live theme that is Publish); 1, 2, 3 switch the device.
+  const tools = useEditorTools()
+  // ⌘/Ctrl + S saves (on the live theme that is Publish); ⌘/Ctrl + K opens the command bar;
+  // 1, 2, 3 switch the device.
   useEditorKeys((key: EditorKey, e: KeyboardEvent) => {
-    if (key === 'save') {
+    if (key === 'commandBar') {
+      e.preventDefault()
+      tools.setCommandOpen(!tools.commandOpen)
+    } else if (key === 'save') {
       e.preventDefault()
       if (dirty && !saving && !publishing) onSave()
     } else if (key === 'desktop' || key === 'tablet' || key === 'mobile') {
@@ -184,15 +206,18 @@ export default function CustomizeTopBar({
         >
           <Redo aria-hidden weight="regular" />
         </button>
-        <SaveStatus dirty={dirty} saving={saving} />
-        <Button
-          variant="outline"
-          nativeButton={false}
-          render={<a href={previewHref} target="_blank" rel="noreferrer" />}
-        >
-          <Eye aria-hidden />
-          {copy.preview}
-        </Button>
+        {tools.previewing ? (
+          <button
+            type="button"
+            onClick={() => tools.setPreviewing(null)}
+            className="flex items-center gap-1.5 rounded-md px-1 text-caption whitespace-nowrap text-link hover:underline"
+          >
+            <History aria-hidden className="size-4" />
+            {versionsCopy.viewingOld}
+          </button>
+        ) : (
+          <SaveStatus dirty={dirty} saving={saving} />
+        )}
         {!live && dirty ? (
           <Button
             loading={saving && !publishing}
@@ -223,15 +248,29 @@ export default function CustomizeTopBar({
           </Button>
         ) : null}
         <EditorMoreMenu
+          record={record}
           dirty={dirty}
           saving={saving}
           codeHref={codeHref}
+          previewHref={previewHref}
           aiConnected={aiConnected}
           preview={preview}
           onDiscard={onDiscard}
-          onVersions={onVersions}
+          onRecord={onRecord}
         />
       </div>
+      <CommandBar
+        pages={pages}
+        onTemplate={onTemplate}
+        onSettings={onSettings}
+        onDevice={onDevice}
+        onSave={onSave}
+        onPublish={onPublish}
+        previewHref={previewHref}
+        dirty={dirty}
+        live={live}
+        canPublish={canPublish}
+      />
     </header>
   )
 }
