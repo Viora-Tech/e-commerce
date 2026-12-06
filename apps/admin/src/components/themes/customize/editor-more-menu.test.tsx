@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { customizeContent } from '@/data/customize'
@@ -59,15 +59,14 @@ async function open() {
 }
 
 describe('Editor ⋯ menu (Figma 1232:354)', () => {
-  it('has Preview, Version history, shortcuts, Edit code, Rename and Duplicate', async () => {
+  it('has Preview, Version history, shortcuts and Edit code; the rest under More', async () => {
     await open()
     for (const name of [
       menu.previewTab,
       bar.versions,
       menu.shortcuts,
       bar.editCode,
-      menu.rename,
-      menu.duplicate,
+      menu.moreItems,
     ])
       expect(screen.getByRole('menuitem', { name: new RegExp(name) })).toBeTruthy()
     expect(screen.getByRole('menuitem', { name: menu.previewTab }).getAttribute('href')).toBe(
@@ -81,9 +80,10 @@ describe('Editor ⋯ menu (Figma 1232:354)', () => {
     expect(tools.setVersionsOpen).toHaveBeenCalledWith(true)
   })
 
-  it('duplicates the theme', async () => {
-    const { user } = await open()
-    await user.click(screen.getByRole('menuitem', { name: menu.duplicate }))
+  it('duplicates the theme from More', async () => {
+    await open()
+    fireEvent.click(screen.getByRole('menuitem', { name: menu.moreItems }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: menu.duplicate }))
     expect(themes.duplicate).toHaveBeenCalledWith({ id: 't1' })
   })
 })

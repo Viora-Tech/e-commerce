@@ -294,6 +294,7 @@ export const customizeContent = {
     colourNone: 'Not set',
     colourClear: 'Clear colour',
     hint: 'Turned-on embeds show on your store after you save.',
+    findApps: { before: 'Find apps built for themes on the ', link: 'App store' },
     saveHintTitle: 'Click “Save”',
     saveHintBody: (name: string) => `in the top right to switch on ${name}.`,
   },

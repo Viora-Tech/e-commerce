@@ -18,15 +18,19 @@ function setup(theme: Theme = defaultTheme) {
 }
 
 describe('App embeds: EMI offers (Figma 1234:163)', () => {
-  it('lists the EMI app’s embed off, with one line on what it does and no settings yet', () => {
+  it('lists the EMI app’s embed off, under a search box, with its app name and settings closed', () => {
     setup()
+    expect(screen.getByRole('searchbox', { name: copy.search })).toBeTruthy()
     expect(screen.getByText('EMI offers')).toBeTruthy()
-    expect(screen.getByText('Shows the monthly EMI price to shoppers in India.')).toBeTruthy()
     const toggle = screen.getByRole('switch', { name: copy.toggle('EMI offers') })
     expect(toggle.getAttribute('aria-checked')).toBe('false')
-    expect(screen.queryByText('Under the price on product pages')).toBeNull()
-    // Two embeds or fewer: no search box.
-    expect(screen.queryByRole('textbox', { name: copy.search })).toBeNull()
+    expect(screen.getByRole('button', { name: 'EMI offers' }).getAttribute('aria-expanded')).toBe(
+      'false',
+    )
+    expect(screen.queryAllByRole('radio')).toHaveLength(0)
+    expect(screen.getByRole('link', { name: copy.findApps.link }).getAttribute('href')).toBe(
+      '/apps',
+    )
   })
 
   it('turns on into the theme, with both places on', async () => {
@@ -38,12 +42,16 @@ describe('App embeds: EMI offers (Figma 1234:163)', () => {
     })
   })
 
-  it('shows its two places once on', () => {
-    setup({
+  it('shows its two places when the chevron opens it', async () => {
+    const { user } = setup({
       ...defaultTheme,
       appEmbeds: { [EMI_EMBED]: { enabled: true, settings: { onCards: false } } },
     })
+    await user.click(screen.getByRole('button', { name: 'EMI offers' }))
+    expect(screen.getByText('Shows the monthly EMI price to shoppers in India.')).toBeTruthy()
     // Two Show / Hide choices (the editor's field overrides add their labels).
-    expect(screen.getAllByRole('radio').map((r) => r.getAttribute('value') ?? r.textContent)).toHaveLength(4)
+    expect(
+      screen.getAllByRole('radio').map((r) => r.getAttribute('value') ?? r.textContent),
+    ).toHaveLength(4)
   })
 })

@@ -6,7 +6,7 @@ type AppLogoProps = {
   /** The plugin id: picks the real third-party logo or the built-in tile colour. */
   id: string
   icon: string | null
-  size?: 28 | 44 | 48 | 72 | 160
+  size?: 20 | 28 | 32 | 44 | 48 | 72 | 160
   className?: string
 }
 
@@ -30,7 +30,9 @@ const FULL_TILE = new Set(['cashfree', 'rapidshyp', 'shadowfax', 'shiprocket', '
 
 /** Pixel size to rem class pairs, so the tile and its glyph scale together. */
 const SIZES = {
+  20: { box: 'size-5 rounded-[0.3125rem]', logo: 'size-[0.8rem]', glyph: 'size-3', icon: 'size-5' },
   28: { box: 'size-7 rounded-[0.4375rem]', logo: 'size-[1.1rem]', glyph: 'size-4', icon: 'size-7' },
+  32: { box: 'size-8 rounded-lg', logo: 'size-5', glyph: 'size-4', icon: 'size-8' },
   44: {
     box: 'size-11 rounded-[0.625rem]',
     logo: 'size-[1.7rem]',
@@ -75,10 +77,7 @@ export default function AppLogo({ id, icon, size = 44, className }: AppLogoProps
 
   if (src && FULL_TILE.has(id)) {
     return (
-      <span
-        aria-hidden="true"
-        className={cn('flex shrink-0 overflow-hidden', dims.box, className)}
-      >
+      <span aria-hidden="true" className={cn('flex shrink-0 overflow-hidden', dims.box, className)}>
         {/* biome-ignore lint/performance/noImgElement: fixed local brand assets, not content */}
         <img src={src} alt="" className="size-full object-cover" />
       </span>

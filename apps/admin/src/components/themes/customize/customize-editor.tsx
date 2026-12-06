@@ -456,6 +456,7 @@ export default function CustomizeEditor({
               versions={{
                 theme: { id: record.id, name: record.name, live: record.role === 'main' },
                 me: user.name || user.email,
+                dirty,
                 preview: { origin, token: record.previewToken, path: previewPath },
                 onRestored: handleRestored,
               }}

@@ -1,9 +1,12 @@
 'use client'
 
-import { INBOX_WIDGET_FIELDS, type InboxSettings, type InboxWidget } from '@commerce/core/inbox'
-import { ChevronRight } from '@commerce/ui/icons'
+import {
+  INBOX_APP_ID,
+  INBOX_WIDGET_FIELDS,
+  type InboxSettings,
+  type InboxWidget,
+} from '@commerce/core/inbox'
 import { cn } from '@commerce/ui/lib/utils'
-import { Switch } from '@commerce/ui/shadcn/switch'
 import { Textarea } from '@commerce/ui/shadcn/textarea'
 import Link from 'next/link'
 import { useEffect, useId, useRef, useState } from 'react'
@@ -19,7 +22,7 @@ import {
 } from '@/lib/customize-chrome'
 import { FIELD_INPUT } from '@/lib/customize-field-styles'
 import { loadInboxEmbed, patchInboxEmbed, useInboxEmbed } from '@/lib/inbox-embed-store'
-import AppEmbedIcon from './app-embed-icon'
+import AppEmbedHead from './app-embed-head'
 import FieldFrame from './field-frame'
 import InboxEmbedField from './inbox-embed-field'
 import InboxEmbedPreview from './inbox-embed-preview'
@@ -33,7 +36,6 @@ type InboxEmbedCardProps = {
 type SaveState = 'idle' | 'saving' | 'saved' | 'failed'
 
 /** The Inbox app's icon (its manifest's `admin.icon`), as on every App embeds row. */
-const INBOX_ICON = 'MessageSquare'
 
 /** Waits this long after the last change before saving, so typing a label saves once. */
 const SAVE_DELAY_MS = 600
@@ -123,36 +125,18 @@ export default function InboxEmbedCard({ expanded, onToggleOpen }: InboxEmbedCar
 
   return (
     <li className="rounded-xl border border-border bg-card">
-      <div className="flex items-center gap-3 p-3">
-        <AppEmbedIcon name={INBOX_ICON} />
-        <button
-          type="button"
-          onClick={onToggleOpen}
-          aria-expanded={expanded}
-          className={cn(
-            'flex min-w-0 flex-1 items-center gap-2 rounded-md text-left',
-            CHROME_FOCUS,
-          )}
-        >
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className={cn(CHROME_LABEL, 'truncate text-foreground')}>{copy.label}</span>
-            <span className={cn(CHROME_META, 'truncate')}>{copy.app}</span>
-          </span>
-          <ChevronRight
-            aria-hidden
-            className={cn(
-              'size-3.5 shrink-0 text-muted-foreground transition-transform duration-150 ease-out motion-reduce:transition-none',
-              expanded && 'rotate-90',
-            )}
-          />
-        </button>
-        <Switch
-          checked={widget?.enabled ?? false}
-          disabled={!widget}
-          onCheckedChange={(on) => handleWidget({ enabled: on })}
-          aria-label={copy.label}
-        />
-      </div>
+      <AppEmbedHead
+        appId={INBOX_APP_ID}
+        label={copy.label}
+        appName={copy.app}
+        expandable
+        expanded={expanded}
+        onToggleOpen={onToggleOpen}
+        checked={widget?.enabled ?? false}
+        disabled={!widget}
+        switchLabel={copy.label}
+        onCheckedChange={(on) => handleWidget({ enabled: on })}
+      />
       <div
         className={cn(
           'grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none',

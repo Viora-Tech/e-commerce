@@ -95,6 +95,8 @@ type CustomizeLayoutProps = {
   versions: {
     theme: { id: string; name: string; live: boolean }
     me: string
+    /** Unsaved changes: only then is there a "Current draft" row. */
+    dirty: boolean
     preview: { origin: string; token: string; path: string }
     onRestored: () => void
   }
@@ -429,6 +431,7 @@ export default function CustomizeLayout({
                           <VersionHistoryPanel
                             theme={versions.theme}
                             me={versions.me}
+                            dirty={versions.dirty}
                             onRestored={versions.onRestored}
                           />
                         ) : (

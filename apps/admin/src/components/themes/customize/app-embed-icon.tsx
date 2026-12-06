@@ -1,23 +1,19 @@
 'use client'
 
-import { appIcon } from '@/apps/app-icons'
+import AppLogo from '@/components/apps/app-logo'
+import { appEmbedIconName } from '@/lib/customize-app-embeds'
 
 type AppEmbedIconProps = {
-  /** The app's icon name, as its App Store tile uses (`appIcon`). */
-  name: string | undefined
+  /** The app the embed comes from (`inbox`, `emi-pay-later`, …). */
+  appId: string
+  size?: 20 | 28 | 32
 }
 
-/** An app's icon on its tile in the App embeds panel (Figma 1234:163): every row starts with one. */
-export default function AppEmbedIcon({ name }: AppEmbedIconProps) {
+/**
+ * An app's real logo on its App embeds row (Figma 1234:163; owner, 6 Dec: "add real logo"): the
+ * same tile the Apps list and the app's own pages show (`AppLogo`), not a line icon.
+ */
+export default function AppEmbedIcon({ appId, size = 28 }: AppEmbedIconProps) {
   // Render logic
-  const Icon = appIcon(name)
-
-  return (
-    <span
-      aria-hidden
-      className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground [&_svg]:size-4"
-    >
-      <Icon />
-    </span>
-  )
+  return <AppLogo id={appId} icon={appEmbedIconName(appId) ?? null} size={size} />
 }

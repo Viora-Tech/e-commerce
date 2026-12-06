@@ -22,6 +22,8 @@ type VersionHistoryPanelProps = {
   theme: { id: string; name: string; live: boolean }
   /** The member editing: the "Now" row is theirs. */
   me: string
+  /** Unsaved changes in the editor: only then is "Now · Current draft" listed. */
+  dirty: boolean
   /** A version became the drafts (or Undo put them back): the editor loads the page again. */
   onRestored: () => void
 }
@@ -31,12 +33,17 @@ const AVATAR =
 
 /**
  * Version history as a side panel beside the canvas (Figma 1234:479; owner: a panel, not a
- * dialog). "Now" (the draft being edited) first, then every save and publish, newest first, with
+ * dialog). "Now" (the draft being edited, only while it has unsaved changes) first, then every save and publish, newest first, with
  * when, who and a short line on what it changed. A picked row offers Preview (the version on the
  * canvas, read only, with a bar to go back or restore) and Restore (its pages become the draft;
  * the toast can undo it).
  */
-export default function VersionHistoryPanel({ theme, me, onRestored }: VersionHistoryPanelProps) {
+export default function VersionHistoryPanel({
+  theme,
+  me,
+  dirty,
+  onRestored,
+}: VersionHistoryPanelProps) {
   // Hooks
   const copy = useCopy(customizeToolsContent.versions)
   const tools = useEditorTools()
@@ -93,14 +100,16 @@ export default function VersionHistoryPanel({ theme, me, onRestored }: VersionHi
         {copy.body(displayThemeName(theme.name))}
       </p>
       <ul className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-2 pb-4">
-        <li className="flex items-center gap-3 rounded-lg px-2 py-2">
-          <span className={AVATAR}>{initials(me)}</span>
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className="text-caption font-medium text-foreground">{copy.now}</span>
-            <span className="truncate text-xs text-muted-foreground">{me}</span>
-          </span>
-          <StatusChip tone="attention">{copy.current}</StatusChip>
-        </li>
+        {dirty ? (
+          <li className="flex items-center gap-3 rounded-lg px-2 py-2">
+            <span className={AVATAR}>{initials(me)}</span>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="text-caption font-medium text-foreground">{copy.now}</span>
+              <span className="truncate text-xs text-muted-foreground">{me}</span>
+            </span>
+            <StatusChip tone="attention">{copy.current}</StatusChip>
+          </li>
+        ) : null}
         {failed ? (
           <li className="px-2 py-2 text-xs text-destructive">{copy.failed}</li>
         ) : batches === null ? (

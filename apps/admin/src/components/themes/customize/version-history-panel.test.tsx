@@ -32,7 +32,7 @@ beforeEach(() => {
   toast.success.mockReset()
 })
 
-function setup() {
+function setup(dirty = true) {
   const tools: EditorTools = {
     versionsOpen: true,
     setVersionsOpen: vi.fn(),
@@ -48,6 +48,7 @@ function setup() {
       <VersionHistoryPanel
         theme={{ id: 't1', name: 'Waimers', live: false }}
         me="Kuldeep"
+        dirty={dirty}
         onRestored={onRestored}
       />
     </EditorToolsContext>,
@@ -63,6 +64,13 @@ describe('Version history panel (Figma 1234:479)', () => {
     expect(await screen.findByText('Edited Category panels')).toBeTruthy()
     expect(screen.getByText('Riya Mehra')).toBeTruthy()
     expect(screen.getByText(copy.saved)).toBeTruthy()
+  })
+
+  it('lists no draft row when everything is saved', async () => {
+    setup(false)
+    expect(await screen.findByText('Edited Category panels')).toBeTruthy()
+    expect(screen.queryByText(copy.now)).toBeNull()
+    expect(screen.queryByText(copy.current)).toBeNull()
   })
 
   it('previews a picked version on the canvas', async () => {

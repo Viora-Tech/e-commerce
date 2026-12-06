@@ -43,7 +43,7 @@ type Options = {
 const BUILD = ['layout', 'elements'] as const
 const IMPORTED_TYPE = 'LiquidSection'
 
-type Owners = Record<string, { appName: string; appIcon?: string }>
+type Owners = Record<string, { appId?: string; appName: string; appIcon?: string | undefined }>
 
 /** The categories the popover lists for `tab`, in order. */
 export function useAddPicker({ mode, tab, zone, group, index = 0 }: Options): PickerCategory[] {
@@ -82,12 +82,20 @@ export function useAddPicker({ mode, tab, zone, group, index = 0 }: Options): Pi
   const fits = (type: string) => !allowed || allowed.includes(type)
 
   if (tab === 'apps') {
-    const byApp = new Map<string, PickerItem[]>()
+    const byApp = new Map<string, PickerCategory>()
     for (const type of appTypes.filter((t) => components[t] && fits(t))) {
-      const app = owners?.[type]?.appName ?? 'Other'
-      byApp.set(app, [...(byApp.get(app) ?? []), item(type, app)])
+      const owner = owners?.[type]
+      const app = owner?.appName ?? 'Other'
+      const group = byApp.get(app) ?? {
+        id: `app:${app}`,
+        title: app,
+        items: [],
+        app: owner?.appId ? { id: owner.appId, icon: owner.appIcon ?? null } : undefined,
+      }
+      group.items.push(item(type, app))
+      byApp.set(app, group)
     }
-    return [...byApp].map(([app, items]) => ({ id: `app:${app}`, title: app, items }))
+    return [...byApp.values()]
   }
 
   if (mode === 'block') {

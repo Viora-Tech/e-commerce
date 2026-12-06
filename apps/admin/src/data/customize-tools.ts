@@ -67,6 +67,7 @@ export const customizeToolsContent = {
   menu: {
     previewTab: 'Preview in new tab',
     shortcuts: 'Keyboard shortcuts',
+    moreItems: 'More',
     rename: 'Rename theme',
     duplicate: 'Duplicate theme',
     duplicated: (name: string) => `${name} created. It is in your theme library.`,

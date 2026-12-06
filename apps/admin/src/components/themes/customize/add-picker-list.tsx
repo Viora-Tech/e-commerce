@@ -4,6 +4,7 @@ import { appStoreUrl } from '@commerce/config/site'
 import { AiIcon, ChevronRight, Plus, Puzzle, SearchX } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import { useEffect, useRef } from 'react'
+import AppLogo from '@/components/apps/app-logo'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
 import type { PickerItem, PickerRow } from '@/lib/customize-add-picker'
@@ -133,6 +134,9 @@ export default function AddPickerList({
                   row.open && 'rotate-90',
                 )}
               />
+              {row.category.app ? (
+                <AppLogo id={row.category.app.id} icon={row.category.app.icon} size={20} />
+              ) : null}
               <span className="min-w-0 flex-1 truncate">{row.category.title}</span>
               <span className={CHROME_META}>{row.category.items.length}</span>
             </button>

@@ -27,12 +27,13 @@ import {
   CommandList,
   CommandShortcut,
 } from '@commerce/ui/shadcn/command'
+import { useState } from 'react'
 import { customizeContent } from '@/data/customize'
 import { customizeToolsContent } from '@/data/customize-tools'
 import { useCopy } from '@/hooks/use-copy'
 import { modKey } from '@/lib/assistant-events'
 import { editorAppEmbedSources } from '@/lib/customize-app-embeds'
-import { type CommandIcon, editorCommands } from '@/lib/customize-commands'
+import { type CommandIcon, editorCommands, filterCommands } from '@/lib/customize-commands'
 import { type CustomizeDoc, FOOTER_ZONE, HEADER_ZONE, MAIN_ZONE } from '@/lib/customize-doc'
 import { sectionName } from '@/lib/customize-insert'
 import { usePanelOpener } from '@/lib/customize-panel'
@@ -41,6 +42,7 @@ import { zoneItems } from '@/lib/customize-slots'
 import { useInstalledApps, useLiquidHead, useThemePreview } from '@/lib/customize-theme-context'
 import { useEditorTools } from '@/lib/customize-tools'
 import type { PreviewDevice } from '../theme-preview'
+import AppEmbedIcon from './app-embed-icon'
 import { type TemplateRef, templateLabel } from './template-picker'
 
 type CommandBarProps = {
@@ -90,7 +92,8 @@ const THEME_GROUPS = [
  * The Ctrl/⌘+K command bar (Figma 1235:163): one search over adding a section, going to a section,
  * page, Theme settings group or App embeds, and doing things (switch an app embed, undo, redo,
  * save, publish, preview, device, Version history, shortcuts, remove the selected section).
- * Arrow keys move, Enter runs, Esc closes; the entries come from `editorCommands`.
+ * Arrow keys move, Enter runs, Esc closes; the entries come from `editorCommands`, searched by
+ * `filterCommands` (titles first, no fuzzy letter matching).
  */
 export default function CommandBar({
   pages,
@@ -109,6 +112,7 @@ export default function CommandBar({
   const templatesCopy = useCopy(customizeContent.templates)
   const themeCopy = useCopy(customizeContent.themePanel)
   const tools = useEditorTools()
+  const [search, setSearch] = useState('')
   const openPanel = usePanelOpener()
   const theme = useThemePreview()
   const installed = useInstalledApps()
@@ -123,7 +127,10 @@ export default function CommandBar({
   )
 
   // Helpers
-  const close = () => tools.setCommandOpen(false)
+  const close = () => {
+    tools.setCommandOpen(false)
+    setSearch('')
+  }
   const labelOf = (type: string) => components[type]?.label ?? type
 
   // Event handlers
@@ -175,7 +182,12 @@ export default function CommandBar({
             key: g,
             label: g === 'typography' || g === 'buttons' ? themeCopy[g] : themeCopy.rows[g],
           })),
-      embeds: embeds.map((e) => ({ type: e.embed.type, label: e.embed.label, enabled: e.enabled })),
+      embeds: embeds.map((e) => ({
+        type: e.embed.type,
+        label: e.embed.label,
+        enabled: e.enabled,
+        appId: e.appId,
+      })),
       canUndo: history.hasPast,
       canRedo: history.hasFuture,
       dirty,
@@ -211,45 +223,51 @@ export default function CommandBar({
     copy,
     modKey(),
   )
+  const shown = filterCommands(commands, search)
   const groups = (['add', 'goTo', 'do'] as const).map((group) => ({
     group,
-    items: commands.filter((c) => c.group === group),
+    items: shown.filter((c) => c.group === group),
   }))
 
   return (
     <CommandDialog
       open={tools.commandOpen}
-      onOpenChange={tools.setCommandOpen}
+      onOpenChange={(open) => (open ? tools.setCommandOpen(true) : close())}
       title={copy.label}
       description={copy.placeholder}
       className="sm:max-w-[38rem]"
     >
-      <Command loop>
-        <CommandInput placeholder={copy.placeholder} />
+      <Command loop shouldFilter={false}>
+        <CommandInput placeholder={copy.placeholder} value={search} onValueChange={setSearch} />
         <CommandList className="max-h-[min(26rem,60vh)]">
           <CommandEmpty>{copy.empty}</CommandEmpty>
-          {groups.map(({ group, items }) => (
-            <CommandGroup key={group} heading={copy.groups[group]}>
-              {items.map((c) => {
-                const Icon = ICONS[c.icon]
-                return (
-                  <CommandItem
-                    key={c.id}
-                    value={`${c.id} ${c.label}`}
-                    keywords={[c.label, ...(c.keywords ?? [])]}
-                    onSelect={() => {
-                      close()
-                      c.run()
-                    }}
-                  >
-                    <Icon aria-hidden className="size-4 text-muted-foreground" />
-                    <span className="min-w-0 flex-1 truncate">{c.label}</span>
-                    {c.hint ? <CommandShortcut>{c.hint}</CommandShortcut> : null}
-                  </CommandItem>
-                )
-              })}
-            </CommandGroup>
-          ))}
+          {groups.map(({ group, items }) =>
+            items.length === 0 ? null : (
+              <CommandGroup key={group} heading={copy.groups[group]}>
+                {items.map((c) => {
+                  const Icon = ICONS[c.icon]
+                  return (
+                    <CommandItem
+                      key={c.id}
+                      value={c.id}
+                      onSelect={() => {
+                        close()
+                        c.run()
+                      }}
+                    >
+                      {c.appId ? (
+                        <AppEmbedIcon appId={c.appId} size={20} />
+                      ) : (
+                        <Icon aria-hidden className="size-4 text-muted-foreground" />
+                      )}
+                      <span className="min-w-0 flex-1 truncate">{c.label}</span>
+                      {c.hint ? <CommandShortcut>{c.hint}</CommandShortcut> : null}
+                    </CommandItem>
+                  )
+                })}
+              </CommandGroup>
+            ),
+          )}
         </CommandList>
         <div className="flex items-center gap-4 border-t border-border px-3 py-2 text-xs text-muted-foreground">
           <span>↑↓ {copy.keys.move}</span>

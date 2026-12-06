@@ -31,7 +31,13 @@ export type PickerItem = {
   add: PickerAdd
 }
 
-export type PickerCategory = { id: string; title: string; items: PickerItem[] }
+export type PickerCategory = {
+  id: string
+  title: string
+  items: PickerItem[]
+  /** The Apps tab: the app the group is, for its logo. */
+  app?: { id: string; icon: string | null } | undefined
+}
 
 export type PickerRow =
   | { kind: 'category'; key: string; category: PickerCategory; open: boolean }

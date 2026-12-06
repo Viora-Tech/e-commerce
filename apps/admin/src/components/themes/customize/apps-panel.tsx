@@ -7,6 +7,7 @@ import type { ImportedAppEmbed } from '@commerce/core/theme-import'
 import { Puzzle } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import { Input } from '@commerce/ui/shadcn/input'
+import Link from 'next/link'
 import { useState } from 'react'
 import { customizeContent } from '@/data/customize'
 import { customizeInboxEmbedContent } from '@/data/customize-inbox-embed'
@@ -28,12 +29,10 @@ type AppsPanelProps = {
   imported?: readonly ImportedAppEmbed[] | undefined
 }
 
-/** More embeds than this get a search box. */
-const SEARCH_FROM = 6
-
 /**
- * The App embeds rail panel (Shopify's "App embeds", Figma 1234:163): every site-wide widget the
- * installed apps offer, one row each (`AppEmbedRow`) with a switch; on, its settings show below. Both save into `theme.appEmbeds` with the
+ * The App embeds rail panel (Shopify's "App embeds", Figma 1234:163): a search box, then every
+ * site-wide widget the installed apps offer, one row each (`AppEmbedRow`: chevron, logo, name,
+ * switch; the chevron opens its settings inline), then a line to the Apps page. Both save into `theme.appEmbeds` with the
  * other theme settings, so they ship on Save like the rest of the theme. The Inbox app's chat
  * ("Online store chat") is listed first when Inbox is installed; its settings are the app's own
  * and save as they change (`InboxEmbedCard`).
@@ -56,8 +55,6 @@ export default function AppsPanel({ installed, theme, onChange, imported = [] }:
     `${e.embed.label} ${e.appName}`.toLowerCase().includes(needle),
   )
   const hasInbox = installed.includes(INBOX_APP_ID)
-  // Search only when the list is long enough to need it (Figma 1234:163).
-  const searchable = embeds.length + (hasInbox ? 1 : 0) > SEARCH_FROM
   const inboxMatched =
     hasInbox && `${inboxCopy.label} ${inboxCopy.app}`.toLowerCase().includes(needle)
 
@@ -91,15 +88,14 @@ export default function AppsPanel({ installed, theme, onChange, imported = [] }:
     <div className="flex flex-col gap-4 px-4 pb-4">
       <EmbedSaveHint installed={installed} theme={theme} onChange={onChange} />
       <p className={cn(CHROME_BODY, 'text-muted-foreground')}>{copy.intro}</p>
-      {searchable ? (
-        <Input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={copy.search}
-          aria-label={copy.search}
-          className={FIELD_INPUT}
-        />
-      ) : null}
+      <Input
+        type="search"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder={copy.search}
+        aria-label={copy.search}
+        className={FIELD_INPUT}
+      />
       {matched.length === 0 && !inboxMatched ? (
         <p className="py-6 text-center text-caption font-normal text-muted-foreground">
           {copy.noMatch}
@@ -116,6 +112,8 @@ export default function AppsPanel({ installed, theme, onChange, imported = [] }:
             <AppEmbedRow
               key={e.embed.type}
               embed={e}
+              expanded={open === e.embed.type}
+              onToggleOpen={() => setOpen(open === e.embed.type ? null : e.embed.type)}
               onSet={(enabled, settings) => handleSet(e.embed.type, enabled, settings)}
             />
           ))}
@@ -125,6 +123,15 @@ export default function AppsPanel({ installed, theme, onChange, imported = [] }:
         {copy.hint}
       </p>
       <ImportedAppEmbedsList embeds={imported} />
+      <p className="text-center text-xs text-muted-foreground">
+        {copy.findApps.before}
+        <Link
+          href="/apps"
+          className={cn('rounded-sm font-medium text-primary hover:underline', CHROME_FOCUS)}
+        >
+          {copy.findApps.link}
+        </Link>
+      </p>
     </div>
   )
 }

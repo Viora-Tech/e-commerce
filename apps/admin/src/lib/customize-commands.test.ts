@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 import { customizeToolsContent } from '@/data/customize-tools'
-import { type CommandActions, type CommandState, editorCommands } from './customize-commands'
+import {
+  type CommandActions,
+  type CommandState,
+  editorCommands,
+  filterCommands,
+} from './customize-commands'
 
 const copy = customizeToolsContent.command
 
@@ -9,7 +14,9 @@ const state = (over: Partial<CommandState> = {}): CommandState => ({
   selected: null,
   pages: [{ key: 'product.', label: 'Default product', open: vi.fn() }],
   themeGroups: [{ key: 'cards', label: 'Product cards' }],
-  embeds: [{ type: 'emi-pay-later/Offers', label: 'EMI offers', enabled: false }],
+  embeds: [
+    { type: 'emi-pay-later/Offers', label: 'EMI offers', enabled: false, appId: 'emi-pay-later' },
+  ],
   canUndo: false,
   canRedo: false,
   dirty: false,
@@ -70,5 +77,37 @@ describe('editorCommands', () => {
     expect(a.openTheme).toHaveBeenCalledWith('Product cards')
     list.find((c) => c.id === 'device:mobile')?.run()
     expect(a.device).toHaveBeenCalledWith('mobile')
+  })
+})
+
+describe('filterCommands', () => {
+  const list = editorCommands(
+    state({
+      embeds: [
+        { type: 'referral/Popup', label: 'Referral pop-up', enabled: false, appId: 'referrals' },
+      ],
+      pages: [{ key: 'product.', label: 'Default product', open: vi.fn() }],
+    }),
+    act(),
+    copy,
+    'Ctrl',
+  )
+
+  it('matches titles by words, not scattered letters', () => {
+    const shown = filterCommands(list, 'prod').map((c) => c.label)
+    expect(shown).toContain('Default product')
+    expect(shown).toContain('Theme settings › Product cards')
+    expect(shown).not.toContain(copy.turnOn('Referral pop-up'))
+  })
+
+  it('ranks a title that starts with the search first', () => {
+    expect(filterCommands(list, 'show')[0]?.label).toBe(copy.device.desktop)
+  })
+
+  it('falls back to hints and extra words only when no title matches', () => {
+    const shown = filterCommands(list, 'app embeds').map((c) => c.id)
+    expect(shown).toEqual(['apps'])
+    // A title match wins: hints ("Panel") are not searched then.
+    expect(filterCommands(list, 'panel').map((c) => c.label)).toEqual(['Category panels'])
   })
 })

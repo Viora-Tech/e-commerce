@@ -17,6 +17,7 @@ export default [
     colourNone: 'सेट नहीं',
     colourClear: 'रंग हटाएँ',
     hint: 'चालू किए एम्बेड सेव करने के बाद आपके स्टोर पर दिखेंगे।',
+    findApps: { before: 'थीम के लिए बने ऐप ', link: 'ऐप स्टोर में खोजें' },
     saveHintTitle: '“सेव” दबाएँ',
     saveHintBody: (name: string) => `ऊपर दाईं ओर, ताकि ${name} चालू हो जाए।`,
   }),

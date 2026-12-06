@@ -218,7 +218,7 @@ export function createBlocksConfig(
   const appBlocks = buildAppBlocks(appBlockSources, enabledAppIds)
   // The Reviews app's sections sit on the Apps tab beside plugin blocks while it is installed.
   const reviewsOn = enabledAppIds.has(REVIEWS_APP_ID)
-  const reviewsOwner = { appName: 'Reviews', appIcon: 'Star' }
+  const reviewsOwner = { appId: REVIEWS_APP_ID, appName: 'Reviews', appIcon: 'Star' }
   return {
     appBlockOwners: {
       ...appBlocks.owners,

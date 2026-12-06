@@ -35,6 +35,8 @@ export type EditorCommand = {
   /** Shown on the right: where it adds, what kind of place it opens, its key. */
   hint?: string | undefined
   icon: CommandIcon
+  /** An app embed's app: the bar shows its real logo instead of the glyph. */
+  appId?: string | undefined
   /** Extra words the search matches besides the label. */
   keywords?: string[] | undefined
   run: () => void
@@ -70,7 +72,7 @@ export type CommandState = {
   pages: { key: string; label: string; open: () => void }[]
   /** Theme settings groups to open (none for an imported theme: just the panel). */
   themeGroups: { key: string; label: string }[]
-  embeds: { type: string; label: string; enabled: boolean }[]
+  embeds: { type: string; label: string; enabled: boolean; appId: string }[]
   canUndo: boolean
   canRedo: boolean
   dirty: boolean
@@ -161,6 +163,7 @@ export function editorCommands(
       group: 'do' as const,
       label: e.enabled ? copy.turnOff(e.label) : copy.turnOn(e.label),
       icon: 'apps' as const,
+      appId: e.appId,
       keywords: [copy.appEmbeds],
       run: () => act.toggleEmbed(e.type, !e.enabled),
     })),
@@ -243,4 +246,34 @@ export function editorCommands(
       : []),
   ]
   return [...add, ...goTo, ...doing]
+}
+
+/** How well `text` matches every word of the search: 3 starts it, 2 starts a word, 1 inside, 0 not. */
+function matchScore(text: string, words: string[]): number {
+  const lower = text.toLowerCase()
+  let score = 3
+  for (const w of words) {
+    const at = lower.indexOf(w)
+    if (at < 0) return 0
+    const wordStart = at === 0 || /[\s›/:(-]/.test(lower.charAt(at - 1))
+    score = Math.min(score, at === 0 ? 3 : wordStart ? 2 : 1)
+  }
+  return score
+}
+
+/**
+ * The entries a search shows, best first: titles are matched first (whole words, no fuzzy
+ * letter-skipping, so "prod" never finds "Turn on Referral pop-up"); only when no title matches
+ * are the hint and extra words searched.
+ */
+export function filterCommands(list: EditorCommand[], query: string): EditorCommand[] {
+  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  if (!words.length) return list
+  const byTitle = list
+    .map((c, i) => ({ c, i, score: matchScore(c.label, words) }))
+    .filter((m) => m.score > 0)
+  if (byTitle.length) return byTitle.sort((a, b) => b.score - a.score || a.i - b.i).map((m) => m.c)
+  return list.filter((c) =>
+    [c.hint ?? '', ...(c.keywords ?? [])].some((text) => matchScore(text, words) > 0),
+  )
 }
