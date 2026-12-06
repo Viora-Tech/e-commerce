@@ -9,7 +9,12 @@ const requestSlot = cache(async (): Promise<RequestSlot> => {
   const { gate, tickets } = renderGate()
   const id = (await headers()).get(RENDER_TICKET_HEADER)
   const ticket = id ? tickets.get(id) : undefined
-  return new RequestSlot(gate, ticket?.priority ?? PRIORITY.visitor, ticket?.signal)
+  return new RequestSlot(
+    gate,
+    ticket?.priority ?? PRIORITY.visitor,
+    ticket?.signal,
+    ticket?.noWait ?? false,
+  )
 })
 
 /**

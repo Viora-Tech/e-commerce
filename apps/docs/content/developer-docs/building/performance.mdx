@@ -331,6 +331,14 @@ reloads usually gets the warmed page. During an import nothing is warmed until t
   one slot. While anyone has waited 5 s, crawler page requests get `503` with `Retry-After: 30`
   from the proxy (robots.txt, sitemaps and feeds never). A visitor who disconnects leaves the line,
   and a render under way stops before its next section. `0` turns the limit off.
+- `STOREFRONT_RENDER_QUEUE_MAX` (default 24): the line's cap (`lib/render-admission.ts`). Once
+  that many wait, or the oldest has waited 15 s, a new visitor's page request does not join: a plain
+  HTML page is drawn from the render cache if every part is there, else (and for React pages) the
+  proxy answers a small `503` busy page with `Retry-After: 5` that reloads itself. Prefetches and
+  prerenders (`Next-Router-Prefetch`, `Sec-Purpose`/`Purpose: prefetch`, `X-Moz: prefetch`) are
+  shed as soon as anyone waits. Shoppers (cart or sign-in cookie) keep their place up to four times
+  the cap, which no one passes. Each shed is counted (`shed` in the memory report) and logged at
+  most every 10 s with its fetch headers. `0` turns the cap off (prefetches are still shed).
 
 ### Scans and unknown paths
 
