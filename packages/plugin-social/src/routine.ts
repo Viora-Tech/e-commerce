@@ -27,7 +27,7 @@ async function pickRoutineProducts(
     eq(product.status, 'active'),
     sql`exists (select 1 from ${productMedia} pm where pm.product_id = ${product.id})`,
     sql`not exists (select 1 from social_post sp where sp.product_id = ${product.id}
-      and sp.status not in ('cancelled', 'failed') and sp.created_at > ${since})`,
+      and sp.status not in ('cancelled', 'failed') and sp.created_at > ${since.toISOString()})`,
   ]
   if (routine.productSource === 'collection' && routine.collectionId) {
     conditions.push(
