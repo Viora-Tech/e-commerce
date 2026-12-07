@@ -86,6 +86,8 @@ function listWhere(input: ProductListInput, lowThreshold: number) {
           ilike(product.title, `%${input.search}%`),
           ilike(product.productType, `%${input.search}%`),
           ilike(product.vendor, `%${input.search}%`),
+          // A store address (`/products/<handle>`), e.g. the theme editor following its canvas.
+          ilike(product.handle, `%${input.search}%`),
           sql`exists (
             select 1 from variant v
             where v.product_id = ${product.id} and v.archived_at is null

@@ -8,22 +8,28 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useState } from 'react'
 import { customizeContent, sectionSortLabels } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
-import { CHROME_FOCUS, CHROME_TRANSITION } from '@/lib/customize-chrome'
+import { CHROME_FOCUS, CHROME_GROUP_LABEL, CHROME_TRANSITION } from '@/lib/customize-chrome'
 import { type CustomizeDoc, zoneSections } from '@/lib/customize-doc'
 import { sectionName } from '@/lib/customize-insert'
+import { layerMatches } from '@/lib/customize-layers'
 import { useCustomizePuck } from '@/lib/customize-puck'
 import AddSectionPopover from './add-section-popover'
 import SectionTreeEntry from './section-tree-entry'
 
 type SectionGroupProps = {
   title: string
-  /** The header and footer groups show on every page: a quiet chip says so. */
+  /** The header and footer groups show on every page: "· On every page" after the title. */
   everyPage?: boolean
   zone: string
   group: GroupKey | null
+  /** The Layers search: only matching rows show, without drag or "Add section". */
+  query: string
 }
 
 type Item = { id: string; name: string }
+
+/** Keeps a filtered row's name where it sits with a drag grip (the grip is a 2rem button). */
+const NO_HANDLE = <span aria-hidden className="block size-8 shrink-0" />
 
 type Store = Parameters<Parameters<typeof useCustomizePuck>[0]>[0]
 
@@ -56,17 +62,32 @@ function rowsKey(s: Store, zone: string): string {
 }
 
 /**
+ * The zone indexes of the sections the search keeps, as one JSON string (`[]` when none),
+ * or '' while there is no search.
+ */
+function matchesKey(s: Store, zone: string, query: string): string {
+  if (!query.trim()) return ''
+  const labelOf = (type: string) => s.config.components[type]?.label ?? type
+  return JSON.stringify(
+    zoneSections(s.appState.data as unknown as CustomizeDoc, zone).flatMap((section, i) =>
+      layerMatches(section, labelOf, query) ? [i] : [],
+    ),
+  )
+}
+
+/**
  * One block of the Layers tree (Figma 392:5543 "Section groups": "Header group · On every
- * page", "Template: Home page", "Footer group · On every page"): a collapsible 12px semibold
- * heading, the sections as draggable rows with an insert line between each pair, and
+ * page", "Template", "Footer group · On every page", Figma 682:82056): a small muted heading
+ * in sentence case (owner, 5 Dec: never capitals) that folds the group, the sections as draggable rows with an insert line between each pair, and
  * "+ Add section" closing the group.
  */
-export default function SectionGroup({ title, everyPage, zone, group }: SectionGroupProps) {
+export default function SectionGroup({ title, everyPage, zone, group, query }: SectionGroupProps) {
   // Hooks
   const copy = useCopy(customizeContent.tree)
   const groups = useCopy(customizeContent.groups)
   const dispatch = useCustomizePuck((s) => s.dispatch)
   const key = useCustomizePuck((s) => rowsKey(s, zone))
+  const matches = useCustomizePuck((s) => matchesKey(s, zone, query))
   const reducedMotion = useReducedMotion()
   const [open, setOpen] = useState(true)
   // The rows on screen when the tree first drew; only rows added later animate in.
@@ -88,6 +109,10 @@ export default function SectionGroup({ title, everyPage, zone, group }: SectionG
     dispatch({ type: 'setUi', ui: { itemSelector: { index: moved.to, zone } } })
   }
 
+  // Early returns
+  const shown = matches ? (JSON.parse(matches) as number[]) : null
+  if (shown && shown.length === 0) return null
+
   // Render logic
   const items = itemsOf(key)
   const count = items.length
@@ -97,30 +122,34 @@ export default function SectionGroup({ title, everyPage, zone, group }: SectionG
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
+        aria-expanded={open || Boolean(shown)}
         aria-label={copy.groupToggle(title)}
         className={cn(
-          'group/heading flex h-7 items-center gap-1.5 rounded-md px-2 text-left text-xs leading-[1.0625rem] font-semibold text-foreground',
+          'group/heading flex h-7 items-center gap-1 rounded-md px-2 text-left hover:text-foreground',
+          CHROME_GROUP_LABEL,
           CHROME_TRANSITION,
           CHROME_FOCUS,
         )}
       >
-        <ChevronDown
-          aria-hidden
-          className={cn(
-            'size-3 transition-transform duration-200 motion-reduce:transition-none',
-            !open && '-rotate-90',
-          )}
-        />
-        <span className="min-w-0 flex-1 truncate">{title}</span>
+        <span className="min-w-0 truncate">{title}</span>
         {everyPage ? (
-          <span className="shrink-0 rounded-full bg-muted px-1.5 py-px text-micro leading-4 font-medium text-muted-foreground">
+          <span className="min-w-0 shrink truncate font-normal">
+            <span aria-hidden>· </span>
             {groups.everyPage}
           </span>
         ) : null}
+        <ChevronDown
+          aria-hidden
+          className={cn(
+            'ml-auto size-3 shrink-0 transition-[opacity,transform] duration-200 motion-reduce:transition-none',
+            open || shown
+              ? 'opacity-0 group-hover/heading:opacity-100 group-focus-visible/heading:opacity-100'
+              : '-rotate-90',
+          )}
+        />
       </button>
       <AnimatePresence initial={false}>
-        {open ? (
+        {open || shown ? (
           <motion.div
             key="rows"
             initial={reducedMotion ? false : { height: 0, opacity: 0 }}
@@ -134,27 +163,43 @@ export default function SectionGroup({ title, everyPage, zone, group }: SectionG
               {count === 0 ? (
                 <p className="px-2 py-1.5 text-xs text-muted-foreground">{copy.empty}</p>
               ) : null}
-              <SortableList
-                items={items}
-                onReorder={handleReorder}
-                getTitle={(i) => i.name}
-                labels={sectionSortLabels}
-                className="flex flex-col gap-0.5"
-                renderItem={(item, { handle }) => {
-                  const index = items.indexOf(item)
-                  return (
-                    <SectionTreeEntry
-                      zone={zone}
-                      group={group}
-                      index={index}
-                      count={count}
-                      handle={handle}
-                      isNew={!initialIds.has(item.id)}
-                    />
-                  )
-                }}
-              />
-              <AddSectionPopover zone={zone} group={group} index={count} count={count} />
+              {shown ? (
+                shown.map((index) => (
+                  <SectionTreeEntry
+                    key={items[index]?.id ?? index}
+                    zone={zone}
+                    group={group}
+                    index={index}
+                    count={count}
+                    handle={NO_HANDLE}
+                    isNew={false}
+                  />
+                ))
+              ) : (
+                <SortableList
+                  items={items}
+                  onReorder={handleReorder}
+                  getTitle={(i) => i.name}
+                  labels={sectionSortLabels}
+                  className="flex flex-col gap-0.5"
+                  renderItem={(item, { handle }) => {
+                    const index = items.indexOf(item)
+                    return (
+                      <SectionTreeEntry
+                        zone={zone}
+                        group={group}
+                        index={index}
+                        count={count}
+                        handle={handle}
+                        isNew={!initialIds.has(item.id)}
+                      />
+                    )
+                  }}
+                />
+              )}
+              {shown ? null : (
+                <AddSectionPopover zone={zone} group={group} index={count} count={count} />
+              )}
             </div>
           </motion.div>
         ) : null}

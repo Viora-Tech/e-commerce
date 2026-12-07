@@ -1,6 +1,8 @@
 import { headers } from 'next/headers'
 import { forwardToReactPage } from '@/lib/plain-html/forward'
 import { renderPlainPage } from '@/lib/plain-html/render'
+import { busyResponse } from '@/lib/render-admission'
+import { isRenderBusy } from '@/lib/render-gate'
 import { withEvlog } from '@/lib/request-log'
 
 type Params = { params: Promise<{ storeId: string; path?: string[] }> }
@@ -8,11 +10,17 @@ type Params = { params: Promise<{ storeId: string; path?: string[] }> }
 /**
  * A storefront page sent as plain HTML (Preferences › Storefront speed, `lib/plain-html`): the
  * proxy rewrites `/` and `/pages/<handle>` here for a store with the switch on. A page that
- * cannot go out plain yet is handed back to the React page through this same server.
+ * cannot go out plain yet is handed back to the React page through this same server. While the
+ * render queue is full the proxy lets a page in for its cached parts only; a part that would need
+ * a render answers with the busy page (`lib/render-admission.ts`).
  */
 async function answer(req: Request, { params }: Params): Promise<Response> {
   const { storeId } = await params
-  const result = await renderPlainPage(storeId)
+  const result = await renderPlainPage(storeId).catch((error: unknown) => {
+    if (isRenderBusy(error)) return null
+    throw error
+  })
+  if (!result) return busyResponse(req.method)
   if ('skip' in result) {
     const page = await forwardToReactPage(req)
     // Why this page is not plain yet, for whoever is checking the switch (`curl -I`).

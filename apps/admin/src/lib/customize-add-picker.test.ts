@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest'
+import {
+  filterCategories,
+  firstItem,
+  type PickerCategory,
+  pickerRows,
+  stepRow,
+} from './customize-add-picker'
+
+const item = (key: string, label: string, description = '', handle?: string) => ({
+  key,
+  label,
+  description,
+  type: key,
+  handle,
+  add: { kind: 'type' as const, type: key },
+})
+
+const CATEGORIES: PickerCategory[] = [
+  { id: 'banners', title: 'Banners', items: [item('Hero', 'Hero'), item('Cta', 'Call to action')] },
+  { id: 'text', title: 'Text', items: [item('RichText', 'Rich text', 'Formatted text')] },
+  { id: 'imported', title: 'Theme', items: [item('i1', 'Marquee', '', 'zd-marquee')] },
+]
+
+describe('add picker rows', () => {
+  it('shows the items of open categories only', () => {
+    const rows = pickerRows(CATEGORIES, new Set(['text']), false)
+    expect(rows.map((r) => r.key)).toEqual(['c:banners', 'c:text', 'RichText', 'c:imported'])
+  })
+
+  it('opens every category while searching', () => {
+    const rows = pickerRows(filterCategories(CATEGORIES, 'text'), new Set(), true)
+    expect(rows.map((r) => r.key)).toEqual(['c:text', 'RichText'])
+  })
+
+  it('matches names, descriptions and file names', () => {
+    expect(filterCategories(CATEGORIES, 'formatted')[0]?.items[0]?.key).toBe('RichText')
+    expect(filterCategories(CATEGORIES, 'zd-marq')[0]?.items[0]?.key).toBe('i1')
+    expect(filterCategories(CATEGORIES, 'zzz')).toEqual([])
+  })
+
+  it('steps through the rows with wrap-around', () => {
+    const rows = pickerRows(CATEGORIES, new Set(['banners']), false)
+    expect(stepRow(rows, null, 1)).toBe('c:banners')
+    expect(stepRow(rows, null, -1)).toBe('c:imported')
+    expect(stepRow(rows, 'c:banners', 1)).toBe('Hero')
+    expect(stepRow(rows, 'c:imported', 1)).toBe('c:banners')
+    expect(stepRow([], null, 1)).toBeNull()
+  })
+
+  it('previews the first item before the pointer reaches one', () => {
+    expect(firstItem(pickerRows(CATEGORIES, new Set(['text']), false))?.key).toBe('RichText')
+    expect(firstItem(pickerRows(CATEGORIES, new Set(), false))).toBeNull()
+  })
+})

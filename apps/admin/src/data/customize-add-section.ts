@@ -1,25 +1,58 @@
-/** Copy for Customize › Add section: the section/block browser, the apps tab and the audit tab. */
+/** Copy for Customize › Add section: the section/block browser, the apps tab and the audit panel. */
 export const addSectionContent = {
   addSection: {
-    search: 'Search layouts',
-    kinds: { label: 'What to add', sections: 'Sections', blocks: 'Blocks' },
+    search: 'Search sections',
+    searchBlocks: 'Search blocks',
+    /** The popover's tabs: Sections | Apps, or Blocks | Apps inside a section. */
+    tabs: { sections: 'Sections', blocks: 'Blocks', apps: 'Apps', mine: 'My sections' },
+    tabsLabel: 'What to add',
     toggleGroup: (name: string) => `Show or hide ${name}`,
     empty: 'No sections match',
+    emptyBlocks: 'No blocks match',
     emptyHint: 'Try another word, or clear the search.',
-    clearSearch: 'Clear search',
     by: (source: string) => `by ${source}`,
-    add: 'Add',
     picture: (label: string) => `${label} with its default settings`,
-    title: 'Add section',
+    /** The preview's button and the row's "+". */
+    add: 'Add section',
+    addBlock: 'Add block',
+    addNamed: (label: string) => `Add ${label}`,
+    /** Shopify's "Generate" entry; no backend yet. */
+    generate: { label: 'Generate a section with AI', soon: 'Soon' },
+    /** Sections offered at the top level that are build-your-own blocks. */
+    build: { layout: 'Layout', elements: 'Elements' },
+    /** The short groups sections are listed in (`lib/customize-picker-groups.ts`). */
+    groups: {
+      new: 'New',
+      hero: 'Hero',
+      products: 'Products',
+      collections: 'Collections',
+      productPage: 'Product page',
+      promo: 'Promotions',
+      story: 'Story and trust',
+      logos: 'Logos and brands',
+      text: 'Text and features',
+      numbers: 'Numbers and team',
+      media: 'Media',
+      engage: 'Engage',
+      popups: 'Pop-ups and chat',
+      more: 'More',
+    },
+    preview: {
+      styles: 'Styles',
+      style: (style: string) => `Add the ${style} style`,
+      stylePicture: (label: string, style: string) => `${label}, ${style} style`,
+      imported: "A section from your theme. It starts with the theme's own settings.",
+      saved: (date: string) => `Your saved section, from ${date}`,
+      hint: 'Point at a section to see it here.',
+    },
+    /** Where the new section goes, under the list (Figma 1231:163). */
+    lands: {
+      after: (name: string, where: string) => `Goes in after ${name}, ${where}`,
+      first: (where: string) => `Goes in at the top, ${where}`,
+      where: { header: 'in the header', footer: 'in the footer', template: 'on this page' },
+    },
     limit: (max: number) =>
       `This page has ${max} sections, the most one page can hold. Remove or hide one to add another.`,
-    styles: {
-      title: (label: string) => `${label}: choose a style`,
-      hint: 'Every setting stays editable after you add it.',
-      back: 'Back to all sections',
-      picture: (label: string, style: string) => `${label}, ${style} style`,
-      add: (style: string) => `Add the ${style} style`,
-    },
     descriptions: {
       Hero: 'A large banner with a heading, text and a button',
       ImageBanner: 'A full-width image with a caption over it',
@@ -101,6 +134,24 @@ export const addSectionContent = {
       Badge: 'A small label such as New or Sale',
       ProductCard: 'One product you choose, as a card',
       CustomHtml: 'Your own HTML or an embed code, checked for safety',
+      SaleCountdown: 'A sale message with a code and a button to shop it',
+      ProductLaunch: 'A coming-soon drop with an email signup',
+      OffersStrip: 'Bank, EMI and UPI offers in a row of cards',
+      StoreLocator: 'Your shop address, opening hours and a map',
+      ImageComparison: 'Two pictures with a slider to compare them',
+      ProductSpecs: "The product's specifications in a list",
+      ProductSizeGuide: 'A size guide shoppers can open from the product',
+      ProductSizeTable: 'Sizes and measurements in a table',
+      ProductTabs: 'Description, specs and shipping in tabs',
+      ProductSpecStrip: 'Key specs as a strip of big numbers',
+      ProductFeatures: "The product's features with pictures",
+      ProductReviews: "The product's reviews and rating",
+      Reviews: 'Your store reviews with the star rating',
+      StickyAtc: 'An add-to-cart bar that stays on screen while scrolling',
+      MobileDock: 'A bar of shortcuts at the bottom of phone screens',
+      SignupPopup: 'A pop-up that asks for an email, with an offer',
+      WhatsappChat: 'A WhatsApp chat button in the corner',
+      CookieBanner: 'A cookie notice with accept and decline',
       // The Reviews app's sections (Apps tab, while the app is installed).
       'reviews/Carousel': 'Your published reviews in a row that moves by itself',
       'reviews/Testimonials': 'A few of your best reviews as large quotes',
@@ -110,7 +161,6 @@ export const addSectionContent = {
       'reviews/Summary': 'An AI summary of what customers say about the product',
       'reviews/Questions': 'Shoppers ask about the product; your answers show here',
     } as Record<string, string>,
-    tabs: { sections: 'Sections', apps: 'Apps', mine: 'My sections' },
     appsEmpty: {
       title: 'No app blocks yet',
       body: "Install Back in stock, Delhivery or Shiprocket to add blocks like a 'Notify me' button or delivery-date checker here.",
@@ -118,8 +168,6 @@ export const addSectionContent = {
     },
   },
   audit: {
-    tabs: { sections: 'Sections', audit: 'Audit' },
-    tabsLabel: 'Sections or audit',
     hint: 'Things on this page shoppers could trip over. Pick one to fix it.',
     empty: 'Nothing to fix',
     emptyHint: 'Pictures have descriptions, buttons go somewhere and the colours are easy to read.',

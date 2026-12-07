@@ -347,9 +347,10 @@ function ShipmentsContent() {
             onQueryChange={(next) => setQ({ query: next, page: 1 })}
             onClearAll={() => setQ({ ...CLEAR_SHIPMENT_FILTERS, query: '', page: 1 })}
             {...(filterable ? { filterGroups: groups } : {})}
-            views={
+            tabs={
               // The shipping pipeline in plain sight (To book → … → RTO), not behind a dropdown
-              // (audit #39). To be picked up adds its manifests, one page per pickup.
+              // (audit #39), in its own row so the search below is easy to find (owner, 7 Dec
+              // 2026). To be picked up adds its manifests, one page per pickup.
               <div className="flex flex-wrap items-center gap-2">
                 <PillTabs<ShipmentTab>
                   value={tab}

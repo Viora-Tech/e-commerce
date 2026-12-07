@@ -78,6 +78,8 @@ describe('theme templates', () => {
     )
     expect(preview.draft).toBe(true)
     expect(types(preview.data)).toEqual(['RichText', 'Hero'])
+    // The saved template comes along, so the editor can tell a no-op draft from an edit.
+    expect(types(preview.saved as TemplateData)).toEqual(types(defaultTemplate('home')))
 
     expect(await inStore(storeId, (tx) => commitTemplateDrafts(tx, main.id))).toBe(1)
     const saved = await inStore(storeId, (tx) => loadTemplate(tx, main.id, 'home'))

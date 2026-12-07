@@ -1,5 +1,5 @@
 import { EmiOffersBlock, type EmiOffersContext } from '@commerce/blocks'
-import type { AppBlockDefinition } from '@commerce/plugins'
+import type { AppBlockDefinition, AppEmbedDefinition } from '@commerce/plugins'
 import { EMI_PAY_LATER_ID } from './offer'
 
 function render(props: { puck?: { metadata?: Record<string, unknown> } }) {
@@ -28,5 +28,32 @@ export const emiBlocks: AppBlockDefinition[] = [
     fields: {},
     defaultProps: {},
     render: render as unknown as AppBlockDefinition['render'],
+  },
+]
+
+const yesNo = [
+  { label: 'Show', value: true },
+  { label: 'Hide', value: false },
+]
+
+/**
+ * The app's embed, "EMI offers" in Customize → App embeds: where the store shows the EMI offer.
+ * Off until the merchant turns it on (installing the app shows nothing by itself). On, it shows
+ * the card under the price on product pages and the "or ₹X/month" line on product cards, each
+ * one a setting. It draws nothing of its own: the product page and the product cards read it
+ * (`emiPlacement` in `@commerce/core/theme`, which also carries the older switches over).
+ */
+export const emiEmbeds: AppEmbedDefinition[] = [
+  {
+    type: `${EMI_PAY_LATER_ID}/Offers`,
+    label: 'EMI offers',
+    description: 'Shows the monthly EMI price to shoppers in India.',
+    fields: {
+      underPrice: { type: 'radio', label: 'Under the price on product pages', options: yesNo },
+      onCards: { type: 'radio', label: 'On product cards', options: yesNo },
+    },
+    defaultProps: { underPrice: true, onCards: true },
+    enabledByDefault: false,
+    render: () => null,
   },
 ]

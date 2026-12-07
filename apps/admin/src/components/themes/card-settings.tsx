@@ -76,14 +76,6 @@ export default function CardSettings({ theme, onChange }: CardSettingsProps) {
         weight="normal"
       />
       <SwitchRow
-        label={copy.cards.emi}
-        description={copy.cards.emiHelp}
-        // Unset reads as on: our own themes show it until turned off (`cardShowsEmi`).
-        checked={cards.showEmi ?? true}
-        onChange={(showEmi) => setCards({ showEmi })}
-        weight="normal"
-      />
-      <SwitchRow
         label={copy.cards.hoverImage}
         checked={cards.hoverImage}
         onChange={(hoverImage) => setCards({ hoverImage })}

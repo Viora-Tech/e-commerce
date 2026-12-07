@@ -2,7 +2,7 @@
 
 import type { Field } from '@puckeditor/core'
 import type { FieldLike } from '@/lib/customize-field-shape'
-import InspectorCard from './inspector-card'
+import FoldedGroup from './folded-group'
 import SettingsGroupBody from './settings-group-body'
 
 type SectionSettingsGroupsProps = {
@@ -15,8 +15,8 @@ type GroupField = { label?: string; objectFields?: Record<string, Field> }
 
 /**
  * The Layout / Spacing / Style / Advanced settings every section shares (and a custom block's
- * Size / Typography / Colour / Corners), on the Advanced tab: one bordered card per group,
- * open, as the Figma inspector's Layout, Spacing and Typography cards (369:9692).
+ * Size / Typography / Colour / Corners), under the section's own fields: one folded row per
+ * group with a chevron, as Figma 1229:163's "Color and spacing" and "Custom CSS" rows.
  */
 export default function SectionSettingsGroups({
   field,
@@ -39,7 +39,7 @@ export default function SectionSettingsGroups({
   return (
     <>
       {groups.map(([key, group]) => (
-        <InspectorCard key={key} title={group.label ?? key}>
+        <FoldedGroup key={key} title={group.label ?? key}>
           <SettingsGroupBody
             group={key}
             fields={group.objectFields ?? {}}
@@ -47,7 +47,7 @@ export default function SectionSettingsGroups({
             onChange={(subKey, next) => handleChange(key, subKey, next)}
             onPatch={(patch) => handlePatch(key, patch)}
           />
-        </InspectorCard>
+        </FoldedGroup>
       ))}
     </>
   )

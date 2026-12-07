@@ -6,12 +6,21 @@ export const inspectorContent = {
     inside: (name: string) => `In ${name}`,
     remove: (name: string) => `Remove ${name}`,
     label: 'Section settings',
-    tabs: { basic: 'Basic', advanced: 'Advanced' },
-    content: 'Content',
-    tabHints: {
-      basic: 'Basic: everyday changes',
-      advanced: 'Advanced: layout, spacing and style',
+    /** The small line above the name (Figma 1229:163): where the section sits. */
+    context: {
+      template: (page: string) => `Template · ${page}`,
+      header: 'Header group',
+      footer: 'Footer group',
     },
+    close: 'Close settings',
+    more: (name: string) => `More for ${name}`,
+    duplicate: 'Duplicate',
+    hide: 'Hide',
+    show: 'Show',
+    askForChanges: 'Ask for changes',
+    /** The red button at the bottom of the panel. */
+    removeSection: 'Remove section',
+    removeBlock: 'Remove block',
   },
   bar: {
     themes: 'Themes',
@@ -43,6 +52,7 @@ export const inspectorContent = {
     codePublished: (n: number) =>
       n === 1 ? '1 file from Edit code published too.' : `${n} files from Edit code published too.`,
     upToDate: 'All changes saved',
+    saving: 'Saving…',
     draftFailed: 'Could not keep your draft. Check your connection.',
     discard: 'Discard',
     discarded: 'Changes discarded',
@@ -51,7 +61,11 @@ export const inspectorContent = {
     editCode: 'Edit code',
     versions: 'Version history',
     aiConnected: 'AI connected',
-    account: 'Your account',
+    /** The ⋯ menu's views of the left panel that have no rail button (Figma 682:82056). */
+    audit: 'Audit this page',
+    appEmbeds: 'App embeds',
+    previewDark: 'Preview in dark mode',
+    previewLight: 'Preview in light mode',
   },
   image: {
     choose: 'Choose image',
@@ -122,14 +136,22 @@ export const inspectorContent = {
     },
   },
   panels: {
-    sections: 'Layers',
-    addSection: 'Add',
+    searchLayers: 'Search layers',
+    closeSearch: 'Close search',
+    noLayers: (query: string) => `No layers match “${query}”`,
     theme: 'Theme settings',
     pages: 'Pages',
+    /** The page picker's Checkout: opens the Checkout editor (Settings → Checkout). */
+    checkout: 'Checkout',
+    checkoutHint: 'Checkout editor',
     newPage: 'New page',
     apps: 'App embeds',
     settings: 'Page settings',
     help: 'Help',
+    audit: 'Audit',
+    media: 'Media',
+    mediaSoon:
+      'Your store’s pictures will be here, ready to drag onto the page. For now, pick a picture in an image setting.',
   },
   link: {
     placeholder: 'Choose a link',

@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest'
 import {
   changedSettings,
   fontChoices,
-  importedGroupIcon,
   importedGroupSummary,
   swatchHex,
 } from './imported-theme-settings'
@@ -91,13 +90,6 @@ describe('importedGroupSummary', () => {
 })
 
 describe('Theme settings helpers', () => {
-  it('picks an icon by the group name', () => {
-    expect(importedGroupIcon('Logo')).toBe('brand')
-    expect(importedGroupIcon('Colors')).toBe('colours')
-    expect(importedGroupIcon('Social media')).toBe('social')
-    expect(importedGroupIcon('Animations')).toBe('other')
-  })
-
   it('offers the store fonts in the same weight, the current one first', () => {
     const choices = fontChoices('assistant_n7')
     expect(choices[0]).toEqual({ label: 'Assistant', value: 'assistant_n7' })

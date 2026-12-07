@@ -7,7 +7,15 @@ import {
   type TemplateKind,
   templateName,
 } from '@commerce/core/theme'
-import { editorGlyphs, Home, type IconComponent, Lock, Plus, UserCircle } from '@commerce/ui/icons'
+import {
+  editorGlyphs,
+  Home,
+  type IconComponent,
+  Lock,
+  Plus,
+  ShoppingCart,
+  UserCircle,
+} from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import {
   Command,
@@ -20,6 +28,7 @@ import {
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
 import { CHROME_META } from '@/lib/customize-chrome'
+import { routes } from '@/lib/routes'
 import type { useTemplateManager } from '@/lib/use-template-manager'
 import TemplateAlternateMenu, { type AlternateAction } from './template-alternate-menu'
 import type { TemplateRef } from './template-picker'
@@ -41,7 +50,7 @@ type TemplateListProps = {
 
 /**
  * Figma's page list (381:6609 in the Pages panel, 369:125349 in the top bar's popover): a 40px
- * search, uppercase "PAGES" / "TEMPLATES" labels, 35px rows with the kind's glyph, the open one
+ * search, sentence-case "Pages" / "Templates" labels, 35px rows with the kind's glyph, the open one
  * tinted rather than ticked. The kinds' own headings stay for screen readers only.
  */
 const LOOK =
@@ -101,6 +110,12 @@ export default function TemplateList({
   const panels = useCopy(customizeContent.panels)
 
   // Event handlers
+  const openCheckout = () => {
+    onAction?.()
+    const here = `${window.location.pathname}${window.location.search}`
+    // A full load, so an edit still waiting to be written asks before leaving.
+    window.location.assign(`${routes.settings.checkoutEditor()}?from=${encodeURIComponent(here)}`)
+  }
   const handleAction = (kind: AlternateKind, suffix: string, action: AlternateAction) => {
     onAction?.()
     if (action === 'duplicate') void manager.duplicate(kind, suffix)
@@ -117,7 +132,7 @@ export default function TemplateList({
           <div key={section}>
             <p
               className={cn(
-                'pt-4 pb-2 text-xs leading-[1.0625rem] font-medium tracking-[0.04em] text-muted-foreground uppercase',
+                'pt-4 pb-2 text-xs leading-[1.0625rem] font-medium text-muted-foreground',
                 fill ? 'px-0' : 'px-2',
               )}
             >
@@ -180,6 +195,17 @@ export default function TemplateList({
                 )
               },
             )}
+            {section === 'pages' ? (
+              // Checkout is not a theme template: it opens the Checkout editor (Settings →
+              // Checkout), whose exit comes back here.
+              <CommandGroup heading={panels.checkout}>
+                <CommandItem value={panels.checkout} onSelect={openCheckout} className={ITEM}>
+                  <ShoppingCart aria-hidden weight="regular" />
+                  <span className="min-w-0 flex-1 truncate">{panels.checkout}</span>
+                  <span className={`shrink-0 ${CHROME_META}`}>{panels.checkoutHint}</span>
+                </CommandItem>
+              </CommandGroup>
+            ) : null}
             {section === 'pages' && !fill ? (
               // cmdk sorts items within their group, so this one has its own.
               <CommandGroup>

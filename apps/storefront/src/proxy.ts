@@ -2,6 +2,7 @@ import { loadEnv, settingsSecret } from '@commerce/config'
 import { withQuery } from '@commerce/core/redirects'
 import { THEME_PREVIEW_PARAM } from '@commerce/core/theme'
 import { THEME_DESIGN_MODE_PARAM } from '@commerce/core/theme-design-mode'
+import { logger } from '@commerce/observability/logging'
 import { type NextRequest, NextResponse } from 'next/server'
 import { FEED_FILES } from './data/product-feed'
 import { SEO_FILES } from './data/seo'
@@ -44,6 +45,7 @@ import { marketsOf, resolve, routeOwnHost, watchRouting } from './lib/proxy-host
 import { honoPreviewMove, marketMove, orderTokenMove } from './lib/proxy-moves'
 import { finishPageResponse } from './lib/proxy-page-response'
 import { redirectFor } from './lib/redirects'
+import { admission, busyResponse, isSpeculative, noteShed } from './lib/render-admission'
 import {
   PRIORITY,
   RETRY_AFTER_S,
@@ -86,6 +88,9 @@ let edgeTtl: number | null = null
 /** `STOREFRONT_EDGE_TTL`, read once per process. */
 const edgeTtlSeconds = () =>
   (edgeTtl ??= loadEnv(process.env).STOREFRONT_EDGE_TTL ?? DEFAULT_EDGE_TTL)
+
+/** When a shed page request was last logged (`lib/render-admission.ts` noteShed). */
+const shedLog = { lastLogAt: 0 }
 
 let plainKilled: boolean | null = null
 /** `STOREFRONT_PLAIN_HTML=off`, read once per process: no page goes out as plain HTML. */
@@ -192,8 +197,10 @@ async function routeRequest(
   const route = routeForStore(storeId, pick.pathname)
   if (route.kind === 'forbidden') return new NextResponse('Not found', { status: 404 })
 
-  // The render queue (`lib/render-gate.ts`): while someone has waited 5 s for a render, a
-  // crawler's page request is turned away with a 503 rather than joining the line.
+  // The render queue (`lib/render-gate.ts`, `lib/render-admission.ts`): while it is backed up, a
+  // prefetch, a crawler and then any visitor is shed rather than joining the line. A crawler gets
+  // a 503; anyone else gets the page only if the render cache holds it (plain HTML, below), else
+  // the busy page. Shoppers keep their place until the much longer hard cap.
   const priority = renderPriority(
     request.headers.get('user-agent'),
     SHOPPER_COOKIES.some((name) => request.cookies.has(name)),
@@ -203,7 +210,25 @@ async function routeRequest(
     (request.method === 'GET' || request.method === 'HEAD') &&
     !(SEO_FILES as readonly string[]).includes(pick.pathname) &&
     !(FEED_FILES as readonly string[]).includes(pick.pathname)
-  if (page && priority === PRIORITY.bot && renderGate().gate.congested()) {
+  const queue = page ? renderGate() : null
+  const shed =
+    queue !== null &&
+    admission({
+      gate: queue.gate,
+      limits: queue.limits,
+      priority,
+      speculative: isSpeculative(request.headers),
+    }) === 'shed'
+  if (queue && shed) {
+    const log = noteShed(
+      queue.gate,
+      shedLog,
+      { path: pick.pathname, headers: request.headers },
+      Date.now(),
+    )
+    if (log) logger.warn('storefront render queue full: page request shed', log)
+  }
+  if (shed && priority === PRIORITY.bot) {
     return new NextResponse('Busy, please retry shortly', {
       status: 503,
       headers: {
@@ -220,7 +245,8 @@ async function routeRequest(
   withNonce(headers)
   headers.set('x-store-id', storeId)
   // Its place in the render queue, and the signal that tells the render its visitor has gone.
-  if (page) headers.set(RENDER_TICKET_HEADER, renderGate().tickets.issue(request.signal, priority))
+  // A shed request may not wait: it is drawn from the render cache or not at all.
+  if (queue) headers.set(RENDER_TICKET_HEADER, queue.tickets.issue(request.signal, priority, shed))
   if (route.kind === 'rewrite' && route.missing) headers.set(MISSING_ROUTE_HEADER, '1')
   const country = visitorCountry(request.headers)
   if (country) headers.set('x-visitor-country', country)
@@ -351,6 +377,9 @@ async function routeRequest(
       handedBack,
       resting: honoResting(),
     })
+  // A shed request that is not a plain HTML page (whose route can serve the cached parts and
+  // answers a miss itself) or a Hono product page (another service) gets the busy page now.
+  if (shed && !plain && !hono) return busyResponse(request.method)
   if ((plain || hono) && shared) headers.set('x-edge-cache-control', shared)
   // A shared copy goes to visitors from every region, so where the banner depends on the region
   // it is drawn without one and the browser asks `/api/consent-region` (`lib/consent-cookie.ts`).

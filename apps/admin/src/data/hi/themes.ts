@@ -1,7 +1,7 @@
 import { siteConfig } from '@commerce/config/site'
 import { customizeContent } from '@/data/customize'
 import { themesContent } from '@/data/themes'
-import { translation } from '@/lib/i18n'
+import { translation, untranslated } from '@/lib/i18n'
 
 export default [
   translation(themesContent.tabs, {
@@ -151,9 +151,6 @@ export default [
     ratingHelp: 'Reviews ऐप के स्टार, उन प्रोडक्ट पर जिनके रिव्यू हैं।',
     quickAdd: 'क्विक ऐड दिखाएं',
     wishlist: 'विशलिस्ट दिखाएं',
-    emi: 'प्रोडक्ट कार्ड पर EMI दिखाएं',
-    emiHelp:
-      'कीमत के नीचे एक छोटी लाइन "या EMI पर ₹X/महीना", जब EMI & pay later ऐप चालू हो। विदेश के ग्राहकों को नहीं दिखती।',
   }),
   translation(customizeContent.bar, {
     themes: 'थीम',
@@ -183,6 +180,7 @@ export default [
       `सेव करने से कोड बदलें में सेव की गई ${n} फ़ाइल भी पब्लिश हो जाएगी, ताकि एक कदम में सब लाइव हो।`,
     codePublished: (n: number) => `कोड बदलें की ${n} फ़ाइल भी पब्लिश हो गई।`,
     upToDate: 'सारे बदलाव सेव हैं',
+    saving: 'सेव हो रहा है…',
     draftFailed: 'ड्राफ़्ट नहीं रखा जा सका। अपना कनेक्शन जाँचें।',
     discard: 'रद्द करें',
     discarded: 'बदलाव रद्द किए गए',
@@ -191,15 +189,19 @@ export default [
     editCode: 'कोड बदलें',
     versions: 'वर्शन हिस्ट्री',
     aiConnected: 'AI जुड़ा है',
-    account: 'आपका अकाउंट',
+    audit: 'इस पेज की जाँच',
+    appEmbeds: 'ऐप एम्बेड',
+    previewDark: 'डार्क मोड में प्रीव्यू',
+    previewLight: 'लाइट मोड में प्रीव्यू',
   }),
   translation(customizeContent.rail, {
     label: 'एडिटर पैनल',
     sections: 'लेयर',
     add: 'सेक्शन जोड़ें',
     pages: 'पेज',
-    apps: 'ऐप एम्बेड',
+    media: 'मीडिया',
     theme: 'थीम सेटिंग्स',
+    apps: 'ऐप एम्बेड',
     ai: 'AI से बनाएँ',
     settings: 'पेज सेटिंग्स',
     help: 'एडिटर में मदद',
@@ -245,6 +247,7 @@ export default [
       deselect: 'चुनाव हटाएँ',
       device: 'डिवाइस बदलें',
       fullView: 'पूरा पेज देखें',
+      commandBar: 'कुछ भी खोजें और चलाएँ',
       shortcuts: 'ये शॉर्टकट दिखाएँ',
     },
     guide: 'एडिटर गाइड खोलें',
@@ -256,6 +259,14 @@ export default [
     ],
   }),
   translation(customizeContent.themePanel, {
+    previewMode: 'प्रीव्यू मोड',
+    palette: 'पैलेट',
+    colourSchemes: 'रंग स्कीम',
+    schemesHelp: (mode: string) => `${mode} पेज कौन से रंग इस्तेमाल करें, चुनें।`,
+    schemeModes: { light: 'लाइट', dark: 'डार्क' },
+    schemeIn: { light: 'लाइट पेज', dark: 'डार्क पेज' },
+    pickScheme: (name: string) => `${name} इस्तेमाल करें`,
+    moreSettings: 'और सेटिंग',
     reset: 'प्रीसेट पर वापस',
     resetHelp: 'यह थीम जिस प्रीसेट से शुरू हुई, उसकी हर सेटिंग वापस लाएँ',
     colours: 'रंग',
@@ -386,9 +397,6 @@ export default [
     tipsTitle: 'शुरू करने के तरीक़े',
     tips: ['पेज पर किसी सेक्शन पर क्लिक करें।', 'बाईं ओर Layers में कोई चुनें।', 'रेल में + से नया जोड़ें।'],
   }),
-  translation(customizeContent.identity, {
-    title: (store: string, template: string) => `${store} · ${template}`,
-  }),
   translation(customizeContent.ai, {
     title: 'इस पेज पर आप क्या बनाना या बदलना चाहते हैं?',
     newChat: 'नई बातचीत',
@@ -442,14 +450,21 @@ export default [
     },
   }),
   translation(customizeContent.panels, {
-    sections: 'लेयर',
-    addSection: 'जोड़ें',
+    searchLayers: 'लेयर खोजें',
+    closeSearch: 'खोज बंद करें',
+    noLayers: (query: string) => `“${query}” से कोई लेयर नहीं मिली`,
     theme: 'थीम सेटिंग्स',
     pages: 'पेज',
+    checkout: 'चेकआउट',
+    checkoutHint: 'चेकआउट एडिटर',
     newPage: 'नया पेज',
     apps: 'ऐप एम्बेड',
     settings: 'पेज सेटिंग्स',
     help: 'मदद',
+    audit: 'जाँच',
+    media: 'मीडिया',
+    mediaSoon:
+      'आपके स्टोर की तस्वीरें यहाँ होंगी, पेज पर खींचकर डालने के लिए। अभी के लिए, इमेज सेटिंग में तस्वीर चुनें।',
   }),
   translation(customizeContent.groups, {
     header: 'हेडर',
@@ -459,7 +474,6 @@ export default [
     templates: 'टेम्पलेट',
     headerGroup: 'हेडर ग्रुप',
     footerGroup: 'फ़ुटर ग्रुप',
-    templateOf: (name: string) => `टेम्पलेट: ${name}`,
     everyPage: 'हर पेज पर',
   }),
   translation(customizeContent.inspector, {
@@ -468,12 +482,19 @@ export default [
     inside: (name: string) => `${name} के अंदर`,
     remove: (name: string) => `${name} हटाएँ`,
     label: 'सेक्शन की सेटिंग',
-    tabs: { basic: 'बेसिक', advanced: 'एडवांस्ड' },
-    content: 'कंटेंट',
-    tabHints: {
-      basic: 'बेसिक: रोज़ के बदलाव',
-      advanced: 'एडवांस्ड: लेआउट, स्पेसिंग और स्टाइल',
+    context: {
+      template: (page: string) => `टेम्पलेट · ${page}`,
+      header: 'हेडर ग्रुप',
+      footer: 'फ़ुटर ग्रुप',
     },
+    close: 'सेटिंग बंद करें',
+    more: (name: string) => `${name} के और विकल्प`,
+    duplicate: 'डुप्लिकेट',
+    hide: 'छिपाएँ',
+    show: 'दिखाएँ',
+    askForChanges: 'बदलाव के लिए पूछें',
+    removeSection: 'सेक्शन हटाएँ',
+    removeBlock: 'ब्लॉक हटाएँ',
   }),
   translation(customizeContent.removed, {
     title: (name: string) => `${name} हटा दिया गया`,
@@ -493,6 +514,56 @@ export default [
     publish: 'पब्लिश करें',
     saveAndPublish: 'सेव करके पब्लिश करें',
   }),
+  translation(customizeContent.addSection, {
+    search: 'सेक्शन खोजें',
+    searchBlocks: 'ब्लॉक खोजें',
+    tabs: { sections: 'सेक्शन', blocks: 'ब्लॉक', apps: 'ऐप', mine: 'मेरे सेक्शन' },
+    tabsLabel: 'क्या जोड़ना है',
+    toggleGroup: (name: string) => `${name} दिखाएँ या छिपाएँ`,
+    empty: 'कोई सेक्शन नहीं मिला',
+    emptyBlocks: 'कोई ब्लॉक नहीं मिला',
+    emptyHint: 'कोई और शब्द आज़माएँ, या खोज साफ़ करें।',
+    by: (source: string) => `${source} की ओर से`,
+    picture: (label: string) => `${label}, अपनी डिफ़ॉल्ट सेटिंग के साथ`,
+    add: 'सेक्शन जोड़ें',
+    addBlock: 'ब्लॉक जोड़ें',
+    addNamed: (label: string) => `${label} जोड़ें`,
+    generate: { label: 'AI से सेक्शन बनाएँ', soon: 'जल्द' },
+    build: { layout: 'लेआउट', elements: 'एलिमेंट' },
+    groups: {
+      new: 'नया',
+      hero: 'हीरो',
+      products: 'प्रोडक्ट',
+      collections: 'कलेक्शन',
+      productPage: 'प्रोडक्ट पेज',
+      promo: 'ऑफ़र और प्रचार',
+      story: 'कहानी और भरोसा',
+      logos: 'लोगो और ब्रांड',
+      text: 'टेक्स्ट और फ़ीचर',
+      numbers: 'आँकड़े और टीम',
+      media: 'मीडिया',
+      engage: 'जुड़ाव',
+      popups: 'पॉप-अप और चैट',
+      more: 'और',
+    },
+    preview: {
+      styles: 'स्टाइल',
+      style: (style: string) => `${style} स्टाइल जोड़ें`,
+      stylePicture: (label: string, style: string) => `${label}, ${style} स्टाइल`,
+      imported: 'आपकी थीम का सेक्शन। यह थीम की अपनी सेटिंग से शुरू होता है।',
+      saved: (date: string) => `आपका सेव किया सेक्शन, ${date} का`,
+      hint: 'यहाँ देखने के लिए किसी सेक्शन पर पॉइंटर रखें।',
+    },
+    lands: {
+      after: (name: string, where: string) => `${where}, ${name} के बाद जाएगा`,
+      first: (where: string) => `${where}, सबसे ऊपर जाएगा`,
+      where: { header: 'हेडर में', footer: 'फ़ुटर में', template: 'इस पेज पर' },
+    },
+    limit: (max: number) =>
+      `इस पेज पर ${max} सेक्शन हैं, एक पेज में इससे ज़्यादा नहीं आते। नया जोड़ने के लिए कोई हटाएँ या छिपाएँ।`,
+    descriptions: untranslated,
+    appsEmpty: untranslated,
+  }),
   translation(customizeContent.addBlock, {
     search: 'ब्लॉक खोजें',
     groups: { text: 'टेक्स्ट', media: 'मीडिया', layout: 'लेआउट' },
@@ -503,8 +574,7 @@ export default [
   }),
   translation(themesContent.versionHistory, {
     title: 'वर्शन हिस्ट्री',
-    body: (name: string) =>
-      `हर बार जब ${name} लाइव हुई: पब्लिश होने पर, और लाइव थीम के हर सेव पर। हर पेज के सबसे नए 20 वर्शन रखे जाते हैं।`,
+    body: (name: string) => `${name} का हर सेव और पब्लिश। हर पेज के सबसे नए 20 वर्शन रखे जाते हैं।`,
     now: 'अभी',
     current: 'मौजूदा ड्राफ़्ट',
     unsavedDrafts: 'कस्टमाइज़ में बिना सेव किए बदलाव',
@@ -522,6 +592,6 @@ export default [
     restoreFailed: 'यह वर्शन वापस नहीं लाया जा सका',
     loading: 'वर्शन लोड हो रहे हैं',
     failed: 'वर्शन लोड नहीं हो सके',
-    empty: 'अभी कोई वर्शन नहीं। अगली बार थीम लाइव होने पर एक रखा जाएगा।',
+    empty: 'अभी कोई वर्शन नहीं। हर सेव पर एक वर्शन रखा जाता है।',
   }),
 ]

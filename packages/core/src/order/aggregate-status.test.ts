@@ -9,6 +9,7 @@ import {
   type OrderFulfillmentStatus,
   type OrderPaymentStatus,
   type PaymentFacts,
+  type ShipmentFacts,
 } from './aggregate-status'
 
 const pay = (
@@ -98,7 +99,7 @@ const line = (quantity: number, fulfilledQuantity: number, giftCard = false) => 
   fulfilledQuantity,
   giftCard,
 })
-const ship = (status: string) => ({ status })
+const ship = (status: string, reshipped?: boolean): ShipmentFacts => ({ status, reshipped })
 
 describe('deriveFulfillmentStatus', () => {
   const cases: [
@@ -129,9 +130,24 @@ describe('deriveFulfillmentStatus', () => {
     ['partial pack delivered', [line(2, 1)], [ship('delivered')], null, 'partially_delivered'],
     ['RTO', [line(2, 2)], [ship('rto')], null, 'returned'],
     [
-      'only booking cancelled: back to To ship',
+      'only booking cancelled, items packed again by hand: stays packed (#2531)',
       [line(2, 2)],
       [ship('cancelled')],
+      null,
+      'fulfilled',
+    ],
+    [
+      'two bookings cancelled, packed again by hand: stays packed (#2531)',
+      [line(1, 1)],
+      [ship('cancelled'), ship('cancelled')],
+      null,
+      'fulfilled',
+    ],
+    ['only booking cancelled and unpacked', [line(2, 0)], [ship('cancelled')], null, 'unfulfilled'],
+    [
+      'lost parcel sent again: back to To ship, still packed',
+      [line(2, 2)],
+      [ship('lost', true)],
       null,
       'unfulfilled',
     ],

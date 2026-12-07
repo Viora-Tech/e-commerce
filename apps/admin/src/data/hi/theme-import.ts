@@ -9,8 +9,6 @@ export default [
     reportLink: 'इंपोर्ट रिपोर्ट',
     addPanel: {
       title: 'Shopify से इंपोर्ट किए गए',
-      badge: 'Shopify',
-      cardLabel: (name) => `${name}, आपकी Shopify थीम का सेक्शन`,
       added: (name) => `${name} जुड़ गया`,
     },
     inspector: {

@@ -1,49 +1,56 @@
 'use client'
 
 import { SINGLE_SECTIONS } from '@commerce/core/theme'
-import { Trash2 } from '@commerce/ui/icons'
-import { Button } from '@commerce/ui/shadcn/button'
+import { AiIcon, Copy, Eye, EyeOff } from '@commerce/ui/icons'
 import { Puck } from '@puckeditor/core'
 import { motion, useReducedMotion } from 'motion/react'
-import { type MouseEvent, useState } from 'react'
-import PillTabs from '@/components/layout/pill-tabs'
+import type { MouseEvent } from 'react'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
+import { requestAskAi } from '@/lib/customize-canvas-events'
 import { deleteWithCollapse } from '@/lib/customize-canvas-motion'
-import type { CustomizeDoc } from '@/lib/customize-doc'
-import { isElementStyleField, isSectionSettingsField } from '@/lib/customize-field-shape'
+import { type CustomizeDoc, FOOTER_ZONE, HEADER_ZONE } from '@/lib/customize-doc'
 import { sectionName } from '@/lib/customize-insert'
-import { InspectorTabContext } from '@/lib/customize-inspector-tab'
 import { useCustomizePuck } from '@/lib/customize-puck'
 import { sectionHandle } from '@/lib/customize-section-kinds'
-import { locateBlock } from '@/lib/customize-slots'
+import { findBlock, locateBlock, slotOwner } from '@/lib/customize-slots'
 import { useLiquidBlocks } from '@/lib/customize-theme-context'
 import ImportedSectionNote from './imported-section-note'
 import InspectorBreadcrumb from './inspector-breadcrumb'
 import InspectorEmpty from './inspector-empty'
+import InspectorHead, { type InspectorAction } from './inspector-head'
+import InspectorRemove from './inspector-remove'
 import LiquidBlockInspector from './liquid-block-inspector'
 import PoliciesSourceNote from './policies-source-note'
 import SectionIcon from './section-icon'
 
-type Tab = 'basic' | 'advanced'
+type SectionInspectorProps = {
+  /** The open template's name ("Home page"), for the "Template · Home page" line. */
+  page: string
+}
 
-const TABS: Tab[] = ['basic', 'advanced']
+/** The selected element on the canvas, found in the preview frame (for the collapse on remove). */
+const canvasElement = (id: string): HTMLElement | null =>
+  document
+    .querySelector<HTMLIFrameElement>('iframe')
+    ?.contentDocument?.querySelector<HTMLElement>(`[data-puck-component="${id}"]`) ?? null
 
-/** The right pane (Figma "Inspector", 381:6210): the selected section's name with a delete
- * button, Basic (the section's own fields, in a Content card) and Advanced (layout, spacing,
- * style cards, under where the block sits) on a segmented switch with a one-line hint, all
- * drawn by Puck's own field renderer on one 16px-gutter column. With nothing selected it says
- * how to pick one (`InspectorEmpty`, Figma 369:129005); theme settings live only in the rail's
- * Theme tab. Esc deselects (`CustomizeHotkeys`). */
-export default function SectionInspector() {
+/** The right panel for the selected section or block (Figma 1229:163, Shopify's section view):
+ * where it sits ("Template · Home page"), its name with ⋯ and ×, a short help paragraph, then
+ * its fields. The fields every section shares (layout, spacing, style, custom CSS) are folded
+ * rows under the section's own fields (`SectionSettingsGroups`). A red "Remove section" (or
+ * "Remove block") closes the panel at the bottom. With nothing selected the layout hides the
+ * panel (audit #128); `InspectorEmpty` is the fallback when it is shown anyway. Esc deselects
+ * (`CustomizeHotkeys`). */
+export default function SectionInspector({ page }: SectionInspectorProps) {
   // Hooks
   const copy = useCopy(customizeContent.inspector)
+  const addCopy = useCopy(customizeContent.addSection)
   const selected = useCustomizePuck((s) => s.selectedItem)
   const components = useCustomizePuck((s) => s.config.components)
   const data = useCustomizePuck((s) => s.appState.data as unknown as CustomizeDoc)
   const dispatch = useCustomizePuck((s) => s.dispatch)
   const reducedMotion = useReducedMotion()
-  const [tab, setTab] = useState<Tab>('basic')
   const { focus } = useLiquidBlocks()
 
   // Event handlers
@@ -51,14 +58,25 @@ export default function SectionInspector() {
     if (!selected) return
     const located = locateBlock(data, selected.props.id)
     if (!located) return
-    const el =
-      document
-        .querySelector<HTMLIFrameElement>('iframe')
-        ?.contentDocument?.querySelector<HTMLElement>(
-          `[data-puck-component="${selected.props.id}"]`,
-        ) ?? null
     e.currentTarget.blur()
-    deleteWithCollapse(dispatch, located, el, reducedMotion === true)
+    deleteWithCollapse(dispatch, located, canvasElement(selected.props.id), reducedMotion === true)
+  }
+  const handleClose = () => dispatch({ type: 'setUi', ui: { itemSelector: null } })
+  const handleDuplicate = () => {
+    const located = selected ? locateBlock(data, selected.props.id) : null
+    if (located)
+      dispatch({ type: 'duplicate', sourceIndex: located.index, sourceZone: located.zone })
+  }
+  const handleToggleHidden = () => {
+    const located = selected ? locateBlock(data, selected.props.id) : null
+    const block = selected ? findBlock(data, selected.props.id) : null
+    if (!located || !block) return
+    dispatch({
+      type: 'replace',
+      destinationIndex: located.index,
+      destinationZone: located.zone,
+      data: { ...block, props: { ...block.props, _hidden: block.props._hidden !== true } },
+    })
   }
 
   // Early returns
@@ -68,13 +86,7 @@ export default function SectionInspector() {
   const component = components[selected.type]
   // A renamed section (or an imported one, named after its theme schema) shows its own name.
   const label = sectionName(selected, component?.label ?? selected.type)
-  const fields = Object.entries(component?.fields ?? {})
-  const hasFields = fields.length > 0
-  const hasAdvanced = fields.some(
-    ([name, field]) =>
-      isSectionSettingsField(field as never, name) || isElementStyleField(field as never, name),
-  )
-  const active: Tab = hasAdvanced ? tab : 'basic'
+  const hasFields = Object.keys(component?.fields ?? {}).length > 0
   // An imported Shopify section names its file in the theme (`props.sectionType`).
   const liquidType =
     selected.type === 'LiquidSection' && typeof selected.props.sectionType === 'string'
@@ -92,68 +104,75 @@ export default function SectionInspector() {
     return <LiquidBlockInspector section={selected} sectionLabel={label} blockId={blockFocus} />
   }
 
+  const located = locateBlock(data, selected.props.id)
+  // Inside another block's slot: a block, with its path for context.
+  const isBlock = located ? slotOwner(data, located.zone) !== null : false
+  const context = isBlock ? (
+    <InspectorBreadcrumb blockId={selected.props.id} />
+  ) : located?.zone === HEADER_ZONE ? (
+    copy.context.header
+  ) : located?.zone === FOOTER_ZONE ? (
+    copy.context.footer
+  ) : (
+    copy.context.template(page)
+  )
+  const locked = SINGLE_SECTIONS.has(selected.type)
+  const hidden = selected.props._hidden === true
+  const help = liquidType ? '' : (addCopy.descriptions[selected.type] ?? '')
+  const actions: InspectorAction[] = [
+    {
+      label: copy.askForChanges,
+      icon: AiIcon,
+      onSelect: () => requestAskAi({ blockId: selected.props.id, label }),
+    },
+    ...(locked
+      ? []
+      : [
+          { label: copy.duplicate, icon: Copy, onSelect: handleDuplicate },
+          {
+            label: hidden ? copy.show : copy.hide,
+            icon: hidden ? Eye : EyeOff,
+            onSelect: handleToggleHidden,
+          },
+        ]),
+  ]
+
   return (
     <motion.section
       key={selected.props.id}
       initial={reducedMotion ? false : { opacity: 0, x: 8 }}
       animate={{ opacity: 1, x: 0 }}
       transition={{ duration: reducedMotion ? 0 : 0.2, ease: 'easeOut' }}
-      className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto overscroll-contain p-4"
+      className="flex min-h-0 flex-1 flex-col"
       aria-label={copy.label}
     >
-      <header className="flex shrink-0 items-center gap-2">
-        <h2 className="min-w-0 flex-1 truncate text-base leading-[1.4375rem] font-semibold text-foreground">
-          {label}
-        </h2>
-        {SINGLE_SECTIONS.has(selected.type) ? null : (
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            className="text-muted-foreground hover:text-danger"
-            onClick={handleRemove}
-            aria-label={copy.remove(label)}
-            title={copy.remove(label)}
-          >
-            <Trash2 aria-hidden className="size-4" />
-          </Button>
-        )}
-      </header>
-      {liquidType ? <ImportedSectionNote sectionType={liquidType} place="top" /> : null}
-      {liquidType ? <PoliciesSourceNote names={[liquidType, label]} /> : null}
-      {hasAdvanced ? (
-        <>
-          <PillTabs
-            variant="segmented"
-            fill
-            tabs={TABS.map((id) => ({ value: id, label: copy.tabs[id] }))}
-            value={active}
-            onChange={setTab}
-            label={copy.label}
-            className="shrink-0"
-          />
-          <p className="text-xs leading-[1.0625rem] text-muted-foreground">
-            {copy.tabHints[active]}
-          </p>
-        </>
-      ) : null}
-      {active === 'advanced' ? (
-        <p className="flex h-7 shrink-0 items-center text-xs leading-[1.0625rem]">
-          <InspectorBreadcrumb blockId={selected.props.id} />
-        </p>
-      ) : null}
-      {hasFields ? (
-        <div className="[&>form]:flex [&>form]:flex-col [&>form]:gap-3.5">
-          <InspectorTabContext.Provider value={hasAdvanced ? active : 'all'}>
+      <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto overscroll-contain p-4">
+        <InspectorHead context={context} title={label} actions={actions} onClose={handleClose}>
+          {help ? (
+            <p className="text-caption leading-[1.1875rem] text-muted-foreground">{help}</p>
+          ) : null}
+        </InspectorHead>
+        {liquidType ? <ImportedSectionNote sectionType={liquidType} place="top" /> : null}
+        {liquidType ? <PoliciesSourceNote names={[liquidType, label]} /> : null}
+        {hasFields ? (
+          <div className="[&>form]:flex [&>form]:flex-col [&>form]:gap-3.5">
             <Puck.Fields wrapFields={false} />
-          </InspectorTabContext.Provider>
-        </div>
-      ) : (
-        <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
-          <SectionIcon type={selected.type} handle={sectionHandle(selected)} tile="md" />
-          <p className="text-caption font-normal text-muted-foreground">{copy.emptyFields}</p>
-        </div>
+          </div>
+        ) : (
+          <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
+            <SectionIcon type={selected.type} handle={sectionHandle(selected)} tile="md" />
+            <p className="text-caption font-normal text-muted-foreground">{copy.emptyFields}</p>
+          </div>
+        )}
+        {liquidType ? <ImportedSectionNote sectionType={liquidType} place="bottom" /> : null}
+      </div>
+      {locked ? null : (
+        <InspectorRemove
+          label={isBlock ? copy.removeBlock : copy.removeSection}
+          ariaLabel={copy.remove(label)}
+          onRemove={handleRemove}
+        />
       )}
-      {liquidType ? <ImportedSectionNote sectionType={liquidType} place="bottom" /> : null}
     </motion.section>
   )
 }

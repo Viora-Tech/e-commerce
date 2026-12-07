@@ -189,6 +189,7 @@ export default [
   translation(checkoutEditorContent, {
     title: 'चेकआउट कस्टमाइज़ करें',
     exit: 'बाहर निकलें',
+    backToTheme: 'थीम एडिटर पर वापस',
     sectionsTab: 'सेक्शन',
     settingsTab: 'सेटिंग्स',
     page: 'पेज',

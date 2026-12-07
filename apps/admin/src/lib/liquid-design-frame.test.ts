@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { type CustomizeDoc, FOOTER_ZONE, HEADER_ZONE } from './customize-doc'
 import {
-  designFramePath,
   designFrameSelection,
   designFrameZones,
   puckIdForSection,
+  sectionIdForPuck,
 } from './liquid-design-frame'
 
 const liquid = (key: string, type = 'hero') => ({
@@ -43,14 +43,21 @@ describe('the Theme scripts frame state', () => {
     expect(puckIdForSection(doc, {}, 'nope')).toBeNull()
   })
 
-  it('opens the home page or the chosen product, nothing it cannot match', () => {
-    expect(designFramePath('home', '', null)).toBe('/')
-    expect(designFramePath('product', '', { kind: 'product', product: { handle: 'mat' } })).toBe(
-      '/products/mat',
-    )
-    expect(
-      designFramePath('product', 'alt', { kind: 'product', product: { handle: 'mat' } }),
-    ).toBeNull()
-    expect(designFramePath('collection', '', null)).toBeNull()
+  it('names sections, marks main ones locked and leaves hidden ones off the page', () => {
+    const named = {
+      ...doc,
+      content: [
+        { ...liquid('hero'), props: { ...liquid('hero').props, _name: 'Big banner' } },
+        liquid('main', 'main-product'),
+        { ...liquid('faq', 'faq'), props: { ...liquid('faq', 'faq').props, _hidden: true } },
+      ],
+    } as unknown as CustomizeDoc
+    const zones = designFrameZones(named, { 'main-product': { name: 'Product information' } })
+    expect(zones.template?.map((s) => [s.name, s.locked])).toEqual([
+      ['Big banner', false],
+      ['Product information', true],
+    ])
+    const id = sectionIdForPuck(named, {}, 'LiquidSection-faq')
+    expect(id).toMatch(/__faq$/)
   })
 })

@@ -21,6 +21,20 @@ type RenderPriority = (typeof PRIORITY)[keyof typeof PRIORITY]
 
 /** Cache-miss renders one process runs at once when `STOREFRONT_RENDER_SLOTS` is unset. */
 const DEFAULT_RENDER_SLOTS = 4
+/** Waiters a visitor or crawler may join when `STOREFRONT_RENDER_QUEUE_MAX` is unset. */
+export const DEFAULT_RENDER_QUEUE_MAX = 24
+/** Shoppers keep their place in a longer line: this many times the visitors' cap. */
+export const SHOPPER_QUEUE_FACTOR = 4
+
+/** How long the line may grow: `soft` for visitors and crawlers, `hard` for anyone (shoppers). */
+export type QueueLimits = { soft: number; hard: number }
+
+/** The limits for `STOREFRONT_RENDER_QUEUE_MAX`: unset is 24 (shoppers 96); 0 turns both off. */
+export function queueLimits(max: number | undefined): QueueLimits {
+  const soft = max ?? DEFAULT_RENDER_QUEUE_MAX
+  if (soft <= 0) return { soft: Number.POSITIVE_INFINITY, hard: Number.POSITIVE_INFINITY }
+  return { soft, hard: soft * SHOPPER_QUEUE_FACTOR }
+}
 /** Once someone has waited this long for a slot, crawlers get a 503 instead of a place in line. */
 export const BUSY_WAIT_MS = 5_000
 /** What the 503 tells a crawler, in seconds. */
@@ -33,6 +47,26 @@ const QUEUE_WARN_EVERY_MS = 30_000
 const TICKET_TTL_MS = 2 * 60_000
 /** And never more than this many at once (a flood with no disconnects). */
 const MAX_TICKETS = 20_000
+
+/**
+ * Thrown when a render may not wait for a slot: the request was let in only for what the render
+ * cache already holds (`render-admission.ts`), or the line is at its hard cap. The plain HTML
+ * route answers it with the busy page.
+ */
+export class RenderBusyError extends Error {
+  constructor() {
+    super('The render queue is full')
+    this.name = 'RenderBusy'
+  }
+}
+
+/**
+ * True for `RenderBusyError`, by name: the gate on `globalThis` may come from another bundle's
+ * copy of this module (the proxy's), where `instanceof` fails.
+ */
+export function isRenderBusy(error: unknown): boolean {
+  return error instanceof Error && error.name === 'RenderBusy'
+}
 
 /** Thrown into a render whose visitor has gone: nothing is left to draw it for. */
 export class RenderAbortedError extends Error {
@@ -80,31 +114,44 @@ type RenderQueueStats = {
   running: number
   queued: number
   queuedBots: number
+  /** Page requests turned away or let in for cached parts only since the process started. */
+  shed: number
   /** How long the longest waiter has waited, in ms (0 with nobody waiting). */
   oldestWaitMs: number
 }
 
-/** A counting semaphore with a priority queue. `slots` 0 turns it off (everything runs at once). */
+/**
+ * A counting semaphore with a priority queue. `slots` 0 turns it off (everything runs at once).
+ * `maxQueued` is the line's hard cap: past it nobody joins, shoppers included, so a burst cannot
+ * hold the heap's worth of waiting renders (6 Dec 2026: 170 waiters, out of memory).
+ */
 export class RenderGate {
   running = 0
+  /** Requests the proxy turned away or let in for cached parts only (`render-admission.ts`). */
+  shed = 0
   private readonly queue: Waiter[] = []
   private busySince: number | null = null
 
   constructor(
     readonly slots: number,
     private readonly now: () => number = Date.now,
+    readonly maxQueued: number = Number.POSITIVE_INFINITY,
   ) {}
 
   /**
    * Waits for a slot; resolves to its release (call it once, when the work is done). Rejects
-   * with `RenderAbortedError` when `signal` aborts first, leaving the line.
+   * with `RenderAbortedError` when `signal` aborts first, leaving the line, and with
+   * `RenderBusyError` when no slot is free and `noWait` is set or the line is full.
    */
-  acquire(priority: RenderPriority, signal?: AbortSignal): Promise<Release> {
+  acquire(priority: RenderPriority, signal?: AbortSignal, noWait = false): Promise<Release> {
     if (signal?.aborted) return Promise.reject(new RenderAbortedError())
     if (this.slots <= 0) return Promise.resolve(() => undefined)
     if (this.running < this.slots) {
       this.running++
       return Promise.resolve(this.releaser())
+    }
+    if (noWait || this.queue.length >= this.maxQueued) {
+      return Promise.reject(new RenderBusyError())
     }
     return new Promise<Release>((resolve, reject) => {
       const waiter: Waiter = {
@@ -143,6 +190,7 @@ export class RenderGate {
       running: this.running,
       queued: this.queue.length,
       queuedBots: bots,
+      shed: this.shed,
       oldestWaitMs: now - oldest,
     }
   }
@@ -199,10 +247,12 @@ export class RequestSlot {
     private readonly gate: RenderGate,
     readonly priority: RenderPriority,
     readonly signal: AbortSignal | undefined,
+    /** Let in for cached parts only: a part that needs a slot when none is free fails at once. */
+    readonly noWait = false,
   ) {}
 
   async run<T>(work: (signal: AbortSignal | undefined) => Promise<T>): Promise<T> {
-    this.held ??= this.gate.acquire(this.priority, this.signal)
+    this.held ??= this.gate.acquire(this.priority, this.signal, this.noWait)
     const held = this.held
     this.holders++
     try {
@@ -222,7 +272,7 @@ export class RequestSlot {
   }
 }
 
-type Ticket = { signal: AbortSignal; priority: RenderPriority; at: number }
+type Ticket = { signal: AbortSignal; priority: RenderPriority; noWait: boolean; at: number }
 
 /**
  * The proxy's note of each page request: its client's abort signal and its place in line. The
@@ -239,10 +289,10 @@ export class RenderTickets {
     return this.entries.size
   }
 
-  issue(signal: AbortSignal, priority: RenderPriority): string {
+  issue(signal: AbortSignal, priority: RenderPriority, noWait = false): string {
     this.sweep()
     const id = String(++this.seq)
-    this.entries.set(id, { signal, priority, at: this.now() })
+    this.entries.set(id, { signal, priority, noWait, at: this.now() })
     signal.addEventListener('abort', () => this.entries.delete(id), { once: true })
     return id
   }
@@ -274,15 +324,24 @@ export function queueWarning(
   return { ...gate.stats(), backedUpMs }
 }
 
-type Shared = { gate: RenderGate; tickets: RenderTickets }
+type Shared = { gate: RenderGate; tickets: RenderTickets; limits: QueueLimits }
 
 const g = globalThis as unknown as { __storefrontRenderGate?: Shared }
 
-/** The process's gate and tickets, made on first use with `STOREFRONT_RENDER_SLOTS` slots. */
+/**
+ * The process's gate and tickets, made on first use with `STOREFRONT_RENDER_SLOTS` slots and a
+ * line of `STOREFRONT_RENDER_QUEUE_MAX` (`render-admission.ts`).
+ */
 export function renderGate(): Shared {
   if (!g.__storefrontRenderGate) {
-    const slots = loadEnv(process.env).STOREFRONT_RENDER_SLOTS ?? DEFAULT_RENDER_SLOTS
-    g.__storefrontRenderGate = { gate: new RenderGate(slots), tickets: new RenderTickets() }
+    const env = loadEnv(process.env)
+    const slots = env.STOREFRONT_RENDER_SLOTS ?? DEFAULT_RENDER_SLOTS
+    const limits = queueLimits(env.STOREFRONT_RENDER_QUEUE_MAX)
+    g.__storefrontRenderGate = {
+      gate: new RenderGate(slots, Date.now, limits.hard),
+      tickets: new RenderTickets(),
+      limits,
+    }
     watchQueue(g.__storefrontRenderGate.gate)
   }
   return g.__storefrontRenderGate

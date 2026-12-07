@@ -36,6 +36,11 @@ type ToolbarProps<T extends RowData> = {
   onQueryChange: (q: string) => void
   /** The "View" dropdown (Figma Table / View select), drawn first with a divider after it. */
   views?: ReactNode
+  /**
+   * Pipeline tabs (Shipments: To book → … → RTO) drawn in a row of their own above the search
+   * row, so the search starts at the left edge with its icon, as on Orders (owner, 7 Dec 2026).
+   */
+  tabs?: ReactNode
   /** The list's filters: picked from the Filter menu, each shown as a chip with its own popover. */
   filterGroups?: FilterGroup[] | undefined
   /** Human-readable column titles for the columns menu, by column id. */
@@ -65,6 +70,7 @@ export default function ResourceTableToolbar<T extends RowData>({
   query,
   onQueryChange,
   views,
+  tabs,
   filterGroups = [],
   columnTitles,
   sortTitles,
@@ -88,6 +94,7 @@ export default function ResourceTableToolbar<T extends RowData>({
 
   return (
     <div className="flex flex-col border-border border-b">
+      {tabs ? <div className={cn(TOOLBAR_ROW, 'border-border border-b')}>{tabs}</div> : null}
       <div className={TOOLBAR_ROW}>
         {views ? (
           <>

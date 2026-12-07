@@ -223,7 +223,29 @@ describe('recomputeOrderStatuses on every mutation path', () => {
     expect(await statuses(orderId)).toEqual(['open', 'unpaid', 'shipped'])
   })
 
-  it('marked delivered by mistake after a cancelled booking: undo puts it back in To ship', async () => {
+  it('two cancelled bookings, then packed by hand with no number: counts as packed (#2531)', async () => {
+    const { storeId, orderId } = await placeCod()
+    const provider = new FakeShippingProvider()
+    for (let i = 0; i < 2; i++) {
+      const ship = await inStore(storeId, (ctx) => createShipmentForOrder(ctx, provider, orderId))
+      await inStore(storeId, (ctx) => cancelShipment(ctx, provider, ship.id))
+    }
+    expect(await statuses(orderId)).toEqual(['open', 'unpaid', 'unfulfilled'])
+    const lines = await owner
+      .select({ id: orderLine.id, quantity: orderLine.quantity })
+      .from(orderLine)
+      .where(eq(orderLine.orderId, orderId))
+    await inStore(storeId, (ctx) =>
+      fulfilOrderLines(ctx, {
+        orderId,
+        lines: lines.map((l) => ({ lineId: l.id, quantity: l.quantity })),
+        courier: 'Delhivery',
+      }),
+    )
+    expect(await statuses(orderId)).toEqual(['open', 'unpaid', 'fulfilled'])
+  })
+
+  it('marked delivered by mistake after a cancelled booking: undo leaves it packed', async () => {
     const { storeId, orderId } = await placeCod()
     const provider = new FakeShippingProvider()
     const ship = await inStore(storeId, (ctx) => createShipmentForOrder(ctx, provider, orderId))
@@ -231,7 +253,9 @@ describe('recomputeOrderStatuses on every mutation path', () => {
     await inStore(storeId, (ctx) => changeOrderStatus(ctx, orderId, 'delivered'))
     expect(await statuses(orderId)).toEqual(['open', 'unpaid', 'delivered'])
     expect(await inStore(storeId, (ctx) => undoDelivered(ctx, orderId))).toBe(true)
-    expect(await statuses(orderId)).toEqual(['open', 'unpaid', 'unfulfilled'])
+    // "Mark as delivered" packed the items (the cancel had unpacked them); undo takes back only
+    // the hand-over, so the order reads packed, like one packed by hand (#2531).
+    expect(await statuses(orderId)).toEqual(['open', 'unpaid', 'fulfilled'])
     // Nothing left to undo.
     expect(await inStore(storeId, (ctx) => undoDelivered(ctx, orderId))).toBe(false)
   })

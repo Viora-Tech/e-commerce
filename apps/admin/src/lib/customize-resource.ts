@@ -2,6 +2,7 @@ import type { ProductDetail } from '@commerce/blocks'
 import type { TemplateKey } from '@commerce/core/theme'
 import { api } from '@/lib/api-client'
 import { catalogCards } from './customize-config'
+import { searchLinkTargets } from './customize-link-targets'
 import type { PreviewResource } from './customize-preview'
 
 /** Templates that preview with a chosen resource, and the resource they need. */
@@ -11,18 +12,43 @@ export type ResourceKind = (typeof RESOURCE_KINDS)[number]
 export const resourceKindOf = (key: TemplateKey): ResourceKind | null =>
   (RESOURCE_KINDS as readonly string[]).includes(key) ? (key as ResourceKind) : null
 
-export type ResourceOption = { id: string; title: string }
+export type ResourceOption = { id: string; title: string; handle: string }
 
-/** What the resource picker offers for a template kind. */
-export async function listResources(kind: ResourceKind): Promise<ResourceOption[]> {
-  if (kind === 'product') {
-    const r = await api.products.list({ page: 1, perPage: 100, status: 'active' })
-    return r.items.map((p) => ({ id: p.id, title: p.title }))
+/** `/products/a%20b` → `a b`: the handle a link target's store address ends in. */
+function handleOfHref(href: string): string {
+  const last = href.split('?')[0]?.split('/').pop() ?? ''
+  try {
+    return decodeURIComponent(last)
+  } catch {
+    return last
   }
-  if (kind === 'collection') {
-    return (await api.collections.list()).map((c) => ({ id: c.id, title: c.title }))
+}
+
+/**
+ * What the resource picker offers for a template kind, matching `query` (blank: the first ones).
+ * Products search on the server, so a big catalogue never loads whole; collections and pages
+ * are small and filtered here (`searchLinkTargets`).
+ */
+export async function listResources(kind: ResourceKind, query = ''): Promise<ResourceOption[]> {
+  const rows = await searchLinkTargets(kind, query)
+  // A page whose address is the home page ("/") has no page of its own to preview a template on.
+  return rows
+    .map((t) => ({ id: t.id, title: t.title, handle: handleOfHref(t.href) }))
+    .filter((o) => o.handle !== '')
+}
+
+/** One product, collection or page by its id or its handle (a page the canvas opened). */
+export async function findResource(
+  kind: ResourceKind,
+  want: { id: string } | { handle: string },
+): Promise<ResourceOption | null> {
+  if (kind === 'product' && 'id' in want) {
+    const r = await api.products.list({ page: 1, perPage: 1, ids: [want.id] })
+    const p = r.items[0]
+    return p ? { id: p.id, title: p.title, handle: p.handle } : null
   }
-  return (await api.pages.list()).map((p) => ({ id: p.id, title: p.title }))
+  const rows = await listResources(kind, 'handle' in want && kind === 'product' ? want.handle : '')
+  return rows.find((r) => ('id' in want ? r.id === want.id : r.handle === want.handle)) ?? null
 }
 
 type AdminProduct = NonNullable<Awaited<ReturnType<typeof api.products.get>>>

@@ -2,6 +2,7 @@ import { newId, type StoreTx, store, theme, themeTemplate } from '@commerce/db'
 import { and, desc, eq, ne, sql } from 'drizzle-orm'
 import { storeAppsRow } from '../apps/store-apps'
 import { copyThemeImport } from '../theme-import/bundle-store'
+import { EMI_EMBED, templateEmiHint, withCarriedEmi } from './emi-embed'
 import { ThemeLibraryError } from './library-error'
 import { applyThemePreset } from './presets'
 import { defaultTheme, parseTheme, type Theme, type ThemePresetId, ThemeSchema } from './schema'
@@ -111,7 +112,28 @@ export async function listThemes(tx: StoreTx): Promise<ThemeRecord[]> {
 
 export async function getTheme(tx: StoreTx, id: string): Promise<ThemeRecord | null> {
   const [row] = await tx.select().from(theme).where(eq(theme.id, id))
-  return row ? toRecord(row) : null
+  if (!row) return null
+  const record = toRecord(row)
+  return { ...record, settings: await carryEmi(tx, id, record.settings) }
+}
+
+/**
+ * A theme from before the EMI offers app embed, read with its old EMI switches carried into the
+ * embed (`withCarriedEmi`): one read of the product template, only while the embed is unsaved.
+ */
+async function carryEmi(tx: StoreTx, themeId: string, settings: Theme): Promise<Theme> {
+  if (settings.appEmbeds[EMI_EMBED]) return settings
+  const [product] = await tx
+    .select({ sections: themeTemplate.sections })
+    .from(themeTemplate)
+    .where(
+      and(
+        eq(themeTemplate.themeId, themeId),
+        eq(themeTemplate.template, 'product'),
+        eq(themeTemplate.suffix, ''),
+      ),
+    )
+  return withCarriedEmi(settings, templateEmiHint(product?.sections))
 }
 
 /**
@@ -179,10 +201,10 @@ export async function liveThemeId(tx: StoreTx): Promise<string | null> {
  */
 export async function liveThemeSettings(tx: StoreTx, storeId: string): Promise<Theme> {
   const [row] = await tx
-    .select({ settings: theme.settings })
+    .select({ id: theme.id, settings: theme.settings })
     .from(theme)
     .where(eq(theme.role, 'main'))
-  if (row) return parseTheme(row.settings)
+  if (row) return carryEmi(tx, row.id, parseTheme(row.settings))
   const [s] = await tx.select({ theme: store.theme }).from(store).where(eq(store.id, storeId))
   return parseTheme(s?.theme)
 }

@@ -2,7 +2,8 @@ import type { AppBlockDefinition, AppEmbedDefinition } from '@commerce/plugins'
 import type { ComponentConfig, Fields } from '@puckeditor/core'
 
 /** One entry in the Apps tab's "Notify me · by Back in stock" grouping. */
-export type AppBlockOwner = { appName: string; appIcon: string | undefined }
+/** The app a block comes from: its id (for its logo), name and App Store icon name. */
+export type AppBlockOwner = { appId: string; appName: string; appIcon: string | undefined }
 
 /**
  * What the builder needs from a plugin: enough to group and label its blocks
@@ -103,7 +104,7 @@ export function buildAppBlocks(
         >
       }
       components[block.type] = component
-      owners[block.type] = { appName: source.name, appIcon: source.icon }
+      owners[block.type] = { appId: source.id, appName: source.name, appIcon: source.icon }
     }
   }
 

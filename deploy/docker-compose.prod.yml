@@ -63,6 +63,8 @@ x-app-env: &app-env
   STOREFRONT_EDGE_TTL: ${STOREFRONT_EDGE_TTL:-}
   # Cache-miss theme renders run at once per storefront process (blank = 4, 0 = no limit).
   STOREFRONT_RENDER_SLOTS: ${STOREFRONT_RENDER_SLOTS:-}
+  # Waiters before new visitors get a cached page or a 503 busy page (blank = 24, 0 = no cap).
+  STOREFRONT_RENDER_QUEUE_MAX: ${STOREFRONT_RENDER_QUEUE_MAX:-}
   # Sections of an imported theme's page sent first (blank = 3); the rest stream in behind them.
   STOREFRONT_EAGER_SECTIONS: ${STOREFRONT_EAGER_SECTIONS:-}
   # `off` keeps every store on React pages, whatever their "Send pages as plain HTML" switch.

@@ -1,4 +1,4 @@
-/** SOURCE OF TRUTH: theme version history — WHAT snapshots of a theme's saved templates each time it goes live (published, or a live theme saved), the newest 20 per template, listing them, previewing one, and restoring one into the drafts / WHY a merchant can see and undo what went live without anything ever being republished behind their back. */
+/** SOURCE OF TRUTH: theme version history — WHAT snapshots of a theme's saved templates each time it is saved or published, the newest 20 per template, listing them, previewing one, and restoring one into the drafts / WHY a merchant can see and undo what went live without anything ever being republished behind their back. */
 import { newId, type StoreTx, theme, themeTemplate, themeVersion } from '@commerce/db'
 import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import { ThemeLibraryError } from './library'
@@ -8,6 +8,7 @@ import {
   type TemplateData,
   type TemplateKey,
 } from './templates-data'
+import { mergeChanges, type VersionChanges, versionChanges } from './version-changes'
 
 /** Versions kept per template of a theme; older ones are removed when a new one is taken. */
 export const VERSIONS_KEPT = 20
@@ -21,6 +22,17 @@ export type ThemeVersionBatch = {
   createdAt: Date
   createdBy: string | null
   templates: { template: TemplateKey; suffix: string }[]
+  /** What it changed against each template's version before it (the short summary line). */
+  changes: VersionChanges
+}
+
+/** A template's draft before a restore put a version there, for Undo (`putBackDrafts`). */
+export type ReplacedDraft = {
+  template: string
+  suffix: string
+  /** The draft it had (null: none), unless the restore created the template (`created`). */
+  draft: unknown
+  created: boolean
 }
 
 /**
@@ -69,7 +81,7 @@ export async function snapshotTheme(
   return batchId
 }
 
-/** A theme's history, newest first, one entry per publish or save. */
+/** A theme's history, newest first, one entry per publish or save, with what each changed. */
 export async function listThemeVersions(
   tx: StoreTx,
   themeId: string,
@@ -82,11 +94,21 @@ export async function listThemeVersions(
       createdBy: themeVersion.createdBy,
       template: themeVersion.template,
       suffix: themeVersion.suffix,
+      sections: themeVersion.sections,
     })
     .from(themeVersion)
     .where(eq(themeVersion.themeId, themeId))
     .orderBy(desc(themeVersion.createdAt), themeVersion.template, themeVersion.suffix)
-  const batches = new Map<string, ThemeVersionBatch>()
+  // Each template's versions newest first: a row's "before" is the next one of its template.
+  const older = new Map<(typeof rows)[number], TemplateData | null>()
+  const lastSeen = new Map<string, (typeof rows)[number]>()
+  for (const r of rows) {
+    const key = `${r.template}.${r.suffix}`
+    const newer = lastSeen.get(key)
+    if (newer) older.set(newer, parseTemplateData(r.sections))
+    lastSeen.set(key, r)
+  }
+  const batches = new Map<string, ThemeVersionBatch & { parts: VersionChanges[] }>()
   for (const r of rows) {
     let batch = batches.get(r.batchId)
     if (!batch) {
@@ -96,12 +118,20 @@ export async function listThemeVersions(
         createdAt: r.createdAt,
         createdBy: r.createdBy,
         templates: [],
+        changes: { added: [], removed: [], edited: [] },
+        parts: [],
       }
       batches.set(r.batchId, batch)
     }
     batch.templates.push({ template: r.template as TemplateKey, suffix: r.suffix })
+    const data = parseTemplateData(r.sections)
+    // The oldest version kept of a template has nothing before it: no line for it.
+    if (data && older.has(r)) batch.parts.push(versionChanges(older.get(r) ?? null, data))
   }
-  return [...batches.values()]
+  return [...batches.values()].map(({ parts, ...batch }) => ({
+    ...batch,
+    changes: mergeChanges(parts),
+  }))
 }
 
 /** A template as one version saved it (the storefront's version preview); null when not in it. */
@@ -132,7 +162,7 @@ export async function restoreThemeVersion(
   tx: StoreTx,
   storeId: string,
   input: { themeId: string; batchId: string },
-): Promise<number> {
+): Promise<{ restored: number; replaced: ReplacedDraft[] }> {
   const [found] = await tx.select({ id: theme.id }).from(theme).where(eq(theme.id, input.themeId))
   if (!found) throw new ThemeLibraryError('THEME_NOT_FOUND', `No theme ${input.themeId}`)
   const rows = await tx
@@ -149,6 +179,7 @@ export async function restoreThemeVersion(
       id: themeTemplate.id,
       template: themeTemplate.template,
       suffix: themeTemplate.suffix,
+      draft: themeTemplate.draft,
     })
     .from(themeTemplate)
     .where(
@@ -160,8 +191,15 @@ export async function restoreThemeVersion(
         ),
       ),
     )
+  const replaced: ReplacedDraft[] = []
   for (const r of rows) {
     const row = existing.find((e) => e.template === r.template && e.suffix === r.suffix)
+    replaced.push({
+      template: r.template,
+      suffix: r.suffix,
+      draft: row?.draft ?? null,
+      created: !row,
+    })
     if (row) {
       await tx
         .update(themeTemplate)
@@ -180,5 +218,29 @@ export async function restoreThemeVersion(
       })
     }
   }
-  return rows.length
+  return { restored: rows.length, replaced }
+}
+
+/**
+ * Undo of a restore: each template's draft back as it was before (`restoreThemeVersion`'s
+ * `replaced`), and a template the restore created removed again. Only drafts change.
+ */
+export async function putBackDrafts(
+  tx: StoreTx,
+  themeId: string,
+  replaced: readonly ReplacedDraft[],
+): Promise<void> {
+  for (const r of replaced) {
+    const where = and(
+      eq(themeTemplate.themeId, themeId),
+      eq(themeTemplate.template, r.template),
+      eq(themeTemplate.suffix, r.suffix),
+    )
+    if (r.created) {
+      await tx.delete(themeTemplate).where(where)
+    } else {
+      const draft = r.draft === null ? null : parseTemplateData(r.draft)
+      await tx.update(themeTemplate).set({ draft, updatedAt: new Date() }).where(where)
+    }
+  }
 }

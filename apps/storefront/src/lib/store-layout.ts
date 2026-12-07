@@ -5,6 +5,7 @@ import { eq } from 'drizzle-orm'
 import { cookies, headers } from 'next/headers'
 import { abThemeId } from './rollout-ab'
 import { storeRead } from './store-cache'
+import { inStore } from './store-context'
 import { readPreview } from './storefront-gate'
 import { isRerender, RERENDER_COOKIE } from './themed-rerender'
 
@@ -51,6 +52,18 @@ export async function liveTheme(storeId: string) {
     treatment?.settings ??
     storeRead(storeId, 'live-theme-settings', (tx) => liveThemeSettings(tx, storeId))
   )
+}
+
+/**
+ * The theme settings this request draws with (the previewed theme's, else the live one's) and
+ * whether it is a preview: what a page needs beside the layout (the EMI offers embed).
+ */
+export async function requestThemeSettings(storeId: string) {
+  const preview = await previewRequest(storeId)
+  const previewed = preview?.themeId
+    ? await inStore(storeId, (tx) => getTheme(tx, preview.themeId as string))
+    : null
+  return { theme: previewed?.settings ?? (await liveTheme(storeId)), preview: preview !== null }
 }
 
 /** What every page's layout reads from the store, cached per store version. */

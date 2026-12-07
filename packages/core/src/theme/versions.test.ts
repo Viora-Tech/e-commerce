@@ -8,6 +8,7 @@ import { commitTemplateDrafts, loadTemplate, saveTemplateDraft } from './templat
 import type { TemplateData } from './templates-data'
 import {
   listThemeVersions,
+  putBackDrafts,
   restoreThemeVersion,
   snapshotTheme,
   VERSIONS_KEPT,
@@ -112,7 +113,7 @@ describe('theme version history', () => {
     const restored = await inStore(storeId, (tx) =>
       restoreThemeVersion(tx, storeId, { themeId: main.id, batchId: batch }),
     )
-    expect(restored).toBe(1)
+    expect(restored.restored).toBe(1)
     const saved = await inStore(storeId, (tx) => loadTemplate(tx, main.id, 'home'))
     const draft = await inStore(storeId, (tx) =>
       loadTemplate(tx, main.id, 'home', '', { withDraft: true }),
@@ -120,6 +121,25 @@ describe('theme version history', () => {
     expect(types(saved.data)).toEqual(['Faq'])
     expect(types(draft.data)).toEqual(['Hero'])
     expect(draft.draft).toBe(true)
+
+    // Undo puts the drafts back as they were (none).
+    await inStore(storeId, (tx) => putBackDrafts(tx, main.id, restored.replaced))
+    const undone = await inStore(storeId, (tx) =>
+      loadTemplate(tx, main.id, 'home', '', { withDraft: true }),
+    )
+    expect(undone.draft).toBe(false)
+    expect(types(undone.data)).toEqual(['Faq'])
+  })
+
+  it('says what each save changed against the one before', async () => {
+    const storeId = await seedStore()
+    const main = await inStore(storeId, (tx) => ensureMainTheme(tx, storeId))
+    await saveHome(storeId, main.id, 'Hero')
+    await inStore(storeId, (tx) => snapshotTheme(tx, storeId, { themeId: main.id, reason: 'save' }))
+    await saveHome(storeId, main.id, 'Hero', 'Faq')
+    await inStore(storeId, (tx) => snapshotTheme(tx, storeId, { themeId: main.id, reason: 'save' }))
+    const [newest] = await inStore(storeId, (tx) => listThemeVersions(tx, main.id))
+    expect(newest?.changes.added).toEqual(['Faq'])
   })
 
   it('restores a template the theme no longer has as a draft over the code default', async () => {

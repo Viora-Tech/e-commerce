@@ -3,10 +3,12 @@
 import { siteConfig } from '@commerce/config/site'
 import {
   AiIcon,
+  FileText,
   HelpCircle,
+  ImageIcon,
   Layers,
   Palette,
-  type Plus,
+  Plus,
   Puzzle,
   Settings,
 } from '@commerce/ui/icons'
@@ -16,25 +18,31 @@ import type { ReactElement, ReactNode } from 'react'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
 import { CHROME_FOCUS, CHROME_TRANSITION } from '@/lib/customize-chrome'
-
-export type RailPanel = 'add' | 'ai' | 'pages' | 'sections' | 'apps' | 'theme' | 'settings' | 'help'
+import { anchorOf, type InsertAnchor } from '@/lib/customize-insert-context'
+import type { RailPanel } from '@/lib/customize-panel'
 
 type CustomizeRailProps = {
   active: RailPanel
   onChange: (panel: RailPanel) => void
-  /** The store's logo for the tile at the top; its first letter when it has none. */
-  store: { name: string; logoUrl: string | null }
+  /** The "+": opens the Add popover beside it (`anchor`), Layers kept in view. */
+  onAdd: (anchor: InsertAnchor) => void
 }
 
+type RailItem = 'sections' | 'add' | 'ai' | 'pages' | 'media' | 'theme' | 'apps' | 'settings'
+type RailPanelItem = Exclude<RailItem, 'add'>
+
 /**
- * The rail's panels. Add section opens from Layers' "+ Add" (and `/`), and pages from the top
- * bar's page picker, which also creates and manages templates, so neither repeats here.
+ * The rail's panels, top to bottom as in Figma 1234:163: App embeds sits after Theme settings,
+ * like Shopify. Audit has no button: it opens from the top bar's ⋯ menu.
  */
-const ITEMS: { panel: RailPanel; icon: typeof Plus }[] = [
-  { panel: 'ai', icon: AiIcon },
+const ITEMS: { panel: RailItem; icon: typeof Plus }[] = [
   { panel: 'sections', icon: Layers },
-  { panel: 'apps', icon: Puzzle },
+  { panel: 'add', icon: Plus },
+  { panel: 'ai', icon: AiIcon },
+  { panel: 'pages', icon: FileText },
+  { panel: 'media', icon: ImageIcon },
   { panel: 'theme', icon: Palette },
+  { panel: 'apps', icon: Puzzle },
   { panel: 'settings', icon: Settings },
 ]
 
@@ -54,50 +62,56 @@ const ITEM = cn(
 const ACTIVE = 'bg-primary-soft text-primary hover:bg-primary-soft hover:text-primary'
 
 /**
- * The far-left icon rail (Figma 369:4864): the store's tile on top, the panels in the middle,
- * help pinned to the bottom. Each button names itself in a tooltip on the right.
+ * The far-left icon rail (Figma 682:82056): the panels from the top, help pinned to the bottom.
+ * Each button names itself in a tooltip on the right.
  */
-export default function CustomizeRail({ active, onChange, store }: CustomizeRailProps) {
+export default function CustomizeRail({ active, onChange, onAdd }: CustomizeRailProps) {
   // Hooks
   const copy = useCopy(customizeContent.rail)
 
   // Render logic
-  const initial = (store.name.charAt(0) || siteConfig.brand.name.charAt(0)).toUpperCase()
-
   return (
     <nav
       aria-label={copy.label}
       className="flex w-16 shrink-0 flex-col items-center gap-3 border-r border-border bg-card py-4"
     >
-      <span
-        aria-hidden
-        className="key-primary flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-[0.5625rem] text-caption font-semibold"
-      >
-        {store.logoUrl ? (
-          // biome-ignore lint/performance/noImgElement: the store's own small logo, from any host.
-          <img src={store.logoUrl} alt="" className="size-full bg-card object-contain p-0.5" />
-        ) : (
-          initial
+      <div className="flex min-h-0 flex-1 flex-col items-center gap-3">
+        {ITEMS.map(({ panel, icon: Icon }) =>
+          panel === 'add' ? (
+            // Not a panel: the Add popover opens beside it (Figma 1231:163).
+            <RailTip
+              key={panel}
+              label={copy.add}
+              trigger={
+                <button
+                  type="button"
+                  data-rail-add=""
+                  onClick={(e) => onAdd(anchorOf(e.currentTarget))}
+                  aria-label={copy.add}
+                  className={ITEM}
+                />
+              }
+            >
+              <Icon aria-hidden weight="duotone" />
+            </RailTip>
+          ) : (
+            <RailTip
+              key={panel}
+              label={copy[panel]}
+              trigger={
+                <button
+                  type="button"
+                  onClick={() => onChange(panel as RailPanelItem)}
+                  aria-label={copy[panel]}
+                  aria-current={active === panel ? 'true' : undefined}
+                  className={cn(ITEM, active === panel && ACTIVE)}
+                />
+              }
+            >
+              <Icon aria-hidden weight={active === panel ? 'fill' : 'duotone'} />
+            </RailTip>
+          ),
         )}
-      </span>
-      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3">
-        {ITEMS.map(({ panel, icon: Icon }) => (
-          <RailTip
-            key={panel}
-            label={copy[panel]}
-            trigger={
-              <button
-                type="button"
-                onClick={() => onChange(panel)}
-                aria-label={copy[panel]}
-                aria-current={active === panel ? 'true' : undefined}
-                className={cn(ITEM, active === panel && ACTIVE)}
-              />
-            }
-          >
-            <Icon aria-hidden weight={active === panel ? 'fill' : 'duotone'} />
-          </RailTip>
-        ))}
       </div>
       <RailTip
         label={copy.help}

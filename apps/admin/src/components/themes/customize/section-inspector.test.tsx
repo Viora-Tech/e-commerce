@@ -1,10 +1,8 @@
 // @vitest-environment jsdom
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useContext } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { customizeContent } from '@/data/customize'
-import { InspectorTabContext } from '@/lib/customize-inspector-tab'
 import SectionInspector from './section-inspector'
 
 const copy = customizeContent.inspector
@@ -43,12 +41,17 @@ vi.mock('@/lib/customize-puck', async (original) => ({
   ...(await original<typeof import('@/lib/customize-puck')>()),
   useCustomizePuck: (select: (s: typeof puck) => unknown) => select(puck),
 }))
-// Puck draws the fields; the stub shows which tab it was told to draw.
+// Puck draws the fields; the stub only marks where.
 vi.mock('@puckeditor/core', async (original) => {
   const actual = await original<typeof import('@puckeditor/core')>()
-  const Fields = () => <div data-testid="fields">{String(useContext(InspectorTabContext))}</div>
+  const Fields = () => <div data-testid="fields" />
   return { ...actual, Puck: { ...actual.Puck, Fields } }
 })
+const ai = vi.hoisted(() => ({ requestAskAi: vi.fn() }))
+vi.mock('@/lib/customize-canvas-events', async (original) => ({
+  ...(await original<typeof import('@/lib/customize-canvas-events')>()),
+  requestAskAi: ai.requestAskAi,
+}))
 vi.mock('motion/react', async (original) => ({
   ...(await original<typeof import('motion/react')>()),
   useReducedMotion: () => true,
@@ -59,7 +62,7 @@ vi.mock('./inspector-breadcrumb', () => ({ default: () => <span data-testid="cru
 
 function setup(selected: Selected) {
   puck.selectedItem = selected
-  render(<SectionInspector />)
+  render(<SectionInspector page="Home page" />)
   return userEvent.setup()
 }
 
@@ -83,21 +86,32 @@ describe('SectionInspector', () => {
     expect(screen.getByRole('region', { name: copy.label })).toBeTruthy()
   })
 
-  it('draws every field at once when the section has no Advanced settings', () => {
-    setup({ type: 'RichText', props: { id: 'text-1' } })
+  it('says where the section sits, and what it is, above its fields (Figma 1229:163)', () => {
+    setup({ type: 'Hero', props: { id: 'hero-1' } })
+    expect(screen.getByText(copy.context.template('Home page'))).toBeTruthy()
+    expect(screen.getByText(customizeContent.addSection.descriptions.Hero ?? '')).toBeTruthy()
     expect(screen.queryByRole('tablist')).toBeNull()
-    expect(screen.getByTestId('fields').textContent).toBe('all')
+    expect(screen.getByTestId('fields')).toBeTruthy()
   })
 
-  it('splits Basic and Advanced when the section has section settings', async () => {
+  it('closes the panel with ×', async () => {
     const user = setup({ type: 'Hero', props: { id: 'hero-1' } })
-    const basic = screen.getByRole('tab', { name: copy.tabs.basic })
-    expect(basic.getAttribute('aria-selected')).toBe('true')
-    expect(screen.getByTestId('fields').textContent).toBe('basic')
-    expect(screen.getByText(copy.tabHints.basic)).toBeTruthy()
-    await user.click(screen.getByRole('tab', { name: copy.tabs.advanced }))
-    expect(screen.getByTestId('fields').textContent).toBe('advanced')
-    expect(screen.getByText(copy.tabHints.advanced)).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: copy.close }))
+    expect(dispatch).toHaveBeenCalledWith({ type: 'setUi', ui: { itemSelector: null } })
+  })
+
+  it('offers Ask for changes, Duplicate and Hide in the ⋯ menu', async () => {
+    const user = setup({ type: 'Hero', props: { id: 'hero-1' } })
+    await user.click(screen.getByRole('button', { name: copy.more('Hero') }))
+    await user.click(await screen.findByRole('menuitem', { name: copy.duplicate }))
+    expect(dispatch).toHaveBeenCalledWith({
+      type: 'duplicate',
+      sourceIndex: 1,
+      sourceZone: 'root:default-zone',
+    })
+    await user.click(screen.getByRole('button', { name: copy.more('Hero') }))
+    await user.click(await screen.findByRole('menuitem', { name: copy.askForChanges }))
+    expect(ai.requestAskAi).toHaveBeenCalledWith({ blockId: 'hero-1', label: 'Hero' })
   })
 
   it('says so when a section has no settings', () => {
@@ -108,7 +122,9 @@ describe('SectionInspector', () => {
 
   it('removes the selected section where it sits', async () => {
     const user = setup({ type: 'Hero', props: { id: 'hero-1' } })
-    await user.click(screen.getByRole('button', { name: copy.remove('Hero') }))
+    const remove = screen.getByRole('button', { name: copy.remove('Hero') })
+    expect(remove.textContent).toBe(copy.removeSection)
+    await user.click(remove)
     expect(motion.deleteWithCollapse).toHaveBeenCalledWith(
       dispatch,
       { zone: 'root:default-zone', index: 1 },
@@ -120,12 +136,5 @@ describe('SectionInspector', () => {
   it("offers no remove for the page's main section", () => {
     setup({ type: 'MainProduct', props: { id: 'main-1' } })
     expect(screen.queryByRole('button', { name: copy.remove('Product information') })).toBeNull()
-  })
-
-  it('shows where the block sits on the Advanced tab only (Figma 369:9664)', async () => {
-    const user = setup({ type: 'Hero', props: { id: 'hero-1' } })
-    expect(screen.queryByTestId('crumbs')).toBeNull()
-    await user.click(screen.getByRole('tab', { name: copy.tabs.advanced }))
-    expect(screen.getByTestId('crumbs')).toBeTruthy()
   })
 })

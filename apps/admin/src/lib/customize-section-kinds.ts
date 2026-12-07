@@ -224,6 +224,25 @@ const EXTRA_GLYPHS: Record<string, EditorGlyph> = {
   Badge: 'badge',
   ProductCard: 'package',
   CustomHtml: 'code',
+  // Library and theme-pack sections added after `SECTION_ICONS`, so none shows a bare page.
+  SaleCountdown: 'megaphone',
+  ProductLaunch: 'spotlight',
+  OffersStrip: 'badge',
+  StoreLocator: 'search',
+  ImageComparison: 'split',
+  ProductSpecs: 'list',
+  ProductSizeGuide: 'list',
+  ProductSizeTable: 'grid',
+  ProductTabs: 'tabs',
+  ProductSpecStrip: 'stats',
+  ProductFeatures: 'columns',
+  ProductReviews: 'quote',
+  Reviews: 'quote',
+  StickyAtc: 'cart',
+  MobileDock: 'footer',
+  SignupPopup: 'send',
+  WhatsappChat: 'send',
+  CookieBanner: 'text',
 }
 
 /** The glyph a section type shows, from the one editor glyph family (`handle`: see `sectionKind`). */

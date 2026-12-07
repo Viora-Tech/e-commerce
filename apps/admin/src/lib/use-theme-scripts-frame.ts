@@ -1,61 +1,216 @@
 'use client'
 
-import { isDesignModeMessage } from '@commerce/core/theme-design-mode'
-import { type RefObject, useEffect, useRef, useState } from 'react'
+import { isThemePreviewMessage, type ThemePreviewApply } from '@commerce/core/theme'
+import {
+  type DesignAction,
+  type DesignModeMessage,
+  isDesignAction,
+  isDesignModeMessage,
+} from '@commerce/core/theme-design-mode'
+import type { PuckAction } from '@puckeditor/core'
+import { type RefObject, useEffect, useMemo, useRef, useState } from 'react'
+import { requestAskAi } from './customize-canvas-events'
 import type { CustomizeDoc } from './customize-doc'
+import { sectionName } from './customize-insert'
+import { anchorInFrame, useRequestInsert } from './customize-insert-context'
+import { getLayerHover, setLayerHover, subscribeLayerHover } from './customize-layers'
 import { useCustomizePuck } from './customize-puck'
-import { locateBlock } from './customize-slots'
-import { useImportedTheme, useLiquidBlocks } from './customize-theme-context'
-import { designFrameSelection, designFrameZones, puckIdForSection } from './liquid-design-frame'
+import { locateBlock, zoneItems } from './customize-slots'
+import {
+  useImportedTheme,
+  useLiquidBlocks,
+  usePreviewMode,
+  useThemePreview,
+} from './customize-theme-context'
+import { subscribeDraftsWritten } from './draft-writes'
+import {
+  designFrameSelection,
+  designFrameZones,
+  puckIdForSection,
+  sectionIdForPuck,
+} from './liquid-design-frame'
+import { ownFrameSelection, ownFrameZones } from './own-design-frame'
 
-/** How long edits must settle before the page re-renders (as the canvas waits, `liquid-canvas-section`). */
+/** How long edits must settle before the page re-renders the sections that changed. */
 const SETTLE_MS = 180
 
+/** A stable empty record, so the memo below holds while no theme is loaded. */
+const NONE = {}
+
+type FrameOptions = {
+  /** Inspector on: clicks select. Off: links navigate like on the store. */
+  inspector: boolean
+  /** The frame landed on a page (its first load, a reload, or a link followed inside it). */
+  onPage: (path: string) => void
+}
+
+/** Our own theme: the page's section ids are the Puck ids. */
+const ownId = (doc: CustomizeDoc, id: string | null): string | null =>
+  id && locateBlock(doc, id) ? id : null
+
+/** Duplicate, hide or remove a section, as the Layers menu and the shortcuts do. */
+function runAction(
+  dispatch: (action: PuckAction) => void,
+  doc: CustomizeDoc,
+  puckId: string,
+  action: DesignAction,
+): void {
+  const at = locateBlock(doc, puckId)
+  if (!at) return
+  if (action === 'ask') {
+    // The AI panel, aimed at this section (as the drawn canvas's "Ask for changes").
+    const block = zoneItems(doc, at.zone)[at.index]
+    dispatch({ type: 'setUi', ui: { itemSelector: at } })
+    if (block) requestAskAi({ blockId: puckId, label: sectionName(block, block.type) })
+  } else if (action === 'duplicate') {
+    dispatch({ type: 'duplicate', sourceIndex: at.index, sourceZone: at.zone })
+  } else if (action === 'remove') {
+    dispatch({ type: 'setUi', ui: { itemSelector: null } })
+    dispatch({ type: 'remove', index: at.index, zone: at.zone })
+  } else {
+    const block = zoneItems(doc, at.zone)[at.index]
+    if (!block) return
+    dispatch({
+      type: 'replace',
+      destinationIndex: at.index,
+      destinationZone: at.zone,
+      data: { ...block, props: { ...block.props, _hidden: block.props._hidden !== true } },
+    })
+  }
+}
+
 /**
- * Keeps the "Theme scripts" frame in step with the editor: once the store page says it is ready
- * (and after any reload), it gets every imported section with its unsaved settings and the
- * selection, again on each change; a click on a section there selects it here. Messages go only to
- * and are taken only from `origin` and that frame.
+ * Keeps the canvas (the real store page in a frame) in step with the editor: once the page says
+ * it is ready (and after any reload or link followed), it gets every imported section with its
+ * unsaved settings and names, the selection and the Inspector switch, again on each change. Back
+ * from the page: a click selects a section, the toolbar asks AI for changes to it, duplicates, hides or
+ * removes it, the
+ * "Add section" pill opens the Add popover after it, hovering lights its Layers row (and a
+ * hovered row outlines it there), and a page change is reported to `onPage`. Messages go only
+ * to and are taken only from `origin` and that frame.
  */
-export function useThemeScriptsFrame(frame: RefObject<HTMLIFrameElement | null>, origin: string) {
+export function useThemeScriptsFrame(
+  frame: RefObject<HTMLIFrameElement | null>,
+  origin: string,
+  { inspector, onPage }: FrameOptions,
+) {
   const [ready, setReady] = useState(0)
   const theme = useImportedTheme()
   const { focus, setFocus } = useLiquidBlocks()
   const doc = useCustomizePuck((s) => s.appState.data as unknown as CustomizeDoc)
   const dispatch = useCustomizePuck((s) => s.dispatch)
+  const requestInsert = useRequestInsert()
   const selectedId = useCustomizePuck((s) => {
     const id = s.selectedItem?.props?.id
     return typeof id === 'string' ? id : null
   })
-  const schemas = theme?.schemas ?? {}
-  const message = JSON.stringify({
-    type: 'theme-design:state',
-    zones: designFrameZones(doc, schemas),
-    selected: designFrameSelection(doc, schemas, selectedId, focus),
-  })
-  // The latest doc for the click handler, without re-subscribing on every edit.
-  const latest = useRef({ doc, schemas })
+  const components = useCustomizePuck((s) => s.config.components)
+  const settings = useThemePreview()
+  const mode = usePreviewMode()
+  // Our own theme: the server draws the page from the drafts; only names and marks go over.
+  const own = theme === null
+  const schemas = theme?.schemas ?? NONE
+  const locale = theme?.schemaLocale ?? NONE
+  // Serialising every section is the costly part: only when the page or selection changed.
+  const message = useMemo(
+    () =>
+      JSON.stringify({
+        type: 'theme-design:state',
+        zones: own
+          ? ownFrameZones(doc, (type) => components[type]?.label ?? type)
+          : designFrameZones(doc, schemas, locale),
+        selected: own
+          ? ownFrameSelection(selectedId)
+          : designFrameSelection(doc, schemas, selectedId, focus),
+        inspector,
+      }),
+    [own, doc, components, schemas, locale, selectedId, focus, inspector],
+  )
+  // The latest doc and callbacks for the message handler, without re-subscribing on every edit.
+  const latest = useRef({ doc, schemas, onPage, own, settings, mode })
 
   useEffect(() => {
-    latest.current = { doc, schemas }
+    latest.current = { doc, schemas, onPage, own, settings, mode }
   })
 
   useEffect(() => {
+    const post = (data: DesignModeMessage | ThemePreviewApply) =>
+      frame.current?.contentWindow?.postMessage(data, origin)
+    // A section's page id ↔ its Puck id: the same on our own theme.
+    const toPuck = (sectionId: string) => {
+      const { doc: current, schemas: known, own: mine } = latest.current
+      return mine ? ownId(current, sectionId) : puckIdForSection(current, known, sectionId)
+    }
+    const toSection = (puckId: string | null) => {
+      const { doc: current, schemas: known, own: mine } = latest.current
+      return mine ? ownId(current, puckId) : sectionIdForPuck(current, known, puckId)
+    }
     const handleMessage = (event: MessageEvent) => {
       if (event.origin !== origin || event.source !== frame.current?.contentWindow) return
+      // Our own theme's page: its unsaved Theme settings are painted live, as on Puck's canvas.
+      if (isThemePreviewMessage(event.data) && event.data.type === 'theme-preview:ready') {
+        const { settings: next, mode: shown, own: mine } = latest.current
+        if (mine && next) post({ type: 'theme-preview:apply', theme: next, mode: shown })
+        return
+      }
       if (!isDesignModeMessage(event.data)) return
-      if (event.data.type === 'theme-design:ready') setReady((n) => n + 1)
-      if (event.data.type !== 'theme-design:clicked') return
-      const { doc: current, schemas: known } = latest.current
-      const puckId = puckIdForSection(current, known, event.data.sectionId)
-      const at = puckId ? locateBlock(current, puckId) : null
-      if (!puckId || !at) return
+      const data = event.data
+      const { doc: current } = latest.current
+      if (data.type === 'theme-design:ready') {
+        setReady((n) => n + 1)
+        if (typeof data.path === 'string' && data.path.startsWith('/'))
+          latest.current.onPage(data.path)
+        return
+      }
+      if (data.type === 'theme-design:hovered') {
+        setLayerHover(data.sectionId ? toPuck(data.sectionId) : null, 'canvas')
+        return
+      }
+      // The page's "Add section" pill: the Add popover beside it, adding after that section.
+      if (data.type === 'theme-design:add') {
+        const puckId = toPuck(data.sectionId)
+        const at = puckId ? locateBlock(current, puckId) : null
+        const el = frame.current
+        if (!at || !el || typeof data.rect !== 'object' || data.rect === null) return
+        requestInsert({ zone: at.zone, index: at.index + 1, anchor: anchorInFrame(el, data.rect) })
+        return
+      }
+      if (data.type !== 'theme-design:clicked' && data.type !== 'theme-design:action') return
+      const puckId = toPuck(data.sectionId)
+      if (!puckId) return
+      if (data.type === 'theme-design:action') {
+        if (isDesignAction(data.action)) runAction(dispatch, current, puckId, data.action)
+        return
+      }
+      const at = locateBlock(current, puckId)
+      if (!at) return
       dispatch({ type: 'setUi', ui: { itemSelector: at } })
-      setFocus(event.data.blockId ? { sectionId: puckId, blockId: event.data.blockId } : null)
+      setFocus(data.blockId ? { sectionId: puckId, blockId: data.blockId } : null)
     }
+    // A Layers row hovered: outline its section in the page.
+    const unsubscribe = subscribeLayerHover(() => {
+      const hover = getLayerHover()
+      if (hover.from !== 'tree') return
+      post({ type: 'theme-design:hover', sectionId: toSection(hover.id) })
+    })
+    // Our own theme: the drafts were written, so the page fetches itself again.
+    const unsubscribeDrafts = subscribeDraftsWritten(() => {
+      if (latest.current.own) post({ type: 'theme-design:refresh' })
+    })
     window.addEventListener('message', handleMessage)
-    return () => window.removeEventListener('message', handleMessage)
-  }, [frame, origin, dispatch, setFocus])
+    return () => {
+      window.removeEventListener('message', handleMessage)
+      unsubscribe()
+      unsubscribeDrafts()
+    }
+  }, [frame, origin, dispatch, setFocus, requestInsert])
+
+  // Our own theme: unsaved Theme settings (colours, fonts) repaint the page as they change.
+  useEffect(() => {
+    if (!own || !settings) return
+    const apply: ThemePreviewApply = { type: 'theme-preview:apply', theme: settings, mode }
+    frame.current?.contentWindow?.postMessage(apply, origin)
+  }, [frame, own, settings, mode, origin])
 
   useEffect(() => {
     if (!ready) return

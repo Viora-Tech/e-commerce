@@ -334,11 +334,11 @@ export const ordersRouter = {
 
   /**
    * Cancel a booked shipment with its courier, before it is collected (also from a pickup or
-   * manifest). The order timeline records who did it, and the parcel can be booked again.
-   * `keepPacked`: only the label goes ("Cancel shipment"); otherwise the items are unpacked too.
+   * manifest). The order timeline records who did it; the items are unpacked (back to
+   * Unfulfilled and in stock), to be packed and booked again.
    */
   cancelShipment: can(permissions.ORDERS_FULFIL)
-    .input(z.object({ shipmentId: z.uuid(), keepPacked: z.boolean().optional() }))
+    .input(z.object({ shipmentId: z.uuid() }))
     .handler(async ({ context, input }) => {
       const { shipping } = await storeRegistries(context.tx, context.scope.storeId)
       return cancelStoreShipment(
@@ -348,7 +348,6 @@ export const ordersRouter = {
         settingsSecret(),
         input.shipmentId,
         context.session.user.email,
-        input.keepPacked ?? false,
       )
     }),
 
@@ -381,7 +380,7 @@ export const ordersRouter = {
       )
     }),
 
-  /** Cancelled on the courier's own app: record it here only, the order goes back to To ship. */
+  /** Cancelled on the courier's own app before pickup (refused once the courier has collected the parcel; use Send back / RTO): recorded here only; the items go back to Unfulfilled. */
   markShipmentCancelled: can(permissions.ORDERS_FULFIL)
     .input(z.object({ shipmentId: z.uuid() }))
     .handler(async ({ context, input }) => {

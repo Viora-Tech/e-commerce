@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { emiBlocks } from '../src/blocks'
+import { EMI_EMBED } from '@commerce/core/theme'
+import { emiBlocks, emiEmbeds } from '../src/blocks'
 import { emiOfferFor } from '../src/offer'
 import { emiPlugin } from '../src/plugin'
 
@@ -12,6 +13,18 @@ describe('EMI & pay later app', () => {
     expect(emiPlugin.kind).toBe('builtin')
     expect(emiPlugin.admin?.pages?.map((p) => p.path)).toEqual([''])
     expect(emiBlocks.map((b) => b.type)).toEqual(['emi-pay-later/EmiOffers'])
+  })
+
+  it('offers the "EMI offers" embed, off until the merchant turns it on', () => {
+    expect(emiPlugin.storefront?.embeds).toBe(emiEmbeds)
+    const [embed] = emiEmbeds
+    // The type the storefront and core read (`emiPlacement`).
+    expect(embed?.type).toBe(EMI_EMBED)
+    expect(embed?.label).toBe('EMI offers')
+    expect(embed?.enabledByDefault).toBe(false)
+    expect(Object.keys(embed?.fields ?? {})).toEqual(['underPrice', 'onCards'])
+    expect(embed?.defaultProps).toEqual({ underPrice: true, onCards: true })
+    expect(embed?.render({})).toBeNull()
   })
 
   it('draws the offer handed over by the product page', () => {

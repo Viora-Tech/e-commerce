@@ -104,9 +104,11 @@ export const showHide = (label: string) =>
     ],
   }) as const
 
-/** The section's Customize fields, in the theme's block order. */
+/**
+ * The section's Customize fields, in the theme's block order. The EMI card under the price is no
+ * field here: the "EMI offers" app embed places it (`emi-embed.ts` in `@commerce/core/theme`).
+ */
 export const mainProductFields: Fields = {
-  showEmiHint: showHide(f.showEmiHint),
   showTaxNote: showHide(f.showTaxNote),
   showSaving: showHide(f.showSaving),
   showDeliveryEstimate: showHide(f.showDeliveryEstimate),

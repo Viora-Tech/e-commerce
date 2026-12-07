@@ -32,3 +32,10 @@ export const bareNotFoundContent = {
   body: 'This address doesn’t lead anywhere. Check the link, or start again from the home page.',
   home: 'Go to the home page',
 }
+
+/** The tiny page sent while the store is too busy to draw a page (`lib/render-admission.ts`). */
+export const busyPageContent = {
+  title: 'One moment…',
+  body: 'The store is very busy right now. This page will try again by itself in a few seconds.',
+  retry: 'Try again now',
+}

@@ -21,6 +21,7 @@ import puppeteer from 'puppeteer-core'
 
 const ADMIN = resolve(import.meta.dir, '../..')
 const STOREFRONT_CSS = resolve(ADMIN, '../storefront/src/app/globals.css')
+const SECTION_STYLES = resolve(ADMIN, '../../packages/blocks/src/styles')
 const OUT_DIR = join(ADMIN, 'public/section-previews')
 const LIST_FILE = join(ADMIN, 'src/lib/section-previews.ts')
 
@@ -50,10 +51,18 @@ function chromePath(): string {
   return found
 }
 
+/**
+ * The storefront's global stylesheet plus the section styles it serves apart
+ * (`packages/blocks/src/styles/sections.css`, linked on our own themes' pages): without them the
+ * hero carousel, offers strip and the other library sections draw unstyled.
+ */
 async function storefrontCss(): Promise<string> {
   const source = await readFile(STOREFRONT_CSS, 'utf8')
   const result = await postcss([tailwind()]).process(source, { from: STOREFRONT_CSS })
-  return result.css
+  const list = await readFile(join(SECTION_STYLES, 'sections.css'), 'utf8')
+  const files = [...list.matchAll(/@import\s+"\.\/([^"]+)";/g)].map((m) => m[1] as string)
+  const sections = await Promise.all(files.map((f) => readFile(join(SECTION_STYLES, f), 'utf8')))
+  return `${result.css}\n${sections.join('\n')}`
 }
 
 async function bundle(): Promise<string> {

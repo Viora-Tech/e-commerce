@@ -57,11 +57,10 @@ type ResourceTableProps<T extends RowData> = {
   loading?: boolean
   query: string
   onQueryChange: (q: string) => void
-  /**
-   * The one way to switch a list's views (Figma Table / View select): pass a `ViewSelect`.
-   * There are no pill tabs on tables, so every list looks the same.
-   */
+  /** The list's views beside the search: pass a `ViewSelect` (Figma Table / View select). */
   views?: ReactNode
+  /** Pipeline tabs (Shipments) in a row of their own above the search, which keeps its width. */
+  tabs?: ReactNode
   /**
    * The list's filters (`lib/*-list-filters.ts` groups). The toolbar's Filter menu lists them;
    * each applied one shows as a chip with its own popover. URL params stay the source of truth.
@@ -353,6 +352,7 @@ export default function ResourceTable<T extends RowData>(props: ResourceTablePro
         query={props.query}
         onQueryChange={props.onQueryChange}
         views={props.views}
+        tabs={props.tabs}
         filterGroups={props.filterGroups}
         columnTitles={columnTitles}
         sortTitles={sortTitles}

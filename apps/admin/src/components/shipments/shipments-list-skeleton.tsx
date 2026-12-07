@@ -41,7 +41,7 @@ export default function ShipmentsListSkeleton() {
       loading
       query=""
       onQueryChange={noop}
-      views={
+      tabs={
         <PillTabs<ShipmentTab>
           value="toBook"
           onChange={noop}

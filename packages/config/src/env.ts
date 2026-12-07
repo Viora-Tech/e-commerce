@@ -211,6 +211,13 @@ export const shape = z.object({
    */
   STOREFRONT_RENDER_SLOTS: z.coerce.number().int().min(0).max(64).optional(),
   /**
+   * How many may wait for a render slot before new visitors are turned away (a cached page, else
+   * a 503 busy page that retries itself); shoppers with a cart or sign-in cookie may wait in a line
+   * four times as long (`apps/storefront/src/lib/render-admission.ts`). Unset is 24; 0 turns the
+   * cap off.
+   */
+  STOREFRONT_RENDER_QUEUE_MAX: z.coerce.number().int().min(0).max(10_000).optional(),
+  /**
    * How long a shared cache (Cloudflare, a CDN) may keep a page for visitors without cookies,
    * in seconds (`s-maxage`); unset is 30. 0 keeps every page private.
    */

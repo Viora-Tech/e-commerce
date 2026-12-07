@@ -822,7 +822,7 @@
 }
 /* EMI & pay later app: "or ₹X/month with EMI" under the price (product-card-emi.tsx). One
    small muted line; the server leaves it out unless the app, price and market allow it, and
-   Theme settings → Product cards → "Show EMI on product cards" hides it live in the preview. */
+   the "EMI offers" app embed (On product cards) hides it live in the preview. */
 .product-card__emi:not(:where(.shopify-section *)) {
   margin: 0;
   padding-top: 0.125rem;
@@ -834,6 +834,14 @@
   text-overflow: ellipsis;
 }
 :root[data-card-emi="off"] .product-card__emi:not(:where(.shopify-section *)) {
+  display: none;
+}
+/* The EMI card under a product page's price (product-view.tsx): the embed's other place. No
+   box of its own; hidden live in the preview while the embed is off. */
+.product-info__under-price {
+  display: contents;
+}
+:root[data-emi-price="off"] .product-info__under-price {
   display: none;
 }
 :root[data-card-style="minimal"] .product-card__media:not(:where(.shopify-section *)) {

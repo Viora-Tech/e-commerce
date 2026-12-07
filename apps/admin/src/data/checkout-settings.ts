@@ -271,6 +271,8 @@ export const checkoutPageContent = {
 export const checkoutEditorContent = {
   title: 'Customize checkout',
   exit: 'Exit',
+  /** Opened from the theme editor's page picker: the way back there. */
+  backToTheme: 'Back to theme editor',
   sectionsTab: 'Sections',
   settingsTab: 'Settings',
   page: 'Page',

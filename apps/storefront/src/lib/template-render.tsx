@@ -354,6 +354,17 @@ export async function renderTemplate(
         </div>
       )
     }
+    // A theme preview of our own theme (Customize's canvas among them): a box-less wrapper the
+    // editor's marks find the section by (`liquid-design-overlay.ts`, the same id scheme as an
+    // imported theme's sections). Every preview, not only the design-mode frame: the frame's own
+    // refetch (`router.refresh()`) is not a frame load, and the proxy cannot tell it apart.
+    if (preview && !liquidHtml) {
+      return (
+        <div key={item.props.id} id={`shopify-section-${item.props.id}`} className="contents">
+          {section}
+        </div>
+      )
+    }
     return (
       <Fragment key={item.props.id}>
         {reveals && index > 0 ? <Reveal>{section}</Reveal> : section}

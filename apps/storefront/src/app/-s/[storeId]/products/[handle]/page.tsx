@@ -15,6 +15,7 @@ import {
   type PreorderStoreSettings,
   parsePreorderStoreSettings,
 } from '@commerce/core/preorder'
+import { emiPlacement } from '@commerce/core/theme'
 import { numericId } from '@commerce/core/theme-import'
 import { store } from '@commerce/db'
 import { formatMoney, isCurrency } from '@commerce/money'
@@ -61,6 +62,7 @@ import {
 import { shareImageUrl } from '@/lib/share-image'
 import { estimateDeliveryAction } from '@/lib/shipping-actions'
 import { storeRead } from '@/lib/store-cache'
+import { requestThemeSettings } from '@/lib/store-layout'
 import { renderTemplate } from '@/lib/template-render'
 
 /** Same rule ProductView uses for its initial pick: the first purchasable variant. */
@@ -229,6 +231,11 @@ export default async function ProductPage({ params, searchParams }: Params) {
       : legacyEmi
         ? EmiHint
         : undefined
+  // The EMI card under the price shows where the theme's "EMI offers" embed puts it (Customize →
+  // App embeds; installing the app alone shows nothing). A preview always draws it and the
+  // canvas hides it while the embed is off (`data-emi-price`), so the switch acts at once.
+  const shownTheme = await requestThemeSettings(storeId)
+  const emiUnderPrice = shownTheme.preview || emiPlacement(shownTheme.theme).underPrice
   const variant = defaultVariant(product)
   const isPreorder = variantOnPreorder(product, variant)
   // Cart drawer & upsells app: quantity breaks and frequently bought together.
@@ -301,13 +308,14 @@ export default async function ProductPage({ params, searchParams }: Params) {
             settings={{
               // Body copy sanitised here, so the browser never loads the sanitiser.
               ...mainProductRichtext(settings),
+              showEmiHint: emiUnderPrice,
               ...(abroad ? { showPaymentSignals: false } : {}),
               ratingValue: rated?.rating ?? 0,
               ratingCount: rated?.count ?? 0,
             }}
             upiDiscount={upiDiscount}
             policyPanels={policies}
-            // Drawn as `showEmiHint` / `showDeliveryEstimate` say (off on an imported theme, #1049).
+            // EMI as the embed says (`emiUnderPrice`); delivery as `showDeliveryEstimate` says.
             UnderPrice={UnderPrice}
             belowBuy={
               <>

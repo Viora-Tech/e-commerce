@@ -121,11 +121,17 @@ describe('themeToCssVars', () => {
       'data-card-rating': 'on',
       'data-card-quick-add': 'off',
       'data-card-wishlist': 'on',
-      'data-card-emi': 'on',
+      // The EMI offers app embed is off until turned on (emi-embed.ts).
+      'data-card-emi': 'off',
+      'data-emi-price': 'off',
       'data-cart': 'page',
     })
-    const noEmi = { ...defaultTheme, cards: { ...defaultTheme.cards, showEmi: false } }
-    expect(themeRootAttrs(noEmi)['data-card-emi']).toBe('off')
+    const onCards = {
+      ...defaultTheme,
+      appEmbeds: { 'emi-pay-later/Offers': { enabled: true, settings: { underPrice: false } } },
+    }
+    expect(themeRootAttrs(onCards)['data-card-emi']).toBe('on')
+    expect(themeRootAttrs(onCards)['data-emi-price']).toBe('off')
   })
 })
 

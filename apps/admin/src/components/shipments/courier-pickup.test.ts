@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cancelChoices, splitCourierPickups } from './courier-pickup'
+import { cancelChoices, cancelOffered, splitCourierPickups } from './courier-pickup'
 
 describe('cancelChoices (owner, 23 Nov 2026)', () => {
   it('offers Cancel pickup on a pickup the store asked for (Delhivery and the rest)', () => {
@@ -11,9 +11,20 @@ describe('cancelChoices (owner, 23 Nov 2026)', () => {
     expect(cancelChoices('created', false, 'RapidShyp')).toEqual(['shipment', 'marked'])
   })
 
-  it('after pickup it is bring back or already cancelled, whatever the courier', () => {
-    expect(cancelChoices('in_transit', true, 'RapidShyp')).toEqual(['sendBack', 'marked'])
-    expect(cancelChoices('picked_up', true, null)).toEqual(['sendBack', 'marked'])
+  it('after pickup it is only bring back (RTO), whatever the courier (owner, 7 Dec 2026)', () => {
+    expect(cancelChoices('in_transit', true, 'RapidShyp')).toEqual(['sendBack'])
+    expect(cancelChoices('picked_up', true, null)).toEqual(['sendBack'])
+    expect(cancelChoices('out_for_delivery', false, null)).toEqual(['sendBack'])
+  })
+})
+
+describe('cancelOffered', () => {
+  it('always at the store; after pickup only when the courier takes a cancel', () => {
+    expect(cancelOffered('created', false)).toBe(true)
+    expect(cancelOffered('in_transit', true)).toBe(true)
+    expect(cancelOffered('picked_up', false)).toBe(false)
+    expect(cancelOffered('delivered', true)).toBe(false)
+    expect(cancelOffered('cancelled', true)).toBe(false)
   })
 })
 

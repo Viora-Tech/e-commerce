@@ -22,6 +22,12 @@ describe('editorKeyOf', () => {
     expect(press('s')).toBeNull()
   })
 
+  it('opens the command bar on Ctrl or ⌘ + K', () => {
+    expect(press('k', { ctrl: true })).toBe('commandBar')
+    expect(press('K', { meta: true })).toBe('commandBar')
+    expect(press('k')).toBeNull()
+  })
+
   it('opens Add on / and the shortcuts on ?', () => {
     expect(press('/')).toBe('addSection')
     expect(press('?', { shift: true })).toBe('shortcuts')

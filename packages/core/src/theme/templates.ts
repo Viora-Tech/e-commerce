@@ -39,6 +39,11 @@ export type LoadedTemplate = {
   data: TemplateData
   /** True when `data` is an unsaved draft. */
   draft: boolean
+  /**
+   * With a draft: the saved template it would replace, so the editor can tell a draft that
+   * changes nothing (an add then undo) from a real edit after its own normalising.
+   */
+  saved?: TemplateData
   /** False when nothing is stored and `data` is the code default. */
   stored: boolean
 }
@@ -104,12 +109,20 @@ export async function loadTemplate(
   if (!row) {
     return { template: key, suffix: '', data: defaultTemplate(key), draft: false, stored: false }
   }
-  const draft = options.withDraft ? parseTemplateData(row.draft) : null
+  const saved = parseTemplateData(row.sections) ?? defaultTemplate(key)
+  const stored = options.withDraft ? parseTemplateData(row.draft) : null
+  // A draft equal to the saved template is no edit (Save would change nothing).
+  const draft =
+    stored &&
+    stableTemplateJson(comparableTemplate(stored)) !== stableTemplateJson(comparableTemplate(saved))
+      ? stored
+      : null
   return {
     template: key,
     suffix: row.suffix,
-    data: draft ?? parseTemplateData(row.sections) ?? defaultTemplate(key),
+    data: draft ?? saved,
     draft: draft !== null,
+    ...(draft ? { saved } : {}),
     stored: true,
   }
 }

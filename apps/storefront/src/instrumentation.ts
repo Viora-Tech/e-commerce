@@ -39,6 +39,8 @@ export async function register() {
 export const onRequestError: Instrumentation.onRequestError = async (error, request, context) => {
   // A render stopped because its visitor left (`lib/render-gate.ts`): nothing went wrong.
   if (error instanceof Error && error.name === 'RenderAborted') return
+  // A render turned away by a full queue (`lib/render-admission.ts`): load shedding, not a bug.
+  if (error instanceof Error && error.name === 'RenderBusy') return
   Sentry.captureRequestError(error, request, context)
   await logs?.onRequestError(
     error instanceof Error ? error : new Error(String(error)),

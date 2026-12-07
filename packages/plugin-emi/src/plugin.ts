@@ -1,5 +1,5 @@
 import { definePlugin } from '@commerce/plugins'
-import { emiBlocks } from './blocks'
+import { emiBlocks, emiEmbeds } from './blocks'
 import { EMI_PAY_LATER_ID } from './offer'
 
 /**
@@ -79,7 +79,7 @@ export const emiPlugin = definePlugin({
     ],
   },
   provides: {},
-  storefront: { blocks: emiBlocks },
+  storefront: { blocks: emiBlocks, embeds: emiEmbeds },
   admin: {
     icon: 'CreditCard',
     pages: [{ path: '', title: 'Settings', navLabel: 'Settings', icon: 'Settings' }],

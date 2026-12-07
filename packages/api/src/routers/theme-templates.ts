@@ -5,7 +5,6 @@ import {
   deleteCustomSection,
   deleteTemplateAlternate,
   discardTemplateDrafts,
-  getTheme,
   listCustomSections,
   listTemplates,
   liveThemeId,
@@ -102,15 +101,12 @@ export const templatesRouter = {
             storeId: context.scope.storeId,
             themeId: input.themeId,
           })
-          // Saving the live theme is what shoppers see next: remember it in the history.
-          const current = await getTheme(context.tx, input.themeId)
-          if (current?.role === 'main') {
-            await snapshotTheme(context.tx, context.scope.storeId, {
-              themeId: input.themeId,
-              reason: 'save',
-              by: savedBy(context),
-            })
-          }
+          // Every save is a version (Version history, Framer style), live theme or not.
+          await snapshotTheme(context.tx, context.scope.storeId, {
+            themeId: input.themeId,
+            reason: 'save',
+            by: savedBy(context),
+          })
         }
         return { saved }
       }),

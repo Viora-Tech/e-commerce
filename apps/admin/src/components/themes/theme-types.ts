@@ -8,8 +8,12 @@ export const previewUrl = (origin: string, token: string, path = '/'): string =>
   `${origin}${path}${path.includes('?') ? '&' : '?'}theme-preview=${encodeURIComponent(token)}`
 
 /** The theme's preview link opened on one saved version (Version history › Preview). */
-export const versionPreviewUrl = (origin: string, token: string, batchId: string): string =>
-  `${previewUrl(origin, token)}&theme-version=${encodeURIComponent(batchId)}`
+export const versionPreviewUrl = (
+  origin: string,
+  token: string,
+  batchId: string,
+  path = '/',
+): string => `${previewUrl(origin, token, path)}&theme-version=${encodeURIComponent(batchId)}`
 
 /** "Last saved today, 6:08 pm by Asha", or without the name for themes saved before it was kept. */
 export const savedLine = (
