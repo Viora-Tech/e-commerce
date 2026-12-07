@@ -1,7 +1,8 @@
 /** SOURCE OF TRUTH: taking a parcel off its pickup, tests —
  * #1775: a parcel on a pickup (or only on a printed manifest) can be taken off it, either back to
- * Booked with its label live, or with the AWB cancelled so the order is back in To book with its
- * items packed. The pickup's parcel count follows, and a parcel the courier has collected stays.
+ * Booked with its label live, or with the AWB cancelled so its items are back in Unfulfilled and in
+ * stock (owner, 7 Dec 2026: a cancel always unpacks). The pickup's parcel count follows, and a
+ * parcel the courier has collected stays.
  */
 import {
   address,
@@ -24,8 +25,8 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { createManifest, listUnpickedShipments, schedulePickup } from './pickup'
 import {
   cancelShipment,
+  markShipmentCancelled,
   PickupScheduledByCourier,
-  rebookableParcels,
   returnShipmentToBooked,
 } from './shipment-cancel'
 import { createShipmentForOrder } from './shipments'
@@ -153,6 +154,8 @@ const manifestOf = async (id: string) =>
   (await owner.select().from(shipmentManifest).where(eq(shipmentManifest.id, id)))[0]
 const shipmentOf = async (id: string) =>
   (await owner.select().from(shipment).where(eq(shipment.id, id)))[0]
+const linesOf = async (orderId: string) =>
+  await owner.select().from(orderLine).where(eq(orderLine.orderId, orderId))
 
 describe('taking a parcel off its pickup (#1775)', () => {
   it('back to Booked: leaves the pickup and manifest, the label stays, the count drops', async () => {
@@ -177,20 +180,34 @@ describe('taking a parcel off its pickup (#1775)', () => {
     expect(notes.at(-1)?.body).toContain(t.row.waybill)
   })
 
-  it('back to To book: the courier cancels the AWB, the items stay packed to book again', async () => {
+  it('Cancel shipment: the courier cancels the AWB and the items go back to Unfulfilled (#2477)', async () => {
     const t = await bookOnPickup()
+    expect((await linesOf(t.orderId)).map((l) => l.fulfilledQuantity)).toEqual([2])
     await withStore(app, t.storeId, (tx) =>
-      cancelShipment({ storeId: t.storeId, tx }, t.provider, t.row.id, { keepPacked: true }),
+      cancelShipment({ storeId: t.storeId, tx }, t.provider, t.row.id),
     )
     expect(t.cancelled).toEqual([t.row.providerRef || t.row.waybill])
     expect(await shipmentOf(t.row.id)).toMatchObject({ status: 'cancelled', pickupId: null })
     expect((await manifestOf(t.manifest.id))?.shipmentIds).toEqual([])
     expect((await pickupOf(t.pickup.id))?.expectedPackageCount).toBe(0)
-    expect(await withStore(app, t.storeId, (tx) => rebookableParcels(tx, t.orderId))).toEqual(
-      new Set([t.row.fulfillmentOrderId]),
-    )
+    // Unpacked, never left packed (owner, 7 Dec 2026).
+    expect((await linesOf(t.orderId)).map((l) => l.fulfilledQuantity)).toEqual([0])
     const notes = await owner.select().from(orderNote).where(eq(orderNote.orderId, t.orderId))
-    expect(notes.at(-1)?.body).toContain('stay packed')
+    expect(notes.at(-1)?.body).toContain('back in Unfulfilled and in stock')
+  })
+
+  it('cancelled on the courier app: recorded here, the items go back to Unfulfilled', async () => {
+    const t = await bookOnPickup()
+    await withStore(app, t.storeId, (tx) =>
+      markShipmentCancelled({ storeId: t.storeId, tx }, t.row.id, { courierLabel: 'Delhivery' }),
+    )
+    // Nothing is sent to the courier.
+    expect(t.cancelled).toEqual([])
+    expect(await shipmentOf(t.row.id)).toMatchObject({ status: 'cancelled', pickupId: null })
+    expect((await pickupOf(t.pickup.id))?.expectedPackageCount).toBe(0)
+    expect((await linesOf(t.orderId)).map((l) => l.fulfilledQuantity)).toEqual([0])
+    const notes = await owner.select().from(orderNote).where(eq(orderNote.orderId, t.orderId))
+    expect(notes.at(-1)?.body).toContain('back in Unfulfilled and in stock')
   })
 
   it('a parcel only on a printed manifest (no pickup) can go back to Booked too', async () => {
@@ -225,7 +242,7 @@ describe('taking a parcel off its pickup (#1775)', () => {
     ).rejects.toMatchObject({ code: 'SHIPMENT_NOT_CANCELLABLE', block: 'picked_up' })
     await expect(
       withStore(app, t.storeId, (tx) =>
-        cancelShipment({ storeId: t.storeId, tx }, t.provider, t.row.id, { keepPacked: true }),
+        cancelShipment({ storeId: t.storeId, tx }, t.provider, t.row.id),
       ),
     ).rejects.toMatchObject({ block: 'picked_up' })
     // Nothing moved and the courier was never asked.
@@ -255,7 +272,7 @@ describe('a courier that schedules its own pickup at booking (owner, 23 Nov 2026
     expect((await pickupOf(t.pickup.id))?.expectedPackageCount).toBe(1)
 
     await withStore(app, t.storeId, (tx) =>
-      cancelShipment({ storeId: t.storeId, tx }, t.provider, t.row.id, { keepPacked: true }),
+      cancelShipment({ storeId: t.storeId, tx }, t.provider, t.row.id),
     )
     expect(t.cancelled).toEqual([t.row.providerRef || t.row.waybill])
     expect(await shipmentOf(t.row.id)).toMatchObject({ status: 'cancelled', pickupId: null })

@@ -353,8 +353,8 @@ const courierCancels = (registry: ShippingRegistry, providerId: string): boolean
 
 /**
  * Cancel a booked label with its courier: refused once the courier collected it (`cancelBlock`),
- * the order timeline names who did it, and the parcel can be booked again. `keepPacked` keeps the
- * items in the box ("Cancel shipment"); otherwise they are unpacked too ("Cancel fulfilment").
+ * the order timeline names who did it, and the items are unpacked (back to Unfulfilled and in
+ * stock) to be booked again.
  */
 export async function cancelStoreShipment(
   tx: StoreTx,
@@ -363,7 +363,6 @@ export async function cancelStoreShipment(
   secret: string,
   shipmentId: string,
   author: string | null = null,
-  keepPacked = false,
 ) {
   const [row] = await tx.select().from(shipment).where(eq(shipment.id, shipmentId))
   if (!row) throw new ORPCError('NOT_FOUND')
@@ -380,7 +379,6 @@ export async function cancelStoreShipment(
   }
   return cancelShipment({ storeId, tx }, provider, shipmentId, {
     author,
-    keepPacked,
     courierCancels: courierCancels(registry, row.provider),
   }).catch(courierToRpc)
 }

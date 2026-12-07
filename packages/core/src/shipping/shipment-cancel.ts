@@ -1,4 +1,4 @@
-/** SOURCE OF TRUTH: cancelShipment, returnShipmentToBooked (refused for a courier that schedules its own pickup at booking: PickupScheduledByCourier), returnShipmentToSender, markShipmentCancelled, rebookableParcels, ShipmentNotCancellable — WHAT: every way out of a booked shipment: cancel the label before pickup (items stay packed or are unpacked), take it off its pickup back to Booked, cancel after pickup so the courier brings it back (RTO), or record a cancel already made on the courier's own app; each names who did it / WHY: one place decides when each is allowed and what booking again carries; the owner's cancel cases (18 Nov 2026) */
+/** SOURCE OF TRUTH: cancelShipment, returnShipmentToBooked (refused for a courier that schedules its own pickup at booking: PickupScheduledByCourier), returnShipmentToSender, markShipmentCancelled, rebookableParcels, ShipmentNotCancellable — WHAT: every way out of a booked shipment: cancel the label before pickup (its items are always unpacked, owner 7 Dec 2026), take it off its pickup back to Booked, cancel after pickup so the courier brings it back (RTO), or record a cancel already made on the courier's own app (unpacked too); each names who did it / WHY: one place decides when each is allowed and what booking again carries; the owner's cancel cases (18 Nov 2026) */
 import { orderNote, shipment, shipmentManifest, shipmentPickup } from '@commerce/db'
 import type { ShippingProvider } from '@commerce/shipping'
 import { and, eq, sql } from 'drizzle-orm'
@@ -12,9 +12,11 @@ import { type CancelBlock, cancelBlock } from './shipment-state'
 import type { ShipmentRow } from './shipments'
 
 /**
- * The parcels of an order whose label was cancelled and not booked again (null: a shipment from
- * before parcels, which carried the whole order). Their units stay packed after the cancel (they
- * are in the box), so these are what "Book again" offers.
+ * The parcels of an order whose label was cancelled (or lost and reshipped) and not booked again
+ * (null: a shipment from before parcels, which carried the whole order). A cancel unpacks its
+ * units since 7 Dec 2026, so a new booking finds them unpacked anyway; this still matters for a
+ * lost parcel sent again (`reshipLostShipment`, still packed) and for labels cancelled before
+ * then with their items left packed: the new booking carries the packed units.
  */
 export async function rebookableParcels(
   tx: StoreContext['tx'],
@@ -163,18 +165,36 @@ export type CancelShipmentOptions = {
   author?: string | null | undefined
   /** False when the courier app does not declare `cancel`. */
   courierCancels?: boolean | undefined
-  /**
-   * True for "Cancel shipment": only the label goes, the items stay packed and the order waits in
-   * To book for a new label. False (default) for "Cancel fulfilment": the items are unpacked too.
-   */
-  keepPacked?: boolean | undefined
+}
+
+/**
+ * The items of a cancelled label come out of the box: back to Unfulfilled (To ship) and back in
+ * stock, every time (owner, 10 Nov and 7 Dec 2026: no "keep packed" cancel). A shipment from
+ * before parcels carried the whole order, unless another label is still live. Orders packed in
+ * the same box ("Same box as #A") come out of it too.
+ */
+async function unpackCancelled(
+  ctx: StoreContext,
+  row: { id: string; orderId: string; fulfillmentOrderId: string | null },
+  author: string | null,
+): Promise<void> {
+  const othersLive =
+    row.fulfillmentOrderId === null &&
+    (
+      await ctx.tx
+        .select({ status: shipment.status })
+        .from(shipment)
+        .where(eq(shipment.orderId, row.orderId))
+    ).some((s) => s.status !== 'cancelled' && s.status !== 'rto')
+  if (!othersLive) await unpackFulfillmentOrder(ctx, row.orderId, row.fulfillmentOrderId)
+  await recomputeOrderStatuses(ctx, row.orderId)
+  await releaseSharedOrders(ctx, [row.id], author)
 }
 
 /**
  * Cancel a booked label with its courier, before the parcel leaves (`cancelBlock`), also from a
- * pickup or manifest (it leaves both). Unless `keepPacked`, the parcel's units are unpacked (back
- * to To ship and back in stock, `unpackFulfillmentOrder`). The order timeline says who cancelled
- * which AWB.
+ * pickup or manifest (it leaves both). The parcel's units are unpacked (back to Unfulfilled and
+ * back in stock, `unpackCancelled`). The order timeline says who cancelled which AWB.
  */
 export async function cancelShipment(
   ctx: StoreContext,
@@ -200,36 +220,13 @@ export async function cancelShipment(
     .set({ status: 'cancelled', pickupId: null, updatedAt: new Date() })
     .where(eq(shipment.id, shipmentId))
     .returning()
-  if (options.keepPacked) {
-    await ctx.tx.insert(orderNote).values({
-      storeId: ctx.storeId,
-      orderId: row.orderId,
-      body: `Cancelled the ${provider.label} shipment (AWB ${row.waybill}). Its items stay packed, ready to book again.`,
-      author: options.author ?? null,
-    })
-    await recomputeOrderStatuses(ctx, row.orderId)
-    return updated ?? row
-  }
-  // The items come out of the box: back to To ship and back in stock (owner, 10 Nov 2026). A
-  // shipment from before parcels carried the whole order, unless another label is still live.
-  const othersLive =
-    row.fulfillmentOrderId === null &&
-    (
-      await ctx.tx
-        .select({ status: shipment.status })
-        .from(shipment)
-        .where(eq(shipment.orderId, row.orderId))
-    ).some((s) => s.status !== 'cancelled' && s.status !== 'rto')
-  if (!othersLive) await unpackFulfillmentOrder(ctx, row.orderId, row.fulfillmentOrderId)
   await ctx.tx.insert(orderNote).values({
     storeId: ctx.storeId,
     orderId: row.orderId,
-    body: `Cancelled the ${provider.label} shipment (AWB ${row.waybill}). Its items are back to To ship.`,
+    body: `Cancelled the ${provider.label} shipment (AWB ${row.waybill}). Its items are back in Unfulfilled and in stock.`,
     author: options.author ?? null,
   })
-  await recomputeOrderStatuses(ctx, row.orderId)
-  // Orders packed in the same box ("Same box as #A") come out of it too.
-  await releaseSharedOrders(ctx, [row.id], options.author ?? null)
+  await unpackCancelled(ctx, row, options.author ?? null)
   return updated ?? row
 }
 
@@ -286,8 +283,9 @@ export async function returnShipmentToSender(
 
 /**
  * "Already cancelled on the courier's app": nothing is sent to the courier. The shipment is
- * marked cancelled, leaves its pickup and manifest, and the packed order waits in To ship to be
- * booked again (with any courier). Not for a parcel delivered or already back.
+ * marked cancelled, leaves its pickup and manifest, and its items are unpacked (back to
+ * Unfulfilled and in stock, `unpackCancelled`), to be packed and booked again with any courier.
+ * Not for a parcel delivered or already back.
  */
 export async function markShipmentCancelled(
   ctx: StoreContext,
@@ -313,9 +311,9 @@ export async function markShipmentCancelled(
   await ctx.tx.insert(orderNote).values({
     storeId: ctx.storeId,
     orderId: row.orderId,
-    body: `Marked AWB ${row.waybill} as cancelled (cancelled on ${options.courierLabel ?? 'the courier'}'s own app). Its items stay packed, ready to book again.`,
+    body: `Marked AWB ${row.waybill} as cancelled (cancelled on ${options.courierLabel ?? 'the courier'}'s own app). Its items are back in Unfulfilled and in stock.`,
     author: options.author ?? null,
   })
-  await recomputeOrderStatuses(ctx, row.orderId)
+  await unpackCancelled(ctx, row, options.author ?? null)
   return updated ?? row
 }

@@ -741,7 +741,7 @@ export const ACTION_DOCS: Record<string, string> = {
   'orders.markNotShipped':
     '"Mark as not shipped": packed items back to To ship when no courier booking is live.',
   'orders.markShipmentCancelled':
-    "Cancelled on the courier's own app: record it here only, the order goes back to To ship.",
+    "Cancelled on the courier's own app: recorded here only; the items go back to Unfulfilled.",
   'orders.neighbours':
     'Order numbers either side of this one, for the arrows in the detail header.',
   'orders.notePaymentReminderChat':

@@ -200,13 +200,13 @@ export const shipmentCancelContent = {
     'The label stays live. The parcel comes off this pickup and its manifest and goes back to Booked, so you can put it on another day’s pickup.',
   shipment: 'Cancel shipment',
   shipmentHelp:
-    'The courier cancels this AWB. The items stay packed and the order goes back to To ship, to book again with any courier.',
+    'The courier cancels this AWB. The items go back to Unfulfilled and into stock, and the order goes back to To ship, to pack and book again with any courier.',
   sendBack: 'Cancel and bring it back',
   sendBackHelp:
     'The courier already has it. They are asked to cancel, which sends the parcel back to you. It moves to Returned (RTO).',
   marked: 'Already cancelled on the courier’s app',
   markedHelp:
-    'Nothing is sent to the courier. The shipment is marked cancelled here and the order goes back to To ship.',
+    'Nothing is sent to the courier. The shipment is marked cancelled here, the items go back to Unfulfilled and into stock, and the order goes back to To ship.',
   noCourierCancel:
     'This courier takes no cancellations from here. Cancel it on the courier’s own site, then pick the last option.',
   /** A courier that schedules its own pickup at booking (RapidShyp): no Cancel pickup (owner, 23 Nov 2026). */
@@ -215,9 +215,9 @@ export const shipmentCancelContent = {
   confirm: 'Confirm',
   keep: 'Keep as it is',
   backDone: 'Pickup cancelled. The parcel is back in Booked.',
-  shipmentDone: 'Shipment cancelled. The order is back in To ship.',
+  shipmentDone: 'Shipment cancelled. The items are back in Unfulfilled.',
   sendBackDone: 'The courier was asked to bring it back. It is in Returned (RTO).',
-  markedDone: 'Marked as cancelled. The order is back in To ship.',
+  markedDone: 'Marked as cancelled. The items are back in Unfulfilled.',
 }
 
 /** Shipments › To book, a parcel of an order that ships in parts (Figma 918:10520). Dates come formatted ("22 Oct"). */
