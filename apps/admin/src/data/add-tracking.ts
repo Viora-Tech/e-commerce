@@ -5,6 +5,7 @@
 export const addTrackingContent = {
   title: 'Add tracking',
   body: 'These items are already fulfilled. Adding tracking keeps the fulfilled date and stock as they are.',
+  trackingPlaceholder: 'Paste or type it',
   cancel: 'Cancel',
   confirm: 'Add tracking',
   notify: 'Notify customer',

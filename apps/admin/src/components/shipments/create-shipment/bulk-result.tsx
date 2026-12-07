@@ -41,10 +41,12 @@ export default function BulkResult({ results, lines, couriers, onClose }: BulkRe
 
   return (
     <>
-      <DrawerHeader className="flex flex-row items-start justify-between gap-4 px-4 pt-2 text-left">
+      <DrawerHeader className="flex flex-row items-start justify-between gap-4 px-4 pt-4 text-left">
         <div className="flex min-w-0 flex-col items-start gap-1.5 text-left">
           <StatusChip tone="success">{r.done}</StatusChip>
-          <DrawerTitle>{r.heading(booked.length)}</DrawerTitle>
+          <DrawerTitle className="text-section-title text-ink-strong">
+            {r.heading(booked.length)}
+          </DrawerTitle>
           <DrawerDescription className="text-body text-muted-foreground">
             {r.intro(skipped.length)}
           </DrawerDescription>

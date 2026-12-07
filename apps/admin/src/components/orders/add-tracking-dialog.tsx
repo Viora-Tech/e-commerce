@@ -107,7 +107,11 @@ export default function AddTrackingDialog({ target, onClose }: AddTrackingDialog
       dirty={typed}
       onSubmit={handleSubmit}
     >
-      <TrackingFields value={tracking} onChange={setTracking} />
+      <TrackingFields
+        value={tracking}
+        onChange={setTracking}
+        placeholder={copy.trackingPlaceholder}
+      />
       <div className="flex items-start gap-3">
         <Switch id="add-tracking-notify" checked={notify} onCheckedChange={setNotify} />
         <span className="flex flex-col">

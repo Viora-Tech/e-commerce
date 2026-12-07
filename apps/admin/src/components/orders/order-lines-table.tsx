@@ -102,6 +102,8 @@ export default function OrderLinesTable({ rows, onUnfulfil, onAddTracking }: Ord
                   },
                   {
                     label: copy.items.unfulfilLine,
+                    // Same icon as More actions › Ship › Mark as unfulfilled.
+                    icon: orderActionIcon('markNotShipped'),
                     onSelect: onUnfulfil ? () => onUnfulfil(line.id) : undefined,
                     hidden: !onUnfulfil,
                     separatorBefore: Boolean(line.productId && line.sku),

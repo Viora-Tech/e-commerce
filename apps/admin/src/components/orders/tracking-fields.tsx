@@ -44,6 +44,8 @@ export const EMPTY_TRACKING: TrackingDraft = {
 type TrackingFieldsProps = {
   value: TrackingDraft
   onChange: (next: TrackingDraft) => void
+  /** Overrides the tracking number placeholder (Add tracking, where the number is required). */
+  placeholder?: string
 }
 
 /** The courier name and tracking link the fulfilment is saved with. */
@@ -72,7 +74,7 @@ export function trackingPayload(d: TrackingDraft): {
  * Tracking number first, like Shopify: pasting one picks the courier its
  * format belongs to, and the searchable list is always there to change it.
  */
-export default function TrackingFields({ value, onChange }: TrackingFieldsProps) {
+export default function TrackingFields({ value, onChange, placeholder }: TrackingFieldsProps) {
   // Hooks
   const copy = useCopy(orderDetailContent)
 
@@ -107,7 +109,7 @@ export default function TrackingFields({ value, onChange }: TrackingFieldsProps)
         <Input
           id="fulfil-tracking"
           value={value.trackingNumber}
-          placeholder={c.trackingPlaceholder}
+          placeholder={placeholder ?? c.trackingPlaceholder}
           autoComplete="off"
           spellCheck={false}
           onChange={(e) => handleNumber(e.target.value)}

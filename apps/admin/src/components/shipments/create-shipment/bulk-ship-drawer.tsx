@@ -116,9 +116,11 @@ export default function BulkShipDrawer({
           />
         ) : (
           <>
-            <DrawerHeader className="flex flex-row flex-wrap items-start justify-between gap-4 px-4 pt-2 text-left">
+            <DrawerHeader className="flex flex-row flex-wrap items-start justify-between gap-4 px-4 pt-4 text-left">
               <div className="flex min-w-0 flex-col items-start gap-1 text-left">
-                <DrawerTitle>{copy.title(orderIds.length)}</DrawerTitle>
+                <DrawerTitle className="text-section-title text-ink-strong">
+                  {copy.title(orderIds.length)}
+                </DrawerTitle>
                 <DrawerDescription className="text-body text-muted-foreground">
                   {copy.intro}
                 </DrawerDescription>
