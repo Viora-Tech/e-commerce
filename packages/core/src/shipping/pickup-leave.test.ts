@@ -210,6 +210,22 @@ describe('taking a parcel off its pickup (#1775)', () => {
     expect(notes.at(-1)?.body).toContain('back in Unfulfilled and in stock')
   })
 
+  it('already cancelled on the courier app: refused once the courier has collected the parcel (owner, 7 Dec 2026)', async () => {
+    for (const status of ['picked_up', 'in_transit', 'out_for_delivery'] as const) {
+      const t = await bookOnPickup()
+      await owner.update(shipment).set({ status }).where(eq(shipment.id, t.row.id))
+      await expect(
+        withStore(app, t.storeId, (tx) =>
+          markShipmentCancelled({ storeId: t.storeId, tx }, t.row.id, { courierLabel: 'Delhivery' }),
+        ),
+      ).rejects.toMatchObject({ code: 'SHIPMENT_NOT_CANCELLABLE', block: 'picked_up' })
+      // Nothing moved: still on its way, still packed, still on its pickup.
+      expect(await shipmentOf(t.row.id)).toMatchObject({ status, pickupId: t.pickup.id })
+      expect((await linesOf(t.orderId)).map((l) => l.fulfilledQuantity)).toEqual([2])
+      expect((await pickupOf(t.pickup.id))?.expectedPackageCount).toBe(1)
+    }
+  })
+
   it('a parcel only on a printed manifest (no pickup) can go back to Booked too', async () => {
     const { storeId, orderId } = await seedOrder()
     const { provider } = courier()

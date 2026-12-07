@@ -11,16 +11,34 @@ export type CancelChoice = 'back' | 'shipment' | 'sendBack' | 'marked'
 
 /**
  * The Cancel popup's choices that fit where the parcel is (owner, 18 Nov 2026): at the store,
- * "Cancel pickup" only while it is on a pickup and its courier did not schedule that pickup itself.
+ * "Cancel pickup" only while it is on a pickup and its courier did not schedule that pickup itself;
+ * after pickup only "Cancel and bring it back" (RTO).
  */
 export function cancelChoices(
   status: string,
   onPickup: boolean,
   pickupByCourier: string | null | undefined,
 ): CancelChoice[] {
-  if (status !== 'created') return ['sendBack', 'marked']
+  // Picked up: only Send back (RTO). "Already cancelled on the courier's app" would put the items
+  // back in stock while the parcel is still moving (owner, 7 Dec 2026); the server refuses it too.
+  if (status !== 'created') return ['sendBack']
   return onPickup && !pickupByCourier ? ['back', 'shipment', 'marked'] : ['shipment', 'marked']
 }
+
+/** Statuses the Cancel popup opens for: at the store, or picked up and on its way. */
+const CANCELLABLE: ReadonlySet<string> = new Set([
+  'created',
+  'picked_up',
+  'in_transit',
+  'out_for_delivery',
+])
+
+/**
+ * Whether a shipment's Cancel action is offered: always at the store; once picked up only when
+ * the courier takes a cancel over its API (Send back is the one choice left then).
+ */
+export const cancelOffered = (status: string, courierCancels: boolean): boolean =>
+  CANCELLABLE.has(status) && (status === 'created' || courierCancels)
 
 /**
  * The ticked parcels a pickup action may take (`movable`), and the courier's name when any were

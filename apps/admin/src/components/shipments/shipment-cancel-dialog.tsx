@@ -55,8 +55,9 @@ const ASKS_COURIER: ReadonlySet<Choice> = new Set(['shipment', 'sendBack'])
 /**
  * The Cancel popup on a booked parcel, from Booked, To be picked up and In transit. At the store:
  * cancel the pickup (back to Booked, label kept) or the shipment (AWB cancelled, items back to
- * Unfulfilled and in stock). Picked up: cancel and bring it back (RTO). Always: it was already cancelled
- * on the courier's own app, so it is only recorded here. A courier that schedules its own pickup
+ * Unfulfilled and in stock), or it was already cancelled on the courier's own app, so it is only
+ * recorded here. Picked up: only cancel and bring it back (RTO), never "already cancelled", which
+ * would put a moving parcel's items back in stock (owner, 7 Dec 2026). A courier that schedules its own pickup
  * at booking (RapidShyp) gets no "Cancel pickup", only a line saying to cancel the shipment.
  */
 export default function ShipmentCancelDialog({

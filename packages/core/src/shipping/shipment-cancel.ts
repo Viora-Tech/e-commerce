@@ -1,4 +1,4 @@
-/** SOURCE OF TRUTH: cancelShipment, returnShipmentToBooked (refused for a courier that schedules its own pickup at booking: PickupScheduledByCourier), returnShipmentToSender, markShipmentCancelled, rebookableParcels, ShipmentNotCancellable — WHAT: every way out of a booked shipment: cancel the label before pickup (its items are always unpacked, owner 7 Dec 2026), take it off its pickup back to Booked, cancel after pickup so the courier brings it back (RTO), or record a cancel already made on the courier's own app (unpacked too); each names who did it / WHY: one place decides when each is allowed and what booking again carries; the owner's cancel cases (18 Nov 2026) */
+/** SOURCE OF TRUTH: cancelShipment, returnShipmentToBooked (refused for a courier that schedules its own pickup at booking: PickupScheduledByCourier), returnShipmentToSender, markShipmentCancelled, rebookableParcels, ShipmentNotCancellable — WHAT: every way out of a booked shipment: cancel the label before pickup (its items are always unpacked, owner 7 Dec 2026), take it off its pickup back to Booked, cancel after pickup so the courier brings it back (RTO), or record a cancel already made on the courier's own app before pickup (unpacked too); each names who did it / WHY: one place decides when each is allowed and what booking again carries; the owner's cancel cases (18 Nov 2026) */
 import { orderNote, shipment, shipmentManifest, shipmentPickup } from '@commerce/db'
 import type { ShippingProvider } from '@commerce/shipping'
 import { and, eq, sql } from 'drizzle-orm'
@@ -285,7 +285,8 @@ export async function returnShipmentToSender(
  * "Already cancelled on the courier's app": nothing is sent to the courier. The shipment is
  * marked cancelled, leaves its pickup and manifest, and its items are unpacked (back to
  * Unfulfilled and in stock, `unpackCancelled`), to be packed and booked again with any courier.
- * Not for a parcel delivered or already back.
+ * Only while the parcel is at the store (`created`): refused once the courier has collected it
+ * (`cancelBlock` 'picked_up', as Cancel shipment), and for a parcel delivered or already back.
  */
 export async function markShipmentCancelled(
   ctx: StoreContext,
@@ -294,13 +295,12 @@ export async function markShipmentCancelled(
 ): Promise<ShipmentRow> {
   const [row] = await ctx.tx.select().from(shipment).where(eq(shipment.id, shipmentId))
   if (!row) throw new Error('shipment not found')
-  if (row.status !== 'created' && !MOVING.has(row.status)) {
-    throw new ShipmentActionRefused(
-      row.status === 'cancelled'
-        ? 'This shipment is already cancelled.'
-        : 'This parcel was delivered or returned, so there is nothing to cancel.',
-      ctx.storeId,
-    )
+  // Same refusals as Cancel shipment: once the courier has the parcel it is a return (Send back /
+  // RTO), never a cancel that puts its items back in stock (owner, 7 Dec 2026).
+  const block = cancelBlock(row, { courierCancels: true })
+  if (block) throw new ShipmentNotCancellable(block, ctx.storeId)
+  if (row.status !== 'created') {
+    throw new ShipmentActionRefused(CANCEL_BLOCK_MESSAGE.settled, ctx.storeId)
   }
   await leavePickup(ctx, row)
   const [updated] = await ctx.tx

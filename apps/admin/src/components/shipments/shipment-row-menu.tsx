@@ -24,6 +24,7 @@ import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
 import { routes } from '@/lib/routes'
+import { cancelOffered } from './courier-pickup'
 import ShipmentCancelDialog from './shipment-cancel-dialog'
 import type { ShipmentRow } from './shipment-columns'
 import ShipmentDetailsLoader from './shipment-details-loader'
@@ -35,8 +36,6 @@ type ShipmentRowMenuProps = {
   onChanged: () => void
 }
 
-/** At the store or on its way: the Cancel popup has a way out for each (`ShipmentCancelDialog`). */
-const CANCELLABLE = ['created', 'picked_up', 'in_transit', 'out_for_delivery']
 /** Out of the courier's hands: nothing left to track. */
 const SETTLED = ['delivered', 'rto', 'cancelled']
 
@@ -44,7 +43,8 @@ const SETTLED = ['delivered', 'rto', 'cancelled']
  * The ⋯ menu on a Shipments row: the shipment's details (in a centred dialog), open the order,
  * print the label, track the parcel, ask the courier for fresh tracking, and, while the parcel is
  * at the store or on its way, the Cancel popup (`ShipmentCancelDialog`): cancel the pickup or the
- * shipment, bring it back (RTO), or record a cancel made on the courier's own app.
+ * shipment, or record a cancel made on the courier's own app; after pickup only bring it back
+ * (RTO), so Cancel is hidden then for a courier with no cancel API (`cancelOffered`).
  */
 export default function ShipmentRowMenu({ row, onChanged }: ShipmentRowMenuProps) {
   // Hooks
@@ -72,7 +72,7 @@ export default function ShipmentRowMenu({ row, onChanged }: ShipmentRowMenuProps
   /* An order still to book has no shipment yet: only "View order" applies. */
   const booked = row.status !== null
   const trackable = booked && !SETTLED.includes(row.status ?? '')
-  const cancellable = CANCELLABLE.includes(row.status ?? '')
+  const cancellable = cancelOffered(row.status ?? '', row.courierCancels)
   const lost = lostActions({ status: row.status ?? '', reshippedAt: row.lost?.reshippedAt ?? null })
 
   return (
