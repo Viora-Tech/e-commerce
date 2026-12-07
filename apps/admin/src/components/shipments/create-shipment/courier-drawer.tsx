@@ -115,9 +115,9 @@ export default function CourierDrawer({
     <Drawer open={open} onOpenChange={onOpenChange} showSwipeHandle>
       {/* One height whatever the number of couriers (owner, 11 Nov): a single service leaves room below, the drawer does not shrink. */}
       <DrawerContent className={cn('mx-auto h-[calc(100dvh-6rem)] max-w-[90rem]', BESIDE_SIDEBAR)}>
-        <DrawerHeader className="flex flex-row items-start justify-between gap-4 px-4 pt-2 text-left">
+        <DrawerHeader className="flex flex-row items-start justify-between gap-4 px-4 pt-4 text-left">
           <div className="flex min-w-0 flex-col items-start gap-1 text-left">
-            <DrawerTitle>{copy.title}</DrawerTitle>
+            <DrawerTitle className="text-section-title text-ink-strong">{copy.title}</DrawerTitle>
             <DrawerDescription className="text-body text-muted-foreground">
               {summary}
             </DrawerDescription>
