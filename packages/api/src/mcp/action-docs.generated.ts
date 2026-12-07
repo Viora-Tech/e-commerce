@@ -682,7 +682,7 @@ export const ACTION_DOCS: Record<string, string> = {
   'orders.capture':
     '"Capture payment" (#150): take the money a manual-capture checkout only authorised.',
   'orders.changeCustomer':
-    '"Change customer" on the order page: the order moves to another existing customer (it keeps its own email, phone and addresses), with a line on its timeline and on both customers\'.',
+    '"Change customer" on the order page: the order moves to another existing customer, with a line on its timeline and on both customers\'.',
   'orders.checkDraftDiscount':
     "Check a store discount code against a draft's lines and customer with checkout's rules (dates, minimums, products and collections, eligibility, per-customer cap).",
   'orders.collectPayment': 'Record money collected outside a gateway; the order becomes paid.',
@@ -741,7 +741,7 @@ export const ACTION_DOCS: Record<string, string> = {
   'orders.markNotShipped':
     '"Mark as not shipped": packed items back to To ship when no courier booking is live.',
   'orders.markShipmentCancelled':
-    "Cancelled on the courier's own app before pickup: recorded here only; the items go back to Unfulfilled. Refused once the courier has collected the parcel (use Send back / RTO).",
+    "Cancelled on the courier's own app before pickup (refused once the courier has collected the parcel; use Send back / RTO): recorded here only; the items go back to Unfulfilled.",
   'orders.neighbours':
     'Order numbers either side of this one, for the arrows in the detail header.',
   'orders.notePaymentReminderChat':
@@ -1227,6 +1227,9 @@ export const ACTION_DOCS: Record<string, string> = {
     "Values of connected sources for the Customize preview's chosen product or collection.",
   'themes.thumbnail':
     'The home page picture Customize takes on Save (a webp data URL, see theme-thumbnail.service).',
+  'themes.versions.putBack': 'Undo of a restore: the drafts as they were before it.',
+  'themes.versions.restore':
+    'Puts a version back as the drafts; replaced is what Undo hands to putBack.',
   'themes.webPerformance':
     "Real shoppers' page speed for the Online store page: Core Web Vitals p75 and loads by device.",
   'umami.report':

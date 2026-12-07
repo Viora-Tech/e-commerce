@@ -380,7 +380,7 @@ export const ordersRouter = {
       )
     }),
 
-  /** Cancelled on the courier's own app before pickup: recorded here only; the items go back to Unfulfilled. Refused once the courier has collected the parcel (use Send back / RTO). */
+  /** Cancelled on the courier's own app before pickup (refused once the courier has collected the parcel; use Send back / RTO): recorded here only; the items go back to Unfulfilled. */
   markShipmentCancelled: can(permissions.ORDERS_FULFIL)
     .input(z.object({ shipmentId: z.uuid() }))
     .handler(async ({ context, input }) => {
