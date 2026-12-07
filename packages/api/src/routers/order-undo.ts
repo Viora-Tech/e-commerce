@@ -1,4 +1,6 @@
+import { settingsSecret } from '@commerce/config'
 import {
+  addTrackingToParcel,
   fulfilAllLines,
   permissions,
   restoreCancelledOrder,
@@ -10,7 +12,8 @@ import {
 import { ORPCError } from '@orpc/server'
 import { z } from 'zod'
 import { can } from '../procedures'
-import { fulfilRpcError } from '../services/order-fulfil.service'
+import { storeRegistries } from '../services/apps.service'
+import { connectedCourierApp, fulfilRpcError } from '../services/order-fulfil.service'
 import { assertNotImported } from './imported-order'
 
 /**
@@ -48,6 +51,43 @@ export const orderUndoRoutes = {
       return fulfilAllLines(
         { tx: context.tx, storeId: context.scope.storeId },
         { ...rest, ...(trackingNumber ? { trackingNumber } : {}) },
+      ).catch(fulfilRpcError)
+    }),
+
+  /** "Add tracking": a courier and tracking number for a parcel shipped without one. */
+  addTracking: can(permissions.ORDERS_FULFIL)
+    .input(
+      z.object({
+        orderId: z.uuid(),
+        /** The packed parcel; left out, the order's first one without tracking. */
+        fulfillmentOrderId: z.uuid().optional(),
+        courier: z.string().trim().max(60).optional(),
+        trackingNumber: z.string().trim().min(1).max(60),
+        // Shown as a link to the shopper and in emails: web links only.
+        trackingUrl: z
+          .url({ protocol: /^https?$/ })
+          .max(500)
+          .optional(),
+        /** True: the shopper gets the shipped message (or the new tracking details). */
+        notifyCustomer: z.boolean().optional(),
+      }),
+    )
+    .handler(async ({ context, input }) => {
+      await assertNotImported(context.tx, { orderId: input.orderId })
+      const { tx, scope } = context
+      const { shipping } = await storeRegistries(tx, scope.storeId)
+      // A courier named by hand that is a connected app: that app, so its tracking poll follows.
+      const providerId = await connectedCourierApp(
+        tx,
+        scope.storeId,
+        shipping,
+        settingsSecret(),
+        input.courier,
+      )
+      return addTrackingToParcel(
+        { tx, storeId: scope.storeId },
+        { ...input, providerId },
+        context.session.user.email,
       ).catch(fulfilRpcError)
     }),
 

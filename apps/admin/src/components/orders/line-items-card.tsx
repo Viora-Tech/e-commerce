@@ -1,6 +1,7 @@
 import DataCard from '@/components/layout/data-card'
 import { orderDetailContent } from '@/data/order-detail'
 import { useCopy } from '@/hooks/use-copy'
+import type { AddTrackingTarget } from './add-tracking-dialog'
 import FulfilledCard from './fulfilled-card'
 import { type OrderDetail, packedQuantity, unfulfilledLines } from './order-detail-types'
 import OrderLinesTable from './order-lines-table'
@@ -12,6 +13,8 @@ type LineItemsCardProps = {
   unfulfilledShown: boolean
   /** The Fulfilled card's row ⋯ › Mark as unfulfilled (that line only); undefined hides it. */
   onUnfulfilLine?: ((lineId: string) => void) | undefined
+  /** The Fulfilled card's row ⋯ › Add tracking; undefined hides it. */
+  addTracking?: AddTrackingTarget | undefined
   /** The Fulfilled card's "Mark as delivered"; undefined hides it. */
   onDelivered?: (() => void) | undefined
 }
@@ -25,6 +28,7 @@ export default function LineItemsCard({
   order,
   unfulfilledShown,
   onUnfulfilLine,
+  addTracking,
   onDelivered,
 }: LineItemsCardProps) {
   // Hooks
@@ -45,6 +49,7 @@ export default function LineItemsCard({
           order={order}
           rows={packed}
           onUnfulfil={onUnfulfilLine}
+          addTracking={addTracking}
           onDelivered={onDelivered}
         />
       ) : null}

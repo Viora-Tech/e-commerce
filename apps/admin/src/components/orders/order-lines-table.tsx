@@ -1,8 +1,10 @@
 import Link from 'next/link'
 import ProductThumb from '@/components/products/product-thumb'
 import RowMenu from '@/components/table/row-menu'
+import { orderActionsMenuContent } from '@/data/order-actions-menu'
 import { orderDetailContent } from '@/data/order-detail'
 import { useCopy, useFormat } from '@/hooks/use-copy'
+import { orderActionIcon } from '@/lib/order-action-menu'
 import { routes } from '@/lib/routes'
 import type { OrderLine } from './order-detail-types'
 
@@ -16,6 +18,8 @@ type OrderLinesTableProps = {
   rows: LineRow[]
   /** Fulfilled card: "Mark as unfulfilled" in each row's ⋯; undefined hides it. */
   onUnfulfil?: ((lineId: string) => void) | undefined
+  /** Fulfilled card: "Add tracking" (its parcel has no shipment) in each row's ⋯; undefined hides it. */
+  onAddTracking?: (() => void) | undefined
 }
 
 function variantOf(line: OrderLine): string {
@@ -27,9 +31,10 @@ function variantOf(line: OrderLine): string {
  * no column header. A 2.25rem thumb, the title over "variant · SKU", then the price with a "× qty" pill and
  * the line total on the right; rows split by the border colour, edge to edge in the card.
  */
-export default function OrderLinesTable({ rows, onUnfulfil }: OrderLinesTableProps) {
+export default function OrderLinesTable({ rows, onUnfulfil, onAddTracking }: OrderLinesTableProps) {
   // Hooks
   const copy = useCopy(orderDetailContent)
+  const menu = useCopy(orderActionsMenuContent)
   const fmt = useFormat()
 
   return (
@@ -82,7 +87,7 @@ export default function OrderLinesTable({ rows, onUnfulfil }: OrderLinesTablePro
             <span className="w-20 shrink-0 text-right text-body font-medium text-ink-strong tabular-nums">
               {fmt.money(line.unitPricePaise * quantity)}
             </span>
-            {(line.productId && line.sku) || onUnfulfil ? (
+            {(line.productId && line.sku) || onUnfulfil || onAddTracking ? (
               <RowMenu
                 items={[
                   {
@@ -100,6 +105,14 @@ export default function OrderLinesTable({ rows, onUnfulfil }: OrderLinesTablePro
                     onSelect: onUnfulfil ? () => onUnfulfil(line.id) : undefined,
                     hidden: !onUnfulfil,
                     separatorBefore: Boolean(line.productId && line.sku),
+                  },
+                  // Same words and icon as More actions › Ship › Add tracking.
+                  {
+                    label: menu.labels.addTracking,
+                    icon: orderActionIcon('addTracking'),
+                    onSelect: onAddTracking,
+                    hidden: !onAddTracking,
+                    separatorBefore: Boolean(line.productId && line.sku) && !onUnfulfil,
                   },
                 ]}
               />

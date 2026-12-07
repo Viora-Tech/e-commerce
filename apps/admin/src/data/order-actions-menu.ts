@@ -20,6 +20,7 @@ export const orderActionsMenuContent = {
     printPickList: 'Print pick list',
     printInvoices: 'Print invoices',
     markNotShipped: 'Mark as unfulfilled',
+    addTracking: 'Add tracking',
     markNotDelivered: 'Mark as not delivered',
     cancelShipment: 'Cancel shipment',
     markPaid: 'Mark as paid',

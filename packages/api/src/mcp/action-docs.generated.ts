@@ -673,6 +673,8 @@ export const ACTION_DOCS: Record<string, string> = {
   'orders.abandonedStats':
     'Abandoned checkouts in a period: how many, their value, and how many were recovered.',
   'orders.addNote': "Add a staff note to the order's timeline.",
+  'orders.addTracking':
+    '"Add tracking": a courier and tracking number for a parcel shipped without one.',
   'orders.archiveMany':
     'The list\'s bulk "Archive" / "Unarchive" (#1007): off the working tabs, or back onto them.',
   'orders.cancel':

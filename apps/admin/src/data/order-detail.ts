@@ -13,7 +13,8 @@ function ordinal(n: number): string {
 export const orderDetailContent = {
   back: 'Orders',
   title: (n: number) => `Order #${n}`,
-  placed: (when: string) => `Placed ${when}`,
+  /** The full placed date in the store's zone, then how long ago: "Placed 1 Dec 2026, 3:05 am · 6 days ago". */
+  placed: (date: string, ago: string) => `Placed ${date} · ${ago}`,
   /** #1007: archived orders sit only under the list's Archived tab. */
   archive: {
     action: 'Archive order',

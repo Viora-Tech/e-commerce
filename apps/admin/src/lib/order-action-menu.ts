@@ -13,6 +13,7 @@ import {
   Globe,
   type IconComponent,
   LinkIcon,
+  MapPinLineIcon,
   Package,
   PackageCheck,
   PackageX,
@@ -67,6 +68,7 @@ const ORDER_ACTIONS = {
   printPickList: { group: 'ship', icon: Printer },
   printInvoices: { group: 'ship', icon: Printer },
   markNotShipped: { group: 'ship', icon: RotateCcw },
+  addTracking: { group: 'ship', icon: MapPinLineIcon },
   markNotDelivered: { group: 'ship', icon: RotateCcw },
   cancelShipment: { group: 'ship', icon: PackageX },
   // 3. Payment
@@ -92,6 +94,9 @@ const ORDER_ACTIONS = {
 } as const satisfies Record<string, OrderActionDef>
 
 export type OrderActionId = keyof typeof ORDER_ACTIONS
+
+/** An action's icon, for a menu outside these lists that offers the same action (same place). */
+export const orderActionIcon = (id: OrderActionId): IconComponent => ORDER_ACTIONS[id].icon
 
 /** What a menu passes for one action; the label comes from `data/order-actions-menu.ts`. */
 type OrderActionEntry = Pick<

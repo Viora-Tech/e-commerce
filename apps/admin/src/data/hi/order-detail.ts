@@ -5,7 +5,7 @@ export default [
   translation(orderDetailContent, {
     back: 'ऑर्डर',
     title: (n) => `ऑर्डर #${n}`,
-    placed: (when) => `ऑर्डर आया: ${when}`,
+    placed: (date, ago) => `ऑर्डर आया: ${date} · ${ago}`,
     archive: {
       action: 'ऑर्डर आर्काइव करें',
       notice: (when) => `आर्काइव किया गया (${when})। यह काम वाले टैब में नहीं, सिर्फ़ "आर्काइव" में दिखता है।`,
