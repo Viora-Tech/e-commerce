@@ -495,3 +495,30 @@ export const pastOrderCostsContent = {
       : `Updated cost on ${n} sold order ${n === 1 ? 'line' : 'lines'}`,
   failed: 'Saved, but the cost on sold orders could not be updated',
 }
+
+/**
+ * "Use this cost on sold orders" on a purchase order's More actions: pick sold order lines of
+ * its products that really ship from it, and they take its landed cost (7 Dec 2026).
+ */
+export const soldOrdersCostContent = {
+  menu: 'Use this cost on sold orders',
+  title: (po: number) => `Use PO #${po} cost on sold orders`,
+  body: 'Tick the sold order lines that really ship from this purchase order. They take its landed cost, and later changes to its charges move them too. Stock does not change.',
+  order: (n: number) => `#${n}`,
+  placed: (date: string) => `Placed ${date}`,
+  fromPo: (n: number) => `PO #${n}`,
+  estimated: 'Estimated',
+  atSale: 'At sale',
+  noCost: 'No cost',
+  costNow: (cost: string, source: string) => `${cost} · ${source}`,
+  newCost: (cost: string) => `New cost ${cost}`,
+  linked: 'Already from this order',
+  noLanded: 'This order has no landed cost for this product yet',
+  empty: 'No sold orders of these products yet.',
+  capped: (n: number) => `Showing the newest ${n} lines.`,
+  selected: (n: number) => `${n} selected`,
+  cancel: 'Cancel',
+  confirm: (po: number, n: number) => `Use PO #${po} cost on ${n} ${n === 1 ? 'line' : 'lines'}`,
+  done: (n: number) => `Updated cost on ${n} sold order ${n === 1 ? 'line' : 'lines'}`,
+  failed: 'Could not update the cost on sold orders',
+}

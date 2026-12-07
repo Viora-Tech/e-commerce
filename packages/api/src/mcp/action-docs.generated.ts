@@ -899,6 +899,8 @@ export const ACTION_DOCS: Record<string, string> = {
   'purchaseDocuments.reset': 'Allow an applied document to be applied again.',
   'purchaseDocuments.review':
     'What the AI read, the order lines it can change and the proposed matches.',
+  'purchaseOrders.applyCostToSoldLines':
+    "Give the chosen sold order lines this order's landed unit cost, linked to it so later cost changes follow.",
   'purchaseOrders.cancel': 'Call off a draft or an order nothing has arrived on.',
   'purchaseOrders.costs':
     "Charges, their splits and each line's landed cost for this order and its shipment.",
@@ -910,6 +912,8 @@ export const ACTION_DOCS: Record<string, string> = {
   'purchaseOrders.reopen': 'Undo a close or a cancel.',
   'purchaseOrders.setLineWeight':
     "A product's weight from the packing list, set on its line (#1054).",
+  'purchaseOrders.soldLines':
+    '"Use this cost on sold orders": sold order lines of this order\'s products, their cost now and where it came from.',
   'purchaseOrders.updatePastOrderCosts':
     '"Also update the cost on orders already sold": after a save, receipt, charge or document on this order (or shipment), sold lines with no cost or an estimated one take the landed cost.',
   'reauth.passkeyOptions':

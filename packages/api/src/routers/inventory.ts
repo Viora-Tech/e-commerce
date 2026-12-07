@@ -1,6 +1,7 @@
 import { settingsSecret } from '@commerce/config'
 import {
   adjustStock,
+  applyCostToSoldLines,
   BulkStockEditSchema,
   bulkAdjustStock,
   cancelPurchaseOrder,
@@ -33,6 +34,7 @@ import {
   setPurchaseLineWeight,
   setStock,
   shipTransfer,
+  soldLinesForPurchaseOrder,
   storeNotificationChannels,
   syncStockCollections,
   TransferInputSchema,
@@ -316,6 +318,25 @@ export const purchaseOrdersRouter = {
     )
     .handler(async ({ context, input }) => ({
       lines: await friendly(() => updatePastOrderCosts(context.tx, context.scope.storeId, input)),
+    })),
+
+  /** "Use this cost on sold orders": sold order lines of this order's products, their cost now and where it came from. No writes. */
+  soldLines: can(permissions.INVENTORY_READ)
+    .input(z.object({ id: z.uuid() }))
+    .handler(({ context, input }) =>
+      friendly(() => soldLinesForPurchaseOrder(context.tx, context.scope.storeId, input.id)),
+    ),
+
+  /** Give the chosen sold order lines this order's landed unit cost, linked to it so later cost changes follow. Returns how many lines changed. */
+  applyCostToSoldLines: can(permissions.INVENTORY_WRITE)
+    .input(z.object({ id: z.uuid(), lineIds: z.array(z.uuid()).min(1).max(500) }))
+    .handler(async ({ context, input }) => ({
+      lines: await friendly(() =>
+        applyCostToSoldLines(context.tx, context.scope.storeId, {
+          purchaseOrderId: input.id,
+          lineIds: input.lineIds,
+        }),
+      ),
     })),
 
   /** Undo a close or a cancel. */

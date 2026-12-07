@@ -27,6 +27,8 @@ type PoActionsProps = {
   onDownload: () => void
   onEmail: () => void
   onDuplicate: () => void
+  /** "Use this cost on sold orders" in the More menu; only once the order is costed. */
+  onUseCost?: (() => void) | undefined
 }
 
 /**
@@ -50,6 +52,7 @@ export default function PoActions({
   onDownload,
   onEmail,
   onDuplicate,
+  onUseCost,
 }: PoActionsProps) {
   // Hooks
   const copy = useCopy(purchaseOrderFormContent)
@@ -63,6 +66,7 @@ export default function PoActions({
         onDownload={onDownload}
         onEmail={onEmail}
         onDuplicate={onDuplicate}
+        onUseCost={status === 'draft' ? undefined : onUseCost}
       />
     )
   if (status === 'received' || status === 'closed' || status === 'cancelled') {
