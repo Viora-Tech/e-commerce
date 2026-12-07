@@ -30,7 +30,7 @@ const COUNT_CHANGING_CALLS: ReadonlySet<string> = new Set([
   'orders.markShipmentCancelled',
   'orders.markNotShipped',
   'orders.markLineNotShipped',
-  // A packed order whose only label was cancelled reads To ship until its new tracking is added.
+  // A reshipped lost parcel reads To ship until its new tracking is added.
   'orders.addTracking',
   'orders.markNotDelivered',
   'orders.holdFulfillment',
