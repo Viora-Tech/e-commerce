@@ -25,9 +25,6 @@ export default [
       preparing: 'बदलाव तैयार कर रहा है…',
       stopped: 'रोक दिया।',
       failed: 'माफ़ कीजिए, यह नहीं हो पाया। फिर से कोशिश करें।',
-      sources: (n) => `इस्तेमाल हुआ डेटा (${n})`,
-      sourcesHide: 'डेटा छिपाएं',
-      shared: (what) => `AI को दिखाया गया: ${what}।`,
       elapsed: (seconds) => `${seconds} सेकंड`,
       dictate: 'बोलकर पूछें',
       stopDictate: 'सुनना बंद करें',
@@ -86,12 +83,6 @@ export default [
       },
     },
 
-    insight: {
-      total: (what) => `कुल ${what}`,
-      latest: (what) => `${what}, सबसे नया`,
-      top: (name) => `${name} सबसे आगे`,
-    },
-
     pages: {
       home: 'होम',
       products: 'प्रोडक्ट',
@@ -147,51 +138,6 @@ export default [
       listCollections: 'कलेक्शन',
       orderDetails: 'ऑर्डर',
       analyticsQuery: 'स्टोर के आंकड़े',
-    },
-
-    table: {
-      label: (what: string) => `टेबल: ${what}`,
-      rows: (n: number) => `${n} पंक्तियां`,
-      open: 'रिपोर्ट की तरह खोलें',
-      live: 'कस्टम क्वेरी की तरह खुलेगा, आंकड़े ताज़ा रहेंगे।',
-      snapshot: 'कॉपी की तरह खुलेगा: ये आंकड़े अपडेट नहीं होंगे।',
-      queryUsed: 'इस्तेमाल हुई क्वेरी',
-      all: 'सभी',
-      filterBy: 'स्टेटस से छांटें',
-    },
-
-    query: {
-      show: 'क्वेरी दिखाएं',
-      hide: 'क्वेरी छिपाएं',
-      ran: (what: string) => `${what} देखा गया`,
-      noInputs: 'सामान्य सेटिंग के साथ',
-      inputs: {
-        period: 'समय',
-        days: 'दिन',
-        from: 'से',
-        to: 'तक',
-        limit: 'कितने',
-        threshold: 'इतना या कम स्टॉक',
-        olderThanDays: 'इतने दिन से ज़्यादा इंतज़ार',
-        search: 'खोज',
-        tag: 'टैग',
-        collection: 'कलेक्शन',
-        product: 'प्रोडक्ट',
-        number: 'ऑर्डर नंबर',
-        query: 'खोज',
-        sectionId: 'सेक्शन',
-      },
-      periods: {
-        days: 'पिछले N दिन',
-        today: 'आज',
-        yesterday: 'कल',
-        this_week: 'इस हफ़्ते',
-        last_week: 'पिछले हफ़्ते',
-        this_month: 'इस महीने',
-        last_month: 'पिछले महीने',
-        this_year: 'इस साल',
-        custom: 'चुनी गई तारीखें',
-      },
     },
 
     card: {

@@ -1,12 +1,9 @@
 /**
  * Pure helpers behind the Ask AI panel's Beautiful UI pieces (MIT, beautifului.dev): the
- * "Checked 3 things" step lines, the source chips that link to admin pages, the follow-up
- * questions under an answer, the status chips over a table and the insight card's headline.
- * Every label comes from `data/assistant.ts`; nothing here reads the model's words.
+ * "Checked 3 things" step lines, the source chips that link to admin pages and the follow-up
+ * questions under an answer. Every label comes from `data/assistant.ts`; nothing here reads
+ * the model's words.
  */
-import type { AnswerTable, ReportColumnKind } from '@commerce/api'
-
-type CellValue = AnswerTable['rows'][number]['values'][string]
 
 /** One line of the "Checked N things" trace. */
 export type ThinkingStep = { id: string; label: string; status: 'running' | 'done' | 'failed' }
@@ -85,73 +82,4 @@ export function followUpsFor(
     }
   }
   return out
-}
-
-/** A table's status column (`status`, `paymentStatus`…) and how many rows hold each value. */
-export function statusFilters(
-  table: AnswerTable,
-): { column: string; kind: ReportColumnKind; options: { value: string; count: number }[] } | null {
-  const column = table.columns.find(
-    (c) => /status$/i.test(c.id) && (c.kind === 'label' || c.kind === 'text'),
-  )
-  if (!column) return null
-  const counts = new Map<string, number>()
-  for (const row of table.rows) {
-    const value = row.values[column.id]
-    if (typeof value !== 'string' || !value) continue
-    counts.set(value, (counts.get(value) ?? 0) + 1)
-  }
-  // One value for every row filters nothing.
-  if (counts.size < 2) return null
-  return {
-    column: column.id,
-    kind: column.kind,
-    options: [...counts].map(([value, count]) => ({ value, count })),
-  }
-}
-
-/** Kinds where adding the rows up gives a real total (sales, orders), not a rate. */
-const SUMMABLE: ReadonlySet<ReportColumnKind> = new Set(['money', 'count'])
-
-export type Insight =
-  | { kind: 'total'; value: number; yKind: ReportColumnKind }
-  | { kind: 'latest'; value: number; yKind: ReportColumnKind }
-  | {
-      kind: 'top'
-      name: CellValue
-      xKind: ReportColumnKind
-      value: number
-      yKind: ReportColumnKind
-    }
-
-/**
- * The insight card's headline number: the total over time for sales and counts, the latest
- * value for rates, or the leading bar for a chart by category. Null when there is no chart.
- */
-export function insightOf(table: AnswerTable): Insight | null {
-  const chart = table.chart
-  if (!chart || !table.rows.length) return null
-  const yKind = table.columns.find((c) => c.id === chart.y)?.kind ?? 'count'
-  const xKind = table.columns.find((c) => c.id === chart.x)?.kind ?? 'text'
-  const values = table.rows.map((r) => r.values[chart.y])
-  const numbers = values.map((v) => (typeof v === 'number' ? v : 0))
-  if (chart.kind === 'bar' && xKind !== 'date' && xKind !== 'month') {
-    let best = 0
-    numbers.forEach((n, i) => {
-      if (n > (numbers[best] ?? 0)) best = i
-    })
-    const row = table.rows[best]
-    if (!row) return null
-    return {
-      kind: 'top',
-      name: row.values[chart.x] ?? null,
-      xKind,
-      value: numbers[best] ?? 0,
-      yKind,
-    }
-  }
-  if (SUMMABLE.has(yKind)) {
-    return { kind: 'total', value: numbers.reduce((a, b) => a + b, 0), yKind }
-  }
-  return { kind: 'latest', value: numbers.at(-1) ?? 0, yKind }
 }

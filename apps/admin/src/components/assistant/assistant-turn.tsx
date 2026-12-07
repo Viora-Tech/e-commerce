@@ -8,11 +8,8 @@ import { useCopy } from '@/hooks/use-copy'
 import { followUpsFor, sourceLinks, thinkingSteps } from '@/lib/assistant-ui'
 import ActionCard from './action-card'
 import AnswerFollowUps from './answer-follow-ups'
-import AnswerTableCard from './answer-table-card'
 import AssistantAnswer from './assistant-answer'
 import AssistantLoading from './assistant-loading'
-import AssistantQuery from './assistant-query'
-import AssistantSources from './assistant-sources'
 import AssistantThinking from './assistant-thinking'
 
 type AssistantTurnProps = {
@@ -31,8 +28,9 @@ type AssistantTurnProps = {
 /**
  * One message and its answer, laid out like Beautiful UI's Chat (MIT, beautifului.dev): the
  * question as a soft bubble on the right, the reply on the left with its "Checked N things"
- * line, the loader until the first words, the streamed words with source chips, the tables
- * the tools read (#192), any change cards, follow-ups, then "Data used" and "Show query".
+ * line, the loader until the first words, the streamed words with source chips, any change
+ * cards, then follow-ups. No data tables, "Data used" or "Show query" under the answer: the
+ * owner found them extra (7 Dec).
  */
 export default function AssistantTurnView({
   turn,
@@ -52,7 +50,6 @@ export default function AssistantTurnView({
   const status = running
     ? copy.panel.checking(copy.tools[running.tool] ?? running.tool)
     : copy.panel.thinking
-  const tables = turn.sources.filter((s) => s.status === 'done' && s.table)
   const steps = thinkingSteps(turn.sources, copy.thinking.steps, copy.thinking.fallback)
   const used = turn.sources.filter((s) => s.status === 'done').map((s) => s.tool)
   const streaming = turn.status === 'streaming'
@@ -75,16 +72,6 @@ export default function AssistantTurnView({
         {turn.answer ? (
           <AssistantAnswer text={turn.answer} streaming={streaming} links={links} />
         ) : null}
-        {tables.map((source) =>
-          source.table ? (
-            <AnswerTableCard
-              key={source.id}
-              table={source.table}
-              tool={source.tool}
-              question={turn.message}
-            />
-          ) : null,
-        )}
         {turn.actions.map((action) => (
           <ActionCard key={action.id} action={action} onChange={onAction} />
         ))}
@@ -100,12 +87,6 @@ export default function AssistantTurnView({
         ) : null}
         {onFollowUp ? (
           <AnswerFollowUps questions={followUps} onPick={onFollowUp} disabled={busy} />
-        ) : null}
-        {turn.status !== 'streaming' ? (
-          <div className="flex flex-col gap-2">
-            <AssistantSources sources={turn.sources} />
-            <AssistantQuery sources={turn.sources} />
-          </div>
         ) : null}
       </div>
     </li>
