@@ -137,6 +137,10 @@ Booking, cancelling, printing labels, tracking (checked on a schedule), delivery
 (NDR) actions, and reverse pickups for customer returns all work the same way they do for
 Delhivery and Shiprocket.
 
+New orders are not sent to RapidShyp in advance. An order reaches your RapidShyp panel when
+you book it here, with the weight and box you chose, so RapidShyp bills the parcel as it ships.
+Orders that were sent ahead before 8 December 2026 still book here as before.
+
 <Callout type="warning">
   RapidShyp has no tracking webhook documented, so shipments are checked on the same polling
   schedule as Delhivery and Shiprocket rather than updating instantly. Wallet balance has no

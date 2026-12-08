@@ -21,6 +21,9 @@ type CourierOrdersCardProps = {
 
 const NAMES: Record<string, string> = { shiprocket: 'Shiprocket', rapidshyp: 'RapidShyp' }
 
+/** Couriers that still get orders in advance; RapidShyp stopped on 8 Dec 2026 (booking creates it). */
+const SENDS_AHEAD = new Set(['shiprocket'])
+
 const TONE = {
   pushed: 'info',
   booked: 'success',
@@ -29,8 +32,9 @@ const TONE = {
 } as const
 
 /**
- * Where the order was sent as a pending order (Shiprocket, RapidShyp): waiting there, booked,
- * taken back after a cancel, or refused with the courier's reason and a Retry.
+ * Where the order was sent as a pending order (Shiprocket; RapidShyp rows are from before
+ * 8 Dec 2026): waiting there, booked, taken back after a cancel, or refused with the courier's
+ * reason and a Retry (only for a courier that still gets orders in advance).
  */
 export default function CourierOrdersCard({
   orderId,
@@ -71,7 +75,7 @@ export default function CourierOrdersCard({
               <StatusChip tone={TONE[r.status]}>{copy.status[r.status]}</StatusChip>
             </span>
             {r.error ? <span className="text-caption text-muted-foreground">{r.error}</span> : null}
-            {r.status === 'failed' && canRetry ? (
+            {r.status === 'failed' && canRetry && SENDS_AHEAD.has(r.provider) ? (
               <Button
                 loading={retrying === r.provider}
                 variant="outline"

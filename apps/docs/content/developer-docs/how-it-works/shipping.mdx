@@ -53,8 +53,11 @@ old account's answers.
    The `shipment` row stores provider, waybill, status and label (`label-store.ts`).
 3. **Labels and manifests**: labels print one per page or on sheets (`label-sheet*.ts`);
    pickups are requested per location and day (`pickup.ts`, `shipment_pickup`).
-4. **Aggregators**: for Shiprocket and RapidShyp, `{shipping}-order-push` sends new orders as
-   pending orders so staff can also work them in the aggregator's panel (`order-push.ts`).
+4. **Aggregators**: for Shiprocket, `{shipping}-order-push` sends new orders as pending orders
+   so staff can also work them in Shiprocket's panel (`order-push.ts`). RapidShyp is not sent
+   orders in advance (since 8 Dec 2026): booking here creates the RapidShyp order with the
+   parcel's real weight and box. Orders pushed to RapidShyp before then still book as pushed
+   orders and are still taken back there when cancelled here.
 5. **Ship it yourself**: a tracking number typed by hand (`manual-tracking.ts`).
 
 **One box, several orders.** Two orders for one customer packed together share one AWB:

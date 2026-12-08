@@ -1,10 +1,11 @@
-/** SOURCE OF TRUTH: pushPendingOrders, courierOrderFor — WHAT: sends new orders to courier apps that keep unbooked orders (Shiprocket, RapidShyp) as pending orders, and finds that pending order when the merchant books here / WHY: merchants who work from the courier's panel see every order there without booking anything; booking here reuses the same order instead of making a second one */
+/** SOURCE OF TRUTH: pushPendingOrders, courierOrderFor — WHAT: sends new orders to courier apps that keep unbooked orders (Shiprocket; RapidShyp stopped 8 Dec 2026 and gets its order at booking time) as pending orders, and finds that pending order when the merchant books here / WHY: merchants who work from the courier's panel see every order there without booking anything; booking here reuses the same order instead of making a second one */
 import { address, courierOrder, order, orderLine, shipment, variant } from '@commerce/db'
 import {
   ASSUMED_WEIGHT_GRAMS,
   type CreateShipmentInput,
   isDomesticCountry,
   type PushOrderResult,
+  pushCouriers,
   type ShippingProvider,
   servesDestination,
 } from '@commerce/shipping'
@@ -17,9 +18,8 @@ const PUSH_WINDOW_DAYS = 3
 /** Per store and courier per run, so one store with a backlog never holds the job up. */
 const PUSH_BATCH = 25
 
-/** Couriers in the store's list that can take a pending order. */
-export const pushCouriers = (providers: readonly ShippingProvider[]) =>
-  providers.filter((p) => typeof p.pushOrder === 'function')
+/** Couriers that take new orders in advance (Shiprocket; not RapidShyp since 8 Dec 2026). */
+export { pushCouriers }
 
 /**
  * Orders ready to ship that this courier has not been sent: open, not a test or an imported

@@ -56,7 +56,7 @@ export const HEARTBEAT_QUEUE = '{system}-heartbeat'
 export const SWEEPS_QUEUE = '{system}-sweeps'
 /** Repeat job that polls open shipments. Braces keep every key on one slot. */
 export const SHIPPING_TRACK_QUEUE = '{shipping}-track'
-/** Repeat job that sends new orders to Shiprocket / RapidShyp as pending orders. */
+/** Repeat job that sends new orders to Shiprocket as pending orders (and takes back cancelled ones, RapidShyp too). */
 export const ORDER_PUSH_QUEUE = '{shipping}-order-push'
 /** Repeat job that cancels online-payment orders left unpaid past the store's window. */
 export const UNPAID_EXPIRY_QUEUE = '{payments}-unpaid-expiry'

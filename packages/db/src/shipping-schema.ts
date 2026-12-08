@@ -178,7 +178,7 @@ export const shipmentSharedOrder = pgTable(
 )
 
 /**
- * An order sent to a courier app (Shiprocket, RapidShyp) as a pending order, without booking:
+ * An order sent to a courier app (Shiprocket; RapidShyp until 8 Dec 2026) as a pending order, without booking:
  * the merchant books it there or here later. One row per order and courier; booking here reuses
  * `externalOrderId`/`externalShipmentId` instead of creating a second order at the courier.
  * Rules: @commerce/core shipping/order-push.ts.
