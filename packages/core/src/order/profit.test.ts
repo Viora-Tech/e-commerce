@@ -68,6 +68,7 @@ const base = (over: Partial<ProfitInput> = {}): ProfitInput => ({
   rtoPaise: 0,
   costs: {
     methodFees: {},
+    gatewayMethodFees: {},
     gatewayFees: { razorpay: { percentBps: 236, fixedPaise: 0 } },
     codFee: null,
     defaultDeliveryPaise: 10_000,
@@ -134,6 +135,7 @@ describe('computeOrderProfit', () => {
         payments: [paid('cod', 118_000)],
         costs: {
           methodFees: {},
+          gatewayMethodFees: {},
           gatewayFees: {},
           codFee: { percentBps: 200, fixedPaise: 3_000 },
           defaultDeliveryPaise: 10_000,
@@ -150,6 +152,7 @@ describe('computeOrderProfit', () => {
         payments: [paid('cod', 118_000)],
         costs: {
           methodFees: {},
+          gatewayMethodFees: {},
           gatewayFees: {},
           codFee: { percentBps: 200, fixedPaise: 3_000 },
           defaultDeliveryPaise: 10_000,
@@ -330,6 +333,7 @@ describe('profit cost settings', () => {
     }
     const costs = {
       methodFees: { upi: { percentBps: 0, fixedPaise: 0 } },
+      gatewayMethodFees: { snapmint: { all: { percentBps: 400, fixedPaise: 0 } } },
       gatewayFees: { razorpay: { percentBps: 200, fixedPaise: 0 } },
       codFee: null,
       defaultDeliveryPaise: 9_000,
@@ -400,6 +404,7 @@ describe('paymentFee', () => {
       credit_card: { percentBps: 200, fixedPaise: 0 },
       corporate_card: { percentBps: 300, fixedPaise: 0 },
     },
+    gatewayMethodFees: {},
     gatewayFees: {
       razorpay: { percentBps: 250, fixedPaise: 0 },
       decentro: { percentBps: 50, fixedPaise: 0 },
@@ -466,6 +471,74 @@ describe('paymentFee', () => {
     )
     expect(p.feesPaise).toBe(1_000 + 1_360)
     expect(p.feeSource).toBe('mixed')
+  })
+})
+
+describe('paymentFee with a fee card per gateway', () => {
+  const rate = (percentBps: number) => ({ percentBps, fixedPaise: 0 })
+  /** Live's shared table (Razorpay's real rates), plus per-gateway cards. */
+  const costs = {
+    methodFees: { upi: rate(165), credit_card: rate(195), debit_card: rate(150) },
+    gatewayMethodFees: {
+      razorpay: { upi: rate(100), credit_card: rate(180) },
+      phonepe: { upi: rate(50), wallet: rate(120) },
+      snapmint: { all: rate(400) },
+    },
+    gatewayFees: { cashfree: rate(250), razorpay: rate(260), phonepe: rate(90) },
+    codFee: null,
+    defaultDeliveryPaise: 10_000,
+  }
+  const credit = card({ cardType: 'credit', network: 'visa' })
+
+  it('uses the gateway’s own rate for how the shopper paid', () => {
+    expect(paymentFee(paid('razorpay', 100_000, { method: credit }), costs, true)).toEqual({
+      paise: 1_800,
+      source: 'rate',
+    })
+    // Razorpay UPI QR shares Razorpay's card.
+    const qr = paid('razorpay_upi', 100_000, { method: { kind: 'upi' } })
+    expect(paymentFee(qr, costs, true).paise).toBe(1_000)
+    const phonepe = paid('phonepe', 100_000, { method: { kind: 'wallet' } })
+    expect(paymentFee(phonepe, costs, true).paise).toBe(1_200)
+  })
+
+  it('Snapmint’s one rate covers every payment, method known or not', () => {
+    expect(paymentFee(paid('snapmint', 100_000), costs, true).paise).toBe(4_000)
+    const emi = paid('snapmint', 100_000, { method: { kind: 'cardless_emi' } })
+    expect(paymentFee(emi, costs, false).paise).toBe(4_720)
+  })
+
+  it('falls back to the shared table for Razorpay or Cashfree with no card of their own', () => {
+    const cf = paid('cashfree', 100_000, { method: credit })
+    expect(paymentFee(cf, costs, true).paise).toBe(1_950)
+    const debit = paid('cashfree', 100_000, { method: card({ cardType: 'debit' }) })
+    expect(paymentFee(debit, costs, true).paise).toBe(1_500)
+  })
+
+  it('then the gateway’s flat rate', () => {
+    // Razorpay has its own card but no debit row: its flat rate, not the shared table.
+    const debit = paid('razorpay', 100_000, { method: card({ cardType: 'debit' }) })
+    expect(paymentFee(debit, costs, true).paise).toBe(2_600)
+    // Method not known.
+    expect(paymentFee(paid('cashfree', 100_000), costs, true).paise).toBe(2_500)
+    // PhonePe's card has no credit row.
+    const pp = paid('phonepe', 100_000, { method: credit })
+    expect(paymentFee(pp, costs, true).paise).toBe(900)
+  })
+
+  it('the fee the gateway reported always wins', () => {
+    const p = paid('snapmint', 100_000, { feePaise: 3_000, feeTaxPaise: 0 })
+    expect(paymentFee(p, costs, true)).toEqual({ paise: 3_000, source: 'actual' })
+    const r = paid('razorpay', 100_000, { method: credit, feePaise: 700, feeTaxPaise: 0 })
+    expect(paymentFee(r, costs, true)).toEqual({ paise: 700, source: 'actual' })
+  })
+
+  it('old saved settings read with no cards, so the shared table keeps working', () => {
+    const old = { settings: { core: { profit: { methodFees: { upi: rate(165) } } } } }
+    const parsed = parseProfitCosts(old)
+    expect(parsed.gatewayMethodFees).toEqual({})
+    const upi = paid('razorpay', 100_000, { method: { kind: 'upi' } })
+    expect(paymentFee(upi, parsed, true).paise).toBe(1_650)
   })
 })
 

@@ -36,7 +36,8 @@ import {
   computeOrderProfit,
   estimatedGst,
   FEE_FREE_METHODS,
-  METHOD_RATE_GATEWAYS,
+  FEE_TABLE_GATEWAYS,
+  feeTableOf,
   NO_STORE_GST,
   type OrderProfit,
   type ProfitCostSettings,
@@ -281,12 +282,19 @@ export async function profitCostsView(tx: StoreTx, storeId: string) {
     .where(eq(store.id, storeId))
   const enabled = parsePaymentSettings(s?.payments).enabled
   const gateways = enabled.filter((id) => id !== 'cod' && !FEE_FREE_METHODS.has(id))
+  const tablesOn = new Set(gateways.map(feeTableOf))
+  const feeTables = Object.keys(FEE_TABLE_GATEWAYS).filter((id) => tablesOn.has(id))
   return {
     costs: parseProfitCosts(s?.apps),
     /** Online gateways switched on (cash on delivery and money paid to you directly take none). */
     gateways,
-    /** Razorpay or Cashfree is on, so the rates by way of paying apply. */
-    methodRatesOn: gateways.some((id) => METHOD_RATE_GATEWAYS.has(id)),
+    /**
+     * The gateways switched on that have their own fee card (Razorpay, Cashfree, PhonePe,
+     * Snapmint), in FEE_TABLE_GATEWAYS order; Razorpay UPI QR shares Razorpay's.
+     */
+    feeTables,
+    /** A gateway with its own fee card is on, so the rates by way of paying apply. */
+    methodRatesOn: feeTables.length > 0,
     codOn: enabled.includes('cod'),
     /** GST on fees is claimed back, so profit leaves it out. */
     gstClaimable: await feeGstClaimable(tx, storeId),
