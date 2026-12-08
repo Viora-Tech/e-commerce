@@ -44,6 +44,7 @@ import {
   type ProfitInput,
   parseMethodDetail,
   parseProfitCosts,
+  refundedOnRecord,
   type StoreGstRates,
   unitsBackInStock,
   withProfitCosts,
@@ -121,6 +122,9 @@ async function factsFor(tx: StoreTx, ids: string[]): Promise<ProfitFacts[]> {
       totalPaise: order.totalPaise,
       taxPaise: order.taxPaise,
       taxRegime: order.taxRegime,
+      paymentStatus: order.paymentStatus,
+      fulfillmentStatus: order.fulfillmentStatus,
+      importedRefundPaise: sql<number | null>`(${order.importMeta} ->> 'refundedPaise')::int`,
     })
     .from(order)
     .where(inArray(order.id, ids))
@@ -130,6 +134,7 @@ async function factsFor(tx: StoreTx, ids: string[]): Promise<ProfitFacts[]> {
       orderId: orderLine.orderId,
       variantId: orderLine.variantId,
       quantity: orderLine.quantity,
+      fulfilledQuantity: orderLine.fulfilledQuantity,
       unitPricePaise: orderLine.unitPricePaise,
       costAtSalePaise: orderLine.costAtSalePaise,
       costEstimated: orderLine.costEstimated,
@@ -160,7 +165,31 @@ async function factsFor(tx: StoreTx, ids: string[]): Promise<ProfitFacts[]> {
     .from(refund)
     .where(and(inArray(refund.orderId, ids), ne(refund.status, 'failed')))
     .groupBy(refund.orderId)
-  const parcelsOf = await orderParcelCosts(tx, orders, lines)
+  // Shipped: any consignment that is not a cancelled booking, its own or a box shared with
+  // another order; or, with no consignment booked here at all, the order says it went out (a
+  // Shopify import, fulfilled there). A cancelled order that never shipped let no goods leave.
+  const boxes = await tx
+    .select({ orderId: shipment.orderId, status: shipment.status })
+    .from(shipment)
+    .where(inArray(shipment.orderId, ids))
+  const sharedBoxes = await tx
+    .select({ orderId: shipmentSharedOrder.orderId, status: shipment.status })
+    .from(shipmentSharedOrder)
+    .innerJoin(shipment, eq(shipment.id, shipmentSharedOrder.shipmentId))
+    .where(inArray(shipmentSharedOrder.orderId, ids))
+  const allBoxes = [...boxes, ...sharedBoxes]
+  const booked = new Set(allBoxes.map((r) => r.orderId))
+  const shipped = new Set([
+    ...allBoxes.filter((r) => r.status !== 'cancelled').map((r) => r.orderId),
+    ...orders
+      .filter((o) => !booked.has(o.id) && o.fulfillmentStatus !== 'unfulfilled')
+      .map((o) => o.id),
+  ])
+  const parcelsOf = await orderParcelCosts(
+    tx,
+    orders.map((o) => ({ ...o, shippedOut: shipped.has(o.id) })),
+    lines,
+  )
   const payments = await tx
     .select({
       orderId: payment.orderId,
@@ -176,18 +205,6 @@ async function factsFor(tx: StoreTx, ids: string[]): Promise<ProfitFacts[]> {
     .select({ orderId: returnRequest.orderId, courierCostPaise: returnRequest.courierCostPaise })
     .from(returnRequest)
     .where(and(inArray(returnRequest.orderId, ids), eq(returnRequest.kind, 'rto')))
-  // Orders with any consignment that was not a cancelled booking, their own or a box shared
-  // with another order: a cancelled order without one never let goods leave.
-  const ownBoxes = await tx
-    .selectDistinct({ orderId: shipment.orderId })
-    .from(shipment)
-    .where(and(inArray(shipment.orderId, ids), ne(shipment.status, 'cancelled')))
-  const sharedBoxes = await tx
-    .selectDistinct({ orderId: shipmentSharedOrder.orderId })
-    .from(shipmentSharedOrder)
-    .innerJoin(shipment, eq(shipment.id, shipmentSharedOrder.shipmentId))
-    .where(and(inArray(shipmentSharedOrder.orderId, ids), ne(shipment.status, 'cancelled')))
-  const shipped = new Set([...ownBoxes, ...sharedBoxes].map((r) => r.orderId))
   const storeId = orders[0]?.storeId
   const claimable = storeId ? await feeGstClaimable(tx, storeId) : false
   const gstRates = orders.some(savedNoGst) && storeId ? await storeGstRates(tx, storeId) : null
@@ -205,6 +222,9 @@ async function factsFor(tx: StoreTx, ids: string[]): Promise<ProfitFacts[]> {
     // off what was taken, not the lower total (PROFIT_FORMULA, net sales).
     const taken = paid.reduce((n, p) => n + p.amountPaise, 0)
     const ownLines = lines.filter((l) => l.orderId === id)
+    // Units that went out, per line: the fulfilled quantities, or every unit when none is on
+    // record (booked before quantities were kept).
+    const fulfilledKnown = ownLines.some((l) => l.fulfilledQuantity > 0)
     const gstGuess = savedNoGst(o)
       ? estimatedGst(o.totalPaise, ownLines, gstRates ?? NO_STORE_GST)
       : null
@@ -215,7 +235,12 @@ async function factsFor(tx: StoreTx, ids: string[]): Promise<ProfitFacts[]> {
         totalPaise: o.totalPaise,
         taxPaise: gstGuess ?? o.taxPaise,
         gstEstimated: gstGuess !== null,
-        refundedPaise: refundedOf.get(id) ?? 0,
+        refundedPaise: refundedOnRecord({
+          refundRowsPaise: refundedOf.get(id) ?? 0,
+          importedRefundPaise: o.importedRefundPaise,
+          fullyRefunded: o.paymentStatus === 'refunded',
+          takenPaise: taken,
+        }),
         collectedPaise: notCompleting || taken > o.totalPaise ? taken : null,
         lines: ownLines.map((l) => ({
           orderLineId: l.id,
@@ -227,6 +252,7 @@ async function factsFor(tx: StoreTx, ids: string[]): Promise<ProfitFacts[]> {
             returnedToStock: restockedOf.get(l.id) ?? 0,
             cancelled: o.status === 'cancelled',
             shipped: shipped.has(id),
+            shippedUnits: fulfilledKnown ? l.fulfilledQuantity : l.quantity,
           }),
           costAtSalePaise: l.costAtSalePaise,
           costEstimated: l.costEstimated,

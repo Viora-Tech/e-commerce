@@ -15,6 +15,7 @@ import {
   type ProfitPayment,
   parseProfitCosts,
   paymentFee,
+  refundedOnRecord,
   STANDARD_METHOD_FEES,
   unitsBackInStock,
   withProfitCosts,
@@ -505,6 +506,85 @@ describe('cancelled orders and goods (unitsBackInStock)', () => {
     expect(
       unitsBackInStock({ quantity: 2, returnedToStock: 1, cancelled: false, shipped: true }),
     ).toBe(1)
+  })
+})
+
+describe('shipped, then refunded or cancelled (#2367)', () => {
+  it('a cancelled order that shipped counts the units that went out and were not restocked', () => {
+    // 2 of 3 packed and sent, then cancelled: the unpacked one was released back to stock.
+    expect(
+      unitsBackInStock({
+        quantity: 3,
+        returnedToStock: 0,
+        cancelled: true,
+        shipped: true,
+        shippedUnits: 2,
+      }),
+    ).toBe(1)
+    // One of the two that went out came back and was put back on sale.
+    expect(
+      unitsBackInStock({
+        quantity: 3,
+        returnedToStock: 1,
+        cancelled: true,
+        shipped: true,
+        shippedUnits: 2,
+      }),
+    ).toBe(2)
+    // Every unit that went out came back into stock: no goods cost.
+    expect(
+      unitsBackInStock({
+        quantity: 1,
+        returnedToStock: 1,
+        cancelled: true,
+        shipped: true,
+        shippedUnits: 1,
+      }),
+    ).toBe(1)
+  })
+
+  it('refunds count our rows plus Shopify’s, and a fully refunded order everything taken', () => {
+    expect(
+      refundedOnRecord({
+        refundRowsPaise: 10_000,
+        importedRefundPaise: 5_000,
+        fullyRefunded: false,
+        takenPaise: 118_000,
+      }),
+    ).toBe(15_000)
+    // Marked refunded by hand (store credit outside the app): nothing on record, all of it back.
+    expect(
+      refundedOnRecord({
+        refundRowsPaise: 0,
+        importedRefundPaise: null,
+        fullyRefunded: true,
+        takenPaise: 1_389_900,
+      }),
+    ).toBe(1_389_900)
+    expect(
+      refundedOnRecord({
+        refundRowsPaise: 0,
+        importedRefundPaise: null,
+        fullyRefunded: false,
+        takenPaise: 118_000,
+      }),
+    ).toBe(0)
+  })
+
+  it('a full refund after shipping, unit not restocked: a loss of goods, courier and fee', () => {
+    const profit = computeOrderProfit(base({ collectedPaise: 118_000, refundedPaise: 118_000 }))
+    expect(profit.netSalesPaise).toBe(0)
+    expect(profit.goodsPaise).toBe(50_000)
+    expect(profit.courierPaise).toBe(6_500)
+    expect(profit.feesPaise).toBe(2_785)
+    expect(profit.profitPaise).toBe(-50_000 - 6_500 - 2_785)
+    expect(profit.marginBps).toBeNull()
+  })
+
+  it('a partial refund after shipping keeps the rest of the sale', () => {
+    const profit = computeOrderProfit(base({ collectedPaise: 118_000, refundedPaise: 59_000 }))
+    expect(profit.netSalesPaise).toBe(50_000)
+    expect(profit.goodsPaise).toBe(50_000)
   })
 })
 
