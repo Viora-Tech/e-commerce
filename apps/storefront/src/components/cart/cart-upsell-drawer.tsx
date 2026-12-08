@@ -10,6 +10,7 @@ import {
   type DrawerData,
   type DrawerLook,
   type DrawerTheme,
+  pickShownUpsells,
 } from '@commerce/blocks/cart-upsell'
 import { useEffect, useRef, useState, useTransition } from 'react'
 import { addLineAction, setQuantityAction } from '@/lib/cart-actions'
@@ -93,7 +94,8 @@ export default function CartUpsellDrawer({
       cartUpsellDrawerAction()
         .then((d) => {
           setFailed(d === null)
-          setData(d)
+          // The empty cart's automatic picks: a fresh random few of the pool on every open.
+          setData(d && pickShownUpsells(d))
         })
         .catch(() => setFailed(true))
     const open = () => {
@@ -132,7 +134,10 @@ export default function CartUpsellDrawer({
   }, [visible, data, preview])
 
   // Helpers
-  const refresh = async () => setData(await cartUpsellDrawerAction())
+  const refresh = async () => {
+    const d = await cartUpsellDrawerAction()
+    setData(d && pickShownUpsells(d))
+  }
   const run = (work: () => Promise<unknown>) =>
     startTransition(async () => {
       await work()

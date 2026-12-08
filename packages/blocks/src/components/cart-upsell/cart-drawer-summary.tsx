@@ -17,7 +17,7 @@ type CartDrawerSummaryProps = {
 }
 
 /**
- * One footer part, in the order the merchant set: "You save ₹X", the subtotal (with the note),
+ * One footer part, in the order the merchant set: "You save ₹X", the Cart summary note,
  * the trust line, payment icons, and Checkout with each discount in force just above it
  * (Upcart's "Discounts [code] - ₹X" row). Every amount is the server's. The footer spaces them.
  */
@@ -40,17 +40,9 @@ export default function CartDrawerSummary({
     )
   }
   if (part === 'subtotal') {
-    return (
-      <div className="flex flex-col gap-1">
-        <div className="flex items-baseline justify-between gap-3">
-          <span className="text-[0.875rem] font-semibold text-(--cu-ink)">{copy.subtotal}</span>
-          <span className="text-[0.875rem] font-semibold tabular-nums text-(--cu-ink)">
-            {formatPaise(data.subtotalPaise)}
-          </span>
-        </div>
-        {footer.note ? <p className={`${MUTED_TEXT} m-0`}>{footer.note}</p> : null}
-      </div>
-    )
+    // Only the note: the Checkout button already shows the total, so no second amount row.
+    if (!footer.note) return null
+    return <p className={`${MUTED_TEXT} m-0`}>{footer.note}</p>
   }
   if (part === 'trust') {
     if (!footer.trustText) return null

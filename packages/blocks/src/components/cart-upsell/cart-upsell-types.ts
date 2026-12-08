@@ -172,6 +172,11 @@ export type DrawerData = {
   savingsPaise: number
   rewards: DrawerRewards | null
   upsells: DrawerUpsell[]
+  /**
+   * The empty cart's automatic picks: `upsells` is a larger pool and each open shows this many
+   * of it at random (`pickShownUpsells`). Absent: show `upsells` as sent, in order.
+   */
+  pickCount?: number | undefined
   addons: DrawerAddon[]
 }
 

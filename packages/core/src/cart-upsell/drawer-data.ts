@@ -70,6 +70,8 @@ type BuildInput = {
   config: CartDrawerConfig
   lines: DrawerLine[]
   upsells: DrawerUpsell[]
+  /** `upsells` is the empty cart's automatic pool: each open shows this many at random. */
+  pickCount?: number | undefined
   /** Tier id → its discount (stored rows on the storefront, `tierRule` in the preview). */
   tierRules: ReadonlyMap<string, DiscountRule>
   /** The discount in force, as `resolveCartDiscount` (or the preview) worked it out. */
@@ -143,6 +145,7 @@ export function buildDrawerData(input: BuildInput): DrawerData {
     savingsPaise: (config.lineItems.compareAt ? compareSavings : 0) + discountPaise,
     rewards,
     upsells: input.upsells,
+    ...(input.pickCount ? { pickCount: input.pickCount } : {}),
     addons: sectionOn(config, 'addons') ? (input.addons ?? []) : [],
   }
 }

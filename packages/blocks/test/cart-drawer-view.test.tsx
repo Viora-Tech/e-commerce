@@ -1,0 +1,182 @@
+/** SOURCE OF TRUTH: tests for the Cart drawer's shared view — WHAT: a switched-off section draws nowhere, the cart lines' side padding is on a div (the storefront's `ul` reset), the empty cart's picks are one row with no option select, Cart summary shows only its note, and the per-open pick from the automatic pool / WHY: the storefront drawer and the editor preview render this one component (owner review, 8 Dec 2026) */
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it } from 'vitest'
+import CartDrawerView from '../src/components/cart-upsell/cart-drawer-view'
+import type {
+  DrawerActions,
+  DrawerData,
+  DrawerLook,
+  DrawerSectionKey,
+  DrawerUpsell,
+} from '../src/components/cart-upsell/cart-upsell-types'
+import { pickShownUpsells, sectionShown } from '../src/components/cart-upsell/drawer-rules'
+
+const KEYS: DrawerSectionKey[] = [
+  'settings',
+  'announcement',
+  'timer',
+  'rewards',
+  'recommendations',
+  'lineItems',
+  'upsells',
+  'subtotal',
+  'checkout',
+]
+
+const lookWith = (off: DrawerSectionKey[] = []): DrawerLook => ({
+  sections: KEYS.map((key) => ({ key, enabled: !off.includes(key) })),
+  settings: {
+    layout: 'classic',
+    position: 'right',
+    style: 'attached',
+    widthRem: 26,
+    radiusRem: 0.75,
+    title: 'Your cart',
+    showCount: true,
+    emptyTitle: 'Your cart is empty',
+    emptyButton: 'Shop now',
+    emptyUrl: '/',
+  },
+  design: { overlayOpacity: 0.4 },
+  announcement: { text: 'Free shipping today' },
+  rewards: { showOnEmpty: false },
+  upsells: {
+    layout: 'list',
+    placement: 'inside',
+    showRating: false,
+    title: 'You may also like',
+    buttonText: 'Add',
+    emptyCart: true,
+    emptyTitle: 'Popular picks',
+  },
+  lineItems: { variantSwitch: true, compareAt: true, lineSavings: true },
+  footer: {
+    codeLinkText: 'Have a discount code?',
+    savingsText: 'You save {amount}',
+    trustText: '',
+    paymentIcons: [],
+    checkoutText: 'Checkout',
+    note: 'Shipping and taxes worked out at checkout',
+  },
+  notes: { title: 'Notes', placeholder: '' },
+  custom: { css: '', html: '' },
+  timer: { minutes: 15, text: 'Your items are reserved for {time}', end: 'hide', endText: '' },
+})
+
+const upsell = (n: number, variants = 1): DrawerUpsell => ({
+  productId: `p${n}`,
+  handle: `p${n}`,
+  title: `Product ${n}`,
+  imageUrl: null,
+  compareAtPaise: null,
+  variants: Array.from({ length: variants }, (_, i) => ({
+    id: `p${n}-v${i}`,
+    title: `Speed / ${20 + i}`,
+    pricePaise: 100_000,
+    available: true,
+  })),
+})
+
+const dataWith = (lines: number, upsells: DrawerUpsell[] = []): DrawerData => ({
+  lines: Array.from({ length: lines }, (_, i) => ({
+    id: `l${i}`,
+    variantId: `v${i}`,
+    productId: `lp${i}`,
+    handle: `lp${i}`,
+    title: `Line ${i}`,
+    variantTitle: null,
+    imageUrl: null,
+    quantity: 1,
+    unitPricePaise: 3_799_700,
+    linePaise: 3_799_700,
+    compareAtPaise: null,
+    available: 5,
+    variants: [],
+  })),
+  itemCount: lines,
+  subtotalPaise: 3_799_700 * lines,
+  discounts: [],
+  discountPaise: 0,
+  code: null,
+  codeRejected: false,
+  freeShipping: false,
+  totalPaise: 3_799_700 * lines,
+  savingsPaise: 0,
+  rewards: null,
+  upsells,
+  addons: [],
+})
+
+const NO_ACTIONS: DrawerActions = {
+  onClose: () => undefined,
+  onQuantity: () => undefined,
+  onSwapVariant: () => undefined,
+  onAdd: () => undefined,
+  onApplyCode: async () => null,
+  onRemoveCode: () => undefined,
+}
+
+const render = (look: DrawerLook, data: DrawerData, preview = true) =>
+  renderToStaticMarkup(
+    <CartDrawerView
+      look={look}
+      data={data}
+      pending={false}
+      actions={NO_ACTIONS}
+      preview={preview}
+    />,
+  )
+
+describe('Cart drawer view', () => {
+  it('draws the countdown when on and nowhere when switched off', () => {
+    expect(render(lookWith(), dataWith(1))).toContain('Your items are reserved for 15:00')
+    expect(render(lookWith(['timer']), dataWith(1))).not.toContain('Your items are reserved')
+    expect(render(lookWith(['timer']), dataWith(1), false)).not.toContain('reserved')
+  })
+
+  it('hides every switched-off section by the same rule', () => {
+    const html = render(lookWith(['announcement', 'subtotal', 'upsells']), dataWith(1, [upsell(1)]))
+    expect(html).not.toContain('Free shipping today')
+    expect(html).not.toContain('Shipping and taxes worked out at checkout')
+    expect(html).not.toContain('You may also like')
+    expect(sectionShown(lookWith(['rewards']), 'rewards')).toBe(false)
+  })
+
+  it('pads the cart lines on a wrapper div, not on the ul', () => {
+    expect(render(lookWith(), dataWith(1))).toContain(
+      '<div class="px-4"><ul class="m-0 list-none p-0">',
+    )
+  })
+
+  it('shows the Cart summary note without a second subtotal amount', () => {
+    const html = render(lookWith(), dataWith(1))
+    expect(html).toContain('Shipping and taxes worked out at checkout')
+    expect(html).not.toContain('Subtotal')
+  })
+
+  it('draws the empty cart picks without an option select', () => {
+    const html = render(lookWith(), dataWith(0, [upsell(1, 3)]))
+    expect(html).toContain('Popular picks')
+    expect(html).not.toContain('<select')
+    expect(html).not.toContain('Speed / 21')
+  })
+})
+
+describe('pickShownUpsells', () => {
+  const pool = Array.from({ length: 12 }, (_, i) => upsell(i))
+
+  it('keeps the cards as sent without a pick count', () => {
+    const data = dataWith(0, pool.slice(0, 3))
+    expect(pickShownUpsells(data)).toBe(data)
+  })
+
+  it('shows pickCount cards of the pool, different with different draws', () => {
+    const data = { ...dataWith(0, pool), pickCount: 3 }
+    const a = pickShownUpsells(data, () => 0)
+    const b = pickShownUpsells(data, () => 0.99)
+    expect(a.upsells).toHaveLength(3)
+    expect(b.upsells).toHaveLength(3)
+    expect(a.upsells.map((u) => u.productId)).not.toEqual(b.upsells.map((u) => u.productId))
+    expect(new Set(a.upsells.map((u) => u.productId)).size).toBe(3)
+  })
+})

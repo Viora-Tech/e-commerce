@@ -18,6 +18,11 @@ type CartDrawerUpsellsProps = {
   side?: boolean | undefined
   /** `compact`: smaller pictures, no option select; `large`: bigger pictures (Upsell first). */
   size?: 'compact' | 'large' | undefined
+  /**
+   * The option select under the price when a product has several variants (default on). Off
+   * for the empty cart's picks: one slim row, and Add puts in the first variant in stock.
+   */
+  options?: boolean | undefined
 }
 
 /** The carousel's small arrows, beside the heading. */
@@ -40,6 +45,7 @@ export default function CartDrawerUpsells({
   onAdd,
   side,
   size,
+  options = true,
 }: CartDrawerUpsellsProps) {
   // Hooks
   const formatPaise = useFormatPaise()
@@ -130,7 +136,7 @@ export default function CartDrawerUpsells({
                     <span className="font-medium text-(--cu-ink)">{formatPaise(v.pricePaise)}</span>
                   ) : null}
                 </div>
-                {size !== 'compact' && u.variants.length > 1 ? (
+                {options && size !== 'compact' && u.variants.length > 1 ? (
                   <span className="mt-1">
                     <CartDrawerSelect
                       label={copy.variant(u.title)}
