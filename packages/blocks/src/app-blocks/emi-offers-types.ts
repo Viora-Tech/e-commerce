@@ -18,6 +18,19 @@ export type EmiPlan = {
   noCost: boolean | null
   /** What the plan adds to the price in total, when known and above zero. */
   extraPaise: number | null
+  /** Card EMI: the bank's yearly interest rate in percent (14 = 14% p.a.); absent otherwise. */
+  ratePct?: number | null | undefined
+}
+
+/** One bank's card EMI plans for the price (Razorpay), as Razorpay's own widget lists them. */
+export type EmiBankOffer = {
+  /** Razorpay's bank code (`HDFC`, `ICIC`, `HDFC_DC` for its debit card EMI). */
+  code: string
+  /** Debit card EMI (`_DC` codes); credit card EMI otherwise. */
+  debit: boolean
+  /** The lowest monthly amount among `plans`. */
+  monthlyPaise: number
+  plans: EmiPlan[]
 }
 
 /** One provider's plans for the price. */
@@ -30,7 +43,21 @@ export type EmiProviderOffer = {
   plans: EmiPlan[]
   /** Razorpay's public key id, for its official widget in the plans list; null otherwise. */
   razorpayKeyId: string | null
+  /**
+   * Razorpay: every bank with card EMI for the price, from Razorpay's own plans; null or absent
+   * when they could not be read (the sheet then shows Razorpay's widget or the estimate).
+   */
+  banks?: EmiBankOffer[] | null | undefined
 }
+
+/**
+ * What a plan's "Choose" button preselects at checkout (`/checkout/start?pay=…`): Snapmint, or
+ * the gateway with card EMI (Razorpay, Cashfree).
+ */
+export type EmiPayChoice = 'snapmint' | 'razorpay_emi' | 'cashfree_emi'
+
+/** Adds the selected variant to the cart; a refusal comes back as `{ error }`. */
+export type EmiBuy = () => Promise<{ error: string } | undefined>
 
 export type EmiOffersContext = {
   amountPaise: number

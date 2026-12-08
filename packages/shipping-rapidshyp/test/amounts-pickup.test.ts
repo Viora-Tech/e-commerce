@@ -97,13 +97,17 @@ describe('orderAmounts: RapidShyp collects what the admin shows', () => {
       return json({})
     }
     const p = new RapidshypProvider({ ...config, fetchImpl })
-    await p.pushOrder({
-      ...sampleShipment,
-      lines,
-      paymentMode: 'cod',
-      codAmountPaise: 219800,
-      valuePaise: 219800,
-    })
+    // Booked with a picked courier: create_order first (the rest of the booking is not faked).
+    await p
+      .createShipment({
+        ...sampleShipment,
+        serviceId: 'BD',
+        lines,
+        paymentMode: 'cod',
+        codAmountPaise: 219800,
+        valuePaise: 219800,
+      })
+      .catch(() => undefined)
     expect(body).toMatchObject({ paymentMethod: 'COD', totalDiscount: 300, shippingCharges: 0 })
   })
 })

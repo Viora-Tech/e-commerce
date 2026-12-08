@@ -24,6 +24,13 @@ export async function retryCourierPushForOrder(
   const settings = parseShippingSettings(s?.shipping)
   const provider = shippingProviderById(registry, settings, secret, input.provider)
   if (!provider) throw new ORPCError('BAD_REQUEST', { message: 'That courier is not connected' })
+  // RapidShyp since 8 Dec 2026: nothing is sent in advance, booking creates its order. Checked
+  // before the failed row goes, so the order page keeps showing what happened.
+  if (!provider.pushOrder) {
+    throw new ORPCError('BAD_REQUEST', {
+      message: 'This courier no longer gets orders in advance. Book the order from Ship instead.',
+    })
+  }
   const ctx = { storeId, tx }
   await retryCourierOrder(ctx, input.orderId, input.provider)
   const sent = await pushOrderTo(ctx, provider, input.orderId, settings, s?.name ?? '')

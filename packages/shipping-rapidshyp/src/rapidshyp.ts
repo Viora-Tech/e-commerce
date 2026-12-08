@@ -94,7 +94,7 @@ import {
   type ShippingProviderFactory,
   type Tracking,
 } from '@commerce/shipping'
-import { type BookingCalls, bookRapidshypShipment, pushRapidshypOrder } from './booking'
+import { type BookingCalls, bookRapidshypShipment } from './booking'
 import { RAPIDSHYP_CAPABILITIES } from './client'
 import { eddDaysFromToday } from './edd'
 import { packageDetails } from './package'
@@ -582,12 +582,13 @@ export class RapidshypProvider implements ShippingProvider {
     return { id: undefined, said: said.join('; ') }
   }
 
-  /** Create Order only: the order shows in RapidShyp's panel without an AWB (`./booking`). */
-  async pushOrder(input: CreateShipmentInput): Promise<PushOrderResult> {
-    return pushRapidshypOrder(this.calls(), input)
-  }
+  /*
+   * No `pushOrder` (8 Dec 2026, owner): new orders are no longer sent to RapidShyp in advance;
+   * booking creates the order there with its real package (see `./booking`). Orders pushed
+   * before that can still be taken back below when they are cancelled here.
+   */
 
-  /** The pending order goes the same way as a booked one: `cancel_order` by order id. */
+  /** A pending order pushed before 8 Dec 2026 goes like a booked one: `cancel_order` by order id. */
   async cancelPushedOrder(pushed: PushOrderResult): Promise<void> {
     await this.cancel(pushed.externalOrderId)
   }

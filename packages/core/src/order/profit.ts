@@ -11,7 +11,11 @@
  *                        total less refunds; when the money taken is known (a cancelled or
  *                        RTO'd order, or one paid for more than its total, e.g. edited down
  *                        after payment) it is that money less refunds, never more than the
- *                        total. A refund is taken off once, from what was actually paid
+ *                        total. A refund is taken off once, from what was actually paid.
+ *                        An Indian (domestic GST) order with no GST saved (imported from
+ *                        Shopify, or placed before Charge GST was on) still sold at prices
+ *                        with GST inside: profit-service works it out from each line's GST
+ *                        rate (profit-gst.ts) and flags it (gstEstimated)
  *          − goods     = each unit's cost at sale (`order_line.cost_at_sale_paise`, the
  *                        weighted average landed cost when it sold) for units not put back
  *                        in stock after a return. A cancelled order that never shipped (no
@@ -49,6 +53,7 @@ import {
 import { DEFAULT_DELIVERY_PAISE, type ParcelCost } from './profit-estimates'
 
 export * from './profit-estimates'
+export * from './profit-gst'
 
 /** A rate the store pays on money it takes: basis points of the amount plus a fixed sum. */
 export const FeeRateSchema = z.object({
@@ -265,6 +270,8 @@ export function paymentFee(
 export type ProfitInput = {
   totalPaise: number
   taxPaise: number
+  /** `taxPaise` was not saved on the order but worked out from the lines' GST rates. */
+  gstEstimated?: boolean
   refundedPaise: number
   /**
    * Money actually taken (before refunds), for an order that will not be paid in full (cancelled,
@@ -323,6 +330,8 @@ export type OrderProfit = {
     feeFromRate: boolean
     /** A payment's method has no rate set and the gateway reported no fee. */
     feeMissing: boolean
+    /** The order saved no GST, so the GST inside its price is worked out from the GST rates. */
+    gstEstimated: boolean
   }
 }
 
@@ -406,6 +415,7 @@ export function computeOrderProfit(input: ProfitInput): OrderProfit {
       packingMissing,
       feeFromRate,
       feeMissing,
+      gstEstimated: input.gstEstimated ?? false,
     },
   }
 }

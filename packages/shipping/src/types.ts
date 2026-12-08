@@ -486,8 +486,8 @@ export type ShippingProvider = {
   createShipment(input: CreateShipmentInput): Promise<CreateShipmentResult>
   /**
    * Send the order to the courier's panel as a pending order, without an AWB or pickup, so the
-   * merchant sees it there and books it there or here later. Only aggregators that keep
-   * unbooked orders (Shiprocket, RapidShyp) have it.
+   * merchant sees it there and books it there or here later. Only Shiprocket has it; RapidShyp
+   * dropped it on 8 Dec 2026 (its Update Order refused every later package change).
    */
   pushOrder?(input: CreateShipmentInput): Promise<PushOrderResult>
   /** Take back a pending order sent with `pushOrder` (the order was cancelled here). */

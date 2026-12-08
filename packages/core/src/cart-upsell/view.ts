@@ -231,10 +231,13 @@ export async function cartUpsellView(
   const candidates = fetched.filter(
     (c) => candidateIds.includes(c.productId) && !c.variants.some((v) => addonVariants.has(v.id)),
   )
+  // The empty cart's automatic picks: send the whole pool and let each open show a random
+  // `limit` of it (`pickShownUpsells`); otherwise the merchant's limit, in priority order.
+  const pool = empty && config.upsells.mode === 'auto'
   const upsells: DrawerUpsell[] = chooseUpsells(
     candidates,
     new Set(productIds),
-    config.upsells,
+    pool ? { ...config.upsells, limit: MAX_CANDIDATES } : config.upsells,
   ).map((u) => ({
     productId: u.productId,
     handle: u.handle,
@@ -247,6 +250,7 @@ export async function cartUpsellView(
     config,
     lines,
     upsells,
+    pickCount: pool && upsells.length > config.upsells.limit ? config.upsells.limit : undefined,
     tierRules: rules,
     outcome: resolved.outcome,
     code:

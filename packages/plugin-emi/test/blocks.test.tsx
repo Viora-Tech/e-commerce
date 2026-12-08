@@ -1,6 +1,6 @@
+import { EMI_EMBED } from '@commerce/core/theme'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { EMI_EMBED } from '@commerce/core/theme'
 import { emiBlocks, emiEmbeds } from '../src/blocks'
 import { emiOfferFor } from '../src/offer'
 import { emiPlugin } from '../src/plugin'
@@ -45,9 +45,9 @@ describe('EMI & pay later app', () => {
         },
       }) as React.ReactElement,
     )
-    // A card: the estimate says "from", whole rupees, no cost claim; the whole card opens the sheet.
-    expect(html).toContain('<button type="button" class="emi-card"')
-    expect(html).toContain('from ₹1,000/month')
+    // Razorpay's widget line: "EMI from", whole rupees, no cost claim; the line opens the sheet.
+    expect(html).toContain('<button type="button" class="emi-line"')
+    expect(html).toContain('EMI from ₹1,000/month')
     expect(html).not.toContain('No extra cost')
     expect(html).toContain('Razorpay')
     expect(html).toContain('Cashfree')
@@ -55,7 +55,7 @@ describe('EMI & pay later app', () => {
     expect(html).toContain('<dialog')
   })
 
-  it('says "No extra cost" on the card for Snapmint terms that add nothing', () => {
+  it('says "No cost EMI available" on the line for Snapmint terms that add nothing', () => {
     const html = renderToStaticMarkup(
       block?.render({
         puck: {
@@ -86,9 +86,8 @@ describe('EMI & pay later app', () => {
         },
       }) as React.ReactElement,
     )
-    expect(html).toContain('₹675/month')
-    expect(html).not.toContain('from ₹675')
-    expect(html).toContain('No extra cost')
+    expect(html).toContain('EMI from ₹675/month')
+    expect(html).toContain('No cost EMI available')
     expect(html).toContain('UPI')
   })
 

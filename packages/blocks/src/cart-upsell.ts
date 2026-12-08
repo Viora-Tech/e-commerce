@@ -9,6 +9,7 @@ export {
 } from './components/cart-upsell/cart-sticky-button'
 export * from './components/cart-upsell/cart-upsell-styles'
 export type * from './components/cart-upsell/cart-upsell-types'
+export { pickShownUpsells } from './components/cart-upsell/drawer-rules'
 export type * from './components/cart-upsell/offer-types'
 export { default as PostPurchaseOffer } from './components/cart-upsell/post-purchase-offer'
 export {

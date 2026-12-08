@@ -19,6 +19,7 @@ import type {
   DrawerSectionKey,
   DrawerTheme,
 } from './cart-upsell-types'
+import { sectionShown, shownSections } from './drawer-rules'
 
 type CartDrawerViewProps = {
   look: DrawerLook
@@ -58,7 +59,7 @@ export default function CartDrawerView({
   theme,
 }: CartDrawerViewProps) {
   // Helpers
-  const on = (k: DrawerSectionKey) => look.sections.some((s) => s.key === k && s.enabled)
+  const on = (k: DrawerSectionKey) => sectionShown(look, k)
 
   const showRewards = (key: DrawerSectionKey) =>
     key === 'rewards' && data?.rewards && (data.lines.length > 0 || look.rewards.showOnEmpty)
@@ -67,7 +68,8 @@ export default function CartDrawerView({
   const handleGift = (variantId: string) => actions.onAdd(variantId, 'gift')
 
   // Render logic
-  const ordered = look.sections.filter((s) => s.enabled).map((s) => s.key)
+  // Every section draws only when switched on (`sectionShown`): header, body and footer alike.
+  const ordered = shownSections(look)
   const empty = data !== null && data.lines.length === 0
   // The empty cart shows Recommendations (its own module); a filled one the Upsells.
   const upsellsShown = data !== null && (empty ? on('recommendations') : on('upsells'))
@@ -142,19 +144,23 @@ export default function CartDrawerView({
               .filter((k) => BODY.has(k))
               .map((k) =>
                 k === 'lineItems' ? (
-                  <ul key={k} className="m-0 list-none px-4 py-0">
-                    {data.lines.map((l) => (
-                      <CartDrawerLine
-                        key={l.id}
-                        line={l}
-                        options={look.lineItems}
-                        compact={layout === 'compact'}
-                        pending={pending}
-                        onQuantity={actions.onQuantity}
-                        onSwapVariant={actions.onSwapVariant}
-                      />
-                    ))}
-                  </ul>
+                  // The side padding sits on a div, as on the upsell cards: the storefront's
+                  // unlayered `ul { padding: 0 }` reset (blocks base.css) beats a layered `px-4`.
+                  <div key={k} className="px-4">
+                    <ul className="m-0 list-none p-0">
+                      {data.lines.map((l) => (
+                        <CartDrawerLine
+                          key={l.id}
+                          line={l}
+                          options={look.lineItems}
+                          compact={layout === 'compact'}
+                          pending={pending}
+                          onQuantity={actions.onQuantity}
+                          onSwapVariant={actions.onSwapVariant}
+                        />
+                      ))}
+                    </ul>
+                  </div>
                 ) : k === 'notes' ? (
                   <CartDrawerNotes
                     key={k}
@@ -190,6 +196,7 @@ export default function CartDrawerView({
               upsells={data.upsells}
               title={look.upsells.emptyTitle}
               look={look.upsells}
+              options={false}
               pending={pending}
               onAdd={actions.onAdd}
             />

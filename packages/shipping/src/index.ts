@@ -35,6 +35,7 @@ export { type FakeShippingConfig, FakeShippingProvider, fakeShippingFactory } fr
 export { LoginTokenCache } from './login-token'
 export { courierOrderRef } from './order-ref'
 export * from './pincode'
+export { pushCouriers } from './push'
 export { ShippingRegistry } from './registry'
 export { remoteExtraDays } from './remote-areas'
 export type * from './types'

@@ -62,7 +62,7 @@ export async function storesWithOpenShipments(db: Db): Promise<string[]> {
   return rows.map((r) => r.id)
 }
 
-/** Store ids with Shiprocket or RapidShyp enabled, for the order push job. SECURITY DEFINER backed. */
+/** Store ids with Shiprocket or RapidShyp enabled, for the order push job (RapidShyp: take back old pushed orders on a cancel). SECURITY DEFINER backed. */
 export async function storesWithOrderPushCouriers(db: Db): Promise<string[]> {
   const rows = await db.execute<{ id: string }>(sql`select stores_with_order_push_couriers() as id`)
   return rows.map((r) => r.id)

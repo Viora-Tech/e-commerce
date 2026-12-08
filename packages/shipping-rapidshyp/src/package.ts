@@ -50,6 +50,10 @@ type OrderUpdateResponse = {
  * what its reply was (`courierFetch`). Cancelling the pushed order and sending a fresh one is not
  * done: an order is never cancelled or copied (`2537-2`) by a booking (`./existing`).
  * Taken, the shipment id RapidShyp answers with (`updated_shipment_details`) comes back, if any.
+ *
+ * Only orders pushed before 8 Dec 2026 come here: RapidShyp is no longer sent orders in advance
+ * (2565 was refused too, with a bare `{"status":"Failed"}`), so new orders are created at
+ * booking time with the real package and never need this update.
  */
 export async function updatePushedPackage(
   post: <T>(path: string, body: unknown) => Promise<T>,

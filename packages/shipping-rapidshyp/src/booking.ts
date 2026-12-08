@@ -1,5 +1,12 @@
 /**
- * How RapidShyp books a shipment (`createShipment`) and sends a pending order (`pushOrder`).
+ * How RapidShyp books a shipment (`createShipment`).
+ *
+ * NO ORDER PUSH (8 Dec 2026, owner): RapidShyp is no longer sent every new order in advance.
+ * Pushed orders went as a 10 cm cube and RapidShyp's Update Order refused every later package
+ * change (2529, 2537, 2565), so no booking of a pushed order worked. Booking here now creates
+ * the RapidShyp order at booking time with the real weight and box. Orders pushed before that
+ * (`courier_order` rows `pushed`) still book through `bookPushed` and are still taken back on
+ * a cancel (`cancelPushedOrder`).
  *
  * WRAPPER OR CREATE_ORDER: the plain Create Order API's own response is documented only as
  * `{ status, remarks, order_id, shipment: [] }` with no field-level detail inside `shipment`
@@ -40,7 +47,6 @@ import {
   type CreateShipmentInput,
   type CreateShipmentResult,
   courierOrderRef,
-  type PushOrderResult,
 } from '@commerce/shipping'
 import { orderAmounts } from './amounts'
 import { bookExisting } from './existing'
@@ -177,26 +183,6 @@ async function sendOrder<T extends { status?: string; remarks?: string; orderCre
       if (!last && error instanceof CourierError && isDuplicateOrderRemark(error.reason)) continue
       throw error
     }
-  }
-}
-
-/**
- * Create Order only: the order shows in RapidShyp's panel without an AWB. The shipment id is
- * read when present; `externalOrderId` is RapidShyp's echo of the id, else the one we sent.
- */
-export async function pushRapidshypOrder(
-  calls: BookingCalls,
-  input: CreateShipmentInput,
-): Promise<PushOrderResult> {
-  const { ref, result } = await sendOrder<CreateOrderOnlyResponse>(calls, input, CREATE_ORDER)
-  if (!result.order_id && !createdShipmentId(result)) {
-    throw orderRefused(calls.provider, 'RapidShyp rejected the order', result.remarks)
-  }
-  const externalOrderId = result.order_id ? String(result.order_id) : ref
-  // Without it a later booking would make a second order on RapidShyp: look it up now.
-  return {
-    externalOrderId,
-    externalShipmentId: (await shipmentIdOf(calls, input, result, externalOrderId)).id,
   }
 }
 

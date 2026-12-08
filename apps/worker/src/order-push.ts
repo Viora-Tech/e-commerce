@@ -14,9 +14,12 @@ import { eq } from 'drizzle-orm'
 export const PUSH_EVERY_MS = 5 * 60_000
 
 /**
- * One repeat job walks every store with Shiprocket or RapidShyp enabled and sends their new
- * orders there as pending orders (`pushPendingOrders`), one store at a time. A store that fails
- * is logged and skipped; its orders are tried on the next tick.
+ * One repeat job walks every store with Shiprocket or RapidShyp enabled, one store at a time:
+ * it takes back pending orders whose order was cancelled here, then sends new orders to the
+ * couriers that still take them in advance (`pushPendingOrders`; Shiprocket only since 8 Dec
+ * 2026, RapidShyp gets its order at booking time). RapidShyp stores stay in the walk so orders
+ * pushed there before that are still taken back on a cancel. A store that fails is logged and
+ * skipped; its orders are tried on the next tick.
  */
 export function createOrderPusher(db: Db, opts: { settingsSecret: string }) {
   const run = async () => {
@@ -37,9 +40,12 @@ export function createOrderPusher(db: Db, opts: { settingsSecret: string }) {
             settings,
             opts.settingsSecret,
           )
+          // Cancelled here first, so a cancelled order is never left bookable there. Runs for
+          // RapidShyp too, which still holds orders pushed before 8 Dec 2026.
+          if (providers.some((p) => typeof p.cancelPushedOrder === 'function')) {
+            await cancelPushedOrders({ storeId, tx }, providers)
+          }
           if (pushCouriers(providers).length === 0) return { pushed: 0, failed: 0 }
-          // Cancelled here first, so a cancelled order is never left bookable there.
-          await cancelPushedOrders({ storeId, tx }, providers)
           return pushPendingOrders({ storeId, tx }, providers, settings, s?.name ?? '')
         })
         pushed += r.pushed

@@ -3,6 +3,7 @@ import { checkoutOriginFor, storefrontOriginFor } from '@commerce/core'
 import { type NextRequest, NextResponse } from 'next/server'
 import { readCartId } from '@/lib/cart-cookie'
 import { checkoutHandoffTarget } from '@/lib/checkout-handoff'
+import { parseCheckoutPay } from '@/lib/checkout-pay'
 import { currentCustomer } from '@/lib/customer-session'
 import { applyDiscountAction } from '@/lib/discount-actions'
 import { redirectTo } from '@/lib/redirect'
@@ -42,6 +43,8 @@ export const GET = withEvlog(async (request: NextRequest, { params }: Params) =>
     checkoutOrigin,
     storeOrigin,
     secret: settingsSecret(),
+    // The EMI sheet's "Buy with this plan": checkout opens on that way to pay.
+    pay: parseCheckoutPay(request.nextUrl.searchParams.get('pay')),
   })
   return target.startsWith('http') ? NextResponse.redirect(target, 303) : redirectTo(target, 303)
 })

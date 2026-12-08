@@ -1,4 +1,9 @@
-import { CourierError, courierOrderRef, describeCourierFailureForStaff } from '@commerce/shipping'
+import {
+  CourierError,
+  courierOrderRef,
+  describeCourierFailureForStaff,
+  pushCouriers,
+} from '@commerce/shipping'
 import { describeShippingProvider, sampleShipment } from '@commerce/shipping/testing'
 import { describe, expect, it } from 'vitest'
 import { eddDaysFromToday } from '../src/edd'
@@ -1254,15 +1259,45 @@ describe('RapidshypProvider order ids', () => {
     })
   })
 
-  it('pushes a pending order under the order number', async () => {
+  // 8 Dec 2026 (owner): pushed orders went as a 10 cm cube and Update Order refused every later
+  // package change (2529, 2537, 2565), so RapidShyp gets its order only at booking time.
+  it('is not sent orders in advance, but still takes back ones pushed before', async () => {
     const f = fakeFetch({
-      '/rapidshyp/apis/v1/create_order': () =>
-        json({ status: 'SUCCESS', shipment: [{ shipment_id: 'ship-5' }] }),
+      '/rapidshyp/apis/v1/cancel_order': () => json({ status: true, remarks: 'Cancelled' }),
     })
     const p = new RapidshypProvider({ ...config, fetchImpl: f.impl })
-    const r = await p.pushOrder({ ...sampleShipment, orderNumber: 2471 })
-    expect(sentOrderId(f)).toBe('2471')
-    expect(r).toEqual({ externalOrderId: '2471', externalShipmentId: 'ship-5' })
+    expect(p.pushOrder).toBeUndefined()
+    expect(pushCouriers([p])).toEqual([])
+    await p.cancelPushedOrder({ externalOrderId: '2471', externalShipmentId: 'ship-5' })
+    expect(f.calls.map((c) => c.url.pathname)).toEqual(['/rapidshyp/apis/v1/cancel_order'])
+  })
+
+  it('creates the order with the real package when a new order is booked', async () => {
+    const f = fakeFetch({
+      '/rapidshyp/apis/v1/create_order': () =>
+        json({ status: 'SUCCESS', order_id: '2471', shipment: [{ shipment_id: 'ship-5' }] }),
+    })
+    const p = new RapidshypProvider({ ...config, fetchImpl: f.impl })
+    await p
+      .createShipment({
+        ...sampleShipment,
+        orderNumber: 2471,
+        serviceId: 'BD',
+        weightGrams: 1000,
+        dimensionsCm: { length: 37, width: 14, height: 4 },
+      })
+      .catch(() => undefined)
+    const create = f.calls.find((c) => c.url.pathname === '/rapidshyp/apis/v1/create_order')
+    expect(JSON.parse(String(create?.init?.body))).toMatchObject({
+      orderId: '2471',
+      packageDetails: {
+        packageLength: 37,
+        packageBreadth: 14,
+        packageHeight: 4,
+        packageWeight: 1000,
+      },
+    })
+    expect(f.calls.some((c) => c.url.pathname.endsWith('/order_update'))).toBe(false)
   })
 })
 

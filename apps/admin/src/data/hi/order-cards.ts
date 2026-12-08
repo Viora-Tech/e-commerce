@@ -49,6 +49,7 @@ export default [
       feeFromRate:
         'जब तक Razorpay या Cashfree असली फ़ीस नहीं बताता, पेमेंट फ़ीस Settings › Costs for profit में आपकी दरों से अंदाज़न है।',
       feeMissing: 'इस पेमेंट तरीके की फ़ीस दर नहीं डाली गई।',
+      gstEstimated: 'इस ऑर्डर पर GST सेव नहीं हुआ, इसलिए उसे प्रोडक्ट की GST दरों से निकाला गया है।',
     },
     feeSource: {
       actual: 'असली',

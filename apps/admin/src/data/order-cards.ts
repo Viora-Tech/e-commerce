@@ -41,6 +41,8 @@ export const profitCardContent = {
     feeFromRate:
       'Payment fees are estimated from your rates in Settings › Costs for profit until Razorpay or Cashfree reports the actual fee.',
     feeMissing: 'No fee rate is set for this payment method.',
+    gstEstimated:
+      'GST was not saved on this order, so it is worked out from the products’ GST rates.',
   },
   feeSource: {
     actual: 'Actual',

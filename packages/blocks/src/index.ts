@@ -7,12 +7,15 @@ export {
 } from './app-blocks/delivery-checker-block'
 export { default as EmiOffersBlock } from './app-blocks/emi-offers-block'
 export type {
+  EmiBankOffer,
+  EmiBuy,
   EmiOffersContext,
+  EmiPayChoice,
   EmiPlan,
   EmiProviderId,
   EmiProviderOffer,
 } from './app-blocks/emi-offers-types'
-export { tileEmiLine } from './app-blocks/emi-offers-view'
+export { EMI_PAY_CHOICES, tileEmiLine } from './app-blocks/emi-offers-view'
 export {
   default as NotifyMeBlock,
   type NotifyMeBlockContext,

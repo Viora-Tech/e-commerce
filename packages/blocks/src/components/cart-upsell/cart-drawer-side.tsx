@@ -3,6 +3,7 @@
 import CartDrawerUpsells from './cart-drawer-upsells'
 import { drawerStyleVars } from './cart-upsell-styles'
 import type { DrawerData, DrawerLook, DrawerTheme } from './cart-upsell-types'
+import { sectionShown } from './drawer-rules'
 
 type CartDrawerSideProps = {
   look: DrawerLook
@@ -22,8 +23,8 @@ export default function CartDrawerSide({ look, data, pending, onAdd, theme }: Ca
 
   // Render logic
   const empty = data.lines.length === 0
-  const recommendations = look.sections.some((s) => s.key === 'recommendations' && s.enabled)
-  if (empty && !recommendations) return null
+  // The same rule as inside the drawer: Recommendations on an empty cart, else Upsells.
+  if (!sectionShown(look, empty ? 'recommendations' : 'upsells')) return null
 
   return (
     <div
@@ -36,6 +37,7 @@ export default function CartDrawerSide({ look, data, pending, onAdd, theme }: Ca
         look={look.upsells}
         pending={pending}
         onAdd={onAdd}
+        options={!empty}
         side
       />
     </div>

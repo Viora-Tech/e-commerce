@@ -69,7 +69,7 @@ stores with work through a SECURITY DEFINER function, then opens one `withStore`
 | domain-verify | 2 min | Re-checks domains waiting on DNS |
 | rollouts-tick | 1 min | Starts and ends scheduled rollouts and A/B tests |
 | marketing-tick, automations-tick | 30 s | Starts due campaigns; advances waiting automation runs |
-| order-push | 5 min | Sends new orders to Shiprocket and RapidShyp as pending orders |
+| order-push | 5 min | Sends new orders to Shiprocket as pending orders; takes back cancelled ones (Shiprocket, and RapidShyp orders pushed before 8 Dec 2026) |
 | sender-email-verify | 5 min | Checks sender email domains (verified ones daily) |
 | review-requests | 10 min | Queues review request and reminder emails |
 | member-daily-summary | 10 min | Sends each member their summary at the hour they chose |

@@ -7,6 +7,7 @@ import type {
 } from '@commerce/core/customer-accounts'
 import type { PaymentMethodRule } from '@commerce/core/payment-method-rules'
 import type { PolicyLink } from '@commerce/core/policies'
+import type { CheckoutPay } from '@/lib/checkout-pay'
 import type { CheckoutFieldKey } from '@/lib/checkout-validation'
 import type { CartDiscountView } from '@/lib/discount-view'
 import type { CheckoutMethod } from '@/lib/payments'
@@ -41,6 +42,11 @@ export type CheckoutFormInput = {
   policies?: PolicyLink[]
   /** Settings → Checkout → Branding, the store name and logo. */
   look: CheckoutLook
+  /**
+   * The way to pay to open on (`?pay=`, the EMI sheet's "Buy with this plan"); null or absent
+   * keeps the usual first way to pay. Ignored when the store does not offer it for this cart.
+   */
+  pay?: CheckoutPay | null | undefined
   /** The smallest amount the store offers EMI on; null when it offers none. */
   emiMinPaise?: number | null
   /** How shoppers sign in here, and whether a guest may check out. */

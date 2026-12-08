@@ -22,7 +22,6 @@ export const cartUpsellDrawerContent = {
   removeCode: (code: string) => `Remove code ${code}`,
   codeFailed: 'That code does not work on this cart.',
   codeDropped: 'Your code no longer applies, so it was removed.',
-  subtotal: 'Subtotal',
   discounts: 'Discounts',
   total: 'Total',
   freeShipping: 'Free shipping',
