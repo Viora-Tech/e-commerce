@@ -1,6 +1,7 @@
 /** SOURCE OF TRUTH: computeOrderProfit, PROFIT_FORMULA, ProfitCostSettingsSchema,
  *   parseProfitCosts, withProfitCosts, allocateProfit, paymentFee, methodRateIdOf,
- *   STANDARD_METHOD_FEES, unitsBackInStock, refundedOnRecord
+ *   STANDARD_METHOD_FEES, FEE_TABLE_GATEWAYS, feeTableOf, gatewayMethodRate,
+ *   unitsBackInStock, refundedOnRecord
  * WHAT:  What an order actually earned, and the fee rates the merchant pays that it needs.
  *        Pure, no database: safe for client components (`@commerce/core/profit`).
  * WHY:   Margin is what a merchant decides prices and ads on. Shopify cannot show it for
@@ -36,9 +37,12 @@
  *                        before GST like the courier charge (PARCEL_COSTS)
  *          − fees      = what the gateway kept, per payment (paymentFee):
  *                        1. actual: `payment.fee_paise`, the gateway's own figure;
- *                        2. else the store's rate for how the shopper paid
- *                           (`payment.method_detail` → methodRateIdOf, Razorpay and Cashfree);
- *                        3. else the store's rate for that gateway;
+ *                        2. else that gateway's own rate for how the shopper paid
+ *                           (`gatewayMethodFees`, one card per gateway: Razorpay, Cashfree,
+ *                           PhonePe, Snapmint; `payment.method_detail` → methodRateIdOf);
+ *                        3. else, for Razorpay and Cashfree with no table of their own, the
+ *                           older shared rate for how the shopper paid (`methodFees`);
+ *                        4. else the store's flat rate for that gateway (`gatewayFees`);
  *                        cash on delivery pays the courier's COD fee on the cash collected.
  *                        Rates are before GST and 18% GST is added, as gateways bill it. The
  *                        GST on a fee is left out when the store can claim it back (a regular
@@ -111,6 +115,28 @@ export const STANDARD_METHOD_FEES: Record<MethodRateId, FeeRate> = {
 /** Gateways whose payments are priced by method; any other gateway uses its own rate. */
 export const METHOD_RATE_GATEWAYS = new Set(['razorpay', 'razorpay_upi', 'cashfree'])
 
+/** Snapmint's one row: its merchant rate is a flat share of every payment, however it was paid. */
+export const ALL_METHODS_RATE_ID = 'all'
+export const GATEWAY_RATE_IDS = [...METHOD_RATE_IDS, ALL_METHODS_RATE_ID] as const
+export type GatewayRateId = (typeof GATEWAY_RATE_IDS)[number]
+
+/**
+ * Gateways with their own fee card (Settings › Costs for profit) and the rows each shows, in
+ * order. Each gateway charges its own rates, so each keeps its own table.
+ */
+export const FEE_TABLE_GATEWAYS: Record<string, readonly GatewayRateId[]> = {
+  razorpay: METHOD_RATE_IDS,
+  cashfree: METHOD_RATE_IDS,
+  phonepe: ['upi', 'credit_card', 'debit_card', 'wallet'],
+  snapmint: [ALL_METHODS_RATE_ID],
+}
+
+/** The fee card a payment's gateway uses: Razorpay UPI QR shares Razorpay's; null for none. */
+export function feeTableOf(provider: string): string | null {
+  const id = provider === 'razorpay_upi' ? 'razorpay' : provider
+  return id in FEE_TABLE_GATEWAYS ? id : null
+}
+
 /** `payment.method_detail`, as the adapters write it (@commerce/payments PaymentMethodDetail). */
 export const PaymentMethodDetailSchema = z.object({
   kind: z.enum(['upi', 'card', 'netbanking', 'wallet', 'emi', 'cardless_emi', 'paylater', 'other']),
@@ -160,15 +186,19 @@ export function methodRateIdOf(m: PaymentMethodDetail | null): MethodRateId | nu
 }
 
 /**
- * Settings › Costs for profit, all before GST. `methodFees`: by how the shopper paid, for
- * Razorpay and Cashfree payments whose fee is not reported yet; missing from a saved store,
- * Razorpay's standard rates. `gatewayFees` by gateway id: when the way of paying is not known,
+ * Settings › Costs for profit, all before GST. `gatewayMethodFees`: each gateway's own rates
+ * by how the shopper paid (FEE_TABLE_GATEWAYS; Snapmint has one `all` rate). `methodFees`: the
+ * older shared table by how the shopper paid, still used for Razorpay and Cashfree payments when
+ * that gateway has no table of its own; missing from a saved store, Razorpay's standard rates. `gatewayFees` by gateway id: when the way of paying is not known,
  * and for other gateways. `codFee`: what the courier keeps for collecting cash on delivery.
  */
 export const ProfitCostSettingsSchema = z.object({
   methodFees: z
     .partialRecord(z.enum(METHOD_RATE_IDS), FeeRateSchema)
     .default(() => ({ ...STANDARD_METHOD_FEES })),
+  gatewayMethodFees: z
+    .record(z.string().min(1).max(40), z.partialRecord(z.enum(GATEWAY_RATE_IDS), FeeRateSchema))
+    .default({}),
   gatewayFees: z.record(z.string().min(1).max(40), FeeRateSchema).default({}),
   codFee: FeeRateSchema.nullable().default(null),
   /**
@@ -274,6 +304,23 @@ export type ProfitPayment = {
 export type FeeSource = 'actual' | 'rate' | 'missing' | 'none'
 
 /** One payment's fee as profit counts it (PROFIT_FORMULA, fees). */
+/**
+ * The rate for how the shopper paid, before the gateway's flat rate: the gateway's own table
+ * when it has one (Snapmint's `all` row covers every payment), else, for Razorpay and Cashfree
+ * only, the older shared `methodFees`. Undefined when neither prices it.
+ */
+export function gatewayMethodRate(
+  p: Pick<ProfitPayment, 'provider' | 'method'>,
+  costs: ProfitCostSettings,
+): FeeRate | undefined {
+  const methodId = methodRateIdOf(p.method)
+  const tableId = feeTableOf(p.provider)
+  const table = tableId ? costs.gatewayMethodFees[tableId] : undefined
+  if (table) return table[ALL_METHODS_RATE_ID] ?? (methodId ? table[methodId] : undefined)
+  if (!METHOD_RATE_GATEWAYS.has(p.provider) || !methodId) return undefined
+  return costs.methodFees[methodId]
+}
+
 export function paymentFee(
   p: ProfitPayment,
   costs: ProfitCostSettings,
@@ -285,11 +332,10 @@ export function paymentFee(
     const tax = Math.min(fee, Math.max(0, p.feeTaxPaise ?? 0))
     return { paise: gstClaimable ? fee - tax : fee, source: 'actual' }
   }
-  const byMethod = METHOD_RATE_GATEWAYS.has(p.provider) ? methodRateIdOf(p.method) : null
   const rate =
     p.provider === 'cod'
       ? costs.codFee
-      : ((byMethod ? costs.methodFees[byMethod] : undefined) ?? costs.gatewayFees[p.provider])
+      : (gatewayMethodRate(p, costs) ?? costs.gatewayFees[p.provider])
   if (!rate) return { paise: 0, source: 'missing' }
   const beforeGst = feeOn(p.amountPaise, rate)
   const gst = Math.round((beforeGst * FEE_GST_BPS) / 10_000)

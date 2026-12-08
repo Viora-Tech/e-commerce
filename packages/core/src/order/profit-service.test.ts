@@ -246,6 +246,17 @@ describe('order profit', () => {
     // 3% of ₹1,180 = ₹35.40, + 18% GST = ₹41.77
     expect((await profit())?.feesPaise).toBe(4_177)
 
+    // Razorpay's own card beats the shared table: 1% of ₹1,180 = ₹11.80, + 18% GST = ₹13.92
+    await inStore(t, (ctx) =>
+      saveProfitCosts(ctx.tx, t.storeId, {
+        methodFees: { credit_card: { percentBps: 300 } },
+        gatewayMethodFees: { razorpay: { credit_card: { percentBps: 100 } } },
+        gatewayFees: { razorpay: { percentBps: 200, fixedPaise: 0 } },
+        codFee: null,
+      }),
+    )
+    expect((await profit())?.feesPaise).toBe(1_392)
+
     await setPayment({ feePaise: 2_785, feeTaxPaise: 425 })
     expect(await profit()).toMatchObject({ feesPaise: 2_785, feeSource: 'actual' })
     expect((await profit())?.flags.feeFromRate).toBe(false)
@@ -642,6 +653,8 @@ describe('Costs for profit settings', () => {
     expect(view.gateways).toEqual(['razorpay'])
     expect(view.codOn).toBe(true)
     expect(view.methodRatesOn).toBe(true)
+    expect(view.feeTables).toEqual(['razorpay'])
+    expect(view.costs.gatewayMethodFees).toEqual({})
     expect(view.gstClaimable).toBe(false)
     expect(view.costs.methodFees).toEqual(STANDARD_METHOD_FEES)
     await inStore(t, (ctx) =>
@@ -654,6 +667,16 @@ describe('Costs for profit settings', () => {
       percentBps: 150,
       fixedPaise: 2_500,
     })
+    const cards = {
+      razorpay: { upi: { percentBps: 165, fixedPaise: 0 } },
+      snapmint: { all: { percentBps: 400, fixedPaise: 0 } },
+    }
+    await inStore(t, (ctx) =>
+      saveProfitCosts(ctx.tx, t.storeId, { gatewayMethodFees: cards, gatewayFees: {} }),
+    )
+    expect((await inStore(t, (ctx) => profitCosts(ctx.tx, t.storeId))).gatewayMethodFees).toEqual(
+      cards,
+    )
     const [s] = await owner.select().from(store).where(eq(store.id, t.storeId))
     expect(
       (s?.apps as { settings?: { core?: { tax?: unknown } } } | undefined)?.settings?.core?.tax,

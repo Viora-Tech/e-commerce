@@ -1,0 +1,10 @@
+# Fee card per payment gateway (2026-12-09)
+
+Committed straight to `dev`. Settings › Costs for profit › "Fees by how the customer paid" now shows one card per payment gateway that is on for the store (Razorpay, Cashfree, PhonePe, Snapmint), each with its own rates, instead of one table Razorpay and Cashfree shared.
+
+- Settings (`store.apps.settings.core.profit`, JSON, no migration): new `gatewayMethodFees: { [gateway]: { [rateId]: FeeRate } }`, before GST. Rows per card in `FEE_TABLE_GATEWAYS` (`packages/core/src/order/profit.ts`): Razorpay and Cashfree every method (`METHOD_RATE_IDS`), PhonePe `upi`, `credit_card`, `debit_card`, `wallet`, Snapmint one `all` row ("All Snapmint payments"). Razorpay UPI QR (`razorpay_upi`) uses Razorpay's card (`feeTableOf`).
+- Fee order (`paymentFee` → `gatewayMethodRate`): real `payment.fee_paise` → the gateway's own card (Snapmint's `all` row covers every payment; a blank row on a card that exists does not fall to the shared table) → for Razorpay/Cashfree with no card saved yet, the old shared `methodFees` → `gatewayFees[provider]` flat rate → missing. COD unchanged.
+- `methodFees` is kept and still saved unchanged, so live stores (Waimers: upi 1.65, credit 1.95, debit 1.5, RuPay debit 1.5, international 3, EMI 3) price the same until they save the page. On first load the Razorpay and Cashfree cards are prefilled from `methodFees`; the first save writes them as the gateways' own cards.
+- `profitCostsView` returns `feeTables` (gateways on that have a card, in card order); `methodRatesOn` now means any of them is on (PhonePe or Snapmint alone also show the row).
+- Admin: `components/settings/costs/gateway-fee-card.tsx` (logo via `GatewayLogo`, monogram when no logo file: PhonePe, Snapmint), "Use standard rates" only on the Razorpay card. Copy `methods.cardHelp`, `methods.names.all`, new `methods.help`, Hindi added.
+- Tests: `profit.test.ts` "paymentFee with a fee card per gateway" (own card, Snapmint all, shared fallback, flat fallback, real fee wins, old settings); `profit-service.test.ts` view `feeTables`, save round-trip, DB-backed card-beats-shared.

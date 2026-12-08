@@ -5,7 +5,8 @@ export const profitCostsContent = {
     'Order profit takes off what each payment cost you. Actual fees come from Razorpay or Cashfree for each payment; these rates are only used until the fee arrives.',
   methods: {
     heading: 'Fees by how the customer paid',
-    help: 'Filled in with Razorpay’s standard rates. These are standard rates: check your plan, yours may be lower. Type each rate before GST.',
+    help: 'One card for each payment gateway, as each charges its own rates. Razorpay starts with its standard rates: check your plan, yours may be lower. Type each rate before GST.',
+    cardHelp: 'Used when the gateway doesn’t report its real fee.',
     reset: 'Use standard rates',
     names: {
       upi: 'UPI',
@@ -18,6 +19,7 @@ export const profitCostsContent = {
       wallet: 'Wallets',
       emi: 'EMI',
       pay_later: 'Pay later',
+      all: 'All Snapmint payments',
     } as Record<string, string>,
   },
   gst: {

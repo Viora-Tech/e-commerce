@@ -20,7 +20,14 @@ So these rates matter most for brand-new orders, and for gateways that never rep
 ## Fees by how the customer paid
 
 Gateways charge different rates for UPI, debit cards, credit cards, international cards and so
-on, so you set a rate for each:
+on, and each gateway has its own prices, so each payment gateway switched on gets its own card:
+
+- **Razorpay** and **Cashfree**: one rate for each way of paying (below).
+- **PhonePe**: UPI, credit cards, debit cards and wallets.
+- **Snapmint**: one rate for all Snapmint payments (its merchant rate).
+
+A card's rates are used only when the gateway does not report its real fee. A way of paying left
+blank on a card uses that gateway's rate under **Fees by gateway**. The Razorpay card starts with:
 
 | Way of paying | Filled in with |
 | --- | --- |
@@ -38,9 +45,10 @@ on, so you set a rate for each:
 These are **Razorpay's standard rates** (razorpay.com/pricing, checked 11 October 2026: 2% on
 every domestic way of paying, 2.15% on corporate and business cards, up to 3% on international
 cards). They are only a starting point: check your own plan, your rates may be lower. Type each
-rate **before GST**, the way gateways quote them. **Use standard rates** puts them back.
+rate **before GST**, the way gateways quote them. **Use standard rates** on the Razorpay card puts
+them back.
 
-This section shows when Razorpay or Cashfree is switched on.
+This section shows when Razorpay, Cashfree, PhonePe or Snapmint is switched on.
 
 ## Fees by gateway
 
