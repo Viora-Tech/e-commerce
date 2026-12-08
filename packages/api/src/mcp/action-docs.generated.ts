@@ -887,8 +887,8 @@ export const ACTION_DOCS: Record<string, string> = {
   'products.save':
     'Full write from the product form: options, variants and inventory in one transaction.',
   'products.searchVariants': 'Variant picker for the draft order editor and combo deals.',
-  'products.setStockSource':
-    'Shared stock: the variant takes its stock from another variant of the same product, multiplier pieces per sale (null source: its own stock again).',
+  'products.setComponents':
+    'Made from other items: the variant is a bundle of these component variants (any product of the store), quantity of each per unit sold.',
   'products.setVariantImages':
     "Set one variant's images in order (first = the variant's main image); a file not yet in the product's gallery is added to it.",
   'products.stats': 'Tiles above the list.',

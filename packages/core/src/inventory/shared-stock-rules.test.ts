@@ -1,67 +1,110 @@
-/** Shared stock maths: what a pack can sell, what a move takes from the source, link rules. */
+/** Made from other items maths: what a bundle can sell, history notes, recipe rules. */
 import { describe, expect, it } from 'vitest'
 import {
-  linkedAvailable,
-  sharedStockNote,
-  sourceQuantity,
-  stockLinkProblem,
+  BUNDLE_COMPONENTS_MAX,
+  bundleAvailable,
+  bundleNote,
+  bundleProblem,
+  unitsFrom,
 } from './shared-stock-rules'
 
-describe('linkedAvailable', () => {
-  it('sells whole packs only: 7 pieces at 2 per sale is 3', () => {
-    expect(linkedAvailable(7, 2)).toBe(3)
-    expect(linkedAvailable(8, 2)).toBe(4)
-    expect(linkedAvailable(160, 8)).toBe(20)
-  })
-
-  it('never goes below zero when the source is oversold', () => {
-    expect(linkedAvailable(-5, 2)).toBe(0)
-    expect(linkedAvailable(1, 2)).toBe(0)
-  })
-
-  it('a multiplier of 1 sells exactly what the source has; below 1 sells nothing', () => {
-    expect(linkedAvailable(9, 1)).toBe(9)
-    expect(linkedAvailable(9, 0)).toBe(0)
+describe('unitsFrom', () => {
+  it('whole units only: 7 pieces at 2 per unit is 3; never below zero', () => {
+    expect(unitsFrom(7, 2)).toBe(3)
+    expect(unitsFrom(160, 8)).toBe(20)
+    expect(unitsFrom(-5, 2)).toBe(0)
+    expect(unitsFrom(9, 0)).toBe(0)
   })
 })
 
-describe('sourceQuantity', () => {
-  const link = { sourceVariantId: 'src', multiplier: 4 }
-  it('reserving, releasing or restocking n packs moves n × pieces of the source', () => {
-    expect(sourceQuantity(3, link)).toBe(12)
-    expect(sourceQuantity(-2, link)).toBe(-8)
+describe('bundleAvailable', () => {
+  it('a one-item recipe sells what a 0289 pack did: floor(free / pieces)', () => {
+    expect(bundleAvailable([{ available: 7, quantity: 2 }])).toBe(3)
+    expect(bundleAvailable([{ available: 9, quantity: 1 }])).toBe(9)
   })
-  it('a variant with its own stock moves as is', () => {
-    expect(sourceQuantity(3, null)).toBe(3)
+  it('sells the fewest whole units any component covers', () => {
+    // Hub 5, Short cable 9, Long cable 2: two combos.
+    expect(
+      bundleAvailable([
+        { available: 5, quantity: 1 },
+        { available: 9, quantity: 1 },
+        { available: 2, quantity: 1 },
+      ]),
+    ).toBe(2)
+    expect(
+      bundleAvailable([
+        { available: 10, quantity: 2 },
+        { available: 3, quantity: 1 },
+      ]),
+    ).toBe(3)
+  })
+  it('one short component makes the bundle sold out; no components sells nothing', () => {
+    expect(
+      bundleAvailable([
+        { available: 50, quantity: 1 },
+        { available: 0, quantity: 1 },
+      ]),
+    ).toBe(0)
+    expect(bundleAvailable([])).toBe(0)
   })
 })
 
-describe('sharedStockNote', () => {
-  it('names the pack that moved the source', () => {
-    expect(sharedStockNote(null, 'Speed / 40', 2)).toBe('Via Speed / 40, 2 per unit')
-    expect(sharedStockNote('Label cancelled: unpacked', 'Speed / 40', 2)).toBe(
+describe('bundleNote', () => {
+  it('names the bundle that moved the component', () => {
+    expect(bundleNote(null, 'Speed / 40', 2)).toBe('Via Speed / 40, 2 per unit')
+    expect(bundleNote('Label cancelled: unpacked', 'Speed / 40', 2)).toBe(
       'Label cancelled: unpacked (via Speed / 40, 2 per unit)',
     )
   })
 })
 
-describe('stockLinkProblem', () => {
-  const v = { id: 'a', productId: 'p', stockSourceVariantId: null }
-  const src = { id: 'b', productId: 'p', stockSourceVariantId: null }
-  const ok = { variant: v, source: src, multiplier: 2, linkedToVariant: 0 }
+describe('bundleProblem', () => {
+  const hub = { id: 'hub', isBundle: false, archived: false }
+  const found = [hub, { id: 'short', isBundle: false, archived: false }]
+  const ok = {
+    variantId: 'combo',
+    components: [
+      { variantId: 'hub', quantity: 1 },
+      { variantId: 'short', quantity: 2 },
+    ],
+    found,
+    usedIn: 0,
+  }
 
-  it('accepts a sibling that holds its own stock', () => {
-    expect(stockLinkProblem(ok)).toBeNull()
+  it('accepts items that hold their own stock, and an empty list', () => {
+    expect(bundleProblem(ok)).toBeNull()
+    expect(bundleProblem({ ...ok, components: [], usedIn: 3 })).toBeNull()
   })
-  it('refuses itself, another product, a chain and a bad multiplier', () => {
-    expect(stockLinkProblem({ ...ok, source: v })).toBe('self')
-    expect(stockLinkProblem({ ...ok, source: { ...src, productId: 'q' } })).toBe('other_product')
-    expect(stockLinkProblem({ ...ok, source: { ...src, stockSourceVariantId: 'c' } })).toBe(
-      'source_is_linked',
-    )
-    expect(stockLinkProblem({ ...ok, linkedToVariant: 1 })).toBe('variant_is_source')
-    expect(stockLinkProblem({ ...ok, multiplier: 0 })).toBe('bad_multiplier')
-    expect(stockLinkProblem({ ...ok, multiplier: 1.5 })).toBe('bad_multiplier')
-    expect(stockLinkProblem({ ...ok, source: null })).toBe('source_missing')
+  it('refuses itself, duplicates, too many, bad quantities', () => {
+    expect(bundleProblem({ ...ok, components: [{ variantId: 'combo', quantity: 1 }] })).toBe('self')
+    expect(
+      bundleProblem({
+        ...ok,
+        components: [
+          { variantId: 'hub', quantity: 1 },
+          { variantId: 'hub', quantity: 2 },
+        ],
+      }),
+    ).toBe('duplicate')
+    const many = Array.from({ length: BUNDLE_COMPONENTS_MAX + 1 }, (_, i) => ({
+      variantId: `v${i}`,
+      quantity: 1,
+    }))
+    expect(bundleProblem({ ...ok, components: many })).toBe('too_many')
+    for (const quantity of [0, 1.5, 10_001]) {
+      expect(bundleProblem({ ...ok, components: [{ variantId: 'hub', quantity }] })).toBe(
+        'bad_quantity',
+      )
+    }
+  })
+  it('refuses a missing or archived item, a bundle as an item, and a variant that is an item', () => {
+    expect(bundleProblem({ ...ok, found: [hub] })).toBe('component_missing')
+    expect(
+      bundleProblem({ ...ok, found: [hub, { id: 'short', isBundle: false, archived: true }] }),
+    ).toBe('component_missing')
+    expect(
+      bundleProblem({ ...ok, found: [hub, { id: 'short', isBundle: true, archived: false }] }),
+    ).toBe('component_is_bundle')
+    expect(bundleProblem({ ...ok, usedIn: 1 })).toBe('variant_is_component')
   })
 })

@@ -72,7 +72,7 @@ export async function watchStockCrossings<T>(
   variantIds: readonly string[],
   change: () => Promise<T>,
 ): Promise<T> {
-  // Shared stock: selling one pack moves its source and every pack cut from the same source.
+  // Made from other items: selling a bundle moves its components and every bundle using them.
   const before = await sellableAvailable(tx, await stockFamilyIds(tx, variantIds))
   const result = await change()
   if (before.size === 0) return result

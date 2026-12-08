@@ -663,10 +663,9 @@ export const variant = pgTable(
     /** Partial override of the product's pre-order settings; null inherits every field. */
     preorderOverride: jsonb('preorder_override').$type<VariantPreorderOverride>(),
     /**
-     * Shared stock (0289): this variant takes its stock from another variant of the same product,
-     * `stock_multiplier` pieces per unit sold. Its own inventory rows are a read-only mirror of
-     * floor(source available / multiplier), kept by triggers; writes go to the source through
-     * `inventory/shared-stock.ts`. One level only: a source never takes stock from another.
+     * Shared stock (0289), superseded by `variant_component` (0290), which copied every link.
+     * No longer read; kept for a same-day rollback. A one-item recipe of the same product is
+     * still written here too, so a rolled-back build sees the same pack links.
      */
     stockSourceVariantId: uuid('stock_source_variant_id').references(
       (): AnyPgColumn => variant.id,
@@ -685,6 +684,39 @@ export const variant = pgTable(
     index('variant_store_sku').on(t.storeId, t.sku).where(sql`${t.sku} is not null`),
     // Files: which variants show a file (the library's "Used in" count, 0286).
     index('variant_media_id').on(t.mediaId).where(sql`${t.mediaId} is not null`),
+  ],
+)
+
+/**
+ * Made from other items (0290): a bundle or kit variant is made from these component variants
+ * (any product of the store), `quantity` of each per unit sold. Its own `inventory_level` rows
+ * are a read-only mirror of min over components of floor(component available / quantity),
+ * kept by triggers; writes go to the components through `@commerce/core` inventory/shared-stock.ts.
+ * One level only: a component is never a bundle itself. A deleted component leaves a null
+ * (the bundle then reads 0). Replaces 0289's `variant.stock_source_variant_id` (kept, unused).
+ */
+export const variantComponent = pgTable(
+  'variant_component',
+  {
+    id: id(),
+    storeId: storeId(),
+    variantId: uuid('variant_id')
+      .notNull()
+      .references(() => variant.id, { onDelete: 'cascade' }),
+    componentVariantId: uuid('component_variant_id').references(() => variant.id, {
+      onDelete: 'set null',
+    }),
+    quantity: integer('quantity').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('variant_component_unique').on(t.variantId, t.componentVariantId),
+    index('variant_component_component').on(t.componentVariantId),
+    check('variant_component_quantity_check', sql`${t.quantity} >= 1 and ${t.quantity} <= 10000`),
+    check(
+      'variant_component_not_self',
+      sql`${t.componentVariantId} is null or ${t.componentVariantId} <> ${t.variantId}`,
+    ),
   ],
 )
 

@@ -1,4 +1,5 @@
 import {
+  bundleOf,
   DEFAULT_GST_RATE_PERCENT,
   goesLive,
   LOW_STOCK_THRESHOLD,
@@ -11,7 +12,6 @@ import {
   type ProductMissingFilter,
   parseStoreTax,
   type StockFilter,
-  stockLinkOf,
   storeLowStockThreshold,
   watchStockCrossings,
 } from '@commerce/core'
@@ -212,7 +212,8 @@ export async function listProducts(
       productId: variant.productId,
       pricePaise: variant.pricePaise,
       hiddenOnStore: variant.hiddenOnStore,
-      stockSource: variant.stockSourceVariantId,
+      // Made from other items (0290): a bundle's stock is its components', counted there.
+      stockSource: sql<boolean>`exists (select 1 from variant_component vc where vc.variant_id = ${variant.id})`,
       onHand: stock.onHand,
       reserved: stock.reserved,
     })
@@ -371,8 +372,8 @@ export async function updateVariant(tx: StoreTx, id: string, patch: VariantPatch
   if (Object.keys(variantPatch).length > 0) {
     await tx.update(variant).set(variantPatch).where(eq(variant.id, id))
   }
-  // A variant that takes stock from another has no count of its own (shared stock, 0289).
-  if (onHand !== undefined && !(await stockLinkOf(tx, id))) {
+  // A bundle has no count of its own (made from other items, 0290).
+  if (onHand !== undefined && !(await bundleOf(tx, id))) {
     /* "Stock" is what sells online, summed over the locations that ship online orders. The
        change lands on the primary selling row, so the total becomes what was typed. */
     const [current] = await tx

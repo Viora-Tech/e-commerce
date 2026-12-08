@@ -1919,6 +1919,13 @@
       "when": 1797260000000,
       "tag": "0289_variant_shared_stock",
       "breakpoints": true
+    },
+    {
+      "idx": 274,
+      "version": "7",
+      "when": 1797340000000,
+      "tag": "0290_variant_components",
+      "breakpoints": true
     }
   ]
 }

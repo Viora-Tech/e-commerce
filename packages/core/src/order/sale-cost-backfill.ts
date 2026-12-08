@@ -11,7 +11,9 @@
  *        once per store for orders placed before this existed.
  */
 import { orderLine, type StoreTx, variant } from '@commerce/db'
-import { and, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull, isNull } from 'drizzle-orm'
+import { unitCostSql } from '../inventory/bundle-cost'
+import { bundlesUsing } from '../inventory/shared-stock'
 
 const CHUNK = 500
 
@@ -25,7 +27,7 @@ async function fill(
   const rows = await tx
     .update(orderLine)
     .set({
-      costAtSalePaise: sql`(select ${variant.costPaise} from ${variant} where ${variant.id} = ${orderLine.variantId})`,
+      costAtSalePaise: unitCostSql(orderLine.variantId),
       costEstimated: true,
       costPurchaseOrderId: purchaseOrderId,
     })
@@ -40,7 +42,7 @@ async function fill(
           tx
             .select({ id: variant.id })
             .from(variant)
-            .where(and(eq(variant.storeId, storeId), isNotNull(variant.costPaise))),
+            .where(and(eq(variant.storeId, storeId), isNotNull(unitCostSql(variant.id)))),
         ),
       ),
     )
@@ -61,7 +63,8 @@ export async function fillMissingSaleCost(
   variantIds: readonly string[],
   purchaseOrderId: string | null = null,
 ): Promise<number> {
-  const ids = [...new Set(variantIds)]
+  // A component's first cost can complete its bundles' cost too (inventory/bundle-cost.ts).
+  const ids = [...new Set([...variantIds, ...(await bundlesUsing(tx, variantIds))])]
   let filled = 0
   for (let i = 0; i < ids.length; i += CHUNK) {
     filled += await fill(tx, storeId, ids.slice(i, i + CHUNK), purchaseOrderId)
