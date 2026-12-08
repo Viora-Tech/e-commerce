@@ -5,10 +5,11 @@ import { type ComponentType, type CSSProperties, useEffect, useState, useTransit
 import { mainProductContent as copy } from '../data/zero-drift/main-product'
 import { useFormatPaise } from '../money-format'
 import { safeHref } from '../slot-types'
-import { type AddToCart, announceCartAdded, trackCommerce } from '../store-actions'
+import { type AddToCart, announceCartAdded, type BuyNow, trackCommerce } from '../store-actions'
 import type { NotifyMeFormProps, ProductDetail } from '../types'
 import { useReducedMotion } from '../use-reduced-motion'
 import Icon from './icon'
+import { quantityCap as capFor, pickedQuantity as capQuantity } from './product-quantity'
 import QuantityInput from './quantity-input'
 
 type ProductBuyButtonsProps = {
@@ -18,6 +19,17 @@ type ProductBuyButtonsProps = {
   countdown: number
   isPreorder: boolean
   onAddToCart?: AddToCart | undefined
+  /**
+   * Buy it now in a cart of its own (the shopper's cart stays as it was). Without it Buy it now
+   * adds to the cart and opens `/checkout`, as before.
+   */
+  onBuyNow?: BuyNow | undefined
+  /**
+   * The picked quantity, when the buy box keeps it (so the EMI sheet buys the same number);
+   * left out, the buttons keep their own.
+   */
+  quantity?: number | undefined
+  onQuantityChange?: ((quantity: number) => void) | undefined
   NotifyMe?: ComponentType<NotifyMeFormProps> | undefined
   notifyMeProps?: Omit<NotifyMeFormProps, 'variantId'> | undefined
   /** With the stock bar on, the in-stock lines are its job; this keeps only sold-out/pre-order. */
@@ -66,6 +78,9 @@ export default function ProductBuyButtons({
   countdown,
   isPreorder,
   onAddToCart,
+  onBuyNow,
+  quantity,
+  onQuantityChange,
   NotifyMe,
   notifyMeProps,
   stockBarShown,
@@ -76,7 +91,7 @@ export default function ProductBuyButtons({
   const formatPaise = useFormatPaise()
   const [pending, startTransition] = useTransition()
   const [added, setAdded] = useState(false)
-  const [quantity, setQuantity] = useState(1)
+  const [ownQuantity, setOwnQuantity] = useState(1)
   // Why the cart refused the add (a pre-order campaign keeping pre-orders apart, #143).
   const [refusal, setRefusal] = useState<string | null>(null)
   // Set once Buy it now heads to checkout: the button stays off while the page changes, so a
@@ -86,18 +101,11 @@ export default function ProductBuyButtons({
   useStickyPreorderLabel(isPreorder ? (product.preorder?.buttonLabel ?? ui.preorderLabel) : null)
 
   // Helpers
+  const setQuantity = (n: number) => (onQuantityChange ?? setOwnQuantity)(n)
   // The most the picker allows: stock, or on a pre-order with a limit the stock plus the room left.
-  const quantityCap = (): number | undefined => {
-    if (!variant) return undefined
-    if (isPreorder) {
-      return variant.preorderRoom == null
-        ? undefined
-        : Math.max(1, variant.available + variant.preorderRoom)
-    }
-    return variant.available > 0 && variant.available < 999 ? variant.available : undefined
-  }
+  const quantityCap = (): number | undefined => capFor(variant, isPreorder)
   // A quantity picked on another variant never goes past this one's cap.
-  const pickedQuantity = () => Math.min(quantity, quantityCap() ?? quantity)
+  const pickedQuantity = () => capQuantity(quantity ?? ownQuantity, variant, isPreorder)
 
   const reportAdd = (variantId: string, pricePaise: number | null) =>
     trackCommerce({
@@ -130,6 +138,25 @@ export default function ProductBuyButtons({
     setLeaving(true)
     setRefusal(null)
     startTransition(async () => {
+      // Shopify's Buy it now: only this item, in a cart of its own.
+      if (onBuyNow) {
+        let href: string
+        try {
+          const done = await onBuyNow(variant.id, pickedQuantity())
+          if ('error' in done) {
+            setLeaving(false)
+            setRefusal(done.error)
+            return
+          }
+          href = done.href
+        } catch (err) {
+          setLeaving(false)
+          throw err
+        }
+        reportAdd(variant.id, variant.pricePaise)
+        window.location.assign(href)
+        return
+      }
       try {
         const refused = await onAddToCart(variant.id, pickedQuantity())
         if (refused) {

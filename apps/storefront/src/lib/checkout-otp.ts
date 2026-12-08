@@ -12,7 +12,10 @@ import { accountContent } from '@/data/account'
 export type PhoneMethod = 'sms' | 'whatsapp'
 export type OtpChannel = 'phone' | 'email'
 
-/** Signing in from the checkout comes back to its first step, now as the customer. */
+/**
+ * Signing in from the checkout comes back to its first step, now as the customer. Buy it now's
+ * checkout passes its own address (`/checkout/now`, `checkoutReturnPath`).
+ */
 export const OTP_RETURN_TO = '/checkout'
 
 type CodeSent = { ok: boolean; error?: string | undefined }
@@ -57,13 +60,14 @@ export async function requestOtp(input: OtpRequest, actions: OtpActions): Promis
 
 /** Check the code; on success the action signs the shopper in and reloads the checkout. */
 export async function verifyOtp(
-  input: { channel: OtpChannel; sentTo: string; code: string },
+  input: { channel: OtpChannel; sentTo: string; code: string; returnTo?: string | undefined },
   actions: OtpActions,
 ): Promise<string | null> {
   if (!/^\d{6}$/.test(input.code)) return errors.invalid
+  const returnTo = input.returnTo ?? OTP_RETURN_TO
   const r =
     input.channel === 'phone'
-      ? await actions.verifyPhone(input.sentTo, input.code, OTP_RETURN_TO)
-      : await actions.verifyEmail(input.sentTo, input.code, OTP_RETURN_TO)
+      ? await actions.verifyPhone(input.sentTo, input.code, returnTo)
+      : await actions.verifyEmail(input.sentTo, input.code, returnTo)
   return r?.error ?? null
 }

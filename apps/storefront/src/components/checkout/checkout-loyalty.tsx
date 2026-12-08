@@ -1,7 +1,6 @@
 'use client'
 
 import {
-  applyLoyaltyCode,
   earnPreview,
   type LoyaltyEarnInfo,
   type LoyaltyRewardView,
@@ -14,34 +13,42 @@ import {
   rewardsForCart,
   rewardValueLabel,
 } from '@commerce/blocks/loyalty'
-import { useRouter } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import CheckoutIcon from '@/components/checkout/checkout-icon'
+import { checkoutReturnPath } from '@/lib/checkout-path'
+import { applyDiscountAction } from '@/lib/discount-actions'
 
 type CheckoutLoyaltyProps = {
   /** The goods the order's points are counted on (subtotal after the discount). */
   goodsPaise: number
   /** A discount code is on the cart already: rewards are codes, and a cart holds one. */
   hasCode: boolean
+  /**
+   * The cart being checked out (Buy it now's own cart included), for the rewards that fit it.
+   * Never the shopper's cart cookie, which a Buy it now checkout leaves alone.
+   */
+  cart: { subtotalPaise: number; productIds: string[] }
 }
 
 /**
  * Loyalty points in the checkout summary, beside store credit: "You'll earn 12 points with this
  * order" for a member, a sign-in line for a visitor, and the rewards the member's points buy that
  * fit this cart. Apply claims the reward and puts its code on the cart through the same discount
- * path as a typed code (`/api/loyalty/apply`, then the page re-reads its totals): no pricing
- * of its own. Nothing shows unless the Loyalty app is installed and its program is live.
+ * action as a typed code (`applyDiscountAction`, posted from this page so it reaches the cart
+ * being checked out; then the page re-reads its totals): no pricing of its own. Nothing shows unless the Loyalty app is installed and its program is live.
  */
-export default function CheckoutLoyalty({ goodsPaise, hasCode }: CheckoutLoyaltyProps) {
+export default function CheckoutLoyalty({ goodsPaise, hasCode, cart }: CheckoutLoyaltyProps) {
   // Hooks
   const router = useRouter()
+  const pathname = usePathname()
   const [view, setView] = useState<LoyaltyView | null>(null)
   const [earn, setEarn] = useState<LoyaltyEarnInfo | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
   useEffect(() => {
     let on = true
-    void Promise.all([loadLoyaltyView({ cart: true }), loadEarnInfo()]).then(([v, e]) => {
+    void Promise.all([loadLoyaltyView(), loadEarnInfo()]).then(([v, e]) => {
       if (!on) return
       setView(v)
       setEarn(e)
@@ -59,7 +66,7 @@ export default function CheckoutLoyalty({ goodsPaise, hasCode }: CheckoutLoyalty
       r.id,
       r.type === 'custom_amount_off' ? rewardCost(r) : undefined,
     )
-    const applied = done?.code ? await applyLoyaltyCode(done.code) : null
+    const applied = done?.code ? await applyDiscountAction(done.code) : null
     setBusy(null)
     if (applied?.ok) {
       router.refresh()
@@ -78,22 +85,20 @@ export default function CheckoutLoyalty({ goodsPaise, hasCode }: CheckoutLoyalty
   const points = earnPreview(goodsPaise, earn)
   const member = view.member
   const fits =
-    !member || hasCode || !view.cart
+    !member || hasCode
       ? []
       : rewardsForCart(view.rewards, {
           points: member.points,
-          subtotalPaise: view.cart.subtotalPaise,
-          productIds: view.cart.productIds,
+          subtotalPaise: cart.subtotalPaise,
+          productIds: cart.productIds,
         })
+  const signIn = `/account/login?return_to=${encodeURIComponent(checkoutReturnPath(pathname))}`
   return (
     <div className="flex flex-col gap-2 py-1 text-[0.875rem]">
       {!member ? (
         <p className="m-0 flex items-center gap-2.5">
           <CheckoutIcon name="gift" className="size-4 shrink-0 text-ck-summary-muted" />
-          <a
-            href="/account/login?return_to=%2Fcheckout"
-            className="text-ck-summary-ink! underline underline-offset-4"
-          >
+          <a href={signIn} className="text-ck-summary-ink! underline underline-offset-4">
             {copy.checkout.join(copy.points(points, names))}
           </a>
         </p>

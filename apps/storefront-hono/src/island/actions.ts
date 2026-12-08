@@ -2,9 +2,10 @@ import type { DeliveryEstimate } from '@commerce/core'
 import { ISLAND_ACTIONS, type IslandActionName } from '@/lib/hono-island/names'
 
 /**
- * The browser side of the three server actions the buy box uses, with their signatures: the
+ * The browser side of the server actions the buy box uses, with their signatures: the
  * island bundle (`../../scripts/build-island.ts`) loads this module in place of
- * `@/lib/cart-actions`, `@/lib/shipping-actions` and `@/lib/back-in-stock-actions`. Each posts
+ * `@/lib/cart-actions`, `@/lib/buy-now-actions`, `@/lib/shipping-actions` and
+ * `@/lib/back-in-stock-actions`. Each posts
  * JSON to `/theme-actions/island-*` on the store's own origin, where the Next storefront runs the
  * real action (`apps/storefront/src/lib/hono-island/actions.ts`). A market prefix is never in
  * the path: Hono pages are not drawn in subfolder markets.
@@ -29,6 +30,20 @@ export async function addLineAction(
 ): Promise<{ error: string } | undefined> {
   const out = await post<{ error?: string }>(ISLAND_ACTIONS.add, { variantId, quantity })
   return typeof out.error === 'string' ? { error: out.error } : undefined
+}
+
+export async function buyNowAction(
+  variantId: string,
+  quantity: number,
+  pay?: string | null,
+): Promise<{ href: string } | { error: string }> {
+  const out = await post<{ href?: string; error?: string }>(ISLAND_ACTIONS.buyNow, {
+    variantId,
+    quantity,
+    pay: pay ?? null,
+  })
+  if (typeof out.href === 'string') return { href: out.href }
+  return { error: typeof out.error === 'string' ? out.error : 'unavailable' }
 }
 
 export function estimateDeliveryAction(pincode: string): Promise<DeliveryEstimate> {

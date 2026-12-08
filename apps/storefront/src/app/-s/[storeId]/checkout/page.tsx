@@ -21,6 +21,7 @@ import { redirect } from 'next/navigation'
 import PixelTrack from '@/components/analytics/pixel-track'
 import CheckoutForm from '@/components/checkout/checkout-form'
 import { emiHintContent } from '@/data/product'
+import { readBuyNowCartId } from '@/lib/buy-now-cookie'
 import { readCartId } from '@/lib/cart-cookie'
 import { withThemeLogo } from '@/lib/checkout-look'
 import { abroadStorePath, checkoutMarket, sellsElsewhere } from '@/lib/checkout-market'
@@ -53,7 +54,10 @@ export default async function CheckoutPage({ params, searchParams }: Params) {
   // session yet, this is the store origin, so bounce through the hand-off rather than serve the
   // checkout form where theme code lives — unless this store has no branded origin (same-origin).
   const session = await readCheckoutSession()
-  if (!session) {
+  // Buy it now's own cart (`/checkout/now`, `lib/buy-now-cookie.ts`): its cookie reaches only that
+  // address, so plain `/checkout` always checks out the shopper's own cart.
+  const buyNowCartId = await readBuyNowCartId()
+  if (!session && !buyNowCartId) {
     const subdomain = process.env.CHECKOUT_SUBDOMAIN?.trim()
     if (subdomain) {
       const env = loadEnv(process.env)
@@ -64,7 +68,7 @@ export default async function CheckoutPage({ params, searchParams }: Params) {
       if (checkoutOrigin !== storeOrigin) redirect(`/checkout/start${payQuery(pay)}`)
     }
   }
-  const cartId = session?.cartId ?? (await readCartId())
+  const cartId = buyNowCartId ?? session?.cartId ?? (await readCartId())
   const cart = cartId ? await inStore(storeId, (tx) => getCart({ storeId, tx }, cartId)) : null
   // A cart whose order waits for another way to pay (its gateway refused the store's keys) opens
   // again here: the next Pay writes that same order (`order/checkout-reopen.ts`).

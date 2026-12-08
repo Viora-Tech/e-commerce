@@ -1,4 +1,5 @@
 import { signHandoffToken } from '@commerce/core/checkout-handoff'
+import { BUY_NOW_PATH } from './buy-now-cookie'
 import { type CheckoutPay, payQuery } from './checkout-pay'
 
 /**
@@ -11,6 +12,8 @@ import { type CheckoutPay, payQuery } from './checkout-pay'
  *   which `checkout.<primary>/c/<token>` redeems into a checkout session.
  *
  * - `pay` (the EMI sheet's "Buy with this plan") rides on either target as `?pay=`.
+ * - `buyNow` (Buy it now's own cart, `buy-now-cookie.ts`): same-origin it opens `/checkout/now`;
+ *   on the branded origin the token simply names that cart.
  *
  * Takes the two already-resolved origins (from `checkoutOriginFor` / `storefrontOriginFor`) rather
  * than re-deriving them, so it stays a pure, test-only-input function.
@@ -23,10 +26,13 @@ export function checkoutHandoffTarget(opts: {
   storeOrigin: string
   secret: string
   pay?: CheckoutPay | null | undefined
+  buyNow?: boolean | undefined
 }): string {
   if (!opts.cartId) return '/cart'
   const query = payQuery(opts.pay)
-  if (opts.checkoutOrigin === opts.storeOrigin) return `/checkout${query}`
+  if (opts.checkoutOrigin === opts.storeOrigin) {
+    return `${opts.buyNow ? BUY_NOW_PATH : '/checkout'}${query}`
+  }
   const token = signHandoffToken(
     { storeId: opts.storeId, cartId: opts.cartId, customerId: opts.customerId },
     opts.secret,

@@ -22,7 +22,7 @@ const actions = join(root, 'src', 'island', 'actions.ts')
 
 /** The server actions the buy box imports, by the storefront file that holds them. */
 const SERVER_ACTIONS =
-  /[\\/]apps[\\/]storefront[\\/]src[\\/]lib[\\/](cart|shipping|back-in-stock)-actions\.ts$/
+  /[\\/]apps[\\/]storefront[\\/]src[\\/]lib[\\/](cart|buy-now|shipping|back-in-stock)-actions\.ts$/
 
 const islandShims: BunPlugin = {
   name: 'hono-island-shims',

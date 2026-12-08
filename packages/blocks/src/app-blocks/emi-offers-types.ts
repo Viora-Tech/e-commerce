@@ -56,8 +56,14 @@ export type EmiProviderOffer = {
  */
 export type EmiPayChoice = 'snapmint' | 'razorpay_emi' | 'cashfree_emi'
 
-/** Adds the selected variant to the cart; a refusal comes back as `{ error }`. */
-export type EmiBuy = () => Promise<{ error: string } | undefined>
+/**
+ * Buys the selected variant with this way to pay: where checkout opens (`{ href }`, Buy it now's
+ * own cart), or a refusal (`{ error }`). `undefined` means it went into the cart, and the
+ * sheet opens the usual checkout entry (`emiCheckoutHref`).
+ */
+export type EmiBuy = (
+  choice: EmiPayChoice,
+) => Promise<{ href: string } | { error: string } | undefined>
 
 export type EmiOffersContext = {
   amountPaise: number

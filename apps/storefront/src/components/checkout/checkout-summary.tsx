@@ -166,6 +166,12 @@ export default function CheckoutSummary({
             <CheckoutLoyalty
               goodsPaise={Math.max(0, cart.subtotalPaise - discountPaise)}
               hasCode={Boolean(discount?.code)}
+              cart={{
+                subtotalPaise: cart.subtotalPaise,
+                productIds: [
+                  ...new Set(cart.lines.flatMap((l) => (l.productId ? [l.productId] : []))),
+                ],
+              }}
             />
           </div>
         )}

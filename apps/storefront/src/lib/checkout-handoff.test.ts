@@ -64,4 +64,32 @@ describe('checkoutHandoffTarget', () => {
       }),
     ).toBe('/cart')
   })
+
+  it('Buy it now opens /checkout/now on the store origin, keeping ?pay=', () => {
+    expect(
+      checkoutHandoffTarget({
+        ...base,
+        cartId: 'buy-now-cart',
+        checkoutOrigin: 'https://waimers.com',
+        storeOrigin: 'https://waimers.com',
+        pay: 'snapmint',
+        buyNow: true,
+      }),
+    ).toBe('/checkout/now?pay=snapmint')
+  })
+
+  it('Buy it now on a branded origin hands off the Buy it now cart', () => {
+    const target = checkoutHandoffTarget({
+      ...base,
+      cartId: 'buy-now-cart',
+      checkoutOrigin: 'https://checkout.waimers.com',
+      storeOrigin: 'https://waimers.com',
+      pay: 'razorpay_emi',
+      buyNow: true,
+    })
+    const [path, query] = target.split('?')
+    expect(query).toBe('pay=razorpay_emi')
+    const token = (path ?? '').slice('https://checkout.waimers.com/c/'.length)
+    expect(verifyHandoffToken(token, SECRET)).toMatchObject({ ok: true, cartId: 'buy-now-cart' })
+  })
 })

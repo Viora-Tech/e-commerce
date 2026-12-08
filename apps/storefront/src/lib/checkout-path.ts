@@ -22,3 +22,12 @@ export function isCheckoutPath(pathname: string): boolean {
 export function liquidLayoutForPath<T>(layout: T | null, pathname: string): T | null {
   return isCheckoutPath(pathname) ? null : layout
 }
+
+/**
+ * Where signing in from checkout comes back to: Buy it now's checkout (`/checkout/now`, its own
+ * cart) stays on it; everywhere else the ordinary `/checkout`. Pure and browser safe.
+ */
+export function checkoutReturnPath(pathname: string): '/checkout' | '/checkout/now' {
+  const path = withoutMarketSegment(pathname).replace(/\/+$/, '')
+  return path === '/checkout/now' ? '/checkout/now' : '/checkout'
+}

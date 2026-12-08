@@ -1,6 +1,7 @@
 'use client'
 
 import type { SignInOptions } from '@commerce/core/customer-accounts'
+import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import PasskeyButton from '@/components/account/passkey-button'
 import TruecallerButton from '@/components/account/truecaller-button'
@@ -11,13 +12,12 @@ import {
   CK_INPUT,
   CK_INPUT_HEIGHT,
 } from '@/lib/checkout-classes'
+import { checkoutReturnPath } from '@/lib/checkout-path'
 import { type DeviceHints, quickSignInButtons, socialStartHref } from '@/lib/sign-in-buttons'
 
 type CheckoutQuickSignInProps = { options: SignInOptions }
 
 const copy = accountContent.login
-/** Every way in comes back to the checkout's first step, signed in. */
-const RETURN_TO = '/checkout'
 const BUTTON = `${CK_BUTTON_SECONDARY} w-full`
 const TRUECALLER = {
   button: BUTTON,
@@ -32,6 +32,7 @@ const TRUECALLER = {
  */
 export default function CheckoutQuickSignIn({ options }: CheckoutQuickSignInProps) {
   // Hooks
+  const pathname = usePathname()
   // Before hydration nothing device-specific shows, so server and client markup agree.
   const [device, setDevice] = useState<DeviceHints>({
     android: false,
@@ -51,6 +52,10 @@ export default function CheckoutQuickSignIn({ options }: CheckoutQuickSignInProp
   const buttons = quickSignInButtons(options, device)
   if (buttons.length === 0) return null
 
+  // Render logic
+  // Every way in comes back to the checkout's first step, signed in (Buy it now's stays on it).
+  const returnTo = checkoutReturnPath(pathname)
+
   return (
     <div className="flex flex-col gap-2.5">
       <p className="flex items-center gap-3 text-[0.8125rem] text-ck-muted" aria-hidden="true">
@@ -63,7 +68,7 @@ export default function CheckoutQuickSignIn({ options }: CheckoutQuickSignInProp
           return (
             <TruecallerButton
               key="truecaller"
-              returnTo={RETURN_TO}
+              returnTo={returnTo}
               remember
               inForm
               classes={TRUECALLER}
@@ -72,14 +77,14 @@ export default function CheckoutQuickSignIn({ options }: CheckoutQuickSignInProp
         }
         if (b.kind === 'passkey') {
           return (
-            <PasskeyButton key="passkey" returnTo={RETURN_TO} remember buttonClassName={BUTTON} />
+            <PasskeyButton key="passkey" returnTo={returnTo} remember buttonClassName={BUTTON} />
           )
         }
         return (
           <a
             key={b.provider}
             className={BUTTON}
-            href={socialStartHref(b.provider, { returnTo: RETURN_TO, remember: true })}
+            href={socialStartHref(b.provider, { returnTo, remember: true })}
           >
             {copy.providers[b.provider]}
           </a>
