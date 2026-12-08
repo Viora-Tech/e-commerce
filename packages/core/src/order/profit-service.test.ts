@@ -12,6 +12,8 @@ import {
   payment,
   product,
   refund,
+  returnRequest,
+  returnRequestLine,
   shipment,
   shipmentSharedOrder,
   store,
@@ -441,6 +443,96 @@ describe('goods on cancelled orders', () => {
     const t = await seed()
     const placed = await place(t, 2)
     expect((await inStore(t, (ctx) => orderProfit(ctx, placed.orderId)))?.goodsPaise).toBe(100_000)
+  })
+})
+
+describe('shipped, then refunded (#2367)', () => {
+  /** Shipped outside the app (a Shopify import fulfilled there), then cancelled and refunded by hand. */
+  async function shippedThenRefunded(t: Seeded) {
+    const placed = await place(t)
+    await owner
+      .update(order)
+      .set({ status: 'cancelled', paymentStatus: 'refunded', fulfillmentStatus: 'shipped' })
+      .where(eq(order.id, placed.orderId))
+    await owner
+      .update(orderLine)
+      .set({ fulfilledQuantity: 1 })
+      .where(eq(orderLine.orderId, placed.orderId))
+    return placed
+  }
+
+  it('no sales, the unit that did not come back to stock, delivery and the kept fee', async () => {
+    const t = await seed()
+    const placed = await shippedThenRefunded(t)
+    const profit = await inStore(t, (ctx) => orderProfit(ctx, placed.orderId))
+    expect(profit).toMatchObject({ netSalesPaise: 0, goodsPaise: 50_000, courierPaise: 10_000 })
+    expect(profit?.flags.courierEstimated).toBe(true)
+    expect(profit?.profitPaise).toBe(
+      -50_000 - 10_000 - (profit?.packingPaise ?? 0) - (profit?.feesPaise ?? 0),
+    )
+  })
+
+  it('a unit the return put back in stock is no goods cost', async () => {
+    const t = await seed()
+    const placed = await shippedThenRefunded(t)
+    const [line] = await owner.select().from(orderLine).where(eq(orderLine.orderId, placed.orderId))
+    const [rr] = await owner
+      .insert(returnRequest)
+      .values({ storeId: t.storeId, orderId: placed.orderId, number: 1, status: 'received' })
+      .returning({ id: returnRequest.id })
+    await owner.insert(returnRequestLine).values({
+      storeId: t.storeId,
+      returnRequestId: rr?.id as string,
+      orderLineId: line?.id as string,
+      quantity: 1,
+      restockedQuantity: 1,
+    })
+    const profit = await inStore(t, (ctx) => orderProfit(ctx, placed.orderId))
+    expect(profit).toMatchObject({ netSalesPaise: 0, goodsPaise: 0, courierPaise: 10_000 })
+  })
+
+  it('an imported order still marked unfulfilled was cancelled before shipping', async () => {
+    const t = await seed()
+    const placed = await place(t)
+    await owner
+      .update(order)
+      .set({ status: 'cancelled', paymentStatus: 'refunded', fulfillmentStatus: 'unfulfilled' })
+      .where(eq(order.id, placed.orderId))
+    // Shopify imports fill fulfilled quantities even on orders that never shipped.
+    await owner
+      .update(orderLine)
+      .set({ fulfilledQuantity: 1 })
+      .where(eq(orderLine.orderId, placed.orderId))
+    const profit = await inStore(t, (ctx) => orderProfit(ctx, placed.orderId))
+    expect(profit).toMatchObject({ netSalesPaise: 0, goodsPaise: 0, courierPaise: 0 })
+  })
+
+  it('a cancelled order packed in part counts only the units that went out', async () => {
+    const t = await seed()
+    const placed = await place(t, 2)
+    await owner
+      .insert(shipment)
+      .values({ storeId: t.storeId, orderId: placed.orderId, provider: 'manual', waybill: 'P1' })
+    await owner
+      .update(orderLine)
+      .set({ fulfilledQuantity: 1 })
+      .where(eq(orderLine.orderId, placed.orderId))
+    await owner.update(order).set({ status: 'cancelled' }).where(eq(order.id, placed.orderId))
+    expect((await inStore(t, (ctx) => orderProfit(ctx, placed.orderId)))?.goodsPaise).toBe(50_000)
+  })
+
+  it('what Shopify refunded before the import comes off net sales', async () => {
+    const t = await seed()
+    const placed = await place(t)
+    await owner
+      .update(order)
+      .set({ importMeta: { name: '#1', refundedPaise: 59_000 } })
+      .where(eq(order.id, placed.orderId))
+    const [facts] = await inStore(t, (ctx) => profitFacts(ctx.tx, [placed.orderId]))
+    expect(facts?.refundedPaise).toBe(59_000)
+    expect((await inStore(t, (ctx) => orderProfit(ctx, placed.orderId)))?.netSalesPaise).toBe(
+      50_000,
+    )
   })
 })
 

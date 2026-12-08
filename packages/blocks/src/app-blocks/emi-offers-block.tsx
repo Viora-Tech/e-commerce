@@ -10,9 +10,9 @@ import EmiPlansList from './emi-plans-list'
 type EmiOffersBlockProps = {
   context: EmiOffersContext | null | undefined
   /**
-   * Adds the selected variant to the cart (the product page's buy box passes it while the variant
-   * can be bought). With it, every plan gets "Buy with this plan", which adds the item and opens
-   * checkout with that way to pay picked (`?pay=`); without it the sheet only shows the plans.
+   * Buys the selected variant (the product page's buy box passes it while the variant can be
+   * bought). With it, every plan gets "Buy with this plan", which checks out that item alone with
+   * that way to pay picked (`?pay=`); without it the sheet only shows the plans.
    */
   onBuy?: EmiBuy | undefined
 }
@@ -45,16 +45,18 @@ export default function EmiOffersBlock({ context, onBuy }: EmiOffersBlockProps) 
     if (!onBuy || busy) return
     setBusy(true)
     setFailed(false)
+    let href = emiCheckoutHref(choice)
     try {
-      const refused = await onBuy()
-      if (refused) throw new Error(refused.error)
+      const done = await onBuy(choice)
+      if (done && 'error' in done) throw new Error(done.error)
+      if (done) href = done.href
     } catch {
       setBusy(false)
       setFailed(true)
       return
     }
-    // Stays busy while the page changes, so a second tap does not add the item again.
-    window.location.assign(emiCheckoutHref(choice))
+    // Stays busy while the page changes, so a second tap does not buy the item again.
+    window.location.assign(href)
   }
 
   // Early returns

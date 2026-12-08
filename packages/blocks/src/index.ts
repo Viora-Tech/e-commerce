@@ -79,6 +79,7 @@ export { footerSettings } from './sections/zero-drift/footer'
 export { headerSettings } from './sections/zero-drift/header'
 export {
   announceCartAdded,
+  type BuyNow,
   CART_ADDED_EVENT,
   COMMERCE_TRACK_EVENT,
   type CommerceTrackDetail,

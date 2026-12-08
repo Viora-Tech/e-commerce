@@ -49,6 +49,15 @@ describe('verifyOtp', () => {
     expect(OTP_RETURN_TO).toBe('/checkout')
   })
 
+  it('comes back to Buy it now’s checkout when it signs in from there', async () => {
+    const a = actions()
+    await verifyOtp(
+      { channel: 'phone', sentTo: '9876543210', code: '123456', returnTo: '/checkout/now' },
+      a,
+    )
+    expect(a.verifyPhone).toHaveBeenCalledWith('9876543210', '123456', '/checkout/now')
+  })
+
   it('returns the action error, and checks the code shape first', async () => {
     const a = actions()
     expect(

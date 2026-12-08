@@ -6,6 +6,8 @@
 export const ISLAND_ACTIONS = {
   /** `addLineAction(variantId, quantity)`. */
   add: 'island-add',
+  /** `buyNowAction(variantId, quantity, pay)`: Buy it now in a cart of its own. */
+  buyNow: 'island-buy-now',
   /** `estimateDeliveryAction(pincode)`. */
   delivery: 'island-delivery',
   /** `notifyMeAction(variantId, state, form)`. */

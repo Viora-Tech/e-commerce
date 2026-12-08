@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isCheckoutPath, liquidLayoutForPath } from './checkout-path'
+import { checkoutReturnPath, isCheckoutPath, liquidLayoutForPath } from './checkout-path'
 
 describe('isCheckoutPath', () => {
   it('matches the checkout and the pages under it', () => {
@@ -40,5 +40,17 @@ describe('liquidLayoutForPath', () => {
   it('keeps the theme everywhere else', () => {
     expect(liquidLayoutForPath(layout, '/cart')).toBe(layout)
     expect(liquidLayoutForPath(null, '/cart')).toBeNull()
+  })
+})
+
+describe('checkoutReturnPath', () => {
+  it('keeps Buy it now’s checkout on itself after signing in, in a market folder too', () => {
+    expect(checkoutReturnPath('/checkout/now')).toBe('/checkout/now')
+    expect(checkoutReturnPath('/ae/checkout/now')).toBe('/checkout/now')
+  })
+
+  it('is the ordinary checkout everywhere else', () => {
+    expect(checkoutReturnPath('/checkout')).toBe('/checkout')
+    expect(checkoutReturnPath('/us/checkout')).toBe('/checkout')
   })
 })

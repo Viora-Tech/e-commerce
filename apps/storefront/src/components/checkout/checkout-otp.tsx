@@ -23,6 +23,7 @@ import {
   requestOtp,
   verifyOtp,
 } from '@/lib/checkout-otp'
+import { checkoutReturnPath } from '@/lib/checkout-path'
 import { fieldId } from '@/lib/checkout-validation'
 import { displayPhone } from '@/lib/display-phone'
 import { requestPhoneCodeAction, verifyPhoneCodeAction } from '@/lib/privacy-actions'
@@ -109,7 +110,8 @@ export default function CheckoutOtp({
     }
     setError(null)
     start(async () => {
-      const failed = await verifyOtp({ channel, sentTo, code: typed }, ACTIONS)
+      const returnTo = checkoutReturnPath(window.location.pathname)
+      const failed = await verifyOtp({ channel, sentTo, code: typed, returnTo }, ACTIONS)
       if (failed) setError(failed)
     })
   }

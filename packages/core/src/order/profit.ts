@@ -1,6 +1,6 @@
 /** SOURCE OF TRUTH: computeOrderProfit, PROFIT_FORMULA, ProfitCostSettingsSchema,
  *   parseProfitCosts, withProfitCosts, allocateProfit, paymentFee, methodRateIdOf,
- *   STANDARD_METHOD_FEES, unitsBackInStock
+ *   STANDARD_METHOD_FEES, unitsBackInStock, refundedOnRecord
  * WHAT:  What an order actually earned, and the fee rates the merchant pays that it needs.
  *        Pure, no database: safe for client components (`@commerce/core/profit`).
  * WHY:   Margin is what a merchant decides prices and ads on. Shopify cannot show it for
@@ -12,6 +12,9 @@
  *                        RTO'd order, or one paid for more than its total, e.g. edited down
  *                        after payment) it is that money less refunds, never more than the
  *                        total. A refund is taken off once, from what was actually paid.
+ *                        Refunds are our refund rows plus what Shopify refunded before import
+ *                        (`import_meta.refundedPaise`); an order marked fully refunded with
+ *                        less on record counts everything taken as refunded (refundedOnRecord)
  *                        An Indian (domestic GST) order with no GST saved (imported from
  *                        Shopify, or placed before Charge GST was on) still sold at prices
  *                        with GST inside: profit-service works it out from each line's GST
@@ -19,10 +22,13 @@
  *          − goods     = each unit's cost at sale (`order_line.cost_at_sale_paise`, the
  *                        weighted average landed cost when it sold) for units not put back
  *                        in stock after a return. A cancelled order that never shipped (no
- *                        shipment rows, or only cancelled courier bookings) counts none:
- *                        cancelling released its stock, so no goods left (unitsBackInStock).
- *                        A cancelled order that did ship
- *                        counts what returns did not put back, as any other order
+ *                        live consignment, and no record of shipping outside the app) counts
+ *                        none: cancelling released its stock, so no goods left. A cancelled
+ *                        order that did ship (a live consignment, or none booked here but the
+ *                        order marked shipped, e.g. a Shopify import) counts the units that
+ *                        went out and were not put back in stock (unitsBackInStock): a unit
+ *                        that came back but was not restocked is a loss. Its courier, packing
+ *                        and the gateway's kept fee count too; with a full refund, net sales 0
  *          − packing   = each parcel's box (order/profit-estimates.ts, PARCEL_COSTS)
  *          − courier   = what the courier charged per live consignment, else a cautious
  *                        estimate per parcel (PARCEL_COSTS)
@@ -205,8 +211,8 @@ export function feeOn(amountPaise: number, rate: FeeRate): number {
 export type ProfitLine = {
   quantity: number
   /**
-   * Units of this line back in stock (not, in the end, sold): what returns put back, or every
-   * unit of a cancelled order that never shipped (unitsBackInStock).
+   * Units of this line back in stock (not, in the end, sold): what returns put back, and on a
+   * cancelled order every unit that did not go out (unitsBackInStock).
    */
   restockedQuantity: number
   costAtSalePaise: number | null
@@ -215,19 +221,42 @@ export type ProfitLine = {
 }
 
 /**
- * Units of a line that are back in stock, so not sold (PROFIT_FORMULA, goods): all of them
- * when the order was cancelled before anything shipped (cancelling released the stock),
- * otherwise what returns put back.
+ * Units of a line that are back in stock, so not sold (PROFIT_FORMULA, goods). An order that
+ * was not cancelled: what returns put back. A cancelled order that never shipped: all of them
+ * (cancelling released the stock). A cancelled order that shipped: everything but the units
+ * that went out (`shippedUnits`, all of them when not known) and were not put back by a return;
+ * units still unpacked at the cancel were released back to stock.
  */
 export function unitsBackInStock(input: {
   quantity: number
   returnedToStock: number
   cancelled: boolean
-  /** Any shipment (own or shared box) that is not a cancelled courier booking. */
+  /** Any live consignment (own or shared box), or the order was shipped outside the app. */
   shipped: boolean
+  /** Units of this line that went out (its fulfilled quantity); left out, all of them. */
+  shippedUnits?: number | undefined
 }): number {
-  if (input.cancelled && !input.shipped) return Math.max(0, input.quantity)
-  return Math.max(0, input.returnedToStock)
+  const quantity = Math.max(0, input.quantity)
+  const returned = Math.max(0, input.returnedToStock)
+  if (!input.cancelled) return Math.min(quantity, returned)
+  if (!input.shipped) return quantity
+  const out = Math.min(quantity, Math.max(0, input.shippedUnits ?? quantity))
+  return quantity - Math.max(0, out - returned)
+}
+
+/**
+ * The refunds an order counts (PROFIT_FORMULA, net sales): our refund rows plus what was
+ * refunded before import, and, when the order is marked fully refunded but less is on record
+ * (refunded by hand, outside the app), everything taken.
+ */
+export function refundedOnRecord(input: {
+  refundRowsPaise: number
+  importedRefundPaise: number | null
+  fullyRefunded: boolean
+  takenPaise: number
+}): number {
+  const recorded = Math.max(0, input.refundRowsPaise) + Math.max(0, input.importedRefundPaise ?? 0)
+  return input.fullyRefunded ? Math.max(recorded, Math.max(0, input.takenPaise)) : recorded
 }
 
 export type ProfitPayment = {

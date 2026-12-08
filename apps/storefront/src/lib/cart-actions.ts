@@ -33,6 +33,7 @@ import { after } from 'next/server'
 import { cartContent } from '@/data/cart'
 import { checkoutContent } from '@/data/checkout'
 import { readAttribution } from './attribution-cookie'
+import { clearBuyNowCartId, clearsOwnCart, readBuyNowCartId } from './buy-now-cookie'
 import { clearCartId, readCartId, writeCartId } from './cart-cookie'
 import { checkoutCartId } from './checkout-context'
 import { checkoutErrorMessage } from './checkout-errors'
@@ -509,7 +510,12 @@ export async function checkoutAction(submitted: CheckoutForm): Promise<CheckoutR
         : [...unavailable, form.payment],
     }
   }
-  await clearCartId()
+  // The shopper's own cart is emptied only when it is the one checked out: a Buy it now order
+  // (its own cart, `buy-now-cookie.ts`) leaves `wc_cart` exactly as it was.
+  if (clearsOwnCart(await readCartId(), cartId)) await clearCartId()
+  if ((await readBuyNowCartId()) === cartId) {
+    await clearBuyNowCartId((await headers()).get(MARKET_HEADERS.prefix))
+  }
   // A second submit of the same cart got the first order back: it was already
   // announced (the outbox row, if any, was written on the first submit only:
   // `placeOrder` returns early on replay, before the workflow step that writes

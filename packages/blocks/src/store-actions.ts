@@ -12,6 +12,17 @@ export type AddToCart = (
 ) => Promise<{ error: string } | undefined>
 
 /**
+ * Buy it now: checks out only `quantity` of the variant, in a cart of its own (the shopper's
+ * cart stays as it was), with `pay` preselected when the EMI sheet asks. Answers where checkout
+ * opens, or a refusal (`{ error }`) to show by the button.
+ */
+export type BuyNow = (
+  variantId: string,
+  quantity: number,
+  pay?: string | null,
+) => Promise<{ href: string } | { error: string }>
+
+/**
  * What the storefront lets a card do for the shopper (a server action under the hood). The
  * admin canvas provides nothing, so a card's buttons there are a picture and never write.
  */

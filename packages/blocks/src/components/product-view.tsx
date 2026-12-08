@@ -2,7 +2,7 @@
 
 import { msUntil } from '@commerce/dates'
 import { type ComponentType, type ReactNode, useEffect, useState } from 'react'
-import type { EmiBuy } from '../app-blocks/emi-offers-types'
+import type { EmiBuy, EmiPayChoice } from '../app-blocks/emi-offers-types'
 import { mainProductContent as copy } from '../data/zero-drift/main-product'
 import { withImageVariants } from '../image-variants'
 import { useMarketPricing } from '../money-format'
@@ -15,7 +15,7 @@ import {
   mainProductSettings,
   whatsappHref,
 } from '../sections/main-product-settings'
-import { type AddToCart, trackCommerce } from '../store-actions'
+import { type AddToCart, type BuyNow, trackCommerce } from '../store-actions'
 import type { NotifyMeFormProps, ProductDetail } from '../types'
 import Breadcrumbs from './breadcrumbs'
 import Price from './price'
@@ -26,6 +26,7 @@ import ProductDescription from './product-description'
 import ProductGallery from './product-gallery'
 import ProductNoteLine from './product-note-line'
 import ProductPaymentSignals, { type UpiDiscount } from './product-payment-signals'
+import { pickedQuantity } from './product-quantity'
 import ProductRating from './product-rating'
 import ProductShareRow from './product-share-row'
 import ProductSpecGrid from './product-spec-grid'
@@ -40,8 +41,13 @@ type ProductViewProps = {
   policyPanels?: PolicyPanel[] | undefined
   onAddToCart?: AddToCart | undefined
   /**
+   * Buy it now and the EMI sheet's "Buy with this plan", in a cart of their own (the shopper's
+   * cart stays as it was). Without it both add to the cart, as before.
+   */
+  onBuyNow?: BuyNow | undefined
+  /**
    * Rendered below the price with the selected variant's price (EMI hint, offers; `showEmiHint`),
-   * and `onBuy` while that variant can be bought: the EMI sheet's "Buy with this plan" adds it.
+   * and `onBuy` while that variant can be bought: the EMI sheet's "Buy with this plan" buys it.
    */
   UnderPrice?: ComponentType<{ pricePaise: number; onBuy?: EmiBuy | undefined }> | undefined
   /** Rendered under the buy buttons (the PIN code delivery check; `showDeliveryEstimate`). */
@@ -87,6 +93,7 @@ export default function ProductView(props: ProductViewProps) {
 function ProductViewBody({
   product,
   onAddToCart,
+  onBuyNow,
   UnderPrice,
   belowBuy,
   NotifyMe,
@@ -99,6 +106,7 @@ function ProductViewBody({
   const [variantId, setVariantId] = useState(defaultVariant(product)?.id)
   const [slide, setSlide] = useState(() => slideFor(product, defaultVariant(product)))
   const [countdown, setCountdown] = useState(() => msUntil(product.launchAt))
+  const [quantity, setQuantity] = useState(1)
   const pricing = useMarketPricing()
   const [pageUrl, setPageUrl] = useState(`/products/${product.handle}`)
 
@@ -123,21 +131,23 @@ function ProductViewBody({
     if (variantImageUrls(v).length > 0) setSlide(slideFor(product, v))
     announceVariant({ productId: product.id, variantId: id })
   }
-  // The EMI sheet's "Buy with this plan": one of the selected variant, reported like Buy it now.
-  const handleEmiBuy = async () => {
+  // The EMI sheet's "Buy with this plan": the picked quantity of the selected variant, alone in
+  // its own cart like Buy it now (`onBuyNow`), and reported like it.
+  const handleEmiBuy = async (choice: EmiPayChoice) => {
     const v = product.variants.find((x) => x.id === variantId) ?? defaultVariant(product)
     if (!v || !onAddToCart) return { error: 'unavailable' }
-    const refused = await onAddToCart(v.id, 1)
-    if (!refused) {
+    const count = pickedQuantity(quantity, v, variantOnPreorder(product, v))
+    const done = onBuyNow ? await onBuyNow(v.id, count, choice) : await onAddToCart(v.id, count)
+    if (!done || !('error' in done)) {
       trackCommerce({
         name: 'AddToCart',
         productId: product.id,
         variantId: v.id,
-        valuePaise: v.pricePaise ?? 0,
-        numItems: 1,
+        valuePaise: (v.pricePaise ?? 0) * count,
+        numItems: count,
       })
     }
-    return refused
+    return done
   }
 
   // Render logic
@@ -256,6 +266,9 @@ function ProductViewBody({
             countdown={countdown}
             isPreorder={isPreorder}
             onAddToCart={onAddToCart}
+            onBuyNow={onBuyNow}
+            quantity={quantity}
+            onQuantityChange={setQuantity}
             NotifyMe={NotifyMe}
             notifyMeProps={notifyMeProps}
             stockBarShown={stockBar}

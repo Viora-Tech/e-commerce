@@ -9,6 +9,7 @@ import NotifyMeForm from '@/components/product/notify-me-form'
 import RecordView from '@/components/product/record-view'
 import LiquidAppBlock from '@/components/theme/liquid-app-block'
 import { importedReviewsContent as reviewsCopy } from '@/data/imported-reviews'
+import { buyNowAction } from '@/lib/buy-now-actions'
 import { addLineAction } from '@/lib/cart-actions'
 import type { IslandProps } from './props'
 
@@ -36,6 +37,7 @@ export default function BuyBox({ island }: BuyBoxProps) {
     <ProductView
       product={island.product}
       onAddToCart={addLineAction}
+      onBuyNow={buyNowAction}
       settings={island.settings}
       upiDiscount={island.upiDiscount}
       policyPanels={island.policyPanels}

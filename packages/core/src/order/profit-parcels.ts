@@ -62,6 +62,11 @@ type OrderRow = {
   shippingAddressId: string | null
   /** Its shipping snapshot: the Delivery options route keeps checkout's courier quote. */
   shipping?: OrderShippingSnapshot | null
+  /**
+   * The order went out (profitFacts' shipped): a cancelled order that shipped keeps its packing
+   * and delivery, estimated where nothing was booked here (a Shopify import fulfilled there).
+   */
+  shippedOut?: boolean
 }
 
 const positive = (paise: number | null | undefined) => (paise != null && paise > 0 ? paise : null)
@@ -162,7 +167,7 @@ export async function orderParcelCosts(
 
   for (const o of orders) {
     const ctx = {
-      orderCancelled: o.status === 'cancelled',
+      orderCancelled: o.status === 'cancelled' && !o.shippedOut,
       shipsToAddress: o.shippingAddressId !== null,
       stateCode: o.shippingAddressId ? (stateOf.get(o.shippingAddressId) ?? null) : null,
       defaultCourier: settings.enabled[0] ?? null,

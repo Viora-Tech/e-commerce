@@ -41,6 +41,7 @@ import LiquidAppBlock from '@/components/theme/liquid-app-block'
 import LiquidPreorderNote from '@/components/theme/liquid-preorder-note'
 import { notifyMeAction } from '@/lib/back-in-stock-actions'
 import { backInStockContext } from '@/lib/back-in-stock-context'
+import { buyNowAction } from '@/lib/buy-now-actions'
 import { addLineAction } from '@/lib/cart-actions'
 import { addOfferAction } from '@/lib/cart-offer-actions'
 import { productCartOffers } from '@/lib/cart-offers'
@@ -306,6 +307,8 @@ export default async function ProductPage({ params, searchParams }: Params) {
             // Only what the buy box draws reaches the page's RSC payload.
             product={productForView(shown, settings)}
             onAddToCart={addLineAction}
+            // Buy it now and "Buy with this plan" check out only this item (owner, 8 Dec 2026).
+            onBuyNow={buyNowAction}
             settings={{
               // Body copy sanitised here, so the browser never loads the sanitiser.
               ...mainProductRichtext(settings),
