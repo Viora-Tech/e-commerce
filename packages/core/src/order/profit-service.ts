@@ -5,6 +5,8 @@
  * WHY:   The order page needs one order's profit; the Profit reports need hundreds at once.
  *        Both read the same facts so the card and the report always agree.
  * WHERE: `orders.profit`, `orders.setCourierCharge`, `profitCosts.*`; api reports/profit.ts.
+ *        An Indian order that saved no GST (Shopify imports, orders from before Charge GST) gets
+ *        the GST inside its price worked out here (estimatedGst), so the card and reports agree.
  */
 
 import {
@@ -12,6 +14,7 @@ import {
   order,
   orderLine,
   payment,
+  product,
   refund,
   returnRequest,
   returnRequestLine,
@@ -24,19 +27,24 @@ import {
 import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { lockStoreApps } from '../apps/locked'
+import { effectiveGstRatePercent } from '../catalog/effective-tax'
 import type { StoreContext } from '../context'
 import { CommerceError } from '../errors'
 import { parsePaymentSettings } from '../payments/settings'
+import { parseStoreTax } from '../tax/settings'
 import {
   computeOrderProfit,
+  estimatedGst,
   FEE_FREE_METHODS,
   METHOD_RATE_GATEWAYS,
+  NO_STORE_GST,
   type OrderProfit,
   type ProfitCostSettings,
   ProfitCostSettingsSchema,
   type ProfitInput,
   parseMethodDetail,
   parseProfitCosts,
+  type StoreGstRates,
   unitsBackInStock,
   withProfitCosts,
 } from './profit'
@@ -87,6 +95,19 @@ export async function feeGstClaimable(tx: StoreTx, storeId: string): Promise<boo
   return Boolean(s?.gstin)
 }
 
+/** An Indian order that saved no GST although its prices had GST inside. Exports keep none. */
+const savedNoGst = (o: { taxRegime: string; taxPaise: number; totalPaise: number }): boolean =>
+  o.taxRegime === 'domestic_gst' && o.taxPaise <= 0 && o.totalPaise > 0
+
+async function storeGstRates(tx: StoreTx, storeId: string): Promise<StoreGstRates> {
+  const [s] = await tx
+    .select({ rate: store.gstRatePercent, apps: store.apps })
+    .from(store)
+    .where(eq(store.id, storeId))
+  if (!s) return NO_STORE_GST
+  return { ratePercent: s.rate ?? 18, composition: parseStoreTax(s.apps).composition }
+}
+
 async function factsFor(tx: StoreTx, ids: string[]): Promise<ProfitFacts[]> {
   if (ids.length === 0) return []
   const orders = await tx
@@ -99,6 +120,7 @@ async function factsFor(tx: StoreTx, ids: string[]): Promise<ProfitFacts[]> {
       placedAt: order.placedAt,
       totalPaise: order.totalPaise,
       taxPaise: order.taxPaise,
+      taxRegime: order.taxRegime,
     })
     .from(order)
     .where(inArray(order.id, ids))
@@ -112,10 +134,14 @@ async function factsFor(tx: StoreTx, ids: string[]): Promise<ProfitFacts[]> {
       costAtSalePaise: orderLine.costAtSalePaise,
       costEstimated: orderLine.costEstimated,
       giftCard: orderLine.giftCard,
+      lineGstRate: orderLine.gstRatePercent,
+      taxable: variant.taxable,
+      productGstRate: effectiveGstRatePercent,
       boxPresetId: variant.boxPresetId,
     })
     .from(orderLine)
     .leftJoin(variant, eq(variant.id, orderLine.variantId))
+    .leftJoin(product, eq(product.id, variant.productId))
     .where(inArray(orderLine.orderId, ids))
   const restocked = await tx
     .select({
@@ -164,6 +190,7 @@ async function factsFor(tx: StoreTx, ids: string[]): Promise<ProfitFacts[]> {
   const shipped = new Set([...ownBoxes, ...sharedBoxes].map((r) => r.orderId))
   const storeId = orders[0]?.storeId
   const claimable = storeId ? await feeGstClaimable(tx, storeId) : false
+  const gstRates = orders.some(savedNoGst) && storeId ? await storeGstRates(tx, storeId) : null
   const restockedOf = new Map(restocked.map((r) => [r.orderLineId, r.units]))
   const refundedOf = new Map(refunds.map((r) => [r.orderId, r.paise]))
 
@@ -177,31 +204,34 @@ async function factsFor(tx: StoreTx, ids: string[]): Promise<ProfitFacts[]> {
     // Paid for more than the total (edited down after payment): refunds of the difference come
     // off what was taken, not the lower total (PROFIT_FORMULA, net sales).
     const taken = paid.reduce((n, p) => n + p.amountPaise, 0)
+    const ownLines = lines.filter((l) => l.orderId === id)
+    const gstGuess = savedNoGst(o)
+      ? estimatedGst(o.totalPaise, ownLines, gstRates ?? NO_STORE_GST)
+      : null
     return [
       {
         orderId: id,
         placedAt: o.placedAt,
         totalPaise: o.totalPaise,
-        taxPaise: o.taxPaise,
+        taxPaise: gstGuess ?? o.taxPaise,
+        gstEstimated: gstGuess !== null,
         refundedPaise: refundedOf.get(id) ?? 0,
         collectedPaise: notCompleting || taken > o.totalPaise ? taken : null,
-        lines: lines
-          .filter((l) => l.orderId === id)
-          .map((l) => ({
-            orderLineId: l.id,
-            variantId: l.variantId,
-            grossPaise: l.quantity * l.unitPricePaise,
+        lines: ownLines.map((l) => ({
+          orderLineId: l.id,
+          variantId: l.variantId,
+          grossPaise: l.quantity * l.unitPricePaise,
+          quantity: l.quantity,
+          restockedQuantity: unitsBackInStock({
             quantity: l.quantity,
-            restockedQuantity: unitsBackInStock({
-              quantity: l.quantity,
-              returnedToStock: restockedOf.get(l.id) ?? 0,
-              cancelled: o.status === 'cancelled',
-              shipped: shipped.has(id),
-            }),
-            costAtSalePaise: l.costAtSalePaise,
-            costEstimated: l.costEstimated,
-            giftCard: l.giftCard,
-          })),
+            returnedToStock: restockedOf.get(l.id) ?? 0,
+            cancelled: o.status === 'cancelled',
+            shipped: shipped.has(id),
+          }),
+          costAtSalePaise: l.costAtSalePaise,
+          costEstimated: l.costEstimated,
+          giftCard: l.giftCard,
+        })),
         parcels: parcelsOf.get(id) ?? [],
         payments: paid.map((p) => ({
           provider: p.provider,

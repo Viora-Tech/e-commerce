@@ -4,8 +4,11 @@ import {
   allocateProfit,
   computeOrderProfit,
   defaultProfitCosts,
+  estimatedGst,
   feeOn,
+  gstInsideTotal,
   methodRateIdOf,
+  NO_STORE_GST,
   type ParcelCost,
   type PaymentMethodDetail,
   type ProfitInput,
@@ -95,6 +98,7 @@ describe('computeOrderProfit', () => {
       packingMissing: false,
       feeFromRate: true,
       feeMissing: false,
+      gstEstimated: false,
     })
   })
 
@@ -501,5 +505,79 @@ describe('cancelled orders and goods (unitsBackInStock)', () => {
     expect(
       unitsBackInStock({ quantity: 2, returnedToStock: 1, cancelled: false, shipped: true }),
     ).toBe(1)
+  })
+})
+
+describe('GST inside an order that saved none', () => {
+  const line = (over: Partial<Parameters<typeof estimatedGst>[1][number]> = {}) => ({
+    quantity: 1,
+    unitPricePaise: 118_000,
+    giftCard: false,
+    lineGstRate: null,
+    taxable: true,
+    productGstRate: null,
+    ...over,
+  })
+
+  it('takes the GST out of a tax-inclusive total at each line’s rate', () => {
+    // #2445: ₹26,361 all at 18% → ₹4,021.17 GST inside.
+    expect(gstInsideTotal(2_636_100, [{ grossPaise: 2_636_100, ratePercent: 18 }])).toBe(402_117)
+    // ₹1,180 at 18% and ₹1,050 at 5%: ₹180 + ₹50.
+    expect(
+      gstInsideTotal(223_000, [
+        { grossPaise: 118_000, ratePercent: 18 },
+        { grossPaise: 105_000, ratePercent: 5 },
+      ]),
+    ).toBe(23_000)
+    expect(gstInsideTotal(0, [{ grossPaise: 100, ratePercent: 18 }])).toBe(0)
+  })
+
+  it('shipping and discounts carry the lines’ blended share', () => {
+    // Lines ₹1,180 at 18%, total ₹1,239 with ₹59 shipping: 18/118 of it all.
+    expect(gstInsideTotal(123_900, [{ grossPaise: 118_000, ratePercent: 18 }])).toBe(18_900)
+  })
+
+  it('uses the line’s saved rate, else the product’s, else the store default', () => {
+    const store = { ratePercent: 12, composition: false }
+    expect(estimatedGst(118_000, [line({ lineGstRate: 18 })], store)).toBe(18_000)
+    // Placed with Charge GST off (rate 0 saved): the product's rate now.
+    expect(estimatedGst(105_000, [line({ lineGstRate: 0, productGstRate: 5 })], store)).toBe(5_000)
+    expect(estimatedGst(112_000, [line()], store)).toBe(12_000)
+    // The product is gone (Shopify import with no variant): the store default.
+    expect(estimatedGst(112_000, [line({ taxable: null })], store)).toBe(12_000)
+  })
+
+  it('gift cards, goods without Charge GST and composition stores carry none', () => {
+    expect(estimatedGst(118_000, [line({ giftCard: true })], NO_STORE_GST)).toBe(0)
+    expect(estimatedGst(118_000, [line({ taxable: false })], NO_STORE_GST)).toBe(0)
+    expect(estimatedGst(118_000, [line()], { ratePercent: 18, composition: true })).toBe(0)
+  })
+
+  it('no priced lines: the whole total at the store rate (18% without one)', () => {
+    expect(estimatedGst(118_000, [], NO_STORE_GST)).toBe(18_000)
+  })
+
+  it('#2445: net sales leave the worked-out GST out and the card is told', () => {
+    const p = computeOrderProfit(
+      base({
+        totalPaise: 2_636_100,
+        taxPaise: 402_117,
+        gstEstimated: true,
+        lines: [
+          {
+            quantity: 1,
+            restockedQuantity: 0,
+            costAtSalePaise: 1_858_719,
+            costEstimated: false,
+            giftCard: false,
+          },
+        ],
+        parcels: [parcel({ courierPaise: 34_739 })],
+        payments: [],
+      }),
+    )
+    expect(p.netSalesPaise).toBe(2_233_983)
+    expect(p.profitPaise).toBe(2_233_983 - 1_858_719 - 34_739)
+    expect(p.flags.gstEstimated).toBe(true)
   })
 })

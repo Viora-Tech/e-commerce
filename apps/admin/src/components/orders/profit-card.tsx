@@ -37,6 +37,7 @@ const NOTE_ORDER: NoteKey[] = [
   'courierEstimated',
   'feeMissing',
   'feeFromRate',
+  'gstEstimated',
 ]
 
 /**

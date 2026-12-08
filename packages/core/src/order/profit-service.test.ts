@@ -323,6 +323,52 @@ describe('order profit', () => {
   })
 })
 
+describe('orders that saved no GST', () => {
+  it('an Indian order with no GST saved has it worked out from the product rate', async () => {
+    const t = await seed()
+    const placed = await place(t)
+    // As a Shopify import or an order from before Charge GST: no GST saved, line rate 0.
+    await owner.update(order).set({ taxPaise: 0 }).where(eq(order.id, placed.orderId))
+    await owner
+      .update(orderLine)
+      .set({ gstRatePercent: 0 })
+      .where(eq(orderLine.orderId, placed.orderId))
+    const [facts] = await inStore(t, (ctx) => profitFacts(ctx.tx, [placed.orderId]))
+    // ₹1,180 at the store's 18%: ₹180 inside.
+    expect(facts).toMatchObject({ taxPaise: 18_000, gstEstimated: true })
+    const profit = await inStore(t, (ctx) => orderProfit(ctx, placed.orderId))
+    expect(profit?.netSalesPaise).toBe(100_000)
+    expect(profit?.flags.gstEstimated).toBe(true)
+  })
+
+  it('a product rate wins over the store default', async () => {
+    const t = await seed()
+    await owner.update(variant).set({ gstRatePercent: 5 }).where(eq(variant.id, t.variantId))
+    const placed = await place(t)
+    await owner.update(order).set({ taxPaise: 0 }).where(eq(order.id, placed.orderId))
+    await owner
+      .update(orderLine)
+      .set({ gstRatePercent: null })
+      .where(eq(orderLine.orderId, placed.orderId))
+    const [facts] = await inStore(t, (ctx) => profitFacts(ctx.tx, [placed.orderId]))
+    // ₹1,180 at 5%: ₹56.19 inside.
+    expect(facts).toMatchObject({ taxPaise: 5_619, gstEstimated: true })
+  })
+
+  it('an export keeps no GST, and a saved GST is left as it is', async () => {
+    const t = await seed()
+    const exported = await place(t)
+    await owner
+      .update(order)
+      .set({ taxPaise: 0, taxRegime: 'export_lut' })
+      .where(eq(order.id, exported.orderId))
+    const saved = await place(t)
+    const [a, b] = await inStore(t, (ctx) => profitFacts(ctx.tx, [exported.orderId, saved.orderId]))
+    expect(a).toMatchObject({ taxPaise: 0, gstEstimated: false })
+    expect(b).toMatchObject({ taxPaise: 18_000, gstEstimated: false })
+  })
+})
+
 describe('goods on cancelled orders', () => {
   it('a cancelled order that never shipped counts no goods, but still its fee', async () => {
     const t = await seed()
