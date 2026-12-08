@@ -10,9 +10,18 @@ export {
   type EmiProviderConfig,
   emiOfferFor,
   providerOfferFor,
+  type RazorpayEmiBankTerms,
   type SnapmintPlanTerms,
+  withRazorpayTerms,
   withSnapmintTerms,
 } from './offer-for'
+export {
+  bestPlanPerTenure,
+  parseRazorpayEmiPlans,
+  razorpayBanksFor,
+  razorpayMethodsUrl,
+  razorpayMonthlyPaise,
+} from './razorpay-plans'
 export { snapmintPlansFor } from './snapmint-plans'
 export {
   isSnapmintMerchantId,

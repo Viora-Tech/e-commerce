@@ -8,7 +8,9 @@ import CheckoutIcon from '@/components/checkout/checkout-icon'
 import StatusMark from '@/components/checkout/status-mark'
 import { payClientContent as content } from '@/data/checkout'
 import { CK_BUTTON_PRIMARY, CK_BUTTON_SECONDARY, CK_HEADING } from '@/lib/checkout-classes'
+import { takeEmiFirst } from '@/lib/checkout-pay'
 import { confirmPaymentAction } from '@/lib/payment-actions'
+import { emiFirstOptions } from '@/lib/razorpay-emi-first'
 
 type RazorpayCheckout = new (
   options: Record<string, unknown>,
@@ -55,6 +57,8 @@ export default function PayClient({
   const router = useRouter()
   const [state, setState] = useState<State>('loading')
   const opened = useRef(false)
+  // A card EMI plan chosen on the product page: Razorpay opens on EMI (read once, kept for retries).
+  const emiFirst = useRef<boolean | null>(null)
   useEffect(() => {
     const src = SCRIPTS[session.provider]
     if (!src || opened.current) return
@@ -118,8 +122,9 @@ export default function PayClient({
     const Rzp = window.Razorpay
     if (!Rzp) return
     setState('ready')
+    emiFirst.current ??= takeEmiFirst(window.sessionStorage)
     const checkout = new Rzp({
-      ...session.options,
+      ...(emiFirst.current ? emiFirstOptions(session.options) : session.options),
       handler: confirm,
       modal: {
         ondismiss: () => {

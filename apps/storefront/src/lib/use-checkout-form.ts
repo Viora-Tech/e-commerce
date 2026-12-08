@@ -27,6 +27,7 @@ import {
   openFromRemembered,
   orderDetails,
 } from '@/lib/checkout-opening'
+import { preselectedPayment, rememberEmiFirst } from '@/lib/checkout-pay'
 import {
   checkoutTotals,
   deliveryBy,
@@ -98,9 +99,12 @@ export function useCheckoutForm(input: CheckoutFormInput) {
   const { methods, drop: dropUnavailable } = useUnavailableMethods(input.methods, cart)
   const [pending, start] = useTransition()
   const [savingAddress, startSave] = useTransition()
+  // `?pay=` (the EMI sheet's "Buy with this plan") opens on that way to pay when it is offered.
+  const offeredIds = offeredMethods(cart, methods).map((m) => m.id)
+  const preset = preselectedPayment(input.pay, offeredIds)
   const [form, setForm] = useState<CheckoutFormState>(() => ({
     ...prefillCheckout(customer, addresses[0], settings.fields.name, startCountry),
-    payment: offeredMethods(cart, methods)[0]?.id ?? 'cod',
+    payment: preset ?? offeredIds[0] ?? 'cod',
   }))
   const [savedId, setSavedId] = useState<string>(addresses[0]?.id ?? NEW_ADDRESS)
   const [business, setBusiness] = useState(false)
@@ -136,6 +140,8 @@ export function useCheckoutForm(input: CheckoutFormInput) {
         countryCode: offeredCountry(draft.form.countryCode),
         payments: methods.map((m) => m.id),
       })
+      // The plan just chosen on the product page beats the way to pay this tab used before.
+      if (preset) opened = { ...opened, payment: preset }
       setForm(opened)
       setSavedId(addresses.some((a) => a.id === draft.savedId) ? draft.savedId : NEW_ADDRESS)
       setBusiness(draft.business)
@@ -157,6 +163,8 @@ export function useCheckoutForm(input: CheckoutFormInput) {
     if (isQuotable(opened.pincode, opened.countryCode)) {
       checkPincode(opened.pincode, opened.stateCode, opened.countryCode)
     }
+    // Razorpay's window opens on card EMI for a card EMI plan (read by the pay page).
+    rememberEmiFirst(preset ? input.pay : null, window.sessionStorage)
     setSettled(true)
   }, [])
   useEffect(() => {

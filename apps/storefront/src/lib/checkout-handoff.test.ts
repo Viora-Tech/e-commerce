@@ -36,6 +36,24 @@ describe('checkoutHandoffTarget', () => {
     ).toBe('/checkout')
   })
 
+  it('carries ?pay= on to either target', () => {
+    const branded = checkoutHandoffTarget({
+      ...base,
+      checkoutOrigin: 'https://checkout.waimers.com',
+      storeOrigin: 'https://waimers.com',
+      pay: 'snapmint',
+    })
+    expect(branded.endsWith('?pay=snapmint')).toBe(true)
+    expect(
+      checkoutHandoffTarget({
+        ...base,
+        checkoutOrigin: 'https://waimers.com',
+        storeOrigin: 'https://waimers.com',
+        pay: 'razorpay_emi',
+      }),
+    ).toBe('/checkout?pay=razorpay_emi')
+  })
+
   it('sends an empty cart back to /cart', () => {
     expect(
       checkoutHandoffTarget({

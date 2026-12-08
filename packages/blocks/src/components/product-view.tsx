@@ -2,6 +2,7 @@
 
 import { msUntil } from '@commerce/dates'
 import { type ComponentType, type ReactNode, useEffect, useState } from 'react'
+import type { EmiBuy } from '../app-blocks/emi-offers-types'
 import { mainProductContent as copy } from '../data/zero-drift/main-product'
 import { withImageVariants } from '../image-variants'
 import { useMarketPricing } from '../money-format'
@@ -14,7 +15,7 @@ import {
   mainProductSettings,
   whatsappHref,
 } from '../sections/main-product-settings'
-import type { AddToCart } from '../store-actions'
+import { type AddToCart, trackCommerce } from '../store-actions'
 import type { NotifyMeFormProps, ProductDetail } from '../types'
 import Breadcrumbs from './breadcrumbs'
 import Price from './price'
@@ -38,8 +39,11 @@ type ProductViewProps = {
   /** Shipping and Returns panels from the store's published policies (`showPolicyPanels`). */
   policyPanels?: PolicyPanel[] | undefined
   onAddToCart?: AddToCart | undefined
-  /** Rendered below the price with the selected variant's price (EMI hint, offers; `showEmiHint`). */
-  UnderPrice?: ComponentType<{ pricePaise: number }> | undefined
+  /**
+   * Rendered below the price with the selected variant's price (EMI hint, offers; `showEmiHint`),
+   * and `onBuy` while that variant can be bought: the EMI sheet's "Buy with this plan" adds it.
+   */
+  UnderPrice?: ComponentType<{ pricePaise: number; onBuy?: EmiBuy | undefined }> | undefined
   /** Rendered under the buy buttons (the PIN code delivery check; `showDeliveryEstimate`). */
   belowBuy?: ReactNode
   /**
@@ -119,6 +123,22 @@ function ProductViewBody({
     if (variantImageUrls(v).length > 0) setSlide(slideFor(product, v))
     announceVariant({ productId: product.id, variantId: id })
   }
+  // The EMI sheet's "Buy with this plan": one of the selected variant, reported like Buy it now.
+  const handleEmiBuy = async () => {
+    const v = product.variants.find((x) => x.id === variantId) ?? defaultVariant(product)
+    if (!v || !onAddToCart) return { error: 'unavailable' }
+    const refused = await onAddToCart(v.id, 1)
+    if (!refused) {
+      trackCommerce({
+        name: 'AddToCart',
+        productId: product.id,
+        variantId: v.id,
+        valuePaise: v.pricePaise ?? 0,
+        numItems: 1,
+      })
+    }
+    return refused
+  }
 
   // Render logic
   const s = settings ?? mainProductSettings()
@@ -132,6 +152,10 @@ function ProductViewBody({
   const wa = whatsappHref(s.whatsappNumber, s.whatsappMessage, product.title, pageUrl)
   const stockBar = s.showStockBar && !launching && Boolean(variant)
   const images = galleryForVariant(product.images, variant)
+  const emiBuy =
+    onAddToCart && variant?.purchasable && !noDispatch && !product.notSoldHere
+      ? handleEmiBuy
+      : undefined
 
   return (
     <section
@@ -194,7 +218,7 @@ function ProductViewBody({
               {s.showEmiHint && UnderPrice && variant.pricePaise != null ? (
                 // The EMI offers embed's place: the canvas hides it while the embed is off.
                 <div className="product-info__under-price">
-                  <UnderPrice pricePaise={variant.pricePaise} />
+                  <UnderPrice pricePaise={variant.pricePaise} onBuy={emiBuy} />
                 </div>
               ) : null}
             </div>

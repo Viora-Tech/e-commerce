@@ -9,12 +9,14 @@ import {
   emiOffersConfig,
   parseEmiWidgetSettings,
   snapmintMerchantIdOf,
+  withRazorpayTerms,
   withSnapmintTerms,
 } from '@commerce/plugin-emi/offer'
 import { eq } from 'drizzle-orm'
 import { headers } from 'next/headers'
 import { tileEmiConfig } from './emi-tiles'
 import { MARKET_HEADERS } from './markets'
+import { keptRazorpayEmiBanks, razorpayEmiBanks } from './razorpay-emi-terms'
 import { keptSnapmintPlanTerms, snapmintPlanTerms } from './snapmint-terms'
 import { storeRead } from './store-cache'
 
@@ -57,6 +59,25 @@ export async function withSnapmintPlans(offers: StoreEmiOffers): Promise<StoreEm
   return { ...offers, config: withSnapmintTerms(offers.config, terms) }
 }
 
+/** The Razorpay key id of a ready Razorpay provider in the config, for its card EMI banks. */
+function razorpayKeyOf(config: EmiOffersConfig | null): string | null {
+  const p = config?.providers.find((x) => x.id === 'razorpay')
+  return p?.id === 'razorpay' ? p.razorpayKeyId : null
+}
+
+/**
+ * The product page's offers with the merchant's Snapmint plans and Razorpay card EMI banks in
+ * (two network reads side by side, each cached; the page waits at most 1.5 s for either).
+ */
+export async function withEmiPlans(offers: StoreEmiOffers): Promise<StoreEmiOffers> {
+  if (!offers.config) return offers
+  const [snap, banks] = await Promise.all([
+    withSnapmintPlans(offers),
+    razorpayEmiBanks(razorpayKeyOf(offers.config)),
+  ])
+  return { ...snap, config: banks ? withRazorpayTerms(snap.config, banks) : snap.config }
+}
+
 /**
  * The store's EMI config for product tiles in lists, with the merchant's Snapmint plans only
  * when this process already holds them: a list page never waits for Snapmint, so on a cold
@@ -65,7 +86,9 @@ export async function withSnapmintPlans(offers: StoreEmiOffers): Promise<StoreEm
 export async function storeTileEmi(storeId: string): Promise<EmiOffersConfig | null> {
   const offers = await storeRead(storeId, 'emi-offers', (tx) => storeEmiOffers(tx, storeId))
   if (!offers.config) return null
-  return withSnapmintTerms(offers.config, keptSnapmintPlanTerms(offers.snapmintMerchantId))
+  const config = withSnapmintTerms(offers.config, keptSnapmintPlanTerms(offers.snapmintMerchantId))
+  const banks = keptRazorpayEmiBanks(razorpayKeyOf(config))
+  return banks ? withRazorpayTerms(config, banks) : config
 }
 
 /**

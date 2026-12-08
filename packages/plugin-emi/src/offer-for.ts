@@ -1,7 +1,9 @@
 import type { EmiOffersContext, EmiPlan, EmiProviderOffer } from '@commerce/blocks'
 import { EMI_TENURES_MONTHS, monthlyEmiPaise } from '@commerce/core/emi'
+import { bestPlanPerTenure, type RazorpayEmiBankTerms, razorpayBanksFor } from './razorpay-plans'
 import { type SnapmintPlanTerms, snapmintPlansFor } from './snapmint-plans'
 
+export type { RazorpayEmiBankTerms } from './razorpay-plans'
 export type { SnapmintPlanTerms } from './snapmint-plans'
 
 /*
@@ -12,7 +14,8 @@ export type { SnapmintPlanTerms } from './snapmint-plans'
 
 /** One provider the product page shows, as the server resolved it. Serialisable. */
 export type EmiProviderConfig =
-  | { id: 'razorpay'; razorpayKeyId: string | null }
+  /** `banks`: the merchant's card EMI banks from Razorpay; null or absent when not read. */
+  | { id: 'razorpay'; razorpayKeyId: string | null; banks?: RazorpayEmiBankTerms[] | null }
   | { id: 'cashfree' }
   /** `terms`: the merchant's plans from Snapmint; null when they could not be read. */
   | { id: 'snapmint'; terms: SnapmintPlanTerms[] | null }
@@ -36,6 +39,18 @@ export function withSnapmintTerms(
   }
 }
 
+/** The config with the merchant's Razorpay card EMI banks filled in (read by the server). */
+export function withRazorpayTerms(
+  config: EmiOffersConfig | null,
+  banks: RazorpayEmiBankTerms[] | null,
+): EmiOffersConfig | null {
+  if (!config) return null
+  return {
+    ...config,
+    providers: config.providers.map((p) => (p.id === 'razorpay' ? { ...p, banks } : p)),
+  }
+}
+
 /**
  * Plans worked out from the tenures card EMI and Snapmint commonly offer, as no-cost
  * instalments: what we show when the provider's own terms are not known. Interest is unknown,
@@ -51,11 +66,27 @@ function estimatedPlans(pricePaise: number): EmiPlan[] {
   }))
 }
 
-/** One provider's plans for a price; null when it has none (Snapmint outside its price range). */
+/**
+ * One provider's plans for a price; null when it has none (Snapmint outside its price range,
+ * Razorpay with no bank offering card EMI at this price).
+ */
 export function providerOfferFor(
   provider: EmiProviderConfig,
   pricePaise: number,
 ): EmiProviderOffer | null {
+  if (provider.id === 'razorpay' && provider.banks) {
+    const banks = razorpayBanksFor(pricePaise, provider.banks)
+    const plans = bestPlanPerTenure(banks)
+    if (plans.length === 0) return null
+    return {
+      id: provider.id,
+      monthlyPaise: Math.min(...plans.map((p) => p.monthlyPaise)),
+      estimate: false,
+      plans,
+      razorpayKeyId: provider.razorpayKeyId,
+      banks,
+    }
+  }
   const own = provider.id === 'snapmint' && provider.terms
   const plans = own
     ? snapmintPlansFor(pricePaise, provider.terms ?? [])

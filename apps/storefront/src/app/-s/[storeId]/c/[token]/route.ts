@@ -2,6 +2,7 @@ import { settingsSecret } from '@commerce/config'
 import { verifyHandoffToken } from '@commerce/core/checkout-handoff'
 import { redeemHandoff } from '@commerce/core/checkout-redeem'
 import type { NextRequest } from 'next/server'
+import { parseCheckoutPay, payQuery } from '@/lib/checkout-pay'
 import { writeCheckoutSession } from '@/lib/checkout-session'
 import { redirectTo } from '@/lib/redirect'
 import { withEvlog } from '@/lib/request-log'
@@ -16,7 +17,7 @@ type Params = { params: Promise<{ storeId: string; token: string }> }
  * store's RLS (which refuses a foreign-store, empty or already-ordered cart), open a host-only
  * checkout session, and send the shopper to the checkout form. Any failure lands on the cart.
  */
-export const GET = withEvlog(async (_request: NextRequest, { params }: Params) => {
+export const GET = withEvlog(async (request: NextRequest, { params }: Params) => {
   const { storeId, token } = await params
   const verified = verifyHandoffToken(token, settingsSecret())
   if (!verified.ok) return redirectTo('/cart')
@@ -34,5 +35,8 @@ export const GET = withEvlog(async (_request: NextRequest, { params }: Params) =
     cartId: redeemed.cartId,
     customerId: verified.customerId,
   })
-  return redirectTo('/checkout')
+  // `?pay=` from `/checkout/start` (the EMI sheet's "Buy with this plan") carries on to checkout.
+  return redirectTo(
+    `/checkout${payQuery(parseCheckoutPay(request.nextUrl.searchParams.get('pay')))}`,
+  )
 })

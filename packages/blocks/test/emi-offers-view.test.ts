@@ -5,11 +5,17 @@ import type {
   EmiProviderOffer,
 } from '../src/app-blocks/emi-offers-types'
 import {
+  bankGroups,
+  bankName,
   cheapestPlan,
+  EMI_PAY_CHOICES,
+  emiCheckoutHref,
   emiMarks,
+  emiPayChoice,
   emiTabs,
   firstTab,
   formatRupees,
+  planInterestPaise,
   planTotalPaise,
   showsNoExtraCost,
   wholeRupeesPaise,
@@ -92,15 +98,54 @@ describe('EMI card and sheet', () => {
     expect(showsNoExtraCost(offer([razorpay]))).toBe(false)
   })
 
-  it('has a tab only for ready providers, UPI first, and one tab with a single kind', () => {
-    expect(emiTabs(offer([razorpay, snapmint])).map((t) => t.id)).toEqual(['upi', 'card'])
-    expect(emiTabs(offer([snapmint])).map((t) => t.id)).toEqual(['upi'])
+  it('splits by provider: Card EMI (Razorpay, Cashfree) first, then Cardless (Snapmint)', () => {
+    expect(emiTabs(offer([snapmint, razorpay])).map((t) => t.id)).toEqual(['card', 'cardless'])
+    expect(emiTabs(offer([snapmint])).map((t) => t.id)).toEqual(['cardless'])
+    expect(emiTabs(offer([snapmint, razorpay]))[1]?.providers.map((p) => p.id)).toEqual([
+      'snapmint',
+    ])
     const cashfree = provider('cashfree', [plan(3, 90_000)], true)
     const card = emiTabs(offer([razorpay, cashfree]))
     expect(card.map((t) => t.id)).toEqual(['card'])
     expect(card[0]?.providers.map((p) => p.id)).toEqual(['razorpay', 'cashfree'])
     expect(firstTab(offer([snapmint, razorpay], 'razorpay'))).toBe('card')
-    expect(firstTab(offer([snapmint, razorpay], 'snapmint'))).toBe('upi')
+    expect(firstTab(offer([snapmint, razorpay], 'snapmint'))).toBe('cardless')
+  })
+
+  it('maps each provider to the way to pay checkout preselects', () => {
+    expect(emiPayChoice('snapmint')).toBe('snapmint')
+    expect(emiPayChoice('razorpay')).toBe('razorpay_emi')
+    expect(emiPayChoice('cashfree')).toBe('cashfree_emi')
+    expect(emiCheckoutHref('razorpay_emi')).toBe('/checkout/start?pay=razorpay_emi')
+    expect(EMI_PAY_CHOICES).toEqual(['snapmint', 'razorpay_emi', 'cashfree_emi'])
+  })
+
+  it('splits Razorpay banks into credit and debit card EMI and names them', () => {
+    const bank = (code: string, debit: boolean) => ({
+      code,
+      debit,
+      monthlyPaise: 90_000,
+      plans: [plan(3, 90_000, { ratePct: 15, noCost: false, extraPaise: 3_400 })],
+    })
+    const withBanks = {
+      ...razorpay,
+      banks: [bank('HDFC', false), bank('HDFC_DC', true), bank('XYZB', false)],
+    }
+    const groups = bankGroups(withBanks)
+    expect(groups.credit.map((b) => b.code)).toEqual(['HDFC', 'XYZB'])
+    expect(groups.debit.map((b) => b.code)).toEqual(['HDFC_DC'])
+    expect(bankName('HDFC_DC')).toBe('HDFC Bank')
+    expect(bankName('onecard')).toBe('OneCard')
+    expect(bankName('XYZB')).toBe('XYZB')
+    expect(bankGroups(razorpay)).toEqual({ credit: [], debit: [] })
+  })
+
+  it('shows interest only for plans with a bank rate', () => {
+    expect(planInterestPaise(plan(3, 1, { ratePct: 15, noCost: false, extraPaise: 3_400 }))).toBe(
+      3_400,
+    )
+    expect(planInterestPaise(plan(3, 1, { ratePct: 0, noCost: true }))).toBe(0)
+    expect(planInterestPaise(plan(3, 1))).toBeNull()
   })
 
   it('marks the card with each provider, UPI after Snapmint', () => {

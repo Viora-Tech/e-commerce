@@ -24,6 +24,7 @@ import { emiHintContent } from '@/data/product'
 import { readCartId } from '@/lib/cart-cookie'
 import { withThemeLogo } from '@/lib/checkout-look'
 import { abroadStorePath, checkoutMarket, sellsElsewhere } from '@/lib/checkout-market'
+import { parseCheckoutPay, payQuery } from '@/lib/checkout-pay'
 import { readCheckoutSession } from '@/lib/checkout-session'
 import { requestConsent } from '@/lib/consent-cookie'
 import { currentCustomer } from '@/lib/customer-session'
@@ -38,10 +39,15 @@ import { priceChangedNote } from '@/lib/price-changed'
 import { storeSignIn } from '@/lib/sign-in-methods'
 import { inStore } from '@/lib/store-context'
 
-type Params = { params: Promise<{ storeId: string }> }
+type Params = {
+  params: Promise<{ storeId: string }>
+  /** `pay`: the way to pay to open on, from the EMI sheet's "Buy with this plan" (`checkout-pay.ts`). */
+  searchParams: Promise<{ pay?: string | string[] }>
+}
 
-export default async function CheckoutPage({ params }: Params) {
+export default async function CheckoutPage({ params, searchParams }: Params) {
   const { storeId } = await params
+  const pay = parseCheckoutPay((await searchParams).pay)
   // On the checkout origin the cart rides in the host-only checkout session; on the store origin it
   // rides in the cart cookie. With a branded checkout origin configured (D-01 phase B) and no
   // session yet, this is the store origin, so bounce through the hand-off rather than serve the
@@ -55,7 +61,7 @@ export default async function CheckoutPage({ params }: Params) {
         storeOrigin: await storefrontOriginFor(tx, storeId, env.STOREFRONT_URL),
         checkoutOrigin: await checkoutOriginFor(tx, storeId, subdomain, env.STOREFRONT_URL),
       }))
-      if (checkoutOrigin !== storeOrigin) redirect('/checkout/start')
+      if (checkoutOrigin !== storeOrigin) redirect(`/checkout/start${payQuery(pay)}`)
     }
   }
   const cartId = session?.cartId ?? (await readCartId())
@@ -185,6 +191,7 @@ export default async function CheckoutPage({ params }: Params) {
         policies={policies}
         look={look}
         emiMinPaise={emiMinPaise}
+        pay={market.abroad ? null : pay}
         signIn={{ methods: signIn.methods, checkout: signIn.checkout, options: signIn.options }}
       />
     </>

@@ -2,8 +2,9 @@
 
 import { useId, useState } from 'react'
 import { emiOffersContent as copy } from '../data/emi-offers'
-import type { EmiOffersContext, EmiProviderOffer } from './emi-offers-types'
-import { type EmiTabId, emiTabs, firstTab } from './emi-offers-view'
+import EmiBankList from './emi-bank-list'
+import type { EmiOffersContext, EmiPayChoice, EmiProviderOffer } from './emi-offers-types'
+import { type EmiTabId, emiPayChoice, emiTabs, firstTab } from './emi-offers-view'
 import EmiPlanRow from './emi-plan-row'
 import EmiRazorpayWidget from './emi-razorpay-widget'
 
@@ -11,20 +12,26 @@ type EmiPlansListProps = {
   offer: EmiOffersContext
   /** The sheet is open: Razorpay's widget loads only then. */
   active: boolean
+  /** A plan's Buy button: cart, then checkout with this way to pay picked; no buttons without it. */
+  onChoose?: ((choice: EmiPayChoice) => void) | undefined
+  busy?: boolean | undefined
 }
 
 /**
- * The plans sheet's body: a "UPI / Debit card" tab (Snapmint) and a "Credit card" tab (Razorpay,
- * Cashfree), each tab only when one of its providers is ready, and no tab bar when there is one.
- * Razorpay's official widget replaces our rows when it draws (`emi-razorpay-widget.tsx`).
+ * The plans sheet's body, split as Razorpay's Affordability Widget splits it: a "Card EMI" tab
+ * (Razorpay's banks and tenures; Cashfree's card EMI) and a "Cardless EMI / Pay later" tab
+ * (Snapmint by UPI). Each tab only when one of its providers is ready, no tab bar with one.
+ * Without Razorpay's bank list, its official widget draws in place of our worked-out rows.
  */
-export default function EmiPlansList({ offer, active }: EmiPlansListProps) {
+export default function EmiPlansList({ offer, active, onChoose, busy }: EmiPlansListProps) {
   // Hooks
   const [picked, setPicked] = useState<EmiTabId>(firstTab(offer))
   const baseId = useId()
 
   // Helpers
   const tabId = (id: EmiTabId) => `${baseId}-tab-${id}`
+  const chooseFor = (p: EmiProviderOffer) =>
+    onChoose ? () => onChoose(emiPayChoice(p.id)) : undefined
   const rows = (p: EmiProviderOffer) => (
     <>
       <ul className="emi-plans__list">
@@ -34,24 +41,44 @@ export default function EmiPlansList({ offer, active }: EmiPlansListProps) {
             plan={plan}
             pricePaise={offer.amountPaise}
             estimate={p.estimate}
+            providerName={copy.providers[p.id]}
+            onChoose={chooseFor(p)}
+            busy={busy}
           />
         ))}
       </ul>
       {p.estimate ? <p className="emi-plans__note">{copy.estimate}</p> : null}
     </>
   )
+  const body = (p: EmiProviderOffer) => {
+    if (p.banks && p.banks.length > 0) {
+      return (
+        <EmiBankList
+          provider={p}
+          pricePaise={offer.amountPaise}
+          onChoose={chooseFor(p)}
+          busy={busy}
+        />
+      )
+    }
+    if (p.razorpayKeyId) {
+      return (
+        <EmiRazorpayWidget keyId={p.razorpayKeyId} amountPaise={offer.amountPaise} active={active}>
+          {rows(p)}
+        </EmiRazorpayWidget>
+      )
+    }
+    return rows(p)
+  }
   const group = (p: EmiProviderOffer) => (
     <section key={p.id} className="emi-plans__group" aria-label={copy.providers[p.id]}>
       <div className="emi-plans__head">
         <span className={`emi-mark emi-mark--${p.id}`}>{copy.marks[p.id]}</span>
+        {p.id === 'snapmint' ? (
+          <span className="emi-mark emi-mark--upi">{copy.marks.upi}</span>
+        ) : null}
       </div>
-      {p.razorpayKeyId ? (
-        <EmiRazorpayWidget keyId={p.razorpayKeyId} amountPaise={offer.amountPaise} active={active}>
-          {rows(p)}
-        </EmiRazorpayWidget>
-      ) : (
-        rows(p)
-      )}
+      {body(p)}
     </section>
   )
 
@@ -84,7 +111,7 @@ export default function EmiPlansList({ offer, active }: EmiPlansListProps) {
                 onClick={() => handlePick(t.id)}
               >
                 {copy.tabs[t.id]}
-                <small>{t.providers.map((p) => copy.providers[p.id]).join(', ')}</small>
+                <small>{copy.tabNotes[t.id]}</small>
               </button>
             ))}
           </div>
