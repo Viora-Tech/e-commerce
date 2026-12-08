@@ -5,6 +5,7 @@ export * from './inbound-tracking'
 export * from './landed-cost'
 export * from './po-sheet'
 export * from './schemas'
+export * from './shared-stock-rules'
 export * from './stock'
 
 /**

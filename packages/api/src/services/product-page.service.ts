@@ -47,6 +47,9 @@ export async function getProduct(tx: StoreTx, id: string) {
         packageHeightCm: variant.packageHeightCm,
         boxOwn: variant.boxOwn,
         mediaId: variant.mediaId,
+        /** Shared stock (0289): the variant this one takes stock from, and pieces per sale. */
+        stockSourceVariantId: variant.stockSourceVariantId,
+        stockMultiplier: variant.stockMultiplier,
         onHand: sellableStock.onHand,
         reserved: sellableStock.reserved,
       })
