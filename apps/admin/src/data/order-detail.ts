@@ -162,6 +162,7 @@ export const orderDetailContent = {
     otherUrl: 'Tracking link (optional)',
     otherUrlPlaceholder: 'https://…',
     otherUrlHelp: 'The customer gets this link in the shipped email and on their order page.',
+    linkNeedsNumber: 'Add the tracking number too — the link is only saved with it.',
     openTracking: 'Check the tracking link',
     confirm: 'Fulfil items',
     cancel: 'Cancel',

@@ -138,6 +138,24 @@ describe('fulfilOrderLines', () => {
     expect(sh?.provider).toBe('Delhivery')
   })
 
+  it('keeps a pasted tracking link with no number, reading the AWB from it (#2488)', async () => {
+    const { storeId, orderId, lines } = await seed()
+    const picks = lines.map((l) => ({ lineId: l.id, quantity: l.quantity }))
+    const trackingUrl = 'https://app.rapidshyp.com/t/375997797418'
+
+    const result = await withStore(app, storeId, (tx) =>
+      fulfilOrderLines(
+        { tx, storeId },
+        { orderId, lines: picks, courier: 'RapidShyp', trackingUrl },
+      ),
+    )
+
+    expect(result.shipmentId).not.toBeNull()
+    const [sh] = await owner.select().from(shipment).where(eq(shipment.orderId, orderId))
+    expect(sh?.waybill).toBe('375997797418')
+    expect(sh?.trackingUrl).toBe(trackingUrl)
+  })
+
   it('packs an unpaid (cash on delivery) order without touching its payment status', async () => {
     const { storeId, orderId, lines } = await seed('unpaid')
     const picks = lines.map((l) => ({ lineId: l.id, quantity: l.quantity }))

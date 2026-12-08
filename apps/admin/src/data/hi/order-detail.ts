@@ -142,6 +142,7 @@ export default [
       otherUrl: 'ट्रैकिंग लिंक (वैकल्पिक)',
       otherUrlPlaceholder: 'https://…',
       otherUrlHelp: 'ग्राहक को यह लिंक शिप्ड ईमेल और अपने ऑर्डर पेज पर मिलता है।',
+      linkNeedsNumber: 'ट्रैकिंग नंबर भी डालें — लिंक सिर्फ़ नंबर के साथ सेव होता है।',
       openTracking: 'ट्रैकिंग लिंक जांचें',
       confirm: 'आइटम भेजें',
       cancel: 'रद्द करें',

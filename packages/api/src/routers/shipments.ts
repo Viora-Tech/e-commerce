@@ -404,7 +404,8 @@ export const shipmentsRouter = {
     .input(
       z.object({
         shipmentId: z.uuid(),
-        waybill: z.string().trim().min(1).max(60),
+        // May be empty when the tracking link carries the AWB; core reads it from the link.
+        waybill: z.string().trim().max(60),
         courier: z.string().trim().max(80).optional(),
         trackingUrl: z.union([z.url().max(500), z.literal('')]).optional(),
       }),

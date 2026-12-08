@@ -62,7 +62,8 @@ export const orderUndoRoutes = {
         /** The packed parcel; left out, the order's first one without tracking. */
         fulfillmentOrderId: z.uuid().optional(),
         courier: z.string().trim().max(60).optional(),
-        trackingNumber: z.string().trim().min(1).max(60),
+        // May be empty when the tracking link carries the AWB; core reads it from the link.
+        trackingNumber: z.string().trim().max(60),
         // Shown as a link to the shopper and in emails: web links only.
         trackingUrl: z
           .url({ protocol: /^https?$/ })

@@ -26,6 +26,7 @@ import { packingSnapshot } from '../order/profit-parcels'
 import { recomputeOrderStatuses } from '../order/recompute'
 import { assertWaybillFree, TrackingNumberTaken } from '../order/waybill-owner'
 import { insertOutboxEvent } from '../outbox/write'
+import { awbFromTrackingUrl } from './tracking-numbers'
 
 export type AddTrackingInput = {
   orderId: string
@@ -122,7 +123,10 @@ export async function addTrackingToParcel(
   input: AddTrackingInput,
   author: string | null = null,
 ): Promise<{ shipmentId: string }> {
-  const waybill = input.trackingNumber.trim()
+  // Only a tracking link pasted: its AWB, so the link is not dropped (#2488, 8 Dec 2026).
+  const waybill =
+    input.trackingNumber.trim() ||
+    (input.trackingUrl ? (awbFromTrackingUrl(input.trackingUrl) ?? '') : '')
   if (!waybill) throw new AddTrackingRefused('Enter a tracking number.', ctx.storeId)
   // One add at a time per order: a second click waits and then finds the parcel tracked.
   await ctx.tx.select({ id: order.id }).from(order).where(eq(order.id, input.orderId)).for('update')
