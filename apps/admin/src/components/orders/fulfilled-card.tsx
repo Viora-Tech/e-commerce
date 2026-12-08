@@ -1,11 +1,13 @@
 import { CheckIcon, PackageCheck } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
+import { useState } from 'react'
 import DataCard from '@/components/layout/data-card'
 import StatusChip from '@/components/layout/status-chip'
 import StatusLabel from '@/components/status/status-label'
 import { orderStatusCardsContent } from '@/data/order-cards'
 import { orderDetailContent } from '@/data/order-detail'
 import { useCopy, useFormat } from '@/hooks/use-copy'
+import AddTrackingDialog, { type AddTrackingTarget } from './add-tracking-dialog'
 import type { OrderDetail, OrderLine } from './order-detail-types'
 import OrderLinesTable from './order-lines-table'
 import StatusCardTitle from './status-card-title'
@@ -16,6 +18,8 @@ type FulfilledCardProps = {
   rows: { line: OrderLine; quantity: number }[]
   /** Row ⋯ › Mark as unfulfilled (that line only); undefined hides it. */
   onUnfulfil?: ((lineId: string) => void) | undefined
+  /** Row ⋯ › Add tracking (a packed parcel with no shipment); undefined hides it. */
+  addTracking?: AddTrackingTarget | undefined
   /** "Mark as delivered" on the title row; undefined when it does not apply or the banner has it. */
   onDelivered?: (() => void) | undefined
 }
@@ -28,11 +32,18 @@ const SHORT_DATE = { day: 'numeric', month: 'short' } as const
  * tracking · status) above the products. An order in several parcels shows each in the
  * Partly shipped card, so the line and number are left out there.
  */
-export default function FulfilledCard({ order, rows, onUnfulfil, onDelivered }: FulfilledCardProps) {
+export default function FulfilledCard({
+  order,
+  rows,
+  onUnfulfil,
+  addTracking,
+  onDelivered,
+}: FulfilledCardProps) {
   // Hooks
   const copy = useCopy(orderDetailContent)
   const cards = useCopy(orderStatusCardsContent)
   const fmt = useFormat()
+  const [addingTracking, setAddingTracking] = useState(false)
 
   // Render logic
   const live = order.parcels.filter((p) => p.status !== 'cancelled')
@@ -86,7 +97,15 @@ export default function FulfilledCard({ order, rows, onUnfulfil, onDelivered }: 
           <StatusLabel kind="shipment" value={shipment.status} variant="soft" />
         </p>
       ) : null}
-      <OrderLinesTable rows={rows} onUnfulfil={onUnfulfil} />
+      <OrderLinesTable
+        rows={rows}
+        onUnfulfil={onUnfulfil}
+        onAddTracking={addTracking ? () => setAddingTracking(true) : undefined}
+      />
+      <AddTrackingDialog
+        target={addingTracking ? (addTracking ?? null) : null}
+        onClose={() => setAddingTracking(false)}
+      />
     </DataCard>
   )
 }

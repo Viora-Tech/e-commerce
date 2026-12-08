@@ -211,9 +211,10 @@ describe('shipments.readyToShip', () => {
     expect(r.items.map((i) => [i.orderId, i.itemsCount])).toEqual([[mixed, 2]])
   })
 
-  it('lists a packed order again once its label was cancelled and nothing replaced it', async () => {
+  it('leaves out a packed order whose labels were all cancelled, as the Orders pill does (7 Dec 2026)', async () => {
     const m = await merchant('rebook@example.com', 'rebook')
-    const freed = await seedOrderWithLines(
+    // Cancelling unpacks (#2531): still packed with only cancelled labels means packed by hand.
+    const packedByHand = await seedOrderWithLines(
       m.storeId,
       { number: 1, paymentStatus: 'paid', fulfillmentStatus: 'fulfilled' },
       [{ quantity: 1 }],
@@ -223,8 +224,20 @@ describe('shipments.readyToShip', () => {
       { number: 2, paymentStatus: 'paid', fulfillmentStatus: 'fulfilled' },
       [{ quantity: 1 }],
     )
+    // A reshipped lost parcel: the recompute puts the order back to unfulfilled.
+    const reshipped = await seedOrderWithLines(
+      m.storeId,
+      { number: 3, paymentStatus: 'paid', fulfillmentStatus: 'unfulfilled' },
+      [{ quantity: 1 }],
+    )
     await owner.insert(shipment).values([
-      { storeId: m.storeId, orderId: freed, provider: 'fake', waybill: 'C1', status: 'cancelled' },
+      {
+        storeId: m.storeId,
+        orderId: packedByHand,
+        provider: 'fake',
+        waybill: 'C1',
+        status: 'cancelled',
+      },
       {
         storeId: m.storeId,
         orderId: rebooked,
@@ -233,13 +246,23 @@ describe('shipments.readyToShip', () => {
         status: 'cancelled',
       },
       { storeId: m.storeId, orderId: rebooked, provider: 'fake', waybill: 'L2', status: 'created' },
+      {
+        storeId: m.storeId,
+        orderId: reshipped,
+        provider: 'fake',
+        waybill: 'L3',
+        status: 'lost',
+        reshippedAt: new Date(),
+      },
     ])
     const r = await call(
       appRouter.shipments.readyToShip,
       { page: 1, perPage: 50 },
       { context: m.ctx },
     )
-    expect(r.items.map((i) => i.orderId)).toEqual([freed])
+    expect(r.items.map((i) => i.orderId)).toEqual([reshipped])
+    // The sidebar pill counts the same orders.
+    expect(await call(appRouter.orders.toShipCount, undefined, { context: m.ctx })).toBe(1)
   })
 
   it('lists one row per open parcel: Part 2 of 2 with its items, Part 1 shipped and why it waits', async () => {

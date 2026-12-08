@@ -2,12 +2,12 @@
 
 import { lowestEmiPaise } from '@commerce/core/emi'
 import type { EmiProvider } from '@commerce/plugin-emi/offer'
+import { Alert, AlertDescription } from '@commerce/ui/shadcn/alert'
 import { Input } from '@commerce/ui/shadcn/input'
 import { Switch } from '@commerce/ui/shadcn/switch'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import LoadFailedState from '@/components/apps/shared/load-failed-state'
-import NoticeBar from '@/components/layout/notice-bar'
 import PageHeader from '@/components/layout/page-header'
 import SaveBar from '@/components/layout/save-bar'
 import SectionPageSkeleton from '@/components/layout/section-page-skeleton'
@@ -27,6 +27,12 @@ type Settings = View['settings']
 /** Example price for the preview: ₹12,000, or the merchant's minimum when that is higher. */
 const PREVIEW_PAISE = 1_200_000
 
+/** The status line's tone: live is good news, off is quiet, anything else needs a look. */
+const TONE: Partial<Record<View['readiness'], 'success' | 'neutral' | 'warning'>> = {
+  ready: 'success',
+  off: 'neutral',
+}
+
 /** The one thing to tell; each provider row says what it still needs. */
 function statusOf(view: View, copy: (typeof emiContent)['status']): string {
   switch (view.readiness) {
@@ -44,7 +50,8 @@ function statusOf(view: View, copy: (typeof emiContent)['status']): string {
 /** Providers in one order (the server keeps a fixed one), so ticking back is not "unsaved". */
 const sorted = (s: Settings) => ({ ...s, providers: [...s.providers].sort() })
 
-/** On/off, which providers, lowest price, and a preview of the shopper's line. */
+/** On/off, which providers, lowest price, and a preview of the shopper's line, each in its own
+ *  card in the app frame like Loyalty and Affiliates (8 Dec 2026). */
 export default function SettingsPage() {
   // Hooks
   const copy = useCopy(emiContent)
@@ -115,7 +122,7 @@ export default function SettingsPage() {
       />
     )
   }
-  if (!view || !form) return <SectionPageSkeleton cards={2} />
+  if (!view || !form) return <SectionPageSkeleton cards={4} />
 
   // Render logic
   const status = statusOf(view, copy.status)
@@ -123,7 +130,8 @@ export default function SettingsPage() {
   const dirty = JSON.stringify(sorted(form)) !== JSON.stringify(sorted(view.settings))
 
   return (
-    <div className="flex flex-col gap-5">
+    // Loyalty's and Affiliates' column: about 50rem, centred, one card per setting.
+    <div className="mx-auto flex w-full max-w-[50rem] flex-col gap-5">
       <SaveBar
         open={dirty}
         message={copy.unsaved}
@@ -134,8 +142,10 @@ export default function SettingsPage() {
         saving={busy}
       />
       <PageHeader title={copy.title} summary={copy.subtitle} />
-      <NoticeBar>{status}</NoticeBar>
-      <SettingsCard>
+      <Alert tone={TONE[view.readiness] ?? 'warning'}>
+        <AlertDescription>{status}</AlertDescription>
+      </Alert>
+      <SettingsCard title={copy.show.title}>
         <SettingsRow label={copy.show.label} description={copy.show.help} htmlFor="emi-enabled">
           <Switch
             id="emi-enabled"
@@ -143,20 +153,22 @@ export default function SettingsPage() {
             onCheckedChange={(v) => patch({ enabled: v })}
           />
         </SettingsRow>
-        <SettingsRow label={copy.providers.title} description={copy.providers.help}>
-          <div className="flex flex-col gap-3">
-            {view.providers.map((p) => (
-              <ProviderOption
-                key={p.id}
-                id={p.id}
-                status={p.status}
-                checked={form.providers.includes(p.id)}
-                officialWidget={view.officialWidget}
-                onCheckedChange={(on) => toggleProvider(p.id, on)}
-              />
-            ))}
-          </div>
-        </SettingsRow>
+      </SettingsCard>
+      <SettingsCard title={copy.providers.title} description={copy.providers.help}>
+        <div className="flex flex-col gap-3">
+          {view.providers.map((p) => (
+            <ProviderOption
+              key={p.id}
+              id={p.id}
+              status={p.status}
+              checked={form.providers.includes(p.id)}
+              officialWidget={view.officialWidget}
+              onCheckedChange={(on) => toggleProvider(p.id, on)}
+            />
+          ))}
+        </div>
+      </SettingsCard>
+      <SettingsCard title={copy.minPrice.title}>
         <SettingsRow
           label={copy.minPrice.label}
           description={copy.minPrice.help}
@@ -170,15 +182,17 @@ export default function SettingsPage() {
             onChange={(e) => handleMinPrice(e.target.value)}
           />
         </SettingsRow>
-        <SettingsRow
-          label={copy.preview.title}
-          description={copy.preview.example(formatPaise(examplePaise))}
-        >
+      </SettingsCard>
+      <SettingsCard title={copy.preview.title}>
+        <div className="flex flex-col gap-1">
+          <span className="text-body text-muted-foreground">
+            {copy.preview.example(formatPaise(examplePaise))}
+          </span>
           <span className="text-body text-primary">
             {copy.preview.line(formatPaise(lowestEmiPaise(examplePaise)))}
           </span>
           <span className="text-caption text-muted-foreground">{copy.preview.note}</span>
-        </SettingsRow>
+        </div>
       </SettingsCard>
     </div>
   )

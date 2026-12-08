@@ -113,6 +113,13 @@ type ProviderConnectPageProps<R extends TestOutcome> = {
   below?: ReactNode
   /** Side cards beside the guide and form (Figma "Delhivery · Connect"): the connection, what it links, help. */
   aside?: ((ctx: ConnectContext<R>) => ReactNode) | undefined
+  /**
+   * Draw the page inside the app frame like Loyalty and Affiliates (owner, 8 Dec 2026): the
+   * centred column and a plain page header (the frame bar shows the app), the guide on top as
+   * the setup bar, the side cards in a right column the way the Affiliates program editor has
+   * its summary.
+   */
+  framed?: boolean
 }
 
 const alwaysTestable = () => true
@@ -134,6 +141,7 @@ export default function ProviderConnectPage<R extends TestOutcome>({
   extras,
   below,
   aside,
+  framed = false,
 }: ProviderConnectPageProps<R>) {
   // Hooks
   const storageScope = useStorageScope()
@@ -275,32 +283,138 @@ export default function ProviderConnectPage<R extends TestOutcome>({
     checkedAt,
   }
 
-  return (
+  const connectedAlert = connected ? (
+    <Alert tone="success">
+      <CircleCheck />
+      <AlertTitle>{apps.connectedHeading}</AlertTitle>
+      <AlertDescription>
+        {apps.connectedBody}{' '}
+        <Link href={routes.apps.page(providerId)} className="font-medium underline">
+          {apps.openApp}
+        </Link>
+      </AlertDescription>
+    </Alert>
+  ) : null
+  const formCard = (
+    <Card size="form">
+      <CardContent className="flex flex-col gap-5">
+        {mode ? (
+          <ConnectModeSwitch
+            providerId={providerId}
+            mode={mode}
+            values={values}
+            setField={setField}
+            providers={blob?.providers ?? {}}
+            onKeySet={handleKeySet}
+          />
+        ) : null}
+
+        {fields(ctx)}
+
+        <div className="flex flex-col gap-2">
+          <Button
+            loading={testState.status === 'testing'}
+            type="button"
+            variant="outline"
+            className="w-fit"
+            onClick={handleTest}
+            disabled={testState.status === 'testing' || !canTest(values)}
+          >
+            {/* `loading` draws the spinner in place of the icon. */}
+            <RefreshCw aria-hidden="true" />
+            {copy.testConnection}
+          </Button>
+          {testState.status === 'ok' ? (
+            <p className="flex items-center gap-1.5 text-body font-medium text-success">
+              <CircleCheck aria-hidden="true" className="size-4" />
+              {passedMessage ? passedMessage(testState.message, lastPassed) : testState.message}
+            </p>
+          ) : testState.status === 'error' ? (
+            // Figma "Test connection failed": the reason in a red box under the button.
+            <Alert tone="danger">
+              <CircleAlert />
+              <AlertDescription>{testState.message}</AlertDescription>
+            </Alert>
+          ) : null}
+          <p className="text-caption text-muted-foreground">{copy.testHint}</p>
+        </div>
+
+        {extras(ctx)}
+      </CardContent>
+    </Card>
+  )
+  const guideLink = (
+    <Button
+      variant="ghost"
+      nativeButton={false}
+      render={<a href={appGuideUrl(providerId)} target="_blank" rel="noreferrer" />}
+    >
+      {apps.viewGuide}
+      <ExternalLink aria-hidden="true" className="size-3.5" />
+    </Button>
+  )
+
+  const saveBar = (
+    <SaveBar
+      open={dirty}
+      message={copy.unsaved}
+      saveLabel={copy.saveLabel}
+      discardLabel={copy.discard}
+      onSave={handleSave}
+      onDiscard={handleDiscard}
+      saving={busy}
+    />
+  )
+
+  return framed ? (
+    <div
+      className={`mx-auto flex w-full flex-col gap-5 ${aside ? 'max-w-[64rem]' : 'max-w-[50rem]'}`}
+    >
+      {saveBar}
+      <PageHeader title={copy.title} summary={copy.intro} actions={guideLink} />
+      {error ? <SaveErrorAlert title={copy.saveFailedTitle} message={error} /> : null}
+      {loadFailed ? (
+        <LoadFailedState
+          size="page"
+          heading={apps.couldNotLoad.connection}
+          failed={loadFailed}
+          onRetry={() => setAttempt((n) => n + 1)}
+        />
+      ) : loading ? (
+        <div aria-busy="true" className="flex flex-col gap-5">
+          <DataCardSkeleton fields={0} lines={2} />
+          <DataCardSkeleton fields={3} />
+        </div>
+      ) : (
+        <>
+          {guide(ctx)}
+          {connectedAlert}
+          {aside ? (
+            <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+              <div className="flex flex-col gap-5">
+                {formCard}
+                {below}
+              </div>
+              {aside(ctx)}
+            </div>
+          ) : (
+            <>
+              {formCard}
+              {below}
+            </>
+          )}
+        </>
+      )}
+    </div>
+  ) : (
     <div className="flex flex-col gap-4">
-      <SaveBar
-        open={dirty}
-        message={copy.unsaved}
-        saveLabel={copy.saveLabel}
-        discardLabel={copy.discard}
-        onSave={handleSave}
-        onDiscard={handleDiscard}
-        saving={busy}
-      />
+      {saveBar}
       <PageHeader
         title={copy.title}
         subtitle={copy.intro}
         back={{ label: apps.title, href: routes.apps.page(providerId) }}
         lead={{ kind: 'logo', node: <AppLogo id={providerId} icon={null} size={48} /> }}
-        actions={
-          <Button
-            variant="ghost"
-            nativeButton={false}
-            render={<a href={appGuideUrl(providerId)} target="_blank" rel="noreferrer" />}
-          >
-            {apps.viewGuide}
-            <ExternalLink aria-hidden="true" className="size-3.5" />
-          </Button>
-        }
+        actions={guideLink}
       />
       {error ? <SaveErrorAlert title={copy.saveFailedTitle} message={error} /> : null}
 
@@ -341,66 +455,8 @@ export default function ProviderConnectPage<R extends TestOutcome>({
 
           <div className="flex flex-col gap-6">
             {aside ? guide(ctx) : null}
-            {connected ? (
-              <Alert tone="success">
-                <CircleCheck />
-                <AlertTitle>{apps.connectedHeading}</AlertTitle>
-                <AlertDescription>
-                  {apps.connectedBody}{' '}
-                  <Link href={routes.apps.page(providerId)} className="font-medium underline">
-                    {apps.openApp}
-                  </Link>
-                </AlertDescription>
-              </Alert>
-            ) : null}
-            <Card size="form">
-              <CardContent className="flex flex-col gap-5">
-                {mode ? (
-                  <ConnectModeSwitch
-                    providerId={providerId}
-                    mode={mode}
-                    values={values}
-                    setField={setField}
-                    providers={blob?.providers ?? {}}
-                    onKeySet={handleKeySet}
-                  />
-                ) : null}
-
-                {fields(ctx)}
-
-                <div className="flex flex-col gap-2">
-                  <Button
-                    loading={testState.status === 'testing'}
-                    type="button"
-                    variant="outline"
-                    className="w-fit"
-                    onClick={handleTest}
-                    disabled={testState.status === 'testing' || !canTest(values)}
-                  >
-                    {/* `loading` draws the spinner in place of the icon. */}
-                    <RefreshCw aria-hidden="true" />
-                    {copy.testConnection}
-                  </Button>
-                  {testState.status === 'ok' ? (
-                    <p className="flex items-center gap-1.5 text-body font-medium text-success">
-                      <CircleCheck aria-hidden="true" className="size-4" />
-                      {passedMessage
-                        ? passedMessage(testState.message, lastPassed)
-                        : testState.message}
-                    </p>
-                  ) : testState.status === 'error' ? (
-                    // Figma "Test connection failed": the reason in a red box under the button.
-                    <Alert tone="danger">
-                      <CircleAlert />
-                      <AlertDescription>{testState.message}</AlertDescription>
-                    </Alert>
-                  ) : null}
-                  <p className="text-caption text-muted-foreground">{copy.testHint}</p>
-                </div>
-
-                {extras(ctx)}
-              </CardContent>
-            </Card>
+            {connectedAlert}
+            {formCard}
             {below}
           </div>
           {aside ? aside(ctx) : null}

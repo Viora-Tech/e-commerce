@@ -17,11 +17,13 @@ import { usePermissions } from '@/hooks/use-permissions'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
 import { routes } from '@/lib/routes'
+import { addTrackingTarget } from './add-tracking-dialog'
 import CancelOrderDialog from './cancel-order-dialog'
 import CollectPaymentDialog from './collect-payment-dialog'
 import HoldFulfillmentDialog from './hold-fulfillment-dialog'
 import ImportedOrderCard from './imported-order-card'
 import LineItemsCard from './line-items-card'
+import { liveLabels } from './live-labels'
 import MarkDeliveredDialog from './mark-delivered-dialog'
 import { openOrderStatusPage } from './open-status-page'
 import OrderActions from './order-actions'
@@ -51,7 +53,6 @@ import ShipmentPanel from './shipment-panel'
 import TimelineCard from './timeline-card'
 import UnfulfilledCard from './unfulfilled-card'
 import { useDuplicateOrder } from './use-duplicate-order'
-import { liveLabels } from './live-labels'
 import { useOrderAppActions } from './use-order-app-actions'
 import { useOrderMessages } from './use-order-messages'
 import { useOrderUndo } from './use-order-undo'
@@ -304,6 +305,7 @@ export default function OrderView({ order, appCards = [], appActions = [], back 
               onViewStatusPage={handleViewStatusPage}
               onMarkNotDelivered={canArchive ? undo.markNotDelivered : undefined}
               onMarkNotShipped={canFulfilOrders ? undo.markNotShipped : undefined}
+              addTracking={addTrackingTarget(order, canFulfilOrders && !readOnly)}
               onRestore={hasPermission(permissions.ORDERS_CANCEL) ? undo.restore : undefined}
               onDuplicate={
                 duplicateOrder.allowed && !readOnly
@@ -378,6 +380,7 @@ export default function OrderView({ order, appCards = [], appActions = [], back 
             order={order}
             unfulfilledShown={!readOnly && order.status !== 'cancelled'}
             onUnfulfilLine={canFulfilOrders && !readOnly ? undo.markLineNotShipped : undefined}
+            addTracking={addTrackingTarget(order, canFulfilOrders && !readOnly)}
             onDelivered={canDeliver ? () => handleMove('delivered') : undefined}
           />
           <PaymentCard

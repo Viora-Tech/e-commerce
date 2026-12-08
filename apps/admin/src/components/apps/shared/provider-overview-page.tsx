@@ -9,7 +9,7 @@
  * WHERE: components/apps/{delhivery,shiprocket,rapidshyp,decentro}/overview-page.tsx.
  */
 
-import { CircleCheck, InfoIcon, PlugConnect } from '@commerce/ui/icons'
+import { PlugConnect } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Skeleton } from '@commerce/ui/shadcn/skeleton'
 import Link from 'next/link'
@@ -22,6 +22,7 @@ import { useLoad } from '@/hooks/use-load'
 import { routes } from '@/lib/routes'
 import { useStorageScope } from '@/lib/storage-scope'
 import LoadFailedState from './load-failed-state'
+import OverviewListCard, { type OverviewList } from './overview-list-card'
 import {
   type FieldValues,
   loadProviderSettings,
@@ -36,16 +37,6 @@ type OverviewCopy = {
   connectCta: string
   connected: string
   connectedAndTested: string
-}
-
-export type OverviewList = {
-  heading: string
-  items: string[]
-  bulleted?: boolean
-  /** Every item is something the app cannot do yet: an info mark, muted, never a green tick. */
-  unavailable?: boolean | undefined
-  /** What the provider cannot do yet, under the list with an info mark (Figma "Delhivery · Overview"). */
-  notAvailable?: string[] | undefined
 }
 
 type ProviderOverviewPageProps = {
@@ -63,6 +54,8 @@ type ProviderOverviewPageProps = {
   /** Cards after the lists (a courier's tracking webhook address). */
   footer?: ReactNode
 }
+
+export type { OverviewList }
 
 type Status = { connected: boolean; saved: FieldValues }
 
@@ -146,37 +139,7 @@ export default function ProviderOverviewPage({
       </DataCard>
 
       {lists.map((list) => (
-        <DataCard key={list.heading} title={list.heading}>
-          <ul
-            className={list.bulleted ? 'flex list-disc flex-col gap-2 pl-5' : 'flex flex-col gap-2'}
-          >
-            {list.items.map((item) => (
-              <li
-                key={item}
-                className={
-                  list.bulleted
-                    ? 'text-body text-muted-foreground'
-                    : list.unavailable
-                      ? 'flex items-start gap-2 text-body text-muted-foreground'
-                      : 'flex items-start gap-2 text-body text-foreground'
-                }
-              >
-                {list.bulleted ? null : list.unavailable ? (
-                  <InfoIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-                ) : (
-                  <CircleCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-success" />
-                )}
-                {item}
-              </li>
-            ))}
-            {(list.notAvailable ?? []).map((item) => (
-              <li key={item} className="flex items-start gap-2 text-body text-muted-foreground">
-                <InfoIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-                {item}
-              </li>
-            ))}
-          </ul>
-        </DataCard>
+        <OverviewListCard key={list.heading} list={list} />
       ))}
       {footer}
     </div>

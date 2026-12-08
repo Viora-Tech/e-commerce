@@ -21,6 +21,7 @@ import { useCopy } from '@/hooks/use-copy'
 import { ORDER_MENU_CLASS, orderActionItems } from '@/lib/order-action-menu'
 import { type MoveFacts, nextOrderMove, orderUndos } from '@/lib/order-next-move'
 import { routes } from '@/lib/routes'
+import AddTrackingDialog, { type AddTrackingTarget } from './add-tracking-dialog'
 import ShipmentChoicePicker, { type ShipmentChoice } from './shipment-choice'
 
 type OrderActionsProps = {
@@ -57,6 +58,8 @@ type OrderActionsProps = {
   onMarkNotDelivered?: (() => void) | undefined
   /** Packed items back to To ship when no courier booking is live (a label cancelled earlier). */
   onMarkNotShipped?: (() => void) | undefined
+  /** "Add tracking": a packed parcel with no shipment (Shipped yourself, no number); undefined hides it. */
+  addTracking?: AddTrackingTarget | undefined
   /** "Restore order": a cancelled order back to open; shown only on a cancelled order. */
   onRestore?: (() => void) | undefined
   /** Starts a new draft from this order ("Duplicate order"); undefined hides it. */
@@ -108,6 +111,7 @@ export default function OrderActions({
   onViewStatusPage,
   onMarkNotDelivered,
   onMarkNotShipped,
+  addTracking,
   onRestore,
   onDuplicate,
   onArchive,
@@ -131,7 +135,7 @@ export default function OrderActions({
   const menu = useCopy(orderActionsMenuContent)
   const [confirm, setConfirm] = useState<'cancelShipment' | null>(null)
   const [pickedShipment, setPickedShipment] = useState<string | null>(null)
-  const choosing = shipmentChoices.length > 1
+  const [addingTracking, setAddingTracking] = useState(false)
 
   // Event handlers
   const handleCopyNumber = async () => {
@@ -141,6 +145,7 @@ export default function OrderActions({
   }
 
   // Render logic
+  const choosing = shipmentChoices.length > 1
   const move = readOnly
     ? undefined
     : nextOrderMove(status, paymentStatus, fulfillmentStatus, moveFacts)
@@ -217,6 +222,8 @@ export default function OrderActions({
             markNotShipped: onMarkNotShipped &&
               undos.unfulfil &&
               !readOnly && { disabled: busy, onSelect: onMarkNotShipped },
+            addTracking: addTracking &&
+              !readOnly && { disabled: busy, onSelect: () => setAddingTracking(true) },
             markNotDelivered: onMarkNotDelivered &&
               undos.undeliver &&
               !readOnly && { disabled: busy, onSelect: onMarkNotDelivered },
@@ -273,6 +280,10 @@ export default function OrderActions({
           />
         ) : null}
       </ConfirmDialog>
+      <AddTrackingDialog
+        target={addingTracking ? (addTracking ?? null) : null}
+        onClose={() => setAddingTracking(false)}
+      />
     </div>
   )
 }

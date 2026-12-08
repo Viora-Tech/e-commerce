@@ -1,6 +1,7 @@
 'use client'
 
 import {
+  awbFromTrackingUrl,
   COURIERS,
   type Courier,
   type CourierId,
@@ -44,6 +45,8 @@ export const EMPTY_TRACKING: TrackingDraft = {
 type TrackingFieldsProps = {
   value: TrackingDraft
   onChange: (next: TrackingDraft) => void
+  /** Overrides the tracking number placeholder (Add tracking, where the number is required). */
+  placeholder?: string
 }
 
 /** The courier name and tracking link the fulfilment is saved with. */
@@ -72,7 +75,7 @@ export function trackingPayload(d: TrackingDraft): {
  * Tracking number first, like Shopify: pasting one picks the courier its
  * format belongs to, and the searchable list is always there to change it.
  */
-export default function TrackingFields({ value, onChange }: TrackingFieldsProps) {
+export default function TrackingFields({ value, onChange, placeholder }: TrackingFieldsProps) {
   // Hooks
   const copy = useCopy(orderDetailContent)
 
@@ -86,6 +89,14 @@ export default function TrackingFields({ value, onChange }: TrackingFieldsProps)
     onChange({ ...value, trackingNumber, courierId: guess.courier ?? 'other' })
   }
 
+  /* Only a link pasted, no number (#2488, 8 Dec 2026): the number is read from the link, since
+     the link is saved only with one. The courier stays "Other" so the link is kept; the
+     "Could be" hints offer the couriers the number fits. */
+  const handleLink = (otherUrl: string) => {
+    const awb = value.trackingNumber.trim() ? null : awbFromTrackingUrl(otherUrl)
+    onChange(awb ? { ...value, otherUrl, trackingNumber: awb } : { ...value, otherUrl })
+  }
+
   const handlePick = (courier: Courier | null) => {
     onChange({ ...value, courierId: courier?.id ?? 'other', picked: true })
   }
@@ -94,8 +105,12 @@ export default function TrackingFields({ value, onChange }: TrackingFieldsProps)
   const c = copy.fulfilDialog
   const guess = detectCourier(value.trackingNumber)
   const selected = courierById(value.courierId)
-  const detected = !value.picked && guess.courier ? courierById(guess.courier) : null
+  const detected =
+    !value.picked && guess.courier && guess.courier === value.courierId
+      ? courierById(guess.courier)
+      : null
   const hints = value.courierId === 'other' ? guess.candidates : []
+  const linkWithoutNumber = !value.trackingNumber.trim() && !!(value.otherUrl ?? '').trim()
   const link = value.trackingNumber.trim()
     ? trackingUrlFor(value.courierId, value.trackingNumber)
     : null
@@ -107,7 +122,7 @@ export default function TrackingFields({ value, onChange }: TrackingFieldsProps)
         <Input
           id="fulfil-tracking"
           value={value.trackingNumber}
-          placeholder={c.trackingPlaceholder}
+          placeholder={placeholder ?? c.trackingPlaceholder}
           autoComplete="off"
           spellCheck={false}
           onChange={(e) => handleNumber(e.target.value)}
@@ -184,9 +199,11 @@ export default function TrackingFields({ value, onChange }: TrackingFieldsProps)
             value={value.otherUrl ?? ''}
             maxLength={500}
             placeholder={c.otherUrlPlaceholder}
-            onChange={(e) => onChange({ ...value, otherUrl: e.target.value })}
+            onChange={(e) => handleLink(e.target.value)}
           />
-          <FieldDescription>{c.otherUrlHelp}</FieldDescription>
+          <FieldDescription>
+            {linkWithoutNumber ? c.linkNeedsNumber : c.otherUrlHelp}
+          </FieldDescription>
         </Field>
       ) : null}
     </div>

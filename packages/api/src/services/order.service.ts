@@ -13,6 +13,7 @@ import {
   refundPayment,
   resolvePaymentProviders,
   UNPAID_PAYMENT_STATUSES,
+  untrackedParcels,
 } from '@commerce/core'
 import type { StoreTx } from '@commerce/db'
 import {
@@ -181,6 +182,8 @@ export async function getOrder(tx: StoreTx, id: string) {
     ...(await orderParcelsWithCharges(tx, id, o.shipping)),
     /** Fulfilment on hold (#1011): why, who and when; null while it can ship. */
     hold: await orderHold(tx, id),
+    /** Packed parcels with no live shipment: where "Add tracking" is offered (#2529). */
+    untrackedParcels: await untrackedParcels(tx, id),
   }
 }
 

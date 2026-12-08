@@ -4,6 +4,7 @@ import account from './account'
 import actionMenu from './action-menu'
 import activity from './activity'
 import activityLog from './activity-log'
+import addTracking from './add-tracking'
 import affiliateCreatives from './affiliate-creatives'
 import affiliateFilters from './affiliate-filters'
 import affiliatePortalDomain from './affiliate-portal-domain'
@@ -247,6 +248,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...sharedParcel,
   ...activityLog,
   ...account,
+  ...addTracking,
   ...affiliates,
   ...affiliatesLayout,
   ...affiliateCreatives,

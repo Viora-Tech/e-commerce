@@ -238,6 +238,7 @@ export default [
     courierPlaceholder: 'Blue Dart',
     trackingUrl: 'ट्रैकिंग लिंक',
     trackingUrlPlaceholder: 'https://',
+    linkNeedsNumber: 'ट्रैकिंग नंबर भी डालें — लिंक सिर्फ़ नंबर के साथ सेव होता है।',
     cancel: 'रद्द करें',
     save: 'सेव करें',
     saved: 'ट्रैकिंग की जानकारी सेव हो गई',

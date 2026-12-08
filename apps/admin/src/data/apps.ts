@@ -24,6 +24,8 @@ export const appsContent = {
     builtBy: (brand: string) => `Built by ${brand}`,
   },
   viewGuide: 'View setup guide',
+  /** The setup bar's accessible name on an app's Overview and Connect pages. */
+  setupSteps: 'Setup steps',
   connectedHeading: 'Connected',
   connectedBody: 'Your account works and is saved.',
   openApp: 'Open app',

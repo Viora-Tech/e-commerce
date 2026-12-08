@@ -51,6 +51,7 @@ import PoLinesCard from './po-lines-card'
 import PoNameCard from './po-name-card'
 import ReceiveDialog from './receive-dialog'
 import ShipmentLinkCard from './shipment-link-card'
+import SoldOrdersCostDialog from './sold-orders-cost-dialog'
 import SupplierCard from './supplier-card'
 
 type PurchaseOrderFormProps = {
@@ -62,7 +63,7 @@ type PurchaseOrderFormProps = {
   aiReading: boolean
 }
 
-type Dialog = 'receive' | 'close' | 'cancel' | 'delete' | 'email' | null
+type Dialog = 'receive' | 'close' | 'cancel' | 'delete' | 'email' | 'soldCost' | null
 
 const LIST = routes.stock.purchaseOrders()
 
@@ -159,9 +160,11 @@ export default function PurchaseOrderForm({
   const handleSave = () => {
     setPending('save')
     return run(async () => {
-      const id = await persist()
+      // Only "Also update the cost on orders already sold" ticked: nothing to save first.
+      const unchanged = po !== null && JSON.stringify(form) === saved
+      const id = po && unchanged ? po.id : await persist()
       if (!id) return
-      toast.success(po ? copy.saved : copy.created)
+      if (!unchanged) toast.success(po ? copy.saved : copy.created)
       if (pastOrders) await updatePastOrders({ purchaseOrderId: id }, pastCopy)
       setPastOrders(false)
       reopen(id)
@@ -210,7 +213,10 @@ export default function PurchaseOrderForm({
       router.push(LIST)
     })
 
-  const handleDiscard = () => setForm(JSON.parse(saved) as PoForm)
+  const handleDiscard = () => {
+    setForm(JSON.parse(saved) as PoForm)
+    setPastOrders(false)
+  }
 
   const handlePdf = (mode: 'open' | 'download') =>
     run(async () => {
@@ -316,6 +322,7 @@ export default function PurchaseOrderForm({
                 onDownload={() => handlePdf('download')}
                 onEmail={() => setDialog('email')}
                 onDuplicate={handleDuplicate}
+                onUseCost={() => setDialog('soldCost')}
               />
             }
           />
@@ -399,7 +406,7 @@ export default function PurchaseOrderForm({
       }
     >
       <SaveBar
-        open={dirty && po !== null && !finished}
+        open={(dirty || pastOrders) && po !== null && !finished}
         message={copy.unsaved}
         saveLabel={busy ? copy.saving : copy.save}
         discardLabel={copy.discard}
@@ -414,6 +421,14 @@ export default function PurchaseOrderForm({
           open={dialog === 'receive'}
           onOpenChange={(open) => setDialog(open ? 'receive' : null)}
           onReceived={() => router.refresh()}
+        />
+      ) : null}
+      {po ? (
+        <SoldOrdersCostDialog
+          purchaseOrderId={po.id}
+          open={dialog === 'soldCost'}
+          onOpenChange={(open) => setDialog(open ? 'soldCost' : null)}
+          onDone={() => router.refresh()}
         />
       ) : null}
       {po ? (

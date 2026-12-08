@@ -23,24 +23,30 @@ export default function SupplierPicker({ disabled, onPick }: SupplierPickerProps
   const [search, setSearch] = useState('')
   const [results, setResults] = useState<Hit[]>([])
   const [creating, setCreating] = useState(false)
+  const [open, setOpen] = useState(false)
 
+  // Clicking the empty box lists saved suppliers right away; typing filters them.
   useEffect(() => {
-    if (search.trim() === '') {
+    const typed = search.trim() !== ''
+    if (!typed && !open) {
       setResults([])
       return
     }
     let cancelled = false
-    const timer = setTimeout(() => {
-      api.suppliers
-        .list({ search, perPage: 8 })
-        .then((r) => !cancelled && setResults(r.rows))
-        .catch(() => !cancelled && setResults([]))
-    }, 250)
+    const timer = setTimeout(
+      () => {
+        api.suppliers
+          .list(typed ? { search, perPage: 8 } : { perPage: 8 })
+          .then((r) => !cancelled && setResults(r.rows))
+          .catch(() => !cancelled && setResults([]))
+      },
+      typed ? 250 : 0,
+    )
     return () => {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [search])
+  }, [search, open])
 
   // Event handlers
   const handlePick = (supplier: PickedSupplier) => {
@@ -60,6 +66,7 @@ export default function SupplierPicker({ disabled, onPick }: SupplierPickerProps
         disabled={disabled}
         query={search}
         onQueryChange={setSearch}
+        onOpenChange={setOpen}
         items={results}
         itemKey={(r) => r.id}
         onPick={handlePick}

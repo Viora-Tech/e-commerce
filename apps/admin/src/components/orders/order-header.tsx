@@ -94,7 +94,7 @@ export default function OrderHeader({ order, actions, back }: OrderHeaderProps) 
         }
         summary={
           <>
-            <span title={fmt.dateTime(order.placedAt)}>{copy.placed(fmt.ago(order.placedAt))}</span>
+            {copy.placed(fmt.dateTime(order.placedAt), fmt.ago(order.placedAt))}
             {paidVia ? (
               <>
                 {' · '}

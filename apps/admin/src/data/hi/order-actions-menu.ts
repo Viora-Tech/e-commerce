@@ -18,6 +18,7 @@ export default [
       printPickList: 'पिक लिस्ट प्रिंट करें',
       printInvoices: 'इनवॉइस प्रिंट करें',
       markNotShipped: 'अनफ़ुलफ़िल्ड मार्क करें',
+      addTracking: 'ट्रैकिंग जोड़ें',
       markNotDelivered: 'डिलीवर नहीं हुआ मार्क करें',
       cancelShipment: 'शिपमेंट रद्द करें',
       markPaid: 'पेमेंट हो गया मार्क करें',

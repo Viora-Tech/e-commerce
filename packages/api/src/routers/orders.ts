@@ -1,5 +1,6 @@
 import { settingsSecret } from '@commerce/config'
 import {
+  awbFromTrackingUrl,
   CommerceError,
   CourierChargeInputSchema,
   courierOrdersForOrder,
@@ -222,7 +223,8 @@ export const ordersRouter = {
       }
       const providerId = // a courier named by hand that is a connected app: that app (#2462)
         input.providerId ??
-        (input.trackingNumber && !input.sameBoxAs
+        ((input.trackingNumber || (input.trackingUrl && awbFromTrackingUrl(input.trackingUrl))) &&
+        !input.sameBoxAs
           ? await connectedCourierApp(tx, scope.storeId, shipping, settingsSecret(), input.courier)
           : undefined)
       // order.fulfilled is written by the recompute inside, on the last unit packed.

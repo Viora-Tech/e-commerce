@@ -24,9 +24,6 @@ export const assistantContent = {
     preparing: 'Preparing the change…',
     stopped: 'Stopped.',
     failed: 'Sorry, that did not work. Please try again.',
-    sources: (n: number) => (n === 1 ? 'Data used' : `Data used (${n})`),
-    sourcesHide: 'Hide data',
-    shared: (what: string) => `Shared with the AI: ${what}.`,
     /** Seconds since the question was sent, beside the loader ("4.2s"). */
     elapsed: (seconds: string) => `${seconds}s`,
     dictate: 'Speak your question',
@@ -87,13 +84,6 @@ export const assistantContent = {
       listCollections: ['Top products this month?', 'Which products are running out?'],
       analyticsQuery: ['Show the same for last month', 'Which products sold most this week?'],
     } as Record<string, string[]>,
-  },
-
-  /** The insight card over an answer's chart: one line with the number. */
-  insight: {
-    total: (what: string) => `${what} in total`,
-    latest: (what: string) => `${what}, latest`,
-    top: (name: string) => `${name} leads`,
   },
 
   pages: {
@@ -160,55 +150,6 @@ export const assistantContent = {
     orderDetails: 'the order',
     analyticsQuery: 'store numbers',
   } as Record<string, string>,
-
-  /** A table and chart under an answer (#192), straight from the store's numbers. */
-  table: {
-    label: (what: string) => `Table: ${what}`,
-    rows: (n: number) => (n === 1 ? '1 row' : `${n} rows`),
-    open: 'Open as report',
-    live: 'Opens as a custom query, so the numbers stay up to date.',
-    snapshot: 'Opens as a snapshot: these numbers will not update.',
-    /** Above the query an analytics answer ran, shown with its table (Sidekick-style). */
-    queryUsed: 'Query used',
-    /** Status chips over a table (Beautiful UI Filter Table). */
-    all: 'All',
-    filterBy: 'Filter by status',
-  },
-
-  /** "Show query": which lookup ran and with what, in plain words. */
-  query: {
-    show: 'Show query',
-    hide: 'Hide query',
-    ran: (what: string) => `Looked up ${what}`,
-    noInputs: 'with the usual settings',
-    inputs: {
-      period: 'Period',
-      days: 'Days',
-      from: 'From',
-      to: 'To',
-      limit: 'How many',
-      threshold: 'Stock at or below',
-      olderThanDays: 'Waiting more than (days)',
-      search: 'Search',
-      tag: 'Tag',
-      collection: 'Collection',
-      product: 'Product',
-      number: 'Order number',
-      query: 'Search',
-      sectionId: 'Section',
-    } as Record<string, string>,
-    periods: {
-      days: 'last N days',
-      today: 'today',
-      yesterday: 'yesterday',
-      this_week: 'this week',
-      last_week: 'last week',
-      this_month: 'this month',
-      last_month: 'last month',
-      this_year: 'this year',
-      custom: 'chosen dates',
-    } as Record<string, string>,
-  },
 
   card: {
     approve: 'Approve',

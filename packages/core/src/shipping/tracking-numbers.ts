@@ -277,3 +277,65 @@ export function trackingUrlFor(courierId: string, trackingNumber: string): strin
   if (!page || !n) return null
   return page.includes('{n}') ? page.replace('{n}', encodeURIComponent(n)) : page
 }
+
+/** Query keys couriers put the AWB under (`?awb=`, `?waybill=`, `?tracking_id=`, …), lower-cased. */
+const AWB_QUERY_KEYS = [
+  'awb',
+  'awbno',
+  'awb_no',
+  'waybill',
+  'tracking_id',
+  'trackingid',
+  'tracking_number',
+  'trackingnumber',
+  'trackno',
+  'track_no',
+]
+
+/** 8 to 20 letters and digits with at least six digits: an AWB, not a word or a page name. */
+function looksLikeAwb(s: string): boolean {
+  return /^[A-Za-z0-9]{8,20}$/.test(s) && (s.match(/\d/g)?.length ?? 0) >= 6
+}
+
+function segmentAfter(segments: string[], marker: string): string | undefined {
+  const i = segments.findIndex((s) => s.toLowerCase() === marker)
+  return i >= 0 ? segments[i + 1] : undefined
+}
+
+/**
+ * The tracking number inside a courier tracking link, for when the merchant pastes only the
+ * link (owner, 8 Dec 2026: #2488 lost its RapidShyp link twice, the link being saved only with
+ * a number). Reads RapidShyp `/t/<awb>`, Shiprocket `/tracking/<awb>`, Delhivery
+ * `/track/package/<awb>`, `?awb=` / `?waybill=` / `?tracking_id=` style params, and otherwise
+ * a last path segment shaped like an AWB. Null when unsure: home pages, words, short ids.
+ */
+export function awbFromTrackingUrl(raw: string): string | null {
+  let url: URL
+  try {
+    url = new URL(raw.trim())
+  } catch {
+    return null
+  }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return null
+  const candidates: (string | undefined)[] = []
+  for (const [key, value] of url.searchParams) {
+    if (AWB_QUERY_KEYS.includes(key.toLowerCase())) candidates.push(value.trim())
+  }
+  const segments = url.pathname
+    .split('/')
+    .filter(Boolean)
+    .map((s) => {
+      try {
+        return decodeURIComponent(s)
+      } catch {
+        return s
+      }
+    })
+  const host = url.hostname.toLowerCase()
+  if (host.endsWith('rapidshyp.com')) candidates.push(segmentAfter(segments, 't'))
+  if (host.includes('shiprocket')) candidates.push(segmentAfter(segments, 'tracking'))
+  if (host.endsWith('delhivery.com')) candidates.push(segmentAfter(segments, 'package'))
+  candidates.push(segments.at(-1))
+  const found = candidates.find((c): c is string => !!c && looksLikeAwb(c))
+  return found ? found.toUpperCase() : null
+}

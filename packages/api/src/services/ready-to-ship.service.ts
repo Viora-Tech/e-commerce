@@ -57,15 +57,10 @@ type ReadyToShipRow = {
 const readyToShipWhere = () =>
   and(
     inArray(order.paymentStatus, ['paid', 'partially_paid']),
-    or(
-      inArray(order.fulfillmentStatus, ['unfulfilled', 'partially_fulfilled']),
-      /* Packed, but its label was cancelled and nothing replaced it: back on the list to book. */
-      and(
-        eq(order.fulfillmentStatus, 'fulfilled'),
-        sql`exists (select 1 from ${shipment} where ${shipment.orderId} = ${order.id} and (${shipment.status} = 'cancelled' or (${shipment.status} = 'lost' and ${shipment.reshippedAt} is not null)))`,
-        sql`not exists (select 1 from ${shipment} where ${shipment.orderId} = ${order.id} and ${shipment.status} not in ('cancelled', 'rto') and not (${shipment.status} = 'lost' and ${shipment.reshippedAt} is not null))`,
-      ),
-    ),
+    // The stored status alone, as the Orders pill and Orders › Unfulfilled read it (7 Dec 2026):
+    // cancelling a label unpacks its items, so a packed order with only cancelled labels was
+    // packed again by hand, and a reshipped lost parcel is already back to unfulfilled (#2531).
+    inArray(order.fulfillmentStatus, ['unfulfilled', 'partially_fulfilled']),
     sql`${order.status} != 'cancelled'`,
     // Something on the order needs a courier: gift cards, services and downloads do not.
     sql`exists (select 1 from ${orderLine} l where l.order_id = ${order.id} and l.requires_shipping and not l.gift_card)`,
@@ -77,8 +72,8 @@ const readyToShipWhere = () =>
 
 /**
  * One To book row per open parcel (Figma 918:10520): a parcel still holding units to send. An
- * order with none (older orders without parcels, a packed order whose label was cancelled) is
- * one row with no parcel, as before.
+ * order with none (older orders without parcels, a reshipped lost parcel) is one row with no
+ * parcel, as before.
  */
 const openParcel = alias(fulfillmentOrder, 'open_parcel')
 const openParcelOn = () =>

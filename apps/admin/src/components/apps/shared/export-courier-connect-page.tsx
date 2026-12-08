@@ -20,11 +20,13 @@ import CourierConnectAside from '@/components/apps/shared/courier-connect-aside'
 import CourierConnectGuide, {
   type CourierGuideCopy,
 } from '@/components/apps/shared/courier-connect-guide'
+import CourierSetupBar from '@/components/apps/shared/courier-setup-bar'
 import ProviderConnectPage, {
   type ConnectContext,
   type TestOutcome,
 } from '@/components/apps/shared/provider-connect-page'
 import type { FieldValues } from '@/components/apps/shared/provider-settings'
+import { appsContent } from '@/data/apps'
 import { courierConnectContent } from '@/data/courier-apps'
 import { useCopy } from '@/hooks/use-copy'
 
@@ -55,6 +57,8 @@ type ExportCourierConnectPageProps = {
   /** Extra saved values the extra boxes start from. */
   extraValues?: FieldValues | undefined
   test: (values: FieldValues) => Promise<TestOutcome>
+  /** Inside the app frame like Loyalty (ShipGlobal, 8 Dec 2026): the guide as the setup bar. */
+  framed?: boolean
 }
 
 type Ctx = ConnectContext<TestOutcome>
@@ -118,25 +122,36 @@ export default function ExportCourierConnectPage({
   extraFields,
   extraValues,
   test,
+  framed = false,
 }: ExportCourierConnectPageProps) {
   // Hooks
   const courierConnectCopy = useCopy(courierConnectContent)
+  const apps = useCopy(appsContent)
 
   // Helpers
   const renderGuide = ({ values, opened, onOpen }: Ctx) => {
     const step2Done = filled(values[keyField]) && filled(values[secretField])
-    return (
+    const step3Done =
+      step2Done &&
+      filled(values[accountField]) &&
+      filled(values.originCity) &&
+      /^\d{6}$/.test((values.originPincode ?? '').trim())
+    return framed ? (
+      <CourierSetupBar
+        label={apps.setupSteps}
+        copy={copy}
+        openedDashboard={opened}
+        onOpenDashboard={onOpen}
+        step2Done={step2Done}
+        step3Done={step3Done}
+      />
+    ) : (
       <CourierConnectGuide
         copy={copy}
         openedDashboard={opened}
         onOpenDashboard={onOpen}
         step2Done={step2Done}
-        step3Done={
-          step2Done &&
-          filled(values[accountField]) &&
-          filled(values.originCity) &&
-          /^\d{6}$/.test((values.originPincode ?? '').trim())
-        }
+        step3Done={step3Done}
       />
     )
   }
@@ -197,6 +212,7 @@ export default function ExportCourierConnectPage({
       fields={renderFields}
       extras={renderExtras}
       aside={renderAside}
+      framed={framed}
     />
   )
 }

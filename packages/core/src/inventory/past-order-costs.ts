@@ -18,7 +18,7 @@ import { lockCostingGroup } from './costing'
 import { divRound } from './landed-cost'
 
 /** Purchase orders whose landed cost is real enough to give to sold orders. */
-const COSTED_STATUSES = ['ordered', 'partially_received', 'received', 'closed'] as const
+export const COSTED_STATUSES = ['ordered', 'partially_received', 'received', 'closed'] as const
 
 export type LandedLine = {
   purchaseOrderId?: string

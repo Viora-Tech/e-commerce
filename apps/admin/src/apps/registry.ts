@@ -183,6 +183,11 @@ type AdminApp = {
    * app frame's top bar shows none of them; the bar keeps the app's "…" menu.
    */
   ownHeader?: readonly string[]
+  /**
+   * Pages that show the app's setup in their own setup bar (Loyalty's layout) with its one
+   * Connect button, so the frame leaves out its "Needs setup" banner (the error banner stays).
+   */
+  ownSetup?: readonly string[]
 }
 
 export const ADMIN_APPS: Record<string, AdminApp> = {
@@ -330,7 +335,8 @@ export const ADMIN_APPS: Record<string, AdminApp> = {
       '': SnapmintOverviewPage,
       connect: SnapmintConnectPage,
     },
-    fullPages: ['connect'],
+    // Inside the app frame like Loyalty and Affiliates (owner, 8 Dec 2026).
+    ownSetup: ['', 'connect'],
   },
   delhivery: {
     pages: {
@@ -411,6 +417,7 @@ export const ADMIN_APPS: Record<string, AdminApp> = {
       '': ShipglobalOverviewPage,
       connect: ShipglobalConnectPage,
     },
+    ownSetup: ['', 'connect'],
   },
   'gst-invoices': {
     HeaderAction: GstExportButton,

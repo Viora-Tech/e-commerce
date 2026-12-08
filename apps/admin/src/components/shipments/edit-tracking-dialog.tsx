@@ -1,5 +1,6 @@
 'use client'
 
+import { awbFromTrackingUrl } from '@commerce/core/tracking-numbers'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Dialog, DialogDescription, DialogTitle } from '@commerce/ui/shadcn/dialog'
 import { Input } from '@commerce/ui/shadcn/input'
@@ -74,7 +75,16 @@ export default function EditTrackingDialog({
     }
   }
 
+  // A link pasted with the number box empty: the number is read from the link (#2488).
+  const handleLink = (next: string) => {
+    setTrackingUrl(next)
+    if (waybill.trim()) return
+    const awb = awbFromTrackingUrl(next)
+    if (awb) setWaybill(awb)
+  }
+
   // Render logic
+  const linkWithoutNumber = !waybill.trim() && trackingUrl.trim().length > 0
   const canSave = !saving && waybill.trim().length > 0
   const body =
     shipment?.enteredByHand === false && shipment.providerLabel
@@ -116,8 +126,11 @@ export default function EditTrackingDialog({
               value={trackingUrl}
               maxLength={500}
               placeholder={copy.trackingUrlPlaceholder}
-              onChange={(e) => setTrackingUrl(e.target.value)}
+              onChange={(e) => handleLink(e.target.value)}
             />
+            {linkWithoutNumber ? (
+              <p className="text-caption text-muted-foreground">{copy.linkNeedsNumber}</p>
+            ) : null}
           </div>
         </div>
         <DialogFooter>

@@ -5,6 +5,7 @@ import type { StoreContext } from '../context'
 import { CommerceError } from '../errors'
 import { insertOutboxEvent } from '../outbox/write'
 import type { ShipmentRow } from './shipments'
+import { awbFromTrackingUrl } from './tracking-numbers'
 
 export type ShipmentTrackingEdit = {
   waybill: string
@@ -78,7 +79,9 @@ export async function updateShipmentTracking(
       ctx.storeId,
     )
   }
-  const waybill = input.waybill.trim()
+  // Number cleared and only a tracking link given: its AWB (#2488, 8 Dec 2026).
+  const waybill =
+    input.waybill.trim() || (input.trackingUrl ? (awbFromTrackingUrl(input.trackingUrl) ?? '') : '')
   if (!waybill) throw new TrackingEditRefused('Enter a tracking number.', ctx.storeId)
   const carrier = input.courier === undefined ? before.carrier : input.courier.trim() || null
   const typedUrl =

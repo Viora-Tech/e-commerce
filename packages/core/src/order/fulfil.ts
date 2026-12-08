@@ -3,6 +3,7 @@ import { and, eq, sql } from 'drizzle-orm'
 import type { StoreContext } from '../context'
 import { BalanceDue, CommerceError } from '../errors'
 import { assertSameBox, joinSameBox } from '../shipping/shared-parcel'
+import { awbFromTrackingUrl } from '../shipping/tracking-numbers'
 import { assertNotHeld } from './fulfillment-hold'
 import {
   ensureFulfillmentOrders,
@@ -212,7 +213,11 @@ export async function fulfilOrderLines(
   await assertNotHeld(ctx, input.orderId)
   const byId = new Map(lines.map((l) => [l.id, l]))
   const box = input.sameBoxAs ? await assertSameBox(ctx, input.orderId, input.sameBoxAs) : null
-  const waybill = box ? undefined : input.trackingNumber?.trim()
+  // Only a tracking link pasted: its AWB, so the link is not dropped (#2488, 8 Dec 2026).
+  const waybill = box
+    ? undefined
+    : input.trackingNumber?.trim() ||
+      (input.trackingUrl ? (awbFromTrackingUrl(input.trackingUrl) ?? undefined) : undefined)
   const provider = input.providerId?.trim() || input.courier?.trim() || MANUAL_PROVIDER
   // Another order's AWB is refused, never taken over (#2462/#2464, 15 Nov 2026).
   if (waybill) await assertWaybillFree(ctx, { provider, waybill, orderId: input.orderId })

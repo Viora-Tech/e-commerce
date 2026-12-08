@@ -32,8 +32,9 @@ const serviceValue = (values: FieldValues) => {
   )
 }
 
-/** `/apps/shipglobal/connect`: guide, API username, export details, default service and a
- *  read-only check (a sample rate). No Test/Live switch: ShipGlobal publishes one host. */
+/** `/apps/shipglobal/connect` in the app frame like Loyalty (8 Dec 2026): the setup bar, API
+ *  username, export details, default service and a read-only check (a sample rate), with the
+ *  connection and help in side cards. No Test/Live switch: ShipGlobal publishes one host. */
 export default function ConnectPage() {
   // Hooks
   const copy = useCopy(shipglobalAppContent)
@@ -72,6 +73,7 @@ export default function ConnectPage() {
       extraFields={extraFields}
       extraValues={{ iossNumber: '', customerNickname: '', service: SHIPGLOBAL_DEFAULT_SERVICE }}
       test={testConnection}
+      framed
     />
   )
 }

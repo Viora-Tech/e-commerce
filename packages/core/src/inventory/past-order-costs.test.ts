@@ -23,6 +23,7 @@ import { defaultLocationId } from './levels'
 import { landedCostByVariant, updatePastOrderCosts } from './past-order-costs'
 import { savePurchaseOrder } from './purchase-orders'
 import { receivePurchaseOrder } from './receiving'
+import { applyCostToSoldLines, soldLinesForPurchaseOrder } from './sold-order-costs'
 
 const owner = createDb(process.env.DATABASE_URL_OWNER as string)
 const app = createDb(process.env.DATABASE_URL as string)
@@ -365,5 +366,133 @@ describe('updatePastOrderCosts', () => {
     expect(updated).toBe(0)
     expect(await lineOf(sold.lineId)).toMatchObject({ costAtSalePaise: null })
     expect(await lineOf(otherSold.lineId)).toMatchObject({ costAtSalePaise: null })
+  })
+})
+
+describe('Use this cost on sold orders', () => {
+  /** PO #2: 10 white at ₹1,500, ordered (not received). */
+  const secondOrder = (c: Ctx) =>
+    withStore(app, c.storeId, (tx) =>
+      savePurchaseOrder(tx, c.storeId, {
+        supplierName: 'Shenzhen Mice',
+        locationId: c.loc,
+        currency: 'INR',
+        fxRate: '1',
+        markOrdered: true,
+        lines: [{ variantId: c.white, quantity: 10, unitPriceMinor: 150_000 }],
+      }),
+    )
+
+  it("lists sold lines of the order's products with their cost source, leaving out unsold ones", async () => {
+    const c = await seed('waimers')
+    const open = await sell(c.storeId, c.white)
+    const cancelled = await sell(c.storeId, c.white)
+    const refunded = await sell(c.storeId, c.white)
+    const test = await sell(c.storeId, c.white)
+    const pink = await sell(c.storeId, c.pink)
+    await owner.update(order).set({ status: 'cancelled' }).where(eq(order.id, cancelled.orderId))
+    await owner
+      .update(order)
+      .set({ paymentStatus: 'refunded' })
+      .where(eq(order.id, refunded.orderId))
+    await owner.update(order).set({ isTest: true }).where(eq(order.id, test.orderId))
+    const first = await receivedOrder(c)
+    const second = await secondOrder(c)
+
+    const got = await withStore(app, c.storeId, (tx) =>
+      soldLinesForPurchaseOrder(tx, c.storeId, second),
+    )
+    expect(got.lines.map((l) => l.lineId)).toEqual([open.lineId])
+    expect(got.lines[0]).toMatchObject({
+      costAtSalePaise: 80_000,
+      costPurchaseOrderId: first,
+      newCostPaise: 150_000,
+      linked: false,
+      fulfillmentStatus: 'unfulfilled',
+    })
+    expect(got.lines.some((l) => l.lineId === pink.lineId)).toBe(false)
+    // On the first order the same line shows as already linked.
+    const onFirst = await withStore(app, c.storeId, (tx) =>
+      soldLinesForPurchaseOrder(tx, c.storeId, first),
+    )
+    expect(onFirst.lines.find((l) => l.lineId === open.lineId)).toMatchObject({ linked: true })
+  })
+
+  it('moves only the chosen lines, and later cost changes follow them', async () => {
+    const c = await seed('waimers')
+    const chosen = await sell(c.storeId, c.white)
+    const left = await sell(c.storeId, c.white)
+    const first = await receivedOrder(c)
+    const second = await secondOrder(c)
+    const before = await stockFingerprint(c.storeId)
+
+    const moved = await withStore(app, c.storeId, (tx) =>
+      applyCostToSoldLines(tx, c.storeId, { purchaseOrderId: second, lineIds: [chosen.lineId] }),
+    )
+    expect(moved).toBe(1)
+    expect(await lineOf(chosen.lineId)).toMatchObject({
+      costAtSalePaise: 150_000,
+      costEstimated: true,
+      costPurchaseOrderId: second,
+    })
+    expect(await lineOf(left.lineId)).toMatchObject({
+      costAtSalePaise: 80_000,
+      costPurchaseOrderId: first,
+    })
+    expect(await stockFingerprint(c.storeId)).toEqual(before)
+
+    // A ₹1,000 clearing bill on the second order: ₹100 more a unit, and the box moves the linked line.
+    await withStore(app, c.storeId, (tx) =>
+      addPurchaseCharge(tx, c.storeId, {
+        purchaseOrderId: second,
+        kind: 'cha_fee',
+        amountMinor: 100_000,
+        currency: 'INR',
+        fxRate: '1',
+        gstPaise: 0,
+      }),
+    )
+    expect(
+      await withStore(app, c.storeId, (tx) =>
+        updatePastOrderCosts(tx, c.storeId, { purchaseOrderId: second }),
+      ),
+    ).toBe(1)
+    expect(await lineOf(chosen.lineId)).toMatchObject({ costAtSalePaise: 160_000 })
+    expect(await lineOf(left.lineId)).toMatchObject({ costAtSalePaise: 80_000 })
+  })
+
+  it('refuses lines of other products, other stores, unsold orders and draft purchase orders', async () => {
+    const c = await seed('waimers')
+    const other = await seed('other')
+    const pink = await sell(c.storeId, c.pink)
+    const cancelled = await sell(c.storeId, c.white)
+    await owner.update(order).set({ status: 'cancelled' }).where(eq(order.id, cancelled.orderId))
+    const elsewhere = await sell(other.storeId, other.white)
+    const second = await secondOrder(c)
+    const apply = (lineIds: string[], purchaseOrderId = second) =>
+      withStore(app, c.storeId, (tx) =>
+        applyCostToSoldLines(tx, c.storeId, { purchaseOrderId, lineIds }),
+      )
+
+    await expect(apply([pink.lineId])).rejects.toMatchObject({ code: 'SOLD_LINE_NOT_ALLOWED' })
+    await expect(apply([cancelled.lineId])).rejects.toMatchObject({
+      code: 'SOLD_LINE_NOT_ALLOWED',
+    })
+    await expect(apply([elsewhere.lineId])).rejects.toMatchObject({
+      code: 'SOLD_LINE_NOT_ALLOWED',
+    })
+    expect(await lineOf(elsewhere.lineId)).toMatchObject({ costAtSalePaise: null })
+
+    const draft = await withStore(app, c.storeId, (tx) =>
+      savePurchaseOrder(tx, c.storeId, {
+        supplierName: 'Shenzhen Mice',
+        locationId: c.loc,
+        currency: 'INR',
+        fxRate: '1',
+        lines: [{ variantId: c.pink, quantity: 5, unitPriceMinor: 60_000 }],
+      }),
+    )
+    await expect(apply([pink.lineId], draft)).rejects.toMatchObject({ code: 'PO_NOT_COSTED' })
+    expect(await lineOf(pink.lineId)).toMatchObject({ costAtSalePaise: null })
   })
 })

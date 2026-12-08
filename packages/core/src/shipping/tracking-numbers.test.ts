@@ -1,6 +1,7 @@
 /** SOURCE OF TRUTH: courier tracking numbers — tests one pattern per courier and the tracking links */
 import { describe, expect, it } from 'vitest'
 import {
+  awbFromTrackingUrl,
   COURIERS,
   courierByName,
   detectCourier,
@@ -153,5 +154,51 @@ describe('courier list', () => {
 
   it('normalises pasted numbers', () => {
     expect(normaliseTrackingNumber(' fmpc-0123.456 789 ')).toBe('FMPC0123456789')
+  })
+})
+
+describe('awbFromTrackingUrl', () => {
+  it('reads RapidShyp /t/<awb>', () => {
+    expect(awbFromTrackingUrl('https://app.rapidshyp.com/t/375997797418')).toBe('375997797418')
+  })
+  it('reads Shiprocket /tracking/<awb>', () => {
+    expect(awbFromTrackingUrl('https://shiprocket.co/tracking/19041234567890')).toBe(
+      '19041234567890',
+    )
+  })
+  it('reads Delhivery /track/package/<awb>', () => {
+    expect(awbFromTrackingUrl('https://www.delhivery.com/track/package/1234567890123')).toBe(
+      '1234567890123',
+    )
+  })
+  it('reads ?awb=, ?waybill= and ?tracking_id= params', () => {
+    expect(awbFromTrackingUrl('https://www.delhivery.com/track?awb=1234567890123')).toBe(
+      '1234567890123',
+    )
+    expect(awbFromTrackingUrl('https://example.in/track?waybill=SF2964097734F')).toBe(
+      'SF2964097734F',
+    )
+    expect(awbFromTrackingUrl('https://track.example.com/?tracking_id=77712345678')).toBe(
+      '77712345678',
+    )
+  })
+  it('reads a generic last path segment shaped like an AWB', () => {
+    expect(awbFromTrackingUrl('https://courier.example.com/shipments/EE123456785IN')).toBe(
+      'EE123456785IN',
+    )
+  })
+  it('returns null when unsure', () => {
+    expect(awbFromTrackingUrl('https://www.delhivery.com/')).toBeNull()
+    expect(awbFromTrackingUrl('https://app.rapidshyp.com/t/tracking')).toBeNull()
+    expect(awbFromTrackingUrl('https://shiprocket.co/tracking/')).toBeNull()
+    expect(awbFromTrackingUrl('https://example.com/track/1234567')).toBeNull()
+    expect(awbFromTrackingUrl('https://example.com/shipment-tracking')).toBeNull()
+    expect(awbFromTrackingUrl('https://example.com/abcdefgh12')).toBeNull()
+    expect(
+      awbFromTrackingUrl('https://example.com/o/3f2a1b4c-5d6e-7f80-9a1b-2c3d4e5f6a7b'),
+    ).toBeNull()
+    expect(awbFromTrackingUrl('not a link')).toBeNull()
+    expect(awbFromTrackingUrl('')).toBeNull()
+    expect(awbFromTrackingUrl('javascript:alert(123456789)')).toBeNull()
   })
 })
