@@ -25,6 +25,7 @@ export default [
       builtBy: (brand: string) => `${brand} द्वारा बनाए`,
     },
     viewGuide: 'सेटअप गाइड देखें',
+    setupSteps: 'सेटअप के चरण',
     connectedHeading: 'जुड़ गया',
     connectedBody: 'आपका अकाउंट काम कर रहा है और सेव हो गया है।',
     openApp: 'ऐप खोलें',

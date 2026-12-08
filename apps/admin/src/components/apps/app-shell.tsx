@@ -40,6 +40,8 @@ type AppShellProps = {
   headerAction?: ReactNode
   /** The page draws the app's actions in its own header (registry `ownHeader`): the bar shows none. */
   ownHeader?: boolean
+  /** The page shows the app's setup in its own setup bar: no "Needs setup" banner here. */
+  ownSetup?: boolean
   children: ReactNode
 }
 
@@ -66,6 +68,7 @@ export default async function AppShell({
   fixHref,
   headerAction,
   ownHeader = false,
+  ownSetup = false,
   children,
 }: AppShellProps) {
   // Render logic
@@ -105,7 +108,7 @@ export default async function AppShell({
             )
           }
         />
-        {status === 'needsSetup' || status === 'error' ? (
+        {(status === 'needsSetup' && !ownSetup) || status === 'error' ? (
           // Figma "WhatsApp · Needs setup": the raised card with what is wrong and the way out.
           <NextStepBanner
             tone="attention"

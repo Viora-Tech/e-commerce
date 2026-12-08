@@ -14,7 +14,7 @@ import { snapmintAppContent } from '@/data/snapmint'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import ConnectGuide from './connect-guide'
-import ConnectSetupFields from './connect-setup-fields'
+import ConnectSetupCard from './connect-setup-card'
 
 type Ctx = ConnectContext<TestOutcome>
 
@@ -42,9 +42,10 @@ const testConnection = (values: FieldValues) =>
     mode: values.mode === 'live' ? 'live' : 'test',
   })
 
-/** The Snapmint app's details screen: a 3-step guide, Sandbox/Live, a read-only "Test
- *  connection", what Snapmint must set up (the payment updates URL, our server IPs), and the
- *  extra charge (or discount) shoppers pay for choosing Snapmint at checkout. */
+/** The Snapmint app's Connect tab, in the app frame like Loyalty (8 Dec 2026): the setup bar,
+ *  Sandbox/Live with the details and a read-only "Test connection", what Snapmint must set up
+ *  (the payment updates URL, our server IPs), and the extra charge (or discount) shoppers pay
+ *  for choosing Snapmint at checkout, each in its own card. */
 export default function ConnectPage() {
   // Hooks
   const { connect: copy } = useCopy(snapmintAppContent)
@@ -68,11 +69,7 @@ export default function ConnectPage() {
     <ConnectFields providerId={PROVIDER_ID} specs={fieldSpecs} values={values} onField={setField} />
   )
 
-  const renderExtras = () => (
-    <ConnectSetupFields
-      webhookUrl={`${WORKER_URL}/webhooks/payments/${PROVIDER_ID}/${storeId ?? '<store id>'}`}
-    />
-  )
+  const renderExtras = () => null
 
   // Render logic
   const fieldSpecs: ConnectFieldSpec[] = [
@@ -100,13 +97,19 @@ export default function ConnectPage() {
       guide={renderGuide}
       fields={renderFields}
       extras={renderExtras}
+      framed
       below={
-        <GatewayFeeCard
-          providerId={PROVIDER_ID}
-          name={copy.feeName}
-          feeLabel={copy.feeLabel}
-          intro={copy.feeIntro}
-        />
+        <>
+          <ConnectSetupCard
+            webhookUrl={`${WORKER_URL}/webhooks/payments/${PROVIDER_ID}/${storeId ?? '<store id>'}`}
+          />
+          <GatewayFeeCard
+            providerId={PROVIDER_ID}
+            name={copy.feeName}
+            feeLabel={copy.feeLabel}
+            intro={copy.feeIntro}
+          />
+        </>
       }
     />
   )
