@@ -3,6 +3,7 @@ import { inventoryLevel, type StoreTx, sellableLevel, variant } from '@commerce/
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { storeLowStockThreshold } from '../catalog/stock-threshold'
 import { insertOutboxEvent } from '../outbox/write'
+import { stockFamilyIds } from './shared-stock'
 
 type Available = Map<string, { productId: string; available: number }>
 
@@ -71,7 +72,8 @@ export async function watchStockCrossings<T>(
   variantIds: readonly string[],
   change: () => Promise<T>,
 ): Promise<T> {
-  const before = await sellableAvailable(tx, variantIds)
+  // Shared stock: selling one pack moves its source and every pack cut from the same source.
+  const before = await sellableAvailable(tx, await stockFamilyIds(tx, variantIds))
   const result = await change()
   if (before.size === 0) return result
   const after = await sellableAvailable(tx, [...before.keys()])

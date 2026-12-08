@@ -10,13 +10,14 @@ import {
 import { and, asc, eq, inArray, type SQL, sql } from 'drizzle-orm'
 import type { PgTable } from 'drizzle-orm/pg-core'
 import type { InventoryReason } from '../catalog/schemas'
-import { CommerceError } from '../errors'
 import { insertOutboxEvent } from '../outbox/write'
+import { InventoryError } from './levels-error'
 import type { LocationInput } from './schemas'
+import { routeStockMove, stockLinkOf } from './shared-stock'
 import { availableOf, belowZeroAfter, NegativeStockError, nameList, nextOnHand } from './stock'
 import { watchStockCrossings } from './stock-events'
 
-export class InventoryError extends CommerceError {}
+export { InventoryError }
 
 /** The store's default location (the one that sells online), created on first use. */
 export async function defaultLocationId(tx: StoreTx, storeId: string): Promise<string> {
@@ -147,9 +148,21 @@ export type AdjustStockInput = {
  * below zero (unless `allowNegative`); variants that sell regardless of stock may.
  */
 export async function adjustStock(tx: StoreTx, input: AdjustStockInput): Promise<number> {
-  if (input.delta === 0) return changeStock(tx, input)
+  // Shared stock: a pack variant's change lands on its source, delta × pieces per unit.
+  const move = routeStockMove(
+    { variantId: input.variantId, quantity: input.delta },
+    await stockLinkOf(tx, input.variantId),
+    input.note,
+  )
+  const routed = {
+    ...input,
+    variantId: move.variantId,
+    delta: move.quantity,
+    note: move.note ?? undefined,
+  }
+  if (routed.delta === 0) return changeStock(tx, routed)
   // Falling to low or out of stock is an Automations trigger (once per crossing).
-  return watchStockCrossings(tx, input.storeId, [input.variantId], () => changeStock(tx, input))
+  return watchStockCrossings(tx, routed.storeId, [routed.variantId], () => changeStock(tx, routed))
 }
 
 async function changeStock(tx: StoreTx, input: AdjustStockInput): Promise<number> {
@@ -264,6 +277,20 @@ export async function setStock(
   input: Omit<AdjustStockInput, 'delta'> & { onHand: number },
 ): Promise<number> {
   const locationId = input.locationId ?? (await defaultLocationId(tx, input.storeId))
+  // A variant that takes stock from another has no count of its own to set (its row mirrors the
+  // source): "Set to" on it is ignored, so a product save that resends the shown number is safe.
+  if (await stockLinkOf(tx, input.variantId)) {
+    const [mirror] = await tx
+      .select({ onHand: inventoryLevel.onHand })
+      .from(inventoryLevel)
+      .where(
+        and(
+          eq(inventoryLevel.variantId, input.variantId),
+          eq(inventoryLevel.locationId, locationId),
+        ),
+      )
+    return mirror?.onHand ?? 0
+  }
   const level = await levelFor(tx, input.storeId, input.variantId, locationId)
   return adjustStock(tx, { ...input, locationId, delta: input.onHand - level.onHand })
 }
@@ -277,9 +304,11 @@ export async function adjustIncoming(
   delta: number,
 ): Promise<void> {
   if (delta === 0) return
-  const level = await levelFor(tx, storeId, variantId, locationId)
+  // Shared stock: packs on order arrive as the source's pieces.
+  const move = routeStockMove({ variantId, quantity: delta }, await stockLinkOf(tx, variantId))
+  const level = await levelFor(tx, storeId, move.variantId, locationId)
   await tx
     .update(inventoryLevel)
-    .set({ incoming: sql`greatest(0, ${inventoryLevel.incoming} + ${delta})` })
+    .set({ incoming: sql`greatest(0, ${inventoryLevel.incoming} + ${move.quantity})` })
     .where(eq(inventoryLevel.id, level.id))
 }

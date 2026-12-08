@@ -7,6 +7,7 @@ import Link from 'next/link'
 import MoneyInput from '@/components/fields/money-input'
 import SwitchRow from '@/components/fields/switch-row'
 import { productFormContent } from '@/data/product-form'
+import { sharedStockContent } from '@/data/shared-stock'
 import { variantPageContent } from '@/data/variant-page'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import { routes } from '@/lib/routes'
@@ -21,6 +22,8 @@ type VariantInventoryFieldsProps = {
   onGenerateSku: () => void
   /** Whether the product takes pre-orders and the limit a blank field uses (#1536). */
   preorder: VariantPreorderContext
+  /** Shared stock: the variant this one takes stock from; its own count is then read-only. */
+  sharedStock: { sourceTitle: string; multiplier: number } | null
 }
 
 /**
@@ -33,10 +36,12 @@ export default function VariantInventoryFields({
   onPatch,
   onGenerateSku,
   preorder,
+  sharedStock,
 }: VariantInventoryFieldsProps) {
   // Hooks
   const { inventory } = useCopy(productFormContent)
   const pageCopy = useCopy(variantPageContent)
+  const sharedCopy = useCopy(sharedStockContent)
   const fmt = useFormat()
 
   // Render logic
@@ -92,32 +97,41 @@ export default function VariantInventoryFields({
         onChange={(trackInventory) => onPatch({ trackInventory })}
         weight="normal"
       />
-      <div className="flex flex-wrap items-end gap-4">
-        <Field className="min-w-0 flex-1 md:max-w-[12rem]">
-          <FieldLabel htmlFor="variant-quantity">{inventory.quantity}</FieldLabel>
+      {sharedStock && draft.trackInventory ? (
+        <p className="text-sm">
+          {sharedCopy.uses(fmt.number(sharedStock.multiplier), sharedStock.sourceTitle)}{' '}
+          {sharedCopy.canSell(fmt.number(Number(draft.quantity) || 0))}
+        </p>
+      ) : (
+        <div className="flex flex-wrap items-end gap-4">
+          <Field className="min-w-0 flex-1 md:max-w-[12rem]">
+            <FieldLabel htmlFor="variant-quantity">{inventory.quantity}</FieldLabel>
+            {draft.trackInventory ? (
+              <MoneyInput
+                size="kit"
+                id="variant-quantity"
+                currency={false}
+                value={draft.quantity}
+                onChange={(quantity) => onPatch({ quantity })}
+              />
+            ) : (
+              <Input size="kit" id="variant-quantity" value={inventory.unlimitedValue} readOnly />
+            )}
+          </Field>
           {draft.trackInventory ? (
-            <MoneyInput
-              size="kit"
-              id="variant-quantity"
-              currency={false}
-              value={draft.quantity}
-              onChange={(quantity) => onPatch({ quantity })}
-            />
-          ) : (
-            <Input size="kit" id="variant-quantity" value={inventory.unlimitedValue} readOnly />
-          )}
-        </Field>
-        {draft.trackInventory ? (
-          <Button
-            variant="link"
-            className="h-9 px-0"
-            nativeButton={false}
-            render={<Link href={routes.products.bulkEdit([productId], { reason: 'correction' })} />}
-          >
-            {pageCopy.inventory.byLocation}
-          </Button>
-        ) : null}
-      </div>
+            <Button
+              variant="link"
+              className="h-9 px-0"
+              nativeButton={false}
+              render={
+                <Link href={routes.products.bulkEdit([productId], { reason: 'correction' })} />
+              }
+            >
+              {pageCopy.inventory.byLocation}
+            </Button>
+          ) : null}
+        </div>
+      )}
       <SwitchRow
         id="variant-preorder"
         label={copy.preorder}

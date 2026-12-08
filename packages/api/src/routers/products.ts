@@ -18,6 +18,8 @@ import {
   permissions,
   removeVariantsById,
   STOCK_FILTERS,
+  STOCK_MULTIPLIER_MAX,
+  setStockSource,
   setVariantMedia,
   summariseImport,
   syncAutomaticCollections,
@@ -376,4 +378,27 @@ export const productsRouter = {
       }),
     )
     .handler(({ context, input: { id, ...patch } }) => updateVariant(context.tx, id, patch)),
+
+  /**
+   * Shared stock: the variant takes its stock from another variant of the same product,
+   * `multiplier` pieces per sale (null source: its own stock again). Rule breaks are 400s.
+   */
+  setStockSource: can(permissions.INVENTORY_WRITE)
+    .input(
+      z.object({
+        variantId: z.uuid(),
+        sourceVariantId: z.uuid().nullable(),
+        multiplier: z.number().int().min(1).max(STOCK_MULTIPLIER_MAX),
+      }),
+    )
+    .handler(async ({ context, input }) => {
+      try {
+        return await setStockSource(context.tx, { storeId: context.scope.storeId, ...input })
+      } catch (err) {
+        if (err instanceof CommerceError) {
+          throw new ORPCError('BAD_REQUEST', { message: err.message, data: { code: err.code } })
+        }
+        throw err
+      }
+    }),
 }

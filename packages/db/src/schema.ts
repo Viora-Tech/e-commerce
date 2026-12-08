@@ -662,6 +662,17 @@ export const variant = pgTable(
     hiddenOnStore: boolean('hidden_on_store').notNull().default(false),
     /** Partial override of the product's pre-order settings; null inherits every field. */
     preorderOverride: jsonb('preorder_override').$type<VariantPreorderOverride>(),
+    /**
+     * Shared stock (0289): this variant takes its stock from another variant of the same product,
+     * `stock_multiplier` pieces per unit sold. Its own inventory rows are a read-only mirror of
+     * floor(source available / multiplier), kept by triggers; writes go to the source through
+     * `inventory/shared-stock.ts`. One level only: a source never takes stock from another.
+     */
+    stockSourceVariantId: uuid('stock_source_variant_id').references(
+      (): AnyPgColumn => variant.id,
+      { onDelete: 'set null' },
+    ),
+    stockMultiplier: integer('stock_multiplier'),
     /** Kept current by the `touch_updated_at` trigger (0177), so no write path can forget it. */
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

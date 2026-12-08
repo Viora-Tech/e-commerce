@@ -7,6 +7,7 @@ import {
 } from '@commerce/db'
 import { and, eq, sql } from 'drizzle-orm'
 import type { StoreContext } from '../context'
+import { routeStockMove, stockLinkOf } from '../inventory/shared-stock'
 
 /*
  * Stock an open order holds. Placing an order (or converting a draft) adds each
@@ -22,6 +23,10 @@ import type { StoreContext } from '../context'
  * Callers make these idempotent by moving the order line's fulfilled_quantity
  * (or the order's status) under a row lock first and passing only the change,
  * so a repeated request finds nothing left to move and calls in with zero.
+ *
+ * Shared stock: every move goes through `landing`, so a pack variant that takes stock from
+ * another moves its source by quantity × pieces per unit, logged against the source with a note
+ * naming the pack (`inventory/shared-stock.ts`).
  */
 
 export type StockMove = {
@@ -38,6 +43,11 @@ const levelOf = (move: StockMove) =>
       ? eq(inventoryLevel.locationId, move.locationId)
       : primarySellingLevel(move.variantId),
   )
+
+/** Where the move really lands (the source for a shared-stock variant) and its history note. */
+async function landing(ctx: StoreContext, move: StockMove, note: string | null = null) {
+  return routeStockMove(move, await stockLinkOf(ctx.tx, move.variantId), note)
+}
 
 async function isTracked(ctx: StoreContext, variantId: string): Promise<boolean> {
   const [v] = await ctx.tx
@@ -73,23 +83,24 @@ async function takeCommittedStock(
   if (move.quantity <= 0) return
   // Untracked variants were never reserved and keep no count.
   if (!(await isTracked(ctx, move.variantId))) return
+  const land = await landing(ctx, move, note)
   const [level] = await ctx.tx
     .update(inventoryLevel)
     .set({
-      onHand: sql`greatest(0, ${inventoryLevel.onHand} - ${move.quantity})`,
-      reserved: sql`greatest(0, ${inventoryLevel.reserved} - ${move.quantity})`,
+      onHand: sql`greatest(0, ${inventoryLevel.onHand} - ${land.quantity})`,
+      reserved: sql`greatest(0, ${inventoryLevel.reserved} - ${land.quantity})`,
     })
-    .where(levelOf(move))
+    .where(levelOf(land))
     .returning({ locationId: inventoryLevel.locationId })
   if (!level) return
   await ctx.tx.insert(inventoryAdjustment).values({
     id: newId(),
     storeId: ctx.storeId,
-    variantId: move.variantId,
+    variantId: land.variantId,
     locationId: level.locationId,
-    delta: -move.quantity,
+    delta: -land.quantity,
     reason,
-    note,
+    note: land.note,
   })
 }
 
@@ -100,23 +111,24 @@ async function takeCommittedStock(
 export async function unshipCommittedStock(ctx: StoreContext, move: StockMove): Promise<void> {
   if (move.quantity <= 0) return
   if (!(await isTracked(ctx, move.variantId))) return
+  const land = await landing(ctx, move, 'Label cancelled: unpacked')
   const [level] = await ctx.tx
     .update(inventoryLevel)
     .set({
-      onHand: sql`${inventoryLevel.onHand} + ${move.quantity}`,
-      reserved: sql`${inventoryLevel.reserved} + ${move.quantity}`,
+      onHand: sql`${inventoryLevel.onHand} + ${land.quantity}`,
+      reserved: sql`${inventoryLevel.reserved} + ${land.quantity}`,
     })
-    .where(levelOf(move))
+    .where(levelOf(land))
     .returning({ locationId: inventoryLevel.locationId })
   if (!level) return
   await ctx.tx.insert(inventoryAdjustment).values({
     id: newId(),
     storeId: ctx.storeId,
-    variantId: move.variantId,
+    variantId: land.variantId,
     locationId: level.locationId,
-    delta: move.quantity,
+    delta: land.quantity,
     reason: 'other',
-    note: 'Label cancelled: unpacked',
+    note: land.note,
   })
 }
 
@@ -124,20 +136,22 @@ export async function unshipCommittedStock(ctx: StoreContext, move: StockMove): 
 export async function recommitStock(ctx: StoreContext, move: StockMove): Promise<void> {
   if (move.quantity <= 0) return
   if (!(await isTracked(ctx, move.variantId))) return
+  const land = await landing(ctx, move)
   await ctx.tx
     .update(inventoryLevel)
-    .set({ reserved: sql`${inventoryLevel.reserved} + ${move.quantity}` })
-    .where(levelOf(move))
+    .set({ reserved: sql`${inventoryLevel.reserved} + ${land.quantity}` })
+    .where(levelOf(land))
 }
 
 /** Units the order no longer wants: committed drops, on hand stays. */
 export async function releaseCommittedStock(ctx: StoreContext, move: StockMove): Promise<void> {
   if (move.quantity <= 0) return
   if (!(await isTracked(ctx, move.variantId))) return
+  const land = await landing(ctx, move)
   await ctx.tx
     .update(inventoryLevel)
-    .set({ reserved: sql`greatest(0, ${inventoryLevel.reserved} - ${move.quantity})` })
-    .where(levelOf(move))
+    .set({ reserved: sql`greatest(0, ${inventoryLevel.reserved} - ${land.quantity})` })
+    .where(levelOf(land))
 }
 
 /**
@@ -149,22 +163,27 @@ export async function releaseCommittedStock(ctx: StoreContext, move: StockMove):
 export async function holdTakenOverStock(ctx: StoreContext, move: StockMove): Promise<void> {
   if (move.quantity <= 0) return
   if (!(await isTracked(ctx, move.variantId))) return
+  const land = await landing(
+    ctx,
+    move,
+    'Imported order taken over: its units held as committed (available unchanged)',
+  )
   const [level] = await ctx.tx
     .update(inventoryLevel)
     .set({
-      onHand: sql`${inventoryLevel.onHand} + ${move.quantity}`,
-      reserved: sql`${inventoryLevel.reserved} + ${move.quantity}`,
+      onHand: sql`${inventoryLevel.onHand} + ${land.quantity}`,
+      reserved: sql`${inventoryLevel.reserved} + ${land.quantity}`,
     })
-    .where(levelOf(move))
+    .where(levelOf(land))
     .returning({ locationId: inventoryLevel.locationId })
   if (!level) return
   await ctx.tx.insert(inventoryAdjustment).values({
     id: newId(),
     storeId: ctx.storeId,
-    variantId: move.variantId,
+    variantId: land.variantId,
     locationId: level.locationId,
-    delta: move.quantity,
+    delta: land.quantity,
     reason: 'other',
-    note: 'Imported order taken over: its units held as committed (available unchanged)',
+    note: land.note,
   })
 }

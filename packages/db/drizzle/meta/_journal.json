@@ -1912,6 +1912,13 @@
       "when": 1797180000000,
       "tag": "0288_order_line_cost_purchase_order",
       "breakpoints": true
+    },
+    {
+      "idx": 273,
+      "version": "7",
+      "when": 1797260000000,
+      "tag": "0289_variant_shared_stock",
+      "breakpoints": true
     }
   ]
 }

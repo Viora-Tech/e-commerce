@@ -7,6 +7,8 @@
  *        (within the pre-order limit, counted at that location as before).
  * WHERE: placeOrder's reserveStock step and convertDraft. Their compensation gives back the
  *        returned `reserved` units with `releaseReserved`.
+ *        Shared stock: a variant that takes stock from another is read, locked and held on its
+ *        source's rows (quantity × pieces per unit); `reserved` keeps the variant's own id.
  */
 import {
   gstRegistration,
@@ -21,6 +23,8 @@ import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type { StoreContext } from '../context'
 import { CannotShipToState, OutOfStock, PreorderLimitReached } from '../errors'
 import { defaultLocationId } from '../inventory/levels'
+import { routeStockMove, stockLinkOf, stockLinksOf } from '../inventory/shared-stock'
+import { linkedAvailable, sourceQuantity } from '../inventory/shared-stock-rules'
 import { watchStockCrossings } from '../inventory/stock-events'
 import { parseShippingSettings } from '../shipping/settings'
 import { gstinState } from '../tax/gstin'
@@ -130,7 +134,8 @@ async function readLevels(
 }
 
 /** Add `quantity` to what a location holds for orders, creating its inventory row if needed. */
-async function holdAt(ctx: StoreContext, units: ReservedUnits): Promise<void> {
+async function holdAt(ctx: StoreContext, held: ReservedUnits): Promise<void> {
+  const units = routeStockMove(held, await stockLinkOf(ctx.tx, held.variantId))
   await ctx.tx
     .insert(inventoryLevel)
     .values({
@@ -152,7 +157,8 @@ export async function releaseReserved(
   ctx: StoreContext,
   reserved: readonly ReservedUnits[],
 ): Promise<void> {
-  for (const r of reserved) {
+  for (const held of reserved) {
+    const r = routeStockMove(held, await stockLinkOf(ctx.tx, held.variantId))
     await ctx.tx
       .update(inventoryLevel)
       .set({ reserved: sql`greatest(0, ${inventoryLevel.reserved} - ${r.quantity})` })
@@ -181,14 +187,30 @@ async function planRoute(ctx: StoreContext, input: RouteInput, lock: boolean) {
   const { maxParcels } = parseShippingSettings(s?.shipping).routing
 
   const places = await loadRoutingLocations(ctx.tx, ctx.storeId)
+  const trackedIds = variantIds.filter(tracked)
+  // Shared stock: read and lock the source's rows; a pack sees floor(source free / pieces).
+  const links = await stockLinksOf(ctx.tx, trackedIds)
+  const sourceOf = (id: string) => links.get(id)?.sourceVariantId ?? id
   const levels = await readLevels(
     ctx.tx,
-    variantIds.filter(tracked),
+    [...new Set(trackedIds.map(sourceOf))],
     places.map((p) => p.id),
     lock,
   )
-  const levelAt = (variantId: string, locationId: string) =>
+  const rawLevelAt = (variantId: string, locationId: string) =>
     levels.find((l) => l.variantId === variantId && l.locationId === locationId)
+  const levelAt = (variantId: string, locationId: string): Level | undefined => {
+    const raw = rawLevelAt(sourceOf(variantId), locationId)
+    const link = links.get(variantId)
+    if (!raw || !link) return raw
+    const onHand = linkedAvailable(raw.onHand - raw.reserved, link.multiplier)
+    return { ...raw, variantId, onHand, reserved: 0 }
+  }
+  /** Count units just held, so a later line in the same order sees what is left. */
+  const noteHeld = (variantId: string, locationId: string, quantity: number) => {
+    const raw = rawLevelAt(sourceOf(variantId), locationId)
+    if (raw) raw.reserved += sourceQuantity(quantity, links.get(variantId))
+  }
   const buyerState = stateCode(input.buyerState)
   const result = routeOrder({
     lines: goods.map((l) => ({
@@ -201,15 +223,16 @@ async function planRoute(ctx: StoreContext, input: RouteInput, lock: boolean) {
     locations: places.map((p) => ({
       ...p,
       available: new Map(
-        levels
-          .filter((l) => l.locationId === p.id)
-          .map((l) => [l.variantId, l.onHand - l.reserved]),
+        trackedIds.flatMap((id) => {
+          const l = levelAt(id, p.id)
+          return l ? [[id, l.onHand - l.reserved] as const] : []
+        }),
       ),
     })),
     buyerState,
     maxParcels,
   })
-  return { goods, tracked, levelAt, result, buyerState }
+  return { goods, tracked, levelAt, noteHeld, result, buyerState }
 }
 
 /**
@@ -245,7 +268,11 @@ async function reserveRoute(
   if (!input.lines.some((l) => !l.giftCard && l.quantity > 0)) {
     return { parcels: [], reserved: [] }
   }
-  const { goods, tracked, levelAt, result, buyerState } = await planRoute(ctx, input, true)
+  const { goods, tracked, levelAt, noteHeld, result, buyerState } = await planRoute(
+    ctx,
+    input,
+    true,
+  )
   if (result.kind === 'no_location') throw new CannotShipToState(buyerState, ctx.storeId)
   if (result.kind === 'out_of_stock') throw new OutOfStock(result.variantId, ctx.storeId)
 
@@ -275,7 +302,7 @@ async function reserveRoute(
         quantity: part.quantity,
       }
       await holdAt(ctx, units)
-      if (level) level.reserved += part.quantity
+      noteHeld(units.variantId, units.locationId, units.quantity)
       reserved.push(units)
     }
   }

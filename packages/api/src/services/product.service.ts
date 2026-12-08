@@ -11,6 +11,7 @@ import {
   type ProductMissingFilter,
   parseStoreTax,
   type StockFilter,
+  stockLinkOf,
   storeLowStockThreshold,
   watchStockCrossings,
 } from '@commerce/core'
@@ -211,6 +212,7 @@ export async function listProducts(
       productId: variant.productId,
       pricePaise: variant.pricePaise,
       hiddenOnStore: variant.hiddenOnStore,
+      stockSource: variant.stockSourceVariantId,
       onHand: stock.onHand,
       reserved: stock.reserved,
     })
@@ -242,7 +244,10 @@ export async function listProducts(
         minPricePaise: listedPriceRange(vs)?.min ?? null,
         maxPricePaise: listedPriceRange(vs)?.max ?? null,
         // Not clamped: below zero is oversold (pre-orders owed), which the merchant must see (#53).
-        available: vs.reduce((n, v) => n + (v.onHand ?? 0) - (v.reserved ?? 0), 0),
+        // Shared-stock packs only mirror their source's pieces, so they are not counted twice.
+        available: vs
+          .filter((v) => !v.stockSource)
+          .reduce((n, v) => n + (v.onHand ?? 0) - (v.reserved ?? 0), 0),
       }
     }),
   }
@@ -366,7 +371,8 @@ export async function updateVariant(tx: StoreTx, id: string, patch: VariantPatch
   if (Object.keys(variantPatch).length > 0) {
     await tx.update(variant).set(variantPatch).where(eq(variant.id, id))
   }
-  if (onHand !== undefined) {
+  // A variant that takes stock from another has no count of its own (shared stock, 0289).
+  if (onHand !== undefined && !(await stockLinkOf(tx, id))) {
     /* "Stock" is what sells online, summed over the locations that ship online orders. The
        change lands on the primary selling row, so the total becomes what was typed. */
     const [current] = await tx

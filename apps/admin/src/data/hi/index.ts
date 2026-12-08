@@ -200,6 +200,7 @@ import settings from './settings'
 import settingsRows from './settings-rows'
 import shadowfax from './shadowfax'
 import sharedParcel from './shared-parcel'
+import sharedStock from './shared-stock'
 import shipglobal from './shipglobal'
 import shipmentLost from './shipment-lost'
 import shipments from './shipments'
@@ -412,6 +413,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...productBulkShipping,
   ...productShipping,
   ...variantBox,
+  ...sharedStock,
   ...variantPage,
   ...preorders,
   ...productPage,

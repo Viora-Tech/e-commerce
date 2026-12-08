@@ -12,6 +12,7 @@ import SaveBar from '@/components/layout/save-bar'
 import { leaveGuardContent } from '@/data/common'
 import { productFormContent } from '@/data/product-form'
 import { rupees } from '@/data/products'
+import { sharedStockContent } from '@/data/shared-stock'
 import { variantPageContent } from '@/data/variant-page'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
@@ -39,6 +40,7 @@ import VariantPageColumns from './variant-page-columns'
 import VariantPageHeader from './variant-page-header'
 import { optionClash, variantPageWrite, withoutVariant } from './variant-page-state'
 import VariantPricingFields from './variant-pricing-fields'
+import VariantSharedStockFields, { type SharedStockLink } from './variant-shared-stock-fields'
 import VariantShippingFields from './variant-shipping-fields'
 
 type VariantPageProps = {
@@ -66,6 +68,16 @@ export default function VariantPage({ product, variantId }: VariantPageProps) {
   const [confirmDelete, setConfirmDelete] = useState(false)
   /** The phone picker's choice, waiting on "Leave without saving?". */
   const [pendingPick, setPendingPick] = useState<string | null>(null)
+  const sharedCopy = useCopy(sharedStockContent)
+  /** Saved shared-stock links by variant id; they save on their own card, not the save bar. */
+  const [links, setLinks] = useState<Record<string, SharedStockLink>>(() =>
+    Object.fromEntries(
+      product.variants.map((v) => [
+        v.id,
+        { sourceVariantId: v.stockSourceVariantId, multiplier: v.stockMultiplier },
+      ]),
+    ),
+  )
 
   // Helpers
   const patch = (vp: Partial<VariantRow>) =>
@@ -117,6 +129,24 @@ export default function VariantPage({ product, variantId }: VariantPageProps) {
     } finally {
       setBusy(false)
     }
+  }
+
+  /* A linked variant's count is the source's mirror: show what it can sell now, saved or not. */
+  const handleLinkSaved = (id: string, link: SharedStockLink, available: number) => {
+    setLinks((all) => ({ ...all, [id]: link }))
+    const quantity = String(available)
+    setForm((f) => ({
+      ...f,
+      variants: f.variants.map((v) => (v.id === id ? { ...v, quantity } : v)),
+    }))
+    const before = savedForm()
+    setSaved(
+      snapshot({
+        ...before,
+        variants: before.variants.map((v) => (v.id === id ? { ...v, quantity } : v)),
+      }),
+    )
+    router.refresh()
   }
 
   const handleDiscard = () => {
@@ -172,6 +202,15 @@ export default function VariantPage({ product, variantId }: VariantPageProps) {
     draft.trackInventory ? copy.inStock(fmt.number(Number(draft.quantity) || 0)) : copy.unlimited,
   ].join(' · ')
   const imageUrl = chosenItems(draft.mediaIds, form.media)[0]?.url ?? form.media[0]?.url
+  const link = links[variantId]
+  const sourceDraft = form.variants.find((v) => v.id && v.id === link?.sourceVariantId)
+  const sharedStock =
+    link?.sourceVariantId && sourceDraft
+      ? {
+          sourceTitle: variantTitle(sourceDraft.optionValues),
+          multiplier: link.multiplier ?? 1,
+        }
+      : null
 
   return (
     <PageBody width="detail">
@@ -238,6 +277,16 @@ export default function VariantPage({ product, variantId }: VariantPageProps) {
                 onPatch={patch}
                 onGenerateSku={handleGenerateSku}
                 preorder={variantPreorderContext(form)}
+                sharedStock={sharedStock}
+              />
+            </DataCard>
+            <DataCard title={sharedCopy.heading}>
+              <VariantSharedStockFields
+                key={variantId}
+                variantId={variantId}
+                variants={form.variants}
+                links={links}
+                onSaved={handleLinkSaved}
               />
             </DataCard>
             <DataCard title={copy.shipping.heading}>
