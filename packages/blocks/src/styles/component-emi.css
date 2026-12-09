@@ -655,14 +655,18 @@ html:has(.emi-sheet[open]) {
   padding: 0.75rem 1.125rem;
   border: 0.0625rem solid var(--color-ink);
   border-radius: 0.625rem;
-  background: transparent;
-  color: var(--color-ink);
+  background: var(--color-ink);
+  color: var(--color-bg);
   font: inherit;
-  font-size: 0.875rem;
-  font-weight: 600;
+  font-size: 0.9375rem;
+  font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
   touch-action: manipulation;
+}
+
+.emi-pick__buy:hover {
+  opacity: 0.88;
 }
 
 .emi-pick__buy:disabled {
