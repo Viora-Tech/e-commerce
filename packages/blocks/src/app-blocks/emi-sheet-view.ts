@@ -1,5 +1,5 @@
 import { emiOffersContent as copy } from '../data/emi-offers'
-import { bankLogo, FEATURED_BANKS, PROVIDER_LOGOS } from './emi-logos'
+import { bankLogo, FEATURED_BANKS, LAST_BANKS, POPULAR_BANKS, PROVIDER_LOGOS } from './emi-logos'
 import type { EmiBankOffer, EmiOffersContext, EmiPlan, EmiProviderOffer } from './emi-offers-types'
 import { bankName } from './emi-offers-view'
 
@@ -31,6 +31,25 @@ export type EmiPick = { key: string; months: number }
 
 const TAB_ORDER: EmiTabId[] = ['credit', 'debit', 'cardless']
 
+/** A Razorpay bank code without the debit suffix (`HDFC_DC` is HDFC). */
+const baseCode = (code: string): string => code.replace(/_DC$/i, '').toUpperCase()
+
+function bankTier(code: string): number {
+  const base = baseCode(code)
+  const popular = (POPULAR_BANKS as readonly string[]).indexOf(base)
+  if (popular >= 0) return popular
+  return (LAST_BANKS as readonly string[]).includes(base) ? 1000 : 100
+}
+
+/**
+ * Orders bank codes for the sheet and the card's tiles: HDFC, ICICI, SBI, Axis, Kotak, then the
+ * other banks by name, American Express last. Razorpay lists them by code (American Express
+ * first), which is not how shoppers look for their bank.
+ */
+export function compareBanks(a: string, b: string): number {
+  return bankTier(a) - bankTier(b) || bankName(a).localeCompare(bankName(b), 'en')
+}
+
 function bankRow(provider: EmiProviderOffer, bank: EmiBankOffer): EmiRow {
   return {
     key: `${provider.id}:${bank.code}`,
@@ -56,7 +75,10 @@ function rowsIn(tab: EmiTabId, p: EmiProviderOffer): EmiRow[] {
   if (p.id === 'snapmint') return tab === 'cardless' ? [providerRow(p)] : []
   if (tab === 'cardless') return []
   if (p.id === 'razorpay' && p.banks && p.banks.length > 0) {
-    return p.banks.filter((b) => b.debit === (tab === 'debit')).map((b) => bankRow(p, b))
+    return p.banks
+      .filter((b) => b.debit === (tab === 'debit'))
+      .sort((a, b) => compareBanks(a.code, b.code))
+      .map((b) => bankRow(p, b))
   }
   // Cashfree, and Razorpay without its bank list: card EMI with one list of plans.
   return tab === 'credit' ? [providerRow(p)] : []
@@ -158,11 +180,11 @@ export function emiCards(offer: EmiOffersContext): EmiCards {
   }
 }
 
-/** Razorpay bank codes without the debit suffix, each once, in Razorpay's order. */
+/** Razorpay bank codes without the debit suffix, each once, in the sheet's order. */
 function bankCodes(offer: EmiOffersContext): string[] | null {
   const banks = offer.providers.find((p) => p.id === 'razorpay')?.banks
   if (!banks) return null
-  return [...new Set(banks.map((b) => b.code.replace(/_DC$/i, '').toUpperCase()))]
+  return [...new Set(banks.map((b) => baseCode(b.code)))].sort(compareBanks)
 }
 
 /**
@@ -174,6 +196,7 @@ export function cardBankTiles(offer: EmiOffersContext): { codes: string[]; more:
   const codes = bankCodes(offer)
   if (!codes) return { codes: [...FEATURED_BANKS], more: null }
   const marked = codes.filter((c) => bankLogo(c)?.wide === false)
+  // `codes` is already in the sheet's order, so the featured banks the store has come first.
   const shown = [
     ...FEATURED_BANKS.filter((c) => codes.includes(c)),
     ...marked.filter((c) => !(FEATURED_BANKS as readonly string[]).includes(c)),
