@@ -12,6 +12,7 @@ import {
   channelListing,
   type Db,
   store,
+  storeDomain,
   withStore,
 } from '@commerce/db'
 import { and, eq, inArray, sql } from 'drizzle-orm'
@@ -23,6 +24,7 @@ import { type ChannelState, channelState, type SalesChannelId } from './client'
 import { type ChannelDeps, channelsOf, loadConnection, readToken } from './connect'
 import { googlePushItems, googleRefresh } from './google-merchant'
 import { ChannelApiError, metaPushItems, openAiPushFeed } from './providers'
+import { type ReconcileResult, reconcileDue, reconcileMetaCatalog } from './reconcile'
 import { loadSalesChannelSettings, patchChannelStates } from './service'
 import { googleRejectedItems, metaRejectedItems, type RejectedItem } from './verdicts'
 
@@ -55,7 +57,7 @@ const SYNCING_FROM: readonly ChannelState['status'][] = [
 
 export type ChannelSyncResult =
   | { state: 'skipped' }
-  | { state: 'synced'; items: number; sent: number; removed: number }
+  | { state: 'synced'; items: number; sent: number; removed: number; cleanedUp: number }
   | { state: 'failed'; message: string; reconnect: boolean }
 
 function patchAll(
@@ -97,6 +99,16 @@ export async function syncChannelProvider(
       .from(channelListing)
       .where(and(eq(channelListing.storeId, storeId), eq(channelListing.provider, provider)))
     const [s] = await tx.select({ name: store.name }).from(store).where(eq(store.id, storeId))
+    // Meta's daily reconcile deletes only items whose link is on one of these hosts.
+    const hosts =
+      provider === 'meta'
+        ? (
+            await tx
+              .select({ hostname: storeDomain.hostname })
+              .from(storeDomain)
+              .where(eq(storeDomain.storeId, storeId))
+          ).map((d) => d.hostname.toLowerCase())
+        : []
     const startedAt = now().toISOString()
     await patchChannelStates(
       ctx,
@@ -106,7 +118,16 @@ export async function syncChannelProvider(
         sync: { ...st.sync, sent: 0, total: items.length, startedAt, message: null },
       })),
     )
-    return { connection, channels, states, items, listed, origin, storeName: s?.name ?? '' }
+    return {
+      connection,
+      channels,
+      states,
+      items,
+      listed,
+      origin,
+      hosts,
+      storeName: s?.name ?? '',
+    }
   })
   if (!plan) return { state: 'skipped' }
 
@@ -120,6 +141,7 @@ export async function syncChannelProvider(
   // 2. Send, outside any transaction. Then ask what the platform refused; that check never
   // fails the sync (it reports on the previous batch while the platform still reviews this one).
   let verdict: { count: number; items: RejectedItem[] } | null = null
+  let reconciled: ReconcileResult | null = null
   try {
     let token = readToken(connection.accessToken, deps.secret)
     if (provider === 'meta') {
@@ -127,6 +149,19 @@ export async function syncChannelProvider(
         throw new ChannelApiError('auth', 'Facebook access ran out. Connect again to keep syncing.')
       if (!deps.meta) throw new ChannelApiError('api', 'Facebook connections are not set up.')
       await metaPushItems(deps.fetch, deps.meta, token, connection.target ?? '', changed, removed)
+      // Once a day: delete catalog items we no longer list but lost track of (see reconcile.ts).
+      // Best effort like the verdicts: a failure leaves it due for the next sync.
+      const marks = channels.map((c) => plan.states[c]?.sync.reconciledAt ?? null)
+      const lastReconciled = marks.includes(null) ? null : ([...marks].sort()[0] ?? null)
+      if (items.length && reconcileDue(lastReconciled, now()))
+        reconciled = await reconcileMetaCatalog({
+          fetch: deps.fetch,
+          app: deps.meta,
+          token,
+          catalogId: connection.target ?? '',
+          keep: new Set(hashes.keys()),
+          hosts: new Set([...plan.hosts, new URL(plan.origin).hostname.toLowerCase()]),
+        }).catch(() => null)
       verdict = await metaRejectedItems(
         deps.fetch,
         deps.meta,
@@ -241,9 +276,16 @@ export async function syncChannelProvider(
           endedAt: null,
           message: null,
           ...(verdict ? { rejected: verdict.count, rejectedItems: verdict.items } : {}),
+          ...(reconciled ? { reconciledAt: at.toISOString(), cleanedUp: reconciled.removed } : {}),
         },
       })),
     )
   })
-  return { state: 'synced', items: items.length, sent: changed.length, removed: removed.length }
+  return {
+    state: 'synced',
+    items: items.length,
+    sent: changed.length,
+    removed: removed.length,
+    cleanedUp: reconciled?.removed ?? 0,
+  }
 }
