@@ -5,6 +5,7 @@ import {
   cart,
   cartLine,
   createDb,
+  fulfillmentOrder,
   gstRegistration,
   inventoryLevel,
   order,
@@ -187,7 +188,9 @@ describe('order profit', () => {
       courierPaise: 6_000,
       // 2% of ₹1,180 = ₹23.60, and the store has no GSTIN so 18% GST on it is a cost: ₹27.85
       feesPaise: 2_785,
-      profitPaise: 100_000 - 50_000 - 6_000 - 2_785,
+      // One live booking: the default ₹7 message charge.
+      messagesPaise: 700,
+      profitPaise: 100_000 - 50_000 - 6_000 - 700 - 2_785,
     })
     expect(profit?.flags).toMatchObject({ feeFromRate: true, courierMissing: false })
     expect(profit?.feeSource).toBe('estimated')
@@ -622,10 +625,17 @@ describe('packing and delivery estimates', () => {
     expect((await inStore(t, (ctx) => orderProfit(ctx, fresh.orderId)))?.messagesPaise).toBe(0)
 
     const placed = await place(t)
+    // Both bookings belong to the order's parcel, as booking it (and re-booking after a cancel) does.
+    const [parcel] = await owner
+      .select({ id: fulfillmentOrder.id })
+      .from(fulfillmentOrder)
+      .where(eq(fulfillmentOrder.orderId, placed.orderId))
+    expect(parcel).toBeTruthy()
     await owner.insert(shipment).values([
       {
         storeId: t.storeId,
         orderId: placed.orderId,
+        fulfillmentOrderId: parcel?.id ?? null,
         provider: 'delhivery',
         waybill: 'MSG1',
         status: 'cancelled',
@@ -635,6 +645,7 @@ describe('packing and delivery estimates', () => {
         storeId: t.storeId,
         orderId: placed.orderId,
         provider: 'delhivery',
+        fulfillmentOrderId: parcel?.id ?? null,
         waybill: 'MSG2',
         courierChargePaise: 6_000,
       },
