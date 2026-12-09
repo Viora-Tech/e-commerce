@@ -105,6 +105,9 @@
 }
 
 .emi-card__logos {
+  /* The card centres nothing (justify-items: start), so stretch this row to the card's width or
+     the "+N" chip runs past the edge instead of wrapping. */
+  justify-self: stretch;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
