@@ -1,5 +1,5 @@
 /**
- * Shopper copy for the EMI & pay later app: the two cards under the price, the one-line version
+ * Shopper copy for the EMI & offers app: the cards under the price (EMI and Offers), the one-line version
  * in the cart and at checkout, and the plans sheet (`app-blocks/emi-offers-block.tsx`,
  * `emi-offer-cards.tsx`, `emi-sheet.tsx`, `emi-bank-row.tsx`). `@commerce/plugin-emi/copy`
  * re-exports it for the app. Amounts arrive already formatted in whole rupees
@@ -30,6 +30,8 @@ export const emiOffersContent = {
   securedNote: 'Your bank sets the final plan at payment',
   /** The sheet (2a desktop drawer, 2b phone bottom sheet). */
   title: 'EMI options',
+  /** The sheet's title when it has an Offers tab too. */
+  titleWithOffers: 'EMI & offers',
   subtitle: (product: string | null, price: string) => (product ? `${product} · ${price}` : price),
   tabs: { credit: 'Credit card EMI', debit: 'Debit card EMI', cardless: 'Cardless & Pay later' },
   /** Short tab names on phones. */
@@ -61,9 +63,49 @@ export const emiOffersContent = {
   choosing: 'Opening checkout…',
   /** The Buy button when the cart refused the item, or the add failed. */
   chooseFailed: 'Could not add this to your cart. Try Add to cart instead.',
-  footer: 'Plans come from Razorpay; your bank sets the final plan.',
+  /** The fine print under "Buy with this plan", for the picked plan's provider. */
+  footer: {
+    razorpay: 'Plans come from Razorpay; your bank sets the final plan.',
+    cashfree: 'Plans come from Cashfree; your bank sets the final plan.',
+    snapmint: 'Plans come from Snapmint; Snapmint sets the final plan.',
+  },
   footerCheckout: 'Pick EMI when you pay. Your bank or lender sets the final plan.',
   close: 'Close',
+  /** The Offers card under the price and the sheet's Offers tab (9 Dec 2026). */
+  deals: {
+    card: 'Offers',
+    count: (n: number) => (n === 1 ? '1 offer' : `${n} offers`),
+    saveUpTo: (amount: string) => `save up to ${amount}`,
+    viewOffers: 'View offers',
+    cardLabel: (count: string, save: string | null) =>
+      save ? `${count}, ${save}. View offers` : `${count}. View offers`,
+    tab: 'Offers',
+    title: 'Offers',
+    lead: 'Offers for this product. Discounts apply at checkout.',
+    groups: {
+      payment: 'Payment offers',
+      discounts: 'Discounts',
+      shipping: 'Shipping',
+    },
+    upiPercent: (pct: string) => `${pct}% off with UPI`,
+    upiFixed: (amount: string) => `${amount} off with UPI`,
+    save: (amount: string) => `Save ${amount}`,
+    percentOff: (pct: string) => `${pct}% off`,
+    amountOff: (amount: string) => `${amount} off`,
+    freeShippingCode: 'Free shipping',
+    withCode: (code: string) => `with code ${code}`,
+    automatic: 'Applied at checkout, no code needed',
+    minOrder: (amount: string) => `On orders above ${amount}`,
+    minItems: (n: number) => `When you buy ${n} or more`,
+    shipsFree: 'Free shipping on this item',
+    storeShipsFree: 'Free shipping on every order',
+    addMore: (amount: string) => `Add ${amount} more for free shipping`,
+    freeAbove: (amount: string) => `Free shipping on orders above ${amount}`,
+    copy: 'Copy code',
+    copied: 'Copied',
+    copyLabel: (code: string) => `Copy code ${code}`,
+    fine: 'Offers can change. The final price shows at checkout.',
+  },
   banks: {
     HDFC: 'HDFC Bank',
     ICIC: 'ICICI Bank',

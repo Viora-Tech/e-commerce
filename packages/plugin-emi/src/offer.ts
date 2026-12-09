@@ -1,4 +1,4 @@
-/** SOURCE OF TRUTH: EMI & pay later app — WHAT its settings mean and WHEN the product page shows an offer. */
+/** SOURCE OF TRUTH: EMI & offers app — WHAT its settings mean and WHEN the product page shows an offer. */
 import { type CheckoutMethod, checkoutMethodsOf } from '@commerce/core/payment-methods'
 import { z } from 'zod'
 import type {
@@ -9,6 +9,7 @@ import type {
 } from './offer-for'
 import { isSnapmintMerchantId } from './snapmint-script'
 
+export { type DealDiscountRow, dealDiscountsFor, dealsOrNull } from './deals'
 export {
   cheapestOffer,
   type EmiDisplayConfig,
@@ -111,6 +112,45 @@ export type EmiPlacements = z.infer<typeof EmiPlacementsSchema>
 
 const offersText = z.string().trim().max(120)
 
+/** A bank or card offer the merchant types ("10% off on HDFC credit cards"). */
+export const EmiBankOfferTextSchema = z.object({
+  title: z.string().trim().max(80),
+  /** An optional second line ("Up to ₹1,500 on orders above ₹5,000"). */
+  detail: z.string().trim().max(120).default(''),
+})
+export type EmiBankOfferText = z.infer<typeof EmiBankOfferTextSchema>
+
+/** Most bank offers and picked codes the Offers tab lists. */
+export const MAX_BANK_OFFERS = 8
+export const MAX_OFFER_CODES = 20
+
+/**
+ * The product page's Offers card and tab (9 Dec 2026): each kind on its own switch, all off by
+ * default, so settings saved before show exactly what they did. Codes show only when the
+ * merchant picks them here (`codeIds`): a code is never shown just because it exists.
+ */
+export const EmiDealsSettingsSchema = z.object({
+  /** The store's UPI discount and the bank or card offers below. */
+  payment: z.boolean().default(false),
+  /** Rows with no title are dropped, so an empty row in the form never blocks a save. */
+  bankOffers: z
+    .array(EmiBankOfferTextSchema)
+    .max(MAX_BANK_OFFERS)
+    .default([])
+    .transform((list) => list.filter((o) => o.title !== '')),
+  /** Automatic discounts for the product, and the codes in `codeIds`. */
+  discounts: z.boolean().default(false),
+  /** The discount codes (their ids) the merchant chose to show; each once. */
+  codeIds: z
+    .array(z.uuid())
+    .max(MAX_OFFER_CODES)
+    .default([])
+    .transform((ids) => [...new Set(ids)]),
+  /** "Free shipping on this item" or "Add ₹X more for free shipping". */
+  freeShipping: z.boolean().default(false),
+})
+export type EmiDealsSettings = z.infer<typeof EmiDealsSettingsSchema>
+
 export const EmiWidgetSettingsSchema = z.object({
   /** Show the offer to shoppers at all (every placement below). */
   enabled: z.boolean().default(true),
@@ -123,6 +163,8 @@ export const EmiWidgetSettingsSchema = z.object({
   placements: EmiPlacementsSchema.default(EmiPlacementsSchema.parse({})),
   /** The offers line's words, typed by the merchant; nothing shows while it is empty. */
   offersText: offersText.default(''),
+  /** The Offers card and tab; every kind off by default. */
+  offers: EmiDealsSettingsSchema.default(EmiDealsSettingsSchema.parse({})),
 })
 export type EmiWidgetSettings = z.infer<typeof EmiWidgetSettingsSchema>
 
@@ -139,6 +181,7 @@ export const EmiWidgetSettingsPatchSchema = z.object({
   snapmint: SnapmintEmiSettingsSchema.optional(),
   placements: EmiPlacementsSchema.optional(),
   offersText: offersText.optional(),
+  offers: EmiDealsSettingsSchema.optional(),
 })
 export type EmiWidgetSettingsPatch = z.infer<typeof EmiWidgetSettingsPatchSchema>
 

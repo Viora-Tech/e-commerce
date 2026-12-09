@@ -88,3 +88,50 @@ export type EmiOffersContext = {
   /** Absent: the defaults (footer shown, no offers line, part paid now shown). */
   display?: EmiOfferDisplay | undefined
 }
+
+/**
+ * A discount the Offers tab may show for the product (`dealDiscountsFor` in
+ * `@commerce/plugin-emi/deals` picked it: active, in date, for this product, and for a code,
+ * chosen by the merchant). `code` is null for an automatic discount. `value`: basis points for
+ * `percent`, paise for `fixed` (the product's own value for a per-product discount).
+ */
+export type EmiDealDiscount = {
+  code: string | null
+  method: 'percent' | 'fixed' | 'free_shipping'
+  value: number
+  minSubtotalPaise: number | null
+  minQuantity: number | null
+}
+
+/** A bank or card offer the merchant typed in the app. */
+export type EmiDealBankOffer = { title: string; detail: string }
+
+/**
+ * Everything the product page's Offers card and tab can list, as the server resolved it for the
+ * product (each kind only when the merchant turned it on). Serialisable; amounts are worked out
+ * in the browser for the selected variant (`emi-deals-view.ts`).
+ */
+export type EmiDeals = {
+  /** The store's UPI discount (`store.payments.adjustments.manual`, negative); null for none. */
+  upi: { type: 'fixed' | 'percent'; value: number } | null
+  bankOffers: EmiDealBankOffer[]
+  discounts: EmiDealDiscount[]
+  /**
+   * The free-shipping line: `charged` false when the store charges no shipping at all, else
+   * the order value from which this product ships free in India. Null hides the line (the kind
+   * is off, or the Delivery options app prices shipping per courier, so no promise is made).
+   */
+  shipping: { charged: boolean; freeAbovePaise: number | null } | null
+}
+
+/** One row in the Offers tab, ready to draw. */
+export type EmiDealItem = {
+  key: string
+  kind: 'upi' | 'bank' | 'code' | 'automatic' | 'shipping'
+  title: string
+  detail: string | null
+  /** What it saves on this price, in paise; null when not a rupee amount (or not reached). */
+  savingPaise: number | null
+  /** The code to copy; null for anything else. */
+  code: string | null
+}

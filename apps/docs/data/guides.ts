@@ -117,7 +117,7 @@ export const guides = {
   'emi-pay-later': {
     href: '/merchant-guide/apps/emi-and-pay-later',
     icon: 'card',
-    title: 'EMI & pay later',
+    title: 'EMI & offers',
     description: 'Show "or ₹X/month" under product prices, with Razorpay or Cashfree.',
   },
   gst: {

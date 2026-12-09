@@ -80,6 +80,13 @@ describe('settings', () => {
         securedBy: true,
       },
       offersText: '',
+      offers: {
+        payment: false,
+        bankOffers: [],
+        discounts: false,
+        codeIds: [],
+        freeShipping: false,
+      },
     })
   })
 

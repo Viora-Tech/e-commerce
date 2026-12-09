@@ -1,11 +1,11 @@
 ---
-title: EMI & pay later
+title: EMI & offers
 description: Show shoppers they can pay in parts. Two cards under the product price (card EMI and cardless EMI), a line in the cart and at checkout, and an EMI options sheet with every bank and plan. Razorpay, Snapmint and Cashfree.
 ---
 
-# EMI & pay later
+# EMI & offers
 
-**EMI & pay later** is a built-in app. It shows shoppers that a big purchase can be split into
+**EMI & offers** (called EMI & offers before December 2026) is a built-in app. It shows shoppers that a big purchase can be split into
 monthly payments:
 
 - **On product pages**, two cards under the price: **EMI on cards** (or **No Cost EMI** when you
@@ -44,11 +44,11 @@ with a link to fix it.
 
 ### Install
 
-Open **Apps**, find **EMI & pay later** under Built-in apps, and select **Install**.
+Open **Apps**, find **EMI & offers** under Built-in apps, and select **Install**.
 
 ### Turn on who gives the EMI
 
-Open **Apps → EMI & pay later**. Each provider has its own card with a switch at the top right:
+Open **Apps → EMI & offers**. Each provider has its own card with a switch at the top right:
 
 - **Razorpay EMI**: choose what shoppers can use (**Credit card EMI**, **Debit card EMI**,
   **Cardless EMI**, and **Pay later**, which is off until you turn it on), the **Lowest order
@@ -86,6 +86,21 @@ Under **Where shoppers see it**:
 | **Lowest product price** | ₹1,000 |
 
 The **Live preview** on the right shows the product page's cards as you change things.
+
+### Offers
+
+The **Offers** card adds a third card beside the EMI cards on the product page, such as
+"4 offers · save up to ₹404". It opens an **Offers** tab in the same panel. Each kind has its own
+switch, and all are off until you turn them on:
+
+| Kind | What shoppers see |
+| --- | --- |
+| **Payment offers** | Your UPI discount from **Settings → Payments** ("3% off with UPI, save ₹405"), and the bank or card offers you type here, each with an optional detail line. |
+| **Discounts** | Automatic discounts that apply to the product, and only the codes you pick here, each with **Copy code**. Codes you do not pick are never shown. Only active codes within their dates show. |
+| **Free shipping** | "Free shipping on this item" or "Add ₹X more for free shipping", from your shipping rates. Not shown while the Delivery options app prices shipping at checkout. |
+
+The card shows only where the EMI cards show (India, products at or above your lowest price).
+Loyalty points are not listed here: the Loyalty points app's own box under the buy button shows them.
 
 ### Save
 
@@ -155,7 +170,7 @@ page and both lists are open, one shows Razorpay's box and the other the estimat
 | Nothing shows under the price | The **EMI offers** app embed is off, the app's **Product page** switch is off, or no provider is ready. | Turn them on, and save. |
 | No line in the cart or at checkout | The **Cart** or **Checkout payment step** switch is off, or the total is under the lowest amounts. | Turn it on in **Where shoppers see it**. |
 | No "+N banks" on the card | Your banks from Razorpay couldn't be read just now. | Wait a few minutes; it tries again on its own. |
-| Still nothing under the price | None of the providers you turned on is ready. | Follow the link under each provider in **Apps → EMI & pay later**. |
+| Still nothing under the price | None of the providers you turned on is ready. | Follow the link under each provider in **Apps → EMI & offers**. |
 | Nothing shows on one product | It costs less than your lowest price, or no provider you turned on has a plan for that price. | Lower the **Lowest product price**, or turn on another provider. |
 | Snapmint shows "from ₹X/month" | Snapmint's plans for your account couldn't be read just now. | Wait a few minutes; it tries again on its own. |
 | Estimate instead of Razorpay's box | The page is in dark mode, or Razorpay's box couldn't load. | Check in light mode. |

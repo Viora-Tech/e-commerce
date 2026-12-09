@@ -46,6 +46,7 @@ import { addLineAction } from '@/lib/cart-actions'
 import { addOfferAction } from '@/lib/cart-offer-actions'
 import { productCartOffers } from '@/lib/cart-offers'
 import { getProductByHandle, getProductSeo, type ProductDetail } from '@/lib/catalog'
+import { productEmiDeals } from '@/lib/emi-deals'
 import { storeEmiOffers, withEmiPlans } from '@/lib/emi-offers'
 import { emiConfigWhere } from '@/lib/emi-tiles'
 import { MARKET_HEADERS } from '@/lib/markets'
@@ -220,7 +221,7 @@ export default async function ProductPage({ params, searchParams }: Params) {
     fields: productFieldsRichtext(extras.fields),
     collection: extras.collection,
   }
-  // Before the EMI & pay later app is installed, the older built-in hint still shows.
+  // Before the EMI & offers app is installed, the older built-in hint still shows.
   const legacyEmi = emiApp.installed
     ? false
     : await storeRead(storeId, 'legacy-emi', (tx) => storeOffersEmi(tx, storeId))
@@ -230,6 +231,11 @@ export default async function ProductPage({ params, searchParams }: Params) {
   // The app's "Product page" switch (Where shoppers see it); on by default.
   const emiConfig = emiConfigWhere(emiApp.config, 'productPage')
   const UnderPrice = abroad ? undefined : emiConfig ? EmiOffers : legacyEmi ? EmiHint : undefined
+  // The app's Offers card beside the EMI cards (each offer kind on its own switch); India only.
+  const emiDeals =
+    emiConfig && !abroad
+      ? await productEmiDeals(storeId, product.id, emiApp.deals, upiDiscount)
+      : null
   // The EMI card under the price shows where the theme's "EMI offers" embed puts it (Customize →
   // App embeds; installing the app alone shows nothing). A preview always draws it and the
   // canvas hides it while the embed is off (`data-emi-price`), so the switch acts at once.
@@ -340,7 +346,7 @@ export default async function ProductPage({ params, searchParams }: Params) {
         return (
           <>
             {emiConfig ? (
-              <EmiOffersProvider config={emiConfig} title={product.title}>
+              <EmiOffersProvider config={emiConfig} title={product.title} deals={emiDeals}>
                 {view}
               </EmiOffersProvider>
             ) : (

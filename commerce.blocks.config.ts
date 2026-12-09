@@ -30,7 +30,7 @@ export const APP_BLOCK_SOURCES: AppBlockSource[] = [
   { id: 'affiliates', name: 'Affiliates', icon: 'Users', blocks: affiliateBlocks },
   {
     id: 'emi-pay-later',
-    name: 'EMI & pay later',
+    name: 'EMI & offers',
     icon: 'CreditCard',
     blocks: emiBlocks,
     embeds: emiEmbeds,

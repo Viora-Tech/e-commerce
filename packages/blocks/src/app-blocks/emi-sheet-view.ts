@@ -13,6 +13,9 @@ import { bankName } from './emi-offers-view'
 
 export type EmiTabId = 'credit' | 'debit' | 'cardless'
 
+/** A tab in the sheet: the EMI tabs and the Offers tab (EMI & offers, 9 Dec 2026). */
+export type EmiSheetTabId = EmiTabId | 'offers'
+
 /** One row in a tab: a Razorpay bank with its tenures, or a provider with its own plans. */
 export type EmiRow = {
   key: string
