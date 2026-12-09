@@ -1,9 +1,10 @@
 'use client'
 
-import { trackCommerce, useFormatPaise, useMarketPricing } from '@commerce/blocks'
+import { EmiOffersBlock, trackCommerce, useFormatPaise, useMarketPricing } from '@commerce/blocks'
 import type { CartView } from '@commerce/core'
 import { CHECKOUT_LIMITS } from '@commerce/core/checkout-settings'
 import { addPaymentInfoEventId } from '@commerce/core/pixels'
+import { type EmiOffersConfig, emiOfferFor } from '@commerce/plugin-emi/offer-for'
 import PaymentMethods from '@/components/checkout/payment-methods'
 import { checkoutContent as content } from '@/data/checkout'
 import { storeCreditCheckoutContent } from '@/data/store-credit'
@@ -11,7 +12,18 @@ import { CK_INPUT, CK_LABEL } from '@/lib/checkout-classes'
 import { recommendedMethodId } from '@/lib/checkout-preview'
 import type { CheckoutFormModel } from '@/lib/use-checkout-form'
 
-type CheckoutPaymentStepProps = { ck: CheckoutFormModel }
+type CheckoutPaymentStepProps = {
+  ck: CheckoutFormModel
+  /**
+   * EMI & pay later, where its Checkout switch shows it: "or ₹X/month with EMI · View plans"
+   * under the ways to pay, opening the plans sheet without a Buy button. Display only: the
+   * shopper still picks card EMI or Snapmint among the ways to pay. Null hides it.
+   */
+  emi?: EmiOffersConfig | null | undefined
+}
+
+/** Ways to pay the EMI line is about: a gateway with card EMI, or Snapmint. */
+const EMI_METHODS = new Set(['razorpay', 'cashfree', 'snapmint'])
 
 /** AddPaymentInfo ids already reported in this tab: one per cart and way to pay. */
 const reported = new Set<string>()
@@ -40,7 +52,7 @@ function trackPaymentInfo(cart: CartView, methodId: string): void {
  * store takes one. Paying
  * opens the provider's own window or the UPI QR, as before.
  */
-export default function CheckoutPaymentStep({ ck }: CheckoutPaymentStepProps) {
+export default function CheckoutPaymentStep({ ck, emi = null }: CheckoutPaymentStepProps) {
   // Hooks
   // A market in another currency with a way to pay that charges rupees: said here beside the
   // ways to pay too, since a phone keeps the summary (and its note) folded away.
@@ -57,6 +69,10 @@ export default function CheckoutPaymentStep({ ck }: CheckoutPaymentStepProps) {
   const { totals } = ck
   // Markets: a way to pay that charges the market's currency ($44.55) needs no rupee note.
   const chargedInMarket = totals.offered.some((m) => m.id === totals.payment && m.abroad)
+  const emiOffer =
+    !pricing && !totals.coveredByCards && totals.offered.some((m) => EMI_METHODS.has(m.id))
+      ? emiOfferFor(emi, totals.payNowPaise)
+      : null
 
   return (
     <div className="flex flex-col gap-4">
@@ -96,6 +112,7 @@ export default function CheckoutPaymentStep({ ck }: CheckoutPaymentStepProps) {
           onSelect={handleSelect}
         />
       )}
+      {emiOffer ? <EmiOffersBlock context={emiOffer} layout="line" /> : null}
       {ck.settings.orderNotes ? (
         <div className="flex flex-col gap-1.5">
           <label htmlFor="checkout-note" className={CK_LABEL}>

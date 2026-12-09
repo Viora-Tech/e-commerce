@@ -65,6 +65,18 @@ export type EmiBuy = (
   choice: EmiPayChoice,
 ) => Promise<{ href: string } | { error: string } | undefined>
 
+/** What the widget shows besides the plans, as the merchant set it in the app. */
+export type EmiOfferDisplay = {
+  /** The merchant's offers line under the cards; null hides it. */
+  offersText: string | null
+  /** "Secured by Razorpay · Your bank sets the final plan at payment" under the widget. */
+  securedBy: boolean
+  /** Snapmint's plans show the part paid now. */
+  showDownPayment: boolean
+  /** Razorpay's cardless EMI or pay later is on: the Cardless tab says more ways are at payment. */
+  laterAtPayment: boolean
+}
+
 export type EmiOffersContext = {
   amountPaise: number
   /** The cheapest monthly amount across providers: the number on the line under the price. */
@@ -73,4 +85,6 @@ export type EmiOffersContext = {
   cheapest: EmiProviderId
   /** Every provider with a plan for this price, in the store's order. */
   providers: EmiProviderOffer[]
+  /** Absent: the defaults (footer shown, no offers line, part paid now shown). */
+  display?: EmiOfferDisplay | undefined
 }

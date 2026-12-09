@@ -31,7 +31,8 @@ import { requestConsent } from '@/lib/consent-cookie'
 import { currentCustomer } from '@/lib/customer-session'
 import { db } from '@/lib/db'
 import { cartDiscountView } from '@/lib/discount-view'
-import { storeEmiOffers } from '@/lib/emi-offers'
+import { storeEmiOffers, storeKeptEmi } from '@/lib/emi-offers'
+import { emiConfigWhere } from '@/lib/emi-tiles'
 import { requestChargeCurrency } from '@/lib/market-pricing'
 import { MARKET_HEADERS } from '@/lib/markets'
 import { storeCheckoutMethods, storeOffersEmi, storePaymentMethodRules } from '@/lib/payments'
@@ -136,6 +137,9 @@ export default async function CheckoutPage({ params, searchParams }: Params) {
       : (await inStore(storeId, (tx) => storeOffersEmi(tx, storeId)))
         ? emiHintContent.minPricePaise
         : null
+  // EMI & pay later's plans line in the payment step (its Checkout switch); India only.
+  const emiOffers =
+    market.abroad || !emiApp.config ? null : emiConfigWhere(await storeKeptEmi(storeId), 'checkout')
   // A signed-in shopper checks out as themselves, with their address book to pick from. The
   // book holds Indian addresses (PIN codes), so a market abroad offers none of them.
   const addresses =
@@ -195,6 +199,7 @@ export default async function CheckoutPage({ params, searchParams }: Params) {
         policies={policies}
         look={look}
         emiMinPaise={emiMinPaise}
+        emiOffers={emiOffers}
         pay={market.abroad ? null : pay}
         signIn={{ methods: signIn.methods, checkout: signIn.checkout, options: signIn.options }}
       />

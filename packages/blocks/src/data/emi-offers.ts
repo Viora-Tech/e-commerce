@@ -1,31 +1,69 @@
 /**
- * Shopper copy for the EMI & pay later app: the line under the price and its plans sheet
- * (`app-blocks/emi-offers-block.tsx`, `emi-plans-list.tsx`, `emi-plan-row.tsx`).
- * `@commerce/plugin-emi/copy` re-exports it for the app. Amounts arrive already formatted in
- * whole rupees (`emi-offers-view.ts`).
+ * Shopper copy for the EMI & pay later app: the two cards under the price, the one-line version
+ * in the cart and at checkout, and the plans sheet (`app-blocks/emi-offers-block.tsx`,
+ * `emi-offer-cards.tsx`, `emi-sheet.tsx`, `emi-bank-row.tsx`). `@commerce/plugin-emi/copy`
+ * re-exports it for the app. Amounts arrive already formatted in whole rupees
+ * (`emi-offers-view.ts`).
  */
 export const emiOffersContent = {
-  providers: { razorpay: 'Razorpay', snapmint: 'Snapmint', cashfree: 'Cashfree' },
-  /** The small marks on the card. */
-  marks: { snapmint: 'snapmint', upi: 'UPI', razorpay: 'Razorpay', cashfree: 'Cashfree' },
-  /** The line under the price, as Razorpay's Affordability Widget words it: "EMI from ₹675/month". */
-  lineFrom: (monthly: string) => `EMI from ${monthly}/month`,
-  /** The line when its plan adds nothing to the price. */
-  noCostEmi: 'No cost EMI available',
-  noExtraCost: 'No extra cost',
-  viewPlans: 'View plans',
-  /** The line as a screen reader hears it. */
-  cardLabel: (amount: string) => `${amount}. View plans`,
-  kicker: 'EMI & pay later',
-  heading: (price: string) => `${price} in easy monthly parts`,
-  tabs: { card: 'Card EMI', cardless: 'Cardless EMI / Pay later' },
-  /** Under each tab's name: how it is paid. */
-  tabNotes: { card: 'Credit and debit cards', cardless: 'Pay by UPI' },
-  /** Card EMI: credit and debit card banks apart. */
-  cardKinds: { credit: 'Credit card', debit: 'Debit card' },
-  /** A bank's row before it is opened: "from ₹675/month". */
-  bankFrom: (monthly: string) => `from ${monthly}/month`,
-  /** Razorpay's bank codes as shoppers know them; an unknown code shows as it is. */
+  providers: { razorpay: 'Razorpay EMI', snapmint: 'Snapmint', cashfree: 'Cashfree EMI' },
+  /** The cards under the price (Figma "EMI · Redesign" 1a, 1b). */
+  cards: {
+    noCost: 'No Cost EMI',
+    card: 'EMI on cards',
+    cardless: 'Cardless EMI · Pay later',
+    from: 'from',
+    perMonth: '/month',
+    moreBanks: (n: number) => `+${n} banks`,
+    viewPlans: 'View plans',
+    /** The card as a screen reader hears it. */
+    cardLabel: (kind: string, monthly: string) => `${kind}, from ${monthly} a month. View plans`,
+  },
+  /** The one-line version in the cart and at checkout. */
+  line: (monthly: string) => `or ${monthly}/month with EMI`,
+  lineNoCost: (monthly: string) => `or ${monthly}/month with No Cost EMI`,
+  lineAction: 'View plans',
+  /** The merchant's offers line. */
+  offersMark: '%',
+  razorpayName: 'Razorpay',
+  securedBy: 'Secured by',
+  securedNote: 'Your bank sets the final plan at payment',
+  /** The sheet (2a desktop drawer, 2b phone bottom sheet). */
+  title: 'EMI options',
+  subtitle: (product: string | null, price: string) => (product ? `${product} · ${price}` : price),
+  tabs: { credit: 'Credit card EMI', debit: 'Debit card EMI', cardless: 'Cardless & Pay later' },
+  /** Short tab names on phones. */
+  tabsShort: { credit: 'Credit card', debit: 'Debit card', cardless: 'Cardless & Pay later' },
+  noCostOn: (months: string) => `on ${months} months. Pick your bank.`,
+  pickBank: 'Pick your bank to see its plans.',
+  cardlessIntro: 'No credit card needed. Pay by UPI or debit card.',
+  laterAtPayment: 'More cardless EMI and pay later options show at payment, through Razorpay.',
+  /** A row before it is opened: "from ₹1,304/mo". */
+  rowFrom: (monthly: string) => `from ${monthly}/mo`,
+  payNow: (amount: string) => `Pay ${amount} now, rest monthly`,
+  table: { tenure: 'Tenure', monthly: 'Monthly', interest: 'Interest', total: 'Total' },
+  months: (n: number) => `${n} months`,
+  perMonthShort: '/mo',
+  interest: (amount: string) => `Interest ${amount}`,
+  notKnown: '–',
+  moreBanks: (n: number) => `Show ${n} more banks`,
+  noteNoCost:
+    'No Cost EMI: the interest comes off as an instant discount. Your bank may charge GST on the interest and a processing fee.',
+  noteCard: 'Your bank may charge GST on the interest and a processing fee.',
+  noteSnapmint: 'Snapmint checks if you can use it in about 30 seconds. No paperwork.',
+  estimate: 'Worked out from the price. The lender sets the real amount.',
+  /** The picked plan at the bottom. */
+  picked: (name: string, months: number) => `${name} · ${months} months`,
+  pickedMonthly: (monthly: string) => `${monthly}/month`,
+  pickedWithNow: (now: string, monthly: string) => `${now} now + ${monthly}/month`,
+  choose: 'Buy with this plan',
+  chooseLabel: (months: number, provider: string) => `Buy with ${provider}, ${months} months`,
+  choosing: 'Opening checkout…',
+  /** The Buy button when the cart refused the item, or the add failed. */
+  chooseFailed: 'Could not add this to your cart. Try Add to cart instead.',
+  footer: 'Plans come from Razorpay; your bank sets the final plan.',
+  footerCheckout: 'Pick EMI when you pay. Your bank or lender sets the final plan.',
+  close: 'Close',
   banks: {
     HDFC: 'HDFC Bank',
     ICIC: 'ICICI Bank',
@@ -49,25 +87,14 @@ export const emiOffersContent = {
     JAKA: 'J&K Bank',
     BAJAJ: 'Bajaj Finserv',
     ONECARD: 'OneCard',
+    CNRB: 'Canara Bank',
+    IDIB: 'Indian Bank',
+    IOBA: 'Indian Overseas Bank',
+    KARB: 'Karnataka Bank',
+    MAHB: 'Bank of Maharashtra',
+    PSIB: 'Punjab & Sind Bank',
+    SIBL: 'South Indian Bank',
+    UBIN: 'Union Bank of India',
+    UCBA: 'UCO Bank',
   } as Record<string, string>,
-  /** One plan's facts for card EMI: "Interest ₹212 (15% p.a.)". */
-  interest: (amount: string, rate: number) => `Interest ${amount} (${rate}% p.a.)`,
-  /** The button on each plan: puts the item in the cart and opens checkout on this way to pay. */
-  choose: 'Buy with this plan',
-  chooseLabel: (months: number, provider: string) => `Buy with ${provider}, ${months} months`,
-  choosing: 'Opening checkout…',
-  /** A plan button when the cart refused the item, or the add failed. */
-  chooseFailed: 'Could not add this to your cart. Try Add to cart instead.',
-  /** One plan row: "₹675" then "/month × 3". */
-  months: (months: number) => `/month × ${months}`,
-  today: (amount: string) => `${amount} today`,
-  total: (amount: string) => `Total ${amount}`,
-  /** What a plan adds to the price in total. */
-  extra: (amount: string) => `+${amount}`,
-  estimate: 'Worked out from the price. The lender sets the real amount.',
-  checkout: 'You choose your plan at checkout. The final amount is set there.',
-  /** The foot when each plan has a Buy button. */
-  checkoutPick:
-    'Buy with a plan to open checkout with it picked. The bank or lender sets the final amount.',
-  close: 'Close',
 } as const

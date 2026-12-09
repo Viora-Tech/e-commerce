@@ -417,10 +417,10 @@ export const config = {
   // /api/health is excluded: it's an infra liveness/readiness probe (Docker HEALTHCHECK,
   // deploy/docker-compose.prod.yml), not tied to any store's host, so it must answer even
   // when the request's Host header ("localhost" inside the container, no store configured
-  // for it) would otherwise 404 here. `flags/`, `courier-logos/` and `email/` are files in
+  // for it) would otherwise 404 here. `flags/`, `courier-logos/`, `emi-logos/` and `email/` are files in
   // `public/`: through the proxy they were rewritten into the store's pages and 404ed
   // (checkout's Delhivery logo, and the emails' route truck and social icons, owner 22 Nov 2026).
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|flags/|courier-logos/|email/|api/health).*)',
+    '/((?!_next/static|_next/image|favicon.ico|flags/|courier-logos/|emi-logos/|email/|api/health).*)',
   ],
 }

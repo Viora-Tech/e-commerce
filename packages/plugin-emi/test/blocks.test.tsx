@@ -45,17 +45,20 @@ describe('EMI & pay later app', () => {
         },
       }) as React.ReactElement,
     )
-    // Razorpay's widget line: "EMI from", whole rupees, no cost claim; the line opens the sheet.
-    expect(html).toContain('<button type="button" class="emi-line"')
-    expect(html).toContain('EMI from ₹1,000/month')
-    expect(html).not.toContain('No extra cost')
-    expect(html).toContain('Razorpay')
-    expect(html).toContain('Cashfree')
+    // One card EMI card (Razorpay and Cashfree): "EMI on cards", whole rupees, no cost claim,
+    // the four bank tiles; no cardless card without Snapmint. The card opens the sheet.
+    expect(html).toContain('class="emi-cards emi-cards--one"')
+    expect(html).toContain('EMI on cards')
+    expect(html).not.toContain('No Cost EMI')
+    expect(html).toContain('<strong>₹1,000</strong>')
+    expect(html).toContain('/emi-logos/marks/HDFC.png')
+    expect(html).not.toContain('+')
     expect(html).toContain('View plans')
+    expect(html).toContain('Secured by')
     expect(html).toContain('<dialog')
   })
 
-  it('says "No cost EMI available" on the line for Snapmint terms that add nothing', () => {
+  it('shows the cardless card for Snapmint with its own amount', () => {
     const html = renderToStaticMarkup(
       block?.render({
         puck: {
@@ -86,9 +89,12 @@ describe('EMI & pay later app', () => {
         },
       }) as React.ReactElement,
     )
-    expect(html).toContain('EMI from ₹675/month')
-    expect(html).toContain('No cost EMI available')
-    expect(html).toContain('UPI')
+    expect(html).toContain('Cardless EMI · Pay later')
+    expect(html).toContain('<strong>₹675</strong>')
+    expect(html).toContain('/emi-logos/snapmint.png')
+    expect(html).not.toContain('EMI on cards')
+    // No Razorpay: no "Secured by Razorpay".
+    expect(html).not.toContain('Secured by')
   })
 
   it('draws nothing without an offer (app off, or price under the minimum)', () => {

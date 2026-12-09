@@ -8,14 +8,21 @@ import {
 } from '@commerce/plugin-emi/offer'
 import { emiOfferFor } from '@commerce/plugin-emi/offer-for'
 import { describe, expect, it } from 'vitest'
-import { tileEmiConfig } from './emi-tiles'
+import { emiConfigWhere, tileEmiConfig } from './emi-tiles'
 
 /** Snapmint connected and ticked in the EMI & pay later app, as on the local store. */
 const snapmintReady: EmiPaymentsView = {
   enabled: ['snapmint', 'cod'],
   providers: { snapmint: { merchantId: '2025' } },
 }
-const snapmintOn = { ...defaultEmiWidgetSettings, providers: ['snapmint' as const] }
+/** The app's "from ₹X/month on product tiles" switch on (off by default). */
+const snapmintOn = {
+  ...defaultEmiWidgetSettings,
+  providers: ['snapmint' as const],
+  placements: { ...defaultEmiWidgetSettings.placements, tiles: true },
+  // Snapmint's own lowest order amount out of the way: these tests are about the app minimum.
+  snapmint: { ...defaultEmiWidgetSettings.snapmint, minOrderPaise: 0 },
+}
 /** Snapmint's no-cost 3-month plan: a quarter now, a quarter a month. */
 const snapmintTerms = [
   { months: 3, downPaymentPercent: 25, instalmentPercent: 25, minRupees: 199, maxRupees: 100_000 },
@@ -81,5 +88,37 @@ describe('the amount on the tile', () => {
   it('groups large amounts the Indian way', () => {
     // ₹15,00,000 over 12 months.
     expect(lineFor(config, 150_000_000)).toEqual({ monthly: '₹1,25,000', estimate: true })
+  })
+})
+
+describe('where the app shows the offer', () => {
+  const shown = emiOffersConfig(
+    { ...defaultEmiWidgetSettings, providers: ['snapmint' as const] },
+    snapmintReady,
+  ) as EmiOffersConfig
+
+  it('product page, cart and checkout on, product tiles off by default', () => {
+    expect(emiConfigWhere(shown, 'productPage')).toBe(shown)
+    expect(emiConfigWhere(shown, 'cart')).toBe(shown)
+    expect(emiConfigWhere(shown, 'checkout')).toBe(shown)
+    expect(emiConfigWhere(shown, 'tiles')).toBeNull()
+    expect(tileEmiConfig({ config: shown, abroad: false, showOnCards: true })).toBeNull()
+  })
+
+  it('follows each switch, and a config without placements keeps the defaults', () => {
+    const noCart = { ...shown, placements: { ...shown.placements!, cart: false } }
+    expect(emiConfigWhere(noCart, 'cart')).toBeNull()
+    expect(emiConfigWhere(noCart, 'checkout')).toBe(noCart)
+    const old = { minPricePaise: 0, providers: shown.providers }
+    expect(emiConfigWhere(old, 'cart')).toBe(old)
+    expect(emiConfigWhere(old, 'tiles')).toBeNull()
+    expect(emiConfigWhere(null, 'cart')).toBeNull()
+  })
+
+  it('the cart line: or ₹X/month for the cart total, nothing under the minimum', () => {
+    const cart = emiConfigWhere(shown, 'cart')
+    const line = tileEmiLine(cart ? emiOfferFor(cart, 300_000) : null)
+    expect(line).toEqual({ monthly: '₹250', estimate: true })
+    expect(cart ? emiOfferFor(cart, 99_000) : null).toBeNull()
   })
 })

@@ -79,11 +79,13 @@ export async function withEmiPlans(offers: StoreEmiOffers): Promise<StoreEmiOffe
 }
 
 /**
- * The store's EMI config for product tiles in lists, with the merchant's Snapmint plans only
- * when this process already holds them: a list page never waits for Snapmint, so on a cold
- * cache the tiles show the estimate ("or from ₹X/month"). Same cached read as the product page.
+ * The store's EMI config for product tiles in lists, the cart and checkout's payment step, with
+ * the merchant's Snapmint plans and Razorpay banks only when this process already holds them:
+ * these pages never wait for a provider, so on a cold cache they show the estimate ("or from
+ * ₹X/month"). Same cached read as the product page. Each caller checks its own placement
+ * (`emiConfigWhere`).
  */
-export async function storeTileEmi(storeId: string): Promise<EmiOffersConfig | null> {
+export async function storeKeptEmi(storeId: string): Promise<EmiOffersConfig | null> {
   const offers = await storeRead(storeId, 'emi-offers', (tx) => storeEmiOffers(tx, storeId))
   if (!offers.config) return null
   const config = withSnapmintTerms(offers.config, keptSnapmintPlanTerms(offers.snapmintMerchantId))
@@ -103,7 +105,7 @@ export async function requestTileEmi(
 ): Promise<EmiOffersConfig | null> {
   const showOnCards = preview || emiPlacement(theme).onCards
   return tileEmiConfig({
-    config: showOnCards ? await storeTileEmi(storeId) : null,
+    config: showOnCards ? await storeKeptEmi(storeId) : null,
     abroad: isAbroad((await headers()).get(MARKET_HEADERS.country) ?? 'IN'),
     showOnCards,
   })

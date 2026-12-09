@@ -9,6 +9,7 @@ export { default as EmiOffersBlock } from './app-blocks/emi-offers-block'
 export type {
   EmiBankOffer,
   EmiBuy,
+  EmiOfferDisplay,
   EmiOffersContext,
   EmiPayChoice,
   EmiPlan,
