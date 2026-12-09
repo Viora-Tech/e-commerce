@@ -1,7 +1,9 @@
 /**
  * Seeds the fictional "Asha Handlooms" store the docs screenshots are taken from: a handloom
  * shop in Jaipur with its own catalogue, customers, ~60 orders (the repo's demo order seed,
- * pointed at this store), draft orders, abandoned carts and Growth sessions. Nothing here is
+ * pointed at this store), draft orders, abandoned carts, Growth sessions and one import (a
+ * supplier, a purchase order with a free sample and an inbound shipment with its Bill of Entry
+ * charges, for the Stock guides). Nothing here is
  * real store data. Product photos are woven-stripe patterns drawn with sharp, so no real
  * catalogue images are used either.
  *
@@ -17,10 +19,18 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { eq, sql } from 'drizzle-orm'
 import sharp from 'sharp'
+import { recost } from '../../../../packages/core/src/inventory/costing'
 import { applyThemePreset } from '../../../../packages/core/src/theme/presets'
 import { defaultTheme } from '../../../../packages/core/src/theme/schema'
 import { member, organization, user } from '../../../../packages/db/src/auth-schema'
 import { createDb } from '../../../../packages/db/src/client'
+import {
+  inboundShipment,
+  purchaseCharge,
+  purchaseOrder,
+  purchaseOrderLine,
+  supplier,
+} from '../../../../packages/db/src/purchasing-schema'
 import {
   collection,
   collectionProduct,
@@ -42,7 +52,7 @@ import {
 import { seedDemoDrafts } from '../../../../packages/db/src/seed-demo-drafts'
 import { seedDemoOrders } from '../../../../packages/db/src/seed-demo-orders'
 import { theme } from '../../../../packages/db/src/theme-schema'
-import { COLLECTIONS, ITEMS } from './catalogue'
+import { COLLECTIONS, IMPORT_DEMO, ITEMS } from './catalogue'
 
 /** This script's folder. */
 const HERE = fileURLToPath(new URL('.', import.meta.url))
@@ -85,6 +95,107 @@ async function fabricPhoto(key: string, hex: string): Promise<void> {
   const file = join(UPLOADS, key)
   mkdirSync(join(file, '..'), { recursive: true })
   writeFileSync(file, await sharp(Buffer.from(svg)).webp({ quality: 80 }).toBuffer())
+}
+
+/**
+ * The import the Stock guides walk through (catalogue.ts `IMPORT_DEMO`): supplier, an ordered
+ * purchase order in USD with a free sample at price 0, and an inbound shipment at "Customs
+ * cleared" with BCD, SWS, IGST (input credit), a CHA fee with GST and by-weight freight. Then
+ * `recost` splits the charges, as the admin does after every change. Nothing is received, so the
+ * Receive items and Mark as delivered dialogs have units to show.
+ */
+async function seedImport(url: string): Promise<void> {
+  const db = createDb(url)
+  const d = IMPORT_DEMO
+  try {
+    const [s] = await db.select({ id: store.id }).from(store).where(eq(store.slug, STORE_SLUG))
+    const [loc] = s
+      ? await db.select({ id: location.id }).from(location).where(eq(location.storeId, s.id))
+      : []
+    if (!s || !loc) throw new Error('store or location missing')
+    const storeId = s.id
+    const day = (n: number) => new Date(Date.now() - n * 86_400_000)
+    const isoDay = (n: number) => day(n).toISOString().slice(0, 10)
+
+    await db.insert(supplier).values({ id: d.supplierId, storeId, ...d.supplier })
+    await db.insert(inboundShipment).values({
+      id: d.shipmentId,
+      storeId,
+      number: 1,
+      ...d.shipment,
+      trackingUrl: `https://www.dhl.com/in-en/home/tracking.html?tracking-id=${d.shipment.trackingNumber}`,
+      billOfEntryDate: isoDay(2),
+      expectedAt: isoDay(-1),
+      status: 'cleared',
+      note: 'Air freight from Kathmandu. Clearing by Sharma Clearing Agency.',
+    })
+    await db.insert(purchaseOrder).values({
+      id: d.purchaseOrderId,
+      storeId,
+      number: 1,
+      name: 'Winter shawls and rugs',
+      supplierId: d.supplierId,
+      supplierName: d.supplier.name,
+      supplierEmail: d.supplier.email,
+      supplierPhone: d.supplier.phone,
+      locationId: loc.id,
+      inboundShipmentId: d.shipmentId,
+      status: 'ordered',
+      currency: d.supplier.currency,
+      fxRate: d.fxRate,
+      expectedAt: day(-1),
+      orderedAt: day(18),
+      note: 'Proforma HW/24-25/118. Two Kalamkari runners sent free as samples.',
+    })
+    for (const l of d.lines) {
+      const [v] = await db
+        .select({ id: variant.id, hsn: product.hsCode })
+        .from(variant)
+        .innerJoin(product, eq(product.id, variant.productId))
+        .where(sql`${product.handle} = ${l.handle} and ${product.storeId} = ${storeId}`)
+        .orderBy(variant.position)
+        .limit(1)
+      if (!v) throw new Error(`no variant for ${l.handle}`)
+      await db.update(variant).set({ weightGrams: l.grams }).where(eq(variant.id, v.id))
+      await db.insert(purchaseOrderLine).values({
+        storeId,
+        purchaseOrderId: d.purchaseOrderId,
+        variantId: v.id,
+        quantity: l.quantity,
+        unitPriceMinor: l.priceCents,
+        hsnCode: v.hsn,
+      })
+      // Ordered, not received: the units show as incoming at the workshop.
+      await db.execute(sql`
+        update inventory_level set incoming = incoming + ${l.quantity}
+        where variant_id = ${v.id} and location_id = ${loc.id}`)
+    }
+    for (const [i, c] of d.charges.entries()) {
+      await db.insert(purchaseCharge).values({
+        storeId,
+        inboundShipmentId: d.shipmentId,
+        kind: c.kind,
+        amountMinor: c.paise,
+        currency: 'INR',
+        gstPaise: c.gst,
+        recoverable: c.kind === 'customs_igst',
+        splitMethod: c.split,
+        payee: c.payee,
+        incurredAt: isoDay(2),
+        // Oldest first: freight is the first row in Shared charges.
+        createdAt: new Date(day(2).getTime() + i * 60_000),
+      })
+    }
+    await db.transaction((tx) =>
+      recost(tx as unknown as Parameters<typeof recost>[0], storeId, {
+        shipmentId: d.shipmentId,
+        orderIds: [d.purchaseOrderId],
+      }).then(() => undefined),
+    )
+  } finally {
+    await db.$client.end()
+  }
+  console.log('shots: supplier, purchase order #PO1 and inbound shipment #IS1 ready')
 }
 
 async function main(): Promise<void> {
@@ -384,6 +495,9 @@ async function main(): Promise<void> {
     await db2.$client.end()
   }
   console.log('shots: orders, drafts and order #1042 ready')
+
+  // Stock: the import the purchase order and inbound shipment guides describe.
+  await seedImport(url)
 
   // Growth: 60 days of visitor sessions and order attribution (the only store in this database).
   const growth = spawnSync('bun', ['src/seed-demo-marketing.ts'], {

@@ -15,6 +15,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { type Browser, type BrowserContext, chromium, type Locator, type Page } from 'playwright'
 import sharp from 'sharp'
+import { IMPORT_DEMO } from './catalogue'
 
 /** This script's folder. */
 const HERE = fileURLToPath(new URL('.', import.meta.url))
@@ -101,6 +102,45 @@ const orderIdByNumber = async (page: Page, n: number): Promise<string> => {
 
 /** The admin's main scroll area, right of the sidebar. */
 const main = (page: Page): Locator => page.locator('main').first()
+
+/** One admin card, by its exact heading ("Charges" does not match "Shared charges"). */
+const card = (page: Page, title: string): Locator =>
+  page
+    .locator('[data-slot="card"]')
+    .filter({ has: page.locator('h2', { hasText: new RegExp(`^\\s*${title}\\s*$`) }) })
+    .first()
+
+/** The open dialog. */
+const dialog = (page: Page): Locator => page.getByRole('dialog').first()
+
+const PO_PATH = `/stock/purchase-orders/${IMPORT_DEMO.purchaseOrderId}`
+const SHIPMENT_PATH = `/stock/inbound-shipments/${IMPORT_DEMO.shipmentId}`
+
+/** Picks an option in one of the admin's shadcn selects, found by its field label. */
+async function choose(page: Page, scope: Locator, label: string, option: string): Promise<void> {
+  await scope.getByLabel(label, { exact: true }).click()
+  await page.getByRole('option', { name: option, exact: true }).click()
+  await page.waitForTimeout(400)
+}
+
+/** A card scrolled into view and settled, ready to crop. */
+async function showCard(page: Page, title: string): Promise<Locator> {
+  const c = card(page, title)
+  await c.waitFor({ timeout: WAIT })
+  await c.scrollIntoViewIfNeeded()
+  await settle(page, 800)
+  return c
+}
+
+/** Opens Add charge on the inbound shipment's Shared charges card. */
+async function openAddCharge(page: Page): Promise<Locator> {
+  await open(page, SHIPMENT_PATH)
+  const shared = await showCard(page, 'Shared charges')
+  await shared.getByRole('button', { name: 'Add charge' }).click()
+  const d = dialog(page)
+  await d.getByText('Add charge').first().waitFor({ timeout: WAIT })
+  return d
+}
 
 const SHOTS: Shot[] = [
   {
@@ -272,6 +312,203 @@ const SHOTS: Shot[] = [
       await page.getByRole('tab', { name: 'Advanced' }).click()
       await settle(page)
       return null
+    },
+  },
+  // Stock guides (merchant-guide/stock/*): the demo import from seed.ts `seedImport`.
+  {
+    slug: 'suppliers-list',
+    height: 700,
+    run: async (page) => {
+      await open(page, '/stock/suppliers')
+      await page.getByText(IMPORT_DEMO.supplier.name).first().waitFor({ timeout: WAIT })
+      return main(page)
+    },
+  },
+  {
+    slug: 'supplier-page',
+    height: 1100,
+    run: async (page) => {
+      await open(page, `/stock/suppliers/${IMPORT_DEMO.supplierId}`)
+      await card(page, 'Contact').waitFor({ timeout: WAIT })
+      return main(page)
+    },
+  },
+  {
+    slug: 'new-purchase-order-form',
+    height: 1000,
+    run: async (page) => {
+      await open(page, '/stock/purchase-orders/new')
+      await card(page, 'Products').waitFor({ timeout: WAIT })
+      return main(page)
+    },
+  },
+  {
+    slug: 'purchase-order-products-card',
+    height: 1200,
+    run: async (page) => {
+      await open(page, PO_PATH)
+      return showCard(page, 'Products')
+    },
+  },
+  {
+    slug: 'purchase-order-currency-card',
+    height: 1000,
+    run: async (page) => {
+      await open(page, PO_PATH)
+      return showCard(page, 'Currency')
+    },
+  },
+  {
+    slug: 'inbound-shipment-details',
+    height: 1000,
+    run: async (page) => {
+      await open(page, SHIPMENT_PATH)
+      return showCard(page, 'Shipment')
+    },
+  },
+  {
+    slug: 'add-purchase-orders-to-a-shipment',
+    height: 900,
+    run: async (page) => {
+      await open(page, SHIPMENT_PATH)
+      const orders = await showCard(page, 'Purchase orders')
+      await orders.getByRole('button', { name: 'Browse' }).click()
+      const d = dialog(page)
+      await d.getByText('Add purchase orders').first().waitFor({ timeout: WAIT })
+      await settle(page, 800)
+      return d
+    },
+  },
+  {
+    slug: 'shared-charges-on-an-inbound-shipment',
+    height: 1400,
+    run: async (page) => {
+      await open(page, SHIPMENT_PATH)
+      return showCard(page, 'Shared charges')
+    },
+  },
+  {
+    slug: 'add-charge-igst-paid-at-customs',
+    height: 1100,
+    run: async (page) => {
+      const d = await openAddCharge(page)
+      await choose(page, d, 'What is it for', 'IGST paid at customs')
+      await d.getByLabel('Amount, before GST').fill('3753')
+      await settle(page, 500)
+      return d
+    },
+  },
+  {
+    slug: 'bills-and-documents-card',
+    height: 1600,
+    run: async (page) => {
+      await open(page, SHIPMENT_PATH)
+      return showCard(page, 'Bills and documents')
+    },
+  },
+  {
+    slug: 'split-across-products-choices',
+    height: 1100,
+    run: async (page) => {
+      const d = await openAddCharge(page)
+      await choose(page, d, 'What is it for', 'Clearing agent (CHA) fee')
+      await d.getByLabel('Amount, before GST').fill('1000')
+      await d.getByLabel('Split across products', { exact: true }).click()
+      await page.getByRole('option', { name: 'Amount per product' }).waitFor({ timeout: WAIT })
+      await settle(page, 500)
+      // The list of choices opens outside the dialog: keep the whole screen.
+      return null
+    },
+  },
+  {
+    slug: 'amount-per-product-split',
+    height: 1200,
+    run: async (page) => {
+      const d = await openAddCharge(page)
+      await choose(page, d, 'What is it for', 'Clearing agent (CHA) fee')
+      await d.getByLabel('Amount, before GST').fill('1000')
+      await choose(page, d, 'Split across products', 'Amount per product')
+      const boxes = d.getByRole('list').last().getByRole('textbox')
+      await boxes.nth(0).fill('600')
+      await boxes.nth(1).fill('300')
+      await settle(page, 500)
+      return d
+    },
+  },
+  {
+    slug: 'free-sample-with-a-share-of-freight',
+    height: 1600,
+    run: async (page) => {
+      await open(page, SHIPMENT_PATH)
+      return showCard(page, 'Landed cost')
+    },
+  },
+  {
+    slug: 'freight-on-only-some-products',
+    height: 1200,
+    run: async (page) => {
+      await open(page, SHIPMENT_PATH)
+      const shared = await showCard(page, 'Shared charges')
+      // Freight was added first, so its Edit is the first one.
+      await shared.getByRole('button', { name: 'Edit' }).first().click()
+      const d = dialog(page)
+      await d.getByText('Edit charge').first().waitFor({ timeout: WAIT })
+      await choose(page, d, 'Split across products', 'Only some products')
+      for (const name of ['Pashmina-blend shawl', 'Handwoven jute rug', 'Mulmul cotton stole']) {
+        await d.locator('label', { hasText: name }).first().click()
+      }
+      await settle(page, 500)
+      return d
+    },
+  },
+  {
+    slug: 'receive-items-dialog',
+    height: 1100,
+    run: async (page) => {
+      await open(page, PO_PATH)
+      await page.getByRole('button', { name: 'Receive items' }).first().click()
+      const d = dialog(page)
+      await d.getByRole('button', { name: 'Receive all' }).click()
+      await settle(page, 800)
+      return d
+    },
+  },
+  {
+    slug: 'mark-shipment-delivered-dialog',
+    height: 900,
+    run: async (page) => {
+      await open(page, SHIPMENT_PATH)
+      await page.getByRole('button', { name: 'Mark as delivered' }).first().click()
+      const d = page.getByRole('alertdialog').or(page.getByRole('dialog')).first()
+      await d.getByText('#PO1').first().waitFor({ timeout: WAIT })
+      await settle(page, 500)
+      return d
+    },
+  },
+  {
+    slug: 'purchase-order-landed-cost-card',
+    height: 1800,
+    run: async (page) => {
+      await open(page, PO_PATH)
+      return showCard(page, 'Landed cost')
+    },
+  },
+  {
+    slug: 'purchase-orders-list',
+    height: 700,
+    run: async (page) => {
+      await open(page, '/stock/purchase-orders')
+      await page.getByText('#PO1').first().waitFor({ timeout: WAIT })
+      return main(page)
+    },
+  },
+  {
+    slug: 'inbound-shipments-list',
+    height: 700,
+    run: async (page) => {
+      await open(page, '/stock/inbound-shipments')
+      await page.getByText('#IS1').first().waitFor({ timeout: WAIT })
+      return main(page)
     },
   },
 ]

@@ -1,0 +1,118 @@
+---
+title: Create an inbound shipment
+description: One container, air shipment or Bill of Entry, with the purchase orders it carries, so its freight and customs split across all of them.
+---
+
+# Create an inbound shipment
+
+An **inbound shipment** is one import on its way: one container, one air waybill, or one
+**Bill of Entry**. It can carry several purchase orders, even from different suppliers. Its
+freight and customs are added once, on the shipment, and shared across every product on it.
+
+## What this is for
+
+- Keeping the Bill of Entry number, date and port with the goods it covers.
+- Sharing one freight bill and one set of customs duty across many orders.
+- Tracking the shipment and taking all of it into stock in one click when it arrives.
+
+## How it works
+
+```mermaid
+flowchart LR
+  po1["PO #1<br/>Supplier A"] --> is["Inbound shipment<br/>Bill of Entry, port"]
+  po2["PO #2<br/>Supplier B"] --> is
+  ch["Shared charges<br/>freight, BCD, SWS, IGST, CHA"] --> is
+  is -->|"split across<br/>every product"| lc["Landed cost<br/>per unit"]
+```
+
+A shipment moves through **Planned** → **Shipped** → **At the port** → **Customs cleared** →
+**Delivered**. It can also be **Cancelled**.
+
+<Steps>
+
+### Create it
+
+Open **Stock → Inbound shipments** and click **Create inbound shipment**.
+
+### Fill in the Shipment card
+
+- **Your reference**: the container number, AWB or your forwarder's job number.
+- **Bill of Entry number** and **Bill of Entry date**: from the Bill of Entry customs gave you.
+  Leave them empty until you have it.
+- **Port**: where it is cleared, like *Nhava Sheva*, *Chennai* or *Delhi Air Cargo*.
+- **Status**: where it is now, for example **Shipped** or **Customs cleared**.
+
+<Screenshot
+  name="Inbound shipment details"
+  caption="The Shipment card of inbound shipment #IS1: reference HW-AIR-0417, status Customs cleared, Bill of Entry number and date, and port Delhi Air Cargo."
+/>
+
+### Add tracking (optional)
+
+In **Tracking**, pick the **Carrier** and type the **Tracking number**. The **Tracking link**
+fills itself in. Type the **Expected arrival** date, or click **Check tracking** if the
+carrier's app is connected.
+
+### Save
+
+Click **Save**. You see **Shipment created**. Purchase orders and charges can only be added
+after the shipment is saved.
+
+### Attach the purchase orders
+
+In the **Purchase orders** card, search for an order, or click **Browse** to see every open
+order (draft, ordered and part-received). Tick the ones in this shipment and click **Add**.
+You see **Purchase order added. Costs updated.**
+
+<Screenshot
+  name="Add purchase orders to a shipment"
+  caption="The Add purchase orders dialog opened from Browse on inbound shipment #IS1: open purchase orders with supplier and expected date, and #PO1 marked On this shipment."
+/>
+
+### Add the charges
+
+Now add freight, customs duty and the clearing agent's bill as **Shared charges**. See
+[Add import charges](/merchant-guide/stock/add-import-charges).
+
+</Steps>
+
+<Callout type="warning">
+Never pick **Delivered** in the **Status** box yourself. It only changes the label: no stock
+goes in. When the goods arrive, use **Mark as delivered** (or receive each order). See
+[Receive stock](/merchant-guide/stock/receive-stock).
+</Callout>
+
+## Common problems and fixes
+
+| Problem | Fix |
+| --- | --- |
+| **Save the shipment first, then add its orders and charges.** | Click **Save** at the top, then add them. |
+| A purchase order says **On another shipment** | It is already on a different shipment. Open that shipment and remove it there first. |
+| A purchase order is missing from **Browse** | Only draft, ordered and part-received orders show. A received, closed or cancelled order can't be added. |
+| **This shipment still has purchase orders. Remove them first, then delete it.** | Click **Remove from shipment** on each order, then delete. |
+| Charges say **Not in any cost yet: add a purchase order to this shipment.** | Attach at least one purchase order. |
+
+## FAQ
+
+<Faq>
+
+<FaqItem question="Do I need a shipment for every purchase order?">
+
+No. A local order with no customs can go without one; add its charges on the purchase order
+itself. Use a shipment whenever there is a Bill of Entry, or when one freight bill covers more
+than one order.
+
+</FaqItem>
+
+<FaqItem question="Can I change an order after it is on a shipment?">
+
+Yes, until goods on it start arriving. When you save, the shipment's shared charges are split
+again across every order on it.
+
+</FaqItem>
+
+</Faq>
+
+## Related guides
+
+<RelatedGuides ids={['create-purchase-order', 'add-import-charges', 'receive-stock', 'import-checklist']} />

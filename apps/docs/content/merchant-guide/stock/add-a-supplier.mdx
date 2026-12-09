@@ -1,0 +1,104 @@
+---
+title: Add a supplier
+description: Save a supplier once, with the currency they bill in, so every purchase order from them starts right.
+---
+
+# Add a supplier
+
+A **supplier** is anyone you buy stock from: a weaver in your city or a factory abroad. Save
+each one once. After that you pick them on a purchase order instead of typing their details
+again.
+
+## What this is for
+
+- New purchase orders start in the currency the supplier bills in (USD, CNY and so on).
+- Their email is ready when you send them a purchase order.
+- You can see every purchase order you placed with them in one place.
+
+## How it works
+
+```mermaid
+flowchart LR
+  s["Supplier<br/>(saved once)"] -->|"picked on"| po["Purchase order<br/>starts in their currency"]
+  po -->|"Email to supplier"| mail(["Their inbox"])
+```
+
+The purchase order copies the supplier's name, email and phone. If you delete the supplier
+later, old orders keep the name.
+
+<Steps>
+
+### Open Suppliers
+
+In the sidebar, open **Stock**, then **Suppliers**. Click **Add supplier**.
+
+<Screenshot
+  name="Suppliers list"
+  caption="Stock → Suppliers with one saved supplier, Himal Weaves Pvt Ltd, its country, Bills in USD, payment terms and number of purchase orders."
+/>
+
+### Fill in the Supplier card
+
+- **Name**: the name on their invoice.
+- **GSTIN**: only for suppliers registered in India. Leave it empty for a supplier abroad.
+- **Country code**: two letters, like `IN`, `CN` or `NP`.
+- **Bills in**: the currency on their invoice. Pick **INR** for Indian suppliers.
+
+### Fill in the Contact card
+
+Add their **Email**, **Phone** and **Address**. Under **Other ways to reach them**, click
+**Add a contact** for a WhatsApp or WeChat ID, a second number, or a website. **Who
+(optional)** is for a name, like "Sales, Lily".
+
+### Add terms and notes
+
+**Payment terms** is free text, for example *30% advance, the rest before dispatch*. Use
+**Notes** for anything else your team should know.
+
+### Save
+
+Click **Save**. You see **Supplier added**.
+
+<Screenshot
+  name="Supplier page"
+  caption="A saved supplier, Himal Weaves Pvt Ltd: the Supplier card (country NP, bills in USD), the Contact card, Terms and notes, and its purchase orders."
+/>
+
+</Steps>
+
+<Callout type="info">
+In a hurry? On a new purchase order you can click **New supplier** in the Supplier card and
+type just the name. It is saved for next time; add the rest later under **Suppliers**.
+</Callout>
+
+## Common problems and fixes
+
+| Problem | Fix |
+| --- | --- |
+| **A GSTIN has 15 characters, like 06AAACW1234A1Z5** | Check you copied all 15 characters. Leave the box empty for a supplier abroad. |
+| **This GSTIN has a typo** | One character is wrong. Copy it again from their invoice. |
+| A new purchase order starts in the wrong currency | Open the supplier, change **Bills in**, and save. New orders follow it. |
+| The same supplier is saved twice | Use one, and delete the other. Purchase orders keep the supplier name. |
+
+## FAQ
+
+<Faq>
+
+<FaqItem question="Can I change many suppliers at once?">
+
+Yes. On the Suppliers list, tick them and choose **Bulk edit**. Tick what to change (**Bills
+in**, **Country** or **Payment terms**) and click **Apply**.
+
+</FaqItem>
+
+<FaqItem question="What happens to old purchase orders if I delete a supplier?">
+
+They keep the supplier's name. They just stop pointing at the saved supplier.
+
+</FaqItem>
+
+</Faq>
+
+## Related guides
+
+<RelatedGuides ids={['create-purchase-order', 'import-checklist', 'purchase-orders']} />

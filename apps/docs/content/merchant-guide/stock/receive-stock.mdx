@@ -1,0 +1,139 @@
+---
+title: Receive stock
+description: Take goods into stock when they arrive, with accepted and rejected units, part deliveries, and what happens to the product's cost.
+---
+
+# Receive stock
+
+**Receiving** is the moment goods go on your shelf. Until you receive, the units only show as
+incoming. When you receive, each product's cost (**Cost now**) is updated with the landed cost
+of what arrived.
+
+## What this is for
+
+- Putting the right count on hand, at the right place.
+- Keeping broken or wrong pieces out of stock.
+- Updating each product's cost so profit is right from the first sale.
+
+## How it works
+
+```mermaid
+flowchart LR
+  inc["Incoming<br/>(ordered)"] -->|"Accept"| oh["On hand<br/>cost averaged in"]
+  inc -->|"Reject"| gone["Not stocked<br/>stops being incoming"]
+```
+
+Only orders that are **Ordered** or **Partially received** can be received. A **Draft** can't:
+click **Mark as ordered** first.
+
+<Steps>
+
+### Count what arrived
+
+Open the box and count each product. Put broken or wrong pieces to one side.
+
+### Open the purchase order and click Receive items
+
+Open **Stock → Purchase orders**, then the order. Click **Receive items**.
+
+### Enter Accept and Reject
+
+For each product you see how many are **outstanding**. Enter:
+
+- **Accept**: good pieces that go on the shelf.
+- **Reject**: broken or wrong pieces. They are not stocked.
+
+**Receive all** fills in every outstanding unit as accepted. Each product shows what its cost
+becomes, for example **Cost ₹1,040 → ₹1,065**, or **Cost becomes ₹1,065** if you had none.
+
+<Screenshot
+  name="Receive items dialog"
+  caption="The Receive items dialog for purchase order #PO1 after Receive all: each product with its Accept and Reject boxes, the units outstanding and the cost change."
+/>
+
+### Receive
+
+Click **Receive**. You see **Received 65 units** (or **Received 63 units, rejected 2**). The
+order becomes **Received**, or **Partially received** if anything is still to come.
+
+</Steps>
+
+## Receive a whole shipment at once
+
+When every purchase order on an inbound shipment arrived complete, open the shipment and click
+**Mark as delivered**. It lists the units still to come on each order. Click **Receive and mark
+delivered**: everything goes into stock at each order's location, and the shipment turns
+**Delivered**.
+
+<Screenshot
+  name="Mark shipment delivered dialog"
+  caption="Mark this shipment delivered? on inbound shipment #IS1: the units still to come in on #PO1, the hint about missing or damaged units, and Receive and mark delivered."
+/>
+
+<Callout type="warning">
+**Mark as delivered** accepts every unit. If anything is missing or broken, first receive that
+order on its own page with the rejected units, then mark the shipment delivered to take in
+the rest. And it skips **Draft** orders completely: mark them as ordered first.
+</Callout>
+
+When you receive each order on its own, the shipment turns **Delivered** by itself once nothing
+is left to come on any of its orders.
+
+## Part deliveries
+
+Receive what came. The order says **Partially received**, and the rest still shows as
+incoming. When the rest arrives, click **Receive items** again. If the rest is never coming,
+click **Close**: the missing units stop showing as incoming, and received stock stays.
+
+## What happens to the cost
+
+Each accepted unit comes in at the order's **landed cost per unit**: the price plus its share
+of charges, without IGST or GST. The product's **Cost now** becomes the average of what you
+had and what came in:
+
+new cost = (units on hand × current cost + units accepted × landed cost) ÷ (units on hand + units accepted)
+
+**Example.** You have 10 shawls at ₹1,000. You accept 10 more that landed at ₹1,200.
+New cost = (10 × 1,000 + 10 × 1,200) ÷ 20 = **₹1,100**. If you had none on hand, the landed
+cost simply becomes the cost.
+
+Rejected units don't change the landed cost per unit of the good ones.
+
+## Update the cost on orders already sold
+
+Orders you already sold keep the cost they had when sold. If some of them were sold before this
+stock arrived (pre-orders, or sold with no cost yet), tick **Also update the cost on orders
+already sold** when you receive. After saving you see **Updated cost on N sold order lines**.
+
+## Common problems and fixes
+
+| Problem | Fix |
+| --- | --- |
+| No **Receive items** button | The order is a **Draft**. Click **Mark as ordered** first. |
+| **Accepted and rejected together cannot be more than what is outstanding** | Lower the numbers. Extra pieces the supplier sent need their own line (see [Free samples](/merchant-guide/stock/free-samples)). |
+| **Enter at least one quantity** | Type a number in Accept or Reject. |
+| You accepted too many | Fix the count in **Stock → Inventory**. |
+| The shipment still says **Customs cleared** after receiving | One of its orders still has units to come, or is a draft. Receive or close it. |
+
+## FAQ
+
+<Faq>
+
+<FaqItem question="Can I add charges after receiving?">
+
+Yes. Add the bill as usual. The extra cost goes onto the units still on your shelf. See
+[Check the landed cost](/merchant-guide/stock/check-landed-cost).
+
+</FaqItem>
+
+<FaqItem question="Can I undo a receipt?">
+
+No. Correct the count in **Stock → Inventory** with a reason.
+
+</FaqItem>
+
+</Faq>
+
+## Related guides
+
+<RelatedGuides ids={['check-landed-cost', 'supplier-replacements', 'inventory', 'import-checklist']} />

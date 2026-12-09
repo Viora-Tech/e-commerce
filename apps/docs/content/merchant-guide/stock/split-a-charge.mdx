@@ -1,0 +1,142 @@
+---
+title: Split a charge yourself
+description: The five ways a charge is shared across products, with a worked example for each, and what happens when a split can't be done.
+---
+
+# Split a charge yourself
+
+Every charge is shared across the products it covers. **Split across products** in the charge
+dialog decides how. The default is right most of the time; this page is for when it is not.
+
+## What this is for
+
+- Heavy products carrying more of the freight.
+- A charge that belongs to only some products.
+- Copying the exact amount per product printed on a bill.
+
+## How it works
+
+```mermaid
+flowchart LR
+  c["Charge ₹1,000"] --> m{"Split across products"}
+  m -->|"By weight"| w["heavier = more"]
+  m -->|"By value"| v["dearer = more"]
+  m -->|"By quantity"| q["same per unit"]
+  m -->|"Only some products"| s["by value, ticked only"]
+  m -->|"Amount per product"| a["you type each share"]
+```
+
+Splits are worked out in whole paise and always add up to the charge exactly.
+
+## The example used on this page
+
+One charge of **₹1,000**, on an order with three products:
+
+| Product | Units | Goods (₹) | Weight of one unit | Total weight |
+| --- | --- | --- | --- | --- |
+| Shawl | 2 | 3,000 | 300 g | 600 g |
+| Rug | 1 | 2,000 | 2,400 g | 2,400 g |
+| Stole | 5 | 5,000 | 200 g | 1,000 g |
+| **Total** | **8** | **10,000** | | **4,000 g** |
+
+## The five splits
+
+| Split | How it shares ₹1,000 | Shawl | Rug | Stole | Use it for |
+| --- | --- | --- | --- | --- | --- |
+| **By weight** | By total weight: 600 : 2,400 : 1,000 | ₹150 (₹75 a unit) | ₹600 | ₹250 (₹50 a unit) | Freight and insurance (default). |
+| **By value** | By goods value: 3,000 : 2,000 : 5,000 | ₹300 (₹150 a unit) | ₹200 | ₹500 (₹100 a unit) | Customs duty and most charges (default). |
+| **By quantity** | The same for every unit: ₹1,000 ÷ 8 = ₹125 | ₹250 | ₹125 | ₹625 | Per-piece charges, like labelling. |
+| **Only some products** | By value, among the ticked products only. Shawl and Rug ticked: 3,000 : 2,000 | ₹600 | ₹400 | ₹0 | A charge that belongs to a few products. |
+| **Amount per product** | Exactly what you type. | ₹100 | ₹700 | ₹200 | A bill that already shows the amount per product. |
+
+## Change the split
+
+<Steps>
+
+### Open the charge
+
+On the purchase order (**Charges**) or the inbound shipment (**Shared charges**), click
+**Edit** on the charge. For a new charge, click **Add charge**.
+
+### Pick the split
+
+Open **Split across products** and pick one of the five.
+
+<Screenshot
+  name="Split across products choices"
+  caption="The Add charge dialog with Split across products open, showing By weight, By value, By quantity, Only some products and Amount per product."
+/>
+
+### For Only some products, tick the products
+
+A **Products** list appears. Nothing is ticked at first: tick every product that should carry
+the charge. It is split by value among them.
+
+### For Amount per product, type each share
+
+A box appears next to each product. Type each product's share in rupees. Under the list it
+says how much is **left to assign**, and **Every rupee is assigned** when the shares add up to
+the charge.
+
+<Screenshot
+  name="Amount per product split"
+  caption="The Add charge dialog for a ₹1,000 CHA fee split Amount per product: ₹600 and ₹300 typed against the first two products and ₹100 left to assign."
+/>
+
+### Save
+
+Click **Save charge**. You see **Charge saved. Costs updated.**
+
+</Steps>
+
+<Callout type="info">
+**Weights matter.** By weight uses the **Weight (g)** of one unit, saved on each product. Type
+it in the purchase order's Products card (from the supplier's packing list) or on the product
+page. One product with no weight makes the whole charge split by value instead.
+</Callout>
+
+## When a split can't be done
+
+Koomerce never loses a charge. If the split you picked can't work, it uses another one and
+shows a yellow warning under the charges:
+
+| Warning | Why | What to do |
+| --- | --- | --- |
+| **Split by value instead: 2 products have no weight. Add weights to the products to split by weight.** | By weight, but some products have no weight. | Type the missing weights in the **Weight (g)** column. The split follows straight away. |
+| **Split by value instead: the amounts per product do not add up to the charge.** | Amount per product, but the shares don't add up. | Edit the charge until it says **Every rupee is assigned**. |
+| **Split by value instead: the products picked are no longer on the order.** | Only some products, but those products were removed. | Edit the charge and tick products again. |
+| **Split by quantity instead: every product here is worth nothing or weighs nothing.** | Every product is ₹0 (or 0 g), so value or weight can't share it. | Usually fine. Check the unit prices if this is a mistake. |
+| **Not in any cost yet: add a purchase order to this shipment.** | The shipment has no orders. | Attach the purchase orders. |
+
+## Common problems and fixes
+
+| Problem | Fix |
+| --- | --- |
+| **Pick at least one product** | With **Only some products**, tick at least one. |
+| **The amounts per product must add up to the charge** | Change the shares until nothing is left to assign. |
+| A light product got lots of freight | It probably has no weight, so freight went by value. Add the weights. |
+
+## FAQ
+
+<Faq>
+
+<FaqItem question="Can I split by weight among only some products?">
+
+Not directly: **Only some products** always splits by value. To share by weight among a few
+products, work out each share yourself and use **Amount per product**. See the example in
+[Free samples](/merchant-guide/stock/free-samples).
+
+</FaqItem>
+
+<FaqItem question="Do I need to change the split for customs duty?">
+
+No. By value is right for duty, because duty is charged on value. When you apply a Bill of
+Entry upload with every line matched, each product gets exactly the duty printed for it.
+
+</FaqItem>
+
+</Faq>
+
+## Related guides
+
+<RelatedGuides ids={['add-import-charges', 'free-samples', 'check-landed-cost']} />

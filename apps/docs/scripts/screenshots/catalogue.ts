@@ -162,3 +162,54 @@ export const COLLECTIONS = [
   { handle: 'home-linen', title: 'Home linen', types: ['Home'] },
   { handle: 'everyday-cotton', title: 'Everyday cotton', types: ['Kurta', 'Shirt', 'Stole'] },
 ]
+
+/**
+ * The demo import the Stock guides describe (seed.ts `seedImport`): one supplier abroad, one
+ * purchase order in USD with a free sample line at price 0, and one inbound shipment carrying
+ * it with the Bill of Entry charges and a by-weight freight charge. Fixed ids so capture.ts can
+ * open the pages directly. Every name and number here is made up.
+ */
+export const IMPORT_DEMO = {
+  supplierId: '5d0c1a52-6e8b-4f3a-9c1e-2a7b9d4e0101',
+  purchaseOrderId: '5d0c1a52-6e8b-4f3a-9c1e-2a7b9d4e0201',
+  shipmentId: '5d0c1a52-6e8b-4f3a-9c1e-2a7b9d4e0301',
+  supplier: {
+    name: 'Himal Weaves Pvt Ltd',
+    country: 'NP',
+    currency: 'USD',
+    email: 'orders@himalweaves.example',
+    phone: '+977 1 555 0142',
+    address: 'Lalitpur Industrial Estate, Lalitpur, Nepal',
+    paymentTerms: '30% advance, the rest before dispatch',
+  },
+  /** Rupees for 1 USD on the (made-up) Bill of Entry. */
+  fxRate: '85',
+  /** handle → units, USD cents per unit, grams per unit. The runner is the free sample. */
+  lines: [
+    { handle: 'pashmina-blend-shawl', quantity: 20, priceCents: 2000, grams: 350 },
+    { handle: 'handwoven-jute-rug', quantity: 5, priceCents: 3000, grams: 2000 },
+    { handle: 'mulmul-cotton-stole', quantity: 40, priceCents: 500, grams: 100 },
+    { handle: 'kalamkari-table-runner', quantity: 2, priceCents: 0, grams: 250 },
+  ],
+  shipment: {
+    reference: 'HW-AIR-0417',
+    billOfEntryNo: '7314826',
+    port: 'Delhi Air Cargo',
+    carrier: 'dhl',
+    trackingNumber: '4829163057',
+  },
+  /** Shared charges on the shipment, in paise, oldest first (freight first, so it is the first row). */
+  charges: [
+    { kind: 'freight_insurance', paise: 430_000, gst: 0, split: 'by_weight', payee: 'DHL Express' },
+    { kind: 'customs_bcd', paise: 637_500, gst: 0, split: 'by_value', payee: 'Customs' },
+    { kind: 'customs_sws', paise: 63_800, gst: 0, split: 'by_value', payee: 'Customs' },
+    { kind: 'customs_igst', paise: 375_300, gst: 0, split: 'by_value', payee: 'Customs' },
+    {
+      kind: 'cha_fee',
+      paise: 250_000,
+      gst: 45_000,
+      split: 'by_value',
+      payee: 'Sharma Clearing Agency',
+    },
+  ],
+} as const
