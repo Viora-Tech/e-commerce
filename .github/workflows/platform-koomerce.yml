@@ -10,7 +10,103 @@ concurrency:
   group: "platform-koomerce-${{ github.ref }}"
   cancel-in-progress: true
 jobs:
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      worker: ${{ steps.changed.outputs.worker }}
+      storefront: ${{ steps.changed.outputs.storefront }}
+      admin: ${{ steps.changed.outputs.admin }}
+    steps:
+      - name: What changed
+        id: changed
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BEFORE: ${{ github.event.before }}
+          WORKFLOW: ".github/workflows/platform-koomerce.yml"
+          WATCH: |
+            worker apps/worker/** packages/** patches/** package.json bun.lock turbo.json
+            storefront apps/storefront/** packages/** patches/** package.json bun.lock turbo.json
+            admin apps/admin/** packages/** patches/** package.json bun.lock turbo.json
+        run: |
+          set -euo pipefail
+          files="$RUNNER_TEMP/changed.txt"
+          all=0
+          if [ "$GITHUB_EVENT_NAME" != "push" ] || [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
+            all=1
+          elif ! gh api "repos/$GITHUB_REPOSITORY/compare/$BEFORE...$GITHUB_SHA" --jq '.files[].filename' > "$files"; then
+            all=1
+          elif [ "$(wc -l < "$files")" -ge 300 ] || grep -qxF "$WORKFLOW" "$files"; then
+            all=1
+          fi
+          ALL="$all" FILES="$files" python3 - <<'PY'
+          import os, re
+          
+          def rx(p):
+              if p.startswith("./"):
+                  p = p[2:]
+              if p.endswith("/"):
+                  p += "**"
+              elif "*" not in p and "?" not in p:
+                  return re.compile(re.escape(p) + "(/.*)?$")
+              out, i = "", 0
+              while i < len(p):
+                  if p.startswith("**/", i):
+                      out, i = out + "(.*/)?", i + 3
+                  elif p.startswith("**", i):
+                      out, i = out + ".*", i + 2
+                  elif p[i] == "*":
+                      out, i = out + "[^/]*", i + 1
+                  elif p[i] == "?":
+                      out, i = out + "[^/]", i + 1
+                  else:
+                      out, i = out + re.escape(p[i]), i + 1
+              return re.compile(out + "$")
+          
+          every = os.environ["ALL"] == "1"
+          files = [] if every else open(os.environ["FILES"]).read().split()
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              for line in os.environ["WATCH"].splitlines():
+                  if not line.strip():
+                      continue
+                  name, *pats = line.split()
+                  build = every or not pats or not files or any(rx(p).match(f) for p in pats for f in files)
+                  out.write(f"{name}={'true' if build else 'false'}\n")
+                  print(f"{name}: {'build' if build else 'unchanged, skipped'}")
+          PY
+  build-worker:
+    needs: [changes]
+    if: needs.changes.outputs.worker == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: "."
+          file: "apps/worker/Dockerfile"
+          platforms: linux/amd64
+          push: true
+          tags: "ghcr.io/viora-tech/e-commerce-worker:${{ github.sha }}"
+          cache-from: "type=gha,scope=worker"
+          cache-to: "type=gha,scope=worker,mode=max"
+          provenance: "mode=min"
   build-storefront:
+    needs: [changes]
+    if: needs.changes.outputs.storefront == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
@@ -37,6 +133,8 @@ jobs:
           cache-to: "type=gha,scope=storefront,mode=max"
           provenance: "mode=min"
   build-admin:
+    needs: [changes]
+    if: needs.changes.outputs.admin == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
@@ -66,13 +164,20 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     permissions: {}
-    needs: [build-storefront, build-admin]
+    needs: [build-worker, build-storefront, build-admin]
+    if: "!cancelled() && !contains(needs.*.result, 'failure')"
     steps:
       - name: Deploy
         env:
           PLATFORM_DEPLOY_HOOK: ${{ secrets.PLATFORM_DEPLOY_HOOK }}
-          SERVICES: '["storefront","admin"]'
+          BUILT: "worker=${{ needs.build-worker.result }} storefront=${{ needs.build-storefront.result }} admin=${{ needs.build-admin.result }}"
         run: |
           set -euo pipefail
-          body=$(printf '{"tag":"%s","services":%s}' "$GITHUB_SHA" "$SERVICES")
+          services=""
+          for pair in $BUILT; do
+            if [ "${pair#*=}" = "success" ]; then services="${services:+$services,}\"${pair%%=*}\""; fi
+          done
+          if [ -z "$services" ]; then echo "Nothing changed for these services; nothing to deploy."; exit 0; fi
+          body=$(printf '{"tag":"%s","services":[%s]}' "$GITHUB_SHA" "$services")
           curl --fail-with-body -sS --max-time 1900 -X POST -H 'Content-Type: application/json' --data "$body" "$PLATFORM_DEPLOY_HOOK"
+
