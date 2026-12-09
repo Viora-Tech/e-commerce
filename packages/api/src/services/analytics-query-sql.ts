@@ -17,6 +17,7 @@ import {
   orderLine,
   product,
   refund,
+  store,
   variant,
 } from '@commerce/db'
 import { type SQL, sql } from 'drizzle-orm'
@@ -89,6 +90,38 @@ const FIRST_ORDER = sql`not exists (select 1 from ${order} earlier
 const ORDER_JOINS = sql`left join ${address} on ${address.id} = ${order.shippingAddressId}
   left join ${customer} on ${customer.id} = ${order.customerId}`
 
+/** The order's store row (one per order), for its default GST rate and composition switch. */
+const ORDER_STORE = sql`(select ${store.gstRatePercent} as rate,
+    coalesce(${store.apps} #>> '{settings,core,tax,composition}', '') = 'true' as composition
+  from ${store} where ${store.id} = ${order.storeId})`
+
+/**
+ * The GST rate inside a line of an Indian order that saved no GST (a Shopify import, or placed
+ * before Charge GST was on), as estimatedGst (order/profit-gst.ts) works it out: none under
+ * the composition scheme or on a gift card; else the line's own rate, nothing for a product
+ * without Charge GST, else the variant's, the product's, the store's, 18.
+ */
+const ESTIMATED_LINE_GST = sql`(select case
+    when s.composition or ${orderLine.giftCard} then 0
+    when ${orderLine.gstRatePercent} > 0 then ${orderLine.gstRatePercent}
+    when ${variant.taxable} = false then 0
+    else greatest(0, coalesce(${variant.gstRatePercent}, ${product.gstRatePercent}, s.rate, 18))
+  end from ${ORDER_STORE} s)`
+
+/**
+ * A line's sales without the GST inside its prices, the way PROFIT_FORMULA counts net sales
+ * (order/profit.ts) and so Analytics › Profit: exports keep the price whole; an Indian order
+ * that saved its GST takes its own GST share off ((total − GST) ÷ total); one that saved none
+ * takes the line's GST rate off (price × 100 ÷ (100 + rate)). Indian prices include GST, so
+ * profit from the price as charged would count the GST as profit (Ask AI, 9 Dec).
+ */
+const exGst = (paise: SQL) => sql`(${paise} * case
+    when ${order.taxRegime} <> 'domestic_gst' or ${order.totalPaise} <= 0 then 1
+    when ${order.taxPaise} > 0
+      then greatest(0, ${order.totalPaise} - ${order.taxPaise})::numeric / ${order.totalPaise}
+    else 100::numeric / (100 + coalesce(${ESTIMATED_LINE_GST}, 18))
+  end)`
+
 /** A money sum over orders not cancelled. */
 const keptSum = (x: SQL) => sql`coalesce(sum(${x}) filter (where ${KEPT}), 0)::bigint`
 
@@ -149,8 +182,9 @@ export function tableSql(
         gross_sales: sql`coalesce(sum(${orderLine.quantity} * ${orderLine.unitPricePaise}), 0)::bigint`,
         cost: sql`coalesce(sum(${orderLine.quantity} * ${orderLine.costAtSalePaise}), 0)::bigint`,
         // Profit only where the cost is known: a missing cost is never read as ₹0 (audit, 5 Dec).
-        gross_profit: sql`coalesce(sum(${NET_UNITS} * (${orderLine.unitPricePaise} - ${orderLine.costAtSalePaise})) filter (where ${orderLine.costAtSalePaise} is not null), 0)::bigint`,
-        sales_with_cost: sql`coalesce(sum(${NET_UNITS} * ${orderLine.unitPricePaise}) filter (where ${orderLine.costAtSalePaise} is not null), 0)::bigint`,
+        // Before GST, as Analytics › Profit counts sales: the GST inside a price is never profit.
+        gross_profit: sql`coalesce(round(sum(${NET_UNITS} * (${exGst(sql`${orderLine.unitPricePaise}`)} - ${orderLine.costAtSalePaise})) filter (where ${orderLine.costAtSalePaise} is not null)), 0)::bigint`,
+        sales_with_cost: sql`coalesce(round(sum(${NET_UNITS} * ${exGst(sql`${orderLine.unitPricePaise}`)}) filter (where ${orderLine.costAtSalePaise} is not null)), 0)::bigint`,
         products_without_cost: sql`(count(distinct coalesce(${product.id}::text, ${orderLine.title})) filter (where ${orderLine.costAtSalePaise} is null))::int`,
         orders: sql`count(distinct ${order.id})::int`,
         customers: sql`count(distinct ${order.customerId})::int`,
