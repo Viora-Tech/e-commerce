@@ -11,6 +11,7 @@ import {
   fbclidOf,
   fbcOfAdClick,
   hasMarketingConsent,
+  impliedOrderConsent,
   initiateCheckoutEventId,
   isMetaPixelId,
   isValidEventId,
@@ -117,6 +118,37 @@ describe('consent gate and skips', () => {
     expect(purchaseSkipReason({ ...base, placedAt: eightDaysAgo }, now)).toBe('too_old')
     const sixDaysAgo = new Date(now.getTime() - 6 * 24 * 3600 * 1000)
     expect(purchaseSkipReason({ ...base, placedAt: sixDaysAgo }, now)).toBeNull()
+  })
+
+  it('an order placed without a browser goes when its buyer counts as opted in by region', () => {
+    const untracked = { ...base, tracking: null }
+    expect(purchaseSkipReason({ ...untracked, impliedConsent: true }, now)).toBeNull()
+    expect(purchaseSkipReason({ ...untracked, impliedConsent: false }, now)).toBe('no_tracking')
+    // Still never for test or imported orders, and never after Meta's 7 days.
+    expect(purchaseSkipReason({ ...untracked, impliedConsent: true, isTest: true }, now)).toBe(
+      'test_order',
+    )
+    const eightDaysAgo = new Date(now.getTime() - 8 * 24 * 3600 * 1000)
+    expect(
+      purchaseSkipReason({ ...untracked, impliedConsent: true, placedAt: eightDaysAgo }, now),
+    ).toBe('too_old')
+    // An order with tracking keeps its own banner answer: a no stays a no.
+    const no = { consent: { ...consented.consent, marketing: false } }
+    expect(purchaseSkipReason({ ...base, tracking: no, impliedConsent: true }, now)).toBe(
+      'no_consent',
+    )
+  })
+
+  it('implied consent: only outside regions requiring consent, never after a no', () => {
+    const india = { bannerRegions: 'consent_required' as const, country: 'IN', saidNo: false }
+    expect(impliedOrderConsent(india)).toBe(true)
+    expect(impliedOrderConsent({ ...india, country: 'us' })).toBe(true)
+    expect(impliedOrderConsent({ ...india, country: 'DE' })).toBe(false)
+    expect(impliedOrderConsent({ ...india, country: 'GB' })).toBe(false)
+    expect(impliedOrderConsent({ ...india, country: null })).toBe(false)
+    expect(impliedOrderConsent({ ...india, country: ' ' })).toBe(false)
+    expect(impliedOrderConsent({ ...india, saidNo: true })).toBe(false)
+    expect(impliedOrderConsent({ ...india, bannerRegions: 'everyone' })).toBe(false)
   })
 })
 

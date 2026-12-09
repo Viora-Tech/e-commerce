@@ -32,13 +32,21 @@ export type MetaEventInput = {
   orderNumber?: string | number | null | undefined
   /** Search: the words searched for. */
   searchString?: string | null | undefined
+  /**
+   * Where it happened: `website` (the default) for anything a browser on the store did; `other`
+   * for an order placed without the buyer's browser (a staff draft order, an API order), which
+   * has no page, IP or user agent Meta could expect from a website event.
+   */
+  actionSource?: MetaActionSource | undefined
 }
+
+export type MetaActionSource = 'website' | 'other'
 
 export type MetaServerEvent = {
   event_name: PixelEventName
   event_time: number
   event_id: string
-  action_source: 'website'
+  action_source: MetaActionSource
   event_source_url?: string
   user_data: HashedUserData & {
     client_ip_address?: string
@@ -71,7 +79,7 @@ export function buildMetaEvent(e: MetaEventInput): MetaServerEvent {
     event_name: e.name,
     event_time: Math.floor(e.at.getTime() / 1000),
     event_id: e.eventId,
-    action_source: 'website',
+    action_source: e.actionSource ?? 'website',
     user_data: user,
   }
   if (e.url) event.event_source_url = e.url

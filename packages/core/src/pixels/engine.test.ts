@@ -2,7 +2,9 @@
 import { createHash } from 'node:crypto'
 import {
   address,
+  cookieConsent,
   createDb,
+  customer,
   order,
   orderLine,
   outboxEvent,
@@ -67,7 +69,13 @@ function fakeFetch(status: number, body: unknown) {
 const consent = { marketing: true, analytics: true, version: 1, at: new Date().toISOString() }
 
 async function seed(
-  opts: { installed?: boolean; tracking?: object | null; isTest?: boolean } = {},
+  opts: {
+    installed?: boolean
+    tracking?: object | null
+    isTest?: boolean
+    country?: string
+    bannerRegions?: 'consent_required' | 'everyone'
+  } = {},
 ) {
   const [s] = await owner
     .insert(store)
@@ -75,6 +83,9 @@ async function seed(
       slug: 'w',
       name: 'W',
       apps: { installed: opts.installed === false ? [] : ['pixels'] },
+      ...(opts.bannerRegions
+        ? { preferences: { customerPrivacy: { bannerRegions: opts.bannerRegions } } }
+        : {}),
     })
     .returning()
   const storeId = s?.id as string
@@ -93,6 +104,7 @@ async function seed(
       stateCode: 'MH',
       pincode: '411001',
       phone: '9876543210',
+      ...(opts.country ? { country: opts.country } : {}),
     })
     .returning()
   const [o] = await owner
@@ -203,7 +215,9 @@ describe('order job', () => {
     const cases: [Parameters<typeof seed>[0], string, object?][] = [
       [{ isTest: true }, 'test_order'],
       [{ tracking: { fbp: 'x' } }, 'no_consent'],
-      [{ tracking: null }, 'no_tracking'],
+      // Placed without a browser: skipped where consent is required, or the store asks everyone.
+      [{ tracking: null, country: 'DE' }, 'no_tracking'],
+      [{ tracking: null, bannerRegions: 'everyone' }, 'no_tracking'],
     ]
     for (const [opts, reason] of cases) {
       await resetDb(owner)
@@ -227,6 +241,70 @@ describe('order job', () => {
     await runPixelOrderJob(app, job, fakeQueue<PixelSendJob>().queue, later)
     const [old] = await owner.select().from(pixelEventLog)
     expect(old?.skipReason).toBe('too_old')
+  })
+})
+
+describe('orders placed without a browser (staff, API)', () => {
+  it('an Indian buyer counts as opted in: Purchase is queued and sent as action_source other', async () => {
+    const s = await seed({ tracking: null })
+    const job = await orderRow(s.storeId, s.orderId, 'order.placed')
+    const send = fakeQueue<PixelSendJob>()
+    expect(await runPixelOrderJob(app, job, send.queue)).toEqual({ queued: 1, skipped: 0 })
+    const meta = fakeFetch(200, { events_received: 1, fbtrace_id: 'TR' })
+    const data = send.calls[0]?.data as PixelSendJob
+    expect(await runPixelSendJob(app, data, { settingsSecret: SECRET, fetch: meta.fn })).toBe(
+      'sent',
+    )
+    const event = (meta.calls[0]?.body as { data: Record<string, unknown>[] } | undefined)?.data[0]
+    expect(event?.action_source).toBe('other')
+    expect(event?.event_source_url).toBeUndefined()
+    const user = event?.user_data as Record<string, unknown>
+    expect(user.em).toBeDefined()
+    expect(user.client_user_agent).toBeUndefined()
+  })
+
+  it('a customer who said no before stays skipped', async () => {
+    const s = await seed({ tracking: null })
+    const [c] = await owner
+      .insert(customer)
+      .values({ storeId: s.storeId, email: 'asha@example.com' })
+      .returning()
+    await owner.update(order).set({ customerId: c?.id as string })
+    await owner.insert(cookieConsent).values({
+      storeId: s.storeId,
+      customerId: c?.id as string,
+      analytics: false,
+      marketing: false,
+      bannerVersion: 1,
+    })
+    const job = await orderRow(s.storeId, s.orderId, 'order.placed')
+    expect(await runPixelOrderJob(app, job, fakeQueue<PixelSendJob>().queue)).toEqual({
+      queued: 0,
+      skipped: 1,
+    })
+    const [log] = await owner.select().from(pixelEventLog)
+    expect(log?.skipReason).toBe('no_tracking')
+  })
+
+  it("a no on the customer's earlier order keeps a staff order skipped", async () => {
+    const s = await seed({ tracking: null })
+    const [c] = await owner.insert(customer).values({ storeId: s.storeId }).returning()
+    await owner.update(order).set({ customerId: c?.id as string })
+    await owner.insert(order).values({
+      storeId: s.storeId,
+      number: 1041,
+      status: 'open',
+      subtotalPaise: 100,
+      totalPaise: 100,
+      customerId: c?.id as string,
+      placedAt: new Date(Date.now() - 3600_000),
+      tracking: { consent: { ...consent, marketing: false, version: 2 } },
+    })
+    const job = await orderRow(s.storeId, s.orderId, 'order.placed')
+    expect(await runPixelOrderJob(app, job, fakeQueue<PixelSendJob>().queue)).toEqual({
+      queued: 0,
+      skipped: 1,
+    })
   })
 })
 

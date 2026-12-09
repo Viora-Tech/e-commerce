@@ -14,6 +14,7 @@ import {
   sendJobOptions,
 } from './jobs'
 import { findLogRow, logSkip, upsertLogRow } from './log'
+import { orderImpliedConsent } from './order-consent'
 
 const ORDER_EVENTS: ReadonlySet<string> = new Set(['order.placed', 'order.paid', 'order.delivered'])
 
@@ -43,10 +44,15 @@ export async function runPixelOrderJob(
         tracking: order.tracking,
         placedAt: order.placedAt,
         paymentMethod: order.paymentMethod,
+        shippingAddressId: order.shippingAddressId,
+        billingAddressId: order.billingAddressId,
+        customerId: order.customerId,
       })
       .from(order)
       .where(eq(order.id, orderId))
     if (!o) return null
+    // No browser at checkout (a staff or API order): the buyer's region decides.
+    const impliedConsent = await orderImpliedConsent(tx, job.storeId, o)
     const pixels = await tx
       .select()
       .from(pixelConnection)
@@ -72,7 +78,7 @@ export async function runPixelOrderJob(
       if (existing?.status === 'sent') continue
       const extra = { orderId: o.id, valuePaise: o.totalPaise }
       const reason =
-        purchaseSkipReason(o, now) ??
+        purchaseSkipReason({ ...o, impliedConsent }, now) ??
         (p.status === 'paused' ? 'paused' : p.status === 'errored' ? 'errored' : null)
       if (reason) {
         await logSkip(tx, key, reason, extra, now)
