@@ -28,7 +28,7 @@ describe('dealItems', () => {
     // 3% of ₹13,499 = ₹404.97, which checkout takes off as ₹405.
     const [upi] = dealItems({ ...NONE, upi: { type: 'percent', value: -300 } }, 1_349_900)
     expect(upi).toMatchObject({ kind: 'upi', title: '3% off with UPI', savingPaise: 40_500 })
-    expect(upi?.detail).toBe('Save ₹405')
+    expect(upi?.detail).toBe('Pay by UPI at checkout and you pay ₹13,094.')
   })
 
   it('names a fixed UPI discount in rupees', () => {
@@ -65,7 +65,8 @@ describe('dealItems', () => {
       code: 'SAVE10',
       savingPaise: 100_000,
     })
-    expect(d?.detail).toBe('with code SAVE10 · Save ₹1,000')
+    // The saving is the row's chip, not part of this line.
+    expect(d?.detail).toBe('with code SAVE10')
   })
 
   it('marks an automatic discount as needing no code', () => {

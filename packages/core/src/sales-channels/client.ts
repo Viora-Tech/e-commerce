@@ -120,6 +120,9 @@ const ChannelSyncSchema = z.object({
     .array(z.object({ id: z.string().max(100), reason: z.string().max(200) }))
     .max(20)
     .catch([]),
+  /** Meta: when stale catalog items were last looked for, and how many that run deleted. */
+  reconciledAt: z.string().nullable().catch(null),
+  cleanedUp: z.number().int().min(0).nullable().catch(null),
 })
 export type ChannelSync = z.infer<typeof ChannelSyncSchema>
 
@@ -132,6 +135,8 @@ const EMPTY_SYNC: ChannelSync = {
   message: null,
   rejected: null,
   rejectedItems: [],
+  reconciledAt: null,
+  cleanedUp: null,
 }
 
 const ChannelStateSchema = z.object({

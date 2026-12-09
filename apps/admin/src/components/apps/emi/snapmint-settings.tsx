@@ -17,7 +17,7 @@ type SnapmintSettingsProps = {
 
 /**
  * Snapmint's settings, opened from its row in the Payment gateways card: where shoppers find it
- * (the Cardless EMI · Pay later tab, its only place), its lowest order amount, whether plans show the part paid now,
+ * (the EMI on UPI section, its only place), its lowest order amount, whether plans show the part paid now,
  * and a link to the Snapmint app where its plans come from.
  */
 export default function SnapmintSettings({ settings, onChange }: SnapmintSettingsProps) {

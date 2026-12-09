@@ -1,22 +1,23 @@
 import { emiOffersContent as copy } from '../data/emi-offers'
 import { bankLogo, FEATURED_BANKS, LAST_BANKS, POPULAR_BANKS, PROVIDER_LOGOS } from './emi-logos'
 import type { EmiBankOffer, EmiOffersContext, EmiPlan, EmiProviderOffer } from './emi-offers-types'
-import { bankName } from './emi-offers-view'
+import { bankName, formatRupees } from './emi-offers-view'
 
 /*
- * What the EMI widget (two cards under the price) and its plans sheet show, worked out from the
- * offer: the cards' amounts and badges, the sheet's tabs (Credit card EMI, Debit card EMI,
- * Cardless & Pay later), each tab's rows (a Razorpay bank, or a provider with its own plans),
- * the plan picked first and the picked plan's summary. Pure, so it is tested on its own
- * (`test/emi-offers-view.test.ts`).
+ * What the EMI banner under the price and its sheet show, worked out from the offer: the
+ * banner's amounts, the EMI plans tab's sections (EMI on UPI, Credit card EMI, Debit card EMI;
+ * Figma "EMI look v2", 9 Dec 2026), each section's rows (a Razorpay bank, or a provider with its
+ * own plans, each with the gateway it comes from), the plan picked first and the picked plan's
+ * summary. Pure, so it is tested on its own (`test/emi-offers-view.test.ts`).
  */
 
-export type EmiTabId = 'credit' | 'debit' | 'cardless'
+/** A section of the EMI plans tab. `cardless` is EMI on UPI (Snapmint). */
+export type EmiTabId = 'cardless' | 'credit' | 'debit'
 
-/** A tab in the sheet: the EMI tabs and the Offers tab (EMI & offers, 9 Dec 2026). */
-export type EmiSheetTabId = EmiTabId | 'offers'
+/** The sheet's two tabs: EMI plans and Offers (EMI & offers, 9 Dec 2026). */
+export type EmiSheetTabId = 'plans' | 'offers'
 
-/** One row in a tab: a Razorpay bank with its tenures, or a provider with its own plans. */
+/** One row in a section: a Razorpay bank with its tenures, or a provider with its own plans. */
 export type EmiRow = {
   key: string
   provider: EmiProviderOffer
@@ -32,7 +33,8 @@ export type EmiTab = { id: EmiTabId; rows: EmiRow[] }
 /** The plan a shopper picked: the row and the tenure. */
 export type EmiPick = { key: string; months: number }
 
-const TAB_ORDER: EmiTabId[] = ['credit', 'debit', 'cardless']
+/** EMI on UPI leads whenever Snapmint is on, even when card EMI is cheaper (owner, 9 Dec 2026). */
+const TAB_ORDER: EmiTabId[] = ['cardless', 'credit', 'debit']
 
 /** A Razorpay bank code without the debit suffix (`HDFC_DC` is HDFC). */
 const baseCode = (code: string): string => code.replace(/_DC$/i, '').toUpperCase()
@@ -88,8 +90,8 @@ function rowsIn(tab: EmiTabId, p: EmiProviderOffer): EmiRow[] {
 }
 
 /**
- * The sheet's tabs with a row in them, in Razorpay's order: Credit card EMI (Razorpay's credit
- * banks, Cashfree), Debit card EMI (Razorpay's debit banks), Cardless & Pay later (Snapmint).
+ * The EMI plans tab's sections with a row in them, in order: EMI on UPI (Snapmint), Credit card
+ * EMI (Razorpay's credit banks, Cashfree), Debit card EMI (Razorpay's debit banks).
  */
 export function emiTabs(offer: EmiOffersContext): EmiTab[] {
   return TAB_ORDER.map((id) => ({
@@ -98,7 +100,7 @@ export function emiTabs(offer: EmiOffersContext): EmiTab[] {
   })).filter((t) => t.rows.length > 0)
 }
 
-/** The tab a card opens: the card EMI card opens credit (else debit), the cardless card its own. */
+/** The section the sheet scrolls to: card EMI opens on credit (else debit), EMI on UPI its own. */
 export function tabFor(offer: EmiOffersContext, kind: 'card' | 'cardless' | 'cheapest'): EmiTabId {
   const tabs = emiTabs(offer).map((t) => t.id)
   const want: EmiTabId[] =
@@ -112,32 +114,34 @@ export function tabFor(offer: EmiOffersContext, kind: 'card' | 'cardless' | 'che
   return want.find((t) => tabs.includes(t)) ?? tabs[0] ?? 'credit'
 }
 
-/** The tenure picked first in a row: its longest No Cost EMI plan, else its shortest plan. */
+/**
+ * The tenure picked first in a row. Snapmint: its lowest monthly plan, the amount the banner
+ * names. A bank: its longest No Cost EMI plan, else its shortest plan.
+ */
 export function defaultMonths(row: EmiRow): number {
+  if (row.provider.id === 'snapmint' && row.plans.length > 0) {
+    return row.plans.reduce((a, b) => (b.monthlyPaise < a.monthlyPaise ? b : a)).months
+  }
   const free = row.plans.filter((p) => p.noCost === true)
   if (free.length > 0) return Math.max(...free.map((p) => p.months))
   return row.plans[0]?.months ?? 0
 }
 
-/** The pick a tab opens with: its first row's default tenure. */
+/** The pick a section opens with: its first row's default tenure. */
 export function defaultPick(tab: EmiTab | undefined): EmiPick | null {
   const row = tab?.rows[0]
   return row ? { key: row.key, months: defaultMonths(row) } : null
 }
 
-/** The picked row and plan, or null when the pick is not in this tab. */
+/** The picked row and plan, or null when the pick is in none of the sections. */
 export function pickedPlan(
-  tab: EmiTab | undefined,
+  tabs: EmiTab | EmiTab[] | undefined,
   pick: EmiPick | null,
 ): { row: EmiRow; plan: EmiPlan } | null {
-  const row = tab?.rows.find((r) => r.key === pick?.key)
+  const all = Array.isArray(tabs) ? tabs : tabs ? [tabs] : []
+  const row = all.flatMap((t) => t.rows).find((r) => r.key === pick?.key)
   const plan = row?.plans.find((p) => p.months === pick?.months)
   return row && plan ? { row, plan } : null
-}
-
-/** A row with a plan that costs nothing extra: the "No Cost EMI" badge beside its name. */
-export function rowHasNoCost(row: EmiRow): boolean {
-  return row.plans.some((p) => p.noCost === true)
 }
 
 /**
@@ -151,6 +155,38 @@ export function shownInterestPaise(plan: EmiPlan, estimate: boolean): number | n
   return plan.extraPaise
 }
 
+/** "15", "15.5": a yearly rate as shoppers read it. */
+function rateText(pct: number): string {
+  return Number.isInteger(pct) ? String(pct) : pct.toFixed(1)
+}
+
+/**
+ * A row's line under its name: "from ₹2,083/month · No cost" (when that plan costs nothing),
+ * "from ₹2,257/month · 15% a year" (the bank's lowest rate), or just the amount.
+ */
+export function rowSubline(row: EmiRow): string {
+  const from = copy.rowFrom(formatRupees(row.monthlyPaise))
+  // "No cost" only when the amount named is itself a No Cost EMI plan.
+  const lowest = row.plans.reduce<EmiPlan | null>(
+    (a, b) => (a === null || b.monthlyPaise < a.monthlyPaise ? b : a),
+    null,
+  )
+  if (lowest?.noCost === true) return `${from} · ${copy.rowNoCost}`
+  const rates = row.plans.map((p) => p.ratePct).filter((r): r is number => r != null && r > 0)
+  return rates.length > 0 ? `${from} · ${copy.rowRate(rateText(Math.min(...rates)))}` : from
+}
+
+/** The gateway a row's plans come from, for its "via Razorpay" chip. */
+export function rowGateway(row: EmiRow): { name: string; logo: string } {
+  return { name: copy.gateways[row.provider.id], logo: PROVIDER_LOGOS[row.provider.id] }
+}
+
+/** The fine print naming the store's gateways with a plan, in its order ("Razorpay and Snapmint"). */
+export function gatewaysFine(offer: EmiOffersContext): string {
+  const names = [...new Set(offer.providers.map((p) => copy.gateways[p.id]))]
+  return copy.fineGateways(copy.joinNames(names), names.length > 1)
+}
+
 /** A row's name: the bank as shoppers know it, else the provider. */
 export function rowName(row: EmiRow): string {
   return row.bank ? bankName(row.bank.code) : copy.providers[row.provider.id]
@@ -162,7 +198,7 @@ export function rowLogo(row: EmiRow): { src: string; wide: boolean } | null {
   return { src: PROVIDER_LOGOS[row.provider.id], wide: false }
 }
 
-/** The two cards under the price: card EMI and cardless, each with its lowest monthly amount. */
+/** The banner's two offers: card EMI and EMI on UPI, each with its lowest monthly amount. */
 export type EmiCards = {
   card: { monthlyPaise: number; noCost: boolean } | null
   cardless: { monthlyPaise: number } | null
@@ -190,8 +226,16 @@ function bankCodes(offer: EmiOffersContext): string[] | null {
   return [...new Set(banks.map((b) => baseCode(b.code)))].sort(compareBanks)
 }
 
+/** How many banks give credit card EMI on the price; null when the bank list is unknown. */
+export function creditBankCount(offer: EmiOffersContext): number | null {
+  const banks = offer.providers.find((p) => p.id === 'razorpay')?.banks
+  if (!banks) return null
+  const n = new Set(banks.filter((b) => !b.debit).map((b) => baseCode(b.code))).size
+  return n > 0 ? n : null
+}
+
 /**
- * The card EMI card's four bank tiles and its "+N banks" chip. The well-known banks first
+ * The card EMI line's four bank tiles and its "+N banks" chip. The well-known banks first
  * (HDFC, ICICI, SBI, Axis) when the store has them; `more` is null when the bank list is unknown
  * (the chip hides), else how many banks are not shown.
  */
@@ -208,7 +252,7 @@ export function cardBankTiles(offer: EmiOffersContext): { codes: string[]; more:
   return { codes: shown, more: more > 0 ? more : null }
 }
 
-/** How many rows a tab shows before "Show N more banks". */
+/** How many rows a section shows before "Show N more banks". */
 export const ROWS_SHOWN = 4
 
 /** The No Cost EMI months in a tab, shortest first: the line over the bank list. */

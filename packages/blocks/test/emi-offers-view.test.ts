@@ -19,13 +19,17 @@ import {
 import {
   cardBankTiles,
   compareBanks,
+  creditBankCount,
   defaultMonths,
   defaultPick,
   emiCards,
   emiTabs,
+  gatewaysFine,
   noCostMonthsIn,
   pickedPlan,
+  rowGateway,
   rowLogo,
+  rowSubline,
   shownInterestPaise,
   tabFor,
 } from '../src/app-blocks/emi-sheet-view'
@@ -97,8 +101,8 @@ describe('EMI card and sheet', () => {
     expect(cheapestPlan({ ...offer([snapmint]), cheapest: 'cashfree' })).toBeNull()
   })
 
-  it('splits into Credit card EMI, Debit card EMI and Cardless & Pay later', () => {
-    expect(emiTabs(offer([snapmint, razorpay])).map((t) => t.id)).toEqual(['credit', 'cardless'])
+  it('puts EMI on UPI first, then Credit card EMI and Debit card EMI', () => {
+    expect(emiTabs(offer([snapmint, razorpay])).map((t) => t.id)).toEqual(['cardless', 'credit'])
     expect(emiTabs(offer([snapmint])).map((t) => t.id)).toEqual(['cardless'])
     const cashfree = provider('cashfree', [plan(3, 90_000)], true)
     const card = emiTabs(offer([razorpay, cashfree]))
@@ -131,9 +135,9 @@ describe('EMI card and sheet', () => {
       banks: [bank('HDFC', false), bank('HDFC_DC', true), bank('XYZB', false)],
     }
     const tabs = emiTabs(offer([withBanks, snapmint]))
-    expect(tabs.map((t) => t.id)).toEqual(['credit', 'debit', 'cardless'])
-    expect(tabs[0]?.rows.map((r) => r.bank?.code)).toEqual(['HDFC', 'XYZB'])
-    expect(tabs[1]?.rows.map((r) => r.bank?.code)).toEqual(['HDFC_DC'])
+    expect(tabs.map((t) => t.id)).toEqual(['cardless', 'credit', 'debit'])
+    expect(tabs[1]?.rows.map((r) => r.bank?.code)).toEqual(['HDFC', 'XYZB'])
+    expect(tabs[2]?.rows.map((r) => r.bank?.code)).toEqual(['HDFC_DC'])
     expect(bankName('HDFC_DC')).toBe('HDFC Bank')
     expect(bankName('onecard')).toBe('OneCard')
     expect(bankName('XYZB')).toBe('XYZB')
@@ -141,7 +145,22 @@ describe('EMI card and sheet', () => {
     expect(bankLogo('HDFC_DC')).toEqual({ src: '/emi-logos/marks/HDFC.png', wide: false })
     expect(bankLogo('PUNB')).toEqual({ src: '/emi-logos/banks/PUNB.svg', wide: true })
     expect(bankLogo('XYZB')).toBeNull()
-    expect(rowLogo(tabs[2]!.rows[0]!)?.src).toBe('/emi-logos/snapmint-mark.png')
+    expect(rowLogo(tabs[0]!.rows[0]!)?.src).toBe('/emi-logos/snapmint-mark.png')
+    // Each row names the gateway its plans come from, and its rate or No cost under the name.
+    expect(rowGateway(tabs[1]!.rows[0]!)).toEqual({
+      name: 'Razorpay',
+      logo: '/emi-logos/razorpay-mark.svg',
+    })
+    expect(rowGateway(tabs[0]!.rows[0]!).name).toBe('Snapmint')
+    expect(rowSubline(tabs[1]!.rows[0]!)).toBe('from ₹900/month · 15% a year')
+    expect(creditBankCount(offer([withBanks]))).toBe(2)
+    expect(creditBankCount(offer([razorpay]))).toBeNull()
+    expect(gatewaysFine(offer([withBanks, snapmint]))).toContain(
+      'Plans come from your connected gateways: Razorpay and Snapmint.',
+    )
+    expect(gatewaysFine(offer([snapmint]))).toBe(
+      'Plans come from Snapmint. Your bank or lender sets the final plan at payment.',
+    )
   })
 
   it('shows four bank tiles, well-known banks first, and how many more', () => {
@@ -216,6 +235,11 @@ describe('EMI card and sheet', () => {
     expect(pickedPlan(credit, { key: 'razorpay', months: 9 })?.plan.monthlyPaise).toBe(31_000)
     expect(pickedPlan(credit, { key: 'snapmint', months: 3 })).toBeNull()
     expect(noCostMonthsIn(credit)).toEqual([3, 6])
+    // Snapmint starts on the plan the banner names: its lowest monthly amount.
+    const sections = emiTabs(offer([snapmint, free]))
+    expect(defaultPick(sections[0])).toEqual({ key: 'snapmint', months: 6 })
+    // One pick across every section of the EMI plans tab.
+    expect(pickedPlan(sections, { key: 'razorpay', months: 3 })?.plan.monthlyPaise).toBe(90_000)
   })
 
   it('shows interest as ₹0 for No Cost EMI, the extra otherwise, nothing for an estimate', () => {

@@ -5,6 +5,7 @@ import type {
   PixelSkipReason,
   PixelTracking,
 } from '@commerce/db'
+import { type BannerRegions, consentRequiredIn } from '../online-store/consent'
 
 /*
  * Pure: no database, no node:crypto. The storefront's browser code imports it through
@@ -255,23 +256,53 @@ export function maySendOrderPurchase(tracking: PixelTracking | null | undefined)
   return hasMarketingConsent(tracking) || tracking?.orderSharing?.source === 'checkout'
 }
 
+/** What the store knows about the buyer of an order placed without their browser. */
+export type NoBrowserOrderFacts = {
+  /** Settings → Customer privacy → who sees the banner. */
+  bannerRegions: BannerRegions
+  /** The buyer's country (shipping address, else billing), ISO alpha-2; null when unknown. */
+  country: string | null | undefined
+  /** The buyer said no to marketing before (a saved banner answer, or an earlier order's). */
+  saidNo: boolean
+}
+
+/**
+ * Whether an order placed without the buyer's browser (staff draft orders typed in from a phone
+ * or WhatsApp order, API orders) may send its server Purchase. There is no banner answer to read,
+ * so Shopify's regions model decides, as it does for a visitor who never opened the banner: a
+ * buyer from a country that does not require consent counts as opted in (`IMPLIED_CONSENT`) when
+ * the store asks only where consent is required. A store that asks everyone, a buyer in a region
+ * requiring consent (EU, EEA, UK, CH), an unknown country, or a buyer who said no before: skipped.
+ */
+export function impliedOrderConsent(f: NoBrowserOrderFacts): boolean {
+  if (f.bannerRegions !== 'consent_required' || f.saidNo) return false
+  const country = f.country?.trim()
+  return !!country && !consentRequiredIn(country)
+}
+
 export type PurchaseOrderFacts = {
   isTest: boolean
   importedFrom: string | null
   tracking: PixelTracking | null
   placedAt: Date
+  /**
+   * For an order without tracking (no browser at checkout): `impliedOrderConsent` for its buyer.
+   * Ignored when the order has tracking: the banner answer it carries decides.
+   */
+  impliedConsent?: boolean | undefined
 }
 
 /**
  * Why an order's server Purchase is not sent, or null to send it. Test orders (gateway test
- * keys) and imported orders never count; an order without collector tracking or without
- * marketing consent is skipped; Meta refuses events older than 7 days.
+ * keys) and imported orders never count; an order without collector tracking is skipped unless
+ * its buyer counts as opted in by region (`impliedOrderConsent`); an order without marketing
+ * consent is skipped; Meta refuses events older than 7 days.
  */
 export function purchaseSkipReason(o: PurchaseOrderFacts, now: Date): PixelSkipReason | null {
   if (o.isTest) return 'test_order'
   if (o.importedFrom) return 'imported'
-  if (!o.tracking) return 'no_tracking'
-  if (!maySendOrderPurchase(o.tracking)) return 'no_consent'
+  if (!o.tracking && !o.impliedConsent) return 'no_tracking'
+  if (o.tracking && !maySendOrderPurchase(o.tracking)) return 'no_consent'
   if (now.getTime() - o.placedAt.getTime() > META_MAX_EVENT_AGE_MS) return 'too_old'
   return null
 }

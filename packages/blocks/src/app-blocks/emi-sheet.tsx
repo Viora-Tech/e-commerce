@@ -1,21 +1,23 @@
 'use client'
 
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { emiOffersContent as copy } from '../data/emi-offers'
 import EmiDealsList from './emi-deals-list'
+import EmiLogo from './emi-logo'
+import { PROVIDER_LOGOS } from './emi-logos'
 import type { EmiDealItem, EmiOffersContext, EmiPayChoice } from './emi-offers-types'
 import { emiPayChoice, formatRupees } from './emi-offers-view'
-import EmiRazorpayWidget from './emi-razorpay-widget'
-import EmiRow from './emi-row'
+import EmiPlansSection from './emi-plans-section'
 import {
   defaultPick,
   type EmiPick,
   type EmiSheetTabId,
-  type EmiTab,
+  type EmiTabId,
   emiTabs,
+  gatewaysFine,
   noCostMonthsIn,
   pickedPlan,
-  ROWS_SHOWN,
+  rowGateway,
   rowName,
 } from './emi-sheet-view'
 
@@ -23,6 +25,8 @@ type EmiSheetProps = {
   offer: EmiOffersContext
   /** The tab the sheet opens on. */
   startTab: EmiSheetTabId
+  /** The EMI plans section to scroll to on opening (card EMI under EMI on UPI); null: the top. */
+  focus?: EmiTabId | null | undefined
   /** The Offers tab's rows; none hides the tab. */
   deals: EmiDealItem[]
   /** "Buy with this plan": cart, then checkout with this way to pay; no button without it. */
@@ -31,215 +35,173 @@ type EmiSheetProps = {
   failed: boolean
 }
 
-/** "3 and 6", "3, 6 and 9". */
-function listMonths(months: number[]): string {
-  if (months.length < 2) return months.join('')
-  return `${months.slice(0, -1).join(', ')} and ${months[months.length - 1]}`
-}
-
 /**
- * The plans sheet's body and foot (Figma "EMI · Redesign" 2a, 2b): the tabs (Credit card EMI,
- * Debit card EMI, Cardless & Pay later; only those with plans; then Offers when it has rows), the banks or lenders of the open
- * tab (four, then "Show N more banks"), a note on fees, and at the bottom the picked plan with
- * "Buy with this plan". Razorpay without its bank list falls back to Razorpay's own widget.
+ * The sheet's body and foot (Figma "EMI look v2", 9 Dec 2026): two tabs, EMI plans and Offers (N).
+ * EMI plans is one list in sections, EMI on UPI first (Snapmint, only when on), then Credit card
+ * EMI, Debit card EMI and Pay later, each bank or lender with the gateway it comes from, and the
+ * fine print naming the store's gateways. The foot keeps the picked plan, its gateway's mark and
+ * "Buy with this plan". Offers lists the payment offers, discounts and shipping.
  */
 export default function EmiSheet({
   offer,
   startTab,
+  focus = null,
   deals,
   onChoose,
   busy,
   failed,
 }: EmiSheetProps) {
   // Hooks
-  const [tabId, setTabId] = useState<EmiSheetTabId>(startTab)
+  const [tabId, setTabId] = useState<EmiSheetTabId>(
+    emiTabs(offer).length === 0 ? 'offers' : startTab,
+  )
   const [pick, setPick] = useState<EmiPick | null>(() => {
     const all = emiTabs(offer)
-    return startTab === 'offers' ? null : defaultPick(all.find((t) => t.id === startTab) ?? all[0])
+    return defaultPick(all.find((s) => s.id === focus) ?? all[0])
   })
-  const [showAll, setShowAll] = useState(false)
   const baseId = useId()
-
-  // Helpers
-  const panelRole = () =>
-    emiTabs(offer).length + (deals.length > 0 ? 1 : 0) > 1 ? 'tabpanel' : undefined
-  const tabOf = (id: EmiSheetTabId): EmiTab | undefined => {
-    const all = emiTabs(offer)
-    return all.find((t) => t.id === id) ?? (id === 'offers' ? undefined : all[0])
-  }
+  // Opened from the card EMI line: start at Credit card EMI rather than EMI on UPI above it.
+  useEffect(() => {
+    if (!focus || startTab !== 'plans') return
+    document.getElementById(`${baseId}-${focus}`)?.scrollIntoView({ block: 'start' })
+  }, [baseId, focus, startTab])
 
   // Event handlers
-  const handleTab = (id: EmiSheetTabId) => {
-    setTabId(id)
-    setShowAll(false)
-    setPick(id === 'offers' ? null : defaultPick(tabOf(id)))
-  }
   const handleChoose = () => {
-    const chosen = pickedPlan(tabOf(tabId), pick)
+    const chosen = pickedPlan(emiTabs(offer), pick)
     if (chosen && onChoose) onChoose(emiPayChoice(chosen.row.provider.id))
   }
 
   // Early returns
-  if (emiTabs(offer).length === 0 && deals.length === 0) return null
-  if (tabId === 'offers' || emiTabs(offer).length === 0) {
-    return (
-      <>
-        <SheetTabs
-          offer={offer}
-          deals={deals}
-          current="offers"
-          panelId={`${baseId}-panel`}
-          onTab={handleTab}
-        />
-        <div key="offers" id={`${baseId}-panel`} className="emi-sheet__body" role={panelRole()}>
-          <EmiDealsList items={deals} />
-        </div>
-        <div className="emi-sheet__foot">
-          <p className="emi-sheet__fine">{copy.deals.fine}</p>
-        </div>
-      </>
-    )
-  }
+  const sections = emiTabs(offer)
+  if (sections.length === 0 && deals.length === 0) return null
 
   // Render logic
-  const tab = tabOf(tabId) as EmiTab
-  const rows = showAll ? tab.rows : tab.rows.slice(0, ROWS_SHOWN)
-  const hidden = tab.rows.length - rows.length
-  const freeMonths = tab.id === 'cardless' ? [] : noCostMonthsIn(tab)
-  const chosen = pickedPlan(tab, pick)
+  const tabs: EmiSheetTabId[] = [
+    ...(sections.length > 0 ? (['plans'] as const) : []),
+    ...(deals.length > 0 ? (['offers'] as const) : []),
+  ]
+  const panelId = `${baseId}-panel`
   const display = offer.display
   const showDown = display?.showDownPayment ?? true
-  const group = `${baseId}-rows`
-  const note =
-    tab.id === 'cardless' ? null : freeMonths.length > 0 ? copy.noteNoCost : copy.noteCard
-  const widgetKey = tab.rows.length === 1 ? tab.rows[0]?.provider : null
-  const useWidget =
-    widgetKey?.id === 'razorpay' && !widgetKey.banks && widgetKey.razorpayKeyId !== null
+  const chosen = pickedPlan(sections, pick)
   const down = chosen && showDown ? chosen.plan.downPaymentPaise : null
-  // Whose plan the fine print names: the picked plan's provider, else the tab's first row's.
-  const footFor = (chosen?.row ?? tab.rows[0])?.provider.id ?? 'razorpay'
-
-  const list = rows.map((row, i) => (
-    <EmiRow
-      key={row.key}
-      row={row}
-      pricePaise={offer.amountPaise}
-      open={i === 0}
-      group={group}
-      pick={pick}
-      onPick={setPick}
-      showDownPayment={showDown}
-    />
-  ))
+  const gateway = chosen ? rowGateway(chosen.row) : null
+  const razorpay = offer.providers.some((p) => p.id === 'razorpay')
+  const cardFree = sections.some((s) => s.id !== 'cardless' && noCostMonthsIn(s).length > 0)
+  const hasCard = sections.some((s) => s.id !== 'cardless')
+  const fine = [
+    hasCard ? (cardFree ? copy.noteNoCost : copy.noteCard) : null,
+    gatewaysFine(offer),
+  ].filter(Boolean)
 
   return (
     <>
-      <SheetTabs
-        offer={offer}
-        deals={deals}
-        current={tab.id}
-        panelId={`${baseId}-panel`}
-        onTab={handleTab}
-      />
-      {/* Keyed by tab: a switch starts the list at the top with a quick fade. */}
-      <div key={tab.id} id={`${baseId}-panel`} className="emi-sheet__body" role={panelRole()}>
-        {freeMonths.length > 0 ? (
-          <p className="emi-sheet__lead">
-            <span className="emi-badge emi-badge--good">{copy.cards.noCost}</span>
-            {copy.noCostOn(listMonths(freeMonths))}
-          </p>
-        ) : tab.id === 'cardless' ? (
-          <p className="emi-sheet__lead">{copy.cardlessIntro}</p>
-        ) : null}
-        {useWidget && widgetKey?.razorpayKeyId ? (
-          <EmiRazorpayWidget keyId={widgetKey.razorpayKeyId} amountPaise={offer.amountPaise} active>
-            {list}
-          </EmiRazorpayWidget>
-        ) : (
-          list
-        )}
-        {hidden > 0 ? (
-          <button type="button" className="emi-sheet__more" onClick={() => setShowAll(true)}>
-            {copy.moreBanks(hidden)}
-          </button>
-        ) : null}
-        {note ? <p className="emi-sheet__note">{note}</p> : null}
-        {tab.id === 'cardless' && display?.laterAtPayment ? (
-          <p className="emi-sheet__note">{copy.laterAtPayment}</p>
-        ) : null}
-      </div>
-      <div className="emi-sheet__foot">
-        {chosen && onChoose ? (
-          <div className="emi-pick">
-            <div className="emi-pick__text">
-              <span className="emi-pick__name">
-                {copy.picked(rowName(chosen.row), chosen.plan.months)}
-              </span>
-              <span className="emi-pick__amount">
-                {down
-                  ? copy.pickedWithNow(formatRupees(down), formatRupees(chosen.plan.monthlyPaise))
-                  : copy.pickedMonthly(formatRupees(chosen.plan.monthlyPaise))}
-                {chosen.plan.noCost === true ? (
-                  <span className="emi-badge emi-badge--good">{copy.cards.noCost}</span>
-                ) : null}
-              </span>
-            </div>
+      {tabs.length > 1 ? (
+        <div className="emi-tabs" role="tablist">
+          {tabs.map((id) => (
             <button
+              key={id}
               type="button"
-              className="emi-pick__buy"
-              aria-label={copy.chooseLabel(chosen.plan.months, rowName(chosen.row))}
-              disabled={busy}
-              onClick={handleChoose}
+              role="tab"
+              aria-selected={id === tabId}
+              aria-controls={panelId}
+              className="emi-tabs__tab"
+              onClick={() => setTabId(id)}
             >
-              {busy ? copy.choosing : copy.choose}
+              {copy.tabs[id]}
+              {id === 'offers' ? <span className="emi-tabs__count">{deals.length}</span> : null}
             </button>
-          </div>
-        ) : null}
-        {failed ? (
-          <p className="emi-sheet__error" role="alert">
-            {copy.chooseFailed}
-          </p>
-        ) : null}
-        <p className="emi-sheet__fine">{onChoose ? copy.footer[footFor] : copy.footerCheckout}</p>
-      </div>
-    </>
-  )
-}
-
-type SheetTabsProps = {
-  offer: EmiOffersContext
-  deals: EmiDealItem[]
-  current: EmiSheetTabId
-  panelId: string
-  onTab: (id: EmiSheetTabId) => void
-}
-
-/** The tab bar: the EMI tabs with plans, then Offers when it has rows; hidden with one tab. */
-function SheetTabs({ offer, deals, current, panelId, onTab }: SheetTabsProps) {
-  // Render logic
-  const ids: EmiSheetTabId[] = [
-    ...emiTabs(offer).map((t) => t.id),
-    ...(deals.length > 0 ? (['offers'] as const) : []),
-  ]
-  if (ids.length < 2) return null
-  return (
-    <div className="emi-tabs" role="tablist">
-      {ids.map((id) => (
-        <button
-          key={id}
-          type="button"
-          role="tab"
-          aria-selected={id === current}
-          aria-controls={panelId}
-          className="emi-tabs__tab"
-          onClick={() => onTab(id)}
+          ))}
+        </div>
+      ) : null}
+      {tabId === 'offers' ? (
+        <div
+          key="offers"
+          id={panelId}
+          className="emi-sheet__body"
+          role={tabs.length > 1 ? 'tabpanel' : undefined}
         >
-          <span className="emi-tabs__long">{id === 'offers' ? copy.deals.tab : copy.tabs[id]}</span>
-          <span className="emi-tabs__short">
-            {id === 'offers' ? copy.deals.tab : copy.tabsShort[id]}
-          </span>
-        </button>
-      ))}
-    </div>
+          <EmiDealsList items={deals} />
+          <p className="emi-sheet__note">{copy.deals.fine}</p>
+        </div>
+      ) : (
+        <>
+          {/* Keyed by tab: a switch starts the list at the top with a quick fade. */}
+          <div
+            key="plans"
+            id={panelId}
+            className="emi-sheet__body"
+            role={tabs.length > 1 ? 'tabpanel' : undefined}
+          >
+            {sections.map((section, i) => (
+              <EmiPlansSection
+                key={section.id}
+                section={section}
+                id={`${baseId}-${section.id}`}
+                pricePaise={offer.amountPaise}
+                openFirst={i < 2}
+                radioName={`${baseId}-plan`}
+                pick={pick}
+                onPick={setPick}
+                showDownPayment={showDown}
+              />
+            ))}
+            {razorpay && display?.laterAtPayment ? (
+              <section className="emi-section" aria-label={copy.sections.later}>
+                <h3 className="emi-section__title">{copy.sections.later}</h3>
+                <p className="emi-later">
+                  <span>{copy.laterAtPayment}</span>
+                  <span className="emi-gateway">
+                    <img src={PROVIDER_LOGOS.razorpay} alt="" className="emi-gateway__mark" />
+                    {copy.via(copy.gateways.razorpay)}
+                  </span>
+                </p>
+              </section>
+            ) : null}
+            {fine.map((line) => (
+              <p key={line} className="emi-sheet__note">
+                {line}
+              </p>
+            ))}
+          </div>
+          <div className="emi-sheet__foot">
+            {chosen && onChoose ? (
+              <div className="emi-pick">
+                <div className="emi-pick__text">
+                  <span className="emi-pick__name">
+                    {copy.picked(rowName(chosen.row), chosen.plan.months)}
+                    {gateway ? <EmiLogo src={gateway.logo} name={gateway.name} size="xs" /> : null}
+                  </span>
+                  <span className="emi-pick__amount">
+                    {down
+                      ? copy.pickedWithNow(
+                          formatRupees(down),
+                          formatRupees(chosen.plan.monthlyPaise),
+                        )
+                      : copy.pickedMonthly(formatRupees(chosen.plan.monthlyPaise))}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="emi-pick__buy"
+                  aria-label={copy.chooseLabel(chosen.plan.months, rowName(chosen.row))}
+                  disabled={busy}
+                  onClick={handleChoose}
+                >
+                  {busy ? copy.choosing : copy.choose}
+                </button>
+              </div>
+            ) : null}
+            {failed ? (
+              <p className="emi-sheet__error" role="alert">
+                {copy.chooseFailed}
+              </p>
+            ) : null}
+            {onChoose ? null : <p className="emi-sheet__fine">{copy.footerCheckout}</p>}
+          </div>
+        </>
+      )}
+    </>
   )
 }

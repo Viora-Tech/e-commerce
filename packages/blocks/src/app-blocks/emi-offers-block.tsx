@@ -7,7 +7,7 @@ import EmiOfferCards from './emi-offer-cards'
 import type { EmiBuy, EmiDealItem, EmiOffersContext, EmiPayChoice } from './emi-offers-types'
 import { emiCheckoutHref, formatRupees } from './emi-offers-view'
 import EmiSheet from './emi-sheet'
-import { type EmiSheetTabId, emiCards, tabFor } from './emi-sheet-view'
+import { type EmiSheetTabId, type EmiTabId, emiCards, tabFor } from './emi-sheet-view'
 
 type EmiOffersBlockProps = {
   context: EmiOffersContext | null | undefined
@@ -18,15 +18,15 @@ type EmiOffersBlockProps = {
    */
   onBuy?: EmiBuy | undefined
   /**
-   * `cards`: the product page's two cards (card EMI, cardless). `line`: one line, "or ₹X/month
+   * `cards`: the product page's banner, card EMI line and offers line. `line`: one line, "or ₹X/month
    * with EMI · View plans", for the cart and checkout's payment step.
    */
   layout?: 'cards' | 'line' | undefined
   /** The product's name in the sheet's header; the price alone without it. */
   title?: string | null | undefined
   /**
-   * The Offers card and tab's rows for this price (`dealItems`), product page only; none (the
-   * default) shows the EMI cards alone.
+   * The offers line and Offers tab's rows for this price (`dealItems`), product page only; none
+   * (the default) shows the EMI banner alone.
    */
   deals?: EmiDealItem[] | undefined
 }
@@ -59,9 +59,10 @@ function closeAnimated(dialog: HTMLDialogElement | null): void {
 }
 
 /**
- * The EMI & offers app on the storefront (Figma "EMI · Redesign", 8 Dec 2026): the product
- * page's two cards (and the Offers card when the merchant shows offers), or the cart's and checkout's one line, opening the "EMI options" sheet (a
- * panel from the right on desktop, a bottom sheet on phones). The offer is worked out by the app
+ * The EMI & offers app on the storefront (Figma "EMI look v2", 9 Dec 2026): the product page's
+ * banner under the price (and the offers line when the merchant shows offers), or the cart's and
+ * checkout's one line, opening the "EMI & offers" sheet (a panel from the right on desktop, a
+ * bottom sheet on phones). The offer is worked out by the app
  * (`emiOfferFor` in `@commerce/plugin-emi/offer-for`) for the selected variant or the cart total,
  * or handed to the app block through `puck.metadata.appBlockContext.emiOffers`. Static markup
  * until opened, so it renders on the server with no layout shift.
@@ -75,6 +76,7 @@ export default function EmiOffersBlock({
 }: EmiOffersBlockProps) {
   // Hooks
   const [tab, setTab] = useState<EmiSheetTabId | null>(null)
+  const [focus, setFocus] = useState<EmiTabId | null>(null)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   const dialogRef = useRef<HTMLDialogElement>(null)
@@ -83,7 +85,8 @@ export default function EmiOffersBlock({
   const handleOpen = (kind: 'card' | 'cardless' | 'cheapest' | 'offers') => {
     if (!context) return
     setFailed(false)
-    setTab(kind === 'offers' ? 'offers' : tabFor(context, kind))
+    setTab(kind === 'offers' ? 'offers' : 'plans')
+    setFocus(kind === 'offers' ? null : tabFor(context, kind))
     dialogRef.current?.showModal()
   }
   const handleClose = () => closeAnimated(dialogRef.current)
@@ -173,9 +176,10 @@ export default function EmiOffersBlock({
           </div>
           {tab ? (
             <EmiSheet
-              key={tab}
+              key={`${tab}-${focus}`}
               offer={context}
               startTab={tab}
+              focus={focus}
               deals={deals}
               onChoose={onBuy ? handleChoose : undefined}
               busy={busy}

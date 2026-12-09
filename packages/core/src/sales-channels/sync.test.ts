@@ -263,6 +263,52 @@ describe('syncChannelProvider', () => {
     ])
   })
 
+  it('deletes stale catalog items it lost track of, once a day, and never with an empty catalog', async () => {
+    const { storeId, variantId } = await seedStore()
+    const stale = '01a17e45-d9c9-77bf-af9c-1d2e750a9a01'
+    const fake = platform({
+      '/cat1/products?': {
+        data: [
+          { retailer_id: variantId, url: 'https://asha.example.com/products/silk-saree' },
+          { retailer_id: stale, url: 'https://asha.example.com/products/old?variant=1' },
+          { retailer_id: '01a00000-0000-7000-8000-000000000009', url: 'https://other.example/p' },
+        ],
+      },
+    })
+    await connectMeta(storeId, fake.fetch)
+    const reads = () => fake.calls.filter((c) => c.url.includes('fields=retailer_id,url&')).length
+    const deletes = () =>
+      fake.calls
+        .filter((c) => c.url.includes('/cat1/items_batch'))
+        .flatMap((c) => JSON.parse(new URLSearchParams(c.body).get('requests') as string))
+        .filter((r: { method: string }) => r.method === 'DELETE')
+        .map((r: { data: { id: string } }) => r.data.id)
+
+    const day1 = new Date('2026-12-10T10:00:00Z')
+    expect(
+      await syncChannelProvider(app, storeId, 'meta', deps(fake.fetch), () => day1),
+    ).toMatchObject({ state: 'synced', items: 2, cleanedUp: 1 })
+    expect(deletes()).toEqual([stale])
+    expect((await stateOf(storeId, 'instagram')).sync).toMatchObject({
+      reconciledAt: day1.toISOString(),
+      cleanedUp: 1,
+    })
+
+    // Six hours later: the sync runs, the reconcile does not.
+    fake.calls.length = 0
+    const later = new Date('2026-12-10T16:00:00Z')
+    await syncChannelProvider(app, storeId, 'meta', deps(fake.fetch), () => later)
+    expect(reads()).toBe(0)
+
+    // A day later it runs again; with every product gone it deletes nothing.
+    await owner.update(product).set({ status: 'draft' })
+    fake.calls.length = 0
+    const day2 = new Date('2026-12-11T11:00:00Z')
+    const r = await syncChannelProvider(app, storeId, 'meta', deps(fake.fetch), () => day2)
+    expect(r).toMatchObject({ state: 'synced', items: 0, cleanedUp: 0 })
+    expect(reads()).toBe(0)
+  })
+
   it('marks the channel expired when Meta refuses the token, and paused channels are left alone', async () => {
     const { storeId } = await seedStore()
     await connectMeta(storeId, platform().fetch)

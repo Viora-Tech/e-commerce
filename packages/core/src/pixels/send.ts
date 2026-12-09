@@ -34,6 +34,7 @@ import {
   matchedOf,
   sendMetaEvents,
 } from './meta'
+import { orderImpliedConsent } from './order-consent'
 
 /** A Meta error worth another try; BullMQ retries the job with backoff. */
 export class PixelRetryError extends CommerceError {
@@ -73,7 +74,9 @@ async function orderEvent(
 ): Promise<{ event: MetaEventInput; valuePaise: number } | 'no_consent' | null> {
   const [o] = await tx.select().from(order).where(eq(order.id, job.orderId))
   if (!o) return null
-  if (!maySendOrderPurchase(o.tracking)) return 'no_consent'
+  // No tracking: placed without the buyer's browser (staff or API), so the buyer's region decides.
+  const implied = await orderImpliedConsent(tx, o.storeId, o)
+  if (!implied && !maySendOrderPurchase(o.tracking)) return 'no_consent'
   const [addr] = o.shippingAddressId
     ? await tx.select().from(address).where(eq(address.id, o.shippingAddressId))
     : []
@@ -117,6 +120,7 @@ async function orderEvent(
       valuePaise: o.totalPaise,
       contents,
       orderNumber: o.number,
+      ...(implied ? { actionSource: 'other' as const } : {}),
     },
   }
 }
