@@ -17,7 +17,7 @@ order's Profit card says **Estimated**. When it arrives, the card says **Actual*
 
 So these rates matter most for brand-new orders, and for gateways that never report a fee.
 
-## Fees by how the customer paid
+## Payment gateway fees
 
 Gateways charge different rates for UPI, debit cards, credit cards, international cards and so
 on, and each gateway has its own prices, so each payment gateway switched on gets its own card:
@@ -25,9 +25,13 @@ on, and each gateway has its own prices, so each payment gateway switched on get
 - **Razorpay** and **Cashfree**: one rate for each way of paying (below).
 - **PhonePe**: UPI, credit cards, debit cards and wallets.
 - **Snapmint**: one rate for all Snapmint payments (its merchant rate).
+- Other gateways, like **Decentro**: one rate for all payments.
 
-A card's rates are used only when the gateway does not report its real fee. A way of paying left
-blank on a card uses that gateway's rate under **Fees by gateway**. The Razorpay card starts with:
+A card's rates are used only when the gateway does not report its real fee. The last line of
+each card, **Any other way to pay**, is used when the gateway did not say how the customer paid,
+and for a way of paying left blank on the card. Each card has one line per way of paying with a
+percent; **+ Add a fixed fee** adds a rupee amount per payment (it shows by itself once one is
+saved). The Razorpay card starts with:
 
 | Way of paying | Filled in with |
 | --- | --- |
@@ -48,12 +52,13 @@ cards). They are only a starting point: check your own plan, your rates may be l
 rate **before GST**, the way gateways quote them. **Use standard rates** on the Razorpay card puts
 them back.
 
-This section shows when Razorpay, Cashfree, PhonePe or Snapmint is switched on.
+Under each rate, **Real avg last 30 days** shows what the gateway actually kept on those
+payments in the last 30 days (fee before GST ÷ amount), from the fees the gateway reported. A ✓
+means it is within 0.1 percentage point of your rate; otherwise it is shown in a warning colour,
+so you know to check the rate. Nothing shows when no such payments came in.
 
-## Fees by gateway
-
-One rate per gateway. It is used when the gateway did not say how the customer paid, and for
-gateways like Decentro that use one rate for everything.
+Cards show only for gateways switched on in **Settings → Payments**. **Show other gateways**
+shows switched-off gateways that were set up before or still have rates saved.
 
 ## Cash on delivery
 

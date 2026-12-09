@@ -4,10 +4,21 @@ export const profitCostsContent = {
   intro:
     'Order profit takes off what each payment cost you. Actual fees come from Razorpay or Cashfree for each payment; these rates are only used until the fee arrives.',
   methods: {
-    heading: 'Fees by how the customer paid',
-    help: 'One card for each payment gateway, as each charges its own rates. Razorpay starts with its standard rates: check your plan, yours may be lower. Type each rate before GST.',
+    heading: 'Payment gateway fees',
+    help: 'One card for each payment gateway, as each charges its own rates. Type each rate before GST. Razorpay starts with its standard rates: check your plan, yours may be lower. The last row of a card is used when the gateway does not say how the customer paid.',
     cardHelp: 'Used when the gateway doesn’t report its real fee.',
     reset: 'Use standard rates',
+    method: 'Way to pay',
+    other: 'Any other way to pay',
+    otherFor: (gateway: string) => `Any other way to pay, ${gateway}`,
+    allPayments: 'All payments',
+    addFixed: '+ Add a fixed fee',
+    showOthers: 'Show other gateways',
+    hideOthers: 'Hide other gateways',
+    off: 'Off',
+    realAvg: (days: number, percent: string) => `Real avg last ${days} days: ${percent}%`,
+    realAvgClose: 'Close to your rate',
+    realAvgFar: 'Not close to your rate',
     names: {
       upi: 'UPI',
       rupay_debit: 'RuPay debit cards',
@@ -28,8 +39,6 @@ export const profitCostsContent = {
     notClaimable: 'Profit adds 18% GST to each rate, as gateways and couriers charge it.',
   },
   gateways: {
-    heading: 'Fees by gateway',
-    help: 'Used when the gateway does not say how the customer paid, and for gateways like Decentro. Type each rate before GST.',
     none: 'No online payment method is on yet. Turn one on in Settings › Payments.',
   },
   cod: {

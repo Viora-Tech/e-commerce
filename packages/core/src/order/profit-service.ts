@@ -30,6 +30,7 @@ import { lockStoreApps } from '../apps/locked'
 import { effectiveGstRatePercent } from '../catalog/effective-tax'
 import type { StoreContext } from '../context'
 import { CommerceError } from '../errors'
+import { baseProviderId } from '../payments/modes'
 import { parsePaymentSettings } from '../payments/settings'
 import { parseStoreTax } from '../tax/settings'
 import {
@@ -50,6 +51,7 @@ import {
   unitsBackInStock,
   withProfitCosts,
 } from './profit'
+import { realFeeAverages } from './profit-fee-averages'
 import { orderParcelCosts } from './profit-parcels'
 
 /** One order line as profit by product needs it. */
@@ -280,14 +282,33 @@ export async function profitCostsView(tx: StoreTx, storeId: string) {
     .select({ apps: store.apps, payments: store.payments })
     .from(store)
     .where(eq(store.id, storeId))
-  const enabled = parsePaymentSettings(s?.payments).enabled
-  const gateways = enabled.filter((id) => id !== 'cod' && !FEE_FREE_METHODS.has(id))
+  const settings = parsePaymentSettings(s?.payments)
+  const enabled = settings.enabled
+  const takesFee = (id: string) => id !== 'cod' && !FEE_FREE_METHODS.has(id)
+  const gateways = enabled.filter(takesFee)
   const tablesOn = new Set(gateways.map(feeTableOf))
   const feeTables = Object.keys(FEE_TABLE_GATEWAYS).filter((id) => tablesOn.has(id))
+  const costs = parseProfitCosts(s?.apps)
+  const known = new Set([
+    ...Object.keys(settings.providers).map(baseProviderId),
+    ...Object.values(settings.inactive ?? {}).flat(),
+    ...Object.keys(costs.gatewayFees),
+    ...Object.keys(costs.gatewayMethodFees),
+  ])
+  const otherGateways = [...known]
+    .filter((id) => takesFee(id) && !enabled.includes(id))
+    .sort((a, b) => a.localeCompare(b))
   return {
-    costs: parseProfitCosts(s?.apps),
+    costs,
     /** Online gateways switched on (cash on delivery and money paid to you directly take none). */
     gateways,
+    /**
+     * Gateways switched off that were set up once or still have saved fee rates, so the
+     * merchant can still see and edit their rates ("Show other gateways").
+     */
+    otherGateways,
+    /** What each gateway really charged in the last 30 days, by card row (./profit-fee-averages). */
+    realFees: await realFeeAverages(tx, storeId),
     /**
      * The gateways switched on that have their own fee card (Razorpay, Cashfree, PhonePe,
      * Snapmint), in FEE_TABLE_GATEWAYS order; Razorpay UPI QR shares Razorpay's.
