@@ -47,6 +47,12 @@ export default [
       gstNotClaimable: 'जो आप असल में देते हैं वह लिखें, GST मिलाकर।',
       invalid: 'डिफ़ॉल्ट डिलीवरी खर्च रुपये में लिखें, जैसे 100।',
     },
+    messages: {
+      heading: 'हर शिपमेंट के मैसेज',
+      help: 'Shiprocket, Delhivery और RapidShyp जैसे कूरियर हर पार्सल पर भेजे गए ट्रैकिंग WhatsApp और SMS मैसेज का पैसा लेते हैं। मुनाफ़े से हर बुक हुए शिपमेंट पर यह रकम घटती है; कैंसल हुई बुकिंग पर नहीं।',
+      label: 'हर शिपमेंट का मैसेज खर्च (₹)',
+      invalid: 'मैसेज खर्च रुपये में लिखें, जैसे 7, 1,000 तक।',
+    },
     percent: 'प्रतिशत (%)',
     fixed: 'तय रकम (₹)',
     methodNames: profitCostsContent.methodNames,

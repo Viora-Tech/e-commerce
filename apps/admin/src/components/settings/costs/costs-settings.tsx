@@ -10,7 +10,7 @@ import {
   STANDARD_METHOD_FEES,
 } from '@commerce/core/profit'
 import { parseRupees } from '@commerce/money'
-import { CreditCard, Globe, ReceiptIcon, Truck } from '@commerce/ui/icons'
+import { CreditCard, Globe, MessageSquare, ReceiptIcon, Truck } from '@commerce/ui/icons'
 import { FieldLabel } from '@commerce/ui/shadcn/field'
 import { Input } from '@commerce/ui/shadcn/input'
 import { type ReactNode, useState } from 'react'
@@ -40,14 +40,19 @@ const ICONS: Record<string, ReactNode> = {
   methods: <CreditCard />,
   gateways: <Globe />,
   delivery: <Truck />,
+  messages: <MessageSquare />,
   'cod-fee': <ReceiptIcon />,
 }
 
 /** Each row's quiet line key in `settingsRowsContent.costs`, by row id. */
-const HINTS: Record<string, 'methodsHint' | 'gatewaysHint' | 'deliveryHint' | 'codHint'> = {
+const HINTS: Record<
+  string,
+  'methodsHint' | 'gatewaysHint' | 'deliveryHint' | 'messagesHint' | 'codHint'
+> = {
   methods: 'methodsHint',
   gateways: 'gatewaysHint',
   delivery: 'deliveryHint',
+  messages: 'messagesHint',
   'cod-fee': 'codHint',
 }
 
@@ -58,9 +63,13 @@ type Form = {
   gateways: Record<string, FeeRateText>
   cod: FeeRateText
   delivery: string
+  /** Message charge per shipment, in rupees. */
+  messages: string
 }
 
 const COD = 'cod'
+/** The most a message charge per shipment can be: ₹1,000 (ProfitCostSettingsSchema). */
+const MAX_MESSAGE_PAISE = 1_000_00
 
 const toText = (rate: FeeRate | null | undefined): FeeRateText => ({
   percent: rate ? String(rate.percentBps / 100) : '',
@@ -109,6 +118,7 @@ const formOf = (view: View): Form => ({
   gateways: Object.fromEntries(view.gateways.map((id) => [id, toText(view.costs.gatewayFees[id])])),
   cod: toText(view.costs.codFee),
   delivery: String(view.costs.defaultDeliveryPaise / 100),
+  messages: String(view.costs.messagePerShipmentPaise / 100),
 })
 
 /**
@@ -180,6 +190,11 @@ export default function CostsSettings() {
       toast.error(copy.delivery.invalid)
       return
     }
+    const messagePerShipmentPaise = parseRupees(form.messages)
+    if (messagePerShipmentPaise === null || messagePerShipmentPaise > MAX_MESSAGE_PAISE) {
+      toast.error(copy.messages.invalid)
+      return
+    }
     setBusy(true)
     try {
       const costs = await api.profitCosts.save({
@@ -188,6 +203,7 @@ export default function CostsSettings() {
         gatewayFees,
         codFee,
         defaultDeliveryPaise,
+        messagePerShipmentPaise,
       })
       const next = { ...view, costs }
       setView(next)
@@ -220,6 +236,7 @@ export default function CostsSettings() {
   const dirty = !!view && !!form && JSON.stringify(form) !== JSON.stringify(formOf(view))
   const gstNote = view?.gstClaimable ? copy.gst.claimable : copy.gst.notClaimable
   const deliveryPaise = form ? parseRupees(form.delivery) : null
+  const messagesPaise = form ? parseRupees(form.messages) : null
   const tableRows = (view?.feeTables ?? []).flatMap((g) =>
     (FEE_TABLE_GATEWAYS[g] ?? []).map((id) => [g, id] as const),
   )
@@ -258,6 +275,15 @@ export default function CostsSettings() {
             title: copy.delivery.heading,
             help: copy.delivery.help,
             value: deliveryPaise === null ? rowsCopy.needsFix : fmt.money(deliveryPaise),
+          },
+          {
+            id: 'messages',
+            title: copy.messages.heading,
+            help: copy.messages.help,
+            value:
+              messagesPaise === null || messagesPaise > MAX_MESSAGE_PAISE
+                ? rowsCopy.needsFix
+                : fmt.money(messagesPaise),
           },
           ...(view.codOn
             ? [
@@ -371,6 +397,25 @@ export default function CostsSettings() {
                   value={form.delivery}
                   disabled={!canManage || busy}
                   onChange={(e) => setForm((f) => (f ? { ...f, delivery: e.target.value } : f))}
+                />
+                <p className="text-caption text-muted-foreground">
+                  {view.gstClaimable ? copy.delivery.gstClaimable : copy.delivery.gstNotClaimable}
+                </p>
+              </div>
+            </SettingsCard>
+          </SettingsDrillPanel>
+          <SettingsDrillPanel id="messages">
+            <SettingsCard id="message-charge">
+              <div className="flex flex-col gap-1">
+                <FieldLabel htmlFor="message-charge-input">{copy.messages.label}</FieldLabel>
+                <Input
+                  size="lg"
+                  id="message-charge-input"
+                  inputMode="decimal"
+                  className="w-36"
+                  value={form.messages}
+                  disabled={!canManage || busy}
+                  onChange={(e) => setForm((f) => (f ? { ...f, messages: e.target.value } : f))}
                 />
                 <p className="text-caption text-muted-foreground">
                   {view.gstClaimable ? copy.delivery.gstClaimable : copy.delivery.gstNotClaimable}

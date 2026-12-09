@@ -155,6 +155,7 @@ export const settingsRowsContent = {
     gatewaysHint: 'Each payment gateway’s fee on an order',
     deliveryHint: 'What a parcel costs you when the courier’s bill is not in yet',
     codHint: 'What the courier charges to collect cash',
+    messagesHint: 'What couriers charge for tracking WhatsApp/SMS on each parcel',
   },
 
   mcp: {

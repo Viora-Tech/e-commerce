@@ -45,6 +45,12 @@ export const profitCostsContent = {
     gstNotClaimable: 'Type what you actually pay, GST included.',
     invalid: 'Type the default delivery cost in rupees, like 100.',
   },
+  messages: {
+    heading: 'Messages per shipment',
+    help: 'Couriers like Shiprocket, Delhivery and RapidShyp charge for the tracking WhatsApp and SMS messages they send on each parcel. Profit takes this amount off for every shipment booked; a cancelled booking is not charged.',
+    label: 'Message charge per shipment (₹)',
+    invalid: 'Type the message charge in rupees, like 7, up to 1,000.',
+  },
   percent: 'Percent (%)',
   fixed: 'Fixed (₹)',
   methodNames: {

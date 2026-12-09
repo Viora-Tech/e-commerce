@@ -68,6 +68,7 @@ describe('parcelCost', () => {
       courierPaise: 8_500,
       courierEstimated: true,
       insurancePaise: 0,
+      liveShipments: 0,
     })
   })
 
@@ -104,6 +105,7 @@ describe('parcelCost', () => {
       courierPaise: 6_500,
       courierEstimated: false,
       insurancePaise: 0,
+      liveShipments: 1,
     })
   })
 
@@ -141,6 +143,7 @@ describe('parcelCost', () => {
       courierPaise: 0,
       courierEstimated: false,
       insurancePaise: 0,
+      liveShipments: 0,
     })
   })
 
@@ -154,7 +157,13 @@ describe('parcelCost', () => {
       }),
       ctx(),
     )
-    expect(cost).toMatchObject({ packingPaise: 900, courierPaise: 7_000, courierEstimated: false })
+    expect(cost).toMatchObject({
+      packingPaise: 900,
+      courierPaise: 7_000,
+      courierEstimated: false,
+      // Only the live booking sends tracking messages (order/profit.ts, messages).
+      liveShipments: 1,
+    })
   })
 })
 

@@ -615,6 +615,42 @@ describe('packing and delivery estimates', () => {
     expect(without?.insurancePaise).toBe(0)
   })
 
+  it('each live consignment costs the message charge; a cancelled one does not', async () => {
+    const t = await seed()
+    // Not booked yet: no tracking message has gone out.
+    const fresh = await place(t)
+    expect((await inStore(t, (ctx) => orderProfit(ctx, fresh.orderId)))?.messagesPaise).toBe(0)
+
+    const placed = await place(t)
+    await owner.insert(shipment).values([
+      {
+        storeId: t.storeId,
+        orderId: placed.orderId,
+        provider: 'delhivery',
+        waybill: 'MSG1',
+        status: 'cancelled',
+        courierChargePaise: 6_000,
+      },
+      {
+        storeId: t.storeId,
+        orderId: placed.orderId,
+        provider: 'delhivery',
+        waybill: 'MSG2',
+        courierChargePaise: 6_000,
+      },
+    ])
+    // The default ₹7, once: the cancelled booking is skipped like its courier charge.
+    const profit = await inStore(t, (ctx) => orderProfit(ctx, placed.orderId))
+    expect(profit).toMatchObject({ courierPaise: 6_000, messagesPaise: 700 })
+
+    await inStore(t, (ctx) =>
+      saveProfitCosts(ctx.tx, t.storeId, { gatewayFees: {}, messagePerShipmentPaise: 1_000 }),
+    )
+    const custom = await inStore(t, (ctx) => orderProfit(ctx, placed.orderId))
+    expect(custom?.messagesPaise).toBe(1_000)
+    expect(custom?.profitPaise).toBe((profit?.profitPaise ?? 0) - 300)
+  })
+
   it('delivery is estimated at the highest real charge to the same state in 60 days', async () => {
     const t = await seed()
     const first = await place(t)

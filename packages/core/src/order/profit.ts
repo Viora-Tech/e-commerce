@@ -33,6 +33,10 @@
  *          − packing   = each parcel's box (order/profit-estimates.ts, PARCEL_COSTS)
  *          − courier   = what the courier charged per live consignment, else a cautious
  *                        estimate per parcel (PARCEL_COSTS)
+ *          − messages  = the store's message charge (`messagePerShipmentPaise`, ₹7 out of the
+ *                        box) per live consignment, the ones whose courier charge counts
+ *                        (cancelled consignments skipped): what couriers bill for tracking
+ *                        WhatsApp/SMS on each parcel. No consignment, nothing
  *          − insurance = the shipping insurance each live consignment was booked with,
  *                        before GST like the courier charge (PARCEL_COSTS)
  *          − fees      = what the gateway kept, per payment (paymentFee):
@@ -63,6 +67,9 @@ import {
 import { DEFAULT_DELIVERY_PAISE, type ParcelCost } from './profit-estimates'
 
 export * from './profit-estimates'
+
+/** The message charge per consignment until the store sets its own: ₹7. */
+export const DEFAULT_MESSAGE_PER_SHIPMENT_PAISE = 700
 export * from './profit-gst'
 
 /** A rate the store pays on money it takes: basis points of the amount plus a fixed sum. */
@@ -206,6 +213,16 @@ export const ProfitCostSettingsSchema = z.object({
    * the last 60 days (order/profit-estimates.ts). Before GST when the store is registered.
    */
   defaultDeliveryPaise: z.number().int().min(0).max(10_000_00).default(DEFAULT_DELIVERY_PAISE),
+  /**
+   * What couriers (Shiprocket, Delhivery, RapidShyp) charge for the tracking WhatsApp/SMS
+   * messages on each consignment, counted once per live consignment (PROFIT_FORMULA, messages).
+   */
+  messagePerShipmentPaise: z
+    .number()
+    .int()
+    .min(0)
+    .max(1_000_00)
+    .default(DEFAULT_MESSAGE_PER_SHIPMENT_PAISE),
 })
 export type ProfitCostSettings = z.infer<typeof ProfitCostSettingsSchema>
 
@@ -370,6 +387,8 @@ export type OrderProfit = {
   goodsPaise: number
   packingPaise: number
   courierPaise: number
+  /** The message charge for each live consignment (couriers' tracking WhatsApp/SMS). */
+  messagesPaise: number
   /** Shipping insurance paid at booking, before GST. */
   insurancePaise: number
   feesPaise: number
@@ -444,10 +463,12 @@ export function computeOrderProfit(input: ProfitInput): OrderProfit {
   let courierEstimated = false
   let packingEstimated = false
   let packingMissing = false
+  let liveShipments = 0
   for (const p of input.parcels) {
     packingPaise += Math.max(0, p.packingPaise)
     courierPaise += Math.max(0, p.courierPaise)
     insurancePaise += Math.max(0, p.insurancePaise ?? 0)
+    liveShipments += Math.max(0, p.liveShipments ?? 0)
     courierEstimated ||= p.courierEstimated
     packingEstimated ||= p.packingEstimated
     packingMissing ||= p.packingMissing
@@ -467,13 +488,22 @@ export function computeOrderProfit(input: ProfitInput): OrderProfit {
   const estimated = feeFromRate || feeMissing
 
   const rtoPaise = Math.max(0, input.rtoPaise)
+  const messagesPaise = liveShipments * Math.max(0, input.costs.messagePerShipmentPaise)
   const profitPaise =
-    netSalesPaise - goodsPaise - packingPaise - courierPaise - insurancePaise - feesPaise - rtoPaise
+    netSalesPaise -
+    goodsPaise -
+    packingPaise -
+    courierPaise -
+    messagesPaise -
+    insurancePaise -
+    feesPaise -
+    rtoPaise
   return {
     netSalesPaise,
     goodsPaise,
     packingPaise,
     courierPaise,
+    messagesPaise,
     insurancePaise,
     feesPaise,
     rtoPaise,
@@ -497,12 +527,13 @@ export function computeOrderProfit(input: ProfitInput): OrderProfit {
 
 /**
  * Split an order's profit over its lines (for profit by product): net sales by each line's
- * share of the goods value, its own goods cost, and the order's packing, courier, insurance, fees and RTO
+ * share of the goods value, its own goods cost, and the order's packing, courier, messages, insurance, fees and RTO
  * by the same share. Whole paise, largest remainder, so the lines add back to the order exactly.
  */
 export function allocateProfit(
   profit: Pick<OrderProfit, 'netSalesPaise' | 'courierPaise' | 'feesPaise' | 'rtoPaise'> & {
     packingPaise?: number
+    messagesPaise?: number
     insurancePaise?: number
   },
   lines: readonly { grossPaise: number; goodsPaise: number }[],
@@ -513,6 +544,7 @@ export function allocateProfit(
   const overhead = share(
     (profit.packingPaise ?? 0) +
       profit.courierPaise +
+      (profit.messagesPaise ?? 0) +
       (profit.insurancePaise ?? 0) +
       profit.feesPaise +
       profit.rtoPaise,
