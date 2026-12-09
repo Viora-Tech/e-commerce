@@ -1,21 +1,11 @@
 'use client'
 
 import { permissions } from '@commerce/core/permissions'
-import {
-  FEE_TABLE_GATEWAYS,
-  type FeeRate,
-  type GatewayRateId,
-  METHOD_RATE_GATEWAYS,
-  type ProfitCostSettings,
-  STANDARD_METHOD_FEES,
-} from '@commerce/core/profit'
+import { type GatewayRateId, STANDARD_METHOD_FEES } from '@commerce/core/profit'
 import { parseRupees } from '@commerce/money'
-import { CreditCard, Globe, MessageSquare, ReceiptIcon, Truck } from '@commerce/ui/icons'
-import { FieldLabel } from '@commerce/ui/shadcn/field'
-import { Input } from '@commerce/ui/shadcn/input'
+import { CreditCard, MessageSquare, ReceiptIcon, Truck } from '@commerce/ui/icons'
 import { type ReactNode, useState } from 'react'
 import { toast } from 'sonner'
-import EmptyState from '@/components/layout/empty-state'
 import SaveBar from '@/components/layout/save-bar'
 import SectionPageSkeleton from '@/components/layout/section-page-skeleton'
 import SettingsCard from '@/components/settings/settings-card'
@@ -32,99 +22,45 @@ import { useLoad } from '@/hooks/use-load'
 import { usePermissions } from '@/hooks/use-permissions'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
+import CostAmountCard from './cost-amount-card'
+import {
+  type Form,
+  feeCards,
+  filled,
+  formOf,
+  MAX_MESSAGE_PAISE,
+  rateLine,
+  savedFees,
+  switchedOnRates,
+  tableText,
+  toRate,
+  type View,
+} from './costs-form'
 import FeeRateRow, { type FeeRateText } from './fee-rate-row'
-import GatewayFeeCard from './gateway-fee-card'
+import GatewayFeesPanel from './gateway-fees-panel'
 
 /** Each row's icon tile on the first screen, by row id. */
 const ICONS: Record<string, ReactNode> = {
   methods: <CreditCard />,
-  gateways: <Globe />,
   delivery: <Truck />,
   messages: <MessageSquare />,
   'cod-fee': <ReceiptIcon />,
 }
 
 /** Each row's quiet line key in `settingsRowsContent.costs`, by row id. */
-const HINTS: Record<
-  string,
-  'methodsHint' | 'gatewaysHint' | 'deliveryHint' | 'messagesHint' | 'codHint'
-> = {
-  methods: 'methodsHint',
-  gateways: 'gatewaysHint',
+const HINTS: Record<string, 'gatewaysHint' | 'deliveryHint' | 'messagesHint' | 'codHint'> = {
+  methods: 'gatewaysHint',
   delivery: 'deliveryHint',
   messages: 'messagesHint',
   'cod-fee': 'codHint',
 }
 
-type View = Awaited<ReturnType<typeof api.profitCosts.get>>
-type Form = {
-  /** Each shown gateway's own rates by how the customer paid (`gatewayMethodFees`). */
-  tables: Record<string, Record<string, FeeRateText>>
-  gateways: Record<string, FeeRateText>
-  cod: FeeRateText
-  delivery: string
-  /** Message charge per shipment, in rupees. */
-  messages: string
-}
-
 const COD = 'cod'
-/** The most a message charge per shipment can be: ₹1,000 (ProfitCostSettingsSchema). */
-const MAX_MESSAGE_PAISE = 1_000_00
-
-const toText = (rate: FeeRate | null | undefined): FeeRateText => ({
-  percent: rate ? String(rate.percentBps / 100) : '',
-  fixed: rate && rate.fixedPaise > 0 ? String(rate.fixedPaise / 100) : '',
-})
-
-/** Typed text as a rate; null when blank (no rate), undefined when it is not a valid rate. */
-function toRate(text: FeeRateText): FeeRate | null | undefined {
-  if (!text.percent.trim() && !text.fixed.trim()) return null
-  const percent = text.percent.trim() ? Number(text.percent) : 0
-  const fixed = text.fixed.trim() ? parseRupees(text.fixed) : 0
-  if (!Number.isFinite(percent) || percent < 0 || percent > 100 || fixed === null) return undefined
-  return { percentBps: Math.round(percent * 100), fixedPaise: fixed }
-}
-
-const BLANK: FeeRateText = { percent: '', fixed: '' }
-
-const filled = (text: FeeRateText) => Boolean(text.percent.trim() || text.fixed.trim())
-
-/** A rate as the row shows it: "2%", "₹30" or "2% + ₹30"; null when blank. */
-function rateLine(text: FeeRateText, money: (paise: number) => string): string | null {
-  const fixed = text.fixed.trim() ? parseRupees(text.fixed) : null
-  const parts = [
-    text.percent.trim() ? `${text.percent.trim()}%` : null,
-    fixed ? money(fixed) : null,
-  ]
-  const line = parts.filter(Boolean).join(' + ')
-  return line || null
-}
-
-type RateTable = Partial<Record<GatewayRateId, FeeRate>>
-
-const tableText = (gateway: string, fees: RateTable) =>
-  Object.fromEntries((FEE_TABLE_GATEWAYS[gateway] ?? []).map((id) => [id, toText(fees[id])]))
 
 /**
- * A gateway's card as saved; a Razorpay or Cashfree card never saved starts from the older
- * shared table (`methodFees`), which profit still falls back to, so nothing looks lost.
- */
-const savedTable = (view: View, gateway: string): RateTable =>
-  view.costs.gatewayMethodFees[gateway] ??
-  (METHOD_RATE_GATEWAYS.has(gateway) ? view.costs.methodFees : {})
-
-const formOf = (view: View): Form => ({
-  tables: Object.fromEntries(view.feeTables.map((id) => [id, tableText(id, savedTable(view, id))])),
-  gateways: Object.fromEntries(view.gateways.map((id) => [id, toText(view.costs.gatewayFees[id])])),
-  cod: toText(view.costs.codFee),
-  delivery: String(view.costs.defaultDeliveryPaise / 100),
-  messages: String(view.costs.messagePerShipmentPaise / 100),
-})
-
-/**
- * Settings › Costs for profit, Shopify-style (#147): rows for the fee rates used until the
- * gateway reports the actual fee (by how the customer paid, by gateway), the default delivery
- * cost and the courier's cash on delivery fee, each opening in place (`?open=`).
+ * Settings › Costs for profit, Shopify-style (#147): rows for the payment gateway fees used
+ * until the gateway reports the actual fee (one card per gateway), the default delivery cost,
+ * the message charge and the courier's cash on delivery fee, each opening in place (`?open=`).
  */
 export default function CostsSettings() {
   // Hooks
@@ -151,34 +87,20 @@ export default function CostsSettings() {
       : (copy.methods.names[id] ??
         copy.methodNames[id] ??
         `${id.charAt(0).toUpperCase()}${id.slice(1)}`)
+  const patch = (next: (f: Form) => Form) => setForm((f) => (f ? next(f) : f))
 
   // Event handlers
   const handleSave = async () => {
     if (!view || !form) return
-    const gatewayMethodFees: ProfitCostSettings['gatewayMethodFees'] = {
-      ...view.costs.gatewayMethodFees,
-    }
-    for (const [gateway, rows] of Object.entries(form.tables)) {
-      const table: RateTable = {}
-      for (const id of FEE_TABLE_GATEWAYS[gateway] ?? []) {
-        const rate = toRate(rows[id] ?? { percent: '', fixed: '' })
-        if (rate === undefined) {
-          toast.error(copy.invalid(`${nameOf(gateway)}, ${copy.methods.names[id] ?? id}`))
-          return
-        }
-        if (rate) table[id] = rate
-      }
-      gatewayMethodFees[gateway] = table
-    }
-    const gatewayFees: ProfitCostSettings['gatewayFees'] = { ...view.costs.gatewayFees }
-    for (const [id, text] of Object.entries(form.gateways)) {
-      const rate = toRate(text)
-      if (rate === undefined) {
-        toast.error(copy.invalid(nameOf(id)))
-        return
-      }
-      if (rate) gatewayFees[id] = rate
-      else delete gatewayFees[id]
+    const fees = savedFees(view, form)
+    if (!fees.ok) {
+      const { gateway, rateId } = fees.where
+      toast.error(
+        copy.invalid(
+          rateId ? `${nameOf(gateway)}, ${copy.methods.names[rateId] ?? rateId}` : nameOf(gateway),
+        ),
+      )
+      return
     }
     const codFee = toRate(form.cod)
     if (codFee === undefined) {
@@ -199,8 +121,8 @@ export default function CostsSettings() {
     try {
       const costs = await api.profitCosts.save({
         methodFees: view.costs.methodFees,
-        gatewayMethodFees,
-        gatewayFees,
+        gatewayMethodFees: fees.gatewayMethodFees,
+        gatewayFees: fees.gatewayFees,
         codFee,
         defaultDeliveryPaise,
         messagePerShipmentPaise,
@@ -218,57 +140,38 @@ export default function CostsSettings() {
   const handleDiscard = () => {
     if (view) setForm(formOf(view))
   }
-  const handleStandardRates = (gateway: string) => {
-    setForm((f) =>
-      f
-        ? { ...f, tables: { ...f.tables, [gateway]: tableText(gateway, STANDARD_METHOD_FEES) } }
-        : f,
-    )
-  }
-  const handleRateChange = (gateway: string, id: GatewayRateId, value: FeeRateText) => {
-    setForm((f) =>
-      f ? { ...f, tables: { ...f.tables, [gateway]: { ...f.tables[gateway], [id]: value } } } : f,
-    )
-  }
+  const handleStandardRates = (gateway: string) =>
+    patch((f) => ({
+      ...f,
+      tables: { ...f.tables, [gateway]: tableText(gateway, STANDARD_METHOD_FEES) },
+    }))
+  const handleRateChange = (gateway: string, id: GatewayRateId, value: FeeRateText) =>
+    patch((f) => ({
+      ...f,
+      tables: { ...f.tables, [gateway]: { ...f.tables[gateway], [id]: value } },
+    }))
+  const handleFlatChange = (id: string, value: FeeRateText) =>
+    patch((f) => ({ ...f, gateways: { ...f.gateways, [id]: value } }))
 
   // Render logic
   const canManage = hasPermission(permissions.SETTINGS_MANAGE)
   const dirty = !!view && !!form && JSON.stringify(form) !== JSON.stringify(formOf(view))
-  const gstNote = view?.gstClaimable ? copy.gst.claimable : copy.gst.notClaimable
+  const gstLine = view?.gstClaimable ? copy.delivery.gstClaimable : copy.delivery.gstNotClaimable
   const deliveryPaise = form ? parseRupees(form.delivery) : null
   const messagesPaise = form ? parseRupees(form.messages) : null
-  const tableRows = (view?.feeTables ?? []).flatMap((g) =>
-    (FEE_TABLE_GATEWAYS[g] ?? []).map((id) => [g, id] as const),
-  )
+  const cards = view ? feeCards(view) : []
+  const onRows = form ? switchedOnRates(cards, form) : []
   const rows =
     view && form
       ? [
-          ...(view.methodRatesOn
-            ? [
-                {
-                  id: 'methods',
-                  title: copy.methods.heading,
-                  help: copy.methods.help,
-                  value: rowsCopy.costs.ratesSet(
-                    tableRows.filter(([g, id]) => filled(form.tables[g]?.[id] ?? BLANK)).length,
-                    tableRows.length,
-                  ),
-                },
-              ]
-            : []),
           {
-            id: 'gateways',
-            title: copy.gateways.heading,
-            help: copy.gateways.help,
+            id: 'methods',
+            title: copy.methods.heading,
+            help: copy.methods.help,
             value:
-              view.gateways.length === 0
+              onRows.length === 0
                 ? rowsCopy.costs.noGateways
-                : rowsCopy.costs.ratesSet(
-                    view.gateways.filter((id) =>
-                      filled(form.gateways[id] ?? { percent: '', fixed: '' }),
-                    ).length,
-                    view.gateways.length,
-                  ),
+                : rowsCopy.costs.ratesSet(onRows.filter(filled).length, onRows.length),
           },
           {
             id: 'delivery',
@@ -339,89 +242,40 @@ export default function CostsSettings() {
             subtitle: copy.intro,
           }}
         >
-          {view.methodRatesOn ? (
-            <SettingsDrillPanel id="methods">
-              <div className="flex flex-col gap-4">
-                {view.feeTables.map((gateway) => (
-                  <GatewayFeeCard
-                    key={gateway}
-                    id={gateway}
-                    name={nameOf(gateway)}
-                    rateIds={FEE_TABLE_GATEWAYS[gateway] ?? []}
-                    value={form.tables[gateway] ?? {}}
-                    disabled={!canManage || busy}
-                    onChange={(id, value) => handleRateChange(gateway, id, value)}
-                    onStandardRates={
-                      canManage && gateway === 'razorpay'
-                        ? () => handleStandardRates(gateway)
-                        : undefined
-                    }
-                  />
-                ))}
-                <p className="text-caption text-muted-foreground">{gstNote}</p>
-              </div>
-            </SettingsDrillPanel>
-          ) : null}
-          <SettingsDrillPanel id="gateways">
-            <SettingsCard>
-              {view.gateways.length === 0 ? (
-                <EmptyState variant="inline" body={copy.gateways.none} />
-              ) : (
-                view.gateways.map((id) => (
-                  <FeeRateRow
-                    key={id}
-                    id={`fee-${id}`}
-                    label={nameOf(id)}
-                    value={form.gateways[id] ?? { percent: '', fixed: '' }}
-                    disabled={!canManage || busy}
-                    onChange={(value) =>
-                      setForm((f) => (f ? { ...f, gateways: { ...f.gateways, [id]: value } } : f))
-                    }
-                  />
-                ))
-              )}
-              {view.methodRatesOn ? null : (
-                <p className="pt-4 text-caption text-muted-foreground">{gstNote}</p>
-              )}
-            </SettingsCard>
+          <SettingsDrillPanel id="methods">
+            <GatewayFeesPanel
+              view={view}
+              form={form}
+              cards={cards}
+              nameOf={nameOf}
+              disabled={!canManage || busy}
+              canManage={canManage}
+              onRateChange={handleRateChange}
+              onFlatChange={handleFlatChange}
+              onStandardRates={handleStandardRates}
+            />
           </SettingsDrillPanel>
           <SettingsDrillPanel id="delivery">
-            <SettingsCard id="delivery-cost">
-              <div className="flex flex-col gap-1">
-                <FieldLabel htmlFor="default-delivery">{copy.delivery.label}</FieldLabel>
-                <Input
-                  size="lg"
-                  id="default-delivery"
-                  inputMode="decimal"
-                  className="w-36"
-                  value={form.delivery}
-                  disabled={!canManage || busy}
-                  onChange={(e) => setForm((f) => (f ? { ...f, delivery: e.target.value } : f))}
-                />
-                <p className="text-caption text-muted-foreground">
-                  {view.gstClaimable ? copy.delivery.gstClaimable : copy.delivery.gstNotClaimable}
-                </p>
-              </div>
-            </SettingsCard>
+            <CostAmountCard
+              id="delivery-cost"
+              inputId="default-delivery"
+              label={copy.delivery.label}
+              note={gstLine}
+              value={form.delivery}
+              disabled={!canManage || busy}
+              onChange={(delivery) => patch((f) => ({ ...f, delivery }))}
+            />
           </SettingsDrillPanel>
           <SettingsDrillPanel id="messages">
-            <SettingsCard id="message-charge">
-              <div className="flex flex-col gap-1">
-                <FieldLabel htmlFor="message-charge-input">{copy.messages.label}</FieldLabel>
-                <Input
-                  size="lg"
-                  id="message-charge-input"
-                  inputMode="decimal"
-                  className="w-36"
-                  value={form.messages}
-                  disabled={!canManage || busy}
-                  onChange={(e) => setForm((f) => (f ? { ...f, messages: e.target.value } : f))}
-                />
-                <p className="text-caption text-muted-foreground">
-                  {view.gstClaimable ? copy.delivery.gstClaimable : copy.delivery.gstNotClaimable}
-                </p>
-              </div>
-            </SettingsCard>
+            <CostAmountCard
+              id="message-charge"
+              inputId="message-charge-input"
+              label={copy.messages.label}
+              note={gstLine}
+              value={form.messages}
+              disabled={!canManage || busy}
+              onChange={(messages) => patch((f) => ({ ...f, messages }))}
+            />
           </SettingsDrillPanel>
           {view.codOn ? (
             <SettingsDrillPanel id="cod-fee">
@@ -431,7 +285,7 @@ export default function CostsSettings() {
                   label={copy.cod.label}
                   value={form.cod}
                   disabled={!canManage || busy}
-                  onChange={(cod) => setForm((f) => (f ? { ...f, cod } : f))}
+                  onChange={(cod) => patch((f) => ({ ...f, cod }))}
                 />
               </SettingsCard>
             </SettingsDrillPanel>

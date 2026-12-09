@@ -9,7 +9,7 @@ export const SETTINGS_SKELETON_ROWS = {
   appearance: 3,
   approvals: 2,
   checkout: 10,
-  costs: 5,
+  costs: 4,
   customerAccounts: 5,
   mcp: 4,
   notifications: 4,

@@ -31,6 +31,7 @@ import { createShipmentForOrder } from '../shipping/shipments'
 import { convertDraft } from './drafts'
 import { placeOrderAndPay } from './place-order'
 import { STANDARD_METHOD_FEES } from './profit'
+import { feeAverageKey, realFeeAverages } from './profit-fee-averages'
 import {
   feeGstClaimable,
   orderProfit,
@@ -735,5 +736,82 @@ describe('Costs for profit settings', () => {
         saveProfitCosts(ctx.tx, t.storeId, { gatewayFees: {}, codFee: { percentBps: 20_000 } }),
       ),
     ).rejects.toThrow()
+  })
+})
+
+describe('real fee averages (Costs for profit)', () => {
+  it('sorts a payment into its gateway card row', () => {
+    expect(feeAverageKey('razorpay', { kind: 'upi' })).toEqual({
+      gateway: 'razorpay',
+      rateId: 'upi',
+    })
+    // Razorpay UPI QR shares Razorpay's card.
+    expect(feeAverageKey('razorpay_upi', { kind: 'upi' })).toEqual({
+      gateway: 'razorpay',
+      rateId: 'upi',
+    })
+    // Unknown way of paying: the gateway's own last row.
+    expect(feeAverageKey('razorpay', null)).toEqual({ gateway: 'razorpay', rateId: 'other' })
+    // PhonePe's card has no net banking row.
+    expect(feeAverageKey('phonepe', { kind: 'netbanking' })).toEqual({
+      gateway: 'phonepe',
+      rateId: 'other',
+    })
+    expect(feeAverageKey('snapmint', { kind: 'emi' })).toEqual({
+      gateway: 'snapmint',
+      rateId: 'all',
+    })
+    expect(feeAverageKey('decentro', { kind: 'upi' })).toEqual({
+      gateway: 'decentro',
+      rateId: 'other',
+    })
+  })
+
+  it('sums the last 30 days of reported fees before GST, by gateway and way of paying', async () => {
+    const t = await seed()
+    const a = await place(t)
+    const b = await place(t)
+    const c = await place(t)
+    const d = await place(t)
+    const set = (orderId: string, values: Partial<typeof payment.$inferInsert>) =>
+      owner.update(payment).set(values).where(eq(payment.orderId, orderId))
+    // Two UPI payments of ₹1,180: fees ₹23.60 + ₹14.16 before GST.
+    await set(a.orderId, { methodDetail: { kind: 'upi' }, feePaise: 2_785, feeTaxPaise: 425 })
+    // No GST split saved: 18% GST taken out of ₹16.71 leaves ₹14.16.
+    await set(b.orderId, { methodDetail: { kind: 'upi' }, feePaise: 1_671, feeTaxPaise: null })
+    // No reported fee yet: left out.
+    await set(c.orderId, { methodDetail: { kind: 'card', cardType: 'credit' } })
+    // Older than 30 days: left out.
+    await set(d.orderId, {
+      methodDetail: { kind: 'upi' },
+      feePaise: 9_999,
+      feeTaxPaise: 0,
+      createdAt: new Date(Date.now() - 31 * 24 * 60 * 60 * 1000),
+    })
+    const view = await inStore(t, (ctx) => profitCostsView(ctx.tx, t.storeId))
+    expect(view.realFees).toEqual([
+      {
+        gateway: 'razorpay',
+        rateId: 'upi',
+        payments: 2,
+        amountPaise: 236_000,
+        feeBeforeGstPaise: 2_360 + 1_416,
+      },
+    ])
+    // Another store's payments never count.
+    const other = await inStore(t, (ctx) => realFeeAverages(ctx.tx, crypto.randomUUID()))
+    expect(other).toEqual([])
+  })
+
+  it('lists switched-off gateways that still have saved rates', async () => {
+    const t = await seed()
+    await inStore(t, (ctx) =>
+      saveProfitCosts(ctx.tx, t.storeId, {
+        gatewayFees: { decentro: { percentBps: 100, fixedPaise: 0 } },
+        gatewayMethodFees: { cashfree: { upi: { percentBps: 150, fixedPaise: 0 } } },
+      }),
+    )
+    const view = await inStore(t, (ctx) => profitCostsView(ctx.tx, t.storeId))
+    expect(view.otherGateways).toEqual(['cashfree', 'decentro'])
   })
 })
