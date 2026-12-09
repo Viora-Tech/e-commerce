@@ -26,7 +26,9 @@ flowchart LR
   m -->|"Amount per product"| a["you type each share"]
 ```
 
-Splits are worked out in whole paise and always add up to the charge exactly.
+Splits are worked out in whole paise and always add up to the charge exactly. Free samples and
+replacements answered **No** are left out of every split: they never take a share, and they are
+not listed under **Only some products** or **Amount per product**.
 
 ## The example used on this page
 
@@ -107,6 +109,7 @@ shows a yellow warning under the charges:
 | **Split by value instead: the products picked are no longer on the order.** | Only some products, but those products were removed. | Edit the charge and tick products again. |
 | **Split by quantity instead: every product here is worth nothing or weighs nothing.** | Every product is ₹0 (or 0 g), so value or weight can't share it. | Usually fine. Check the unit prices if this is a mistake. |
 | **Not in any cost yet: add a purchase order to this shipment.** | The shipment has no orders. | Attach the purchase orders. |
+| **Not in any cost: every product here is a free sample or a free replacement, so none of it is added.** | Every product the charge can reach is free. | Check the line types of the products you paid for. |
 
 ## Common problems and fixes
 
@@ -123,8 +126,8 @@ shows a yellow warning under the charges:
 <FaqItem question="Can I split by weight among only some products?">
 
 Not directly: **Only some products** always splits by value. To share by weight among a few
-products, work out each share yourself and use **Amount per product**. See the example in
-[Free samples](/merchant-guide/stock/free-samples).
+products, work out each share yourself and use **Amount per product**. For example, ₹1,000 by
+weight between a 600 g shawl line and a 1,000 g rug is ₹375 and ₹625.
 
 </FaqItem>
 

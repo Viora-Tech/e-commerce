@@ -17,7 +17,8 @@ import { purchaseOrderFormContent } from '@/data/inventory'
 import { useCopy } from '@/hooks/use-copy'
 import { formatMinor } from '@/lib/money'
 import { routes } from '@/lib/routes'
-import { addPickedLines, type PoLine, toCount } from './form-state'
+import { addPickedLines, isFreePoLine, type PoLine, toCount, withKind } from './form-state'
+import LineKindField from './line-kind-field'
 import LineWeightInput from './line-weight-input'
 
 type PoLinesCardProps = {
@@ -46,7 +47,11 @@ function arrived(line: PoLine): string {
 }
 
 function badPrice(line: PoLine, currency: PurchaseCurrency): boolean {
-  return line.unitPrice.trim() !== '' && parseAmountMinor(line.unitPrice, currency) === null
+  return (
+    !isFreePoLine(line) &&
+    line.unitPrice.trim() !== '' &&
+    parseAmountMinor(line.unitPrice, currency) === null
+  )
 }
 
 /**
@@ -74,9 +79,14 @@ export default function PoLinesCard({
 
   const lineTotal = (line: PoLine) =>
     formatMinor(
-      toCount(line.quantity) * (parseAmountMinor(line.unitPrice, currency) ?? 0),
+      isFreePoLine(line)
+        ? 0
+        : toCount(line.quantity) * (parseAmountMinor(line.unitPrice, currency) ?? 0),
       currency,
     )
+
+  const kindLine = (index: number, next: Partial<Pick<PoLine, 'kind' | 'paidOriginal'>>) =>
+    onChange(lines.map((l, i) => (i === index ? withKind(l, next) : l)))
 
   // Event handlers
   const handlePick = (picked: PickedProducts) => onChange(addPickedLines(lines, picked, currency))
@@ -153,6 +163,15 @@ export default function PoLinesCard({
                   <span className="truncate text-caption text-muted-foreground">
                     {line.sku ?? copy.noSku}
                   </span>
+                  {!pricesLocked || line.kind !== 'normal' ? (
+                    <span className="mt-1 flex">
+                      <LineKindField
+                        line={line}
+                        editable={!pricesLocked}
+                        onChange={(next) => kindLine(i, next)}
+                      />
+                    </span>
+                  ) : null}
                 </span>
               </span>
               <Input
@@ -168,7 +187,7 @@ export default function PoLinesCard({
                 value={line.unitPrice}
                 inputMode="decimal"
                 placeholder="0"
-                disabled={pricesLocked}
+                disabled={pricesLocked || isFreePoLine(line)}
                 aria-invalid={badPrice(line, currency) || undefined}
                 className="text-right tabular-nums"
                 onChange={(e) => patchLine(i, { unitPrice: e.target.value })}

@@ -89,7 +89,7 @@ const run = <T>(c: Ctx, fn: (tx: StoreTx) => Promise<T>) => withStore(app, c.sto
 
 async function order(
   c: Ctx,
-  lines: { variantId: string; quantity: number; unitPriceMinor: number }[],
+  lines: PurchaseOrderInput['lines'],
   over: Partial<PurchaseOrderInput> = {},
 ) {
   return run(c, (tx) =>
@@ -540,6 +540,153 @@ describe('shipment arrival (#1062, #1065)', () => {
     await expect(
       run(c, (tx) => setInboundShipmentStatus(tx, c.storeId, ship, 'cleared')),
     ).rejects.toMatchObject({ code: 'SHIPMENT_DELIVERED' })
+  })
+  it('will not mark a shipment delivered while one of its orders is a draft', async () => {
+    const c = await seedStore()
+    const a = await c.addVariant()
+    const b = await c.addVariant()
+    const ordered = await order(c, [{ variantId: a, quantity: 2, unitPriceMinor: 10_000 }])
+    const draft = await order(c, [{ variantId: b, quantity: 3, unitPriceMinor: 10_000 }], {
+      markOrdered: false,
+    })
+    const ship = await run(c, (tx) => saveInboundShipment(tx, c.storeId, { status: 'cleared' }))
+    await run(c, (tx) => attachPurchaseOrder(tx, c.storeId, ship, ordered))
+    await run(c, (tx) => attachPurchaseOrder(tx, c.storeId, ship, draft))
+    const [d] = await owner
+      .select({ number: purchaseOrder.number })
+      .from(purchaseOrder)
+      .where(eq(purchaseOrder.id, draft))
+
+    const out = await run(c, (tx) => shipmentOutstanding(tx, c.storeId, ship))
+    expect(out.drafts).toEqual([{ id: draft, number: d?.number }])
+    expect(out.liveOrders).toBe(2)
+    await expect(run(c, (tx) => receiveInboundShipment(tx, c.storeId, ship))).rejects.toMatchObject(
+      {
+        code: 'SHIPMENT_HAS_DRAFTS',
+        message: `#PO${d?.number} is still a draft. Mark it as ordered first, then mark the shipment delivered.`,
+      },
+    )
+    // Nothing was received and the shipment did not move.
+    expect(await onHandOf(a)).toBe(0)
+    expect((await shipmentOf(ship))?.status).toBe('cleared')
+  })
+
+  it('will not mark a shipment with no purchase orders delivered', async () => {
+    const c = await seedStore()
+    const ship = await run(c, (tx) => saveInboundShipment(tx, c.storeId, { status: 'at_port' }))
+    await expect(run(c, (tx) => receiveInboundShipment(tx, c.storeId, ship))).rejects.toMatchObject(
+      { code: 'SHIPMENT_NO_ORDERS' },
+    )
+  })
+
+  it('marks a shipment whose orders are all in delivered, receiving nothing more', async () => {
+    const c = await seedStore()
+    const a = await c.addVariant()
+    const po = await order(c, [{ variantId: a, quantity: 2, unitPriceMinor: 10_000 }])
+    await run(c, (tx) => closePurchaseOrder(tx, c.storeId, po))
+    const ship = await run(c, (tx) => saveInboundShipment(tx, c.storeId, { status: 'cleared' }))
+    await run(c, (tx) => attachPurchaseOrder(tx, c.storeId, ship, po))
+    const out = await run(c, (tx) => shipmentOutstanding(tx, c.storeId, ship))
+    expect(out).toMatchObject({ units: 0, drafts: [], liveOrders: 1 })
+    expect(await run(c, (tx) => receiveInboundShipment(tx, c.storeId, ship))).toEqual({
+      orders: 0,
+      units: 0,
+    })
+    expect((await shipmentOf(ship))?.status).toBe('delivered')
+  })
+
+  it('refuses a save that sets delivered, so stock is never left out (status box)', async () => {
+    const c = await seedStore()
+    const a = await c.addVariant()
+    const po = await order(c, [{ variantId: a, quantity: 2, unitPriceMinor: 10_000 }])
+    await expect(
+      run(c, (tx) => saveInboundShipment(tx, c.storeId, { status: 'delivered' })),
+    ).rejects.toMatchObject({ code: 'SHIPMENT_DELIVER_BY_RECEIVING' })
+    const ship = await run(c, (tx) => saveInboundShipment(tx, c.storeId, { status: 'at_port' }))
+    await run(c, (tx) => attachPurchaseOrder(tx, c.storeId, ship, po))
+    await expect(
+      run(c, (tx) => saveInboundShipment(tx, c.storeId, { id: ship, status: 'delivered' })),
+    ).rejects.toMatchObject({ code: 'SHIPMENT_DELIVER_BY_RECEIVING' })
+    expect((await shipmentOf(ship))?.status).toBe('at_port')
+    expect(await onHandOf(a)).toBe(0)
+
+    // Through "Mark as delivered" the stock comes in; later saves may keep it delivered.
+    await run(c, (tx) => receiveInboundShipment(tx, c.storeId, ship))
+    expect(await onHandOf(a)).toBe(2)
+    await run(c, (tx) =>
+      saveInboundShipment(tx, c.storeId, { id: ship, status: 'delivered', note: 'All good' }),
+    )
+    expect(await shipmentOf(ship)).toMatchObject({ status: 'delivered', note: 'All good' })
+  })
+})
+
+describe('free samples and replacements on a purchase order', () => {
+  it('saves a sample at price 0, keeps it out of every charge, and receives it at ₹0', async () => {
+    const c = await seedStore()
+    const paid = await c.addVariant({ weightGrams: 500 })
+    const sample = await c.addVariant({ weightGrams: 500, onHand: 4, costPaise: 20_000 })
+    const id = await order(c, [
+      { variantId: paid, quantity: 10, unitPriceMinor: 10_000 },
+      // A price typed on a sample is dropped.
+      { variantId: sample, quantity: 2, unitPriceMinor: 5_000, kind: 'sample' },
+    ])
+    await charge(c, { purchaseOrderId: id, kind: 'freight_insurance', amountMinor: 60_000 })
+    await charge(c, { purchaseOrderId: id, kind: 'customs_bcd', amountMinor: 20_000 })
+    await charge(c, {
+      purchaseOrderId: id,
+      kind: 'cha_fee',
+      amountMinor: 6_000,
+      splitMethod: 'by_quantity',
+    })
+
+    const s = await lineFor(id, sample)
+    const p = await lineFor(id, paid)
+    expect(s).toMatchObject({ kind: 'sample', unitPriceMinor: 0, landedUnitCostPaise: 0 })
+    // ₹1,000 goods + ₹600 + ₹200 + ₹60 all on the paid line → ₹186 a unit.
+    expect(p).toMatchObject({ kind: 'normal', landedUnitCostPaise: 18_600 })
+    const splits = await owner.select().from(purchaseChargeSplit)
+    expect(splits.some((x) => x.purchaseOrderLineId === s.id)).toBe(false)
+
+    await receive(c, id, [
+      { lineId: s.id, accepted: 2 },
+      { lineId: p.id, accepted: 10 },
+    ])
+    // 4 on hand at ₹200 plus 2 free: (4 × 200 + 2 × 0) ÷ 6 = ₹133.33 → 13,333 paise.
+    expect(await costOf(sample)).toBe(13_333)
+    expect(await costOf(paid)).toBe(18_600)
+  })
+
+  it('costs a paid replacement normally and an unpaid one like a sample', async () => {
+    const c = await seedStore()
+    const a = await c.addVariant()
+    const b = await c.addVariant()
+    const id = await order(c, [
+      { variantId: a, quantity: 1, unitPriceMinor: 10_000, kind: 'replacement' },
+      { variantId: b, quantity: 1, unitPriceMinor: 0, kind: 'replacement' },
+    ])
+    await charge(c, {
+      purchaseOrderId: id,
+      kind: 'freight_insurance',
+      amountMinor: 5_000,
+      splitMethod: 'by_quantity',
+    })
+    expect(await lineFor(id, a)).toMatchObject({ kind: 'replacement', landedUnitCostPaise: 15_000 })
+    expect(await lineFor(id, b)).toMatchObject({ kind: 'replacement', landedUnitCostPaise: 0 })
+  })
+
+  it('keeps a line kind when a save leaves it out, and lands every charge nowhere on an all-sample order', async () => {
+    const c = await seedStore()
+    const a = await c.addVariant()
+    const id = await order(c, [{ variantId: a, quantity: 3, unitPriceMinor: 0, kind: 'sample' }], {
+      markOrdered: false,
+    })
+    await order(c, [{ variantId: a, quantity: 4, unitPriceMinor: 900 }], {
+      id,
+      markOrdered: false,
+    })
+    expect(await lineFor(id, a)).toMatchObject({ kind: 'sample', quantity: 4, unitPriceMinor: 0 })
+    await charge(c, { purchaseOrderId: id, kind: 'freight_insurance', amountMinor: 1_000 })
+    expect(await lineFor(id, a)).toMatchObject({ landedUnitCostPaise: 0 })
   })
 })
 

@@ -41,6 +41,19 @@ export const PURCHASE_CHARGE_KINDS = [
 ] as const
 export type PurchaseChargeKind = (typeof PURCHASE_CHARGE_KINDS)[number]
 
+/**
+ * Same values as `purchase_order_line.kind` (0291). A `sample` is free: priced 0 and left out
+ * of every charge split. A `replacement` with a price is costed like any line; at price 0 (the
+ * original was never paid for) it is free like a sample.
+ */
+export const PURCHASE_LINE_KINDS = ['normal', 'sample', 'replacement'] as const
+export type PurchaseLineKind = (typeof PURCHASE_LINE_KINDS)[number]
+
+/** A free line: no charge lands on it, so its landed cost is ₹0. */
+export function isFreeLine(kind: string, unitPriceMinor: number): boolean {
+  return kind === 'sample' || (kind === 'replacement' && unitPriceMinor === 0)
+}
+
 /** Same values as `purchase_charge.split_method`. */
 export const SPLIT_METHODS = [
   'by_weight',
@@ -173,6 +186,8 @@ export type CostLine = {
   goodsPaise: number
   /** Weight of one unit; null or 0 when the variant has none. */
   weightGrams: number | null
+  /** A free sample or unpaid replacement (`isFreeLine`): no charge is ever split onto it. */
+  free?: boolean
 }
 
 export type ManualSplitInput = { lineId: string; amountPaise: number }
@@ -199,6 +214,8 @@ export type CostWarning =
   | { code: 'zero_basis'; chargeId: string }
   /** Nothing to split onto (a shipment with no orders yet): this charge is in no cost. */
   | { code: 'no_lines'; chargeId: string }
+  /** Every line it can reach is a free sample or unpaid replacement: this charge is in no cost. */
+  | { code: 'only_free_lines'; chargeId: string }
 
 export type ChargeSplit = { lineId: string; amountPaise: number }
 
@@ -241,17 +258,27 @@ function splitCharge(
   all: CostLine[],
   warnings: CostWarning[],
 ): ChargeAllocation {
-  const reach = new Set(charge.lineIds)
-  const lines = all.filter((l) => reach.has(l.id))
-  if (lines.length === 0) {
+  const reachable = new Set(charge.lineIds)
+  const reached = all.filter((l) => reachable.has(l.id))
+  if (reached.length === 0) {
     warnings.push({ code: 'no_lines', chargeId: charge.id })
     return { chargeId: charge.id, method: charge.splitMethod, splits: [] }
   }
+  // Free samples and unpaid replacements never take a share, whatever the method.
+  const lines = reached.filter((l) => !l.free)
+  if (lines.length === 0) {
+    warnings.push({ code: 'only_free_lines', chargeId: charge.id })
+    return { chargeId: charge.id, method: charge.splitMethod, splits: [] }
+  }
+  const reach = new Set(lines.map((l) => l.id))
 
   if (charge.splitMethod === 'manual') {
     const given = charge.manualSplits ?? []
     const got = given.reduce((n, s) => n + s.amountPaise, 0)
-    const fits = given.every((s) => reach.has(s.lineId))
+    // A free line may be named only with nothing on it.
+    const fits = given.every(
+      (s) => reach.has(s.lineId) || (reachable.has(s.lineId) && s.amountPaise === 0),
+    )
     if (fits && got === charge.amountPaise) {
       const by = new Map(given.map((s) => [s.lineId, s.amountPaise]))
       return {
@@ -318,7 +345,9 @@ function byBasis(
 
 /**
  * Split every charge across its lines and add each line's share of the non-recoverable ones
- * to its goods: landed unit cost = (goods + charges) ÷ quantity. Pure; the services persist it.
+ * to its goods: landed unit cost = (goods + charges) ÷ quantity. Free lines (samples, unpaid
+ * replacements) take no share of any charge, so they land at their goods value, 0. Pure; the
+ * services persist it.
  */
 export function computeLandedCosts(
   lines: readonly CostLine[],

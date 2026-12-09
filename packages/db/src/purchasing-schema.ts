@@ -55,6 +55,14 @@ export const PURCHASE_CHARGE_KIND_VALUES = [
   'bank_fx',
   'other',
 ] as const
+/**
+ * What a purchase order line is (0291). `sample`: a free sample, always priced 0 and left out
+ * of every charge split, so it lands at ₹0. `replacement`: sent to replace a faulty unit; with
+ * a price it is costed like any line, at price 0 (the original was not paid for) it is treated
+ * like a sample. Same values as `PURCHASE_LINE_KINDS` in core `inventory/landed-cost.ts`.
+ */
+export const PURCHASE_LINE_KIND_VALUES = ['normal', 'sample', 'replacement'] as const
+
 export const SPLIT_METHOD_VALUES = [
   'by_weight',
   'by_value',
@@ -202,6 +210,8 @@ export const purchaseOrderLine = pgTable(
     /** Goods cost per unit in paise (price × FX rate), kept in step by recosting. */
     unitCostPaise: integer('unit_cost_paise').notNull().default(0),
     hsnCode: text('hsn_code'),
+    /** normal, sample or replacement (see `PURCHASE_LINE_KIND_VALUES`). */
+    kind: text('kind', { enum: PURCHASE_LINE_KIND_VALUES }).notNull().default('normal'),
     /** Goods plus this line's share of non-recoverable charges, per unit. Null before costing. */
     landedUnitCostPaise: integer('landed_unit_cost_paise'),
     /** Units received through landed costing (receipts before 0094 are not). */
@@ -212,6 +222,10 @@ export const purchaseOrderLine = pgTable(
   (t) => [
     index('purchase_order_line_order').on(t.purchaseOrderId),
     index('purchase_order_line_variant').on(t.variantId),
+    check(
+      'purchase_order_line_kind_check',
+      sql`${t.kind} in (${oneOf(PURCHASE_LINE_KIND_VALUES)})`,
+    ),
   ],
 )
 

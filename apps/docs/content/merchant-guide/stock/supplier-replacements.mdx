@@ -7,7 +7,8 @@ description: When a supplier replaces broken or missing pieces, which price to e
 
 Sometimes pieces arrive broken, and the supplier sends new ones. The replacements usually cost
 you nothing **now**, but the price you enter decides your product's cost, and so your profit.
-One question decides it: **did you pay for the original?**
+Set the line type to **Replacement** and answer one question: **did you pay for the
+original?**
 
 ## What this is for
 
@@ -19,8 +20,8 @@ One question decides it: **did you pay for the original?**
 ```mermaid
 flowchart TD
   q{"Did you pay for<br/>the broken original?"}
-  q -->|"No: the supplier refunded it<br/>or took it off your bill"| zero["Enter unit price 0<br/>(like a free sample)"]
-  q -->|"Yes: you paid, and the original<br/>was broken or thrown away"| orig["Enter the original<br/>unit price"]
+  q -->|"No: the supplier refunded it<br/>or took it off your bill"| zero["Answer No:<br/>price 0, no charges<br/>(like a free sample)"]
+  q -->|"Yes: you paid, and the original<br/>was broken or thrown away"| orig["Answer Yes:<br/>enter the original<br/>unit price"]
 ```
 
 ## Damaged units when the order arrives
@@ -40,29 +41,31 @@ the same cost per unit as the rest of the order.
 ## The replacement arrives
 
 Make a purchase order for the replacement (or add it as a line on the supplier's next order).
-Then enter the unit price like this:
 
 <Steps>
 
-### You never paid for the original: price 0
+### Set the line to Replacement
+
+Under the product's name, open the line type (it says **Normal**) and pick **Replacement**.
+The question **Did you pay for the original?** appears next to it.
+
+### You never paid for the original: answer No
 
 The supplier refunded the broken piece, or took it off your bill (a credit note). You paid
-nothing for it, so the replacement really is free. Clear the **Unit price** (it counts as 0),
-exactly like a [free sample](/merchant-guide/stock/free-samples).
+nothing for it, so the replacement really is free. Click **No**: the **Unit price** becomes
+**0** and no freight or duty is added to it, exactly like a
+[free sample](/merchant-guide/stock/free-samples).
 
-### You paid for the original: enter the original price
+### You paid for the original: answer Yes
 
 You paid for the broken piece and threw it away (or rejected it). The replacement is what you
-really paid for. Enter the **same unit price** as on the original order.
-
-### Keep freight off a ₹0 replacement
-
-If the replacement is at price 0 and shares a shipment with other goods, edit any by-weight
-freight to **Only some products** and leave the replacement unticked, as for a sample.
+really paid for. Click **Yes** and enter the **same unit price** as on the original order. It
+takes its share of freight and duty like any other product.
 
 ### Receive it
 
-Receive the replacement as usual. Write *replacement for #PO…* in the order's **Notes**.
+Receive the replacement as usual. In **Landed cost** it has a small **Replacement** badge.
+Write *replacement for #PO…* in the order's **Notes** so the next person knows.
 
 </Steps>
 
@@ -75,10 +78,10 @@ average down.
 rejected them. You have **8** good stoles at **₹200**. The supplier sends 2 replacements,
 without a refund.
 
-| Replacement entered at | Cost now after receiving | Is it right? |
+| Replacement entered as | Cost now after receiving | Is it right? |
 | --- | --- | --- |
-| **₹0** | (8 × ₹200 + 2 × ₹0) ÷ 10 = **₹160** | **No.** You paid ₹2,000 for 10 good stoles: ₹200 each. Every sale now shows ₹40 more profit than you made. |
-| **₹200** (the original price) | (8 × ₹200 + 2 × ₹200) ÷ 10 = **₹200** | **Yes.** |
+| **No** (₹0) | (8 × ₹200 + 2 × ₹0) ÷ 10 = **₹160** | **No.** You paid ₹2,000 for 10 good stoles: ₹200 each. Every sale now shows ₹40 more profit than you made. |
+| **Yes**, at **₹200** (the original price) | (8 × ₹200 + 2 × ₹200) ÷ 10 = **₹200** | **Yes.** |
 
 <Callout type="warning">
 Never put broken units in **Accept** to "fix it later". They go on your shelf, the website can
@@ -89,7 +92,7 @@ sell them, and the count is wrong until someone corrects it.
 
 | Problem | Fix |
 | --- | --- |
-| A replacement went in at ₹0 by mistake | Open its purchase order and correct the **Unit price** (it can still be corrected once the order is fully received). Stock still on hand is revalued. |
+| A replacement went in at ₹0 by mistake | Open its purchase order, answer **Yes** and enter the **Unit price** (it can still be corrected once the order is fully received). Stock still on hand is revalued. |
 | Broken units were accepted | Fix the count in **Stock → Inventory** with the reason *Damaged*. See [Inventory](/merchant-guide/stock/inventory). |
 | The supplier gives a credit instead of a replacement | Add a **Goods adjustment** charge with a negative amount on the next order. |
 
@@ -99,14 +102,15 @@ sell them, and the count is wrong until someone corrects it.
 
 <FaqItem question="The supplier sent extra free pieces, not a replacement. Which price?">
 
-Those are free samples: price 0. See [Free samples](/merchant-guide/stock/free-samples).
+Those are free samples: set the line type to **Free sample**. See
+[Free samples](/merchant-guide/stock/free-samples).
 
 </FaqItem>
 
 <FaqItem question="What if I am not sure whether we paid?">
 
-Check the supplier's invoice and your bank payment, or ask the owner. If in doubt, enter the
-original price: it is better to show a little less profit than too much.
+Check the supplier's invoice and your bank payment, or ask the owner. If in doubt, answer
+**Yes** and enter the original price: it is better to show a little less profit than too much.
 
 </FaqItem>
 

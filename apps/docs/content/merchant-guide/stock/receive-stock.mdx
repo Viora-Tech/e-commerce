@@ -61,7 +61,8 @@ order becomes **Received**, or **Partially received** if anything is still to co
 ## Receive a whole shipment at once
 
 When every purchase order on an inbound shipment arrived complete, open the shipment and click
-**Mark as delivered**. It lists the units still to come on each order. Click **Receive and mark
+**Mark as delivered** (or pick **Delivered** in the **Status** box and click **Save**: it opens
+the same dialog). It lists the units still to come on each order. Click **Receive and mark
 delivered**: everything goes into stock at each order's location, and the shipment turns
 **Delivered**.
 
@@ -73,8 +74,13 @@ delivered**: everything goes into stock at each order's location, and the shipme
 <Callout type="warning">
 **Mark as delivered** accepts every unit. If anything is missing or broken, first receive that
 order on its own page with the rejected units, then mark the shipment delivered to take in
-the rest. And it skips **Draft** orders completely: mark them as ordered first.
+the rest.
 </Callout>
+
+If an order on the shipment is still a **Draft**, the dialog says so instead, for example
+**#PO1 is still a draft. Mark it as ordered first, then mark the shipment delivered.** Click
+**Open #PO1**, click **Mark as ordered** there, and come back. If every order is already
+received, the dialog says so; confirm to mark the shipment delivered.
 
 When you receive each order on its own, the shipment turns **Delivered** by itself once nothing
 is left to come on any of its orders.
@@ -110,7 +116,7 @@ already sold** when you receive. After saving you see **Updated cost on N sold o
 | Problem | Fix |
 | --- | --- |
 | No **Receive items** button | The order is a **Draft**. Click **Mark as ordered** first. |
-| **Accepted and rejected together cannot be more than what is outstanding** | Lower the numbers. Extra pieces the supplier sent need their own line (see [Free samples](/merchant-guide/stock/free-samples)). |
+| **Accepted and rejected together cannot be more than what is outstanding** | Lower the numbers. Extra pieces the supplier sent need their own line, set to **Free sample** (see [Free samples](/merchant-guide/stock/free-samples)). |
 | **Enter at least one quantity** | Type a number in Accept or Reject. |
 | You accepted too many | Fix the count in **Stock → Inventory**. |
 | The shipment still says **Customs cleared** after receiving | One of its orders still has units to come, or is a draft. Receive or close it. |

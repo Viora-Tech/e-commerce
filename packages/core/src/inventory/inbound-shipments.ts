@@ -4,7 +4,7 @@
  * billed per consignment, not per order, so the shared cost has to live above the orders.
  */
 import { inboundShipment, newId, purchaseOrder, type StoreTx } from '@commerce/db'
-import { and, eq, inArray, sql } from 'drizzle-orm'
+import { and, eq, inArray, ne, sql } from 'drizzle-orm'
 import { lockCostingGroup, recost } from './costing'
 import { inboundTrackingUrl } from './inbound-tracking'
 import { InventoryError, nextDocumentNumber } from './levels'
@@ -14,11 +14,32 @@ import type { InboundShipmentInput } from './schemas'
 import { syncShipmentArrival } from './shipment-arrival'
 import { remainingOf } from './stock'
 
+/**
+ * Saves a shipment's details. It never makes a shipment delivered: that goes through
+ * `receiveInboundShipment` ("Mark as delivered"), which puts the stock on its purchase orders
+ * into stock first. A save that asks for delivered on a shipment that is not delivered yet is
+ * refused, so a shipment can't show delivered with its stock still missing.
+ */
 export async function saveInboundShipment(
   tx: StoreTx,
   storeId: string,
   input: InboundShipmentInput,
 ): Promise<string> {
+  if (input.status === 'delivered') {
+    const [now] = input.id
+      ? await tx
+          .select({ status: inboundShipment.status })
+          .from(inboundShipment)
+          .where(eq(inboundShipment.id, input.id))
+      : []
+    if (now?.status !== 'delivered') {
+      throw new InventoryError(
+        'SHIPMENT_DELIVER_BY_RECEIVING',
+        'Use "Mark as delivered" so the stock on its purchase orders is received',
+        { storeId },
+      )
+    }
+  }
   const trackingNumber = input.trackingNumber || null
   const fields = {
     carrier: input.carrier ?? null,
@@ -162,6 +183,10 @@ export type ShipmentOutstanding = {
     lines: { lineId: string; outstanding: number }[]
   }[]
   units: number
+  /** Purchase orders on the shipment still in draft: they must be ordered before it can arrive. */
+  drafts: { id: string; number: number }[]
+  /** Live (not cancelled) purchase orders on the shipment, of any status. */
+  liveOrders: number
 }
 
 /** Units still outstanding on each receivable purchase order of the shipment. */
@@ -181,6 +206,20 @@ export async function shipmentOutstanding(
       ),
     )
     .orderBy(purchaseOrder.number)
+  const others = await tx
+    .select({ id: purchaseOrder.id, number: purchaseOrder.number, status: purchaseOrder.status })
+    .from(purchaseOrder)
+    .where(
+      and(
+        eq(purchaseOrder.storeId, storeId),
+        eq(purchaseOrder.inboundShipmentId, shipmentId),
+        ne(purchaseOrder.status, 'cancelled'),
+      ),
+    )
+    .orderBy(purchaseOrder.number)
+  const drafts = others
+    .filter((o) => o.status === 'draft')
+    .map((o) => ({ id: o.id, number: o.number }))
   const orders: ShipmentOutstanding['orders'] = []
   for (const p of pos) {
     const { lines } = await loadPurchaseOrder(tx, storeId, p.id)
@@ -195,14 +234,25 @@ export async function shipmentOutstanding(
       lines: open,
     })
   }
-  return { orders, units: orders.reduce((n, o) => n + o.units, 0) }
+  return {
+    orders,
+    units: orders.reduce((n, o) => n + o.units, 0),
+    drafts,
+    liveOrders: others.length,
+  }
 }
+
+/** "#PO1, #PO2" for an error message. */
+const poNumbers = (orders: { number: number }[]) => orders.map((o) => `#PO${o.number}`).join(', ')
 
 /**
  * "Mark as delivered" (#1065): receives every outstanding unit of every purchase order on the
  * shipment as accepted, at each order's own location, then marks the shipment delivered. Orders
  * with a short or damaged delivery are received on the order itself first (accepted and
  * rejected per line); whatever is left is what this takes in. Returns what it received.
+ *
+ * Refused while any purchase order on it is still a draft (a draft can't be received, so the
+ * shipment could never arrive), and when it carries no purchase orders at all.
  */
 export async function receiveInboundShipment(
   tx: StoreTx,
@@ -216,7 +266,21 @@ export async function receiveInboundShipment(
     .where(and(eq(inboundShipment.id, shipmentId), eq(inboundShipment.storeId, storeId)))
   if (!found)
     throw new InventoryError('SHIPMENT_NOT_FOUND', 'Inbound shipment not found', { storeId })
-  const { orders } = await shipmentOutstanding(tx, storeId, shipmentId)
+  const { orders, drafts, liveOrders } = await shipmentOutstanding(tx, storeId, shipmentId)
+  if (drafts.length > 0) {
+    throw new InventoryError(
+      'SHIPMENT_HAS_DRAFTS',
+      `${poNumbers(drafts)} ${drafts.length === 1 ? 'is' : 'are'} still a draft. Mark ${drafts.length === 1 ? 'it' : 'them'} as ordered first, then mark the shipment delivered.`,
+      { storeId },
+    )
+  }
+  if (liveOrders === 0) {
+    throw new InventoryError(
+      'SHIPMENT_NO_ORDERS',
+      'Add the purchase orders this shipment carries before marking it delivered',
+      { storeId },
+    )
+  }
   let units = 0
   for (const o of orders) {
     const result = await receivePurchaseOrder(

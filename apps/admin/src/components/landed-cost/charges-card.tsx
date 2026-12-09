@@ -77,8 +77,11 @@ export default function ChargesCard({
     : []
   const shownIds = new Set(shown.map((c) => c.id))
   const warnings = (costs?.warnings ?? []).filter((w) => shownIds.has(w.chargeId))
+  // Free samples and unpaid replacements never take a share, so they are never offered.
   const lines = (costs?.lines ?? []).filter(
-    (l) => !owner || !('purchaseOrderId' in owner) || l.purchaseOrderId === owner.purchaseOrderId,
+    (l) =>
+      !l.free &&
+      (!owner || !('purchaseOrderId' in owner) || l.purchaseOrderId === owner.purchaseOrderId),
   )
 
   return (

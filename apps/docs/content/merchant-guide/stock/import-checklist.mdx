@@ -40,7 +40,8 @@ flowchart LR
 - [ ] Every product from the invoice, with **Quantity** and **Unit price in the supplier's
   currency**. Total matches the invoice.
 - [ ] **HSN** matches the invoice.
-- [ ] Free samples at unit price **0**. ([Free samples](/merchant-guide/stock/free-samples))
+- [ ] Free samples set to the line type **Free sample**, replacements to **Replacement**.
+  ([Free samples](/merchant-guide/stock/free-samples))
 - [ ] Replacements at the right price. ([Replacements](/merchant-guide/stock/supplier-replacements))
 - [ ] **Save**, then fill **Weight (g)** for every product from the packing list.
 - [ ] Click **Mark as ordered**. The status says **Ordered**, not **Draft**.
@@ -87,23 +88,24 @@ flowchart LR
   caption="Stock → Inbound shipments with shipment #IS1: reference HW-AIR-0417, its Bill of Entry, port Delhi Air Cargo, status Customs cleared and one purchase order."
 />
 
-<Callout type="warning">
-Never choose **Delivered** in the shipment's **Status** box. It only changes the label. Stock
-goes in only through **Receive items** or **Mark as delivered**.
+<Callout type="info">
+Stock goes in only through **Receive items** or **Mark as delivered**. Choosing **Delivered** in
+the shipment's **Status** box and saving opens **Mark as delivered**, so it receives the stock
+too.
 </Callout>
 
 ## The mistakes that happen most
 
 | Mistake | What goes wrong | How to fix it |
 | --- | --- | --- |
-| Shipment marked **Delivered** while its purchase order is still a **Draft** | No stock goes in. **Mark as delivered** skips drafts, and picking Delivered in the Status box receives nothing. | Open the purchase order, click **Mark as ordered**, then **Receive items**. |
+| Trying to mark a shipment **Delivered** while its purchase order is still a **Draft** | It can't be done: **Mark as delivered** says **#PO1 is still a draft**. | Click **Open #PO1**, then **Mark as ordered**, then mark the shipment delivered. |
 | **SWS** line missing | Every product's cost is too low, so profit looks too high. | Add the **Social welfare surcharge (SWS)** charge from the Bill of Entry. Received stock is revalued. |
 | IGST added without **Claim back as input credit** | Costs far too high. | Edit the IGST charge and tick it. |
 | CHA bill typed with GST included | Cost a little too high. | Edit: amount before GST, GST in its own box. |
 | Unit prices typed in rupees on a dollar order | Costs about 85 times too high. | Correct the unit prices. |
 | Exchange rate left at an old rate | Goods cost slightly wrong. | Change it to the Bill of Entry rate. |
 | No weights on products | Freight split by value, with a yellow warning. | Fill **Weight (g)** on the purchase order. |
-| Free sample left with freight | Sample has a cost; other products too cheap. | Edit freight to **Only some products**. |
+| Free sample left as **Normal** | It takes a share of freight; the other products look too cheap. | Set its line type to **Free sample**. |
 | Broken units accepted | Count too high; the website may sell them. | Fix the count in **Stock → Inventory** with reason Damaged. |
 | No documents uploaded | Nobody can check the numbers later. | Upload every bill under **Bills and documents**. |
 | A purchase order not attached to the shipment | It gets none of the freight and duty. | Attach it under **Purchase orders** on the shipment. |

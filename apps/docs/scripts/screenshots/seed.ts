@@ -164,6 +164,7 @@ async function seedImport(url: string): Promise<void> {
         quantity: l.quantity,
         unitPriceMinor: l.priceCents,
         hsnCode: v.hsn,
+        kind: l.kind,
       })
       // Ordered, not received: the units show as incoming at the workshop.
       await db.execute(sql`

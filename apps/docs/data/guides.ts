@@ -184,13 +184,13 @@ export const guides = {
     href: '/merchant-guide/stock/free-samples',
     icon: 'package',
     title: 'Free samples',
-    description: 'Price 0 and no freight share, so a sample lands at ₹0.',
+    description: 'Set the line to Free sample: price 0 and no charges, so it lands at ₹0.',
   },
   'supplier-replacements': {
     href: '/merchant-guide/stock/supplier-replacements',
     icon: 'package',
     title: 'Replacements from the supplier',
-    description: 'Which price to enter for a replacement, and rejecting damaged units.',
+    description: 'The Replacement line type, which price it takes, and rejecting damaged units.',
   },
   'receive-stock': {
     href: '/merchant-guide/stock/receive-stock',

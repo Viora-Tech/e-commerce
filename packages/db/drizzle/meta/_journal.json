@@ -1926,6 +1926,13 @@
       "when": 1797340000000,
       "tag": "0290_variant_components",
       "breakpoints": true
+    },
+    {
+      "idx": 275,
+      "version": "7",
+      "when": 1797420000000,
+      "tag": "0291_purchase_line_kind",
+      "breakpoints": true
     }
   ]
 }

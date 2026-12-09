@@ -436,29 +436,11 @@ const SHOTS: Shot[] = [
     },
   },
   {
-    slug: 'free-sample-with-a-share-of-freight',
+    slug: 'free-sample-in-landed-cost',
     height: 1600,
     run: async (page) => {
       await open(page, SHIPMENT_PATH)
       return showCard(page, 'Landed cost')
-    },
-  },
-  {
-    slug: 'freight-on-only-some-products',
-    height: 1200,
-    run: async (page) => {
-      await open(page, SHIPMENT_PATH)
-      const shared = await showCard(page, 'Shared charges')
-      // Freight was added first, so its Edit is the first one.
-      await shared.getByRole('button', { name: 'Edit' }).first().click()
-      const d = dialog(page)
-      await d.getByText('Edit charge').first().waitFor({ timeout: WAIT })
-      await choose(page, d, 'Split across products', 'Only some products')
-      for (const name of ['Pashmina-blend shawl', 'Handwoven jute rug', 'Mulmul cotton stole']) {
-        await d.locator('label', { hasText: name }).first().click()
-      }
-      await settle(page, 500)
-      return d
     },
   },
   {

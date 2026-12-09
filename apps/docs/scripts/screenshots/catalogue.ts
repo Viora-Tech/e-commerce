@@ -184,12 +184,15 @@ export const IMPORT_DEMO = {
   },
   /** Rupees for 1 USD on the (made-up) Bill of Entry. */
   fxRate: '85',
-  /** handle → units, USD cents per unit, grams per unit. The runner is the free sample. */
+  /**
+   * handle → units, USD cents per unit, grams per unit and line type. The runner is the free
+   * sample (line type Free sample: price 0, no share of any charge).
+   */
   lines: [
-    { handle: 'pashmina-blend-shawl', quantity: 20, priceCents: 2000, grams: 350 },
-    { handle: 'handwoven-jute-rug', quantity: 5, priceCents: 3000, grams: 2000 },
-    { handle: 'mulmul-cotton-stole', quantity: 40, priceCents: 500, grams: 100 },
-    { handle: 'kalamkari-table-runner', quantity: 2, priceCents: 0, grams: 250 },
+    { handle: 'pashmina-blend-shawl', quantity: 20, priceCents: 2000, grams: 350, kind: 'normal' },
+    { handle: 'handwoven-jute-rug', quantity: 5, priceCents: 3000, grams: 2000, kind: 'normal' },
+    { handle: 'mulmul-cotton-stole', quantity: 40, priceCents: 500, grams: 100, kind: 'normal' },
+    { handle: 'kalamkari-table-runner', quantity: 2, priceCents: 0, grams: 250, kind: 'sample' },
   ],
   shipment: {
     reference: 'HW-AIR-0417',

@@ -2,6 +2,7 @@ import {
   convertToPaise,
   minorToText,
   type PurchaseCurrency,
+  type PurchaseLineKind,
   type PurchaseOrderInput,
   parseAmountMinor,
   parseFxRate,
@@ -24,6 +25,15 @@ export type PoLine = {
   hsnCode: string
   received: number
   rejected: number
+  /** Normal, a free sample, or a replacement. */
+  kind: PurchaseLineKind
+  /**
+   * A replacement only: was the original paid for? Yes keeps the typed price; no saves it at
+   * price 0, free like a sample. Loaded from the price (a replacement at 0 was not paid for).
+   */
+  paidOriginal: boolean
+  /** The price typed before the line became free, put back if it turns paid again. */
+  heldPrice?: string
 }
 
 /** The editable shape of a purchase order: money and counts stay strings while typed. */
@@ -95,8 +105,37 @@ export function fromPurchaseOrder(po: LoadedPurchaseOrder): PoForm {
       hsnCode: l.hsnCode ?? '',
       received: l.received,
       rejected: l.rejected,
+      kind: l.kind,
+      paidOriginal: l.kind !== 'replacement' || l.unitPriceMinor > 0,
     })),
   }
+}
+
+/** A free sample, or a replacement whose original was not paid for: priced 0, no charges. */
+export function isFreePoLine(line: Pick<PoLine, 'kind' | 'paidOriginal'>): boolean {
+  return line.kind === 'sample' || (line.kind === 'replacement' && !line.paidOriginal)
+}
+
+/** The price a line is saved at, in minor units: 0 for a free line. */
+export function linePriceMinor(line: PoLine, currency: PurchaseCurrency): number {
+  return isFreePoLine(line) ? 0 : (parseAmountMinor(line.unitPrice, currency) ?? 0)
+}
+
+/**
+ * The line after a change of kind or of the replacement answer. Turning free clears the price
+ * to 0 (held, so turning paid again puts it back).
+ */
+export function withKind(
+  line: PoLine,
+  next: Partial<Pick<PoLine, 'kind' | 'paidOriginal'>>,
+): PoLine {
+  const after = { ...line, ...next }
+  const wasFree = isFreePoLine(line)
+  const nowFree = isFreePoLine(after)
+  if (nowFree && !wasFree) return { ...after, heldPrice: line.unitPrice, unitPrice: '0' }
+  if (!nowFree && wasFree)
+    return { ...after, unitPrice: line.heldPrice ?? '', heldPrice: undefined }
+  return after
 }
 
 /** The rate the form's money converts at; 1 for INR, null while the typed rate is not valid. */
@@ -110,7 +149,7 @@ export function lineNumbers(form: PoForm) {
   const rate = formRate(form)
   return form.lines.map((l) => {
     const quantity = toCount(l.quantity)
-    const unitPriceMinor = parseAmountMinor(l.unitPrice, form.currency) ?? 0
+    const unitPriceMinor = linePriceMinor(l, form.currency)
     return {
       variantId: l.variantId,
       quantity,
@@ -126,7 +165,10 @@ export function lineNumbers(form: PoForm) {
 export function formProblem(form: PoForm): 'rate' | 'price' | null {
   if (formRate(form) === null) return 'rate'
   const bad = form.lines.some(
-    (l) => l.unitPrice.trim() !== '' && parseAmountMinor(l.unitPrice, form.currency) === null,
+    (l) =>
+      !isFreePoLine(l) &&
+      l.unitPrice.trim() !== '' &&
+      parseAmountMinor(l.unitPrice, form.currency) === null,
   )
   return bad ? 'price' : null
 }
@@ -153,8 +195,9 @@ export function toInput(
       .map((l) => ({
         variantId: l.variantId,
         quantity: toCount(l.quantity),
-        unitPriceMinor: parseAmountMinor(l.unitPrice, form.currency) ?? 0,
+        unitPriceMinor: linePriceMinor(l, form.currency),
         hsnCode: l.hsnCode.trim(),
+        kind: l.kind,
       }))
       .filter((l) => l.quantity > 0),
   }
@@ -199,6 +242,8 @@ export function addPickedLines(
         hsnCode: '',
         received: 0,
         rejected: 0,
+        kind: 'normal',
+        paidOriginal: true,
       })
     }
   }

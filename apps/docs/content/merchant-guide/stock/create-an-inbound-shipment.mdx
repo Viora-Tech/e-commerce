@@ -76,10 +76,11 @@ Now add freight, customs duty and the clearing agent's bill as **Shared charges*
 
 </Steps>
 
-<Callout type="warning">
-Never pick **Delivered** in the **Status** box yourself. It only changes the label: no stock
-goes in. When the goods arrive, use **Mark as delivered** (or receive each order). See
-[Receive stock](/merchant-guide/stock/receive-stock).
+<Callout type="info">
+When the goods arrive, picking **Delivered** in the **Status** box and clicking **Save** opens
+**Mark as delivered**: it receives the stock on the shipment's purchase orders, and only then
+is the shipment **Delivered**. Your other changes are saved first. Clicking **Mark as
+delivered** at the top does the same. See [Receive stock](/merchant-guide/stock/receive-stock).
 </Callout>
 
 ## Common problems and fixes
@@ -91,6 +92,7 @@ goes in. When the goods arrive, use **Mark as delivered** (or receive each order
 | A purchase order is missing from **Browse** | Only draft, ordered and part-received orders show. A received, closed or cancelled order can't be added. |
 | **This shipment still has purchase orders. Remove them first, then delete it.** | Click **Remove from shipment** on each order, then delete. |
 | Charges say **Not in any cost yet: add a purchase order to this shipment.** | Attach at least one purchase order. |
+| **Mark as delivered** says **#PO1 is still a draft** | A draft can't be received. Click **Open #PO1**, click **Mark as ordered**, then mark the shipment delivered. |
 
 ## FAQ
 

@@ -1,13 +1,13 @@
 ---
 title: Free samples
-description: Put a free sample on a purchase order at price 0 and keep freight off it, so its landed cost is ₹0.
+description: Mark a purchase order line as a Free sample so it goes into stock at ₹0 and freight and duty go to the products you paid for.
 ---
 
 # Free samples
 
 Suppliers often send a few free pieces with an order. Put them on the purchase order so they
-are counted into stock, but make sure they cost **₹0**, and that freight and duty go to the
-products you paid for.
+are counted into stock, and set the line to **Free sample**. It then costs **₹0**, and freight
+and duty go to the products you paid for.
 
 ## What this is for
 
@@ -18,14 +18,15 @@ products you paid for.
 
 ```mermaid
 flowchart LR
-  s["Sample line<br/>Unit price 0"] --> v["By value charges<br/>(duty, CHA): ₹0"]
-  s --> w["By weight freight:<br/>still gets a share"]
-  w -->|"edit to Only some products,<br/>sample not ticked"| z["Landed cost ₹0"]
+  s["Line set to Free sample"] --> p["Unit price 0"]
+  s --> c["Left out of every charge:<br/>by weight, by value, by quantity,<br/>only some products, amount per product"]
+  p --> z["Landed cost ₹0"]
+  c --> z
 ```
 
-There is no "sample" switch. A sample is simply a line with unit price **0**. Charges split
-**by value** give it nothing, because it is worth nothing. But **freight is split by weight**,
-and a sample still weighs something, so it gets a share. You fix that by editing the freight.
+Each product line on a purchase order has a **line type**: **Normal**, **Free sample** or
+**Replacement**. A **Free sample** line is saved at price **0** and never takes a share of any
+charge, whichever way the charge is split. You don't need to edit the freight.
 
 ## Example
 
@@ -33,57 +34,50 @@ and a sample still weighs something, so it gets a share. You fix that by editing
 | --- | --- | --- | --- |
 | Shawl | 2 | ₹3,000 | 2 × 300 g = 600 g |
 | Rug | 1 | ₹2,000 | 1,000 g |
-| Table runner (**free sample**) | 2 | ₹0 | 2 × 200 g = 400 g |
+| Table runner (**Free sample**) | 2 | ₹0 | 2 × 200 g = 400 g |
 
-Freight of ₹1,000 split **by weight** (600 : 1,000 : 400) gives the samples **₹200**, so each
-free runner shows a landed cost of **₹100**. That ₹200 is missing from the shawls and the rug.
+Freight of ₹1,000 split **by weight** goes only to the shawls and the rug (600 : 1,000):
+**₹375** and **₹625**. The runners get **₹0**, so their landed cost is **₹0**.
 
 <Steps>
 
-### Add the sample at price 0
+### Add the product
 
-On the purchase order, add the sample product like any other line, with its quantity. Clear
-the **Unit price** box, or type **0**. An empty box counts as 0.
+On the purchase order, click **Add products** and pick the sample, then type its quantity.
 
-On a rupee order the unit price starts at the product's current cost, so always clear it for a
-sample. Write *free sample* in the order's **Notes** so the next person knows.
+### Set the line to Free sample
+
+Under the product's name, open the line type (it says **Normal**) and pick **Free sample**.
+The **Unit price** changes to **0** and can't be typed in. On a rupee order the price starts at
+the product's current cost; choosing **Free sample** clears it for you.
+
+<Screenshot
+  name="Purchase order, Products card"
+  caption="The Products card of purchase order #PO1: the Kalamkari table runner is marked Free sample at price 0; the other lines are normal."
+/>
 
 ### Add the charges as usual
 
-Add duty, CHA and the rest. Split **by value**, they give the sample ₹0 on their own.
-
-### Find the freight share on the sample
-
-Scroll to **Landed cost**. The sample shows **Goods ₹0** but some **Charges**, from freight.
-
-<Screenshot
-  name="Free sample with a share of freight"
-  caption="The Landed cost card of inbound shipment #IS1: the Kalamkari table runner, a free sample with Goods ₹0, still carries ₹100 of freight (₹50 per unit) because freight is split by weight."
-/>
-
-### Edit the freight to Only some products
-
-Click **Edit** on the **Freight and insurance** charge. Set **Split across products** to
-**Only some products**. In the **Products** list, tick **every product except the sample**.
-Click **Save charge**.
-
-<Screenshot
-  name="Freight on only some products"
-  caption="Edit charge for Freight and insurance with Split across products set to Only some products: the shawl, rug and stole are ticked and the Kalamkari table runner (the free sample) is not."
-/>
+Add freight, duty, CHA and the rest with their normal split. The sample is left out of all of
+them on its own.
 
 ### Check the result
 
-In **Landed cost**, the sample now shows **Charges ₹0** and **Per unit ₹0**. The other
-products carry all of the freight.
+Scroll to **Landed cost**. The sample has a small **Sample** badge and shows **Goods ₹0**,
+**Charges ₹0** and **Per unit ₹0**.
+
+<Screenshot
+  name="Free sample in landed cost"
+  caption="The Landed cost card of inbound shipment #IS1: the Kalamkari table runner has a Sample badge and lands at ₹0; the shawls, rugs and stoles carry all of the freight and duty."
+/>
 
 </Steps>
 
 <Callout type="info">
-**Only some products** splits **by value** among the ticked products, not by weight. In the
-example the ₹1,000 now goes ₹600 to the shawls and ₹400 to the rug (3,000 : 2,000). If you want
-to keep it by weight, use **Amount per product** and type the weight shares yourself: shawls
-600 g and rug 1,000 g of 1,600 g gives **₹375** and **₹625**, sample **₹0**.
+The line type can be changed whenever the unit price can: on a draft, on an ordered order, and
+after the goods arrive (to correct it). It is fixed only on a cancelled order, or once goods on
+an inbound shipment have started arriving. Changing it works out every product's cost again,
+and stock already received is revalued.
 </Callout>
 
 ## Good to know
@@ -91,16 +85,22 @@ to keep it by weight, use **Amount per product** and type the weight shares your
 - When you receive the samples, they go into stock at ₹0. If you already stock that product,
   its average cost (**Cost now**) goes down a little. That is correct: you got those pieces for
   free.
+- A sample can't be picked in **Only some products** or given an amount in **Amount per
+  product**: it is not in the list.
+- If every product on an order (or shipment) is a free sample, a charge has nowhere to go. It
+  shows **Not in any cost: every product here is a free sample or a free replacement**.
+- A product can be on an order only once. If the supplier sends free pieces of a product you
+  are also buying, add them to the paid line's quantity, or put the free pieces on their own
+  purchase order.
 - A sample you will never sell (a swatch, a catalogue) does not need to be on the order at all.
 
 ## Common problems and fixes
 
 | Problem | Fix |
 | --- | --- |
-| The sample has a landed cost above ₹0 | It has a share of a by-weight or by-quantity charge. Edit that charge to **Only some products** and leave the sample unticked. |
-| The sample shows **Goods** above ₹0 | Its unit price is not 0. Clear the **Unit price**. |
-| Every charge says **Split by quantity instead** | Every line on the order is at price 0. Check the unit prices of the products you paid for. |
-| A shipment has two freight bills | Edit each one the same way. |
+| The sample has a landed cost above ₹0 | Its line type is still **Normal**. Set it to **Free sample**. |
+| I can't change the line type | The order is cancelled, or goods on its inbound shipment have started arriving, so prices are fixed. Add a **Goods adjustment** charge instead. |
+| A charge says **Not in any cost** | Every product it can reach is free. Check the line types of the products you paid for. |
 
 ## FAQ
 
@@ -108,7 +108,7 @@ to keep it by weight, use **Amount per product** and type the weight shares your
 
 <FaqItem question="What about a replacement the supplier sends for free?">
 
-That depends on whether you paid for the original. See
+Use the **Replacement** line type. It asks whether you paid for the original. See
 [Replacements from the supplier](/merchant-guide/stock/supplier-replacements).
 
 </FaqItem>
@@ -116,7 +116,7 @@ That depends on whether you paid for the original. See
 <FaqItem question="Should customs duty be on the sample?">
 
 Customs may charge duty on a sample's declared value. That duty is a real cost of the order,
-so leave the duty split by value: it lands on the products you paid for.
+and it lands on the products you paid for, which is right.
 
 </FaqItem>
 

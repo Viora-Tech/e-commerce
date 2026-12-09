@@ -1,6 +1,7 @@
 import { newId, purchaseOrder, purchaseOrderLine, type StoreTx, variant } from '@commerce/db'
 import { asc, eq, inArray, sql } from 'drizzle-orm'
 import { lockCostingGroup, recost } from './costing'
+import type { PurchaseLineKind } from './landed-cost'
 import {
   adjustIncoming,
   assertLocations,
@@ -22,16 +23,31 @@ const nextNumber = (tx: StoreTx, storeId: string) =>
     purchaseOrder,
   )
 
-type LineKey = { variantId: string; quantity: number; unitPriceMinor: number }
+type LineKey = { variantId: string; quantity: number; unitPriceMinor: number; kind?: string }
 type LineRow = typeof purchaseOrderLine.$inferSelect
-type LineInput = PurchaseOrderInput['lines'][number]
+type LineInput = PurchaseOrderInput['lines'][number] & { kind: PurchaseLineKind }
 
 /** Lines as one comparable string, so their order does not matter. */
 function lineSignature(lines: LineKey[]): string {
   return lines
-    .map((l) => `${l.variantId}:${l.quantity}:${l.unitPriceMinor}`)
+    .map((l) => `${l.variantId}:${l.quantity}:${l.unitPriceMinor}:${l.kind ?? 'normal'}`)
     .sort()
     .join('|')
+}
+
+/**
+ * Each line's kind settled (a line left without one keeps what it has, a new one is normal)
+ * and a free sample's price forced to 0, so a sample can never carry a cost.
+ */
+function settleLines(
+  lines: PurchaseOrderInput['lines'],
+  current: readonly { variantId: string; kind: string }[],
+): LineInput[] {
+  const kindOf = new Map(current.map((l) => [l.variantId, l.kind as PurchaseLineKind]))
+  return lines.map((l) => {
+    const kind = l.kind ?? kindOf.get(l.variantId) ?? 'normal'
+    return { ...l, kind, unitPriceMinor: kind === 'sample' ? 0 : l.unitPriceMinor }
+  })
 }
 
 /** The order and its lines, the order row locked for the rest of the transaction. */
@@ -83,21 +99,23 @@ const lineValues = (storeId: string, purchaseOrderId: string, l: LineInput) => (
   quantity: l.quantity,
   unitPriceMinor: l.unitPriceMinor,
   hsnCode: l.hsnCode || null,
+  kind: l.kind,
 })
 
-async function writeOrder(tx: StoreTx, storeId: string, input: PurchaseOrderInput) {
+async function writeOrder(tx: StoreTx, storeId: string, given: PurchaseOrderInput) {
   const fields = {
-    supplierId: input.supplierId ?? null,
-    supplierName: input.supplierName,
-    supplierEmail: input.supplierEmail || null,
-    supplierPhone: input.supplierPhone || null,
-    expectedAt: input.expectedAt ?? null,
-    fxRate: input.currency === 'INR' ? '1' : input.fxRate,
-    name: input.name || null,
-    note: input.note || null,
+    supplierId: given.supplierId ?? null,
+    supplierName: given.supplierName,
+    supplierEmail: given.supplierEmail || null,
+    supplierPhone: given.supplierPhone || null,
+    expectedAt: given.expectedAt ?? null,
+    fxRate: given.currency === 'INR' ? '1' : given.fxRate,
+    name: given.name || null,
+    note: given.note || null,
     updatedAt: new Date(),
   }
-  if (!input.id) {
+  if (!given.id) {
+    const input = { ...given, lines: settleLines(given.lines, []) }
     const id = newId()
     await tx.insert(purchaseOrder).values({
       id,
@@ -113,7 +131,8 @@ async function writeOrder(tx: StoreTx, storeId: string, input: PurchaseOrderInpu
     }
     return id
   }
-  const { po, lines } = await loadPurchaseOrder(tx, storeId, input.id)
+  const { po, lines } = await loadPurchaseOrder(tx, storeId, given.id)
+  const input = { ...given, lines: settleLines(given.lines, lines) }
   if (po.status === 'cancelled') {
     throw new InventoryError('PO_LOCKED', 'This purchase order is cancelled', { storeId })
   }
@@ -199,7 +218,12 @@ async function replaceDraftLines(
     if (!was) continue
     await tx
       .update(purchaseOrderLine)
-      .set({ quantity: l.quantity, unitPriceMinor: l.unitPriceMinor, hsnCode: l.hsnCode || null })
+      .set({
+        quantity: l.quantity,
+        unitPriceMinor: l.unitPriceMinor,
+        hsnCode: l.hsnCode || null,
+        kind: l.kind,
+      })
       .where(eq(purchaseOrderLine.id, was.id))
   }
 }
@@ -256,13 +280,14 @@ async function updateSentLines(
     if (
       l.quantity === was.quantity &&
       l.unitPriceMinor === was.unitPriceMinor &&
-      hsnCode === was.hsnCode
+      hsnCode === was.hsnCode &&
+      l.kind === was.kind
     ) {
       continue
     }
     await tx
       .update(purchaseOrderLine)
-      .set({ quantity: l.quantity, unitPriceMinor: l.unitPriceMinor, hsnCode })
+      .set({ quantity: l.quantity, unitPriceMinor: l.unitPriceMinor, hsnCode, kind: l.kind })
       .where(eq(purchaseOrderLine.id, was.id))
   }
 }
@@ -429,6 +454,7 @@ export async function duplicatePurchaseOrder(
         quantity: l.quantity,
         unitPriceMinor: l.unitPriceMinor,
         hsnCode: l.hsnCode ?? undefined,
+        kind: l.kind,
       })),
   })
 }
