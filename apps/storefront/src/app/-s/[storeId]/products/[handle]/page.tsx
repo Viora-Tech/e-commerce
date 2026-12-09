@@ -241,6 +241,9 @@ export default async function ProductPage({ params, searchParams }: Params) {
   // canvas hides it while the embed is off (`data-emi-price`), so the switch acts at once.
   const shownTheme = await requestThemeSettings(storeId)
   const emiUnderPrice = shownTheme.preview || emiPlacement(shownTheme.theme).underPrice
+  // The theme's separate "₹X with UPI" box folds into the Offers tab's Payment offers when the
+  // app lists the store's UPI discount there (Figma "EMI look v2", 9 Dec 2026).
+  const upiInOffers = emiUnderPrice && Boolean(emiDeals?.upi)
   const variant = defaultVariant(product)
   const isPreorder = variantOnPreorder(product, variant)
   // Cart drawer & upsells app: quantity breaks and frequently bought together.
@@ -316,7 +319,7 @@ export default async function ProductPage({ params, searchParams }: Params) {
               // Body copy sanitised here, so the browser never loads the sanitiser.
               ...mainProductRichtext(settings),
               showEmiHint: emiUnderPrice,
-              ...(abroad ? { showPaymentSignals: false } : {}),
+              ...(abroad || upiInOffers ? { showPaymentSignals: false } : {}),
               ratingValue: rated?.rating ?? 0,
               ratingCount: rated?.count ?? 0,
             }}

@@ -5,9 +5,10 @@ import { formatRupees, planTotalPaise } from './emi-offers-view'
 import {
   type EmiPick,
   type EmiRow as Row,
-  rowHasNoCost,
+  rowGateway,
   rowLogo,
   rowName,
+  rowSubline,
   shownInterestPaise,
 } from './emi-sheet-view'
 
@@ -15,10 +16,12 @@ type EmiRowProps = {
   row: Row
   /** The product price the plans are for. */
   pricePaise: number
-  /** Open on first draw (the first row of a tab). */
+  /** Open on first draw (the first row of a section). */
   open: boolean
-  /** The `<details name>` group: one row open at a time. */
+  /** The `<details name>` group: one row open at a time in a section. */
   group: string
+  /** The radios' name: one picked plan across the whole sheet. */
+  radioName: string
   pick: EmiPick | null
   onPick: (pick: EmiPick) => void
   /** Snapmint's part paid now under its name. */
@@ -26,16 +29,18 @@ type EmiRowProps = {
 }
 
 /**
- * One bank (or lender) in the sheet (Figma 2a, 2b): its logo, name, a "No Cost EMI" badge when a
- * tenure costs nothing, "from ₹X/mo" while closed, and opened, its tenures as a table (Tenure |
- * Monthly | Interest | Total; phones fold Interest under Monthly and drop Total), each tenure a
- * radio that picks the plan for "Buy with this plan".
+ * One bank (or lender) in the EMI plans tab (Figma "EMI look v2", 9 Dec 2026): its logo, name,
+ * "from ₹X/month · No cost" (or the bank's yearly rate), and a chip naming the gateway the plans
+ * come from ("via Razorpay"), so the same bank from two gateways reads as two groups. Opened, its
+ * tenures as a table (Months | Monthly | Interest | Total; phones fold Interest under Monthly and
+ * drop Total), each tenure a radio that picks the plan for "Buy with this plan".
  */
 export default function EmiRow({
   row,
   pricePaise,
   open,
   group,
+  radioName,
   pick,
   onPick,
   showDownPayment,
@@ -43,27 +48,31 @@ export default function EmiRow({
   // Render logic
   const name = rowName(row)
   const logo = rowLogo(row)
+  const gateway = rowGateway(row)
   const estimate = row.provider.estimate
   const down = row.plans.find((p) => p.downPaymentPaise)?.downPaymentPaise ?? null
-  const subline = showDownPayment && !estimate && down ? copy.payNow(formatRupees(down)) : null
+  const payNow = showDownPayment && !estimate && down ? copy.payNow(formatRupees(down)) : null
 
   return (
     <details className="emi-row" name={group} open={open}>
       <summary className="emi-row__head">
         <EmiLogo src={logo?.src ?? null} wide={logo?.wide} name={name} />
         <span className="emi-row__titles">
-          <span className="emi-row__name">
-            {name}
-            {rowHasNoCost(row) ? (
-              <span className="emi-badge emi-badge--good">{copy.cards.noCost}</span>
-            ) : null}
-          </span>
-          {subline ? <span className="emi-row__sub">{subline}</span> : null}
+          <span className="emi-row__name">{name}</span>
+          <span className="emi-row__sub">{rowSubline(row)}</span>
+          {payNow ? <span className="emi-row__sub">{payNow}</span> : null}
         </span>
-        <span className="emi-row__from">{copy.rowFrom(formatRupees(row.monthlyPaise))}</span>
+        <span className="emi-gateway">
+          <img src={gateway.logo} alt="" className="emi-gateway__mark" />
+          {copy.via(gateway.name)}
+        </span>
         <Icon name="chevron-down" size={16} />
       </summary>
-      <div className="emi-table" role="radiogroup" aria-label={name}>
+      <div
+        className="emi-table"
+        role="radiogroup"
+        aria-label={`${name}, ${copy.via(gateway.name)}`}
+      >
         <div className="emi-table__head" aria-hidden="true">
           <span>{copy.table.tenure}</span>
           <span>{copy.table.monthly}</span>
@@ -79,24 +88,24 @@ export default function EmiRow({
               <span className="emi-table__tenure">
                 <input
                   type="radio"
-                  name={`${group}-plan`}
+                  name={radioName}
                   checked={picked}
                   onChange={() => onPick({ key: row.key, months: plan.months })}
                 />
                 {copy.months(plan.months)}
-                {plan.noCost === true ? (
-                  <span className="emi-badge emi-badge--good">{copy.cards.noCost}</span>
-                ) : null}
               </span>
               <span className="emi-table__monthly">
                 {formatRupees(plan.monthlyPaise)}
                 <span className="emi-table__per">{copy.perMonthShort}</span>
               </span>
-              <span
-                className={`emi-table__interest${interest === 0 ? ' is-free' : ''}`}
-                data-label={copy.table.interest}
-              >
-                {interest === null ? copy.notKnown : formatRupees(interest)}
+              <span className="emi-table__interest" data-label={copy.table.interest}>
+                {interest === 0 ? (
+                  <span className="emi-badge emi-badge--good">{copy.noCostTag}</span>
+                ) : interest === null ? (
+                  copy.notKnown
+                ) : (
+                  copy.interestPlus(formatRupees(interest))
+                )}
               </span>
               <span className="emi-table__total">
                 {total === null ? copy.notKnown : formatRupees(total)}

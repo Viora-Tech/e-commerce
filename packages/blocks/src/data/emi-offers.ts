@@ -1,23 +1,38 @@
 /**
- * Shopper copy for the EMI & offers app: the cards under the price (EMI and Offers), the one-line version
+ * Shopper copy for the EMI & offers app: the banner and offers line under the price, the one-line version
  * in the cart and at checkout, and the plans sheet (`app-blocks/emi-offers-block.tsx`,
- * `emi-offer-cards.tsx`, `emi-sheet.tsx`, `emi-bank-row.tsx`). `@commerce/plugin-emi/copy`
+ * `emi-offer-cards.tsx`, `emi-sheet.tsx`, `emi-row.tsx`). `@commerce/plugin-emi/copy`
  * re-exports it for the app. Amounts arrive already formatted in whole rupees
  * (`emi-offers-view.ts`).
  */
 export const emiOffersContent = {
   providers: { razorpay: 'Razorpay EMI', snapmint: 'Snapmint', cashfree: 'Cashfree EMI' },
-  /** The cards under the price (Figma "EMI · Redesign" 1a, 1b). */
-  cards: {
+  /** Who each group of plans comes from: the chip on every bank or lender in the sheet. */
+  gateways: { razorpay: 'Razorpay', snapmint: 'Snapmint', cashfree: 'Cashfree' },
+  via: (gateway: string) => `via ${gateway}`,
+  /**
+   * The banner under the price (Figma "EMI look v2", 9 Dec 2026). With Snapmint, EMI on UPI leads
+   * and card EMI is a quieter line under it; without, card EMI leads.
+   */
+  banner: {
+    upi: 'EMI on UPI',
     noCost: 'No Cost EMI',
     card: 'EMI on cards',
-    cardless: 'Cardless EMI · Pay later',
     from: 'from',
     perMonth: '/month',
-    moreBanks: (n: number) => `+${n} banks`,
+    withSnapmint: 'with Snapmint, no credit card needed',
+    onBanks: (n: number) => `on credit cards from ${n} banks`,
+    onCards: 'on credit and debit cards',
     viewPlans: 'View plans',
-    /** The card as a screen reader hears it. */
-    cardLabel: (kind: string, monthly: string) => `${kind}, from ${monthly} a month. View plans`,
+    /** The banner as a screen reader hears it. */
+    label: (kind: string, monthly: string) => `${kind}, from ${monthly} a month. View plans`,
+  },
+  /** The card EMI line under the EMI on UPI banner. */
+  cardLine: {
+    text: 'Card EMI from',
+    noCost: 'No cost',
+    moreBanks: (n: number) => `+${n}`,
+    label: (monthly: string) => `Card EMI from ${monthly} a month. View plans`,
   },
   /** The one-line version in the cart and at checkout. */
   line: (monthly: string) => `or ${monthly}/month with EMI`,
@@ -33,17 +48,29 @@ export const emiOffersContent = {
   /** The sheet's title when it has an Offers tab too. */
   titleWithOffers: 'EMI & offers',
   subtitle: (product: string | null, price: string) => (product ? `${product} · ${price}` : price),
-  tabs: { credit: 'Credit card EMI', debit: 'Debit card EMI', cardless: 'Cardless & Pay later' },
-  /** Short tab names on phones. */
-  tabsShort: { credit: 'Credit card', debit: 'Debit card', cardless: 'Cardless & Pay later' },
-  noCostOn: (months: string) => `on ${months} months. Pick your bank.`,
-  pickBank: 'Pick your bank to see its plans.',
-  cardlessIntro: 'No credit card needed. Pay by UPI or debit card.',
-  laterAtPayment: 'More cardless EMI and pay later options show at payment, through Razorpay.',
-  /** A row before it is opened: "from ₹1,304/mo". */
-  rowFrom: (monthly: string) => `from ${monthly}/mo`,
+  /** The sheet's two tabs. */
+  tabs: { plans: 'EMI plans', offers: 'Offers' },
+  /** The EMI plans tab's sections, in order. */
+  sections: {
+    cardless: 'EMI on UPI',
+    credit: 'Credit card EMI',
+    debit: 'Debit card EMI',
+    later: 'Pay later',
+  },
+  upiBadge: 'No credit card needed',
+  upiIntro:
+    'Pay the first part now by UPI, the rest each month by UPI AutoPay. Approval in about 30 seconds with your PAN.',
+  debitIntro: 'For pre-approved debit cards.',
+  laterAtPayment: 'More EMI on UPI and pay later options show at payment.',
+  /** A bank's line under its name: "from ₹2,083/month · No cost". */
+  rowFrom: (monthly: string) => `from ${monthly}/month`,
+  rowNoCost: 'No cost',
+  rowRate: (pct: string) => `${pct}% a year`,
   payNow: (amount: string) => `Pay ${amount} now, rest monthly`,
-  table: { tenure: 'Tenure', monthly: 'Monthly', interest: 'Interest', total: 'Total' },
+  table: { tenure: 'Months', monthly: 'Monthly', interest: 'Interest', total: 'Total' },
+  /** The Interest column: a No cost tag, or what the plan adds ("+₹1,250"). */
+  noCostTag: 'No cost',
+  interestPlus: (amount: string) => `+${amount}`,
   months: (n: number) => `${n} months`,
   perMonthShort: '/mo',
   interest: (amount: string) => `Interest ${amount}`,
@@ -63,24 +90,24 @@ export const emiOffersContent = {
   choosing: 'Opening checkout…',
   /** The Buy button when the cart refused the item, or the add failed. */
   chooseFailed: 'Could not add this to your cart. Try Add to cart instead.',
-  /** The fine print under "Buy with this plan", for the picked plan's provider. */
-  footer: {
-    razorpay: 'Plans come from Razorpay; your bank sets the final plan.',
-    cashfree: 'Plans come from Cashfree; your bank sets the final plan.',
-    snapmint: 'Plans come from Snapmint; Snapmint sets the final plan.',
-  },
+  /** The fine print at the end of the EMI plans tab, naming the store's gateways. */
+  fineGateways: (gateways: string, many: boolean) =>
+    many
+      ? `Plans come from your connected gateways: ${gateways}. The chip on each bank shows which one; the same bank can appear once per gateway. Your bank or lender sets the final plan at payment.`
+      : `Plans come from ${gateways}. Your bank or lender sets the final plan at payment.`,
+  /** "Razorpay and Snapmint", "Razorpay, Cashfree and Snapmint". */
+  joinNames: (names: string[]) =>
+    names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`,
   footerCheckout: 'Pick EMI when you pay. Your bank or lender sets the final plan.',
   close: 'Close',
   /** The Offers card under the price and the sheet's Offers tab (9 Dec 2026). */
   deals: {
-    card: 'Offers',
     count: (n: number) => (n === 1 ? '1 offer' : `${n} offers`),
     saveUpTo: (amount: string) => `save up to ${amount}`,
     viewOffers: 'View offers',
-    cardLabel: (count: string, save: string | null) =>
+    /** The offers line under the banner as a screen reader hears it. */
+    lineLabel: (count: string, save: string | null) =>
       save ? `${count}, ${save}. View offers` : `${count}. View offers`,
-    tab: 'Offers',
-    title: 'Offers',
     lead: 'Offers for this product. Discounts apply at checkout.',
     groups: {
       payment: 'Payment offers',
@@ -89,6 +116,7 @@ export const emiOffersContent = {
     },
     upiPercent: (pct: string) => `${pct}% off with UPI`,
     upiFixed: (amount: string) => `${amount} off with UPI`,
+    upiDetail: (amount: string) => `Pay by UPI at checkout and you pay ${amount}.`,
     save: (amount: string) => `Save ${amount}`,
     percentOff: (pct: string) => `${pct}% off`,
     amountOff: (amount: string) => `${amount} off`,

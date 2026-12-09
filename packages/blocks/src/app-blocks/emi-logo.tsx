@@ -5,7 +5,7 @@ type EmiLogoProps = {
   wide?: boolean | undefined
   /** The bank or lender, for the name tile (the logo itself is decoration beside the name). */
   name: string
-  size?: 'sm' | 'md' | undefined
+  size?: 'xs' | 'sm' | 'md' | undefined
 }
 
 /** The first letters of a name for its tile ("Karur Vysya Bank" → "KV"). */

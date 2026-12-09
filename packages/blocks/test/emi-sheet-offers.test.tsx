@@ -30,34 +30,43 @@ const offer = (providers: EmiProviderOffer[]): EmiOffersContext => ({
 })
 const noop = () => undefined
 
-describe('EMI sheet fine print', () => {
-  it('names Snapmint as setting the final plan for a Snapmint plan', () => {
+describe('EMI sheet, EMI plans tab', () => {
+  it('lists EMI on UPI first, each group with its gateway chip, and names the gateways', () => {
+    const html = renderToStaticMarkup(
+      <EmiSheet
+        offer={offer([razorpay, snapmint])}
+        startTab="plans"
+        deals={[]}
+        onChoose={noop}
+        busy={false}
+        failed={false}
+      />,
+    )
+    expect(html.indexOf('EMI on UPI')).toBeLessThan(html.indexOf('Credit card EMI'))
+    expect(html).toContain('No credit card needed')
+    expect(html).toContain('via Snapmint')
+    expect(html).toContain('via Razorpay')
+    expect(html).toContain('Plans come from your connected gateways: Razorpay and Snapmint.')
+    // The foot keeps the picked plan (EMI on UPI leads) and Buy with this plan.
+    expect(html).toContain('Snapmint · 3 months')
+    expect(html).toContain('Buy with this plan')
+    // One tab only (no offers): no tab bar.
+    expect(html).not.toContain('role="tablist"')
+  })
+
+  it('names one gateway plainly', () => {
     const html = renderToStaticMarkup(
       <EmiSheet
         offer={offer([snapmint])}
-        startTab="cardless"
+        startTab="plans"
         deals={[]}
         onChoose={noop}
         busy={false}
         failed={false}
       />,
     )
-    expect(html).toContain('Snapmint sets the final plan')
+    expect(html).toContain('Plans come from Snapmint.')
     expect(html).not.toContain('Razorpay')
-  })
-
-  it('keeps the bank wording for a Razorpay plan', () => {
-    const html = renderToStaticMarkup(
-      <EmiSheet
-        offer={offer([razorpay])}
-        startTab="credit"
-        deals={[]}
-        onChoose={noop}
-        busy={false}
-        failed={false}
-      />,
-    )
-    expect(html).toContain('Plans come from Razorpay; your bank sets the final plan.')
   })
 })
 
@@ -80,7 +89,7 @@ describe('EMI sheet Offers tab', () => {
     900_000,
   )
 
-  it('opens on Offers with the groups and a Copy code button', () => {
+  it('opens on Offers (with its count) with the groups, Save chips and a Copy code button', () => {
     const html = renderToStaticMarkup(
       <EmiSheet
         offer={offer([razorpay])}
@@ -97,13 +106,17 @@ describe('EMI sheet Offers tab', () => {
     expect(html).toContain('SAVE10')
     expect(html).toContain('Copy code')
     expect(html).toContain('Free shipping on this item')
+    expect(html).toContain('EMI plans')
+    expect(html).toContain('class="emi-tabs__count">3<')
+    expect(html).toContain('Save ₹270')
+    expect(html).toContain('class="emi-deal__code">SAVE10<')
   })
 
   it('leaves the Offers tab out when there are no offers', () => {
     const html = renderToStaticMarkup(
       <EmiSheet
         offer={offer([razorpay])}
-        startTab="credit"
+        startTab="plans"
         deals={[]}
         busy={false}
         failed={false}

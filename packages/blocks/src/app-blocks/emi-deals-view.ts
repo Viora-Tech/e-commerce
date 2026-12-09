@@ -5,8 +5,8 @@ import type { EmiDealDiscount, EmiDealItem, EmiDeals } from './emi-offers-types'
 import { formatRupees } from './emi-offers-view'
 
 /*
- * The Offers card and tab of the EMI & offers app (9 Dec 2026): the rows for one price, what each
- * saves, and the card's "4 offers · save up to ₹404". Pure, so it is tested on its own
+ * The offers line and Offers tab of the EMI & offers app (9 Dec 2026): the rows for one price,
+ * what each saves, and the line's "5 offers · save up to ₹1,500". Pure, so it is tested on its own
  * (`test/emi-deals-view.test.ts`). Which discounts reach the product (and the rule that a code
  * shows only when the merchant picked it) is decided on the server (`dealDiscountsFor`).
  */
@@ -31,7 +31,7 @@ function upiItem(upi: NonNullable<EmiDeals['upi']>, pricePaise: number): EmiDeal
     key: 'upi',
     kind: 'upi',
     title,
-    detail: saving > 0 ? copy.save(formatRupees(saving)) : null,
+    detail: saving > 0 ? copy.upiDetail(formatRupees(pricePaise - saving)) : null,
     savingPaise: saving > 0 ? saving : null,
     code: null,
   }
@@ -64,11 +64,8 @@ function discountItem(d: EmiDealDiscount, i: number, pricePaise: number): EmiDea
       : d.minSubtotalPaise !== null && d.minSubtotalPaise > 0
         ? copy.minOrder(formatRupees(d.minSubtotalPaise))
         : null
-  const detail = [
-    d.code ? copy.withCode(d.code) : copy.automatic,
-    condition,
-    saving ? copy.save(formatRupees(saving)) : null,
-  ]
+  // What it saves shows as the row's chip ("Save ₹750"), not in this line.
+  const detail = [d.code ? copy.withCode(d.code) : copy.automatic, condition]
     .filter(Boolean)
     .join(' · ')
   return {
@@ -127,7 +124,7 @@ export function dealItems(deals: EmiDeals | null | undefined, pricePaise: number
   return items.filter((x): x is EmiDealItem => x !== null)
 }
 
-/** The Offers card: how many offers, and the largest rupee saving among them (null when none). */
+/** The offers line: how many offers, and the largest rupee saving among them (null when none). */
 export function dealsSummary(items: readonly EmiDealItem[]): {
   count: number
   bestSavingPaise: number | null

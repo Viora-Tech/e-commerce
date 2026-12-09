@@ -29,14 +29,17 @@ export const emiContent = {
   },
   razorpay: {
     name: 'Razorpay EMI',
-    help: 'Card EMI, cardless EMI and pay later inside Razorpay checkout.',
+    help: 'Card EMI, EMI on UPI and pay later inside Razorpay checkout.',
     kindsTitle: 'What shoppers can use',
     kindsHelp:
       'Turn off any type you do not want to show. Razorpay must also have it on for your account.',
     kinds: {
       credit: { label: 'Credit card EMI', help: 'Most banks · 3 to 24 months' },
       debit: { label: 'Debit card EMI', help: 'HDFC, ICICI, Axis, Kotak and more' },
-      cardless: { label: 'Cardless EMI', help: 'No card needed · chosen at payment' },
+      cardless: {
+        label: 'EMI on UPI',
+        help: 'Leads the product page line when on. No credit card needed: first part by UPI, the rest by UPI AutoPay.',
+      },
       payLater: { label: 'Pay later', help: 'LazyPay, ICICI PayLater · pay in 15 days' },
     },
     minLabel: 'Lowest order amount',
@@ -59,7 +62,7 @@ export const emiContent = {
     help: 'EMI on UPI and debit cards. No credit card needed.',
     showUnder: 'Show under',
     showUnderHelp: 'Which group shoppers find Snapmint in.',
-    showUnderValue: 'Cardless EMI · Pay later',
+    showUnderValue: 'EMI on UPI',
     minLabel: 'Lowest order amount',
     minHelp: 'Snapmint approves orders from ₹1,500.',
     downLabel: 'Show the part paid now',
@@ -138,7 +141,7 @@ export const emiContent = {
     product: (price: string) => `Sample product · ${price}`,
     noCost: 'No Cost EMI',
     card: 'EMI on cards',
-    cardless: 'Cardless EMI · Pay later',
+    cardless: 'EMI on UPI',
     from: 'from',
     perMonth: '/mo',
     more: (n: number) => `+${n}`,
