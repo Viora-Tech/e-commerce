@@ -1,7 +1,8 @@
-import { EmptyState, Icon, Money } from '@commerce/blocks'
+import { EmiOffersBlock, EmptyState, Icon, Money } from '@commerce/blocks'
 import { getCart } from '@commerce/core'
 import { applyPaymentAdjustment } from '@commerce/core/adjustment-math'
 import { isAbroad } from '@commerce/core/checkout-address'
+import { emiOfferFor } from '@commerce/plugin-emi/offer-for'
 import { headers } from 'next/headers'
 import CartCheckoutLink from '@/components/cart/cart-checkout-link'
 import DiscountCodeField from '@/components/cart/discount-code-field'
@@ -9,6 +10,8 @@ import FreeShippingProgress from '@/components/cart/free-shipping-progress'
 import { cartContent as content } from '@/data/cart'
 import { readCartId } from '@/lib/cart-cookie'
 import { cartDiscountView } from '@/lib/discount-view'
+import { storeKeptEmi } from '@/lib/emi-offers'
+import { emiConfigWhere } from '@/lib/emi-tiles'
 import { MARKET_HEADERS, marketPath } from '@/lib/markets'
 import { storeCartMethods, storeUpiDiscount } from '@/lib/payments'
 import { priceChangedNote } from '@/lib/price-changed'
@@ -73,6 +76,11 @@ export default async function CartContents({ storeId, reorderSkipped }: CartCont
     : await storeRead(storeId, 'upi-discount', (tx) => storeUpiDiscount(tx, storeId))
   const upi = applyPaymentAdjustment(total, upiDiscount)
   const methods = await storeRead(storeId, 'cart-methods', (tx) => storeCartMethods(tx, storeId))
+  // EMI & pay later: "or ₹X/month with EMI" under the total (the app's Cart switch, on by
+  // default), never waiting on a provider's plans; India only, like the product page.
+  const emi = abroad
+    ? null
+    : emiOfferFor(emiConfigWhere(await storeKeptEmi(storeId), 'cart'), total)
   const paymentLabels = abroad
     ? content.paymentsAbroad
     : methods.flatMap((id) => content.payments[id] ?? [])
@@ -164,6 +172,7 @@ export default async function CartContents({ storeId, reorderSkipped }: CartCont
                 </span>
               </div>
             ) : null}
+            {emi ? <EmiOffersBlock context={emi} layout="line" /> : null}
             <p className="text-caption">
               {abroad ? content.taxesAtCheckoutAbroad : content.taxesAtCheckout}
             </p>

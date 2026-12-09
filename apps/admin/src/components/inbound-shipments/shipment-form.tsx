@@ -75,24 +75,72 @@ export default function ShipmentForm({ shipment, costs, aiReading }: ShipmentFor
   // Helpers
   const patch = (next: Partial<ShipmentDraft>) => setD((prev) => ({ ...prev, ...next }))
 
+  /** Saves the draft with `status`; returns the shipment id. */
+  const persist = (status: ShipmentDraft['status']) =>
+    api.inboundShipments.save({
+      id: shipment?.id,
+      carrier: d.carrier,
+      trackingNumber: d.trackingNumber.trim() || undefined,
+      trackingUrl: d.trackingUrl.trim(),
+      expectedAt: d.expectedAt || null,
+      reference: d.reference.trim() || undefined,
+      billOfEntryNo: d.billOfEntryNo.trim() || undefined,
+      billOfEntryDate: d.billOfEntryDate || null,
+      port: d.port.trim() || undefined,
+      arrivedAt: d.arrivedAt ? new Date(d.arrivedAt) : null,
+      status,
+      note: d.note.trim() || undefined,
+    })
+
   // Event handlers
+  /**
+   * Delivered picked in the Status box: the other changes are saved with the status it has now,
+   * then "Mark as delivered" opens, which receives the stock and only then marks it delivered.
+   */
+  const handleDeliverOnSave = async () => {
+    if (!shipment) {
+      toast.error(copy.deliver.saveFirst)
+      return
+    }
+    const rest = { ...d, status: shipment.status }
+    if (JSON.stringify(rest) !== saved) {
+      setBusy(true)
+      try {
+        await persist(shipment.status)
+        setSaved(JSON.stringify(rest))
+        toast.success(copy.deliver.savedFirst)
+      } catch (err) {
+        toast.error(errorText(err, copy.failed))
+        return
+      } finally {
+        setBusy(false)
+      }
+    }
+    setD(rest)
+    setDelivering(shipment.id)
+  }
+
+  /** After "Mark as delivered": the draft follows, so a later save keeps it delivered. */
+  const handleDelivered = () => {
+    const today = new Date().toISOString().slice(0, 10)
+    const mark = (x: ShipmentDraft): ShipmentDraft => ({
+      ...x,
+      status: 'delivered',
+      arrivedAt: x.arrivedAt || today,
+    })
+    setD(mark)
+    setSaved((prev) => JSON.stringify(mark(JSON.parse(prev) as ShipmentDraft)))
+    router.refresh()
+  }
+
   const handleSave = async () => {
+    if (d.status === 'delivered' && shipment?.status !== 'delivered') {
+      await handleDeliverOnSave()
+      return
+    }
     setBusy(true)
     try {
-      const id = await api.inboundShipments.save({
-        id: shipment?.id,
-        carrier: d.carrier,
-        trackingNumber: d.trackingNumber.trim() || undefined,
-        trackingUrl: d.trackingUrl.trim(),
-        expectedAt: d.expectedAt || null,
-        reference: d.reference.trim() || undefined,
-        billOfEntryNo: d.billOfEntryNo.trim() || undefined,
-        billOfEntryDate: d.billOfEntryDate || null,
-        port: d.port.trim() || undefined,
-        arrivedAt: d.arrivedAt ? new Date(d.arrivedAt) : null,
-        status: d.status,
-        note: d.note.trim() || undefined,
-      })
+      const id = await persist(d.status)
       setSaved(JSON.stringify(d))
       toast.success(shipment ? copy.saved : copy.created)
       if (shipment) router.refresh()
@@ -248,7 +296,7 @@ export default function ShipmentForm({ shipment, costs, aiReading }: ShipmentFor
       <MarkDeliveredDialog
         shipmentId={delivering}
         onClose={() => setDelivering(null)}
-        onDone={() => router.refresh()}
+        onDone={handleDelivered}
       />
       <ConfirmDialog
         tone="destructive"

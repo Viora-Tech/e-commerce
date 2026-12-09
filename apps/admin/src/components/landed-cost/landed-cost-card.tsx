@@ -1,5 +1,6 @@
 'use client'
 
+import { Badge } from '@commerce/ui/shadcn/badge'
 import { variantLabel } from '@/components/inventory/variant-picker'
 import KitThumb from '@/components/kit/kit-thumb'
 import DataCard from '@/components/layout/data-card'
@@ -75,7 +76,18 @@ export default function LandedCostCard({ costs, purchaseOrderId }: LandedCostCar
                 <span className="flex min-w-0 items-center gap-3">
                   <KitThumb src={l.imageUrl} alt="" />
                   <span className="flex min-w-0 flex-col">
-                    <span className="truncate">{variantLabel(l)}</span>
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className="truncate">{variantLabel(l)}</span>
+                      {l.kind === 'normal' ? null : (
+                        <Badge
+                          variant={l.free ? 'info' : 'neutral'}
+                          title={l.free ? copy.freeHint : undefined}
+                          className="shrink-0"
+                        >
+                          {copy.kinds[l.kind]}
+                        </Badge>
+                      )}
+                    </span>
                     {showOrder ? (
                       <span className="text-caption text-muted-foreground">
                         {copy.order(l.purchaseOrderNumber)}

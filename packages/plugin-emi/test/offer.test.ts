@@ -5,6 +5,7 @@ import {
   defaultEmiWidgetSettings,
   type EmiPaymentsView,
   EmiWidgetSettingsPatchSchema,
+  emiDisplayOf,
   emiOfferFor,
   emiOffersConfig,
   emiProviderStatus,
@@ -13,6 +14,7 @@ import {
   providerOfferFor,
   razorpayKeyIdOf,
   snapmintMerchantIdOf,
+  withRazorpayTerms,
   withSnapmintTerms,
 } from '../src/offer'
 
@@ -55,12 +57,60 @@ const snapmintTerms = [
 ]
 
 describe('settings', () => {
-  it('defaults: on, Razorpay, from ₹1,000', () => {
+  it('defaults: on, Razorpay, from ₹1,000; card EMI from ₹3,000, no No Cost EMI months', () => {
     expect(defaultEmiWidgetSettings).toEqual({
       enabled: true,
       providers: ['razorpay'],
       minPricePaise: 100_000,
+      razorpay: {
+        credit: true,
+        debit: true,
+        cardless: true,
+        payLater: false,
+        minOrderPaise: 300_000,
+        noCostMonths: [],
+      },
+      snapmint: { minOrderPaise: 150_000, showDownPayment: true },
+      placements: {
+        productPage: true,
+        cart: true,
+        checkout: true,
+        tiles: false,
+        offersLine: false,
+        securedBy: true,
+      },
+      offersText: '',
     })
+  })
+
+  it('reads settings saved before 9 Dec 2026 with the new groups at their defaults', () => {
+    const old = parseEmiWidgetSettings({
+      enabled: false,
+      providers: ['snapmint', 'razorpay'],
+      minPricePaise: 250_000,
+    })
+    expect(old).toEqual({
+      ...defaultEmiWidgetSettings,
+      enabled: false,
+      providers: ['razorpay', 'snapmint'],
+      minPricePaise: 250_000,
+    })
+  })
+
+  it('fills a partly saved group with defaults and keeps No Cost months tidy', () => {
+    const parsed = parseEmiWidgetSettings({
+      razorpay: { debit: false, noCostMonths: [12, 3, 3] },
+      placements: { tiles: true },
+    })
+    expect(parsed.razorpay).toEqual({
+      ...defaultEmiWidgetSettings.razorpay,
+      debit: false,
+      noCostMonths: [3, 12],
+    })
+    expect(parsed.placements).toEqual({ ...defaultEmiWidgetSettings.placements, tiles: true })
+    expect(
+      EmiWidgetSettingsPatchSchema.safeParse({ razorpay: { noCostMonths: [4] } }).success,
+    ).toBe(false)
   })
 
   it('falls back to defaults on garbage', () => {
@@ -73,7 +123,12 @@ describe('settings', () => {
   it('reads the old single gateway as a list of that one provider', () => {
     expect(
       parseEmiWidgetSettings({ enabled: false, gateway: 'cashfree', minPricePaise: 500_000 }),
-    ).toEqual({ enabled: false, providers: ['cashfree'], minPricePaise: 500_000 })
+    ).toEqual({
+      ...defaultEmiWidgetSettings,
+      enabled: false,
+      providers: ['cashfree'],
+      minPricePaise: 500_000,
+    })
     expect(parseEmiWidgetSettings({ gateway: 'razorpay' })).toEqual(defaultEmiWidgetSettings)
   })
 
@@ -97,14 +152,14 @@ describe('settings', () => {
   it('a save of the old shape is written in the new one', () => {
     const old = parseEmiWidgetSettings({ gateway: 'cashfree' })
     expect(applyEmiSettingsPatch(old, { providers: ['cashfree', 'snapmint'] })).toEqual({
-      enabled: true,
+      ...defaultEmiWidgetSettings,
       providers: ['snapmint', 'cashfree'],
-      minPricePaise: 100_000,
     })
   })
 
   it('a partial save keeps what was saved before (no defaults leak in)', () => {
     const saved = {
+      ...defaultEmiWidgetSettings,
       enabled: false,
       providers: ['cashfree' as const],
       minPricePaise: 500_000,
@@ -212,12 +267,21 @@ describe('config', () => {
       providers: ['cashfree' as const, 'snapmint' as const, 'razorpay' as const],
     }
     const payments = { ...allThree, enabled: ['razorpay', 'snapmint'] }
-    expect(emiOffersConfig(all, payments)).toEqual({
+    expect(emiOffersConfig(all, payments)).toMatchObject({
       minPricePaise: 100_000,
       providers: [
-        { id: 'razorpay', razorpayKeyId: 'rzp_test_abc123' },
-        { id: 'snapmint', terms: null },
+        { id: 'razorpay', razorpayKeyId: 'rzp_test_abc123', minPaise: 300_000 },
+        { id: 'snapmint', terms: null, minPaise: 150_000 },
       ],
+      placements: defaultEmiWidgetSettings.placements,
+      display: {
+        noCostMonths: [],
+        offersText: null,
+        securedBy: true,
+        showDownPayment: true,
+        cardKinds: { credit: true, debit: true },
+        laterAtPayment: true,
+      },
     })
   })
 
@@ -231,7 +295,7 @@ describe('config', () => {
   it('fills in Snapmint plans read later', () => {
     const snap = { ...defaultEmiWidgetSettings, providers: ['snapmint' as const] }
     const config = withSnapmintTerms(emiOffersConfig(snap, allThree), snapmintTerms)
-    expect(config?.providers).toEqual([{ id: 'snapmint', terms: snapmintTerms }])
+    expect(config?.providers).toEqual([{ id: 'snapmint', terms: snapmintTerms, minPaise: 150_000 }])
   })
 })
 
@@ -261,7 +325,11 @@ describe('offer for a price', () => {
       noCost: null,
       extraPaise: null,
     })
-    expect(emiOfferFor(config, 100_001)?.monthlyPaise).toBe(8_334)
+    expect(emiOfferFor(config, 300_001)?.monthlyPaise).toBe(25_001)
+  })
+
+  it('leaves out Razorpay below its lowest order amount (₹3,000 by default)', () => {
+    expect(emiOfferFor(config, 299_999)).toBeNull()
   })
 
   it('shows Snapmint as an estimate when its plans could not be read', () => {
@@ -338,5 +406,72 @@ describe('cheapest offer across providers', () => {
     expect(cheapestOffer([razorpay, own].filter((o) => o !== null))?.id).toBe('snapmint')
     expect(cheapestOffer([razorpay, cashfree].filter((o) => o !== null))?.id).toBe('razorpay')
     expect(cheapestOffer([])).toBeNull()
+  })
+})
+
+describe('merchant display settings', () => {
+  const bankTerms = [
+    {
+      code: 'HDFC',
+      minAmountPaise: 300_000,
+      plans: [3, 6, 9].map((months) => ({ months, ratePct: 15 })),
+    },
+    { code: 'HDFC_DC', minAmountPaise: 300_000, plans: [{ months: 3, ratePct: 16 }] },
+  ]
+  const withBanks = (settings: typeof defaultEmiWidgetSettings) =>
+    withRazorpayTerms(emiOffersConfig(settings, razorpayWithEmi), bankTerms)
+
+  it('shows real bank interest when no month is No Cost EMI', () => {
+    const offer = emiOfferFor(withBanks(defaultEmiWidgetSettings), 2_689_900)
+    const hdfc = offer?.providers[0]?.banks?.find((b) => b.code === 'HDFC')
+    expect(hdfc?.plans.every((p) => p.noCost === false && (p.extraPaise ?? 0) > 0)).toBe(true)
+  })
+
+  it('makes the ticked months No Cost EMI: the price split evenly, ₹0 interest', () => {
+    const settings = {
+      ...defaultEmiWidgetSettings,
+      razorpay: { ...defaultEmiWidgetSettings.razorpay, noCostMonths: [3, 6] as (3 | 6)[] },
+    }
+    const offer = emiOfferFor(withBanks(settings), 2_689_900)
+    const hdfc = offer?.providers[0]?.banks?.find((b) => b.code === 'HDFC')
+    expect(hdfc?.plans.map((p) => [p.months, p.noCost, p.monthlyPaise])).toEqual([
+      [3, true, 896_634],
+      [6, true, 448_317],
+      [9, false, hdfc?.plans[2]?.monthlyPaise],
+    ])
+    expect(hdfc?.plans[0]?.extraPaise).toBeNull()
+    expect(hdfc?.monthlyPaise).toBe(hdfc?.plans[2]?.monthlyPaise)
+  })
+
+  it('leaves out debit card banks when debit card EMI is off', () => {
+    const settings = {
+      ...defaultEmiWidgetSettings,
+      razorpay: { ...defaultEmiWidgetSettings.razorpay, debit: false },
+    }
+    const banks = emiOfferFor(withBanks(settings), 2_689_900)?.providers[0]?.banks
+    expect(banks?.map((b) => b.code)).toEqual(['HDFC'])
+  })
+
+  it('hands the offers line and the footer switch to the widget', () => {
+    const on = {
+      ...defaultEmiWidgetSettings,
+      offersText: '  Save up to ₹1,500 with HDFC card offers ',
+      placements: { ...defaultEmiWidgetSettings.placements, offersLine: true, securedBy: false },
+    }
+    expect(emiDisplayOf(on)).toMatchObject({
+      offersText: 'Save up to ₹1,500 with HDFC card offers',
+      securedBy: false,
+    })
+    expect(emiOfferFor(emiOffersConfig(on, razorpayWithEmi), 1_200_000)?.display).toEqual({
+      offersText: 'Save up to ₹1,500 with HDFC card offers',
+      securedBy: false,
+      showDownPayment: true,
+      laterAtPayment: true,
+    })
+    // Text typed but the line switched off, or the line on with no text: nothing.
+    expect(
+      emiDisplayOf({ ...on, placements: defaultEmiWidgetSettings.placements }).offersText,
+    ).toBeNull()
+    expect(emiDisplayOf({ ...on, offersText: ' ' }).offersText).toBeNull()
   })
 })

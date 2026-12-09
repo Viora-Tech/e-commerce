@@ -47,6 +47,7 @@ import { addOfferAction } from '@/lib/cart-offer-actions'
 import { productCartOffers } from '@/lib/cart-offers'
 import { getProductByHandle, getProductSeo, type ProductDetail } from '@/lib/catalog'
 import { storeEmiOffers, withEmiPlans } from '@/lib/emi-offers'
+import { emiConfigWhere } from '@/lib/emi-tiles'
 import { MARKET_HEADERS } from '@/lib/markets'
 import { storeOffersEmi, storeUpiDiscount } from '@/lib/payments'
 import { productForView } from '@/lib/product-view-props'
@@ -226,13 +227,9 @@ export default async function ProductPage({ params, searchParams }: Params) {
   // EMI and UPI are Indian ways to pay: a shopper in a market abroad sees neither the
   // "EMI from ₹…" line nor a "… with UPI" price (the cart says the same, `paymentsAbroad`).
   const abroad = isAbroad((await headers()).get(MARKET_HEADERS.country) ?? 'IN')
-  const UnderPrice = abroad
-    ? undefined
-    : emiApp.config
-      ? EmiOffers
-      : legacyEmi
-        ? EmiHint
-        : undefined
+  // The app's "Product page" switch (Where shoppers see it); on by default.
+  const emiConfig = emiConfigWhere(emiApp.config, 'productPage')
+  const UnderPrice = abroad ? undefined : emiConfig ? EmiOffers : legacyEmi ? EmiHint : undefined
   // The EMI card under the price shows where the theme's "EMI offers" embed puts it (Customize →
   // App embeds; installing the app alone shows nothing). A preview always draws it and the
   // canvas hides it while the embed is off (`data-emi-price`), so the switch acts at once.
@@ -293,7 +290,7 @@ export default async function ProductPage({ params, searchParams }: Params) {
         launchAt: product.launchAt ?? null,
       },
       deliveryChecker: { estimate: estimateDeliveryAction },
-      emiOffers: abroad ? null : emiOfferFor(emiApp.config, variant?.pricePaise ?? 0),
+      emiOffers: abroad ? null : emiOfferFor(emiConfig, variant?.pricePaise ?? 0),
       reviews: reviews?.widget,
       // Loyalty points app's "Points on product" block counts from the default variant's price.
       loyalty: { pricePaise: variant?.pricePaise ?? null },
@@ -342,8 +339,10 @@ export default async function ProductPage({ params, searchParams }: Params) {
         )
         return (
           <>
-            {emiApp.config ? (
-              <EmiOffersProvider config={emiApp.config}>{view}</EmiOffersProvider>
+            {emiConfig ? (
+              <EmiOffersProvider config={emiConfig} title={product.title}>
+                {view}
+              </EmiOffersProvider>
             ) : (
               view
             )}

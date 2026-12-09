@@ -5,6 +5,7 @@ import {
   INBOUND_SHIPMENT_STATUSES,
   PURCHASE_CHARGE_KINDS,
   PURCHASE_CURRENCY_CODES,
+  PURCHASE_LINE_KINDS,
   type PurchaseCurrency,
   parseFxRate,
   SPLIT_METHODS,
@@ -78,6 +79,11 @@ export const PurchaseOrderLineInputSchema = z.object({
     .regex(/^\d{4,8}$/, { message: 'An HSN code has 4 to 8 digits' })
     .optional()
     .or(z.literal('')),
+  /**
+   * Normal, a free sample (saved at price 0) or a replacement. Left out, a line already on the
+   * order keeps its kind and a new one is normal.
+   */
+  kind: z.enum(PURCHASE_LINE_KINDS).optional(),
 })
 
 /** Each product may appear on a document once; two lines for one variant should be one. */

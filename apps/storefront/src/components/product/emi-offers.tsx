@@ -12,18 +12,18 @@ type EmiOffersProps = {
 }
 
 /**
- * The EMI & pay later app's line under the product price, for the selected
- * variant: the cheapest monthly option across the store's EMI providers, and
- * View plans for the full list, each plan with a Buy button that opens
+ * The EMI & pay later app's cards under the product price, for the selected
+ * variant: card EMI and cardless EMI, each with its lowest monthly amount, and
+ * View plans for the sheet, whose picked plan has a Buy button that opens
  * checkout on it. Mounted by the product page only when the app is installed
  * and ready; draws nothing below the merchant's minimum price.
  */
 export default function EmiOffers({ pricePaise, onBuy }: EmiOffersProps) {
   // Hooks
-  const config = use(EmiOffersContext)
+  const page = use(EmiOffersContext)
 
   // Render logic
-  const offer = emiOfferFor(config, pricePaise)
+  const offer = emiOfferFor(page?.config ?? null, pricePaise)
 
-  return <EmiOffersBlock context={offer} onBuy={onBuy} />
+  return <EmiOffersBlock context={offer} onBuy={onBuy} title={page?.title} />
 }

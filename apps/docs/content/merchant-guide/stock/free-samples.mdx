@@ -1,0 +1,127 @@
+---
+title: Free samples
+description: Mark a purchase order line as a Free sample so it goes into stock at ₹0 and freight and duty go to the products you paid for.
+---
+
+# Free samples
+
+Suppliers often send a few free pieces with an order. Put them on the purchase order so they
+are counted into stock, and set the line to **Free sample**. It then costs **₹0**, and freight
+and duty go to the products you paid for.
+
+## What this is for
+
+- Samples are counted in stock like everything else.
+- The products you paid for carry all of the freight and duty, so their cost is right.
+
+## How it works
+
+```mermaid
+flowchart LR
+  s["Line set to Free sample"] --> p["Unit price 0"]
+  s --> c["Left out of every charge:<br/>by weight, by value, by quantity,<br/>only some products, amount per product"]
+  p --> z["Landed cost ₹0"]
+  c --> z
+```
+
+Each product line on a purchase order has a **line type**: **Normal**, **Free sample** or
+**Replacement**. A **Free sample** line is saved at price **0** and never takes a share of any
+charge, whichever way the charge is split. You don't need to edit the freight.
+
+## Example
+
+| Product | Units | Goods | Weight |
+| --- | --- | --- | --- |
+| Shawl | 2 | ₹3,000 | 2 × 300 g = 600 g |
+| Rug | 1 | ₹2,000 | 1,000 g |
+| Table runner (**Free sample**) | 2 | ₹0 | 2 × 200 g = 400 g |
+
+Freight of ₹1,000 split **by weight** goes only to the shawls and the rug (600 : 1,000):
+**₹375** and **₹625**. The runners get **₹0**, so their landed cost is **₹0**.
+
+<Steps>
+
+### Add the product
+
+On the purchase order, click **Add products** and pick the sample, then type its quantity.
+
+### Set the line to Free sample
+
+Under the product's name, open the line type (it says **Normal**) and pick **Free sample**.
+The **Unit price** changes to **0** and can't be typed in. On a rupee order the price starts at
+the product's current cost; choosing **Free sample** clears it for you.
+
+<Screenshot
+  name="Purchase order, Products card"
+  caption="The Products card of purchase order #PO1: the Kalamkari table runner is marked Free sample at price 0; the other lines are normal."
+/>
+
+### Add the charges as usual
+
+Add freight, duty, CHA and the rest with their normal split. The sample is left out of all of
+them on its own.
+
+### Check the result
+
+Scroll to **Landed cost**. The sample has a small **Sample** badge and shows **Goods ₹0**,
+**Charges ₹0** and **Per unit ₹0**.
+
+<Screenshot
+  name="Free sample in landed cost"
+  caption="The Landed cost card of inbound shipment #IS1: the Kalamkari table runner has a Sample badge and lands at ₹0; the shawls, rugs and stoles carry all of the freight and duty."
+/>
+
+</Steps>
+
+<Callout type="info">
+The line type can be changed whenever the unit price can: on a draft, on an ordered order, and
+after the goods arrive (to correct it). It is fixed only on a cancelled order, or once goods on
+an inbound shipment have started arriving. Changing it works out every product's cost again,
+and stock already received is revalued.
+</Callout>
+
+## Good to know
+
+- When you receive the samples, they go into stock at ₹0. If you already stock that product,
+  its average cost (**Cost now**) goes down a little. That is correct: you got those pieces for
+  free.
+- A sample can't be picked in **Only some products** or given an amount in **Amount per
+  product**: it is not in the list.
+- If every product on an order (or shipment) is a free sample, a charge has nowhere to go. It
+  shows **Not in any cost: every product here is a free sample or a free replacement**.
+- A product can be on an order only once. If the supplier sends free pieces of a product you
+  are also buying, add them to the paid line's quantity, or put the free pieces on their own
+  purchase order.
+- A sample you will never sell (a swatch, a catalogue) does not need to be on the order at all.
+
+## Common problems and fixes
+
+| Problem | Fix |
+| --- | --- |
+| The sample has a landed cost above ₹0 | Its line type is still **Normal**. Set it to **Free sample**. |
+| I can't change the line type | The order is cancelled, or goods on its inbound shipment have started arriving, so prices are fixed. Add a **Goods adjustment** charge instead. |
+| A charge says **Not in any cost** | Every product it can reach is free. Check the line types of the products you paid for. |
+
+## FAQ
+
+<Faq>
+
+<FaqItem question="What about a replacement the supplier sends for free?">
+
+Use the **Replacement** line type. It asks whether you paid for the original. See
+[Replacements from the supplier](/merchant-guide/stock/supplier-replacements).
+
+</FaqItem>
+
+<FaqItem question="Should customs duty be on the sample?">
+
+Customs may charge duty on a sample's declared value. That duty is a real cost of the order,
+and it lands on the products you paid for, which is right.
+
+</FaqItem>
+
+</Faq>
+
+## Related guides
+
+<RelatedGuides ids={['supplier-replacements', 'split-a-charge', 'check-landed-cost']} />

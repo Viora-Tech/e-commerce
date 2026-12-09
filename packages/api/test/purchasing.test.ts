@@ -218,6 +218,28 @@ describe('purchasing routers', () => {
 
     const listed = await call(appRouter.inboundShipments.list, {}, { context: m.ctx })
     expect(listed.rows[0]).toMatchObject({ id: shipmentId, orders: 1, charges: 3 })
+    // Delivered from the Status box is refused: it goes through "Mark as delivered" (receive).
+    await expect(
+      call(
+        appRouter.inboundShipments.save,
+        { id: shipmentId, reference: 'MSKU1234567', status: 'delivered' },
+        { context: m.ctx },
+      ),
+    ).rejects.toMatchObject({
+      code: 'BAD_REQUEST',
+      message: 'Use "Mark as delivered" so the stock on its purchase orders is received',
+    })
+    const outstanding = await call(
+      appRouter.inboundShipments.outstanding,
+      { id: shipmentId },
+      { context: m.ctx },
+    )
+    expect(outstanding).toMatchObject({ units: 4, drafts: [], liveOrders: 1 })
+    // Every line carries its type for the badges; both are normal here.
+    expect(preview.lines.map((l) => [l.kind, l.free])).toEqual([
+      ['normal', false],
+      ['normal', false],
+    ])
     await call(appRouter.inboundShipments.detach, { purchaseOrderId: poId }, { context: m.ctx })
     await call(appRouter.inboundShipments.delete, { id: shipmentId }, { context: m.ctx })
   })

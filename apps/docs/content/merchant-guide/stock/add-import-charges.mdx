@@ -1,0 +1,181 @@
+---
+title: Add import charges
+description: Put the Bill of Entry duties, freight, the clearing agent's bill and bank charges on an import, by hand or by uploading the bills for Koomerce to read.
+---
+
+# Add import charges
+
+Everything you pay on top of the supplier's price is a **charge**: freight, customs duty, the
+clearing agent (CHA), bank charges. Charges are split across the products, so each product's
+cost includes its share. That true cost is the **landed cost**.
+
+## What this is for
+
+- Knowing what a product really cost you, not just the supplier's price.
+- Keeping IGST and GST out of cost, because you claim them back as input credit.
+- Adding a bill that comes weeks later without redoing anything.
+
+## How it works
+
+```mermaid
+flowchart LR
+  be["Bill of Entry"] --> bcd["BCD"] & sws["SWS"] & igst["IGST paid at customs"]
+  bills["Freight, CHA,<br/>bank bills"] --> other["Freight and insurance,<br/>CHA fee, bank charges"]
+  bcd & sws & other -->|"in product cost"| lc["Landed cost"]
+  igst -->|"input credit,<br/>not in cost"| itc["Tracked only"]
+```
+
+Add charges on the **inbound shipment** (card **Shared charges**) when they cover the whole
+Bill of Entry or container. Add them on a **purchase order** (card **Charges**) when they
+belong to that order only.
+
+## Which charge is which
+
+| On the bill | Pick in **What is it for** | Split (default) | In product cost? |
+| --- | --- | --- | --- |
+| Basic customs duty on the Bill of Entry | **Basic customs duty (BCD)** | By value | Yes |
+| Social welfare surcharge on the Bill of Entry | **Social welfare surcharge (SWS)** | By value | Yes |
+| IGST on the Bill of Entry | **IGST paid at customs** | By value | **No**: **Claim back as input credit** is on |
+| Freight and insurance (air or sea) | **Freight and insurance** | By weight | Yes |
+| Clearing agent's bill | **Clearing agent (CHA) fee** | By value | Yes (its GST is not) |
+| Port, CFS or handling charges | **Port and handling** | By value | Yes |
+| Truck from the port to your place | **Local freight** | By value | Yes |
+| Bank fee or exchange charges on the payment | **Bank and exchange charges** | By value | Yes |
+| Supplier credit or price difference | **Goods adjustment** | By value | Yes (can be negative) |
+| Anything else | **Other** | By value | Yes, unless you tick Claim back |
+
+<Steps>
+
+### Open the shipment
+
+Open **Stock → Inbound shipments** and the shipment. Scroll to **Shared charges** and click
+**Add charge**.
+
+<Screenshot
+  name="Shared charges on an inbound shipment"
+  caption="The Shared charges card of inbound shipment #IS1: Freight and insurance ₹4,300 by weight, BCD ₹6,375, SWS ₹638, IGST paid at customs ₹3,753 marked Input credit, not in cost, and the CHA fee ₹2,500 + ₹450 GST."
+/>
+
+### Say what it is for
+
+Pick the charge in **What is it for**. The split and the **Claim back as input credit** box set
+themselves to the right default for that charge.
+
+### Type the amount
+
+- **Amount, before GST**: the amount without GST. For a duty line on the Bill of Entry, the
+  duty amount.
+- **Currency** and **Exchange rate**: if the bill is in dollars (a freight bill from abroad),
+  pick the currency and type the rate. Otherwise leave it in rupees.
+- **GST on this bill (₹)**: the GST printed on a **service** bill (CHA, freight forwarder,
+  bank). It is tracked, never added to cost. Leave it empty for customs duty lines.
+
+**Example.** The CHA bill says *Agency charges ₹2,500, GST 18% ₹450, Total ₹2,950*. Type
+**2500** as the amount and **450** as GST on this bill.
+
+### Check Claim back as input credit
+
+It is on for **IGST paid at customs** and off for everything else. Leave it that way unless
+your accountant says otherwise. When it is on, the amount is tracked but left out of product
+cost.
+
+<Screenshot
+  name="Add charge, IGST paid at customs"
+  caption="The Add charge dialog with What is it for set to IGST paid at customs, Amount ₹3,753, Claim back as input credit ticked and Split across products By value."
+/>
+
+### Choose the split and save
+
+Leave **Split across products** on its default unless you have a reason. See
+[Split a charge yourself](/merchant-guide/stock/split-a-charge). Add **Paid to** (for example the
+CHA's name), the **Bill date** and a **Note** if you like, then click **Save charge**. You see
+**Charge added. Costs updated.**
+
+### Repeat for every line
+
+A Bill of Entry gives **three** charges: BCD, SWS and IGST. Then add freight, the CHA bill and
+any bank or port bill. Compare the total with the bills before you move on.
+
+</Steps>
+
+<Callout type="info">
+The Bill of Entry also has the exchange rate customs used. Put the same rate on each purchase
+order (Currency card), so goods and duty use one rate.
+</Callout>
+
+## Upload the bills and let Koomerce read them
+
+Instead of typing each line, upload the bill. You always check what it read before anything
+changes.
+
+1. On the shipment (or purchase order), scroll to **Bills and documents**.
+2. Pick **What is it**: **Supplier invoice**, **Bill of Entry**, **Freight bill**, **Clearing
+   agent (CHA) bill**, **Bank or exchange advice** or **Other bill**.
+3. Drop the file in, or click to choose it. PDF, JPG or PNG, up to 15 MB. A clear phone photo
+   works.
+4. It shows **Reading…**, then **Ready to check**. If it says **Waiting to be read**, click
+   **Read with AI**.
+5. Click **Check and apply**. The file is on the left, what was read on the right. Fix any value
+   marked **Check this**, untick what you don't want, and click **Apply**. Nothing changes until
+   you do. You see **Applied. Costs updated.**
+
+<Screenshot
+  name="Bills and documents card"
+  caption="The Bills and documents card on inbound shipment #IS1: the What is it picker and the drop area for a PDF or photo, up to 15 MB."
+/>
+
+| Bill | What **Apply** can add |
+| --- | --- |
+| **Bill of Entry** | The customs exchange rate on each order priced in that currency; the BE number, date and port on the shipment; BCD, SWS and IGST as charges, split by the duty printed for each product when every line is matched. |
+| **Supplier invoice** | On a draft order, quantities and prices. On an order already sent, a **Goods adjustment** for price differences. Freight or insurance on the invoice becomes a charge. |
+| **Freight, CHA, bank or other bill** | One charge with its amount before GST and the GST. |
+
+Each upload keeps the file for your records, even if you type the charges yourself. Upload
+every bill: the next person can then check the numbers.
+
+## A bill that arrives later
+
+Just add it, even after the goods are received. The landed cost is worked out again and the
+extra cost goes onto the units **still on your shelf**. Units already sold keep the cost they
+sold at. See [Check the landed cost](/merchant-guide/stock/check-landed-cost).
+
+## Common problems and fixes
+
+| Problem | Fix |
+| --- | --- |
+| **Enter the amount** | Type the amount before GST. |
+| IGST is making products look too expensive | Edit the IGST charge and tick **Claim back as input credit**. |
+| The CHA bill total went into cost | Edit it: amount before GST in **Amount**, the GST in **GST on this bill (₹)**. |
+| **Could not read** on an upload | Click **Read again**, or upload the original PDF or a sharper photo. |
+| A Bill of Entry line says **Not matched** | Pick the product yourself, or leave it unticked. |
+| **Reading bills with AI is turned off in Settings → AI.** | Turn it on there, or type the charges by hand. The file stays. |
+
+## FAQ
+
+<Faq>
+
+<FaqItem question="Why is IGST not part of the cost?">
+
+You pay it at customs, but you claim it back as input credit in your GST return. So it is not
+really a cost of the product.
+
+</FaqItem>
+
+<FaqItem question="Can I apply the same bill twice?">
+
+Each bill applies once. To apply it again (say you removed what it added), open it and click
+**Allow applying again**. That does not undo anything already applied.
+
+</FaqItem>
+
+<FaqItem question="Does reading a bill cost anything?">
+
+Each read counts as one AI request in your monthly allowance (Settings → AI).
+
+</FaqItem>
+
+</Faq>
+
+## Related guides
+
+<RelatedGuides ids={['split-a-charge', 'check-landed-cost', 'create-inbound-shipment', 'import-checklist']} />

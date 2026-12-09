@@ -1,0 +1,140 @@
+---
+title: Import checklist
+description: One ordered checklist for every new import, from the supplier invoice to stock on the shelf, with the mistakes that happen most.
+---
+
+# Import checklist
+
+Follow this list, in this order, for every import. Each step links to its full guide. Tick
+each box on paper or in your notes as you go.
+
+## What this is for
+
+- Handling an import alone, start to finish.
+- Making sure the stock count **and** the product cost are right.
+
+## How it works
+
+```mermaid
+flowchart LR
+  a["1. Supplier"] --> b["2. Purchase order<br/>Mark as ordered"] --> c["3. Inbound shipment<br/>attach the PO"] --> d["4. Charges<br/>+ upload bills"] --> e["5. Check<br/>landed cost"] --> f["6. Receive"]
+```
+
+## What you need in hand
+
+- The **supplier invoice** (or proforma) and **packing list** (weights).
+- The **Bill of Entry** (BE number, date, port, exchange rate, BCD, SWS, IGST).
+- The **freight bill**, the **clearing agent (CHA) bill**, and any **bank or port bills**.
+
+<Steps>
+
+### Supplier
+
+- [ ] The supplier is saved under **Stock → Suppliers**, with the right **Bills in** currency.
+  ([Add a supplier](/merchant-guide/stock/add-a-supplier))
+
+### Purchase order
+
+- [ ] **Create purchase order** with the supplier and the **Location** the goods go to.
+- [ ] **Exchange rate** = the rate on the Bill of Entry.
+- [ ] Every product from the invoice, with **Quantity** and **Unit price in the supplier's
+  currency**. Total matches the invoice.
+- [ ] **HSN** matches the invoice.
+- [ ] Free samples set to the line type **Free sample**, replacements to **Replacement**.
+  ([Free samples](/merchant-guide/stock/free-samples))
+- [ ] Replacements at the right price. ([Replacements](/merchant-guide/stock/supplier-replacements))
+- [ ] **Save**, then fill **Weight (g)** for every product from the packing list.
+- [ ] Click **Mark as ordered**. The status says **Ordered**, not **Draft**.
+  ([Create a purchase order](/merchant-guide/stock/create-a-purchase-order))
+
+### Inbound shipment
+
+- [ ] **Create inbound shipment** with **Your reference**, **Bill of Entry number**, **Bill of
+  Entry date** and **Port**. **Save**.
+- [ ] Every purchase order in this import is attached under **Purchase orders**.
+  ([Create an inbound shipment](/merchant-guide/stock/create-an-inbound-shipment))
+
+### Charges and bills
+
+- [ ] **Basic customs duty (BCD)** from the Bill of Entry.
+- [ ] **Social welfare surcharge (SWS)** from the Bill of Entry.
+- [ ] **IGST paid at customs**, with **Claim back as input credit** ticked.
+- [ ] **Freight and insurance**, split **By weight**.
+- [ ] **Clearing agent (CHA) fee**: amount **before GST**, GST in **GST on this bill (₹)**.
+- [ ] Bank, port or local freight bills, if any.
+- [ ] Every bill uploaded under **Bills and documents**, with the right **What is it**.
+- [ ] No yellow warnings under the charges.
+  ([Add import charges](/merchant-guide/stock/add-import-charges))
+
+### Check
+
+- [ ] **Landed cost** totals match the bills: Goods, Charges in cost, IGST and other input
+  credit, GST on bills.
+- [ ] Every **Per unit** looks sensible. Samples show **₹0**.
+  ([Check the landed cost](/merchant-guide/stock/check-landed-cost))
+
+### Receive
+
+- [ ] Count the boxes. Broken pieces go in **Reject**.
+- [ ] Short or damaged order: **Receive items** on that order first.
+- [ ] Then **Mark as delivered** on the shipment for the rest.
+- [ ] The shipment says **Delivered**, and every purchase order says **Received**.
+  ([Receive stock](/merchant-guide/stock/receive-stock))
+
+</Steps>
+
+<Screenshot
+  name="Inbound shipments list"
+  caption="Stock → Inbound shipments with shipment #IS1: reference HW-AIR-0417, its Bill of Entry, port Delhi Air Cargo, status Customs cleared and one purchase order."
+/>
+
+<Callout type="info">
+Stock goes in only through **Receive items** or **Mark as delivered**. Choosing **Delivered** in
+the shipment's **Status** box and saving opens **Mark as delivered**, so it receives the stock
+too.
+</Callout>
+
+## The mistakes that happen most
+
+| Mistake | What goes wrong | How to fix it |
+| --- | --- | --- |
+| Trying to mark a shipment **Delivered** while its purchase order is still a **Draft** | It can't be done: **Mark as delivered** says **#PO1 is still a draft**. | Click **Open #PO1**, then **Mark as ordered**, then mark the shipment delivered. |
+| **SWS** line missing | Every product's cost is too low, so profit looks too high. | Add the **Social welfare surcharge (SWS)** charge from the Bill of Entry. Received stock is revalued. |
+| IGST added without **Claim back as input credit** | Costs far too high. | Edit the IGST charge and tick it. |
+| CHA bill typed with GST included | Cost a little too high. | Edit: amount before GST, GST in its own box. |
+| Unit prices typed in rupees on a dollar order | Costs about 85 times too high. | Correct the unit prices. |
+| Exchange rate left at an old rate | Goods cost slightly wrong. | Change it to the Bill of Entry rate. |
+| No weights on products | Freight split by value, with a yellow warning. | Fill **Weight (g)** on the purchase order. |
+| Free sample left as **Normal** | It takes a share of freight; the other products look too cheap. | Set its line type to **Free sample**. |
+| Broken units accepted | Count too high; the website may sell them. | Fix the count in **Stock → Inventory** with reason Damaged. |
+| No documents uploaded | Nobody can check the numbers later. | Upload every bill under **Bills and documents**. |
+| A purchase order not attached to the shipment | It gets none of the freight and duty. | Attach it under **Purchase orders** on the shipment. |
+
+<Screenshot
+  name="Purchase orders list"
+  caption="Stock → Purchase orders with #PO1 from Himal Weaves Pvt Ltd: destination Jaipur workshop, status Ordered, 0 of 67 received, its total and expected date."
+/>
+
+## FAQ
+
+<Faq>
+
+<FaqItem question="The goods are here but the Bill of Entry isn't. Can I receive?">
+
+Yes. Receive the stock so it can be sold. Add the duty charges when the Bill of Entry comes:
+the units still on the shelf are revalued.
+
+</FaqItem>
+
+<FaqItem question="Who do I ask when a number doesn't match?">
+
+Don't guess. Leave the charge out, write what doesn't match in the shipment's **Notes**, and ask
+the owner.
+
+</FaqItem>
+
+</Faq>
+
+## Related guides
+
+<RelatedGuides ids={['create-purchase-order', 'add-import-charges', 'receive-stock', 'check-landed-cost']} />

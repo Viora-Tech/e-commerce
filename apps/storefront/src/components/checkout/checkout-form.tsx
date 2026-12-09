@@ -1,6 +1,7 @@
 'use client'
 
 import { useFormatPaise } from '@commerce/blocks'
+import type { EmiOffersConfig } from '@commerce/plugin-emi/offer-for'
 import CheckoutAddressBook from '@/components/checkout/checkout-address-book'
 import CheckoutAgreement from '@/components/checkout/checkout-agreement'
 import CheckoutCard from '@/components/checkout/checkout-card'
@@ -41,6 +42,8 @@ import { useCheckoutGst } from '@/lib/use-checkout-gst'
 type CheckoutFormProps = CheckoutFormInput & {
   /** The note under a line whose price went up since it was added (`lib/price-changed.ts`). */
   priceChangedNote?: string | undefined
+  /** EMI & pay later: the plans line in the payment step (its Checkout switch); null hides it. */
+  emiOffers?: EmiOffersConfig | null | undefined
 }
 
 const FORM_ID = 'checkout-form'
@@ -372,7 +375,7 @@ export default function CheckoutForm(props: CheckoutFormProps) {
             <span className="text-[0.75rem] text-ck-muted max-sm:hidden">{copy.paymentNote}</span>
           }
         >
-          <CheckoutPaymentStep ck={ck} />
+          <CheckoutPaymentStep ck={ck} emi={props.emiOffers ?? null} />
         </CheckoutCard>
         {/* Out of the flow while empty, still in the accessibility tree so it announces. */}
         <div aria-live="assertive" className="empty:absolute">

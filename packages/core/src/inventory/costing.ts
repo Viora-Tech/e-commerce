@@ -24,7 +24,9 @@ import {
   computeLandedCosts,
   convertToPaise,
   divRound,
+  isFreeLine,
   type LandedCosts,
+  type PurchaseLineKind,
   revaluedCost,
 } from './landed-cost'
 import { InventoryError } from './levels'
@@ -96,6 +98,7 @@ export type CostingLine = CostLine & {
   landedUnitCostPaise: number | null
   costedUnits: number
   bookedCostPaise: number
+  kind: PurchaseLineKind
 }
 
 export type CostingCharge = CostCharge & {
@@ -133,6 +136,8 @@ export async function loadCosting(
     rejected: r.line.rejected,
     goodsPaise: convertToPaise(r.line.quantity * r.line.unitPriceMinor, r.currency, r.fxRate),
     weightGrams: r.weightGrams,
+    kind: r.line.kind,
+    free: isFreeLine(r.line.kind, r.line.unitPriceMinor),
     unitCostPaise: r.line.unitCostPaise,
     landedUnitCostPaise: r.line.landedUnitCostPaise,
     costedUnits: r.line.costedUnits,

@@ -1,12 +1,19 @@
 /** SOURCE OF TRUTH: EMI & pay later app — WHAT its settings mean and WHEN the product page shows an offer. */
 import { type CheckoutMethod, checkoutMethodsOf } from '@commerce/core/payment-methods'
 import { z } from 'zod'
-import type { EmiOffersConfig, EmiProviderConfig, SnapmintPlanTerms } from './offer-for'
+import type {
+  EmiDisplayConfig,
+  EmiOffersConfig,
+  EmiProviderConfig,
+  SnapmintPlanTerms,
+} from './offer-for'
 import { isSnapmintMerchantId } from './snapmint-script'
 
 export {
   cheapestOffer,
+  type EmiDisplayConfig,
   type EmiOffersConfig,
+  type EmiPlacementsConfig,
   type EmiProviderConfig,
   emiOfferFor,
   providerOfferFor,
@@ -55,25 +62,83 @@ const providerList = z
   .max(EMI_PROVIDERS.length * 2)
   .transform((list) => EMI_PROVIDERS.filter((id) => list.includes(id)))
 
+/** Tenures a merchant may make No Cost EMI on Razorpay (they pay the bank's interest). */
+export const NO_COST_MONTHS = [3, 6, 9, 12] as const
+
+/** The ticked No Cost EMI months, each once, shortest first. */
+const noCostList = z
+  .array(z.union(NO_COST_MONTHS.map((m) => z.literal(m))))
+  .max(NO_COST_MONTHS.length * 2)
+  .transform((list) => NO_COST_MONTHS.filter((m) => list.includes(m)))
+
+/** Razorpay's EMI: which kinds shoppers can use, from what order amount, which months cost nothing. */
+export const RazorpayEmiSettingsSchema = z.object({
+  credit: z.boolean().default(true),
+  debit: z.boolean().default(true),
+  cardless: z.boolean().default(true),
+  /** LazyPay, ICICI PayLater and the like: off until the merchant turns it on. */
+  payLater: z.boolean().default(false),
+  /** Card EMI shows only from this price; most banks start at ₹3,000. */
+  minOrderPaise: minPrice.default(300_000),
+  /**
+   * Months shown as No Cost EMI (₹0 interest). Display only: the merchant sets the matching
+   * No Cost EMI offer in their Razorpay dashboard; checkout prices are not changed here.
+   */
+  noCostMonths: noCostList.default([]),
+})
+export type RazorpayEmiSettings = z.infer<typeof RazorpayEmiSettingsSchema>
+
+/** Snapmint: from what order amount, and whether the plans show the part paid now. */
+export const SnapmintEmiSettingsSchema = z.object({
+  minOrderPaise: minPrice.default(150_000),
+  showDownPayment: z.boolean().default(true),
+})
+export type SnapmintEmiSettings = z.infer<typeof SnapmintEmiSettingsSchema>
+
+/** Where shoppers see the offer, and the widget's optional lines. */
+export const EmiPlacementsSchema = z.object({
+  productPage: z.boolean().default(true),
+  cart: z.boolean().default(true),
+  checkout: z.boolean().default(true),
+  /** "from ₹X/month" under product tiles in lists (the theme's embed must allow it too). */
+  tiles: z.boolean().default(false),
+  /** The merchant's own offers line ("Save up to ₹1,500 with HDFC card offers"). */
+  offersLine: z.boolean().default(false),
+  /** "Secured by Razorpay · Your bank sets the final plan at payment". */
+  securedBy: z.boolean().default(true),
+})
+export type EmiPlacements = z.infer<typeof EmiPlacementsSchema>
+
+const offersText = z.string().trim().max(120)
+
 export const EmiWidgetSettingsSchema = z.object({
-  /** Show the offer on product pages. */
+  /** Show the offer to shoppers at all (every placement below). */
   enabled: z.boolean().default(true),
   /** Whose EMI the product page shows; more than one can be on. */
   providers: providerList.default(['razorpay']),
   /** Products cheaper than this show nothing; most lenders start around ₹1,000. */
   minPricePaise: minPrice.default(100_000),
+  razorpay: RazorpayEmiSettingsSchema.default(RazorpayEmiSettingsSchema.parse({})),
+  snapmint: SnapmintEmiSettingsSchema.default(SnapmintEmiSettingsSchema.parse({})),
+  placements: EmiPlacementsSchema.default(EmiPlacementsSchema.parse({})),
+  /** The offers line's words, typed by the merchant; nothing shows while it is empty. */
+  offersText: offersText.default(''),
 })
 export type EmiWidgetSettings = z.infer<typeof EmiWidgetSettingsSchema>
 
 /**
  * A save from the settings page. Written out rather than `.partial()`, which
  * in zod 4 fills every missing field with its default and would reset what
- * the merchant saved before.
+ * the merchant saved before. The grouped settings are sent whole.
  */
 export const EmiWidgetSettingsPatchSchema = z.object({
   enabled: z.boolean().optional(),
   providers: providerList.optional(),
   minPricePaise: minPrice.optional(),
+  razorpay: RazorpayEmiSettingsSchema.optional(),
+  snapmint: SnapmintEmiSettingsSchema.optional(),
+  placements: EmiPlacementsSchema.optional(),
+  offersText: offersText.optional(),
 })
 export type EmiWidgetSettingsPatch = z.infer<typeof EmiWidgetSettingsPatchSchema>
 
@@ -161,6 +226,19 @@ export function snapmintMerchantIdOf(settings: EmiWidgetSettings, payments: EmiP
   return payments.providers?.snapmint?.merchantId?.trim() ?? null
 }
 
+/** What the widget shows besides the plans, from the settings (`EmiOffersConfig.display`). */
+export function emiDisplayOf(settings: EmiWidgetSettings): EmiDisplayConfig {
+  const text = settings.offersText.trim()
+  return {
+    noCostMonths: [...settings.razorpay.noCostMonths],
+    offersText: settings.placements.offersLine && text ? text : null,
+    securedBy: settings.placements.securedBy,
+    showDownPayment: settings.snapmint.showDownPayment,
+    cardKinds: { credit: settings.razorpay.credit, debit: settings.razorpay.debit },
+    laterAtPayment: settings.razorpay.cardless || settings.razorpay.payLater,
+  }
+}
+
 /**
  * Null unless the app is on and at least one ticked provider is ready; then the ready ones.
  * `snapmintTerms`: the merchant's Snapmint plans when the server could read them.
@@ -174,11 +252,23 @@ export function emiOffersConfig(
   const providers = EMI_PROVIDERS.filter(
     (id) => settings.providers.includes(id) && emiProviderStatus(id, payments) === 'ready',
   ).map((id): EmiProviderConfig => {
-    if (id === 'razorpay') return { id, razorpayKeyId: razorpayKeyIdOf(settings, payments) }
-    if (id === 'snapmint') return { id, terms: snapmintTerms }
+    if (id === 'razorpay') {
+      return {
+        id,
+        razorpayKeyId: razorpayKeyIdOf(settings, payments),
+        minPaise: settings.razorpay.minOrderPaise,
+      }
+    }
+    if (id === 'snapmint')
+      return { id, terms: snapmintTerms, minPaise: settings.snapmint.minOrderPaise }
     return { id }
   })
-  return { minPricePaise: settings.minPricePaise, providers }
+  return {
+    minPricePaise: settings.minPricePaise,
+    providers,
+    display: emiDisplayOf(settings),
+    placements: { ...settings.placements },
+  }
 }
 
 /** The settings after a save: fields the patch leaves out keep their saved value. */

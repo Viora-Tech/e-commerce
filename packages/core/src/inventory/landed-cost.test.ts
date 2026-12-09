@@ -2,6 +2,7 @@
 import {
   INBOUND_SHIPMENT_STATUS_VALUES,
   PURCHASE_CHARGE_KIND_VALUES,
+  PURCHASE_LINE_KIND_VALUES,
   SPLIT_METHOD_VALUES,
 } from '@commerce/db'
 import { describe, expect, it } from 'vitest'
@@ -15,8 +16,10 @@ import {
   defaultSplitMethod,
   divRound,
   INBOUND_SHIPMENT_STATUSES,
+  isFreeLine,
   minorToText,
   PURCHASE_CHARGE_KINDS,
+  PURCHASE_LINE_KINDS,
   parseAmountMinor,
   parseFxRate,
   revaluedCost,
@@ -49,6 +52,86 @@ describe('the lists match the database', () => {
     expect([...PURCHASE_CHARGE_KINDS]).toEqual([...PURCHASE_CHARGE_KIND_VALUES])
     expect([...SPLIT_METHODS]).toEqual([...SPLIT_METHOD_VALUES])
     expect([...INBOUND_SHIPMENT_STATUSES]).toEqual([...INBOUND_SHIPMENT_STATUS_VALUES])
+    expect([...PURCHASE_LINE_KINDS]).toEqual([...PURCHASE_LINE_KIND_VALUES])
+  })
+})
+
+describe('free samples and replacements', () => {
+  // a and b are paid lines; s is a free sample worth 0 that still weighs and counts.
+  const lines = [
+    line('a', { goodsPaise: 3000, weightGrams: 100, quantity: 1 }),
+    line('b', { goodsPaise: 1000, weightGrams: 300, quantity: 3 }),
+    line('s', { goodsPaise: 0, weightGrams: 500, quantity: 2, free: true }),
+  ]
+  const lineIds = ['a', 'b', 's']
+  const shareOf = (method: CostCharge['splitMethod'], over: Partial<CostCharge> = {}) => {
+    const r = computeLandedCosts(lines, [charge({ splitMethod: method, lineIds, ...over })])
+    return { r, s: r.lines.find((l) => l.lineId === 's') }
+  }
+
+  it('knows which lines are free', () => {
+    expect(isFreeLine('sample', 0)).toBe(true)
+    expect(isFreeLine('sample', 500)).toBe(true)
+    expect(isFreeLine('replacement', 0)).toBe(true)
+    expect(isFreeLine('replacement', 500)).toBe(false)
+    expect(isFreeLine('normal', 0)).toBe(false)
+  })
+
+  it('leaves a sample out of by value, by weight and by quantity', () => {
+    for (const method of ['by_value', 'by_weight', 'by_quantity'] as const) {
+      const { r, s } = shareOf(method)
+      expect(s).toMatchObject({ chargesPaise: 0, landedTotalPaise: 0, landedUnitPaise: 0 })
+      expect(sum(r.charges[0]?.splits.map((x) => x.amountPaise) ?? [])).toBe(1000)
+      expect(r.charges[0]?.splits.some((x) => x.lineId === 's')).toBe(false)
+      expect(r.warnings).toEqual([])
+    }
+    // By weight: 100 g : 900 g between the paid lines only.
+    const { r } = shareOf('by_weight')
+    expect(r.charges[0]?.splits).toEqual([
+      { lineId: 'a', amountPaise: 100 },
+      { lineId: 'b', amountPaise: 900 },
+    ])
+  })
+
+  it('leaves a sample out of specific lines even when it was picked', () => {
+    const { r, s } = shareOf('specific_lines', { splitLineIds: ['b', 's'] })
+    expect(s?.chargesPaise).toBe(0)
+    expect(r.lines.find((l) => l.lineId === 'b')?.chargesPaise).toBe(1000)
+  })
+
+  it('takes manual amounts that give a sample nothing, and refuses ones that give it some', () => {
+    const ok = shareOf('manual', {
+      manualSplits: [
+        { lineId: 'a', amountPaise: 400 },
+        { lineId: 'b', amountPaise: 600 },
+        { lineId: 's', amountPaise: 0 },
+      ],
+    })
+    expect(ok.r.warnings).toEqual([])
+    expect(ok.s?.chargesPaise).toBe(0)
+    const bad = shareOf('manual', {
+      manualSplits: [
+        { lineId: 'a', amountPaise: 400 },
+        { lineId: 's', amountPaise: 600 },
+      ],
+    })
+    expect(bad.r.warnings[0]?.code).toBe('manual_mismatch')
+    expect(bad.s?.chargesPaise).toBe(0)
+  })
+
+  it('puts a charge in no cost when every line is free, without dividing by zero', () => {
+    const free = [
+      line('s', { goodsPaise: 0, quantity: 2, free: true }),
+      line('t', { goodsPaise: 0, quantity: 1, weightGrams: null, free: true }),
+    ]
+    for (const method of SPLIT_METHODS) {
+      const r = computeLandedCosts(free, [
+        charge({ splitMethod: method, lineIds: ['s', 't'], splitLineIds: ['s'] }),
+      ])
+      expect(r.warnings).toEqual([{ code: 'only_free_lines', chargeId: 'c1' }])
+      expect(r.charges[0]?.splits).toEqual([])
+      expect(r.lines.map((l) => l.landedUnitPaise)).toEqual([0, 0])
+    }
   })
 })
 

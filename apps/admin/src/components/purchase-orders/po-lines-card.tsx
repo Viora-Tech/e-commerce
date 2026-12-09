@@ -17,7 +17,8 @@ import { purchaseOrderFormContent } from '@/data/inventory'
 import { useCopy } from '@/hooks/use-copy'
 import { formatMinor } from '@/lib/money'
 import { routes } from '@/lib/routes'
-import { addPickedLines, type PoLine, toCount } from './form-state'
+import { addPickedLines, isFreePoLine, type PoLine, toCount, withKind } from './form-state'
+import LineKindField from './line-kind-field'
 import LineWeightInput from './line-weight-input'
 
 type PoLinesCardProps = {
@@ -38,7 +39,8 @@ type PoLinesCardProps = {
   onChange: (lines: PoLine[]) => void
 }
 
-const ROW = 'grid-cols-[minmax(0,1fr)_4.5rem_6.5rem_5.5rem_6rem_6.5rem_2.5rem]'
+/** Narrow fixed columns leave the product name and SKU the rest; below 44rem the list scrolls. */
+const ROW = 'grid-cols-[minmax(0,1fr)_4rem_6.5rem_5.5rem_5.5rem_5.5rem_2.5rem] gap-2'
 
 function arrived(line: PoLine): string {
   const base = `${line.received} / ${toCount(line.quantity)}`
@@ -46,7 +48,11 @@ function arrived(line: PoLine): string {
 }
 
 function badPrice(line: PoLine, currency: PurchaseCurrency): boolean {
-  return line.unitPrice.trim() !== '' && parseAmountMinor(line.unitPrice, currency) === null
+  return (
+    !isFreePoLine(line) &&
+    line.unitPrice.trim() !== '' &&
+    parseAmountMinor(line.unitPrice, currency) === null
+  )
 }
 
 /**
@@ -74,9 +80,14 @@ export default function PoLinesCard({
 
   const lineTotal = (line: PoLine) =>
     formatMinor(
-      toCount(line.quantity) * (parseAmountMinor(line.unitPrice, currency) ?? 0),
+      isFreePoLine(line)
+        ? 0
+        : toCount(line.quantity) * (parseAmountMinor(line.unitPrice, currency) ?? 0),
       currency,
     )
+
+  const kindLine = (index: number, next: Partial<Pick<PoLine, 'kind' | 'paidOriginal'>>) =>
+    onChange(lines.map((l, i) => (i === index ? withKind(l, next) : l)))
 
   // Event handlers
   const handlePick = (picked: PickedProducts) => onChange(addPickedLines(lines, picked, currency))
@@ -106,107 +117,120 @@ export default function PoLinesCard({
           body={copy.empty}
         />
       ) : (
-        <ul className="flex flex-col">
-          <li
-            className={`hidden h-10 ${ROW} items-center gap-3 border-line border-y bg-muted/50 px-5 text-caption font-medium text-muted-foreground sm:grid`}
-          >
-            <span />
-            <span className="text-right">{copy.quantity}</span>
-            <span className="text-right">
-              {copy.cost} ({currency})
-            </span>
-            <span className="text-right">{copy.weight}</span>
-            <span>{copy.hsn}</span>
-            <span className="text-right">{showReceived ? copy.received : copy.lineTotal}</span>
-            <span />
-          </li>
-          {lines.map((line, i) => (
+        <div className="overflow-x-auto">
+          <ul className="flex min-w-[44rem] flex-col">
             <li
-              key={line.variantId}
-              className={`grid ${ROW} items-center gap-3 border-line border-b px-5 py-3 last:border-b-0`}
+              className={`grid h-10 ${ROW} items-center border-line border-y bg-muted/50 px-5 text-caption font-medium text-muted-foreground`}
             >
-              <span className="flex min-w-0 items-center gap-3">
-                <KitThumb src={line.imageUrl} alt="" />
-                <span className="flex min-w-0 flex-col">
-                  <Tooltip>
-                    <TooltipTrigger render={<span className="flex min-w-0 text-body" />}>
-                      {line.productId ? (
-                        <a
-                          href={routes.products.detail(line.productId)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="group/title flex min-w-0 items-center gap-1 hover:underline"
-                        >
-                          <span className="truncate">{variantLabel(line)}</span>
-                          <ExternalLink
-                            aria-hidden="true"
-                            className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover/title:opacity-100 group-focus-visible/title:opacity-100"
-                          />
-                          <span className="sr-only">{copy.openProduct}</span>
-                        </a>
-                      ) : (
-                        <span className="truncate">{variantLabel(line)}</span>
-                      )}
-                    </TooltipTrigger>
-                    <TooltipContent className="max-w-sm">{variantLabel(line)}</TooltipContent>
-                  </Tooltip>
-                  <span className="truncate text-caption text-muted-foreground">
-                    {line.sku ?? copy.noSku}
-                  </span>
-                </span>
+              <span />
+              <span className="text-right">{copy.quantity}</span>
+              <span className="text-right">
+                {copy.cost} ({currency})
               </span>
-              <Input
-                aria-label={copy.quantity}
-                value={line.quantity}
-                inputMode="numeric"
-                disabled={locked}
-                className="text-right tabular-nums"
-                onChange={(e) => patchLine(i, { quantity: e.target.value })}
-              />
-              <Input
-                aria-label={copy.cost}
-                value={line.unitPrice}
-                inputMode="decimal"
-                placeholder="0"
-                disabled={pricesLocked}
-                aria-invalid={badPrice(line, currency) || undefined}
-                className="text-right tabular-nums"
-                onChange={(e) => patchLine(i, { unitPrice: e.target.value })}
-              />
-              <LineWeightInput
-                purchaseOrderId={purchaseOrderId}
-                variantId={line.variantId}
-                grams={weights[line.variantId] ?? null}
-              />
-              <Input
-                aria-label={copy.hsn}
-                value={line.hsnCode}
-                inputMode="numeric"
-                maxLength={8}
-                placeholder="0000"
-                disabled={hsnLocked}
-                className="tabular-nums"
-                onChange={(e) => patchLine(i, { hsnCode: e.target.value })}
-              />
-              <span className="text-right text-body tabular-nums">
-                {showReceived ? arrived(line) : lineTotal(line)}
-              </span>
-              {locked || line.received + line.rejected > 0 ? (
-                <span />
-              ) : (
-                <Button
-                  variant="outline"
-                  size="icon"
-                  aria-label={copy.remove}
-                  title={copy.remove}
-                  onClick={() => handleRemove(i)}
-                >
-                  <Trash2 aria-hidden="true" />
-                </Button>
-              )}
+              <span className="text-right">{copy.weight}</span>
+              <span>{copy.hsn}</span>
+              <span className="text-right">{showReceived ? copy.received : copy.lineTotal}</span>
+              <span />
             </li>
-          ))}
-        </ul>
+            {lines.map((line, i) => (
+              <li
+                key={line.variantId}
+                className="flex flex-col gap-2 border-line border-b px-5 py-3 last:border-b-0"
+              >
+                <div className={`grid ${ROW} items-center`}>
+                  <span className="flex min-w-0 items-center gap-2">
+                    <KitThumb src={line.imageUrl} alt="" />
+                    <span className="flex min-w-0 flex-col">
+                      <Tooltip>
+                        <TooltipTrigger render={<span className="flex min-w-0 text-body" />}>
+                          {line.productId ? (
+                            <a
+                              href={routes.products.detail(line.productId)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="group/title flex min-w-0 items-center gap-1 hover:underline"
+                            >
+                              <span className="truncate">{variantLabel(line)}</span>
+                              <ExternalLink
+                                aria-hidden="true"
+                                className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover/title:opacity-100 group-focus-visible/title:opacity-100"
+                              />
+                              <span className="sr-only">{copy.openProduct}</span>
+                            </a>
+                          ) : (
+                            <span className="truncate">{variantLabel(line)}</span>
+                          )}
+                        </TooltipTrigger>
+                        <TooltipContent className="max-w-sm">{variantLabel(line)}</TooltipContent>
+                      </Tooltip>
+                      <span className="truncate text-caption text-muted-foreground">
+                        {line.sku ?? copy.noSku}
+                      </span>
+                    </span>
+                  </span>
+                  <Input
+                    aria-label={copy.quantity}
+                    value={line.quantity}
+                    inputMode="numeric"
+                    disabled={locked}
+                    className="text-right tabular-nums"
+                    onChange={(e) => patchLine(i, { quantity: e.target.value })}
+                  />
+                  <Input
+                    aria-label={copy.cost}
+                    value={line.unitPrice}
+                    inputMode="decimal"
+                    placeholder="0"
+                    disabled={pricesLocked || isFreePoLine(line)}
+                    aria-invalid={badPrice(line, currency) || undefined}
+                    className="text-right tabular-nums"
+                    onChange={(e) => patchLine(i, { unitPrice: e.target.value })}
+                  />
+                  <LineWeightInput
+                    purchaseOrderId={purchaseOrderId}
+                    variantId={line.variantId}
+                    grams={weights[line.variantId] ?? null}
+                  />
+                  <Input
+                    aria-label={copy.hsn}
+                    value={line.hsnCode}
+                    inputMode="numeric"
+                    maxLength={8}
+                    placeholder="0000"
+                    disabled={hsnLocked}
+                    className="tabular-nums"
+                    onChange={(e) => patchLine(i, { hsnCode: e.target.value })}
+                  />
+                  <span className="text-right text-body tabular-nums">
+                    {showReceived ? arrived(line) : lineTotal(line)}
+                  </span>
+                  {locked || line.received + line.rejected > 0 ? (
+                    <span />
+                  ) : (
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      aria-label={copy.remove}
+                      title={copy.remove}
+                      onClick={() => handleRemove(i)}
+                    >
+                      <Trash2 aria-hidden="true" />
+                    </Button>
+                  )}
+                </div>
+                {!pricesLocked || line.kind !== 'normal' ? (
+                  <div className="pl-10">
+                    <LineKindField
+                      line={line}
+                      editable={!pricesLocked}
+                      onChange={(next) => kindLine(i, next)}
+                    />
+                  </div>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       {locked ? null : (
         <SelectProductsDialog open={picking} onOpenChange={setPicking} onConfirm={handlePick} />

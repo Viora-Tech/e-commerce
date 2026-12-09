@@ -1,0 +1,129 @@
+---
+title: Check the landed cost
+description: Read the Landed cost table on a purchase order or shipment, spot mistakes, and fix charges, rates and prices even after the stock is in.
+---
+
+# Check the landed cost
+
+The **Landed cost** card shows what each unit really cost you: the supplier's price plus its
+share of freight, duty and clearing. GST and IGST you claim back are left out. Check it before
+and after you receive.
+
+## What this is for
+
+- Catching a typing mistake before it reaches your profit reports.
+- Seeing which product carries which charge.
+- Fixing a wrong charge or rate later, without redoing the order.
+
+## How it works
+
+```mermaid
+flowchart LR
+  g["Goods<br/>price × rate"] --> pu["Per unit<br/>(Goods + Charges) ÷ Qty"]
+  c["Charges<br/>its share, no GST/IGST"] --> pu
+  pu -->|"Receive"| cn["Cost now<br/>average of stock"]
+```
+
+## The columns
+
+| Column | What it shows |
+| --- | --- |
+| **Product** | The product and variant. |
+| **Qty** | Units ordered. |
+| **Goods** | Quantity × unit price, in rupees at the order's exchange rate. |
+| **Charges** | This line's share of charges that are in cost. |
+| **Per unit** | (Goods + Charges) ÷ Qty. The landed cost of one unit. |
+| **Cost now** | The product's current average cost across all your stock. **Not set** if it has none yet. |
+
+Under the table: **Goods**, **Charges in cost**, **IGST and other input credit**, **GST on
+bills** and **Landed total**.
+
+<Screenshot
+  name="Purchase order, Landed cost card"
+  caption="The Landed cost card of purchase order #PO1: four products with Qty, Goods, Charges, Per unit and Cost now, and the totals for goods, charges in cost, IGST and other input credit, GST on bills and the landed total."
+/>
+
+<Steps>
+
+### Compare the totals with your bills
+
+- **Goods** should match the supplier invoice total × the exchange rate.
+- **Charges in cost** should match BCD + SWS + freight + CHA (before GST) + other bills.
+- **IGST and other input credit** should match the IGST on the Bill of Entry.
+- **GST on bills** should match the GST on the service bills.
+
+### Look at Per unit for each product
+
+Compare it with the old **Cost now** and with what you expect. A per-unit cost 85 times too big
+usually means rupees were typed on a dollar order. A ₹0 for a product you paid for means its
+unit price is empty.
+
+### Look for samples
+
+A free sample has a **Sample** badge and shows **Per unit ₹0**. A product with a cost of ₹0
+and no badge is probably a sample whose line type is still **Normal**. See
+[Free samples](/merchant-guide/stock/free-samples).
+
+### Fix what is wrong
+
+- **A charge is wrong**: click **Edit** on it, change it, click **Save charge**.
+- **A charge should not be there**: click **Remove**, then **Remove charge**.
+- **The exchange rate is wrong**: change it in the order's **Currency** card and save.
+- **A unit price is wrong**: change it in **Products** and save.
+
+You see **Costs updated**, and the table changes at once.
+
+</Steps>
+
+<Callout type="info">
+Charges can always be added, edited or removed. Once an order is fully received you can still
+correct its **unit prices** and **exchange rate**; products and quantities are fixed. While an
+order on an inbound shipment is only partly received, its prices are fixed too.
+</Callout>
+
+## What happens to stock already received
+
+When a charge, rate or price changes after receiving, the stock is **revalued**: the difference
+goes onto the units **still on your shelf**. Units already sold keep the cost they sold at.
+
+**Example.** You received 10 shawls at ₹1,000 and sold 4. A ₹1,000 CHA bill arrives late: ₹100
+a shawl. The 6 still on hand go up to ₹1,100. Remove or fix the charge later and the cost moves
+back the same way.
+
+To also move the cost on orders already sold, tick **Also update the cost on orders already
+sold** when you save. It only changes sold lines of these products that have no cost yet, or
+that this purchase order already costed. Lines costed by another order or by hand never change.
+Stock does not change.
+
+## Common problems and fixes
+
+| Problem | Fix |
+| --- | --- |
+| **Charges** is ₹0 on every product | No charges yet, or the shipment's charges are on another shipment. Check **Shared charges**. |
+| One product has far more freight than the others | It is heavy, or the others have no weight. Check **Weight (g)** on each. |
+| A yellow warning under the charges | Read it. See [When a split can't be done](/merchant-guide/stock/split-a-charge). |
+| **Cost now** didn't change after a fix | Nothing of this order is on your shelf any more, or the order isn't received yet. |
+| Profit for past orders is still wrong | Save again with **Also update the cost on orders already sold** ticked. |
+
+## FAQ
+
+<Faq>
+
+<FaqItem question="Why is Cost now different from Per unit?">
+
+**Per unit** is this order only. **Cost now** is the average of all the stock you hold,
+including older stock at its own cost.
+
+</FaqItem>
+
+<FaqItem question="Does removing a charge change sold orders?">
+
+No, unless you tick **Also update the cost on orders already sold**.
+
+</FaqItem>
+
+</Faq>
+
+## Related guides
+
+<RelatedGuides ids={['add-import-charges', 'receive-stock', 'profit', 'import-checklist']} />

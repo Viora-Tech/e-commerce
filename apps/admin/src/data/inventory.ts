@@ -271,6 +271,17 @@ export const purchaseOrderFormContent = {
     weightSaved: 'Weight saved on the product',
     weightFailed: 'Couldn’t save the weight',
     weightInvalid: 'Enter the weight in whole grams',
+    /** What the line is (0291): normal, a free sample or a replacement. */
+    kind: 'Line type',
+    kinds: { normal: 'Normal', sample: 'Free sample', replacement: 'Replacement' },
+    paidQuestion: 'Did you pay for the original?',
+    paidYes: 'Yes',
+    paidNo: 'No',
+    paidHint: {
+      yes: 'It costs what you paid for the original: keep its price.',
+      no: 'It costs nothing: price 0, and no freight or duty is added to it.',
+    },
+    sampleHint: 'Free: price 0, and no freight or duty is added to it.',
   },
   cost: {
     heading: 'Cost summary',

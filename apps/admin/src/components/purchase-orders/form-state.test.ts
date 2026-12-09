@@ -1,6 +1,13 @@
 /** SOURCE OF TRUTH: purchase order form state: adding lines from the Select products dialog */
 import { describe, expect, it } from 'vitest'
-import { addPickedLines, type PickedForPo, type PoLine } from './form-state'
+import {
+  addPickedLines,
+  emptyPoForm,
+  type PickedForPo,
+  type PoLine,
+  toInput,
+  withKind,
+} from './form-state'
 
 const product = (
   title: string,
@@ -29,6 +36,8 @@ const existing: PoLine = {
   hsnCode: '85044030',
   received: 0,
   rejected: 0,
+  kind: 'normal',
+  paidOriginal: true,
 }
 
 describe('addPickedLines', () => {
@@ -94,5 +103,28 @@ describe('addPickedLines', () => {
 
   it('returns the same lines when nothing new was ticked', () => {
     expect(addPickedLines([existing], [], 'INR')).toEqual([existing])
+  })
+})
+
+describe('free samples and replacements', () => {
+  const save = (line: PoLine) =>
+    toInput({ ...emptyPoForm('loc'), lines: [line] }, undefined).lines[0]
+
+  it('clears the prefilled price to 0 for a free sample and puts it back for a normal line', () => {
+    const sample = withKind(existing, { kind: 'sample' })
+    expect(sample).toMatchObject({ kind: 'sample', unitPrice: '0', heldPrice: '450' })
+    expect(save(sample)).toMatchObject({ kind: 'sample', unitPriceMinor: 0 })
+    const back = withKind(sample, { kind: 'normal' })
+    expect(back).toMatchObject({ kind: 'normal', unitPrice: '450' })
+    expect(save(back)).toMatchObject({ kind: 'normal', unitPriceMinor: 45_000 })
+  })
+
+  it('keeps the price of a replacement whose original was paid for, and drops it when not', () => {
+    const paid = withKind(existing, { kind: 'replacement' })
+    expect(save(paid)).toMatchObject({ kind: 'replacement', unitPriceMinor: 45_000 })
+    const unpaid = withKind(paid, { paidOriginal: false })
+    expect(unpaid.unitPrice).toBe('0')
+    expect(save(unpaid)).toMatchObject({ kind: 'replacement', unitPriceMinor: 0 })
+    expect(withKind(unpaid, { paidOriginal: true }).unitPrice).toBe('450')
   })
 })

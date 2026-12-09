@@ -1,4 +1,10 @@
-import type { EmiOffersContext, EmiPlan, EmiProviderOffer } from '@commerce/blocks'
+import type {
+  EmiBankOffer,
+  EmiOfferDisplay,
+  EmiOffersContext,
+  EmiPlan,
+  EmiProviderOffer,
+} from '@commerce/blocks'
 import { EMI_TENURES_MONTHS, monthlyEmiPaise } from '@commerce/core/emi'
 import { bestPlanPerTenure, type RazorpayEmiBankTerms, razorpayBanksFor } from './razorpay-plans'
 import { type SnapmintPlanTerms, snapmintPlansFor } from './snapmint-plans'
@@ -12,19 +18,56 @@ export type { SnapmintPlanTerms } from './snapmint-plans'
  * for everything else).
  */
 
-/** One provider the product page shows, as the server resolved it. Serialisable. */
+/**
+ * One provider the product page shows, as the server resolved it. Serialisable. `minPaise`: the
+ * merchant's lowest order amount for this provider (absent: only the app's own minimum).
+ */
 export type EmiProviderConfig =
   /** `banks`: the merchant's card EMI banks from Razorpay; null or absent when not read. */
-  | { id: 'razorpay'; razorpayKeyId: string | null; banks?: RazorpayEmiBankTerms[] | null }
+  | {
+      id: 'razorpay'
+      razorpayKeyId: string | null
+      banks?: RazorpayEmiBankTerms[] | null
+      minPaise?: number | undefined
+    }
   | { id: 'cashfree' }
   /** `terms`: the merchant's plans from Snapmint; null when they could not be read. */
-  | { id: 'snapmint'; terms: SnapmintPlanTerms[] | null }
+  | { id: 'snapmint'; terms: SnapmintPlanTerms[] | null; minPaise?: number | undefined }
+
+/** What the widget shows besides the plans (`emiDisplayOf` in `./offer`). Serialisable. */
+export type EmiDisplayConfig = {
+  /** Razorpay tenures shown as No Cost EMI (₹0 interest). Display only. */
+  noCostMonths: number[]
+  /** The merchant's offers line; null hides it. */
+  offersText: string | null
+  /** "Secured by Razorpay" under the widget. */
+  securedBy: boolean
+  /** Snapmint's part paid now in its plans. */
+  showDownPayment: boolean
+  /** Razorpay's card EMI kinds shoppers can use. */
+  cardKinds: { credit: boolean; debit: boolean }
+  /** Razorpay's cardless EMI or pay later is on: said in the Cardless tab. */
+  laterAtPayment: boolean
+}
+
+/** Where the store shows the offer. Serialisable. */
+export type EmiPlacementsConfig = {
+  productPage: boolean
+  cart: boolean
+  checkout: boolean
+  tiles: boolean
+  offersLine: boolean
+  securedBy: boolean
+}
 
 /** What the storefront needs to draw offers for any price on the page. Serialisable. */
 export type EmiOffersConfig = {
   minPricePaise: number
   /** The providers that are on and ready, in the store's order. */
   providers: EmiProviderConfig[]
+  /** Absent on configs built before 9 Dec 2026: everything shows as it did. */
+  display?: EmiDisplayConfig | undefined
+  placements?: EmiPlacementsConfig | undefined
 }
 
 /** The config with the merchant's Snapmint plans filled in (read by the server after the settings). */
@@ -35,7 +78,7 @@ export function withSnapmintTerms(
   if (!config) return null
   return {
     ...config,
-    providers: config.providers.map((p) => (p.id === 'snapmint' ? { id: p.id, terms } : p)),
+    providers: config.providers.map((p) => (p.id === 'snapmint' ? { ...p, terms } : p)),
   }
 }
 
@@ -66,16 +109,45 @@ function estimatedPlans(pricePaise: number): EmiPlan[] {
   }))
 }
 
+/** A plan the merchant made No Cost EMI: the price split evenly, nothing added. Display only. */
+function noCostPlan(plan: EmiPlan, pricePaise: number): EmiPlan {
+  return {
+    ...plan,
+    monthlyPaise: Math.ceil(pricePaise / plan.months),
+    noCost: true,
+    extraPaise: null,
+  }
+}
+
+/** The banks with the merchant's No Cost EMI months applied and the card kinds they turned off left out. */
+function shownBanks(
+  banks: EmiBankOffer[],
+  pricePaise: number,
+  display: EmiDisplayConfig | undefined,
+): EmiBankOffer[] {
+  const months = display?.noCostMonths ?? []
+  const kinds = display?.cardKinds ?? { credit: true, debit: true }
+  return banks
+    .filter((b) => (b.debit ? kinds.debit : kinds.credit))
+    .map((b) => {
+      const plans = b.plans.map((p) => (months.includes(p.months) ? noCostPlan(p, pricePaise) : p))
+      return { ...b, plans, monthlyPaise: Math.min(...plans.map((p) => p.monthlyPaise)) }
+    })
+}
+
 /**
- * One provider's plans for a price; null when it has none (Snapmint outside its price range,
- * Razorpay with no bank offering card EMI at this price).
+ * One provider's plans for a price; null when it has none (below the merchant's lowest order
+ * amount for it, Snapmint outside its price range, Razorpay with no bank offering card EMI at
+ * this price). `display` applies the merchant's No Cost EMI months and card kinds to Razorpay.
  */
 export function providerOfferFor(
   provider: EmiProviderConfig,
   pricePaise: number,
+  display?: EmiDisplayConfig | undefined,
 ): EmiProviderOffer | null {
+  if ('minPaise' in provider && provider.minPaise && pricePaise < provider.minPaise) return null
   if (provider.id === 'razorpay' && provider.banks) {
-    const banks = razorpayBanksFor(pricePaise, provider.banks)
+    const banks = shownBanks(razorpayBanksFor(pricePaise, provider.banks), pricePaise, display)
     const plans = bestPlanPerTenure(banks)
     if (plans.length === 0) return null
     return {
@@ -88,9 +160,10 @@ export function providerOfferFor(
     }
   }
   const own = provider.id === 'snapmint' && provider.terms
-  const plans = own
-    ? snapmintPlansFor(pricePaise, provider.terms ?? [])
-    : estimatedPlans(pricePaise)
+  const months = provider.id === 'razorpay' ? (display?.noCostMonths ?? []) : []
+  const plans = (
+    own ? snapmintPlansFor(pricePaise, provider.terms ?? []) : estimatedPlans(pricePaise)
+  ).map((p) => (months.includes(p.months) ? noCostPlan(p, pricePaise) : p))
   if (plans.length === 0) return null
   return {
     id: provider.id,
@@ -98,6 +171,17 @@ export function providerOfferFor(
     estimate: !own,
     plans,
     razorpayKeyId: provider.id === 'razorpay' ? provider.razorpayKeyId : null,
+  }
+}
+
+/** The display a shopper's sheet needs, from the config's (absent: the look before 9 Dec 2026). */
+function offerDisplay(display: EmiDisplayConfig | undefined): EmiOfferDisplay | undefined {
+  if (!display) return undefined
+  return {
+    offersText: display.offersText,
+    securedBy: display.securedBy,
+    showDownPayment: display.showDownPayment,
+    laterAtPayment: display.laterAtPayment,
   }
 }
 
@@ -126,7 +210,7 @@ export function emiOfferFor(
 ): EmiOffersContext | null {
   if (!config || pricePaise <= 0 || pricePaise < config.minPricePaise) return null
   const providers = config.providers
-    .map((p) => providerOfferFor(p, pricePaise))
+    .map((p) => providerOfferFor(p, pricePaise, config.display))
     .filter((o): o is EmiProviderOffer => o !== null)
   const cheapest = cheapestOffer(providers)
   if (!cheapest) return null
@@ -135,5 +219,6 @@ export function emiOfferFor(
     monthlyPaise: cheapest.monthlyPaise,
     cheapest: cheapest.id,
     providers,
+    ...(config.display ? { display: offerDisplay(config.display) } : {}),
   }
 }

@@ -1,0 +1,761 @@
+/* EMI & pay later (Figma "EMI · Redesign", 8 Dec 2026): the product page's two cards, the cart's
+   and checkout's one line, and the "EMI options" sheet (a panel from the right on desktop, a
+   bottom sheet on phones). Colours come from the theme tokens, mixed with the page's own ink and
+   background, so it follows light and dark themes; bank and lender logos sit on white tiles. */
+.emi-offers {
+  --emi-good: color-mix(in srgb, var(--color-success) 72%, var(--color-ink));
+  --emi-soft: color-mix(in srgb, var(--color-ink) 4%, var(--color-bg));
+  --emi-later: color-mix(in srgb, var(--color-brand) 70%, var(--color-ink));
+  margin-top: 0.75rem;
+}
+
+.emi-widget {
+  display: grid;
+  gap: 0.625rem;
+}
+
+/* The two cards. */
+.emi-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.625rem;
+}
+
+.emi-cards--one {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.emi-card {
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0.875rem 1rem;
+  border: 0.0625rem solid var(--color-line);
+  border-radius: 0.75rem;
+  background: var(--emi-soft);
+  color: var(--color-ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: border-color 0.15s ease-out;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .emi-card:hover,
+  .emi-line:hover {
+    border-color: color-mix(in srgb, var(--color-ink) 35%, var(--color-bg));
+  }
+}
+
+.emi-card:focus-visible,
+.emi-line:focus-visible,
+.emi-tabs__tab:focus-visible,
+.emi-row__head:focus-visible,
+.emi-sheet__close:focus-visible,
+.emi-sheet__more:focus-visible,
+.emi-pick__buy:focus-visible {
+  outline: 0.125rem solid var(--color-brand);
+  outline-offset: 0.125rem;
+}
+
+.emi-card__from {
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+}
+
+.emi-card__from strong {
+  color: var(--color-ink);
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.emi-card__per {
+  margin-inline-start: 0.125rem;
+}
+
+.emi-card__logos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 1.75rem;
+}
+
+.emi-card__more {
+  display: inline-flex;
+  align-items: center;
+  height: 1.75rem;
+  padding: 0 0.5rem;
+  border: 0.0625rem solid var(--color-line);
+  border-radius: 0.375rem;
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.emi-card__go,
+.emi-line__go {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--color-ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Badges: "No Cost EMI", "EMI on cards", "Cardless EMI · Pay later". */
+.emi-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.125rem 0.5rem;
+  border: 0.0625rem solid var(--color-line);
+  border-radius: 62.5rem;
+  color: var(--color-muted);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.emi-badge--good {
+  border-color: color-mix(in srgb, var(--color-success) 40%, transparent);
+  background: color-mix(in srgb, var(--color-success) 14%, transparent);
+  color: var(--emi-good);
+}
+
+.emi-badge--later {
+  border-color: color-mix(in srgb, var(--color-brand) 40%, transparent);
+  background: color-mix(in srgb, var(--color-brand) 14%, transparent);
+  color: var(--emi-later);
+}
+
+/* Logos on white tiles, the same on light and dark pages. */
+.emi-logo {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  border: 0.0625rem solid #e5e7eb;
+  border-radius: 0.375rem;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.emi-logo--sm {
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0.25rem;
+}
+
+.emi-logo--md {
+  width: 2rem;
+  height: 2rem;
+  padding: 0.3125rem;
+}
+
+.emi-logo--wide {
+  width: 4.5rem;
+}
+
+.emi-logo img,
+.emi-wordmark img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.emi-logo__name {
+  color: #3f3f46;
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.emi-wordmark {
+  display: inline-flex;
+  align-items: center;
+  width: 4.875rem;
+  height: 1.75rem;
+  padding: 0.3125rem 0.5rem;
+  border: 0.0625rem solid #e5e7eb;
+  border-radius: 0.375rem;
+  background: #ffffff;
+}
+
+/* The merchant's offers line and the "Secured by Razorpay" line. */
+.emi-offers-line {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  margin: 0;
+  padding: 0.625rem 0.875rem;
+  border: 0.0625rem solid color-mix(in srgb, var(--color-brand) 35%, var(--color-line));
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, var(--color-brand) 8%, var(--color-bg));
+  font-size: 0.8125rem;
+}
+
+.emi-offers-line__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  border-radius: 62.5rem;
+  background: var(--color-brand);
+  color: var(--color-bg);
+  font-size: 0.6875rem;
+  font-weight: 700;
+}
+
+.emi-secured {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.6875rem;
+}
+
+.emi-secured strong {
+  color: var(--color-ink);
+  font-weight: 700;
+}
+
+.emi-secured__mark {
+  width: 0.6875rem;
+  height: 0.6875rem;
+}
+
+/* The one line in the cart and at checkout. */
+.emi-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 0.0625rem solid var(--color-line);
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 0.8125rem;
+  text-align: start;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: border-color 0.15s ease-out;
+}
+
+/* The sheet: a panel from the right edge, full height. */
+.emi-sheet {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(32.5rem, 100vw);
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-inline-start: 0.0625rem solid var(--color-line);
+  background: var(--color-bg);
+  color: var(--color-ink);
+  overflow: hidden;
+}
+
+.emi-sheet::backdrop {
+  background-color: rgb(0 0 0 / 55%);
+}
+
+.emi-sheet__panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.emi-sheet__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 1.25rem 1.5rem 0.75rem;
+}
+
+.emi-sheet__titles {
+  flex: 1 1 auto;
+  display: grid;
+  gap: 0.25rem;
+}
+
+.emi-sheet__title {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.emi-sheet__subtitle {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+}
+
+.emi-sheet__close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 0.0625rem solid var(--color-line);
+  border-radius: 0.625rem;
+  background: transparent;
+  color: var(--color-muted);
+  cursor: pointer;
+}
+
+.emi-tabs {
+  display: flex;
+  gap: 1.25rem;
+  padding: 0 1.5rem;
+  border-bottom: 0.0625rem solid var(--color-line);
+  overflow-x: auto;
+}
+
+.emi-tabs__tab {
+  flex: none;
+  padding: 0.5rem 0 0.625rem;
+  border: 0;
+  border-bottom: 0.125rem solid transparent;
+  background: transparent;
+  color: var(--color-muted);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.emi-tabs__tab[aria-selected="true"] {
+  border-bottom-color: var(--color-brand);
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+.emi-tabs__short {
+  display: none;
+}
+
+.emi-sheet__body {
+  flex: 1 1 auto;
+  display: grid;
+  align-content: start;
+  gap: 0.625rem;
+  padding: 1rem 1.5rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.emi-sheet__lead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+}
+
+.emi-sheet__note {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.emi-sheet__more {
+  justify-self: start;
+  padding: 0.25rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-brand);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* One bank or lender, opening onto its tenures. */
+.emi-row {
+  border: 0.0625rem solid var(--color-line);
+  border-radius: 0.75rem;
+}
+
+.emi-row[open] {
+  border-color: color-mix(in srgb, var(--color-brand) 55%, var(--color-line));
+  background: var(--emi-soft);
+}
+
+.emi-row__head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 0.875rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.emi-row__head::-webkit-details-marker {
+  display: none;
+}
+
+.emi-row__titles {
+  flex: 1 1 auto;
+  display: grid;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.emi-row__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.emi-row__sub {
+  color: var(--color-muted);
+  font-size: 0.75rem;
+}
+
+.emi-row__from {
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.emi-row[open] .emi-row__from {
+  display: none;
+}
+
+.emi-row__head .icon {
+  flex: none;
+  color: var(--color-muted);
+  transition: transform 0.15s ease-out;
+}
+
+.emi-row[open] > .emi-row__head .icon {
+  transform: rotate(180deg);
+}
+
+/* Tenure | Monthly | Interest | Total. */
+.emi-table {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0 0.625rem 0.75rem;
+}
+
+.emi-table__head,
+.emi-table__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) 1fr 0.9fr 1fr;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.5rem;
+}
+
+.emi-table__head {
+  color: var(--color-muted);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.emi-table__head > :last-child,
+.emi-table__total {
+  text-align: end;
+}
+
+.emi-table__row {
+  border: 0.0625rem solid transparent;
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.emi-table__row.is-picked {
+  border-color: var(--color-brand);
+  background: color-mix(in srgb, var(--color-brand) 12%, transparent);
+}
+
+.emi-table__tenure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.emi-table__tenure input {
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  accent-color: var(--color-brand);
+}
+
+.emi-table__monthly {
+  font-weight: 700;
+}
+
+.emi-table__per {
+  display: none;
+  color: var(--color-muted);
+  font-weight: 400;
+}
+
+.emi-table__interest,
+.emi-table__total {
+  color: var(--color-muted);
+}
+
+.emi-table__interest.is-free {
+  color: var(--emi-good);
+}
+
+.emi-table__note {
+  margin: 0.25rem 0.5rem 0;
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+/* The picked plan and Buy with this plan. */
+.emi-sheet__foot {
+  display: grid;
+  gap: 0.625rem;
+  padding: 1rem 1.5rem 1.125rem;
+  border-top: 0.0625rem solid var(--color-line);
+}
+
+.emi-pick {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.emi-pick__text {
+  display: grid;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.emi-pick__name {
+  color: var(--color-muted);
+  font-size: 0.75rem;
+}
+
+.emi-pick__amount {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.emi-pick__buy {
+  flex: none;
+  padding: 0.75rem 1.125rem;
+  border: 0.0625rem solid var(--color-ink);
+  border-radius: 0.625rem;
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.emi-pick__buy:disabled {
+  opacity: 0.55;
+  cursor: progress;
+}
+
+.emi-sheet__fine {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.6875rem;
+}
+
+.emi-sheet__error {
+  margin: 0;
+  color: var(--color-danger);
+  font-size: 0.75rem;
+}
+
+/* Razorpay's own widget, when its bank list could not be read. */
+.emi-offers__widget:empty {
+  display: none;
+}
+
+.emi-offers__widget {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .emi-sheet[open] {
+    animation: emi-sheet-in 0.22s ease-out;
+  }
+
+  .emi-offers__widget.is-shown {
+    animation: emi-offers-in 0.2s ease-out;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .emi-row__head .icon {
+    transition: none;
+  }
+}
+
+/* Phones: the cards stack, the sheet rises from the bottom edge, the table folds. */
+@media (max-width: 40rem) {
+  .emi-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .emi-sheet {
+    inset: auto 0 0;
+    width: 100%;
+    height: auto;
+    max-height: 92dvh;
+    border-inline-start: 0;
+    border-radius: 1.25rem 1.25rem 0 0;
+  }
+
+  .emi-sheet__panel {
+    max-height: 92dvh;
+  }
+
+  .emi-sheet__panel::before {
+    content: "";
+    align-self: center;
+    width: 2.5rem;
+    height: 0.25rem;
+    margin-top: 0.625rem;
+    border-radius: 1rem;
+    background: var(--color-line);
+  }
+
+  .emi-sheet__head,
+  .emi-sheet__body,
+  .emi-sheet__foot {
+    padding-inline: 1rem;
+  }
+
+  .emi-tabs {
+    padding: 0 1rem;
+  }
+
+  .emi-tabs__long {
+    display: none;
+  }
+
+  .emi-tabs__short {
+    display: inline;
+  }
+
+  .emi-table__head {
+    display: none;
+  }
+
+  .emi-table__row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "tenure monthly"
+      "tenure interest";
+    row-gap: 0;
+  }
+
+  .emi-table__tenure {
+    grid-area: tenure;
+  }
+
+  .emi-table__monthly {
+    grid-area: monthly;
+    text-align: end;
+  }
+
+  .emi-table__per {
+    display: inline;
+  }
+
+  .emi-table__interest {
+    grid-area: interest;
+    font-size: 0.75rem;
+    text-align: end;
+  }
+
+  .emi-table__interest::before {
+    content: attr(data-label) " ";
+  }
+
+  .emi-table__total {
+    display: none;
+  }
+
+  .emi-pick {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .emi-pick__buy {
+    width: 100%;
+  }
+}
+
+@media (max-width: 40rem) and (prefers-reduced-motion: no-preference) {
+  .emi-sheet[open] {
+    animation: emi-sheet-up 0.22s ease-out;
+  }
+}
+
+@keyframes emi-sheet-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes emi-sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes emi-offers-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

@@ -67,6 +67,9 @@ export async function previewCosts(
       received: l.received,
       rejected: l.rejected,
       weightGrams: l.weightGrams,
+      /** normal, sample or replacement; `free` lines take no share of any charge. */
+      kind: l.kind,
+      free: l.free === true,
       goodsPaise: c?.goodsPaise ?? l.goodsPaise,
       chargesPaise: c?.chargesPaise ?? 0,
       recoverablePaise: c?.recoverablePaise ?? 0,

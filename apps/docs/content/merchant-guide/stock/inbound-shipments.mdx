@@ -10,13 +10,18 @@ from different suppliers. Create it under **Stock › Inbound shipments**, add t
 orders that came in it, and put the container's freight and customs on the shipment as
 **shared charges**. They are split across every product in every order on it.
 
+Step by step: [Create an inbound shipment](/merchant-guide/stock/create-an-inbound-shipment),
+[Add import charges](/merchant-guide/stock/add-import-charges) and
+[Receive stock](/merchant-guide/stock/receive-stock).
+
 ## Stages
 
 A shipment moves through **Planned** (booked, not shipped yet) → **Shipped** → **At the port**
 → **Customs cleared** → **Delivered**, or it can be **Cancelled**. Change the stage on the
-shipment, or select several in the list and use **Change status**. Delivered is set by
-receiving (below), so stock and the shipment always agree, and a delivered shipment can't be
-moved back.
+shipment, or select several in the list and use **Change status**. Delivered is only ever set
+by receiving (below), so stock and the shipment agree; a delivered shipment can't be moved back
+from the list. Picking **Delivered** in the shipment's own **Status** box and clicking **Save**
+opens **Mark as delivered**, so it receives the stock too.
 
 ## When the goods arrive
 
@@ -26,5 +31,7 @@ moved back.
 - **Or mark the whole shipment delivered.** Choose **Mark as delivered** on the shipment, or in
   the **⋯** menu of its row in the list. Koomerce shows how many units are still to come in on
   each order; confirm, and all of them go into stock at each order's own location.
+  It can't run while an order on the shipment is still a **Draft**: it names the draft with a
+  link to open it, so you can mark it as ordered first.
 - **Some units missing or damaged?** Receive that order on its own page first, with the refused
   units, then mark the shipment delivered to take in the rest.

@@ -331,7 +331,14 @@ export const inboundShipmentFormContent = {
       `${units} ${units === 1 ? 'unit' : 'units'} from ${orders} purchase ${
         orders === 1 ? 'order' : 'orders'
       } go into stock at each order's location, and the shipment is marked delivered.`,
-    nothing: 'Everything on its purchase orders is already in. The shipment is marked delivered.',
+    nothing:
+      'Everything on its purchase orders is already in stock. Confirm to mark the shipment delivered.',
+    drafts: (numbers: string, n: number) =>
+      `${numbers} ${n === 1 ? 'is' : 'are'} still a draft. Mark ${n === 1 ? 'it' : 'them'} as ordered first, then mark the shipment delivered.`,
+    openOrder: (n: number) => `Open #PO${n}`,
+    noOrders: 'This shipment has no purchase orders yet. Add them first, then mark it delivered.',
+    saveFirst: 'Save the shipment and add its purchase orders before marking it delivered.',
+    savedFirst: 'Your other changes are saved.',
     shortHint:
       'Some units missing or damaged? Receive that order on its own page first, with rejected units; this takes in the rest.',
     order: (n: number, units: number) => `#PO${n}: ${units} ${units === 1 ? 'unit' : 'units'}`,
@@ -422,6 +429,8 @@ export const chargesContent = {
     no_selected_lines: 'Split by value instead: the products picked are no longer on the order.',
     zero_basis: 'Split by quantity instead: every product here is worth nothing or weighs nothing.',
     no_lines: 'Not in any cost yet: add a purchase order to this shipment.',
+    only_free_lines:
+      'Not in any cost: every product here is a free sample or a free replacement, so none of it is added.',
   },
 } as const
 
@@ -453,6 +462,9 @@ export const landedCostContent = {
   },
   notSet: 'Not set',
   empty: 'Add products to see what they land at.',
+  /** Badges on free samples and replacements; they take no share of charges when free. */
+  kinds: { sample: 'Sample', replacement: 'Replacement' },
+  freeHint: 'Free: no charges are added to it',
 } as const
 
 /** The purchase order list's selection bar. */
