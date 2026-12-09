@@ -6,7 +6,7 @@
  * order's customer first name (`orderDetails`, for reply drafts), and it says so in `shared`.
  */
 import { type AiToolSet, defineAiTool, descriptionText, guardData } from '@commerce/ai'
-import { notSystemTest } from '@commerce/core'
+import { chargedGstRate, notSystemTest, parseStoreTax } from '@commerce/core'
 import {
   collection,
   collectionProduct,
@@ -17,6 +17,7 @@ import {
   orderNote,
   product,
   sellableLevel,
+  store,
   variant,
 } from '@commerce/db'
 import {
@@ -39,6 +40,7 @@ import { z } from 'zod'
 import { type AnswerTable, answerTable } from '../answer-table'
 import { day, type Fact, money, read, safeTitle, type ToolEnv } from '../store-tools'
 import { findCollections, oneProduct, ProposalProblem } from './actions/resolve'
+import { variantPriceFacts } from './variant-facts'
 
 /** `table`: the rows for the admin only; the assistant takes it off before the model reads it. */
 type ReadOutput = { facts: Fact[]; shared?: string[]; table?: AnswerTable }
@@ -153,7 +155,7 @@ export function readTools(env: ToolEnv): AiToolSet {
 
     productDetails: defineAiTool({
       description:
-        "One product's details: title, handle, status, prices, stock, tags, type, vendor, current description and search text.",
+        "One product's details: title, handle, status, each variant's price (GST included), cost price (or that none is set), price before GST and profit per piece before GST, stock, tags, type, vendor, current description and search text.",
       input: z.object({ product: z.string().max(200).describe('Handle (best) or title.') }),
       risk: 'read',
       run: (input, runtime) =>
@@ -165,14 +167,29 @@ export function readTools(env: ToolEnv): AiToolSet {
             const variants = await tx
               .select({
                 title: variant.title,
-                price: variant.pricePaise,
-                mrp: variant.mrpPaise,
+                pricePaise: variant.pricePaise,
+                mrpPaise: variant.mrpPaise,
+                costPaise: variant.costPaise,
+                taxable: variant.taxable,
+                gstRate: variant.gstRatePercent,
                 requiresShipping: variant.requiresShipping,
               })
               .from(variant)
               .where(and(eq(variant.productId, row.id), isNull(variant.archivedAt)))
               .orderBy(asc(variant.position))
               .limit(10)
+            // The store's own row (row-level security shows only it): default GST, composition.
+            const [shop] = await tx
+              .select({ rate: store.gstRatePercent, apps: store.apps })
+              .from(store)
+              .limit(1)
+            const tax = parseStoreTax(shop?.apps)
+            // The GST inside each price, as checkout charges it (none on a gift card or a
+            // product without Charge GST), so profit per piece never counts GST.
+            const gstOf = (v: (typeof variants)[number]) =>
+              v.taxable && !row.isGiftCard
+                ? chargedGstRate(v.gstRate ?? row.gstRatePercent ?? shop?.rate ?? 18, tax)
+                : 0
             const [stock] = await tx
               .select({
                 n: sum(sql`${inventoryLevel.onHand} - ${inventoryLevel.reserved}`).mapWith(Number),
@@ -185,13 +202,10 @@ export function readTools(env: ToolEnv): AiToolSet {
                 { label: 'Title', value: safeTitle(env, row.title) },
                 { label: 'Handle', value: row.handle },
                 { label: 'Status', value: row.status },
-                ...variants.map((v) => ({
-                  label: v.title === 'Default' ? 'Price' : `Price, ${safeTitle(env, v.title)}`,
-                  value:
-                    v.price == null
-                      ? 'not set yet'
-                      : `${money(env, v.price)}${v.mrp ? ` (MRP ${money(env, v.mrp)})` : ''}`,
-                })),
+                ...variantPriceFacts(
+                  variants.map((v) => ({ ...v, gstRatePercent: gstOf(v) })),
+                  { money: (p) => money(env, p), title: (t) => safeTitle(env, t) },
+                ),
                 // "This is a physical product" off: no shipping charge, never in a shipment.
                 ...(variants.some((v) => !v.requiresShipping)
                   ? [

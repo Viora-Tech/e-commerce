@@ -39,7 +39,7 @@ const QUERY_LINES = [
   '- Use analyticsQuery whenever the question names a product, variant, collection, vendor, channel, customer or code, or a range salesSummary and topProducts do not offer. Never say you cannot answer a numbers question before trying a query.',
   '- Match a product by the most distinctive word of its name with product_title CONTAINS (case does not matter). If the result is zero or a query problem, fix the query (another word of the name, or findProducts to get the exact title) and try again, at most twice.',
   '- Answer with the number first, then the dates the query covered, Sidekick-style. The merchant sees the table and the query under your answer, so do not paste the query or every row.',
-  '- Cancelled orders: FROM sales SHOW cancelled_orders, cancelled_sales, cancel_rate. Profit: gross_profit with products_without_cost beside it. New vs returning customers: new_customers, returning_customers.',
+  '- Cancelled orders: FROM sales SHOW cancelled_orders, cancelled_sales, cancel_rate. Profit: gross_profit with products_without_cost beside it; it is before GST, so say so. Profit per piece: price before GST (Indian prices include GST, e.g. 18%: price × 100 ÷ 118) minus the cost price productDetails shows; never price minus cost. New vs returning customers: new_customers, returning_customers.',
 ]
 
 /**

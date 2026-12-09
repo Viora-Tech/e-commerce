@@ -241,6 +241,11 @@ Candidate projects, with verified licences and what to take from each: [`docs/op
 - Also in `apps/admin/public/app-logos/` (Apps page, Payments, Payment gateway fees): PhonePe and
   Shopify (Simple Icons, CC0 1.0, copied from `apps/www/public/logos/`) and Snapmint (the mark
   already shipped in `public/emi-logos/snapmint-mark.png`), same terms.
+- Also in `apps/admin/public/app-logos/` and `apps/www/public/app-logos/`: Stripe (the unchanged
+  Blurple wordmark from Stripe's own brand kit, https://stripe.com/newsroom/brand-assets, used under
+  https://stripe.com/in/marks/legal only to say the store integrates with Stripe) and PayU (the
+  header logo from payu.in, `assets/header/logo-light.svg`; PayU India publishes no brand kit),
+  same terms. Downloaded 9 Dec 2026.
 - Also in `packages/ui/src/brand/social-logos.tsx` (`FacebookLogo`, `InstagramLogo`, `WhatsappLogo`,
   `YoutubeLogo`, `GoogleLogo` in `@commerce/ui/icons`): the Facebook, Instagram, WhatsApp and
   YouTube marks are Simple Icons 16.33.0 paths (CC0 1.0), copied by script and drawn in each brand's

@@ -1303,7 +1303,7 @@ export const APP_CATALOGUE_DATA: CatalogueEntry[] = [
       'Names the cheapest monthly option under each price',
       'Razorpay, Snapmint and Cashfree plans in one list',
       'An EMI offers block for product pages',
-      'An Offers card: UPI and bank offers, discount codes you pick, loyalty points, free shipping',
+      'An Offers card: UPI and bank offers, discount codes you pick, free shipping',
     ],
     guide: '/merchant-guide/apps/emi-and-pay-later',
     worksWith: [

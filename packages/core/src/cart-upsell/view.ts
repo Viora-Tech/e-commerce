@@ -29,6 +29,7 @@ import {
 import { CART_UPSELL_MANAGER } from './rewards'
 import type { CartDrawerConfig } from './schemas'
 import { sectionOn } from './schemas'
+import { orderRuleCandidates, ruleTargetCollections } from './suggestion-rules'
 
 /** Most candidates read before `chooseUpsells` trims them to the merchant's limit. */
 const MAX_CANDIDATES = 12
@@ -96,8 +97,9 @@ export async function productCards(ctx: StoreContext, ids: string[]): Promise<Pr
 
 /**
  * Upsell candidates in priority order. Picked: the merchant's list. Automatic: each cart
- * product's complementary then related picks (Search & discovery), then products from the same
- * collections; on an empty cart, the newest products.
+ * product's complementary then related picks (Search & discovery), then the suggestion rules'
+ * collections (rules whose trigger collection holds a cart product, in rule order), then
+ * products from the same collections; on an empty cart, the newest products.
  */
 async function upsellCandidates(
   ctx: StoreContext,
@@ -112,6 +114,7 @@ async function upsellCandidates(
     ids.push(...(await pickedRecommendationIdsFor(ctx.tx, pid, 'complementary')))
     ids.push(...(await pickedRecommendationIdsFor(ctx.tx, pid, 'related')))
   }
+  ids.push(...(await ruleCandidates(ctx, u.rules, cartProductIds, collectionIds, ids)))
   if (ids.length < MAX_CANDIDATES && collectionIds.length > 0) {
     const rows = await ctx.tx
       .selectDistinct({ id: collectionProduct.productId, position: collectionProduct.position })
@@ -138,6 +141,46 @@ async function upsellCandidates(
     ids.push(...rows.map((r) => r.id))
   }
   return [...new Set(ids)].slice(0, MAX_CANDIDATES * 2)
+}
+
+/**
+ * Products from the suggestion rules that fire for the cart's collections, collection by
+ * collection in rule order, never a cart product or one already picked; at most enough to bring
+ * the candidates to `MAX_CANDIDATES`. Reads one target collection at a time and stops when full.
+ */
+async function ruleCandidates(
+  ctx: StoreContext,
+  rules: CartDrawerConfig['upsells']['rules'],
+  cartProductIds: string[],
+  collectionIds: string[],
+  picked: string[],
+): Promise<string[]> {
+  const need = MAX_CANDIDATES - new Set(picked).size
+  const targets = ruleTargetCollections(rules, collectionIds)
+  if (need <= 0 || targets.length === 0) return []
+  const exclude = new Set([...cartProductIds, ...picked])
+  const byCollection = new Map<string, string[]>()
+  for (const cid of targets) {
+    if (orderRuleCandidates(targets, byCollection, exclude, need).length >= need) break
+    const rows = await ctx.tx
+      .select({ id: collectionProduct.productId })
+      .from(collectionProduct)
+      .where(
+        and(
+          eq(collectionProduct.collectionId, cid),
+          cartProductIds.length
+            ? notInArray(collectionProduct.productId, cartProductIds)
+            : undefined,
+        ),
+      )
+      .orderBy(asc(collectionProduct.position))
+      .limit(MAX_CANDIDATES * 2)
+    byCollection.set(
+      cid,
+      rows.map((r) => r.id),
+    )
+  }
+  return orderRuleCandidates(targets, byCollection, exclude, need)
 }
 
 /** The reward tiers' stored discounts, by tier id (only rows the app owns). */
