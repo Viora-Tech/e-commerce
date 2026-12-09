@@ -1,31 +1,30 @@
 'use client'
 
-import { lowestEmiPaise } from '@commerce/core/emi'
 import type { EmiProvider } from '@commerce/plugin-emi/offer'
 import { Alert, AlertDescription } from '@commerce/ui/shadcn/alert'
-import { Input } from '@commerce/ui/shadcn/input'
-import { Switch } from '@commerce/ui/shadcn/switch'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import LoadFailedState from '@/components/apps/shared/load-failed-state'
 import PageHeader from '@/components/layout/page-header'
 import SaveBar from '@/components/layout/save-bar'
 import SectionPageSkeleton from '@/components/layout/section-page-skeleton'
-import SettingsCard from '@/components/settings/settings-card'
-import SettingsRow from '@/components/settings/settings-row'
 import { appsContent } from '@/data/apps'
 import { emiContent } from '@/data/emi'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
-import { formatPaise } from '@/lib/money'
-import ProviderOption from './provider-option'
+import CashfreeCard from './cashfree-card'
+import EmiPreview from './emi-preview'
+import PlacementsCard from './placements-card'
+import RazorpayCard from './razorpay-card'
+import SetupChecklist from './setup-checklist'
+import SnapmintCard from './snapmint-card'
 
 type View = Awaited<ReturnType<typeof api.emi.settings.get>>
 type Settings = View['settings']
 
-/** Example price for the preview: ₹12,000, or the merchant's minimum when that is higher. */
-const PREVIEW_PAISE = 1_200_000
+/** Sample price for the preview and the No Cost EMI cost hint: ₹25,000, or the minimum when higher. */
+const SAMPLE_PAISE = 2_500_000
 
 /** The status line's tone: live is good news, off is quiet, anything else needs a look. */
 const TONE: Partial<Record<View['readiness'], 'success' | 'neutral' | 'warning'>> = {
@@ -33,7 +32,7 @@ const TONE: Partial<Record<View['readiness'], 'success' | 'neutral' | 'warning'>
   off: 'neutral',
 }
 
-/** The one thing to tell; each provider row says what it still needs. */
+/** The one thing to tell; each provider card says what it still needs. */
 function statusOf(view: View, copy: (typeof emiContent)['status']): string {
   switch (view.readiness) {
     case 'ready':
@@ -47,11 +46,15 @@ function statusOf(view: View, copy: (typeof emiContent)['status']): string {
   }
 }
 
-/** Providers in one order (the server keeps a fixed one), so ticking back is not "unsaved". */
+/** Providers in one order (the server keeps a fixed one), so turning one back on is not "unsaved". */
 const sorted = (s: Settings) => ({ ...s, providers: [...s.providers].sort() })
 
-/** On/off, which providers, lowest price, and a preview of the shopper's line, each in its own
- *  card in the app frame like Loyalty and Affiliates (8 Dec 2026). */
+/**
+ * EMI & pay later's page (Figma "EMI · Redesign" frame 3, 8 Dec 2026), in the app frame like
+ * Loyalty and Affiliates: one card per provider (Razorpay EMI, Snapmint, Cashfree EMI) with what
+ * it offers, then "Where shoppers see it"; on the right the live preview of the product page's
+ * cards and the setup checklist. One Save for everything.
+ */
 export default function SettingsPage() {
   // Hooks
   const copy = useCopy(emiContent)
@@ -88,6 +91,8 @@ export default function SettingsPage() {
           }
         : f,
     )
+  const statusOfProvider = (id: EmiProvider) =>
+    view?.providers.find((p) => p.id === id)?.status ?? 'not-connected'
 
   // Event handlers
   const handleSave = async () => {
@@ -107,11 +112,6 @@ export default function SettingsPage() {
 
   const handleDiscard = () => setForm(view?.settings ?? null)
 
-  const handleMinPrice = (value: string) => {
-    const rupees = Math.min(1_000_000, Number(value.replace(/\D/g, '')) || 0)
-    patch({ minPricePaise: rupees * 100 })
-  }
-
   // Early returns
   if ((!view || !form) && loadFailed) {
     return (
@@ -122,16 +122,15 @@ export default function SettingsPage() {
       />
     )
   }
-  if (!view || !form) return <SectionPageSkeleton cards={4} />
+  if (!view || !form) return <SectionPageSkeleton cards={5} />
 
   // Render logic
-  const status = statusOf(view, copy.status)
-  const examplePaise = Math.max(PREVIEW_PAISE, form.minPricePaise)
+  const samplePaise = Math.max(SAMPLE_PAISE, form.minPricePaise)
   const dirty = JSON.stringify(sorted(form)) !== JSON.stringify(sorted(view.settings))
 
   return (
-    // Loyalty's and Affiliates' column: about 50rem, centred, one card per setting.
-    <div className="mx-auto flex w-full max-w-[50rem] flex-col gap-5">
+    // The app frame's column, widened for the preview beside the settings (Figma frame 3).
+    <div className="mx-auto flex w-full max-w-[72rem] flex-col gap-5">
       <SaveBar
         open={dirty}
         message={copy.unsaved}
@@ -143,57 +142,46 @@ export default function SettingsPage() {
       />
       <PageHeader title={copy.title} summary={copy.subtitle} />
       <Alert tone={TONE[view.readiness] ?? 'warning'}>
-        <AlertDescription>{status}</AlertDescription>
+        <AlertDescription>{statusOf(view, copy.status)}</AlertDescription>
       </Alert>
-      <SettingsCard title={copy.show.title}>
-        <SettingsRow label={copy.show.label} description={copy.show.help} htmlFor="emi-enabled">
-          <Switch
-            id="emi-enabled"
-            checked={form.enabled}
-            onCheckedChange={(v) => patch({ enabled: v })}
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="flex min-w-0 flex-col gap-5">
+          <RazorpayCard
+            status={statusOfProvider('razorpay')}
+            on={form.providers.includes('razorpay')}
+            onToggle={(on) => toggleProvider('razorpay', on)}
+            settings={form.razorpay}
+            onChange={(razorpay) => patch({ razorpay })}
+            samplePaise={samplePaise}
           />
-        </SettingsRow>
-      </SettingsCard>
-      <SettingsCard title={copy.providers.title} description={copy.providers.help}>
-        <div className="flex flex-col gap-3">
-          {view.providers.map((p) => (
-            <ProviderOption
-              key={p.id}
-              id={p.id}
-              status={p.status}
-              checked={form.providers.includes(p.id)}
-              officialWidget={view.officialWidget}
-              onCheckedChange={(on) => toggleProvider(p.id, on)}
-            />
-          ))}
-        </div>
-      </SettingsCard>
-      <SettingsCard title={copy.minPrice.title}>
-        <SettingsRow
-          label={copy.minPrice.label}
-          description={copy.minPrice.help}
-          htmlFor="emi-min-price"
-        >
-          <Input
-            id="emi-min-price"
-            inputMode="numeric"
-            className="max-w-40"
-            value={String(Math.round(form.minPricePaise / 100))}
-            onChange={(e) => handleMinPrice(e.target.value)}
+          <SnapmintCard
+            status={statusOfProvider('snapmint')}
+            on={form.providers.includes('snapmint')}
+            onToggle={(on) => toggleProvider('snapmint', on)}
+            settings={form.snapmint}
+            onChange={(snapmint) => patch({ snapmint })}
           />
-        </SettingsRow>
-      </SettingsCard>
-      <SettingsCard title={copy.preview.title}>
-        <div className="flex flex-col gap-1">
-          <span className="text-body text-muted-foreground">
-            {copy.preview.example(formatPaise(examplePaise))}
-          </span>
-          <span className="text-body text-primary">
-            {copy.preview.line(formatPaise(lowestEmiPaise(examplePaise)))}
-          </span>
-          <span className="text-caption text-muted-foreground">{copy.preview.note}</span>
+          <CashfreeCard
+            status={statusOfProvider('cashfree')}
+            on={form.providers.includes('cashfree')}
+            onToggle={(on) => toggleProvider('cashfree', on)}
+          />
+          <PlacementsCard
+            enabled={form.enabled}
+            onEnabled={(enabled) => patch({ enabled })}
+            placements={form.placements}
+            onPlacements={(placements) => patch({ placements })}
+            offersText={form.offersText}
+            onOffersText={(offersText) => patch({ offersText })}
+            minPricePaise={form.minPricePaise}
+            onMinPrice={(minPricePaise) => patch({ minPricePaise })}
+          />
         </div>
-      </SettingsCard>
+        <div className="flex flex-col gap-5 lg:sticky lg:top-20">
+          <EmiPreview form={form} samplePaise={samplePaise} />
+          <SetupChecklist providers={view.providers} />
+        </div>
+      </div>
     </div>
   )
 }
