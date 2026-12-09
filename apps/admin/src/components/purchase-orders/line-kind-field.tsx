@@ -53,7 +53,7 @@ export default function LineKindField({ line, editable, onChange }: LineKindFiel
   // Early returns
   if (!editable) {
     return line.kind === 'normal' ? null : (
-      <span className="flex flex-wrap items-center gap-2">
+      <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <Badge variant={isFreePoLine(line) ? 'info' : 'neutral'}>{copy.kinds[line.kind]}</Badge>
         <span className="text-caption text-muted-foreground">{hintOf()}</span>
       </span>
@@ -64,40 +64,38 @@ export default function LineKindField({ line, editable, onChange }: LineKindFiel
   const hint = hintOf()
 
   return (
-    <span className="flex flex-col gap-2">
-      <span className="flex flex-wrap items-center gap-2">
-        <Select items={copy.kinds} value={line.kind} onValueChange={handleKind}>
-          <SelectTrigger size="sm" aria-label={copy.kind}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {PURCHASE_LINE_KINDS.map((k) => (
-              <SelectItem key={k} value={k}>
-                {copy.kinds[k]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        {line.kind === 'replacement' ? (
-          <span className="flex flex-wrap items-center gap-2 text-caption">
-            <span>{copy.paidQuestion}</span>
-            <ToggleGroup
-              variant="segmented"
-              size="sm"
-              aria-label={copy.paidQuestion}
-              value={[line.paidOriginal ? 'yes' : 'no']}
-              onValueChange={handlePaid}
-            >
-              <ToggleGroupItem value="yes" className="px-3">
-                {copy.paidYes}
-              </ToggleGroupItem>
-              <ToggleGroupItem value="no" className="px-3">
-                {copy.paidNo}
-              </ToggleGroupItem>
-            </ToggleGroup>
-          </span>
-        ) : null}
-      </span>
+    <span className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <Select items={copy.kinds} value={line.kind} onValueChange={handleKind}>
+        <SelectTrigger size="sm" aria-label={copy.kind}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {PURCHASE_LINE_KINDS.map((k) => (
+            <SelectItem key={k} value={k}>
+              {copy.kinds[k]}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {line.kind === 'replacement' ? (
+        <span className="flex items-center gap-2 text-caption">
+          <span className="whitespace-nowrap">{copy.paidQuestion}</span>
+          <ToggleGroup
+            variant="segmented"
+            size="sm"
+            aria-label={copy.paidQuestion}
+            value={[line.paidOriginal ? 'yes' : 'no']}
+            onValueChange={handlePaid}
+          >
+            <ToggleGroupItem value="yes" className="px-3">
+              {copy.paidYes}
+            </ToggleGroupItem>
+            <ToggleGroupItem value="no" className="px-3">
+              {copy.paidNo}
+            </ToggleGroupItem>
+          </ToggleGroup>
+        </span>
+      ) : null}
       {hint ? <span className="text-caption text-muted-foreground">{hint}</span> : null}
     </span>
   )
