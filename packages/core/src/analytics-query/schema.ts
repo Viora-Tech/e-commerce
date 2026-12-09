@@ -130,9 +130,13 @@ export const QUERY_TABLES = {
       metric(
         'gross_profit',
         'money',
-        '(price − cost at sale) × units sold, on lines with a known cost only; before order discounts and shipping. Show products_without_cost beside it',
+        '(price before GST − cost at sale) × units sold, on lines with a known cost only; the GST inside Indian prices is never profit (same as Analytics › Profit), but order discounts, shipping, packing and fees are not taken off. Show products_without_cost beside it',
       ),
-      metric('sales_with_cost', 'money', 'units sold × price on lines with a known cost'),
+      metric(
+        'sales_with_cost',
+        'money',
+        'units sold × price before GST on lines with a known cost (gross_profit ÷ this = margin)',
+      ),
       metric(
         'products_without_cost',
         'number',

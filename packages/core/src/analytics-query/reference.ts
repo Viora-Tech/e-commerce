@@ -114,7 +114,7 @@ export function queryLanguageReference(): string {
     `"All time" or "ever" is DURING all_time (from the store's first order). "Last month" is DURING last_month (the calendar month); "this month" is DURING this_month. A range covers at most ${QUERY_RANGE_MAX_YEARS} years and is never cut short: a longer one is refused.`,
     'Dates are India time. Draft and test orders are never counted. Cancelled orders are left out of every number except cancelled_orders, cancelled_sales and cancel_rate (FROM sales): count cancelled orders with those, never with a WHERE on a status.',
     'percent fields are shares (0.163 = 16.3%); in HAVING write the percent, e.g. HAVING return_rate > 10.',
-    'Profit: gross_profit only covers lines whose product had a cost price; always show products_without_cost with it and say how many were left out.',
+    'Profit: gross_profit is before GST (the GST inside a price is not profit) and only covers lines whose product had a cost price; say "before GST", always show products_without_cost with it and say how many were left out.',
     '"Units sold" (how many sold) is net_quantity: units ordered minus units returned, a return counted on its order\'s date. ordered_quantity is before returns; returned_quantity is what came back.',
     'There are no joins, functions or other clauses.',
     '',
