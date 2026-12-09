@@ -133,10 +133,12 @@
   color: var(--emi-later);
 }
 
-/* Logos on white tiles, the same on light and dark pages. */
+/* Logos on white tiles, the same on light and dark pages. The one track is the tile's inner box,
+   so a tall logo (Standard Chartered) shrinks to fit instead of overflowing and being cut. */
 .emi-logo {
   flex: none;
   display: inline-grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   border: 0.0625rem solid #e5e7eb;
   border-radius: 0.375rem;
@@ -274,6 +276,14 @@
   background-color: rgb(0 0 0 / 55%);
 }
 
+/* The page behind stays still while the sheet is open: the sheet's body is the only scroll area.
+   The gutter keeps the page's width, so nothing shifts sideways (base.css reserves it already;
+   this covers themes that do not). */
+html:has(.emi-sheet[open]) {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+
 .emi-sheet__panel {
   display: flex;
   flex-direction: column;
@@ -281,6 +291,7 @@
 }
 
 .emi-sheet__head {
+  flex: none;
   display: flex;
   align-items: flex-start;
   gap: 1rem;
@@ -318,49 +329,106 @@
   background: transparent;
   color: var(--color-muted);
   cursor: pointer;
+  transition: color 0.15s ease-out, border-color 0.15s ease-out;
 }
 
+@media (hover: hover) and (pointer: fine) {
+  .emi-sheet__close:hover {
+    border-color: color-mix(in srgb, var(--color-ink) 35%, var(--color-bg));
+    color: var(--color-ink);
+  }
+}
+
+/* The tabs stay put under the header while the list below scrolls. `flex: none` matters: as a
+   scroll container (overflow-x) the bar could otherwise shrink to nothing and clip its labels. */
 .emi-tabs {
+  flex: none;
   display: flex;
   gap: 1.25rem;
   padding: 0 1.5rem;
   border-bottom: 0.0625rem solid var(--color-line);
   overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.emi-tabs::-webkit-scrollbar {
+  display: none;
 }
 
 .emi-tabs__tab {
+  position: relative;
   flex: none;
-  padding: 0.5rem 0 0.625rem;
+  padding: 0.625rem 0 0.75rem;
   border: 0;
-  border-bottom: 0.125rem solid transparent;
   background: transparent;
   color: var(--color-muted);
   font: inherit;
   font-size: 0.875rem;
   font-weight: 500;
+  line-height: 1.4;
   white-space: nowrap;
   cursor: pointer;
   touch-action: manipulation;
+  transition: color 0.18s ease-out;
+}
+
+/* The underline grows in under the picked tab. */
+.emi-tabs__tab::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 0.125rem;
+  border-radius: 0.125rem 0.125rem 0 0;
+  background: var(--color-brand);
+  transform: scaleX(0);
+  transition: transform 0.2s ease-out;
 }
 
 .emi-tabs__tab[aria-selected="true"] {
-  border-bottom-color: var(--color-brand);
   color: var(--color-ink);
   font-weight: 600;
+}
+
+.emi-tabs__tab[aria-selected="true"]::after {
+  transform: scaleX(1);
 }
 
 .emi-tabs__short {
   display: none;
 }
 
+/* The one scroll area, with a slim scrollbar in the theme's ink so it reads on light and dark. */
 .emi-sheet__body {
   flex: 1 1 auto;
+  min-height: 0;
   display: grid;
   align-content: start;
   gap: 0.625rem;
   padding: 1rem 1.5rem;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+/* Chrome and Safari: a slim thumb without the arrow buttons Windows draws on a classic bar. */
+.emi-sheet__body::-webkit-scrollbar {
+  width: 0.375rem;
+}
+
+.emi-sheet__body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.emi-sheet__body::-webkit-scrollbar-thumb {
+  border-radius: 1rem;
+  background: color-mix(in srgb, var(--color-ink) 22%, transparent);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .emi-sheet__body {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--color-ink) 22%, transparent) transparent;
+  }
 }
 
 .emi-sheet__lead {
@@ -396,6 +464,7 @@
 .emi-row {
   border: 0.0625rem solid var(--color-line);
   border-radius: 0.75rem;
+  transition: border-color 0.2s ease-out, background-color 0.2s ease-out;
 }
 
 .emi-row[open] {
@@ -491,6 +560,13 @@
   border-radius: 0.5rem;
   font-size: 0.875rem;
   cursor: pointer;
+  transition: border-color 0.18s ease-out, background-color 0.18s ease-out;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .emi-table__row:not(.is-picked):hover {
+    background: color-mix(in srgb, var(--color-ink) 4%, transparent);
+  }
 }
 
 .emi-table__row.is-picked {
@@ -540,6 +616,7 @@
 
 /* The picked plan and Buy with this plan. */
 .emi-sheet__foot {
+  flex: none;
   display: grid;
   gap: 0.625rem;
   padding: 1rem 1.5rem 1.125rem;
@@ -615,18 +692,67 @@
   overflow-x: auto;
 }
 
+/* Motion. The sheet slides in from the right (up from the bottom on phones) over a fading
+   backdrop and slides back out before it closes (`data-closing`, set by the block). A bank opens
+   by growing to its height where the browser can animate `::details-content` to `auto`, and
+   fades its table in everywhere; a tab switch fades the list in. Reduced motion keeps only the
+   fades. */
+.emi-sheet[open]::backdrop {
+  animation: emi-fade-in 0.22s ease-out;
+}
+
+.emi-sheet[data-closing]::backdrop {
+  animation: emi-fade-out 0.2s ease-in forwards;
+}
+
+.emi-sheet[open] .emi-sheet__body,
+.emi-row[open] .emi-table {
+  animation: emi-fade-in 0.2s ease-out;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .emi-sheet[open] {
-    animation: emi-sheet-in 0.22s ease-out;
+    animation: emi-sheet-in 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .emi-sheet[data-closing] {
+    animation: emi-sheet-out 0.2s ease-in forwards;
   }
 
   .emi-offers__widget.is-shown {
-    animation: emi-offers-in 0.2s ease-out;
+    animation: emi-fade-in 0.2s ease-out;
+  }
+
+  @supports selector(::details-content) {
+    .emi-row {
+      interpolate-size: allow-keywords;
+    }
+
+    .emi-row::details-content {
+      block-size: 0;
+      overflow-y: clip;
+      transition:
+        block-size 0.22s ease-out,
+        content-visibility 0.22s allow-discrete;
+    }
+
+    .emi-row[open]::details-content {
+      block-size: auto;
+    }
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .emi-row__head .icon {
+  .emi-sheet[open] {
+    animation: emi-fade-in 0.15s ease-out;
+  }
+
+  .emi-sheet[data-closing] {
+    animation: emi-fade-out 0.15s ease-in forwards;
+  }
+
+  .emi-row__head .icon,
+  .emi-tabs__tab::after {
     transition: none;
   }
 }
@@ -729,7 +855,11 @@
 
 @media (max-width: 40rem) and (prefers-reduced-motion: no-preference) {
   .emi-sheet[open] {
-    animation: emi-sheet-up 0.22s ease-out;
+    animation: emi-sheet-up 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .emi-sheet[data-closing] {
+    animation: emi-sheet-down 0.2s ease-in forwards;
   }
 }
 
@@ -742,6 +872,12 @@
   }
 }
 
+@keyframes emi-sheet-out {
+  to {
+    transform: translateX(100%);
+  }
+}
+
 @keyframes emi-sheet-up {
   from {
     transform: translateY(100%);
@@ -751,11 +887,23 @@
   }
 }
 
-@keyframes emi-offers-in {
+@keyframes emi-sheet-down {
+  to {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes emi-fade-in {
   from {
     opacity: 0;
   }
   to {
     opacity: 1;
+  }
+}
+
+@keyframes emi-fade-out {
+  to {
+    opacity: 0;
   }
 }

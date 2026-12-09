@@ -99,4 +99,39 @@ describe('Razorpay card EMI plans', () => {
     expect(estimate?.providers[0]?.estimate).toBe(true)
     expect(estimate?.providers[0]?.banks).toBeUndefined()
   })
+
+  it('reads American Express like any credit bank: its ₹5,000 minimum and two rates', () => {
+    // Waimers' live Methods API, 9 Dec 2026: AMEX 14% to 12 months, 15% for 18 and 24.
+    const terms = parseRazorpayEmiPlans({
+      emi_plans: {
+        AMEX: {
+          min_amount: 500_000,
+          plans: { '12': 14, '18': 15, '24': 15, '3': 14, '6': 14, '9': 14 },
+        },
+      },
+    })
+    expect(terms).toEqual([
+      {
+        code: 'AMEX',
+        minAmountPaise: 500_000,
+        plans: [
+          { months: 3, ratePct: 14 },
+          { months: 6, ratePct: 14 },
+          { months: 9, ratePct: 14 },
+          { months: 12, ratePct: 14 },
+          { months: 18, ratePct: 15 },
+          { months: 24, ratePct: 15 },
+        ],
+      },
+    ])
+    // Below its minimum it is not listed; at ₹10,999 the sheet's figures (3 months ₹3,752,
+    // ₹258 interest; 24 months ₹533).
+    expect(razorpayBanksFor(499_900, terms ?? [])).toEqual([])
+    const [amex] = razorpayBanksFor(1_099_900, terms ?? [])
+    expect(amex?.debit).toBe(false)
+    expect(amex?.plans[0]).toMatchObject({ months: 3, ratePct: 14, noCost: false })
+    expect(Math.round((amex?.plans[0]?.monthlyPaise ?? 0) / 100)).toBe(3_752)
+    expect(Math.round((amex?.plans[0]?.extraPaise ?? 0) / 100)).toBe(258)
+    expect(Math.round((amex?.plans[5]?.monthlyPaise ?? 0) / 100)).toBe(533)
+  })
 })

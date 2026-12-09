@@ -8,8 +8,9 @@
 
 const BASE = '/emi-logos'
 
-/** Banks with a square mark (`marks/<code>.png`, Citi as SVG). */
+/** Banks with a square mark (`marks/<code>.png`, Citi and American Express as SVG). */
 const MARKS: Record<string, string> = {
+  AMEX: 'AMEX.svg',
   HDFC: 'HDFC.png',
   ICIC: 'ICIC.png',
   SBIN: 'SBIN.png',
@@ -52,6 +53,14 @@ const WORDMARKS = new Set([
 
 /** The four banks the card EMI card shows first, as most shoppers hold their cards. */
 export const FEATURED_BANKS = ['HDFC', 'ICIC', 'SBIN', 'UTIB'] as const
+
+/**
+ * The order banks are listed in, most-held cards first: HDFC, ICICI, SBI, Axis, Kotak. The rest
+ * follow by name; these go last (American Express: fewer shoppers hold one, and Razorpay's
+ * alphabetical list put it first).
+ */
+export const POPULAR_BANKS = [...FEATURED_BANKS, 'KKBK'] as const
+export const LAST_BANKS = ['AMEX'] as const
 
 /**
  * A bank's logo by Razorpay code (`HDFC_DC` is HDFC's): the square mark, else the wordmark

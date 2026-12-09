@@ -1,6 +1,6 @@
 'use client'
 
-import { type MouseEvent, useRef, useState } from 'react'
+import { type MouseEvent, type SyntheticEvent, useRef, useState } from 'react'
 import Icon from '../components/icon'
 import { emiOffersContent as copy } from '../data/emi-offers'
 import EmiOfferCards from './emi-offer-cards'
@@ -24,6 +24,31 @@ type EmiOffersBlockProps = {
   layout?: 'cards' | 'line' | undefined
   /** The product's name in the sheet's header; the price alone without it. */
   title?: string | null | undefined
+}
+
+/** The sheet's slide-out, in ms; a little over the CSS's 0.2s so `animationend` normally wins. */
+const CLOSE_MS = 260
+
+/**
+ * Closes the sheet after its slide-out (`data-closing` runs it in `component-emi.css`), so it
+ * does not vanish mid-frame. A timer backs up `animationend` (reduced motion, a hidden tab).
+ */
+function closeAnimated(dialog: HTMLDialogElement | null): void {
+  if (!dialog?.open || dialog.dataset.closing) return
+  dialog.dataset.closing = ''
+  let done = false
+  const finish = () => {
+    if (done) return
+    done = true
+    dialog.removeEventListener('animationend', onEnd)
+    delete dialog.dataset.closing
+    dialog.close()
+  }
+  const onEnd = (e: AnimationEvent) => {
+    if (e.target === dialog) finish()
+  }
+  dialog.addEventListener('animationend', onEnd)
+  window.setTimeout(finish, CLOSE_MS)
 }
 
 /**
@@ -53,8 +78,16 @@ export default function EmiOffersBlock({
     setTab(tabFor(context, kind))
     dialogRef.current?.showModal()
   }
-  const handleClose = () => dialogRef.current?.close()
-  const handleClosed = () => setTab(null)
+  const handleClose = () => closeAnimated(dialogRef.current)
+  // Escape: slide out like the close button rather than vanishing.
+  const handleCancel = (e: SyntheticEvent<HTMLDialogElement>) => {
+    e.preventDefault()
+    handleClose()
+  }
+  const handleClosed = () => {
+    if (dialogRef.current) delete dialogRef.current.dataset.closing
+    setTab(null)
+  }
   // A tap on the dim backdrop (the dialog element itself, outside its panel) closes the sheet.
   const handleBackdrop = (e: MouseEvent<HTMLDialogElement>) => {
     if (e.target === e.currentTarget) handleClose()
@@ -109,6 +142,7 @@ export default function EmiOffersBlock({
         className="emi-sheet"
         aria-label={copy.title}
         onClose={handleClosed}
+        onCancel={handleCancel}
         onClick={handleBackdrop}
       >
         <div className="emi-sheet__panel">

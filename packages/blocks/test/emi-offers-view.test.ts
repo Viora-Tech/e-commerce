@@ -18,6 +18,7 @@ import {
 } from '../src/app-blocks/emi-offers-view'
 import {
   cardBankTiles,
+  compareBanks,
   defaultMonths,
   defaultPick,
   emiCards,
@@ -157,6 +158,39 @@ describe('EMI card and sheet', () => {
       codes: ['HDFC', 'UTIB', 'KKBK', 'CITI'],
       more: 2,
     })
+  })
+
+  it('lists banks most-held first, the rest by name, American Express last', () => {
+    const bank = (code: string) => ({
+      code,
+      debit: code.endsWith('_DC'),
+      monthlyPaise: 1,
+      plans: [plan(3, 1)],
+    })
+    // Razorpay's own order: by code, so American Express came first.
+    const codes = ['AMEX', 'BARB', 'FDRL', 'HDFC', 'HDFC_DC', 'HSBC', 'ICIC', 'KKBK', 'SBIN']
+    const withBanks = { ...razorpay, estimate: false, banks: codes.map(bank) }
+    const tabs = emiTabs(offer([withBanks]))
+    expect(tabs[0]?.rows.map((r) => r.bank?.code)).toEqual([
+      'HDFC',
+      'ICIC',
+      'SBIN',
+      'KKBK',
+      'BARB',
+      'FDRL',
+      'HSBC',
+      'AMEX',
+    ])
+    expect(tabs[1]?.rows.map((r) => r.bank?.code)).toEqual(['HDFC_DC'])
+    // The sheet opens on the first bank, now HDFC.
+    expect(defaultPick(tabs[0])?.key).toBe('razorpay:HDFC')
+    expect(['UTIB', 'AMEX', 'HDFC'].sort(compareBanks)).toEqual(['HDFC', 'UTIB', 'AMEX'])
+    // The card's tiles follow the same order: American Express (now a square mark) comes last.
+    expect(cardBankTiles(offer([withBanks]))).toEqual({
+      codes: ['HDFC', 'ICIC', 'SBIN', 'KKBK'],
+      more: 4,
+    })
+    expect(bankLogo('AMEX')).toEqual({ src: '/emi-logos/marks/AMEX.svg', wide: false })
   })
 
   it('names the cards: No Cost EMI only when a card plan costs nothing', () => {

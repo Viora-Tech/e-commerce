@@ -121,7 +121,13 @@ export default function EmiSheet({ offer, startTab, onChoose, busy, failed }: Em
           ))}
         </div>
       ) : null}
-      <div id={panelId} className="emi-sheet__body" role={tabs.length > 1 ? 'tabpanel' : undefined}>
+      {/* Keyed by tab: a switch starts the list at the top with a quick fade. */}
+      <div
+        key={tab.id}
+        id={panelId}
+        className="emi-sheet__body"
+        role={tabs.length > 1 ? 'tabpanel' : undefined}
+      >
         {freeMonths.length > 0 ? (
           <p className="emi-sheet__lead">
             <span className="emi-badge emi-badge--good">{copy.cards.noCost}</span>
