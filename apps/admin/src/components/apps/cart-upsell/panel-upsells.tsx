@@ -18,6 +18,7 @@ import { cartUpsellExtrasContent } from '@/data/cart-upsell-extras'
 import { useCopy } from '@/hooks/use-copy'
 import EditorField from './editor-field'
 import { type ConfigPatch, paiseToRupees, rupeesToPaise } from './editor-state'
+import UpsellRulesCard from './upsell-rules-card'
 
 type PanelUpsellsProps = {
   config: CartDrawerConfig
@@ -84,7 +85,9 @@ export default function PanelUpsells({ config, onChange }: PanelUpsellsProps) {
             onChange={(n) => handle({ productIds: n.ids.slice(0, 12) })}
           />
         </div>
-      ) : null}
+      ) : (
+        <UpsellRulesCard rules={u.rules} onChange={(rules) => handle({ rules })} />
+      )}
       <EditorField id="cu-up-trigger" label={copy.trigger}>
         <Select
           value={u.trigger}

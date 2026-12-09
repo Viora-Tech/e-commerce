@@ -156,6 +156,21 @@ const UpsellDiscountSchema = z.discriminatedUnion('method', [
   z.object({ method: z.literal('fixed'), value: z.number().int().min(100).max(100_000_000) }),
 ])
 
+/** Most suggestion rules a cart keeps, and most collections one rule suggests from. */
+export const MAX_SUGGESTION_RULES = 12
+export const MAX_RULE_TARGETS = 3
+
+/**
+ * "When the cart has a product from this collection, suggest products from these, in order."
+ * Either side may be unset while the merchant is still choosing; such a rule never fires.
+ */
+const SuggestionRuleSchema = z.object({
+  id: z.string().regex(/^[a-z0-9]{4,16}$/),
+  triggerCollectionId: z.uuid().nullable().default(null),
+  targetCollectionIds: z.array(z.uuid()).max(MAX_RULE_TARGETS).default([]),
+})
+export type SuggestionRule = z.infer<typeof SuggestionRuleSchema>
+
 const UpsellsSchema = z.object({
   /** `auto`: the merchant's complementary and related picks for the cart, then same collection. */
   mode: z.enum(['auto', 'manual']).default('auto'),
@@ -177,6 +192,8 @@ const UpsellsSchema = z.object({
   /** Off a picked upsell when it is bought with something else (manual picks only). */
   discount: UpsellDiscountSchema.nullable().default(null),
   discountId: z.uuid().nullable().default(null),
+  /** Automatic mode: collection rules tried after a product's own picks. None: as before. */
+  rules: z.array(SuggestionRuleSchema).max(MAX_SUGGESTION_RULES).default([]),
 })
 export type CartUpsells = z.infer<typeof UpsellsSchema>
 

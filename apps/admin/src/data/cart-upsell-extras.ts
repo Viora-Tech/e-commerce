@@ -18,6 +18,30 @@ export const cartUpsellExtrasContent = {
     showRating: 'Show star ratings',
     showRatingHelp: 'From your Reviews app, when a product has published reviews.',
   },
+  suggestionRules: {
+    title: 'Suggestion rules',
+    intro:
+      'Choose what to suggest for each kind of product. A product’s own picks come first, then these rules in order, then more from the same collection.',
+    rule: (n: number) => `Rule ${n}`,
+    when: 'When the cart has a product from',
+    suggest: 'Suggest products from',
+    thenFrom: 'Then from',
+    pick: 'Choose a collection',
+    addTarget: 'Add another collection',
+    removeTarget: 'Remove this collection',
+    removeRule: 'Remove rule',
+    add: 'Add rule',
+    emptyTitle: 'No rules yet',
+    emptyBody:
+      'Without rules the cart suggests each product’s own picks, then more from the same collection.',
+    starter: 'Add starter rules',
+    starterHelp:
+      'Mice suggest skates, grips and mousepads. Glass pads and mousepads suggest mice and skates. Skates suggest grips and more skates.',
+    starterNone:
+      'None of your collections are named like mice, skates, grips, glass pads or mousepads.',
+    max: 'Up to 12 rules, each with up to 3 collections. Products already in the cart are never suggested.',
+    loadFailed: 'Your collections could not load.',
+  },
   timer: {
     intro:
       'A countdown for each shopper, started the first time they open the cart in a visit. It does not hold stock or prices, so only say what is true.',
