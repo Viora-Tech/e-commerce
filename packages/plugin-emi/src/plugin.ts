@@ -3,7 +3,7 @@ import { emiBlocks, emiEmbeds } from './blocks'
 import { EMI_PAY_LATER_ID } from './offer'
 
 /**
- * EMI & pay later: "or ₹X/month with Snapmint EMI · View plans" on product
+ * EMI & offers (named "EMI & pay later" until 9 Dec 2026; the id stays): "or ₹X/month with Snapmint EMI · View plans" on product
  * pages, naming the cheapest monthly option across the providers the merchant
  * ticks (Razorpay, Snapmint, Cashfree), with a list of every provider's plans.
  * Razorpay's row loads Razorpay's official Affordability Widget (their hosted
@@ -15,18 +15,19 @@ import { EMI_PAY_LATER_ID } from './offer'
  */
 export const emiPlugin = definePlugin({
   id: EMI_PAY_LATER_ID,
-  name: 'EMI & pay later',
+  name: 'EMI & offers',
   version: '1.1.0',
   kind: 'builtin',
   category: 'marketing',
   description:
-    'Show "or ₹X/month" on product pages with the cheapest EMI from Razorpay, Snapmint or Cashfree, and every plan in a list.',
+    'Show "or ₹X/month" on product pages with the cheapest EMI from Razorpay, Snapmint or Cashfree, every plan in a list, and the offers a shopper gets on the product.',
   listing: {
     tagline: '"Or ₹X/month" under product prices, with every EMI plan a tap away.',
     highlights: [
       'Names the cheapest monthly option under each price',
       'Razorpay, Snapmint and Cashfree plans in one list',
       'An EMI offers block for product pages',
+      'An Offers card: UPI and bank offers, discount codes you pick, free shipping',
     ],
     guide: '/merchant-guide/apps/emi-and-pay-later',
     worksWith: [
@@ -63,7 +64,17 @@ export const emiPlugin = definePlugin({
       {
         resource: 'store-settings',
         level: 'read',
-        why: 'Your public Razorpay key id for its widget, and your Snapmint merchant id for your plans',
+        why: 'Your public Razorpay key id for its widget, your Snapmint merchant id for your plans, and your UPI discount and shipping rates for the Offers card',
+      },
+      {
+        resource: 'discounts',
+        level: 'read',
+        why: 'Automatic discounts and the codes you pick, for the Offers card',
+      },
+      {
+        resource: 'collections',
+        level: 'read',
+        why: 'Which collections a product is in, for discounts on a collection',
       },
     ],
     summary: 'shows EMI prices',

@@ -24,7 +24,7 @@ export const razorpayPlugin = definePlugin({
     worksWith: [
       'Checkout, beside COD and your other payment methods',
       'Refunds from the order page',
-      'The EMI & pay later app',
+      'The EMI & offers app',
     ],
     keywords: ['payment gateway', 'upi', 'card', 'emi'],
   },

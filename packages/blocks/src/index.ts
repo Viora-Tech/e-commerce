@@ -5,10 +5,15 @@ export {
   type DeliveryEstimateResult,
   default as DeliveryCheckerBlock,
 } from './app-blocks/delivery-checker-block'
+export { dealItems } from './app-blocks/emi-deals-view'
 export { default as EmiOffersBlock } from './app-blocks/emi-offers-block'
 export type {
   EmiBankOffer,
   EmiBuy,
+  EmiDealBankOffer,
+  EmiDealDiscount,
+  EmiDealItem,
+  EmiDeals,
   EmiOfferDisplay,
   EmiOffersContext,
   EmiPayChoice,

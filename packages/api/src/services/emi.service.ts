@@ -1,12 +1,13 @@
 import {
   appSettingsOf,
+  describeDiscountValue,
   lockStoreApps,
   parseAppsSettings,
   parsePaymentSettings,
   withAppSettings,
 } from '@commerce/core'
 import type { StoreTx } from '@commerce/db'
-import { store } from '@commerce/db'
+import { discount, store } from '@commerce/db'
 import {
   applyEmiSettingsPatch,
   EMI_PAY_LATER_ID,
@@ -21,7 +22,7 @@ import {
   parseEmiWidgetSettings,
   razorpayKeyIdOf,
 } from '@commerce/plugin-emi/offer'
-import { eq } from 'drizzle-orm'
+import { and, desc, eq, isNull } from 'drizzle-orm'
 
 /** What the app's settings page shows: the saved settings and whether shoppers see an offer yet. */
 type EmiSettingsView = {
@@ -71,4 +72,43 @@ export async function saveEmiSettings(
     .set({ apps: withAppSettings(apps, EMI_PAY_LATER_ID, next) })
     .where(eq(store.id, storeId))
   return viewOf(next, payments)
+}
+
+/** One discount code the Offers card can pick (EMI & offers app). */
+export type EmiOfferCode = {
+  id: string
+  code: string
+  title: string
+  /** "10% off", "₹200 off", "Free shipping". */
+  value: string
+  /** Shows to shoppers today: on, started and not ended (picked codes outside it stay hidden). */
+  live: boolean
+}
+
+/** Most codes the picker lists, newest first. */
+const CODES_LISTED = 200
+
+/**
+ * The store's own discount codes for the Offers card's picker, newest first. Only the merchant
+ * sees this list; shoppers see a code only after it is picked and saved (`dealDiscountsFor`).
+ */
+export async function listEmiOfferCodes(tx: StoreTx, now = new Date()): Promise<EmiOfferCode[]> {
+  const rows = await tx
+    .select()
+    .from(discount)
+    .where(and(eq(discount.kind, 'code'), isNull(discount.managedBy)))
+    .orderBy(desc(discount.createdAt))
+    .limit(CODES_LISTED)
+  return rows
+    .filter((d): d is typeof d & { code: string } => d.code !== null)
+    .map((d) => ({
+      id: d.id,
+      code: d.code,
+      title: d.title,
+      value: describeDiscountValue(d),
+      live:
+        d.status === 'active' &&
+        (!d.startsAt || d.startsAt <= now) &&
+        (!d.endsAt || d.endsAt >= now),
+    }))
 }

@@ -1,26 +1,35 @@
 import Icon from '../components/icon'
 import { emiOffersContent as copy } from '../data/emi-offers'
+import { dealsSummary } from './emi-deals-view'
 import EmiLogo from './emi-logo'
 import { bankLogo, PROVIDER_LOGOS, SNAPMINT_WORDMARK } from './emi-logos'
-import type { EmiOffersContext } from './emi-offers-types'
+import type { EmiDealItem, EmiOffersContext } from './emi-offers-types'
 import { bankName, formatRupees } from './emi-offers-view'
 import { cardBankTiles, emiCards } from './emi-sheet-view'
 
 type EmiOfferCardsProps = {
   offer: EmiOffersContext
-  /** Opens the sheet on the card EMI tabs or the cardless one. */
-  onOpen: (kind: 'card' | 'cardless') => void
+  /** Opens the sheet on the card EMI tabs, the cardless one or Offers. */
+  onOpen: (kind: 'card' | 'cardless' | 'offers') => void
+  /** The Offers card's rows (`dealItems`); none hides the card. */
+  deals: EmiDealItem[]
+}
+
+/** "cards--one", "cards--three": how many cards share the row. */
+function countClass(n: number): string {
+  return n === 1 ? ' emi-cards--one' : n === 3 ? ' emi-cards--three' : ''
 }
 
 /**
  * The product page's EMI widget (Figma "EMI · Redesign" 1a, 1b): two cards side by side, stacked
- * on phones. Card EMI: a "No Cost EMI" badge (only when the merchant made some months free) or
+ * on phones, and a third, Offers ("4 offers · save up to ₹404"), when the merchant turned on any
+ * offer kind and one applies. Card EMI: a "No Cost EMI" badge (only when the merchant made some months free) or
  * "EMI on cards", "from ₹X/month", four bank tiles with "+N banks", View plans. Cardless EMI ·
  * Pay later: Snapmint's wordmark, "from ₹X/month", View plans. A card hides when its provider
  * has no plan for the price. Then the merchant's offers line and the "Secured by Razorpay" line,
  * each when the app turns it on.
  */
-export default function EmiOfferCards({ offer, onOpen }: EmiOfferCardsProps) {
+export default function EmiOfferCards({ offer, onOpen, deals }: EmiOfferCardsProps) {
   // Render logic
   const cards = emiCards(offer)
   const tiles = cardBankTiles(offer)
@@ -29,10 +38,16 @@ export default function EmiOfferCards({ offer, onOpen }: EmiOfferCardsProps) {
   const securedBy = display?.securedBy ?? true
   const razorpay = offer.providers.some((p) => p.id === 'razorpay')
   const cardKind = cards.card?.noCost ? copy.cards.noCost : copy.cards.card
+  const summary = dealsSummary(deals)
+  const dealCount = copy.deals.count(summary.count)
+  const dealSave = summary.bestSavingPaise
+    ? copy.deals.saveUpTo(formatRupees(summary.bestSavingPaise))
+    : null
+  const shown = [cards.card, cards.cardless, summary.count > 0 ? summary : null].filter(Boolean)
 
   return (
     <div className="emi-widget">
-      <div className={`emi-cards${cards.card && cards.cardless ? '' : ' emi-cards--one'}`}>
+      <div className={`emi-cards${countClass(shown.length)}`}>
         {cards.card ? (
           <button
             type="button"
@@ -92,6 +107,25 @@ export default function EmiOfferCards({ offer, onOpen }: EmiOfferCardsProps) {
             </span>
             <span className="emi-card__go">
               {copy.cards.viewPlans}
+              <Icon name="arrow-right" size={14} />
+            </span>
+          </button>
+        ) : null}
+        {summary.count > 0 ? (
+          <button
+            type="button"
+            className="emi-card emi-card--offers"
+            aria-haspopup="dialog"
+            aria-label={copy.deals.cardLabel(dealCount, dealSave)}
+            onClick={() => onOpen('offers')}
+          >
+            <span className="emi-badge emi-badge--good">{copy.deals.card}</span>
+            <span className="emi-card__from">
+              <strong>{dealCount}</strong>
+              {dealSave ? <span className="emi-card__save">{dealSave}</span> : null}
+            </span>
+            <span className="emi-card__go">
+              {copy.deals.viewOffers}
               <Icon name="arrow-right" size={14} />
             </span>
           </button>

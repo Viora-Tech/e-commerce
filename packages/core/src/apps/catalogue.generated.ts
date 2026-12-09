@@ -20,7 +20,7 @@ export const APP_CATALOGUE_DATA: CatalogueEntry[] = [
     worksWith: [
       'Checkout, beside COD and your other payment methods',
       'Refunds from the order page',
-      'The EMI & pay later app',
+      'The EMI & offers app',
     ],
     screenshots: [],
     keywords: ['payment gateway', 'upi', 'card', 'emi'],
@@ -1292,17 +1292,18 @@ export const APP_CATALOGUE_DATA: CatalogueEntry[] = [
   },
   {
     id: 'emi-pay-later',
-    name: 'EMI & pay later',
+    name: 'EMI & offers',
     kind: 'builtin',
     category: 'marketing',
     company: null,
     description:
-      'Show "or ₹X/month" on product pages with the cheapest EMI from Razorpay, Snapmint or Cashfree, and every plan in a list.',
+      'Show "or ₹X/month" on product pages with the cheapest EMI from Razorpay, Snapmint or Cashfree, every plan in a list, and the offers a shopper gets on the product.',
     tagline: '"Or ₹X/month" under product prices, with every EMI plan a tap away.',
     highlights: [
       'Names the cheapest monthly option under each price',
       'Razorpay, Snapmint and Cashfree plans in one list',
       'An EMI offers block for product pages',
+      'An Offers card: UPI and bank offers, discount codes you pick, loyalty points, free shipping',
     ],
     guide: '/merchant-guide/apps/emi-and-pay-later',
     worksWith: [
@@ -1344,7 +1345,17 @@ export const APP_CATALOGUE_DATA: CatalogueEntry[] = [
         {
           resource: 'store-settings',
           level: 'read',
-          why: 'Your public Razorpay key id for its widget, and your Snapmint merchant id for your plans',
+          why: 'Your public Razorpay key id for its widget, your Snapmint merchant id for your plans, and your UPI discount and shipping rates for the Offers card',
+        },
+        {
+          resource: 'discounts',
+          level: 'read',
+          why: 'Automatic discounts and the codes you pick, for the Offers card',
+        },
+        {
+          resource: 'collections',
+          level: 'read',
+          why: 'Which collections a product is in, for discounts on a collection',
         },
       ],
       shares: [

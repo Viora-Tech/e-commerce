@@ -1,8 +1,8 @@
-/** Copy for the EMI & pay later app's admin page (Figma "EMI · Redesign" frame 3). Plain words: merchants are not technical. */
+/** Copy for the EMI & offers app's admin page (Figma "EMI · Redesign" frame 3). Plain words: merchants are not technical. */
 export const emiContent = {
-  title: 'EMI & pay later',
+  title: 'EMI & offers',
   subtitle:
-    'Show shoppers they can pay in parts. Pick who gives the EMI, what each one offers, and where it shows.',
+    'Show shoppers they can pay in parts, and the offers they get. Pick who gives the EMI, what each one offers, and where it shows.',
   save: 'Save',
   discard: 'Discard',
   unsaved: 'Unsaved changes',
@@ -96,6 +96,38 @@ export const emiContent = {
       help: 'Small trust line under the widget.',
     },
     minPrice: { label: 'Lowest product price', help: 'Cheaper products show nothing.' },
+  },
+  offers: {
+    title: 'Offers',
+    help: 'A third card beside the EMI cards on the product page, “4 offers · save up to ₹404”. It opens an Offers tab listing each kind you turn on. Nothing shows while all are off.',
+    payment: {
+      label: 'Payment offers',
+      help: 'Your UPI discount from payment settings, and the bank or card offers you add below.',
+    },
+    bankTitle: 'Bank and card offers',
+    bankHelp: 'Shown as you type them. Set the real offer with your payment gateway too.',
+    bankOfferTitle: 'Offer',
+    bankOfferTitlePlaceholder: '10% off on HDFC credit cards',
+    bankOfferDetail: 'Detail (optional)',
+    bankOfferDetailPlaceholder: 'Up to ₹1,500 on orders above ₹5,000',
+    addBankOffer: 'Add offer',
+    removeBankOffer: (n: number) => `Remove offer ${n}`,
+    discounts: {
+      label: 'Discounts',
+      help: 'Automatic discounts that apply to the product, and the codes you pick below. Only active codes within their dates show.',
+    },
+    codesTitle: 'Codes to show',
+    codesHelp:
+      'Shoppers see a code only if you pick it here, with a Copy code button. Other codes stay private.',
+    addCode: 'Add a code',
+    noCodes: 'No discount codes yet. Create one in Discounts.',
+    codesFailed: 'Could not load your discount codes.',
+    notLive: 'Not active now',
+    removeCode: (code: string) => `Remove ${code}`,
+    freeShipping: {
+      label: 'Free shipping',
+      help: '“Free shipping on this item” or “Add ₹X more for free shipping”, from your shipping rates. Hidden while the Delivery options app prices shipping.',
+    },
   },
   preview: {
     title: 'Live preview',

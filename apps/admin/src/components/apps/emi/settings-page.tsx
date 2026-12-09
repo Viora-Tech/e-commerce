@@ -15,6 +15,8 @@ import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
 import CashfreeCard from './cashfree-card'
 import EmiPreview from './emi-preview'
+import type { OfferCode } from './offer-codes-picker'
+import OffersCard from './offers-card'
 import PlacementsCard from './placements-card'
 import RazorpayCard from './razorpay-card'
 import SetupChecklist from './setup-checklist'
@@ -50,10 +52,11 @@ function statusOf(view: View, copy: (typeof emiContent)['status']): string {
 const sorted = (s: Settings) => ({ ...s, providers: [...s.providers].sort() })
 
 /**
- * EMI & pay later's page (Figma "EMI · Redesign" frame 3, 8 Dec 2026), in the app frame like
+ * EMI & offers' page (Figma "EMI · Redesign" frame 3, 8 Dec 2026), in the app frame like
  * Loyalty and Affiliates: one card per provider (Razorpay EMI, Snapmint, Cashfree EMI) with what
  * it offers, then "Where shoppers see it"; on the right the live preview of the product page's
- * cards and the setup checklist. One Save for everything.
+ * cards and the setup checklist. The Offers card (9 Dec 2026) sits under "Where shoppers see it".
+ * One Save for everything.
  */
 export default function SettingsPage() {
   // Hooks
@@ -62,6 +65,8 @@ export default function SettingsPage() {
   const [view, setView] = useState<View | null>(null)
   const [form, setForm] = useState<Settings | null>(null)
   const [busy, setBusy] = useState(false)
+  const [codes, setCodes] = useState<OfferCode[] | null>(null)
+  const [codesFailed, setCodesFailed] = useState(false)
 
   /** The first read failed: Try again instead of a blank page. */
   const [loadFailed, setLoadFailed] = useState(false)
@@ -77,6 +82,10 @@ export default function SettingsPage() {
       () => setLoadFailed(true),
     )
   }, [loadAttempt])
+  // The Offers card's code picker; a member without Discounts access sees the message instead.
+  useEffect(() => {
+    api.emi.offerCodes().then(setCodes, () => setCodesFailed(true))
+  }, [])
 
   // Helpers
   const patch = (next: Partial<Settings>) => setForm((f) => (f ? { ...f, ...next } : f))
@@ -175,6 +184,12 @@ export default function SettingsPage() {
             onOffersText={(offersText) => patch({ offersText })}
             minPricePaise={form.minPricePaise}
             onMinPrice={(minPricePaise) => patch({ minPricePaise })}
+          />
+          <OffersCard
+            offers={form.offers}
+            onChange={(offers) => patch({ offers })}
+            codes={codes}
+            codesFailed={codesFailed}
           />
         </div>
         <div className="flex flex-col gap-5 lg:sticky lg:top-20">

@@ -4,10 +4,10 @@ import { type MouseEvent, type SyntheticEvent, useRef, useState } from 'react'
 import Icon from '../components/icon'
 import { emiOffersContent as copy } from '../data/emi-offers'
 import EmiOfferCards from './emi-offer-cards'
-import type { EmiBuy, EmiOffersContext, EmiPayChoice } from './emi-offers-types'
+import type { EmiBuy, EmiDealItem, EmiOffersContext, EmiPayChoice } from './emi-offers-types'
 import { emiCheckoutHref, formatRupees } from './emi-offers-view'
 import EmiSheet from './emi-sheet'
-import { type EmiTabId, emiCards, tabFor } from './emi-sheet-view'
+import { type EmiSheetTabId, emiCards, tabFor } from './emi-sheet-view'
 
 type EmiOffersBlockProps = {
   context: EmiOffersContext | null | undefined
@@ -24,7 +24,14 @@ type EmiOffersBlockProps = {
   layout?: 'cards' | 'line' | undefined
   /** The product's name in the sheet's header; the price alone without it. */
   title?: string | null | undefined
+  /**
+   * The Offers card and tab's rows for this price (`dealItems`), product page only; none (the
+   * default) shows the EMI cards alone.
+   */
+  deals?: EmiDealItem[] | undefined
 }
+
+const NO_DEALS: EmiDealItem[] = []
 
 /** The sheet's slide-out, in ms; a little over the CSS's 0.2s so `animationend` normally wins. */
 const CLOSE_MS = 260
@@ -52,8 +59,8 @@ function closeAnimated(dialog: HTMLDialogElement | null): void {
 }
 
 /**
- * The EMI & pay later app on the storefront (Figma "EMI · Redesign", 8 Dec 2026): the product
- * page's two cards, or the cart's and checkout's one line, opening the "EMI options" sheet (a
+ * The EMI & offers app on the storefront (Figma "EMI · Redesign", 8 Dec 2026): the product
+ * page's two cards (and the Offers card when the merchant shows offers), or the cart's and checkout's one line, opening the "EMI options" sheet (a
  * panel from the right on desktop, a bottom sheet on phones). The offer is worked out by the app
  * (`emiOfferFor` in `@commerce/plugin-emi/offer-for`) for the selected variant or the cart total,
  * or handed to the app block through `puck.metadata.appBlockContext.emiOffers`. Static markup
@@ -64,18 +71,19 @@ export default function EmiOffersBlock({
   onBuy,
   layout = 'cards',
   title = null,
+  deals = NO_DEALS,
 }: EmiOffersBlockProps) {
   // Hooks
-  const [tab, setTab] = useState<EmiTabId | null>(null)
+  const [tab, setTab] = useState<EmiSheetTabId | null>(null)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   const dialogRef = useRef<HTMLDialogElement>(null)
 
   // Event handlers
-  const handleOpen = (kind: 'card' | 'cardless' | 'cheapest') => {
+  const handleOpen = (kind: 'card' | 'cardless' | 'cheapest' | 'offers') => {
     if (!context) return
     setFailed(false)
-    setTab(tabFor(context, kind))
+    setTab(kind === 'offers' ? 'offers' : tabFor(context, kind))
     dialogRef.current?.showModal()
   }
   const handleClose = () => closeAnimated(dialogRef.current)
@@ -117,6 +125,7 @@ export default function EmiOffersBlock({
   const cards = emiCards(context)
   const lineMonthly = formatRupees(context.monthlyPaise)
   const lineText = cards.card?.noCost ? copy.lineNoCost(lineMonthly) : copy.line(lineMonthly)
+  const sheetTitle = deals.length > 0 ? copy.titleWithOffers : copy.title
 
   return (
     <div className={`emi-offers emi-offers--${layout}`}>
@@ -134,13 +143,13 @@ export default function EmiOffersBlock({
           </span>
         </button>
       ) : (
-        <EmiOfferCards offer={context} onOpen={handleOpen} />
+        <EmiOfferCards offer={context} onOpen={handleOpen} deals={deals} />
       )}
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: Escape closes a modal dialog natively. */}
       <dialog
         ref={dialogRef}
         className="emi-sheet"
-        aria-label={copy.title}
+        aria-label={sheetTitle}
         onClose={handleClosed}
         onCancel={handleCancel}
         onClick={handleBackdrop}
@@ -148,7 +157,7 @@ export default function EmiOffersBlock({
         <div className="emi-sheet__panel">
           <div className="emi-sheet__head">
             <div className="emi-sheet__titles">
-              <h2 className="emi-sheet__title">{copy.title}</h2>
+              <h2 className="emi-sheet__title">{sheetTitle}</h2>
               <p className="emi-sheet__subtitle">
                 {copy.subtitle(title, formatRupees(context.amountPaise))}
               </p>
@@ -167,6 +176,7 @@ export default function EmiOffersBlock({
               key={tab}
               offer={context}
               startTab={tab}
+              deals={deals}
               onChoose={onBuy ? handleChoose : undefined}
               busy={busy}
               failed={failed}

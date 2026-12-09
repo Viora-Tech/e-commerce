@@ -5,7 +5,7 @@ export default {
   couriers: 'Couriers',
   'india-post': 'India Post',
   'international-couriers': 'International couriers',
-  'emi-and-pay-later': 'EMI & pay later',
+  'emi-and-pay-later': 'EMI & offers',
   'back-in-stock': 'Back in stock',
   affiliates: 'Affiliates',
   'cod-rto': 'COD & RTO',

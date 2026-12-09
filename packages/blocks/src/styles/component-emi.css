@@ -1,4 +1,4 @@
-/* EMI & pay later (Figma "EMI · Redesign", 8 Dec 2026): the product page's two cards, the cart's
+/* EMI & offers (Figma "EMI · Redesign", 8 Dec 2026): the product page's two cards, the cart's
    and checkout's one line, and the "EMI options" sheet (a panel from the right on desktop, a
    bottom sheet on phones). Colours come from the theme tokens, mixed with the page's own ink and
    background, so it follows light and dark themes; bank and lender logos sit on white tiles. */
@@ -12,6 +12,7 @@
 .emi-widget {
   display: grid;
   gap: 0.625rem;
+  container-type: inline-size;
 }
 
 /* The two cards. */
@@ -23,6 +24,33 @@
 
 .emi-cards--one {
   grid-template-columns: minmax(0, 1fr);
+}
+
+/* Card EMI, Cardless and Offers in one row; in a narrow buy box Offers takes its own row. */
+.emi-cards--three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@container (max-width: 34rem) {
+  .emi-cards--three {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .emi-cards--three .emi-card--offers {
+    grid-column: 1 / -1;
+  }
+}
+
+.emi-card__save {
+  display: block;
+  margin-top: 0.125rem;
+  color: var(--emi-good);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.emi-card--offers .emi-card__from strong {
+  font-size: 1rem;
 }
 
 .emi-card {
@@ -439,6 +467,102 @@ html:has(.emi-sheet[open]) {
   margin: 0;
   color: var(--color-muted);
   font-size: 0.8125rem;
+}
+
+/* The Offers tab: groups of offers, each a row with a mark, its words and Copy code. */
+.emi-deals {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.emi-deals__title {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.emi-deals__list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.emi-deal {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 0.875rem;
+  border: 0.0625rem solid var(--color-line);
+  border-radius: 0.75rem;
+  background: var(--emi-soft);
+}
+
+.emi-deal__mark {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--color-success) 14%, transparent);
+  color: var(--emi-good);
+}
+
+.emi-deal__text {
+  display: grid;
+  flex: 1;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.emi-deal__title {
+  color: var(--color-ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.emi-deal__detail {
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+
+.emi-deal__copy {
+  flex: none;
+  display: grid;
+  justify-items: center;
+  gap: 0.125rem;
+  padding: 0.375rem 0.625rem;
+  border: 0.0625rem dashed color-mix(in srgb, var(--color-ink) 40%, var(--color-bg));
+  border-radius: 0.5rem;
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: border-color 0.15s ease-out;
+}
+
+.emi-deal__copy:hover {
+  border-color: var(--color-ink);
+}
+
+.emi-deal__copy:focus-visible {
+  outline: 0.125rem solid var(--color-brand);
+  outline-offset: 0.125rem;
+}
+
+.emi-deal__code {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.8125rem;
+  letter-spacing: 0.04em;
 }
 
 .emi-sheet__note {

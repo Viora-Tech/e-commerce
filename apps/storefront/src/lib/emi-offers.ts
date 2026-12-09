@@ -5,6 +5,7 @@ import { emiPlacement, type Theme } from '@commerce/core/theme'
 import { type StoreTx, store } from '@commerce/db'
 import {
   EMI_PAY_LATER_ID,
+  type EmiDealsSettings,
   type EmiOffersConfig,
   emiOffersConfig,
   parseEmiWidgetSettings,
@@ -22,7 +23,7 @@ import { storeRead } from './store-cache'
 
 /**
  * `installed: false` leaves the product page on its older built-in EMI hint.
- * Once the EMI & pay later app is installed it owns the line under the price:
+ * Once the EMI & offers app is installed it owns the line under the price:
  * `config` is null (nothing shown) until the app is on and at least one ticked
  * provider is ready. `snapmintMerchantId` is set when Snapmint is one of them,
  * so `withSnapmintPlans` can read the merchant's plans outside the transaction.
@@ -31,6 +32,8 @@ type StoreEmiOffers = {
   installed: boolean
   config: EmiOffersConfig | null
   snapmintMerchantId: string | null
+  /** The Offers card's settings (`lib/emi-deals.ts`); null while the app shows nothing. */
+  deals?: EmiDealsSettings | null | undefined
 }
 
 export async function storeEmiOffers(tx: StoreTx, storeId: string): Promise<StoreEmiOffers> {
@@ -40,7 +43,7 @@ export async function storeEmiOffers(tx: StoreTx, storeId: string): Promise<Stor
     .where(eq(store.id, storeId))
   const apps = parseAppsSettings(s?.apps)
   if (!apps.installed.includes(EMI_PAY_LATER_ID)) {
-    return { installed: false, config: null, snapmintMerchantId: null }
+    return { installed: false, config: null, snapmintMerchantId: null, deals: null }
   }
   const settings = parseEmiWidgetSettings(appSettingsOf(apps, EMI_PAY_LATER_ID))
   const payments = parsePaymentSettings(s?.payments)
@@ -49,6 +52,7 @@ export async function storeEmiOffers(tx: StoreTx, storeId: string): Promise<Stor
     installed: true,
     config,
     snapmintMerchantId: config ? snapmintMerchantIdOf(settings, payments) : null,
+    deals: config ? settings.offers : null,
   }
 }
 

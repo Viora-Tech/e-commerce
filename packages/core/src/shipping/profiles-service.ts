@@ -282,12 +282,47 @@ export async function cartShippingHintFor(
         .innerJoin(product, eq(product.id, variant.productId))
         .where(eq(cartLine.cartId, cartId))
     : []
+  return hintForLines(tx, profiles, general, lines)
+}
+
+/** The hint for some lines: their profiles' free-shipping threshold, nothing for lines that never ship. */
+async function hintForLines(
+  tx: StoreTx,
+  profiles: ShippingProfileInput[],
+  general: ShippingProfileInput,
+  lines: { productId: string; variantId: string; giftCard: boolean; requiresShipping: boolean }[],
+): Promise<{ charged: boolean; freeAbovePaise: number | null }> {
   const shipped = lines.filter(lineShips)
   // A cart of only things that never ship (a service, a download) has no shipping to promise.
   if (lines.length > 0 && shipped.length === 0) return { charged: false, freeAbovePaise: null }
   const profileOf = await lineProfiles(tx, shipped, general.id)
   const ids = [...new Set(shipped.map(profileOf))]
-  return { charged, freeAbovePaise: profilesFreeShippingThreshold(profiles, ids) }
+  return { charged: true, freeAbovePaise: profilesFreeShippingThreshold(profiles, ids) }
+}
+
+/**
+ * The same hint for one product before it is in a cart (the product page's Offers tab, EMI &
+ * offers app): whether the store charges for shipping, and the order value from which this
+ * product's shipping profile ships free everywhere (null when there is no such promise).
+ */
+export async function productShippingHintFor(
+  tx: StoreTx,
+  productId: string,
+): Promise<{ charged: boolean; freeAbovePaise: number | null }> {
+  const profiles = await loadRateProfiles(tx)
+  if (!profiles.some((p) => p.zones.length > 0)) return { charged: false, freeAbovePaise: null }
+  const general = profiles.find((p) => p.isDefault) as ShippingProfileInput
+  const lines = await tx
+    .select({
+      variantId: variant.id,
+      productId: variant.productId,
+      giftCard: product.isGiftCard,
+      requiresShipping: variant.requiresShipping,
+    })
+    .from(variant)
+    .innerJoin(product, eq(product.id, variant.productId))
+    .where(eq(variant.productId, productId))
+  return hintForLines(tx, profiles, general, lines)
 }
 
 export type CartShippingQuote = ShippingQuote & {
