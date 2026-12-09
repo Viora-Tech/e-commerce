@@ -238,6 +238,9 @@ Candidate projects, with verified licences and what to take from each: [`docs/op
   Shadowfax, Umami, WhatsApp and Xpressbees, same terms. The single-colour SVGs are from Simple Icons
   (CC0 1.0, https://simpleicons.org), filled with each brand's colour; the others are the companies'
   own site icons or their Wikimedia Commons logo files.
+- Also in `apps/admin/public/app-logos/` (Apps page, Payments, Payment gateway fees): PhonePe and
+  Shopify (Simple Icons, CC0 1.0, copied from `apps/www/public/logos/`) and Snapmint (the mark
+  already shipped in `public/emi-logos/snapmint-mark.png`), same terms.
 - Also in `packages/ui/src/brand/social-logos.tsx` (`FacebookLogo`, `InstagramLogo`, `WhatsappLogo`,
   `YoutubeLogo`, `GoogleLogo` in `@commerce/ui/icons`): the Facebook, Instagram, WhatsApp and
   YouTube marks are Simple Icons 16.33.0 paths (CC0 1.0), copied by script and drawn in each brand's
