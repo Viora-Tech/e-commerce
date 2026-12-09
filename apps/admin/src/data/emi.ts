@@ -15,10 +15,14 @@ export const emiContent = {
     notReady:
       'None of the providers you turned on is ready yet. Each one below says what it needs.',
   },
+  gateways: {
+    title: 'Payment gateways',
+    help: 'Open a gateway to see its settings. Gateways that still need setup are at the bottom.',
+  },
   provider: {
-    connected: 'Connected',
-    notConnected: 'Not connected',
-    emiOff: 'EMI off at checkout',
+    ready: 'Ready',
+    off: 'Off',
+    needsSetup: 'Needs setup',
     showLabel: (name: string) => `Show ${name}`,
     emiOffHelp: 'Turn on EMI at checkout first, so shoppers can actually pay in parts.',
     openPayments: 'Open payment settings',

@@ -10,20 +10,15 @@ import { cn } from '@commerce/ui/lib/utils'
 import { Checkbox } from '@commerce/ui/shadcn/checkbox'
 import { Switch } from '@commerce/ui/shadcn/switch'
 import Link from 'next/link'
-import DataCard from '@/components/layout/data-card'
 import SettingsRow from '@/components/settings/settings-row'
 import { emiContent } from '@/data/emi'
 import { useCopy } from '@/hooks/use-copy'
 import { formatPaise } from '@/lib/money'
 import { routes } from '@/lib/routes'
-import ProviderCardHead from './provider-card-head'
 import RupeeInput from './rupee-input'
 
-type RazorpayCardProps = {
+type RazorpaySettingsProps = {
   status: EmiProviderStatus
-  /** Razorpay is one of the providers shown. */
-  on: boolean
-  onToggle: (on: boolean) => void
   settings: RazorpayEmiSettings
   onChange: (next: RazorpayEmiSettings) => void
   /** The sample order the cost hint is worked out on. */
@@ -46,18 +41,16 @@ function costOf(pricePaise: number, months: number): number {
 }
 
 /**
- * Razorpay EMI's card (Figma frame 3): show it or not, which kinds shoppers can use (credit, debit,
- * cardless, pay later), the lowest order amount, and the No Cost EMI months with what they would
- * cost on a sample order. Display only: checkout prices follow the merchant's Razorpay offers.
+ * Razorpay EMI's settings, opened from its row in the Payment gateways card: which kinds shoppers
+ * can use (credit, debit, cardless, pay later), the lowest order amount, and the No Cost EMI
+ * months with what they would cost on a sample order. Display only: checkout prices follow the merchant's Razorpay offers.
  */
-export default function RazorpayCard({
+export default function RazorpaySettings({
   status,
-  on,
-  onToggle,
   settings,
   onChange,
   samplePaise,
-}: RazorpayCardProps) {
+}: RazorpaySettingsProps) {
   // Hooks
   const copy = useCopy(emiContent)
 
@@ -77,21 +70,7 @@ export default function RazorpayCard({
     .join(', ')
 
   return (
-    <DataCard bodyClassName="flex flex-col gap-5">
-      <ProviderCardHead
-        logo="/app-logos/razorpay.svg"
-        name={r.name}
-        help={r.help}
-        status={status}
-        action={
-          <Switch
-            aria-label={copy.provider.showLabel(r.name)}
-            checked={on}
-            disabled={!on && status === 'not-connected'}
-            onCheckedChange={onToggle}
-          />
-        }
-      />
+    <div className="flex flex-col gap-5">
       {status === 'emi-off-at-checkout' ? (
         <p className="text-caption text-muted-foreground">
           {copy.provider.emiOffHelp}{' '}
@@ -100,7 +79,7 @@ export default function RazorpayCard({
           </Link>
         </p>
       ) : null}
-      <div className="flex flex-col gap-2 border-t border-hairline pt-5">
+      <div className="flex flex-col gap-2">
         <div className="flex flex-col gap-0.5">
           <span className="text-body font-semibold text-ink-strong">{r.kindsTitle}</span>
           <span className="text-caption text-muted-foreground">{r.kindsHelp}</span>
@@ -160,6 +139,6 @@ export default function RazorpayCard({
         </SettingsRow>
       </div>
       <p className="text-caption text-muted-foreground">{r.banksNote}</p>
-    </DataCard>
+    </div>
   )
 }

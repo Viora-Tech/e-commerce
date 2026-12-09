@@ -13,14 +13,12 @@ import { emiContent } from '@/data/emi'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
-import CashfreeCard from './cashfree-card'
 import EmiPreview from './emi-preview'
+import GatewaysCard from './gateways-card'
 import type { OfferCode } from './offer-codes-picker'
 import OffersCard from './offers-card'
 import PlacementsCard from './placements-card'
-import RazorpayCard from './razorpay-card'
 import SetupChecklist from './setup-checklist'
-import SnapmintCard from './snapmint-card'
 
 type View = Awaited<ReturnType<typeof api.emi.settings.get>>
 type Settings = View['settings']
@@ -34,7 +32,7 @@ const TONE: Partial<Record<View['readiness'], 'success' | 'neutral' | 'warning'>
   off: 'neutral',
 }
 
-/** The one thing to tell; each provider card says what it still needs. */
+/** The one thing to tell; each gateway row says what it still needs. */
 function statusOf(view: View, copy: (typeof emiContent)['status']): string {
   switch (view.readiness) {
     case 'ready':
@@ -53,8 +51,8 @@ const sorted = (s: Settings) => ({ ...s, providers: [...s.providers].sort() })
 
 /**
  * EMI & offers' page (Figma "EMI · Redesign" frame 3, 8 Dec 2026), in the app frame like
- * Loyalty and Affiliates: one card per provider (Razorpay EMI, Snapmint, Cashfree EMI) with what
- * it offers, then "Where shoppers see it"; on the right the live preview of the product page's
+ * Loyalty and Affiliates: one Payment gateways card (9 Dec 2026) with a row per provider (Razorpay
+ * EMI, Snapmint, Cashfree EMI) that opens to its settings, then "Where shoppers see it"; on the right the live preview of the product page's
  * cards and the setup checklist. The Offers card (9 Dec 2026) sits under "Where shoppers see it".
  * One Save for everything.
  */
@@ -155,25 +153,15 @@ export default function SettingsPage() {
       </Alert>
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex min-w-0 flex-col gap-5">
-          <RazorpayCard
-            status={statusOfProvider('razorpay')}
-            on={form.providers.includes('razorpay')}
-            onToggle={(on) => toggleProvider('razorpay', on)}
-            settings={form.razorpay}
-            onChange={(razorpay) => patch({ razorpay })}
+          <GatewaysCard
+            statusOf={statusOfProvider}
+            providers={form.providers}
+            onToggle={toggleProvider}
+            razorpay={form.razorpay}
+            onRazorpay={(razorpay) => patch({ razorpay })}
+            snapmint={form.snapmint}
+            onSnapmint={(snapmint) => patch({ snapmint })}
             samplePaise={samplePaise}
-          />
-          <SnapmintCard
-            status={statusOfProvider('snapmint')}
-            on={form.providers.includes('snapmint')}
-            onToggle={(on) => toggleProvider('snapmint', on)}
-            settings={form.snapmint}
-            onChange={(snapmint) => patch({ snapmint })}
-          />
-          <CashfreeCard
-            status={statusOfProvider('cashfree')}
-            on={form.providers.includes('cashfree')}
-            onToggle={(on) => toggleProvider('cashfree', on)}
           />
           <PlacementsCard
             enabled={form.enabled}
