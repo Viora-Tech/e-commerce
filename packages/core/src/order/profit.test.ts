@@ -72,6 +72,7 @@ const base = (over: Partial<ProfitInput> = {}): ProfitInput => ({
     gatewayFees: { razorpay: { percentBps: 236, fixedPaise: 0 } },
     codFee: null,
     defaultDeliveryPaise: 10_000,
+    messagePerShipmentPaise: 700,
   },
   feeGstClaimable: true,
   ...over,
@@ -139,6 +140,7 @@ describe('computeOrderProfit', () => {
           gatewayFees: {},
           codFee: { percentBps: 200, fixedPaise: 3_000 },
           defaultDeliveryPaise: 10_000,
+          messagePerShipmentPaise: 700,
         },
       }),
     )
@@ -156,6 +158,7 @@ describe('computeOrderProfit', () => {
           gatewayFees: {},
           codFee: { percentBps: 200, fixedPaise: 3_000 },
           defaultDeliveryPaise: 10_000,
+          messagePerShipmentPaise: 700,
         },
         feeGstClaimable: false,
       }),
@@ -236,6 +239,44 @@ describe('computeOrderProfit', () => {
     expect(p.profitPaise).toBe(100_000 - 50_000 - 4_437 - 3_723 - 2_785)
     // A parcel from before insurance was counted reads as none.
     expect(computeOrderProfit(base()).insurancePaise).toBe(0)
+  })
+
+  it('takes the message charge off once per live consignment', () => {
+    // Two parcels: one booked once, one booked twice (a re-booking after a cancel is skipped
+    // by parcelCost, so it reports 1 live of its 2).
+    const p = computeOrderProfit(
+      base({
+        parcels: [
+          parcel({ courierPaise: 6_500, liveShipments: 1 }),
+          parcel({ courierPaise: 5_000, liveShipments: 1 }),
+        ],
+      }),
+    )
+    expect(p.messagesPaise).toBe(1_400)
+    expect(p.profitPaise).toBe(100_000 - 50_000 - 11_500 - 1_400 - 2_785)
+  })
+
+  it('charges no messages with no consignment, and uses the store’s own figure', () => {
+    // Not booked yet: delivery is estimated, but no message has gone out.
+    expect(computeOrderProfit(base()).messagesPaise).toBe(0)
+    expect(
+      computeOrderProfit(base({ parcels: [parcel({ courierPaise: 0, liveShipments: 0 })] }))
+        .messagesPaise,
+    ).toBe(0)
+    const custom = computeOrderProfit(
+      base({
+        parcels: [parcel({ courierPaise: 6_500, liveShipments: 2 })],
+        costs: { ...base().costs, messagePerShipmentPaise: 1_250 },
+      }),
+    )
+    expect(custom.messagesPaise).toBe(2_500)
+    expect(custom.profitPaise).toBe(100_000 - 50_000 - 6_500 - 2_500 - 2_785)
+  })
+
+  it('reads ₹7 per consignment for a store that never saved it', () => {
+    expect(defaultProfitCosts.messagePerShipmentPaise).toBe(700)
+    const old = { settings: { core: { profit: { defaultDeliveryPaise: 9_000 } } } }
+    expect(parseProfitCosts(old).messagePerShipmentPaise).toBe(700)
   })
 
   it('a box with no cost counts nothing and is flagged; real costs are not estimated', () => {
@@ -337,6 +378,7 @@ describe('profit cost settings', () => {
       gatewayFees: { razorpay: { percentBps: 200, fixedPaise: 0 } },
       codFee: null,
       defaultDeliveryPaise: 9_000,
+      messagePerShipmentPaise: 900,
     }
     const next = withProfitCosts(apps, costs)
     expect(parseProfitCosts(next)).toEqual(costs)
@@ -411,6 +453,7 @@ describe('paymentFee', () => {
     },
     codFee: null,
     defaultDeliveryPaise: 10_000,
+    messagePerShipmentPaise: 700,
   }
 
   it('uses the gateway’s fee first, without the GST inside it when it can be claimed', () => {
@@ -487,6 +530,7 @@ describe('paymentFee with a fee card per gateway', () => {
     gatewayFees: { cashfree: rate(250), razorpay: rate(260), phonepe: rate(90) },
     codFee: null,
     defaultDeliveryPaise: 10_000,
+    messagePerShipmentPaise: 700,
   }
   const credit = card({ cardType: 'credit', network: 'visa' })
 

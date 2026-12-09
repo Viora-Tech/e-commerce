@@ -17,6 +17,7 @@ import type { PaymentProvider } from '@commerce/payments'
 import { and, eq, inArray, isNull, ne } from 'drizzle-orm'
 import { effectiveGstRatePercent, effectiveHsCode } from '../catalog/effective-tax'
 import type { StoreContext } from '../context'
+import { unitCostSql } from '../inventory/bundle-cost'
 import { insertOutboxEvent } from '../outbox/write'
 import { chargedGstRate, parseStoreTax } from '../tax/settings'
 import { ensureCustomItemVariant } from './custom-item'
@@ -72,7 +73,7 @@ async function loadForEdit(ctx: StoreContext, edit: OrderEdit, lock: boolean) {
           taxable: variant.taxable,
           gstRatePercent: effectiveGstRatePercent,
           hsCode: effectiveHsCode,
-          costPaise: variant.costPaise,
+          costPaise: unitCostSql(variant.id),
           requiresShipping: variant.requiresShipping,
         })
         .from(variant)

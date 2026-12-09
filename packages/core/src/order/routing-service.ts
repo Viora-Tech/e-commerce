@@ -7,8 +7,8 @@
  *        (within the pre-order limit, counted at that location as before).
  * WHERE: placeOrder's reserveStock step and convertDraft. Their compensation gives back the
  *        returned `reserved` units with `releaseReserved`.
- *        Shared stock: a variant that takes stock from another is read, locked and held on its
- *        source's rows (quantity × pieces per unit); `reserved` keeps the variant's own id.
+ *        Made from other items: a bundle is read, locked and held on its components' rows
+ *        (quantity × each per-unit quantity, all or none); `reserved` keeps the bundle's own id.
  */
 import {
   gstRegistration,
@@ -23,8 +23,8 @@ import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type { StoreContext } from '../context'
 import { CannotShipToState, OutOfStock, PreorderLimitReached } from '../errors'
 import { defaultLocationId } from '../inventory/levels'
-import { routeStockMove, stockLinkOf, stockLinksOf } from '../inventory/shared-stock'
-import { linkedAvailable, sourceQuantity } from '../inventory/shared-stock-rules'
+import { bundleOf, bundlesOf, routeStockMove } from '../inventory/shared-stock'
+import { bundleAvailable } from '../inventory/shared-stock-rules'
 import { watchStockCrossings } from '../inventory/stock-events'
 import { parseShippingSettings } from '../shipping/settings'
 import { gstinState } from '../tax/gstin'
@@ -135,21 +135,22 @@ async function readLevels(
 
 /** Add `quantity` to what a location holds for orders, creating its inventory row if needed. */
 async function holdAt(ctx: StoreContext, held: ReservedUnits): Promise<void> {
-  const units = routeStockMove(held, await stockLinkOf(ctx.tx, held.variantId))
-  await ctx.tx
-    .insert(inventoryLevel)
-    .values({
-      id: newId(),
-      storeId: ctx.storeId,
-      variantId: units.variantId,
-      locationId: units.locationId,
-      onHand: 0,
-      reserved: units.quantity,
-    })
-    .onConflictDoUpdate({
-      target: [inventoryLevel.variantId, inventoryLevel.locationId],
-      set: { reserved: sql`${inventoryLevel.reserved} + ${units.quantity}` },
-    })
+  for (const units of routeStockMove(held, await bundleOf(ctx.tx, held.variantId))) {
+    await ctx.tx
+      .insert(inventoryLevel)
+      .values({
+        id: newId(),
+        storeId: ctx.storeId,
+        variantId: units.variantId,
+        locationId: units.locationId,
+        onHand: 0,
+        reserved: units.quantity,
+      })
+      .onConflictDoUpdate({
+        target: [inventoryLevel.variantId, inventoryLevel.locationId],
+        set: { reserved: sql`${inventoryLevel.reserved} + ${units.quantity}` },
+      })
+  }
 }
 
 /** Undo `routeAndReserve`: give back what it held. */
@@ -158,13 +159,17 @@ export async function releaseReserved(
   reserved: readonly ReservedUnits[],
 ): Promise<void> {
   for (const held of reserved) {
-    const r = routeStockMove(held, await stockLinkOf(ctx.tx, held.variantId))
-    await ctx.tx
-      .update(inventoryLevel)
-      .set({ reserved: sql`greatest(0, ${inventoryLevel.reserved} - ${r.quantity})` })
-      .where(
-        and(eq(inventoryLevel.variantId, r.variantId), eq(inventoryLevel.locationId, r.locationId)),
-      )
+    for (const r of routeStockMove(held, await bundleOf(ctx.tx, held.variantId))) {
+      await ctx.tx
+        .update(inventoryLevel)
+        .set({ reserved: sql`greatest(0, ${inventoryLevel.reserved} - ${r.quantity})` })
+        .where(
+          and(
+            eq(inventoryLevel.variantId, r.variantId),
+            eq(inventoryLevel.locationId, r.locationId),
+          ),
+        )
+    }
   }
 }
 
@@ -188,28 +193,43 @@ async function planRoute(ctx: StoreContext, input: RouteInput, lock: boolean) {
 
   const places = await loadRoutingLocations(ctx.tx, ctx.storeId)
   const trackedIds = variantIds.filter(tracked)
-  // Shared stock: read and lock the source's rows; a pack sees floor(source free / pieces).
-  const links = await stockLinksOf(ctx.tx, trackedIds)
-  const sourceOf = (id: string) => links.get(id)?.sourceVariantId ?? id
+  // Made from other items: read and lock the components' rows; a bundle sees the fewest whole
+  // units any component covers (min of floor(component free / quantity)).
+  const bundles = await bundlesOf(ctx.tx, trackedIds)
+  const rowIds = trackedIds.flatMap((id) => {
+    const b = bundles.get(id)
+    return b ? b.components.map((c) => c.variantId) : [id]
+  })
   const levels = await readLevels(
     ctx.tx,
-    [...new Set(trackedIds.map(sourceOf))],
+    [...new Set(rowIds)],
     places.map((p) => p.id),
     lock,
   )
   const rawLevelAt = (variantId: string, locationId: string) =>
     levels.find((l) => l.variantId === variantId && l.locationId === locationId)
   const levelAt = (variantId: string, locationId: string): Level | undefined => {
-    const raw = rawLevelAt(sourceOf(variantId), locationId)
-    const link = links.get(variantId)
-    if (!raw || !link) return raw
-    const onHand = linkedAvailable(raw.onHand - raw.reserved, link.multiplier)
-    return { ...raw, variantId, onHand, reserved: 0 }
+    const bundle = bundles.get(variantId)
+    if (!bundle) return rawLevelAt(variantId, locationId)
+    const parts = bundle.components.map((c) => ({ c, raw: rawLevelAt(c.variantId, locationId) }))
+    const any = parts.find((p) => p.raw)?.raw
+    if (!any) return undefined
+    const onHand = bundle.broken
+      ? 0
+      : bundleAvailable(
+          parts.map(({ c, raw }) => ({
+            available: raw ? raw.onHand - raw.reserved : 0,
+            quantity: c.quantity,
+          })),
+        )
+    return { ...any, variantId, onHand, reserved: 0 }
   }
   /** Count units just held, so a later line in the same order sees what is left. */
   const noteHeld = (variantId: string, locationId: string, quantity: number) => {
-    const raw = rawLevelAt(sourceOf(variantId), locationId)
-    if (raw) raw.reserved += sourceQuantity(quantity, links.get(variantId))
+    for (const m of routeStockMove({ variantId, quantity }, bundles.get(variantId))) {
+      const raw = rawLevelAt(m.variantId, locationId)
+      if (raw) raw.reserved += m.quantity
+    }
   }
   const buyerState = stateCode(input.buyerState)
   const result = routeOrder({

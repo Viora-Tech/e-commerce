@@ -94,6 +94,7 @@ export default function ProfitCard({ orderId, shipment }: ProfitCardProps) {
     [copy.goods, profit.goodsPaise, true, true],
     [copy.packing, profit.packingPaise, true, true],
     [copy.courier, profit.courierPaise, true, true],
+    [copy.messages, profit.messagesPaise, true, profit.messagesPaise > 0],
     [copy.insurance, profit.insurancePaise, true, profit.insurancePaise > 0],
     [copy.fees, profit.feesPaise, true, true],
     [copy.rto, profit.rtoPaise, true, profit.rtoPaise > 0],

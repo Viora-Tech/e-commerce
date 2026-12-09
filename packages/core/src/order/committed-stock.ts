@@ -5,9 +5,9 @@ import {
   primarySellingLevel,
   variant,
 } from '@commerce/db'
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, type SQL, sql } from 'drizzle-orm'
 import type { StoreContext } from '../context'
-import { routeStockMove, stockLinkOf } from '../inventory/shared-stock'
+import { bundleOf, routeStockMove } from '../inventory/shared-stock'
 
 /*
  * Stock an open order holds. Placing an order (or converting a draft) adds each
@@ -24,9 +24,9 @@ import { routeStockMove, stockLinkOf } from '../inventory/shared-stock'
  * (or the order's status) under a row lock first and passing only the change,
  * so a repeated request finds nothing left to move and calls in with zero.
  *
- * Shared stock: every move goes through `landing`, so a pack variant that takes stock from
- * another moves its source by quantity × pieces per unit, logged against the source with a note
- * naming the pack (`inventory/shared-stock.ts`).
+ * Made from other items: every move goes through `landing`, so a bundle moves each component by
+ * quantity × its per-unit quantity, logged against the component with a note naming the bundle
+ * (`inventory/shared-stock.ts`).
  */
 
 export type StockMove = {
@@ -44,9 +44,40 @@ const levelOf = (move: StockMove) =>
       : primarySellingLevel(move.variantId),
   )
 
-/** Where the move really lands (the source for a shared-stock variant) and its history note. */
+/** Where the move really lands (each component of a bundle) and its history note. */
 async function landing(ctx: StoreContext, move: StockMove, note: string | null = null) {
-  return routeStockMove(move, await stockLinkOf(ctx.tx, move.variantId), note)
+  return routeStockMove(move, await bundleOf(ctx.tx, move.variantId), note)
+}
+
+type Landed = StockMove & { note: string | null }
+
+/**
+ * Apply `set` to each row the move lands on and, when `logged`, write one history row each
+ * (signed `quantity`). All components move in the caller's transaction, so all or none land.
+ */
+async function moveLanded(
+  ctx: StoreContext,
+  lands: readonly Landed[],
+  set: (land: Landed) => Partial<Record<'onHand' | 'reserved', SQL>>,
+  logged: { reason: 'sold' | 'other'; sign: 1 | -1 } | null,
+): Promise<void> {
+  for (const land of lands) {
+    const [level] = await ctx.tx
+      .update(inventoryLevel)
+      .set(set(land))
+      .where(levelOf(land))
+      .returning({ locationId: inventoryLevel.locationId })
+    if (!level || !logged) continue
+    await ctx.tx.insert(inventoryAdjustment).values({
+      id: newId(),
+      storeId: ctx.storeId,
+      variantId: land.variantId,
+      locationId: level.locationId,
+      delta: logged.sign * land.quantity,
+      reason: logged.reason,
+      note: land.note,
+    })
+  }
 }
 
 async function isTracked(ctx: StoreContext, variantId: string): Promise<boolean> {
@@ -83,25 +114,15 @@ async function takeCommittedStock(
   if (move.quantity <= 0) return
   // Untracked variants were never reserved and keep no count.
   if (!(await isTracked(ctx, move.variantId))) return
-  const land = await landing(ctx, move, note)
-  const [level] = await ctx.tx
-    .update(inventoryLevel)
-    .set({
+  await moveLanded(
+    ctx,
+    await landing(ctx, move, note),
+    (land) => ({
       onHand: sql`greatest(0, ${inventoryLevel.onHand} - ${land.quantity})`,
       reserved: sql`greatest(0, ${inventoryLevel.reserved} - ${land.quantity})`,
-    })
-    .where(levelOf(land))
-    .returning({ locationId: inventoryLevel.locationId })
-  if (!level) return
-  await ctx.tx.insert(inventoryAdjustment).values({
-    id: newId(),
-    storeId: ctx.storeId,
-    variantId: land.variantId,
-    locationId: level.locationId,
-    delta: -land.quantity,
-    reason,
-    note: land.note,
-  })
+    }),
+    { reason, sign: -1 },
+  )
 }
 
 /**
@@ -111,47 +132,39 @@ async function takeCommittedStock(
 export async function unshipCommittedStock(ctx: StoreContext, move: StockMove): Promise<void> {
   if (move.quantity <= 0) return
   if (!(await isTracked(ctx, move.variantId))) return
-  const land = await landing(ctx, move, 'Label cancelled: unpacked')
-  const [level] = await ctx.tx
-    .update(inventoryLevel)
-    .set({
+  await moveLanded(
+    ctx,
+    await landing(ctx, move, 'Label cancelled: unpacked'),
+    (land) => ({
       onHand: sql`${inventoryLevel.onHand} + ${land.quantity}`,
       reserved: sql`${inventoryLevel.reserved} + ${land.quantity}`,
-    })
-    .where(levelOf(land))
-    .returning({ locationId: inventoryLevel.locationId })
-  if (!level) return
-  await ctx.tx.insert(inventoryAdjustment).values({
-    id: newId(),
-    storeId: ctx.storeId,
-    variantId: land.variantId,
-    locationId: level.locationId,
-    delta: land.quantity,
-    reason: 'other',
-    note: land.note,
-  })
+    }),
+    { reason: 'other', sign: 1 },
+  )
 }
 
 /** A restored order wants its units again: the reverse of `releaseCommittedStock`. */
 export async function recommitStock(ctx: StoreContext, move: StockMove): Promise<void> {
   if (move.quantity <= 0) return
   if (!(await isTracked(ctx, move.variantId))) return
-  const land = await landing(ctx, move)
-  await ctx.tx
-    .update(inventoryLevel)
-    .set({ reserved: sql`${inventoryLevel.reserved} + ${land.quantity}` })
-    .where(levelOf(land))
+  await moveLanded(
+    ctx,
+    await landing(ctx, move),
+    (land) => ({ reserved: sql`${inventoryLevel.reserved} + ${land.quantity}` }),
+    null,
+  )
 }
 
 /** Units the order no longer wants: committed drops, on hand stays. */
 export async function releaseCommittedStock(ctx: StoreContext, move: StockMove): Promise<void> {
   if (move.quantity <= 0) return
   if (!(await isTracked(ctx, move.variantId))) return
-  const land = await landing(ctx, move)
-  await ctx.tx
-    .update(inventoryLevel)
-    .set({ reserved: sql`greatest(0, ${inventoryLevel.reserved} - ${land.quantity})` })
-    .where(levelOf(land))
+  await moveLanded(
+    ctx,
+    await landing(ctx, move),
+    (land) => ({ reserved: sql`greatest(0, ${inventoryLevel.reserved} - ${land.quantity})` }),
+    null,
+  )
 }
 
 /**
@@ -163,27 +176,17 @@ export async function releaseCommittedStock(ctx: StoreContext, move: StockMove):
 export async function holdTakenOverStock(ctx: StoreContext, move: StockMove): Promise<void> {
   if (move.quantity <= 0) return
   if (!(await isTracked(ctx, move.variantId))) return
-  const land = await landing(
+  await moveLanded(
     ctx,
-    move,
-    'Imported order taken over: its units held as committed (available unchanged)',
-  )
-  const [level] = await ctx.tx
-    .update(inventoryLevel)
-    .set({
+    await landing(
+      ctx,
+      move,
+      'Imported order taken over: its units held as committed (available unchanged)',
+    ),
+    (land) => ({
       onHand: sql`${inventoryLevel.onHand} + ${land.quantity}`,
       reserved: sql`${inventoryLevel.reserved} + ${land.quantity}`,
-    })
-    .where(levelOf(land))
-    .returning({ locationId: inventoryLevel.locationId })
-  if (!level) return
-  await ctx.tx.insert(inventoryAdjustment).values({
-    id: newId(),
-    storeId: ctx.storeId,
-    variantId: land.variantId,
-    locationId: level.locationId,
-    delta: land.quantity,
-    reason: 'other',
-    note: land.note,
-  })
+    }),
+    { reason: 'other', sign: 1 },
+  )
 }

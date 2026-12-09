@@ -15,6 +15,8 @@
  *                        destination state (any courier, when none is booked yet and the store
  *                        has none switched on);
  *                     2. else the store's default delivery cost per parcel (₹100 out of the box)
+ *          messages = one per live consignment (the courier's tracking WhatsApp/SMS); priced
+ *                     in order/profit.ts from the store's message charge
  *          insurance = what each live consignment's shipping insurance cost at booking
  *                     (`shipment.insurance_paise`, stored with its 18% GST), before GST like
  *                     the courier charge; nothing before booking or when not insured
@@ -128,6 +130,11 @@ export type ParcelCost = {
   courierEstimated: boolean
   /** Shipping insurance paid at booking, before GST (0 when none). */
   insurancePaise?: number | undefined
+  /**
+   * Live consignments counted for the courier charge (cancelled ones skipped): each one costs
+   * the store's message charge (order/profit.ts, messages). 0 while nothing is booked.
+   */
+  liveShipments?: number | undefined
 }
 
 /** PARCEL_COSTS for one parcel; null when the parcel costs nothing at all. */
@@ -168,5 +175,6 @@ export function parcelCost(p: ParcelFacts, ctx: ParcelOrderContext): ParcelCost 
     courierPaise,
     courierEstimated,
     insurancePaise,
+    liveShipments: live.length,
   }
 }

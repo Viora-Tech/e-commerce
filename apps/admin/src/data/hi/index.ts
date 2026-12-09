@@ -135,6 +135,7 @@ import loyaltyPlacements from './loyalty-placements'
 import loyaltyProgram from './loyalty-program'
 import loyaltyReward from './loyalty-reward'
 import loyaltyRules from './loyalty-rules'
+import madeFromItems from './made-from-items'
 import manifestSheet from './manifest-sheet'
 import marketingAutomations from './marketing-automations'
 import marketingCampaigns from './marketing-campaigns'
@@ -200,7 +201,6 @@ import settings from './settings'
 import settingsRows from './settings-rows'
 import shadowfax from './shadowfax'
 import sharedParcel from './shared-parcel'
-import sharedStock from './shared-stock'
 import shipglobal from './shipglobal'
 import shipmentLost from './shipment-lost'
 import shipments from './shipments'
@@ -413,7 +413,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...productBulkShipping,
   ...productShipping,
   ...variantBox,
-  ...sharedStock,
+  ...madeFromItems,
   ...variantPage,
   ...preorders,
   ...productPage,

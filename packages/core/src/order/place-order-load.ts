@@ -12,6 +12,7 @@ import {
   PriceNotSet,
   VariantHidden,
 } from '../errors'
+import { unitCostSql } from '../inventory/bundle-cost'
 import { unsoldInMarket } from '../markets/catalog-storefront'
 import {
   campaignApplies,
@@ -62,7 +63,8 @@ export const loadCart: WorkflowStep<State> = {
         giftCard: product.isGiftCard,
         requiresShipping: variant.requiresShipping,
         weightGrams: variant.weightGrams,
-        costPaise: variant.costPaise,
+        // A bundle with no own cost costs its components (inventory/bundle-cost.ts).
+        costPaise: unitCostSql(variant.id),
         launchAt: product.launchAt,
         preorderOverride: variant.preorderOverride,
         preorderEnabled: product.preorderEnabled,

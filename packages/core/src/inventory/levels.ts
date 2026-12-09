@@ -13,7 +13,7 @@ import type { InventoryReason } from '../catalog/schemas'
 import { insertOutboxEvent } from '../outbox/write'
 import { InventoryError } from './levels-error'
 import type { LocationInput } from './schemas'
-import { routeStockMove, stockLinkOf } from './shared-stock'
+import { bundleOf, bundlesUsing, routeStockMove } from './shared-stock'
 import { availableOf, belowZeroAfter, NegativeStockError, nameList, nextOnHand } from './stock'
 import { watchStockCrossings } from './stock-events'
 
@@ -148,21 +148,84 @@ export type AdjustStockInput = {
  * below zero (unless `allowNegative`); variants that sell regardless of stock may.
  */
 export async function adjustStock(tx: StoreTx, input: AdjustStockInput): Promise<number> {
-  // Shared stock: a pack variant's change lands on its source, delta × pieces per unit.
-  const move = routeStockMove(
-    { variantId: input.variantId, quantity: input.delta },
-    await stockLinkOf(tx, input.variantId),
-    input.note,
-  )
-  const routed = {
-    ...input,
-    variantId: move.variantId,
-    delta: move.quantity,
-    note: move.note ?? undefined,
+  const locationId = input.locationId ?? (await defaultLocationId(tx, input.storeId))
+  const at = { ...input, locationId }
+  const bundle = await bundleOf(tx, at.variantId)
+  if (!bundle) {
+    if (at.delta === 0) return changeStock(tx, at)
+    // Falling to low or out of stock is an Automations trigger (once per crossing).
+    return watchStockCrossings(tx, at.storeId, [at.variantId], () =>
+      watchBundleRestock(tx, at.storeId, locationId, [at.variantId], () => changeStock(tx, at)),
+    )
   }
-  if (routed.delta === 0) return changeStock(tx, routed)
-  // Falling to low or out of stock is an Automations trigger (once per crossing).
-  return watchStockCrossings(tx, routed.storeId, [routed.variantId], () => changeStock(tx, routed))
+  // Made from other items: the change lands on each component, delta × its per-unit quantity,
+  // all in this transaction (one component going below zero refuses the whole change).
+  if (at.delta !== 0) {
+    const moves = routeStockMove({ variantId: at.variantId, quantity: at.delta }, bundle, at.note)
+    const ids = moves.map((m) => m.variantId)
+    await watchStockCrossings(tx, at.storeId, ids, () =>
+      watchBundleRestock(tx, at.storeId, locationId, ids, async () => {
+        for (const m of moves) {
+          await changeStock(tx, {
+            ...at,
+            variantId: m.variantId,
+            delta: m.quantity,
+            note: m.note ?? undefined,
+          })
+        }
+      }),
+    )
+  }
+  return mirrorOnHand(tx, at.variantId, locationId)
+}
+
+/** A bundle's mirrored count at one location. */
+async function mirrorOnHand(tx: StoreTx, variantId: string, locationId: string) {
+  const [mirror] = await tx
+    .select({ onHand: inventoryLevel.onHand })
+    .from(inventoryLevel)
+    .where(and(eq(inventoryLevel.variantId, variantId), eq(inventoryLevel.locationId, locationId)))
+  return mirror?.onHand ?? 0
+}
+
+/**
+ * Bundles made from these components that went from nothing to something at this location
+ * (back in stock app): `changeStock` writes `inventory.restocked` for the component itself.
+ */
+async function watchBundleRestock<T>(
+  tx: StoreTx,
+  storeId: string,
+  locationId: string,
+  componentIds: readonly string[],
+  change: () => Promise<T>,
+): Promise<T> {
+  const bundles = await bundlesUsing(tx, componentIds)
+  if (bundles.length === 0) return change()
+  const free = async () =>
+    new Map(
+      (
+        await tx
+          .select({
+            variantId: inventoryLevel.variantId,
+            free: sql<number>`(${inventoryLevel.onHand} - ${inventoryLevel.reserved})::int`,
+          })
+          .from(inventoryLevel)
+          .where(
+            and(
+              inArray(inventoryLevel.variantId, bundles),
+              eq(inventoryLevel.locationId, locationId),
+            ),
+          )
+      ).map((r) => [r.variantId, Number(r.free)]),
+    )
+  const before = await free()
+  const result = await change()
+  for (const [variantId, now] of await free()) {
+    if ((before.get(variantId) ?? 0) <= 0 && now > 0) {
+      await insertOutboxEvent(tx, storeId, 'inventory.restocked', { variantId, locationId })
+    }
+  }
+  return result
 }
 
 async function changeStock(tx: StoreTx, input: AdjustStockInput): Promise<number> {
@@ -277,20 +340,9 @@ export async function setStock(
   input: Omit<AdjustStockInput, 'delta'> & { onHand: number },
 ): Promise<number> {
   const locationId = input.locationId ?? (await defaultLocationId(tx, input.storeId))
-  // A variant that takes stock from another has no count of its own to set (its row mirrors the
-  // source): "Set to" on it is ignored, so a product save that resends the shown number is safe.
-  if (await stockLinkOf(tx, input.variantId)) {
-    const [mirror] = await tx
-      .select({ onHand: inventoryLevel.onHand })
-      .from(inventoryLevel)
-      .where(
-        and(
-          eq(inventoryLevel.variantId, input.variantId),
-          eq(inventoryLevel.locationId, locationId),
-        ),
-      )
-    return mirror?.onHand ?? 0
-  }
+  // A bundle has no count of its own to set (its row mirrors its components): "Set to" on it is
+  // ignored, so a product save that resends the shown number is safe.
+  if (await bundleOf(tx, input.variantId)) return mirrorOnHand(tx, input.variantId, locationId)
   const level = await levelFor(tx, input.storeId, input.variantId, locationId)
   return adjustStock(tx, { ...input, locationId, delta: input.onHand - level.onHand })
 }
@@ -304,11 +356,15 @@ export async function adjustIncoming(
   delta: number,
 ): Promise<void> {
   if (delta === 0) return
-  // Shared stock: packs on order arrive as the source's pieces.
-  const move = routeStockMove({ variantId, quantity: delta }, await stockLinkOf(tx, variantId))
-  const level = await levelFor(tx, storeId, move.variantId, locationId)
-  await tx
-    .update(inventoryLevel)
-    .set({ incoming: sql`greatest(0, ${inventoryLevel.incoming} + ${move.quantity})` })
-    .where(eq(inventoryLevel.id, level.id))
+  // Made from other items: bundles on order arrive as their components.
+  for (const move of routeStockMove(
+    { variantId, quantity: delta },
+    await bundleOf(tx, variantId),
+  )) {
+    const level = await levelFor(tx, storeId, move.variantId, locationId)
+    await tx
+      .update(inventoryLevel)
+      .set({ incoming: sql`greatest(0, ${inventoryLevel.incoming} + ${move.quantity})` })
+      .where(eq(inventoryLevel.id, level.id))
+  }
 }

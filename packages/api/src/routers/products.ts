@@ -1,5 +1,7 @@
 import {
   BULK_EDIT_MAX,
+  BUNDLE_COMPONENTS_MAX,
+  BUNDLE_QUANTITY_MAX,
   BulkEditInputSchema,
   bulkEdit,
   bulkUpdateProducts,
@@ -18,8 +20,7 @@ import {
   permissions,
   removeVariantsById,
   STOCK_FILTERS,
-  STOCK_MULTIPLIER_MAX,
-  setStockSource,
+  setBundleComponents,
   setVariantMedia,
   summariseImport,
   syncAutomaticCollections,
@@ -380,20 +381,27 @@ export const productsRouter = {
     .handler(({ context, input: { id, ...patch } }) => updateVariant(context.tx, id, patch)),
 
   /**
-   * Shared stock: the variant takes its stock from another variant of the same product,
-   * `multiplier` pieces per sale (null source: its own stock again). Rule breaks are 400s.
+   * Made from other items: the variant is a bundle of these component variants (any product of
+   * the store), `quantity` of each per unit sold. An empty list: its own stock again. Rule
+   * breaks are 400s.
    */
-  setStockSource: can(permissions.INVENTORY_WRITE)
+  setComponents: can(permissions.INVENTORY_WRITE)
     .input(
       z.object({
         variantId: z.uuid(),
-        sourceVariantId: z.uuid().nullable(),
-        multiplier: z.number().int().min(1).max(STOCK_MULTIPLIER_MAX),
+        components: z
+          .array(
+            z.object({
+              variantId: z.uuid(),
+              quantity: z.number().int().min(1).max(BUNDLE_QUANTITY_MAX),
+            }),
+          )
+          .max(BUNDLE_COMPONENTS_MAX),
       }),
     )
     .handler(async ({ context, input }) => {
       try {
-        return await setStockSource(context.tx, { storeId: context.scope.storeId, ...input })
+        return await setBundleComponents(context.tx, { storeId: context.scope.storeId, ...input })
       } catch (err) {
         if (err instanceof CommerceError) {
           throw new ORPCError('BAD_REQUEST', { message: err.message, data: { code: err.code } })

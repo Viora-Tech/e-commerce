@@ -5,6 +5,7 @@ import { effectiveGstRatePercent, effectiveHsCode } from '../catalog/effective-t
 import type { StoreContext } from '../context'
 import { recordDiscountUse } from '../discounts/usage'
 import { CommerceError, PriceNotSet } from '../errors'
+import { unitCostSql } from '../inventory/bundle-cost'
 import { STORE_CREDIT_PROVIDER } from '../payments/split-tender'
 import { announceExchangeOrder } from '../returns/notify'
 import { assertCustomerInStore } from '../store-scope'
@@ -432,7 +433,7 @@ export async function convertDraft(
   await ctx.tx
     .update(orderLine)
     .set({
-      costAtSalePaise: sql`(select v.cost_paise from variant v where v.id = ${orderLine.variantId})`,
+      costAtSalePaise: unitCostSql(orderLine.variantId),
       // A snapshot, not a purchase order's cost: "update orders already sold" leaves it alone.
       costPurchaseOrderId: null,
     })
