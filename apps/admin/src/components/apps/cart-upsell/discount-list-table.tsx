@@ -11,8 +11,8 @@ import {
   TableHeader,
   TableRow,
 } from '@commerce/ui/shadcn/table'
-import Link from 'next/link'
 import IconBadge from '@/components/layout/icon-badge'
+import Link from '@/components/layout/link'
 import { TILE } from '@/components/status/tile-tone'
 import { cartUpsellDiscountsContent } from '@/data/cart-upsell-discounts'
 import { useCopy, useFormat } from '@/hooks/use-copy'

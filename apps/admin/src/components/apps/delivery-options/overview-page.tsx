@@ -1,11 +1,11 @@
 'use client'
 
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
 import { useState } from 'react'
 import LoadFailedState from '@/components/apps/shared/load-failed-state'
 import DataCard from '@/components/layout/data-card'
 import DataCardSkeleton from '@/components/layout/data-card-skeleton'
+import Link from '@/components/layout/link'
 import SectionHead from '@/components/layout/section-head'
 import StatStrip from '@/components/layout/stat-strip'
 import { appsContent } from '@/data/apps'

@@ -12,10 +12,10 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@commerce/ui/shadcn/dropdown-menu'
-import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import DateRangePicker from '@/components/layout/date-range-picker'
+import Link from '@/components/layout/link'
 import InlineState from '@/components/states/inline-state'
 import { homePageContent } from '@/data/home'
 import { useCopy, useFormat } from '@/hooks/use-copy'

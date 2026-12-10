@@ -1,8 +1,8 @@
 'use client'
 
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
 import DataCard from '@/components/layout/data-card'
+import Link from '@/components/layout/link'
 import StatusChip from '@/components/layout/status-chip'
 import { socialContent } from '@/data/social'
 import { useCopy, useLocale } from '@/hooks/use-copy'

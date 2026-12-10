@@ -13,13 +13,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@commerce/ui/shadcn/dropdown-menu'
-import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import NameDialog from '@/components/fields/name-dialog'
 import SearchField from '@/components/fields/search-field'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
 import EmptyState from '@/components/layout/empty-state'
+import Link from '@/components/layout/link'
 import PageBody from '@/components/layout/page-body'
 import { analyticsContent } from '@/data/analytics'
 import { analyticsDashboardContent } from '@/data/analytics-dashboard'

@@ -1,8 +1,8 @@
 import { CircleCheck } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
 import IconBadge from '@/components/layout/icon-badge'
+import Link from '@/components/layout/link'
 
 type SetupStep = { label: string; done: boolean; href?: string; action?: string }
 

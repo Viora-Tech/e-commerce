@@ -3,7 +3,7 @@
 import { ChevronDown, CircleAlert, CircleCheck } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@commerce/ui/shadcn/popover'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import { agenticHomeContent } from '@/data/agentic-home'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import { routes } from '@/lib/routes'

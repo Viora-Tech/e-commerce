@@ -2,8 +2,8 @@
 
 import type { AnalyticsOverview } from '@commerce/api'
 import { cn } from '@commerce/ui/lib/utils'
-import Link from 'next/link'
 import DeltaChip, { percentDelta } from '@/components/layout/delta-chip'
+import Link from '@/components/layout/link'
 import { analyticsDashboardContent } from '@/data/analytics-dashboard'
 import { useCopy } from '@/hooks/use-copy'
 import { formatPaiseWhole } from '@/lib/money'

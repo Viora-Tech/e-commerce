@@ -2,7 +2,7 @@
 
 import { Button } from '@commerce/ui/shadcn/button'
 import { Card } from '@commerce/ui/shadcn/card'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import { growthHomeContent } from '@/data/growth-home'
 import { useCopy } from '@/hooks/use-copy'
 import { routes } from '@/lib/routes'

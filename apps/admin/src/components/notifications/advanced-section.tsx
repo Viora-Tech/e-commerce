@@ -9,9 +9,9 @@ import {
   CollapsibleTrigger,
 } from '@commerce/ui/shadcn/collapsible'
 import { Switch } from '@commerce/ui/shadcn/switch'
-import Link from 'next/link'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import Link from '@/components/layout/link'
 import { notificationsSettingsContent } from '@/data/notifications'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'

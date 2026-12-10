@@ -18,10 +18,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@commerce/ui/shadcn/select'
-import Link from 'next/link'
 import { useState } from 'react'
 import SwitchRow from '@/components/fields/switch-row'
 import DataCard from '@/components/layout/data-card'
+import Link from '@/components/layout/link'
 import { COUNTRIES } from '@/data/countries'
 import { productFormContent } from '@/data/product-form'
 import { productShippingContent } from '@/data/product-shipping'

@@ -1,9 +1,9 @@
 'use client'
 
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
+import Link from '@/components/layout/link'
 import { whatsappAppContent } from '@/data/whatsapp-app'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'

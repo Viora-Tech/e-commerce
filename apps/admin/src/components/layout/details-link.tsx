@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import { layoutContent } from '@/data/layout'
 
 type DetailsLinkProps = { href: string; label?: string | undefined }

@@ -1,7 +1,7 @@
 'use client'
 
 import { cn } from '@commerce/ui/lib/utils'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import SettingsTableCell from '@/components/settings/settings-table-cell'
 import SettingsTableRow from '@/components/settings/settings-table-row'
 import RowMenu from '@/components/table/row-menu'

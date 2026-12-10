@@ -1,11 +1,11 @@
 'use client'
 
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
 import { useState } from 'react'
 import CampaignRowActions from '@/components/apps/loyalty/campaign-row-actions'
 import CampaignTimeline from '@/components/apps/loyalty/campaign-timeline'
 import DataCardSkeleton from '@/components/layout/data-card-skeleton'
+import Link from '@/components/layout/link'
 import PageHeader from '@/components/layout/page-header'
 import StatusChip from '@/components/layout/status-chip'
 import type { ChipTone } from '@/components/status/tone'

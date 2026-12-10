@@ -10,10 +10,10 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from '@commerce/ui/shadcn/drawer'
-import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import EmptyState from '@/components/layout/empty-state'
+import Link from '@/components/layout/link'
 import InlineState from '@/components/states/inline-state'
 import { createShipmentContent } from '@/data/create-shipment'
 import { useCopy, useFormat } from '@/hooks/use-copy'

@@ -16,11 +16,11 @@ import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader } from '@commerce
 import { Spinner } from '@commerce/ui/shadcn/spinner'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@commerce/ui/shadcn/tooltip'
 import Image from 'next/image'
-import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { appIcon } from '@/apps/app-icons'
+import Link from '@/components/layout/link'
 import { authContent } from '@/data/auth'
 import {
   APPS_GROUP,
@@ -36,7 +36,6 @@ import { usePermissions } from '@/hooks/use-permissions'
 import { useRecentApps } from '@/hooks/use-recent-apps'
 import { isSettingsPath, useSettingsExit } from '@/hooks/use-settings-exit'
 import { useSidebarPins } from '@/hooks/use-sidebar-pins'
-import SidebarPinPublisher from './sidebar-pin-publisher'
 import { errorText } from '@/lib/api-errors'
 import { authClient } from '@/lib/auth-client'
 import { withSalesChannels } from '@/lib/nav-channels'
@@ -57,6 +56,7 @@ import NavGroupBlock from './nav-group-block'
 import NavGroupHeading from './nav-group-heading'
 import SettingsRailHeader from './settings/settings-rail-header'
 import SettingsSidebarNav from './settings/settings-sidebar-nav'
+import SidebarPinPublisher from './sidebar-pin-publisher'
 
 type StoreOption = { id: string; name: string; slug: string }
 

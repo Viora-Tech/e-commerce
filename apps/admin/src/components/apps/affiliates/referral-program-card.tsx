@@ -1,8 +1,8 @@
 'use client'
 
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
 import DataCardSkeleton from '@/components/layout/data-card-skeleton'
+import Link from '@/components/layout/link'
 import StatusChip from '@/components/layout/status-chip'
 import SettingsCard from '@/components/settings/settings-card'
 import { affiliatesLayoutContent } from '@/data/affiliates-layout'

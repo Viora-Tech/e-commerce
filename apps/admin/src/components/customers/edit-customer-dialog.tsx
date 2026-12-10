@@ -9,11 +9,11 @@ import {
   FieldLabel,
 } from '@commerce/ui/shadcn/field'
 import { Input } from '@commerce/ui/shadcn/input'
-import Link from 'next/link'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
 import FormDialog from '@/components/layout/form-dialog'
+import Link from '@/components/layout/link'
 import { customerEmailContent } from '@/data/customer-merge'
 import { customerDetailContent } from '@/data/customers'
 import { useCopy } from '@/hooks/use-copy'

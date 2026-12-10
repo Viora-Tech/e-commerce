@@ -1,7 +1,7 @@
 import { Button } from '@commerce/ui/shadcn/button'
 import { Input } from '@commerce/ui/shadcn/input'
-import Link from 'next/link'
 import SearchField from '@/components/fields/search-field'
+import Link from '@/components/layout/link'
 import { platformContent } from '@/data/platform'
 import { getCopy } from '@/lib/copy-server'
 

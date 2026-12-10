@@ -14,7 +14,7 @@ import {
   UserCog,
   UserRound,
 } from '@commerce/ui/icons'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import { inboxHomeContent } from '@/data/inbox-home'
 import { useCopy } from '@/hooks/use-copy'
 import { routes } from '@/lib/routes'

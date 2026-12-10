@@ -1,8 +1,8 @@
 'use client'
 
 import { cn } from '@commerce/ui/lib/utils'
-import Link from 'next/link'
 import DataCard from '@/components/layout/data-card'
+import Link from '@/components/layout/link'
 import { loyaltyInsightsContent } from '@/data/loyalty-insights'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import {

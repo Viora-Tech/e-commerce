@@ -1,5 +1,5 @@
-import Link from 'next/link'
 import CopyButton from '@/components/fields/copy-button'
+import Link from '@/components/layout/link'
 import RelativeTime from '@/components/layout/relative-time'
 import StatusChip from '@/components/layout/status-chip'
 import StatusLabel from '@/components/status/status-label'

@@ -2,11 +2,11 @@
 
 import { Plus } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import LoadFailedState from '@/components/apps/shared/load-failed-state'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
+import Link from '@/components/layout/link'
 import PageHeader from '@/components/layout/page-header'
 import SectionHead from '@/components/layout/section-head'
 import SectionPageSkeleton from '@/components/layout/section-page-skeleton'

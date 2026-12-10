@@ -2,9 +2,9 @@
 
 import type { ChannelOrder } from '@commerce/core'
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
 import DataCard from '@/components/layout/data-card'
 import EmptyState from '@/components/layout/empty-state'
+import Link from '@/components/layout/link'
 import StatusChip from '@/components/layout/status-chip'
 import StatusLabel from '@/components/status/status-label'
 import SimpleTable from '@/components/table/simple-table'

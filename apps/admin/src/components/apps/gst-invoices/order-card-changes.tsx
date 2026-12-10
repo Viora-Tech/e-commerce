@@ -1,8 +1,8 @@
 'use client'
 
 import { ChevronDown } from '@commerce/ui/icons'
-import Link from 'next/link'
 import { useState } from 'react'
+import Link from '@/components/layout/link'
 import { gstInvoiceEditContent } from '@/data/gst-invoice-edit'
 import { gstInvoicesContent } from '@/data/gst-invoices'
 import { useCopy } from '@/hooks/use-copy'

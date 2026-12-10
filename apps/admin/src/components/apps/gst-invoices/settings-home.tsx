@@ -2,8 +2,8 @@
 
 import { DOCUMENT_KINDS, type InvoiceSettings } from '@commerce/invoices'
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
 import LoadFailedState from '@/components/apps/shared/load-failed-state'
+import Link from '@/components/layout/link'
 import PageHeader from '@/components/layout/page-header'
 import SectionPageSkeleton from '@/components/layout/section-page-skeleton'
 import { appsContent } from '@/data/apps'

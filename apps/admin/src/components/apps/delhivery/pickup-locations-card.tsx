@@ -2,10 +2,10 @@
 
 import { Button } from '@commerce/ui/shadcn/button'
 import { Skeleton } from '@commerce/ui/shadcn/skeleton'
-import Link from 'next/link'
 import LoadFailedState from '@/components/apps/shared/load-failed-state'
 import DataCard from '@/components/layout/data-card'
 import EmptyState from '@/components/layout/empty-state'
+import Link from '@/components/layout/link'
 import StatusChip from '@/components/layout/status-chip'
 import { appsContent } from '@/data/apps'
 import { delhiveryAppContent } from '@/data/delhivery'

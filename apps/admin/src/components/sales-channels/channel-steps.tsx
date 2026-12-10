@@ -2,7 +2,7 @@
 
 import { CircleCheck } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import { agenticHomeContent } from '@/data/agentic-home'
 import { useCopy } from '@/hooks/use-copy'
 

@@ -3,12 +3,12 @@
 import { TriangleAlert } from '@commerce/ui/icons'
 import { Alert, AlertDescription, AlertTitle } from '@commerce/ui/shadcn/alert'
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import { appsPagesContent } from '@/data/apps-pages'
+import { installedAppsContent } from '@/data/installed-apps'
 import { useCopy } from '@/hooks/use-copy'
 import { connectHref, namesSentence, openHref } from '@/lib/app-access'
 import type { AppSummary } from '@/lib/app-summary'
-import { installedAppsContent } from '@/data/installed-apps'
 
 type AppsAttentionBannerProps = {
   /** Installed apps that need setup or report a problem; nothing shows when empty. */

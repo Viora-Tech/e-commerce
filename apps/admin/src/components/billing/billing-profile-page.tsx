@@ -1,8 +1,8 @@
 'use client'
 
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
 import type { ReactNode } from 'react'
+import Link from '@/components/layout/link'
 import PageHeader from '@/components/layout/page-header'
 import { billingPageContent } from '@/data/billing-page'
 import { useCopy } from '@/hooks/use-copy'

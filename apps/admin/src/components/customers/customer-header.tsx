@@ -2,7 +2,6 @@
 
 import { Pencil, Plus, Send, Trash2, Users } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -10,6 +9,7 @@ import RunAutomationDialog from '@/components/automations/records/run-automation
 import { useRunAutomation } from '@/components/automations/records/use-run-automation'
 import ActionMenu from '@/components/layout/action-menu'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
+import Link from '@/components/layout/link'
 import PageHeader from '@/components/layout/page-header'
 import StatusChip from '@/components/layout/status-chip'
 import { customerMergeContent } from '@/data/customer-merge'

@@ -2,7 +2,7 @@
 
 import { CircleAlert, Clock } from '@commerce/ui/icons'
 import { Alert, AlertDescription, AlertTitle } from '@commerce/ui/shadcn/alert'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import { approvalsContent } from '@/data/approvals'
 import { useCopy } from '@/hooks/use-copy'
 import { isApprovalNotice } from '@/lib/approval-notice'

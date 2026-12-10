@@ -2,7 +2,7 @@
 
 import { Button } from '@commerce/ui/shadcn/button'
 import { Checkbox } from '@commerce/ui/shadcn/checkbox'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import StatusChip from '@/components/layout/status-chip'
 import SettingsCard from '@/components/settings/settings-card'
 import { socialContent } from '@/data/social'

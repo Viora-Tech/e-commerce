@@ -9,10 +9,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@commerce/ui/shadcn/select'
-import Link from 'next/link'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import CopyButton from '@/components/fields/copy-button'
+import Link from '@/components/layout/link'
 import RelativeTime from '@/components/layout/relative-time'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'

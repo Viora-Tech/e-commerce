@@ -1,5 +1,5 @@
 import { cn } from '@commerce/ui/lib/utils'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import { routes } from '@/lib/routes'
 import NetworkMark from './network-mark'
 import PostThumb from './post-thumb'

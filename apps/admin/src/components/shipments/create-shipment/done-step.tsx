@@ -2,9 +2,9 @@
 
 import { CircleCheck, ExternalLink, Printer } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
 import type { ReactNode } from 'react'
 import CopyButton from '@/components/fields/copy-button'
+import Link from '@/components/layout/link'
 import { createShipmentContent } from '@/data/create-shipment'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import { todayKey } from '@/lib/format-date'

@@ -9,7 +9,7 @@ import {
 import { cn } from '@commerce/ui/lib/utils'
 import { Checkbox } from '@commerce/ui/shadcn/checkbox'
 import { Switch } from '@commerce/ui/shadcn/switch'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import SettingsRow from '@/components/settings/settings-row'
 import { emiContent } from '@/data/emi'
 import { useCopy } from '@/hooks/use-copy'

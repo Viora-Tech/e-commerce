@@ -3,7 +3,7 @@
 import type { RolloutConflict } from '@commerce/core'
 import { CircleAlert, TriangleAlert } from '@commerce/ui/icons'
 import { Alert, AlertDescription, AlertTitle } from '@commerce/ui/shadcn/alert'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import { rolloutsContent } from '@/data/rollouts'
 import { useCopy } from '@/hooks/use-copy'
 import { routes } from '@/lib/routes'

@@ -15,10 +15,10 @@ import {
   TriangleAlert,
 } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import Link from '@/components/layout/link'
 import StatusChip from '@/components/layout/status-chip'
 import { approvalsContent } from '@/data/approvals'
 import { assistantContent } from '@/data/assistant'

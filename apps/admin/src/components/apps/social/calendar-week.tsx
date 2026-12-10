@@ -2,7 +2,7 @@
 
 import { Plus } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import { socialContent } from '@/data/social'
 import { useCopy } from '@/hooks/use-copy'
 import { routes } from '@/lib/routes'

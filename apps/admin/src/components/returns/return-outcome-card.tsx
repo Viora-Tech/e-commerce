@@ -1,6 +1,6 @@
 import { orderRef } from '@commerce/core/draft-number'
-import Link from 'next/link'
 import DataCard from '@/components/layout/data-card'
+import Link from '@/components/layout/link'
 import { returnDetailContent } from '@/data/returns'
 import { useCopy } from '@/hooks/use-copy'
 import { formatPaise } from '@/lib/money'

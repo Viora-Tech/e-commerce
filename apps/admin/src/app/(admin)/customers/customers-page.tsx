@@ -3,7 +3,6 @@
 import type { ConsentChannel } from '@commerce/core/privacy'
 import { Building2, Download, Plus, Save, Users } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
   parseAsBoolean,
@@ -20,6 +19,7 @@ import CustomersBulkActions from '@/components/customers/customers-bulk-actions'
 import NewCustomerDialog from '@/components/customers/new-customer-dialog'
 import TagCustomersDialog from '@/components/customers/tag-customers-dialog'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
+import Link from '@/components/layout/link'
 import ProoflyListPage from '@/components/layout/proofly-list-page'
 import { appliedFromGroups } from '@/components/table/filter-panel'
 import ResourceTable from '@/components/table/resource-table'

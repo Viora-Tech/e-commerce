@@ -5,7 +5,7 @@ import { ChevronLeftIcon, CircleAlert, CircleCheck, ClipboardList } from '@comme
 import { Button } from '@commerce/ui/shadcn/button'
 import { Input } from '@commerce/ui/shadcn/input'
 import { Spinner } from '@commerce/ui/shadcn/spinner'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import StatusChip from '@/components/layout/status-chip'
 import { automationEditorContent } from '@/data/automations'
 import { useCopy } from '@/hooks/use-copy'

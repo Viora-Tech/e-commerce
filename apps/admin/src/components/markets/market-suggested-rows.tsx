@@ -1,8 +1,8 @@
 'use client'
 
 import { CirclePlus, Sparkle, X } from '@commerce/ui/icons'
-import Link from 'next/link'
 import { useEffect, useState } from 'react'
+import Link from '@/components/layout/link'
 import { marketsContent } from '@/data/markets'
 import { useCopy, useLocale } from '@/hooks/use-copy'
 import { INTL_LOCALE } from '@/lib/i18n'

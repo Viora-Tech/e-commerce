@@ -2,8 +2,8 @@
 
 import { Blocks, Images, Newspaper, Workflow } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
 import type { ReactNode } from 'react'
+import Link from '@/components/layout/link'
 import ProoflyListPage from '@/components/layout/proofly-list-page'
 import { contentContent } from '@/data/content'
 import { useCopy } from '@/hooks/use-copy'

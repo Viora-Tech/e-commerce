@@ -11,7 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@commerce/ui/shadcn/dropdown-menu'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import type { NavItem } from '@/data/navigation'
 import { SIDEBAR_LABEL } from '@/lib/sidebar-motion'
 import NavAppLogo from './nav-app-logo'

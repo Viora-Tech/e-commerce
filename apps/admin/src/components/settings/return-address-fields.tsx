@@ -10,7 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@commerce/ui/shadcn/select'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import { INDIAN_STATES } from '@/data/india'
 import { shippingSettingsContent } from '@/data/shipping'
 import { useCopy } from '@/hooks/use-copy'

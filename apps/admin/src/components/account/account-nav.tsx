@@ -1,8 +1,8 @@
 'use client'
 
 import { cn } from '@commerce/ui/lib/utils'
-import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import Link from '@/components/layout/link'
 import { ACCOUNT_NAV, accountContent } from '@/data/account'
 import { useCopy } from '@/hooks/use-copy'
 

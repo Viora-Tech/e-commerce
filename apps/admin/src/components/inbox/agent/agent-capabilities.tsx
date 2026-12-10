@@ -10,8 +10,8 @@ import {
   Users,
 } from '@commerce/ui/icons'
 import { Switch } from '@commerce/ui/shadcn/switch'
-import Link from 'next/link'
 import type { ReactNode } from 'react'
+import Link from '@/components/layout/link'
 import { inboxAgentContent } from '@/data/inbox-agent'
 import { useCopy } from '@/hooks/use-copy'
 import { routes } from '@/lib/routes'

@@ -4,7 +4,6 @@ import { STOCK_FILTERS } from '@commerce/core/catalog'
 import { permissions } from '@commerce/core/permissions'
 import { Clock, Download, Plus } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
   parseAsArrayOf,
@@ -33,6 +32,7 @@ import {
   isProductLine,
 } from '@/components/inventory/inventory-tree'
 import type { StoreLocation } from '@/components/inventory/location-select'
+import Link from '@/components/layout/link'
 import ProoflyListPage from '@/components/layout/proofly-list-page'
 import { appliedFromGroups } from '@/components/table/filter-panel'
 import ResourceTable from '@/components/table/resource-table'

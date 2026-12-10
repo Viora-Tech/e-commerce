@@ -1,6 +1,6 @@
 import { ChevronRight } from '@commerce/ui/icons'
-import Link from 'next/link'
 import IconBadge from '@/components/layout/icon-badge'
+import Link from '@/components/layout/link'
 import PageHeader from '@/components/layout/page-header'
 import { TILE, type TileTone } from '@/components/status/tile-tone'
 import { SETTINGS_GROUPS, settingsContent, settingsHomeContent } from '@/data/settings'

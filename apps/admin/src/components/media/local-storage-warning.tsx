@@ -1,5 +1,5 @@
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import HealthLine from '@/components/settings/health-line'
 import { storageWarningContent } from '@/data/storage-warning'
 import { appRouter, call, serverContext } from '@/lib/api'

@@ -2,9 +2,9 @@
 
 import { CircleAlert, Compass, Lock, WifiOff } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
 import type { ReactNode } from 'react'
 import EmptyState from '@/components/layout/empty-state'
+import Link from '@/components/layout/link'
 import { statesContent } from '@/data/states'
 import { useCopy } from '@/hooks/use-copy'
 import { routes } from '@/lib/routes'

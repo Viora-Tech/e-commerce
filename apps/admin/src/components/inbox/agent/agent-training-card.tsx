@@ -2,7 +2,7 @@
 
 import { AiIcon, MessageSquare, Play } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import { inboxAgentContent } from '@/data/inbox-agent'
 import { useCopy } from '@/hooks/use-copy'
 import { routes } from '@/lib/routes'

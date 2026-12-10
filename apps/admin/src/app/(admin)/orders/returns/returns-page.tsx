@@ -2,10 +2,10 @@
 
 import { AppWindow, CancelCircle, CheckIcon, PackageOpen, Settings } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { parseAsInteger, parseAsString, parseAsStringLiteral, useQueryStates } from 'nuqs'
 import { Suspense, useEffect, useRef, useState } from 'react'
+import Link from '@/components/layout/link'
 import ProoflyListPage from '@/components/layout/proofly-list-page'
 import { returnColumns } from '@/components/returns/return-columns'
 import ReturnsListDialogs, {

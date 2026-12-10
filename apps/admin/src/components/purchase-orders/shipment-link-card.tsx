@@ -1,8 +1,8 @@
 'use client'
 
-import Link from 'next/link'
 import DataCard from '@/components/layout/data-card'
 import EmptyState from '@/components/layout/empty-state'
+import Link from '@/components/layout/link'
 import { poShipmentContent } from '@/data/purchasing'
 import { useCopy } from '@/hooks/use-copy'
 import { routes } from '@/lib/routes'

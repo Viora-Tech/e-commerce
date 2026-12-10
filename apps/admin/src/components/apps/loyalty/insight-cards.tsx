@@ -1,8 +1,8 @@
 'use client'
 
 import { ChevronRight } from '@commerce/ui/icons'
-import Link from 'next/link'
 import DataCard from '@/components/layout/data-card'
+import Link from '@/components/layout/link'
 import { loyaltyInsightsContent } from '@/data/loyalty-insights'
 import { useCopy } from '@/hooks/use-copy'
 import { routes } from '@/lib/routes'

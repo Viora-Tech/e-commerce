@@ -14,8 +14,8 @@ import {
 import { useSidebar } from '@commerce/ui/shadcn/sidebar'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@commerce/ui/shadcn/tooltip'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import Link from 'next/link'
 import { useRef, useState } from 'react'
+import Link from '@/components/layout/link'
 import { layoutContent } from '@/data/layout'
 import {
   activeChildHref,

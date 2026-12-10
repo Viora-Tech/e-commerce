@@ -1,9 +1,9 @@
 'use client'
 
 import { ExternalLink, MessageSquare } from '@commerce/ui/icons'
-import Link from 'next/link'
 import LoadFailedState from '@/components/apps/shared/load-failed-state'
 import DataCard from '@/components/layout/data-card'
+import Link from '@/components/layout/link'
 import StatusChip from '@/components/layout/status-chip'
 import { appsContent } from '@/data/apps'
 import { chatwootContent } from '@/data/chatwoot'

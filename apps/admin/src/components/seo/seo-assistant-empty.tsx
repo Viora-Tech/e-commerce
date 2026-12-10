@@ -3,7 +3,7 @@
 import { SEARCH_CONSOLE_APP_ID } from '@commerce/core/search-console'
 import type { SeoAssistantState } from '@commerce/core/seo-assistant-service'
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import StatusChip from '@/components/layout/status-chip'
 import SettingsCard from '@/components/settings/settings-card'
 import { seoAssistantContent } from '@/data/seo-assistant'

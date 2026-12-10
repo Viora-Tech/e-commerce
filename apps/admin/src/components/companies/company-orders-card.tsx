@@ -1,8 +1,8 @@
 'use client'
 
-import Link from 'next/link'
 import DataCard from '@/components/layout/data-card'
 import EmptyState from '@/components/layout/empty-state'
+import Link from '@/components/layout/link'
 import StatusLabel from '@/components/status/status-label'
 import { companyPageContent } from '@/data/companies'
 import { useCopy, useLocale } from '@/hooks/use-copy'

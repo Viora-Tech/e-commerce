@@ -2,9 +2,9 @@
 
 import { cn } from '@commerce/ui/lib/utils'
 import { motion, useReducedMotion } from 'motion/react'
-import Link from 'next/link'
 import type { KeyboardEvent, ReactNode } from 'react'
 import { useId } from 'react'
+import Link from '@/components/layout/link'
 import { instant, pill } from '@/lib/motion'
 
 type PillTab<T extends string | null> = {

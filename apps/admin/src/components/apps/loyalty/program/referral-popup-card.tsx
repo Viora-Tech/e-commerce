@@ -2,8 +2,8 @@
 
 import type { ReferralReward } from '@commerce/core/loyalty'
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
 import DataCard from '@/components/layout/data-card'
+import Link from '@/components/layout/link'
 import { loyaltyProgramContent } from '@/data/loyalty-program'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import { rewardText } from './referral-party-card'

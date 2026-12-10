@@ -1,8 +1,8 @@
 'use client'
 
 import { Gift, ShoppingCart, TrendingUp } from '@commerce/ui/icons'
-import Link from 'next/link'
 import LoadFailedState from '@/components/apps/shared/load-failed-state'
+import Link from '@/components/layout/link'
 import SectionHead from '@/components/layout/section-head'
 import StatStrip from '@/components/layout/stat-strip'
 import { TILE } from '@/components/status/tile-tone'

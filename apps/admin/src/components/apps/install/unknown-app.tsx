@@ -1,7 +1,7 @@
 import { Puzzle } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
 import EmptyState from '@/components/layout/empty-state'
+import Link from '@/components/layout/link'
 import PageBody from '@/components/layout/page-body'
 import { appsPagesContent } from '@/data/apps-pages'
 import { getCopy } from '@/lib/copy-server'

@@ -5,7 +5,7 @@
  * WHERE: the courier Overview wrappers, as ProviderOverviewPage's connectedBody.
  */
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import { routes } from '@/lib/routes'
 
 type CourierShipmentsLinkProps = {

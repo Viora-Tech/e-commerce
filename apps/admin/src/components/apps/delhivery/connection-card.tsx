@@ -1,8 +1,8 @@
 'use client'
 
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
 import DataCard from '@/components/layout/data-card'
+import Link from '@/components/layout/link'
 import { delhiveryAppContent } from '@/data/delhivery'
 import { useCopy } from '@/hooks/use-copy'
 import { routes } from '@/lib/routes'

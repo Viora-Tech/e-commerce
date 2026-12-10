@@ -1,5 +1,5 @@
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import StatusChip from '@/components/layout/status-chip'
 import type { ChipTone } from '@/components/status/tone'
 import type { ResourceColumnSpec } from '@/components/table/resource-table'

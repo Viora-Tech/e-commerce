@@ -2,7 +2,7 @@
 
 import { BadgePercent, Images } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import SectionHead from '@/components/layout/section-head'
 import { affiliatesLayoutContent } from '@/data/affiliates-layout'
 import { useCopy } from '@/hooks/use-copy'

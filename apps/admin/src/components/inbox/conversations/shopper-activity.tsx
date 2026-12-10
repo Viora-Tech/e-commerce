@@ -1,7 +1,7 @@
 'use client'
 
 import { Eye, MapPinLineIcon } from '@commerce/ui/icons'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import StatusChip from '@/components/layout/status-chip'
 import { toneFor } from '@/components/status/tone'
 import { inboxConversationsContent } from '@/data/inbox-conversations'

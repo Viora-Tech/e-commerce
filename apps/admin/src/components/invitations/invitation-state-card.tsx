@@ -1,6 +1,6 @@
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
 import DataCard from '@/components/layout/data-card'
+import Link from '@/components/layout/link'
 import { invitationContent } from '@/data/invitations'
 
 type InvitationStateCardProps = {
