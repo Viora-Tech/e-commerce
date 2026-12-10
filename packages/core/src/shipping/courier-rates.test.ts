@@ -17,6 +17,7 @@ import {
   quoteInTurns,
   rateOptionLabel,
 } from './courier-rates'
+import { type BookingContext, bookingPlan } from './delivery-options/booking'
 
 const query: RateQuery = {
   originPincode: '131028',
@@ -505,6 +506,70 @@ describe('a courier that lost its service list (bulk Create shipment, 10 Dec)', 
       (a) => a.lost,
     )
     expect(answers).toEqual([{ lost: true }])
+  })
+
+  it('a batch of 6 where 2 orders lose Delhivery\'s list: every order books the shopper\'s "delhivery:S"', async () => {
+    // Orders to PINs ending 2 and 5 lose the Surface/Express list on their first ask only.
+    const firstAsk = new Set<string>()
+    const delhivery: ShippingProvider = {
+      ...fakeProvider('delhivery', 'Delhivery', {
+        quote: { pricePaise: 6145, minTransitDays: null, maxTransitDays: null },
+      }),
+      async quoteOptions(q) {
+        const pin = q.destinationPincode
+        const first = !firstAsk.has(pin)
+        firstAsk.add(pin)
+        if (first && (pin.endsWith('2') || pin.endsWith('5'))) throw new Error('429')
+        return [surface, { ...surface, serviceId: 'E', serviceLabel: 'Express', pricePaise: 6145 }]
+      },
+    }
+    const ctx: BookingContext = {
+      delivery: {
+        optionId: 'std',
+        optionName: 'Standard',
+        route: {
+          key: 'delhivery:S',
+          providerId: 'delhivery',
+          channel: 'direct',
+          carrier: 'Delhivery',
+          serviceId: 'S',
+          serviceLabel: 'Surface',
+        },
+        pickedBy: 'shopper',
+        insured: false,
+        insurancePaise: null,
+        markupPaise: 0,
+        courierCostPaise: 4510,
+        promisedEarliest: null,
+        promisedLatest: null,
+        quoteSource: 'live',
+      },
+      option: null,
+      rules: [],
+      settings: [],
+    }
+    const pins = ['560001', '560002', '560003', '560004', '560005', '560006']
+    const results = await quoteInTurns(
+      pins,
+      4,
+      async (pin) => {
+        const rows = await compareCourierRates([delhivery], { ...query, destinationPincode: pin })
+        const plan = bookingPlan(rows, ctx, { insured: false })
+        return {
+          pin,
+          rows: rows.map((r) =>
+            r.optionKey === plan.chosenKey ? { ...r, chosenAtCheckout: true } : r,
+          ),
+          problem: plan.chosenProblem,
+        }
+      },
+      (res) => lostServiceList(res.rows, [delhivery]),
+    )
+    expect(results.map((r) => r.pin)).toEqual(pins)
+    for (const r of results) {
+      expect(r.problem).toBeNull()
+      expect(r.rows.find((row) => row.chosenAtCheckout)?.optionKey).toBe('delhivery:S')
+    }
   })
 })
 

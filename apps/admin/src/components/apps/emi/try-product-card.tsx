@@ -80,7 +80,13 @@ export default function TryProductCard() {
   const status = searching ? t.searching : search.trim() && hits.length === 0 ? t.noMatch : null
 
   return (
-    <DataCard title={t.title} subtitle={t.help} bodyClassName="flex flex-col gap-4">
+    // `overflow-visible`: the search's matches float below the card, over "Where EMI starts".
+    <DataCard
+      title={t.title}
+      subtitle={t.help}
+      className="overflow-visible"
+      bodyClassName="flex flex-col gap-4"
+    >
       {picked ? (
         <div className="flex items-center gap-3">
           <KitThumb src={picked.imageUrl} alt="" />

@@ -166,7 +166,8 @@ export const emiContent = {
   },
   preview: {
     title: 'Live preview',
-    product: (price: string) => `Sample product · ${price}`,
+    /** The sample product's name above its price (the price shows once, under it). */
+    product: 'Sample product',
     nothing: 'Nothing shows on this price with the gateways and amounts you set.',
     note: 'The same banner and plans shoppers see, drawn from these settings. Amounts are worked out from the price; the bank or lender sets the final plan at payment. Your UPI discount, codes and shipping offers show on the store.',
   },

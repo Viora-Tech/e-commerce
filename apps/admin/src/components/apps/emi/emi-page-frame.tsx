@@ -17,7 +17,10 @@ type EmiPageFrameProps = {
   summary: string
   /** The page's cards, drawn once the settings are in. */
   main: (form: EmiSettings, view: EmiView) => ReactNode
-  /** The right column (the live preview), sticky on wide screens. */
+  /**
+   * The right column (the live preview), sticky on wide screens. 27rem: the storefront banner
+   * cannot shrink below its "₹X/month" line plus View plans, and overflowed the frame at 24rem.
+   */
   aside?: ((form: EmiSettings, view: EmiView) => ReactNode) | undefined
 }
 
@@ -77,7 +80,7 @@ export default function EmiPageFrame({ state, title, summary, main, aside }: Emi
         <AlertDescription>{statusOf(view, copy.status)}</AlertDescription>
       </Alert>
       {aside ? (
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_24rem]">
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_27rem]">
           <div className="flex min-w-0 flex-col gap-5">{main(form, view)}</div>
           <div className="flex flex-col gap-5 lg:sticky lg:top-20">{aside(form, view)}</div>
         </div>

@@ -43,8 +43,10 @@ function previewConfig(form: EmiWidgetSettings): EmiOffersConfig {
  * on the Offers page. The UPI discount, codes and shipping line show on the store.
  */
 function previewDeals(form: EmiWidgetSettings): EmiDeals | null {
-  if (!form.offers.payment || form.offers.bankOffers.length === 0) return null
-  return { upi: null, bankOffers: form.offers.bankOffers, discounts: [], shipping: null }
+  // A row with no title yet is dropped on save (`EmiDealsSettingsSchema`), so it is not an offer.
+  const bankOffers = form.offers.bankOffers.filter((o) => o.title.trim() !== '')
+  if (!form.offers.payment || bankOffers.length === 0) return null
+  return { upi: null, bankOffers, discounts: [], shipping: null }
 }
 
 /**
@@ -68,9 +70,9 @@ export default function EmiPreview({ form, samplePaise }: EmiPreviewProps) {
 
   return (
     <DataCard title={p.title} bodyClassName="flex flex-col gap-3">
-      <EmiPreviewFrame title={p.product(price)} price={price}>
+      <EmiPreviewFrame title={p.product} price={price}>
         {offer ? (
-          <EmiOffersBlock context={offer} title={p.product(price)} deals={deals} />
+          <EmiOffersBlock context={offer} title={p.product} deals={deals} />
         ) : (
           <span className="text-caption text-[var(--color-muted)]">{p.nothing}</span>
         )}

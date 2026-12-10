@@ -6,7 +6,7 @@ import StatusChip from '@/components/layout/status-chip'
 import { emiContent } from '@/data/emi'
 import { useCopy } from '@/hooks/use-copy'
 import type { api } from '@/lib/api-client'
-import { formatPaise } from '@/lib/money'
+import { formatPaise, formatPaiseWhole } from '@/lib/money'
 import EmiPreviewFrame from './emi-preview-frame'
 
 export type EmiTryResult = Awaited<ReturnType<typeof api.emi.tryVariant>>
@@ -39,7 +39,8 @@ export default function TryProductResult({ result }: TryProductResultProps) {
     const t = copy.tryProduct
     switch (v.state) {
       case 'shows':
-        return t.state.shows(formatPaise(v.monthlyPaise))
+        // Whole rupees, as the storefront banner rounds them (₹225, not ₹224.92).
+        return t.state.shows(formatPaiseWhole(v.monthlyPaise))
       case 'below-min':
         return t.state['below-min'](formatPaise(v.minPaise))
       default:
