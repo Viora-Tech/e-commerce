@@ -2,10 +2,10 @@
 
 import { X } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import CustomerPicker, { type PickedCustomer } from '@/components/customers/customer-picker'
+import Link from '@/components/layout/link'
 import { giftCardDetailContent } from '@/data/gift-card-detail'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'

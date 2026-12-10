@@ -2,9 +2,9 @@
 
 import { CircleCheck, Clock, ReceiptIcon } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { toast } from 'sonner'
+import Link from '@/components/layout/link'
 import { paymentProvidersContent } from '@/data/payment-providers'
 import { gatewayCatalogue, paymentsSetupContent } from '@/data/payments-setup'
 import { useCopy, useFormat } from '@/hooks/use-copy'

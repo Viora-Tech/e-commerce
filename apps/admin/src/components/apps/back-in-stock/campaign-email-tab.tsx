@@ -2,9 +2,9 @@
 
 import { Send as Mail, CircleCheck as MailCheck } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
 import SwitchRow from '@/components/fields/switch-row'
 import DataCard from '@/components/layout/data-card'
+import Link from '@/components/layout/link'
 import { backInStockContent } from '@/data/back-in-stock'
 import { useCopy } from '@/hooks/use-copy'
 import { routes } from '@/lib/routes'

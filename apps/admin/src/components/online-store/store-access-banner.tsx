@@ -3,7 +3,7 @@
 import { CircleAlert } from '@commerce/ui/icons'
 import { Alert, AlertDescription } from '@commerce/ui/shadcn/alert'
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import { onlineStoreContent } from '@/data/online-store'
 import { useCopy } from '@/hooks/use-copy'
 import { routes } from '@/lib/routes'

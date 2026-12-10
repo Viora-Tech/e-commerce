@@ -2,7 +2,7 @@
 
 import type { RolloutHold } from '@commerce/core'
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import StatusChip from '@/components/layout/status-chip'
 import RolloutHoldChip from '@/components/rollouts/rollout-hold-chip'
 import { themeImportContent } from '@/data/theme-import'

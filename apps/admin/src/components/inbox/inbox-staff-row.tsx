@@ -1,6 +1,6 @@
 import { ChevronRight, type IconComponent } from '@commerce/ui/icons'
-import Link from 'next/link'
 import type { ReactNode } from 'react'
+import Link from '@/components/layout/link'
 
 type InboxStaffRowProps = {
   icon: IconComponent

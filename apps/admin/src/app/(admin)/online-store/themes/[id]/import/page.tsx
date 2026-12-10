@@ -1,7 +1,7 @@
 import { Eye, Palette } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import type { Metadata } from 'next'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import PageBody from '@/components/layout/page-body'
 import PageHeader from '@/components/layout/page-header'
 import SectionEmpty from '@/components/layout/section-empty'

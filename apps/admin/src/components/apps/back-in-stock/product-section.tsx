@@ -1,10 +1,10 @@
 'use client'
 
 import { Skeleton } from '@commerce/ui/shadcn/skeleton'
-import Link from 'next/link'
 import type { ProductSectionProps } from '@/apps/product-sections'
 import LoadFailedState from '@/components/apps/shared/load-failed-state'
 import EmptyState from '@/components/layout/empty-state'
+import Link from '@/components/layout/link'
 import { appsContent } from '@/data/apps'
 import { productPageContent } from '@/data/product-page'
 import { useCopy } from '@/hooks/use-copy'

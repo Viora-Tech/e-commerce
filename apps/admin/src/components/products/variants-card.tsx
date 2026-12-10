@@ -9,10 +9,10 @@ import {
   DropdownMenuTrigger,
 } from '@commerce/ui/shadcn/dropdown-menu'
 import { FieldError } from '@commerce/ui/shadcn/field'
-import Link from 'next/link'
 import { useState } from 'react'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
 import DataCard from '@/components/layout/data-card'
+import Link from '@/components/layout/link'
 import { productFormContent } from '@/data/product-form'
 import { useCopy } from '@/hooks/use-copy'
 import { routes } from '@/lib/routes'

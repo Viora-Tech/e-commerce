@@ -1,9 +1,9 @@
-import { renderEmail, TEMPLATE_IDS, TEMPLATE_NAMES } from '@commerce/notifications'
 import { loadEnv } from '@commerce/config'
+import { renderEmail, TEMPLATE_IDS, TEMPLATE_NAMES } from '@commerce/notifications'
 import { sampleEmailBrand, sampleTemplateDataByTemplate } from '@commerce/notifications/testing'
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import Link from '@/components/layout/link'
 
 type PageProps = { params: Promise<{ template: string }> }
 

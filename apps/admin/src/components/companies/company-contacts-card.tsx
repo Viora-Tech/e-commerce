@@ -2,7 +2,6 @@
 
 import { Plus, X } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import CustomerAvatar from '@/components/customers/customer-avatar'
@@ -10,6 +9,7 @@ import CustomerPicker, { type PickedCustomer } from '@/components/customers/cust
 import DataCard from '@/components/layout/data-card'
 import EmptyState from '@/components/layout/empty-state'
 import FormDialog from '@/components/layout/form-dialog'
+import Link from '@/components/layout/link'
 import { companyPageContent } from '@/data/companies'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'

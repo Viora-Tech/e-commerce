@@ -1,8 +1,8 @@
 'use client'
 
 import type { MediaReference } from '@commerce/core'
-import Link from 'next/link'
 import EmptyState from '@/components/layout/empty-state'
+import Link from '@/components/layout/link'
 import { mediaContent } from '@/data/media'
 import { useCopy } from '@/hooks/use-copy'
 import { routes } from '@/lib/routes'

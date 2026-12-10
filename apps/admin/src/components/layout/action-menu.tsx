@@ -11,8 +11,8 @@ import {
   DropdownMenuTrigger,
 } from '@commerce/ui/shadcn/dropdown-menu'
 import { Spinner } from '@commerce/ui/shadcn/spinner'
-import Link from 'next/link'
 import { Fragment, type ReactElement, type ReactNode, useState } from 'react'
+import Link from '@/components/layout/link'
 import { actionMenuContent } from '@/data/action-menu'
 import { useCopy } from '@/hooks/use-copy'
 import { filterMenuItems } from './action-menu-filter'

@@ -1,7 +1,7 @@
 'use client'
 
-import Link from 'next/link'
 import type { ReactNode } from 'react'
+import Link from '@/components/layout/link'
 import { tableContent } from '@/data/table'
 import { useCopy } from '@/hooks/use-copy'
 

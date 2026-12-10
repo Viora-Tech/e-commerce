@@ -2,11 +2,11 @@
 
 import { PlugConnect } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
 import AppOverviewPage from '@/components/apps/shared/app-overview-page'
 import AppSetupBar from '@/components/apps/shared/app-setup-bar'
 import type { OverviewList } from '@/components/apps/shared/overview-list-card'
 import type { FieldValues } from '@/components/apps/shared/provider-settings'
+import Link from '@/components/layout/link'
 import PaymentModeBadge from '@/components/payments/payment-mode-badge'
 import TestModeBar from '@/components/payments/test-mode-bar'
 import { appsContent } from '@/data/apps'

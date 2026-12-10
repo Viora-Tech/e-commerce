@@ -2,7 +2,7 @@
 
 import type { SearchItem } from '@commerce/core'
 import { ExternalLink } from '@commerce/ui/icons'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import { searchConsoleContent } from '@/data/search-console'
 import { useCopy } from '@/hooks/use-copy'
 import { routes } from '@/lib/routes'

@@ -1,7 +1,7 @@
 'use client'
 
 import { ChevronRight } from '@commerce/ui/icons'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import { marketsContent } from '@/data/markets'
 import { useCopy } from '@/hooks/use-copy'
 import { routes } from '@/lib/routes'

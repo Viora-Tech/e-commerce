@@ -21,9 +21,9 @@ import {
   SelectValue,
 } from '@commerce/ui/shadcn/select'
 import { ToggleGroup, ToggleGroupItem } from '@commerce/ui/shadcn/toggle-group'
-import Link from 'next/link'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import Link from '@/components/layout/link'
 import LoadFailed from '@/components/states/load-failed'
 import { checkoutEditorContent } from '@/data/checkout-settings'
 import { useCopy } from '@/hooks/use-copy'

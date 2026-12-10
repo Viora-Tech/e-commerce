@@ -25,10 +25,10 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@commerce/ui/shadcn/dropdown-menu'
-import Link from 'next/link'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import NameDialog from '@/components/fields/name-dialog'
+import Link from '@/components/layout/link'
 import { customizeContent } from '@/data/customize'
 import { customizeToolsContent } from '@/data/customize-tools'
 import { themeEditorAppsContent } from '@/data/theme-editor-apps'

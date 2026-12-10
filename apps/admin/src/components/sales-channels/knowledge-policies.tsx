@@ -2,7 +2,7 @@
 
 import type { KnowledgeOverview } from '@commerce/core'
 import { ChevronRight } from '@commerce/ui/icons'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import { agentKnowledgeContent } from '@/data/agent-knowledge'
 import { useCopy } from '@/hooks/use-copy'
 import { routes } from '@/lib/routes'

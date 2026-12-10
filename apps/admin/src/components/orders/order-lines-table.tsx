@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import ProductThumb from '@/components/products/product-thumb'
 import RowMenu from '@/components/table/row-menu'
 import { orderActionsMenuContent } from '@/data/order-actions-menu'

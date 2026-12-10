@@ -3,8 +3,8 @@
 import type { PreflightCheck } from '@commerce/plugin-shopify-import/client'
 import { CircleAlert, TriangleAlert } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
 import DataCard from '@/components/layout/data-card'
+import Link from '@/components/layout/link'
 import { shopifyImportContent } from '@/data/shopify-import'
 import { useCopy } from '@/hooks/use-copy'
 

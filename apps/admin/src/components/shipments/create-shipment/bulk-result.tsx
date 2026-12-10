@@ -3,7 +3,7 @@
 import { XIcon } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { DrawerDescription, DrawerHeader, DrawerTitle } from '@commerce/ui/shadcn/drawer'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import StatusChip from '@/components/layout/status-chip'
 import { bulkShipContent } from '@/data/bulk-ship'
 import { createShipmentContent } from '@/data/create-shipment'

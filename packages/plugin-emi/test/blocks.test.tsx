@@ -34,11 +34,16 @@ describe('EMI & offers app', () => {
     expect(plain).toContain('class="emi-banner"')
   })
 
-  it('is a builtin app with one settings page and one namespaced block', () => {
+  it('is a builtin app with four pages in the app frame and one namespaced block', () => {
     expect(emiPlugin.name).toBe('EMI & offers')
     expect(emiPlugin.id).toBe('emi-pay-later')
     expect(emiPlugin.kind).toBe('builtin')
-    expect(emiPlugin.admin?.pages?.map((p) => p.path)).toEqual([''])
+    expect(emiPlugin.admin?.pages?.map((p) => p.path)).toEqual([
+      '',
+      'gateways',
+      'placements',
+      'offers',
+    ])
     expect(emiBlocks.map((b) => b.type)).toEqual(['emi-pay-later/EmiOffers'])
   })
 

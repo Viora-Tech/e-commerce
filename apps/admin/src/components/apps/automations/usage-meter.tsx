@@ -3,7 +3,7 @@
 import type { AutomationUsage } from '@commerce/core/automations'
 import { cn } from '@commerce/ui/lib/utils'
 import { Card } from '@commerce/ui/shadcn/card'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import { automationsContent } from '@/data/automations'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import { routes } from '@/lib/routes'

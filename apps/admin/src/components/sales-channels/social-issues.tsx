@@ -2,8 +2,8 @@
 
 import type { ReadinessIssue } from '@commerce/core/sales-channels'
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
 import EmptyState from '@/components/layout/empty-state'
+import Link from '@/components/layout/link'
 import { salesChannelsContent } from '@/data/sales-channels'
 import { useCopy } from '@/hooks/use-copy'
 import { routes } from '@/lib/routes'

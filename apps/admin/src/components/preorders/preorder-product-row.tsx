@@ -1,7 +1,7 @@
 'use client'
 
 import type { PreorderProductRow as Row } from '@commerce/core'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import StatusChip from '@/components/layout/status-chip'
 import SettingsTableCell from '@/components/settings/settings-table-cell'
 import SettingsTableRow from '@/components/settings/settings-table-row'

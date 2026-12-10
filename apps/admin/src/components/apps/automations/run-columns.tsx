@@ -1,5 +1,5 @@
 import type { RunSummary } from '@commerce/core/automations'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import RelativeTime from '@/components/layout/relative-time'
 import StatusChip from '@/components/layout/status-chip'
 import type { ResourceColumnSpec } from '@/components/table/resource-table'

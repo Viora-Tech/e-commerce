@@ -1,6 +1,6 @@
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
 import DataCard from '@/components/layout/data-card'
+import Link from '@/components/layout/link'
 import StatusChip from '@/components/layout/status-chip'
 import ProductThumb from '@/components/products/product-thumb'
 import StatusLabel from '@/components/status/status-label'

@@ -1,5 +1,5 @@
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import RelativeTime from '@/components/layout/relative-time'
 import StatusChip from '@/components/layout/status-chip'
 import type { ChipTone } from '@/components/status/tone'

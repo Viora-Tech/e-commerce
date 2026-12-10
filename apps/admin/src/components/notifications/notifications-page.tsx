@@ -2,11 +2,11 @@
 
 import { Bell, Inbox, Palette, PlugConnect, SquareTerminal, UserRound } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
 import { useQueryState } from 'nuqs'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import DataCard from '@/components/layout/data-card'
+import Link from '@/components/layout/link'
 import SectionPageSkeleton from '@/components/layout/section-page-skeleton'
 import HelpFooter from '@/components/payments/help-footer'
 import HealthLine from '@/components/settings/health-line'

@@ -2,9 +2,9 @@
 
 import { Upload } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
 import { useState } from 'react'
 import DataCard from '@/components/layout/data-card'
+import Link from '@/components/layout/link'
 import CourierBillImportDialog from '@/components/shipments/courier-bill-import-dialog'
 import { courierRechargesContent } from '@/data/courier-recharges'
 import { useCopy } from '@/hooks/use-copy'

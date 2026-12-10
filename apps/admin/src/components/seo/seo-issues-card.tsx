@@ -12,9 +12,9 @@ import {
   TableHeader,
   TableRow,
 } from '@commerce/ui/shadcn/table'
-import Link from 'next/link'
 import { useState } from 'react'
 import EmptyState from '@/components/layout/empty-state'
+import Link from '@/components/layout/link'
 import PillTabs from '@/components/layout/pill-tabs'
 import StatusChip from '@/components/layout/status-chip'
 import SettingsCard from '@/components/settings/settings-card'

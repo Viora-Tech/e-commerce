@@ -10,13 +10,13 @@ import {
   TableHeader,
   TableRow,
 } from '@commerce/ui/shadcn/table'
-import Link from 'next/link'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { CELL, HEAD } from '@/components/apps/gst-invoices/table-classes'
 import LoadFailedState from '@/components/apps/shared/load-failed-state'
 import DataCard from '@/components/layout/data-card'
 import DataCardSkeleton from '@/components/layout/data-card-skeleton'
+import Link from '@/components/layout/link'
 import PageHeader from '@/components/layout/page-header'
 import StatStrip from '@/components/layout/stat-strip'
 import TableEmptyRow from '@/components/table/table-empty-row'

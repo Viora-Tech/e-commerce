@@ -2,11 +2,11 @@
 
 import { ChevronLeftIcon, ChevronRightIcon, Pencil, Printer, RotateCcw } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import ActionMenu, { type ActionItem } from '@/components/layout/action-menu'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
+import Link from '@/components/layout/link'
 import { orderActionsMenuContent } from '@/data/order-actions-menu'
 import { orderDetailContent } from '@/data/order-detail'
 import { orderEditContent } from '@/data/order-edit'

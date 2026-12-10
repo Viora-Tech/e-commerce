@@ -1,7 +1,7 @@
 'use client'
 
 import { ArrowRight } from '@commerce/ui/icons'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import NoticeBar from '@/components/layout/notice-bar'
 import { deliveryPagesContent } from '@/data/delivery-options-pages'
 import { useCopy } from '@/hooks/use-copy'

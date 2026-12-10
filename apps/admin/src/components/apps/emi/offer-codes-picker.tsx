@@ -10,7 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@commerce/ui/shadcn/select'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import { emiContent } from '@/data/emi'
 import { useCopy } from '@/hooks/use-copy'
 import { routes } from '@/lib/routes'

@@ -8,11 +8,11 @@ import {
   type ProviderReadiness,
 } from '@commerce/core/customer-accounts'
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import SwitchRow from '@/components/fields/switch-row'
 import EmptyState from '@/components/layout/empty-state'
+import Link from '@/components/layout/link'
 import SaveBar from '@/components/layout/save-bar'
 import SectionPageSkeleton from '@/components/layout/section-page-skeleton'
 import StatusChip from '@/components/layout/status-chip'

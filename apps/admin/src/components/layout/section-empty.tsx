@@ -1,7 +1,7 @@
 import type { LucideIcon } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Card } from '@commerce/ui/shadcn/card'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import EmptyState from './empty-state'
 import PageBody from './page-body'
 

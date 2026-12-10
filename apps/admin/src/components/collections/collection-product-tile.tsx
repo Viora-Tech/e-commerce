@@ -1,8 +1,8 @@
 'use client'
 
 import { ImageIcon, X } from '@commerce/ui/icons'
-import Link from 'next/link'
 import FallbackImage from '@/components/layout/fallback-image'
+import Link from '@/components/layout/link'
 import { collectionDetailContent } from '@/data/collections'
 import { useCopy } from '@/hooks/use-copy'
 import { routes } from '@/lib/routes'

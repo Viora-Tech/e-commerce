@@ -1,8 +1,8 @@
 'use client'
 
 import type { ProfitInsights } from '@commerce/api'
-import Link from 'next/link'
 import DataCard from '@/components/layout/data-card'
+import Link from '@/components/layout/link'
 import StatStrip from '@/components/layout/stat-strip'
 import StatusChip from '@/components/layout/status-chip'
 import { profitReportContent } from '@/data/profit-report'

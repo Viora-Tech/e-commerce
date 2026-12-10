@@ -3,7 +3,7 @@
 import type { NextBill } from '@commerce/core/billing'
 import { ChevronRight, CreditCard } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import { billingPageContent } from '@/data/billing-page'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import { billAmount } from '@/lib/billing'

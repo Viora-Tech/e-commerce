@@ -2,8 +2,8 @@
 
 import type { GrowthOutcomes, OutcomeKind } from '@commerce/api'
 import { BadgePercent, LinkIcon, Send, Workflow } from '@commerce/ui/icons'
-import Link from 'next/link'
 import DataCard from '@/components/layout/data-card'
+import Link from '@/components/layout/link'
 import { growthOverviewContent } from '@/data/growth'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 

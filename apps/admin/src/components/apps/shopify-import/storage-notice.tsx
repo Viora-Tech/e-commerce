@@ -1,8 +1,8 @@
 'use client'
 
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
 import { useEffect, useState } from 'react'
+import Link from '@/components/layout/link'
 import HealthLine from '@/components/settings/health-line'
 import { storageWarningContent } from '@/data/storage-warning'
 import { useCopy } from '@/hooks/use-copy'

@@ -12,9 +12,9 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from '@commerce/ui/shadcn/dropdown-menu'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import type { ReactNode } from 'react'
+import Link from '@/components/layout/link'
 import { ACCOUNT_MENU, accountContent } from '@/data/account'
 import { bugReportContent } from '@/data/bug-report'
 import { navigationContent } from '@/data/navigation'

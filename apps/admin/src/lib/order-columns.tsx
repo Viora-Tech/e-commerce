@@ -1,7 +1,7 @@
 import type { OverviewChannel } from '@commerce/api'
-import Link from 'next/link'
 import type { MouseEvent } from 'react'
 import CustomerAvatar from '@/components/customers/customer-avatar'
+import Link from '@/components/layout/link'
 import StatusChip from '@/components/layout/status-chip'
 import OrderLinesPopover from '@/components/orders/order-lines-popover'
 import { orderStage } from '@/components/orders/order-stage'

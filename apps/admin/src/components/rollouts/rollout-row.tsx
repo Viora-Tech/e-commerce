@@ -2,7 +2,7 @@
 
 import type { RolloutView } from '@commerce/core'
 import { Globe } from '@commerce/ui/icons'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import SettingsTableCell from '@/components/settings/settings-table-cell'
 import SettingsTableRow from '@/components/settings/settings-table-row'
 import { rolloutsContent } from '@/data/rollouts'

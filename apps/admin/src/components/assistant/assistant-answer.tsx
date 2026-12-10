@@ -1,5 +1,5 @@
 import { ExternalLink } from '@commerce/ui/icons'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import { type AnswerSpan, parseAnswer } from '@/lib/ai-answer'
 
 type AssistantAnswerProps = {

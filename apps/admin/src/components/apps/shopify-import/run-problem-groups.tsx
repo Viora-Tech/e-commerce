@@ -9,7 +9,7 @@ import {
   CollapsibleTrigger,
 } from '@commerce/ui/shadcn/collapsible'
 import { Skeleton } from '@commerce/ui/shadcn/skeleton'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import ScrollSection from '@/components/layout/scroll-section'
 import { shopifyImportContent } from '@/data/shopify-import'
 import { useCopy, useFormat } from '@/hooks/use-copy'

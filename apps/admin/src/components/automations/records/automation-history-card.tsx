@@ -2,10 +2,10 @@
 
 import type { RecordHistoryItem } from '@commerce/core/automations'
 import { Workflow } from '@commerce/ui/icons'
-import Link from 'next/link'
 import RunStatusChip from '@/components/apps/automations/run-status-chip'
 import DataCard from '@/components/layout/data-card'
 import EmptyState from '@/components/layout/empty-state'
+import Link from '@/components/layout/link'
 import { type AutomationRecordType, automationRecordsContent } from '@/data/automation-records'
 import { useCopy, useLocale } from '@/hooks/use-copy'
 import { useLoad } from '@/hooks/use-load'

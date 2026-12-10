@@ -1,8 +1,8 @@
 'use client'
 
 import { ALMOST_PAGE_ONE } from '@commerce/core/search-console'
-import Link from 'next/link'
 import DataCard from '@/components/layout/data-card'
+import Link from '@/components/layout/link'
 import { searchConsoleContent } from '@/data/search-console'
 import { useCopy } from '@/hooks/use-copy'
 import ReportFrame from './report-frame'

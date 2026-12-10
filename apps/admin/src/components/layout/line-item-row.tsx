@@ -1,6 +1,6 @@
 import { cn } from '@commerce/ui/lib/utils'
-import Link from 'next/link'
 import type { ReactNode } from 'react'
+import Link from '@/components/layout/link'
 import ProductThumb from '@/components/products/product-thumb'
 
 type LineItemRowProps = {

@@ -3,7 +3,7 @@
 import type { SnapmintEmiSettings } from '@commerce/plugin-emi/offer'
 import { ExternalLink } from '@commerce/ui/icons'
 import { Switch } from '@commerce/ui/shadcn/switch'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import SettingsRow from '@/components/settings/settings-row'
 import { emiContent } from '@/data/emi'
 import { useCopy } from '@/hooks/use-copy'

@@ -5,9 +5,9 @@ import {
   SEARCH_CONSOLE_APP_ID,
   type SearchStats,
 } from '@commerce/core/search-console'
-import Link from 'next/link'
 import VisitorListCard, { type VisitorListRow } from '@/components/analytics/visitor-list-card'
 import DataCard from '@/components/layout/data-card'
+import Link from '@/components/layout/link'
 import StatStrip from '@/components/layout/stat-strip'
 import { searchConsoleContent } from '@/data/search-console'
 import { useCopy, useFormat, useLocale } from '@/hooks/use-copy'

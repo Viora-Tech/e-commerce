@@ -1,7 +1,7 @@
 'use client'
 
 import { themeSettingsGroups } from '@commerce/core/theme-import'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import { customizeContent } from '@/data/customize'
 import { themeImportContent } from '@/data/theme-import'
 import { useCopy } from '@/hooks/use-copy'

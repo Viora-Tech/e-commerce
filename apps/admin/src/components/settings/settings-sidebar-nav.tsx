@@ -5,9 +5,9 @@ import { cn } from '@commerce/ui/lib/utils'
 import { useSidebar } from '@commerce/ui/shadcn/sidebar'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@commerce/ui/shadcn/tooltip'
 import { motion, useReducedMotion } from 'motion/react'
-import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
+import Link from '@/components/layout/link'
 import {
   SETTINGS_GROUPS,
   SETTINGS_HOME,

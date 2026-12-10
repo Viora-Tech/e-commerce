@@ -10,10 +10,10 @@ import {
   SelectValue,
 } from '@commerce/ui/shadcn/select'
 import { Switch } from '@commerce/ui/shadcn/switch'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import type { ReactNode } from 'react'
 import { toast } from 'sonner'
+import Link from '@/components/layout/link'
 import { cartUpsellEditorContent } from '@/data/cart-upsell-editor'
 import { useCopy } from '@/hooks/use-copy'
 import { useLoad } from '@/hooks/use-load'

@@ -9,9 +9,9 @@ import {
   UserCircle,
 } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
 import type { ReactNode } from 'react'
 import CopyField from '@/components/fields/copy-field'
+import Link from '@/components/layout/link'
 import PaymentsSection from '@/components/payments/payments-section'
 import { customerAccountsContent } from '@/data/customer-accounts'
 import { useCopy } from '@/hooks/use-copy'

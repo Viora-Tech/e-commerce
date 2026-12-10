@@ -1,6 +1,6 @@
 import type { StoreHealthReport } from '@commerce/core/store-health'
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import { homeSectionsContent } from '@/data/home-sections'
 import { storeHealthContent } from '@/data/store-health'
 import { getCopy } from '@/lib/copy-server'

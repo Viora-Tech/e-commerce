@@ -1,7 +1,7 @@
 import { ChevronLeftIcon, type IconComponent } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
 import type { ReactNode } from 'react'
+import Link from '@/components/layout/link'
 
 type MarketsTopBarProps = {
   /** The section this page sits in: "Markets", "Catalogs", "Rollouts". */

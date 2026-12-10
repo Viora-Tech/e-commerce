@@ -6,7 +6,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@commerce/ui/shadcn/dropdown-menu'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 
 /** One setting on a market page: its value here, whether the market changes it, what opens it. */
 export type MarketSetting = {

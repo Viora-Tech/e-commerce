@@ -2,8 +2,8 @@
 
 import { X } from '@commerce/ui/icons'
 import { Checkbox } from '@commerce/ui/shadcn/checkbox'
-import Link from 'next/link'
 import type { ReactNode } from 'react'
+import Link from '@/components/layout/link'
 import ProductThumb from '@/components/products/product-thumb'
 import { collectionDetailContent } from '@/data/collections'
 import { useCopy } from '@/hooks/use-copy'

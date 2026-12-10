@@ -1,7 +1,7 @@
 import { TEMPLATE_IDS, TEMPLATE_NAMES } from '@commerce/notifications'
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import Link from '@/components/layout/link'
 
 export const metadata: Metadata = { title: 'Email previews' }
 

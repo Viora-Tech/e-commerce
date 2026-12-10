@@ -1,7 +1,7 @@
 import { ChevronLeftIcon, ChevronRightIcon } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
-import Link from 'next/link'
 import type { ReactNode } from 'react'
+import Link from '@/components/layout/link'
 import { platformContent } from '@/data/platform'
 import { getCopy } from '@/lib/copy-server'
 import { platformHref } from '@/lib/platform-params'

@@ -8,7 +8,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@commerce/ui/shadcn/select'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import { campaignEditorContent } from '@/data/marketing-campaigns'
 import { useCopy } from '@/hooks/use-copy'
 import { useLoad } from '@/hooks/use-load'

@@ -2,9 +2,9 @@
 
 import { BadgePercent } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
 import DataCard from '@/components/layout/data-card'
 import IconBadge from '@/components/layout/icon-badge'
+import Link from '@/components/layout/link'
 import { TILE } from '@/components/status/tile-tone'
 import { cartUpsellContent } from '@/data/cart-upsell'
 import { useCopy } from '@/hooks/use-copy'

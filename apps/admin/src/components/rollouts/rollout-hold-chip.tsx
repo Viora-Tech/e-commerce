@@ -1,7 +1,7 @@
 'use client'
 
 import type { RolloutHold } from '@commerce/core'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import StatusChip from '@/components/layout/status-chip'
 import { rolloutsContent } from '@/data/rollouts'
 import { useCopy } from '@/hooks/use-copy'

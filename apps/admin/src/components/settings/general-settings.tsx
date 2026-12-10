@@ -12,11 +12,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@commerce/ui/shadcn/select'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import SwitchRow from '@/components/fields/switch-row'
+import Link from '@/components/layout/link'
 import SaveBar from '@/components/layout/save-bar'
 import SectionPageSkeleton from '@/components/layout/section-page-skeleton'
 import { SETTINGS_SKELETON_ROWS } from '@/components/settings/settings-skeleton-rows'

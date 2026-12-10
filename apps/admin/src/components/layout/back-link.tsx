@@ -1,6 +1,6 @@
 import { ChevronLeftIcon } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 
 type BackLinkProps = {
   label: string

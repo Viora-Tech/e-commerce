@@ -1,7 +1,7 @@
 import { ChevronDown, ChevronRight, Plus } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
-import Link from 'next/link'
 import type { ReactNode } from 'react'
+import Link from '@/components/layout/link'
 
 type ListRowProps = {
   /** A small tile before the label (rule or reward glyph). */

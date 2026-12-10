@@ -9,10 +9,10 @@ import {
   TableHeader,
   TableRow,
 } from '@commerce/ui/shadcn/table'
-import Link from 'next/link'
 import { CELL, HEAD } from '@/components/apps/gst-invoices/table-classes'
 import TableFailedRow from '@/components/apps/shared/table-failed-row'
 import DataCard from '@/components/layout/data-card'
+import Link from '@/components/layout/link'
 import StatusLabel from '@/components/status/status-label'
 import TableEmptyRow from '@/components/table/table-empty-row'
 import TableSkeletonRows from '@/components/table/table-skeleton-rows'

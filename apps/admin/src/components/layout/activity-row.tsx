@@ -1,7 +1,7 @@
 import { ChevronRight, type IconComponent } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
-import Link from 'next/link'
 import type { ReactNode } from 'react'
+import Link from '@/components/layout/link'
 import IconBadge from './icon-badge'
 
 type ActivityRowProps = {

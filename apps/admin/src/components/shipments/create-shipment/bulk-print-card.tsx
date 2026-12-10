@@ -2,8 +2,8 @@
 
 import { Printer } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
 import EmptyState from '@/components/layout/empty-state'
+import Link from '@/components/layout/link'
 import { bulkShipContent } from '@/data/bulk-ship'
 import { useCopy } from '@/hooks/use-copy'
 import { routes } from '@/lib/routes'

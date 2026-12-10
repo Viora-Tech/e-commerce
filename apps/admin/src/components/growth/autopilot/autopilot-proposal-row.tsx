@@ -3,7 +3,7 @@
 import type { AutopilotProposalView } from '@commerce/api'
 import { FESTIVALS } from '@commerce/core/marketing'
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import StatusChip from '@/components/layout/status-chip'
 import { growthAutopilotContent } from '@/data/growth-home'
 import { useCopy, useFormat } from '@/hooks/use-copy'

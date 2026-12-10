@@ -2,9 +2,9 @@
 
 import { Button } from '@commerce/ui/shadcn/button'
 import { DialogDescription, DialogTitle } from '@commerce/ui/shadcn/dialog'
-import Link from 'next/link'
 import AppLogo from '@/components/apps/app-logo'
 import DialogFooter from '@/components/layout/dialog-footer'
+import Link from '@/components/layout/link'
 import StatusChip from '@/components/layout/status-chip'
 import { appInstallContent } from '@/data/app-install'
 import { installedAppsContent } from '@/data/installed-apps'

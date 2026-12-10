@@ -2,11 +2,11 @@
 
 import { PlugConnect } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import CourierBillCard from '@/components/apps/shared/courier-bill-card'
 import { loadProviderSettings, readTestedFlag } from '@/components/apps/shared/provider-settings'
 import EmptyState from '@/components/layout/empty-state'
+import Link from '@/components/layout/link'
 import PageColumns from '@/components/layout/page-columns'
 import PageHeader from '@/components/layout/page-header'
 import { delhiveryAppContent } from '@/data/delhivery'

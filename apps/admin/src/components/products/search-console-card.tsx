@@ -1,10 +1,10 @@
 'use client'
 
 import { isAlmostPageOne, isLowCtr, SEARCH_CONSOLE_APP_ID } from '@commerce/core/search-console'
-import Link from 'next/link'
 import DataCard from '@/components/layout/data-card'
 import DeltaChip from '@/components/layout/delta-chip'
 import EmptyState from '@/components/layout/empty-state'
+import Link from '@/components/layout/link'
 import { searchConsoleContent } from '@/data/search-console'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import { useLoad } from '@/hooks/use-load'

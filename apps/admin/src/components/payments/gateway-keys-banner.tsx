@@ -2,8 +2,8 @@
 
 import { CircleAlert } from '@commerce/ui/icons'
 import { Alert, AlertDescription, AlertTitle } from '@commerce/ui/shadcn/alert'
-import Link from 'next/link'
 import { useEffect, useState } from 'react'
+import Link from '@/components/layout/link'
 import { gatewayKeysContent } from '@/data/gateway-keys'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'

@@ -2,11 +2,11 @@
 
 import { CreditCard } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
 import ProviderOverviewPage, {
   type OverviewList,
 } from '@/components/apps/shared/provider-overview-page'
 import type { FieldValues } from '@/components/apps/shared/provider-settings'
+import Link from '@/components/layout/link'
 import PaymentModeBadge from '@/components/payments/payment-mode-badge'
 import TestModeBar from '@/components/payments/test-mode-bar'
 import { decentroAppContent } from '@/data/decentro'

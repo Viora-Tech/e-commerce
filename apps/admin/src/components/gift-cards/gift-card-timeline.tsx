@@ -1,7 +1,7 @@
 'use client'
 
 import { formatSignedMoney } from '@commerce/money'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import SectionHead from '@/components/layout/section-head'
 import Timeline, { type TimelineItem } from '@/components/layout/timeline'
 import { giftCardDetailContent } from '@/data/gift-card-detail'

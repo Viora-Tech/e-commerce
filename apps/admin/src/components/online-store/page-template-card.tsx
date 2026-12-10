@@ -9,7 +9,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@commerce/ui/shadcn/select'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import MarketsSection from '@/components/markets/markets-section'
 import { onlineStoreContent } from '@/data/online-store'
 import { useCopy } from '@/hooks/use-copy'

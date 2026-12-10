@@ -1,5 +1,5 @@
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import PageBody from '@/components/layout/page-body'
 import PageState from '@/components/states/page-state'
 import { mediaContent } from '@/data/media'

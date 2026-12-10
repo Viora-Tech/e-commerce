@@ -1,5 +1,5 @@
 import { cn } from '@commerce/ui/lib/utils'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 
 type AppNavProps = {
   /** The app's name, for the landmark label. */
