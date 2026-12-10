@@ -61,7 +61,10 @@ export default function NavGroupHeading({ label, href, menu, pathname }: NavGrou
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             {menu.items.map((item) => (
-              <DropdownMenuItem key={item.base ?? item.href} render={<Link href={item.href} />}>
+              <DropdownMenuItem
+                key={item.base ?? item.href}
+                render={<Link href={item.href} prefetch="auto" />}
+              >
                 {item.appId ? (
                   <NavAppLogo id={item.appId} fallback={item.icon} />
                 ) : (
@@ -73,7 +76,12 @@ export default function NavGroupHeading({ label, href, menu, pathname }: NavGrou
           </DropdownMenuContent>
         </DropdownMenu>
       ) : href ? (
-        <Link href={href} aria-current={pathname === href ? 'page' : undefined} className={HEADING}>
+        <Link
+          href={href}
+          prefetch="auto"
+          aria-current={pathname === href ? 'page' : undefined}
+          className={HEADING}
+        >
           {text}
         </Link>
       ) : (

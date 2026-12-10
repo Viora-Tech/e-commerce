@@ -462,6 +462,19 @@ export type ShippingProvider = {
    */
   readonly pickupPerParcel?: boolean | undefined
   /**
+   * The service a booking with no service picked goes out on (Delhivery: the Connect page's
+   * mode, Surface unless Express is on), and the one `quoteRate`'s single row prices. Core sends
+   * it explicitly (`plainRowService`), so a plain rate row never books whatever the courier's
+   * own account default happens to be. Absent: the courier chooses (RapidShyp's priority).
+   */
+  readonly defaultServiceId?: string | undefined
+  /**
+   * The courier's fixed list of services, for a courier that has one (Delhivery Surface and
+   * Express). Lets a Delivery options rule's default route ("Delhivery, Express") name a service
+   * of this courier when its live service list did not answer. Absent for aggregators.
+   */
+  readonly services?: ReadonlyArray<{ serviceId: string; serviceLabel: string }> | undefined
+  /**
    * Optional: what the courier would charge for this parcel, or null when it
    * will not quote. Checkout prices shipping from the merchant's zones and
    * rates (Settings → Shipping → Shipping rates), so a courier without this

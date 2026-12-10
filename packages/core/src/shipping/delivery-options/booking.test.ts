@@ -5,7 +5,10 @@ import {
   type BookingContext,
   bookingPlan,
   deliveryForParcel,
+  plainRowService,
   rowRoute,
+  ruleDefaultRoute,
+  savedRouteRow,
   withParcelIds,
 } from './booking'
 import { DeliveryOptionInputSchema, RouteRuleInputSchema } from './config'
@@ -149,6 +152,135 @@ describe('bookingPlan', () => {
       speed: 'express',
       insures: true,
     })
+  })
+})
+
+/* A courier whose service list failed answers with one plain row (`quoteSingle`): key
+   `delhivery`, no service. 10 Dec: bulk Create shipment showed only "Delhivery". */
+const PLAIN_DELHIVERY = row({
+  providerId: 'delhivery',
+  providerName: 'Delhivery',
+  providerLabel: 'Delhivery',
+  optionKey: 'delhivery',
+  serviceId: null,
+})
+const PLAIN_RAPIDSHYP = row({
+  providerId: 'rapidshyp',
+  providerName: 'RapidShyp',
+  providerLabel: 'RapidShyp',
+  optionKey: 'rapidshyp',
+  serviceId: null,
+})
+const SURFACE_ROUTE = {
+  key: 'delhivery:S',
+  providerId: 'delhivery',
+  channel: 'direct' as const,
+  carrier: 'Delhivery',
+  serviceId: 'S',
+  serviceLabel: 'Surface',
+}
+const STANDARD = {
+  ...DeliveryOptionInputSchema.parse({ name: 'Standard', speed: 'standard', strategy: 'cheapest' }),
+  id: 'std',
+  position: 0,
+}
+const onSurface = (): BookingContext => {
+  const base = ctx({ option: STANDARD })
+  return {
+    ...base,
+    delivery: {
+      ...(base.delivery as NonNullable<BookingContext['delivery']>),
+      optionId: 'std',
+      route: SURFACE_ROUTE,
+      insured: false,
+    },
+  }
+}
+const DELHIVERY = {
+  id: 'delhivery',
+  label: 'Delhivery',
+  defaultServiceId: 'S',
+  services: [
+    { serviceId: 'S', serviceLabel: 'Surface' },
+    { serviceId: 'E', serviceLabel: 'Express' },
+  ],
+}
+const RAPIDSHYP = { id: 'rapidshyp', label: 'RapidShyp' }
+
+describe('a courier plain row (its service list failed)', () => {
+  it("is the shopper's pick when the saved route is on that courier, and books the saved service", () => {
+    const rows = [PLAIN_DELHIVERY, ...ROWS.filter((r) => r.providerId !== 'delhivery')]
+    const plan = bookingPlan(rows, onSurface(), { insured: false })
+    // Marked chosenAtCheckout by `quoteShipments`: "Shopper's pick", not "can't be booked".
+    expect(plan).toMatchObject({ chosenKey: 'delhivery', chosenProblem: null, fallbackKey: null })
+    // Booking that row (serviceId null) sends Surface, the route the shopper paid for.
+    expect(plainRowService(DELHIVERY, { route: SURFACE_ROUTE, ruleDefault: null })).toEqual({
+      serviceId: 'S',
+      serviceLabel: 'Surface',
+      carrier: 'Delhivery',
+    })
+  })
+
+  it('the exact service row wins over the plain row when both came back', () => {
+    const exact = row({ providerId: 'delhivery', optionKey: 'delhivery:S', serviceId: 'S' })
+    expect(savedRouteRow([PLAIN_DELHIVERY, exact], SURFACE_ROUTE)).toBe(exact)
+  })
+
+  it('a plain row of another courier never stands in for the saved route', () => {
+    const plan = bookingPlan([PLAIN_RAPIDSHYP, ...ROWS.slice(1)], onSurface(), { insured: false })
+    expect(plan.chosenKey).not.toBe('rapidshyp')
+    expect(plan.chosenProblem).toBe('not_offered')
+    expect(savedRouteRow([PLAIN_RAPIDSHYP], SURFACE_ROUTE)).toBeUndefined()
+    // Booked on purpose anyway: RapidShyp does not take Delhivery's service.
+    expect(plainRowService(RAPIDSHYP, { route: SURFACE_ROUTE, ruleDefault: null })).toBeNull()
+  })
+
+  it("no saved route: the courier's default service (Delhivery's Connect page mode)", () => {
+    expect(plainRowService(DELHIVERY, { route: null, ruleDefault: null })).toMatchObject({
+      serviceId: 'S',
+      serviceLabel: 'Delhivery Surface',
+    })
+    expect(
+      plainRowService({ ...DELHIVERY, defaultServiceId: 'E' }, { route: null, ruleDefault: null }),
+    ).toMatchObject({ serviceId: 'E', serviceLabel: 'Delhivery Express' })
+    // A saved route on another courier leaves this courier on its own default.
+    const other = {
+      ...SURFACE_ROUTE,
+      key: 'rapidshyp:BD',
+      providerId: 'rapidshyp',
+      serviceId: 'BD',
+    }
+    expect(plainRowService(DELHIVERY, { route: other, ruleDefault: null })?.serviceId).toBe('S')
+    // No default declared: the courier chooses (RapidShyp's priority).
+    expect(plainRowService(RAPIDSHYP, { route: null, ruleDefault: null })).toBeNull()
+  })
+
+  it("a product rule's default route beats the courier default (mice on Delhivery Express)", () => {
+    const mice = {
+      ...RouteRuleInputSchema.parse({
+        name: 'Mice',
+        target: { kind: 'collections', values: ['m'] },
+        routes: [{ carrier: 'delhivery' }],
+        defaultRoute: { carrier: 'delhivery', channel: 'direct', speed: 'express' },
+      }),
+      id: 'm',
+      position: 0,
+    }
+    const ruleDefault = ruleDefaultRoute([mice])
+    expect(plainRowService(DELHIVERY, { route: null, ruleDefault })).toMatchObject({
+      serviceId: 'E',
+    })
+    // A rule naming another courier's route leaves Delhivery on its own default.
+    const bluedart = { carrier: 'bluedart', channel: 'any', speed: 'any' as const }
+    expect(plainRowService(DELHIVERY, { route: null, ruleDefault: bluedart })?.serviceId).toBe('S')
+    // A rule pinned to one exact service of an aggregator books that service.
+    const pinned = {
+      carrier: 'bluedart',
+      channel: 'rapidshyp',
+      speed: 'any' as const,
+      serviceId: 'BD',
+    }
+    expect(plainRowService(RAPIDSHYP, { route: null, ruleDefault: pinned })?.serviceId).toBe('BD')
   })
 })
 

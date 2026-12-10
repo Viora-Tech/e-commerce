@@ -817,6 +817,45 @@ describe('delivery options: booking the route saved at checkout', () => {
     expect(tracked.shipment.deliveredAt?.toISOString()).toBe('2026-10-30T09:15:00.000Z')
   })
 
+  it("a plain row of the route's courier (no service) books the saved service (10 Dec)", async () => {
+    const { storeId, orderId } = await seedOrder()
+    await saveExpressRoute(orderId)
+    const captured: Array<Record<string, unknown>> = []
+    const spy = Object.assign(new FakeShippingProvider(), {
+      createShipment: async (input: Record<string, unknown>) => {
+        captured.push(input)
+        return { waybill: 'BD2', providerRef: 'BD2' }
+      },
+    })
+    // What Create shipment sends for the plain "Demo courier" row: the courier, no service.
+    await withStore(app, storeId, (tx) =>
+      createShipmentForOrder({ storeId, tx }, spy, orderId, { serviceLabel: spy.label }),
+    )
+    expect(captured[0]).toMatchObject({
+      serviceId: '20',
+      serviceLabel: 'Bluedart Air',
+      insured: true,
+    })
+    const notes = await owner.select().from(orderNote).where(eq(orderNote.orderId, orderId))
+    expect(notes.map((n) => n.body)).not.toContainEqual(
+      expect.stringContaining('instead of the route chosen at checkout'),
+    )
+  })
+
+  it("no saved route and no service: the courier's default service is sent", async () => {
+    const { storeId, orderId } = await seedOrder()
+    const captured: Array<Record<string, unknown>> = []
+    const spy = Object.assign(new FakeShippingProvider(), {
+      defaultServiceId: 'S',
+      createShipment: async (input: Record<string, unknown>) => {
+        captured.push(input)
+        return { waybill: 'DL2', providerRef: 'DL2' }
+      },
+    })
+    await withStore(app, storeId, (tx) => createShipmentForOrder({ storeId, tx }, spy, orderId))
+    expect(captured[0]).toMatchObject({ serviceId: 'S' })
+  })
+
   it('a route booked on purpose instead of the saved one is noted on the order', async () => {
     const { storeId, orderId } = await seedOrder()
     await saveExpressRoute(orderId)

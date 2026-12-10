@@ -63,6 +63,9 @@ export default function TryProductResult({ result }: TryProductResultProps) {
       : result.title
   const price = formatPaise(result.pricePaise)
   const blocked = blockedText()
+  /* No price yet (₹0): nothing can show, so the gateways' "below lowest order amount" rows would
+     only repeat that; the one message says it all. */
+  const noPrice = result.pricePaise <= 0
 
   return (
     <div className="flex flex-col gap-4">
@@ -77,20 +80,26 @@ export default function TryProductResult({ result }: TryProductResultProps) {
       ) : (
         <div className="flex flex-col gap-1 rounded-lg bg-muted px-3 py-2">
           <p className="text-body font-medium text-ink-strong">{t.showsNone}</p>
-          {blocked ? <p className="text-caption text-muted-foreground">{blocked}</p> : null}
+          {noPrice ? (
+            <p className="text-caption text-muted-foreground">{t.blocked['no-price']}</p>
+          ) : blocked ? (
+            <p className="text-caption text-muted-foreground">{blocked}</p>
+          ) : null}
         </div>
       )}
-      <div className="flex flex-col gap-2">
-        <span className="text-caption font-medium text-muted-foreground">{t.providers}</span>
-        <ul className="flex flex-col divide-y divide-hairline rounded-lg border border-line">
-          {result.providers.map((v) => (
-            <li key={v.id} className="flex items-center justify-between gap-3 px-3 py-2">
-              <span className="text-body text-ink-strong">{copy[v.id].name}</span>
-              <StatusChip tone={TONE[v.state]}>{stateText(v)}</StatusChip>
-            </li>
-          ))}
-        </ul>
-      </div>
+      {noPrice ? null : (
+        <div className="flex flex-col gap-2">
+          <span className="text-caption font-medium text-muted-foreground">{t.providers}</span>
+          <ul className="flex flex-col divide-y divide-hairline rounded-lg border border-line">
+            {result.providers.map((v) => (
+              <li key={v.id} className="flex items-center justify-between gap-3 px-3 py-2">
+                <span className="text-body text-ink-strong">{copy[v.id].name}</span>
+                <StatusChip tone={TONE[v.state]}>{stateText(v)}</StatusChip>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   )
 }

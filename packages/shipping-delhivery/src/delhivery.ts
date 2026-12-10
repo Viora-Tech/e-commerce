@@ -126,6 +126,17 @@ export class DelhiveryProvider implements ShippingProvider {
     this.fetchImpl = config.fetchImpl ?? fetch
   }
 
+  /** The Connect page's mode (Surface unless Express is on): what `quoteRate` prices, so a
+   *  booking from that plain row goes out on it, not on the account's own default. */
+  get defaultServiceId(): string {
+    return this.config.mode ?? 'S'
+  }
+
+  /** Surface and Express: what a Delivery options rule's default route can name. */
+  get services(): ReadonlyArray<{ serviceId: string; serviceLabel: string }> {
+    return MODES.map((m) => ({ serviceId: m.id, serviceLabel: m.label }))
+  }
+
   /** The Connect page's pickup location: what a booking without a location's own name uses. */
   get defaultPickupLocationName(): string {
     return this.config.pickupLocationName
