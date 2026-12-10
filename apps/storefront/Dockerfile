@@ -70,7 +70,10 @@ RUN cd /repo/apps/storefront/.next/standalone/node_modules/.bun \
 # binary that `base` carries (~90 MB) has no job here.
 FROM alpine:3.22 AS runner
 # Alpine fixes published after the base image (musl, zlib).
-RUN apk upgrade --no-cache
+# APK_REFRESH: the CI passes a value that changes on every run (github.run_id) so BuildKit's
+# layer cache (type=gha) cannot reuse an old upgrade layer and skip new Alpine fixes.
+ARG APK_REFRESH=
+RUN echo "apk refresh: $APK_REFRESH" >/dev/null && apk upgrade --no-cache
 # The standalone Next server runs on Node: Bun 1.3.11 fails to load Next's compiled
 # server runtime ("Expected CommonJS module to have a function wrapper").
 # Node comes from the official image, not Alpine's package: Alpine's nodejs lags security
