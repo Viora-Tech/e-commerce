@@ -9,7 +9,8 @@
     "./blocks": "./src/blocks.tsx",
     "./copy": "./src/copy.ts",
     "./offer": "./src/offer.ts",
-    "./offer-for": "./src/offer-for.ts"
+    "./offer-for": "./src/offer-for.ts",
+    "./explain": "./src/explain.ts"
   },
   "scripts": {
     "test": "vitest run",

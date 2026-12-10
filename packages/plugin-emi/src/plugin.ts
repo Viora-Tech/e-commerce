@@ -93,6 +93,12 @@ export const emiPlugin = definePlugin({
   storefront: { blocks: emiBlocks, embeds: emiEmbeds },
   admin: {
     icon: 'CreditCard',
-    pages: [{ path: '', title: 'Settings', navLabel: 'Settings', icon: 'Settings' }],
+    // Split from one long Settings page on 10 Dec 2026, in Loyalty's app frame.
+    pages: [
+      { path: '', title: 'Overview', navLabel: 'Overview', icon: 'BarChart3' },
+      { path: 'gateways', title: 'Gateways', navLabel: 'Gateways', icon: 'CreditCard' },
+      { path: 'placements', title: 'Placements', navLabel: 'Placements', icon: 'Blocks' },
+      { path: 'offers', title: 'Offers', navLabel: 'Offers', icon: 'BadgePercent' },
+    ],
   },
 })

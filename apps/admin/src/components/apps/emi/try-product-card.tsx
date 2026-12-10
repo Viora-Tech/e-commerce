@@ -1,0 +1,126 @@
+'use client'
+
+import { Button } from '@commerce/ui/shadcn/button'
+import { useEffect, useState } from 'react'
+import KitThumb from '@/components/kit/kit-thumb'
+import DataCard from '@/components/layout/data-card'
+import RecordCombobox from '@/components/pickers/record-combobox'
+import { emiContent } from '@/data/emi'
+import { useCopy } from '@/hooks/use-copy'
+import { api } from '@/lib/api-client'
+import { formatPaise } from '@/lib/money'
+import TryProductResult, { type EmiTryResult } from './try-product-result'
+
+type Hit = Awaited<ReturnType<typeof api.products.searchVariants>>[number]
+
+/** Matching products the search lists (each with all its variants). */
+const LIMIT = 8
+
+/** "Mouse / White", or the product alone for a product with one variant. */
+function labelOf(hit: { title: string; variantTitle: string }): string {
+  return hit.variantTitle && hit.variantTitle !== 'Default'
+    ? `${hit.title} / ${hit.variantTitle}`
+    : hit.title
+}
+
+/**
+ * Try a product (EMI & offers Overview, 10 Dec 2026): pick a real product (or one of its
+ * variants) and see what its product page shows with the saved settings, or why it shows no
+ * EMI. The answer comes from the API (`emi.tryVariant`), which runs the storefront's own rules.
+ */
+export default function TryProductCard() {
+  // Hooks
+  const copy = useCopy(emiContent)
+  const [search, setSearch] = useState('')
+  const [hits, setHits] = useState<Hit[]>([])
+  const [searching, setSearching] = useState(false)
+  const [picked, setPicked] = useState<Hit | null>(null)
+  const [result, setResult] = useState<EmiTryResult | null>(null)
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    if (search.trim() === '') {
+      setHits([])
+      setSearching(false)
+      return
+    }
+    let cancelled = false
+    setSearching(true)
+    const timer = setTimeout(() => {
+      api.products
+        .searchVariants({ search, limit: LIMIT })
+        .then((rows) => !cancelled && setHits(rows))
+        .catch(() => !cancelled && setHits([]))
+        .finally(() => !cancelled && setSearching(false))
+    }, 250)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [search])
+
+  // Event handlers
+  const handlePick = (hit: Hit) => {
+    setPicked(hit)
+    setResult(null)
+    setFailed(false)
+    setSearch('')
+    setHits([])
+    api.emi.tryVariant({ variantId: hit.variantId }).then(setResult, () => setFailed(true))
+  }
+
+  const handleReset = () => {
+    setPicked(null)
+    setResult(null)
+    setFailed(false)
+  }
+
+  // Render logic
+  const t = copy.tryProduct
+  const status = searching ? t.searching : search.trim() && hits.length === 0 ? t.noMatch : null
+
+  return (
+    <DataCard title={t.title} subtitle={t.help} bodyClassName="flex flex-col gap-4">
+      {picked ? (
+        <div className="flex items-center gap-3">
+          <KitThumb src={picked.imageUrl} alt="" />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="truncate text-body text-ink-strong">{labelOf(picked)}</span>
+            {picked.pricePaise !== null ? (
+              <span className="text-caption text-muted-foreground tabular-nums">
+                {t.price(formatPaise(picked.pricePaise))}
+              </span>
+            ) : null}
+          </span>
+          <Button variant="outline" size="sm" onClick={handleReset}>
+            {t.change}
+          </Button>
+        </div>
+      ) : (
+        <RecordCombobox
+          list="popover"
+          placeholder={t.search}
+          query={search}
+          onQueryChange={setSearch}
+          items={hits}
+          itemKey={(h) => h.variantId}
+          onPick={handlePick}
+          status={status}
+          renderItem={(h) => (
+            <>
+              <KitThumb src={h.imageUrl} alt="" />
+              <span className="min-w-0 flex-1 truncate text-body">{labelOf(h)}</span>
+              {h.pricePaise !== null ? (
+                <span className="text-caption text-muted-foreground tabular-nums">
+                  {formatPaise(h.pricePaise)}
+                </span>
+              ) : null}
+            </>
+          )}
+        />
+      )}
+      {failed ? <p className="text-caption text-destructive">{t.failed}</p> : null}
+      {picked && result ? <TryProductResult result={result} /> : null}
+    </DataCard>
+  )
+}

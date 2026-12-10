@@ -2,9 +2,15 @@ import { permissions } from '@commerce/core'
 import type { StoreTx } from '@commerce/db'
 import { EMI_PAY_LATER_ID, EmiWidgetSettingsPatchSchema } from '@commerce/plugin-emi/offer'
 import { ORPCError } from '@orpc/server'
+import { z } from 'zod'
 import { can } from '../procedures'
 import { getStoreApps } from '../services/apps.service'
-import { getEmiSettings, listEmiOfferCodes, saveEmiSettings } from '../services/emi.service'
+import {
+  getEmiSettings,
+  listEmiOfferCodes,
+  saveEmiSettings,
+  tryEmiVariant,
+} from '../services/emi.service'
 
 type Ctx = { tx: StoreTx; scope: { storeId: string } }
 
@@ -21,6 +27,15 @@ export const emiRouter = {
     await requireInstalled(context)
     return listEmiOfferCodes(context.tx)
   }),
+  /** "Try a product": what one variant's product page shows with the saved settings, and why. */
+  tryVariant: can(permissions.PRODUCTS_READ)
+    .input(z.object({ variantId: z.uuid() }))
+    .handler(async ({ context, input }) => {
+      await requireInstalled(context)
+      const result = await tryEmiVariant(context.tx, context.scope.storeId, input.variantId)
+      if (!result) throw new ORPCError('NOT_FOUND', { message: 'Product not found' })
+      return result
+    }),
   settings: {
     get: can(permissions.SETTINGS_READ).handler(async ({ context }) => {
       await requireInstalled(context)

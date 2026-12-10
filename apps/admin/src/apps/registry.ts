@@ -60,7 +60,10 @@ import DtdcConnectPage from '@/components/apps/dtdc/connect-page'
 import DtdcOverviewPage from '@/components/apps/dtdc/overview-page'
 import EkartConnectPage from '@/components/apps/ekart/connect-page'
 import EkartOverviewPage from '@/components/apps/ekart/overview-page'
-import EmiSettingsPage from '@/components/apps/emi/settings-page'
+import EmiGatewaysPage from '@/components/apps/emi/gateways-page'
+import EmiOffersPage from '@/components/apps/emi/offers-page'
+import EmiOverviewPage from '@/components/apps/emi/overview-page'
+import EmiPlacementsPage from '@/components/apps/emi/placements-page'
 import FedexConnectPage from '@/components/apps/fedex/connect-page'
 import FedexOverviewPage from '@/components/apps/fedex/overview-page'
 import SubmissionsList from '@/components/apps/forms/submissions-list'
@@ -365,7 +368,10 @@ export const ADMIN_APPS: Record<string, AdminApp> = {
   },
   'emi-pay-later': {
     pages: {
-      '': EmiSettingsPage,
+      '': EmiOverviewPage,
+      gateways: EmiGatewaysPage,
+      placements: EmiPlacementsPage,
+      offers: EmiOffersPage,
     },
   },
   forms: {

@@ -3,6 +3,7 @@
 import type { EmiPlacements } from '@commerce/plugin-emi/offer'
 import { Input } from '@commerce/ui/shadcn/input'
 import { Switch } from '@commerce/ui/shadcn/switch'
+import type { ReactNode } from 'react'
 import SettingsCard from '@/components/settings/settings-card'
 import SettingsRow from '@/components/settings/settings-row'
 import { emiContent } from '@/data/emi'
@@ -18,6 +19,8 @@ type PlacementsCardProps = {
   onOffersText: (text: string) => void
   minPricePaise: number
   onMinPrice: (paise: number) => void
+  /** Under the lowest product price: where each gateway really starts (`ShowsFromList`). */
+  minNote?: ReactNode
 }
 
 type Place = keyof EmiPlacements
@@ -30,7 +33,8 @@ const OFFERS_MAX = 120
 /**
  * "Where shoppers see it" (Figma frame 3): the master switch, then product page, cart, checkout's
  * payment step, the product tiles' line (off by default), the merchant's own offers line (off,
- * with its text), the "Secured by Razorpay" footer, and the lowest product price.
+ * with its text), the "Secured by Razorpay" footer, and the lowest product price with each
+ * gateway's own starting price under it (10 Dec 2026).
  */
 export default function PlacementsCard({
   enabled,
@@ -41,6 +45,7 @@ export default function PlacementsCard({
   onOffersText,
   minPricePaise,
   onMinPrice,
+  minNote,
 }: PlacementsCardProps) {
   // Hooks
   const copy = useCopy(emiContent)
@@ -79,6 +84,7 @@ export default function PlacementsCard({
       ))}
       <SettingsRow label={w.minPrice.label} description={w.minPrice.help} htmlFor="emi-min-price">
         <RupeeInput id="emi-min-price" valuePaise={minPricePaise} onChange={onMinPrice} />
+        {minNote}
       </SettingsRow>
     </SettingsCard>
   )

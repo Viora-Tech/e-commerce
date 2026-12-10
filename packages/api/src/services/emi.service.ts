@@ -7,7 +7,8 @@ import {
   withAppSettings,
 } from '@commerce/core'
 import type { StoreTx } from '@commerce/db'
-import { discount, store } from '@commerce/db'
+import { discount, product, store, variant } from '@commerce/db'
+import { type EmiExplanation, explainEmiFor } from '@commerce/plugin-emi/explain'
 import {
   applyEmiSettingsPatch,
   EMI_PAY_LATER_ID,
@@ -111,4 +112,35 @@ export async function listEmiOfferCodes(tx: StoreTx, now = new Date()): Promise<
         (!d.startsAt || d.startsAt <= now) &&
         (!d.endsAt || d.endsAt >= now),
     }))
+}
+
+/** "Try a product" (EMI & offers Overview): one variant, and why its product page shows EMI or not. */
+export type EmiTryResult = EmiExplanation & {
+  title: string
+  variantTitle: string
+}
+
+/**
+ * What the product page shows for one variant's price with the saved settings, and the reason
+ * when it shows nothing (`explainEmiFor`, the storefront's own rules). Null when the variant is
+ * gone. Plans read from Razorpay or Snapmint are left out: amounts are the plain estimate.
+ */
+export async function tryEmiVariant(
+  tx: StoreTx,
+  storeId: string,
+  variantId: string,
+): Promise<EmiTryResult | null> {
+  const [v] = await tx
+    .select({ title: product.title, variantTitle: variant.title, pricePaise: variant.pricePaise })
+    .from(variant)
+    .innerJoin(product, eq(product.id, variant.productId))
+    .where(eq(variant.id, variantId))
+  if (!v) return null
+  const { apps, payments } = await loadRow(tx, storeId)
+  const settings = parseEmiWidgetSettings(appSettingsOf(apps, EMI_PAY_LATER_ID))
+  return {
+    ...explainEmiFor(settings, payments, v.pricePaise ?? 0),
+    title: v.title,
+    variantTitle: v.variantTitle,
+  }
 }

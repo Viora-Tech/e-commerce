@@ -1369,7 +1369,7 @@ export const APP_CATALOGUE_DATA: CatalogueEntry[] = [
         },
       ],
     },
-    adminPages: ['Settings'],
+    adminPages: ['Overview', 'Gateways', 'Placements', 'Offers'],
     themeBlocks: ['EMI offers'],
     credits: [],
   },

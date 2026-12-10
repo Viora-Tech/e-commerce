@@ -1,0 +1,7 @@
+/*
+ * The storefront's EMI & offers styles (banner, lines and plans sheet), for the EMI & offers
+ * app's live preview and Try a product (10 Dec 2026). Only the `.emi-*` rules, not the whole
+ * storefront stylesheet, in the `vendor` layer so admin utilities always win. The theme
+ * tokens they read are set on the preview's wrapper (`emi-preview-frame.tsx`).
+ */
+@import "@commerce/blocks/styles-emi.css" layer(vendor);

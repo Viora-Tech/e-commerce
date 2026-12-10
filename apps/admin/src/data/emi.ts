@@ -1,4 +1,8 @@
-/** Copy for the EMI & offers app's admin page (Figma "EMI · Redesign" frame 3). Plain words: merchants are not technical. */
+/**
+ * Copy for the EMI & offers app's admin pages (Overview, Gateways, Placements, Offers; split from
+ * one page on 10 Dec 2026). Plain words: merchants are not technical. What shoppers see is checked
+ * against the storefront's v2 block (`packages/blocks/src/data/emi-offers.ts`).
+ */
 export const emiContent = {
   title: 'EMI & offers',
   subtitle:
@@ -8,12 +12,30 @@ export const emiContent = {
   unsaved: 'Unsaved changes',
   saved: 'Saved',
   failed: 'Could not save. Try again.',
+  /** Each page's header in the app frame. */
+  pages: {
+    overview: {
+      title: 'Overview',
+      summary: 'Whether EMI is live, what shoppers see, and why a product shows EMI or not.',
+    },
+    gateways: {
+      title: 'Gateways',
+      summary: 'Who gives the EMI, what each one offers, and from what order amount.',
+    },
+    placements: {
+      title: 'Placements',
+      summary: 'Where shoppers see EMI, and the lowest product price it shows on.',
+    },
+    offers: {
+      title: 'Offers',
+      summary: 'The offers shoppers see under the EMI banner on the product page.',
+    },
+  },
   status: {
-    ready: 'Live. Shoppers see EMI where you show it below.',
-    off: 'Turned off. Shoppers do not see EMI offers.',
-    noProvider: 'Turn on at least one provider below so shoppers see an EMI offer.',
-    notReady:
-      'None of the providers you turned on is ready yet. Each one below says what it needs.',
+    ready: 'Live. Shoppers see EMI where you show it in Placements.',
+    off: 'Turned off. Shoppers do not see EMI offers. Turn it on in Placements.',
+    noProvider: 'Turn on at least one gateway in Gateways so shoppers see an EMI offer.',
+    notReady: 'None of the gateways you turned on is ready yet. Gateways says what each one needs.',
   },
   gateways: {
     title: 'Payment gateways',
@@ -77,36 +99,42 @@ export const emiContent = {
   },
   where: {
     title: 'Where shoppers see it',
-    help: 'The widget shows the lowest monthly amount from the providers turned on above.',
+    help: 'Shoppers see the lowest monthly amount from the gateways you turned on.',
     enabled: { label: 'Show EMI to shoppers', help: 'Turn off to hide EMI everywhere at once.' },
     productPage: {
       label: 'Product page',
-      help: 'Two cards under the price: card EMI and cardless EMI.',
+      help: 'A banner under the price with the lowest monthly amount. With Snapmint, EMI on UPI leads and card EMI is a line under it. View plans opens every plan.',
     },
-    cart: { label: 'Cart', help: 'One line under the total: “or ₹4,483/month with EMI”.' },
+    cart: {
+      label: 'Cart',
+      help: 'One line in the order summary: “or ₹4,483/month with EMI · View plans”.',
+    },
     checkout: {
       label: 'Checkout payment step',
-      help: 'A plans line under the ways to pay. It only shows plans; payment is unchanged.',
+      help: 'One line under the ways to pay: “or ₹4,483/month with EMI · View plans”. It only shows plans; payment is unchanged.',
     },
     tiles: {
-      label: '“from ₹X/month” on product tiles',
-      help: 'Small line under the price on collection and search pages. The theme’s EMI embed must allow it too.',
+      label: '“or ₹X/month with EMI” on product tiles',
+      help: 'A small line under the price on home, collection and search pages. The theme’s EMI embed must allow it too.',
     },
     offersLine: {
       label: 'Offers line',
-      help: 'Your own line under the cards, such as “Save up to ₹1,500 with HDFC card offers”.',
+      help: 'Your own line under the EMI banner, such as “Save up to ₹1,500 with HDFC card offers”.',
     },
     offersText: 'Offers line text',
     offersPlaceholder: 'Save up to ₹1,500 with HDFC and ICICI credit card offers',
     securedBy: {
       label: '“Secured by Razorpay” footer',
-      help: 'Small trust line under the widget.',
+      help: 'A small line under the widget: “Secured by Razorpay · Your bank sets the final plan at payment”. Shows only with Razorpay on.',
     },
-    minPrice: { label: 'Lowest product price', help: 'Cheaper products show nothing.' },
+    minPrice: {
+      label: 'Lowest product price',
+      help: 'Cheaper products show no EMI. A gateway with a higher lowest order amount starts at its own amount.',
+    },
   },
   offers: {
     title: 'Offers',
-    help: 'A third card beside the EMI cards on the product page, “4 offers · save up to ₹404”. It opens an Offers tab listing each kind you turn on. Nothing shows while all are off.',
+    help: 'A line under the EMI banner on the product page, “4 offers · save up to ₹404 · View offers”. It opens the Offers tab, listing each kind you turn on. Nothing shows while all are off.',
     payment: {
       label: 'Payment offers',
       help: 'Your UPI discount from payment settings, and the bank or card offers you add below.',
@@ -139,16 +167,48 @@ export const emiContent = {
   preview: {
     title: 'Live preview',
     product: (price: string) => `Sample product · ${price}`,
-    noCost: 'No Cost EMI',
-    card: 'EMI on cards',
-    cardless: 'EMI on UPI',
-    from: 'from',
-    perMonth: '/mo',
-    more: (n: number) => `+${n}`,
-    viewPlans: 'View plans',
-    secured: 'Secured by Razorpay · Your bank sets the final plan',
-    nothing: 'Nothing shows on this price with the providers and amounts you set.',
-    note: 'Updates as you change settings. Amounts are worked out from the price; the bank or lender sets the final plan at payment.',
+    nothing: 'Nothing shows on this price with the gateways and amounts you set.',
+    note: 'The same banner and plans shoppers see, drawn from these settings. Amounts are worked out from the price; the bank or lender sets the final plan at payment. Your UPI discount, codes and shipping offers show on the store.',
+  },
+  /** "Shows from" beside the lowest product price, and on Overview. */
+  showsFrom: {
+    title: 'Where EMI starts',
+    help: 'The lowest product price each gateway shows on.',
+    row: (name: string, price: string) => `${name} shows from ${price}`,
+    raised: (name: string, from: string, lowest: string, below: string) =>
+      `${name} shows from ${from}; products from ${lowest} to ${below} show no ${name}.`,
+    none: 'No gateway is turned on.',
+  },
+  /** Try a product (Overview). */
+  tryProduct: {
+    title: 'Try a product',
+    help: 'Pick a product to see the EMI its page shows with your saved settings, or why it shows none.',
+    search: 'Search products',
+    searching: 'Searching…',
+    noMatch: 'No products match.',
+    failed: 'Could not check this product. Try again.',
+    change: 'Pick another',
+    price: (price: string) => `Price ${price}`,
+    shows: 'Shoppers see this under the price:',
+    showsNone: 'Shoppers see no EMI on this product.',
+    estimate:
+      'Amounts are worked out from the price. The store reads your real plans from Razorpay and Snapmint.',
+    blocked: {
+      off: 'EMI is turned off for the whole store (Placements).',
+      'product-page-off': 'EMI is hidden on product pages (Placements).',
+      'no-price': 'This product has no price yet.',
+      'below-lowest': (lowest: string) =>
+        `The price is below your lowest product price, ${lowest} (Placements).`,
+    },
+    providers: 'Each gateway',
+    state: {
+      shows: (monthly: string) => `Shows from ${monthly}/month`,
+      'not-ticked': 'Turned off in Gateways',
+      'not-connected': 'Not connected',
+      'emi-off-at-checkout': 'EMI is off at checkout (Settings, Payments)',
+      'below-min': (min: string) => `Below its lowest order amount, ${min} (Gateways)`,
+      'no-plan': 'No plan at this price',
+    },
   },
   setup: {
     title: 'Setup',
