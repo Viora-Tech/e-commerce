@@ -13,6 +13,8 @@ import {
   chooseCourier,
   compareCourierRates,
   datedCourierRows,
+  lostServiceList,
+  quoteInTurns,
   rateOptionLabel,
 } from './courier-rates'
 
@@ -412,6 +414,97 @@ describe('compareCourierRates with per-service options', () => {
       ['a', null, null],
       ['b', null, 'not_serviceable'],
     ])
+  })
+})
+
+describe('a courier that lost its service list (bulk Create shipment, 10 Dec)', () => {
+  const surface: RateOption = {
+    serviceId: 'S',
+    serviceLabel: 'Surface',
+    carrier: null,
+    pricePaise: 4510,
+    minTransitDays: 4,
+    maxTransitDays: 4,
+    codAvailable: null,
+    charges: [],
+    chargeableWeightGrams: 320,
+  }
+  /** Delhivery whose Surface/Express list fails on the first ask (the batch's burst) only. */
+  function flaky(failures: number) {
+    let calls = 0
+    const provider: ShippingProvider = {
+      ...fakeProvider('delhivery', 'Delhivery', {
+        quote: { pricePaise: 6145, minTransitDays: null, maxTransitDays: null },
+      }),
+      async quoteOptions() {
+        calls += 1
+        if (calls <= failures) throw new Error('Delhivery is rate limiting us.')
+        return [surface, { ...surface, serviceId: 'E', serviceLabel: 'Express', pricePaise: 6145 }]
+      },
+    }
+    return provider
+  }
+
+  it('spots the plain row a failed service list falls back to', async () => {
+    const p = flaky(1)
+    const lost = await compareCourierRates([p], query)
+    expect(lost.map((r) => r.optionKey)).toEqual(['delhivery'])
+    expect(lostServiceList(lost, [p])).toBe(true)
+    const listed = await compareCourierRates([p], query)
+    expect(listed.map((r) => r.optionKey)).toEqual(['delhivery:S', 'delhivery:E'])
+    expect(lostServiceList(listed, [p])).toBe(false)
+  })
+
+  it('is no loss for a courier without a service list, or one that said no', async () => {
+    const single = fakeProvider('indiapost', 'India Post', {
+      quote: { pricePaise: 5000, minTransitDays: 5, maxTransitDays: 5 },
+    })
+    expect(lostServiceList(await compareCourierRates([single], query), [single])).toBe(false)
+    const unserved: ShippingProvider = {
+      ...fakeProvider('delhivery', 'Delhivery', { serviceability: { serviceable: false } }),
+      async quoteOptions() {
+        return [surface]
+      },
+    }
+    expect(lostServiceList(await compareCourierRates([unserved], query), [unserved])).toBe(false)
+  })
+
+  it('asks a few parcels at a time, then once more alone for each one that lost a list', async () => {
+    let running = 0
+    let most = 0
+    const asked: number[] = []
+    const answers = await quoteInTurns(
+      [1, 2, 3, 4, 5, 6, 7],
+      3,
+      async (n) => {
+        running += 1
+        most = Math.max(most, running)
+        asked.push(n)
+        await new Promise((r) => setTimeout(r, 1))
+        running -= 1
+        // Parcels 2 and 5 lose a courier's list on the first ask only.
+        return { n, lost: (n === 2 || n === 5) && asked.filter((x) => x === n).length === 1 }
+      },
+      (a) => a.lost,
+    )
+    expect(most).toBe(3)
+    expect(answers).toEqual([1, 2, 3, 4, 5, 6, 7].map((n) => ({ n, lost: false })))
+    expect(asked.slice(7)).toEqual([2, 5])
+  })
+
+  it('keeps the first answer when the second ask fails too', async () => {
+    let calls = 0
+    const answers = await quoteInTurns(
+      ['a'],
+      3,
+      async () => {
+        calls += 1
+        if (calls > 1) throw new Error('down')
+        return { lost: true }
+      },
+      (a) => a.lost,
+    )
+    expect(answers).toEqual([{ lost: true }])
   })
 })
 

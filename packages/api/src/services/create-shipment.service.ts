@@ -7,10 +7,12 @@ import {
   effectiveWeightGrams,
   fillAvailability,
   heldParcels,
+  lostServiceList,
   orderParcelsView,
   parcelBoxPreset,
   parcelInsuranceFacts,
   quoteDeclaredValuePaise,
+  quoteInTurns,
   rebookableParcels,
   resolveParcelPackage,
   resolveParcelWeightGrams,
@@ -57,6 +59,9 @@ export type {
 
 const CLOSED_STATUSES = new Set(['cancelled', 'draft'])
 const OPEN_PARCEL = new Set(['open', 'on_hold'])
+/** Orders whose couriers are asked at the same time in one quote (bulk Create shipment): each
+ *  order is several calls per courier (Delhivery: Surface, Express, transit days each). */
+const QUOTE_ORDERS_AT_ONCE = 4
 
 function lineTitle(title: string | null, variantTitle: string | null): string {
   const v = variantTitle?.trim()
@@ -400,93 +405,100 @@ export async function quoteShipments(
   const byId = new Map(rows.map((r) => [r.id, r]))
   const policy = toShippingPolicy(settings)
 
-  const results = await Promise.all(
-    requests.map(async (r): Promise<QuoteResult | null> => {
-      const o = byId.get(r.orderId)
-      if (!o) return null
-      const from = await shipFromFor(tx, {
-        taxOrigin: o.taxOrigin,
-        locationId: r.pickupLocationId ?? undefined,
-        storeAddress: r.pickupLocationId === null,
-        settings,
-        storeName: s?.name ?? '',
-      })
-      const dims = r.dimensionsCm
-        ? {
-            lengthCm: r.dimensionsCm.length,
-            widthCm: r.dimensionsCm.width,
-            heightCm: r.dimensionsCm.height,
-          }
-        : null
-      const chargedWeightGrams = effectiveWeightGrams(r.weightGrams ?? ASSUMED_WEIGHT_GRAMS, dims)
-      // Priced on exactly the value booking declares to the courier, the couriers' rates too.
-      const value = await quoteDeclaredValuePaise(
-        tx,
-        o.id,
-        r.fulfillmentOrderId,
-        o.totalPaise,
-        r.declaredValuePaise ?? o.totalPaise,
-      )
-      const options = await compareCourierRates(providers, {
-        originPincode: from.address.pincode,
-        destinationPincode: o.pincode,
-        weightGrams: chargedWeightGrams,
-        declaredValuePaise: value,
-        paymentMode: r.paymentMode ?? (o.paymentMethod === 'cod' ? 'cod' : 'prepaid'),
-        destinationCountry: o.country,
-        destinationCity: o.city,
-        ...(r.dimensionsCm ? { dimensionsCm: r.dimensionsCm } : {}),
-      })
-      /* What the drawer's Shipping insurance switch adds to each row: Delhivery Protect for this
-         parcel's products, the route's own rate, or nothing known (couriers quote none). */
-      const facts = await parcelInsuranceFacts(tx, storeId, o.id, r.fulfillmentOrderId)
-      const dated = datedCourierRows(options, policy, now).map((row) => ({
-        ...row,
-        insurance: row.problem ? null : rowInsurance(row, facts, value),
-        cover: rowCover(row, facts, value),
-      }))
-      const app = await bookingContext(tx, storeId, o.id, r.fulfillmentOrderId)
-      const saved = app?.delivery
-      if (!app || !saved?.route) {
-        // A "Calculated by courier" rate: the service the shopper paid for starts picked.
-        const pick = o.shipping?.courier
-        return {
-          orderId: o.id,
-          fulfillmentOrderId: r.fulfillmentOrderId ?? null,
-          chargedWeightGrams,
-          originPincode: from.address.pincode,
-          options: pick
-            ? dated.map((row) =>
-                row.providerId === pick.appId && row.serviceId === pick.serviceId
-                  ? { ...row, chosenAtCheckout: true }
-                  : row,
-              )
-            : dated,
-          checkout: null,
+  const quoteOne = async (r: QuoteRequest): Promise<QuoteResult | null> => {
+    const o = byId.get(r.orderId)
+    if (!o) return null
+    const from = await shipFromFor(tx, {
+      taxOrigin: o.taxOrigin,
+      locationId: r.pickupLocationId ?? undefined,
+      storeAddress: r.pickupLocationId === null,
+      settings,
+      storeName: s?.name ?? '',
+    })
+    const dims = r.dimensionsCm
+      ? {
+          lengthCm: r.dimensionsCm.length,
+          widthCm: r.dimensionsCm.width,
+          heightCm: r.dimensionsCm.height,
         }
-      }
-      const plan = bookingPlan(dated, app, { insured: saved.insured })
+      : null
+    const chargedWeightGrams = effectiveWeightGrams(r.weightGrams ?? ASSUMED_WEIGHT_GRAMS, dims)
+    // Priced on exactly the value booking declares to the courier, the couriers' rates too.
+    const value = await quoteDeclaredValuePaise(
+      tx,
+      o.id,
+      r.fulfillmentOrderId,
+      o.totalPaise,
+      r.declaredValuePaise ?? o.totalPaise,
+    )
+    const options = await compareCourierRates(providers, {
+      originPincode: from.address.pincode,
+      destinationPincode: o.pincode,
+      weightGrams: chargedWeightGrams,
+      declaredValuePaise: value,
+      paymentMode: r.paymentMode ?? (o.paymentMethod === 'cod' ? 'cod' : 'prepaid'),
+      destinationCountry: o.country,
+      destinationCity: o.city,
+      ...(r.dimensionsCm ? { dimensionsCm: r.dimensionsCm } : {}),
+    })
+    /* What the drawer's Shipping insurance switch adds to each row: Delhivery Protect for this
+         parcel's products, the route's own rate, or nothing known (couriers quote none). */
+    const facts = await parcelInsuranceFacts(tx, storeId, o.id, r.fulfillmentOrderId)
+    const dated = datedCourierRows(options, policy, now).map((row) => ({
+      ...row,
+      insurance: row.problem ? null : rowInsurance(row, facts, value),
+      cover: rowCover(row, facts, value),
+    }))
+    const app = await bookingContext(tx, storeId, o.id, r.fulfillmentOrderId)
+    const saved = app?.delivery
+    if (!app || !saved?.route) {
+      // A "Calculated by courier" rate: the service the shopper paid for starts picked.
+      const pick = o.shipping?.courier
       return {
         orderId: o.id,
         fulfillmentOrderId: r.fulfillmentOrderId ?? null,
         chargedWeightGrams,
         originPincode: from.address.pincode,
-        options: dated.map((row) =>
-          row.optionKey === plan.chosenKey ? { ...row, chosenAtCheckout: true } : row,
-        ),
-        checkout: {
-          optionName: saved.optionName,
-          carrier: saved.route.carrier,
-          serviceLabel: saved.route.serviceLabel,
-          providerId: saved.route.providerId,
-          insured: saved.insured,
-          chargedPaise: o.shippingPaise,
-          chosenKey: plan.chosenKey,
-          problem: plan.chosenProblem,
-          fallbackKey: plan.fallbackKey,
-        },
+        options: pick
+          ? dated.map((row) =>
+              row.providerId === pick.appId && row.serviceId === pick.serviceId
+                ? { ...row, chosenAtCheckout: true }
+                : row,
+            )
+          : dated,
+        checkout: null,
       }
-    }),
+    }
+    const plan = bookingPlan(dated, app, { insured: saved.insured })
+    return {
+      orderId: o.id,
+      fulfillmentOrderId: r.fulfillmentOrderId ?? null,
+      chargedWeightGrams,
+      originPincode: from.address.pincode,
+      options: dated.map((row) =>
+        row.optionKey === plan.chosenKey ? { ...row, chosenAtCheckout: true } : row,
+      ),
+      checkout: {
+        optionName: saved.optionName,
+        carrier: saved.route.carrier,
+        serviceLabel: saved.route.serviceLabel,
+        providerId: saved.route.providerId,
+        insured: saved.insured,
+        chargedPaise: o.shippingPaise,
+        chosenKey: plan.chosenKey,
+        problem: plan.chosenProblem,
+        fallbackKey: plan.fallbackKey,
+      },
+    }
+  }
+  /* A few orders at a time, and once more alone for an order where a courier lost its service
+     list (only "Delhivery" left, no Surface row to match the shopper's route): 10 Dec, #2571
+     and #2572 asked in one burst could not book the route the order page books. */
+  const results = await quoteInTurns(
+    requests,
+    QUOTE_ORDERS_AT_ONCE,
+    quoteOne,
+    (res) => res !== null && lostServiceList(res.options, providers),
   )
   return results.filter((r): r is QuoteResult => r !== null)
 }

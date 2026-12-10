@@ -122,6 +122,52 @@ export async function compareCourierRates(
   return assignBadges(rows.flat())
 }
 
+/**
+ * A courier that lists its services (`quoteOptions`: Delhivery Surface and Express, an
+ * aggregator's carriers) answered with only its one plain row (`quoteSingle`, no service): its
+ * service list failed on this ask (a timeout or a 429 while a bulk batch asked every courier
+ * for every order at once), not a "no". That row books the courier's own default service, so
+ * it can never be the route a shopper chose at checkout (`bookingPlan` matches the service),
+ * and the services the order page lists are missing. Asking that parcel again alone fixes it.
+ */
+export function lostServiceList(
+  rows: readonly CourierRateRow[],
+  providers: readonly ShippingProvider[],
+): boolean {
+  return rows.some(
+    (row) =>
+      row.serviceId === null &&
+      row.problem === null &&
+      Boolean(providers.find((p) => p.id === row.providerId)?.quoteOptions),
+  )
+}
+
+/**
+ * Quote many parcels (bulk Create shipment) `limit` at a time instead of all at once, so a
+ * batch does not burst every courier's API with every order's calls; then ask once more, one
+ * by one, for each parcel whose answer `lost` something (`lostServiceList`), the way the order
+ * page asks for one parcel. A second ask that fails keeps the first answer. Answers stay in
+ * the order of `items`.
+ */
+export async function quoteInTurns<T, R>(
+  items: readonly T[],
+  limit: number,
+  quote: (item: T) => Promise<R>,
+  lost: (answer: R) => boolean,
+): Promise<R[]> {
+  const answers: R[] = new Array(items.length)
+  let next = 0
+  const worker = async () => {
+    for (let i = next++; i < items.length; i = next++) answers[i] = await quote(items[i] as T)
+  }
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, worker))
+  for (const [i, answer] of answers.entries()) {
+    if (!lost(answer)) continue
+    answers[i] = await quote(items[i] as T).catch(() => answer)
+  }
+  return answers
+}
+
 /** "Delhivery Surface" for a direct courier, "Bluedart Air (Shiprocket)" through an
  *  aggregator: the carrier first, who books it in brackets. */
 export function rateOptionLabel(providerLabel: string, option: RateOption): string {
