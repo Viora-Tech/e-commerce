@@ -148,6 +148,7 @@ export default function NavSection({
   const link = (
     <Link
       href={item.href}
+      prefetch="auto"
       aria-current={linkActive ? 'page' : undefined}
       className={cn(
         ROW,
@@ -197,7 +198,9 @@ export default function NavSection({
               {children.map((child) => (
                 <DropdownMenuItem
                   key={child.href}
-                  render={<Link href={child.href} {...(child.external ? EXTERNAL : {})} />}
+                  render={
+                    <Link href={child.href} prefetch="auto" {...(child.external ? EXTERNAL : {})} />
+                  }
                   className={cn(child.href === activeHref && 'font-medium text-foreground')}
                 >
                   {child.label}
@@ -300,6 +303,7 @@ export default function NavSection({
                 <li key={child.href}>
                   <Link
                     href={child.href}
+                    prefetch="auto"
                     {...(child.external ? EXTERNAL : {})}
                     aria-current={active ? 'page' : undefined}
                     className={cn(CHILD, active && CHILD_ACTIVE)}

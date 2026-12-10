@@ -16,11 +16,13 @@
 }
 
 /* The banner under the price (Figma "EMI look v2", 9 Dec 2026): a soft tint of the theme's brand
-   colour, the lowest monthly amount large and bold. */
+   colour, the lowest monthly amount large and bold. On a narrow phone (about 22.5rem wide) the
+   row wraps: "View plans" drops under the amount instead of pushing the banner past the edge. */
 .emi-banner {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.875rem;
+  gap: 0.5rem 0.875rem;
   width: 100%;
   padding: 0.875rem 1rem;
   border: 0.0625rem solid color-mix(in srgb, var(--color-brand) 40%, var(--color-line));
@@ -59,7 +61,8 @@
 }
 
 .emi-banner__text {
-  flex: 1 1 auto;
+  /* The basis is the room the amount needs; below it "View plans" moves to the next line. */
+  flex: 1 1 9.5rem;
   display: grid;
   gap: 0.125rem;
   min-width: 0;
@@ -94,6 +97,7 @@
 .emi-banner__go {
   flex: none;
   display: inline-flex;
+  margin-inline-start: auto;
   align-items: center;
   gap: 0.25rem;
   color: var(--emi-later);

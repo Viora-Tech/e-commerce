@@ -186,6 +186,7 @@ export const emiContent = {
     help: 'Pick a product to see the EMI its page shows with your saved settings, or why it shows none.',
     search: 'Search products',
     searching: 'Searching…',
+    checking: 'Checking this product…',
     noMatch: 'No products match.',
     failed: 'Could not check this product. Try again.',
     change: 'Pick another',

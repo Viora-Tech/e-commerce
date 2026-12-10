@@ -153,6 +153,7 @@ function SettingsRow({ section, pathname, locale, slide, railTip, count = 0 }: S
   const link = (
     <Link
       href={section.href}
+      prefetch="auto"
       aria-current={active ? 'page' : undefined}
       aria-label={name}
       className={cn(ROW, (active || activeChild) && ROW_ACTIVE)}
@@ -201,6 +202,7 @@ function SettingsRow({ section, pathname, locale, slide, railTip, count = 0 }: S
               <li key={child.href}>
                 <Link
                   href={child.href}
+                  prefetch="auto"
                   aria-current={current ? 'page' : undefined}
                   className={cn(CHILD, current && 'bg-sidebar-accent font-medium')}
                 >

@@ -1,7 +1,8 @@
 'use client'
 
 import { Button } from '@commerce/ui/shadcn/button'
-import { useEffect, useState } from 'react'
+import { Spinner } from '@commerce/ui/shadcn/spinner'
+import { useEffect, useRef, useState } from 'react'
 import KitThumb from '@/components/kit/kit-thumb'
 import DataCard from '@/components/layout/data-card'
 import RecordCombobox from '@/components/pickers/record-combobox'
@@ -27,6 +28,8 @@ function labelOf(hit: { title: string; variantTitle: string }): string {
  * Try a product (EMI & offers Overview, 10 Dec 2026): pick a real product (or one of its
  * variants) and see what its product page shows with the saved settings, or why it shows no
  * EMI. The answer comes from the API (`emi.tryVariant`), which runs the storefront's own rules.
+ * Each answer is kept only while its product is still the picked one, so a slow answer for an
+ * earlier pick never replaces the newer one.
  */
 export default function TryProductCard() {
   // Hooks
@@ -37,6 +40,8 @@ export default function TryProductCard() {
   const [picked, setPicked] = useState<Hit | null>(null)
   const [result, setResult] = useState<EmiTryResult | null>(null)
   const [failed, setFailed] = useState(false)
+  /** The variant whose answer is wanted now; answers for any other variant are dropped. */
+  const wanted = useRef<string | null>(null)
 
   useEffect(() => {
     if (search.trim() === '') {
@@ -66,10 +71,15 @@ export default function TryProductCard() {
     setFailed(false)
     setSearch('')
     setHits([])
-    api.emi.tryVariant({ variantId: hit.variantId }).then(setResult, () => setFailed(true))
+    wanted.current = hit.variantId
+    api.emi.tryVariant({ variantId: hit.variantId }).then(
+      (answer) => wanted.current === hit.variantId && setResult(answer),
+      () => wanted.current === hit.variantId && setFailed(true),
+    )
   }
 
   const handleReset = () => {
+    wanted.current = null
     setPicked(null)
     setResult(null)
     setFailed(false)
@@ -78,6 +88,7 @@ export default function TryProductCard() {
   // Render logic
   const t = copy.tryProduct
   const status = searching ? t.searching : search.trim() && hits.length === 0 ? t.noMatch : null
+  const checking = picked !== null && result === null && !failed
 
   return (
     // `overflow-visible`: the search's matches float below the card, over "Where EMI starts".
@@ -125,6 +136,12 @@ export default function TryProductCard() {
           )}
         />
       )}
+      {checking ? (
+        <p role="status" className="flex items-center gap-2 text-caption text-muted-foreground">
+          <Spinner className="size-3.5" />
+          {t.checking}
+        </p>
+      ) : null}
       {failed ? <p className="text-caption text-destructive">{t.failed}</p> : null}
       {picked && result ? <TryProductResult result={result} /> : null}
     </DataCard>
