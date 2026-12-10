@@ -16,11 +16,12 @@ import {
   shipment,
   variant,
 } from '@commerce/db'
+import type { ShippingProvider } from '@commerce/shipping'
 import { and, asc, eq } from 'drizzle-orm'
 import type { StoreContext } from '../../context'
 import { orderParcelsView, type ParcelView } from '../../order/parcel-view'
 import type { CourierRateRow } from '../courier-rates'
-import type { DeliveryOption, RouteSetting } from './config'
+import type { DeliveryOption, RouteSelector, RouteSetting } from './config'
 import {
   type ProviderAnswer,
   type Route,
@@ -259,8 +260,103 @@ export type BookingPlan = {
   allowedKeys: string[]
 }
 
-const rowMatches = (row: CourierRateRow, key: string) =>
-  routeKey(row.providerId, row.serviceId ?? '') === key
+type SavedRoute = NonNullable<OrderDeliveryRoute['route']>
+
+/**
+ * The rate row of the route saved at checkout: its exact service row (`delhivery:S`), else, when
+ * the courier's service list failed and only its plain row came back (`serviceId` null, key
+ * `delhivery`), that plain row of the same courier. Booking a plain row sends the saved service
+ * (`plainRowService`), so it is still the shopper's route. Never a row of another courier.
+ */
+export function savedRouteRow<R extends Pick<CourierRateRow, 'providerId' | 'serviceId'>>(
+  rows: readonly R[],
+  saved: Pick<SavedRoute, 'key' | 'providerId'>,
+): R | undefined {
+  return (
+    rows.find((row) => routeKey(row.providerId, row.serviceId ?? '') === saved.key) ??
+    rows.find((row) => row.serviceId === null && row.providerId === saved.providerId)
+  )
+}
+
+/** The service a booking names when it named none, and its name for the shipment. */
+export type PlainService = {
+  serviceId: string
+  serviceLabel: string | null
+  carrier: string | null
+}
+
+type PlainCourier = Pick<ShippingProvider, 'id' | 'label' | 'defaultServiceId' | 'services'>
+
+/**
+ * The service to book when the merchant picked a courier's plain row (its service list failed, so
+ * the row has no `serviceId`), or booked with no service at all. In order: the route the shopper
+ * saved at checkout, when it is on this courier; the default route of the product route rule
+ * (Delivery options) when it names a service of this courier; the courier's own default
+ * (`defaultServiceId`: Delhivery's Connect page mode, Surface unless Express is on). Null: the
+ * courier chooses (RapidShyp books by its account priority).
+ */
+export function plainRowService(
+  provider: PlainCourier,
+  facts: { route: SavedRoute | null | undefined; ruleDefault: RouteSelector | null | undefined },
+): PlainService | null {
+  const { route, ruleDefault } = facts
+  if (route && route.providerId === provider.id && route.serviceId) {
+    return { serviceId: route.serviceId, serviceLabel: route.serviceLabel, carrier: route.carrier }
+  }
+  const ruled = ruleDefault ? ruleService(provider, ruleDefault) : null
+  if (ruled) return ruled
+  if (!provider.defaultServiceId) return null
+  const own = provider.services?.find((s) => s.serviceId === provider.defaultServiceId)
+  return {
+    serviceId: provider.defaultServiceId,
+    serviceLabel: own ? `${provider.label} ${own.serviceLabel}` : null,
+    carrier: null,
+  }
+}
+
+/** A rule's default route as a service of this courier: pinned to it, or one of its fixed
+ *  services the selector means ("Delhivery, Express" → `E`). */
+function ruleService(provider: PlainCourier, sel: RouteSelector): PlainService | null {
+  if (sel.serviceId && sel.channel === provider.id) {
+    return { serviceId: sel.serviceId, serviceLabel: null, carrier: null }
+  }
+  if (!provider.services?.length) return null
+  const answer: ProviderAnswer = {
+    providerId: provider.id,
+    providerLabel: provider.label,
+    status: 'ok',
+    source: 'live',
+    ms: null,
+    error: null,
+    serviceable: true,
+    services: provider.services.map((s) => ({
+      serviceId: s.serviceId,
+      serviceLabel: s.serviceLabel,
+      carrier: null,
+      pricePaise: null,
+      codPricePaise: null,
+      insurancePaise: null,
+      minTransitDays: null,
+      maxTransitDays: null,
+      codAvailable: null,
+    })),
+  }
+  const match = routesFromAnswers([answer], [], 500).find((r) => selectorMatches(r, sel))
+  return match
+    ? {
+        serviceId: match.serviceId,
+        serviceLabel: `${provider.label} ${match.serviceLabel}`,
+        carrier: null,
+      }
+    : null
+}
+
+/**
+ * The rule default route for booking one order (its product route rules, `bookingContext`):
+ * the top matching rule's, as `rulePool` reads it.
+ */
+export const ruleDefaultRoute = (rules: BookingContext['rules']): RouteSelector | null =>
+  rulePool(rules, []).defaultRoute?.selector ?? null
 
 /** Find the saved route among the rate rows, and the fallback when it cannot be booked. */
 export function bookingPlan(
@@ -292,7 +388,7 @@ export function bookingPlan(
     allowed.filter(({ route }) => isForced(route)).map(({ row }) => row.optionKey),
   )
   const saved = ctx.delivery?.route ?? null
-  const chosen = saved ? rows.find((r) => rowMatches(r, saved.key)) : undefined
+  const chosen = saved ? savedRouteRow(rows, saved) : undefined
   const chosenOk = chosen && chosen.problem === null ? chosen : null
   const strategy = ctx.option?.strategy ?? 'cheapest'
   const price = (r: CourierRateRow) => r.pricePaise ?? Number.MAX_SAFE_INTEGER

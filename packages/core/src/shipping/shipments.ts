@@ -2,6 +2,7 @@ import {
   address,
   fulfillmentOrder,
   fulfillmentOrderLine,
+  type OrderDeliveryRoute,
   order,
   orderLine,
   product,
@@ -23,7 +24,13 @@ import { insertOutboxEvent } from '../outbox/write'
 import { noteAwbChanged } from './awb-change'
 import { bookedCourier, noteCourierSwapped, recordPickupAtBooking } from './booking-truth'
 import { withCourierPick } from './courier-calculated'
-import { deliveryForParcel, noteOffRoute } from './delivery-options/booking'
+import {
+  bookingContext,
+  deliveryForParcel,
+  noteOffRoute,
+  plainRowService,
+  ruleDefaultRoute,
+} from './delivery-options/booking'
 import { bookingInsurancePaise, declaredValuePaise } from './delivery-options/insurance'
 import { bookedCarrier } from './delivery-options/routes'
 import { issuedInvoiceNumber } from './invoice-number'
@@ -160,6 +167,50 @@ async function loadParcel(ctx: StoreContext, orderId: string, fulfillmentOrderId
   return { ...parcel, unpacked }
 }
 
+/**
+ * A booking that names no service (the merchant picked a courier's plain rate row because its
+ * service list failed, or bulk booked by courier only) books one anyway (`plainRowService`): the
+ * shopper's saved route on this courier, else the product rule's default route, else the
+ * courier's own default. Sent explicitly, so the courier never falls back to its account default.
+ * The plain row's name ("Delhivery") gives way to the service's ("Delhivery Surface").
+ */
+async function withPlainService<
+  O extends {
+    serviceId?: string | undefined
+    serviceLabel?: string | undefined
+    carrier?: string | undefined
+  },
+>(
+  ctx: StoreContext,
+  provider: ShippingProvider,
+  at: {
+    orderId: string
+    parcel: { id: string } | undefined
+    /** The route saved at checkout for this parcel (`deliveryForParcel`). */
+    route: NonNullable<OrderDeliveryRoute['route']> | null
+  },
+  options: O,
+): Promise<O> {
+  const onCourier = at.route?.providerId === provider.id
+  // The product rules are read only when the saved route does not settle it.
+  const app = onCourier
+    ? null
+    : await bookingContext(ctx.tx, ctx.storeId, at.orderId, at.parcel?.id ?? null)
+  const service = plainRowService(provider, {
+    route: at.route,
+    ruleDefault: app ? ruleDefaultRoute(app.rules) : null,
+  })
+  if (!service) return options
+  const asked = options.serviceLabel?.trim()
+  const plainName = !asked || asked === provider.label
+  return {
+    ...options,
+    serviceId: service.serviceId,
+    ...(plainName && service.serviceLabel ? { serviceLabel: service.serviceLabel } : {}),
+    ...(!options.carrier && service.carrier ? { carrier: service.carrier } : {}),
+  }
+}
+
 export async function createShipmentForOrder(
   ctx: StoreContext,
   provider: ShippingProvider,
@@ -169,7 +220,7 @@ export async function createShipmentForOrder(
   const [o] = await ctx.tx.select().from(order).where(eq(order.id, orderId)).for('update')
   if (!o) throw new Error('order not found')
   // No service picked: the one the shopper chose at checkout ("Calculated by courier").
-  const options = withCourierPick(requested, o.shipping, provider.id)
+  let options = withCourierPick(requested, o.shipping, provider.id)
   if (!o.shippingAddressId) throw new Error('order has no shipping address')
   /* A live booking is reused (for the parcel, when one was named); a cancelled label or a
      parcel that came back (RTO) gets a new one. */
@@ -310,6 +361,9 @@ export async function createShipmentForOrder(
   // A parcel of a split cart (named, or the only one left) books the courier quoted for it.
   const delivery = deliveryForParcel(o.shipping?.delivery ?? null, parcel)
   const route = delivery?.route ?? null
+  if (!options.serviceId) {
+    options = await withPlainService(ctx, provider, { orderId: o.id, parcel, route }, options)
+  }
   const onRoute =
     route !== null &&
     route.providerId === provider.id &&
