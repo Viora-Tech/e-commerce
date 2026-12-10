@@ -1,180 +1,234 @@
 ---
 title: EMI & offers
-description: Show shoppers they can pay in parts. Two cards under the product price (card EMI and cardless EMI), a line in the cart and at checkout, and an EMI options sheet with every bank and plan. Razorpay, Snapmint and Cashfree.
+description: Show shoppers they can pay in parts, and the offers they get. Four pages (Overview, Gateways, Placements, Offers), Try a product to see why a product shows EMI or not, and Razorpay, Snapmint and Cashfree.
 ---
 
 # EMI & offers
 
-**EMI & offers** (called EMI & offers before December 2026) is a built-in app. It shows shoppers that a big purchase can be split into
-monthly payments:
+**EMI & offers** is a built-in app. It shows shoppers that a big purchase can be split into
+monthly payments, and the offers they get on it:
 
-- **On product pages**, two cards under the price: **EMI on cards** (or **No Cost EMI** when you
-  make some months free) with "from ₹X/month", four bank logos and "+N banks", and
-  **Cardless EMI · Pay later** with Snapmint. Each card has **View plans**.
-- **In the cart**, one line under the total: "or ₹X/month with EMI · View plans".
-- **At checkout**, the same line under the ways to pay. It only shows plans; the shopper still
-  picks card EMI or Snapmint among the ways to pay.
-- **View plans** opens the **EMI options** sheet (a panel from the right on a computer, a
-  bottom sheet on a phone) with tabs for **Credit card EMI**, **Debit card EMI** and
-  **Cardless & Pay later**. Each bank opens to its tenures with the monthly amount, the
-  interest and the total. On a product page the shopper can pick a plan and select **Buy with
-  this plan** to go straight to checkout with that way to pay chosen.
+- **On product pages**, a banner under the price with the lowest monthly amount and
+  **View plans**. With Snapmint on, **EMI on UPI** leads and card EMI is a line under it.
+- **In the cart** and **at checkout**, one line: "or ₹X/month with EMI · View plans". At
+  checkout it only shows plans; the shopper still picks EMI among the ways to pay.
+- **View plans** opens the **EMI options** sheet with every bank and plan. On a product page
+  the shopper can pick a plan and select **Buy with this plan**.
+- **Offers**, when you turn them on: a line under the banner, "4 offers · save up to ₹404 ·
+  View offers".
 
-## What this is for
-
-- Helping shoppers say yes to higher-priced products.
-- Showing your banks, Snapmint plans and No Cost EMI months before checkout.
-
-## Before you start
-
-The app only shows offers shoppers can actually use. Each provider you turn on needs:
-
-| Provider | What it needs |
-| --- | --- |
-| **Razorpay EMI** | Razorpay taking payments, and **EMI** on at checkout (Settings → Payments, under "Shoppers can pay with"). |
-| **Snapmint** | The Snapmint app connected (**Apps → Snapmint → Connect**) and Snapmint on in Settings → Payments. |
-| **Cashfree EMI** | Cashfree taking payments, and **EMI** on at checkout. |
-
-The app's page shows, under each provider, whether it is **Ready** or what it still needs,
-with a link to fix it.
-
-## Set it up
-
-<Steps>
-
-### Install
+## Install
 
 Open **Apps**, find **EMI & offers** under Built-in apps, and select **Install**.
 
-### Turn on who gives the EMI
+## The four pages
 
-Open **Apps → EMI & offers**. Each provider has its own card with a switch at the top right:
+Open **Apps → EMI & offers**. The app has four pages:
 
-- **Razorpay EMI**: choose what shoppers can use (**Credit card EMI**, **Debit card EMI**,
-  **Cardless EMI**, and **Pay later**, which is off until you turn it on), the **Lowest order
-  amount** (₹3,000 by default) and the **No Cost EMI** months (none by default).
-- **Snapmint**: shows under **Cardless EMI · Pay later**, with its own **Lowest order amount**
-  (₹1,500 by default) and **Show the part paid now** ("Pay ₹2,690 now, rest monthly").
-  **Open Snapmint** takes you to the Snapmint app, where its plans come from.
-- **Cashfree EMI**: once Cashfree takes payments; until then the card has **Connect Cashfree**.
-
-A provider that is not connected yet can't be turned on.
-
-### No Cost EMI months
-
-Tick **3**, **6**, **9** or **12 months** to show those tenures as **No Cost EMI**: ₹0 interest
-in the sheet and a **No Cost EMI** badge on the card. You pay the bank's interest, so the card
-shows what that would cost you on a sample order. With no month ticked, shoppers see each
-bank's real interest and the card says **EMI on cards**.
-
-This only changes what shoppers see. Set the same No Cost EMI offer in your Razorpay Dashboard
-so the amount charged at checkout matches.
-
-### Where shoppers see it
-
-Under **Where shoppers see it**:
-
-| Switch | Default |
+| Page | What it is for |
 | --- | --- |
-| **Show EMI to shoppers** (everything at once) | On |
-| **Product page** (the two cards) | On |
-| **Cart** (the line under the total) | On |
-| **Checkout payment step** (the plans line) | On |
-| **"from ₹X/month" on product tiles** | Off |
-| **Offers line** (your own text under the cards, for example "Save up to ₹1,500 with HDFC card offers") | Off |
-| **"Secured by Razorpay" footer** | On |
-| **Lowest product price** | ₹1,000 |
+| **Overview** | Whether EMI is live, what shoppers see, and why a product shows EMI or not. |
+| **Gateways** | Who gives the EMI, what each one offers, and from what order amount. |
+| **Placements** | Where shoppers see EMI, and the lowest product price it shows on. |
+| **Offers** | The offers shoppers see under the EMI banner on the product page. |
 
-The **Live preview** on the right shows the product page's cards as you change things.
+Every page has the same status line at the top. When you change something, a bar asks you to
+**Save** or **Discard**. Save keeps the changes on every page at once.
 
-### Offers
+The status line says one of these:
 
-The **Offers** card adds a third card beside the EMI cards on the product page, such as
-"4 offers · save up to ₹404". It opens an **Offers** tab in the same panel. Each kind has its own
-switch, and all are off until you turn them on:
+| Status line | What to do |
+| --- | --- |
+| "Live. Shoppers see EMI where you show it in Placements." | Nothing. |
+| "Turned off. Shoppers do not see EMI offers. Turn it on in Placements." | Turn on **Show EMI to shoppers** in Placements. |
+| "Turn on at least one gateway in Gateways so shoppers see an EMI offer." | Turn on a gateway in Gateways. |
+| "None of the gateways you turned on is ready yet. Gateways says what each one needs." | Open Gateways and follow what each gateway needs. |
+
+Most pages have a **Live preview** on the right. It shows the same banner and plans shoppers
+see, drawn from your unsaved settings. Amounts are worked out from the price; the bank or
+lender sets the final plan at payment.
+
+## Overview
+
+Overview has nothing to edit. It shows:
+
+- **Try a product**: pick a product to see the EMI its page shows, or why it shows none. See
+  [Why doesn't EMI show on this product?](#why-doesnt-emi-show-on-this-product)
+- **Where EMI starts**: the lowest product price each gateway shows on.
+- **Live preview** of your saved settings.
+- **Setup**: a checklist of what is connected and turned on:
+  - Razorpay connected
+  - EMI turned on at checkout
+  - Snapmint connected (optional)
+  - Cashfree connected (optional)
+
+## Gateways
+
+The **Payment gateways** card lists Razorpay EMI, Snapmint and Cashfree EMI. Open a gateway to
+see its settings. Each one shows **Ready**, **Off** or **Needs setup**. Gateways that still
+need setup are at the bottom. A gateway that is not connected yet can't be turned on.
+
+| Gateway | What it needs |
+| --- | --- |
+| **Razorpay EMI** | Razorpay taking payments, and EMI on at checkout (Settings → Payments). |
+| **Snapmint** | The Snapmint app connected (**Apps → Snapmint → Connect**), and Snapmint on in Settings → Payments. |
+| **Cashfree EMI** | Cashfree taking payments. Until then the row has **Connect Cashfree**. |
+
+If EMI is off at checkout, the gateway says "Turn on EMI at checkout first, so shoppers can
+actually pay in parts." with **Open payment settings**.
+
+### Razorpay EMI
+
+- **What shoppers can use**: **Credit card EMI**, **Debit card EMI**, **EMI on UPI** and
+  **Pay later**. Turn off any type you do not want to show. Razorpay must also have it on for
+  your account.
+- **Lowest order amount**: ₹3,000 by default. Card EMI shows only on products at or above
+  this. Most banks start at ₹3,000.
+- **No Cost EMI**: tick **3**, **6**, **9** or **12 months**. You pay the bank's interest, so
+  shoppers pay only the price. The card shows what that costs you on a sample order. With no
+  month ticked, shoppers see the bank's real interest.
+
+No Cost EMI here only changes what the widget shows. Set the same No Cost EMI offer in your
+Razorpay Dashboard so checkout charges match.
+
+### Snapmint
+
+- **Show under**: **EMI on UPI**. No credit card needed.
+- **Lowest order amount**: ₹1,500 by default. Snapmint approves orders from ₹1,500.
+- **Show the part paid now**: shows "Pay ₹2,690 now, rest monthly" in the plans.
+- **Open Snapmint**: plans and tenures are set by your Snapmint deal.
+
+### Cashfree EMI
+
+Card EMI and pay later inside Cashfree checkout. It shows once Cashfree takes payments.
+
+Gateways also shows **Where EMI starts** and the live preview on the right.
+
+## Placements
+
+The **Where shoppers see it** card:
+
+| Switch | What it does | Default |
+| --- | --- | --- |
+| **Show EMI to shoppers** | Turn off to hide EMI everywhere at once. | On |
+| **Product page** | A banner under the price with the lowest monthly amount. | On |
+| **Cart** | One line in the order summary: "or ₹4,483/month with EMI · View plans". | On |
+| **Checkout payment step** | One line under the ways to pay. It only shows plans; payment is unchanged. | On |
+| **"or ₹X/month with EMI" on product tiles** | A small line under the price on home, collection and search pages. The theme's EMI embed must allow it too. | Off |
+| **Offers line** | Your own line under the EMI banner, such as "Save up to ₹1,500 with HDFC card offers". | Off |
+| **"Secured by Razorpay" footer** | A small line under the widget. Shows only with Razorpay on. | On |
+
+**Lowest product price** is ₹1,000 by default. Cheaper products show no EMI. Under it,
+**Where EMI starts** shows where each gateway really starts (see below).
+
+## Offers
+
+The **Offers** card adds a line under the EMI banner on the product page: "4 offers · save up
+to ₹404 · View offers". It opens the **Offers** tab of the sheet. Each kind has its own
+switch, and all are off until you turn them on. Nothing shows while all are off.
 
 | Kind | What shoppers see |
 | --- | --- |
-| **Payment offers** | Your UPI discount from **Settings → Payments** ("3% off with UPI, save ₹405"), and the bank or card offers you type here, each with an optional detail line. |
-| **Discounts** | Automatic discounts that apply to the product, and only the codes you pick here, each with **Copy code**. Codes you do not pick are never shown. Only active codes within their dates show. |
-| **Free shipping** | "Free shipping on this item" or "Add ₹X more for free shipping", from your shipping rates. Not shown while the Delivery options app prices shipping at checkout. |
+| **Payment offers** | Your UPI discount from payment settings, and the bank or card offers you add under **Bank and card offers** (**Add offer**: an **Offer**, and a **Detail (optional)**). |
+| **Discounts** | Automatic discounts that apply to the product, and the codes you pick under **Codes to show**, each with **Copy code**. Other codes stay private. Only active codes within their dates show. |
+| **Free shipping** | "Free shipping on this item" or "Add ₹X more for free shipping", from your shipping rates. Hidden while the Delivery options app prices shipping. |
 
-The card shows only where the EMI cards show (India, products at or above your lowest price).
-Loyalty points are not listed here: the Loyalty points app's own box under the buy button shows them.
+Bank offers show as you type them. Set the real offer with your payment gateway too.
 
-### Save
+The live preview shows your bank offers. Your UPI discount, codes and shipping offers need
+store data, so they show on the store only.
 
-Select **Save**. The line at the top says **Live** once shoppers can see it. Open any product
-over your lowest price on your store to check.
+## Where EMI starts
 
-</Steps>
+Two minimums decide where EMI starts:
 
-## What shoppers see
+- **Lowest product price** (Placements, ₹1,000 by default): no EMI at all below it.
+- Each gateway's **Lowest order amount** (Gateways): Razorpay ₹3,000, Snapmint ₹1,500 by
+  default. That gateway shows nothing below it.
 
-- **The cards** follow the variant the shopper picks. A card hides when its provider has no
-  plan for the price (below its lowest order amount, or outside Snapmint's range).
-- **The sheet** opens on the tab of the card tapped. Banks show their real logos; four show
-  first, then **Show N more banks**. Each tenure is a choice; the picked plan shows at the
-  bottom with **Buy with this plan** (product pages only).
+A gateway starts at the higher of the two. **Where EMI starts** (on Overview, Gateways and
+Placements) lists each gateway you turned on, for example:
+
+- "Snapmint shows from ₹1,500"
+- "Razorpay EMI shows from ₹3,000; products from ₹1,000 to ₹2,999 show no Razorpay EMI."
+
+So with the defaults, a ₹1,200 product shows no EMI, a ₹2,000 product shows only Snapmint, and
+a ₹5,000 product shows both.
+
+## Why doesn't EMI show on this product?
+
+Use **Try a product** on Overview:
+
+1. Select **Search products** and pick the product.
+2. Read the answer. It uses your saved settings, so save first.
+
+If EMI shows, you see "Shoppers see this under the price:" and the banner. If not, you see
+"Shoppers see no EMI on this product." and the reason:
+
+| Reason | Fix |
+| --- | --- |
+| "EMI is turned off for the whole store (Placements)." | Turn on **Show EMI to shoppers**. |
+| "EMI is hidden on product pages (Placements)." | Turn on **Product page**. |
+| "This product has no price yet." | Give the product a price. |
+| "The price is below your lowest product price, ₹1,000 (Placements)." | Lower the **Lowest product price**. |
+
+Under **Each gateway**, every gateway gives its own answer:
+
+| Answer | Fix |
+| --- | --- |
+| "Shows from ₹X/month" | Nothing. |
+| "Turned off in Gateways" | Turn the gateway on in Gateways. |
+| "Not connected" | Connect it (Razorpay or Cashfree in Settings → Payments, Snapmint in Apps). |
+| "EMI is off at checkout (Settings, Payments)" | Turn on EMI at checkout. |
+| "Below its lowest order amount, ₹3,000 (Gateways)" | Lower that gateway's **Lowest order amount**, if your deal allows it. |
+| "No plan at this price" | The gateway has no plan for this price. Check your plans with the gateway. |
+
+**Example:** a ₹2,999 product with only Razorpay on. It is above the ₹1,000 lowest product
+price, but below Razorpay's ₹3,000 lowest order amount, so Razorpay says "Below its lowest
+order amount, ₹3,000 (Gateways)" and shoppers see no EMI. Turn on Snapmint (from ₹1,500), or
+lower Razorpay's amount if your banks allow it.
+
+The amounts in Try a product are worked out from the price. The store reads your real plans
+from Razorpay and Snapmint.
 
 ## How the amounts are worked out
 
-- **Snapmint** uses the plans Snapmint set for your account (the same ones Snapmint's own
-  product-page widget shows): the part paid now and each monthly amount, in whole rupees. A
-  plan only shows on prices inside the range Snapmint set for it. We read your plans from
-  Snapmint a few times a day using your Snapmint merchant ID; if Snapmint can't be reached,
-  Snapmint shows the estimate for a while instead.
-- **Razorpay** uses the banks, minimums and interest rates from your Razorpay account. Interest
-  is worked out the way banks charge card EMI (on the reducing balance). Your **No Cost EMI**
-  months show ₹0 interest and the price split evenly.
-- **The estimate** (Cashfree, Razorpay when its banks can't be read, and Snapmint when its
-  plans can't be read) divides the price over 3, 6, 9 and 12 months and rounds up, the way a no-cost plan
-  looks: a ₹12,000 product shows **from ₹1,000/month**. It never claims no cost or interest,
-  because the real plan is decided by the bank or lender at checkout.
+- **Snapmint** uses the plans Snapmint set for your account: the part paid now and each monthly
+  amount. A plan only shows on prices inside the range Snapmint set for it. We read your plans
+  a few times a day. If Snapmint can't be reached, the estimate shows for a while instead.
+- **Razorpay** uses the banks, minimums and interest rates from your Razorpay account. Your
+  **No Cost EMI** months show ₹0 interest and the price split evenly.
+- **The estimate** (Cashfree, and Razorpay or Snapmint when they can't be read) divides the
+  price over 3, 6, 9 and 12 months and rounds up. A ₹12,000 product shows **from ₹1,000/month**.
+  The real plan is set by the bank or lender at checkout.
 
 ## The theme's EMI offers embed
 
-On the product page and product cards the theme decides too. Turn the embed on in **Online
+On product pages and product cards the theme decides too. Turn the embed on in **Online
 Store → Themes → Customize → App embeds → EMI offers**, then click **Save**. It has two places,
 each with **Show** or **Hide**:
 
-- **Under the price on product pages**: the two cards (the app's **Product page** switch must
-  be on too).
-- **On product cards**: the "or ₹X/month with EMI" line (the app's **"from ₹X/month" on product
-  tiles** switch must be on too; it is off by default).
+- **Under the price on product pages**: the banner (the app's **Product page** switch must be
+  on too).
+- **On product cards**: the "or ₹X/month with EMI" line (the app's tiles switch must be on too).
 
 The cart and checkout lines follow only the app's own switches.
 
-A store that had the line on before December 2026 keeps it: the embed opens already switched on
-for the places that were on.
-
 To show it anywhere else on the product page, add the block in the theme editor: **Add → Apps →
-EMI offers**. It shows the same line and plans list, for the product's first available variant.
-
-Only one Razorpay offers box can show on a page. If both the line and the block are on the
-page and both lists are open, one shows Razorpay's box and the other the estimate.
-
-## Dark mode, phones and motion
-
-- The line and the plans list use your theme's colours, so they look right in light and dark
-  mode.
-- In **dark mode** Razorpay's part of the list shows the estimate instead of Razorpay's box,
-  so shoppers never get a bright white panel on a dark page.
-- It fits phone screens, and Razorpay's box only fades in when the shopper's phone allows
-  animations.
+EMI offers**.
 
 ## Common problems and fixes
 
+Start with **Try a product** on Overview. It names the reason for most of these.
+
 | Problem | Why it happens | Fix |
 | --- | --- | --- |
-| Nothing shows under the price | The **EMI offers** app embed is off, the app's **Product page** switch is off, or no provider is ready. | Turn them on, and save. |
-| No line in the cart or at checkout | The **Cart** or **Checkout payment step** switch is off, or the total is under the lowest amounts. | Turn it on in **Where shoppers see it**. |
-| No "+N banks" on the card | Your banks from Razorpay couldn't be read just now. | Wait a few minutes; it tries again on its own. |
-| Still nothing under the price | None of the providers you turned on is ready. | Follow the link under each provider in **Apps → EMI & offers**. |
-| Nothing shows on one product | It costs less than your lowest price, or no provider you turned on has a plan for that price. | Lower the **Lowest product price**, or turn on another provider. |
-| Snapmint shows "from ₹X/month" | Snapmint's plans for your account couldn't be read just now. | Wait a few minutes; it tries again on its own. |
-| Estimate instead of Razorpay's box | The page is in dark mode, or Razorpay's box couldn't load. | Check in light mode. |
-| Razorpay's box shows no offers | No EMI or offers are set up in your Razorpay account. | Set them up in the Razorpay Dashboard. |
+| Nothing shows under any price | The **EMI offers** app embed is off, **Product page** is off, or no gateway is ready. | Check the status line, then the embed. |
+| Nothing shows on one product | It is below the lowest product price, or below every gateway's lowest order amount. | See [Why doesn't EMI show on this product?](#why-doesnt-emi-show-on-this-product) |
+| Razorpay EMI missing on a cheaper product | Razorpay starts at its own lowest order amount (₹3,000 by default). | See **Where EMI starts**. |
+| No line in the cart or at checkout | **Cart** or **Checkout payment step** is off, or the total is under the minimums. | Turn it on in Placements. |
+| Offers line missing | All kinds on the Offers page are off, or nothing applies to this product. | Turn on a kind in Offers. |
+| Snapmint shows an estimate | Snapmint's plans couldn't be read just now. | Wait a few minutes; it tries again on its own. |
 
 ## FAQ
 
@@ -189,26 +243,23 @@ any other payment.
 
 <FaqItem question="Are my secret keys shared?">
 
-No. Razorpay's offers box only needs your public **Key ID** (the `rzp_...` value), the same one
-checkout already uses in the shopper's browser. Snapmint's plans are read on our server with
-your **Merchant ID**, which is public. Your Razorpay secret and your Snapmint merchant key and
-token stay encrypted on the server.
+No. Razorpay only needs your public **Key ID**, the same one checkout already uses. Snapmint's
+plans are read on our server with your public **Merchant ID**. Your Razorpay secret and your
+Snapmint key and token stay encrypted on the server.
+
+</FaqItem>
+
+<FaqItem question="Why does the preview show EMI but Try a product does not?">
+
+The preview uses your unsaved settings and treats every gateway you ticked as ready. Try a
+product uses your saved settings and each gateway's real connection. Save, then check that the
+gateway is ready in Gateways.
 
 </FaqItem>
 
 <FaqItem question="I set this up before. Do I need to change anything?">
 
-No. The providers and lowest price you set before stay. The new switches start at their
-defaults: product page, cart and checkout on; product tiles, offers line and pay later off;
-no No Cost EMI months. If you had the line on product cards before, turn on **"from ₹X/month"
-on product tiles** to keep it.
-
-</FaqItem>
-
-<FaqItem question="What happened to the old EMI hint?">
-
-Stores without this app keep the older built-in "EMI from ₹X/month" hint when Razorpay EMI is
-on. Once you install this app, it takes over that spot.
+No. Your gateways, amounts and switches stay. The one settings page is now four pages.
 
 </FaqItem>
 
