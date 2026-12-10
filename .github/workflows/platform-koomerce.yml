@@ -101,6 +101,7 @@ jobs:
           platforms: linux/amd64
           push: true
           tags: "ghcr.io/viora-tech/e-commerce-worker:${{ github.sha }}"
+          build-args: "APK_REFRESH=${{ github.run_id }}"
           cache-from: "type=gha,scope=worker"
           cache-to: "type=gha,scope=worker,mode=max"
           provenance: "mode=min"
@@ -129,6 +130,7 @@ jobs:
           platforms: linux/amd64
           push: true
           tags: "ghcr.io/viora-tech/e-commerce-storefront:${{ github.sha }}"
+          build-args: "APK_REFRESH=${{ github.run_id }}"
           cache-from: "type=gha,scope=storefront"
           cache-to: "type=gha,scope=storefront,mode=max"
           provenance: "mode=min"
@@ -157,6 +159,7 @@ jobs:
           platforms: linux/amd64
           push: true
           tags: "ghcr.io/viora-tech/e-commerce-admin:${{ github.sha }}"
+          build-args: "APK_REFRESH=${{ github.run_id }}"
           cache-from: "type=gha,scope=admin"
           cache-to: "type=gha,scope=admin,mode=max"
           provenance: "mode=min"

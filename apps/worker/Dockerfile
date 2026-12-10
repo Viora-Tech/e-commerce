@@ -63,12 +63,19 @@ RUN sh /tmp/prune-image.sh /repo && rm /tmp/prune-image.sh
 # A fresh stage: copying the pruned tree across leaves the deleted files behind in the
 # installer's layers instead of shipping them (a delete in a later layer frees nothing).
 FROM base AS runner
-# Alpine fixes published after the base image (musl, zlib): the security scan flags them otherwise.
-RUN apk upgrade --no-cache
-RUN addgroup -S bunapp && adduser -S worker -G bunapp
 # ffmpeg makes each uploaded video's smaller copy (`src/video-compact.ts`); run as its own
 # program, never linked. Alpine's build adds roughly 60-80 MB to the image.
-RUN apk add --no-cache ffmpeg
+# `apk upgrade` pulls Alpine fixes published after the base image (musl, zlib, dbus): the
+# security scan flags them otherwise. It runs AFTER the add so ffmpeg's own dependencies
+# (dbus-libs and friends) get upgraded too, in one layer.
+# APK_REFRESH: the CI passes a value that changes on every run (github.run_id). Without it
+# BuildKit's layer cache (type=gha) reused this RUN from an older build and new Alpine fixes
+# never landed (dbus stayed on 1.16.2-r2 after 1.16.6-r0 shipped). A local build can omit it.
+ARG APK_REFRESH=
+RUN echo "apk refresh: $APK_REFRESH" >/dev/null \
+  && apk add --no-cache ffmpeg \
+  && apk upgrade --no-cache
+RUN addgroup -S bunapp && adduser -S worker -G bunapp
 COPY --from=installer /repo /repo
 # Theme pictures for the Themes page (`src/theme-screenshot.ts`): opt in with
 # `--build-arg THEME_SCREENSHOTS=1`, which adds Alpine's Chromium (~150 MB on disk) and needs the
