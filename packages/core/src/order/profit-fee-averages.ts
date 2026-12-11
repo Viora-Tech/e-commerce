@@ -97,7 +97,8 @@ export async function realFeeAverages(
       provider: payment.provider,
       method: payment.methodDetail,
       payments: sql<number>`count(*)::int`,
-      amountPaise: sql<string>`sum(${payment.amountPaise})::bigint`,
+      // A payment in another currency: the gateway's own converted amount, the one it priced.
+      amountPaise: sql<string>`sum(coalesce(${payment.settledBasePaise}, ${payment.amountPaise}))::bigint`,
       feeBeforeGstPaise: sql<string>`sum(greatest(0, ${payment.feePaise} - coalesce(${payment.feeTaxPaise}, round(${payment.feePaise} * ${sql.raw(gstShare)}))))::bigint`,
     })
     .from(payment)

@@ -171,15 +171,27 @@ export function orderColumns(
       sortRank: 2,
       align: 'end',
       minWidth: 6,
+      // Markets: the total as the shopper paid it, with our rupee figure small beneath.
       render: (o) => (
         <span
           className={
             o.status === 'cancelled'
-              ? 'font-medium text-muted-foreground line-through tabular-nums'
-              : 'font-medium tabular-nums'
+              ? 'flex flex-col items-end font-medium text-muted-foreground line-through tabular-nums'
+              : 'flex flex-col items-end font-medium tabular-nums'
           }
         >
-          {fmt.money(o.totalPaise)}
+          {o.presentmentCurrency &&
+          o.presentmentCurrency !== 'INR' &&
+          o.presentmentTotalMinor !== null ? (
+            <>
+              {fmt.moneyIn(o.presentmentTotalMinor, o.presentmentCurrency)}
+              <span className="text-caption font-normal text-muted-foreground">
+                {fmt.money(o.totalPaise)}
+              </span>
+            </>
+          ) : (
+            fmt.money(o.totalPaise)
+          )}
         </span>
       ),
     },

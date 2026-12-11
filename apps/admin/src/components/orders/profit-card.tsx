@@ -37,6 +37,7 @@ const NOTE_ORDER: NoteKey[] = [
   'courierEstimated',
   'feeMissing',
   'feeFromRate',
+  'conversionEstimated',
   'gstEstimated',
 ]
 
@@ -97,6 +98,7 @@ export default function ProfitCard({ orderId, shipment }: ProfitCardProps) {
     [copy.messages, profit.messagesPaise, true, profit.messagesPaise > 0],
     [copy.insurance, profit.insurancePaise, true, profit.insurancePaise > 0],
     [copy.fees, profit.feesPaise, true, true],
+    [copy.conversion, profit.conversionPaise, true, profit.conversionPaise !== 0],
     [copy.rto, profit.rtoPaise, true, profit.rtoPaise > 0],
   ]
   // Whether the payment fees are the gateway's own figure or estimated from the store's rates.
@@ -109,7 +111,13 @@ export default function ProfitCard({ orderId, shipment }: ProfitCardProps) {
       .filter(([, , , show]) => show)
       .map(([label, paise, cost]) => ({
         label,
-        value: cost && paise > 0 ? `−${fmt.money(paise)}` : fmt.money(paise),
+        // A cost below zero is a gain (a better exchange rate than our prices): shown with a plus.
+        value:
+          cost && paise > 0
+            ? `−${fmt.money(paise)}`
+            : cost && paise < 0
+              ? `+${fmt.money(-paise)}`
+              : fmt.money(paise),
         detail:
           label === copy.fees && feeSource ? (
             <span title={copy.feeSourceHelp[feeSource]}>· {copy.feeSource[feeSource]}</span>

@@ -71,7 +71,9 @@ function moneyColumns(group: Profited[]) {
       group,
       (p) => p.profit.courierPaise + p.profit.messagesPaise + p.profit.insurancePaise,
     ),
-    gatewayFees: sumOf(group, (p) => p.profit.feesPaise),
+    // The gateway's fees plus, on payments in another currency, what its exchange rate kept
+    // (PROFIT_FORMULA, conversion), so the columns still add up to the profit.
+    gatewayFees: sumOf(group, (p) => p.profit.feesPaise + p.profit.conversionPaise),
     rtoCost: sumOf(group, (p) => p.profit.rtoPaise),
     profit,
     margin: netSales > 0 ? profit / netSales : null,

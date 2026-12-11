@@ -288,6 +288,70 @@ describe('syncPaymentFees', () => {
     expect([...g.asked].sort()).toEqual(['pay_6', 'pay_7'])
   })
 
+  it('asks again about a foreign-currency payment with a known fee until its rupee base is known', async () => {
+    const storeId = await seedStore()
+    // Order #2575-like: £122.99 booked at ₹14,780, fee already synced, base amount never stored.
+    const uk = await seedPayment(storeId, 1, {
+      amountPaise: 1_478_000,
+      currency: 'GBP',
+      amountMinor: 12_299,
+      feePaise: 68_183,
+      feeTaxPaise: 10_400,
+      feeCheckedAt: new Date(NOW.getTime() - DAY),
+    })
+    // A rupee payment with its fee is never asked again.
+    await seedPayment(storeId, 2, { feePaise: 2_000 })
+    const g = gateway('razorpay', {
+      pay_1: {
+        feePaise: 68_183,
+        feeTaxPaise: 10_400,
+        method: { kind: 'card', cardType: 'debit', international: true },
+        grossPaise: 1_444_600,
+        settledBasePaise: 1_444_600,
+      },
+    })
+    const r = await syncPaymentFees(app, storeId, [g], noPause)
+    expect(g.asked).toEqual(['pay_1'])
+    expect(r.checked).toBe(1)
+    // The converted base is below our book figure: that is the exchange rate, not a fee the
+    // shopper paid on top, so the whole fee stays the merchant's.
+    expect(await rowOf(uk.id)).toMatchObject({
+      settledBasePaise: 1_444_600,
+      feePaise: 68_183,
+      feeTaxPaise: 10_400,
+      feeCheckedAt: NOW,
+    })
+    // Known now: never asked again.
+    const later = await syncPaymentFees(app, storeId, [g], {
+      ...noPause,
+      now: new Date(NOW.getTime() + 7 * 3_600_000),
+    })
+    expect(later.checked).toBe(0)
+  })
+
+  it('keeps a gateway that cannot give the base amount asking at most every six hours', async () => {
+    const storeId = await seedStore()
+    const usd = await seedPayment(storeId, 1, { currency: 'USD', amountMinor: 1_200 })
+    const g = gateway('razorpay', { pay_1: { feePaise: 4_000, feeTaxPaise: 610, method: null } })
+    await syncPaymentFees(app, storeId, [g], noPause)
+    expect(await rowOf(usd.id)).toMatchObject({ feePaise: 4_000, settledBasePaise: null })
+    const soon = await syncPaymentFees(app, storeId, [g], {
+      ...noPause,
+      now: new Date(NOW.getTime() + 3_600_000),
+    })
+    expect(soon.checked).toBe(0)
+  })
+
+  it('never stores a base amount on a rupee payment', async () => {
+    const storeId = await seedStore()
+    const inr = await seedPayment(storeId, 1)
+    const g = gateway('razorpay', {
+      pay_1: { feePaise: 2_360, feeTaxPaise: 360, method: null, settledBasePaise: 99_000 },
+    })
+    await syncPaymentFees(app, storeId, [g], noPause)
+    expect(await rowOf(inr.id)).toMatchObject({ feePaise: 2_360, settledBasePaise: null })
+  })
+
   it('does nothing when no gateway can be asked', async () => {
     const storeId = await seedStore()
     await seedPayment(storeId, 1)

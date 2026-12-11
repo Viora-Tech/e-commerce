@@ -131,8 +131,9 @@ export async function storesWithSenderEmailChecks(db: Db): Promise<string[]> {
 }
 
 /**
- * Store ids with a recent Razorpay or Cashfree capture whose fee is not known yet and was not
- * asked about in the last 6 hours, for the worker's fee sync. SECURITY DEFINER backed.
+ * Store ids with a recent Razorpay or Cashfree capture whose fee (or, paid in another currency,
+ * whose converted base amount, 0293) is not known yet and was not asked about in the last 6
+ * hours, for the worker's fee sync. SECURITY DEFINER backed.
  */
 export async function storesWithUnknownPaymentFees(db: Db): Promise<string[]> {
   const rows = await db.execute<{ id: string }>(

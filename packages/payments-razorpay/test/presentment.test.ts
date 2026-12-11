@@ -99,4 +99,31 @@ describe('razorpay in a market currency', () => {
     ).toBe(371_000)
     expect(chargesOf({ amount: 294_300, currency: 'INR' }).grossPaise).toBe(294_300)
   })
+
+  it('reports the rupee base a foreign payment settled at (order #2575: £122.99 → ₹14,446)', () => {
+    const c = chargesOf({
+      amount: 12_299,
+      currency: 'GBP',
+      base_amount: 1_444_600,
+      base_currency: 'INR',
+      fee: 68_183,
+      tax: 10_400,
+      method: 'card',
+      card: { type: 'debit', network: 'Visa', international: true },
+    })
+    expect(c).toMatchObject({
+      feePaise: 68_183,
+      feeTaxPaise: 10_400,
+      settledBasePaise: 1_444_600,
+      method: { kind: 'card', cardType: 'debit', international: true },
+    })
+    // Rupee payments and a base in some other currency carry none.
+    expect(chargesOf({ amount: 294_300, currency: 'INR', fee: 5_000 }).settledBasePaise).toBe(
+      undefined,
+    )
+    expect(
+      chargesOf({ amount: 12_299, currency: 'GBP', base_amount: 12_299, base_currency: 'GBP' })
+        .settledBasePaise,
+    ).toBe(undefined)
+  })
 })

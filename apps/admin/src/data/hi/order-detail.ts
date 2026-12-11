@@ -239,6 +239,17 @@ export default [
       dueOn: (date: string) => `पेमेंट ${date} तक देय`,
       dueOnFulfilment: 'डिलीवरी भेजने पर पेमेंट देय',
       overdue: 'देर हो गई',
+      foreign: {
+        paid: (amount: string) => `${amount} पेमेंट हुआ`,
+        market: (name: string) => `${name} मार्केट`,
+        received: (net: string, gateway: string, base: string, fee: string, gst: string) =>
+          `${gateway} से ${net} मिले (${base} − फ़ीस ${fee} − GST ${gst})`,
+        estimated: (net: string, gateway: string, base: string, fee: string, gst: string) =>
+          `${gateway} से लगभग ${net} मिलेंगे, अनुमान (${base} − फ़ीस ${fee} − GST ${gst})`,
+        estimatedHelp:
+          'गेटवे ने अभी अपना एक्सचेंज रेट और फ़ीस नहीं बताई है, इसलिए यह आपके रुपये वाले दाम और उसके फ़ीस कार्ड के इंटरनेशनल कार्ड रेट से निकाला गया है (Settings › Costs for profit)। गेटवे के बताते ही यह अपने आप बदल जाएगा।',
+        noRate: 'इसकी फ़ीस का अनुमान लगाने के लिए इस गेटवे के फ़ीस कार्ड पर इंटरनेशनल कार्ड रेट डालें।',
+      },
       method: {
         cod: 'कैश ऑन डिलीवरी (COD)',
         manual: 'आपकी अपनी UPI ID पर, आप कन्फ़र्म करते हैं',

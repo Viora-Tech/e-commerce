@@ -55,6 +55,9 @@ function orderRows(tx: StoreTx, input: OrderListPageInput) {
       /** Set while it is a read-only import; the row menu then offers only safe items (#47). */
       importedFrom: order.importedFrom,
       totalPaise: order.totalPaise,
+      /* Markets: the total as the shopper paid it; the Total column shows it with rupees small. */
+      presentmentCurrency: order.presentmentCurrency,
+      presentmentTotalMinor: order.presentmentTotalMinor,
       email: order.email,
       customerName: customer.name,
       /* Paid on a gateway's test keys: the list shows a "Test" chip. */

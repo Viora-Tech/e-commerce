@@ -1,7 +1,8 @@
 /** SOURCE OF TRUTH: computeOrderProfit, PROFIT_FORMULA, ProfitCostSettingsSchema,
  *   parseProfitCosts, withProfitCosts, allocateProfit, paymentFee, methodRateIdOf,
  *   STANDARD_METHOD_FEES, FEE_TABLE_GATEWAYS, feeTableOf, gatewayMethodRate,
- *   unitsBackInStock, refundedOnRecord
+ *   unitsBackInStock, refundedOnRecord, isForeignPayment, settledBaseOf, conversionDifference,
+ *   paymentReceived
  * WHAT:  What an order actually earned, and the fee rates the merchant pays that it needs.
  *        Pure, no database: safe for client components (`@commerce/core/profit`).
  * WHY:   Margin is what a merchant decides prices and ads on. Shopify cannot show it for
@@ -51,6 +52,13 @@
  *                        Rates are before GST and 18% GST is added, as gateways bill it. The
  *                        GST on a fee is left out when the store can claim it back (a regular
  *                        GST registration), the same way net sales leave out GST
+ *                        A payment in another currency is priced on what the gateway
+ *                        converted it to (`payment.settled_base_paise`) when known, else on our
+ *                        rupee book figure, at the card's international rate (international_card)
+ *          − conversion= a payment in another currency: our rupee book figure less what the
+ *                        gateway converted it to at its own rate (`settled_base_paise`), the
+ *                        money that never arrived (a better rate makes it negative, a gain).
+ *                        Not known yet: 0, flagged conversionEstimated, so profit is "at least"
  *          − RTO       = what couriers charged to bring undelivered parcels back
  *          = profit.   Packing and delivery are estimated cautiously until known (a floor:
  *                      "at least"); anything else unknown counts as zero and is flagged.
@@ -315,6 +323,46 @@ export type ProfitPayment = {
   /** The GST inside `feePaise`. */
   feeTaxPaise: number | null
   method: PaymentMethodDetail | null
+  /** ISO code the shopper paid in; left out or INR for rupees. */
+  currency?: string | undefined
+  /**
+   * In another currency: what the gateway converted the payment to in rupees, at its own rate
+   * (`payment.settled_base_paise`); null until the gateway says.
+   */
+  settledBasePaise?: number | null | undefined
+}
+
+/** The shopper paid in a currency other than the store's rupees. */
+export function isForeignPayment(p: Pick<ProfitPayment, 'currency'>): boolean {
+  return Boolean(p.currency && p.currency.toUpperCase() !== 'INR')
+}
+
+/**
+ * The rupees a payment really brought in before fees: for a payment in another currency the
+ * gateway's converted figure when it has said, else our book figure (estimated); for rupees,
+ * the book figure.
+ */
+export function settledBaseOf(
+  p: Pick<ProfitPayment, 'amountPaise' | 'currency' | 'settledBasePaise'>,
+): { paise: number; estimated: boolean } {
+  if (!isForeignPayment(p)) return { paise: p.amountPaise, estimated: false }
+  const settled = p.settledBasePaise
+  return typeof settled === 'number' && settled > 0
+    ? { paise: settled, estimated: false }
+    : { paise: p.amountPaise, estimated: true }
+}
+
+/**
+ * PROFIT_FORMULA, conversion: what a payment in another currency lost (or, negative, gained)
+ * between our rupee book figure and the gateway's converted amount. 0 for rupees and until the
+ * gateway says.
+ */
+export function conversionDifference(
+  p: Pick<ProfitPayment, 'provider' | 'amountPaise' | 'currency' | 'settledBasePaise'>,
+): number {
+  if (FEE_FREE_METHODS.has(p.provider) || p.amountPaise <= 0) return 0
+  const base = settledBaseOf(p)
+  return base.estimated || !isForeignPayment(p) ? 0 : p.amountPaise - base.paise
 }
 
 /** Where a payment's fee came from: the gateway, a rate, nowhere (no rate), or none due. */
@@ -327,13 +375,24 @@ export type FeeSource = 'actual' | 'rate' | 'missing' | 'none'
  * only, the older shared `methodFees`. Undefined when neither prices it.
  */
 export function gatewayMethodRate(
-  p: Pick<ProfitPayment, 'provider' | 'method'>,
+  p: Pick<ProfitPayment, 'provider' | 'method' | 'currency'>,
   costs: ProfitCostSettings,
 ): FeeRate | undefined {
+  // Paid in another currency: gateways price it as an international payment, whatever card.
+  const foreign = isForeignPayment(p)
   const methodId = methodRateIdOf(p.method)
   const tableId = feeTableOf(p.provider)
   const table = tableId ? costs.gatewayMethodFees[tableId] : undefined
-  if (table) return table[ALL_METHODS_RATE_ID] ?? (methodId ? table[methodId] : undefined)
+  if (table) {
+    return (
+      table[ALL_METHODS_RATE_ID] ??
+      (foreign ? table.international_card : undefined) ??
+      (methodId ? table[methodId] : undefined)
+    )
+  }
+  if (foreign && METHOD_RATE_GATEWAYS.has(p.provider)) {
+    return costs.methodFees.international_card ?? (methodId ? costs.methodFees[methodId] : undefined)
+  }
   if (!METHOD_RATE_GATEWAYS.has(p.provider) || !methodId) return undefined
   return costs.methodFees[methodId]
 }
@@ -354,7 +413,7 @@ export function paymentFee(
       ? costs.codFee
       : (gatewayMethodRate(p, costs) ?? costs.gatewayFees[p.provider])
   if (!rate) return { paise: 0, source: 'missing' }
-  const beforeGst = feeOn(p.amountPaise, rate)
+  const beforeGst = feeOn(settledBaseOf(p).paise, rate)
   const gst = Math.round((beforeGst * FEE_GST_BPS) / 10_000)
   return { paise: gstClaimable ? beforeGst : beforeGst + gst, source: 'rate' }
 }
@@ -392,6 +451,11 @@ export type OrderProfit = {
   /** Shipping insurance paid at booking, before GST. */
   insurancePaise: number
   feesPaise: number
+  /**
+   * Payments in another currency: our rupee book figure less what the gateway converted them to
+   * (PROFIT_FORMULA, conversion); negative is a gain. 0 when none, or not known yet.
+   */
+  conversionPaise: number
   rtoPaise: number
   profitPaise: number
   /** Profit as basis points of net sales; null with no net sales. */
@@ -426,6 +490,11 @@ export type OrderProfit = {
     feeMissing: boolean
     /** The order saved no GST, so the GST inside its price is worked out from the GST rates. */
     gstEstimated: boolean
+    /**
+     * A payment in another currency whose converted rupee amount the gateway has not reported
+     * yet: counted at our book figure, so the exchange difference is not in the profit yet.
+     */
+    conversionEstimated: boolean
   }
 }
 
@@ -475,15 +544,20 @@ export function computeOrderProfit(input: ProfitInput): OrderProfit {
   }
 
   let feesPaise = 0
+  let conversionPaise = 0
   let feeActual = false
   let feeFromRate = false
   let feeMissing = false
+  let conversionEstimated = false
   for (const p of input.payments) {
     const fee = paymentFee(p, input.costs, input.feeGstClaimable)
     feesPaise += fee.paise
     feeActual ||= fee.source === 'actual'
     feeFromRate ||= fee.source === 'rate'
     feeMissing ||= fee.source === 'missing'
+    conversionPaise += conversionDifference(p)
+    conversionEstimated ||=
+      !FEE_FREE_METHODS.has(p.provider) && p.amountPaise > 0 && settledBaseOf(p).estimated
   }
   const estimated = feeFromRate || feeMissing
 
@@ -497,6 +571,7 @@ export function computeOrderProfit(input: ProfitInput): OrderProfit {
     messagesPaise -
     insurancePaise -
     feesPaise -
+    conversionPaise -
     rtoPaise
   return {
     netSalesPaise,
@@ -506,11 +581,12 @@ export function computeOrderProfit(input: ProfitInput): OrderProfit {
     messagesPaise,
     insurancePaise,
     feesPaise,
+    conversionPaise,
     rtoPaise,
     profitPaise,
     marginBps: netSalesPaise > 0 ? Math.round((profitPaise * 10_000) / netSalesPaise) : null,
     feeSource: feeActual ? (estimated ? 'mixed' : 'actual') : estimated ? 'estimated' : null,
-    estimated: courierEstimated || packingEstimated || feeFromRate,
+    estimated: courierEstimated || packingEstimated || feeFromRate || conversionEstimated,
     flags: {
       costEstimated,
       costMissing,
@@ -521,7 +597,54 @@ export function computeOrderProfit(input: ProfitInput): OrderProfit {
       feeFromRate,
       feeMissing,
       gstEstimated: input.gstEstimated ?? false,
+      conversionEstimated,
     },
+  }
+}
+
+/**
+ * What a payment really landed with the store, for the order page: the gateway's converted
+ * base amount less its fee and the GST on it. `estimated` while either is our guess (our book
+ * figure, or the store's fee card rate for the payment, international for another currency).
+ */
+export type PaymentReceived = {
+  /** The gateway's converted rupee amount, or our book figure while it is not known. */
+  basePaise: number
+  feeBeforeGstPaise: number
+  feeGstPaise: number
+  /** basePaise − fee − GST on it. */
+  receivedPaise: number
+  /** The base amount is our book figure, not the gateway's. */
+  baseEstimated: boolean
+  /** The fee is from the store's rate, not the gateway; null when no rate prices it. */
+  feeSource: 'actual' | 'rate' | 'missing'
+  estimated: boolean
+}
+
+export function paymentReceived(p: ProfitPayment, costs: ProfitCostSettings): PaymentReceived {
+  const base = settledBaseOf(p)
+  // GST is shown as charged (it leaves the payout even when claimed back later).
+  const fee = paymentFee(p, costs, false)
+  let feeGst: number
+  if (fee.source === 'actual') {
+    const total = Math.max(0, p.feePaise ?? 0)
+    feeGst =
+      p.feeTaxPaise != null
+        ? Math.min(total, Math.max(0, p.feeTaxPaise))
+        : Math.round((total * FEE_GST_BPS) / (10_000 + FEE_GST_BPS))
+  } else {
+    const rateBefore = paymentFee(p, costs, true).paise
+    feeGst = fee.paise - rateBefore
+  }
+  const feeSource = fee.source === 'none' ? 'actual' : fee.source
+  return {
+    basePaise: base.paise,
+    feeBeforeGstPaise: fee.paise - feeGst,
+    feeGstPaise: feeGst,
+    receivedPaise: base.paise - fee.paise,
+    baseEstimated: base.estimated,
+    feeSource,
+    estimated: base.estimated || feeSource !== 'actual',
   }
 }
 
@@ -535,6 +658,7 @@ export function allocateProfit(
     packingPaise?: number
     messagesPaise?: number
     insurancePaise?: number
+    conversionPaise?: number
   },
   lines: readonly { grossPaise: number; goodsPaise: number }[],
 ): { netSalesPaise: number; goodsPaise: number; profitPaise: number }[] {
@@ -547,6 +671,7 @@ export function allocateProfit(
       (profit.messagesPaise ?? 0) +
       (profit.insurancePaise ?? 0) +
       profit.feesPaise +
+      (profit.conversionPaise ?? 0) +
       profit.rtoPaise,
   )
   return lines.map((l, i) => {

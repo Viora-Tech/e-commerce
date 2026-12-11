@@ -35,6 +35,7 @@ export default [
     messages: 'मैसेज',
     insurance: 'शिपिंग इंश्योरेंस',
     fees: 'पेमेंट फ़ीस',
+    conversion: 'करेंसी बदलाव',
     rto: 'RTO खर्च',
     profit: 'मुनाफ़ा',
     margin: (percent) => `${percent} मार्जिन`,
@@ -48,9 +49,11 @@ export default [
       packingMissing:
         'आपके डिब्बे की कीमत नहीं डाली, इसलिए पैकिंग शून्य गिनी गई। Settings › Shipping में डालें।',
       feeFromRate:
-        'जब तक Razorpay या Cashfree असली फ़ीस नहीं बताता, पेमेंट फ़ीस Settings › Costs for profit में आपकी दरों से अंदाज़न है।',
+        'जब तक पेमेंट गेटवे असली फ़ीस नहीं बताता, पेमेंट फ़ीस Settings › Costs for profit में आपकी दरों से अंदाज़न है।',
       feeMissing: 'इस पेमेंट तरीके की फ़ीस दर नहीं डाली गई।',
       gstEstimated: 'इस ऑर्डर पर GST सेव नहीं हुआ, इसलिए उसे प्रोडक्ट की GST दरों से निकाला गया है।',
+      conversionEstimated:
+        'ग्राहक ने दूसरी करेंसी में पेमेंट किया। गेटवे जब तक नहीं बताता कि उसे कितने रुपये में बदला, तब तक यह आपके रुपये वाले दाम पर गिना गया है, इसलिए एक्सचेंज का फ़र्क अभी मुनाफ़े में नहीं है।',
     },
     feeSource: {
       actual: 'असली',

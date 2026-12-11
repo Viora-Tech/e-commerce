@@ -3,12 +3,17 @@ import {
   changeOrderStatus,
   heldParcels,
   insertOutboxEvent,
+  isForeignPayment,
   notTestOrder,
   type OrderStatus,
   type OrderStatusChange,
   orderParcelsWithCharges,
   type PaymentProvider,
+  type PaymentReceived,
+  parseMethodDetail,
   parsePaymentSettings,
+  parseProfitCosts,
+  paymentReceived,
   type RefundMethod,
   refundPayment,
   resolvePaymentProviders,
@@ -19,6 +24,7 @@ import type { StoreTx } from '@commerce/db'
 import {
   address,
   customer,
+  market,
   media,
   notification,
   order,
@@ -169,7 +175,9 @@ export async function getOrder(tx: StoreTx, id: string) {
     ...o,
     status: o.status as OrderStatus,
     lines: await withThumbnails(tx, lines),
-    payments,
+    payments: await withReceived(tx, payments),
+    /** The market the order was placed in (its name), when not the primary one. */
+    marketName: o.marketId ? await marketNameOf(tx, o.marketId) : null,
     refunds,
     notes,
     notifications,
@@ -185,6 +193,40 @@ export async function getOrder(tx: StoreTx, id: string) {
     /** Packed parcels with no live shipment: where "Add tracking" is offered (#2529). */
     untrackedParcels: await untrackedParcels(tx, id),
   }
+}
+
+type PaymentRow = typeof payment.$inferSelect
+
+/**
+ * Each payment, and for one in another currency what really landed: the gateway's converted
+ * rupee amount less its fee and GST, or our estimate from the book figure and the store's fee
+ * card (international rate) while the gateway has not said (core order/profit.ts).
+ */
+async function withReceived(
+  tx: StoreTx,
+  payments: PaymentRow[],
+): Promise<(PaymentRow & { received: PaymentReceived | null })[]> {
+  const taken = (p: PaymentRow) => p.status === 'captured' || p.status === 'refunded'
+  if (!payments.some((p) => isForeignPayment(p) && taken(p))) {
+    return payments.map((p) => ({ ...p, received: null }))
+  }
+  const [s] = await tx.select({ apps: store.apps }).from(store).limit(1)
+  const costs = parseProfitCosts(s?.apps)
+  return payments.map((p) => ({
+    ...p,
+    received:
+      isForeignPayment(p) && taken(p)
+        ? paymentReceived({ ...p, method: parseMethodDetail(p.methodDetail) }, costs)
+        : null,
+  }))
+}
+
+async function marketNameOf(tx: StoreTx, marketId: string): Promise<string | null> {
+  const [m] = await tx
+    .select({ name: market.name, isPrimary: market.isPrimary })
+    .from(market)
+    .where(eq(market.id, marketId))
+  return m && !m.isPrimary ? m.name : null
 }
 
 /** The order's hold as the page shows it, from its first held parcel (holds cover them all). */

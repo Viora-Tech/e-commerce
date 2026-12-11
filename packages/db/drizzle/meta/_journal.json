@@ -1940,6 +1940,13 @@
       "when": 1797500000000,
       "tag": "0292_whatsapp_app_sync",
       "breakpoints": true
+    },
+    {
+      "idx": 277,
+      "version": "7",
+      "when": 1797600000000,
+      "tag": "0293_payment_settled_base",
+      "breakpoints": true
     }
   ]
 }

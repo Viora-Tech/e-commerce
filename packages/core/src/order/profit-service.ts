@@ -201,6 +201,8 @@ async function factsFor(tx: StoreTx, ids: string[]): Promise<ProfitFacts[]> {
       feePaise: payment.feePaise,
       feeTaxPaise: payment.feeTaxPaise,
       methodDetail: payment.methodDetail,
+      currency: payment.currency,
+      settledBasePaise: payment.settledBasePaise,
     })
     .from(payment)
     .where(and(inArray(payment.orderId, ids), inArray(payment.status, [...TOOK_MONEY])))
@@ -268,6 +270,8 @@ async function factsFor(tx: StoreTx, ids: string[]): Promise<ProfitFacts[]> {
           feePaise: p.feePaise,
           feeTaxPaise: p.feeTaxPaise,
           method: parseMethodDetail(p.methodDetail),
+          currency: p.currency,
+          settledBasePaise: p.settledBasePaise,
         })),
         rtoPaise: returned.reduce((n, r) => n + (r.courierCostPaise ?? 0), 0),
         feeGstClaimable: claimable,
