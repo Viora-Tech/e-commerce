@@ -1,4 +1,4 @@
-/** SOURCE OF TRUTH: WhatsApp Embedded Signup — WHAT: finish Meta's Embedded Signup v4 (code exchange, webhook subscription, number registration) / WHY: merchants connect WhatsApp in one popup instead of pasting ids and tokens */
+/** SOURCE OF TRUTH: WhatsApp Embedded Signup — WHAT: finish Meta's Embedded Signup v4 (code exchange, webhook subscription, number registration, skipped for a number that stays on the WhatsApp Business app) / WHY: merchants connect WhatsApp in one popup instead of pasting ids and tokens */
 /**
  * WhatsApp Embedded Signup v4, the Tech Provider way in
  * (developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup):
@@ -11,6 +11,12 @@
  *    user token, no expiry); our app subscribes to the account's webhooks
  *    (`/{waba}/subscribed_apps`); the number is registered for the Cloud API with a new
  *    two-step PIN (`/{phone}/register`); and we read the number's name and quality.
+ *
+ * A number that stays on the WhatsApp Business app (coexistence, session event
+ * `FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING`, `businessApp: true`) is already registered: step 2's
+ * `/register` and its PIN are skipped, and when the session event carried no phone number id the
+ * account's number is read from `/{waba}/phone_numbers`. The caller then asks for the app's
+ * contacts and history (`whatsapp-app-sync.ts`).
  *
  * The caller saves the result as the store's WhatsApp channel settings (encrypted, like a
  * pasted token) and links the account (`platform_account`, `whatsapp`) for its webhooks.
@@ -48,10 +54,15 @@ export const WhatsappSignupSchema = z.object({
     .string()
     .trim()
     .regex(/^\d{5,25}$/, 'Not a WhatsApp Business account id'),
+  /** Optional for a WhatsApp Business app number: its session event may carry only the account. */
   phoneNumberId: z
     .string()
     .trim()
-    .regex(/^\d{5,25}$/, 'Not a phone number id'),
+    .regex(/^\d{5,25}$/, 'Not a phone number id')
+    .optional()
+    .or(z.literal('')),
+  /** The number stays on the WhatsApp Business app (coexistence): no registration, no PIN. */
+  businessApp: z.boolean().optional(),
 })
 export type WhatsappSignupInput = z.infer<typeof WhatsappSignupSchema>
 
@@ -60,8 +71,12 @@ export type WhatsappSignupResult = {
   accessToken: string
   wabaId: string
   phoneNumberId: string
-  /** The two-step PIN the number was registered with; kept encrypted for re-registering. */
+  /** The two-step PIN the number was registered with; kept encrypted for re-registering. Empty for a WhatsApp Business app number. */
   pin: string
+  /** The number stays on the WhatsApp Business app (coexistence). */
+  businessApp: boolean
+  /** Meta's `is_on_biz_app` for the number, when it said. */
+  onBizApp: boolean | null
   /** False when Meta refused to register the number (already registered elsewhere, say). */
   registered: boolean
   registerError: string | null
@@ -118,30 +133,51 @@ export async function completeWhatsappSignup(
   // 2. Our app hears this account's webhooks (account updates, message statuses).
   await call(fetchImpl, `${GRAPH}/${input.wabaId}/subscribed_apps`, postForm(token, app))
 
-  // 3. The number joins the Cloud API. A number already registered elsewhere refuses; the
-  //    connection still works for templates, and the page says how to finish.
-  let registered = true
-  let registerError: string | null = null
-  try {
-    await call(
+  const businessApp = input.businessApp === true
+  // A WhatsApp Business app number's session event may name only the account: read its number.
+  let phoneNumberId = input.phoneNumberId || ''
+  if (!phoneNumberId) {
+    const numbers = await call<{ data?: { id?: string }[] }>(
       fetchImpl,
-      `${GRAPH}/${input.phoneNumberId}/register`,
-      postForm(token, app, { messaging_product: 'whatsapp', pin }),
+      `${GRAPH}/${input.wabaId}/phone_numbers?${new URLSearchParams({
+        fields: 'id',
+        access_token: token,
+        appsecret_proof: proof(token, app),
+      })}`,
     )
-  } catch (err) {
-    registered = false
-    registerError = err instanceof Error ? err.message : 'Meta did not register the number.'
+    phoneNumberId = numbers.data?.find((n) => n.id)?.id ?? ''
+    if (!/^\d{5,25}$/.test(phoneNumberId))
+      throw new WhatsappSignupError('Meta did not say which number was connected. Try again.')
   }
 
-  // 4. What the merchant recognises the number by.
+  // 3. The number joins the Cloud API. A number already registered elsewhere refuses; the
+  //    connection still works for templates, and the page says how to finish. A WhatsApp
+  //    Business app number is already registered: Meta says to skip this step (no PIN).
+  let registered = true
+  let registerError: string | null = null
+  if (!businessApp) {
+    try {
+      await call(
+        fetchImpl,
+        `${GRAPH}/${phoneNumberId}/register`,
+        postForm(token, app, { messaging_product: 'whatsapp', pin }),
+      )
+    } catch (err) {
+      registered = false
+      registerError = err instanceof Error ? err.message : 'Meta did not register the number.'
+    }
+  }
+
+  // 4. What the merchant recognises the number by (and, for an app number, that it is on both).
   const phone = await call<{
     display_phone_number?: string
     verified_name?: string
     quality_rating?: string
+    is_on_biz_app?: boolean
   }>(
     fetchImpl,
-    `${GRAPH}/${input.phoneNumberId}?${new URLSearchParams({
-      fields: 'display_phone_number,verified_name,quality_rating',
+    `${GRAPH}/${phoneNumberId}?${new URLSearchParams({
+      fields: `display_phone_number,verified_name,quality_rating${businessApp ? ',is_on_biz_app,platform_type' : ''}`,
       access_token: token,
       appsecret_proof: proof(token, app),
     })}`,
@@ -150,8 +186,10 @@ export async function completeWhatsappSignup(
   return {
     accessToken: token,
     wabaId: input.wabaId,
-    phoneNumberId: input.phoneNumberId,
-    pin,
+    phoneNumberId,
+    pin: businessApp ? '' : pin,
+    businessApp,
+    onBizApp: typeof phone.is_on_biz_app === 'boolean' ? phone.is_on_biz_app : null,
     registered,
     registerError,
     displayPhone: phone.display_phone_number ?? null,

@@ -71,6 +71,7 @@ stores with work through a SECURITY DEFINER function, then opens one `withStore`
 | marketing-tick, automations-tick | 30 s | Starts due campaigns; advances waiting automation runs |
 | order-push | 5 min | Sends new orders to Shiprocket as pending orders; takes back cancelled ones (Shiprocket, and RapidShyp orders pushed before 8 Dec 2026) |
 | sender-email-verify | 5 min | Checks sender email domains (verified ones daily) |
+| whatsapp-app-sync | 10 min | Retries the one-time WhatsApp Business app contacts and history asks (coexistence) for 24 hours after onboarding, at most 6 tries |
 | review-requests | 10 min | Queues review request and reminder emails |
 | member-daily-summary | 10 min | Sends each member their summary at the hour they chose |
 | bug-report-sync | 15 min | Re-reads open bug reports from GitHub (when a token is set) |

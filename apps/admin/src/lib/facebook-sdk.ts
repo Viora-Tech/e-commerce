@@ -56,7 +56,15 @@ function loadSdk(appId: string, version: string): Promise<FbSdk> {
 }
 
 type EmbeddedSignupResult =
-  | { kind: 'done'; code: string; wabaId: string; phoneNumberId: string }
+  | {
+      kind: 'done'
+      code: string
+      wabaId: string
+      /** Empty when Meta's session event named only the account (the server looks it up). */
+      phoneNumberId: string
+      /** The merchant finished Meta's WhatsApp Business app (coexistence) flow. */
+      businessApp: boolean
+    }
   | { kind: 'cancelled' }
   | { kind: 'error'; message: string | null }
 
@@ -85,7 +93,7 @@ export async function runEmbeddedSignup(input: {
   const fb = await loadSdk(input.appId, input.version)
   return new Promise<EmbeddedSignupResult>((resolve) => {
     let code: string | null = null
-    let ids: { wabaId: string; phoneNumberId: string } | null = null
+    let ids: { wabaId: string; phoneNumberId: string; businessApp: boolean } | null = null
     let settled = false
     const finish = (r: EmbeddedSignupResult) => {
       if (settled) return
@@ -112,7 +120,11 @@ export async function runEmbeddedSignup(input: {
       }
       if (msg?.type !== 'WA_EMBEDDED_SIGNUP') return
       if (msg.event && FINISH_EVENTS.has(msg.event) && msg.data?.waba_id) {
-        ids = { wabaId: msg.data.waba_id, phoneNumberId: msg.data.phone_number_id ?? '' }
+        ids = {
+          wabaId: msg.data.waba_id,
+          phoneNumberId: msg.data.phone_number_id ?? '',
+          businessApp: msg.event === 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING',
+        }
         tryDone()
       } else if (msg.event === 'CANCEL') {
         finish({ kind: 'cancelled' })
@@ -139,6 +151,8 @@ export async function runEmbeddedSignup(input: {
         config_id: input.configId,
         response_type: 'code',
         override_default_response_type: true,
+        // Meta's coexistence guide still shows sessionInfoVersion '3'; since 15 Oct 2026 every
+        // session runs as v4 whatever is asked, and v4's FINISH events carry the same ids.
         extras: input.businessApp
           ? { setup: {}, featureType: 'whatsapp_business_app_onboarding', sessionInfoVersion: '3' }
           : { setup: {} },

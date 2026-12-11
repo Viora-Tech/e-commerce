@@ -6,7 +6,9 @@
  * - WhatsApp webhooks (`object: whatsapp_business_account`), per WhatsApp Business account:
  *   `account_update` (restricted, disabled, the partner removed), `phone_number_quality_update`,
  *   `message_template_status_update`, and failed message statuses. Each lands on the linked
- *   store's `platform_account` row, which the WhatsApp page shows.
+ *   store's `platform_account` row, which the WhatsApp page shows. For a number that stays on
+ *   the WhatsApp Business app (coexistence) also `smb_message_echoes` and `history` (saved into
+ *   Inbox threads) and `smb_app_state_sync` (contact names), `whatsapp-app-messages.ts`.
  * - Deauthorize and data deletion (`signed_request` naming a Facebook user): every store that
  *   user connected loses its Meta access, catalog listing records and the link. The
  *   confirmation code is signed, so its status page needs nothing stored.
@@ -24,6 +26,14 @@ import { insertOutboxEvent } from '../outbox/write'
 import { channelState, isLive, type SalesChannelId } from '../sales-channels/client'
 import { loadSalesChannelSettings, patchChannelStates } from '../sales-channels/service'
 import { recordPlatformEvent, unlinkPlatformAccount } from './accounts'
+import {
+  applyWhatsappContacts,
+  importWhatsappMessages,
+  unsupportedMessageCount,
+  whatsappContactsOf,
+  whatsappEchoMessages,
+  whatsappHistoryOf,
+} from './whatsapp-app-messages'
 import {
   applyWhatsappOptOuts,
   applyWhatsappReports,
@@ -78,12 +88,37 @@ export function whatsappEventUpdate(
     case 'messages': {
       const statuses = Array.isArray(v.statuses) ? (v.statuses as Record<string, unknown>[]) : []
       const failed = statuses.find((s) => s.status === 'failed')
-      if (!failed) return null
-      const errors = Array.isArray(failed.errors)
+      // 131060: a message WhatsApp could not pass on (a first message from an ad, a companion
+      // device). Expected on numbers that stay on the app; the business reads it in the app.
+      const unsupported = unsupportedMessageCount(change) > 0
+      if (!failed && !unsupported) return null
+      const errors = Array.isArray(failed?.errors)
         ? (failed.errors as Record<string, unknown>[])
         : []
-      return { detail: { lastFailure: text(errors[0]?.title) ?? 'A message could not be sent' } }
+      return {
+        detail: {
+          ...(failed
+            ? { lastFailure: text(errors[0]?.title) ?? 'A message could not be sent' }
+            : {}),
+          ...(unsupported ? { lastUnsupportedAt: new Date().toISOString() } : {}),
+        },
+      }
     }
+    case 'history': {
+      const chunk = whatsappHistoryOf(change)
+      if (!chunk) return null
+      if (chunk.declined) return { detail: { historySync: 'declined' } }
+      const done = chunk.phase === 2 && chunk.progress === 100
+      return {
+        detail: {
+          historySync: done ? 'done' : 'importing',
+          ...(chunk.phase !== null ? { historyPhase: String(chunk.phase) } : {}),
+          ...(chunk.progress !== null ? { historyProgress: String(chunk.progress) } : {}),
+        },
+      }
+    }
+    case 'smb_app_state_sync':
+      return { detail: { contactsSync: 'received' } }
     default:
       return null
   }
@@ -109,7 +144,13 @@ export async function handleMetaWebhook(
     const updates = changes.map(whatsappEventUpdate).filter((u) => u !== null)
     const reports = changes.flatMap((c) => whatsappStatusReports(c, now))
     const optOuts = settingsSecret ? changes.flatMap(whatsappOptOutsOf) : []
-    if (!updates.length && !reports.length && !optOuts.length) continue
+    const imported = [
+      ...changes.flatMap((c) => whatsappEchoMessages(c, now)),
+      ...changes.flatMap((c) => whatsappHistoryOf(c, now)?.messages ?? []),
+    ]
+    const contacts = changes.flatMap(whatsappContactsOf)
+    const inStore = reports.length + optOuts.length + imported.length + contacts.length
+    if (!updates.length && !inStore) continue
     const merged = updates.reduce<{ status?: string | undefined; detail: Record<string, string> }>(
       (acc, u) => ({ status: u.status ?? acc.status, detail: { ...acc.detail, ...u.detail } }),
       { detail: {} },
@@ -120,13 +161,17 @@ export async function handleMetaWebhook(
         (await recordPlatformEvent(db, storeId, 'whatsapp', entry.id, merged, now))
       )
         recorded += 1
-      if (!reports.length && !optOuts.length) continue
+      if (!inStore) continue
       recorded += await withStore(db, storeId, async (tx) => {
         const saved = await applyWhatsappReports(tx, reports)
         const stopped = settingsSecret
           ? await applyWhatsappOptOuts({ tx, storeId }, optOuts, settingsSecret, now)
           : 0
-        return saved + stopped
+        const messages = imported.length
+          ? await importWhatsappMessages(tx, storeId, imported, settingsSecret)
+          : 0
+        const named = contacts.length ? await applyWhatsappContacts(tx, storeId, contacts) : 0
+        return saved + stopped + messages + named
       })
     }
   }

@@ -87,6 +87,7 @@ export {
   storesWithUnpaidOnlineOrders,
   storesWithUnroutedPlatformDomains,
   storesWithVideosNeedingCopy,
+  storesWithWhatsappAppSyncDue,
 } from './resolve-store'
 export * from './returns-schema'
 export * from './rollout-schema'

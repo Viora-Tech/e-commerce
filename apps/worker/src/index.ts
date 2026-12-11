@@ -111,6 +111,7 @@ import { createStoreExportWorker } from './store-export'
 import { startStorefrontWarmup } from './storefront-warmup'
 import { createSweepWorker, type Sweep, scheduleSweeps } from './sweeps'
 import { createThemeScreenshotWorker } from './theme-screenshot'
+import { createWhatsappAppSync, WHATSAPP_APP_SYNC_EVERY_MS } from './whatsapp-app-sync'
 
 /* The local storage provider writes relative to the admin app, which serves
    the folder; point this process at the same place for generated files. */
@@ -259,6 +260,11 @@ const apiActivityPrune = createApiActivityPrune(db)
 const storeActivityPrune = createStoreActivityPrune(db)
 const shopifyTokenSweep = createShopifyTokenSweep(db, {
   settingsSecret: env.SETTINGS_SECRET,
+})
+const whatsappAppSync = createWhatsappAppSync(db, {
+  settingsSecret: env.SETTINGS_SECRET,
+  previousSecrets: env.SETTINGS_SECRET_PREVIOUS,
+  metaAppSecret: env.META_APP_SECRET ?? null,
 })
 const bugReportSync = createBugReportSync(db, env)
 const automationsPrune = createAutomationsPrune(db)
@@ -500,6 +506,13 @@ const sweepList: Sweep[] = [
     schedule: every(SHOPIFY_TOKEN_SWEEP_EVERY_MS),
     run: shopifyTokenSweep.run,
     legacy: { queue: SHOPIFY_TOKEN_SWEEP_QUEUE, scheduler: 'shopify-token-sweep' },
+  },
+  // WhatsApp coexistence: retry the one-time contacts and history asks inside their 24 hours.
+  {
+    name: 'whatsapp-app-sync',
+    schedule: every(WHATSAPP_APP_SYNC_EVERY_MS),
+    run: whatsappAppSync.run,
+    enabled: Boolean(env.META_APP_SECRET),
   },
   // Carts, outbox rows and webhook payloads past retention: 03:30 India time, when stores are quiet.
   {
