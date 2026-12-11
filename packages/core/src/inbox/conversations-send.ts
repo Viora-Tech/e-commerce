@@ -1,8 +1,9 @@
-/** SOURCE OF TRUTH: staff replies in Inbox — WHAT: staffSend (a reply, a product, a discount or an order card) and which discounts may be shared / WHY: split out of conversations.ts; the admin API and the AI assist send through it */
+/** SOURCE OF TRUTH: staff replies in Inbox — WHAT: staffSend (a reply, a product, a discount or an order card; on a WhatsApp thread, text queued to go out on WhatsApp inside the 24-hour window) and which discounts may be shared / WHY: split out of conversations.ts; the admin API and the AI assist send through it */
 import { discount, inboxConversation, media, product } from '@commerce/db'
 import { and, eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'
 import type { StoreContext } from '../context'
+import { insertOutboxEvent } from '../outbox/write'
 import { MESSAGE_MAX, PRODUCTS_PER_CARD_MAX, STAFF_MESSAGE_KINDS } from './constants'
 import { loadConversation } from './conversations'
 import {
@@ -11,6 +12,12 @@ import {
   InboxError,
   type InboxMessageRow,
 } from './messages'
+import {
+  sendsToWhatsapp,
+  WHATSAPP_TEXT_ONLY,
+  WHATSAPP_WINDOW_CLOSED,
+  whatsappReplyOpen,
+} from './whatsapp-window'
 
 export const StaffSendSchema = z.object({
   conversationId: z.uuid(),
@@ -81,8 +88,27 @@ async function cardPayload(
 }
 
 /**
+ * A WhatsApp thread takes text only, and only inside Meta's 24-hour window after the
+ * customer's last message; anything else is refused before it is stored. Notes always pass.
+ */
+export function assertWhatsappSendable(
+  conversation: Pick<InboxConversationRow, 'channel' | 'sessionExpiresAt'>,
+  kind: string,
+  storeId: string,
+  now: Date = new Date(),
+): void {
+  if (!sendsToWhatsapp(conversation.channel, kind)) return
+  if (kind !== 'text') throw new InboxError('INBOX_INVALID', WHATSAPP_TEXT_ONLY, storeId)
+  if (!whatsappReplyOpen(conversation, now)) {
+    throw new InboxError('INBOX_WHATSAPP_WINDOW_CLOSED', WHATSAPP_WINDOW_CLOSED, storeId)
+  }
+}
+
+/**
  * A staff reply or note. Replying to a closed conversation opens it again; a blocked one
- * refuses (unblock first). Notes stay staff-only and change no counter the shopper sees.
+ * refuses (unblock first). Notes stay staff-only and change no counter the shopper sees. On a
+ * WhatsApp thread the reply is stored as `sending` with an `inbox.whatsapp_reply` outbox row in
+ * the same transaction; the worker sends it (`whatsapp-send.ts`), never this request.
  */
 export async function staffSend(
   ctx: StoreContext,
@@ -94,6 +120,8 @@ export async function staffSend(
   if (conversation.status === 'blocked' && input.kind !== 'note') {
     throw new InboxError('INBOX_BLOCKED', 'Unblock this conversation to reply', ctx.storeId)
   }
+  assertWhatsappSendable(conversation, input.kind, ctx.storeId)
+  const toWhatsapp = sendsToWhatsapp(conversation.channel, input.kind)
   const payload = await cardPayload(ctx, input)
   const { message, created } = await appendMessage(ctx.tx, ctx.storeId, conversation, {
     sender: 'staff',
@@ -102,7 +130,14 @@ export async function staffSend(
     payload,
     memberUserId: userId,
     clientId: input.clientId ?? null,
+    deliveryStatus: toWhatsapp ? 'sending' : null,
   })
+  if (created && toWhatsapp) {
+    await insertOutboxEvent(ctx.tx, ctx.storeId, 'inbox.whatsapp_reply', {
+      conversationId: conversation.id,
+      messageId: message.id,
+    })
+  }
   if (created && conversation.status === 'closed' && input.kind !== 'note') {
     await ctx.tx
       .update(inboxConversation)

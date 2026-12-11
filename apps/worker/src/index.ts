@@ -71,6 +71,7 @@ import { createHomeCardsRefresh, HOME_CARDS_EVERY_MS } from './home-cards'
 import { createImportSnapshotCleanup, SNAPSHOT_CLEANUP_EVERY_MS } from './import-snapshots'
 import { createInboxAiReplyWorker } from './inbox-ai-reply'
 import { createInboxChatEmails, INBOX_CHAT_EMAILS_EVERY_MS } from './inbox-chat-emails'
+import { createInboxWhatsappSendWorker } from './inbox-whatsapp-send'
 import { createIndexNowSweep, INDEXNOW_EVERY_MS } from './indexnow'
 import { createLoyaltySweep, LOYALTY_POINTS_EVERY_MS } from './loyalty'
 import { createMarketingWorker, MARKETING_TICK_MS, retireAbandonedSweep } from './marketing'
@@ -216,6 +217,10 @@ const themeScreenshots = createThemeScreenshotWorker(redis, db, {
 })
 const aiBulkWrite = createAiBulkWriteWorker(redis, db, { settingsSecret: env.SETTINGS_SECRET })
 const inboxAi = createInboxAiReplyWorker(redis, db)
+const inboxWhatsapp = createInboxWhatsappSendWorker(redis, db, {
+  settingsSecret: env.SETTINGS_SECRET,
+  previousSecrets: env.SETTINGS_SECRET_PREVIOUS,
+})
 const purchaseDocuments = createPurchaseDocumentWorker(redis, db)
 const importSnapshots = createImportSnapshotCleanup(db, {
   settingsSecret: env.SETTINGS_SECRET,
@@ -295,6 +300,7 @@ const outboxRelay = createOutboxRelay(redis, db, {
   inventoryRestock: backInStock.queue,
   domainRoutes: domainRoutes.queue,
   push: push?.queue,
+  inboxWhatsapp: inboxWhatsapp.queue,
 })
 
 /*
@@ -575,6 +581,7 @@ const watched = [
   [themeScreenshots.worker, 'theme-screenshot'],
   [aiBulkWrite.worker, 'ai-bulk-write'],
   [inboxAi.worker, 'inbox-ai-reply'],
+  [inboxWhatsapp.worker, 'inbox-whatsapp-send'],
   [purchaseDocuments.worker, 'purchase-documents'],
   [channelSync.worker, 'channel-sync'],
   ...(push ? ([[push.worker, 'push']] as const) : []),
@@ -716,6 +723,8 @@ const shutdown = async () => {
   await aiBulkWrite.queue.close()
   await inboxAi.worker.close()
   await inboxAi.queue.close()
+  await inboxWhatsapp.worker.close()
+  await inboxWhatsapp.queue.close()
   await purchaseDocuments.worker.close()
   await purchaseDocuments.queue.close()
   await searchConsole.appJobs.close()

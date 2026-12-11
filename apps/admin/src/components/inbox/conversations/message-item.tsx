@@ -10,6 +10,7 @@ import { inboxConversationsContent } from '@/data/inbox-conversations'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import type { api } from '@/lib/api-client'
 import { systemLine } from '@/lib/inbox-view'
+import DeliveryStatus from './delivery-status'
 
 export type ThreadData = Awaited<ReturnType<typeof api.inbox.get>>
 export type ThreadMessage = ThreadData['messages'][number]
@@ -134,6 +135,9 @@ export default function MessageItem({ message, cards, seen, nameOfMember }: Mess
           {author ? `${author} · ` : ''}
           <RelativeTime value={message.createdAt} />
           {seen ? ` · ${t.seen}` : ''}
+          {fromShopper || note ? null : (
+            <DeliveryStatus status={message.deliveryStatus} payload={message.payload} />
+          )}
         </span>
       </MessageFooter>
     </Message>

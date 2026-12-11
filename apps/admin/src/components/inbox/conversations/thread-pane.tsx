@@ -1,6 +1,10 @@
 'use client'
 
-import type { InboxConnectionEvent } from '@commerce/core/inbox'
+import {
+  type InboxConnectionEvent,
+  WHATSAPP_REPLY_WINDOW_MS,
+  whatsappReplyOpen,
+} from '@commerce/core/inbox'
 import { permissions } from '@commerce/core/permissions'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Dialog, DialogTitle } from '@commerce/ui/shadcn/dialog'
@@ -124,11 +128,18 @@ export default function ThreadPane({
       if (message.sender === 'shopper') {
         setTypingAt(0)
         // A shopper's message reopens a closed chat (the server already did).
-        setThread((t) =>
-          t?.conversation.status === 'closed'
-            ? { ...t, conversation: { ...t.conversation, status: 'open' } }
-            : t,
-        )
+        setThread((t) => {
+          if (!t) return t
+          const conversation = { ...t.conversation }
+          if (conversation.status === 'closed') conversation.status = 'open'
+          // A WhatsApp message opens the 24-hour reply window again (the server moved it too).
+          if (conversation.channel === 'whatsapp') {
+            conversation.replyWindowEndsAt = new Date(
+              new Date(message.createdAt).getTime() + WHATSAPP_REPLY_WINDOW_MS,
+            )
+          }
+          return { ...t, conversation }
+        })
         api.inbox.markSeen({ id: conversationId }).catch(() => undefined)
       }
     } else if (event.type === 'typing' && event.sender === 'shopper') {
@@ -263,6 +274,11 @@ export default function ThreadPane({
   const c = thread.conversation
   const name = conversationName(c, copy)
   const canReply = hasPermission(permissions.INBOX_REPLY)
+  const whatsapp = c.channel === 'whatsapp'
+  const windowClosed = !whatsappReplyOpen({
+    channel: c.channel,
+    sessionExpiresAt: c.replyWindowEndsAt,
+  })
   const lastSeenStaff = c.shopperSeenMessageId
     ? [...thread.messages]
         .filter(
@@ -274,7 +290,8 @@ export default function ThreadPane({
   const visible = thread.messages.filter((m) => m.sender !== 'system' && m.kind !== 'note')
   const newest = visible.at(-1)
   const awaiting = newest?.sender === 'shopper' ? newest.id : null
-  const showSuggestions = aiHelp && canReply && c.status !== 'blocked' && awaiting !== null
+  const showSuggestions =
+    aiHelp && canReply && c.status !== 'blocked' && !windowClosed && awaiting !== null
   const showSummary = aiHelp && visible.length >= SUMMARY_FROM && newest !== undefined
   const panel = (
     <CustomerPanel
@@ -350,7 +367,7 @@ export default function ThreadPane({
             onPick={(text) => setSeed((s) => ({ seq: (s?.seq ?? 0) + 1, text }))}
           />
         ) : null}
-        {canReply && c.status !== 'blocked' ? (
+        {canReply && c.status !== 'blocked' && !windowClosed ? (
           <QuickReplyChips
             replies={quickReplies}
             onPick={(text) => setSeed((s) => ({ seq: (s?.seq ?? 0) + 1, text }))}
@@ -358,8 +375,16 @@ export default function ThreadPane({
         ) : null}
         {canReply ? (
           <Composer
-            disabled={c.status === 'blocked'}
-            disabledReason={c.status === 'blocked' ? copy.composer.blocked : undefined}
+            disabled={c.status === 'blocked' || windowClosed}
+            disabledReason={
+              c.status === 'blocked'
+                ? copy.composer.blocked
+                : windowClosed
+                  ? copy.composer.whatsappWindowClosed
+                  : undefined
+            }
+            hint={whatsapp ? copy.composer.whatsappTextOnly : undefined}
+            textOnly={whatsapp}
             quickReplies={quickReplies}
             canShareProducts={hasPermission(permissions.PRODUCTS_READ)}
             canShareDiscounts={hasPermission(permissions.DISCOUNTS_READ)}

@@ -23,8 +23,12 @@ export type ComposerSend =
 
 type ComposerProps = {
   disabled: boolean
-  /** Why the composer is off (a blocked conversation). */
+  /** Why the composer is off (a blocked conversation, a closed WhatsApp window). */
   disabledReason?: string | undefined
+  /** A line above the box while it is on (a WhatsApp thread: replies go to WhatsApp). */
+  hint?: string | undefined
+  /** WhatsApp threads: no product, discount or image buttons (the WhatsApp send is text only). */
+  textOnly?: boolean | undefined
   quickReplies: { id: string; shortcut: string; title: string; body: string }[]
   canShareProducts: boolean
   canShareDiscounts: boolean
@@ -42,6 +46,8 @@ type ComposerProps = {
 export default function Composer({
   disabled,
   disabledReason,
+  hint,
+  textOnly = false,
   quickReplies,
   canShareProducts,
   canShareDiscounts,
@@ -144,6 +150,8 @@ export default function Composer({
       ) : null}
       {disabled && disabledReason ? (
         <p className="mb-2 text-caption text-muted-foreground">{disabledReason}</p>
+      ) : !disabled && hint ? (
+        <p className="mb-2 text-caption text-muted-foreground">{hint}</p>
       ) : null}
       <div
         className={cn(
@@ -169,7 +177,7 @@ export default function Composer({
               <Lock aria-hidden="true" />
               {c.note}
             </Toggle>
-            {canShareProducts ? (
+            {canShareProducts && !textOnly ? (
               <Button
                 variant="ghost"
                 size="icon"
@@ -180,7 +188,7 @@ export default function Composer({
                 <Package className="size-4" />
               </Button>
             ) : null}
-            {canShareDiscounts ? (
+            {canShareDiscounts && !textOnly ? (
               <Button
                 variant="ghost"
                 size="icon"
@@ -191,15 +199,17 @@ export default function Composer({
                 <BadgePercent className="size-4" />
               </Button>
             ) : null}
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={c.image}
-              disabled={disabled || busy}
-              onClick={() => fileRef.current?.click()}
-            >
-              <ImagePlus className="size-4" />
-            </Button>
+            {textOnly ? null : (
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={c.image}
+                disabled={disabled || busy}
+                onClick={() => fileRef.current?.click()}
+              >
+                <ImagePlus className="size-4" />
+              </Button>
+            )}
             <input
               ref={fileRef}
               type="file"

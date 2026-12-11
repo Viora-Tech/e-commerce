@@ -14,22 +14,22 @@
  *
  * Media is not downloaded (Inbox has no store for WhatsApp media yet): the message keeps Meta's
  * media id and type so a later download can find it. Reactions are skipped, an Inbox message has
- * nowhere to hold one. The AI agent is not woken: what it writes is not sent to WhatsApp yet, so
- * the customer would never see it.
+ * nowhere to hold one. The AI agent is not woken: WhatsApp AI replies are not switched on (staff
+ * replies go out through `inbox/whatsapp-send.ts`).
  */
 import { inboxConversation, inboxMessage, platformAccount, type StoreTx } from '@commerce/db'
-import { and, desc, eq, inArray, isNull, or } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm'
 import { MESSAGE_MAX } from '../inbox/constants'
 import { encryptContactPhone } from '../inbox/identity'
 import { appendMessage, type InboxConversationRow, type InboxMessageRow } from '../inbox/messages'
+import { WHATSAPP_REPLY_WINDOW_MS } from '../inbox/whatsapp-window'
 import { whatsappMessageText } from './whatsapp-app-messages'
 import { whatsappStatusReports } from './whatsapp-reports'
 
 type Change = { field?: string; value?: Record<string, unknown> }
 type Obj = Record<string, unknown>
 
-/** Free-form replies are allowed for 24 hours after the customer's last message. */
-export const WHATSAPP_REPLY_WINDOW_MS = 24 * 60 * 60 * 1000
+export { WHATSAPP_REPLY_WINDOW_MS }
 
 export type IncomingWhatsappMessage = {
   /** The customer's WhatsApp id (digits): the thread. */
@@ -333,8 +333,12 @@ export async function saveIncomingWhatsappMessages(
   return saved
 }
 
-/** Later reports win, but a late "delivered" never downgrades a "read" (failed always lands). */
-const RANK = { delivered: 1, read: 2, failed: 3 } as const
+/**
+ * Later reports win, but a late "delivered" never downgrades a "read" (failed always lands).
+ * `sending` and `sent` are ours (an Inbox reply queued, then accepted by Meta): any report
+ * moves them on.
+ */
+const RANK: Record<string, number> = { sending: 0, sent: 0, delivered: 1, read: 2, failed: 3 }
 
 /**
  * Meta's delivered / read / failed reports on messages the business sent into an Inbox
@@ -351,11 +355,21 @@ export async function applyWhatsappInboxReports(
   let changed = 0
   for (const r of changes.flatMap((c) => whatsappStatusReports(c, now))) {
     const lower = Object.entries(RANK)
-      .filter(([, rank]) => rank < RANK[r.status])
+      .filter(([, rank]) => rank < (RANK[r.status] ?? 0))
       .map(([status]) => status)
     const rows = await tx
       .update(inboxMessage)
-      .set({ deliveryStatus: r.status })
+      .set(
+        r.status === 'failed'
+          ? {
+              deliveryStatus: r.status,
+              // The admin shows why on hover (`payload.whatsappError`, as a failed send saves it).
+              payload: sql`coalesce(${inboxMessage.payload}, '{}'::jsonb) || ${JSON.stringify({
+                whatsappError: { code: null, message: r.error ?? '' },
+              })}::jsonb`,
+            }
+          : { deliveryStatus: r.status },
+      )
       .where(
         and(
           eq(inboxMessage.storeId, storeId),

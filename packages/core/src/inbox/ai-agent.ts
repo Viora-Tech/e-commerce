@@ -117,6 +117,9 @@ async function load(tx: StoreTx, storeId: string, job: InboxAiJob): Promise<Load
     .from(inboxConversation)
     .where(eq(inboxConversation.id, job.conversationId))
   if (!conversation) return 'no_conversation'
+  // AI replies on WhatsApp are not switched on: the webhook never queues them, and a stray job
+  // stays quiet rather than write an answer that would only live in Inbox.
+  if (conversation.channel !== 'web') return 'channel_not_web'
   const recent = await tx
     .select()
     .from(inboxMessage)

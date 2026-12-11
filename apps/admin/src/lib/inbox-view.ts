@@ -57,9 +57,12 @@ export function systemLine(
   return ''
 }
 
-/** Adds a message to a thread once (by id), keeping time order (UUIDv7 ids sort by time). */
+/** Adds a message to a thread once (by id; a second copy replaces the first), keeping time order (UUIDv7 ids sort by time). */
 export function withMessage<T extends { id: string }>(messages: T[], message: T): T[] {
-  if (messages.some((m) => m.id === message.id)) return messages
+  // The same message again is an update (a WhatsApp reply's Sent, Delivered or Failed).
+  if (messages.some((m) => m.id === message.id)) {
+    return messages.map((m) => (m.id === message.id ? message : m))
+  }
   const next = [...messages, message]
   next.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
   return next
