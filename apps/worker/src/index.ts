@@ -656,6 +656,7 @@ app.route(
       shopifySecret: env.SHOPIFY_APP_CLIENT_SECRET ?? null,
       settingsSecret: env.SETTINGS_SECRET,
       adminUrl: env.ADMIN_URL,
+      inboxPublisher: redis,
     },
     rateLimitStore,
   ),

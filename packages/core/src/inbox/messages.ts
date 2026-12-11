@@ -59,6 +59,8 @@ export type AppendMessage = {
   payload?: Record<string, unknown> | null
   memberUserId?: string | null
   clientId?: string | null
+  /** The message's id on another channel (a WhatsApp `wamid`), for its delivery reports. */
+  externalId?: string | null
 }
 
 /** The list preview for a message: its text, or a short label for a card. */
@@ -99,6 +101,7 @@ export async function appendMessage(
       payload: m.payload ?? null,
       memberUserId: m.memberUserId ?? null,
       clientId: m.clientId ?? null,
+      externalId: m.externalId ?? null,
       createdAt: now,
     })
     .onConflictDoNothing({ target: [inboxMessage.conversationId, inboxMessage.clientId] })
