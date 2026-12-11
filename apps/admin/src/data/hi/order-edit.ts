@@ -1,5 +1,6 @@
 import { siteConfig } from '@commerce/config/site'
 import {
+  importedMarkPaidContent,
   orderCancelContent,
   orderEditContent,
   orderTakeoverContent,
@@ -58,6 +59,19 @@ export default [
     keep: 'ऑर्डर रखें',
     done: 'ऑर्डर कैंसिल हो गया',
     failed: 'ऑर्डर कैंसिल नहीं हो सका',
+  }),
+  translation(importedMarkPaidContent, {
+    action: 'पेमेंट हो गया मार्क करें',
+    hint: 'पुराना प्लेटफ़ॉर्म कहता है कि इस ऑर्डर का पेमेंट नहीं हुआ। अगर ग्राहक ने पेमेंट कर दिया है, तो इसे यहाँ पेमेंट हो गया मार्क करें।',
+    dialogTitle: 'इस ऑर्डर को पेमेंट हो गया मार्क करें?',
+    dialogBody: (amount) =>
+      `${amount} हाथ से मिले पेमेंट के रूप में दर्ज होगा और ऑर्डर में पेमेंट हो गया दिखेगा। ग्राहक को कुछ नहीं भेजा जाता, कोई इनवॉइस नहीं बनता और स्टॉक नहीं बदलता। यह टाइमलाइन पर दर्ज होता है।`,
+    dialogBodyNoAmount:
+      'ऑर्डर में पेमेंट हो गया दिखेगा। कोई राशि दर्ज नहीं होती, ग्राहक को कुछ नहीं भेजा जाता, कोई इनवॉइस नहीं बनता और स्टॉक नहीं बदलता। यह टाइमलाइन पर दर्ज होता है।',
+    confirm: 'पेमेंट हो गया मार्क करें',
+    cancel: 'अभी नहीं',
+    done: 'ऑर्डर पेमेंट हो गया मार्क हुआ',
+    failed: 'ऑर्डर को पेमेंट हो गया मार्क नहीं कर सके',
   }),
   translation(orderTakeoverContent, {
     action: `यह ऑर्डर ${siteConfig.brand.name} में संभालें`,

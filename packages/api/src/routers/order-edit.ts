@@ -7,6 +7,7 @@ import {
   cancelOrderLabel,
   cancelStoreOrder,
   editStoreOrder,
+  markImportedStoreOrderPaid,
   orderRefundOptions,
   previewStoreOrderEdit,
   takeOverStoreOrder,
@@ -114,6 +115,22 @@ export const orderEditRoutes = {
     .input(z.object({ orderId: z.uuid() }))
     .handler(({ context, input }) =>
       takeOverStoreOrder(
+        context.tx,
+        context.scope.storeId,
+        input.orderId,
+        context.session.user.email,
+      ),
+    ),
+
+  /**
+   * "Mark as paid" on an imported order (Imported card, More actions), shipped or not: what is
+   * still due is recorded as one manual payment and the order reads paid. No message, invoice,
+   * stock or app hook. Logged on the timeline.
+   */
+  markImportedPaid: can(permissions.ORDERS_WRITE)
+    .input(z.object({ orderId: z.uuid() }))
+    .handler(({ context, input }) =>
+      markImportedStoreOrderPaid(
         context.tx,
         context.scope.storeId,
         input.orderId,

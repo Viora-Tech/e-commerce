@@ -1,3 +1,4 @@
+import { canMarkImportedPaid, importedDuePaise } from '@commerce/core/order-edit-rules'
 import { orderDetailContent } from '@/data/order-detail'
 import type { StatusValue } from '@/data/status'
 import type { api } from '@/lib/api-client'
@@ -9,6 +10,16 @@ export type OrderShipment = OrderDetail['shipment']
 export type OrderLine = OrderDetail['lines'][number]
 
 export const cap = (s: string) => (s[0]?.toUpperCase() ?? '') + s.slice(1)
+
+/**
+ * More actions' "Mark as paid" on an imported order the old platform left unpaid (shipped or
+ * not): what the dialog records. Undefined when it does not apply or the member lacks orders.write.
+ */
+export function importedPaidAction(order: OrderDetail, allowed: boolean, onDone: () => void) {
+  return allowed && canMarkImportedPaid(order)
+    ? { orderId: order.id, duePaise: importedDuePaise(order), onDone }
+    : undefined
+}
 
 /** Paise sent back to the shopper across every refund that did not fail. */
 export function refundedTotal(refunds: OrderRefund[], paymentId?: string): number {

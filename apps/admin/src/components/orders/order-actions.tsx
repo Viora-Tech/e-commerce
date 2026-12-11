@@ -22,6 +22,7 @@ import { ORDER_MENU_CLASS, orderActionItems } from '@/lib/order-action-menu'
 import { type MoveFacts, nextOrderMove, orderUndos } from '@/lib/order-next-move'
 import { routes } from '@/lib/routes'
 import AddTrackingDialog, { type AddTrackingTarget } from './add-tracking-dialog'
+import MarkImportedPaidDialog from './mark-imported-paid-dialog'
 import ShipmentChoicePicker, { type ShipmentChoice } from './shipment-choice'
 
 type OrderActionsProps = {
@@ -86,6 +87,8 @@ type OrderActionsProps = {
   onMenuOpen?: (() => void) | undefined
   /** Imported history: only printing and stepping between orders. */
   readOnly?: boolean
+  /** An imported order the old platform left unpaid: "Mark as paid" records the rest by hand. */
+  importedPaid?: { orderId: string; duePaise: number; onDone: () => void } | undefined
   previousId?: string | undefined
   nextId?: string | undefined
 }
@@ -125,6 +128,7 @@ export default function OrderActions({
   appItems = [],
   onMenuOpen,
   readOnly = false,
+  importedPaid,
   previousId,
   nextId,
 }: OrderActionsProps) {
@@ -136,6 +140,7 @@ export default function OrderActions({
   const [confirm, setConfirm] = useState<'cancelShipment' | null>(null)
   const [pickedShipment, setPickedShipment] = useState<string | null>(null)
   const [addingTracking, setAddingTracking] = useState(false)
+  const [markingPaid, setMarkingPaid] = useState(false)
 
   // Event handlers
   const handleCopyNumber = async () => {
@@ -235,7 +240,9 @@ export default function OrderActions({
                     ? toast.info(cancelShipmentBlocked)
                     : setConfirm('cancelShipment'),
               },
-            markPaid: moveTo('paid'),
+            markPaid: importedPaid
+              ? { disabled: busy, onSelect: () => setMarkingPaid(true) }
+              : moveTo('paid'),
             sendOrderLink: onSendOrderLink &&
               !readOnly && { disabled: busy, onSelect: onSendOrderLink },
             sendReminder: onSendReminder &&
@@ -280,6 +287,13 @@ export default function OrderActions({
           />
         ) : null}
       </ConfirmDialog>
+      {importedPaid ? (
+        <MarkImportedPaidDialog
+          {...importedPaid}
+          open={markingPaid}
+          onOpenChange={setMarkingPaid}
+        />
+      ) : null}
       <AddTrackingDialog
         target={addingTracking ? (addTracking ?? null) : null}
         onClose={() => setAddingTracking(false)}
