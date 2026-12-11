@@ -1,4 +1,4 @@
-/** SOURCE OF TRUTH: canTakeOver, canStaffCancel, cancelsWithoutRefund, canEditOrder, editsAfterShipping, shippingAddressSettled, canHoldFulfillment — WHAT: which orders staff may take over, cancel, edit and hold / WHY: the admin hides the actions and the server refuses them by the same rules; pure, so the browser can import it (`@commerce/core/order-edit-rules`) */
+/** SOURCE OF TRUTH: canTakeOver, canMarkImportedPaid, importedDuePaise, canStaffCancel, cancelsWithoutRefund, canEditOrder, editsAfterShipping, shippingAddressSettled, canHoldFulfillment — WHAT: which orders staff may take over, cancel, edit and hold / WHY: the admin hides the actions and the server refuses them by the same rules; pure, so the browser can import it (`@commerce/core/order-edit-rules`) */
 import { UNFULFILLED_STATUSES } from './aggregate-status'
 
 type OrderFacts = { importedFrom: string | null; status: string; fulfillmentStatus: string }
@@ -10,6 +10,35 @@ const notShipped = (o: OrderFacts): boolean =>
 /** An imported order still waiting to go out: "Manage this order" on the Imported card. */
 export function canTakeOver(o: OrderFacts): boolean {
   return o.importedFrom !== null && notShipped(o)
+}
+
+/** Imported payment statuses that still owe money: "Mark as paid" on the Imported card. */
+const IMPORTED_STILL_OWED: readonly string[] = ['unpaid', 'partially_paid', 'authorized']
+
+/**
+ * "Mark as paid" on an imported order (`markImportedOrderPaid`): the source platform says money
+ * is still due and the order is not cancelled. Shipped and delivered imports qualify too.
+ */
+export function canMarkImportedPaid(
+  o: Pick<OrderFacts, 'importedFrom' | 'status'> & { paymentStatus: string },
+): boolean {
+  return (
+    o.importedFrom !== null &&
+    o.status !== 'cancelled' &&
+    o.status !== 'draft' &&
+    IMPORTED_STILL_OWED.includes(o.paymentStatus)
+  )
+}
+
+/** What "Mark as paid" records on an imported order: the total less the money already in. */
+export function importedDuePaise(o: {
+  totalPaise: number
+  payments: readonly { status: string; amountPaise: number; refundNeeded?: boolean | null }[]
+}): number {
+  const captured = o.payments
+    .filter((p) => (p.status === 'captured' || p.status === 'refunded') && !p.refundNeeded)
+    .reduce((sum, p) => sum + p.amountPaise, 0)
+  return Math.max(0, o.totalPaise - captured)
 }
 
 /**

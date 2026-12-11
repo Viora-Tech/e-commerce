@@ -372,6 +372,10 @@ export const ACTION_DOCS: Record<string, string> = {
   'domains.retryCertificate':
     '"Retry certificate": restart the wait and queue a fresh certificate attempt (the worker re-registers the host and re-checks).',
   'domains.verify': "Check DNS and SSL now instead of waiting for the worker's poll.",
+  'emi.offerCodes':
+    "The store's discount codes, for the Offers card's picker (only picked ones reach shoppers).",
+  'emi.tryVariant':
+    '"Try a product": what one variant\'s product page shows with the saved settings, and why.',
   'forms.submissions.list':
     "The latest messages from the theme's contact and advice forms, newest first.",
   'giftCards.issue': 'Issue a card.',
@@ -736,6 +740,8 @@ export const ACTION_DOCS: Record<string, string> = {
     "The Orders page's server render in one call and one transaction: the first page of rows (as list), the tab badges (tabCounts), the orders ready to ship (toShipCount) and the installed apps' order act…",
   'orders.markDraftSeen':
     "The member opened one draft: it leaves the sidebar's unseen checkout drafts count.",
+  'orders.markImportedPaid':
+    '"Mark as paid" on an imported order (Imported card, More actions), shipped or not: what is still due is recorded as one manual payment and the order reads paid.',
   'orders.markLineNotShipped':
     'Fulfilled card › a line\'s ⋯ › "Mark as unfulfilled": that line only (owner, 22 Nov 2026).',
   'orders.markNotDelivered':

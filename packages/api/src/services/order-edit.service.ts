@@ -4,6 +4,8 @@ import {
   cancelOrderByStaff,
   type EditOrderOptions,
   editOrder,
+  ImportedOrderNotPayable,
+  markImportedOrderPaid,
   type OrderEdit,
   OrderNotTakeable,
   type PaymentProvider,
@@ -35,7 +37,10 @@ async function storeProviders(
 
 /** A refusal the merchant can act on becomes a 400 with its words; anything else is a bug. */
 function asRpcError(err: unknown): never {
-  if (err instanceof OrderNotTakeable && err.reason === 'not_found') {
+  if (
+    (err instanceof OrderNotTakeable || err instanceof ImportedOrderNotPayable) &&
+    err.reason === 'not_found'
+  ) {
     throw new ORPCError('NOT_FOUND', { message: 'Order not found' })
   }
   // OrderEditRefused, OrderNotCancellable, RefundNotAllowed, OutOfStock and the rest.
@@ -94,6 +99,16 @@ export async function takeOverStoreOrder(
   author: string,
 ) {
   return takeOverImportedOrder({ tx, storeId }, orderId, author).catch(asRpcError)
+}
+
+/** "Mark as paid" on an imported order: the rest recorded as a manual payment, nothing else. */
+export async function markImportedStoreOrderPaid(
+  tx: StoreTx,
+  storeId: string,
+  orderId: string,
+  author: string,
+) {
+  return markImportedOrderPaid({ tx, storeId }, orderId, author).catch(asRpcError)
 }
 
 export async function previewStoreOrderEdit(

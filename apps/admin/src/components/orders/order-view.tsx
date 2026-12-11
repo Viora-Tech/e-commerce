@@ -29,6 +29,7 @@ import { openOrderStatusPage } from './open-status-page'
 import OrderActions from './order-actions'
 import OrderArchivedNotice from './order-archived-notice'
 import {
+  importedPaidAction,
   isOfflineMethod,
   type OrderDetail,
   type OrderPayment,
@@ -198,8 +199,7 @@ export default function OrderView({ order, appCards = [], appActions = [], back 
   const remaining = refunding
     ? refunding.amountPaise - refundedTotal(order.refunds, refunding.id)
     : 0
-  // Imported history is a record: nothing on it can be collected or packed. A refund can still be
-  // recorded by hand (the old platform took the money), never sent through a gateway here.
+  // Imported history is a record: nothing collected or packed; refunds and Mark as paid by hand.
   const readOnly = Boolean(order.importedFrom)
   const canRefund = order.payments.some(
     (p) => p.status === 'captured' && refundedTotal(order.refunds, p.id) < p.amountPaise,
@@ -229,7 +229,6 @@ export default function OrderView({ order, appCards = [], appActions = [], back 
     live && !order.checkoutPaidAt && order.paymentMethod === 'manual'
       ? () => setReviewing('payment_reminder')
       : undefined
-
   // A placed order the customer can be reached on: its order page link can be sent.
   const sendOrderLink =
     live && (order.email || order.phone) ? () => setReviewing('order_link') : undefined
@@ -325,6 +324,7 @@ export default function OrderView({ order, appCards = [], appActions = [], back 
               ]}
               onMenuOpen={apps.retryStates}
               readOnly={readOnly}
+              importedPaid={importedPaidAction(order, canArchive, refresh)}
               previousId={n?.previous?.id}
               nextId={n?.next?.id}
             />

@@ -74,6 +74,21 @@ export const orderTakeoverContent = {
   managedBy: (who: string, when: string) => `Taken over by ${who}, ${when}`,
 } as const
 
+/** "Mark as paid" on an imported order (Imported card, More actions). */
+export const importedMarkPaidContent = {
+  action: 'Mark as paid',
+  hint: 'The old platform says this order is not paid. If the customer paid, mark it as paid here.',
+  dialogTitle: 'Mark this order as paid?',
+  dialogBody: (amount: string) =>
+    `${amount} will be recorded as a manual payment and the order will show as paid. The customer is not told, no invoice is made and stock does not change. This is noted on the timeline.`,
+  dialogBodyNoAmount:
+    'The order will show as paid. No money is recorded, the customer is not told, no invoice is made and stock does not change. This is noted on the timeline.',
+  confirm: 'Mark as paid',
+  cancel: 'Not now',
+  done: 'Order marked as paid',
+  failed: 'Could not mark the order as paid',
+} as const
+
 export const orderEditContent = {
   action: 'Edit order',
   short: 'Edit',
