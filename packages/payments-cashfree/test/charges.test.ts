@@ -7,6 +7,7 @@ import {
   chargesFromDetails,
   chargesOfPayment,
   methodOnly,
+  settledBaseOf,
 } from '../src/charges'
 
 /** The method a payment in this group, paid this way, records. */
@@ -130,6 +131,44 @@ describe('Cashfree charges', () => {
         payment_details: { pg_service_charge: 10, pg_service_tax: 1.8, charged_to: 'CUSTOMER' },
       }),
     ).toEqual({ feePaise: 0, feeTaxPaise: 0 })
+  })
+
+  it('a payment in another currency reports its rupee base only when the figures agree', () => {
+    // $100 at 84.5: ₹8,450 converted; ₹8,155.50 settled after ₹250 + ₹45 GST.
+    const usd = {
+      payment_details: {
+        cf_payment_id: '42',
+        payment_amount: 100,
+        payment_currency: 'USD',
+        settlement_amount: 8_155.5,
+        charges_currency: 'INR',
+        forex_conversion_rate: 84.5,
+        pg_service_charge: 250,
+        pg_service_tax: 45,
+        charged_to: 'MERCHANT',
+      },
+    }
+    const paid = { payment_status: 'SUCCESS', payment_amount: 100 }
+    expect(settledBaseOf(usd)).toBe(845_050)
+    expect(chargesOfPayment(paid, usd, '42')).toMatchObject({
+      feePaise: 29_500,
+      feeTaxPaise: 4_500,
+      settledBasePaise: 845_050,
+      grossPaise: 845_050,
+    })
+    // A rate quoted the other way round (dollars per rupee) agrees too.
+    const inverse = {
+      payment_details: { ...usd.payment_details, forex_conversion_rate: 1 / 84.5 },
+    }
+    expect(settledBaseOf(inverse)).toBe(845_050)
+    // Figures that do not fit (settlement in dollars, no rate, rupees) give none: profit estimates.
+    const inDollars = { payment_details: { ...usd.payment_details, settlement_amount: 96.5 } }
+    expect(settledBaseOf(inDollars)).toBe(null)
+    const noRate = { payment_details: { ...usd.payment_details, forex_conversion_rate: 0 } }
+    expect(settledBaseOf(noRate)).toBe(null)
+    const inr = { payment_details: { ...usd.payment_details, payment_currency: 'INR' } }
+    expect(settledBaseOf(inr)).toBe(null)
+    expect(chargesOfPayment(paid, inr, '42').settledBasePaise).toBe(undefined)
   })
 
   it('no settlement yet is an unknown fee', () => {

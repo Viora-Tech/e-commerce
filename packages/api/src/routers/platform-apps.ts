@@ -1,5 +1,6 @@
 import { previousSettingsSecrets, settingsSecret } from '@commerce/config'
 import {
+  coexistenceDetail,
   completeWhatsappSignup,
   decryptSecret,
   encryptSecret,
@@ -8,6 +9,7 @@ import {
   META_GRAPH_VERSION,
   parseNotificationSettings,
   permissions,
+  syncWhatsappAppData,
   unlinkPlatformAccount,
   WhatsappSignupError,
   WhatsappSignupSchema,
@@ -96,7 +98,10 @@ export const platformAppsRouter = {
       const existing = await loadPlatformAccount(ctx, WHATSAPP)
       // Same number again: keep its PIN, so re-registering does not lock it.
       const keptPin =
-        existing?.detail.phoneNumberId === input.phoneNumberId && existing.detail.pin
+        existing &&
+        input.phoneNumberId &&
+        existing.detail.phoneNumberId === input.phoneNumberId &&
+        existing.detail.pin
           ? decryptSecret(existing.detail.pin, secret)
           : undefined
       let result: Awaited<ReturnType<typeof completeWhatsappSignup>>
@@ -142,8 +147,20 @@ export const platformAppsRouter = {
         quality: result.quality ?? '',
         registered: result.registered ? 'yes' : 'no',
         ...(result.registerError ? { registerError: result.registerError.slice(0, 200) } : {}),
-        pin: encryptSecret(result.pin, secret),
+        ...(result.pin ? { pin: encryptSecret(result.pin, secret) } : {}),
+        ...(result.businessApp ? coexistenceDetail() : {}),
+        ...(result.onBizApp === null ? {} : { onBizApp: result.onBizApp ? 'yes' : 'no' }),
       })
+      // A WhatsApp Business app number: ask Meta for the app's contacts, then its chat history,
+      // now (Meta allows it only within 24 hours). A failed ask is retried by the worker's
+      // `whatsapp-app-sync` sweep; the outcome is on the account either way.
+      if (result.businessApp)
+        await syncWhatsappAppData(context.tx, context.scope.storeId, {
+          fetchImpl: fetch,
+          appSecret: app.appSecret,
+          settingsSecret: secret,
+          token: result.accessToken,
+        })
       return accountView(await loadPlatformAccount(ctx, WHATSAPP))
     }),
 

@@ -14,6 +14,11 @@ type Loaded = Awaited<ReturnType<typeof api.platformApps.whatsapp>>
 
 type Busy = 'idle' | 'popup' | 'popup-app' | 'saving' | 'disconnecting'
 
+/** Meta refused an ask for the app's contacts or history and the reason is worth showing. */
+const appSyncFailed = (detail: Record<string, string>) =>
+  Boolean(detail.appSyncError) &&
+  [detail.contactsSync, detail.historySync].some((s) => s === 'failed' || s === 'gave_up')
+
 const STATUS_TONE: Record<string, 'neutral' | 'danger'> = {
   restricted: 'danger',
   disabled: 'danger',
@@ -58,6 +63,7 @@ export default function WhatsappSignupCard() {
         code: r.code,
         wabaId: r.wabaId,
         phoneNumberId: r.phoneNumberId,
+        businessApp: r.businessApp,
       })
       toast.success(copy.connected)
       // The channel settings below were filled in on the server; load them fresh.
@@ -95,6 +101,9 @@ export default function WhatsappSignupCard() {
         [copy.quality, detail.quality],
         [copy.lastFailure, detail.lastFailure],
         [copy.lastTemplate, detail.lastTemplate],
+        [copy.appContacts, detail.contactsSync ? copy.appSync[detail.contactsSync] : undefined],
+        [copy.appHistory, detail.historySync ? copy.appSync[detail.historySync] : undefined],
+        [copy.appSyncError, appSyncFailed(detail) ? detail.appSyncError : undefined],
         [copy.connectedOn, fmt.date(account.connectedAt)],
       ].filter((row): row is [string, string] => Boolean(row[1]))
     : []

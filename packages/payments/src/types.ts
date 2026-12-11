@@ -207,6 +207,13 @@ export type PaymentCharges = {
   method: PaymentMethodDetail | null
   /** What the shopper paid, as the gateway reports it, when known. */
   grossPaise?: number | undefined
+  /**
+   * A payment in another currency: what the gateway converted it to in the store's base
+   * currency (rupee paise), at its own rate, the amount its fee and settlement are worked out
+   * on. Left out for rupee payments and when the gateway does not say (core records it on
+   * `payment.settled_base_paise`; profit reads it instead of the book figure).
+   */
+  settledBasePaise?: number | undefined
 }
 
 /** What the browser posts back after a client-side checkout completes. */

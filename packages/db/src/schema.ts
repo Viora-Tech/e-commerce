@@ -1975,6 +1975,13 @@ export const payment = pgTable(
      */
     currency: text('currency').notNull().default('INR'),
     amountMinor: bigint('amount_minor', { mode: 'number' }),
+    /**
+     * A payment in another currency: what the gateway converted it to in the store's base
+     * currency (rupee paise), at the gateway's own rate; its fee and settlement are worked out
+     * on this. Null on rupee payments and until the gateway reports it (0293). Profit reads it
+     * instead of `amount_paise` when set (core order/profit.ts).
+     */
+    settledBasePaise: integer('settled_base_paise'),
     createdAt: createdAt(),
     /** Kept current by the `touch_updated_at` trigger (0177). */
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

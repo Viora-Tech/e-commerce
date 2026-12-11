@@ -1,5 +1,5 @@
 import { currencyDigits } from '@commerce/core/inventory'
-import { formatMoney, formatNumber } from '@commerce/money'
+import { formatMoney, formatNumber, isCurrency } from '@commerce/money'
 import { INTL_LOCALE, type Locale } from '@/lib/i18n'
 
 /** ₹1,234 (no decimals for whole amounts, kept for fractional ones). */
@@ -31,4 +31,11 @@ export function formatMinor(minor: number, currency: string, locale: Locale = 'e
     maximumFractionDigits: digits,
   })
   return `${currency} ${amount}`
+}
+
+/** What a shopper paid in a market's currency, with its own symbol: £122.99, $44.55, AED 120. */
+export function formatShopperMoney(minor: number, currency: string, locale: Locale = 'en'): string {
+  return isCurrency(currency)
+    ? formatMoney(minor, currency, { locale: INTL_LOCALE[locale] })
+    : formatMinor(minor, currency, locale)
 }

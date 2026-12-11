@@ -27,6 +27,8 @@ export const profitCardContent = {
   messages: 'Messages',
   insurance: 'Shipping insurance',
   fees: 'Payment fees',
+  /** Paid in another currency: our rupee figure less what the gateway converted it to. */
+  conversion: 'Currency conversion',
   rto: 'RTO costs',
   profit: 'Profit',
   margin: (percent: string) => `${percent} margin`,
@@ -40,10 +42,12 @@ export const profitCardContent = {
     packingMissing:
       'Your box has no cost set, so packing counts as nothing. Add it in Settings › Shipping.',
     feeFromRate:
-      'Payment fees are estimated from your rates in Settings › Costs for profit until Razorpay or Cashfree reports the actual fee.',
+      'Payment fees are estimated from your rates in Settings › Costs for profit until the payment gateway reports the actual fee.',
     feeMissing: 'No fee rate is set for this payment method.',
     gstEstimated:
       'GST was not saved on this order, so it is worked out from the products’ GST rates.',
+    conversionEstimated:
+      'The shopper paid in another currency. Until the gateway reports what it converted the payment to, it counts at your rupee prices, so the exchange difference is not in the profit yet.',
   },
   feeSource: {
     actual: 'Actual',

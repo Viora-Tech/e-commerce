@@ -1,7 +1,9 @@
 /** SOURCE OF TRUTH: recordPaymentCharges, syncPaymentFees, merchantFee
- * WHAT:  Writes what a gateway kept from a payment (`payment.fee_paise`, `fee_tax_paise`) and how
- *        the shopper paid (`payment.method_detail`), from the capture webhook, a later charges
- *        webhook, or the fee sync asking the gateway.
+ * WHAT:  Writes what a gateway kept from a payment (`payment.fee_paise`, `fee_tax_paise`), how
+ *        the shopper paid (`payment.method_detail`) and, for a payment in another currency, what
+ *        the gateway converted it to in rupees (`payment.settled_base_paise`), from the capture
+ *        webhook, a later charges webhook, or the fee sync asking the gateway (any adapter with
+ *        `fetchCharges`).
  * WHY:   Gateways charge different rates by way of paying (UPI, RuPay debit, credit, corporate,
  *        international…), so a flat rate per gateway gets profit wrong. The gateway's own fee is
  *        the truth; until it arrives, the method picks the store's rate (order/profit.ts).
@@ -12,7 +14,7 @@
 import { type Db, payment, type StoreTx, withStore } from '@commerce/db'
 import { logger } from '@commerce/observability/logging'
 import type { PaymentCharges, PaymentProvider } from '@commerce/payments'
-import { and, desc, eq, gt, inArray, isNotNull, isNull, lt, or } from 'drizzle-orm'
+import { and, desc, eq, gt, inArray, isNotNull, isNull, lt, ne, or } from 'drizzle-orm'
 import { PaymentMethodDetailSchema } from '../order/profit'
 
 const DAY_MS = 86_400_000
@@ -51,15 +53,22 @@ export async function recordPaymentCharges(
   checkedAt?: Date,
 ): Promise<void> {
   const [p] = await tx
-    .select({ amountPaise: payment.amountPaise })
+    .select({ amountPaise: payment.amountPaise, currency: payment.currency })
     .from(payment)
     .where(eq(payment.id, paymentId))
   if (!p) return
-  const fee = merchantFee(charges, p.amountPaise)
+  const foreign = p.currency.toUpperCase() !== 'INR'
+  // In another currency our rupee book figure and the gateway's converted gross differ by the
+  // exchange rate, not by a fee the shopper paid on top: nothing is taken off the fee.
+  const fee = merchantFee(foreign ? { ...charges, grossPaise: undefined } : charges, p.amountPaise)
   const method = charges.method ? PaymentMethodDetailSchema.safeParse(charges.method) : null
+  const settled = charges.settledBasePaise
   const changes = {
     ...(fee ? { feePaise: fee.feePaise, feeTaxPaise: fee.feeTaxPaise } : {}),
     ...(method?.success ? { methodDetail: method.data } : {}),
+    ...(foreign && typeof settled === 'number' && Number.isFinite(settled) && settled > 0
+      ? { settledBasePaise: Math.round(settled) }
+      : {}),
     ...(checkedAt ? { feeCheckedAt: checkedAt } : {}),
   }
   if (Object.keys(changes).length === 0) return
@@ -93,10 +102,12 @@ export type FeeSyncResult = {
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 
 /**
- * Ask the gateways for the fee on captured payments that do not have one yet: newest first,
- * one at a time with a pause, each written in its own short transaction (no gateway call is
- * made inside a transaction). Idempotent: a payment with a fee is never asked about again, and
- * one asked about recently waits `recheckAfterMs`.
+ * Ask the gateways for the fee on captured payments that do not have one yet, and for a payment
+ * in another currency whose converted rupee amount is not known yet (this also backfills ones
+ * captured before `settled_base_paise` existed, 0293): newest first, one at a time with a pause,
+ * each written in its own short transaction (no gateway call is made inside a transaction).
+ * Idempotent: a payment with both is never asked about again, and one asked about recently
+ * waits `recheckAfterMs`.
  */
 export async function syncPaymentFees(
   db: Db,
@@ -123,7 +134,10 @@ export async function syncPaymentFees(
       .from(payment)
       .where(
         and(
-          isNull(payment.feePaise),
+          or(
+            isNull(payment.feePaise),
+            and(ne(payment.currency, 'INR'), isNull(payment.settledBasePaise)),
+          ),
           isNotNull(payment.providerPaymentId),
           inArray(payment.status, ['captured', 'refunded']),
           inArray(payment.provider, [...byId.keys()]),

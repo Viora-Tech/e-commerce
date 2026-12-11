@@ -107,11 +107,15 @@ export function chargesOf(p: RzpPaymentCharges & { amount: number }): PaymentCha
   // A payment in dollars: what settles in rupees is `base_amount`; the fee is worked out on it.
   const foreign = Boolean(p.currency && p.currency.toUpperCase() !== 'INR')
   const gross = foreign ? paise(p.base_amount) : paise(p.amount)
+  // Only a rupee base counts: `fee` and `tax` are in the base currency, and the store books rupees.
+  const inrBase = !p.base_currency || p.base_currency.toUpperCase() === 'INR'
+  const settled = foreign && inrBase ? paise(p.base_amount) : null
   return {
     feePaise,
     feeTaxPaise: feePaise === null ? null : Math.min(paise(p.tax) ?? 0, feePaise),
     method: methodOf(p),
     grossPaise: gross ?? undefined,
+    ...(settled !== null && settled > 0 ? { settledBasePaise: settled } : {}),
   }
 }
 

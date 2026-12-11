@@ -43,6 +43,13 @@ export type CfOrderSettlement = {
     pg_service_tax?: number | null
     forex_conversion_handling_charge?: number | null
     forex_conversion_handling_tax?: number | null
+    /** The currency the shopper paid in. */
+    payment_currency?: string | null
+    /** "Amount after deducting all charges." */
+    settlement_amount?: number | null
+    /** "Currency in which service charges are applied." */
+    charges_currency?: string | null
+    forex_conversion_rate?: number | null
     /** MERCHANT, CUSTOMER, MERCHANT_AND_CUSTOMER, VENDOR. */
     charged_to?: string | null
   } | null
@@ -136,6 +143,37 @@ function chargesFromSettlement(s: CfOrderSettlement | null | undefined): {
   return { feePaise: charge + tax, feeTaxPaise: tax }
 }
 
+/** How far the worked-out base may sit from `payment_amount × forex_conversion_rate`. */
+const FOREX_TOLERANCE = 0.1
+
+/**
+ * A payment in another currency: what Cashfree converted it to in rupees, as the settlement's
+ * `settlement_amount` plus every charge taken off it. UNVERIFIED: Cashfree's spec does not say
+ * which currency `settlement_amount` is in or which way `forex_conversion_rate` is quoted
+ * (https://www.cashfree.com/docs/api-reference/payments/latest/settlements/get-settlements-for-order,
+ * read 11 December 2026), so the figure is only kept when the charges are in rupees and it
+ * agrees with `payment_amount` converted by that rate (either way round) to within 10%;
+ * anything else returns null and profit keeps estimating.
+ */
+export function settledBaseOf(s: CfOrderSettlement | null | undefined): number | null {
+  const d = s?.payment_details
+  if (!d?.payment_currency || d.payment_currency.toUpperCase() === 'INR') return null
+  if (d.charges_currency && d.charges_currency.toUpperCase() !== 'INR') return null
+  const settled = rupeesToPaise(d.settlement_amount)
+  const rate = d.forex_conversion_rate ?? 0
+  const amount = d.payment_amount ?? 0
+  if (settled <= 0 || !(rate > 0) || !(amount > 0)) return null
+  const base =
+    settled +
+    rupeesToPaise(d.pg_service_charge) +
+    rupeesToPaise(d.pg_service_tax) +
+    rupeesToPaise(d.forex_conversion_handling_charge) +
+    rupeesToPaise(d.forex_conversion_handling_tax)
+  const close = (expected: number) =>
+    expected > 0 && Math.abs(base - expected) <= expected * FOREX_TOLERANCE
+  return close(amount * rate * 100) || close((amount / rate) * 100) ? base : null
+}
+
 /** A Cashfree payment, the fields fees depend on. */
 export type CfPaidPayment = {
   payment_status: string
@@ -164,9 +202,12 @@ export function chargesOfPayment(
 ): PaymentCharges {
   const settledId = settlement?.payment_details?.cf_payment_id
   const samePayment = settledId == null || String(settledId) === paymentId
+  const settled = samePayment ? settledBaseOf(settlement) : null
   return {
     ...chargesFromSettlement(samePayment ? settlement : null),
     method: cashfreeMethodOf(pay.payment_group, pay.payment_method),
-    grossPaise: rupeesToPaise(pay.payment_amount) || undefined,
+    // In another currency `payment_amount` is not rupees, so it cannot say what was paid on top.
+    grossPaise: settled ?? (rupeesToPaise(pay.payment_amount) || undefined),
+    ...(settled !== null ? { settledBasePaise: settled } : {}),
   }
 }

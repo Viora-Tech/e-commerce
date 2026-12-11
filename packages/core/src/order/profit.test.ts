@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   allocateProfit,
   computeOrderProfit,
+  conversionDifference,
   defaultProfitCosts,
   estimatedGst,
   feeOn,
@@ -15,7 +16,9 @@ import {
   type ProfitPayment,
   parseProfitCosts,
   paymentFee,
+  paymentReceived,
   refundedOnRecord,
+  settledBaseOf,
   STANDARD_METHOD_FEES,
   unitsBackInStock,
   withProfitCosts,
@@ -102,6 +105,7 @@ describe('computeOrderProfit', () => {
       feeFromRate: true,
       feeMissing: false,
       gstEstimated: false,
+      conversionEstimated: false,
     })
   })
 
@@ -776,5 +780,112 @@ describe('GST inside an order that saved none', () => {
     expect(p.netSalesPaise).toBe(2_233_983)
     expect(p.profitPaise).toBe(2_233_983 - 1_858_719 - 34_739)
     expect(p.flags.gstEstimated).toBe(true)
+  })
+})
+
+describe('payments in another currency (order #2575, £122.99 by Razorpay)', () => {
+  // Booked at India list prices: ₹14,780. Razorpay converted £122.99 at its own rate to
+  // ₹14,446 and took 4% of that, ₹577.83, plus ₹104 GST.
+  const uk = (over: Partial<ProfitPayment> = {}) =>
+    paid('razorpay', 1_478_000, {
+      currency: 'GBP',
+      method: card({ cardType: 'debit', international: true }),
+      ...over,
+    })
+  const known = uk({ settledBasePaise: 1_444_600, feePaise: 68_183, feeTaxPaise: 10_400 })
+  const intlCard = {
+    ...base().costs,
+    gatewayMethodFees: { razorpay: { international_card: { percentBps: 400, fixedPaise: 0 } } },
+  }
+  const order = (p: ProfitPayment) =>
+    base({
+      totalPaise: 1_478_000,
+      taxPaise: 0,
+      payments: [p],
+      costs: intlCard,
+      feeGstClaimable: true,
+    })
+
+  it('counts the exchange difference and the real fee once the gateway reports', () => {
+    const r = computeOrderProfit(order(known))
+    expect(r.conversionPaise).toBe(33_400)
+    // GST on the fee is claimed back: the fee before GST.
+    expect(r.feesPaise).toBe(57_783)
+    expect(r.flags.conversionEstimated).toBe(false)
+    expect(r.feeSource).toBe('actual')
+    const before = computeOrderProfit(order(uk({ feePaise: 68_183, feeTaxPaise: 10_400 })))
+    // Before this change the ₹334 never showed: profit was overstated by exactly that.
+    expect(before.profitPaise - r.profitPaise).toBe(33_400)
+  })
+
+  it('what landed: ₹14,446 − fee ₹577.83 − GST ₹104 = ₹13,764.17', () => {
+    expect(paymentReceived(known, intlCard)).toEqual({
+      basePaise: 1_444_600,
+      feeBeforeGstPaise: 57_783,
+      feeGstPaise: 10_400,
+      receivedPaise: 1_376_417,
+      baseEstimated: false,
+      feeSource: 'actual',
+      estimated: false,
+    })
+  })
+
+  it('estimates from the book figure and the fee card’s international rate until then', () => {
+    const r = computeOrderProfit(order(uk()))
+    expect(r.conversionPaise).toBe(0)
+    expect(r.flags.conversionEstimated).toBe(true)
+    expect(r.estimated).toBe(true)
+    // 4% of ₹14,780, GST claimed back.
+    expect(r.feesPaise).toBe(59_120)
+    const got = paymentReceived(uk(), intlCard)
+    expect(got).toMatchObject({
+      basePaise: 1_478_000,
+      feeBeforeGstPaise: 59_120,
+      feeGstPaise: 10_642,
+      receivedPaise: 1_478_000 - 59_120 - 10_642,
+      baseEstimated: true,
+      feeSource: 'rate',
+      estimated: true,
+    })
+  })
+
+  it('a known base with no fee yet: the rate is worked on the gateway’s base', () => {
+    const r = computeOrderProfit(order(uk({ settledBasePaise: 1_444_600 })))
+    expect(r.feesPaise).toBe(57_784)
+    expect(r.conversionPaise).toBe(33_400)
+  })
+
+  it('prices a foreign payment at the international row even when the card reads domestic', () => {
+    const costs = {
+      ...intlCard,
+      gatewayMethodFees: {
+        cashfree: {
+          debit_card: { percentBps: 190, fixedPaise: 0 },
+          international_card: { percentBps: 350, fixedPaise: 0 },
+        },
+      },
+    }
+    const p = paid('cashfree', 100_000, { currency: 'USD', method: card({ cardType: 'debit' }) })
+    expect(paymentFee(p, costs, true)).toEqual({ paise: 3_500, source: 'rate' })
+    // No international row on the card: the method's own row.
+    const noIntl = { ...costs, gatewayMethodFees: { cashfree: { debit_card: costs.gatewayMethodFees.cashfree.debit_card } } }
+    expect(paymentFee(p, noIntl, true)).toEqual({ paise: 1_900, source: 'rate' })
+  })
+
+  it('a better rate than our prices is a gain; rupee payments never convert', () => {
+    expect(conversionDifference(uk({ settledBasePaise: 1_500_000 }))).toBe(-22_000)
+    expect(conversionDifference(paid('razorpay', 100_000, { settledBasePaise: 90_000 }))).toBe(0)
+    expect(settledBaseOf(paid('razorpay', 100_000))).toEqual({ paise: 100_000, estimated: false })
+  })
+
+  it('the conversion is shared over the lines like the other costs', () => {
+    const shares = allocateProfit(
+      { netSalesPaise: 1_000, courierPaise: 0, feesPaise: 0, rtoPaise: 0, conversionPaise: 100 },
+      [
+        { grossPaise: 1, goodsPaise: 0 },
+        { grossPaise: 1, goodsPaise: 0 },
+      ],
+    )
+    expect(shares.map((s) => s.profitPaise)).toEqual([450, 450])
   })
 })

@@ -56,6 +56,10 @@ export default function OrderHeader({ order, actions, back }: OrderHeaderProps) 
       ? methodLabel(paid, copy)
       : null
   const soldThrough = orderChannel(order.attribution)
+  // Markets: what a shopper paying in another currency paid, as they paid it.
+  const foreignPaid = order.payments.find(
+    (p) => p.received !== null && p.amountMinor !== null && p.currency !== 'INR',
+  )
   /* Open is the everyday state; only a closed order earns its own lifecycle chip. */
   const closed = order.status !== 'open'
   /* Figma: a paid order nobody has shipped yet reads "To ship" (blue), as in the list. */
@@ -85,6 +89,11 @@ export default function OrderHeader({ order, actions, back }: OrderHeaderProps) 
                 <StatusChip tone="attention">{listCopy.testChip}</StatusChip>
               </span>
             ) : null}
+            {order.marketName ? (
+              <StatusChip tone="neutral" variant="outline">
+                {copy.payment.foreign.market(order.marketName)}
+              </StatusChip>
+            ) : null}
             {soldThrough ? (
               <StatusChip tone="neutral" variant="outline">
                 {salesChannelsCopy.orderCard.via(soldThrough.name)}
@@ -99,6 +108,12 @@ export default function OrderHeader({ order, actions, back }: OrderHeaderProps) 
               <>
                 {' · '}
                 {copy.paidVia}: {paidVia}
+              </>
+            ) : null}
+            {foreignPaid?.amountMinor != null ? (
+              <>
+                {' · '}
+                {copy.payment.foreign.paid(fmt.moneyIn(foreignPaid.amountMinor, foreignPaid.currency))}
               </>
             ) : null}
           </>

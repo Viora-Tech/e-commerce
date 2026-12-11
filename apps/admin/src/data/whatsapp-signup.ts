@@ -33,6 +33,19 @@ export const whatsappSignupContent = {
     'Meta did not register this number for sending yet. In WhatsApp Manager, open the number and finish its registration, then connect again.',
   lastFailure: 'Last failed message',
   lastTemplate: 'Last template update',
+  appContacts: 'Contacts from the app',
+  appHistory: 'Chats from the app',
+  appSyncError: 'Why Meta refused',
+  appSync: {
+    pending: 'Waiting to ask Meta',
+    requested: 'Asked Meta, waiting',
+    received: 'Received',
+    importing: 'Importing into Inbox',
+    done: 'In Inbox',
+    declined: 'Not shared (turned off in the app)',
+    failed: 'Meta refused, trying again',
+    gave_up: 'Meta refused. Connect again to retry',
+  } as Record<string, string>,
   billing:
     'Meta bills WhatsApp messages to your WhatsApp Business account. Add a payment method in WhatsApp Manager (in rupees) so messages keep sending.',
 }

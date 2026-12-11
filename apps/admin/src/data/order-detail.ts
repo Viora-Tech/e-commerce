@@ -267,6 +267,21 @@ export const orderDetailContent = {
     dueOn: (date: string) => `Payment due ${date}`,
     dueOnFulfilment: 'Payment due on fulfilment',
     overdue: 'Overdue',
+    /** Markets: the shopper paid in another currency (Payment card and header). */
+    foreign: {
+      paid: (amount: string) => `Paid ${amount}`,
+      /** The order's market, as a chip in the header. */
+      market: (name: string) => `${name} market`,
+      /** What landed, from the gateway's own figures. */
+      received: (net: string, gateway: string, base: string, fee: string, gst: string) =>
+        `${net} from ${gateway} (${base} − fee ${fee} − GST ${gst})`,
+      /** Our estimate until the gateway reports its rate and fee. */
+      estimated: (net: string, gateway: string, base: string, fee: string, gst: string) =>
+        `≈ ${net} estimated from ${gateway} (${base} − fee ${fee} − GST ${gst})`,
+      estimatedHelp:
+        'The gateway has not reported its exchange rate and fee yet, so this uses your rupee prices and the international card rate on its fee card (Settings › Costs for profit). It updates by itself once the gateway reports.',
+      noRate: 'Set an international card rate on this gateway’s fee card to estimate its fee.',
+    },
     method: {
       cod: 'Cash on delivery',
       manual: 'UPI to your own ID — you confirm it',

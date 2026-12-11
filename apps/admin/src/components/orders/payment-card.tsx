@@ -11,6 +11,7 @@ import { orderEditContent } from '@/data/order-edit'
 import { type StatusValue, statusEntry } from '@/data/status'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import { shownAttemptStatus } from '@/lib/order-next-move'
+import ForeignPaymentLines from './foreign-payment-lines'
 import type { OrderDetail, OrderPayment } from './order-detail-types'
 import PaymentDetails from './payment-details'
 import PaymentTotals from './payment-totals'
@@ -101,6 +102,7 @@ export default function PaymentCard({
     >
       <div className="flex flex-col gap-4">
         <PaymentTotals order={order} />
+        <ForeignPaymentLines order={order} />
         {owed ? (
           <p className="flex items-center gap-2 text-body">
             {dueAt ? copy.payment.dueOn(fmt.date(dueAt)) : copy.payment.dueOnFulfilment}

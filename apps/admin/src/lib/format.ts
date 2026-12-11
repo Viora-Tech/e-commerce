@@ -8,7 +8,13 @@ import {
   formatWhen,
 } from '@/lib/format-date'
 import { INTL_LOCALE, type Locale } from '@/lib/i18n'
-import { formatCompact, formatPaise, formatPaiseCompact, formatPaiseWhole } from '@/lib/money'
+import {
+  formatCompact,
+  formatPaise,
+  formatPaiseCompact,
+  formatPaiseWhole,
+  formatShopperMoney,
+} from '@/lib/money'
 import { DEFAULT_REGION, type Region, regionValue, weekStartsOn } from '@/lib/region'
 
 /**
@@ -25,6 +31,8 @@ export type Formatters = {
   /** `en-IN` or `hi-IN`, for any `Intl` formatter a component still builds itself. */
   intl: string
   money: (paise: number) => string
+  /** An amount in a market's currency, as the shopper paid it: £122.99 (rupees as `money`). */
+  moneyIn: (minor: number, currency: string) => string
   /** A total or average across orders, in whole units: ₹2,76,370 (never ₹2,76,370.18). */
   moneyWhole: (paise: number) => string
   moneyCompact: (paise: number) => string
@@ -47,6 +55,7 @@ function build(locale: Locale, region: Region): Formatters {
     weekStartsOn: weekStartsOn(region),
     intl: INTL_LOCALE[locale],
     money: (paise) => formatPaise(paise, locale),
+    moneyIn: (minor, currency) => formatShopperMoney(minor, currency, locale),
     moneyWhole: (paise) => formatPaiseWhole(paise, locale),
     moneyCompact: (paise) => formatPaiseCompact(paise, locale),
     number: (n) => formatNumber(n, { locale: INTL_LOCALE[locale] }),

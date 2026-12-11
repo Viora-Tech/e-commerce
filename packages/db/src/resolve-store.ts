@@ -335,6 +335,18 @@ export async function storesForPlatformAccount(
   return rows.map((r) => r.id)
 }
 
+/**
+ * Stores whose WhatsApp number stays on the WhatsApp Business app (coexistence) and still owe
+ * Meta the one-time contacts or history request, inside the 24 hours after onboarding.
+ * SECURITY DEFINER backed.
+ */
+export async function storesWithWhatsappAppSyncDue(db: Db): Promise<string[]> {
+  const rows = await db.execute<{ id: string }>(
+    sql`select stores_with_whatsapp_app_sync_due() as id`,
+  )
+  return rows.map((r) => r.id)
+}
+
 /** Stores holding a report filed as this GitHub issue, for the GitHub webhook. SECURITY DEFINER backed. */
 export async function bugReportStoresForIssue(db: Db, issueNumber: number): Promise<string[]> {
   const rows = await db.execute<{ id: string }>(
