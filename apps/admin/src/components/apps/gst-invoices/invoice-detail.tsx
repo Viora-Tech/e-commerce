@@ -19,13 +19,13 @@ import StatusLabel from '@/components/status/status-label'
 import { appsContent } from '@/data/apps'
 import { gstAlreadyInvoicedContent } from '@/data/gst-already-invoiced'
 import { gstInvoiceRefreshContent } from '@/data/gst-invoice-refresh'
-import { gstInvoicesContent } from '@/data/gst-invoices'
+import { gstCustomerPaidContent, gstInvoicesContent } from '@/data/gst-invoices'
 import { useCopy } from '@/hooks/use-copy'
 import { useLoad } from '@/hooks/use-load'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
 import { formatDay } from '@/lib/format-date'
-import { formatPaise } from '@/lib/money'
+import { formatPaise, formatShopperMoney } from '@/lib/money'
 import { routes } from '@/lib/routes'
 import InvoiceDetailActions from './invoice-detail-actions'
 import InvoiceLinesCard from './invoice-lines-card'
@@ -57,6 +57,7 @@ const shippingOf = (doc: Doc): Shipping => ({
 export default function InvoiceDetail({ params }: AppPageProps) {
   // Hooks
   const copy = useCopy(gstInvoicesContent.detail)
+  const paidCopy = useCopy(gstCustomerPaidContent)
   const refreshCopy = useCopy(gstInvoiceRefreshContent)
   const kinds = useCopy(gstInvoicesContent.kinds)
   const apps = useCopy(appsContent)
@@ -208,6 +209,14 @@ export default function InvoiceDetail({ params }: AppPageProps) {
     { label: copy.fields.date, value: doc.invoiceDate ? formatDay(doc.invoiceDate) : '-' },
     { label: copy.fields.order, value: s.order.name },
     { label: copy.fields.total, value: formatPaise(s.totals.totalPaise) },
+    ...(s.customerPaid
+      ? [
+          {
+            label: paidCopy.label,
+            value: formatShopperMoney(s.customerPaid.amountMinor, s.customerPaid.currency),
+          },
+        ]
+      : []),
   ]
 
   return (
@@ -260,6 +269,11 @@ export default function InvoiceDetail({ params }: AppPageProps) {
         </dl>
         {s.exportSupply ? (
           <p className="mt-3 text-caption font-medium">{s.exportSupply.endorsement}</p>
+        ) : null}
+        {s.customerPaid ? (
+          <p className="mt-3 text-caption text-muted-foreground">
+            {s.customerPaid.settled ? paidCopy.settled : paidCopy.pending}
+          </p>
         ) : null}
         {recorded ? (
           <p className="mt-3 text-caption text-muted-foreground">{recordedNote}</p>

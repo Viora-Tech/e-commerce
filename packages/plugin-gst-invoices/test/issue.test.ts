@@ -546,6 +546,60 @@ describe('series', () => {
   })
 })
 
+describe('an order paid in another currency (owner, 11 Dec 2026)', () => {
+  it('bills the rupees the gateway credited once known, keeping the number; says what the customer paid', async () => {
+    const { storeId, variantId } = await seedStore()
+    const orderId = await seedOrder(storeId, variantId, 1, { country: 'AE', state: 'DU' })
+    const [paid] = await owner
+      .insert(payment)
+      .values({
+        storeId,
+        orderId,
+        provider: 'razorpay',
+        providerRef: 'x',
+        status: 'captured',
+        amountPaise: 205_000,
+        currency: 'GBP',
+        amountMinor: 1_706,
+      })
+      .returning()
+    // The gateway has not said yet: the order's figures, and the customer-paid line.
+    const { row } = await issueOn(storeId, orderId, d('2026-12-10T10:00:00Z'))
+    const before = DocumentSnapshotSchema.parse(row.snapshot)
+    expect(before.totals.totalPaise).toBe(205_000)
+    expect(before.customerPaid).toEqual({ currency: 'GBP', amountMinor: 1_706, settled: false })
+    // The fee sync records the converted amount; a rebuild takes it under the same number.
+    await owner
+      .update(payment)
+      .set({ settledBasePaise: 200_377 })
+      .where(eq(payment.id, paid?.id as string))
+    const updated = await inStore(storeId, (tx) => regenerateDocument(tx, storeId, row.id))
+    const after = DocumentSnapshotSchema.parse(updated.snapshot)
+    expect(updated.number).toBe(row.number)
+    expect(updated.totalPaise).toBe(200_377)
+    expect(after.lines.reduce((n, l) => n + l.totalPaise, 0)).toBe(200_377)
+    expect(after.totals.taxPaise).toBe(0)
+    expect(after.customerPaid).toEqual({ currency: 'GBP', amountMinor: 1_706, settled: true })
+  })
+
+  it('leaves a rupee order as it was', async () => {
+    const { storeId, variantId } = await seedStore()
+    const orderId = await seedOrder(storeId, variantId, 1)
+    await owner.insert(payment).values({
+      storeId,
+      orderId,
+      provider: 'razorpay',
+      providerRef: 'x',
+      status: 'captured',
+      amountPaise: 205_000,
+    })
+    const { row } = await issueOn(storeId, orderId, d('2026-12-10T10:00:00Z'))
+    const doc = DocumentSnapshotSchema.parse(row.snapshot)
+    expect(doc.totals.totalPaise).toBe(205_000)
+    expect(doc.customerPaid ?? null).toBeNull()
+  })
+})
+
 describe('cancellation, credit notes and GSTR-1', () => {
   it('cancels before the month is filed; the number is never reused', async () => {
     const { storeId, variantId } = await seedStore()

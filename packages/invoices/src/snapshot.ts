@@ -189,6 +189,16 @@ export const DocumentSnapshotSchema = z.object({
   exportSupply: ExportSupplySchema.nullable().default(null),
   /** Issued under the composition scheme (Settings › Taxes & GST). Absent on older snapshots. */
   composition: z.boolean().default(false),
+  /**
+   * An order paid in another currency (owner, 11 Dec 2026): what the customer paid, printed as
+   * "Customer paid £122.99". The rupee figures are then what the gateway credited before its
+   * fee (`payment.settled_base_paise`, see `settled-base.ts`); `settled` is false while the
+   * gateway has not said yet and the figures are still the order's own. Absent on older
+   * snapshots and on rupee orders.
+   */
+  customerPaid: z
+    .object({ currency: z.string(), amountMinor: z.number().int(), settled: z.boolean() })
+    .nullish(),
   einvoice: z
     .object({ irn: z.string(), ackNumber: z.string(), ackDate: z.string(), qrPng: z.string() })
     .nullable()

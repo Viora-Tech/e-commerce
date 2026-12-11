@@ -509,3 +509,14 @@ export const gstReturnsContent = {
     note: 'Mark a month filed once you file it: its invoices can then only be corrected by credit notes or amendments in a later return. Same-month fixes before GSTR-3B can go in GSTR-1A. Close a month to stop issuing or backdating into it.',
   },
 } as const
+
+/**
+ * The invoice page's line for an order paid in another currency (owner, 11 Dec 2026): what the
+ * customer paid, and whether the rupee figures are the gateway's credited amount yet.
+ */
+export const gstCustomerPaidContent = {
+  label: 'Customer paid',
+  settled: 'Rupee figures are what the payment gateway credited, before its fee.',
+  pending:
+    'Rupee figures are the order total until the payment gateway reports the amount it credited. Rebuild the invoice after that to use it.',
+} as const
