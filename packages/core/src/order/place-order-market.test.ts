@@ -91,7 +91,7 @@ const place = (
       checkout: {
         name: 'Asha Menon',
         email: 'asha@example.com',
-        phone: '9999999999',
+        phone: address.countryCode === 'GB' ? '+447911123456' : '9999999999',
         address: address as typeof indiaAddress,
       },
     }),
