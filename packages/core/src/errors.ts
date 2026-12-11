@@ -168,6 +168,29 @@ export class NotSoldInMarket extends CommerceError {
   }
 }
 
+/**
+ * The shipping country is not one the checkout's market sells to (an Indian rupee checkout to
+ * the UK, the UK market to India): placeOrder refuses it whatever the storefront showed.
+ * `homeMarket` is true for the store's own (India) market, whose shoppers abroad are sent to
+ * the international store instead.
+ */
+export class OutsideMarket extends CommerceError {
+  readonly countryCode: string
+  readonly homeMarket: boolean
+
+  constructor(countryCode: string, homeMarket: boolean, storeId?: string) {
+    super(
+      'OUTSIDE_MARKET',
+      homeMarket
+        ? 'This checkout ships within India only. For an address outside India, shop on our international store.'
+        : 'This checkout ships to the countries in the list only. Enter an address there.',
+      { storeId },
+    )
+    this.countryCode = countryCode
+    this.homeMarket = homeMarket
+  }
+}
+
 /** A product's `launchAt` has not passed: nothing can be added to cart or ordered yet. */
 export class NotLaunchedYet extends CommerceError {
   constructor(variantId: string, launchAt: Date, storeId?: string) {

@@ -37,7 +37,7 @@ import { clearBuyNowCartId, clearsOwnCart, readBuyNowCartId } from './buy-now-co
 import { clearCartId, readCartId, writeCartId } from './cart-cookie'
 import { checkoutCartId } from './checkout-context'
 import { checkoutErrorMessage } from './checkout-errors'
-import { outsideMarket, ownCountries, sellsElsewhere } from './checkout-market'
+import { outsideMarket, ownCountries, ownCountriesOf, sellsElsewhere } from './checkout-market'
 import { redirectAfterCheckout } from './checkout-redirect'
 import { repeatCheckoutResult, tooManyFromIp } from './checkout-repeat'
 import type { CheckoutResult } from './checkout-result'
@@ -340,8 +340,12 @@ export async function checkoutAction(submitted: CheckoutForm): Promise<CheckoutR
   if (abroad && form.payment === 'cod') return { error: checkoutContent.errors.codAbroad }
   // A market abroad (/us) ships to its own countries only: never a saved Indian address there.
   // India's market ships to India only once other markets sell abroad (`sellsElsewhere`).
-  const own = (await headers()).get(MARKET_HEADERS.ownCountries)
-  const elsewhere = abroad && sellsElsewhere(await storeMarkets(db(), storeId), own)
+  // No market header (the branded checkout host): the market the order is priced in (the page's,
+  // else the primary one, as placeOrder takes it) is looked up here, never skipped.
+  const ownHeader = (await headers()).get(MARKET_HEADERS.ownCountries)
+  const markets = abroad || !ownHeader ? await storeMarkets(db(), storeId) : []
+  const own = ownHeader || ownCountriesOf(markets, await requestMarketId())
+  const elsewhere = abroad && sellsElsewhere(markets, own)
   if (!nothingShips && outsideMarket(own, countryCode, elsewhere)) {
     const india = ownCountries(own).includes('IN')
     return {

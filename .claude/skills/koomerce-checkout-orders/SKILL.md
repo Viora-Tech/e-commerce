@@ -17,13 +17,14 @@ plus `apps/docs/content/developer-docs/core-concepts/data-model.mdx`. Code map:
 (`packages/core/src/workflow/run.ts`): steps run in order and each completed step with a
 `compensate` is undone in reverse on failure. The steps, as wired today:
 
-`loadCart` → `enforceLaunch` → `resolveDiscount` → `resolveShipping` → `enforceCheckoutRules`
+`loadCart` → `enforceMarket` → `enforceLaunch` → `resolveDiscount` → `resolveShipping` → `enforceCheckoutRules`
 → `assessRisk` → `prepareDraft` → `reserveStock` → `createOrder` → `redeemCards` (gift cards)
 → `spendStoreCredit` → `recordPaymentAttempt` → `markCartConverted`
 
 | Step | File |
 | --- | --- |
 | Cart as it sells now, mixed-cart rule | `order/place-order-load.ts` |
+| Shipping country vs the checkout's market (`OutsideMarket`) | `order/place-order-market.ts` |
 | Checkout draft decision | `order/place-order-draft.ts` |
 | Order row, totals, payment fee, per-parcel GST, lines, parcels | `order/place-order-create.ts` |
 | Gift cards, store credit | `order/place-order-tenders.ts` |

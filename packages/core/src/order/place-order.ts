@@ -43,6 +43,7 @@ import { splitByDeliveryRoutes } from './parcel-rule-split'
 import { createOrder } from './place-order-create'
 import { planCheckoutDraft, prepareDraft } from './place-order-draft'
 import { loadCart, mixedCartOf } from './place-order-load'
+import { enforceMarket } from './place-order-market'
 import {
   chargeNowPaise,
   checkCheckoutPincode,
@@ -383,6 +384,7 @@ export async function placeOrder(
     },
     [
       loadCart,
+      enforceMarket,
       enforceLaunch,
       resolveDiscount,
       resolveShipping,

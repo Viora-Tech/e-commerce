@@ -1,6 +1,12 @@
 /** SOURCE OF TRUTH: tests for checkout on a market abroad — WHAT: the countries, the EMI switch, the server refusal and the draft reopening on /us / WHY: a US checkout once took a saved Delhi address, said "PIN code" and offered EMI in rupees */
 import { describe, expect, it } from 'vitest'
-import { abroadStorePath, checkoutMarket, outsideMarket, sellsElsewhere } from './checkout-market'
+import {
+  abroadStorePath,
+  checkoutMarket,
+  outsideMarket,
+  ownCountriesOf,
+  sellsElsewhere,
+} from './checkout-market'
 import { openFromDraft } from './checkout-opening'
 import { payView } from './checkout-preview'
 
@@ -196,5 +202,36 @@ describe('openFromDraft on another market', () => {
   it('keeps a draft in the same country as it was', () => {
     const opened = openFromDraft(delhi, delhi, { countryCode: 'IN', payments: ['razorpay'] })
     expect(opened).toMatchObject({ pincode: '110001', line1: '12 Janpath', phone: '9876543210' })
+  })
+})
+
+describe('ownCountriesOf (no market header: the branded checkout host)', () => {
+  const route = (id: string, isPrimary: boolean, countries: string[]) => ({
+    id,
+    isPrimary,
+    enabled: true,
+    subfolder: isPrimary ? null : id,
+    hostname: null,
+    countries,
+  })
+  const markets = [route('in', true, ['IN']), route('gb', false, ['GB'])]
+
+  it("reads the request's market, else the primary one, so the check never fails open", () => {
+    expect(ownCountriesOf(markets, 'gb')).toBe('GB')
+    expect(ownCountriesOf(markets, null)).toBe('IN')
+    expect(ownCountriesOf(markets, 'gone')).toBe('IN')
+    // India's checkout with a UK market: a UK address is refused, as placeOrder refuses it.
+    const own = ownCountriesOf(markets, null)
+    expect(outsideMarket(own, 'GB', sellsElsewhere(markets, own))).toBe(true)
+    expect(outsideMarket(own, 'IN', sellsElsewhere(markets, own))).toBe(false)
+  })
+
+  it('keeps a store without markets, or with India only, as before', () => {
+    expect(ownCountriesOf([], null)).toBe('')
+    expect(outsideMarket(ownCountriesOf([], null), 'GB')).toBe(false)
+    expect(ownCountriesOf([route('in', true, [])], null)).toBe('IN')
+    const solo = [route('in', true, ['IN'])]
+    const own = ownCountriesOf(solo, null)
+    expect(outsideMarket(own, 'GB', sellsElsewhere(solo, own))).toBe(false)
   })
 })
