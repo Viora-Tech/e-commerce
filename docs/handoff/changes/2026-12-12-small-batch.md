@@ -14,3 +14,39 @@ Six owner items, one commit each on `dev`.
 - Also fixed a typecheck error in the same file from the Resend confirmation commit
   (`confirmationResendBlock` got the row with optional `importedFrom` / `email`).
 - Test: `packages/api/test/order-list-label-href.test.ts`.
+
+## 2. Cancel shipment after pickup: Return to sender (RTO)
+
+Owner: "why can't we cancel even if it's picked up". Research per courier adapter (no live calls):
+
+| Courier | After pickup, before delivery | API |
+| --- | --- | --- |
+| Delhivery | **Supported.** Cancel Order API takes "Manifested, In Transit, Pending, Open, Scheduled" packages; a cancelled prepaid or COD package moves to "Returned". | `POST /api/p/edit` `{ waybill, cancellation: "true" }` (same call as Cancel shipment) |
+| RapidShyp | Not supported. `cancel_order` (after De-allocate) is pre-pickup; NDR `RETURN` only applies to a parcel already in NDR (failed delivery), not a moving one. | none |
+| Shiprocket | Not supported. `/orders/cancel/shipment/awbs` is pre-pickup; no documented RTO request (adapter already refuses `ndrAction('rto')`). | none |
+| ShipGlobal, Xpressbees, Ekart, Shadowfax, Blue Dart, DTDC, DHL, FedEx, India Post | Not supported: no documented cancel-after-pickup that becomes an RTO (Ekart/Shadowfax RTO exists only as an NDR action). | none |
+
+Docs unclear for anyone else, so no endpoint was guessed.
+
+- New shipping capability `rto_after_pickup` (`packages/shipping/src/types.ts`), declared only by
+  Delhivery (`packages/shipping-delhivery/src/client.ts`).
+- Core `returnShipmentToSender` takes `courierReturns`; false throws `CourierTakesNoRto`
+  (PRECONDITION_FAILED: "<Courier> takes no return (RTO) request from here. Ask <Courier> for an
+  RTO in their panel.") before the courier is asked. API `sendBackStoreShipment` passes it;
+  `describeShipment` and the Shipments workspace rows carry `courierReturns`; Orders list rows
+  carry `courierReturns` (`rowCourierReturns`, from the plugin registry).
+- Before pickup: Cancel shipment as today (red). The Orders list row no longer offers Cancel
+  shipment (or Cancel order via the label) once the parcel is picked up (`listCancelsShipment`
+  now requires `created`; it used to show and then fail).
+- After pickup, before delivery, Delhivery: **Return to sender (RTO)** (red, Ship group, new
+  `returnToSender` action) on the order page's More actions and the Orders list row ⋯, with a
+  confirm explaining RTO charges apply and the parcel comes back; the shipment card shows a red
+  "Return to sender (RTO)" button (opens the existing cancel popup's RTO choice, retitled
+  "Return to sender (RTO)" with the charges line). Shipments page row Cancel… after pickup now
+  shows only for an `rto_after_pickup` courier (`cancelOffered(status, courierReturns)`).
+- After pickup, any other courier: no menu item; the shipment card says "Picked up. Ask
+  <courier> for an RTO in their panel."
+- Delivered / RTO / cancelled: nothing.
+- Tests: core `pickup-leave.test.ts` (RTO asked once with `courierReturns`, refused without,
+  Cancel refused once picked up), admin `order-next-move.test.ts`, `order-action-menu.test.ts`,
+  api `order-list-label-href.test.ts` (`rowCourierReturns`).

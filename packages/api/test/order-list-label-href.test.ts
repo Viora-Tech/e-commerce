@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { rowLabelHref } from '../src/services/order-list-page.service'
+import { rowCourierReturns, rowLabelHref } from '../src/services/order-list-page.service'
 
 const booking = {
   id: 's1',
@@ -38,5 +38,15 @@ describe('Orders list row Print label (rowLabelHref)', () => {
     for (const status of ['cancelled', 'delivered', 'rto']) {
       expect(rowLabelHref({ ...booking, status })).toBeNull()
     }
+  })
+})
+
+describe('Orders list row Return to sender (rowCourierReturns)', () => {
+  it('only for a courier that turns a cancel after pickup into an RTO (Delhivery)', () => {
+    expect(rowCourierReturns({ provider: 'delhivery' })).toBe(true)
+    expect(rowCourierReturns({ provider: 'rapidshyp' })).toBe(false)
+    expect(rowCourierReturns({ provider: 'shiprocket' })).toBe(false)
+    expect(rowCourierReturns({ provider: null })).toBe(false)
+    expect(rowCourierReturns(null)).toBe(false)
   })
 })

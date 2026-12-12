@@ -26,4 +26,8 @@ export const DELHIVERY_CAPABILITIES: ShippingCapability[] = [
   'cancel',
   'ndr',
   'reverse_pickup',
+  /* Cancel Order API: "Allowed statuses to cancel a package: Manifested, In Transit, Pending,
+     Open, Scheduled"; a cancelled prepaid or COD package moves to "Returned"
+     (https://delhivery-express-api-doc.readme.io/reference/cancel-order-api). */
+  'rto_after_pickup',
 ]

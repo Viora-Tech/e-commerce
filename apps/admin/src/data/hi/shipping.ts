@@ -209,6 +209,8 @@ export default [
     created: 'बुक हुआ',
     printLabel: 'लेबल प्रिंट करें',
     track: 'ट्रैक करें',
+    returnToSender: 'भेजने वाले को लौटाएं (RTO)',
+    askCourierRto: (courier) => `पिकअप हो चुका है। RTO के लिए ${courier} के पैनल में कहें।`,
     blocked: {
       not_supported: 'यह कूरियर यहाँ से कैंसिल नहीं लेता। कूरियर की अपनी साइट पर कैंसिल करें।',
       cancelled: 'यह शिपमेंट कैंसिल हो चुका है। ऑर्डर फिर से बुक किया जा सकता है।',

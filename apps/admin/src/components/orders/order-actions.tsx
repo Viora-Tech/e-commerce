@@ -45,6 +45,8 @@ type OrderActionsProps = {
   onCancelShipment?: ((shipmentId?: string) => void) | undefined
   /** Two or more live labels: Cancel shipment asks which one (newest first). */
   shipmentChoices?: readonly ShipmentChoice[] | undefined
+  /** Picked up, courier takes an RTO over its API: "Return to sender (RTO)" (asks first). */
+  onReturnToSender?: (() => void) | undefined
   /** Why the booked shipment can no longer be cancelled here; shown instead of asking. */
   cancelShipmentBlocked?: string | undefined
   /**
@@ -117,6 +119,7 @@ export default function OrderActions({
   onShip,
   onCancelShipment,
   shipmentChoices = [],
+  onReturnToSender,
   cancelShipmentBlocked,
   labelHref,
   onSendReminder,
@@ -150,7 +153,7 @@ export default function OrderActions({
   const list = useCopy(ordersContent)
   const editCopy = useCopy(orderEditContent)
   const menu = useCopy(orderActionsMenuContent)
-  const [confirm, setConfirm] = useState<'cancelShipment' | null>(null)
+  const [confirm, setConfirm] = useState<'cancelShipment' | 'rto' | null>(null)
   const [pickedShipment, setPickedShipment] = useState<string | null>(null)
   const [addingTracking, setAddingTracking] = useState(false)
   const [markingPaid, setMarkingPaid] = useState(false)
@@ -259,6 +262,8 @@ export default function OrderActions({
                     ? toast.info(cancelShipmentBlocked)
                     : setConfirm('cancelShipment'),
               },
+            returnToSender: onReturnToSender &&
+              !readOnly && { disabled: busy, onSelect: () => setConfirm('rto') },
             markPaid: importedPaid
               ? { disabled: busy, onSelect: () => setMarkingPaid(true) }
               : moveTo('paid'),
@@ -309,6 +314,16 @@ export default function OrderActions({
           />
         ) : null}
       </ConfirmDialog>
+      <ConfirmDialog
+        tone="destructive"
+        open={confirm === 'rto'}
+        onOpenChange={(o) => !o && setConfirm(null)}
+        title={list.row.rtoTitle}
+        body={list.row.rtoBody}
+        confirmLabel={list.row.rtoConfirm}
+        cancelLabel={list.row.keepShipment}
+        onConfirm={() => onReturnToSender?.()}
+      />
       {importedPaid ? (
         <MarkImportedPaidDialog
           {...importedPaid}

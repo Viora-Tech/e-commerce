@@ -75,6 +75,8 @@ const ORDER_ACTIONS = {
   markNotDelivered: { group: 'ship', icon: RotateCcw },
   // Red like Cancel order, but kept in Ship beside the other courier actions (owner, 12 Dec 2026).
   cancelShipment: { group: 'ship', icon: PackageX, danger: true },
+  // After pickup, in Cancel shipment's place, for a courier that takes an RTO over its API.
+  returnToSender: { group: 'ship', icon: Undo, danger: true },
   // 3. Payment
   markPaid: { group: 'payment', icon: CircleCheck },
   sendOrderLink: { group: 'payment', icon: LinkIcon },

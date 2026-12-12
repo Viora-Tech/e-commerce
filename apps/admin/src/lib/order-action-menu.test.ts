@@ -37,6 +37,17 @@ describe('order action menu (owner, 12 Dec 2026)', () => {
     expect(print?.destructive).toBeUndefined()
   })
 
+  it("shows Return to sender (RTO) red in Ship, in Cancel shipment's place", () => {
+    const items = orderActionItems(
+      labels,
+      { returnToSender: { onSelect: () => {} } },
+      { groupLabels: groups },
+    )
+    expect(items[0]?.heading).toBe(groups.ship)
+    expect(items[0]?.label).toBe('Return to sender (RTO)')
+    expect(items[0]?.destructive).toBe(true)
+  })
+
   it('leaves out an action passed as false', () => {
     const items = orderActionItems(labels, { printLabel: false, cancelShipment: undefined })
     expect(items).toEqual([])

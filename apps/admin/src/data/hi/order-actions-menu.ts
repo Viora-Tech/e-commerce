@@ -22,6 +22,7 @@ export default [
       addTracking: 'ट्रैकिंग जोड़ें',
       markNotDelivered: 'डिलीवर नहीं हुआ मार्क करें',
       cancelShipment: 'शिपमेंट रद्द करें',
+      returnToSender: 'भेजने वाले को लौटाएं (RTO)',
       markPaid: 'पेमेंट हो गया मार्क करें',
       sendOrderLink: 'ऑर्डर का लिंक भेजें',
       resendConfirmation: 'ऑर्डर कन्फ़र्मेशन दोबारा भेजें',

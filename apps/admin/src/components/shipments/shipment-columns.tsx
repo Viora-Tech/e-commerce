@@ -43,6 +43,8 @@ export type ShipmentRow = {
   trackingUrl: string | null
   /** The courier app takes cancellations over its API. */
   courierCancels: boolean
+  /** After pickup the courier takes Return to sender (RTO) over its API (`rto_after_pickup`). */
+  courierReturns?: boolean
   /** On a pickup (To be picked up): it can go back to Booked, unless `pickupByCourier`. */
   onPickup?: boolean
   /** The courier's name when it schedules its own pickup at booking (RapidShyp). */
@@ -102,6 +104,7 @@ export const rowFromShipment = (s: ShipmentItem): ShipmentRow => ({
   labelUrl: s.labelUrl,
   trackingUrl: s.trackingUrl,
   courierCancels: s.courierCancels,
+  courierReturns: s.courierReturns,
   onPickup: s.pickupId !== null,
   pickupByCourier: s.pickupByCourier,
   waybill: s.waybill,

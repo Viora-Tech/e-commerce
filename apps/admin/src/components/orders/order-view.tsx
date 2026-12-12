@@ -204,6 +204,12 @@ export default function OrderView({
       () => shippingCopy.cancelled,
     )
   }
+  const handleReturnToSender = () =>
+    shipmentId &&
+    handleCourier(
+      () => api.orders.sendBackShipment({ shipmentId }),
+      () => listCopy.row.rtoDone,
+    )
 
   // Render logic
   // #1012: "Ships from" leads only while a parcel waits on a transfer; archive works on imports too.
@@ -225,6 +231,12 @@ export default function OrderView({
     Boolean(shipmentId && order.shipment?.labelUrl) &&
     order.shipment?.cancelBlock !== 'cancelled' &&
     order.shipment?.cancelBlock !== 'settled'
+  /* Picked up (one live label): no Cancel shipment; Return to sender (RTO) when the courier takes
+     one over its API, else the shipment card says to ask the courier (owner, 12 Dec 2026). */
+  const pickedUp =
+    liveShipment &&
+    order.shipment?.cancelBlock === 'picked_up' &&
+    liveLabels(order.partShipping).length <= 1
   const live = order.status !== 'cancelled' && !readOnly
   const owed = order.balance.balancePaise
   const canCollect = live && owed > 0
@@ -312,7 +324,10 @@ export default function OrderView({
               onShip={canShip ? handleShip : undefined}
               /* Offered while a booking is live, as in the orders list; once the courier
                  no longer takes the cancel (picked up, on a manifest), it says why. */
-              onCancelShipment={liveShipment ? handleCancelShipment : undefined}
+              onCancelShipment={liveShipment && !pickedUp ? handleCancelShipment : undefined}
+              onReturnToSender={
+                pickedUp && order.shipment?.courierReturns ? handleReturnToSender : undefined
+              }
               shipmentChoices={liveLabels(order.partShipping)}
               cancelShipmentBlocked={
                 liveShipment && order.shipment?.cancelBlock

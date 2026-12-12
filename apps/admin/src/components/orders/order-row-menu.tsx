@@ -34,6 +34,7 @@ import { ORDER_MENU_CLASS, orderActionItems } from '@/lib/order-action-menu'
 import {
   canRemindToPay,
   listCancelsShipment,
+  listReturnsShipment,
   nextOrderMove,
   type OrderMove,
   orderUndos,
@@ -62,6 +63,8 @@ type OrderRowMenuProps = {
     labelLive?: boolean | null | undefined
     /** The latest booking's live label link (the order page's Print label); null once it ends. */
     labelHref?: string | null | undefined
+    /** The latest booking's courier takes Return to sender (RTO) after pickup (Delhivery). */
+    courierReturns?: boolean | null | undefined
     /** Fulfilment held (#1011): nothing is packed or booked until it is released. */
     onHold?: boolean | null | undefined
     /** A read-only import: shipping, moves and cancel happen on its page, after taking it over. */
@@ -85,6 +88,7 @@ type OrderRowMenuProps = {
 
 type Dialog =
   | 'cancelShipment'
+  | 'rto'
   | 'addTags'
   | 'removeTags'
   | 'remind'
@@ -209,6 +213,19 @@ export default function OrderRowMenu({
     }
   }
 
+  const handleReturnToSender = async () => {
+    try {
+      const full = await api.orders.get({ id: order.id })
+      const shipmentId = full?.shipment?.id
+      if (!shipmentId) return void toast.error(list.row.noShipment)
+      await api.orders.sendBackShipment({ shipmentId })
+      toast.success(list.row.rtoDone)
+      onChanged()
+    } catch (err) {
+      toast.error(errorText(err, list.bulk.failed))
+    }
+  }
+
   const handleArchive = async (archived: boolean) => {
     try {
       await api.orders.archiveMany({ ids: [order.id], archived })
@@ -261,6 +278,8 @@ export default function OrderRowMenu({
   // Same rule as the order page: a courier label that is still live (not cancelled, delivered or
   // back). A tracking number typed by hand is undone with Mark as unfulfilled instead.
   const canCancelShipment = open && canPack && listCancelsShipment(order)
+  // Picked up: Return to sender (RTO) only for a courier that takes one over its API.
+  const canReturnToSender = open && canPack && listReturnsShipment(order)
   // The order page's rule (not shipped yet, or packed under a live label the cancel takes with
   // it) and grant, so both offer the same cancel.
   const cancellable =
@@ -333,6 +352,7 @@ export default function OrderRowMenu({
             printLabel: !order.importedFrom &&
               Boolean(order.labelHref) && { href: order.labelHref ?? '', newTab: true },
             cancelShipment: canCancelShipment && { onSelect: () => setDialog('cancelShipment') },
+            returnToSender: canReturnToSender && { onSelect: () => setDialog('rto') },
             markPaid: moveTo('paid'),
             resendConfirmation: resendable && { onSelect: () => setDialog('resend') },
             sendReminder: remindable && { onSelect: () => setDialog('remind') },
@@ -396,6 +416,17 @@ export default function OrderRowMenu({
         cancelLabel={list.row.keepShipment}
         stopPropagation
         onConfirm={handleCancelShipment}
+      />
+      <ConfirmDialog
+        tone="destructive"
+        open={dialog === 'rto'}
+        onOpenChange={(o) => !o && setDialog(null)}
+        title={list.row.rtoTitle}
+        body={list.row.rtoBody}
+        confirmLabel={list.row.rtoConfirm}
+        cancelLabel={list.row.keepShipment}
+        stopPropagation
+        onConfirm={handleReturnToSender}
       />
       <ConfirmDialog
         open={tagging}

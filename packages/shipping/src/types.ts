@@ -334,6 +334,14 @@ export type ShippingCapability =
   /** Book a courier to collect a customer return from the shopper (a reverse pickup). */
   | 'reverse_pickup'
   /**
+   * After pickup and before delivery, `cancel` turns the parcel into a return to the store (RTO)
+   * instead of being refused. Only for a courier whose docs say so: Delhivery's Cancel Order API
+   * takes In Transit and Pending packages and moves a prepaid or COD one to "Returned". The admin
+   * then offers "Return to sender (RTO)" (core `returnShipmentToSender`); without it a picked-up
+   * parcel's RTO is asked for in the courier's own panel (owner, 12 Dec 2026).
+   */
+  | 'rto_after_pickup'
+  /**
    * The courier schedules its own pickup as part of every booking (RapidShyp, Shiprocket). That
    * pickup can't be taken back over its API, so the admin never offers "Move back to Booked" for
    * its parcels, nor Create pickup once one is on a pickup; only cancelling the shipment stops it

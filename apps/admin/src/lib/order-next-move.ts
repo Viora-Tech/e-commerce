@@ -48,24 +48,43 @@ const ENDED_DELIVERY: ReadonlySet<string> = new Set([
 ])
 const BOOKED: ReadonlySet<string> = new Set(['fulfilled', 'partially_fulfilled', 'shipped'])
 
-/**
- * The orders list's "Cancel shipment": the order page's rule, a label bought from a courier that
- * is still live. A tracking number typed by hand (no label) or no shipment at all is undone with
- * Mark as unfulfilled instead; offering a cancel there only ended in an error.
- */
-export function listCancelsShipment(o: {
+/** Picked up and on its way: a cancel now is a return to the store (RTO), never a cancel. */
+const MOVING: ReadonlySet<string> = new Set(['picked_up', 'in_transit', 'out_for_delivery'])
+
+type RowBooking = {
   status: string
   fulfillmentStatus: string | null
   deliveryStatus?: string | null | undefined
   labelLive?: boolean | null | undefined
-}): boolean {
-  return (
-    o.status === 'open' &&
-    BOOKED.has(o.fulfillmentStatus ?? '') &&
-    Boolean(o.deliveryStatus) &&
-    !ENDED_DELIVERY.has(o.deliveryStatus ?? '') &&
-    o.labelLive === true
-  )
+}
+
+/** An open, packed order whose latest booking is a courier label not yet ended. */
+const liveBooking = (o: RowBooking): boolean =>
+  o.status === 'open' &&
+  BOOKED.has(o.fulfillmentStatus ?? '') &&
+  Boolean(o.deliveryStatus) &&
+  !ENDED_DELIVERY.has(o.deliveryStatus ?? '') &&
+  o.labelLive === true
+
+/**
+ * The orders list's "Cancel shipment": the order page's rule, a label bought from a courier that
+ * is still live and still at the store (`created`; core `cancelBlock` refuses a cancel once the
+ * courier has it). A tracking number typed by hand (no label) or no shipment at all is undone
+ * with Mark as unfulfilled instead; offering a cancel there only ended in an error.
+ */
+export function listCancelsShipment(o: RowBooking): boolean {
+  return liveBooking(o) && !MOVING.has(o.deliveryStatus ?? '')
+}
+
+/**
+ * The orders list's "Return to sender (RTO)": picked up, not delivered, and the courier turns a
+ * cancel after pickup into a return over its API (`courierReturns`, Delhivery). Any other
+ * courier's RTO is asked for in its own panel, so the row offers nothing (owner, 12 Dec 2026).
+ */
+export function listReturnsShipment(
+  o: RowBooking & { courierReturns?: boolean | null | undefined },
+): boolean {
+  return liveBooking(o) && MOVING.has(o.deliveryStatus ?? '') && o.courierReturns === true
 }
 
 /** Courier statuses after which a label no longer holds the items (core `undoPacked`'s ENDED). */

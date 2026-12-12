@@ -9,6 +9,7 @@ import {
   UNFULFILLED_STATUSES,
   UNPAID_PAYMENT_STATUSES,
 } from '@commerce/core'
+import { getRegistries } from '@commerce/core/registries'
 import { startOfDay } from '@commerce/dates'
 import type { StoreTx } from '@commerce/db'
 import { address, customer, media, order, orderLine, productMedia, variant } from '@commerce/db'
@@ -52,6 +53,18 @@ type LabelShipment = {
 /* A label no longer prints once the booking is cancelled, delivered or back (the order page's
    `cancelBlock` cancelled / settled). */
 const LABEL_DONE: ReadonlySet<string> = new Set(['cancelled', 'delivered', 'rto'])
+
+/**
+ * The row ⋯ "Return to sender (RTO)": the latest booking's courier turns a cancel after pickup
+ * into a return (`rto_after_pickup`, Delhivery). The menu shows it only once the parcel is
+ * picked up (owner, 12 Dec 2026: only actions valid right now).
+ */
+export function rowCourierReturns(s: Pick<LabelShipment, 'provider'> | null): boolean {
+  if (!s?.provider) return false
+  return (
+    getRegistries().shipping.get(s.provider)?.capabilities.includes('rto_after_pickup') ?? false
+  )
+}
 
 /**
  * The row's Print label link: the order page's (`shipmentLabelUrl`, so RapidShyp and keyed
@@ -141,7 +154,11 @@ function orderRows(tx: StoreTx, input: OrderListPageInput) {
     .limit(input.perPage)
     .offset((input.page - 1) * input.perPage)
     .then((rows) =>
-      rows.map(({ labelShipment, ...row }) => ({ ...row, labelHref: rowLabelHref(labelShipment) })),
+      rows.map(({ labelShipment, ...row }) => ({
+        ...row,
+        labelHref: rowLabelHref(labelShipment),
+        courierReturns: rowCourierReturns(labelShipment),
+      })),
     )
 }
 

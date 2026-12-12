@@ -24,6 +24,7 @@ export const orderActionsMenuContent = {
     addTracking: 'Add tracking',
     markNotDelivered: 'Mark as not delivered',
     cancelShipment: 'Cancel shipment',
+    returnToSender: 'Return to sender (RTO)',
     markPaid: 'Mark as paid',
     sendOrderLink: 'Send order link',
     resendConfirmation: 'Resend order confirmation',
