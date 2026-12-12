@@ -40,6 +40,7 @@ export const orderActionsMenuContent = {
     restore: 'Restore order',
     export: 'Export as CSV',
     cancel: 'Cancel order',
+    deleteOrder: 'Delete order',
     deleteDraft: 'Delete draft',
   } satisfies Record<OrderActionId, string>,
   /** The bulk menus' plural forms; the rest read the same as on one order. */

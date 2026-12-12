@@ -63,6 +63,13 @@ describe('system roles', () => {
     expect(canNeedApproval(permissions.CUSTOMERS_SIGN_IN_AS)).toBe(false)
   })
 
+  it('gives "Delete order" to the owner only', () => {
+    for (const r of SYSTEM_ROLES) {
+      expect(r.permissions.includes(permissions.ORDERS_DELETE)).toBe(r.slug === 'owner')
+    }
+    expect(permissions.ORDERS_DELETE).toBe('orders.delete')
+  })
+
   it('limits staff to fulfilment work', () => {
     const staff = SYSTEM_ROLES.find((r) => r.slug === 'staff')
     expect(staff?.permissions).toContain(permissions.ORDERS_FULFIL)

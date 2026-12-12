@@ -75,6 +75,8 @@ type OrderActionsProps = {
   onArchive?: (() => void) | undefined
   /** Opens "Cancel order" (reason, restock, notify, refund); undefined once it cannot be cancelled. */
   onCancel?: (() => void) | undefined
+  /** Opens "Delete order": only on a cancelled, archived or test order, for the owner. */
+  onDelete?: (() => void) | undefined
   /** Opens "Hold fulfilment" (#1011); undefined when it cannot be held (or already is). */
   onHold?: (() => void) | undefined
   /** Opens the order edit page; undefined when the order cannot be edited. */
@@ -126,6 +128,7 @@ export default function OrderActions({
   onDuplicate,
   onArchive,
   onCancel,
+  onDelete,
   onHold,
   onEdit,
   invoicesHref,
@@ -271,6 +274,7 @@ export default function OrderActions({
               undos.restore &&
               !readOnly && { disabled: busy, onSelect: onRestore },
             cancel: onCancel && { disabled: busy, onSelect: onCancel },
+            deleteOrder: onDelete && { disabled: busy, onSelect: onDelete },
           },
           // Apps' actions show on imported orders too, as on the Orders list's row menu: each
           // action's own conditions decide (GST invoices bills imported orders as well).

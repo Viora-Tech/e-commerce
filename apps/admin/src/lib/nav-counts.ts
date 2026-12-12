@@ -50,6 +50,7 @@ const COUNT_CHANGING_CALLS: ReadonlySet<string> = new Set([
   'orders.collectPayment',
   'orders.archiveMany',
   'orders.deleteTestOrders',
+  'orders.deleteOrder',
   // Drafts: the Drafts count.
   'orders.convertDraft',
   'orders.deleteDraft',

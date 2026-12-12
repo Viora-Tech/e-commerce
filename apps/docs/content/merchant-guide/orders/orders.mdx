@@ -327,6 +327,28 @@ Carts that were left behind are under **Orders → Abandoned checkouts**. See [A
   order** to back out. Cancelling returns unpacked items to stock. It doesn't refund money on
   its own: refund any payment separately.
 
+## Delete an order
+
+Only the store owner can delete an order, and only one that is **cancelled**, **archived** or a
+**test** order. Open the order, select **More actions → Delete order** (red, under **Cancel
+order**), or use **Delete order** in the order's **⋯** menu on the Orders list. Open and
+completed orders don't show it: cancel or archive the order first.
+
+The dialog lists what goes: the order, its items, notes and timeline, its payment and refund
+records, parcels, shipments and courier bookings, returns, message history and GST queue
+entries. Type the order number (for example `2573`) to turn on the red **Delete order** button.
+This can't be undone. The deletion is recorded in **Settings → Activity log** with the order
+number, total, customer email and who deleted it.
+
+- **Stock doesn't change.** A cancelled order already put its unpacked items back. For an
+  archived or test order that still held stock, adjust stock yourself if needed.
+- **GST invoices.** An order with an issued GST invoice can't be deleted: void the invoice with a
+  credit note first. Numbered GST documents (invoices, credit notes, cancelled invoices) must be
+  kept for your GST returns, so an order that has any can't be deleted at all. Archive it
+  instead.
+- **Store credit, loyalty points and gift cards** given or spent on the order stay on the
+  customer's balance; they just lose the link to the order.
+
 ## Common problems and fixes
 
 | Problem | Why it happens | Fix |

@@ -1,4 +1,4 @@
-/** SOURCE OF TRUTH: canTakeOver, canMarkImportedPaid, importedDuePaise, canStaffCancel, cancelsWithoutRefund, canEditOrder, editsAfterShipping, shippingAddressSettled, canHoldFulfillment — WHAT: which orders staff may take over, cancel, edit and hold / WHY: the admin hides the actions and the server refuses them by the same rules; pure, so the browser can import it (`@commerce/core/order-edit-rules`) */
+/** SOURCE OF TRUTH: canTakeOver, canMarkImportedPaid, importedDuePaise, canStaffCancel, cancelsWithoutRefund, canEditOrder, editsAfterShipping, shippingAddressSettled, canHoldFulfillment, orderDeletable — WHAT: which orders staff may take over, cancel, edit, hold and delete / WHY: the admin hides the actions and the server refuses them by the same rules; pure, so the browser can import it (`@commerce/core/order-edit-rules`) */
 import { UNFULFILLED_STATUSES } from './aggregate-status'
 
 type OrderFacts = { importedFrom: string | null; status: string; fulfillmentStatus: string }
@@ -104,4 +104,18 @@ export type FulfillmentHoldReason = (typeof FULFILLMENT_HOLD_REASONS)[number]
 /** "Hold fulfilment": open, worked here, and something is still left to pack. */
 export function canHoldFulfillment(o: OrderFacts): boolean {
   return o.importedFrom === null && notShipped(o)
+}
+
+/**
+ * "Delete order" (owner, 12 Dec 2026): a placed order that is cancelled, archived or a test
+ * order. Drafts are deleted from Drafts; an open or completed order is cancelled or archived
+ * first. The admin menus show it only then and `deleteOrder` refuses anything else.
+ */
+export function orderDeletable(o: {
+  status: string
+  archivedAt?: Date | string | null | undefined
+  isTest?: boolean | null | undefined
+}): boolean {
+  if (o.status === 'draft') return false
+  return o.status === 'cancelled' || Boolean(o.archivedAt) || Boolean(o.isTest)
 }

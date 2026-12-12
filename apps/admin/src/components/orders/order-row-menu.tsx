@@ -1,6 +1,6 @@
 'use client'
 
-import { canStaffCancel } from '@commerce/core/order-edit-rules'
+import { canStaffCancel, orderDeletable } from '@commerce/core/order-edit-rules'
 import { permissions } from '@commerce/core/permissions'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
@@ -11,6 +11,7 @@ import TagInput from '@/components/fields/tag-input'
 import type { ActionItem } from '@/components/layout/action-menu'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
 import CancelOrderDialog from '@/components/orders/cancel-order-dialog'
+import DeleteOrderDialog from '@/components/orders/delete-order-dialog'
 import MarkDeliveredDialog from '@/components/orders/mark-delivered-dialog'
 import type { OrderDetail } from '@/components/orders/order-detail-types'
 import type { SendChannel } from '@/components/orders/reminder-channel-picker'
@@ -57,6 +58,8 @@ type OrderRowMenuProps = {
     onHold?: boolean | null | undefined
     /** A read-only import: shipping, moves and cancel happen on its page, after taking it over. */
     importedFrom?: string | null
+    /** Paid on a gateway's test keys: "Delete order" applies whatever its status. */
+    isTest?: boolean | null | undefined
   }
   /** Installed apps' actions for this order; shown last under one "Apps" heading. */
   appItems: readonly ActionItem[]
@@ -70,7 +73,7 @@ type OrderRowMenuProps = {
   onChanged: () => void
 }
 
-type Dialog = 'cancelShipment' | 'addTags' | 'removeTags' | 'remind' | 'deliver' | null
+type Dialog = 'cancelShipment' | 'addTags' | 'removeTags' | 'remind' | 'deliver' | 'delete' | null
 
 const SHIPPABLE = ['unfulfilled', 'partially_fulfilled']
 const PAID = ['paid', 'partially_paid']
@@ -248,6 +251,8 @@ export default function OrderRowMenu({
   const detailHref = routes.orders.detail(order.id)
 
   const canArchive = hasPermission(permissions.ORDERS_WRITE)
+  // The order page's rule: cancelled, archived or test, and the owner's grant (12 Dec 2026).
+  const canDelete = orderDeletable(order) && hasPermission(permissions.ORDERS_DELETE)
   const tagging = dialog === 'addTags' || dialog === 'removeTags'
 
   return (
@@ -304,6 +309,7 @@ export default function OrderRowMenu({
                   handleUndo(() => api.orders.restore({ id: order.id }), detail.actions.restored),
               },
             cancel: cancellable && { onSelect: handleOpenCancel },
+            deleteOrder: canDelete && { onSelect: () => setDialog('delete') },
           },
           {
             apps: [...automation.items([order.id]), ...appItems],
@@ -323,6 +329,12 @@ export default function OrderRowMenu({
         stopPropagation
         onClose={() => setDialog(null)}
         onDone={onChanged}
+      />
+      <DeleteOrderDialog
+        order={dialog === 'delete' ? order : null}
+        stopPropagation
+        onClose={() => setDialog(null)}
+        onDeleted={onChanged}
       />
       <CancelOrderDialog
         order={cancelling}

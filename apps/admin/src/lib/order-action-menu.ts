@@ -93,6 +93,8 @@ const ORDER_ACTIONS = {
   export: { group: 'organise', icon: Download },
   // 5. Danger: always last, red. (A red action may also sit in its own group: Cancel shipment.)
   cancel: { group: 'danger', icon: CancelCircle, danger: true },
+  // Only on a cancelled, archived or test order (owner, 12 Dec 2026); owner-only.
+  deleteOrder: { group: 'danger', icon: Trash2, danger: true },
   deleteDraft: { group: 'danger', icon: Trash2, danger: true },
 } as const satisfies Record<string, OrderActionDef>
 

@@ -700,6 +700,8 @@ export const ACTION_DOCS: Record<string, string> = {
     "Book the parcel with the courier picked in the Create shipment flow (the store's first courier when none is named); the parcel's items are packed and the shopper is told.",
   'orders.deleteDraft': 'Delete one draft order; placed orders cannot be deleted this way.',
   'orders.deleteDrafts': "The list's bulk delete; ids that are no longer drafts are skipped.",
+  'orders.deleteOrder':
+    'Delete a cancelled, archived or test order for good, with every row hanging off it; the merchant types the order number back.',
   'orders.deleteTestOrders':
     '"Delete test orders": removes every order of this store paid on a gateway\'s test keys (is_test), with its dependent rows.',
   'orders.draftMarket':

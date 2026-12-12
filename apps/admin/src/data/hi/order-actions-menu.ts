@@ -38,6 +38,7 @@ export default [
       restore: 'ऑर्डर वापस लाएं',
       export: 'CSV में एक्सपोर्ट करें',
       cancel: 'ऑर्डर कैंसिल करें',
+      deleteOrder: 'ऑर्डर हटाएँ',
       deleteDraft: 'ड्राफ़्ट हटाएँ',
     },
     bulk: {
