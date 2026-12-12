@@ -1,6 +1,6 @@
 ---
 title: Split a charge yourself
-description: The five ways a charge is shared across products, with a worked example for each, and what happens when a split can't be done.
+description: The six ways a charge is shared across products, with a worked example for each, and what happens when a split can't be done.
 ---
 
 # Split a charge yourself
@@ -22,6 +22,7 @@ flowchart LR
   m -->|"By weight"| w["heavier = more"]
   m -->|"By value"| v["dearer = more"]
   m -->|"By quantity"| q["same per unit"]
+  m -->|"Equally"| e["same per product"]
   m -->|"Only some products"| s["by value, ticked only"]
   m -->|"Amount per product"| a["you type each share"]
 ```
@@ -41,15 +42,21 @@ One charge of **₹1,000**, on an order with three products:
 | Stole | 5 | 5,000 | 200 g | 1,000 g |
 | **Total** | **8** | **10,000** | | **4,000 g** |
 
-## The five splits
+## The six splits
 
 | Split | How it shares ₹1,000 | Shawl | Rug | Stole | Use it for |
 | --- | --- | --- | --- | --- | --- |
 | **By weight** | By total weight: 600 : 2,400 : 1,000 | ₹150 (₹75 a unit) | ₹600 | ₹250 (₹50 a unit) | Freight and insurance (default). |
 | **By value** | By goods value: 3,000 : 2,000 : 5,000 | ₹300 (₹150 a unit) | ₹200 | ₹500 (₹100 a unit) | Customs duty and most charges (default). |
 | **By quantity** | The same for every unit: ₹1,000 ÷ 8 = ₹125 | ₹250 | ₹125 | ₹625 | Per-piece charges, like labelling. |
+| **Equally** | The same for every product, however many units or whatever the price: ₹1,000 ÷ 3. The paise left over go to the first product | ₹333.34 (₹166.67 a unit) | ₹333.33 | ₹333.33 (₹66.67 a unit) | A flat fee per product, like a test report or a certificate for each model. |
 | **Only some products** | By value, among the ticked products only. Shawl and Rug ticked: 3,000 : 2,000 | ₹600 | ₹400 | ₹0 | A charge that belongs to a few products. |
 | **Amount per product** | Exactly what you type. | ₹100 | ₹700 | ₹200 | A bill that already shows the amount per product. |
+
+**By quantity or Equally?** By quantity gives every unit the same share, so a line of 5 units
+takes 5 times what a line of 1 unit takes. Equally gives every product line the same share, so
+₹12,000 on 2 products is ₹6,000 each, and each product's share is then spread over its own
+units.
 
 ## Change the split
 
@@ -62,11 +69,11 @@ On the purchase order (**Charges**) or the inbound shipment (**Shared charges**)
 
 ### Pick the split
 
-Open **Split across products** and pick one of the five.
+Open **Split across products** and pick one of the six.
 
 <Screenshot
   name="Split across products choices"
-  caption="The Add charge dialog with Split across products open, showing By weight, By value, By quantity, Only some products and Amount per product."
+  caption="The Add charge dialog with Split across products open, showing By weight, By value, By quantity, Equally, Only some products and Amount per product."
 />
 
 ### For Only some products, tick the products

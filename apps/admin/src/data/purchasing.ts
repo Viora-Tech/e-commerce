@@ -376,6 +376,7 @@ export const chargesContent = {
     by_weight: 'By weight',
     by_value: 'By value',
     by_quantity: 'By quantity',
+    equally: 'Equally',
     specific_lines: 'Only some products',
     manual: 'Amount per product',
   } satisfies Record<SplitMethod, string>,

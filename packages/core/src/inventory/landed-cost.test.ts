@@ -292,6 +292,67 @@ describe('computeLandedCosts', () => {
     expect(r.charges[0]?.splits.map((s) => s.amountPaise)).toEqual([0, 750, 250])
   })
 
+  it('splits equally per line, whatever the quantity or price', () => {
+    const lines = [
+      line('a', { quantity: 1, goodsPaise: 100_000 }),
+      line('b', { quantity: 4, goodsPaise: 900_000 }),
+    ]
+    const r = computeLandedCosts(lines, [
+      charge({ amountPaise: 1_200_000, splitMethod: 'equally', lineIds: ['a', 'b'] }),
+    ])
+    expect(r.warnings).toEqual([])
+    expect(r.charges[0]?.method).toBe('equally')
+    expect(r.charges[0]?.splits.map((s) => s.amountPaise)).toEqual([600_000, 600_000])
+    // Each line's share then spreads over its own units: 1,000 + 6,000 ÷ 1 and (9,000 + 6,000) ÷ 4.
+    expect(r.lines.map((l) => l.landedUnitPaise)).toEqual([700_000, 375_000])
+  })
+
+  it('gives the leftover paise of an equal split to the earliest lines, summing exactly', () => {
+    const lines = [line('a'), line('b'), line('c')]
+    const r = computeLandedCosts(lines, [charge({ amountPaise: 1000, splitMethod: 'equally' })])
+    expect(r.charges[0]?.splits.map((s) => s.amountPaise)).toEqual([334, 333, 333])
+    const four = computeLandedCosts(
+      [...lines, line('d')],
+      [charge({ amountPaise: 1003, splitMethod: 'equally', lineIds: ['a', 'b', 'c', 'd'] })],
+    )
+    const parts = four.charges[0]?.splits.map((s) => s.amountPaise) ?? []
+    expect(parts).toEqual([251, 251, 251, 250])
+    expect(sum(parts)).toBe(1003)
+    // A supplier credit splits the same way, negated.
+    const credit = computeLandedCosts(lines, [
+      charge({ amountPaise: -1000, splitMethod: 'equally' }),
+    ])
+    expect(credit.charges[0]?.splits.map((s) => s.amountPaise)).toEqual([-334, -333, -333])
+  })
+
+  it('splits a shipment charge equally across lines from several orders, skipping samples', () => {
+    // Two purchase orders in one shipment: PO 1 has a and s (a free sample), PO 2 has b and c.
+    const lines = [
+      line('a', { quantity: 10, goodsPaise: 500_000 }),
+      line('s', { quantity: 1, goodsPaise: 0, free: true }),
+      line('b', { quantity: 2, goodsPaise: 40_000 }),
+      line('c', { quantity: 50, goodsPaise: 2_000_000 }),
+    ]
+    const r = computeLandedCosts(lines, [
+      charge({
+        id: 'cha',
+        amountPaise: 100_000,
+        splitMethod: 'equally',
+        lineIds: ['a', 's', 'b', 'c'],
+      }),
+      charge({ id: 'po2', amountPaise: 1_001, splitMethod: 'equally', lineIds: ['b', 'c'] }),
+    ])
+    expect(r.warnings).toEqual([])
+    expect(r.charges[0]?.splits).toEqual([
+      { lineId: 'a', amountPaise: 33_334 },
+      { lineId: 'b', amountPaise: 33_333 },
+      { lineId: 'c', amountPaise: 33_333 },
+    ])
+    expect(r.charges[1]?.splits.map((s) => s.amountPaise)).toEqual([501, 500])
+    expect(r.lines.find((l) => l.lineId === 's')?.chargesPaise).toBe(0)
+    expect(sum(r.lines.map((l) => l.chargesPaise))).toBe(101_001)
+  })
+
   it('takes manual amounts that add up, and falls back to value when they do not', () => {
     const lines = [line('a', { goodsPaise: 100 }), line('b', { goodsPaise: 100 })]
     const ok = computeLandedCosts(lines, [
@@ -485,5 +546,8 @@ describe('defaults and input rules', () => {
     expect(
       PurchaseChargeInputSchema.safeParse({ ...ok, splitMethod: 'specific_lines' }).success,
     ).toBe(false)
+    expect(PurchaseChargeInputSchema.safeParse({ ...ok, splitMethod: 'equally' }).success).toBe(
+      true,
+    )
   })
 })
