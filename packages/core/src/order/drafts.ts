@@ -24,6 +24,7 @@ import { takeDraftNumber, takeOrderNumber } from './order-number'
 import { PaymentTermsSchema, paymentDueAt } from './payment-terms'
 import { recomputeOrderStatuses } from './recompute'
 import { releaseReserved } from './routing-service'
+import { assertOrderInStore } from './store-scope'
 
 /**
  * Draft orders: an order a merchant builds by hand (phone order, WhatsApp
@@ -390,6 +391,7 @@ export async function convertDraft(
   // Locked, so a delete or a second conversion of the same draft waits for this one.
   const [o] = await ctx.tx.select().from(order).where(eq(order.id, id)).for('update')
   if (!o) return null
+  assertOrderInStore(ctx, o)
   if (o.status !== 'draft') throw new DraftNotEditable(id, ctx.storeId)
   // A shopper's unpaid checkout ("Convert to order (unpaid)"): placed as it was checked out, its
   // discount already counted and its payment attempt kept, so a later payment still lands on it.

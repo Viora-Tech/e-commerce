@@ -90,6 +90,7 @@ export {
   storesWithWhatsappAppSyncDue,
 } from './resolve-store'
 export * from './returns-schema'
+export { connectionRole } from './rls-role'
 export * from './rollout-schema'
 export * from './schema'
 export * from './search-console-schema'

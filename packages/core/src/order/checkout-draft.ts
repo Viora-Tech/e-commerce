@@ -12,6 +12,7 @@ import { routeAndBillDraft } from './draft-place'
 import { releaseDraftHold } from './draft-reserve'
 import { itemsKey } from './duplicate-checkout'
 import { takeOrderNumber } from './order-number'
+import { assertOrderInStore } from './store-scope'
 
 const HOUR_MS = 3_600_000
 const DAY_MS = 86_400_000
@@ -55,7 +56,14 @@ export async function findSameItemsDraft(
   const rows = await ctx.tx
     .select({ id: order.id, draftNumber: order.draftNumber })
     .from(order)
-    .where(and(openCheckoutDraftWhere(), gte(order.lastActivityAt, since), match))
+    .where(
+      and(
+        eq(order.storeId, ctx.storeId),
+        openCheckoutDraftWhere(),
+        gte(order.lastActivityAt, since),
+        match,
+      ),
+    )
     .orderBy(desc(order.lastActivityAt))
     .limit(20)
   if (rows.length === 0) return null
@@ -132,7 +140,10 @@ export async function convertCheckoutDraft(
   now = new Date(),
 ): Promise<number | null> {
   const [o] = await ctx.tx.select().from(order).where(eq(order.id, id)).for('update')
-  if (!o || !isCheckoutDraft(o)) return null
+  if (!o) return null
+  // The number below comes from ctx.storeId's counter: never hand it to another store's order.
+  assertOrderInStore(ctx, o)
+  if (!isCheckoutDraft(o)) return null
   const lines = await ctx.tx.select().from(orderLine).where(eq(orderLine.orderId, id))
   // Its hold is given back first, so the stock below is held once, for the order.
   await releaseDraftHold(ctx, o)

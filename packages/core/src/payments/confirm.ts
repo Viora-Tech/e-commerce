@@ -6,6 +6,7 @@ import { captureHeldStoreCredit } from '../customers/store-credit-checkout'
 import { OutOfStock } from '../errors'
 import { convertCheckoutDraft, isCheckoutDraft } from '../order/checkout-draft'
 import { recomputeOrderStatuses } from '../order/recompute'
+import { assertOrderInStore } from '../order/store-scope'
 import { insertOutboxEvent } from '../outbox/write'
 import { gatewayAmountShort } from './presentment-charge'
 import { isSplitTender, SPLIT_TENDER_PROVIDERS } from './split-tender'
@@ -66,13 +67,18 @@ type PaymentRef =
   | { providerRef: string; idempotencyKey?: string | null | undefined }
   | { paymentId: string }
 
-/** The attempt a gateway reference (or its idempotency key) names, or a payment id as given. */
+/**
+ * The attempt a gateway reference (or its idempotency key) names, or a payment id as given.
+ * Always within `ctx.storeId`: two stores on one gateway account get each other's webhooks, and a
+ * lookup by reference alone on a connection that bypasses RLS found the other store's attempt
+ * (Claw Gears draft converted as Waimers #2573, 10 Dec 2026).
+ */
 export async function findPaymentId(ctx: StoreContext, ref: PaymentRef): Promise<string | null> {
   if ('paymentId' in ref) return ref.paymentId
   const [byRef] = await ctx.tx
     .select({ id: payment.id })
     .from(payment)
-    .where(eq(payment.providerRef, ref.providerRef))
+    .where(and(eq(payment.storeId, ctx.storeId), eq(payment.providerRef, ref.providerRef)))
   if (byRef) return byRef.id
   // The gateway call succeeded but recording its reference did not: the key the
   // adapter stored on the gateway object still finds the attempt.
@@ -80,7 +86,7 @@ export async function findPaymentId(ctx: StoreContext, ref: PaymentRef): Promise
   const [byKey] = await ctx.tx
     .select({ id: payment.id })
     .from(payment)
-    .where(eq(payment.idempotencyKey, ref.idempotencyKey))
+    .where(and(eq(payment.storeId, ctx.storeId), eq(payment.idempotencyKey, ref.idempotencyKey)))
   return byKey?.id ?? null
 }
 
@@ -132,11 +138,12 @@ export async function applyPaymentStatus(
   const [head] = await ctx.tx
     .select({ orderId: payment.orderId })
     .from(payment)
-    .where(eq(payment.id, id))
+    .where(and(eq(payment.id, id), eq(payment.storeId, ctx.storeId)))
   if (!head) return null
   const [o] = await ctx.tx
     .select({
       id: order.id,
+      storeId: order.storeId,
       status: order.status,
       draftSource: order.draftSource,
       balancePaidAt: order.balancePaidAt,
@@ -144,7 +151,12 @@ export async function applyPaymentStatus(
     .from(order)
     .where(eq(order.id, head.orderId))
     .for('update')
-  const [p] = await ctx.tx.select().from(payment).where(eq(payment.id, id)).for('update')
+  if (o) assertOrderInStore(ctx, o)
+  const [p] = await ctx.tx
+    .select()
+    .from(payment)
+    .where(and(eq(payment.id, id), eq(payment.storeId, ctx.storeId)))
+    .for('update')
   if (!p || !o) return null
 
   const next = nextPaymentStatus(p.status, input.status)

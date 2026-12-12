@@ -13,7 +13,7 @@ import {
 } from '@commerce/core'
 import { AUTOMATION_PRUNE_QUEUE, AUTOMATION_TICK_QUEUE } from '@commerce/core/automations/server'
 import { PIXELS_PRUNE_QUEUE } from '@commerce/core/pixels/server'
-import { createDb } from '@commerce/db'
+import { connectionRole, createDb } from '@commerce/db'
 import { reportWorkerFailures } from '@commerce/observability'
 import { flushLogs, initLogging, logger, logWorkerJobs } from '@commerce/observability/logging'
 import {
@@ -757,6 +757,20 @@ process.on('unhandledRejection', (reason) => {
   logger.error('unhandled rejection, kept running', { error: reason })
   reportError(reason, { where: 'unhandledRejection' })
 })
+
+// Store isolation leans on RLS: a superuser or BYPASSRLS login on DATABASE_URL lets a lookup by
+// id cross stores (10 Dec 2026, a Claw Gears order numbered from Waimers' sequence). Logged, not
+// fatal, so a wrong env never takes checkout down; fix DATABASE_URL to the `app` role.
+connectionRole(db)
+  .then(({ role, bypassesRls }) => {
+    if (!bypassesRls) return
+    const err = new Error(
+      `DATABASE_URL logs in as "${role}", which bypasses row-level security: stores are not isolated. Use the app role.`,
+    )
+    logger.error('database role bypasses RLS', { role, error: err })
+    reportError(err, { where: 'boot:rls-role' })
+  })
+  .catch((err) => logger.error('could not check the database role', { error: err }))
 
 logger.info('worker listening', { port: env.WORKER_PORT })
 
