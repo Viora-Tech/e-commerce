@@ -521,7 +521,8 @@ export type ShippingProvider = {
    *
    * `ref` is the stored shipment's own waybill and `providerRef`, passed by core's
    * `cancelShipment`, for a courier whose cancel needs the AWB even though the first argument is
-   * its `providerRef` (Shiprocket stores its shipment id there but cancels by AWB).
+   * its `providerRef` (Shiprocket stores its shipment id there but cancels by AWB; RapidShyp
+   * frees the AWB with De-allocate Shipment before cancelling its order).
    */
   cancel(waybill: string, ref?: CancelRef): Promise<void>
   /**
