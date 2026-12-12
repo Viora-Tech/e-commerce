@@ -4,7 +4,9 @@ import {
   buildDeliveryRates,
   DEFAULT_DELIVERY_PAISE,
   estimateDelivery,
+  estimateDeliveryAbroad,
   insuranceBeforeGst,
+  isAbroadCountry,
   type ParcelFacts,
   type ParcelOrderContext,
   type ParcelShipment,
@@ -188,5 +190,123 @@ describe('shipping insurance', () => {
     )
     expect(cost).toMatchObject({ courierPaise: 4_437, insurancePaise: 3_723 })
     expect(parcelCost(parcel(), ctx())?.insurancePaise).toBe(0)
+  })
+})
+
+describe('abroad (order #2575: ShipGlobal Premium to GB showed the domestic ₹100)', () => {
+  const abroadRates = buildDeliveryRates([
+    ...[
+      { provider: 'delhivery', stateCode: 'MN', chargePaise: 6_000 },
+      { provider: 'shipglobal', stateCode: 'ENG', chargePaise: 380_000, country: 'GB' },
+      { provider: 'shipglobal', stateCode: 'ENG', chargePaise: 410_000, country: 'gb' },
+      { provider: 'shipglobal', stateCode: 'NY', chargePaise: 520_000, country: 'US' },
+      // A US region code that is also an Indian state (Minnesota vs Manipur).
+      { provider: 'shipglobal', stateCode: 'MN', chargePaise: 600_000, country: 'US' },
+      { provider: 'fedex', stateCode: '', chargePaise: 450_000, country: 'AE' },
+    ],
+    { provider: 'delhivery', stateCode: 'HR', chargePaise: 8_500, country: 'IN' },
+  ])
+  const gb = (over: Partial<ParcelOrderContext> = {}) =>
+    ctx({ rates: abroadRates, countryCode: 'GB', stateCode: 'ENG', ...over })
+
+  it('a country is abroad unless it is India or missing', () => {
+    expect(isAbroadCountry('GB')).toBe(true)
+    expect(isAbroadCountry(' us ')).toBe(true)
+    expect(isAbroadCountry('IN')).toBe(false)
+    expect(isAbroadCountry('in')).toBe(false)
+    expect(isAbroadCountry(null)).toBe(false)
+    expect(isAbroadCountry('')).toBe(false)
+  })
+
+  it('charges abroad never leak into an Indian state of the same code', () => {
+    expect(estimateDelivery(abroadRates, null, 'MN', 10_000)).toBe(6_000)
+    expect(estimateDelivery(abroadRates, 'shipglobal', 'MN', 10_000)).toBe(10_000)
+    expect(estimateDelivery(abroadRates, 'delhivery', 'HR', 10_000)).toBe(8_500)
+  })
+
+  it('estimates by courier and country, then any courier there, then anywhere abroad', () => {
+    expect(estimateDeliveryAbroad(abroadRates, 'shipglobal', 'GB')).toBe(410_000)
+    expect(estimateDeliveryAbroad(abroadRates, 'fedex', 'GB')).toBe(410_000)
+    expect(estimateDeliveryAbroad(abroadRates, 'shipglobal', 'JP')).toBe(600_000)
+    expect(estimateDeliveryAbroad(abroadRates, 'fedex', 'JP')).toBe(450_000)
+    expect(estimateDeliveryAbroad(abroadRates, null, 'JP')).toBe(600_000)
+    expect(estimateDeliveryAbroad(buildDeliveryRates([]), 'shipglobal', 'GB')).toBeNull()
+  })
+
+  it('not booked yet: the courier service the shopper paid for at checkout', () => {
+    // ShipGlobal Premium quoted ₹4,040 before GST for the Statice Ryuko glasspad to BD9 4LT.
+    const cost = parcelCost(parcel({ quotePaise: 404_000, quoteProvider: 'shipglobal' }), gb())
+    expect(cost).toMatchObject({ courierPaise: 404_000, courierEstimated: true })
+    expect(cost?.deliveryDefaultAbroad).toBeUndefined()
+  })
+
+  it('booked with that courier and no charge yet: still the checkout quote', () => {
+    const cost = parcelCost(
+      parcel({
+        quotePaise: 404_000,
+        quoteProvider: 'shipglobal',
+        shipments: [booked({ provider: 'shipglobal' })],
+      }),
+      gb(),
+    )
+    expect(cost).toMatchObject({ courierPaise: 404_000, courierEstimated: true, liveShipments: 1 })
+  })
+
+  it('the real charge wins once known', () => {
+    const cost = parcelCost(
+      parcel({
+        quotePaise: 404_000,
+        quoteProvider: 'shipglobal',
+        shipments: [booked({ provider: 'shipglobal', courierChargePaise: 398_500 })],
+      }),
+      gb(),
+    )
+    expect(cost).toMatchObject({ courierPaise: 398_500, courierEstimated: false })
+  })
+
+  it('booked with another courier than quoted: that courier to the country', () => {
+    const cost = parcelCost(
+      parcel({
+        quotePaise: 404_000,
+        quoteProvider: 'shipglobal',
+        shipments: [booked({ provider: 'fedex' })],
+      }),
+      gb(),
+    )
+    expect(cost?.courierPaise).toBe(410_000)
+  })
+
+  it('no quote: recent charges to the country, never the domestic courier or state', () => {
+    // defaultCourier is the store's first (domestic) courier: abroad it is not used.
+    expect(parcelCost(parcel(), gb())?.courierPaise).toBe(410_000)
+    expect(parcelCost(parcel({ quoteProvider: 'shipglobal' }), gb())?.courierPaise).toBe(410_000)
+    expect(parcelCost(parcel(), gb({ countryCode: 'JP', stateCode: '13' }))?.courierPaise).toBe(
+      600_000,
+    )
+    // A booking with no charge, no quote: its own courier's charges.
+    const booking = parcel({ shipments: [booked({ provider: 'shipglobal' })] })
+    expect(parcelCost(booking, gb({ countryCode: 'US', stateCode: 'NY' }))?.courierPaise).toBe(
+      600_000,
+    )
+  })
+
+  it('nothing abroad to go by: the store default, flagged', () => {
+    const cost = parcelCost(parcel(), gb({ rates: buildDeliveryRates([]) }))
+    expect(cost).toMatchObject({
+      courierPaise: DEFAULT_DELIVERY_PAISE,
+      courierEstimated: true,
+      deliveryDefaultAbroad: true,
+    })
+  })
+
+  it('in India the store default is never flagged', () => {
+    const cost = parcelCost(parcel(), ctx({ rates: buildDeliveryRates([]) }))
+    expect(cost?.courierPaise).toBe(DEFAULT_DELIVERY_PAISE)
+    expect(cost?.deliveryDefaultAbroad).toBeUndefined()
+  })
+
+  it('in India a courier-pick provider does not change the estimate', () => {
+    // quoteProvider is only filled for "Calculated by courier" picks; India keeps its steps.
+    expect(parcelCost(parcel({ quoteProvider: 'shipglobal' }), ctx())?.courierPaise).toBe(8_500)
   })
 })

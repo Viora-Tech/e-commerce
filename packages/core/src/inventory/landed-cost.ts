@@ -54,11 +54,16 @@ export function isFreeLine(kind: string, unitPriceMinor: number): boolean {
   return kind === 'sample' || (kind === 'replacement' && unitPriceMinor === 0)
 }
 
-/** Same values as `purchase_charge.split_method`. */
+/**
+ * Same values as `purchase_charge.split_method`. `by_quantity` gives every unit the same
+ * share; `equally` gives every line the same share whatever its quantity or price (₹12,000
+ * on 2 lines = ₹6,000 each), which then spreads over that line's units.
+ */
 export const SPLIT_METHODS = [
   'by_weight',
   'by_value',
   'by_quantity',
+  'equally',
   'specific_lines',
   'manual',
 ] as const
@@ -244,9 +249,16 @@ export type LandedCosts = {
   warnings: CostWarning[]
 }
 
-function basis(method: 'by_weight' | 'by_value' | 'by_quantity', lines: CostLine[]): number[] {
+type BasisMethod = 'by_weight' | 'by_value' | 'by_quantity' | 'equally'
+
+/**
+ * The weight each line gets in a split. `equally` is 1 per line, so `allocate` hands the
+ * leftover paise one each to the earliest lines and the shares still sum to the charge.
+ */
+function basis(method: BasisMethod, lines: CostLine[]): number[] {
   if (method === 'by_weight') return lines.map((l) => (l.weightGrams ?? 0) * l.quantity)
   if (method === 'by_quantity') return lines.map((l) => l.quantity)
+  if (method === 'equally') return lines.map(() => 1)
   return lines.map((l) => l.goodsPaise)
 }
 
@@ -325,7 +337,7 @@ function splitCharge(
 function byBasis(
   charge: CostCharge,
   lines: CostLine[],
-  method: 'by_weight' | 'by_value' | 'by_quantity',
+  method: BasisMethod,
   warnings: CostWarning[],
 ): ChargeAllocation {
   let weights = basis(method, lines)

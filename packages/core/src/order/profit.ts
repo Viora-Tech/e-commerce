@@ -391,7 +391,9 @@ export function gatewayMethodRate(
     )
   }
   if (foreign && METHOD_RATE_GATEWAYS.has(p.provider)) {
-    return costs.methodFees.international_card ?? (methodId ? costs.methodFees[methodId] : undefined)
+    return (
+      costs.methodFees.international_card ?? (methodId ? costs.methodFees[methodId] : undefined)
+    )
   }
   if (!METHOD_RATE_GATEWAYS.has(p.provider) || !methodId) return undefined
   return costs.methodFees[methodId]
@@ -480,6 +482,11 @@ export type OrderProfit = {
     courierMissing: boolean
     /** Some delivery is estimated until the courier's charge is known. */
     courierEstimated: boolean
+    /**
+     * A parcel abroad had no courier quote and no real charge abroad to estimate from, so its
+     * delivery is the store's domestic default (order #2575).
+     */
+    courierDefaultAbroad: boolean
     /** Some packing is the box's cost now, not a snapshot from when it was packed. */
     packingEstimated: boolean
     /** A parcel's box has no cost set (or the store has no boxes): packing counts as ₹0. */
@@ -530,6 +537,7 @@ export function computeOrderProfit(input: ProfitInput): OrderProfit {
   let courierPaise = 0
   let insurancePaise = 0
   let courierEstimated = false
+  let courierDefaultAbroad = false
   let packingEstimated = false
   let packingMissing = false
   let liveShipments = 0
@@ -539,6 +547,7 @@ export function computeOrderProfit(input: ProfitInput): OrderProfit {
     insurancePaise += Math.max(0, p.insurancePaise ?? 0)
     liveShipments += Math.max(0, p.liveShipments ?? 0)
     courierEstimated ||= p.courierEstimated
+    courierDefaultAbroad ||= p.deliveryDefaultAbroad === true
     packingEstimated ||= p.packingEstimated
     packingMissing ||= p.packingMissing
   }
@@ -592,6 +601,7 @@ export function computeOrderProfit(input: ProfitInput): OrderProfit {
       costMissing,
       courierMissing: false,
       courierEstimated,
+      courierDefaultAbroad,
       packingEstimated,
       packingMissing,
       feeFromRate,

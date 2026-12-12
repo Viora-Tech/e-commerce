@@ -67,6 +67,7 @@ export const SPLIT_METHOD_VALUES = [
   'by_weight',
   'by_value',
   'by_quantity',
+  'equally',
   'specific_lines',
   'manual',
 ] as const

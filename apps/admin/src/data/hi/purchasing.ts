@@ -357,6 +357,7 @@ export default [
       by_weight: 'वज़न के हिसाब से',
       by_value: 'कीमत के हिसाब से',
       by_quantity: 'मात्रा के हिसाब से',
+      equally: 'हर प्रोडक्ट पर बराबर',
       specific_lines: 'सिर्फ़ कुछ प्रोडक्ट पर',
       manual: 'हर प्रोडक्ट की रकम',
     },
