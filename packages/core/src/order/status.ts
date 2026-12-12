@@ -32,6 +32,8 @@ async function returnGiftCardPayments(
     .where(
       and(
         eq(payment.orderId, orderId),
+        // Another store's payment row (#2573) is never returned here, so a cancel always works.
+        eq(payment.storeId, ctx.storeId),
         inArray(payment.provider, [...SPLIT_TENDER_PROVIDERS]),
         eq(payment.status, 'captured'),
       ),

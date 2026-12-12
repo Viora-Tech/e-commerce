@@ -118,3 +118,29 @@ Nothing published; the Waimers drawer stays unpublished.
 - Tests: `packages/core/src/cart/checkout-funnel.test.ts` (the counts, other store, stamps set
   once without moving `updated_at`), `apps/admin/src/lib/checkout-drop-off.test.ts`.
 - Release: worker first (applies 0294 and 0295), then admin and storefront.
+
+## 6. Cancel or refund on an order whose payment sits in another store (Claw #2573)
+
+- Repro (`packages/core/src/order/cross-store-cancel.test.ts`, before the fix): with the payment
+  row under Waimers and the order under Claw, cancel with Store credit, Mark as refunded and
+  (owner login) Original all went ahead. On the `app` login the refund silently moved nothing
+  (RLS hides the payment); on a login that bypasses RLS, Claw wrote a refund and gave store
+  credit against Waimers' payment. I could not reproduce the exact live 500 locally; the fix
+  closes every path that touched the foreign payment.
+- Migration **0296_order_payment_elsewhere**: SECURITY DEFINER `order_payment_elsewhere(store,
+  order)` returns only true/false (the order is in this store and a payment row is not). Granted
+  to `app`.
+- Core `store-scope.ts`: `OrderPaymentInAnotherStore` (code `ORDER_PAYMENT_OTHER_STORE`, message
+  "This order's payment belongs to another store; choose Refund: Later"),
+  `orderPaymentElsewhere`, `assertOrderPaymentInStore`.
+- `cancelOrderByStaff` checks it before anything changes when the refund is not Later; the API's
+  `asRpcError` already turns any CommerceError into BAD_REQUEST with that message.
+- `refundOrderAmount` (cancel and edit refunds) checks it; `heldPayments` reads only this store's
+  payment rows; `refundPayment` (payment card "Refund", returns, pre-order balance) refuses a
+  payment row of another store; `cancelOrder`'s automatic gift card / store credit return reads
+  only this store's payments. So Refund: Later always cancels and never touches the payment.
+- Tests: the new file (11 tests, `app` and owner logins: three refund routes refused with
+  nothing changed, Later cancels, refund over the order refused, a normal order unchanged).
+  Existing refund, store credit, edit, cross-store webhook and cancel tests pass (143).
+- Release: worker first (applies 0296), then admin. To refund #2573's shopper, repair the payment
+  row's store by hand first (query 1 in `2026-12-12-store-scope-order-number.md`).

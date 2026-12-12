@@ -8,6 +8,7 @@ import { changeGiftCardBalance, GIFT_CARD_PROVIDER } from '../gift-cards/service
 import { refundPresentment } from '../payments/presentment-charge'
 import { STORE_CREDIT_PROVIDER } from '../payments/split-tender'
 import { recomputeOrderStatuses } from './recompute'
+import { OrderPaymentInAnotherStore } from './store-scope'
 
 /**
  * How money recorded by hand went back. `store_credit` puts the amount on the customer's store
@@ -106,6 +107,8 @@ export async function refundPayment(
     .where(eq(payment.id, input.paymentId))
     .for('update')
   if (!p) throw new RefundNotAllowed('Payment not found')
+  // Seen only on a login that bypasses RLS: another store's payment row on this order (#2573).
+  if (p.storeId !== ctx.storeId) throw new OrderPaymentInAnotherStore(ctx.storeId)
   if (p.status !== 'captured' && p.status !== 'refunded') {
     throw new RefundNotAllowed('Only captured payments can be refunded')
   }

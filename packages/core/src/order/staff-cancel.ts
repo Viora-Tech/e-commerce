@@ -11,6 +11,7 @@ import { cancelsWithoutRefund, canStaffCancel } from './edit-rules'
 import { RefundNotAllowed } from './refund'
 import { type RefundRoute, refundOptions, refundOrderAmount } from './refund-routes'
 import { cancelOrder } from './status'
+import { assertOrderPaymentInStore } from './store-scope'
 import { takeOverImportedOrder } from './takeover'
 
 class OrderNotCancellable extends CommerceError {
@@ -135,6 +136,8 @@ export async function cancelOrderByStaff(
   if (input.onlyWithoutRefund && !cancelsWithoutRefund(o)) {
     throw new OrderNeedsRefundDecision(input.orderId, ctx.storeId)
   }
+  // A payment written under another store (#2573): only Refund: Later can go ahead.
+  if (input.refund !== 'none') await assertOrderPaymentInStore(ctx, input.orderId)
   if (o.importedFrom) await takeOverImportedOrder(ctx, input.orderId, input.author)
   const before = await refundOptions(ctx, input.orderId, providers)
   if (input.onlyWithoutRefund && before.refundablePaise > 0) {

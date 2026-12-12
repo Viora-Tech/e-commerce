@@ -6,6 +6,7 @@ import type { StoreContext } from '../context'
 import { insertOutboxEvent } from '../outbox/write'
 import { isSplitTender, STORE_CREDIT_PROVIDER } from '../payments/split-tender'
 import { RefundNotAllowed, refundedPaise, refundPayment } from './refund'
+import { assertOrderPaymentInStore } from './store-scope'
 
 /**
  * `original`: back through the gateway that took it (cash on delivery and manual payments are
@@ -32,7 +33,14 @@ async function heldPayments(ctx: StoreContext, orderId: string): Promise<Held[]>
   const rows = await ctx.tx
     .select()
     .from(payment)
-    .where(and(eq(payment.orderId, orderId), inArray(payment.status, ['captured', 'refunded'])))
+    .where(
+      and(
+        eq(payment.orderId, orderId),
+        // Never another store's payment row (#2573), even on a login that bypasses RLS.
+        eq(payment.storeId, ctx.storeId),
+        inArray(payment.status, ['captured', 'refunded']),
+      ),
+    )
   const held: Held[] = []
   for (const p of rows) {
     const remainingPaise = p.amountPaise - (await refundedPaise(ctx, p.id))
@@ -120,6 +128,7 @@ export async function refundOrderAmount(
   },
 ): Promise<string[]> {
   if (input.route === 'none' || input.amountPaise <= 0) return []
+  await assertOrderPaymentInStore(ctx, input.orderId)
   const held = await heldPayments(ctx, input.orderId)
   const total = held.reduce((sum, p) => sum + p.remainingPaise, 0)
   if (input.amountPaise > total) {
