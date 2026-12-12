@@ -39,6 +39,13 @@ describe('inbox view helpers', () => {
     expect(withMessage([a, b], b)).toEqual([a, b])
   })
 
+  it('replaces a message seen again (a WhatsApp reply moving from Sending to Sent)', () => {
+    const a = { id: '01a1-a', deliveryStatus: 'sending' }
+    const b = { id: '01a1-b', deliveryStatus: null }
+    const sent = { ...a, deliveryStatus: 'sent' }
+    expect(withMessage([a, b], sent)).toEqual([sent, b])
+  })
+
   it('suggests quick replies after a slash only', () => {
     const replies = [
       { shortcut: 'size', title: 'Sizes' },

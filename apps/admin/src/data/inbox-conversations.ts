@@ -55,6 +55,16 @@ export const inboxConversationsContent = {
     seen: 'Seen',
     note: 'Note',
     typing: 'Typing…',
+    /** A reply in a WhatsApp thread, under the bubble; Failed shows Meta's reason on hover. */
+    delivery: {
+      sending: 'Sending',
+      sent: 'Sent',
+      delivered: 'Delivered',
+      read: 'Read',
+      failed: 'Failed',
+      failedLabel: (reason: string) => `Not sent on WhatsApp: ${reason}`,
+      unknownReason: 'WhatsApp did not say why.',
+    },
     startedOn: (url: string) => `Started on ${url}`,
     channel: {
       web: 'Online store chat',
@@ -106,6 +116,11 @@ export const inboxConversationsContent = {
     image: 'Send an image',
     uploading: 'Uploading…',
     blocked: 'Unblock this conversation to reply.',
+    /** A WhatsApp thread more than 24 hours after the customer's last message (Meta's rule). */
+    whatsappWindowClosed:
+      'More than 24 hours since the customer’s last message, so WhatsApp only allows an approved template, which Inbox cannot send yet. You can still add a note.',
+    /** Under the box on a WhatsApp thread inside the window. */
+    whatsappTextOnly: 'Replies go to the customer on WhatsApp. Text only for now.',
     noQuickReplies: 'No quick replies match.',
     sent: 'Sent',
     productPicker: {

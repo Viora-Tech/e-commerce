@@ -14,7 +14,8 @@ export class InboxError extends CommerceError {
       | 'INBOX_BLOCKED'
       | 'INBOX_SIGN_IN_REQUIRED'
       | 'INBOX_NOT_INSTALLED'
-      | 'INBOX_RATE_LIMITED',
+      | 'INBOX_RATE_LIMITED'
+      | 'INBOX_WHATSAPP_WINDOW_CLOSED',
     message: string,
     storeId?: string,
   ) {
@@ -35,6 +36,8 @@ export type InboxMessageView = {
   body: string
   payload: Record<string, unknown> | null
   clientId: string | null
+  /** WhatsApp threads: sending, sent, delivered, read or failed (`whatsapp-window.ts`); else null. */
+  deliveryStatus: string | null
   createdAt: Date
 }
 
@@ -48,6 +51,7 @@ export function messageView(m: InboxMessageRow): InboxMessageView {
     body: m.body,
     payload: m.payload ?? null,
     clientId: m.clientId,
+    deliveryStatus: m.deliveryStatus,
     createdAt: m.createdAt,
   }
 }
@@ -59,6 +63,10 @@ export type AppendMessage = {
   payload?: Record<string, unknown> | null
   memberUserId?: string | null
   clientId?: string | null
+  /** The message's id on another channel (a WhatsApp `wamid`), for its delivery reports. */
+  externalId?: string | null
+  /** Where the message is on its way out (`sending` for an Inbox reply queued to WhatsApp). */
+  deliveryStatus?: string | null
 }
 
 /** The list preview for a message: its text, or a short label for a card. */
@@ -99,6 +107,8 @@ export async function appendMessage(
       payload: m.payload ?? null,
       memberUserId: m.memberUserId ?? null,
       clientId: m.clientId ?? null,
+      externalId: m.externalId ?? null,
+      deliveryStatus: m.deliveryStatus ?? null,
       createdAt: now,
     })
     .onConflictDoNothing({ target: [inboxMessage.conversationId, inboxMessage.clientId] })

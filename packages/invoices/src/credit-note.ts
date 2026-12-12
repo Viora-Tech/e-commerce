@@ -48,6 +48,8 @@ export function buildCreditNote(input: CreditNoteInput): DocumentSnapshot {
     advance: null,
     original: { number: invoice.number ?? '', issuedAt: invoice.issuedAt },
     einvoice: null,
+    // What the customer paid belongs to the invoice; the credit note gives back rupees.
+    customerPaid: null,
     reason: input.reason,
     lines,
     taxSummary: summariseByRate(lines),

@@ -43,6 +43,7 @@ Trigger.dev's event log and Temporal's history (credited in `outbox/write.ts`).
 | `{automations}-trigger`, `{automations}-step` | One workflow trigger, one run step | 4 |
 | `{pixels}-order`, `{pixels}-send` | Order events to Meta and Google conversions | 2, 3 |
 | `{inbox}-ai-reply` | One AI reply to a shopper message | 2 |
+| `{inbox}-whatsapp-send` | One staff reply in an Inbox WhatsApp thread, sent on WhatsApp (queued by the outbox relay from `inbox.whatsapp_reply`; 4 tries, only rate limits and Meta outages retried) | 2 |
 | `{themes}-screenshot` | A theme thumbnail when Customize could not take one | — |
 | `{domains}-route` | Add or remove a custom domain's HTTPS route (platform work, one at a time) | — |
 | `{channels}-sync` | Catalogue sync to Meta and Google (also every 6 hours) | — |

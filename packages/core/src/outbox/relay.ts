@@ -13,6 +13,7 @@ import {
   markUsageBillPaid,
 } from '../billing/service'
 import { type DomainRouteQueue, ROUTE_JOB_ATTEMPTS, ROUTE_JOB_BACKOFF_MS } from '../domains/routes'
+import { enqueueInboxWhatsappSend, type InboxWhatsappQueue } from '../inbox/whatsapp-send'
 import { enqueueNotification, type NotificationQueue } from '../notifications/enqueue'
 import { inviteForPaidPlanOrder, revokePlanInvitesForOrder } from '../onboarding/plan-invites'
 import {
@@ -69,6 +70,8 @@ export type OutboxRelayDeps = {
   pixelOrders?: PixelOrderQueue | undefined
   /** Staff browser push (`push/`). Absent: no push is queued (tests, a worker without VAPID keys). */
   push?: PushQueue | undefined
+  /** Inbox replies to WhatsApp (`inbox.whatsapp_reply`). Absent: those rows are just marked dispatched. */
+  inboxWhatsapp?: InboxWhatsappQueue | undefined
   /** IndexNow's list of deleted paths per store (`seo.paths_removed`). Absent: those rows are just marked dispatched. */
   indexNowRemoved?: ((storeId: string, paths: string[]) => Promise<void>) | undefined
   log?: ((message: string) => void) | undefined
@@ -128,6 +131,12 @@ async function dispatchRow(deps: OutboxRelayDeps, row: Row): Promise<void> {
   }
   if (deps.push && PUSH_OUTBOX_TYPES.has(type)) {
     await enqueuePushForRow(deps.push, row)
+  }
+  if (type === 'inbox.whatsapp_reply' && payload.messageId && deps.inboxWhatsapp) {
+    await enqueueInboxWhatsappSend(deps.inboxWhatsapp, {
+      storeId: row.storeId,
+      messageId: payload.messageId,
+    })
   }
   const appEvent = OUTBOX_APP_EVENT[type]
   if (appEvent && deps.appEvents) {

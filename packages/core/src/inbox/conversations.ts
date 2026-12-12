@@ -231,6 +231,8 @@ export type ConversationDetail = ConversationSummary & {
   firstResponseAt: Date | null
   closedAt: Date | null
   shopperSeenMessageId: string | null
+  /** WhatsApp: when the 24-hour reply window closes (last customer message + 24 h); null when it never opened. */
+  replyWindowEndsAt: Date | null
   /** The AI agent has answered here and still answers: no hand-off, no staff message, no take-over. */
   aiActive: boolean
 }
@@ -251,6 +253,7 @@ export async function getConversation(
       closedAt: inboxConversation.closedAt,
       shopperSeenMessageId: inboxConversation.shopperSeenMessageId,
       aiPausedAt: inboxConversation.aiPausedAt,
+      sessionExpiresAt: inboxConversation.sessionExpiresAt,
     })
     .from(inboxConversation)
     .leftJoin(customer, eq(customer.id, inboxConversation.customerId))
@@ -278,6 +281,7 @@ export async function getConversation(
       firstResponseAt: row.firstResponseAt,
       closedAt: row.closedAt,
       shopperSeenMessageId: row.shopperSeenMessageId,
+      replyWindowEndsAt: row.sessionExpiresAt,
       aiActive,
     },
     ...page,

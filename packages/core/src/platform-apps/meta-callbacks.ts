@@ -9,6 +9,8 @@
  *   store's `platform_account` row, which the WhatsApp page shows. For a number that stays on
  *   the WhatsApp Business app (coexistence) also `smb_message_echoes` and `history` (saved into
  *   Inbox threads) and `smb_app_state_sync` (contact names), `whatsapp-app-messages.ts`.
+ *   Customer messages (`messages` → `value.messages[]`) go into Inbox threads and the delivery
+ *   reports on our own Inbox messages are saved, `whatsapp-inbound.ts`.
  * - Deauthorize and data deletion (`signed_request` naming a Facebook user): every store that
  *   user connected loses its Meta access, catalog listing records and the link. The
  *   confirmation code is signed, so its status page needs nothing stored.
@@ -22,6 +24,8 @@ import {
   withStore,
 } from '@commerce/db'
 import { and, eq } from 'drizzle-orm'
+import { messageEvents } from '../inbox/events'
+import type { InboxPublish } from '../inbox/realtime'
 import { insertOutboxEvent } from '../outbox/write'
 import { channelState, isLive, type SalesChannelId } from '../sales-channels/client'
 import { loadSalesChannelSettings, patchChannelStates } from '../sales-channels/service'
@@ -34,6 +38,12 @@ import {
   whatsappEchoMessages,
   whatsappHistoryOf,
 } from './whatsapp-app-messages'
+import {
+  applyWhatsappInboxReports,
+  type SavedWhatsappMessage,
+  saveIncomingWhatsappMessages,
+  whatsappIncomingMessages,
+} from './whatsapp-inbound'
 import {
   applyWhatsappOptOuts,
   applyWhatsappReports,
@@ -127,14 +137,17 @@ export function whatsappEventUpdate(
 /**
  * Applies a verified WhatsApp webhook: account updates on the linked store's account row,
  * delivery reports on the messages they are about, STOP replies on the shopper's consent
- * (phones are looked up by blind index, so `settingsSecret` is needed for those). Answers how
- * many account updates, messages and consents it changed.
+ * (phones are looked up by blind index, so `settingsSecret` is needed for those), customer
+ * messages into Inbox. Once a store's writes commit, `publishInbox` gets the realtime events for
+ * its new customer messages, so the staff inbox updates without a refresh. Answers how many
+ * account updates, messages and consents it changed.
  */
 export async function handleMetaWebhook(
   db: Db,
   payload: MetaWebhookPayload,
   now = new Date(),
   settingsSecret?: string | undefined,
+  publishInbox?: (events: InboxPublish[]) => Promise<void>,
 ): Promise<number> {
   if (payload.object !== 'whatsapp_business_account') return 0
   let recorded = 0
@@ -149,7 +162,9 @@ export async function handleMetaWebhook(
       ...changes.flatMap((c) => whatsappHistoryOf(c, now)?.messages ?? []),
     ]
     const contacts = changes.flatMap(whatsappContactsOf)
-    const inStore = reports.length + optOuts.length + imported.length + contacts.length
+    const incoming = changes.flatMap((c) => whatsappIncomingMessages(c, now))
+    const inStore =
+      reports.length + optOuts.length + imported.length + contacts.length + incoming.length
     if (!updates.length && !inStore) continue
     const merged = updates.reduce<{ status?: string | undefined; detail: Record<string, string> }>(
       (acc, u) => ({ status: u.status ?? acc.status, detail: { ...acc.detail, ...u.detail } }),
@@ -162,6 +177,7 @@ export async function handleMetaWebhook(
       )
         recorded += 1
       if (!inStore) continue
+      let received: SavedWhatsappMessage[] = []
       recorded += await withStore(db, storeId, async (tx) => {
         const saved = await applyWhatsappReports(tx, reports)
         const stopped = settingsSecret
@@ -171,8 +187,20 @@ export async function handleMetaWebhook(
           ? await importWhatsappMessages(tx, storeId, imported, settingsSecret)
           : 0
         const named = contacts.length ? await applyWhatsappContacts(tx, storeId, contacts) : 0
-        return saved + stopped + messages + named
+        received = incoming.length
+          ? await saveIncomingWhatsappMessages(tx, storeId, incoming, { settingsSecret })
+          : []
+        const inboxReports = reports.length
+          ? await applyWhatsappInboxReports(tx, storeId, changes, now)
+          : 0
+        return saved + stopped + messages + named + received.length + inboxReports
       })
+      if (received.length && publishInbox) {
+        // Pub/sub is only a hint (Postgres is the truth): a failed publish never fails the webhook.
+        await publishInbox(
+          received.flatMap((r) => messageEvents(storeId, r.conversation, r.message)),
+        ).catch(() => undefined)
+      }
     }
   }
   return recorded

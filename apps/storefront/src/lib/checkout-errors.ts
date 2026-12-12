@@ -9,6 +9,7 @@ import {
   DiscountUnavailable,
   GiftCardError,
   NotSoldInMarket,
+  OutsideMarket,
   PaymentMethodHidden,
   PreorderLimitReached,
   PreorderMixedCart,
@@ -49,6 +50,8 @@ export function checkoutErrorMessage(err: unknown, pincode: string): string | nu
   if (err instanceof VariantHidden) return e.variantHidden
   // The cart's market sells from a catalog that leaves it out (Markets › Catalogs).
   if (err instanceof NotSoldInMarket) return e.notSoldInMarket
+  // The address is outside the checkout's market (placeOrder's check behind the page's own).
+  if (err instanceof OutsideMarket) return err.homeMarket ? e.indiaOnly : e.outsideMarket
   if (err instanceof ShippingRateUnavailable) return e.rateChanged
   // Settings → Checkout → Cart limit (#156).
   if (err instanceof CartLimitExceeded) return e.cartLimit(err.title, err.max)

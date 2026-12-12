@@ -278,6 +278,50 @@ export function buildTemplatePayload(
   }
 }
 
+/**
+ * A free-form text message: only allowed inside the 24-hour customer service window (the
+ * customer wrote in the last 24 hours). Inbox replies. `preview_url` lets a pasted link show
+ * its preview, as on the phone.
+ */
+export function buildTextPayload(to: string, body: string) {
+  return {
+    messaging_product: 'whatsapp',
+    recipient_type: 'individual',
+    to,
+    type: 'text',
+    text: { preview_url: true, body },
+  }
+}
+
+/** What a free-form send answers: Meta's message id, or why it failed and whether a retry may help. */
+export type WhatsappTextResult =
+  | { ok: true; providerRef: string }
+  | {
+      ok: false
+      error: string
+      /** Meta's error code (`error.code`), e.g. 131047 for a closed 24-hour window. */
+      code: number | null
+      /** HTTP status; null when Meta was never reached (network, timeout). */
+      status: number | null
+      retryable: boolean
+    }
+
+/**
+ * Graph error codes that mean "busy or broken for now", not "this message is wrong": unknown
+ * and service errors (1, 2, 131000, 131016, 133004), rate limits (4, 80007, 130429) and the
+ * per-customer pair limit (131056). Meta's error-codes reference, 11 Dec 2026.
+ */
+const RETRYABLE_CODES: ReadonlySet<number> = new Set([
+  1, 2, 4, 80007, 130429, 131000, 131016, 131056, 133004,
+])
+
+/** Whether sending the same message again later may work: rate limits, 5xx, no answer. */
+export function graphRetryable(status: number | null, code: number | null): boolean {
+  if (code !== null && RETRYABLE_CODES.has(code)) return true
+  if (status === null) return true
+  return status === 429 || status >= 500
+}
+
 export type GraphTemplate = {
   name?: string
   language?: string
@@ -371,9 +415,33 @@ export class WhatsappChannel implements NotificationChannel {
     return postTemplate(this.fetchImpl, this.config, spec, this.timeoutMs)
   }
 
+  /**
+   * Inbox replies: one free-form text to a customer's WhatsApp id (digits with the country
+   * code). Meta refuses it outside the 24-hour window (131047). Never throws.
+   */
+  sendText(input: { to: string; body: string }): Promise<WhatsappTextResult> {
+    const to = whatsappTo(`+${input.to.replace(/\D/g, '')}`)
+    if (!to) {
+      return Promise.resolve({
+        ok: false,
+        error: 'recipient has no phone',
+        code: null,
+        status: null,
+        retryable: false,
+      })
+    }
+    return this.postGraph(buildTextPayload(to, input.body))
+  }
+
   private async post(payload: unknown): Promise<SendResult> {
+    const r = await this.postGraph(payload)
+    return r.ok ? r : { ok: false, error: r.error }
+  }
+
+  private async postGraph(payload: unknown): Promise<WhatsappTextResult> {
+    let res: Response
     try {
-      const res = await this.fetchImpl(`${GRAPH_API}/${this.config.phoneNumberId}/messages`, {
+      res = await this.fetchImpl(`${GRAPH_API}/${this.config.phoneNumberId}/messages`, {
         method: 'POST',
         headers: {
           authorization: `Bearer ${this.config.accessToken}`,
@@ -382,16 +450,34 @@ export class WhatsappChannel implements NotificationChannel {
         body: JSON.stringify(payload),
         signal: AbortSignal.timeout(this.timeoutMs),
       })
-      const json = (await res.json().catch(() => ({}))) as {
-        messages?: { id: string }[]
-        error?: { message?: string }
-      }
-      if (!res.ok) return { ok: false, error: json.error?.message ?? `HTTP ${res.status}` }
-      const id = json.messages?.[0]?.id
-      return id ? { ok: true, providerRef: id } : { ok: false, error: 'no message id in response' }
     } catch (err) {
-      return { ok: false, error: err instanceof Error ? err.message : String(err) }
+      const error = err instanceof Error ? err.message : String(err)
+      return { ok: false, error, code: null, status: null, retryable: true }
     }
+    const json = (await res.json().catch(() => ({}))) as {
+      messages?: { id: string }[]
+      error?: { message?: string; code?: unknown }
+    }
+    if (!res.ok) {
+      const code = typeof json.error?.code === 'number' ? json.error.code : null
+      return {
+        ok: false,
+        error: json.error?.message ?? `HTTP ${res.status}`,
+        code,
+        status: res.status,
+        retryable: graphRetryable(res.status, code),
+      }
+    }
+    const id = json.messages?.[0]?.id
+    return id
+      ? { ok: true, providerRef: id }
+      : {
+          ok: false,
+          error: 'no message id in response',
+          code: null,
+          status: res.status,
+          retryable: false,
+        }
   }
 }
 

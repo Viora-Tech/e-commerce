@@ -58,6 +58,15 @@ export default [
       seen: 'देखा गया',
       note: 'नोट',
       typing: 'लिख रहे हैं…',
+      delivery: {
+        sending: 'भेजा जा रहा है',
+        sent: 'भेजा गया',
+        delivered: 'पहुँच गया',
+        read: 'पढ़ लिया',
+        failed: 'नहीं भेजा गया',
+        failedLabel: (reason: string) => `WhatsApp पर नहीं भेजा गया: ${reason}`,
+        unknownReason: 'WhatsApp ने वजह नहीं बताई।',
+      },
       startedOn: (url) => `${url} पर शुरू हुई`,
       channel: {
         web: 'ऑनलाइन स्टोर चैट',
@@ -109,6 +118,9 @@ export default [
       image: 'तस्वीर भेजें',
       uploading: 'अपलोड हो रहा है…',
       blocked: 'जवाब देने के लिए यह बातचीत अनब्लॉक करें।',
+      whatsappWindowClosed:
+        'ग्राहक के आख़िरी मैसेज को 24 घंटे से ज़्यादा हो गए, इसलिए WhatsApp पर सिर्फ़ मंज़ूर टेम्पलेट भेजा जा सकता है, जो Inbox से अभी नहीं भेजा जा सकता। आप अब भी नोट जोड़ सकते हैं।',
+      whatsappTextOnly: 'जवाब ग्राहक को WhatsApp पर जाते हैं। अभी सिर्फ़ टेक्स्ट।',
       noQuickReplies: 'कोई झटपट जवाब मेल नहीं खाता।',
       sent: 'भेजा गया',
       productPicker: {

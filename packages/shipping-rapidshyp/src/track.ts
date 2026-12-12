@@ -34,7 +34,7 @@ type TrackScan = {
   location?: string | null
 }
 
-type TrackShipmentDetail = {
+export type TrackShipmentDetail = {
   shipment_id?: string
   awb?: string
   shipment_status?: string
@@ -143,4 +143,38 @@ export function foundShipment(shipments: TrackShipmentDetail[]): FoundShipment |
     ...(courierName ? { courierName } : {}),
     ...(isCancelled(hit) ? { cancelled: true } : {}),
   }
+}
+
+/** Cancelled, or freed with De-allocate Shipment ("DEALLOCATED", "Courier de-allocated"). */
+function isGone(d: TrackShipmentDetail): boolean {
+  if (mapRapidshypStatus(d.current_tracking_status_code, d.shipment_status) === 'cancelled') {
+    return true
+  }
+  return /de-?\s*allocat|unassign/i.test(
+    `${d.shipment_status ?? ''} ${d.current_tracking_status_desc ?? ''}`,
+  )
+}
+
+/**
+ * Which shipment in a Track Order answer is the one for `awb` (labels, pickups, De-allocate).
+ *
+ * WHY (12 Dec 2026, order 2576): after a shipment was deallocated and cancelled on RapidShyp and
+ * booked again, Print label failed with "RapidShyp gave no label". The old matcher took the
+ * FIRST detail whose AWB was empty, and a deallocated shipment has an empty AWB, so the label was
+ * asked for a dead shipment. Now an exact AWB match always wins (a live one before a cancelled
+ * one); an empty-AWB detail is used only when it is the single live one.
+ *
+ * `anyAwb` (lookup by order id, whose answer is that one order): with no exact match, the single
+ * live shipment is taken whatever AWB it shows (a pickup can move a parcel to a new AWB).
+ */
+export function shipmentForAwb(
+  details: TrackShipmentDetail[],
+  awb: string,
+  { anyAwb = false }: { anyAwb?: boolean } = {},
+): TrackShipmentDetail | undefined {
+  const withId = details.filter((d) => d.shipment_id)
+  const exact = withId.filter((d) => d.awb?.trim() === awb)
+  if (exact.length > 0) return exact.find((d) => !isGone(d)) ?? exact[0]
+  const candidates = withId.filter((d) => !isGone(d) && (anyAwb || !d.awb?.trim()))
+  return candidates.length === 1 ? candidates[0] : undefined
 }

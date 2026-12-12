@@ -12,6 +12,7 @@ import {
   verifyMetaSignature,
   verifyShopifyWebhook,
 } from '@commerce/core'
+import { type PubSubPublisher, publishInboxEvents } from '@commerce/core/inbox/server'
 import type { Db } from '@commerce/db'
 import { handleShopifyAppWebhook, isShopifyAppTopic } from '@commerce/plugin-shopify-import/server'
 import { forgetSocialMetaUser } from '@commerce/plugin-social/server'
@@ -32,10 +33,17 @@ type PlatformWebhookConfig = {
   settingsSecret: string
   /** ADMIN_URL: the deletion status page lives there. */
   adminUrl: string
+  /** Redis: Inbox realtime events for WhatsApp customer messages (absent: staff see them on the next poll). */
+  inboxPublisher?: PubSubPublisher | undefined
 }
 
 export type PlatformWebhookHandlers = {
-  meta: (db: Db, payload: MetaWebhookPayload, settingsSecret: string) => Promise<number>
+  meta: (
+    db: Db,
+    payload: MetaWebhookPayload,
+    settingsSecret: string,
+    inboxPublisher?: PubSubPublisher,
+  ) => Promise<number>
   forgetMetaUser: (db: Db, userId: string) => Promise<number>
   /** Social posting app: the user's connected Pages and Instagram accounts (`meta_social`). */
   forgetSocialUser: (db: Db, userId: string) => Promise<number>
@@ -43,7 +51,10 @@ export type PlatformWebhookHandlers = {
 }
 
 const DEFAULT_HANDLERS: PlatformWebhookHandlers = {
-  meta: (db, payload, settingsSecret) => handleMetaWebhook(db, payload, new Date(), settingsSecret),
+  meta: (db, payload, settingsSecret, inboxPublisher) =>
+    handleMetaWebhook(db, payload, new Date(), settingsSecret, (events) =>
+      publishInboxEvents(inboxPublisher, events),
+    ),
   forgetMetaUser: (db, userId) => forgetMetaUser(db, userId),
   forgetSocialUser: (db, userId) => forgetSocialMetaUser(db, userId),
   shopify: handleShopifyAppWebhook,
@@ -108,7 +119,7 @@ export function platformWebhooks(
     } catch {
       return reject(c, 'meta', 'not json')
     }
-    const recorded = await handlers.meta(db, payload, config.settingsSecret)
+    const recorded = await handlers.meta(db, payload, config.settingsSecret, config.inboxPublisher)
     c.var.log?.set({ webhook: { platform: 'meta', object: payload.object, recorded } })
     // Always 200 once verified: Meta retries anything else for days.
     return c.json({ ok: true })

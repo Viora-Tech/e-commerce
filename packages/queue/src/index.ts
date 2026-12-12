@@ -139,6 +139,8 @@ export const QUEUE_LIMITS = {
   pixelsSend: { concurrency: 10, perStore: 3 },
   /** Inbox AI agent: one model call per shopper message; a busy store never holds up another's chat. */
   inboxAi: { concurrency: 6, perStore: 2 },
+  /** Inbox replies sent on WhatsApp: one Graph call each; a busy store never holds up another's. */
+  inboxWhatsapp: { concurrency: 5, perStore: 2 },
 } as const satisfies Record<string, QueueLimits>
 
 /**

@@ -6,6 +6,7 @@ import {
   customer,
   order,
   orderLine,
+  payment,
   product,
   type StoreTx,
   store,
@@ -20,13 +21,15 @@ import {
   defaultInvoiceSettings,
   EXPORT_ENDORSEMENTS,
   type ExportSupply,
+  foreignSettlement,
   type InvoiceSettings,
   InvoiceSettingsSchema,
   parseInvoiceSettings,
   placeOf,
+  rebaseDocument,
   type SeriesContext,
 } from '@commerce/invoices'
-import { and, eq, isNull, ne, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
 import { invoiceParcels, parcelSource } from './parcels'
 import { documentIssuer, type Issuer, orderIssuer, sellerFor } from './registration'
 import { invoice, invoiceLine, invoiceSettings } from './schema'
@@ -272,9 +275,45 @@ export async function orderSnapshot(
     fallbackRatePercent: chargedGstRate(s?.gstRatePercent ?? 18, storeTax),
     composition: storeTax.composition || (parcel?.composition ?? false),
   })
-  return kind === 'tax_invoice'
-    ? { ...doc, advance: await advanceOf(tx, storeId, orderId, parcelId ?? null) }
-    : doc
+  if (kind !== 'tax_invoice') return doc
+  const settled = await settledInRupees(tx, orderId, doc, o.totalPaise)
+  return { ...settled, advance: await advanceOf(tx, storeId, orderId, parcelId ?? null) }
+}
+
+/**
+ * A tax invoice for an order paid in another currency (owner, 11 Dec 2026): its rupee value is
+ * what the gateway credited before its fee (`payment.settled_base_paise`), the lines scaled to
+ * add up to it exactly, and it says what the customer paid ("Customer paid £122.99"). Until the
+ * gateway's figure arrives (the fee sync), the order's own figures stay and only the customer-paid
+ * line is added; a rebuild under the same number (`regenerateDocument`) or issuing a queued
+ * draft picks the figure up. Rupee orders are untouched.
+ */
+async function settledInRupees(
+  tx: StoreTx,
+  orderId: string,
+  doc: DocumentSnapshot,
+  orderTotalPaise: number,
+): Promise<DocumentSnapshot> {
+  const payments = await tx
+    .select({
+      currency: payment.currency,
+      amountPaise: payment.amountPaise,
+      amountMinor: payment.amountMinor,
+      settledBasePaise: payment.settledBasePaise,
+    })
+    .from(payment)
+    .where(
+      and(
+        eq(payment.orderId, orderId),
+        inArray(payment.status, ['captured', 'refunded']),
+        // A capture flagged to give back (a second capture, a cancelled order) sold nothing.
+        eq(payment.refundNeeded, false),
+      ),
+    )
+  const found = foreignSettlement(payments, doc.totals.totalPaise, orderTotalPaise)
+  if (!found) return doc
+  const rebased = found.targetPaise === null ? doc : rebaseDocument(doc, found.targetPaise)
+  return { ...rebased, customerPaid: found.customerPaid }
 }
 
 /**

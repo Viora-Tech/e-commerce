@@ -1,4 +1,5 @@
 import {
+  gstCustomerPaidContent,
   gstInvoicesContent,
   gstNumberPickerContent,
   gstQueueEmptyContent,
@@ -9,6 +10,12 @@ import { gstProductTaxContent } from '@/data/gst-product-tax'
 import { translation } from '@/lib/i18n'
 
 export default [
+  translation(gstCustomerPaidContent, {
+    label: 'ग्राहक ने चुकाया',
+    settled: 'रुपये की रकम वही है जो पेमेंट गेटवे ने अपनी फ़ीस से पहले जमा की।',
+    pending:
+      'जब तक पेमेंट गेटवे जमा की गई रकम नहीं बताता, रुपये की रकम ऑर्डर का कुल है। उसके बाद इनवॉइस दोबारा बनाएँ।',
+  }),
   translation(gstInvoicesContent.settings.groups.look, {
     title: 'टेम्पलेट और स्टाइल',
     body: 'एक लेआउट चुनें, फिर उसे अपने हिसाब से बदलें।',

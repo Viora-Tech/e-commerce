@@ -28,6 +28,8 @@
  *        (.../Forward%20B2C/Shipments/GET%20Label%20PDF)
  *   POST /rapidshyp/apis/v1/cancel_order            cancel by RapidShyp's own order id
  *        (.../Forward%20B2C/Orders/POST%20Cancel%20Order)
+ *   POST /rapidshyp/apis/v1/de_allocate_shipment    free an AWB, by order id + shipment id
+ *        (.../Forward%20B2C/Shipments/POST%20De-allocate%20Shipment, read 12 Dec 2026)
  *   POST /rapidshyp/apis/v1/track_order             B2C tracking by AWB or order id
  *        (.../Tracking/B2C%20Tracking%20API)
  *   POST /rapidshyp/apis/v1/ndr/action              reattempt / return a pending NDR
@@ -47,12 +49,11 @@
  * `create_order` gave no shipment id; RapidShyp support says its answer carries the id
  * (16 Nov 2026). See `./booking`.
  *
+ * DE-ALLOCATE SHIPMENT (`/de_allocate_shipment`, body `{ orderId, shipmentId }`): `cancel()`
+ * frees a shipment's AWB with it before `cancel_order`, since RapidShyp refuses to cancel an
+ * order that still has an AWB at the courier (order 2576, 12 Dec 2026). See `./cancel`.
+ *
  * NOT IMPLEMENTED:
- *  - De-allocate Shipment (`/de_allocate_shipment`) - frees an AWB for
- *    re-assignment to a different courier without cancelling the order; a
- *    different operation from `cancel()` (which must actually stop the
- *    shipment), so it is not used as a cancel path. Nothing in the shared
- *    contract calls for "unassign this AWB" today.
  *  - Webhooks: no webhook payload or signature scheme is documented anywhere
  *    in RapidShyp's docs. `track()` is real and confirmed, so the tracking
  *    job's regular poll (packages/core/src/shipping - `listOpenShipments`)
@@ -68,6 +69,7 @@
  */
 
 import {
+  type CancelRef,
   COURIER_TIMEOUT_MS,
   CourierError,
   type CreateShipmentInput,
@@ -95,6 +97,7 @@ import {
   type Tracking,
 } from '@commerce/shipping'
 import { type BookingCalls, bookRapidshypShipment } from './booking'
+import { cancelRapidshypShipment } from './cancel'
 import { RAPIDSHYP_CAPABILITIES } from './client'
 import { eddDaysFromToday } from './edd'
 import { packageDetails } from './package'
@@ -104,6 +107,7 @@ import {
   type FoundShipment,
   foundShipment,
   rapidshypTracking,
+  shipmentForAwb,
   type TrackOrderResponse,
 } from './track'
 
@@ -171,8 +175,6 @@ type LabelResponse = {
   remarks?: string
   labelData?: Array<{ shipmentId?: string; labelURL?: string; labelRemarks?: string }>
 }
-
-type CancelOrderResponse = { status?: boolean; remarks?: string }
 
 type NdrActionResponse = { status?: string; remarks?: string }
 
@@ -470,14 +472,23 @@ export class RapidshypProvider implements ShippingProvider {
     )
   }
 
-  /** RapidShyp's shipment id for an AWB, from Track Order (pickups and labels are asked by it). */
+  /** RapidShyp's shipment id for an AWB, from Track Order (pickups and labels are asked by it).
+   *  Which detail is the AWB's: `shipmentForAwb` (an exact AWB beats a deallocated empty one). */
   private async shipmentIdByAwb(awb: string): Promise<string | undefined> {
     const data = await this.postJson<TrackOrderResponse>('/rapidshyp/apis/v1/track_order', {
       awb,
     })
-    const hit = data.records
-      ?.flatMap((r) => r.shipment_details ?? [])
-      .find((d) => d.shipment_id && (!d.awb || d.awb === awb))
+    const hit = shipmentForAwb(data.records?.flatMap((r) => r.shipment_details ?? []) ?? [], awb)
+    return hit?.shipment_id ? String(hit.shipment_id) : undefined
+  }
+
+  /** The shipment id for `awb` from Track Order by RapidShyp's order id (`providerRef`). */
+  private async shipmentIdByOrder(orderId: string, awb: string): Promise<string | undefined> {
+    const data = await this.postJson<TrackOrderResponse>('/rapidshyp/apis/v1/track_order', {
+      orderId,
+    })
+    const details = data.records?.flatMap((r) => r.shipment_details ?? []) ?? []
+    const hit = shipmentForAwb(details, awb, { anyAwb: true })
     return hit?.shipment_id ? String(hit.shipment_id) : undefined
   }
 
@@ -503,22 +514,48 @@ export class RapidshypProvider implements ShippingProvider {
    * The label PDF for a booked AWB, asked fresh each time (Print label, label sheets): its
    * shipment id by AWB, Label PDF API's link, then the file behind it. Shipments booked while
    * RapidShyp gave no label link have none stored, so this is how they print (23 Nov 2026).
+   *
+   * With `ref.providerRef` (RapidShyp's order id, e.g. `2576-2` for a rebooked order) and no
+   * label by AWB, the shipment is looked up again by order id (12 Dec 2026, order 2576: the AWB
+   * lookup picked a deallocated shipment). When both fail, the message names the order to
+   * download the label from in RapidShyp's panel.
    */
-  async getLabel(waybill: string): Promise<ShippingLabelDocument> {
-    const shipmentId = await this.shipmentIdByAwb(waybill)
-    if (!shipmentId) {
-      throw new CourierError(
-        'bad_response',
-        this.id,
-        `RapidShyp did not find a shipment for AWB ${waybill}.`,
-      )
+  async getLabel(waybill: string, ref?: CancelRef): Promise<ShippingLabelDocument> {
+    const orderId = ref?.providerRef?.trim()
+    const byOrder = orderId && orderId !== waybill ? orderId : undefined
+    const failures: unknown[] = []
+    const noted = (error: unknown) => {
+      failures.push(error)
+      return undefined
     }
-    const link = await this.generateLabel([shipmentId])
-    if (!link || !/^https:\/\//i.test(link)) {
+    const labelFor = (shipmentId: string) =>
+      this.generateLabel([shipmentId]).then(
+        (l) => (l && /^https:\/\//i.test(l) ? l : undefined),
+        noted,
+      )
+    const byAwb = await this.shipmentIdByAwb(waybill).catch(noted)
+    let link = byAwb ? await labelFor(byAwb) : undefined
+    let found = Boolean(byAwb)
+    if (!link && byOrder) {
+      const other = await this.shipmentIdByOrder(byOrder, waybill).catch(noted)
+      if (other && other !== byAwb) link = await labelFor(other)
+      found ||= Boolean(other)
+    }
+    if (!link) {
+      // A call that got no answer at all (timeout, outage, bad key) keeps its own kind.
+      const failure = failures[0]
+      if (!found && failure instanceof CourierError && failure.kind !== 'bad_response') {
+        throw failure
+      }
+      const panel = byOrder
+        ? ` Download it from the RapidShyp panel (order ${byOrder}) for now.`
+        : ''
       throw new CourierError(
         'bad_response',
         this.id,
-        `RapidShyp gave no label for AWB ${waybill} yet.`,
+        found
+          ? `RapidShyp gave no label for AWB ${waybill} yet.${panel}`
+          : `RapidShyp did not find a shipment for AWB ${waybill}.${panel}`,
       )
     }
     const res = await courierFetch(this.id, link, {
@@ -607,28 +644,25 @@ export class RapidshypProvider implements ShippingProvider {
   }
 
   /**
-   * Cancel Order API. Takes RapidShyp's own order id (`providerRef` on the
-   * shared shipment record, set from `createShipment`'s wrapper response),
-   * not the AWB - `packages/core/src/shipping/shipments.ts` passes
-   * `providerRef || waybill`, so an older shipment booked before that field
-   * existed still gets a best-effort attempt with the waybill.
-   *
-   * De-allocate Shipment (`/de_allocate_shipment`) was considered for this
-   * instead: it only frees the AWB for a different courier and does not stop
-   * the order, so it is not a substitute for cancel and is left unused.
+   * Cancel a RapidShyp order. `orderIdOrWaybill` is RapidShyp's own order id (`providerRef` on
+   * the shared shipment record) - `packages/core/src/shipping/shipment-cancel.ts` passes
+   * `providerRef || waybill`, so an older shipment booked before that field existed still gets
+   * a best-effort attempt with the waybill. With `ref` (the stored shipment's AWB and
+   * `providerRef`) the AWB is first freed with De-allocate Shipment, then `cancel_order` runs:
+   * RapidShyp refuses to cancel an order whose AWB is still at the courier ("Unable to Process
+   * cancellation at courier end", order 2576, 12 Dec 2026). No AWB or no order id (booking's own
+   * clean-up, `cancelPushedOrder`): `cancel_order` only. Details in `./cancel`.
    */
-  async cancel(orderIdOrWaybill: string): Promise<void> {
-    const result = await this.postJson<CancelOrderResponse>('/rapidshyp/apis/v1/cancel_order', {
-      orderId: orderIdOrWaybill,
-      storeName: this.config.storeName,
-    })
-    if (!result.status) {
-      throw new CourierError(
-        'rejected',
-        this.id,
-        `RapidShyp did not cancel the order: ${result.remarks || 'no detail returned'}`,
-      )
-    }
+  async cancel(orderIdOrWaybill: string, ref?: CancelRef): Promise<void> {
+    await cancelRapidshypShipment(
+      {
+        provider: this.id,
+        storeName: this.config.storeName,
+        post: (path, body) => this.postJson(path, body),
+      },
+      orderIdOrWaybill,
+      ref,
+    )
   }
 
   /**

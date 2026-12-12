@@ -551,6 +551,18 @@ export async function editShipmentTracking(
 }
 
 /**
+ * A courier's label error in the words staff know: the order number in place of the waybill.
+ * "for AWB 9076..." keeps the AWB beside the number ("for #2576 (AWB 9076...)"), so the
+ * message never calls the order number an AWB (order 2576, 12 Dec 2026).
+ */
+export function staffLabelMessage(message: string, waybill: string, orderNumber: number | string) {
+  const awb = `AWB ${waybill}`
+  return message.includes(awb)
+    ? message.replaceAll(awb, `#${orderNumber} (${awb})`)
+    : message.replaceAll(waybill, `#${orderNumber}`)
+}
+
+/**
  * The label PDF behind the admin's `/api/shipments/<id>/label`: the copy kept in the store's
  * private storage (Blue Dart, DTDC, DHL Express, FedEx), else the courier's own, fetched here
  * server-side with the store's saved key (Delhivery's packing slip, including rows booked before
@@ -575,7 +587,9 @@ export async function shipmentLabelFile(
   )
   if (!provider?.getLabel) return null
   try {
-    return (await provider.getLabel(row.waybill)).body
+    return (
+      await provider.getLabel(row.waybill, { waybill: row.waybill, providerRef: row.providerRef })
+    ).body
   } catch (error) {
     /* An on-demand courier (RapidShyp) that could not hand it over now: the public link kept
        from booking, when there is one. */
@@ -595,7 +609,7 @@ export async function shipmentLabelFile(
           new CourierError(
             error.kind,
             error.provider,
-            error.message.replaceAll(row.waybill, `#${o.number}`),
+            staffLabelMessage(error.message, row.waybill, o.number),
             { detail: error.detail, status: error.status, reason: error.reason },
           ),
         )

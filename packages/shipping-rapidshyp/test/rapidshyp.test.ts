@@ -1388,6 +1388,97 @@ describe('RapidshypProvider cancel', () => {
     const p = new RapidshypProvider({ ...config, fetchImpl: f.impl })
     await expect(p.cancel('ord-1')).rejects.toMatchObject({ kind: 'rejected' })
   })
+
+  const tracked = (awb: string, shipmentId: string) => () =>
+    json({ success: true, records: [{ shipment_details: [{ shipment_id: shipmentId, awb }] }] })
+  const bodyOf = (c: { init?: RequestInit | undefined }) => JSON.parse(c.init?.body as string)
+  const ref = { waybill: '90768486933', providerRef: '2576' }
+
+  it('frees the AWB with De-allocate Shipment, then cancels the order', async () => {
+    const f = fakeFetch({
+      '/rapidshyp/apis/v1/track_order': tracked('90768486933', 'S-2576'),
+      '/rapidshyp/apis/v1/de_allocate_shipment': () =>
+        json({ status: true, remarks: 'Shipment successfully de-allocated.' }),
+      '/rapidshyp/apis/v1/cancel_order': () => json({ status: true, remarks: 'cancelled' }),
+    })
+    const p = new RapidshypProvider({ ...config, fetchImpl: f.impl })
+    await expect(p.cancel('2576', ref)).resolves.toBeUndefined()
+    expect(f.calls.map((c) => c.url.pathname)).toEqual([
+      '/rapidshyp/apis/v1/track_order',
+      '/rapidshyp/apis/v1/de_allocate_shipment',
+      '/rapidshyp/apis/v1/cancel_order',
+    ])
+    expect(bodyOf(f.calls[0] as (typeof f.calls)[number])).toEqual({ awb: '90768486933' })
+    expect(bodyOf(f.calls[1] as (typeof f.calls)[number])).toEqual({
+      orderId: '2576',
+      shipmentId: 'S-2576',
+    })
+    expect(bodyOf(f.calls[2] as (typeof f.calls)[number])).toEqual({
+      orderId: '2576',
+      storeName: 'DEFAULT',
+    })
+  })
+
+  it('still cancels when RapidShyp says the AWB is already de-allocated', async () => {
+    const f = fakeFetch({
+      '/rapidshyp/apis/v1/track_order': tracked('90768486933', 'S-2576'),
+      '/rapidshyp/apis/v1/de_allocate_shipment': () =>
+        json({ status: false, remarks: 'Shipment already de-allocated' }, 400),
+      '/rapidshyp/apis/v1/cancel_order': () => json({ status: true, remarks: 'cancelled' }),
+    })
+    const p = new RapidshypProvider({ ...config, fetchImpl: f.impl })
+    await expect(p.cancel('2576', ref)).resolves.toBeUndefined()
+    expect(f.calls.at(-1)?.url.pathname).toBe('/rapidshyp/apis/v1/cancel_order')
+  })
+
+  it('tries cancel once after a failed de-allocate, and names both remarks when it fails too', async () => {
+    const f = fakeFetch({
+      '/rapidshyp/apis/v1/track_order': tracked('90768486933', 'S-2576'),
+      '/rapidshyp/apis/v1/de_allocate_shipment': () =>
+        json({ status: false, remarks: 'Pickup already requested' }),
+      '/rapidshyp/apis/v1/cancel_order': () =>
+        json({
+          status: false,
+          remarks:
+            'Unable to Process cancellation at courier end . Please try again after some time',
+        }),
+    })
+    const p = new RapidshypProvider({ ...config, fetchImpl: f.impl })
+    const err = (await p.cancel('2576', ref).catch((e: unknown) => e)) as CourierError
+    expect(err).toBeInstanceOf(CourierError)
+    expect(err.kind).toBe('rejected')
+    expect(err.message).toContain(
+      'RapidShyp could not free AWB 90768486933 (Pickup already requested). Deallocate it in the RapidShyp panel, then cancel again.',
+    )
+    expect(err.message).toContain('Unable to Process cancellation at courier end')
+    expect(f.calls.filter((c) => c.url.pathname.endsWith('/cancel_order'))).toHaveLength(1)
+  })
+
+  it('cancels anyway when de-allocate fails but cancel goes through', async () => {
+    const f = fakeFetch({
+      '/rapidshyp/apis/v1/track_order': () => json({ success: false, records: [] }),
+      '/rapidshyp/apis/v1/cancel_order': () => json({ status: true, remarks: 'cancelled' }),
+    })
+    const p = new RapidshypProvider({ ...config, fetchImpl: f.impl })
+    await expect(p.cancel('2576', ref)).resolves.toBeUndefined()
+    expect(f.calls.some((c) => c.url.pathname.endsWith('/de_allocate_shipment'))).toBe(false)
+  })
+
+  it('only cancels when there is no AWB or no RapidShyp order id', async () => {
+    const f = fakeFetch({
+      '/rapidshyp/apis/v1/cancel_order': () => json({ status: true, remarks: 'cancelled' }),
+    })
+    const p = new RapidshypProvider({ ...config, fetchImpl: f.impl })
+    await p.cancel('2576', { waybill: '', providerRef: '2576' })
+    // An old shipment stored without providerRef: core passes the AWB as the order id.
+    await p.cancel('90768486933', { waybill: '90768486933', providerRef: null })
+    await p.cancel('2576')
+    expect(f.calls.map((c) => c.url.pathname)).toEqual([
+      '/rapidshyp/apis/v1/cancel_order',
+      '/rapidshyp/apis/v1/cancel_order',
+      '/rapidshyp/apis/v1/cancel_order',
+    ])
+  })
 })
 
 describe('mapRapidshypStatus', () => {

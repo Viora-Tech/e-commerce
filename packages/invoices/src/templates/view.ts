@@ -2,6 +2,7 @@ import { COMPOSITION_NOTE } from '@commerce/core/tax-settings'
 import { formatInZone } from '@commerce/dates'
 import { formatRate } from '../money'
 import type { DocumentConfig, DocumentFields, InvoiceSettings, LabelKey } from '../settings'
+import { customerPaidText } from '../settled-base'
 import type { DocumentKind, DocumentSnapshot } from '../snapshot'
 
 const TITLES: Record<DocumentKind, string> = {
@@ -12,6 +13,9 @@ const TITLES: Record<DocumentKind, string> = {
   receipt_voucher: 'Receipt Voucher',
   refund_voucher: 'Refund Voucher',
 }
+
+/** The line an invoice for an order paid in another currency adds (owner, 11 Dec 2026). */
+const CUSTOMER_PAID_LABEL = 'Customer paid'
 
 const NUMBER_LABELS: Partial<Record<DocumentKind, string>> = {
   tax_invoice: 'Invoice no.',
@@ -109,6 +113,10 @@ export function templateView({ doc, settings }: TemplateProps): TemplateView {
       : []),
     ...(taxDocument ? [{ label: 'Reverse charge', value: 'No' }] : []),
     ...exportRows(doc),
+    // An order paid in another currency: what the customer paid ("Customer paid £122.99").
+    ...(doc.customerPaid && doc.kind === 'tax_invoice'
+      ? [{ label: CUSTOMER_PAID_LABEL, value: customerPaidText(doc.customerPaid) }]
+      : []),
     ...(config.fields.paymentMethod && doc.order.paymentMethod
       ? [{ label: 'Payment', value: doc.order.paymentMethod }]
       : []),

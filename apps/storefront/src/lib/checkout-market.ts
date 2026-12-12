@@ -33,6 +33,24 @@ export function sellsElsewhere(
   return markets.some((m) => m.countries.some((c) => !own.includes(c.toUpperCase())))
 }
 
+/**
+ * `x-market-own-countries` looked up on the server, for a request that came without it (the
+ * branded checkout host routes no market): the market `marketId` (the cart's or the page's),
+ * else the primary one; a primary market saved without countries is India. Empty only for a
+ * store without market rows, which refuses nothing here (`outsideMarket`). Placing the order
+ * checks the same again (core `marketRefusal`), so a missing header never lets an address by.
+ */
+export function ownCountriesOf(
+  markets: readonly (MarketRow & { id: string })[],
+  marketId: string | null | undefined,
+): string {
+  const primary = markets.find((m) => m.isPrimary)
+  const picked = (marketId ? markets.find((m) => m.id === marketId) : undefined) ?? primary
+  if (!picked) return ''
+  if (picked.countries.length === 0 && picked.isPrimary) return HOME
+  return picked.countries.join(',')
+}
+
 type CheckoutMarket = {
   /** The market sells outside India: no saved (Indian) addresses, no EMI, no PIN code. */
   abroad: boolean

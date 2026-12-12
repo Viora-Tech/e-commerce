@@ -53,6 +53,7 @@ export async function printLabelSheet(
       status: shipment.status,
       provider: shipment.provider,
       waybill: shipment.waybill,
+      providerRef: shipment.providerRef,
       labelUrl: shipment.labelUrl,
     })
     .from(shipment)
@@ -67,6 +68,8 @@ export async function printLabelSheet(
     courier: registry.get(r.provider)?.label ?? catalogueApp(r.provider)?.name ?? r.provider,
   }))
   const savedLink = new Map(found.map((r) => [r.id, r.labelUrl]))
+  // RapidShyp's own order id, so a label is also found by order after a rebook (order 2576).
+  const providerRefOf = new Map(found.map((r) => [r.id, r.providerRef]))
 
   const readStored = await shippingLabelReader({ storeId, tx })
   let settings: Awaited<ReturnType<typeof loadShippingSettings>> | undefined
@@ -82,7 +85,12 @@ export async function printLabelSheet(
       // An on-demand courier's own public link, kept from booking, is the fallback.
       const fallback = saved?.startsWith('https://') && !isKeyedLabelUrl(saved) ? saved : null
       try {
-        return (await provider.getLabel(row.waybill)).body
+        return (
+          await provider.getLabel(row.waybill, {
+            waybill: row.waybill,
+            providerRef: providerRefOf.get(row.id),
+          })
+        ).body
       } catch (error) {
         if (fallback && labelOnDemand(row.provider)) return fetchPublicLabel(fallback)
         throw error

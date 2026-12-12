@@ -9,6 +9,7 @@ import {
   relayStoreOutbox,
 } from '@commerce/core'
 import type { AutomationTriggerQueue } from '@commerce/core/automations/server'
+import type { InboxWhatsappQueue } from '@commerce/core/inbox/server'
 import type { PixelOrderQueue } from '@commerce/core/pixels/server'
 import { getRegistries } from '@commerce/core/registries'
 import { type Db, storesWithUndispatchedOutboxEvents } from '@commerce/db'
@@ -59,6 +60,7 @@ export function createOutboxRelay(
     automationTriggers?: AutomationTriggerQueue | undefined
     pixelOrders?: PixelOrderQueue | undefined
     push?: PushQueue | undefined
+    inboxWhatsapp?: InboxWhatsappQueue | undefined
   },
 ) {
   const appJobs = createAppJobQueue(connection)
@@ -72,6 +74,7 @@ export function createOutboxRelay(
     automationTriggers: opts.automationTriggers,
     pixelOrders: opts.pixelOrders,
     push: opts.push,
+    inboxWhatsapp: opts.inboxWhatsapp,
     appJobs,
     indexNowRemoved: (storeId, paths) => noteIndexNowRemoved(connection, storeId, paths),
     salesStoreId: loadEnv(process.env).PLATFORM_SALES_STORE_ID,
