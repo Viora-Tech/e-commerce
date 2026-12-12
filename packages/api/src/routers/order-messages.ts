@@ -1,15 +1,18 @@
 import { loadEnv, settingsSecret } from '@commerce/config'
 import {
   CommerceError,
+  ConfirmationResentTooSoon,
   noteChatPaymentReminder,
   noteWhatsappChat,
   ORDER_PREVIEW_TEMPLATES,
   permissions,
   previewOrderMessage,
   REMINDER_CHANNELS,
+  RESEND_CONFIRMATION_BULK_MAX,
   ReminderTooSoon,
   requestBalance,
   requestOnlinePayment,
+  resendOrderConfirmation,
   sendManualPaymentReminder,
   sendOrderLink,
   storeNotificationChannels,
@@ -152,6 +155,68 @@ export const orderMessageRoutes = {
         }
         throw err
       }
+    }),
+
+  /**
+   * "Resend order confirmation": the order's confirmation again (`order_placed`, plus
+   * `payment_received` for an order paid after placing), by email and WhatsApp (when set up),
+   * even though it went before. At most once every 5 minutes per order; the timeline says who.
+   */
+  resendConfirmation: can(permissions.ORDERS_WRITE)
+    .input(z.object({ id: z.uuid(), custom: customMessage }))
+    .handler(async ({ context, input }) => {
+      try {
+        return await resendOrderConfirmation(
+          { storeId: context.scope.storeId, tx: context.tx },
+          input.id,
+          {
+            author: context.session.user.email,
+            staffName: context.session.user.name,
+            whatsapp: await storeHasWhatsapp(context.tx, context.scope.storeId),
+            custom: input.custom,
+          },
+        )
+      } catch (err) {
+        if (err instanceof ConfirmationResentTooSoon) {
+          throw new ORPCError('TOO_MANY_REQUESTS', {
+            message: err.message,
+            data: { nextAt: err.nextAt.toISOString() },
+          })
+        }
+        if (err instanceof CommerceError) {
+          throw new ORPCError('BAD_REQUEST', { message: err.message })
+        }
+        throw err
+      }
+    }),
+
+  /**
+   * The orders list's bulk "Resend order confirmation" (up to 50): each order as
+   * `resendConfirmation`. Orders it does not apply to (cancelled, no contact, resent in the last
+   * 5 minutes) are skipped with the reason, never failing the rest.
+   */
+  resendConfirmationMany: can(permissions.ORDERS_WRITE)
+    .input(z.object({ ids: z.array(z.uuid()).min(1).max(RESEND_CONFIRMATION_BULK_MAX) }))
+    .handler(async ({ context, input }) => {
+      const ctx = { storeId: context.scope.storeId, tx: context.tx }
+      const whatsapp = await storeHasWhatsapp(context.tx, context.scope.storeId)
+      const skipped: Array<{ id: string; reason: string }> = []
+      let sent = 0
+      for (const id of new Set(input.ids)) {
+        try {
+          await resendOrderConfirmation(ctx, id, {
+            author: context.session.user.email,
+            staffName: context.session.user.name,
+            whatsapp,
+          })
+          sent += 1
+        } catch (err) {
+          // Refused before anything was written for this order: a skip, the rest go on.
+          if (err instanceof CommerceError) skipped.push({ id, reason: err.message })
+          else throw err
+        }
+      }
+      return { sent, skipped }
     }),
 
   /**

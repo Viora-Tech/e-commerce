@@ -20,6 +20,12 @@ export type NotificationJob = {
   refundId?: string | undefined
   /** For shipping_update: the shipment whose tracking changed. */
   shipmentId?: string | undefined
+  /**
+   * A staff resend of a message the order already had ("Resend order confirmation"): the worker
+   * sends only the message, not what its first send set off (member alert, app events, gift cards).
+   * Always comes with `key`, so it is its own job and delivery sends it again.
+   */
+  resend?: boolean | undefined
   /** A hand-sent message's edited subject and note. */
   custom?: CustomMessage | undefined
   /** Only the channels that need this recipient field (a reminder sent by email or WhatsApp only). */

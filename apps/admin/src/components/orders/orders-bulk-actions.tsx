@@ -32,7 +32,7 @@ type OrdersBulkActionsProps = {
   onMark: (ids: string[], mark: OrderMark) => void
   /** Archive (true) or unarchive (false) the selected orders. */
   onArchive: (ids: string[], archived: boolean) => void
-  /** Tags, payment reminders and cancel ask first: the page opens their dialog for these ids. */
+  /** Tags, payment reminders, confirmation resends and cancel ask first: the page opens their dialog for these ids. */
   onRequest: (kind: OrdersBulkRequest['kind'], ids: string[]) => void
   /** Installed apps' order actions; those placed on the bulk bar show in its More actions. */
   appActions?: OrderActionGroup[]
@@ -44,6 +44,8 @@ type OrdersBulkActionsProps = {
 
 /** Most packing slips one print view loads (the ids ride in its URL). */
 const PRINT_MAX = 100
+/** Most orders one `orders.resendConfirmationMany` call takes (core RESEND_CONFIRMATION_BULK_MAX). */
+const RESEND_MAX = 50
 
 /**
  * Buttons for the selected orders: open them in the bulk-edit sheet, Mark as (fulfilled,
@@ -103,6 +105,10 @@ export default function OrdersBulkActions({
       setPrinting(false)
     }
   }
+  const handleResend = () => {
+    if (ids.length > RESEND_MAX) return void toast.error(bulkCopy.resendTooMany(RESEND_MAX))
+    onRequest('resend', ids)
+  }
   const handleShippingClosed = () => {
     apps.closeShipping()
     if (booked) onAppActionDone?.()
@@ -136,6 +142,7 @@ export default function OrdersBulkActions({
               disabled: printing,
               onSelect: () => void handlePrintIssued(invoiceIds),
             },
+      resendConfirmation: { onSelect: handleResend },
       sendReminder: { onSelect: () => onRequest('remind', ids) },
       addTags: { onSelect: () => onRequest('addTags', ids) },
       removeTags: { onSelect: () => onRequest('removeTags', ids) },

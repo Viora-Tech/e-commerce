@@ -40,6 +40,8 @@ export default async function Page({ searchParams }: Props) {
         readyToShip,
         appActions,
         automations: apps.some((a) => a.installed && a.id === 'automations'),
+        // A connected WhatsApp lets a phone-only order get its confirmation again.
+        whatsapp: apps.some((a) => a.id === 'whatsapp' && a.connected),
         counts,
       }}
     />

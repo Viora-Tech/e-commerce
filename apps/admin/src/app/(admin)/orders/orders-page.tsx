@@ -91,6 +91,8 @@ type OrdersInitial = {
   appActions: OrderActionGroup[]
   /** The Automations app is installed: "Run automation" on the bulk bar. */
   automations: boolean
+  /** The store's WhatsApp is connected: a phone-only order can get its confirmation again. */
+  whatsapp?: boolean
   /** Tab badges: every order, unpaid, to pack and manual UPI waiting to be matched. */
   counts: { all: number; unpaid: number; unfulfilled: number; pendingUpi: number }
 }
@@ -356,6 +358,7 @@ function OrdersContent({ initial }: { initial: OrdersInitial }) {
             order={o}
             appItems={apps.items('row', o, [o.id])}
             automations={initial.automations}
+            whatsapp={initial.whatsapp}
             onOpen={apps.retryStates}
             tagSuggestions={tagSuggestions}
             onChanged={() => {

@@ -20,6 +20,7 @@ import {
   Pause,
   Pencil,
   Printer,
+  RefreshCw,
   RotateCcw,
   Send,
   Tag,
@@ -77,6 +78,8 @@ const ORDER_ACTIONS = {
   // 3. Payment
   markPaid: { group: 'payment', icon: CircleCheck },
   sendOrderLink: { group: 'payment', icon: LinkIcon },
+  // The order's confirmation again, past the one-per-message rule (12 Dec 2026).
+  resendConfirmation: { group: 'payment', icon: RefreshCw },
   sendReminder: { group: 'payment', icon: Bell },
   askPayOnline: { group: 'payment', icon: CreditCard },
   requestBalance: { group: 'payment', icon: Send },

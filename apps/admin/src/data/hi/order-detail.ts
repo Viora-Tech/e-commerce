@@ -37,6 +37,7 @@ export default [
       invoices: 'इनवॉइस देखें',
       sendOrderLink: 'ऑर्डर का लिंक भेजें',
       orderLinkSent: 'ऑर्डर का लिंक ग्राहक को भेज दिया',
+      confirmationResent: 'ऑर्डर कन्फ़र्मेशन ग्राहक को दोबारा भेज दिया',
       askPayOnline: 'ऑनलाइन भुगतान कहें',
       payOnlineSent: 'ग्राहक को भुगतान का लिंक भेज दिया',
       viewStatusPage: 'ऑर्डर स्टेटस पेज देखें',

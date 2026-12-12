@@ -27,6 +27,8 @@ export const ORDER_PREVIEW_TEMPLATES = [
   'payment_reminder',
   'order_link',
   'cod_pay_online',
+  // "Resend order confirmation": the confirmation exactly as it goes again.
+  'order_placed',
 ] as const satisfies readonly TemplateId[]
 export type OrderPreviewTemplate = (typeof ORDER_PREVIEW_TEMPLATES)[number]
 

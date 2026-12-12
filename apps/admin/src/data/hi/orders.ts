@@ -420,6 +420,7 @@ export default [
       payment_reminder: { title: 'पेमेंट रिमाइंडर भेजें', send: 'रिमाइंडर भेजें' },
       order_link: { title: 'ऑर्डर का लिंक भेजें', send: 'लिंक भेजें' },
       cod_pay_online: { title: 'ऑनलाइन भुगतान कहें', send: 'भुगतान का लिंक भेजें' },
+      order_placed: { title: 'ऑर्डर कन्फ़र्मेशन दोबारा भेजें', send: 'कन्फ़र्मेशन भेजें' },
       checkout_recovery: { title: 'चेकआउट रिमाइंडर भेजें', send: 'रिमाइंडर भेजें' },
     },
   }),

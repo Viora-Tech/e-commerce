@@ -1,4 +1,4 @@
-import { orderDeletable } from '@commerce/core/order-edit-rules'
+import { confirmationResendBlock, orderDeletable } from '@commerce/core/order-edit-rules'
 import { describe, expect, it } from 'vitest'
 import { orderActionsMenuContent } from '@/data/order-actions-menu'
 import { orderActionItems } from './order-action-menu'
@@ -72,5 +72,57 @@ describe('Delete order (owner, 12 Dec 2026)', () => {
     const del = items.at(-1)
     expect(del?.label).toBe('Delete order')
     expect(del?.destructive).toBe(true)
+  })
+})
+
+describe('Resend order confirmation (12 Dec 2026)', () => {
+  type Facts = Parameters<typeof confirmationResendBlock>[0]
+  const placed: Facts = {
+    status: 'open',
+    importedFrom: null,
+    email: 'asha@example.com',
+    phone: '919876543210',
+  }
+  /** What the order page and the row ⋯ pass: Resend only when the rule allows it. */
+  const menuFor = (o: Facts, whatsapp = false) =>
+    orderActionItems(labels, {
+      sendOrderLink: { onSelect: () => {} },
+      resendConfirmation: !confirmationResendBlock(o, whatsapp) && { onSelect: () => {} },
+    }).map((i) => i.id)
+
+  it('shows Resend on placed orders with an email, open or completed', () => {
+    expect(menuFor(placed)).toEqual(['sendOrderLink', 'resendConfirmation'])
+    expect(menuFor({ ...placed, status: 'completed' })).toEqual([
+      'sendOrderLink',
+      'resendConfirmation',
+    ])
+  })
+
+  it('hides Resend on cancelled orders, drafts and imports', () => {
+    expect(menuFor({ ...placed, status: 'cancelled' })).toEqual(['sendOrderLink'])
+    expect(menuFor({ ...placed, status: 'draft' })).toEqual(['sendOrderLink'])
+    expect(menuFor({ ...placed, importedFrom: 'shopify' })).toEqual(['sendOrderLink'])
+  })
+
+  it('needs an email, or a phone only while WhatsApp is connected', () => {
+    const phoneOnly = { ...placed, email: null }
+    expect(menuFor(phoneOnly)).toEqual(['sendOrderLink'])
+    expect(menuFor(phoneOnly, true)).toEqual(['sendOrderLink', 'resendConfirmation'])
+    expect(menuFor({ ...placed, email: '  ', phone: null }, true)).toEqual(['sendOrderLink'])
+  })
+
+  it('sits in the Payment group right after Send order link', () => {
+    const items = orderActionItems(
+      labels,
+      {
+        sendOrderLink: { onSelect: () => {} },
+        resendConfirmation: { onSelect: () => {} },
+        sendReminder: { onSelect: () => {} },
+      },
+      { groupLabels: groups },
+    )
+    expect(items.map((i) => i.id)).toEqual(['sendOrderLink', 'resendConfirmation', 'sendReminder'])
+    expect(items[0]?.heading).toBe(groups.payment)
+    expect(items[1]?.label).toBe('Resend order confirmation')
   })
 })

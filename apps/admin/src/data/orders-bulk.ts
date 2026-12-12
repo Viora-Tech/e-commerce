@@ -18,6 +18,19 @@ export const ordersBulkContent = {
     ]
       .filter(Boolean)
       .join(', '),
+  resendTitle: (n: number) => `Resend the confirmation for ${n} ${n === 1 ? 'order' : 'orders'}?`,
+  resendBody:
+    'Each customer gets their order confirmation again by email (and WhatsApp when set up). Cancelled orders, orders with no email or phone, and orders resent in the last 5 minutes are skipped.',
+  resendConfirm: 'Resend confirmations',
+  /** The API takes at most this many orders in one go. */
+  resendTooMany: (max: number) => `Select up to ${max} orders to resend confirmations`,
+  resendDone: (sent: number, skipped: number) =>
+    [
+      `${sent} ${sent === 1 ? 'confirmation' : 'confirmations'} resent`,
+      skipped > 0 ? `${skipped} skipped` : null,
+    ]
+      .filter(Boolean)
+      .join(', '),
   export: 'Export as CSV',
   exportDone: (n: number) => `${n} ${n === 1 ? 'order' : 'orders'} exported`,
   exportFailed: 'Could not export orders',

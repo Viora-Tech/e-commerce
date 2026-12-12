@@ -1,6 +1,10 @@
 'use client'
 
-import { canStaffCancel, orderDeletable } from '@commerce/core/order-edit-rules'
+import {
+  canStaffCancel,
+  confirmationResendBlock,
+  orderDeletable,
+} from '@commerce/core/order-edit-rules'
 import { permissions } from '@commerce/core/permissions'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
@@ -48,6 +52,8 @@ type OrderRowMenuProps = {
     tags: string[] | null
     /** The customer's email, for "Orders from this customer". */
     email?: string | null | undefined
+    /** The order's phone: with WhatsApp connected, enough to resend the confirmation. */
+    phone?: string | null | undefined
     /** Set while the order is archived (#1007): the menu offers Unarchive instead of Archive. */
     archivedAt?: string | Date | null
     /** The latest booking's courier status; a cancelled or finished one cannot be cancelled. */
@@ -65,6 +71,8 @@ type OrderRowMenuProps = {
   appItems: readonly ActionItem[]
   /** The Automations app is installed: "Run automation" first under Apps, as on the order page. */
   automations?: boolean
+  /** The store's WhatsApp is connected: a phone-only order can get its confirmation again. */
+  whatsapp?: boolean | undefined
   /** The menu opened: the list asks again for app states still unknown. */
   onOpen?: (() => void) | undefined
   /** Every tag used on the store's orders, offered while typing. */
@@ -73,7 +81,15 @@ type OrderRowMenuProps = {
   onChanged: () => void
 }
 
-type Dialog = 'cancelShipment' | 'addTags' | 'removeTags' | 'remind' | 'deliver' | 'delete' | null
+type Dialog =
+  | 'cancelShipment'
+  | 'addTags'
+  | 'removeTags'
+  | 'remind'
+  | 'resend'
+  | 'deliver'
+  | 'delete'
+  | null
 
 const SHIPPABLE = ['unfulfilled', 'partially_fulfilled']
 const PAID = ['paid', 'partially_paid']
@@ -88,6 +104,7 @@ export default function OrderRowMenu({
   order,
   appItems,
   automations = false,
+  whatsapp = false,
   onOpen,
   tagSuggestions,
   onChanged,
@@ -125,6 +142,16 @@ export default function OrderRowMenu({
     try {
       await api.orders.sendPaymentReminder({ orderId: order.id, custom, channel })
       toast.success(detail.payment.transfer.sentToast)
+      onChanged()
+    } catch (err) {
+      toast.error(errorText(err, list.bulk.failed))
+    }
+  }
+
+  const handleResend = async (custom: CustomMessage | undefined) => {
+    try {
+      await api.orders.resendConfirmation({ id: order.id, custom })
+      toast.success(detail.actions.confirmationResent)
       onChanged()
     } catch (err) {
       toast.error(errorText(err, list.bulk.failed))
@@ -247,6 +274,9 @@ export default function OrderRowMenu({
         canPack,
       })
   const remindable = !order.importedFrom && canRemindToPay(order)
+  // The order page's rule: placed, not cancelled, and reachable (12 Dec 2026).
+  const resendable =
+    !confirmationResendBlock(order, whatsapp) && hasPermission(permissions.ORDERS_WRITE)
   const moveTo = (to: OrderMove) => move === to && { onSelect: () => handleMove(to) }
   const detailHref = routes.orders.detail(order.id)
 
@@ -291,6 +321,7 @@ export default function OrderRowMenu({
               },
             cancelShipment: canCancelShipment && { onSelect: () => setDialog('cancelShipment') },
             markPaid: moveTo('paid'),
+            resendConfirmation: resendable && { onSelect: () => setDialog('resend') },
             sendReminder: remindable && { onSelect: () => setDialog('remind') },
             addTags: { onSelect: () => openTags('addTags') },
             removeTags: current.length > 0 && { onSelect: () => openTags('removeTags') },
@@ -378,6 +409,13 @@ export default function OrderRowMenu({
         stopPropagation
         onSend={handleSendReminder}
         chooseChannel={{ onChatOpened: handleReminderChat }}
+        onClose={() => setDialog(null)}
+      />
+      <SendMessageDialog
+        orderId={dialog === 'resend' ? order.id : null}
+        template="order_placed"
+        stopPropagation
+        onSend={handleResend}
         onClose={() => setDialog(null)}
       />
     </>

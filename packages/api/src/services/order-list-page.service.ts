@@ -59,6 +59,8 @@ function orderRows(tx: StoreTx, input: OrderListPageInput) {
       presentmentCurrency: order.presentmentCurrency,
       presentmentTotalMinor: order.presentmentTotalMinor,
       email: order.email,
+      /* The order's own phone: "Resend order confirmation" can reach it by WhatsApp. */
+      phone: order.phone,
       customerName: customer.name,
       /* Paid on a gateway's test keys: the list shows a "Test" chip. */
       isTest: order.isTest,

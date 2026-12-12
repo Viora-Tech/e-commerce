@@ -31,5 +31,7 @@ export default async function OrderPage({ params }: Params) {
   if (order === undefined) redirect('/select-store')
   if (!order) notFound()
   const appCards = apps.filter((a) => a.installed && a.admin.orderDetailCard).map((a) => a.id)
-  return <OrderView order={order} appCards={appCards} appActions={appActions} />
+  // A connected WhatsApp lets a phone-only order get its confirmation again.
+  const whatsapp = apps.some((a) => a.id === 'whatsapp' && a.connected)
+  return <OrderView order={order} appCards={appCards} appActions={appActions} whatsapp={whatsapp} />
 }

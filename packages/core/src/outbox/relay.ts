@@ -37,6 +37,7 @@ import {
   type OutboxPayload,
   PRODUCTS_CHANGED_JOB,
   REPEATABLE_OUTBOX_EVENTS,
+  RESEND_OUTBOX_EVENTS,
 } from './types'
 
 /** What a restock row hands to whichever app wants to react (e.g. back-in-stock alerts). */
@@ -127,6 +128,7 @@ async function dispatchRow(deps: OutboxRelayDeps, row: Row): Promise<void> {
       shipmentId: payload.shipmentId,
       custom: payload.custom,
       requires: payload.requires,
+      ...(RESEND_OUTBOX_EVENTS.has(type) ? { resend: true } : {}),
     })
   }
   if (deps.push && PUSH_OUTBOX_TYPES.has(type)) {

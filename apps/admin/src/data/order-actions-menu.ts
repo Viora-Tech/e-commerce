@@ -26,6 +26,7 @@ export const orderActionsMenuContent = {
     cancelShipment: 'Cancel shipment',
     markPaid: 'Mark as paid',
     sendOrderLink: 'Send order link',
+    resendConfirmation: 'Resend order confirmation',
     sendReminder: 'Send payment reminder',
     askPayOnline: 'Ask to pay online',
     requestBalance: 'Request balance',
@@ -47,6 +48,7 @@ export const orderActionsMenuContent = {
   bulk: {
     printPackingSlip: 'Print packing slips',
     sendReminder: 'Send payment reminders',
+    resendConfirmation: 'Resend order confirmations',
     archive: 'Archive orders',
     unarchive: 'Unarchive orders',
     cancel: 'Cancel orders',

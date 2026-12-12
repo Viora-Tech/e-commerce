@@ -57,6 +57,8 @@ type OrderActionsProps = {
   onSendReminder?: (() => void) | undefined
   /** "Send order link": the customer's link to their order page; undefined hides it. */
   onSendOrderLink?: (() => void) | undefined
+  /** "Resend order confirmation": opens its "Review email" step. */
+  onResendConfirmation?: (() => void) | undefined
   /** "Ask to pay online": an unpaid cash on delivery order's shopper gets a payment link. */
   onAskPayOnline?: (() => void) | undefined
   /** "View order status page": the shopper's own page for this order, in a new tab. */
@@ -119,6 +121,7 @@ export default function OrderActions({
   labelHref,
   onSendReminder,
   onSendOrderLink,
+  onResendConfirmation,
   onAskPayOnline,
   onViewStatusPage,
   onMarkNotDelivered,
@@ -261,6 +264,8 @@ export default function OrderActions({
               : moveTo('paid'),
             sendOrderLink: onSendOrderLink &&
               !readOnly && { disabled: busy, onSelect: onSendOrderLink },
+            resendConfirmation: onResendConfirmation &&
+              !readOnly && { disabled: busy, onSelect: onResendConfirmation },
             sendReminder: onSendReminder &&
               !readOnly && { disabled: busy, onSelect: onSendReminder },
             askPayOnline: onAskPayOnline &&

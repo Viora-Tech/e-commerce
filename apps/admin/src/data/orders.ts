@@ -426,6 +426,7 @@ export const sendMessageContent = {
     payment_reminder: { title: 'Send payment reminder', send: 'Send reminder' },
     order_link: { title: 'Send order link', send: 'Send link' },
     cod_pay_online: { title: 'Ask to pay online', send: 'Send payment link' },
+    order_placed: { title: 'Resend order confirmation', send: 'Resend confirmation' },
     checkout_recovery: { title: 'Send checkout reminder', send: 'Send reminder' },
   },
 }

@@ -777,6 +777,10 @@ export const ACTION_DOCS: Record<string, string> = {
   'orders.requestBalance':
     "Ask the shopper for a deposit pre-order's balance: email and WhatsApp (when set up) with a signed pay link.",
   'orders.requestOnlinePayment': '"Ask to pay online" on an unpaid cash on delivery order (e.g.',
+  'orders.resendConfirmation':
+    '"Resend order confirmation": the order\'s confirmation again (order_placed, plus payment_received for an order paid after placing), by email and WhatsApp (when set up), even though it went before.',
+  'orders.resendConfirmationMany':
+    'The orders list\'s bulk "Resend order confirmation" (up to 50): each order as resendConfirmation.',
   'orders.reserveDraft':
     "Reserve items (#1030): hold the saved draft's stock until a date, so no one else can buy it.",
   'orders.restore': '"Restore order": a cancel pressed by mistake; refused once money went back.',
