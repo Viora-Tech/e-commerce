@@ -23,7 +23,7 @@
  *    stored without `providerRef`): `cancel_order` only, as before.
  */
 import { CourierError } from '@commerce/shipping'
-import type { TrackOrderResponse } from './track'
+import { shipmentForAwb, type TrackOrderResponse } from './track'
 
 type StatusRemarks = { status?: boolean | string; remarks?: string }
 
@@ -66,7 +66,7 @@ async function cancelOrder(calls: CancelCalls, orderId: string): Promise<void> {
 async function shipmentIdForAwb(calls: CancelCalls, awb: string): Promise<string> {
   const data = await calls.post<TrackOrderResponse>('/rapidshyp/apis/v1/track_order', { awb })
   const details = data.records?.flatMap((r) => r.shipment_details ?? []) ?? []
-  const id = (details.find((d) => d.awb === awb) ?? details.find((d) => !d.awb))?.shipment_id
+  const id = shipmentForAwb(details, awb)?.shipment_id
   if (!id) throw new Error(`Track Order found no shipment for AWB ${awb}`)
   return String(id)
 }

@@ -527,9 +527,11 @@ export type ShippingProvider = {
   cancel(waybill: string, ref?: CancelRef): Promise<void>
   /**
    * Present for a courier that serves its label only behind the API key (`labelViaProvider` at
-   * booking): the label PDF for this waybill, fetched server-side.
+   * booking): the label PDF for this waybill, fetched server-side. `ref` is the stored
+   * shipment's waybill and `providerRef`, for a courier that can also find the label by its own
+   * order id (RapidShyp, after a deallocated shipment was booked again: order 2576, 12 Dec 2026).
    */
-  getLabel?(waybill: string): Promise<ShippingLabelDocument>
+  getLabel?(waybill: string, ref?: CancelRef): Promise<ShippingLabelDocument>
   /** Used by the admin settings page to tell the merchant their keys work. */
   verifyCredentials(): Promise<CredentialCheck>
   /** Present only when `capabilities` includes `pickup`. */

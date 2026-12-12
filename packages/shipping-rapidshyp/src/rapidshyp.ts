@@ -107,6 +107,7 @@ import {
   type FoundShipment,
   foundShipment,
   rapidshypTracking,
+  shipmentForAwb,
   type TrackOrderResponse,
 } from './track'
 
@@ -471,14 +472,23 @@ export class RapidshypProvider implements ShippingProvider {
     )
   }
 
-  /** RapidShyp's shipment id for an AWB, from Track Order (pickups and labels are asked by it). */
+  /** RapidShyp's shipment id for an AWB, from Track Order (pickups and labels are asked by it).
+   *  Which detail is the AWB's: `shipmentForAwb` (an exact AWB beats a deallocated empty one). */
   private async shipmentIdByAwb(awb: string): Promise<string | undefined> {
     const data = await this.postJson<TrackOrderResponse>('/rapidshyp/apis/v1/track_order', {
       awb,
     })
-    const hit = data.records
-      ?.flatMap((r) => r.shipment_details ?? [])
-      .find((d) => d.shipment_id && (!d.awb || d.awb === awb))
+    const hit = shipmentForAwb(data.records?.flatMap((r) => r.shipment_details ?? []) ?? [], awb)
+    return hit?.shipment_id ? String(hit.shipment_id) : undefined
+  }
+
+  /** The shipment id for `awb` from Track Order by RapidShyp's order id (`providerRef`). */
+  private async shipmentIdByOrder(orderId: string, awb: string): Promise<string | undefined> {
+    const data = await this.postJson<TrackOrderResponse>('/rapidshyp/apis/v1/track_order', {
+      orderId,
+    })
+    const details = data.records?.flatMap((r) => r.shipment_details ?? []) ?? []
+    const hit = shipmentForAwb(details, awb, { anyAwb: true })
     return hit?.shipment_id ? String(hit.shipment_id) : undefined
   }
 
@@ -504,22 +514,48 @@ export class RapidshypProvider implements ShippingProvider {
    * The label PDF for a booked AWB, asked fresh each time (Print label, label sheets): its
    * shipment id by AWB, Label PDF API's link, then the file behind it. Shipments booked while
    * RapidShyp gave no label link have none stored, so this is how they print (23 Nov 2026).
+   *
+   * With `ref.providerRef` (RapidShyp's order id, e.g. `2576-2` for a rebooked order) and no
+   * label by AWB, the shipment is looked up again by order id (12 Dec 2026, order 2576: the AWB
+   * lookup picked a deallocated shipment). When both fail, the message names the order to
+   * download the label from in RapidShyp's panel.
    */
-  async getLabel(waybill: string): Promise<ShippingLabelDocument> {
-    const shipmentId = await this.shipmentIdByAwb(waybill)
-    if (!shipmentId) {
-      throw new CourierError(
-        'bad_response',
-        this.id,
-        `RapidShyp did not find a shipment for AWB ${waybill}.`,
-      )
+  async getLabel(waybill: string, ref?: CancelRef): Promise<ShippingLabelDocument> {
+    const orderId = ref?.providerRef?.trim()
+    const byOrder = orderId && orderId !== waybill ? orderId : undefined
+    const failures: unknown[] = []
+    const noted = (error: unknown) => {
+      failures.push(error)
+      return undefined
     }
-    const link = await this.generateLabel([shipmentId])
-    if (!link || !/^https:\/\//i.test(link)) {
+    const labelFor = (shipmentId: string) =>
+      this.generateLabel([shipmentId]).then(
+        (l) => (l && /^https:\/\//i.test(l) ? l : undefined),
+        noted,
+      )
+    const byAwb = await this.shipmentIdByAwb(waybill).catch(noted)
+    let link = byAwb ? await labelFor(byAwb) : undefined
+    let found = Boolean(byAwb)
+    if (!link && byOrder) {
+      const other = await this.shipmentIdByOrder(byOrder, waybill).catch(noted)
+      if (other && other !== byAwb) link = await labelFor(other)
+      found ||= Boolean(other)
+    }
+    if (!link) {
+      // A call that got no answer at all (timeout, outage, bad key) keeps its own kind.
+      const failure = failures[0]
+      if (!found && failure instanceof CourierError && failure.kind !== 'bad_response') {
+        throw failure
+      }
+      const panel = byOrder
+        ? ` Download it from the RapidShyp panel (order ${byOrder}) for now.`
+        : ''
       throw new CourierError(
         'bad_response',
         this.id,
-        `RapidShyp gave no label for AWB ${waybill} yet.`,
+        found
+          ? `RapidShyp gave no label for AWB ${waybill} yet.${panel}`
+          : `RapidShyp did not find a shipment for AWB ${waybill}.${panel}`,
       )
     }
     const res = await courierFetch(this.id, link, {
