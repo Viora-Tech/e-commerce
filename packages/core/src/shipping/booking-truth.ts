@@ -91,6 +91,11 @@ export async function noteCourierSwapped(
   })
 }
 
+/** The courier's own line about the booking (`CreateShipmentResult.bookingNote`) on the timeline. */
+export async function noteBooking(ctx: StoreContext, orderId: string, body: string): Promise<void> {
+  await ctx.tx.insert(orderNote).values({ storeId: ctx.storeId, orderId, body, author: null })
+}
+
 /**
  * The courier scheduled the pickup as part of the booking: the shipment goes on a scheduled
  * pickup for today at its pickup place (the one already there for this courier, place and day,

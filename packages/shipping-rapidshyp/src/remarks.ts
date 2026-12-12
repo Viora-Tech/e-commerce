@@ -65,6 +65,13 @@ export function rapidshypRefusal(fallback: string, remark: string | null | undef
   return `${fallback}: ${raw || 'no detail returned'}`
 }
 
-/** RapidShyp already holds an order with the id we sent (a rebook, or an order made there). */
+/**
+ * RapidShyp already holds an order with the id we sent (a rebook, or an order made there), in
+ * any of its wordings: "Order id already exists", "Duplicate order id", "Order id already used".
+ * A cancelled order keeps its id forever, so a refusal naming the order id as cancelled is the
+ * same thing. Booking then looks that order up (`./existing`) before trying the next suffix.
+ */
 export const isDuplicateOrderRemark = (remark: string | null | undefined) =>
-  /order.*already\s*exist/i.test(remark ?? '')
+  /order.*already\s*(exist|used|taken|present)|duplicate\s*order|order\s*id.*(duplicate|cancel)/i.test(
+    remark ?? '',
+  )

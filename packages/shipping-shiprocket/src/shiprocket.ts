@@ -400,7 +400,7 @@ export class ShiprocketProvider implements ShippingProvider {
   buildOrderPayload(input: CreateShipmentInput) {
     const rupees = (paise: number) => Math.round(paise) / 100
     return {
-      // The order number merchants search for in Shiprocket (`2471`, then `2471-2`), not our UUID.
+      // The order number merchants search for in Shiprocket (`2471`, then `2471-1`), not our UUID.
       order_id: courierOrderRef(input),
       order_date: new Date().toISOString().slice(0, 19).replace('T', ' '),
       pickup_location: input.pickupLocationName || this.config.pickupLocationName,

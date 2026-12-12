@@ -257,7 +257,7 @@ describe('ShiprocketProvider createShipment', () => {
     const sent = f.calls
       .filter((c) => c.url.pathname.endsWith('/orders/create/adhoc'))
       .map((c) => JSON.parse(c.init?.body as string).order_id)
-    expect(sent).toEqual(['2471', '2471-2', '2471'])
+    expect(sent).toEqual(['2471', '2471-1', '2471'])
     // Cancel goes by AWB (ref.waybill) and pushed-order cancel by Shiprocket's own order id.
     expect(first.providerRef).toBe('777')
     expect(pushed).toEqual({ externalOrderId: '555', externalShipmentId: '777' })

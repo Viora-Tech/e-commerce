@@ -381,6 +381,7 @@ describe('shipments', () => {
       lines: Array<{ quantity: number }>
       orderNumber: number
       shipmentNumber?: number | undefined
+      usedOrderRefs?: string[] | undefined
     }> = []
     const again = Object.assign(new FakeShippingProvider(), {
       createShipment: async (input: (typeof captured)[number]) => {
@@ -396,8 +397,10 @@ describe('shipments', () => {
     )
     expect(second.waybill).toBe('WB-AGAIN')
     expect(captured[0]?.lines.map((l) => l.quantity)).toEqual([2])
-    // The cancelled booking keeps its id at the courier: this one is the order's second (2471-2).
+    // The cancelled booking keeps its id at the courier: this one is the order's second (2471-1),
+    // and the id the first went under is never sent again.
     expect(captured[0]?.shipmentNumber).toBe(2)
+    expect(captured[0]?.usedOrderRefs).toEqual(first.providerRef ? [first.providerRef] : [])
     expect(await withStore(app, storeId, (tx) => rebookableParcels(tx, orderId))).toEqual(new Set())
   })
 

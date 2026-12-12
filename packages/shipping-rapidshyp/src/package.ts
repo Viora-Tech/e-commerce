@@ -48,7 +48,7 @@ type OrderUpdateResponse = {
  * add the AWB here (orders 2529 on 1 Dec and 2537 on 5 Dec 2026 were refused with HTTP 400).
  * RapidShyp's own words are always in the message: its remark, the fields it did not update, or
  * what its reply was (`courierFetch`). Cancelling the pushed order and sending a fresh one is not
- * done: an order is never cancelled or copied (`2537-2`) by a booking (`./existing`).
+ * done: an order is never cancelled or copied while live by a booking (`./existing`).
  * Taken, the shipment id RapidShyp answers with (`updated_shipment_details`) comes back, if any.
  *
  * Only orders pushed before 8 Dec 2026 come here: RapidShyp is no longer sent orders in advance

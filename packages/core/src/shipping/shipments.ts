@@ -22,7 +22,12 @@ import { recomputeOrderStatuses } from '../order/recompute'
 import { assertWaybillFree } from '../order/waybill-owner'
 import { insertOutboxEvent } from '../outbox/write'
 import { noteAwbChanged } from './awb-change'
-import { bookedCourier, noteCourierSwapped, recordPickupAtBooking } from './booking-truth'
+import {
+  bookedCourier,
+  noteBooking,
+  noteCourierSwapped,
+  recordPickupAtBooking,
+} from './booking-truth'
 import { withCourierPick } from './courier-calculated'
 import {
   bookingContext,
@@ -36,7 +41,12 @@ import { bookedCarrier } from './delivery-options/routes'
 import { issuedInvoiceNumber } from './invoice-number'
 import { shipmentDocumentsAsLabel } from './label-documents'
 import { storeShippingLabel } from './label-store'
-import { courierOrderFor, courierShipmentNumber, markCourierOrderBooked } from './order-push'
+import {
+  courierOrderFor,
+  courierOrderRefsUsed,
+  courierShipmentNumber,
+  markCourierOrderBooked,
+} from './order-push'
 import {
   effectiveWeightGrams,
   parcelBoxPreset,
@@ -398,6 +408,7 @@ export async function createShipmentForOrder(
     orderNumber: o.number,
     ...(invoiceNumber ? { invoiceNumber } : {}),
     shipmentNumber: await courierShipmentNumber(ctx, o.id, provider.id, Boolean(pushed)),
+    usedOrderRefs: await courierOrderRefsUsed(ctx, o.id, provider.id),
     to: {
       name: to.name,
       line1: to.line1,
@@ -486,6 +497,8 @@ export async function createShipmentForOrder(
     })
     .returning()
   if (!row) throw new Error('could not record shipment')
+  // How the booking went, when staff should know (RapidShyp: "Booked as 2580-1 ...").
+  if (result.bookingNote) await noteBooking(ctx, o.id, result.bookingNote)
   // A later step of the booking moved it to a new AWB (RapidShyp's schedule_pickup, #2503).
   if (result.awbChangedFrom) {
     await noteAwbChanged(ctx, o.id, provider.label, {

@@ -758,12 +758,12 @@ describe('RapidshypProvider order ids', () => {
     expect(sentOrderId(f)).toBe('2471')
   })
 
-  it('suffixes the order’s later bookings: 2471-2, 2471-3', async () => {
+  it('suffixes the order’s later bookings: 2471-1, 2471-2 (first rebook is -1)', async () => {
     const f = fakeFetch({ '/rapidshyp/apis/v1/wrapper': created })
     const p = new RapidshypProvider({ ...config, fetchImpl: f.impl })
     await p.createShipment({ ...sampleShipment, orderNumber: 2471, shipmentNumber: 2 })
     await p.createShipment({ ...sampleShipment, orderNumber: 2471, shipmentNumber: 3 })
-    expect([sentOrderId(f, 0), sentOrderId(f, 1)]).toEqual(['2471-2', '2471-3'])
+    expect([sentOrderId(f, 0), sentOrderId(f, 1)]).toEqual(['2471-1', '2471-2'])
   })
 
   it('moves to the next suffix when RapidShyp already holds the id, and returns what it sent', async () => {
@@ -780,11 +780,16 @@ describe('RapidshypProvider order ids', () => {
             })
       },
     })
-    const p = new RapidshypProvider({ ...config, fetchImpl: f.impl })
+    const p = new RapidshypProvider({ ...config, fetchImpl: f.impl, wait: async () => {} })
     const r = await p.createShipment({ ...sampleShipment, orderNumber: 2471 })
-    expect([sentOrderId(f, 0), sentOrderId(f, 1)]).toEqual(['2471', '2471-2'])
+    // 2471 is looked up first (nothing live there: no lookup routed), then 2471-1 is sent.
+    const sent = f.calls
+      .filter((c) => c.url.pathname.endsWith('/wrapper'))
+      .map((c) => JSON.parse(c.init?.body as string).orderId)
+    expect(sent).toEqual(['2471', '2471-1'])
     // No orderId echoed: cancel and tracking use the id that was sent.
-    expect(r.providerRef).toBe('2471-2')
+    expect(r.providerRef).toBe('2471-1')
+    expect(r.bookingNote).toContain('Booked as 2471-1 on RapidShyp (2471 was already used there)')
   })
 
   describe('a picked courier for an order an earlier booking left on RapidShyp', () => {
@@ -901,7 +906,7 @@ describe('RapidshypProvider order ids', () => {
       expect(paths(f)).toEqual(['create_order', 'get_orders_info', 'track_order'])
     })
 
-    it('says the order is cancelled on RapidShyp, and makes no copy', async () => {
+    it('cancelled there under every id up to -9: says so, after trying each once', async () => {
       const f = fakeFetch({
         '/rapidshyp/apis/v1/create_order': duplicate,
         '/rapidshyp/apis/v1/track_order': () =>
@@ -913,9 +918,11 @@ describe('RapidshypProvider order ids', () => {
       })
       const err = await failure(f.impl)
       expect(err.message).toBe(
-        'Order 2526 is on RapidShyp from an earlier booking but cancelled there, so it cannot be booked again under 2526, and we did not make a second copy. Book it in RapidShyp, then add its AWB here with Ship › Shipped yourself.',
+        'RapidShyp already holds order ids 2526 to 2526-9, each cancelled or used there, so order 2526 could not be booked under a new id. Book it in RapidShyp under another order id, then add its AWB here with Ship › Shipped yourself.',
       )
-      expect(paths(f)).toEqual(['create_order', 'get_orders_info', 'track_order'])
+      expect(paths(f).slice(0, 3)).toEqual(['create_order', 'get_orders_info', 'track_order'])
+      expect(paths(f).filter((x) => x === 'create_order')).toHaveLength(10)
+      expect(paths(f)).not.toContain('assign_awb')
     })
 
     it('reads a cancelled refusal from assign_awb the same way', async () => {
@@ -928,7 +935,9 @@ describe('RapidshypProvider order ids', () => {
         '/rapidshyp/apis/v1/assign_awb': () =>
           json({ status: 'FAILED', remarks: 'Order is cancelled' }, 400),
       })
-      expect((await failure(f.impl)).message).toContain('cancelled there')
+      const err = await failure(f.impl)
+      expect(err.message).toContain('RapidShyp already holds order ids 2526 to 2526-9')
+      expect(err.reason).toContain('assign_awb: Order is cancelled')
     })
 
     it('keeps sending staff to RapidShyp when the courier is refused', async () => {
@@ -1055,8 +1064,8 @@ describe('RapidshypProvider order ids', () => {
             shipment_lines: [],
           }),
         })
-        expect((await failure(f.impl)).message).toContain('cancelled there')
-        expect(paths(f)).toEqual(['create_order', 'get_orders_info'])
+        expect((await failure(f.impl)).message).toContain('each cancelled or used there')
+        expect(paths(f).slice(0, 3)).toEqual(['create_order', 'get_orders_info', 'create_order'])
       })
 
       it('falls back to Track Order when Get Order Info fails', async () => {
@@ -1363,9 +1372,18 @@ describe('courierOrderRef', () => {
   it('is the order number for the first booking, suffixed after', () => {
     expect(courierOrderRef({ orderNumber: 2471 })).toBe('2471')
     expect(courierOrderRef({ orderNumber: 2471, shipmentNumber: 1 })).toBe('2471')
-    expect(courierOrderRef({ orderNumber: 2471, shipmentNumber: 2 })).toBe('2471-2')
-    expect(courierOrderRef({ orderNumber: 2471, shipmentNumber: 2 }, 1)).toBe('2471-3')
+    expect(courierOrderRef({ orderNumber: 2471, shipmentNumber: 2 })).toBe('2471-1')
+    expect(courierOrderRef({ orderNumber: 2471, shipmentNumber: 2 }, 1)).toBe('2471-2')
     expect(courierOrderRef({ orderNumber: 2471, shipmentNumber: 0 })).toBe('2471')
+  })
+
+  it('never sends an id an earlier shipment of the order went under (2576-2 from before -1)', () => {
+    const order = { orderNumber: 2576, shipmentNumber: 3, usedOrderRefs: ['2576', '2576-2'] }
+    expect(courierOrderRef(order)).toBe('2576-3')
+    expect(courierOrderRef(order, 1)).toBe('2576-4')
+    expect(courierOrderRef({ orderNumber: 2580, shipmentNumber: 2, usedOrderRefs: ['2580'] })).toBe(
+      '2580-1',
+    )
   })
 })
 
