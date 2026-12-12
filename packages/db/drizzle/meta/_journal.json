@@ -1954,6 +1954,13 @@
       "when": 1797700000000,
       "tag": "0294_emails_stopped_watch",
       "breakpoints": true
+    },
+    {
+      "idx": 279,
+      "version": "7",
+      "when": 1797800000000,
+      "tag": "0295_cart_checkout_funnel",
+      "breakpoints": true
     }
   ]
 }

@@ -5,6 +5,7 @@ import {
   CommerceError,
   CUSTOM_ITEM_HANDLE,
   checkDraftDiscountCode,
+  checkoutFunnel,
   convertDraft,
   createDraft,
   DiscountCodeRefused,
@@ -365,6 +366,15 @@ export const listStoreAbandoned = (
 
 export const storeAbandonedStats = (tx: StoreTx, storeId: string, days?: number) =>
   abandonedStats(ctxOf(tx, storeId), { days })
+
+/** Checkout drop-off for the Abandoned checkouts page: the last 7 and the last 30 days. */
+export async function storeCheckoutDropOff(tx: StoreTx, storeId: string, now = new Date()) {
+  const ctx = ctxOf(tx, storeId)
+  return {
+    week: await checkoutFunnel(ctx, { days: 7, now }),
+    month: await checkoutFunnel(ctx, { days: 30, now }),
+  }
+}
 
 /** Send one recovery message now, from the admin's row action. */
 export async function sendRecovery(

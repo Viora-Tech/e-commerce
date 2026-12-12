@@ -693,6 +693,8 @@ export const ACTION_DOCS: Record<string, string> = {
     '"Change customer" on the order page: the order moves to another existing customer, with a line on its timeline and on both customers\'.',
   'orders.checkDraftDiscount':
     "Check a store discount code against a draft's lines and customer with checkout's rules (dates, minimums, products and collections, eligibility, per-customer cap).",
+  'orders.checkoutDropOff':
+    'Checkout drop-off, last 7 and 30 days: checkouts opened, then contact entered, shipping chosen, payment started and paid (checkoutFunnel).',
   'orders.collectPayment': 'Record money collected outside a gateway; the order becomes paid.',
   'orders.convertDraft':
     'Place a draft as a real order: holds stock and records a pending payment for the chosen method.',

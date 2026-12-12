@@ -94,3 +94,27 @@ Nothing published; the Waimers drawer stays unpublished.
   dedupe, a failed message still counts as attempted, one order / old orders / test orders stay
   quiet, skipped row without platform email, the store lookup).
 - Release: worker first (applies 0294).
+
+## 5. Checkout drop-off on Abandoned checkouts
+
+- No server record of "checkout opened" existed (the pixel log is per pixel and kept 30 days;
+  the shipping pick lives only in the browser), so migration **0295_cart_checkout_funnel** adds
+  `cart.checkout_opened_at` and `cart.shipping_quoted_at` (nullable, plus a partial index on
+  `(store_id, checkout_opened_at)`). Additive.
+- Stamps (first time only, never touching `updated_at`, failures ignored): the checkout page
+  (`apps/storefront/src/app/-s/[storeId]/checkout/page.tsx`, also Buy it now) calls
+  `markCheckoutOpened`; `checkoutShippingAction` calls `markShippingQuoted` once shipping
+  choices come back for an address.
+- Core `checkoutFunnel` (`packages/core/src/cart/checkout-funnel.ts`): carts whose checkout
+  opened in the window (test contacts left out), then contact entered (email or phone kept, or
+  an order placed), shipping chosen (stamp, or an order placed), payment started (an order
+  placed from the cart, drafts left out), paid (that order's payment finished: paid online, or
+  cash on delivery / manual, the same rule as sales, `paymentFinished`).
+- API `orders.checkoutDropOff` returns `{ week, month }` (MCP action docs regenerated).
+- Admin: two cards "Checkout drop-off · Last 7 days / Last 30 days" in the page's stats slot,
+  each step's count and "N% dropped" from the step before (`lib/checkout-drop-off.ts`,
+  `components/abandoned/checkout-drop-off.tsx`, copy `checkoutDropOffContent` + Hindi). Before
+  any stamp: "No checkouts opened yet. Counting started on 12 Dec 2026."
+- Tests: `packages/core/src/cart/checkout-funnel.test.ts` (the counts, other store, stamps set
+  once without moving `updated_at`), `apps/admin/src/lib/checkout-drop-off.test.ts`.
+- Release: worker first (applies 0294 and 0295), then admin and storefront.

@@ -5,6 +5,7 @@ import {
   checkoutTextFor,
   getCart,
   listAddresses,
+  markCheckoutOpened,
   publishedPolicyLinks,
   storeCheckoutCountries,
   storeCheckoutLook,
@@ -77,6 +78,11 @@ export default async function CheckoutPage({ params, searchParams }: Params) {
     cart?.status === 'converted' &&
     (await inStore(storeId, (tx) => cartAwaitsAnotherMethod({ storeId, tx }, cart.id)))
   if (!cart || (cart.status !== 'open' && !reopened) || cart.lines.length === 0) redirect('/cart')
+  // Checkout drop-off (Abandoned checkouts page): the first time this cart's checkout opened.
+  // Never blocks the page.
+  await inStore(storeId, (tx) => markCheckoutOpened({ storeId, tx }, cart.id)).catch(
+    () => undefined,
+  )
   // Markets: a market in another currency (/us) is charged in it, by the ways to pay that can.
   const chargeCurrency = await requestChargeCurrency(storeId)
   // Settings → Customer accounts can require an account: the contact step then signs the

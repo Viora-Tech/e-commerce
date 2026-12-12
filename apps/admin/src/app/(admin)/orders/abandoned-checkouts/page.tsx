@@ -14,7 +14,7 @@ export default async function Page({ searchParams }: Props) {
   const query = parseListQuery(params, ABANDONED_LIST_FILTERS)
   const perPage = parseRowsPerPage(params.perPage)
   const context = await serverContext()
-  const [result, stats, counts] = await Promise.all([
+  const [result, stats, counts, dropOff] = await Promise.all([
     call(
       appRouter.orders.listAbandoned,
       {
@@ -28,6 +28,7 @@ export default async function Page({ searchParams }: Props) {
     ),
     call(appRouter.orders.abandonedStats, undefined, { context }),
     call(appRouter.orders.abandonedStats, { days: 30 }, { context }),
+    call(appRouter.orders.checkoutDropOff, undefined, { context }),
   ])
-  return <AbandonedPage initial={{ query, perPage, result, stats, counts }} />
+  return <AbandonedPage initial={{ query, perPage, result, stats, counts, dropOff }} />
 }

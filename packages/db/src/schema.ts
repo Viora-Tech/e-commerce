@@ -1362,10 +1362,21 @@ export const cart = pgTable(
     /** Touched on every line or contact change; the abandoned window is measured from here. */
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
     recoverySentAt: timestamp('recovery_sent_at', { withTimezone: true }),
+    /**
+     * Checkout drop-off (0295): when the checkout page first opened for this cart, and when it
+     * first got shipping choices for an address. Set once, never touching `updatedAt` (the
+     * abandoned window). Null before 12 Dec 2026.
+     */
+    checkoutOpenedAt: timestamp('checkout_opened_at', { withTimezone: true }),
+    shippingQuotedAt: timestamp('shipping_quoted_at', { withTimezone: true }),
   },
   (t) => [
     /* Abandoned-checkout job and the cart prune read carts by status and age. */
     index('cart_store_status_updated').on(t.storeId, t.status, t.updatedAt),
+    /* The Abandoned checkouts page's drop-off cards count carts by when checkout opened. */
+    index('cart_store_checkout_opened')
+      .on(t.storeId, t.checkoutOpenedAt)
+      .where(sql`${t.checkoutOpenedAt} is not null`),
     index('cart_customer').on(t.customerId).where(sql`${t.customerId} is not null`),
   ],
 )
