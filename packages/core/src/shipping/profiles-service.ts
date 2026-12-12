@@ -8,6 +8,7 @@ import {
   shippingProfile,
   shippingProfileProduct,
   shippingProfileVariant,
+  store,
   variant,
 } from '@commerce/db'
 import { and, asc, eq, inArray, max } from 'drizzle-orm'
@@ -15,7 +16,8 @@ import type { StoreContext } from '../context'
 import { applyDiscount, subtotalPaise } from '../discounts/evaluate'
 import { resolveCartDiscount } from '../discounts/resolve'
 import { CommerceError } from '../errors'
-import { type CourierQuoting, priceCourierRates } from './courier-calculated'
+import { type CourierParcel, type CourierQuoting, priceCourierRates } from './courier-calculated'
+import { cartParcelFor } from './delivery-options/service'
 import { localOptions, withLocalOptions } from './local-options'
 import { loadLocalOptionLocations } from './local-service'
 import { type ProfileProductEntry, profileProductEntries } from './profile-entries'
@@ -32,6 +34,8 @@ import {
   splitProfileParts,
 } from './profiles'
 import {
+  destinationCountry,
+  HOME_COUNTRY,
   type ShippingCartMeasure,
   type ShippingDestination,
   type ShippingQuote,
@@ -45,6 +49,7 @@ import {
   type ShippingZoneWithRates,
   sellingCountries,
 } from './rates-service'
+import { parseShippingSettings } from './settings'
 
 /**
  * Settings › Shipping › profiles: the General profile (every product not placed elsewhere)
@@ -246,14 +251,48 @@ export async function quoteProfileLines(
   if (!split.measure) {
     return { quote: { kind: 'not_configured' }, measure: { valuePaise: 0, weightGrams: 0 } }
   }
-  // "Calculated by courier" rates priced live for each profile's part (abroad only).
-  const { profiles, failed } = await priceCourierRates(tx, loaded, split.parts, to, courier)
+  // "Calculated by courier" rates priced live for each profile's part (abroad only), on the
+  // weight the courier bills: the box booking packs it in, packing included (#2575).
+  const parcels =
+    courier && destinationCountry(to) !== HOME_COUNTRY
+      ? await profileParcels(tx, lines.filter(lineShips), profileOf)
+      : undefined
+  const { profiles, failed } = await priceCourierRates(
+    tx,
+    loaded,
+    split.parts,
+    to,
+    courier,
+    parcels,
+  )
   const zoned = quoteProfiles(profiles, split.parts, to)
   const quote: ShippingQuote =
     zoned.kind === 'no_rates' && failed ? { kind: 'no_rates', courierUnavailable: true } : zoned
   // Local delivery and pickup in store at the store's locations come after the zone rates.
   const local = localOptions(await loadLocalOptionLocations(tx), to, split.measure.valuePaise)
   return { quote: withLocalOptions(quote, local), measure: split.measure }
+}
+
+/**
+ * Each profile part's parcel as booking would pack it (`cartParcelFor`: the products' box or
+ * the store's main box, its packing weight, the billed weight), keyed by profile id like the
+ * parts of `splitProfileParts`.
+ */
+async function profileParcels(
+  tx: StoreTx,
+  shipped: readonly ProfileQuoteLine[],
+  profileOf: (line: ProfileQuoteLine) => string,
+): Promise<Map<string, CourierParcel>> {
+  const [s] = await tx.select({ shipping: store.shipping }).from(store).limit(1)
+  const { boxPresets } = parseShippingSettings(s?.shipping)
+  const groups = new Map<string, ProfileQuoteLine[]>()
+  for (const l of shipped) {
+    const id = profileOf(l)
+    groups.set(id, [...(groups.get(id) ?? []), l])
+  }
+  const parcels = new Map<string, CourierParcel>()
+  for (const [id, ls] of groups) parcels.set(id, await cartParcelFor(tx, ls, boxPresets))
+  return parcels
 }
 
 /**
