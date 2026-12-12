@@ -226,6 +226,8 @@ export class ShipglobalProvider implements ShippingProvider {
   /** Every service ShipGlobal offers for this parcel, priced live. Empty at home or for COD. */
   async quoteOptions(query: RateQuery): Promise<RateOption[]> {
     if (isDomesticCountry(query.destinationCountry) || query.paymentMode === 'cod') return []
+    // The rate API documents weight only, no box: core sends the billed weight (the heavier of
+    // actual and the box's volumetric, #2575), so `query.dimensionsCm` is not sent here.
     const data = await this.call<RatesResponse>('/apiv1/rates/calculate', {
       package_weight: kg(query.weightGrams),
       country_iso_code_2: (query.destinationCountry ?? '').trim().toUpperCase(),

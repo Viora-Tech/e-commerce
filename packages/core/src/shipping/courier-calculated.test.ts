@@ -5,12 +5,14 @@ import {
   COURIER_FAILURE_TTL_MS,
   type CourierQuoter,
   clearCourierQuoteCache,
+  courierParcelFor,
   courierQuote,
   courierRateId,
   expandCourierRate,
   priceCourierRates,
   withCourierPick,
 } from './courier-calculated'
+import { cartParcel } from './parcel'
 import { primaryRateId, quoteProfiles, type ShippingProfileInput } from './profiles'
 import { quoteShipping, type ShippingZoneInput, type ShippingZoneRateInput } from './rates'
 
@@ -210,5 +212,88 @@ describe('courier-calculated rates', () => {
     expect(
       withCourierPick<{ serviceId?: string | undefined }>({}, shipping, 'fedex').serviceId,
     ).toBeUndefined()
+  })
+})
+
+describe('courier quotes on the billed weight (#2575)', () => {
+  const glasspadBox = {
+    id: 'box-glasspad',
+    isDefault: false,
+    lengthCm: 64,
+    widthCm: 64,
+    heightCm: 8,
+    weightGrams: 0,
+  }
+  const mouseBox = {
+    id: 'box-mouse',
+    isDefault: true,
+    lengthCm: 20,
+    widthCm: 15,
+    heightCm: 10,
+    weightGrams: 100,
+  }
+  const boxes = [glasspadBox, mouseBox]
+  const line = (grams: number | null, boxPresetId: string | null, quantity = 1) => ({
+    quantity,
+    variantWeightGrams: grams,
+    boxPresetId,
+    packageLengthCm: null,
+    packageWidthCm: null,
+    packageHeightCm: null,
+  })
+  const ukAddress = { stateCode: null, pincode: 'SW1A 1AA', countryCode: 'GB' }
+  const ukZone = { ...usZone, countryCodes: ['GB'] }
+
+  async function quotedWeight(partGrams: number, parcel: ReturnType<typeof cartParcel> | null) {
+    clearCourierQuoteCache()
+    const quoter = vi.fn<CourierQuoter>(async () => [option('Premium', 404_000, [4, 6])])
+    await priceCourierRates(
+      tx,
+      general([ukZone]),
+      part(partGrams),
+      ukAddress,
+      { storeId: 's1', quoter },
+      parcel ? new Map([['general', parcel]]) : undefined,
+    )
+    return quoter.mock.calls[0]?.[1]
+  }
+
+  it('a 4.5 kg glasspad in its 64×64×8 cm box is quoted on 6,554 g with the box', async () => {
+    const parcel = cartParcel([line(4500, 'box-glasspad')], boxes)
+    expect(parcel.billedGrams).toBe(6554)
+    const q = await quotedWeight(4500, parcel)
+    expect(q?.weightGrams).toBe(6554)
+    expect(q?.dimensionsCm).toEqual({ lengthCm: 64, widthCm: 64, heightCm: 8 })
+  })
+
+  it('a small heavy item is quoted on its actual weight plus packing', async () => {
+    // 20×15×10 cm = 600 g volumetric; 900 g mouse + 100 g packing = 1,000 g.
+    const parcel = cartParcel([line(900, 'box-mouse')], boxes)
+    const q = await quotedWeight(900, parcel)
+    expect(q?.weightGrams).toBe(1000)
+  })
+
+  it('no box known: the actual weight, as before', async () => {
+    const parcel = cartParcel([line(4500, null)], [])
+    expect(parcel.dimensionsCm).toBeNull()
+    expect((await quotedWeight(4500, parcel))?.weightGrams).toBe(4500)
+    const q = await quotedWeight(4500, null)
+    expect(q?.weightGrams).toBe(4500)
+    expect(q && 'dimensionsCm' in q).toBe(false)
+  })
+
+  it('a mixed cart ships in the biggest box and is billed on it', async () => {
+    // Glasspad + mouse: the mouse goes inside the glasspad box (#2461).
+    const parcel = cartParcel([line(4500, 'box-glasspad'), line(900, 'box-mouse')], boxes)
+    expect(parcel.dimensionsCm).toEqual({ lengthCm: 64, widthCm: 64, heightCm: 8 })
+    expect((await quotedWeight(5400, parcel))?.weightGrams).toBe(6554)
+    // Heavy enough that actual wins: 3 × 2.5 kg pads = 7.5 kg > 6,554 g.
+    const heavy = cartParcel([line(2500, 'box-glasspad', 3)], boxes)
+    expect((await quotedWeight(7500, heavy))?.weightGrams).toBe(7500)
+  })
+
+  it('never quotes below the products’ own weight (a line with no weight guesses 500 g)', () => {
+    const parcel = cartParcel([line(4500, null), line(null, null)], [])
+    expect(courierParcelFor(4500, parcel).weightGrams).toBe(4500)
   })
 })

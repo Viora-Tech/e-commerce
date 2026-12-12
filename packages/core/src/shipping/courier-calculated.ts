@@ -1,6 +1,7 @@
 /** SOURCE OF TRUTH: "Calculated by courier" shipping rates — WHAT: turns a zone rate that names a courier app into one fixed-price rate per courier service, from a live quote on the cart's weight and the address abroad (short timeout, brief in-memory cache) / WHY: the pure rate engine (rates.ts) never calls a courier, and a courier that does not answer must never become a ₹0 rate */
 import type { OrderCourierPick, StoreTx } from '@commerce/db'
 import type { RateOption } from '@commerce/shipping'
+import type { CartParcel, PackageDimensionsCm } from './parcel'
 import type { ProfileCartPart, ShippingProfileInput } from './profiles'
 import {
   destinationCountry,
@@ -16,8 +17,30 @@ export type CourierQuoteQuery = {
   appId: string
   countryCode: string
   postcode: string
+  /** What the courier bills: the heavier of actual (with packing) and the box's volumetric. */
   weightGrams: number
   valuePaise: number
+  /** The box the booking would pack it in, when known. */
+  dimensionsCm?: PackageDimensionsCm | null | undefined
+}
+
+/** A profile part's parcel as booking would pack it (`cartParcelFor`), for its courier quote. */
+export type CourierParcel = Pick<CartParcel, 'billedGrams' | 'dimensionsCm'>
+
+/**
+ * The weight and box a courier is asked to price a profile part on: the parcel's billed weight
+ * (box volumetric vs products plus packing, #2575), never below the products' own weight (a
+ * line with no weight makes the parcel guess 500 g). No parcel: the products' weight, as before.
+ */
+export function courierParcelFor(
+  partWeightGrams: number,
+  parcel: CourierParcel | undefined,
+): { weightGrams: number; dimensionsCm: PackageDimensionsCm | null } {
+  if (!parcel) return { weightGrams: partWeightGrams, dimensionsCm: null }
+  return {
+    weightGrams: Math.max(partWeightGrams, parcel.billedGrams),
+    dimensionsCm: parcel.dimensionsCm,
+  }
 }
 
 /**
@@ -57,6 +80,9 @@ const keyOf = (storeId: string, q: CourierQuoteQuery) =>
     q.postcode.replace(/\s+/g, '').toUpperCase(),
     q.weightGrams,
     q.valuePaise,
+    q.dimensionsCm
+      ? `${q.dimensionsCm.lengthCm}x${q.dimensionsCm.widthCm}x${q.dimensionsCm.heightCm}`
+      : '',
   ].join('|')
 
 /** Test hook: forget every cached quote. */
@@ -140,7 +166,9 @@ const hasCourierRate = (z: ShippingZoneInput) => z.rates.some((r) => r.courierAp
  * The profiles with every courier-calculated rate of a zone covering `to` priced live for its
  * part of the cart. Only abroad: in India the rate stays unpriced and the engine skips it.
  * `failed` says a calculated rate covered the address but no courier gave it a price; a cart
- * with no weight is never quoted (a guessed weight would be a wrong price).
+ * with no weight is never quoted (a guessed weight would be a wrong price). `parcels` holds
+ * each part's parcel by profile id (box, packing, billed weight); the courier is asked on its
+ * billed weight, as it will bill the booking (#2575).
  */
 export async function priceCourierRates(
   tx: StoreTx,
@@ -148,6 +176,7 @@ export async function priceCourierRates(
   parts: readonly ProfileCartPart[],
   to: ShippingDestination,
   quoting: CourierQuoting | undefined,
+  parcels?: ReadonlyMap<string, CourierParcel> | undefined,
 ): Promise<{ profiles: ShippingProfileInput[]; failed: boolean }> {
   const country = destinationCountry(to)
   if (!quoting || country === HOME_COUNTRY) return { profiles: [...profiles], failed: false }
@@ -163,6 +192,7 @@ export async function priceCourierRates(
     profiles.map(async (profile) => {
       const part = partOf.get(profile)
       if (!part || !profile.zones.some(hasCourierRate)) return profile
+      const parcel = courierParcelFor(part.measure.weightGrams, parcels?.get(part.profileId))
       const zones = await Promise.all(
         profile.zones.map(async (zone) => {
           if (!hasCourierRate(zone) || zoneScore(zone, to) === null) return zone
@@ -175,8 +205,9 @@ export async function priceCourierRates(
                       appId: rate.courierAppId,
                       countryCode: country,
                       postcode: to.pincode.trim(),
-                      weightGrams: part.measure.weightGrams,
+                      weightGrams: parcel.weightGrams,
                       valuePaise: part.measure.valuePaise,
+                      ...(parcel.dimensionsCm ? { dimensionsCm: parcel.dimensionsCm } : {}),
                     })
                   : null
               if (!options) {

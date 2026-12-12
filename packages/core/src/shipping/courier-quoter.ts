@@ -62,6 +62,15 @@ export function courierQuoterFor(
       weightGrams: q.weightGrams,
       declaredValuePaise: q.valuePaise,
       paymentMode: 'prepaid',
+      ...(q.dimensionsCm
+        ? {
+            dimensionsCm: {
+              length: q.dimensionsCm.lengthCm,
+              width: q.dimensionsCm.widthCm,
+              height: q.dimensionsCm.heightCm,
+            },
+          }
+        : {}),
     })
   }
 }
