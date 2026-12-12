@@ -68,6 +68,23 @@ export function listCancelsShipment(o: {
   )
 }
 
+/** Courier statuses after which a label no longer holds the items (core `undoPacked`'s ENDED). */
+const LABEL_ENDED: ReadonlySet<string> = new Set(['cancelled', 'rto'])
+
+/**
+ * The orders list's row: its latest booking is a courier label still holding the items (not
+ * cancelled or back). The API refuses Mark as unfulfilled then ("Cancel the shipment first"),
+ * so the row menu does not offer it (owner, 12 Dec 2026: only actions valid right now).
+ */
+export function rowLabelHoldsItems(o: {
+  deliveryStatus?: string | null | undefined
+  labelLive?: boolean | null | undefined
+}): boolean {
+  return (
+    o.labelLive === true && Boolean(o.deliveryStatus) && !LABEL_ENDED.has(o.deliveryStatus ?? '')
+  )
+}
+
 /** UPI to the store's own ID: the merchant matches the transfer by hand (`MANUAL_METHOD`). */
 const MANUAL_TRANSFER = 'manual'
 
@@ -177,6 +194,11 @@ export function orderUndos(o: {
   importedFrom?: string | null | undefined
   /** Units the order's lines read packed (the order page knows; the list does not). */
   packedUnits?: number | undefined
+  /**
+   * A courier label is live on the order: Mark as unfulfilled is refused until Cancel shipment
+   * (API `live_shipment`), so it is not offered (owner, 12 Dec 2026).
+   */
+  liveLabel?: boolean | undefined
 }): { unfulfil: boolean; undeliver: boolean; restore: boolean } {
   if (o.importedFrom) return { unfulfil: false, undeliver: false, restore: false }
   const open = o.status === 'open'
@@ -185,7 +207,7 @@ export function orderUndos(o: {
   // Mark as unfulfilled is their way back to To ship.
   const strayPacked = f === 'unfulfilled' && (o.packedUnits ?? 0) > 0
   return {
-    unfulfil: open && (PACKED_NOT_DELIVERED.has(f) || strayPacked),
+    unfulfil: open && !o.liveLabel && (PACKED_NOT_DELIVERED.has(f) || strayPacked),
     undeliver: open && f === 'delivered',
     restore: o.status === 'cancelled',
   }

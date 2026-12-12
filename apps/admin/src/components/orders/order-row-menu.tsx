@@ -32,6 +32,7 @@ import {
   nextOrderMove,
   type OrderMove,
   orderUndos,
+  rowLabelHoldsItems,
 } from '@/lib/order-next-move'
 import { routes } from '@/lib/routes'
 
@@ -215,7 +216,8 @@ export default function OrderRowMenu({
   const open = order.status === 'open' && !order.importedFrom
   const current = order.tags ?? []
   const fulfilment = order.fulfillmentStatus ?? 'unfulfilled'
-  const undos = orderUndos(order)
+  // A live courier label: Mark as unfulfilled waits for Cancel shipment (the API's rule).
+  const undos = orderUndos({ ...order, liveLabel: rowLabelHoldsItems(order) })
   const canPack = hasPermission(permissions.ORDERS_FULFIL)
   // The order page's rule: a held order books nothing until the hold is released (#1011).
   const canShip =

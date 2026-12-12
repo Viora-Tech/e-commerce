@@ -16,6 +16,7 @@ export const orderActionsMenuContent = {
     markFulfilled: 'Mark as fulfilled',
     markDelivered: 'Mark as delivered',
     hold: 'Hold fulfilment',
+    printLabel: 'Print label',
     printPackingSlip: 'Print packing slip',
     printPickList: 'Print pick list',
     printInvoices: 'Print invoices',

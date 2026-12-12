@@ -64,13 +64,16 @@ const ORDER_ACTIONS = {
   markFulfilled: { group: 'ship', icon: PackageCheck },
   markDelivered: { group: 'ship', icon: Package },
   hold: { group: 'ship', icon: Pause },
+  // The courier label of a live booking, opened as the shipment card's Print label does.
+  printLabel: { group: 'ship', icon: Printer },
   printPackingSlip: { group: 'ship', icon: Printer },
   printPickList: { group: 'ship', icon: Printer },
   printInvoices: { group: 'ship', icon: Printer },
   markNotShipped: { group: 'ship', icon: RotateCcw },
   addTracking: { group: 'ship', icon: MapPinLineIcon },
   markNotDelivered: { group: 'ship', icon: RotateCcw },
-  cancelShipment: { group: 'ship', icon: PackageX },
+  // Red like Cancel order, but kept in Ship beside the other courier actions (owner, 12 Dec 2026).
+  cancelShipment: { group: 'ship', icon: PackageX, danger: true },
   // 3. Payment
   markPaid: { group: 'payment', icon: CircleCheck },
   sendOrderLink: { group: 'payment', icon: LinkIcon },
@@ -88,7 +91,7 @@ const ORDER_ACTIONS = {
   unarchive: { group: 'organise', icon: Undo },
   restore: { group: 'organise', icon: RotateCcw },
   export: { group: 'organise', icon: Download },
-  // 5. Danger: always last, red.
+  // 5. Danger: always last, red. (A red action may also sit in its own group: Cancel shipment.)
   cancel: { group: 'danger', icon: CancelCircle, danger: true },
   deleteDraft: { group: 'danger', icon: Trash2, danger: true },
 } as const satisfies Record<string, OrderActionDef>

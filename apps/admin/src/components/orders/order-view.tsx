@@ -298,6 +298,7 @@ export default function OrderView({ order, appCards = [], appActions = [], back 
                   ? detailsCopy.blocked[order.shipment.cancelBlock]
                   : undefined
               }
+              labelHref={(liveShipment && order.shipment?.labelUrl) || undefined}
               onSendReminder={sendReminder}
               onSendOrderLink={sendOrderLink}
               onAskPayOnline={askPayOnline}
@@ -379,7 +380,13 @@ export default function OrderView({ order, appCards = [], appActions = [], back 
           <LineItemsCard
             order={order}
             unfulfilledShown={!readOnly && order.status !== 'cancelled'}
-            onUnfulfilLine={canFulfilOrders && !readOnly ? undo.markLineNotShipped : undefined}
+            /* One parcel under a live courier label: the API refuses the line until Cancel
+               shipment, so it is not offered. Parts are checked per parcel by the API. */
+            onUnfulfilLine={
+              canFulfilOrders && !readOnly && !(liveShipment && !order.partShipping)
+                ? undo.markLineNotShipped
+                : undefined
+            }
             addTracking={addTrackingTarget(order, canFulfilOrders && !readOnly)}
             onDelivered={canDeliver ? () => handleMove('delivered') : undefined}
           />
