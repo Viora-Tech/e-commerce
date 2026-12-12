@@ -1947,6 +1947,13 @@
       "when": 1797600000000,
       "tag": "0293_payment_settled_base",
       "breakpoints": true
+    },
+    {
+      "idx": 278,
+      "version": "7",
+      "when": 1797700000000,
+      "tag": "0294_emails_stopped_watch",
+      "breakpoints": true
     }
   ]
 }

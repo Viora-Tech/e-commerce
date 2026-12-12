@@ -51,6 +51,7 @@ const ATTENTION_TAB: Record<keyof ActivityAttention, Tab> = {
   lowStock: 'stock',
   mediaFailed: 'all',
   inboxUnread: 'all',
+  emailsStopped: 'orders',
 }
 
 const EVENT_TAB: Record<ActivityEvent['kind'], Tab> = {
@@ -89,9 +90,11 @@ const ATTENTION: Record<
     icon: MessageSquare,
     tone: 'info',
   },
+  emailsStopped: { href: () => routes.settings.notifications(), icon: CircleAlert, tone: 'danger' },
 }
 
 const ATTENTION_ORDER: readonly (keyof ActivityAttention)[] = [
+  'emailsStopped',
   'refundsFailed',
   'refundsNeeded',
   'returnsRequested',

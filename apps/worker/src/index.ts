@@ -66,6 +66,7 @@ import {
 } from './domains'
 import { startEdgePurge } from './edge-purge'
 import { emailFeedbackWebhooks } from './email-feedback'
+import { createEmailsStoppedWatch, EMAILS_STOPPED_EVERY_MS } from './emails-stopped'
 import { createFxRates, FX_RATES_SCHEDULE } from './fx-rates'
 import { createHomeCardsRefresh, HOME_CARDS_EVERY_MS } from './home-cards'
 import { createImportSnapshotCleanup, SNAPSHOT_CLEANUP_EVERY_MS } from './import-snapshots'
@@ -156,6 +157,10 @@ const appJobWorker = createAppJobWorker(redis, db, {
 const unpaidExpiry = createUnpaidOrderExpiry(db, { settingsSecret: env.SETTINGS_SECRET })
 const preorderBalance = createPreorderBalanceJob(db, { settingsSecret: env.SETTINGS_SECRET })
 const storeCreditExpiry = createStoreCreditExpiry(db)
+const emailsStopped = createEmailsStoppedWatch(db, {
+  adminUrl: env.ADMIN_URL,
+  report: reportError,
+})
 const paymentFees = createPaymentFeeSync(db, { settingsSecret: env.SETTINGS_SECRET })
 const courierCharges = createCourierChargeSync(db, { settingsSecret: env.SETTINGS_SECRET })
 const refundSync = createRefundSync(db, { settingsSecret: env.SETTINGS_SECRET })
@@ -341,6 +346,12 @@ const sweepList: Sweep[] = [
     name: 'store-credit-expiry',
     schedule: every(STORE_CREDIT_EXPIRY_EVERY_MS),
     run: storeCreditExpiry.run,
+  },
+  // Orders placed but no customer message attempted for 6 hours: tell the owners (hourly).
+  {
+    name: 'emails-stopped',
+    schedule: every(EMAILS_STOPPED_EVERY_MS),
+    run: () => emailsStopped.run(),
   },
   {
     name: 'payment-fees',

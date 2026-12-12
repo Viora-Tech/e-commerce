@@ -15,6 +15,7 @@ import { and, desc, eq, gte, ne, sql } from 'drizzle-orm'
 import { recentlyFixedBugReports } from '../bug-reports/service'
 import { storeLowStockThreshold } from '../catalog/stock-threshold'
 import { notSystemTest } from '../catalog/system-test'
+import { emailsStoppedAlertShowing } from '../notifications/emails-stopped-alert'
 import { type Permission, permissions } from '../permissions/statement'
 
 /** How far back "just happened" goes. */
@@ -32,6 +33,11 @@ export type ActivityAttention = {
   mediaFailed: number
   /** Open Inbox conversations with shopper messages nobody has read yet. */
   inboxUnread: number
+  /**
+   * 1 while the "customer emails stopped" alert is fresh (12 hours): orders came in and no
+   * customer message was attempted (`notifications/emails-stopped.ts`); else 0.
+   */
+  emailsStopped: number
 }
 
 export type ActivityEvent =
@@ -199,6 +205,7 @@ export async function loadActivityFeed(
     returnsRequested: orders ? await countOf(tx, 'returns') : 0,
     mediaFailed: files ? await countOf(tx, 'media') : 0,
     inboxUnread: can(permissions.INBOX_READ) ? await inboxUnread(tx) : 0,
+    emailsStopped: orders && (await emailsStoppedAlertShowing(tx)) ? 1 : 0,
     ...(stock ? await stockCounts(tx, storeId) : { outOfStock: 0, lowStock: 0 }),
   }
   const storeEvents = orders

@@ -73,6 +73,7 @@ export {
   storesWithPendingDomains,
   storesWithPendingGatewayRefunds,
   storesWithPendingManualOrders,
+  storesWithRecentOrders,
   storesWithRetentionDue,
   storesWithRolloutsDue,
   storesWithSearchConsoleConnected,

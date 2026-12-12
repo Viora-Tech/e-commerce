@@ -67,3 +67,30 @@ Nothing published; the Waimers drawer stays unpublished.
   em dash; user-facing strings may not, so it is a full stop.
 - Tests: `packages/blocks/test/cart-drawer-view.test.tsx` (footer order),
   `apps/admin/src/components/apps/cart-upsell/custom-css.test.ts`.
+
+## 4. Alert when customer emails stop
+
+- Worker sweep `emails-stopped`, hourly (`apps/worker/src/emails-stopped.ts`, wired in
+  `apps/worker/src/index.ts`): visits stores with 2 or more real orders in the last 6 hours
+  (`storesWithRecentOrders`, SECURITY DEFINER `stores_with_recent_orders`, migration
+  **0294_emails_stopped_watch**, function only, no table change).
+- Core `checkEmailsStopped` (`packages/core/src/notifications/emails-stopped.ts`): orders in
+  the window (not draft, not test, not imported) >= 2 and **no `notification` row for any order**
+  created in the window (any status) and no alert in the last 12 hours: emails each owner
+  (`ownerEmails`, else the store's contact email) through the **platform** account
+  (`getPlatformEmail().transport`, `sendMarketing`; never the store's own channel, which may be
+  the broken part) and writes one `notification` row per owner, template
+  `emails_stopped_alert`, no order (a `skipped` row when platform email is off or no owner).
+  Those rows are the 12-hour dedupe and the bell's source; no new table.
+- The worker logs `store customer emails stopped` (error) and reports a `StoreEmailsStopped`
+  error to Sentry (tags `where=emails-stopped`, `storeId`).
+- Bell: `ActivityAttention.emailsStopped` (1 while an alert row is under 12 hours old, members
+  with orders read), first in "Needs your attention", red, links to Settings › Notifications:
+  "Order emails have stopped" (+ Hindi). The bell reads it from the light
+  `emails-stopped-alert.ts`: importing the watch module from `activity/feed.ts` made a load
+  cycle through the plugin registry (worker `sweeps.test.ts` failed with "Class extends value
+  undefined").
+- Tests: `packages/core/src/notifications/emails-stopped.test.ts` (rule, one email then 12-hour
+  dedupe, a failed message still counts as attempted, one order / old orders / test orders stay
+  quiet, skipped row without platform email, the store lookup).
+- Release: worker first (applies 0294).
