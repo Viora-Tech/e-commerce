@@ -12,7 +12,7 @@ import {
 import { daysWithoutScan } from '@commerce/core/shipment-lost-state'
 import { SHIPMENT_TAB_STATUSES } from '@commerce/core/shipment-tabs'
 import { startOfDay } from '@commerce/dates'
-import type { StoreTx } from '@commerce/db'
+import type { OrderShippingSnapshot, StoreTx } from '@commerce/db'
 import { address, customer, order, shipment } from '@commerce/db'
 import { ASSUMED_WEIGHT_GRAMS, type RateQuery } from '@commerce/shipping'
 import { ORPCError } from '@orpc/server'
@@ -36,7 +36,7 @@ import { takeOverImportedForBooking } from './bulk-book-takeover'
 import { pickupHeldByCourier } from './courier-pickup'
 import { bookSavedRoute, parcelsToBook, ruleAllowedRows } from './delivery-booking.service'
 import { countReadyToShip, orderNumberIn } from './ready-to-ship.service'
-import { bookingFor, type OrderBookingOverride } from './shipment-choices'
+import { bookingFor, courierPickBooking, type OrderBookingOverride } from './shipment-choices'
 import { loadShippingSettings, noteShipmentBooked } from './shipping.service'
 
 type OrderShippingContext = {
@@ -49,8 +49,8 @@ type OrderShippingContext = {
   city: string
   totalPaise: number
   paymentMethod: string | null
-  /** The courier app a "Calculated by courier" rate was priced by at checkout, if any. */
-  shipping: { courier?: { appId: string } | undefined } | null
+  /** The courier service a "Calculated by courier" rate was priced on at checkout, if any. */
+  shipping: Pick<OrderShippingSnapshot, 'courier'> | null
 }
 
 /** Destination, value and payment mode for a batch of orders, joined once rather than per order.
@@ -302,7 +302,17 @@ async function bookOrders(
   const appOn = (await activeDeliveryConfig(tx, storeId)) !== null
   const perOrder = input.perOrder ?? {}
   const plain = Object.keys(perOrder).length === 0
-  if (providers.length === 1 && !input.serviceOverrides && !input.parcelIds && !appOn && plain) {
+  const contexts = await loadOrderShippingContexts(tx, input.orderIds)
+  // An order with a checkout courier pick books its own service and quote (loop below).
+  const picked = contexts.some((c) => c.shipping?.courier)
+  if (
+    providers.length === 1 &&
+    !input.serviceOverrides &&
+    !input.parcelIds &&
+    !appOn &&
+    plain &&
+    !picked
+  ) {
     return bulkCreateShipments(
       { storeId, tx },
       providers[0] as (typeof providers)[0],
@@ -315,7 +325,6 @@ async function bookOrders(
     )
   }
 
-  const contexts = await loadOrderShippingContexts(tx, input.orderIds)
   const found = new Set(contexts.map((c) => c.orderId))
   const results: Array<{
     orderId: string
@@ -381,17 +390,18 @@ async function bookOrders(
               stateCode: o.stateCode,
             }) ?? ruleProviders[0]
         }
-        const row = await createShipmentForOrder(
-          { storeId, tx },
-          provider as (typeof providers)[0],
-          o.orderId,
-          {
-            ...at,
-            ...own,
-            // Only with the courier it was quoted for; a rule-picked courier books its default.
-            serviceId: overrideId ? input.serviceOverrides?.[o.orderId] : undefined,
-          },
-        )
+        const chosen = provider as (typeof providers)[0]
+        /* The service the shopper picked and paid for at checkout, with its quote as the
+           courier charge, as Create shipment books it. A courier the merchant overrode books
+           the service picked for it instead. */
+        const pick = overrideId ? null : courierPickBooking(o.shipping, chosen.id, own)
+        const row = await createShipmentForOrder({ storeId, tx }, chosen, o.orderId, {
+          ...at,
+          ...own,
+          // Only with the courier it was quoted for; a rule-picked courier books its default.
+          serviceId: overrideId ? input.serviceOverrides?.[o.orderId] : undefined,
+          ...pick,
+        })
         await noteShipmentBooked(tx, storeId, row.provider, o.orderId)
         results.push({
           orderId: o.orderId,

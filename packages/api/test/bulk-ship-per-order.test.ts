@@ -2,7 +2,7 @@
  *  Create shipment shows. Pure: no database. */
 import type { OrderShippingSnapshot } from '@commerce/db'
 import { describe, expect, it } from 'vitest'
-import { bookingFor, deliveryChoiceOf } from '../src/services/shipment-choices'
+import { bookingFor, courierPickBooking, deliveryChoiceOf } from '../src/services/shipment-choices'
 
 const snapshot = (over: Partial<OrderShippingSnapshot> = {}): OrderShippingSnapshot => ({
   rateId: 'standard',
@@ -91,5 +91,38 @@ describe('deliveryChoiceOf', () => {
       providerId: 'delhivery',
       insured: true,
     })
+  })
+})
+
+describe('courierPickBooking', () => {
+  const pick = {
+    appId: 'shipglobal',
+    serviceId: 'UPS Saver',
+    serviceLabel: 'UPS Saver',
+    carrier: 'UPS',
+    courierCostPaise: 182000,
+    handlingFeePaise: 5000,
+  }
+
+  it("books the shopper's service with the checkout quote as the charge", () => {
+    expect(courierPickBooking(snapshot({ courier: pick }), 'shipglobal')).toEqual({
+      serviceId: 'UPS Saver',
+      serviceLabel: 'UPS Saver',
+      carrier: 'UPS',
+      quotedChargePaise: 182000,
+    })
+  })
+
+  it('an Edit popup quote beats the checkout quote', () => {
+    expect(
+      courierPickBooking(snapshot({ courier: pick }), 'shipglobal', { quotedChargePaise: 190000 })
+        ?.quotedChargePaise,
+    ).toBe(190000)
+  })
+
+  it('is null for another courier, and for an order with no pick (Indian orders)', () => {
+    expect(courierPickBooking(snapshot({ courier: pick }), 'delhivery')).toBeNull()
+    expect(courierPickBooking(snapshot(), 'shipglobal')).toBeNull()
+    expect(courierPickBooking(null, 'shipglobal')).toBeNull()
   })
 })

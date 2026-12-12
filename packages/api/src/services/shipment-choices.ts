@@ -63,3 +63,36 @@ export function bookingFor(
   if (own?.codAmountPaise != null) out.codAmountPaise = own.codAmountPaise
   return out
 }
+
+/** What a booking with the order's checkout courier pick sends, as Create shipment does when
+ *  its rate table starts on the "Chosen at checkout" row. */
+export type CourierPickBooking = {
+  serviceId: string
+  serviceLabel: string
+  carrier?: string | undefined
+  /** What the courier quoted at checkout, kept as the shipment's courier charge. */
+  quotedChargePaise?: number | undefined
+}
+
+/**
+ * The service and quoted charge of the courier the shopper picked at checkout (a "Calculated
+ * by courier" rate abroad, saved at `order.shipping.courier`), when booking with that courier
+ * app. Null for any other courier and for orders with no pick (every Indian order), so those
+ * book as before. An Edit popup quote for the order wins over the checkout quote.
+ */
+export function courierPickBooking(
+  shipping: Pick<OrderShippingSnapshot, 'courier'> | null | undefined,
+  providerId: string,
+  own?: Pick<OrderBookingOverride, 'quotedChargePaise'> | undefined,
+): CourierPickBooking | null {
+  const pick = shipping?.courier
+  if (!pick || pick.appId !== providerId || !pick.serviceId) return null
+  const quoted =
+    own?.quotedChargePaise ?? (pick.courierCostPaise > 0 ? pick.courierCostPaise : undefined)
+  return {
+    serviceId: pick.serviceId,
+    serviceLabel: pick.serviceLabel,
+    ...(pick.carrier ? { carrier: pick.carrier } : {}),
+    ...(quoted != null ? { quotedChargePaise: quoted } : {}),
+  }
+}
