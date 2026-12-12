@@ -60,6 +60,8 @@ type OrderRowMenuProps = {
     deliveryStatus?: string | null | undefined
     /** The latest booking has a courier label (not a tracking number typed by hand). */
     labelLive?: boolean | null | undefined
+    /** The latest booking's live label link (the order page's Print label); null once it ends. */
+    labelHref?: string | null | undefined
     /** Fulfilment held (#1011): nothing is packed or booked until it is released. */
     onHold?: boolean | null | undefined
     /** A read-only import: shipping, moves and cancel happen on its page, after taking it over. */
@@ -276,7 +278,15 @@ export default function OrderRowMenu({
   const remindable = !order.importedFrom && canRemindToPay(order)
   // The order page's rule: placed, not cancelled, and reachable (12 Dec 2026).
   const resendable =
-    !confirmationResendBlock(order, whatsapp) && hasPermission(permissions.ORDERS_WRITE)
+    !confirmationResendBlock(
+      {
+        status: order.status,
+        importedFrom: order.importedFrom ?? null,
+        email: order.email,
+        phone: order.phone,
+      },
+      whatsapp,
+    ) && hasPermission(permissions.ORDERS_WRITE)
   const moveTo = (to: OrderMove) => move === to && { onSelect: () => handleMove(to) }
   const detailHref = routes.orders.detail(order.id)
 
@@ -319,6 +329,9 @@ export default function OrderRowMenu({
                     detail.actions.markedNotDelivered,
                   ),
               },
+            // The order page's Print label: only while the latest booking's label is live.
+            printLabel: !order.importedFrom &&
+              Boolean(order.labelHref) && { href: order.labelHref ?? '', newTab: true },
             cancelShipment: canCancelShipment && { onSelect: () => setDialog('cancelShipment') },
             markPaid: moveTo('paid'),
             resendConfirmation: resendable && { onSelect: () => setDialog('resend') },
