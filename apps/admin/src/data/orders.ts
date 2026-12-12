@@ -53,6 +53,12 @@ export const ordersContent = {
     cancelShipmentWhichBody:
       'Pick the shipment to cancel. Only its items go back to To ship; the other shipments stay as they are.',
     keepShipment: 'Keep shipment',
+    /** After pickup, for a courier that takes an RTO over its API (owner, 12 Dec 2026). */
+    rtoTitle: 'Return this parcel to you (RTO)?',
+    rtoBody:
+      'The courier already has the parcel. It is not delivered: the courier brings it back to your pickup address. RTO charges from the courier apply (usually the forward freight again). The shipment moves to Returned (RTO).',
+    rtoConfirm: 'Return to sender',
+    rtoDone: 'The courier was asked to bring it back. It is in Returned (RTO).',
     noShipment: 'This order has no booked shipment to cancel.',
     addTags: 'Add tags',
     removeTags: 'Remove tags',
@@ -426,6 +432,7 @@ export const sendMessageContent = {
     payment_reminder: { title: 'Send payment reminder', send: 'Send reminder' },
     order_link: { title: 'Send order link', send: 'Send link' },
     cod_pay_online: { title: 'Ask to pay online', send: 'Send payment link' },
+    order_placed: { title: 'Resend order confirmation', send: 'Resend confirmation' },
     checkout_recovery: { title: 'Send checkout reminder', send: 'Send reminder' },
   },
 }

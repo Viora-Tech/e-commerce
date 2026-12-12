@@ -24,10 +24,13 @@ import { eq } from 'drizzle-orm'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { createManifest, listUnpickedShipments, schedulePickup } from './pickup'
 import {
+  CourierTakesNoRto,
   cancelShipment,
   markShipmentCancelled,
   PickupScheduledByCourier,
   returnShipmentToBooked,
+  returnShipmentToSender,
+  ShipmentNotCancellable,
 } from './shipment-cancel'
 import { createShipmentForOrder } from './shipments'
 
@@ -216,7 +219,9 @@ describe('taking a parcel off its pickup (#1775)', () => {
       await owner.update(shipment).set({ status }).where(eq(shipment.id, t.row.id))
       await expect(
         withStore(app, t.storeId, (tx) =>
-          markShipmentCancelled({ storeId: t.storeId, tx }, t.row.id, { courierLabel: 'Delhivery' }),
+          markShipmentCancelled({ storeId: t.storeId, tx }, t.row.id, {
+            courierLabel: 'Delhivery',
+          }),
         ),
       ).rejects.toMatchObject({ code: 'SHIPMENT_NOT_CANCELLABLE', block: 'picked_up' })
       // Nothing moved: still on its way, still packed, still on its pickup.
@@ -292,5 +297,47 @@ describe('a courier that schedules its own pickup at booking (owner, 23 Nov 2026
     )
     expect(t.cancelled).toEqual([t.row.providerRef || t.row.waybill])
     expect(await shipmentOf(t.row.id)).toMatchObject({ status: 'cancelled', pickupId: null })
+  })
+})
+
+describe('Return to sender (RTO) after pickup (owner, 12 Dec 2026)', () => {
+  const pickedUp = async () => {
+    const t = await bookOnPickup()
+    await owner.update(shipment).set({ status: 'in_transit' }).where(eq(shipment.id, t.row.id))
+    return t
+  }
+
+  it('a courier that takes an RTO (Delhivery): asked once, the parcel moves to Returned', async () => {
+    const t = await pickedUp()
+    await withStore(app, t.storeId, (tx) =>
+      returnShipmentToSender({ storeId: t.storeId, tx }, t.provider, t.row.id, {
+        courierReturns: true,
+      }),
+    )
+    expect(t.cancelled).toEqual([t.row.providerRef || t.row.waybill])
+    expect((await shipmentOf(t.row.id))?.status).toBe('rto')
+  })
+
+  it('a courier with no RTO over its API: refused before the courier is asked', async () => {
+    const t = await pickedUp()
+    await expect(
+      withStore(app, t.storeId, (tx) =>
+        returnShipmentToSender({ storeId: t.storeId, tx }, t.provider, t.row.id, {
+          courierReturns: false,
+        }),
+      ),
+    ).rejects.toBeInstanceOf(CourierTakesNoRto)
+    expect(t.cancelled).toEqual([])
+    expect((await shipmentOf(t.row.id))?.status).toBe('in_transit')
+  })
+
+  it('Cancel shipment stays refused once picked up', async () => {
+    const t = await pickedUp()
+    await expect(
+      withStore(app, t.storeId, (tx) =>
+        cancelShipment({ storeId: t.storeId, tx }, t.provider, t.row.id),
+      ),
+    ).rejects.toBeInstanceOf(ShipmentNotCancellable)
+    expect(t.cancelled).toEqual([])
   })
 })

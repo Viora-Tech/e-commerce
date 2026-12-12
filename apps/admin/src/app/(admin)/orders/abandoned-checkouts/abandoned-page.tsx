@@ -6,6 +6,7 @@ import { parseAsInteger, parseAsString, parseAsStringLiteral, useQueryStates } f
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { abandonedColumns } from '@/components/abandoned/abandoned-columns'
+import CheckoutDropOff from '@/components/abandoned/checkout-drop-off'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
 import ProoflyListPage from '@/components/layout/proofly-list-page'
 import SendMessageDialog, { type CustomMessage } from '@/components/orders/send-message-dialog'
@@ -39,6 +40,7 @@ import { runBatched } from '@/lib/run-batched'
 
 type ListResult = Awaited<ReturnType<typeof api.orders.listAbandoned>>
 type AbandonedStats = Awaited<ReturnType<typeof api.orders.abandonedStats>>
+type DropOff = Awaited<ReturnType<typeof api.orders.checkoutDropOff>>
 type Item = ListResult['items'][number]
 
 type AbandonedInitial = {
@@ -48,6 +50,8 @@ type AbandonedInitial = {
   stats: AbandonedStats
   /** Whole-window (30 day) counts for the tabs; `stats` is the 7 day figures of the summary. */
   counts: AbandonedStats
+  /** Checkout drop-off cards, last 7 and 30 days. */
+  dropOff: DropOff
 }
 
 type Query = ListQuery<AbandonedListFilter> & AbandonedFilters
@@ -210,6 +214,7 @@ function AbandonedContent({ initial }: { initial: AbandonedInitial }) {
           {copy.sendReminders}
         </Button>
       }
+      stats={<CheckoutDropOff week={initial.dropOff.week} month={initial.dropOff.month} />}
     >
       <ResourceTable
         fill

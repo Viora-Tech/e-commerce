@@ -351,6 +351,10 @@ export async function refreshShipmentTracking(
 const courierCancels = (registry: ShippingRegistry, providerId: string): boolean =>
   registry.get(providerId)?.capabilities.includes('cancel') ?? false
 
+/** Whether the courier turns a cancel after pickup into a return (RTO): `rto_after_pickup`. */
+const courierReturns = (registry: ShippingRegistry, providerId: string): boolean =>
+  registry.get(providerId)?.capabilities.includes('rto_after_pickup') ?? false
+
 /**
  * Cancel a booked label with its courier: refused once the courier collected it (`cancelBlock`),
  * the order timeline names who did it, and the items are unpacked (back to Unfulfilled and in
@@ -407,7 +411,10 @@ async function providerForShipment(
   return { row, provider }
 }
 
-/** "Cancel and bring it back" after pickup: the courier is asked, the parcel moves to RTO. */
+/**
+ * "Return to sender (RTO)" after pickup: the courier is asked, the parcel moves to RTO. Refused
+ * up front for a courier without `rto_after_pickup` (`CourierTakesNoRto`).
+ */
 export async function sendBackStoreShipment(
   tx: StoreTx,
   storeId: string,
@@ -420,6 +427,7 @@ export async function sendBackStoreShipment(
   return returnShipmentToSender({ storeId, tx }, provider, shipmentId, {
     author,
     courierCancels: courierCancels(registry, row.provider),
+    courierReturns: courierReturns(registry, row.provider),
   }).catch(courierToRpc)
 }
 
@@ -506,6 +514,9 @@ export async function describeShipment(
     /* The courier's name when it scheduled the parcel's pickup at booking: only Cancel shipment stops it. */
     pickupByCourier: pickupHeldByCourier(registry, row.provider, row.pickupId),
     cancelBlock: cancelBlock(row, { courierCancels: courierCancels(registry, row.provider) }),
+    /* After pickup, before delivery: the courier takes "Return to sender (RTO)" over its API.
+       Otherwise the admin says to ask the courier for an RTO in its own panel. */
+    courierReturns: courierReturns(registry, row.provider),
     /* The courier billed more than booked, or at a higher weight than sent (its re-weigh). */
     recharge: rechargeOf(row),
   }

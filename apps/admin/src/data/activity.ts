@@ -38,6 +38,11 @@ export const activityContent = {
       title: (n: number) => (n === 1 ? '1 item running low' : `${n} items running low`),
       detail: 'Restock soon to keep them on sale.',
     },
+    emailsStopped: {
+      title: (_n: number) => 'Order emails have stopped',
+      detail:
+        'Orders came in over the last 6 hours and no customer email or message was sent. Check your sender and messages.',
+    },
     inboxUnread: {
       title: (n: number) =>
         n === 1 ? '1 chat waiting for a reply' : `${n} chats waiting for a reply`,

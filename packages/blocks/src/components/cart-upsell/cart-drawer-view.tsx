@@ -19,7 +19,7 @@ import type {
   DrawerSectionKey,
   DrawerTheme,
 } from './cart-upsell-types'
-import { sectionShown, shownSections } from './drawer-rules'
+import { footerSections, sectionShown, shownSections } from './drawer-rules'
 
 type CartDrawerViewProps = {
   look: DrawerLook
@@ -70,6 +70,8 @@ export default function CartDrawerView({
   // Render logic
   // Every section draws only when switched on (`sectionShown`): header, body and footer alike.
   const ordered = shownSections(look)
+  // Trust badges and payment icons under Checkout; the summary note just above its button.
+  const footer = footerSections(ordered)
   const empty = data !== null && data.lines.length === 0
   // The empty cart shows Recommendations (its own module); a filled one the Upsells.
   const upsellsShown = data !== null && (empty ? on('recommendations') : on('upsells'))
@@ -207,7 +209,7 @@ export default function CartDrawerView({
 
       {data && !empty ? (
         <div className="flex flex-col gap-2.5 border-t border-(--cu-line) px-4 py-3">
-          {ordered.map((k) =>
+          {footer.keys.map((k) =>
             k === 'discountCode' ? (
               <CartDrawerCode
                 key={k}
@@ -225,6 +227,7 @@ export default function CartDrawerView({
                 data={data}
                 footer={look.footer}
                 checkoutHref={`${prefix}/checkout`}
+                withNote={footer.noteInCheckout}
               />
             ) : null,
           )}

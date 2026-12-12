@@ -49,6 +49,7 @@ export const orderDetailContent = {
     invoices: 'View invoices',
     sendOrderLink: 'Send order link',
     orderLinkSent: 'Order link sent to the customer',
+    confirmationResent: 'Order confirmation resent to the customer',
     /** An unpaid cash on delivery order: send the shopper a link to pay online instead. */
     askPayOnline: 'Ask to pay online',
     payOnlineSent: 'Payment link sent to the customer',

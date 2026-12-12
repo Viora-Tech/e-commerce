@@ -30,6 +30,7 @@ import {
   whatsappSetup,
   whatsappTemplates,
 } from '../services/whatsapp-setup.service'
+import { whatsappStats } from '../services/whatsapp-stats.service'
 
 const WHATSAPP = 'whatsapp'
 
@@ -169,6 +170,14 @@ export const platformAppsRouter = {
     const { tx, scope } = context
     return whatsappSetup(tx, scope.storeId, await whatsappDeps(tx, scope.storeId))
   }),
+
+  /**
+   * Apps → WhatsApp → Home: sent, delivered, read and failed messages, customer replies and
+   * revenue from carts a WhatsApp reminder brought back, against the period before.
+   */
+  whatsappStats: can(permissions.SETTINGS_READ)
+    .input(z.object({ days: z.union([z.literal(7), z.literal(30), z.literal(90)]).default(30) }))
+    .handler(({ context, input }) => whatsappStats(context.tx, input)),
 
   /**
    * Apps → WhatsApp → Templates: each message's template (name, body, examples) and Meta's

@@ -44,7 +44,7 @@ const SETTLED = ['delivered', 'rto', 'cancelled']
  * print the label, track the parcel, ask the courier for fresh tracking, and, while the parcel is
  * at the store or on its way, the Cancel popup (`ShipmentCancelDialog`): cancel the pickup or the
  * shipment, or record a cancel made on the courier's own app; after pickup only bring it back
- * (RTO), so Cancel is hidden then for a courier with no cancel API (`cancelOffered`).
+ * (RTO), so Cancel is hidden then for a courier whose API takes no RTO (`cancelOffered`).
  */
 export default function ShipmentRowMenu({ row, onChanged }: ShipmentRowMenuProps) {
   // Hooks
@@ -72,7 +72,7 @@ export default function ShipmentRowMenu({ row, onChanged }: ShipmentRowMenuProps
   /* An order still to book has no shipment yet: only "View order" applies. */
   const booked = row.status !== null
   const trackable = booked && !SETTLED.includes(row.status ?? '')
-  const cancellable = cancelOffered(row.status ?? '', row.courierCancels)
+  const cancellable = cancelOffered(row.status ?? '', row.courierReturns === true)
   const lost = lostActions({ status: row.status ?? '', reshippedAt: row.lost?.reshippedAt ?? null })
 
   return (

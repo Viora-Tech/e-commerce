@@ -1,4 +1,4 @@
-/** SOURCE OF TRUTH: canTakeOver, canMarkImportedPaid, importedDuePaise, canStaffCancel, cancelsWithoutRefund, canEditOrder, editsAfterShipping, shippingAddressSettled, canHoldFulfillment, orderDeletable — WHAT: which orders staff may take over, cancel, edit, hold and delete / WHY: the admin hides the actions and the server refuses them by the same rules; pure, so the browser can import it (`@commerce/core/order-edit-rules`) */
+/** SOURCE OF TRUTH: canTakeOver, canMarkImportedPaid, importedDuePaise, canStaffCancel, cancelsWithoutRefund, canEditOrder, editsAfterShipping, shippingAddressSettled, canHoldFulfillment, orderDeletable, confirmationResendBlock — WHAT: which orders staff may take over, cancel, edit, hold, delete and resend the confirmation for / WHY: the admin hides the actions and the server refuses them by the same rules; pure, so the browser can import it (`@commerce/core/order-edit-rules`) */
 import { UNFULFILLED_STATUSES } from './aggregate-status'
 
 type OrderFacts = { importedFrom: string | null; status: string; fulfillmentStatus: string }
@@ -118,4 +118,31 @@ export function orderDeletable(o: {
 }): boolean {
   if (o.status === 'draft') return false
   return o.status === 'cancelled' || Boolean(o.archivedAt) || Boolean(o.isTest)
+}
+
+/** The order facts that decide whether "Resend order confirmation" applies. */
+export type ResendFacts = {
+  status: string
+  importedFrom: string | null
+  email: string | null | undefined
+  phone: string | null | undefined
+}
+
+/**
+ * Whether the confirmation can be resent (`resendOrderConfirmation`): a placed order (not a
+ * draft, not cancelled), not an import (a record only), with an email, or a phone the store's
+ * WhatsApp channel can reach. Null when it can, else the reason.
+ */
+export function confirmationResendBlock(o: ResendFacts, whatsapp: boolean): string | null {
+  if (o.status === 'draft') return 'A draft is not an order yet: send its invoice'
+  if (o.status === 'cancelled') return 'This order is cancelled'
+  if (o.importedFrom) return 'Imported orders cannot send messages'
+  const email = Boolean(o.email?.trim())
+  const phone = whatsapp && Boolean(o.phone?.replace(/\D/g, ''))
+  if (!email && !phone) {
+    return whatsapp
+      ? 'This order has no email address or phone number'
+      : 'This order has no email address'
+  }
+  return null
 }

@@ -341,6 +341,26 @@ export const draftEditorContent = {
 export const ABANDONED_LIST_FILTERS = ['not_recovered', 'reminder_sent', 'recovered'] as const
 export type AbandonedListFilter = (typeof ABANDONED_LIST_FILTERS)[number]
 
+/** Abandoned checkouts › checkout drop-off cards (owner, 12 Dec 2026). */
+export const checkoutDropOffContent = {
+  heading: 'Checkout drop-off',
+  week: 'Last 7 days',
+  month: 'Last 30 days',
+  steps: {
+    opened: 'Checkouts opened',
+    contact: 'Contact entered',
+    shipping: 'Shipping chosen',
+    paymentStarted: 'Payment started',
+    paid: 'Paid',
+  },
+  /** Under each later step: how many of the step before left here. */
+  drop: (pct: string) => `${pct} dropped`,
+  noDrop: 'No drop',
+  none: 'No checkouts opened yet. Counting started on 12 Dec 2026.',
+  /** Paid also counts cash on delivery orders placed. */
+  paidHint: 'Paid online, or placed with cash on delivery',
+}
+
 export const abandonedContent = {
   title: 'Abandoned checkouts',
   heading: 'Abandoned checkouts',

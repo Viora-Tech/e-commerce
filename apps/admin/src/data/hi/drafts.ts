@@ -1,6 +1,7 @@
 import {
   abandonedBulkContent,
   checkoutDraftContent,
+  checkoutDropOffContent,
   draftEditorContent,
   draftsContent,
 } from '@/data/drafts'
@@ -331,5 +332,21 @@ export default [
       ]
         .filter(Boolean)
         .join(', '),
+  }),
+  translation(checkoutDropOffContent, {
+    heading: 'चेकआउट में कहाँ छोड़ा',
+    week: 'पिछले 7 दिन',
+    month: 'पिछले 30 दिन',
+    steps: {
+      opened: 'चेकआउट खोले गए',
+      contact: 'संपर्क भरा',
+      shipping: 'शिपिंग चुनी',
+      paymentStarted: 'पेमेंट शुरू हुआ',
+      paid: 'पेमेंट हुआ',
+    },
+    drop: (pct) => `${pct} छोड़ गए`,
+    noDrop: 'कोई नहीं छोड़ा',
+    none: 'अभी कोई चेकआउट नहीं खुला। गिनती 12 दिसंबर 2026 से शुरू हुई।',
+    paidHint: 'ऑनलाइन पेमेंट, या कैश ऑन डिलीवरी से ऑर्डर',
   }),
 ]

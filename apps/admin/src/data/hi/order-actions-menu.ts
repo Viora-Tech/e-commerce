@@ -22,8 +22,10 @@ export default [
       addTracking: 'ट्रैकिंग जोड़ें',
       markNotDelivered: 'डिलीवर नहीं हुआ मार्क करें',
       cancelShipment: 'शिपमेंट रद्द करें',
+      returnToSender: 'भेजने वाले को लौटाएं (RTO)',
       markPaid: 'पेमेंट हो गया मार्क करें',
       sendOrderLink: 'ऑर्डर का लिंक भेजें',
+      resendConfirmation: 'ऑर्डर कन्फ़र्मेशन दोबारा भेजें',
       sendReminder: 'पेमेंट रिमाइंडर भेजें',
       askPayOnline: 'ऑनलाइन भुगतान कहें',
       requestBalance: 'बाकी रकम माँगें',
@@ -44,6 +46,7 @@ export default [
     bulk: {
       printPackingSlip: 'पैकिंग स्लिप प्रिंट करें',
       sendReminder: 'पेमेंट रिमाइंडर भेजें',
+      resendConfirmation: 'ऑर्डर कन्फ़र्मेशन दोबारा भेजें',
       archive: 'ऑर्डर आर्काइव करें',
       unarchive: 'ऑर्डर आर्काइव से निकालें',
       cancel: 'ऑर्डर कैंसिल करें',

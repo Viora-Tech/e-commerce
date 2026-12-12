@@ -14,18 +14,22 @@ type CartDrawerSummaryProps = {
   footer: DrawerLook['footer']
   /** The checkout link (`/checkout`, with the market prefix). */
   checkoutHref: string
+  /** Checkout's part draws the Cart summary note under the discounts, above the button. */
+  withNote?: boolean | undefined
 }
 
 /**
- * One footer part, in the order the merchant set: "You save ₹X", the Cart summary note,
+ * One footer part (`footerSections` orders them): "You save ₹X", the Cart summary note,
  * the trust line, payment icons, and Checkout with each discount in force just above it
- * (Upcart's "Discounts [code] - ₹X" row). Every amount is the server's. The footer spaces them.
+ * (Upcart's "Discounts [code] - ₹X" row), then the note right above the button (`withNote`).
+ * Every amount is the server's. The footer spaces them.
  */
 export default function CartDrawerSummary({
   part,
   data,
   footer,
   checkoutHref,
+  withNote = false,
 }: CartDrawerSummaryProps) {
   // Hooks
   const formatPaise = useFormatPaise()
@@ -79,6 +83,7 @@ export default function CartDrawerSummary({
           </span>
         </div>
       ))}
+      {withNote && footer.note ? <p className={`${MUTED_TEXT} m-0`}>{footer.note}</p> : null}
       <a className={PRIMARY_BUTTON} href={checkoutHref}>
         {footer.checkoutText}
         <span aria-hidden="true">•</span>

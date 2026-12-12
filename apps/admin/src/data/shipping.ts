@@ -176,6 +176,10 @@ export const shipmentDetailsContent = {
   created: 'Booked',
   printLabel: 'Print label',
   track: 'Track',
+  /** After pickup, a courier that takes an RTO over its API (Delhivery). */
+  returnToSender: 'Return to sender (RTO)',
+  /** After pickup, any other courier: its API takes no RTO request (owner, 12 Dec 2026). */
+  askCourierRto: (courier: string) => `Picked up. Ask ${courier} for an RTO in their panel.`,
   /** Why Cancel is not offered, by `cancelBlock`. */
   blocked: {
     not_supported:

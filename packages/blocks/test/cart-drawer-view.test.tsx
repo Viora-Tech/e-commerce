@@ -9,7 +9,11 @@ import type {
   DrawerSectionKey,
   DrawerUpsell,
 } from '../src/components/cart-upsell/cart-upsell-types'
-import { pickShownUpsells, sectionShown } from '../src/components/cart-upsell/drawer-rules'
+import {
+  footerSections,
+  pickShownUpsells,
+  sectionShown,
+} from '../src/components/cart-upsell/drawer-rules'
 
 const KEYS: DrawerSectionKey[] = [
   'settings',
@@ -159,6 +163,54 @@ describe('Cart drawer view', () => {
     expect(html).toContain('Popular picks')
     expect(html).not.toContain('<select')
     expect(html).not.toContain('Speed / 21')
+  })
+})
+
+describe('Cart drawer footer order (owner, 12 Dec 2026)', () => {
+  const footerLook = (keys: DrawerSectionKey[]): DrawerLook => {
+    const look = lookWith()
+    return {
+      ...look,
+      sections: keys.map((key) => ({ key, enabled: true })),
+      footer: {
+        ...look.footer,
+        trustText: 'Secure checkout',
+        paymentIcons: ['upi'],
+        note: "Don't Sleep On It, Shop Now!",
+      },
+    }
+  }
+  const withCode = (): DrawerData => ({
+    ...dataWith(1),
+    discounts: [{ label: 'SAVE10', code: 'SAVE10', amountPaise: 10_000 }],
+  })
+
+  it('puts Trust badges and Payment icons below Checkout, wherever they were set', () => {
+    expect(footerSections(['trust', 'paymentIcons', 'savings', 'checkout']).keys).toEqual([
+      'savings',
+      'checkout',
+      'trust',
+      'paymentIcons',
+    ])
+    const html = render(footerLook(['lineItems', 'trust', 'paymentIcons', 'checkout']), dataWith(1))
+    expect(html.indexOf('Checkout')).toBeLessThan(html.indexOf('Secure checkout'))
+  })
+
+  it('draws the summary note under the discounts, just above the Checkout button', () => {
+    const { keys, noteInCheckout } = footerSections(['subtotal', 'discountCode', 'checkout'])
+    expect(keys).toEqual(['discountCode', 'checkout'])
+    expect(noteInCheckout).toBe(true)
+    const html = render(footerLook(['lineItems', 'subtotal', 'checkout']), withCode())
+    const note = html.indexOf('Don&#x27;t Sleep On It, Shop Now!')
+    expect(note).toBeGreaterThan(html.indexOf('SAVE10'))
+    expect(note).toBeLessThan(html.indexOf('href="/checkout"'))
+  })
+
+  it('keeps the merchant order when Checkout is switched off', () => {
+    expect(footerSections(['trust', 'subtotal'])).toEqual({
+      keys: ['trust', 'subtotal'],
+      noteInCheckout: false,
+    })
   })
 })
 

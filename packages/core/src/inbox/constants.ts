@@ -23,8 +23,18 @@ export const MESSAGE_KINDS = [
 ] as const
 export type MessageKind = (typeof MESSAGE_KINDS)[number]
 
-/** What staff can send from the composer. */
-export const STAFF_MESSAGE_KINDS = ['text', 'note', 'product', 'discount', 'image'] as const
+/**
+ * What staff can send from the composer. `template`: an approved WhatsApp template, the only
+ * thing a WhatsApp thread takes once the 24-hour window has closed.
+ */
+export const STAFF_MESSAGE_KINDS = [
+  'text',
+  'note',
+  'product',
+  'discount',
+  'image',
+  'template',
+] as const
 export type StaffMessageKind = (typeof STAFF_MESSAGE_KINDS)[number]
 
 /** What a shopper can send from the widget. */

@@ -2,7 +2,7 @@
 
 import 'server-only'
 
-import type { DeliveryEstimate } from '@commerce/core'
+import { type DeliveryEstimate, markShippingQuoted } from '@commerce/core'
 import { checkoutCountry } from '@commerce/core/checkout-address'
 import { headers } from 'next/headers'
 import { deliveryEstimateContent } from '@/data/product'
@@ -49,10 +49,17 @@ export async function checkoutShippingAction(
     stateCode: String(to.stateCode).slice(0, 80),
     countryCode: checkoutCountry(to.countryCode),
   }
-  return inStore(storeId, (tx) =>
+  const shipping = await inStore(storeId, (tx) =>
     checkoutShipping(tx, storeId, cartId, address, {
       insure: typeof opts.insure === 'boolean' ? opts.insure : undefined,
       quoteId,
     }),
   )
+  // Checkout drop-off: the cart reached shipping choices (first time only). Never blocks.
+  if (shipping) {
+    await inStore(storeId, (tx) => markShippingQuoted({ storeId, tx }, cartId)).catch(
+      () => undefined,
+    )
+  }
+  return shipping
 }

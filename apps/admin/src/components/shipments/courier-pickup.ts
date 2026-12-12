@@ -35,10 +35,12 @@ const CANCELLABLE: ReadonlySet<string> = new Set([
 
 /**
  * Whether a shipment's Cancel action is offered: always at the store; once picked up only when
- * the courier takes a cancel over its API (Send back is the one choice left then).
+ * the courier turns a cancel after pickup into a return over its API (`courierReturns`,
+ * Delhivery), Return to sender (RTO) being the one choice left then. RapidShyp and Shiprocket
+ * refuse a cancel once picked up, so their RTO is asked for in their own panel (12 Dec 2026).
  */
-export const cancelOffered = (status: string, courierCancels: boolean): boolean =>
-  CANCELLABLE.has(status) && (status === 'created' || courierCancels)
+export const cancelOffered = (status: string, courierReturns: boolean): boolean =>
+  CANCELLABLE.has(status) && (status === 'created' || courierReturns)
 
 /**
  * The ticked parcels a pickup action may take (`movable`), and the courier's name when any were

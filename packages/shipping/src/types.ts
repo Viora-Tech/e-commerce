@@ -125,8 +125,13 @@ export type CreateShipmentInput = {
   serviceId?: string | undefined
   /** That service's name as the merchant picked it ("Blue Dart Air"), for refusal messages. */
   serviceLabel?: string | undefined
-  /** The order's 1st, 2nd... booking: aggregators send `2471`, `2471-2` (`courierOrderRef`). */
+  /** The order's 1st, 2nd... booking: aggregators send `2471`, `2471-1` (`courierOrderRef`). */
   shipmentNumber?: number | undefined
+  /**
+   * The order ids this order's earlier shipments with this courier went under (their stored
+   * `providerRef`s, e.g. `2576-2` from before 12 Dec), so `courierOrderRef` never sends one again.
+   */
+  usedOrderRefs?: string[] | undefined
   /**
    * The tracking number the merchant already has, for a courier booked outside the platform
    * (India Post at the post office counter: the article number on the receipt). Only couriers
@@ -196,6 +201,12 @@ export type CreateShipmentResult = {
    * `waybill` and writes "Courier changed AWB from X to Y" on the order.
    */
   awbChangedFrom?: string | undefined
+  /**
+   * A line for the order's timeline about how the booking went, when the courier did something
+   * staff should know: "Booked as 2580-1 on RapidShyp (2580 was cancelled there)." The platform
+   * writes it as an order note.
+   */
+  bookingNote?: string | undefined
 }
 
 export type ShippingLabelDocument = {
@@ -322,6 +333,14 @@ export type ShippingCapability =
   | 'insurance'
   /** Book a courier to collect a customer return from the shopper (a reverse pickup). */
   | 'reverse_pickup'
+  /**
+   * After pickup and before delivery, `cancel` turns the parcel into a return to the store (RTO)
+   * instead of being refused. Only for a courier whose docs say so: Delhivery's Cancel Order API
+   * takes In Transit and Pending packages and moves a prepaid or COD one to "Returned". The admin
+   * then offers "Return to sender (RTO)" (core `returnShipmentToSender`); without it a picked-up
+   * parcel's RTO is asked for in the courier's own panel (owner, 12 Dec 2026).
+   */
+  | 'rto_after_pickup'
   /**
    * The courier schedules its own pickup as part of every booking (RapidShyp, Shiprocket). That
    * pickup can't be taken back over its API, so the admin never offers "Move back to Booked" for

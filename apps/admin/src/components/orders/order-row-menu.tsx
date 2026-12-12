@@ -1,6 +1,10 @@
 'use client'
 
-import { canStaffCancel, orderDeletable } from '@commerce/core/order-edit-rules'
+import {
+  canStaffCancel,
+  confirmationResendBlock,
+  orderDeletable,
+} from '@commerce/core/order-edit-rules'
 import { permissions } from '@commerce/core/permissions'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
@@ -30,6 +34,7 @@ import { ORDER_MENU_CLASS, orderActionItems } from '@/lib/order-action-menu'
 import {
   canRemindToPay,
   listCancelsShipment,
+  listReturnsShipment,
   nextOrderMove,
   type OrderMove,
   orderUndos,
@@ -48,12 +53,18 @@ type OrderRowMenuProps = {
     tags: string[] | null
     /** The customer's email, for "Orders from this customer". */
     email?: string | null | undefined
+    /** The order's phone: with WhatsApp connected, enough to resend the confirmation. */
+    phone?: string | null | undefined
     /** Set while the order is archived (#1007): the menu offers Unarchive instead of Archive. */
     archivedAt?: string | Date | null
     /** The latest booking's courier status; a cancelled or finished one cannot be cancelled. */
     deliveryStatus?: string | null | undefined
     /** The latest booking has a courier label (not a tracking number typed by hand). */
     labelLive?: boolean | null | undefined
+    /** The latest booking's live label link (the order page's Print label); null once it ends. */
+    labelHref?: string | null | undefined
+    /** The latest booking's courier takes Return to sender (RTO) after pickup (Delhivery). */
+    courierReturns?: boolean | null | undefined
     /** Fulfilment held (#1011): nothing is packed or booked until it is released. */
     onHold?: boolean | null | undefined
     /** A read-only import: shipping, moves and cancel happen on its page, after taking it over. */
@@ -65,6 +76,8 @@ type OrderRowMenuProps = {
   appItems: readonly ActionItem[]
   /** The Automations app is installed: "Run automation" first under Apps, as on the order page. */
   automations?: boolean
+  /** The store's WhatsApp is connected: a phone-only order can get its confirmation again. */
+  whatsapp?: boolean | undefined
   /** The menu opened: the list asks again for app states still unknown. */
   onOpen?: (() => void) | undefined
   /** Every tag used on the store's orders, offered while typing. */
@@ -73,7 +86,16 @@ type OrderRowMenuProps = {
   onChanged: () => void
 }
 
-type Dialog = 'cancelShipment' | 'addTags' | 'removeTags' | 'remind' | 'deliver' | 'delete' | null
+type Dialog =
+  | 'cancelShipment'
+  | 'rto'
+  | 'addTags'
+  | 'removeTags'
+  | 'remind'
+  | 'resend'
+  | 'deliver'
+  | 'delete'
+  | null
 
 const SHIPPABLE = ['unfulfilled', 'partially_fulfilled']
 const PAID = ['paid', 'partially_paid']
@@ -88,6 +110,7 @@ export default function OrderRowMenu({
   order,
   appItems,
   automations = false,
+  whatsapp = false,
   onOpen,
   tagSuggestions,
   onChanged,
@@ -125,6 +148,16 @@ export default function OrderRowMenu({
     try {
       await api.orders.sendPaymentReminder({ orderId: order.id, custom, channel })
       toast.success(detail.payment.transfer.sentToast)
+      onChanged()
+    } catch (err) {
+      toast.error(errorText(err, list.bulk.failed))
+    }
+  }
+
+  const handleResend = async (custom: CustomMessage | undefined) => {
+    try {
+      await api.orders.resendConfirmation({ id: order.id, custom })
+      toast.success(detail.actions.confirmationResent)
       onChanged()
     } catch (err) {
       toast.error(errorText(err, list.bulk.failed))
@@ -174,6 +207,19 @@ export default function OrderRowMenu({
       if (!shipmentId) return void toast.error(list.row.noShipment)
       await api.orders.cancelShipment({ shipmentId })
       toast.success(shipping.cancelled)
+      onChanged()
+    } catch (err) {
+      toast.error(errorText(err, list.bulk.failed))
+    }
+  }
+
+  const handleReturnToSender = async () => {
+    try {
+      const full = await api.orders.get({ id: order.id })
+      const shipmentId = full?.shipment?.id
+      if (!shipmentId) return void toast.error(list.row.noShipment)
+      await api.orders.sendBackShipment({ shipmentId })
+      toast.success(list.row.rtoDone)
       onChanged()
     } catch (err) {
       toast.error(errorText(err, list.bulk.failed))
@@ -232,6 +278,8 @@ export default function OrderRowMenu({
   // Same rule as the order page: a courier label that is still live (not cancelled, delivered or
   // back). A tracking number typed by hand is undone with Mark as unfulfilled instead.
   const canCancelShipment = open && canPack && listCancelsShipment(order)
+  // Picked up: Return to sender (RTO) only for a courier that takes one over its API.
+  const canReturnToSender = open && canPack && listReturnsShipment(order)
   // The order page's rule (not shipped yet, or packed under a live label the cancel takes with
   // it) and grant, so both offer the same cancel.
   const cancellable =
@@ -247,6 +295,17 @@ export default function OrderRowMenu({
         canPack,
       })
   const remindable = !order.importedFrom && canRemindToPay(order)
+  // The order page's rule: placed, not cancelled, and reachable (12 Dec 2026).
+  const resendable =
+    !confirmationResendBlock(
+      {
+        status: order.status,
+        importedFrom: order.importedFrom ?? null,
+        email: order.email,
+        phone: order.phone,
+      },
+      whatsapp,
+    ) && hasPermission(permissions.ORDERS_WRITE)
   const moveTo = (to: OrderMove) => move === to && { onSelect: () => handleMove(to) }
   const detailHref = routes.orders.detail(order.id)
 
@@ -289,8 +348,13 @@ export default function OrderRowMenu({
                     detail.actions.markedNotDelivered,
                   ),
               },
+            // The order page's Print label: only while the latest booking's label is live.
+            printLabel: !order.importedFrom &&
+              Boolean(order.labelHref) && { href: order.labelHref ?? '', newTab: true },
             cancelShipment: canCancelShipment && { onSelect: () => setDialog('cancelShipment') },
+            returnToSender: canReturnToSender && { onSelect: () => setDialog('rto') },
             markPaid: moveTo('paid'),
+            resendConfirmation: resendable && { onSelect: () => setDialog('resend') },
             sendReminder: remindable && { onSelect: () => setDialog('remind') },
             addTags: { onSelect: () => openTags('addTags') },
             removeTags: current.length > 0 && { onSelect: () => openTags('removeTags') },
@@ -354,6 +418,17 @@ export default function OrderRowMenu({
         onConfirm={handleCancelShipment}
       />
       <ConfirmDialog
+        tone="destructive"
+        open={dialog === 'rto'}
+        onOpenChange={(o) => !o && setDialog(null)}
+        title={list.row.rtoTitle}
+        body={list.row.rtoBody}
+        confirmLabel={list.row.rtoConfirm}
+        cancelLabel={list.row.keepShipment}
+        stopPropagation
+        onConfirm={handleReturnToSender}
+      />
+      <ConfirmDialog
         open={tagging}
         onOpenChange={(o) => !o && setDialog(null)}
         title={dialog === 'removeTags' ? list.row.removeTagsTitle : list.row.addTagsTitle}
@@ -378,6 +453,13 @@ export default function OrderRowMenu({
         stopPropagation
         onSend={handleSendReminder}
         chooseChannel={{ onChatOpened: handleReminderChat }}
+        onClose={() => setDialog(null)}
+      />
+      <SendMessageDialog
+        orderId={dialog === 'resend' ? order.id : null}
+        template="order_placed"
+        stopPropagation
+        onSend={handleResend}
         onClose={() => setDialog(null)}
       />
     </>

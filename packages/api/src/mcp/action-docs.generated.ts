@@ -496,6 +496,8 @@ export const ACTION_DOCS: Record<string, string> = {
     "The Training list (picks per category, level) and the Agent page's active products.",
   'inbox.training.scenario': "A simulated shopper question and the agent's two replies.",
   'inbox.typing': '"Typing…" to the shopper; never stored, at most one every 3 seconds.',
+  'inbox.whatsappTemplates':
+    "The store's approved WhatsApp templates for a thread whose 24-hour window has closed (only Meta's APPROVED ones; pending and rejected cannot be sent), and what Inbox knows to fill them with: the cust…",
   'inventory.bulkEdit': 'Same edit across selected rows; all or nothing.',
   'inventory.edit': 'One inline edit: returns the new on-hand count.',
   'inventory.exportRows': 'Every matching row, for CSV export.',
@@ -691,6 +693,8 @@ export const ACTION_DOCS: Record<string, string> = {
     '"Change customer" on the order page: the order moves to another existing customer, with a line on its timeline and on both customers\'.',
   'orders.checkDraftDiscount':
     "Check a store discount code against a draft's lines and customer with checkout's rules (dates, minimums, products and collections, eligibility, per-customer cap).",
+  'orders.checkoutDropOff':
+    'Checkout drop-off, last 7 and 30 days: checkouts opened, then contact entered, shipping chosen, payment started and paid (checkoutFunnel).',
   'orders.collectPayment': 'Record money collected outside a gateway; the order becomes paid.',
   'orders.convertDraft':
     'Place a draft as a real order: holds stock and records a pending payment for the chosen method.',
@@ -777,6 +781,10 @@ export const ACTION_DOCS: Record<string, string> = {
   'orders.requestBalance':
     "Ask the shopper for a deposit pre-order's balance: email and WhatsApp (when set up) with a signed pay link.",
   'orders.requestOnlinePayment': '"Ask to pay online" on an unpaid cash on delivery order (e.g.',
+  'orders.resendConfirmation':
+    '"Resend order confirmation": the order\'s confirmation again (order_placed, plus payment_received for an order paid after placing), by email and WhatsApp (when set up), even though it went before.',
+  'orders.resendConfirmationMany':
+    'The orders list\'s bulk "Resend order confirmation" (up to 50): each order as resendConfirmation.',
   'orders.reserveDraft':
     "Reserve items (#1030): hold the saved draft's stock until a date, so no one else can buy it.",
   'orders.restore': '"Restore order": a cancel pressed by mistake; refused once money went back.',
@@ -868,6 +876,8 @@ export const ACTION_DOCS: Record<string, string> = {
     "Apps → WhatsApp → Messages: the store's WhatsApp sends, newest first, 50 at a time.",
   'platformApps.whatsappSetup':
     'Apps → WhatsApp → Setup: the number, the Meta connection and the sample messages.',
+  'platformApps.whatsappStats':
+    'Apps → WhatsApp → Home: sent, delivered, read and failed messages, customer replies and revenue from carts a WhatsApp reminder brought back, against the period before.',
   'platformApps.whatsappTemplates':
     "Apps → WhatsApp → Templates: each message's template (name, body, examples) and Meta's review status, read with the saved access token when the account ID is saved too.",
   'policies.template':

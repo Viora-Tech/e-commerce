@@ -160,6 +160,13 @@ export type OutboxEventType =
   | 'shipment.tracking_updated'
   /** Staff sent the shopper the link to their order page ("Send order link"). */
   | 'order.link_sent'
+  /**
+   * Staff resent the order confirmation ("Resend order confirmation", notifications/
+   * resend-confirmation.ts): `order_placed` again, and `payment_received` for an order paid after
+   * it was placed. Repeatable, and the message only: no app hook, no member alert, no gift cards.
+   */
+  | 'order.placed_resent'
+  | 'order.paid_resent'
   /** Staff split a parcel to ship part of the order now and chose to tell the shopper (`order_split`). */
   | 'order.split'
   /**
@@ -401,6 +408,8 @@ export const OUTBOX_NOTIFICATION_TEMPLATE: Record<OutboxEventType, TemplateId | 
   'order.payment_pending': 'payment_pending',
   'shipment.tracking_updated': 'shipping_update',
   'order.link_sent': 'order_link',
+  'order.placed_resent': 'order_placed',
+  'order.paid_resent': 'payment_received',
   'order.split': 'order_split',
   'order.pay_online_requested': 'cod_pay_online',
   'payments.gateway_keys_refused': null,
@@ -420,6 +429,9 @@ export const REPEATABLE_OUTBOX_EVENTS: ReadonlySet<OutboxEventType> = new Set([
   'order.edited',
   'shipment.tracking_updated',
   'order.link_sent',
+  // "Resend order confirmation": each resend goes out even though the template went before.
+  'order.placed_resent',
+  'order.paid_resent',
   // "Ask to pay online" and its one reminder two days later: both go out.
   'order.pay_online_requested',
   'order.balance_requested',
@@ -432,6 +444,16 @@ export const REPEATABLE_OUTBOX_EVENTS: ReadonlySet<OutboxEventType> = new Set([
   'return.received',
   'return.refunded',
   'return.exchanged',
+])
+
+/**
+ * Staff resends of a message the order already had (`order.placed_resent`, `order.paid_resent`):
+ * the worker sends the message again and skips what the first send set off (the team's
+ * new-order alert, app events, gift card codes).
+ */
+export const RESEND_OUTBOX_EVENTS: ReadonlySet<OutboxEventType> = new Set([
+  'order.placed_resent',
+  'order.paid_resent',
 ])
 
 /**
@@ -509,6 +531,8 @@ export const OUTBOX_APP_EVENT: Record<OutboxEventType, AppEvent | null> = {
   'order.payment_pending': null,
   'shipment.tracking_updated': null,
   'order.link_sent': null,
+  'order.placed_resent': null,
+  'order.paid_resent': null,
   'order.split': null,
   'order.pay_online_requested': null,
   'payments.gateway_keys_refused': null,

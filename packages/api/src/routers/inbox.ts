@@ -1,4 +1,4 @@
-import { settingsSecret } from '@commerce/config'
+import { loadEnv, settingsSecret } from '@commerce/config'
 import {
   CommerceError,
   checkRateLimit,
@@ -27,6 +27,7 @@ import {
   inboxMetrics,
   inboxState,
   inboxSync,
+  inboxTemplateFacts,
   KnowledgeInputSchema,
   KnowledgeUpdateSchema,
   knowledgeCounts,
@@ -72,6 +73,7 @@ import {
   summariseInboxChat,
 } from '../services/ai/inbox-assist'
 import { practiceScenario } from '../services/ai/inbox-training'
+import { marketingDeps, whatsappTemplates } from '../services/marketing-campaigns.service'
 
 type Ctx = ApiContext & { tx: StoreTx; scope: StoreScope; afterCommit: (fn: AfterCommit) => void }
 
@@ -260,6 +262,32 @@ export const inboxRouter = {
     requireCardPermission(context, 'discount')
     return shareableDiscounts(context.tx)
   }),
+  /**
+   * The store's approved WhatsApp templates for a thread whose 24-hour window has closed (only
+   * Meta's APPROVED ones; pending and rejected cannot be sent), and what Inbox knows to fill
+   * them with: the customer's name, their latest order (with orders access) and the store name.
+   */
+  whatsappTemplates: can(permissions.INBOX_REPLY)
+    .input(Id)
+    .handler(async ({ context, input }) => {
+      await requireInstalled(context)
+      const [templates, facts] = await Promise.all([
+        whatsappTemplates(
+          context.tx,
+          context.scope.storeId,
+          await marketingDeps(context.tx, context.scope.storeId, {
+            settingsSecret: settingsSecret(),
+            storefrontUrl: loadEnv(process.env).STOREFRONT_URL,
+          }),
+        ),
+        refusal(() =>
+          inboxTemplateFacts(storeCtx(context), input.id, {
+            ordersAllowed: context.scope.can(permissions.ORDERS_READ),
+          }),
+        ),
+      ])
+      return { templates, facts }
+    }),
   /** Product and discount cards for messages (the thread draws them as they are now). */
   cards: can(permissions.INBOX_READ)
     .input(

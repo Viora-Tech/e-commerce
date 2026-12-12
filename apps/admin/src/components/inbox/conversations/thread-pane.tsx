@@ -32,6 +32,7 @@ import QuickReplyChips from './quick-reply-chips'
 import SuggestedReplies from './suggested-replies'
 import ThreadHeader from './thread-header'
 import ThreadSummary from './thread-summary'
+import WhatsappTemplateBar from './whatsapp-template-bar'
 
 type ThreadPaneProps = {
   conversationId: string
@@ -372,6 +373,9 @@ export default function ThreadPane({
             replies={quickReplies}
             onPick={(text) => setSeed((s) => ({ seq: (s?.seq ?? 0) + 1, text }))}
           />
+        ) : null}
+        {canReply && whatsapp && windowClosed && c.status !== 'blocked' ? (
+          <WhatsappTemplateBar conversationId={conversationId} onSend={handleSend} />
         ) : null}
         {canReply ? (
           <Composer

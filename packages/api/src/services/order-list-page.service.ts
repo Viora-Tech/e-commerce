@@ -5,9 +5,11 @@
 import {
   notTestOrder,
   type OrderStatus,
+  shipmentLabelUrl,
   UNFULFILLED_STATUSES,
   UNPAID_PAYMENT_STATUSES,
 } from '@commerce/core'
+import { getRegistries } from '@commerce/core/registries'
 import { startOfDay } from '@commerce/dates'
 import type { StoreTx } from '@commerce/db'
 import { address, customer, media, order, orderLine, productMedia, variant } from '@commerce/db'
@@ -41,6 +43,44 @@ const latestShipment = <T>(column: string, shared = true) =>
 
 type OrderListPageInput = OrderListFilters & { page: number; perPage: number }
 
+type LabelShipment = {
+  id: string
+  labelUrl: string | null
+  provider: string | null
+  status: string | null
+}
+
+/* A label no longer prints once the booking is cancelled, delivered or back (the order page's
+   `cancelBlock` cancelled / settled). */
+const LABEL_DONE: ReadonlySet<string> = new Set(['cancelled', 'delivered', 'rto'])
+
+/**
+ * The row ⋯ "Return to sender (RTO)": the latest booking's courier turns a cancel after pickup
+ * into a return (`rto_after_pickup`, Delhivery). The menu shows it only once the parcel is
+ * picked up (owner, 12 Dec 2026: only actions valid right now).
+ */
+export function rowCourierReturns(s: Pick<LabelShipment, 'provider'> | null): boolean {
+  if (!s?.provider) return false
+  return (
+    getRegistries().shipping.get(s.provider)?.capabilities.includes('rto_after_pickup') ?? false
+  )
+}
+
+/**
+ * The row's Print label link: the order page's (`shipmentLabelUrl`, so RapidShyp and keyed
+ * couriers go through `/api/shipments/:id/label`, even before RapidShyp saved a link), only
+ * while the latest booking is not cancelled, delivered or back. Null hides the menu item.
+ */
+export function rowLabelHref(s: LabelShipment | null): string | null {
+  if (!s || LABEL_DONE.has(s.status ?? '')) return null
+  return shipmentLabelUrl({
+    id: s.id,
+    labelUrl: s.labelUrl,
+    provider: s.provider ?? undefined,
+    status: s.status ?? undefined,
+  })
+}
+
 /** One page of the Orders list's rows, newest first. */
 function orderRows(tx: StoreTx, input: OrderListPageInput) {
   return tx
@@ -59,6 +99,8 @@ function orderRows(tx: StoreTx, input: OrderListPageInput) {
       presentmentCurrency: order.presentmentCurrency,
       presentmentTotalMinor: order.presentmentTotalMinor,
       email: order.email,
+      /* The order's own phone: "Resend order confirmation" can reach it by WhatsApp. */
+      phone: order.phone,
       customerName: customer.name,
       /* Paid on a gateway's test keys: the list shows a "Test" chip. */
       isTest: order.isTest,
@@ -78,6 +120,12 @@ function orderRows(tx: StoreTx, input: OrderListPageInput) {
       itemCount: sql<number>`(select coalesce(sum(ol.quantity), 0)::int from ${orderLine} ol where ol.order_id = ${order.id})`,
       deliveryStatus: latestShipment<string | null>('s.status'),
       labelLive: latestShipment<boolean | null>('s.label_url is not null', false),
+      /* The row ⋯ Print label: the order's own newest booking (never a shared box's), turned
+         into the same link as the order page's Print label by `rowLabelHref`. */
+      labelShipment: latestShipment<LabelShipment | null>(
+        "json_build_object('id', s.id, 'labelUrl', s.label_url, 'provider', s.provider, 'status', s.status)",
+        false,
+      ),
       trackingUrl: latestShipment<string | null>('s.tracking_url'), // the Delivery chip's link (#1008)
       /* The Delivery column names the method (owner, 29 Nov 2026): the booked courier, else
          local delivery or pickup, else the shipping rate chosen at checkout. */
@@ -105,6 +153,13 @@ function orderRows(tx: StoreTx, input: OrderListPageInput) {
     .orderBy(desc(order.placedAt))
     .limit(input.perPage)
     .offset((input.page - 1) * input.perPage)
+    .then((rows) =>
+      rows.map(({ labelShipment, ...row }) => ({
+        ...row,
+        labelHref: rowLabelHref(labelShipment),
+        courierReturns: rowCourierReturns(labelShipment),
+      })),
+    )
 }
 
 /* Store-wide, whatever the filters: "Delete test orders" shows only when there are some. */

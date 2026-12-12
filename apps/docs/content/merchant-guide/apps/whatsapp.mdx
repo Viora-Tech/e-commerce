@@ -6,15 +6,31 @@ description: Send order updates on WhatsApp from your own business number. Conne
 # WhatsApp
 
 The **WhatsApp** app sends order updates (order confirmed, shipped, delivered and more) to your
-customers on WhatsApp, from your own WhatsApp Business number. Open **Apps → WhatsApp → Setup**
-and follow the three steps.
+customers on WhatsApp, from your own WhatsApp Business number. The app has six pages:
+
+- **Home**: the setup checklist until it is done, then your figures for the last 7, 30 or 90
+  days (sent, delivered, read, replies, failed, and sales from carts a WhatsApp reminder brought
+  back), your main automations and the order messages as shoppers see them on their phone.
+- **Automations**: every message that goes out on its own, grouped as cart recovery, order
+  alerts, cash on delivery and more, each with On or Off and its template's review status. Click
+  one to see it on a phone. Turn messages on or off in **Settings → Notifications** (it applies
+  to email too). Cart reminders are sent from **Orders → Abandoned checkouts** or by a Growth
+  automation.
+- **Templates**: search and filter the templates by status; the one you pick shows on a phone
+  with its exact name, wording and values.
+- **Message log**: every message your store sent or tried to send.
+- **Chat widget**: how to add the WhatsApp chat button to your online store.
+- **Settings**: your connection (number, display name, quality rating, daily messaging limit,
+  and whether you also reply from the WhatsApp Business app), then the account details.
+
+Open **Apps → WhatsApp → Home** and follow the three steps.
 
 ## 1. Connect your number
 
 **Connect with Facebook** is the quick way. Sign in with Facebook, pick or create your WhatsApp
 Business account and number, and the details are filled in for you.
 
-Or fill in the details yourself on **Apps → WhatsApp → Connect**. You find them in
+Or fill in the details yourself on **Apps → WhatsApp → Settings**. You find them in
 [Meta for Developers](https://developers.facebook.com) under **WhatsApp → API setup**:
 
 - **Phone number ID**: the ID of the number messages are sent from.
@@ -56,7 +72,21 @@ WhatsApp's 24-hour rule applies: plain text only reaches people who messaged you
 in the last 24 hours, and Meta's test numbers. Everyone else gets nothing. Turn test mode off
 once the templates show **Approved**.
 
+## Quality rating and messaging limit
+
+**Apps → WhatsApp → Settings** shows Meta's quality rating for your number (High, Medium or
+Low) and how many customers you can start chats with each day. Meta lowers the limit when
+customers block or report your messages, so keep messages useful.
+
+## Chat widget
+
+Add the **WhatsApp chat button** section to your theme's footer in the theme editor, with your
+number and a greeting. Shoppers tap it and a chat with your number opens. On product pages,
+turn on **Ask on WhatsApp** in the product section. Messages to your number land in
+[Inbox](/merchant-guide/apps/inbox), where you can also send an approved template once the
+24-hour window has closed.
+
 ## See what was sent
 
-**Apps → WhatsApp → Messages** lists every message your store sent or tried to send, newest
+**Apps → WhatsApp → Message log** lists every message your store sent or tried to send, newest
 first, with the reason when one failed.

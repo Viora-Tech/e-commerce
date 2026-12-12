@@ -4,6 +4,7 @@ import {
   canEditOrder,
   canHoldFulfillment,
   canStaffCancel,
+  confirmationResendBlock,
   orderDeletable,
 } from '@commerce/core/order-edit-rules'
 import { permissions } from '@commerce/core/permissions'
@@ -61,7 +62,7 @@ import TimelineCard from './timeline-card'
 import UnfulfilledCard from './unfulfilled-card'
 import { useDuplicateOrder } from './use-duplicate-order'
 import { useOrderAppActions } from './use-order-app-actions'
-import { useOrderMessages } from './use-order-messages'
+import { type ReviewedMessage, useOrderMessages } from './use-order-messages'
 import { useOrderUndo } from './use-order-undo'
 
 type OrderViewProps = {
@@ -72,12 +73,20 @@ type OrderViewProps = {
   appActions?: OrderActionGroup[]
   /** Back link override, e.g. to Shipments when the order was opened from there. */
   back?: { label: string; href: string }
+  /** The store's WhatsApp is connected: a phone alone can get the confirmation again. */
+  whatsapp?: boolean
 }
 
 /** On its way: Mark as delivered applies. */
 const ON_ITS_WAY = new Set(['fulfilled', 'shipped', 'partially_delivered'])
 
-export default function OrderView({ order, appCards = [], appActions = [], back }: OrderViewProps) {
+export default function OrderView({
+  order,
+  appCards = [],
+  appActions = [],
+  back,
+  whatsapp = false,
+}: OrderViewProps) {
   // Hooks
   const copy = useCopy(orderDetailContent)
   const listCopy = useCopy(ordersContent)
@@ -95,9 +104,7 @@ export default function OrderView({ order, appCards = [], appActions = [], back 
   const [refunding, setRefunding] = useState<OrderPayment | null>(null)
   const [fulfilling, setFulfilling] = useState(() => asked.get('fulfil') === '1')
   /** The hand-sent message whose "Review email" dialog is open. */
-  const [reviewing, setReviewing] = useState<
-    'balance_request' | 'payment_reminder' | 'order_link' | 'cod_pay_online' | null
-  >(null)
+  const [reviewing, setReviewing] = useState<ReviewedMessage | null>(null)
   const [collecting, setCollecting] = useState(() => asked.get('collect') === '1')
   const [cancelling, setCancelling] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -197,6 +204,12 @@ export default function OrderView({ order, appCards = [], appActions = [], back 
       () => shippingCopy.cancelled,
     )
   }
+  const handleReturnToSender = () =>
+    shipmentId &&
+    handleCourier(
+      () => api.orders.sendBackShipment({ shipmentId }),
+      () => listCopy.row.rtoDone,
+    )
 
   // Render logic
   // #1012: "Ships from" leads only while a parcel waits on a transfer; archive works on imports too.
@@ -218,6 +231,12 @@ export default function OrderView({ order, appCards = [], appActions = [], back 
     Boolean(shipmentId && order.shipment?.labelUrl) &&
     order.shipment?.cancelBlock !== 'cancelled' &&
     order.shipment?.cancelBlock !== 'settled'
+  /* Picked up (one live label): no Cancel shipment; Return to sender (RTO) when the courier takes
+     one over its API, else the shipment card says to ask the courier (owner, 12 Dec 2026). */
+  const pickedUp =
+    liveShipment &&
+    order.shipment?.cancelBlock === 'picked_up' &&
+    liveLabels(order.partShipping).length <= 1
   const live = order.status !== 'cancelled' && !readOnly
   const owed = order.balance.balancePaise
   const canCollect = live && owed > 0
@@ -239,6 +258,11 @@ export default function OrderView({ order, appCards = [], appActions = [], back 
   // A placed order the customer can be reached on: its order page link can be sent.
   const sendOrderLink =
     live && (order.email || order.phone) ? () => setReviewing('order_link') : undefined
+  // A placed order its customer can be reached on: the confirmation can go again (12 Dec 2026).
+  const resendConfirmation =
+    !confirmationResendBlock(order, whatsapp) && hasPermission(permissions.ORDERS_WRITE)
+      ? () => setReviewing('order_placed')
+      : undefined
 
   // An unpaid cash on delivery order nothing was packed for: its shopper can be asked to pay online.
   const askPayOnline =
@@ -300,7 +324,10 @@ export default function OrderView({ order, appCards = [], appActions = [], back 
               onShip={canShip ? handleShip : undefined}
               /* Offered while a booking is live, as in the orders list; once the courier
                  no longer takes the cancel (picked up, on a manifest), it says why. */
-              onCancelShipment={liveShipment ? handleCancelShipment : undefined}
+              onCancelShipment={liveShipment && !pickedUp ? handleCancelShipment : undefined}
+              onReturnToSender={
+                pickedUp && order.shipment?.courierReturns ? handleReturnToSender : undefined
+              }
               shipmentChoices={liveLabels(order.partShipping)}
               cancelShipmentBlocked={
                 liveShipment && order.shipment?.cancelBlock
@@ -310,6 +337,7 @@ export default function OrderView({ order, appCards = [], appActions = [], back 
               labelHref={(liveShipment && order.shipment?.labelUrl) || undefined}
               onSendReminder={sendReminder}
               onSendOrderLink={sendOrderLink}
+              onResendConfirmation={resendConfirmation}
               onAskPayOnline={askPayOnline}
               onViewStatusPage={handleViewStatusPage}
               onMarkNotDelivered={canArchive ? undo.markNotDelivered : undefined}
@@ -467,15 +495,7 @@ export default function OrderView({ order, appCards = [], appActions = [], back 
       <SendMessageDialog
         orderId={reviewing ? order.id : null}
         template={reviewing ?? 'payment_reminder'}
-        onSend={
-          reviewing === 'balance_request'
-            ? messages.requestBalance
-            : reviewing === 'order_link'
-              ? messages.sendOrderLink
-              : reviewing === 'cod_pay_online'
-                ? messages.askPayOnline
-                : messages.sendReminder
-        }
+        onSend={messages.forTemplate(reviewing)}
         chooseChannel={
           reviewing === 'payment_reminder' ? { onChatOpened: handleReminderChat } : undefined
         }

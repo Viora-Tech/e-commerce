@@ -17,7 +17,7 @@ import { runBatched } from '@/lib/run-batched'
 
 /** A bulk action from the orders list that asks first. */
 export type OrdersBulkRequest = {
-  kind: 'addTags' | 'removeTags' | 'remind' | 'cancel'
+  kind: 'addTags' | 'removeTags' | 'remind' | 'resend' | 'cancel'
   ids: string[]
   clear: () => void
 }
@@ -56,7 +56,7 @@ const isQueued = (err: unknown) => (err as { code?: unknown } | null)?.code === 
 
 /**
  * The confirm steps for the orders list's bulk actions: add or remove tags (one dialog with
- * the tag field), send payment reminders, and cancel the orders that have nothing to refund. Rendered once by the page, outside the table,
+ * the tag field), send payment reminders, resend order confirmations, and cancel the orders that have nothing to refund. Rendered once by the page, outside the table,
  * so clicks inside never reach a row.
  */
 export default function OrdersBulkDialogs({
@@ -93,7 +93,7 @@ export default function OrdersBulkDialogs({
 
   // Event handlers
   const handleTags = async () => {
-    if (!request || request.kind === 'remind') return
+    if (!request || (request.kind !== 'addTags' && request.kind !== 'removeTags')) return
     const action = request.kind === 'addTags' ? 'add' : 'remove'
     try {
       let updated = 0
@@ -136,6 +136,21 @@ export default function OrdersBulkDialogs({
     else if (r.failed > 0) toast.error(summary)
     else toast.info(summary)
     finish()
+  }
+
+  /* One call for up to 50 orders; the server skips (and counts) the ones it does not apply to. */
+  const handleResend = async () => {
+    if (!request) return
+    try {
+      const r = await api.orders.resendConfirmationMany({ ids: request.ids })
+      const summary = bulkCopy.resendDone(r.sent, r.skipped.length)
+      if (r.sent > 0) toast.success(summary)
+      else toast.info(summary)
+      finish()
+    } catch (err) {
+      toast.error(errorText(err, copy.bulk.failed))
+      throw err
+    }
   }
 
   /* The order page's own cancel (`orders.cancel`), with nothing refunded: no second path. */
@@ -218,6 +233,15 @@ export default function OrdersBulkDialogs({
         confirmLabel={bulkCopy.remindConfirm}
         tone="default"
         onConfirm={handleRemind}
+      />
+      <ConfirmDialog
+        open={request?.kind === 'resend'}
+        onOpenChange={handleOpenChange}
+        title={bulkCopy.resendTitle(n)}
+        body={bulkCopy.resendBody}
+        confirmLabel={bulkCopy.resendConfirm}
+        tone="default"
+        onConfirm={handleResend}
       />
       <ConfirmDialog
         tone="destructive"

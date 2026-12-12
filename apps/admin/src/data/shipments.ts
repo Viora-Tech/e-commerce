@@ -201,9 +201,9 @@ export const shipmentCancelContent = {
   shipment: 'Cancel shipment',
   shipmentHelp:
     'The courier cancels this AWB. The items go back to Unfulfilled and into stock, and the order goes back to To ship, to pack and book again with any courier.',
-  sendBack: 'Cancel and bring it back',
+  sendBack: 'Return to sender (RTO)',
   sendBackHelp:
-    'The courier already has it. They are asked to cancel, which sends the parcel back to you. It moves to Returned (RTO).',
+    'The courier already has it and brings it back to your pickup address instead of delivering it. RTO charges from the courier apply (usually the forward freight again). It moves to Returned (RTO).',
   marked: 'Already cancelled on the courier’s app',
   markedHelp:
     'Nothing is sent to the courier. The shipment is marked cancelled here, the items go back to Unfulfilled and into stock, and the order goes back to To ship.',

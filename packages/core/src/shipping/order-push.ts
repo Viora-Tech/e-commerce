@@ -336,6 +336,34 @@ export async function courierShipmentNumber(
   return (shipments?.n ?? 0) + (held.length > 0 ? 1 : 0) + 1
 }
 
+/**
+ * The order ids this order already went to this courier under (`CreateShipmentInput.usedOrderRefs`):
+ * its shipments' `providerRef`s, cancelled ones too, and pending orders pushed earlier. The next
+ * booking never sends one of them again (`2576-2`, stored before the first suffix became `-1`).
+ */
+export async function courierOrderRefsUsed(
+  ctx: StoreContext,
+  orderId: string,
+  providerId: string,
+): Promise<string[]> {
+  const shipped = await ctx.tx
+    .select({ ref: shipment.providerRef })
+    .from(shipment)
+    .where(
+      and(
+        eq(shipment.orderId, orderId),
+        eq(shipment.provider, providerId),
+        isNotNull(shipment.providerRef),
+      ),
+    )
+  const pushed = await ctx.tx
+    .select({ ref: courierOrder.externalOrderId })
+    .from(courierOrder)
+    .where(and(eq(courierOrder.orderId, orderId), eq(courierOrder.provider, providerId)))
+  const refs = [...shipped, ...pushed].map((r) => r.ref?.trim()).filter(Boolean) as string[]
+  return [...new Set(refs)]
+}
+
 /** After booking here: that pending order is now a shipment. */
 export async function markCourierOrderBooked(
   ctx: StoreContext,

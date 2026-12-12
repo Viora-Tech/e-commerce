@@ -30,13 +30,16 @@
  *    was (it was there before this booking).
  *
  * ORDER IDS: orders go to RapidShyp under our order number (`2471`), with a suffix for the
- * order's later bookings (`2471-2`; `courierOrderRef`), so merchants find them by number on
- * RapidShyp's panel. "Order ... already exists" moves to the next suffix, except for a picked
- * courier: that order is the one an earlier click left there, so no second copy is made
- * (owner, 14 Nov 2026). Instead it is found and booked (`./existing`, `bookExisting`, 1 Dec
- * 2026): Get Order Info first, then Track Order, then Approve Order; the package is updated before
- * any approve and the picked courier assigned. Already on an AWB, that AWB is returned; cancelled
- * there, or not found, or the courier refused, staff are told what to do on RapidShyp.
+ * order's later bookings (`2471-1`, `2471-2`; `courierOrderRef`), so merchants find them by
+ * number on RapidShyp's panel. RapidShyp keeps an order id forever, cancelled or not. When it says
+ * an id is taken ("Order ... already exists"), the order under it is looked up first
+ * (`./existing`): already on a live AWB, that is the booking and no second copy is made (owner,
+ * 14 Nov 2026); a picked courier is put on a pending order left there (`bookExisting`, 1 Dec
+ * 2026: Get Order Info, Track Order, Approve Order, package updated before any approve).
+ * Cancelled there (in RapidShyp's panel, or a half-failed booking) or not there: the next suffix
+ * is tried, up to `-9` (owner, 12 Dec 2026; order 2580 had been cancelled in the panel and
+ * every rebook stopped), and the order's timeline says "Booked as 2580-1 on RapidShyp (2580 was
+ * cancelled there)". Every suffix taken, or the courier refused: staff are told what to do.
  * `providerRef` (what
  * `cancel_order` takes) is RapidShyp's echo of the id, else the id we sent. Known refusal
  * remarks are put in the merchant's words (`./remarks`), RapidShyp's own in brackets after them.
@@ -49,7 +52,7 @@ import {
   courierOrderRef,
 } from '@commerce/shipping'
 import { orderAmounts } from './amounts'
-import { bookExisting } from './existing'
+import { bookExisting, isRefTaken, liveOrTaken, type RefTaken } from './existing'
 import { type AssignedAwb, courierName, finishBooking } from './finish'
 import { packageDetails, updatePushedPackage } from './package'
 import type { PickupAnswer } from './pickup'
@@ -114,8 +117,8 @@ type WrapperResponse = {
 const CREATE_ORDER = '/rapidshyp/apis/v1/create_order'
 const WRAPPER = '/rapidshyp/apis/v1/wrapper'
 
-/** How many order ids (`2471`, `2471-2`, ...) to try when RapidShyp says one is taken. */
-const MAX_ORDER_REF_TRIES = 4
+/** How many order ids to try when RapidShyp says one is taken: `2471`, then `2471-1` to `2471-9`. */
+export const MAX_ORDER_REF_TRIES = 10
 
 /** What create_order answered, short, for a staff message: its remark and the fields it had. */
 const createAnswer = (r: CreateOrderOnlyResponse) =>
@@ -159,31 +162,67 @@ function buildOrderPayload(
   }
 }
 
+/** What booking does with an id RapidShyp says it holds: a booking under it, or `RefTaken`. */
+type OnTaken = (ref: string, remark: string | undefined) => Promise<CreateShipmentResult | RefTaken>
+
+/** The order went to RapidShyp under `ref`, after the ids in `skipped` turned out to be spent. */
+type Sent<T> = { ref: string; result: T; skipped: RefTaken[] }
+
 /**
  * Send a new order (`create_order` or `wrapper`) under the order number. When RapidShyp says
- * that id is taken (a rebook after a cancel, an order made on its panel), the next one is
- * tried: `2471`, then `2471-2`, up to `MAX_ORDER_REF_TRIES` ids.
+ * that id is taken, `onTaken` looks the order up: a live booking under it comes back as
+ * `{ booked }`; a spent id (cancelled there, not there) moves on to the next one: `2471`, then
+ * `2471-1`, up to `MAX_ORDER_REF_TRIES` ids. Every one spent: staff are told (`allTaken`).
  */
 async function sendOrder<T extends { status?: string; remarks?: string; orderCreated?: boolean }>(
   calls: BookingCalls,
   input: CreateShipmentInput,
   path: string,
-  tries = MAX_ORDER_REF_TRIES,
-): Promise<{ ref: string; result: T }> {
-  for (let skip = 0; ; skip += 1) {
+  onTaken: OnTaken,
+): Promise<Sent<T> | { booked: CreateShipmentResult }> {
+  const skipped: RefTaken[] = []
+  for (let skip = 0; skip < MAX_ORDER_REF_TRIES; skip += 1) {
     const ref = courierOrderRef(input, skip)
-    const last = skip >= tries - 1
+    let remark: string | undefined
     try {
       const result = await calls.post<T>(path, buildOrderPayload(calls.config, input, ref))
       const created =
         result.orderCreated === true || String(result.status ?? '').toUpperCase() === 'SUCCESS'
-      if (!last && !created && isDuplicateOrderRemark(result.remarks)) continue
-      return { ref, result }
+      if (created || !isDuplicateOrderRemark(result.remarks)) return { ref, result, skipped }
+      remark = result.remarks
     } catch (error) {
-      if (!last && error instanceof CourierError && isDuplicateOrderRemark(error.reason)) continue
-      throw error
+      if (!(error instanceof CourierError) || !isDuplicateOrderRemark(error.reason)) throw error
+      remark = error.reason
     }
+    const answer = await onTaken(ref, remark)
+    if (!isRefTaken(answer)) return { booked: withSkipped(answer, skipped) }
+    skipped.push(answer)
   }
+  throw allTaken(calls, input, skipped)
+}
+
+/** The order's timeline line when the booking went under a later id than the first one tried. */
+function withSkipped(result: CreateShipmentResult, skipped: RefTaken[]): CreateShipmentResult {
+  if (skipped.length === 0) return result
+  const why = skipped
+    .map((s) => `${s.ref} was ${s.cancelled ? 'cancelled' : 'already used'} there`)
+    .join(', ')
+  return {
+    ...result,
+    bookingNote: `Booked as ${result.providerRef} on RapidShyp (${why}). Search ${result.providerRef} in RapidShyp's Orders to find it.`,
+  }
+}
+
+/** Every id from the order number to its last suffix is spent on RapidShyp. */
+function allTaken(calls: BookingCalls, input: CreateShipmentInput, skipped: RefTaken[]) {
+  const first = skipped[0]?.ref ?? courierOrderRef(input)
+  const last = skipped.at(-1)?.ref ?? first
+  return new CourierError(
+    'rejected',
+    calls.provider,
+    `RapidShyp already holds order ids ${first} to ${last}, each cancelled or used there, so order ${input.orderNumber} could not be booked under a new id. Book it in RapidShyp under another order id, then add its AWB here with Ship › Shipped yourself.`,
+    { reason: skipped.map((s) => `${s.ref}: ${s.said}`).join(' | ') },
+  )
 }
 
 /** Book: a pending order, the merchant's courier, or the account's priority (see above). */
@@ -222,18 +261,12 @@ async function bookChosen(
   input: CreateShipmentInput,
   courierCode: string,
 ): Promise<CreateShipmentResult> {
-  let sent: { ref: string; result: CreateOrderOnlyResponse }
-  try {
-    sent = await sendOrder<CreateOrderOnlyResponse>(calls, input, CREATE_ORDER, 1)
-  } catch (error) {
-    const reason = error instanceof CourierError ? error.reason : undefined
-    if (!isDuplicateOrderRemark(reason)) throw error
-    return bookExisting(calls, input, courierCode, reason)
-  }
-  const { ref, result } = sent
-  if (isDuplicateOrderRemark(result.remarks)) {
-    return bookExisting(calls, input, courierCode, result.remarks)
-  }
+  // A taken id: the order an earlier booking left there is booked, or the next suffix is tried.
+  const sent = await sendOrder<CreateOrderOnlyResponse>(calls, input, CREATE_ORDER, (ref, remark) =>
+    bookExisting(calls, input, ref, courierCode, remark),
+  )
+  if ('booked' in sent) return sent.booked
+  const { ref, result, skipped } = sent
   if (!result.order_id && !createdShipmentId(result)) {
     throw orderRefused(calls.provider, 'RapidShyp rejected the order', result.remarks)
   }
@@ -265,7 +298,7 @@ async function bookChosen(
     // Nothing is left behind: the order made a moment ago goes, so a rebook starts clean.
     throw courierRefused(calls, input, error, await takeBack(calls, orderRef))
   }
-  return finishBooking(calls, shipmentId, assigned, { orderRef })
+  return withSkipped(await finishBooking(calls, shipmentId, assigned, { orderRef }), skipped)
 }
 
 /** No courier picked: the wrapper books by the account's courier priority, in one call. */
@@ -273,7 +306,11 @@ async function bookByPriority(
   calls: BookingCalls,
   input: CreateShipmentInput,
 ): Promise<CreateShipmentResult> {
-  const { ref, result: order } = await sendOrder<WrapperResponse>(calls, input, WRAPPER)
+  const sent = await sendOrder<WrapperResponse>(calls, input, WRAPPER, (ref, remark) =>
+    liveOrTaken(calls, input, ref, remark),
+  )
+  if ('booked' in sent) return sent.booked
+  const { ref, result: order, skipped } = sent
   if (!order.orderCreated) {
     throw orderRefused(calls.provider, 'RapidShyp rejected the order', order.remarks)
   }
@@ -298,11 +335,12 @@ async function bookByPriority(
       order.remarks,
     )
   }
-  return finishBooking(calls, shipmentId, assigned, {
+  const booked = await finishBooking(calls, shipmentId, assigned, {
     orderRef: order.orderId || ref,
     labelUrl: first?.labelURL,
     pickupScheduled: first?.pickupScheduled === true,
   })
+  return withSkipped(booked, skipped)
 }
 
 /** Cancel an order this booking just made, and say for the merchant how that went. */

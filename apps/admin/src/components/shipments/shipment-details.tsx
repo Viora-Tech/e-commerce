@@ -1,6 +1,6 @@
 'use client'
 
-import { CancelCircle, ExternalLink, Pencil, Printer, Truck } from '@commerce/ui/icons'
+import { CancelCircle, ExternalLink, Pencil, Printer, Truck, Undo } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { type ReactNode, useState } from 'react'
 import CopyButton from '@/components/fields/copy-button'
@@ -34,7 +34,10 @@ const HHMM = /^(\d{1,2}):(\d{2})$/
  * COD or prepaid, the package, the pickup, when it was booked, and the label, tracking and
  * Cancel. Cancel opens the same choices as a Shipments row (`ShipmentCancelDialog`): off its
  * pickup back to Booked, or the AWB cancelled with the courier and the order back in To book with
- * its items packed (#1775); when it is not possible any more the card says why instead. A parcel with no pickup request yet offers "Request pickup" inline.
+ * its items packed (#1775); when it is not possible any more the card says why instead. Picked
+ * up and on its way: "Return to sender (RTO)" for a courier that takes one over its API
+ * (Delhivery), else a line saying to ask the courier for an RTO in its panel (owner, 12 Dec
+ * 2026). A parcel with no pickup request yet offers "Request pickup" inline.
  */
 export default function ShipmentDetails({
   readOnly,
@@ -86,6 +89,8 @@ export default function ShipmentDetails({
       ? copy.noPickup
       : null
   const block = readOnly ? undefined : shipment.cancelBlock
+  // Picked up, not delivered: an RTO over the courier's API (Delhivery), else ask in its panel.
+  const returns = block === 'picked_up' && shipment.courierReturns
 
   return (
     <div className="flex flex-col gap-4">
@@ -167,10 +172,24 @@ export default function ShipmentDetails({
             {cancelCopy.menu}
           </Button>
         ) : null}
+        {returns ? (
+          <Button
+            variant="outline"
+            className="text-destructive hover:text-destructive"
+            onClick={() => setConfirming(true)}
+          >
+            <Undo aria-hidden="true" />
+            {copy.returnToSender}
+          </Button>
+        ) : null}
       </div>
-      {block ? <p className="text-caption text-muted-foreground">{copy.blocked[block]}</p> : null}
+      {block === 'picked_up' && !returns ? (
+        <p className="text-caption text-muted-foreground">{copy.askCourierRto(courier)}</p>
+      ) : block && block !== 'picked_up' ? (
+        <p className="text-caption text-muted-foreground">{copy.blocked[block]}</p>
+      ) : null}
 
-      {confirming && block === null ? (
+      {confirming && (block === null || returns) ? (
         <ShipmentCancelDialog
           open
           onOpenChange={setConfirming}

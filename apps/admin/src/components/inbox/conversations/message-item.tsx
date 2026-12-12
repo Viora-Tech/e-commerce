@@ -1,6 +1,6 @@
 'use client'
 
-import { BadgePercent, Lock } from '@commerce/ui/icons'
+import { BadgePercent, FileText, Lock } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import { Bubble, BubbleContent } from '@commerce/ui/shadcn/bubble'
 import { Message, MessageContent, MessageFooter } from '@commerce/ui/shadcn/message'
@@ -54,6 +54,9 @@ export default function MessageItem({ message, cards, seen, nameOfMember }: Mess
   const products = ids(message.payload, 'productIds').map((id) => ({ id, p: cards.products[id] }))
   const discount = cards.discounts[ids(message.payload, 'discountId')[0] ?? '']
   const imageUrl = typeof message.payload?.url === 'string' ? message.payload.url : null
+  const template = message.kind === 'template' ? message.payload?.template : null
+  const templateName =
+    template && typeof template === 'object' && 'name' in template ? String(template.name) : null
   const author = fromShopper
     ? null
     : message.sender === 'ai'
@@ -123,6 +126,12 @@ export default function MessageItem({ message, cards, seen, nameOfMember }: Mess
                 <span className="mb-1 flex items-center gap-1 text-caption font-medium text-muted-foreground">
                   <Lock className="size-3" aria-hidden="true" />
                   {t.note}
+                </span>
+              ) : null}
+              {templateName ? (
+                <span className="mb-1 flex items-center gap-1 text-caption font-medium opacity-80">
+                  <FileText className="size-3" aria-hidden="true" />
+                  {copy.composer.template.badge(templateName)}
                 </span>
               ) : null}
               {message.body}

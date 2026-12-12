@@ -162,3 +162,19 @@ export async function storesWithLoyaltyPoints(db: Db): Promise<string[]> {
   const rows = await db.execute<{ id: string }>(sql`select stores_with_loyalty_points() as id`)
   return rows.map((r) => r.id)
 }
+
+/**
+ * Store ids with at least `minOrders` real orders placed since `since` (no drafts, test orders
+ * or imports), for the worker's hourly "customer emails stopped" watch. SECURITY DEFINER backed
+ * (`stores_with_recent_orders`, 0294).
+ */
+export async function storesWithRecentOrders(
+  db: Db,
+  since: Date,
+  minOrders: number,
+): Promise<string[]> {
+  const rows = await db.execute<{ id: string }>(
+    sql`select stores_with_recent_orders(${since.toISOString()}::timestamptz, ${minOrders}::int) as id`,
+  )
+  return rows.map((r) => r.id)
+}

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   bulkFulfilPlan,
   listCancelsShipment,
+  listReturnsShipment,
   nextOrderMove,
   orderUndos,
   rowLabelHoldsItems,
@@ -158,6 +159,32 @@ describe('listCancelsShipment (the row menu offers what the order page offers)',
     expect(listCancelsShipment({ ...booked, deliveryStatus: 'cancelled' })).toBe(false)
     expect(listCancelsShipment({ ...booked, deliveryStatus: 'delivered' })).toBe(false)
     expect(listCancelsShipment({ ...booked, status: 'cancelled' })).toBe(false)
+  })
+})
+
+describe('row Cancel shipment vs Return to sender (RTO) (owner, 12 Dec 2026)', () => {
+  const booked = {
+    status: 'open',
+    fulfillmentStatus: 'fulfilled',
+    deliveryStatus: 'created',
+    labelLive: true,
+  }
+  it('picked up: no Cancel shipment (the courier refuses it)', () => {
+    for (const deliveryStatus of ['picked_up', 'in_transit', 'out_for_delivery']) {
+      expect(listCancelsShipment({ ...booked, deliveryStatus })).toBe(false)
+    }
+  })
+  it('picked up with a courier that takes an RTO: Return to sender', () => {
+    const moving = { ...booked, deliveryStatus: 'in_transit', courierReturns: true }
+    expect(listReturnsShipment(moving)).toBe(true)
+    expect(listReturnsShipment({ ...moving, courierReturns: false })).toBe(false)
+  })
+  it('never before pickup, once delivered, or for a closed order', () => {
+    expect(listReturnsShipment({ ...booked, courierReturns: true })).toBe(false)
+    const moving = { ...booked, deliveryStatus: 'in_transit', courierReturns: true }
+    expect(listReturnsShipment({ ...moving, deliveryStatus: 'delivered' })).toBe(false)
+    expect(listReturnsShipment({ ...moving, status: 'cancelled' })).toBe(false)
+    expect(listReturnsShipment({ ...moving, labelLive: false })).toBe(false)
   })
 })
 

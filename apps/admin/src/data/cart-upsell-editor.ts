@@ -71,6 +71,8 @@ export const cartUpsellEditorContent = {
       'Rules apply inside the cart drawer only. Imports and url() are removed. Use the drawer’s classes, like .cu-drawer h2.',
     htmlHelp:
       'Shown at the bottom of the cart’s list. Text, links, pictures and YouTube or Vimeo videos stay; scripts, styles and forms are removed.',
+    /** Text typed into Custom CSS (no `{`): it never shows to shoppers (owner, 12 Dec 2026). */
+    notCss: 'This box is for CSS only. Use Custom HTML or Announcements for text.',
   },
   notYet: {
     title: 'Not in this cart',

@@ -1,6 +1,6 @@
 /**
  * A picked courier for an order RapidShyp already holds under our number: an earlier booking left
- * it there, so it is found and booked, never copied (`2529-2`) and never cancelled.
+ * it there, so it is found and booked, never copied while it lives and never cancelled.
  *
  * Lookups, first answer wins:
  *  1. Get Order Info (`./order-info`): shows the order however far it got, approved with no AWB
@@ -14,7 +14,10 @@
  * Refused before the approve, the order stays as it was. Update Order's answer can carry the
  * shipment id too (`updated_shipment_details`).
  *
- * Already on an AWB: that AWB is the booking. Cancelled there, not found, or the courier refused:
+ * Already on a live AWB: that AWB is the booking, no second copy. Cancelled there (in the
+ * RapidShyp panel, or a half-failed booking), or not there although Get Order Info answered: the
+ * id is spent, since RapidShyp keeps an order id forever, so `RefTaken` comes back and booking
+ * tries the next suffix (`2580-1`, owner 12 Dec 2026). The courier refused, or no lookup answered:
  * staff are told what to do on RapidShyp, with what each call said in the error's reason.
  */
 
@@ -22,7 +25,6 @@ import {
   CourierError,
   type CreateShipmentInput,
   type CreateShipmentResult,
-  courierOrderRef,
 } from '@commerce/shipping'
 import type { BookingCalls } from './booking'
 import { type AssignedAwb, courierName, finishBooking } from './finish'
@@ -30,6 +32,22 @@ import { lookUpOrderInfo, type OrderInfo } from './order-info'
 import { updatePushedPackage } from './package'
 import { approveForShipmentId } from './shipment-id'
 import type { FoundShipment } from './track'
+
+/**
+ * The order id is RapidShyp's already but holds no live booking (cancelled there, or not found):
+ * booking moves on to the next suffix. `said` is what the lookups answered.
+ */
+export type RefTaken = { taken: true; ref: string; cancelled: boolean; said: string }
+
+const taken = (ref: string, cancelled: boolean, said: string): RefTaken => ({
+  taken: true,
+  ref,
+  cancelled,
+  said,
+})
+
+/** Whether a lookup gave the id up (`RefTaken`) rather than a booking. */
+export const isRefTaken = (x: CreateShipmentResult | RefTaken): x is RefTaken => 'taken' in x
 
 /** RapidShyp's words for an order it has cancelled (a status, or a refusal remark). */
 const CANCELLED_REMARK = /cancel/i
@@ -41,16 +59,18 @@ const NOT_APPROVED = /pending|unapproved|unprocessed|^new|created/i
 const failed = (error: unknown) =>
   `failed: ${error instanceof Error ? error.message : String(error)}`
 
-/** Find the order an earlier booking left on RapidShyp and put the picked courier on it. */
+/** Find the order an earlier booking left on RapidShyp under `ref` and put the picked courier on it. */
 export async function bookExisting(
   calls: BookingCalls,
   input: CreateShipmentInput,
+  ref: string,
   courierCode: string,
   remark: string | undefined,
-): Promise<CreateShipmentResult> {
-  const ref = courierOrderRef(input)
+): Promise<CreateShipmentResult | RefTaken> {
   const said = [`create_order: ${remark ?? ''}`]
   const info = await lookUpOrderInfo(calls, ref)
+  // Get Order Info answered (not a failed call): what it showed can be trusted to say "not there".
+  const infoAnswered = !info.said.startsWith('failed')
   said.push(`get_orders_info: ${info.said || `shipment ${info.id}, ${info.orderStatus ?? ''}`}`)
   let found: FoundShipment = info
   if (!info.id && !info.cancelled) {
@@ -85,27 +105,56 @@ export async function bookExisting(
     }
     if (!shipmentId) {
       const why = said.join('; ')
-      throw CANCELLED_REMARK.test(approved.said)
-        ? cancelledThere(calls, ref, why)
-        : alreadyThere(calls, input, why)
+      if (CANCELLED_REMARK.test(approved.said)) return taken(ref, true, why)
+      // Half-failed: RapidShyp holds the id but shows no order to book, and nothing live on it.
+      if (infoAnswered) return taken(ref, false, why)
+      throw alreadyThere(calls, input, ref, why)
     }
   }
-  if (!shipmentId) throw alreadyThere(calls, input, said.join('; '))
+  if (!shipmentId) throw alreadyThere(calls, input, ref, said.join('; '))
   return assignThere(calls, input, ref, shipmentId, courierCode, said.join('; '))
 }
 
 /**
- * What a lookup settles on its own: cancelled there (thrown), or already on an AWB (that booking
- * comes back). Null when the courier still has to be put on.
+ * No courier picked (the wrapper) and `ref` is taken: a live booking under it (an AWB, not
+ * cancelled) is the booking, never copied; anything else gives the id up for the next suffix.
+ */
+export async function liveOrTaken(
+  calls: BookingCalls,
+  input: CreateShipmentInput,
+  ref: string,
+  remark: string | undefined,
+): Promise<CreateShipmentResult | RefTaken> {
+  const said = [`wrapper: ${remark ?? ''}`]
+  const info = await lookUpOrderInfo(calls, ref)
+  said.push(`get_orders_info: ${info.said || `shipment ${info.id}, ${info.orderStatus ?? ''}`}`)
+  let found: FoundShipment = info
+  if (!info.awb && !info.cancelled) {
+    found = await calls
+      .findShipmentId(ref, { phone: input.to.phone, email: input.to.email })
+      .catch((error: unknown): FoundShipment => ({ id: undefined, said: failed(error) }))
+    said.push(`track_order: ${found.said || `shipment ${found.id}`}`)
+  }
+  if (!found.cancelled && found.id && found.awb) {
+    return alreadyBooked(calls, ref, { ...found, id: found.id, awb: found.awb })
+  }
+  return taken(ref, Boolean(found.cancelled || info.cancelled), said.join('; '))
+}
+
+/**
+ * What a lookup settles on its own: cancelled there (the id is spent: `RefTaken`), or already on
+ * an AWB (that booking comes back). Null when the courier still has to be put on.
  */
 function settledThere(
   calls: BookingCalls,
   ref: string,
   found: FoundShipment,
   said: string[],
-): Promise<CreateShipmentResult> | null {
+): Promise<CreateShipmentResult | RefTaken> | null {
   if (found.cancelled) {
-    throw cancelledThere(calls, ref, `${said.join('; ')}; shipment ${found.id ?? ''} cancelled`)
+    return Promise.resolve(
+      taken(ref, true, `${said.join('; ')}; shipment ${found.id ?? ''} cancelled`),
+    )
   }
   if (found.id && found.awb)
     return alreadyBooked(calls, ref, { ...found, id: found.id, awb: found.awb })
@@ -120,7 +169,7 @@ async function assignThere(
   shipmentId: string,
   courierCode: string,
   why: string,
-): Promise<CreateShipmentResult> {
+): Promise<CreateShipmentResult | RefTaken> {
   let assigned: AssignedAwb
   try {
     assigned = await calls.assignAwb(shipmentId, courierCode)
@@ -129,9 +178,8 @@ async function assignThere(
     if (!(error instanceof CourierError)) throw error
     if (error.kind !== 'rejected' && error.reason === undefined) throw error
     const refusal = error.reason?.trim() || error.message
-    throw CANCELLED_REMARK.test(refusal)
-      ? cancelledThere(calls, ref, `${why}; assign_awb: ${refusal}`)
-      : alreadyThere(calls, input, `${why}; assign_awb: ${refusal}`, error)
+    if (CANCELLED_REMARK.test(refusal)) return taken(ref, true, `${why}; assign_awb: ${refusal}`)
+    throw alreadyThere(calls, input, ref, `${why}; assign_awb: ${refusal}`, error)
   }
   return finishBooking(calls, shipmentId, assigned, { orderRef: ref })
 }
@@ -164,24 +212,14 @@ async function alreadyBooked(
   }
 }
 
-/** The order with this number is cancelled on RapidShyp: say so, and make no second copy. */
-function cancelledThere(calls: BookingCalls, ref: string, reason: string): CourierError {
-  return new CourierError(
-    'rejected',
-    calls.provider,
-    `Order ${ref} is on RapidShyp from an earlier booking but cancelled there, so it cannot be booked again under ${ref}, and we did not make a second copy. Book it in RapidShyp, then add its AWB here with Ship › Shipped yourself.`,
-    { reason },
-  )
-}
-
 /** The order is on RapidShyp but we could not put the courier on it: the merchant does, there. */
 function alreadyThere(
   calls: BookingCalls,
   input: CreateShipmentInput,
+  ref: string,
   reason: string | undefined,
   cause?: unknown,
 ): CourierError {
-  const ref = courierOrderRef(input)
   return new CourierError(
     'rejected',
     calls.provider,

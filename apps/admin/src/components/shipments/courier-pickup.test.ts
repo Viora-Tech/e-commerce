@@ -19,7 +19,7 @@ describe('cancelChoices (owner, 23 Nov 2026)', () => {
 })
 
 describe('cancelOffered', () => {
-  it('always at the store; after pickup only when the courier takes a cancel', () => {
+  it('always at the store; after pickup only when the courier takes an RTO (12 Dec 2026)', () => {
     expect(cancelOffered('created', false)).toBe(true)
     expect(cancelOffered('in_transit', true)).toBe(true)
     expect(cancelOffered('picked_up', false)).toBe(false)

@@ -189,6 +189,9 @@ export async function listShipments(
     daysWithoutScan: daysWithoutScan({ ...r, tracking }, now),
     labelUrl: shipmentLabelUrl(r),
     courierCancels: registry?.get(r.provider)?.capabilities.includes('cancel') ?? true,
+    /* After pickup the row's Cancel… offers only Return to sender (RTO), so it shows only for a
+       courier that takes one over its API (owner, 12 Dec 2026). */
+    courierReturns: registry?.get(r.provider)?.capabilities.includes('rto_after_pickup') ?? false,
     /* The courier scheduled the parcel's pickup at booking: no Move back to Booked, no Create
        pickup. Null while it has no pickup (refused at booking), so Create pickup can ask again. */
     pickupByCourier: pickupHeldByCourier(registry, r.provider, r.pickupId),

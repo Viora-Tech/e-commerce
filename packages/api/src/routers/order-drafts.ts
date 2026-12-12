@@ -40,6 +40,7 @@ import {
   saveDraft,
   sendRecovery,
   storeAbandonedStats,
+  storeCheckoutDropOff,
 } from '../services/draft.service'
 import {
   assertStoreDraftSellable,
@@ -388,6 +389,14 @@ export const draftAndAbandonedRoutes = {
     .handler(({ context, input }) =>
       storeAbandonedStats(context.tx, context.scope.storeId, input?.days),
     ),
+
+  /**
+   * Checkout drop-off, last 7 and 30 days: checkouts opened, then contact entered, shipping
+   * chosen, payment started and paid (`checkoutFunnel`).
+   */
+  checkoutDropOff: can(permissions.ORDERS_READ).handler(({ context }) =>
+    storeCheckoutDropOff(context.tx, context.scope.storeId),
+  ),
 
   /** One abandoned checkout with its cart, contact and recovery link. */
   getAbandoned: can(permissions.ORDERS_READ)

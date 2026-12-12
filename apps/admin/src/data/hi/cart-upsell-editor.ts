@@ -73,6 +73,7 @@ export default [
         'नियम सिर्फ़ कार्ट ड्रॉअर के अंदर लगते हैं। Imports और url() हटा दिए जाते हैं। ड्रॉअर की classes इस्तेमाल करें, जैसे .cu-drawer h2।',
       htmlHelp:
         'कार्ट की सूची के नीचे दिखता है। टेक्स्ट, लिंक, तस्वीरें और YouTube या Vimeo वीडियो रहते हैं; scripts, styles और forms हटा दिए जाते हैं।',
+      notCss: 'यह बॉक्स सिर्फ़ CSS के लिए है। टेक्स्ट के लिए Custom HTML या Announcements इस्तेमाल करें।',
     },
     notYet: {
       title: 'इस कार्ट में नहीं',

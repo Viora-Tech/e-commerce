@@ -118,7 +118,32 @@ export const inboxConversationsContent = {
     blocked: 'Unblock this conversation to reply.',
     /** A WhatsApp thread more than 24 hours after the customer's last message (Meta's rule). */
     whatsappWindowClosed:
-      'More than 24 hours since the customer’s last message, so WhatsApp only allows an approved template, which Inbox cannot send yet. You can still add a note.',
+      'More than 24 hours since the customer’s last message, so WhatsApp only allows an approved template. You can still add a note.',
+    /** The bar above the box on a WhatsApp thread once the 24-hour window has closed. */
+    template: {
+      closedTitle: '24-hour window closed · send a template',
+      closedBody:
+        'WhatsApp lets you message this customer again with a template Meta approved. When they reply, you can chat freely for 24 hours.',
+      choose: 'Choose template',
+      title: 'Send a WhatsApp template',
+      description: 'Only templates Meta approved for your WhatsApp Business account are listed.',
+      pick: 'Template',
+      pickPlaceholder: 'Choose an approved template',
+      values: 'Values',
+      valueLabel: (n: number) => `Value {{${n}}}`,
+      valueHelp: 'Filled in from the customer and their latest order where we could. Check them.',
+      noValues: 'This template has no values to fill in.',
+      preview: 'The customer reads',
+      send: 'Send template',
+      loading: 'Loading templates…',
+      none: 'No approved templates yet. Create one in Apps → WhatsApp → Templates, or in WhatsApp Manager.',
+      noChannel: 'Connect WhatsApp in Apps → WhatsApp to send templates.',
+      error: (message: string) => `Meta did not answer: ${message}`,
+      openTemplates: 'Open WhatsApp templates',
+      missing: 'Fill in every value first.',
+      badge: (name: string) => `Template · ${name}`,
+      cancel: 'Cancel',
+    },
     /** Under the box on a WhatsApp thread inside the window. */
     whatsappTextOnly: 'Replies go to the customer on WhatsApp. Text only for now.',
     noQuickReplies: 'No quick replies match.',

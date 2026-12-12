@@ -234,15 +234,35 @@ export async function cancelShipment(
 const MOVING: ReadonlySet<string> = new Set(['picked_up', 'in_transit', 'out_for_delivery'])
 
 /**
- * "Cancel and bring it back": the courier already has the parcel, so the cancel goes to the
- * courier (Delhivery turns a cancel after pickup into a return) and the shipment moves to
- * Returned (RTO) at once, with the order's RTO task opened as a tracking RTO scan would.
+ * A courier whose API takes no return after pickup (no `rto_after_pickup`: RapidShyp,
+ * Shiprocket and the rest). Its cancel would only be refused, or worse, so nothing is sent.
+ */
+export class CourierTakesNoRto extends ShipmentActionRefused {
+  constructor(courierLabel: string, storeId?: string) {
+    super(
+      `${courierLabel} takes no return (RTO) request from here. Ask ${courierLabel} for an RTO in their panel.`,
+      storeId,
+    )
+  }
+}
+
+/**
+ * "Return to sender (RTO)": the courier already has the parcel, so the cancel goes to the
+ * courier (Delhivery's Cancel Order API turns a cancel after pickup into a return) and the
+ * shipment moves to Returned (RTO) at once, with the order's RTO task opened as a tracking RTO
+ * scan would. Only for a courier declaring `rto_after_pickup` (`courierReturns`); for any other
+ * it is refused before the courier is asked (`CourierTakesNoRto`, owner 12 Dec 2026).
  */
 export async function returnShipmentToSender(
   ctx: StoreContext,
   provider: ShippingProvider,
   shipmentId: string,
-  options: { author?: string | null | undefined; courierCancels?: boolean | undefined } = {},
+  options: {
+    author?: string | null | undefined
+    courierCancels?: boolean | undefined
+    /** The courier declares `rto_after_pickup`; false refuses before the courier is asked. */
+    courierReturns?: boolean | undefined
+  } = {},
 ): Promise<ShipmentRow> {
   const [row] = await ctx.tx.select().from(shipment).where(eq(shipment.id, shipmentId))
   if (!row) throw new Error('shipment not found')
@@ -254,6 +274,7 @@ export async function returnShipmentToSender(
   }
   if (options.courierCancels === false)
     throw new ShipmentNotCancellable('not_supported', ctx.storeId)
+  if (options.courierReturns === false) throw new CourierTakesNoRto(provider.label, ctx.storeId)
   await provider.cancel(row.providerRef || row.waybill, {
     waybill: row.waybill,
     providerRef: row.providerRef,

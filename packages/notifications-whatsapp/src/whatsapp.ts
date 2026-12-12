@@ -433,6 +433,27 @@ export class WhatsappChannel implements NotificationChannel {
     return this.postGraph(buildTextPayload(to, input.body))
   }
 
+  /**
+   * Inbox, after the 24-hour window closed: one approved template (by name and language, with
+   * its body values) to a customer's WhatsApp id. Meta allows templates at any time. Never throws.
+   */
+  sendTemplate(input: {
+    to: string
+    template: { name: string; language: string; variables: string[] }
+  }): Promise<WhatsappTextResult> {
+    const to = whatsappTo(`+${input.to.replace(/\D/g, '')}`)
+    if (!to) {
+      return Promise.resolve({
+        ok: false,
+        error: 'recipient has no phone',
+        code: null,
+        status: null,
+        retryable: false,
+      })
+    }
+    return this.postGraph(buildTemplatePayload(this.config, input.template, to))
+  }
+
   private async post(payload: unknown): Promise<SendResult> {
     const r = await this.postGraph(payload)
     return r.ok ? r : { ok: false, error: r.error }

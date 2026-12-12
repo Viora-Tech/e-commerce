@@ -89,6 +89,7 @@ export function createNotificationWorker(
         custom,
         requires,
         sentChannels,
+        resend,
       } = job.data
       // The one message without an order: the newsletter confirm link (double opt-in).
       if (template === 'newsletter_confirm') {
@@ -370,7 +371,9 @@ export function createNotificationWorker(
       // Team members who asked for new-order alerts (Account → Notifications). First attempt
       // only, so a retry for the customer's own message never alerts them twice; a failure
       // here is logged and never fails the customer's job.
-      if (template === 'order_placed' && job.attemptsMade === 0 && opts.adminUrl) {
+      // A staff resend ("Resend order confirmation") is the shopper's message only: the team
+      // already had its alert, apps their event, and gift card codes went with the first send.
+      if (template === 'order_placed' && !resend && job.attemptsMade === 0 && opts.adminUrl) {
         const adminUrl = opts.adminUrl
         await withStore(db, storeId, async (tx) =>
           notifyMembersOfNewOrder({ storeId, tx }, orderId, {
@@ -397,12 +400,12 @@ export function createNotificationWorker(
       const event = appEventForTemplate(template)
       // Queued before delivery: a channel failure retries this job, and the app
       // event's own job id makes the repeat a no-op.
-      if (event && opts.appEvents) {
+      if (event && opts.appEvents && !resend) {
         await enqueueAppEvent(opts.appEvents, { storeId, event, orderId })
       }
       // A paid order that bought gift cards issues them and emails the codes. Idempotent,
       // so a retry of this job only sends codes that have not gone out yet.
-      if (template === 'payment_received') {
+      if (template === 'payment_received' && !resend) {
         const cards = await withStore(db, storeId, async (tx) =>
           fulfilGiftCardsForOrder({ storeId, tx }, orderId, {
             registry: (await registriesForStore(tx, storeId)).notifications,
