@@ -47,6 +47,12 @@ type OrderActionsProps = {
   shipmentChoices?: readonly ShipmentChoice[] | undefined
   /** Why the booked shipment can no longer be cancelled here; shown instead of asking. */
   cancelShipmentBlocked?: string | undefined
+  /**
+   * The live courier label's link (the shipment card's Print label): "Print label". Present
+   * means a label is live, so Mark as unfulfilled is not offered (the API refuses it until
+   * Cancel shipment; owner, 12 Dec 2026).
+   */
+  labelHref?: string | undefined
   /** Nudges the customer about an unmatched UPI or bank transfer. */
   onSendReminder?: (() => void) | undefined
   /** "Send order link": the customer's link to their order page; undefined hides it. */
@@ -69,6 +75,8 @@ type OrderActionsProps = {
   onArchive?: (() => void) | undefined
   /** Opens "Cancel order" (reason, restock, notify, refund); undefined once it cannot be cancelled. */
   onCancel?: (() => void) | undefined
+  /** Opens "Delete order": only on a cancelled, archived or test order, for the owner. */
+  onDelete?: (() => void) | undefined
   /** Opens "Hold fulfilment" (#1011); undefined when it cannot be held (or already is). */
   onHold?: (() => void) | undefined
   /** Opens the order edit page; undefined when the order cannot be edited. */
@@ -108,6 +116,7 @@ export default function OrderActions({
   onCancelShipment,
   shipmentChoices = [],
   cancelShipmentBlocked,
+  labelHref,
   onSendReminder,
   onSendOrderLink,
   onAskPayOnline,
@@ -119,6 +128,7 @@ export default function OrderActions({
   onDuplicate,
   onArchive,
   onCancel,
+  onDelete,
   onHold,
   onEdit,
   invoicesHref,
@@ -154,7 +164,12 @@ export default function OrderActions({
   const move = readOnly
     ? undefined
     : nextOrderMove(status, paymentStatus, fulfillmentStatus, moveFacts)
-  const undos = orderUndos({ status, fulfillmentStatus, packedUnits })
+  const undos = orderUndos({
+    status,
+    fulfillmentStatus,
+    packedUnits,
+    liveLabel: Boolean(labelHref),
+  })
   /* The Next step card owns the main action; the menu keeps the same move for when it is not shown. */
   const refundable = !readOnly && canRefund
   const moveTo = (to: OrderMark) => move === to && { disabled: busy, onSelect: () => onMove(to) }
@@ -224,6 +239,7 @@ export default function OrderActions({
             markFulfilled: moveTo('fulfilled'),
             markDelivered: moveTo('delivered'),
             hold: onHold && !readOnly && { disabled: busy, onSelect: onHold },
+            printLabel: labelHref && !readOnly && { href: labelHref, newTab: true },
             markNotShipped: onMarkNotShipped &&
               undos.unfulfil &&
               !readOnly && { disabled: busy, onSelect: onMarkNotShipped },
@@ -258,6 +274,7 @@ export default function OrderActions({
               undos.restore &&
               !readOnly && { disabled: busy, onSelect: onRestore },
             cancel: onCancel && { disabled: busy, onSelect: onCancel },
+            deleteOrder: onDelete && { disabled: busy, onSelect: onDelete },
           },
           // Apps' actions show on imported orders too, as on the Orders list's row menu: each
           // action's own conditions decide (GST invoices bills imported orders as well).

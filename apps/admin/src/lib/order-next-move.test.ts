@@ -4,6 +4,7 @@ import {
   listCancelsShipment,
   nextOrderMove,
   orderUndos,
+  rowLabelHoldsItems,
   shownAttemptStatus,
   shownPaymentStatus,
   undeliverableInBulk,
@@ -86,6 +87,24 @@ describe('orderUndos (one rule for the order page and the orders list)', () => {
     expect(orderUndos({ ...o, status: 'cancelled', packedUnits: 1 }).unfulfil).toBe(false)
   })
 
+  it('hides Mark as unfulfilled while a courier label is live (owner, 12 Dec 2026)', () => {
+    // The API refuses it ("Cancel the shipment first"): only Cancel shipment is offered.
+    expect(
+      orderUndos({ status: 'open', fulfillmentStatus: 'fulfilled', liveLabel: true }).unfulfil,
+    ).toBe(false)
+    expect(
+      orderUndos({
+        status: 'open',
+        fulfillmentStatus: 'unfulfilled',
+        packedUnits: 2,
+        liveLabel: true,
+      }).unfulfil,
+    ).toBe(false)
+    expect(
+      orderUndos({ status: 'open', fulfillmentStatus: 'fulfilled', liveLabel: false }).unfulfil,
+    ).toBe(true)
+  })
+
   it('offers Restore order only on a cancelled order, and nothing on imported history', () => {
     expect(orderUndos({ status: 'cancelled', fulfillmentStatus: 'unfulfilled' }).restore).toBe(true)
     expect(
@@ -139,5 +158,18 @@ describe('listCancelsShipment (the row menu offers what the order page offers)',
     expect(listCancelsShipment({ ...booked, deliveryStatus: 'cancelled' })).toBe(false)
     expect(listCancelsShipment({ ...booked, deliveryStatus: 'delivered' })).toBe(false)
     expect(listCancelsShipment({ ...booked, status: 'cancelled' })).toBe(false)
+  })
+})
+
+describe('rowLabelHoldsItems (the row hides Mark as unfulfilled under a live label)', () => {
+  it('is true for a courier label not cancelled or back', () => {
+    expect(rowLabelHoldsItems({ deliveryStatus: 'created', labelLive: true })).toBe(true)
+    expect(rowLabelHoldsItems({ deliveryStatus: 'in_transit', labelLive: true })).toBe(true)
+  })
+  it('is false for a typed tracking number, a cancelled or returned label, or none', () => {
+    expect(rowLabelHoldsItems({ deliveryStatus: 'created', labelLive: false })).toBe(false)
+    expect(rowLabelHoldsItems({ deliveryStatus: 'cancelled', labelLive: true })).toBe(false)
+    expect(rowLabelHoldsItems({ deliveryStatus: 'rto', labelLive: true })).toBe(false)
+    expect(rowLabelHoldsItems({ deliveryStatus: null, labelLive: null })).toBe(false)
   })
 })

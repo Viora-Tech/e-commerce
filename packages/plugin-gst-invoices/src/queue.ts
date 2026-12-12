@@ -68,6 +68,15 @@ export async function isTestOrder(tx: StoreTx, orderId: string): Promise<boolean
   return o?.isTest === true
 }
 
+/** True when the order exists and belongs to `storeId` (checked by column, not only by RLS). */
+async function orderInStore(tx: StoreTx, storeId: string, orderId: string): Promise<boolean> {
+  const [o] = await tx
+    .select({ id: order.id })
+    .from(order)
+    .where(and(eq(order.id, orderId), eq(order.storeId, storeId)))
+  return o !== undefined
+}
+
 /** A cancelled order supplied nothing: it never waits in the queue for a tax invoice. */
 export async function isCancelledOrder(tx: StoreTx, orderId: string): Promise<boolean> {
   const [o] = await tx.select({ status: order.status }).from(order).where(eq(order.id, orderId))
@@ -101,6 +110,13 @@ export async function enqueueOrderParcels(
   reason: QueueReason,
   at: Date = new Date(),
 ): Promise<{ row: InvoiceRow; created: boolean }[]> {
+  // The order must be this store's: a foreign key check ignores RLS, so without this an event
+  // carrying another store's order id queued a draft that could never be issued (10 Dec 2026,
+  // a Claw Gears order in Waimers' queue).
+  if (!(await orderInStore(tx, storeId, orderId))) {
+    if (reason === 'manual') throw new InvoiceError('order_not_found', `order ${orderId} not found`)
+    return []
+  }
   if (await isTestOrder(tx, orderId)) {
     if (reason === 'manual') throw new InvoiceError('invalid', TEST_ORDER_MESSAGE)
     return []

@@ -118,6 +118,24 @@ export const ordersContent = {
     done: (n: number) => `${n} test ${n === 1 ? 'order' : 'orders'} deleted`,
     failed: 'Could not delete test orders',
   },
+  /** "Delete order" on a cancelled, archived or test order (owner, 12 Dec 2026). */
+  deleteOrder: {
+    title: (n: number) => `Delete order #${n}?`,
+    body: 'This deletes the order for good. It cannot be undone.',
+    goesHeading: 'What gets deleted',
+    goes: [
+      'The order, its items, notes and timeline',
+      'Its payments and refunds (the records only; no money moves)',
+      'Its parcels, shipments and courier bookings',
+      'Its returns, message history and GST queue entries',
+    ],
+    stock: 'Stock is not changed. A cancelled order already put its stock back.',
+    gst: 'An order with an issued GST invoice cannot be deleted: void the invoice with a credit note first.',
+    typeLabel: (n: number) => `Type ${n} to confirm`,
+    confirm: 'Delete order',
+    done: (n: number) => `Order #${n} deleted`,
+    failed: 'Could not delete the order',
+  },
 
   /** The sort menu's direction labels for the Date column (Figma "State · Sort open"). */
   sortNewest: 'Newest first',

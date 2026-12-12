@@ -14,6 +14,7 @@ export default [
       markFulfilled: 'भेज दिया मार्क करें',
       markDelivered: 'डिलीवर हो गया मार्क करें',
       hold: 'फ़ुलफ़िलमेंट रोकें',
+      printLabel: 'लेबल प्रिंट करें',
       printPackingSlip: 'पैकिंग स्लिप प्रिंट करें',
       printPickList: 'पिक लिस्ट प्रिंट करें',
       printInvoices: 'इनवॉइस प्रिंट करें',
@@ -37,6 +38,7 @@ export default [
       restore: 'ऑर्डर वापस लाएं',
       export: 'CSV में एक्सपोर्ट करें',
       cancel: 'ऑर्डर कैंसिल करें',
+      deleteOrder: 'ऑर्डर हटाएँ',
       deleteDraft: 'ड्राफ़्ट हटाएँ',
     },
     bulk: {

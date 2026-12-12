@@ -1,6 +1,11 @@
 'use client'
 
-import { canEditOrder, canHoldFulfillment, canStaffCancel } from '@commerce/core/order-edit-rules'
+import {
+  canEditOrder,
+  canHoldFulfillment,
+  canStaffCancel,
+  orderDeletable,
+} from '@commerce/core/order-edit-rules'
 import { permissions } from '@commerce/core/permissions'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useState } from 'react'
@@ -20,6 +25,7 @@ import { routes } from '@/lib/routes'
 import { addTrackingTarget } from './add-tracking-dialog'
 import CancelOrderDialog from './cancel-order-dialog'
 import CollectPaymentDialog from './collect-payment-dialog'
+import DeleteOrderDialog from './delete-order-dialog'
 import HoldFulfillmentDialog from './hold-fulfillment-dialog'
 import ImportedOrderCard from './imported-order-card'
 import LineItemsCard from './line-items-card'
@@ -94,6 +100,7 @@ export default function OrderView({ order, appCards = [], appActions = [], back 
   >(null)
   const [collecting, setCollecting] = useState(() => asked.get('collect') === '1')
   const [cancelling, setCancelling] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const [holding, setHolding] = useState(false)
   const [delivering, setDelivering] = useState(false)
   const messages = useOrderMessages(order.id, setBusy, () => router.refresh())
@@ -257,6 +264,8 @@ export default function OrderView({ order, appCards = [], appActions = [], back 
   const canCancel =
     (canStaffCancel(order) || labelCancels) && hasPermission(permissions.ORDERS_CANCEL)
   const canEdit = canEditOrder(order) && hasPermission(permissions.ORDERS_WRITE)
+  // Cancelled, archived or test, and the owner's grant (owner, 12 Dec 2026); imports too.
+  const canDelete = orderDeletable(order) && hasPermission(permissions.ORDERS_DELETE)
   // Orders: edit. Archive and Mark as not delivered need it (the row menu checks the same).
   const canArchive = hasPermission(permissions.ORDERS_WRITE)
   const canCapture = live && hasPermission(permissions.ORDERS_REFUND)
@@ -298,6 +307,7 @@ export default function OrderView({ order, appCards = [], appActions = [], back 
                   ? detailsCopy.blocked[order.shipment.cancelBlock]
                   : undefined
               }
+              labelHref={(liveShipment && order.shipment?.labelUrl) || undefined}
               onSendReminder={sendReminder}
               onSendOrderLink={sendOrderLink}
               onAskPayOnline={askPayOnline}
@@ -312,6 +322,7 @@ export default function OrderView({ order, appCards = [], appActions = [], back 
                   : undefined
               }
               onCancel={canCancel ? () => setCancelling(true) : undefined}
+              onDelete={canDelete ? () => setDeleting(true) : undefined}
               onHold={canHold ? () => setHolding(true) : undefined}
               onEdit={canEdit ? () => router.push(routes.orders.edit(order.id)) : undefined}
               invoicesHref={appCards.includes(INVOICES_APP) ? `#${INVOICES_ANCHOR}` : undefined}
@@ -379,7 +390,13 @@ export default function OrderView({ order, appCards = [], appActions = [], back 
           <LineItemsCard
             order={order}
             unfulfilledShown={!readOnly && order.status !== 'cancelled'}
-            onUnfulfilLine={canFulfilOrders && !readOnly ? undo.markLineNotShipped : undefined}
+            /* One parcel under a live courier label: the API refuses the line until Cancel
+               shipment, so it is not offered. Parts are checked per parcel by the API. */
+            onUnfulfilLine={
+              canFulfilOrders && !readOnly && !(liveShipment && !order.partShipping)
+                ? undo.markLineNotShipped
+                : undefined
+            }
             addTracking={addTrackingTarget(order, canFulfilOrders && !readOnly)}
             onDelivered={canDeliver ? () => handleMove('delivered') : undefined}
           />
@@ -473,6 +490,11 @@ export default function OrderView({ order, appCards = [], appActions = [], back 
         order={delivering ? order : null}
         onClose={() => setDelivering(false)}
         onDone={refresh}
+      />
+      <DeleteOrderDialog
+        order={deleting ? order : null}
+        onClose={() => setDeleting(false)}
+        onDeleted={() => router.push(routes.orders.list())}
       />
       <CancelOrderDialog
         order={cancelling ? order : null}

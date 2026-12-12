@@ -61,7 +61,13 @@ export async function handlePaymentWebhook(
   const [row] = await ctx.tx
     .select({ id: paymentEvent.id, status: paymentEvent.status })
     .from(paymentEvent)
-    .where(and(eq(paymentEvent.provider, dedupeAs), eq(paymentEvent.eventId, parsed.eventId)))
+    .where(
+      and(
+        eq(paymentEvent.storeId, ctx.storeId),
+        eq(paymentEvent.provider, dedupeAs),
+        eq(paymentEvent.eventId, parsed.eventId),
+      ),
+    )
     .for('update')
   if (!row) throw new Error('payment_event row missing after insert')
   if (row.status === 'processed') {

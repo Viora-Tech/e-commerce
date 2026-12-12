@@ -7,7 +7,7 @@
  * `@commerce/core/permissions`, so nothing here may touch the database.
  */
 export const statement = {
-  orders: ['read', 'write', 'refund', 'cancel', 'fulfil'],
+  orders: ['read', 'write', 'refund', 'cancel', 'fulfil', 'delete'],
   drafts: ['read', 'write'],
   products: ['read', 'write', 'delete', 'import'],
   inventory: ['read', 'write'],
@@ -50,6 +50,11 @@ export const permissions = {
   ORDERS_REFUND: permission('orders', 'refund'),
   ORDERS_CANCEL: permission('orders', 'cancel'),
   ORDERS_FULFIL: permission('orders', 'fulfil'),
+  /**
+   * "Delete order": remove a cancelled, archived or test order and everything hanging off it,
+   * for good. The owner always may; every other role starts with it off.
+   */
+  ORDERS_DELETE: permission('orders', 'delete'),
   DRAFTS_READ: permission('drafts', 'read'),
   DRAFTS_WRITE: permission('drafts', 'write'),
   PRODUCTS_READ: permission('products', 'read'),
@@ -125,7 +130,10 @@ type ResourceMeta = { label: string; description: string }
  * resource without copy is a type error rather than a blank switch in the UI.
  */
 export const RESOURCE_METADATA: { [R in Resource]: ResourceMeta } = {
-  orders: { label: 'Orders', description: 'View orders, edit them, refund, cancel and fulfil.' },
+  orders: {
+    label: 'Orders',
+    description: 'View orders, edit them, refund, cancel, fulfil and delete them.',
+  },
   drafts: { label: 'Draft orders', description: 'Create and edit draft orders and send invoices.' },
   products: {
     label: 'Products',
@@ -212,6 +220,7 @@ export function sanitisePermissions(values: readonly string[]): Permission[] {
 export const DEFAULT_APPROVAL_PERMISSIONS: Permission[] = [
   permissions.ORDERS_REFUND,
   permissions.ORDERS_CANCEL,
+  permissions.ORDERS_DELETE,
   permissions.PRODUCTS_DELETE,
   permissions.CUSTOMERS_DELETE,
   permissions.DISCOUNTS_WRITE,

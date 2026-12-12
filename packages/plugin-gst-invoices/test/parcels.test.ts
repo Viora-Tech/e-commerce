@@ -641,3 +641,23 @@ describe('an order edit (reviseForOrderEdit)', () => {
     expect(r.oldNames.length).toBeGreaterThan(0)
   })
 })
+
+describe('an order of another store', () => {
+  // 10 Dec 2026: an order.paid event under Waimers carried a Claw Gears order id; the queue draft
+  // went into Waimers' queue (a foreign key check ignores RLS) and could never be issued.
+  it('queues nothing for it, even on a login that bypasses RLS', async () => {
+    const t = await seed()
+    const [other] = await owner.insert(store).values({ slug: 'claw', name: 'Claw' }).returning()
+    const otherId = other?.id as string
+    for (const db of [owner, app]) {
+      const queued = await withStore(db, otherId, (tx) =>
+        enqueueOrderParcels(tx, otherId, t.orderId, 'paid', at),
+      )
+      expect(queued).toEqual([])
+      await expect(
+        withStore(db, otherId, (tx) => enqueueOrderParcels(tx, otherId, t.orderId, 'manual', at)),
+      ).rejects.toMatchObject({ code: 'order_not_found' })
+    }
+    expect(await invoicesOf(t.orderId)).toEqual([])
+  })
+})
