@@ -1,4 +1,4 @@
-/** SOURCE OF TRUTH: WhatsApp replies from Inbox, the pure rules — WHAT: the 24-hour reply window (`whatsappReplyOpen`), which staff messages go out on WhatsApp (`sendsToWhatsapp`, text only), the delivery statuses an Inbox WhatsApp message moves through and the send error kept on its payload / WHY: the server refuses and the admin composer disables on the same rule, without the database in the browser */
+/** SOURCE OF TRUTH: WhatsApp replies from Inbox, the pure rules — WHAT: the 24-hour reply window (`whatsappReplyOpen`), which staff messages go out on WhatsApp (`sendsToWhatsapp`, text inside the window, approved templates any time), the delivery statuses an Inbox WhatsApp message moves through and the send error kept on its payload / WHY: the server refuses and the admin composer disables on the same rule, without the database in the browser */
 
 /** Free-form replies are allowed for 24 hours after the customer's last message (Meta's rule). */
 export const WHATSAPP_REPLY_WINDOW_MS = 24 * 60 * 60 * 1000
@@ -6,6 +6,9 @@ export const WHATSAPP_REPLY_WINDOW_MS = 24 * 60 * 60 * 1000
 /** The server's refusal outside the window; the admin composer shows its own copy up front. */
 export const WHATSAPP_WINDOW_CLOSED =
   "More than 24 hours since the customer's last message. Send an approved template instead."
+
+/** A template sent into a thread that is not on WhatsApp. */
+export const WHATSAPP_TEMPLATE_ONLY_ON_WHATSAPP = 'Templates can only be sent in WhatsApp chats.'
 
 /** Cards and images are not sent to WhatsApp yet: the WhatsApp client sends text only. */
 export const WHATSAPP_TEXT_ONLY = 'Only text replies can be sent on WhatsApp for now.'

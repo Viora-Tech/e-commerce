@@ -1,0 +1,152 @@
+/**
+ * Copy for the redesigned Apps → WhatsApp pages (12 Dec 2026, after CK: WhatsApp Marketing &
+ * Chat by Carthike): Home, Automations, Templates' detail, Chat widget and the connection card.
+ */
+export const whatsappHomeContent = {
+  home: {
+    title: 'WhatsApp',
+    intro: 'Order updates, cart reminders and chats with customers on your WhatsApp number.',
+    log: 'Message log',
+    inbox: 'Open Inbox',
+    setupDone: 'Setup complete',
+    performance: 'Performance',
+    performanceHelp: 'From the messages your store sent on WhatsApp.',
+    range: { 7: 'Last 7 days', 30: 'Last 30 days', 90: 'Last 90 days' } as Record<number, string>,
+    rangeLabel: 'Period',
+    vsBefore: 'vs the period before',
+    tiles: {
+      sent: 'Sent',
+      delivered: 'Delivered',
+      read: 'Read',
+      replies: 'Replies',
+      failed: 'Failed',
+      recovered: 'Recovered from carts',
+    },
+    ofSent: (pct: number) => `${pct}% of sent`,
+    ofDelivered: (pct: number) => `${pct}% of delivered`,
+    repliesNote: 'Customer messages in Inbox',
+    recoveredNote: (orders: number) =>
+      orders === 1 ? '1 order after a cart reminder' : `${orders} orders after a cart reminder`,
+    statsFailed: 'Figures could not load.',
+    automations: 'Automations',
+    automationsHelp: 'Messages that go out on their own when something happens.',
+    allAutomations: 'All automations',
+    previewTitle: 'What shoppers get',
+  },
+  automations: {
+    title: 'Automations',
+    intro:
+      'Each automation sends one approved template when something happens in your store. Turn messages on or off in Settings → Notifications; it applies to email too.',
+    groups: {
+      recovery: 'Cart recovery',
+      orders: 'Order alerts',
+      cod: 'Cash on delivery',
+      more: 'More order and return updates',
+    },
+    on: 'On',
+    off: 'Off',
+    manage: 'Turn on or off',
+    preview: 'Preview',
+    template: 'Template',
+    recoveryWhen:
+      'Sent from Orders → Abandoned checkouts, or on a schedule by a Growth automation.',
+    openAbandoned: 'Abandoned checkouts',
+    codWhen: 'Asks COD buyers to confirm their order. Comes with the COD & RTO app.',
+    previewEmpty: 'Pick an automation to see its message.',
+    notConnected: 'Connect WhatsApp first: until then nothing goes out.',
+    status: {
+      approved: 'Approved',
+      pending: 'In review',
+      rejected: 'Rejected',
+      not_submitted: 'Not submitted',
+    } as Record<string, string>,
+  },
+  templates: {
+    selectHint: 'Pick a template to see it on a phone.',
+    detail: 'Template',
+    wording:
+      'The wording is fixed so Meta approves it once for every store; values in {{n}} are filled in for each order.',
+    phone: 'On the customer’s phone',
+    search: 'Search templates',
+    noMatch: 'No templates match.',
+    count: (n: number) => (n === 1 ? '1 template' : `${n} templates`),
+    filters: {
+      all: 'All',
+      approved: 'Approved',
+      pending: 'In review',
+      rejected: 'Rejected',
+      not_submitted: 'Not submitted',
+    } as Record<string, string>,
+  },
+  phone: {
+    today: 'Today',
+    business: 'Business account',
+  },
+  widget: {
+    title: 'Chat widget',
+    intro:
+      'A WhatsApp button on your online store. Shoppers tap it and a chat with your number opens, with the page they were on.',
+    howTitle: 'Add the button to your store',
+    steps: [
+      'Open the theme editor (Online store → Themes → Customize).',
+      'In the footer, add the “WhatsApp chat button” section.',
+      'Type your WhatsApp number with the country code, pick the side and the greeting, then Save.',
+    ],
+    openEditor: 'Open theme editor',
+    numberTitle: 'Your WhatsApp number',
+    numberHelp:
+      'Use the same number shoppers get order updates from, so every chat lands in one place.',
+    noNumber: 'No WhatsApp number saved yet.',
+    productTitle: 'Ask on WhatsApp on product pages',
+    productBody:
+      'Turn on “Ask on WhatsApp” in the theme editor’s product section: a link under the price opens a chat with the product’s name and link typed in.',
+    inboxTitle: 'Replies land in Inbox',
+    inboxBody:
+      'Messages to your number show in Sales channels → Inbox, where your team answers them together.',
+    previewTitle: 'On your store',
+    previewGreeting: 'Hi! Need help choosing? Chat with us on WhatsApp.',
+    previewButton: 'Chat with us',
+  },
+  connection: {
+    title: 'Connection',
+    help: 'Your WhatsApp Business number as Meta sees it.',
+    number: 'Number',
+    name: 'Display name',
+    quality: 'Quality rating',
+    limit: 'Messaging limit',
+    mode: 'Where you reply',
+    via: 'Connected with',
+    language: 'Template language',
+    viaSignup: 'Connect with Facebook',
+    viaManual: 'Pasted account details',
+    coexistence: 'WhatsApp Business app and Inbox',
+    apiOnly: 'Inbox only (Cloud API)',
+    unknown: 'Not reported yet',
+    notConnected: 'Not connected',
+    qualityWords: {
+      GREEN: 'High',
+      YELLOW: 'Medium',
+      RED: 'Low',
+      FLAGGED: 'Flagged',
+      UNFLAGGED: 'High',
+      UNKNOWN: 'Not rated yet',
+    } as Record<string, string>,
+    limitWords: {
+      TIER_50: '50 customers a day',
+      TIER_250: '250 customers a day',
+      TIER_1K: '1,000 customers a day',
+      TIER_10K: '10,000 customers a day',
+      TIER_100K: '100,000 customers a day',
+      TIER_UNLIMITED: 'Unlimited',
+    } as Record<string, string>,
+    qualityHelp:
+      'Meta lowers your daily limit when shoppers block or report your messages. Keep messages useful.',
+    statusWords: {
+      active: 'Active',
+      restricted: 'Restricted by Meta',
+      disabled: 'Disabled by Meta',
+      removed: 'Removed',
+    } as Record<string, string>,
+    status: 'Status',
+  },
+}

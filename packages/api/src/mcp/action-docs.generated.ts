@@ -496,6 +496,8 @@ export const ACTION_DOCS: Record<string, string> = {
     "The Training list (picks per category, level) and the Agent page's active products.",
   'inbox.training.scenario': "A simulated shopper question and the agent's two replies.",
   'inbox.typing': '"Typing…" to the shopper; never stored, at most one every 3 seconds.',
+  'inbox.whatsappTemplates':
+    "The store's approved WhatsApp templates for a thread whose 24-hour window has closed (only Meta's APPROVED ones; pending and rejected cannot be sent), and what Inbox knows to fill them with: the cust…",
   'inventory.bulkEdit': 'Same edit across selected rows; all or nothing.',
   'inventory.edit': 'One inline edit: returns the new on-hand count.',
   'inventory.exportRows': 'Every matching row, for CSV export.',
@@ -872,6 +874,8 @@ export const ACTION_DOCS: Record<string, string> = {
     "Apps → WhatsApp → Messages: the store's WhatsApp sends, newest first, 50 at a time.",
   'platformApps.whatsappSetup':
     'Apps → WhatsApp → Setup: the number, the Meta connection and the sample messages.',
+  'platformApps.whatsappStats':
+    'Apps → WhatsApp → Home: sent, delivered, read and failed messages, customer replies and revenue from carts a WhatsApp reminder brought back, against the period before.',
   'platformApps.whatsappTemplates':
     "Apps → WhatsApp → Templates: each message's template (name, body, examples) and Meta's review status, read with the saved access token when the account ID is saved too.",
   'policies.template':

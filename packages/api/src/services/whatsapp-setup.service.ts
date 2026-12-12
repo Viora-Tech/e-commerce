@@ -102,6 +102,9 @@ function fillTemplate(spec: Pick<ChannelTemplateSpec, 'body' | 'examples'>): str
 type Loaded = {
   storeName: string
   enabled: boolean
+  /** Messages switched off in Settings → Notifications (every channel). */
+  off: string[]
+  recoverAbandoned: boolean
   raw: Record<string, string>
   language: string
   channel: NotificationChannel | null
@@ -120,6 +123,8 @@ async function load(tx: StoreTx, storeId: string, deps: WhatsappDeps): Promise<L
   return {
     storeName,
     enabled: settings.enabled.includes(WHATSAPP),
+    off: settings.off,
+    recoverAbandoned: settings.recoverAbandoned,
     raw,
     language: raw.templateLanguage?.trim() || 'en',
     channel: created?.ok ? created.channel : null,
@@ -152,6 +157,22 @@ export async function whatsappSetup(tx: StoreTx, storeId: string, deps: Whatsapp
     via: account ? ('signup' as const) : l.channel ? ('manual' as const) : null,
     access: accessOf(l),
     testMode: l.raw.useTextMessages === 'true',
+    /**
+     * Apps → WhatsApp → Settings' connection card: what Meta said about the number at signup
+     * and in its later webhooks (quality rating, messaging limit), and whether it stays on the
+     * WhatsApp Business app (coexistence). Empty strings when Meta has not said.
+     */
+    connection: {
+      verifiedName: detail.verifiedName || '',
+      quality: detail.quality || '',
+      limit: detail.limit || '',
+      coexistence: detail.coexistence === 'yes',
+      status: account?.status ?? null,
+      language: l.language,
+    },
+    /** Apps → WhatsApp → Automations: which messages are switched off, and cart reminders. */
+    automations: { off: l.off, recoverAbandoned: l.recoverAbandoned },
+    storeName: l.storeName,
     required: SETUP_TEMPLATES,
     previews: PREVIEW_TEMPLATES.flatMap((id) => {
       const spec = l.specs.find((s) => s.id === id)

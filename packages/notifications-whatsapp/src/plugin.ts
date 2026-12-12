@@ -38,11 +38,25 @@ export const whatsappPlugin = definePlugin({
   admin: {
     icon: 'MessageSquare',
     pages: [
-      // Figma 928:11726: Setup (the three steps), the send log, the templates to get approved,
-      // and Settings (the account fields). Settings → Notifications links to `connect`.
-      { path: '', title: 'WhatsApp setup', navLabel: 'Setup', icon: 'MessageSquare' },
-      { path: 'messages', title: 'WhatsApp messages', navLabel: 'Messages', icon: 'MessageSquare' },
+      // Redesigned 12 Dec 2026 after CK: WhatsApp Marketing & Chat (Carthike, 5.0, Built for
+      // Shopify): Home (setup checklist and figures), Automations, Templates (list and phone
+      // preview), the message log, Chat widget and Settings (connection card and the account
+      // fields). Settings → Notifications links to `connect`.
+      { path: '', title: 'WhatsApp', navLabel: 'Home', icon: 'MessageSquare' },
+      {
+        path: 'automations',
+        title: 'WhatsApp automations',
+        navLabel: 'Automations',
+        icon: 'Workflow',
+      },
       { path: 'templates', title: 'WhatsApp templates', navLabel: 'Templates', icon: 'FileText' },
+      { path: 'messages', title: 'WhatsApp messages', navLabel: 'Message log', icon: 'Inbox' },
+      {
+        path: 'chat-widget',
+        title: 'WhatsApp chat widget',
+        navLabel: 'Chat widget',
+        icon: 'MessageSquare',
+      },
       { path: 'settings', title: 'WhatsApp settings', navLabel: 'Settings', icon: 'Settings' },
       { path: 'connect', title: 'Connect WhatsApp', icon: 'Settings' },
     ],

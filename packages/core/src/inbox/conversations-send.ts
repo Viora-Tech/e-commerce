@@ -1,4 +1,4 @@
-/** SOURCE OF TRUTH: staff replies in Inbox — WHAT: staffSend (a reply, a product, a discount or an order card; on a WhatsApp thread, text queued to go out on WhatsApp inside the 24-hour window) and which discounts may be shared / WHY: split out of conversations.ts; the admin API and the AI assist send through it */
+/** SOURCE OF TRUTH: staff replies in Inbox — WHAT: staffSend (a reply, a product, a discount or an order card; on a WhatsApp thread, text queued to go out on WhatsApp inside the 24-hour window, or an approved template at any time) and which discounts may be shared / WHY: split out of conversations.ts; the admin API and the AI assist send through it */
 import { discount, inboxConversation, media, product } from '@commerce/db'
 import { and, eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'
@@ -12,8 +12,10 @@ import {
   InboxError,
   type InboxMessageRow,
 } from './messages'
+import { InboxTemplateSchema } from './whatsapp-template-fill'
 import {
   sendsToWhatsapp,
+  WHATSAPP_TEMPLATE_ONLY_ON_WHATSAPP,
   WHATSAPP_TEXT_ONLY,
   WHATSAPP_WINDOW_CLOSED,
   whatsappReplyOpen,
@@ -29,6 +31,8 @@ export const StaffSendSchema = z.object({
   discountId: z.uuid().optional(),
   /** Image: an uploaded media row. */
   mediaId: z.uuid().optional(),
+  /** Template (WhatsApp threads only): the approved template, its values; `body` is the filled text. */
+  template: InboxTemplateSchema.optional(),
   clientId: z.string().min(8).max(64).optional(),
 })
 export type StaffSendInput = z.input<typeof StaffSendSchema>
@@ -83,13 +87,21 @@ async function cardPayload(
     if (!m) throw invalid('Image not found')
     return { mediaId: m.id, url: m.url }
   }
+  if (input.kind === 'template') {
+    if (!input.template) throw invalid('Pick an approved template')
+    if (input.template.variables.some((v) => !v.trim()))
+      throw invalid('Fill in every template value')
+    return { template: input.template }
+  }
   if (!input.body.trim()) throw invalid('Write a message')
   return null
 }
 
 /**
- * A WhatsApp thread takes text only, and only inside Meta's 24-hour window after the
- * customer's last message; anything else is refused before it is stored. Notes always pass.
+ * A WhatsApp thread takes text only inside Meta's 24-hour window after the customer's last
+ * message, and an approved template at any time (Meta's rule: templates are how a business
+ * starts or restarts a chat); anything else is refused before it is stored. Notes always pass.
+ * A template outside WhatsApp is refused: other channels have no templates.
  */
 export function assertWhatsappSendable(
   conversation: Pick<InboxConversationRow, 'channel' | 'sessionExpiresAt'>,
@@ -97,7 +109,11 @@ export function assertWhatsappSendable(
   storeId: string,
   now: Date = new Date(),
 ): void {
+  if (kind === 'template' && conversation.channel !== 'whatsapp') {
+    throw new InboxError('INBOX_INVALID', WHATSAPP_TEMPLATE_ONLY_ON_WHATSAPP, storeId)
+  }
   if (!sendsToWhatsapp(conversation.channel, kind)) return
+  if (kind === 'template') return
   if (kind !== 'text') throw new InboxError('INBOX_INVALID', WHATSAPP_TEXT_ONLY, storeId)
   if (!whatsappReplyOpen(conversation, now)) {
     throw new InboxError('INBOX_WHATSAPP_WINDOW_CLOSED', WHATSAPP_WINDOW_CLOSED, storeId)
@@ -126,7 +142,10 @@ export async function staffSend(
   const { message, created } = await appendMessage(ctx.tx, ctx.storeId, conversation, {
     sender: 'staff',
     kind: input.kind,
-    body: input.body.trim(),
+    body:
+      input.kind === 'template'
+        ? input.body.trim() || (input.template?.name ?? '')
+        : input.body.trim(),
     payload,
     memberUserId: userId,
     clientId: input.clientId ?? null,

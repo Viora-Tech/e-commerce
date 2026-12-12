@@ -1,5 +1,6 @@
 'use client'
 
+import type { InboxTemplate } from '@commerce/core/inbox'
 import { BadgePercent, ImagePlus, Lock, Package, Send } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import { Button } from '@commerce/ui/shadcn/button'
@@ -20,6 +21,8 @@ export type ComposerSend =
   | { kind: 'product'; productIds: string[] }
   | { kind: 'discount'; discountId: string }
   | { kind: 'image'; mediaId: string }
+  /** An approved WhatsApp template (sent from the bar above the box once the window closed). */
+  | { kind: 'template'; body: string; template: InboxTemplate }
 
 type ComposerProps = {
   disabled: boolean

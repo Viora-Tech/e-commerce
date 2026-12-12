@@ -155,6 +155,7 @@ const READ_NAMES = new Set([
   'versions',
   'view',
   'wallets',
+  'whatsappStats',
   'whatsappTemplates',
 ])
 

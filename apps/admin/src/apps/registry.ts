@@ -143,9 +143,12 @@ import SocialQueuePage from '@/components/apps/social/queue-page'
 import SocialSettingsPage from '@/components/apps/social/settings-page'
 import SocialWelcomePage from '@/components/apps/social/welcome-page'
 import UmamiSettingsPage from '@/components/apps/umami/settings-page'
+import WhatsappAutomationsPage from '@/components/apps/whatsapp/automations-page'
+import WhatsappChatWidgetPage from '@/components/apps/whatsapp/chat-widget-page'
 import WhatsappConnectHeaderButton from '@/components/apps/whatsapp/connect-header-button'
+import WhatsappHomePage from '@/components/apps/whatsapp/home-page'
 import WhatsappMessagesPage from '@/components/apps/whatsapp/messages-page'
-import WhatsappSetupPage from '@/components/apps/whatsapp/setup-page'
+import WhatsappSettingsPage from '@/components/apps/whatsapp/settings-page'
 import WhatsappTemplatesPage from '@/components/apps/whatsapp/templates-page'
 import XpressbeesConnectPage from '@/components/apps/xpressbees/connect-page'
 import XpressbeesOverviewPage from '@/components/apps/xpressbees/overview-page'
@@ -502,10 +505,14 @@ export const ADMIN_APPS: Record<string, AdminApp> = {
   whatsapp: {
     HeaderAction: WhatsappConnectHeaderButton,
     pages: {
-      '': WhatsappSetupPage,
-      messages: WhatsappMessagesPage,
+      // Redesigned 12 Dec 2026 after CK: WhatsApp Marketing & Chat (Carthike): Home, Automations,
+      // Templates, the message log, Chat widget and Settings with the connection card.
+      '': WhatsappHomePage,
+      automations: WhatsappAutomationsPage,
       templates: WhatsappTemplatesPage,
-      settings: WhatsappConnectPage,
+      messages: WhatsappMessagesPage,
+      'chat-widget': WhatsappChatWidgetPage,
+      settings: WhatsappSettingsPage,
       connect: WhatsappConnectPage,
     },
   },

@@ -1,10 +1,11 @@
-/** SOURCE OF TRUTH: Inbox replies sent on WhatsApp — WHAT: the `{inbox}-whatsapp-send` job a staff reply in a WhatsApp thread queues (through the outbox), and its run: a free-form text from the store's number to the thread's wa_id, the returned wamid saved as `external_id` with `sent`, or `failed` with Meta's code and words on `payload.whatsappError`; only rate limits, 5xx and no answer are retried / WHY: Meta must never be called inside the request's transaction, and a reply typed in Inbox has to reach the customer's WhatsApp */
+/** SOURCE OF TRUTH: Inbox replies sent on WhatsApp — WHAT: the `{inbox}-whatsapp-send` job a staff reply in a WhatsApp thread queues (through the outbox), and its run: a free-form text (or, for a `template` message, the approved template with its values) from the store's number to the thread's wa_id, the returned wamid saved as `external_id` with `sent`, or `failed` with Meta's code and words on `payload.whatsappError`; only rate limits, 5xx and no answer are retried / WHY: Meta must never be called inside the request's transaction, and a reply typed in Inbox has to reach the customer's WhatsApp */
 import type { Db, StoreTx } from '@commerce/db'
 import { inboxConversation, inboxMessage, withStore } from '@commerce/db'
 import type { NotificationChannel } from '@commerce/notifications'
 import { and, eq, isNull, sql } from 'drizzle-orm'
 import { messageView } from './messages'
 import { type InboxPublish, inboxChannels } from './realtime'
+import { type InboxTemplate, InboxTemplateSchema } from './whatsapp-template-fill'
 import { WHATSAPP_WINDOW_CLOSED, type WhatsappSendError } from './whatsapp-window'
 
 /** Queue the worker sends Inbox WhatsApp replies from. Braces keep every key on one slot. */
@@ -49,10 +50,17 @@ export type WhatsappTextResult =
   | { ok: true; providerRef: string }
   | { ok: false; error: string; code: number | null; status: number | null; retryable: boolean }
 
-/** The part of the WhatsApp channel a reply needs. */
+/**
+ * The part of the WhatsApp channel a reply needs: free-form text, and an approved template
+ * (`WhatsappChannel.sendTemplate`) for a message sent after the 24-hour window closed.
+ */
 export type WhatsappTextSender = {
   sendText(input: { to: string; body: string }): Promise<WhatsappTextResult>
+  sendTemplate?(input: { to: string; template: InboxTemplate }): Promise<WhatsappTextResult>
 }
+
+/** The channel cannot send templates (an old or test channel). */
+export const WHATSAPP_NO_TEMPLATES = 'This WhatsApp connection cannot send templates.'
 
 const textSender = (c: NotificationChannel): c is NotificationChannel & WhatsappTextSender =>
   c.requires === 'phone' &&
@@ -93,8 +101,25 @@ export function whatsappSendOutcome(
   return { kind: 'failed', code: result.code, message: message.slice(0, 500) }
 }
 
-/** A reply still waiting to go out. */
-export type PendingWhatsappReply = { conversationId: string; to: string; body: string }
+/** A reply still waiting to go out; `template` when it is an approved template, not free text. */
+export type PendingWhatsappReply = {
+  conversationId: string
+  to: string
+  body: string
+  template?: InboxTemplate | undefined
+}
+
+/** Sends one reply: the template when the message carries one, else the text. Never throws. */
+async function sendPending(
+  channel: WhatsappTextSender,
+  pending: PendingWhatsappReply,
+): Promise<WhatsappTextResult> {
+  if (!pending.template) return channel.sendText({ to: pending.to, body: pending.body })
+  if (!channel.sendTemplate) {
+    return { ok: false, error: WHATSAPP_NO_TEMPLATES, code: null, status: null, retryable: false }
+  }
+  return channel.sendTemplate({ to: pending.to, template: pending.template })
+}
 
 /** The database and the channel, behind a seam so the run is tested without either. */
 export type InboxWhatsappIo = {
@@ -126,7 +151,7 @@ export async function sendInboxWhatsappReply(
   if (typeof pending === 'string') return { done: 'skipped', why: pending }
   const channel = await io.channel(job.storeId)
   const outcome: WhatsappSendOutcome = channel
-    ? whatsappSendOutcome(await channel.sendText({ to: pending.to, body: pending.body }), attempt)
+    ? whatsappSendOutcome(await sendPending(channel, pending), attempt)
     : { kind: 'failed', code: null, message: WHATSAPP_NOT_CONNECTED }
   if (outcome.kind === 'retry') return { done: 'retry', error: outcome.error }
   return { done: outcome.kind, events: await io.save(job, outcome) }
@@ -142,7 +167,17 @@ async function loadReply(
     .from(inboxMessage)
     .where(and(eq(inboxMessage.id, job.messageId), eq(inboxMessage.storeId, job.storeId)))
   if (!m) return 'no_message'
-  if ((m.sender !== 'staff' && m.sender !== 'ai') || m.kind !== 'text') return 'not_a_reply'
+  if ((m.sender !== 'staff' && m.sender !== 'ai') || (m.kind !== 'text' && m.kind !== 'template')) {
+    return 'not_a_reply'
+  }
+  let template: InboxTemplate | undefined
+  if (m.kind === 'template') {
+    const parsed = InboxTemplateSchema.safeParse(
+      (m.payload as Record<string, unknown> | null)?.template,
+    )
+    if (!parsed.success) return 'no_template'
+    template = parsed.data
+  }
   if (m.externalId) return 'already_sent'
   if (m.deliveryStatus !== 'sending') return 'not_pending'
   const [c] = await tx
@@ -153,7 +188,7 @@ async function loadReply(
     .from(inboxConversation)
     .where(eq(inboxConversation.id, m.conversationId))
   if (c?.channel !== 'whatsapp' || !c.externalThreadId) return 'not_whatsapp'
-  return { conversationId: m.conversationId, to: c.externalThreadId, body: m.body }
+  return { conversationId: m.conversationId, to: c.externalThreadId, body: m.body, template }
 }
 
 /** Saves the outcome on a message still `sending`; answers the staff events for the change. */
