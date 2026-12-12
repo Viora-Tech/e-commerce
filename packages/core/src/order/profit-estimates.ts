@@ -1,5 +1,5 @@
 /** SOURCE OF TRUTH: parcelCost, DELIVERY_ESTIMATE, buildDeliveryRates, estimateDelivery,
- *   insuranceBeforeGst
+ *   estimateDeliveryAbroad, insuranceBeforeGst
  * WHAT:  What packing and delivery cost one parcel of an order, real when known and a cautious
  *        estimate until then. Pure, no database: safe for client components.
  * WHY:   A fresh order used to show courier ₹0 and no packing at all, so it read better than it
@@ -15,6 +15,15 @@
  *                        destination state (any courier, when none is booked yet and the store
  *                        has none switched on);
  *                     2. else the store's default delivery cost per parcel (₹100 out of the box)
+ *                     Abroad (address country not IN; order #2575, 12 Dec 2026): step 0 is the
+ *                     courier service the shopper paid for at checkout ("Calculated by
+ *                     courier", ShipGlobal: `shipping.courier.courierCostPaise`, before GST),
+ *                     which also prices a consignment booked with that app before its charge is
+ *                     known; step 1 is keyed by country, not state (abroad regions share codes
+ *                     with Indian states: US MN vs Manipur), falling back to that courier's, then
+ *                     any courier's, highest charge to any country abroad; the ₹100 domestic
+ *                     default only when there is none of that, and it is flagged
+ *                     (`deliveryDefaultAbroad`) so it never passes silently
  *          messages = one per live consignment (the courier's tracking WhatsApp/SMS); priced
  *                     in order/profit.ts from the store's message charge
  *          insurance = what each live consignment's shipping insurance cost at booking
@@ -32,24 +41,71 @@ export const DELIVERY_LOOKBACK_DAYS = 60
 /** The default delivery cost per parcel until the store sets its own: ₹100. */
 export const DEFAULT_DELIVERY_PAISE = 10_000
 
-/** Highest real charge by `courier|state`, and by `*|state` across every courier. */
+/**
+ * Highest real charge by `courier|state` and `*|state` in India; abroad by `courier|@country`,
+ * `*|@country`, `courier|@*` and `*|@*` (any country abroad).
+ */
 export type DeliveryRates = ReadonlyMap<string, number>
 
 const ANY_COURIER = '*'
+const ANY_COUNTRY = '*'
 const rateKey = (courier: string, state: string) => `${courier}|${state.toUpperCase()}`
+const countryKey = (courier: string, country: string) => `${courier}|@${country.toUpperCase()}`
+
+/** The address is outside India (a missing country is India, as `address.country`'s default). */
+export const isAbroadCountry = (country: string | null | undefined): boolean =>
+  !!country?.trim() && country.trim().toUpperCase() !== 'IN'
 
 /** The rate table from real charges (one row per consignment or already grouped). */
 export function buildDeliveryRates(
-  rows: readonly { provider: string; stateCode: string | null; chargePaise: number }[],
+  rows: readonly {
+    provider: string
+    stateCode: string | null
+    chargePaise: number
+    /** The destination country; missing or IN is India. */
+    country?: string | null | undefined
+  }[],
 ): DeliveryRates {
   const out = new Map<string, number>()
   const keep = (key: string, paise: number) => out.set(key, Math.max(out.get(key) ?? 0, paise))
   for (const r of rows) {
-    if (!r.stateCode || r.chargePaise <= 0) continue
+    if (r.chargePaise <= 0) continue
+    if (isAbroadCountry(r.country)) {
+      const country = (r.country as string).trim()
+      keep(countryKey(r.provider, country), r.chargePaise)
+      keep(countryKey(ANY_COURIER, country), r.chargePaise)
+      keep(countryKey(r.provider, ANY_COUNTRY), r.chargePaise)
+      keep(countryKey(ANY_COURIER, ANY_COUNTRY), r.chargePaise)
+      continue
+    }
+    if (!r.stateCode) continue
     keep(rateKey(r.provider, r.stateCode), r.chargePaise)
     keep(rateKey(ANY_COURIER, r.stateCode), r.chargePaise)
   }
   return out
+}
+
+/**
+ * The cautious delivery estimate for a parcel abroad: that courier's highest charge to the
+ * country, else any courier's to it, else that courier's (then any courier's) highest charge to
+ * any country abroad. Null when the store has shipped nothing abroad lately.
+ */
+export function estimateDeliveryAbroad(
+  rates: DeliveryRates,
+  courier: string | null,
+  country: string,
+): number | null {
+  const keys = [
+    ...(courier ? [countryKey(courier, country.trim())] : []),
+    countryKey(ANY_COURIER, country.trim()),
+    ...(courier ? [countryKey(courier, ANY_COUNTRY)] : []),
+    countryKey(ANY_COURIER, ANY_COUNTRY),
+  ]
+  for (const key of keys) {
+    const found = rates.get(key)
+    if (found !== undefined) return found
+  }
+  return null
 }
 
 /**
@@ -104,6 +160,12 @@ export type ParcelFacts = {
   shipments: readonly ParcelShipment[]
   /** What checkout's courier quote was for this parcel (Delivery options), when one was saved. */
   quotePaise?: number | null | undefined
+  /**
+   * The courier app `quotePaise` came from when it is the service the shopper paid for abroad
+   * ("Calculated by courier"): a consignment booked with that app whose charge is not known yet
+   * counts the quote too. Unset for Delivery options quotes (India keeps its estimate).
+   */
+  quoteProvider?: string | null | undefined
 }
 
 /** What the order around the parcels says. */
@@ -112,6 +174,8 @@ export type ParcelOrderContext = {
   /** The order has an address to ship to. */
   shipsToAddress: boolean
   stateCode: string | null
+  /** The address's country (`address.country`); missing or IN is India. */
+  countryCode?: string | null | undefined
   /** The courier a not-yet-booked parcel would go with (the store's first), if any. */
   defaultCourier: string | null
   rates: DeliveryRates
@@ -135,6 +199,11 @@ export type ParcelCost = {
    * the store's message charge (order/profit.ts, messages). 0 while nothing is booked.
    */
   liveShipments?: number | undefined
+  /**
+   * Abroad, with no courier quote and no real charge abroad to go by: delivery is the store's
+   * domestic default per parcel, which says little about a parcel abroad.
+   */
+  deliveryDefaultAbroad?: boolean | undefined
 }
 
 /** PARCEL_COSTS for one parcel; null when the parcel costs nothing at all. */
@@ -152,20 +221,33 @@ export function parcelCost(p: ParcelFacts, ctx: ParcelOrderContext): ParcelCost 
   let courierPaise = 0
   let courierEstimated = false
   const insurancePaise = live.reduce((sum, s) => sum + insuranceBeforeGst(s.insurancePaise), 0)
-  const estimate = (courier: string | null) =>
-    estimateDelivery(ctx.rates, courier, ctx.stateCode, ctx.defaultDeliveryPaise)
+  const abroad = isAbroadCountry(ctx.countryCode)
+  const quote = p.quotePaise != null && p.quotePaise > 0 ? p.quotePaise : null
+  let deliveryDefaultAbroad = false
+  const estimate = (courier: string | null) => {
+    if (!abroad)
+      return estimateDelivery(ctx.rates, courier, ctx.stateCode, ctx.defaultDeliveryPaise)
+    const found = estimateDeliveryAbroad(ctx.rates, courier, ctx.countryCode as string)
+    if (found !== null) return found
+    deliveryDefaultAbroad = true
+    return ctx.defaultDeliveryPaise
+  }
   if (live.length > 0) {
     for (const s of live) {
       if (s.courierChargePaise !== null) courierPaise += Math.max(0, s.courierChargePaise)
       else {
-        courierPaise += estimate(s.provider)
+        // Booked with the courier the shopper paid for abroad: its checkout quote until billed.
+        courierPaise +=
+          quote !== null && p.quoteProvider && s.provider === p.quoteProvider
+            ? quote
+            : estimate(s.provider)
         courierEstimated = true
       }
     }
   } else if (eligible) {
     // Not booked yet: checkout's own quote beats the cautious state-wide maximum (it was over 5x).
-    courierPaise =
-      p.quotePaise != null && p.quotePaise > 0 ? p.quotePaise : estimate(ctx.defaultCourier)
+    // Abroad the store's first courier is a domestic one: the app the shopper paid, else any.
+    courierPaise = quote ?? estimate(abroad ? (p.quoteProvider ?? null) : ctx.defaultCourier)
     courierEstimated = true
   }
   return {
@@ -176,5 +258,6 @@ export function parcelCost(p: ParcelFacts, ctx: ParcelOrderContext): ParcelCost 
     courierEstimated,
     insurancePaise,
     liveShipments: live.length,
+    ...(deliveryDefaultAbroad ? { deliveryDefaultAbroad } : {}),
   }
 }

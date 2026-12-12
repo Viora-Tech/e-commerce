@@ -35,6 +35,7 @@ const NOTE_ORDER: NoteKey[] = [
   'packingEstimated',
   'courierMissing',
   'courierEstimated',
+  'courierDefaultAbroad',
   'feeMissing',
   'feeFromRate',
   'conversionEstimated',

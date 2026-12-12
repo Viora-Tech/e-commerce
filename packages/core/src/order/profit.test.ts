@@ -18,8 +18,8 @@ import {
   paymentFee,
   paymentReceived,
   refundedOnRecord,
-  settledBaseOf,
   STANDARD_METHOD_FEES,
+  settledBaseOf,
   unitsBackInStock,
   withProfitCosts,
 } from './profit'
@@ -100,6 +100,7 @@ describe('computeOrderProfit', () => {
       costMissing: false,
       courierMissing: false,
       courierEstimated: false,
+      courierDefaultAbroad: false,
       packingEstimated: false,
       packingMissing: false,
       feeFromRate: true,
@@ -868,7 +869,10 @@ describe('payments in another currency (order #2575, £122.99 by Razorpay)', () 
     const p = paid('cashfree', 100_000, { currency: 'USD', method: card({ cardType: 'debit' }) })
     expect(paymentFee(p, costs, true)).toEqual({ paise: 3_500, source: 'rate' })
     // No international row on the card: the method's own row.
-    const noIntl = { ...costs, gatewayMethodFees: { cashfree: { debit_card: costs.gatewayMethodFees.cashfree.debit_card } } }
+    const noIntl = {
+      ...costs,
+      gatewayMethodFees: { cashfree: { debit_card: costs.gatewayMethodFees.cashfree.debit_card } },
+    }
     expect(paymentFee(p, noIntl, true)).toEqual({ paise: 1_900, source: 'rate' })
   })
 

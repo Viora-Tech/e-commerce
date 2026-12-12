@@ -33,13 +33,17 @@ import {
 
 const DAY_MS = 86_400_000
 
-/** The highest real courier charge per courier and state over the last 60 days (RLS: this store). */
+/**
+ * The highest real courier charge per courier and state (abroad: per country) over the last 60
+ * days (RLS: this store).
+ */
 async function deliveryRatesFor(tx: StoreTx, now = new Date()): Promise<DeliveryRates> {
   const since = new Date(now.getTime() - DELIVERY_LOOKBACK_DAYS * DAY_MS)
   const rows = await tx
     .select({
       provider: shipment.provider,
       stateCode: address.stateCode,
+      country: address.country,
       chargePaise: sql<number>`max(${shipment.courierChargePaise})::int`,
     })
     .from(shipment)
@@ -52,7 +56,7 @@ async function deliveryRatesFor(tx: StoreTx, now = new Date()): Promise<Delivery
         gte(shipment.createdAt, since),
       ),
     )
-    .groupBy(shipment.provider, address.stateCode)
+    .groupBy(shipment.provider, address.stateCode, address.country)
   return buildDeliveryRates(rows)
 }
 
@@ -86,6 +90,26 @@ function quoteFor(o: OrderRow, parcelId: string | null, parcelCount: number): nu
   }
   return parcelCount <= 1 ? positive(delivery.courierCostPaise) : null
 }
+
+/**
+ * Abroad, the courier service the shopper picked and paid for ("Calculated by courier",
+ * ShipGlobal): what it quoted before the handling fee, and its app (order #2575). One pick
+ * covers the whole order, so only an order with one parcel (or none) takes it. Null for a
+ * Delivery options order, which keeps its own route quote.
+ */
+function courierPickFor(
+  o: OrderRow,
+  parcelCount: number,
+): { quotePaise: number | null; quoteProvider: string } | null {
+  const pick = o.shipping?.courier
+  if (!pick || o.shipping?.delivery || parcelCount > 1) return null
+  return { quotePaise: positive(pick.courierCostPaise), quoteProvider: pick.appId }
+}
+
+/** Checkout's quote for a parcel: the Delivery options route's, else the courier pick abroad. */
+function parcelQuote(o: OrderRow, parcelId: string | null, parcelCount: number) {
+  return courierPickFor(o, parcelCount) ?? { quotePaise: quoteFor(o, parcelId, parcelCount) }
+}
 type LineRow = {
   id: string
   orderId: string
@@ -106,7 +130,7 @@ export async function orderParcelCosts(
   const addressIds = orders.flatMap((o) => (o.shippingAddressId ? [o.shippingAddressId] : []))
   const states = addressIds.length
     ? await tx
-        .select({ id: address.id, stateCode: address.stateCode })
+        .select({ id: address.id, stateCode: address.stateCode, country: address.country })
         .from(address)
         .where(inArray(address.id, addressIds))
     : []
@@ -151,7 +175,7 @@ export async function orderParcelCosts(
   const settings = parseShippingSettings(s?.shipping)
   const costs = parseProfitCosts(s?.apps)
   const rates = await deliveryRatesFor(tx)
-  const stateOf = new Map(states.map((a) => [a.id, a.stateCode]))
+  const addressOf = new Map(states.map((a) => [a.id, a]))
   const lineById = new Map(lines.map((l) => [l.id, l]))
   const boxCost = (picked: { quantity: number; boxPresetId: string | null }[]) =>
     parcelBoxPreset(picked, settings.boxPresets)?.costPaise ?? null
@@ -169,7 +193,12 @@ export async function orderParcelCosts(
     const ctx = {
       orderCancelled: o.status === 'cancelled' && !o.shippedOut,
       shipsToAddress: o.shippingAddressId !== null,
-      stateCode: o.shippingAddressId ? (stateOf.get(o.shippingAddressId) ?? null) : null,
+      stateCode: o.shippingAddressId
+        ? (addressOf.get(o.shippingAddressId)?.stateCode ?? null)
+        : null,
+      countryCode: o.shippingAddressId
+        ? (addressOf.get(o.shippingAddressId)?.country ?? null)
+        : null,
       defaultCourier: settings.enabled[0] ?? null,
       rates,
       defaultDeliveryPaise: costs.defaultDeliveryPaise,
@@ -191,7 +220,7 @@ export async function orderParcelCosts(
             cancelled: false,
             boxCostPaise: boxCost(picked),
             shipments: shipped.map(asShipment),
-            quotePaise: quoteFor(o, null, 0),
+            ...parcelQuote(o, null, 0),
           },
           ctx,
         ),
@@ -218,7 +247,7 @@ export async function orderParcelCosts(
               cancelled: p.status === 'cancelled',
               boxCostPaise: boxCost(picked),
               shipments: booked.map(asShipment),
-              quotePaise: quoteFor(o, p.id, mine.length),
+              ...parcelQuote(o, p.id, mine.length),
             },
             ctx,
           ),
@@ -226,6 +255,8 @@ export async function orderParcelCosts(
       }
       // Consignments booked for no single parcel (packed by hand across parcels) price alone.
       const orderBox = boxCost(own.filter((l) => !l.giftCard))
+      // One such consignment for a one-parcel order abroad carries the courier pick's quote.
+      const pick = loose.length === 1 ? courierPickFor(o, mine.length) : null
       for (const c of loose) {
         push(
           parcelCost(
@@ -234,6 +265,7 @@ export async function orderParcelCosts(
               cancelled: false,
               boxCostPaise: orderBox,
               shipments: [asShipment(c)],
+              ...pick,
             },
             ctx,
           ),

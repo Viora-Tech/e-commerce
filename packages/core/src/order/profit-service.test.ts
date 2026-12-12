@@ -815,3 +815,106 @@ describe('real fee averages (Costs for profit)', () => {
     expect(view.otherGateways).toEqual(['cashfree', 'decentro'])
   })
 })
+
+describe('delivery abroad (order #2575)', () => {
+  /** Sends a placed order to the UK and, when given, saves ShipGlobal's quote as checkout does. */
+  async function abroad(orderId: string, courierCostPaise?: number) {
+    const [o] = await owner
+      .select({ addressId: order.shippingAddressId })
+      .from(order)
+      .where(eq(order.id, orderId))
+    await owner
+      .update(address)
+      .set({ country: 'GB', stateCode: 'ENG', pincode: 'BD9 4LT', province: 'England' })
+      .where(eq(address.id, o?.addressId as string))
+    await owner
+      .update(order)
+      .set({
+        shipping: {
+          rateId: 'abroad~premium',
+          rateName: 'ShipGlobal Premium',
+          zoneId: 'world',
+          zoneName: 'World',
+          listPricePaise: 450_000,
+          pricePaise: 450_000,
+          codSurchargePaise: null,
+          minTransitDays: 5,
+          maxTransitDays: 8,
+          ...(courierCostPaise
+            ? {
+                courier: {
+                  appId: 'shipglobal',
+                  serviceId: 'premium',
+                  serviceLabel: 'ShipGlobal Premium',
+                  carrier: null,
+                  courierCostPaise,
+                  handlingFeePaise: 46_000,
+                },
+              }
+            : {}),
+        },
+      })
+      .where(eq(order.id, orderId))
+  }
+
+  it('not booked: the ShipGlobal quote the shopper paid for, not the ₹100 default', async () => {
+    const t = await seed()
+    const placed = await place(t)
+    await abroad(placed.orderId, 404_000)
+    const profit = await inStore(t, (ctx) => orderProfit(ctx, placed.orderId))
+    expect(profit).toMatchObject({ courierPaise: 404_000, estimated: true })
+    expect(profit?.flags).toMatchObject({ courierEstimated: true, courierDefaultAbroad: false })
+  })
+
+  it('booked with ShipGlobal and no charge yet: still the quote; the real charge wins', async () => {
+    const t = await seed()
+    const placed = await place(t)
+    await abroad(placed.orderId, 404_000)
+    const [s] = await owner
+      .insert(shipment)
+      .values({
+        storeId: t.storeId,
+        orderId: placed.orderId,
+        provider: 'shipglobal',
+        waybill: 'SG1',
+      })
+      .returning()
+    expect((await inStore(t, (ctx) => orderProfit(ctx, placed.orderId)))?.courierPaise).toBe(
+      404_000,
+    )
+    await owner
+      .update(shipment)
+      .set({ courierChargePaise: 398_500 })
+      .where(eq(shipment.id, s?.id as string))
+    const profit = await inStore(t, (ctx) => orderProfit(ctx, placed.orderId))
+    expect(profit).toMatchObject({ courierPaise: 398_500 })
+    expect(profit?.flags.courierEstimated).toBe(false)
+  })
+
+  it('no quote: the last real charge to that country; nothing to go by is flagged', async () => {
+    const t = await seed()
+    const lone = await place(t)
+    await abroad(lone.orderId)
+    const before = await inStore(t, (ctx) => orderProfit(ctx, lone.orderId))
+    expect(before).toMatchObject({ courierPaise: 10_000 })
+    expect(before?.flags.courierDefaultAbroad).toBe(true)
+
+    const shipped = await place(t)
+    await abroad(shipped.orderId)
+    await owner.insert(shipment).values({
+      storeId: t.storeId,
+      orderId: shipped.orderId,
+      provider: 'shipglobal',
+      waybill: 'SG2',
+      courierChargePaise: 412_000,
+    })
+    const after = await inStore(t, (ctx) => orderProfit(ctx, lone.orderId))
+    expect(after).toMatchObject({ courierPaise: 412_000 })
+    expect(after?.flags.courierDefaultAbroad).toBe(false)
+    // An Indian order is untouched by charges abroad: still the ₹100 default, not flagged.
+    const home = await place(t)
+    const domestic = await inStore(t, (ctx) => orderProfit(ctx, home.orderId))
+    expect(domestic).toMatchObject({ courierPaise: 10_000 })
+    expect(domestic?.flags.courierDefaultAbroad).toBe(false)
+  })
+})
