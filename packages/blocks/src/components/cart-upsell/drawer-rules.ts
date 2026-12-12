@@ -9,6 +9,30 @@ export const sectionShown = (look: Pick<DrawerLook, 'sections'>, key: DrawerSect
 export const shownSections = (look: Pick<DrawerLook, 'sections'>): DrawerSectionKey[] =>
   look.sections.filter((s) => s.enabled).map((s) => s.key)
 
+/** Drawn under the Checkout button wherever the merchant put them (owner, 12 Dec 2026). */
+const UNDER_CHECKOUT: ReadonlySet<DrawerSectionKey> = new Set(['trust', 'paymentIcons'])
+
+/**
+ * The footer's order from the merchant's shown sections, with two fixed places (owner, 12 Dec
+ * 2026): Trust badges and Payment icons always sit below Checkout, and the Cart summary note
+ * ("Don't Sleep On It, Shop Now!") is drawn inside Checkout's part, under the discounts and
+ * just above the button (`noteInCheckout`), so it leaves the list. Without Checkout the list
+ * stays as the merchant set it.
+ */
+export function footerSections(shown: readonly DrawerSectionKey[]): {
+  keys: DrawerSectionKey[]
+  noteInCheckout: boolean
+} {
+  if (!shown.includes('checkout')) return { keys: [...shown], noteInCheckout: false }
+  const keys: DrawerSectionKey[] = []
+  for (const k of shown) {
+    if (k === 'subtotal' || UNDER_CHECKOUT.has(k)) continue
+    keys.push(k)
+    if (k === 'checkout') keys.push(...shown.filter((u) => UNDER_CHECKOUT.has(u)))
+  }
+  return { keys, noteInCheckout: shown.includes('subtotal') }
+}
+
 /**
  * The cards for this open: when the server sent a larger automatic pool (`pickCount`), a fresh
  * random `pickCount` of it (Fisher-Yates), so the empty cart's picks change from open to open;

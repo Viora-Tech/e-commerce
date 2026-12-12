@@ -5,6 +5,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@commerce/ui/shadcn/ta
 import { Textarea } from '@commerce/ui/shadcn/textarea'
 import { cartUpsellEditorContent } from '@/data/cart-upsell-editor'
 import { useCopy } from '@/hooks/use-copy'
+import { looksLikeText } from './custom-css'
 import type { ConfigPatch } from './editor-state'
 
 type PanelCodeProps = {
@@ -53,6 +54,11 @@ export default function PanelCode({ config, onChange }: PanelCodeProps) {
               value={config.custom[t]}
               onChange={(e) => handle({ [t]: e.target.value })}
             />
+            {t === 'css' && looksLikeText(config.custom.css) ? (
+              <p role="alert" className="text-caption text-destructive">
+                {copy.notCss}
+              </p>
+            ) : null}
           </TabsContent>
         ))}
       </Tabs>

@@ -50,3 +50,20 @@ Docs unclear for anyone else, so no endpoint was guessed.
 - Tests: core `pickup-leave.test.ts` (RTO asked once with `courierReturns`, refused without,
   Cancel refused once picked up), admin `order-next-move.test.ts`, `order-action-menu.test.ts`,
   api `order-list-label-href.test.ts` (`rowCourierReturns`).
+
+## 3. Cart drawer: trust badges under Checkout, note above the button, CSS-only warning
+
+Nothing published; the Waimers drawer stays unpublished.
+
+- `footerSections` (`packages/blocks/src/components/cart-upsell/drawer-rules.ts`): with
+  Checkout shown, Trust badges and Payment icons always draw **below** the Checkout button
+  (whatever the merchant's order), and the Cart summary "Note under the total" draws inside
+  Checkout's part, under the discount rows and just above the button
+  (`CartDrawerSummary withNote`). Without Checkout the merchant's order stays. One view
+  (`CartDrawerView`) serves the storefront drawer and the admin editor preview, so both follow.
+- Custom code › Custom CSS: text with no `{` shows an inline red warning "This box is for CSS
+  only. Use Custom HTML or Announcements for text." (`custom-css.ts` `looksLikeText`,
+  `panel-code.tsx`, copy in `data/cart-upsell-editor.ts` + Hindi). The owner's wording had an
+  em dash; user-facing strings may not, so it is a full stop.
+- Tests: `packages/blocks/test/cart-drawer-view.test.tsx` (footer order),
+  `apps/admin/src/components/apps/cart-upsell/custom-css.test.ts`.
