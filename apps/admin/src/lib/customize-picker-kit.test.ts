@@ -13,8 +13,8 @@ describe('the Blocks kit in the Add panel', () => {
   }, 60_000)
 
   it('lists kit blocks under Blocks, never in "More"', () => {
-    expect(pickerGroups(['KitCountdown', 'KitVideo'])).toEqual([
-      { id: 'blocks', types: ['KitVideo', 'KitCountdown'] },
+    expect(pickerGroups(['KitTabs', 'KitCountdown', 'KitVideo'])).toEqual([
+      { id: 'blocks', types: ['KitVideo', 'KitCountdown', 'KitTabs'] },
     ])
   })
 })

@@ -84,3 +84,22 @@ Tests: blocks `test/blocks-kit.test.tsx` (7), `theme-packs.test.ts` updated for 
   added to the draft home, the frame shows "Ships today if you order in the next 2h 14m" and the
   page no longer errors. A kit block placed straight on the page has no section padding; it is meant
   to sit inside a Group.
+
+## Piece 4: kit groups (Carousel, Marquee, Tabs, Accordion)
+
+- `KitCarousel`: any blocks or groups side by side on a snapping track (slides in view on computer
+  and phone, gap, arrows, dots, autoplay that pauses on hover, focus and reduced motion). The track
+  is plain CSS scroll snap, so it swipes with no script; `kit-carousel-controls.tsx` adds the rest.
+- `KitMarquee`: blocks that scroll past on a loop (Magic UI's `marquee` keyframes, already credited
+  in `styles/effects.css`); drawn once and still in the editor and under reduced motion.
+- `KitTabs` holds only `KitTab` blocks; each Tab holds any blocks. Button labels come from the Tab
+  blocks in `resolveData` (saved with the page). The server shows the first tab; a small client
+  part (`kit-tabs-controls.tsx`) switches them. Client parts never receive slots (slots are render
+  functions and cannot cross into a client component).
+- `KitAccordion` holds only `KitAccordionItem` rows (native `<details>`, open in the editor).
+- `BLOCKS_KIT_CHILDREN` (Tab, Accordion row) are registered but go only inside their parent: not in
+  `BLOCKS_IN_GROUPS`, not in the Add panel.
+- `kitBlock` passes every prop but Puck's `puck` to the block (the earlier "own fields only" filter
+  would have dropped `labels` set by `resolveData`).
+- Checked: Tabs added to the draft home from Add section › Blocks, saved, and the store frame shows
+  "Tab 1" and "Tab 2" buttons.

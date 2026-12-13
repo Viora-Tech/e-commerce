@@ -6,10 +6,15 @@
  */
 import type { ComponentConfig, Fields } from '@puckeditor/core'
 import { blocksKitContent as copy } from '../data/blocks-kit'
-import type { BlocksKitSection } from './blocks-kit-types'
+import type { BlocksKitChild, BlocksKitSection } from './blocks-kit-types'
 import { inSection, isEditing, type PuckProp, S } from './blocks-theme-fields'
 
-export { BLOCKS_KIT_SECTIONS, type BlocksKitSection } from './blocks-kit-types'
+export {
+  BLOCKS_KIT_CHILDREN,
+  BLOCKS_KIT_SECTIONS,
+  type BlocksKitChild,
+  type BlocksKitSection,
+} from './blocks-kit-types'
 
 export const kf = copy.fields
 
@@ -47,12 +52,6 @@ export const image = (label: string) =>
 
 type Render = (props: Record<string, unknown> & { editing: boolean }) => React.ReactNode
 
-/** The block's own props (by name) plus `editing`; anything else Puck adds is dropped. */
-const pickProps = (props: Record<string, unknown>, keys: string[], editing: boolean) => ({
-  ...Object.fromEntries(keys.filter((k) => k in props).map((k) => [k, props[k]])),
-  editing,
-})
-
 /** Every hour of the day as a time ("12:00"), for a cut-off picker. */
 export const hours = (label: string) =>
   ({
@@ -69,7 +68,7 @@ export const hours = (label: string) =>
  * or Customize's store frame), so a block can show a sample there instead of nothing.
  */
 export const kitBlock = (
-  type: BlocksKitSection,
+  type: BlocksKitSection | BlocksKitChild,
   fields: Record<string, unknown>,
   defaultProps: Record<string, unknown>,
   render: Render,
@@ -79,9 +78,9 @@ export const kitBlock = (
     label: copy.labels[type] ?? type,
     fields: fields as Fields,
     defaultProps,
-    // Only the block's own fields go on: Puck's `puck` prop holds functions and the component
-    // map, which a client block (Countdown) cannot take across the server boundary.
+    // Puck's `puck` prop stays here: it holds functions and the component map, which a client
+    // block (Countdown) cannot take across the server boundary. Slots are drawn by server parts.
     render: ({ puck, ...props }: Record<string, unknown> & { puck?: PuckProp }) =>
-      render(pickProps(props, ['id', ...Object.keys(fields)], isEditing(puck))),
+      render({ ...props, editing: isEditing(puck) }),
     ...extra,
   }) as ComponentConfig

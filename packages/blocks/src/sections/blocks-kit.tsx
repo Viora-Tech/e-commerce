@@ -3,7 +3,7 @@ import KitCountdown, { type KitCountdownProps } from '../components/blocks-kit/k
 import KitVideo, { type KitVideoProps } from '../components/blocks-kit/kit-video'
 import { blocksKitContent as copy } from '../data/blocks-kit'
 import {
-  type BLOCKS_KIT_SECTIONS,
+  type BlocksKitChild,
   type BlocksKitSection,
   C,
   hours,
@@ -15,6 +15,7 @@ import {
   text,
   yesNo,
 } from './blocks-kit-fields'
+import { blocksKitGroups } from './blocks-kit-groups'
 
 /**
  * SOURCE OF TRUTH KEYWORDS: Blocks kit, KitVideo, KitCountdown, shared blocks for converted themes
@@ -29,11 +30,19 @@ import {
  *        `blocks` theme pack offers them (`../section-categories.ts`).
  */
 
-export { BLOCKS_KIT_SECTIONS, type BlocksKitSection } from './blocks-kit-fields'
-export type BlocksKitProps = Record<BlocksKitSection, Record<string, unknown>>
+export {
+  BLOCKS_KIT_CHILDREN,
+  BLOCKS_KIT_SECTIONS,
+  type BlocksKitChild,
+  type BlocksKitSection,
+} from './blocks-kit-fields'
 
-export function blocksKitSections(): Record<BlocksKitSection, ComponentConfig> {
+type KitType = BlocksKitSection | BlocksKitChild
+export type BlocksKitProps = Record<KitType, Record<string, unknown>>
+
+export function blocksKitSections(): Record<KitType, ComponentConfig> {
   return {
+    ...blocksKitGroups(),
     KitVideo: kitBlock(
       'KitVideo',
       {
@@ -102,5 +111,5 @@ export function blocksKitSections(): Record<BlocksKitSection, ComponentConfig> {
       },
       (p) => <KitCountdown {...(p as unknown as KitCountdownProps)} />,
     ),
-  } satisfies Record<(typeof BLOCKS_KIT_SECTIONS)[number], ComponentConfig>
+  } satisfies Record<KitType, ComponentConfig>
 }
