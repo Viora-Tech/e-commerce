@@ -348,3 +348,20 @@ Tailark and shadcn/ui blocks (MIT, patterns only, no code copied).
 - New loader `loadCollectionList` (every collection, store order) in `BlocksConfigOptions`, given by
   the admin (`customize-config.tsx`) and the storefront (`template-render.tsx`, cached `read`).
 - Tests in `blocks-theme-store.test.tsx`.
+
+### Image and Icon blocks (shared with the Waimers agent; props are additive-only)
+
+- **Image** (`BlocksImage`, `sections/blocks-theme-media.tsx`, component
+  `components/blocks-theme/blocks-image.tsx`). Props: `image` {url, alt} from Files, `phoneImage`
+  (optional, served below 48rem through its own `<source media>`), `ratio` auto | square |
+  portrait | landscape | wide (16:9) | fill, `fit` cover | contain, `radius` theme | none, `href`,
+  `priority` (main picture: eager + `fetchPriority="high"`), and an optional `sizes` string for
+  blocks that know their width. The storefront's `attachImageMedia` adds AVIF/WebP widths as for
+  every section image. `Picture` gained an additive `phone` prop for this.
+- **Icon** (`BlocksIcon`, component `blocks-icon.tsx`). Props: `icon` (a key of
+  `BLOCKS_ICONS`), `size` small | medium | large, `label` (empty: decorative). Draws in the text
+  colour. The set (`blocks-icon-set.ts`, exported as `@commerce/blocks/icon-set`) is 52 glyphs
+  copied as markup from Hugeicons' free Stroke Rounded set (MIT, already our admin icon set), so
+  the storefront needs no icon package. Admin: a searchable icon grid (`icon-picker-field.tsx`)
+  opens for a text field flagged `iconPicker`.
+- Tests: `packages/blocks/test/blocks-theme-media.test.tsx`.

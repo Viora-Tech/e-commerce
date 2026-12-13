@@ -46,6 +46,7 @@ import {
   yesNo,
 } from './blocks-theme-fields'
 import { blocksExtraLeaves, menuResolver } from './blocks-theme-leaves'
+import { blocksMediaLeaves } from './blocks-theme-media'
 import { blocksPageSections } from './blocks-theme-page'
 import { blocksStoreSections } from './blocks-theme-page-store'
 import type { SectionMetadata } from './dynamic'
@@ -394,7 +395,12 @@ export function blocksThemeSections(
       ),
     ),
   }
-  Object.assign(leaves, blocksExtraLeaves(options), blocksCommerceLeaves(options))
+  Object.assign(
+    leaves,
+    blocksExtraLeaves(options),
+    blocksCommerceLeaves(options),
+    blocksMediaLeaves(),
+  )
   return { ...leaves, ...blocksPageSections(leaves), ...blocksStoreSections(leaves) } as Record<
     BlocksThemeSection,
     ComponentConfig

@@ -509,6 +509,12 @@ export const customizeContent = {
     loading: 'Loading…',
     clear: 'Show all products',
   },
+  /** The Blocks Icon block's icon picker. */
+  iconPicker: {
+    placeholder: 'Choose an icon',
+    search: 'Search icons',
+    empty: 'No icons match',
+  },
   /** The Blocks Collection card's collection picker. */
   collectionCardPicker: {
     placeholder: 'Choose a collection',

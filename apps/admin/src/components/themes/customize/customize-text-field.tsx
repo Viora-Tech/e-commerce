@@ -6,6 +6,7 @@ import { FIELD_INPUT, FIELD_TEXTAREA } from '@/lib/customize-field-styles'
 import { isLinkTextField } from '@/lib/customize-links'
 import CustomizeColourField from './customize-colour-field'
 import FieldFrame from './field-frame'
+import IconPickerField from './icon-picker-field'
 import LinkPicker from './link-picker'
 import MenuPickerField from './menu-picker-field'
 import ProductHandleField from './product-handle-field'
@@ -22,6 +23,8 @@ type CustomizeTextFieldProps = {
      * means all products; `'pick'` (the Collection card): empty asks for one.
      */
     collectionPicker?: boolean | 'pick'
+    /** The field holds an icon key (the Blocks Icon block): pick from its icon set. */
+    iconPicker?: boolean
     /** The field holds a colour override (a Blocks theme block's Colours): the colour picker. */
     colourPicker?: boolean
     /** A Blocks theme setting: a colour sits on Shopify's compact row. */
@@ -77,6 +80,15 @@ export default function CustomizeTextField({
           onChange={onChange}
           readOnly={readOnly}
         />
+      </FieldFrame>
+    )
+  }
+
+  // The Blocks Icon block's glyph: a searchable grid of the theme's icon set.
+  if (field.iconPicker) {
+    return (
+      <FieldFrame label={label} htmlFor={id}>
+        <IconPickerField id={id} value={value} onChange={onChange} readOnly={readOnly} />
       </FieldFrame>
     )
   }

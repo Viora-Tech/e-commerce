@@ -31,6 +31,8 @@ export const blocksThemeContent = {
     BlocksGrid: 'Grid',
     BlocksCollectionCard: 'Collection card',
     BlocksCollectionList: 'Collection list',
+    BlocksImage: 'Image',
+    BlocksIcon: 'Icon',
   },
   fields: {
     content: 'Blocks',

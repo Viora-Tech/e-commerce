@@ -106,6 +106,8 @@ export const BLOCK_COLOUR_KEYS: Record<string, readonly ColourKey[]> = {
   BlocksGrid: ['text'],
   BlocksCollectionCard: ['text'],
   BlocksCollectionList: ['background', 'text'],
+  BlocksImage: ['background'],
+  BlocksIcon: ['text'],
 }
 
 /**

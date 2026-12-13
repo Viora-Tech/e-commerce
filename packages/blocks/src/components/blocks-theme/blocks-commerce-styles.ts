@@ -73,3 +73,32 @@ export const COLLECTION_CARD = {
   title: 'text-base font-medium group-hover/card:underline underline-offset-4',
   count: 'text-xs opacity-75',
 }
+
+/** The Image block's box per ratio; `auto` keeps the picture's own shape. */
+export const IMAGE_RATIO = {
+  auto: '',
+  square: 'aspect-square',
+  portrait: 'aspect-[4/5]',
+  landscape: 'aspect-[4/3]',
+  wide: 'aspect-video',
+  fill: 'h-full min-h-[12rem] self-stretch',
+}
+
+export const IMAGE = {
+  box: 'relative block w-full overflow-hidden no-underline',
+  // A shaped box: the picture fills it; `auto`: the picture sets the height.
+  shaped: '[&_img]:absolute [&_img]:inset-0 [&_img]:size-full',
+  natural: '[&_img]:block [&_img]:h-auto [&_img]:w-full',
+  cover: '[&_img]:object-cover',
+  contain: '[&_img]:object-contain',
+  rounded: 'rounded-(--radius)',
+  empty:
+    'flex aspect-[4/3] w-full flex-col items-center justify-center gap-2 rounded-(--radius) bg-(--muted) text-sm text-(--muted-foreground) [&_svg]:size-8',
+}
+
+/** The Icon block's sizes. */
+export const ICON_SIZE = {
+  small: 'size-5',
+  medium: 'size-8',
+  large: 'size-12',
+}
