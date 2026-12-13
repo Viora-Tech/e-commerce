@@ -71,3 +71,18 @@ export function menuWords(
     links: column.links.map((l) => l.href),
   }
 }
+
+/**
+ * A list item's name taken from the store (`itemBlockRows`' `nameOf`): a footer Menu block reads
+ * as its menu ("Shop"), or the parent item it stands for; null for anything else.
+ */
+export function storeItemName(
+  store: StoreMenus | null,
+  sectionType: string,
+  list: string,
+  item: Record<string, unknown>,
+): string | null {
+  if (sectionType !== 'Footer' || list !== 'menus' || !store) return null
+  const column = footerMenuColumns([item], byHandle(store.menus))[0]
+  return column?.heading || null
+}

@@ -90,4 +90,43 @@ describe('item blocks', () => {
     expect(rows[0]?.id).toBe('announcements-0')
     expect(findItemBlock(old, FIELDS, 'announcements-0')?.at).toBe(0)
   })
+
+  it('never names a block by a stored key: option labels, outside names, numbered fallback', () => {
+    const fields = {
+      socials: {
+        type: 'array',
+        label: 'Social links',
+        getItemSummary: (s: Record<string, unknown>) => String(s.platform ?? ''),
+        arrayFields: {
+          platform: { type: 'select', options: [{ label: 'Instagram', value: 'instagram' }] },
+        },
+      },
+      menus: {
+        type: 'array',
+        label: 'Menus',
+        getItemSummary: (m: Record<string, unknown>) => String(m.heading || m.menu || 'Menu'),
+        arrayFields: { menu: { type: 'text' }, heading: { type: 'text' } },
+      },
+    }
+    const props = {
+      socials: [{ platform: 'instagram' }],
+      menus: [
+        { menu: 'footer-shop', heading: '' },
+        { menu: 'footer-community', heading: '' },
+        { menu: 'gone-menu', heading: '' },
+        { menu: 'footer-shop', heading: 'Our shop' },
+      ],
+    }
+    const nameOf = (list: string, item: Record<string, unknown>) =>
+      list === 'menus'
+        ? ({ 'footer-shop': 'Shop', 'footer-community': 'Community' }[String(item.menu)] ?? null)
+        : null
+    expect(itemBlockRows(props, fields, fallback, nameOf).map((r) => r.title)).toEqual([
+      'Instagram',
+      'Shop',
+      'Community',
+      'Menu 3',
+      'Our shop',
+    ])
+  })
 })

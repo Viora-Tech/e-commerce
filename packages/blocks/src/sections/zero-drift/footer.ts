@@ -70,10 +70,9 @@ const FIELDS = {
     type: 'array',
     label: copy.fields.menus,
     max: 6,
-    getItemSummary: (m: { heading?: unknown; menu?: unknown }) =>
-      (typeof m.heading === 'string' && m.heading) ||
-      (typeof m.menu === 'string' && m.menu) ||
-      copy.menuFallback,
+    // The editor names a block after its menu ("Shop"); never after the stored handle.
+    getItemSummary: (m: { heading?: unknown }) =>
+      (typeof m.heading === 'string' && m.heading) || copy.menuFallback,
     defaultItemProps: { heading: '', menu: 'footer' },
     arrayFields: {
       menu: { type: 'text', label: copy.fields.menu, menuPicker: true },

@@ -34,6 +34,7 @@ import {
 } from '@/lib/customize-liquid-tree'
 import { useCustomizePuck } from '@/lib/customize-puck'
 import { hasSlots, moveOutActions, slotZones } from '@/lib/customize-slots'
+import { storeItemName, useStoreMenus } from '@/lib/customize-store-menus'
 import { useImportedTheme, useLiquidBlocks } from '@/lib/customize-theme-context'
 import AddSectionPopover from './add-section-popover'
 import LiquidSectionBlocks from './liquid-section-blocks'
@@ -88,6 +89,7 @@ export default function SectionTreeItem({
   const reducedMotion = useReducedMotion()
   const importedTheme = useImportedTheme()
   const liquidBlocks = useLiquidBlocks()
+  const storeMenus = useStoreMenus()
   const hovered = useLayerHovered(section.props.id)
   // Containers start open, so what they hold is visible; sections with blocks start closed.
   const [open, setOpen] = useState(() => hasSlots(fields as SlotFields))
@@ -174,7 +176,9 @@ export default function SectionTreeItem({
   const name = sectionName(section, label)
   // Imported sections keep Shopify's own blocks (above); ours turn list items into blocks.
   const ownFields = section.type === 'LiquidSection' ? undefined : fields
-  const itemRows = itemBlockRows(section.props, ownFields, arrayCopy.itemFallback)
+  const itemRows = itemBlockRows(section.props, ownFields, arrayCopy.itemFallback, (list, item) =>
+    storeItemName(storeMenus, section.type, list, item),
+  )
   const itemTypes = itemBlockTypes(section.props, ownFields)
   const hasItems = itemRows.length > 0 || itemTypes.length > 0
   const zones = slotZones(section.props, fields as SlotFields)

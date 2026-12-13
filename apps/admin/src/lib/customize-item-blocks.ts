@@ -72,6 +72,32 @@ function textTitle(item: Item): string | null {
 
 const fieldOf = (fields: Fields, list: string) => (fields?.[list] ?? {}) as ItemFieldLike
 
+/** A stored key, not words: `footer-shop`, `full_bleed`. */
+const KEY_LIKE = /^[a-z0-9]+(?:[_-][a-z0-9]+)+$/
+
+type OptionField = { options?: readonly { label?: unknown; value?: unknown }[] }
+
+/**
+ * The summary as words a person reads: a choice's stored value becomes its option label
+ * ("instagram" → "Instagram"), and a stored key or handle is not a name at all (null).
+ */
+function humanSummary(summary: string, field: ItemFieldLike): string | null {
+  for (const sub of Object.values(field.arrayFields ?? {})) {
+    const option = (sub as OptionField).options?.find((o) => o.value === summary)
+    if (option && typeof option.label === 'string') return option.label
+  }
+  return KEY_LIKE.test(summary) ? null : summary
+}
+
+/** "Announcement 2": the list's own word for one item (its summary of an empty item), numbered. */
+function numberedName(field: ItemFieldLike, at: number, fallback: (index: number) => string) {
+  const word = field.getItemSummary?.({}, at)
+  return word && !KEY_LIKE.test(word) ? `${word} ${at + 1}` : fallback(at)
+}
+
+/** A block's name drawn from outside its settings (a footer Menu block: its menu's name). */
+export type ItemNameOf = (list: string, item: Record<string, unknown>) => string | null
+
 /** The id a row goes by: its `_key`, or the one `withItemKeys` would give it. */
 const keyOf = (item: Item, list: string, at: number) =>
   typeof item[ITEM_KEY] === 'string' && item[ITEM_KEY] !== ''
@@ -86,6 +112,7 @@ export function itemBlockRows(
   props: Props,
   fields: Fields,
   fallback: (index: number) => string,
+  nameOf?: ItemNameOf,
 ): ItemBlockRow[] {
   const lists = blockListKeys(fields).filter((list) => !isLinked(props, list))
   const rows: ItemBlockRow[] = []
@@ -93,11 +120,18 @@ export function itemBlockRows(
     const field = fieldOf(fields, list)
     itemsOf(props, list).forEach((item, at) => {
       const summary = field.getItemSummary?.(item, at)
+      // Its own words, else a name from outside (a menu's), else a readable summary, else
+      // "Announcement 2": never a stored key or handle.
+      const title =
+        textTitle(item) ??
+        nameOf?.(list, item) ??
+        (summary ? humanSummary(summary, field) : null) ??
+        numberedName(field, at, fallback)
       rows.push({
         index: rows.length,
         id: keyOf(item, list, at),
         type: list,
-        title: textTitle(item) ?? (summary || fallback(at)),
+        title,
         typeName: lists.length > 1 ? (field.label ?? list) : null,
         hidden: item[ITEM_HIDDEN] === true,
         list,

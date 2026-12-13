@@ -19,6 +19,7 @@ import {
 } from '@/lib/customize-item-blocks'
 import { useCustomizePuck } from '@/lib/customize-puck'
 import { locateBlock } from '@/lib/customize-slots'
+import { storeItemName, useStoreMenus } from '@/lib/customize-store-menus'
 import { useLiquidBlocks } from '@/lib/customize-theme-context'
 import InspectorHead from './inspector-head'
 import InspectorRemove from './inspector-remove'
@@ -48,6 +49,7 @@ export default function ItemBlockInspector({
   const inspector = useCopy(customizeContent.inspector)
   const arrayCopy = useCopy(customizeContent.array)
   const { setFocus } = useLiquidBlocks()
+  const storeMenus = useStoreMenus()
   const fields = useCustomizePuck((s) => s.config.components[section.type]?.fields)
   const data = useCustomizePuck((s) => s.appState.data as unknown as CustomizeDoc)
   const dispatch = useCustomizePuck((s) => s.dispatch)
@@ -68,7 +70,9 @@ export default function ItemBlockInspector({
   // Render logic
   const place = findItemBlock(section.props, fields, blockId)
   const row = place
-    ? itemBlockRows(section.props, fields, arrayCopy.itemFallback).find((r) => r.id === blockId)
+    ? itemBlockRows(section.props, fields, arrayCopy.itemFallback, (list, item) =>
+        storeItemName(storeMenus, section.type, list, item),
+      ).find((r) => r.id === blockId)
     : undefined
 
   const entries = Object.entries((place?.field.arrayFields ?? {}) as Record<string, Field>).filter(
