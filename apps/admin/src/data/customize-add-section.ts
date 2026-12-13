@@ -35,6 +35,7 @@ export const addSectionContent = {
       media: 'Media',
       engage: 'Engage',
       popups: 'Pop-ups and chat',
+      blocks: 'Blocks',
       more: 'More',
     },
     preview: {
@@ -54,6 +55,8 @@ export const addSectionContent = {
     limit: (max: number) =>
       `This page has ${max} sections, the most one page can hold. Remove or hide one to add another.`,
     descriptions: {
+      KitVideo: 'A video from your files that plays muted on a loop, or with controls',
+      KitCountdown: 'Time left until a date or today’s order cut-off',
       Hero: 'A large banner with a heading, text and a button',
       ImageBanner: 'A full-width image with a caption over it',
       ImageWithText: 'An image next to a heading and a short message',

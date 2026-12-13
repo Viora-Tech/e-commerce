@@ -62,3 +62,25 @@ takes the kit), the `blocks` theme pack and its Add menu group (`section-categor
   arithmetic is pure (`countdown-time.ts`).
 
 Tests: blocks `test/blocks-kit.test.tsx` (7), `theme-packs.test.ts` updated for the pack.
+
+## Piece 3b: fixes after the first look at Video and Countdown
+
+- The Countdown crashed the page it sat on: the kit render passed Puck's whole `puck` prop (functions
+  and the component map) into the client Countdown, so the server render failed ("Functions cannot
+  be passed directly to Client Components"). `kitBlock` now passes only the block's own fields, its
+  `id` and an `editing` flag.
+- In the editor (Customize design mode or Puck) the Countdown always shows: the real time left, or a
+  sample ("2h 14m") once today's cut-off has passed or before the date is set. The live page still
+  hides it after the cut-off when "after" text is blank. Video shows its poster, or an empty frame
+  with "Pick a video file", when it has no file yet.
+- The "minutes from UTC" field is gone. The cut-off is worked out in the store's time zone through
+  `Intl` (`STORE_TIME_ZONE = 'Asia/Kolkata'` in `countdown-time.ts`; the platform has no per-store
+  zone setting yet, analytics uses the same constant).
+- "Cut-off time" is a select of 00:00 to 23:00.
+- Customize › Add section lists kit blocks under their own "Blocks" group with a description each
+  (`apps/admin/src/lib/customize-picker-groups.ts`, `data/customize-add-section.ts`); a test keeps the
+  group equal to `BLOCKS_KIT_SECTIONS`.
+- Checked in the browser on the draft theme: search "Countdown" shows it under Blocks with its line;
+  added to the draft home, the frame shows "Ships today if you order in the next 2h 14m" and the
+  page no longer errors. A kit block placed straight on the page has no section padding; it is meant
+  to sit inside a Group.

@@ -7,7 +7,7 @@
 import type { ComponentConfig, Fields } from '@puckeditor/core'
 import { blocksKitContent as copy } from '../data/blocks-kit'
 import type { BlocksKitSection } from './blocks-kit-types'
-import { inSection, S } from './blocks-theme-fields'
+import { inSection, isEditing, type PuckProp, S } from './blocks-theme-fields'
 
 export { BLOCKS_KIT_SECTIONS, type BlocksKitSection } from './blocks-kit-types'
 
@@ -45,9 +45,29 @@ export const image = (label: string) =>
     },
   }) as const
 
-type Render = (props: Record<string, unknown>) => React.ReactNode
+type Render = (props: Record<string, unknown> & { editing: boolean }) => React.ReactNode
 
-/** A kit block's config: its label, fields and defaults; the render draws `data-block-id`. */
+/** The block's own props (by name) plus `editing`; anything else Puck adds is dropped. */
+const pickProps = (props: Record<string, unknown>, keys: string[], editing: boolean) => ({
+  ...Object.fromEntries(keys.filter((k) => k in props).map((k) => [k, props[k]])),
+  editing,
+})
+
+/** Every hour of the day as a time ("12:00"), for a cut-off picker. */
+export const hours = (label: string) =>
+  ({
+    type: 'select',
+    label,
+    options: Array.from({ length: 24 }, (_, h) => ({
+      label: `${String(h).padStart(2, '0')}:00`,
+      value: h,
+    })),
+  }) as const
+
+/**
+ * A kit block's config: its label, fields and defaults. The render gets `editing` (Puck's canvas
+ * or Customize's store frame), so a block can show a sample there instead of nothing.
+ */
 export const kitBlock = (
   type: BlocksKitSection,
   fields: Record<string, unknown>,
@@ -59,6 +79,9 @@ export const kitBlock = (
     label: copy.labels[type] ?? type,
     fields: fields as Fields,
     defaultProps,
-    render,
+    // Only the block's own fields go on: Puck's `puck` prop holds functions and the component
+    // map, which a client block (Countdown) cannot take across the server boundary.
+    render: ({ puck, ...props }: Record<string, unknown> & { puck?: PuckProp }) =>
+      render(pickProps(props, ['id', ...Object.keys(fields)], isEditing(puck))),
     ...extra,
   }) as ComponentConfig

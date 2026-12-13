@@ -7,6 +7,7 @@ import {
   type CountdownMode,
   cutoffAt,
   deadlineAt,
+  SAMPLE_LEFT,
   shortTime,
   type TimeLeft,
   timeLeft,
@@ -17,20 +18,19 @@ export type KitCountdownProps = {
   mode: CountdownMode
   /** A date and time (ISO, `2026-12-31T18:00+05:30`), for `deadline`. */
   deadline: string
-  /** Today's cut-off hour (0 to 23) and the store's offset from UTC in minutes, for `daily`. */
+  /** Today's cut-off hour (0 to 23) in the store's time zone, for `daily`. */
   cutoffHour: number
-  offsetMinutes: number
   /** Shown while it runs; `{time}` becomes the time left. */
   before: string
   /** Shown once it has passed (blank hides the block). */
   after: string
   look: 'text' | 'boxes'
+  /** In the theme editor: always drawn, with a sample time when the real one has none. */
+  editing?: boolean | undefined
 }
 
-const target = (
-  p: Pick<KitCountdownProps, 'mode' | 'deadline' | 'cutoffHour' | 'offsetMinutes'>,
-  now: number,
-) => (p.mode === 'daily' ? cutoffAt(now, p.cutoffHour, p.offsetMinutes) : deadlineAt(p.deadline))
+const target = (p: Pick<KitCountdownProps, 'mode' | 'deadline' | 'cutoffHour'>, now: number) =>
+  p.mode === 'daily' ? cutoffAt(now, p.cutoffHour) : deadlineAt(p.deadline)
 
 /** A countdown to a date or to today's cut-off, ticking every second once the page is live. */
 export default function KitCountdown({
@@ -38,10 +38,10 @@ export default function KitCountdown({
   mode,
   deadline,
   cutoffHour,
-  offsetMinutes,
   before,
   after,
   look,
+  editing,
 }: KitCountdownProps) {
   // Hooks
   // Null until the browser runs it: the server and the first paint show a placeholder, as the
@@ -49,32 +49,35 @@ export default function KitCountdown({
   const [left, setLeft] = useState<TimeLeft | null | 'pending'>('pending')
 
   useEffect(() => {
-    const when = { mode, deadline, cutoffHour, offsetMinutes }
+    const when = { mode, deadline, cutoffHour }
     const tick = () => setLeft(timeLeft(Date.now(), target(when, Date.now())))
     tick()
     const timer = window.setInterval(tick, 1000)
     return () => window.clearInterval(timer)
-  }, [mode, deadline, cutoffHour, offsetMinutes])
+  }, [mode, deadline, cutoffHour])
 
   // Early returns
-  if (left === null && !after) return null
+  if (left === null && !after && !editing) return null
 
   // Render logic
+  // The editor always shows the running look: the real time, or a sample once it has passed.
+  const shown = editing && (left === null || left === 'pending') ? SAMPLE_LEFT : left
   const units = copy.countdown.units
-  const time = left === 'pending' ? copy.countdown.placeholder : left ? shortTime(left, units) : ''
+  const time =
+    shown === 'pending' ? copy.countdown.placeholder : shown ? shortTime(shown, units) : ''
   const boxes =
-    look === 'boxes' && left !== null && left !== 'pending'
+    look === 'boxes' && shown !== null && shown !== 'pending'
       ? ([
-          [left.days, units.d],
-          [left.hours, units.h],
-          [left.minutes, units.m],
-          [left.seconds, units.s],
+          [shown.days, units.d],
+          [shown.hours, units.h],
+          [shown.minutes, units.m],
+          [shown.seconds, units.s],
         ] as const)
       : null
 
   return (
     <span data-block-id={id} className={`${BK.body} inline-flex items-center gap-2`}>
-      {left === null ? (
+      {shown === null ? (
         after
       ) : boxes ? (
         boxes.map(([n, unit]) => (

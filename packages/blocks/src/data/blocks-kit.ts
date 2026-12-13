@@ -28,14 +28,14 @@ export const blocksKitContent = {
     deadline: 'A date',
     daily: "Today's cut-off",
     deadlineAt: 'Date and time (2026-12-31T18:00+05:30)',
-    cutoffHour: 'Cut-off hour (0 to 23)',
-    offsetMinutes: 'Time zone, minutes from UTC (India 330)',
+    cutoffHour: 'Cut-off time',
     before: 'Text while it runs ({time} is the time left)',
     after: 'Text after it ends (blank hides it)',
     look: 'Look',
     text: 'Text',
     boxes: 'Boxes',
   },
+  video: { empty: 'Pick a video file' },
   countdown: {
     /** Stands in for the time until the page is live, as the theme does. */
     placeholder: '…',

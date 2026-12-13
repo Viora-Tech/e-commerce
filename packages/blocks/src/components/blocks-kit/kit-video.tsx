@@ -1,4 +1,6 @@
+import { blocksKitContent as copy } from '../../data/blocks-kit'
 import { cx } from '../../slot-types'
+import Icon from '../icon'
 
 export type KitVideoProps = {
   id?: string | undefined
@@ -15,6 +17,8 @@ export type KitVideoProps = {
   controls: boolean
   /** The page's main picture (a first hero): loads at once. */
   priority: boolean
+  /** In the theme editor: without a file it shows its poster, or an empty frame to pick one. */
+  editing?: boolean | undefined
 }
 
 const RATIO: Record<KitVideoProps['ratio'], string> = {
@@ -38,12 +42,30 @@ export default function KitVideo({
   autoplay,
   controls,
   priority,
+  editing,
 }: KitVideoProps) {
   // Early returns
-  if (!PLAIN_URL.test(src)) return null
+  const posterUrl = poster?.url && PLAIN_URL.test(poster.url) ? poster.url : undefined
+  const box = cx('block w-full rounded-(--radius) bg-(--muted)', RATIO[ratio] || 'aspect-video')
+  if (!PLAIN_URL.test(src)) {
+    if (!editing) return null
+    return posterUrl ? (
+      <img data-block-id={id} src={posterUrl} alt="" className={cx(box, 'object-cover')} />
+    ) : (
+      <div
+        data-block-id={id}
+        className={cx(
+          box,
+          'flex flex-col items-center justify-center gap-2 text-(--muted-foreground)',
+        )}
+      >
+        <Icon name="play" size={28} />
+        <span className="text-sm">{copy.video.empty}</span>
+      </div>
+    )
+  }
 
   // Render logic
-  const posterUrl = poster?.url && PLAIN_URL.test(poster.url) ? poster.url : undefined
   const phone = PLAIN_URL.test(mobileSrc) ? mobileSrc : null
 
   return (

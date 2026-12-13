@@ -109,6 +109,8 @@ export const PICKER_GROUPS = [
     ],
   },
   { id: 'popups', types: ['SignupPopup', 'WhatsappChat', 'MobileDock'] },
+  // The shared Blocks kit (`@commerce/blocks` sections/blocks-kit-types.ts, a test keeps it equal).
+  { id: 'blocks', types: ['KitVideo', 'KitCountdown'] },
 ] as const satisfies readonly { id: string; types: readonly string[] }[]
 
 /**
