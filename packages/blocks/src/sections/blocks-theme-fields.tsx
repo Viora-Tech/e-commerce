@@ -16,6 +16,7 @@ import type { SectionMetadata } from './dynamic'
 
 export const BLOCKS_THEME_SECTIONS = [
   'BlocksFooter',
+  'BlocksAnnouncementBar',
   'BlocksGroup',
   'BlocksHeading',
   'BlocksText',
@@ -31,8 +32,16 @@ export const BLOCKS_THEME_SECTIONS = [
 export type BlocksThemeSection = (typeof BLOCKS_THEME_SECTIONS)[number]
 export type BlocksThemeProps = Record<BlocksThemeSection, Record<string, unknown>>
 
-/** What a group (and the footer) takes: every block and group, never another footer. */
-export const BLOCKS_IN_GROUPS: string[] = BLOCKS_THEME_SECTIONS.filter((t) => t !== 'BlocksFooter')
+/** The page sections (each a "section is a Group" wrapper); everything else goes inside them. */
+export const BLOCKS_PAGE_SECTIONS: readonly BlocksThemeSection[] = [
+  'BlocksFooter',
+  'BlocksAnnouncementBar',
+]
+
+/** What a group (and a section) takes: every block and group, never a section. */
+export const BLOCKS_IN_GROUPS: string[] = BLOCKS_THEME_SECTIONS.filter(
+  (t) => !BLOCKS_PAGE_SECTIONS.includes(t),
+)
 
 export const f = copy.fields
 const labels = copy.labels
@@ -255,14 +264,18 @@ export const groupLayoutFields = () => ({
   stackOnPhone: L(yesNo(f.stackOnPhone)),
 })
 
+/** A section's own settings: under Content (before Layout) and under Size. */
+type SectionExtra = { content?: Record<string, unknown>; size?: Record<string, unknown> }
+
 /**
  * A section that works like a group (`BlocksSectionGroup`): its slot, the Group block's Layout,
  * Size → Content width, then (after Appearance) top and bottom padding. Only the Footer uses it
  * now; a later Header or Hero takes the same shape.
  */
-export const sectionGroupShape = () => ({
+export const sectionGroupShape = (extra: SectionExtra = {}) => ({
   fields: {
     content: slot,
+    ...extra.content,
     ...groupLayoutFields(),
     contentWidth: inSection(
       S.size,
@@ -271,6 +284,7 @@ export const sectionGroupShape = () => ({
         ['full', f.full],
       ]),
     ),
+    ...extra.size,
   },
   after: {
     paddingTop: inSection(S.padding, px(f.paddingTop, 240)),

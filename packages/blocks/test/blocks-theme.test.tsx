@@ -17,7 +17,11 @@ import {
   sectionLayout,
 } from '../src/components/blocks-theme/blocks-theme-styles'
 import { BLOCKS_THEME_PACK, createBlocksConfig, sectionCategories } from '../src/puck-config'
-import { BLOCKS_IN_GROUPS, BLOCKS_THEME_SECTIONS } from '../src/sections/blocks-theme'
+import {
+  BLOCKS_IN_GROUPS,
+  BLOCKS_PAGE_SECTIONS,
+  BLOCKS_THEME_SECTIONS,
+} from '../src/sections/blocks-theme'
 import { renderBlock } from '../src/slots'
 
 type Components = Record<string, ComponentConfig | undefined>
@@ -221,7 +225,9 @@ describe('Blocks theme Colours settings', () => {
     for (const type of BLOCKS_THEME_SECTIONS) {
       const fields = components[type]?.fields ?? {}
       const names = Object.keys(fields)
-      expect(names.at(-1), type).toBe(type === 'BlocksFooter' ? 'paddingBottom' : 'padding')
+      expect(names.at(-1), type).toBe(
+        BLOCKS_PAGE_SECTIONS.includes(type) ? 'paddingBottom' : 'padding',
+      )
       const colours = fields.colours as unknown as {
         section?: string
         flat?: boolean

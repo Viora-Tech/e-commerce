@@ -221,3 +221,19 @@ settings, so blocks and groups added straight into the Footer follow them.
   old markup. Core `BLOCKS_DEFAULTS` footer matches (admin parity test).
 - The blocks package copy has no Hindi overlay (none of its field labels have one); the three new
   labels (Content width, Page, Full) are in `data/blocks-theme.ts` like the others.
+
+## Blocks page sections (8, one commit each)
+
+Every section is a "section is a Group" wrapper: `sectionGroupShape(extra)` for its settings,
+`BlocksSectionFrame` (`components/blocks-theme/blocks-section-frame.tsx`) for its element,
+colours and optional backdrop and trailing controls, and starting content built from the
+blocks' own defaults (`sections/blocks-theme-page.tsx`). `BLOCKS_PAGE_SECTIONS` lists the
+sections; `BLOCKS_IN_GROUPS` (what a group or section slot takes) leaves them out. Page tests:
+`packages/blocks/test/blocks-theme-page.test.tsx`. Design patterns are our own layouts after
+Tailark and shadcn/ui blocks (MIT, patterns only, no code copied).
+
+1. **Announcement bar** (`BlocksAnnouncementBar`): accent tone (`toneVars('inverse')`: the
+   theme's `--primary` behind `--primary-foreground`), a centred row holding a Text block; Link
+   (whole bar, safe links only) and "Shoppers can close it" (`BlocksDismiss`, remembered for
+   the visit in sessionStorage, inert in the editor). Allowed in the header group
+   (`GROUP_SECTIONS.header` in core). Layers glyph: megaphone.

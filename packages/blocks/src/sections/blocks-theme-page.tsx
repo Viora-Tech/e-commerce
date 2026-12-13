@@ -1,0 +1,94 @@
+import type { ComponentConfig } from '@puckeditor/core'
+import BlocksDismiss from '../components/blocks-theme/blocks-dismiss'
+import BlocksSectionFrame, {
+  type BlocksSectionFrameProps,
+} from '../components/blocks-theme/blocks-section-frame'
+import { blocksSectionsContent as sc } from '../data/blocks-theme-sections'
+import {
+  type BlocksThemeSection,
+  block,
+  C,
+  isEditing,
+  type PuckProp,
+  SECTION_GROUP_DEFAULTS,
+  sectionGroupShape,
+  yesNo,
+} from './blocks-theme-fields'
+
+/**
+ * SOURCE OF TRUTH KEYWORDS: Blocks theme page sections, announcement bar
+ * WHAT:  The Blocks theme's page sections beside the Footer: each one a "section is a Group"
+ *        wrapper (`sectionGroupShape` + `BlocksSectionFrame`) holding nested groups and small
+ *        blocks, so Layers mirrors the page and every piece follows the Blocks tokens. A new
+ *        section starts with finished-looking content built from the blocks' own defaults.
+ * WHERE: `./blocks-theme.tsx` merges these into `blocksThemeSections`.
+ */
+
+type Configs = Record<string, ComponentConfig>
+type Child = { type: string; props: Record<string, unknown> }
+
+/** A child block for a section's starting content: the block's own defaults, then `props`. */
+const nodeOf =
+  (leaves: Configs) =>
+  (type: BlocksThemeSection, props: Record<string, unknown> = {}): Child => ({
+    type,
+    props: { ...(leaves[type]?.defaultProps as Record<string, unknown> | undefined), ...props },
+  })
+
+type FrameRender = (p: Record<string, unknown> & { puck?: PuckProp }) => BlocksSectionFrameProps
+
+/** A section config: its shape, its defaults (over a page-width column) and how it frames. */
+const section = (
+  type: BlocksThemeSection,
+  shape: ReturnType<typeof sectionGroupShape>,
+  defaults: Record<string, unknown>,
+  frame: FrameRender,
+) =>
+  block(
+    type,
+    { ...shape, padding: false },
+    { ...SECTION_GROUP_DEFAULTS, ...defaults },
+    (p) => <BlocksSectionFrame {...frame(p)} />,
+    {},
+    true,
+  )
+
+/** The Blocks theme's page sections, built over the leaf blocks (`leaves`) they start with. */
+export function blocksPageSections(leaves: Configs): Configs {
+  const node = nodeOf(leaves)
+  return {
+    BlocksAnnouncementBar: section(
+      'BlocksAnnouncementBar',
+      sectionGroupShape({
+        content: {
+          href: C({ type: 'text', label: sc.fields.sectionLink }),
+          dismissible: C(yesNo(sc.fields.dismissible)),
+        },
+      }),
+      {
+        content: [node('BlocksText', { body: sc.defaults.announcement })],
+        direction: 'row',
+        stackOnPhone: false,
+        align: 'center',
+        justify: 'center',
+        gap: 16,
+        paddingTop: 10,
+        paddingBottom: 10,
+        href: '',
+        dismissible: false,
+      },
+      ({ puck, href, dismissible, ...p }) => ({
+        ...(p as unknown as BlocksSectionFrameProps),
+        as: 'aside',
+        slot: 'announcement-bar',
+        tone: 'inverse',
+        href: href as string,
+        className: 'text-center [&_p]:text-sm',
+        data: dismissible ? { 'data-dismissible': '' } : undefined,
+        trailing: dismissible ? (
+          <BlocksDismiss sectionId={String(p.id ?? '')} editing={isEditing(puck)} />
+        ) : null,
+      }),
+    ),
+  }
+}

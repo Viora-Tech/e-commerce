@@ -38,6 +38,7 @@ import {
   segments,
   slot,
 } from './blocks-theme-fields'
+import { blocksPageSections } from './blocks-theme-page'
 import type { SectionMetadata } from './dynamic'
 import { imageField } from './framed'
 import { inlineRichtext, inlineText, type RichtextExtensions } from './inline-fields'
@@ -58,6 +59,7 @@ import { inlineRichtext, inlineText, type RichtextExtensions } from './inline-fi
 
 export {
   BLOCKS_IN_GROUPS,
+  BLOCKS_PAGE_SECTIONS,
   BLOCKS_THEME_SECTIONS,
   type BlocksThemeProps,
   type BlocksThemeSection,
@@ -95,7 +97,7 @@ export function blocksThemeSections(
     props: { ...props, resolved: await brand() },
     readOnly: { resolved: true },
   })
-  return {
+  const leaves: Record<string, ComponentConfig> = {
     BlocksFooter: block(
       'BlocksFooter',
       { ...sectionGroupShape(), padding: false },
@@ -371,4 +373,5 @@ export function blocksThemeSections(
       ),
     ),
   }
+  return { ...leaves, ...blocksPageSections(leaves) } as Record<BlocksThemeSection, ComponentConfig>
 }

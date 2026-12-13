@@ -17,6 +17,7 @@ export const blocksThemeContent = {
     BlocksCopyright: 'Copyright',
     BlocksPaymentIcons: 'Payment icons',
     BlocksDivider: 'Divider',
+    BlocksAnnouncementBar: 'Announcement bar',
   },
   fields: {
     content: 'Blocks',

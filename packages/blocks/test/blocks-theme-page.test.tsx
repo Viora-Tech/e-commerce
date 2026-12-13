@@ -1,0 +1,59 @@
+import type { ComponentConfig } from '@puckeditor/core'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it } from 'vitest'
+import { createBlocksConfig } from '../src/puck-config'
+import { BLOCKS_IN_GROUPS, BLOCKS_PAGE_SECTIONS } from '../src/sections/blocks-theme'
+import { renderBlock } from '../src/slots'
+
+type Item = { type: string; props: Record<string, unknown> }
+const components = createBlocksConfig(async () => []).components as unknown as Record<
+  string,
+  ComponentConfig & { defaultProps?: Record<string, unknown> }
+>
+
+/** A section as a new one from the Add panel starts, ids filled in as Puck does on insert. */
+function fresh(type: string, props: Record<string, unknown> = {}): Item {
+  let n = 0
+  const withIds = (item: Item): Item => {
+    const next: Record<string, unknown> = { ...item.props, id: `${item.type}-${n++}` }
+    for (const [key, value] of Object.entries(next))
+      if (Array.isArray(value) && value.every((v) => v && typeof v === 'object' && 'type' in v))
+        next[key] = (value as Item[]).map(withIds)
+    return { type: item.type, props: next }
+  }
+  return withIds({ type, props: { ...components[type]?.defaultProps, ...props } })
+}
+
+const html = (item: Item, puck: Record<string, unknown> = {}) =>
+  renderToStaticMarkup(renderBlock(item as never, components as never, puck) as never)
+
+describe('Blocks page sections', () => {
+  it('are sections, never offered inside a group', () => {
+    for (const type of BLOCKS_PAGE_SECTIONS) {
+      expect(BLOCKS_IN_GROUPS, type).not.toContain(type)
+      expect(components[type]?.label, type).toBeTruthy()
+    }
+  })
+
+  it('start an announcement bar as a centred accent row with its text', () => {
+    const out = html(fresh('BlocksAnnouncementBar'))
+    expect(out).toContain('data-slot="announcement-bar"')
+    expect(out).toContain('--background:var(--primary)')
+    expect(out).toContain('Free shipping on prepaid orders across India')
+    expect(out).toContain('flex flex-row items-center justify-center')
+    expect(out).not.toContain('data-dismissible')
+    expect(out).not.toContain('<a ')
+  })
+
+  it('links the whole bar and offers a close button when asked', () => {
+    const out = html(
+      fresh('BlocksAnnouncementBar', { href: '/collections/all', dismissible: true }),
+    )
+    expect(out).toContain('href="/collections/all"')
+    expect(out).toContain('data-dismissible=""')
+    expect(out).toContain('aria-label="Close"')
+    expect(html(fresh('BlocksAnnouncementBar', { href: 'javascript:alert(1)' }))).not.toContain(
+      'javascript:',
+    )
+  })
+})

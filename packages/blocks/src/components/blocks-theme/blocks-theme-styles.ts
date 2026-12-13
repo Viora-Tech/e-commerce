@@ -92,6 +92,7 @@ export const BLOCK_COLOUR_KEYS: Record<string, readonly ColourKey[]> = {
   BlocksCopyright: ['text'],
   BlocksPaymentIcons: ['text', 'pill'],
   BlocksDivider: ['line'],
+  BlocksAnnouncementBar: ['background', 'text'],
 }
 
 /**
