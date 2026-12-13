@@ -436,6 +436,10 @@ the end. One commit each:
   24rem wide, cropped to what it draws (`contentBox`) and enlarged to about 60% of the pane.
   Divider, Spacer and Group say "No preview available". The name and Add button are gone (a row
   click adds).
+- 9860ad1eb: the top "Add block" in a slot inserts at index 0 ("Goes inside Newsletter, at the
+  start"); it still passed the end index from when it sat at the bottom. List "Add block" rows
+  (Social icons, imported blocks) still append. The block preview grows at most 1.75x
+  (`BLOCK_MAX_SCALE`), so a button shows near its real size.
 
 Checked in the browser (my own tab, nothing saved, all test edits undone). Footer > Top > Brand
 plus six Groups reaches level 8. That group's "Add block" is grey with the tooltip. Pasting a
