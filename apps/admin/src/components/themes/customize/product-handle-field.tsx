@@ -1,6 +1,6 @@
 'use client'
 
-import { ChevronDown, Package, X } from '@commerce/ui/icons'
+import { ChevronDown, FolderOpen, Package, X } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import {
   Command,
@@ -19,28 +19,33 @@ import { searchLinkTargets } from '@/lib/customize-link-targets'
 import type { LinkTarget } from '@/lib/customize-links'
 
 type ProductHandleFieldProps = {
+  /** What it picks: a product (the default) or a collection (the Blocks Product grid). */
+  kind?: 'product' | 'collection' | undefined
   id?: string | undefined
   value: string | undefined
   onChange: (handle: string) => void
   readOnly?: boolean | undefined
 }
 
-/** `/products/<handle>` → `<handle>`. */
+/** `/products/<handle>` or `/collections/<handle>` → `<handle>`. */
 const handleOf = (target: LinkTarget) =>
-  decodeURIComponent(target.href.replace(/^\/products\//, ''))
+  decodeURIComponent(target.href.replace(/^\/(products|collections)\//, ''))
 
 /**
- * Picks one product for the Product card element: a searchable list of the
- * store's products (the link picker's product search), stored as its handle.
+ * Picks one product for the Product card element (or one collection, `kind`): a searchable list
+ * of the store's products or collections (the link picker's search), stored as its handle.
  */
 export default function ProductHandleField({
+  kind = 'product',
   id,
   value,
   onChange,
   readOnly,
 }: ProductHandleFieldProps) {
   // Hooks
-  const copy = useCopy(customizeContent.productPicker)
+  const copy = useCopy(
+    kind === 'collection' ? customizeContent.collectionPicker : customizeContent.productPicker,
+  )
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<LinkTarget[] | null>(null)
@@ -50,24 +55,25 @@ export default function ProductHandleField({
     if (!open) return
     let active = true
     setResults(null)
-    searchLinkTargets('product', query)
+    searchLinkTargets(kind, query)
       .then((rows) => active && setResults(rows))
       .catch(() => active && setResults([]))
     return () => {
       active = false
     }
-  }, [open, query])
+  }, [open, query, kind])
 
   useEffect(() => {
     if (!value) return setCurrent(null)
     let active = true
-    searchLinkTargets('product', value)
+    // Collections are searched by title, so look the handle up in the whole list.
+    searchLinkTargets(kind, kind === 'product' ? value : '')
       .then((rows) => active && setCurrent(rows.find((r) => handleOf(r) === value) ?? null))
       .catch(() => undefined)
     return () => {
       active = false
     }
-  }, [value])
+  }, [value, kind])
 
   // Event handlers
   const handlePick = (target: LinkTarget) => {
@@ -78,6 +84,7 @@ export default function ProductHandleField({
 
   // Render logic
   const label = current?.title ?? value ?? ''
+  const Icon = kind === 'collection' ? FolderOpen : Package
 
   return (
     <div className="flex items-center gap-1">
@@ -95,7 +102,7 @@ export default function ProductHandleField({
               <Image src={current.imageUrl} alt="" fill sizes="1.25rem" className="object-cover" />
             </span>
           ) : (
-            <Package
+            <Icon
               aria-hidden
               weight="regular"
               className="size-3.5 shrink-0 text-muted-foreground"
@@ -133,7 +140,7 @@ export default function ProductHandleField({
                       />
                     </span>
                   ) : (
-                    <Package aria-hidden weight="regular" className="size-3.5" />
+                    <Icon aria-hidden weight="regular" className="size-3.5" />
                   )}
                   <span className="truncate">{target.title}</span>
                 </CommandItem>

@@ -24,6 +24,10 @@ export const blocksThemeContent = {
     BlocksCartIcon: 'Cart icon',
     BlocksMobileMenu: 'Phone menu',
     BlocksHero: 'Hero',
+    BlocksBadge: 'Badge',
+    BlocksProductCard: 'Product card',
+    BlocksProductGrid: 'Product grid',
+    BlocksFeaturedProducts: 'Featured products',
   },
   fields: {
     content: 'Blocks',

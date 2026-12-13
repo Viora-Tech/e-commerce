@@ -19,6 +19,7 @@ import BlocksText from '../components/blocks-theme/blocks-text'
 import BkSeparator from '../components/blocks-theme/ui/bk-separator'
 import { blocksThemeContent as copy } from '../data/blocks-theme'
 import { blocksSectionsContent as sc } from '../data/blocks-theme-sections'
+import { type BlocksProductsLoader, blocksCommerceLeaves } from './blocks-theme-commerce'
 import {
   type BlocksThemeSection,
   block,
@@ -42,9 +43,11 @@ import {
 } from './blocks-theme-fields'
 import { blocksExtraLeaves, menuResolver } from './blocks-theme-leaves'
 import { blocksPageSections } from './blocks-theme-page'
+import { blocksStoreSections } from './blocks-theme-page-store'
 import type { SectionMetadata } from './dynamic'
 import { imageField } from './framed'
 import { inlineRichtext, inlineText, type RichtextExtensions } from './inline-fields'
+import type { SingleProductLoader } from './library'
 
 /**
  * SOURCE OF TRUTH KEYWORDS: Blocks theme, BlocksFooter, BlocksGroup, group and block system
@@ -80,6 +83,10 @@ type Options = {
   loadMenu?: BlocksMenuLoader | undefined
   loadBrand?: BlocksBrandLoader | undefined
   richtextExtensions?: RichtextExtensions | undefined
+  /** Products for the Product grid (a collection's, or the newest). */
+  loadProducts?: BlocksProductsLoader | undefined
+  /** One product for the Product card. */
+  loadProduct?: SingleProductLoader | undefined
 }
 
 /** The store's name and logo once per render (Logo and Copyright share it). */
@@ -379,6 +386,9 @@ export function blocksThemeSections(
       ),
     ),
   }
-  Object.assign(leaves, blocksExtraLeaves(options))
-  return { ...leaves, ...blocksPageSections(leaves) } as Record<BlocksThemeSection, ComponentConfig>
+  Object.assign(leaves, blocksExtraLeaves(options), blocksCommerceLeaves(options))
+  return { ...leaves, ...blocksPageSections(leaves), ...blocksStoreSections(leaves) } as Record<
+    BlocksThemeSection,
+    ComponentConfig
+  >
 }

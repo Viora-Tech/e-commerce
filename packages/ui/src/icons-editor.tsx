@@ -40,14 +40,15 @@ import {
   LayoutTwoColumnIcon as EdSplit,
   DashboardSquare02Icon as EdSquaresFour,
   SparklesIcon as EdStarFour,
+  Store01Icon as EdStore,
   BrowserIcon as EdTabs,
   Tag01Icon as EdTag,
   TextAlignCenterIcon as EdTextAlignCenter,
   TextAlignJustifyCenterIcon as EdTextAlignJustify,
   TextAlignLeftIcon as EdTextAlignLeft,
   TextAlignRightIcon as EdTextAlignRight,
-  UserIcon as EdUser,
   Heading01Icon as EdTextH,
+  UserIcon as EdUser,
   AlertCircleIcon as EdWarningCircle,
 } from '@hugeicons/core-free-icons'
 import { defineIcon } from './lib/icon'
@@ -112,5 +113,6 @@ export const editorGlyphs = {
   // Blocks theme blocks with no glyph above.
   account: defineIcon(EdUser, 'GlyphAccount'),
   menuDrawer: defineIcon(EdMenuDrawer, 'GlyphMenuDrawer'),
+  store: defineIcon(EdStore, 'GlyphStore'),
 } as const
 export type EditorGlyph = keyof typeof editorGlyphs

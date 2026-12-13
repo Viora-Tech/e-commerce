@@ -38,6 +38,10 @@ const KINDS: Record<string, SectionKind> = {
   BlocksCartIcon: 'product',
   BlocksMobileMenu: 'text',
   BlocksHero: 'media',
+  BlocksBadge: 'text',
+  BlocksProductCard: 'product',
+  BlocksProductGrid: 'product',
+  BlocksFeaturedProducts: 'product',
   Multicolumn: 'layout',
   BentoGrid: 'layout',
   MainPage: 'text',
@@ -282,6 +286,10 @@ const EXTRA_GLYPHS: Record<string, EditorGlyph> = {
   BlocksCartIcon: 'cart',
   BlocksMobileMenu: 'menuDrawer',
   BlocksHero: 'spotlight',
+  BlocksBadge: 'badge',
+  BlocksProductCard: 'package',
+  BlocksProductGrid: 'grid',
+  BlocksFeaturedProducts: 'store',
 }
 
 /** The glyph a section type shows, from the one editor glyph family (`handle`: see `sectionKind`). */
@@ -337,6 +345,7 @@ const GLYPH_KEYS = new Set<string>([
   'copyright',
   'account',
   'menuDrawer',
+  'store',
 ] satisfies EditorGlyph[])
 
 function isGlyph(key: string): key is EditorGlyph {

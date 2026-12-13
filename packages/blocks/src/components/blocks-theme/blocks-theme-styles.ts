@@ -99,6 +99,10 @@ export const BLOCK_COLOUR_KEYS: Record<string, readonly ColourKey[]> = {
   BlocksCartIcon: ['text', 'button', 'buttonText'],
   BlocksMobileMenu: ['text'],
   BlocksHero: ['background', 'text'],
+  BlocksBadge: ['button', 'buttonText'],
+  BlocksProductCard: ['text'],
+  BlocksProductGrid: ['text'],
+  BlocksFeaturedProducts: ['background', 'text'],
 }
 
 /**

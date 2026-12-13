@@ -110,7 +110,10 @@ export const PICKER_GROUPS = [
   },
   { id: 'popups', types: ['SignupPopup', 'WhatsappChat', 'MobileDock'] },
   // The shared Blocks kit (`@commerce/blocks` sections/blocks-kit-types.ts, a test keeps it equal).
-  { id: 'blocks', types: ['KitVideo', 'KitCountdown'] },
+  {
+    id: 'blocks',
+    types: ['KitVideo', 'KitCountdown', 'KitCarousel', 'KitMarquee', 'KitTabs', 'KitAccordion'],
+  },
 ] as const satisfies readonly { id: string; types: readonly string[] }[]
 
 /**
@@ -120,6 +123,7 @@ export const PICKER_GROUPS = [
 export const BLOCKS_PICKER_LEADS: Partial<Record<(typeof PICKER_GROUPS)[number]['id'], string[]>> =
   {
     hero: ['BlocksHero'],
+    products: ['BlocksFeaturedProducts'],
     promo: ['BlocksAnnouncementBar'],
   }
 

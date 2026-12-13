@@ -307,3 +307,28 @@ Tailark and shadcn/ui blocks (MIT, patterns only, no code copied).
 - **"Issues" in the dev overlay.** One was ours: `renderBlock` keyed every block by
   `props.id ?? ''`, so a section's starting content drawn without ids (the Add panel preview) gave
   every sibling the key `''`. A block without an id now gets no key.
+
+### Section 4: Featured products (with Badge, Product card, Product grid)
+
+- **Featured products** (`BlocksFeaturedProducts`, `sections/blocks-theme-page-store.tsx`): a
+  section group that starts with a heading row (Heading "Featured products" and a "View all" link
+  button to `/collections/all`, kept on one row on a phone) and a Product grid of 4. Replaces the
+  older Featured products in the Blocks pack (`PACK_REPLACES`) and leads the Products category.
+- **New blocks** (`sections/blocks-theme-commerce.tsx`), components in
+  `components/blocks-theme/` with class strings in `blocks-commerce-styles.ts`:
+  - *Badge*: shadcn Badge (Filled, Soft, Outline).
+  - *Product card*: one chosen product (`productHandle`, the existing product picker): picture
+    (Square, Portrait, Landscape) with a sale, sold out or pre-order badge, brand (optional),
+    title and the shared `Price` (market pricing kept; its older `.price` classes restyled with
+    `!` overrides to the Blocks tokens).
+  - *Product grid*: a collection's products, or the newest when none is picked (new collection
+    picker: `collectionPicker` on the field, `ProductHandleField kind="collection"`); 1 to 24
+    products; Grid (2 to 6 columns, 1 or 2 on a phone) or Carousel (scroll-snap row, about 70%
+    wide cards on a phone, no script); gap; the card settings.
+  - Data from `loadProducts` / `loadProduct`, now passed to `blocksThemeSections`. With nothing to
+    show, the editor draws stand-in cards and a hint; the live site draws nothing.
+- Admin: kinds and glyphs (new `store` glyph for the section), Add panel description.
+- Checked in the browser: added from the Add panel, real products, picked a collection, carousel
+  on the phone frame; then removed again. Product photos do not load on localhost for any theme
+  (the old theme's collection page shows the same), so that is not this change.
+- Tests: `packages/blocks/test/blocks-theme-store.test.tsx`.

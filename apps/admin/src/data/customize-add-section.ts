@@ -57,6 +57,10 @@ export const addSectionContent = {
     descriptions: {
       KitVideo: 'A video from your files that plays muted on a loop, or with controls',
       KitCountdown: 'Time left until a date or today’s order cut-off',
+      KitCarousel: 'Blocks or groups side by side that swipe, with arrows, dots and autoplay',
+      KitMarquee: 'Blocks that scroll past on a loop, for logos or short messages',
+      KitTabs: 'Tabs that each hold their own blocks, one shown at a time',
+      KitAccordion: 'Rows that open and close, for questions or details',
       Hero: 'A large banner with a heading, text and a button',
       ImageBanner: 'A full-width image with a caption over it',
       ImageWithText: 'An image next to a heading and a short message',
@@ -67,6 +71,8 @@ export const addSectionContent = {
         'Logo, menu, search, account and cart icons, sticky, with a phone menu drawer, built from blocks',
       BlocksHero:
         'A big heading, text and two buttons over an image or video with an overlay, built from blocks',
+      BlocksFeaturedProducts:
+        'A heading with a View all link and product cards from a collection, as a grid or carousel, built from blocks',
       RichText: 'A block of formatted text',
       Multicolumn: 'Several columns of text with an icon or image each',
       Testimonials: 'Customer quotes in a row or carousel',

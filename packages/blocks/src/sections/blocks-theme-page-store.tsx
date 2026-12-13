@@ -1,0 +1,51 @@
+import type { BlocksSectionFrameProps } from '../components/blocks-theme/blocks-section-frame'
+import { blocksSectionsContent as sc } from '../data/blocks-theme-sections'
+import { sectionGroupShape } from './blocks-theme-fields'
+import { type Configs, nodeOf, section } from './blocks-theme-page'
+
+/**
+ * SOURCE OF TRUTH KEYWORDS: Blocks theme store sections, featured products
+ * WHAT:  The Blocks theme's page sections that show the store's catalogue (Featured products …),
+ *        each a "section is a Group" wrapper like the hero (`./blocks-theme-page.tsx`) that starts
+ *        with finished content built from the store blocks (`./blocks-theme-commerce.tsx`).
+ * WHERE: `./blocks-theme.tsx` merges these into `blocksThemeSections`.
+ */
+
+/** The heading row a catalogue section starts with: the heading, then a "View all" link. */
+const headingRow = (node: ReturnType<typeof nodeOf>, heading: string, href: string) =>
+  node('BlocksGroup', {
+    direction: 'row',
+    justify: 'between',
+    align: 'end',
+    wrap: true,
+    stackOnPhone: false,
+    gap: 16,
+    content: [
+      node('BlocksHeading', { text: heading, size: 'h2' }),
+      node('BlocksButton', { label: sc.defaults.viewAll, href, variant: 'link' }),
+    ],
+  })
+
+export function blocksStoreSections(leaves: Configs): Configs {
+  const node = nodeOf(leaves)
+  return {
+    BlocksFeaturedProducts: section(
+      'BlocksFeaturedProducts',
+      sectionGroupShape(),
+      {
+        content: [
+          headingRow(node, sc.defaults.featuredHeading, '/collections/all'),
+          node('BlocksProductGrid'),
+        ],
+        gap: 32,
+        paddingTop: 64,
+        paddingBottom: 64,
+      },
+      (p) => ({
+        ...(p as unknown as BlocksSectionFrameProps),
+        as: 'section',
+        slot: 'blocks-featured-products',
+      }),
+    ),
+  }
+}

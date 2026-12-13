@@ -1,0 +1,116 @@
+import type { ComponentConfig } from '@puckeditor/core'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it, vi } from 'vitest'
+import { createBlocksConfig } from '../src/puck-config'
+import { BLOCKS_IN_GROUPS, BLOCKS_PAGE_SECTIONS } from '../src/sections/blocks-theme'
+import { renderBlock } from '../src/slots'
+import type { CardProduct } from '../src/types'
+
+type Item = { type: string; props: Record<string, unknown> }
+
+const product = (n: number, extra: Partial<CardProduct> = {}): CardProduct => ({
+  id: `p${n}`,
+  handle: `mouse-${n}`,
+  title: `Mouse ${n}`,
+  vendor: 'Lamzu',
+  productType: 'Mice',
+  pricePaise: 499900,
+  mrpPaise: 599900,
+  available: 10,
+  images: [{ url: `https://cdn.test/m${n}.jpg`, alt: null }],
+  ...extra,
+})
+
+const loadProducts = vi.fn(async ({ limit }: { limit: number }) =>
+  [1, 2, 3, 4, 5, 6].slice(0, limit).map((n) => product(n)),
+)
+const loadProduct = vi.fn(async (handle: string) => (handle === 'mouse-1' ? product(1) : null))
+const config = createBlocksConfig(loadProducts, { loadProduct })
+const components = config.components as unknown as Record<
+  string,
+  ComponentConfig & { defaultProps?: Record<string, unknown> }
+>
+
+const html = (item: Item, puck: Record<string, unknown> = {}) =>
+  renderToStaticMarkup(renderBlock(item as never, components as never, puck) as never)
+const leaf = (type: string, props: Record<string, unknown> = {}): Item => ({
+  type,
+  props: { ...components[type]?.defaultProps, id: `${type}-1`, ...props },
+})
+const resolve = async (type: string, props: Record<string, unknown>) => {
+  const config = components[type]
+  const result = await config?.resolveData?.(
+    { props: { ...config.defaultProps, ...props } } as never,
+    {} as never,
+  )
+  return (result as { props: Record<string, unknown> }).props
+}
+const editing = { metadata: { designMode: true } }
+
+describe('Blocks store blocks', () => {
+  it('are blocks a group takes, and Featured products is a page section', () => {
+    for (const type of ['BlocksBadge', 'BlocksProductCard', 'BlocksProductGrid'])
+      expect(BLOCKS_IN_GROUPS, type).toContain(type)
+    expect(BLOCKS_PAGE_SECTIONS).toContain('BlocksFeaturedProducts')
+  })
+
+  it('draws a badge as a small pill, nothing without words', () => {
+    expect(html(leaf('BlocksBadge'))).toContain('data-slot="badge"')
+    expect(html(leaf('BlocksBadge'))).toContain('>New<')
+    expect(html(leaf('BlocksBadge', { text: ' ' }))).toBe('')
+  })
+
+  it('fills a grid with the newest products, or a named collection', async () => {
+    const props = await resolve('BlocksProductGrid', { limit: 3 })
+    expect(loadProducts).toHaveBeenLastCalledWith({ collectionHandle: undefined, limit: 3 })
+    const out = html(leaf('BlocksProductGrid', props))
+    expect(out.match(/data-slot="product-card"/g)).toHaveLength(3)
+    expect(out).toContain('href="/products/mouse-2"')
+    expect(out).toContain('src="https://cdn.test/m1.jpg"')
+    expect(out).toContain('grid-cols-2 md:grid-cols-3 lg:grid-cols-4')
+    await resolve('BlocksProductGrid', { collectionHandle: ' mice ', limit: 2 })
+    expect(loadProducts).toHaveBeenLastCalledWith({ collectionHandle: 'mice', limit: 2 })
+  })
+
+  it('scrolls sideways as a carousel', async () => {
+    const props = await resolve('BlocksProductGrid', { layout: 'carousel' })
+    const out = html(leaf('BlocksProductGrid', props))
+    expect(out).toContain('data-slot="product-carousel"')
+    expect(out).toContain('snap-x')
+  })
+
+  it('shows stand-in cards and a hint only in the editor when there are no products', () => {
+    const empty = leaf('BlocksProductGrid', { resolved: [], limit: 4 })
+    expect(html(empty)).toBe('')
+    const out = html(empty, editing)
+    expect(out.match(/data-placeholder=""/g)).toHaveLength(4)
+    expect(out).toContain('No products to show yet')
+  })
+
+  it('marks sold out products and hides the badge when turned off', () => {
+    const soldOut = leaf('BlocksProductGrid', { resolved: [product(1, { available: 0 })] })
+    expect(html(soldOut)).toContain('Sold out')
+    expect(html({ ...soldOut, props: { ...soldOut.props, showBadge: false } })).not.toContain(
+      'Sold out',
+    )
+  })
+
+  it('draws one chosen product as a card, a hint in the editor when none is chosen', async () => {
+    const props = await resolve('BlocksProductCard', { productHandle: 'mouse-1' })
+    expect(html(leaf('BlocksProductCard', props))).toContain('Mouse 1')
+    const none = leaf('BlocksProductCard', { resolved: null })
+    expect(html(none)).toBe('')
+    expect(html(none, editing)).toContain('Choose a product for this card.')
+  })
+
+  it('starts Featured products with a heading row and a four-card grid', () => {
+    const fresh = leaf('BlocksFeaturedProducts')
+    const content = fresh.props.content as Item[]
+    expect(content.map((c) => c.type)).toEqual(['BlocksGroup', 'BlocksProductGrid'])
+    const out = html(fresh, editing)
+    expect(out).toContain('data-slot="blocks-featured-products"')
+    expect(out).toContain('Featured products')
+    expect(out).toContain('View all')
+    expect(out.match(/data-placeholder=""/g)).toHaveLength(4)
+  })
+})

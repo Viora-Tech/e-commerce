@@ -33,21 +33,23 @@ import { imageField } from './framed'
  * WHERE: `./blocks-theme.tsx` merges these into `blocksThemeSections`.
  */
 
-type Configs = Record<string, ComponentConfig>
+export type Configs = Record<string, ComponentConfig>
 type Child = { type: string; props: Record<string, unknown> }
 
 /** A child block for a section's starting content: the block's own defaults, then `props`. */
-const nodeOf =
+export const nodeOf =
   (leaves: Configs) =>
   (type: BlocksThemeSection, props: Record<string, unknown> = {}): Child => ({
     type,
     props: { ...(leaves[type]?.defaultProps as Record<string, unknown> | undefined), ...props },
   })
 
-type FrameRender = (p: Record<string, unknown> & { puck?: PuckProp }) => BlocksSectionFrameProps
+export type FrameRender = (
+  p: Record<string, unknown> & { puck?: PuckProp },
+) => BlocksSectionFrameProps
 
 /** A section config: its shape, its defaults (over a page-width column) and how it frames. */
-const section = (
+export const section = (
   type: BlocksThemeSection,
   shape: ReturnType<typeof sectionGroupShape>,
   defaults: Record<string, unknown>,
