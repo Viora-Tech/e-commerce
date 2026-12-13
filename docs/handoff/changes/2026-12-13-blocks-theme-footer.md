@@ -165,3 +165,26 @@ group size/borders/height, presets, block link); admin `customize-field-sections
    fifths. Used for Blocks theme segmented, slider (number) and colour fields; rich text, text
    and selects stay full width under the label. Fields of every other theme are unchanged (the
    switch is the field's `section`).
+
+## Round 3: rich text height and segmented labels (whole right panel)
+
+1. **Tall rich text box: root cause.** Puck's panel rich text editor (`EditorInner`,
+   `@puckeditor/core` chunk `UIJZMSVU`) sets an inline `height: 192px; overflow-y: auto` on its
+   box unless the field has `initialHeight`. Inline style beats any class, so round 2's
+   `min-h-0` (which did apply, and did drop Puck's 128px CSS minimum) could not shrink it: the
+   box stayed 192px (12rem, about 7.5rem of empty text area under the 41px menu). Fix:
+   `withInlineMenu` in `customize-config.tsx` gives every richtext field (nested ones too)
+   `initialHeight: 'auto'`, and `CustomizeRichTextField` keeps every panel rich text between two
+   lines (`.ProseMirror` min 2.5rem) and a 15rem cap (then it scrolls), for every theme.
+   Multi-line text fields (`FIELD_TEXTAREA`) start at two lines and grow with their text
+   (`field-sizing-content`, min 3.5rem, max 15rem; `rows={2}`).
+2. **Segmented labels cut ("Narr…").** One shared decision, `segmentLayout` in
+   `lib/customize-segments.ts`, for every plain radio field in the panel:
+   - alignment choices (left/center/right, start/end, top/middle/bottom, stretch/justify) are
+     icon-only segments with Hugeicons glyphs (`alignLeft` … `alignBottom` in
+     `packages/ui/src/icons-editor.tsx`), the label as aria-label and tooltip (`title`);
+   - text choices stay on the compact row only when the longest label fits an equal share of the
+     3/5 column (count + label length); otherwise the control goes full width under the label
+     (Max width Narrow/Normal/None and Direction Vertical/Horizontal do).
+   Every plain radio field now uses `SettingsSegmented` (other themes' fields stay full width
+   under the label, as before). Test: `customize-segments.test.ts`.

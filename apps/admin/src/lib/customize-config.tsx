@@ -77,7 +77,7 @@ function withHiding(component: ComponentConfig): ComponentConfig {
 }
 
 /**
- * Every richtext field, nested ones included, gets our menus: the canvas one (B/I/U plus a link
+ * Every richtext field, nested ones included, fits its text in the panel and gets our menus: the canvas one (B/I/U plus a link
  * control) and the right panel's, both in Hugeicons glyphs instead of Puck's built-in icons. Done here rather than in `@commerce/blocks` so the storefront never loads it.
  */
 function withInlineMenu(fields: unknown): unknown {
@@ -85,8 +85,19 @@ function withInlineMenu(fields: unknown): unknown {
   return Object.fromEntries(
     Object.entries(fields as Record<string, Record<string, unknown>>).map(([key, field]) => {
       if (!field || typeof field !== 'object') return [key, field]
+      // `initialHeight: 'auto'`: Puck's panel editor otherwise sets an inline `height: 192px` on
+      // its box, a tall empty field for one line; it now fits its text (customize-richtext-field
+      // keeps it between two lines and a cap).
       if (field.type === 'richtext')
-        return [key, { ...field, renderInlineMenu: InlineFormatMenu, renderMenu: FieldFormatMenu }]
+        return [
+          key,
+          {
+            ...field,
+            initialHeight: 'auto',
+            renderInlineMenu: InlineFormatMenu,
+            renderMenu: FieldFormatMenu,
+          },
+        ]
       if (field.type === 'array')
         return [key, { ...field, arrayFields: withInlineMenu(field.arrayFields) }]
       if (field.type === 'object')

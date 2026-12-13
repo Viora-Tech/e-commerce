@@ -1,7 +1,9 @@
 'use client'
 
+import { editorGlyphs } from '@commerce/ui/icons'
 import { Switch } from '@commerce/ui/shadcn/switch'
 import { ToggleGroup, ToggleGroupItem } from '@commerce/ui/shadcn/toggle-group'
+import { alignGlyphs, segmentLayout } from '@/lib/customize-segments'
 import FieldFrame from './field-frame'
 import SettingsSegmented from './settings-segmented'
 
@@ -53,18 +55,26 @@ export default function CustomizeRadioField({
     )
   }
 
-  // A Blocks theme setting: Shopify's compact row, label left, the same segmented control as
-  // Theme settings (Preview mode), the chosen option raised on a card.
+  // Plain choices (every segmented control in the panel): the same control as Theme settings
+  // (Preview mode), the chosen option raised on a card. `segmentLayout` decides, for all of them,
+  // whether alignment choices show as icons and whether the control fits beside its label (a
+  // Blocks theme setting's compact row) or goes on its own row under it.
   const plain = field.options.every(
     (o) => typeof o.value === 'string' || typeof o.value === 'number',
   )
-  if (field.section && plain) {
-    const options = field.options.map((o) => ({
-      label: o.label,
-      value: o.value as string | number,
-    }))
+  if (plain) {
+    const layout = segmentLayout(field.options)
+    const glyphs = alignGlyphs(field.options)
+    const options = field.options.map((o, i) => {
+      const glyph = glyphs?.[i]
+      return {
+        label: o.label,
+        value: o.value as string | number,
+        icon: glyph ? editorGlyphs[glyph] : undefined,
+      }
+    })
     return (
-      <FieldFrame label={label} compact>
+      <FieldFrame label={label} compact={Boolean(field.section) && layout !== 'stacked'}>
         <SettingsSegmented
           label={label}
           hideLabel

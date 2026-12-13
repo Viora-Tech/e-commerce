@@ -91,7 +91,7 @@ export default function CustomizeTextField({
           onChange={(e) => onChange(e.target.value)}
           placeholder={field.placeholder}
           disabled={readOnly}
-          rows={3}
+          rows={2}
           className={FIELD_TEXTAREA}
         />
       ) : (

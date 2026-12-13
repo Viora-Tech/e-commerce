@@ -2,8 +2,7 @@ import type { ReactNode } from 'react'
 import FieldFrame from './field-frame'
 
 type CustomizeRichTextFieldProps = {
-  /** `section`: a Blocks theme setting, whose box fits its text (Shopify). */
-  field: { label?: string; section?: string }
+  field: { label?: string }
   name: string
   /**
    * The editor Puck already drew: our Lexical editor for a `custom` body field, or Puck's
@@ -33,10 +32,12 @@ const BOX = [
 ].join(' ')
 
 /**
- * A Blocks theme rich text: no fixed 8rem box (Puck's `min-height: 128px`), about two lines that
- * grow with the words, as Shopify's text block.
+ * Every rich text in the panel fits its words, as Shopify's: Puck's box gets no fixed height
+ * (`initialHeight: 'auto'`, set in `customize-config.tsx`, replaces its inline 192px) and no
+ * 128px minimum; the text area starts at two lines and grows, and past 15rem the box scrolls.
  */
-const FIT = '[&_[class*=RichTextEditor--editor]]:min-h-0 [&_.ProseMirror]:min-h-[3.25rem]'
+const FIT =
+  '[&_[class*=RichTextEditor--editor]]:min-h-0 [&_[class*=RichTextEditor--editor]]:max-h-[15rem] [&_.ProseMirror]:min-h-[2.5rem]'
 
 /** Puck's `custom` and `richtext` field types in the right panel. Frame only. */
 export default function CustomizeRichTextField({
@@ -46,7 +47,7 @@ export default function CustomizeRichTextField({
 }: CustomizeRichTextFieldProps) {
   return (
     <FieldFrame label={field.label ?? name}>
-      <div className={field.section ? `${BOX} ${FIT}` : BOX}>{children}</div>
+      <div className={`${BOX} ${FIT}`}>{children}</div>
     </FieldFrame>
   )
 }

@@ -4,6 +4,7 @@
  */
 import {
   AlignBottomIcon as EdAlignBottom,
+  AlignVerticalCenterIcon as EdAlignMiddle,
   AlignTopIcon as EdAlignTop,
   ArrowDataTransferHorizontalIcon as EdArrowsLeftRight,
   ArrowUpDownIcon as EdArrowsVertical,
@@ -40,7 +41,10 @@ import {
   SparklesIcon as EdStarFour,
   BrowserIcon as EdTabs,
   Tag01Icon as EdTag,
+  TextAlignCenterIcon as EdTextAlignCenter,
+  TextAlignJustifyCenterIcon as EdTextAlignJustify,
   TextAlignLeftIcon as EdTextAlignLeft,
+  TextAlignRightIcon as EdTextAlignRight,
   Heading01Icon as EdTextH,
   AlertCircleIcon as EdWarningCircle,
 } from '@hugeicons/core-free-icons'
@@ -95,5 +99,13 @@ export const editorGlyphs = {
   social: defineIcon(EdShare, 'GlyphSocial'),
   payment: defineIcon(EdCreditCard, 'GlyphPayment'),
   copyright: defineIcon(EdCopyright, 'GlyphCopyright'),
+  // Alignment choices drawn as icon-only segments (the right panel's segmented controls).
+  alignLeft: defineIcon(EdTextAlignLeft, 'GlyphAlignLeft'),
+  alignCenter: defineIcon(EdTextAlignCenter, 'GlyphAlignCenter'),
+  alignRight: defineIcon(EdTextAlignRight, 'GlyphAlignRight'),
+  alignStretch: defineIcon(EdTextAlignJustify, 'GlyphAlignStretch'),
+  alignTop: defineIcon(EdAlignTop, 'GlyphAlignTop'),
+  alignMiddle: defineIcon(EdAlignMiddle, 'GlyphAlignMiddle'),
+  alignBottom: defineIcon(EdAlignBottom, 'GlyphAlignBottom'),
 } as const
 export type EditorGlyph = keyof typeof editorGlyphs

@@ -8,7 +8,9 @@ export const FIELD_CONTROL = 'h-9 rounded-lg px-3 text-sm'
 /** A text box and search: 40px, 10px radius. */
 export const FIELD_INPUT = 'h-10 rounded-[0.625rem] px-3 text-sm'
 
-export const FIELD_TEXTAREA = 'min-h-[4.5rem] rounded-[0.625rem] px-3 py-2 text-sm leading-5'
+/** A multi-line text: two lines to start, growing with its text, scrolling past 15rem. */
+export const FIELD_TEXTAREA =
+  'field-sizing-content min-h-[3.5rem] max-h-[15rem] rounded-[0.625rem] px-3 py-2 text-sm leading-5'
 
 /** A swatch chip (Figma inspector "Colour chips", 369:5147): colour dot plus name, pill shaped. */
 export const SWATCH_CHIP =
