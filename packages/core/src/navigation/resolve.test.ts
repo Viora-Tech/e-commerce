@@ -1,7 +1,13 @@
 import type { NavigationItem } from '@commerce/db'
 import { describe, expect, it } from 'vitest'
 import { MenuItemsSchema } from './items'
-import { itemHref, toFooterColumns, toNavLinks } from './resolve'
+import {
+  footerMenuColumns,
+  itemHref,
+  legacyFooterMenuBlocks,
+  toFooterColumns,
+  toNavLinks,
+} from './resolve'
 
 const item = (partial: Partial<NavigationItem> & Pick<NavigationItem, 'type'>): NavigationItem => ({
   id: 'i1',
@@ -228,5 +234,57 @@ describe('MenuItemsSchema', () => {
       { id: 'a', title: 'A', type: 'home', children: [{ id: 'b', title: 'B', type: 'page' }] },
     ])
     expect(result.success).toBe(false)
+  })
+})
+
+describe('footer Menu blocks', () => {
+  const nested = [
+    item({ id: 'support', title: 'Support', type: 'page', value: 'support' }),
+    item({
+      id: 'shop',
+      title: 'Shop',
+      type: 'collections',
+      children: [
+        item({ id: 'pads', title: 'Mousepads', type: 'collection', value: 'mousepads' }),
+        item({ id: 'mice', title: 'Mice', type: 'collection', value: 'mice' }),
+      ],
+    }),
+  ]
+  const flat = [item({ id: 'a', title: 'About', type: 'page', value: 'about' })]
+  const menus = new Map([
+    ['footer', { id: 'm1', title: 'Footer', handle: 'footer', items: nested }],
+    ['company', { id: 'm2', title: 'Company', handle: 'company', items: flat }],
+  ])
+  const withoutIds = (cols: { heading: string; links: unknown[] }[]) =>
+    cols.map(({ heading, links }) => ({ heading, links }))
+
+  it('moves the old Navigation setting over without changing a column', () => {
+    const handles = ['footer', 'company', 'missing']
+    const blocks = legacyFooterMenuBlocks(handles, menus)
+    expect(blocks).toEqual([
+      { heading: '', menu: 'footer', part: 'loose' },
+      { heading: '', menu: 'footer', parent: 'shop' },
+      { heading: '', menu: 'company' },
+    ])
+    const before = handles.flatMap((h) => {
+      const m = menus.get(h)
+      return m ? toFooterColumns(m, m.items) : []
+    })
+    expect(withoutIds(footerMenuColumns(blocks, menus))).toEqual(withoutIds(before))
+  })
+
+  it('draws a new block as the menu title over its top-level links, heading when set', () => {
+    const cols = footerMenuColumns(
+      [
+        { menu: 'footer', _key: 'menus-0' },
+        { menu: 'company', heading: 'About us' },
+        { menu: 'gone' },
+      ],
+      menus,
+    )
+    expect(cols.map((c) => [c.id, c.heading, c.links.map((l) => l.label)])).toEqual([
+      ['menus-0', 'Footer', ['Support', 'Shop']],
+      ['m2-1', 'About us', ['About']],
+    ])
   })
 })

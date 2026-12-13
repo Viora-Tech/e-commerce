@@ -215,5 +215,8 @@ export const inspectorContent = {
     remove: (name: string) => `Remove ${name}`,
     more: (name: string) => `More actions for ${name}`,
     itemFallback: (index: number) => `Item ${index + 1}`,
+    /** A section's list in its own settings: the items are blocks under it in Layers. */
+    blocksInLayers: (count: number) =>
+      count === 1 ? '1 block, edited in Layers' : `${count} blocks, edited in Layers`,
   },
 } as const

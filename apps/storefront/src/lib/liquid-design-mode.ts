@@ -15,6 +15,7 @@
  * The planning half is plain data; the DOM half only runs in the browser.
  */
 import type {
+  DesignBlockSignature,
   DesignModeSection,
   DesignModeSelection,
   DesignModeState,
@@ -75,14 +76,92 @@ const WRAPPER_PREFIX = 'shopify-section-'
 /** The section (and block) a click inside the page landed on, or null outside every section. */
 export function clickTarget(
   target: Element | null,
+  signatures?: Record<string, DesignBlockSignature[]> | undefined,
 ): { sectionId: string; blockId: string | null } | null {
   const section = target?.closest<HTMLElement>(`[id^="${WRAPPER_PREFIX}"]`)
-  if (!section) return null
-  const block = target?.closest<HTMLElement>('[data-block-id]')
-  return {
-    sectionId: section.id.slice(WRAPPER_PREFIX.length),
-    blockId: block && section.contains(block) ? block.getAttribute('data-block-id') : null,
+  if (!section || !target) return null
+  const sectionId = section.id.slice(WRAPPER_PREFIX.length)
+  const block = target.closest<HTMLElement>('[data-block-id]')
+  if (block && section.contains(block))
+    return { sectionId, blockId: block.getAttribute('data-block-id') }
+  // Our own theme: the block (list item) whose words, link or picture the click landed on.
+  const own = signatures?.[sectionId]
+  return { sectionId, blockId: own?.length ? signatureBlockAt(target, section, own) : null }
+}
+
+/** The parts of an element the block match reads (an `Element` in the page). */
+export type MatchNode = {
+  parentElement: MatchNode | null
+  textContent: string | null
+  tagName: string
+  getAttribute: (name: string) => string | null
+}
+
+const squash = (text: string | null) => (text ?? '').replace(/\s+/g, ' ').trim().toLowerCase()
+
+/** A link as compared: its path, without a trailing slash, query or host (the page may draw a
+ *  saved `/collections/all` as an absolute link on the store's own domain). */
+function linkKey(href: string): string {
+  try {
+    return new URL(href, 'https://x.invalid').pathname.replace(/\/+$/, '') || '/'
+  } catch {
+    return href
   }
+}
+
+/** A picture's file name without extension, found inside any CDN or image-optimiser url. */
+function imageKey(src: string): string {
+  let raw = src
+  try {
+    raw = decodeURIComponent(src)
+  } catch {
+    raw = src
+  }
+  const file = raw.split('?')[0]?.split('/').pop() ?? ''
+  return file.replace(/\.[a-z0-9]+$/i, '').toLowerCase()
+}
+
+/** The blocks one element names: by its own words, its link or its picture. */
+function blocksNamedBy(node: MatchNode, blocks: DesignBlockSignature[], exact: boolean): string[] {
+  const text = squash(node.textContent)
+  const href = node.getAttribute('href')
+  const src = node.tagName === 'IMG' ? (node.getAttribute('src') ?? '') : ''
+  const hits = new Set<string>()
+  for (const block of blocks) {
+    const texts = block.texts.map(squash).filter((t) => t.length >= 2)
+    const words = exact
+      ? texts.includes(text)
+      : texts.some((t) => t.length >= 3 && text.includes(t))
+    // The home page link is on every logo and button: it names nothing.
+    const link =
+      href && linkKey(href) !== '/' ? block.links.some((l) => linkKey(l) === linkKey(href)) : false
+    const picture = src
+      ? block.images.some((i) => imageKey(i) !== '' && src.toLowerCase().includes(imageKey(i)))
+      : false
+    if (words || link || picture) hits.add(block.id)
+  }
+  return [...hits]
+}
+
+/**
+ * Which block a click inside `section` landed on, from the innermost element out: the first
+ * element that names exactly one block (by its exact words, its link or its picture, else by
+ * holding one block's words) wins. An element naming several (the whole list) stops the search:
+ * the click is on the section itself.
+ */
+export function signatureBlockAt(
+  target: MatchNode,
+  section: MatchNode,
+  blocks: DesignBlockSignature[],
+): string | null {
+  for (let node: MatchNode | null = target; node && node !== section; node = node.parentElement) {
+    const exact = blocksNamedBy(node, blocks, true)
+    if (exact.length === 1) return exact[0] ?? null
+    const held = blocksNamedBy(node, blocks, false)
+    if (held.length === 1) return held[0] ?? null
+    if (held.length > 1 || exact.length > 1) return null
+  }
+  return null
 }
 
 /**

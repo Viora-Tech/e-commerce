@@ -127,17 +127,20 @@ describe('SectionTreeItem', () => {
     expect(replaced().props).toMatchObject({ id: 'hero-1', _hidden: true })
   })
 
-  it('adds a block with the field defaults and removes one by index', async () => {
+  it('adds a keyed block with the field defaults and removes one from its menu', async () => {
     const user = setup()
     await user.click(screen.getByRole('button', { name: tree.showChildren('Hero') }))
     await user.click(screen.getByRole('button', { name: tree.addBlock }))
+    // Every list item is a block with its own key (old items get theirs on the first edit).
     expect(replaced().props.slides).toEqual([
-      { title: 'Summer' },
-      { title: 'Winter' },
-      { title: 'New slide' },
+      { title: 'Summer', _key: 'slides-0' },
+      { title: 'Winter', _key: 'slides-1' },
+      { title: 'New slide', _key: 'slides-2' },
     ])
-    await user.click(screen.getByRole('button', { name: tree.removeBlock('Summer') }))
-    expect(replaced().props.slides).toEqual([{ title: 'Winter' }])
+    await user.click(screen.getByRole('button', { name: tree.blockMore('Summer') }))
+    await user.click(await screen.findByRole('menuitem', { name: tree.removeBlock('Summer') }))
+    // Unkeyed here (a doc loaded through normalizeDoc always has keys), so it is keyed afresh.
+    expect(replaced().props.slides).toEqual([{ title: 'Winter', _key: 'slides-0' }])
   })
 
   it('renames inline: Enter saves, Escape cancels', async () => {

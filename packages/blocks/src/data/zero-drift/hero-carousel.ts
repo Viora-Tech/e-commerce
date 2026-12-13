@@ -64,7 +64,7 @@ export const heroCarouselContent = {
     cta: 'First button',
     cta2: 'Second button',
     textPosition: 'Text position',
-    link: 'Whole-slide link (when there are no buttons)',
+    link: 'Whole-slide link (used when the slide has no buttons)',
     deadline: 'Countdown ends (date and time, e.g. 2026-09-01T00:00:00+05:30)',
     frame: 'Frame',
     frameFull: 'Full width',

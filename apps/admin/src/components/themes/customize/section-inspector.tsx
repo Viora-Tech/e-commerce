@@ -11,6 +11,7 @@ import { requestAskAi } from '@/lib/customize-canvas-events'
 import { deleteWithCollapse } from '@/lib/customize-canvas-motion'
 import { type CustomizeDoc, FOOTER_ZONE, HEADER_ZONE } from '@/lib/customize-doc'
 import { sectionName } from '@/lib/customize-insert'
+import { findItemBlock } from '@/lib/customize-item-blocks'
 import { useCustomizePuck } from '@/lib/customize-puck'
 import { sectionHandle } from '@/lib/customize-section-kinds'
 import { findBlock, locateBlock, slotOwner } from '@/lib/customize-slots'
@@ -20,6 +21,7 @@ import InspectorBreadcrumb from './inspector-breadcrumb'
 import InspectorEmpty from './inspector-empty'
 import InspectorHead, { type InspectorAction } from './inspector-head'
 import InspectorRemove from './inspector-remove'
+import ItemBlockInspector from './item-block-inspector'
 import LiquidBlockInspector from './liquid-block-inspector'
 import PoliciesSourceNote from './policies-source-note'
 import SectionIcon from './section-icon'
@@ -102,6 +104,12 @@ export default function SectionInspector({ page }: SectionInspectorProps) {
 
   if (blockFocus && hasFocusedBlock) {
     return <LiquidBlockInspector section={selected} sectionLabel={label} blockId={blockFocus} />
+  }
+  // Our own section: one of its list items (an announcement, a slide) picked as a block.
+  const itemFocus =
+    !liquidType && focus && focus.sectionId === selected.props.id ? focus.blockId : null
+  if (itemFocus && findItemBlock(selected.props, component?.fields, itemFocus)) {
+    return <ItemBlockInspector section={selected} sectionLabel={label} blockId={itemFocus} />
   }
 
   const located = locateBlock(data, selected.props.id)

@@ -22,6 +22,12 @@ const range = (label: string, min: number, max: number, step = 1) =>
  * Zero Drift has two block types (image_slide, video_slide); Puck arrays have one item shape, so
  * every slide carries both and `kind` picks which media it plays.
  */
+/** Settings that apply to one kind of slide or one mode only (Shopify's `visible_if`). */
+const VIDEO = { field: 'kind', is: 'video' } as const
+const NOT_VIDEO = { field: 'kind', not: 'video' } as const
+const HAS_PRODUCT = { field: 'product', empty: false } as const
+const FIXED_HEIGHT = { field: 'heightMode', not: 'viewport' } as const
+
 export const heroFields = {
   slides: {
     type: 'array',
@@ -47,10 +53,10 @@ export const heroFields = {
       heading: inlineText(f.heading),
       subheading: inlineText(f.subheading),
       metaLabel: inlineText(f.metaLabel),
-      image: imageField(f.picture),
-      mobileImage: imageField(f.mobilePicture),
-      videoUrl: { type: 'text', label: f.videoUrl },
-      poster: imageField(f.poster),
+      image: { ...imageField(f.picture), visibleIf: NOT_VIDEO },
+      mobileImage: { ...imageField(f.mobilePicture), visibleIf: NOT_VIDEO },
+      videoUrl: { type: 'text', label: f.videoUrl, visibleIf: VIDEO },
+      poster: { ...imageField(f.poster), visibleIf: VIDEO },
       cta: linkField(f.cta),
       cta2: linkField(f.cta2),
       textPosition: {
@@ -71,6 +77,7 @@ export const heroFields = {
         ],
       },
       splitMediaPosition: {
+        visibleIf: { field: 'layout', is: 'split' },
         type: 'radio',
         label: f.mediaSide,
         options: [
@@ -88,8 +95,9 @@ export const heroFields = {
         ],
       },
       product: { type: 'text', label: f.product },
-      showProductChip: yesNo(f.showChip),
+      showProductChip: { ...yesNo(f.showChip), visibleIf: HAS_PRODUCT },
       chipStyle: {
+        visibleIf: [HAS_PRODUCT, { field: 'showProductChip', not: false }],
         type: 'select',
         label: f.chipStyle,
         options: [
@@ -112,10 +120,13 @@ export const heroFields = {
   },
   pin: yesNo(f.pin),
   autoplay: yesNo(f.autoplay),
-  autoplayInterval: range(f.autoplayInterval, 3, 10),
+  autoplayInterval: {
+    ...range(f.autoplayInterval, 3, 10),
+    visibleIf: { field: 'autoplay', not: false },
+  },
   showArrows: yesNo(f.showArrows),
   showDots: yesNo(f.showDots),
-  dotProgress: yesNo(f.dotProgress),
+  dotProgress: { ...yesNo(f.dotProgress), visibleIf: { field: 'showDots', not: false } },
   heightMode: {
     type: 'radio',
     label: f.heightMode,
@@ -124,8 +135,8 @@ export const heroFields = {
       { label: f.heightViewport, value: 'viewport' },
     ],
   },
-  slideHeight: range(f.slideHeight, 40, 90, 2),
-  slideHeightMobile: range(f.slideHeightMobile, 30, 80, 2),
+  slideHeight: { ...range(f.slideHeight, 40, 90, 2), visibleIf: FIXED_HEIGHT },
+  slideHeightMobile: { ...range(f.slideHeightMobile, 30, 80, 2), visibleIf: FIXED_HEIGHT },
   headingScale: range(f.headingScale, 80, 140, 5),
   showSlideCounter: yesNo(f.showSlideCounter),
   scrimOpacity: range(f.scrimOpacity, 0, 70, 5),
@@ -136,7 +147,10 @@ export const heroFields = {
   wordEntrance: yesNo(f.wordEntrance),
   parallax: yesNo(f.parallax),
   showScrollCue: yesNo(f.showScrollCue),
-  scrollCueText: inlineText(f.scrollCueText),
+  scrollCueText: {
+    ...inlineText(f.scrollCueText),
+    visibleIf: { field: 'showScrollCue', not: false },
+  },
   // Number of products left at or under which the product box says "Low stock".
   lowStockThreshold: range(f.lowStockThreshold, 1, 20),
 }

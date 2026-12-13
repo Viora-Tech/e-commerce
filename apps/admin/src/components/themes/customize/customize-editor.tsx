@@ -25,6 +25,7 @@ import {
 import { CUSTOMIZE_OVERRIDES } from '@/lib/customize-overrides'
 import { customizePreviewPath } from '@/lib/customize-preview-path'
 import { previewDefaultMode, useDeviceDark } from '@/lib/customize-preview-root'
+import { legacyMenuBlocks, loadStoreMenus } from '@/lib/customize-store-menus'
 import { useThemePacks } from '@/lib/customize-theme-context'
 import { scopeFor } from '@/lib/dynamic-sources'
 import { useInboxEmbedFor } from '@/lib/inbox-embed-store'
@@ -161,11 +162,14 @@ export default function CustomizeEditor({
     const timer = window.setTimeout(() => active && setLoadFailed(true), LOAD_TIMEOUT_MS)
     const get = (template: TemplateRef['key'] | 'header' | 'footer', suffix = '') =>
       api.themes.templates.get({ themeId: record.id, template, suffix })
-    Promise.all([get('header'), get(ref.key, ref.suffix), get('footer')]).then(
-      ([header, main, footer]) => {
+    Promise.all([get('header'), get(ref.key, ref.suffix), get('footer'), loadStoreMenus()]).then(
+      ([header, main, footer, menus]) => {
         if (!active) return
         window.clearTimeout(timer)
-        const { doc, savedDoc } = loadedDocs({ header, main, footer }, config, record.imported)
+        // A footer saved before Menu blocks gets them from the Navigation setting (not imported).
+        const extras = record.imported ? {} : { footerMenus: legacyMenuBlocks(menus) }
+        const parts = { header, main, footer }
+        const { doc, savedDoc } = loadedDocs(parts, config, record.imported, extras)
         const loadedParts = partsOf(ref, doc)
         drafts.prime(loadedParts, partsOf(ref, savedDoc))
         const changed = drafts.compare(loadedParts).unsaved

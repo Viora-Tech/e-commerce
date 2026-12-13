@@ -6,10 +6,17 @@ import { FIELD_INPUT, FIELD_TEXTAREA } from '@/lib/customize-field-styles'
 import { isLinkTextField } from '@/lib/customize-links'
 import FieldFrame from './field-frame'
 import LinkPicker from './link-picker'
+import MenuPickerField from './menu-picker-field'
 import ProductHandleField from './product-handle-field'
 
 type CustomizeTextFieldProps = {
-  field: { type: 'text' | 'textarea'; label?: string; placeholder?: string }
+  field: {
+    type: 'text' | 'textarea'
+    label?: string
+    placeholder?: string
+    /** The field holds a menu handle (a footer Menu block): pick a store menu. */
+    menuPicker?: boolean
+  }
   value: string | undefined
   onChange: (value: string) => void
   id?: string
@@ -36,6 +43,15 @@ export default function CustomizeTextField({
     return (
       <FieldFrame label={label} htmlFor={id}>
         <LinkPicker id={id} value={value} onChange={onChange} readOnly={readOnly} />
+      </FieldFrame>
+    )
+  }
+
+  // A footer Menu block's menu: one of the store's menus, its links edited in Content → Menus.
+  if (field.menuPicker) {
+    return (
+      <FieldFrame label={label} htmlFor={id}>
+        <MenuPickerField id={id} value={value} onChange={onChange} readOnly={readOnly} />
       </FieldFrame>
     )
   }

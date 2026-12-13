@@ -40,6 +40,18 @@ export type DesignModeSection = {
 
 export type DesignModeSelection = { sectionId: string; blockId: string | null } | null
 
+/**
+ * Our own theme's block (one list item of a section: an announcement, a slide, a social link)
+ * as the page can recognise it without markup of its own: its words, links and picture files.
+ * A click is matched to the innermost element that names exactly one block.
+ */
+export type DesignBlockSignature = {
+  id: string
+  texts: string[]
+  links: string[]
+  images: string[]
+}
+
 export type DesignModeReady = {
   type: 'theme-design:ready'
   /** The page the frame is on: path and query, without the preview's own params. */
@@ -59,6 +71,8 @@ export type DesignModeState = {
    * `group: 'template'`. Absent while the template has sections.
    */
   empty?: { title: string; hint: string; add: string } | undefined
+  /** Our own theme: each section's blocks, by section id, for clicks to select a block. */
+  blocks?: Record<string, DesignBlockSignature[]> | undefined
 }
 
 export type DesignModeClicked = {

@@ -20,6 +20,8 @@ export type PaymentMethod = (typeof copy.paymentOptions)[number]['value']
 
 /** What the section's settings decide. Inline-edited copy arrives as React nodes in the editor. */
 export type FooterSettings = {
+  /** The Menu blocks, or null for a footer saved before them (the Navigation setting draws). */
+  menus: { heading: string; menu: string; parent?: string; part?: string; _key?: string }[] | null
   helpCards: { icon: IconName; title: ReactNode; text: ReactNode; link: string }[]
   aboutHeading: ReactNode
   tagline: ReactNode
@@ -40,6 +42,7 @@ export type FooterSettings = {
 const showHide = (label: string) => ({ type: 'radio', label, options: copy.showHide }) as const
 
 const DEFAULTS: FooterSettings = {
+  menus: null,
   helpCards: copy.helpCards.map((c) => ({ ...c })),
   aboutHeading: copy.aboutHeading,
   tagline: copy.tagline,
@@ -56,7 +59,27 @@ const DEFAULTS: FooterSettings = {
   newsletterButton: copy.newsletterButton,
 }
 
+/** The sign-up's words only while the sign-up shows (Shopify's `visible_if`). */
+const NEWSLETTER = { field: 'showNewsletter', not: false } as const
+
 const FIELDS = {
+  // Shopify's footer "Menu" block: each column names a menu; its links are edited in
+  // Online store → Navigation, never here. Left unset, the Navigation setting's footer menus
+  // draw as before (`footerMenuColumns`, `legacyFooterMenuBlocks` in @commerce/core).
+  menus: {
+    type: 'array',
+    label: copy.fields.menus,
+    max: 6,
+    getItemSummary: (m: { heading?: unknown; menu?: unknown }) =>
+      (typeof m.heading === 'string' && m.heading) ||
+      (typeof m.menu === 'string' && m.menu) ||
+      copy.menuFallback,
+    defaultItemProps: { heading: '', menu: 'footer' },
+    arrayFields: {
+      menu: { type: 'text', label: copy.fields.menu, menuPicker: true },
+      heading: { type: 'text', label: copy.fields.menuHeading },
+    },
+  },
   helpCards: {
     type: 'array',
     label: copy.fields.helpCards,
@@ -76,6 +99,7 @@ const FIELDS = {
   wide: showHide(copy.fields.wide),
   showSocial: showHide(copy.fields.showSocial),
   socials: {
+    visibleIf: { field: 'showSocial', not: false },
     type: 'array',
     label: copy.fields.socials,
     max: 6,
@@ -88,6 +112,7 @@ const FIELDS = {
   },
   showPaymentIcons: showHide(copy.fields.showPaymentIcons),
   paymentIcons: {
+    visibleIf: { field: 'showPaymentIcons', not: false },
     type: 'array',
     label: copy.fields.paymentIcons,
     max: 6,
@@ -100,8 +125,8 @@ const FIELDS = {
   showPolicies: showHide(copy.fields.showPolicies),
   showCookieSettings: showHide(copy.fields.showCookieSettings),
   showNewsletter: showHide(copy.fields.showNewsletter),
-  newsletterHeading: inlineText(copy.fields.newsletterHeading),
-  newsletterButton: inlineText(copy.fields.newsletterButton),
+  newsletterHeading: { ...inlineText(copy.fields.newsletterHeading), visibleIf: NEWSLETTER },
+  newsletterButton: { ...inlineText(copy.fields.newsletterButton), visibleIf: NEWSLETTER },
 } as unknown as Fields
 
 export const footerDef = { label: copy.label, fields: FIELDS, defaultProps: DEFAULTS }
@@ -120,6 +145,15 @@ const str = (value: unknown) => (typeof value === 'string' ? value : '')
 /** Saved Footer settings (any age) as `<Footer>` props; missing keys take the defaults. */
 export function footerSettings(s: Record<string, unknown>): FooterSettings {
   return {
+    menus: Array.isArray(s.menus)
+      ? list(s.menus).map((m) => ({
+          heading: str(m.heading),
+          menu: str(m.menu),
+          ...(typeof m.parent === 'string' ? { parent: m.parent } : {}),
+          ...(typeof m.part === 'string' ? { part: m.part } : {}),
+          ...(typeof m._key === 'string' ? { _key: m._key } : {}),
+        }))
+      : null,
     helpCards: (s.helpCards === undefined ? DEFAULTS.helpCards : list(s.helpCards)).map((c) => ({
       icon: typeof c.icon === 'string' && isIconName(c.icon) ? c.icon : 'question',
       title: copyValue(c.title, ''),

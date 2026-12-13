@@ -1,5 +1,6 @@
 import { withImportedDefaults } from '@commerce/blocks/imported-defaults'
 import { migrateSectionSettings, richtextFromLexical } from '@commerce/blocks/puck'
+import { withItemKeys } from '@commerce/blocks/section-blocks'
 import type { TemplateData, TemplateSection } from '@commerce/core/theme'
 import type { Config } from '@puckeditor/core'
 
@@ -62,10 +63,26 @@ export function locateSection(
   return null
 }
 
+/** What a load can carry over into old sections (the footer's menus from Navigation). */
+export type LoadExtras = {
+  /** Menu blocks for a Footer saved before it had any (`legacyMenuBlocks`). */
+  footerMenus?: readonly Record<string, unknown>[] | undefined
+}
+
+/**
+ * A Footer saved before Menu blocks gets the blocks that draw what it drew (the Navigation
+ * setting's footer menus), so its columns show in Layers; none when the store has no footer menu.
+ */
+const withFooterMenus = (props: Record<string, unknown>, extras: LoadExtras) =>
+  props.menus == null && extras.footerMenus?.length
+    ? { ...props, menus: extras.footerMenus.map((m) => ({ ...m })) }
+    : props
+
 const withDefaults = (
   sections: TemplateSection[],
   config: Config,
   imported: boolean,
+  extras: LoadExtras = {},
 ): TemplateSection[] =>
   sections.map((saved) => {
     // An imported theme's sections take its own defaults first (our product-page extras
@@ -88,7 +105,11 @@ const withDefaults = (
         s.props as never,
         defaults.settings as Parameters<typeof migrateSectionSettings>[1],
       )
-    return { ...s, props: merged }
+    // Each list item is a block (Layers, the block panel, canvas clicks): give it its `_key`.
+    const moved = s.type === 'Footer' ? withFooterMenus(merged, extras) : merged
+    const props =
+      s.type === 'LiquidSection' ? moved : withItemKeys(moved, config.components[s.type]?.fields)
+    return { ...s, props: props as TemplateSection['props'] }
   })
 
 /**
@@ -103,14 +124,19 @@ const withDefaults = (
  * matches what Puck's live state will always look like. `imported`: the theme came from a
  * Shopify zip, whose sections default as `@commerce/blocks/imported-defaults` says.
  */
-export function normalizeDoc(doc: CustomizeDoc, config: Config, imported = false): CustomizeDoc {
+export function normalizeDoc(
+  doc: CustomizeDoc,
+  config: Config,
+  imported = false,
+  extras: LoadExtras = {},
+): CustomizeDoc {
   return {
     ...doc,
-    content: withDefaults(doc.content, config, imported),
+    content: withDefaults(doc.content, config, imported, extras),
     zones: Object.fromEntries(
       Object.entries(doc.zones).map(([zone, sections]) => [
         zone,
-        withDefaults(sections, config, imported),
+        withDefaults(sections, config, imported, extras),
       ]),
     ),
   }
@@ -126,6 +152,7 @@ export function loadedDocs(
   parts: { header: LoadedPart; main: LoadedPart; footer: LoadedPart },
   config: Config,
   imported = false,
+  extras: LoadExtras = {},
 ): { doc: CustomizeDoc; savedDoc: CustomizeDoc } {
   const pick = (saved: boolean): CustomizeParts => ({
     header: (saved && parts.header.saved) || parts.header.data,
@@ -133,7 +160,7 @@ export function loadedDocs(
     footer: (saved && parts.footer.saved) || parts.footer.data,
   })
   return {
-    doc: normalizeDoc(composeDoc(pick(false)), config, imported),
-    savedDoc: normalizeDoc(composeDoc(pick(true)), config, imported),
+    doc: normalizeDoc(composeDoc(pick(false)), config, imported, extras),
+    savedDoc: normalizeDoc(composeDoc(pick(true)), config, imported, extras),
   }
 }

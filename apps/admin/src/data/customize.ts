@@ -501,6 +501,13 @@ export const customizeContent = {
     loading: 'Loading…',
     clear: 'Remove product',
   },
+  /** A footer Menu block's menu: pick a store menu; its links are edited in Content → Menus. */
+  menuPicker: {
+    none: 'Choose a menu',
+    loading: 'Loading menus…',
+    edit: 'Edit menu',
+    hint: 'The links come from this menu. Edit them in Content → Menus.',
+  },
   /** The store-page canvas on a template with no sections: a box between header and footer. */
   emptyCanvas: {
     title: 'This page has no sections yet',

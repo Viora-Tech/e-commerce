@@ -6,9 +6,14 @@
  * is rendered from here: the server draws the page from the drafts. Plain logic, no React.
  */
 import { SINGLE_SECTIONS, type TemplateSection } from '@commerce/core/theme'
-import type { DesignModeSection, DesignModeSelection } from '@commerce/core/theme-design-mode'
+import type {
+  DesignBlockSignature,
+  DesignModeSection,
+  DesignModeSelection,
+} from '@commerce/core/theme-design-mode'
 import { type CustomizeDoc, FOOTER_ZONE, HEADER_ZONE } from './customize-doc'
 import { sectionName } from './customize-insert'
+import { itemBlockRows } from './customize-item-blocks'
 
 /** Puck zone → the canvas's group name (as an imported theme's `section.location`). */
 const GROUPS: [zone: string | null, location: string][] = [
@@ -40,9 +45,93 @@ export function ownFrameZones(
   )
 }
 
-/** The selected section, by its id on the page (its Puck id). */
-export function ownFrameSelection(selectedId: string | null): DesignModeSelection {
-  return selectedId ? { sectionId: selectedId, blockId: null } : null
+/** The selected section, by its id on the page (its Puck id), and its block picked, if any. */
+export function ownFrameSelection(
+  selectedId: string | null,
+  focus: { sectionId: string; blockId: string } | null = null,
+): DesignModeSelection {
+  if (!selectedId) return null
+  return { sectionId: selectedId, blockId: focus?.sectionId === selectedId ? focus.blockId : null }
+}
+
+const SIGNATURE_TEXT_MAX = 200
+
+const plainText = (value: string) =>
+  value
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/\s+/g, ' ')
+    .trim()
+
+const LINK = /^(https?:\/\/|\/|mailto:|tel:)/i
+
+/** One item's words, links and picture urls, searched through its nested values. */
+function signatureOf(id: string, item: Record<string, unknown>): DesignBlockSignature {
+  const texts = new Set<string>()
+  const links = new Set<string>()
+  const images = new Set<string>()
+  const visit = (value: unknown, key: string, depth: number) => {
+    if (depth > 3 || key.startsWith('_')) return
+    if (typeof value === 'string') {
+      if (LINK.test(value.trim())) links.add(value.trim())
+      else {
+        const text = plainText(value)
+        if (text.length >= 2 && text.length <= SIGNATURE_TEXT_MAX) texts.add(text)
+      }
+      return
+    }
+    if (Array.isArray(value)) {
+      for (const v of value) visit(v, key, depth + 1)
+      return
+    }
+    if (value && typeof value === 'object') {
+      const obj = value as Record<string, unknown>
+      if (typeof obj.url === 'string' && obj.url) images.add(obj.url)
+      if (typeof obj.href === 'string' && obj.href) links.add(obj.href)
+      for (const [k, v] of Object.entries(obj))
+        if (k !== 'url' && k !== 'href') visit(v, k, depth + 1)
+    }
+  }
+  for (const [key, value] of Object.entries(item)) visit(value, key, 0)
+  return { id, texts: [...texts], links: [...links], images: [...images] }
+}
+
+/**
+ * Every visible block of our own sections, by section id, as the page matches a click to one:
+ * a click on an announcement's words selects that announcement, not the whole bar.
+ */
+export function ownBlockSignatures(
+  doc: CustomizeDoc,
+  fieldsOf: (type: string) => Record<string, unknown> | undefined,
+  /** Words a block draws that are not in its own settings (a footer Menu block's links). */
+  drawnWords?: (
+    type: string,
+    list: string,
+    item: Record<string, unknown>,
+  ) => { texts: string[]; links: string[] },
+): Record<string, DesignBlockSignature[]> {
+  const out: Record<string, DesignBlockSignature[]> = {}
+  const sections = [
+    ...(doc.zones[HEADER_ZONE] ?? []),
+    ...doc.content,
+    ...(doc.zones[FOOTER_ZONE] ?? []),
+  ]
+  for (const section of sections) {
+    const fields = fieldsOf(section.type)
+    const rows = itemBlockRows(section.props, fields, (i) => String(i)).filter((r) => !r.hidden)
+    if (rows.length === 0) continue
+    out[String(section.props.id)] = rows.map((row) => {
+      const items = section.props[row.list] as Record<string, unknown>[]
+      const item = items[row.at] ?? {}
+      const own = signatureOf(row.id, item)
+      const drawn = drawnWords?.(section.type, row.list, item)
+      return drawn
+        ? { ...own, texts: [...own.texts, ...drawn.texts], links: [...own.links, ...drawn.links] }
+        : own
+    })
+  }
+  return out
 }
 
 /**

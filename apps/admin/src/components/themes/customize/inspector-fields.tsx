@@ -1,6 +1,8 @@
 'use client'
 
+import { fieldVisible } from '@commerce/blocks/section-blocks'
 import { type ReactNode, useEffect } from 'react'
+import { BlockListsProvider } from '@/lib/customize-block-lists'
 import { type FieldFocusRequest, onFieldFocus } from '@/lib/customize-canvas-events'
 import { isElementStyleField, isSectionSettingsField } from '@/lib/customize-field-shape'
 import { useCustomizePuck } from '@/lib/customize-puck'
@@ -81,7 +83,12 @@ export default function InspectorFields({ fields }: InspectorFieldsProps) {
       )
       .map(([name]) => name),
   )
-  const items = Object.entries(fields).filter((entry): entry is NamedField => entry[1] != null)
+  const configFields = Object.fromEntries(config)
+  const props = (selected?.props ?? {}) as Record<string, unknown>
+  // A setting that does not apply to the current choices hides (Shopify's `visible_if`).
+  const items = Object.entries(fields).filter(
+    (entry): entry is NamedField => entry[1] != null && fieldVisible(configFields[entry[0]], props),
+  )
   const own = items.filter(([name]) => !advanced.has(name))
   const shared = items.filter(([name]) => advanced.has(name))
 
@@ -89,7 +96,12 @@ export default function InspectorFields({ fields }: InspectorFieldsProps) {
   // the last field (a list's "Add item" buttons, say) never touches the first row's line.
   return (
     <div className="flex flex-col gap-3.5">
-      {own.length > 0 ? <div className="flex flex-col gap-3.5">{marked(own)}</div> : null}
+      {own.length > 0 ? (
+        // The section's lists are blocks in Layers: here they keep only "Use store content".
+        <BlockListsProvider value={selected?.type !== 'LiquidSection'}>
+          <div className="flex flex-col gap-3.5">{marked(own)}</div>
+        </BlockListsProvider>
+      ) : null}
       {shared.length > 0 ? <div className="flex flex-col">{marked(shared)}</div> : null}
     </div>
   )

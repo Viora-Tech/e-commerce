@@ -6,6 +6,7 @@ import TabbedProducts from './components/product-grid'
 import RichTextBlock from './components/rich-text'
 import SectionFrame from './components/section-frame'
 import SectionHeading from './components/section-heading'
+import { withHiddenItemsStripped } from './section-blocks'
 import { sectionCategories } from './section-categories'
 import {
   defaultSectionSettings,
@@ -242,163 +243,179 @@ export function createBlocksConfig(
         ] as unknown as (keyof BlockProps)[],
       },
     },
-    components: {
-      // App blocks type their props loosely too; each plugin owns its own shape.
-      ...(appBlocks.components as unknown as Pick<Config<BlockProps>['components'], never>),
-      // Library and dynamic sections type their props loosely; their renderers own the shapes.
-      ...(librarySections({
-        loadCollections: options.loadCollections,
-        loadProduct: options.loadProduct,
-      }) as unknown as Pick<Config<BlockProps>['components'], keyof LibraryProps>),
-      ...(zeroDriftSections({
-        loadProducts,
-        loadCollections: options.loadCollections,
-        loadProduct: options.loadProduct,
-        loadArticles: options.loadArticles,
-      }) as unknown as Pick<Config<BlockProps>['components'], keyof ZeroDriftProps>),
-      ...(modernSections() as unknown as Pick<Config<BlockProps>['components'], keyof ModernProps>),
-      ...(engageSections() as unknown as Pick<Config<BlockProps>['components'], keyof EngageProps>),
-      ...(kitSections() as unknown as Pick<Config<BlockProps>['components'], keyof KitProps>),
-      ...(reviewsWidgetSections(options.loadReviews) as unknown as Pick<
-        Config<BlockProps>['components'],
-        keyof ReviewsWidgetProps
-      >),
-      ...(customSections({
-        loadProduct: options.loadProduct,
-        richtextExtensions: options.richtextExtensions,
-      }) as unknown as Pick<Config<BlockProps>['components'], keyof CustomProps>),
-      ...(zeroDriftProductSections() as unknown as Pick<
-        Config<BlockProps>['components'],
-        keyof ZeroDriftProductProps
-      >),
-      ...(dynamicSections() as unknown as Pick<Config<BlockProps>['components'], DynamicSection>),
-      // Sections of an imported Shopify theme; see ./sections/liquid.tsx.
-      LiquidSection:
-        liquidSectionConfig as unknown as Config<BlockProps>['components']['LiquidSection'],
-      Hero: heroBlock({ loadProduct: options.loadProduct }),
+    // A hidden list item (a block hidden in the editor) is saved but never drawn.
+    components: withHiddenItemsStripped(
+      {
+        // App blocks type their props loosely too; each plugin owns its own shape.
+        ...(appBlocks.components as unknown as Pick<Config<BlockProps>['components'], never>),
+        // Library and dynamic sections type their props loosely; their renderers own the shapes.
+        ...(librarySections({
+          loadCollections: options.loadCollections,
+          loadProduct: options.loadProduct,
+        }) as unknown as Pick<Config<BlockProps>['components'], keyof LibraryProps>),
+        ...(zeroDriftSections({
+          loadProducts,
+          loadCollections: options.loadCollections,
+          loadProduct: options.loadProduct,
+          loadArticles: options.loadArticles,
+        }) as unknown as Pick<Config<BlockProps>['components'], keyof ZeroDriftProps>),
+        ...(modernSections() as unknown as Pick<
+          Config<BlockProps>['components'],
+          keyof ModernProps
+        >),
+        ...(engageSections() as unknown as Pick<
+          Config<BlockProps>['components'],
+          keyof EngageProps
+        >),
+        ...(kitSections() as unknown as Pick<Config<BlockProps>['components'], keyof KitProps>),
+        ...(reviewsWidgetSections(options.loadReviews) as unknown as Pick<
+          Config<BlockProps>['components'],
+          keyof ReviewsWidgetProps
+        >),
+        ...(customSections({
+          loadProduct: options.loadProduct,
+          richtextExtensions: options.richtextExtensions,
+        }) as unknown as Pick<Config<BlockProps>['components'], keyof CustomProps>),
+        ...(zeroDriftProductSections() as unknown as Pick<
+          Config<BlockProps>['components'],
+          keyof ZeroDriftProductProps
+        >),
+        ...(dynamicSections() as unknown as Pick<Config<BlockProps>['components'], DynamicSection>),
+        // Sections of an imported Shopify theme; see ./sections/liquid.tsx.
+        LiquidSection:
+          liquidSectionConfig as unknown as Config<BlockProps>['components']['LiquidSection'],
+        Hero: heroBlock({ loadProduct: options.loadProduct }),
 
-      // Zero Drift's tabbed-products section; config in ./sections/zero-drift/tabbed-products.tsx.
-      ProductGrid: tabbedProductsSection({
-        loadProducts,
-        loadCollections: options.loadCollections,
-      }) as unknown as Config<BlockProps>['components']['ProductGrid'],
+        // Zero Drift's tabbed-products section; config in ./sections/zero-drift/tabbed-products.tsx.
+        ProductGrid: tabbedProductsSection({
+          loadProducts,
+          loadCollections: options.loadCollections,
+        }) as unknown as Config<BlockProps>['components']['ProductGrid'],
 
-      FeaturedProducts: {
-        label: 'Featured products',
-        fields: {
-          kicker: inlineText('Kicker'),
-          heading: inlineText('Heading'),
-          productType: { type: 'text', label: 'Product type (blank = all)' },
-          limit: { type: 'number', label: 'Products', min: 1, max: 12 },
-          ...frameFields,
-        },
-        defaultProps: {
-          kicker: 'New in',
-          heading: 'Latest drops',
-          productType: '',
-          limit: 4,
-          settings: defaultSectionSettings({ padTop: 48, padBottom: 48 }),
-        },
-        resolveData: async ({ props }) => ({
-          props: {
-            resolved: await loadProducts({
-              productType: props.productType || undefined,
-              limit: props.limit,
-            }),
+        FeaturedProducts: {
+          label: 'Featured products',
+          fields: {
+            kicker: inlineText('Kicker'),
+            heading: inlineText('Heading'),
+            productType: { type: 'text', label: 'Product type (blank = all)' },
+            limit: { type: 'number', label: 'Products', min: 1, max: 12 },
+            ...frameFields,
           },
-          readOnly: { resolved: true },
-        }),
-        render: ({ kicker, heading, resolved, ...props }) => (
-          <SectionFrame settings={migrateSectionSettings(props)}>
-            <div className="page-width">
-              <SectionHeading kicker={kicker} heading={heading} />
-              <div
-                className="tabbed-products__grid"
-                style={{ '--columns': 4 } as React.CSSProperties}
-              >
-                {(resolved ?? []).map((p) => (
-                  <ProductCard key={p.id} product={p} />
-                ))}
+          defaultProps: {
+            kicker: 'New in',
+            heading: 'Latest drops',
+            productType: '',
+            limit: 4,
+            settings: defaultSectionSettings({ padTop: 48, padBottom: 48 }),
+          },
+          resolveData: async ({ props }) => ({
+            props: {
+              resolved: await loadProducts({
+                productType: props.productType || undefined,
+                limit: props.limit,
+              }),
+            },
+            readOnly: { resolved: true },
+          }),
+          render: ({ kicker, heading, resolved, ...props }) => (
+            <SectionFrame settings={migrateSectionSettings(props)}>
+              <div className="page-width">
+                <SectionHeading kicker={kicker} heading={heading} />
+                <div
+                  className="tabbed-products__grid"
+                  style={{ '--columns': 4 } as React.CSSProperties}
+                >
+                  {(resolved ?? []).map((p) => (
+                    <ProductCard key={p.id} product={p} />
+                  ))}
+                </div>
               </div>
-            </div>
-          </SectionFrame>
-        ),
-      },
+            </SectionFrame>
+          ),
+        },
 
-      CollectionGrid: {
-        label: 'Collection grid',
-        fields: {
-          heading: inlineText('Heading'),
-          collectionHandle: { type: 'text', label: 'Collection handle' },
-          limit: { type: 'number', label: 'Products', min: 1, max: 24 },
-          columns: { type: 'number', label: 'Columns', min: 2, max: 5 },
-          ...frameFields,
-        },
-        defaultProps: {
-          heading: 'Shop the collection',
-          collectionHandle: '',
-          limit: 8,
-          columns: 4,
-          settings: defaultSectionSettings({ padTop: 56, padBottom: 56 }),
-        },
-        resolveData: async ({ props }) => ({
-          props: {
-            resolved: props.collectionHandle
-              ? await loadProducts({ collectionHandle: props.collectionHandle, limit: props.limit })
-              : [],
+        CollectionGrid: {
+          label: 'Collection grid',
+          fields: {
+            heading: inlineText('Heading'),
+            collectionHandle: { type: 'text', label: 'Collection handle' },
+            limit: { type: 'number', label: 'Products', min: 1, max: 24 },
+            columns: { type: 'number', label: 'Columns', min: 2, max: 5 },
+            ...frameFields,
           },
-          readOnly: { resolved: true },
-        }),
-        render: ({ heading, columns, resolved, ...props }) => (
-          <SectionFrame settings={migrateSectionSettings(props)}>
-            <TabbedProducts
-              heading={heading}
-              columns={columns}
-              headingFollowsTab={false}
-              // The tab's name is also its panel's aria-label, so it needs the stored string;
-              // while the heading is edited on the canvas that is a node, and the handle stands in.
-              tabs={[
-                {
-                  label: typeof heading === 'string' ? heading : props.collectionHandle,
-                  products: resolved ?? [],
-                },
-              ]}
-            />
-          </SectionFrame>
-        ),
-      },
-
-      BlogPosts: blogPostsBlock(frameFields, options.loadArticles),
-
-      RichText: {
-        label: 'Rich text',
-        fields: {
-          heading: inlineText('Heading'),
-          body: inlineRichtextLong('Body', options.richtextExtensions),
-          align: {
-            type: 'radio',
-            label: 'Align',
-            options: [
-              { label: 'Left', value: 'left' },
-              { label: 'Center', value: 'center' },
-            ],
+          defaultProps: {
+            heading: 'Shop the collection',
+            collectionHandle: '',
+            limit: 8,
+            columns: 4,
+            settings: defaultSectionSettings({ padTop: 56, padBottom: 56 }),
           },
-          ...frameFields,
+          resolveData: async ({ props }) => ({
+            props: {
+              resolved: props.collectionHandle
+                ? await loadProducts({
+                    collectionHandle: props.collectionHandle,
+                    limit: props.limit,
+                  })
+                : [],
+            },
+            readOnly: { resolved: true },
+          }),
+          render: ({ heading, columns, resolved, ...props }) => (
+            <SectionFrame settings={migrateSectionSettings(props)}>
+              <TabbedProducts
+                heading={heading}
+                columns={columns}
+                headingFollowsTab={false}
+                // The tab's name is also its panel's aria-label, so it needs the stored string;
+                // while the heading is edited on the canvas that is a node, and the handle stands in.
+                tabs={[
+                  {
+                    label: typeof heading === 'string' ? heading : props.collectionHandle,
+                    products: resolved ?? [],
+                  },
+                ]}
+              />
+            </SectionFrame>
+          ),
         },
-        defaultProps: {
-          heading: '',
-          body: '',
-          align: 'center',
-          settings: defaultSectionSettings({ padTop: 48, padBottom: 48 }),
+
+        BlogPosts: blogPostsBlock(frameFields, options.loadArticles),
+
+        RichText: {
+          label: 'Rich text',
+          fields: {
+            heading: inlineText('Heading'),
+            body: inlineRichtextLong('Body', options.richtextExtensions),
+            align: {
+              type: 'radio',
+              label: 'Align',
+              options: [
+                { label: 'Left', value: 'left' },
+                { label: 'Center', value: 'center' },
+              ],
+            },
+            ...frameFields,
+          },
+          defaultProps: {
+            heading: '',
+            body: '',
+            align: 'center',
+            settings: defaultSectionSettings({ padTop: 48, padBottom: 48 }),
+          },
+          render: ({ heading, body, align, ...props }) => (
+            <SectionFrame settings={migrateSectionSettings(props)}>
+              <div className="page-width">
+                <RichTextBlock heading={heading} body={body} align={align} />
+              </div>
+            </SectionFrame>
+          ),
         },
-        render: ({ heading, body, align, ...props }) => (
-          <SectionFrame settings={migrateSectionSettings(props)}>
-            <div className="page-width">
-              <RichTextBlock heading={heading} body={body} align={align} />
-            </div>
-          </SectionFrame>
-        ),
-      },
-    },
+      } as Config<BlockProps>['components'],
+      LIQUID_TYPES,
+    ),
   }
 }
+
+/** Imported Shopify sections hide their own blocks (`disabled`). */
+const LIQUID_TYPES: ReadonlySet<string> = new Set(['LiquidSection'])

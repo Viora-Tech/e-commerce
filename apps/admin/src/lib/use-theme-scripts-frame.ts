@@ -19,6 +19,7 @@ import { anchorInFrame, useRequestInsert } from './customize-insert-context'
 import { getLayerHover, setLayerHover, subscribeLayerHover } from './customize-layers'
 import { useCustomizePuck } from './customize-puck'
 import { locateBlock, zoneItems } from './customize-slots'
+import { menuWords, useStoreMenus } from './customize-store-menus'
 import {
   useImportedTheme,
   useLiquidBlocks,
@@ -31,7 +32,7 @@ import {
   puckIdForSection,
   sectionIdForPuck,
 } from './liquid-design-frame'
-import { ownFrameSelection, ownFrameZones } from './own-design-frame'
+import { ownBlockSignatures, ownFrameSelection, ownFrameZones } from './own-design-frame'
 import { useOwnFrameEdits } from './use-own-frame-edits'
 
 /** How long edits must settle before the page re-renders the sections that changed. */
@@ -122,6 +123,7 @@ export function useThemeScriptsFrame(
   })
   const components = useCustomizePuck((s) => s.config.components)
   const emptyCopy = useCopy(customizeContent.emptyCanvas)
+  const storeMenus = useStoreMenus()
   const settings = useThemePreview()
   const mode = usePreviewMode()
   // Our own theme: the server draws the page from the drafts; only names and marks go over.
@@ -137,13 +139,24 @@ export function useThemeScriptsFrame(
           ? ownFrameZones(doc, (type) => components[type]?.label ?? type)
           : designFrameZones(doc, schemas, locale),
         selected: own
-          ? ownFrameSelection(selectedId)
+          ? ownFrameSelection(selectedId, focus)
           : designFrameSelection(doc, schemas, selectedId, focus),
         inspector,
         // Our own theme with an empty template: the page draws a placeholder with these words.
         empty: own && doc.content.every((s) => s.props._hidden === true) ? emptyCopy : undefined,
+        // Our own theme: each section's list items, so a click selects one as a block.
+        blocks: own
+          ? ownBlockSignatures(
+              doc,
+              (type) => components[type]?.fields as Record<string, unknown> | undefined,
+              (type, list, item) =>
+                type === 'Footer' && list === 'menus'
+                  ? menuWords(storeMenus, item)
+                  : { texts: [], links: [] },
+            )
+          : undefined,
       }),
-    [own, doc, components, schemas, locale, selectedId, focus, inspector, emptyCopy],
+    [own, doc, components, schemas, locale, selectedId, focus, inspector, emptyCopy, storeMenus],
   )
   // Our own theme: each edit reaches the page as a word, a section, or (rarely) a refetch.
   useOwnFrameEdits(frame, origin, own)

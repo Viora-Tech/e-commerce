@@ -214,6 +214,21 @@ export default [
     help: 'मदद लें',
     back: 'थीम पर वापस',
   }),
+  translation(customizeContent.menuPicker, {
+    none: 'मेन्यू चुनें',
+    loading: 'मेन्यू लोड हो रहे हैं…',
+    edit: 'मेन्यू बदलें',
+    hint: 'लिंक इसी मेन्यू से आते हैं। इन्हें कंटेंट → मेन्यू में बदलें।',
+  }),
+  translation(customizeContent.array, {
+    addItem: 'आइटम जोड़ें',
+    duplicate: (name: string) => `${name} की कॉपी बनाएँ`,
+    remove: (name: string) => `${name} हटाएँ`,
+    more: (name: string) => `${name} के और विकल्प`,
+    itemFallback: (index: number) => `आइटम ${index + 1}`,
+    blocksInLayers: (count: number) =>
+      count === 1 ? '1 ब्लॉक, लेयर्स में बदलें' : `${count} ब्लॉक, लेयर्स में बदलें`,
+  }),
   translation(customizeContent.emptyCanvas, {
     title: 'इस पेज पर अभी कोई सेक्शन नहीं है',
     hint: 'इसे बनाना शुरू करने के लिए एक सेक्शन जोड़ें।',

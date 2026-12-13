@@ -89,6 +89,8 @@ export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDes
     let known = new Map<string, string>()
     let selected: DesignModeSelection = null
     let inspector = true
+    /** Our own theme's blocks per section, for a click to select one (`clickTarget`). */
+    let signatures: DesignModeState['blocks']
     let hovered: string | null = null
     let queue = Promise.resolve()
     const post = (message: object) => window.parent.postMessage(message, adminOrigin)
@@ -180,18 +182,19 @@ export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDes
       if (data.type === 'theme-design:section') void ownCanvas?.section(data)
       if (data.type !== 'theme-design:state') return
       inspector = data.inspector !== false
+      signatures = data.blocks
       overlay.setEnabled(inspector)
       queue = queue.then(() => apply(data)).catch(() => undefined)
     }
     /** The selection a click on `target` would act on (`clickIntent`). */
     const intentAt = (target: Element | null) =>
-      clickIntent(clickTarget(target), selected, inspector)
+      clickIntent(clickTarget(target, signatures), selected, inspector)
     // First, before the page's own handlers (window, capture): a click on something not yet
     // selected only selects it, and nothing on the page sees it (Shopify's first click).
     const handleSelectClick = (event: MouseEvent) => {
       if (inOverlay(event.target)) return
       const target = event.target instanceof Element ? event.target : null
-      const hit = clickTarget(target)
+      const hit = clickTarget(target, signatures)
       if (clickIntent(hit, selected, inspector) !== 'select' || !hit) return
       event.preventDefault()
       event.stopImmediatePropagation()

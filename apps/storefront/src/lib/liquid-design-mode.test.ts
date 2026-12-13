@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { clickIntent, planDesignUpdate } from './liquid-design-mode'
+import {
+  clickIntent,
+  type MatchNode,
+  planDesignUpdate,
+  signatureBlockAt,
+} from './liquid-design-mode'
 
 const section = (id: string, heading = 'Hi') => ({
   id,
@@ -84,5 +89,39 @@ describe('clickIntent', () => {
     expect(clickIntent(hero, null, false)).toBe('act')
     expect(clickIntent(slide, { sectionId: 'faq', blockId: null }, false)).toBe('act')
     expect(clickIntent(null, null, true)).toBe('act')
+  })
+})
+
+describe('signatureBlockAt', () => {
+  type Node = MatchNode
+  const node = (
+    tagName: string,
+    textContent: string,
+    parentElement: Node | null,
+    attrs: Record<string, string> = {},
+  ): Node => ({ tagName, textContent, parentElement, getAttribute: (n) => attrs[n] ?? null })
+  const blocks = [
+    { id: 'a1', texts: ['Free shipping over ₹999'], links: ['/collections/all'], images: [] },
+    { id: 'a2', texts: ['Diwali sale'], links: [], images: ['https://cdn.x/files/hero-1.jpg'] },
+  ]
+  const section = node('DIV', 'Free shipping over ₹999 Diwali sale', null)
+  const list = node('UL', 'Free shipping over ₹999 Diwali sale', section)
+
+  it('picks the block whose words were clicked', () => {
+    const item = node('LI', ' Free shipping  over ₹999 ', list)
+    const span = node('SPAN', 'over ₹999', item)
+    expect(signatureBlockAt(span, section, blocks)).toBe('a1')
+  })
+
+  it('matches by link and by picture file', () => {
+    const link = node('A', '', list, { href: 'https://shop.test/collections/all/?x=1' })
+    expect(signatureBlockAt(link, section, blocks)).toBe('a1')
+    const img = node('IMG', '', list, { src: '/_next/image?url=https%3A%2F%2Fcdn%2Fhero-1.jpg' })
+    expect(signatureBlockAt(img, section, blocks)).toBe('a2')
+  })
+
+  it('is the section itself when the click names several blocks or none', () => {
+    expect(signatureBlockAt(list, section, blocks)).toBeNull()
+    expect(signatureBlockAt(node('SPAN', 'Shop now', section), section, blocks)).toBeNull()
   })
 })

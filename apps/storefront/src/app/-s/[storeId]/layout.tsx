@@ -17,6 +17,7 @@ import {
   CONSENT_COOKIE,
   decodeConsent,
   emiRootAttrs,
+  footerMenuColumns,
   getTheme,
   grievanceOfficerOf,
   parseCustomerPrivacySettings,
@@ -320,7 +321,15 @@ export default async function StoreLayout({ children, params }: Props) {
                 // The section's own links win; with none, Theme settings → Social media fills in.
                 socials={settings.socials.length ? settings.socials : theme.social.links}
                 storeName={current.name}
-                columns={hasFooterMenu ? footerColumns : starterFooterColumns(collections)}
+                columns={
+                  // The section's Menu blocks; a footer saved before them keeps the Navigation
+                  // setting's footer menus (or the starter columns), exactly as it looked.
+                  settings.menus
+                    ? footerMenuColumns(settings.menus, menusByHandle)
+                    : hasFooterMenu
+                      ? footerColumns
+                      : starterFooterColumns(collections)
+                }
                 newsletterAction={subscribeAction}
                 policies={policies.map((p) => ({ label: p.title, href: p.href }))}
                 // Reopens the cookie banner, so a choice can be changed any time.
