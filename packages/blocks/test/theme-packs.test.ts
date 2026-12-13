@@ -20,6 +20,9 @@ const BLOCKS_REPLACED = [
   'CollectionList',
   'ImageWithText',
   'Multicolumn',
+  'FeatureCards',
+  'Newsletter',
+  'NewsletterBand',
 ]
 
 const OUR_GROUPS = ['banners', 'text', 'products', 'media', 'more', 'layout', 'elements']

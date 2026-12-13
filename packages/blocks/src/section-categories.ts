@@ -127,6 +127,9 @@ const PACK_REPLACES: Record<string, readonly string[]> = {
     'CollectionList',
     'ImageWithText',
     'Multicolumn',
+    'FeatureCards',
+    'Newsletter',
+    'NewsletterBand',
   ],
 }
 

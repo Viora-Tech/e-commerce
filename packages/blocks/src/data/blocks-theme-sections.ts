@@ -120,5 +120,8 @@ export const blocksSectionsContent = {
         text: '<p>Talk to people who use the gear every day, on WhatsApp or email.</p>',
       },
     ],
+    newsletterHeading: 'Get new drops first',
+    newsletterText:
+      '<p>New arrivals, restocks and offers, once a week. No spam, leave any time.</p>',
   },
 }

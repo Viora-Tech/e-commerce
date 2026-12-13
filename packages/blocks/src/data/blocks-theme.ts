@@ -33,6 +33,7 @@ export const blocksThemeContent = {
     BlocksCollectionList: 'Collection list',
     BlocksImageWithText: 'Image with text',
     BlocksFeatures: 'Features',
+    BlocksNewsletter: 'Newsletter',
     BlocksImage: 'Image',
     BlocksIcon: 'Icon',
   },

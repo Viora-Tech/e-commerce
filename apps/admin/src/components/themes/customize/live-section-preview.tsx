@@ -139,6 +139,7 @@ export default function LiveSectionPreview({
       withSampleBlocks(type, props, config, words),
       words,
       window.location.origin,
+      /^(Blocks|Kit)[A-Z]/.test(type),
     )
     resolveAllData(
       { root: { props: {} }, content: [{ type, props: { ...filled, id: `preview-${type}` } }] },

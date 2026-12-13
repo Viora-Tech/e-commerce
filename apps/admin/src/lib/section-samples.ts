@@ -100,7 +100,13 @@ const isEmptyHtml = (value: string) => value.replace(/<[^>]*>|&nbsp;|\s/g, '') =
  * headings and text get sample words, empty product or collection handles point at the sample
  * catalogue. Anything the section already has is kept. Pictures take turns through the photos.
  */
-export function withSampleContent<T>(props: T, words: SectionSamplesCopy, origin: string): T {
+export function withSampleContent<T>(
+  props: T,
+  words: SectionSamplesCopy,
+  origin: string,
+  /** Blocks pieces start with finished words; an empty one (a signup's heading) stays empty. */
+  picturesOnly = false,
+): T {
   let photo = 0
   const nextPhoto = () => sample(origin, PHOTOS[photo++ % PHOTOS.length] ?? 'photo-1')
   const pictureFor = (key: string) =>
@@ -126,6 +132,7 @@ export function withSampleContent<T>(props: T, words: SectionSamplesCopy, origin
     if (typeof value !== 'string' || !isEmptyHtml(value)) return value
     if (/handle$/i.test(key)) return /collection/i.test(key) ? 'sample-collection-0' : 'sample-0'
     if (PICTURE_KEY.test(key) || LOGO_KEY.test(key) || AVATAR_KEY.test(key)) return pictureFor(key)
+    if (picturesOnly) return value
     const match = WORD_KEYS.find(([pattern]) => pattern.test(key))
     if (!match) return value
     const text = words[match[1]]

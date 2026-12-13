@@ -162,5 +162,38 @@ export function blocksStoreSections(leaves: Configs): Configs {
         slot: 'blocks-features',
       }),
     ),
+    BlocksNewsletter: section(
+      'BlocksNewsletter',
+      sectionGroupShape(),
+      {
+        align: 'center',
+        paddingTop: 64,
+        paddingBottom: 64,
+        content: [
+          // A narrow centred column: heading, a line on what they get, then the signup form.
+          node('BlocksGroup', {
+            width: 'fill',
+            mobileWidth: 'fill',
+            maxWidth: 560,
+            align: 'center',
+            gap: 16,
+            content: [
+              node('BlocksHeading', {
+                text: sc.defaults.newsletterHeading,
+                size: 'h2',
+                alignment: 'center',
+              }),
+              node('BlocksText', { body: sc.defaults.newsletterText, alignment: 'center' }),
+              node('BlocksEmailSignup', { width: 'fill' }),
+            ],
+          }),
+        ],
+      },
+      (p) => ({
+        ...(p as unknown as BlocksSectionFrameProps),
+        as: 'section',
+        slot: 'blocks-newsletter',
+      }),
+    ),
   }
 }

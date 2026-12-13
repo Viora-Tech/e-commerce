@@ -75,6 +75,7 @@ describe('Blocks store blocks', () => {
     expect(BLOCKS_PAGE_SECTIONS).toContain('BlocksCollectionList')
     expect(BLOCKS_PAGE_SECTIONS).toContain('BlocksImageWithText')
     expect(BLOCKS_PAGE_SECTIONS).toContain('BlocksFeatures')
+    expect(BLOCKS_PAGE_SECTIONS).toContain('BlocksNewsletter')
   })
 
   it('draws a badge as a small pill, nothing without words', () => {
@@ -201,5 +202,21 @@ describe('Blocks store blocks', () => {
     expect(out).toContain('Why shop with us')
     expect(out).toContain('grid-cols-1 md:grid-cols-3')
     expect(out.match(/data-slot="icon"/g)).toHaveLength(3)
+  })
+
+  it('starts Newsletter as a narrow centred heading, text and email signup', () => {
+    const fresh = leaf('BlocksNewsletter')
+    const [column] = fresh.props.content as Item[]
+    expect(column?.type).toBe('BlocksGroup')
+    expect(((column?.props.content ?? []) as Item[]).map((b) => b.type)).toEqual([
+      'BlocksHeading',
+      'BlocksText',
+      'BlocksEmailSignup',
+    ])
+    const out = html(fresh)
+    expect(out).toContain('data-slot="blocks-newsletter"')
+    expect(out).toContain('Get new drops first')
+    expect(out).toContain('type="email"')
+    expect(out).toContain('max-width:35rem')
   })
 })
