@@ -123,7 +123,7 @@ export function colourVars(colours: BlockColours | undefined): CSSProperties {
 }
 
 /**
- * The footer's content box, Figma 704:109532: 1280 px of content between 80 px sides on a
+ * The page-width content box (a section group's "Page" width), Figma 704:109532: 1280 px of content between 80 px sides on a
  * 1440 px page, centred on wider ones. `margin-inline` is inline because the base reset
  * (`* { margin: 0 }`, outside Tailwind's layers) beats `mx-auto`, which left the box stuck to the
  * left with an empty strip on the right.
@@ -179,6 +179,10 @@ function radiusOf(value: unknown): string {
 
 type Box = { className: string; style: CSSProperties }
 
+/** A row stacks into a column on a phone unless "Stack on phone" is off. */
+const directionOf = (p: Pick<GroupLayoutProps, 'direction' | 'stackOnPhone'>) =>
+  p.direction === 'row' ? (p.stackOnPhone === false ? 'row' : 'stacked') : 'column'
+
 /**
  * A group's two boxes: `box`, its place in the parent (fills the space left on tablet and up,
  * never past its max width) and its optional frame (border, background, radius overrides,
@@ -186,8 +190,7 @@ type Box = { className: string; style: CSSProperties }
  * phone unless "Stack on phone" is off.
  */
 export function groupLayout(p: GroupLayoutProps): { box: Box; inner: Box } {
-  const row = p.direction === 'row'
-  const direction = row ? (p.stackOnPhone === false ? 'row' : 'stacked') : 'column'
+  const direction = directionOf(p)
   const borderColour = hexColour(p.colours?.border) ?? hexColour(p.borderColor)
   const background = hexColour(p.colours?.background) ?? hexColour(p.background)
   // "Solid" draws the line (the theme's border colour unless one is set); older groups drew it
@@ -334,4 +337,42 @@ export function copyrightText(text: string, year: number, store: string): string
 export function menuView(linkCount: number, editing: boolean): 'links' | 'hint' | 'hidden' {
   if (linkCount > 0) return 'links'
   return editing ? 'hint' : 'hidden'
+}
+
+/**
+ * A section that works like a group (the Footer now; a later Header or Hero the same way): the
+ * Group block's Layout settings on the section's own content, a Content width (Page: the centred
+ * page box, `FOOTER_INNER`; Full: edge to edge) and top and bottom padding.
+ */
+export type SectionGroupProps = Pick<
+  GroupLayoutProps,
+  'direction' | 'gap' | 'align' | 'justify' | 'wrap' | 'stackOnPhone'
+> & {
+  contentWidth?: 'page' | 'full' | undefined
+  paddingTop?: number | undefined
+  paddingBottom?: number | undefined
+}
+
+/**
+ * A section group's two boxes: `outer`, its width and top and bottom padding; `inner`, the flex
+ * row or column its blocks sit in. Only classes that change something from a plain column are
+ * written (no wrap, stretch and start are the browser's own), so a section saved before these
+ * settings draws exactly the markup it drew before.
+ */
+export function sectionLayout(p: SectionGroupProps): { outer: Box; inner: Box } {
+  const page = p.contentWidth !== 'full'
+  const padding = { paddingTop: rem(p.paddingTop, 240), paddingBottom: rem(p.paddingBottom, 240) }
+  const inner = [
+    'flex',
+    DIRECTION[directionOf(p)],
+    p.wrap ? 'flex-wrap' : '',
+    p.align && p.align !== 'stretch' ? ALIGN[p.align] : '',
+    p.justify && p.justify !== 'start' ? JUSTIFY[p.justify] : '',
+  ]
+  return {
+    outer: page
+      ? { className: FOOTER_INNER.className, style: { ...FOOTER_INNER.style, ...padding } }
+      : { className: 'w-full', style: padding },
+    inner: { className: inner.filter(Boolean).join(' '), style: { gap: rem(p.gap, 240) } },
+  }
 }

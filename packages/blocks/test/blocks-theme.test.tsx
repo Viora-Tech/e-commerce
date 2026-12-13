@@ -14,6 +14,7 @@ import {
   menuView,
   paddingStyle,
   presetOf,
+  sectionLayout,
 } from '../src/components/blocks-theme/blocks-theme-styles'
 import { BLOCKS_THEME_PACK, createBlocksConfig, sectionCategories } from '../src/puck-config'
 import { BLOCKS_IN_GROUPS, BLOCKS_THEME_SECTIONS } from '../src/sections/blocks-theme'
@@ -220,7 +221,7 @@ describe('Blocks theme Colours settings', () => {
     for (const type of BLOCKS_THEME_SECTIONS) {
       const fields = components[type]?.fields ?? {}
       const names = Object.keys(fields)
-      expect(names.at(-1), type).toBe(type === 'BlocksFooter' ? 'colours' : 'padding')
+      expect(names.at(-1), type).toBe(type === 'BlocksFooter' ? 'paddingBottom' : 'padding')
       const colours = fields.colours as unknown as {
         section?: string
         flat?: boolean
@@ -353,5 +354,59 @@ describe('Blocks theme layout settings', () => {
       </>,
     )
     expect(html).toContain('<a href="/pages/about"')
+  })
+})
+
+describe('Footer works like a group', () => {
+  const components = createBlocksConfig(async () => []).components as unknown as Record<
+    string,
+    { fields?: Record<string, { section?: string }> }
+  >
+  const footer = (props: Record<string, unknown>) =>
+    renderToStaticMarkup(
+      <>
+        {renderBlock(
+          {
+            type: 'BlocksFooter',
+            props: { id: 'f', content: [{ type: 'BlocksDivider', props: { id: 'd' } }], ...props },
+          } as never,
+          components as never,
+          {},
+        )}
+      </>,
+    )
+  // The footer's markup before it had Layout settings (a page-width column).
+  const BEFORE =
+    '<footer data-block-id="f" data-slot="blocks-footer" data-bk-root="" class="bg-(--background) font-(family-name:--font-body) text-(--foreground)"><div class="w-full max-w-[90rem] px-5 md:px-10 lg:px-20" style="margin-inline:auto;padding-top:4rem;padding-bottom:3rem"><div class="flex flex-col" style="gap:2.5rem"><hr data-slot="separator" data-block-id="d" class="w-full shrink-0 border-0 border-t-(length:--border-width) border-solid border-(--border)"/></div></div></footer>'
+
+  it('draws exactly the old markup by default and for a footer saved before Layout', () => {
+    expect(footer({})).toBe(BEFORE)
+    expect(footer({ paddingTop: 64, paddingBottom: 48, gap: 40 })).toBe(BEFORE)
+  })
+
+  it("uses the Group block's own Layout fields, then Size, Appearance and Padding", () => {
+    const fields = components.BlocksFooter?.fields ?? {}
+    const group = components.BlocksGroup?.fields ?? {}
+    for (const key of ['direction', 'align', 'justify', 'gap', 'wrap', 'stackOnPhone'])
+      expect(fields[key], key).toEqual(group[key])
+    const sections = Object.values(fields)
+      .map((field) => field.section)
+      .filter((s, i, all) => s && all.indexOf(s) === i)
+    expect(sections).toEqual(['Layout', 'Size', 'Appearance', 'Padding'])
+  })
+
+  it('lays its blocks out from the settings', () => {
+    const html = footer({ direction: 'row', align: 'center', justify: 'between', wrap: true })
+    expect(html).toContain(
+      'class="flex flex-col md:flex-row flex-wrap items-center justify-between"',
+    )
+    const full = sectionLayout({ contentWidth: 'full', paddingTop: 16 })
+    expect(full.outer).toEqual({
+      className: 'w-full',
+      style: { paddingTop: '1rem', paddingBottom: undefined },
+    })
+    expect(sectionLayout({ direction: 'row', stackOnPhone: false }).inner.className).toBe(
+      'flex flex-row',
+    )
   })
 })

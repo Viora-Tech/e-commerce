@@ -25,17 +25,18 @@ import {
   choice,
   f,
   GROUP_DEFAULTS,
+  groupLayoutFields,
   inSection,
   isEditing,
-  L,
   leafDefaults,
   leafLayout,
   preset,
   px,
   S,
+  SECTION_GROUP_DEFAULTS,
+  sectionGroupShape,
   segments,
   slot,
-  yesNo,
 } from './blocks-theme-fields'
 import type { SectionMetadata } from './dynamic'
 import { imageField } from './framed'
@@ -97,16 +98,8 @@ export function blocksThemeSections(
   return {
     BlocksFooter: block(
       'BlocksFooter',
-      {
-        fields: {
-          content: slot,
-          paddingTop: L(px(f.paddingTop, 240)),
-          paddingBottom: L(px(f.paddingBottom, 240)),
-          gap: L(px(f.gap)),
-        },
-        padding: false,
-      },
-      { content: [], paddingTop: 64, paddingBottom: 48, gap: 40 },
+      { ...sectionGroupShape(), padding: false },
+      { content: [], ...SECTION_GROUP_DEFAULTS },
       ({ puck: _puck, ...p }) => <BlocksFooterFrame {...(p as unknown as BlocksFooterProps)} />,
       {},
       true,
@@ -117,31 +110,7 @@ export function blocksThemeSections(
       {
         fields: {
           content: slot,
-          direction: L(
-            segments(f.direction, [
-              ['column', f.column],
-              ['row', f.row],
-            ]),
-          ),
-          align: L(
-            segments(f.align, [
-              ['start', f.left],
-              ['center', f.center],
-              ['end', f.right],
-              ['stretch', f.stretch],
-            ]),
-          ),
-          justify: L(
-            choice(f.justify, [
-              ['start', f.start],
-              ['center', f.center],
-              ['end', f.end],
-              ['between', f.between],
-            ]),
-          ),
-          gap: L(px(f.gap)),
-          wrap: L(yesNo(f.wrap)),
-          stackOnPhone: L(yesNo(f.stackOnPhone)),
+          ...groupLayoutFields(),
           width: inSection(
             S.size,
             segments(f.width, [

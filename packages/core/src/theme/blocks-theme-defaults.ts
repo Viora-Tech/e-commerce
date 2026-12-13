@@ -60,7 +60,19 @@ const LEAF = { width: 'fit', alignment: 'left' }
 const WORDS = { ...LEAF, maxWidth: 'none' }
 
 const OWN: Record<BlocksThemeType, Record<string, unknown>> = {
-  [T.footer]: { content: [], paddingTop: 64, paddingBottom: 48, gap: 40 },
+  // The footer works like a group (Layout, Content width); these draw it as it always drew.
+  [T.footer]: {
+    content: [],
+    direction: 'column',
+    align: 'stretch',
+    justify: 'start',
+    gap: 40,
+    wrap: false,
+    stackOnPhone: true,
+    contentWidth: 'page',
+    paddingTop: 64,
+    paddingBottom: 48,
+  },
   [T.group]: {
     content: [],
     direction: 'column',

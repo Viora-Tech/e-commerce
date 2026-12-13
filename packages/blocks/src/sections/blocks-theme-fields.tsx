@@ -225,3 +225,68 @@ export const GROUP_DEFAULTS = {
 
 export const L = (field: object) => inSection(S.layout, field)
 export const C = (field: object) => inSection(S.content, field)
+
+/** The Group block's Layout settings; a section group (the Footer) uses the very same ones. */
+export const groupLayoutFields = () => ({
+  direction: L(
+    segments(f.direction, [
+      ['column', f.column],
+      ['row', f.row],
+    ]),
+  ),
+  align: L(
+    segments(f.align, [
+      ['start', f.left],
+      ['center', f.center],
+      ['end', f.right],
+      ['stretch', f.stretch],
+    ]),
+  ),
+  justify: L(
+    choice(f.justify, [
+      ['start', f.start],
+      ['center', f.center],
+      ['end', f.end],
+      ['between', f.between],
+    ]),
+  ),
+  gap: L(px(f.gap)),
+  wrap: L(yesNo(f.wrap)),
+  stackOnPhone: L(yesNo(f.stackOnPhone)),
+})
+
+/**
+ * A section that works like a group (`BlocksSectionGroup`): its slot, the Group block's Layout,
+ * Size → Content width, then (after Appearance) top and bottom padding. Only the Footer uses it
+ * now; a later Header or Hero takes the same shape.
+ */
+export const sectionGroupShape = () => ({
+  fields: {
+    content: slot,
+    ...groupLayoutFields(),
+    contentWidth: inSection(
+      S.size,
+      segments(f.contentWidth, [
+        ['page', f.page],
+        ['full', f.full],
+      ]),
+    ),
+  },
+  after: {
+    paddingTop: inSection(S.padding, px(f.paddingTop, 240)),
+    paddingBottom: inSection(S.padding, px(f.paddingBottom, 240)),
+  },
+})
+
+/** A section group's defaults: a page-width column, as the footer always drew. */
+export const SECTION_GROUP_DEFAULTS = {
+  direction: 'column',
+  align: 'stretch',
+  justify: 'start',
+  gap: 40,
+  wrap: false,
+  stackOnPhone: true,
+  contentWidth: 'page',
+  paddingTop: 64,
+  paddingBottom: 48,
+}

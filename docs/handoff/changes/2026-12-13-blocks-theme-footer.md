@@ -197,3 +197,27 @@ above looked thin and bright and the gap below dark and thick. The track inset w
 (p-0.5 around h-7 chips on all four sides). Every segmented control in the editor now uses the
 shared `SEGMENT_ON` (`bg-card` + a 1px `ring-border`, no offset): `SettingsSegmented` (panel
 fields, Preview mode, Background Colour/Image), the Add panel tabs and the device switch.
+
+## Footer works like a Group
+
+The Footer section's own content is now a flex container driven by the Group block's Layout
+settings, so blocks and groups added straight into the Footer follow them.
+
+- Shared, not copied: `groupLayoutFields()` (Direction, Alignment, Position, Gap, Wrap, Stack on
+  phone) is used by both `BlocksGroup` and the Footer. `sectionGroupShape()` +
+  `SECTION_GROUP_DEFAULTS` (`sections/blocks-theme-fields.tsx`), `sectionLayout()`
+  (`blocks-theme-styles.ts`) and `BlocksSectionGroup` (`components/blocks-theme/`) are the
+  reusable "section is a Group" wrapper; a later Header or Hero puts `BlocksSectionGroup` in its
+  own element. Only the Footer uses it now.
+- New Footer fields: Layout → Direction, Alignment, Position, Gap, Wrap, Stack on phone; Size →
+  Content width (Page = the centred 90rem box with side padding, Full = edge to edge); Padding →
+  Top padding, Bottom padding (moved after Appearance). Panel order: Layout, Size, Appearance,
+  Padding.
+- Defaults draw the old footer byte for byte: Vertical, Alignment Stretch (what the old
+  `flex flex-col` did; "Left" would shrink fit-width groups), Position Start, gap 40, no wrap,
+  Page width, padding 64 / 48. `sectionLayout` writes only classes that differ from a plain
+  column, and every missing prop reads as its default, so saved footers render unchanged. Test:
+  "Footer works like a group" in `packages/blocks/test/blocks-theme.test.tsx` compares with the
+  old markup. Core `BLOCKS_DEFAULTS` footer matches (admin parity test).
+- The blocks package copy has no Hindi overlay (none of its field labels have one); the three new
+  labels (Content width, Page, Full) are in `data/blocks-theme.ts` like the others.
