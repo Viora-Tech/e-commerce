@@ -191,6 +191,7 @@ import searchApp from './search-app'
 import searchConsole from './search-console'
 import searchDiscovery from './search-discovery'
 import searchFilters from './search-filters'
+import sectionSamples from './section-samples'
 import selectProducts from './select-products'
 import seoAssistant from './seo-assistant'
 import seoHealth from './seo-health'
@@ -486,4 +487,5 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...whatsappHome,
   ...salesChannels,
   ...saleSource,
+  ...sectionSamples,
 ]

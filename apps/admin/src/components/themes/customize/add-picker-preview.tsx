@@ -13,6 +13,7 @@ import type { PickerItem } from '@/lib/customize-add-picker'
 import { CHROME_FOCUS, CHROME_GROUP_LABEL, CHROME_META } from '@/lib/customize-chrome'
 import { deleteMySection } from '@/lib/customize-my-sections'
 import type { PickerMode } from '@/lib/use-add-picker'
+import LiveSectionPreview from './live-section-preview'
 import SectionPicture, { hasSectionPicture } from './section-picture'
 import SectionPreview from './section-preview'
 
@@ -27,8 +28,9 @@ type AddPickerPreviewProps = {
 }
 
 /**
- * The Add popover's large preview (Figma 1231:163, right): the section drawn with its default
- * settings (`bun run section-previews`), or an illustrated stand-in when it has no picture; its
+ * The Add popover's large preview (Figma 1231:163, right): our own sections drawn live with
+ * sample content in the theme's colours and fonts (`LiveSectionPreview`), else the picture from
+ * `bun run section-previews` or an illustrated stand-in; its
  * name, one line on what it does, the styles it offers, and an Add button.
  */
 export default function AddPickerPreview({
@@ -85,6 +87,19 @@ export default function AddPickerPreview({
         className="max-h-64 w-full rounded-lg border border-border"
       />
     )
+  }
+  // Our own sections are drawn live with sample content in the theme's colours and fonts; the
+  // picture above (or the sketch) stays as the fallback for one that cannot draw alone.
+  if (type) {
+    picture = (
+      <LiveSectionPreview
+        key={type}
+        type={type}
+        fit="card"
+        fallback={picture}
+        className="w-full rounded-lg border border-border"
+      />
+    )
   } else if (saved?.thumbnail) {
     picture = (
       <span className="relative block aspect-video w-full overflow-hidden rounded-lg border border-border">
@@ -129,16 +144,28 @@ export default function AddPickerPreview({
                     )}
                   >
                     <span className="flex aspect-[128/88] w-full overflow-hidden rounded-md border border-border bg-muted transition-colors group-hover/style:border-primary">
-                      {hasSectionPicture(key) ? (
-                        <SectionPicture
-                          type={key}
-                          label={copy.preview.stylePicture(item.label, preset.label)}
-                          fit="tile"
-                          className="size-full"
-                        />
-                      ) : (
-                        <SectionPreview type={type} className="size-full rounded-none border-0" />
-                      )}
+                      <LiveSectionPreview
+                        key={key}
+                        type={type}
+                        presetId={preset.id}
+                        fit="tile"
+                        className="size-full"
+                        fallback={
+                          hasSectionPicture(key) ? (
+                            <SectionPicture
+                              type={key}
+                              label={copy.preview.stylePicture(item.label, preset.label)}
+                              fit="tile"
+                              className="size-full"
+                            />
+                          ) : (
+                            <SectionPreview
+                              type={type}
+                              className="size-full rounded-none border-0"
+                            />
+                          )
+                        }
+                      />
                     </span>
                     <span className="truncate text-xs text-foreground">{preset.label}</span>
                   </button>

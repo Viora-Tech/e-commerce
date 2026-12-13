@@ -88,7 +88,7 @@ export default function AddSectionPopover({
         side="right"
         sideOffset={12}
         collisionPadding={16}
-        className="w-[min(41rem,calc(100vw-2rem))] gap-0 overflow-hidden p-0"
+        className="w-[min(48rem,calc(100vw-2rem))] gap-0 overflow-hidden p-0"
       >
         <AddPicker
           mode={slot ? 'block' : 'section'}

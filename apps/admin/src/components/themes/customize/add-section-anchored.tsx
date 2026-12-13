@@ -44,7 +44,7 @@ export default function AddSectionAnchored({ request, onClose }: AddSectionAncho
           collisionPadding={16}
           // Under the pill where it fits; else slid up over it, never off to one side.
           collisionAvoidance={SLIDE}
-          className="w-[min(41rem,calc(100vw-2rem))] gap-0 overflow-hidden p-0"
+          className="w-[min(48rem,calc(100vw-2rem))] gap-0 overflow-hidden p-0"
         >
           <AddPicker
             mode="section"
