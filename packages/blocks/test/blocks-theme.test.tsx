@@ -192,7 +192,10 @@ describe('Blocks theme colours', () => {
   it('fills the default button from --primary, winning over the base reset', () => {
     expect(BUTTON.default).toContain('bg-(--primary)!')
     expect(BUTTON.default).toContain('text-(--primary-foreground)!')
-    expect(BUTTON.outline).toContain('border-(--border)!')
+    expect(BUTTON.outline).toContain(
+      'border-[color-mix(in_oklab,var(--foreground)_40%,transparent)]!',
+    )
+    expect(BUTTON.outline).toContain('border-[length:max(1px,var(--border-width))]!')
   })
 
   it('centres the footer content box (1280 px between 80 px sides)', () => {

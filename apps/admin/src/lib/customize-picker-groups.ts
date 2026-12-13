@@ -111,6 +111,16 @@ export const PICKER_GROUPS = [
   { id: 'popups', types: ['SignupPopup', 'WhatsappChat', 'MobileDock'] },
 ] as const satisfies readonly { id: string; types: readonly string[] }[]
 
+/**
+ * The Blocks theme's own sections, first in their group. Each one's pack hides the older namesake
+ * it replaces (`PACK_REPLACES` in `@commerce/blocks`), so a group still shows at most 8.
+ */
+export const BLOCKS_PICKER_LEADS: Partial<Record<(typeof PICKER_GROUPS)[number]['id'], string[]>> =
+  {
+    hero: ['BlocksHero'],
+    promo: ['BlocksAnnouncementBar'],
+  }
+
 export type PickerGroupId = (typeof PICKER_GROUPS)[number]['id'] | 'more'
 
 /** The most a group holds before the rest spill into the next "More" group. */
@@ -124,8 +134,12 @@ export function pickerGroups(
   available: readonly string[],
 ): { id: PickerGroupId | `more-${number}`; types: string[] }[] {
   const can = new Set(available)
-  const listed = new Set<string>(PICKER_GROUPS.flatMap((g) => [...g.types]))
-  const groups: { id: PickerGroupId | `more-${number}`; types: string[] }[] = PICKER_GROUPS.map(
+  const withLeads = PICKER_GROUPS.map((g) => ({
+    id: g.id,
+    types: [...(BLOCKS_PICKER_LEADS[g.id] ?? []), ...g.types],
+  }))
+  const listed = new Set<string>(withLeads.flatMap((g) => g.types))
+  const groups: { id: PickerGroupId | `more-${number}`; types: string[] }[] = withLeads.map(
     (g) => ({ id: g.id, types: g.types.filter((t) => can.has(t)) }),
   )
   const rest = available.filter((t) => !listed.has(t))

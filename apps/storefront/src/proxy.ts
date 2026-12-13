@@ -324,7 +324,10 @@ async function routeRequest(
     preview: Boolean(preview && token),
     param: request.nextUrl.searchParams.get(THEME_DESIGN_MODE_PARAM) === '1',
     inFrame,
-    rsc: request.headers.has('rsc'),
+    // Not the `RSC` header: Next.js strips it before the proxy runs.
+    ownFetch:
+      request.headers.get('sec-fetch-dest') === 'empty' &&
+      request.headers.get('sec-fetch-site') === 'same-origin',
   })
   if (design) headers.set('x-theme-design-mode', '1')
 

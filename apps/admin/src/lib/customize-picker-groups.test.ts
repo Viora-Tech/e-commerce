@@ -13,6 +13,15 @@ describe('pickerGroups', () => {
     ])
   })
 
+  it('puts each Blocks section first in its group, not in "More"', () => {
+    expect(pickerGroups(['SplitHero', 'BlocksHero', 'CtaBanner', 'BlocksAnnouncementBar'])).toEqual(
+      [
+        { id: 'hero', types: ['BlocksHero', 'SplitHero'] },
+        { id: 'promo', types: ['BlocksAnnouncementBar', 'CtaBanner'] },
+      ],
+    )
+  })
+
   it('puts sections no group names into "More" groups of 8', () => {
     const extra = Array.from({ length: 10 }, (_, i) => `Extra${i}`)
     const groups = pickerGroups(extra)

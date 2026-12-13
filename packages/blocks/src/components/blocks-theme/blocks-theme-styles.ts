@@ -295,8 +295,10 @@ export function leafBox(p: LeafBoxProps): { real: boolean; style: CSSProperties 
 export const BUTTON = {
   base: 'inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-(--radius)! px-4 text-sm font-medium whitespace-nowrap no-underline transition-[background-color,border-color,color,opacity] disabled:pointer-events-none disabled:opacity-50',
   default: 'border-0! bg-(--primary)! text-(--primary-foreground)! hover:opacity-90',
+  // The edge is the text colour at 40%, at least 1px wide: `--border` is a hairline meant for
+  // dividers and vanished on a muted section, and a theme with no border width left a bare link.
   outline:
-    'border-(length:--border-width)! border-solid! border-(--border)! bg-transparent! text-(--foreground)! hover:bg-(--muted)!',
+    'border-[length:max(1px,var(--border-width))]! border-solid! border-[color-mix(in_oklab,var(--foreground)_40%,transparent)]! bg-transparent! text-(--foreground)! hover:bg-[color-mix(in_oklab,var(--foreground)_8%,transparent)]!',
   link: 'h-auto border-0! bg-transparent! px-0 text-(--foreground)! underline-offset-4 hover:underline',
 }
 

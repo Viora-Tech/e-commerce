@@ -287,3 +287,23 @@ Tailark and shadcn/ui blocks (MIT, patterns only, no code copied).
 - **Breadcrumb removed.** A block's panel shows only its icon and name, the ⋯ menu and ×
   (`InspectorBreadcrumb` deleted); with no line above the name the buttons sit level with it.
   Sections keep their "Header group" / "Template" line.
+
+### Hero follow-ups: footer menus, Add panel, outline button, duplicate keys
+
+- **Footer menus vanishing, real cause.** The canvas refetch after add, remove or move is
+  `router.refresh()` on `/?theme-preview=…&theme-design-mode=1&_rsc=…` (checked in the browser's
+  network log). It goes through the proxy, but Next.js strips the flight headers (`RSC`) and
+  `_rsc` before the proxy runs (`next/dist/server/web/adapter.js`), so 0d223a548's `RSC` check
+  never matched. `isDesignModeRequest` now accepts the page's own fetch instead:
+  `Sec-Fetch-Dest: empty` with `Sec-Fetch-Site: same-origin`, still only with a valid preview and
+  the design-mode parameter. Checked in the browser: add and remove in the header and footer
+  groups, add and move in the template, move in the header; Help and About kept "Pick a menu".
+- **Add panel.** Blocks sections lead their category (`BLOCKS_PICKER_LEADS` in
+  `customize-picker-groups.ts`): Hero first in Hero, Announcement bar first in Promotions. Each
+  pack hides its older namesake, so a category still shows at most 8. Header stays in the header
+  group's own list.
+- **Outline button.** Its edge is the text colour at 40%, at least 1px wide (`BUTTON.outline`);
+  `--border` was too faint on the muted hero. Visible on base, muted and media surfaces.
+- **"Issues" in the dev overlay.** One was ours: `renderBlock` keyed every block by
+  `props.id ?? ''`, so a section's starting content drawn without ids (the Add panel preview) gave
+  every sibling the key `''`. A block without an id now gets no key.

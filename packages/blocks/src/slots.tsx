@@ -91,7 +91,11 @@ export function renderBlock(
     (child) => renderBlock(child, components, puck),
   )
   const Render = config.render as unknown as (p: Record<string, unknown>) => ReactNode
-  return createElement(Render, { key: String(item.props.id ?? ''), ...props, puck })
+  // No key for a block without an id (a section's starting content drawn as a preview, before
+  // Puck fills the ids): an empty key on every sibling was a duplicate-key error in the editor.
+  const id = item.props.id
+  const key = id === undefined || id === null || id === '' ? undefined : String(id)
+  return createElement(Render, { key, ...props, puck })
 }
 
 /**

@@ -35,6 +35,19 @@ describe('Blocks page sections', () => {
     }
   })
 
+  it('give a block without an id no key, so id-less starting content has no duplicate keys', () => {
+    // The Add panel preview draws a section's starting content before Puck fills the ids; an
+    // empty key on every sibling was a duplicate-key error in the editor.
+    const node = renderBlock({ type: 'BlocksText', props: {} } as never, components as never, {})
+    expect((node as { key: string | null }).key).toBeNull()
+    const kept = renderBlock(
+      { type: 'BlocksText', props: { id: 't1' } } as never,
+      components as never,
+      {},
+    )
+    expect((kept as { key: string | null }).key).toBe('t1')
+  })
+
   it('start an announcement bar as a centred accent row with its text', () => {
     const out = html(fresh('BlocksAnnouncementBar'))
     expect(out).toContain('data-slot="announcement-bar"')
