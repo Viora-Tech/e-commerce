@@ -22,6 +22,7 @@ import { EditorViewContext, useEditorViewState } from '@/lib/customize-view'
 import { type CanvasZoom, CanvasZoomContext, DEVICE_PX, fitZoom } from '@/lib/customize-zoom'
 import { lastScriptsView, ThemeScriptsViewContext } from '@/lib/theme-scripts-view'
 import { useEditorKeys } from '@/lib/use-editor-keys'
+import { useReopenSettings } from '@/lib/use-reopen-settings'
 import type { PreviewDevice } from '../theme-preview'
 import AddSectionAnchored from './add-section-anchored'
 import AiPanel from './ai-panel'
@@ -142,6 +143,8 @@ export default function CustomizeLayout({
   const dispatch = useCustomizePuck((s) => s.dispatch)
   // Only whether something is selected: the whole item changes on every keystroke.
   const hasSelection = useCustomizePuck((s) => s.selectedItem !== null)
+  // A pick opens the settings panel again after it was closed (Shopify).
+  useReopenSettings(view.right, () => view.setRight(true))
   const getPuck = useGetPuck()
   // Called later, on a key press, so it can use the handler declared below.
   useEditorKeys((key, e) => handleKey(key, e))
