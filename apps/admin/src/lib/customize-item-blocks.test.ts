@@ -130,3 +130,37 @@ describe('item blocks', () => {
     ])
   })
 })
+
+describe('a list whose items should differ', () => {
+  const LINKS = {
+    links: {
+      type: 'array',
+      uniqueBy: 'platform',
+      defaultItemProps: { platform: 'instagram', url: '' },
+      arrayFields: {
+        platform: {
+          type: 'select',
+          options: [
+            { label: 'Instagram', value: 'instagram' },
+            { label: 'YouTube', value: 'youtube' },
+          ],
+        },
+      },
+    },
+  }
+
+  it('gives a new item a platform not used yet, then the default once all are used', () => {
+    const one = { links: [{ platform: 'instagram', _key: 'l1' }] }
+    const next = withItemBlockAdded(one, LINKS, 'links').props.links as { platform: string }[]
+    expect(next.map((l) => l.platform)).toEqual(['instagram', 'youtube'])
+    const full = withItemBlockAdded({ links: next }, LINKS, 'links').props.links as {
+      platform: string
+    }[]
+    expect(full.at(-1)?.platform).toBe('instagram')
+  })
+
+  it('names each row by its platform and keeps it as the row picture', () => {
+    const rows = itemBlockRows({ links: [{ platform: 'youtube', _key: 'l1' }] }, LINKS, fallback)
+    expect(rows[0]?.glyph).toBe('youtube')
+  })
+})

@@ -285,6 +285,8 @@ export function blocksThemeSections(
             getItemSummary: (l: { platform?: string }) =>
               copy.socialNames[l.platform as keyof typeof copy.socialNames] ?? f.platform,
             defaultItemProps: { platform: 'instagram', url: '' },
+            // A new link in Layers takes a platform not used yet, not a second Instagram.
+            uniqueBy: 'platform',
             arrayFields: {
               platform: choice(f.platform, Object.entries(copy.socialNames)),
               url: { type: 'text', label: f.url },

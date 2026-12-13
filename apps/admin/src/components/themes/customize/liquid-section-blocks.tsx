@@ -27,22 +27,27 @@ type LiquidSectionBlocksProps = {
   onDuplicate: (index: number) => void
   onRemove: (index: number) => void
   onReorder: (ids: string[]) => void
+  /** The section the items belong to, for the glyph of items without a picture of their own. */
+  parentType: string
+  parentHandle?: string | undefined
 }
 
 type Item = LiquidBlockRow & { id: string }
 
+/** Laid out like the slots' "Add block" row (`AddSectionPopover`), so every list ends alike. */
 const ADD_ROW = cn(
-  'flex h-8 w-full items-center gap-2 rounded-lg pl-2 text-left text-caption font-medium text-link data-[popup-open]:bg-muted/60',
+  'group/add flex h-8 w-full items-center gap-2 rounded-lg pl-[1.375rem] text-left text-caption font-normal text-muted-foreground data-[popup-open]:bg-muted/60 data-[popup-open]:text-foreground',
   CHROME_ROW_HOVER,
   CHROME_TRANSITION,
   CHROME_FOCUS,
 )
 
 /**
- * An imported Shopify section's blocks under its Layers row, the way Shopify's editor lists
- * them: "Add block" first (a menu when the schema allows more than one type), then each block
- * by its own text with its type after it, draggable, with hide and a ⋯ menu (duplicate,
- * remove). A hidden block stays listed, dimmed. Clicking one opens its settings alone.
+ * A section's list items under its Layers row (an imported Shopify section's blocks, or the
+ * social links, slides and payment methods of our own sections): each item by its own text,
+ * draggable, with hide and a ⋯ menu (duplicate, remove), then "Add block" at the end (a menu when
+ * the list allows more than one type), the way a slot's blocks are listed. A hidden item stays
+ * listed, dimmed. Clicking one opens its settings alone.
  */
 export default function LiquidSectionBlocks({
   rows,
@@ -55,21 +60,44 @@ export default function LiquidSectionBlocks({
   onDuplicate,
   onRemove,
   onReorder,
+  parentType,
+  parentHandle,
 }: LiquidSectionBlocksProps) {
   // Hooks
   const copy = useCopy(customizeContent.tree)
 
   // Render logic
   const addIcon = (
-    <span className="flex size-4 shrink-0 items-center justify-center rounded-full border border-current">
-      <Plus aria-hidden className="size-2.5" />
+    <span className="flex size-5 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 group-hover/add:text-primary motion-reduce:transition-none">
+      <Plus aria-hidden className="size-4" />
     </span>
   )
   const items: Item[] = rows
 
   return (
     // The hairline on the left is the tree's indent guide, lined up under the parent's chevron.
-    <div className="ml-6 flex flex-col border-l border-border/80 py-0.5 pl-1.5">
+    <div className="ml-6 flex flex-col border-l border-border/80 pl-1.5">
+      <SortableList
+        items={items}
+        onReorder={(next) => onReorder(next.map((r) => r.id))}
+        getTitle={(row) => row.title}
+        labels={arrayItemSortLabels}
+        className="flex flex-col gap-0.5 pt-1"
+        renderItem={(row, { handle }) => (
+          <LayerItemRow
+            row={row}
+            handle={handle}
+            active={row.id === activeId}
+            parentType={parentType}
+            parentHandle={parentHandle}
+            canDuplicate={canAdd}
+            onSelect={() => onSelect(row)}
+            onToggleHidden={() => onToggleHidden(row.index)}
+            onDuplicate={() => onDuplicate(row.index)}
+            onRemove={() => onRemove(row.index)}
+          />
+        )}
+      />
       {canAdd && types.length === 1 && types[0] ? (
         <button type="button" onClick={() => onAdd(types[0]?.type ?? '')} className={ADD_ROW}>
           {addIcon}
@@ -95,25 +123,6 @@ export default function LiquidSectionBlocks({
           </DropdownMenuContent>
         </DropdownMenu>
       ) : null}
-      <SortableList
-        items={items}
-        onReorder={(next) => onReorder(next.map((r) => r.id))}
-        getTitle={(row) => row.title}
-        labels={arrayItemSortLabels}
-        className="flex flex-col"
-        renderItem={(row, { handle }) => (
-          <LayerItemRow
-            row={row}
-            handle={handle}
-            active={row.id === activeId}
-            canDuplicate={canAdd}
-            onSelect={() => onSelect(row)}
-            onToggleHidden={() => onToggleHidden(row.index)}
-            onDuplicate={() => onDuplicate(row.index)}
-            onRemove={() => onRemove(row.index)}
-          />
-        )}
-      />
     </div>
   )
 }

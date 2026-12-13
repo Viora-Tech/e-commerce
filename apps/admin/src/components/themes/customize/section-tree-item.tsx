@@ -33,6 +33,7 @@ import {
   withLiquidBlockToggled,
 } from '@/lib/customize-liquid-tree'
 import { useCustomizePuck } from '@/lib/customize-puck'
+import { sectionHandle } from '@/lib/customize-section-kinds'
 import { hasSlots, moveOutActions, slotAncestors, slotZones } from '@/lib/customize-slots'
 import { storeItemName, useStoreMenus } from '@/lib/customize-store-menus'
 import { useImportedTheme, useLiquidBlocks } from '@/lib/customize-theme-context'
@@ -285,6 +286,8 @@ export default function SectionTreeItem({
                 onDuplicate={(i) => replaceProps(withLiquidBlockDuplicated(section.props, i))}
                 onRemove={handleRemoveLiquidBlock}
                 onReorder={(ids) => replaceProps(withLiquidBlocksOrdered(section.props, ids))}
+                parentType={section.type}
+                parentHandle={sectionHandle(section)}
               />
             ) : null}
             {hasItems && !hasLiquid ? (
@@ -299,6 +302,7 @@ export default function SectionTreeItem({
                 onDuplicate={handleItemBlock(withItemBlockDuplicated)}
                 onRemove={handleItemBlock(withItemBlockRemoved, true)}
                 onReorder={(ids) => replaceProps(withItemBlocksOrdered(section.props, fields, ids))}
+                parentType={section.type}
               />
             ) : null}
             {zones.map((z) => (

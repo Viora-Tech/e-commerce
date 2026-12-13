@@ -23,6 +23,8 @@ export type ItemFieldLike = {
   arrayFields?: Record<string, unknown> | undefined
   defaultItemProps?: Record<string, unknown> | ((index: number) => Record<string, unknown>)
   getItemSummary?: ((item: Record<string, unknown>, index?: number) => string) | undefined
+  /** A choice each item should differ in (a social link's `platform`): new items skip used ones. */
+  uniqueBy?: string | undefined
 }
 
 type Fields = Record<string, unknown> | undefined
@@ -41,6 +43,8 @@ export type ItemBlockRow = {
   hidden: boolean
   list: string
   at: number
+  /** The item's platform (a social link), so Layers draws its logo. */
+  glyph?: string | undefined
 }
 
 /** Where a block sits: its list, its place in it, the item and the list's field. */
@@ -139,6 +143,7 @@ export function itemBlockRows(
         hidden: item[ITEM_HIDDEN] === true,
         list,
         at,
+        glyph: typeof item.platform === 'string' ? item.platform : undefined,
       })
     })
   }
@@ -171,6 +176,21 @@ function withList(props: Props, fields: Fields, list: string, items: Item[]): Pr
   return withItemKeys({ ...props, [list]: items }, fields)
 }
 
+/**
+ * A list flagged `uniqueBy` (a social link's platform): a new item takes the first option no
+ * item uses yet, instead of the default every time (a second Instagram). Unchanged when all are
+ * used or the list is not flagged.
+ */
+function withUnusedChoice(item: Item, items: Item[], field: ItemFieldLike): Item {
+  const key = field.uniqueBy
+  if (!key) return item
+  const used = new Set(items.map((i) => i[key]))
+  if (!used.has(item[key])) return item
+  const options = (field.arrayFields?.[key] as OptionField | undefined)?.options ?? []
+  const free = options.find((o) => !used.has(o.value))
+  return free ? { ...item, [key]: free.value } : item
+}
+
 /** Props with a new block at the end of `list` (its default item), and the new block's id. */
 export function withItemBlockAdded(
   props: Props,
@@ -184,7 +204,8 @@ export function withItemBlockAdded(
       ? field.defaultItemProps(items.length)
       : (field.defaultItemProps ?? {})
   const id = newItemKey(list, items)
-  return { props: withList(props, fields, list, [...items, { ...defaults, [ITEM_KEY]: id }]), id }
+  const fresh = withUnusedChoice({ ...defaults }, items, field)
+  return { props: withList(props, fields, list, [...items, { ...fresh, [ITEM_KEY]: id }]), id }
 }
 
 /** Props with the block hidden, or shown again. */
