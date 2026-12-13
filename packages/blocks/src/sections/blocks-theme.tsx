@@ -16,6 +16,11 @@ import BlocksSocialIcons, {
   type BlocksSocialIconsProps,
 } from '../components/blocks-theme/blocks-social-icons'
 import BlocksText from '../components/blocks-theme/blocks-text'
+import {
+  BLOCK_COLOUR_KEYS,
+  type BlockColours,
+  colourVars,
+} from '../components/blocks-theme/blocks-theme-styles'
 import BkSeparator from '../components/blocks-theme/ui/bk-separator'
 import { blocksThemeContent as copy } from '../data/blocks-theme'
 import type { SectionMetadata } from './dynamic'
@@ -88,15 +93,59 @@ const choice = (label: string, options: [string, string][]) =>
     options: options.map(([value, text]) => ({ label: text, value })),
   }) as const
 
-/** A block config; the canvas and Layers know it by `label`. */
+/** A colour override: the colour picker, empty = the theme's colour. */
+const colour = (label: string) => ({ type: 'text', label, colourPicker: true }) as const
+
+/** A block's "Colours" settings (last in its panel) and their empty defaults. */
+export function coloursField(type: BlocksThemeSection) {
+  const keys = BLOCK_COLOUR_KEYS[type] ?? []
+  return {
+    type: 'object',
+    label: copy.colours.group,
+    objectFields: Object.fromEntries(keys.map((k) => [k, colour(copy.colours[k])])),
+  } as const
+}
+export const coloursDefault = (type: BlocksThemeSection): Record<string, string> =>
+  Object.fromEntries((BLOCK_COLOUR_KEYS[type] ?? []).map((k) => [k, '']))
+
+type Render = (props: Record<string, unknown> & { puck?: PuckProp }) => React.ReactNode
+type PuckProp = { metadata?: unknown; isEditing?: boolean }
+
+/**
+ * A block config; the canvas and Layers know it by its label. Every block ends with its Colours
+ * settings; a leaf block's overrides are set as theme tokens on a box with no layout of its own
+ * (`display: contents`), so the block and everything in it repaint. Groups and the footer set
+ * them on their own root (`own`).
+ */
 const block = (
-  label: string,
+  type: BlocksThemeSection,
   fields: Record<string, unknown>,
   defaultProps: Record<string, unknown>,
-  render: (props: Record<string, unknown> & { puck?: { metadata?: unknown } }) => React.ReactNode,
+  render: Render,
   extra: Partial<ComponentConfig> = {},
+  own = false,
 ): ComponentConfig =>
-  ({ label, fields: fields as Fields, defaultProps, render, ...extra }) as ComponentConfig
+  ({
+    label: labels[type],
+    fields: { ...fields, colours: coloursField(type) } as Fields,
+    defaultProps: { ...defaultProps, colours: coloursDefault(type) },
+    render: own
+      ? render
+      : (props: Parameters<Render>[0]) => {
+          const vars = colourVars(props.colours as BlockColours | undefined)
+          const node = render(props)
+          return Object.keys(vars).length > 0 ? (
+            <div style={{ display: 'contents', ...vars }}>{node}</div>
+          ) : (
+            node
+          )
+        },
+    ...extra,
+  }) as ComponentConfig
+
+/** In the theme editor: Puck's own canvas, or the store page in Customize's frame. */
+const isEditing = (puck: PuckProp | undefined) =>
+  puck?.isEditing === true || (puck?.metadata as SectionMetadata | undefined)?.designMode === true
 
 /** The store's name and logo once per render (Logo and Copyright share it). */
 const brandOf = (load: BlocksBrandLoader | undefined) => {
@@ -118,8 +167,6 @@ export const GROUP_DEFAULTS = {
   stackOnPhone: true,
   grow: false,
   maxWidth: 0,
-  borderColor: '',
-  background: '',
   radius: '',
 }
 
@@ -134,20 +181,21 @@ export function blocksThemeSections(
   })
   return {
     BlocksFooter: block(
-      labels.BlocksFooter,
+      'BlocksFooter',
       {
         content: slot,
         paddingTop: px(f.paddingTop, 240),
         paddingBottom: px(f.paddingBottom, 240),
         gap: px(f.gap),
-        background: { type: 'text', label: f.background },
       },
-      { content: [], paddingTop: 64, paddingBottom: 48, gap: 40, background: '' },
+      { content: [], paddingTop: 64, paddingBottom: 48, gap: 40 },
       ({ puck: _puck, ...p }) => <BlocksFooterFrame {...(p as unknown as BlocksFooterProps)} />,
+      {},
+      true,
     ),
 
     BlocksGroup: block(
-      labels.BlocksGroup,
+      'BlocksGroup',
       {
         content: slot,
         direction: {
@@ -176,16 +224,16 @@ export function blocksThemeSections(
         stackOnPhone: yesNo(f.stackOnPhone),
         grow: yesNo(f.grow),
         maxWidth: px(f.maxWidth, 2400),
-        borderColor: { type: 'text', label: f.borderColor },
-        background: { type: 'text', label: f.background },
         radius: { type: 'text', label: f.radius },
       },
       GROUP_DEFAULTS,
       ({ puck: _puck, ...p }) => <BlocksGroup {...(p as unknown as BlocksGroupProps)} />,
+      {},
+      true,
     ),
 
     BlocksHeading: block(
-      labels.BlocksHeading,
+      'BlocksHeading',
       {
         text: inlineText(f.text),
         size: choice(f.size, [
@@ -199,14 +247,14 @@ export function blocksThemeSections(
     ),
 
     BlocksText: block(
-      labels.BlocksText,
+      'BlocksText',
       { body: inlineRichtextLong(f.body, options.richtextExtensions) },
       { body: copy.defaults.text },
       ({ id, body }) => <BlocksText id={id as string} body={body as string} />,
     ),
 
     BlocksButton: block(
-      labels.BlocksButton,
+      'BlocksButton',
       {
         label: inlineText(f.label),
         href: { type: 'text', label: f.link },
@@ -221,17 +269,18 @@ export function blocksThemeSections(
     ),
 
     BlocksMenu: block(
-      labels.BlocksMenu,
+      'BlocksMenu',
       {
         menu: { type: 'text', label: f.menu, menuPicker: true },
         heading: inlineText(f.heading),
       },
       { menu: '', heading: '' },
-      ({ id, heading, resolved }) => (
+      ({ puck, id, heading, resolved }) => (
         <BlocksMenu
           id={id as string}
           heading={heading as string}
           resolved={resolved as BlocksMenuLinks | null}
+          editing={isEditing(puck)}
         />
       ),
       {
@@ -244,7 +293,7 @@ export function blocksThemeSections(
     ),
 
     BlocksLogo: block(
-      labels.BlocksLogo,
+      'BlocksLogo',
       { image: imageField(f.image), width: px(f.width, 400) },
       { image: { url: '', alt: '' }, width: 140 },
       ({ id, image, width, resolved }) => (
@@ -259,7 +308,7 @@ export function blocksThemeSections(
     ),
 
     BlocksSocialIcons: block(
-      labels.BlocksSocialIcons,
+      'BlocksSocialIcons',
       {
         links: {
           type: 'array',
@@ -286,7 +335,7 @@ export function blocksThemeSections(
     ),
 
     BlocksEmailSignup: block(
-      labels.BlocksEmailSignup,
+      'BlocksEmailSignup',
       {
         heading: inlineText(f.heading),
         placeholder: { type: 'text', label: f.placeholder },
@@ -305,7 +354,7 @@ export function blocksThemeSections(
     ),
 
     BlocksCopyright: block(
-      labels.BlocksCopyright,
+      'BlocksCopyright',
       { text: { type: 'text', label: f.copyright } },
       { text: copy.defaults.copyright },
       ({ id, text, resolved }) => (
@@ -319,7 +368,7 @@ export function blocksThemeSections(
     ),
 
     BlocksPaymentIcons: block(
-      labels.BlocksPaymentIcons,
+      'BlocksPaymentIcons',
       {
         methods: {
           type: 'array',
@@ -344,7 +393,7 @@ export function blocksThemeSections(
     ),
 
     BlocksDivider: block(
-      labels.BlocksDivider,
+      'BlocksDivider',
       {
         style: {
           type: 'radio',

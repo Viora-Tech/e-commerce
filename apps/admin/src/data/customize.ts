@@ -502,6 +502,13 @@ export const customizeContent = {
     clear: 'Remove product',
   },
   /** A footer Menu block's menu: pick a store menu; its links are edited in Content → Menus. */
+  /** A block's colour override in the right panel (Blocks theme → Colours). */
+  colourField: {
+    default: 'Default',
+    pick: 'Pick a colour',
+    clear: 'Use the theme colour',
+    invalid: 'Type a colour like #1F1F21',
+  },
   menuPicker: {
     none: 'Choose a menu',
     loading: 'Loading menus…',

@@ -23,7 +23,13 @@ import {
   reorderSections,
   selectionEvents,
 } from '@/lib/liquid-design-mode'
-import { boxOf, createDesignOverlay, inOverlay, sectionIdAt } from '@/lib/liquid-design-overlay'
+import {
+  boxOf,
+  createDesignOverlay,
+  inOverlay,
+  nestedBlockAt,
+  sectionIdAt,
+} from '@/lib/liquid-design-overlay'
 import { createOwnCanvas } from '@/lib/own-design-canvas'
 
 type LiquidDesignModeProps = {
@@ -92,6 +98,7 @@ export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDes
     /** Our own theme's blocks per section, for a click to select one (`clickTarget`). */
     let signatures: DesignModeState['blocks']
     let hovered: string | null = null
+    let hoveredBlock: string | null = null
     let queue = Promise.resolve()
     const post = (message: object) => window.parent.postMessage(message, adminOrigin)
     const overlay = createDesignOverlay(
@@ -139,7 +146,7 @@ export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDes
       overlay.setSections(
         new Map(named.map((s) => [s.id, { name: s.name ?? '', locked: s.locked === true }])),
       )
-      overlay.setSelected(next)
+      overlay.setSelected(next, state.selected?.blockId ?? null)
     }
 
     const apply = async (state: DesignModeState) => {
@@ -231,9 +238,13 @@ export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDes
     const handlePointer = (event: PointerEvent) => {
       if (!inspector) return
       const id = inOverlay(event.target) ? hovered : sectionIdAt(event.target)
+      // Our own Blocks theme: the nested group or block under the pointer gets the outline.
+      const block = own && !inOverlay(event.target) ? nestedBlockAt(event.target) : hoveredBlock
+      if (id === hovered && block === hoveredBlock) return
+      hoveredBlock = block
+      overlay.setHover(id, block)
       if (id === hovered) return
       hovered = id
-      overlay.setHover(id)
       post({ type: 'theme-design:hovered', sectionId: id })
     }
     // Focus is in this frame once the page is clicked: the editor's shortcuts (Delete, undo,
@@ -250,6 +261,7 @@ export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDes
     const handleLeave = () => {
       if (hovered === null) return
       hovered = null
+      hoveredBlock = null
       overlay.setHover(null)
       post({ type: 'theme-design:hovered', sectionId: null })
     }

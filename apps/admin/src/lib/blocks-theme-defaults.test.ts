@@ -1,5 +1,9 @@
-import { createBlocksConfig } from '@commerce/blocks/puck'
 import {
+  BLOCK_COLOUR_KEYS as BLOCKS_PACKAGE_COLOURS,
+  createBlocksConfig,
+} from '@commerce/blocks/puck'
+import {
+  BLOCK_COLOUR_KEYS,
   BLOCKS_DEFAULTS,
   BLOCKS_THEME_TYPES,
   blocksFooterSection,
@@ -19,6 +23,12 @@ describe('Blocks theme defaults', () => {
   it('match between the starter footer (core) and the blocks (Puck defaultProps)', () => {
     for (const type of Object.values(BLOCKS_THEME_TYPES)) {
       expect(components[type]?.defaultProps, type).toEqual(BLOCKS_DEFAULTS[type])
+    }
+  })
+
+  it('offer the same colours per type in core and the blocks package', () => {
+    for (const type of Object.values(BLOCKS_THEME_TYPES)) {
+      expect(BLOCKS_PACKAGE_COLOURS[type], type).toEqual(BLOCK_COLOUR_KEYS[type])
     }
   })
 

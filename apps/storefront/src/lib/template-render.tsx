@@ -332,6 +332,8 @@ export async function renderTemplate(
     product: options.product,
     productActions: options.productActions,
     newsletterAction: subscribeAction,
+    // Customize's canvas: blocks may show editor-only hints (a Menu block with no menu).
+    designMode: preview && (await headers()).get('x-theme-design-mode') === '1',
   }
   // An imported theme (`liquidHtml` is null only for our own): our sections read the imported
   // defaults where nothing is saved, so a theme imported before #1049 keeps our product-page

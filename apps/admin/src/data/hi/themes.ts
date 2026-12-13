@@ -228,6 +228,12 @@ export default [
     help: 'मदद लें',
     back: 'थीम पर वापस',
   }),
+  translation(customizeContent.colourField, {
+    default: 'डिफ़ॉल्ट',
+    pick: 'रंग चुनें',
+    clear: 'थीम का रंग इस्तेमाल करें',
+    invalid: '#1F1F21 जैसा रंग लिखें',
+  }),
   translation(customizeContent.menuPicker, {
     none: 'मेन्यू चुनें',
     loading: 'मेन्यू लोड हो रहे हैं…',

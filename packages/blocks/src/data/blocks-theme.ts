@@ -36,8 +36,6 @@ export const blocksThemeContent = {
     stackOnPhone: 'Stack on phone',
     grow: 'Fill the space left',
     maxWidth: 'Max width (0 = none)',
-    borderColor: 'Border colour (empty = none)',
-    background: 'Background (empty = theme)',
     radius: 'Corner radius (empty = theme)',
     yes: 'Yes',
     no: 'No',
@@ -67,6 +65,22 @@ export const blocksThemeContent = {
     line: 'Line',
     solid: 'Solid',
     dashed: 'Dashed',
+  },
+  /** The "Colours" settings every block ends with; empty keeps the theme's colour. */
+  colours: {
+    group: 'Colours',
+    background: 'Background',
+    text: 'Text colour',
+    border: 'Border colour',
+    button: 'Button background',
+    buttonText: 'Button text colour',
+    input: 'Input border colour',
+    line: 'Line colour',
+    pill: 'Pill border colour',
+  },
+  /** Words only the theme editor shows on the canvas. */
+  hints: {
+    pickMenu: 'Pick a menu',
   },
   /** What a new block from the Add menu says until the merchant types. */
   defaults: {

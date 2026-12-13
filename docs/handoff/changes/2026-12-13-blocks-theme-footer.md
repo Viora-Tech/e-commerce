@@ -70,6 +70,44 @@ no Blocks pack.
 
 ## Not done yet
 
-- Colour overrides on a group are plain hex text fields, not the colour picker.
 - Layers names nested menus by their `_name` ("Shop"), not "Menu: Shop".
-- The canvas outline follows the selected top-level section, not the nested block.
+
+## Owner's first check: fixes (follow-up commit)
+
+1. **Accent did nothing.** `styles/base.css` resets `button { background: none; border: none }`
+   and `a { color: inherit }` outside Tailwind's layers, so those beat the plain utilities and the
+   Join button was bare text. `BUTTON` in `blocks-theme-styles.ts` now marks fill, text and border
+   `!important` (`bg-(--primary)!` …), so Join and Button (default) are filled from `--primary`.
+2. **Footer not centred.** The same reset's `* { margin: 0 }` beat `mx-auto`. The content box is
+   `FOOTER_INNER`: max 90rem, sides 1.25 / 2.5 / 5rem (phone / tablet / desktop), `margin-inline:
+   auto` inline. On a 1440 px page that is 1280 px of content between 80 px sides (Figma 704:109532).
+3. **Menus with no menu.** `menuView`: links when there are any; otherwise a muted "Pick a menu"
+   hint in the editor and nothing on the live store. The storefront sets `metadata.designMode`
+   (preview + the `x-theme-design-mode` header) in `template-render.tsx`; Puck's own canvas uses
+   `isEditing`.
+4. **Undo for Theme settings.** No Theme settings edit was ever in undo (Colours neither): undo was
+   Puck's history only. `theme-settings-history.tsx` (inside `<Puck>`) writes each settings edit
+   into Puck's `ui.themeSettings` as a recorded step (Puck's 250 ms debounce merges a slider drag);
+   undo/redo/Cmd+Z restore the step's settings in order with page edits. A step from before the
+   first settings edit means the settings the editor opened with. Applies to every theme.
+5. **Canvas outline on nested blocks.** `ownFrameSelection(id, focus, doc)` sends a nested block
+   as `{ sectionId: <top section>, blockId }`; the overlay (`outlineTarget`) outlines
+   `[data-bk-root] [data-block-id=…]`, hides the section-name tab there, and the toolbar acts on the
+   nested block. Hover outlines the nested block under the pointer (`nestedBlockAt`). Only inside a
+   Blocks theme section (`data-bk-root` on the footer), so other themes are unchanged.
+6. + 7. **Colours on every block.** Each block ends with a "Colours" object field of colour
+   pickers (`colourPicker: true` text fields → `customize-colour-field.tsx`; empty = the theme's
+   colour, × clears). Keys per type: `BLOCK_COLOUR_KEYS` (core and blocks, a test keeps them
+   equal): Footer background, text; Group background, text, border; Heading / Text / Menu / Logo /
+   Social icons / Copyright text; Payment icons text, pill border; Button button background, button
+   text; Email signup the same plus input border; Divider line. `colourVars` turns them into token
+   overrides (`--foreground`, `--muted-foreground`, `--background`, `--border`, `--primary`,
+   `--primary-foreground`, `--input`): a leaf block gets them on a `display: contents` box (only
+   when one is set), groups and the footer on their own root. A group's older top-level
+   `borderColor` / `background` still apply when its Colours are empty.
+
+Tests: blocks `blocks-theme.test.tsx` (+9: token mapping, bad values, group fallback, button,
+footer box, menu view, Colours fields per type, leaf paint, menu hint); admin
+`own-design-frame.test.ts` (+1 nested selection), `theme-settings-history.test.ts` (3),
+`customize-colour.test.ts` (1), `blocks-theme-defaults.test.ts` (+1 colour keys); storefront
+`liquid-design-overlay.test.ts` (2).

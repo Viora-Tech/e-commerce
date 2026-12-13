@@ -1,5 +1,5 @@
 import { asSlot } from '../../slot-types'
-import { BK, hexColour } from './blocks-theme-styles'
+import { BK, type BlockColours, colourVars, FOOTER_INNER, hexColour } from './blocks-theme-styles'
 
 export type BlocksFooterProps = {
   id?: string | undefined
@@ -8,8 +8,9 @@ export type BlocksFooterProps = {
   paddingTop?: number | undefined
   paddingBottom?: number | undefined
   gap?: number | undefined
-  /** A colour override; empty paints the theme's `--background`. */
+  /** Older saved footers kept their background here; `colours.background` wins. */
   background?: string | undefined
+  colours?: BlockColours | undefined
 }
 
 const rem = (px: number | undefined) =>
@@ -23,20 +24,27 @@ export default function BlocksFooterFrame({
   paddingBottom,
   gap,
   background,
+  colours,
 }: BlocksFooterProps) {
   // Render logic
   const Content = asSlot(content)
+  const fill = hexColour(colours?.background) ?? hexColour(background)
 
   return (
     <footer
       data-block-id={id}
       data-slot="blocks-footer"
+      data-bk-root=""
       className={`bg-(--background) ${BK.body}`}
-      style={{ backgroundColor: hexColour(background) }}
+      style={{ ...colourVars({ ...colours, background: fill }), backgroundColor: fill }}
     >
       <div
-        className="mx-auto w-full max-w-[80rem] px-5 md:px-10"
-        style={{ paddingTop: rem(paddingTop), paddingBottom: rem(paddingBottom) }}
+        className={FOOTER_INNER.className}
+        style={{
+          ...FOOTER_INNER.style,
+          paddingTop: rem(paddingTop),
+          paddingBottom: rem(paddingBottom),
+        }}
       >
         <Content className="flex flex-col" style={{ gap: rem(gap) }} minEmptyHeight={96} />
       </div>

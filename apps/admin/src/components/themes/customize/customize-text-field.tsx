@@ -4,6 +4,7 @@ import { Input } from '@commerce/ui/shadcn/input'
 import { Textarea } from '@commerce/ui/shadcn/textarea'
 import { FIELD_INPUT, FIELD_TEXTAREA } from '@/lib/customize-field-styles'
 import { isLinkTextField } from '@/lib/customize-links'
+import CustomizeColourField from './customize-colour-field'
 import FieldFrame from './field-frame'
 import LinkPicker from './link-picker'
 import MenuPickerField from './menu-picker-field'
@@ -16,6 +17,8 @@ type CustomizeTextFieldProps = {
     placeholder?: string
     /** The field holds a menu handle (a footer Menu block): pick a store menu. */
     menuPicker?: boolean
+    /** The field holds a colour override (a Blocks theme block's Colours): the colour picker. */
+    colourPicker?: boolean
   }
   value: string | undefined
   onChange: (value: string) => void
@@ -52,6 +55,15 @@ export default function CustomizeTextField({
     return (
       <FieldFrame label={label} htmlFor={id}>
         <MenuPickerField id={id} value={value} onChange={onChange} readOnly={readOnly} />
+      </FieldFrame>
+    )
+  }
+
+  // A Blocks theme block's colour override: swatch + hex, empty = the theme's colour.
+  if (field.colourPicker) {
+    return (
+      <FieldFrame label={label} htmlFor={id}>
+        <CustomizeColourField id={id} value={value} onChange={onChange} readOnly={readOnly} />
       </FieldFrame>
     )
   }

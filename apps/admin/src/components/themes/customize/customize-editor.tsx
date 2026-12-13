@@ -56,6 +56,7 @@ import ResourcePicker from './resource-picker'
 import SectionRemovedToast from './section-removed-toast'
 import TemplatePicker, { editorPages, type TemplateRef, templateLabel } from './template-picker'
 import ThemePanel from './theme-panel'
+import ThemeSettingsHistory from './theme-settings-history'
 import { useEditorMessages } from './use-editor-messages'
 
 type CustomizeEditorProps = {
@@ -203,8 +204,7 @@ export default function CustomizeEditor({
   const handleChange = (data: Data) => {
     if (!loaded) return
     const parts = partsOf(loaded.ref, data as unknown as CustomizeDoc)
-    // Unsaved means the page differs from what was saved (Shopify): an undo back to it turns
-    // Save grey again. A change from what is stored is written as a draft.
+    // Unsaved = differs from what was saved (an undo back greys Save); a change is a draft.
     const { stored, unsaved } = drafts.compare(parts)
     if (unsaved !== templatesDirty) setTemplatesDirty(unsaved)
     // A write still waiting is replaced too, or an undo before it fired would write the edit.
@@ -331,8 +331,7 @@ export default function CustomizeEditor({
   const liquidHead = importedSettings.head
   const previewPath = customizePreviewPath(ref.key, ref.suffix, preview.resource) // Preview button
   const sourceScope = scopeFor(ref.key, preview.kind, preview.resourceId)
-  // Keep showing the previously loaded template (dimmed via `switching`) while the
-  // next one fetches, instead of unmounting the whole editor to a blank "Connecting" screen.
+  // The last template stays (dimmed) while the next fetches, not a blank "Connecting" screen.
   const doc = loaded?.doc ?? null
 
   const topBar = (
@@ -432,6 +431,7 @@ export default function CustomizeEditor({
             installedApps={installedApps}
           >
             <CustomizeHotkeys />
+            <ThemeSettingsHistory settings={settings} onRestore={setSettings} />
             <SectionRemovedToast />
             <CustomizeLayout
               topBar={topBar}

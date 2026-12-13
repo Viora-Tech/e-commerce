@@ -28,9 +28,35 @@ export type BlocksThemeType = (typeof BLOCKS_THEME_TYPES)[keyof typeof BLOCKS_TH
 
 const T = BLOCKS_THEME_TYPES
 
-/** Default settings per type, without `id` (and an empty `content` slot for containers). */
-export const BLOCKS_DEFAULTS: Record<BlocksThemeType, Record<string, unknown>> = {
-  [T.footer]: { content: [], paddingTop: 64, paddingBottom: 48, gap: 40, background: '' },
+/** A colour a block can override (its "Colours" settings); empty keeps the theme's. */
+export type BlockColourKey =
+  | 'background'
+  | 'text'
+  | 'border'
+  | 'button'
+  | 'buttonText'
+  | 'input'
+  | 'line'
+  | 'pill'
+
+/** Which colours each type offers, in panel order (the blocks package keeps the same list). */
+export const BLOCK_COLOUR_KEYS: Record<BlocksThemeType, readonly BlockColourKey[]> = {
+  [T.footer]: ['background', 'text'],
+  [T.group]: ['background', 'text', 'border'],
+  [T.heading]: ['text'],
+  [T.text]: ['text'],
+  [T.button]: ['button', 'buttonText'],
+  [T.menu]: ['text'],
+  [T.logo]: ['text'],
+  [T.socialIcons]: ['text'],
+  [T.emailSignup]: ['button', 'buttonText', 'input'],
+  [T.copyright]: ['text'],
+  [T.paymentIcons]: ['text', 'pill'],
+  [T.divider]: ['line'],
+}
+
+const OWN: Record<BlocksThemeType, Record<string, unknown>> = {
+  [T.footer]: { content: [], paddingTop: 64, paddingBottom: 48, gap: 40 },
   [T.group]: {
     content: [],
     direction: 'column',
@@ -42,8 +68,6 @@ export const BLOCKS_DEFAULTS: Record<BlocksThemeType, Record<string, unknown>> =
     stackOnPhone: true,
     grow: false,
     maxWidth: 0,
-    borderColor: '',
-    background: '',
     radius: '',
   },
   [T.heading]: { text: 'Heading', size: 'h3' },
@@ -71,6 +95,20 @@ export const BLOCKS_DEFAULTS: Record<BlocksThemeType, Record<string, unknown>> =
   },
   [T.divider]: { style: 'solid' },
 }
+
+/**
+ * Default settings per type, without `id` (and an empty `content` slot for containers); every
+ * type ends with its empty `colours`.
+ */
+export const BLOCKS_DEFAULTS = Object.fromEntries(
+  Object.entries(OWN).map(([type, props]) => [
+    type,
+    {
+      ...props,
+      colours: Object.fromEntries(BLOCK_COLOUR_KEYS[type as BlocksThemeType].map((k) => [k, ''])),
+    },
+  ]),
+) as unknown as Record<BlocksThemeType, Record<string, unknown>>
 
 const node = (
   type: BlocksThemeType,

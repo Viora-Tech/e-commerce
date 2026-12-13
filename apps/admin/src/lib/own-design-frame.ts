@@ -14,6 +14,7 @@ import type {
 import { type CustomizeDoc, FOOTER_ZONE, HEADER_ZONE } from './customize-doc'
 import { sectionName } from './customize-insert'
 import { itemBlockRows } from './customize-item-blocks'
+import { locateBlock, slotOwner } from './customize-slots'
 
 /** Puck zone → the canvas's group name (as an imported theme's `section.location`). */
 const GROUPS: [zone: string | null, location: string][] = [
@@ -45,12 +46,32 @@ export function ownFrameZones(
   )
 }
 
-/** The selected section, by its id on the page (its Puck id), and its block picked, if any. */
+/** The section (root-zone block) a block sits in at any depth; the block itself at the top. */
+export function topSectionOf(doc: CustomizeDoc, id: string): string | null {
+  const at = locateBlock(doc, id)
+  if (!at) return null
+  let current = { id, zone: at.zone }
+  for (let depth = 0; depth < 64; depth++) {
+    const owner = slotOwner(doc, current.zone)
+    if (!owner) return current.id
+    current = owner
+  }
+  return current.id
+}
+
+/**
+ * The selected section, by its id on the page (its Puck id), and its block picked, if any. A
+ * group or block nested in a section's slot (the Blocks theme) is that section's block, so the
+ * canvas outlines it, not the whole section.
+ */
 export function ownFrameSelection(
   selectedId: string | null,
   focus: { sectionId: string; blockId: string } | null = null,
+  doc?: CustomizeDoc,
 ): DesignModeSelection {
   if (!selectedId) return null
+  const top = doc ? topSectionOf(doc, selectedId) : null
+  if (top && top !== selectedId) return { sectionId: top, blockId: selectedId }
   return { sectionId: selectedId, blockId: focus?.sectionId === selectedId ? focus.blockId : null }
 }
 

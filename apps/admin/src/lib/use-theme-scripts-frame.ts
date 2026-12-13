@@ -139,7 +139,7 @@ export function useThemeScriptsFrame(
           ? ownFrameZones(doc, (type) => components[type]?.label ?? type)
           : designFrameZones(doc, schemas, locale),
         selected: own
-          ? ownFrameSelection(selectedId, focus)
+          ? ownFrameSelection(selectedId, focus, doc)
           : designFrameSelection(doc, schemas, selectedId, focus),
         inspector,
         // Our own theme with an empty template: the page draws a placeholder with these words.

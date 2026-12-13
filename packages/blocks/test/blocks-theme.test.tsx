@@ -3,9 +3,14 @@ import { resolveAllData } from '@puckeditor/core'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import {
+  BLOCK_COLOUR_KEYS,
+  BUTTON,
+  colourVars,
   copyrightText,
+  FOOTER_INNER,
   groupLayout,
   hexColour,
+  menuView,
 } from '../src/components/blocks-theme/blocks-theme-styles'
 import { BLOCKS_THEME_PACK, createBlocksConfig, sectionCategories } from '../src/puck-config'
 import { BLOCKS_IN_GROUPS, BLOCKS_THEME_SECTIONS } from '../src/sections/blocks-theme'
@@ -140,5 +145,129 @@ describe('Blocks theme sections', () => {
     expect(html).toContain('border-dashed')
     expect(html).toContain(`© ${new Date().getFullYear()} Waimers. All rights reserved.`)
     expect(html).toContain('flex-col md:flex-row')
+  })
+})
+
+describe('Blocks theme colours', () => {
+  it('maps each override to the theme token it replaces', () => {
+    expect(colourVars({ text: '#112233' })).toEqual({
+      '--foreground': '#112233',
+      '--muted-foreground': 'color-mix(in oklab, #112233 72%, transparent)',
+      color: '#112233',
+    })
+    expect(colourVars({ button: '#E11D48', buttonText: '#FFFFFF', input: '#333333' })).toEqual({
+      '--primary': '#E11D48',
+      '--primary-foreground': '#FFFFFF',
+      '--input': '#333333',
+    })
+    expect(colourVars({ line: '#444444' })).toEqual({ '--border': '#444444' })
+    expect(colourVars({ pill: '#555555' })).toEqual({ '--border': '#555555' })
+    expect(colourVars({ background: '#000000' })).toEqual({ '--background': '#000000' })
+  })
+
+  it('keeps the theme for empty or bad values', () => {
+    expect(colourVars(undefined)).toEqual({})
+    expect(colourVars({ text: '', button: 'red;x:y', line: 'blue' })).toEqual({})
+  })
+
+  it("reads a group's colours, falling back to the older top-level ones", () => {
+    const style = groupLayout({
+      colours: { background: '#101010', text: '#EEEEEE', border: '#222222' },
+    }).box.style as Record<string, unknown>
+    expect(style.backgroundColor).toBe('#101010')
+    expect(style.border).toBe('var(--border-width, 1px) solid #222222')
+    expect(style['--foreground']).toBe('#EEEEEE')
+    expect(style['--border']).toBe('#222222')
+    expect(
+      groupLayout({ background: '#111111', colours: { background: '' } }).box.style.backgroundColor,
+    ).toBe('#111111')
+  })
+
+  it('fills the default button from --primary, winning over the base reset', () => {
+    expect(BUTTON.default).toContain('bg-(--primary)!')
+    expect(BUTTON.default).toContain('text-(--primary-foreground)!')
+    expect(BUTTON.outline).toContain('border-(--border)!')
+  })
+
+  it('centres the footer content box (1280 px between 80 px sides)', () => {
+    expect(FOOTER_INNER.style.marginInline).toBe('auto')
+    expect(FOOTER_INNER.className).toContain('max-w-[90rem]')
+    expect(FOOTER_INNER.className).toContain('lg:px-20')
+  })
+})
+
+describe('Menu block with no links', () => {
+  it('hides on the store and hints in the editor', () => {
+    expect(menuView(3, false)).toBe('links')
+    expect(menuView(0, false)).toBe('hidden')
+    expect(menuView(0, true)).toBe('hint')
+  })
+})
+
+describe('Blocks theme Colours settings', () => {
+  const components = createBlocksConfig(async () => []).components as unknown as Record<
+    string,
+    ComponentConfig & {
+      fields: Record<
+        string,
+        { type: string; objectFields?: Record<string, { colourPicker?: boolean }> }
+      >
+    }
+  >
+
+  it("end every block's settings with its colour pickers, empty by default", () => {
+    for (const type of BLOCKS_THEME_SECTIONS) {
+      const fields = components[type]?.fields ?? {}
+      const names = Object.keys(fields)
+      expect(names.at(-1), type).toBe('colours')
+      const sub = fields.colours?.objectFields ?? {}
+      expect(Object.keys(sub), type).toEqual([...(BLOCK_COLOUR_KEYS[type] ?? [])])
+      for (const f of Object.values(sub)) expect(f.colourPicker).toBe(true)
+      const defaults = components[type]?.defaultProps as { colours?: Record<string, string> }
+      expect(Object.values(defaults.colours ?? {}).every((v) => v === '')).toBe(true)
+    }
+  })
+
+  it("paints a leaf block's overrides as tokens on a box with no layout", () => {
+    const html = renderToStaticMarkup(
+      <>
+        {renderBlock(
+          {
+            type: 'BlocksButton',
+            props: {
+              id: 'b',
+              label: 'Go',
+              href: '/x',
+              colours: { button: '#E11D48', buttonText: '' },
+            },
+          },
+          components as never,
+          {},
+        )}
+      </>,
+    )
+    expect(html).toContain('display:contents')
+    expect(html).toContain('--primary:#E11D48')
+    const plain = renderToStaticMarkup(
+      <>
+        {renderBlock(
+          { type: 'BlocksButton', props: { id: 'b', label: 'Go' } },
+          components as never,
+          {},
+        )}
+      </>,
+    )
+    expect(plain).not.toContain('display:contents')
+  })
+
+  it('shows the Pick a menu hint only in the editor', () => {
+    const menu = { type: 'BlocksMenu', props: { id: 'm', menu: '', heading: 'Help' } }
+    const live = renderToStaticMarkup(<>{renderBlock(menu, components as never, {})}</>)
+    expect(live).not.toContain('data-block-id="m"')
+    const editing = renderToStaticMarkup(
+      <>{renderBlock(menu, components as never, { metadata: { designMode: true } })}</>,
+    )
+    expect(editing).toContain('Pick a menu')
+    expect(editing).toContain('Help')
   })
 })

@@ -6,6 +6,7 @@ import {
   ownFrameSelection,
   ownFrameStructure,
   ownFrameZones,
+  topSectionOf,
 } from './own-design-frame'
 
 const doc = {
@@ -35,6 +36,37 @@ describe('ownFrameZones', () => {
   it('selects by Puck id', () => {
     expect(ownFrameSelection('h1')).toEqual({ sectionId: 'h1', blockId: null })
     expect(ownFrameSelection(null)).toBeNull()
+  })
+
+  it('selects a nested Blocks theme block as a block of its section, at any depth', () => {
+    const nested = {
+      root: { props: {} },
+      content: [],
+      zones: {
+        [FOOTER_ZONE]: [
+          {
+            type: 'BlocksFooter',
+            props: {
+              id: 'bf',
+              content: [
+                {
+                  type: 'BlocksGroup',
+                  props: {
+                    id: 'top',
+                    content: [{ type: 'BlocksMenu', props: { id: 'help', menu: '' } }],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    } as never
+    expect(topSectionOf(nested, 'help')).toBe('bf')
+    expect(ownFrameSelection('help', null, nested)).toEqual({ sectionId: 'bf', blockId: 'help' })
+    expect(ownFrameSelection('top', null, nested)).toEqual({ sectionId: 'bf', blockId: 'top' })
+    expect(ownFrameSelection('bf', null, nested)).toEqual({ sectionId: 'bf', blockId: null })
+    expect(topSectionOf(nested, 'missing')).toBeNull()
   })
 })
 

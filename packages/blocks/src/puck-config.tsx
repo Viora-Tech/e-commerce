@@ -46,6 +46,7 @@ import { type ZeroDriftProductProps, zeroDriftProductSections } from './sections
 import type { CardProduct, ReviewsLoader } from './types'
 
 export type { ArticleLoader, BlogPostsProps } from './blog-posts-block'
+export { BLOCK_COLOUR_KEYS } from './components/blocks-theme/blocks-theme-styles'
 export type { NewsletterAction, NewsletterState } from './components/sections/newsletter'
 export { richtextFromLexical } from './lexical-html'
 export {

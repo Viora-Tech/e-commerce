@@ -24,8 +24,9 @@ type SectionInfo = { name: string; locked: boolean }
 export type DesignOverlay = {
   /** The names and one-per-page flags the editor sent, by Shopify section id. */
   setSections: (sections: ReadonlyMap<string, SectionInfo>) => void
-  setHover: (sectionId: string | null) => void
-  setSelected: (sectionId: string | null) => void
+  /** `blockId`: a Blocks theme group or block inside the section, outlined instead of it. */
+  setHover: (sectionId: string | null, blockId?: string | null) => void
+  setSelected: (sectionId: string | null, blockId?: string | null) => void
   /** Inspector off: nothing is drawn. */
   setEnabled: (on: boolean) => void
   destroy: () => void
@@ -165,6 +166,35 @@ function addPill(doc: Document, onClick: (pill: HTMLButtonElement) => void): HTM
 const sectionEl = (doc: Document, id: string | null) =>
   id ? doc.getElementById(`${WRAPPER_PREFIX}${id}`) : null
 
+/** Where a Blocks theme section's nested groups and blocks live (`data-bk-root`). */
+const NESTED_ROOT = '[data-bk-root]'
+
+/**
+ * What an outline goes round: a nested group or block of a Blocks theme section when one is
+ * picked and on the page, else the section.
+ */
+export function outlineTarget(
+  doc: Document,
+  sectionId: string | null,
+  blockId: string | null,
+): HTMLElement | null {
+  const section = sectionEl(doc, sectionId)
+  if (!section || !blockId || blockId === sectionId) return section
+  return (
+    section.querySelector<HTMLElement>(`${NESTED_ROOT} [data-block-id="${CSS.escape(blockId)}"]`) ??
+    section
+  )
+}
+
+/** The nested group or block of a Blocks theme section under the pointer, by its id. */
+export function nestedBlockAt(target: EventTarget | null): string | null {
+  const el = target instanceof Element ? target : null
+  const root = el?.closest(NESTED_ROOT)
+  const block = el?.closest<HTMLElement>('[data-block-id]')
+  if (!root || !block || block === root || !root.contains(block)) return null
+  return block.dataset.blockId ?? null
+}
+
 /**
  * A section's box on screen. Our own themes' wrappers are `display: contents` (no box of their
  * own, so the page lays out as on the store): their box is their children's together.
@@ -218,10 +248,16 @@ export function createDesignOverlay(
   const selected = box(doc, '0.125rem')
   let sections: ReadonlyMap<string, SectionInfo> = new Map()
   let hoverId: string | null = null
+  let hoverBlock: string | null = null
   let selectedId: string | null = null
+  let selectedBlock: string | null = null
   let enabled = true
   let frameReq = 0
-  const tools = toolbar(doc, (action) => selectedId && onAction(action, selectedId))
+  // A picked nested block is what the toolbar acts on (the editor finds it at any depth).
+  const tools = toolbar(doc, (action) => {
+    const target = selectedBlock ?? selectedId
+    if (target) onAction(action, target)
+  })
   /** The section the pill adds after: the hovered one, else the selected one. */
   let pillId: string | null = null
   const pill = addPill(doc, (el) => pillId && onAdd(pillId, el.getBoundingClientRect()))
@@ -232,9 +268,13 @@ export function createDesignOverlay(
 
   const draw = () => {
     frameReq = 0
-    const showHover = enabled && hoverId !== null && hoverId !== selectedId
-    place(hover.frame, showHover ? sectionEl(doc, hoverId) : null)
-    const rect = place(selected.frame, enabled ? sectionEl(doc, selectedId) : null)
+    const sameAsSelected = hoverId === selectedId && hoverBlock === selectedBlock
+    const showHover = enabled && hoverId !== null && !sameAsSelected
+    place(hover.frame, showHover ? outlineTarget(doc, hoverId, hoverBlock) : null)
+    const rect = place(
+      selected.frame,
+      enabled ? outlineTarget(doc, selectedId, selectedBlock) : null,
+    )
     if (!rect) {
       tools.bar.style.display = 'none'
     } else {
@@ -242,7 +282,8 @@ export function createDesignOverlay(
       const barHeight = tools.bar.offsetHeight || 42
       // Under the section, kept on screen while the section runs past the bottom.
       const top = Math.max(rect.top + 8, Math.min(rect.bottom + 8, view - barHeight - 8))
-      const locked = selectedId ? (sections.get(selectedId)?.locked ?? false) : false
+      const locked =
+        !selectedBlock && selectedId ? (sections.get(selectedId)?.locked ?? false) : false
       for (const action of ['duplicate', 'remove'] as const) {
         const b = tools.buttons.get(action)
         if (b) b.style.display = locked ? 'none' : 'flex'
@@ -273,6 +314,9 @@ export function createDesignOverlay(
     }
     if (hoverId) hover.tab.textContent = name(hoverId)
     if (selectedId) selected.tab.textContent = name(selectedId)
+    // The tab names the section: kept off a nested block's outline, which it would mislabel.
+    hover.tab.style.visibility = hoverBlock ? 'hidden' : 'visible'
+    selected.tab.style.visibility = selectedBlock ? 'hidden' : 'visible'
   }
   const schedule = () => {
     if (!frameReq) frameReq = requestAnimationFrame(draw)
@@ -289,12 +333,14 @@ export function createDesignOverlay(
       sections = next
       schedule()
     },
-    setHover(id) {
+    setHover(id, blockId = null) {
       hoverId = id
+      hoverBlock = id ? blockId : null
       schedule()
     },
-    setSelected(id) {
+    setSelected(id, blockId = null) {
       selectedId = id
+      selectedBlock = id ? blockId : null
       schedule()
     },
     setEnabled(on) {

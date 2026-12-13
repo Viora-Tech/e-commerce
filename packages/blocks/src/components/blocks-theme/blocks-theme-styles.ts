@@ -17,10 +17,83 @@ export type GroupLayoutProps = {
   stackOnPhone?: boolean | undefined
   grow?: boolean | undefined
   maxWidth?: number | undefined
+  /** Older saved groups kept their colours at the top level; `colours` wins. */
   borderColor?: string | undefined
   background?: string | undefined
   radius?: string | number | undefined
+  colours?: BlockColours | undefined
 }
+
+/** The colour overrides a block can carry (its "Colours" settings); empty keeps the theme's. */
+export type BlockColours = { [K in ColourKey]?: string | undefined }
+export type ColourKey =
+  | 'background'
+  | 'text'
+  | 'border'
+  | 'button'
+  | 'buttonText'
+  | 'input'
+  | 'line'
+  | 'pill'
+
+/**
+ * Which colours each block offers, in the order the settings panel lists them. The same keys in
+ * the same order for every block that has them (`BLOCK_COLOUR_KEYS` in core matches; a test
+ * keeps them equal).
+ */
+export const BLOCK_COLOUR_KEYS: Record<string, readonly ColourKey[]> = {
+  BlocksFooter: ['background', 'text'],
+  BlocksGroup: ['background', 'text', 'border'],
+  BlocksHeading: ['text'],
+  BlocksText: ['text'],
+  BlocksButton: ['button', 'buttonText'],
+  BlocksMenu: ['text'],
+  BlocksLogo: ['text'],
+  BlocksSocialIcons: ['text'],
+  BlocksEmailSignup: ['button', 'buttonText', 'input'],
+  BlocksCopyright: ['text'],
+  BlocksPaymentIcons: ['text', 'pill'],
+  BlocksDivider: ['line'],
+}
+
+/**
+ * A block's colour overrides as the theme tokens they replace, set on the block's own root so
+ * everything inside repaints: text sets `--foreground` (and the muted text), the button its
+ * `--primary` pair, the input `--input`, a line, pill or border `--border`. Bad or empty values
+ * are left out, so the theme's colours show.
+ */
+export function colourVars(colours: BlockColours | undefined): CSSProperties {
+  const c = (key: ColourKey) => hexColour(colours?.[key])
+  const vars: Record<string, string> = {}
+  const text = c('text')
+  if (text) {
+    vars['--foreground'] = text
+    vars['--muted-foreground'] = `color-mix(in oklab, ${text} 72%, transparent)`
+    vars.color = text
+  }
+  const background = c('background')
+  if (background) vars['--background'] = background
+  const border = c('border') ?? c('line') ?? c('pill')
+  if (border) vars['--border'] = border
+  const button = c('button')
+  if (button) vars['--primary'] = button
+  const buttonText = c('buttonText')
+  if (buttonText) vars['--primary-foreground'] = buttonText
+  const input = c('input')
+  if (input) vars['--input'] = input
+  return vars as CSSProperties
+}
+
+/**
+ * The footer's content box, Figma 704:109532: 1280 px of content between 80 px sides on a
+ * 1440 px page, centred on wider ones. `margin-inline` is inline because the base reset
+ * (`* { margin: 0 }`, outside Tailwind's layers) beats `mx-auto`, which left the box stuck to the
+ * left with an empty strip on the right.
+ */
+export const FOOTER_INNER = {
+  className: 'w-full max-w-[90rem] px-5 md:px-10 lg:px-20',
+  style: { marginInline: 'auto' },
+} as const
 
 /** Text and type every block shares. */
 export const BK = {
@@ -82,8 +155,8 @@ type Box = { className: string; style: CSSProperties }
 export function groupLayout(p: GroupLayoutProps): { box: Box; inner: Box } {
   const row = p.direction === 'row'
   const direction = row ? (p.stackOnPhone === false ? 'row' : 'stacked') : 'column'
-  const border = hexColour(p.borderColor)
-  const background = hexColour(p.background)
+  const border = hexColour(p.colours?.border) ?? hexColour(p.borderColor)
+  const background = hexColour(p.colours?.background) ?? hexColour(p.background)
   const inner = [
     'flex min-w-0',
     DIRECTION[direction],
@@ -95,6 +168,7 @@ export function groupLayout(p: GroupLayoutProps): { box: Box; inner: Box } {
     box: {
       className: ['min-w-0', p.grow ? 'md:flex-1' : ''].filter(Boolean).join(' '),
       style: {
+        ...colourVars({ ...p.colours, border, background }),
         padding: rem(p.padding, 200),
         maxWidth: rem(p.maxWidth, 2400),
         ...(border ? { border: `var(--border-width, 1px) solid ${border}` } : {}),
@@ -106,13 +180,18 @@ export function groupLayout(p: GroupLayoutProps): { box: Box; inner: Box } {
   }
 }
 
-/** shadcn's Button variants, on the theme tokens. */
+/**
+ * shadcn's Button variants, on the theme tokens. Fill, text and border are `!important`: the
+ * storefront's base reset (`button { background: none; border: none }`, `a { color: inherit }`
+ * in `styles/base.css`) is outside Tailwind's layers, so it beat the plain utilities and the
+ * default button showed as bare text whatever the accent was.
+ */
 export const BUTTON = {
-  base: 'inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-(--radius) px-4 text-sm font-medium whitespace-nowrap no-underline transition-[background-color,border-color,color,opacity] disabled:pointer-events-none disabled:opacity-50',
-  default: 'bg-(--primary) text-(--primary-foreground) hover:opacity-90',
+  base: 'inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-(--radius)! px-4 text-sm font-medium whitespace-nowrap no-underline transition-[background-color,border-color,color,opacity] disabled:pointer-events-none disabled:opacity-50',
+  default: 'border-0! bg-(--primary)! text-(--primary-foreground)! hover:opacity-90',
   outline:
-    'border-(length:--border-width) border-(--border) bg-transparent text-(--foreground) hover:bg-(--muted)',
-  link: 'h-auto px-0 text-(--foreground) underline-offset-4 hover:underline',
+    'border-(length:--border-width)! border-solid! border-(--border)! bg-transparent! text-(--foreground)! hover:bg-(--muted)!',
+  link: 'h-auto border-0! bg-transparent! px-0 text-(--foreground)! underline-offset-4 hover:underline',
 }
 
 /** shadcn's Input on the theme tokens. */
@@ -141,4 +220,14 @@ export function copyrightText(text: string, year: number, store: string): string
   return String(text ?? '')
     .replaceAll('{year}', String(year))
     .replaceAll('{store}', store)
+}
+
+/**
+ * What a Menu block draws: its links; with none (no menu picked, or the store has no menu with
+ * that handle), a muted "Pick a menu" hint in the editor and nothing at all on the live store,
+ * so a heading never stands alone over an empty column.
+ */
+export function menuView(linkCount: number, editing: boolean): 'links' | 'hint' | 'hidden' {
+  if (linkCount > 0) return 'links'
+  return editing ? 'hint' : 'hidden'
 }

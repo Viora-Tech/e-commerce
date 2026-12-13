@@ -62,6 +62,11 @@ export type SectionMetadata = {
   liquid?: { fields: Record<string, Fields> } | undefined
   newsletterAction?: NewsletterAction | undefined
   /**
+   * The store page is drawn inside Customize's canvas (the Theme scripts frame): blocks may show
+   * editor-only hints, such as a Menu block with no menu picked. Never set on the live store.
+   */
+  designMode?: boolean | undefined
+  /**
    * Data and bound actions app blocks need beyond their own settings (the
    * product on a product page, a server action bound to the store) — the
    * same "storefront hands it through metadata" pattern as `renderers`. Read
