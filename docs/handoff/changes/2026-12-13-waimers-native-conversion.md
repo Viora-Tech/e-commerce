@@ -1,0 +1,31 @@
+# Waimers native conversion: tokens, colour schemes and the draft theme
+
+**Why.** The owner wants Waimers' imported Shopify (Liquid) theme turned into native Puck sections
+built the Blocks theme's way: every section a "section is a Group" wrapper with nested groups and
+small blocks. The work happens in a new unpublished theme, "Waimers native (draft)"; the live
+theme is only read. The plan and the per-section trees are in the audit reported on 13 Dec
+(inventory: all 70 sections of the live theme render through Liquid; the 36 Zero Drift sections
+exist in code but are fixed layouts and are not placed in the live theme).
+
+## Piece 1: Waimers tokens and colour schemes
+
+- **Blocks tokens on colour schemes.** `BlocksTokensSchema` has `useSchemes` (default false, so
+  every saved Blocks theme reads as before). With it on, `blocksTokenVars` sets the Blocks colour
+  variables from the scheme variables (`SCHEME_BRIDGE_VARS`: `--background: var(--color-bg)`,
+  `--primary: var(--color-brand)` …), and `themeToCss` repeats them inside every `.color-<id>`
+  rule, so a group or block paints with the scheme of the section it sits in.
+- **Waimers preset** (`packages/core/src/theme/waimers-blocks.ts`): `WAIMERS_BLOCKS_TOKENS`
+  (Archivo headings, Figtree body, 8px corners, 1px borders, colours from the schemes) and
+  `WAIMERS_SCHEMES` (White, Night, Charcoal, Purple, Mist from `defaultTheme`).
+- **Section colour scheme** (`packages/blocks/src/components/blocks-kit/scheme.ts`): `schemeBox`
+  gives a section box the `.color-<id>` class plus the same bridge inline, which also works inside
+  the imported theme's shell (its own css-variables set `--color-*` per scheme); `schemeField` is
+  the "Colour scheme" select. Copy in `packages/blocks/src/data/blocks-kit.ts`. A test keeps the
+  blocks copy of the bridge equal to core's.
+- **Draft theme** (`scripts/waimers-native/seed-draft.ts`, local database only, refuses any
+  other host, dry run unless `--apply`): duplicates the live theme (templates and imported files,
+  so every Liquid section still draws), names it "Waimers native (draft)", sets the Waimers tokens
+  and turns on the Zero Drift and Blocks packs for it. Local id `01a2706d-ffda-76f0-b140-24a9df79333e`.
+
+Tests: core `src/theme/waimers-blocks.test.ts` (5), blocks `test/blocks-kit-scheme.test.ts` (4);
+core `blocks-theme.test.ts` still passes.

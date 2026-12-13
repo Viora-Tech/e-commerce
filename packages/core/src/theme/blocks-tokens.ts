@@ -24,6 +24,11 @@ export const BlocksTokensSchema = z.object({
   radius: z.number().int().min(0).max(32),
   headingFont: z.enum(THEME_FONT_IDS),
   bodyFont: z.enum(THEME_FONT_IDS),
+  /**
+   * Colours from the theme's colour schemes instead of base, accent and border: every block
+   * paints with the scheme of the section it sits in (`.color-<id>`), as the Waimers theme does.
+   */
+  useSchemes: z.boolean().default(false),
 })
 export type BlocksTokens = z.infer<typeof BlocksTokensSchema>
 
@@ -36,6 +41,7 @@ export const DEFAULT_BLOCKS_TOKENS: BlocksTokens = {
   radius: 8,
   headingFont: 'inter',
   bodyFont: 'figtree',
+  useSchemes: false,
 }
 
 const rem = (px: number): string => `${Number((px / 16).toFixed(4))}rem`
@@ -58,8 +64,32 @@ export function readableOn(hex: string): string {
   return 1.05 / (l + 0.05) >= (l + 0.05) / (luminance(INK) + 0.05) ? PAPER : INK
 }
 
+/**
+ * The Blocks colour variables read from a colour scheme's (`schemeVars` in `./vars.ts`). Declared
+ * on the same element as the scheme (the root, a `.color-<id>` rule, a section's own box), so the
+ * values follow the scheme there.
+ */
+export const SCHEME_BRIDGE_VARS: Readonly<Record<string, string>> = {
+  '--background': 'var(--color-bg)',
+  '--foreground': 'var(--color-ink)',
+  '--muted-foreground': 'var(--color-muted)',
+  '--muted': 'var(--color-surface)',
+  '--primary': 'var(--color-brand)',
+  '--primary-foreground': 'var(--color-on-brand)',
+  '--border': 'var(--color-line)',
+  '--input': 'var(--color-line)',
+  '--ring': 'var(--color-accent)',
+}
+
 /** The CSS custom properties the Blocks theme's groups and blocks read. */
 export function blocksTokenVars(tokens: BlocksTokens): Record<string, string> {
+  const shape = {
+    '--border-width': rem(tokens.borderWidth),
+    '--radius': rem(tokens.radius),
+    '--font-heading': fontStack(tokens.headingFont),
+    '--font-body': fontStack(tokens.bodyFont),
+  }
+  if (tokens.useSchemes) return { ...SCHEME_BRIDGE_VARS, ...shape }
   const foreground = readableOn(tokens.base)
   return {
     '--background': tokens.base,
@@ -71,9 +101,6 @@ export function blocksTokenVars(tokens: BlocksTokens): Record<string, string> {
     '--border': tokens.border,
     '--input': tokens.border,
     '--ring': tokens.accent,
-    '--border-width': rem(tokens.borderWidth),
-    '--radius': rem(tokens.radius),
-    '--font-heading': fontStack(tokens.headingFont),
-    '--font-body': fontStack(tokens.bodyFont),
+    ...shape,
   }
 }

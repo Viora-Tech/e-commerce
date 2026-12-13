@@ -1,3 +1,4 @@
+import { SCHEME_BRIDGE_VARS } from './blocks-tokens'
 import type { Theme } from './schema'
 import { cssVarsToDeclarations, schemeVars, themeColorVars, themeLayoutVars } from './vars'
 
@@ -19,17 +20,19 @@ export function themeToCss(theme: Theme): string {
   const dark = cssVarsToDeclarations(themeColorVars(theme, 'dark'))
 
   // A section wearing a scheme paints itself with it (Zero Drift's css-variables.liquid).
+  // A Blocks theme on colour schemes re-reads its colours inside every scheme (`useSchemes`).
+  const bridge = theme.blocks?.useSchemes ? SCHEME_BRIDGE_VARS : {}
   const perScheme = theme.schemes
     .map(
       (s) =>
-        `.color-${s.id}{${cssVarsToDeclarations(schemeVars(s))};background-color:var(--color-bg);color:var(--color-ink)}`,
+        `.color-${s.id}{${cssVarsToDeclarations({ ...schemeVars(s), ...bridge })};background-color:var(--color-bg);color:var(--color-ink)}`,
     )
     .join('')
   // In dark mode a section wearing the light scheme swaps to the dark one, like the root.
   const darkScheme = theme.schemes.find((s) => s.id === theme.darkScheme)
   const swap =
     theme.darkMode.enabled && theme.lightScheme !== theme.darkScheme && darkScheme
-      ? `.color-${theme.lightScheme}{${cssVarsToDeclarations(schemeVars(darkScheme))}}`
+      ? `.color-${theme.lightScheme}{${cssVarsToDeclarations({ ...schemeVars(darkScheme), ...bridge })}}`
       : null
   // With dark mode off the "dark" vars are the light ones (a stale data-theme=dark
   // cookie must still read as light), and the page must not claim a dark scheme.
