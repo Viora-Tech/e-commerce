@@ -399,3 +399,50 @@ Tailark and shadcn/ui blocks (MIT, patterns only, no code copied).
     value. The second Instagram in the Blocks draft is real data and was left alone.
   - 95b407994: Layers nests 0.75rem per level (`LAYER_NEST` in `customize-chrome.ts`).
 - Open: the owner's "settings don't open after a canvas click" was not reproduced on a fresh tab.
+
+### Layers like Shopify for deep Groups, panel reopen, insert line, block picker preview (14 Dec)
+
+Owner feedback on 8698ab540 / 95b407994: with nested groups, the grey "Add block" rows piled up at
+the end. One commit each:
+
+- 9dd32c7d5: the block picker listed only the generic Text / Media / Layout blocks, so "Add
+  block" in any Blocks theme group showed "No blocks match". A slot's allowed types that are in
+  none of those groups now appear in a "Blocks" category (`use-add-picker.ts`).
+- a6d7241f0: "⊕ Add block" is now the first row of every container (section, Group, Grid,
+  columns) and every list (Social icons, Payment icons, imported blocks). It is blue, and its ⊕
+  sits in the children's icon column (`LAYER_ADD_ROW`, 3.375rem, `layer-add-icon.tsx`). The
+  bottom rows and the "Empty" line are gone. There are no guide lines: `LAYER_NEST` is a plain
+  `ml-3` step. Nesting limit: `MAX_BLOCK_DEPTH = 8` in `packages/core/src/theme/block-tree.ts`,
+  the one constant (`theme-import/schema.ts` re-exports it). The section's blocks are level 1.
+  A slot whose rows would be level 9 greys its "Add block" (`aria-disabled`, tooltip "Blocks can
+  be nested up to 8 levels"). The Add picker and paste check `fitsInZone` (the zone depth plus
+  the subtree's `blockHeight`) and show a toast. `insertInTree` / `moveInTree` refuse it in the
+  data (`treeDepth`, `treeHeight`, `fitsBlockDepth`). Layers drag only reorders inside one slot,
+  so it never changes depth.
+- e276fd7b2: a nested block row reads "Text – Pro-grade gear…", "Heading – Get drops first",
+  "Button – Shop all", "Image – <alt or file name>", "Menu – <menu title>", with the content part
+  in muted italic and an ellipsis (`lib/customize-row-detail.ts`). Rich text loses its HTML. The
+  detail is left out when it repeats the name, and sections keep their plain names.
+- 35ea18b0b: sections start collapsed. The one holding the selection, or a selected section,
+  still opens (auto-reveal from 2ba0958e2).
+- e8f0dfa19: once the right settings panel was closed, no pick reopened it. Now any new pick
+  (canvas, Layers row, `?section=`, the same block again) reopens it
+  (`lib/use-reopen-settings.ts`, `reopensSettings` keys off a fresh `itemSelector` object).
+- 3932ebf39: the Layers insert band between rows draws a thin blue (link colour) line from the
+  row's icon column with a centred ⊕. It appears only on hover or focus, it is absolute (nothing
+  shifts), and it inserts at that index.
+- 792e77390: the block picker's preview (`add-block-preview.tsx`, `LiveSectionPreview`
+  `fit="block"`) shows the block alone on the muted background. The block is laid out at most
+  24rem wide, cropped to what it draws (`contentBox`) and enlarged to about 60% of the pane.
+  Divider, Spacer and Group say "No preview available". The name and Add button are gone (a row
+  click adds).
+
+Checked in the browser (my own tab, nothing saved, all test edits undone). Footer > Top > Brand
+plus six Groups reaches level 8. That group's "Add block" is grey with the tooltip. Pasting a
+6-level group there is refused.
+
+Tests: core `blocks-theme.test.ts` (+1 depth limit); admin `customize-slots.test.ts` (+1),
+`customize-row-detail.test.ts` (3), `use-reopen-settings.test.ts` (2).
+
+Not done: insert lines between list items (those lists only append), and a "Show all" link in the
+block picker.
