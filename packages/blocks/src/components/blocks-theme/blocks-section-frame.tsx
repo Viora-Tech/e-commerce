@@ -20,6 +20,8 @@ export type BlocksSectionFrameProps = SectionGroupProps & {
   /** `data-slot` on the root, which the canvas and tests find the section by. */
   slot: string
   tone?: SectionTone | undefined
+  /** Paint the theme's muted surface instead of the page colour (a hero with no picture). */
+  muted?: boolean | undefined
   /** The whole section opens this page (an announcement bar's link). */
   href?: string | undefined
   /** Extra classes on the root (sticky, a minimum height). */
@@ -44,6 +46,7 @@ export default function BlocksSectionFrame({
   as: Tag = 'section',
   slot,
   tone,
+  muted,
   href,
   className,
   backdrop,
@@ -62,7 +65,7 @@ export default function BlocksSectionFrame({
       data-slot={slot}
       data-bk-root=""
       {...data}
-      className={`relative bg-(--background) ${BK.body} ${className ?? ''}`}
+      className={`relative ${muted ? 'bg-(--muted)' : 'bg-(--background)'} ${BK.body} ${className ?? ''}`}
       style={{
         ...toneVars(tone),
         ...colourVars(colours),

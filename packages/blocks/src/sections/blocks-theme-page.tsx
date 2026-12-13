@@ -1,5 +1,9 @@
 import type { ComponentConfig } from '@puckeditor/core'
 import BlocksDismiss from '../components/blocks-theme/blocks-dismiss'
+import BlocksHeroBackdrop, {
+  type BlocksHeroBackdropProps,
+  hasHeroMedia,
+} from '../components/blocks-theme/blocks-hero-backdrop'
 import BlocksSectionFrame, {
   type BlocksSectionFrameProps,
 } from '../components/blocks-theme/blocks-section-frame'
@@ -8,12 +12,17 @@ import {
   type BlocksThemeSection,
   block,
   C,
+  inSection,
   isEditing,
   type PuckProp,
+  px,
+  S,
   SECTION_GROUP_DEFAULTS,
   sectionGroupShape,
+  segments,
   yesNo,
 } from './blocks-theme-fields'
+import { imageField } from './framed'
 
 /**
  * SOURCE OF TRUTH KEYWORDS: Blocks theme page sections, announcement bar
@@ -52,6 +61,8 @@ const section = (
     {},
     true,
   )
+
+const HERO_HEIGHT = { small: 'min-h-[24rem]', medium: 'min-h-[32rem]', large: 'min-h-[40rem]' }
 
 /** The Blocks theme's page sections, built over the leaf blocks (`leaves`) they start with. */
 export function blocksPageSections(leaves: Configs): Configs {
@@ -131,6 +142,87 @@ export function blocksPageSections(leaves: Configs): Configs {
           divider !== false ? 'border-0 border-b border-solid border-(--border)' : '',
         ].join(' '),
       }),
+    ),
+
+    BlocksHero: section(
+      'BlocksHero',
+      sectionGroupShape({
+        content: {
+          backgroundImage: C(imageField(sc.fields.backgroundImage)),
+          backgroundVideo: C({ type: 'text', label: sc.fields.backgroundVideo }),
+          overlay: inSection(S.appearance, px(sc.fields.overlay, 90)),
+        },
+        size: {
+          height: inSection(
+            S.size,
+            segments(sc.fields.height, [
+              ['small', sc.fields.small],
+              ['medium', sc.fields.medium],
+              ['large', sc.fields.large],
+            ]),
+          ),
+        },
+      }),
+      {
+        content: [
+          node('BlocksGroup', {
+            align: 'center',
+            gap: 20,
+            content: [
+              node('BlocksHeading', {
+                text: sc.defaults.heroHeading,
+                size: 'h1',
+                alignment: 'center',
+              }),
+              node('BlocksText', {
+                body: sc.defaults.heroText,
+                alignment: 'center',
+                maxWidth: 'narrow',
+              }),
+              node('BlocksGroup', {
+                direction: 'row',
+                stackOnPhone: false,
+                wrap: true,
+                justify: 'center',
+                align: 'center',
+                gap: 12,
+                content: [
+                  node('BlocksButton', { label: sc.defaults.shopAll }),
+                  node('BlocksButton', {
+                    label: sc.defaults.learnMore,
+                    href: '/pages/about',
+                    variant: 'outline',
+                  }),
+                ],
+              }),
+            ],
+          }),
+        ],
+        align: 'center',
+        justify: 'center',
+        paddingTop: 96,
+        paddingBottom: 96,
+        backgroundImage: { url: '', alt: '' },
+        backgroundVideo: '',
+        overlay: 40,
+        height: 'medium',
+      },
+      ({ backgroundImage, backgroundVideo, overlay, height, ...p }) => {
+        const media: BlocksHeroBackdropProps = {
+          image: backgroundImage as BlocksHeroBackdropProps['image'],
+          video: backgroundVideo as string,
+          overlay: overlay as number,
+        }
+        const tall = HERO_HEIGHT[height as keyof typeof HERO_HEIGHT] ?? HERO_HEIGHT.medium
+        return {
+          ...(p as unknown as BlocksSectionFrameProps),
+          slot: 'blocks-hero',
+          tone: hasHeroMedia(media) ? 'media' : 'base',
+          muted: !hasHeroMedia(media),
+          className: `flex flex-col justify-center overflow-hidden ${tall}`,
+          backdrop: <BlocksHeroBackdrop {...media} />,
+        }
+      },
     ),
   }
 }

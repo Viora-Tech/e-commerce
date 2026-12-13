@@ -1,0 +1,47 @@
+export type BlocksHeroBackdropProps = {
+  image?: { url?: string | undefined; alt?: string | undefined } | undefined
+  /** A video file link (MP4 or WebM); plays muted on a loop over the image. */
+  video?: string | undefined
+  /** How dark the overlay over the picture is, 0 to 90 (per cent). */
+  overlay?: number | undefined
+}
+
+/** A plain web link for the video; anything else is dropped. */
+const videoSrc = (value: string | undefined) => {
+  const v = value?.trim() ?? ''
+  return /^https?:\/\//i.test(v) || /^\/(?![/\\])/.test(v) ? v : ''
+}
+
+/** Whether the hero has a picture behind its content (it then paints light text). */
+export const hasHeroMedia = (p: BlocksHeroBackdropProps) =>
+  Boolean(p.image?.url?.trim() || videoSrc(p.video))
+
+/**
+ * A hero's background: the image, the video over it (muted, looping, never on reduced motion's
+ * account a sound), and a dark overlay so the words read. Nothing without a picture.
+ */
+export default function BlocksHeroBackdrop({ image, video, overlay }: BlocksHeroBackdropProps) {
+  // Render logic
+  const src = videoSrc(video)
+  const url = image?.url?.trim() ?? ''
+  if (!url && !src) return null
+  const opacity = Math.max(0, Math.min(typeof overlay === 'number' ? overlay : 40, 90)) / 100
+
+  return (
+    <div aria-hidden className="absolute inset-0 overflow-hidden">
+      {url ? <img src={url} alt="" className="size-full object-cover" /> : null}
+      {src ? (
+        <video
+          src={src}
+          poster={url || undefined}
+          autoPlay
+          muted
+          loop
+          playsInline
+          className="absolute inset-0 size-full object-cover motion-reduce:hidden"
+        />
+      ) : null}
+      <div className="absolute inset-0 bg-black" style={{ opacity }} />
+    </div>
+  )
+}

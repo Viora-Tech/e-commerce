@@ -11,6 +11,9 @@ import {
   ZERO_DRIFT_SECTIONS,
 } from '../src/puck-config'
 
+/** The older sections the Blocks pack has its own version of (`PACK_REPLACES`). */
+const BLOCKS_REPLACED = ['AnnouncementBar', 'Hero']
+
 const OUR_GROUPS = ['banners', 'text', 'products', 'media', 'more', 'layout', 'elements']
 const zeroDriftTypes = [...ZERO_DRIFT_SECTIONS, ...ZERO_DRIFT_PRODUCT_SECTIONS] as string[]
 
@@ -40,7 +43,7 @@ describe('sectionCategories', () => {
       [...zeroDriftTypes, ...BLOCKS_THEME_SECTIONS].sort(),
     )
     // With both on, only the older sections the Blocks pack replaces stay hidden.
-    expect([...hiddenPackSections([ZERO_DRIFT_PACK, BLOCKS_THEME_PACK])]).toEqual(['AnnouncementBar'])
+    expect([...hiddenPackSections([ZERO_DRIFT_PACK, BLOCKS_THEME_PACK])]).toEqual(BLOCKS_REPLACED)
   })
 })
 
@@ -69,7 +72,7 @@ describe('createBlocksConfig and theme packs', () => {
 describe('Blocks pack replaces older namesakes', () => {
   it('offers only the Blocks announcement bar in a Blocks theme', () => {
     const blocks = hiddenPackSections([BLOCKS_THEME_PACK])
-    expect(blocks.has('AnnouncementBar')).toBe(true)
+    for (const type of BLOCKS_REPLACED) expect(blocks.has(type), type).toBe(true)
     expect(blocks.has('BlocksAnnouncementBar')).toBe(false)
     const offered = Object.values(sectionCategories([BLOCKS_THEME_PACK])).flatMap(
       (c) => c?.components ?? [],

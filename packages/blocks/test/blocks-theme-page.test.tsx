@@ -80,4 +80,32 @@ describe('Blocks page sections', () => {
     expect(out).not.toContain('Open menu')
     expect(out).toContain('aria-label="Cart"')
   })
+
+  it('starts a hero centred on the muted surface, with a heading, text and two buttons', () => {
+    const out = html(fresh('BlocksHero'))
+    expect(out).toContain('data-slot="blocks-hero"')
+    expect(out).toContain('bg-(--muted)')
+    expect(out).toContain('min-h-[32rem]')
+    expect(out).toContain('Gear that keeps up with you')
+    expect(out).toContain('href="/collections/all"')
+    expect(out).toContain('href="/pages/about"')
+    expect(out).not.toContain('<video')
+  })
+
+  it('paints light words over a background image or video with an overlay', () => {
+    const out = html(
+      fresh('BlocksHero', {
+        backgroundImage: { url: 'https://cdn.test/hero.jpg', alt: '' },
+        backgroundVideo: 'https://cdn.test/hero.mp4',
+        overlay: 60,
+        height: 'large',
+      }),
+    )
+    expect(out).toContain('src="https://cdn.test/hero.jpg"')
+    expect(out).toContain('src="https://cdn.test/hero.mp4"')
+    expect(out).toContain('opacity:0.6')
+    expect(out).toContain('--foreground:#ffffff')
+    expect(out).toContain('min-h-[40rem]')
+    expect(html(fresh('BlocksHero', { backgroundVideo: 'javascript:x' }))).not.toContain('<video')
+  })
 })

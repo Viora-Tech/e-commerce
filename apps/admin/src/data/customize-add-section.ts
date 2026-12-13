@@ -62,6 +62,8 @@ export const addSectionContent = {
         'A slim accent bar with a message, an optional link and a close button, built from blocks',
       BlocksHeader:
         'Logo, menu, search, account and cart icons, sticky, with a phone menu drawer, built from blocks',
+      BlocksHero:
+        'A big heading, text and two buttons over an image or video with an overlay, built from blocks',
       RichText: 'A block of formatted text',
       Multicolumn: 'Several columns of text with an icon or image each',
       Testimonials: 'Customer quotes in a row or carousel',

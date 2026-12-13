@@ -264,3 +264,11 @@ Tailark and shadcn/ui blocks (MIT, patterns only, no code copied).
    Menu defaults, `GROUP_SECTIONS.header` and `SINGLE_SECTIONS` include it. New Layers glyphs:
    `account`, `menuDrawer`. The store layout is still over the 500-line cap (507 before, one
    line added); splitting it is left for a separate change.
+
+3. **Hero** (`BlocksHero`): a centred Group of Heading (H1), Text (narrow) and a wrapping row
+   of two Buttons (Shop all, Learn more as outline). Settings: Background image, Background
+   video link (MP4/WebM, plain web links only; muted, looping, hidden on reduced motion),
+   Overlay darkness under Appearance (0 to 90 %, default 40), Size → Height (Small 24rem,
+   Medium 32rem, Large 40rem). With a picture the section takes the `media` tone (white words,
+   light borders); without one it sits on the theme's muted surface (`muted` on the frame). The
+   older `Hero` is hidden in a Blocks theme (`PACK_REPLACES`).

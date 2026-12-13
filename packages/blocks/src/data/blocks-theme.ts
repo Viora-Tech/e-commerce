@@ -23,6 +23,7 @@ export const blocksThemeContent = {
     BlocksAccountIcon: 'Account icon',
     BlocksCartIcon: 'Cart icon',
     BlocksMobileMenu: 'Phone menu',
+    BlocksHero: 'Hero',
   },
   fields: {
     content: 'Blocks',
