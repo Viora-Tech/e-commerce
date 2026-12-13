@@ -21,3 +21,11 @@ export const swatchChipState = (checked: boolean): string =>
   checked
     ? 'border-[1.5px] border-primary bg-primary-soft'
     : 'border-border bg-card hover:bg-muted/60'
+
+/**
+ * The chosen segment of a segmented control (theme settings, panel fields, Add tabs, device
+ * switch): a card chip with a 1px border-colour ring, even on all four sides. Not `shadow-card`,
+ * whose top highlight and downward contact and ambient shadows made the gap above the chip look
+ * thin and the gap below dark inside the track's 0.125rem inset.
+ */
+export const SEGMENT_ON = 'bg-card text-foreground ring-1 ring-border'

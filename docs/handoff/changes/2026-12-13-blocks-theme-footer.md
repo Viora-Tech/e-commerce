@@ -188,3 +188,12 @@ group size/borders/height, presets, block link); admin `customize-field-sections
      (Max width Narrow/Normal/None and Direction Vertical/Horizontal do).
    Every plain radio field now uses `SettingsSegmented` (other themes' fields stay full width
    under the label, as before). Test: `customize-segments.test.ts`.
+
+## Segment chip spacing
+
+The chosen segment wore `shadow-card` (an inset 1px top highlight, a 1px ring, a 0 1px 2px
+contact shadow and a 0 8px 24px ambient shadow), so inside the track's 0.125rem inset the gap
+above looked thin and bright and the gap below dark and thick. The track inset was already even
+(p-0.5 around h-7 chips on all four sides). Every segmented control in the editor now uses the
+shared `SEGMENT_ON` (`bg-card` + a 1px `ring-border`, no offset): `SettingsSegmented` (panel
+fields, Preview mode, Background Colour/Image), the Add panel tabs and the device switch.

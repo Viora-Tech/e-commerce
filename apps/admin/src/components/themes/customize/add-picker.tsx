@@ -25,6 +25,7 @@ import {
 } from '@/lib/customize-add-picker'
 import { CHROME_FOCUS } from '@/lib/customize-chrome'
 import { type CustomizeDoc, MAIN_ZONE, zoneSections } from '@/lib/customize-doc'
+import { SEGMENT_ON } from '@/lib/customize-field-styles'
 import { clampInsertIndex, insertActions, sectionName } from '@/lib/customize-insert'
 import { useCustomizePuck } from '@/lib/customize-puck'
 import { insertCopyActions, zoneItems } from '@/lib/customize-slots'
@@ -204,7 +205,7 @@ export default function AddPicker({ mode, zone, group, index, count, onDone }: A
                 className={cn(
                   'flex h-8 flex-1 items-center justify-center rounded-md text-caption font-medium text-muted-foreground transition-[color,background-color,box-shadow] duration-150 hover:text-foreground motion-reduce:transition-none',
                   CHROME_FOCUS,
-                  tab === t.id && 'bg-card text-foreground shadow-card',
+                  tab === t.id && SEGMENT_ON,
                 )}
               >
                 {t.label}

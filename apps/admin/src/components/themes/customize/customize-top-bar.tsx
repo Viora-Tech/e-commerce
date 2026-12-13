@@ -21,6 +21,7 @@ import { customizeContent } from '@/data/customize'
 import { customizeToolsContent } from '@/data/customize-tools'
 import { themesContent } from '@/data/themes'
 import { useCopy } from '@/hooks/use-copy'
+import { SEGMENT_ON } from '@/lib/customize-field-styles'
 import { useCustomizePuck } from '@/lib/customize-puck'
 import type { EditorKey } from '@/lib/customize-shortcuts'
 import { displayThemeName } from '@/lib/customize-theme-name'
@@ -175,7 +176,7 @@ export default function CustomizeTopBar({
                 ICON_BUTTON,
                 // Figma 369:4820: 36×30, 8px radius, an 18px glyph; the chosen one raised on a card.
                 'h-[1.875rem] w-9 rounded-lg [&_svg]:size-[1.125rem]',
-                device === value && 'bg-card text-foreground shadow-card',
+                device === value && SEGMENT_ON,
               )}
             >
               <Icon aria-hidden weight="regular" />
