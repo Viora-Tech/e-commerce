@@ -200,6 +200,23 @@ export function slotOwner(
   return located ? { id, ...located } : null
 }
 
+/**
+ * The containers a block in `zone` sits in, innermost first: the slot's owner, its owner's
+ * owner, up to the section. Empty for a root zone. Layers opens these rows so a block picked on
+ * the canvas shows.
+ */
+export function slotAncestors(doc: CustomizeDoc, zone: string): string[] {
+  const ids: string[] = []
+  let current = zone
+  for (let depth = 0; depth < 64; depth++) {
+    const owner = slotOwner(doc, current)
+    if (!owner) break
+    ids.push(owner.id)
+    current = owner.zone
+  }
+  return ids
+}
+
 /** Where a single drag moved one row, from the list before and after it. */
 function movedIndexes(before: string[], after: string[]): { from: number; to: number } | null {
   const first = before.findIndex((id, i) => id !== after[i])

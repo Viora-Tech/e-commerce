@@ -4,7 +4,7 @@ import type { SectionGroup, TemplateSection } from '@commerce/core/theme'
 import { useGetPuck } from '@puckeditor/core'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import type { ReactNode } from 'react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
 import { deleteWithCollapse, scrollToSection } from '@/lib/customize-canvas-motion'
@@ -33,7 +33,7 @@ import {
   withLiquidBlockToggled,
 } from '@/lib/customize-liquid-tree'
 import { useCustomizePuck } from '@/lib/customize-puck'
-import { hasSlots, moveOutActions, slotZones } from '@/lib/customize-slots'
+import { hasSlots, moveOutActions, slotAncestors, slotZones } from '@/lib/customize-slots'
 import { storeItemName, useStoreMenus } from '@/lib/customize-store-menus'
 import { useImportedTheme, useLiquidBlocks } from '@/lib/customize-theme-context'
 import AddSectionPopover from './add-section-popover'
@@ -94,6 +94,18 @@ export default function SectionTreeItem({
   // Containers start open, so what they hold is visible; sections with blocks start closed.
   const [open, setOpen] = useState(() => hasSlots(fields as SlotFields))
   const [savingCopy, setSavingCopy] = useState(false)
+  // A block inside this one is selected (from the canvas, a shortcut or the URL): open the row so
+  // the selected row shows; the same for one of its list items picked on the canvas.
+  const holdsSelection = useCustomizePuck((s) => {
+    const zone = s.appState.ui.itemSelector?.zone
+    if (!zone) return false
+    return slotAncestors(s.appState.data as unknown as CustomizeDoc, zone).includes(
+      section.props.id,
+    )
+  })
+  useEffect(() => {
+    if (holdsSelection || liquidBlocks.focus?.sectionId === section.props.id) setOpen(true)
+  }, [holdsSelection, liquidBlocks.focus?.sectionId, section.props.id])
 
   // Helpers
   const moveTo = (to: number) => () => {

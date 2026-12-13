@@ -8,6 +8,7 @@ import {
   moveOutActions,
   parsePropPath,
   reorderActions,
+  slotAncestors,
   slotOwner,
   slotZones,
   stepActions,
@@ -86,6 +87,12 @@ describe('slot zones', () => {
       index: 1,
     })
     expect(slotOwner(doc(), 'root:default-zone')).toBeNull()
+  })
+
+  it('lists the containers a block sits in, innermost first', () => {
+    expect(slotAncestors(doc(), 'cols:columns[1].content')).toEqual(['cols', 'group'])
+    expect(slotAncestors(doc(), 'group:content')).toEqual(['group'])
+    expect(slotAncestors(doc(), 'root:default-zone')).toEqual([])
   })
 })
 

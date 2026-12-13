@@ -8,10 +8,11 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@commerce/ui/shadcn/dropdown-menu'
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
 import { CHROME_FOCUS, CHROME_ROW_HOVER, CHROME_TRANSITION } from '@/lib/customize-chrome'
+import { revealRow } from '@/lib/customize-layers'
 import type { LiquidBlockRow } from '@/lib/customize-liquid-tree'
 
 type LayerItemRowProps = {
@@ -51,12 +52,19 @@ export default function LayerItemRow({
   // Hooks
   const copy = useCopy(customizeContent.tree)
   const [menuOpen, setMenuOpen] = useState(false)
+  const rowRef = useRef<HTMLDivElement>(null)
+  // Picked on the canvas: the row scrolls into view in Layers.
+  useEffect(() => {
+    if (!active) return
+    return revealRow(rowRef.current)
+  }, [active])
 
   // Render logic
   const eyeLabel = row.hidden ? copy.showBlock(row.title) : copy.hideBlock(row.title)
 
   return (
     <div
+      ref={rowRef}
       className={cn(
         'group/block relative flex h-8 items-center gap-1 rounded-lg pr-1',
         active ? 'bg-primary/10' : CHROME_ROW_HOVER,

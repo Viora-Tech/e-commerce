@@ -24,7 +24,14 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from '@commerce/ui/shadcn/dropdown-menu'
-import { type KeyboardEvent, type MouseEvent, type ReactNode, useRef, useState } from 'react'
+import {
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from 'react'
 import { toast } from 'sonner'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
@@ -36,6 +43,7 @@ import {
   CHROME_TRANSITION,
 } from '@/lib/customize-chrome'
 import { copyBlock } from '@/lib/customize-clipboard'
+import { revealRow } from '@/lib/customize-layers'
 import { sectionHandle } from '@/lib/customize-section-kinds'
 import { useStorageScope } from '@/lib/storage-scope'
 import SectionIcon from './section-icon'
@@ -108,6 +116,11 @@ export default function SectionRow({
   const [menuOpen, setMenuOpen] = useState(false)
   const rowRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  // Picked anywhere (the canvas, a shortcut): the row scrolls into view in Layers.
+  useEffect(() => {
+    if (!selected) return
+    return revealRow(rowRef.current)
+  }, [selected])
 
   // Event handlers
   const handleStartRename = () => {

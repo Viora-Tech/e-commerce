@@ -13,6 +13,8 @@ const tree = customizeContent.tree
 const dispatch = vi.fn()
 const puck = {
   dispatch,
+  // Nothing selected: no row is opened to show a selection.
+  appState: { ui: { itemSelector: null }, data: { content: [], root: { props: {} } } },
   config: {
     components: {
       Hero: {
