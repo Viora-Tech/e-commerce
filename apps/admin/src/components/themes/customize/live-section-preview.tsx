@@ -24,7 +24,7 @@ type LiveSectionPreviewProps = {
    * `card`: as tall as the section (up to 16:9); `tile`: fills its box, showing the top; `pane`:
    * fills its box, the whole section scaled to fit and centred, laid out at a narrower page width
    * so its words stay readable when scaled down; `block`: one block alone at its own width (up
-   * to 24rem), enlarged to fill about 60% of its box and centred, nothing around it (Shopify's
+   * to 24rem), enlarged towards about 60% of its box (at most 1.75 times) and centred, nothing around it (Shopify's
    * block picker).
    */
   fit: 'card' | 'tile' | 'pane' | 'block'
@@ -47,11 +47,12 @@ const pageWidthFor = (fit: LiveSectionPreviewProps['fit']) =>
 const BLOCK_MAX_WIDTH = 24 * REM
 /**
  * How much of the box a lone block fills: about 60% of its height, and up to 85% of its width so
- * a wide block (an Email signup) is not shrunk; small ones are enlarged up to 3 times.
+ * a wide block (an Email signup) is not shrunk; small ones (a button) are enlarged at most 1.75
+ * times, near their real size, as Shopify shows them.
  */
 const BLOCK_FILL = 0.6
 const BLOCK_FILL_WIDTH = 0.85
-const BLOCK_MAX_SCALE = 3
+const BLOCK_MAX_SCALE = 1.75
 /** The frame's screen height (16:9), so `vh` sections size as on a laptop; taller ones are cut. */
 const VIEW_HEIGHT = 720
 /**

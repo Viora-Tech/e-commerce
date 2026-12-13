@@ -62,10 +62,11 @@ export default function SlotZoneList({ zone, label, items, parentName, depth }: 
   return (
     <div className={LAYER_NEST}>
       {label ? <p className={cn('px-2 pt-1.5 pb-0.5', CHROME_META)}>{label}</p> : null}
+      {/* The first row inserts at the start, as Shopify's top "Add block" does. */}
       <AddSectionPopover
         zone={zone}
         group={null}
-        index={count}
+        index={0}
         count={count}
         slot
         disabledReason={slotTakesBlocks(depth) ? undefined : nestCopy.limit(MAX_BLOCK_DEPTH)}
