@@ -8,7 +8,7 @@ import SectionFrame from './components/section-frame'
 import SectionHeading from './components/section-heading'
 import { withHiddenItemsStripped } from './section-blocks'
 import { sectionCategories } from './section-categories'
-export { BLOCKS_KIT_SECTIONS } from './sections/blocks-kit-types'
+export { BLOCKS_KIT_PAGE_SECTIONS, BLOCKS_KIT_SECTIONS } from './sections/blocks-kit-types'
 import {
   defaultSectionSettings,
   migrateSectionSettings,

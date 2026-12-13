@@ -81,3 +81,15 @@ describe('kit groups', () => {
     expect(draw('KitAccordionItem', { open: true, content: slot('x') })).toContain(' open=""')
   })
 })
+
+describe('kit section', () => {
+  it('is a page section on a colour scheme, never offered inside a group', () => {
+    expect(BLOCKS_IN_GROUPS).not.toContain('KitSection')
+    const html = draw('KitSection', { content: slot('inside'), scheme: 'scheme-2' })
+    expect(html).toContain('class="color-scheme-2"')
+    expect(html).toContain('--background:var(--color-bg)')
+    expect(html).toContain('data-slot="kit-section"')
+    expect(html).toContain('inside')
+    expect(draw('KitSection', { content: slot('x'), scheme: 'bad id!' })).not.toContain('color-bad')
+  })
+})

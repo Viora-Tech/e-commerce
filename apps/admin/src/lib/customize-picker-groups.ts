@@ -112,7 +112,15 @@ export const PICKER_GROUPS = [
   // The shared Blocks kit (`@commerce/blocks` sections/blocks-kit-types.ts, a test keeps it equal).
   {
     id: 'blocks',
-    types: ['KitVideo', 'KitCountdown', 'KitCarousel', 'KitMarquee', 'KitTabs', 'KitAccordion'],
+    types: [
+      'KitSection',
+      'KitVideo',
+      'KitCountdown',
+      'KitCarousel',
+      'KitMarquee',
+      'KitTabs',
+      'KitAccordion',
+    ],
   },
   { id: 'blocksProof', types: ['KitRating', 'KitReviewCards', 'KitStat'] },
   { id: 'blocksFrames', types: ['KitForm', 'KitPopup', 'KitSticky'] },

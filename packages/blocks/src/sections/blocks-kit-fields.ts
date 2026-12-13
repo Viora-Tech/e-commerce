@@ -6,13 +6,15 @@
  */
 import type { ComponentConfig, Fields } from '@puckeditor/core'
 import { blocksKitContent as copy } from '../data/blocks-kit'
-import type { BlocksKitChild, BlocksKitSection } from './blocks-kit-types'
+import type { BlocksKitChild, BlocksKitPageSection, BlocksKitSection } from './blocks-kit-types'
 import { inSection, isEditing, type PuckProp, S } from './blocks-theme-fields'
 
 export {
   BLOCKS_KIT_CHILDREN,
+  BLOCKS_KIT_PAGE_SECTIONS,
   BLOCKS_KIT_SECTIONS,
   type BlocksKitChild,
+  type BlocksKitPageSection,
   type BlocksKitSection,
 } from './blocks-kit-types'
 
@@ -68,7 +70,7 @@ export const hours = (label: string) =>
  * or Customize's store frame), so a block can show a sample there instead of nothing.
  */
 export const kitBlock = (
-  type: BlocksKitSection | BlocksKitChild,
+  type: BlocksKitSection | BlocksKitChild | BlocksKitPageSection,
   fields: Record<string, unknown>,
   defaultProps: Record<string, unknown>,
   render: Render,

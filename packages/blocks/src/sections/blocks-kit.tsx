@@ -5,6 +5,7 @@ import { blocksKitContent as copy } from '../data/blocks-kit'
 import type { ReviewsLoader } from '../types'
 import {
   type BlocksKitChild,
+  type BlocksKitPageSection,
   type BlocksKitSection,
   C,
   hours,
@@ -18,6 +19,7 @@ import {
 } from './blocks-kit-fields'
 import { blocksKitFrames } from './blocks-kit-frames'
 import { blocksKitGroups } from './blocks-kit-groups'
+import { blocksKitSection } from './blocks-kit-section'
 import { blocksKitSocial } from './blocks-kit-social'
 
 /**
@@ -35,12 +37,14 @@ import { blocksKitSocial } from './blocks-kit-social'
 
 export {
   BLOCKS_KIT_CHILDREN,
+  BLOCKS_KIT_PAGE_SECTIONS,
   BLOCKS_KIT_SECTIONS,
   type BlocksKitChild,
+  type BlocksKitPageSection,
   type BlocksKitSection,
 } from './blocks-kit-fields'
 
-type KitType = BlocksKitSection | BlocksKitChild
+type KitType = BlocksKitSection | BlocksKitChild | BlocksKitPageSection
 export type BlocksKitProps = Record<KitType, Record<string, unknown>>
 
 /** What the kit reads from the store (the storefront and the editor pass their own). */
@@ -53,6 +57,7 @@ export function blocksKitSections(
     ...blocksKitGroups(),
     ...blocksKitSocial(options.loadReviews),
     ...blocksKitFrames(),
+    ...blocksKitSection(),
     KitVideo: kitBlock(
       'KitVideo',
       {

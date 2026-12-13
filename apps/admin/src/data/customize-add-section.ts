@@ -57,6 +57,7 @@ export const addSectionContent = {
     limit: (max: number) =>
       `This page has ${max} sections, the most one page can hold. Remove or hide one to add another.`,
     descriptions: {
+      KitSection: 'A blank section to build from groups and blocks, on a colour scheme',
       KitVideo: 'A video from your files that plays muted on a loop, or with controls',
       KitCountdown: 'Time left until a date or today’s order cut-off',
       KitCarousel: 'Blocks or groups side by side that swipe, with arrows, dots and autoplay',
