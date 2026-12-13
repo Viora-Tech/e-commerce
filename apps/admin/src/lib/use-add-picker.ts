@@ -101,15 +101,20 @@ export function useAddPicker({ mode, tab, zone, group, index = 0 }: Options): Pi
   }
 
   if (mode === 'block') {
-    return (Object.keys(BLOCK_GROUPS) as BlockGroupId[])
-      .map((id) =>
+    const grouped = new Set<string>(Object.values(BLOCK_GROUPS).flat())
+    // A slot that names its own blocks (the Blocks theme's groups take Heading, Text, Menu …
+    // of its own) lists those too; they belong to none of the generic groups.
+    const own = (allowed ?? []).filter((t) => components[t] && !grouped.has(t))
+    return [
+      ...(Object.keys(BLOCK_GROUPS) as BlockGroupId[]).map((id) =>
         category(
           id,
           blockCopy.groups[id],
           BLOCK_GROUPS[id].filter((t) => components[t] && fits(t)),
         ),
-      )
-      .filter((c) => c.items.length > 0)
+      ),
+      category('own', copy.groups.blocks, own),
+    ].filter((c) => c.items.length > 0)
   }
 
   const out: PickerCategory[] = []
