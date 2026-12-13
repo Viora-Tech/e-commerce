@@ -1,6 +1,6 @@
 'use client'
 
-import { Copy, Eye, EyeOff, MoreHorizontal, Plus, Trash2 } from '@commerce/ui/icons'
+import { Plus } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import {
   DropdownMenu,
@@ -13,6 +13,7 @@ import { arrayItemSortLabels, customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
 import { CHROME_FOCUS, CHROME_ROW_HOVER, CHROME_TRANSITION } from '@/lib/customize-chrome'
 import type { LiquidBlockRow, LiquidBlockType } from '@/lib/customize-liquid-tree'
+import LayerItemRow from './layer-item-row'
 
 type LiquidSectionBlocksProps = {
   rows: LiquidBlockRow[]
@@ -34,11 +35,6 @@ const ADD_ROW = cn(
   'flex h-8 w-full items-center gap-2 rounded-lg pl-2 text-left text-caption font-medium text-link data-[popup-open]:bg-muted/60',
   CHROME_ROW_HOVER,
   CHROME_TRANSITION,
-  CHROME_FOCUS,
-)
-
-const ICON_BUTTON = cn(
-  'flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground',
   CHROME_FOCUS,
 )
 
@@ -106,78 +102,16 @@ export default function LiquidSectionBlocks({
         labels={arrayItemSortLabels}
         className="flex flex-col"
         renderItem={(row, { handle }) => (
-          <div
-            className={cn(
-              'group/block relative flex h-8 items-center gap-1 rounded-lg pr-1',
-              row.id === activeId ? 'bg-primary/10' : CHROME_ROW_HOVER,
-              CHROME_TRANSITION,
-            )}
-          >
-            <span className="flex w-5 shrink-0 justify-center opacity-0 group-hover/block:opacity-100 group-focus-within/block:opacity-100">
-              {handle}
-            </span>
-            <button
-              type="button"
-              onClick={() => onSelect(row)}
-              aria-label={copy.selectBlock(row.title)}
-              className={cn(
-                'flex h-full min-w-0 flex-1 items-center gap-1 text-left text-caption font-normal',
-                row.hidden ? 'text-muted-foreground/70' : 'text-foreground/85',
-                CHROME_FOCUS,
-              )}
-            >
-              <span className="truncate">{row.title}</span>
-              {row.typeName ? (
-                <span className="truncate text-muted-foreground italic">– {row.typeName}</span>
-              ) : null}
-            </button>
-            <span
-              className={cn(
-                'shrink-0 items-center gap-0.5',
-                row.hidden ? 'flex' : 'hidden group-hover/block:flex group-focus-within/block:flex',
-              )}
-            >
-              <button
-                type="button"
-                onClick={() => onToggleHidden(row.index)}
-                aria-label={row.hidden ? copy.showBlock(row.title) : copy.hideBlock(row.title)}
-                title={row.hidden ? copy.showBlock(row.title) : copy.hideBlock(row.title)}
-                className={ICON_BUTTON}
-              >
-                {row.hidden ? (
-                  <EyeOff aria-hidden className="size-3.5" />
-                ) : (
-                  <Eye aria-hidden className="size-3.5" />
-                )}
-              </button>
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={
-                    <button
-                      type="button"
-                      aria-label={copy.blockMore(row.title)}
-                      title={copy.blockMore(row.title)}
-                      className={ICON_BUTTON}
-                    >
-                      <MoreHorizontal aria-hidden className="size-3.5" />
-                    </button>
-                  }
-                />
-                <DropdownMenuContent align="end" className="min-w-36">
-                  {canAdd ? (
-                    <DropdownMenuItem onClick={() => onDuplicate(row.index)}>
-                      <Copy aria-hidden />
-                      {copy.duplicateBlock}
-                    </DropdownMenuItem>
-                  ) : null}
-                  <DropdownMenuItem variant="destructive" onClick={() => onRemove(row.index)}>
-                    <Trash2 aria-hidden />
-                    {copy.removeBlock(row.title)}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </span>
-          </div>
+          <LayerItemRow
+            row={row}
+            handle={handle}
+            active={row.id === activeId}
+            canDuplicate={canAdd}
+            onSelect={() => onSelect(row)}
+            onToggleHidden={() => onToggleHidden(row.index)}
+            onDuplicate={() => onDuplicate(row.index)}
+            onRemove={() => onRemove(row.index)}
+          />
         )}
       />
     </div>

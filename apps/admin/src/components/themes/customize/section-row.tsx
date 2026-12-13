@@ -280,7 +280,8 @@ export default function SectionRow({
             <DropdownMenuContent
               align="start"
               side="right"
-              className="min-w-40"
+              // As tall as the screen allows, so Remove at the end shows without scrolling.
+              className="max-h-(--available-height) min-w-40"
               // After Rename the menu hands focus to the new name input, not
               // back to its trigger (which a blur would read as "done").
               finalFocus={() => inputRef.current ?? true}
