@@ -584,6 +584,9 @@ export default [
       media: 'मीडिया',
       engage: 'जुड़ाव',
       popups: 'पॉप-अप और चैट',
+      blocks: 'ब्लॉक',
+      blocksProof: 'ब्लॉक: रिव्यू और आंकड़े',
+      blocksFrames: 'ब्लॉक: फ़ॉर्म और पॉप-अप',
       more: 'और',
     },
     preview: {

@@ -12,9 +12,12 @@ export const BLOCKS_KIT_SECTIONS = [
   'KitRating',
   'KitReviewCards',
   'KitStat',
+  'KitForm',
+  'KitPopup',
+  'KitSticky',
 ] as const
 export type BlocksKitSection = (typeof BLOCKS_KIT_SECTIONS)[number]
 
 /** Kit blocks that only go inside one parent (a Tab in Tabs, a row in an Accordion). */
-export const BLOCKS_KIT_CHILDREN = ['KitTab', 'KitAccordionItem'] as const
+export const BLOCKS_KIT_CHILDREN = ['KitTab', 'KitAccordionItem', 'KitFormField'] as const
 export type BlocksKitChild = (typeof BLOCKS_KIT_CHILDREN)[number]

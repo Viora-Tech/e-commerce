@@ -23,7 +23,7 @@ const REVIEWS: StoreReviews = {
 }
 
 type Components = Record<string, ComponentConfig | undefined>
-const setup = (loadReviews = vi.fn(async () => REVIEWS)) => ({
+const setup = (loadReviews = vi.fn(async (): Promise<StoreReviews | null> => REVIEWS)) => ({
   loadReviews,
   components: createBlocksConfig(async () => [], { loadReviews })
     .components as unknown as Components,

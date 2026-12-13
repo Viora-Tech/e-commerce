@@ -115,6 +115,7 @@ export const PICKER_GROUPS = [
     types: ['KitVideo', 'KitCountdown', 'KitCarousel', 'KitMarquee', 'KitTabs', 'KitAccordion'],
   },
   { id: 'blocksProof', types: ['KitRating', 'KitReviewCards', 'KitStat'] },
+  { id: 'blocksFrames', types: ['KitForm', 'KitPopup', 'KitSticky'] },
 ] as const satisfies readonly { id: string; types: readonly string[] }[]
 
 /**

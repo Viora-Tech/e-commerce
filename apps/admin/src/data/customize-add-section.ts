@@ -37,6 +37,7 @@ export const addSectionContent = {
       popups: 'Pop-ups and chat',
       blocks: 'Blocks',
       blocksProof: 'Blocks: reviews and numbers',
+      blocksFrames: 'Blocks: forms and pop-ups',
       more: 'More',
     },
     preview: {
@@ -65,6 +66,9 @@ export const addSectionContent = {
       KitRating: 'Your store’s star rating from the Reviews app, or one you type',
       KitReviewCards: 'Published reviews as cards, in a grid or a swiping row',
       KitStat: 'One big number and what it counts',
+      KitForm: 'Fields that send a message to your inbox, like a contact or advice form',
+      KitPopup: 'Any blocks in a pop-up that opens after a delay, on leaving or halfway down',
+      KitSticky: 'Any blocks in a bar pinned to the top or bottom of the screen',
       Hero: 'A large banner with a heading, text and a button',
       ImageBanner: 'A full-width image with a caption over it',
       ImageWithText: 'An image next to a heading and a short message',

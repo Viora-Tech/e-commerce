@@ -117,3 +117,21 @@ Tests: blocks `test/blocks-kit.test.tsx` (7), `theme-packs.test.ts` updated for 
 - `KitStat`: one number and what it counts.
 - `blocksKitSections` now takes `{ loadReviews }` (one changed line in `puck-config.tsx`). Add
   section shows these under "Blocks: reviews and numbers" (a group holds at most 8).
+
+## Piece 6: kit frames (Form, Pop-up, Sticky bar)
+
+- `KitForm` holds `KitFormField` blocks (and any other blocks) and posts to the Forms app's
+  contact handler (`/theme-actions/contact`, `contact[...]` names, the `contact_website` spam trap
+  the Liquid form tag carries), so it works with no script. A field asks for name, email, phone,
+  message or something else (a line, a box or a choice), saved by its label. After sending, the
+  page comes back with `?form_posted=contact` and a small client part shows the thanks or error
+  line. In the editor the form does not post.
+- `KitPopup`: any blocks in a dialog that opens after a delay, when the pointer heads for the tab
+  bar, or halfway down; stays closed for N days once closed (localStorage by block id); Escape,
+  the close button or a click outside close it. In the editor it sits open in the page with a note.
+- `KitSticky`: any blocks in a bar pinned to the top or bottom, every screen or phones only, from
+  the start or after the first screen. In the editor it sits in the page with a note.
+- Buy box waits for the product page batch: it needs the product page's context (variants, add to
+  cart) that home does not, and `MainProduct` already draws it natively today.
+- Hindi overlay entries for the three kit groups in `apps/admin/src/data/hi/themes.ts` (the
+  'blocks' title from f0fd3f9b5 had none and broke the admin typecheck).

@@ -16,6 +16,7 @@ import {
   text,
   yesNo,
 } from './blocks-kit-fields'
+import { blocksKitFrames } from './blocks-kit-frames'
 import { blocksKitGroups } from './blocks-kit-groups'
 import { blocksKitSocial } from './blocks-kit-social'
 
@@ -51,6 +52,7 @@ export function blocksKitSections(
   return {
     ...blocksKitGroups(),
     ...blocksKitSocial(options.loadReviews),
+    ...blocksKitFrames(),
     KitVideo: kitBlock(
       'KitVideo',
       {
