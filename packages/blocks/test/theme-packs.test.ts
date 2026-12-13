@@ -19,6 +19,7 @@ const BLOCKS_REPLACED = [
   'FeaturedProducts',
   'CollectionList',
   'ImageWithText',
+  'Multicolumn',
 ]
 
 const OUR_GROUPS = ['banners', 'text', 'products', 'media', 'more', 'layout', 'elements']

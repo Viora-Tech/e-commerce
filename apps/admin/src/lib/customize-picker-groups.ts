@@ -136,6 +136,7 @@ export const BLOCKS_PICKER_LEADS: Partial<Record<(typeof PICKER_GROUPS)[number][
     products: ['BlocksFeaturedProducts'],
     collections: ['BlocksCollectionList'],
     promo: ['BlocksAnnouncementBar', 'BlocksImageWithText'],
+    text: ['BlocksFeatures'],
   }
 
 export type PickerGroupId = (typeof PICKER_GROUPS)[number]['id'] | 'more'

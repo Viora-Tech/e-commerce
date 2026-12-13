@@ -32,6 +32,7 @@ export const blocksThemeContent = {
     BlocksCollectionCard: 'Collection card',
     BlocksCollectionList: 'Collection list',
     BlocksImageWithText: 'Image with text',
+    BlocksFeatures: 'Features',
     BlocksImage: 'Image',
     BlocksIcon: 'Icon',
   },

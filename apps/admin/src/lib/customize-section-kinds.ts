@@ -48,6 +48,7 @@ const KINDS: Record<string, SectionKind> = {
   BlocksImage: 'media',
   BlocksIcon: 'media',
   BlocksImageWithText: 'media',
+  BlocksFeatures: 'text',
   Multicolumn: 'layout',
   BentoGrid: 'layout',
   MainPage: 'text',
@@ -302,6 +303,7 @@ const EXTRA_GLYPHS: Record<string, EditorGlyph> = {
   BlocksImage: 'image',
   BlocksIcon: 'icon',
   BlocksImageWithText: 'split',
+  BlocksFeatures: 'list',
 }
 
 /** The glyph a section type shows, from the one editor glyph family (`handle`: see `sectionKind`). */

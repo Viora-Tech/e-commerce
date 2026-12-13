@@ -74,6 +74,7 @@ describe('Blocks store blocks', () => {
     expect(BLOCKS_PAGE_SECTIONS).toContain('BlocksFeaturedProducts')
     expect(BLOCKS_PAGE_SECTIONS).toContain('BlocksCollectionList')
     expect(BLOCKS_PAGE_SECTIONS).toContain('BlocksImageWithText')
+    expect(BLOCKS_PAGE_SECTIONS).toContain('BlocksFeatures')
   })
 
   it('draws a badge as a small pill, nothing without words', () => {
@@ -183,5 +184,22 @@ describe('Blocks store blocks', () => {
     expect(html(leaf('BlocksImageWithText', { imageSide: 'right' }))).toContain(
       'md:flex-row-reverse',
     )
+  })
+
+  it('starts Features with a heading and three icon columns, one column on a phone', () => {
+    const fresh = leaf('BlocksFeatures')
+    const [heading, grid] = fresh.props.content as Item[]
+    expect(heading?.type).toBe('BlocksHeading')
+    expect(grid?.type).toBe('BlocksGrid')
+    const points = ((grid?.props.content ?? []) as Item[]).map((g) =>
+      (g.props.content as Item[]).map((b) => b.type),
+    )
+    expect(points).toHaveLength(3)
+    for (const p of points) expect(p).toEqual(['BlocksIcon', 'BlocksHeading', 'BlocksText'])
+    const out = html(fresh)
+    expect(out).toContain('data-slot="blocks-features"')
+    expect(out).toContain('Why shop with us')
+    expect(out).toContain('grid-cols-1 md:grid-cols-3')
+    expect(out.match(/data-slot="icon"/g)).toHaveLength(3)
   })
 })

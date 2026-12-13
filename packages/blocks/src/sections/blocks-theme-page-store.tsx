@@ -123,5 +123,44 @@ export function blocksStoreSections(leaves: Configs): Configs {
         slot: 'blocks-image-with-text',
       }),
     ),
+    BlocksFeatures: section(
+      'BlocksFeatures',
+      sectionGroupShape(),
+      {
+        align: 'center',
+        gap: 40,
+        paddingTop: 64,
+        paddingBottom: 64,
+        content: [
+          node('BlocksHeading', {
+            text: sc.defaults.featuresHeading,
+            size: 'h2',
+            alignment: 'center',
+          }),
+          node('BlocksGrid', {
+            columns: 3,
+            phoneColumns: '1',
+            gap: 32,
+            // One column per point: an icon, a short heading and a line of text.
+            content: sc.defaults.features.map((point) =>
+              node('BlocksGroup', {
+                align: 'start',
+                gap: 12,
+                content: [
+                  node('BlocksIcon', { icon: point.icon, size: 'medium' }),
+                  node('BlocksHeading', { text: point.heading, size: 'h4' }),
+                  node('BlocksText', { body: point.text }),
+                ],
+              }),
+            ),
+          }),
+        ],
+      },
+      (p) => ({
+        ...(p as unknown as BlocksSectionFrameProps),
+        as: 'section',
+        slot: 'blocks-features',
+      }),
+    ),
   }
 }

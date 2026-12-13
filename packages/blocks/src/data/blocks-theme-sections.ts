@@ -102,5 +102,23 @@ export const blocksSectionsContent = {
     storyText:
       '<p>Every product we stock is tested on our own desks first. If we would not use it every day, it does not make the store.</p>',
     storyAlt: 'Our products in use',
+    featuresHeading: 'Why shop with us',
+    features: [
+      {
+        icon: 'truck',
+        heading: 'Fast shipping',
+        text: '<p>Orders leave within a day and reach most of India in 2 to 5 days.</p>',
+      },
+      {
+        icon: 'secure',
+        heading: 'Secure payments',
+        text: '<p>UPI, cards and cash on delivery, all through trusted gateways.</p>',
+      },
+      {
+        icon: 'support',
+        heading: 'Real support',
+        text: '<p>Talk to people who use the gear every day, on WhatsApp or email.</p>',
+      },
+    ],
   },
 }
