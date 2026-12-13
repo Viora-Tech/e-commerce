@@ -131,7 +131,9 @@ export default function ThemesLibrary({
       const created =
         start === 'blank'
           ? await api.themes.createBlank({ name })
-          : await api.themes.create({ preset: start, name })
+          : start === 'blocks'
+            ? await api.themes.createBlocks({ name })
+            : await api.themes.create({ preset: start, name })
       upsert(created)
       setAdding(null)
       toast.success(copy.duplicated(created.name))

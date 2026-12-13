@@ -11,6 +11,7 @@ import { useCopy } from '@/hooks/use-copy'
 import { CHROME_FOCUS } from '@/lib/customize-chrome'
 import { routes } from '@/lib/routes'
 import { type ThemeGroup, themeGroupSummary } from '@/lib/theme-panel-summary'
+import BlocksStyleSettings from '../blocks-style-settings'
 import BrandSettings from '../brand-settings'
 import CardSettings from '../card-settings'
 import CartSettings from '../cart-settings'
@@ -63,6 +64,7 @@ export default function ThemePanel({ theme, mode, onChange, onMode }: ThemePanel
   const copy = useCopy(customizeContent.themePanel)
   const panels = useCopy(customizeContent.panels)
   const labels = useCopy(themesContent)
+  const blocksCopy = useCopy(themesContent.blocksStyle)
   /** The theme as it was before the last preset was picked, for Undo. */
   const [beforePreset, setBeforePreset] = useState<Theme | null>(null)
 
@@ -165,6 +167,13 @@ export default function ThemePanel({ theme, mode, onChange, onMode }: ThemePanel
             </p>
           ) : null}
         </section>
+        {theme.blocks ? (
+          <section className="flex flex-col gap-3">
+            <h3 className={HEADING}>{blocksCopy.heading}</h3>
+            <p className="text-xs leading-[1.0625rem] text-muted-foreground">{blocksCopy.help}</p>
+            <BlocksStyleSettings theme={theme} onChange={onChange} />
+          </section>
+        ) : null}
         <section className="flex flex-col gap-3">
           <h3 className={HEADING}>{copy.colours}</h3>
           <ThemeColoursGroup theme={theme} mode={mode} onChange={onChange} />

@@ -1,4 +1,7 @@
 export * from './app-embeds'
+export * from './block-tree'
+export * from './blocks-theme-defaults'
+export * from './blocks-tokens'
 export * from './css'
 export * from './custom-sections'
 export * from './custom-sections-service'

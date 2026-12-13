@@ -1,0 +1,71 @@
+'use client'
+
+import { type ReactNode, useActionState, useId } from 'react'
+import { blocksThemeContent as copy } from '../../data/blocks-theme'
+import type { NewsletterAction, NewsletterState } from '../sections/newsletter'
+import { BK } from './blocks-theme-styles'
+import BkButton from './ui/bk-button'
+import BkInput from './ui/bk-input'
+
+export type BlocksEmailSignupProps = {
+  id?: string | undefined
+  heading: ReactNode
+  placeholder: string
+  button: ReactNode
+  /** The storefront's newsletter signup (the same one the Newsletter sections use). */
+  action?: NewsletterAction | undefined
+}
+
+const idle: NewsletterState = { status: 'idle' }
+const noop: NewsletterAction = async () => ({ status: 'error' })
+
+/** An email box and button that sign the shopper up to the store's newsletter. */
+export default function BlocksEmailSignup({
+  id,
+  heading,
+  placeholder,
+  button,
+  action,
+}: BlocksEmailSignupProps) {
+  // Hooks
+  const uid = useId()
+  const [state, submit, pending] = useActionState(action ?? noop, idle)
+
+  // Render logic
+  const emailId = `${uid}-email`
+  const statusId = `${uid}-status`
+
+  return (
+    <div data-block-id={id} className="flex flex-col gap-3">
+      {heading ? <p className={`${BK.heading} text-sm font-medium`}>{heading}</p> : null}
+      {state.status === 'done' ? (
+        <p role="status" className={`m-0 text-sm ${BK.muted}`}>
+          {copy.signup.thanks}
+        </p>
+      ) : (
+        <form action={submit} className="flex gap-2">
+          <label htmlFor={emailId} className="sr-only">
+            {copy.signup.email}
+          </label>
+          <BkInput
+            id={emailId}
+            name="email"
+            type="email"
+            required
+            autoComplete="email"
+            placeholder={placeholder}
+            aria-describedby={state.status === 'error' ? statusId : undefined}
+          />
+          <BkButton type="submit" disabled={pending}>
+            {button}
+          </BkButton>
+        </form>
+      )}
+      {state.status === 'error' ? (
+        <p id={statusId} role="alert" className={`m-0 text-xs ${BK.muted}`}>
+          {copy.signup.failed}
+        </p>
+      ) : null}
+    </div>
+  )
+}

@@ -14,6 +14,12 @@ import {
   type SectionSettingsValue,
   sectionSettingsField,
 } from './section-settings'
+import {
+  type BlocksBrandLoader,
+  type BlocksMenuLoader,
+  type BlocksThemeProps,
+  blocksThemeSections,
+} from './sections/blocks-theme'
 import { type CustomProps, customSections } from './sections/custom'
 import { type DynamicSection, dynamicSections, type SectionSettings } from './sections/dynamic'
 import { type EngageProps, engageSections } from './sections/engage'
@@ -49,6 +55,14 @@ export {
   type SectionSettingsValue,
   sectionSettingsField,
 } from './section-settings'
+export {
+  BLOCKS_IN_GROUPS,
+  BLOCKS_THEME_SECTIONS,
+  type BlocksBrandLoader,
+  type BlocksMenuLoader,
+  type BlocksThemeProps,
+  type BlocksThemeSection,
+} from './sections/blocks-theme'
 export {
   type CustomBlockType,
   type CustomProps,
@@ -151,6 +165,10 @@ export type BlocksConfigOptions = {
    * sections the Add menu offers (`sectionCategories`); every section still renders.
    */
   themePacks?: readonly string[] | undefined
+  /** One store menu's links, for the Blocks theme's Menu block. */
+  loadMenu?: BlocksMenuLoader | undefined
+  /** The store's name and logo, for the Blocks theme's Logo and Copyright blocks. */
+  loadBrand?: BlocksBrandLoader | undefined
 }
 
 export type BlockProps = {
@@ -168,9 +186,11 @@ export type BlockProps = {
   KitProps &
   ReviewsWidgetProps &
   CustomProps &
+  BlocksThemeProps &
   Record<DynamicSection | 'LiquidSection', SectionSettings>
 
 export {
+  BLOCKS_THEME_PACK,
   hiddenPackSections,
   SECTION_CATEGORIES,
   type SectionCategory,
@@ -276,6 +296,11 @@ export function createBlocksConfig(
           loadProduct: options.loadProduct,
           richtextExtensions: options.richtextExtensions,
         }) as unknown as Pick<Config<BlockProps>['components'], keyof CustomProps>),
+        ...(blocksThemeSections({
+          loadMenu: options.loadMenu,
+          loadBrand: options.loadBrand,
+          richtextExtensions: options.richtextExtensions,
+        }) as unknown as Pick<Config<BlockProps>['components'], keyof BlocksThemeProps>),
         ...(zeroDriftProductSections() as unknown as Pick<
           Config<BlockProps>['components'],
           keyof ZeroDriftProductProps

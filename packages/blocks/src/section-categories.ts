@@ -5,6 +5,7 @@
  * WHY:   Zero Drift is the Waimers store's own theme; other stores start on our generic groups.
  * WHERE: `./puck-config.tsx` builds Puck's categories from it; the admin Add panel lists it.
  */
+import { BLOCKS_THEME_SECTIONS } from './sections/blocks-theme'
 import { ELEMENT_BLOCKS, LAYOUT_BLOCKS } from './sections/custom'
 import { ZERO_DRIFT_SECTIONS } from './sections/zero-drift'
 import { ZERO_DRIFT_PRODUCT_SECTIONS } from './sections/zero-drift-product'
@@ -89,18 +90,28 @@ export const SECTION_CATEGORIES = {
   // Rebuilt from the Waimers store's own Shopify theme, Zero Drift (./sections/zero-drift.tsx).
   // A theme pack: offered only to stores that opt in (`sectionCategories`), after our own groups.
   zeroDrift: { title: 'Zero Drift theme', components: ZERO_DRIFT_SECTIONS },
+  // The Blocks theme's groups and blocks (./sections/blocks-theme.tsx): a theme pack turned on
+  // only in a theme made from "Blocks".
+  blocksTheme: { title: 'Blocks', components: BLOCKS_THEME_SECTIONS },
 } as const
 
 /** The Zero Drift theme pack's id, as stored in `store.apps.settings.core.themePacks`. */
 export const ZERO_DRIFT_PACK = 'zero-drift'
 
+/** The Blocks theme's pack id (`theme.settings.themePacks`), on for a theme made from "Blocks". */
+export const BLOCKS_THEME_PACK = 'blocks'
+
 /** Sections that belong to an opt-in theme pack, by pack id. */
 export const THEME_PACK_SECTIONS: Record<string, readonly string[]> = {
   [ZERO_DRIFT_PACK]: [...ZERO_DRIFT_SECTIONS, ...ZERO_DRIFT_PRODUCT_SECTIONS],
+  [BLOCKS_THEME_PACK]: BLOCKS_THEME_SECTIONS,
 }
 
 /** The group each pack brings; a store without the pack never sees it. */
-const PACK_CATEGORIES: Record<string, string> = { [ZERO_DRIFT_PACK]: 'zeroDrift' }
+const PACK_CATEGORIES: Record<string, string> = {
+  [ZERO_DRIFT_PACK]: 'zeroDrift',
+  [BLOCKS_THEME_PACK]: 'blocksTheme',
+}
 
 const packsOff = (themePacks: readonly string[]) =>
   Object.keys(THEME_PACK_SECTIONS).filter((id) => !themePacks.includes(id))

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { BlocksTokensSchema } from './blocks-tokens'
 import { THEME_FONT_IDS } from './fonts'
 
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'hex colour like #1F1F21')
@@ -192,6 +193,11 @@ export const ThemeSchema = z.object({
    * embed's `<pluginId>/<Name>`. An embed missing here uses its own default (`app-embeds.ts`).
    */
   appEmbeds: z.record(z.string(), AppEmbedStateSchema).default({}),
+  /**
+   * The Blocks theme's look (`blocks-tokens.ts`): set only on a theme made from "Blocks", whose
+   * groups and blocks read the variables it becomes. Null for every other theme.
+   */
+  blocks: BlocksTokensSchema.nullable().default(null),
 })
 export type Theme = z.infer<typeof ThemeSchema>
 
@@ -282,6 +288,7 @@ export const defaultTheme: Theme = {
   brand: DEFAULT_BRAND,
   preset: 'waimers',
   appEmbeds: {},
+  blocks: null,
 }
 
 /** Parse a stored theme, falling back to defaults for anything missing or invalid. */

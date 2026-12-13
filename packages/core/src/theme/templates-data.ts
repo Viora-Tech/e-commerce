@@ -78,6 +78,8 @@ export const GROUP_SECTIONS: Record<SectionGroup, readonly string[]> = {
     'MobileDock',
     'CookieBanner',
     'SignupPopup',
+    // The Blocks theme's footer, a tree of groups and blocks (`blocks-theme-defaults.ts`).
+    'BlocksFooter',
   ],
 }
 
@@ -89,6 +91,7 @@ export const SINGLE_SECTIONS = new Set([
   ...Object.values(MAIN_SECTION),
   'Header',
   'Footer',
+  'BlocksFooter',
   'CookieBanner',
 ])
 

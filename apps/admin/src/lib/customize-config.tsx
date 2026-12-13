@@ -1,5 +1,6 @@
 import { type AppBlockOwner, type CardProduct, createBlocksConfig } from '@commerce/blocks/puck'
 import { applyBindings, isBinding } from '@commerce/core/dynamic-sources'
+import { toNavLinks } from '@commerce/core/navigation'
 import { GROUP_SECTIONS, SINGLE_SECTIONS } from '@commerce/core/theme'
 import { LIQUID_SECTION } from '@commerce/core/theme-import'
 import { type ComponentConfig, type Config, DropZone } from '@puckeditor/core'
@@ -9,6 +10,7 @@ import DynamicSourceSection from '@/components/themes/customize/dynamic-source-s
 import FieldFormatMenu from '@/components/themes/customize/field-format-menu'
 import InlineFormatMenu from '@/components/themes/customize/inline-format-menu'
 import { api } from '@/lib/api-client'
+import { loadStoreMenus } from '@/lib/customize-store-menus'
 import { APP_BLOCK_SOURCES } from '../../../../commerce.blocks.config'
 
 /**
@@ -164,6 +166,13 @@ export function createCustomizeConfig(
           reviews: [],
         })),
       themePacks,
+      // The Blocks theme's Menu block: a store menu's links, from the menus Customize loads once.
+      loadMenu: async (handle) => {
+        const menu = (await loadStoreMenus()).menus.find((m) => m.handle === handle)
+        if (!menu) return null
+        const links = toNavLinks(menu.items).map(({ label, href }) => ({ label, href }))
+        return { title: menu.title, links }
+      },
     },
     APP_BLOCK_SOURCES,
     enabledAppIds,

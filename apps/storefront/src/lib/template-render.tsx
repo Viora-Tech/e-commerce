@@ -9,6 +9,7 @@ import {
   boundLoops,
   boundPaths,
   defaultTemplate,
+  getTheme,
   isSectionHidden,
   loadLoopValues,
   loadSourceValues,
@@ -19,6 +20,7 @@ import {
   toCardArticle,
   versionTemplate,
 } from '@commerce/core'
+import { toNavLinks } from '@commerce/core/navigation'
 import { preorderBlocks } from '@commerce/core/preorder-block'
 import { appBlockSourcesForStore } from '@commerce/core/registries'
 import type { StoreTx } from '@commerce/db'
@@ -46,6 +48,7 @@ import { abThemeId } from './rollout-ab'
 import { needsSectionStyles, sectionStylesHref } from './section-styles'
 import { storeRead } from './store-cache'
 import { inStore } from './store-context'
+import { layoutData } from './store-layout'
 import { readPreview } from './storefront-gate'
 
 type TemplateOptions = {
@@ -144,6 +147,27 @@ export async function blocksConfig(storeId: string, read: ReturnType<typeof read
           `card-product|${handle}`,
           async (tx) => (await listCardProducts(tx, 1, undefined, [handle]))[0] ?? null,
         ),
+      // The Blocks theme's Menu block: one store menu's links, flat.
+      loadMenu: async (handle) => {
+        const menu = (await layoutData(storeId)).menus.find((m) => m.handle === handle)
+        if (!menu) return null
+        const links = toNavLinks(menu.items).map(({ label, href }) => ({ label, href }))
+        return { title: menu.title, links }
+      },
+      // The Blocks theme's Logo and Copyright: the store's name and the rendered theme's logo.
+      loadBrand: async () => {
+        const [{ current }, { themeId }] = await Promise.all([
+          layoutData(storeId),
+          requestTheme(storeId),
+        ])
+        const logoUrl = themeId
+          ? await read(
+              `theme-logo|${themeId}`,
+              async (tx) => (await getTheme(tx, themeId))?.settings.brand.logo?.url ?? null,
+            )
+          : null
+        return { name: current?.name ?? '', logoUrl }
+      },
       // The Reviews app's sections: published reviews only, null without the app.
       loadReviews: (query) =>
         read(`widget-reviews|${digest(query)}`, async (tx) => {

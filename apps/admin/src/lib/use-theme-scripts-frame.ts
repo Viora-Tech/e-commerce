@@ -235,6 +235,17 @@ export function useThemeScriptsFrame(
         if (isDesignAction(data.action)) runAction(dispatch, current, puckId, data.action)
         return
       }
+      // A block nested in a group (the Blocks theme) is a Puck block of its own: the click
+      // selects the innermost one, at any depth, rather than its section.
+      const nested =
+        typeof data.blockId === 'string' && data.blockId !== puckId
+          ? locateBlock(current, data.blockId)
+          : null
+      if (nested) {
+        dispatch({ type: 'setUi', ui: { itemSelector: nested } })
+        setFocus(null)
+        return
+      }
       const at = locateBlock(current, puckId)
       if (!at) return
       dispatch({ type: 'setUi', ui: { itemSelector: at } })

@@ -2,6 +2,8 @@ import { newId, type StoreTx, store, theme, themeTemplate } from '@commerce/db'
 import { and, desc, eq, ne, sql } from 'drizzle-orm'
 import { storeAppsRow } from '../apps/store-apps'
 import { copyThemeImport } from '../theme-import/bundle-store'
+import { BLOCKS_THEME_TEMPLATES, blocksThemeTemplate } from './blocks-theme-defaults'
+import { DEFAULT_BLOCKS_TOKENS } from './blocks-tokens'
 import { EMI_EMBED, templateEmiHint, withCarriedEmi } from './emi-embed'
 import { ThemeLibraryError } from './library-error'
 import { applyThemePreset } from './presets'
@@ -318,6 +320,54 @@ export async function createBlankTheme(
       template,
       suffix: '',
       sections: blankTemplate(template),
+    })),
+  )
+  return toRecord(created)
+}
+
+/** The name a Blocks theme gets when the merchant leaves it empty. */
+const BLOCKS_THEME_NAME = 'Blocks'
+
+/**
+ * "Blocks": a new unpublished theme built from groups and blocks. Base settings (the Minimal
+ * preset, keeping the live theme's logo and favicon) plus the Blocks look (`DEFAULT_BLOCKS_TOKENS`,
+ * which its blocks read), the Blocks section pack turned on, and only a footer for now: its
+ * footer group is the starter tree (`blocksFooterSection`), the header group and home page are
+ * empty, every other template is its main section.
+ */
+export async function createBlocksTheme(
+  tx: StoreTx,
+  storeId: string,
+  input: { name?: string | undefined },
+  by?: string,
+): Promise<ThemeRecord> {
+  await assertRoom(tx)
+  const live = await ensureMainTheme(tx, storeId)
+  const settings = {
+    ...applyThemePreset({ ...defaultTheme, brand: live.settings.brand }, 'minimal'),
+    blocks: { ...DEFAULT_BLOCKS_TOKENS },
+  }
+  const [created] = await tx
+    .insert(theme)
+    .values({
+      id: newId(),
+      storeId,
+      name: cleanName(input.name?.trim() ? input.name : BLOCKS_THEME_NAME),
+      role: 'unpublished',
+      preset: settings.preset,
+      settings: withOwnThemePacks(settings, ['blocks']),
+      updatedBy: by ?? null,
+    })
+    .returning()
+  if (!created) throw new Error('theme insert returned nothing')
+  await tx.insert(themeTemplate).values(
+    BLOCKS_THEME_TEMPLATES.map((template) => ({
+      id: newId(),
+      storeId,
+      themeId: created.id,
+      template,
+      suffix: '',
+      sections: blocksThemeTemplate(template),
     })),
   )
   return toRecord(created)

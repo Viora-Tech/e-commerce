@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  BLOCKS_THEME_PACK,
+  BLOCKS_THEME_SECTIONS,
   createBlocksConfig,
   hiddenPackSections,
   SECTION_CATEGORIES,
@@ -34,8 +36,10 @@ describe('sectionCategories', () => {
   })
 
   it('names every pack section as hidden until its pack is on', () => {
-    expect([...hiddenPackSections()].sort()).toEqual([...zeroDriftTypes].sort())
-    expect(hiddenPackSections([ZERO_DRIFT_PACK]).size).toBe(0)
+    expect([...hiddenPackSections()].sort()).toEqual(
+      [...zeroDriftTypes, ...BLOCKS_THEME_SECTIONS].sort(),
+    )
+    expect(hiddenPackSections([ZERO_DRIFT_PACK, BLOCKS_THEME_PACK]).size).toBe(0)
   })
 })
 
@@ -57,6 +61,6 @@ describe('createBlocksConfig and theme packs', () => {
   })
 
   it('still catalogues every section in SECTION_CATEGORIES, our groups first', () => {
-    expect(Object.keys(SECTION_CATEGORIES)).toEqual([...OUR_GROUPS, 'zeroDrift'])
+    expect(Object.keys(SECTION_CATEGORIES)).toEqual([...OUR_GROUPS, 'zeroDrift', 'blocksTheme'])
   })
 })
