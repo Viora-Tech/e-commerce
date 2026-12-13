@@ -1,6 +1,7 @@
 'use client'
 
 import { MoreHorizontal, X } from '@commerce/ui/icons'
+import { cn } from '@commerce/ui/lib/utils'
 import { Button } from '@commerce/ui/shadcn/button'
 import {
   DropdownMenu,
@@ -19,7 +20,7 @@ export type InspectorAction = {
 }
 
 type InspectorHeadProps = {
-  /** The small line above the name: "Template · Home page", "Header group", a breadcrumb. */
+  /** The small line above the name ("Template · Home page", "Header group"); none for a block. */
   context: ReactNode
   title: string
   /** The block type's glyph before the name (Shopify's "≡ Text"); left out when not given. */
@@ -45,13 +46,20 @@ export default function InspectorHead({
   // Hooks
   const copy = useCopy(customizeContent.inspector)
 
+  // Render logic
+  const hasContext = context !== null && context !== undefined && context !== ''
+  // With no line above the name, the ⋯ and × sit level with it.
+  const buttonClass = cn('text-muted-foreground hover:text-foreground', hasContext && 'mt-1')
+
   return (
     <header className="flex shrink-0 flex-col gap-2">
-      <div className="flex items-start gap-1">
+      <div className={cn('flex gap-1', hasContext ? 'items-start' : 'items-center')}>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <div className="flex min-h-4 min-w-0 items-center text-xs leading-[1.0625rem] text-muted-foreground">
-            {context}
-          </div>
+          {hasContext ? (
+            <div className="flex min-h-4 min-w-0 items-center text-xs leading-[1.0625rem] text-muted-foreground">
+              {context}
+            </div>
+          ) : null}
           <div className="flex min-w-0 items-center gap-2">
             {icon}
             <h2 className="truncate text-base leading-[1.4375rem] font-semibold text-foreground">
@@ -66,7 +74,7 @@ export default function InspectorHead({
                 <Button
                   variant="ghost"
                   size="icon-xs"
-                  className="mt-1 text-muted-foreground hover:text-foreground"
+                  className={buttonClass}
                   aria-label={copy.more(title)}
                   title={copy.more(title)}
                 >
@@ -87,7 +95,7 @@ export default function InspectorHead({
         <Button
           variant="ghost"
           size="icon-xs"
-          className="mt-1 text-muted-foreground hover:text-foreground"
+          className={buttonClass}
           onClick={onClose}
           aria-label={copy.close}
           title={copy.close}

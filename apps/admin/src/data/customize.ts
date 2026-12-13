@@ -555,10 +555,6 @@ export const customizeContent = {
     },
   },
   ...addSectionContent,
-  breadcrumb: {
-    label: 'Where this is',
-    select: (name: string) => `Select ${name}`,
-  },
   ...inspectorContent,
 } as const
 

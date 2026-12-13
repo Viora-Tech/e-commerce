@@ -17,7 +17,6 @@ import { sectionHandle } from '@/lib/customize-section-kinds'
 import { findBlock, locateBlock, slotOwner } from '@/lib/customize-slots'
 import { useLiquidBlocks } from '@/lib/customize-theme-context'
 import ImportedSectionNote from './imported-section-note'
-import InspectorBreadcrumb from './inspector-breadcrumb'
 import InspectorEmpty from './inspector-empty'
 import InspectorHead, { type InspectorAction } from './inspector-head'
 import InspectorRemove from './inspector-remove'
@@ -113,17 +112,15 @@ export default function SectionInspector({ page }: SectionInspectorProps) {
   }
 
   const located = locateBlock(data, selected.props.id)
-  // Inside another block's slot: a block, with its path for context.
+  // Inside another block's slot: a block, shown by its icon and name alone (no path above it).
   const isBlock = located ? slotOwner(data, located.zone) !== null : false
-  const context = isBlock ? (
-    <InspectorBreadcrumb blockId={selected.props.id} />
-  ) : located?.zone === HEADER_ZONE ? (
-    copy.context.header
-  ) : located?.zone === FOOTER_ZONE ? (
-    copy.context.footer
-  ) : (
-    copy.context.template(page)
-  )
+  const context = isBlock
+    ? null
+    : located?.zone === HEADER_ZONE
+      ? copy.context.header
+      : located?.zone === FOOTER_ZONE
+        ? copy.context.footer
+        : copy.context.template(page)
   const locked = SINGLE_SECTIONS.has(selected.type)
   const hidden = selected.props._hidden === true
   const help = liquidType ? '' : (addCopy.descriptions[selected.type] ?? '')

@@ -58,7 +58,6 @@ vi.mock('motion/react', async (original) => ({
 }))
 const motion = vi.hoisted(() => ({ deleteWithCollapse: vi.fn() }))
 vi.mock('@/lib/customize-canvas-motion', () => motion)
-vi.mock('./inspector-breadcrumb', () => ({ default: () => <span data-testid="crumbs" /> }))
 
 function setup(selected: Selected) {
   puck.selectedItem = selected

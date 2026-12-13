@@ -272,3 +272,18 @@ Tailark and shadcn/ui blocks (MIT, patterns only, no code copied).
    Medium 32rem, Large 40rem). With a picture the section takes the `media` tone (white words,
    light borders); without one it sits on the theme's muted surface (`muted` on the frame). The
    older `Hero` is hidden in a Blocks theme (`PACK_REPLACES`).
+
+### Right panel: rich text box and no breadcrumb (all themes)
+
+- **Rich text box.** The words touched the box's edge because Puck's text padding falls back to
+  `calc(16px - var(--puck-field-border-width))` and we set that width to a unitless `0`, which
+  makes the calc invalid (padding computed to 0). The box now sets `--puck-field-space-y/x`
+  (0.5rem 0.75rem, as our inputs) and a `0px` border width; text is 0.875rem / 1.25rem; it
+  starts at two lines (3.5rem, like the textarea) and grows to 15rem. The menu is part of the
+  same input: transparent strip, hairline under it, every button a 1.75rem square, evenly spaced
+  and centred, hover wash, active mark in the accent; Puck's own focus outline is dropped so the
+  box's ring is the only one. (`customize-richtext-field.tsx`; checked in the browser at the
+  panel's width.)
+- **Breadcrumb removed.** A block's panel shows only its icon and name, the ⋯ menu and ×
+  (`InspectorBreadcrumb` deleted); with no line above the name the buttons sit level with it.
+  Sections keep their "Header group" / "Template" line.
