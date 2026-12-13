@@ -23,7 +23,6 @@ import {
   usePreviewMode,
   useThemePreview,
 } from './customize-theme-context'
-import { subscribeDraftsWritten } from './draft-writes'
 import {
   designFrameSelection,
   designFrameZones,
@@ -31,6 +30,7 @@ import {
   sectionIdForPuck,
 } from './liquid-design-frame'
 import { ownFrameSelection, ownFrameZones } from './own-design-frame'
+import { useOwnFrameEdits } from './use-own-frame-edits'
 
 /** How long edits must settle before the page re-renders the sections that changed. */
 const SETTLE_MS = 180
@@ -140,6 +140,8 @@ export function useThemeScriptsFrame(
       }),
     [own, doc, components, schemas, locale, selectedId, focus, inspector],
   )
+  // Our own theme: each edit reaches the page as a word, a section, or (rarely) a refetch.
+  useOwnFrameEdits(frame, origin, own)
   // The latest doc and callbacks for the message handler, without re-subscribing on every edit.
   const latest = useRef({ doc, schemas, onPage, own, settings, mode })
 
@@ -181,6 +183,12 @@ export function useThemeScriptsFrame(
           latest.current.onPage(data.path)
         return
       }
+      // How long an edit took to show on the page (our own theme), for measuring the canvas.
+      if (data.type === 'theme-design:timing') {
+        if (typeof data.ms === 'number')
+          console.info(`[customize] canvas ${data.kind} ${Math.round(data.ms)} ms`)
+        return
+      }
       if (data.type === 'theme-design:hovered') {
         setLayerHover(data.sectionId ? toPuck(data.sectionId) : null, 'canvas')
         return
@@ -212,15 +220,10 @@ export function useThemeScriptsFrame(
       if (hover.from !== 'tree') return
       post({ type: 'theme-design:hover', sectionId: toSection(hover.id) })
     })
-    // Our own theme: the drafts were written, so the page fetches itself again.
-    const unsubscribeDrafts = subscribeDraftsWritten(() => {
-      if (latest.current.own) post({ type: 'theme-design:refresh' })
-    })
     window.addEventListener('message', handleMessage)
     return () => {
       window.removeEventListener('message', handleMessage)
       unsubscribe()
-      unsubscribeDrafts()
     }
   }, [frame, origin, dispatch, setFocus, requestInsert])
 

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { FOOTER_ZONE, HEADER_ZONE } from './customize-doc'
-import { ownFrameSelection, ownFrameZones } from './own-design-frame'
+import {
+  changedOwnSections,
+  changedTexts,
+  ownFrameSelection,
+  ownFrameStructure,
+  ownFrameZones,
+} from './own-design-frame'
 
 const doc = {
   root: { props: {} },
@@ -29,5 +35,80 @@ describe('ownFrameZones', () => {
   it('selects by Puck id', () => {
     expect(ownFrameSelection('h1')).toEqual({ sectionId: 'h1', blockId: null })
     expect(ownFrameSelection(null)).toBeNull()
+  })
+})
+
+type Doc = {
+  root: { props: object }
+  content: { type: string; props: Record<string, unknown> }[]
+  zones: Record<string, { type: string; props: Record<string, unknown> }[]>
+}
+
+describe('ownFrameStructure', () => {
+  const base = doc as unknown as Doc
+  it('stays the same when only settings change', () => {
+    const edited = {
+      ...base,
+      content: [
+        { ...base.content[0], props: { id: 'h1', heading: 'New' } },
+        ...base.content.slice(1),
+      ],
+    }
+    expect(ownFrameStructure(edited as never)).toBe(ownFrameStructure(doc))
+  })
+
+  it('changes when a section is moved, removed or shown', () => {
+    const moved = { ...base, content: [...base.content].reverse() }
+    const removed = { ...base, content: base.content.slice(1) }
+    const shown = {
+      ...base,
+      content: [...base.content.slice(0, 2), { type: 'Faq', props: { id: 'f1' } }],
+    }
+    for (const next of [moved, removed, shown])
+      expect(ownFrameStructure(next as never)).not.toBe(ownFrameStructure(doc))
+  })
+})
+
+describe('changedOwnSections', () => {
+  it('lists the sections whose object changed, with their template', () => {
+    const base = doc as unknown as Doc
+    const header = base.zones[HEADER_ZONE] ?? []
+    const after = {
+      ...base,
+      content: [{ type: 'Hero', props: { id: 'h1', heading: 'Hi' } }, ...base.content.slice(1)],
+      zones: {
+        ...base.zones,
+        [HEADER_ZONE]: [{ ...header[0], props: { id: 'hd', sticky: true } }],
+      },
+    }
+    expect(
+      changedOwnSections(doc, after as never, 'product').map((s) => [s.id, s.template]),
+    ).toEqual([
+      ['hd', 'header'],
+      ['h1', 'product'],
+    ])
+  })
+})
+
+describe('changedTexts', () => {
+  it('pairs the words that changed, nested blocks included', () => {
+    expect(
+      changedTexts(
+        { heading: 'Summer sale', slides: [{ props: { title: 'One' } }], padding: 4 },
+        { heading: 'Summer sales', slides: [{ props: { title: 'Uno' } }], padding: 8 },
+      ),
+    ).toEqual([
+      ['Summer sale', 'Summer sales'],
+      ['One', 'Uno'],
+    ])
+  })
+
+  it('leaves out links, pictures, colours, choices and empty starting values', () => {
+    expect(
+      changedTexts(
+        { url: '/a', image: 'a.jpg', textColor: '#000', align: 'left', heading: '' },
+        { url: '/b', image: 'b.jpg', textColor: '#fff', align: 'center', heading: 'New' },
+      ),
+    ).toEqual([])
   })
 })

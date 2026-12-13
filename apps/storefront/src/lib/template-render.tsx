@@ -31,6 +31,7 @@ import { Fragment, Suspense } from 'react'
 import ExperimentBeacon from '@/components/analytics/experiment-beacon'
 import RecentlyViewed from '@/components/product/recently-viewed'
 import DeferredLiquid from '@/components/theme/deferred-liquid'
+import DesignSectionSlot from '@/components/theme/design-section-slot'
 import LiquidHtml from '@/components/theme/liquid-html'
 import { listCardProducts } from './catalog'
 import { collectionCards, listCollections } from './collections'
@@ -103,12 +104,12 @@ export async function rendersImportedTheme(storeId: string): Promise<boolean> {
  * Store reads for one template render: cached per store version, except in a theme preview,
  * which shows drafts and must read everything as it is now.
  */
-function readerFor(storeId: string, preview: boolean) {
+export function readerFor(storeId: string, preview: boolean) {
   return <T,>(key: string, read: (tx: StoreTx) => Promise<T>): Promise<T> =>
     preview ? inStore(storeId, read) : storeRead(storeId, key, read)
 }
 
-async function blocksConfig(storeId: string, read: ReturnType<typeof readerFor>) {
+export async function blocksConfig(storeId: string, read: ReturnType<typeof readerFor>) {
   // Plugin manifests hold React components: charge the budget a nominal size, never walk them.
   const { allSources, enabledIds } = await storeRead(
     storeId,
@@ -358,11 +359,13 @@ export async function renderTemplate(
     // editor's marks find the section by (`liquid-design-overlay.ts`, the same id scheme as an
     // imported theme's sections). Every preview, not only the design-mode frame: the frame's own
     // refetch (`router.refresh()`) is not a frame load, and the proxy cannot tell it apart.
+    // The slot also takes the section the editor redraws on its own after a settings edit
+    // (`editor-section-render.tsx`), so the canvas never fetches the whole page for it.
     if (preview && !liquidHtml) {
       return (
-        <div key={item.props.id} id={`shopify-section-${item.props.id}`} className="contents">
+        <DesignSectionSlot key={item.props.id} id={item.props.id}>
           {section}
-        </div>
+        </DesignSectionSlot>
       )
     }
     return (

@@ -22,6 +22,7 @@ import {
   selectionEvents,
 } from '@/lib/liquid-design-mode'
 import { boxOf, createDesignOverlay, inOverlay, sectionIdAt } from '@/lib/liquid-design-overlay'
+import { createOwnCanvas } from '@/lib/own-design-canvas'
 
 type LiquidDesignModeProps = {
   /** The admin's origin; the only sender whose messages are applied, the only one told of clicks. */
@@ -99,6 +100,11 @@ export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDes
         }),
     )
 
+    // Our own theme: edits reach the page section by section (`lib/own-design-canvas.ts`).
+    const ownCanvas = own
+      ? createOwnCanvas({ token, refresh: () => router.refresh(), timing: post })
+      : null
+
     /** Our own theme: the marks follow the editor; the server draws the sections. */
     const mark = (state: DesignModeState) => {
       const next = state.selected?.sectionId ?? null
@@ -110,12 +116,10 @@ export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDes
           window.scrollBy({ top: box.top - 80, behavior: 'smooth' })
       }
       selected = state.selected
+      const named = Object.values(state.zones).flat()
+      ownCanvas?.sections(new Set(named.map((s) => s.id)))
       overlay.setSections(
-        new Map(
-          Object.values(state.zones)
-            .flat()
-            .map((s) => [s.id, { name: s.name ?? '', locked: s.locked === true }]),
-        ),
+        new Map(named.map((s) => [s.id, { name: s.name ?? '', locked: s.locked === true }])),
       )
       overlay.setSelected(next)
     }
@@ -155,7 +159,9 @@ export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDes
       if (event.origin !== adminOrigin || !isDesignModeMessage(event.data)) return
       const data = event.data
       if (data.type === 'theme-design:hover') overlay.setHover(data.sectionId)
-      if (data.type === 'theme-design:refresh' && own) router.refresh()
+      if (data.type === 'theme-design:refresh') ownCanvas?.written(data)
+      if (data.type === 'theme-design:text') ownCanvas?.text(data)
+      if (data.type === 'theme-design:section') void ownCanvas?.section(data)
       if (data.type !== 'theme-design:state') return
       inspector = data.inspector !== false
       overlay.setEnabled(inspector)

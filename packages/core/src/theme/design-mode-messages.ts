@@ -89,10 +89,50 @@ export type DesignModeHovered = { type: 'theme-design:hovered'; sectionId: strin
 export type DesignModeHover = { type: 'theme-design:hover'; sectionId: string | null }
 
 /**
- * Our own themes: the editor wrote its drafts, so the page fetches itself again (keeping its
- * scroll) and shows the unsaved edits. An imported theme's sections come with `state` instead.
+ * Our own themes: the editor wrote its drafts. The page fetches itself again (keeping its scroll)
+ * only when it has to: `full` (a section was added, removed, moved or shown since the last
+ * refresh), or one of `sections` (the ones edited since) could not be drawn on its own
+ * (`theme-design:section` fell back). A settings-only edit was already drawn by `section`. An
+ * imported theme's sections come with `state` instead.
  */
-export type DesignModeRefresh = { type: 'theme-design:refresh' }
+export type DesignModeRefresh = {
+  type: 'theme-design:refresh'
+  full?: boolean | undefined
+  sections?: string[] | undefined
+}
+
+/**
+ * Our own themes: one section's settings changed (nothing added, removed or moved). The page
+ * draws just that section again from `section` (its stored block, unsaved settings included) and
+ * swaps it in, without fetching the whole page; a late answer for an older edit is dropped.
+ * `template` is the template the section belongs to (`header`, `footer` or the open one).
+ */
+export type DesignModeSectionRender = {
+  type: 'theme-design:section'
+  sectionId: string
+  template: string
+  section: unknown
+}
+
+/**
+ * Our own themes: a text setting changed from `from` to `to` (a heading typed into). The page
+ * changes the matching words in that section at once, before `section` redraws it, so typing
+ * shows on the canvas with no round trip. Only an unambiguous match is changed.
+ */
+export type DesignModeText = {
+  type: 'theme-design:text'
+  sectionId: string
+  from: string
+  to: string
+}
+
+/** How long the page took to show an edit, for the editor's console (measuring the canvas). */
+export type DesignModeTiming = {
+  type: 'theme-design:timing'
+  kind: 'text' | 'section' | 'refresh'
+  ms: number
+  sectionId?: string | undefined
+}
 
 /**
  * A shortcut key pressed while focus was in the page (`designKeyOf`): the editor replays it on its
@@ -118,6 +158,9 @@ export type DesignModeMessage =
   | DesignModeHovered
   | DesignModeHover
   | DesignModeRefresh
+  | DesignModeSectionRender
+  | DesignModeText
+  | DesignModeTiming
 
 const TYPES = new Set([
   'theme-design:key',
@@ -129,6 +172,9 @@ const TYPES = new Set([
   'theme-design:hovered',
   'theme-design:hover',
   'theme-design:refresh',
+  'theme-design:section',
+  'theme-design:text',
+  'theme-design:timing',
 ])
 
 export function isDesignModeMessage(data: unknown): data is DesignModeMessage {
