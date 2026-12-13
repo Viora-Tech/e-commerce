@@ -23,9 +23,11 @@ type LiveSectionPreviewProps = {
   /**
    * `card`: as tall as the section (up to 16:9); `tile`: fills its box, showing the top; `pane`:
    * fills its box, the whole section scaled to fit and centred, laid out at a narrower page width
-   * so its words stay readable when scaled down.
+   * so its words stay readable when scaled down; `block`: one block alone at its own width (up
+   * to 24rem), enlarged to fill about 60% of its box and centred, nothing around it (Shopify's
+   * block picker).
    */
-  fit: 'card' | 'tile' | 'pane'
+  fit: 'card' | 'tile' | 'pane' | 'block'
   className?: string
 }
 
@@ -40,7 +42,16 @@ const DESKTOP_WIDTH = 80 * REM
 const PANE_WIDTH = 48 * REM
 /** The page width a fit lays the section out at. */
 const pageWidthFor = (fit: LiveSectionPreviewProps['fit']) =>
-  fit === 'pane' ? PANE_WIDTH : DESKTOP_WIDTH
+  fit === 'pane' || fit === 'block' ? PANE_WIDTH : DESKTOP_WIDTH
+/** A lone block is laid out no wider than this (an Email signup or a paragraph takes it all). */
+const BLOCK_MAX_WIDTH = 24 * REM
+/**
+ * How much of the box a lone block fills: about 60% of its height, and up to 85% of its width so
+ * a wide block (an Email signup) is not shrunk; small ones are enlarged up to 3 times.
+ */
+const BLOCK_FILL = 0.6
+const BLOCK_FILL_WIDTH = 0.85
+const BLOCK_MAX_SCALE = 3
 /** The frame's screen height (16:9), so `vh` sections size as on a laptop; taller ones are cut. */
 const VIEW_HEIGHT = 720
 /**
@@ -58,6 +69,37 @@ const pageCss = (width: number) =>
   `html,body{margin:0;min-height:0;background:var(--color-bg);color:var(--color-ink);font-family:var(--font-body);overflow:hidden}body{width:${width}px}`
 
 type Resolved = Data['content'][number]
+
+/** Where a block's visible pieces sit inside its box, in the frame's pixels. */
+type Box = { x: number; y: number; w: number; h: number }
+
+/** Elements that draw themselves even with nothing inside (a field, a picture, an icon). */
+const DRAWN_TAGS = new Set(['INPUT', 'BUTTON', 'IMG', 'SVG', 'svg', 'TEXTAREA', 'SELECT', 'HR'])
+
+/**
+ * The box around what a block actually draws: its words, fields, buttons and pictures, not the
+ * full-width boxes laid around them, so a lone "Shop now" button is shown as a button, not a strip.
+ * Null while nothing is drawn.
+ */
+function contentBox(root: HTMLElement): Box | null {
+  const origin = root.getBoundingClientRect()
+  let left = Number.POSITIVE_INFINITY
+  let top = Number.POSITIVE_INFINITY
+  let right = Number.NEGATIVE_INFINITY
+  let bottom = Number.NEGATIVE_INFINITY
+  for (const el of root.querySelectorAll('*')) {
+    const ownText = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim())
+    if (!ownText && !DRAWN_TAGS.has(el.tagName)) continue
+    const r = el.getBoundingClientRect()
+    if (r.width === 0 || r.height === 0) continue
+    left = Math.min(left, r.left)
+    top = Math.min(top, r.top)
+    right = Math.max(right, r.right)
+    bottom = Math.max(bottom, r.bottom)
+  }
+  if (right <= left || bottom <= top) return null
+  return { x: left - origin.left, y: top - origin.top, w: right - left, h: bottom - top }
+}
 
 /** The admin's stylesheets (Tailwind, the block styles, the theme fonts) copied into the frame. */
 function mirrorStyles(target: Document): void {
@@ -92,6 +134,7 @@ export default function LiveSectionPreview({
   const [width, setWidth] = useState(0)
   const [boxHeight, setBoxHeight] = useState(0)
   const [height, setHeight] = useState(0)
+  const [drawnBox, setDrawnBox] = useState<Box | null>(null)
   // The frame's page: the admin's styles in, then a box in its body to draw into.
   useEffect(() => {
     if (!frame) return
@@ -101,12 +144,15 @@ export default function LiveSectionPreview({
       doc.body.dataset.ready = 'true'
       mirrorStyles(doc)
       const page = doc.createElement('style')
-      page.textContent = pageCss(pageWidthFor(fit))
+      // A lone block sits on the pane's own muted background, not a patch of page colour.
+      page.textContent =
+        pageCss(pageWidthFor(fit)) + (fit === 'block' ? 'html,body{background:transparent}' : '')
       doc.head.appendChild(page)
       // The section's own box, measured for the preview's height (the admin's styles may stretch
       // the body to the screen).
       const root = doc.createElement('div')
       root.style.display = 'flow-root'
+      if (fit === 'block') root.style.width = `${BLOCK_MAX_WIDTH}px`
       doc.body.appendChild(root)
       setHost(root)
     }
@@ -158,13 +204,14 @@ export default function LiveSectionPreview({
     if (!host || !box) return
     const observer = new ResizeObserver(() => {
       setHeight(host.offsetHeight)
+      if (fit === 'block') setDrawnBox(contentBox(host))
       setWidth(box.clientWidth)
       setBoxHeight(box.clientHeight)
     })
     observer.observe(host)
     observer.observe(box)
     return () => observer.disconnect()
-  }, [host, box])
+  }, [host, box, fit])
   // Nothing drawn in time: a section that needs a store to show anything.
   useEffect(() => {
     if (!item || height >= MIN_HEIGHT) return
@@ -184,6 +231,28 @@ export default function LiveSectionPreview({
   const scale = fit === 'pane' && boxHeight > 0 ? Math.min(byWidth, boxHeight / shown) : byWidth
   const left = fit === 'pane' ? Math.max(0, (width - pageWidth * scale) / 2) : 0
   const top = fit === 'pane' ? Math.max(0, (boxHeight - shown * scale) / 2) : 0
+  // A lone block: only what it draws (its button, its words), enlarged to about 60% of the box
+  // and centred on its own size.
+  const own = drawnBox ?? { x: 0, y: 0, w: BLOCK_MAX_WIDTH, h: shown }
+  const blockScale =
+    width > 0 && boxHeight > 0
+      ? Math.min(
+          (BLOCK_FILL_WIDTH * width) / Math.max(own.w, 1),
+          (BLOCK_FILL * boxHeight) / Math.max(own.h, 1),
+          BLOCK_MAX_SCALE,
+        )
+      : 0
+  const place =
+    fit === 'block'
+      ? {
+          transform: `translate(${(width - own.w * blockScale) / 2 - own.x * blockScale}px, ${(boxHeight - own.h * blockScale) / 2 - own.y * blockScale}px) scale(${blockScale})`,
+          clipPath: `inset(${own.y}px ${pageWidth - own.x - own.w}px ${VIEW_HEIGHT - own.y - own.h}px ${own.x}px)`,
+        }
+      : {
+          transform: `translate(${left}px, ${top}px) scale(${scale})`,
+          // A pane shows only the section, not the empty page below it.
+          clipPath: fit === 'pane' ? `inset(0 0 ${VIEW_HEIGHT - shown}px 0)` : undefined,
+        }
   const drawn = item
     ? renderBlock(
         item as never,
@@ -214,9 +283,7 @@ export default function LiveSectionPreview({
         style={{
           width: pageWidth,
           height: VIEW_HEIGHT,
-          transform: `translate(${left}px, ${top}px) scale(${scale})`,
-          // A pane shows only the section, not the empty page below it.
-          clipPath: fit === 'pane' ? `inset(0 0 ${VIEW_HEIGHT - shown}px 0)` : undefined,
+          ...place,
         }}
       />
       {host && drawn

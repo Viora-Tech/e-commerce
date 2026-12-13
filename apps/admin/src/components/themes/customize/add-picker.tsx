@@ -35,6 +35,7 @@ import { fitsInZone, insertCopyActions, zoneItems } from '@/lib/customize-slots'
 import { useImportedTheme } from '@/lib/customize-theme-context'
 import { newImportedSection } from '@/lib/imported-sections'
 import { type PickerMode, type PickerTab, useAddPicker } from '@/lib/use-add-picker'
+import AddBlockPreview from './add-block-preview'
 import AddPickerList from './add-picker-list'
 import AddPickerPreview from './add-picker-preview'
 
@@ -248,13 +249,17 @@ export default function AddPicker({ mode, zone, group, index, count, onDone }: A
             onAdd={(item) => handleAdd(item)}
           />
         </div>
-        <AddPickerPreview
-          item={preview}
-          mode={mode}
-          disabled={full}
-          onAdd={handleAdd}
-          className="hidden min-w-0 flex-1 sm:flex"
-        />
+        {mode === 'block' ? (
+          <AddBlockPreview item={preview} className="hidden min-w-0 flex-1 sm:flex" />
+        ) : (
+          <AddPickerPreview
+            item={preview}
+            mode={mode}
+            disabled={full}
+            onAdd={handleAdd}
+            className="hidden min-w-0 flex-1 sm:flex"
+          />
+        )}
       </div>
       {footer ? (
         <p className="flex items-center gap-2 border-t border-border px-4 py-2.5 text-xs leading-[1.0625rem] text-muted-foreground">

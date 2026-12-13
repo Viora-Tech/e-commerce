@@ -6,4 +6,8 @@ export default [
     limit: (max: number) => `ब्लॉक ज़्यादा से ज़्यादा ${max} लेवल तक एक-दूसरे के अंदर रखे जा सकते हैं`,
     tooDeep: (max: number) => `इससे ब्लॉक ${max} लेवल से ज़्यादा गहराई में चले जाएँगे`,
   }),
+  translation(customizeLayersContent.blockPreview, {
+    none: 'कोई प्रीव्यू नहीं',
+    hint: 'यहाँ देखने के लिए किसी ब्लॉक पर पॉइंटर रखें।',
+  }),
 ]

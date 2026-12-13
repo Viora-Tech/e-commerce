@@ -1,6 +1,6 @@
 /**
  * Copy for the theme editor's Layers tree that the older `customizeContent.tree` does not carry:
- * the nesting limit on "Add block", add and paste.
+ * the nesting limit on "Add block", add and paste, and the block picker's preview pane.
  * Hindi overlay: `data/hi/customize-layers.ts`.
  */
 export const customizeLayersContent = {
@@ -9,5 +9,10 @@ export const customizeLayersContent = {
     limit: (max: number) => `Blocks can be nested up to ${max} levels`,
     /** A paste or add that would go past the limit. */
     tooDeep: (max: number) => `This would nest blocks deeper than ${max} levels`,
+  },
+  /** The block picker's preview pane (Shopify's): the block alone, or this. */
+  blockPreview: {
+    none: 'No preview available',
+    hint: 'Point at a block to see it here.',
   },
 }
