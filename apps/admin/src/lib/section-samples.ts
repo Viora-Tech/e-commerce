@@ -133,3 +133,66 @@ export function withSampleContent<T>(props: T, words: SectionSamplesCopy, origin
   }
   return fill(props, '') as T
 }
+
+type SlotChild = { type: string; props: Record<string, unknown> }
+type FieldShape = { type?: string; allow?: readonly string[] }
+
+/**
+ * A kit section (or any group) whose slots start empty draws a blank box. In the preview every
+ * empty slot that takes Blocks pieces gets a sample heading, text and button, through the blocks'
+ * own defaults, so a Section, Tabs or Carousel shows what it looks like in use. Slots with
+ * children keep them (their own empty slots are filled the same way); the merchant's new section
+ * still starts with the kit's real defaults, this is the preview only.
+ */
+export function withSampleBlocks(
+  type: string,
+  props: Record<string, unknown>,
+  config: BlocksConfig,
+  words: SectionSamplesCopy,
+): Record<string, unknown> {
+  const components = config.components as Record<
+    string,
+    { fields?: Record<string, FieldShape>; defaultProps?: Record<string, unknown> } | undefined
+  >
+  const child = (t: string, own: Record<string, unknown>): SlotChild => ({
+    type: t,
+    props: { ...components[t]?.defaultProps, ...own },
+  })
+  const samples = (parent: string, allow: readonly string[] | undefined): SlotChild[] => {
+    const takes = (t: string) => t in components && (!allow || allow.includes(t))
+    // A row that moves shows several short items: collection names in a marquee, picture cards
+    // in a carousel.
+    if (parent === 'KitMarquee' && takes('BlocksHeading'))
+      return words.collections.map((name) => child('BlocksHeading', { text: name, size: 'h3' }))
+    if (parent === 'KitCarousel' && takes('BlocksGroup'))
+      return words.collections.map((name) =>
+        child('BlocksGroup', {
+          gap: 8,
+          content: [
+            child('BlocksImage', { image: { url: '', alt: name }, ratio: 'portrait' }),
+            child('BlocksHeading', { text: name, size: 'h3' }),
+          ],
+        }),
+      )
+    return [
+      takes('BlocksHeading') ? child('BlocksHeading', { text: words.heading, size: 'h2' }) : null,
+      takes('BlocksText') ? child('BlocksText', { body: `<p>${words.body}</p>` }) : null,
+      takes('BlocksButton') ? child('BlocksButton', { label: words.button }) : null,
+    ].filter((c): c is SlotChild => c !== null)
+  }
+  const fill = (t: string, own: Record<string, unknown>): Record<string, unknown> => {
+    const fields = components[t]?.fields ?? {}
+    const out = { ...own }
+    for (const [key, field] of Object.entries(fields)) {
+      if (field?.type !== 'slot') continue
+      const value = own[key]
+      const kids = Array.isArray(value) ? (value as SlotChild[]) : []
+      out[key] = kids.length
+        ? kids.map((k) => ({ ...k, props: fill(k.type, k.props ?? {}) }))
+        : samples(t, field.allow)
+    }
+    return out
+  }
+  // Only the Blocks pack's pieces: a library section's slots keep their own starting blocks.
+  return /^(Blocks|Kit)[A-Z]/.test(type) ? fill(type, props) : props
+}

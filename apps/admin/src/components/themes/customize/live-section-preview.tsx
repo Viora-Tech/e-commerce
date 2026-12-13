@@ -10,7 +10,7 @@ import { createPortal } from 'react-dom'
 import { sectionSamplesContent } from '@/data/section-samples'
 import { useCopy } from '@/hooks/use-copy'
 import { usePreviewMode, useThemePreview } from '@/lib/customize-theme-context'
-import { sampleBlocksConfig, withSampleContent } from '@/lib/section-samples'
+import { sampleBlocksConfig, withSampleBlocks, withSampleContent } from '@/lib/section-samples'
 import SectionPreviewGuard from './section-preview-guard'
 
 type LiveSectionPreviewProps = {
@@ -20,22 +20,42 @@ type LiveSectionPreviewProps = {
   presetId?: string | undefined
   /** Shown while the section cannot be drawn here (it threw, or draws nothing alone). */
   fallback: ReactNode
-  /** `card`: as tall as the section (up to 16:9); `tile`: fills its box, showing the top. */
-  fit: 'card' | 'tile'
+  /**
+   * `card`: as tall as the section (up to 16:9); `tile`: fills its box, showing the top; `pane`:
+   * fills its box, the whole section scaled to fit and centred, laid out at a narrower page width
+   * so its words stay readable when scaled down.
+   */
+  fit: 'card' | 'tile' | 'pane'
   className?: string
 }
 
+/** One rem in the frame, to turn the rem widths below into the iframe's pixel size. */
+const REM = 16
 /** The page width the section is laid out at, as on a desktop, before scaling to the box. */
-const PAGE_WIDTH = 1280
+const DESKTOP_WIDTH = 80 * REM
+/**
+ * The `pane` page width: the tablet breakpoint (48rem, inclusive), so sections keep their
+ * columns, but narrow enough that the text is readable at the Add panel's scale.
+ */
+const PANE_WIDTH = 48 * REM
+/** The page width a fit lays the section out at. */
+const pageWidthFor = (fit: LiveSectionPreviewProps['fit']) =>
+  fit === 'pane' ? PANE_WIDTH : DESKTOP_WIDTH
 /** The frame's screen height (16:9), so `vh` sections size as on a laptop; taller ones are cut. */
 const VIEW_HEIGHT = 720
+/**
+ * Overlays (a pop-up, a sticky bar) are hidden on a page until their trigger; the preview draws
+ * them the way the editor's canvas does, in place.
+ */
+const OVERLAYS = new Set(['KitPopup', 'KitSticky'])
 /** A section this short drew nothing worth showing. */
 const MIN_HEIGHT = 8
 /** How long the section has to draw something before the fallback shows. */
 const SETTLE_MS = 800
 const FRAME_DOC = '<!DOCTYPE html><html><head></head><body></body></html>'
 /** The page in the theme's colours, the way the storefront paints it. */
-const PAGE_CSS = `html,body{margin:0;min-height:0;background:var(--color-bg);color:var(--color-ink);font-family:var(--font-body);overflow:hidden}body{width:${PAGE_WIDTH}px}`
+const pageCss = (width: number) =>
+  `html,body{margin:0;min-height:0;background:var(--color-bg);color:var(--color-ink);font-family:var(--font-body);overflow:hidden}body{width:${width}px}`
 
 type Resolved = Data['content'][number]
 
@@ -70,6 +90,7 @@ export default function LiveSectionPreview({
   const [item, setItem] = useState<Resolved | null>(null)
   const [failed, setFailed] = useState(false)
   const [width, setWidth] = useState(0)
+  const [boxHeight, setBoxHeight] = useState(0)
   const [height, setHeight] = useState(0)
   // The frame's page: the admin's styles in, then a box in its body to draw into.
   useEffect(() => {
@@ -80,7 +101,7 @@ export default function LiveSectionPreview({
       doc.body.dataset.ready = 'true'
       mirrorStyles(doc)
       const page = doc.createElement('style')
-      page.textContent = PAGE_CSS
+      page.textContent = pageCss(pageWidthFor(fit))
       doc.head.appendChild(page)
       // The section's own box, measured for the preview's height (the admin's styles may stretch
       // the body to the screen).
@@ -92,7 +113,7 @@ export default function LiveSectionPreview({
     setup()
     frame.addEventListener('load', setup)
     return () => frame.removeEventListener('load', setup)
-  }, [frame])
+  }, [frame, fit])
   // The theme being edited, as the storefront paints it.
   useEffect(() => {
     const doc = host?.ownerDocument
@@ -113,7 +134,12 @@ export default function LiveSectionPreview({
     const defaults = (config.components[type as keyof typeof config.components]?.defaultProps ??
       {}) as Record<string, unknown>
     const props = presetId ? presetProps(type, presetId, defaults) : defaults
-    const filled = withSampleContent(props, words, window.location.origin)
+    // Empty slots get sample blocks first, so their pictures and words are filled too.
+    const filled = withSampleContent(
+      withSampleBlocks(type, props, config, words),
+      words,
+      window.location.origin,
+    )
     resolveAllData(
       { root: { props: {} }, content: [{ type, props: { ...filled, id: `preview-${type}` } }] },
       config as never,
@@ -132,6 +158,7 @@ export default function LiveSectionPreview({
     const observer = new ResizeObserver(() => {
       setHeight(host.offsetHeight)
       setWidth(box.clientWidth)
+      setBoxHeight(box.clientHeight)
     })
     observer.observe(host)
     observer.observe(box)
@@ -149,14 +176,19 @@ export default function LiveSectionPreview({
   if (failed || !(type in config.components)) return <>{fallback}</>
 
   // Render logic
-  const scale = width > 0 ? width / PAGE_WIDTH : 0
+  const pageWidth = pageWidthFor(fit)
   const shown = Math.min(Math.max(height, MIN_HEIGHT), VIEW_HEIGHT)
+  const byWidth = width > 0 ? width / pageWidth : 0
+  // A pane fits the whole section (width or height, whichever is tighter) and centres it.
+  const scale = fit === 'pane' && boxHeight > 0 ? Math.min(byWidth, boxHeight / shown) : byWidth
+  const left = fit === 'pane' ? Math.max(0, (width - pageWidth * scale) / 2) : 0
+  const top = fit === 'pane' ? Math.max(0, (boxHeight - shown * scale) / 2) : 0
   const drawn = item
     ? renderBlock(
         item as never,
         config.components as never,
         {
-          isEditing: false,
+          isEditing: OVERLAYS.has(type),
           metadata: {},
           renderDropZone: () => null,
           dragRef: null,
@@ -178,7 +210,13 @@ export default function LiveSectionPreview({
         tabIndex={-1}
         aria-hidden
         className="pointer-events-none absolute top-0 left-0 origin-top-left border-0"
-        style={{ width: PAGE_WIDTH, height: VIEW_HEIGHT, transform: `scale(${scale})` }}
+        style={{
+          width: pageWidth,
+          height: VIEW_HEIGHT,
+          transform: `translate(${left}px, ${top}px) scale(${scale})`,
+          // A pane shows only the section, not the empty page below it.
+          clipPath: fit === 'pane' ? `inset(0 0 ${VIEW_HEIGHT - shown}px 0)` : undefined,
+        }}
       />
       {host && drawn
         ? createPortal(

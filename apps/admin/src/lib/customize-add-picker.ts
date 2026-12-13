@@ -8,6 +8,17 @@
  */
 import type { CustomSection } from '@commerce/core/theme'
 
+/**
+ * A readable name from a component type, for one whose config has no label yet:
+ * `BlocksFeatures` → "Features", `KitStickyBar` → "Sticky bar". The pack prefix goes, the
+ * words split and only the first keeps its capital, so a raw type never shows in the panel.
+ */
+export function readableType(type: string): string {
+  const bare = type.replace(/^(Blocks|Kit)(?=[A-Z])/, '')
+  const words = bare.replace(/([a-z0-9])([A-Z])/g, '$1 $2').split(' ')
+  return words.map((w, i) => (i === 0 ? w : w.toLowerCase())).join(' ')
+}
+
 /** What a click on a row adds. */
 export type PickerAdd =
   /** A library section, layout or element block, or an app's block, with its defaults. */

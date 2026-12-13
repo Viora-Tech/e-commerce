@@ -28,7 +28,7 @@ type AddPickerPreviewProps = {
 }
 
 /**
- * The Add popover's large preview (Figma 1231:163, right): our own sections drawn live with
+ * The Add popover's large preview (Figma 1231:163, right), filling the pane above its words: our own sections drawn live with
  * sample content in the theme's colours and fonts (`LiveSectionPreview`), else the picture from
  * `bun run section-previews` or an illustrated stand-in; its
  * name, one line on what it does, the styles it offers, and an Add button.
@@ -84,20 +84,21 @@ export default function AddPickerPreview({
         type={type}
         label={item.label}
         fit="card"
-        className="max-h-64 w-full rounded-lg border border-border"
+        className="max-h-full w-full rounded-lg border border-border"
       />
     )
   }
-  // Our own sections are drawn live with sample content in the theme's colours and fonts; the
-  // picture above (or the sketch) stays as the fallback for one that cannot draw alone.
+  // Our own sections are drawn live with sample content in the theme's colours and fonts,
+  // filling the pane; the picture above (or the sketch) stays as the fallback for one that cannot
+  // draw alone.
   if (type) {
     picture = (
       <LiveSectionPreview
         key={type}
         type={type}
-        fit="card"
+        fit="pane"
         fallback={picture}
-        className="w-full rounded-lg border border-border"
+        className="size-full rounded-lg"
       />
     )
   } else if (saved?.thumbnail) {
@@ -107,7 +108,7 @@ export default function AddPickerPreview({
           src={saved.thumbnail}
           alt=""
           fill
-          sizes="22rem"
+          sizes="30rem"
           className="object-cover object-top"
         />
       </span>
@@ -116,8 +117,11 @@ export default function AddPickerPreview({
 
   return (
     <div className={cn('min-h-0 flex-col gap-3 overflow-y-auto p-3', className)}>
-      {picture}
-      <div className="flex flex-col gap-1 px-1">
+      {/* The preview takes every bit of height the words below leave. */}
+      <div className="flex min-h-40 flex-1 items-center justify-center overflow-hidden rounded-lg bg-muted">
+        {picture}
+      </div>
+      <div className="flex shrink-0 flex-col gap-1 px-1">
         <p className="text-sm leading-5 font-semibold text-foreground">{item.label}</p>
         {item.description ? (
           <p className="text-caption leading-5 text-muted-foreground">{item.description}</p>
@@ -125,7 +129,7 @@ export default function AddPickerPreview({
         {by ? <p className={CHROME_META}>{copy.by(by)}</p> : null}
       </div>
       {type && styles.length > 0 ? (
-        <div className="flex flex-col gap-1.5 px-1">
+        <div className="flex shrink-0 flex-col gap-1.5 px-1">
           <p className={CHROME_GROUP_LABEL}>{copy.preview.styles}</p>
           <ul className="grid grid-cols-3 gap-2">
             {styles.map((preset) => {
@@ -175,7 +179,7 @@ export default function AddPickerPreview({
           </ul>
         </div>
       ) : null}
-      <div className="flex items-center gap-2 px-1 pb-1">
+      <div className="flex shrink-0 items-center gap-2 px-1 pb-1">
         <Button size="sm" variant="outline" disabled={disabled} onClick={() => onAdd(item)}>
           <Plus aria-hidden data-icon="inline-start" />
           {mode === 'block' ? copy.addBlock : copy.add}

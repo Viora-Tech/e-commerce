@@ -21,6 +21,7 @@ import {
   firstItem,
   type PickerItem,
   pickerRows,
+  readableType,
   stepRow,
 } from '@/lib/customize-add-picker'
 import { CHROME_FOCUS } from '@/lib/customize-chrome'
@@ -75,7 +76,7 @@ export default function AddPicker({ mode, zone, group, index, count, onDone }: A
   const categories = useAddPicker({ mode, tab, zone, group, index })
 
   // Helpers
-  const labelOf = (type: string) => components[type]?.label ?? type
+  const labelOf = (type: string) => components[type]?.label ?? readableType(type)
 
   // Event handlers
   const handleAdd = (item: PickerItem, presetId?: string) => {

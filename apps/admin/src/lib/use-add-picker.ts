@@ -12,7 +12,7 @@ import { customizeContent } from '@/data/customize'
 import { themeImportContent } from '@/data/theme-import'
 import { useCopy } from '@/hooks/use-copy'
 import { BLOCK_GROUPS, type BlockGroupId, slotAllows } from './customize-add-block'
-import type { PickerCategory, PickerItem } from './customize-add-picker'
+import { type PickerCategory, type PickerItem, readableType } from './customize-add-picker'
 import { type CustomizeDoc, zoneSections } from './customize-doc'
 import { useMySections } from './customize-my-sections'
 import { likelyGroup, pickerGroups } from './customize-picker-groups'
@@ -63,7 +63,9 @@ export function useAddPicker({ mode, tab, zone, group, index = 0 }: Options): Pi
   const saved = useMySections(useEditingThemeId())
 
   const labelOf = (type: string) =>
-    (mode === 'block' ? blockCopy.labels[type] : undefined) ?? components[type]?.label ?? type
+    (mode === 'block' ? blockCopy.labels[type] : undefined) ??
+    components[type]?.label ??
+    readableType(type)
   const item = (type: string, source?: string): PickerItem => ({
     key: type,
     label: labelOf(type),

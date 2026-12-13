@@ -4,6 +4,7 @@ import {
   firstItem,
   type PickerCategory,
   pickerRows,
+  readableType,
   stepRow,
 } from './customize-add-picker'
 
@@ -51,5 +52,15 @@ describe('add picker rows', () => {
   it('previews the first item before the pointer reaches one', () => {
     expect(firstItem(pickerRows(CATEGORIES, new Set(['text']), false))?.key).toBe('RichText')
     expect(firstItem(pickerRows(CATEGORIES, new Set(), false))).toBeNull()
+  })
+})
+
+describe('readableType', () => {
+  it('turns a type with no label into words, without the pack prefix', () => {
+    expect(readableType('BlocksFeatures')).toBe('Features')
+    expect(readableType('BlocksImageWithText')).toBe('Image with text')
+    expect(readableType('KitStickyBar')).toBe('Sticky bar')
+    expect(readableType('Blocks')).toBe('Blocks')
+    expect(readableType('RichText')).toBe('Rich text')
   })
 })
