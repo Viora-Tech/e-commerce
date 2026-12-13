@@ -168,11 +168,13 @@ export default function BlockToolbarBar({
 
   return (
     <>
-      {/* A band from the tab's height above the block to the toolbar's height below it (on
-          screen, at any canvas zoom): the tab rests on the block's top-left edge and the toolbar
-          under its bottom edge, each sticking to the canvas edge while the block scrolls. The
-          tab and bar undo the canvas zoom (`UNZOOMED`). */}
-      <div className="pointer-events-none absolute inset-x-0 -top-[calc(1.375rem/var(--canvas-zoom,1))] -bottom-[calc(3rem/var(--canvas-zoom,1))] flex flex-col justify-between">
+      {/* A band from the tab's height above the block to the block's bottom edge (on screen, at
+          any canvas zoom): the tab rests on the block's top-left edge and the toolbar floats over
+          the page at the block's bottom, each sticking to the canvas edge while the block
+          scrolls. Nothing hangs below the block, so the last section leaves no empty strip under
+          the page (Shopify's toolbar floats over the page too). The tab and bar undo the canvas
+          zoom (`UNZOOMED`). */}
+      <div className="pointer-events-none absolute inset-x-0 -top-[calc(1.375rem/var(--canvas-zoom,1))] bottom-0 flex flex-col justify-between">
         <motion.div
           ref={isSelected ? setTab : undefined}
           {...fade}

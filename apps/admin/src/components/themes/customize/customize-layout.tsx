@@ -297,7 +297,8 @@ export default function CustomizeLayout({
       className={cn(
         'shrink-0 overflow-clip bg-card',
         !phone && 'mx-auto',
-        !fullBleed && !phone && 'rounded-[0.625rem] shadow-popover',
+        // Flush with the bottom of the window like Shopify's: rounded only at the top.
+        !fullBleed && !phone && 'rounded-t-[0.625rem] shadow-popover',
         resize && `transition-[width] ${resize}`,
         room.width === 0 && 'invisible',
         loading && 'pointer-events-none opacity-60 transition-opacity duration-200',
@@ -390,7 +391,9 @@ export default function CustomizeLayout({
                         data-canvas-stage=""
                         className={cn(
                           'flex min-h-0 min-w-0 flex-1 overflow-x-auto overflow-y-hidden',
-                          !view.full && 'p-3 px-6',
+                          // The page runs to the bottom edge (no strip under it); the phone
+                          // keeps room round its body.
+                          !view.full && (phone ? 'p-3 px-6' : 'px-6 pt-3'),
                         )}
                       >
                         {phone ? <PhoneBody>{canvas}</PhoneBody> : canvas}
