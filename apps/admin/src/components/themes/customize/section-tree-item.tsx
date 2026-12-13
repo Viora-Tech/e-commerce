@@ -93,8 +93,9 @@ export default function SectionTreeItem({
   const liquidBlocks = useLiquidBlocks()
   const storeMenus = useStoreMenus()
   const hovered = useLayerHovered(section.props.id)
-  // Containers start open, so what they hold is visible; sections with blocks start closed.
-  const [open, setOpen] = useState(() => hasSlots(fields as SlotFields))
+  // Sections start closed (Shopify), unless picked; containers inside an opened section start
+  // open, so what they hold is visible. The effect below opens any row holding the selection.
+  const [open, setOpen] = useState(() => (depth === 0 ? selected : hasSlots(fields as SlotFields)))
   const [savingCopy, setSavingCopy] = useState(false)
   // A block inside this one is selected (from the canvas, a shortcut or the URL): open the row so
   // the selected row shows; the same for one of its list items picked on the canvas.
