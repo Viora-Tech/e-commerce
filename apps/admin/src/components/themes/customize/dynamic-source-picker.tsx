@@ -1,54 +1,72 @@
 'use client'
 
-import { optionsFor, type SettingKind, type SourceOption } from '@commerce/core/dynamic-sources'
+import {
+  optionsFor,
+  type SettingKind,
+  type SourceOption,
+  type SourceValues,
+} from '@commerce/core/dynamic-sources'
 import type { TemplateKey } from '@commerce/core/theme'
-import { DynamicSource, SearchX } from '@commerce/ui/icons'
-import { Button } from '@commerce/ui/shadcn/button'
-import { Dialog, DialogDescription, DialogTitle } from '@commerce/ui/shadcn/dialog'
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@commerce/ui/shadcn/command'
+import { Popover, PopoverContent } from '@commerce/ui/shadcn/popover'
 import { Spinner } from '@commerce/ui/shadcn/spinner'
-import { type KeyboardEvent, useEffect, useId, useState } from 'react'
-import SearchField from '@/components/fields/search-field'
-import DialogContent from '@/components/layout/dialog-content'
-import DialogFooter from '@/components/layout/dialog-footer'
-import DialogHeader from '@/components/layout/dialog-header'
+import { useEffect, useState } from 'react'
 import { dynamicSourcePickerContent } from '@/data/dynamic-sources'
 import { useCopy } from '@/hooks/use-copy'
-import { groupSources, sectionPaths, startsOpen } from '@/lib/dynamic-source-groups'
-import { loadCatalog, optionParts } from '@/lib/dynamic-sources'
-import DynamicSourcePickerGroup from './dynamic-source-picker-group'
+import { hasHiddenEntries, pickerGroups } from '@/lib/dynamic-source-groups'
+import {
+  loadCatalog,
+  loadValues,
+  optionParts,
+  sourcePreview,
+  useDynamicSourceScope,
+} from '@/lib/dynamic-sources'
+import DynamicSourceMatch from './dynamic-source-match'
 
 type DynamicSourcePickerProps = {
   kind: SettingKind
   template: TemplateKey
   /** The source the setting reads now, ticked in the list. */
   current: string | null
+  /** The button the popover opens beside (the field's connect button or its chip). */
+  anchor: Element | null
   onPick: (path: string) => void
   onClose: () => void
 }
+
+/** How many rows get a preview of their real value (one request per batch). */
+const PREVIEW_ROWS = 60
 
 /** A row's own name: "Title", "Care instructions", "Answer". */
 const labelOf = (option: SourceOption) => optionParts(option).at(-1) || option.path
 
 /**
- * "Connect dynamic source": the store data this setting can show, one tap to
- * pick. Only sources of a fitting type are listed (an image setting sees image
- * sources only), in folding sections per source type, searchable, and driven
- * from the search box with the arrow keys and Enter.
+ * "Connect dynamic source", Shopify's way: a compact popover beside the field, not a modal. The
+ * page's own resource first (a product template's product, then its metafields), then the
+ * store; content type entries show when searched for. Only sources whose type fits the setting
+ * are listed, each with a preview of its real value; ↑ ↓ and Enter pick (cmdk).
  */
 export default function DynamicSourcePicker({
   kind,
   template,
   current,
+  anchor,
   onPick,
   onClose,
 }: DynamicSourcePickerProps) {
   // Hooks
   const copy = useCopy(dynamicSourcePickerContent)
-  const baseId = useId()
+  const scope = useDynamicSourceScope()
   const [catalog, setCatalog] = useState<SourceOption[] | 'loading' | 'failed'>('loading')
   const [query, setQuery] = useState('')
-  const [folded, setFolded] = useState<Record<string, boolean>>({})
-  const [active, setActive] = useState<string | null>(current)
+  const [values, setValues] = useState<SourceValues>({})
 
   useEffect(() => {
     let alive = true
@@ -61,130 +79,111 @@ export default function DynamicSourcePicker({
     }
   }, [template])
 
-  // Helpers
-  const idOf = (path: string) => `${baseId}-${path}`
-  const isOpen = (key: string) => {
-    if (query.trim()) return true
-    const section = all.find((s) => s.key === key)
-    return folded[key] ?? (section ? startsOpen(section, current, all.length) : true)
-  }
-  const moveTo = (path: string | undefined) => {
-    if (!path) return
-    setActive(path)
-    document.getElementById(idOf(path))?.scrollIntoView({ block: 'nearest' })
-  }
-
-  // Event handlers
-  const handleQuery = (next: string) => {
-    setQuery(next)
-    setActive(groupSources(options, labelOf, copy.sections, next).flatMap(sectionPaths)[0] ?? null)
-  }
-  const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    const at = active ? visible.indexOf(active) : -1
-    if (e.key === 'ArrowDown') {
-      e.preventDefault()
-      moveTo(visible[Math.min(at + 1, visible.length - 1)])
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault()
-      moveTo(visible[Math.max(at - 1, 0)])
-    } else if (e.key === 'Home' && !query) {
-      e.preventDefault()
-      moveTo(visible[0])
-    } else if (e.key === 'End' && !query) {
-      e.preventDefault()
-      moveTo(visible.at(-1))
-    } else if (e.key === 'Enter' && active && at !== -1) {
-      e.preventDefault()
-      onPick(active)
+  // The real values of the rows on show (the previewed product or collection, the store).
+  useEffect(() => {
+    if (!Array.isArray(catalog)) return
+    const shown = pickerGroups(optionsFor(catalog, kind), labelOf, copy.sections, query, current)
+      .flatMap((g) => g.rows.map((r) => r.path))
+      .slice(0, PREVIEW_ROWS)
+    let alive = true
+    void loadValues(shown, scope).then((next) => alive && setValues(next))
+    return () => {
+      alive = false
     }
-  }
-  const handleToggle = (key: string) => setFolded((f) => ({ ...f, [key]: !isOpen(key) }))
+  }, [catalog, kind, query, current, scope, copy.sections])
 
   // Render logic
   const options = Array.isArray(catalog) ? optionsFor(catalog, kind) : []
-  const all = groupSources(options, labelOf, copy.sections)
-  const sections = groupSources(options, labelOf, copy.sections, query)
-  const visible = sections.filter((s) => isOpen(s.key)).flatMap(sectionPaths)
-  const activeId = active && visible.includes(active) ? idOf(active) : undefined
-  const listId = `${baseId}-list`
+  const groups = pickerGroups(options, labelOf, copy.sections, query, current)
+  const hidden = hasHiddenEntries(options, query)
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent panel className="h-[min(85svh,40rem)]">
-        <DialogHeader className="gap-3 border-b">
-          <DialogTitle>{copy.title}</DialogTitle>
-          <DialogDescription>{copy.intro[kind]}</DialogDescription>
-          <SearchField
+    <Popover open onOpenChange={(open) => !open && onClose()}>
+      <PopoverContent
+        anchor={anchor}
+        side="left"
+        align="start"
+        sideOffset={12}
+        collisionPadding={12}
+        className="w-80 gap-0 p-0"
+      >
+        <div className="flex flex-col gap-0.5 px-3 pt-3">
+          <p className="text-body-strong text-foreground">{copy.title}</p>
+          <p className="text-caption text-muted-foreground">{copy.intro[kind]}</p>
+        </div>
+        <Command shouldFilter={false} className="p-1.5">
+          <CommandInput
             value={query}
-            onChange={(e) => handleQuery(e.target.value)}
-            onKeyDown={handleKeyDown}
+            onValueChange={setQuery}
             placeholder={copy.search}
             aria-label={copy.search}
-            role="combobox"
-            aria-expanded
-            aria-controls={listId}
-            aria-activedescendant={activeId}
-            aria-autocomplete="list"
             autoFocus
           />
-        </DialogHeader>
-
-        <div id={listId} role="listbox" className="min-h-0 flex-1 overflow-y-auto p-2">
-          {catalog === 'loading' ? (
-            <p className="flex h-40 items-center justify-center gap-2 text-body text-muted-foreground">
-              <Spinner />
-              {copy.loading}
+          <CommandList className="max-h-[min(60svh,24rem)]">
+            {catalog === 'loading' ? (
+              <p className="flex h-24 items-center justify-center gap-2 text-caption text-muted-foreground">
+                <Spinner />
+                {copy.loading}
+              </p>
+            ) : catalog === 'failed' ? (
+              <p className="flex h-24 items-center justify-center text-caption text-destructive">
+                {copy.failed}
+              </p>
+            ) : options.length === 0 ? (
+              <div className="flex flex-col gap-1 px-3 py-6 text-center">
+                <p className="text-body-strong text-foreground">{copy.empty}</p>
+                <p className="text-caption text-muted-foreground">{copy.emptyHelp}</p>
+              </div>
+            ) : (
+              <>
+                <CommandEmpty>
+                  <span className="block text-caption text-muted-foreground">
+                    {copy.noMatch(query.trim())}
+                  </span>
+                </CommandEmpty>
+                {groups.map((group) => (
+                  <CommandGroup key={group.key} heading={group.title}>
+                    {group.rows.map((row) => {
+                      const preview = sourcePreview(values[row.path])
+                      return (
+                        <CommandItem
+                          key={row.path}
+                          value={row.path}
+                          data-checked={row.path === current}
+                          onSelect={() => onPick(row.path)}
+                          className="gap-2"
+                        >
+                          <span className="min-w-0 shrink-0 truncate text-foreground">
+                            <DynamicSourceMatch text={row.label} query={query} />
+                          </span>
+                          {preview && 'text' in preview ? (
+                            <span className="ml-auto min-w-0 truncate text-caption text-muted-foreground">
+                              {preview.text}
+                            </span>
+                          ) : null}
+                          {preview && 'image' in preview ? (
+                            // biome-ignore lint/performance/noImgElement: a tiny preview of a store file, any host
+                            <img
+                              src={preview.image}
+                              alt=""
+                              className="ml-auto size-6 shrink-0 rounded-sm object-cover"
+                            />
+                          ) : null}
+                        </CommandItem>
+                      )
+                    })}
+                  </CommandGroup>
+                ))}
+              </>
+            )}
+          </CommandList>
+          {hidden ? (
+            <p className="border-t border-border/70 px-2.5 pt-2 pb-1 text-caption text-muted-foreground">
+              {copy.entriesHint}
             </p>
-          ) : catalog === 'failed' ? (
-            <p className="flex h-40 items-center justify-center text-body text-destructive">
-              {copy.failed}
-            </p>
-          ) : options.length === 0 ? (
-            <div className="flex h-48 flex-col items-center justify-center gap-2 px-6 text-center">
-              <span className="flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
-                <DynamicSource aria-hidden className="size-5" />
-              </span>
-              <p className="text-body-strong text-foreground">{copy.empty}</p>
-              <p className="max-w-sm text-caption text-muted-foreground">{copy.emptyHelp}</p>
-            </div>
-          ) : sections.length === 0 ? (
-            <div className="flex h-48 flex-col items-center justify-center gap-2 px-6 text-center">
-              <span className="flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
-                <SearchX aria-hidden className="size-5" />
-              </span>
-              <p className="text-body-strong text-foreground">{copy.noMatch(query.trim())}</p>
-              <p className="max-w-sm text-caption text-muted-foreground">{copy.noMatchHelp}</p>
-              <Button type="button" variant="ghost" size="sm" onClick={() => handleQuery('')}>
-                {copy.clear}
-              </Button>
-            </div>
-          ) : (
-            <div className="flex flex-col gap-1">
-              {sections.map((section) => (
-                <DynamicSourcePickerGroup
-                  key={section.key}
-                  section={section}
-                  open={isOpen(section.key)}
-                  query={query.trim()}
-                  current={current}
-                  active={active}
-                  idOf={idOf}
-                  onToggle={() => handleToggle(section.key)}
-                  onPick={onPick}
-                  onHover={setActive}
-                />
-              ))}
-            </div>
-          )}
-        </div>
-
-        <DialogFooter className="items-center sm:justify-between">
-          <span className="hidden text-caption text-muted-foreground sm:block">{copy.keys}</span>
-          <Button type="button" variant="outline" onClick={onClose}>
-            {copy.cancel}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          ) : null}
+        </Command>
+      </PopoverContent>
+    </Popover>
   )
 }

@@ -46,7 +46,8 @@ export default function DynamicSourceField({
   // Hooks
   const copy = useCopy(dynamicSourcesContent)
   const scope = useDynamicSourceScope()
-  const [picking, setPicking] = useState(false)
+  /** The button the picker opens beside, while it is open. */
+  const [picking, setPicking] = useState<Element | null>(null)
   const [catalog, setCatalog] = useState<SourceOption[] | null>(null)
 
   // The chip names its source from the template's catalog (fetched once per template).
@@ -65,7 +66,7 @@ export default function DynamicSourceField({
 
   // Event handlers
   const handlePick = (path: string) => {
-    setPicking(false)
+    setPicking(null)
     const kind = settingKindOf(field, name)
     if (kind) onChange(connect(path, kind, value))
   }
@@ -85,8 +86,9 @@ export default function DynamicSourceField({
       kind={kind}
       template={scope.template}
       current={bound ? value.$source : null}
+      anchor={picking}
       onPick={handlePick}
-      onClose={() => setPicking(false)}
+      onClose={() => setPicking(null)}
     />
   ) : null
 
@@ -96,7 +98,7 @@ export default function DynamicSourceField({
         <DynamicSourceChip
           name={sourceName(value.$source, catalog)}
           disabled={readOnly}
-          onChange={() => setPicking(true)}
+          onChange={(button) => setPicking(button)}
           onDisconnect={handleDisconnect}
         />
         <p className="text-micro leading-4 text-muted-foreground">{copy.fallbackNote}</p>
@@ -113,7 +115,7 @@ export default function DynamicSourceField({
             type="button"
             variant="ghost"
             size="icon-xs"
-            onClick={() => setPicking(true)}
+            onClick={(e) => setPicking(e.currentTarget)}
             disabled={readOnly}
             aria-label={copy.connect}
             title={copy.connect}

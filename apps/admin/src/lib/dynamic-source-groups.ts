@@ -1,115 +1,90 @@
 import type { SourceOption } from '@commerce/core/dynamic-sources'
 
 /**
- * How "Connect dynamic source" lays out the catalog: one section per source type
- * (Product, Collection, Store, then each content type), and inside a content type
- * one row per entry with its fields beside it. Pure, so the picker only renders.
+ * How "Connect dynamic source" lays out the catalog, Shopify's way: the page's own resource
+ * first (a product template's product fields, then its metafields; a collection's likewise),
+ * then the store. Content type entries (metaobjects, e.g. the categories an import brings in)
+ * are not listed by default: they show when searched for, or when one is the connected source.
+ * Pure, so the picker only renders.
  */
-
-export type SourceSectionKind = 'product' | 'collection' | 'shop' | 'metaobject'
 
 /** One pickable source: what gets inserted (`path`) and what the row reads. */
 export type SourceRow = { path: string; label: string }
 
-/** A content type entry ("Large") and the fields of it that fit the setting. */
-type SourceEntry = { key: string; name: string; fields: SourceRow[] }
+/** A heading and its rows: "Product", "Product metafields", "Store", "Colour · Black". */
+export type PickerGroup = { key: string; title: string; rows: SourceRow[] }
 
-export type SourceSection = {
-  key: string
-  kind: SourceSectionKind
-  title: string
-  /** Product, collection and store fields. Empty for content types. */
-  rows: SourceRow[]
-  /** Content type entries. Empty for the other kinds. */
-  entries: SourceEntry[]
-}
-
-type SourceSectionTitles = Record<Exclude<SourceSectionKind, 'metaobject'>, string>
-
-const KIND: Record<SourceOption['group'], SourceSectionKind> = {
-  product: 'product',
-  product_metafields: 'product',
-  collection: 'collection',
-  collection_metafields: 'collection',
-  shop: 'shop',
-  metaobject: 'metaobject',
+export type PickerTitles = {
+  product: string
+  productMetafields: string
+  collection: string
+  collectionMetafields: string
+  shop: string
 }
 
 const has = (text: string, q: string) => text.toLowerCase().includes(q)
 
+const groupKey = (option: SourceOption): string => {
+  if (option.group !== 'metaobject') return option.group
+  const [, type = '', handle = ''] = option.path.split('.')
+  return `metaobject:${type}:${handle}`
+}
+
+const groupTitle = (option: SourceOption, titles: PickerTitles): string => {
+  switch (option.group) {
+    case 'product':
+      return titles.product
+    case 'product_metafields':
+      return titles.productMetafields
+    case 'collection':
+      return titles.collection
+    case 'collection_metafields':
+      return titles.collectionMetafields
+    case 'shop':
+      return titles.shop
+    default:
+      return [option.definition, option.entry].filter(Boolean).join(' · ')
+  }
+}
+
 /**
- * Sections in catalog order. With a `query`, a section whose title matches keeps
- * everything, an entry whose name matches keeps all its fields, otherwise only
- * matching fields stay; empty sections and entries drop out.
+ * The picker's groups in catalog order (resource, its metafields, store, then entries). With a
+ * `query` every source is searched, content type entries included: a group whose title matches
+ * keeps all its rows, otherwise only matching rows stay. Without one, entries are left out
+ * unless one holds the `current` source.
  */
-export function groupSources(
+export function pickerGroups(
   options: readonly SourceOption[],
   labelOf: (option: SourceOption) => string,
-  titles: SourceSectionTitles,
+  titles: PickerTitles,
   query = '',
-): SourceSection[] {
-  const sections = new Map<string, SourceSection>()
-  for (const option of options) {
-    const kind = KIND[option.group]
-    const [, type = '', handle = ''] = option.path.split('.')
-    const key = kind === 'metaobject' ? `metaobject:${type}` : kind
-    let section = sections.get(key)
-    if (!section) {
-      const title = kind === 'metaobject' ? option.definition || type : titles[kind]
-      section = { key, kind, title, rows: [], entries: [] }
-      sections.set(key, section)
-    }
-    const row = { path: option.path, label: labelOf(option) }
-    if (kind !== 'metaobject') {
-      section.rows.push(row)
-      continue
-    }
-    const entry = section.entries.find((e) => e.key === handle)
-    if (entry) entry.fields.push(row)
-    else section.entries.push({ key: handle, name: option.entry || handle, fields: [row] })
-  }
-
+  current: string | null = null,
+): PickerGroup[] {
   const q = query.trim().toLowerCase()
-  if (!q) return [...sections.values()]
-  const out: SourceSection[] = []
-  for (const section of sections.values()) {
-    if (has(section.title, q)) {
-      out.push(section)
-      continue
+  const currentGroup = options.find((o) => o.path === current)
+  const keep = currentGroup ? groupKey(currentGroup) : null
+  const groups = new Map<string, PickerGroup>()
+  for (const option of options) {
+    const key = groupKey(option)
+    if (option.group === 'metaobject' && !q && key !== keep) continue
+    let group = groups.get(key)
+    if (!group) {
+      group = { key, title: groupTitle(option, titles), rows: [] }
+      groups.set(key, group)
     }
-    const rows = section.rows.filter((r) => has(r.label, q))
-    const entries = section.entries.flatMap((e) => {
-      if (has(e.name, q)) return [e]
-      const fields = e.fields.filter((f) => has(f.label, q))
-      return fields.length ? [{ ...e, fields }] : []
-    })
-    if (rows.length || entries.length) out.push({ ...section, rows, entries })
+    group.rows.push({ path: option.path, label: labelOf(option) })
   }
-  return out
+  if (!q) return [...groups.values()]
+  return [...groups.values()].flatMap((group) => {
+    if (has(group.title, q)) return [group]
+    const rows = group.rows.filter((r) => has(r.label, q))
+    return rows.length ? [{ ...group, rows }] : []
+  })
 }
 
-/** Every path a section offers, in the order it shows them. */
-export const sectionPaths = (section: SourceSection): string[] => [
-  ...section.rows.map((r) => r.path),
-  ...section.entries.flatMap((e) => e.fields.map((f) => f.path)),
-]
-
-/** How many sources a section holds, for its header count. */
-export const sectionSize = (section: SourceSection): number => sectionPaths(section).length
-
-/**
- * Whether a section starts open: the page's own product or collection and the
- * store always do, a content type only when it holds the connected source or is
- * the only thing to pick from.
- */
-export function startsOpen(
-  section: SourceSection,
-  current: string | null,
-  sectionCount: number,
-): boolean {
-  if (section.kind !== 'metaobject' || sectionCount === 1) return true
-  return current !== null && sectionPaths(section).includes(current)
-}
+/** Whether the store has content type entries that fit but are left out until searched. */
+export const hasHiddenEntries = (options: readonly SourceOption[], query: string): boolean =>
+  !query.trim() && options.some((o) => o.group === 'metaobject')
 
 /** `text` split around each case-insensitive match of `query`, for highlighting. */
 export function splitMatch(text: string, query: string): { text: string; match: boolean }[] {

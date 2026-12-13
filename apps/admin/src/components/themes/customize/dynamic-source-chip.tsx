@@ -9,7 +9,8 @@ type DynamicSourceChipProps = {
   /** "Product › Title". */
   name: string
   disabled?: boolean | undefined
-  onChange: () => void
+  /** Gets the chip's button, for the picker to open beside it. */
+  onChange: (button: HTMLElement) => void
   onDisconnect: () => void
 }
 
@@ -25,7 +26,7 @@ export default function DynamicSourceChip({
     <div className="flex min-h-8 items-center gap-1 rounded-lg border border-primary/40 bg-primary/5 pr-1 pl-2.5">
       <button
         type="button"
-        onClick={onChange}
+        onClick={(e) => onChange(e.currentTarget)}
         disabled={disabled}
         title={copy.change}
         className="flex min-w-0 flex-1 items-center gap-2 rounded-md py-1.5 text-left text-caption font-normal text-foreground focus-visible:ring-2 focus-visible:ring-ring/70 focus-visible:outline-none"

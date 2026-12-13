@@ -135,3 +135,30 @@ export function optionParts(option: SourceOption): string[] {
       return [copy.groups[option.group], option.label ?? field]
   }
 }
+
+/** What a picker row shows of a source's real value: a short text, or a picture's url. */
+export function sourcePreview(
+  entry: SourceValues[string] | undefined,
+): { text: string } | { image: string } | null {
+  const value = entry?.value
+  if (value === null || value === undefined || value === '') return null
+  if (typeof value === 'number' || typeof value === 'boolean') return { text: String(value) }
+  if (typeof value === 'string') {
+    const text = value
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+    return text ? { text } : null
+  }
+  if (typeof value === 'object') {
+    const obj = value as Record<string, unknown>
+    if (typeof obj.url === 'string' && obj.url && entry?.type.includes('file'))
+      return { image: obj.url }
+    for (const key of ['title', 'label', 'text', 'url', 'amount']) {
+      const v = obj[key]
+      if (typeof v === 'string' && v) return { text: v }
+      if (typeof v === 'number') return { text: String(v) }
+    }
+  }
+  return null
+}
