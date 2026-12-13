@@ -14,6 +14,7 @@ import { useRouter } from 'next/navigation'
 import { useEffect } from 'react'
 import { designFrameHref } from '@/lib/liquid-design-links'
 import {
+  clickIntent,
   clickTarget,
   placeSection,
   planDesignUpdate,
@@ -70,9 +71,10 @@ async function renderSections(
  * sends, firing Shopify's theme editor events (`lib/liquid-design-mode.ts`), and draws the
  * editor's hover and selection marks (`lib/liquid-design-overlay.ts`).
  *
- * Inspector on: a click selects its section in the editor; links and forms stay put.
- * Inspector off: store links open in the frame with the preview kept on, and the editor follows
- * (`theme-design:ready` carries the page).
+ * Inspector on (Shopify's rule, `clickIntent`): the first click on a section or block only selects
+ * it in the editor; once it is selected, clicks work as on the store. Inspector off: every click
+ * works as on the store. Store links open in the frame with the preview kept on, and the editor
+ * follows (`theme-design:ready` carries the page).
  */
 export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDesignModeProps) {
   // Hooks
@@ -167,26 +169,35 @@ export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDes
       overlay.setEnabled(inspector)
       queue = queue.then(() => apply(data)).catch(() => undefined)
     }
+    /** The selection a click on `target` would act on (`clickIntent`). */
+    const intentAt = (target: Element | null) =>
+      clickIntent(clickTarget(target), selected, inspector)
+    // First, before the page's own handlers (window, capture): a click on something not yet
+    // selected only selects it, and nothing on the page sees it (Shopify's first click).
+    const handleSelectClick = (event: MouseEvent) => {
+      if (inOverlay(event.target)) return
+      const target = event.target instanceof Element ? event.target : null
+      const hit = clickTarget(target)
+      if (clickIntent(hit, selected, inspector) !== 'select' || !hit) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      post({ type: 'theme-design:clicked', ...hit })
+    }
+    // Otherwise the click works as on the store; a link opens its page here with the preview kept.
     const handleClick = (event: MouseEvent) => {
       if (inOverlay(event.target)) return
       const target = event.target instanceof Element ? event.target : null
       const link = target?.closest<HTMLAnchorElement>('a[href]')
-      if (!inspector) {
-        if (!link || event.defaultPrevented) return
-        event.preventDefault()
-        const to = designFrameHref(link.href, window.location.href, token)
-        if (to) window.location.assign(to)
-        return
-      }
-      if (link) event.preventDefault()
-      const hit = clickTarget(target)
-      if (!hit) return
-      post({ type: 'theme-design:clicked', ...hit })
+      if (!link || event.defaultPrevented) return
+      event.preventDefault()
+      const to = designFrameHref(link.href, window.location.href, token)
+      if (to) window.location.assign(to)
     }
     const handleSubmit = (event: SubmitEvent) => {
       const form = event.target instanceof HTMLFormElement ? event.target : null
-      // Inspector off: a search (GET) form keeps the preview on; anything else stays put.
-      if (!inspector && form && form.method.toLowerCase() === 'get') {
+      // Acting (Inspector off, or its section selected): a search (GET) form keeps the preview
+      // on; anything else stays put.
+      if (form && intentAt(form) === 'act' && form.method.toLowerCase() === 'get') {
         const to = designFrameHref(form.action || window.location.href, window.location.href, token)
         if (to) {
           for (const [name, value] of new URL(to).searchParams) {
@@ -227,6 +238,7 @@ export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDes
     }
 
     window.addEventListener('message', handleMessage)
+    window.addEventListener('click', handleSelectClick, true)
     document.addEventListener('click', handleClick, true)
     document.addEventListener('submit', handleSubmit, true)
     document.addEventListener('pointerover', handlePointer, true)
@@ -238,6 +250,7 @@ export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDes
     })
     return () => {
       window.removeEventListener('message', handleMessage)
+      window.removeEventListener('click', handleSelectClick, true)
       document.removeEventListener('click', handleClick, true)
       document.removeEventListener('submit', handleSubmit, true)
       document.removeEventListener('pointerover', handlePointer, true)

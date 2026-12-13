@@ -85,6 +85,24 @@ export function clickTarget(
   }
 }
 
+/**
+ * What a click on the page does in Customize's canvas, Shopify's rule: the first click on
+ * something only selects what owns it (its block, else its section) and opens its settings; once
+ * that is selected, a click works as on the store (a link opens its page in the canvas, a carousel
+ * arrow slides, a tab switches). Inspector off: every click works as on the store. A click outside
+ * every section (an open drawer, a popup) works too.
+ */
+export function clickIntent(
+  hit: { sectionId: string; blockId: string | null } | null,
+  selected: DesignModeSelection,
+  inspector: boolean,
+): 'act' | 'select' {
+  if (!inspector || !hit) return 'act'
+  if (!selected || selected.sectionId !== hit.sectionId) return 'select'
+  // A block is its own thing to select; the section's own parts follow the section.
+  return (hit.blockId ?? null) === (selected.blockId ?? null) ? 'act' : 'select'
+}
+
 /** Fires one of Shopify's editor events on `el`, bubbling, as Shopify's editor does. */
 function fire(el: Element, name: string, detail: Record<string, unknown>): void {
   el.dispatchEvent(new CustomEvent(`shopify:${name}`, { bubbles: true, detail }))
