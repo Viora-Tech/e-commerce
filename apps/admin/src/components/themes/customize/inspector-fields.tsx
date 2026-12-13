@@ -85,10 +85,12 @@ export default function InspectorFields({ fields }: InspectorFieldsProps) {
   const own = items.filter(([name]) => !advanced.has(name))
   const shared = items.filter(([name]) => advanced.has(name))
 
+  // One column with the fields' own gap between the section's fields and the folded rows, so
+  // the last field (a list's "Add item" buttons, say) never touches the first row's line.
   return (
-    <>
+    <div className="flex flex-col gap-3.5">
       {own.length > 0 ? <div className="flex flex-col gap-3.5">{marked(own)}</div> : null}
       {shared.length > 0 ? <div className="flex flex-col">{marked(shared)}</div> : null}
-    </>
+    </div>
   )
 }
