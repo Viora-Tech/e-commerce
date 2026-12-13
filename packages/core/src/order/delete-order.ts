@@ -6,6 +6,7 @@ import type { StoreContext } from '../context'
 import { CommerceError } from '../errors'
 import { orderDeletable } from './edit-rules'
 import { purgeOrderRows } from './order-purge'
+import { orderRowsElsewhere, purgeOrderRowsElsewhere } from './store-scope'
 
 /** Why an order cannot be deleted, in the words the admin shows. */
 export class OrderNotDeletable extends CommerceError {
@@ -49,6 +50,13 @@ function assertNoGstDocuments(docs: readonly GstDoc[], storeId: string): void {
     )
   }
 }
+
+/** Rows of the order under another store that Delete order never removes, in the admin's words. */
+const KEPT_ELSEWHERE = {
+  order_line: 'items',
+  return_request: 'a return',
+  invoice_numbered: 'a numbered GST document',
+} as const
 
 export type DeletedOrder = {
   id: string
@@ -102,6 +110,18 @@ export async function deleteOrder(
     )
   }
   assertNoGstDocuments(await gstDocuments(tx, storeId, o.id), storeId)
+  // Rows of this order written under another store (Claw #2573, 10 Dec 2026) would block the
+  // delete through their foreign keys: they go too, unless they must be kept.
+  const elsewhere = await orderRowsElsewhere(ctx, o.id)
+  const kept = elsewhere.filter((k) => k in KEPT_ELSEWHERE)
+  if (kept.length) {
+    throw new OrderNotDeletable(
+      'ORDER_ROWS_OTHER_STORE',
+      `This order has ${kept.map((k) => KEPT_ELSEWHERE[k as keyof typeof KEPT_ELSEWHERE]).join(' and ')} saved under another of your stores, so it can't be deleted here. Archive it instead.`,
+      storeId,
+    )
+  }
+  if (elsewhere.length) await purgeOrderRowsElsewhere(ctx, o.id)
 
   await purgeOrderRows(ctx, [o.id])
   await tx.delete(order).where(and(eq(order.id, o.id), eq(order.storeId, storeId)))

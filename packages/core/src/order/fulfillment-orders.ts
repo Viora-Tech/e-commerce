@@ -35,6 +35,7 @@ import {
   unshipCommittedStock,
   writeOffCommittedStock,
 } from './committed-stock'
+import { adoptOrderParcels } from './store-scope'
 
 /** One order line's units placed at a location. */
 export type ParcelLineInput = {
@@ -214,6 +215,16 @@ export async function ensureFulfillmentOrders(ctx: StoreContext, orderId: string
     .where(eq(fulfillmentOrder.orderId, orderId))
     .limit(1)
   if (existing) return
+  // Parcels written under another store (Claw #2573, 10 Dec 2026) are invisible here: those at
+  // this store's locations come home; any left elsewhere mean no second set (the position is
+  // unique per order, so writing one was the 500 on Cancel).
+  if ((await adoptOrderParcels(ctx, orderId)) > 0) return
+  const [adopted] = await ctx.tx
+    .select({ id: fulfillmentOrder.id })
+    .from(fulfillmentOrder)
+    .where(eq(fulfillmentOrder.orderId, orderId))
+    .limit(1)
+  if (adopted) return
   const lines = await ctx.tx
     .select({
       id: orderLine.id,
