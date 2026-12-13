@@ -367,8 +367,21 @@ describe('bulk', () => {
       orderIds: ['o1'],
       courierOverrides: { o1: 'delhivery' },
       serviceOverrides: {},
+      serviceLabels: {},
       parcelIds: {},
     })
+  })
+
+  it("sends each picked service's name with its code, so a refusal names it (#2580)", () => {
+    const amazon = row({
+      providerId: 'rapidshyp',
+      serviceId: '8001',
+      providerLabel: 'Amazon Shipping Surface (RapidShyp)',
+    })
+    const plain = row({ providerId: 'delhivery' })
+    const r = bulkOrders({ o1: amazon, o2: plain })
+    expect(r.serviceOverrides).toEqual({ o1: '8001' })
+    expect(r.serviceLabels).toEqual({ o1: 'Amazon Shipping Surface (RapidShyp)' })
   })
 
   it('each booked order names the parcel it was quoted for', () => {

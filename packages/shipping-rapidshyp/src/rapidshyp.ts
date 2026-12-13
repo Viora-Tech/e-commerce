@@ -58,7 +58,9 @@
  *    in RapidShyp's docs. `track()` is real and confirmed, so the tracking
  *    job's regular poll (packages/core/src/shipping - `listOpenShipments`)
  *    is how this store learns about scans; there is no `parseWebhook` here.
- *  - Wallet balance: no endpoint documented. Left manual, per the PR.
+ *  - Wallet balance: no endpoint documented (every page of the docs sitemap re-checked 13 Dec
+ *    2026). A booking refused for the wallet is read from RapidShyp's remark instead
+ *    (`./wallet`); the Shipments wallet strip stays manual for RapidShyp.
  *  - `actualCharge` (the billed charge read back after booking, 2 Dec 2026): no API gives it.
  *    Get Order Info's `shipping_charges` / `cod_charges` are the order's own amounts we sent,
  *    and GET Shipment Details (`/session/shipment/fetch_shipment_details_with_shipmetId`) is a
@@ -100,6 +102,7 @@ import { type BookingCalls, bookRapidshypShipment } from './booking'
 import { cancelRapidshypShipment } from './cancel'
 import { RAPIDSHYP_CAPABILITIES } from './client'
 import { eddDaysFromToday } from './edd'
+import { type LabelRead, type LabelResponse, readLabel } from './label'
 import { packageDetails } from './package'
 import { scheduleRapidshypPickups } from './pickup'
 import { explainRapidshypRemark, rapidshypRefusal } from './remarks'
@@ -112,6 +115,14 @@ import {
 } from './track'
 
 export const RAPIDSHYP_BASE_URL = 'https://api.rapidshyp.com'
+
+/**
+ * Pauses before asking Label PDF again when it gave no label yet: three asks in about 4.5 s, so
+ * a label RapidShyp is still making (a fresh booking, Amazon Shipping) is caught on Print label.
+ */
+export const LABEL_RETRY_WAITS_MS = [1500, 3000] as const
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 
 /** A PDF starts `%PDF` (an S3 error page is XML). */
 const isPdf = (b: Uint8Array) => b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46
@@ -129,7 +140,7 @@ export type RapidshypConfig = {
   baseUrl?: string | undefined
   /** Injected for tests; defaults to global fetch. */
   fetchImpl?: typeof fetch | undefined
-  /** Injected for tests: the pause between shipment id lookups (`./booking`). */
+  /** Injected for tests: the pause between shipment id lookups (`./booking`) and label asks. */
   wait?: ((ms: number) => Promise<void>) | undefined
 }
 
@@ -168,12 +179,6 @@ type SchedulePickupResponse = {
   awb?: string
   courierCode?: string
   courierName?: string
-}
-
-type LabelResponse = {
-  status?: boolean
-  remarks?: string
-  labelData?: Array<{ shipmentId?: string; labelURL?: string; labelRemarks?: string }>
 }
 
 type NdrActionResponse = { status?: string; remarks?: string }
@@ -493,11 +498,11 @@ export class RapidshypProvider implements ShippingProvider {
   }
 
   /**
-   * Label PDF API: the label's link for a shipment id. Its docs call it a GET with a JSON body
-   * (`{ shipmentId: [...] }`), which `fetch` cannot send, so it is posted; a 404/405 answer
+   * Label PDF API for shipment ids, read loosely (`./label`). Its docs call it a GET with a JSON
+   * body (`{ shipmentId: [...] }`), which `fetch` cannot send, so it is posted; a 404/405 answer
    * (the POST not routed) asks once more as a GET with the id in the query.
    */
-  async generateLabel(shipmentIds: string[]): Promise<string | undefined> {
+  private async askLabel(shipmentIds: string[]): Promise<LabelRead> {
     const result = await this.postJson<LabelResponse>('/rapidshyp/apis/v1/generate_label', {
       shipmentId: shipmentIds,
     }).catch((error: unknown) => {
@@ -507,41 +512,64 @@ export class RapidshypProvider implements ShippingProvider {
       const query = new URLSearchParams(shipmentIds.map((id) => ['shipmentId', id]))
       return this.getJson<LabelResponse>(`/rapidshyp/apis/v1/generate_label?${query}`)
     })
-    return result.labelData?.find((l) => l.labelURL)?.labelURL
+    return readLabel(result)
+  }
+
+  /** The label's link for a shipment id, if Label PDF gave one (booking keeps only https). */
+  async generateLabel(shipmentIds: string[]): Promise<string | undefined> {
+    return (await this.askLabel(shipmentIds)).url
+  }
+
+  /**
+   * Label PDF for one shipment, asked again after a short pause while it gives none
+   * (`LABEL_RETRY_WAITS_MS`). A call that fails outright is not retried. What the last answer
+   * said is kept in `said` for the staff message.
+   */
+  private async labelWithRetry(
+    shipmentId: string,
+    said: Map<string, string>,
+  ): Promise<LabelRead | undefined> {
+    const pause = this.config.wait ?? sleep
+    for (let attempt = 0; attempt <= LABEL_RETRY_WAITS_MS.length; attempt += 1) {
+      const waitMs = LABEL_RETRY_WAITS_MS[attempt - 1]
+      if (waitMs) await pause(waitMs)
+      const read = await this.askLabel([shipmentId])
+      if (read.url || read.pdf) return read
+      said.set(shipmentId, read.said)
+    }
+    return undefined
   }
 
   /**
    * The label PDF for a booked AWB, asked fresh each time (Print label, label sheets): its
-   * shipment id by AWB, Label PDF API's link, then the file behind it. Shipments booked while
-   * RapidShyp gave no label link have none stored, so this is how they print (23 Nov 2026).
+   * shipment id by AWB, Label PDF API's link (or inline PDF), then the file behind it. Shipments
+   * booked while RapidShyp gave no label link have none stored, so this is how they print
+   * (23 Nov 2026).
    *
    * With `ref.providerRef` (RapidShyp's order id, e.g. `2576-2` for a rebooked order) and no
    * label by AWB, the shipment is looked up again by order id (12 Dec 2026, order 2576: the AWB
-   * lookup picked a deallocated shipment). When both fail, the message names the order to
-   * download the label from in RapidShyp's panel.
+   * lookup picked a deallocated shipment). When both fail, the message carries what RapidShyp
+   * answered (#2580, 13 Dec 2026) and names the order to download the label from in its panel.
    */
   async getLabel(waybill: string, ref?: CancelRef): Promise<ShippingLabelDocument> {
     const orderId = ref?.providerRef?.trim()
     const byOrder = orderId && orderId !== waybill ? orderId : undefined
     const failures: unknown[] = []
+    const said = new Map<string, string>()
     const noted = (error: unknown) => {
       failures.push(error)
       return undefined
     }
-    const labelFor = (shipmentId: string) =>
-      this.generateLabel([shipmentId]).then(
-        (l) => (l && /^https:\/\//i.test(l) ? l : undefined),
-        noted,
-      )
+    const labelFor = (shipmentId: string) => this.labelWithRetry(shipmentId, said).catch(noted)
     const byAwb = await this.shipmentIdByAwb(waybill).catch(noted)
-    let link = byAwb ? await labelFor(byAwb) : undefined
+    let label = byAwb ? await labelFor(byAwb) : undefined
     let found = Boolean(byAwb)
-    if (!link && byOrder) {
+    if (!label && byOrder) {
       const other = await this.shipmentIdByOrder(byOrder, waybill).catch(noted)
-      if (other && other !== byAwb) link = await labelFor(other)
+      if (other && other !== byAwb) label = await labelFor(other)
       found ||= Boolean(other)
     }
-    if (!link) {
+    if (!label) {
       // A call that got no answer at all (timeout, outage, bad key) keeps its own kind.
       const failure = failures[0]
       if (!found && failure instanceof CourierError && failure.kind !== 'bad_response') {
@@ -550,15 +578,23 @@ export class RapidshypProvider implements ShippingProvider {
       const panel = byOrder
         ? ` Download it from the RapidShyp panel (order ${byOrder}) for now.`
         : ''
+      const answers = [...said].map(([id, s]) => `shipment ${id}: ${s}`)
+      const failed = failures.flatMap((f) =>
+        f instanceof CourierError ? [`${f.message}${f.reason ? ` (${f.reason})` : ''}`] : [],
+      )
+      const reason = [...answers, ...failed].join(' | ').slice(0, 600) || undefined
+      const heard = answers.length ? ` (RapidShyp said: ${answers.join(' | ').slice(0, 300)})` : ''
       throw new CourierError(
         'bad_response',
         this.id,
         found
-          ? `RapidShyp gave no label for AWB ${waybill} yet.${panel}`
+          ? `RapidShyp gave no label for AWB ${waybill} yet${heard}.${panel}`
           : `RapidShyp did not find a shipment for AWB ${waybill}.${panel}`,
+        { reason },
       )
     }
-    const res = await courierFetch(this.id, link, {
+    if (label.pdf) return { contentType: 'application/pdf', body: label.pdf }
+    const res = await courierFetch(this.id, label.url as string, {
       fetchImpl: this.fetchImpl,
       timeoutMs: COURIER_TIMEOUT_MS,
     })
@@ -586,6 +622,32 @@ export class RapidshypProvider implements ShippingProvider {
       cancel: (orderId) => this.cancel(orderId),
       schedulePickup: (shipmentId, awb) => this.schedulePickupForShipment(shipmentId, awb),
       generateLabel: (shipmentIds) => this.generateLabel(shipmentIds),
+      courierQuote: (input, courierCode) => this.courierQuote(input, courierCode),
+    }
+  }
+
+  /**
+   * The courier with this code on the parcel's route, from serviceability: its name and price.
+   * For refusal messages only (`./finish` `pickedCourier`), so "Amazon Shipping Surface", never
+   * "courier 8001", and the price the wallet must cover.
+   */
+  private async courierQuote(
+    input: CreateShipmentInput,
+    courierCode: string,
+  ): Promise<{ name?: string | undefined; pricePaise?: number | undefined } | undefined> {
+    const list = await this.serviceability({
+      originPincode: input.from.pincode || this.config.originPincode,
+      destinationPincode: input.to.pincode,
+      weightGrams: input.weightGrams,
+      declaredValue: input.valuePaise / 100,
+      cod: input.paymentMode === 'cod',
+    })
+    const hit = list.find((c) => String(c.courier_code ?? '') === courierCode)
+    if (!hit) return undefined
+    const price = Number(hit.total_freight)
+    return {
+      name: hit.courier_name?.trim() || undefined,
+      pricePaise: Number.isFinite(price) && price > 0 ? Math.round(price * 100) : undefined,
     }
   }
 

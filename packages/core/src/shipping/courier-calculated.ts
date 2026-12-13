@@ -243,7 +243,8 @@ export function withCourierPick<
   return {
     ...options,
     serviceId: pick.serviceId,
-    serviceLabel: options.serviceLabel ?? pick.serviceLabel,
+    // An empty name from the merchant's side still takes the pick's (refusal messages name it).
+    serviceLabel: options.serviceLabel?.trim() || pick.serviceLabel,
     ...(pick.carrier && !options.carrier ? { carrier: pick.carrier } : {}),
   }
 }

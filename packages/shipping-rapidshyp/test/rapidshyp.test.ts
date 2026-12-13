@@ -581,7 +581,10 @@ describe('RapidshypProvider createShipment (wrapper API)', () => {
         serviceId: 'BD',
         pushed: { externalOrderId: '2471', externalShipmentId: 'ship-9' },
       }),
-    ).rejects.toMatchObject({ kind: 'rejected', message: expect.stringContaining('courier BD') })
+    ).rejects.toMatchObject({
+      kind: 'rejected',
+      message: expect.stringContaining('RapidShyp code BD'),
+    })
     expect(f.calls.some((c) => c.url.pathname.endsWith('/cancel_order'))).toBe(false)
   })
 
@@ -813,7 +816,7 @@ describe('RapidshypProvider order ids', () => {
     const paths = (f: ReturnType<typeof fakeFetch>) =>
       f.calls.map((c) => c.url.pathname.split('/').pop())
     const manual =
-      'Order 2526 is already on RapidShyp from an earlier booking. Open order 2526 in RapidShyp (Orders, search 2526) and assign EKart Surface 2 Kg (RapidShyp) there, then add its AWB here with Ship › Shipped yourself.'
+      'Order 2526 is already on RapidShyp from an earlier booking. Open order 2526 in RapidShyp (Orders, search 2526) and assign EKart Surface 2 Kg there, then add its AWB here with Ship › Shipped yourself.'
 
     it('finds that order and puts the picked courier on it, never a second copy', async () => {
       const f = fakeFetch({
@@ -1930,7 +1933,11 @@ describe('RapidshypProvider getLabel', () => {
       }),
     )
     await expect(
-      new RapidshypProvider({ ...config, fetchImpl: noLabel.impl }).getLabel('AWB9'),
+      new RapidshypProvider({
+        ...config,
+        fetchImpl: noLabel.impl,
+        wait: async () => {},
+      }).getLabel('AWB9'),
     ).rejects.toThrow(/no label/)
 
     const xml = fakeFetch(

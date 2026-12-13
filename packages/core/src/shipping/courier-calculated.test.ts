@@ -213,6 +213,22 @@ describe('courier-calculated rates', () => {
       withCourierPick<{ serviceId?: string | undefined }>({}, shipping, 'fedex').serviceId,
     ).toBeUndefined()
   })
+
+  it('an empty name from the booking still takes the pick’s, so a refusal names the courier', () => {
+    const shipping = {
+      courier: {
+        appId: 'rapidshyp',
+        serviceId: '8001',
+        serviceLabel: 'Amazon Shipping Surface',
+        carrier: null,
+        courierCostPaise: 5041,
+        handlingFeePaise: 0,
+      },
+    }
+    expect(withCourierPick({ serviceLabel: ' ' }, shipping, 'rapidshyp').serviceLabel).toBe(
+      'Amazon Shipping Surface',
+    )
+  })
 })
 
 describe('courier quotes on the billed weight (#2575)', () => {

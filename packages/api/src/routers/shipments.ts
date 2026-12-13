@@ -161,6 +161,8 @@ export const shipmentsRouter = {
         courierOverrides: z.record(z.uuid(), z.string().min(1)).optional(),
         /** orderId -> the courier's service picked for it; absent books the courier's default. */
         serviceOverrides: z.record(z.uuid(), z.string().min(1).max(64)).optional(),
+        /** orderId -> that service's name as the rate table showed it, for refusal messages. */
+        serviceLabels: z.record(z.uuid(), z.string().trim().min(1).max(80)).optional(),
         /** orderId -> the parcel quoted for it; it books that parcel on its own route. */
         parcelIds: z.record(z.uuid(), z.uuid()).optional(),
         /** orderId -> what the merchant changed for that order alone (bulk drawer's Edit popup):

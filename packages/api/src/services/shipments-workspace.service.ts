@@ -249,6 +249,8 @@ type BulkBookInput = {
   courierOverrides?: Record<string, string> | undefined
   /** The service picked with each override (`CourierRateRow.serviceId`). */
   serviceOverrides?: Record<string, string> | undefined
+  /** orderId -> the picked service's name ("Amazon Shipping Surface (RapidShyp)"). */
+  serviceLabels?: Record<string, string> | undefined
   /** orderId -> the parcel (fulfilment order) Create shipment quoted for it. */
   parcelIds?: Record<string, string> | undefined
   /** orderId -> that order's own weight, box, payment mode and insurance (bulk Edit popup). */
@@ -400,6 +402,10 @@ async function bookOrders(
           ...own,
           // Only with the courier it was quoted for; a rule-picked courier books its default.
           serviceId: overrideId ? input.serviceOverrides?.[o.orderId] : undefined,
+          // Its name too, so a refusal says "Amazon Shipping Surface", not a courier code.
+          ...(overrideId && input.serviceLabels?.[o.orderId]
+            ? { serviceLabel: input.serviceLabels[o.orderId] }
+            : {}),
           ...pick,
         })
         await noteShipmentBooked(tx, storeId, row.provider, o.orderId)

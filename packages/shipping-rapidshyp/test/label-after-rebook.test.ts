@@ -114,12 +114,12 @@ describe('RapidshypProvider getLabel after a rebook', () => {
         json({ success: true, records: [{ shipment_details: [newShipment] }] }),
       '/rapidshyp/apis/v1/generate_label': labelFor([]),
     })
-    const err = await new RapidshypProvider({ ...config, fetchImpl: f.impl })
+    const err = await new RapidshypProvider({ ...config, fetchImpl: f.impl, wait: async () => {} })
       .getLabel(NEW_AWB, ref)
       .catch((e: unknown) => e)
     expect(err).toBeInstanceOf(CourierError)
     expect((err as CourierError).message).toBe(
-      `RapidShyp gave no label for AWB ${NEW_AWB} yet. Download it from the RapidShyp panel (order 2576-2) for now.`,
+      `RapidShyp gave no label for AWB ${NEW_AWB} yet (RapidShyp said: shipment S-NEW: status true, labelData [], fields status, labelData). Download it from the RapidShyp panel (order 2576-2) for now.`,
     )
   })
 

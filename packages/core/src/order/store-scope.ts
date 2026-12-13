@@ -63,3 +63,60 @@ export async function assertOrderPaymentInStore(
 ): Promise<void> {
   if (await orderPaymentElsewhere(ctx, orderId)) throw new OrderPaymentInAnotherStore(ctx.storeId)
 }
+
+/** Kinds of an order's rows that can sit in another store (`order_rows_elsewhere`, 0298). */
+export type OrderRowElsewhere =
+  | 'order_line'
+  | 'payment'
+  | 'refund'
+  | 'fulfillment_order'
+  | 'shipment'
+  | 'return_request'
+  | 'invoice_numbered'
+  | 'invoice_draft'
+  | 'order_note'
+  | 'notification'
+  | 'outbox_event'
+
+/**
+ * Which kinds of this store's order's rows were written under another store (Claw #2573). The
+ * function sees past RLS for this one order only and returns names, never rows.
+ */
+export async function orderRowsElsewhere(
+  ctx: { storeId: string; tx: StoreTx },
+  orderId: string,
+): Promise<OrderRowElsewhere[]> {
+  const rows = await ctx.tx.execute<{ v: OrderRowElsewhere[] | null }>(
+    sql`select order_rows_elsewhere(${ctx.storeId}::uuid, ${orderId}::uuid) as v`,
+  )
+  return rows[0]?.v ?? []
+}
+
+/**
+ * The order's parcels written under another store come home when they ship from one of this
+ * store's locations (`adopt_order_parcels`, 0298). Returns how many are still elsewhere: then
+ * the order has parcels this store cannot see, and a second set must never be written.
+ */
+export async function adoptOrderParcels(
+  ctx: { storeId: string; tx: StoreTx },
+  orderId: string,
+): Promise<number> {
+  const rows = await ctx.tx.execute<{ v: number | string | null }>(
+    sql`select adopt_order_parcels(${ctx.storeId}::uuid, ${orderId}::uuid) as v`,
+  )
+  return Number(rows[0]?.v ?? 0)
+}
+
+/**
+ * Delete order: removes this order's rows that sit in another store
+ * (`purge_order_rows_elsewhere`, 0298). The caller has checked the order is deletable and that
+ * no order line, return or numbered GST document of it is elsewhere.
+ */
+export async function purgeOrderRowsElsewhere(
+  ctx: { storeId: string; tx: StoreTx },
+  orderId: string,
+): Promise<void> {
+  await ctx.tx.execute(
+    sql`select purge_order_rows_elsewhere(${ctx.storeId}::uuid, ${orderId}::uuid)`,
+  )
+}

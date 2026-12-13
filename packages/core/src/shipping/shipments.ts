@@ -437,6 +437,7 @@ export async function createShipmentForOrder(
     weightGrams,
     ...(options.serviceId ? { serviceId: options.serviceId } : {}),
     serviceLabel: options.serviceLabel?.trim() || undefined,
+    ...(options.quotedChargePaise != null ? { quotedPricePaise: options.quotedChargePaise } : {}),
     ...(options.trackingNumber ? { trackingNumber: options.trackingNumber } : {}),
     ...(parcelPackage
       ? {
