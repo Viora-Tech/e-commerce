@@ -90,5 +90,47 @@ export function blocksPageSections(leaves: Configs): Configs {
         ) : null,
       }),
     ),
+
+    BlocksHeader: section(
+      'BlocksHeader',
+      sectionGroupShape({
+        content: {
+          sticky: C(yesNo(sc.fields.sticky)),
+          divider: C(yesNo(sc.fields.divider)),
+        },
+      }),
+      {
+        content: [
+          node('BlocksMobileMenu'),
+          node('BlocksLogo', { alignment: 'center' }),
+          node('BlocksMenu', { menu: 'main-menu', layout: 'row', hideOnPhone: true }),
+          node('BlocksGroup', {
+            direction: 'row',
+            stackOnPhone: false,
+            align: 'center',
+            gap: 4,
+            content: [node('BlocksSearchIcon'), node('BlocksAccountIcon'), node('BlocksCartIcon')],
+          }),
+        ],
+        direction: 'row',
+        stackOnPhone: false,
+        align: 'center',
+        justify: 'between',
+        gap: 24,
+        paddingTop: 12,
+        paddingBottom: 12,
+        sticky: true,
+        divider: true,
+      },
+      ({ sticky, divider, ...p }) => ({
+        ...(p as unknown as BlocksSectionFrameProps),
+        as: 'header',
+        slot: 'blocks-header',
+        className: [
+          sticky !== false ? 'sticky top-0 z-40' : '',
+          divider !== false ? 'border-0 border-b border-solid border-(--border)' : '',
+        ].join(' '),
+      }),
+    ),
   }
 }

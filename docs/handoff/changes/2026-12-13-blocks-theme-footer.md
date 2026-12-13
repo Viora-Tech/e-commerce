@@ -252,3 +252,15 @@ Tailark and shadcn/ui blocks (MIT, patterns only, no code copied).
   hidden (`hiddenPackSections`, which the Add panel and the group lists already use). Each new
   Blocks section adds its namesakes there. The Blocks sections got Add panel descriptions; they
   have no preview pictures yet (`bun run section-previews` was not run).
+
+2. **Header** (`BlocksHeader`, drawn as `<header>`): a row, space between, centred: Phone menu
+   (`BlocksMobileMenu`: button hidden from tablet up, drawer from the left with the picked menu,
+   Escape or backdrop closes), Logo, Menu (new Menu settings Layout Vertical/Horizontal and Hide
+   on phone; Horizontal shows only a typed heading), and a row Group of Search icon (`/search`),
+   Account icon (`/account`) and Cart icon (`/cart`, count bubble; "Show item count"). Header
+   settings "Stick to the top" and "Line under it", both on. The menu defaults to `main-menu`;
+   a missing menu shows "Pick a menu" in the editor only. The cart count comes from
+   `appBlockContext.cartCount`, which the store layout now also hands the header group. Core:
+   Menu defaults, `GROUP_SECTIONS.header` and `SINGLE_SECTIONS` include it. New Layers glyphs:
+   `account`, `menuDrawer`. The store layout is still over the 500-line cap (507 before, one
+   line added); splitting it is left for a separate change.

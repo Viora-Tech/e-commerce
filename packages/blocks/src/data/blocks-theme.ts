@@ -18,6 +18,11 @@ export const blocksThemeContent = {
     BlocksPaymentIcons: 'Payment icons',
     BlocksDivider: 'Divider',
     BlocksAnnouncementBar: 'Announcement bar',
+    BlocksHeader: 'Header',
+    BlocksSearchIcon: 'Search icon',
+    BlocksAccountIcon: 'Account icon',
+    BlocksCartIcon: 'Cart icon',
+    BlocksMobileMenu: 'Phone menu',
   },
   fields: {
     content: 'Blocks',

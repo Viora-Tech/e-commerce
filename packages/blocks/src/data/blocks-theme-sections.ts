@@ -5,9 +5,22 @@
  */
 export const blocksSectionsContent = {
   dismiss: 'Close',
+  icons: {
+    search: 'Search',
+    account: 'Account',
+    cart: (count: number) =>
+      count > 0 ? `Cart, ${count} ${count === 1 ? 'item' : 'items'}` : 'Cart',
+    openMenu: 'Open menu',
+    closeMenu: 'Close menu',
+  },
   fields: {
     sectionLink: 'Link (whole bar)',
     dismissible: 'Shoppers can close it',
+    sticky: 'Stick to the top',
+    divider: 'Line under it',
+    showCount: 'Show item count',
+    menuLayout: 'Layout',
+    hideOnPhone: 'Hide on phone',
   },
   defaults: {
     announcement: '<p>Free shipping on prepaid orders across India</p>',

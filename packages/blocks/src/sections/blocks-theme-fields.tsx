@@ -28,6 +28,11 @@ export const BLOCKS_THEME_SECTIONS = [
   'BlocksCopyright',
   'BlocksPaymentIcons',
   'BlocksDivider',
+  'BlocksHeader',
+  'BlocksSearchIcon',
+  'BlocksAccountIcon',
+  'BlocksCartIcon',
+  'BlocksMobileMenu',
 ] as const
 export type BlocksThemeSection = (typeof BLOCKS_THEME_SECTIONS)[number]
 export type BlocksThemeProps = Record<BlocksThemeSection, Record<string, unknown>>
@@ -36,6 +41,7 @@ export type BlocksThemeProps = Record<BlocksThemeSection, Record<string, unknown
 export const BLOCKS_PAGE_SECTIONS: readonly BlocksThemeSection[] = [
   'BlocksFooter',
   'BlocksAnnouncementBar',
+  'BlocksHeader',
 ]
 
 /** What a group (and a section) takes: every block and group, never a section. */

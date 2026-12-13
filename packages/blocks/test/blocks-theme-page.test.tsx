@@ -56,4 +56,28 @@ describe('Blocks page sections', () => {
       'javascript:',
     )
   })
+
+  it('starts a header as a sticky row: phone menu, logo, menu, then the icons', () => {
+    const header = fresh('BlocksHeader')
+    const types = (header.props.content as Item[]).map((c) => c.type)
+    expect(types).toEqual(['BlocksMobileMenu', 'BlocksLogo', 'BlocksMenu', 'BlocksGroup'])
+    const out = html(header, { metadata: { appBlockContext: { cartCount: 3 }, designMode: true } })
+    expect(out).toMatch(/^<header[^>]*data-slot="blocks-header"/)
+    expect(out).toContain('sticky top-0 z-40')
+    expect(out).toContain('flex flex-row items-center justify-between')
+    expect(out).toContain('href="/search"')
+    expect(out).toContain('href="/account"')
+    expect(out).toContain('aria-label="Cart, 3 items"')
+    expect(out).toContain('>3</span>')
+    // No menu loader here: in the editor the menu hints, the phone button still shows.
+    expect(out).toContain('Pick a menu')
+    expect(out).toContain('aria-label="Open menu"')
+  })
+
+  it('hides empty menus on the live store and drops the count bubble at zero', () => {
+    const out = html(fresh('BlocksHeader'))
+    expect(out).not.toContain('Pick a menu')
+    expect(out).not.toContain('Open menu')
+    expect(out).toContain('aria-label="Cart"')
+  })
 })

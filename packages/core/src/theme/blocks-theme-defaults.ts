@@ -93,7 +93,7 @@ const OWN: Record<BlocksThemeType, Record<string, unknown>> = {
   [T.heading]: { text: 'Heading', ...WORDS, size: 'h3' },
   [T.text]: { body: '<p>Tell shoppers what your store is about.</p>', ...WORDS, preset: 'p' },
   [T.button]: { label: 'Shop now', href: '/collections/all', variant: 'default', ...LEAF },
-  [T.menu]: { menu: '', heading: '', ...LEAF },
+  [T.menu]: { menu: '', heading: '', layout: 'column', hideOnPhone: false, ...LEAF },
   [T.logo]: { image: { url: '', alt: '' }, logoWidth: 140, ...LEAF },
   [T.socialIcons]: {
     links: [

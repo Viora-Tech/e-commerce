@@ -26,6 +26,7 @@ import {
   ImageCompositionIcon as EdLogo,
   Search01Icon as EdMagnifyingGlass,
   Megaphone01Icon as EdMegaphone,
+  Menu01Icon as EdMenuDrawer,
   LeftToRightListBulletIcon as EdMenuList,
   MinusSignIcon as EdMinus,
   News01Icon as EdNewspaper,
@@ -45,6 +46,7 @@ import {
   TextAlignJustifyCenterIcon as EdTextAlignJustify,
   TextAlignLeftIcon as EdTextAlignLeft,
   TextAlignRightIcon as EdTextAlignRight,
+  UserIcon as EdUser,
   Heading01Icon as EdTextH,
   AlertCircleIcon as EdWarningCircle,
 } from '@hugeicons/core-free-icons'
@@ -107,5 +109,8 @@ export const editorGlyphs = {
   alignTop: defineIcon(EdAlignTop, 'GlyphAlignTop'),
   alignMiddle: defineIcon(EdAlignMiddle, 'GlyphAlignMiddle'),
   alignBottom: defineIcon(EdAlignBottom, 'GlyphAlignBottom'),
+  // Blocks theme blocks with no glyph above.
+  account: defineIcon(EdUser, 'GlyphAccount'),
+  menuDrawer: defineIcon(EdMenuDrawer, 'GlyphMenuDrawer'),
 } as const
 export type EditorGlyph = keyof typeof editorGlyphs

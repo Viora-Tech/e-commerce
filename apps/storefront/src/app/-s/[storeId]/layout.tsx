@@ -215,6 +215,7 @@ export default async function StoreLayout({ children, params }: Props) {
     : []
   const headerGroup = themeChrome
     ? renderTemplate(storeId, 'header', {
+        appBlockContext: { cartCount }, // the Blocks theme's Cart icon count
         renderers: {
           Header: (s) => {
             const hs = headerSettings(s)

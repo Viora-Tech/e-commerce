@@ -18,6 +18,7 @@ import BlocksSocialIcons, {
 import BlocksText from '../components/blocks-theme/blocks-text'
 import BkSeparator from '../components/blocks-theme/ui/bk-separator'
 import { blocksThemeContent as copy } from '../data/blocks-theme'
+import { blocksSectionsContent as sc } from '../data/blocks-theme-sections'
 import {
   type BlocksThemeSection,
   block,
@@ -37,7 +38,9 @@ import {
   sectionGroupShape,
   segments,
   slot,
+  yesNo,
 } from './blocks-theme-fields'
+import { blocksExtraLeaves, menuResolver } from './blocks-theme-leaves'
 import { blocksPageSections } from './blocks-theme-page'
 import type { SectionMetadata } from './dynamic'
 import { imageField } from './framed'
@@ -211,25 +214,28 @@ export function blocksThemeSections(
         fields: {
           menu: C({ type: 'text', label: f.menu, menuPicker: true }),
           heading: C(inlineText(f.heading)),
+          layout: C(
+            segments(sc.fields.menuLayout, [
+              ['column', f.column],
+              ['row', f.row],
+            ]),
+          ),
+          hideOnPhone: C(yesNo(sc.fields.hideOnPhone)),
           ...leafLayout(false),
         },
       },
-      { menu: '', heading: '', ...leafDefaults(false) },
-      ({ puck, id, heading, resolved }) => (
+      { menu: '', heading: '', layout: 'column', hideOnPhone: false, ...leafDefaults(false) },
+      ({ puck, id, heading, resolved, layout, hideOnPhone }) => (
         <BlocksMenu
           id={id as string}
           heading={heading as string}
           resolved={resolved as BlocksMenuLinks | null}
           editing={isEditing(puck)}
+          layout={layout === 'row' ? 'row' : 'column'}
+          hideOnPhone={hideOnPhone === true}
         />
       ),
-      {
-        resolveData: async ({ props }) => {
-          const handle = typeof props.menu === 'string' ? props.menu.trim() : ''
-          const resolved = handle && options.loadMenu ? await options.loadMenu(handle) : null
-          return { props: { ...props, resolved }, readOnly: { resolved: true } }
-        },
-      },
+      { resolveData: menuResolver(options.loadMenu) },
     ),
 
     BlocksLogo: block(
@@ -373,5 +379,6 @@ export function blocksThemeSections(
       ),
     ),
   }
+  Object.assign(leaves, blocksExtraLeaves(options))
   return { ...leaves, ...blocksPageSections(leaves) } as Record<BlocksThemeSection, ComponentConfig>
 }

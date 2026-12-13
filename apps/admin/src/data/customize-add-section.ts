@@ -60,6 +60,8 @@ export const addSectionContent = {
       AnnouncementBar: 'A slim strip for a promo or shipping message',
       BlocksAnnouncementBar:
         'A slim accent bar with a message, an optional link and a close button, built from blocks',
+      BlocksHeader:
+        'Logo, menu, search, account and cart icons, sticky, with a phone menu drawer, built from blocks',
       RichText: 'A block of formatted text',
       Multicolumn: 'Several columns of text with an icon or image each',
       Testimonials: 'Customer quotes in a row or carousel',
