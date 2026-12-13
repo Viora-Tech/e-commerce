@@ -365,3 +365,14 @@ Tailark and shadcn/ui blocks (MIT, patterns only, no code copied).
   the storefront needs no icon package. Admin: a searchable icon grid (`icon-picker-field.tsx`)
   opens for a text field flagged `iconPicker`.
 - Tests: `packages/blocks/test/blocks-theme-media.test.tsx`.
+
+### Section 6: Image with text
+
+- **Image with text** (`BlocksImageWithText`, `blocks-theme-page-store.tsx`): a row of two equal
+  groups, an Image (Landscape) and a words group (heading, text, "Shop all" button), centred, gap
+  48, stacking on a phone with the picture first. Layout → Picture Left / Right reverses the row on
+  tablet and up only (new `reverse` on the section layout, `md:flex-row-reverse`), so a phone keeps
+  the picture on top.
+- Admin: kind and glyph (`split`), Add panel description, and it leads the Promotions group; the
+  pack hides the older Image with text (`PACK_REPLACES`). Those last three lines sit in files the
+  Waimers agent had staged, so they follow in a later commit.

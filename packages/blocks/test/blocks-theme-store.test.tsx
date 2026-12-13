@@ -73,6 +73,7 @@ describe('Blocks store blocks', () => {
       expect(BLOCKS_IN_GROUPS, type).toContain(type)
     expect(BLOCKS_PAGE_SECTIONS).toContain('BlocksFeaturedProducts')
     expect(BLOCKS_PAGE_SECTIONS).toContain('BlocksCollectionList')
+    expect(BLOCKS_PAGE_SECTIONS).toContain('BlocksImageWithText')
   })
 
   it('draws a badge as a small pill, nothing without words', () => {
@@ -167,5 +168,20 @@ describe('Blocks store blocks', () => {
     expect(out).toContain('data-slot="blocks-collection-list"')
     expect(out).toContain('Shop by collection')
     expect(out).toContain('href="/collections"')
+  })
+
+  it('starts Image with text as a picture half and a words half, picture right on request', () => {
+    const fresh = leaf('BlocksImageWithText')
+    const [media, words] = (fresh.props.content as Item[]).map((g) => g.props.content as Item[])
+    expect(media?.[0]?.type).toBe('BlocksImage')
+    expect(words?.map((b) => b.type)).toEqual(['BlocksHeading', 'BlocksText', 'BlocksButton'])
+    const left = html(fresh, editing)
+    expect(left).toContain('data-slot="blocks-image-with-text"')
+    expect(left).toContain('flex-col md:flex-row')
+    expect(left).not.toContain('md:flex-row-reverse')
+    expect(left).toContain('Choose a picture')
+    expect(html(leaf('BlocksImageWithText', { imageSide: 'right' }))).toContain(
+      'md:flex-row-reverse',
+    )
   })
 })

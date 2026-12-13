@@ -108,6 +108,7 @@ export const BLOCK_COLOUR_KEYS: Record<string, readonly ColourKey[]> = {
   BlocksCollectionList: ['background', 'text'],
   BlocksImage: ['background'],
   BlocksIcon: ['text'],
+  BlocksImageWithText: ['background', 'text'],
 }
 
 /**
@@ -165,6 +166,7 @@ const DIRECTION = {
   /** A row on tablet and up, a column on a phone. */
   stacked: 'flex-col md:flex-row',
 }
+const REVERSE = { column: '', row: 'flex-row-reverse', stacked: 'md:flex-row-reverse' }
 const ALIGN = {
   start: 'items-start',
   center: 'items-center',
@@ -367,6 +369,11 @@ export type SectionGroupProps = Pick<
   'direction' | 'gap' | 'align' | 'justify' | 'wrap' | 'stackOnPhone'
 > & {
   contentWidth?: 'page' | 'full' | undefined
+  /**
+   * A row drawn last block first (Image with text's "Picture on the right"); a row that stacks
+   * keeps the saved order on a phone.
+   */
+  reverse?: boolean | undefined
   paddingTop?: number | undefined
   paddingBottom?: number | undefined
 }
@@ -383,6 +390,7 @@ export function sectionLayout(p: SectionGroupProps): { outer: Box; inner: Box } 
   const inner = [
     'flex',
     DIRECTION[directionOf(p)],
+    p.reverse && p.direction === 'row' ? REVERSE[directionOf(p)] : '',
     p.wrap ? 'flex-wrap' : '',
     p.align && p.align !== 'stretch' ? ALIGN[p.align] : '',
     p.justify && p.justify !== 'start' ? JUSTIFY[p.justify] : '',

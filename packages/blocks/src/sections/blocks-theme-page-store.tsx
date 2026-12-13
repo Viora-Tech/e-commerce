@@ -1,6 +1,6 @@
 import type { BlocksSectionFrameProps } from '../components/blocks-theme/blocks-section-frame'
 import { blocksSectionsContent as sc } from '../data/blocks-theme-sections'
-import { sectionGroupShape } from './blocks-theme-fields'
+import { inSection, S, sectionGroupShape, segments } from './blocks-theme-fields'
 import { type Configs, nodeOf, section } from './blocks-theme-page'
 
 /**
@@ -69,6 +69,58 @@ export function blocksStoreSections(leaves: Configs): Configs {
         ...(p as unknown as BlocksSectionFrameProps),
         as: 'section',
         slot: 'blocks-collection-list',
+      }),
+    ),
+    BlocksImageWithText: section(
+      'BlocksImageWithText',
+      sectionGroupShape({
+        content: {
+          imageSide: inSection(
+            S.layout,
+            segments(sc.fields.imageSide, [
+              ['left', sc.fields.pictureLeft],
+              ['right', sc.fields.pictureRight],
+            ]),
+          ),
+        },
+      }),
+      {
+        imageSide: 'left',
+        direction: 'row',
+        align: 'center',
+        gap: 48,
+        paddingTop: 64,
+        paddingBottom: 64,
+        content: [
+          // Two halves that share the row equally; on a phone the picture comes first.
+          node('BlocksGroup', {
+            width: 'fill',
+            mobileWidth: 'fill',
+            content: [
+              node('BlocksImage', {
+                image: { url: '', alt: sc.defaults.storyAlt },
+                ratio: 'landscape',
+              }),
+            ],
+          }),
+          node('BlocksGroup', {
+            width: 'fill',
+            mobileWidth: 'fill',
+            align: 'start',
+            gap: 16,
+            content: [
+              node('BlocksHeading', { text: sc.defaults.storyHeading, size: 'h2' }),
+              node('BlocksText', { body: sc.defaults.storyText }),
+              node('BlocksButton', { label: sc.defaults.shopAll, href: '/collections/all' }),
+            ],
+          }),
+        ],
+      },
+      (p) => ({
+        ...(p as unknown as BlocksSectionFrameProps),
+        reverse: p.imageSide === 'right',
+        as: 'section',
+        slot: 'blocks-image-with-text',
       }),
     ),
   }

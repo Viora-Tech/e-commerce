@@ -83,6 +83,9 @@ export const blocksSectionsContent = {
     icon: 'Icon',
     iconSize: 'Size',
     iconLabel: 'Label for screen readers',
+    imageSide: 'Picture',
+    pictureLeft: 'Left',
+    pictureRight: 'Right',
   },
   defaults: {
     announcement: '<p>Free shipping on prepaid orders across India</p>',
@@ -95,5 +98,9 @@ export const blocksSectionsContent = {
     badge: 'New',
     collectionHeading: 'Shop by collection',
     allCollections: 'All collections',
+    storyHeading: 'Built by players, for players',
+    storyText:
+      '<p>Every product we stock is tested on our own desks first. If we would not use it every day, it does not make the store.</p>',
+    storyAlt: 'Our products in use',
   },
 }
