@@ -1,6 +1,6 @@
 import 'server-only'
 import type { PageData, SectionMetadata } from '@commerce/blocks/puck'
-import { renderBlock } from '@commerce/blocks/slots'
+import { probeBlock, renderBlock } from '@commerce/blocks/slots'
 import {
   applyLoops,
   boundLoops,
@@ -39,7 +39,7 @@ export function asEditorSection(value: unknown): TemplateSection | null {
  * Returns `undefined` when the section needs the page around it, so the canvas fetches the whole
  * page instead: a setting connected to the page's own product or collection, or a section the
  * route draws (the main product, header menus …: anything asking for a route's renderer or the
- * product on a product page). A hidden section draws nothing (`null`).
+ * product on a product page), or when it cannot be drawn. A hidden section draws nothing (`null`).
  */
 export async function renderEditorSection(
   storeId: string,
@@ -76,7 +76,7 @@ export async function renderEditorSection(
       />
     ),
   }
-  // Any other renderer belongs to the route (its main section, the header's menus …).
+  // Any other renderer belongs to the route (its main section, the header's and footer's menus …).
   const renderers = new Proxy(own, {
     get(target, name, receiver) {
       if (typeof name === 'string' && !Object.hasOwn(target, name)) needsPage = true
@@ -103,9 +103,12 @@ export async function renderEditorSection(
   } as SectionMetadata
   const resolved = await resolveAllData(visible as unknown as PageData, config, metadata)
   const item = resolved.content[0]
-  if (!item) return null
+  if (!item) return undefined
   const components = config.components as unknown as Record<string, ComponentConfig | undefined>
   const puck = { metadata, isEditing: false, renderDropZone: () => null, dragRef: null }
-  const node = renderBlock(item, components, puck)
-  return needsPage ? undefined : node
+  // React draws the node later, while the answer is sent, so a route renderer (the footer's
+  // menus …) read only then would come too late and the section would go out empty. Each block's
+  // render runs once here first, so `needsPage` knows before the answer is chosen.
+  if (!probeBlock(item, components, puck) || needsPage) return undefined
+  return renderBlock(item, components, puck)
 }

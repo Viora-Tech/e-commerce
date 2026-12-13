@@ -41,6 +41,13 @@ export function setSectionOverride(id: string, node: ReactNode, at: number): voi
   for (const listener of listeners) listener()
 }
 
+/** Drops the section's render (only if it is still the one asked for at `at`): the server copy shows again. */
+export function clearSectionOverride(id: string, at: number): void {
+  if (overrides.get(id)?.seq !== at) return
+  overrides.delete(id)
+  for (const listener of listeners) listener()
+}
+
 export function readSectionOverride(id: string): SectionOverride | undefined {
   return overrides.get(id)
 }

@@ -18,7 +18,12 @@ import type {
   DesignModeText,
   DesignModeTiming,
 } from '@commerce/core/theme-design-mode'
-import { markRefresh, nextSeq, setSectionOverride } from './design-section-overrides'
+import {
+  clearSectionOverride,
+  markRefresh,
+  nextSeq,
+  setSectionOverride,
+} from './design-section-overrides'
 import { renderEditorSectionAction } from './editor-section-actions'
 import { patchText, textPairs } from './liquid-design-text'
 
@@ -31,6 +36,14 @@ type OwnCanvasOptions = {
 }
 
 const wrapper = (id: string) => document.getElementById(`shopify-section-${id}`)
+
+/** A section wrapper the redraw left with nothing to see (no element, no words). */
+export const drewNothing = (el: HTMLElement | null): boolean =>
+  el != null && el.childElementCount === 0 && !el.textContent?.trim()
+
+/** The editor's block is switched off with the eye: drawing nothing is right. */
+const isHidden = (section: unknown) =>
+  (section as { props?: { _hidden?: unknown } } | null)?.props?._hidden === true
 
 /** After the browser has painted the change. */
 const painted = () =>
@@ -95,15 +108,30 @@ export function createOwnCanvas({ token, refresh, timing }: OwnCanvasOptions) {
       latest.set(sectionId, seq)
       const result = await renderEditorSectionAction(token, template, section).catch(() => null)
       if (latest.get(sectionId) !== seq) return
-      latest.delete(sectionId)
-      if (!result || 'fallback' in result) {
+      // Kept until the drawn copy is checked, so drafts written meanwhile wait for the answer.
+      const done = () => {
+        if (latest.get(sectionId) === seq) latest.delete(sectionId)
+      }
+      const fallBack = () => {
+        done()
         stale.add(sectionId)
         if (awaitRefresh.has(sectionId)) refetch()
+      }
+      if (!result || 'fallback' in result) {
+        fallBack()
         return
       }
-      awaitRefresh.delete(sectionId)
       setSectionOverride(sectionId, result.node, seq)
       await painted()
+      // Never leave a hole: a shown section that came back empty keeps the page's copy and the
+      // page is fetched again (now, if the drafts are already written, else when they are).
+      if (!isHidden(section) && drewNothing(wrapper(sectionId))) {
+        clearSectionOverride(sectionId, seq)
+        fallBack()
+        return
+      }
+      done()
+      awaitRefresh.delete(sectionId)
       timing({
         type: 'theme-design:timing',
         kind: 'section',
