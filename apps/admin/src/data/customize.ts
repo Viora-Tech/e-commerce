@@ -419,7 +419,6 @@ export const customizeContent = {
     blockHiddenNote: 'Hidden on the page. Shoppers do not see this block.',
     addToSlot: 'Add block',
     addToSlotHere: 'Add block here',
-    emptySlot: 'Empty. Add a block or drag one in.',
     showChildren: (name: string) => `Show what is inside ${name}`,
     hideChildren: (name: string) => `Hide what is inside ${name}`,
     moveOut: (parent: string) => `Move out of ${parent}`,

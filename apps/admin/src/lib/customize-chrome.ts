@@ -37,11 +37,18 @@ export const CHROME_GROUP_LABEL = 'text-micro leading-4 font-medium text-muted-f
 export const CHROME_ROW = 'relative flex h-8 items-center rounded-lg text-caption font-normal'
 
 /**
- * One nesting level in Layers: a 0.75rem step (0.5rem margin, the 1px guide line, 0.1875rem
- * padding) for every list under a row, slot blocks and list items alike, so all rows of a depth
- * line up and deep trees keep their names readable.
+ * One nesting level in Layers: a plain 0.75rem step (no guide line, as in Shopify) for every list
+ * under a row, slot blocks and list items alike, so all rows of a depth line up and deep trees
+ * keep their names readable.
  */
-export const LAYER_NEST = 'ml-2 flex flex-col border-l border-border/80 pl-[0.1875rem]'
+export const LAYER_NEST = 'ml-3 flex flex-col'
+
+/**
+ * "⊕ Add block", the first row of every container in Layers (Shopify): blue, its ⊕ where the
+ * children's pictures sit (3.375rem: drag handle, chevron and gaps of a child row). Greyed (`aria-disabled`) at the deepest nesting level.
+ */
+export const LAYER_ADD_ROW =
+  'flex h-8 w-full items-center gap-2 rounded-lg pl-[3.375rem] text-left text-caption font-medium text-link transition-colors duration-150 hover:bg-muted/60 data-[popup-open]:bg-muted/60 motion-reduce:transition-none aria-disabled:cursor-not-allowed aria-disabled:text-muted-foreground/60 aria-disabled:hover:bg-transparent'
 
 /** Row hover. */
 export const CHROME_ROW_HOVER = 'hover:bg-muted/60 hover:text-foreground'

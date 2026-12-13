@@ -70,6 +70,7 @@ import customersBulkEdit from './customers-bulk-edit'
 import customizeAi from './customize-ai'
 import customizeAppEmbeds from './customize-app-embeds'
 import customizeInboxEmbed from './customize-inbox-embed'
+import customizeLayers from './customize-layers'
 import customizeTools from './customize-tools'
 import dateRange from './date-range'
 import dates from './dates'
@@ -329,6 +330,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...customizeAi,
   ...customizeAppEmbeds,
   ...customizeInboxEmbed,
+  ...customizeLayers,
   ...customizeTools,
   ...themeEditorApps,
   ...dates,

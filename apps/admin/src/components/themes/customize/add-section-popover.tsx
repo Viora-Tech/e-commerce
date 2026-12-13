@@ -7,8 +7,14 @@ import { Popover, PopoverContent, PopoverTrigger } from '@commerce/ui/shadcn/pop
 import { useState } from 'react'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
-import { CHROME_FOCUS, CHROME_ROW_HOVER, CHROME_TRANSITION } from '@/lib/customize-chrome'
+import {
+  CHROME_FOCUS,
+  CHROME_ROW_HOVER,
+  CHROME_TRANSITION,
+  LAYER_ADD_ROW,
+} from '@/lib/customize-chrome'
 import AddPicker from './add-picker'
+import LayerAddIcon from './layer-add-icon'
 
 type AddSectionPopoverProps = {
   /** Puck zone the section lands in. */
@@ -25,6 +31,11 @@ type AddSectionPopoverProps = {
   variant?: 'row' | 'line'
   /** Inside a container's slot: reads "Add block" rather than "Add section". */
   slot?: boolean | undefined
+  /**
+   * Set at the deepest nesting level: the slot's "Add block" row is greyed, opens nothing and
+   * shows this as its tooltip.
+   */
+  disabledReason?: string | undefined
 }
 
 /**
@@ -38,10 +49,28 @@ export default function AddSectionPopover({
   count,
   variant = 'row',
   slot = false,
+  disabledReason,
 }: AddSectionPopoverProps) {
   // Hooks
   const copy = useCopy(customizeContent.tree)
   const [open, setOpen] = useState(false)
+
+  // Early returns
+  if (disabledReason && variant === 'row') {
+    return (
+      <button
+        type="button"
+        aria-disabled
+        title={disabledReason}
+        aria-label={`${copy.addToSlot}. ${disabledReason}`}
+        className={cn(LAYER_ADD_ROW, CHROME_FOCUS)}
+      >
+        <LayerAddIcon />
+        {copy.addToSlot}
+      </button>
+    )
+  }
+  if (disabledReason) return null
 
   // Render logic
   const trigger =
@@ -63,6 +92,12 @@ export default function AddSectionPopover({
         </span>
         <span className="h-px flex-1 bg-primary opacity-0 transition-opacity duration-150 motion-reduce:transition-none" />
       </button>
+    ) : slot ? (
+      // A container's first row (Shopify): blue "⊕ Add block" right under its name.
+      <button type="button" className={cn(LAYER_ADD_ROW, CHROME_FOCUS)}>
+        <LayerAddIcon />
+        {copy.addToSlot}
+      </button>
     ) : (
       <button
         type="button"
@@ -76,7 +111,7 @@ export default function AddSectionPopover({
         <span className="flex size-5 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 group-hover/add:text-primary motion-reduce:transition-none">
           <Plus aria-hidden className="size-4" />
         </span>
-        {slot ? copy.addToSlot : copy.add}
+        {copy.add}
       </button>
     )
 

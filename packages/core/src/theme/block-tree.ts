@@ -9,6 +9,13 @@
  */
 import { isStoredBlock, type StoredBlock } from './nested-blocks'
 
+/**
+ * How many levels of blocks a section may nest, as Shopify allows: the section's own blocks are
+ * level 1, a block inside one of them level 2, and so on. A container at this level takes no
+ * more children (Layers greys its "Add block"), and insert, move and paste refuse to go deeper.
+ */
+export const MAX_BLOCK_DEPTH = 8
+
 /** Where a node sits: its parent block and the slot prop holding it. */
 export type TreePlace = { parentId: string; slot: string; index: number }
 
@@ -89,12 +96,40 @@ function mapNode(
   return changed ? { ...root, props } : root
 }
 
+/** Levels below `node`: 0 for a block with no children, 1 for a group of plain blocks, … */
+export function treeHeight(node: StoredBlock): number {
+  let height = 0
+  walkTree(node, (_n, _p, depth) => {
+    if (depth > height) height = depth
+  })
+  return height
+}
+
+/** How deep node `id` sits under `root` (the root is 0, its children 1); null when absent. */
+export function treeDepth(root: StoredBlock, id: string): number | null {
+  let found: number | null = null
+  walkTree(root, (node, _p, depth) => {
+    if (found === null && node.props.id === id) found = depth
+  })
+  return found
+}
+
+/**
+ * Whether `node` fits in a container at `parentDepth` (the section is 0): it lands one level
+ * lower, and its own deepest child must stay within `MAX_BLOCK_DEPTH`.
+ */
+export const fitsBlockDepth = (parentDepth: number, node: StoredBlock): boolean =>
+  parentDepth + 1 + treeHeight(node) <= MAX_BLOCK_DEPTH
+
 export function removeFromTree(root: StoredBlock, id: string): StoredBlock {
   if (root.props.id === id) return root
   return mapNode(root, id, () => null) ?? root
 }
 
-/** `node` placed into group `parentId`'s `slot` at `index` (clamped); unknown parent: unchanged. */
+/**
+ * `node` placed into group `parentId`'s `slot` at `index` (clamped). Unchanged for an unknown
+ * parent, or when the node would nest deeper than `MAX_BLOCK_DEPTH`.
+ */
 export function insertInTree(
   root: StoredBlock,
   node: StoredBlock,
@@ -102,6 +137,8 @@ export function insertInTree(
   slot: string,
   index: number,
 ): StoredBlock {
+  const parentDepth = treeDepth(root, parentId)
+  if (parentDepth === null || !fitsBlockDepth(parentDepth, node)) return root
   return (
     mapNode(root, parentId, (parent) => {
       const list = [...childrenOf(parent, slot)]
@@ -114,7 +151,8 @@ export function insertInTree(
 /**
  * Moves node `id` into `parentId`'s `slot` at `index` (as counted after it left its old place).
  * Refused (the tree comes back unchanged) for the root, an unknown node or parent, or a move
- * into the node itself or one of its own descendants.
+ * into the node itself or one of its own descendants, or one that would nest deeper than
+ * `MAX_BLOCK_DEPTH`.
  */
 export function moveInTree(
   root: StoredBlock,
@@ -126,7 +164,8 @@ export function moveInTree(
   const found = findInTree(root, id)
   if (!found?.place) return root
   if (treeIds(found.node).includes(parentId)) return root
-  if (!findInTree(root, parentId)) return root
+  const parentDepth = treeDepth(root, parentId)
+  if (parentDepth === null || !fitsBlockDepth(parentDepth, found.node)) return root
   return insertInTree(removeFromTree(root, id), found.node, parentId, slot, index)
 }
 

@@ -1,19 +1,20 @@
 'use client'
 
-import { GROUP_SECTIONS, SINGLE_SECTIONS } from '@commerce/core/theme'
+import { GROUP_SECTIONS, MAX_BLOCK_DEPTH, SINGLE_SECTIONS } from '@commerce/core/theme'
 import { LIQUID_SECTION } from '@commerce/core/theme-import'
 import { useGetPuck } from '@puckeditor/core'
 import { useReducedMotion } from 'motion/react'
 import { useEffect } from 'react'
 import { toast } from 'sonner'
 import { customizeContent } from '@/data/customize'
+import { customizeLayersContent } from '@/data/customize-layers'
 import { useCopy } from '@/hooks/use-copy'
 import { deleteWithCollapse } from '@/lib/customize-canvas-motion'
 import { copiedBlock, copyBlock } from '@/lib/customize-clipboard'
 import { type CustomizeDoc, MAIN_ZONE } from '@/lib/customize-doc'
 import { groupForZone, sectionName } from '@/lib/customize-insert'
 import { useCustomizePuck } from '@/lib/customize-puck'
-import { insertCopyActions, stepActions, zoneItems } from '@/lib/customize-slots'
+import { fitsInZone, insertCopyActions, stepActions, zoneItems } from '@/lib/customize-slots'
 import { useStorageScope } from '@/lib/storage-scope'
 
 const EDITABLE_TAGS = new Set(['input', 'textarea', 'select'])
@@ -40,6 +41,7 @@ const EDITABLE_TAGS = new Set(['input', 'textarea', 'select'])
 export default function CustomizeHotkeys() {
   // Hooks
   const copy = useCopy(customizeContent.clipboard)
+  const nestCopy = useCopy(customizeLayersContent.nesting)
   const dispatch = useCustomizePuck((s) => s.dispatch)
   const getPuck = useGetPuck()
   // Re-attaching on selection keeps the listener on the preview iframe's document,
@@ -102,6 +104,10 @@ export default function CustomizeHotkeys() {
         : !SINGLE_SECTIONS.has(block.type)
       if (!allowed) {
         toast.error(copy.cannotPaste)
+        return
+      }
+      if (!fitsInZone(data, target.zone, block)) {
+        toast.error(nestCopy.tooDeep(MAX_BLOCK_DEPTH))
         return
       }
       const count = zoneItems(data, target.zone).length
@@ -172,7 +178,7 @@ export default function CustomizeHotkeys() {
     return () => {
       for (const doc of docs) doc.removeEventListener('keydown', handleKeyDown, true)
     }
-  }, [copy, dispatch, getPuck, reducedMotion, selectionKey, storageScope])
+  }, [copy, nestCopy, dispatch, getPuck, reducedMotion, selectionKey, storageScope])
 
   // Render logic
   return null

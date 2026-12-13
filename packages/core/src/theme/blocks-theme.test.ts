@@ -3,8 +3,11 @@ import { describe, expect, it } from 'vitest'
 import {
   findInTree,
   insertInTree,
+  MAX_BLOCK_DEPTH,
   moveInTree,
   removeFromTree,
+  treeDepth,
+  treeHeight,
   treeIds,
   walkTree,
   withUniqueIds,
@@ -139,6 +142,35 @@ describe('block tree', () => {
     expect(ids).toContain('BlocksDivider-1')
     expect(ids.filter((id) => id.startsWith('BlocksGroup-'))).toHaveLength(1)
     expect(withUniqueIds(root, () => 'never')).toEqual(root)
+  })
+
+  it('refuses to nest blocks deeper than the limit (insert, paste, move)', () => {
+    const group = (id: string, content: unknown[] = []) => ({
+      type: BLOCKS_THEME_TYPES.group,
+      props: { id, content },
+    })
+    // Footer > g1 > g2 > … > g8: g8 sits at the last level a block may take.
+    let root = blocksFooterSection()
+    let parent = 'blocks-footer'
+    for (let level = 1; level <= MAX_BLOCK_DEPTH; level++) {
+      root = insertInTree(root, group(`g${level}`), parent, 'content', 0)
+      parent = `g${level}`
+    }
+    expect(treeDepth(root, `g${MAX_BLOCK_DEPTH}`)).toBe(MAX_BLOCK_DEPTH)
+    // Nothing goes inside the deepest group.
+    expect(insertInTree(root, group('too-deep'), parent, 'content', 0)).toBe(root)
+    // A pasted group with a child fits one level higher only.
+    const pair = group('pair', [group('pair-child')])
+    expect(treeHeight(pair)).toBe(1)
+    expect(insertInTree(root, pair, `g${MAX_BLOCK_DEPTH - 1}`, 'content', 0)).toBe(root)
+    expect(insertInTree(root, pair, `g${MAX_BLOCK_DEPTH - 2}`, 'content', 0)).not.toBe(root)
+    // Moving the Brand group (one level of children) under g7 would put its blocks at level 9.
+    expect(moveInTree(root, 'blocks-footer-brand', `g${MAX_BLOCK_DEPTH - 1}`, 'content', 0)).toBe(
+      root,
+    )
+    expect(
+      moveInTree(root, 'blocks-footer-brand', `g${MAX_BLOCK_DEPTH - 2}`, 'content', 0),
+    ).not.toBe(root)
   })
 })
 

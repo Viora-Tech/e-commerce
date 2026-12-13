@@ -3,6 +3,7 @@
 import { presetProps } from '@commerce/blocks/section-presets'
 import {
   isSectionHidden,
+  MAX_BLOCK_DEPTH,
   MAX_VISIBLE_SECTIONS,
   type SectionGroup,
   type TemplateSection,
@@ -13,6 +14,7 @@ import { Input } from '@commerce/ui/shadcn/input'
 import { type KeyboardEvent, useState } from 'react'
 import { toast } from 'sonner'
 import { customizeContent } from '@/data/customize'
+import { customizeLayersContent } from '@/data/customize-layers'
 import { themeImportContent } from '@/data/theme-import'
 import { useCopy } from '@/hooks/use-copy'
 import { blockLanding } from '@/lib/customize-add-block'
@@ -29,7 +31,7 @@ import { type CustomizeDoc, MAIN_ZONE, zoneSections } from '@/lib/customize-doc'
 import { SEGMENT_ON } from '@/lib/customize-field-styles'
 import { clampInsertIndex, insertActions, sectionName } from '@/lib/customize-insert'
 import { useCustomizePuck } from '@/lib/customize-puck'
-import { insertCopyActions, zoneItems } from '@/lib/customize-slots'
+import { fitsInZone, insertCopyActions, zoneItems } from '@/lib/customize-slots'
 import { useImportedTheme } from '@/lib/customize-theme-context'
 import { newImportedSection } from '@/lib/imported-sections'
 import { type PickerMode, type PickerTab, useAddPicker } from '@/lib/use-add-picker'
@@ -63,6 +65,7 @@ export default function AddPicker({ mode, zone, group, index, count, onDone }: A
   const blockCopy = useCopy(customizeContent.addBlock)
   const mineCopy = useCopy(customizeContent.mySections)
   const importedCopy = useCopy(themeImportContent.addPanel)
+  const nestCopy = useCopy(customizeLayersContent.nesting)
   const [tab, setTab] = useState<PickerTab>('main')
   const [query, setQuery] = useState('')
   /** Open categories by id; null until the merchant folds one (then only the first is open). */
@@ -79,25 +82,36 @@ export default function AddPicker({ mode, zone, group, index, count, onDone }: A
   const labelOf = (type: string) => components[type]?.label ?? readableType(type)
 
   // Event handlers
+  // Past the nesting limit (a saved section or preset with groups inside): refused, as Shopify does.
+  const tooDeep = (block: TemplateSection) => {
+    if (fitsInZone(doc, zone, block)) return false
+    toast.error(nestCopy.tooDeep(MAX_BLOCK_DEPTH))
+    return true
+  }
+
   const handleAdd = (item: PickerItem, presetId?: string) => {
     if (full) return
     const target = { zone, index }
     const add = item.add
     if (add.kind === 'imported') {
       const block = theme ? newImportedSection(theme, add.type, add.preset) : null
-      if (!block) return
+      if (!block || tooDeep(block)) return
       for (const action of insertCopyActions(target, block, count)) dispatch(action)
       toast.success(importedCopy.added(add.name))
     } else if (add.kind === 'saved') {
       const block = add.section.block as TemplateSection
+      if (tooDeep(block)) return
       for (const action of insertCopyActions(target, block, count)) dispatch(action)
       toast.success(mineCopy.added(add.section.name))
     } else if (presetId) {
       const defaults = (components[add.type]?.defaultProps ?? {}) as Record<string, unknown>
       const props = { ...presetProps(add.type, presetId, defaults), id: add.type }
       const block = { type: add.type, props } as TemplateSection
+      if (tooDeep(block)) return
       for (const action of insertCopyActions(target, block, count)) dispatch(action)
     } else {
+      const props = (components[add.type]?.defaultProps ?? {}) as TemplateSection['props']
+      if (tooDeep({ type: add.type, props } as TemplateSection)) return
       for (const action of insertActions(target, add.type, count)) dispatch(action)
     }
     setQuery('')
