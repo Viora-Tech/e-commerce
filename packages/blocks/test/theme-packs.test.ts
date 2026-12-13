@@ -39,7 +39,8 @@ describe('sectionCategories', () => {
     expect([...hiddenPackSections()].sort()).toEqual(
       [...zeroDriftTypes, ...BLOCKS_THEME_SECTIONS].sort(),
     )
-    expect(hiddenPackSections([ZERO_DRIFT_PACK, BLOCKS_THEME_PACK]).size).toBe(0)
+    // With both on, only the older sections the Blocks pack replaces stay hidden.
+    expect([...hiddenPackSections([ZERO_DRIFT_PACK, BLOCKS_THEME_PACK])]).toEqual(['AnnouncementBar'])
   })
 })
 
@@ -62,5 +63,23 @@ describe('createBlocksConfig and theme packs', () => {
 
   it('still catalogues every section in SECTION_CATEGORIES, our groups first', () => {
     expect(Object.keys(SECTION_CATEGORIES)).toEqual([...OUR_GROUPS, 'zeroDrift', 'blocksTheme'])
+  })
+})
+
+describe('Blocks pack replaces older namesakes', () => {
+  it('offers only the Blocks announcement bar in a Blocks theme', () => {
+    const blocks = hiddenPackSections([BLOCKS_THEME_PACK])
+    expect(blocks.has('AnnouncementBar')).toBe(true)
+    expect(blocks.has('BlocksAnnouncementBar')).toBe(false)
+    const offered = Object.values(sectionCategories([BLOCKS_THEME_PACK])).flatMap(
+      (c) => c?.components ?? [],
+    )
+    expect(offered).not.toContain('AnnouncementBar')
+    expect(offered).toContain('BlocksAnnouncementBar')
+  })
+
+  it('keeps them for every other theme', () => {
+    expect(hiddenPackSections([]).has('AnnouncementBar')).toBe(false)
+    expect(hiddenPackSections([ZERO_DRIFT_PACK]).has('AnnouncementBar')).toBe(false)
   })
 })

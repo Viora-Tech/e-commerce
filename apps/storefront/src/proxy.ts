@@ -16,6 +16,7 @@ import {
   scriptCsp,
   storefrontFrameAncestors,
 } from './lib/csp'
+import { isDesignModeRequest } from './lib/design-mode-request'
 import { edgeCacheControl } from './lib/edge-cache'
 import { honoPath, wantsHono } from './lib/hono-island/route'
 import { honoEnv, honoResting } from './lib/hono-island/state'
@@ -317,9 +318,15 @@ async function routeRequest(
   const version = request.nextUrl.searchParams.get('theme-version')
   if (preview && token && version && THEME_VERSION_ID.test(version))
     headers.set('x-theme-version', version)
-  // Customize's Theme scripts view (`lib/liquid-design-mode.ts`): a valid preview, in a frame.
-  const design = inFrame && request.nextUrl.searchParams.get(THEME_DESIGN_MODE_PARAM) === '1'
-  if (preview && token && design) headers.set('x-theme-design-mode', '1')
+  // Customize's canvas (`lib/liquid-design-mode.ts`): a valid preview, in the frame or the
+  // frame's own refetch after a section is added (`lib/design-mode-request.ts`).
+  const design = isDesignModeRequest({
+    preview: Boolean(preview && token),
+    param: request.nextUrl.searchParams.get(THEME_DESIGN_MODE_PARAM) === '1',
+    inFrame,
+    rsc: request.headers.has('rsc'),
+  })
+  if (design) headers.set('x-theme-design-mode', '1')
 
   // Password page: while it is on, every page renders it unless the visitor has the
   // signed pass or a valid preview token.

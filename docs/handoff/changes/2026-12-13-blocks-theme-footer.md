@@ -237,3 +237,18 @@ Tailark and shadcn/ui blocks (MIT, patterns only, no code copied).
    (whole bar, safe links only) and "Shoppers can close it" (`BlocksDismiss`, remembered for
    the visit in sessionStorage, inert in the editor). Allowed in the header group
    (`GROUP_SECTIONS.header` in core). Layers glyph: megaphone.
+
+### Fixes after testing the Announcement bar
+
+- **Footer menus vanished after adding a section in another group.** Adding, removing or
+  moving a section makes the canvas fetch the page again (`router.refresh()` in
+  `own-design-canvas.ts`). That is an RSC fetch (`Sec-Fetch-Dest: empty`), and the proxy only
+  set `x-theme-design-mode` for `Sec-Fetch-Dest: iframe`, so every such redraw drew the live
+  store look and the Menu blocks with no links hid. `isDesignModeRequest`
+  (`apps/storefront/src/lib/design-mode-request.ts`, tested) now also accepts the frame's RSC
+  refetch (valid preview + `?theme-design-mode=1` + `RSC` header).
+- **Duplicate "Announcement bar" in the Add panel.** `PACK_REPLACES` in
+  `section-categories.ts`: with the Blocks pack on, older sections it has its own version of are
+  hidden (`hiddenPackSections`, which the Add panel and the group lists already use). Each new
+  Blocks section adds its namesakes there. The Blocks sections got Add panel descriptions; they
+  have no preview pictures yet (`bun run section-previews` was not run).

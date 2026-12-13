@@ -107,6 +107,14 @@ export const THEME_PACK_SECTIONS: Record<string, readonly string[]> = {
   [BLOCKS_THEME_PACK]: BLOCKS_THEME_SECTIONS,
 }
 
+/**
+ * Older sections a pack has its own version of: with the pack on they are not offered, so a
+ * Blocks theme lists one "Announcement bar", the Blocks one. Saved pages keep rendering them.
+ */
+const PACK_REPLACES: Record<string, readonly string[]> = {
+  [BLOCKS_THEME_PACK]: ['AnnouncementBar'],
+}
+
 /** The group each pack brings; a store without the pack never sees it. */
 const PACK_CATEGORIES: Record<string, string> = {
   [ZERO_DRIFT_PACK]: 'zeroDrift',
@@ -117,11 +125,16 @@ const packsOff = (themePacks: readonly string[]) =>
   Object.keys(THEME_PACK_SECTIONS).filter((id) => !themePacks.includes(id))
 
 /**
- * Section types the store cannot add: every section of a theme pack it has not turned on. The
+ * Section types the store cannot add: every section of a theme pack it has not turned on, and
+ * every older section a pack it has on replaces (`PACK_REPLACES`). The
  * header and footer groups' lists filter by it too (the Zero Drift phone dock and popups).
  */
 export function hiddenPackSections(themePacks: readonly string[] = []): ReadonlySet<string> {
-  return new Set(packsOff(themePacks).flatMap((id) => THEME_PACK_SECTIONS[id] ?? []))
+  const replaced = themePacks.flatMap((id) => PACK_REPLACES[id] ?? [])
+  return new Set([
+    ...packsOff(themePacks).flatMap((id) => THEME_PACK_SECTIONS[id] ?? []),
+    ...replaced,
+  ])
 }
 
 export type SectionCategoryId = keyof typeof SECTION_CATEGORIES

@@ -58,6 +58,8 @@ export const addSectionContent = {
       ImageBanner: 'A full-width image with a caption over it',
       ImageWithText: 'An image next to a heading and a short message',
       AnnouncementBar: 'A slim strip for a promo or shipping message',
+      BlocksAnnouncementBar:
+        'A slim accent bar with a message, an optional link and a close button, built from blocks',
       RichText: 'A block of formatted text',
       Multicolumn: 'Several columns of text with an icon or image each',
       Testimonials: 'Customer quotes in a row or carousel',
