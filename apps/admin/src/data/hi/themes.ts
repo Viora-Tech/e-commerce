@@ -214,6 +214,11 @@ export default [
     help: 'मदद लें',
     back: 'थीम पर वापस',
   }),
+  translation(customizeContent.emptyCanvas, {
+    title: 'इस पेज पर अभी कोई सेक्शन नहीं है',
+    hint: 'इसे बनाना शुरू करने के लिए एक सेक्शन जोड़ें।',
+    add: 'सेक्शन जोड़ें',
+  }),
   translation(customizeContent.view, {
     fullView: 'पूरा पेज',
     fullViewHint: (keys: string) => `सिर्फ़ पेज देखें (${keys})`,

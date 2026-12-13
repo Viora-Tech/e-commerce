@@ -53,6 +53,12 @@ export type DesignModeState = {
   selected: DesignModeSelection
   /** Inspector on (default): clicks select. Off: links navigate like on the store. */
   inspector?: boolean | undefined
+  /**
+   * Our own theme, a template with no sections: the words (in the editor's language) for the
+   * placeholder the page draws between header and footer, whose button sends `add` with
+   * `group: 'template'`. Absent while the template has sections.
+   */
+  empty?: { title: string; hint: string; add: string } | undefined
 }
 
 export type DesignModeClicked = {
@@ -80,6 +86,8 @@ export type DesignModeAdd = {
   type: 'theme-design:add'
   sectionId: string
   rect: { x: number; y: number; width: number; height: number }
+  /** `template`: the empty page's button: add at the end of the template (`sectionId` unused). */
+  group?: 'template' | undefined
 }
 
 /** The pointer over a section in the page (null: over none). */

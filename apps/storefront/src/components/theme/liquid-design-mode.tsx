@@ -12,6 +12,7 @@ import {
 import { THEME_PREVIEW_PARAM } from '@commerce/core/theme-preview'
 import { useRouter } from 'next/navigation'
 import { useEffect } from 'react'
+import { createEmptyPage } from '@/lib/liquid-design-empty'
 import { designFrameHref } from '@/lib/liquid-design-links'
 import {
   clickIntent,
@@ -107,6 +108,18 @@ export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDes
       ? createOwnCanvas({ token, refresh: () => router.refresh(), timing: post })
       : null
 
+    // Our own theme, an empty template: a placeholder between header and footer.
+    const emptyPage = own
+      ? createEmptyPage(document, (r) =>
+          post({
+            type: 'theme-design:add',
+            sectionId: '',
+            group: 'template',
+            rect: { x: r.left, y: r.top, width: r.width, height: r.height },
+          }),
+        )
+      : null
+
     /** Our own theme: the marks follow the editor; the server draws the sections. */
     const mark = (state: DesignModeState) => {
       const next = state.selected?.sectionId ?? null
@@ -120,6 +133,7 @@ export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDes
       selected = state.selected
       const named = Object.values(state.zones).flat()
       ownCanvas?.sections(new Set(named.map((s) => s.id)))
+      emptyPage?.show(state.empty ?? null)
       overlay.setSections(
         new Map(named.map((s) => [s.id, { name: s.name ?? '', locked: s.locked === true }])),
       )
@@ -257,6 +271,7 @@ export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDes
       document.removeEventListener('keydown', handleKey, true)
       document.documentElement.removeEventListener('pointerleave', handleLeave)
       overlay.destroy()
+      emptyPage?.destroy()
     }
   }, [adminOrigin, own, router])
 

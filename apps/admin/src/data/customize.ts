@@ -501,6 +501,12 @@ export const customizeContent = {
     loading: 'Loading…',
     clear: 'Remove product',
   },
+  /** The store-page canvas on a template with no sections: a box between header and footer. */
+  emptyCanvas: {
+    title: 'This page has no sections yet',
+    hint: 'Add a section to start building it.',
+    add: 'Add section',
+  },
   toolbar: {
     label: (name: string) => `${name} actions`,
     drag: (name: string) => `Drag to move ${name}`,

@@ -459,14 +459,16 @@ export default async function StoreLayout({ children, params }: Props) {
         {/* On checkout an imported theme's shell is skipped, not its favicon (owner, 1 Dec 2026). */}
         {pageFavicon ? <link rel="icon" href={pageFavicon} /> : null}
       </head>
-      <body>
+      {/* A column at least the screen tall whose main area grows: on a short page the footer
+          sits at the bottom of the screen, not under the header with blank space below it. */}
+      <body className="flex min-h-dvh flex-col">
         {/* Prices in blocks (cards, product, search) read the store's format. */}
         <MoneyFormatProvider format={current.moneyFormat} pricing={pricing}>
           <EmiTileProvider config={tileEmi}>
             {previewName && !preview?.inFrame ? <PreviewBar themeName={previewName} /> : null}
             {preview ? null : <StaffSignInBar storeId={storeId} />}
             <StoreChrome>{header}</StoreChrome>
-            <main id="MainContent">
+            <main id="MainContent" className="grow">
               <StoreActionsProvider addToCart={addLineAction}>{page}</StoreActionsProvider>
             </main>
             {cartAppDrawer ??

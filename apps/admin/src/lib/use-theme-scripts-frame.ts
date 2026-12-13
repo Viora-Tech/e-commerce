@@ -10,8 +10,10 @@ import {
 } from '@commerce/core/theme-design-mode'
 import type { PuckAction } from '@puckeditor/core'
 import { type RefObject, useEffect, useMemo, useRef, useState } from 'react'
+import { customizeContent } from '@/data/customize'
+import { useCopy } from '@/hooks/use-copy'
 import { requestAskAi } from './customize-canvas-events'
-import type { CustomizeDoc } from './customize-doc'
+import { type CustomizeDoc, MAIN_ZONE } from './customize-doc'
 import { sectionName } from './customize-insert'
 import { anchorInFrame, useRequestInsert } from './customize-insert-context'
 import { getLayerHover, setLayerHover, subscribeLayerHover } from './customize-layers'
@@ -119,6 +121,7 @@ export function useThemeScriptsFrame(
     return typeof id === 'string' ? id : null
   })
   const components = useCustomizePuck((s) => s.config.components)
+  const emptyCopy = useCopy(customizeContent.emptyCanvas)
   const settings = useThemePreview()
   const mode = usePreviewMode()
   // Our own theme: the server draws the page from the drafts; only names and marks go over.
@@ -137,8 +140,10 @@ export function useThemeScriptsFrame(
           ? ownFrameSelection(selectedId)
           : designFrameSelection(doc, schemas, selectedId, focus),
         inspector,
+        // Our own theme with an empty template: the page draws a placeholder with these words.
+        empty: own && doc.content.every((s) => s.props._hidden === true) ? emptyCopy : undefined,
       }),
-    [own, doc, components, schemas, locale, selectedId, focus, inspector],
+    [own, doc, components, schemas, locale, selectedId, focus, inspector, emptyCopy],
   )
   // Our own theme: each edit reaches the page as a word, a section, or (rarely) a refetch.
   useOwnFrameEdits(frame, origin, own)
@@ -195,6 +200,14 @@ export function useThemeScriptsFrame(
       }
       // The page's "Add section" pill: the Add popover beside it, adding after that section.
       if (data.type === 'theme-design:add') {
+        // The empty page's "Add section": at the end of the template, as Layers' Template row.
+        if (data.group === 'template') {
+          const el = frame.current
+          if (!el || typeof data.rect !== 'object' || data.rect === null) return
+          const index = zoneItems(current, MAIN_ZONE).length
+          requestInsert({ zone: MAIN_ZONE, index, anchor: anchorInFrame(el, data.rect) })
+          return
+        }
         const puckId = toPuck(data.sectionId)
         const at = puckId ? locateBlock(current, puckId) : null
         const el = frame.current
