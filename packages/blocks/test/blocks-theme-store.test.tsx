@@ -25,7 +25,21 @@ const loadProducts = vi.fn(async ({ limit }: { limit: number }) =>
   [1, 2, 3, 4, 5, 6].slice(0, limit).map((n) => product(n)),
 )
 const loadProduct = vi.fn(async (handle: string) => (handle === 'mouse-1' ? product(1) : null))
-const config = createBlocksConfig(loadProducts, { loadProduct })
+const collection = (n: number) => ({
+  handle: `c${n}`,
+  title: `Collection ${n}`,
+  imageUrl: `https://cdn.test/c${n}.jpg`,
+  productCount: n * 3,
+})
+const loadCollections = vi.fn(async (handles: string[]) =>
+  handles.filter((h) => h === 'c5').map(() => collection(5)),
+)
+const loadCollectionList = vi.fn(async () => [1, 2, 3, 4].map(collection))
+const config = createBlocksConfig(loadProducts, {
+  loadProduct,
+  loadCollections,
+  loadCollectionList,
+})
 const components = config.components as unknown as Record<
   string,
   ComponentConfig & { defaultProps?: Record<string, unknown> }
@@ -49,9 +63,16 @@ const editing = { metadata: { designMode: true } }
 
 describe('Blocks store blocks', () => {
   it('are blocks a group takes, and Featured products is a page section', () => {
-    for (const type of ['BlocksBadge', 'BlocksProductCard', 'BlocksProductGrid'])
+    for (const type of [
+      'BlocksBadge',
+      'BlocksProductCard',
+      'BlocksProductGrid',
+      'BlocksGrid',
+      'BlocksCollectionCard',
+    ])
       expect(BLOCKS_IN_GROUPS, type).toContain(type)
     expect(BLOCKS_PAGE_SECTIONS).toContain('BlocksFeaturedProducts')
+    expect(BLOCKS_PAGE_SECTIONS).toContain('BlocksCollectionList')
   })
 
   it('draws a badge as a small pill, nothing without words', () => {
@@ -112,5 +133,39 @@ describe('Blocks store blocks', () => {
     expect(out).toContain('Featured products')
     expect(out).toContain('View all')
     expect(out.match(/data-placeholder=""/g)).toHaveLength(4)
+  })
+
+  it("draws a collection card from a chosen collection, or the store's Nth with none chosen", async () => {
+    const chosen = await resolve('BlocksCollectionCard', { collectionHandle: 'c5' })
+    const out = html(leaf('BlocksCollectionCard', chosen))
+    expect(out).toContain('href="/collections/c5"')
+    expect(out).toContain('Collection 5')
+    expect(out).toContain('15 products')
+    const second = await resolve('BlocksCollectionCard', { fallback: 2 })
+    expect(html(leaf('BlocksCollectionCard', second))).toContain('Collection 2')
+    const overlay = html(leaf('BlocksCollectionCard', { ...second, textPosition: 'overlay' }))
+    expect(overlay).toContain('from-black/60')
+    const none = leaf('BlocksCollectionCard', { resolved: null })
+    expect(html(none)).toBe('')
+    expect(html(none, editing)).toContain('Choose a collection for this card.')
+  })
+
+  it('lays a grid group out in columns, fewer on a phone', () => {
+    const out = html(leaf('BlocksGrid', { columns: 4, phoneColumns: '2' }))
+    expect(out).toContain('data-slot="blocks-grid"')
+    expect(out).toContain('grid-cols-2 md:grid-cols-3 lg:grid-cols-4')
+  })
+
+  it('starts Collection list with a heading row and three cards of the first collections', async () => {
+    const fresh = leaf('BlocksCollectionList')
+    const [row, grid] = fresh.props.content as Item[]
+    expect(row?.type).toBe('BlocksGroup')
+    expect(grid?.type).toBe('BlocksGrid')
+    const cards = grid?.props.content as Item[]
+    expect(cards.map((c) => c.props.fallback)).toEqual([1, 2, 3])
+    const out = html(fresh, editing)
+    expect(out).toContain('data-slot="blocks-collection-list"')
+    expect(out).toContain('Shop by collection')
+    expect(out).toContain('href="/collections"')
   })
 })

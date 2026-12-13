@@ -19,7 +19,11 @@ import BlocksText from '../components/blocks-theme/blocks-text'
 import BkSeparator from '../components/blocks-theme/ui/bk-separator'
 import { blocksThemeContent as copy } from '../data/blocks-theme'
 import { blocksSectionsContent as sc } from '../data/blocks-theme-sections'
-import { type BlocksProductsLoader, blocksCommerceLeaves } from './blocks-theme-commerce'
+import {
+  type BlocksProductsLoader,
+  blocksCommerceLeaves,
+  type CollectionListLoader,
+} from './blocks-theme-commerce'
 import {
   type BlocksThemeSection,
   block,
@@ -47,7 +51,7 @@ import { blocksStoreSections } from './blocks-theme-page-store'
 import type { SectionMetadata } from './dynamic'
 import { imageField } from './framed'
 import { inlineRichtext, inlineText, type RichtextExtensions } from './inline-fields'
-import type { SingleProductLoader } from './library'
+import type { CollectionLoader, SingleProductLoader } from './library'
 
 /**
  * SOURCE OF TRUTH KEYWORDS: Blocks theme, BlocksFooter, BlocksGroup, group and block system
@@ -87,6 +91,10 @@ type Options = {
   loadProducts?: BlocksProductsLoader | undefined
   /** One product for the Product card. */
   loadProduct?: SingleProductLoader | undefined
+  /** Collections by handle, for the Collection card. */
+  loadCollections?: CollectionLoader | undefined
+  /** Every collection, for a Collection card with none chosen. */
+  loadCollectionList?: CollectionListLoader | undefined
 }
 
 /** The store's name and logo once per render (Logo and Copyright share it). */

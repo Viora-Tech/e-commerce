@@ -155,6 +155,14 @@ export function createCustomizeConfig(
     {
       richtextExtensions: RICHTEXT_EXTENSIONS,
       loadArticles: (query) => api.blog.recent(query),
+      // The Blocks theme's Collection card with none chosen: the store's Nth collection.
+      loadCollectionList: async () =>
+        (await api.collections.list()).map((c) => ({
+          handle: c.handle,
+          title: c.title,
+          imageUrl: c.imageUrl,
+          productCount: c.productCount,
+        })),
       loadCollections: async (handles) => {
         const all = await api.collections.list()
         return handles.flatMap((h) =>

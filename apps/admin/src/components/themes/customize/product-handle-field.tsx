@@ -19,8 +19,11 @@ import { searchLinkTargets } from '@/lib/customize-link-targets'
 import type { LinkTarget } from '@/lib/customize-links'
 
 type ProductHandleFieldProps = {
-  /** What it picks: a product (the default) or a collection (the Blocks Product grid). */
-  kind?: 'product' | 'collection' | undefined
+  /**
+   * What it picks: a product (the default), a collection where empty means all products (the
+   * Product grid) or a collection for a card (empty asks for one).
+   */
+  kind?: 'product' | 'collection' | 'collectionCard' | undefined
   id?: string | undefined
   value: string | undefined
   onChange: (handle: string) => void
@@ -30,6 +33,10 @@ type ProductHandleFieldProps = {
 /** `/products/<handle>` or `/collections/<handle>` → `<handle>`. */
 const handleOf = (target: LinkTarget) =>
   decodeURIComponent(target.href.replace(/^\/(products|collections)\//, ''))
+
+/** The link picker's search a kind reads. */
+const sourceOf = (kind: ProductHandleFieldProps['kind']) =>
+  kind === 'collectionCard' || kind === 'collection' ? 'collection' : 'product'
 
 /**
  * Picks one product for the Product card element (or one collection, `kind`): a searchable list
@@ -44,7 +51,11 @@ export default function ProductHandleField({
 }: ProductHandleFieldProps) {
   // Hooks
   const copy = useCopy(
-    kind === 'collection' ? customizeContent.collectionPicker : customizeContent.productPicker,
+    kind === 'product'
+      ? customizeContent.productPicker
+      : kind === 'collection'
+        ? customizeContent.collectionPicker
+        : customizeContent.collectionCardPicker,
   )
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -55,7 +66,7 @@ export default function ProductHandleField({
     if (!open) return
     let active = true
     setResults(null)
-    searchLinkTargets(kind, query)
+    searchLinkTargets(sourceOf(kind), query)
       .then((rows) => active && setResults(rows))
       .catch(() => active && setResults([]))
     return () => {
@@ -67,7 +78,7 @@ export default function ProductHandleField({
     if (!value) return setCurrent(null)
     let active = true
     // Collections are searched by title, so look the handle up in the whole list.
-    searchLinkTargets(kind, kind === 'product' ? value : '')
+    searchLinkTargets(sourceOf(kind), sourceOf(kind) === 'product' ? value : '')
       .then((rows) => active && setCurrent(rows.find((r) => handleOf(r) === value) ?? null))
       .catch(() => undefined)
     return () => {
@@ -84,7 +95,7 @@ export default function ProductHandleField({
 
   // Render logic
   const label = current?.title ?? value ?? ''
-  const Icon = kind === 'collection' ? FolderOpen : Package
+  const Icon = sourceOf(kind) === 'collection' ? FolderOpen : Package
 
   return (
     <div className="flex items-center gap-1">

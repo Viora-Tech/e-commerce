@@ -1,5 +1,8 @@
 import type { ComponentConfig } from '@puckeditor/core'
 import BlocksBadge, { type BadgeVariant } from '../components/blocks-theme/blocks-badge'
+import BlocksCollectionCard, {
+  type CollectionTextPosition,
+} from '../components/blocks-theme/blocks-collection-card'
 import BlocksProductCard, {
   type CardOptions,
   type CardRatio,
@@ -9,7 +12,7 @@ import BlocksProductGrid, {
 } from '../components/blocks-theme/blocks-product-grid'
 import { BK } from '../components/blocks-theme/blocks-theme-styles'
 import { blocksSectionsContent as sc } from '../data/blocks-theme-sections'
-import type { CardProduct } from '../types'
+import type { CardCollection, CardProduct } from '../types'
 import {
   block,
   C,
@@ -24,7 +27,7 @@ import {
   yesNo,
 } from './blocks-theme-fields'
 import { inlineText } from './inline-fields'
-import type { SingleProductLoader } from './library'
+import type { CollectionLoader, SingleProductLoader } from './library'
 
 /**
  * SOURCE OF TRUTH KEYWORDS: Blocks theme store blocks, product card, product grid, badge
@@ -41,9 +44,23 @@ export type BlocksProductsLoader = (query: {
   limit: number
 }) => Promise<CardProduct[]>
 
+/** Every collection of the store, in its own order (a card with none chosen takes the Nth). */
+export type CollectionListLoader = () => Promise<CardCollection[]>
+
 type Options = {
   loadProducts?: BlocksProductsLoader | undefined
   loadProduct?: SingleProductLoader | undefined
+  loadCollections?: CollectionLoader | undefined
+  loadCollectionList?: CollectionListLoader | undefined
+}
+
+/** The store's collections once per render (every card with none chosen shares it). */
+const collectionListOf = (load: CollectionListLoader | undefined) => {
+  let pending: Promise<CardCollection[]> | null = null
+  return () => {
+    pending ??= load ? load().catch(() => []) : Promise.resolve([])
+    return pending
+  }
 }
 
 /** The card settings a Product card and a Product grid share (Layout → picture, badge, brand). */
@@ -73,6 +90,7 @@ const clampLimit = (n: unknown) =>
   typeof n === 'number' && Number.isFinite(n) ? Math.min(24, Math.max(1, Math.round(n))) : 4
 
 export function blocksCommerceLeaves(options: Options): Record<string, ComponentConfig> {
+  const collectionList = collectionListOf(options.loadCollectionList)
   return {
     BlocksBadge: block(
       'BlocksBadge',
@@ -191,6 +209,67 @@ export function blocksCommerceLeaves(options: Options): Record<string, Component
                 })
                 .catch(() => [])
             : []
+          return { props: { ...props, resolved }, readOnly: { resolved: true } }
+        },
+      },
+    ),
+    BlocksCollectionCard: block(
+      'BlocksCollectionCard',
+      {
+        fields: {
+          collectionHandle: C({
+            type: 'text',
+            label: sc.fields.collection,
+            collectionPicker: 'pick',
+          }),
+          ratio: L(
+            segments(sc.fields.ratio, [
+              ['square', sc.fields.square],
+              ['portrait', sc.fields.portrait],
+              ['landscape', sc.fields.landscape],
+            ]),
+          ),
+          textPosition: L(
+            segments(sc.fields.textPosition, [
+              ['below', sc.fields.below],
+              ['overlay', sc.fields.onPicture],
+            ]),
+          ),
+          showCount: L(yesNo(sc.fields.showProductCount)),
+        },
+      },
+      // `fallback`: with no collection chosen, the store's Nth (a new Collection list's cards).
+      {
+        collectionHandle: '',
+        fallback: 0,
+        ratio: 'portrait',
+        textPosition: 'below',
+        showCount: true,
+      },
+      ({ puck, resolved, ratio, textPosition, showCount }) => {
+        const collection = (resolved as CardCollection | null | undefined) ?? null
+        if (!collection && !isEditing(puck)) return null
+        return (
+          <div className="w-full">
+            <BlocksCollectionCard
+              collection={collection}
+              ratio={ratio as CardRatio}
+              textPosition={textPosition as CollectionTextPosition}
+              showCount={showCount !== false}
+            />
+            {collection ? null : <Hint text={sc.hints.pickCollection} />}
+          </div>
+        )
+      },
+      {
+        resolveData: async ({ props }) => {
+          const handle =
+            typeof props.collectionHandle === 'string' ? props.collectionHandle.trim() : ''
+          const nth = typeof props.fallback === 'number' ? Math.round(props.fallback) : 0
+          let resolved: CardCollection | null = null
+          if (handle && options.loadCollections)
+            resolved = (await options.loadCollections([handle]).catch(() => []))[0] ?? null
+          else if (!handle && nth > 0) resolved = (await collectionList())[nth - 1] ?? null
           return { props: { ...props, resolved }, readOnly: { resolved: true } }
         },
       },

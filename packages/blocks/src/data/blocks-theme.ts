@@ -28,6 +28,9 @@ export const blocksThemeContent = {
     BlocksProductCard: 'Product card',
     BlocksProductGrid: 'Product grid',
     BlocksFeaturedProducts: 'Featured products',
+    BlocksGrid: 'Grid',
+    BlocksCollectionCard: 'Collection card',
+    BlocksCollectionList: 'Collection list',
   },
   fields: {
     content: 'Blocks',

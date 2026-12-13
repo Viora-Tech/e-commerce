@@ -113,7 +113,7 @@ export const THEME_PACK_SECTIONS: Record<string, readonly string[]> = {
  * Blocks theme lists one "Announcement bar", the Blocks one. Saved pages keep rendering them.
  */
 const PACK_REPLACES: Record<string, readonly string[]> = {
-  [BLOCKS_THEME_PACK]: ['AnnouncementBar', 'Hero', 'FeaturedProducts'],
+  [BLOCKS_THEME_PACK]: ['AnnouncementBar', 'Hero', 'FeaturedProducts', 'CollectionList'],
 }
 
 /** The group each pack brings; a store without the pack never sees it. */

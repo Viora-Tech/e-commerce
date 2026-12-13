@@ -17,8 +17,11 @@ type CustomizeTextFieldProps = {
     placeholder?: string
     /** The field holds a menu handle (a footer Menu block): pick a store menu. */
     menuPicker?: boolean
-    /** The field holds a collection handle (the Blocks Product grid): pick a collection. */
-    collectionPicker?: boolean
+    /**
+     * The field holds a collection handle: pick a collection. `true` (the Product grid): empty
+     * means all products; `'pick'` (the Collection card): empty asks for one.
+     */
+    collectionPicker?: boolean | 'pick'
     /** The field holds a colour override (a Blocks theme block's Colours): the colour picker. */
     colourPicker?: boolean
     /** A Blocks theme setting: a colour sits on Shopify's compact row. */
@@ -68,7 +71,7 @@ export default function CustomizeTextField({
     return (
       <FieldFrame label={label} htmlFor={id}>
         <ProductHandleField
-          kind="collection"
+          kind={field.collectionPicker === 'pick' ? 'collectionCard' : 'collection'}
           id={id}
           value={value}
           onChange={onChange}

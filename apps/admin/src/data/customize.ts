@@ -509,6 +509,14 @@ export const customizeContent = {
     loading: 'Loading…',
     clear: 'Show all products',
   },
+  /** The Blocks Collection card's collection picker. */
+  collectionCardPicker: {
+    placeholder: 'Choose a collection',
+    search: 'Search collections',
+    empty: 'No collections found',
+    loading: 'Loading…',
+    clear: 'Remove collection',
+  },
   /** A footer Menu block's menu: pick a store menu; its links are edited in Content → Menus. */
   /** A block's colour override in the right panel (Blocks theme → Colours). */
   colourField: {

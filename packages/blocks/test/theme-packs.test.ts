@@ -13,7 +13,7 @@ import {
 import { BLOCKS_KIT_SECTIONS } from '../src/sections/blocks-kit-types'
 
 /** The older sections the Blocks pack has its own version of (`PACK_REPLACES`). */
-const BLOCKS_REPLACED = ['AnnouncementBar', 'Hero', 'FeaturedProducts']
+const BLOCKS_REPLACED = ['AnnouncementBar', 'Hero', 'FeaturedProducts', 'CollectionList']
 
 const OUR_GROUPS = ['banners', 'text', 'products', 'media', 'more', 'layout', 'elements']
 const zeroDriftTypes = [...ZERO_DRIFT_SECTIONS, ...ZERO_DRIFT_PRODUCT_SECTIONS] as string[]

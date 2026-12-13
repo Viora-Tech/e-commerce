@@ -18,11 +18,14 @@ export const blocksSectionsContent = {
     placeholderPrice: '₹1,999',
     soldOut: 'Sold out',
     preorder: 'Pre-order',
+    placeholderCollection: 'Collection',
+    productCount: (n: number) => `${n} ${n === 1 ? 'product' : 'products'}`,
   },
   /** Editor-only hints, never on the live site. */
   hints: {
     noProducts: 'No products to show yet. Pick a collection, or add products to your store.',
     pickProduct: 'Choose a product for this card.',
+    pickCollection: 'Choose a collection for this card.',
   },
   fields: {
     sectionLink: 'Link (whole bar)',
@@ -59,6 +62,10 @@ export const blocksSectionsContent = {
     filled: 'Filled',
     soft: 'Soft',
     outline: 'Outline',
+    textPosition: 'Name',
+    below: 'Below',
+    onPicture: 'On picture',
+    showProductCount: 'Show product count',
   },
   defaults: {
     announcement: '<p>Free shipping on prepaid orders across India</p>',
@@ -69,5 +76,7 @@ export const blocksSectionsContent = {
     featuredHeading: 'Featured products',
     viewAll: 'View all',
     badge: 'New',
+    collectionHeading: 'Shop by collection',
+    allCollections: 'All collections',
   },
 }

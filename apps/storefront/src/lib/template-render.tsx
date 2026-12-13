@@ -138,6 +138,8 @@ export async function blocksConfig(storeId: string, read: ReturnType<typeof read
         read(`articles|${digest(query)}`, async (tx) =>
           (await recentVisibleArticles(tx, query)).map(toCardArticle),
         ),
+      // The Blocks theme's Collection card with none chosen: the store's Nth collection.
+      loadCollectionList: () => read('collections', (tx) => listCollections(tx)),
       loadCollections: async (handles) => {
         const all = await read('collections', (tx) => listCollections(tx))
         return handles.flatMap((h) => all.filter((c) => c.handle === h))

@@ -332,3 +332,19 @@ Tailark and shadcn/ui blocks (MIT, patterns only, no code copied).
   on the phone frame; then removed again. Product photos do not load on localhost for any theme
   (the old theme's collection page shows the same), so that is not this change.
 - Tests: `packages/blocks/test/blocks-theme-store.test.tsx`.
+
+### Section 5: Collection list (with Grid and Collection card)
+
+- **Collection list** (`BlocksCollectionList`): a heading row ("Shop by collection", "View all"
+  to `/collections`) and a Grid of three Collection cards (3 columns, 2 on a phone). Replaces the
+  older Collection list in the Blocks pack and leads the Collections category.
+- **Grid** (`BlocksGrid`, `blocks-theme-leaves.tsx`): a group whose blocks sit in equal columns,
+  1 to 6 on a computer (at most 3 on a tablet), 1 or 2 on a phone, with a gap.
+- **Collection card** (`BlocksCollectionCard`): a chosen collection (collection picker, "Choose a
+  collection") with its picture (Square, Portrait, Landscape), name below or on the picture over
+  a dark wash, and product count. With none chosen, `fallback` (set to 1, 2, 3 by a new Collection
+  list, not a panel field) takes the store's Nth collection, so a new section shows real
+  collections; the editor shows a stand-in and a hint when there is nothing to show.
+- New loader `loadCollectionList` (every collection, store order) in `BlocksConfigOptions`, given by
+  the admin (`customize-config.tsx`) and the storefront (`template-render.tsx`, cached `read`).
+- Tests in `blocks-theme-store.test.tsx`.

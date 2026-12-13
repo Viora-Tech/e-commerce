@@ -41,6 +41,7 @@ export const CARD = {
 
 /** Columns on a computer and a tablet; the phone count comes from `GRID_PHONE`. */
 export const GRID_COLUMNS: Record<number, string> = {
+  1: 'md:grid-cols-1',
   2: 'md:grid-cols-2',
   3: 'md:grid-cols-3',
   4: 'md:grid-cols-3 lg:grid-cols-4',
@@ -61,4 +62,14 @@ export const CAROUSEL_ITEM: Record<number, string> = {
   4: 'basis-[70%] md:basis-[calc((100%-2*var(--grid-gap))/3)] lg:basis-[calc((100%-3*var(--grid-gap))/4)]',
   5: 'basis-[70%] md:basis-[calc((100%-2*var(--grid-gap))/3)] lg:basis-[calc((100%-4*var(--grid-gap))/5)]',
   6: 'basis-[60%] md:basis-[calc((100%-3*var(--grid-gap))/4)] lg:basis-[calc((100%-5*var(--grid-gap))/6)]',
+}
+
+/** The collection card: the picture with the title under it, or over it on a dark wash. */
+export const COLLECTION_CARD = {
+  root: 'group/card flex min-w-0 flex-col gap-3 text-(--foreground) no-underline',
+  overlayRoot: 'group/card relative block min-w-0 overflow-hidden rounded-(--radius) no-underline',
+  wash: 'pointer-events-none absolute inset-0 bg-linear-to-t from-black/60 via-black/10 to-transparent',
+  overlayText: 'absolute inset-x-0 bottom-0 flex flex-col gap-0.5 p-4 text-white',
+  title: 'text-base font-medium group-hover/card:underline underline-offset-4',
+  count: 'text-xs opacity-75',
 }

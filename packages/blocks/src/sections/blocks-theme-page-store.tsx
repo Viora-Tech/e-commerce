@@ -5,7 +5,7 @@ import { type Configs, nodeOf, section } from './blocks-theme-page'
 
 /**
  * SOURCE OF TRUTH KEYWORDS: Blocks theme store sections, featured products
- * WHAT:  The Blocks theme's page sections that show the store's catalogue (Featured products …),
+ * WHAT:  The Blocks theme's page sections that show the store's catalogue (Featured products, Collection list …),
  *        each a "section is a Group" wrapper like the hero (`./blocks-theme-page.tsx`) that starts
  *        with finished content built from the store blocks (`./blocks-theme-commerce.tsx`).
  * WHERE: `./blocks-theme.tsx` merges these into `blocksThemeSections`.
@@ -45,6 +45,30 @@ export function blocksStoreSections(leaves: Configs): Configs {
         ...(p as unknown as BlocksSectionFrameProps),
         as: 'section',
         slot: 'blocks-featured-products',
+      }),
+    ),
+    BlocksCollectionList: section(
+      'BlocksCollectionList',
+      sectionGroupShape(),
+      {
+        content: [
+          headingRow(node, sc.defaults.collectionHeading, '/collections'),
+          node('BlocksGrid', {
+            columns: 3,
+            phoneColumns: '2',
+            gap: 24,
+            // The store's first three collections until the merchant picks others.
+            content: [1, 2, 3].map((fallback) => node('BlocksCollectionCard', { fallback })),
+          }),
+        ],
+        gap: 32,
+        paddingTop: 64,
+        paddingBottom: 64,
+      },
+      (p) => ({
+        ...(p as unknown as BlocksSectionFrameProps),
+        as: 'section',
+        slot: 'blocks-collection-list',
       }),
     ),
   }

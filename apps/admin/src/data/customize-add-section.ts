@@ -77,6 +77,8 @@ export const addSectionContent = {
         'A big heading, text and two buttons over an image or video with an overlay, built from blocks',
       BlocksFeaturedProducts:
         'A heading with a View all link and product cards from a collection, as a grid or carousel, built from blocks',
+      BlocksCollectionList:
+        'A heading with a View all link and a grid of collection cards with pictures, built from blocks',
       RichText: 'A block of formatted text',
       Multicolumn: 'Several columns of text with an icon or image each',
       Testimonials: 'Customer quotes in a row or carousel',

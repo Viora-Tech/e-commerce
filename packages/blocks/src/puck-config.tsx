@@ -45,7 +45,7 @@ import {
 import { type ZeroDriftProps, zeroDriftSections } from './sections/zero-drift'
 import { type ProductGridProps, tabbedProductsSection } from './sections/zero-drift/tabbed-products'
 import { type ZeroDriftProductProps, zeroDriftProductSections } from './sections/zero-drift-product'
-import type { CardProduct, ReviewsLoader } from './types'
+import type { CardCollection, CardProduct, ReviewsLoader } from './types'
 
 export type { ArticleLoader, BlogPostsProps } from './blog-posts-block'
 export { BLOCK_COLOUR_KEYS } from './components/blocks-theme/blocks-theme-styles'
@@ -161,6 +161,8 @@ export type BlocksConfigOptions = {
   loadCollections?: CollectionLoader | undefined
   /** One product for the featured product section. */
   loadProduct?: SingleProductLoader | undefined
+  /** Every collection, in the store's order (the Blocks theme's Collection card). */
+  loadCollectionList?: (() => Promise<CardCollection[]>) | undefined
   /** Published reviews for the Reviews app's sections; without it they draw nothing. */
   loadReviews?: ReviewsLoader | undefined
   /**
@@ -305,6 +307,8 @@ export function createBlocksConfig(
           loadBrand: options.loadBrand,
           loadProducts,
           loadProduct: options.loadProduct,
+          loadCollections: options.loadCollections,
+          loadCollectionList: options.loadCollectionList,
           richtextExtensions: options.richtextExtensions,
         }) as unknown as Pick<Config<BlockProps>['components'], keyof BlocksThemeProps>),
         ...(blocksKitSections({ loadReviews: options.loadReviews }) as unknown as Pick<

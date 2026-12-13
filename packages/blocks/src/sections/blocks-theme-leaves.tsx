@@ -1,4 +1,5 @@
 import type { ComponentConfig } from '@puckeditor/core'
+import BlocksGrid from '../components/blocks-theme/blocks-grid'
 import BlocksHeaderIcon, {
   type HeaderIconKind,
 } from '../components/blocks-theme/blocks-header-icon'
@@ -11,10 +12,16 @@ import {
   block,
   C,
   f,
+  inSection,
   isEditing,
+  L,
   leafDefaults,
   leafLayout,
   type PuckProp,
+  px,
+  S,
+  segments,
+  slot,
   yesNo,
 } from './blocks-theme-fields'
 import type { SectionMetadata } from './dynamic'
@@ -66,6 +73,32 @@ export function blocksExtraLeaves(options: Options): Record<string, ComponentCon
     BlocksSearchIcon: iconBlock('BlocksSearchIcon', 'search'),
     BlocksAccountIcon: iconBlock('BlocksAccountIcon', 'account'),
     BlocksCartIcon: iconBlock('BlocksCartIcon', 'cart'),
+    BlocksGrid: block(
+      'BlocksGrid',
+      {
+        fields: {
+          content: slot,
+          columns: L({ type: 'number', label: sc.fields.columns, min: 1, max: 6 }),
+          phoneColumns: L(
+            segments(sc.fields.phoneColumns, [
+              ['1', '1'],
+              ['2', '2'],
+            ]),
+          ),
+          gap: inSection(S.layout, px(sc.fields.gap, 96)),
+        },
+      },
+      { content: [], columns: 3, phoneColumns: '1', gap: 24 },
+      ({ id, content, columns, phoneColumns, gap }) => (
+        <BlocksGrid
+          id={id as string}
+          content={content}
+          columns={columns as number}
+          phoneColumns={Number(phoneColumns)}
+          gap={gap as number}
+        />
+      ),
+    ),
     BlocksMobileMenu: block(
       'BlocksMobileMenu',
       {
