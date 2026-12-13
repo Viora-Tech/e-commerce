@@ -36,6 +36,13 @@ export const CHROME_GROUP_LABEL = 'text-micro leading-4 font-medium text-muted-f
 /** The 32px row every list in the sidebars uses. */
 export const CHROME_ROW = 'relative flex h-8 items-center rounded-lg text-caption font-normal'
 
+/**
+ * One nesting level in Layers: a 0.75rem step (0.5rem margin, the 1px guide line, 0.1875rem
+ * padding) for every list under a row, slot blocks and list items alike, so all rows of a depth
+ * line up and deep trees keep their names readable.
+ */
+export const LAYER_NEST = 'ml-2 flex flex-col border-l border-border/80 pl-[0.1875rem]'
+
 /** Row hover. */
 export const CHROME_ROW_HOVER = 'hover:bg-muted/60 hover:text-foreground'
 

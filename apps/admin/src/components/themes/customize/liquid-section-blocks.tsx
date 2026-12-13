@@ -11,7 +11,12 @@ import {
 import { SortableList } from '@commerce/ui/sortable'
 import { arrayItemSortLabels, customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
-import { CHROME_FOCUS, CHROME_ROW_HOVER, CHROME_TRANSITION } from '@/lib/customize-chrome'
+import {
+  CHROME_FOCUS,
+  CHROME_ROW_HOVER,
+  CHROME_TRANSITION,
+  LAYER_NEST,
+} from '@/lib/customize-chrome'
 import type { LiquidBlockRow, LiquidBlockType } from '@/lib/customize-liquid-tree'
 import LayerItemRow from './layer-item-row'
 
@@ -75,8 +80,8 @@ export default function LiquidSectionBlocks({
   const items: Item[] = rows
 
   return (
-    // The hairline on the left is the tree's indent guide, lined up under the parent's chevron.
-    <div className="ml-6 flex flex-col border-l border-border/80 pl-1.5">
+    // The hairline on the left is the tree's indent guide, one 0.75rem step per level.
+    <div className={LAYER_NEST}>
       <SortableList
         items={items}
         onReorder={(next) => onReorder(next.map((r) => r.id))}

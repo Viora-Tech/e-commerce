@@ -6,7 +6,7 @@ import { SortableList } from '@commerce/ui/sortable'
 import { useState } from 'react'
 import { customizeContent, sectionSortLabels } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
-import { CHROME_META } from '@/lib/customize-chrome'
+import { CHROME_META, LAYER_NEST } from '@/lib/customize-chrome'
 import { sectionName } from '@/lib/customize-insert'
 import { useCustomizePuck } from '@/lib/customize-puck'
 import { reorderActions } from '@/lib/customize-slots'
@@ -58,7 +58,7 @@ export default function SlotZoneList({ zone, label, items, parentName, depth }: 
   const count = items.length
 
   return (
-    <div className="ml-6 flex flex-col border-l border-border/80 pl-1.5">
+    <div className={LAYER_NEST}>
       {label ? <p className={cn('px-2 pt-1.5 pb-0.5', CHROME_META)}>{label}</p> : null}
       {count === 0 ? (
         <p className="px-2 py-1.5 text-xs text-muted-foreground">{copy.emptySlot}</p>
