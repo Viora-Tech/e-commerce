@@ -29,3 +29,16 @@ exist in code but are fixed layouts and are not placed in the live theme).
 
 Tests: core `src/theme/waimers-blocks.test.ts` (5), blocks `test/blocks-kit-scheme.test.ts` (4);
 core `blocks-theme.test.ts` still passes.
+
+## Piece 2: screenshot diff
+
+`scripts/waimers-native/shot-diff.ts` shoots the live theme and the draft (through a signed
+theme-preview token, the Preview button's grant) on the local storefront, desktop (1440 wide) and
+phone (390 wide), full page or one section (`--live-sel` / `--draft-sel`), and diffs them in a
+canvas (no image library): share of differing pixels plus a red diff picture per page. It stills
+the page first (no animations, videos on frame 0, lazy images loaded), removes the preview bar
+and, unless `--keep-fixed`, everything pinned to the window (popups, launchers, the phone dock).
+Baseline on the untouched draft: FAQ 0.00% on both, home 0.86% desktop / 0.13% phone (the
+carousels and countdowns move).
+
+    bun run --env-file=.env scripts/waimers-native/shot-diff.ts --paths /,/pages/faq
