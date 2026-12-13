@@ -338,18 +338,28 @@ export function bulkOrders(
   orderIds: string[]
   courierOverrides: Record<string, string>
   serviceOverrides: Record<string, string>
+  /** The picked row's name ("Amazon Shipping Surface (RapidShyp)"), so a refusal names it. */
+  serviceLabels: Record<string, string>
   parcelIds: Record<string, string>
 } {
   const courierOverrides: Record<string, string> = {}
   const serviceOverrides: Record<string, string> = {}
+  const serviceLabels: Record<string, string> = {}
   const parcelIds: Record<string, string> = {}
   const parcelOf = new Map(quotes.map((q) => [q.orderId, q.fulfillmentOrderId]))
   for (const [orderId, row] of Object.entries(picks)) {
     if (!row) continue
     courierOverrides[orderId] = row.providerId
     if (row.serviceId) serviceOverrides[orderId] = row.serviceId
+    if (row.serviceId && row.providerLabel) serviceLabels[orderId] = row.providerLabel
     const parcelId = parcelOf.get(orderId)
     if (parcelId) parcelIds[orderId] = parcelId
   }
-  return { orderIds: Object.keys(courierOverrides), courierOverrides, serviceOverrides, parcelIds }
+  return {
+    orderIds: Object.keys(courierOverrides),
+    courierOverrides,
+    serviceOverrides,
+    serviceLabels,
+    parcelIds,
+  }
 }

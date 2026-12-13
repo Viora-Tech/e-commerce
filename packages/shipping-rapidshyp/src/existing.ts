@@ -27,11 +27,12 @@ import {
   type CreateShipmentResult,
 } from '@commerce/shipping'
 import type { BookingCalls } from './booking'
-import { type AssignedAwb, courierName, finishBooking } from './finish'
+import { type AssignedAwb, finishBooking, pickedCourier } from './finish'
 import { lookUpOrderInfo, type OrderInfo } from './order-info'
 import { updatePushedPackage } from './package'
 import { approveForShipmentId } from './shipment-id'
 import type { FoundShipment } from './track'
+import { mentionsWallet, walletAdvice } from './wallet'
 
 /**
  * The order id is RapidShyp's already but holds no live booking (cancelled there, or not found):
@@ -108,10 +109,10 @@ export async function bookExisting(
       if (CANCELLED_REMARK.test(approved.said)) return taken(ref, true, why)
       // Half-failed: RapidShyp holds the id but shows no order to book, and nothing live on it.
       if (infoAnswered) return taken(ref, false, why)
-      throw alreadyThere(calls, input, ref, why)
+      throw await alreadyThere(calls, input, ref, why)
     }
   }
-  if (!shipmentId) throw alreadyThere(calls, input, ref, said.join('; '))
+  if (!shipmentId) throw await alreadyThere(calls, input, ref, said.join('; '))
   return assignThere(calls, input, ref, shipmentId, courierCode, said.join('; '))
 }
 
@@ -179,7 +180,7 @@ async function assignThere(
     if (error.kind !== 'rejected' && error.reason === undefined) throw error
     const refusal = error.reason?.trim() || error.message
     if (CANCELLED_REMARK.test(refusal)) return taken(ref, true, `${why}; assign_awb: ${refusal}`)
-    throw alreadyThere(calls, input, ref, `${why}; assign_awb: ${refusal}`, error)
+    throw await alreadyThere(calls, input, ref, `${why}; assign_awb: ${refusal}`, error, refusal)
   }
   return finishBooking(calls, shipmentId, assigned, { orderRef: ref })
 }
@@ -212,18 +213,26 @@ async function alreadyBooked(
   }
 }
 
-/** The order is on RapidShyp but we could not put the courier on it: the merchant does, there. */
-function alreadyThere(
+/**
+ * The order is on RapidShyp but we could not put the courier on it: the merchant does, there.
+ * A refusal that points at the wallet (`refusal`, Assign AWB's remark) says so first.
+ */
+async function alreadyThere(
   calls: BookingCalls,
   input: CreateShipmentInput,
   ref: string,
   reason: string | undefined,
   cause?: unknown,
-): CourierError {
+  refusal?: string,
+): Promise<CourierError> {
+  const courier = await pickedCourier(calls, input, mentionsWallet(refusal))
+  const wallet = walletAdvice(refusal, courier.pricePaise)
   return new CourierError(
     'rejected',
     calls.provider,
-    `Order ${ref} is already on RapidShyp from an earlier booking. Open order ${ref} in RapidShyp (Orders, search ${ref}) and assign ${courierName(input)} there, then add its AWB here with Ship › Shipped yourself.`,
+    wallet
+      ? `RapidShyp would not book ${courier.name} on order ${ref}, which an earlier booking left there. ${wallet} (${refusal})`
+      : `Order ${ref} is already on RapidShyp from an earlier booking. Open order ${ref} in RapidShyp (Orders, search ${ref}) and assign ${courier.name} there, then add its AWB here with Ship › Shipped yourself.`,
     { reason, cause },
   )
 }

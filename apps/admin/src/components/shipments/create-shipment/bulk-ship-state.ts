@@ -281,7 +281,10 @@ export function bulkBookRequest(
   const booking = lines.filter((l) => isTicked(l, unticked) && l.pick && l.quote)
   const picks = Object.fromEntries(booking.map((l) => [l.order.orderId, l.pick]))
   const quotes = booking.flatMap((l) => (l.quote ? [l.quote] : []))
-  const { orderIds, courierOverrides, serviceOverrides, parcelIds } = bulkOrders(picks, quotes)
+  const { orderIds, courierOverrides, serviceOverrides, serviceLabels, parcelIds } = bulkOrders(
+    picks,
+    quotes,
+  )
   const perOrder: Record<
     string,
     {
@@ -317,6 +320,7 @@ export function bulkBookRequest(
     orderIds,
     courierOverrides,
     ...(Object.keys(serviceOverrides).length ? { serviceOverrides } : {}),
+    ...(Object.keys(serviceLabels).length ? { serviceLabels } : {}),
     ...(Object.keys(parcelIds).length ? { parcelIds } : {}),
     perOrder,
   }

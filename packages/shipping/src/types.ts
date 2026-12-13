@@ -125,6 +125,11 @@ export type CreateShipmentInput = {
   serviceId?: string | undefined
   /** That service's name as the merchant picked it ("Blue Dart Air"), for refusal messages. */
   serviceLabel?: string | undefined
+  /**
+   * That service's quoted price before insurance (the rate row picked, or the shopper's checkout
+   * pick), in paise. For messages only, such as "the wallet has ₹7, this needs about ₹50".
+   */
+  quotedPricePaise?: number | undefined
   /** The order's 1st, 2nd... booking: aggregators send `2471`, `2471-1` (`courierOrderRef`). */
   shipmentNumber?: number | undefined
   /**

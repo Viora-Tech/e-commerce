@@ -53,7 +53,7 @@ import {
 } from '@commerce/shipping'
 import { orderAmounts } from './amounts'
 import { bookExisting, isRefTaken, liveOrTaken, type RefTaken } from './existing'
-import { type AssignedAwb, courierName, finishBooking } from './finish'
+import { type AssignedAwb, finishBooking, pickedCourier } from './finish'
 import { packageDetails, updatePushedPackage } from './package'
 import type { PickupAnswer } from './pickup'
 import type { RapidshypConfig } from './rapidshyp'
@@ -70,6 +70,7 @@ import {
   shipmentIdOf,
 } from './shipment-id'
 import type { FoundShipment } from './track'
+import { mentionsWallet, walletAdvice } from './wallet'
 
 /** The adapter's own calls this flow is built from (auth, base URL and error mapping included). */
 export type BookingCalls = {
@@ -92,6 +93,14 @@ export type BookingCalls = {
   cancel: (orderId: string) => Promise<void>
   schedulePickup: (shipmentId: string, awb: string) => Promise<PickupAnswer | undefined>
   generateLabel: (shipmentIds: string[]) => Promise<string | undefined>
+  /**
+   * The courier with this code on this parcel's route, from RapidShyp's serviceability list:
+   * its name and price. Asked only for a refusal message missing either (`pickedCourier`).
+   */
+  courierQuote?: (
+    input: CreateShipmentInput,
+    courierCode: string,
+  ) => Promise<{ name?: string | undefined; pricePaise?: number | undefined } | undefined>
 }
 
 type WrapperShipment = {
@@ -250,7 +259,7 @@ async function bookPushed(
     assigned = await calls.assignAwb(shipmentId, input.serviceId)
   } catch (error) {
     // The pending order was there before this booking; it stays on RapidShyp as it was.
-    throw courierRefused(calls, input, error, 'The order is still on RapidShyp, not booked.')
+    throw await courierRefused(calls, input, error, 'The order is still on RapidShyp, not booked.')
   }
   return finishBooking(calls, shipmentId, assigned, { orderRef })
 }
@@ -279,13 +288,14 @@ async function bookChosen(
   const lookup = approved.id ? approved : await shipmentIdOf(calls, input, result, orderRef)
   const shipmentId = lookup.id
   if (!shipmentId) {
+    const courier = (await pickedCourier(calls, input)).name
     // RapidShyp's API gives no way to put a courier on a new order (create_order returns
     // `shipment: []`): the order stays there for the merchant to assign the courier in RapidShyp
     // (owner, 14 Nov 2026), instead of being cancelled.
     throw new CourierError(
       'rejected',
       calls.provider,
-      `Order ${orderRef} is now on RapidShyp without a courier: RapidShyp does not let us assign ${courierName(input)} to a new order. Open order ${orderRef} in RapidShyp and assign ${courierName(input)} there, then add its AWB here with Ship › Shipped yourself.`,
+      `Order ${orderRef} is now on RapidShyp without a courier: RapidShyp does not let us assign ${courier} to a new order. Open order ${orderRef} in RapidShyp and assign ${courier} there, then add its AWB here with Ship › Shipped yourself.`,
       {
         reason: `create_order: ${createAnswer(result)}; approve_orders: ${approved.said}; track_order: ${lookup.said}`,
       },
@@ -296,7 +306,7 @@ async function bookChosen(
     assigned = await calls.assignAwb(shipmentId, courierCode)
   } catch (error) {
     // Nothing is left behind: the order made a moment ago goes, so a rebook starts clean.
-    throw courierRefused(calls, input, error, await takeBack(calls, orderRef))
+    throw await courierRefused(calls, input, error, await takeBack(calls, orderRef))
   }
   return withSkipped(await finishBooking(calls, shipmentId, assigned, { orderRef }), skipped)
 }
@@ -325,10 +335,25 @@ async function bookByPriority(
   }
   // The wrapper's own AWB step came back empty (no courier matched its priority): one retry,
   // letting RapidShyp pick its default courier again.
+  let assignSaid: string | undefined
   const assigned: AssignedAwb | null = first?.awb
     ? { awb: first.awb, courierCode: first.courierCode, courierName: first.courierName }
-    : await calls.assignAwb(shipmentId).catch(() => null)
+    : await calls.assignAwb(shipmentId).catch((error: unknown) => {
+        if (error instanceof CourierError) assignSaid = error.reason?.trim() || undefined
+        return null
+      })
   if (!assigned?.awb) {
+    // An empty wallet answers "AWB allocation failed" (#2580): say to check it, not just refuse.
+    const remark = assignSaid || order.remarks?.trim()
+    const wallet = walletAdvice(remark, input.quotedPricePaise)
+    if (wallet) {
+      throw new CourierError(
+        'rejected',
+        calls.provider,
+        `RapidShyp created shipment ${shipmentId} but could not assign a courier. ${wallet} (${remark})`,
+        { reason: remark },
+      )
+    }
     throw orderRefused(
       calls.provider,
       `RapidShyp created shipment ${shipmentId} but could not assign a courier`,
@@ -354,25 +379,30 @@ async function takeBack(calls: BookingCalls, orderRef: string): Promise<string> 
 }
 
 /**
- * RapidShyp would not put the picked courier on the shipment: a refusal naming the courier and
- * RapidShyp's reason. A call that got no answer (timeout, outage, auth) keeps its own kind.
+ * RapidShyp would not put the picked courier on the shipment: a refusal naming the courier (by
+ * name, looked up when the booking had none) and RapidShyp's reason. A wallet refusal, or
+ * "AWB allocation failed" (what an empty wallet answered for #2580), says to recharge, with the
+ * courier's price. A call that got no answer (timeout, outage, auth) keeps its own kind.
  */
-function courierRefused(
+async function courierRefused(
   calls: BookingCalls,
   input: CreateShipmentInput,
   error: unknown,
   note: string,
-): unknown {
+): Promise<unknown> {
   if (!(error instanceof CourierError)) return error
   if (error.kind !== 'rejected' && error.reason === undefined) return error
   const remark = error.reason?.trim() || 'no detail returned'
+  const courier = await pickedCourier(calls, input, mentionsWallet(remark))
   // "Awb can not assign" on a fresh shipment means this courier said no, not that one is set.
-  const known = AWB_TAKEN.test(remark) ? null : explainRapidshypRemark(remark)
+  const known =
+    walletAdvice(remark, courier.pricePaise) ??
+    (AWB_TAKEN.test(remark) ? null : explainRapidshypRemark(remark))
   const advice = known ?? 'Pick another courier and book again.'
   return new CourierError(
     'rejected',
     calls.provider,
-    `RapidShyp would not book ${courierName(input)}. ${note} ${advice} (${remark})`,
+    `RapidShyp would not book ${courier.name}. ${note} ${advice} (${remark})`,
     { status: error.status, reason: error.reason, cause: error },
   )
 }

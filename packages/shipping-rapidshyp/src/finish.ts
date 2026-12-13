@@ -14,9 +14,42 @@ export type AssignedAwb = {
   courierName?: string | undefined
 }
 
-/** The picked courier as the merchant saw it, for messages. */
+/** The rate row's name without the aggregator in brackets: "Amazon Shipping Surface". */
+const ownName = (label: string | undefined) =>
+  label?.replace(/\s*\(rapidshyp\)\s*$/i, '').trim() || undefined
+
+/**
+ * The picked courier as the merchant saw it, for messages. With no name passed in, never the
+ * bare code ("courier 8001", #2580): the caller looks the name up first (`pickedCourier`).
+ */
 export const courierName = (input: CreateShipmentInput) =>
-  input.serviceLabel?.trim() || (input.serviceId ? `courier ${input.serviceId}` : 'a courier')
+  ownName(input.serviceLabel) ||
+  (input.serviceId ? `the courier you picked (RapidShyp code ${input.serviceId})` : 'a courier')
+
+/** The picked courier's name and price, for a refusal message. */
+export type PickedCourier = { name: string; pricePaise?: number | undefined }
+
+/**
+ * The picked courier's name and (when `wantPrice`) its price: from the booking itself, else from
+ * RapidShyp's serviceability list for this parcel's route (`courierQuote`), asked only on a
+ * refusal and only for what is missing. A failed lookup leaves the message without it.
+ */
+export async function pickedCourier(
+  calls: Pick<BookingCalls, 'courierQuote'>,
+  input: CreateShipmentInput,
+  wantPrice = false,
+): Promise<PickedCourier> {
+  const label = ownName(input.serviceLabel)
+  const price = input.quotedPricePaise
+  const missing = !label || (wantPrice && price == null)
+  const found =
+    missing && input.serviceId && calls.courierQuote
+      ? await calls.courierQuote(input, input.serviceId).catch(() => undefined)
+      : undefined
+  const name = label || found?.name || courierName(input)
+  const pricePaise = price ?? found?.pricePaise
+  return { name, ...(pricePaise != null ? { pricePaise } : {}) }
+}
 
 /**
  * Pickup and label for a booked shipment, each best-effort: neither undoes the booking. What comes
