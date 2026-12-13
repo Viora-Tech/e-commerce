@@ -376,3 +376,26 @@ Tailark and shadcn/ui blocks (MIT, patterns only, no code copied).
 - Admin: kind and glyph (`split`), Add panel description, and it leads the Promotions group; the
   pack hides the older Image with text (`PACK_REPLACES`). Those last three landed in a follow-up
   commit, after the Waimers agent's staged work in the same files (375f46408).
+
+### Section 7: Features, Section 8: Newsletter, and five editor fixes (14 Dec)
+
+- **Features** (`BlocksFeatures`, af50bddad): a centred heading over a Grid of three columns
+  (Icon, Heading H4, Text), 1 column on a phone. Leads Add > Text and features.
+- **Newsletter** (`BlocksNewsletter`, d76f47db8): a 35rem centred column of Heading, Text and the
+  Email signup block. Leads Add > Engage.
+- `PACK_REPLACES` for the Blocks pack now also hides `Multicolumn`, `FeatureCards`, `Newsletter`
+  and `NewsletterBand`. Rule: a Blocks theme offers the Blocks version wherever one exists.
+- Editor fixes, one commit each:
+  - 009a7141c: the Add panel preview fills its pane at a 48rem page width, and every section has
+    a readable name (`readableType` fallback, `blocks-labels.test.ts`). Empty slots get sample
+    blocks (`withSampleBlocks`).
+  - 920ab3664: the ⋯ menu on a Layers list item stays open. Its toolbar hid on mouse-out, and
+    the menu lost its anchor.
+  - 2ba0958e2: a block picked on the canvas opens its Layers ancestors and scrolls to its row
+    (`slotAncestors`, `revealRow`).
+  - 8698ab540: list-item rows (social links, payment methods, imported blocks) use the block-row
+    layout, with a platform logo or section glyph. "Add block" is grey and at the end. Array
+    fields can set `uniqueBy` (the social links use `platform`), so a new item picks an unused
+    value. The second Instagram in the Blocks draft is real data and was left alone.
+  - 95b407994: Layers nests 0.75rem per level (`LAYER_NEST` in `customize-chrome.ts`).
+- Open: the owner's "settings don't open after a canvas click" was not reproduced on a fresh tab.
