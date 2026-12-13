@@ -19,6 +19,18 @@ type SectionKind = 'layout' | 'text' | 'media' | 'product' | 'app'
 const KINDS: Record<string, SectionKind> = {
   Header: 'layout',
   Footer: 'layout',
+  BlocksFooter: 'layout',
+  BlocksGroup: 'layout',
+  BlocksDivider: 'layout',
+  BlocksHeading: 'text',
+  BlocksText: 'text',
+  BlocksMenu: 'text',
+  BlocksCopyright: 'text',
+  BlocksEmailSignup: 'text',
+  BlocksButton: 'text',
+  BlocksLogo: 'media',
+  BlocksSocialIcons: 'media',
+  BlocksPaymentIcons: 'media',
   Multicolumn: 'layout',
   BentoGrid: 'layout',
   MainPage: 'text',
@@ -243,6 +255,19 @@ const EXTRA_GLYPHS: Record<string, EditorGlyph> = {
   SignupPopup: 'send',
   WhatsappChat: 'send',
   CookieBanner: 'text',
+  // Blocks theme: each group and block its own glyph, as Shopify's Horizon does.
+  BlocksFooter: 'footer',
+  BlocksGroup: 'folder',
+  BlocksHeading: 'heading',
+  BlocksText: 'text',
+  BlocksButton: 'button',
+  BlocksMenu: 'menuList',
+  BlocksLogo: 'logo',
+  BlocksSocialIcons: 'social',
+  BlocksEmailSignup: 'send',
+  BlocksCopyright: 'copyright',
+  BlocksPaymentIcons: 'payment',
+  BlocksDivider: 'divider',
 }
 
 /** The glyph a section type shows, from the one editor glyph family (`handle`: see `sectionKind`). */
@@ -291,6 +316,11 @@ const GLYPH_KEYS = new Set<string>([
   'divider',
   'badge',
   'code',
+  'menuList',
+  'logo',
+  'social',
+  'payment',
+  'copyright',
 ] satisfies EditorGlyph[])
 
 function isGlyph(key: string): key is EditorGlyph {

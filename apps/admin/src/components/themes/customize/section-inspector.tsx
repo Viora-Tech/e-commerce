@@ -155,7 +155,18 @@ export default function SectionInspector({ page }: SectionInspectorProps) {
       aria-label={copy.label}
     >
       <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto overscroll-contain p-4">
-        <InspectorHead context={context} title={label} actions={actions} onClose={handleClose}>
+        <InspectorHead
+          context={context}
+          title={label}
+          icon={
+            // Blocks theme groups and blocks: their type's glyph before the name, as in Shopify.
+            selected.type.startsWith('Blocks') ? (
+              <SectionIcon type={selected.type} tile="sm" />
+            ) : undefined
+          }
+          actions={actions}
+          onClose={handleClose}
+        >
           {help ? (
             <p className="text-caption leading-[1.1875rem] text-muted-foreground">{help}</p>
           ) : null}

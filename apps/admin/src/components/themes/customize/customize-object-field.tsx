@@ -116,6 +116,12 @@ export default function CustomizeObjectField({
     </>
   )
 
+  // A Blocks theme block's colours or padding: its fields laid straight onto the panel, under
+  // the section title the inspector draws (Shopify's Appearance and Padding), not folded away.
+  if ((field as { flat?: boolean }).flat) {
+    return <div className="flex flex-col gap-3.5">{subFields}</div>
+  }
+
   // An image (`{ url, alt }`) gets the media picker: preview, alt text and
   // focal point replace the raw "Image URL" and "Alt text" sub-fields.
   if (isImageField(field)) {

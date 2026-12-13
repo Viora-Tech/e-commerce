@@ -13,15 +13,53 @@ export type GroupLayoutProps = {
   align?: 'start' | 'center' | 'end' | 'stretch' | undefined
   justify?: 'start' | 'center' | 'end' | 'between' | undefined
   wrap?: boolean | undefined
-  padding?: number | undefined
+  /** Per side; a plain number (older groups) pads every side. */
+  padding?: Sides | number | undefined
   stackOnPhone?: boolean | undefined
+  /** Older groups: "Fill the space left". `width: 'fill'` now. */
   grow?: boolean | undefined
+  width?: 'fit' | 'fill' | undefined
+  mobileWidth?: 'fit' | 'fill' | undefined
+  height?: 'fit' | 'fill' | undefined
   maxWidth?: number | undefined
+  borderStyle?: 'none' | 'solid' | undefined
+  borderWidth?: number | undefined
   /** Older saved groups kept their colours at the top level; `colours` wins. */
   borderColor?: string | undefined
   background?: string | undefined
   radius?: string | number | undefined
   colours?: BlockColours | undefined
+}
+
+const rem = (px: number | undefined, max: number): string | undefined =>
+  typeof px === 'number' && Number.isFinite(px) && px > 0
+    ? `${Number((Math.min(px, max) / 16).toFixed(4))}rem`
+    : undefined
+
+/** Padding per side, in px. */
+export type Sides = {
+  top?: number | undefined
+  bottom?: number | undefined
+  left?: number | undefined
+  right?: number | undefined
+}
+
+/** Padding per side in rem; a plain number pads every side; zero or bad values are left out. */
+export function paddingStyle(padding: Sides | number | undefined): CSSProperties {
+  const sides: Sides =
+    typeof padding === 'number'
+      ? { top: padding, bottom: padding, left: padding, right: padding }
+      : (padding ?? {})
+  const style: CSSProperties = {}
+  const top = rem(sides.top, 200)
+  const bottom = rem(sides.bottom, 200)
+  const left = rem(sides.left, 200)
+  const right = rem(sides.right, 200)
+  if (top) style.paddingTop = top
+  if (bottom) style.paddingBottom = bottom
+  if (left) style.paddingLeft = left
+  if (right) style.paddingRight = right
+  return style
 }
 
 /** The colour overrides a block can carry (its "Colours" settings); empty keeps the theme's. */
@@ -44,8 +82,8 @@ export type ColourKey =
 export const BLOCK_COLOUR_KEYS: Record<string, readonly ColourKey[]> = {
   BlocksFooter: ['background', 'text'],
   BlocksGroup: ['background', 'text', 'border'],
-  BlocksHeading: ['text'],
-  BlocksText: ['text'],
+  BlocksHeading: ['text', 'background'],
+  BlocksText: ['text', 'background'],
   BlocksButton: ['button', 'buttonText'],
   BlocksMenu: ['text'],
   BlocksLogo: ['text'],
@@ -124,11 +162,6 @@ const JUSTIFY = {
   between: 'justify-between',
 }
 
-const rem = (px: number | undefined, max: number): string | undefined =>
-  typeof px === 'number' && Number.isFinite(px) && px > 0
-    ? `${Number((Math.min(px, max) / 16).toFixed(4))}rem`
-    : undefined
-
 /** A colour a merchant typed: `#RGB`, `#RRGGBB` or `#RRGGBBAA`, else nothing. */
 export const hexColour = (value: unknown): string | undefined =>
   typeof value === 'string' &&
@@ -155,28 +188,91 @@ type Box = { className: string; style: CSSProperties }
 export function groupLayout(p: GroupLayoutProps): { box: Box; inner: Box } {
   const row = p.direction === 'row'
   const direction = row ? (p.stackOnPhone === false ? 'row' : 'stacked') : 'column'
-  const border = hexColour(p.colours?.border) ?? hexColour(p.borderColor)
+  const borderColour = hexColour(p.colours?.border) ?? hexColour(p.borderColor)
   const background = hexColour(p.colours?.background) ?? hexColour(p.background)
+  // "Solid" draws the line (the theme's border colour unless one is set); older groups drew it
+  // whenever a border colour was set.
+  const solid = p.borderStyle === 'solid' || (p.borderStyle === undefined && Boolean(borderColour))
+  const lineWidth = rem(p.borderWidth, 16) ?? 'var(--border-width, 1px)'
+  // A footer saved before Width existed kept "Fill the space left" as `grow`.
+  const fill = p.width === 'fill' || p.grow === true
   const inner = [
     'flex min-w-0',
     DIRECTION[direction],
     p.wrap ? 'flex-wrap' : 'flex-nowrap',
     ALIGN[p.align ?? 'stretch'] ?? ALIGN.stretch,
     JUSTIFY[p.justify ?? 'start'] ?? JUSTIFY.start,
-  ].join(' ')
+    p.height === 'fill' ? 'h-full' : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+  const box = [
+    'min-w-0',
+    fill ? 'md:flex-1' : '',
+    p.mobileWidth === 'fill' ? 'max-md:w-full max-md:self-stretch' : '',
+    p.height === 'fill' ? 'self-stretch' : '',
+  ]
   return {
     box: {
-      className: ['min-w-0', p.grow ? 'md:flex-1' : ''].filter(Boolean).join(' '),
+      className: box.filter(Boolean).join(' '),
       style: {
-        ...colourVars({ ...p.colours, border, background }),
-        padding: rem(p.padding, 200),
+        ...colourVars({ ...p.colours, border: borderColour, background }),
+        ...paddingStyle(p.padding),
         maxWidth: rem(p.maxWidth, 2400),
-        ...(border ? { border: `var(--border-width, 1px) solid ${border}` } : {}),
+        ...(solid ? { border: `${lineWidth} solid ${borderColour ?? 'var(--border)'}` } : {}),
         ...(background ? { backgroundColor: background } : {}),
-        ...(border || background ? { borderRadius: radiusOf(p.radius) } : {}),
+        ...(solid || background ? { borderRadius: radiusOf(p.radius) } : {}),
       },
     },
     inner: { className: inner, style: { gap: rem(p.gap, 200) } },
+  }
+}
+
+/** A leaf block's Layout and Padding settings (Shopify Horizon's block panel). */
+export type LeafBoxProps = {
+  width?: 'fit' | 'fill' | undefined
+  alignment?: 'left' | 'center' | 'right' | undefined
+  maxWidth?: 'narrow' | 'normal' | 'none' | undefined
+  padding?: Sides | number | undefined
+  colours?: BlockColours | undefined
+}
+
+const SELF = { left: 'flex-start', center: 'center', right: 'flex-end' } as const
+const MAX_WIDTH = { narrow: '30rem', normal: '45rem' } as const
+
+/**
+ * The box a leaf block sits in. `real` when a Layout, Padding or background setting needs a box
+ * of its own; otherwise colour overrides go on a box with no layout (`display: contents`), and a
+ * block with none of them gets no box at all, so it draws exactly as before.
+ */
+export function leafBox(p: LeafBoxProps): { real: boolean; style: CSSProperties } {
+  const vars = colourVars(p.colours)
+  const background = hexColour(p.colours?.background)
+  const padding = paddingStyle(p.padding)
+  const align = p.alignment && p.alignment !== 'left' ? p.alignment : null
+  const max = p.maxWidth === 'narrow' || p.maxWidth === 'normal' ? MAX_WIDTH[p.maxWidth] : null
+  const real =
+    p.width === 'fill' ||
+    align !== null ||
+    max !== null ||
+    background !== undefined ||
+    Object.keys(padding).length > 0
+  if (!real)
+    return { real, style: Object.keys(vars).length ? { display: 'contents', ...vars } : {} }
+  return {
+    real,
+    style: {
+      ...vars,
+      ...padding,
+      display: 'flex',
+      flexDirection: 'column',
+      minWidth: 0,
+      ...(p.width === 'fill' ? { alignSelf: 'stretch', width: '100%' } : {}),
+      ...(align ? { alignItems: SELF[align], textAlign: align } : {}),
+      ...(align && p.width !== 'fill' ? { alignSelf: SELF[align] } : {}),
+      ...(max ? { maxWidth: max } : {}),
+      ...(background ? { backgroundColor: background } : {}),
+    },
   }
 }
 
@@ -209,11 +305,19 @@ export const SEPARATOR = {
 export const PILL =
   'inline-flex h-7 items-center rounded-full border-(length:--border-width) border-(--border) px-3 text-xs text-(--muted-foreground)'
 
+/** Typography presets (Shopify's Paragraph, Heading 1 to 6), on the theme's fonts. */
 export const HEADING_SIZE = {
   h1: 'text-4xl leading-tight tracking-tight',
   h2: 'text-2xl leading-snug tracking-tight',
   h3: 'text-base leading-normal',
+  h4: 'text-sm leading-normal',
+  h5: 'text-xs leading-normal uppercase tracking-wide',
+  h6: 'text-xs leading-normal',
+  p: 'text-sm leading-relaxed font-normal',
 }
+export type TypePreset = keyof typeof HEADING_SIZE
+export const presetOf = (value: unknown, fallback: TypePreset): TypePreset =>
+  typeof value === 'string' && value in HEADING_SIZE ? (value as TypePreset) : fallback
 
 /** The copyright line with `{year}` and `{store}` filled in. */
 export function copyrightText(text: string, year: number, store: string): string {

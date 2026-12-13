@@ -22,6 +22,8 @@ type InspectorHeadProps = {
   /** The small line above the name: "Template · Home page", "Header group", a breadcrumb. */
   context: ReactNode
   title: string
+  /** The block type's glyph before the name (Shopify's "≡ Text"); left out when not given. */
+  icon?: ReactNode
   /** The ⋯ menu; left out when empty. */
   actions: InspectorAction[]
   onClose: () => void
@@ -35,6 +37,7 @@ type InspectorHeadProps = {
 export default function InspectorHead({
   context,
   title,
+  icon,
   actions,
   onClose,
   children,
@@ -49,9 +52,12 @@ export default function InspectorHead({
           <div className="flex min-h-4 min-w-0 items-center text-xs leading-[1.0625rem] text-muted-foreground">
             {context}
           </div>
-          <h2 className="truncate text-base leading-[1.4375rem] font-semibold text-foreground">
-            {title}
-          </h2>
+          <div className="flex min-w-0 items-center gap-2">
+            {icon}
+            <h2 className="truncate text-base leading-[1.4375rem] font-semibold text-foreground">
+              {title}
+            </h2>
+          </div>
         </div>
         {actions.length > 0 ? (
           <DropdownMenu>

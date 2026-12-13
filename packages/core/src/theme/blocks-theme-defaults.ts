@@ -43,8 +43,8 @@ export type BlockColourKey =
 export const BLOCK_COLOUR_KEYS: Record<BlocksThemeType, readonly BlockColourKey[]> = {
   [T.footer]: ['background', 'text'],
   [T.group]: ['background', 'text', 'border'],
-  [T.heading]: ['text'],
-  [T.text]: ['text'],
+  [T.heading]: ['text', 'background'],
+  [T.text]: ['text', 'background'],
   [T.button]: ['button', 'buttonText'],
   [T.menu]: ['text'],
   [T.logo]: ['text'],
@@ -55,35 +55,44 @@ export const BLOCK_COLOUR_KEYS: Record<BlocksThemeType, readonly BlockColourKey[
   [T.divider]: ['line'],
 }
 
+/** A leaf block's Layout defaults: fit width, left aligned (and no max width for words). */
+const LEAF = { width: 'fit', alignment: 'left' }
+const WORDS = { ...LEAF, maxWidth: 'none' }
+
 const OWN: Record<BlocksThemeType, Record<string, unknown>> = {
   [T.footer]: { content: [], paddingTop: 64, paddingBottom: 48, gap: 40 },
   [T.group]: {
     content: [],
     direction: 'column',
-    gap: 16,
     align: 'stretch',
     justify: 'start',
+    gap: 16,
     wrap: false,
-    padding: 0,
     stackOnPhone: true,
-    grow: false,
+    width: 'fit',
+    mobileWidth: 'fit',
+    height: 'fit',
     maxWidth: 0,
+    borderStyle: 'none',
+    borderWidth: 1,
     radius: '',
+    link: '',
   },
-  [T.heading]: { text: 'Heading', size: 'h3' },
-  [T.text]: { body: '<p>Tell shoppers what your store is about.</p>' },
-  [T.button]: { label: 'Shop now', href: '/collections/all', variant: 'default' },
-  [T.menu]: { menu: '', heading: '' },
-  [T.logo]: { image: { url: '', alt: '' }, width: 140 },
+  [T.heading]: { text: 'Heading', ...WORDS, size: 'h3' },
+  [T.text]: { body: '<p>Tell shoppers what your store is about.</p>', ...WORDS, preset: 'p' },
+  [T.button]: { label: 'Shop now', href: '/collections/all', variant: 'default', ...LEAF },
+  [T.menu]: { menu: '', heading: '', ...LEAF },
+  [T.logo]: { image: { url: '', alt: '' }, logoWidth: 140, ...LEAF },
   [T.socialIcons]: {
     links: [
       { platform: 'instagram', url: '' },
       { platform: 'youtube', url: '' },
       { platform: 'whatsapp', url: '' },
     ],
+    ...LEAF,
   },
-  [T.emailSignup]: { heading: '', placeholder: 'you@email.com', button: 'Join' },
-  [T.copyright]: { text: '© {year} {store}. All rights reserved.' },
+  [T.emailSignup]: { heading: '', placeholder: 'you@email.com', button: 'Join', ...LEAF },
+  [T.copyright]: { text: '© {year} {store}. All rights reserved.', ...LEAF },
   [T.paymentIcons]: {
     methods: [
       { label: 'UPI' },
@@ -92,8 +101,9 @@ const OWN: Record<BlocksThemeType, Record<string, unknown>> = {
       { label: 'Mastercard' },
       { label: 'COD' },
     ],
+    ...LEAF,
   },
-  [T.divider]: { style: 'solid' },
+  [T.divider]: { style: 'solid', ...LEAF },
 }
 
 /**
@@ -106,6 +116,8 @@ export const BLOCKS_DEFAULTS = Object.fromEntries(
     {
       ...props,
       colours: Object.fromEntries(BLOCK_COLOUR_KEYS[type as BlocksThemeType].map((k) => [k, ''])),
+      // Padding per side on every block (the footer has its own top and bottom).
+      ...(type === T.footer ? {} : { padding: { top: 0, bottom: 0, left: 0, right: 0 } }),
     },
   ]),
 ) as unknown as Record<BlocksThemeType, Record<string, unknown>>
@@ -141,7 +153,7 @@ export function blocksFooterSection(): StoredBlock {
         node(
           T.group,
           'blocks-footer-brand',
-          { _name: 'Brand', gap: 16, grow: true, maxWidth: 360 },
+          { _name: 'Brand', gap: 16, width: 'fill', maxWidth: 360 },
           [
             node(T.logo, 'blocks-footer-logo'),
             node(T.text, 'blocks-footer-tagline', {

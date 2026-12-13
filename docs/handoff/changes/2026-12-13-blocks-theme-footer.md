@@ -111,3 +111,38 @@ footer box, menu view, Colours fields per type, leaf paint, menu hint); admin
 `own-design-frame.test.ts` (+1 nested selection), `theme-settings-history.test.ts` (3),
 `customize-colour.test.ts` (1), `blocks-theme-defaults.test.ts` (+1 colour keys); storefront
 `liquid-design-overlay.test.ts` (2).
+
+## Shopify Horizon block panel and layer icons (follow-up commit)
+
+- **Sectioned right panel.** A Blocks theme field names its panel section (`section`), and
+  `inspector-fields.tsx` draws each run of fields under a small bold title with a thin line above
+  (`lib/customize-field-sections.ts`); fields without a section (every other theme) look as before.
+  `flat: true` object fields (Colours, Padding) are laid straight onto the panel.
+- **Per block** (`sections/blocks-theme.tsx`, helpers in `sections/blocks-theme-fields.tsx`):
+  - Text: Content (compact rich text: bold, italic, link, lists; no heading menu) | Layout: Width
+    Fit/Fill, Max width Narrow/Normal/None, Alignment Left/Center/Right | Typography: Preset
+    (Paragraph, Heading 1 to 6) with a hint | Appearance: text colour, background colour |
+    Padding: top, bottom, left, right sliders.
+  - Heading: the same; `size` is now the preset (h1 to h6, p).
+  - Group: Layout: Direction Vertical/Horizontal, Alignment Left/Center/Right/Stretch, Position,
+    Gap, Wrap, Stack on phone | Size: Width Fit/Fill, Mobile width Fit/Fill, Height Fit/Fill, Max
+    width | Appearance: background, text, border colour | Borders: Style None/Solid, Thickness
+    (only when Solid), Corner radius | Block link | Padding per side.
+  - Button, Email signup, Menu, Logo, Social icons, Payment icons, Divider, Copyright: Content,
+    Layout (Width, Alignment), Appearance, Padding. The Logo's image width is now `logoWidth`.
+  - A leaf block gets a real box (`leafBox`) only when Layout, Padding or a background needs one,
+    so an untouched block draws exactly as before.
+- **Older saved data**: a group's number `padding`, `grow: true` and top-level colours still apply.
+- **Header**: Blocks theme blocks show their type glyph before the name.
+- **Glyphs** (`customize-section-kinds.ts`, new Hugeicons in `packages/ui/src/icons-editor.tsx`,
+  the editor's existing icon family, no Shopify Polaris files): Footer footer, Group folder,
+  Heading H, Text lines, Button pointer, Menu bullet list, Logo image, Social share, Email signup
+  envelope, Copyright ©, Payment card, Divider minus. Layers, the Add picker and the header share
+  them.
+- **Not done**: the rich text toolbar's font-size menu (the shared editor has none); Shopify's
+  Background on/off toggle (an empty colour is "no background"); Group width "Custom" (Max width
+  covers it); background media; the group's border colour sits under Appearance, not Borders.
+
+Tests: blocks `blocks-theme.test.tsx` 21 (sections on every field, padding last, leaf box,
+group size/borders/height, presets, block link); admin `customize-field-sections.test.ts` (2),
+`customize-section-kinds.test.ts` (+1 Blocks glyphs).

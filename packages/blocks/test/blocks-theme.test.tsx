@@ -10,7 +10,10 @@ import {
   FOOTER_INNER,
   groupLayout,
   hexColour,
+  leafBox,
   menuView,
+  paddingStyle,
+  presetOf,
 } from '../src/components/blocks-theme/blocks-theme-styles'
 import { BLOCKS_THEME_PACK, createBlocksConfig, sectionCategories } from '../src/puck-config'
 import { BLOCKS_IN_GROUPS, BLOCKS_THEME_SECTIONS } from '../src/sections/blocks-theme'
@@ -45,16 +48,14 @@ describe('group layout', () => {
     expect(inner.className).toContain('items-center')
     expect(inner.className).toContain('justify-between')
     expect(inner.className).toContain('flex-wrap')
-    expect(box.style.padding).toBe('1.5rem')
+    expect(box.style.paddingTop).toBe('1.5rem')
+    expect(box.style.paddingRight).toBe('1.5rem')
     expect(box.style.maxWidth).toBe('22.5rem')
     expect(box.className).toContain('md:flex-1')
   })
 
   it('uses the theme unless an override is set, and ignores anything not a colour', () => {
-    expect(groupLayout({}).box.style).toEqual({
-      padding: undefined,
-      maxWidth: undefined,
-    })
+    expect(groupLayout({}).box.style).toEqual({ maxWidth: undefined })
     const framed = groupLayout({ borderColor: '#ff0000', background: '#111111' }).box.style
     expect(framed.border).toBe('var(--border-width, 1px) solid #ff0000')
     expect(framed.backgroundColor).toBe('#111111')
@@ -215,16 +216,27 @@ describe('Blocks theme Colours settings', () => {
     }
   >
 
-  it("end every block's settings with its colour pickers, empty by default", () => {
+  it("file every block's settings under Shopify's sections: colours, then padding last", () => {
     for (const type of BLOCKS_THEME_SECTIONS) {
       const fields = components[type]?.fields ?? {}
       const names = Object.keys(fields)
-      expect(names.at(-1), type).toBe('colours')
-      const sub = fields.colours?.objectFields ?? {}
+      expect(names.at(-1), type).toBe(type === 'BlocksFooter' ? 'colours' : 'padding')
+      const colours = fields.colours as unknown as {
+        section?: string
+        flat?: boolean
+        objectFields?: Record<string, { colourPicker?: boolean }>
+      }
+      expect(colours.section, type).toBe('Appearance')
+      expect(colours.flat).toBe(true)
+      const sub = colours.objectFields ?? {}
       expect(Object.keys(sub), type).toEqual([...(BLOCK_COLOUR_KEYS[type] ?? [])])
       for (const f of Object.values(sub)) expect(f.colourPicker).toBe(true)
       const defaults = components[type]?.defaultProps as { colours?: Record<string, string> }
       expect(Object.values(defaults.colours ?? {}).every((v) => v === '')).toBe(true)
+      for (const [name, field] of Object.entries(fields)) {
+        if ((field as { type: string }).type === 'slot') continue
+        expect((field as { section?: string }).section, `${type}.${name}`).toBeTruthy()
+      }
     }
   })
 
@@ -269,5 +281,77 @@ describe('Blocks theme Colours settings', () => {
     )
     expect(editing).toContain('Pick a menu')
     expect(editing).toContain('Help')
+  })
+})
+
+describe('Blocks theme layout settings', () => {
+  it('pads each side in rem, a plain number on every side', () => {
+    expect(paddingStyle({ top: 16, left: 8 })).toEqual({
+      paddingTop: '1rem',
+      paddingLeft: '0.5rem',
+    })
+    expect(paddingStyle(16)).toEqual({
+      paddingTop: '1rem',
+      paddingBottom: '1rem',
+      paddingLeft: '1rem',
+      paddingRight: '1rem',
+    })
+    expect(paddingStyle(undefined)).toEqual({})
+  })
+
+  it('gives a leaf block a box only when a setting needs one', () => {
+    expect(leafBox({ width: 'fit', alignment: 'left', padding: { top: 0 } })).toEqual({
+      real: false,
+      style: {},
+    })
+    expect(leafBox({ colours: { text: '#111111' } }).style.display).toBe('contents')
+    const box = leafBox({
+      width: 'fill',
+      alignment: 'center',
+      maxWidth: 'narrow',
+      padding: { top: 8 },
+    })
+    expect(box.real).toBe(true)
+    expect(box.style).toMatchObject({
+      alignSelf: 'stretch',
+      width: '100%',
+      alignItems: 'center',
+      textAlign: 'center',
+      maxWidth: '30rem',
+      paddingTop: '0.5rem',
+    })
+    expect(leafBox({ colours: { background: '#222222' } }).style.backgroundColor).toBe('#222222')
+  })
+
+  it("maps a group's size, borders and height", () => {
+    const solid = groupLayout({ borderStyle: 'solid', borderWidth: 2 }).box.style
+    expect(solid.border).toBe('0.125rem solid var(--border)')
+    expect(
+      groupLayout({ borderStyle: 'none', colours: { border: '#ff0000' } }).box.style.border,
+    ).toBeUndefined()
+    expect(groupLayout({ width: 'fill' }).box.className).toContain('md:flex-1')
+    expect(groupLayout({ width: 'fit', grow: true }).box.className).toContain('md:flex-1')
+    expect(groupLayout({ width: 'fit' }).box.className).not.toContain('md:flex-1')
+    expect(groupLayout({ mobileWidth: 'fill' }).box.className).toContain('max-md:w-full')
+    expect(groupLayout({ height: 'fill' }).inner.className).toContain('h-full')
+  })
+
+  it('reads typography presets, falling back for unknown ones', () => {
+    expect(presetOf('h5', 'p')).toBe('h5')
+    expect(presetOf('h9', 'p')).toBe('p')
+  })
+
+  it('makes a group with a block link a link', () => {
+    const components = createBlocksConfig(async () => []).components as unknown as Components
+    const html = renderToStaticMarkup(
+      <>
+        {renderBlock(
+          { type: 'BlocksGroup', props: { id: 'g', content: [], link: '/pages/about' } },
+          components as never,
+          {},
+        )}
+      </>,
+    )
+    expect(html).toContain('<a href="/pages/about"')
   })
 })

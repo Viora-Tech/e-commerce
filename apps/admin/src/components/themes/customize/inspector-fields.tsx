@@ -1,9 +1,10 @@
 'use client'
 
 import { fieldVisible } from '@commerce/blocks/section-blocks'
-import { type ReactNode, useEffect } from 'react'
+import { Fragment, type ReactNode, useEffect } from 'react'
 import { BlockListsProvider } from '@/lib/customize-block-lists'
 import { type FieldFocusRequest, onFieldFocus } from '@/lib/customize-canvas-events'
+import { sectionOf, sectionRuns } from '@/lib/customize-field-sections'
 import { isElementStyleField, isSectionSettingsField } from '@/lib/customize-field-shape'
 import { useCustomizePuck } from '@/lib/customize-puck'
 
@@ -91,6 +92,8 @@ export default function InspectorFields({ fields }: InspectorFieldsProps) {
   )
   const own = items.filter(([name]) => !advanced.has(name))
   const shared = items.filter(([name]) => advanced.has(name))
+  // Fields that name a section (the Blocks theme's) sit under Shopify-style titles.
+  const runs = sectionRuns(own, ([name]) => sectionOf(configFields[name]))
 
   // One column with the fields' own gap between the section's fields and the folded rows, so
   // the last field (a list's "Add item" buttons, say) never touches the first row's line.
@@ -99,7 +102,21 @@ export default function InspectorFields({ fields }: InspectorFieldsProps) {
       {own.length > 0 ? (
         // The section's lists are blocks in Layers: here they keep only "Use store content".
         <BlockListsProvider value={selected?.type !== 'LiquidSection'}>
-          <div className="flex flex-col gap-3.5">{marked(own)}</div>
+          <div className="flex flex-col gap-3.5">
+            {runs.map((run, i) =>
+              run.title ? (
+                <section
+                  key={`section-${run.items[0]?.[0]}`}
+                  className={`flex flex-col gap-3.5 ${i > 0 ? 'border-t border-border pt-3.5' : ''}`}
+                >
+                  <h3 className="text-caption font-semibold text-foreground">{run.title}</h3>
+                  {marked(run.items)}
+                </section>
+              ) : (
+                <Fragment key={`fields-${run.items[0]?.[0]}`}>{marked(run.items)}</Fragment>
+              ),
+            )}
+          </div>
         </BlockListsProvider>
       ) : null}
       {shared.length > 0 ? <div className="flex flex-col">{marked(shared)}</div> : null}

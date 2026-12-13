@@ -57,3 +57,16 @@ describe('imported sections', () => {
     expect(sectionHandle({ props: {} })).toBeUndefined()
   })
 })
+
+describe('Blocks theme glyphs', () => {
+  it('give every group and block its own glyph, never the bare page', async () => {
+    const { BLOCKS_THEME_SECTIONS } = await import('@commerce/blocks/puck')
+    const glyphs = BLOCKS_THEME_SECTIONS.map((t) => sectionGlyph(t))
+    expect(glyphs).not.toContain('page')
+    // No two Blocks theme types share a glyph.
+    expect(new Set(glyphs).size).toBe(glyphs.length)
+    expect(sectionGlyph('BlocksGroup')).toBe('folder')
+    expect(sectionGlyph('BlocksEmailSignup')).toBe('send')
+    expect(sectionGlyph('BlocksPaymentIcons')).toBe('payment')
+  })
+})
