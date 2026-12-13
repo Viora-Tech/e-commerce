@@ -33,6 +33,7 @@ import {
   withLiquidBlockToggled,
 } from '@/lib/customize-liquid-tree'
 import { useCustomizePuck } from '@/lib/customize-puck'
+import { rowDetail } from '@/lib/customize-row-detail'
 import { sectionHandle } from '@/lib/customize-section-kinds'
 import { hasSlots, moveOutActions, slotAncestors, slotZones } from '@/lib/customize-slots'
 import { storeItemName, useStoreMenus } from '@/lib/customize-store-menus'
@@ -187,6 +188,8 @@ export default function SectionTreeItem({
 
   // Render logic
   const name = sectionName(section, label)
+  // A nested block's content after its name: "Text – Pro-grade gear…" (sections keep their name).
+  const detail = depth > 0 ? rowDetail(name, section, storeMenus?.menus) : null
   // Imported sections keep Shopify's own blocks (above); ours turn list items into blocks.
   const ownFields = section.type === 'LiquidSection' ? undefined : fields
   const itemRows = itemBlockRows(section.props, ownFields, arrayCopy.itemFallback, (list, item) =>
@@ -235,6 +238,7 @@ export default function SectionTreeItem({
       <SectionRow
         section={section}
         name={name}
+        detail={detail}
         selected={selected}
         hovered={hovered}
         onHover={(on) =>

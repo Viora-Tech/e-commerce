@@ -52,6 +52,8 @@ type SectionRowProps = {
   section: TemplateSection
   /** The name shown: the merchant's own (Rename) or the section type's label. */
   name: string
+  /** A nested block's content, shown after the name in muted italic ("Text – Get drops first"). */
+  detail?: string | null | undefined
   selected: boolean
   /** Its block is under the pointer on the page: the row lights up as on hover. */
   hovered?: boolean | undefined
@@ -88,6 +90,7 @@ type SectionRowProps = {
 export default function SectionRow({
   section,
   name,
+  detail,
   selected,
   hovered = false,
   onHover,
@@ -244,6 +247,9 @@ export default function SectionRow({
             )}
           >
             {name}
+            {detail ? (
+              <span className="font-normal text-muted-foreground italic"> – {detail}</span>
+            ) : null}
           </span>
         </button>
       )}
