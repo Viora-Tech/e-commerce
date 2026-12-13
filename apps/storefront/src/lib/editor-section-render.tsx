@@ -14,6 +14,7 @@ import { resolveAllData } from '@puckeditor/core'
 import type { ReactNode } from 'react'
 import RecentlyViewed from '@/components/product/recently-viewed'
 import { collectionCards } from './collections'
+import { editorSectionMetadata } from './editor-section-metadata'
 import { digest } from './liquid-cache'
 import { attachImageMedia } from './media-lookup'
 import { subscribeAction } from './newsletter-actions'
@@ -88,19 +89,7 @@ export async function renderEditorSection(
     if (productPage) needsPage = true
     return undefined
   }
-  const metadata = {
-    renderers,
-    newsletterAction: subscribeAction,
-    get product() {
-      return routeOnly()
-    },
-    get productActions() {
-      return routeOnly()
-    },
-    get appBlockContext() {
-      return routeOnly()
-    },
-  } as SectionMetadata
+  const metadata = editorSectionMetadata(renderers, subscribeAction, routeOnly)
   const resolved = await resolveAllData(visible as unknown as PageData, config, metadata)
   const item = resolved.content[0]
   if (!item) return undefined

@@ -19,6 +19,8 @@ type CustomizeTextFieldProps = {
     menuPicker?: boolean
     /** The field holds a colour override (a Blocks theme block's Colours): the colour picker. */
     colourPicker?: boolean
+    /** A Blocks theme setting: a colour sits on Shopify's compact row. */
+    section?: string
   }
   value: string | undefined
   onChange: (value: string) => void
@@ -62,7 +64,7 @@ export default function CustomizeTextField({
   // A Blocks theme block's colour override: swatch + hex, empty = the theme's colour.
   if (field.colourPicker) {
     return (
-      <FieldFrame label={label} htmlFor={id}>
+      <FieldFrame label={label} htmlFor={id} compact>
         <CustomizeColourField id={id} value={value} onChange={onChange} readOnly={readOnly} />
       </FieldFrame>
     )

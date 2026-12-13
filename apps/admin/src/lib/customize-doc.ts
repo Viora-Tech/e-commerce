@@ -109,8 +109,34 @@ const withDefaults = (
     const moved = s.type === 'Footer' ? withFooterMenus(merged, extras) : merged
     const props =
       s.type === 'LiquidSection' ? moved : withItemKeys(moved, config.components[s.type]?.fields)
-    return { ...s, props: props as TemplateSection['props'] }
+    return {
+      ...s,
+      props: withSlotDefaults(s.type, props, config, imported, extras) as TemplateSection['props'],
+    }
   })
+
+/**
+ * Blocks inside a section's slots (the Blocks theme's groups and blocks) get their defaults too,
+ * at any depth: one saved before a setting existed then shows the value it draws with (Width
+ * "Fit", Preset "Paragraph"), not an empty control.
+ */
+function withSlotDefaults(
+  type: string,
+  props: Record<string, unknown>,
+  config: Config,
+  imported: boolean,
+  extras: LoadExtras,
+): Record<string, unknown> {
+  const fields = (config.components[type]?.fields ?? {}) as Record<string, { type?: string }>
+  const slots = Object.keys(fields).filter(
+    (key) => fields[key]?.type === 'slot' && Array.isArray(props[key]),
+  )
+  if (slots.length === 0) return props
+  const next = { ...props }
+  for (const key of slots)
+    next[key] = withDefaults(next[key] as TemplateSection[], config, imported, extras)
+  return next
+}
 
 /**
  * Fills each section's props with its component's `defaultProps` before Puck

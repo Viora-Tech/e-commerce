@@ -3,11 +3,13 @@
 import { Switch } from '@commerce/ui/shadcn/switch'
 import { ToggleGroup, ToggleGroupItem } from '@commerce/ui/shadcn/toggle-group'
 import FieldFrame from './field-frame'
+import SettingsSegmented from './settings-segmented'
 
 type Option = { label: string; value: string | number | boolean | undefined | null | object }
 
 type CustomizeRadioFieldProps = {
-  field: { label?: string; options: readonly Option[] }
+  /** `section`: a Blocks theme setting, drawn as Shopify's compact row. */
+  field: { label?: string; options: readonly Option[]; section?: string }
   value: Option['value']
   onChange: (value: Option['value']) => void
   id?: string
@@ -47,6 +49,29 @@ export default function CustomizeRadioField({
             onCheckedChange={(next) => onChange(next)}
           />
         </span>
+      </FieldFrame>
+    )
+  }
+
+  // A Blocks theme setting: Shopify's compact row, label left, the same segmented control as
+  // Theme settings (Preview mode), the chosen option raised on a card.
+  const plain = field.options.every(
+    (o) => typeof o.value === 'string' || typeof o.value === 'number',
+  )
+  if (field.section && plain) {
+    const options = field.options.map((o) => ({
+      label: o.label,
+      value: o.value as string | number,
+    }))
+    return (
+      <FieldFrame label={label} compact>
+        <SettingsSegmented
+          label={label}
+          hideLabel
+          options={options}
+          value={(value ?? options[0]?.value ?? '') as string | number}
+          onChange={(next) => !readOnly && onChange(next)}
+        />
       </FieldFrame>
     )
   }

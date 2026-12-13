@@ -6,7 +6,15 @@ import { FIELD_CONTROL } from '@/lib/customize-field-styles'
 import FieldFrame from './field-frame'
 
 type CustomizeNumberFieldProps = {
-  field: { label?: string; placeholder?: string; min?: number; max?: number; step?: number }
+  field: {
+    label?: string
+    placeholder?: string
+    min?: number
+    max?: number
+    step?: number
+    /** A Blocks theme setting: Shopify's compact row. */
+    section?: string
+  }
   value: number | undefined
   onChange: (value: number) => void
   id?: string
@@ -35,7 +43,7 @@ export default function CustomizeNumberField({
   const current = value ?? field.min ?? 0
 
   return (
-    <FieldFrame label={label} htmlFor={id}>
+    <FieldFrame label={label} htmlFor={id} compact={Boolean(field.section)}>
       <div className="flex items-center gap-3">
         {hasRange ? (
           <input

@@ -146,3 +146,22 @@ footer box, menu view, Colours fields per type, leaf paint, menu hint); admin
 Tests: blocks `blocks-theme.test.tsx` 21 (sections on every field, padding last, leaf box,
 group size/borders/height, presets, block link); admin `customize-field-sections.test.ts` (2),
 `customize-section-kinds.test.ts` (+1 Blocks glyphs).
+
+## Round 2 fixes (follow-up commit)
+
+1. **Empty menus vanished after any edit.** Customize redraws one section at a time
+   (`editor-section-render.tsx`), and that path drew without design mode, so a Menu block with no
+   links counted as live and hid. Its metadata now comes from `editorSectionMetadata`
+   (`designMode: true`; this path only serves the editor). Test: `editor-section-metadata.test.ts`.
+2. **Defaults showed as nothing selected.** Blocks inside slots never got their component's
+   defaults on load (only top-level sections did), so a footer saved before a setting existed had
+   no value for it. `normalizeDoc` now fills defaults at any slot depth (`withSlotDefaults`), so
+   Width shows Fit, Max width None, Alignment Left, Preset Paragraph. The Blocks theme's segmented
+   settings use `SettingsSegmented` (the Preview mode Light/Dark control: the chosen option
+   raised on a card), not the faint ToggleGroup look.
+3. **Rich text box.** A Blocks theme rich text drops Puck's 128 px minimum: about two lines that
+   grow with the text.
+4. **Compact rows.** `FieldFrame` has `compact`: label on the left, the control in the right three
+   fifths. Used for Blocks theme segmented, slider (number) and colour fields; rich text, text
+   and selects stay full width under the label. Fields of every other theme are unchanged (the
+   switch is the field's `section`).
