@@ -307,7 +307,7 @@ export function createBlocksConfig(
           loadProduct: options.loadProduct,
           richtextExtensions: options.richtextExtensions,
         }) as unknown as Pick<Config<BlockProps>['components'], keyof BlocksThemeProps>),
-        ...(blocksKitSections() as unknown as Pick<
+        ...(blocksKitSections({ loadReviews: options.loadReviews }) as unknown as Pick<
           Config<BlockProps>['components'],
           keyof BlocksKitProps
         >),

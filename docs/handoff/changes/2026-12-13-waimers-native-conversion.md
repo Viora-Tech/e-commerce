@@ -103,3 +103,17 @@ Tests: blocks `test/blocks-kit.test.tsx` (7), `theme-packs.test.ts` updated for 
   would have dropped `labels` set by `resolveData`).
 - Checked: Tabs added to the draft home from Add section › Blocks, saved, and the store frame shows
   "Tab 1" and "Tab 2" buttons.
+
+## Piece 5: kit proof blocks (Rating, Review cards, Stat)
+
+- No second product loop: Waimers' product rows will reuse the Blocks agent's `BlocksProductGrid`
+  and `BlocksProductCard` (74ae63163), extended only where Waimers needs more, in new files or as
+  added props.
+- `KitRating`: the store's score from the Reviews app (`loadReviews`, read once per page however
+  many Rating blocks ask) or a typed one; small (one line) or big (headline score over the stars).
+  The live page hides it when the store has no rating; the editor shows a sample.
+- `KitReviewCards`: published reviews as cards (limit, lowest rating, photos only) in a grid or a
+  swiping row; sample cards and a hint in the editor only.
+- `KitStat`: one number and what it counts.
+- `blocksKitSections` now takes `{ loadReviews }` (one changed line in `puck-config.tsx`). Add
+  section shows these under "Blocks: reviews and numbers" (a group holds at most 8).

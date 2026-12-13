@@ -2,6 +2,7 @@ import type { ComponentConfig } from '@puckeditor/core'
 import KitCountdown, { type KitCountdownProps } from '../components/blocks-kit/kit-countdown'
 import KitVideo, { type KitVideoProps } from '../components/blocks-kit/kit-video'
 import { blocksKitContent as copy } from '../data/blocks-kit'
+import type { ReviewsLoader } from '../types'
 import {
   type BlocksKitChild,
   type BlocksKitSection,
@@ -16,6 +17,7 @@ import {
   yesNo,
 } from './blocks-kit-fields'
 import { blocksKitGroups } from './blocks-kit-groups'
+import { blocksKitSocial } from './blocks-kit-social'
 
 /**
  * SOURCE OF TRUTH KEYWORDS: Blocks kit, KitVideo, KitCountdown, shared blocks for converted themes
@@ -40,9 +42,15 @@ export {
 type KitType = BlocksKitSection | BlocksKitChild
 export type BlocksKitProps = Record<KitType, Record<string, unknown>>
 
-export function blocksKitSections(): Record<KitType, ComponentConfig> {
+/** What the kit reads from the store (the storefront and the editor pass their own). */
+export type BlocksKitOptions = { loadReviews?: ReviewsLoader | undefined }
+
+export function blocksKitSections(
+  options: BlocksKitOptions = {},
+): Record<KitType, ComponentConfig> {
   return {
     ...blocksKitGroups(),
+    ...blocksKitSocial(options.loadReviews),
     KitVideo: kitBlock(
       'KitVideo',
       {

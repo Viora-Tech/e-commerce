@@ -22,7 +22,10 @@ type Child = { props?: { label?: unknown } }
  * The kit's container blocks: Carousel and Marquee (any blocks or groups, side by side), Tabs
  * (Tab blocks only) and Accordion (Accordion rows only). Each child holds any blocks.
  */
-type GroupType = Exclude<BlocksKitSection | BlocksKitChild, 'KitVideo' | 'KitCountdown'>
+type GroupType = Extract<
+  BlocksKitSection | BlocksKitChild,
+  'KitCarousel' | 'KitMarquee' | 'KitTabs' | 'KitTab' | 'KitAccordion' | 'KitAccordionItem'
+>
 
 export function blocksKitGroups(): Record<GroupType, ComponentConfig> {
   return {

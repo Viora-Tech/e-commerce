@@ -9,6 +9,9 @@ export const BLOCKS_KIT_SECTIONS = [
   'KitMarquee',
   'KitTabs',
   'KitAccordion',
+  'KitRating',
+  'KitReviewCards',
+  'KitStat',
 ] as const
 export type BlocksKitSection = (typeof BLOCKS_KIT_SECTIONS)[number]
 
