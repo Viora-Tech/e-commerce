@@ -374,5 +374,5 @@ Tailark and shadcn/ui blocks (MIT, patterns only, no code copied).
   tablet and up only (new `reverse` on the section layout, `md:flex-row-reverse`), so a phone keeps
   the picture on top.
 - Admin: kind and glyph (`split`), Add panel description, and it leads the Promotions group; the
-  pack hides the older Image with text (`PACK_REPLACES`). Those last three lines sit in files the
-  Waimers agent had staged, so they follow in a later commit.
+  pack hides the older Image with text (`PACK_REPLACES`). Those last three landed in a follow-up
+  commit, after the Waimers agent's staged work in the same files (375f46408).
