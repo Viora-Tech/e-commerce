@@ -120,12 +120,15 @@ export function itemBlockRows(
     const field = fieldOf(fields, list)
     itemsOf(props, list).forEach((item, at) => {
       const summary = field.getItemSummary?.(item, at)
+      // A summary that is only the list's word for an empty item ("Collection") says nothing
+      // about this one, so it is numbered instead ("Collection 2").
+      const ownSummary = summary && summary !== field.getItemSummary?.({}, at) ? summary : null
       // Its own words, else a name from outside (a menu's), else a readable summary, else
       // "Announcement 2": never a stored key or handle.
       const title =
         textTitle(item) ??
         nameOf?.(list, item) ??
-        (summary ? humanSummary(summary, field) : null) ??
+        (ownSummary ? humanSummary(ownSummary, field) : null) ??
         numberedName(field, at, fallback)
       rows.push({
         index: rows.length,

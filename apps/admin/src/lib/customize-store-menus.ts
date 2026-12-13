@@ -14,26 +14,40 @@ import { api } from '@/lib/api-client'
  */
 
 export type StoreMenu = NonNullable<Awaited<ReturnType<typeof api.navigation.get>>>
-export type StoreMenus = { menus: StoreMenu[]; footerHandles: string[] }
+/** A collection's handle and title: list blocks that point at a collection are named by its title. */
+export type StoreCollection = { handle: string; title: string }
+export type StoreMenus = {
+  menus: StoreMenu[]
+  footerHandles: string[]
+  collections: StoreCollection[]
+}
 
 let pending: Promise<StoreMenus> | null = null
 let loaded: StoreMenus | null = null
 
-/** The store's menus and its footer setting; an empty answer when they cannot be read. */
+/** The store's collections (handle and title); none when they cannot be read. */
+const loadCollections = (): Promise<StoreCollection[]> =>
+  api.collections
+    .list()
+    .then((rows) => rows.map((c) => ({ handle: c.handle, title: c.title })))
+    .catch(() => [])
+
+/** The store's menus, its footer setting and collections; an empty answer when unreadable. */
 export function loadStoreMenus(): Promise<StoreMenus> {
-  pending ??= Promise.all([api.navigation.list(), api.navigation.settings()])
+  pending ??= Promise.all([api.navigation.list(), api.navigation.settings(), loadCollections()])
     // The list carries no links; a store has a handful of menus, each read with its links.
-    .then(async ([rows, settings]) => {
+    .then(async ([rows, settings, collections]) => {
       const menus = await Promise.all(rows.map((row) => api.navigation.get({ id: row.id })))
       loaded = {
         menus: menus.filter((m): m is StoreMenu => m != null),
         footerHandles: settings.footer,
+        collections,
       }
       return loaded
     })
     .catch(() => {
       pending = null
-      return { menus: [], footerHandles: [] }
+      return { menus: [], footerHandles: [], collections: [] }
     })
   return pending
 }
@@ -74,7 +88,9 @@ export function menuWords(
 
 /**
  * A list item's name taken from the store (`itemBlockRows`' `nameOf`): a footer Menu block reads
- * as its menu ("Shop"), or the parent item it stands for; null for anything else.
+ * as its menu ("Shop"), or the parent item it stands for; a Collection list block reads as its
+ * collection's title ("Mousepads"). Null for anything else, or when the menu or collection is
+ * missing or not loaded yet (the caller then numbers it, "Collection 2").
  */
 export function storeItemName(
   store: StoreMenus | null,
@@ -82,7 +98,15 @@ export function storeItemName(
   list: string,
   item: Record<string, unknown>,
 ): string | null {
-  if (sectionType !== 'Footer' || list !== 'menus' || !store) return null
-  const column = footerMenuColumns([item], byHandle(store.menus))[0]
-  return column?.heading || null
+  if (!store) return null
+  if (sectionType === 'Footer' && list === 'menus') {
+    const column = footerMenuColumns([item], byHandle(store.menus))[0]
+    return column?.heading || null
+  }
+  if (sectionType === 'CollectionList' && list === 'handles') {
+    const handle = typeof item.handle === 'string' ? item.handle.trim() : ''
+    if (!handle) return null
+    return store.collections.find((c) => c.handle === handle)?.title || null
+  }
+  return null
 }
