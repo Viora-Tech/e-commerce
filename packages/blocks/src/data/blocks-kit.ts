@@ -126,6 +126,7 @@ export const blocksKitContent = {
     fitContent: 'Fit the content',
     halfScreen: 'Half the screen',
     fullScreen: 'Full screen',
+    lines: 'Lines above and below',
   },
   video: { empty: 'Pick a video file' },
   carousel: { previous: 'Previous slide', next: 'Next slide', goTo: 'Go to slide {n}' },

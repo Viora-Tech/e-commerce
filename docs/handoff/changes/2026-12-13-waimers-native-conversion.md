@@ -135,3 +135,28 @@ Tests: blocks `test/blocks-kit.test.tsx` (7), `theme-packs.test.ts` updated for 
   cart) that home does not, and `MainProduct` already draws it natively today.
 - Hindi overlay entries for the three kit groups in `apps/admin/src/data/hi/themes.ts` (the
   'blocks' title from f0fd3f9b5 had none and broke the admin typecheck).
+
+## Piece 7: kit Section (375f46408)
+
+`KitSection` is the blank page section the converted sections are built in: the Blocks section
+group shape (slot, direction, alignment, gap, wrap, page or full width, top and bottom padding) on a
+Waimers colour scheme, with an optional backdrop picture and wash, a minimum height and (since
+piece 8) hairlines above and below. It is a page section only (`BLOCKS_KIT_PAGE_SECTIONS`).
+
+## Piece 8: home conversion, the runner and Ships today
+
+- `scripts/waimers-native/convert-home.ts --only <sectionKey> [--apply]` rebuilds one home section
+  as a `KitSection` tree in the local draft theme only, through `saveTemplateDraft` and
+  `commitTemplateDraft` (the Customize path). The Liquid original stays, hidden, right before its
+  converted twin (`KitSection-wm-<key>`), so `shot-diff.ts` can compare them and the live look is one
+  click away; `--finish` deletes hidden originals that have a twin. Refuses a non-local database
+  and refuses to run over unsaved Customize edits. It also drops the Countdown and Tabs I added by
+  hand while testing the kit.
+- Converters live in `scripts/waimers-native/convert/<liquid type>.ts`; `kit.ts` builds nodes from
+  the real block defaults with stable ids and reads the theme's locale strings and scheme colours.
+- Ships today: one centred row of icon + line facts between hairlines, icons in the scheme's brand
+  colour, words muted. Not carried over: the live "85 products in stock" count (needs a loader for
+  a collection's in-stock count) and the dot separators; on a phone the facts wrap onto lines where
+  the theme scrolls them sideways in one row. shot-diff: desktop 25 %, phone 74 % (the missing count
+  shifts every fact; the phone wraps).
+- Kit stars now use the scheme's brand colour (`--primary`), not `--ring` (Waimers' ring is cyan).

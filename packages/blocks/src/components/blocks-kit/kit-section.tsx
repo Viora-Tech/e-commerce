@@ -12,6 +12,8 @@ export type KitSectionProps = SectionGroupProps & {
   wash: number
   /** At least this tall, in rem steps (`none` keeps the content's height). */
   minHeight: 'none' | 'half' | 'screen'
+  /** A hairline across the full width above and below (a slim strip between two bands). */
+  lines?: boolean | undefined
 }
 
 const PLAIN_URL = /^(https?:\/\/|\/(?![/\\]))[^\s"'<>]*$/
@@ -29,6 +31,7 @@ export default function KitSection({
   backdrop,
   wash,
   minHeight,
+  lines,
   ...layout
 }: KitSectionProps) {
   // Render logic
@@ -42,7 +45,7 @@ export default function KitSection({
         id={id}
         slot="kit-section"
         content={content}
-        className={HEIGHT[minHeight] ?? ''}
+        className={`${HEIGHT[minHeight] ?? ''} ${lines ? 'border-y-(length:--border-width) border-(--border)' : ''}`}
         backdrop={
           url ? (
             <div aria-hidden className="absolute inset-0 overflow-hidden">

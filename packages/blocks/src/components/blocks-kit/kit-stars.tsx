@@ -24,11 +24,11 @@ export default function KitStars({ rating, size = 16, label }: KitStarsProps) {
           // biome-ignore lint/suspicious/noArrayIndexKey: star positions never reorder.
           key={i}
           aria-hidden
-          className={cx('relative inline-flex', i < full ? 'text-(--ring)' : 'text-(--border)')}
+          className={cx('relative inline-flex', i < full ? 'text-(--primary)' : 'text-(--border)')}
         >
           <Icon name="star" size={size} />
           {half && i === full ? (
-            <span className="absolute inset-y-0 left-0 w-1/2 overflow-hidden text-(--ring)">
+            <span className="absolute inset-y-0 left-0 w-1/2 overflow-hidden text-(--primary)">
               <Icon name="star" size={size} />
             </span>
           ) : null}
