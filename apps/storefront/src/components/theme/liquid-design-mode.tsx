@@ -5,6 +5,7 @@ import {
   type DesignModeSelection,
   type DesignModeState,
   designFramePage,
+  designKeyOf,
   isDesignModeMessage,
   THEME_DESIGN_MODE_PARAM,
 } from '@commerce/core/theme-design-mode'
@@ -30,6 +31,14 @@ type LiquidDesignModeProps = {
    * sections and `refresh` fetches the page again; no Liquid is rendered here.
    */
   own?: boolean | undefined
+}
+
+const EDITABLE_TAGS = new Set(['input', 'textarea', 'select'])
+
+/** A field the shopper types in, where every key stays on the page. */
+function isEditable(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false
+  return EDITABLE_TAGS.has(target.tagName.toLowerCase()) || target.isContentEditable
 }
 
 /** Renders the editor's sections here, with their unsaved settings (`lib/liquid-editor-sections.ts`). */
@@ -193,6 +202,17 @@ export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDes
       overlay.setHover(id)
       post({ type: 'theme-design:hovered', sectionId: id })
     }
+    // Focus is in this frame once the page is clicked: the editor's shortcuts (Delete, undo,
+    // duplicate …) go back to it, which replays them on its own document.
+    const handleKey = (event: KeyboardEvent) => {
+      const message = designKeyOf(event, {
+        editable: isEditable(event.target),
+        selection: (window.getSelection()?.toString() ?? '') !== '',
+      })
+      if (!message) return
+      event.preventDefault()
+      post(message)
+    }
     const handleLeave = () => {
       if (hovered === null) return
       hovered = null
@@ -204,6 +224,7 @@ export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDes
     document.addEventListener('click', handleClick, true)
     document.addEventListener('submit', handleSubmit, true)
     document.addEventListener('pointerover', handlePointer, true)
+    document.addEventListener('keydown', handleKey, true)
     document.documentElement.addEventListener('pointerleave', handleLeave)
     post({
       type: 'theme-design:ready',
@@ -214,6 +235,7 @@ export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDes
       document.removeEventListener('click', handleClick, true)
       document.removeEventListener('submit', handleSubmit, true)
       document.removeEventListener('pointerover', handlePointer, true)
+      document.removeEventListener('keydown', handleKey, true)
       document.documentElement.removeEventListener('pointerleave', handleLeave)
       overlay.destroy()
     }

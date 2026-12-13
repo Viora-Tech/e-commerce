@@ -5,6 +5,7 @@ import {
   type DesignAction,
   type DesignModeMessage,
   isDesignAction,
+  isDesignKey,
   isDesignModeMessage,
 } from '@commerce/core/theme-design-mode'
 import type { PuckAction } from '@puckeditor/core'
@@ -42,6 +43,19 @@ type FrameOptions = {
   inspector: boolean
   /** The frame landed on a page (its first load, a reload, or a link followed inside it). */
   onPage: (path: string) => void
+}
+
+/**
+ * A shortcut pressed while focus was in the page (another origin, so none of the editor's key
+ * listeners heard it): replayed on the editor's document, so the same handlers run as for a press
+ * here: `customize-hotkeys` (Delete, Cmd/Ctrl+D/C/V, Shift+H, Alt+arrows, Esc), `useEditorKeys`
+ * (save, command bar, add section, devices), full view's backslash, and Puck's own undo/redo, which
+ * reads `code` and the modifiers exactly as from a real press. The key-up lets go of the key in
+ * Puck's held-keys store.
+ */
+function replayKey(key: Omit<KeyboardEventInit, 'bubbles' | 'cancelable'>): void {
+  for (const type of ['keydown', 'keyup'] as const)
+    document.dispatchEvent(new KeyboardEvent(type, { ...key, bubbles: true, cancelable: true }))
 }
 
 /** Our own theme: the page's section ids are the Puck ids. */
@@ -151,6 +165,11 @@ export function useThemeScriptsFrame(
       if (isThemePreviewMessage(event.data) && event.data.type === 'theme-preview:ready') {
         const { settings: next, mode: shown, own: mine } = latest.current
         if (mine && next) post({ type: 'theme-preview:apply', theme: next, mode: shown })
+        return
+      }
+      if (isDesignKey(event.data)) {
+        const { type: _type, ...key } = event.data
+        replayKey(key)
         return
       }
       if (!isDesignModeMessage(event.data)) return

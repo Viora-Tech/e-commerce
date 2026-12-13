@@ -19,6 +19,10 @@
  * - Our own themes use the same frame: `state` then only names the sections (ids are Puck ids,
  *   wrapped `#shopify-section-<id>` in design mode), and `refresh` re-fetches the page once the
  *   editor's drafts are written.
+ * - Keys: once the page is clicked, keyboard focus is in the frame (another origin), so the
+ *   editor's own key listeners never hear a press. The page sends the editor's shortcut keys
+ *   back as `key` (never while typing in a field or with text selected) and the editor replays
+ *   them on its own document, so every shortcut works the same wherever focus is.
  */
 export const THEME_DESIGN_MODE_PARAM = 'theme-design-mode'
 
@@ -90,7 +94,22 @@ export type DesignModeHover = { type: 'theme-design:hover'; sectionId: string | 
  */
 export type DesignModeRefresh = { type: 'theme-design:refresh' }
 
+/**
+ * A shortcut key pressed while focus was in the page (`designKeyOf`): the editor replays it on its
+ * own document, so Delete, undo and the rest work after a click on the canvas.
+ */
+export type DesignModeKey = {
+  type: 'theme-design:key'
+  key: string
+  code: string
+  ctrlKey: boolean
+  metaKey: boolean
+  shiftKey: boolean
+  altKey: boolean
+}
+
 export type DesignModeMessage =
+  | DesignModeKey
   | DesignModeReady
   | DesignModeState
   | DesignModeClicked
@@ -101,6 +120,7 @@ export type DesignModeMessage =
   | DesignModeRefresh
 
 const TYPES = new Set([
+  'theme-design:key',
   'theme-design:ready',
   'theme-design:state',
   'theme-design:clicked',
@@ -138,4 +158,54 @@ export function designFramePage(pathname: string, search: string): string {
   for (const p of DESIGN_FRAME_PARAMS) params.delete(p)
   const query = params.toString()
   return query ? `${pathname}?${query}` : pathname
+}
+
+type KeyPress = Pick<
+  KeyboardEvent,
+  'key' | 'code' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey' | 'repeat'
+>
+
+/** With Cmd/Ctrl: undo, redo, duplicate, copy, paste, hide (with Shift), save, command bar. */
+const MOD_KEYS = new Set(['z', 'y', 'd', 'c', 'v', 'h', 's', 'k'])
+/** Without a modifier: remove, deselect, add section, shortcuts, devices, full view. */
+const PLAIN_KEYS = new Set(['delete', 'backspace', 'escape', '/', '?', '1', '2', '3', '\\'])
+
+/**
+ * The editor's shortcut a key press in the page stands for, as the message to send the editor,
+ * or null to leave the key to the page: a press in a field (`editable`), Cmd/Ctrl+C with text
+ * selected (`selection`, a real copy), a held-down repeat, and every other key stay on the page.
+ */
+export function designKeyOf(
+  e: KeyPress,
+  { editable, selection }: { editable: boolean; selection: boolean },
+): DesignModeKey | null {
+  if (editable || e.repeat) return null
+  const key = e.key.toLowerCase()
+  const mod = e.ctrlKey || e.metaKey
+  let shortcut = false
+  if (e.altKey) shortcut = !mod && (key === 'arrowup' || key === 'arrowdown')
+  else if (mod) shortcut = MOD_KEYS.has(key) && (key !== 'c' || !selection)
+  else shortcut = PLAIN_KEYS.has(key)
+  if (!shortcut || (selection && (key === 'delete' || key === 'backspace'))) return null
+  return {
+    type: 'theme-design:key',
+    key: e.key,
+    code: e.code,
+    ctrlKey: e.ctrlKey,
+    metaKey: e.metaKey,
+    shiftKey: e.shiftKey,
+    altKey: e.altKey,
+  }
+}
+
+/** A `theme-design:key` message as sent by the page, every field of the right type. */
+export function isDesignKey(data: unknown): data is DesignModeKey {
+  if (typeof data !== 'object' || data === null) return false
+  const d = data as Record<string, unknown>
+  return (
+    d.type === 'theme-design:key' &&
+    typeof d.key === 'string' &&
+    typeof d.code === 'string' &&
+    ['ctrlKey', 'metaKey', 'shiftKey', 'altKey'].every((k) => typeof d[k] === 'boolean')
+  )
 }
