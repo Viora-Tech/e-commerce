@@ -42,3 +42,23 @@ Baseline on the untouched draft: FAQ 0.00% on both, home 0.86% desktop / 0.13% p
 carousels and countdowns move).
 
     bun run --env-file=.env scripts/waimers-native/shot-diff.ts --paths /,/pages/faq
+
+## Piece 3: Blocks kit, video and countdown
+
+The shared blocks the Blocks theme does not make itself live in their own files, so the two
+sets grow without touching each other: `packages/blocks/src/components/blocks-kit/`,
+`sections/blocks-kit.tsx` (configs), `sections/blocks-kit-fields.ts` (field helpers, `kitBlock`),
+`sections/blocks-kit-types.ts` (the type list, import-free) and copy in `data/blocks-kit.ts`.
+Three one-line hooks into shared files: `BLOCKS_IN_GROUPS` (every Blocks group and section slot
+takes the kit), the `blocks` theme pack and its Add menu group (`section-categories.ts`), and
+`createBlocksConfig` (`puck-config.tsx`).
+
+- **Video** (`KitVideo`): a file from Files with an optional phone file (`<source media>`),
+  poster, fit (cover / contain), shape (16:9, 4:5, 1:1, its own, fill the group), muted autoplay
+  loop or controls, "main picture" (preload). Unsafe or empty addresses draw nothing.
+- **Countdown** (`KitCountdown`): to a date, or to today's cut-off hour in the store's time zone
+  (Zero Drift's ships-today), as text (`{time}` in the sentence) or boxes; a placeholder until the
+  page is live, so server and browser markup match; "after" text or hidden once it ends. The
+  arithmetic is pure (`countdown-time.ts`).
+
+Tests: blocks `test/blocks-kit.test.tsx` (7), `theme-packs.test.ts` updated for the pack.

@@ -14,6 +14,7 @@ import {
   type SectionSettingsValue,
   sectionSettingsField,
 } from './section-settings'
+import { type BlocksKitProps, blocksKitSections } from './sections/blocks-kit'
 import {
   type BlocksBrandLoader,
   type BlocksMenuLoader,
@@ -188,6 +189,7 @@ export type BlockProps = {
   ReviewsWidgetProps &
   CustomProps &
   BlocksThemeProps &
+  BlocksKitProps &
   Record<DynamicSection | 'LiquidSection', SectionSettings>
 
 export {
@@ -302,6 +304,10 @@ export function createBlocksConfig(
           loadBrand: options.loadBrand,
           richtextExtensions: options.richtextExtensions,
         }) as unknown as Pick<Config<BlockProps>['components'], keyof BlocksThemeProps>),
+        ...(blocksKitSections() as unknown as Pick<
+          Config<BlockProps>['components'],
+          keyof BlocksKitProps
+        >),
         ...(zeroDriftProductSections() as unknown as Pick<
           Config<BlockProps>['components'],
           keyof ZeroDriftProductProps

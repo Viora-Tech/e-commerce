@@ -10,6 +10,7 @@ import {
   ZERO_DRIFT_PRODUCT_SECTIONS,
   ZERO_DRIFT_SECTIONS,
 } from '../src/puck-config'
+import { BLOCKS_KIT_SECTIONS } from '../src/sections/blocks-kit-types'
 
 /** The older sections the Blocks pack has its own version of (`PACK_REPLACES`). */
 const BLOCKS_REPLACED = ['AnnouncementBar', 'Hero']
@@ -40,7 +41,7 @@ describe('sectionCategories', () => {
 
   it('names every pack section as hidden until its pack is on', () => {
     expect([...hiddenPackSections()].sort()).toEqual(
-      [...zeroDriftTypes, ...BLOCKS_THEME_SECTIONS].sort(),
+      [...zeroDriftTypes, ...BLOCKS_THEME_SECTIONS, ...BLOCKS_KIT_SECTIONS].sort(),
     )
     // With both on, only the older sections the Blocks pack replaces stay hidden.
     expect([...hiddenPackSections([ZERO_DRIFT_PACK, BLOCKS_THEME_PACK])]).toEqual(BLOCKS_REPLACED)

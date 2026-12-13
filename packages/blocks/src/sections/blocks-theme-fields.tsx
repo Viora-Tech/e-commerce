@@ -5,6 +5,7 @@ import {
   leafBox,
 } from '../components/blocks-theme/blocks-theme-styles'
 import { blocksThemeContent as copy } from '../data/blocks-theme'
+import { BLOCKS_KIT_SECTIONS } from './blocks-kit-types'
 import type { SectionMetadata } from './dynamic'
 
 /**
@@ -47,9 +48,11 @@ export const BLOCKS_PAGE_SECTIONS: readonly BlocksThemeSection[] = [
 ]
 
 /** What a group (and a section) takes: every block and group, never a section. */
-export const BLOCKS_IN_GROUPS: string[] = BLOCKS_THEME_SECTIONS.filter(
-  (t) => !BLOCKS_PAGE_SECTIONS.includes(t),
-)
+export const BLOCKS_IN_GROUPS: string[] = [
+  ...BLOCKS_THEME_SECTIONS.filter((t) => !BLOCKS_PAGE_SECTIONS.includes(t)),
+  // The shared Blocks kit (video, countdown …, `./blocks-kit.tsx`).
+  ...BLOCKS_KIT_SECTIONS,
+]
 
 export const f = copy.fields
 const labels = copy.labels
