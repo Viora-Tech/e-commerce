@@ -17,6 +17,11 @@ export type KitSectionProps = SectionGroupProps & {
 }
 
 const PLAIN_URL = /^(https?:\/\/|\/(?![/\\]))[^\s"'<>]*$/
+/**
+ * The hairlines. The width falls back to 1px: inside an imported theme's page (the Waimers draft)
+ * the Blocks tokens are not on the root, and a bare `var(--border-width)` drew 3px (`medium`).
+ */
+const LINES = 'border-y-[length:var(--border-width,0.0625rem)] border-(--border)'
 const HEIGHT = { none: '', half: 'min-h-[50svh]', screen: 'min-h-svh' }
 
 /**
@@ -45,7 +50,7 @@ export default function KitSection({
         id={id}
         slot="kit-section"
         content={content}
-        className={`${HEIGHT[minHeight] ?? ''} ${lines ? 'border-y-(length:--border-width) border-(--border)' : ''}`}
+        className={`${HEIGHT[minHeight] ?? ''} ${lines ? LINES : ''}`}
         backdrop={
           url ? (
             <div aria-hidden className="absolute inset-0 overflow-hidden">

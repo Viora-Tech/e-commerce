@@ -290,6 +290,15 @@ export const groupLayoutFields = () => ({
   gap: L(px(f.gap)),
   wrap: L(yesNo(f.wrap)),
   stackOnPhone: L(yesNo(f.stackOnPhone)),
+  // Added later, off unless chosen (no default), so a group saved before them draws the same.
+  separator: L(
+    segments(f.separator, [
+      ['none', f.none],
+      ['dot', f.dot],
+      ['line', f.line],
+    ]),
+  ),
+  scrollOnPhone: L(yesNo(f.scrollOnPhone)),
 })
 
 /** A section's own settings: under Content (before Layout) and under Size. */

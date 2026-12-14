@@ -1,8 +1,12 @@
 /**
- * Ships today strip (`sections/ships-today.liquid`): one centred row of facts, each an icon and a
- * line, on the section's scheme between two hairlines. Waimers' copy makes the lead line static
- * ("Ships within 24-48 business hours", before and after the cut-off alike), so it is plain text.
- * Not carried over: the live in-stock count (the collection's availability count needs a loader).
+ * Ships today strip (`sections/ships-today.liquid`): one centred row of facts on the section's
+ * scheme between two hairlines, dots in the gaps, one sideways-scrolling line on a phone. Each
+ * fact is a group of an icon and a line; the in-stock count is a Stock count block (its own icon,
+ * hidden when nothing is in stock). Waimers' copy makes the lead line static ("Ships within 24-48
+ * business hours", before and after the cut-off alike), so it is plain bold text.
+ *
+ * Spacing from `section-ships-today.css`: 32 px column gap plus the dot's 4 px and its 16 + 8 px
+ * after it (desktop); 12 px above and below the 14 px line (12 and 10 here: the Text block's line is 2 px taller and sits its words 1 px higher).
  */
 import { type Ctx, type LiquidProps, type Node, para, px, scheme } from './kit'
 
@@ -17,18 +21,22 @@ const ICONS: Record<string, string> = {
   bolt: 'flash',
 }
 
-const fact = (ctx: Ctx, c: Record<string, string>, icon: string, text: string): Node =>
-  ctx.n('BlocksGroup', { direction: 'row', align: 'center', gap: 8, stackOnPhone: false }, [
-    ctx.n('BlocksIcon', { icon, size: 'small', label: '', colours: { text: c.button ?? '' } }),
-    ctx.n('BlocksText', {
-      body: para(text),
-      colours: { text: c.text_muted ?? '', background: '' },
-    }),
+/**
+ * One fact: an icon in the brand colour and a line, soft (muted) or full (the text colour). The
+ * Icon block's small size is 20 px where the theme draws 18, so the gap is 6 px, not 8, to keep
+ * the words where the theme puts them.
+ */
+const fact = (ctx: Ctx, iconColour: string, icon: string, body: string, tone: 'muted' | 'full') =>
+  ctx.n('BlocksGroup', { direction: 'row', align: 'center', gap: 6, stackOnPhone: false }, [
+    ctx.n('BlocksIcon', { icon, size: 'small', label: '', colours: { text: iconColour } }),
+    ctx.n('BlocksText', { body, tone }),
   ])
 
 export function shipsToday(p: LiquidProps, ctx: Ctx): Node {
   const lead = ctx.t('sections.ships_today.before').replace('{{ time }}', '…')
+  const count = ctx.t('sections.ships_today.count').replace('{{ count }}', '{count}')
   const c = ctx.colours(scheme(p))
+  const brand = c.button ?? ''
   return ctx.n(
     'KitSection',
     {
@@ -38,15 +46,33 @@ export function shipsToday(p: LiquidProps, ctx: Ctx): Node {
       align: 'center',
       wrap: true,
       stackOnPhone: false,
-      gap: 24,
-      paddingTop: px(p.padding_top) + 9,
-      paddingBottom: px(p.padding_bottom) + 9,
+      separator: 'dot',
+      scrollOnPhone: true,
+      gap: 60,
+      paddingTop: px(p.padding_top) + 12,
+      paddingBottom: px(p.padding_bottom) + 10,
       lines: true,
     },
     [
-      fact(ctx, c, 'clock', lead),
+      fact(ctx, brand, 'clock', `<p><strong>${para(lead).slice(3, -4)}</strong></p>`, 'full'),
+      ...(typeof p.collection === 'string' && p.collection
+        ? [
+            ctx.n('KitStockCount', {
+              collection: p.collection,
+              ...(count ? { text: count } : {}),
+              icon: 'box',
+              link: true,
+            }),
+          ]
+        : []),
       ...(p.blocks ?? []).map((b) =>
-        fact(ctx, c, ICONS[String(b.settings.icon)] ?? 'check', String(b.settings.text ?? '')),
+        fact(
+          ctx,
+          brand,
+          ICONS[String(b.settings.icon)] ?? 'check',
+          para(String(b.settings.text ?? '')),
+          'muted',
+        ),
       ),
     ],
   )

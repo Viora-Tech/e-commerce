@@ -8,7 +8,9 @@ import SectionFrame from './components/section-frame'
 import SectionHeading from './components/section-heading'
 import { withHiddenItemsStripped } from './section-blocks'
 import { sectionCategories } from './section-categories'
+
 export { BLOCKS_KIT_PAGE_SECTIONS, BLOCKS_KIT_SECTIONS } from './sections/blocks-kit-types'
+
 import {
   defaultSectionSettings,
   migrateSectionSettings,
@@ -166,6 +168,11 @@ export type BlocksConfigOptions = {
   /** Published reviews for the Reviews app's sections; without it they draw nothing. */
   loadReviews?: ReviewsLoader | undefined
   /**
+   * In-stock products of a collection (the Blocks kit's Stock count). Without it the count is
+   * read from `loadProducts` (at most 250 products).
+   */
+  loadStockCount?: ((collectionHandle: string) => Promise<number>) | undefined
+  /**
    * The store's opt-in theme packs (`store.apps.settings.core.themePacks`). Only decides which
    * sections the Add menu offers (`sectionCategories`); every section still renders.
    */
@@ -311,10 +318,11 @@ export function createBlocksConfig(
           loadCollectionList: options.loadCollectionList,
           richtextExtensions: options.richtextExtensions,
         }) as unknown as Pick<Config<BlockProps>['components'], keyof BlocksThemeProps>),
-        ...(blocksKitSections({ loadReviews: options.loadReviews }) as unknown as Pick<
-          Config<BlockProps>['components'],
-          keyof BlocksKitProps
-        >),
+        ...(blocksKitSections({
+          loadReviews: options.loadReviews,
+          loadProducts,
+          loadStockCount: options.loadStockCount,
+        }) as unknown as Pick<Config<BlockProps>['components'], keyof BlocksKitProps>),
         ...(zeroDriftProductSections() as unknown as Pick<
           Config<BlockProps>['components'],
           keyof ZeroDriftProductProps

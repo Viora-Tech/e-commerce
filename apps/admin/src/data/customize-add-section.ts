@@ -67,6 +67,7 @@ export const addSectionContent = {
       KitRating: 'Your store’s star rating from the Reviews app, or one you type',
       KitReviewCards: 'Published reviews as cards, in a grid or a swiping row',
       KitStat: 'One big number and what it counts',
+      KitStockCount: 'How many products of a collection are in stock right now',
       KitForm: 'Fields that send a message to your inbox, like a contact or advice form',
       KitPopup: 'Any blocks in a pop-up that opens after a delay, on leaving or halfway down',
       KitSticky: 'Any blocks in a bar pinned to the top or bottom of the screen',

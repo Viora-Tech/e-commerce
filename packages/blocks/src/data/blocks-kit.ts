@@ -22,6 +22,7 @@ export const blocksKitContent = {
     KitPopup: 'Pop-up',
     KitSticky: 'Sticky bar',
     KitSection: 'Section',
+    KitStockCount: 'Stock count',
   } as Record<string, string>,
   fields: {
     videoUrl: 'Video file URL',
@@ -127,8 +128,14 @@ export const blocksKitContent = {
     halfScreen: 'Half the screen',
     fullScreen: 'Full screen',
     lines: 'Lines above and below',
+    stockCollection: 'Collection to count (its handle, like all)',
+    stockText: 'Text ({count} is the number in stock)',
+    icon: 'Icon',
+    stockLink: 'Open the collection when clicked',
   },
   video: { empty: 'Pick a video file' },
+  /** Stock count: the line, and the number the editor shows before the page is live. */
+  stock: { text: '{count} products in stock', sample: 85 },
   carousel: { previous: 'Previous slide', next: 'Next slide', goTo: 'Go to slide {n}' },
   /** What a new Tab or Accordion row is called. */
   tab: (n: number) => `Tab ${n}`,

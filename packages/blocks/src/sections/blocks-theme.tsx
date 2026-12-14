@@ -191,11 +191,24 @@ export function blocksThemeSections(
           body: C(inlineRichtext(f.body)),
           ...leafLayout(true),
           preset: preset(),
+          // Added later with no default: a Text saved before it stays soft (muted).
+          tone: inSection(
+            S.typography,
+            segments(f.tone, [
+              ['muted', f.soft],
+              ['full', f.full],
+            ]),
+          ),
         },
       },
       { body: copy.defaults.text, ...leafDefaults(true), preset: 'p' },
-      ({ id, body, preset: type }) => (
-        <BlocksText id={id as string} body={body as string} preset={type as 'p'} />
+      ({ id, body, preset: type, tone }) => (
+        <BlocksText
+          id={id as string}
+          body={body as string}
+          preset={type as 'p'}
+          tone={tone === 'full' ? 'full' : 'muted'}
+        />
       ),
     ),
 

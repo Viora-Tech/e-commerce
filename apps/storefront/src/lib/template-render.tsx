@@ -46,6 +46,7 @@ import { attachImageMedia } from './media-lookup'
 import { subscribeAction } from './newsletter-actions'
 import { abThemeId } from './rollout-ab'
 import { needsSectionStyles, sectionStylesHref } from './section-styles'
+import { collectionStockCount } from './stock-count'
 import { storeRead } from './store-cache'
 import { inStore } from './store-context'
 import { layoutData } from './store-layout'
@@ -176,6 +177,9 @@ export async function blocksConfig(storeId: string, read: ReturnType<typeof read
           const state = await reviewsState(tx, storeId)
           return state.installed ? storeWidgetReviews(tx, state.settings, query) : null
         }),
+      // The Blocks kit's Stock count: the collection page's "In stock" number.
+      loadStockCount: (handle) =>
+        read(`stock-count|${handle}`, (tx) => collectionStockCount(tx, handle)),
     },
     sources,
     enabledIds,

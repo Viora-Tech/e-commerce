@@ -122,7 +122,7 @@ export const PICKER_GROUPS = [
       'KitAccordion',
     ],
   },
-  { id: 'blocksProof', types: ['KitRating', 'KitReviewCards', 'KitStat'] },
+  { id: 'blocksProof', types: ['KitRating', 'KitReviewCards', 'KitStat', 'KitStockCount'] },
   { id: 'blocksFrames', types: ['KitForm', 'KitPopup', 'KitSticky'] },
 ] as const satisfies readonly { id: string; types: readonly string[] }[]
 

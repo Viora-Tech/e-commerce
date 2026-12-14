@@ -6,8 +6,9 @@
  * Pure.
  */
 import type { CSSProperties } from 'react'
+import { type FlowProps, flowExtras } from './blocks-flow-styles'
 
-export type GroupLayoutProps = {
+export type GroupLayoutProps = FlowProps & {
   direction?: 'row' | 'column' | undefined
   gap?: number | undefined
   align?: 'start' | 'center' | 'end' | 'stretch' | undefined
@@ -200,8 +201,12 @@ function radiusOf(value: unknown): string {
 type Box = { className: string; style: CSSProperties }
 
 /** A row stacks into a column on a phone unless "Stack on phone" is off. */
-const directionOf = (p: Pick<GroupLayoutProps, 'direction' | 'stackOnPhone'>) =>
-  p.direction === 'row' ? (p.stackOnPhone === false ? 'row' : 'stacked') : 'column'
+const directionOf = (p: Pick<GroupLayoutProps, 'direction' | 'stackOnPhone' | 'scrollOnPhone'>) =>
+  p.direction === 'row'
+    ? p.stackOnPhone === false || p.scrollOnPhone
+      ? 'row'
+      : 'stacked'
+    : 'column'
 
 /**
  * A group's two boxes: `box`, its place in the parent (fills the space left on tablet and up,
@@ -227,8 +232,8 @@ export function groupLayout(p: GroupLayoutProps): { box: Box; inner: Box } {
     JUSTIFY[p.justify ?? 'start'] ?? JUSTIFY.start,
     p.height === 'fill' ? 'h-full' : '',
   ]
-    .filter(Boolean)
-    .join(' ')
+  const gap = rem(p.gap, 200)
+  const flow = flowExtras(p, direction, gap)
   const box = [
     'min-w-0',
     fill ? 'md:flex-1' : '',
@@ -247,7 +252,10 @@ export function groupLayout(p: GroupLayoutProps): { box: Box; inner: Box } {
         ...(solid || background ? { borderRadius: radiusOf(p.radius) } : {}),
       },
     },
-    inner: { className: inner, style: { gap: rem(p.gap, 200) } },
+    inner: {
+      className: [...inner, flow.className].filter(Boolean).join(' '),
+      style: { gap, ...flow.style },
+    },
   }
 }
 
@@ -368,7 +376,14 @@ export function menuView(linkCount: number, editing: boolean): 'links' | 'hint' 
  */
 export type SectionGroupProps = Pick<
   GroupLayoutProps,
-  'direction' | 'gap' | 'align' | 'justify' | 'wrap' | 'stackOnPhone'
+  | 'direction'
+  | 'gap'
+  | 'align'
+  | 'justify'
+  | 'wrap'
+  | 'stackOnPhone'
+  | 'separator'
+  | 'scrollOnPhone'
 > & {
   contentWidth?: 'page' | 'full' | undefined
   /**
@@ -397,10 +412,15 @@ export function sectionLayout(p: SectionGroupProps): { outer: Box; inner: Box } 
     p.align && p.align !== 'stretch' ? ALIGN[p.align] : '',
     p.justify && p.justify !== 'start' ? JUSTIFY[p.justify] : '',
   ]
+  const gap = rem(p.gap, 240)
+  const flow = flowExtras(p, directionOf(p), gap)
   return {
     outer: page
       ? { className: FOOTER_INNER.className, style: { ...FOOTER_INNER.style, ...padding } }
       : { className: 'w-full', style: padding },
-    inner: { className: inner.filter(Boolean).join(' '), style: { gap: rem(p.gap, 240) } },
+    inner: {
+      className: [...inner, flow.className].filter(Boolean).join(' '),
+      style: { gap, ...flow.style },
+    },
   }
 }

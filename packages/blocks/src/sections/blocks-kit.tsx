@@ -2,6 +2,7 @@ import type { ComponentConfig } from '@puckeditor/core'
 import KitCountdown, { type KitCountdownProps } from '../components/blocks-kit/kit-countdown'
 import KitVideo, { type KitVideoProps } from '../components/blocks-kit/kit-video'
 import { blocksKitContent as copy } from '../data/blocks-kit'
+import type { ProductLoader } from '../puck-config'
 import type { ReviewsLoader } from '../types'
 import {
   type BlocksKitChild,
@@ -21,6 +22,7 @@ import { blocksKitFrames } from './blocks-kit-frames'
 import { blocksKitGroups } from './blocks-kit-groups'
 import { blocksKitSection } from './blocks-kit-section'
 import { blocksKitSocial } from './blocks-kit-social'
+import { blocksKitStore } from './blocks-kit-store'
 
 /**
  * SOURCE OF TRUTH KEYWORDS: Blocks kit, KitVideo, KitCountdown, shared blocks for converted themes
@@ -48,7 +50,13 @@ type KitType = BlocksKitSection | BlocksKitChild | BlocksKitPageSection
 export type BlocksKitProps = Record<KitType, Record<string, unknown>>
 
 /** What the kit reads from the store (the storefront and the editor pass their own). */
-export type BlocksKitOptions = { loadReviews?: ReviewsLoader | undefined }
+export type BlocksKitOptions = {
+  loadReviews?: ReviewsLoader | undefined
+  /** Products of a collection, for the Stock count. */
+  loadProducts?: ProductLoader | undefined
+  /** In-stock products of a collection, counted by the store (better than `loadProducts`). */
+  loadStockCount?: ((collectionHandle: string) => Promise<number>) | undefined
+}
 
 export function blocksKitSections(
   options: BlocksKitOptions = {},
@@ -56,6 +64,7 @@ export function blocksKitSections(
   return {
     ...blocksKitGroups(),
     ...blocksKitSocial(options.loadReviews),
+    ...blocksKitStore(options.loadProducts, options.loadStockCount),
     ...blocksKitFrames(),
     ...blocksKitSection(),
     KitVideo: kitBlock(
