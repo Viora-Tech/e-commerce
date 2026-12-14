@@ -11,6 +11,7 @@ import {
 } from '@commerce/ui/shadcn/dropdown-menu'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
+import { LabelGroup } from '@/lib/label-group'
 import SwatchRow from './swatch-row'
 
 type SchemeEditorProps = {
@@ -132,14 +133,17 @@ export default function SchemeEditor({ theme, schemeId, onChange, onClose }: Sch
         <p className="text-xs leading-4 text-muted-foreground">
           {copy.schemeEditHelp(scheme.name)}
         </p>
-        {ROLES.map((role) => (
-          <SwatchRow
-            key={role}
-            label={copy.schemeRoles[role]}
-            value={scheme[role]}
-            onChange={(hex) => setRole(role, hex)}
-          />
-        ))}
+        {/* The scheme's colours share one placement: if one name goes above, all do. */}
+        <LabelGroup value={ROLES.map((role) => copy.schemeRoles[role])}>
+          {ROLES.map((role) => (
+            <SwatchRow
+              key={role}
+              label={copy.schemeRoles[role]}
+              value={scheme[role]}
+              onChange={(hex) => setRole(role, hex)}
+            />
+          ))}
+        </LabelGroup>
       </div>
     </section>
   )

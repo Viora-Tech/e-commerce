@@ -153,3 +153,20 @@ Follow-up fix after the owner's batch 3 check (labels and segmented controls):
   the column, there are at most three choices and they fit whole (or are alignment icons);
   otherwise the label goes above. Used by Puck radio fields, the shared section settings'
   segmented choices (Content width, Corner radius, Shadow…) and Background's Colour | Image.
+
+Second follow-up (padding pair and the Hero's Height):
+
+- Labels and segment choices are now measured as drawn (`lib/measure-text.ts`: canvas
+  `measureText` in the page's font, cached; a per-character estimate in tests and on the server)
+  instead of counting characters.
+- Rows that belong together share one placement (`LabelGroup` in `lib/label-group.ts`): if one
+  label goes above, all do. Used for Top/Bottom padding, a scheme's colours, Theme settings'
+  Background/Text swatches and a block's flat colour fields (Background, Text…).
+- The dynamic-source button no longer takes room in the label column: in a compact row it sits
+  at the row's far end, after the control (where Shopify puts it). That was why "Bottom padding"
+  went above while "Top padding" stayed beside its slider.
+- "Height" (Small | Medium | Large) was stacked because the segment estimate used an 11rem
+  control column and wide padding, so "Medium" did not fit a third. The column is now the real
+  11.5rem (19.25rem panel less the 7rem label and 0.75rem gap) and three choices use 0.375rem
+  side padding (`segmentPaddingRem`, same in `SettingsSegmented`), so three short words sit
+  inline like "Between blocks". Four or more choices still go full width under the label.

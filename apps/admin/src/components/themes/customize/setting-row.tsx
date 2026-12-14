@@ -1,7 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { labelFitsRow } from '@/lib/customize-segments'
+import { useLabelBeside } from '@/lib/label-group'
 
 const LABEL = 'min-w-0 text-caption leading-[1.1875rem] whitespace-nowrap text-foreground'
 
@@ -17,12 +17,16 @@ type SettingRowProps = {
 /**
  * One compact setting of the editor's panels, Shopify's (Figma "Editor sidebars · Shopify copy",
  * frames 2 to 4): the name on one line in a 7rem column on the left, the control filling the
- * rest, the help under both. A name too long for the column goes above its control.
+ * rest, the help under both. A name too long for the column goes above its control, and so do
+ * the names of the rows it belongs with (`LabelGroup`).
  */
 export default function SettingRow({ label, htmlFor, help, children }: SettingRowProps) {
-  // Render logic
+  // Hooks
   // A label too long for the column goes above its control, never broken mid-word.
-  const row = typeof label !== 'string' || labelFitsRow(label)
+  const beside = useLabelBeside(typeof label === 'string' ? label : '')
+
+  // Render logic
+  const row = typeof label !== 'string' || beside
   const text = htmlFor ? (
     <label htmlFor={htmlFor} className={LABEL}>
       {label}

@@ -19,6 +19,7 @@ import {
   isSectionSettingsField,
   isVideoField,
 } from '@/lib/customize-field-shape'
+import { LabelGroup } from '@/lib/label-group'
 import ColourChoiceField from './colour-choice-field'
 import FieldFrame from './field-frame'
 import ImageField from './image-field'
@@ -118,8 +119,17 @@ export default function CustomizeObjectField({
 
   // A Blocks theme block's colours or padding: its fields laid straight onto the panel, under
   // the section title the inspector draws (Shopify's Appearance and Padding), not folded away.
+  // Its rows share one placement (a block's Background and Text): if one name goes above, all do.
   if ((field as { flat?: boolean }).flat) {
-    return <div className="flex flex-col gap-3.5">{subFields}</div>
+    return (
+      <LabelGroup
+        value={Object.entries(objectFields).map(
+          ([key, f]) => (f as { label?: string }).label ?? key,
+        )}
+      >
+        <div className="flex flex-col gap-3.5">{subFields}</div>
+      </LabelGroup>
+    )
   }
 
   // An image (`{ url, alt }`) gets the media picker: preview, alt text and

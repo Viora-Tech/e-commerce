@@ -12,6 +12,7 @@ import { customizeContent } from '@/data/customize'
 import { themesContent } from '@/data/themes'
 import { useCopy } from '@/hooks/use-copy'
 import { CHROME_FOCUS } from '@/lib/customize-chrome'
+import { LabelGroup } from '@/lib/label-group'
 import ContrastWarnings from '../contrast-warnings'
 import SettingRow from './setting-row'
 import SettingsSegmented from './settings-segmented'
@@ -74,14 +75,17 @@ export default function ThemeColoursGroup({ theme, mode, onChange }: ThemeColour
       <p className="text-xs leading-4 text-muted-foreground">
         {copy.sharedHelp(scheme.name, copy.schemeModes[mode])}
       </p>
-      {MAIN.map(({ role, key }) => (
-        <SwatchRow
-          key={role}
-          label={copy.swatches[key]}
-          value={scheme[role]}
-          onChange={(hex) => setRole(role, hex)}
-        />
-      ))}
+      {/* Background, Text and the rest share one placement: if one name goes above, all do. */}
+      <LabelGroup value={MAIN.map(({ key }) => copy.swatches[key])}>
+        {MAIN.map(({ role, key }) => (
+          <SwatchRow
+            key={role}
+            label={copy.swatches[key]}
+            value={scheme[role]}
+            onChange={(hex) => setRole(role, hex)}
+          />
+        ))}
+      </LabelGroup>
       <SettingRow label={copy.swatches.buttons}>
         <Popover>
           <PopoverTrigger

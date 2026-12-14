@@ -27,13 +27,17 @@ describe('segmented layout', () => {
   it('keeps short text segments on the compact row', () => {
     expect(segmentLayout(opts(['fit', 'Fit'], ['fill', 'Fill']))).toBe('row')
     expect(segmentLayout(opts(['solid', 'Solid'], ['dashed', 'Dashed']))).toBe('row')
+    // Three six-letter words fit: Narrow | Normal | None, like the Hero's Small | Medium | Large.
+    expect(segmentLayout(opts(['narrow', 'Narrow'], ['normal', 'Normal'], ['none', 'None']))).toBe(
+      'row',
+    )
   })
 
   it('moves segments that would be cut to their own row', () => {
-    expect(segmentLayout(opts(['narrow', 'Narrow'], ['normal', 'Normal'], ['none', 'None']))).toBe(
-      'stacked',
-    )
-    expect(segmentLayout(opts(['column', 'Vertical'], ['row', 'Horizontal']))).toBe('stacked')
+    expect(
+      segmentLayout(opts(['xs', 'Extra small'], ['s', 'Small'], ['m', 'Medium'], ['l', 'Large'])),
+    ).toBe('stacked')
+    expect(segmentLayout(opts(['a', 'Automatically'], ['m', 'Manually by hand']))).toBe('stacked')
     expect(fitsCompactRow([])).toBe(true)
   })
 
@@ -47,14 +51,16 @@ describe('compact row labels', () => {
     expect(labelFitsRow('Background')).toBe(true)
     expect(labelFitsRow('Bottom padding')).toBe(true)
     expect(labelFitsRow('Overlay darkness (%)')).toBe(false)
-    // The dynamic-source button takes room in the column.
-    expect(labelFitsRow('Background', true)).toBe(true)
-    expect(labelFitsRow('Button label text', true)).toBe(false)
+    expect(labelFitsRow('Top padding')).toBe(labelFitsRow('Bottom padding'))
   })
 
   it('puts a segmented choice inline only with a short label and two or three choices', () => {
     const three = opts(['s', 'S'], ['m', 'M'], ['l', 'L'])
     expect(segmentsInline('Height', three)).toBe(true)
+    // The Hero's Height: three words fit once three choices get tighter padding.
+    expect(
+      segmentsInline('Height', opts(['small', 'Small'], ['medium', 'Medium'], ['large', 'Large'])),
+    ).toBe(true)
     expect(segmentsInline('Between blocks', three)).toBe(true)
     expect(segmentsInline('Height', opts(['a', 'A'], ['b', 'B'], ['c', 'C'], ['d', 'D']))).toBe(
       false,

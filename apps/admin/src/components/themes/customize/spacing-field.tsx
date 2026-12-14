@@ -4,6 +4,7 @@ import { Monitor, Smartphone, Tablet } from '@commerce/ui/icons'
 import { useState } from 'react'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
+import { LabelGroup } from '@/lib/label-group'
 import SettingRow from './setting-row'
 import SettingsSegmented from './settings-segmented'
 import SliderField from './slider-field'
@@ -59,24 +60,27 @@ export default function SpacingField({ value, max, onChange }: SpacingFieldProps
           hideLabel
         />
       </SettingRow>
-      <SliderField
-        label={copy.topPadding}
-        value={current('paddingTop')}
-        min={0}
-        max={max}
-        step={1}
-        unit={copy.unit}
-        onChange={(next) => set('paddingTop', next)}
-      />
-      <SliderField
-        label={copy.bottomPadding}
-        value={current('paddingBottom')}
-        min={0}
-        max={max}
-        step={1}
-        unit={copy.unit}
-        onChange={(next) => set('paddingBottom', next)}
-      />
+      {/* Top and Bottom padding share one placement: if one name goes above, both do. */}
+      <LabelGroup value={[copy.topPadding, copy.bottomPadding]}>
+        <SliderField
+          label={copy.topPadding}
+          value={current('paddingTop')}
+          min={0}
+          max={max}
+          step={1}
+          unit={copy.unit}
+          onChange={(next) => set('paddingTop', next)}
+        />
+        <SliderField
+          label={copy.bottomPadding}
+          value={current('paddingBottom')}
+          min={0}
+          max={max}
+          step={1}
+          unit={copy.unit}
+          onChange={(next) => set('paddingBottom', next)}
+        />
+      </LabelGroup>
     </div>
   )
 }

@@ -7,10 +7,11 @@
  * - `stacked`: text segments that would be cut there go on their own full-width row under the
  *   label.
  *
- * The fit is measured from the option count and the longest label, at the segmented control's
- * 0.75rem type. Pure.
+ * The fit is measured from the option count and each label's rendered width at the segmented
+ * control's 0.75rem medium type (`textWidthRem`; a character estimate outside a browser).
  */
 import type { EditorGlyph } from '@commerce/ui/icons'
+import { textWidthRem } from './measure-text'
 
 export type SegmentLayout = 'icons' | 'row' | 'stacked'
 
@@ -29,12 +30,13 @@ const ALIGN_GLYPHS: Record<string, EditorGlyph> = {
   bottom: 'alignBottom',
 }
 
-/** The compact row's control column (3/5 of the panel) and its track's inset, in rem. */
-const COLUMN_REM = 11
+/** The compact row's control column (the right panel's 19.25rem less the label column and gap)
+ * and its track's inset, in rem. */
+const COLUMN_REM = 11.5
 const TRACK_INSET_REM = 0.25
 const GAP_REM = 0.125
-/** One character of the segments' 0.75rem medium type, a little generous. */
-const CHAR_REM = 0.45
+/** The segments' type. */
+const SEGMENT_FONT = { sizeRem: 0.75, weight: 500 } as const
 
 type SegmentOption = { label: string; value: unknown }
 
@@ -50,10 +52,13 @@ export function fitsCompactRow(options: readonly SegmentOption[]): boolean {
   const count = options.length
   if (count === 0) return true
   const share = (COLUMN_REM - TRACK_INSET_REM - GAP_REM * (count - 1)) / count
-  // The segments' side padding: 0.625rem each side, 0.25rem past three options.
-  const padding = count > 3 ? 0.5 : 1.25
-  const longest = Math.max(...options.map((o) => o.label.length))
-  return longest * CHAR_REM + padding <= share
+  const longest = Math.max(...options.map((o) => textWidthRem(o.label, SEGMENT_FONT)))
+  return longest + segmentPaddingRem(count) <= share
+}
+
+/** The segments' side padding, both sides together: tighter as the choices grow. */
+export function segmentPaddingRem(count: number): number {
+  return count > 3 ? 0.5 : count === 3 ? 0.75 : 1.25
 }
 
 export function segmentLayout(options: readonly SegmentOption[]): SegmentLayout {
@@ -63,17 +68,16 @@ export function segmentLayout(options: readonly SegmentOption[]): SegmentLayout 
 
 /** The compact row's label column, in rem (`FieldFrame`, `SettingRow`). */
 export const LABEL_COLUMN_REM = 7
-/** One character of the labels' 0.8125rem regular type, a little generous. */
-const LABEL_CHAR_REM = 0.45
-/** Room the label's dynamic-source button takes beside it, in rem. */
-const LABEL_ACTION_REM = 1.5
+/** The labels' type. */
+const LABEL_FONT = { sizeRem: 0.8125, weight: 400 } as const
 
 /**
- * Whether a label fits on one line in the compact row's label column (beside its dynamic-source
- * button when it has one). One that does not goes above its control, never broken mid-word.
+ * Whether a label fits on one line in the compact row's label column, measured as rendered.
+ * One that does not goes above its control, never broken mid-word. (A label's dynamic-source
+ * button sits at the row's far end in a compact row, so it takes no room here.)
  */
-export function labelFitsRow(label: string, withAction = false): boolean {
-  return label.length * LABEL_CHAR_REM <= LABEL_COLUMN_REM - (withAction ? LABEL_ACTION_REM : 0)
+export function labelFitsRow(label: string): boolean {
+  return textWidthRem(label, LABEL_FONT) <= LABEL_COLUMN_REM
 }
 
 /**
