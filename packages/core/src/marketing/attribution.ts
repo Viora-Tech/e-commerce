@@ -162,6 +162,12 @@ export function classifyChannel(input: {
   if (paid && (SEARCH_SOURCES.includes(source) || medium === 'paid_search')) return 'paid_search'
   if (input.clickIds?.gclid || input.clickIds?.msclkid) return 'paid_search'
   if (paid) return 'other_paid'
+  // Meta adds fbclid to every ad click, and an Instagram ad opened in the app's browser arrives
+  // as utm_source=ig or with no referrer at all: the click id, not the tag, says it was an ad.
+  // A tag the merchant set to something other than social (an email, a partner) still wins above.
+  if (input.clickIds?.fbclid && (!source || SOCIAL_SOURCES.includes(source))) {
+    if (!input.referrerHost || hostMatches(input.referrerHost, SOCIAL_HOSTS)) return 'paid_social'
+  }
   if (medium === 'social' || medium === 'organic_social' || SOCIAL_SOURCES.includes(source)) {
     return 'social'
   }
