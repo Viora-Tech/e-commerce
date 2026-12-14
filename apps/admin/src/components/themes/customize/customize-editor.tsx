@@ -476,6 +476,7 @@ export default function CustomizeEditor({
         <CreateTemplateDialog
           current={ref}
           initialKind={creatingKind}
+          alternates={alternates}
           busy={creating === 'busy'}
           onCancel={() => {
             setCreating('closed')
