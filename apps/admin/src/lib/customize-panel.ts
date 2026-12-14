@@ -3,16 +3,11 @@
 
 import { createContext, type ReactNode, useContext } from 'react'
 
-/** Every view of the left panel. Audit has no rail button (Figma 1234:163). */
-export type RailPanel =
-  | 'sections'
-  | 'ai'
-  | 'pages'
-  | 'media'
-  | 'theme'
-  | 'settings'
-  | 'apps'
-  | 'audit'
+/**
+ * Every view of the left panel. The rail has Sections, Theme settings and App embeds; AI opens
+ * from the top bar's AI button, Page settings and Audit from the ⋯ menu.
+ */
+export type RailPanel = 'sections' | 'ai' | 'theme' | 'settings' | 'apps' | 'audit'
 
 /** Opens a left-panel view, showing the panel if it was hidden. */
 export const PanelOpenerContext = createContext<(panel: RailPanel) => void>(() => undefined)

@@ -8,9 +8,12 @@ import {
   HelpCircle,
   History,
   Keyboard,
+  LinkIcon,
+  Megaphone,
   Moon,
   MoreHorizontal,
   Pencil,
+  Settings,
   Store,
   Sun,
 } from '@commerce/ui/icons'
@@ -44,7 +47,7 @@ import { formatWhen } from '@/lib/format-date'
 import { useThemeScriptsView } from '@/lib/theme-scripts-view'
 import type { ThemeItem } from '../theme-types'
 import AuditMenuItem from './audit-menu-item'
-import { EDITOR_HELP_URL } from './customize-rail'
+import { EDITOR_HELP_URL, editorSupportUrl } from './customize-rail'
 
 type EditorMoreMenuProps = {
   /** The theme being edited: its name, Live or not and last save show at the foot. */
@@ -66,7 +69,8 @@ const ICON = 'size-4 text-muted-foreground'
 /**
  * The top bar's ⋯ menu, Shopify's (Figma "Editor sidebars · Shopify copy", frame 12): one short
  * menu, icon and words, no submenus, 15rem, anchored to the right edge: Preview store, Version
- * history, Keyboard shortcuts (?), Help docs; then the theme tools (Edit code, Rename, Duplicate);
+ * history, Page settings, Keyboard shortcuts (?), What's new, Help docs, Get support (help left
+ * the rail, 14 Dec); then the theme tools (Edit code, Rename, Duplicate);
  * then the editor's views (Audit with its count, Full view, the real-page canvas, light/dark
  * preview); the theme's name with Live and when it was last saved at the foot. Discard moved to
  * the Save ▾ menu.
@@ -84,6 +88,8 @@ export default function EditorMoreMenu({
   const menu = useCopy(customizeToolsContent.menu)
   const renameCopy = useCopy(themesContent.renameDialog)
   const viewCopy = useCopy(customizeContent.view)
+  const panels = useCopy(customizeContent.panels)
+  const help = useCopy(customizeContent.help)
   const scriptsCopy = useCopy(themeEditorAppsContent)
   const openPanel = usePanelOpener()
   const tools = useEditorTools()
@@ -147,14 +153,30 @@ export default function EditorMoreMenu({
             <History aria-hidden className={ICON} />
             {copy.versions}
           </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => openPanel('settings')}>
+            <Settings aria-hidden className={ICON} />
+            {panels.settings}
+          </DropdownMenuItem>
           <DropdownMenuItem onClick={tools.openShortcuts}>
             <Keyboard aria-hidden className={ICON} />
             {menu.shortcuts}
             <DropdownMenuShortcut>?</DropdownMenuShortcut>
           </DropdownMenuItem>
+          <DropdownMenuItem onClick={tools.openWhatsNew}>
+            <Megaphone aria-hidden className={ICON} />
+            {help.whatsNew}
+          </DropdownMenuItem>
           <DropdownMenuItem render={<a href={EDITOR_HELP_URL} target="_blank" rel="noreferrer" />}>
             <HelpCircle aria-hidden className={ICON} />
             {menu.help}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            render={
+              <a href={editorSupportUrl(help.supportGreeting)} target="_blank" rel="noreferrer" />
+            }
+          >
+            <LinkIcon aria-hidden className={ICON} />
+            {help.support}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem render={<Link href={codeHref} />}>

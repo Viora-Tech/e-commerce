@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { customizeContent } from '@/data/customize'
 import { customizeToolsContent } from '@/data/customize-tools'
 import { themesContent } from '@/data/themes'
+import { PanelOpenerContext } from '@/lib/customize-panel'
 import { type EditorTools, EditorToolsContext } from '@/lib/customize-tools'
 import type { ThemeItem } from '../theme-types'
 import CustomizeTopBar from './customize-top-bar'
@@ -150,7 +151,19 @@ describe('CustomizeTopBar: tools (Figma 1232:354, 1234:479, 1235:163)', () => {
     commandOpen: false,
     setCommandOpen: vi.fn(),
     openShortcuts: vi.fn(),
+    openWhatsNew: vi.fn(),
     ...over,
+  })
+
+  it('opens Build with AI from its small AI button', async () => {
+    const openPanel = vi.fn()
+    render(
+      <PanelOpenerContext value={openPanel}>
+        <TopBar />
+      </PanelOpenerContext>,
+    )
+    await userEvent.setup().click(screen.getByRole('button', { name: customizeContent.rail.ai }))
+    expect(openPanel).toHaveBeenCalledWith('ai')
   })
 
   it('has no Preview button of its own: Preview is in ⋯', () => {

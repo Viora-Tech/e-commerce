@@ -50,7 +50,6 @@ import CustomizeLayout from './customize-layout'
 import CustomizeTopBar from './customize-top-bar'
 import EditorLoading from './editor-loading'
 import ImportedThemeSettings from './imported-theme-settings'
-import PagesPanel from './pages-panel'
 import PublishThemeDialog from './publish-theme-dialog'
 import ResourcePicker from './resource-picker'
 import SectionRemovedToast from './section-removed-toast'
@@ -437,16 +436,6 @@ export default function CustomizeEditor({
               topBar={topBar}
               settings={settingsPanel}
               apps={appsPanel}
-              pages={
-                <PagesPanel
-                  themeId={record.id}
-                  value={ref}
-                  alternates={alternates}
-                  onPick={handleTemplate}
-                  onCreate={handleCreateFor}
-                  onManaged={handleManaged}
-                />
-              }
               device={device}
               loading={switching}
               store={store}

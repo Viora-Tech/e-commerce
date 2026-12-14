@@ -22,6 +22,8 @@ export type EditorTools = {
   commandOpen: boolean
   setCommandOpen: (open: boolean) => void
   openShortcuts: () => void
+  /** The "What's new" dialog (the ⋯ menu, Ctrl K). */
+  openWhatsNew: () => void
 }
 
 const NONE: EditorTools = {
@@ -32,6 +34,7 @@ const NONE: EditorTools = {
   commandOpen: false,
   setCommandOpen: () => undefined,
   openShortcuts: () => undefined,
+  openWhatsNew: () => undefined,
 }
 
 export const EditorToolsContext = createContext<EditorTools>(NONE)

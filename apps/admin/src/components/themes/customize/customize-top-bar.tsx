@@ -2,6 +2,7 @@
 
 import type { Theme } from '@commerce/core/theme'
 import {
+  AiIcon,
   ChevronLeftIcon,
   History,
   Monitor,
@@ -20,7 +21,7 @@ import { customizeToolsContent } from '@/data/customize-tools'
 import { themesContent } from '@/data/themes'
 import { useCopy } from '@/hooks/use-copy'
 import { SEGMENT_ON } from '@/lib/customize-field-styles'
-import { usePanelSwitcher } from '@/lib/customize-panel'
+import { usePanelOpener, usePanelSwitcher } from '@/lib/customize-panel'
 import { useCustomizePuck } from '@/lib/customize-puck'
 import type { EditorKey } from '@/lib/customize-shortcuts'
 import { displayThemeName } from '@/lib/customize-theme-name'
@@ -124,6 +125,8 @@ export default function CustomizeTopBar({
   const history = useCustomizePuck((s) => s.history)
   const tools = useEditorTools()
   const switcher = usePanelSwitcher()
+  const openPanel = usePanelOpener()
+  const rail = useCopy(customizeContent.rail)
   // ⌘/Ctrl + S saves (on the live theme that is Publish); ⌘/Ctrl + K opens the command bar;
   // 1, 2, 3 switch the device.
   useEditorKeys((key: EditorKey, e: KeyboardEvent) => {
@@ -229,6 +232,18 @@ export default function CustomizeTopBar({
         ) : (
           <SaveStatus dirty={dirty} saving={saving} />
         )}
+        {/* Build with AI left the rail (owner, 14 Dec): one small button opens its panel. */}
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => openPanel('ai')}
+          aria-label={rail.ai}
+          title={rail.ai}
+          className="rounded-lg"
+        >
+          <AiIcon aria-hidden weight="regular" />
+          {copy.ai}
+        </Button>
         <EditorMoreMenu
           record={record}
           codeHref={codeHref}

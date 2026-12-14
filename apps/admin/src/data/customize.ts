@@ -9,14 +9,10 @@ export const customizeContent = {
   rail: {
     label: 'Editor panels',
     sections: 'Layers',
-    add: 'Add section',
+    /** The AI panel's head and the top bar AI button's full name. */
     ai: 'Build with AI',
-    pages: 'Pages',
-    media: 'Media',
     theme: 'Theme settings',
     apps: 'App embeds',
-    settings: 'Page settings',
-    help: 'Help with the editor',
   },
   view: {
     /** Under the phone preview (Figma frame 22). */
@@ -89,7 +85,6 @@ export const customizeContent = {
     },
   },
   help: {
-    shortcuts: 'Keyboard shortcuts',
     dialogTitle: 'Keyboard shortcuts',
     groups: { general: 'General', editing: 'Editing', view: 'View' },
     close: 'Close',
@@ -110,7 +105,6 @@ export const customizeContent = {
       commandBar: 'Search and run anything',
       shortcuts: 'Show these shortcuts',
     },
-    guide: 'Editor guide',
     support: 'Get support',
     supportGreeting: 'Hi, I need help with the theme editor.',
     whatsNew: 'What’s new',
@@ -337,11 +331,6 @@ export const customizeContent = {
   },
   templates: {
     label: 'Template',
-    /** The Pages panel's heading over its list. */
-    heading: 'Templates',
-    /** Under a kind with alternates in the Pages panel: "2 templates" (its default counts). */
-    count: (n: number) => `${n} templates`,
-    showTemplates: (kind: string) => `Show ${kind} templates`,
     default: 'Default',
     create: 'Create template',
     search: 'Search pages and templates',

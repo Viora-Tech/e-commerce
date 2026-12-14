@@ -13,7 +13,7 @@ type ShortcutsDialogProps = {
 /**
  * The editor's keyboard shortcuts (Figma "Editor sidebars · Shopify copy", frame 19), in the one
  * shortcuts dialog (`layout/keyboard-shortcuts-dialog`): a plain dialog, three groups, keys on
- * the right in small grey key caps. It opens from the ⋯ menu, the Help panel or with `?`.
+ * the right in small grey key caps. It opens from the ⋯ menu, Ctrl K or with `?`.
  */
 export default function ShortcutsDialog({ open, onOpenChange }: ShortcutsDialogProps) {
   // Hooks

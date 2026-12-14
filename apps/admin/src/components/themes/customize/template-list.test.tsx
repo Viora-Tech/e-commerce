@@ -132,27 +132,9 @@ describe('TemplateList', () => {
     expect(props.onPick).not.toHaveBeenCalled()
   })
 
-  it('offers New page in the top bar popover, not in the Pages panel', async () => {
+  it('offers New page in the top bar popover', async () => {
     const { props, user } = setup()
     await user.click(option(customizeContent.panels.newPage))
     expect(props.onCreate).toHaveBeenCalledWith('page')
-  })
-
-  it('leaves New page to the Pages panel head when it fills the panel', () => {
-    setup({ fill: true })
-    expect(screen.queryByRole('option', { name: customizeContent.panels.newPage })).toBeNull()
-  })
-
-  it("folds each kind's alternates under it in the Pages panel, with their count", async () => {
-    const { props, user } = setup({ fill: true })
-    expect(screen.getByText(copy.heading)).toBeTruthy()
-    expect(screen.getAllByText(copy.count(2))).toHaveLength(2)
-    expect(screen.queryByRole('option', { name: /preorder/ })).toBeNull()
-    await user.click(screen.getByRole('button', { name: copy.showTemplates(copy.names.product) }))
-    expect(option(/preorder/)).toBeTruthy()
-    expect(props.onPick).not.toHaveBeenCalled()
-    // A search shows every alternate that matches, folded or not.
-    await user.type(screen.getByPlaceholderText(copy.search), 'contact')
-    expect(option(/contact/)).toBeTruthy()
   })
 })

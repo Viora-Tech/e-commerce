@@ -2,18 +2,24 @@
 
 import { resolveAppEmbeds, type Theme } from '@commerce/core/theme'
 import {
+  AiIcon,
   ExternalLink,
   FileText,
   Globe,
   HelpCircle,
   History,
+  Keyboard,
   Layers,
+  LinkIcon,
+  Megaphone,
   Monitor,
   Palette,
   Plus,
   Puzzle,
   Redo,
   Save,
+  Settings,
+  ShieldCheck,
   Trash2,
   Undo,
 } from '@commerce/ui/icons'
@@ -36,6 +42,7 @@ import { editorAppEmbedSources } from '@/lib/customize-app-embeds'
 import { type CommandIcon, editorCommands, filterCommands } from '@/lib/customize-commands'
 import { type CustomizeDoc, FOOTER_ZONE, HEADER_ZONE, MAIN_ZONE } from '@/lib/customize-doc'
 import { sectionName } from '@/lib/customize-insert'
+import { anchorOf, useRequestInsert } from '@/lib/customize-insert-context'
 import { usePanelOpener } from '@/lib/customize-panel'
 import { useCustomizePuck } from '@/lib/customize-puck'
 import { zoneItems } from '@/lib/customize-slots'
@@ -43,6 +50,7 @@ import { useInstalledApps, useLiquidHead, useThemePreview } from '@/lib/customiz
 import { useEditorTools } from '@/lib/customize-tools'
 import type { PreviewDevice } from '../theme-preview'
 import AppEmbedIcon from './app-embed-icon'
+import { EDITOR_HELP_URL, editorSupportUrl } from './customize-rail'
 import { type TemplateRef, templateLabel } from './template-picker'
 
 type CommandBarProps = {
@@ -72,7 +80,13 @@ const ICONS: Record<CommandIcon, typeof Plus> = {
   preview: ExternalLink,
   device: Monitor,
   versions: History,
-  shortcuts: HelpCircle,
+  shortcuts: Keyboard,
+  settings: Settings,
+  ai: AiIcon,
+  audit: ShieldCheck,
+  news: Megaphone,
+  help: HelpCircle,
+  support: LinkIcon,
   remove: Trash2,
 }
 
@@ -114,6 +128,8 @@ export default function CommandBar({
   const tools = useEditorTools()
   const [search, setSearch] = useState('')
   const openPanel = usePanelOpener()
+  const requestInsert = useRequestInsert()
+  const help = useCopy(customizeContent.help)
   const theme = useThemePreview()
   const installed = useInstalledApps()
   const liquidHead = useLiquidHead()
@@ -195,10 +211,25 @@ export default function CommandBar({
       live,
     },
     {
-      addSection: () =>
-        (document.querySelector('[data-rail-add]') as HTMLButtonElement | null)?.click(),
+      addSection: () => {
+        // The Add popover opens under the panel switcher, after the selected section (in the
+        // page body) or at the end of the page.
+        const rail = document.querySelector('[data-rail]')
+        if (!rail || !data) return
+        const inBody = selector && (selector.zone ?? MAIN_ZONE) === MAIN_ZONE
+        openPanel('sections')
+        requestInsert({
+          zone: MAIN_ZONE,
+          index: inBody ? selector.index + 1 : zoneItems(data, MAIN_ZONE).length,
+          anchor: anchorOf(rail),
+          side: 'bottom',
+        })
+      },
       openTheme,
       openApps: () => openPanel('apps'),
+      openPageSettings: () => openPanel('settings'),
+      openAi: () => openPanel('ai'),
+      openAudit: () => openPanel('audit'),
       toggleEmbed: (type, on) => {
         const embed = embeds.find((e) => e.embed.type === type)
         if (theme && embed)
@@ -215,6 +246,9 @@ export default function CommandBar({
       device: onDevice,
       versions: () => tools.setVersionsOpen(true),
       shortcuts: tools.openShortcuts,
+      whatsNew: tools.openWhatsNew,
+      help: () => window.open(EDITOR_HELP_URL, '_blank', 'noreferrer'),
+      support: () => window.open(editorSupportUrl(help.supportGreeting), '_blank', 'noreferrer'),
       removeSelected: () => {
         if (selector)
           dispatch({ type: 'remove', index: selector.index, zone: selector.zone ?? MAIN_ZONE })

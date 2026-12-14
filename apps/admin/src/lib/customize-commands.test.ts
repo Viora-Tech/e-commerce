@@ -29,6 +29,9 @@ const act = (): CommandActions => ({
   addSection: vi.fn(),
   openTheme: vi.fn(),
   openApps: vi.fn(),
+  openPageSettings: vi.fn(),
+  openAi: vi.fn(),
+  openAudit: vi.fn(),
   toggleEmbed: vi.fn(),
   undo: vi.fn(),
   redo: vi.fn(),
@@ -38,6 +41,9 @@ const act = (): CommandActions => ({
   device: vi.fn(),
   versions: vi.fn(),
   shortcuts: vi.fn(),
+  whatsNew: vi.fn(),
+  help: vi.fn(),
+  support: vi.fn(),
   removeSelected: vi.fn(),
 })
 
@@ -55,6 +61,24 @@ describe('editorCommands', () => {
         (a, b) => ['add', 'goTo', 'do'].indexOf(a) - ['add', 'goTo', 'do'].indexOf(b),
       ),
     )
+  })
+
+  it('reaches what left the rail: page settings, AI, audit and help', () => {
+    const a = act()
+    const list = editorCommands(state(), a, copy, 'Ctrl')
+    for (const label of [
+      copy.pageSettings,
+      copy.ai,
+      copy.audit,
+      copy.whatsNew,
+      copy.help,
+      copy.support,
+    ])
+      expect(list.map((c) => c.label)).toContain(label)
+    list.find((c) => c.label === copy.pageSettings)?.run()
+    expect(a.openPageSettings).toHaveBeenCalledTimes(1)
+    list.find((c) => c.label === copy.ai)?.run()
+    expect(a.openAi).toHaveBeenCalledTimes(1)
   })
 
   it('offers undo, redo, save and remove only when they can run', () => {

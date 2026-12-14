@@ -308,3 +308,28 @@ Deviations:
   a drop is never refused. The lifted row keeps the kit's overlay (shadow, slight scale).
 - 31: dragging a picture onto an image setting or the canvas is not built, because neither takes
   a drop yet. Only images are listed (the newest 42, the rest by search).
+
+## Simpler rail (owner, 14 Dec, after batch 5)
+
+The left icon bar now matches Shopify's: only Sections (Layers), Theme settings and App embeds.
+
+- The "+ Add" icon is gone. Add section stays in the Layers list and on the canvas. The `/` key
+  and Ctrl K's Add section open the Add popover under the switcher (`data-rail`): after the
+  selected section, or at the end of the page.
+- The Pages icon and panel are gone (`pages-panel.tsx` deleted, `TemplateList` lost its `fill`
+  mode, so the frame 24 folding and filled row went with it). The top-bar page picker already
+  had New page and each alternate's Rename / Duplicate / Delete, so nothing had to move.
+- The Media icon and panel are gone (`media-panel.tsx` and its test deleted). Pictures are picked
+  through each image setting's Select.
+- Page settings is a row in the ⋯ menu (Settings icon). It opens the same left view.
+- Help left the rail (`help-panel.tsx` deleted). The ⋯ menu now has Page settings, Keyboard
+  shortcuts, What's new (Megaphone, opens `whats-new-dialog.tsx`), Help docs and Get support
+  (link icon, WhatsApp; `editorSupportUrl` in `customize-rail.tsx`).
+- Build with AI is a small ghost button, sparkle and "AI", left of ⋯. It opens the same AI panel.
+- Ctrl K adds Page settings, Build with AI and Audit this page under Go to, and What's new, Help
+  docs and Get support under Do. Pages are still listed there.
+- `RailPanel` is now sections, ai, theme, settings, apps and audit. `EditorTools` gained
+  `openWhatsNew`. The rail's unused copy (add, pages, media, settings, help), the Media panel's
+  copy, `panels.pages`, `help.shortcuts`, `help.guide` and the Pages-panel template copy were
+  removed, in English and Hindi.
+

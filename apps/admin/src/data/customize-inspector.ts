@@ -68,6 +68,8 @@ export const inspectorContent = {
     discarded: 'Changes discarded',
     discardFailed: 'Could not discard your changes. They are still here; try again.',
     more: 'More actions',
+    /** The top bar's AI button (it opens Build with AI on the left). */
+    ai: 'AI',
     editCode: 'Edit code',
     versions: 'Version history',
     aiConnected: 'AI connected',
@@ -171,7 +173,6 @@ export const inspectorContent = {
     closeSearch: 'Close search',
     noLayers: (query: string) => `No layers match “${query}”`,
     theme: 'Theme settings',
-    pages: 'Pages',
     /** The page picker's Checkout: opens the Checkout editor (Settings → Checkout). */
     checkout: 'Checkout',
     checkoutHint: 'Checkout editor',
@@ -179,12 +180,6 @@ export const inspectorContent = {
     apps: 'App embeds',
     settings: 'Page settings',
     audit: 'Audit',
-    media: 'Media',
-    mediaUpload: 'Upload',
-    mediaSearch: 'Search files',
-    mediaEmpty: 'No pictures yet. Upload one to use it on the page.',
-    mediaNoMatch: 'No pictures match that search',
-    mediaFailed: 'Could not load the pictures',
   },
   link: {
     /** Figma frame 18: the empty field reads like Shopify's. */

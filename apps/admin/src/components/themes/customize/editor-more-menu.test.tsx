@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { customizeContent } from '@/data/customize'
 import { customizeToolsContent } from '@/data/customize-tools'
+import { PanelOpenerContext } from '@/lib/customize-panel'
 import { type EditorTools, EditorToolsContext } from '@/lib/customize-tools'
 import type { ThemeItem } from '../theme-types'
 import EditorMoreMenu from './editor-more-menu'
@@ -15,6 +16,8 @@ const themes = vi.hoisted(() => ({ rename: vi.fn(), duplicate: vi.fn() }))
 vi.mock('@/lib/api-client', () => ({ api: { themes } }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('./audit-menu-item', () => ({ default: () => null }))
+
+const openPanel = vi.fn()
 
 beforeEach(() => {
   themes.duplicate.mockReset().mockResolvedValue({ id: 't2', name: 'Copy of Waimers' })
@@ -36,18 +39,21 @@ async function open() {
     commandOpen: false,
     setCommandOpen: vi.fn(),
     openShortcuts: vi.fn(),
+    openWhatsNew: vi.fn(),
   }
   const user = userEvent.setup()
   render(
     <EditorToolsContext value={tools}>
-      <EditorMoreMenu
-        record={record}
-        codeHref="/code"
-        previewHref="/preview"
-        aiConnected={false}
-        preview={{ mode: 'light', darkMode: false, onMode: vi.fn() }}
-        onRecord={vi.fn()}
-      />
+      <PanelOpenerContext value={openPanel}>
+        <EditorMoreMenu
+          record={record}
+          codeHref="/code"
+          previewHref="/preview"
+          aiConnected={false}
+          preview={{ mode: 'light', darkMode: false, onMode: vi.fn() }}
+          onRecord={vi.fn()}
+        />
+      </PanelOpenerContext>
     </EditorToolsContext>,
   )
   await user.click(screen.getByRole('button', { name: bar.more }))
@@ -61,8 +67,11 @@ describe('Editor ⋯ menu (frame 12)', () => {
     for (const name of [
       menu.previewStore,
       bar.versions,
+      customizeContent.panels.settings,
       menu.shortcuts,
+      customizeContent.help.whatsNew,
       menu.help,
+      customizeContent.help.support,
       bar.editCode,
       menu.rename,
       menu.duplicate,
@@ -72,6 +81,21 @@ describe('Editor ⋯ menu (frame 12)', () => {
       '/preview',
     )
     expect(screen.queryByRole('menuitem', { name: bar.discard })).toBeNull()
+  })
+
+  it("opens Page settings on the left and What's new as a dialog (they left the rail)", async () => {
+    const { user } = await open()
+    await user.click(screen.getByRole('menuitem', { name: customizeContent.panels.settings }))
+    expect(openPanel).toHaveBeenCalledWith('settings')
+  })
+
+  it("opens What's new and links Get support", async () => {
+    const { tools, user } = await open()
+    expect(
+      screen.getByRole('menuitem', { name: customizeContent.help.support }).getAttribute('href'),
+    ).toMatch(/^https:\/\/wa\.me\//)
+    await user.click(screen.getByRole('menuitem', { name: customizeContent.help.whatsNew }))
+    expect(tools.openWhatsNew).toHaveBeenCalledTimes(1)
   })
 
   it('opens Version history as the side panel', async () => {

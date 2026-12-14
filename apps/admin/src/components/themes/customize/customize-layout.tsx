@@ -34,7 +34,6 @@ import AiPanel from './ai-panel'
 import AuditPanel from './audit-panel'
 import CustomizeRail from './customize-rail'
 import FullViewExit from './full-view-exit'
-import MediaPanel from './media-panel'
 import PageSettingsPanel from './page-settings-panel'
 import PanelTitle from './panel-title'
 import PanelToggle from './panel-toggle'
@@ -46,6 +45,7 @@ import ShortcutsDialog from './shortcuts-dialog'
 import ThemeScriptsFrame from './theme-scripts-frame'
 import VersionHistoryPanel from './version-history-panel'
 import VersionPreview from './version-preview'
+import WhatsNewDialog from './whats-new-dialog'
 
 /**
  * Side panels close by narrowing to nothing (the canvas grows into the room, like a drawer)
@@ -64,8 +64,6 @@ type CustomizeLayoutProps = {
   topBar: ReactNode
   /** The Theme settings panel (presets and settings groups). */
   settings: ReactNode
-  /** The Pages panel: every page and template to jump between (`TemplateList`). */
-  pages: ReactNode
   /** The App embeds panel: installed apps' site-wide widgets (`AppsPanel`). */
   apps: ReactNode
   /** Floating controls over the bottom of the canvas. */
@@ -115,7 +113,6 @@ type CustomizeLayoutProps = {
 export default function CustomizeLayout({
   topBar,
   settings,
-  pages,
   apps,
   device,
   loading,
@@ -134,6 +131,7 @@ export default function CustomizeLayout({
   const view = useEditorViewState()
   const [inserting, setInserting] = useState<InsertRequest | null>(null)
   const [shortcuts, setShortcuts] = useState(false)
+  const [whatsNew, setWhatsNew] = useState(false)
   const [versionsOpen, setVersionsOpen] = useState(false)
   const [previewing, setPreviewing] = useState<VersionBatch | null>(null)
   const [commandOpen, setCommandOpen] = useState(false)
@@ -218,15 +216,15 @@ export default function CustomizeLayout({
     } else if (key === 'addSection') {
       e.preventDefault()
       if (view.full) view.setFull(false)
-      const rail = document.querySelector('[data-rail-add]')
-      if (rail) handleAddFromRail(anchorOf(rail))
+      const rail = document.querySelector('[data-rail]')
+      if (rail) handleAddAtEnd(anchorOf(rail))
     }
   }
   /**
-   * The switcher's "+" (and `/`): Layers stays in view and the Add popover opens under the "+",
-   * adding at the end of the page (Shopify has no separate Add panel).
+   * `/`: Layers stays in view and the Add popover opens under the switcher, adding at the end of
+   * the page (Shopify has no separate Add panel).
    */
-  const handleAddFromRail = (anchor: InsertRequest['anchor']) => {
+  const handleAddAtEnd = (anchor: InsertRequest['anchor']) => {
     const data = getPuck().appState.data as unknown as CustomizeDoc
     const count = zoneSections(data, MAIN_ZONE).length
     openPanel('sections')
@@ -234,7 +232,7 @@ export default function CustomizeLayout({
   }
 
   // Render logic
-  // Pages, AI, Media and Theme settings draw their own head (each has its own action).
+  // AI and Theme settings draw their own head (each has its own action).
   const titles: Partial<Record<RailPanel, string>> = {
     apps: panels.apps,
     audit: panels.audit,
@@ -251,9 +249,7 @@ export default function CustomizeLayout({
         target={aiTarget}
       />
     ),
-    pages,
     sections: <SectionsTree templateLabel={templateLabel} />,
-    media: <MediaPanel />,
     audit: <AuditPanel onOpenTheme={() => setPanel('theme')} />,
     apps,
     theme: settings,
@@ -269,7 +265,7 @@ export default function CustomizeLayout({
   }
   const panelContent = content[panel]
   // Shopify's switcher sits in the top bar, which the editor builds: handed over by context.
-  const switcher = <CustomizeRail active={panel} onChange={openPanel} onAdd={handleAddFromRail} />
+  const switcher = <CustomizeRail active={panel} onChange={openPanel} />
 
   // Full view at desktop width lays the page out at the window's own width, edge to edge;
   // tablet and phone keep their width, centred.
@@ -309,6 +305,7 @@ export default function CustomizeLayout({
     commandOpen,
     setCommandOpen,
     openShortcuts: () => setShortcuts(true),
+    openWhatsNew: () => setWhatsNew(true),
   }
   // The phone preview sits in a phone body (Figma 1235:311); its rim comes off the screen's
   // height.
@@ -391,11 +388,9 @@ export default function CustomizeLayout({
                               transition={{ duration: reducedMotion ? 0 : 0.15, ease: 'easeOut' }}
                               className={cn(
                                 'flex min-h-0 flex-1 flex-col',
-                                // Pages and AI own their scroll below a fixed head; every other
-                                // panel scrolls here.
-                                panel === 'pages' || panel === 'ai'
-                                  ? 'overflow-hidden'
-                                  : 'overflow-y-auto',
+                                // AI owns its scroll below a fixed head; every other panel
+                                // scrolls here.
+                                panel === 'ai' ? 'overflow-hidden' : 'overflow-y-auto',
                               )}
                             >
                               {panelContent}
@@ -477,6 +472,7 @@ export default function CustomizeLayout({
                   </div>
                   <AddSectionAnchored request={inserting} onClose={() => setInserting(null)} />
                   <ShortcutsDialog open={shortcuts} onOpenChange={setShortcuts} />
+                  <WhatsNewDialog open={whatsNew} onOpenChange={setWhatsNew} />
                   <SectionUrlSync />
                 </SchemeEditContext>
               </PanelOpenerContext>

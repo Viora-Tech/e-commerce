@@ -1,62 +1,39 @@
 'use client'
 
 import { siteConfig } from '@commerce/config/site'
-import {
-  AiIcon,
-  FileText,
-  HelpCircle,
-  ImageIcon,
-  Layers,
-  Palette,
-  Plus,
-  Puzzle,
-  Settings,
-} from '@commerce/ui/icons'
+import { Layers, Palette, Puzzle } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
-import { Kbd } from '@commerce/ui/shadcn/kbd'
-import { Popover, PopoverContent, PopoverTrigger } from '@commerce/ui/shadcn/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@commerce/ui/shadcn/tooltip'
-import { type ReactElement, type ReactNode, useState } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
 import { CHROME_FOCUS, CHROME_TRANSITION } from '@/lib/customize-chrome'
-import { anchorOf, type InsertAnchor } from '@/lib/customize-insert-context'
 import type { RailPanel } from '@/lib/customize-panel'
-import HelpPanel from './help-panel'
 
 type CustomizeRailProps = {
   active: RailPanel
   onChange: (panel: RailPanel) => void
-  /** The "+": opens the Add popover under it (`anchor`), Layers kept in view. */
-  onAdd: (anchor: InsertAnchor) => void
 }
 
-type RailItem = 'sections' | 'add' | 'ai' | 'pages' | 'media' | 'theme' | 'apps' | 'settings'
-type RailPanelItem = Exclude<RailItem, 'add'>
+type RailItem = 'sections' | 'theme' | 'apps'
 
 /**
- * The switcher's panels, left to right (Figma "Editor sidebars · Shopify copy", frame 10):
- * Shopify's three first (Sections, Theme settings, App embeds), then ours after a divider.
- * Audit has no button: it opens from the top bar's ⋯ menu.
+ * Shopify's switcher, and only its three panels (owner, 14 Dec): Sections, Theme settings, App
+ * embeds. AI has its own top-bar button; Page settings, Audit and help sit in the ⋯ menu; pages
+ * are picked in the top bar's page picker; pictures through each image setting's Select.
  */
-const SHOPIFY_ITEMS: { panel: RailItem; icon: typeof Plus }[] = [
+const ITEMS: { panel: RailItem; icon: typeof Layers }[] = [
   { panel: 'sections', icon: Layers },
   { panel: 'theme', icon: Palette },
   { panel: 'apps', icon: Puzzle },
 ]
-const OUR_ITEMS: { panel: RailItem; icon: typeof Plus }[] = [
-  { panel: 'add', icon: Plus },
-  { panel: 'pages', icon: FileText },
-  { panel: 'media', icon: ImageIcon },
-  { panel: 'ai', icon: AiIcon },
-  { panel: 'settings', icon: Settings },
-]
 
-/** The keys shown in a button's tooltip, for the panels that have one. */
-const KEYS: Partial<Record<RailItem, string>> = { add: '/' }
-
-/** The editor's page in the merchant guide, behind the help button. */
+/** The editor's page in the merchant guide, behind Help docs. */
 export const EDITOR_HELP_URL = `${siteConfig.urls.docs}/merchant-guide/online-store/website-builder`
+
+/** Get support: the WhatsApp chat with a first line about the editor. */
+export const editorSupportUrl = (greeting: string) =>
+  `https://wa.me/${siteConfig.contact.whatsappNumber}?text=${encodeURIComponent(greeting)}`
 
 /** A 2rem icon button, as the top bar's other icons; the open panel sits on a muted tile. */
 const ITEM = cn(
@@ -69,93 +46,44 @@ const ACTIVE = 'bg-muted text-foreground'
 
 /**
  * The left panel's switcher, in the top bar's left side as Shopify's (Figma "Editor sidebars ·
- * Shopify copy", frame 10): one icon per panel, each naming itself (and its key, if it has
- * one) in a tooltip under it, a thin divider between Shopify's panels and ours, help last.
+ * Shopify copy", frame 10): one icon per panel, each naming itself in a tooltip under it. `/`
+ * opens Add section under it (`data-rail`).
  */
-export default function CustomizeRail({ active, onChange, onAdd }: CustomizeRailProps) {
+export default function CustomizeRail({ active, onChange }: CustomizeRailProps) {
   // Hooks
   const copy = useCopy(customizeContent.rail)
-  const [helpOpen, setHelpOpen] = useState(false)
 
   // Render logic
-  const button = (panel: RailItem, Icon: typeof Plus) =>
-    panel === 'add' ? (
-      // Not a panel: the Add popover opens under it (Figma 1231:163).
-      <RailTip
-        key={panel}
-        label={copy.add}
-        keys={KEYS.add}
-        trigger={
-          <button
-            type="button"
-            data-rail-add=""
-            onClick={(e) => onAdd(anchorOf(e.currentTarget))}
-            aria-label={copy.add}
-            className={ITEM}
-          />
-        }
-      >
-        <Icon aria-hidden weight="regular" />
-      </RailTip>
-    ) : (
-      <RailTip
-        key={panel}
-        label={copy[panel]}
-        keys={KEYS[panel]}
-        trigger={
-          <button
-            type="button"
-            onClick={() => onChange(panel as RailPanelItem)}
-            aria-label={copy[panel]}
-            aria-current={active === panel ? 'true' : undefined}
-            className={cn(ITEM, active === panel && ACTIVE)}
-          />
-        }
-      >
-        <Icon aria-hidden weight={active === panel ? 'fill' : 'regular'} />
-      </RailTip>
-    )
-
   return (
-    <nav aria-label={copy.label} className="flex shrink-0 items-center gap-1">
-      {SHOPIFY_ITEMS.map(({ panel, icon }) => button(panel, icon))}
-      <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-border" />
-      {OUR_ITEMS.map(({ panel, icon }) => button(panel, icon))}
-      {/* Help is a small popover, not a panel (frame 27). */}
-      <Popover open={helpOpen} onOpenChange={setHelpOpen}>
+    <nav aria-label={copy.label} data-rail="" className="flex shrink-0 items-center gap-1">
+      {ITEMS.map(({ panel, icon: Icon }) => (
         <RailTip
-          label={copy.help}
+          key={panel}
+          label={copy[panel]}
           trigger={
-            <PopoverTrigger
-              render={
-                <button
-                  type="button"
-                  aria-label={copy.help}
-                  className={cn(ITEM, helpOpen && ACTIVE)}
-                />
-              }
+            <button
+              type="button"
+              onClick={() => onChange(panel)}
+              aria-label={copy[panel]}
+              aria-current={active === panel ? 'true' : undefined}
+              className={cn(ITEM, active === panel && ACTIVE)}
             />
           }
         >
-          <HelpCircle aria-hidden weight={helpOpen ? 'fill' : 'regular'} />
+          <Icon aria-hidden weight={active === panel ? 'fill' : 'regular'} />
         </RailTip>
-        <PopoverContent align="end" className="w-64 gap-0 p-1">
-          <HelpPanel onDone={() => setHelpOpen(false)} />
-        </PopoverContent>
-      </Popover>
+      ))}
     </nav>
   )
 }
 
-/** A switcher button with its name, and its key if it has one, in a tooltip under it. */
+/** A switcher button with its name in a tooltip under it. */
 function RailTip({
   label,
-  keys,
   trigger,
   children,
 }: {
   label: string
-  keys?: string | undefined
   trigger: ReactElement
   children: ReactNode
 }) {
@@ -163,10 +91,7 @@ function RailTip({
   return (
     <Tooltip>
       <TooltipTrigger render={trigger}>{children}</TooltipTrigger>
-      <TooltipContent side="bottom" className="flex items-center gap-2">
-        {label}
-        {keys ? <Kbd>{keys}</Kbd> : null}
-      </TooltipContent>
+      <TooltipContent side="bottom">{label}</TooltipContent>
     </Tooltip>
   )
 }

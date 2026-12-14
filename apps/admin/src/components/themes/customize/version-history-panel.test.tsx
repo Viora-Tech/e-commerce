@@ -41,6 +41,7 @@ function setup(dirty = true) {
     commandOpen: false,
     setCommandOpen: vi.fn(),
     openShortcuts: vi.fn(),
+    openWhatsNew: vi.fn(),
   }
   const onRestored = vi.fn()
   render(
