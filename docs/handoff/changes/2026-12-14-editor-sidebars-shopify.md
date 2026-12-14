@@ -251,3 +251,60 @@ Batch 4 fixes after the owner's check (dark admin, Blocks theme):
 - 12: every row has an icon, so the labels line up: Audit this page (shield check) and Real store
   page (store) got one. In the Save menu, "Make this theme live" already sits in Publish's text
   column, under the word.
+
+## Batch 5 (frames 23 to 31)
+
+Built from the Ours frames in Figma section 1289:11813. Restyle and reorganise only; no server
+or DB change.
+
+- 23 Version history (`version-history-panel.tsx`): rows grouped under day headings (Today,
+  12 Dec). Each row shows the time, who, what changed, and its Saved / Published / Live tag on the
+  right; there are no avatars. Preview and Restore (both outline) show on hover and stay on the
+  picked row. The Now row reads "Current draft · <me>" and "Unsaved changes". Adds
+  `formatTime` in `lib/format-date.ts`.
+- 24 Pages panel (`template-list.tsx` fill mode, `pages-panel.tsx`): "Templates" heading. A kind
+  with alternates shows "N templates" and a chevron that folds them. The open page's kind starts
+  open, and a search shows every alternate. The open page is the filled near-black row. New page
+  is a plain ghost button. The alternate's ⋯ menu got icons (Pencil, Copy, red Trash).
+- 25 Build with AI (`ai-panel.tsx`): "Asking about: <block>" with a × and three quick asks on
+  top. The empty state shows the AI glyph, the bold question, then plain suggestion rows:
+  "Build a section" (opens the describe box), then two prompts. The prompt box is pinned at the
+  foot with "Uses AI credits" under it.
+- 26 Page settings (`home-page-settings.tsx`): the URL handle shows the domain as a grey prefix.
+  "Search engine listing" is a heading with the Google preview card first, then SEO title and
+  description with "31 / 70" counts. The social image is a label over a picture tile with
+  Change. Save and Discard are always pinned at the foot and are disabled until something
+  changes.
+- 27 Help (`help-panel.tsx`, `customize-rail.tsx`): the ? opens a 16rem popover, not a left
+  panel. It lists Keyboard shortcuts (opens the ? dialog), Editor guide and Get support
+  (WhatsApp, as the apps' help rows), then "What's new" with dots. `'help'` left `RailPanel`.
+- 28 Command bar (`command-bar.tsx`): 36rem wide, plain grey hints on the right, and a grey foot
+  with Kbd chips ("↑↓ to move, Enter to run, Esc to close").
+- 29 Audit (`audit-panel.tsx`): a help line and a bold count, then rows split by lines. Each row
+  has an amber warning icon, what's wrong, its section, how to fix it, and an outline Fix button
+  that selects the block (or opens Theme settings).
+- 30 Sections list (`LAYER_DROP_LINE` in `lib/customize-chrome.ts`): the landing slot is a 2px
+  line in the text colour with a hollow dot, not the kit's blue dashed tile, so it shows in light
+  and dark admin. `SortableListItem` now sets `data-dragging` on the slot; other sortables are
+  unchanged. Hidden rows keep a grey name without the strike-through, and the crossed eye stays.
+- 31 Media (`media-panel.tsx`): the "Soon" placeholder is gone. The panel has Upload in its head
+  (the shared upload queue), a search, and a 2-column grid of the store's images with names, from
+  `api.media.list`. A picture opens its Files page in a new tab.
+- Fix: `use-add-picker.ts` now marks the imported theme's own group as the one opened first, so
+  the two `add-section-imported.test.tsx` tests pass. The library group stays folded under it.
+
+Deviations:
+
+- 23: the Now row says "Unsaved changes" without the page name. The preview bar keeps its spot
+  at the bottom of the canvas (it already had the frame's words and Back to draft); the top bar
+  still says "Viewing an old version".
+- 24: "Your pages" with Live / Draft per page is left out. The editor lists templates, not
+  Online store pages, and has no page status. Alternates stay as indented rows under their kind.
+- 25: "Ask for changes…" is the shared assistant composer's own placeholder, which is left as it
+  is because the admin AI bar shares it.
+- 26: visibility stays the existing Published / Password switch, and it covers the whole store.
+- 27: "unread" has no backend, so the newest item's dot is dark and the rest are grey.
+- 30: "Can't go here" is left out. Each Layers list sorts only within its own group or slot, so
+  a drop is never refused. The lifted row keeps the kit's overlay (shadow, slight scale).
+- 31: dragging a picture onto an image setting or the canvas is not built, because neither takes
+  a drop yet. Only images are listed (the newest 42, the rest by search).
