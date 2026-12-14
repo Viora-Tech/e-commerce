@@ -48,6 +48,9 @@ export const customizeContent = {
     retry: 'Try again',
     help: 'Get help',
     back: 'Back to themes',
+    /** After 10 s still loading (frame 37). */
+    still: 'Still loading…',
+    reload: 'Reload',
   },
   ai: {
     title: 'What would you like to build or change on this page?',

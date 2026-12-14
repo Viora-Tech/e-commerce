@@ -241,6 +241,8 @@ export default [
     retry: 'फिर से कोशिश करें',
     help: 'मदद लें',
     back: 'थीम पर वापस',
+    still: 'अभी भी लोड हो रहा है…',
+    reload: 'फिर से लोड करें',
   }),
   translation(customizeContent.colourField, {
     default: 'डिफ़ॉल्ट',
