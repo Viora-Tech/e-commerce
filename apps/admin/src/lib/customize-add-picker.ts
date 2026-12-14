@@ -48,11 +48,16 @@ export type PickerCategory = {
   items: PickerItem[]
   /** The Apps tab: the app the group is, for its logo. */
   app?: { id: string; icon: string | null } | undefined
+  /** Small labels inside the group (Build your own's parts): item key → label shown above it. */
+  labels?: Record<string, string> | undefined
+  /** The group that suits where the "+" was clicked: the only one open at first. */
+  likely?: boolean | undefined
 }
 
 export type PickerRow =
   | { kind: 'category'; key: string; category: PickerCategory; open: boolean }
-  | { kind: 'item'; key: string; item: PickerItem }
+  /** `label`: the small part label drawn above this item (none in search results). */
+  | { kind: 'item'; key: string; item: PickerItem; label?: string | undefined }
 
 /**
  * Keeps the items whose name, description or file name has `needle`, and the categories that
@@ -79,19 +84,38 @@ export function filterCategories(
 
 /**
  * The rows on screen, top to bottom: each category's heading, then its items while it is open. A
- * search opens every category so its matches show.
+ * search shows one flat list of the matches instead, with no headings or part labels (each item
+ * once).
  */
 export function pickerRows(
   categories: readonly PickerCategory[],
   open: ReadonlySet<string>,
   searching: boolean,
 ): PickerRow[] {
+  if (searching) {
+    const seen = new Set<string>()
+    return categories.flatMap((category) =>
+      category.items.flatMap((item) => {
+        if (seen.has(item.key)) return []
+        seen.add(item.key)
+        return [{ kind: 'item', key: item.key, item } as PickerRow]
+      }),
+    )
+  }
   return categories.flatMap((category) => {
-    const isOpen = searching || open.has(category.id)
+    const isOpen = open.has(category.id)
     return [
       { kind: 'category', key: `c:${category.id}`, category, open: isOpen } as PickerRow,
       ...(isOpen
-        ? category.items.map((item) => ({ kind: 'item', key: item.key, item }) as PickerRow)
+        ? category.items.map(
+            (item) =>
+              ({
+                kind: 'item',
+                key: item.key,
+                item,
+                label: category.labels?.[item.key],
+              }) as PickerRow,
+          )
         : []),
     ]
   })

@@ -56,9 +56,10 @@ type AddPickerProps = {
 
 /**
  * The Add popover (Figma 1231:163, Shopify's section picker): a search, Sections (or Blocks) |
- * Apps, folding categories of names with an icon each, and a large preview of the one under the
- * pointer or keyboard. A click adds it where the "+" was clicked and selects it; ↑ ↓ move, Enter
- * adds or folds, Escape closes (the popover). The footer says where it goes.
+ * Apps, folding categories of names with a small picture each (one flat list of matches while
+ * searching), and a large preview of the one under the pointer or keyboard. A click adds it
+ * where the "+" was clicked and selects it; ↑ ↓ move, Enter adds or folds, Escape closes (the
+ * popover). The footer says where it goes.
  */
 export default function AddPicker({ mode, zone, group, index, count, onDone }: AddPickerProps) {
   // Hooks
@@ -69,7 +70,7 @@ export default function AddPicker({ mode, zone, group, index, count, onDone }: A
   const nestCopy = useCopy(customizeLayersContent.nesting)
   const [tab, setTab] = useState<PickerTab>('main')
   const [query, setQuery] = useState('')
-  /** Open categories by id; null until the merchant folds one (then only the first is open). */
+  /** Open categories by id; null until the merchant folds one (until then only the likely one). */
   const [open, setOpen] = useState<ReadonlySet<string> | null>(null)
   const [active, setActive] = useState<string | null>(null)
   const [previewed, setPreviewed] = useState<PickerItem | null>(null)
@@ -156,7 +157,9 @@ export default function AddPicker({ mode, zone, group, index, count, onDone }: A
   // Read by the handlers above when they run, after this render has set them.
   const searching = query.trim() !== ''
   const shown = filterCategories(categories, query)
-  const openIds = open ?? new Set(categories[0] ? [categories[0].id] : [])
+  // At first only the group that suits this "+" is open (the first one where none is marked).
+  const opening = categories.find((c) => c.likely) ?? categories[0]
+  const openIds = open ?? new Set(opening ? [opening.id] : [])
   const rows = pickerRows(shown, openIds, searching)
   const activeRow = rows.find((r) => r.key === active) ?? null
   const preview =

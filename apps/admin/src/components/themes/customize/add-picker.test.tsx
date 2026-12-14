@@ -303,6 +303,6 @@ describe('AddPicker theme packs', () => {
   it('files them into the same short groups once the pack is on', () => {
     renderWith(['zero-drift'])
     expect(category(G.popups)).toBeTruthy()
-    expect(category(G.productPage)).toBeTruthy()
+    expect(category(G.pageSections)).toBeTruthy()
   })
 })

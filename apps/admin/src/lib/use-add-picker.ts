@@ -168,11 +168,22 @@ export function useAddPicker({ mode, tab, zone, group, index = 0 }: Options): Pi
       ? c.components.filter((t) => !BLOCKS_THEME_PARTS.has(t))
       : [],
   )
-  const short = pickerGroups([...new Set(sections)]).map((g) =>
-    category(g.id, copy.groups[g.id.startsWith('more') ? 'more' : (g.id as never)], g.types),
-  )
-  // The group most likely wanted at this "+" goes first, so it is the one open.
+  // The group most likely wanted at this "+" goes first, and is the only one open.
   const likely = likelyGroup(template, index)
+  const short = pickerGroups([...new Set(sections)]).map((g) => {
+    const c = category(
+      g.id,
+      copy.groups[g.id.startsWith('more') ? 'more' : (g.id as never)],
+      g.types,
+    )
+    if (g.parts) {
+      c.labels = Object.fromEntries(
+        Object.entries(g.parts).map(([type, part]) => [type, copy.buildParts[part]]),
+      )
+    }
+    if (g.id === likely) c.likely = true
+    return c
+  })
   out.push(...short.filter((c) => c.id === likely), ...short.filter((c) => c.id !== likely))
   if (saved.items.length > 0) {
     out.push({

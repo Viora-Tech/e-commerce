@@ -29,9 +29,25 @@ describe('add picker rows', () => {
     expect(rows.map((r) => r.key)).toEqual(['c:banners', 'c:text', 'RichText', 'c:imported'])
   })
 
-  it('opens every category while searching', () => {
+  it('lists search matches flat, with no category rows, each once', () => {
     const rows = pickerRows(filterCategories(CATEGORIES, 'text'), new Set(), true)
-    expect(rows.map((r) => r.key)).toEqual(['c:text', 'RichText'])
+    expect(rows.map((r) => r.key)).toEqual(['RichText'])
+    const twice = [...CATEGORIES, { id: 'again', title: 'Again', items: [item('Hero', 'Hero')] }]
+    expect(pickerRows(filterCategories(twice, 'hero'), new Set(), true).map((r) => r.key)).toEqual([
+      'Hero',
+    ])
+  })
+
+  it('puts a part label over the first item of each part in an open category', () => {
+    const labelled: PickerCategory[] = [
+      { ...CATEGORIES[0], labels: { Cta: 'Calls' } } as PickerCategory,
+    ]
+    const rows = pickerRows(labelled, new Set(['banners']), false)
+    expect(rows.map((r) => (r.kind === 'item' ? r.label : undefined))).toEqual([
+      undefined,
+      undefined,
+      'Calls',
+    ])
   })
 
   it('matches names, descriptions and file names', () => {

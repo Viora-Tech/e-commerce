@@ -26,10 +26,7 @@ export const addSectionContent = {
       hero: 'Hero',
       products: 'Products',
       collections: 'Collections',
-      productPage: 'Product page',
-      collectionPage: 'Collection page',
-      cartPage: 'Cart',
-      searchPage: 'Search',
+      pageSections: 'Page sections',
       promo: 'Promotions',
       story: 'Story and trust',
       logos: 'Logos and brands',
@@ -38,10 +35,16 @@ export const addSectionContent = {
       media: 'Media',
       engage: 'Engage',
       popups: 'Pop-ups and chat',
+      /** A section's own blocks, in its "Add block" list. */
       blocks: 'Blocks',
-      blocksProof: 'Blocks: reviews and numbers',
-      blocksFrames: 'Blocks: forms and pop-ups',
+      buildYourOwn: 'Build your own',
       more: 'More',
+    },
+    /** The small labels inside Build your own (`BUILD_PARTS`). */
+    buildParts: {
+      layoutMotion: 'Layout and motion',
+      proof: 'Reviews and numbers',
+      frames: 'Forms and pop-ups',
     },
     preview: {
       styles: 'Styles',
