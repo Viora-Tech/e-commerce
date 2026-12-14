@@ -256,13 +256,7 @@ export default function SectionRow({
               hidden && 'opacity-50',
             )}
           />
-          <span
-            className={cn(
-              'truncate',
-              selected && 'font-medium',
-              hidden && 'line-through decoration-border-strong',
-            )}
-          >
+          <span className={cn('truncate', selected && 'font-medium')}>
             {name}
             {detail ? (
               <span

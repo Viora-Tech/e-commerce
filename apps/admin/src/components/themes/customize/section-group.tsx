@@ -8,7 +8,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useState } from 'react'
 import { customizeContent, sectionSortLabels } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
-import { CHROME_FOCUS, CHROME_TRANSITION } from '@/lib/customize-chrome'
+import { CHROME_FOCUS, CHROME_TRANSITION, LAYER_DROP_LINE } from '@/lib/customize-chrome'
 import { type CustomizeDoc, zoneSections } from '@/lib/customize-doc'
 import { sectionName } from '@/lib/customize-insert'
 import { layerMatches } from '@/lib/customize-layers'
@@ -183,6 +183,7 @@ export default function SectionGroup({ title, everyPage, zone, group, query }: S
                   getTitle={(i) => i.name}
                   labels={sectionSortLabels}
                   className="flex flex-col gap-0.5"
+                  itemClassName={LAYER_DROP_LINE}
                   renderItem={(item, { handle }) => {
                     const index = items.indexOf(item)
                     return (

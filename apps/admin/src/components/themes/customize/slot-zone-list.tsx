@@ -7,7 +7,7 @@ import { useState } from 'react'
 import { sectionSortLabels } from '@/data/customize'
 import { customizeLayersContent } from '@/data/customize-layers'
 import { useCopy } from '@/hooks/use-copy'
-import { CHROME_META, LAYER_NEST } from '@/lib/customize-chrome'
+import { CHROME_META, LAYER_DROP_LINE, LAYER_NEST } from '@/lib/customize-chrome'
 import { sectionName } from '@/lib/customize-insert'
 import { useCustomizePuck } from '@/lib/customize-puck'
 import { reorderActions, slotTakesBlocks } from '@/lib/customize-slots'
@@ -77,6 +77,7 @@ export default function SlotZoneList({ zone, label, items, parentName, depth }: 
         getTitle={(i) => sectionName(i.section, labelOf(i.section.type))}
         labels={sectionSortLabels}
         className="flex flex-col gap-0.5"
+        itemClassName={LAYER_DROP_LINE}
         renderItem={(item, { handle }) => {
           const index = rows.indexOf(item)
           return (

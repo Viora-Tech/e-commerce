@@ -28,6 +28,14 @@ export const CHROME_BODY = 'text-caption font-normal leading-5'
 export const CHROME_LABEL = 'text-xs leading-4 font-medium'
 
 /** 11px meta text: counts, hints, "by <app>". */
+/**
+ * Where a dragged Layers row will land (frame 30): its slot drawn as a 2px line in the text
+ * colour (near-black, light in dark mode; never blue) with a hollow dot at its start, in place
+ * of the kit's dashed tile. For a `SortableList`'s `itemClassName`.
+ */
+export const LAYER_DROP_LINE =
+  'data-dragging:bg-transparent! data-dragging:outline-0! data-dragging:*:opacity-0! data-dragging:before:absolute data-dragging:before:inset-x-1 data-dragging:before:top-1/2 data-dragging:before:h-0.5 data-dragging:before:-translate-y-1/2 data-dragging:before:rounded-full data-dragging:before:bg-foreground data-dragging:after:absolute data-dragging:after:top-1/2 data-dragging:after:left-0 data-dragging:after:size-2 data-dragging:after:-translate-y-1/2 data-dragging:after:rounded-full data-dragging:after:border-2 data-dragging:after:border-foreground data-dragging:after:bg-card'
+
 export const CHROME_META = 'text-micro leading-4 text-muted-foreground tabular-nums'
 
 /** A group heading inside a panel: 11px medium muted, sentence case (never all caps). */
