@@ -21,7 +21,12 @@ export type FieldFocusRequest = {
   pickImage: boolean
 }
 
-export type AskAiRequest = { blockId: string; label: string }
+export type AskAiRequest = {
+  blockId: string
+  label: string
+  /** A quick ask sent at once ("Rewrite the text", from the canvas text bar's Rewrite). */
+  ask?: string | undefined
+}
 
 const FIELD_EVENT = 'customize:focus-field'
 const ASK_AI_EVENT = 'customize:ask-ai'

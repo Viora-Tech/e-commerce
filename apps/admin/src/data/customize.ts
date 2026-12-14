@@ -638,6 +638,9 @@ export const customizeContent = {
     hide: 'Hide on the page',
     show: 'Show on the page',
     clearFormatting: 'Clear formatting',
+    /** The canvas text bar's AI button (frame 41). */
+    rewrite: 'Rewrite',
+    rewriteHint: 'Rewrite this text with AI',
     format: 'Text style',
     link: 'Link',
     editLink: 'Edit link',

@@ -25,6 +25,8 @@ import ThemeEditCard from './theme-edit-card'
 const SUGGESTION =
   'flex min-h-9 w-full items-center gap-2.5 rounded-md px-2 py-2 text-left text-caption text-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/70 focus-visible:outline-none'
 
+type AskAiTarget = { blockId: string; label: string; ask?: string | undefined }
+
 type AiPanelProps = {
   /** The active store, so this conversation is the one the admin's AI bar keeps for it. */
   storeId: string | null
@@ -35,7 +37,7 @@ type AiPanelProps = {
   /** The theme open in the editor: its name, and whether it is the store's live theme. */
   theme: { name: string; live: boolean }
   /** The block the canvas toolbar's Ask AI aimed at (it is the selected block). */
-  target?: { blockId: string; label: string } | null | undefined
+  target?: AskAiTarget | null | undefined
 }
 
 /**
@@ -58,10 +60,18 @@ export default function AiPanel({ storeId, enabled, page, theme, target }: AiPan
   const selectedId = useCustomizePuck((s) => s.selectedItem?.props.id)
   const imported = useImportedTheme()
   const scroller = useRef<HTMLDivElement>(null)
+  // The last request whose quick ask went out, so each Rewrite click sends once.
+  const asked = useRef<AskAiTarget | null>(null)
   // "Build a section" opens its describe box in place of its row.
   const [building, setBuilding] = useState(false)
   // The × on "Asking about" sets this block aside until another one is aimed at.
   const [setAside, setSetAside] = useState<string | null>(null)
+  // The canvas text bar's Rewrite (frame 41) arrives with its ask: send it straight away.
+  useEffect(() => {
+    if (!enabled || !target?.ask || asked.current === target) return
+    asked.current = target
+    handleSend(copy.target.prompt(target.ask, target.label))
+  })
   // Keep the newest answer in view while it streams.
   useEffect(() => {
     if (!assistant.turns.length) return
