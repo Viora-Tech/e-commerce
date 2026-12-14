@@ -2,7 +2,14 @@ import type { ComponentConfig } from '@puckeditor/core'
 import KitSection, { type KitSectionProps } from '../components/blocks-kit/kit-section'
 import { schemeField } from '../components/blocks-kit/scheme'
 import { C, image, kf, kitBlock, L, num, segments, yesNo } from './blocks-kit-fields'
-import { inSection, S, SECTION_GROUP_DEFAULTS, sectionGroupShape } from './blocks-theme-fields'
+import {
+  segments as bSegments,
+  f,
+  inSection,
+  S,
+  SECTION_GROUP_DEFAULTS,
+  sectionGroupShape,
+} from './blocks-theme-fields'
 
 /** The kit's page section: a blank section group on a colour scheme (`KitSection`). */
 export function blocksKitSection() {
@@ -12,6 +19,15 @@ export function blocksKitSection() {
       'KitSection',
       {
         ...shape.fields,
+        // Page and Full as every section group, plus Wide: an imported theme's 1440 px page box.
+        contentWidth: inSection(
+          S.size,
+          bSegments(f.contentWidth, [
+            ['page', f.page],
+            ['wide', kf.wide],
+            ['full', f.full],
+          ]),
+        ),
         scheme: inSection(S.content, schemeField()),
         backdrop: C(image(kf.backdrop)),
         wash: C(num(kf.wash, 0, 90)),

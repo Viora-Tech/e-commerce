@@ -24,10 +24,18 @@ export type KitCountdownProps = {
   before: string
   /** Shown once it has passed (blank hides the block). */
   after: string
-  look: 'text' | 'boxes'
+  /**
+   * `strip`: one small line, bold in the text colour while it runs and soft (muted, medium) once
+   * it has passed, the way a shipping strip shows its cut-off.
+   */
+  look: 'text' | 'boxes' | 'strip'
   /** In the theme editor: always drawn, with a sample time when the real one has none. */
   editing?: boolean | undefined
 }
+
+/** The strip look: 14 px, bold while it runs, soft once passed (`data-state` on the root). */
+const STRIP =
+  'text-sm leading-relaxed font-semibold data-[state=after]:font-medium data-[state=after]:text-(--muted-foreground)'
 
 const target = (p: Pick<KitCountdownProps, 'mode' | 'deadline' | 'cutoffHour'>, now: number) =>
   p.mode === 'daily' ? cutoffAt(now, p.cutoffHour) : deadlineAt(p.deadline)
@@ -76,7 +84,11 @@ export default function KitCountdown({
       : null
 
   return (
-    <span data-block-id={id} className={`${BK.body} inline-flex items-center gap-2`}>
+    <span
+      data-block-id={id}
+      data-state={shown === null ? 'after' : 'before'}
+      className={`${BK.body} inline-flex items-center gap-2 ${look === 'strip' ? STRIP : ''}`}
+    >
       {shown === null ? (
         after
       ) : boxes ? (

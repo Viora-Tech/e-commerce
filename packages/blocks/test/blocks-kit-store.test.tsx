@@ -52,14 +52,17 @@ describe('Stock count', () => {
   it('counts in-stock products through the store count, else the product loader', async () => {
     const load: ProductLoader = async () => [product('a', 2), product('b', 0), product('c', 5)]
     expect(await stockCounter(load)('all')).toBe(2)
-    expect(await stockCounter(load, async () => 85)('all')).toBe(85)
+    expect(
+      await stockCounter(load, async (_h, counts) => (counts === 'stock' ? 85 : 0))('all'),
+    ).toBe(85)
     expect(await stockCounter(load)('')).toBe(0)
     expect(await stockCounter(async () => Promise.reject(new Error('down')))('all')).toBe(0)
   })
 
   it('loads the count in resolveData and draws the line linking to the in-stock filter', async () => {
     const components = createBlocksConfig(async () => [], {
-      loadStockCount: async (handle) => (handle === 'mice' ? 12 : 0),
+      loadProductCount: async (handle, counts) =>
+        handle === 'mice' && counts === 'stock' ? 12 : 0,
     }).components as unknown as Components
     const resolve = components.KitStockCount?.resolveData as unknown as (d: {
       props: Record<string, unknown>
@@ -67,16 +70,40 @@ describe('Stock count', () => {
     const { props } = await resolve({
       props: { ...components.KitStockCount?.defaultProps, collection: 'mice' },
     })
-    expect(props.inStock).toBe(12)
+    expect(props.total).toBe(12)
     const html = draw(components, props)
     expect(html).toContain('12 products in stock')
     expect(html).toContain('href="/collections/mice?filter.v.availability=1"')
   })
 
+  it('counts every product of a collection through the collection loader', async () => {
+    const components = createBlocksConfig(async () => [], {
+      loadCollections: async (handles) =>
+        handles.map((handle) => ({ handle, title: handle, imageUrl: null, productCount: 34 })),
+    }).components as unknown as Components
+    const resolve = components.KitStockCount?.resolveData as unknown as (d: {
+      props: Record<string, unknown>
+    }) => Promise<{ props: Record<string, unknown> }>
+    const { props } = await resolve({
+      props: {
+        ...components.KitStockCount?.defaultProps,
+        collection: 'mice',
+        counts: 'all',
+        text: '{count} products',
+        strong: false,
+      },
+    })
+    expect(props.total).toBe(34)
+    const html = draw(components, props)
+    expect(html).toContain('34 products')
+    expect(html).toContain('href="/collections/mice"')
+    expect(html).not.toContain('font-semibold')
+  })
+
   it('hides on the live page with nothing in stock and shows a sample in the editor', () => {
     const components = createBlocksConfig(async () => []).components as unknown as Components
-    expect(draw(components, { inStock: 0 })).toBe('')
-    expect(draw(components, { inStock: 0, puck: { isEditing: true } })).toContain(
+    expect(draw(components, { total: 0 })).toBe('')
+    expect(draw(components, { total: 0, puck: { isEditing: true } })).toContain(
       '85 products in stock',
     )
   })

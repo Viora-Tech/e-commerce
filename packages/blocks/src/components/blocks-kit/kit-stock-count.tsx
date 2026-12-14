@@ -10,16 +10,20 @@ export type KitStockCountProps = {
   text: string
   /** An icon before the line (a key of the Blocks icon set), blank for none. */
   icon: string
-  /** The line opens the collection, filtered to what is in stock. */
+  /** What is counted: products in stock now, or every product of the collection. */
+  counts?: 'stock' | 'all' | undefined
+  /** The line opens the collection (filtered to what is in stock when counting stock). */
   link: boolean
-  /** Filled by the loader (`resolveData`), never typed. */
-  inStock?: number | undefined
+  /** Bold words in the text colour; off: plain words in the muted colour. */
+  strong?: boolean | undefined
+  /** The number, filled by the loader (`resolveData`), never typed. */
+  total?: number | undefined
   editing?: boolean | undefined
 }
 
 /**
- * How many products of a collection are in stock right now ("85 products in stock"), read when
- * the page is drawn. The live page hides it (icon and all) when nothing is in stock or no
+ * How many products of a collection are in stock right now ("85 products in stock"), or how many
+ * it has ("34 products"), read when the page is drawn. The live page hides it (icon and all) when nothing is in stock or no
  * collection is set; the editor shows a sample instead.
  */
 export default function KitStockCount({
@@ -27,12 +31,14 @@ export default function KitStockCount({
   collection,
   text,
   icon,
+  counts,
   link,
-  inStock,
+  strong = true,
+  total,
   editing,
 }: KitStockCountProps) {
   // Early returns
-  const count = typeof inStock === 'number' && inStock > 0 ? inStock : 0
+  const count = typeof total === 'number' && total > 0 ? total : 0
   if (count === 0 && !editing) return null
 
   // Render logic
@@ -42,9 +48,11 @@ export default function KitStockCount({
   )
   const href =
     link && collection
-      ? safeHref(`/collections/${encodeURIComponent(collection)}?filter.v.availability=1`)
+      ? safeHref(
+          `/collections/${encodeURIComponent(collection)}${counts === 'all' ? '' : '?filter.v.availability=1'}`,
+        )
       : null
-  const words = 'font-semibold text-(--foreground)'
+  const words = strong ? 'font-semibold text-(--foreground)' : 'text-(--muted-foreground)'
 
   return (
     <p data-block-id={id} className="m-0 inline-flex items-center gap-2 text-sm whitespace-nowrap">

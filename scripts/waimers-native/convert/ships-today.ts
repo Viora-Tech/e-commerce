@@ -1,9 +1,10 @@
 /**
  * Ships today strip (`sections/ships-today.liquid`): one centred row of facts on the section's
  * scheme between two hairlines, dots in the gaps, one sideways-scrolling line on a phone. Each
- * fact is a group of an icon and a line; the in-stock count is a Stock count block (its own icon,
- * hidden when nothing is in stock). Waimers' copy makes the lead line static ("Ships within 24-48
- * business hours", before and after the cut-off alike), so it is plain bold text.
+ * fact is a group of an icon and a line; the in-stock count is a Product count block (its own
+ * icon, hidden when nothing is in stock). The lead line is a Countdown to the cut-off in its strip
+ * look: Waimers' copy reads the same before and after ("Ships within 24-48 business hours"), but
+ * the theme draws it bold until the cut-off and soft after it.
  *
  * Spacing from `section-ships-today.css`: 32 px column gap plus the dot's 4 px and its 16 + 8 px
  * after it (desktop); 12 px above and below the 14 px line (12 and 10 here: the Text block's line is 2 px taller and sits its words 1 px higher).
@@ -54,7 +55,19 @@ export function shipsToday(p: LiquidProps, ctx: Ctx): Node {
       lines: true,
     },
     [
-      fact(ctx, brand, 'clock', `<p><strong>${para(lead).slice(3, -4)}</strong></p>`, 'full'),
+      // The lead line: Countdown's strip look (bold until the cut-off, soft after, as the theme).
+      ctx.n('BlocksGroup', { direction: 'row', align: 'center', gap: 6, stackOnPhone: false }, [
+        ctx.n('BlocksIcon', { icon: 'clock', size: 'small', label: '', colours: { text: brand } }),
+        ctx.n('KitCountdown', {
+          mode: 'daily',
+          cutoffHour: typeof p.cutoff_hour === 'number' ? p.cutoff_hour : 12,
+          before: lead.replace('…', '{time}'),
+          after: ctx
+            .t('sections.ships_today.after')
+            .replace('{{ cutoff }}', `${p.cutoff_hour ?? 12}:00`),
+          look: 'strip',
+        }),
+      ]),
       ...(typeof p.collection === 'string' && p.collection
         ? [
             ctx.n('KitStockCount', {

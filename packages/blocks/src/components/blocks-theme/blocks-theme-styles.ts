@@ -153,6 +153,15 @@ export const FOOTER_INNER = {
   style: { marginInline: 'auto' },
 } as const
 
+/**
+ * The wide content box (a section group's "Wide" width): at most 1440 px, sides growing with the
+ * window from 20 to 40 px, the page box imported themes such as Waimers' use.
+ */
+export const WIDE_INNER = {
+  className: 'w-full max-w-[90rem] px-[clamp(1.25rem,2.5vw,2.5rem)]',
+  style: { marginInline: 'auto' },
+} as const
+
 /** Text and type every block shares. */
 export const BK = {
   body: 'font-(family-name:--font-body) text-(--foreground)',
@@ -385,7 +394,8 @@ export type SectionGroupProps = Pick<
   | 'separator'
   | 'scrollOnPhone'
 > & {
-  contentWidth?: 'page' | 'full' | undefined
+  /** `wide`: the 1440 px box with slim sides that imported themes use (Waimers' page width). */
+  contentWidth?: 'page' | 'full' | 'wide' | undefined
   /**
    * A row drawn last block first (Image with text's "Picture on the right"); a row that stacks
    * keeps the saved order on a phone.
@@ -402,7 +412,7 @@ export type SectionGroupProps = Pick<
  * settings draws exactly the markup it drew before.
  */
 export function sectionLayout(p: SectionGroupProps): { outer: Box; inner: Box } {
-  const page = p.contentWidth !== 'full'
+  const page = p.contentWidth !== 'full' && p.contentWidth !== 'wide'
   const padding = { paddingTop: rem(p.paddingTop, 240), paddingBottom: rem(p.paddingBottom, 240) }
   const inner = [
     'flex',
@@ -417,7 +427,9 @@ export function sectionLayout(p: SectionGroupProps): { outer: Box; inner: Box } 
   return {
     outer: page
       ? { className: FOOTER_INNER.className, style: { ...FOOTER_INNER.style, ...padding } }
-      : { className: 'w-full', style: padding },
+      : p.contentWidth === 'wide'
+        ? { className: WIDE_INNER.className, style: { ...WIDE_INNER.style, ...padding } }
+        : { className: 'w-full', style: padding },
     inner: {
       className: [...inner, flow.className].filter(Boolean).join(' '),
       style: { gap, ...flow.style },

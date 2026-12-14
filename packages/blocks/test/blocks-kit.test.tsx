@@ -106,4 +106,12 @@ describe('kit blocks', () => {
     expect(html).toContain('data-block-id="b1"')
     expect(html).toContain('…')
   })
+
+  it('draws the strip look small and bold, soft once passed', () => {
+    const html = draw('KitCountdown', { look: 'strip', before: 'Ships soon', after: 'Ships soon' })
+    expect(html).toContain('data-state="before"')
+    expect(html).toContain('font-semibold')
+    expect(html).toContain('data-[state=after]:text-(--muted-foreground)')
+    expect(draw('KitCountdown')).not.toContain('font-semibold')
+  })
 })

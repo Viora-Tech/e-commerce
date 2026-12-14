@@ -20,9 +20,11 @@ import {
 } from './blocks-kit-fields'
 import { blocksKitFrames } from './blocks-kit-frames'
 import { blocksKitGroups } from './blocks-kit-groups'
+import { blocksKitPanels } from './blocks-kit-panels'
 import { blocksKitSection } from './blocks-kit-section'
 import { blocksKitSocial } from './blocks-kit-social'
-import { blocksKitStore } from './blocks-kit-store'
+import { blocksKitStore, type ProductCountLoader } from './blocks-kit-store'
+import type { CollectionLoader } from './library'
 
 /**
  * SOURCE OF TRUTH KEYWORDS: Blocks kit, KitVideo, KitCountdown, shared blocks for converted themes
@@ -54,8 +56,10 @@ export type BlocksKitOptions = {
   loadReviews?: ReviewsLoader | undefined
   /** Products of a collection, for the Stock count. */
   loadProducts?: ProductLoader | undefined
-  /** In-stock products of a collection, counted by the store (better than `loadProducts`). */
-  loadStockCount?: ((collectionHandle: string) => Promise<number>) | undefined
+  /** A collection's products in stock or in all, counted by the store (better than the two). */
+  loadProductCount?: ProductCountLoader | undefined
+  /** Collections by handle, for a Product count of every product. */
+  loadCollections?: CollectionLoader | undefined
 }
 
 export function blocksKitSections(
@@ -63,8 +67,9 @@ export function blocksKitSections(
 ): Record<KitType, ComponentConfig> {
   return {
     ...blocksKitGroups(),
+    ...blocksKitPanels(),
     ...blocksKitSocial(options.loadReviews),
-    ...blocksKitStore(options.loadProducts, options.loadStockCount),
+    ...blocksKitStore(options),
     ...blocksKitFrames(),
     ...blocksKitSection(),
     KitVideo: kitBlock(
@@ -122,6 +127,7 @@ export function blocksKitSections(
           segments(kf.look, [
             ['text', kf.text],
             ['boxes', kf.boxes],
+            ['strip', kf.strip],
           ]),
         ),
       },

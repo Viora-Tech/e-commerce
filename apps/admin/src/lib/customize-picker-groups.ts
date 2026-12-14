@@ -120,6 +120,7 @@ export const PICKER_GROUPS = [
       'KitMarquee',
       'KitTabs',
       'KitAccordion',
+      'KitPanels',
     ],
   },
   { id: 'blocksProof', types: ['KitRating', 'KitReviewCards', 'KitStat', 'KitStockCount'] },
