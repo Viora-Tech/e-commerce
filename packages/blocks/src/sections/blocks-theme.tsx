@@ -49,6 +49,7 @@ import { blocksExtraLeaves, menuResolver } from './blocks-theme-leaves'
 import { blocksMediaLeaves } from './blocks-theme-media'
 import { blocksPageSections } from './blocks-theme-page'
 import { blocksStoreSections } from './blocks-theme-page-store'
+import { blocksProductSections } from './blocks-theme-product'
 import type { SectionMetadata } from './dynamic'
 import { imageField } from './framed'
 import { inlineRichtext, inlineText, type RichtextExtensions } from './inline-fields'
@@ -416,8 +417,10 @@ export function blocksThemeSections(
     blocksCommerceLeaves(options),
     blocksMediaLeaves(),
   )
-  return { ...leaves, ...blocksPageSections(leaves), ...blocksStoreSections(leaves) } as Record<
-    BlocksThemeSection,
-    ComponentConfig
-  >
+  return {
+    ...leaves,
+    ...blocksPageSections(leaves),
+    ...blocksStoreSections(leaves),
+    ...blocksProductSections(leaves),
+  } as Record<BlocksThemeSection, ComponentConfig>
 }

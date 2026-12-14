@@ -139,6 +139,7 @@ export const BLOCKS_PICKER_LEADS: Partial<Record<(typeof PICKER_GROUPS)[number][
     promo: ['BlocksAnnouncementBar', 'BlocksImageWithText'],
     text: ['BlocksFeatures'],
     engage: ['BlocksNewsletter'],
+    productPage: ['BlocksMainProduct'],
   }
 
 export type PickerGroupId = (typeof PICKER_GROUPS)[number]['id'] | 'more'
@@ -159,10 +160,14 @@ export function pickerGroups(
     types: [...(BLOCKS_PICKER_LEADS[g.id] ?? []), ...g.types],
   }))
   const listed = new Set<string>(withLeads.flatMap((g) => g.types))
-  const groups: { id: PickerGroupId | `more-${number}`; types: string[] }[] = withLeads.map(
-    (g) => ({ id: g.id, types: g.types.filter((t) => can.has(t)) }),
-  )
-  const rest = available.filter((t) => !listed.has(t))
+  // A group with its leads can pass 8; what does not fit moves on to "More".
+  const spill: string[] = []
+  const groups: { id: PickerGroupId | `more-${number}`; types: string[] }[] = withLeads.map((g) => {
+    const types = g.types.filter((t) => can.has(t))
+    spill.push(...types.slice(MAX_PER_GROUP))
+    return { id: g.id, types: types.slice(0, MAX_PER_GROUP) }
+  })
+  const rest = [...spill, ...available.filter((t) => !listed.has(t))]
   for (let i = 0; i < rest.length; i += MAX_PER_GROUP) {
     groups.push({
       id: i === 0 ? 'more' : `more-${i / MAX_PER_GROUP}`,

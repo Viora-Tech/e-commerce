@@ -13,7 +13,7 @@ import {
   type SettingsKind,
   sectionSettingsField,
 } from '../section-settings'
-import type { AddToCart } from '../store-actions'
+import type { AddToCart, BuyNow } from '../store-actions'
 import type { ProductDetail } from '../types'
 import { SCHEMES } from './framed'
 import { inlineText } from './inline-fields'
@@ -85,7 +85,7 @@ export type SectionMetadata = {
    * bar adds the selected variant with `addToCart`. Unset in the Customize canvas, where
    * those buttons stay inert.
    */
-  productActions?: { addToCart?: AddToCart | undefined } | undefined
+  productActions?: { addToCart?: AddToCart | undefined; buyNow?: BuyNow | undefined } | undefined
 }
 
 type Def = { label: string; fields: Fields; defaultProps: SectionSettings }

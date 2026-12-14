@@ -280,7 +280,8 @@ export default async function ProductPage({ params, searchParams }: Params) {
     suffix: product.templateSuffix,
     sources: { productId: product.id },
     product,
-    productActions: { addToCart: addLineAction },
+    // Buy it now: the Blocks theme's Buy buttons check out only this item, as ProductView does.
+    productActions: { addToCart: addLineAction, buyNow: buyNowAction },
     view,
     appBlockContext: {
       notifyMe:
@@ -299,6 +300,8 @@ export default async function ProductPage({ params, searchParams }: Params) {
         launchAt: product.launchAt ?? null,
       },
       deliveryChecker: { estimate: estimateDeliveryAction },
+      // The stars the Blocks theme's Product rating shows (the same figure as the buy box).
+      rating: rated,
       emiOffers: abroad ? null : emiOfferFor(emiConfig, variant?.pricePaise ?? 0),
       reviews: reviews?.widget,
       // Loyalty points app's "Points on product" block counts from the default variant's price.

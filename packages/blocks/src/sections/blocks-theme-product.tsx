@@ -1,0 +1,333 @@
+import type { DeliveryCheckerContext } from '../app-blocks/delivery-checker-block'
+import BlocksPdpBuy from '../components/blocks-theme/blocks-pdp-buy'
+import BlocksPdpDelivery from '../components/blocks-theme/blocks-pdp-delivery'
+import BlocksPdpDescription from '../components/blocks-theme/blocks-pdp-description'
+import BlocksPdpGallery, {
+  type GalleryLayout,
+  type GalleryRatio,
+} from '../components/blocks-theme/blocks-pdp-gallery'
+import BlocksPdpPrice from '../components/blocks-theme/blocks-pdp-price'
+import BlocksPdpRating from '../components/blocks-theme/blocks-pdp-rating'
+import BlocksPdpShare from '../components/blocks-theme/blocks-pdp-share'
+import BlocksPdpStock from '../components/blocks-theme/blocks-pdp-stock'
+import BlocksPdpTitle from '../components/blocks-theme/blocks-pdp-title'
+import BlocksPdpVariants, {
+  type VariantPickerStyle,
+} from '../components/blocks-theme/blocks-pdp-variants'
+import BlocksProductProvider from '../components/blocks-theme/blocks-product-provider'
+import BlocksSectionFrame, {
+  type BlocksSectionFrameProps,
+} from '../components/blocks-theme/blocks-section-frame'
+import { blocksProductContent as pc } from '../data/blocks-theme-product'
+import { withImageVariants } from '../image-variants'
+import {
+  block,
+  C,
+  isEditing,
+  L,
+  leafDefaults,
+  leafLayout,
+  type PuckProp,
+  SECTION_GROUP_DEFAULTS,
+  sectionGroupShape,
+  segments,
+  yesNo,
+} from './blocks-theme-fields'
+import { type Configs, nodeOf } from './blocks-theme-page'
+import type { SectionMetadata } from './dynamic'
+
+/**
+ * SOURCE OF TRUTH KEYWORDS: Blocks theme product page, Product information, buy box blocks
+ * WHAT:  The Blocks theme's product page section ("Product information") as groups and blocks,
+ *        Shopify Horizon's way: Product gallery, Product title, Product price, Product rating,
+ *        Variant picker, Stock note, Buy buttons (quantity, Add to cart, Buy it now), Delivery
+ *        estimate, Description, Collapsible rows (the kit's Accordion) and Share. The section
+ *        holds the page's product (`metadata.product`) and the picked variant for every block in
+ *        it; Add to cart and Buy it now call the storefront's own actions
+ *        (`metadata.productActions`), never new checkout code.
+ * WHERE: `./blocks-theme.tsx` merges these in; add it to the product template.
+ */
+
+const meta = (puck: PuckProp | undefined) => (puck?.metadata ?? {}) as SectionMetadata
+
+const size = (label: string) =>
+  L(
+    segments(label, [
+      ['small', pc.fields.small],
+      ['medium', pc.fields.medium],
+      ['large', pc.fields.large],
+    ]),
+  )
+
+/** The product's real rating as the product page hands it (`appBlockContext.rating`). */
+const ratingOf = (m: SectionMetadata): { rating: number; count: number } | null => {
+  const r = m.appBlockContext?.rating as { rating?: unknown; count?: unknown } | null | undefined
+  return r && typeof r.rating === 'number' && typeof r.count === 'number'
+    ? { rating: r.rating, count: r.count }
+    : null
+}
+
+function productLeaves(): Configs {
+  return {
+    BlocksProductGallery: block(
+      'BlocksProductGallery',
+      {
+        fields: {
+          layout: L(
+            segments(pc.fields.layout, [
+              ['thumbnails', pc.fields.thumbnails],
+              ['stacked', pc.fields.stacked],
+            ]),
+          ),
+          ratio: L(
+            segments(pc.fields.ratio, [
+              ['square', pc.fields.square],
+              ['portrait', pc.fields.portrait],
+              ['natural', pc.fields.natural],
+            ]),
+          ),
+          zoom: C(yesNo(pc.fields.zoom)),
+          ...leafLayout(false),
+        },
+      },
+      { layout: 'thumbnails', ratio: 'square', zoom: true, ...leafDefaults(false), width: 'fill' },
+      ({ puck, layout, ratio, zoom }) => (
+        <BlocksPdpGallery
+          layout={layout as GalleryLayout}
+          ratio={ratio as GalleryRatio}
+          zoom={zoom !== false}
+          editing={isEditing(puck)}
+        />
+      ),
+    ),
+    BlocksProductTitle: block(
+      'BlocksProductTitle',
+      {
+        fields: {
+          showVendor: C(yesNo(pc.fields.showVendor)),
+          size: size(pc.fields.size),
+          ...leafLayout(false),
+        },
+      },
+      { showVendor: false, size: 'medium', ...leafDefaults(false) },
+      ({ puck, showVendor, size: s }) => (
+        <BlocksPdpTitle
+          showVendor={showVendor === true}
+          size={s as 'medium'}
+          editing={isEditing(puck)}
+        />
+      ),
+    ),
+    BlocksProductPrice: block(
+      'BlocksProductPrice',
+      {
+        fields: {
+          showCompare: C(yesNo(pc.fields.showCompare)),
+          showSaving: C(yesNo(pc.fields.showSaving)),
+          showTaxNote: C(yesNo(pc.fields.showTaxNote)),
+          size: size(pc.fields.size),
+          ...leafLayout(false),
+        },
+      },
+      {
+        showCompare: true,
+        showSaving: true,
+        showTaxNote: true,
+        size: 'medium',
+        ...leafDefaults(false),
+      },
+      ({ puck, showCompare, showSaving, showTaxNote, size: s }) => (
+        <BlocksPdpPrice
+          showCompare={showCompare !== false}
+          showSaving={showSaving !== false}
+          showTaxNote={showTaxNote !== false}
+          size={s as 'medium'}
+          editing={isEditing(puck)}
+        />
+      ),
+    ),
+    BlocksProductRating: block(
+      'BlocksProductRating',
+      { fields: { showCount: C(yesNo(pc.fields.showCount)), ...leafLayout(false) } },
+      { showCount: true, ...leafDefaults(false) },
+      ({ puck, showCount }) => (
+        <BlocksPdpRating showCount={showCount !== false} editing={isEditing(puck)} />
+      ),
+    ),
+    BlocksVariantPicker: block(
+      'BlocksVariantPicker',
+      {
+        fields: {
+          look: C(
+            segments(pc.fields.style, [
+              ['buttons', pc.fields.buttons],
+              ['dropdown', pc.fields.dropdown],
+              ['swatches', pc.fields.swatches],
+            ]),
+          ),
+          ...leafLayout(false),
+        },
+      },
+      { look: 'buttons', ...leafDefaults(false), width: 'fill' },
+      ({ puck, look }) => (
+        <BlocksPdpVariants look={look as VariantPickerStyle} editing={isEditing(puck)} />
+      ),
+    ),
+    BlocksStockNote: block(
+      'BlocksStockNote',
+      {
+        fields: {
+          threshold: C({ type: 'number', label: pc.fields.threshold, min: 1, max: 50 }),
+          ...leafLayout(false),
+        },
+      },
+      { threshold: 5, ...leafDefaults(false) },
+      ({ puck, threshold }) => (
+        <BlocksPdpStock threshold={threshold as number} editing={isEditing(puck)} />
+      ),
+    ),
+    BlocksBuyButtons: block(
+      'BlocksBuyButtons',
+      {
+        fields: {
+          showQuantity: C(yesNo(pc.fields.showQuantity)),
+          showBuyNow: C(yesNo(pc.fields.showBuyNow)),
+          addStyle: C(
+            segments(pc.fields.addStyle, [
+              ['default', pc.fields.filled],
+              ['outline', pc.fields.outline],
+            ]),
+          ),
+          ...leafLayout(false),
+        },
+      },
+      {
+        showQuantity: true,
+        showBuyNow: true,
+        addStyle: 'outline',
+        ...leafDefaults(false),
+        width: 'fill',
+      },
+      ({ puck, showQuantity, showBuyNow, addStyle }) => (
+        <BlocksPdpBuy
+          showQuantity={showQuantity !== false}
+          showBuyNow={showBuyNow !== false}
+          addStyle={addStyle === 'default' ? 'default' : 'outline'}
+          editing={isEditing(puck)}
+        />
+      ),
+    ),
+    BlocksDeliveryEstimate: block(
+      'BlocksDeliveryEstimate',
+      { fields: { heading: C({ type: 'text', label: pc.fields.heading }), ...leafLayout(false) } },
+      { heading: pc.defaults.deliveryHeading, ...leafDefaults(false), width: 'fill' },
+      ({ puck, heading }) => (
+        <BlocksPdpDelivery
+          heading={heading as string}
+          context={
+            meta(puck).appBlockContext?.deliveryChecker as DeliveryCheckerContext | undefined
+          }
+          editing={isEditing(puck)}
+        />
+      ),
+    ),
+    BlocksProductDescription: block(
+      'BlocksProductDescription',
+      { fields: { clamp: C(yesNo(pc.fields.clamp)), ...leafLayout(false) } },
+      { clamp: false, ...leafDefaults(false) },
+      ({ puck, clamp }) => (
+        <BlocksPdpDescription clamp={clamp === true} editing={isEditing(puck)} />
+      ),
+    ),
+    BlocksProductShare: block(
+      'BlocksProductShare',
+      { fields: { label: C({ type: 'text', label: pc.fields.label }), ...leafLayout(false) } },
+      { label: pc.defaults.shareLabel, ...leafDefaults(false) },
+      ({ puck, label }) => <BlocksPdpShare label={label as string} editing={isEditing(puck)} />,
+    ),
+  }
+}
+
+/** The product blocks and the Product information section built over them (and `leaves`). */
+export function blocksProductSections(leaves: Configs): Configs {
+  const own = productLeaves()
+  const node = nodeOf({ ...leaves, ...own })
+  return {
+    ...own,
+    BlocksMainProduct: block(
+      'BlocksMainProduct',
+      { ...sectionGroupShape(), padding: false },
+      {
+        ...SECTION_GROUP_DEFAULTS,
+        direction: 'row',
+        align: 'start',
+        gap: 48,
+        paddingTop: 32,
+        paddingBottom: 64,
+        content: [
+          // Pictures on the left half, the buy box on the right; stacked on a phone.
+          node('BlocksGroup', {
+            _name: 'Media',
+            width: 'fill',
+            mobileWidth: 'fill',
+            content: [node('BlocksProductGallery')],
+          }),
+          node('BlocksGroup', {
+            _name: 'Details',
+            width: 'fill',
+            mobileWidth: 'fill',
+            gap: 20,
+            content: [
+              node('BlocksProductTitle'),
+              node('BlocksProductRating'),
+              node('BlocksProductPrice'),
+              node('BlocksVariantPicker'),
+              node('BlocksStockNote'),
+              node('BlocksBuyButtons'),
+              node('BlocksDeliveryEstimate'),
+              node('BlocksProductDescription'),
+              {
+                type: 'KitAccordion',
+                props: {
+                  ...(leaves.KitAccordion?.defaultProps as Record<string, unknown>),
+                  content: pc.defaults.rows.map((row) => ({
+                    type: 'KitAccordionItem',
+                    props: {
+                      ...(leaves.KitAccordionItem?.defaultProps as Record<string, unknown>),
+                      title: row.title,
+                      open: false,
+                      content: [node('BlocksText', { body: row.text })],
+                    },
+                  })),
+                },
+              },
+              node('BlocksProductShare'),
+            ],
+          }),
+        ],
+      },
+      ({ puck, ...p }) => {
+        const m = meta(puck)
+        const editing = isEditing(puck)
+        if (!m.product && !editing) return null
+        return (
+          <BlocksProductProvider
+            product={m.product ? withImageVariants({ ...m.product, fields: undefined }) : null}
+            addToCart={m.productActions?.addToCart}
+            buyNow={m.productActions?.buyNow}
+            editing={editing}
+            rating={ratingOf(m)}
+          >
+            <BlocksSectionFrame
+              {...(p as unknown as BlocksSectionFrameProps)}
+              as="section"
+              slot="blocks-main-product"
+            />
+          </BlocksProductProvider>
+        )
+      },
+      {},
+      true,
+    ),
+  }
+}

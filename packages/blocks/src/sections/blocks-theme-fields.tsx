@@ -54,6 +54,17 @@ export const BLOCKS_THEME_SECTIONS = [
   'BlocksCardBadge',
   'BlocksCardSwatches',
   'BlocksCardQuickAdd',
+  'BlocksProductGallery',
+  'BlocksProductTitle',
+  'BlocksProductPrice',
+  'BlocksProductRating',
+  'BlocksVariantPicker',
+  'BlocksStockNote',
+  'BlocksBuyButtons',
+  'BlocksDeliveryEstimate',
+  'BlocksProductDescription',
+  'BlocksProductShare',
+  'BlocksMainProduct',
 ] as const
 export type BlocksThemeSection = (typeof BLOCKS_THEME_SECTIONS)[number]
 export type BlocksThemeProps = Record<BlocksThemeSection, Record<string, unknown>>
@@ -69,6 +80,7 @@ export const BLOCKS_PAGE_SECTIONS: readonly BlocksThemeSection[] = [
   'BlocksImageWithText',
   'BlocksFeatures',
   'BlocksNewsletter',
+  'BlocksMainProduct',
 ]
 
 /** What a group (and a section) takes: every block and group, never a section. */

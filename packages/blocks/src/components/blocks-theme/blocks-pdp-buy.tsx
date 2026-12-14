@@ -1,0 +1,181 @@
+'use client'
+
+import { useState, useTransition } from 'react'
+import { blocksProductContent as copy } from '../../data/blocks-theme-product'
+import { variantOnPreorder } from '../../preorder-state'
+import { announceCartAdded, trackCommerce } from '../../store-actions'
+import { pickedQuantity, quantityCap } from '../product-quantity'
+import BlocksCardHint from './blocks-card-hint'
+import { BUY } from './blocks-pdp-styles'
+import { useProductScope } from './blocks-product-scope'
+import { BK, BUTTON } from './blocks-theme-styles'
+
+type BlocksPdpBuyProps = {
+  showQuantity?: boolean | undefined
+  showBuyNow?: boolean | undefined
+  /** Add to cart filled (the accent) or outlined (with Buy now filled). */
+  addStyle?: 'default' | 'outline' | undefined
+  editing?: boolean | undefined
+}
+
+type State = 'idle' | 'added' | 'failed'
+
+const buttonClass = (look: 'default' | 'outline') => `${BUTTON.base} ${BUTTON[look]} ${BK.focus}`
+
+const launching = (at: string | null | undefined) => (at ? Date.parse(at) > Date.now() : false)
+
+/**
+ * Quantity, Add to cart and Buy it now, on the storefront's own cart and checkout actions (the
+ * same ones the older product page calls): Add to cart puts the picked variant and quantity in
+ * the cart; Buy it now checks out only them. A sold out, coming soon or not-sold-here product says
+ * so on a disabled button. In the editor the buttons are a picture and never add.
+ */
+export default function BlocksPdpBuy({
+  showQuantity = true,
+  showBuyNow = true,
+  addStyle = 'outline',
+  editing = false,
+}: BlocksPdpBuyProps) {
+  // Hooks
+  const { product, variant, quantity, setQuantity, addToCart, buyNow } = useProductScope()
+  const [state, setState] = useState<State>('idle')
+  const [error, setError] = useState<string | null>(null)
+  const [pending, start] = useTransition()
+
+  // Helpers
+  const isPreorder = () => (product && variant ? variantOnPreorder(product, variant) : false)
+  const picked = () => pickedQuantity(quantity, variant, isPreorder())
+  const track = (count: number) => {
+    if (!product || !variant) return
+    trackCommerce({
+      name: 'AddToCart',
+      productId: product.id,
+      variantId: variant.id,
+      valuePaise: (variant.pricePaise ?? 0) * count,
+      numItems: count,
+    })
+  }
+
+  // Event handlers
+  const handleAdd = () => {
+    if (!variant || !addToCart) return
+    setError(null)
+    const count = picked()
+    start(async () => {
+      const refused = await addToCart(variant.id, count).catch(() => ({ error: copy.ui.failed }))
+      if (refused) {
+        setState('failed')
+        setError(refused.error || copy.ui.failed)
+        return
+      }
+      setState('added')
+      announceCartAdded()
+      track(count)
+    })
+  }
+  const handleBuy = () => {
+    if (!variant || (!buyNow && !addToCart)) return
+    setError(null)
+    const count = picked()
+    start(async () => {
+      if (buyNow) {
+        const done = await buyNow(variant.id, count).catch(() => ({ error: copy.ui.failed }))
+        if ('error' in done) return setError(done.error || copy.ui.failed)
+        track(count)
+        window.location.assign(done.href)
+        return
+      }
+      const refused = await addToCart?.(variant.id, count)
+      if (refused) return setError(refused.error || copy.ui.failed)
+      track(count)
+      window.location.assign('/checkout')
+    })
+  }
+  const handleStep = (by: number) => {
+    const cap = quantityCap(variant, isPreorder()) ?? 99
+    setQuantity(Math.min(cap, Math.max(1, picked() + by)))
+    setState('idle')
+  }
+
+  // Early returns
+  if (!product) return editing ? <BlocksCardHint text={copy.hints.noProduct} /> : null
+
+  // Render logic
+  const preorder = isPreorder()
+  const count = picked()
+  const blocked = product.notSoldHere
+    ? copy.ui.notSoldHere
+    : launching(product.launchAt)
+      ? copy.ui.comingSoon
+      : !variant
+        ? copy.ui.unavailable
+        : !variant.purchasable
+          ? copy.ui.soldOut
+          : null
+  const inert = editing || !addToCart
+  const addLabel =
+    state === 'added'
+      ? copy.ui.added
+      : pending
+        ? copy.ui.adding
+        : preorder && product.preorder?.buttonLabel
+          ? product.preorder.buttonLabel
+          : copy.ui.addToCart
+  const cap = quantityCap(variant, preorder)
+
+  return (
+    <div className={BUY.root} data-slot="buy-buttons">
+      <div className={BUY.row}>
+        {showQuantity && !blocked ? (
+          <fieldset className={BUY.stepper} aria-label={copy.ui.quantity}>
+            <button
+              type="button"
+              className={BUY.step}
+              aria-label={copy.ui.decrease}
+              disabled={count <= 1}
+              onClick={() => handleStep(-1)}
+            >
+              −
+            </button>
+            <output className={BUY.count} aria-live="polite">
+              {count}
+            </output>
+            <button
+              type="button"
+              className={BUY.step}
+              aria-label={copy.ui.increase}
+              disabled={cap !== undefined && count >= cap}
+              onClick={() => handleStep(1)}
+            >
+              +
+            </button>
+          </fieldset>
+        ) : null}
+        <button
+          type="button"
+          className={`${buttonClass(blocked ? 'outline' : addStyle)} ${BUY.grow}`}
+          disabled={Boolean(blocked) || pending}
+          onClick={inert ? undefined : handleAdd}
+          aria-live="polite"
+        >
+          {blocked ?? addLabel}
+        </button>
+      </div>
+      {showBuyNow && !blocked && !preorder ? (
+        <button
+          type="button"
+          className={`${buttonClass(addStyle === 'outline' ? 'default' : 'outline')} ${BUY.full}`}
+          disabled={pending}
+          onClick={inert ? undefined : handleBuy}
+        >
+          {copy.ui.buyNow}
+        </button>
+      ) : null}
+      {error ? (
+        <p className={`m-0 ${BUY.error}`} role="alert">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  )
+}
