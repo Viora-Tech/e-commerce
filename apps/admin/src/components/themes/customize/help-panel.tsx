@@ -30,9 +30,6 @@ export default function HelpPanel({ onDone }: HelpPanelProps) {
   const copy = useCopy(customizeContent.help)
   const tools = useEditorTools()
 
-  // Helpers
-  const support = `https://wa.me/${siteConfig.contact.whatsappNumber}?text=${encodeURIComponent(copy.supportGreeting)}`
-
   // Event handlers
   const handleShortcuts = () => {
     onDone?.()
@@ -40,6 +37,7 @@ export default function HelpPanel({ onDone }: HelpPanelProps) {
   }
 
   // Render logic
+  const support = `https://wa.me/${siteConfig.contact.whatsappNumber}?text=${encodeURIComponent(copy.supportGreeting)}`
   return (
     <div className="flex flex-col">
       <button type="button" onClick={handleShortcuts} className={ROW}>
