@@ -74,9 +74,13 @@ const MIN_HEIGHT = 8
  */
 const SETTLE_MS = 2500
 const FRAME_DOC = '<!DOCTYPE html><html><head></head><body></body></html>'
-/** The page in the theme's colours, the way the storefront paints it. */
+/**
+ * The page in the theme's colours, the way the storefront paints it. The storefront's base.css
+ * reserves a scrollbar gutter on <html>; the frame never scrolls, so the gutter would only leave
+ * an empty stripe on the right and push the section off centre.
+ */
 const pageCss = (width: number) =>
-  `html,body{margin:0;min-height:0;background:var(--color-bg);color:var(--color-ink);font-family:var(--font-body);overflow:hidden}body{width:${width}px}`
+  `html{scrollbar-gutter:auto}html,body{margin:0;min-height:0;background:var(--color-bg);color:var(--color-ink);font-family:var(--font-body);overflow:hidden}body{width:${width}px}`
 
 type Resolved = Data['content'][number]
 
