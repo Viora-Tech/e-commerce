@@ -26,7 +26,8 @@ type ViewInput = {
   description?: unknown
   imageUrl?: string | null | undefined
   products: CardProduct[]
-  result: BrowseResult
+  /** Null: a search page with no words yet (nothing listed). */
+  result: BrowseResult | null
   filters: BrowseFilters
   sort: BrowseSort
   defaultSort: BrowseSort
@@ -77,10 +78,8 @@ export function blocksBrowseView(input: ViewInput): BlocksBrowseView {
   const sortParam = input.sort === input.defaultSort ? null : input.sort
   const href = (f: BrowseFilters, page = 1) =>
     browseHref(path, { q, filters: f, sort: sortParam, page })
-  const groups: BrowseFilterGroup[] = resolveFilterGroups(
-    result.facets,
-    result.filterConfig,
-    'theme',
+  const groups: BrowseFilterGroup[] = (
+    result ? resolveFilterGroups(result.facets, result.filterConfig, 'theme') : []
   ).map((g) => {
     const picked = pickedValues(filters, g.slot)
     const price = g.type === 'price_range'
@@ -118,17 +117,17 @@ export function blocksBrowseView(input: ViewInput): BlocksBrowseView {
     title: input.title,
     description: input.description ?? null,
     imageUrl: input.imageUrl ?? null,
-    corrected: result.corrected,
+    corrected: result?.corrected ?? null,
     products: input.products,
-    total: result.total,
+    total: result?.total ?? 0,
     page: input.page,
-    pages: Math.max(1, Math.ceil(result.total / input.perPage)),
+    pages: Math.max(1, Math.ceil((result?.total ?? 0) / input.perPage)),
     sort: input.sort,
     sortParam,
     sorts: input.sorts.map((s) => ({ value: s, label: SORT_LABELS[s] })),
     groups,
-    active: activeFilters(filters).map((c) => ({
-      label: chipLabel(c.kind, c.value, filters, result.facets),
+    active: (result ? activeFilters(filters) : []).map((c) => ({
+      label: result ? chipLabel(c.kind, c.value, filters, result.facets) : c.value,
       href: href(c.without),
     })),
     clearHref: href(EMPTY_FILTERS),

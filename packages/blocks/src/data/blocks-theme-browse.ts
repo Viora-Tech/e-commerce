@@ -22,6 +22,8 @@ export const blocksBrowseContent = {
     card: 'Card',
     placeholder: 'Placeholder',
     sticky: 'Stick while scrolling',
+    buttonText: 'Button label (empty: icon only)',
+    limit: 'Suggestions to show',
   },
   ui: {
     filters: 'Filters',
@@ -44,12 +46,19 @@ export const blocksBrowseContent = {
     pageOf: (page: number, pages: number) => `Page ${page} of ${pages}`,
     search: 'Search',
     searchPlaceholder: 'Search products',
+    suggestions: 'Suggestions',
+    noSuggestions: (q: string) => `No products match “${q}”`,
+    seeAll: (q: string) => `See all results for “${q}”`,
+    soldOut: 'Sold out',
+    clear: 'Clear',
   },
   defaults: {
     emptyHeading: 'No products here yet',
     emptyText: '<p>Try another filter, or have a look at everything we stock.</p>',
     emptyButton: 'Shop all',
     searchHeading: 'Search',
+    searchEmptyHeading: 'No results',
+    searchEmptyText: '<p>Check the spelling, try fewer words, or browse the shop.</p>',
   },
   hints: {
     noListing: 'Shown on collection and search pages. Open a collection to see it here.',

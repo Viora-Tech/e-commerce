@@ -71,6 +71,9 @@ export const blocksThemeContent = {
     BlocksCheckoutButton: 'Checkout button',
     BlocksCartContents: 'Cart contents',
     BlocksMainCart: 'Cart page',
+    BlocksSearchBox: 'Search box',
+    BlocksPredictiveSearch: 'Predictive search',
+    BlocksMainSearch: 'Search page',
   },
   fields: {
     content: 'Blocks',

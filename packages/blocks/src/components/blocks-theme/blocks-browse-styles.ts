@@ -73,5 +73,24 @@ export const EMPTY = {
 export const SEARCH_BOX = {
   form: 'flex w-full max-w-[40rem] items-center gap-2',
   input:
-    'h-11 w-full min-w-0 rounded-(--radius) border-(length:max(1px,var(--border-width))) border-solid border-(--input) bg-transparent px-4 text-sm text-(--foreground) placeholder:text-(--muted-foreground)',
+    'h-11 w-full min-w-0 rounded-(--radius)! border-(length:max(1px,var(--border-width)))! border-solid! border-(--input)! bg-transparent! px-4 text-sm text-(--foreground) placeholder:text-(--muted-foreground)',
+}
+
+export const PREDICTIVE = {
+  root: 'relative w-full min-w-[12rem]',
+  form: 'flex w-full items-center gap-2',
+  field:
+    'flex h-10 w-full min-w-0 items-center gap-2 rounded-(--radius) border-(length:max(1px,var(--border-width))) border-solid border-(--input) px-3 text-(--muted-foreground) focus-within:border-(--foreground)',
+  input:
+    'h-full w-full min-w-0 border-0! bg-transparent! p-0 text-sm text-(--foreground) outline-none placeholder:text-(--muted-foreground) [&::-webkit-search-cancel-button]:hidden',
+  panel:
+    'absolute inset-x-0 top-[calc(100%+0.5rem)] z-50 flex max-h-[70dvh] flex-col overflow-y-auto rounded-(--radius) border-(length:max(1px,var(--border-width))) border-solid border-(--border) bg-(--background) p-2 shadow-lg',
+  heading: 'px-2 pt-1 pb-2 text-xs font-medium text-(--muted-foreground) uppercase tracking-wide',
+  item: 'flex items-center gap-3 rounded-[calc(var(--radius)/2)] p-2 text-(--foreground) no-underline hover:bg-(--muted) focus-visible:bg-(--muted) focus-visible:outline-none',
+  thumb:
+    'relative size-12 shrink-0 overflow-hidden rounded-[calc(var(--radius)/2)] bg-(--muted) [&_img]:absolute [&_img]:inset-0 [&_img]:size-full [&_img]:object-cover',
+  name: 'line-clamp-1 text-sm font-medium',
+  meta: 'text-xs text-(--muted-foreground)',
+  all: 'mt-1 rounded-[calc(var(--radius)/2)] p-2 text-sm font-medium text-(--foreground) underline-offset-4 hover:underline',
+  empty: 'p-2 text-sm text-(--muted-foreground)',
 }

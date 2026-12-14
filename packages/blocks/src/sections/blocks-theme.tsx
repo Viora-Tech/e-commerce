@@ -52,6 +52,7 @@ import { blocksMediaLeaves } from './blocks-theme-media'
 import { blocksPageSections } from './blocks-theme-page'
 import { blocksStoreSections } from './blocks-theme-page-store'
 import { blocksProductSections } from './blocks-theme-product'
+import { blocksSearchSections } from './blocks-theme-search'
 import type { SectionMetadata } from './dynamic'
 import { imageField } from './framed'
 import { inlineRichtext, inlineText, type RichtextExtensions } from './inline-fields'
@@ -419,12 +420,15 @@ export function blocksThemeSections(
     blocksCommerceLeaves(options),
     blocksMediaLeaves(),
   )
+  // The listing blocks the collection and search pages share.
+  const browse = blocksBrowseSections(leaves)
   return {
     ...leaves,
     ...blocksPageSections(leaves),
     ...blocksStoreSections(leaves),
     ...blocksProductSections(leaves),
-    ...blocksBrowseSections(leaves),
+    ...browse,
     ...blocksCartSections(leaves),
+    ...blocksSearchSections({ ...leaves, ...browse }),
   } as Record<BlocksThemeSection, ComponentConfig>
 }

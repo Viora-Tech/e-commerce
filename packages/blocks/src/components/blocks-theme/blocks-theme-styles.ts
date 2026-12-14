@@ -147,6 +147,9 @@ export const BLOCK_COLOUR_KEYS: Record<string, readonly ColourKey[]> = {
   BlocksCheckoutButton: ['button', 'buttonText'],
   BlocksCartContents: ['background', 'text'],
   BlocksMainCart: ['background', 'text'],
+  BlocksSearchBox: ['input', 'button', 'buttonText'],
+  BlocksPredictiveSearch: ['text', 'input', 'background'],
+  BlocksMainSearch: ['background', 'text'],
 }
 
 /**

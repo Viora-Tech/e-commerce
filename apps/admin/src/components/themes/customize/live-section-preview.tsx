@@ -67,8 +67,12 @@ const VIEW_HEIGHT = 720
 const OVERLAYS = new Set(['KitPopup', 'KitSticky'])
 /** A section this short drew nothing worth showing. */
 const MIN_HEIGHT = 8
-/** How long the section has to draw something before the fallback shows. */
-const SETTLE_MS = 800
+/**
+ * How long the section has to draw something before the fallback shows. A page-sized section
+ * (the Blocks theme's product, collection and cart pages) on a dev machine that is still
+ * compiling took longer than 0.8 s on the popover's first open and stayed a sketch.
+ */
+const SETTLE_MS = 2500
 const FRAME_DOC = '<!DOCTYPE html><html><head></head><body></body></html>'
 /** The page in the theme's colours, the way the storefront paints it. */
 const pageCss = (width: number) =>

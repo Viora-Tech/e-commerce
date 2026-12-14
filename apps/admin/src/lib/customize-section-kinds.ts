@@ -85,6 +85,9 @@ const KINDS: Record<string, SectionKind> = {
   BlocksCheckoutButton: 'product',
   BlocksCartContents: 'layout',
   BlocksMainCart: 'product',
+  BlocksSearchBox: 'text',
+  BlocksPredictiveSearch: 'text',
+  BlocksMainSearch: 'product',
   Multicolumn: 'layout',
   BentoGrid: 'layout',
   MainPage: 'text',
@@ -376,6 +379,9 @@ const EXTRA_GLYPHS: Record<string, EditorGlyph> = {
   BlocksCheckoutButton: 'checkout',
   BlocksCartContents: 'cartContents',
   BlocksMainCart: 'cartPage',
+  BlocksSearchBox: 'searchBox',
+  BlocksPredictiveSearch: 'predictive',
+  BlocksMainSearch: 'searchPage',
 }
 
 /** The glyph a section type shows, from the one editor glyph family (`handle`: see `sectionKind`). */
@@ -432,6 +438,9 @@ const GLYPH_KEYS = new Set<string>([
   'account',
   'menuDrawer',
   'store',
+  'searchBox',
+  'predictive',
+  'searchPage',
   'cartTitle',
   'cartLines',
   'cartNote',

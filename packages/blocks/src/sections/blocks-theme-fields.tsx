@@ -82,6 +82,9 @@ export const BLOCKS_THEME_SECTIONS = [
   'BlocksCheckoutButton',
   'BlocksCartContents',
   'BlocksMainCart',
+  'BlocksSearchBox',
+  'BlocksPredictiveSearch',
+  'BlocksMainSearch',
 ] as const
 export type BlocksThemeSection = (typeof BLOCKS_THEME_SECTIONS)[number]
 export type BlocksThemeProps = Record<BlocksThemeSection, Record<string, unknown>>
@@ -100,6 +103,7 @@ export const BLOCKS_PAGE_SECTIONS: readonly BlocksThemeSection[] = [
   'BlocksMainProduct',
   'BlocksMainCollection',
   'BlocksMainCart',
+  'BlocksMainSearch',
 ]
 
 /** What a group (and a section) takes: every block and group, never a section. */

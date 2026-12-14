@@ -53,6 +53,11 @@ export const PICKER_GROUPS = [
       'StickyAtc',
     ],
   },
+  // The Blocks theme's page sections lead these (`BLOCKS_PICKER_LEADS`); other themes place
+  // their main sections by template, so these stay empty there.
+  { id: 'collectionPage', types: [] },
+  { id: 'cartPage', types: [] },
+  { id: 'searchPage', types: [] },
   {
     id: 'promo',
     types: [
@@ -135,7 +140,10 @@ export const BLOCKS_PICKER_LEADS: Partial<Record<(typeof PICKER_GROUPS)[number][
   {
     hero: ['BlocksHero'],
     products: ['BlocksFeaturedProducts'],
-    collections: ['BlocksCollectionList', 'BlocksMainCollection'],
+    collections: ['BlocksCollectionList'],
+    collectionPage: ['BlocksMainCollection'],
+    cartPage: ['BlocksMainCart'],
+    searchPage: ['BlocksMainSearch'],
     promo: ['BlocksAnnouncementBar', 'BlocksImageWithText'],
     text: ['BlocksFeatures'],
     engage: ['BlocksNewsletter'],
@@ -183,6 +191,9 @@ export function pickerGroups(
  */
 export function likelyGroup(template: string | null, index: number): PickerGroupId {
   if (template === 'product') return 'productPage'
+  if (template === 'collection') return 'collectionPage'
+  if (template === 'cart') return 'cartPage'
+  if (template === 'search') return 'searchPage'
   if (index === 0) return 'hero'
   return 'new'
 }

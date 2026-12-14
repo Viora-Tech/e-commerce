@@ -98,6 +98,7 @@ export const SINGLE_SECTIONS = new Set([
   'BlocksMainProduct',
   'BlocksMainCollection',
   'BlocksMainCart',
+  'BlocksMainSearch',
   'CookieBanner',
 ])
 

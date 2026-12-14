@@ -196,11 +196,89 @@ function mainCart(): StoredBlock {
   ])
 }
 
+/** The Search page: heading and box, then the listing blocks (`blocks-theme-search.tsx`). */
+function mainSearch(): StoredBlock {
+  const c = 'blocks-search'
+  const card = node('BlocksProductCard', `${c}-card`, {}, [
+    node('BlocksCardImage', `${c}-card-image`),
+    node('BlocksCardBadge', `${c}-card-badge`),
+    node('BlocksGroup', `${c}-card-details`, { _name: 'Details', gap: 4 }, [
+      node('BlocksCardTitle', `${c}-card-title`),
+      node('BlocksCardPrice', `${c}-card-price`),
+      node('BlocksCardRating', `${c}-card-rating`),
+    ]),
+  ])
+  return node('BlocksMainSearch', `${c}-main`, { gap: 32, paddingTop: 40, paddingBottom: 64 }, [
+    node(
+      'BlocksGroup',
+      `${c}-top`,
+      { _name: 'Search', width: 'fill', mobileWidth: 'fill', maxWidth: 640, gap: 16 },
+      [
+        node('BlocksHeading', `${c}-heading`, { text: 'Search', size: 'h1' }),
+        node('BlocksSearchBox', `${c}-box`, { width: 'fill' }),
+      ],
+    ),
+    node(
+      'BlocksGroup',
+      `${c}-toolbar`,
+      {
+        _name: 'Toolbar',
+        direction: 'row',
+        justify: 'between',
+        align: 'center',
+        wrap: true,
+        stackOnPhone: false,
+        gap: 12,
+      },
+      [node('BlocksProductCount', `${c}-count`), node('BlocksSortSelect', `${c}-sort`)],
+    ),
+    node(
+      'BlocksGroup',
+      `${c}-listing`,
+      { _name: 'Listing', direction: 'row', align: 'start', gap: 40 },
+      [
+        node(
+          'BlocksGroup',
+          `${c}-filters`,
+          { _name: 'Filters', width: 'fill', mobileWidth: 'fill', maxWidth: 260 },
+          [node('BlocksFacetFilters', `${c}-facets`, { width: 'fill' })],
+        ),
+        node(
+          'BlocksGroup',
+          `${c}-results`,
+          { _name: 'Results', width: 'fill', mobileWidth: 'fill', gap: 24 },
+          [
+            node('BlocksActiveFilters', `${c}-active`),
+            node('BlocksResultsGrid', `${c}-grid`, {}, [card]),
+            node('BlocksEmptyState', `${c}-empty`, {}, [
+              node('BlocksHeading', `${c}-empty-heading`, {
+                text: 'No results',
+                size: 'h3',
+                alignment: 'center',
+              }),
+              text(
+                `${c}-empty-text`,
+                '<p>Check the spelling, try fewer words, or browse the shop.</p>',
+              ),
+              node('BlocksButton', `${c}-empty-button`, {
+                label: 'Shop all',
+                href: '/collections/all',
+              }),
+            ]),
+            node('BlocksPagination', `${c}-pages`, { width: 'fill' }),
+          ],
+        ),
+      ],
+    ),
+  ])
+}
+
 /** Each resource template's Blocks main section; more join as they are built. */
 const MAIN: Partial<Record<TemplateKey, () => StoredBlock>> = {
   product: mainProduct,
   collection: mainCollection,
   cart: mainCart,
+  search: mainSearch,
 }
 
 /** The templates a Blocks theme draws as Blocks sections when it has no row for them. */

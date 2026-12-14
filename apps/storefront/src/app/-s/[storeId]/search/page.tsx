@@ -12,6 +12,7 @@ import SearchBeacon from '@/components/analytics/search-beacon'
 import MainSearch from '@/components/search/main-search'
 import { SEARCH_SORTS } from '@/data/browse'
 import { SEARCH_PER_PAGE, searchContent } from '@/data/search'
+import { blocksBrowseView } from '@/lib/blocks-browse-view'
 import { listCardProducts } from '@/lib/catalog'
 import { digest } from '@/lib/liquid-cache'
 import { storeRead } from '@/lib/store-cache'
@@ -66,6 +67,21 @@ export default async function SearchPage({ params, searchParams }: Params) {
     : { result: null, products: [] }
   const rendered = await renderTemplate(storeId, 'search', {
     view: text(query.view) || undefined,
+    // The Blocks theme's search page blocks draw the same results from plain data.
+    browseView: blocksBrowseView({
+      kind: 'search',
+      path: '/search',
+      q,
+      title: q ? searchContent.titleFor(q) : searchContent.title,
+      products,
+      result,
+      filters,
+      sort,
+      defaultSort: 'relevance',
+      sorts: SEARCH_SORTS,
+      page,
+      perPage: SEARCH_PER_PAGE,
+    }),
     renderers: {
       MainSearch: (settings) => (
         <MainSearch

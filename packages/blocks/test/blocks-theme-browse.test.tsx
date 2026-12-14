@@ -89,4 +89,27 @@ describe('Blocks collection page', () => {
     expect(html(section())).toBe('')
     expect(html(section(), { designMode: true })).toContain('Shown on collection and search pages')
   })
+
+  it('draws a search page with its box, the words searched and the results', () => {
+    const search: Item = {
+      type: 'BlocksMainSearch',
+      props: { ...components.BlocksMainSearch?.defaultProps, id: 'search' },
+    }
+    const out = html(search, { browseView: view({ kind: 'search', q: 'lamzu', path: '/search' }) })
+    expect(BLOCKS_PAGE_SECTIONS).toContain('BlocksMainSearch')
+    expect(out).toContain('data-slot="blocks-main-search"')
+    expect(out).toContain('value="lamzu"')
+    expect(out).toContain('30 results for “lamzu”')
+    expect(out.match(/data-slot="product-card"/g)).toHaveLength(2)
+  })
+
+  it('offers predictive search as a block with a search field', () => {
+    const out = html({
+      type: 'BlocksPredictiveSearch',
+      props: { ...components.BlocksPredictiveSearch?.defaultProps, id: 'ps' },
+    })
+    expect(out).toContain('data-slot="predictive-search"')
+    expect(out).toContain('action="/search"')
+    expect(out).toContain('name="q"')
+  })
 })
