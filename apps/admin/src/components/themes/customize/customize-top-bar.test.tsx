@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ComponentProps } from 'react'
 import { describe, expect, it, vi } from 'vitest'
@@ -20,10 +20,11 @@ vi.mock('@/lib/customize-puck', async (original) => ({
 vi.mock('./zoom-menu', () => ({ default: () => null }))
 vi.mock('./editor-more-menu', () => ({ default: () => null }))
 vi.mock('./command-bar', () => ({ default: () => null }))
+vi.mock('./editor-leave-dialog', () => ({ default: () => null }))
 
 function setup(props: Partial<ComponentProps<typeof CustomizeTopBar>>) {
   const handlers = {
-    onSave: vi.fn(),
+    onSave: vi.fn().mockResolvedValue(true),
     onPublish: vi.fn(),
     onDiscard: vi.fn(),
     onDevice: vi.fn(),
@@ -56,14 +57,14 @@ function setup(props: Partial<ComponentProps<typeof CustomizeTopBar>>) {
 
 const button = (name: string) => screen.queryByRole('button', { name })
 
-describe('CustomizeTopBar: "Save | ▾" (Figma "Editor sidebars · Shopify copy", frame 10)', () => {
+describe('CustomizeTopBar: "Save | ▾" (Figma "Editor sidebars · Shopify copy", frame 13)', () => {
   it('shows Save waiting for a change on a draft theme, Publish in its ▾', async () => {
     const { onPublish, user } = setup({})
     expect((button(copy.save) as HTMLButtonElement).disabled).toBe(true)
     expect(button(copy.publish)).toBeNull()
     expect(screen.getByText(themesContent.editor.draft)).toBeTruthy()
     await user.click(button(copy.saveMenu) as HTMLElement)
-    await user.click(await screen.findByRole('menuitem', { name: copy.publish }))
+    await user.click(await screen.findByRole('menuitem', { name: /^Publish/ }))
     expect(onPublish).toHaveBeenCalled()
   })
 
@@ -76,18 +77,31 @@ describe('CustomizeTopBar: "Save | ▾" (Figma "Editor sidebars · Shopify copy"
     expect(onSave).toHaveBeenCalled()
   })
 
-  it('on the live theme one Save commits the changes, with no ▾', async () => {
+  it('on the live theme Save commits the changes; the ▾ has no Publish', async () => {
     const { onSave, onPublish, user } = setup({ live: true, dirty: true })
-    expect(button(copy.saveMenu)).toBeNull()
     await user.click(button(copy.save) as HTMLElement)
     expect(onSave).toHaveBeenCalled()
     expect(onPublish).not.toHaveBeenCalled()
+    await user.click(button(copy.saveMenu) as HTMLElement)
+    expect(await screen.findByRole('menuitem', { name: copy.saveAndPreview })).toBeTruthy()
+    expect(screen.queryByRole('menuitem', { name: /^Publish/ })).toBeNull()
   })
 
-  it('hides Publish from members who may not publish', () => {
-    setup({ canPublish: false, dirty: true })
-    expect(button(copy.saveMenu)).toBeNull()
-    expect(button(copy.save)).toBeTruthy()
+  it('hides Publish from members who may not publish', async () => {
+    const { user } = setup({ canPublish: false, dirty: true })
+    await user.click(button(copy.saveMenu) as HTMLElement)
+    await screen.findByRole('menu')
+    expect(screen.queryByRole('menuitem', { name: /^Publish/ })).toBeNull()
+  })
+
+  it('discards only after the confirm, and only with changes', async () => {
+    const { onDiscard, user } = setup({ dirty: true })
+    await user.click(button(copy.saveMenu) as HTMLElement)
+    await user.click(await screen.findByRole('menuitem', { name: copy.discardChanges }))
+    expect(onDiscard).not.toHaveBeenCalled()
+    const dialog = await screen.findByRole('alertdialog')
+    await user.click(within(dialog).getByRole('button', { name: copy.discardConfirm }))
+    expect(onDiscard).toHaveBeenCalled()
   })
 
   it('saves on Ctrl/⌘ + S only when something changed, and switches device on 1 2 3', () => {
@@ -196,7 +210,7 @@ function TopBar() {
       aiConnected={false}
       record={{ id: 't1', name: 'Copy of Waimers', role: 'unpublished' } as ThemeItem}
       pages={[]}
-      onSave={vi.fn()}
+      onSave={vi.fn().mockResolvedValue(true)}
       onPublish={vi.fn()}
       onDiscard={vi.fn()}
       onDevice={vi.fn()}

@@ -42,13 +42,10 @@ async function open() {
     <EditorToolsContext value={tools}>
       <EditorMoreMenu
         record={record}
-        dirty={false}
-        saving={false}
         codeHref="/code"
         previewHref="/preview"
         aiConnected={false}
         preview={{ mode: 'light', darkMode: false, onMode: vi.fn() }}
-        onDiscard={vi.fn()}
         onRecord={vi.fn()}
       />
     </EditorToolsContext>,
@@ -58,20 +55,23 @@ async function open() {
   return { tools, user }
 }
 
-describe('Editor ⋯ menu (Figma 1232:354)', () => {
-  it('has Preview, Version history, shortcuts and Edit code; the rest under More', async () => {
+describe('Editor ⋯ menu (frame 12)', () => {
+  it('is one menu without submenus: Preview store, Version history, shortcuts, Help, Edit code', async () => {
     await open()
     for (const name of [
-      menu.previewTab,
+      menu.previewStore,
       bar.versions,
       menu.shortcuts,
+      menu.help,
       bar.editCode,
-      menu.moreItems,
+      menu.rename,
+      menu.duplicate,
     ])
       expect(screen.getByRole('menuitem', { name: new RegExp(name) })).toBeTruthy()
-    expect(screen.getByRole('menuitem', { name: menu.previewTab }).getAttribute('href')).toBe(
+    expect(screen.getByRole('menuitem', { name: menu.previewStore }).getAttribute('href')).toBe(
       '/preview',
     )
+    expect(screen.queryByRole('menuitem', { name: bar.discard })).toBeNull()
   })
 
   it('opens Version history as the side panel', async () => {
@@ -80,10 +80,9 @@ describe('Editor ⋯ menu (Figma 1232:354)', () => {
     expect(tools.setVersionsOpen).toHaveBeenCalledWith(true)
   })
 
-  it('duplicates the theme from More', async () => {
+  it('duplicates the theme', async () => {
     await open()
-    fireEvent.click(screen.getByRole('menuitem', { name: menu.moreItems }))
-    fireEvent.click(await screen.findByRole('menuitem', { name: menu.duplicate }))
+    fireEvent.click(screen.getByRole('menuitem', { name: menu.duplicate }))
     expect(themes.duplicate).toHaveBeenCalledWith({ id: 't1' })
   })
 })

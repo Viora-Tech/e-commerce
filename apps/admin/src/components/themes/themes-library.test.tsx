@@ -54,7 +54,7 @@ describe('ThemesLibrary publish', () => {
     expect(themes.publish).not.toHaveBeenCalled()
     const dialog = await screen.findByRole('alertdialog')
     expect(within(dialog).getByText(copy.title('Diwali'))).toBeTruthy()
-    expect(within(dialog).getByText(copy.body('Zero Drift', 'www.waimers.in'))).toBeTruthy()
+    expect(within(dialog).getByText(copy.body('Diwali', 'Zero Drift'))).toBeTruthy()
     await user.click(within(dialog).getByRole('button', { name: copy.publish }))
     expect(themes.publish).toHaveBeenCalledWith({ id: initial[1]?.id })
   })

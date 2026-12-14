@@ -3,12 +3,15 @@
 import {
   Braces,
   Copy,
-  ExternalLink,
+  Eye,
+  FullViewIcon,
   HelpCircle,
   History,
-  InfoIcon,
+  Keyboard,
+  Moon,
   MoreHorizontal,
   Pencil,
+  Sun,
 } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import {
@@ -20,9 +23,6 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@commerce/ui/shadcn/dropdown-menu'
 import { useState } from 'react'
@@ -48,8 +48,6 @@ import { EDITOR_HELP_URL } from './customize-rail'
 type EditorMoreMenuProps = {
   /** The theme being edited: its name, Live or not and last save show at the foot. */
   record: ThemeItem
-  dirty: boolean
-  saving: boolean
   /** This theme's Edit code page (Figma 699:93894). */
   codeHref: string
   /** The storefront preview of this page ("Preview in new tab"). */
@@ -58,7 +56,6 @@ type EditorMoreMenuProps = {
   aiConnected: boolean
   /** The preview's light or dark look; the switch shows only when the theme has a dark mode. */
   preview: { mode: 'light' | 'dark'; darkMode: boolean; onMode: (mode: 'light' | 'dark') => void }
-  onDiscard: () => void
   /** The theme was renamed here. */
   onRecord: (record: ThemeItem) => void
 }
@@ -66,20 +63,19 @@ type EditorMoreMenuProps = {
 const ICON = 'size-4 text-muted-foreground'
 
 /**
- * The top bar's ⋯ menu (Figma 1232:354): Audit with its count, Version history, Keyboard
- * shortcuts and Preview in new tab; then Edit code, Full view, Discard and "More" (Rename and
- * Duplicate theme, the real-page canvas, light/dark preview, Help), so the menu fits a laptop
- * window; the theme's name with Live and when it was last saved at the foot.
+ * The top bar's ⋯ menu, Shopify's (Figma "Editor sidebars · Shopify copy", frame 12): one short
+ * menu, icon and words, no submenus, 15rem, anchored to the right edge: Preview store, Version
+ * history, Keyboard shortcuts (?), Help docs; then the theme tools (Edit code, Rename, Duplicate);
+ * then the editor's views (Audit with its count, Full view, the real-page canvas, light/dark
+ * preview); the theme's name with Live and when it was last saved at the foot. Discard moved to
+ * the Save ▾ menu.
  */
 export default function EditorMoreMenu({
   record,
-  dirty,
-  saving,
   codeHref,
   previewHref,
   aiConnected,
   preview,
-  onDiscard,
   onRecord,
 }: EditorMoreMenuProps) {
   // Hooks
@@ -137,68 +133,63 @@ export default function EditorMoreMenu({
             </Button>
           }
         />
-        <DropdownMenuContent align="end" className="min-w-60">
-          <AuditMenuItem onSelect={() => openPanel('audit')} />
+        <DropdownMenuContent align="end" className="w-60">
+          <DropdownMenuItem render={<a href={previewHref} target="_blank" rel="noreferrer" />}>
+            <Eye aria-hidden className={ICON} />
+            {menu.previewStore}
+          </DropdownMenuItem>
           <DropdownMenuItem onClick={() => tools.setVersionsOpen(true)}>
             <History aria-hidden className={ICON} />
             {copy.versions}
           </DropdownMenuItem>
           <DropdownMenuItem onClick={tools.openShortcuts}>
-            <HelpCircle aria-hidden className={ICON} />
+            <Keyboard aria-hidden className={ICON} />
             {menu.shortcuts}
             <DropdownMenuShortcut>?</DropdownMenuShortcut>
           </DropdownMenuItem>
-          <DropdownMenuItem render={<a href={previewHref} target="_blank" rel="noreferrer" />}>
-            <ExternalLink aria-hidden className={ICON} />
-            {menu.previewTab}
+          <DropdownMenuItem render={<a href={EDITOR_HELP_URL} target="_blank" rel="noreferrer" />}>
+            <HelpCircle aria-hidden className={ICON} />
+            {menu.help}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem render={<Link href={codeHref} />}>
             <Braces aria-hidden className={ICON} />
             {copy.editCode}
           </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => setRenaming(true)}>
+            <Pencil aria-hidden className={ICON} />
+            {menu.rename}
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => void handleDuplicate()}>
+            <Copy aria-hidden className={ICON} />
+            {menu.duplicate}
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <AuditMenuItem onSelect={() => openPanel('audit')} />
           <DropdownMenuItem onClick={() => view.setFull(true)}>
+            <FullViewIcon aria-hidden className={ICON} />
             {viewCopy.fullView}
             <DropdownMenuShortcut>\</DropdownMenuShortcut>
           </DropdownMenuItem>
-          <DropdownMenuItem disabled={!dirty || saving} onClick={onDiscard}>
-            {copy.discard}
-          </DropdownMenuItem>
-          <DropdownMenuSub>
-            <DropdownMenuSubTrigger>{menu.moreItems}</DropdownMenuSubTrigger>
-            <DropdownMenuSubContent className="min-w-52">
-              <DropdownMenuItem onClick={() => setRenaming(true)}>
-                <Pencil aria-hidden className={ICON} />
-                {menu.rename}
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => void handleDuplicate()}>
-                <Copy aria-hidden className={ICON} />
-                {menu.duplicate}
-              </DropdownMenuItem>
-              {scripts || preview.darkMode ? <DropdownMenuSeparator /> : null}
-              {scripts ? (
-                <DropdownMenuCheckboxItem
-                  checked={scripts.on}
-                  onCheckedChange={(on) => scripts.setOn(on)}
-                  title={scriptsCopy.scriptsOn}
-                >
-                  {scriptsCopy.scripts}
-                </DropdownMenuCheckboxItem>
-              ) : null}
-              {preview.darkMode ? (
-                <DropdownMenuItem onClick={() => preview.onMode(nextMode)}>
-                  {nextMode === 'dark' ? copy.previewDark : copy.previewLight}
-                </DropdownMenuItem>
-              ) : null}
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                render={<a href={EDITOR_HELP_URL} target="_blank" rel="noreferrer" />}
-              >
-                <InfoIcon aria-hidden className={ICON} />
-                {menu.help}
-              </DropdownMenuItem>
-            </DropdownMenuSubContent>
-          </DropdownMenuSub>
+          {scripts ? (
+            <DropdownMenuCheckboxItem
+              checked={scripts.on}
+              onCheckedChange={(on) => scripts.setOn(on)}
+              title={scriptsCopy.scriptsOn}
+            >
+              {scriptsCopy.scripts}
+            </DropdownMenuCheckboxItem>
+          ) : null}
+          {preview.darkMode ? (
+            <DropdownMenuItem onClick={() => preview.onMode(nextMode)}>
+              {nextMode === 'dark' ? (
+                <Moon aria-hidden className={ICON} />
+              ) : (
+                <Sun aria-hidden className={ICON} />
+              )}
+              {nextMode === 'dark' ? copy.previewDark : copy.previewLight}
+            </DropdownMenuItem>
+          ) : null}
           <DropdownMenuSeparator />
           <DropdownMenuGroup>
             <DropdownMenuLabel className="flex flex-col gap-0.5 font-normal">

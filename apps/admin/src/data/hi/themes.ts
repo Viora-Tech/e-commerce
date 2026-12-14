@@ -210,6 +210,21 @@ export default [
     appEmbeds: 'ऐप एम्बेड',
     previewDark: 'डार्क मोड में प्रीव्यू',
     previewLight: 'लाइट मोड में प्रीव्यू',
+    publishHint: 'इस थीम को लाइव करें',
+    saveAndPreview: 'सेव करके प्रीव्यू देखें',
+    saveKeys: 'Ctrl S',
+    discardChanges: 'बदलाव रद्द करें',
+    discardTitle: 'बिना सेव किए बदलाव रद्द करें?',
+    discardBody: 'पिछली बार सेव करने के बाद का हर बदलाव चला जाएगा। इसे वापस नहीं लाया जा सकता।',
+    discardConfirm: 'बदलाव रद्द करें',
+    leave: {
+      title: 'आपके बदलाव सेव नहीं हुए हैं',
+      body: 'जाने से पहले इन्हें सेव करें या रद्द करें। ये सिर्फ़ इस थीम पर हैं और अभी लाइव नहीं हैं।',
+      bodyLive: 'जाने से पहले इन्हें सेव करें या रद्द करें। सेव करते ही ये आपके लाइव स्टोर पर दिखेंगे।',
+      discard: 'रद्द करके जाएँ',
+      keep: 'एडिट जारी रखें',
+      save: 'सेव करके जाएँ',
+    },
   }),
   translation(customizeContent.rail, {
     label: 'एडिटर पैनल',
@@ -588,16 +603,12 @@ export default [
   }),
   translation(customizeContent.publishDialog, {
     title: (name: string) => `${name} पब्लिश करें?`,
-    body: (live: string, domain: string) =>
-      `यह ${domain} पर ${live} की जगह लेगा। विज़िटर को तुरंत दिखेगा।`,
-    bodyNoLive: (domain: string) => `यह ${domain} पर लाइव होगा। विज़िटर को तुरंत दिखेगा।`,
-    liveNow: 'अभी लाइव',
-    after: 'पब्लिश के बाद',
-    saveFirst: 'पब्लिश करने से पहले आपके बदलाव सेव करने होंगे। हम पहले उन्हें सेव कर देंगे।',
-    goBack: 'आप कभी भी वर्शन हिस्ट्री से वापस जा सकते हैं।',
+    body: (name: string, live: string) =>
+      `${name} आपकी लाइव थीम बनेगी। अभी की लाइव थीम ${live} आपकी थीम लाइब्रेरी में चली जाएगी, और आप उसे कभी भी फिर से पब्लिश कर सकते हैं।`,
+    bodyNoLive: (name: string) => `${name} आपकी लाइव थीम बनेगी। विज़िटर को तुरंत दिखेगी।`,
+    saveFirst: 'बिना सेव किए बदलाव पहले सेव होंगे।',
     cancel: 'रद्द करें',
     publish: 'पब्लिश करें',
-    saveAndPublish: 'सेव करके पब्लिश करें',
   }),
   translation(customizeContent.addSection, {
     search: 'सेक्शन खोजें',

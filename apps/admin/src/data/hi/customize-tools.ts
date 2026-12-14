@@ -60,9 +60,8 @@ export default [
     keys: { move: 'चुनें', run: 'चलाएँ', close: 'बंद करें' },
   }),
   translation(customizeToolsContent.menu, {
-    previewTab: 'नए टैब में प्रीव्यू',
+    previewStore: 'स्टोर का प्रीव्यू',
     shortcuts: 'कीबोर्ड शॉर्टकट',
-    moreItems: 'और',
     rename: 'थीम का नाम बदलें',
     duplicate: 'थीम की कॉपी बनाएँ',
     duplicated: (name: string) => `${name} बन गई। यह आपकी थीम लाइब्रेरी में है।`,

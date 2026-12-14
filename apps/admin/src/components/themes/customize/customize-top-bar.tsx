@@ -30,6 +30,7 @@ import { useEditorKeys } from '@/lib/use-editor-keys'
 import type { PreviewDevice } from '../theme-preview'
 import type { ThemeItem } from '../theme-types'
 import CommandBar from './command-bar'
+import EditorLeaveDialog from './editor-leave-dialog'
 import EditorMoreMenu from './editor-more-menu'
 import InspectorToggle from './inspector-toggle'
 import SaveSplitButton from './save-split-button'
@@ -58,8 +59,9 @@ type CustomizeTopBarProps = {
   /** An AI gateway is set up: "AI connected" shows in the ⋯ menu. */
   aiConnected: boolean
   onDevice: (device: PreviewDevice) => void
-  onDiscard: () => void
-  onSave: () => void
+  onDiscard: () => void | Promise<void>
+  /** Saves; resolves true when it worked. */
+  onSave: () => Promise<boolean>
   onPublish: () => void
   /** The theme being edited, for the ⋯ menu's foot, Rename and Duplicate. */
   record: ThemeItem
@@ -87,7 +89,8 @@ const ICON_BUTTON =
  * Inspector arrow, the device switch, the zoom readout, undo, redo, the save status (or "Viewing
  * an old version" while Version history shows one), ⋯ and "Save | ▾" on the right. Save waits for
  * a change; on a draft theme the ▾ holds Publish, which saves first. On the live theme saving is
- * going live. Preview, full view, light/dark preview, the store-page canvas and Audit are in ⋯.
+ * going live. Preview, full view, light/dark preview, the store-page canvas and Audit are in ⋯;
+ * Save and preview and Discard are in the Save ▾. Leaving by a link with unsaved changes asks first.
  */
 export default function CustomizeTopBar({
   name,
@@ -129,7 +132,7 @@ export default function CustomizeTopBar({
       tools.setCommandOpen(!tools.commandOpen)
     } else if (key === 'save') {
       e.preventDefault()
-      if (dirty && !saving && !publishing) onSave()
+      if (dirty && !saving && !publishing) void onSave()
     } else if (key === 'desktop' || key === 'tablet' || key === 'mobile') {
       onDevice(key)
     }
@@ -228,13 +231,10 @@ export default function CustomizeTopBar({
         )}
         <EditorMoreMenu
           record={record}
-          dirty={dirty}
-          saving={saving}
           codeHref={codeHref}
           previewHref={previewHref}
           aiConnected={aiConnected}
           preview={preview}
-          onDiscard={onDiscard}
           onRecord={onRecord}
         />
         <SaveSplitButton
@@ -244,10 +244,13 @@ export default function CustomizeTopBar({
           publishing={publishing}
           canPublish={canPublish}
           codeDrafts={codeDrafts}
+          previewHref={previewHref}
           onSave={onSave}
           onPublish={onPublish}
+          onDiscard={onDiscard}
         />
       </div>
+      <EditorLeaveDialog dirty={dirty} live={live} onSave={onSave} onDiscard={onDiscard} />
       <CommandBar
         pages={pages}
         onTemplate={onTemplate}

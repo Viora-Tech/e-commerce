@@ -510,16 +510,13 @@ export const customizeContent = {
   /** Publish confirmation (Figma 697:3994). */
   publishDialog: {
     title: (name: string) => `Publish ${name}?`,
-    body: (live: string, domain: string) =>
-      `It replaces ${live} on ${domain}. Visitors see it right away.`,
-    bodyNoLive: (domain: string) => `It goes live on ${domain}. Visitors see it right away.`,
-    liveNow: 'Live now',
-    after: 'After publishing',
-    saveFirst: 'Save your changes before publishing. We save them first.',
-    goBack: 'You can go back from Version history at any time.',
+    /** Figma frame 20: one line naming the theme that stops being live. */
+    body: (name: string, live: string) =>
+      `${name} becomes your live theme. Your current live theme, ${live}, moves to your theme library, and you can publish it again at any time.`,
+    bodyNoLive: (name: string) => `${name} becomes your live theme. Visitors see it right away.`,
+    saveFirst: 'Unsaved changes are saved first.',
     cancel: 'Cancel',
     publish: 'Publish',
-    saveAndPublish: 'Save and publish',
   },
   clipboard: {
     copied: (name: string) => `${name} copied`,

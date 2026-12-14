@@ -76,6 +76,23 @@ export const inspectorContent = {
     appEmbeds: 'App embeds',
     previewDark: 'Preview in dark mode',
     previewLight: 'Preview in light mode',
+    /** The Save ▾ menu (Figma frame 13). */
+    publishHint: 'Make this theme live',
+    saveAndPreview: 'Save and preview',
+    saveKeys: 'Ctrl S',
+    discardChanges: 'Discard changes',
+    discardTitle: 'Discard unsaved changes?',
+    discardBody: 'Every change since your last save is lost. This cannot be undone.',
+    discardConfirm: 'Discard changes',
+    /** Leaving the editor with unsaved changes (Figma frame 21). */
+    leave: {
+      title: 'You have unsaved changes',
+      body: 'Save them before you leave, or discard them. They are only on this theme and are not live yet.',
+      bodyLive: 'Save them before you leave, or discard them. Saving puts them on your live store.',
+      discard: 'Discard and leave',
+      keep: 'Keep editing',
+      save: 'Save and leave',
+    },
   },
   image: {
     choose: 'Choose image',

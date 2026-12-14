@@ -132,16 +132,14 @@ describe('TemplateList', () => {
     expect(props.onPick).not.toHaveBeenCalled()
   })
 
-  it('offers New page and the keys in the top bar popover, not in the Pages panel', async () => {
+  it('offers New page in the top bar popover, not in the Pages panel', async () => {
     const { props, user } = setup()
     await user.click(option(customizeContent.panels.newPage))
     expect(props.onCreate).toHaveBeenCalledWith('page')
-    expect(screen.getByText(copy.keys.move)).toBeTruthy()
   })
 
   it('leaves New page to the Pages panel head when it fills the panel', () => {
     setup({ fill: true })
     expect(screen.queryByRole('option', { name: customizeContent.panels.newPage })).toBeNull()
-    expect(screen.queryByText(copy.keys.move)).toBeNull()
   })
 })

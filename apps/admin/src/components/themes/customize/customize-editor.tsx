@@ -477,7 +477,6 @@ export default function CustomizeEditor({
         open={confirmPublish}
         name={record.name}
         liveName={liveName}
-        domain={store.domain}
         dirty={dirty}
         onOpenChange={setConfirmPublish}
         onConfirm={handlePublish}

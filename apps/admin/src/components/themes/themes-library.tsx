@@ -46,15 +46,6 @@ type ThemesLibraryProps = {
   performance?: WebPerformance | null
 }
 
-/** The storefront's address as the publish confirmation names it (`www.waimers.in`). */
-function hostOf(origin: string): string {
-  try {
-    return new URL(origin).host
-  } catch {
-    return origin
-  }
-}
-
 const THEMES_DOCS_URL = `${siteConfig.urls.docs}/merchant-guide/online-store/themes`
 
 /** Live first, then the library by last saved, as the server orders them. */
@@ -361,7 +352,6 @@ export default function ThemesLibrary({
         open={confirming !== null}
         name={confirming?.name ?? ''}
         liveName={live?.name ?? null}
-        domain={hostOf(origin)}
         dirty={false}
         onOpenChange={(open) => !open && setConfirming(null)}
         onConfirm={handleConfirmPublish}
