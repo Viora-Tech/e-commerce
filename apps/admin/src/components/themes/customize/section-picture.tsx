@@ -11,8 +11,11 @@ type SectionPictureProps = {
   className?: string
 }
 
-/** Below this height-to-width, a section is a band (an announcement bar) and is shown whole. */
-const BAND = 0.3
+/**
+ * Below this height-to-width, a section is a band (an announcement bar, a footer) and a tile
+ * shows it whole; cropped to the tile's shape it lost both sides (a footer's logo and columns).
+ */
+const BAND = 0.5
 
 /** The picture's path; `bun run section-previews` writes both files for every listed type. */
 const src = (type: string, dark: boolean) => `/section-previews/${type}${dark ? '-dark' : ''}.webp`

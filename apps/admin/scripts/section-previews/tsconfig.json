@@ -5,7 +5,8 @@
     "jsx": "react-jsx",
     "types": ["bun"],
     "noEmit": true,
-    "exactOptionalPropertyTypes": false
+    "exactOptionalPropertyTypes": false,
+    "paths": { "@/*": ["../../src/*"] }
   },
   "include": ["*.ts", "*.tsx"]
 }

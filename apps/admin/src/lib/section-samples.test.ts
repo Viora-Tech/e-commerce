@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { sectionSamplesContent as words } from '@/data/section-samples'
-import { sampleCatalog, withSampleContent } from './section-samples'
+import { sampleCatalog, sampleMenu, withSampleContent } from './section-samples'
 
 const ORIGIN = 'http://admin.test'
 
@@ -42,5 +42,15 @@ describe('sampleCatalog', () => {
     expect(products.map((p) => p.title)).toEqual(words.products)
     expect(products[0]?.images[0]?.url).toBe(`${ORIGIN}/section-samples/product-1.svg`)
     expect(collections[0]?.title).toBe(words.collections[0])
+  })
+})
+
+describe('sampleMenu', () => {
+  it('reads Shop, Help, About or Legal by the handle, else sample products', () => {
+    expect(sampleMenu(words, 'footer-help')?.title).toBe(words.menus[1]?.title)
+    expect(sampleMenu(words, 'footer-legal')?.links[0]?.label).toBe(words.menus[3]?.links[0])
+    const category = sampleMenu(words, 'footer-clothing')
+    expect(category?.links).toHaveLength(4)
+    expect(words.products).toContain(category?.links[0]?.label)
   })
 })

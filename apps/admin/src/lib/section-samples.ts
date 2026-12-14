@@ -85,10 +85,38 @@ export function sampleCatalog(words: SectionSamplesCopy, origin: string) {
   return { products, collections, articles }
 }
 
+/** Which sample menu a Menu block's handle reads, by its words. */
+const MENU_WORDS = [/shop/i, /help|support/i, /about|company/i, /legal|polic/i]
+
+/** A small stable number for a handle, so each one shows the same links every time. */
+const handleHash = (handle: string) =>
+  [...handle].reduce((sum, ch) => (sum * 31 + ch.charCodeAt(0)) % 9973, 7)
+
+/**
+ * A sample store menu for a Menu block's handle (footer link columns), its links going nowhere:
+ * Shop, Help, About or Legal by the handle's words, else four sample product names (a category
+ * column), starting at a place the handle picks so neighbouring columns differ.
+ */
+export function sampleMenu(words: SectionSamplesCopy, handle: string) {
+  const index = MENU_WORDS.findIndex((pattern) => pattern.test(handle))
+  const named = words.menus[index]
+  if (named)
+    return { title: named.title, links: named.links.map((label) => ({ label, href: '#' })) }
+  const start = handleHash(handle) % words.products.length
+  const links = [0, 1, 2, 3].map((i) => ({
+    label: words.products[(start + i) % words.products.length] ?? '',
+    href: '#',
+  }))
+  return { title: words.collections[0] ?? '', links }
+}
+
 /** The blocks config a preview renders with: the sample catalogue instead of the store's. */
 export function sampleBlocksConfig(words: SectionSamplesCopy, origin: string): BlocksConfig {
   const { products, collections, articles } = sampleCatalog(words, origin)
   return createBlocksConfig(async ({ limit }) => products.slice(0, limit), {
+    // The Blocks theme's footer and header: sample menus and the sample brand's name.
+    loadMenu: async (handle) => sampleMenu(words, handle),
+    loadBrand: async () => ({ name: words.vendor, logoUrl: null }),
     loadArticles: async ({ limit }) => articles.slice(0, limit),
     loadCollections: async (handles) =>
       handles.length ? collections.slice(0, handles.length) : collections,
@@ -229,6 +257,8 @@ export function withSampleContent<T>(
     if (Array.isArray(value)) return value.map((v) => fill(v, key))
     if (value && typeof value === 'object') {
       const obj = value as Record<string, unknown>
+      // A Blocks Logo with no picture shows the (sample) store's name, as a new store's does.
+      if (obj.type === 'BlocksLogo') return obj
       // A picture setting: `{ url, alt }`.
       if (
         'url' in obj &&

@@ -33,6 +33,13 @@ export const sectionSamplesContent = {
   colours: ['Black', 'Sand', 'Olive'],
   size: 'Size',
   sizes: ['Small', 'Large'],
+  /** Store menus for the Blocks theme's Menu blocks (footer link columns): name, then links. */
+  menus: [
+    { title: 'Shop', links: ['New in', 'Bestsellers', 'Gifts', 'Sale'] },
+    { title: 'Help', links: ['Contact us', 'Shipping', 'Returns', 'FAQ'] },
+    { title: 'About', links: ['Our story', 'Journal', 'Stores', 'Careers'] },
+    { title: 'Legal', links: ['Privacy policy', 'Terms of service', 'Refund policy', 'Cookies'] },
+  ],
 }
 
 export type SectionSamplesCopy = typeof sectionSamplesContent

@@ -1,7 +1,11 @@
 'use client'
 
 import { SECTION_SOURCES } from '@commerce/blocks/puck'
-import { presetPictureKey, presetsFor } from '@commerce/blocks/section-presets'
+import {
+  presetPictureKey,
+  presetsFor,
+  sectionPresetsContent,
+} from '@commerce/blocks/section-presets'
 import { Plus, Trash2 } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import { Button } from '@commerce/ui/shadcn/button'
@@ -27,11 +31,14 @@ type AddPickerPreviewProps = {
   className?: string
 }
 
+type StyleWords = Record<string, Record<string, { label: string; description: string }>>
+
 /**
- * The Add popover's large preview (Figma 1231:163, right), filling the pane above its words: our own sections drawn live with
- * sample content in the theme's colours and fonts (`LiveSectionPreview`), else the picture from
- * `bun run section-previews` or an illustrated stand-in; its
- * name, one line on what it does, the styles it offers, and an Add button.
+ * The Add popover's large preview (Figma 1231:163, right), filling the pane above its words: the
+ * static picture from `bun run section-previews` when the section has one (shown at once, so
+ * moving between rows is instant), else our own section drawn live with sample content in the
+ * theme's colours and fonts (`LiveSectionPreview`), else an illustrated stand-in; its name, one
+ * line on what it does, the styles it offers (their pictures the same way), and an Add button.
  */
 export default function AddPickerPreview({
   item,
@@ -43,6 +50,15 @@ export default function AddPickerPreview({
   // Hooks
   const copy = useCopy(customizeContent.addSection)
   const mineCopy = useCopy(customizeContent.mySections)
+  const styleWords = useCopy(sectionPresetsContent)
+
+  // Helpers
+  /** A style's name and line in the member's language (the blocks package holds the English). */
+  const wordsFor = (
+    sectionType: string,
+    presetId: string,
+    fallback: { label: string; description: string },
+  ) => (styleWords as unknown as StyleWords)[sectionType]?.[presetId] ?? fallback
 
   // Event handlers
   /** A saved section can be deleted from My sections here, as in Shopify's saved list. */
@@ -79,6 +95,7 @@ export default function AddPickerPreview({
     />
   )
   if (type && hasSectionPicture(type)) {
+    // The static picture first: no frame to build, so hovering from row to row is instant.
     picture = (
       <SectionPicture
         type={type}
@@ -87,11 +104,8 @@ export default function AddPickerPreview({
         className="max-h-full w-full rounded-lg border border-border"
       />
     )
-  }
-  // Our own sections are drawn live with sample content in the theme's colours and fonts,
-  // filling the pane; the picture above (or the sketch) stays as the fallback for one that cannot
-  // draw alone.
-  if (type) {
+  } else if (type) {
+    // No picture yet: drawn live with sample content, the sketch above as its fallback.
     picture = (
       <LiveSectionPreview
         key={type}
@@ -114,7 +128,6 @@ export default function AddPickerPreview({
       </span>
     )
   }
-
   return (
     <div className={cn('min-h-0 flex-col gap-3 overflow-y-auto p-3', className)}>
       {/* The preview takes every bit of height the words below leave. */}
@@ -134,44 +147,43 @@ export default function AddPickerPreview({
           <ul className="grid grid-cols-3 gap-2">
             {styles.map((preset) => {
               const key = presetPictureKey(type, preset.id)
+              const { label, description } = wordsFor(type, preset.id, preset)
+              const tile = hasSectionPicture(key) ? (
+                <SectionPicture
+                  type={key}
+                  label={copy.preview.stylePicture(item.label, label)}
+                  fit="tile"
+                  className="size-full"
+                />
+              ) : (
+                <LiveSectionPreview
+                  key={key}
+                  type={type}
+                  presetId={preset.id}
+                  fit="tile"
+                  className="size-full"
+                  fallback={
+                    <SectionPreview type={type} className="size-full rounded-none border-0" />
+                  }
+                />
+              )
               return (
                 <li key={preset.id}>
                   <button
                     type="button"
                     disabled={disabled}
                     onClick={() => onAdd(item, preset.id)}
-                    aria-label={copy.preview.style(preset.label)}
-                    title={preset.description}
+                    aria-label={copy.preview.style(label)}
+                    title={description}
                     className={cn(
                       'group/style flex w-full flex-col gap-1 rounded-md text-left',
                       CHROME_FOCUS,
                     )}
                   >
                     <span className="flex aspect-[128/88] w-full overflow-hidden rounded-md border border-border bg-muted transition-colors group-hover/style:border-primary">
-                      <LiveSectionPreview
-                        key={key}
-                        type={type}
-                        presetId={preset.id}
-                        fit="tile"
-                        className="size-full"
-                        fallback={
-                          hasSectionPicture(key) ? (
-                            <SectionPicture
-                              type={key}
-                              label={copy.preview.stylePicture(item.label, preset.label)}
-                              fit="tile"
-                              className="size-full"
-                            />
-                          ) : (
-                            <SectionPreview
-                              type={type}
-                              className="size-full rounded-none border-0"
-                            />
-                          )
-                        }
-                      />
+                      {tile}
                     </span>
-                    <span className="truncate text-xs text-foreground">{preset.label}</span>
+                    <span className="truncate text-xs text-foreground">{label}</span>
                   </button>
                 </li>
               )

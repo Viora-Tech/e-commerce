@@ -306,3 +306,14 @@ describe('AddPicker theme packs', () => {
     expect(category(G.pageSections)).toBeTruthy()
   })
 })
+
+describe('AddPicker section pictures and styles', () => {
+  it('shows the static pictures of a section and its styles at once, with no live frame', async () => {
+    const { user } = setup({ index: 0 })
+    await user.hover(row('Hero'))
+    const sources = [...document.querySelectorAll('img')].map((img) => img.getAttribute('src'))
+    expect(sources).toContain('/section-previews/Hero.webp')
+    expect(sources).toContain('/section-previews/Hero--split.webp')
+    expect(document.querySelector('iframe')).toBeNull()
+  })
+})

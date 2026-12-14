@@ -1,6 +1,6 @@
 'use client'
 
-import { presetProps } from '@commerce/blocks/section-presets'
+import { firstStyleDiffers, presetProps, presetsFor } from '@commerce/blocks/section-presets'
 import {
   isSectionHidden,
   MAX_BLOCK_DEPTH,
@@ -82,6 +82,8 @@ export default function AddPicker({ mode, zone, group, index, count, onDone }: A
 
   // Helpers
   const labelOf = (type: string) => components[type]?.label ?? readableType(type)
+  const defaultsOf = (type: string) =>
+    (components[type]?.defaultProps ?? {}) as Record<string, unknown>
 
   // Event handlers
   // Past the nesting limit (a saved section or preset with groups inside): refused, as Shopify does.
@@ -105,9 +107,13 @@ export default function AddPicker({ mode, zone, group, index, count, onDone }: A
       if (tooDeep(block)) return
       for (const action of insertCopyActions(target, block, count)) dispatch(action)
       toast.success(mineCopy.added(add.section.name))
-    } else if (presetId) {
-      const defaults = (components[add.type]?.defaultProps ?? {}) as Record<string, unknown>
-      const props = { ...presetProps(add.type, presetId, defaults), id: add.type }
+    } else if (presetId || firstStyleDiffers(add.type, defaultsOf(add.type))) {
+      // A picked style, or a section whose first style is a whole tree (the Blocks footer).
+      const style = presetId ?? presetsFor(add.type)[0]?.id ?? ''
+      const props = {
+        ...presetProps(add.type, style, defaultsOf(add.type), defaultsOf),
+        id: add.type,
+      }
       const block = { type: add.type, props } as TemplateSection
       if (tooDeep(block)) return
       for (const action of insertCopyActions(target, block, count)) dispatch(action)

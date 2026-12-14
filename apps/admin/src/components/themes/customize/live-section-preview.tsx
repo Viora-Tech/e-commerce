@@ -188,9 +188,13 @@ export default function LiveSectionPreview({
   // The section with sample content, through its own resolveData (sample products and posts).
   useEffect(() => {
     let active = true
-    const defaults = (config.components[type as keyof typeof config.components]?.defaultProps ??
-      {}) as Record<string, unknown>
-    const props = presetId ? presetProps(type, presetId, defaults) : defaults
+    const defaultsOf = (t: string) =>
+      (config.components[t as keyof typeof config.components]?.defaultProps ?? {}) as Record<
+        string,
+        unknown
+      >
+    const defaults = defaultsOf(type)
+    const props = presetId ? presetProps(type, presetId, defaults, defaultsOf) : defaults
     // Empty slots get sample blocks first, so their pictures and words are filled too.
     const filled = withSampleContent(
       withSampleBlocks(type, props, config, words),

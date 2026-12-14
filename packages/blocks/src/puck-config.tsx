@@ -63,6 +63,7 @@ export {
 } from './section-settings'
 export {
   BLOCKS_IN_GROUPS,
+  BLOCKS_PAGE_SECTIONS,
   BLOCKS_THEME_SECTIONS,
   type BlocksBrandLoader,
   type BlocksMenuLoader,
