@@ -36,6 +36,13 @@ export const blocksThemeContent = {
     BlocksNewsletter: 'Newsletter',
     BlocksImage: 'Image',
     BlocksIcon: 'Icon',
+    BlocksCardImage: 'Card image',
+    BlocksCardTitle: 'Card title',
+    BlocksCardPrice: 'Card price',
+    BlocksCardRating: 'Card rating',
+    BlocksCardBadge: 'Card badge',
+    BlocksCardSwatches: 'Card swatches',
+    BlocksCardQuickAdd: 'Quick add',
   },
   fields: {
     content: 'Blocks',

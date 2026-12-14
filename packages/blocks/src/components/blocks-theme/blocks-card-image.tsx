@@ -1,0 +1,101 @@
+'use client'
+
+import { type PointerEvent, useState } from 'react'
+import { blocksCardContent as copy } from '../../data/blocks-theme-card'
+import Picture from '../picture'
+import ProductImagePlaceholder from '../product-image-placeholder'
+import BlocksCardHint from './blocks-card-hint'
+import { cardProductOf, useCardScope } from './blocks-card-scope'
+import { CARD_RADIUS, CARD_RATIO, MEDIA } from './blocks-card-styles'
+
+export type CardImageHover = 'swap' | 'zoom' | 'none'
+
+type BlocksCardImageProps = {
+  /** In the theme editor (a hint shows outside a card). */
+  editing?: boolean | undefined
+  /** On hover: the second picture fades in, the picture zooms a little, or nothing. */
+  hover?: CardImageHover | undefined
+  /** Moving the pointer across the picture steps through the product's pictures. */
+  scrub?: boolean | undefined
+}
+
+/** The pointer's share of the box's width as a picture index. */
+const indexAt = (event: PointerEvent<HTMLElement>, count: number) => {
+  const box = event.currentTarget.getBoundingClientRect()
+  const share = box.width > 0 ? (event.clientX - box.left) / box.width : 0
+  return Math.min(count - 1, Math.max(0, Math.floor(share * count)))
+}
+
+/**
+ * The card's picture (Horizon's card gallery): the product's first picture in the card's shape,
+ * the second fading in on hover, or, with Scrub on, the picture under the pointer's position. It
+ * links to the product too, out of the tab order (the title is the link to tab to).
+ */
+export default function BlocksCardImage({
+  editing = false,
+  hover = 'swap',
+  scrub = false,
+}: BlocksCardImageProps) {
+  // Hooks
+  const scope = useCardScope()
+  const [index, setIndex] = useState(0)
+
+  // Event handlers
+  const handleMove = (event: PointerEvent<HTMLElement>) => {
+    const count = scope.product?.images.length ?? 0
+    if (count > 1) setIndex(indexAt(event, count))
+  }
+  const handleLeave = () => setIndex(0)
+
+  // Early returns
+  if (!scope.inCard) return editing ? <BlocksCardHint text={copy.hints.outsideCard} /> : null
+  const product = cardProductOf(scope)
+  if (!product) return null
+
+  // Render logic
+  const box = `${MEDIA.box} ${CARD_RATIO[scope.ratio] ?? CARD_RATIO.square} ${CARD_RADIUS[scope.radius] ?? ''} ${hover === 'zoom' ? MEDIA.zoom : ''}`
+  if (product === 'sample') {
+    return (
+      <div data-card-media="" className={box}>
+        <div className={MEDIA.placeholder}>
+          <ProductImagePlaceholder />
+        </div>
+      </div>
+    )
+  }
+  const images = product.images.filter((i) => !i.contentType?.startsWith('video/'))
+  const scrubbing = scrub && images.length > 1
+  const first = images[scrubbing ? index : 0]
+  const second = !scrubbing && hover === 'swap' ? images[1] : undefined
+
+  return (
+    <a
+      href={`/products/${product.handle}`}
+      data-card-media=""
+      tabIndex={-1}
+      className={box}
+      onPointerMove={scrubbing ? handleMove : undefined}
+      onPointerLeave={scrubbing ? handleLeave : undefined}
+    >
+      {first ? (
+        <Picture image={first} alt={first.alt || product.title} sizes={scope.sizes} fill />
+      ) : (
+        <span className={MEDIA.placeholder}>
+          <ProductImagePlaceholder />
+        </span>
+      )}
+      {second ? (
+        <span className={`absolute inset-0 ${MEDIA.second}`}>
+          <Picture image={second} alt="" sizes={scope.sizes} fill ariaHidden />
+        </span>
+      ) : null}
+      {scrubbing ? (
+        <span className={MEDIA.dots}>
+          {images.map((image, i) => (
+            <span key={image.url} className={i === index ? MEDIA.dotOn : MEDIA.dot} />
+          ))}
+        </span>
+      ) : null}
+    </a>
+  )
+}

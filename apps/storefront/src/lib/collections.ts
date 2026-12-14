@@ -15,6 +15,7 @@ import {
 } from '@commerce/db'
 import type { RichTextValue } from '@commerce/richtext'
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { cardSwatches } from './card-swatches'
 import {
   campaignFor,
   cardPreorder,
@@ -169,6 +170,7 @@ async function listCollectionProducts(
       title: product.title,
       vendor: product.vendor,
       productType: product.productType,
+      createdAt: product.createdAt,
       launchAt: product.launchAt,
       preorderEnabled: product.preorderEnabled,
       preorderShipDate: product.preorderShipDate,
@@ -224,6 +226,7 @@ async function listCollectionProducts(
     .where(and(inArray(productMedia.productId, ids), sql`${productMedia.position} < 2`))
     .orderBy(asc(productMedia.position))
   const ratings = await cardRatings(tx, ids)
+  const swatches = await cardSwatches(tx, ids)
   const campaigns = await storefrontCampaigns(
     tx,
     rows.map((r) => r.preorderCampaignId),
@@ -246,6 +249,8 @@ async function listCollectionProducts(
       variantPrices: variantPrices(vs),
       preorder: cardPreorder(p, vs, campaignFor(campaigns, p)),
       rating: ratings.get(p.id) ?? null,
+      createdAt: p.createdAt?.toISOString() ?? null,
+      swatches: swatches.get(p.id) ?? null,
       images: images
         .filter((i) => i.productId === p.id)
         .map((i) => ({

@@ -3,16 +3,14 @@ import BlocksBadge, { type BadgeVariant } from '../components/blocks-theme/block
 import BlocksCollectionCard, {
   type CollectionTextPosition,
 } from '../components/blocks-theme/blocks-collection-card'
-import BlocksProductCard, {
-  type CardOptions,
-  type CardRatio,
-} from '../components/blocks-theme/blocks-product-card'
+import type { CardRatio } from '../components/blocks-theme/blocks-product-card'
 import BlocksProductGrid, {
   type ProductGridLayout,
 } from '../components/blocks-theme/blocks-product-grid'
 import { BK } from '../components/blocks-theme/blocks-theme-styles'
 import { blocksSectionsContent as sc } from '../data/blocks-theme-sections'
 import type { CardCollection, CardProduct } from '../types'
+import { blocksCardBlocks, defaultGridCard, migrateGridCard } from './blocks-theme-card'
 import {
   block,
   C,
@@ -63,26 +61,6 @@ const collectionListOf = (load: CollectionListLoader | undefined) => {
   }
 }
 
-/** The card settings a Product card and a Product grid share (Layout → picture, badge, brand). */
-const cardFields = () => ({
-  ratio: L(
-    segments(sc.fields.ratio, [
-      ['square', sc.fields.square],
-      ['portrait', sc.fields.portrait],
-      ['landscape', sc.fields.landscape],
-    ]),
-  ),
-  showBadge: L(yesNo(sc.fields.showBadge)),
-  showVendor: L(yesNo(sc.fields.showVendor)),
-})
-const CARD_DEFAULTS = { ratio: 'square', showBadge: true, showVendor: false }
-
-const cardOf = (p: Record<string, unknown>): CardOptions => ({
-  ratio: p.ratio as CardRatio,
-  showBadge: p.showBadge !== false,
-  showVendor: p.showVendor === true,
-})
-
 /** An editor-only line under a block that has nothing real to show. */
 const Hint = ({ text }: { text: string }) => <p className={`mt-3 text-sm ${BK.muted}`}>{text}</p>
 
@@ -92,6 +70,7 @@ const clampLimit = (n: unknown) =>
 export function blocksCommerceLeaves(options: Options): Record<string, ComponentConfig> {
   const collectionList = collectionListOf(options.loadCollectionList)
   return {
+    ...blocksCardBlocks(options),
     BlocksBadge: block(
       'BlocksBadge',
       {
@@ -111,36 +90,6 @@ export function blocksCommerceLeaves(options: Options): Record<string, Component
       ({ text, variant }) => (
         <BlocksBadge text={(text as string) ?? ''} variant={variant as BadgeVariant} />
       ),
-    ),
-    BlocksProductCard: block(
-      'BlocksProductCard',
-      {
-        fields: {
-          productHandle: C({ type: 'text', label: sc.fields.product }),
-          ...cardFields(),
-        },
-      },
-      { productHandle: '', ...CARD_DEFAULTS },
-      ({ puck, resolved, ...p }) => {
-        const product = (resolved as CardProduct | null | undefined) ?? null
-        if (!product && !isEditing(puck)) return null
-        return (
-          <div className="w-full">
-            <BlocksProductCard product={product} {...cardOf(p)} />
-            {product ? null : <Hint text={sc.hints.pickProduct} />}
-          </div>
-        )
-      },
-      {
-        resolveData: async ({ props }) => {
-          const handle = typeof props.productHandle === 'string' ? props.productHandle.trim() : ''
-          const resolved =
-            handle && options.loadProduct
-              ? await options.loadProduct(handle).catch(() => null)
-              : null
-          return { props: { ...props, resolved }, readOnly: { resolved: true } }
-        },
-      },
     ),
     BlocksProductGrid: block(
       'BlocksProductGrid',
@@ -166,7 +115,8 @@ export function blocksCommerceLeaves(options: Options): Record<string, Component
             ]),
           ),
           gap: inSection(S.layout, px(sc.fields.gap, 96)),
-          ...cardFields(),
+          // The grid's card: one Product card whose blocks repeat for every product.
+          content: { type: 'slot', label: sc.fields.card, allow: ['BlocksProductCard'] },
         },
       },
       {
@@ -176,29 +126,33 @@ export function blocksCommerceLeaves(options: Options): Record<string, Component
         columns: 4,
         phoneColumns: '2',
         gap: 24,
-        ...CARD_DEFAULTS,
+        content: defaultGridCard(),
       },
-      ({ puck, resolved, limit, layout, columns, phoneColumns, gap, ...p }) => {
+      ({ puck, resolved, content, hasCard, limit, layout, columns, phoneColumns, gap }) => {
         const products = (resolved as CardProduct[] | undefined) ?? []
         const editing = isEditing(puck)
         if (products.length === 0 && !editing) return null
         return (
           <div className="w-full">
             <BlocksProductGrid
+              content={content}
+              hasCard={hasCard !== false}
               products={products}
               layout={layout as ProductGridLayout}
               columns={columns as number}
               phoneColumns={Number(phoneColumns)}
               gap={gap as number}
               placeholders={editing ? clampLimit(limit) : 0}
-              {...cardOf(p)}
+              editing={editing}
             />
             {products.length === 0 ? <Hint text={sc.hints.noProducts} /> : null}
           </div>
         )
       },
       {
-        resolveData: async ({ props }) => {
+        resolveData: async ({ props: saved }) => {
+          // A grid saved with the fixed card gets the card tree (same ids on every load).
+          const props = migrateGridCard(saved)
           const handle =
             typeof props.collectionHandle === 'string' ? props.collectionHandle.trim() : ''
           const resolved = options.loadProducts
@@ -209,7 +163,11 @@ export function blocksCommerceLeaves(options: Options): Record<string, Component
                 })
                 .catch(() => [])
             : []
-          return { props: { ...props, resolved }, readOnly: { resolved: true } }
+          const hasCard = Array.isArray(props.content) && props.content.length > 0
+          return {
+            props: { ...props, resolved, hasCard },
+            readOnly: { resolved: true, hasCard: true },
+          }
         },
       },
     ),

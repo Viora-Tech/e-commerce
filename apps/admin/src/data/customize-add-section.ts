@@ -92,6 +92,15 @@ export const addSectionContent = {
         'A heading and columns of icon, heading and text for your selling points, built from blocks',
       BlocksNewsletter:
         'A heading, a line of text and an email signup for your newsletter, built from blocks',
+      BlocksProductCard:
+        'A product card built from blocks: picture, title, price, rating, badge, swatches and quick add',
+      BlocksCardImage: 'The card picture; shows the second picture on hover, or scrubs through pictures',
+      BlocksCardTitle: 'The product name, linking to the product',
+      BlocksCardPrice: 'The price, with the compare at price struck through on a sale',
+      BlocksCardRating: 'Stars and review count; hidden while the product has no reviews',
+      BlocksCardBadge: 'Sale, Sold out, New or your own words on the card',
+      BlocksCardSwatches: 'Dots for the colours the product comes in',
+      BlocksCardQuickAdd: 'A button that adds the product to the cart without leaving the page',
       RichText: 'A block of formatted text',
       Multicolumn: 'Several columns of text with an icon or image each',
       Testimonials: 'Customer quotes in a row or carousel',

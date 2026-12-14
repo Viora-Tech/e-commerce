@@ -47,6 +47,13 @@ export const BLOCKS_THEME_SECTIONS = [
   'BlocksImageWithText',
   'BlocksFeatures',
   'BlocksNewsletter',
+  'BlocksCardImage',
+  'BlocksCardTitle',
+  'BlocksCardPrice',
+  'BlocksCardRating',
+  'BlocksCardBadge',
+  'BlocksCardSwatches',
+  'BlocksCardQuickAdd',
 ] as const
 export type BlocksThemeSection = (typeof BLOCKS_THEME_SECTIONS)[number]
 export type BlocksThemeProps = Record<BlocksThemeSection, Record<string, unknown>>

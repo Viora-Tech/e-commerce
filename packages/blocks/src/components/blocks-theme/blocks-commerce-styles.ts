@@ -18,6 +18,7 @@ export const CARD_RATIO = {
   square: 'aspect-square',
   portrait: 'aspect-[4/5]',
   landscape: 'aspect-[4/3]',
+  tall: 'aspect-[2/3]',
 }
 
 export const CARD = {

@@ -46,6 +46,7 @@ export const blocksSectionsContent = {
     product: 'Product',
     collection: 'Collection',
     limit: 'Products to show',
+    card: 'Card',
     layout: 'Layout',
     grid: 'Grid',
     carousel: 'Carousel',

@@ -1,0 +1,99 @@
+'use client'
+
+import { useState } from 'react'
+import { blocksCardContent as copy } from '../../data/blocks-theme-card'
+import { trackCommerce, useStoreActions } from '../../store-actions'
+import BlocksCardHint from './blocks-card-hint'
+import { cardProductOf, useCardScope } from './blocks-card-scope'
+import { QUICK_ADD } from './blocks-card-styles'
+import { BK, BUTTON } from './blocks-theme-styles'
+
+type BlocksCardQuickAddProps = {
+  /** In the theme editor (a hint shows outside a card). */
+  editing?: boolean | undefined
+  variant?: 'default' | 'outline' | undefined
+  width?: 'fit' | 'fill' | undefined
+}
+
+type State = 'idle' | 'adding' | 'added' | 'failed'
+
+const LABEL: Record<State, string> = {
+  idle: copy.quickAdd.add,
+  adding: copy.quickAdd.add,
+  added: copy.quickAdd.added,
+  failed: copy.quickAdd.failed,
+}
+
+/**
+ * Quick add: one click puts a single-variant product in the cart (the storefront's own add to
+ * cart action); a product with options links to its page to choose them. Sits above the title's
+ * stretched link. In the editor it is a picture and never adds.
+ */
+export default function BlocksCardQuickAdd({
+  editing = false,
+  variant = 'outline',
+  width = 'fill',
+}: BlocksCardQuickAddProps) {
+  // Hooks
+  const scope = useCardScope()
+  const { addToCart } = useStoreActions()
+  const [state, setState] = useState<State>('idle')
+
+  // Event handlers
+  const handleAdd = async () => {
+    const product = scope.product
+    const variantId = product?.quickAddVariantId
+    if (!product || !variantId || !addToCart) return
+    setState('adding')
+    try {
+      const refused = await addToCart(variantId, 1)
+      setState(refused ? 'failed' : 'added')
+      if (!refused)
+        trackCommerce({
+          name: 'AddToCart',
+          productId: product.id,
+          variantId,
+          valuePaise: product.pricePaise ?? undefined,
+          numItems: 1,
+        })
+    } catch {
+      setState('failed')
+    }
+  }
+
+  // Early returns
+  if (!scope.inCard) return editing ? <BlocksCardHint text={copy.hints.outsideCard} /> : null
+  const product = cardProductOf(scope)
+  if (!product) return null
+
+  // Render logic
+  const classes = `${BUTTON.base} ${BUTTON[variant] ?? BUTTON.outline} ${BK.focus} ${width === 'fill' ? QUICK_ADD.fill : ''}`
+  const sample = product === 'sample'
+  const soldOut = !sample && product.available <= 0 && !product.preorder
+  const choose = !sample && !product.quickAddVariantId
+
+  return (
+    <div className={QUICK_ADD.wrap}>
+      {choose ? (
+        <a href={`/products/${product.handle}`} className={classes} data-slot="button">
+          {copy.quickAdd.choose}
+        </a>
+      ) : (
+        <button
+          type="button"
+          className={classes}
+          data-slot="button"
+          disabled={soldOut || state === 'adding'}
+          onClick={sample ? undefined : handleAdd}
+          aria-live="polite"
+        >
+          {soldOut
+            ? copy.quickAdd.soldOut
+            : !sample && product.preorder && state === 'idle'
+              ? product.preorder.buttonLabel
+              : LABEL[state]}
+        </button>
+      )}
+    </div>
+  )
+}

@@ -101,7 +101,7 @@ export const BLOCK_COLOUR_KEYS: Record<string, readonly ColourKey[]> = {
   BlocksMobileMenu: ['text'],
   BlocksHero: ['background', 'text'],
   BlocksBadge: ['button', 'buttonText'],
-  BlocksProductCard: ['text'],
+  BlocksProductCard: ['background', 'text'],
   BlocksProductGrid: ['text'],
   BlocksFeaturedProducts: ['background', 'text'],
   BlocksGrid: ['text'],
@@ -112,6 +112,13 @@ export const BLOCK_COLOUR_KEYS: Record<string, readonly ColourKey[]> = {
   BlocksImageWithText: ['background', 'text'],
   BlocksFeatures: ['background', 'text'],
   BlocksNewsletter: ['background', 'text'],
+  BlocksCardImage: ['background'],
+  BlocksCardTitle: ['text'],
+  BlocksCardPrice: ['text'],
+  BlocksCardRating: ['text'],
+  BlocksCardBadge: ['button', 'buttonText'],
+  BlocksCardSwatches: ['border'],
+  BlocksCardQuickAdd: ['button', 'buttonText'],
 }
 
 /**

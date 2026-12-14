@@ -47,6 +47,10 @@ export type CardProduct = {
   preorder?: { buttonLabel: string } | null | undefined
   /** Published reviews (Reviews app); absent or null when the product has none. */
   rating?: { average: number; count: number } | null | undefined
+  /** When the product was added (ISO), for a card's "New" badge; absent in older data. */
+  createdAt?: string | null | undefined
+  /** The values of its colour option ("Black", "White"), for a card's swatches; absent: none. */
+  swatches?: readonly string[] | null | undefined
 }
 
 /** One of the product's extra fields, ready to show: `text` to parse, `html` for a panel body. */

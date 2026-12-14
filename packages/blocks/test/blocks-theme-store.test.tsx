@@ -111,12 +111,68 @@ describe('Blocks store blocks', () => {
     expect(out).toContain('No products to show yet')
   })
 
-  it('marks sold out products and hides the badge when turned off', () => {
+  it('marks sold out products, and an older grid keeps its card settings as blocks', async () => {
     const soldOut = leaf('BlocksProductGrid', { resolved: [product(1, { available: 0 })] })
     expect(html(soldOut)).toContain('Sold out')
-    expect(html({ ...soldOut, props: { ...soldOut.props, showBadge: false } })).not.toContain(
-      'Sold out',
+    const old = await resolve('BlocksProductGrid', {
+      id: 'g1',
+      ratio: 'portrait',
+      showBadge: false,
+      showVendor: true,
+    })
+    expect(old).not.toHaveProperty('showBadge')
+    expect(old).not.toHaveProperty('ratio')
+    const [card] = old.content as Item[]
+    expect(card?.props).toMatchObject({ id: 'g1-card', ratio: 'portrait' })
+    const types = ((card?.props.content ?? []) as Item[]).map((c) => c.type)
+    expect(types).toEqual(['BlocksCardImage', 'BlocksGroup'])
+    const out = html(
+      leaf('BlocksProductGrid', { ...old, resolved: [product(1, { available: 0 })] }),
     )
+    expect(out).not.toContain('Sold out')
+    expect(out).toContain('Lamzu')
+    expect(out).toContain('aspect-[4/5]')
+  })
+
+  it('gives a lone card saved before the card blocks its tree, product and shape kept', async () => {
+    const old = await resolve('BlocksProductCard', {
+      id: 'c1',
+      productHandle: 'mouse-1',
+      ratio: 'landscape',
+      showBadge: true,
+      showVendor: false,
+    })
+    expect(old).not.toHaveProperty('showBadge')
+    expect(old.ratio).toBe('landscape')
+    const ids = (old.content as Item[]).map((c) => c.props.id)
+    expect(ids).toEqual(['c1-image', 'c1-badge', 'c1-details'])
+    const out = html(leaf('BlocksProductCard', old))
+    expect(out).toContain('Mouse 1')
+    expect(out).toContain('aspect-[4/3]')
+  })
+
+  it('draws card blocks only inside a card, a hint in the editor elsewhere', () => {
+    expect(html(leaf('BlocksCardTitle'))).toBe('')
+    expect(html(leaf('BlocksCardTitle'), editing)).toContain('inside a Product card')
+  })
+
+  it('repeats one card tree for every product: picture, badge, title, price, rating, swatches', () => {
+    const rated = product(2, {
+      rating: { average: 4.6, count: 12 },
+      swatches: ['Black', 'Navy Blue', 'Sakura'],
+      images: [
+        { url: 'https://cdn.test/a.jpg', alt: null },
+        { url: 'https://cdn.test/b.jpg', alt: null },
+      ],
+    })
+    const out = html(leaf('BlocksProductGrid', { resolved: [product(1), rated] }))
+    expect(out).toContain('Rated 4.6 out of 5 from 12 reviews')
+    expect(out).toContain('(12)')
+    expect(out).toContain('background:navy')
+    expect(out).toContain('>S</span>')
+    expect(out).toContain('src="https://cdn.test/b.jpg"')
+    // The first product has no reviews: no stars.
+    expect(out.match(/Rated /g)).toHaveLength(1)
   })
 
   it('draws one chosen product as a card, a hint in the editor when none is chosen', async () => {
