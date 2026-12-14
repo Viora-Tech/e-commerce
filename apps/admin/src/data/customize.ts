@@ -273,7 +273,9 @@ export const customizeContent = {
     passwordHelp:
       'Visitors type this to see the store. It locks the whole store, not just this page.',
     passwordShort: (min: number) => `Use at least ${min} characters`,
-    save: 'Save page settings',
+    save: 'Save',
+    /** Characters used of the most a field takes: "31 / 70". */
+    used: (n: number, max: number) => `${n} / ${max}`,
     discard: 'Discard',
     saved: 'Page settings saved',
     failed: 'Could not save the page settings. Try again.',
