@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { alignGlyphs, fitsCompactRow, segmentLayout } from './customize-segments'
+import {
+  alignGlyphs,
+  fitsCompactRow,
+  labelFitsRow,
+  segmentLayout,
+  segmentsInline,
+} from './customize-segments'
 
 const opts = (...labels: [string, string][]) => labels.map(([value, label]) => ({ value, label }))
 
@@ -33,5 +39,26 @@ describe('segmented layout', () => {
 
   it('never treats a mixed list as alignment', () => {
     expect(alignGlyphs(opts(['left', 'Left'], ['auto', 'Auto']))).toBeNull()
+  })
+})
+
+describe('compact row labels', () => {
+  it('keeps short labels beside the control and sends long ones above', () => {
+    expect(labelFitsRow('Background')).toBe(true)
+    expect(labelFitsRow('Bottom padding')).toBe(true)
+    expect(labelFitsRow('Overlay darkness (%)')).toBe(false)
+    // The dynamic-source button takes room in the column.
+    expect(labelFitsRow('Background', true)).toBe(true)
+    expect(labelFitsRow('Button label text', true)).toBe(false)
+  })
+
+  it('puts a segmented choice inline only with a short label and two or three choices', () => {
+    const three = opts(['s', 'S'], ['m', 'M'], ['l', 'L'])
+    expect(segmentsInline('Height', three)).toBe(true)
+    expect(segmentsInline('Between blocks', three)).toBe(true)
+    expect(segmentsInline('Height', opts(['a', 'A'], ['b', 'B'], ['c', 'C'], ['d', 'D']))).toBe(
+      false,
+    )
+    expect(segmentsInline('Space between the blocks', three)).toBe(false)
   })
 })

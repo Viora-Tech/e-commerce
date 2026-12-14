@@ -3,7 +3,7 @@
 import { editorGlyphs } from '@commerce/ui/icons'
 import { Switch } from '@commerce/ui/shadcn/switch'
 import { ToggleGroup, ToggleGroupItem } from '@commerce/ui/shadcn/toggle-group'
-import { alignGlyphs, segmentLayout } from '@/lib/customize-segments'
+import { alignGlyphs, segmentsInline } from '@/lib/customize-segments'
 import FieldFrame from './field-frame'
 import SettingsSegmented from './settings-segmented'
 
@@ -54,14 +54,13 @@ export default function CustomizeRadioField({
   }
 
   // Plain choices (every segmented control in the panel): the same control as Theme settings
-  // (Preview mode), the chosen option raised on a card. `segmentLayout` decides, for all of them,
-  // whether alignment choices show as icons and whether the control fits beside its label (a
-  // Blocks theme setting's compact row) or goes on its own row under it.
+  // (Preview mode), the chosen option raised on a card. `alignGlyphs` decides whether alignment
+  // choices show as icons, and `segmentsInline` (one rule for every segmented control) whether it
+  // sits beside its label or on its own row under it.
   const plain = field.options.every(
     (o) => typeof o.value === 'string' || typeof o.value === 'number',
   )
   if (plain) {
-    const layout = segmentLayout(field.options)
     const glyphs = alignGlyphs(field.options)
     const options = field.options.map((o, i) => {
       const glyph = glyphs?.[i]
@@ -72,7 +71,7 @@ export default function CustomizeRadioField({
       }
     })
     return (
-      <FieldFrame label={label} compact={layout !== 'stacked'}>
+      <FieldFrame label={label} compact={segmentsInline(label, field.options)}>
         <SettingsSegmented
           label={label}
           hideLabel

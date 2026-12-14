@@ -60,3 +60,27 @@ export function segmentLayout(options: readonly SegmentOption[]): SegmentLayout 
   if (alignGlyphs(options)) return 'icons'
   return fitsCompactRow(options) ? 'row' : 'stacked'
 }
+
+/** The compact row's label column, in rem (`FieldFrame`, `SettingRow`). */
+export const LABEL_COLUMN_REM = 7
+/** One character of the labels' 0.8125rem regular type, a little generous. */
+const LABEL_CHAR_REM = 0.45
+/** Room the label's dynamic-source button takes beside it, in rem. */
+const LABEL_ACTION_REM = 1.5
+
+/**
+ * Whether a label fits on one line in the compact row's label column (beside its dynamic-source
+ * button when it has one). One that does not goes above its control, never broken mid-word.
+ */
+export function labelFitsRow(label: string, withAction = false): boolean {
+  return label.length * LABEL_CHAR_REM <= LABEL_COLUMN_REM - (withAction ? LABEL_ACTION_REM : 0)
+}
+
+/**
+ * One rule for every segmented control: beside its label when the label fits the label column,
+ * there are at most three choices and they fit whole (or are alignment icons); else the label
+ * goes above and the choices take the full width.
+ */
+export function segmentsInline(label: string, options: readonly SegmentOption[]): boolean {
+  return options.length <= 3 && labelFitsRow(label) && segmentLayout(options) !== 'stacked'
+}

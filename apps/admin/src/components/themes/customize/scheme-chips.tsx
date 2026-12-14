@@ -32,8 +32,11 @@ export default function SchemeChips({ label, options, value, onChange }: SchemeC
   const editable = theme?.schemes.some((s) => s.id === value) ?? false
 
   return (
-    <div className="grid grid-cols-[6rem_minmax(0,1fr)] items-start gap-3">
-      <span id={id} className="pt-1.5 text-caption leading-[1.1875rem] text-foreground">
+    <div className="grid grid-cols-[7rem_minmax(0,1fr)] items-start gap-3">
+      <span
+        id={id}
+        className="pt-1.5 text-caption leading-[1.1875rem] whitespace-nowrap text-foreground"
+      >
         {label}
       </span>
       <div className="flex min-w-0 flex-col items-start gap-2">

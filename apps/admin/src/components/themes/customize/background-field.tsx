@@ -8,7 +8,9 @@ import { useState } from 'react'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
 import { FIELD_CONTROL, SWATCH_CHIP, swatchChipState } from '@/lib/customize-field-styles'
+import { segmentsInline } from '@/lib/customize-segments'
 import { useThemePreview } from '@/lib/customize-theme-context'
+import FieldFrame from './field-frame'
 import SettingsSegmented from './settings-segmented'
 
 type BackgroundFieldProps = {
@@ -73,18 +75,22 @@ export default function BackgroundField({
       ? copy.currentNone
       : [chosen?.label ?? copy.custom, hex?.toUpperCase()].filter(Boolean).join(' · ')
 
+  const modes = [
+    { value: 'colour' as const, label: copy.backgroundColour },
+    { value: 'image' as const, label: copy.backgroundImage },
+  ]
+
   return (
     <div className="flex flex-col gap-2">
-      <SettingsSegmented
-        label={copy.background}
-        options={[
-          { value: 'colour' as const, label: copy.backgroundColour },
-          { value: 'image' as const, label: copy.backgroundImage },
-        ]}
-        value={mode}
-        onChange={setMode}
-        fill={false}
-      />
+      <FieldFrame label={copy.background} compact={segmentsInline(copy.background, modes)}>
+        <SettingsSegmented
+          label={copy.background}
+          hideLabel
+          options={modes}
+          value={mode}
+          onChange={setMode}
+        />
+      </FieldFrame>
       {mode === 'colour' ? (
         <div className="flex flex-col gap-2">
           <div

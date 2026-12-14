@@ -142,3 +142,14 @@ Not matched to the frames:
   "Open in a new tab" checkbox keep their current look; only their label rows changed.
 - The padding device switch keeps our three sizes (desktop, tablet, mobile) as icons, not the
   frame's Desktop / Mobile words.
+
+Follow-up fix after the owner's batch 3 check (labels and segmented controls):
+
+- The compact row's label column is 7rem and its label stays on one line, never broken mid-word.
+  A label too long for the column (`labelFitsRow` in `lib/customize-segments.ts`, which also
+  counts the dynamic-source button beside it) goes above its control, as text fields do. Same
+  rule in `SettingRow` (Theme settings, padding sliders) and the section colour scheme tiles.
+- One rule for every segmented control (`segmentsInline`): beside its label when the label fits
+  the column, there are at most three choices and they fit whole (or are alignment icons);
+  otherwise the label goes above. Used by Puck radio fields, the shared section settings'
+  segmented choices (Content width, Corner radius, Shadow…) and Background's Colour | Image.
