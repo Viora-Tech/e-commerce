@@ -287,5 +287,7 @@ export const addSectionContent = {
       contrast: 'Pick colours with more contrast in Theme settings.',
     },
     count: (n: number) => (n === 1 ? '1 thing to fix' : `${n} things to fix`),
+    fix: 'Fix',
+    fixLabel: (what: string) => `Fix: ${what}`,
   },
 } as const

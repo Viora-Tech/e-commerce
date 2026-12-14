@@ -1,21 +1,19 @@
 'use client'
 
-import { ChevronRight, CircleCheck } from '@commerce/ui/icons'
-import { cn } from '@commerce/ui/lib/utils'
+import { CircleCheck, TriangleAlert } from '@commerce/ui/icons'
+import { Button } from '@commerce/ui/shadcn/button'
 import { useReducedMotion } from 'motion/react'
 import { customizeContent } from '@/data/customize'
 import { themesContent } from '@/data/themes'
 import { useCopy } from '@/hooks/use-copy'
 import { type AuditIssue, type AuditKind, auditTemplate } from '@/lib/customize-audit'
 import { scrollToSection } from '@/lib/customize-canvas-motion'
-import { CHROME_FOCUS, CHROME_TRANSITION } from '@/lib/customize-chrome'
 import type { CustomizeDoc } from '@/lib/customize-doc'
 import { sectionName } from '@/lib/customize-insert'
 import { useCustomizePuck } from '@/lib/customize-puck'
 import { findBlock, locateBlock } from '@/lib/customize-slots'
 import { useThemePreview } from '@/lib/customize-theme-context'
 import { focusAndFlash } from '@/lib/focus-flash'
-import SectionIcon from './section-icon'
 
 type AuditPanelProps = {
   /** Opens Theme settings, where colour issues are fixed. */
@@ -71,6 +69,7 @@ export default function AuditPanel({ onOpenTheme }: AuditPanelProps) {
   if (issues.length === 0) {
     return (
       <div className="flex flex-col items-center gap-2 px-6 py-10 text-center">
+        {/* Frame 29: the all-clear state. */}
         <span className="flex size-9 items-center justify-center rounded-full bg-success-soft text-success">
           <CircleCheck aria-hidden weight="regular" className="size-5" />
         </span>
@@ -82,10 +81,9 @@ export default function AuditPanel({ onOpenTheme }: AuditPanelProps) {
 
   return (
     <div className="flex flex-col gap-2 px-2 py-3">
-      <p className="px-2 text-xs text-muted-foreground">
-        {copy.count(issues.length)}. {copy.hint}
-      </p>
-      <ul className="flex flex-col gap-0.5">
+      <p className="px-2 text-xs text-muted-foreground">{copy.hint}</p>
+      <p className="px-2 text-xs font-semibold text-foreground">{copy.count(issues.length)}</p>
+      <ul className="flex flex-col divide-y divide-border">
         {issues.map((issue, i) => {
           const block = issue.blockId ? findBlock(data, issue.blockId) : null
           const name = block ? sectionName(block, labelOf(block.type)) : copy.theme
@@ -95,19 +93,11 @@ export default function AuditPanel({ onOpenTheme }: AuditPanelProps) {
           return (
             // biome-ignore lint/suspicious/noArrayIndexKey: one block can have several kinds; the list is rebuilt on every edit.
             <li key={`${issue.blockId ?? 'theme'}-${issue.kind}-${i}`}>
-              <button
-                type="button"
-                onClick={() => handlePick(issue)}
-                className={cn(
-                  'group flex w-full items-start gap-2.5 rounded-lg px-2 py-2 text-left hover:bg-muted/60',
-                  CHROME_TRANSITION,
-                  CHROME_FOCUS,
-                )}
-              >
+              <div className="flex items-start gap-2.5 px-2 py-2.5">
                 {issue.contrast ? (
                   <span
                     aria-hidden
-                    className="flex size-7 shrink-0 items-center justify-center rounded-md border border-border text-xs font-semibold"
+                    className="flex size-5 shrink-0 items-center justify-center rounded-sm border border-border text-micro font-semibold"
                     style={{
                       color: issue.contrast.foreground,
                       backgroundColor: issue.contrast.background,
@@ -116,21 +106,26 @@ export default function AuditPanel({ onOpenTheme }: AuditPanelProps) {
                     {contrast.swatch}
                   </span>
                 ) : (
-                  <SectionIcon type={issue.type ?? ''} tile="sm" />
+                  <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
                 )}
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="flex min-w-0 flex-1 flex-col">
                   <span className="text-caption leading-5 font-medium text-foreground">
                     {message}
                   </span>
-                  <span className="truncate text-xs text-muted-foreground">
-                    {name} · {copy.fixes[issue.kind]}
-                  </span>
+                  <span className="truncate text-xs text-muted-foreground">{name}</span>
+                  <span className="text-xs text-foreground">{copy.fixes[issue.kind]}</span>
                 </span>
-                <ChevronRight
-                  aria-hidden
-                  className="mt-1 size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
-                />
-              </button>
+                {/* Fix selects the block (or opens Theme settings for colours). */}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handlePick(issue)}
+                  aria-label={copy.fixLabel(message)}
+                  className="shrink-0"
+                >
+                  {copy.fix}
+                </Button>
+              </div>
             </li>
           )
         })}
