@@ -8,11 +8,17 @@ import ShortcutsDialog from './shortcuts-dialog'
 const copy = customizeContent.help
 
 describe('ShortcutsDialog', () => {
-  it('lists every shortcut under its title', () => {
+  it('lists every shortcut under its title, in three groups, one key cap per key', () => {
     render(<ShortcutsDialog open onOpenChange={() => {}} />)
     expect(screen.getByRole('dialog', { name: copy.dialogTitle })).toBeTruthy()
     for (const name of Object.values(copy.keys)) expect(screen.getByText(name)).toBeTruthy()
-    expect(screen.getByText('1 2 3')).toBeTruthy()
+    for (const name of Object.values(copy.groups)) expect(screen.getByText(name)).toBeTruthy()
+    const device = screen.getByText(copy.keys.device).closest('div')
+    expect([...(device?.querySelectorAll('kbd') ?? [])].map((k) => k.textContent)).toEqual([
+      '1',
+      '2',
+      '3',
+    ])
   })
 
   it('closes from Close', async () => {

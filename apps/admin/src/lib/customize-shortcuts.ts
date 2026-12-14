@@ -26,24 +26,31 @@ type ShortcutId =
   | 'shortcuts'
   | 'commandBar'
 
-/** The keys to press for each shortcut, as shown; `mod` is ⌘ on a Mac and Ctrl elsewhere. */
-export const SHORTCUTS: { id: ShortcutId; keys: (mod: string) => string }[] = [
-  { id: 'undo', keys: (mod) => `${mod} Z` },
-  { id: 'redo', keys: (mod) => `${mod} Y` },
-  { id: 'save', keys: (mod) => `${mod} S` },
-  { id: 'addSection', keys: () => '/' },
-  { id: 'duplicate', keys: (mod) => `${mod} D` },
-  { id: 'copy', keys: (mod) => `${mod} C` },
-  { id: 'paste', keys: (mod) => `${mod} V` },
-  { id: 'hide', keys: (mod) => `${mod} ⇧ H` },
-  { id: 'move', keys: () => 'Alt ↑ ↓' },
-  { id: 'remove', keys: () => 'Delete' },
-  { id: 'deselect', keys: () => 'Esc' },
-  { id: 'device', keys: () => '1 2 3' },
-  { id: 'fullView', keys: () => '\\' },
-  { id: 'commandBar', keys: (mod) => `${mod} K` },
-  { id: 'shortcuts', keys: () => '?' },
-]
+/** The dialog's groups (Figma "Editor sidebars · Shopify copy", frame 19). */
+export type ShortcutGroup = 'general' | 'editing' | 'view'
+
+/**
+ * The keys to press for each shortcut, as shown (one key cap per space-separated key); `mod` is
+ * ⌘ on a Mac and Ctrl elsewhere. In the dialog's order: General, Editing, View.
+ */
+export const SHORTCUTS: { id: ShortcutId; group: ShortcutGroup; keys: (mod: string) => string }[] =
+  [
+    { id: 'save', group: 'general', keys: (mod) => `${mod} S` },
+    { id: 'undo', group: 'general', keys: (mod) => `${mod} Z` },
+    { id: 'redo', group: 'general', keys: (mod) => `${mod} Y` },
+    { id: 'commandBar', group: 'general', keys: (mod) => `${mod} K` },
+    { id: 'shortcuts', group: 'general', keys: () => '?' },
+    { id: 'addSection', group: 'editing', keys: () => '/' },
+    { id: 'duplicate', group: 'editing', keys: (mod) => `${mod} D` },
+    { id: 'copy', group: 'editing', keys: (mod) => `${mod} C` },
+    { id: 'paste', group: 'editing', keys: (mod) => `${mod} V` },
+    { id: 'hide', group: 'editing', keys: (mod) => `${mod} ⇧ H` },
+    { id: 'move', group: 'editing', keys: () => 'Alt ↑ ↓' },
+    { id: 'remove', group: 'editing', keys: () => 'Delete' },
+    { id: 'deselect', group: 'editing', keys: () => 'Esc' },
+    { id: 'device', group: 'view', keys: () => '1 2 3' },
+    { id: 'fullView', group: 'view', keys: () => '\\' },
+  ]
 
 export type EditorKey =
   | 'save'

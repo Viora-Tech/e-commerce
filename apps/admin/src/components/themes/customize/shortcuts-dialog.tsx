@@ -11,9 +11,9 @@ type ShortcutsDialogProps = {
 }
 
 /**
- * The editor's keyboard shortcuts (Figma 392:10617), in the one shortcuts dialog
- * (`layout/keyboard-shortcuts-dialog`): every editor shortcut in two columns, and Close. `?`
- * opens it from anywhere in the editor; the Help panel lists the same shortcuts.
+ * The editor's keyboard shortcuts (Figma "Editor sidebars · Shopify copy", frame 19), in the one
+ * shortcuts dialog (`layout/keyboard-shortcuts-dialog`): a plain dialog, three groups, keys on
+ * the right in small grey key caps. It opens from the ⋯ menu, the Help panel or with `?`.
  */
 export default function ShortcutsDialog({ open, onOpenChange }: ShortcutsDialogProps) {
   // Hooks
@@ -21,7 +21,7 @@ export default function ShortcutsDialog({ open, onOpenChange }: ShortcutsDialogP
 
   return (
     <KeyboardShortcutsDialog open={open} onOpenChange={onOpenChange} title={copy.dialogTitle}>
-      <ShortcutList columns={2} />
+      <ShortcutList />
     </KeyboardShortcutsDialog>
   )
 }

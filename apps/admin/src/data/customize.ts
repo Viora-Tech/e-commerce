@@ -99,6 +99,7 @@ export const customizeContent = {
   help: {
     shortcuts: 'Keyboard shortcuts',
     dialogTitle: 'Keyboard shortcuts',
+    groups: { general: 'General', editing: 'Editing', view: 'View' },
     close: 'Close',
     keys: {
       undo: 'Undo',

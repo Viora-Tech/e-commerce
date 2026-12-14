@@ -291,6 +291,7 @@ export default [
   translation(customizeContent.help, {
     shortcuts: 'कीबोर्ड शॉर्टकट',
     dialogTitle: 'कीबोर्ड शॉर्टकट',
+    groups: { general: 'सामान्य', editing: 'एडिटिंग', view: 'व्यू' },
     close: 'बंद करें',
     keys: {
       undo: 'वापस लें',
