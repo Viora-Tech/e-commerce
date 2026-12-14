@@ -9,11 +9,12 @@ import { useState } from 'react'
 import { customizeContent, sectionSortLabels } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
 import { CHROME_FOCUS, CHROME_TRANSITION, LAYER_DROP_LINE } from '@/lib/customize-chrome'
-import { type CustomizeDoc, zoneSections } from '@/lib/customize-doc'
+import { type CustomizeDoc, MAIN_ZONE, zoneSections } from '@/lib/customize-doc'
 import { sectionName } from '@/lib/customize-insert'
 import { layerMatches } from '@/lib/customize-layers'
 import { useCustomizePuck } from '@/lib/customize-puck'
 import AddSectionPopover from './add-section-popover'
+import EmptyTemplate from './empty-template'
 import SectionTreeEntry from './section-tree-entry'
 
 type SectionGroupProps = {
@@ -118,6 +119,8 @@ export default function SectionGroup({ title, everyPage, zone, group, query }: S
   const count = items.length
   // The footer group opens with "Add section" (it adds at the top), as Shopify's.
   const addFirst = group === 'footer'
+  // An empty template gets the dashed box with its own Add and AI buttons (frame 36).
+  const emptyTemplate = count === 0 && zone === MAIN_ZONE && !shown
 
   return (
     <section className="flex flex-col border-border px-2 py-2 not-first:border-t not-first:border-border/70">
@@ -161,7 +164,8 @@ export default function SectionGroup({ title, everyPage, zone, group, query }: S
               {addFirst && !shown ? (
                 <AddSectionPopover zone={zone} group={group} index={0} count={count} />
               ) : null}
-              {count === 0 ? (
+              {emptyTemplate ? <EmptyTemplate /> : null}
+              {count === 0 && !emptyTemplate ? (
                 <p className="px-2 py-1.5 text-xs text-muted-foreground">{copy.empty}</p>
               ) : null}
               {shown ? (
@@ -199,7 +203,7 @@ export default function SectionGroup({ title, everyPage, zone, group, query }: S
                   }}
                 />
               )}
-              {shown || addFirst ? null : (
+              {shown || addFirst || emptyTemplate ? null : (
                 <AddSectionPopover zone={zone} group={group} index={count} count={count} />
               )}
             </div>

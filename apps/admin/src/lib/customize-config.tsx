@@ -6,6 +6,7 @@ import { LIQUID_SECTION } from '@commerce/core/theme-import'
 import { type ComponentConfig, type Config, DropZone } from '@puckeditor/core'
 import Image from '@tiptap/extension-image'
 import type { ReactNode } from 'react'
+import CanvasEmptyTemplate from '@/components/themes/customize/canvas-empty-template'
 import DynamicSourceSection from '@/components/themes/customize/dynamic-source-section'
 import FieldFormatMenu from '@/components/themes/customize/field-format-menu'
 import InlineFormatMenu from '@/components/themes/customize/inline-format-menu'
@@ -219,6 +220,7 @@ export function createCustomizeConfig(
         <>
           <DropZone zone="header" allow={[...GROUP_SECTIONS.header, LIQUID_SECTION]} />
           {children}
+          <CanvasEmptyTemplate />
           <DropZone zone="footer" allow={[...GROUP_SECTIONS.footer, LIQUID_SECTION]} />
         </>
       ),

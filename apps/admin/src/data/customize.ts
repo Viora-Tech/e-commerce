@@ -438,6 +438,9 @@ export const customizeContent = {
     remove: (name: string) => `Remove ${name}`,
     hidden: 'Hidden',
     empty: 'No sections here yet.',
+    /** An empty template, in Layers and on the canvas (frame 36). */
+    emptyPage: 'This page has no sections yet',
+    buildWithAi: 'Build with AI',
     locked: 'This section shows the page content and cannot be removed',
     more: (name: string) => `More actions for ${name}`,
     rename: 'Rename',
