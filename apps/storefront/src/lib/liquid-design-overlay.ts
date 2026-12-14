@@ -17,6 +17,8 @@ import { DESIGN_ACTIONS, type DesignAction } from '@commerce/core/theme-design-m
 import { themeDesignContent as copy } from '@/data/theme-design'
 
 const ACCENT = '#2c6ecb'
+/** The outline and name tab: neutral-900, as the editor's selected row (Figma frame 14). */
+const OUTLINE = '#171717'
 const WRAPPER_PREFIX = 'shopify-section-'
 
 type SectionInfo = { name: string; locked: boolean }
@@ -57,7 +59,7 @@ function box(doc: Document, width: string): { frame: HTMLDivElement; tab: HTMLDi
     position: 'fixed',
     display: 'none',
     boxSizing: 'border-box',
-    border: `${width} solid ${ACCENT}`,
+    border: `${width} solid ${OUTLINE}`,
     pointerEvents: 'none',
   })
   const tab = styled(doc, 'div', {
@@ -66,7 +68,7 @@ function box(doc: Document, width: string): { frame: HTMLDivElement; tab: HTMLDi
     top: '-1.375rem',
     height: '1.375rem',
     padding: '0 0.5rem',
-    background: ACCENT,
+    background: OUTLINE,
     color: '#fff',
     font: '500 0.75rem/1.375rem system-ui, -apple-system, sans-serif',
     whiteSpace: 'nowrap',

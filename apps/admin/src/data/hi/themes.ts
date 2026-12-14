@@ -273,6 +273,7 @@ export default [
     add: 'सेक्शन जोड़ें',
   }),
   translation(customizeContent.view, {
+    phoneCaption: (px: number) => `फ़ोन · ${px} px`,
     fullView: 'पूरा पेज',
     fullViewHint: (keys: string) => `सिर्फ़ पेज देखें (${keys})`,
     exitFullView: 'पूरे पेज से बाहर',

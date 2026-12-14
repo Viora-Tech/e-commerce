@@ -19,6 +19,8 @@ export const customizeContent = {
     help: 'Help with the editor',
   },
   view: {
+    /** Under the phone preview (Figma frame 22). */
+    phoneCaption: (px: number) => `Phone · ${px} px`,
     fullView: 'Full view',
     fullViewHint: (keys: string) => `See the page alone (${keys})`,
     exitFullView: 'Exit full view',

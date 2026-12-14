@@ -35,20 +35,23 @@ type BlockToolbarBarProps = {
  * mounts this overlay in the canvas with the admin's stylesheet, so admin tokens apply and
  * light/dark follow the admin.
  */
+// Figma "Editor sidebars · Shopify copy", frame 14: a fully rounded pill with a hairline border
+// and a small shadow.
 const BAR =
-  'glass-popover pointer-events-auto flex h-9 w-fit items-center gap-0.5 rounded-[0.625rem] border border-glass-border p-1 shadow-md'
+  'pointer-events-auto flex h-9 w-fit items-center gap-0.5 rounded-full border border-border bg-popover p-1 shadow-sm'
 
 // The name tab sits on the outline's top-left corner, square at the bottom like Figma's, in the
-// editor blue both canvases share (the real-store overlay's ACCENT, vendor-puck.css outline).
+// neutral both canvases share (frame 14: the selected row's colour; the real-store overlay's
+// OUTLINE, vendor-puck.css outline).
 const TAB =
-  'inline-flex h-[1.375rem] max-w-[16rem] items-center gap-1 rounded-t-[0.3125rem] bg-[#2c6ecb] px-2 text-xs leading-[1.0625rem] font-medium whitespace-nowrap text-white'
+  'inline-flex h-[1.375rem] max-w-[16rem] items-center gap-1 rounded-t-[0.3125rem] bg-foreground px-2 text-xs leading-[1.0625rem] font-medium whitespace-nowrap text-background'
 
 // `!`: the bar sits in the store's page, whose unlayered `button` styles beat Tailwind (#906).
 const TOOL =
-  'flex size-7 shrink-0 items-center justify-center rounded-[0.375rem] border-0! bg-transparent! p-0! text-foreground/80! transition-colors duration-150 hover:bg-accent! hover:text-foreground! focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-35 motion-reduce:transition-none'
+  'flex size-7 shrink-0 items-center justify-center rounded-full border-0! bg-transparent! p-0! text-foreground/80! transition-colors duration-150 hover:bg-accent! hover:text-foreground! focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-35 motion-reduce:transition-none'
 
 const ASK =
-  'flex h-7 shrink-0 items-center gap-1.5 rounded-[0.375rem] border-0! bg-transparent! px-2! text-xs font-medium text-foreground! transition-colors duration-150 hover:bg-accent! focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-reduce:transition-none'
+  'flex h-7 shrink-0 items-center gap-1.5 rounded-full border-0! bg-transparent! px-2! text-xs font-medium text-foreground! transition-colors duration-150 hover:bg-accent! focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-reduce:transition-none'
 
 const SEPARATOR = 'mx-0.5 h-4 w-px shrink-0 bg-border'
 
@@ -225,6 +228,7 @@ export default function BlockToolbarBar({
               type="button"
               onClick={() => requestAskAi({ blockId: componentId, label })}
               aria-label={copy.toolbar.askAi(label)}
+              title={copy.toolbar.askAi(label)}
               className={ASK}
             >
               <AiIcon aria-hidden weight="regular" className="size-3.5 text-primary" />
@@ -261,7 +265,7 @@ export default function BlockToolbarBar({
                 onClick={handleRemove}
                 aria-label={copy.tree.remove(label)}
                 title={copy.tree.remove(label)}
-                className={cn(TOOL, 'hover:bg-danger-soft! hover:text-danger!')}
+                className={cn(TOOL, 'text-danger! hover:bg-danger-soft! hover:text-danger!')}
               >
                 <Trash2 aria-hidden weight="regular" className="size-4" />
               </button>

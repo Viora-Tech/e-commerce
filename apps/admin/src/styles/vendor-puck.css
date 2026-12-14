@@ -97,16 +97,17 @@
 }
 
 /* Block outlines on the Customize canvas, as the Figma builder frames draw them: 1px solid
- * accent around a hovered block, 2px around the selected one, no tinted fill. Puck
+ * neutral (the foreground, Figma "Editor sidebars · Shopify copy" frame 14, to match the selected
+ * row in the Sections list) around a hovered block, 2px around the selected one, no tinted fill. Puck
  * mounts this overlay in the admin document over the preview, so admin tokens apply; its
  * class names are hashed, so they are matched by their stable part. */
 [data-puck-overlay] {
   --puck-slot-component-color-overlay: transparent;
   --puck-color-selection-bg: transparent;
-  /* The editor blue of the name tab (block-toolbar-bar.tsx) and the real-store overlay. */
-  --puck-slot-component-color-overlay-border: #2c6ecb;
-  --puck-slot-component-color-border-selected: #2c6ecb;
-  --puck-color-selection-border: #2c6ecb;
+  /* The neutral of the name tab (block-toolbar-bar.tsx) and the real-store overlay. */
+  --puck-slot-component-color-overlay-border: var(--foreground);
+  --puck-slot-component-color-border-selected: var(--foreground);
+  --puck-color-selection-border: var(--foreground);
 }
 
 /* Editor chrome drawn inside the canvas iframe (the block toolbar and its menus, Puck's
@@ -151,7 +152,7 @@
 /* Figma 1228:10743 / 1229:163: a thin solid line around a hovered block, a 2px one around the
  * selected block, in screen pixels at any canvas zoom (`--canvas-zoom`, lib/customize-zoom.ts). */
 [data-puck-overlay] [class*="DraggableComponent-overlay_"] {
-  outline: calc(1px / var(--canvas-zoom, 1)) solid #2c6ecb;
+  outline: calc(1px / var(--canvas-zoom, 1)) solid var(--foreground);
   outline-offset: calc(-1px / var(--canvas-zoom, 1));
   background: transparent;
 }
