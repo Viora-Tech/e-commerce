@@ -1,11 +1,11 @@
 'use client'
 
 import { pageContextFor } from '@commerce/ai/client'
-import { AiIcon } from '@commerce/ui/icons'
+import { AiIcon, editorGlyphs, Plus, X } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { useGetPuck } from '@puckeditor/core'
 import { usePathname } from 'next/navigation'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import AssistantComposer from '@/components/assistant/assistant-composer'
 import AssistantTurnView from '@/components/assistant/assistant-turn'
 import Link from '@/components/layout/link'
@@ -20,6 +20,10 @@ import { buildThemeOutline, type OutlineComponent } from '@/lib/theme-outline'
 import PanelTitle from './panel-title'
 import SectionProposer from './section-proposer'
 import ThemeEditCard from './theme-edit-card'
+
+/** A suggestion row (frame 25): a plain line with a small grey icon, no box. */
+const SUGGESTION =
+  'flex min-h-9 w-full items-center gap-2.5 rounded-md px-2 py-2 text-left text-caption text-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/70 focus-visible:outline-none'
 
 type AiPanelProps = {
   /** The active store, so this conversation is the one the admin's AI bar keeps for it. */
@@ -54,6 +58,10 @@ export default function AiPanel({ storeId, enabled, page, theme, target }: AiPan
   const selectedId = useCustomizePuck((s) => s.selectedItem?.props.id)
   const imported = useImportedTheme()
   const scroller = useRef<HTMLDivElement>(null)
+  // "Build a section" opens its describe box in place of its row.
+  const [building, setBuilding] = useState(false)
+  // The × on "Asking about" sets this block aside until another one is aimed at.
+  const [setAside, setSetAside] = useState<string | null>(null)
   // Keep the newest answer in view while it streams.
   useEffect(() => {
     if (!assistant.turns.length) return
@@ -83,6 +91,11 @@ export default function AiPanel({ storeId, enabled, page, theme, target }: AiPan
     void assistant.send(message, context, locale, pageOutline)
   }
 
+  const handleNewChat = () => {
+    setBuilding(false)
+    assistant.clear()
+  }
+
   // Early returns
   const head = (
     <PanelTitle
@@ -90,14 +103,9 @@ export default function AiPanel({ storeId, enabled, page, theme, target }: AiPan
       title={rail.ai}
       action={
         enabled ? (
-          <button
-            type="button"
-            onClick={assistant.clear}
-            disabled={assistant.busy}
-            className="rounded-sm text-xs leading-[1.0625rem] text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/70 focus-visible:outline-none disabled:opacity-50"
-          >
+          <Button variant="ghost" size="sm" onClick={handleNewChat} disabled={assistant.busy}>
             {copy.newChat}
-          </button>
+          </Button>
         ) : null
       }
     />
@@ -128,27 +136,66 @@ export default function AiPanel({ storeId, enabled, page, theme, target }: AiPan
 
   // Render logic
   // Quick actions only while the block Ask AI aimed at is still the selected one.
-  const aimed = target && target.blockId === selectedId ? target : null
+  const aimed =
+    target && target.blockId === selectedId && target.blockId !== setAside ? target : null
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {head}
-      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
+      {aimed ? (
+        // Frame 25: what the quick asks are about sits on top, under the panel head.
+        <div className="flex shrink-0 flex-col gap-2 px-2 pb-3">
+          <div className="flex h-7 items-center gap-2 rounded-md bg-muted pr-1 pl-2">
+            <editorGlyphs.text aria-hidden className="size-3.5 shrink-0 text-foreground" />
+            <p className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">
+              {copy.target.title(aimed.label)}
+            </p>
+            <button
+              type="button"
+              onClick={() => setSetAside(aimed.blockId)}
+              aria-label={copy.target.dismiss}
+              title={copy.target.dismiss}
+              className="flex size-5 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/70 focus-visible:outline-none"
+            >
+              <X aria-hidden className="size-3.5" />
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {copy.target.chips.map((chip) => (
+              <button
+                key={chip}
+                type="button"
+                disabled={assistant.busy}
+                onClick={() => handleSend(copy.target.prompt(chip, aimed.label))}
+                className="rounded-full border border-border bg-card px-2.5 py-1 text-xs text-foreground transition-colors hover:border-border-strong hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/70 focus-visible:outline-none disabled:opacity-50"
+              >
+                {chip}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-4">
         {assistant.turns.length === 0 ? (
-          <div className="flex flex-col gap-4">
-            <SectionProposer page={page} />
-            <p className="text-sm leading-5 text-muted-foreground">{copy.title}</p>
-            <ul className="flex flex-col gap-4">
+          <div className="flex flex-col gap-2 pt-4">
+            <AiIcon aria-hidden weight="regular" className="size-4.5 text-foreground" />
+            <p className="text-sm leading-5 font-semibold text-foreground">{copy.title}</p>
+            {building ? <SectionProposer page={page} /> : null}
+            <ul className="flex flex-col">
+              {building ? null : (
+                <li>
+                  <button type="button" onClick={() => setBuilding(true)} className={SUGGESTION}>
+                    <Plus aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                    {copy.builder.title}
+                  </button>
+                </li>
+              )}
               {copy.chips.map((chip) => (
                 <li key={chip}>
-                  <button
-                    type="button"
-                    onClick={() => handleSend(chip)}
-                    className="flex min-h-[2.8125rem] w-full items-center gap-2 rounded-[0.625rem] border border-border bg-card px-3 py-2.5 text-left text-caption font-normal leading-[1.1875rem] text-foreground transition-colors hover:border-border-strong hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/70 focus-visible:outline-none"
-                  >
+                  <button type="button" onClick={() => handleSend(chip)} className={SUGGESTION}>
                     <AiIcon
                       aria-hidden
                       weight="regular"
-                      className="size-3.5 shrink-0 text-primary"
+                      className="size-4 shrink-0 text-muted-foreground"
                     />
                     {chip}
                   </button>
@@ -173,28 +220,9 @@ export default function AiPanel({ storeId, enabled, page, theme, target }: AiPan
           </ol>
         )}
       </div>
-      {aimed ? (
-        <div className="flex shrink-0 flex-col gap-2 border-t border-border px-4 pt-3 pb-2">
-          <p className="truncate text-xs font-medium text-muted-foreground">
-            {copy.target.title(aimed.label)}
-          </p>
-          <div className="flex flex-wrap gap-1.5">
-            {copy.target.chips.map((chip) => (
-              <button
-                key={chip}
-                type="button"
-                disabled={assistant.busy}
-                onClick={() => handleSend(copy.target.prompt(chip, aimed.label))}
-                className="rounded-full border border-border bg-card px-2.5 py-1 text-xs text-foreground transition-colors hover:border-border-strong hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/70 focus-visible:outline-none disabled:opacity-50"
-              >
-                {chip}
-              </button>
-            ))}
-          </div>
-        </div>
-      ) : null}
-      <div className="shrink-0 px-4 pb-4">
+      <div className="flex shrink-0 flex-col gap-1.5 px-2 pb-3">
         <AssistantComposer busy={assistant.busy} onSend={handleSend} onStop={assistant.stop} />
+        <p className="px-1 text-micro text-muted-foreground">{copy.builder.credits}</p>
       </div>
     </div>
   )

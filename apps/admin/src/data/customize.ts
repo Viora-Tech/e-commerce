@@ -56,19 +56,11 @@ export const customizeContent = {
   ai: {
     title: 'What would you like to build or change on this page?',
     newChat: 'New chat',
-    chips: [
-      'Write a short headline for my home page banner',
-      'Suggest sections for a Diwali sale page',
-      'Which sections are on this page?',
-    ],
+    chips: ['Write a headline for my banner', 'Suggest sections for a Diwali sale page'],
     target: {
-      title: (label: string) => `Ask about the selected block: ${label}`,
-      chips: [
-        'Rewrite the text',
-        'Make it shorter',
-        'Translate to Hindi',
-        'Suggest a better heading',
-      ],
+      title: (label: string) => `Asking about: ${label}`,
+      dismiss: 'Stop asking about this block',
+      chips: ['Rewrite the text', 'Make it shorter', 'Translate to Hindi'],
       prompt: (chip: string, label: string) => `${chip} in the selected “${label}” block.`,
     },
     offTitle: 'AI is not set up for this store',

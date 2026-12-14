@@ -94,7 +94,6 @@ export default function SectionProposer({ page }: SectionProposerProps) {
       <div className="flex items-center gap-2">
         <AiIcon aria-hidden weight="regular" className="size-3.5 text-primary" />
         <h3 className="text-caption font-semibold text-foreground">{ai.builder.title}</h3>
-        <span className="ml-auto text-caption text-muted-foreground">{ai.builder.credits}</span>
       </div>
       {proposal ? (
         <div className="flex flex-col gap-2.5">
