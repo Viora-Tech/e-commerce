@@ -6,7 +6,13 @@
  */
 'use client'
 
-import { APPS_CATEGORY, hiddenPackSections, sectionCategories } from '@commerce/blocks/puck'
+import {
+  APPS_CATEGORY,
+  BLOCKS_IN_GROUPS,
+  BLOCKS_THEME_SECTIONS,
+  hiddenPackSections,
+  sectionCategories,
+} from '@commerce/blocks/puck'
 import { GROUP_SECTIONS, type SectionGroup } from '@commerce/core/theme'
 import { customizeContent } from '@/data/customize'
 import { themeImportContent } from '@/data/theme-import'
@@ -25,6 +31,17 @@ import {
 } from './customize-theme-context'
 import { formatPattern } from './format-date'
 import { importedSections, sectionTypeCounts, shopifyTemplateName } from './imported-sections'
+
+/**
+ * The Blocks theme's pieces that only go inside a section (Card title, Cart lines, Copyright …),
+ * and its header and footer, which their group places: offered by a section's "Add block", never
+ * as a section of their own (they used to fill eight "More" groups).
+ */
+const BLOCKS_THEME_PARTS: ReadonlySet<string> = new Set([
+  ...BLOCKS_IN_GROUPS.filter((t) => (BLOCKS_THEME_SECTIONS as readonly string[]).includes(t)),
+  'BlocksHeader',
+  'BlocksFooter',
+])
 
 /** `section`: a "+ Add section" in Layers or on the canvas; `block`: "Add block" in a section. */
 export type PickerMode = 'section' | 'block'
@@ -147,7 +164,9 @@ export function useAddPicker({ mode, tab, zone, group, index = 0 }: Options): Pi
   }
   const library = Object.entries(sectionCategories(themePacks))
   const sections = library.flatMap(([id, c]) =>
-    c && !(BUILD as readonly string[]).includes(id) ? c.components : [],
+    c && !(BUILD as readonly string[]).includes(id)
+      ? c.components.filter((t) => !BLOCKS_THEME_PARTS.has(t))
+      : [],
   )
   const short = pickerGroups([...new Set(sections)]).map((g) =>
     category(g.id, copy.groups[g.id.startsWith('more') ? 'more' : (g.id as never)], g.types),

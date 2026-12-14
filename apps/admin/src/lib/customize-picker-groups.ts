@@ -168,15 +168,18 @@ export function pickerGroups(
   const can = new Set(available)
   const withLeads = PICKER_GROUPS.map((g) => ({
     id: g.id,
+    leads: (BLOCKS_PICKER_LEADS[g.id] ?? []).filter((t) => can.has(t)).length,
     types: [...(BLOCKS_PICKER_LEADS[g.id] ?? []), ...g.types],
   }))
   const listed = new Set<string>(withLeads.flatMap((g) => g.types))
-  // A group with its leads can pass 8; what does not fit moves on to "More".
+  // A group's Blocks leads come on top of its 8, so one lead too many never leaves a lone
+  // section in "More"; past that, what does not fit moves on to "More".
   const spill: string[] = []
   const groups: { id: PickerGroupId | `more-${number}`; types: string[] }[] = withLeads.map((g) => {
     const types = g.types.filter((t) => can.has(t))
-    spill.push(...types.slice(MAX_PER_GROUP))
-    return { id: g.id, types: types.slice(0, MAX_PER_GROUP) }
+    const max = Math.max(MAX_PER_GROUP, Math.min(types.length, MAX_PER_GROUP + g.leads))
+    spill.push(...types.slice(max))
+    return { id: g.id, types: types.slice(0, max) }
   })
   const rest = [...spill, ...available.filter((t) => !listed.has(t))]
   for (let i = 0; i < rest.length; i += MAX_PER_GROUP) {
