@@ -1,10 +1,10 @@
 import { loadEnv } from '@commerce/config'
 import { issuesArePublic } from '@commerce/core/bug-reports'
-import { Toaster } from '@commerce/ui/shadcn/sonner'
 import { redirect } from 'next/navigation'
 import type { ReactNode } from 'react'
 import BugReportHost from '@/components/bug-report/bug-report-host'
 import AccentStyle from '@/components/layout/accent-style'
+import EditorToaster from '@/components/layout/editor-toaster'
 import StorageScopeProvider from '@/components/layout/storage-scope-provider'
 import { getSession } from '@/lib/auth'
 
@@ -32,7 +32,7 @@ export default async function EditorLayout({ children }: { children: ReactNode }
           })}
         />
       ) : null}
-      <Toaster />
+      <EditorToaster />
     </StorageScopeProvider>
   )
 }

@@ -603,7 +603,6 @@ export default [
   }),
   translation(customizeContent.removed, {
     title: (name: string) => `${name} हटा दिया गया`,
-    body: 'Undo करने पर यह वहीं वापस आ जाएगा।',
     undo: 'Undo',
   }),
   translation(customizeContent.publishDialog, {

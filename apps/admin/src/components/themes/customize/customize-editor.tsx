@@ -246,7 +246,9 @@ export default function CustomizeEditor({
       return true
     } catch (err) {
       // A connected setting whose source is gone names itself (see dynamic sources).
+      // A failed save stays until closed or retried (frame 35).
       toast.error(isSourceError(err) ? err.message : copy.saveFailed, {
+        duration: Number.POSITIVE_INFINITY,
         action: { label: copy.retry, onClick: () => void handleSave() },
       })
       return false

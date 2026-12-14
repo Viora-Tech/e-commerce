@@ -507,7 +507,6 @@ export const customizeContent = {
   /** The toast after a section is removed (Figma 697:2969). */
   removed: {
     title: (name: string) => `${name} removed`,
-    body: 'Undo puts it back where it was.',
     undo: 'Undo',
   },
   /** Publish confirmation (Figma 697:3994). */
