@@ -4,6 +4,7 @@ import type { Theme } from '@commerce/core/theme'
 import {
   AiIcon,
   ChevronLeftIcon,
+  FullViewIcon,
   History,
   Monitor,
   Redo,
@@ -26,6 +27,7 @@ import { useCustomizePuck } from '@/lib/customize-puck'
 import type { EditorKey } from '@/lib/customize-shortcuts'
 import { displayThemeName } from '@/lib/customize-theme-name'
 import { useEditorTools } from '@/lib/customize-tools'
+import { useEditorView } from '@/lib/customize-view'
 import { routes } from '@/lib/routes'
 import { useEditorKeys } from '@/lib/use-editor-keys'
 import type { PreviewDevice } from '../theme-preview'
@@ -127,6 +129,8 @@ export default function CustomizeTopBar({
   const switcher = usePanelSwitcher()
   const openPanel = usePanelOpener()
   const rail = useCopy(customizeContent.rail)
+  const viewCopy = useCopy(customizeContent.view)
+  const view = useEditorView()
   // ⌘/Ctrl + S saves (on the live theme that is Publish); ⌘/Ctrl + K opens the command bar;
   // 1, 2, 3 switch the device.
   useEditorKeys((key: EditorKey, e: KeyboardEvent) => {
@@ -199,6 +203,16 @@ export default function CustomizeTopBar({
           ))}
         </fieldset>
         <ZoomMenu />
+        {/* Full view (frame 40): hides both panels; the \\ key does the same. */}
+        <button
+          type="button"
+          onClick={() => view.setFull(true)}
+          aria-label={viewCopy.fullView}
+          title={viewCopy.fullViewHint('\\')}
+          className={ICON_BUTTON}
+        >
+          <FullViewIcon aria-hidden weight="regular" />
+        </button>
         <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-border" />
         <button
           type="button"

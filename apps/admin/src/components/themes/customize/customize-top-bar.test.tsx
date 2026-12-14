@@ -8,6 +8,7 @@ import { customizeToolsContent } from '@/data/customize-tools'
 import { themesContent } from '@/data/themes'
 import { PanelOpenerContext } from '@/lib/customize-panel'
 import { type EditorTools, EditorToolsContext } from '@/lib/customize-tools'
+import { EditorViewContext } from '@/lib/customize-view'
 import type { ThemeItem } from '../theme-types'
 import CustomizeTopBar from './customize-top-bar'
 
@@ -191,6 +192,27 @@ describe('CustomizeTopBar: tools (Figma 1232:354, 1234:479, 1235:163)', () => {
       screen.getByRole('button', { name: customizeToolsContent.versions.viewingOld }),
     )
     expect(value.setPreviewing).toHaveBeenCalledWith(null)
+  })
+
+  it('hides both panels from its Full view button (frame 40)', async () => {
+    const setFull = vi.fn()
+    const user = userEvent.setup()
+    render(
+      <EditorViewContext
+        value={{
+          left: true,
+          right: true,
+          full: false,
+          setLeft: vi.fn(),
+          setRight: vi.fn(),
+          setFull,
+        }}
+      >
+        <TopBar />
+      </EditorViewContext>,
+    )
+    await user.click(screen.getByRole('button', { name: customizeContent.view.fullView }))
+    expect(setFull).toHaveBeenCalledWith(true)
   })
 
   it('opens the command bar on Ctrl+K', async () => {

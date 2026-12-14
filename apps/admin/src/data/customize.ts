@@ -19,8 +19,9 @@ export const customizeContent = {
     phoneCaption: (px: number) => `Phone · ${px} px`,
     fullView: 'Full view',
     fullViewHint: (keys: string) => `See the page alone (${keys})`,
-    exitFullView: 'Exit full view',
-    exitHint: 'Esc',
+    /** The full-view pill (frame 40): "Full view · Show panels \". */
+    exitFullView: 'Show panels',
+    exitHint: '\\',
     modeLabel: 'What a click does',
     preview: 'Preview',
     previewHint: 'Clicks work like on your live store',
