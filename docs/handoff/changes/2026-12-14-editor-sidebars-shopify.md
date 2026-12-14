@@ -174,3 +174,68 @@ Second follow-up (padding pair and the Hero's Height):
   Each segment now keeps 0.5rem spare (`SEGMENT_MARGIN_REM`: the selected ring and shadow, a
   scrollbar, font rounding). Small | Medium | Large no longer fits whole, so Height's label goes
   above and the choices take the full width; None | Dot | Line ("Between blocks") stays inline.
+
+## Batch 4: frames 11 to 22 (top bar menus, canvas, pickers, dialogs)
+
+Commits: 8f78d3649 (frames 11, 12, 13, 20, 21), 575371a6a (14, 22), cf510c42f (15, 16, 18),
+6f7c62d4b (19). Frame 17 needed no code change (see below).
+
+- 11 Page picker (`template-list.tsx`, `template-picker.tsx`): 17rem popover, search first, 2rem
+  rows with each kind's glyph, groups split by thin lines in Shopify's order (Home, Products,
+  Collections | Cart, Checkout | Pages, Blogs, Blog posts | Search, 404, Account, Login), the open
+  page on a grey fill. Alternates, Create template and New page stay inline; the key hints at the
+  foot are gone.
+- 12 More actions (`editor-more-menu.tsx`): one 15rem menu without submenus. Preview store,
+  Version history, Keyboard shortcuts (?), Help docs; then Edit code, Rename, Duplicate; then
+  Audit, Full view, the real-page canvas and light/dark preview. Discard moved to the Save menu.
+  New `Keyboard` icon in `@commerce/ui/icons`.
+- 13 Save menu (`save-split-button.tsx`): one dark Save | ▾ on every theme. The ▾ holds Publish
+  with "Make this theme live" (draft themes, members who may publish), Save and preview (opens the
+  tab on the click, then the preview once saved), and with unsaved changes Save (Ctrl S) and
+  Discard changes in red behind a confirm.
+- 14 Canvas selection (`block-toolbar-bar.tsx`, `vendor-puck.css`, storefront
+  `liquid-design-overlay.ts`): outline and name tag in the foreground neutral instead of blue
+  (1px hover, 2px selected, as before); the toolbar is a fully rounded pill with a hairline border
+  and small shadow; Remove is red; every control has a tooltip.
+- 15 Add section (`add-picker*.tsx`, `add-section-popover.tsx`, `add-section-anchored.tsx`):
+  40rem x 30rem, 2rem rows with the small section glyph (the row thumbnails are gone), group names
+  semibold with a chevron on the right, the hovered row grey, Generate with AI · Soon as a plain
+  row at the foot, the right half on grey with the picture, name, help, styles and a dark Add
+  section button.
+- 16 Add block: 17rem popover under the Add block row; search, Blocks | Apps, every group open
+  under a small grey label, no preview (`add-block-preview.tsx` deleted).
+- 18 Link field (`link-picker.tsx`): empty it reads "Paste a link or search" with the link glyph;
+  the drop list opens under the field at its width; "Browse" heading only when Recent shows.
+- 19 Keyboard shortcuts (`shortcut-list.tsx`, `lib/customize-shortcuts.ts`): General, Editing,
+  View split by lines, each key in its own grey key cap; same list in the Help panel.
+- 20 Publish confirm (`publish-theme-dialog.tsx`): "Publish Blocks?", one line naming the theme
+  that stops being live and that it can be published again ("Unsaved changes are saved first."
+  added when dirty), Cancel and Publish. The before/after card, domain and Version history line
+  are gone (also in the theme library).
+- 21 Leave with unsaved changes (`editor-leave-dialog.tsx`, `lib/leaving-href.ts` now shared
+  with `LeaveGuard`): a link out of the editor asks "You have unsaved changes" with Discard and
+  leave, Keep editing, Save and leave.
+- 22 Phone preview (`phone-body.tsx`): a soft light rim with rounded corners (no dark bezel or
+  island) and a "Phone · 390 px" caption under it.
+
+Deviations (left out or kept, and why):
+
+- 11: Products, Collections, Pages and Blog posts do not open a side list of real items; the
+  existing resource picker beside the page picker still chooses the item. "All collections" and
+  "Password page" are not template kinds we have.
+- 12: "Edit default theme content" and "Get support" have no backend, so they are left out. The
+  footer keeps the theme's name with Live and last saved; there is no theme version or maker to
+  show. Our extra items (Audit, Full view, scripts, light/dark, Rename, Duplicate) stay as a
+  second and third group rather than being dropped.
+- 13: Save and Discard rows show only with unsaved changes (menus show only valid actions).
+- 17 Image picker: no change. The shared admin "Select file" dialog already has search, Upload,
+  a 5-column grid newest first, a ring on the ticked picture, Cancel and Done and drop to upload;
+  it is used across the admin, so its filters, sort, folders and wide size stay. "Explore free
+  images" has no backend.
+- 21: closing or reloading the tab still shows the browser's own "Leave site?" box; browsers do
+  not allow a page's own dialog there. The body says "Save them before you leave, or discard
+  them" rather than "or they will be lost": page edits are kept as a server draft.
+- 22: the device switch keeps Desktop, Tablet and Phone (Tablet is an existing feature). The
+  rotate button is left out: the editor has no landscape preview.
+- Pre-existing: two tests in `add-section-imported.test.tsx` fail on dev before this batch too
+  (the imported group is not the one opened first).
