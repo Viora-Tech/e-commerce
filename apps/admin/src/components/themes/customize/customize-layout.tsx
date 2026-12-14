@@ -234,10 +234,9 @@ export default function CustomizeLayout({
   }
 
   // Render logic
-  // Pages, AI and Theme settings draw their own head (each has its own action).
+  // Pages, AI, Media and Theme settings draw their own head (each has its own action).
   const titles: Partial<Record<RailPanel, string>> = {
     apps: panels.apps,
-    media: panels.media,
     audit: panels.audit,
     settings: panels.settings,
   }

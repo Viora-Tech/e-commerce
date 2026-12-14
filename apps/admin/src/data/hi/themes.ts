@@ -557,8 +557,11 @@ export default [
     settings: 'पेज सेटिंग्स',
     audit: 'जाँच',
     media: 'मीडिया',
-    mediaSoon:
-      'आपके स्टोर की तस्वीरें यहाँ होंगी, पेज पर खींचकर डालने के लिए। अभी के लिए, इमेज सेटिंग में तस्वीर चुनें।',
+    mediaUpload: 'अपलोड करें',
+    mediaSearch: 'फ़ाइलें खोजें',
+    mediaEmpty: 'अभी कोई तस्वीर नहीं। पेज पर लगाने के लिए एक अपलोड करें।',
+    mediaNoMatch: 'इस खोज से कोई तस्वीर नहीं मिली',
+    mediaFailed: 'तस्वीरें लोड नहीं हो सकीं',
   }),
   translation(customizeContent.groups, {
     header: 'हेडर',

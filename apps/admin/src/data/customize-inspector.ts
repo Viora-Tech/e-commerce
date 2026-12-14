@@ -180,8 +180,11 @@ export const inspectorContent = {
     settings: 'Page settings',
     audit: 'Audit',
     media: 'Media',
-    mediaSoon:
-      'Your store’s pictures will be here, ready to drag onto the page. For now, pick a picture in an image setting.',
+    mediaUpload: 'Upload',
+    mediaSearch: 'Search files',
+    mediaEmpty: 'No pictures yet. Upload one to use it on the page.',
+    mediaNoMatch: 'No pictures match that search',
+    mediaFailed: 'Could not load the pictures',
   },
   link: {
     /** Figma frame 18: the empty field reads like Shopify's. */
