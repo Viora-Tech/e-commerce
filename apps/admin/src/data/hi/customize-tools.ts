@@ -8,6 +8,7 @@ export default [
     body: (name: string) => `${name} का हर सेव और पब्लिश। हर पेज के सबसे नए 20 वर्शन रखे जाते हैं।`,
     now: 'अभी',
     current: 'मौजूदा ड्राफ़्ट',
+    unsaved: 'बिना सेव किए बदलाव',
     live: 'लाइव',
     published: 'पब्लिश हुई',
     saved: 'सेव हुई',

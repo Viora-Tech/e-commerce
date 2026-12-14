@@ -11,6 +11,7 @@ export const customizeToolsContent = {
       `Every save and publish of ${name}. The newest 20 of each page are kept.`,
     now: 'Now',
     current: 'Current draft',
+    unsaved: 'Unsaved changes',
     live: 'Live',
     published: 'Published',
     saved: 'Saved',

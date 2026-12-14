@@ -60,7 +60,8 @@ describe('Version history panel (Figma 1234:479)', () => {
   it('lists Now, then each save with who and what it changed', async () => {
     setup()
     expect(screen.getByText(copy.now)).toBeTruthy()
-    expect(screen.getByText(copy.current)).toBeTruthy()
+    expect(screen.getByText(`${copy.current} · Kuldeep`)).toBeTruthy()
+    expect(screen.getByText(copy.unsaved)).toBeTruthy()
     expect(await screen.findByText('Edited Category panels')).toBeTruthy()
     expect(screen.getByText('Riya Mehra')).toBeTruthy()
     expect(screen.getByText(copy.saved)).toBeTruthy()
@@ -70,7 +71,7 @@ describe('Version history panel (Figma 1234:479)', () => {
     setup(false)
     expect(await screen.findByText('Edited Category panels')).toBeTruthy()
     expect(screen.queryByText(copy.now)).toBeNull()
-    expect(screen.queryByText(copy.current)).toBeNull()
+    expect(screen.queryByText(copy.unsaved)).toBeNull()
   })
 
   it('previews a picked version on the canvas', async () => {

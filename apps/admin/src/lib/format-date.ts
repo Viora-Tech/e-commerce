@@ -101,6 +101,15 @@ export function formatWhen(
   return day.format(date)
 }
 
+/** The time of day alone, "2:14 pm": rows under a day heading (`formatDay`). */
+export function formatTime(
+  value: Date | string,
+  locale: Locale = 'en',
+  clock: Clock = '12h',
+): string {
+  return formats(locale, clock).time.format(new Date(value)).toLowerCase()
+}
+
 /** "just now", "5 minutes ago", "3 hours ago", "2 days ago". */
 export function formatAgo(value: Date | string, now = new Date(), locale: Locale = 'en'): string {
   const copy = localize(datesContent, locale)
