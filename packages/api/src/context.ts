@@ -109,6 +109,11 @@ export type QueueHealth = {
 export type LiveVisitors = {
   /** Unique visitors across the last 30 minutes. */
   last30: number
+  /**
+   * Unique visitors across the last 5 minutes: the home page's "live now", Shopify's "right now"
+   * window. Absent in test doubles, which then read zero.
+   */
+  now?: number
   /** Unique visitors per minute, oldest first, 30 entries. */
   perMinute: number[]
 }
