@@ -139,6 +139,14 @@ export const BLOCK_COLOUR_KEYS: Record<string, readonly ColourKey[]> = {
   BlocksPagination: ['text'],
   BlocksEmptyState: ['background', 'text', 'border'],
   BlocksMainCollection: ['background', 'text'],
+  BlocksCartTitle: ['text'],
+  BlocksCartLines: ['text', 'border', 'input'],
+  BlocksCartNote: ['text', 'input'],
+  BlocksFreeShipping: ['text', 'button'],
+  BlocksCartSummary: ['text', 'border'],
+  BlocksCheckoutButton: ['button', 'buttonText'],
+  BlocksCartContents: ['background', 'text'],
+  BlocksMainCart: ['background', 'text'],
 }
 
 /**

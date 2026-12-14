@@ -1,5 +1,7 @@
 import type { Metadata } from 'next'
 import { cartContent } from '@/data/cart'
+import { blocksCartView } from '@/lib/blocks-cart-view'
+import { setQuantityAction } from '@/lib/cart-actions'
 import { NO_INDEX } from '@/lib/seo'
 import { renderTemplate } from '@/lib/template-render'
 import CartContents from './cart-contents'
@@ -21,6 +23,9 @@ export default async function CartPage({ params, searchParams }: Params) {
   }
   return renderTemplate(storeId, 'cart', {
     view,
+    // The Blocks theme's cart blocks: the same cart as plain data, and the same line action.
+    loadCartView: () => blocksCartView(storeId),
+    cartActions: { setQuantity: setQuantityAction },
     renderers: {
       MainCart: () => <CartContents storeId={storeId} reorderSkipped={reorderSkipped} />,
     },

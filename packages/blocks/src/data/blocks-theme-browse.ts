@@ -53,6 +53,6 @@ export const blocksBrowseContent = {
   },
   hints: {
     noListing: 'Shown on collection and search pages. Open a collection to see it here.',
-    empty: 'Shown when a listing has no products.',
+    empty: 'Shown when there is nothing to list: no products, or an empty cart.',
   },
 }

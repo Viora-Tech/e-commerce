@@ -67,6 +67,12 @@ type TemplateOptions = {
   productActions?: SectionMetadata['productActions']
   /** A collection or search listing, for the Blocks theme's collection and search blocks. */
   browseView?: SectionMetadata['browseView']
+  /**
+   * The cart for the Blocks theme's cart page blocks, loaded only when the template draws the
+   * Blocks Cart page (the older cart section loads its own).
+   */
+  loadCartView?: (() => Promise<NonNullable<SectionMetadata['cartView']>>) | undefined
+  cartActions?: SectionMetadata['cartActions']
   /** The page's own product or collection, for settings connected to its dynamic sources. */
   sources?: { productId?: string | undefined; collectionId?: string | undefined }
   /** Told which section types this request draws (hidden ones left out), before they render. */
@@ -342,6 +348,11 @@ export async function renderTemplate(
     product: options.product,
     productActions: options.productActions,
     browseView: options.browseView,
+    cartView:
+      options.loadCartView && visible.content.some((s) => s.type === 'BlocksMainCart')
+        ? await options.loadCartView()
+        : undefined,
+    cartActions: options.cartActions,
     newsletterAction: subscribeAction,
     // Customize's canvas: blocks may show editor-only hints (a Menu block with no menu).
     designMode: preview && (await headers()).get('x-theme-design-mode') === '1',

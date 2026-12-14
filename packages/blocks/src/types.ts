@@ -369,3 +369,46 @@ export type BlocksBrowseView = {
   /** A page of the listing, filters and sort kept: `{page}` stands for the number. */
   pageHref: string
 }
+
+/** One cart line as the Blocks theme's cart blocks draw it. */
+export type BlocksCartLine = {
+  id: string
+  variantId: string
+  productHandle: string
+  productTitle: string
+  /** Empty for a product with one variant ("Default"). */
+  variantTitle: string
+  imageUrl: string | null
+  quantity: number
+  unitPricePaise: number
+  linePaise: number
+  /** The most that can be ordered (stock). */
+  available: number
+  /** A pre-order line's badge and note; null otherwise. */
+  preorder: { badge: string; note: string | null } | null
+  /** The line's price went up since it was added (its sale ended). */
+  priceChanged: boolean
+}
+
+/**
+ * The shopper's cart as the Blocks theme's cart page blocks read it (`SectionMetadata.cartView`),
+ * worked out by the storefront from its own cart, discount and shipping loaders.
+ */
+export type BlocksCartView = {
+  lines: BlocksCartLine[]
+  itemCount: number
+  subtotalPaise: number
+  /** The applied discount's label and amount; null without one. */
+  discount: { label: string; paise: number } | null
+  totalPaise: number
+  /** Shipping before an address: free, or worked out at checkout. */
+  shippingLabel: string
+  /** Free shipping from this total (after discounts); null when the store has none here. */
+  freeShippingPaise: number | null
+  taxNote: string
+  paymentLabels: string[]
+  /** Back to the shop in the shopper's market. */
+  shopHref: string
+  /** A note under a line whose price went up, in the shopper's language. */
+  priceChangedNote: string
+}

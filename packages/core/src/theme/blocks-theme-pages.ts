@@ -140,10 +140,67 @@ function mainCollection(): StoredBlock {
   ])
 }
 
+/** The Cart page: title, the contents while the cart has items, the empty state (`blocks-theme-cart.tsx`). */
+function mainCart(): StoredBlock {
+  const c = 'blocks-cart'
+  return node('BlocksMainCart', `${c}-main`, { gap: 32, paddingTop: 40, paddingBottom: 64 }, [
+    node('BlocksCartTitle', `${c}-title`),
+    node('BlocksCartContents', `${c}-contents`, {}, [
+      node(
+        'BlocksGroup',
+        `${c}-row`,
+        { _name: 'Cart', direction: 'row', align: 'start', gap: 48 },
+        [
+          node(
+            'BlocksGroup',
+            `${c}-lines-group`,
+            { _name: 'Lines', width: 'fill', mobileWidth: 'fill', gap: 24 },
+            [
+              node('BlocksCartLines', `${c}-lines`, { width: 'fill' }),
+              node('BlocksCartNote', `${c}-note`, { width: 'fill' }),
+            ],
+          ),
+          node(
+            'BlocksGroup',
+            `${c}-summary`,
+            {
+              _name: 'Summary',
+              width: 'fill',
+              mobileWidth: 'fill',
+              maxWidth: 400,
+              gap: 16,
+              borderStyle: 'solid',
+              padding: { top: 24, bottom: 24, left: 24, right: 24 },
+            },
+            [
+              node('BlocksFreeShipping', `${c}-free`, { width: 'fill' }),
+              node('BlocksCartSummary', `${c}-totals`, { width: 'fill' }),
+              node('BlocksCheckoutButton', `${c}-checkout`, { width: 'fill' }),
+            ],
+          ),
+        ],
+      ),
+    ]),
+    node('BlocksEmptyState', `${c}-empty`, {}, [
+      node('BlocksHeading', `${c}-empty-heading`, {
+        text: 'Your cart is empty',
+        size: 'h3',
+        alignment: 'center',
+      }),
+      text(`${c}-empty-text`, '<p>Find something you love in the shop.</p>'),
+      node('BlocksButton', `${c}-empty-button`, {
+        label: 'Start shopping',
+        href: '/collections/all',
+      }),
+    ]),
+  ])
+}
+
 /** Each resource template's Blocks main section; more join as they are built. */
 const MAIN: Partial<Record<TemplateKey, () => StoredBlock>> = {
   product: mainProduct,
   collection: mainCollection,
+  cart: mainCart,
 }
 
 /** The templates a Blocks theme draws as Blocks sections when it has no row for them. */

@@ -30,5 +30,8 @@ export function editorSectionMetadata(
     get browseView() {
       return pageOnly()
     },
+    get cartView() {
+      return pageOnly()
+    },
   } as SectionMetadata
 }

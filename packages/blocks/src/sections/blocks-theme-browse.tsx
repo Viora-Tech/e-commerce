@@ -174,12 +174,17 @@ function browseLeaves(): Configs {
       { fields: { content: slot } },
       { content: [] },
       ({ puck, content }) => {
-        const view = viewOf(puck)
+        const meta = puck?.metadata as SectionMetadata | undefined
         const editing = isEditing(puck)
         const Content = asSlot(content)
-        // Only when nothing matches; the editor says so while the listing has products.
-        if (view && view.total > 0) return editing ? <BlocksCardHint text={bc.hints.empty} /> : null
-        if (!view && !editing) return null
+        // Something to list: a listing with products, or a cart with items. Null: neither here.
+        const has = meta?.browseView
+          ? meta.browseView.total > 0
+          : meta?.cartView
+            ? meta.cartView.lines.length > 0
+            : null
+        if (has === true) return editing ? <BlocksCardHint text={bc.hints.empty} /> : null
+        if (has === null && !editing) return null
         return (
           <div className={EMPTY.root} data-slot="empty-state">
             <Content className="flex flex-col items-center gap-3" minEmptyHeight={64} />

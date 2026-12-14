@@ -12,6 +12,7 @@
 import {
   type ArticleLoader,
   type BlocksBrowseView,
+  type BlocksCartView,
   type BlocksConfig,
   type CardCollection,
   type CardProduct,
@@ -170,7 +171,35 @@ export function samplePreviewMetadata(words: SectionSamplesCopy, origin: string)
     clearHref: '#',
     pageHref: '#',
   }
-  return { product, browseView, appBlockContext: { rating: { rating: 4.7, count: 128 } } }
+  const lines = products.slice(0, 2).map((p, i) => ({
+    id: `line-${i}`,
+    variantId: `v${i}`,
+    productHandle: p.handle,
+    productTitle: p.title,
+    variantTitle: words.colours[i] ?? '',
+    imageUrl: p.images[0]?.url ?? null,
+    quantity: i + 1,
+    unitPricePaise: p.pricePaise ?? 0,
+    linePaise: (p.pricePaise ?? 0) * (i + 1),
+    available: 10,
+    preorder: null,
+    priceChanged: false,
+  }))
+  const subtotal = lines.reduce((n, l) => n + l.linePaise, 0)
+  const cartView: BlocksCartView = {
+    lines,
+    itemCount: lines.reduce((n, l) => n + l.quantity, 0),
+    subtotalPaise: subtotal,
+    discount: null,
+    totalPaise: subtotal,
+    shippingLabel: words.button,
+    freeShippingPaise: subtotal + 50000,
+    taxNote: words.subheading,
+    paymentLabels: ['UPI', 'Cards'],
+    shopHref: '#',
+    priceChangedNote: '',
+  }
+  return { product, browseView, cartView, appBlockContext: { rating: { rating: 4.7, count: 128 } } }
 }
 
 const isEmptyHtml = (value: string) => value.replace(/<[^>]*>|&nbsp;|\s/g, '') === ''

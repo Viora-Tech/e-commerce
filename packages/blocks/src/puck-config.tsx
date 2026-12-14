@@ -99,7 +99,13 @@ export {
   ZERO_DRIFT_PRODUCT_SECTIONS,
   type ZeroDriftProductProps,
 } from './sections/zero-drift-product'
-export type { BlocksBrowseView, CardCollection, CardProduct, ProductDetail } from './types'
+export type {
+  BlocksBrowseView,
+  BlocksCartView,
+  CardCollection,
+  CardProduct,
+  ProductDetail,
+} from './types'
 
 /**
  * How a block gets product data. The storefront supplies a database-backed
