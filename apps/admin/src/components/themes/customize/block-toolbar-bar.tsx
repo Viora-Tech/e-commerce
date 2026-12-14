@@ -40,11 +40,11 @@ type BlockToolbarBarProps = {
 const BAR =
   'pointer-events-auto flex h-9 w-fit items-center gap-0.5 rounded-full border border-border bg-popover p-1 shadow-sm'
 
-// The name tab sits on the outline's top-left corner, square at the bottom like Figma's, in the
-// neutral both canvases share (frame 14: the selected row's colour; the real-store overlay's
-// OUTLINE, vendor-puck.css outline).
+// The name tab sits on the outline's top-left corner, square at the bottom like Figma's: dark
+// with white words and a thin white ring, like the two-tone outline (vendor-puck.css, the
+// real-store overlay's OUTLINE), so it reads on a light or a dark section in either admin mode.
 const TAB =
-  'inline-flex h-[1.375rem] max-w-[16rem] items-center gap-1 rounded-t-[0.3125rem] bg-foreground px-2 text-xs leading-[1.0625rem] font-medium whitespace-nowrap text-background'
+  'inline-flex h-[1.375rem] max-w-[16rem] items-center gap-1 rounded-t-[0.3125rem] bg-neutral-900 px-2 text-xs leading-[1.0625rem] font-medium whitespace-nowrap text-white ring-1 ring-white'
 
 // `!`: the bar sits in the store's page, whose unlayered `button` styles beat Tailwind (#906).
 const TOOL =

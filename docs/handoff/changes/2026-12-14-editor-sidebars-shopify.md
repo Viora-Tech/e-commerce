@@ -239,3 +239,15 @@ Deviations (left out or kept, and why):
   rotate button is left out: the editor has no landscape preview.
 - Pre-existing: two tests in `add-section-imported.test.tsx` fail on dev before this batch too
   (the imported group is not the one opened first).
+
+Batch 4 fixes after the owner's check (dark admin, Blocks theme):
+
+- 14: the outline is two-tone so it shows on any section colour in either admin mode: dark
+  neutral (#171717) with a 1px white ring just inside it (inset shadow under the outline), 2px
+  selected and 1px hover. The name tag is dark with white words and a thin white ring. Same on
+  the real-store overlay.
+- 12: the ⋯ menu grows to the window height less 1rem (`--available-height`), so it scrolls only
+  on very short screens.
+- 12: every row has an icon, so the labels line up: Audit this page (shield check) and Real store
+  page (store) got one. In the Save menu, "Make this theme live" already sits in Publish's text
+  column, under the word.

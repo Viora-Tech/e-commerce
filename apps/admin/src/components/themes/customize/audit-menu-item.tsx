@@ -1,5 +1,6 @@
 'use client'
 
+import { ShieldCheck } from '@commerce/ui/icons'
 import { DropdownMenuItem } from '@commerce/ui/shadcn/dropdown-menu'
 import { useDeferredValue } from 'react'
 import CountBadge from '@/components/layout/count-badge'
@@ -35,6 +36,7 @@ export default function AuditMenuItem({ onSelect }: AuditMenuItemProps) {
 
   return (
     <DropdownMenuItem onClick={onSelect}>
+      <ShieldCheck aria-hidden className="size-4 text-muted-foreground" />
       {copy.audit}
       {count > 0 ? <CountBadge n={count} className="ml-auto" /> : null}
     </DropdownMenuItem>

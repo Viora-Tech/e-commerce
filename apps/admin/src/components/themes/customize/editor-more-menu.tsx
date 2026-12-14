@@ -11,6 +11,7 @@ import {
   Moon,
   MoreHorizontal,
   Pencil,
+  Store,
   Sun,
 } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
@@ -133,7 +134,11 @@ export default function EditorMoreMenu({
             </Button>
           }
         />
-        <DropdownMenuContent align="end" className="w-60">
+        {/* As tall as the window allows (less a margin): it scrolls only on very short screens. */}
+        <DropdownMenuContent
+          align="end"
+          className="max-h-[calc(var(--available-height)-1rem)] w-60"
+        >
           <DropdownMenuItem render={<a href={previewHref} target="_blank" rel="noreferrer" />}>
             <Eye aria-hidden className={ICON} />
             {menu.previewStore}
@@ -177,6 +182,7 @@ export default function EditorMoreMenu({
               onCheckedChange={(on) => scripts.setOn(on)}
               title={scriptsCopy.scriptsOn}
             >
+              <Store aria-hidden className={ICON} />
               {scriptsCopy.scripts}
             </DropdownMenuCheckboxItem>
           ) : null}
