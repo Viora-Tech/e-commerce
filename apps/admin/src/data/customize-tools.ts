@@ -63,7 +63,7 @@ export const customizeToolsContent = {
     shortcuts: 'Keyboard shortcuts',
     versions: 'Version history',
     remove: (name: string) => `Remove “${name}”`,
-    keys: { move: 'move', run: 'run', close: 'close' },
+    keys: { move: 'to move', run: 'to run', close: 'to close' },
   },
   menu: {
     previewStore: 'Preview store',

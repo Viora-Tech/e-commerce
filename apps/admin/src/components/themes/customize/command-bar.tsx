@@ -25,8 +25,8 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-  CommandShortcut,
 } from '@commerce/ui/shadcn/command'
+import { Kbd } from '@commerce/ui/shadcn/kbd'
 import { useState } from 'react'
 import { customizeContent } from '@/data/customize'
 import { customizeToolsContent } from '@/data/customize-tools'
@@ -235,7 +235,7 @@ export default function CommandBar({
       onOpenChange={(open) => (open ? tools.setCommandOpen(true) : close())}
       title={copy.label}
       description={copy.placeholder}
-      className="sm:max-w-[38rem]"
+      className="sm:max-w-[36rem]"
     >
       <Command loop shouldFilter={false}>
         <CommandInput placeholder={copy.placeholder} value={search} onValueChange={setSearch} />
@@ -261,7 +261,11 @@ export default function CommandBar({
                         <Icon aria-hidden className="size-4 text-muted-foreground" />
                       )}
                       <span className="min-w-0 flex-1 truncate">{c.label}</span>
-                      {c.hint ? <CommandShortcut>{c.hint}</CommandShortcut> : null}
+                      {c.hint ? (
+                        <span className="ml-auto shrink-0 text-xs text-muted-foreground">
+                          {c.hint}
+                        </span>
+                      ) : null}
                     </CommandItem>
                   )
                 })}
@@ -269,10 +273,20 @@ export default function CommandBar({
             ),
           )}
         </CommandList>
-        <div className="flex items-center gap-4 border-t border-border px-3 py-2 text-xs text-muted-foreground">
-          <span>↑↓ {copy.keys.move}</span>
-          <span>↵ {copy.keys.run}</span>
-          <span>Esc {copy.keys.close}</span>
+        {/* Frame 28: each key as a chip, on a grey foot. */}
+        <div className="flex items-center gap-4 border-t border-border bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
+          <span className="flex items-center gap-1.5">
+            <Kbd>↑↓</Kbd>
+            {copy.keys.move}
+          </span>
+          <span className="flex items-center gap-1.5">
+            <Kbd>Enter</Kbd>
+            {copy.keys.run}
+          </span>
+          <span className="flex items-center gap-1.5">
+            <Kbd>Esc</Kbd>
+            {copy.keys.close}
+          </span>
         </div>
       </Command>
     </CommandDialog>
