@@ -172,6 +172,8 @@ export type BlocksConfigOptions = {
   loadProduct?: SingleProductLoader | undefined
   /** Every collection, in the store's order (the Blocks theme's Collection card). */
   loadCollectionList?: (() => Promise<CardCollection[]>) | undefined
+  /** The shopper's recently viewed products (a Blocks Product grid showing them). */
+  loadRecentlyViewed?: ((limit: number) => Promise<CardProduct[]>) | undefined
   /** Published reviews for the Reviews app's sections; without it they draw nothing. */
   loadReviews?: ReviewsLoader | undefined
   /**
@@ -323,6 +325,7 @@ export function createBlocksConfig(
           loadProduct: options.loadProduct,
           loadCollections: options.loadCollections,
           loadCollectionList: options.loadCollectionList,
+          loadRecentlyViewed: options.loadRecentlyViewed,
           richtextExtensions: options.richtextExtensions,
         }) as unknown as Pick<Config<BlockProps>['components'], keyof BlocksThemeProps>),
         ...(blocksKitSections({

@@ -130,6 +130,15 @@ const PACK_REPLACES: Record<string, readonly string[]> = {
     'FeatureCards',
     'Newsletter',
     'NewsletterBand',
+    // The content sections (`./sections/blocks-theme-content.tsx`).
+    'RichText',
+    'Testimonials',
+    'Faq',
+    'LogoList',
+    'Video',
+    'RelatedProducts',
+    'RecentlyViewed',
+    'SaleCountdown',
   ],
 }
 

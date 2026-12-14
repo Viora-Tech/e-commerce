@@ -28,7 +28,7 @@ import { type Assignments, variantMatches } from '@commerce/plugin-growthbook/as
 import { reviewsState, storeWidgetReviews } from '@commerce/plugin-reviews/server'
 import type { ComponentConfig } from '@puckeditor/core'
 import { resolveAllData } from '@puckeditor/core'
-import { headers } from 'next/headers'
+import { cookies, headers } from 'next/headers'
 import { Fragment, Suspense } from 'react'
 import ExperimentBeacon from '@/components/analytics/experiment-beacon'
 import RecentlyViewed from '@/components/product/recently-viewed'
@@ -45,6 +45,7 @@ import { mainProductStylesheetUrls, renderLiquidSections } from './liquid-theme'
 import { attachImageMedia } from './media-lookup'
 import { subscribeAction } from './newsletter-actions'
 import { collectionProductCount } from './product-count'
+import { parseRecentlyViewed, RECENTLY_VIEWED_COOKIE } from './recently-viewed'
 import { abThemeId } from './rollout-ab'
 import { needsSectionStyles, sectionStylesHref } from './section-styles'
 import { storeRead } from './store-cache'
@@ -147,6 +148,17 @@ export async function blocksConfig(storeId: string, read: ReturnType<typeof read
         read(`articles|${digest(query)}`, async (tx) =>
           (await recentVisibleArticles(tx, query)).map(toCardArticle),
         ),
+      // A Blocks Product grid of the shopper's recently viewed products (the product page cookie).
+      loadRecentlyViewed: async (limit) => {
+        const handles = parseRecentlyViewed(
+          (await cookies()).get(RECENTLY_VIEWED_COOKIE)?.value,
+        ).slice(0, limit)
+        return handles.length
+          ? read(`card-products|${limit}||${handles.join(',')}`, (tx) =>
+              listCardProducts(tx, limit, undefined, handles),
+            )
+          : []
+      },
       // The Blocks theme's Collection card with none chosen: the store's Nth collection.
       loadCollectionList: () => read('collections', (tx) => listCollections(tx)),
       loadCollections: async (handles) => {

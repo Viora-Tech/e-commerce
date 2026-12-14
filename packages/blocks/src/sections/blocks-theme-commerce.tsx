@@ -8,6 +8,7 @@ import BlocksProductGrid, {
   type ProductGridLayout,
 } from '../components/blocks-theme/blocks-product-grid'
 import { BK } from '../components/blocks-theme/blocks-theme-styles'
+import { blocksContentCopy as cc } from '../data/blocks-theme-content'
 import { blocksSectionsContent as sc } from '../data/blocks-theme-sections'
 import type { CardCollection, CardProduct } from '../types'
 import { blocksCardBlocks, defaultGridCard, migrateGridCard } from './blocks-theme-card'
@@ -24,6 +25,7 @@ import {
   segments,
   yesNo,
 } from './blocks-theme-fields'
+import type { SectionMetadata } from './dynamic'
 import { inlineText } from './inline-fields'
 import type { CollectionLoader, SingleProductLoader } from './library'
 
@@ -45,7 +47,11 @@ export type BlocksProductsLoader = (query: {
 /** Every collection of the store, in its own order (a card with none chosen takes the Nth). */
 export type CollectionListLoader = () => Promise<CardCollection[]>
 
+/** The shopper's recently viewed products, newest first (the storefront reads its cookie). */
+export type RecentlyViewedLoader = (limit: number) => Promise<CardProduct[]>
+
 type Options = {
+  loadRecentlyViewed?: RecentlyViewedLoader | undefined
   loadProducts?: BlocksProductsLoader | undefined
   loadProduct?: SingleProductLoader | undefined
   loadCollections?: CollectionLoader | undefined
@@ -63,6 +69,40 @@ const collectionListOf = (load: CollectionListLoader | undefined) => {
 
 /** An editor-only line under a block that has nothing real to show. */
 const Hint = ({ text }: { text: string }) => <p className={`mt-3 text-sm ${BK.muted}`}>{text}</p>
+
+/** A collection's handle from its page link (`/collections/mice` → `mice`). */
+const handleFromUrl = (url: string | undefined) => url?.match(/\/collections\/([^/?#]+)/)?.[1] ?? ''
+
+/**
+ * A grid's products by its source: a collection's (or the newest), the page product's
+ * collection without the product itself (Related), or the shopper's Recently viewed (none in the
+ * editor, which has no shopper).
+ */
+async function gridProducts(
+  props: Record<string, unknown>,
+  metadata: SectionMetadata | undefined,
+  options: Options,
+): Promise<CardProduct[]> {
+  const limit = clampLimit(props.limit)
+  const load = (collectionHandle: string | undefined, n = limit) =>
+    options.loadProducts
+      ? options.loadProducts({ collectionHandle, limit: n }).catch(() => [])
+      : Promise.resolve([])
+  if (props.source === 'recent') {
+    const product = metadata?.product
+    const seen = options.loadRecentlyViewed
+      ? await options.loadRecentlyViewed(limit + 1).catch(() => [])
+      : []
+    return seen.filter((p) => p.handle !== product?.handle).slice(0, limit)
+  }
+  if (props.source === 'related') {
+    const product = metadata?.product
+    const found = await load(handleFromUrl(product?.collection?.url) || undefined, limit + 1)
+    return found.filter((p) => p.id !== product?.id).slice(0, limit)
+  }
+  const handle = typeof props.collectionHandle === 'string' ? props.collectionHandle.trim() : ''
+  return load(handle || undefined)
+}
 
 const clampLimit = (n: unknown) =>
   typeof n === 'number' && Number.isFinite(n) ? Math.min(24, Math.max(1, Math.round(n))) : 4
@@ -95,10 +135,19 @@ export function blocksCommerceLeaves(options: Options): Record<string, Component
       'BlocksProductGrid',
       {
         fields: {
+          // Added later: older grids read as a collection's products.
+          source: C(
+            segments(cc.fields.source, [
+              ['collection', cc.fields.collection],
+              ['related', cc.fields.related],
+              ['recent', cc.fields.recent],
+            ]),
+          ),
           collectionHandle: C({
             type: 'text',
             label: sc.fields.collection,
             collectionPicker: true,
+            visibleIf: { field: 'source', is: 'collection' },
           }),
           limit: C({ type: 'number', label: sc.fields.limit, min: 1, max: 24 }),
           layout: L(
@@ -120,6 +169,7 @@ export function blocksCommerceLeaves(options: Options): Record<string, Component
         },
       },
       {
+        source: 'collection',
         collectionHandle: '',
         limit: 4,
         layout: 'grid',
@@ -150,19 +200,14 @@ export function blocksCommerceLeaves(options: Options): Record<string, Component
         )
       },
       {
-        resolveData: async ({ props: saved }) => {
+        resolveData: async ({ props: saved }, params) => {
           // A grid saved with the fixed card gets the card tree (same ids on every load).
           const props = migrateGridCard(saved)
-          const handle =
-            typeof props.collectionHandle === 'string' ? props.collectionHandle.trim() : ''
-          const resolved = options.loadProducts
-            ? await options
-                .loadProducts({
-                  collectionHandle: handle || undefined,
-                  limit: clampLimit(props.limit),
-                })
-                .catch(() => [])
-            : []
+          const resolved = await gridProducts(
+            props,
+            (params as { metadata?: SectionMetadata } | undefined)?.metadata,
+            options,
+          )
           const hasCard = Array.isArray(props.content) && props.content.length > 0
           return {
             props: { ...props, resolved, hasCard },

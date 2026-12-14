@@ -138,15 +138,18 @@ export const PICKER_GROUPS = [
  */
 export const BLOCKS_PICKER_LEADS: Partial<Record<(typeof PICKER_GROUPS)[number]['id'], string[]>> =
   {
-    hero: ['BlocksHero'],
-    products: ['BlocksFeaturedProducts'],
+    hero: ['BlocksHero', 'BlocksSlideshow'],
+    products: ['BlocksFeaturedProducts', 'BlocksRelatedProducts', 'BlocksRecentlyViewed'],
     collections: ['BlocksCollectionList'],
     collectionPage: ['BlocksMainCollection'],
     cartPage: ['BlocksMainCart'],
     searchPage: ['BlocksMainSearch'],
-    promo: ['BlocksAnnouncementBar', 'BlocksImageWithText'],
-    text: ['BlocksFeatures'],
-    engage: ['BlocksNewsletter'],
+    promo: ['BlocksAnnouncementBar', 'BlocksImageWithText', 'BlocksSaleBanner', 'BlocksMultirow'],
+    text: ['BlocksFeatures', 'BlocksRichText'],
+    engage: ['BlocksNewsletter', 'BlocksFaq', 'BlocksContactForm'],
+    story: ['BlocksTestimonials'],
+    logos: ['BlocksLogoList'],
+    media: ['BlocksVideo'],
     productPage: ['BlocksMainProduct'],
   }
 

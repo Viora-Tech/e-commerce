@@ -140,6 +140,21 @@ export const addSectionContent = {
         'The search results page: a search box, sort, filters, product cards and pages, built from blocks',
       BlocksSearchBox: 'A search field that opens the search page',
       BlocksPredictiveSearch: 'A search field that lists matching products as shoppers type',
+      BlocksSlide: 'One slide: a picture with blocks over it',
+      BlocksSlideshow:
+        'Several full-width slides that swipe and play by themselves, built from blocks',
+      BlocksLogoList: 'A heading and a row of brand or press logos, built from blocks',
+      BlocksTestimonials: 'Customer quotes with stars in a grid of cards, built from blocks',
+      BlocksFaq: 'Questions and answers that open and close, built from blocks',
+      BlocksRichText: 'A centred heading, text and a button, built from blocks',
+      BlocksVideo: 'A heading and a video from your files, built from blocks',
+      BlocksMultirow:
+        'Rows of a picture beside words, taking turns left and right, built from blocks',
+      BlocksRelatedProducts:
+        'Product cards from the same collection as the product on screen, built from blocks',
+      BlocksRecentlyViewed: 'The products the shopper looked at last, built from blocks',
+      BlocksSaleBanner: 'A bold sale strip with a countdown and a button, built from blocks',
+      BlocksContactForm: 'A contact form that sends messages to your inbox, built from blocks',
       RichText: 'A block of formatted text',
       Multicolumn: 'Several columns of text with an icon or image each',
       Testimonials: 'Customer quotes in a row or carousel',

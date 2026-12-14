@@ -23,6 +23,14 @@ const BLOCKS_REPLACED = [
   'FeatureCards',
   'Newsletter',
   'NewsletterBand',
+  'RichText',
+  'Testimonials',
+  'Faq',
+  'LogoList',
+  'Video',
+  'RelatedProducts',
+  'RecentlyViewed',
+  'SaleCountdown',
 ]
 
 const OUR_GROUPS = ['banners', 'text', 'products', 'media', 'more', 'layout', 'elements']

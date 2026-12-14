@@ -19,13 +19,16 @@ import BlocksText from '../components/blocks-theme/blocks-text'
 import BkSeparator from '../components/blocks-theme/ui/bk-separator'
 import { blocksThemeContent as copy } from '../data/blocks-theme'
 import { blocksSectionsContent as sc } from '../data/blocks-theme-sections'
+import { blocksKitSections } from './blocks-kit'
 import { blocksBrowseSections } from './blocks-theme-browse'
 import { blocksCartSections } from './blocks-theme-cart'
 import {
   type BlocksProductsLoader,
   blocksCommerceLeaves,
   type CollectionListLoader,
+  type RecentlyViewedLoader,
 } from './blocks-theme-commerce'
+import { blocksContentSections } from './blocks-theme-content'
 import {
   type BlocksThemeSection,
   block,
@@ -100,6 +103,8 @@ type Options = {
   loadCollections?: CollectionLoader | undefined
   /** Every collection, for a Collection card with none chosen. */
   loadCollectionList?: CollectionListLoader | undefined
+  /** The shopper's recently viewed products, for a Product grid showing them. */
+  loadRecentlyViewed?: RecentlyViewedLoader | undefined
 }
 
 /** The store's name and logo once per render (Logo and Copyright share it). */
@@ -430,5 +435,10 @@ export function blocksThemeSections(
     ...browse,
     ...blocksCartSections(leaves),
     ...blocksSearchSections({ ...leaves, ...browse }),
+    // The kit's configs give the content sections' Carousel, Accordion … their defaults.
+    ...blocksContentSections({
+      ...leaves,
+      ...(blocksKitSections() as Record<string, ComponentConfig>),
+    }),
   } as Record<BlocksThemeSection, ComponentConfig>
 }

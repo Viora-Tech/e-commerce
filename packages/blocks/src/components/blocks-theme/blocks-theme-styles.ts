@@ -150,6 +150,18 @@ export const BLOCK_COLOUR_KEYS: Record<string, readonly ColourKey[]> = {
   BlocksSearchBox: ['input', 'button', 'buttonText'],
   BlocksPredictiveSearch: ['text', 'input', 'background'],
   BlocksMainSearch: ['background', 'text'],
+  BlocksSlide: ['background', 'text'],
+  BlocksSlideshow: ['background', 'text'],
+  BlocksLogoList: ['background', 'text'],
+  BlocksTestimonials: ['background', 'text'],
+  BlocksFaq: ['background', 'text'],
+  BlocksRichText: ['background', 'text'],
+  BlocksVideo: ['background', 'text'],
+  BlocksMultirow: ['background', 'text'],
+  BlocksRelatedProducts: ['background', 'text'],
+  BlocksRecentlyViewed: ['background', 'text'],
+  BlocksSaleBanner: ['background', 'text'],
+  BlocksContactForm: ['background', 'text'],
 }
 
 /**
