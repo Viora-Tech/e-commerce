@@ -276,7 +276,11 @@ export const themesContent = {
     headingScale: 'Heading size',
     bodySize: 'Body text size',
     tracking: 'Heading letter spacing',
-    categories: { sans: 'Sans serif', serif: 'Serif' },
+    /** The font popover (frame 33). */
+    search: 'Search fonts',
+    inTheme: 'In this theme',
+    allFonts: 'All fonts',
+    noFonts: 'No fonts match',
   },
   buttons: {
     style: 'Style',

@@ -67,6 +67,7 @@ export default function ThemeTypeGroup({ theme, onChange }: ThemeTypeGroupProps)
           label={copy.headingFont}
           kind="heading"
           value={heading}
+          inTheme={[heading, body]}
           onChange={(id) => setPair(id, null)}
         />
       </SettingRow>
@@ -76,6 +77,7 @@ export default function ThemeTypeGroup({ theme, onChange }: ThemeTypeGroupProps)
           label={copy.bodyFont}
           kind="body"
           value={body}
+          inTheme={[heading, body]}
           onChange={(id) => setPair(null, id)}
         />
       </SettingRow>

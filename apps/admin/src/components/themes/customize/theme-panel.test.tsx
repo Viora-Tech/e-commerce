@@ -134,7 +134,9 @@ describe('ThemePanel (Figma "Editor sidebars · Shopify copy", frames 2 to 4)', 
     } as const
     const { onChange } = setup({ ...defaultTheme, blocks })
     open(copy.typography)
-    expect(screen.getAllByRole('combobox')).toHaveLength(2)
+    // Each font is a button opening the font popover (frame 33), named for its role.
+    expect(screen.getByRole('button', { name: copy.headingFont })).toBeTruthy()
+    expect(screen.getByRole('button', { name: copy.bodyFont })).toBeTruthy()
     const pair = FONT_PAIRINGS.find((p) => p.heading !== 'archivo' || p.body !== 'figtree')
     if (!pair) throw new Error('no pairing')
     const buttons = screen.getAllByRole('button', { pressed: false })
