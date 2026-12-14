@@ -3,11 +3,13 @@
 import { X } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import { Input } from '@commerce/ui/shadcn/input'
+import { Popover, PopoverContent, PopoverTrigger } from '@commerce/ui/shadcn/popover'
 import { useState } from 'react'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
 import { CHROME_FOCUS } from '@/lib/customize-chrome'
 import { normaliseHex } from '@/lib/customize-colour'
+import ColourPicker from './colour-picker'
 
 type CustomizeColourFieldProps = {
   id?: string | undefined
@@ -47,20 +49,23 @@ export default function CustomizeColourField({
 
   return (
     <div className="flex items-center gap-2">
-      <input
-        type="color"
-        value={(current || '#000000').toLowerCase()}
-        onChange={(e) => onChange(e.target.value.toUpperCase())}
-        disabled={readOnly}
-        aria-label={copy.pick}
-        className={cn(
-          'size-8 shrink-0 cursor-pointer rounded-md border border-border bg-transparent p-0.5',
-          // No colour yet: an empty dashed swatch, not a black one.
-          !current &&
-            'border-dashed opacity-60 [&::-moz-color-swatch]:opacity-0 [&::-webkit-color-swatch]:opacity-0',
-          CHROME_FOCUS,
-        )}
-      />
+      {/* The swatch opens the colour picker popover (frame 32). */}
+      <Popover>
+        <PopoverTrigger
+          disabled={readOnly}
+          aria-label={copy.pick}
+          className={cn(
+            'size-8 shrink-0 cursor-pointer rounded-md border border-border bg-clip-content p-0.5',
+            // No colour yet: an empty dashed swatch, not a black one.
+            !current && 'border-dashed opacity-60',
+            CHROME_FOCUS,
+          )}
+          style={current ? { backgroundColor: current } : undefined}
+        />
+        <PopoverContent align="start" className="w-60 p-3">
+          <ColourPicker value={current} onChange={onChange} />
+        </PopoverContent>
+      </Popover>
       <Input
         id={id}
         value={draft ?? current}

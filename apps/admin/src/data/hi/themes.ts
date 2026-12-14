@@ -247,6 +247,11 @@ export default [
     pick: 'रंग चुनें',
     clear: 'थीम का रंग इस्तेमाल करें',
     invalid: '#1F1F21 जैसा रंग लिखें',
+    square: 'गहराई और चमक',
+    hue: 'रंग',
+    hex: 'रंग का कोड',
+    themeColours: 'थीम के रंग',
+    pickColour: (hex: string) => `${hex} इस्तेमाल करें`,
   }),
   translation(customizeContent.menuPicker, {
     none: 'मेन्यू चुनें',

@@ -557,6 +557,12 @@ export const customizeContent = {
     pick: 'Pick a colour',
     clear: 'Use the theme colour',
     invalid: 'Type a colour like #1F1F21',
+    /** The picker popover (frame 32). */
+    square: 'Saturation and brightness',
+    hue: 'Hue',
+    hex: 'Colour code',
+    themeColours: 'Theme colours',
+    pickColour: (hex: string) => `Use ${hex}`,
   },
   menuPicker: {
     none: 'Choose a menu',
