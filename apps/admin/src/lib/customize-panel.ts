@@ -31,3 +31,28 @@ export const PanelSwitcherContext = createContext<ReactNode>(null)
 export function usePanelSwitcher(): ReactNode {
   return useContext(PanelSwitcherContext)
 }
+
+/**
+ * The colour scheme open in the right panel (Figma "Editor sidebars · Shopify copy", frame 6):
+ * a scheme tile in Theme settings, or a section's "Edit scheme", opens it there. The layout owns
+ * which one and the right panel's `slot`; Theme settings draws the editor into the slot, since it
+ * holds the theme.
+ */
+export type SchemeEdit = {
+  editing: string | null
+  open: (id: string) => void
+  close: () => void
+  /** The right panel's box while a scheme is open there. */
+  slot: HTMLElement | null
+}
+
+export const SchemeEditContext = createContext<SchemeEdit>({
+  editing: null,
+  open: () => {},
+  close: () => {},
+  slot: null,
+})
+
+export function useSchemeEdit(): SchemeEdit {
+  return useContext(SchemeEditContext)
+}

@@ -21,6 +21,14 @@ export const inspectorContent = {
     /** The red button at the bottom of the panel. */
     removeSection: 'Remove section',
     removeBlock: 'Remove block',
+    /** The shared section settings' headers (Figma "Editor sidebars · Shopify copy", frame 8). */
+    groups: {
+      layout: 'Layout',
+      colourSpacing: 'Colour and spacing',
+      spacing: 'Spacing',
+      visibility: 'Visibility',
+      customCss: 'Custom CSS',
+    },
   },
   bar: {
     themes: 'Themes',
@@ -105,6 +113,10 @@ export const inspectorContent = {
     device: 'Screen size',
     paddingTop: 'Top',
     paddingBottom: 'Bottom',
+    /** Shopify's padding rows (Figma "Editor sidebars · Shopify copy", frame 8). */
+    paddingFor: 'Padding for',
+    topPadding: 'Top padding',
+    bottomPadding: 'Bottom padding',
     spacingHint: (device: string) => `Space above and below on ${device}`,
     unit: 'px',
     editing: 'Editing',

@@ -24,15 +24,7 @@ type ThemeColoursGroupProps = {
   onChange: (next: Theme) => void
 }
 
-type Role =
-  | 'button'
-  | 'accent'
-  | 'background'
-  | 'text'
-  | 'textMuted'
-  | 'line'
-  | 'surface'
-  | 'buttonText'
+type Role = 'button' | 'accent' | 'background' | 'text'
 
 /** The main four, in Figma's order; Buttons follows them. */
 const MAIN: { role: Role; key: 'brand' | 'accent' | 'background' | 'text' }[] = [
@@ -42,21 +34,13 @@ const MAIN: { role: Role; key: 'brand' | 'accent' | 'background' | 'text' }[] = 
   { role: 'text', key: 'text' },
 ]
 
-/** The page scheme's other colours, after Buttons. */
-const OTHER: Exclude<Role, 'button' | 'accent' | 'background' | 'text'>[] = [
-  'textMuted',
-  'line',
-  'surface',
-  'buttonText',
-]
-
 const STATUS: (keyof StatusColors)[] = ['success', 'danger', 'sale']
 
 /**
  * Theme settings › Shared colours (Figma "Editor sidebars · Shopify copy", frame 3): each colour
  * a name on the left and one swatch-and-code box on the right. Brand, Accent, Background, Text,
- * Buttons, the page scheme's other colours, a Blocks theme's base, accent and border, and the
- * status colours; any pair too low in contrast is flagged under them.
+ * Buttons, a Blocks theme's base, accent and border, and the status colours (a scheme's other
+ * colours are in its own editor, from the Colours tiles); any pair too low in contrast is flagged under them.
  */
 export default function ThemeColoursGroup({ theme, mode, onChange }: ThemeColoursGroupProps) {
   // Hooks
@@ -126,14 +110,6 @@ export default function ThemeColoursGroup({ theme, mode, onChange }: ThemeColour
           </PopoverContent>
         </Popover>
       </SettingRow>
-      {OTHER.map((role) => (
-        <SwatchRow
-          key={role}
-          label={themeCopy.colours.roles[role]}
-          value={scheme[role]}
-          onChange={(hex) => setRole(role, hex)}
-        />
-      ))}
       {theme.blocks ? (
         <>
           <SwatchRow

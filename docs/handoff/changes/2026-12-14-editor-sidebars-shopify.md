@@ -98,3 +98,47 @@ Follow-up fixes after the owner's batch 2 check:
   `theme.fonts.body`, which the cart's upsell cards still read. The theme's own heading font
   paints nothing on a Blocks theme and is not offered there. Pairings set the same pair.
 - Slider number boxes drop trailing zeros and never show "-0": 0, -0.02, 1.1, 120.
+
+## Batch 3: right panel (frames 6 to 9)
+
+- **Scheme editing (frame 6)**: a scheme tile in Theme settings › Colours now opens that scheme
+  in the right panel (`scheme-editor.tsx`): "Editing Charcoal" with ⋯ and ×, a preview tile, one
+  line saying every section using it changes, then its eight colours (Background, Text, Muted
+  text, Lines and borders, Cards and panels, Button, Button text, Accent) as swatch-and-code
+  rows. Picking the scheme light (or dark) pages use moved from the tile click into ⋯ ("Use on
+  light pages", "Use on dark pages"). The layout owns which scheme is open and the right panel's
+  box (`SchemeEditContext` in `lib/customize-panel.ts`); Theme settings draws the editor into it
+  with a portal, since it holds the theme. Picking a section closes it; it only shows while
+  Theme settings is the open left panel. Shared colours dropped the four colours that now live
+  in the scheme editor (Muted text, Borders, Cards and panels, Text on primary).
+- **Section and block head (frames 7 and 9)**: one 3rem row with a line under it: the type's
+  plain glyph, the name, ⋯ and ×. "Template · Home page" and the section's help paragraph moved
+  into the name's tooltip; a block's "‹ Back to section" stays as a line under the row.
+- **Compact rows**: `FieldFrame`'s compact row is a 6rem label column plus the control; labels
+  are regular weight. Selects, numbers and plain segmented choices use it everywhere (not only on
+  Blocks themes); text fields keep the label above. Number fields with a range use the shadcn
+  Slider beside the number box. On/off switches no longer print "Yes"/"No" beside the switch.
+- **Shared section settings (frame 8)**: the folded Layout / Spacing / Style / Advanced rows are
+  plain headers with a hairline above: Layout, "Colour and spacing" (style, then padding),
+  Visibility. Only Custom CSS (and the A/B test) stay folded, at the end. Display only: every
+  setting saves in its own group as before.
+- **Colour scheme on a section**: the same "Aa" tiles, three a row, with "Edit scheme" under them,
+  which opens Theme settings with that scheme in the right panel.
+- **Padding**: "Padding for" with the device switch, then Top padding and Bottom padding as sliders
+  with their number and px. The spacing diagram, the − / + steppers and the None/S/M/L/XL quick
+  sizes are gone.
+- **Remove section / Remove block**: centred red text button with its trash icon.
+
+Not matched to the frames:
+
+- No "Remove colour scheme" and no "Add scheme": removing or adding schemes is new behaviour
+  (sections can point at a scheme by id), so it waits for an owner decision.
+- No "Style" picture tiles at the top of a section: the inspector has no section-style picker
+  yet, so there is nothing to restyle.
+- Frame 8's Corners (None/S/M/L) and Entrance select show as our existing controls (Corner
+  radius segmented, the entrance animation picker); the groups are only regrouped, not renamed
+  field by field.
+- Frame 9's image picker (dashed box with Select and Upload), the link field with its icon and the
+  "Open in a new tab" checkbox keep their current look; only their label rows changed.
+- The padding device switch keeps our three sizes (desktop, tablet, mobile) as icons, not the
+  frame's Desktop / Mobile words.

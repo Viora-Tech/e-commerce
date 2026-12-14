@@ -12,7 +12,10 @@ type InspectorRemoveProps = {
   onRemove: (e: MouseEvent<HTMLButtonElement>) => void
 }
 
-/** The red "Remove section" / "Remove block" at the foot of the right panel (Figma 1229:163). */
+/**
+ * The red "Remove section" / "Remove block" at the foot of the right panel, centred with its trash
+ * icon (Figma "Editor sidebars · Shopify copy", frames 8 and 9).
+ */
 export default function InspectorRemove({ label, ariaLabel, onRemove }: InspectorRemoveProps) {
   // Render logic
   return (
@@ -20,7 +23,7 @@ export default function InspectorRemove({ label, ariaLabel, onRemove }: Inspecto
       <Button
         variant="ghost"
         size="sm"
-        className="text-danger hover:bg-danger-soft hover:text-danger"
+        className="w-full justify-center text-danger hover:bg-danger-soft hover:text-danger"
         onClick={onRemove}
         aria-label={ariaLabel}
       >

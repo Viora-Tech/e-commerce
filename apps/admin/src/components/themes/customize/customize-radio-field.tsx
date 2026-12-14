@@ -39,11 +39,9 @@ export default function CustomizeRadioField({
 
   if (isBooleanPair) {
     const checked = value === true
-    const current = field.options.find((o) => o.value === value)
     return (
       <FieldFrame label={label} htmlFor={id} inline>
         <span className="flex items-center gap-2">
-          <span className="text-xs text-muted-foreground">{current?.label}</span>
           <Switch
             id={id}
             checked={checked}
@@ -74,7 +72,7 @@ export default function CustomizeRadioField({
       }
     })
     return (
-      <FieldFrame label={label} compact={Boolean(field.section) && layout !== 'stacked'}>
+      <FieldFrame label={label} compact={layout !== 'stacked'}>
         <SettingsSegmented
           label={label}
           hideLabel

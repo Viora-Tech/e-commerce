@@ -85,10 +85,12 @@ describe('SectionInspector', () => {
     expect(screen.getByRole('region', { name: copy.label })).toBeTruthy()
   })
 
-  it('says where the section sits, and what it is, above its fields (Figma 1229:163)', () => {
+  it('names the section in one head row, where it sits and what it is in its tooltip', () => {
     setup({ type: 'Hero', props: { id: 'hero-1' } })
-    expect(screen.getByText(copy.context.template('Home page'))).toBeTruthy()
-    expect(screen.getByText(customizeContent.addSection.descriptions.Hero ?? '')).toBeTruthy()
+    const name = screen.getByRole('heading', { name: 'Hero' })
+    expect(name.parentElement?.getAttribute('title')).toBe(
+      `${copy.context.template('Home page')} · ${customizeContent.addSection.descriptions.Hero}`,
+    )
     expect(screen.queryByRole('tablist')).toBeNull()
     expect(screen.getByTestId('fields')).toBeTruthy()
   })

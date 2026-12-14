@@ -36,10 +36,10 @@ const canvasElement = (id: string): HTMLElement | null =>
     .querySelector<HTMLIFrameElement>('iframe')
     ?.contentDocument?.querySelector<HTMLElement>(`[data-puck-component="${id}"]`) ?? null
 
-/** The right panel for the selected section or block (Figma 1229:163, Shopify's section view):
- * where it sits ("Template · Home page"), its name with ⋯ and ×, a short help paragraph, then
- * its fields. The fields every section shares (layout, spacing, style, custom CSS) are folded
- * rows under the section's own fields (`SectionSettingsGroups`). A red "Remove section" (or
+/** The right panel for the selected section or block (Figma "Editor sidebars · Shopify copy",
+ * frames 7 and 8, Shopify's section view): one head row with its glyph, name, ⋯ and × (where it
+ * sits and its help in the name's tooltip), then its fields. The fields every section shares
+ * follow under plain headers (`SectionSettingsGroups`); only Custom CSS stays folded. A red "Remove section" (or
  * "Remove block") closes the panel at the bottom. With nothing selected the layout hides the
  * panel (audit #128); `InspectorEmpty` is the fallback when it is shown anyway. Esc deselects
  * (`CustomizeHotkeys`). */
@@ -153,21 +153,20 @@ export default function SectionInspector({ page }: SectionInspectorProps) {
     >
       <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto overscroll-contain p-4">
         <InspectorHead
-          context={context}
+          context={null}
           title={label}
+          tooltip={[context, help].filter(Boolean).join(' · ') || undefined}
           icon={
-            // Blocks theme groups and blocks: their type's glyph before the name, as in Shopify.
-            selected.type.startsWith('Blocks') ? (
-              <SectionIcon type={selected.type} tile="sm" />
-            ) : undefined
+            // The type's glyph before the name, as in Shopify (no tinted tile).
+            <SectionIcon
+              type={selected.type}
+              handle={sectionHandle(selected)}
+              className="size-4 shrink-0"
+            />
           }
           actions={actions}
           onClose={handleClose}
-        >
-          {help ? (
-            <p className="text-caption leading-[1.1875rem] text-muted-foreground">{help}</p>
-          ) : null}
-        </InspectorHead>
+        />
         {liquidType ? <ImportedSectionNote sectionType={liquidType} place="top" /> : null}
         {liquidType ? <PoliciesSourceNote names={[liquidType, label]} /> : null}
         {hasFields ? (

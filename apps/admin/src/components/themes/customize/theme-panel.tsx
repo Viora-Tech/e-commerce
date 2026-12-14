@@ -5,10 +5,12 @@ import { ExternalLink, InfoIcon } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import { Button } from '@commerce/ui/shadcn/button'
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { customizeContent } from '@/data/customize'
 import { themesContent } from '@/data/themes'
 import { useCopy } from '@/hooks/use-copy'
 import { CHROME_FOCUS, CHROME_TRANSITION } from '@/lib/customize-chrome'
+import { useSchemeEdit } from '@/lib/customize-panel'
 import { routes } from '@/lib/routes'
 import BrandSettings from '../brand-settings'
 import CardSettings from '../card-settings'
@@ -18,6 +20,7 @@ import LayoutSettings from '../layout-settings'
 import SocialSettings from '../social-settings'
 import ThemePresets from '../theme-presets'
 import PanelTitle from './panel-title'
+import SchemeEditor from './scheme-editor'
 import ThemeButtonsGroup from './theme-buttons-group'
 import ThemeColoursGroup from './theme-colours-group'
 import ThemeDarkModeGroup from './theme-dark-mode-group'
@@ -79,6 +82,7 @@ export default function ThemePanel({ theme, mode, onChange, onMode }: ThemePanel
   const copy = useCopy(customizeContent.themePanel)
   const panels = useCopy(customizeContent.panels)
   const labels = useCopy(themesContent)
+  const edit = useSchemeEdit()
   /** The one open group; none at first. */
   const [open, setOpen] = useState<Group | null>(null)
   /** The theme as it was before the last preset was picked, for Undo. */
@@ -107,7 +111,7 @@ export default function ThemePanel({ theme, mode, onChange, onMode }: ThemePanel
         <h3 className="pt-1 text-caption leading-[1.1875rem] font-semibold text-foreground">
           {copy.schemesHeading}
         </h3>
-        <ThemeSchemeCards theme={theme} mode={mode} onChange={onChange} />
+        <ThemeSchemeCards theme={theme} mode={mode} />
       </>
     ) : g === 'shared' ? (
       <ThemeColoursGroup theme={theme} mode={mode} onChange={onChange} />
@@ -183,6 +187,17 @@ export default function ThemePanel({ theme, mode, onChange, onMode }: ThemePanel
   // Render logic
   return (
     <>
+      {edit.editing && edit.slot
+        ? createPortal(
+            <SchemeEditor
+              theme={theme}
+              schemeId={edit.editing}
+              onChange={onChange}
+              onClose={edit.close}
+            />,
+            edit.slot,
+          )
+        : null}
       <PanelTitle title={panels.theme} size="md" />
       <div className="-mt-1 flex flex-col border-t border-border">
         {GROUPS.map((g) => (

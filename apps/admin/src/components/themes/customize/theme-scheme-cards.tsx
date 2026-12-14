@@ -5,41 +5,34 @@ import { cn } from '@commerce/ui/lib/utils'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
 import { CHROME_FOCUS } from '@/lib/customize-chrome'
+import { useSchemeEdit } from '@/lib/customize-panel'
 
 type ThemeSchemeCardsProps = {
   theme: Theme
   /** Which pages the pick is for: light pages set `lightScheme`, dark pages `darkScheme`. */
   mode: 'light' | 'dark'
-  onChange: (next: Theme) => void
 }
 
 /**
- * The theme's colour schemes as Shopify's tiles (Figma "Editor sidebars · Shopify copy", frame 3):
- * three a row, all one size, each painted in its background with "Aa" in its text colour and two
- * small pills for its buttons, the name under it. Picking one sets the scheme the light (or dark)
- * pages use; the chosen tile carries a 2px ring, and a tile's tooltip says which pages use it.
+ * The theme's colour schemes as Shopify's tiles (Figma "Editor sidebars · Shopify copy", frames 3
+ * and 6): three a row, all one size, each painted in its background with "Aa" in its text colour
+ * and two small pills for its buttons, the name under it. A click opens the scheme in the right
+ * panel to edit (its ⋯ sets which pages use it); the ring marks the open one, else the one this
+ * mode's pages use, and a tile's tooltip says which pages use it.
  */
-export default function ThemeSchemeCards({ theme, mode, onChange }: ThemeSchemeCardsProps) {
+export default function ThemeSchemeCards({ theme, mode }: ThemeSchemeCardsProps) {
   // Hooks
   const copy = useCopy(customizeContent.themePanel)
-
-  // Event handlers
-  const handlePick = (id: string) =>
-    onChange(mode === 'dark' ? { ...theme, darkScheme: id } : { ...theme, lightScheme: id })
+  const edit = useSchemeEdit()
 
   // Render logic
-  const current = mode === 'dark' ? theme.darkScheme : theme.lightScheme
+  // The ring marks the scheme open in the right panel, else the one this mode's pages use.
+  const current = edit.editing ?? (mode === 'dark' ? theme.darkScheme : theme.lightScheme)
 
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-xs leading-4 text-muted-foreground">
-        {copy.schemesHelp(copy.schemeModes[mode])}
-      </p>
-      <div
-        role="radiogroup"
-        aria-label={copy.colourSchemes}
-        className="grid grid-cols-3 gap-x-2 gap-y-3"
-      >
+      <p className="text-xs leading-4 text-muted-foreground">{copy.schemeTilesHelp}</p>
+      <div className="grid grid-cols-3 gap-x-2 gap-y-3">
         {theme.schemes.map((scheme) => {
           const checked = scheme.id === current
           const usedFor = [
@@ -47,15 +40,13 @@ export default function ThemeSchemeCards({ theme, mode, onChange }: ThemeSchemeC
             theme.darkMode.enabled && scheme.id === theme.darkScheme ? copy.schemeIn.dark : null,
           ].filter(Boolean)
           return (
-            // biome-ignore lint/a11y/useSemanticElements: a painted tile in a radio group; a native radio input cannot carry this look.
             <button
               key={scheme.id}
               type="button"
-              role="radio"
-              aria-checked={checked}
-              aria-label={copy.pickScheme(scheme.name)}
+              aria-current={checked ? 'true' : undefined}
+              aria-label={copy.editSchemeOf(scheme.name)}
               title={usedFor.length ? usedFor.join(' · ') : undefined}
-              onClick={() => handlePick(scheme.id)}
+              onClick={() => edit.open(scheme.id)}
               className={cn(
                 'group/tile flex min-w-0 flex-col items-center gap-1.5 rounded-lg',
                 CHROME_FOCUS,

@@ -22,7 +22,10 @@ type CustomizeSelectFieldProps = {
   name: string
 }
 
-/** Puck's `select` field: our own Select, matching every other choose-one field in the admin. */
+/**
+ * Puck's `select` field: our own Select, matching every other choose-one field in the admin, on
+ * Shopify's compact row (label left, select right).
+ */
 export default function CustomizeSelectField({
   field,
   value,
@@ -37,7 +40,7 @@ export default function CustomizeSelectField({
   const items = Object.fromEntries(field.options.map((o) => [String(o.value), o.label]))
 
   return (
-    <FieldFrame label={label} htmlFor={id}>
+    <FieldFrame label={label} htmlFor={id} compact>
       <Select
         items={items}
         value={stringValue}
