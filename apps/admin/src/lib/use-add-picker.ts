@@ -144,6 +144,8 @@ export function useAddPicker({ mode, tab, zone, group, index = 0 }: Options): Pi
     out.push({
       id: 'imported',
       title: importedCopy.title,
+      // The store's own sections are the ones most likely wanted: their group opens first.
+      likely: sections.length > 0,
       items: sections.map((s) => ({
         key: `imported:${s.type}:${s.preset}`,
         label: s.name,
@@ -168,8 +170,10 @@ export function useAddPicker({ mode, tab, zone, group, index = 0 }: Options): Pi
       ? c.components.filter((t) => !BLOCKS_THEME_PARTS.has(t))
       : [],
   )
-  // The group most likely wanted at this "+" goes first, and is the only one open.
+  // The group most likely wanted at this "+" goes first, and is the only one open (unless the
+  // store's own theme sections, listed above, are open instead).
   const likely = likelyGroup(template, index)
+  const ownOpen = out.some((c) => c.likely)
   const short = pickerGroups([...new Set(sections)]).map((g) => {
     const c = category(
       g.id,
@@ -181,7 +185,7 @@ export function useAddPicker({ mode, tab, zone, group, index = 0 }: Options): Pi
         Object.entries(g.parts).map(([type, part]) => [type, copy.buildParts[part]]),
       )
     }
-    if (g.id === likely) c.likely = true
+    if (g.id === likely && !ownOpen) c.likely = true
     return c
   })
   out.push(...short.filter((c) => c.id === likely), ...short.filter((c) => c.id !== likely))
