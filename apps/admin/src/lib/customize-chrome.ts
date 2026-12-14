@@ -45,12 +45,12 @@ export const LAYER_NEST = 'ml-3 flex flex-col'
 
 /**
  * "⊕ Add block", the first row of every container in Layers (Shopify): its ⊕ where the
- * children's pictures sit (3.375rem: drag handle, chevron and gaps of a child row), in the
- * foreground colour (Figma "Editor sidebars · Shopify copy", frame 1: neutral, never blue).
+ * children's pictures sit (3.375rem: drag handle, chevron and gaps of a child row), muted and
+ * regular weight so a deep tree stays quiet, foreground on hover (Shopify; never blue).
  * Greyed (`aria-disabled`) at the deepest nesting level.
  */
 export const LAYER_ADD_ROW =
-  'flex h-8 w-full items-center gap-2 rounded-lg pl-[3.375rem] text-left text-caption font-medium text-foreground transition-colors duration-150 hover:bg-muted/60 data-[popup-open]:bg-muted/60 motion-reduce:transition-none aria-disabled:cursor-not-allowed aria-disabled:text-muted-foreground/60 aria-disabled:hover:bg-transparent'
+  'flex h-8 w-full items-center gap-2 rounded-lg pl-[3.375rem] text-left text-caption font-normal text-muted-foreground transition-colors duration-150 hover:bg-muted/60 hover:text-foreground data-[popup-open]:bg-muted/60 data-[popup-open]:text-foreground motion-reduce:transition-none aria-disabled:cursor-not-allowed aria-disabled:text-muted-foreground/60 aria-disabled:hover:bg-transparent'
 
 /** Row hover. */
 export const CHROME_ROW_HOVER = 'hover:bg-muted/60 hover:text-foreground'

@@ -101,11 +101,11 @@ export default function AddSectionPopover({
       </button>
     ) : (
       // A group's "⊕ Add section" (Figma "Editor sidebars · Shopify copy", frame 1): the ringed
-      // plus and the words in the foreground colour, lined up with the rows' glyphs.
+      // plus and the words muted, foreground on hover, lined up with the rows' glyphs.
       <button
         type="button"
         className={cn(
-          'flex h-8 w-full items-center gap-2 rounded-lg pl-[3.25rem] text-left text-caption font-medium text-foreground data-[popup-open]:bg-muted/60',
+          'flex h-8 w-full items-center gap-2 rounded-lg pl-[3.25rem] text-left text-caption font-normal text-muted-foreground data-[popup-open]:bg-muted/60 data-[popup-open]:text-foreground',
           CHROME_ROW_HOVER,
           CHROME_TRANSITION,
           CHROME_FOCUS,

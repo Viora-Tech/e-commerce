@@ -22,9 +22,9 @@ Done in three batches, one commit each.
 - **Sections tree:** the selected row is filled in `bg-primary text-primary-foreground` (near-black
   in light, near-white in dark) instead of the 10% wash plus left bar; its eye, ⋯, chevron and
   detail text follow in primary-foreground. Row icons are plain glyphs (no tinted tiles). Group
-  headings read "Header", "Template", "Footer" in 13px (0.8125rem) semibold foreground; "On every
-  page" moved to the heading's tooltip. "Add section" uses the ringed ⊕ and foreground text, never
-  blue, and opens the footer group (first row) as in Shopify. The insert line between rows is
+  headings read "Header", "Template", "Footer" in 0.8125rem semibold foreground; "On every
+  page" moved to the heading's tooltip. "Add section" and "Add block" use the ringed ⊕ in regular
+  weight, muted (foreground on hover) so a deep tree stays quiet, never blue; "Add section" opens the footer group (first row) as in Shopify. The insert line between rows is
   primary, not link blue. The Layers title is 0.875rem semibold with a 3rem header.
 
 Not matched to the frame:
