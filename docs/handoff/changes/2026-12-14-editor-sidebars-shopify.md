@@ -333,3 +333,52 @@ The left icon bar now matches Shopify's: only Sections (Layers), Theme settings 
   copy, `panels.pages`, `help.shortcuts`, `help.guide` and the Pages-panel template copy were
   removed, in English and Hindi.
 
+
+## Batch 6 (frames 32 to 41)
+
+- 32 Colour picker (`colour-picker.tsx`, HSV helpers in `lib/customize-colour.ts`): every editor
+  swatch (scheme rows, imported settings, app embeds, a block's colour override) opens a 15rem
+  popover: saturation square, hue strip (arrow keys work, Shift for big steps), the code box,
+  and "Theme colours", the colours the theme's schemes use, as dots.
+- 33 Font picker (`themes/font-picker.tsx`): heading and body font open a 17rem popover with a
+  search, "In this theme" (the two fonts in use) and "All fonts", each name in its own face,
+  a check on the chosen one.
+- 34 Scheme editor (`scheme-editor.tsx`): ‹ back and the name; ⋯ has Rename, Duplicate, Use on
+  light / dark pages and a red Delete scheme. The preview tile shows "Aa" and two buttons in the
+  scheme's colours; the rows follow the frame's order.
+- 35 Toasts (`components/layout/editor-toaster.tsx`, in the `(editor)` layout): one dark style,
+  bottom centre above the canvas pill, 3 s. Undo / Try again are underlined links. Errors are red
+  and alone show ×. A failed save stays until closed. "Hero removed · Undo" lost its extra line.
+- 36 Empty template (`empty-template.tsx`, `canvas-empty-template.tsx`): a dashed box with Add
+  section (Add popover at the top of the template) and Build with AI, in the Layers Template
+  group and on the canvas between header and footer (edit mode only).
+- 37 Loading (`editor-loading.tsx`): three rail icons, the Layers rows (2rem) with short label
+  bars, a grey page with a soft pulse, no spinner. After 10 s: "Still loading… Reload".
+- 38 Create template (`create-template-dialog.tsx`): "Create a product template", Name with
+  "Saved as product.preorder", Based on (default or the kind's alternates, which the dialog now
+  gets as `alternates`), and where to pick it afterwards.
+- 39 Rename / Delete template (`template-manager-dialogs.tsx`): who moves sits on its own line;
+  Delete is titled "Delete product.preorder?", says who goes back to the default template and
+  that it can't be undone, red "Delete".
+- 40 Full view: a top-bar button next to zoom; the pill reads "Full view", the Preview / Edit
+  click mode, then "Show panels \".
+- 41 Inline text: edited text gets a dark ring with a white gap; the canvas text bar is Bold,
+  Italic, Link and Rewrite. Rewrite opens the AI panel on the block and sends "Rewrite the text"
+  at once (`AskAiRequest.ask`).
+
+Deviations:
+
+- 32: opacity (the "100 %" box) is left out. Theme colours are stored as `#RRGGBB` only.
+- 33: the Weight select under the list is left out. The theme has no font weight setting.
+- 34: Delete is offered only when the scheme is not a page default and no section on the open
+  page uses it. Other pages are not checked (only the open page is loaded); a section left on a
+  deleted scheme falls back to the page's default colours. The eight colours keep their names
+  (Accent, Cards and panels too) since they are what the theme stores.
+- 35: toasts are a fixed 22rem wide, not sized to their text. The style covers all three
+  full-screen editors (theme, theme code, checkout), as they share the layout.
+- 38: the Template type select shows only when Create template was opened without a kind.
+- 40: the Preview / Edit switch stays in the pill, so editing in full view still works. Esc
+  still leaves full view too.
+- 41: the text bar stays in the block's toolbar (where batch 1 put Puck's text menu), not a
+  second bar over the text. Underline and Clear formatting moved to the right panel's menu
+  only (Ctrl U still works on the canvas).
