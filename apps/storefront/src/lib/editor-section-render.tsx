@@ -89,7 +89,12 @@ export async function renderEditorSection(
     if (productPage) needsPage = true
     return undefined
   }
-  const metadata = editorSectionMetadata(renderers, subscribeAction, routeOnly)
+  // A listing (collection, search) only the route loads: the whole page is fetched.
+  const pageOnly = () => {
+    needsPage = true
+    return undefined
+  }
+  const metadata = editorSectionMetadata(renderers, subscribeAction, routeOnly, pageOnly)
   const resolved = await resolveAllData(visible as unknown as PageData, config, metadata)
   const item = resolved.content[0]
   if (!item) return undefined

@@ -36,9 +36,9 @@ export const ZOOM = {
 }
 
 export const TITLE_SIZE = {
-  small: 'text-xl md:text-2xl',
-  medium: 'text-2xl md:text-3xl',
-  large: 'text-3xl md:text-4xl',
+  small: 'text-xl! md:text-2xl!',
+  medium: 'text-2xl! md:text-3xl!',
+  large: 'text-3xl! md:text-4xl!',
 }
 
 export const PDP_PRICE = {

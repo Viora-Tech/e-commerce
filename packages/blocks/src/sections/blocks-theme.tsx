@@ -19,6 +19,7 @@ import BlocksText from '../components/blocks-theme/blocks-text'
 import BkSeparator from '../components/blocks-theme/ui/bk-separator'
 import { blocksThemeContent as copy } from '../data/blocks-theme'
 import { blocksSectionsContent as sc } from '../data/blocks-theme-sections'
+import { blocksBrowseSections } from './blocks-theme-browse'
 import {
   type BlocksProductsLoader,
   blocksCommerceLeaves,
@@ -422,5 +423,6 @@ export function blocksThemeSections(
     ...blocksPageSections(leaves),
     ...blocksStoreSections(leaves),
     ...blocksProductSections(leaves),
+    ...blocksBrowseSections(leaves),
   } as Record<BlocksThemeSection, ComponentConfig>
 }

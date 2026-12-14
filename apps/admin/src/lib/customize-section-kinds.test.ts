@@ -68,5 +68,6 @@ describe('Blocks theme glyphs', () => {
     expect(sectionGlyph('BlocksGroup')).toBe('folder')
     expect(sectionGlyph('BlocksEmailSignup')).toBe('send')
     expect(sectionGlyph('BlocksPaymentIcons')).toBe('payment')
-  })
+    // The blocks package's first import is slow on this machine (about 5 s).
+  }, 30_000)
 })

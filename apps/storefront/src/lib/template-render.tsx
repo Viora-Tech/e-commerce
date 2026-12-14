@@ -65,6 +65,8 @@ type TemplateOptions = {
   product?: SectionMetadata['product']
   /** Actions bound to `product` (the sticky add-to-cart bar's add to cart). */
   productActions?: SectionMetadata['productActions']
+  /** A collection or search listing, for the Blocks theme's collection and search blocks. */
+  browseView?: SectionMetadata['browseView']
   /** The page's own product or collection, for settings connected to its dynamic sources. */
   sources?: { productId?: string | undefined; collectionId?: string | undefined }
   /** Told which section types this request draws (hidden ones left out), before they render. */
@@ -339,6 +341,7 @@ export async function renderTemplate(
     appBlockContext: options.appBlockContext,
     product: options.product,
     productActions: options.productActions,
+    browseView: options.browseView,
     newsletterAction: subscribeAction,
     // Customize's canvas: blocks may show editor-only hints (a Menu block with no menu).
     designMode: preview && (await headers()).get('x-theme-design-mode') === '1',

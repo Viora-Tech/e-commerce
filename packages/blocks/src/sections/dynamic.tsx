@@ -14,7 +14,7 @@ import {
   sectionSettingsField,
 } from '../section-settings'
 import type { AddToCart, BuyNow } from '../store-actions'
-import type { ProductDetail } from '../types'
+import type { BlocksBrowseView, ProductDetail } from '../types'
 import { SCHEMES } from './framed'
 import { inlineText } from './inline-fields'
 import { mainProductDefaults, mainProductFields, showHide as yesNo } from './main-product-settings'
@@ -80,6 +80,11 @@ export type SectionMetadata = {
    * guide...) read it; without one they render nothing, or a hint in the editor.
    */
   product?: ProductDetail | undefined
+  /**
+   * A collection or search page's listing (products, filters, sort, paging) for the Blocks
+   * theme's collection and search blocks; set by those routes only.
+   */
+  browseView?: BlocksBrowseView | undefined
   /**
    * Actions on `product` the storefront binds for product sections: the sticky add-to-cart
    * bar adds the selected variant with `addToCart`. Unset in the Customize canvas, where

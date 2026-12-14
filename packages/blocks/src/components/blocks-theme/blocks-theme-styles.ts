@@ -130,6 +130,15 @@ export const BLOCK_COLOUR_KEYS: Record<string, readonly ColourKey[]> = {
   BlocksProductDescription: ['text'],
   BlocksProductShare: ['text', 'border'],
   BlocksMainProduct: ['background', 'text'],
+  BlocksCollectionBanner: ['text', 'background'],
+  BlocksProductCount: ['text'],
+  BlocksSortSelect: ['text', 'input'],
+  BlocksFacetFilters: ['text', 'border', 'button', 'buttonText'],
+  BlocksActiveFilters: ['text', 'border'],
+  BlocksResultsGrid: ['text'],
+  BlocksPagination: ['text'],
+  BlocksEmptyState: ['background', 'text', 'border'],
+  BlocksMainCollection: ['background', 'text'],
 }
 
 /**

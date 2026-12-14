@@ -11,6 +11,7 @@
  */
 import {
   type ArticleLoader,
+  type BlocksBrowseView,
   type BlocksConfig,
   type CardCollection,
   type CardProduct,
@@ -99,7 +100,8 @@ export function sampleBlocksConfig(words: SectionSamplesCopy, origin: string): B
  * Blocks theme's Product information) draws a real-looking buy box instead of nothing.
  */
 export function samplePreviewMetadata(words: SectionSamplesCopy, origin: string): SectionMetadata {
-  const [card] = sampleCatalog(words, origin).products
+  const { products, collections } = sampleCatalog(words, origin)
+  const [card] = products
   const colours = words.colours.map((value, i) => ({ id: `c${i}`, value }))
   const sizes = words.sizes.map((value, i) => ({ id: `s${i}`, value }))
   const product: ProductDetail = {
@@ -128,7 +130,47 @@ export function samplePreviewMetadata(words: SectionSamplesCopy, origin: string)
       })),
     ),
   }
-  return { product, appBlockContext: { rating: { rating: 4.7, count: 128 } } }
+  const browseView: BlocksBrowseView = {
+    kind: 'collection',
+    path: '/collections/sample',
+    title: collections[0]?.title ?? words.heading,
+    description: words.body,
+    imageUrl: null,
+    products: products.slice(0, 6),
+    total: products.length,
+    page: 1,
+    pages: 2,
+    sort: 'manual',
+    sortParam: null,
+    sorts: [{ value: 'manual', label: words.button }],
+    groups: [
+      {
+        id: 'colour',
+        title: words.colour,
+        param: 'filter.v.option.colour',
+        type: 'list',
+        values: words.colours.map((value, i) => ({
+          value,
+          label: value,
+          count: 4 - i,
+          checked: i === 0,
+        })),
+        open: true,
+      },
+      {
+        id: 'size',
+        title: words.size,
+        param: 'filter.v.option.size',
+        type: 'list',
+        values: words.sizes.map((value) => ({ value, label: value, count: 3, checked: false })),
+        open: true,
+      },
+    ],
+    active: [{ label: words.colours[0] ?? '', href: '#' }],
+    clearHref: '#',
+    pageHref: '#',
+  }
+  return { product, browseView, appBlockContext: { rating: { rating: 4.7, count: 128 } } }
 }
 
 const isEmptyHtml = (value: string) => value.replace(/<[^>]*>|&nbsp;|\s/g, '') === ''

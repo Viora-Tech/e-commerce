@@ -96,6 +96,7 @@ export const SINGLE_SECTIONS = new Set([
   'BlocksHeader',
   // The Blocks theme's main sections (`blocks-theme-pages.ts`).
   'BlocksMainProduct',
+  'BlocksMainCollection',
   'CookieBanner',
 ])
 

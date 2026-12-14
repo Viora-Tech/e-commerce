@@ -44,11 +44,11 @@ export const MEDIA = {
 }
 
 export const TITLE = {
-  base: 'm-0 font-(family-name:--font-body) font-medium text-(--foreground) underline-offset-4 group-hover/card:underline',
+  base: 'm-0! font-(family-name:--font-body)! font-medium! leading-snug! tracking-normal! text-(--foreground) underline-offset-4 group-hover/card:underline',
   // The title is the card's link: its box stretches over the whole card (Quick add sits above).
   link: 'text-inherit after:absolute after:inset-0 after:z-[1] after:content-[""]',
   vendor: 'text-xs text-(--muted-foreground)',
-  sizes: { small: 'text-sm', medium: 'text-base', large: 'text-lg' },
+  sizes: { small: 'text-sm!', medium: 'text-base!', large: 'text-lg!' },
   lines: { one: 'line-clamp-1', two: 'line-clamp-2', all: '' },
 }
 

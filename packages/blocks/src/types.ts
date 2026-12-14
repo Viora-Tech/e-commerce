@@ -321,3 +321,51 @@ export type NotifyMeWidget = {
   newsletterText: string
   newsletterPrechecked: boolean
 }
+
+/** One filter group as the Blocks theme's filters draw it, worked out by the storefront. */
+export type BrowseFilterGroup = {
+  id: string
+  title: string
+  /** The URL parameter its values are sent under. */
+  param: string
+  type: 'list' | 'boolean' | 'price_range'
+  values: { value: string; label: string; count: number; checked: boolean }[]
+  /** Price groups: the listing's top price and the picked range, in rupees. */
+  price?: { max: number; min: number | null; to: number | null; minParam: string; maxParam: string }
+  /** Open at first (something in it is picked, or it is availability). */
+  open: boolean
+}
+
+/**
+ * A collection or search listing as the Blocks theme's collection and search blocks read it
+ * (`SectionMetadata.browseView`): the products of this page, the filters and sort, paging and
+ * the collection's own words. Plain data the storefront builds from its existing loaders.
+ */
+export type BlocksBrowseView = {
+  kind: 'collection' | 'search'
+  /** Where the filters and sort submit (`/collections/x`, `/search`). */
+  path: string
+  title: string
+  /** Lexical JSON or plain text; null without one. */
+  description: unknown
+  imageUrl: string | null
+  /** The search words, on a search page. */
+  q?: string | undefined
+  /** "Showing results for …" when the words as typed found nothing. */
+  corrected?: string | null | undefined
+  products: CardProduct[]
+  total: number
+  page: number
+  pages: number
+  sort: string
+  /** Null when the listing's default sort is in force. */
+  sortParam: string | null
+  sorts: { value: string; label: string }[]
+  groups: BrowseFilterGroup[]
+  /** Picked filters as chips, each with the link that drops it. */
+  active: { label: string; href: string }[]
+  /** The listing with no filters (Clear all). */
+  clearHref: string
+  /** A page of the listing, filters and sort kept: `{page}` stands for the number. */
+  pageHref: string
+}
