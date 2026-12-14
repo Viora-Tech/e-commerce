@@ -28,5 +28,24 @@ export default [
       imageLeft: { label: 'तस्वीर बाईं ओर', description: 'लिस्ट की बाईं ओर तस्वीर' },
       imageRight: { label: 'तस्वीर दाईं ओर', description: 'लिस्ट की दाईं ओर तस्वीर' },
     },
+    BlocksFooter: {
+      storeAndLinks: {
+        label: 'स्टोर और लिंक',
+        description: 'लोगो, एक लाइन और सोशल, लिंक के 4 कॉलम, फिर © और पेमेंट',
+      },
+      storeAndLinksBig: {
+        label: 'स्टोर और लिंक, बड़ा',
+        description: 'वही, नीचे चौड़े लिंक सेक्शन और "सभी देखें" के साथ',
+      },
+      linksWithBadges: {
+        label: 'बैज वाले लिंक',
+        description: 'आइकन और "नया" या "सेल" बैज वाले लिंक, लिंक के 4 कॉलम',
+      },
+      newsletterFirst: {
+        label: 'पहले न्यूज़लेटर',
+        description: 'ऊपर बड़ा ईमेल साइनअप, फिर लिंक कॉलम और ©',
+      },
+      simple: { label: 'सादा', description: 'एक लाइन: लोगो, कुछ लिंक और सोशल, फिर ©' },
+    },
   }),
 ]

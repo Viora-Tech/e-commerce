@@ -7,6 +7,7 @@
  * style of a section is its plain defaults.
  */
 import { sectionPresetsContent as copy } from './data/section-presets'
+import { BLOCKS_FOOTER_STYLES } from './sections/blocks-footer-styles'
 
 /** The style names and descriptions, English; the admin lays its Hindi over them. */
 export { sectionPresetsContent } from './data/section-presets'
@@ -123,6 +124,8 @@ export const SECTION_PRESETS: Readonly<Record<string, readonly SectionPreset[]>>
       apply: (d) => ({ ...d, imageSide: 'right' }),
     },
   ],
+  // The Blocks theme's sections: each style a different tree of groups and blocks.
+  BlocksFooter: BLOCKS_FOOTER_STYLES,
 }
 
 /** The styles a section type offers; empty when it has none (it is added as it is). */
