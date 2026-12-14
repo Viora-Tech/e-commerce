@@ -1,5 +1,12 @@
 // @vitest-environment jsdom
-import { defaultTheme, schemeFor, type Theme } from '@commerce/core/theme'
+import {
+  DEFAULT_BLOCKS_TOKENS,
+  defaultTheme,
+  FONT_PAIRINGS,
+  schemeFor,
+  THEME_FONTS,
+  type Theme,
+} from '@commerce/core/theme'
 import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
@@ -102,9 +109,44 @@ describe('ThemePanel (Figma "Editor sidebars · Shopify copy", frames 2 to 4)', 
     const { onChange } = setup()
     open(copy.typography)
     const box = screen.getByRole<HTMLInputElement>('textbox', { name: copy.headingSize })
-    expect(box.value).toBe((defaultTheme.fonts.headingScale * 100).toFixed(0))
+    expect(box.value).toBe(String(defaultTheme.fonts.headingScale * 100))
     fireEvent.change(box, { target: { value: '120' } })
     expect(onChange.mock.calls[0]?.[0].fonts.headingScale).toBe(1.2)
+  })
+
+  it('writes the heading letter spacing without a stray minus or trailing zeros', () => {
+    const { onChange } = setup({
+      ...defaultTheme,
+      fonts: { ...defaultTheme.fonts, headingTracking: -0 },
+    })
+    open(copy.typography)
+    const box = screen.getByRole<HTMLInputElement>('textbox', { name: /letter|spacing/i })
+    expect(box.value).toBe('0')
+    fireEvent.change(box, { target: { value: '-0.02' } })
+    expect(onChange.mock.calls[0]?.[0].fonts.headingTracking).toBe(-0.02)
+  })
+
+  it('on a Blocks theme shows one font pair, the Blocks fonts the sections paint with', () => {
+    const blocks = {
+      ...DEFAULT_BLOCKS_TOKENS,
+      headingFont: 'archivo',
+      bodyFont: 'figtree',
+    } as const
+    const { onChange } = setup({ ...defaultTheme, blocks })
+    open(copy.typography)
+    expect(screen.getAllByRole('combobox')).toHaveLength(2)
+    const pair = FONT_PAIRINGS.find((p) => p.heading !== 'archivo' || p.body !== 'figtree')
+    if (!pair) throw new Error('no pairing')
+    const buttons = screen.getAllByRole('button', { pressed: false })
+    const button = buttons.find(
+      (b) => b.textContent === THEME_FONTS[pair.heading].label + THEME_FONTS[pair.body].label,
+    )
+    fireEvent.click(button as HTMLElement)
+    const next: Theme = onChange.mock.calls[0]?.[0]
+    expect(next.blocks?.headingFont).toBe(pair.heading)
+    expect(next.blocks?.bodyFont).toBe(pair.body)
+    expect(next.fonts.body).toBe(pair.body)
+    expect(next.fonts.heading).toBe(defaultTheme.fonts.heading)
   })
 
   it('switches filled and outline buttons, and sets the corner radius', () => {

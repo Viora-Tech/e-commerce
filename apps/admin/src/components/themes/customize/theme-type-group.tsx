@@ -1,6 +1,6 @@
 'use client'
 
-import { type BlocksTokens, FONT_PAIRINGS, THEME_FONTS, type Theme } from '@commerce/core/theme'
+import { FONT_PAIRINGS, THEME_FONTS, type Theme, type ThemeFontId } from '@commerce/core/theme'
 import { cn } from '@commerce/ui/lib/utils'
 import { customizeContent } from '@/data/customize'
 import { themesContent } from '@/data/themes'
@@ -19,9 +19,14 @@ const family = (label: string) => ({ fontFamily: `"${label}"` })
 
 /**
  * Theme settings › Typography (Figma "Editor sidebars · Shopify copy", frame 2): the heading and
- * body fonts as two labelled pickers (a Blocks theme's own two fonts under them), then the
- * heading size, body text size and heading spacing as sliders with their number, and the ready
- * font pairings last.
+ * body fonts as two labelled pickers, then the heading size, body text size and heading spacing
+ * as sliders with their number, and the ready font pairings last.
+ *
+ * Only the pair the store paints with is shown. A Blocks theme's sections take their fonts from
+ * its Blocks fonts (`blocksTokenVars` overrides `--font-heading` / `--font-body`), so there the
+ * two pickers edit those; the body pick is copied to the theme's own body font too, because the
+ * cart's upsell cards still read it. The theme's own heading font paints nothing on a Blocks
+ * theme, so it is not offered there.
  */
 export default function ThemeTypeGroup({ theme, onChange }: ThemeTypeGroupProps) {
   // Hooks
@@ -31,12 +36,28 @@ export default function ThemeTypeGroup({ theme, onChange }: ThemeTypeGroupProps)
   // Helpers
   const setFonts = (patch: Partial<Theme['fonts']>) =>
     onChange({ ...theme, fonts: { ...theme.fonts, ...patch } })
-  const setBlocks = (patch: Partial<BlocksTokens>) => {
-    if (theme.blocks) onChange({ ...theme, blocks: { ...theme.blocks, ...patch } })
+  /** Sets the painted pair: the Blocks fonts on a Blocks theme, else the theme's own. */
+  const setPair = (heading: ThemeFontId | null, body: ThemeFontId | null) => {
+    const fonts = { ...theme.fonts, ...(body ? { body } : {}) }
+    if (!theme.blocks) {
+      onChange({ ...theme, fonts: { ...fonts, ...(heading ? { heading } : {}) } })
+      return
+    }
+    onChange({
+      ...theme,
+      fonts,
+      blocks: {
+        ...theme.blocks,
+        ...(heading ? { headingFont: heading } : {}),
+        ...(body ? { bodyFont: body } : {}),
+      },
+    })
   }
 
   // Render logic
   const fonts = theme.fonts
+  const heading = theme.blocks ? theme.blocks.headingFont : fonts.heading
+  const body = theme.blocks ? theme.blocks.bodyFont : fonts.body
 
   return (
     <>
@@ -45,8 +66,8 @@ export default function ThemeTypeGroup({ theme, onChange }: ThemeTypeGroupProps)
           compact
           label={copy.headingFont}
           kind="heading"
-          value={fonts.heading}
-          onChange={(heading) => setFonts({ heading })}
+          value={heading}
+          onChange={(id) => setPair(id, null)}
         />
       </SettingRow>
       <SettingRow label={copy.bodyFont}>
@@ -54,32 +75,10 @@ export default function ThemeTypeGroup({ theme, onChange }: ThemeTypeGroupProps)
           compact
           label={copy.bodyFont}
           kind="body"
-          value={fonts.body}
-          onChange={(body) => setFonts({ body })}
+          value={body}
+          onChange={(id) => setPair(null, id)}
         />
       </SettingRow>
-      {theme.blocks ? (
-        <>
-          <SettingRow label={copy.blocksHeadingFont}>
-            <FontPicker
-              compact
-              label={copy.blocksHeadingFont}
-              kind="heading"
-              value={theme.blocks.headingFont}
-              onChange={(headingFont) => setBlocks({ headingFont })}
-            />
-          </SettingRow>
-          <SettingRow label={copy.blocksBodyFont}>
-            <FontPicker
-              compact
-              label={copy.blocksBodyFont}
-              kind="body"
-              value={theme.blocks.bodyFont}
-              onChange={(bodyFont) => setBlocks({ bodyFont })}
-            />
-          </SettingRow>
-        </>
-      ) : null}
       <SliderField
         label={copy.headingSize}
         value={fonts.headingScale}
@@ -114,13 +113,13 @@ export default function ThemeTypeGroup({ theme, onChange }: ThemeTypeGroupProps)
         </span>
         <div className="grid grid-cols-2 gap-2">
           {FONT_PAIRINGS.map((p) => {
-            const active = p.heading === fonts.heading && p.body === fonts.body
+            const active = p.heading === heading && p.body === body
             return (
               <button
                 key={p.id}
                 type="button"
                 aria-pressed={active}
-                onClick={() => setFonts({ heading: p.heading, body: p.body })}
+                onClick={() => setPair(p.heading, p.body)}
                 className={cn(
                   'flex min-w-0 flex-col items-start gap-0.5 rounded-lg border bg-card px-2.5 py-2 text-left transition-colors',
                   active

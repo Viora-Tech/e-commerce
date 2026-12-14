@@ -313,8 +313,6 @@ export default [
     blocksBase: 'ब्लॉक का मुख्य रंग',
     blocksAccent: 'ब्लॉक का एक्सेंट',
     blocksBorder: 'ब्लॉक बॉर्डर',
-    blocksHeadingFont: 'ब्लॉक हेडिंग फ़ॉन्ट',
-    blocksBodyFont: 'ब्लॉक बॉडी फ़ॉन्ट',
     headingSize: 'हेडिंग का साइज़',
     bodySize: 'बॉडी टेक्स्ट का साइज़',
     buttonStyleShort: 'स्टाइल',

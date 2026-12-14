@@ -89,3 +89,12 @@ Not matched to the frame:
 - Border width and Corner radius from Blocks style went to Layout (as Block border width and
   Block corner radius), not Buttons: they style blocks, not buttons.
 - Imported Shopify themes' Theme settings still use the older folded rows with summaries.
+
+Follow-up fixes after the owner's batch 2 check:
+
+- Typography shows one font pair. On a Blocks theme the sections paint with the Blocks fonts
+  (`blocksTokenVars` overrides `--font-heading` / `--font-body`), so "Heading font" and "Body
+  font" edit `theme.blocks.headingFont` / `bodyFont` there; the body pick is also copied to
+  `theme.fonts.body`, which the cart's upsell cards still read. The theme's own heading font
+  paints nothing on a Blocks theme and is not offered there. Pairings set the same pair.
+- Slider number boxes drop trailing zeros and never show "-0": 0, -0.02, 1.1, 120.

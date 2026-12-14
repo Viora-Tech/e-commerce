@@ -74,7 +74,8 @@ export default function SliderField({
   }
 
   // Render logic
-  const shown = (value * scale).toFixed(decimalsOf(step * scale))
+  // Rounded to the step, trailing zeros dropped and never "-0": 0, -0.02, 1.1, 120.
+  const shown = String(Number((value * scale).toFixed(decimalsOf(step * scale))) || 0)
 
   return (
     <SettingRow label={label} htmlFor={id} help={help}>
@@ -88,7 +89,7 @@ export default function SliderField({
           aria-label={label}
           className="min-w-0 flex-1"
         />
-        <span className="flex h-8 w-16 shrink-0 items-center gap-1 rounded-lg border border-input bg-input-surface pr-2 shadow-input focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50">
+        <span className="flex h-8 w-[4.5rem] shrink-0 items-center gap-1 rounded-lg border border-input bg-input-surface pr-2 shadow-input focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50">
           <input
             id={id}
             inputMode="decimal"

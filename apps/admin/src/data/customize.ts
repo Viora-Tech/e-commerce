@@ -141,8 +141,6 @@ export const customizeContent = {
     blocksBase: 'Block base',
     blocksAccent: 'Block accent',
     blocksBorder: 'Block border',
-    blocksHeadingFont: 'Block heading font',
-    blocksBodyFont: 'Block body font',
     headingSize: 'Heading size',
     bodySize: 'Body text size',
     buttonStyleShort: 'Style',
