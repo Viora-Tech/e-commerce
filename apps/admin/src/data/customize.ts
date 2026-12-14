@@ -341,6 +341,11 @@ export const customizeContent = {
   },
   templates: {
     label: 'Template',
+    /** The Pages panel's heading over its list. */
+    heading: 'Templates',
+    /** Under a kind with alternates in the Pages panel: "2 templates" (its default counts). */
+    count: (n: number) => `${n} templates`,
+    showTemplates: (kind: string) => `Show ${kind} templates`,
     default: 'Default',
     create: 'Create template',
     search: 'Search pages and templates',

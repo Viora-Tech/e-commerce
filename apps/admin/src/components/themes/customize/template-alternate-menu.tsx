@@ -1,6 +1,6 @@
 'use client'
 
-import { MoreHorizontal } from '@commerce/ui/icons'
+import { Copy, MoreHorizontal, Pencil, Trash2 } from '@commerce/ui/icons'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -42,10 +42,17 @@ export default function TemplateAlternateMenu({ name, onAction }: TemplateAltern
         <MoreHorizontal aria-hidden className="size-3.5" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-40" onPointerDown={stop} onClick={stop}>
-        <DropdownMenuItem onClick={() => onAction('rename')}>{copy.rename}</DropdownMenuItem>
-        <DropdownMenuItem onClick={() => onAction('duplicate')}>{copy.duplicate}</DropdownMenuItem>
+        <DropdownMenuItem onClick={() => onAction('rename')}>
+          <Pencil aria-hidden />
+          {copy.rename}
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => onAction('duplicate')}>
+          <Copy aria-hidden />
+          {copy.duplicate}
+        </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onClick={() => onAction('delete')}>
+          <Trash2 aria-hidden />
           {copy.delete}
         </DropdownMenuItem>
       </DropdownMenuContent>

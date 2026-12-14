@@ -7,6 +7,8 @@ import {
   templateName,
 } from '@commerce/core/theme'
 import {
+  ChevronDown,
+  ChevronRight,
   editorGlyphs,
   Home,
   type IconComponent,
@@ -24,9 +26,10 @@ import {
   CommandItem,
   CommandList,
 } from '@commerce/ui/shadcn/command'
+import { type MouseEvent, type PointerEvent, useState } from 'react'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
-import { CHROME_META } from '@/lib/customize-chrome'
+import { CHROME_FOCUS, CHROME_META } from '@/lib/customize-chrome'
 import { routes } from '@/lib/routes'
 import type { useTemplateManager } from '@/lib/use-template-manager'
 import TemplateAlternateMenu, { type AlternateAction } from './template-alternate-menu'
@@ -56,6 +59,9 @@ const LOOK =
   'bg-transparent **:data-[slot=command-input-wrapper]:p-0 **:data-[slot=input-group]:h-8! **:data-[slot=input-group]:rounded-lg! **:data-[slot=command-group]:p-0 **:[[cmdk-group-heading]]:sr-only'
 const ITEM =
   'min-h-8 rounded-md px-2 text-caption font-normal data-[checked=true]:bg-muted data-[checked=true]:font-medium [&>svg:last-child]:hidden'
+/** In the Pages panel (frame 24) the open page is the filled (near-black) row. */
+const FILLED =
+  'data-[checked=true]:bg-foreground! data-[checked=true]:text-background! data-[checked=true]:**:text-background!'
 
 /** Shopify's groups, split by lines: home and the catalogue, cart and checkout, content, the rest. */
 const GROUPS: readonly (readonly (TemplateKind | 'checkout')[])[] = [
@@ -79,6 +85,9 @@ const KIND_ICONS: Record<TemplateKind, IconComponent> = {
   account: UserCircle,
   login: Lock,
 }
+
+/** Keeps a press on a row's chevron from also opening the row. */
+const stop = (event: PointerEvent | MouseEvent) => event.stopPropagation()
 
 /** The first kind of a group (the content group adds New page). */
 const key0 = (group: readonly string[]) => group[0]
@@ -117,6 +126,12 @@ export default function TemplateList({
   // Hooks
   const copy = useCopy(customizeContent.templates)
   const panels = useCopy(customizeContent.panels)
+  const [search, setSearch] = useState('')
+  // The Pages panel folds each kind's alternates under it; the open page's kind starts open.
+  const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(() => new Set([value.key]))
+
+  // Helpers
+  const showsAlternates = (key: string) => !fill || search !== '' || unfolded.has(key)
 
   // Event handlers
   const openCheckout = () => {
@@ -125,6 +140,13 @@ export default function TemplateList({
     // A full load, so an edit still waiting to be written asks before leaving.
     window.location.assign(`${routes.settings.checkoutEditor()}?from=${encodeURIComponent(here)}`)
   }
+  const toggle = (key: string) =>
+    setUnfolded((was) => {
+      const next = new Set(was)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
   const handleAction = (kind: AlternateKind, suffix: string, action: AlternateAction) => {
     onAction?.()
     if (action === 'duplicate') void manager.duplicate(kind, suffix)
@@ -134,9 +156,17 @@ export default function TemplateList({
   // Render logic
   return (
     <Command className={cn(LOOK, fill ? 'min-h-0 flex-1 p-0 px-4' : 'p-2')}>
-      <CommandInput placeholder={copy.search} aria-label={copy.search} />
+      <CommandInput
+        placeholder={copy.search}
+        aria-label={copy.search}
+        value={search}
+        onValueChange={setSearch}
+      />
       <CommandList className={cn('pt-1', fill ? 'max-h-none flex-1 pb-4' : 'max-h-[27rem]')}>
         <CommandEmpty>{copy.empty}</CommandEmpty>
+        {fill ? (
+          <p className="px-2 pt-2 pb-1 text-xs font-medium text-foreground">{copy.heading}</p>
+        ) : null}
         {GROUPS.map((group, index) => (
           <div key={group.join()} className={cn(index > 0 && 'mt-1 border-t border-border pt-1')}>
             {group.map((key) => {
@@ -145,7 +175,11 @@ export default function TemplateList({
                 // Checkout), whose exit comes back here.
                 return (
                   <CommandGroup key={key} heading={panels.checkout}>
-                    <CommandItem value={panels.checkout} onSelect={openCheckout} className={ITEM}>
+                    <CommandItem
+                      value={panels.checkout}
+                      onSelect={openCheckout}
+                      className={cn(ITEM, fill && FILLED)}
+                    >
                       <ShoppingCart aria-hidden weight="regular" />
                       <span className="min-w-0 flex-1 truncate">{panels.checkout}</span>
                       <span className={`shrink-0 ${CHROME_META}`}>{panels.checkoutHint}</span>
@@ -155,21 +189,47 @@ export default function TemplateList({
               }
               const own = alternates.filter((a) => a.template === key && a.suffix)
               const Icon = KIND_ICONS[key]
+              const folds = fill && isAlternateKind(key)
+              const shown = showsAlternates(key)
               return (
                 <CommandGroup key={key} heading={copy.names[key]}>
                   <CommandItem
                     value={`${copy.names[key]} ${own.length > 0 ? copy.default : ''}`}
                     data-checked={value.key === key && value.suffix === '' ? 'true' : undefined}
                     onSelect={() => onPick({ key, suffix: '' })}
-                    className={ITEM}
+                    className={cn(ITEM, fill && FILLED)}
                   >
                     <Icon aria-hidden weight="regular" />
-                    <span className="min-w-0 flex-1 truncate">{copy.names[key]}</span>
-                    {isAlternateKind(key) ? (
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="truncate">{copy.names[key]}</span>
+                      {folds && own.length > 0 ? (
+                        <span className={CHROME_META}>{copy.count(own.length + 1)}</span>
+                      ) : null}
+                    </span>
+                    {isAlternateKind(key) && !folds ? (
                       <span className={`shrink-0 ${CHROME_META}`}>{copy.default}</span>
                     ) : null}
+                    {folds ? (
+                      <button
+                        type="button"
+                        aria-expanded={shown}
+                        aria-label={copy.showTemplates(copy.names[key])}
+                        onPointerDown={stop}
+                        onClick={(event) => {
+                          stop(event)
+                          toggle(key)
+                        }}
+                        className={`ml-auto flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground ${CHROME_FOCUS}`}
+                      >
+                        {shown ? (
+                          <ChevronDown aria-hidden className="size-4" />
+                        ) : (
+                          <ChevronRight aria-hidden className="size-4" />
+                        )}
+                      </button>
+                    ) : null}
                   </CommandItem>
-                  {isAlternateKind(key)
+                  {isAlternateKind(key) && shown
                     ? own.map((a) => {
                         const used = usedLabel(manager, key, a.suffix, copy)
                         return (
@@ -180,7 +240,7 @@ export default function TemplateList({
                               value.key === key && value.suffix === a.suffix ? 'true' : undefined
                             }
                             onSelect={() => onPick({ key, suffix: a.suffix })}
-                            className={`${ITEM} pl-8`}
+                            className={cn(ITEM, 'pl-8', fill && FILLED)}
                           >
                             <span className="min-w-0 truncate">{a.suffix}</span>
                             {used ? (
@@ -194,7 +254,7 @@ export default function TemplateList({
                         )
                       })
                     : null}
-                  {isAlternateKind(key) ? (
+                  {isAlternateKind(key) && shown ? (
                     <CommandItem
                       value={`${copy.names[key]} ${copy.create}`}
                       onSelect={() => onCreate(key)}

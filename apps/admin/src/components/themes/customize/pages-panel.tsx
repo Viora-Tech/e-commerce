@@ -21,8 +21,9 @@ type PagesPanelProps = {
   onManaged: (change: TemplateChange) => void
 }
 
-/** The Pages rail panel (Figma 381:5919): "Pages" with "New page" (a new page template), then
- * the template picker's list, usage counts and manager included. */
+/** The Pages rail panel (frame 24): "Pages" with a plain "New page" (a new page template), then
+ * the template picker's list under "Templates", each kind's alternates folded under it and the
+ * open page as the filled row; usage counts and manager included. */
 export default function PagesPanel({
   themeId,
   value,
@@ -44,7 +45,7 @@ export default function PagesPanel({
       <PanelTitle
         title={copy.pages}
         action={
-          <Button variant="outline" onClick={() => onCreate('page')}>
+          <Button variant="ghost" onClick={() => onCreate('page')}>
             <Plus aria-hidden />
             {copy.newPage}
           </Button>
