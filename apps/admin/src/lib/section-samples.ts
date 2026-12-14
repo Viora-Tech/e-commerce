@@ -15,6 +15,8 @@ import {
   type CardCollection,
   type CardProduct,
   createBlocksConfig,
+  type ProductDetail,
+  type SectionMetadata,
 } from '@commerce/blocks/puck'
 import type { SectionSamplesCopy } from '@/data/section-samples'
 
@@ -90,6 +92,43 @@ export function sampleBlocksConfig(words: SectionSamplesCopy, origin: string): B
       handles.length ? collections.slice(0, handles.length) : collections,
     loadProduct: async (handle) => products.find((p) => p.handle === handle) ?? products[0] ?? null,
   })
+}
+
+/**
+ * What a preview's page hands its sections: a sample product, so a product page section (the
+ * Blocks theme's Product information) draws a real-looking buy box instead of nothing.
+ */
+export function samplePreviewMetadata(words: SectionSamplesCopy, origin: string): SectionMetadata {
+  const [card] = sampleCatalog(words, origin).products
+  const colours = words.colours.map((value, i) => ({ id: `c${i}`, value }))
+  const sizes = words.sizes.map((value, i) => ({ id: `s${i}`, value }))
+  const product: ProductDetail = {
+    id: 'sample-product',
+    handle: card?.handle ?? 'sample-0',
+    title: card?.title ?? words.heading,
+    description: words.body,
+    vendor: words.vendor,
+    productType: null,
+    images: PRODUCT_PHOTOS.map((name) => ({ url: sample(origin, name), alt: card?.title ?? null })),
+    options: [
+      { id: 'colour', name: words.colour, values: colours },
+      { id: 'size', name: words.size, values: sizes },
+    ],
+    variants: colours.flatMap((c, i) =>
+      sizes.map((s, j) => ({
+        id: `v${i}-${j}`,
+        title: `${c.value} / ${s.value}`,
+        sku: null,
+        pricePaise: card?.pricePaise ?? 129900,
+        mrpPaise: card?.mrpPaise ?? 179900,
+        available: 10,
+        purchasable: true,
+        optionValueIds: [c.id, s.id],
+        imageUrl: null,
+      })),
+    ),
+  }
+  return { product, appBlockContext: { rating: { rating: 4.7, count: 128 } } }
 }
 
 const isEmptyHtml = (value: string) => value.replace(/<[^>]*>|&nbsp;|\s/g, '') === ''

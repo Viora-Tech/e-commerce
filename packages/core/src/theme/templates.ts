@@ -2,6 +2,7 @@ import { newId, type StoreTx, theme, themeTemplate } from '@commerce/db'
 import { and, eq, isNotNull, sql } from 'drizzle-orm'
 import { bindingProblems } from '../dynamic-sources/format'
 import { assertTemplateBindings, InvalidBindings } from '../dynamic-sources/service'
+import { blocksPageTemplate } from './blocks-theme-pages'
 import { sanitizeTemplateEmbeds } from './embeds'
 import { ThemeLibraryError } from './library-error'
 import { reassignTemplate } from './template-assignments'
@@ -18,6 +19,7 @@ import {
   type TemplateKey,
   withoutLiquidSections,
 } from './templates-data'
+import { parseOwnThemePacks } from './theme-packs'
 
 /**
  * Theme templates on the server. Rows are created lazily: a template with no row
@@ -107,10 +109,20 @@ export async function loadTemplate(
     (suffix ? await findRow(tx, themeId, key, suffix) : null) ??
     (await findRow(tx, themeId, key, ''))
   if (!row) {
-    return { template: key, suffix: '', data: defaultTemplate(key), draft: false, stored: false }
+    const data = await codeDefault(tx, themeId, key)
+    return { template: key, suffix: '', data, draft: false, stored: false }
   }
-  const saved = parseTemplateData(row.sections) ?? defaultTemplate(key)
-  const stored = options.withDraft ? parseTemplateData(row.draft) : null
+  // A row made by the editor's first draft holds the plain code default; a Blocks theme's own
+  // default replaces it (and a draft that is that plain default is no edit).
+  const parsed = parseTemplateData(row.sections)
+  const plain = (d: TemplateData | null) => d !== null && sameTemplate(d, defaultTemplate(key))
+  const saved = parsed === null || plain(parsed) ? await codeDefault(tx, themeId, key) : parsed
+  const raw = options.withDraft ? parseTemplateData(row.draft) : null
+  // The editor fills a section's defaults into its first draft: one lone main section is still
+  // the plain default, so it hides no Blocks section from the editor.
+  const onlyMain = (d: TemplateData) =>
+    d.content.length === 1 && d.content[0]?.type === defaultTemplate(key).content[0]?.type
+  const stored = raw && onlyMain(raw) && !plain(saved) && !onlyMain(saved) ? null : raw
   // A draft equal to the saved template is no edit (Save would change nothing).
   const draft =
     stored &&
@@ -125,6 +137,28 @@ export async function loadTemplate(
     ...(draft ? { saved } : {}),
     stored: true,
   }
+}
+
+const sameTemplate = (a: TemplateData, b: TemplateData) =>
+  stableTemplateJson(comparableTemplate(a)) === stableTemplateJson(comparableTemplate(b))
+
+/** What a template with no stored row draws: a Blocks theme's own section, else the code default. */
+async function codeDefault(tx: StoreTx, themeId: string, key: TemplateKey): Promise<TemplateData> {
+  // Only templates with a Blocks version look the theme up.
+  const blocks = blocksPageTemplate(key)
+  return blocks && (await isBlocksTheme(tx, themeId)) ? blocks : defaultTemplate(key)
+}
+
+/**
+ * A theme made from "Blocks" (its own packs hold `blocks`): its product page and the other
+ * resource templates it has a Blocks section for open as those, not the older fixed sections.
+ */
+async function isBlocksTheme(tx: StoreTx, themeId: string): Promise<boolean> {
+  const [row] = await tx
+    .select({ settings: theme.settings })
+    .from(theme)
+    .where(eq(theme.id, themeId))
+  return parseOwnThemePacks(row?.settings)?.includes('blocks') === true
 }
 
 /** The live theme's id, or null for a store that has none yet. */
@@ -168,7 +202,7 @@ export async function saveTemplateDraft(
     themeId: input.themeId,
     template: input.template,
     suffix: '',
-    sections: defaultTemplate(input.template),
+    sections: await codeDefault(tx, input.themeId, input.template),
     draft: data,
   })
 }

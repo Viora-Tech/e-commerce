@@ -28,6 +28,11 @@ export const sectionSamplesContent = {
   excerpt: 'A short look at what goes into every piece we make.',
   blog: 'Journal',
   date: '1 Jan 2026',
+  /** The sample product page's option and its values (product page previews). */
+  colour: 'Colour',
+  colours: ['Black', 'Sand', 'Olive'],
+  size: 'Size',
+  sizes: ['Small', 'Large'],
 }
 
 export type SectionSamplesCopy = typeof sectionSamplesContent

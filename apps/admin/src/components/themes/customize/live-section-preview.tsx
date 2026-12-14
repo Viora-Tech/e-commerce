@@ -10,7 +10,12 @@ import { createPortal } from 'react-dom'
 import { sectionSamplesContent } from '@/data/section-samples'
 import { useCopy } from '@/hooks/use-copy'
 import { usePreviewMode, useThemePreview } from '@/lib/customize-theme-context'
-import { sampleBlocksConfig, withSampleBlocks, withSampleContent } from '@/lib/section-samples'
+import {
+  sampleBlocksConfig,
+  samplePreviewMetadata,
+  withSampleBlocks,
+  withSampleContent,
+} from '@/lib/section-samples'
 import SectionPreviewGuard from './section-preview-guard'
 
 type LiveSectionPreviewProps = {
@@ -127,6 +132,7 @@ export default function LiveSectionPreview({
   const editing = useThemePreview()
   const mode = usePreviewMode()
   const [config] = useState(() => sampleBlocksConfig(words, window.location.origin))
+  const [metadata] = useState(() => samplePreviewMetadata(words, window.location.origin))
   const [frame, setFrame] = useState<HTMLIFrameElement | null>(null)
   const [host, setHost] = useState<HTMLElement | null>(null)
   const [box, setBox] = useState<HTMLDivElement | null>(null)
@@ -260,7 +266,7 @@ export default function LiveSectionPreview({
         config.components as never,
         {
           isEditing: OVERLAYS.has(type),
-          metadata: {},
+          metadata,
           renderDropZone: () => null,
           dragRef: null,
         } as never,

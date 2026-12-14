@@ -6,6 +6,7 @@
 export * from './app-embeds'
 export * from './block-tree'
 export * from './blocks-theme-defaults'
+export * from './blocks-theme-pages'
 export * from './blocks-tokens'
 export * from './css'
 export * from './custom-sections'
