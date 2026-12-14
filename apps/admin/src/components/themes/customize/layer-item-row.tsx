@@ -26,6 +26,8 @@ import {
   CHROME_FOCUS,
   CHROME_ROW,
   CHROME_ROW_HOVER,
+  CHROME_ROW_SELECTED,
+  CHROME_ROW_SELECTED_MUTED,
   CHROME_TRANSITION,
 } from '@/lib/customize-chrome'
 import { revealRow } from '@/lib/customize-layers'
@@ -56,6 +58,10 @@ const PLATFORM_LOGOS: Record<string, typeof InstagramLogo> = {
   facebook: FacebookLogo,
   twitter: XLogo,
 }
+
+/** The eye and ⋯ on the filled selected row. */
+const ICON_ON_SELECTED =
+  'text-primary-foreground/70 hover:bg-primary-foreground/10 hover:text-primary-foreground'
 
 const ICON_BUTTON = cn(
   'flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground',
@@ -101,7 +107,7 @@ export default function LayerItemRow({
       className={cn(
         'group/block gap-0.5 pr-1',
         CHROME_ROW,
-        active ? 'bg-primary/10' : CHROME_ROW_HOVER,
+        active ? CHROME_ROW_SELECTED : CHROME_ROW_HOVER,
         menuOpen && !active && 'bg-muted/60',
         CHROME_TRANSITION,
       )}
@@ -117,7 +123,7 @@ export default function LayerItemRow({
         aria-label={copy.selectBlock(row.title)}
         className={cn(
           'flex h-full min-w-0 flex-1 items-center gap-2 rounded-md pl-0.5 text-left',
-          row.hidden ? 'text-muted-foreground/70' : 'text-foreground/85',
+          active ? '' : row.hidden ? 'text-muted-foreground/70' : 'text-foreground/85',
           CHROME_FOCUS,
         )}
       >
@@ -135,13 +141,23 @@ export default function LayerItemRow({
           <SectionIcon
             type={parentType}
             handle={parentHandle}
-            tile="sm"
-            className={cn(row.hidden && 'opacity-50 grayscale')}
+            className={cn(
+              'size-4 shrink-0',
+              active ? CHROME_ROW_SELECTED_MUTED : 'text-muted-foreground',
+              row.hidden && 'opacity-50',
+            )}
           />
         )}
         <span className="truncate">{row.title}</span>
         {row.typeName ? (
-          <span className="truncate text-muted-foreground italic">– {row.typeName}</span>
+          <span
+            className={cn(
+              'truncate italic',
+              active ? CHROME_ROW_SELECTED_MUTED : 'text-muted-foreground',
+            )}
+          >
+            – {row.typeName}
+          </span>
         ) : null}
       </button>
       <span
@@ -157,7 +173,7 @@ export default function LayerItemRow({
           onClick={onToggleHidden}
           aria-label={eyeLabel}
           title={eyeLabel}
-          className={ICON_BUTTON}
+          className={cn(ICON_BUTTON, active && ICON_ON_SELECTED)}
         >
           {row.hidden ? (
             <EyeOff aria-hidden className="size-3.5" />
@@ -172,7 +188,7 @@ export default function LayerItemRow({
                 type="button"
                 aria-label={copy.blockMore(row.title)}
                 title={copy.blockMore(row.title)}
-                className={ICON_BUTTON}
+                className={cn(ICON_BUTTON, active && ICON_ON_SELECTED)}
               >
                 <MoreHorizontal aria-hidden className="size-3.5" />
               </button>

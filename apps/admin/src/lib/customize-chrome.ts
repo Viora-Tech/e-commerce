@@ -5,7 +5,7 @@
  * - type: 13px body, 12px labels, 11px meta; headings semibold with tight
  *   tracking; figures tabular; sentence case everywhere, never all caps
  * - rows: 32px tall on a 4px grid, 8px radius, a soft `muted/60` hover, and
- *   selected = a 10% accent wash plus a 2px accent bar on the left edge
+ *   selected = filled in the primary colour (Shopify's filled row, in our neutral)
  * - panels: 12px radius, hairline token borders
  * - motion: colour transitions at 150ms, off under reduced motion
  * - focus: a visible 2px ring in the accent on every interactive element
@@ -44,21 +44,25 @@ export const CHROME_ROW = 'relative flex h-8 items-center rounded-lg text-captio
 export const LAYER_NEST = 'ml-3 flex flex-col'
 
 /**
- * "⊕ Add block", the first row of every container in Layers (Shopify): blue, its ⊕ where the
- * children's pictures sit (3.375rem: drag handle, chevron and gaps of a child row). Greyed (`aria-disabled`) at the deepest nesting level.
+ * "⊕ Add block", the first row of every container in Layers (Shopify): its ⊕ where the
+ * children's pictures sit (3.375rem: drag handle, chevron and gaps of a child row), in the
+ * foreground colour (Figma "Editor sidebars · Shopify copy", frame 1: neutral, never blue).
+ * Greyed (`aria-disabled`) at the deepest nesting level.
  */
 export const LAYER_ADD_ROW =
-  'flex h-8 w-full items-center gap-2 rounded-lg pl-[3.375rem] text-left text-caption font-medium text-link transition-colors duration-150 hover:bg-muted/60 data-[popup-open]:bg-muted/60 motion-reduce:transition-none aria-disabled:cursor-not-allowed aria-disabled:text-muted-foreground/60 aria-disabled:hover:bg-transparent'
+  'flex h-8 w-full items-center gap-2 rounded-lg pl-[3.375rem] text-left text-caption font-medium text-foreground transition-colors duration-150 hover:bg-muted/60 data-[popup-open]:bg-muted/60 motion-reduce:transition-none aria-disabled:cursor-not-allowed aria-disabled:text-muted-foreground/60 aria-disabled:hover:bg-transparent'
 
 /** Row hover. */
 export const CHROME_ROW_HOVER = 'hover:bg-muted/60 hover:text-foreground'
 
 /**
- * Selected row: a 10% accent wash and a 2px accent bar at the left edge
- * (a pseudo-element, so it costs no layout). Pair with `relative`.
+ * Selected row: filled in the primary colour with its foreground (Shopify's filled row, in our
+ * neutral: near-black in light mode, near-white in dark).
  */
-export const CHROME_ROW_SELECTED =
-  'bg-primary/10 text-foreground before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-primary'
+export const CHROME_ROW_SELECTED = 'bg-primary text-primary-foreground'
+
+/** Muted text and icons on a selected row. */
+export const CHROME_ROW_SELECTED_MUTED = 'text-primary-foreground/70'
 
 /** A floating side panel on the editor backdrop. */
 export const CHROME_PANEL = 'flex shrink-0 flex-col overflow-hidden bg-card'

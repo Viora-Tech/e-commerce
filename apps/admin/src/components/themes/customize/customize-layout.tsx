@@ -13,7 +13,7 @@ import { type AskAiRequest, onAskAi } from '@/lib/customize-canvas-events'
 import { CHROME_PANEL } from '@/lib/customize-chrome'
 import { type CustomizeDoc, MAIN_ZONE, zoneSections } from '@/lib/customize-doc'
 import { anchorOf, InsertContext, type InsertRequest } from '@/lib/customize-insert-context'
-import { PanelOpenerContext, type RailPanel } from '@/lib/customize-panel'
+import { PanelOpenerContext, PanelSwitcherContext, type RailPanel } from '@/lib/customize-panel'
 import { useCustomizePuck } from '@/lib/customize-puck'
 import type { ResourceKind } from '@/lib/customize-resource'
 import type { EditorKey } from '@/lib/customize-shortcuts'
@@ -104,9 +104,9 @@ type CustomizeLayoutProps = {
 }
 
 /**
- * Shopify's three panes inside one Puck provider, Puck Cloud's rail on the
- * left: Sections / Add / Theme settings, Puck's preview in the middle, the
- * selected section's settings on the right.
+ * Shopify's three panes inside one Puck provider: the panel switcher in the top bar's left side
+ * (Sections / Theme settings / App embeds, then ours), the open panel on the left, Puck's
+ * preview in the middle, the selected section's settings on the right.
  */
 export default function CustomizeLayout({
   topBar,
@@ -172,7 +172,7 @@ export default function CustomizeLayout({
       }),
     [view],
   )
-  // `?panel=apps` (an app's "Switch it on" link) opens Customize on that rail panel.
+  // `?panel=apps` (an app's "Switch it on" link) opens Customize on that panel.
   useEffect(() => {
     const asked = new URLSearchParams(window.location.search).get('panel')
     if (asked === 'apps' || asked === 'sections' || asked === 'theme') setPanel(asked)
@@ -194,7 +194,7 @@ export default function CustomizeLayout({
     lastScriptsView.inspector = on
     setInspectorState(on)
   }
-  /** A rail tab opens the left panel if it was hidden. */
+  /** A switcher button opens the left panel if it was hidden. */
   const openPanel = (next: RailPanel) => {
     setPanel(next)
     if (!view.left) view.setLeft(true)
@@ -212,14 +212,14 @@ export default function CustomizeLayout({
     }
   }
   /**
-   * The rail's "+" (and `/`): Layers stays in view and the Add popover opens beside the "+",
+   * The switcher's "+" (and `/`): Layers stays in view and the Add popover opens under the "+",
    * adding at the end of the page (Shopify has no separate Add panel).
    */
   const handleAddFromRail = (anchor: InsertRequest['anchor']) => {
     const data = getPuck().appState.data as unknown as CustomizeDoc
     const count = zoneSections(data, MAIN_ZONE).length
     openPanel('sections')
-    setInserting({ zone: MAIN_ZONE, index: count, anchor, side: 'right' })
+    setInserting({ zone: MAIN_ZONE, index: count, anchor, side: 'bottom' })
   }
 
   // Render logic
@@ -260,6 +260,8 @@ export default function CustomizeLayout({
     ),
   }
   const panelContent = content[panel]
+  // Shopify's switcher sits in the top bar, which the editor builds: handed over by context.
+  const switcher = <CustomizeRail active={panel} onChange={openPanel} onAdd={handleAddFromRail} />
 
   // Full view at desktop width lays the page out at the window's own width, edge to edge;
   // tablet and phone keep their width, centred.
@@ -336,17 +338,12 @@ export default function CustomizeLayout({
             <InsertContext.Provider value={setInserting}>
               <PanelOpenerContext value={openPanel}>
                 <div data-editor-chrome="" className="flex h-svh flex-col bg-sidebar">
-                  {view.full ? null : topBar}
+                  {view.full ? null : (
+                    <PanelSwitcherContext value={switcher}>{topBar}</PanelSwitcherContext>
+                  )}
                   <div
                     className={cn('flex min-h-0 flex-1', !view.full && 'border-t border-border')}
                   >
-                    {view.full ? null : (
-                      <CustomizeRail
-                        active={panel}
-                        onChange={openPanel}
-                        onAdd={handleAddFromRail}
-                      />
-                    )}
                     <aside
                       inert={!showLeft}
                       aria-hidden={!showLeft}

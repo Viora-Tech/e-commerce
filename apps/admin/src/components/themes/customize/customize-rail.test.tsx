@@ -7,18 +7,18 @@ import CustomizeRail from './customize-rail'
 
 const copy = customizeContent.rail
 
-describe('CustomizeRail (Figma 1234:163)', () => {
-  it('lists the panels in Figma order, App embeds after Theme settings, help last', () => {
+describe('CustomizeRail (Figma "Editor sidebars · Shopify copy", frame 10)', () => {
+  it("lists Shopify's panels first, then ours, help last", () => {
     render(<CustomizeRail active="sections" onChange={vi.fn()} onAdd={vi.fn()} />)
     const names = screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'))
     expect(names).toEqual([
       copy.sections,
-      copy.add,
-      copy.ai,
-      copy.pages,
-      copy.media,
       copy.theme,
       copy.apps,
+      copy.add,
+      copy.pages,
+      copy.media,
+      copy.ai,
       copy.settings,
       copy.help,
     ])

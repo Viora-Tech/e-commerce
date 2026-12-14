@@ -53,7 +53,7 @@ export default function SectionsTree({ templateLabel }: SectionsTreeProps) {
       )}
       <div className="flex flex-col">
         <SectionGroup
-          title={copy.headerGroup}
+          title={copy.header}
           everyPage
           zone={HEADER_ZONE}
           group="header"
@@ -61,7 +61,7 @@ export default function SectionsTree({ templateLabel }: SectionsTreeProps) {
         />
         <SectionGroup title={copy.template} zone={MAIN_ZONE} group={null} query={query} />
         <SectionGroup
-          title={copy.footerGroup}
+          title={copy.footer}
           everyPage
           zone={FOOTER_ZONE}
           group="footer"

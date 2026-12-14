@@ -37,6 +37,8 @@ export const inspectorContent = {
     undo: 'Undo',
     redo: 'Redo',
     save: 'Save',
+    /** The ▾ beside Save on a draft theme: it holds Publish. */
+    saveMenu: 'More save options',
     saved: 'Saved',
     savedDraft: 'Your draft is saved. Publish when you want visitors to see it.',
     savedLive: 'Visitors see the changes now.',

@@ -80,38 +80,38 @@ export default function AddSectionPopover({
         aria-label={slot ? copy.addToSlotHere : copy.insertHere}
         title={slot ? copy.addToSlotHere : copy.insertHere}
         className={cn(
-          // A 0.5rem band straddling the gap above a row (Shopify): a thin blue line from the
+          // A 0.5rem band straddling the gap above a row (Shopify): a thin line from the
           // row's icon column, its ⊕ centred, fading in while the pointer is in the band, it
           // has focus or the popover is open. Absolute, so nothing moves.
           'group/insert absolute right-1 left-[3.375rem] -top-[0.3125rem] z-20 flex h-2 items-center rounded-full outline-none',
           'focus-visible:[&>*]:opacity-100 data-[popup-open]:[&>*]:opacity-100 hover:[&>*]:opacity-100',
         )}
       >
-        <span className="h-px flex-1 bg-link opacity-0 transition-opacity duration-150 motion-reduce:transition-none" />
-        <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-card text-link opacity-0 ring-1 ring-link transition-opacity duration-150 motion-reduce:transition-none">
+        <span className="h-px flex-1 bg-primary opacity-0 transition-opacity duration-150 motion-reduce:transition-none" />
+        <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-card text-primary opacity-0 ring-1 ring-primary transition-opacity duration-150 motion-reduce:transition-none">
           <Plus aria-hidden className="size-3" />
         </span>
-        <span className="h-px flex-1 bg-link opacity-0 transition-opacity duration-150 motion-reduce:transition-none" />
+        <span className="h-px flex-1 bg-primary opacity-0 transition-opacity duration-150 motion-reduce:transition-none" />
       </button>
     ) : slot ? (
-      // A container's first row (Shopify): blue "⊕ Add block" right under its name.
+      // A container's first row (Shopify): "⊕ Add block" right under its name.
       <button type="button" className={cn(LAYER_ADD_ROW, CHROME_FOCUS)}>
         <LayerAddIcon />
         {copy.addToSlot}
       </button>
     ) : (
+      // A group's "⊕ Add section" (Figma "Editor sidebars · Shopify copy", frame 1): the ringed
+      // plus and the words in the foreground colour, lined up with the rows' glyphs.
       <button
         type="button"
         className={cn(
-          'group/add flex h-8 w-full items-center gap-2 rounded-lg pl-[1.375rem] text-left text-caption font-normal text-muted-foreground data-[popup-open]:bg-muted/60 data-[popup-open]:text-foreground',
+          'flex h-8 w-full items-center gap-2 rounded-lg pl-[3.25rem] text-left text-caption font-medium text-foreground data-[popup-open]:bg-muted/60',
           CHROME_ROW_HOVER,
           CHROME_TRANSITION,
           CHROME_FOCUS,
         )}
       >
-        <span className="flex size-5 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 group-hover/add:text-primary motion-reduce:transition-none">
-          <Plus aria-hidden className="size-4" />
-        </span>
+        <LayerAddIcon />
         {copy.add}
       </button>
     )

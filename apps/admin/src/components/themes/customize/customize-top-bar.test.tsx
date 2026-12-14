@@ -56,28 +56,29 @@ function setup(props: Partial<ComponentProps<typeof CustomizeTopBar>>) {
 
 const button = (name: string) => screen.queryByRole('button', { name })
 
-describe('CustomizeTopBar: Save and Publish (Figma 369:126247)', () => {
-  it('shows Publish alone when a draft theme has nothing unsaved', () => {
-    setup({})
-    expect(button(copy.save)).toBeNull()
-    expect(button(copy.publish)).toBeTruthy()
+describe('CustomizeTopBar: "Save | ▾" (Figma "Editor sidebars · Shopify copy", frame 10)', () => {
+  it('shows Save waiting for a change on a draft theme, Publish in its ▾', async () => {
+    const { onPublish, user } = setup({})
+    expect((button(copy.save) as HTMLButtonElement).disabled).toBe(true)
+    expect(button(copy.publish)).toBeNull()
     expect(screen.getByText(themesContent.editor.draft)).toBeTruthy()
+    await user.click(button(copy.saveMenu) as HTMLElement)
+    await user.click(await screen.findByRole('menuitem', { name: copy.publish }))
+    expect(onPublish).toHaveBeenCalled()
   })
 
-  it('puts Save beside Publish on a draft theme with changes, and the status says so', async () => {
-    const { onSave, onPublish, user } = setup({ dirty: true })
+  it('saves a draft theme with changes, and the status says so', async () => {
+    const { onSave, user } = setup({ dirty: true })
     expect(screen.getByRole('status').textContent).toBe(copy.unsaved)
     // The chip keeps naming the theme's state (Figma 682:82056).
     expect(screen.getByText(themesContent.editor.draft)).toBeTruthy()
     await user.click(button(copy.save) as HTMLElement)
     expect(onSave).toHaveBeenCalled()
-    await user.click(button(copy.publish) as HTMLElement)
-    expect(onPublish).toHaveBeenCalled()
   })
 
-  it('on the live theme one Save commits the changes, with no Publish', async () => {
+  it('on the live theme one Save commits the changes, with no ▾', async () => {
     const { onSave, onPublish, user } = setup({ live: true, dirty: true })
-    expect(button(copy.publish)).toBeNull()
+    expect(button(copy.saveMenu)).toBeNull()
     await user.click(button(copy.save) as HTMLElement)
     expect(onSave).toHaveBeenCalled()
     expect(onPublish).not.toHaveBeenCalled()
@@ -85,7 +86,7 @@ describe('CustomizeTopBar: Save and Publish (Figma 369:126247)', () => {
 
   it('hides Publish from members who may not publish', () => {
     setup({ canPublish: false, dirty: true })
-    expect(button(copy.publish)).toBeNull()
+    expect(button(copy.saveMenu)).toBeNull()
     expect(button(copy.save)).toBeTruthy()
   })
 

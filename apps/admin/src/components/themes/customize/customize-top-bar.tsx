@@ -3,11 +3,9 @@
 import type { Theme } from '@commerce/core/theme'
 import {
   ChevronLeftIcon,
-  Globe,
   History,
   Monitor,
   Redo,
-  Save,
   Smartphone,
   Tablet,
   Undo,
@@ -22,6 +20,7 @@ import { customizeToolsContent } from '@/data/customize-tools'
 import { themesContent } from '@/data/themes'
 import { useCopy } from '@/hooks/use-copy'
 import { SEGMENT_ON } from '@/lib/customize-field-styles'
+import { usePanelSwitcher } from '@/lib/customize-panel'
 import { useCustomizePuck } from '@/lib/customize-puck'
 import type { EditorKey } from '@/lib/customize-shortcuts'
 import { displayThemeName } from '@/lib/customize-theme-name'
@@ -33,6 +32,7 @@ import type { ThemeItem } from '../theme-types'
 import CommandBar from './command-bar'
 import EditorMoreMenu from './editor-more-menu'
 import InspectorToggle from './inspector-toggle'
+import SaveSplitButton from './save-split-button'
 import SaveStatus from './save-status'
 import type { TemplateRef } from './template-picker'
 import ZoomMenu from './zoom-menu'
@@ -81,12 +81,13 @@ const ICON_BUTTON =
   'flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors duration-150 hover:bg-muted/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/70 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40 motion-reduce:transition-none [&_svg]:size-4'
 
 /**
- * Customize's bar (Figma 682:82056): an icon-only back chevron, the theme name and its Live or
- * Draft chip on the left; the page switcher, the device switch and the "1440 PX · 76%" zoom
- * readout in the centre; undo, redo, the save status (or "Viewing an old version" while Version
- * history shows one), Save or Publish and ⋯ on the right; Preview is in ⋯ (Figma 1232:354). The Inspector arrow sits before undo while the canvas is the real store page. Everything else (full view, light/dark preview, the store-page canvas, Audit, App embeds) is in
- * the ⋯ menu. On a draft theme Save (outline, only with changes) keeps the changes and Publish
- * (the key button) makes the theme live, saving first. On the live theme saving is publishing.
+ * Customize's bar, laid out as Shopify's (Figma "Editor sidebars · Shopify copy", frame 10): the
+ * back arrow and the panel switcher (Sections, Theme settings, App embeds, then ours) on the left;
+ * the theme's name with its Live or Draft chip and the page switcher in the centre; the
+ * Inspector arrow, the device switch, the zoom readout, undo, redo, the save status (or "Viewing
+ * an old version" while Version history shows one), ⋯ and "Save | ▾" on the right. Save waits for
+ * a change; on a draft theme the ▾ holds Publish, which saves first. On the live theme saving is
+ * going live. Preview, full view, light/dark preview, the store-page canvas and Audit are in ⋯.
  */
 export default function CustomizeTopBar({
   name,
@@ -119,6 +120,7 @@ export default function CustomizeTopBar({
   const versionsCopy = useCopy(customizeToolsContent.versions)
   const history = useCustomizePuck((s) => s.history)
   const tools = useEditorTools()
+  const switcher = usePanelSwitcher()
   // ⌘/Ctrl + S saves (on the live theme that is Publish); ⌘/Ctrl + K opens the command bar;
   // 1, 2, 3 switch the device.
   useEditorKeys((key: EditorKey, e: KeyboardEvent) => {
@@ -135,31 +137,39 @@ export default function CustomizeTopBar({
 
   // Render logic
   return (
-    <header className="grid h-14 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 bg-card px-4">
-      <div className="flex min-w-0 items-center gap-3">
+    <header className="grid h-14 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 bg-card px-3">
+      <div className="flex min-w-0 items-center gap-1">
         <Button
           variant="ghost"
           size="icon"
-          className="shrink-0 rounded-lg"
+          className={cn(ICON_BUTTON, 'shrink-0')}
           aria-label={editor.back}
           title={editor.back}
           nativeButton={false}
           render={<Link href={routes.onlineStore.themes()} />}
         >
-          <ChevronLeftIcon aria-hidden weight="regular" className="size-4" />
+          <ChevronLeftIcon aria-hidden weight="regular" />
         </Button>
-        <span aria-hidden className="h-5 w-px shrink-0 bg-border" />
+        {switcher ? (
+          <>
+            <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-border" />
+            {switcher}
+          </>
+        ) : null}
+      </div>
+      <div className="flex min-w-0 items-center gap-4">
         <div className="flex min-w-0 items-center gap-2">
-          <h1 className="truncate text-sm leading-5 font-semibold text-foreground normal-case">
+          <h1 className="truncate text-caption leading-5 font-medium text-foreground normal-case">
             {displayThemeName(name)}
           </h1>
           <StatusChip tone={live ? 'success' : 'neutral'}>
             {live ? editor.live : editor.draft}
           </StatusChip>
         </div>
-      </div>
-      <div className="flex items-center gap-2">
         {pickers}
+      </div>
+      <div className="flex min-w-0 items-center justify-end gap-1">
+        <InspectorToggle className={ICON_BUTTON} />
         <fieldset
           aria-label={copy.device}
           className="m-0 flex min-w-0 items-center gap-0.5 rounded-[0.625rem] bg-muted p-[0.1875rem]"
@@ -174,8 +184,7 @@ export default function CustomizeTopBar({
               title={devices[value]}
               className={cn(
                 ICON_BUTTON,
-                // Figma 369:4820: 36×30, 8px radius, an 18px glyph; the chosen one raised on a card.
-                'h-[1.875rem] w-9 rounded-lg [&_svg]:size-[1.125rem]',
+                'h-[1.625rem] w-8 rounded-md',
                 device === value && SEGMENT_ON,
               )}
             >
@@ -184,9 +193,7 @@ export default function CustomizeTopBar({
           ))}
         </fieldset>
         <ZoomMenu />
-      </div>
-      <div className="flex min-w-0 items-center justify-end gap-2">
-        <InspectorToggle className={ICON_BUTTON} />
+        <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-border" />
         <button
           type="button"
           onClick={history.back}
@@ -219,35 +226,6 @@ export default function CustomizeTopBar({
         ) : (
           <SaveStatus dirty={dirty} saving={saving} />
         )}
-        {!live && dirty ? (
-          <Button
-            loading={saving && !publishing}
-            variant="outline"
-            onClick={onSave}
-            disabled={saving || publishing}
-            title={codeDrafts ? copy.codeDrafts(codeDrafts) : undefined}
-          >
-            <Save aria-hidden="true" />
-            {copy.save}
-          </Button>
-        ) : null}
-        {live ? (
-          // On the live theme saving is going live: one Save, named as such, like Shopify's.
-          <Button
-            loading={saving}
-            onClick={onSave}
-            disabled={!dirty || saving}
-            title={codeDrafts ? copy.codeDrafts(codeDrafts) : copy.saveLiveHint}
-          >
-            <Save aria-hidden="true" />
-            {copy.save}
-          </Button>
-        ) : canPublish ? (
-          <Button loading={publishing} onClick={onPublish} disabled={saving || publishing}>
-            <Globe aria-hidden="true" />
-            {copy.publish}
-          </Button>
-        ) : null}
         <EditorMoreMenu
           record={record}
           dirty={dirty}
@@ -258,6 +236,16 @@ export default function CustomizeTopBar({
           preview={preview}
           onDiscard={onDiscard}
           onRecord={onRecord}
+        />
+        <SaveSplitButton
+          live={live}
+          dirty={dirty}
+          saving={saving}
+          publishing={publishing}
+          canPublish={canPublish}
+          codeDrafts={codeDrafts}
+          onSave={onSave}
+          onPublish={onPublish}
         />
       </div>
       <CommandBar
