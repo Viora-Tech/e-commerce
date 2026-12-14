@@ -35,6 +35,12 @@ const ALIGN_GLYPHS: Record<string, EditorGlyph> = {
 const COLUMN_REM = 11.5
 const TRACK_INSET_REM = 0.25
 const GAP_REM = 0.125
+/**
+ * Room each segment keeps spare beyond its text and padding: the selected segment's ring and
+ * shadow, a panel scrollbar and font rounding. A label must never be cut ("Medi…"), so a choice
+ * that only just fits goes under its label instead.
+ */
+const SEGMENT_MARGIN_REM = 0.5
 /** The segments' type. */
 const SEGMENT_FONT = { sizeRem: 0.75, weight: 500 } as const
 
@@ -53,7 +59,7 @@ export function fitsCompactRow(options: readonly SegmentOption[]): boolean {
   if (count === 0) return true
   const share = (COLUMN_REM - TRACK_INSET_REM - GAP_REM * (count - 1)) / count
   const longest = Math.max(...options.map((o) => textWidthRem(o.label, SEGMENT_FONT)))
-  return longest + segmentPaddingRem(count) <= share
+  return longest + segmentPaddingRem(count) + SEGMENT_MARGIN_REM <= share
 }
 
 /** The segments' side padding, both sides together: tighter as the choices grow. */

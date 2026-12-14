@@ -27,10 +27,8 @@ describe('segmented layout', () => {
   it('keeps short text segments on the compact row', () => {
     expect(segmentLayout(opts(['fit', 'Fit'], ['fill', 'Fill']))).toBe('row')
     expect(segmentLayout(opts(['solid', 'Solid'], ['dashed', 'Dashed']))).toBe('row')
-    // Three six-letter words fit: Narrow | Normal | None, like the Hero's Small | Medium | Large.
-    expect(segmentLayout(opts(['narrow', 'Narrow'], ['normal', 'Normal'], ['none', 'None']))).toBe(
-      'row',
-    )
+    // The Blocks group's "Between blocks".
+    expect(segmentLayout(opts(['none', 'None'], ['dot', 'Dot'], ['line', 'Line']))).toBe('row')
   })
 
   it('moves segments that would be cut to their own row', () => {
@@ -57,10 +55,11 @@ describe('compact row labels', () => {
   it('puts a segmented choice inline only with a short label and two or three choices', () => {
     const three = opts(['s', 'S'], ['m', 'M'], ['l', 'L'])
     expect(segmentsInline('Height', three)).toBe(true)
-    // The Hero's Height: three words fit once three choices get tighter padding.
-    expect(
-      segmentsInline('Height', opts(['small', 'Small'], ['medium', 'Medium'], ['large', 'Large'])),
-    ).toBe(true)
+    // The Hero's Height: "Medium" would only just fit a third of the row and was cut to
+    // "Medi…" in the browser, so the label goes above and the choices take the full width.
+    const heights = opts(['small', 'Small'], ['medium', 'Medium'], ['large', 'Large'])
+    expect(segmentLayout(heights)).toBe('stacked')
+    expect(segmentsInline('Height', heights)).toBe(false)
     expect(segmentsInline('Between blocks', three)).toBe(true)
     expect(segmentsInline('Height', opts(['a', 'A'], ['b', 'B'], ['c', 'C'], ['d', 'D']))).toBe(
       false,

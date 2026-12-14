@@ -170,3 +170,7 @@ Second follow-up (padding pair and the Hero's Height):
   11.5rem (19.25rem panel less the 7rem label and 0.75rem gap) and three choices use 0.375rem
   side padding (`segmentPaddingRem`, same in `SettingsSegmented`), so three short words sit
   inline like "Between blocks". Four or more choices still go full width under the label.
+- Fix after the browser check: "Medium" only just fit a third of the row and showed as "Medi…".
+  Each segment now keeps 0.5rem spare (`SEGMENT_MARGIN_REM`: the selected ring and shadow, a
+  scrollbar, font rounding). Small | Medium | Large no longer fits whole, so Height's label goes
+  above and the choices take the full width; None | Dot | Line ("Between blocks") stays inline.
