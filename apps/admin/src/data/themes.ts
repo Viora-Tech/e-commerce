@@ -174,6 +174,8 @@ export const themesContent = {
     radius: 'Corner radius',
     headingFont: 'Heading font',
     bodyFont: 'Body font',
+    blockBorderWidth: 'Block border width',
+    blockRadius: 'Block corner radius',
     px: (n: number) => `${n}px`,
   },
   renameDialog: {

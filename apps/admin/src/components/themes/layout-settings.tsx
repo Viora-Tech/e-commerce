@@ -1,17 +1,21 @@
 'use client'
 
-import type { Theme } from '@commerce/core/theme'
+import type { BlocksTokens, Theme } from '@commerce/core/theme'
 import SwitchRow from '@/components/fields/switch-row'
 import { themesContent } from '@/data/themes'
 import { useCopy } from '@/hooks/use-copy'
-import RangeField from './range-field'
+import SliderField from './customize/slider-field'
 
 type LayoutSettingsProps = {
   theme: Theme
   onChange: (next: Theme) => void
 }
 
-/** Page width, section rhythm, section corners, input radius and border weight. */
+/**
+ * Page width, section rhythm, section corners, input radius and border weight, as sliders with
+ * their number beside them (Figma "Editor sidebars · Shopify copy", frame 4); a Blocks theme's
+ * own border width and corner radius follow (they were the old "Blocks style" block).
+ */
 export default function LayoutSettings({ theme, onChange }: LayoutSettingsProps) {
   // Hooks
   const copy = useCopy(themesContent)
@@ -21,25 +25,29 @@ export default function LayoutSettings({ theme, onChange }: LayoutSettingsProps)
     onChange({ ...theme, layout: { ...theme.layout, ...patch } })
   const setShape = (patch: Partial<Theme['shape']>) =>
     onChange({ ...theme, shape: { ...theme.shape, ...patch } })
+  const setBlocks = (patch: Partial<BlocksTokens>) => {
+    if (theme.blocks) onChange({ ...theme, blocks: { ...theme.blocks, ...patch } })
+  }
 
+  // Render logic
   return (
     <>
-      <RangeField
+      <SliderField
         label={copy.layout.pageWidth}
         value={theme.layout.pageWidth}
         min={960}
         max={1920}
         step={20}
-        format={copy.units.px}
+        unit="px"
         onChange={(pageWidth) => setLayout({ pageWidth })}
       />
-      <RangeField
+      <SliderField
         label={copy.layout.sectionSpacing}
         value={theme.layout.sectionSpacing}
         min={0.5}
         max={1.5}
         step={0.05}
-        format={copy.units.times}
+        unit="×"
         onChange={(sectionSpacing) => setLayout({ sectionSpacing })}
       />
       <SwitchRow
@@ -48,24 +56,46 @@ export default function LayoutSettings({ theme, onChange }: LayoutSettingsProps)
         onChange={(roundedSections) => onChange({ ...theme, roundedSections })}
         weight="normal"
       />
-      <RangeField
+      <SliderField
         label={copy.layout.inputRadius}
         value={theme.shape.inputRadius}
         min={0}
         max={40}
         step={1}
-        format={copy.units.px}
+        unit="px"
         onChange={(inputRadius) => setShape({ inputRadius })}
       />
-      <RangeField
+      <SliderField
         label={copy.layout.borderWidth}
         value={theme.shape.borderWidth}
         min={0}
         max={4}
         step={1}
-        format={copy.units.px}
+        unit="px"
         onChange={(borderWidth) => setShape({ borderWidth })}
       />
+      {theme.blocks ? (
+        <>
+          <SliderField
+            label={copy.blocksStyle.blockBorderWidth}
+            value={theme.blocks.borderWidth}
+            min={0}
+            max={4}
+            step={1}
+            unit="px"
+            onChange={(borderWidth) => setBlocks({ borderWidth })}
+          />
+          <SliderField
+            label={copy.blocksStyle.blockRadius}
+            value={theme.blocks.radius}
+            min={0}
+            max={32}
+            step={1}
+            unit="px"
+            onChange={(radius) => setBlocks({ radius })}
+          />
+        </>
+      ) : null}
     </>
   )
 }

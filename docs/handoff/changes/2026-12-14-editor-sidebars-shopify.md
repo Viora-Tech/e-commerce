@@ -33,3 +33,59 @@ Not matched to the frame:
   shows a key (`/`, which already worked).
 - The Shopify frame shows the theme name on the left; ours keeps it in the centre beside the page
   picker, as frame 10 of our redesign.
+
+Follow-up fix (owner check, dark mode): "Add section" and "Add block" rows are regular weight and
+muted, with the ringed plus in the same colour, and turn foreground on hover, so a deep footer
+tree stays quiet. Positions unchanged.
+
+## Batch 2: Theme settings and App embeds (frames 2 to 5)
+
+- **Theme settings is one accordion** (`theme-group-row.tsx`): a 3rem row per group with a chevron,
+  one open at a time, the open group on a muted wash. Order: Logo and favicon, Colours, Shared
+  colours, Dark mode, Typography, Buttons, Layout, Product cards, Cart, Social media, Custom CSS,
+  Theme style, then Checkout branding (opens Settings in a new tab). The panel intro, the
+  per-row summaries, the per-group help lines and the "More settings" heading are gone.
+- **Compact rows**: new `setting-row.tsx` (name in a 6.5rem column, control on the right, help
+  under) and `slider-field.tsx` (shadcn Slider plus a small number box with its unit; typed
+  numbers are kept once inside the range). `SwatchRow` is now the name plus one 2rem box with a
+  1rem swatch and the code inside; it is also used by imported-theme colour settings and app
+  embed colour fields, so those match. Product cards and Logo width use the new slider too.
+- **Colours**: one intro line, "Schemes" with its help, scheme tiles three a row, all one size
+  (2.875rem tall), "Aa" in the text colour and two button pills, the name under the tile; the
+  chosen tile has a 2px ring and a tooltip names which pages use it. A click still picks the
+  scheme for light (or dark) pages.
+- **Shared colours**: Brand, Accent, Background, Text, Buttons (the box opens the Text/Brand
+  choice as before), then Muted text, Borders, Cards and panels, Text on primary, a Blocks
+  theme's Block base / accent / border, and Success, Error, Sale badge; contrast warnings under.
+- **Dark mode**: the dark mode switch, what a first visit shows, and Preview mode Light / Dark
+  (moved from the top of the panel).
+- **Typography**: Heading font and Body font as labelled pickers; a Blocks theme's two fonts
+  under them ("Block heading font", "Block body font", moved from Blocks style); Heading size (the
+  saved scale shown as a percent, 1.2 = 120 %), Body text size, Heading letter spacing as
+  sliders; font pairings last. The S/M/L size scale chips are gone (the sliders set the same
+  values).
+- **Buttons**: Style (Filled / Outline), Corner radius slider, Capital letters switch with help.
+  The corner chips (Square / Soft / Round) and the sample buttons are gone.
+- **Layout**: every setting as a slider with its number; a Blocks theme's Block border width and
+  Block corner radius (moved from Blocks style) at the end.
+- **Theme style**: the preset tiles, Reset and the Undo notice (moved from the top "Palette").
+- **App embeds**: search box with a search icon, then full-width rows split by lines (no cards):
+  chevron, 1.25rem app logo, embed name semibold over the app name, switch. The intro line is
+  gone; the "shows after you save" hint and the Apps link are plain lines at the end.
+- Removed files (no other users): `typography-settings.tsx`, `colour-settings.tsx`,
+  `blocks-style-settings.tsx`, `lib/theme-panel-summary.ts`.
+- No saved data shape changed: every control writes the same theme fields as before.
+
+Not matched to the frame:
+
+- No "Add scheme" tile: adding schemes is new behaviour; it can come with batch 3's scheme editor.
+- The frame's scheme help says "Click a tile to edit it"; clicking still picks the page scheme
+  until batch 3 adds editing, so the help says so.
+- The frame's Shared colours list has 7 rows; ours also lists the page scheme's other 4 colours
+  and the 3 status colours so nothing is lost (batch 3 can move the scheme colours to the scheme
+  editor). Its help says which scheme it edits, because these are not shared by every scheme.
+- Layout: the frame shows a Page width select, S/M/L spacing and a Grid gap; our theme has no
+  grid gap or width presets, so our real settings are shown as sliders.
+- Border width and Corner radius from Blocks style went to Layout (as Block border width and
+  Block corner radius), not Buttons: they style blocks, not buttons.
+- Imported Shopify themes' Theme settings still use the older folded rows with summaries.

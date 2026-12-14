@@ -4,7 +4,7 @@ import { appStoreUrl } from '@commerce/config/site'
 import { INBOX_APP_ID } from '@commerce/core/inbox'
 import { resolveAppEmbeds, type Theme } from '@commerce/core/theme'
 import type { ImportedAppEmbed } from '@commerce/core/theme-import'
-import { Puzzle } from '@commerce/ui/icons'
+import { Puzzle, Search } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import { Input } from '@commerce/ui/shadcn/input'
 import { useState } from 'react'
@@ -13,7 +13,7 @@ import { customizeContent } from '@/data/customize'
 import { customizeInboxEmbedContent } from '@/data/customize-inbox-embed'
 import { useCopy } from '@/hooks/use-copy'
 import { editorAppEmbedSources } from '@/lib/customize-app-embeds'
-import { CHROME_BODY, CHROME_FOCUS } from '@/lib/customize-chrome'
+import { CHROME_FOCUS } from '@/lib/customize-chrome'
 import { FIELD_INPUT } from '@/lib/customize-field-styles'
 import AppEmbedRow from './app-embed-row'
 import EmbedSaveHint from './embed-save-hint'
@@ -30,9 +30,10 @@ type AppsPanelProps = {
 }
 
 /**
- * The App embeds rail panel (Shopify's "App embeds", Figma 1234:163): a search box, then every
- * site-wide widget the installed apps offer, one row each (`AppEmbedRow`: chevron, logo, name,
- * switch; the chevron opens its settings inline), then a line to the Apps page. Both save into `theme.appEmbeds` with the
+ * The App embeds panel, Shopify's (Figma "Editor sidebars · Shopify copy", frame 5): a search
+ * box, then every site-wide widget the installed apps offer, one full-width row each
+ * (`AppEmbedRow`: chevron, logo, name over app name, switch; the chevron opens its settings
+ * inline), then a plain line to the Apps page. Both save into `theme.appEmbeds` with the
  * other theme settings, so they ship on Save like the rest of the theme. The Inbox app's chat
  * ("Online store chat") is listed first when Inbox is installed; its settings are the app's own
  * and save as they change (`InboxEmbedCard`).
@@ -85,23 +86,32 @@ export default function AppsPanel({ installed, theme, onChange, imported = [] }:
 
   // Render logic
   return (
-    <div className="flex flex-col gap-4 px-4 pb-4">
-      <EmbedSaveHint installed={installed} theme={theme} onChange={onChange} />
-      <p className={cn(CHROME_BODY, 'text-muted-foreground')}>{copy.intro}</p>
-      <Input
-        type="search"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder={copy.search}
-        aria-label={copy.search}
-        className={FIELD_INPUT}
-      />
+    <div className="flex flex-col gap-3 pb-4">
+      <div className="flex flex-col gap-3 px-4">
+        <EmbedSaveHint installed={installed} theme={theme} onChange={onChange} />
+        <div className="relative">
+          <Search
+            aria-hidden
+            className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+          />
+          <Input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={copy.search}
+            aria-label={copy.search}
+            className={cn(FIELD_INPUT, 'pl-8')}
+          />
+        </div>
+      </div>
       {matched.length === 0 && !inboxMatched ? (
         <p className="py-6 text-center text-caption font-normal text-muted-foreground">
           {copy.noMatch}
         </p>
       ) : (
-        <ul className="flex flex-col gap-2">
+        // One row per embed, full width with a line between, as Shopify's list (Figma "Editor
+        // sidebars · Shopify copy", frame 5).
+        <ul className="flex flex-col border-y border-border">
           {inboxMatched ? (
             <InboxEmbedCard
               expanded={open === INBOX_APP_ID}
@@ -119,19 +129,22 @@ export default function AppsPanel({ installed, theme, onChange, imported = [] }:
           ))}
         </ul>
       )}
-      <p className="rounded-lg bg-muted p-2.5 text-xs leading-[1.0625rem] text-muted-foreground">
-        {copy.hint}
-      </p>
-      <ImportedAppEmbedsList embeds={imported} />
-      <p className="text-center text-xs text-muted-foreground">
-        {copy.findApps.before}
-        <Link
-          href="/apps"
-          className={cn('rounded-sm font-medium text-primary hover:underline', CHROME_FOCUS)}
-        >
-          {copy.findApps.link}
-        </Link>
-      </p>
+      <div className="flex flex-col gap-3 px-4">
+        <p className="text-xs leading-4 text-muted-foreground">{copy.hint}</p>
+        <ImportedAppEmbedsList embeds={imported} />
+        <p className="text-xs leading-4 text-muted-foreground">
+          {copy.findApps.before}
+          <Link
+            href="/apps"
+            className={cn(
+              'rounded-sm text-foreground underline underline-offset-2 hover:no-underline',
+              CHROME_FOCUS,
+            )}
+          >
+            {copy.findApps.link}
+          </Link>
+        </p>
+      </div>
     </div>
   )
 }

@@ -42,7 +42,7 @@ export default function AppEmbedHead({
   // Render logic
   const text = (
     <>
-      <AppEmbedIcon appId={appId} size={32} />
+      <AppEmbedIcon appId={appId} size={20} />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-caption font-semibold text-foreground">{label}</span>
         <span className={cn(CHROME_META, 'truncate')}>{appName}</span>
@@ -51,7 +51,7 @@ export default function AppEmbedHead({
   )
 
   return (
-    <div className="flex items-center gap-2 p-3">
+    <div className="flex items-center gap-2 px-4 py-3">
       {expandable ? (
         <button
           type="button"
@@ -59,21 +59,21 @@ export default function AppEmbedHead({
           aria-expanded={expanded}
           aria-label={label}
           className={cn(
-            'flex min-w-0 flex-1 items-center gap-2.5 rounded-md text-left',
+            'flex min-w-0 flex-1 items-center gap-2 rounded-md text-left',
             CHROME_FOCUS,
           )}
         >
           <ChevronRight
             aria-hidden
             className={cn(
-              'size-3.5 shrink-0 text-muted-foreground transition-transform duration-150 ease-out motion-reduce:transition-none',
+              'size-3.5 shrink-0 text-foreground transition-transform duration-150 ease-out motion-reduce:transition-none',
               expanded && 'rotate-90',
             )}
           />
           {text}
         </button>
       ) : (
-        <div className="flex min-w-0 flex-1 items-center gap-2.5 pl-6">{text}</div>
+        <div className="flex min-w-0 flex-1 items-center gap-2 pl-[1.375rem]">{text}</div>
       )}
       <Switch
         checked={checked}

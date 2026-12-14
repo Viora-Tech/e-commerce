@@ -4,7 +4,6 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { customizeContent } from '@/data/customize'
-import { CORNER_RADII, SIZE_SCALES } from '@/lib/theme-quick-settings'
 import ThemePanel from './theme-panel'
 
 const copy = customizeContent.themePanel
@@ -15,23 +14,38 @@ function setup(theme: Theme = defaultTheme) {
   return { onChange, user: userEvent.setup() }
 }
 
-/** A folded group's row: its name, then what it is set to now (the last match: the Buttons
- * swatch in Colours above also starts with "Buttons"). */
-const row = (name: string) =>
-  screen.getAllByRole('button', { name: new RegExp(`^${name}`) }).at(-1) as HTMLElement
+/** A group's accordion row. */
+const row = (name: string) => screen.getByRole('button', { name })
 const open = (name: string) => fireEvent.click(row(name))
 
-describe('ThemePanel', () => {
-  it('shows palette, colours and schemes open, the rest folded with what each is set to', () => {
+describe('ThemePanel (Figma "Editor sidebars · Shopify copy", frames 2 to 4)', () => {
+  it('lists every group folded, in the frame order, Checkout branding last', () => {
     setup()
-    expect(screen.getByRole('heading', { name: copy.palette })).toBeTruthy()
-    expect(screen.getByRole('heading', { name: copy.colours })).toBeTruthy()
-    expect(screen.getByRole('heading', { name: copy.moreSettings })).toBeTruthy()
-    expect(row(copy.typography).textContent).toContain('size')
-    // Folded until opened.
-    expect(screen.queryByRole('radio', { name: copy.sizes.l })).toBeNull()
+    const names = [
+      copy.rows.brand,
+      copy.colours,
+      copy.sharedColours,
+      copy.darkMode,
+      copy.typography,
+      copy.buttons,
+      copy.rows.layout,
+      copy.rows.cards,
+      copy.rows.cart,
+      copy.rows.social,
+      copy.rows.css,
+      copy.themeStyle,
+    ]
+    for (const name of names) expect(row(name).getAttribute('aria-expanded')).toBe('false')
+    expect(screen.getByRole('link', { name: new RegExp(copy.rows.checkout) })).toBeTruthy()
+  })
+
+  it('keeps one group open at a time', () => {
+    setup()
     open(copy.typography)
-    expect(screen.getByRole('radio', { name: copy.sizes.l })).toBeTruthy()
+    expect(row(copy.typography).getAttribute('aria-expanded')).toBe('true')
+    open(copy.buttons)
+    expect(row(copy.buttons).getAttribute('aria-expanded')).toBe('true')
+    expect(row(copy.typography).getAttribute('aria-expanded')).toBe('false')
   })
 
   it('names nothing in developer words', () => {
@@ -41,16 +55,18 @@ describe('ThemePanel', () => {
     expect(container.textContent).not.toMatch(/--[a-z]|token|BRAND/)
   })
 
-  it('offers Undo after a preset, bringing back the theme it replaced', async () => {
+  it('offers Undo after a preset in Theme style, bringing back the theme it replaced', async () => {
     const { onChange, user } = setup()
+    open(copy.themeStyle)
     await user.click(screen.getByRole('button', { name: /Bold/ }))
     expect(onChange.mock.calls[0]?.[0].preset).toBe('bold')
     await user.click(screen.getByRole('button', { name: copy.undo }))
     expect(onChange.mock.calls[1]?.[0]).toEqual(defaultTheme)
   })
 
-  it('shows the five Figma swatches with their codes', () => {
+  it('shows the shared colours with their codes', () => {
     setup()
+    open(copy.sharedColours)
     const scheme = schemeFor(defaultTheme, 'light')
     expect(screen.getByLabelText<HTMLInputElement>(copy.hexOf(copy.swatches.brand)).value).toBe(
       scheme.button,
@@ -65,6 +81,7 @@ describe('ThemePanel', () => {
 
   it('keeps a typed colour code only once it is a whole colour', () => {
     const { onChange } = setup()
+    open(copy.sharedColours)
     const box = screen.getByLabelText(copy.hexOf(copy.swatches.accent))
     fireEvent.change(box, { target: { value: '#12' } })
     expect(onChange).not.toHaveBeenCalled()
@@ -73,25 +90,37 @@ describe('ThemePanel', () => {
     expect(schemeFor(next, 'light').accent).toBe('#F59E0B')
   })
 
-  it('sets the type size and the button corners from their simple choices', async () => {
-    const { onChange, user } = setup()
+  it('sets the body text size from its number box', () => {
+    const { onChange } = setup()
     open(copy.typography)
-    await user.click(screen.getByRole('radio', { name: copy.sizes.l }))
-    expect(onChange.mock.calls[0]?.[0].fonts).toMatchObject(SIZE_SCALES.l)
-    open(copy.buttons)
-    await user.click(screen.getByRole('radio', { name: copy.corners.round }))
-    expect(onChange.mock.calls[1]?.[0].shape.buttonRadius).toBe(CORNER_RADII.round)
+    const box = screen.getByRole('textbox', { name: copy.bodySize })
+    fireEvent.change(box, { target: { value: '18' } })
+    expect(onChange.mock.calls[0]?.[0].fonts.bodySizePx).toBe(18)
   })
 
-  it('switches filled and outline buttons', async () => {
-    const { onChange, user } = setup()
+  it('shows the heading size as a percent and saves the scale', () => {
+    const { onChange } = setup()
+    open(copy.typography)
+    const box = screen.getByRole<HTMLInputElement>('textbox', { name: copy.headingSize })
+    expect(box.value).toBe((defaultTheme.fonts.headingScale * 100).toFixed(0))
+    fireEvent.change(box, { target: { value: '120' } })
+    expect(onChange.mock.calls[0]?.[0].fonts.headingScale).toBe(1.2)
+  })
+
+  it('switches filled and outline buttons, and sets the corner radius', () => {
+    const { onChange } = setup()
     open(copy.buttons)
-    await user.click(screen.getByRole('radio', { name: copy.styles.outline }))
+    fireEvent.click(screen.getByRole('radio', { name: copy.styles.outline }))
     expect(onChange.mock.calls[0]?.[0].buttons.style).toBe('outline')
+    fireEvent.change(screen.getByRole('textbox', { name: copy.cornerRadius }), {
+      target: { value: '12' },
+    })
+    expect(onChange.mock.calls[1]?.[0].shape.buttonRadius).toBe(12)
   })
 
   it('offers reset only once something differs from the preset', () => {
     setup()
+    open(copy.themeStyle)
     expect(screen.getByRole<HTMLButtonElement>('button', { name: copy.reset }).disabled).toBe(true)
   })
 })
