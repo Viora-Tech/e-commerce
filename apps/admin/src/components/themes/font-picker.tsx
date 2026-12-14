@@ -55,9 +55,7 @@ export default function FontPicker({
     setOpen(false)
   }
 
-  // Render logic
-  const used = [...new Set(inTheme)]
-  const rest = THEME_FONT_IDS.filter((id) => !used.includes(id))
+  // Helpers
   const row = (id: ThemeFontId) => (
     <CommandItem
       key={id}
@@ -72,6 +70,9 @@ export default function FontPicker({
     </CommandItem>
   )
 
+  // Render logic
+  const used = [...new Set(inTheme)]
+  const rest = THEME_FONT_IDS.filter((id) => !used.includes(id))
   return (
     <div className="flex flex-col gap-1.5">
       {compact ? null : <span className="text-body text-foreground">{label}</span>}

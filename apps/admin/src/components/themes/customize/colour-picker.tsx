@@ -44,16 +44,6 @@ export default function ColourPicker({ value, onChange }: ColourPickerProps) {
     setDraft(null)
     onChange(hsvToHex(next))
   }
-  const themeColours = theme
-    ? [
-        ...new Set(
-          theme.schemes.flatMap((s) => [s.background, s.text, s.button, s.accent, s.surface]),
-        ),
-      ]
-        .filter((c): c is string => typeof c === 'string' && normaliseHex(c) !== null)
-        .slice(0, MAX_DOTS)
-    : []
-
   // Event handlers
   const handleSquare = (e: PointerEvent<HTMLDivElement>) => {
     if (e.type === 'pointermove' && e.buttons !== 1) return
@@ -103,6 +93,15 @@ export default function ColourPicker({ value, onChange }: ColourPickerProps) {
   }
 
   // Render logic
+  const themeColours = theme
+    ? [
+        ...new Set(
+          theme.schemes.flatMap((s) => [s.background, s.text, s.button, s.accent, s.surface]),
+        ),
+      ]
+        .filter((c): c is string => typeof c === 'string' && normaliseHex(c) !== null)
+        .slice(0, MAX_DOTS)
+    : []
   const hex = hsvToHex(hsv)
   const hueColour = hsvToHex({ h: hsv.h, s: 1, v: 1 })
   return (
