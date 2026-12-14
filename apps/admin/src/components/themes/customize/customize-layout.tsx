@@ -34,7 +34,6 @@ import AiPanel from './ai-panel'
 import AuditPanel from './audit-panel'
 import CustomizeRail from './customize-rail'
 import FullViewExit from './full-view-exit'
-import HelpPanel from './help-panel'
 import MediaPanel from './media-panel'
 import PageSettingsPanel from './page-settings-panel'
 import PanelTitle from './panel-title'
@@ -241,7 +240,6 @@ export default function CustomizeLayout({
     media: panels.media,
     audit: panels.audit,
     settings: panels.settings,
-    help: panels.help,
   }
   const title = titles[panel]
   const content: Record<RailPanel, ReactNode> = {
@@ -260,7 +258,6 @@ export default function CustomizeLayout({
     audit: <AuditPanel onOpenTheme={() => setPanel('theme')} />,
     apps,
     theme: settings,
-    help: <HelpPanel />,
     settings: (
       <PageSettingsPanel
         template={template}

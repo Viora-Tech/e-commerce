@@ -39,4 +39,12 @@ describe('CustomizeRail (Figma "Editor sidebars · Shopify copy", frame 10)', ()
     expect(onChange).not.toHaveBeenCalled()
     expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ x: expect.any(Number) }))
   })
+
+  it('opens help as a small popover, not a panel (frame 27)', async () => {
+    const onChange = vi.fn()
+    render(<CustomizeRail active="sections" onChange={onChange} onAdd={vi.fn()} />)
+    await userEvent.setup().click(screen.getByRole('button', { name: copy.help }))
+    expect(onChange).not.toHaveBeenCalled()
+    expect(await screen.findByText(customizeContent.help.whatsNew)).toBeTruthy()
+  })
 })

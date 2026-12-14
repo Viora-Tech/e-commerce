@@ -178,7 +178,6 @@ export const inspectorContent = {
     newPage: 'New page',
     apps: 'App embeds',
     settings: 'Page settings',
-    help: 'Help',
     audit: 'Audit',
     media: 'Media',
     mediaSoon:

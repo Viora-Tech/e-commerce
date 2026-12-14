@@ -14,13 +14,15 @@ import {
 } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import { Kbd } from '@commerce/ui/shadcn/kbd'
+import { Popover, PopoverContent, PopoverTrigger } from '@commerce/ui/shadcn/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@commerce/ui/shadcn/tooltip'
-import type { ReactElement, ReactNode } from 'react'
+import { type ReactElement, type ReactNode, useState } from 'react'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
 import { CHROME_FOCUS, CHROME_TRANSITION } from '@/lib/customize-chrome'
 import { anchorOf, type InsertAnchor } from '@/lib/customize-insert-context'
 import type { RailPanel } from '@/lib/customize-panel'
+import HelpPanel from './help-panel'
 
 type CustomizeRailProps = {
   active: RailPanel
@@ -73,6 +75,7 @@ const ACTIVE = 'bg-muted text-foreground'
 export default function CustomizeRail({ active, onChange, onAdd }: CustomizeRailProps) {
   // Hooks
   const copy = useCopy(customizeContent.rail)
+  const [helpOpen, setHelpOpen] = useState(false)
 
   // Render logic
   const button = (panel: RailItem, Icon: typeof Plus) =>
@@ -118,20 +121,28 @@ export default function CustomizeRail({ active, onChange, onAdd }: CustomizeRail
       {SHOPIFY_ITEMS.map(({ panel, icon }) => button(panel, icon))}
       <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-border" />
       {OUR_ITEMS.map(({ panel, icon }) => button(panel, icon))}
-      <RailTip
-        label={copy.help}
-        trigger={
-          <button
-            type="button"
-            onClick={() => onChange('help')}
-            aria-label={copy.help}
-            aria-current={active === 'help' ? 'true' : undefined}
-            className={cn(ITEM, active === 'help' && ACTIVE)}
-          />
-        }
-      >
-        <HelpCircle aria-hidden weight={active === 'help' ? 'fill' : 'regular'} />
-      </RailTip>
+      {/* Help is a small popover, not a panel (frame 27). */}
+      <Popover open={helpOpen} onOpenChange={setHelpOpen}>
+        <RailTip
+          label={copy.help}
+          trigger={
+            <PopoverTrigger
+              render={
+                <button
+                  type="button"
+                  aria-label={copy.help}
+                  className={cn(ITEM, helpOpen && ACTIVE)}
+                />
+              }
+            />
+          }
+        >
+          <HelpCircle aria-hidden weight={helpOpen ? 'fill' : 'regular'} />
+        </RailTip>
+        <PopoverContent align="end" className="w-64 gap-0 p-1">
+          <HelpPanel onDone={() => setHelpOpen(false)} />
+        </PopoverContent>
+      </Popover>
     </nav>
   )
 }

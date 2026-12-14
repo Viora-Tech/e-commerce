@@ -11,7 +11,6 @@ export type RailPanel =
   | 'media'
   | 'theme'
   | 'settings'
-  | 'help'
   | 'apps'
   | 'audit'
 
