@@ -131,7 +131,7 @@ export default function AddPickerPreview({
   return (
     <div className={cn('min-h-0 flex-col gap-3 overflow-y-auto p-3', className)}>
       {/* The preview takes every bit of height the words below leave. */}
-      <div className="flex min-h-40 flex-1 items-center justify-center overflow-hidden rounded-lg bg-muted">
+      <div className="flex min-h-40 flex-1 items-center justify-center overflow-hidden rounded-lg">
         {picture}
       </div>
       <div className="flex shrink-0 flex-col gap-1 px-1">
@@ -192,7 +192,7 @@ export default function AddPickerPreview({
         </div>
       ) : null}
       <div className="flex shrink-0 items-center gap-2 px-1 pb-1">
-        <Button size="sm" variant="outline" disabled={disabled} onClick={() => onAdd(item)}>
+        <Button size="sm" disabled={disabled} onClick={() => onAdd(item)}>
           <Plus aria-hidden data-icon="inline-start" />
           {mode === 'block' ? copy.addBlock : copy.add}
         </Button>

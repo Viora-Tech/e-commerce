@@ -35,7 +35,6 @@ import { fitsInZone, insertCopyActions, zoneItems } from '@/lib/customize-slots'
 import { useImportedTheme } from '@/lib/customize-theme-context'
 import { newImportedSection } from '@/lib/imported-sections'
 import { type PickerMode, type PickerTab, useAddPicker } from '@/lib/use-add-picker'
-import AddBlockPreview from './add-block-preview'
 import AddPickerList from './add-picker-list'
 import AddPickerPreview from './add-picker-preview'
 
@@ -55,11 +54,16 @@ type AddPickerProps = {
 }
 
 /**
- * The Add popover (Figma 1231:163, Shopify's section picker): a search, Sections (or Blocks) |
- * Apps, folding categories of names with a small picture each (one flat list of matches while
- * searching), and a large preview of the one under the pointer or keyboard. A click adds it
- * where the "+" was clicked and selects it; ↑ ↓ move, Enter adds or folds, Escape closes (the
- * popover). The footer says where it goes.
+ * The Add popover, Shopify's (Figma "Editor sidebars · Shopify copy", frames 15 and 16).
+ *
+ * - Sections (40rem × 30rem): a search, Sections | Apps, folding groups with one open, 2rem rows
+ *   with a small icon and the name, and on the right, on grey, the hovered section's picture,
+ *   name, one line of help, its styles and Add section.
+ * - Blocks (17rem, under the Add block row): a search, Blocks | Apps, then only the blocks this
+ *   place accepts under small grey group labels; no preview, so it stays fast.
+ *
+ * One flat list of matches while searching. A click adds it where the "+" was clicked and selects
+ * it; ↑ ↓ move, Enter adds or folds, Escape closes (the popover). The footer says where it goes.
  */
 export default function AddPicker({ mode, zone, group, index, count, onDone }: AddPickerProps) {
   // Hooks
@@ -155,7 +159,7 @@ export default function AddPicker({ mode, zone, group, index, count, onDone }: A
     } else if (e.key === 'Enter' && activeRow) {
       e.preventDefault()
       if (activeRow.kind === 'item') handleAdd(activeRow.item)
-      else handleToggle(activeRow.category.id)
+      else if (mode === 'section') handleToggle(activeRow.category.id)
     }
   }
 
@@ -165,7 +169,11 @@ export default function AddPicker({ mode, zone, group, index, count, onDone }: A
   const shown = filterCategories(categories, query)
   // At first only the group that suits this "+" is open (the first one where none is marked).
   const opening = categories.find((c) => c.likely) ?? categories[0]
-  const openIds = open ?? new Set(opening ? [opening.id] : [])
+  // Blocks are few: every group stays open under its label.
+  const openIds =
+    mode === 'block'
+      ? new Set(categories.map((c) => c.id))
+      : (open ?? new Set(opening ? [opening.id] : []))
   const rows = pickerRows(shown, openIds, searching)
   const activeRow = rows.find((r) => r.key === active) ?? null
   const preview =
@@ -198,11 +206,21 @@ export default function AddPicker({ mode, zone, group, index, count, onDone }: A
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: ↑ ↓ Enter from the search box or any row; each row is its own button.
     <div
-      className="flex h-[min(34rem,calc(100svh-4rem))] min-h-0 flex-col"
+      className={cn(
+        'flex min-h-0 flex-col',
+        mode === 'block'
+          ? 'max-h-[min(30rem,calc(100svh-4rem))]'
+          : 'h-[min(30rem,calc(100svh-4rem))]',
+      )}
       onKeyDown={handleKeyDown}
     >
       <div className="flex min-h-0 flex-1">
-        <div className="flex min-h-0 w-full flex-col gap-2 p-2 sm:w-[19rem] sm:shrink-0 sm:border-r sm:border-border">
+        <div
+          className={cn(
+            'flex min-h-0 w-full flex-col gap-2 p-2',
+            mode === 'section' && 'sm:w-64 sm:shrink-0 sm:border-r sm:border-border',
+          )}
+        >
           <Input
             type="search"
             autoFocus
@@ -213,7 +231,7 @@ export default function AddPicker({ mode, zone, group, index, count, onDone }: A
             }}
             placeholder={search}
             aria-label={search}
-            className="h-9 rounded-lg px-3 text-caption"
+            className="h-8 rounded-lg px-3 text-caption"
           />
           <div
             role="tablist"
@@ -250,6 +268,7 @@ export default function AddPicker({ mode, zone, group, index, count, onDone }: A
             rows={rows}
             active={active}
             generate={mode === 'section' && tab === 'main'}
+            grouped={mode === 'block'}
             apps={tab === 'apps'}
             disabled={full}
             empty={mode === 'block' ? copy.emptyBlocks : copy.empty}
@@ -258,15 +277,13 @@ export default function AddPicker({ mode, zone, group, index, count, onDone }: A
             onAdd={(item) => handleAdd(item)}
           />
         </div>
-        {mode === 'block' ? (
-          <AddBlockPreview item={preview} className="hidden min-w-0 flex-1 sm:flex" />
-        ) : (
+        {mode === 'block' ? null : (
           <AddPickerPreview
             item={preview}
             mode={mode}
             disabled={full}
             onAdd={handleAdd}
-            className="hidden min-w-0 flex-1 sm:flex"
+            className="hidden min-w-0 flex-1 bg-muted/60 sm:flex"
           />
         )}
       </div>

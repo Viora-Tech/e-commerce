@@ -185,7 +185,8 @@ export const inspectorContent = {
       'Your store’s pictures will be here, ready to drag onto the page. For now, pick a picture in an image setting.',
   },
   link: {
-    placeholder: 'Choose a link',
+    /** Figma frame 18: the empty field reads like Shopify's. */
+    placeholder: 'Paste a link or search',
     search: 'Search or paste a link',
     searchIn: (kind: string) => `Search ${kind.toLowerCase()}`,
     back: 'Back',

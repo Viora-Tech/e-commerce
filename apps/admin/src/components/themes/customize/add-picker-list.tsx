@@ -1,28 +1,24 @@
 'use client'
 
 import { appStoreUrl } from '@commerce/config/site'
-import { AiIcon, ChevronRight, Plus, Puzzle, SearchX } from '@commerce/ui/icons'
+import { AiIcon, ChevronDown, ChevronRight, Plus, Puzzle, SearchX } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import { Fragment, useEffect, useRef } from 'react'
 import AppLogo from '@/components/apps/app-logo'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
 import type { PickerItem, PickerRow } from '@/lib/customize-add-picker'
-import {
-  CHROME_FOCUS,
-  CHROME_GROUP_LABEL,
-  CHROME_META,
-  CHROME_TRANSITION,
-} from '@/lib/customize-chrome'
-import AddPickerThumb from './add-picker-thumb'
+import { CHROME_FOCUS, CHROME_GROUP_LABEL, CHROME_TRANSITION } from '@/lib/customize-chrome'
 import SectionIcon from './section-icon'
 
 type AddPickerListProps = {
   rows: PickerRow[]
   /** The row the pointer or the arrow keys are on. */
   active: string | null
-  /** The Sections tab: Shopify's "Generate" entry under the list, and a small picture per row. */
+  /** The Sections tab: Shopify's "Generate" entry at the foot of the list. */
   generate: boolean
+  /** Blocks: every group open under a small grey label, not a folding row. */
+  grouped: boolean
   /** The Apps tab: an empty list points to the App Store. */
   apps: boolean
   /** A full page: nothing can be added. */
@@ -40,16 +36,17 @@ const ROW = cn(
 )
 
 /**
- * The Add popover's list (Figma 1231:163): folding categories with their count, and under an
- * open one its sections by name in sentence case (Build your own with a small label over each
- * part), each with a small picture (its glyph in the Blocks and Apps tabs) and a "+" on the active
- * row. A search lists the matches flat. Pointing at a row previews it; the active row scrolls
- * into view.
+ * The Add popover's list (Figma "Editor sidebars · Shopify copy", frames 15 and 16): folding
+ * groups by name with a chevron on the right (Blocks: small grey group labels, all open), and
+ * under an open one its rows by name in sentence case (Build your own with a small label over
+ * each part), each with its small glyph and a "+" on the hovered row, which turns grey. A search
+ * lists the matches flat. Pointing at a row previews it; the active row scrolls into view.
  */
 export default function AddPickerList({
   rows,
   active,
   generate,
+  grouped,
   apps,
   disabled,
   empty,
@@ -68,8 +65,6 @@ export default function AddPickerList({
   }, [active])
 
   // Render logic
-  // Search results come without category rows: one flat, unindented list.
-  const flat = !rows.some((r) => r.kind === 'category')
   const emptyState = apps ? (
     <div className="flex flex-col items-center gap-2 px-4 py-8 text-center">
       <span className="flex size-8 items-center justify-center rounded-lg bg-chart-2/14 text-chart-2">
@@ -108,6 +103,17 @@ export default function AddPickerList({
       {rows.length === 0 ? emptyState : null}
       {rows.map((row) => {
         const isActive = row.key === active
+        if (row.kind === 'category' && grouped) {
+          return (
+            <p
+              key={row.key}
+              data-row={row.key}
+              className={cn(CHROME_GROUP_LABEL, 'mt-1 px-2 pt-1')}
+            >
+              {row.category.title}
+            </p>
+          )
+        }
         if (row.kind === 'category') {
           return (
             <button
@@ -119,20 +125,20 @@ export default function AddPickerList({
               title={copy.toggleGroup(row.category.title)}
               onClick={() => onToggle(row.category.id)}
               onMouseEnter={() => onActivate(row.key)}
-              className={cn(ROW, 'font-medium text-foreground', isActive && 'bg-muted/70')}
+              className={cn(ROW, 'font-semibold text-foreground', isActive && 'bg-muted')}
             >
-              <ChevronRight
-                aria-hidden
-                className={cn(
-                  'size-3.5 shrink-0 text-muted-foreground transition-transform duration-150 motion-reduce:transition-none',
-                  row.open && 'rotate-90',
-                )}
-              />
               {row.category.app ? (
                 <AppLogo id={row.category.app.id} icon={row.category.app.icon} size={20} />
               ) : null}
               <span className="min-w-0 flex-1 truncate">{row.category.title}</span>
-              <span className={CHROME_META}>{row.category.items.length}</span>
+              {row.open ? (
+                <ChevronDown
+                  aria-hidden
+                  className="size-3.5 shrink-0 rotate-180 text-muted-foreground"
+                />
+              ) : (
+                <ChevronRight aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+              )}
             </button>
           )
         }
@@ -146,22 +152,13 @@ export default function AddPickerList({
             onClick={() => onAdd(row.item)}
             onMouseEnter={() => onActivate(row.key)}
             onFocus={() => onActivate(row.key)}
-            className={cn(
-              ROW,
-              'group/item text-foreground hover:bg-muted/70',
-              !flat && 'pl-7',
-              isActive && 'bg-muted/70',
-            )}
+            className={cn(ROW, 'group/item text-foreground hover:bg-muted', isActive && 'bg-muted')}
           >
-            {generate ? (
-              <AddPickerThumb item={row.item} />
-            ) : (
-              <SectionIcon
-                type={row.item.type}
-                handle={row.item.handle}
-                className="size-4 shrink-0 text-muted-foreground"
-              />
-            )}
+            <SectionIcon
+              type={row.item.type}
+              handle={row.item.handle}
+              className="size-4 shrink-0 text-muted-foreground"
+            />
             <span className="min-w-0 flex-1 truncate">{row.item.label}</span>
             {/* Figma 1231:163: the hovered row's "+" at the right edge; the whole row adds. */}
             <span
@@ -179,7 +176,7 @@ export default function AddPickerList({
         if (!row.label) return button
         return (
           <Fragment key={row.key}>
-            <p className={cn(CHROME_GROUP_LABEL, 'mt-1 shrink-0 pt-1 pr-2 pl-7')}>{row.label}</p>
+            <p className={cn(CHROME_GROUP_LABEL, 'mt-1 shrink-0 px-2 pt-1')}>{row.label}</p>
             {button}
           </Fragment>
         )
@@ -188,14 +185,11 @@ export default function AddPickerList({
         <button
           type="button"
           disabled
-          className={cn(
-            ROW,
-            'mt-1 h-9 border border-dashed border-border text-muted-foreground disabled:cursor-not-allowed',
-          )}
+          className={cn(ROW, 'mt-auto text-foreground disabled:cursor-not-allowed')}
         >
-          <AiIcon aria-hidden className="size-4 shrink-0 text-primary" />
+          <AiIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
           <span className="min-w-0 flex-1 truncate">{copy.generate.label}</span>
-          <span className="rounded-md bg-muted px-1.5 text-micro leading-4 font-medium text-muted-foreground">
+          <span className="rounded-md border border-border px-1.5 text-micro leading-4 font-medium text-muted-foreground">
             {copy.generate.soon}
           </span>
         </button>
