@@ -519,6 +519,27 @@ focus-disclosure {
     justify-self: center;
   }
 
+  /* Logo above: its own row, centred in the bar, with the menu centred under
+     it and the icons beside the logo. */
+  .header__row--logo-above {
+    grid-template-columns: 1fr auto 1fr;
+    row-gap: var(--space-4);
+  }
+
+  .header__row--logo-above .header__logo {
+    order: 1;
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: center;
+  }
+
+  .header__row--logo-above .header__nav {
+    order: 4;
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: center;
+  }
+
   .header__icons {
     order: 3;
     grid-column: 3;

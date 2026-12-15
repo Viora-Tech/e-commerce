@@ -53,6 +53,8 @@ export default function Header({
     ]),
   )
 
+  const hasIcons = showThemeToggle || s.showSearch || s.showAccount || s.showWishlist || s.showCart
+
   return (
     <StickyHeader sticky={s.sticky}>
       <header className="header page-width">
@@ -76,36 +78,44 @@ export default function Header({
           <div className="header__nav only-desktop">
             <HeaderNav links={links} cards={cards} menuHover={s.menuHover} />
           </div>
-          <div className="header__icons">
-            {showThemeToggle ? (
-              <ThemeToggle initial={themeMode} className="header__icon-btn header__mobile-only" />
-            ) : null}
-            {search ?? (
-              <a href="/search" className="header__icon-btn" aria-label={copy.search}>
-                <Icon name="search" size={24} />
-              </a>
-            )}
-            <a href="/account" className="header__icon-btn" aria-label={copy.account}>
-              <Icon name="user" size={24} />
-            </a>
-            {s.showWishlist ? (
-              <a
-                href={headerContent.wishlistHref}
-                className="header__icon-btn only-desktop"
-                aria-label={headerContent.wishlist}
-              >
-                <Icon name="heart" size={24} />
-              </a>
-            ) : null}
-            <a
-              href="/cart"
-              className="header__icon-btn header__cart-link"
-              aria-label={copy.cart(cartCount)}
-            >
-              <Icon name="bag" size={24} />
-              {cartCount > 0 ? <span className="header__cart-count">{cartCount}</span> : null}
-            </a>
-          </div>
+          {hasIcons ? (
+            <div className="header__icons">
+              {showThemeToggle ? (
+                <ThemeToggle initial={themeMode} className="header__icon-btn header__mobile-only" />
+              ) : null}
+              {s.showSearch
+                ? (search ?? (
+                    <a href="/search" className="header__icon-btn" aria-label={copy.search}>
+                      <Icon name="search" size={24} />
+                    </a>
+                  ))
+                : null}
+              {s.showAccount ? (
+                <a href="/account" className="header__icon-btn" aria-label={copy.account}>
+                  <Icon name="user" size={24} />
+                </a>
+              ) : null}
+              {s.showWishlist ? (
+                <a
+                  href={headerContent.wishlistHref}
+                  className="header__icon-btn only-desktop"
+                  aria-label={headerContent.wishlist}
+                >
+                  <Icon name="heart" size={24} />
+                </a>
+              ) : null}
+              {s.showCart ? (
+                <a
+                  href="/cart"
+                  className="header__icon-btn header__cart-link"
+                  aria-label={copy.cart(cartCount)}
+                >
+                  <Icon name="bag" size={24} />
+                  {cartCount > 0 ? <span className="header__cart-count">{cartCount}</span> : null}
+                </a>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       </header>
     </StickyHeader>

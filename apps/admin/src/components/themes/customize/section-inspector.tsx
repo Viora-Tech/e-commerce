@@ -19,6 +19,7 @@ import { findBlock, locateBlock, slotOwner } from '@/lib/customize-slots'
 import { useLiquidBlocks } from '@/lib/customize-theme-context'
 import AppBlockHead from './app-block-head'
 import AppEmbedIcon from './app-embed-icon'
+import HeaderLogoNote from './header-logo-note'
 import ImportedSectionNote from './imported-section-note'
 import InspectorEmpty from './inspector-empty'
 import InspectorHead, { type InspectorAction } from './inspector-head'
@@ -190,6 +191,7 @@ export default function SectionInspector({ page }: SectionInspectorProps) {
           </div>
         )}
         {liquidType ? <ImportedSectionNote sectionType={liquidType} place="bottom" /> : null}
+        {selected.type === 'Header' ? <HeaderLogoNote /> : null}
       </div>
       {locked ? null : (
         <InspectorRemove

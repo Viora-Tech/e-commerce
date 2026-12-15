@@ -290,6 +290,9 @@ export default [
     followsTheme: 'या थीम के रंग के साथ चलें',
     backgroundTokens: { ink: 'टेक्स्ट', brand: 'ब्रांड', background: 'बैकग्राउंड' },
   }),
+  translation(customizeContent.header, {
+    logoNote: 'लोगो और फ़ेविकॉन थीम सेटिंग में हैं',
+  }),
   translation(customizeContent.resource, {
     previewing: (name: string) => `प्रीव्यू: ${name}`,
     empty: 'अभी प्रीव्यू के लिए कुछ नहीं है',

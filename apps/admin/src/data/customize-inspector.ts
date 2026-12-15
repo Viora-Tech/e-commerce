@@ -131,6 +131,9 @@ export const inspectorContent = {
     poster: 'Poster picture',
     posterHint: 'Shown before the video plays. Videos uploaded to Files get one on their own.',
   },
+  header: {
+    logoNote: 'Logo and favicon are in Theme settings',
+  },
   settingsGroups: {
     title: 'Section settings',
     hint: 'Layout, spacing and style for this section',
