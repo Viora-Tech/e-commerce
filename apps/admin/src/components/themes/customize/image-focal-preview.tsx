@@ -2,9 +2,7 @@
 
 import type { FocalPoint } from '@commerce/blocks/media'
 import { focalFromPoint, normaliseFocal, nudgeFocal, Picture } from '@commerce/blocks/media'
-import { motion, useReducedMotion } from 'motion/react'
-import type { KeyboardEvent, MouseEvent } from 'react'
-import type { MediaVariants } from '@/components/media/media-pick-types'
+import type { KeyboardEvent, PointerEvent } from 'react'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
 
@@ -12,9 +10,6 @@ type ImageFocalPreviewProps = {
   url: string
   alt: string
   focal: unknown
-  /** Known right after a pick from the library; unknown for a stored url, which then loads plain. */
-  variants: MediaVariants | null
-  thumbhash: string | null
   onFocal: (focal: FocalPoint) => void
 }
 
@@ -27,29 +22,30 @@ const KEY_STEP: Record<string, [number, number]> = {
 }
 
 /**
- * The image at its own shape, with the focal point marked. Clicking the image
- * (or the arrow keys, once focused) moves the point; blocks that crop the
- * image keep that spot in view (`object-position`). The click is measured
+ * The image at its own shape, with the focal point as a white ring (frame 56). Dragging it,
+ * a click or the arrow keys move the point; blocks that crop the image keep
+ * that spot in view (`object-position`). The pointer is measured
  * against the image itself, not its frame, so the point maps onto the real
  * picture whatever its shape.
  */
-export default function ImageFocalPreview({
-  url,
-  alt,
-  focal,
-  variants,
-  thumbhash,
-  onFocal,
-}: ImageFocalPreviewProps) {
+export default function ImageFocalPreview({ url, alt, focal, onFocal }: ImageFocalPreviewProps) {
   // Hooks
   const copy = useCopy(customizeContent.image)
-  const reducedMotion = useReducedMotion()
 
   // Event handlers
-  const handleClick = (e: MouseEvent<HTMLButtonElement>) => {
+  const moveTo = (e: PointerEvent<HTMLButtonElement>) => {
     const img = e.currentTarget.querySelector('img')
-    if (!img) return
-    onFocal(focalFromPoint(img.getBoundingClientRect(), e.clientX, e.clientY))
+    if (img) onFocal(focalFromPoint(img.getBoundingClientRect(), e.clientX, e.clientY))
+  }
+
+  const handlePointerDown = (e: PointerEvent<HTMLButtonElement>) => {
+    if (e.button !== 0) return
+    e.currentTarget.setPointerCapture(e.pointerId)
+    moveTo(e)
+  }
+
+  const handlePointerMove = (e: PointerEvent<HTMLButtonElement>) => {
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) moveTo(e)
   }
 
   const handleKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
@@ -66,29 +62,26 @@ export default function ImageFocalPreview({
   return (
     <button
       type="button"
-      onClick={handleClick}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
       onKeyDown={handleKeyDown}
       aria-label={copy.focalLabel(point.x, point.y)}
       title={copy.focalHint}
-      className="relative mx-auto inline-flex max-w-full cursor-crosshair rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+      className="relative inline-flex max-w-full cursor-crosshair touch-none select-none rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
     >
       <Picture
-        image={{ url, alt, variants, thumbhash }}
+        image={{ url, alt }}
         alt={alt}
         width={640}
         height={400}
         sizes="20rem"
-        className="block h-auto max-h-56 w-auto max-w-full rounded-md object-contain"
+        className="pointer-events-none block h-auto max-h-72 w-auto max-w-full rounded-lg object-contain"
       />
-      <motion.span
+      <span
         aria-hidden
-        initial={false}
-        animate={{ left: `${point.x}%`, top: `${point.y}%` }}
-        transition={{ duration: reducedMotion ? 0 : 0.18, ease: 'easeOut' }}
-        className="pointer-events-none absolute size-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-background bg-foreground/30 shadow-md ring-1 ring-foreground/40"
-      >
-        <span className="absolute inset-1.5 rounded-full bg-background" />
-      </motion.span>
+        style={{ left: `${point.x}%`, top: `${point.y}%` }}
+        className="pointer-events-none absolute size-5.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-3 border-white shadow-md ring-1 ring-black/40"
+      />
     </button>
   )
 }
