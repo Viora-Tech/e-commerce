@@ -62,9 +62,6 @@ export const catalogsContent = {
     name: 'Title',
     addMarket: 'Add a market',
     pricing: 'Pricing',
-    setPricesIn: 'Set prices in',
-    storeCurrency: (code: string) => `Store currency (${code})`,
-    marketCurrency: (code: string) => `${code}, the market’s currency`,
     autoInclude: 'Automatically include all products',
     /** New catalog: the products table comes after the first save. */
     tableAfterSave: 'Save the catalog to see its products and set their prices.',
@@ -113,8 +110,11 @@ export const catalogsContent = {
     includeCompareAtOff:
       'Shoppers in these markets see no compare-at price, except ones you set below.',
     fixedTitle: 'Fixed prices',
-    fixedHelp: (currency: string) =>
-      `A variant’s price in ${currency}, used as typed: no conversion, adjustment or rounding.`,
+    fixedHelp: (currencies: string) =>
+      `A variant’s price in ${currencies}, used as typed: no conversion, adjustment or rounding. An empty box keeps the converted price.`,
+    /** Prices in a currency none of the picked markets uses: saved, not shown as boxes. */
+    keptPrices: (n: number, currencies: string) =>
+      `${n} ${n === 1 ? 'price' : 'prices'} in ${currencies} kept. No market here uses ${currencies.includes(',') ? 'those currencies' : 'that currency'} now.`,
     fixedNeedsMarket: 'Pick a market abroad above to set fixed prices in its currency.',
     pickVariants: 'Choose variants',
     searchVariants: 'Search products or SKUs',
@@ -153,6 +153,7 @@ export const catalogsContent = {
     catalogPrice: 'Catalog price',
     priceIn: (currency: string) => `Price in ${currency}`,
     compareAt: 'Compare at price',
+    compareAtIn: (currency: string) => `Compare at in ${currency}`,
     compareAtHelp: 'Shown struck through beside the price. Blank shows none for a fixed price.',
     none: 'None',
     auto: 'Auto',

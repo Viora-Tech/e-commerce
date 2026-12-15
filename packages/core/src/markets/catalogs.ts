@@ -37,8 +37,12 @@ export class CatalogError extends CommerceError {
   }
 }
 
-/** The most products, collections and fixed prices one catalog names. */
+/** The most products and collections one catalog names. */
 const MAX_ITEMS = 5000
+/** The most fixed prices one catalog holds: a variant may have one in each market currency. */
+const MAX_PRICES = 20_000
+/** Fixed prices written in one statement (Postgres takes 65,535 values at most). */
+const PRICE_BATCH = 5000
 
 const PriceSchema = z.object({
   variantId: z.uuid(),
@@ -62,7 +66,8 @@ const fields = {
   includeCompareAt: z.boolean(),
   productIds: z.array(z.uuid()).max(MAX_ITEMS),
   collectionIds: z.array(z.uuid()).max(MAX_ITEMS),
-  prices: z.array(PriceSchema).max(MAX_ITEMS),
+  /** One per variant and currency: each market uses the one in its own currency. */
+  prices: z.array(PriceSchema).max(MAX_PRICES),
   /** The markets that sell from it; each leaves the catalog it had. */
   marketIds: z.array(z.uuid()).max(200),
 }
@@ -228,7 +233,12 @@ export async function getCatalog(ctx: StoreContext, id: string): Promise<Catalog
     .innerJoin(variant, eq(variant.id, catalogPrice.variantId))
     .innerJoin(product, eq(product.id, variant.productId))
     .where(eq(catalogPrice.catalogId, id))
-    .orderBy(asc(product.title), asc(variant.position))
+    .orderBy(
+      asc(product.title),
+      asc(variant.position),
+      asc(catalogPrice.variantId),
+      asc(catalogPrice.currency),
+    )
   return {
     ...summary,
     productIds: products.map((p) => p.id),
@@ -252,12 +262,19 @@ type Draft = {
 const invalid = (ctx: StoreContext, message: string) =>
   new CatalogError('CATALOG_INVALID', message, ctx.storeId)
 
-/** Ids once each; every one must be the store's own (RLS hides any other store's). */
-async function checkDraft(ctx: StoreContext, d: Draft): Promise<Draft> {
+/**
+ * Ids once each; every one must be the store's own (RLS hides any other store's). `priced` names
+ * the variants that already have a fixed price here: one archived since does not stop a save.
+ */
+async function checkDraft(
+  ctx: StoreContext,
+  d: Draft,
+  priced: ReadonlySet<string> = new Set(),
+): Promise<Draft> {
   const productIds = [...new Set(d.productIds)]
   const collectionIds = [...new Set(d.collectionIds)]
   const marketIds = [...new Set(d.marketIds)]
-  const prices = [...new Map(d.prices.map((p) => [p.variantId, p])).values()]
+  const prices = [...new Map(d.prices.map((p) => [`${p.variantId}:${p.currency}`, p])).values()]
   if (prices.some((p) => p.compareAtMinor !== null && p.compareAtMinor <= p.amountMinor)) {
     throw invalid(ctx, 'A compare-at price must be higher than its price')
   }
@@ -274,20 +291,13 @@ async function checkDraft(ctx: StoreContext, d: Draft): Promise<Draft> {
   if ((await known(collectionIds, collection)) !== collectionIds.length) {
     throw invalid(ctx, 'One of the chosen collections no longer exists')
   }
-  if (prices.length > 0) {
+  const newlyPriced = [...new Set(prices.map((p) => p.variantId))].filter((id) => !priced.has(id))
+  if (newlyPriced.length > 0) {
     const [v] = await ctx.tx
       .select({ n: count() })
       .from(variant)
-      .where(
-        and(
-          inArray(
-            variant.id,
-            prices.map((p) => p.variantId),
-          ),
-          isNull(variant.archivedAt),
-        ),
-      )
-    if (Number(v?.n ?? 0) !== prices.length) {
+      .where(and(inArray(variant.id, newlyPriced), isNull(variant.archivedAt)))
+    if (Number(v?.n ?? 0) !== newlyPriced.length) {
       throw invalid(ctx, 'One of the variants with a fixed price no longer exists')
     }
   }
@@ -334,8 +344,9 @@ async function writeParts(ctx: StoreContext, id: string, d: Draft, parts: Set<ke
   }
   if (parts.has('prices')) {
     await tx.delete(catalogPrice).where(eq(catalogPrice.catalogId, id))
-    if (d.prices.length > 0) {
-      await tx.insert(catalogPrice).values(d.prices.map((p) => ({ storeId, catalogId: id, ...p })))
+    for (let i = 0; i < d.prices.length; i += PRICE_BATCH) {
+      const batch = d.prices.slice(i, i + PRICE_BATCH)
+      await tx.insert(catalogPrice).values(batch.map((p) => ({ storeId, catalogId: id, ...p })))
     }
   }
   if (parts.has('marketIds')) {
@@ -389,7 +400,7 @@ export async function updateCatalog(
 ): Promise<CatalogView> {
   const parsed = CatalogUpdateSchema.parse(input)
   const current = await getCatalog(ctx, parsed.id)
-  const d = await checkDraft(ctx, {
+  const draft: Draft = {
     name: parsed.name ?? current.name,
     status: parsed.status ?? current.status,
     scope: parsed.scope ?? current.scope,
@@ -406,7 +417,8 @@ export async function updateCatalog(
         compareAtMinor: p.compareAtMinor,
       })),
     marketIds: parsed.marketIds ?? current.markets.map((m) => m.id),
-  })
+  }
+  const d = await checkDraft(ctx, draft, new Set(current.prices.map((p) => p.variantId)))
   await ctx.tx
     .update(catalog)
     .set({

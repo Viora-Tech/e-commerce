@@ -220,7 +220,8 @@ export const catalogPrice = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
-    uniqueIndex('catalog_price_unique').on(t.catalogId, t.variantId),
+    /* One price per market currency: a variant may have a USD, an EUR and an AED price (0299). */
+    uniqueIndex('catalog_price_unique_currency').on(t.catalogId, t.variantId, t.currency),
     check('catalog_price_currency', sql`${t.currency} ~ '^[A-Z]{3}$'`),
     check('catalog_price_positive', sql`${t.amountMinor} > 0`),
     check(

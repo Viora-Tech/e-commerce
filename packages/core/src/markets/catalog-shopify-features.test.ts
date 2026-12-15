@@ -3,6 +3,7 @@
 import { createDb, product, store, variant, withStore } from '@commerce/db'
 import { resetDb } from '@commerce/db/test'
 import { presentmentCompareAtMinor, presentmentMinor } from '@commerce/money'
+import { eq } from 'drizzle-orm'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import type { StoreContext } from '../context'
 import { setCatalogProducts } from './catalog-membership'
@@ -180,15 +181,151 @@ describe('catalog CSV', () => {
       'shirt,,,,Yes,10,5,AED',
     ].join('\n')
     const got = await inStore(storeId, (ctx) =>
-      matchCatalogPriceCsv(ctx, { id: c.id, csv, currency: 'AED' }),
+      matchCatalogPriceCsv(ctx, { id: c.id, csv, currencies: ['AED'] }),
     )
     expect(got.prices).toEqual([
-      { variantId: shirt.variantId, label: 'shirt', amountMinor: 5250, compareAtMinor: 7000 },
+      {
+        variantId: shirt.variantId,
+        currency: 'AED',
+        label: 'shirt',
+        amountMinor: 5250,
+        compareAtMinor: 7000,
+      },
     ])
-    expect(got.cleared).toEqual([cap.variantId])
+    expect(got.cleared).toEqual([{ variantId: cap.variantId, currency: 'AED' }])
     expect(got.problems.map((p) => p.line)).toEqual([4, 5])
     // Import only reads: the saved price is unchanged.
     const saved = await inStore(storeId, (ctx) => getCatalog(ctx, c.id))
     expect(saved.prices[0]?.amountMinor).toBe(4900)
+  })
+})
+
+describe('a fixed price in each market currency', () => {
+  /** Gulf in AED and Australia in AUD on one catalog, with a shirt priced in both and in EUR. */
+  async function twoCurrencies() {
+    const storeId = await newStore('waimers')
+    const shirt = await newProduct(storeId, 'shirt', 'SH-1')
+    const cap = await newProduct(storeId, 'cap')
+    const gulf = await gulfMarket(storeId)
+    const australia = await inStore(storeId, (ctx) =>
+      createMarket(ctx, {
+        name: 'Australia',
+        countries: ['AU'],
+        currency: 'AUD',
+        subfolder: 'au',
+        manualRate: '0.02',
+      }),
+    )
+    const c = await inStore(storeId, (ctx) =>
+      createCatalog(ctx, {
+        name: 'Abroad',
+        marketIds: [gulf.id, australia.id],
+        priceAdjustmentBp: 1000,
+        prices: [
+          { variantId: shirt.variantId, currency: 'AED', amountMinor: 4900, compareAtMinor: 6900 },
+          { variantId: shirt.variantId, currency: 'AUD', amountMinor: 1900 },
+          // No market here uses the euro.
+          { variantId: shirt.variantId, currency: 'EUR', amountMinor: 1500, compareAtMinor: 1800 },
+        ],
+      }),
+    )
+    return { storeId, shirt, cap, gulf, australia, c }
+  }
+
+  it('each market uses the price in its own currency, and converts where there is none', async () => {
+    const { storeId, shirt, cap, gulf, australia, c } = await twoCurrencies()
+    const priceIn = async (marketId: string, variantId: string) => {
+      const pricing = await inStore(storeId, (ctx) => storeMarketPricing(ctx.tx))
+      const p = pricing.get(marketId)
+      if (!p) throw new Error('no pricing')
+      return presentmentMinor(100_000, p, variantId)
+    }
+    expect(await priceIn(gulf.id, shirt.variantId)).toBe(4900)
+    expect(await priceIn(australia.id, shirt.variantId)).toBe(1900)
+    // ₹1,000 at 0.05 is AED 50 and at 0.02 is AUD 20, plus the catalog's 10%.
+    expect(await priceIn(gulf.id, cap.variantId)).toBe(5500)
+    expect(await priceIn(australia.id, cap.variantId)).toBe(2200)
+
+    await inStore(storeId, (ctx) =>
+      updateCatalog(ctx, {
+        id: c.id,
+        prices: c.prices.filter((p) => p.currency !== 'AUD'),
+      }),
+    )
+    expect(await priceIn(gulf.id, shirt.variantId)).toBe(4900)
+    expect(await priceIn(australia.id, shirt.variantId)).toBe(2200)
+  })
+
+  it('keeps every price, also in a currency no market uses, when other parts are saved', async () => {
+    const { storeId, shirt, australia, c } = await twoCurrencies()
+    const amounts = (v: Awaited<ReturnType<typeof getCatalog>>) =>
+      v.prices.map((p) => [p.currency, p.amountMinor, p.compareAtMinor])
+    const all = [
+      ['AED', 4900, 6900],
+      ['AUD', 1900, null],
+      ['EUR', 1500, 1800],
+    ]
+    expect(amounts(c)).toEqual(all)
+    // The Gulf leaves; then the form's whole save, the shirt's variant archived meanwhile.
+    const without = await inStore(storeId, (ctx) =>
+      updateCatalog(ctx, { id: c.id, marketIds: [australia.id] }),
+    )
+    expect(amounts(without)).toEqual(all)
+    await owner
+      .update(variant)
+      .set({ archivedAt: new Date() })
+      .where(eq(variant.id, shirt.variantId))
+    const saved = await inStore(storeId, (ctx) =>
+      updateCatalog(ctx, { id: c.id, name: 'Abroad 2', prices: without.prices }),
+    )
+    expect(amounts(saved)).toEqual(all)
+  })
+
+  it('a rupee market on the same catalog leaves the prices abroad alone', async () => {
+    const { storeId, gulf, australia, shirt, c } = await twoCurrencies()
+    const india = await inStore(storeId, (ctx) =>
+      createMarket(ctx, { name: 'Wholesale', countries: ['NP'], currency: 'INR' }),
+    )
+    const saved = await inStore(storeId, (ctx) =>
+      updateCatalog(ctx, {
+        id: c.id,
+        marketIds: [india.id, gulf.id, australia.id],
+        priceAdjustmentBp: 0,
+        prices: c.prices,
+      }),
+    )
+    expect(saved.prices.map((p) => p.currency)).toEqual(['AED', 'AUD', 'EUR'])
+    const pricing = await inStore(storeId, (ctx) => storeMarketPricing(ctx.tx))
+    const au = pricing.get(australia.id)
+    expect(au && presentmentMinor(100_000, au, shirt.variantId)).toBe(1900)
+  })
+
+  it('exports a row per currency and reads each row into its own', async () => {
+    const { storeId, shirt, cap, c } = await twoCurrencies()
+    const rows = await inStore(storeId, (ctx) => catalogPriceExport(ctx, c.id))
+    expect(rows.map((r) => [r.handle, r.currency, r.amountMinor])).toEqual([
+      ['cap', 'AED', null],
+      ['cap', 'AUD', null],
+      ['shirt', 'AED', 4900],
+      ['shirt', 'AUD', 1900],
+      ['shirt', 'EUR', 1500],
+    ])
+    const csv = [
+      'Handle,Variant SKU,Price,Currency',
+      'shirt,SH-1,50,AED',
+      'shirt,SH-1,21.50,aud',
+      'cap,,,AUD',
+      'cap,,9,',
+      'shirt,SH-1,16,EUR',
+    ].join('\n')
+    const got = await inStore(storeId, (ctx) =>
+      matchCatalogPriceCsv(ctx, { id: c.id, csv, currencies: ['AED', 'AUD'] }),
+    )
+    expect(got.prices.map((p) => [p.variantId, p.currency, p.amountMinor])).toEqual([
+      [shirt.variantId, 'AED', 5000],
+      [shirt.variantId, 'AUD', 2150],
+    ])
+    expect(got.cleared).toEqual([{ variantId: cap.variantId, currency: 'AUD' }])
+    expect(got.problems.map((p) => p.line)).toEqual([5, 6])
   })
 })
