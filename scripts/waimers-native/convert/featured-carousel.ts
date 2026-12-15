@@ -115,7 +115,7 @@ function slide(ctx: Ctx, p: LiquidProps, s: Record<string, unknown>): Node | nul
   return n('KitProduct', { productHandle: handle }, [
     n(
       'BlocksGroup',
-      { _name: 'Product', direction: 'row', align: 'center', gap: 48, phoneGap: 32 },
+      { _name: 'Product', direction: 'row', align: 'center', gap: 48 },
       p.image_side === 'right' ? [details, media] : [media, details],
     ),
   ])
