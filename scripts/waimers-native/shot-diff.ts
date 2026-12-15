@@ -8,9 +8,11 @@
  *   bun run --env-file=.env scripts/waimers-native/shot-diff.ts \
  *     [--paths /,/pages/about] [--out <dir>] [--origin http://localhost:3100] \
  *     [--live-sel <css>] [--draft-sel <css>] [--theme <draft theme id>] \
- *     [--live-theme <theme id>] [--only desktop|phone] [--keep-fixed] [--motion]
+ *     [--live-theme <theme id>] [--only desktop|phone] [--keep-fixed] [--motion] \
+ *     [--no-media] [--dark]
  *
- * The live side is the imported Waimers theme ("Glide (imported)"): as published when it is the store's live theme,
+ * The live side is the local copy of the theme live on www.waimers.in ("Live copy (Zero Drift)",
+ * made by import-live.ts): as published when it is the store's live theme,
  * else through its own preview token (locally another theme may be published).
  * `--live-sel` / `--draft-sel` shoot one element instead of the whole page (a section: the
  * imported theme's `#shopify-section-…` box on the live side, the native section's
@@ -27,7 +29,7 @@ import { eq } from 'drizzle-orm'
 import { type Browser, chromium, type Page } from 'playwright'
 
 const DRAFT_NAME = 'Waimers native (draft)'
-const LIVE_NAME = 'Glide (imported)'
+const LIVE_NAME = 'Live copy (Zero Drift)'
 const VIEWPORTS = [
   { name: 'desktop', width: 1440, height: 900 },
   { name: 'phone', width: 390, height: 844 },
@@ -68,9 +70,16 @@ async function still(page: Page) {
   await page.waitForTimeout(400)
 }
 
+/**
+ * `--no-media`: pictures and videos keep their space but are not drawn, for a fair figure when
+ * only one side has its files on this machine. What is left is layout, words and colours.
+ */
+const NO_MEDIA_CSS = `img,video,picture,canvas,iframe{visibility:hidden!important}`
+
 async function shoot(page: Page, url: string, selector: string | null): Promise<Buffer> {
   await page.goto(url, { waitUntil: 'networkidle', timeout: 90_000 })
   await still(page)
+  if (process.argv.includes('--no-media')) await page.addStyleTag({ content: NO_MEDIA_CSS })
   if (selector) {
     const el = page.locator(selector).first()
     // The sticky header slides over a section scrolled into view, at a different spot each side;
@@ -184,6 +193,9 @@ async function main() {
       viewport: { width: vp.width, height: vp.height },
       deviceScaleFactor: 1,
       // `--motion`: as a visitor with motion on sees it, every animation held at its start.
+      // `--dark`: a visitor whose device is dark. The live theme is dark for everyone; a theme that
+      // follows the device is only held to the same colours this way.
+      colorScheme: process.argv.includes('--dark') ? 'dark' : 'light',
       reducedMotion: process.argv.includes('--motion') ? 'no-preference' : 'reduce',
     })
     // An answered cookie banner, so neither side draws it over the page.
