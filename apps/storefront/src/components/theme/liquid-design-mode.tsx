@@ -13,7 +13,7 @@ import {
 import { THEME_PREVIEW_PARAM } from '@commerce/core/theme-preview'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useTransition } from 'react'
-import { boxOf } from '@/lib/liquid-design-boxes'
+import { createReveal } from '@/lib/design-reveal'
 import { createEmptyPage } from '@/lib/liquid-design-empty'
 import { designFrameHref } from '@/lib/liquid-design-links'
 import {
@@ -168,15 +168,15 @@ export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDes
         )
       : null
 
+    const reveal = createReveal(document)
     /** Our own section or nested block newly selected: scrolled to when it is off the screen. */
     const scrollToOwn = (next: DesignModeSelection) => {
-      if (!next) return
+      if (!next) return reveal.stop()
       if (next.sectionId === selected?.sectionId && next.blockId === selected.blockId) return
-      const box = boxOf(outlineTarget(document, next.sectionId, next.blockId, clicked))
-      const view = document.documentElement.clientHeight
-      const nested = Boolean(next.blockId) && next.blockId !== next.sectionId
-      if (box && ((nested ? box.bottom < 80 : box.top < 0) || box.top > view - 80))
-        window.scrollBy({ top: box.top - 80, behavior: 'smooth' })
+      reveal.to(
+        () => outlineTarget(document, next.sectionId, next.blockId, clicked),
+        Boolean(next.blockId) && next.blockId !== next.sectionId,
+      )
     }
 
     /** Our own theme: the marks follow the editor; the server draws the sections. */
@@ -348,6 +348,7 @@ export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDes
       document.removeEventListener('pointermove', handlePointer, true)
       document.removeEventListener('keydown', handleKey, true)
       document.documentElement.removeEventListener('pointerleave', handleLeave)
+      reveal.stop()
       overlay.destroy()
       emptyPage?.destroy()
     }
