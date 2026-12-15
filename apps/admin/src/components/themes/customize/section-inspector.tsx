@@ -7,6 +7,7 @@ import { motion, useReducedMotion } from 'motion/react'
 import type { MouseEvent } from 'react'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
+import { blockApp } from '@/lib/customize-app-blocks'
 import { requestAskAi } from '@/lib/customize-canvas-events'
 import { deleteWithCollapse } from '@/lib/customize-canvas-motion'
 import { type CustomizeDoc, FOOTER_ZONE, HEADER_ZONE } from '@/lib/customize-doc'
@@ -16,6 +17,8 @@ import { useCustomizePuck } from '@/lib/customize-puck'
 import { sectionHandle } from '@/lib/customize-section-kinds'
 import { findBlock, locateBlock, slotOwner } from '@/lib/customize-slots'
 import { useLiquidBlocks } from '@/lib/customize-theme-context'
+import AppBlockHead from './app-block-head'
+import AppEmbedIcon from './app-embed-icon'
 import ImportedSectionNote from './imported-section-note'
 import InspectorEmpty from './inspector-empty'
 import InspectorHead, { type InspectorAction } from './inspector-head'
@@ -121,6 +124,7 @@ export default function SectionInspector({ page }: SectionInspectorProps) {
       : located?.zone === FOOTER_ZONE
         ? copy.context.footer
         : copy.context.template(page)
+  const app = blockApp(selected.type)
   const locked = SINGLE_SECTIONS.has(selected.type)
   const hidden = selected.props._hidden === true
   const help = liquidType ? '' : (addCopy.descriptions[selected.type] ?? '')
@@ -157,16 +161,22 @@ export default function SectionInspector({ page }: SectionInspectorProps) {
           title={label}
           tooltip={[context, help].filter(Boolean).join(' · ') || undefined}
           icon={
-            // The type's glyph before the name, as in Shopify (no tinted tile).
-            <SectionIcon
-              type={selected.type}
-              handle={sectionHandle(selected)}
-              className="size-4 shrink-0"
-            />
+            // An app block shows its app's logo; else the type's glyph, as in Shopify (no tile).
+            app ? (
+              <AppEmbedIcon appId={app.id} size={20} />
+            ) : (
+              <SectionIcon
+                type={selected.type}
+                handle={sectionHandle(selected)}
+                className="size-4 shrink-0"
+              />
+            )
           }
           actions={actions}
           onClose={handleClose}
-        />
+        >
+          {app ? <AppBlockHead app={app} /> : null}
+        </InspectorHead>
         {liquidType ? <ImportedSectionNote sectionType={liquidType} place="top" /> : null}
         {liquidType ? <PoliciesSourceNote names={[liquidType, label]} /> : null}
         {hasFields ? (
