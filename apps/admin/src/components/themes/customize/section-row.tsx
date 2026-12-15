@@ -32,6 +32,7 @@ import { copyBlock } from '@/lib/customize-clipboard'
 import { revealRow } from '@/lib/customize-layers'
 import { sectionHandle } from '@/lib/customize-section-kinds'
 import { useStorageScope } from '@/lib/storage-scope'
+import LayerName from './layer-name'
 import SectionIcon from './section-icon'
 import SectionRowMenu from './section-row-menu'
 
@@ -256,7 +257,7 @@ export default function SectionRow({
               )}
             />
             <span className={cn('truncate', (selected || holdsPicked) && 'font-medium')}>
-              {name}
+              <LayerName text={name} />
               {detail ? (
                 <span
                   className={cn(
@@ -265,7 +266,7 @@ export default function SectionRow({
                   )}
                 >
                   {' '}
-                  – {detail}
+                  – <LayerName text={detail} />
                 </span>
               ) : null}
             </span>

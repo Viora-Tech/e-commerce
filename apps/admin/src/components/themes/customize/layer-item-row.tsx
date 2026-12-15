@@ -1,17 +1,6 @@
 'use client'
 
-import {
-  Copy,
-  Eye,
-  EyeOff,
-  FacebookLogo,
-  InstagramLogo,
-  MoreHorizontal,
-  Trash2,
-  WhatsappLogo,
-  XLogo,
-  YoutubeLogo,
-} from '@commerce/ui/icons'
+import { Copy, Eye, EyeOff, MoreHorizontal, Trash2 } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import {
   DropdownMenu,
@@ -34,6 +23,8 @@ import {
 } from '@/lib/customize-chrome'
 import { revealRow } from '@/lib/customize-layers'
 import type { LiquidBlockRow } from '@/lib/customize-liquid-tree'
+import { PLATFORM_LOGOS } from '@/lib/platform-logos'
+import LayerName from './layer-name'
 import SectionIcon from './section-icon'
 
 type LayerItemRowProps = {
@@ -50,15 +41,6 @@ type LayerItemRowProps = {
   onToggleHidden: () => void
   onDuplicate: () => void
   onRemove: () => void
-}
-
-/** A social link's platform as its logo, the way the store draws it. */
-const PLATFORM_LOGOS: Record<string, typeof InstagramLogo> = {
-  instagram: InstagramLogo,
-  youtube: YoutubeLogo,
-  whatsapp: WhatsappLogo,
-  facebook: FacebookLogo,
-  twitter: XLogo,
 }
 
 const ICON_BUTTON = cn(
@@ -104,7 +86,7 @@ export default function LayerItemRow({
 
   // Render logic
   const eyeLabel = row.hidden ? copy.showBlock(row.title) : copy.hideBlock(row.title)
-  const Logo = row.glyph ? PLATFORM_LOGOS[row.glyph] : undefined
+  const Logo = row.glyph ? (PLATFORM_LOGOS as Record<string, typeof Copy>)[row.glyph] : undefined
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: right-click opens the same menu the row's own "more" button does.
@@ -156,7 +138,9 @@ export default function LayerItemRow({
             )}
           />
         )}
-        <span className="truncate">{row.title}</span>
+        <span className="truncate">
+          <LayerName text={row.title} />
+        </span>
         {row.typeName ? (
           <span
             className={cn(

@@ -1,12 +1,10 @@
 // @vitest-environment jsdom
-import type { TemplateSection } from '@commerce/core/theme'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
   clearLayerHover,
   getLayerHover,
   installLayerHover,
   layerIdAt,
-  layerMatches,
   setLayerHover,
 } from './customize-layers'
 
@@ -78,27 +76,5 @@ describe('installLayerHover', () => {
     setLayerHover('hero', 'tree')
     uninstall()
     expect(marked()).toEqual([])
-  })
-})
-
-describe('layerMatches', () => {
-  const labelOf = (type: string) =>
-    ({ Columns: 'Columns', Text: 'Text', Hero: 'Split hero' })[type] ?? type
-  const section = {
-    type: 'Columns',
-    props: {
-      id: 'cols',
-      items: [{ type: 'Text', props: { id: 't', _name: 'Shipping note' } }],
-    },
-  } as unknown as TemplateSection
-
-  it('matches the section name or a nested block name, in any case', () => {
-    expect(layerMatches(section, labelOf, 'colu')).toBe(true)
-    expect(layerMatches(section, labelOf, 'SHIPPING')).toBe(true)
-    expect(layerMatches(section, labelOf, 'hero')).toBe(false)
-  })
-
-  it('keeps everything for an empty search', () => {
-    expect(layerMatches(section, labelOf, '  ')).toBe(true)
   })
 })

@@ -11,10 +11,11 @@ import { useCopy } from '@/hooks/use-copy'
 import { CHROME_FOCUS, CHROME_TRANSITION, LAYER_DROP_LINE } from '@/lib/customize-chrome'
 import { type CustomizeDoc, MAIN_ZONE, zoneSections } from '@/lib/customize-doc'
 import { sectionName } from '@/lib/customize-insert'
-import { layerMatches } from '@/lib/customize-layers'
+import { keepsLayer, type LayerSearch, useLayerSearch } from '@/lib/customize-layer-search'
 import { useCustomizePuck } from '@/lib/customize-puck'
 import AddSectionPopover from './add-section-popover'
 import EmptyTemplate from './empty-template'
+import NoGrip from './no-grip'
 import SectionTreeEntry from './section-tree-entry'
 
 type SectionGroupProps = {
@@ -23,14 +24,9 @@ type SectionGroupProps = {
   everyPage?: boolean
   zone: string
   group: GroupKey | null
-  /** The Layers search: only matching rows show, without drag or "Add section". */
-  query: string
 }
 
 type Item = { id: string; name: string }
-
-/** Keeps a filtered row's name where it sits with a drag grip (the grip is a 2rem button). */
-const NO_HANDLE = <span aria-hidden className="block size-8 shrink-0" />
 
 type Store = Parameters<Parameters<typeof useCustomizePuck>[0]>[0]
 
@@ -66,12 +62,11 @@ function rowsKey(s: Store, zone: string): string {
  * The zone indexes of the sections the search keeps, as one JSON string (`[]` when none),
  * or '' while there is no search.
  */
-function matchesKey(s: Store, zone: string, query: string): string {
-  if (!query.trim()) return ''
-  const labelOf = (type: string) => s.config.components[type]?.label ?? type
+function matchesKey(s: Store, zone: string, search: LayerSearch | null): string {
+  if (!search) return ''
   return JSON.stringify(
     zoneSections(s.appState.data as unknown as CustomizeDoc, zone).flatMap((section, i) =>
-      layerMatches(section, labelOf, query) ? [i] : [],
+      keepsLayer(search, section.props.id) ? [i] : [],
     ),
   )
 }
@@ -82,13 +77,15 @@ function matchesKey(s: Store, zone: string, query: string): string {
  * in sentence case (owner, 5 Dec: never capitals) that folds the group, the sections as draggable rows with an insert line between each pair, and
  * "⊕ Add section" closing the group (opening it in the footer group, as Shopify's).
  */
-export default function SectionGroup({ title, everyPage, zone, group, query }: SectionGroupProps) {
+export default function SectionGroup({ title, everyPage, zone, group }: SectionGroupProps) {
   // Hooks
   const copy = useCopy(customizeContent.tree)
   const groups = useCopy(customizeContent.groups)
   const dispatch = useCustomizePuck((s) => s.dispatch)
   const key = useCustomizePuck((s) => rowsKey(s, zone))
-  const matches = useCustomizePuck((s) => matchesKey(s, zone, query))
+  // The Layers search: only matching rows show, without drag or "Add section".
+  const search = useLayerSearch()
+  const matches = useCustomizePuck((s) => matchesKey(s, zone, search))
   const reducedMotion = useReducedMotion()
   const [open, setOpen] = useState(true)
   // The rows on screen when the tree first drew; only rows added later animate in.
@@ -176,7 +173,7 @@ export default function SectionGroup({ title, everyPage, zone, group, query }: S
                     group={group}
                     index={index}
                     count={count}
-                    handle={NO_HANDLE}
+                    handle={<NoGrip />}
                     isNew={false}
                   />
                 ))

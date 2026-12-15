@@ -10,7 +10,7 @@ import { useCopy } from '@/hooks/use-copy'
 import { deleteWithCollapse, scrollToSection } from '@/lib/customize-canvas-motion'
 import { copiedBlock } from '@/lib/customize-clipboard'
 import type { CustomizeDoc } from '@/lib/customize-doc'
-import { renamedProps, sectionName } from '@/lib/customize-insert'
+import { renamedProps } from '@/lib/customize-insert'
 import {
   type ItemBlockRow,
   itemBlockRows,
@@ -21,6 +21,7 @@ import {
   withItemBlocksOrdered,
   withItemBlockToggled,
 } from '@/lib/customize-item-blocks'
+import { layerName, useLayerSearch } from '@/lib/customize-layer-search'
 import { clearLayerHover, setLayerHover, useLayerHovered } from '@/lib/customize-layers'
 import {
   type LiquidBlockRow,
@@ -35,7 +36,7 @@ import {
 } from '@/lib/customize-liquid-tree'
 import { pasteActions, pasteRefusal } from '@/lib/customize-paste'
 import { useCustomizePuck } from '@/lib/customize-puck'
-import { rowDetail, slideRow, withAllProducts } from '@/lib/customize-row-detail'
+import { withAllProducts } from '@/lib/customize-row-detail'
 import { sectionHandle } from '@/lib/customize-section-kinds'
 import { hasSlots, moveOutActions, slotAncestors, slotZones } from '@/lib/customize-slots'
 import { storeItemName, useStoreMenus } from '@/lib/customize-store-menus'
@@ -98,6 +99,7 @@ export default function SectionTreeItem({
   const storeMenus = useStoreMenus()
   const storageScope = useStorageScope()
   const hovered = useLayerHovered(section.props.id)
+  const search = useLayerSearch()
   // Sections start closed (Shopify), unless picked; containers inside an opened section start
   // open, so what they hold is visible. The effect below opens any row holding the selection.
   const [open, setOpen] = useState(() => (depth === 0 ? selected : hasSlots(fields as SlotFields)))
@@ -203,20 +205,14 @@ export default function SectionTreeItem({
     }
 
   // Render logic
-  const ownName = sectionName(section, label)
   // A nested block's content after its name: "Text – Pro-grade gear…" (sections keep their name).
-  const { name, detail } = slideRow(
-    ownName,
+  const { name, detail } = layerName(
     section,
+    label,
     index,
-    depth > 0
-      ? rowDetail(
-          ownName,
-          section,
-          storeMenus?.menus,
-          withAllProducts(storeMenus?.collections, treeCopy.allProducts),
-        )
-      : null,
+    depth,
+    storeMenus?.menus,
+    withAllProducts(storeMenus?.collections, treeCopy.allProducts),
   )
   // Imported sections keep Shopify's own blocks (above); ours turn list items into blocks.
   const ownFields = section.type === 'LiquidSection' ? undefined : fields
@@ -242,6 +238,9 @@ export default function SectionTreeItem({
   const activeBlockId = [...liquidRows, ...itemRows].some((r) => r.id === focusedId)
     ? focusedId
     : null
+  // Searching: a row holding matches is open on those alone; any other row folds as always.
+  const filtering = search?.parents.has(section.props.id) === true
+  const blocksOpen = open || filtering
   const moveOut = parentName
     ? () => {
         for (const action of moveOutActions(
@@ -262,14 +261,16 @@ export default function SectionTreeItem({
       transition={{ duration: reducedMotion ? 0 : 0.18, ease: 'easeOut' }}
       className="relative"
     >
-      <AddSectionPopover
-        zone={zone}
-        group={group}
-        index={index}
-        count={count}
-        variant="line"
-        slot={depth > 0}
-      />
+      {search ? null : (
+        <AddSectionPopover
+          zone={zone}
+          group={group}
+          index={index}
+          count={count}
+          variant="line"
+          slot={depth > 0}
+        />
+      )}
       <SectionRow
         section={section}
         name={name}
@@ -282,7 +283,7 @@ export default function SectionTreeItem({
         }
         locked={locked}
         handle={handle}
-        blocksOpen={hasBlocks ? open : null}
+        blocksOpen={hasBlocks ? blocksOpen : null}
         onToggleBlocks={() => setOpen((v) => !v)}
         onSelect={handleSelect}
         onToggleHidden={() =>
@@ -306,7 +307,7 @@ export default function SectionTreeItem({
         }
       />
       <AnimatePresence initial={false}>
-        {hasBlocks && open ? (
+        {hasBlocks && blocksOpen ? (
           <motion.div
             key="blocks"
             initial={reducedMotion ? false : { height: 0, opacity: 0 }}
@@ -329,6 +330,7 @@ export default function SectionTreeItem({
                 onReorder={(ids) => replaceProps(withLiquidBlocksOrdered(section.props, ids))}
                 parentType={section.type}
                 parentHandle={sectionHandle(section)}
+                parentId={section.props.id}
               />
             ) : null}
             {hasItems && !hasLiquid ? (
@@ -344,6 +346,7 @@ export default function SectionTreeItem({
                 onRemove={handleItemBlock(withItemBlockRemoved, true)}
                 onReorder={(ids) => replaceProps(withItemBlocksOrdered(section.props, fields, ids))}
                 parentType={section.type}
+                parentId={section.props.id}
               />
             ) : null}
             {zones.map((z) => (
@@ -352,6 +355,7 @@ export default function SectionTreeItem({
                 zone={z.zone}
                 label={zones.length > 1 ? z.label : null}
                 items={z.items}
+                parentId={section.props.id}
                 parentName={name}
                 depth={depth + 1}
               />
