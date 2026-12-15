@@ -67,6 +67,9 @@ export default function KitMarquee({
     softEdges && SOFT_EDGES.still,
   )
 
+  // One element in both copies: the page's data then describes the row once.
+  const row = <Content className="contents" />
+
   return editing ? (
     <div
       data-block-id={id}
@@ -92,10 +95,10 @@ export default function KitMarquee({
     >
       {followScroll ? <KitMarqueeMotion /> : null}
       <div className={cx(COPY, star, motion)}>
-        <Content className="contents" />
+        {row}
       </div>
       <div aria-hidden inert className={cx(COPY, star, motion, 'motion-reduce:hidden')}>
-        <Content className="contents" />
+        {row}
       </div>
     </div>
   )
