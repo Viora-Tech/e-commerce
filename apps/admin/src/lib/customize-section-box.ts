@@ -3,11 +3,13 @@
  * Their fields carry `box` (`sectionGroupShape` in `packages/blocks`): the editor draws one control
  * per box, the same ones as the older sections' settings, over the section's own props. Pure.
  */
-export type SectionBox = 'background' | 'padding' | 'animation'
+export type SectionBox = 'background' | 'padding' | 'animation' | 'css'
 
 export function boxOf(field: unknown): SectionBox | null {
   const box = (field as { box?: unknown } | null | undefined)?.box
-  return box === 'background' || box === 'padding' || box === 'animation' ? box : null
+  return box === 'background' || box === 'padding' || box === 'animation' || box === 'css'
+    ? box
+    : null
 }
 
 type Props = Record<string, unknown>

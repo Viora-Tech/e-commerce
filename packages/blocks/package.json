@@ -12,6 +12,7 @@
     "./puck": "./src/puck-config.tsx",
     "./app-blocks": "./src/app-blocks.tsx",
     "./media": "./src/media.ts",
+    "./section-settings": "./src/section-settings.ts",
     "./video-url": "./src/video-url.ts",
     "./loyalty": "./src/loyalty.ts",
     "./cart-upsell": "./src/cart-upsell.ts",

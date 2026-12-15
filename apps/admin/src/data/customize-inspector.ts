@@ -159,6 +159,22 @@ export const inspectorContent = {
     poster: 'Cover image',
     posterHint: 'Shown before the video plays. Videos uploaded to Files get one on their own.',
   },
+  /** Custom CSS: a section's and the whole store's (frame 60). */
+  css: {
+    problem: (line: number, what: string) => `Line ${line}: ${what}`,
+    kinds: {
+      semicolon: (near: string) => `missing ; after "${near}"`,
+      colon: (near: string) => `missing : after "${near}"`,
+      value: (near: string) => `nothing after "${near}"`,
+      unclosed: (_near: string) => 'this { is never closed with }',
+      extra: (_near: string) => 'this } closes nothing',
+      quote: (near: string) => `this ${near} is never closed`,
+      comment: (_near: string) => 'this /* comment is never closed with */',
+      text: (near: string) => `"${near.slice(0, 40)}" is not CSS`,
+    },
+    sectionNote: 'Only styles this section.',
+    storeNote: 'Styles every page of your store.',
+  },
   header: {
     logoNote: 'Logo and favicon are in Theme settings',
   },

@@ -1,9 +1,14 @@
 'use client'
 
+import { CUSTOM_CSS_MAX } from '@commerce/blocks/section-settings'
 import { AutoField, type Field } from '@puckeditor/core'
+import { customizeContent } from '@/data/customize'
+import { useCopy } from '@/hooks/use-copy'
+import { useCustomizePuck } from '@/lib/customize-puck'
 import { segmentsInline } from '@/lib/customize-segments'
 import AnimationField from './animation-field'
 import BackgroundField from './background-field'
+import CssCodeField from './css-code-field'
 import FieldFrame from './field-frame'
 import SchemeChips from './scheme-chips'
 import SettingsSegmented from './settings-segmented'
@@ -49,6 +54,10 @@ export default function SettingsGroupBody({
   onChange,
   onPatch,
 }: SettingsGroupBodyProps) {
+  // Hooks
+  const css = useCopy(customizeContent.css)
+  const blockId = useCustomizePuck((s) => String(s.selectedItem?.props.id ?? ''))
+
   // Render logic
   const isSpacing = group === 'spacing' && 'paddingTop' in fields && 'paddingBottom' in fields
   const hasBackground =
@@ -80,6 +89,20 @@ export default function SettingsGroupBody({
               maxOverlay={(fields.overlayOpacity as { max?: number } | undefined)?.max ?? 100}
               schemeId={typeof value.colorScheme === 'string' ? value.colorScheme : undefined}
               onPatch={onPatch}
+            />
+          )
+        }
+        if (group === 'advanced' && key === 'customCss') {
+          return (
+            <CssCodeField
+              key={`${key}-${blockId}`}
+              label={labelOf(field, key)}
+              value={typeof value[key] === 'string' ? (value[key] as string) : ''}
+              onChange={(next) => onChange(key, next)}
+              max={CUSTOM_CSS_MAX}
+              draftKey={blockId}
+              nested
+              note={css.sectionNote}
             />
           )
         }

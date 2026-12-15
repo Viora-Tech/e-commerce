@@ -117,7 +117,9 @@ export default function InspectorFields({ fields }: InspectorFieldsProps) {
   })
   const closing = items.flatMap(([name]) => {
     const box = boxOf(configFields[name])
-    return box && (name === 'paddingTop' || name === 'entranceAnimation') ? [{ name, box }] : []
+    return box && (name === 'paddingTop' || name === 'entranceAnimation' || name === 'customCss')
+      ? [{ name, box }]
+      : []
   })
   const shared = items.filter(([name]) => advanced.has(name))
   // Fields that name a section (the Blocks theme's) sit under Shopify-style titles.
@@ -162,7 +164,12 @@ export default function InspectorFields({ fields }: InspectorFieldsProps) {
               </Fragment>
             ))}
             {closing.map(({ name, box }) => (
-              <div key={name} data-inspector-field={name} className="border-t border-border pt-3.5">
+              <div
+                key={name}
+                data-inspector-field={name}
+                // Custom CSS is a folded row, which draws its own line.
+                className={box === 'css' ? undefined : 'border-t border-border pt-3.5'}
+              >
                 <SectionBoxField box={box} />
               </div>
             ))}

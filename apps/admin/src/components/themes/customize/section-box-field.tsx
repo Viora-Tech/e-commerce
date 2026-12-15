@@ -1,6 +1,9 @@
 'use client'
 
+import { CUSTOM_CSS_MAX } from '@commerce/blocks/section-settings'
 import type { Field } from '@puckeditor/core'
+import { customizeContent } from '@/data/customize'
+import { useCopy } from '@/hooks/use-copy'
 import type { CustomizeDoc } from '@/lib/customize-doc'
 import { useCustomizePuck } from '@/lib/customize-puck'
 import {
@@ -12,6 +15,8 @@ import {
 import { locateBlock } from '@/lib/customize-slots'
 import AnimationField from './animation-field'
 import BackgroundField from './background-field'
+import CssCodeField from './css-code-field'
+import FoldedGroup from './folded-group'
 import SpacingField from './spacing-field'
 
 type SectionBoxFieldProps = {
@@ -25,6 +30,8 @@ type SectionBoxFieldProps = {
  */
 export default function SectionBoxField({ box }: SectionBoxFieldProps) {
   // Hooks
+  const groups = useCopy(customizeContent.inspector.groups)
+  const css = useCopy(customizeContent.css)
   const selected = useCustomizePuck((s) => s.selectedItem)
   const components = useCustomizePuck((s) => s.config.components)
   const data = useCustomizePuck((s) => s.appState.data as unknown as CustomizeDoc)
@@ -50,6 +57,22 @@ export default function SectionBoxField({ box }: SectionBoxFieldProps) {
   const config = components[selected.type]
   const fields = (config?.fields ?? {}) as Record<string, Field & { max?: number }>
 
+  if (box === 'css') {
+    return (
+      <FoldedGroup title={groups.customCss}>
+        <CssCodeField
+          key={String(props.id)}
+          label={groups.customCss}
+          value={typeof props.customCss === 'string' ? props.customCss : ''}
+          onChange={(customCss) => handlePatch({ customCss })}
+          max={CUSTOM_CSS_MAX}
+          draftKey={String(props.id)}
+          nested
+          note={css.sectionNote}
+        />
+      </FoldedGroup>
+    )
+  }
   if (box === 'padding') {
     return (
       <SpacingField

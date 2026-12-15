@@ -4,10 +4,10 @@ import { safeColour } from './element-style'
 import { cleanExperiment, EXPERIMENT_GROUP, type SectionExperiment } from './section-experiment'
 
 /** Longest custom CSS one section keeps. */
-const CUSTOM_CSS_MAX = 5000
+export const CUSTOM_CSS_MAX = 5000
 
 /** Applies to this section only; rules are written as if inside it, e.g. `h2 { … }`. */
-const CUSTOM_CSS_FIELD = { type: 'textarea', label: 'Custom CSS' }
+export const CUSTOM_CSS_FIELD = { type: 'textarea', label: 'Custom CSS' }
 
 /**
  * The merchant's CSS made safe to put in a `<style>`: nothing that could close the tag or open

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
-import type { EntranceAnimation } from '../../section-settings'
+import { customCssClass, type EntranceAnimation } from '../../section-settings'
 import { safeHref } from '../../slot-types'
+import SectionCustomCss from '../section-custom-css'
 import SectionReveal from '../section-reveal'
 import BlocksHeroBackdrop, { type BlocksHeroBackdropProps } from './blocks-hero-backdrop'
 import BlocksSectionGroup from './blocks-section-group'
@@ -21,6 +22,8 @@ export type SectionLookProps = {
   overlay?: number | undefined
   /** How the content comes in as it scrolls into view; nothing unless chosen. */
   entranceAnimation?: EntranceAnimation | undefined
+  /** The merchant's own CSS, styling this section only. */
+  customCss?: string | undefined
 }
 
 export type BlocksSectionFrameProps = SectionGroupProps &
@@ -69,10 +72,12 @@ export default function BlocksSectionFrame({
   backgroundImage,
   overlay,
   entranceAnimation = 'none',
+  customCss = '',
   ...layout
 }: BlocksSectionFrameProps) {
   // Render logic
   const fill = hexColour(colours?.background)
+  const own = customCssClass(customCss)
   const link = safeHref(href)
   const group = <BlocksSectionGroup content={content} {...layout} />
   const picture = backdrop ?? (
@@ -85,13 +90,14 @@ export default function BlocksSectionFrame({
       data-slot={slot}
       data-bk-root=""
       {...data}
-      className={`relative ${muted ? 'bg-(--muted)' : 'bg-(--background)'} ${BK.body} ${className ?? ''}`}
+      className={`relative ${muted ? 'bg-(--muted)' : 'bg-(--background)'} ${BK.body} ${className ?? ''}${own ? ` ${own}` : ''}`}
       style={{
         ...toneVars(tone),
         ...colourVars(colours),
         ...(fill ? { backgroundColor: fill } : {}),
       }}
     >
+      {own ? <SectionCustomCss css={customCss} /> : null}
       {picture}
       {link ? (
         <a href={link} className="relative block text-inherit no-underline">

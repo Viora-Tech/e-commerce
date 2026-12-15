@@ -1,10 +1,10 @@
 'use client'
 
 import type { Theme } from '@commerce/core/theme'
-import { FieldLabel } from '@commerce/ui/shadcn/field'
-import { Textarea } from '@commerce/ui/shadcn/textarea'
+import { customizeContent } from '@/data/customize'
 import { themesContent } from '@/data/themes'
 import { useCopy } from '@/hooks/use-copy'
+import CssCodeField from './customize/css-code-field'
 
 type CustomCssSettingsProps = {
   theme: Theme
@@ -18,24 +18,22 @@ const MAX = 20_000
 export default function CustomCssSettings({ theme, onChange }: CustomCssSettingsProps) {
   // Hooks
   const copy = useCopy(themesContent)
+  const css = useCopy(customizeContent.css)
 
   // Render logic
   return (
-    <div className="flex flex-col gap-1.5">
-      <FieldLabel htmlFor="theme-custom-css">{copy.css.label}</FieldLabel>
-      <Textarea
-        id="theme-custom-css"
+    <div className="flex flex-col gap-2">
+      <span className="text-sm font-medium text-foreground">{copy.css.label}</span>
+      <CssCodeField
+        label={copy.css.label}
         value={theme.customCss}
-        maxLength={MAX}
-        rows={14}
-        spellCheck={false}
+        onChange={(customCss) => onChange({ ...theme, customCss })}
+        max={MAX}
+        draftKey="theme"
+        nested={false}
+        note={`${css.storeNote} ${copy.css.limit(theme.customCss.length, MAX)}`}
         placeholder={copy.css.placeholder}
-        onChange={(e) => onChange({ ...theme, customCss: e.target.value })}
-        className="font-mono text-period"
       />
-      <p className="text-period text-muted-foreground tabular-nums">
-        {copy.css.limit(theme.customCss.length, MAX)}
-      </p>
     </div>
   )
 }

@@ -5,6 +5,7 @@ import {
   leafBox,
 } from '../components/blocks-theme/blocks-theme-styles'
 import { blocksThemeContent as copy } from '../data/blocks-theme'
+import { CUSTOM_CSS_FIELD } from '../section-settings'
 import { BLOCKS_KIT_SECTIONS } from './blocks-kit-types'
 import type { SectionMetadata } from './dynamic'
 import { imageField } from './framed'
@@ -451,6 +452,8 @@ export const sectionGroupShape = (extra: SectionExtra = {}) => ({
       : { entranceAnimation: inSection(S.appearance, ENTRANCE_FIELD) }),
     paddingTop: { ...inSection(S.padding, px(f.paddingTop, 240)), box: 'padding' },
     paddingBottom: { ...inSection(S.padding, px(f.paddingBottom, 240)), box: 'padding' },
+    // No default: a section without it draws exactly as before.
+    customCss: { ...CUSTOM_CSS_FIELD, box: 'css' },
   },
 })
 

@@ -227,10 +227,11 @@ describe('Blocks theme Colours settings', () => {
   it("file every block's settings under Shopify's sections: colours, then padding last", () => {
     for (const type of BLOCKS_THEME_SECTIONS) {
       const fields = components[type]?.fields ?? {}
-      const names = Object.keys(fields)
-      expect(names.at(-1), type).toBe(
-        BLOCKS_PAGE_SECTIONS.includes(type) ? 'paddingBottom' : 'padding',
-      )
+      const page = BLOCKS_PAGE_SECTIONS.includes(type)
+      // A page section ends with Custom CSS, which the panel draws as its own folded row.
+      expect(Object.keys(fields).at(-1), type).toBe(page ? 'customCss' : 'padding')
+      const names = Object.keys(fields).filter((name) => name !== 'customCss')
+      expect(names.at(-1), type).toBe(page ? 'paddingBottom' : 'padding')
       const colours = fields.colours as unknown as {
         section?: string
         flat?: boolean
@@ -244,7 +245,7 @@ describe('Blocks theme Colours settings', () => {
       const defaults = components[type]?.defaultProps as { colours?: Record<string, string> }
       expect(Object.values(defaults.colours ?? {}).every((v) => v === '')).toBe(true)
       for (const [name, field] of Object.entries(fields)) {
-        if ((field as { type: string }).type === 'slot') continue
+        if ((field as { type: string }).type === 'slot' || name === 'customCss') continue
         expect((field as { section?: string }).section, `${type}.${name}`).toBeTruthy()
       }
     }

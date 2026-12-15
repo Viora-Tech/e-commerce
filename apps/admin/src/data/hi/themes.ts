@@ -294,6 +294,21 @@ export default [
   translation(customizeContent.header, {
     logoNote: 'लोगो और फ़ेविकॉन थीम सेटिंग में हैं',
   }),
+  translation(customizeContent.css, {
+    problem: (line: number, what: string) => `लाइन ${line}: ${what}`,
+    kinds: {
+      semicolon: (near: string) => `"${near}" के बाद ; नहीं है`,
+      colon: (near: string) => `"${near}" के बाद : नहीं है`,
+      value: (near: string) => `"${near}" के बाद कुछ नहीं है`,
+      unclosed: (_near: string) => 'यह { कहीं } से बंद नहीं हुआ',
+      extra: (_near: string) => 'यह } किसी को बंद नहीं करता',
+      quote: (near: string) => `यह ${near} कहीं बंद नहीं हुआ`,
+      comment: (_near: string) => 'यह /* कमेंट कहीं */ से बंद नहीं हुआ',
+      text: (near: string) => `"${near.slice(0, 40)}" CSS नहीं है`,
+    },
+    sectionNote: 'सिर्फ़ इसी सेक्शन पर असर करता है।',
+    storeNote: 'आपके स्टोर के हर पेज पर असर करता है।',
+  }),
   translation(customizeContent.video, {
     source: (name: string) => `${name}: कहाँ से`,
     upload: 'अपलोड',

@@ -1,3 +1,5 @@
+import { customCssClass } from '../../section-settings'
+import SectionCustomCss from '../section-custom-css'
 import SectionReveal from '../section-reveal'
 import BlocksHeroBackdrop from './blocks-hero-backdrop'
 import type { SectionLookProps } from './blocks-section-frame'
@@ -33,10 +35,12 @@ export default function BlocksFooterFrame({
   backgroundImage,
   overlay,
   entranceAnimation = 'none',
+  customCss = '',
   ...layout
 }: BlocksFooterProps) {
   // Render logic
   const fill = hexColour(colours?.background) ?? hexColour(background)
+  const own = customCssClass(customCss)
   const picture = Boolean(backgroundImage?.url?.trim())
   const group = <BlocksSectionGroup content={content} {...layout} />
   // Wrapped only for a picture (the words go over it) or an entrance: a footer with neither
@@ -57,9 +61,10 @@ export default function BlocksFooterFrame({
       data-block-id={id}
       data-slot="blocks-footer"
       data-bk-root=""
-      className={`${picture ? 'relative ' : ''}bg-(--background) ${BK.body}`}
+      className={`${picture ? 'relative ' : ''}bg-(--background) ${BK.body}${own ? ` ${own}` : ''}`}
       style={{ ...colourVars({ ...colours, background: fill }), backgroundColor: fill }}
     >
+      {own ? <SectionCustomCss css={customCss} /> : null}
       <BlocksHeroBackdrop image={backgroundImage} overlay={overlay ?? 0} lazy />
       {body}
     </footer>
