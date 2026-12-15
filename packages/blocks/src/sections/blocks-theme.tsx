@@ -358,6 +358,7 @@ export function blocksThemeSections(
               url: { type: 'text', label: f.url },
             },
           }),
+          circles: inSection(S.layout, yesNo(f.circles)),
           ...leafLayout(false),
         },
       },

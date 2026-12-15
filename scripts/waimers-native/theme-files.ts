@@ -31,5 +31,5 @@ export async function readThemeFiles(tx: StoreTx, themeId: string): Promise<Them
     .select({ settings: themeImport.settings })
     .from(themeImport)
     .where(eq(themeImport.themeId, themeId))
-  return { locale, schemes, settings: { ...current, ...record?.settings } }
+  return { themeId, locale, schemes, settings: { ...current, ...record?.settings } }
 }

@@ -13,6 +13,7 @@ import { perfectMatch } from './perfect-match'
 import { promoBento } from './promo-bento'
 import { reviewsShowcase } from './reviews-showcase'
 import { shipsToday } from './ships-today'
+import { socialWall } from './social-wall'
 import { tabbedProducts } from './tabbed-products'
 
 export const CONVERTERS: Record<string, (p: LiquidProps, ctx: Ctx) => Node> = {
@@ -30,4 +31,5 @@ export const CONVERTERS: Record<string, (p: LiquidProps, ctx: Ctx) => Node> = {
   'logo-carousel': logoCarousel,
   'drop-reveal': dropReveal,
   'notes-series': notesSeries,
+  'social-wall': socialWall,
 }

@@ -171,6 +171,22 @@ name, and `--live-theme <id>` picks another). Nothing is published.
 - A posts query can now ask for one tag (`recentVisibleArticles`, the admin's `blog.recent`), and
   card posts carry their tags. At most 12 posts come back, as before.
 
+## Social wall ("From the community")
+
+- `scripts/waimers-native/convert/social-wall.ts`. Differs from live by under 1 % on a computer
+  (both rows held at their start) and on a phone.
+- New block `KitSocialPost`: one post the merchant picked, as a picture, caption, network and link.
+  Nothing is read from Instagram, X or YouTube, and nothing is made up: the five posts are the ones
+  saved in the theme.
+- The posts drift in a Marquee that follows the page's scroll, like the brand row. With motion turned
+  off in the visitor's system the row scrolls sideways instead of being cut off.
+- `BlocksSocialIcons` has a new setting, "Each icon in a round button", off by default.
+- Not built, as this page does not use them (the conversion stops if a page does): the theme's grid
+  layout, its arrows, its network tabs and its YouTube player.
+- The post pictures are files of the imported theme (`/theme-assets/<theme>/social-post-1.jpg`), not
+  of the store's Files. Deleting that theme would lose them.
+
+
 ## Unsaved edits and `convert-home.ts`
 
 - The script refused a draft that only the editor had written. `page-edits.ts` now leaves out

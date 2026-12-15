@@ -180,6 +180,7 @@ export const blocksThemeContent = {
     large: 'Large',
     caps: 'Capital letters',
     big: 'As large as a page title',
+    circles: 'Each icon in a round button',
     phoneFull: 'Full width on a phone',
     menu: 'Menu',
     heading: 'Heading',

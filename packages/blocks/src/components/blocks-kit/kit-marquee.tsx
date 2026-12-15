@@ -63,7 +63,12 @@ export default function KitMarquee({
   ) : (
     <div
       data-block-id={id}
-      className={cx('group flex overflow-hidden', softEdges && SOFT_EDGES.root)}
+      className={cx(
+        'group flex overflow-hidden',
+        softEdges && SOFT_EDGES.root,
+        // Standing still, the rest of the row is reached by scrolling it.
+        followScroll && !softEdges && 'motion-reduce:overflow-x-auto',
+      )}
       style={style}
     >
       {followScroll ? <KitMarqueeMotion /> : null}

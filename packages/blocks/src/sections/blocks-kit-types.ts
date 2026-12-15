@@ -18,6 +18,7 @@ export const BLOCKS_KIT_SECTIONS = [
   'KitBrandTile',
   'KitUnbox',
   'KitPosts',
+  'KitSocialPost',
   'KitProduct',
   'KitProductPicture',
   'KitProductLink',

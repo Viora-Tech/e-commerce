@@ -26,15 +26,18 @@ export type Ctx = {
   colours: (scheme: string) => Record<string, string>
   /** A theme setting (`settings.social_discord`, `settings.logo` …), as the theme holds it. */
   setting: (key: string) => unknown
+  /** The address of one of the theme's own files (`assets/social-post-1.jpg`), by file name. */
+  asset: (name: string) => string
 }
 
 export type ThemeFiles = {
   locale: Record<string, unknown>
   schemes: Record<string, Record<string, string>>
   settings: Record<string, unknown>
+  themeId: string
 }
 
-export function makeCtx(section: string, { locale, schemes, settings }: ThemeFiles): Ctx {
+export function makeCtx(section: string, { locale, schemes, settings, themeId }: ThemeFiles): Ctx {
   let count = 0
   const n: Ctx['n'] = (type, props = {}, children) => {
     const defaults = components[type]?.defaultProps
@@ -58,7 +61,8 @@ export function makeCtx(section: string, { locale, schemes, settings }: ThemeFil
   }
   const colours: Ctx['colours'] = (id) => schemes[id] ?? schemes['scheme-1'] ?? {}
   const setting: Ctx['setting'] = (key) => settings[key]
-  return { n, t, colours, setting }
+  const asset: Ctx['asset'] = (name) => `/theme-assets/${themeId}/${encodeURIComponent(name)}`
+  return { n, t, colours, setting, asset }
 }
 
 /** Plain text safe inside rich text. */

@@ -31,6 +31,7 @@ const SKIPS: Record<string, string> = {
   KitPosts: 'a Blocks kit block that takes its place from the group around it',
   KitPostCard: 'the card of a Posts block, which gives it its place',
   KitPostText: 'a piece of the Post card around it',
+  KitSocialPost: 'a Blocks kit block that takes its place from the group around it',
   KitBrandTile: 'a Blocks kit block that takes its place from the group around it',
   KitOrbitItem: 'a product of an Orbit, which gives it its place',
   KitTile: 'a tile of a Mosaic, which gives it its place',

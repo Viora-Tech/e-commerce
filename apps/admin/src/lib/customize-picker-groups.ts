@@ -31,6 +31,7 @@ export const BUILD_PARTS = [
       'KitBrandTile',
       'KitUnbox',
       'KitPosts',
+      'KitSocialPost',
       'KitProduct',
       'KitProductPicture',
       'KitProductLink',
