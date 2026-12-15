@@ -13,14 +13,26 @@ const variants = {
 const thumbhash = '1QcSHQRnh493V4dIh4eXh1h4kJUI'
 
 describe('<Picture>', () => {
-  it('serves AVIF and WebP at every generated width, with the ThumbHash behind the img', () => {
+  it('serves AVIF and WebP at every generated width', () => {
     const html = renderToStaticMarkup(
       <Picture image={{ url: 'https://cdn.test/a.jpg', alt: null, variants, thumbhash }} alt="A" />,
     )
     expect(html).toContain('type="image/avif"')
     expect(html).toContain('https://cdn.test/a-320.avif 320w, https://cdn.test/a-1280.avif 1280w')
     expect(html).toContain('loading="lazy"')
-    expect(html).toContain('background-image:url(data:image/png')
+  })
+
+  it('puts the ThumbHash behind an eager picture only: each one is kilobytes of the page', () => {
+    const draw = (loading?: 'eager') =>
+      renderToStaticMarkup(
+        <Picture
+          image={{ url: 'https://cdn.test/a.jpg', alt: null, variants, thumbhash }}
+          alt="A"
+          loading={loading}
+        />,
+      )
+    expect(draw('eager')).toContain('background-image:url(data:image/png')
+    expect(draw()).not.toContain('background-image')
   })
 
   it('`fill` takes the wrapper out of layout, so `height: 100%` still reaches the container', () => {
@@ -35,6 +47,7 @@ describe('<Picture>', () => {
       <Picture
         image={{ url: 'https://cdn.test/a.jpg', alt: null, variants, thumbhash }}
         alt=""
+        loading="eager"
         placeholder={false}
       />,
     )
@@ -46,6 +59,7 @@ describe('<Picture>', () => {
       <Picture
         image={{ url: 'https://cdn.test/a.jpg', alt: null, thumbhash }}
         alt=""
+        loading="eager"
         style={{ objectPosition: '20% 80%' }}
       />,
     )
@@ -55,7 +69,11 @@ describe('<Picture>', () => {
 
   it('draws no blur under a picture that may be transparent (it shows through as a halo)', () => {
     const html = renderToStaticMarkup(
-      <Picture image={{ url: 'https://cdn.test/mouse.png', alt: null, thumbhash }} alt="" />,
+      <Picture
+        image={{ url: 'https://cdn.test/mouse.png', alt: null, thumbhash }}
+        alt=""
+        loading="eager"
+      />,
     )
     expect(html).not.toContain('background-image')
   })
