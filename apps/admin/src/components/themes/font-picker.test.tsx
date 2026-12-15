@@ -26,6 +26,9 @@ describe('FontPicker (frame 33)', () => {
     const theme = await screen.findByRole('group', { name: copy.inTheme })
     expect(theme.textContent).toContain(THEME_FONTS.archivo.label)
     expect(theme.textContent).toContain(THEME_FONTS.figtree.label)
+    // One tick per row: the one the shared list item draws itself.
+    const chosen = screen.getByRole('option', { name: THEME_FONTS.archivo.label })
+    expect(chosen.querySelectorAll('svg')).toHaveLength(1)
     await user.type(screen.getByPlaceholderText(copy.search), THEME_FONTS.figtree.label)
     await user.click(screen.getByRole('option', { name: THEME_FONTS.figtree.label }))
     expect(onChange).toHaveBeenCalledWith('figtree')
