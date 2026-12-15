@@ -11,6 +11,8 @@ export const blocksCardContent = {
     product: 'Product (empty inside a grid)',
     status: 'Say sold out or pre-order',
     plate: 'Small picture on a white plate',
+    hairline: 'Thin line round it',
+    roomy: 'Price and share saved a size larger, always in full',
     blocks: 'Blocks',
     ratio: 'Picture shape',
     square: 'Square',

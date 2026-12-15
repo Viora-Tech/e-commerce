@@ -26,8 +26,8 @@ describe('the Blocks kit in the Add panel', () => {
     ])
   })
 
-  it('keeps all twenty-seven kit blocks in one group', () => {
+  it('keeps all twenty-eight kit blocks in one group', () => {
     const all = BUILD_PARTS.flatMap((p) => [...p.types])
-    expect(pickerGroups(all).map((g) => [g.id, g.types.length])).toEqual([['buildYourOwn', 27]])
+    expect(pickerGroups(all).map((g) => [g.id, g.types.length])).toEqual([['buildYourOwn', 28]])
   })
 })

@@ -48,6 +48,7 @@ export const blocksSectionsContent = {
     layout: 'Layout',
     grid: 'Grid',
     carousel: 'Carousel',
+    row: 'One row',
     columns: 'Columns',
     phoneColumns: 'Columns on phone',
     gap: 'Gap',

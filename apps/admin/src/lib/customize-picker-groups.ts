@@ -29,6 +29,7 @@ export const BUILD_PARTS = [
       'KitOrbit',
       'KitHeadline',
       'KitBrandTile',
+      'KitUnbox',
       'KitProduct',
       'KitProductPicture',
       'KitProductLink',

@@ -80,6 +80,7 @@ export const addSectionContent = {
       KitHeadline: 'A heading with one word marked in colour, which can roll through other words',
       KitBrandTile:
         'A brand’s picture over its name, linked to its collection, for a Marquee or a Grid',
+      KitUnbox: 'A gift box that opens as the page scrolls, with your products flying out of it',
       KitMosaic: 'Picture and clip tiles of different sizes that fit together, each one a link',
       KitRating: 'Your store’s star rating from the Reviews app, or one you type',
       KitReviewCards: 'Published reviews as cards, in a grid, a swiping row or a moving wall',

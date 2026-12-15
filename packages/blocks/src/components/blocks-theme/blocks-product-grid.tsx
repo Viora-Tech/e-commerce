@@ -4,9 +4,15 @@ import { asSlot, type SlotRender } from '../../slot-types'
 import type { CardProduct } from '../../types'
 import BlocksCardHint from './blocks-card-hint'
 import BlocksCardProvider from './blocks-card-provider'
-import { CAROUSEL, CAROUSEL_ITEM, GRID_COLUMNS, GRID_PHONE } from './blocks-commerce-styles'
+import {
+  CAROUSEL,
+  CAROUSEL_ITEM,
+  GRID_COLUMNS,
+  GRID_PHONE,
+  PRODUCT_ROW,
+} from './blocks-commerce-styles'
 
-export type ProductGridLayout = 'grid' | 'carousel'
+export type ProductGridLayout = 'grid' | 'carousel' | 'row'
 
 type BlocksProductGridProps = {
   /** The grid's card: one Product card block tree, repeated for every product. */
@@ -34,7 +40,8 @@ const sizesFor = (columns: number, phone: number) =>
 
 /**
  * Product cards from a collection, as a grid (2 to 6 columns, 1 or 2 on a phone) or a carousel
- * (one row that scrolls sideways and snaps, no script). Every cell draws the same card block tree
+ * (one row that scrolls sideways and snaps, no script), or a row whose cards share the width and
+ * scroll only when they run out of room. Every cell draws the same card block tree
  * (the grid's one Product card) with that cell's product, as Shopify Horizon's product list does.
  * Stand-in cards fill it in the editor when the store has no products to show.
  */
@@ -70,6 +77,14 @@ export default function BlocksProductGrid({
     <div data-slot="product-carousel" className={CAROUSEL.track} style={style}>
       {items.map((product, i) => (
         <div key={product?.id ?? i} className={`${CAROUSEL.item} ${CAROUSEL_ITEM[cols]}`}>
+          <GridCell card={Card} product={product} editing={editing} sizes={sizes} />
+        </div>
+      ))}
+    </div>
+  ) : layout === 'row' ? (
+    <div data-slot="product-row" className={PRODUCT_ROW.track} style={style}>
+      {items.map((product, i) => (
+        <div key={product?.id ?? i} className={PRODUCT_ROW.item}>
           <GridCell card={Card} product={product} editing={editing} sizes={sizes} />
         </div>
       ))}

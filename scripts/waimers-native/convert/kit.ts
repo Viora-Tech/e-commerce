@@ -24,14 +24,17 @@ export type Ctx = {
   t: (key: string) => string
   /** A colour scheme's colours from the theme settings (`background`, `text`, `text_muted`, `button` …). */
   colours: (scheme: string) => Record<string, string>
+  /** A theme setting (`settings.social_discord`, `settings.logo` …), as the theme holds it. */
+  setting: (key: string) => unknown
 }
 
 export type ThemeFiles = {
   locale: Record<string, unknown>
   schemes: Record<string, Record<string, string>>
+  settings: Record<string, unknown>
 }
 
-export function makeCtx(section: string, { locale, schemes }: ThemeFiles): Ctx {
+export function makeCtx(section: string, { locale, schemes, settings }: ThemeFiles): Ctx {
   let count = 0
   const n: Ctx['n'] = (type, props = {}, children) => {
     const defaults = components[type]?.defaultProps
@@ -54,7 +57,8 @@ export function makeCtx(section: string, { locale, schemes }: ThemeFiles): Ctx {
     return typeof value === 'string' ? value : ''
   }
   const colours: Ctx['colours'] = (id) => schemes[id] ?? schemes['scheme-1'] ?? {}
-  return { n, t, colours }
+  const setting: Ctx['setting'] = (key) => settings[key]
+  return { n, t, colours, setting }
 }
 
 /** Plain text safe inside rich text. */

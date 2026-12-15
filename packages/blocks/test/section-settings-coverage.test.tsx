@@ -26,6 +26,8 @@ const SKIPS: Record<string, string> = {
   KitReviewWrite: 'a Blocks kit block that takes its place from the group around it',
   KitOrbit: 'a Blocks kit block that takes its place from the group around it',
   KitHeadline: 'a Blocks kit block that takes its place from the group around it',
+  KitUnbox: 'a Blocks kit block that takes its place from the group around it',
+  KitUnboxBox: 'the box of an Unboxing, which gives it its place',
   KitBrandTile: 'a Blocks kit block that takes its place from the group around it',
   KitOrbitItem: 'a product of an Orbit, which gives it its place',
   KitTile: 'a tile of a Mosaic, which gives it its place',

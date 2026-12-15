@@ -179,6 +179,7 @@ export const blocksThemeContent = {
     medium: 'Medium',
     large: 'Large',
     caps: 'Capital letters',
+    big: 'As large as a page title',
     phoneFull: 'Full width on a phone',
     menu: 'Menu',
     heading: 'Heading',

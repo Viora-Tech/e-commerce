@@ -203,6 +203,7 @@ export function blocksThemeSections(
           ...leafLayout(true),
           size: preset(),
           caps: inSection(S.layout, yesNo(f.caps)),
+          big: inSection(S.layout, yesNo(f.big)),
         },
       },
       { text: copy.defaults.heading, ...leafDefaults(true), size: 'h3' },

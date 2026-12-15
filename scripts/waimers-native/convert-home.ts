@@ -20,11 +20,12 @@ import {
   saveTemplateDraft,
   type TemplateData,
 } from '@commerce/core'
-import { createDb, store, themeFile, withStore } from '@commerce/db'
-import { and, eq } from 'drizzle-orm'
+import { createDb, store, withStore } from '@commerce/db'
+import { eq } from 'drizzle-orm'
 import { CONVERTERS } from './convert'
 import { blockDefaults, type LiquidProps, makeCtx, type Node } from './convert/kit'
 import { pageEdits } from './page-edits'
+import { readThemeFiles } from './theme-files'
 
 const DRAFT_NAME = 'Waimers native (draft)'
 const STORE_SLUG = 'waimers'
@@ -63,26 +64,7 @@ async function main() {
   await withStore(app, storeId, async (tx) => {
     const draft = (await listThemes(tx)).find((t) => t.name === DRAFT_NAME && t.role !== 'main')
     if (!draft) throw new Error('convert-home: run seed-draft.ts --apply first')
-    const read = async (path: string) => {
-      const [row] = await tx
-        .select({ body: themeFile.body })
-        .from(themeFile)
-        .where(and(eq(themeFile.themeId, draft.id), eq(themeFile.path, path)))
-      // Shopify JSON files may open with a /* … */ banner.
-      return row?.body
-        ? (JSON.parse(row.body.replace(/^\s*\/\*[\s\S]*?\*\//, '')) as Record<string, unknown>)
-        : {}
-    }
-    const locale = await read('locales/en.default.json')
-    const settings = await read('config/settings_data.json')
-    const current = (
-      typeof settings.current === 'string'
-        ? (settings.presets as Record<string, unknown>)?.[settings.current]
-        : settings.current
-    ) as { color_schemes?: Record<string, { settings: Record<string, string> }> } | undefined
-    const schemes = Object.fromEntries(
-      Object.entries(current?.color_schemes ?? {}).map(([id, s]) => [id, s.settings]),
-    )
+    const files = await readThemeFiles(tx, draft.id)
     const loaded = await loadTemplate(tx, draft.id, 'home', '', {})
     const edited = await loadTemplate(tx, draft.id, 'home', '', { withDraft: true })
     // Opening Customize can save a draft of looked-up numbers and filled-in defaults; nobody's edit.
@@ -108,7 +90,7 @@ async function main() {
       const type = String(original.props.sectionType)
       const convert = CONVERTERS[type]
       if (!convert) throw new Error(`convert-home: no converter for "${type}" yet`)
-      const tree = convert(original.props as LiquidProps, makeCtx(key, { locale, schemes }))
+      const tree = convert(original.props as LiquidProps, makeCtx(key, files))
       tree.props.id = twinId(key)
       tree.props._name = original.props._name
       content = content.filter((s) => s.props.id !== twinId(key))

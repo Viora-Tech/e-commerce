@@ -115,10 +115,12 @@ function cardLeaves(): Record<string, ComponentConfig> {
           }),
           blend: C(yesNo(cc.fields.blend)),
           plate: C(yesNo(cc.fields.plate)),
+          // Added later with no default, as are the price's larger line below.
+          outline: L(yesNo(cc.fields.hairline)),
         },
       },
       { hover: 'swap', scrub: false, scrubLook: 'dots', pictures: 2, blend: false, plate: false },
-      ({ puck, hover, scrub, scrubLook, blend, plate }) => (
+      ({ puck, hover, scrub, scrubLook, blend, plate, outline }) => (
         <BlocksCardImage
           editing={isEditing(puck)}
           hover={hover as CardImageHover}
@@ -126,6 +128,7 @@ function cardLeaves(): Record<string, ComponentConfig> {
           scrubLook={scrubLook === 'strip' ? 'strip' : 'dots'}
           blend={blend === true}
           plate={plate === true}
+          outline={outline === true}
         />
       ),
     ),
@@ -181,6 +184,7 @@ function cardLeaves(): Record<string, ComponentConfig> {
           showCompare: C(yesNo(cc.fields.showCompare)),
           saving: C(yesNo(cc.fields.saving)),
           showFrom: C(yesNo(cc.fields.showFrom)),
+          roomy: L({ ...yesNo(cc.fields.roomy), visibleIf: { field: 'saving', is: true } }),
           size: size(cc.fields.size),
           font: L(
             segments(cc.fields.font, [
@@ -201,11 +205,12 @@ function cardLeaves(): Record<string, ComponentConfig> {
         status: false,
         ...leafDefaults(false),
       },
-      ({ puck, showCompare, saving, showFrom, size: s, font, status }) => (
+      ({ puck, showCompare, saving, showFrom, roomy, size: s, font, status }) => (
         <BlocksCardPrice
           editing={isEditing(puck)}
           showCompare={showCompare !== false}
           saving={saving === true}
+          roomy={roomy === true}
           showFrom={showFrom !== false}
           size={s as 'small'}
           font={font === 'heading' ? 'heading' : 'body'}

@@ -16,6 +16,8 @@ type BlocksCardPriceProps = {
   saving?: boolean | undefined
   /** "From" before the lowest price when the variants' prices differ. */
   showFrom?: boolean | undefined
+  /** With `saving`: a size larger, the compare at price kept on a phone, going onto a new line. */
+  roomy?: boolean | undefined
   font?: 'body' | 'heading' | undefined
   /** "Sold out" in place of the price, and "Pre-order" before it. */
   status?: boolean | undefined
@@ -28,6 +30,7 @@ export default function BlocksCardPrice({
   showCompare = true,
   saving = false,
   showFrom = true,
+  roomy = false,
   font = 'body',
   status = false,
 }: BlocksCardPriceProps) {
@@ -40,7 +43,7 @@ export default function BlocksCardPrice({
   if (!product) return null
 
   // Render logic
-  const extra = `${saving ? ` ${PRICE.saving}` : ''}${font === 'heading' ? ` ${PRICE.headingFont}` : ''}`
+  const extra = `${saving ? ` ${PRICE.saving}${roomy ? ` ${PRICE.roomy}` : ''}` : ''}${font === 'heading' ? ` ${PRICE.headingFont}` : ''}`
   const sizeClass = PRICE.sizes[size] ?? PRICE.sizes.small
 
   const gone = status && product !== 'sample' && product.available <= 0 && !product.preorder

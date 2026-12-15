@@ -9,10 +9,12 @@ export type BlocksHeadingProps = {
   size: TypePreset
   /** In capitals, whatever the theme does with this heading. */
   caps?: boolean | undefined
+  /** As large as a page title while it stays the heading it is (2.5 rem, 3 on a computer). */
+  big?: boolean | undefined
 }
 
 /** A heading in the theme's heading font. */
-export default function BlocksHeading({ id, text, size, caps }: BlocksHeadingProps) {
+export default function BlocksHeading({ id, text, size, caps, big }: BlocksHeadingProps) {
   // Render logic
   const preset = presetOf(size, 'h3')
   const Tag = preset
@@ -21,7 +23,7 @@ export default function BlocksHeading({ id, text, size, caps }: BlocksHeadingPro
   return (
     <Tag
       data-block-id={id}
-      className={`${BK.heading} ${HEADING_SIZE[preset]}${caps ? ' uppercase!' : ''}`}
+      className={`${BK.heading} ${HEADING_SIZE[preset]}${caps ? ' uppercase!' : ''}${big ? ' text-[2.5rem]! leading-[1.2]! md:text-5xl!' : ''}`}
     >
       {text}
     </Tag>

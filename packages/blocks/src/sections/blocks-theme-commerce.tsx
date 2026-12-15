@@ -163,6 +163,7 @@ export function blocksCommerceLeaves(options: Options): Record<string, Component
             segments(sc.fields.layout, [
               ['grid', sc.fields.grid],
               ['carousel', sc.fields.carousel],
+              ['row', sc.fields.row],
             ]),
           ),
           columns: L({ type: 'number', label: sc.fields.columns, min: 2, max: 6 }),

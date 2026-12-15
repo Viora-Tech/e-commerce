@@ -28,6 +28,7 @@ import { blocksKitProduct, type ProductDetailLoader } from './blocks-kit-product
 import { blocksKitSection } from './blocks-kit-section'
 import { blocksKitSocial } from './blocks-kit-social'
 import { blocksKitStore, type ProductCountLoader } from './blocks-kit-store'
+import { blocksKitUnbox } from './blocks-kit-unbox'
 import type { CollectionLoader, SingleProductLoader } from './library'
 
 /**
@@ -79,6 +80,7 @@ export function blocksKitSections(
     ...blocksKitMosaic(options),
     ...blocksKitOrbit(options),
     ...blocksKitBrand(options),
+    ...blocksKitUnbox(),
     ...blocksKitSocial(options.loadReviews),
     ...blocksKitStore(options),
     ...blocksKitProduct(options.loadProductDetail),

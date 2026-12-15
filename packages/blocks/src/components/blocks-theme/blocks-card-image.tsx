@@ -24,6 +24,8 @@ type BlocksCardImageProps = {
   blend?: boolean | undefined
   /** A small whole picture on a white plate, for a card laid out as a row. */
   plate?: boolean | undefined
+  /** A hairline round it. */
+  outline?: boolean | undefined
 }
 
 /** The pointer's share of the box's width as a picture index. */
@@ -45,6 +47,7 @@ export default function BlocksCardImage({
   scrubLook = 'dots',
   blend = false,
   plate = false,
+  outline = false,
 }: BlocksCardImageProps) {
   // Hooks
   const scope = useCardScope()
@@ -63,7 +66,7 @@ export default function BlocksCardImage({
   if (!product) return null
 
   // Render logic
-  const box = `${MEDIA.box} ${CARD_RATIO[scope.ratio] ?? CARD_RATIO.square} ${CARD_RADIUS[scope.radius] ?? ''} ${hover === 'zoom' ? MEDIA.zoom : ''}${blend ? ` ${MEDIA_BLEND}` : ''}${plate ? ` ${MEDIA_PLATE}` : ''}`
+  const box = `${MEDIA.box} ${CARD_RATIO[scope.ratio] ?? CARD_RATIO.square} ${CARD_RADIUS[scope.radius] ?? ''} ${hover === 'zoom' ? MEDIA.zoom : ''}${blend ? ` ${MEDIA_BLEND}` : ''}${plate ? ` ${MEDIA_PLATE}` : ''}${outline ? ` ${MEDIA.line}` : ''}`
   if (product === 'sample') {
     return (
       <div data-card-media="" className={box}>

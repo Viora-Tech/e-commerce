@@ -141,6 +141,26 @@ name, and `--live-theme <id>` picks another). Nothing is published.
   sides there, so most brands cannot be seen.
 - The theme's "Logos only" and "Press" displays are not built; the converter stops on them.
 
+## Unboxing reveal ("Straight out of the box")
+
+- `scripts/waimers-native/convert/drop-reveal.ts`. Differs from live by 4.3 % on a computer and
+  5.9 % on a phone (about 1 px lower, names break a word earlier). Those numbers are the plain row;
+  the film was compared by eye at six scroll positions.
+- New blocks: `KitUnbox` (the pinned film; blocks before the box come in first, those after it last)
+  and `KitUnboxBox` (the gift box, holding one Product grid). `unbox-timeline.ts` holds the timing,
+  `unbox-play.ts` moves things. It plays from 47 rem wide with motion on; the editor, phones and
+  reduced motion get the plain words, products and button. A link in the row that takes the keyboard
+  is shown in its place.
+- New optional settings: Product grid layout "One row", Card image thin line, Card price roomy,
+  Heading as large as a page title.
+- Fixed: in an imported theme, a product card picture that is not square stopped short of its box
+  (the theme's `img { height: auto }` won).
+- Differs: the heading comes in whole, not word by word. A sold-out product shows no share saved.
+- Finding, not changed: our Liquid engine gives `5 | divided_by: 2` as 2.5, Shopify gives 2. With an
+  even number of products live therefore has no "big one" in the row; the block does the same.
+- `scripts/waimers-native/theme-files.ts` reads the theme's words, colours and settings (the box
+  front uses its logo).
+
 ## Unsaved edits and `convert-home.ts`
 
 - The script refused a draft that only the editor had written. `page-edits.ts` now leaves out

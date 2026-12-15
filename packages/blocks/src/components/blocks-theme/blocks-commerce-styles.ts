@@ -77,6 +77,12 @@ export const CAROUSEL = {
     'flex snap-x snap-mandatory gap-(--grid-gap) overflow-x-auto overscroll-x-contain pb-2 [scrollbar-width:thin]',
   item: 'shrink-0 snap-start',
 }
+/** Every card in one row, sharing its width (180 to 320 px each); it scrolls when they do not fit. */
+export const PRODUCT_ROW = {
+  track:
+    'flex snap-x snap-mandatory gap-(--grid-gap) overflow-x-auto overscroll-x-contain pb-4! [scrollbar-color:var(--border)_transparent] [scrollbar-width:thin]',
+  item: 'max-w-80 min-w-[11.25rem] flex-[1_0_11.25rem] snap-start',
+}
 export const CAROUSEL_ITEM: Record<number, string> = {
   2: 'basis-[80%] md:basis-[calc((100%-var(--grid-gap))/2)]',
   3: 'basis-[70%] md:basis-[calc((100%-2*var(--grid-gap))/3)]',
