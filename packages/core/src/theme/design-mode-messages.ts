@@ -110,6 +110,9 @@ export type DesignModeHovered = { type: 'theme-design:hovered'; sectionId: strin
 /** A Layers row hovered in the editor: outline its section in the page (null: none). */
 export type DesignModeHover = { type: 'theme-design:hover'; sectionId: string | null }
 
+/** The Preview button beside a section's Animation: play that entrance once on the page. */
+export type DesignModePlay = { type: 'theme-design:play'; sectionId: string; animation: string }
+
 /**
  * Our own themes: the editor wrote its drafts. The page fetches itself again (keeping its scroll)
  * only when it has to: `full` (a section was added, removed, moved or shown since the last
@@ -179,6 +182,7 @@ export type DesignModeMessage =
   | DesignModeAdd
   | DesignModeHovered
   | DesignModeHover
+  | DesignModePlay
   | DesignModeRefresh
   | DesignModeSectionRender
   | DesignModeText
@@ -193,6 +197,7 @@ const TYPES = new Set([
   'theme-design:add',
   'theme-design:hovered',
   'theme-design:hover',
+  'theme-design:play',
   'theme-design:refresh',
   'theme-design:section',
   'theme-design:text',

@@ -125,6 +125,8 @@ export const ThemeSchema = z.object({
       pageWidth: z.number().int().min(960).max(1920),
       /** Multiplier on the section rhythm (the larger spacing steps). */
       sectionSpacing: z.number().min(0.5).max(1.5),
+      /** False: no section plays its entrance animation. Absent (every older theme): they play. */
+      animations: z.boolean().optional(),
     })
     .default(DEFAULT_LAYOUT),
   buttons: z

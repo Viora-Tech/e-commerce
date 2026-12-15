@@ -12,7 +12,7 @@ import type { PuckAction } from '@puckeditor/core'
 import { type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
-import { requestAskAi } from './customize-canvas-events'
+import { onPlayAnimation, requestAskAi } from './customize-canvas-events'
 import { type CustomizeDoc, MAIN_ZONE } from './customize-doc'
 import { sectionName } from './customize-insert'
 import { anchorInFrame, useRequestInsert } from './customize-insert-context'
@@ -257,10 +257,15 @@ export function useThemeScriptsFrame(
       if (hover.from !== 'tree') return
       post({ type: 'theme-design:hover', sectionId: toSection(hover.id) })
     })
+    const stopPlaying = onPlayAnimation(({ blockId, animation }) => {
+      const sectionId = toSection(blockId)
+      if (sectionId) post({ type: 'theme-design:play', sectionId, animation })
+    })
     window.addEventListener('message', handleMessage)
     return () => {
       window.removeEventListener('message', handleMessage)
       unsubscribe()
+      stopPlaying()
     }
   }, [frame, origin, dispatch, setFocus, requestInsert])
 

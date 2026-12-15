@@ -1,5 +1,6 @@
 'use client'
 
+import { playEntrance } from '@commerce/blocks/entrance'
 import {
   type DesignAction,
   type DesignModeSelection,
@@ -184,6 +185,8 @@ export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDes
       if (event.origin !== adminOrigin || !isDesignModeMessage(event.data)) return
       const data = event.data
       if (data.type === 'theme-design:hover') overlay.setHover(data.sectionId)
+      if (data.type === 'theme-design:play')
+        playEntrance(document.getElementById(`shopify-section-${data.sectionId}`), data.animation)
       if (data.type === 'theme-design:refresh') ownCanvas?.written(data)
       if (data.type === 'theme-design:text') ownCanvas?.text(data)
       if (data.type === 'theme-design:section') void ownCanvas?.section(data)

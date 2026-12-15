@@ -335,6 +335,8 @@ export const themesContent = {
     pageWidth: 'Page width',
     sectionSpacing: 'Section spacing',
     roundedSections: 'Rounded sections',
+    animations: 'Section animations',
+    animationsHelp: 'Off stops every section from animating as it scrolls into view.',
     inputRadius: 'Input corner radius',
     borderWidth: 'Border thickness',
   },

@@ -9,6 +9,7 @@
  * is always the admin's window.
  */
 
+import { playEntrance } from '@commerce/blocks/entrance'
 import { fieldForClick } from './customize-field-target'
 
 export type FieldFocusRequest = {
@@ -28,6 +29,10 @@ export type AskAiRequest = {
   ask?: string | undefined
 }
 
+/** Play a section's entrance animation once on the canvas. */
+type PlayRequest = { blockId: string; animation: string }
+
+const PLAY_EVENT = 'customize:play-animation'
 const FIELD_EVENT = 'customize:focus-field'
 const ASK_AI_EVENT = 'customize:ask-ai'
 
@@ -53,6 +58,24 @@ export function requestAskAi(request: AskAiRequest): void {
 
 export function onAskAi(handler: (request: AskAiRequest) => void): () => void {
   return listen(ASK_AI_EVENT, handler)
+}
+
+/**
+ * The Preview button beside Animation: plays the entrance on the canvas. The drawn canvas is this
+ * window's own frame, played here; the store-page canvas is another origin, told by message
+ * (`useThemeScriptsFrame`).
+ */
+export function requestPlayAnimation(request: PlayRequest): void {
+  const frame = document.querySelector<HTMLIFrameElement>('#main iframe')
+  playEntrance(
+    frame?.contentDocument?.querySelector(`[data-puck-component="${CSS.escape(request.blockId)}"]`),
+    request.animation,
+  )
+  window.dispatchEvent(new CustomEvent(PLAY_EVENT, { detail: request }))
+}
+
+export function onPlayAnimation(handler: (request: PlayRequest) => void): () => void {
+  return listen(PLAY_EVENT, handler)
 }
 
 /** Elements whose words are one field: headings, paragraphs, buttons, links, list items. */

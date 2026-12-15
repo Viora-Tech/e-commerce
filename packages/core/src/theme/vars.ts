@@ -113,6 +113,7 @@ export function themeRootAttrs(theme: Theme): Record<string, string> {
     // line on cards and the card under the price at once when the embed goes off.
     ...emiRootAttrs(theme),
     'data-cart': theme.cart.type,
+    'data-section-animations': theme.layout.animations === false ? 'off' : 'on',
   }
 }
 
