@@ -22,6 +22,7 @@ import {
 import { and, eq, inArray, or, sql } from 'drizzle-orm'
 import type { StoreContext } from '../context'
 import { deleteFulfillmentOrders } from './fulfillment-orders'
+import { clearReplacementLinks } from './replacement-links'
 
 /**
  * How many uses each discount gets back when its usage rows go: one per row,
@@ -45,7 +46,7 @@ const idList = (ids: readonly string[]) =>
  * given back to the code), GST documents WITHOUT a number (queue drafts, packing slips,
  * confirmations; numbered ones must stay and the caller refuses before this), parcels,
  * shipments, refunds, payments, notifications, notes, lines, the order's outbox events and its
- * cart upsell / rollout A/B events. Unlinked and kept (history and balances): gift card ledger
+ * cart upsell / rollout A/B events, and its replacement link. Unlinked and kept (history and balances): gift card ledger
  * rows and cards, marketing and automation runs, inbox conversation attribution. Tables whose
  * foreign key cascades (courier orders, shared-box links, draft seen, experiment events,
  * affiliate commissions, review requests) or sets null (store credit and loyalty entries,
@@ -55,6 +56,9 @@ export async function purgeOrderRows(ctx: StoreContext, ids: readonly string[]):
   const { tx, storeId } = ctx
   if (ids.length === 0) return
   const orderIds = [...ids]
+
+  // "Mark as replacement": the order left behind is an ordinary order again.
+  await clearReplacementLinks(ctx, orderIds)
 
   const paymentIds = (
     await tx

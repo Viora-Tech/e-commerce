@@ -323,6 +323,18 @@ export * from './order/recompute'
 export * from './order/refresh-gst'
 export * from './order/refund'
 export * from './order/refund-routes'
+export {
+  MarkReplacementSchema,
+  markReplacement,
+  ReplacementDetailsSchema,
+  ReplacementNotAllowed,
+  type ReplacementView,
+  removeReplacement,
+  replacementCandidates,
+  replacementView,
+  updateReplacement,
+} from './order/replacement'
+export * from './order/replacement-sql'
 export * from './order/restore-order'
 export * from './order/routing-settings'
 export * from './order/sale-cost-backfill'

@@ -27,6 +27,7 @@ import {
   paysOnlineAtCheckout,
   UNFULFILLED_STATUSES,
 } from './aggregate-status'
+import { refreshCarriedOver } from './replacement-links'
 
 type OrderRow = typeof order.$inferSelect
 
@@ -168,6 +169,7 @@ export async function recomputeOrderStatuses(
       next.paymentStatus !== before.paymentStatus ||
       next.fulfillmentStatus !== before.fulfillmentStatus
     if (changed) await ctx.tx.update(order).set(next).where(eq(order.id, orderId))
+    await refreshCarriedOver(ctx, orderId)
     return { before, after: next, changed, becamePaid: false, becameFulfilled: false }
   }
 
@@ -265,5 +267,7 @@ export async function recomputeOrderStatuses(
     })
   }
 
+  // A replacement order, or the one it replaced: how much of it is old money may have moved.
+  await refreshCarriedOver(ctx, orderId)
   return { before, after, changed, becamePaid, becameFulfilled }
 }

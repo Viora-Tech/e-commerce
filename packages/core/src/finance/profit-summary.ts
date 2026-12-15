@@ -24,7 +24,16 @@ export function basketSizeOf(units: number): BasketSize {
 }
 
 /** One order as the averages need it. */
-export type ProfitSample = { profitPaise: number; units: number; estimated: boolean }
+export type ProfitSample = {
+  profitPaise: number
+  units: number
+  estimated: boolean
+  /**
+   * False for a replacement order with no new money (order/replacement-sql.ts): its profit counts,
+   * but it is not one more order or basket.
+   */
+  countsAsOrder?: boolean
+}
 
 export type ProfitAverages = {
   orders: number
@@ -40,14 +49,15 @@ const avg = (sum: number, count: number) => (count > 0 ? Math.round(sum / count)
 
 /** PROFIT_AVERAGES over a set of orders. */
 export function profitAverages(samples: readonly ProfitSample[]): ProfitAverages {
+  const orders = samples.filter((s) => s.countsAsOrder !== false).length
   const profitPaise = samples.reduce((n, s) => n + s.profitPaise, 0)
   const units = samples.reduce((n, s) => n + Math.max(0, s.units), 0)
   return {
-    orders: samples.length,
+    orders,
     estimatedOrders: samples.filter((s) => s.estimated).length,
     units,
     profitPaise,
-    perOrderPaise: avg(profitPaise, samples.length),
+    perOrderPaise: avg(profitPaise, orders),
     perUnitPaise: avg(profitPaise, units),
     byBasket: BASKET_SIZES.map((size) => {
       const group = samples.filter((s) => s.units > 0 && basketSizeOf(s.units) === size)

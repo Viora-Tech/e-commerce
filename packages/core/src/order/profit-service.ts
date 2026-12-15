@@ -13,6 +13,7 @@ import {
   gstRegistration,
   order,
   orderLine,
+  orderReplacement,
   payment,
   product,
   refund,
@@ -127,9 +128,12 @@ async function factsFor(tx: StoreTx, ids: string[]): Promise<ProfitFacts[]> {
       taxRegime: order.taxRegime,
       paymentStatus: order.paymentStatus,
       fulfillmentStatus: order.fulfillmentStatus,
+      carriedOverPaise: order.carriedOverPaise,
+      supplierCreditPaise: orderReplacement.supplierCreditPaise,
       importedRefundPaise: sql<number | null>`(${order.importMeta} ->> 'refundedPaise')::int`,
     })
     .from(order)
+    .leftJoin(orderReplacement, eq(orderReplacement.orderId, order.id))
     .where(inArray(order.id, ids))
   const lines = await tx
     .select({
@@ -275,6 +279,8 @@ async function factsFor(tx: StoreTx, ids: string[]): Promise<ProfitFacts[]> {
         })),
         rtoPaise: returned.reduce((n, r) => n + (r.courierCostPaise ?? 0), 0),
         feeGstClaimable: claimable,
+        carriedOverPaise: o.carriedOverPaise,
+        supplierCreditPaise: o.supplierCreditPaise ?? 0,
       },
     ]
   })

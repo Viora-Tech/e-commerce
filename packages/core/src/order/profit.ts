@@ -2,7 +2,7 @@
  *   parseProfitCosts, withProfitCosts, allocateProfit, paymentFee, methodRateIdOf,
  *   STANDARD_METHOD_FEES, FEE_TABLE_GATEWAYS, feeTableOf, gatewayMethodRate,
  *   unitsBackInStock, refundedOnRecord, isForeignPayment, settledBaseOf, conversionDifference,
- *   paymentReceived
+ *   paymentReceived, keptPaise
  * WHAT:  What an order actually earned, and the fee rates the merchant pays that it needs.
  *        Pure, no database: safe for client components (`@commerce/core/profit`).
  * WHY:   Margin is what a merchant decides prices and ads on. Shopify cannot show it for
@@ -21,6 +21,11 @@
  *                        Shopify, or placed before Charge GST was on) still sold at prices
  *                        with GST inside: profit-service works it out from each line's GST
  *                        rate (profit-gst.ts) and flags it (gstEstimated)
+ *                        A replacement order ("Mark as replacement", order/replacement.ts)
+ *                        counts only its new money: kept less `carriedOverPaise`, the part paid
+ *                        with the replaced order's money, which that order already counts
+ *          + company credit = what the supplier credited for the faulty item a replacement order
+ *                        replaces (`supplierCreditPaise`); 0 on every other order
  *          − goods     = each unit's cost at sale (`order_line.cost_at_sale_paise`, the
  *                        weighted average landed cost when it sold) for units not put back
  *                        in stock after a return. A cancelled order that never shipped (no
@@ -441,10 +446,22 @@ export type ProfitInput = {
   costs: ProfitCostSettings
   /** The store can claim back GST on fees (a regular GST registration). */
   feeGstClaimable: boolean
+  /**
+   * On a replacement order, how much of its total is the replaced order's money
+   * (`order.carried_over_paise`); null or missing on every other order.
+   */
+  carriedOverPaise?: number | null | undefined
+  /** On a replacement order, what the company credited for the faulty item. */
+  supplierCreditPaise?: number | undefined
 }
 
 export type OrderProfit = {
+  /** Can be below zero on a replacement order that gave back more than its new money. */
   netSalesPaise: number
+  /** The part of the order paid with the replaced order's money, not in net sales. 0 otherwise. */
+  carriedOverPaise: number
+  /** The company's credit for the faulty item, added to the profit. 0 when none. */
+  supplierCreditPaise: number
   goodsPaise: number
   packingPaise: number
   courierPaise: number
@@ -505,16 +522,27 @@ export type OrderProfit = {
   }
 }
 
+/**
+ * What the shopper keeps paid on an order, GST included (PROFIT_FORMULA, net sales). Refunds come
+ * off what was actually taken, then capped at the total: an order edited down after payment
+ * refunds the difference, which must not also come off the lower total.
+ */
+export function keptPaise(
+  input: Pick<ProfitInput, 'totalPaise' | 'refundedPaise' | 'collectedPaise'>,
+): number {
+  const total = Math.max(0, input.totalPaise)
+  const refunded = Math.max(0, input.refundedPaise)
+  return input.collectedPaise === null
+    ? Math.max(0, total - refunded)
+    : Math.min(total, Math.max(0, input.collectedPaise - refunded))
+}
+
 /** PROFIT_FORMULA as a pure function: see the header. */
 export function computeOrderProfit(input: ProfitInput): OrderProfit {
   const total = Math.max(0, input.totalPaise)
-  const refunded = Math.max(0, input.refundedPaise)
-  // Refunds come off what was actually taken, then capped at the total: an order edited down
-  // after payment refunds the difference, which must not also come off the lower total.
-  const kept =
-    input.collectedPaise === null
-      ? Math.max(0, total - refunded)
-      : Math.min(total, Math.max(0, input.collectedPaise - refunded))
+  const carriedOverPaise = Math.max(0, input.carriedOverPaise ?? 0)
+  const supplierCreditPaise = Math.max(0, input.supplierCreditPaise ?? 0)
+  const kept = keptPaise(input) - carriedOverPaise
   const exGst = Math.max(0, total - Math.max(0, input.taxPaise))
   const netSalesPaise = total > 0 ? Math.round((kept * exGst) / total) : 0
 
@@ -573,7 +601,8 @@ export function computeOrderProfit(input: ProfitInput): OrderProfit {
   const rtoPaise = Math.max(0, input.rtoPaise)
   const messagesPaise = liveShipments * Math.max(0, input.costs.messagePerShipmentPaise)
   const profitPaise =
-    netSalesPaise -
+    netSalesPaise +
+    supplierCreditPaise -
     goodsPaise -
     packingPaise -
     courierPaise -
@@ -584,6 +613,8 @@ export function computeOrderProfit(input: ProfitInput): OrderProfit {
     rtoPaise
   return {
     netSalesPaise,
+    carriedOverPaise,
+    supplierCreditPaise,
     goodsPaise,
     packingPaise,
     courierPaise,
@@ -669,12 +700,20 @@ export function allocateProfit(
     messagesPaise?: number
     insurancePaise?: number
     conversionPaise?: number
+    supplierCreditPaise?: number
   },
   lines: readonly { grossPaise: number; goodsPaise: number }[],
-): { netSalesPaise: number; goodsPaise: number; profitPaise: number }[] {
+): {
+  netSalesPaise: number
+  goodsPaise: number
+  /** Its share of the company's credit for a faulty item; already in `profitPaise`. */
+  supplierCreditPaise: number
+  profitPaise: number
+}[] {
   const weights = lines.map((l) => Math.max(0, l.grossPaise))
   const share = (amount: number) => largestRemainder(amount, weights)
   const net = share(profit.netSalesPaise)
+  const credit = share(profit.supplierCreditPaise ?? 0)
   const overhead = share(
     (profit.packingPaise ?? 0) +
       profit.courierPaise +
@@ -689,7 +728,8 @@ export function allocateProfit(
     return {
       netSalesPaise,
       goodsPaise: l.goodsPaise,
-      profitPaise: netSalesPaise - l.goodsPaise - (overhead[i] ?? 0),
+      supplierCreditPaise: credit[i] ?? 0,
+      profitPaise: netSalesPaise + (credit[i] ?? 0) - l.goodsPaise - (overhead[i] ?? 0),
     }
   })
 }
