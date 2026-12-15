@@ -30,8 +30,9 @@ type Mode = 'none' | 'colour' | 'image'
 /** The theme colours stored by name (`SECTION_BACKGROUND_TOKENS`): they follow scheme and mode. */
 const TOKENS = ['background', 'ink', 'brand'] as const
 
-const modeOf = (colour: string, image: BackgroundImage): Mode =>
-  image.url ? 'image' : colour ? 'colour' : 'none'
+/** What is saved decides; the choice just made stands in only while nothing is saved yet. */
+const modeOf = (colour: string, image: BackgroundImage, picked: Mode): Mode =>
+  image.url ? 'image' : colour ? 'colour' : picked
 
 /**
  * A section's background (Figma "Editor sidebars · Shopify copy", frame 48): None, Colour or
@@ -49,17 +50,13 @@ export default function BackgroundField({
   // Hooks
   const copy = useCopy(customizeContent.settingsControls)
   const theme = useThemePreview()
-  const saved = modeOf(colour, image)
   // The choice just made, until it has a value of its own (Image before a picture is picked).
-  const [picked, setPicked] = useState<Mode | null>(null)
+  const [picked, setPicked] = useState<Mode>('none')
   const [last, setLast] = useState({ colour, image })
-
-  // Helpers
-  const mode = picked ?? saved
 
   // Event handlers
   const handleMode = (next: Mode) => {
-    if (next === mode) return
+    if (next === modeOf(colour, image, picked)) return
     const kept = { colour: colour || last.colour, image: image.url ? image : last.image }
     setLast(kept)
     setPicked(next)
@@ -71,6 +68,7 @@ export default function BackgroundField({
   const handleColour = (next: string) => onPatch({ backgroundColor: next })
 
   // Render logic
+  const mode = modeOf(colour, image, picked)
   const scheme = theme?.schemes.find((s) => s.id === theme.lightScheme) ?? theme?.schemes[0]
   const swatch: Record<string, string | undefined> = {
     background: scheme?.background,
