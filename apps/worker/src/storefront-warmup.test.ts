@@ -6,8 +6,10 @@ describe('storefront warm-up', () => {
     expect(warmupUrls(['www.waimers.in', 'www.clawgears.in'], 42)).toEqual([
       'https://www.waimers.in/?warmup=42',
       'https://www.waimers.in/collections/all?warmup=42',
+      'https://www.waimers.in/?warmup=42',
       'https://www.clawgears.in/?warmup=42',
       'https://www.clawgears.in/collections/all?warmup=42',
+      'https://www.clawgears.in/?warmup=42',
     ])
   })
 

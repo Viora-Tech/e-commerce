@@ -258,7 +258,7 @@ until the store changes.
 | --- | --- | --- |
 | An imported theme's rendered sections | theme id + files version, origin, path, template, posted form, a digest of the section's settings | `lib/liquid-theme.ts`, `lib/liquid-cache.ts` |
 | An imported theme's layout (head, icon sprites, cart drawer) | the same, without the section | `liquidLayoutFor` |
-| Theme data Liquid reads (products, collections, menus, pages, blogs, extra fields, content entries) | origin + the read and its arguments | `cachedLiquidData` |
+| Theme data Liquid reads (products, collections, menus, pages, blogs, extra fields, content entries) | the market's catalog (when it sells chosen products) + the read and its arguments | `cachedLiquidData` |
 | Templates, loops, connected sources, section images, the app block list | template key and suffix, a digest of the bound paths | `lib/template-render.tsx` |
 | Layout data (store row, menus, policies, theme settings, logo size, collections) | none | `[storeId]/layout.tsx` |
 | Product page data, reviews, EMI and back-in-stock settings | handle or product id | `products/[handle]/page.tsx`, `lib/reviews.ts` |
@@ -316,6 +316,22 @@ After a change, the store's recently viewed pages (up to eight, viewed in the la
 by `proxy.ts`) are re-rendered in the background once the store has been quiet for three seconds
 (`lib/cache-warm.ts`), one at a time, as a visitor without cookies. A merchant who saves and
 reloads usually gets the warmed page. During an import nothing is warmed until the writes stop.
+
+**Markets.** Products are the slow part of an imported theme's first render (about 60% of it in
+December 2026), so every market of a store shares one copy, kept in rupees and priced for the
+page's market on the way out (`pricedForMarket` in core). Never keep a converted price there.
+
+A store with several markets also gets a market pass (`lib/market-warm.ts`, production only): the
+home page of every enabled market (its own active domain, or its subfolder on the main domain) and
+up to two recently viewed pages on each market domain, 24 pages at most. It runs a minute after
+this process first sees the store (after a deploy), after a change (at most once in five minutes
+per store) and hourly while someone visited in the last day. One page at a time, one store at a
+time, resting as long as each page took, waiting while a shopper's render runs, and stopping when
+the store changes again. A market with neither a live domain nor a subfolder has no address to
+warm. The log line is `storefront market pages warmed`.
+
+The warmer calls this server directly, so it fills our render cache, not Cloudflare's: the first
+visitor after a purge still goes to the origin, which then answers from the render cache.
 
 ### Sizes and switches
 

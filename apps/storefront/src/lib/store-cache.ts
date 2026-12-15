@@ -6,7 +6,7 @@ import type { StoreTx } from '@commerce/db'
 import { logger } from '@commerce/observability/logging'
 import { cache } from 'react'
 import { SOFT_DELAY_MS, StoreVersions } from './cache-versions'
-import { scheduleWarm, WARM_QUIET_MS } from './cache-warm'
+import { beforeWarm, scheduleWarm, WARM_QUIET_MS } from './cache-warm'
 import { approxSize, LruCache } from './lru-cache'
 import { requestCatalogId } from './market-catalog'
 import { storeChanges } from './store-changes'
@@ -79,11 +79,23 @@ function settleBoundary(s: Shared, storeId: string, stamp: string): void {
   const key = `${storeId}|${stamp}`
   if (s.boundaries.has(key)) return
   s.boundaries.add(key)
-  inStore(storeId, (tx) => nextScheduledChange(tx))
+  void lookUpBoundary(s, storeId, stamp).finally(() => s.boundaries.delete(key))
+}
+
+/** Reads the store's next scheduled change and records it for `stamp`; a failure is logged. */
+function lookUpBoundary(s: Shared, storeId: string, stamp: string): Promise<void> {
+  return inStore(storeId, (tx) => nextScheduledChange(tx))
     .then((at) => s.versions.setBoundary(storeId, stamp, at ? at.getTime() : null))
     .catch((err) => logger.error('scheduled change lookup failed', { storeId, error: err }))
-    .finally(() => s.boundaries.delete(key))
 }
+
+// The warmer holds no transaction, so it can wait for the lookup a request may not: else the
+// first page it loads after a change would be drawn with no stamp and kept nowhere.
+beforeWarm(async (storeId) => {
+  const s = shared()
+  const stamp = s.versions.stamp(storeId)
+  if (stamp && s.versions.needsBoundary(storeId)) await lookUpBoundary(s, storeId, stamp)
+})
 
 /**
  * The store's stamp for this request (one per request, so a page never mixes two versions), or

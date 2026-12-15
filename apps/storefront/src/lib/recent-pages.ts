@@ -4,8 +4,12 @@
  * are separate bundles in one process.
  */
 
-/** Pages kept per store, most recent first. */
+/** Pages warmed per store after each change, most recent first. */
 const MAX_PAGES = 8
+/** Pages kept per host, so a busy main domain never pushes out a market's own domain. */
+const MAX_PAGES_PER_HOST = 8
+/** Pages kept per store in all (the host comes from the request, so it is bounded too). */
+const MAX_PAGES_KEPT = 64
 /** A page not viewed for this long is not warmed. */
 const STALE_MS = 24 * 60 * 60_000
 
@@ -32,15 +36,24 @@ export function noteVisit(storeId: string, visit: Omit<PageVisit, 'at'>, now = D
   const key = `${visit.host}${visit.path}`
   pages.delete(key)
   pages.set(key, { ...visit, at: now })
-  while (pages.size > MAX_PAGES) {
-    const oldest = pages.keys().next().value
-    if (oldest === undefined) break
+  // Oldest first in the map: the first of this host's pages is the one to drop.
+  const onHost = [...pages].filter(([, v]) => v.host === visit.host)
+  for (const [oldest] of onHost.slice(0, Math.max(0, onHost.length - MAX_PAGES_PER_HOST))) {
+    pages.delete(oldest)
+  }
+  for (const oldest of pages.keys()) {
+    if (pages.size <= MAX_PAGES_KEPT) break
     pages.delete(oldest)
   }
 }
 
-/** The pages worth warming for a store, most recent first. */
-export function pagesToWarm(storeId: string, now = Date.now()): PageVisit[] {
+/** Every page viewed in the last day on any of the store's hosts, most recent first. */
+export function recentVisits(storeId: string, now = Date.now()): PageVisit[] {
   const pages = [...(visits().get(storeId)?.values() ?? [])]
   return pages.filter((v) => now - v.at < STALE_MS).reverse()
+}
+
+/** The pages worth warming for a store after a change, most recent first. */
+export function pagesToWarm(storeId: string, now = Date.now()): PageVisit[] {
+  return recentVisits(storeId, now).slice(0, MAX_PAGES)
 }

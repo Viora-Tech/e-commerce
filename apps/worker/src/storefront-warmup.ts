@@ -7,8 +7,12 @@ import { logger } from '@commerce/observability/logging'
 const START_DELAY_MS = 15_000
 /** One page render; a cold one has taken 12 s. */
 const PAGE_TIMEOUT_MS = 30_000
-/** The pages a shopper most often lands on, in order. */
-const WARM_PATHS = ['/', '/collections/all'] as const
+/**
+ * The pages a shopper most often lands on, in order. Home comes twice: a new process keeps nothing
+ * of a store's first page (its next scheduled change is not known yet, storefront `store-cache.ts`).
+ * The store's market domains follow from the storefront itself (`cache-warm.ts` `noteStoreOpen`).
+ */
+const WARM_PATHS = ['/', '/collections/all', '/'] as const
 
 /** The URLs to load, store by store. A query string skips any edge copy, so the origin renders. */
 export function warmupUrls(hosts: readonly string[], stamp: number): string[] {
