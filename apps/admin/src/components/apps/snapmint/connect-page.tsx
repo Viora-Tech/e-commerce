@@ -14,8 +14,10 @@ import { snapmintAppContent } from '@/data/snapmint'
 import { useCopy } from '@/hooks/use-copy'
 import { useWorkerUrl } from '@/hooks/use-worker-url'
 import { api } from '@/lib/api-client'
+import { useStorageScope } from '@/lib/storage-scope'
 import ConnectGuide from './connect-guide'
 import ConnectSetupCard from './connect-setup-card'
+import { keysFilled, markDetailsSent, readDetailsSent, snapmintSteps } from './setup-steps'
 
 type Ctx = ConnectContext<TestOutcome>
 
@@ -27,11 +29,6 @@ const emptyValues: FieldValues = {
   merchantToken: '',
   mode: 'test',
 }
-
-const filled = (v: string | undefined) => (v ?? '').trim().length > 0
-
-const keysFilled = (values: FieldValues) =>
-  filled(values.merchantId) && filled(values.merchantKey) && filled(values.merchantToken)
 
 /** Read-only: Snapmint's order status for an order that cannot exist (the token is checked). */
 const testConnection = (values: FieldValues) =>
@@ -49,19 +46,36 @@ export default function ConnectPage() {
   // Hooks
   const workerUrl = useWorkerUrl()
   const { connect: copy } = useCopy(snapmintAppContent)
+  const storageScope = useStorageScope()
   const [storeId, setStoreId] = useState<string | null>(null)
+  /** Both things were emailed to Snapmint: only the merchant knows, so they say so. */
+  const [sent, setSent] = useState(false)
 
   useEffect(() => {
     api.store.current().then((s) => setStoreId(s?.id ?? null))
   }, [])
 
+  useEffect(() => setSent(readDetailsSent(storageScope)), [storageScope])
+
+  // Event handlers
+  const handleSent = () => {
+    markDetailsSent(storageScope)
+    setSent(true)
+  }
+
   // Helpers
   const renderGuide = ({ values, savedValues, enabled, testStatus, opened, onOpen }: Ctx) => (
     <ConnectGuide
-      step1Done={opened || filled(values.merchantId)}
-      step2Done={enabled && filled(savedValues.merchantId)}
-      step3Done={keysFilled(values) && testStatus === 'ok'}
+      done={snapmintSteps({
+        values,
+        savedValues,
+        enabled,
+        testPassed: testStatus === 'ok',
+        opened,
+        sent,
+      })}
       onOpenSignup={onOpen}
+      onSent={handleSent}
     />
   )
 

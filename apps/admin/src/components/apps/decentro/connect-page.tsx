@@ -52,10 +52,11 @@ const keysFilled = (values: FieldValues) =>
 /** A failed re-test drops the Overview's "tested" badge in `ProviderConnectPage`. */
 const testConnection = (values: FieldValues) => api.store.testDecentroConnection({ fields: values })
 
+/** Saved keys keep step two done after a reload; a fresh test is needed only for unsaved ones. */
 const renderGuide = ({ values, savedValues, enabled, testStatus, opened, onOpen }: Ctx) => (
   <ConnectGuide
     step1Done={opened || filled(values.clientId)}
-    step2Done={keysFilled(values) && testStatus === 'ok'}
+    step2Done={keysFilled(savedValues) || (keysFilled(values) && testStatus === 'ok')}
     step3Done={enabled && filled(savedValues.clientId) && filled(savedValues.webhookSecret)}
     onOpenSignup={onOpen}
   />
