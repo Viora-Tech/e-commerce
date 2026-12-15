@@ -290,8 +290,9 @@ export default function SectionRow({
         <div
           className={cn(
             // Overlays the end of the row instead of squeezing the name; the fade
-            // matches the row's own background so the name slides under it.
-            'absolute inset-y-0 right-1 items-center bg-linear-to-l via-70% to-transparent pl-6',
+            // matches the row's own background so the name slides under it, and its end
+            // keeps the row's round corners.
+            'absolute inset-y-0 right-0 items-center rounded-r-lg bg-linear-to-l via-70% to-transparent pr-1 pl-6',
             selected
               ? CHROME_ROW_SELECTED_FADE
               : hovered
