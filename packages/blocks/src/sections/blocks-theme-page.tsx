@@ -149,6 +149,7 @@ export function blocksPageSections(leaves: Configs): Configs {
     BlocksHero: section(
       'BlocksHero',
       sectionGroupShape({
+        background: 'main',
         content: {
           backgroundVideo: C({ type: 'text', label: sc.fields.backgroundVideo }),
         },

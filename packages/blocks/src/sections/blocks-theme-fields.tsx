@@ -396,13 +396,20 @@ type SectionExtra = {
    * entrance only plays for a section that starts below the fold, so it would do nothing.
    */
   animation?: boolean
-  /** Off for the kit's section, which has its own picture and colour scheme. */
-  background?: boolean
+  /**
+   * Off for the kit's section, which has its own picture and colour scheme. `main`: the picture is
+   * what the section is about (a hero), so one picked in the Media panel goes into it.
+   */
+  background?: boolean | 'main'
 }
 
 /** Shown per setting by the plain editor; Customize draws one control for each `box`. */
-const sectionBackground = () => ({
-  backgroundImage: { ...inSection(S.appearance, imageField(f.backgroundImage)), box: 'background' },
+const sectionBackground = (main: boolean) => ({
+  backgroundImage: {
+    ...inSection(S.appearance, imageField(f.backgroundImage)),
+    box: 'background',
+    ...(main ? { mainPicture: true } : {}),
+  },
   overlay: { ...inSection(S.appearance, px(f.overlay, 90)), box: 'background' },
 })
 
@@ -425,7 +432,7 @@ export const sectionGroupShape = (extra: SectionExtra = {}) => ({
       ]),
     ),
     ...extra.size,
-    ...(extra.background === false ? {} : sectionBackground()),
+    ...(extra.background === false ? {} : sectionBackground(extra.background === 'main')),
   },
   after: {
     ...(extra.animation === false

@@ -15,6 +15,9 @@ export type FieldShape = {
   type?: string
   objectFields?: Record<string, FieldShape>
   arrayFields?: Record<string, FieldShape>
+  /** A Blocks section's background setting; `mainPicture` where that is the section's picture. */
+  box?: string
+  mainPicture?: boolean
 }
 
 export type MediaPick = { url: string; alt: string | null }
@@ -44,6 +47,7 @@ export function imageTargets(
     for (const [key, field] of Object.entries(fs)) {
       // Section settings' background picture is a style choice, not the block's picture.
       if (key === 'settings' || key === 'style') continue
+      if (field.box === 'background' && !field.mainPicture) continue
       const path = [...base, key]
       if (isImageField(field)) {
         const url = (at(props, path) as { url?: unknown } | undefined)?.url

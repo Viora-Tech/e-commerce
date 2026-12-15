@@ -78,8 +78,6 @@ this batch: `packages/core/src/theme/versions.test.ts` (one restore test), the c
   search main sections (the effect only plays for a section that starts below the fold); the "Or
   follow the theme" chips (Blocks colours are kept as codes only); light text over a picture outside
   the Hero (the merchant sets Text colour).
-- A picture inserted from the Media panel on a selected Blocks section now becomes its background,
-  since the section has a picture setting.
 - **Preview resource:** with none in the address the template opens on the first active product or
   collection (a draft only when nothing is active). Change on the preview lists active ones only; the
   same dialog in a section's settings lists all and marks Draft or Archived.
