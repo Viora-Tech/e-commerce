@@ -24,6 +24,13 @@ export const blocksBrowseContent = {
     sticky: 'Stick while scrolling',
     buttonText: 'Button label (empty: icon only)',
     limit: 'Suggestions to show',
+    filtersLayout: 'Layout',
+    sidebar: 'Sidebar',
+    topBar: 'Top bar',
+    drawer: 'Drawer',
+    sortMenu: 'Sort menu',
+    counts: 'Product counts',
+    swatches: 'Colour swatches',
   },
   ui: {
     filters: 'Filters',

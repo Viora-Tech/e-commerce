@@ -5,16 +5,27 @@ import { Switch } from '@commerce/ui/shadcn/switch'
 import { ToggleGroup, ToggleGroupItem } from '@commerce/ui/shadcn/toggle-group'
 import { alignGlyphs, segmentsInline } from '@/lib/customize-segments'
 import FieldFrame from './field-frame'
+import FilterLayoutSketch from './filter-layout-sketch'
+import FiltersPageLink from './filters-page-link'
 import SettingsSegmented from './settings-segmented'
+import SketchTiles from './sketch-tiles'
 
 type Option = { label: string; value: string | number | boolean | undefined | null | object }
 
 type CustomizeRadioFieldProps = {
   /**
    * `unset`: what the setting does on blocks saved before it existed.
+   * `sketches`: the choices as small drawings. `linkAfter`: a link to the settings page under it.
    * `section`: a Blocks theme setting, drawn as Shopify's compact row.
    */
-  field: { label?: string; options: readonly Option[]; section?: string; unset?: boolean | string }
+  field: {
+    label?: string
+    options: readonly Option[]
+    section?: string
+    unset?: boolean | string
+    sketches?: string
+    linkAfter?: string
+  }
   value: Option['value']
   onChange: (value: Option['value']) => void
   id?: string
@@ -42,7 +53,7 @@ export default function CustomizeRadioField({
 
   if (isBooleanPair) {
     const checked = (value ?? field.unset) === true
-    return (
+    const row = (
       <FieldFrame label={label} htmlFor={id} inline>
         <span className="flex items-center gap-2">
           <Switch
@@ -53,6 +64,28 @@ export default function CustomizeRadioField({
           />
         </span>
       </FieldFrame>
+    )
+    if (field.linkAfter !== 'filters') return row
+    return (
+      <>
+        {row}
+        <FiltersPageLink />
+      </>
+    )
+  }
+
+  if (field.sketches === 'filters') {
+    return (
+      <SketchTiles
+        label={label}
+        value={String(value ?? field.options[0]?.value ?? '')}
+        options={field.options.map((o) => ({
+          value: String(o.value),
+          label: o.label,
+          sketch: <FilterLayoutSketch layout={String(o.value)} />,
+        }))}
+        onChange={(next) => !readOnly && onChange(next)}
+      />
     )
   }
 

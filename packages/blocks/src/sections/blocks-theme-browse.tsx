@@ -1,10 +1,12 @@
 import BlocksBrowseBanner from '../components/blocks-theme/blocks-browse-banner'
 import BlocksBrowseChips from '../components/blocks-theme/blocks-browse-chips'
 import BlocksBrowseCount from '../components/blocks-theme/blocks-browse-count'
-import BlocksBrowseFilters from '../components/blocks-theme/blocks-browse-filters'
+import BlocksBrowseFilters, {
+  type FiltersLayout,
+} from '../components/blocks-theme/blocks-browse-filters'
 import BlocksBrowsePages, { type PagingStyle } from '../components/blocks-theme/blocks-browse-pages'
 import BlocksBrowseSort from '../components/blocks-theme/blocks-browse-sort'
-import { EMPTY } from '../components/blocks-theme/blocks-browse-styles'
+import { EMPTY, FILTERS_WIDE } from '../components/blocks-theme/blocks-browse-styles'
 import BlocksCardHint from '../components/blocks-theme/blocks-card-hint'
 import BlocksProductGrid from '../components/blocks-theme/blocks-product-grid'
 import BlocksSectionFrame, {
@@ -106,11 +108,36 @@ function browseLeaves(): Configs {
     ),
     BlocksFacetFilters: block(
       'BlocksFacetFilters',
-      { fields: { heading: C({ type: 'text', label: bc.fields.heading }), ...leafLayout(false) } },
+      {
+        fields: {
+          // Added later with no defaults: `unset` is how a block saved before them draws.
+          layout: C({
+            ...segments(bc.fields.filtersLayout, [
+              ['sidebar', bc.fields.sidebar],
+              ['bar', bc.fields.topBar],
+              ['drawer', bc.fields.drawer],
+            ]),
+            sketches: 'filters',
+          }),
+          showSort: C({ ...yesNo(bc.fields.sortMenu), unset: false }),
+          showCounts: C({ ...yesNo(bc.fields.counts), unset: true }),
+          swatches: C({ ...yesNo(bc.fields.swatches), unset: false, linkAfter: 'filters' }),
+          heading: C({ type: 'text', label: bc.fields.heading }),
+          ...leafLayout(false),
+        },
+      },
       { heading: bc.ui.filters, ...leafDefaults(false), width: 'fill' },
-      ({ puck, heading }) =>
+      ({ puck, heading, layout, showSort, showCounts, swatches }) =>
         withView(puck, (view, editing) => (
-          <BlocksBrowseFilters view={view} editing={editing} heading={heading as string} />
+          <BlocksBrowseFilters
+            view={view}
+            editing={editing}
+            heading={heading as string}
+            layout={layout as FiltersLayout | undefined}
+            showSort={showSort === true}
+            showCounts={showCounts !== false}
+            swatches={swatches === true}
+          />
         )),
     ),
     BlocksActiveFilters: block(
@@ -263,6 +290,7 @@ export function blocksBrowseSections(leaves: Configs): Configs {
             {...(p as unknown as BlocksSectionFrameProps)}
             as="section"
             slot="blocks-main-collection"
+            className={FILTERS_WIDE}
           />
         )
       },

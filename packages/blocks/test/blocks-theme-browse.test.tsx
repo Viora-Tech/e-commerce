@@ -63,6 +63,49 @@ const section = (): Item => ({
   props: { ...components.BlocksMainCollection?.defaultProps, id: 'main' },
 })
 
+describe('Filters block settings (frame 68)', () => {
+  const colour = {
+    id: 'colour',
+    title: 'Colour',
+    param: 'filter.m.colour',
+    type: 'list' as const,
+    values: [
+      { value: 'red', label: 'Red', count: 7, checked: false },
+      { value: 'moss', label: 'Moss', count: 3, checked: false },
+    ],
+    open: true,
+  }
+  const filters = (props: Record<string, unknown>) =>
+    html(
+      {
+        type: 'BlocksFacetFilters',
+        props: { ...components.BlocksFacetFilters?.defaultProps, ...props, id: 'f' },
+      },
+      { browseView: view({ groups: [colour] }) },
+    )
+
+  it('draws a block saved before the settings as the sidebar, with counts', () => {
+    const out = filters({})
+    expect(out).not.toContain('data-filters-wide')
+    expect(out).toContain('>7</span>')
+    expect(out).not.toContain('Sort by')
+    expect(out).not.toContain('background-color:red')
+  })
+
+  it('top bar and drawer, sort menu, no counts, colour dots only for known colours', () => {
+    const bar = filters({ layout: 'bar', showSort: true, showCounts: false, swatches: true })
+    expect(bar).toContain('data-filters-wide')
+    expect(bar).toContain('name="bar-menus"')
+    expect(bar).toContain('Sort by')
+    expect(bar).not.toContain('>7</span>')
+    // In the row of menus and in the phone's sheet.
+    expect(bar.match(/background-color:/g)).toHaveLength(2)
+    const drawer = filters({ layout: 'drawer' })
+    expect(drawer).not.toContain('side-colour')
+    expect(drawer.match(/<form/g)).toHaveLength(1)
+  })
+})
+
 describe('Blocks collection page', () => {
   it('draws the listing: banner, count, sort, filters, chips, cards and pages', () => {
     expect(BLOCKS_PAGE_SECTIONS).toContain('BlocksMainCollection')

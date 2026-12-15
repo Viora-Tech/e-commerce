@@ -630,6 +630,8 @@ export const customizeContent = {
     placeholder: 'All products (newest first)',
     clear: 'Show all products',
   },
+  /** Under the Filters block's settings: which filters there are is the Search app's. */
+  filterSettings: { link: 'Choose which filters show in Search & discovery › Filters' },
   /** The Blocks Icon block's icon picker. */
   iconPicker: {
     placeholder: 'Choose an icon',

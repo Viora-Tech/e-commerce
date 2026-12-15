@@ -1,3 +1,4 @@
+import { FILTERS_WIDE } from '../components/blocks-theme/blocks-browse-styles'
 import BlocksPredictiveSearch from '../components/blocks-theme/blocks-predictive-search'
 import BlocksSearchBox from '../components/blocks-theme/blocks-search-box'
 import BlocksSectionFrame, {
@@ -164,6 +165,7 @@ export function blocksSearchSections(leaves: Configs): Configs {
             {...(p as unknown as BlocksSectionFrameProps)}
             as="section"
             slot="blocks-main-search"
+            className={FILTERS_WIDE}
           />
         )
       },
