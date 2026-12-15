@@ -57,6 +57,7 @@ export type { ArticleLoader, BlogPostsProps } from './blog-posts-block'
 export { BLOCK_COLOUR_KEYS } from './components/blocks-theme/blocks-theme-styles'
 export type { NewsletterAction, NewsletterState } from './components/sections/newsletter'
 export { richtextFromLexical } from './lexical-html'
+export { toMenuLinks } from './menu-links'
 export {
   defaultSectionSettings,
   type LegacySectionProps,
