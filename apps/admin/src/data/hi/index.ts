@@ -236,6 +236,7 @@ import themeCode from './theme-code'
 import themeEditorApps from './theme-editor-apps'
 import themeImport from './theme-import'
 import themes from './themes'
+import themesPage from './themes-page'
 import umami from './umami'
 import variantBox from './variant-box'
 import variantPage from './variant-page'
@@ -468,6 +469,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...themeCode,
   ...themeImport,
   ...themes,
+  ...themesPage,
   ...searchApp,
   ...searchDiscovery,
   ...searchFilters,

@@ -23,8 +23,6 @@ export type ThemeStart = ThemePresetId | 'blank' | 'blocks'
 type AddThemeDialogProps = {
   open: boolean
   busy: boolean
-  /** The choice selected when the dialog opens ("Start from scratch" in the menu picks blank). */
-  initialStart?: ThemeStart | undefined
   onOpenChange: (open: boolean) => void
   onAdd: (input: { start: ThemeStart; name: string }) => void
 }
@@ -39,17 +37,11 @@ const tileState = (active: boolean) =>
  * Add theme: pick a preset, or start from scratch (base settings, empty pages), and optionally
  * name it. The new theme lands unpublished.
  */
-export default function AddThemeDialog({
-  open,
-  busy,
-  initialStart = 'waimers',
-  onOpenChange,
-  onAdd,
-}: AddThemeDialogProps) {
+export default function AddThemeDialog({ open, busy, onOpenChange, onAdd }: AddThemeDialogProps) {
   // Hooks
   const copy = useCopy(themesContent.addDialog)
   const presetCopy = useCopy(themesContent.presets)
-  const [start, setStart] = useState<ThemeStart>(initialStart)
+  const [start, setStart] = useState<ThemeStart>('waimers')
   const [name, setName] = useState('')
 
   // Render logic
