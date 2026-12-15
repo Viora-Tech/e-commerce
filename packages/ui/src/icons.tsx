@@ -54,6 +54,8 @@ import {
   ChatGptIcon as HugeChatGptIcon,
   CircleDashedIcon as HugeCircleDashedIcon,
   ClaudeIcon as HugeClaudeIcon,
+  ClipboardIcon as HugeClipboardIcon,
+  ClipboardPasteIcon as HugeClipboardPasteIcon,
   CoffeeIcon as HugeCoffeeIcon,
   ColorPickerIcon as HugeColorPickerIcon,
   CopilotIcon as HugeCopilotIcon,
@@ -194,6 +196,8 @@ export const FileText_ = defineIcon(HugeFile01Icon, 'FileText', 'duotone')
 export { FileText_ as FileText }
 export const FileEdit = defineIcon(HugeFileEditIcon, 'FileEdit', 'duotone')
 export const FileBarChart = defineIcon(HugeAnalytics02Icon, 'FileBarChart', 'duotone')
+export const Clipboard = defineIcon(HugeClipboardIcon, 'Clipboard')
+export const ClipboardPaste = defineIcon(HugeClipboardPasteIcon, 'ClipboardPaste')
 export const ClipboardList = defineIcon(HugeTask01Icon, 'ClipboardList', 'duotone')
 export const History = defineIcon(HugeWorkHistoryIcon, 'History', 'duotone')
 export const ListTree = defineIcon(TreeStructure, 'ListTree', 'duotone')

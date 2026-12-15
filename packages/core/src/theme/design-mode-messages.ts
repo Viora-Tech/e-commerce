@@ -249,8 +249,8 @@ type KeyPress = Pick<
 
 /** With Cmd/Ctrl: undo, redo, duplicate, copy, paste, hide (with Shift), save, command bar. */
 const MOD_KEYS = new Set(['z', 'y', 'd', 'c', 'v', 'h', 's', 'k'])
-/** Without a modifier: remove, deselect, add section, shortcuts, devices, full view. */
-const PLAIN_KEYS = new Set(['delete', 'backspace', 'escape', '/', '?', '1', '2', '3', '\\'])
+/** Without a modifier: rename, remove, deselect, add section, shortcuts, devices, full view. */
+const PLAIN_KEYS = new Set(['f2', 'delete', 'backspace', 'escape', '/', '?', '1', '2', '3', '\\'])
 
 /**
  * The editor's shortcut a key press in the page stands for, as the message to send the editor,

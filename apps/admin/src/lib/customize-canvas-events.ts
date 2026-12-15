@@ -29,6 +29,27 @@ export type AskAiRequest = {
   ask?: string | undefined
 }
 
+/** Rename (F2) asked for a block whose Layers row may not be on screen yet. */
+let renaming: string | null = null
+const RENAME_EVENT = 'customize:rename'
+
+/** The picked block's Layers row turns into its name box: now, or as soon as the row shows. */
+export function requestRename(blockId: string): void {
+  renaming = blockId
+  window.dispatchEvent(new CustomEvent(RENAME_EVENT, { detail: blockId }))
+}
+
+/** For a Layers row: runs `start` when F2 asks to rename this block, also just before it showed. */
+export function onRename(blockId: string, start: () => void): () => void {
+  const take = () => {
+    if (renaming !== blockId) return
+    renaming = null
+    start()
+  }
+  take()
+  return listen<string>(RENAME_EVENT, take)
+}
+
 /** Play a section's entrance animation once on the canvas. */
 type PlayRequest = { blockId: string; animation: string }
 

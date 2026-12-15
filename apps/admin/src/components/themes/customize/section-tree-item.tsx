@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
 import { deleteWithCollapse, scrollToSection } from '@/lib/customize-canvas-motion'
+import { copiedBlock } from '@/lib/customize-clipboard'
 import type { CustomizeDoc } from '@/lib/customize-doc'
 import { renamedProps, sectionName } from '@/lib/customize-insert'
 import {
@@ -32,12 +33,14 @@ import {
   withLiquidBlocksOrdered,
   withLiquidBlockToggled,
 } from '@/lib/customize-liquid-tree'
+import { pasteActions, pasteRefusal } from '@/lib/customize-paste'
 import { useCustomizePuck } from '@/lib/customize-puck'
 import { rowDetail, slideRow, withAllProducts } from '@/lib/customize-row-detail'
 import { sectionHandle } from '@/lib/customize-section-kinds'
 import { hasSlots, moveOutActions, slotAncestors, slotZones } from '@/lib/customize-slots'
 import { storeItemName, useStoreMenus } from '@/lib/customize-store-menus'
 import { useImportedTheme, useLiquidBlocks } from '@/lib/customize-theme-context'
+import { useStorageScope } from '@/lib/storage-scope'
 import AddSectionPopover from './add-section-popover'
 import LiquidSectionBlocks from './liquid-section-blocks'
 import SaveSectionDialog from './save-section-dialog'
@@ -93,6 +96,7 @@ export default function SectionTreeItem({
   const importedTheme = useImportedTheme()
   const liquidBlocks = useLiquidBlocks()
   const storeMenus = useStoreMenus()
+  const storageScope = useStorageScope()
   const hovered = useLayerHovered(section.props.id)
   // Sections start closed (Shopify), unless picked; containers inside an opened section start
   // open, so what they hold is visible. The effect below opens any row holding the selection.
@@ -127,6 +131,16 @@ export default function SectionTreeItem({
   const select = () => {
     dispatch({ type: 'setUi', ui: { itemSelector: { index, zone } } })
     scrollToSection(section.props.id, reducedMotion === true)
+  }
+
+  /** "Paste after": null with nothing copied, or when the copied block may not go here. */
+  const pasteAfter = () => {
+    const block = copiedBlock(storageScope)
+    const data = getPuck().appState.data as unknown as CustomizeDoc
+    if (!block || pasteRefusal(data, zone, block)) return null
+    return () => {
+      for (const action of pasteActions(data, { zone, index: index + 1 }, block)) dispatch(action)
+    }
   }
 
   // An imported Shopify section keeps its blocks in `props.blocks`, typed by its schema.
@@ -275,6 +289,7 @@ export default function SectionTreeItem({
           replaceProps({ ...section.props, _hidden: section.props._hidden !== true })
         }
         onDuplicate={() => dispatch({ type: 'duplicate', sourceIndex: index, sourceZone: zone })}
+        pasteAfter={pasteAfter}
         onRename={(next) => replaceProps(renamedProps(section.props, next, label))}
         onSaveAsSection={() => setSavingCopy(true)}
         moveOutLabel={parentName}

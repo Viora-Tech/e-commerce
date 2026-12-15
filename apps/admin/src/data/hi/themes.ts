@@ -369,6 +369,7 @@ export default [
     groups: { general: 'सामान्य', editing: 'एडिटिंग', view: 'व्यू' },
     close: 'बंद करें',
     keys: {
+      rename: 'चुने हुए का नाम बदलें',
       undo: 'वापस लें',
       redo: 'फिर से करें',
       save: 'सेव करें',

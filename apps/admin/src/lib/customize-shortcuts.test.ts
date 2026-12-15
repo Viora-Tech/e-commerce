@@ -39,6 +39,11 @@ describe('editorKeyOf', () => {
     expect(press('/', { ctrl: true })).toBeNull()
   })
 
+  it('renames the picked section on F2', () => {
+    expect(press('F2')).toBe('rename')
+    expect(press('F2', { ctrl: true })).toBeNull()
+  })
+
   it('switches device on 1, 2 and 3 alone', () => {
     expect(press('1')).toBe('desktop')
     expect(press('2')).toBe('tablet')

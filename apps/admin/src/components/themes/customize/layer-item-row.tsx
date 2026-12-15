@@ -17,9 +17,10 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@commerce/ui/shadcn/dropdown-menu'
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
 import {
@@ -86,6 +87,7 @@ export default function LayerItemRow({
 }: LayerItemRowProps) {
   // Hooks
   const copy = useCopy(customizeContent.tree)
+  const toolbar = useCopy(customizeContent.toolbar)
   const [menuOpen, setMenuOpen] = useState(false)
   const rowRef = useRef<HTMLDivElement>(null)
   // Picked on the canvas: the row scrolls into view in Layers.
@@ -94,13 +96,21 @@ export default function LayerItemRow({
     return revealRow(rowRef.current)
   }, [active])
 
+  // Event handlers
+  const handleContextMenu = (e: MouseEvent<HTMLDivElement>) => {
+    e.preventDefault()
+    setMenuOpen(true)
+  }
+
   // Render logic
   const eyeLabel = row.hidden ? copy.showBlock(row.title) : copy.hideBlock(row.title)
   const Logo = row.glyph ? PLATFORM_LOGOS[row.glyph] : undefined
 
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: right-click opens the same menu the row's own "more" button does.
     <div
       ref={rowRef}
+      onContextMenu={handleContextMenu}
       className={cn(
         'group/block gap-0.5 pr-1',
         CHROME_ROW,
@@ -192,16 +202,21 @@ export default function LayerItemRow({
               </button>
             }
           />
-          <DropdownMenuContent align="end" className="min-w-36">
+          <DropdownMenuContent align="end" className="min-w-44">
             {canDuplicate ? (
               <DropdownMenuItem onClick={onDuplicate}>
                 <Copy aria-hidden />
                 {copy.duplicateBlock}
               </DropdownMenuItem>
             ) : null}
+            <DropdownMenuItem onClick={onToggleHidden}>
+              {row.hidden ? <Eye aria-hidden /> : <EyeOff aria-hidden />}
+              {row.hidden ? toolbar.show : toolbar.hide}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" onClick={onRemove}>
               <Trash2 aria-hidden />
-              {copy.removeBlock(row.title)}
+              {copy.removeItem}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

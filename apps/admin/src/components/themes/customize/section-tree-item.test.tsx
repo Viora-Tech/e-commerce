@@ -4,9 +4,12 @@ import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { customizeContent } from '@/data/customize'
+import { requestRename } from '@/lib/customize-canvas-events'
 import { CHROME_ROW_SELECTED } from '@/lib/customize-chrome'
+import { copyBlock } from '@/lib/customize-clipboard'
 import { getLayerHover, setLayerHover } from '@/lib/customize-layers'
 import { type LiquidBlockFocus, LiquidBlocksContext } from '@/lib/customize-theme-context'
+import { StorageScopeContext } from '@/lib/storage-scope'
 import SectionTreeItem from './section-tree-item'
 
 const tree = customizeContent.tree
@@ -142,7 +145,7 @@ describe('SectionTreeItem', () => {
       { title: 'New slide', _key: 'slides-2' },
     ])
     await user.click(screen.getByRole('button', { name: tree.blockMore('Summer') }))
-    await user.click(await screen.findByRole('menuitem', { name: tree.removeBlock('Summer') }))
+    await user.click(await screen.findByRole('menuitem', { name: tree.removeItem }))
     // Unkeyed here (a doc loaded through normalizeDoc always has keys), so it is keyed afresh.
     expect(replaced().props.slides).toEqual([{ title: 'Winter', _key: 'slides-0' }])
   })
@@ -194,6 +197,63 @@ describe('SectionTreeItem', () => {
     expect(await screen.findByRole('menuitem', { name: tree.rename })).toBeTruthy()
     for (const name of [tree.duplicateItem, tree.saveAsSection, tree.removeItem])
       expect(screen.queryByRole('menuitem', { name })).toBeNull()
+  })
+
+  it('an emptied name goes back to the type, with the keys shown under the box', async () => {
+    const user = setup(hero({ _name: 'Diwali banner' }))
+    await user.dblClick(screen.getByRole('button', { name: tree.select('Diwali banner') }))
+    expect(screen.getByText(tree.renameHint)).toBeTruthy()
+    await user.clear(screen.getByRole('textbox', { name: tree.renameLabel('Diwali banner') }))
+    await user.keyboard('{Enter}')
+    expect(replaced().props._name).toBeUndefined()
+    expect(screen.queryByText(tree.renameHint)).toBeNull()
+  })
+
+  it('F2 renames the picked row, also when its row shows only afterwards', () => {
+    act(() => requestRename('hero-1'))
+    setup(hero(), { selected: true })
+    expect(screen.getByRole('textbox', { name: tree.renameLabel('Hero') })).toBeTruthy()
+  })
+
+  it('offers "Paste after" only with a copied section that may go there', async () => {
+    const scope = { storeId: 's1', userId: 'u1' }
+    const user = userEvent.setup()
+    const row = (section: TemplateSection) => (
+      <StorageScopeContext.Provider value={scope}>
+        <SectionTreeItem
+          section={section}
+          zone="root:default-zone"
+          group={null}
+          index={2}
+          count={4}
+          label="Hero"
+          selected={false}
+          locked={false}
+          handle={null}
+          isNew={false}
+        />
+      </StorageScopeContext.Provider>
+    )
+    render(row(hero()))
+    const more = () => screen.getByRole('button', { name: tree.more('Hero') })
+    const paste = () => screen.queryByRole('menuitem', { name: tree.pasteAfter })
+    await user.click(more())
+    await screen.findByRole('menuitem', { name: tree.rename })
+    expect(paste()).toBeNull()
+    await user.keyboard('{Escape}')
+
+    copyBlock(scope, { type: 'MainProduct', props: { id: 'main' } } as TemplateSection)
+    await user.click(more())
+    await screen.findByRole('menuitem', { name: tree.rename })
+    expect(paste()).toBeNull()
+    await user.keyboard('{Escape}')
+
+    copyBlock(scope, { type: 'RichText', props: { id: 'text' } } as TemplateSection)
+    await user.click(more())
+    await user.click(await screen.findByRole('menuitem', { name: tree.pasteAfter }))
+    expect(dispatch).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'insert', componentType: 'RichText' }),
+    )
   })
 
   it('offers "Move out" only for a block nested in a container', async () => {

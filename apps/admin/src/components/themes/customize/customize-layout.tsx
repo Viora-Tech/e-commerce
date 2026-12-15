@@ -7,9 +7,8 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import type { ReactNode } from 'react'
 import { useEffect, useState } from 'react'
 import { customizeContent } from '@/data/customize'
-import { themeEditorAppsContent } from '@/data/theme-editor-apps'
 import { useCopy } from '@/hooks/use-copy'
-import { type AskAiRequest, onAskAi } from '@/lib/customize-canvas-events'
+import { type AskAiRequest, onAskAi, requestRename } from '@/lib/customize-canvas-events'
 import { CHROME_PANEL } from '@/lib/customize-chrome'
 import { type CustomizeDoc, MAIN_ZONE, zoneSections } from '@/lib/customize-doc'
 import { anchorOf, InsertContext, type InsertRequest } from '@/lib/customize-insert-context'
@@ -39,6 +38,7 @@ import AiPanel from './ai-panel'
 import AuditPanel from './audit-panel'
 import CustomizeRail from './customize-rail'
 import FullViewExit from './full-view-exit'
+import InspectorHint from './inspector-hint'
 import PageSettingsPanel from './page-settings-panel'
 import PanelTitle from './panel-title'
 import PanelToggle from './panel-toggle'
@@ -153,7 +153,6 @@ export default function CustomizeLayout({
   // The real store page is the canvas by default; the ⋯ menu can go back to the drawn one.
   const [scripts, setScriptsState] = useState(lastScriptsView.on)
   const [inspector, setInspectorState] = useState(lastScriptsView.inspector)
-  const scriptsCopy = useCopy(themeEditorAppsContent)
   const dispatch = useCustomizePuck((s) => s.dispatch)
   // Only whether something is selected: the whole item changes on every keystroke.
   const hasSelection = useCustomizePuck((s) => s.selectedItem !== null)
@@ -217,7 +216,7 @@ export default function CustomizeLayout({
     setPanel(next)
     if (!view.left) view.setLeft(true)
   }
-  /** `/` opens Add (leaving full view), `?` the shortcuts dialog, Ctrl 0 fits the page. */
+  /** `/` opens Add (leaving full view), `?` the shortcuts, Ctrl 0 fits the page, F2 renames. */
   const handleKey = (key: EditorKey, e: KeyboardEvent) => {
     if (key === 'shortcuts') {
       e.preventDefault()
@@ -225,6 +224,12 @@ export default function CustomizeLayout({
     } else if (key === 'fitZoom') {
       e.preventDefault()
       setZoomMode('fit')
+    } else if (key === 'rename') {
+      const picked = getPuck().selectedItem?.props.id
+      if (!picked) return
+      e.preventDefault()
+      openPanel('sections')
+      requestRename(picked)
     } else if (key === 'addSection') {
       e.preventDefault()
       if (view.full) view.setFull(false)
@@ -431,14 +436,7 @@ export default function CustomizeLayout({
                             <PanelToggle side="right" />
                           </>
                         )}
-                        {storePage && !inspector && !view.full ? (
-                          <p
-                            role="status"
-                            className="pointer-events-none absolute bottom-6 left-1/2 -translate-x-1/2 rounded-full bg-popover px-4 py-2 text-caption text-popover-foreground shadow-popover"
-                          >
-                            {scriptsCopy.inspectorHint}
-                          </p>
-                        ) : null}
+                        {storePage && !inspector && !view.full ? <InspectorHint /> : null}
                         <FullViewExit />
                         {previewing && !view.full ? (
                           <VersionPreview
