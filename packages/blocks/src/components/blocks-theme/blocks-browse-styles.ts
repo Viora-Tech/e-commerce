@@ -35,7 +35,7 @@ export const FILTERS = {
   menuButton:
     'flex h-10 cursor-pointer list-none items-center gap-2 rounded-(--radius) border-(length:max(1px,var(--border-width))) border-solid border-(--border) px-4 text-sm font-medium text-(--foreground) group-open/menu:border-(--foreground) [&::-webkit-details-marker]:hidden',
   menuPanel:
-    'absolute top-[calc(100%+0.375rem)] left-0 z-20 flex max-h-80 w-64 flex-col gap-2 overflow-y-auto rounded-(--radius) border-(length:max(1px,var(--border-width))) border-solid border-(--border) bg-(--background) p-4 shadow-lg',
+    'absolute top-[calc(100%+0.375rem)] left-0 z-20 group-data-end/menu:right-0 group-data-end/menu:left-auto flex max-h-80 w-64 flex-col gap-2 overflow-y-auto rounded-(--radius) border-(length:max(1px,var(--border-width))) border-solid border-(--border) bg-(--background) p-4 shadow-lg',
   // The sheet on a computer: a panel down the right side.
   drawer: 'md:mt-0! md:mr-0! md:ml-auto! md:h-dvh! md:w-[24rem]! md:rounded-none!',
   phoneButton:

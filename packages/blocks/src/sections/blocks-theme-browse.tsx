@@ -255,7 +255,7 @@ export function blocksBrowseSections(leaves: Configs): Configs {
             content: [node('BlocksProductCount'), node('BlocksSortSelect')],
           }),
           node('BlocksGroup', {
-            _name: 'Listing',
+            _name: 'Product grid',
             direction: 'row',
             align: 'start',
             gap: 40,

@@ -61,6 +61,13 @@ export default function BlocksBrowseFilterForm({
   }, [menus])
 
   // Event handlers
+  /** A menu near the right edge opens towards the left, so it never runs off the page. */
+  const handleToggle = (e: React.ToggleEvent<HTMLDetailsElement>) => {
+    const menu = e.currentTarget
+    menu.removeAttribute('data-end')
+    const right = menu.lastElementChild?.getBoundingClientRect().right ?? 0
+    if (menu.open && right > document.documentElement.clientWidth) menu.setAttribute('data-end', '')
+  }
   const handleChange = (e: React.ChangeEvent<HTMLFormElement>) => {
     if (editing || (e.target instanceof HTMLInputElement && e.target.type === 'number')) return
     window.location.assign(urlFor(e.currentTarget))
@@ -87,6 +94,7 @@ export default function BlocksBrowseFilterForm({
           open={menus ? undefined : g.open}
           name={menus ? `${idPrefix}-menus` : undefined}
           className={menus ? FILTERS.menu : FILTERS.group}
+          onToggle={menus ? handleToggle : undefined}
         >
           <summary className={menus ? FILTERS.menuButton : FILTERS.summary}>
             {g.title}

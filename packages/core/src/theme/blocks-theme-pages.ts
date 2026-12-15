@@ -102,7 +102,7 @@ function mainCollection(): StoredBlock {
     node(
       'BlocksGroup',
       `${c}-listing`,
-      { _name: 'Listing', direction: 'row', align: 'start', gap: 40 },
+      { _name: 'Product grid', direction: 'row', align: 'start', gap: 40 },
       [
         node(
           'BlocksGroup',
