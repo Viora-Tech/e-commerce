@@ -136,8 +136,9 @@ export function blocksMediaLeaves(): Record<string, ComponentConfig> {
         },
       },
       { icon: 'truck', label: '', size: 'medium', ...leafDefaults(false) },
-      ({ icon, label, size, plate, dot, disc }) => (
+      ({ puck, id, icon, label, size, plate, dot, disc }) => (
         <BlocksIcon
+          blockId={designId(puck, id)}
           icon={icon as string}
           label={label as string}
           size={size as IconSize}

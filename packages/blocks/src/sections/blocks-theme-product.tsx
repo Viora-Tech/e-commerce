@@ -23,6 +23,7 @@ import { withImageVariants } from '../image-variants'
 import {
   block,
   C,
+  designId,
   isEditing,
   L,
   leafDefaults,
@@ -133,8 +134,9 @@ function productLeaves(): Configs {
         },
       },
       { showVendor: false, size: 'medium', level: 'h1', ...leafDefaults(false) },
-      ({ puck, showVendor, size: s, level }) => (
+      ({ puck, id, showVendor, size: s, level }) => (
         <BlocksPdpTitle
+          blockId={designId(puck, id)}
           showVendor={showVendor === true}
           level={level === 'h2' ? 'h2' : 'h1'}
           size={s as 'medium'}
@@ -162,8 +164,9 @@ function productLeaves(): Configs {
         size: 'medium',
         ...leafDefaults(false),
       },
-      ({ puck, showCompare, showSaving, showTaxNote, plain, size: s }) => (
+      ({ puck, id, showCompare, showSaving, showTaxNote, plain, size: s }) => (
         <BlocksPdpPrice
+          blockId={designId(puck, id)}
           showCompare={showCompare !== false}
           showSaving={showSaving !== false}
           showTaxNote={showTaxNote !== false}
@@ -291,8 +294,13 @@ function productLeaves(): Configs {
         },
       },
       { label: pc.defaults.shareLabel, plain: false, ...leafDefaults(false) },
-      ({ puck, label, plain }) => (
-        <BlocksPdpShare label={label as string} plain={plain === true} editing={isEditing(puck)} />
+      ({ puck, id, label, plain }) => (
+        <BlocksPdpShare
+          blockId={designId(puck, id)}
+          label={label as string}
+          plain={plain === true}
+          editing={isEditing(puck)}
+        />
       ),
     ),
   }

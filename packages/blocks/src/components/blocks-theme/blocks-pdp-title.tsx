@@ -6,6 +6,8 @@ import { useProductScope } from './blocks-product-scope'
 import { BK } from './blocks-theme-styles'
 
 type BlocksPdpTitleProps = {
+  /** In the store's page inside the editor: this block's id, so a click or outline finds it. */
+  blockId?: string | undefined
   size?: keyof typeof TITLE_SIZE | undefined
   showVendor?: boolean | undefined
   /** `h2` where the page's main heading is something else (a product on the home page). */
@@ -15,6 +17,7 @@ type BlocksPdpTitleProps = {
 
 /** The product's name, the page's one main heading, with its brand above when asked. */
 export default function BlocksPdpTitle({
+  blockId,
   size = 'medium',
   showVendor = false,
   level: Tag = 'h1',
@@ -27,7 +30,7 @@ export default function BlocksPdpTitle({
   if (!product) return editing ? <BlocksNoProductHint /> : null
 
   return (
-    <div className="flex flex-col gap-1">
+    <div data-block-id={blockId} className="flex flex-col gap-1">
       {showVendor && product.vendor ? (
         <p className={`m-0 text-sm ${BK.muted}`}>{product.vendor}</p>
       ) : null}

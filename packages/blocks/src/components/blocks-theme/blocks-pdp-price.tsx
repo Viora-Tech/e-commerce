@@ -7,6 +7,8 @@ import { PDP_PRICE } from './blocks-pdp-styles'
 import { useProductScope } from './blocks-product-scope'
 
 type BlocksPdpPriceProps = {
+  /** In the store's page inside the editor: this block's id, so a click or outline finds it. */
+  blockId?: string | undefined
   size?: keyof typeof PDP_PRICE.sizes | undefined
   showCompare?: boolean | undefined
   showSaving?: boolean | undefined
@@ -21,6 +23,7 @@ type BlocksPdpPriceProps = {
  * through and the saving, and "Inclusive of all taxes" when asked.
  */
 export default function BlocksPdpPrice({
+  blockId,
   size = 'medium',
   showCompare = true,
   showSaving = true,
@@ -39,7 +42,7 @@ export default function BlocksPdpPrice({
   const classes = `${PDP_PRICE.row} ${PDP_PRICE.sizes[size] ?? PDP_PRICE.sizes.medium} ${showCompare ? '' : PDP_PRICE.noCompare} ${showSaving ? '' : PDP_PRICE.noSaving}`
 
   return (
-    <div className={PDP_PRICE.root}>
+    <div data-block-id={blockId} className={PDP_PRICE.root}>
       <div className={plain ? undefined : classes}>
         <Price
           pricePaise={variant.pricePaise}

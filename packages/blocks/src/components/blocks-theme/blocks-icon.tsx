@@ -4,6 +4,8 @@ import { BLOCKS_ICONS } from './blocks-icon-set'
 export type IconSize = keyof typeof ICON_SIZE
 
 type BlocksIconProps = {
+  /** In the store's page inside the editor: this block's id, so a click or outline finds it. */
+  blockId?: string | undefined
   /** A key of `BLOCKS_ICONS`; an unknown one draws nothing. */
   icon: string
   size?: IconSize | undefined
@@ -29,6 +31,7 @@ const DOT =
  * (`currentColor`), at a small, medium or large size.
  */
 export default function BlocksIcon({
+  blockId,
   icon,
   size = 'medium',
   label = '',
@@ -44,6 +47,7 @@ export default function BlocksIcon({
 
   const glyph = (
     <svg
+      data-block-id={plate || disc ? undefined : blockId}
       data-slot="icon"
       viewBox="0 0 24 24"
       fill="none"
@@ -58,12 +62,12 @@ export default function BlocksIcon({
   )
 
   return plate ? (
-    <span data-slot="icon-plate" className={PLATE}>
+    <span data-block-id={blockId} data-slot="icon-plate" className={PLATE}>
       {glyph}
       {dot ? <span aria-hidden className={DOT} /> : null}
     </span>
   ) : disc ? (
-    <span data-slot="icon-disc" className={DISC}>
+    <span data-block-id={blockId} data-slot="icon-disc" className={DISC}>
       {glyph}
     </span>
   ) : (

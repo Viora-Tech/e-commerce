@@ -71,9 +71,12 @@ export const GRID_DIM =
   'hover:[&>*:not(:hover)]:opacity-45 hover:[&>*:not(:hover)]:blur-[0.125rem] motion-safe:[&>*]:transition-[filter,opacity] motion-safe:[&>*]:duration-350'
 export const GRID_PHONE: Record<number, string> = { 1: 'grid-cols-1', 2: 'grid-cols-2' }
 
-/** A grid that becomes one sideways row on a phone, the same card width as `CAROUSEL`'s. */
+/**
+ * A grid that becomes one sideways row on a phone, the same card width as `CAROUSEL`'s. No
+ * scrollbar: a phone has none, and a narrow desktop window (the editor's canvas) drew one.
+ */
 export const GRID_PHONE_CAROUSEL =
-  'max-md:flex max-md:snap-x max-md:snap-mandatory max-md:overflow-x-auto max-md:overscroll-x-contain max-md:pb-2 max-md:[scrollbar-width:thin] max-md:[&>*]:shrink-0 max-md:[&>*]:basis-[70%] max-md:[&>*]:snap-start'
+  'max-md:flex max-md:snap-x max-md:snap-mandatory max-md:overflow-x-auto max-md:overscroll-x-contain max-md:pb-2 max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden max-md:[&>*]:shrink-0 max-md:[&>*]:basis-[70%] max-md:[&>*]:snap-start'
 
 /** A carousel: one row that scrolls sideways and snaps, cards a set share of the width. */
 export const CAROUSEL = {

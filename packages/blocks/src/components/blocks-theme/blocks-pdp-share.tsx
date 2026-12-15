@@ -8,6 +8,8 @@ import { SHARE } from './blocks-pdp-styles'
 import { useProductScope } from './blocks-product-scope'
 
 type BlocksPdpShareProps = {
+  /** In the store's page inside the editor: this block's id, so a click or outline finds it. */
+  blockId?: string | undefined
   label?: string | undefined
   /** Bare icons (Telegram too), without the circles and the Copy link button. */
   plain?: boolean | undefined
@@ -44,6 +46,7 @@ const PLAIN = [NETWORKS[0], NETWORKS[2], NETWORKS[1], TELEGRAM]
 
 /** Share links for the product (WhatsApp, Facebook, X) and a copy link button. */
 export default function BlocksPdpShare({
+  blockId,
   label,
   plain = false,
   editing = false,
@@ -69,7 +72,7 @@ export default function BlocksPdpShare({
   if (!product) return editing ? <BlocksNoProductHint /> : null
 
   return (
-    <div className={SHARE.root} data-slot="share">
+    <div data-block-id={blockId} className={SHARE.root} data-slot="share">
       {label ? <span>{label}</span> : null}
       {(plain ? PLAIN : NETWORKS).map((n) => (
         <a

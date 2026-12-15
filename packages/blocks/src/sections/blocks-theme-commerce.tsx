@@ -139,8 +139,12 @@ export function blocksCommerceLeaves(options: Options): Record<string, Component
         },
       },
       { text: sc.defaults.badge, variant: 'default', ...leafDefaults(false) },
-      ({ text, variant }) => (
-        <BlocksBadge text={(text as string) ?? ''} variant={variant as BadgeVariant} />
+      ({ puck, id, text, variant }) => (
+        <BlocksBadge
+          blockId={designId(puck, id)}
+          text={(text as string) ?? ''}
+          variant={variant as BadgeVariant}
+        />
       ),
     ),
     BlocksProductGrid: block(
