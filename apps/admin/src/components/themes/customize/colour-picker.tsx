@@ -14,7 +14,7 @@ type ColourPickerProps = {
   onChange: (hex: string) => void
 }
 
-/** The most theme colours offered as dots. */
+/** The most theme colours offered as dots: one row of the 15rem popover, ten equal columns. */
 const MAX_DOTS = 10
 
 const clamp = (n: number) => Math.min(1, Math.max(0, n))
@@ -170,7 +170,7 @@ export default function ColourPicker({ value, onChange }: ColourPickerProps) {
       {themeColours.length > 0 ? (
         <div className="flex flex-col gap-2 border-t border-border pt-3">
           <p className="text-xs text-muted-foreground">{copy.themeColours}</p>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="grid grid-cols-10 gap-1">
             {themeColours.map((c) => (
               <button
                 key={c}
@@ -179,7 +179,7 @@ export default function ColourPicker({ value, onChange }: ColourPickerProps) {
                 aria-label={copy.pickColour(c.toUpperCase())}
                 title={c.toUpperCase()}
                 className={cn(
-                  'size-5 rounded-full border border-border',
+                  'aspect-square w-full rounded-full border border-border',
                   c.toUpperCase() === (value || hex) && 'ring-2 ring-foreground ring-offset-1',
                   CHROME_FOCUS,
                 )}
