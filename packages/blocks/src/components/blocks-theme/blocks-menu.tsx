@@ -1,10 +1,18 @@
 import type { ReactNode } from 'react'
 import { blocksThemeContent as copy } from '../../data/blocks-theme'
 import { safeHref } from '../../slot-types'
+import BlocksMenuFold from './blocks-menu-fold'
+import { MENU } from './blocks-menu-styles'
 import { BK, menuView } from './blocks-theme-styles'
 
-/** A store menu as the block draws it: its links, flat (`loadMenu`). */
-export type BlocksMenuLinks = { title: string; links: { label: string; href: string }[] }
+/** One menu link, with the links of its sub-menu when it has one. */
+export type BlocksMenuLink = {
+  label: string
+  href: string
+  links?: BlocksMenuLink[] | undefined
+}
+/** A store menu as the block draws it (`loadMenu`). */
+export type BlocksMenuLinks = { title: string; links: BlocksMenuLink[] }
 
 export type BlocksMenuProps = {
   id?: string | undefined
@@ -18,11 +26,20 @@ export type BlocksMenuProps = {
   layout?: 'column' | 'row' | undefined
   /** Hidden below tablet width (the header's phone drawer shows the links there). */
   hideOnPhone?: boolean | undefined
+  /** The heading in spaced capitals. */
+  capsHeading?: boolean | undefined
+  /** On a phone only the heading shows, and opens the links. */
+  foldOnPhone?: boolean | undefined
+  /** Slightly smaller links. */
+  smallLinks?: boolean | undefined
+  /** A dot between the links of a row. */
+  dots?: boolean | undefined
 }
 
 /**
- * One of the store's menus: as a footer column (its heading, then its links), or as a row of
- * links (a header's menu, with only a heading the merchant typed).
+ * One of the store's menus (or links typed into the block, or the store's policies): as a footer
+ * column (its heading, then its links), or as a row of links (a header's menu, with only a
+ * heading the merchant typed).
  */
 export default function BlocksMenu({
   id,
@@ -31,6 +48,10 @@ export default function BlocksMenu({
   editing,
   layout,
   hideOnPhone,
+  capsHeading,
+  foldOnPhone,
+  smallLinks,
+  dots,
 }: BlocksMenuProps) {
   // Render logic
   const row = layout === 'row'
@@ -39,27 +60,49 @@ export default function BlocksMenu({
   const view = menuView(links.length, editing === true)
   if (view === 'hidden') return null
 
+  const size = smallLinks ? MENU.small : 'text-sm'
+  const hint =
+    view === 'hint' ? <p className={`text-sm ${BK.muted}`}>{copy.hints.pickMenu}</p> : null
+  const list =
+    view === 'links' ? (
+      <ul
+        className={`m-0 flex list-none p-0 ${row ? `flex-row flex-wrap ${dots ? MENU.dots : 'gap-6'}` : 'flex-col gap-3'}`}
+      >
+        {links.map((link) => (
+          <li key={`${link.href}|${link.label}`}>
+            <a
+              href={safeHref(link.href) ?? '#'}
+              className={`${size} ${MENU.link} ${BK.focus}${foldOnPhone ? ` ${MENU.foldedLink}` : ''}`}
+            >
+              {link.label}
+            </a>
+          </li>
+        ))}
+      </ul>
+    ) : null
+
   return (
     <nav
       data-block-id={id}
-      className={`${row ? 'flex flex-row flex-wrap items-center gap-6' : 'flex min-w-[8rem] flex-col gap-4'} ${hideOnPhone ? 'max-md:hidden' : ''}`.trim()}
+      className={`${row ? 'flex flex-row flex-wrap items-center gap-6' : `flex min-w-[8rem] flex-col ${capsHeading ? 'gap-3' : 'gap-4'}${foldOnPhone ? ' max-md:pb-3' : ''}`} ${hideOnPhone ? 'max-md:hidden' : ''}`.trim()}
       aria-label={typeof title === 'string' ? title : undefined}
     >
-      {title ? <p className={`${BK.heading} text-sm font-medium`}>{title}</p> : null}
-      {view === 'hint' ? <p className={`text-sm ${BK.muted}`}>{copy.hints.pickMenu}</p> : null}
-      {view === 'links' ? (
-        <ul
-          className={`m-0 flex list-none p-0 ${row ? 'flex-row flex-wrap gap-6' : 'flex-col gap-3'}`}
-        >
-          {links.map((link) => (
-            <li key={`${link.href}|${link.label}`}>
-              <a href={safeHref(link.href) ?? '#'} className={`text-sm ${BK.link} ${BK.focus}`}>
-                {link.label}
-              </a>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      {title && foldOnPhone && !row ? (
+        <BlocksMenuFold heading={title} className={capsHeading ? MENU.caps : MENU.heading}>
+          {hint}
+          {list}
+        </BlocksMenuFold>
+      ) : (
+        <>
+          {title ? (
+            <p className={`${BK.heading} ${capsHeading ? MENU.caps : 'text-sm font-medium'}`}>
+              {title}
+            </p>
+          ) : null}
+          {hint}
+          {list}
+        </>
+      )}
     </nav>
   )
 }

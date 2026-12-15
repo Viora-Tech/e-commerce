@@ -17,11 +17,19 @@ export type KitMarqueeProps = {
   softEdges?: boolean | undefined
   /** Scrolling the page speeds it up, or turns it round; off screen it waits. */
   followScroll?: boolean | undefined
+  /** A small star between the blocks, which then keep to one line. */
+  separator?: 'none' | 'star' | undefined
   editing?: boolean | undefined
 }
 
 // The keyframes are the Magic UI Marquee's (`styles/effects.css`, credited there).
 const COPY = 'flex shrink-0 items-center gap-(--kit-gap) pr-(--kit-gap)'
+const STAR = {
+  page: "whitespace-nowrap [&>*>*]:flex [&>*>*]:items-center [&>*>*]:after:ml-(--kit-gap) [&>*>*]:after:text-[0.625rem] [&>*>*]:after:opacity-50 [&>*>*]:after:content-['✦'/'']",
+  /** In the editor the blocks sit straight in the row. */
+  editor:
+    "whitespace-nowrap [&>*]:flex [&>*]:items-center [&>*]:after:ml-(--kit-gap) [&>*]:after:text-[0.625rem] [&>*]:after:opacity-50 [&>*]:after:content-['✦'/'']",
+}
 const MOVING = 'animate-[marquee_var(--kit-duration)_linear_infinite] motion-reduce:animate-none'
 
 /**
@@ -38,6 +46,7 @@ export default function KitMarquee({
   gap,
   softEdges,
   followScroll,
+  separator,
   editing,
 }: KitMarqueeProps) {
   // Render logic
@@ -49,6 +58,7 @@ export default function KitMarquee({
     // transform is invalid and the row stands still.
     '--gap': '0rem',
   } as CSSProperties
+  const star = separator === 'star' && STAR.page
   const motion = cx(
     MOVING,
     reverse && '[animation-direction:reverse]',
@@ -64,7 +74,10 @@ export default function KitMarquee({
       className={cx('flex overflow-x-auto [scrollbar-width:none]', softEdges && SOFT_EDGES.root)}
       style={style}
     >
-      <Content className={cx(COPY, 'min-w-full')} minEmptyHeight={64} />
+      <Content
+        className={cx(COPY, 'min-w-full', separator === 'star' && STAR.editor)}
+        minEmptyHeight={64}
+      />
     </div>
   ) : (
     <div
@@ -78,10 +91,10 @@ export default function KitMarquee({
       style={style}
     >
       {followScroll ? <KitMarqueeMotion /> : null}
-      <div className={cx(COPY, motion)}>
+      <div className={cx(COPY, star, motion)}>
         <Content className="contents" />
       </div>
-      <div aria-hidden inert className={cx(COPY, motion, 'motion-reduce:hidden')}>
+      <div aria-hidden inert className={cx(COPY, star, motion, 'motion-reduce:hidden')}>
         <Content className="contents" />
       </div>
     </div>

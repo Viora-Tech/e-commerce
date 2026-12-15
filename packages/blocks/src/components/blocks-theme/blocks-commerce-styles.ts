@@ -133,6 +133,8 @@ export const IMAGE = {
 
 /** The Icon block's sizes. */
 export const ICON_SIZE = {
+  tiny: 'size-3',
+  xsmall: 'size-4',
   small: 'size-5',
   medium: 'size-8',
   large: 'size-12',

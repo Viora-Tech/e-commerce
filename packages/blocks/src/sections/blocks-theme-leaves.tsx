@@ -6,7 +6,7 @@ import BlocksHeaderIcon, {
 import type { BlocksMenuLinks } from '../components/blocks-theme/blocks-menu'
 import BlocksMobileMenu from '../components/blocks-theme/blocks-mobile-menu'
 import { blocksSectionsContent as sc } from '../data/blocks-theme-sections'
-import type { BlocksMenuLoader } from './blocks-theme'
+import type { BlocksMenuLoader, BlocksPoliciesLoader } from './blocks-theme'
 import {
   type BlocksThemeSection,
   block,
@@ -33,12 +33,29 @@ import type { SectionMetadata } from './dynamic'
 
 type Options = { loadMenu?: BlocksMenuLoader | undefined }
 
-/** A Menu-like block's links, filled from the store menu it names when the page is drawn. */
+/** The links typed into a Menu block itself; ones with no words or no address are left out. */
+const ownLinks = (links: unknown): BlocksMenuLinks => ({
+  title: '',
+  links: (Array.isArray(links) ? (links as { label?: unknown; href?: unknown }[]) : [])
+    .map((l) => ({ label: String(l?.label ?? '').trim(), href: String(l?.href ?? '').trim() }))
+    .filter((l) => l.label && l.href),
+})
+
+/**
+ * A Menu-like block's links, filled when the page is drawn: from the store menu it names, the
+ * links typed into it (`source: 'own'`) or the store's policies (`source: 'policies'`).
+ */
 export const menuResolver =
-  (load: BlocksMenuLoader | undefined) =>
+  (load: BlocksMenuLoader | undefined, loadPolicies?: BlocksPoliciesLoader | undefined) =>
   async ({ props }: { props: Record<string, unknown> }) => {
     const handle = typeof props.menu === 'string' ? props.menu.trim() : ''
-    const resolved: BlocksMenuLinks | null = handle && load ? await load(handle) : null
+    const fromStore = async () => (handle && load ? load(handle) : null)
+    const resolved: BlocksMenuLinks | null =
+      props.source === 'own'
+        ? ownLinks(props.links)
+        : props.source === 'policies'
+          ? ((await loadPolicies?.()) ?? null)
+          : await fromStore()
     return { props: { ...props, resolved }, readOnly: { resolved: true } }
   }
 
@@ -90,10 +107,11 @@ export function blocksExtraLeaves(options: Options): Record<string, ComponentCon
           phoneGap: inSection(S.layout, px(f.phoneGap, 96)),
           lines: inSection(S.appearance, yesNo(sc.fields.gridLines)),
           dimOthers: inSection(S.appearance, yesNo(sc.fields.dimOthers)),
+          firstWide: inSection(S.layout, yesNo(f.firstWide)),
         },
       },
       { content: [], columns: 3, phoneColumns: '1', gap: 24 },
-      ({ id, content, columns, phoneColumns, gap, phoneGap, lines, dimOthers }) => (
+      ({ id, content, columns, phoneColumns, gap, phoneGap, lines, dimOthers, firstWide }) => (
         <BlocksGrid
           id={id as string}
           content={content}
@@ -103,6 +121,7 @@ export function blocksExtraLeaves(options: Options): Record<string, ComponentCon
           phoneGap={phoneGap as number | undefined}
           lines={lines === true}
           dimOthers={dimOthers === true}
+          firstWide={firstWide === true}
         />
       ),
     ),

@@ -13,8 +13,12 @@ type BlocksIconProps = {
   plate?: boolean | undefined
   /** A green dot on the plate's edge, cut out of it as chat apps do. */
   dot?: boolean | undefined
+  /** On a smaller round tint of the accent, in the accent colour. */
+  disc?: boolean | undefined
 }
 
+const DISC =
+  'grid size-11 shrink-0 place-items-center rounded-full bg-[color-mix(in_srgb,var(--primary)_14%,transparent)]'
 const PLATE =
   'relative inline-flex size-14 items-center justify-center rounded-full border-[length:var(--border-width,0.0625rem)] border-[color-mix(in_srgb,var(--foreground)_18%,transparent)] bg-[color-mix(in_srgb,var(--foreground)_8%,transparent)] shadow-[0_0.75rem_2.5rem_-0.875rem_color-mix(in_oklab,var(--primary)_90%,transparent)]'
 const DOT =
@@ -30,6 +34,7 @@ export default function BlocksIcon({
   label = '',
   plate,
   dot,
+  disc,
 }: BlocksIconProps) {
   // Render logic
   const body = Object.hasOwn(BLOCKS_ICONS, icon) ? BLOCKS_ICONS[icon] : undefined
@@ -42,7 +47,7 @@ export default function BlocksIcon({
       data-slot="icon"
       viewBox="0 0 24 24"
       fill="none"
-      className={`block shrink-0 text-(--foreground) ${plate ? 'size-7' : (ICON_SIZE[size] ?? ICON_SIZE.medium)}`}
+      className={`block shrink-0 ${disc ? 'text-(--primary)' : 'text-(--foreground)'} ${plate ? 'size-7' : (ICON_SIZE[size] ?? ICON_SIZE.medium)}`}
       role={label ? 'img' : undefined}
       aria-label={label || undefined}
       aria-hidden={label ? undefined : true}
@@ -56,6 +61,10 @@ export default function BlocksIcon({
     <span data-slot="icon-plate" className={PLATE}>
       {glyph}
       {dot ? <span aria-hidden className={DOT} /> : null}
+    </span>
+  ) : disc ? (
+    <span data-slot="icon-disc" className={DISC}>
+      {glyph}
     </span>
   ) : (
     glyph

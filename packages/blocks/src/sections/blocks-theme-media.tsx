@@ -10,6 +10,7 @@ import {
   block,
   C,
   designId,
+  f,
   inSection,
   isEditing,
   L,
@@ -120,6 +121,8 @@ export function blocksMediaLeaves(): Record<string, ComponentConfig> {
           label: C({ type: 'text', label: sc.fields.iconLabel }),
           size: L(
             segments(sc.fields.iconSize, [
+              ['tiny', f.tiny],
+              ['xsmall', f.xsmall],
               ['small', sc.fields.small],
               ['medium', sc.fields.medium],
               ['large', sc.fields.large],
@@ -128,17 +131,19 @@ export function blocksMediaLeaves(): Record<string, ComponentConfig> {
           // Added later with no default: an icon saved before them draws the same.
           plate: L(yesNo(sc.fields.iconPlate)),
           dot: L(yesNo(sc.fields.iconDot)),
+          disc: L(yesNo(f.iconDisc)),
           ...leafLayout(false),
         },
       },
       { icon: 'truck', label: '', size: 'medium', ...leafDefaults(false) },
-      ({ icon, label, size, plate, dot }) => (
+      ({ icon, label, size, plate, dot, disc }) => (
         <BlocksIcon
           icon={icon as string}
           label={label as string}
           size={size as IconSize}
           plate={plate === true}
           dot={dot === true}
+          disc={disc === true}
         />
       ),
     ),

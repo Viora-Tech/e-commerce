@@ -6,6 +6,7 @@ import { blocksKitContent as copy } from '../data/blocks-kit'
 import type { ProductLoader } from '../puck-config'
 import type { ReviewsLoader } from '../types'
 import { blocksKitBrand } from './blocks-kit-brand'
+import { blocksKitChrome, type MarketsLoader } from './blocks-kit-chrome'
 import {
   type BlocksKitChild,
   type BlocksKitPageSection,
@@ -75,6 +76,8 @@ export type BlocksKitOptions = {
   loadCollections?: CollectionLoader | undefined
   /** Blog posts, for Posts. */
   loadArticles?: ArticleLoader | undefined
+  /** The store's countries, for the Country picker. */
+  loadMarkets?: MarketsLoader | undefined
 }
 
 export function blocksKitSections(
@@ -92,6 +95,7 @@ export function blocksKitSections(
     ...blocksKitSocial(options.loadReviews),
     ...blocksKitStore(options),
     ...blocksKitProduct(options.loadProductDetail),
+    ...blocksKitChrome(options.loadMarkets),
     ...blocksKitFrames(),
     ...blocksKitSection(),
     KitVideo: kitBlock(

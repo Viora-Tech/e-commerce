@@ -18,11 +18,13 @@ import {
   sectionSettingsField,
 } from './section-settings'
 import { type BlocksKitProps, blocksKitSections } from './sections/blocks-kit'
+import type { MarketsLoader } from './sections/blocks-kit-chrome'
 import type { ProductDetailLoader } from './sections/blocks-kit-product'
 import type { ProductCountLoader } from './sections/blocks-kit-store'
 import {
   type BlocksBrandLoader,
   type BlocksMenuLoader,
+  type BlocksPoliciesLoader,
   type BlocksThemeProps,
   blocksThemeSections,
 } from './sections/blocks-theme'
@@ -196,6 +198,10 @@ export type BlocksConfigOptions = {
   loadMenu?: BlocksMenuLoader | undefined
   /** The store's name and logo, for the Blocks theme's Logo and Copyright blocks. */
   loadBrand?: BlocksBrandLoader | undefined
+  /** The store's policy pages, for a Menu block that lists them. */
+  loadPolicies?: BlocksPoliciesLoader | undefined
+  /** The countries the store sells to, for the kit's Country picker. */
+  loadMarkets?: MarketsLoader | undefined
 }
 
 export type BlockProps = {
@@ -327,6 +333,7 @@ export function createBlocksConfig(
         ...(blocksThemeSections({
           loadMenu: options.loadMenu,
           loadBrand: options.loadBrand,
+          loadPolicies: options.loadPolicies,
           loadProducts,
           loadProduct: options.loadProduct,
           loadCollections: options.loadCollections,
@@ -340,6 +347,7 @@ export function createBlocksConfig(
           loadProductCount: options.loadProductCount,
           loadProduct: options.loadProduct,
           loadProductDetail: options.loadProductDetail,
+          loadMarkets: options.loadMarkets,
           loadCollections: options.loadCollections,
           loadArticles: options.loadArticles,
         }) as unknown as Pick<Config<BlockProps>['components'], keyof BlocksKitProps>),

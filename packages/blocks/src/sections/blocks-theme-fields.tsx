@@ -181,6 +181,16 @@ export const segments = (label: string, options: [string, string][]) =>
     options: options.map(([value, text]) => ({ label: text, value })),
   }) as const
 
+/** The screens a block is drawn on (`SHOW_ON` in the Group block). */
+export const showOnField = () =>
+  choice(f.showOn, [
+    ['all', f.showAll],
+    ['phone', f.showPhone],
+    ['phoneTablet', f.showPhoneTablet],
+    ['tabletUp', f.showTabletUp],
+    ['computer', f.showComputer],
+  ])
+
 const PRESETS: [string, string][] = [
   ['p', f.paragraph],
   ['h1', f.heading1],
@@ -446,6 +456,7 @@ export const sectionGroupShape = (extra: SectionExtra = {}) => ({
       S.size,
       segments(f.contentWidth, [
         ['page', f.page],
+        ['wide', f.wide],
         ['full', f.full],
       ]),
     ),

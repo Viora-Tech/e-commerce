@@ -86,6 +86,12 @@ export function blocksKitGroups(): Record<GroupType, ComponentConfig> {
         // Added later with no default: a marquee saved before them draws the same.
         softEdges: L(yesNo(kf.softEdges)),
         followScroll: C(yesNo(kf.followScroll)),
+        separator: L(
+          segments(kf.separator, [
+            ['none', kf.none],
+            ['star', kf.star],
+          ]),
+        ),
       },
       { content: [], speed: 40, reverse: false, pauseOnHover: true, gap: 32 },
       (p) => <KitMarquee {...(p as unknown as KitMarqueeProps)} />,

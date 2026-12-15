@@ -49,7 +49,7 @@ export const BUILD_PARTS = [
       'KitStockCount',
     ],
   },
-  { id: 'frames', types: ['KitForm', 'KitPopup', 'KitSticky'] },
+  { id: 'frames', types: ['KitMarketPicker', 'KitForm', 'KitPopup', 'KitSticky'] },
 ] as const satisfies readonly { id: string; types: readonly string[] }[]
 
 export type BuildPartId = (typeof BUILD_PARTS)[number]['id']

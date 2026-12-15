@@ -12,7 +12,12 @@ export type BlocksTextProps = {
   tone?: 'muted' | 'full' | 'accent' | 'tint' | undefined
   /** A paragraph's size: larger, small spaced capitals, or smaller bold ones. */
   look?: keyof typeof TEXT_LOOK | undefined
+  /** A small dot in its colour before the words, breathing slowly. */
+  dot?: boolean | undefined
 }
+
+const DOT =
+  "flex items-center gap-2 before:size-1.5 before:shrink-0 before:rounded-full before:bg-current before:content-[''] motion-safe:before:animate-[pulse_2.6s_ease-in-out_infinite]"
 
 const TONE = {
   muted: '',
@@ -23,7 +28,7 @@ const TONE = {
 }
 
 /** Rich text in the theme's body font; a heading preset draws it in the heading font. */
-export default function BlocksText({ id, body, preset, tone, look }: BlocksTextProps) {
+export default function BlocksText({ id, body, preset, tone, look, dot }: BlocksTextProps) {
   // Render logic
   const type = presetOf(preset, 'p')
   const paragraph = (look && TEXT_LOOK[look]) || HEADING_SIZE.p
@@ -31,7 +36,10 @@ export default function BlocksText({ id, body, preset, tone, look }: BlocksTextP
   const classes = type === 'p' ? `${paragraph} ${colour}` : `${BK.heading} ${HEADING_SIZE[type]}`
 
   return (
-    <div data-block-id={id} className={`${classes} [&_a]:underline [&_p]:m-0 [&_p+p]:mt-2`}>
+    <div
+      data-block-id={id}
+      className={`${classes} [&_a]:underline [&_p]:m-0 [&_p+p]:mt-2${dot ? ` ${DOT}` : ''}`}
+    >
       <RichCopy value={body} />
     </div>
   )

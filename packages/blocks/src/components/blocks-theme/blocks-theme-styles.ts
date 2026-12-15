@@ -30,6 +30,8 @@ export type GroupLayoutProps = FlowProps & {
   background?: string | undefined
   radius?: string | number | undefined
   colours?: BlockColours | undefined
+  /** Painted some other way (a colour scheme), so its corners are rounded all the same. */
+  filled?: boolean | undefined
 }
 
 const rem = (px: number | undefined, max: number): string | undefined =>
@@ -309,7 +311,7 @@ export function groupLayout(p: GroupLayoutProps): { box: Box; inner: Box } {
         maxWidth: rem(p.maxWidth, 2400),
         ...(solid ? { border: `${lineWidth} solid ${borderColour ?? 'var(--border)'}` } : {}),
         ...(background ? { backgroundColor: background } : {}),
-        ...(solid || background ? { borderRadius: radiusOf(p.radius) } : {}),
+        ...(solid || background || p.filled ? { borderRadius: radiusOf(p.radius) } : {}),
       },
     },
     inner: {
@@ -430,6 +432,12 @@ export const TEXT_LOOK = {
   /** Small print, as written. */
   small: 'text-xs leading-normal font-normal',
   compact: 'text-sm leading-normal font-normal [&_strong]:font-semibold!',
+  /** One line of an announcement bar. */
+  ticker: 'text-xs leading-normal font-medium tracking-[0.08em] uppercase',
+  /** A small card's name in the heading font's capitals, and the line under it. */
+  cardTitle:
+    'font-(family-name:--font-heading) text-[0.9375rem] leading-normal font-bold tracking-[0.02em] uppercase',
+  cardText: 'text-[0.8125rem] leading-normal font-normal',
   eyebrow:
     'font-(family-name:--font-heading) text-[0.6875rem] leading-normal font-semibold tracking-[0.12em] uppercase',
 }

@@ -10,10 +10,15 @@ export type BlocksSocialIconsProps = {
   links: { platform: Platform; url: string }[]
   /** Each icon in a round outlined button that fills when pointed at. */
   circles?: boolean | undefined
+  /** The glyphs' size; without it 20 px (18 in a round button), as first drawn. */
+  size?: 'small' | 'large' | undefined
 }
 
 const CIRCLE =
   'size-10 items-center justify-center rounded-full border-[length:var(--border-width,0.0625rem)] border-(--border) text-(--foreground) hover:border-(--foreground) hover:bg-(--foreground) hover:text-(--background) motion-safe:transition-colors'
+
+/** Small: a slim bar's, a little faded until pointed at. Large: they fill their buttons. */
+const SMALL = 'text-(--foreground) opacity-70 transition-opacity hover:opacity-100'
 
 const ICONS: Record<Platform, IconName> = {
   instagram: 'instagram',
@@ -25,19 +30,18 @@ const ICONS: Record<Platform, IconName> = {
 }
 
 /** The store's social profiles as a row of icons; a link without an address is a plain icon. */
-export default function BlocksSocialIcons({ id, links, circles }: BlocksSocialIconsProps) {
+export default function BlocksSocialIcons({ id, links, circles, size }: BlocksSocialIconsProps) {
   // Render logic
   const shown = (links ?? []).filter((l) => l.platform in ICONS)
   if (shown.length === 0) return null
+  const glyph = size === 'small' ? 16 : size === 'large' ? 32 : circles ? 18 : 20
+  const gap = size === 'small' ? 'gap-4' : size === 'large' || !circles ? 'gap-3' : 'gap-2'
 
   return (
-    <ul
-      data-block-id={id}
-      className={`m-0 flex list-none flex-wrap items-center ${circles ? 'gap-2' : 'gap-3'} p-0`}
-    >
+    <ul data-block-id={id} className={`m-0 flex list-none flex-wrap items-center ${gap} p-0`}>
       {shown.map((l, i) => {
         const href = safeHref(l.url)
-        const icon = <Icon name={ICONS[l.platform]} size={circles ? 18 : 20} />
+        const icon = <Icon name={ICONS[l.platform]} size={glyph} />
         return (
           // biome-ignore lint/suspicious/noArrayIndexKey: links have no id; the editor orders them by position.
           <li key={i} className="flex">
@@ -47,7 +51,7 @@ export default function BlocksSocialIcons({ id, links, circles }: BlocksSocialIc
                 aria-label={copy.socialNames[l.platform]}
                 target="_blank"
                 rel="noreferrer"
-                className={`flex ${circles ? CIRCLE : BK.link} ${BK.focus}`}
+                className={`flex ${circles ? CIRCLE : size === 'small' ? SMALL : BK.link} ${BK.focus}`}
               >
                 {icon}
               </a>

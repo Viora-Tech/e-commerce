@@ -1,27 +1,20 @@
 import type { ComponentConfig } from '@puckeditor/core'
+import { schemeField } from '../components/blocks-kit/scheme'
 import BlocksButton, { type BlocksButtonProps } from '../components/blocks-theme/blocks-button'
-import BlocksCopyright from '../components/blocks-theme/blocks-copyright'
-import BlocksEmailSignup from '../components/blocks-theme/blocks-email-signup'
 import BlocksFooterFrame, {
   type BlocksFooterProps,
 } from '../components/blocks-theme/blocks-footer-frame'
 import BlocksGroup, { type BlocksGroupProps } from '../components/blocks-theme/blocks-group'
 import BlocksHeading, { type BlocksHeadingProps } from '../components/blocks-theme/blocks-heading'
-import BlocksLogo, { type BlocksBrand } from '../components/blocks-theme/blocks-logo'
-import BlocksMenu, { type BlocksMenuLinks } from '../components/blocks-theme/blocks-menu'
-import BlocksPaymentIcons, {
-  type BlocksPaymentIconsProps,
-} from '../components/blocks-theme/blocks-payment-icons'
-import BlocksSocialIcons, {
-  type BlocksSocialIconsProps,
-} from '../components/blocks-theme/blocks-social-icons'
+import type { BlocksBrand } from '../components/blocks-theme/blocks-logo'
+import type { BlocksMenuLinks } from '../components/blocks-theme/blocks-menu'
 import BlocksText, { type BlocksTextProps } from '../components/blocks-theme/blocks-text'
 import BkSeparator from '../components/blocks-theme/ui/bk-separator'
 import { blocksThemeContent as copy } from '../data/blocks-theme'
-import { blocksSectionsContent as sc } from '../data/blocks-theme-sections'
 import { blocksKitSections } from './blocks-kit'
 import { blocksBrowseSections } from './blocks-theme-browse'
 import { blocksCartSections } from './blocks-theme-cart'
+import { blocksChromeLeaves } from './blocks-theme-chrome'
 import {
   type BlocksProductsLoader,
   blocksCommerceLeaves,
@@ -33,12 +26,10 @@ import {
   type BlocksThemeSection,
   block,
   C,
-  choice,
   f,
   GROUP_DEFAULTS,
   groupLayoutFields,
   inSection,
-  isEditing,
   leafDefaults,
   leafLayout,
   preset,
@@ -47,17 +38,16 @@ import {
   SECTION_GROUP_DEFAULTS,
   sectionGroupShape,
   segments,
+  showOnField,
   slot,
   yesNo,
 } from './blocks-theme-fields'
-import { blocksExtraLeaves, menuResolver } from './blocks-theme-leaves'
+import { blocksExtraLeaves } from './blocks-theme-leaves'
 import { blocksMediaLeaves } from './blocks-theme-media'
 import { blocksPageSections } from './blocks-theme-page'
 import { blocksStoreSections } from './blocks-theme-page-store'
 import { blocksProductSections } from './blocks-theme-product'
 import { blocksSearchSections } from './blocks-theme-search'
-import type { SectionMetadata } from './dynamic'
-import { imageField } from './framed'
 import { inlineRichtext, inlineText, type RichtextExtensions } from './inline-fields'
 import type { CollectionLoader, SingleProductLoader } from './library'
 
@@ -88,12 +78,15 @@ export {
 
 /** One menu's links for a Menu block; null when the store has no menu with that handle. */
 export type BlocksMenuLoader = (handle: string) => Promise<BlocksMenuLinks | null>
+/** The store's policy pages (and Cookie settings), for a Menu block that lists them. */
+export type BlocksPoliciesLoader = () => Promise<BlocksMenuLinks | null>
 /** The store's name and logo, for the Logo and Copyright blocks. */
 export type BlocksBrandLoader = () => Promise<BlocksBrand | null>
 
 type Options = {
   loadMenu?: BlocksMenuLoader | undefined
   loadBrand?: BlocksBrandLoader | undefined
+  loadPolicies?: BlocksPoliciesLoader | undefined
   richtextExtensions?: RichtextExtensions | undefined
   /** Products for the Product grid (a collection's, or the newest). */
   loadProducts?: BlocksProductsLoader | undefined
@@ -107,24 +100,10 @@ type Options = {
   loadRecentlyViewed?: RecentlyViewedLoader | undefined
 }
 
-/** The store's name and logo once per render (Logo and Copyright share it). */
-const brandOf = (load: BlocksBrandLoader | undefined) => {
-  let pending: Promise<BlocksBrand | null> | null = null
-  return async () => {
-    pending ??= load ? load().catch(() => null) : Promise.resolve(null)
-    return pending
-  }
-}
-
 /** The Blocks theme's footer, groups and blocks, as Puck components. */
 export function blocksThemeSections(
   options: Options = {},
 ): Record<BlocksThemeSection, ComponentConfig> {
-  const brand = brandOf(options.loadBrand)
-  const withBrand = async ({ props }: { props: Record<string, unknown> }) => ({
-    props: { ...props, resolved: await brand() },
-    readOnly: { resolved: true },
-  })
   const leaves: Record<string, ComponentConfig> = {
     BlocksFooter: block(
       'BlocksFooter',
@@ -166,8 +145,10 @@ export function blocksThemeSections(
           // Added later with no default, as Frosted below.
           keepWidth: inSection(S.size, yesNo(f.keepWidth)),
           phonePadding: inSection(S.size, px(f.phonePadding)),
+          phoneSidePadding: inSection(S.size, px(f.phoneSidePadding)),
           phoneGap: inSection(S.size, px(f.phoneGap, 96)),
           phoneCenter: inSection(S.size, yesNo(f.phoneCenter)),
+          showOn: inSection(S.size, showOnField()),
         },
         after: {
           borderStyle: inSection(
@@ -183,10 +164,20 @@ export function blocksThemeSections(
           }),
           radius: inSection(S.borders, { type: 'text', label: f.radius }),
           // Added later with no default: a group saved before it draws the same.
+          scheme: inSection(S.appearance, schemeField()),
           frosted: inSection(S.appearance, yesNo(f.frosted)),
           stripe: inSection(S.borders, yesNo(f.stripe)),
           beam: inSection(S.borders, yesNo(f.beam)),
           link: inSection(S.link, { type: 'text', label: f.blockLink }),
+          newTab: inSection(S.link, yesNo(f.newTab)),
+          hover: inSection(
+            S.link,
+            segments(f.hover, [
+              ['none', f.none],
+              ['lift', f.lift],
+              ['underline', f.underline],
+            ]),
+          ),
         },
       },
       GROUP_DEFAULTS,
@@ -239,18 +230,23 @@ export function blocksThemeSections(
               ['eyebrow', f.eyebrow],
               ['overline', f.overline],
               ['label', f.labelLook],
+              ['ticker', f.ticker],
+              ['cardTitle', f.cardTitle],
+              ['cardText', f.cardText],
             ]),
           ),
+          dot: inSection(S.typography, yesNo(f.textDot)),
         },
       },
       { body: copy.defaults.text, ...leafDefaults(true), preset: 'p' },
-      ({ id, body, preset: type, tone, look }) => (
+      ({ id, body, preset: type, tone, look, dot }) => (
         <BlocksText
           id={id as string}
           body={body as string}
           preset={type as 'p'}
           tone={tone as BlocksTextProps['tone']}
           look={look as BlocksTextProps['look']}
+          dot={dot === true}
         />
       ),
     ),
@@ -296,161 +292,6 @@ export function blocksThemeSections(
       ({ puck: _puck, ...p }) => <BlocksButton {...(p as unknown as BlocksButtonProps)} />,
     ),
 
-    BlocksMenu: block(
-      'BlocksMenu',
-      {
-        fields: {
-          menu: C({ type: 'text', label: f.menu, menuPicker: true }),
-          heading: C(inlineText(f.heading)),
-          layout: C(
-            segments(sc.fields.menuLayout, [
-              ['column', f.column],
-              ['row', f.row],
-            ]),
-          ),
-          hideOnPhone: C(yesNo(sc.fields.hideOnPhone)),
-          ...leafLayout(false),
-        },
-      },
-      { menu: '', heading: '', layout: 'column', hideOnPhone: false, ...leafDefaults(false) },
-      ({ puck, id, heading, resolved, layout, hideOnPhone }) => (
-        <BlocksMenu
-          id={id as string}
-          heading={heading as string}
-          resolved={resolved as BlocksMenuLinks | null}
-          editing={isEditing(puck)}
-          layout={layout === 'row' ? 'row' : 'column'}
-          hideOnPhone={hideOnPhone === true}
-        />
-      ),
-      { resolveData: menuResolver(options.loadMenu) },
-    ),
-
-    BlocksLogo: block(
-      'BlocksLogo',
-      {
-        fields: {
-          image: C(imageField(f.image)),
-          logoWidth: C(px(f.logoWidth, 400)),
-          ...leafLayout(false),
-        },
-      },
-      { image: { url: '', alt: '' }, logoWidth: 140, ...leafDefaults(false) },
-      ({ id, image, logoWidth, resolved }) => (
-        <BlocksLogo
-          id={id as string}
-          image={image as { url: string; alt: string }}
-          width={logoWidth as number}
-          resolved={resolved as BlocksBrand | null}
-        />
-      ),
-      { resolveData: withBrand },
-    ),
-
-    BlocksSocialIcons: block(
-      'BlocksSocialIcons',
-      {
-        fields: {
-          links: C({
-            type: 'array',
-            label: f.links,
-            getItemSummary: (l: { platform?: string }) =>
-              copy.socialNames[l.platform as keyof typeof copy.socialNames] ?? f.platform,
-            defaultItemProps: { platform: 'instagram', url: '' },
-            // A new link in Layers takes a platform not used yet, not a second Instagram.
-            uniqueBy: 'platform',
-            arrayFields: {
-              platform: choice(f.platform, Object.entries(copy.socialNames)),
-              url: { type: 'text', label: f.url },
-            },
-          }),
-          circles: inSection(S.layout, yesNo(f.circles)),
-          ...leafLayout(false),
-        },
-      },
-      {
-        links: [
-          { platform: 'instagram', url: '' },
-          { platform: 'youtube', url: '' },
-          { platform: 'whatsapp', url: '' },
-        ],
-        ...leafDefaults(false),
-      },
-      ({ puck: _puck, ...p }) => (
-        <BlocksSocialIcons {...(p as unknown as BlocksSocialIconsProps)} />
-      ),
-    ),
-
-    BlocksEmailSignup: block(
-      'BlocksEmailSignup',
-      {
-        fields: {
-          heading: C(inlineText(f.heading)),
-          placeholder: C({ type: 'text', label: f.placeholder }),
-          button: C(inlineText(f.button)),
-          ...leafLayout(false),
-        },
-      },
-      {
-        heading: '',
-        placeholder: copy.defaults.placeholder,
-        button: copy.defaults.join,
-        ...leafDefaults(false),
-      },
-      ({ puck, id, heading, placeholder, button }) => (
-        <BlocksEmailSignup
-          id={id as string}
-          heading={heading as string}
-          placeholder={placeholder as string}
-          button={button as string}
-          action={(puck?.metadata as SectionMetadata | undefined)?.newsletterAction}
-        />
-      ),
-    ),
-
-    BlocksCopyright: block(
-      'BlocksCopyright',
-      { fields: { text: C({ type: 'text', label: f.copyright }), ...leafLayout(false) } },
-      { text: copy.defaults.copyright, ...leafDefaults(false) },
-      ({ id, text, resolved }) => (
-        <BlocksCopyright
-          id={id as string}
-          text={text as string}
-          resolved={resolved as BlocksBrand | null}
-        />
-      ),
-      { resolveData: withBrand },
-    ),
-
-    BlocksPaymentIcons: block(
-      'BlocksPaymentIcons',
-      {
-        fields: {
-          methods: C({
-            type: 'array',
-            label: f.methods,
-            getItemSummary: (m: { label?: string }) => m.label || f.method,
-            defaultItemProps: { label: '' },
-            arrayFields: { label: { type: 'text', label: f.method } },
-          }),
-          ...leafLayout(false),
-        },
-      },
-      {
-        methods: [
-          { label: 'UPI' },
-          { label: 'RuPay' },
-          { label: 'Visa' },
-          { label: 'Mastercard' },
-          { label: 'COD' },
-        ],
-        ...leafDefaults(false),
-      },
-      ({ puck: _puck, ...p }) => (
-        <BlocksPaymentIcons {...(p as unknown as BlocksPaymentIconsProps)} />
-      ),
-    ),
-
     BlocksDivider: block(
       'BlocksDivider',
       {
@@ -461,17 +302,23 @@ export function blocksThemeSections(
               ['dashed', f.dashed],
             ]),
           ),
+          bleed: C(yesNo(f.bleed)),
           ...leafLayout(false),
         },
       },
       { style: 'solid', ...leafDefaults(false) },
-      ({ id, style }) => (
-        <BkSeparator blockId={id as string} variant={style === 'dashed' ? 'dashed' : 'solid'} />
+      ({ id, style, bleed }) => (
+        <BkSeparator
+          blockId={id as string}
+          variant={style === 'dashed' ? 'dashed' : 'solid'}
+          bleed={bleed === true}
+        />
       ),
     ),
   }
   Object.assign(
     leaves,
+    blocksChromeLeaves(options),
     blocksExtraLeaves(options),
     blocksCommerceLeaves(options),
     blocksMediaLeaves(),

@@ -29,6 +29,7 @@ export const BLOCKS_KIT_SECTIONS = [
   'KitReviewWrite',
   'KitStat',
   'KitStockCount',
+  'KitMarketPicker',
   'KitForm',
   'KitPopup',
   'KitSticky',

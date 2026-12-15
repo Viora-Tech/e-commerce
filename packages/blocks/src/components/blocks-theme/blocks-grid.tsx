@@ -15,6 +15,8 @@ type BlocksGridProps = {
   lines?: boolean | undefined
   /** Pointing at one cell softens the others. */
   dimOthers?: boolean | undefined
+  /** The first block takes two columns (a footer's About us). */
+  firstWide?: boolean | undefined
 }
 
 /**
@@ -30,12 +32,13 @@ export default function BlocksGrid({
   phoneGap,
   lines,
   dimOthers,
+  firstWide,
 }: BlocksGridProps) {
   // Render logic
   const Content = asSlot(content)
   const cols = Math.min(6, Math.max(1, Math.round(columns)))
   const phone = phoneColumns === 2 ? 2 : 1
-  const extra = `${lines ? ` ${GRID_LINES}` : ''}${dimOthers ? ` ${GRID_DIM}` : ''}`
+  const extra = `${lines ? ` ${GRID_LINES}` : ''}${dimOthers ? ` ${GRID_DIM}` : ''}${firstWide ? ' lg:[&>*:first-child]:col-span-2' : ''}`
   const small = typeof phoneGap === 'number'
   const style = {
     '--grid-gap': `${Math.min(gap, 96) / 16}rem`,

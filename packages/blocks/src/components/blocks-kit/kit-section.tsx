@@ -21,6 +21,8 @@ export type KitSectionProps = SectionGroupProps & {
   lines?: boolean | undefined
   /** Rounded top corners over the section above, as a coloured band wears them. */
   crest?: boolean | undefined
+  /** Its colour carries on a little below it, behind the next section's rounded top corners. */
+  underlap?: boolean | undefined
   /** Not drawn at all while there is no review card in it. */
   needsReviews?: boolean | undefined
   editing?: boolean | undefined
@@ -34,6 +36,8 @@ const PLAIN_URL = /^(https?:\/\/|\/(?![/\\]))[^\s"'<>]*$/
 const LINES = 'border-y-[length:var(--border-width,0.0625rem)] border-(--border)'
 /** The corners grow with the window, 16 to 30 px; what is inside stays inside them. */
 const CREST = 'rounded-t-[clamp(1rem,1.578vw,1.875rem)] overflow-clip'
+const UNDERLAP =
+  "after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-[clamp(1rem,1.578vw,1.875rem)] after:bg-(--background) after:content-['']"
 /** Review cards are the only articles a section draws. */
 const WITH_REVIEWS = 'not-has-[article]:hidden'
 const HEIGHT = { none: '', half: 'min-h-[50svh]', screen: 'min-h-svh' }
@@ -54,6 +58,7 @@ export default function KitSection({
   minHeight,
   lines,
   crest,
+  underlap,
   needsReviews,
   editing,
   ...layout
@@ -71,7 +76,7 @@ export default function KitSection({
         id={id}
         slot="kit-section"
         content={content}
-        className={`${HEIGHT[minHeight] ?? ''} ${lines ? LINES : ''}`}
+        className={`${HEIGHT[minHeight] ?? ''} ${lines ? LINES : ''} ${underlap ? UNDERLAP : ''}`.trim()}
         backdrop={
           url ? (
             <div aria-hidden className="absolute inset-0 overflow-hidden">

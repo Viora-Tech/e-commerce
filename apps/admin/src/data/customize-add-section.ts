@@ -82,7 +82,8 @@ export const addSectionContent = {
         'A brand’s picture over its name, linked to its collection, for a Marquee or a Grid',
       KitUnbox: 'A gift box that opens as the page scrolls, with your products flying out of it',
       KitPosts: 'Posts from your blog as cards, newest first or a series in order',
-      KitSocialPost: 'A post you picked from Instagram, X or YouTube: its picture, caption and link',
+      KitSocialPost:
+        'A post you picked from Instagram, X or YouTube: its picture, caption and link',
       KitMosaic: 'Picture and clip tiles of different sizes that fit together, each one a link',
       KitRating: 'Your store’s star rating from the Reviews app, or one you type',
       KitReviewCards: 'Published reviews as cards, in a grid, a swiping row or a moving wall',
@@ -90,6 +91,7 @@ export const addSectionContent = {
       KitReviewPhotos: 'Photos from your reviews, one at a time in a browser window',
       KitReviewWrite: 'A button that asks which product, then opens its review form',
       KitStat: 'One big number and what it counts',
+      KitMarketPicker: 'The shopper’s country and currency, with a list to change it',
       KitStockCount: 'How many products a collection has, or how many are in stock now',
       KitForm: 'Fields that send a message to your inbox, like a contact or advice form',
       KitPopup: 'Any blocks in a pop-up that opens after a delay, on leaving or halfway down',

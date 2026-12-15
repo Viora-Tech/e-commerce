@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import { asSlot, safeHref } from '../../slot-types'
+import { schemeBox } from '../blocks-kit/scheme'
 import { type GroupLayoutProps, groupLayout } from './blocks-theme-styles'
 
 export type BlocksGroupProps = GroupLayoutProps & {
@@ -14,6 +15,8 @@ export type BlocksGroupProps = GroupLayoutProps & {
   keepWidth?: boolean | undefined
   /** On a phone, the space inside on the sides that have any (px); blank keeps the padding. */
   phonePadding?: number | undefined
+  /** As `phonePadding`, for the left and right alone; blank follows it. */
+  phoneSidePadding?: number | undefined
   /** Space between its blocks on a phone (px); blank keeps the gap. */
   phoneGap?: number | undefined
   /** On a phone its blocks and their words sit in the middle, across the whole width. */
@@ -22,7 +25,26 @@ export type BlocksGroupProps = GroupLayoutProps & {
   stripe?: boolean | undefined
   /** A light in the accent colour that keeps going round its edge. */
   beam?: boolean | undefined
+  /** A colour scheme of its own (`scheme-1` …), painting its box; blank keeps the section's. */
+  scheme?: string | undefined
+  /** The screens it is drawn on; every one unless chosen. */
+  showOn?: keyof typeof SHOW_ON | undefined
+  /** What a linked group does when pointed at. */
+  hover?: 'none' | 'lift' | 'underline' | undefined
+  /** Its link opens in a new tab. */
+  newTab?: boolean | undefined
 }
+
+/** Screens by width: a phone (under 48rem), a tablet, a computer (64rem and up). */
+const SHOW_ON = {
+  all: '',
+  phone: 'md:hidden',
+  phoneTablet: 'lg:hidden',
+  tabletUp: 'max-md:hidden',
+  computer: 'max-lg:hidden',
+}
+const LIFT =
+  'motion-safe:transition-[border-color,background-color,translate] motion-safe:duration-300 hover:border-[color-mix(in_srgb,var(--primary)_55%,transparent)]! hover:bg-[color-mix(in_srgb,var(--primary)_5%,transparent)] motion-safe:hover:-translate-y-0.5'
 
 const PHONE_PADDING = {
   top: 'max-md:pt-(--bk-phone-pad)!',
@@ -30,18 +52,30 @@ const PHONE_PADDING = {
   left: 'max-md:pl-(--bk-phone-pad)!',
   right: 'max-md:pr-(--bk-phone-pad)!',
 }
+const PHONE_SIDE: Record<string, string> = {
+  left: 'max-md:pl-(--bk-phone-side)!',
+  right: 'max-md:pr-(--bk-phone-side)!',
+}
 const PHONE_CENTER = 'max-md:items-center! max-md:text-center'
 const PHONE_GAP = 'max-md:gap-(--bk-phone-gap)!'
 
 /** The phone space as a rem variable and the classes for the sides it replaces; none if unset. */
-function phoneSpace(px: number | undefined, padding: GroupLayoutProps['padding']) {
+function phoneSpace(
+  px: number | undefined,
+  side: number | undefined,
+  padding: GroupLayoutProps['padding'],
+) {
   if (typeof px !== 'number') return null
-  const has = (side: keyof typeof PHONE_PADDING) =>
-    (typeof padding === 'number' ? padding : (padding?.[side] ?? 0)) > 0
+  const own = typeof side === 'number'
+  const has = (s: keyof typeof PHONE_PADDING) =>
+    (typeof padding === 'number' ? padding : (padding?.[s] ?? 0)) > 0
   const sides = (['top', 'bottom', 'left', 'right'] as const).filter(has)
   return {
-    className: sides.map((s) => PHONE_PADDING[s]).join(' '),
-    style: { '--bk-phone-pad': `${clamp(px) / 16}rem` } as CSSProperties,
+    className: sides.map((s) => (own && PHONE_SIDE[s]) || PHONE_PADDING[s]).join(' '),
+    style: {
+      '--bk-phone-pad': `${clamp(px) / 16}rem`,
+      ...(own ? { '--bk-phone-side': `${clamp(side) / 16}rem` } : {}),
+    } as CSSProperties,
   }
 }
 const clamp = (px: number) => Math.max(0, Math.min(px, 200))
@@ -63,16 +97,22 @@ export default function BlocksGroup({
   frosted,
   keepWidth,
   phonePadding,
+  phoneSidePadding,
   phoneGap,
   phoneCenter,
   stripe,
   beam,
+  scheme,
+  showOn = 'all',
+  hover,
+  newTab,
   ...layout
 }: BlocksGroupProps) {
   // Render logic
   const Content = asSlot(content)
-  const { box: place, inner } = groupLayout(layout)
-  const phone = phoneSpace(phonePadding, layout.padding)
+  const paint = schemeBox(scheme)
+  const { box: place, inner } = groupLayout({ ...layout, filled: paint.className !== '' })
+  const phone = phoneSpace(phonePadding, phoneSidePadding, layout.padding)
   const extra = [
     frosted ? FROSTED : '',
     keepWidth ? 'shrink-0' : '',
@@ -80,11 +120,17 @@ export default function BlocksGroup({
     phone?.className ?? '',
     stripe ? STRIPE : '',
     beam ? BEAM : '',
+    SHOW_ON[showOn] ?? '',
+    hover === 'lift' ? LIFT : hover === 'underline' ? 'hover:underline' : '',
+    paint.className ? `${paint.className} bg-(--background) text-(--foreground)` : '',
   ]
     .filter(Boolean)
     .join(' ')
   const box = extra
-    ? { className: `${place.className} ${extra}`, style: { ...place.style, ...phone?.style } }
+    ? {
+        className: `${place.className} ${extra}`,
+        style: { ...paint.style, ...place.style, ...phone?.style },
+      }
     : place
   const gap =
     typeof phoneGap === 'number'
@@ -105,6 +151,7 @@ export default function BlocksGroup({
   return href ? (
     <a
       href={href}
+      {...(newTab ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
       data-block-id={id}
       data-slot="group"
       className={`block text-inherit no-underline ${box.className}`}

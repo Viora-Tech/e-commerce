@@ -20,7 +20,6 @@ import {
   toCardArticle,
   versionTemplate,
 } from '@commerce/core'
-import { toNavLinks } from '@commerce/core/navigation'
 import { preorderBlocks } from '@commerce/core/preorder-block'
 import { appBlockSourcesForStore } from '@commerce/core/registries'
 import type { StoreTx } from '@commerce/db'
@@ -38,6 +37,7 @@ import DesignSectionSlot from '@/components/theme/design-section-slot'
 import LiquidHtml from '@/components/theme/liquid-html'
 import { backInStockContext } from './back-in-stock-context'
 import { CARD_PICTURES, getProductByHandle, listCardProducts } from './catalog'
+import { chromeLoaders } from './chrome-loaders'
 import { collectionCards, listCollections } from './collections'
 import { requestExperiments } from './experiments'
 import { loadLaterBlocksAction } from './later-blocks-actions'
@@ -177,13 +177,7 @@ export async function blocksConfig(storeId: string, read: ReturnType<typeof read
           `card-product|${handle}`,
           async (tx) => (await listCardProducts(tx, 1, undefined, [handle]))[0] ?? null,
         ),
-      // The Blocks theme's Menu block: one store menu's links, flat.
-      loadMenu: async (handle) => {
-        const menu = (await layoutData(storeId)).menus.find((m) => m.handle === handle)
-        if (!menu) return null
-        const links = toNavLinks(menu.items).map(({ label, href }) => ({ label, href }))
-        return { title: menu.title, links }
-      },
+      ...chromeLoaders(storeId),
       // The Blocks theme's Logo and Copyright: the store's name and the rendered theme's logo.
       loadBrand: async () => {
         const [{ current }, { themeId }] = await Promise.all([

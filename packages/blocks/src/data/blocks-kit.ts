@@ -5,6 +5,8 @@
  * Plain words for merchants; no dashes.
  */
 export const blocksKitContent = {
+  /** The country picker; the sample stands in where the store's countries are not known. */
+  market: { label: 'Country and currency', sample: { code: 'IN', label: 'India (INR ₹)' } },
   labels: {
     KitVideo: 'Video',
     KitCountdown: 'Countdown',
@@ -22,6 +24,7 @@ export const blocksKitContent = {
     KitReviewPhotos: 'Review photos',
     KitReviewWrite: 'Write a review button',
     KitStat: 'Stat',
+    KitMarketPicker: 'Country picker',
     KitForm: 'Form',
     KitFormField: 'Form field',
     KitPopup: 'Pop-up',
@@ -167,6 +170,12 @@ export const blocksKitContent = {
     fullScreen: 'Full screen',
     lines: 'Lines above and below',
     crest: 'Rounded top corners',
+    underlap: "Colour shows behind the next section's round corners",
+    separator: 'Between blocks',
+    star: 'Star',
+    opensTo: 'List opens',
+    opensUp: 'Upwards',
+    opensDown: 'Downwards',
     stockCollection: 'Collection to count (its handle, like all)',
     stockText: 'Text ({count} is the number)',
     counts: 'Counts',
