@@ -5,12 +5,23 @@ import {
   rowDetail,
   slideRow,
   withAllProducts,
+  wordsAsName,
 } from './customize-row-detail'
 
 const block = (type: string, props: Record<string, unknown>) =>
   ({ type, props: { id: type, ...props } }) as never
 
 describe('Layers row detail', () => {
+  it('names a Menu block by its store menu unless the merchant renamed it', () => {
+    const menus = [{ handle: 'footer-shop', title: 'Footer · Shop' }]
+    const row = (_name: string) => {
+      const menu = block('BlocksMenu', { menu: 'footer-shop', heading: 'Shop', _name })
+      return wordsAsName({ name: _name, detail: rowDetail(_name, menu, menus) }, menu)
+    }
+    expect(row('Shop')).toEqual({ name: 'Footer · Shop', detail: null })
+    expect(row('Left links').name).toBe('Left links')
+  })
+
   it('strips rich text to one line', () => {
     expect(plainText('<p>Pro-grade gear,&nbsp;designed <b>in India</b>.</p>\n<p>Built</p>')).toBe(
       'Pro-grade gear, designed in India . Built',

@@ -151,14 +151,19 @@ export function slideRow(
 }
 
 /** Rows of one kind side by side, where the kind says nothing: each goes by its own words. */
-const NAMED_BY_WORDS = new Set(['KitAccordionItem'])
+const NAMED_BY_WORDS = new Set(['KitAccordionItem', 'BlocksMenu'])
 
-/** An accordion row as its question ("How long does delivery take?"), unless it was renamed. */
+/**
+ * An accordion row as its question ("How long does delivery take?") and a Menu block as its menu
+ * ("Footer · Shop"), unless it was renamed. A new theme's menus are named like their heading,
+ * which is no rename.
+ */
 export function wordsAsName(
   row: { name: string; detail: string | null },
   block: TemplateSection,
 ): { name: string; detail: string | null } {
-  const renamed = typeof block.props._name === 'string' && block.props._name.trim() !== ''
+  const own = typeof block.props._name === 'string' ? block.props._name.trim() : ''
+  const renamed = own !== '' && own !== block.props.heading
   return row.detail && !renamed && NAMED_BY_WORDS.has(block.type)
     ? { name: row.detail, detail: null }
     : row
