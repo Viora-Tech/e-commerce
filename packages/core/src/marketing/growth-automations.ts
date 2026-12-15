@@ -10,6 +10,7 @@ import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import { type Rule, WorkflowDefinitionSchema, walkNodes } from '../automations/definition'
 import { isOpenRunStatus, type RunStatus } from '../automations/types'
 import { CommerceError } from '../errors'
+import { newMoneyOf } from '../order/replacement-sql'
 import { automationsEngineMode } from './automation-cutover'
 import {
   ENGINE_TRIGGER,
@@ -189,7 +190,7 @@ export async function engineAutomationStats(
       runs: sql<number>`count(*)::int`,
       active: sql<number>`count(*) filter (where ${automationRun.status} in ('queued','running','waiting','awaiting_approval'))::int`,
       converted: sql<number>`count(*) filter (where ${automationRun.status} = 'converted')::int`,
-      revenue: sql<number>`coalesce(sum(o.total_paise) filter (where ${automationRun.status} = 'converted' and not o.is_test), 0)::int`,
+      revenue: sql<number>`coalesce(sum(${newMoneyOf('o', sql`o.total_paise`)}) filter (where ${automationRun.status} = 'converted' and not o.is_test), 0)::int`,
     })
     .from(automationRun)
     .leftJoin(sql`"order" o`, sql`o.id = ${automationRun.convertedOrderId}`)

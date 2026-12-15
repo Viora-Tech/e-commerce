@@ -10,6 +10,7 @@ import {
 import { and, eq, gte, isNotNull, ne, sql } from 'drizzle-orm'
 import { notSystemTest } from '../catalog/system-test'
 import type { StoreContext } from '../context'
+import { countsAsOrder, newMoney } from '../order/replacement-sql'
 import { listPolicies } from '../policies/service'
 import { loadSeoProductItems } from '../seo/service'
 import {
@@ -146,7 +147,7 @@ async function channelOrders(ctx: StoreContext, now: Date): Promise<ChannelOrder
       id: order.id,
       number: order.number,
       placedAt: order.placedAt,
-      totalPaise: order.totalPaise,
+      totalPaise: newMoney(order.totalPaise),
       paymentStatus: order.paymentStatus,
       fulfillmentStatus: order.fulfillmentStatus,
       attribution: order.attribution,
@@ -159,6 +160,7 @@ async function channelOrders(ctx: StoreContext, now: Date): Promise<ChannelOrder
       and(
         ne(order.status, 'draft'),
         eq(order.isTest, false),
+        countsAsOrder,
         isNotNull(order.attribution),
         gte(order.placedAt, since),
       ),

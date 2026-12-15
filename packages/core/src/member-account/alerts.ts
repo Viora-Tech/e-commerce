@@ -14,6 +14,7 @@ import {
   messageOn,
 } from '../notifications/deliver'
 import { UNFULFILLED_STATUSES, UNPAID_PAYMENT_STATUSES } from '../order/aggregate-status'
+import { countsAsOrder, newMoney } from '../order/replacement-sql'
 import { memberAccess } from '../permissions/service'
 import { type Permission, permissions } from '../permissions/statement'
 import {
@@ -204,10 +205,11 @@ function summaryPeriod(now: Date): { from: Date; to: Date; today: boolean } {
 /** Orders, sales and what waits to ship, for the summary email. */
 async function summaryFigures(tx: StoreTx, from: Date, to: Date) {
   const [placed] = await tx
-    .select({ n: count(), paise: sum(order.totalPaise) })
+    .select({ n: count(), paise: sum(newMoney(order.totalPaise)) })
     .from(order)
     .where(
       and(
+        countsAsOrder,
         gte(order.placedAt, from),
         lt(order.placedAt, to),
         notInArray(order.status, ['draft', 'cancelled']),

@@ -16,6 +16,7 @@ import { abandonedStats } from '../cart/abandoned'
 import type { StoreContext } from '../context'
 import { emailPicture, productCoverImages } from '../notifications/email-images'
 import { NET_UNITS } from '../order/net-units'
+import { countsAsOrder, newMoney } from '../order/replacement-sql'
 import { notTestOrder } from '../order/test-orders'
 import { composeReport, netSales, type PeriodTotals, type ReportFigures } from './report-compose'
 import type { ReportPeriod, Span } from './report-periods'
@@ -25,7 +26,9 @@ const SELLERS = 3
 
 /** Analytics' counted orders: no drafts, no cancelled orders, no test-mode or unpaid checkouts. */
 const counted = and(ne(order.status, 'draft'), ne(order.status, 'cancelled'), notTestOrder)
-const inSpan = (s: Span) => and(counted, gte(order.placedAt, s.from), lt(order.placedAt, s.to))
+/** A replacement order with no new money is not one more sale (order/replacement-sql.ts). */
+const inSpan = (s: Span) =>
+  and(counted, countsAsOrder, gte(order.placedAt, s.from), lt(order.placedAt, s.to))
 
 type OrderGroup = {
   day: string
@@ -74,8 +77,8 @@ async function orderGroups(tx: StoreTx, span: Span): Promise<OrderGroup[]> {
       returning,
       hasCustomer,
       orders: countWhere(undefined),
-      salesPaise: sumInt(sql`${order.subtotalPaise} - ${order.discountPaise}`),
-      revenuePaise: sumInt(order.totalPaise),
+      salesPaise: sumInt(newMoney(sql`(${order.subtotalPaise} - ${order.discountPaise})`)),
+      revenuePaise: sumInt(newMoney(order.totalPaise)),
     })
     .from(order)
     .leftJoin(firsts, eq(firsts.customerId, order.customerId))
@@ -127,7 +130,7 @@ function bucketGroups(
 
 /** The span's best sellers by line revenue, one row per variant, with its picture. */
 async function topSellers(tx: StoreTx, span: Span): Promise<ReportFigures['sellers']> {
-  const revenue = sum(sql`${orderLine.quantity} * ${orderLine.unitPricePaise}`)
+  const revenue = sum(newMoney(sql`(${orderLine.quantity} * ${orderLine.unitPricePaise})`))
   const rows = await tx
     .select({
       title: orderLine.title,
