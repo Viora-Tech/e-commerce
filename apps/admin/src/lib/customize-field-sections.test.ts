@@ -13,6 +13,14 @@ describe('right panel sections', () => {
     ])
   })
 
+  it('draws a title once when later fields name it again', () => {
+    const runs = sectionRuns(['a', 'b', 'c'], (n) => (n === 'b' ? 'Layout' : 'Content'))
+    expect(runs).toEqual([
+      { title: 'Content', items: ['a', 'c'] },
+      { title: 'Layout', items: ['b'] },
+    ])
+  })
+
   it('leaves fields without a section in one untitled run', () => {
     expect(sectionRuns(['x', 'y'], () => null)).toEqual([{ title: null, items: ['x', 'y'] }])
     expect(sectionOf({ type: 'text' })).toBeNull()

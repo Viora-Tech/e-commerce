@@ -156,7 +156,7 @@ export default function CustomizeTopBar({
 
   // Render logic
   return (
-    <header className="grid h-14 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 bg-card px-3">
+    <header className="grid h-14 shrink-0 grid-cols-[1fr_minmax(0,auto)_minmax(max-content,1fr)] items-center gap-3 bg-card px-3">
       <div className="flex min-w-0 items-center gap-1">
         <Button
           variant="ghost"
