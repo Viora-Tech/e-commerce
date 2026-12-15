@@ -5,6 +5,7 @@ import { featuredCarousel } from './featured-carousel'
 import { heroCarousel } from './hero-carousel'
 import type { Ctx, LiquidProps, Node } from './kit'
 import { latestDrop } from './latest-drop'
+import { perfectMatch } from './perfect-match'
 import { promoBento } from './promo-bento'
 import { shipsToday } from './ships-today'
 import { tabbedProducts } from './tabbed-products'
@@ -18,4 +19,5 @@ export const CONVERTERS: Record<string, (p: LiquidProps, ctx: Ctx) => Node> = {
   'promo-bento': promoBento,
   'latest-drop': latestDrop,
   'drops-teaser': dropsTeaser,
+  'perfect-match': perfectMatch,
 }

@@ -87,6 +87,18 @@ name, and `--live-theme <id>` picks another). Nothing is published.
 - New optional settings, defaults draw as before: Group (thicker left edge, a light that runs round
   the edge), Badge (status looks with a dot), Text (tight lines).
 
+## Product orbit ("Find your perfect match")
+
+- `scripts/waimers-native/convert/perfect-match.ts`. Differs from live by 3.91 % on a computer and
+  22.67 % on a phone, all but 0.14 % and 0.00 % of it inside the product pictures: both sides pick
+  products by the clock, so they never show the same six.
+- New blocks: `KitOrbit` (products that go slowly round whatever is in the middle, still while one
+  is pointed at and in the editor, a column on a phone), `KitOrbitItem` (a collection's in stock
+  product with a picture, the first or another each day, or one chosen product) and `KitHeadline`
+  (one word marked in the accent colour that rolls through other words).
+- The theme picks by the second and never shows a product twice; here each place picks for itself
+  once a day, so two places on the same collection can now and then match.
+
 ## Unsaved edits and `convert-home.ts`
 
 - The script refused a draft that only the editor had written. `page-edits.ts` now leaves out

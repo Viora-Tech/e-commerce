@@ -21,12 +21,13 @@ import {
 import { blocksKitFrames } from './blocks-kit-frames'
 import { blocksKitGroups } from './blocks-kit-groups'
 import { blocksKitMosaic } from './blocks-kit-mosaic'
+import { blocksKitOrbit } from './blocks-kit-orbit'
 import { blocksKitPanels } from './blocks-kit-panels'
 import { blocksKitProduct, type ProductDetailLoader } from './blocks-kit-product'
 import { blocksKitSection } from './blocks-kit-section'
 import { blocksKitSocial } from './blocks-kit-social'
 import { blocksKitStore, type ProductCountLoader } from './blocks-kit-store'
-import type { CollectionLoader } from './library'
+import type { CollectionLoader, SingleProductLoader } from './library'
 
 /**
  * SOURCE OF TRUTH KEYWORDS: Blocks kit, KitVideo, KitCountdown, shared blocks for converted themes
@@ -62,6 +63,8 @@ export type BlocksKitOptions = {
   loadProductCount?: ProductCountLoader | undefined
   /** One product with its variants and pictures, for a Product block. */
   loadProductDetail?: ProductDetailLoader | undefined
+  /** One product as a card, by handle, for an Orbit product chosen by hand. */
+  loadProduct?: SingleProductLoader | undefined
   /** Collections by handle, for a Product count of every product. */
   loadCollections?: CollectionLoader | undefined
 }
@@ -73,6 +76,7 @@ export function blocksKitSections(
     ...blocksKitGroups(),
     ...blocksKitPanels(),
     ...blocksKitMosaic(options),
+    ...blocksKitOrbit(options),
     ...blocksKitSocial(options.loadReviews),
     ...blocksKitStore(options),
     ...blocksKitProduct(options.loadProductDetail),

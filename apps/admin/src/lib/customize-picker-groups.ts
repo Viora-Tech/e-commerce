@@ -26,6 +26,8 @@ export const BUILD_PARTS = [
       'KitAccordion',
       'KitPanels',
       'KitMosaic',
+      'KitOrbit',
+      'KitHeadline',
       'KitProduct',
       'KitProductPicture',
       'KitProductLink',

@@ -32,6 +32,9 @@ export const blocksKitContent = {
     KitPanel: 'Panel',
     KitMosaic: 'Mosaic',
     KitTile: 'Tile',
+    KitOrbit: 'Orbit',
+    KitOrbitItem: 'Orbit product',
+    KitHeadline: 'Headline',
   } as Record<string, string>,
   fields: {
     videoUrl: 'Video file URL',
@@ -177,6 +180,14 @@ export const blocksKitContent = {
     light: 'Light',
     none: 'None',
     bigTitle: 'Large bold title',
+    orbitSeconds: 'Seconds for one turn',
+    orbitCollection: 'Collection to choose from (its handle, like all)',
+    orbitProduct: 'Or always this product',
+    picks: 'Shows',
+    picksDaily: 'Another each day',
+    picksFirst: 'The first in stock',
+    headline: 'Heading (put the marked word in [brackets])',
+    words: 'Words it changes to (with | between them)',
     square: 'Square',
     portrait: 'Tall',
     ground: 'On a soft ground with space round it',
@@ -190,6 +201,7 @@ export const blocksKitContent = {
   /** Stock count: the line, and the number the editor shows before the page is live. */
   stock: { text: '{count} products in stock', sample: 85 },
   productLink: 'Shop now',
+  headline: { text: 'Find your perfect [match]', words: '' },
   product: { hint: 'Choose a product for this block.' },
   carousel: { previous: 'Previous slide', next: 'Next slide', goTo: 'Go to slide {n}' },
   /** What a new Tab or Accordion row is called. */

@@ -4,6 +4,7 @@
  * keyframes. Only motion lives here; every look is Tailwind in the component.
  *   marquee, marquee-vertical: Magic UI Marquee (MIT), `effects/marquee.tsx`
  *   meteor-effect, fade-in:     Aceternity UI Meteors, `effects/meteors.tsx`
+ *   kit-orbit, kit-float, kit-marker: the Orbit and Headline blocks, `components/blocks-kit/`
  *   bk-beam:                   the Group's light round its edge, `components/blocks-theme/`
  * Reduced motion: the components never start these animations (see each file).
  */
@@ -64,5 +65,35 @@
 @keyframes bk-beam {
   to {
     --bk-beam-angle: 360deg;
+  }
+}
+
+/* Orbit block: once round the middle, the picture turned back so it stays upright. */
+@keyframes kit-orbit {
+  from {
+    transform: rotate(var(--orbit-a)) translateX(var(--orbit-r)) rotate(calc(var(--orbit-a) * -1));
+  }
+
+  to {
+    transform: rotate(calc(var(--orbit-a) + 360deg)) translateX(var(--orbit-r))
+      rotate(calc(var(--orbit-a) * -1 - 360deg));
+  }
+}
+
+/* Headline block: the marker drawn across its word. */
+@keyframes kit-marker {
+  from {
+    background-size: 0% 100%;
+  }
+
+  to {
+    background-size: 100% 100%;
+  }
+}
+
+/* Orbit block: each picture drifts up and down a little on its way round. */
+@keyframes kit-float {
+  50% {
+    translate: 0 -0.375rem;
   }
 }

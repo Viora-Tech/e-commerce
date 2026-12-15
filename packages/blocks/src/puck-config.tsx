@@ -338,6 +338,7 @@ export function createBlocksConfig(
           loadReviews: options.loadReviews,
           loadProducts,
           loadProductCount: options.loadProductCount,
+          loadProduct: options.loadProduct,
           loadProductDetail: options.loadProductDetail,
           loadCollections: options.loadCollections,
         }) as unknown as Pick<Config<BlockProps>['components'], keyof BlocksKitProps>),
