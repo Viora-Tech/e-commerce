@@ -1,13 +1,23 @@
 import 'server-only'
-import type { LiquidDataSource, LiquidProductData } from '@commerce/core'
+import {
+  type LiquidDataSource,
+  type LiquidProductData,
+  type MarketPricing,
+  pricedForMarket,
+} from '@commerce/core'
 import { approxSize } from './lru-cache'
 import { CACHE_TTL_MS, cachedForStore, peekForStore, rememberForStore } from './store-cache'
 
 /**
  * An imported theme's data reads (`LiquidDataSource`) through the render cache: what one
- * section loaded, the next section, page and request reuse until the store changes. Keys carry
- * the origin, since `shop` and links are built from it, and the market's pricing, since a market
- * in another currency has its own prices (subfolder markets share the origin).
+ * section loaded, the next section, page and request reuse until the store changes.
+ *
+ * Every market of a store shares these reads, whichever domain or subfolder it is on: loading
+ * the products is most of what a first view of a market's page waits for, and a store with
+ * thirteen market domains used to load them thirteen times. So products are kept in rupees and
+ * priced for the page's market on the way out (`pricedForMarket`), and nothing kept here names a
+ * host or a currency. Keys carry the market's catalog, which decides the products a read lists.
+ * What does name the host (`shop`) and what is the shopper's own (cart, customer) is never kept.
  */
 
 /**
@@ -41,42 +51,60 @@ async function cachedBatch<T>(
   return out
 }
 
+/** The market a page's theme data is read for. */
+export type LiquidDataMarket = {
+  /** The same source in rupees (`storeLiquidData` with no pricing): what the shared copy is read from. */
+  rupees: LiquidDataSource
+  /** Its currency, rate, rounding and fixed prices; null shows rupees. */
+  pricing: MarketPricing | null
+  /** Its catalog when it sells chosen products only (`requestCatalogId`), as the source's transaction is set. */
+  catalogId: string | null
+}
+
 /** The theme's data source with every read cached per store version (the cart is not cached). */
 export function cachedLiquidData(
   storeId: string,
-  origin: string,
   source: LiquidDataSource,
-  /** `pricingKey` of the page's market and its catalog; '' for rupees and every product. */
-  pricing = '',
+  { rupees, pricing, catalogId }: LiquidDataMarket,
 ): LiquidDataSource {
-  const prefix = `liquid-data|${origin}|${pricing ? `${pricing}|` : ''}`
+  const prefix = `liquid-data|${catalogId ? `catalog:${catalogId}|` : ''}`
+  const priced = (p: LiquidProductData) => pricedForMarket(p, pricing)
+  const pricedAll = (list: LiquidProductData[]) => (pricing ? list.map(priced) : list)
+  const pricedMap = <V>(found: Map<string, V>, price: (v: V) => V) =>
+    pricing ? new Map([...found].map(([k, v]) => [k, price(v)])) : found
   const read = <T>(key: string, load: () => Promise<T>) =>
     cachedForStore(storeId, `${prefix}${key}`, load)
-  const {
-    importedFiles,
-    images,
-    judgeme,
-    products,
-    collectionsProducts,
-    collectionsProductHandles,
-  } = source
+  const { importedFiles, images, judgeme, collectionsProductHandles } = source
+  const { products, collectionsProducts } = rupees
   return {
     ...source,
-    product: (handle) => read(`p|${handle}`, () => source.product(handle)),
+    product: async (handle) => {
+      const found = await read(`p|${handle}`, () => rupees.product(handle))
+      return found && priced(found)
+    },
     products: products
-      ? (handles) => cachedBatch(storeId, handles, (h) => `${prefix}p|${h}`, products, null)
+      ? async (handles) =>
+          pricedMap(
+            await cachedBatch(storeId, handles, (h) => `${prefix}p|${h}`, products, null),
+            priced,
+          )
       : undefined,
     collection: (handle) => read(`c|${handle}`, () => source.collection(handle)),
-    collectionProducts: (handle, limit) =>
-      read(`cp|${handle}|${limit}`, () => source.collectionProducts(handle, limit)),
+    collectionProducts: async (handle, limit) =>
+      pricedAll(
+        await read(`cp|${handle}|${limit}`, () => rupees.collectionProducts(handle, limit)),
+      ),
     collectionsProducts: collectionsProducts
-      ? (handles, limit) =>
-          cachedBatch<LiquidProductData[]>(
-            storeId,
-            handles,
-            (h) => `${prefix}cp|${h}|${limit}`,
-            (missing) => collectionsProducts(missing, limit),
-            [],
+      ? async (handles, limit) =>
+          pricedMap(
+            await cachedBatch<LiquidProductData[]>(
+              storeId,
+              handles,
+              (h) => `${prefix}cp|${h}|${limit}`,
+              (missing) => collectionsProducts(missing, limit),
+              [],
+            ),
+            pricedAll,
           )
       : undefined,
     collectionsProductHandles: collectionsProductHandles
@@ -90,9 +118,11 @@ export function cachedLiquidData(
           )
       : undefined,
     collections: () => read('collections', () => source.collections()),
-    relatedProducts: (productId, limit, intent = 'related') =>
-      read(`rel|${productId}|${limit}|${intent}`, () =>
-        source.relatedProducts(productId, limit, intent),
+    relatedProducts: async (productId, limit, intent = 'related') =>
+      pricedAll(
+        await read(`rel|${productId}|${limit}|${intent}`, () =>
+          rupees.relatedProducts(productId, limit, intent),
+        ),
       ),
     menu: (handle) => read(`m|${handle}`, () => source.menu(handle)),
     blog: (handle) => read(`b|${handle}`, () => source.blog(handle)),

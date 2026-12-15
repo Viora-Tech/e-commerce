@@ -17,7 +17,7 @@ export * from './localization'
 export * from './logo'
 export * from './page-context'
 // The storefront's Shopify-compatible public JSON (`/products.json`) loads published products by id.
-export { activeCollectionRows, loadProducts } from './product-data'
+export { activeCollectionRows, loadProducts, pricedForMarket } from './product-data'
 export * from './product-fields'
 export * from './render'
 export * from './resource-drops'

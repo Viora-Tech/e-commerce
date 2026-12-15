@@ -26,10 +26,9 @@ export async function recommendedProducts(
   const origin = await requestOrigin()
   const source = await storeLiquidData(tx, { storeId, host: new URL(origin).host, origin })
   const catalogId = await requestCatalogId(storeId)
-  return cachedLiquidData(
-    storeId,
-    origin,
-    source,
-    catalogId ? `catalog:${catalogId}` : '',
-  ).relatedProducts(productId, input.limit, input.intent)
+  return cachedLiquidData(storeId, source, {
+    rupees: source,
+    pricing: null,
+    catalogId,
+  }).relatedProducts(productId, input.limit, input.intent)
 }

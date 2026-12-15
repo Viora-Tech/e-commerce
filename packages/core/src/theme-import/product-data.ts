@@ -45,6 +45,33 @@ function groupBy<T>(rows: T[], key: (row: T) => string): Map<string, T[]> {
 }
 
 /**
+ * A product loaded in rupees as a market prices it: each variant's price and compare-at price
+ * by the market's rate, adjustment, rounding and catalog. Nothing else of a loaded product
+ * depends on the price list, so a storefront keeps one rupee copy per catalog and prices it per
+ * market (`liquid-data-cache.ts`). Returns a new product; the copy it came from is never changed.
+ */
+export function pricedForMarket(
+  p: LiquidProductData,
+  pricing: MarketPricing | null,
+): LiquidProductData {
+  if (!pricing) return p
+  return {
+    ...p,
+    variants: p.variants.map((v) => ({
+      ...v,
+      // A catalog's fixed price for the variant wins (Markets › Catalogs).
+      price: presentmentCents(v.price, pricing, v.id),
+      // The catalog's compare-at rules: a fixed price shows its own compare-at price only, and
+      // "Include compare-at price" off shows none. A variant without a price (0) shows none.
+      compareAtPrice:
+        v.price === 0 && v.compareAtPrice === null
+          ? null
+          : presentmentCompareAtCents(v.compareAtPrice, v.price, pricing, v.id),
+    })),
+  }
+}
+
+/**
  * Products by id, fully loaded (variants, options, images), in the order given. Products the
  * market's catalog leaves out (Markets › Catalogs) are dropped, or with `keepUnsold` (the
  * product page) kept with no variant for sale.
@@ -170,7 +197,7 @@ export async function loadProducts(
   const valuesOf = groupBy(values, (x) => x.variantId)
   const variantImagesOf = groupBy(variantImages, (r) => r.variantId)
   const membershipsOf = groupBy(memberships, (m) => m.productId)
-  return ids.flatMap((id) => {
+  const loaded = ids.flatMap((id): LiquidProductData[] => {
     const p = byId.get(id)
     if (!p) return []
     const opts = new Map<string, string[]>()
@@ -250,12 +277,9 @@ export async function loadProducts(
           return {
             id: v.id,
             title: v.title,
-            // A catalog's fixed price for the variant wins (Markets › Catalogs).
-            price: price == null ? 0 : presentmentCents(price, pricing, v.id),
-            // The catalog's compare-at rules: a fixed price shows its own compare-at price only,
-            // and "Include compare-at price" off shows none (Markets › Catalogs).
-            compareAtPrice:
-              price == null ? null : presentmentCompareAtCents(v.mrp, price, pricing, v.id),
+            // In rupees here; the market's prices go on last (`pricedForMarket`).
+            price: price ?? 0,
+            compareAtPrice: price == null ? null : presentmentCompareAtCents(v.mrp, price, null),
             available: !unsold.has(p.id) && price != null && (qty > 0 || preorder),
             inventoryQuantity: qty,
             preorder,
@@ -277,6 +301,7 @@ export async function loadProducts(
       },
     ]
   })
+  return pricing ? loaded.map((p) => pricedForMarket(p, pricing)) : loaded
 }
 
 /** Active products by handle, in one load; a handle that names none is left out. */
