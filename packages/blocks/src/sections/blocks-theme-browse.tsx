@@ -23,6 +23,8 @@ import {
   leafDefaults,
   leafLayout,
   type PuckProp,
+  phoneLayout,
+  phoneLayoutOf,
   px,
   S,
   SECTION_GROUP_DEFAULTS,
@@ -121,12 +123,7 @@ function browseLeaves(): Configs {
       {
         fields: {
           columns: L({ type: 'number', label: bc.fields.columns, min: 2, max: 6 }),
-          phoneColumns: L(
-            segments(bc.fields.phoneColumns, [
-              ['1', '1'],
-              ['2', '2'],
-            ]),
-          ),
+          phoneColumns: L(phoneLayout(bc.fields.phoneColumns)),
           gap: inSection(S.layout, px(bc.fields.gap, 96)),
           content: { type: 'slot', label: bc.fields.card, allow: ['BlocksProductCard'] },
         },
@@ -143,7 +140,7 @@ function browseLeaves(): Configs {
               hasCard
               products={view?.products ?? []}
               columns={columns as number}
-              phoneColumns={Number(phoneColumns)}
+              phoneColumns={phoneLayoutOf(phoneColumns)}
               gap={gap as number}
               placeholders={editing && !view ? 6 : 0}
               editing={editing}

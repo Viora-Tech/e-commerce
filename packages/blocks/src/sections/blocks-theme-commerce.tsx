@@ -21,6 +21,8 @@ import {
   L,
   leafDefaults,
   leafLayout,
+  phoneLayout,
+  phoneLayoutOf,
   px,
   S,
   segments,
@@ -145,20 +147,26 @@ export function blocksCommerceLeaves(options: Options): Record<string, Component
       {
         fields: {
           // Added later: older grids read as a collection's products.
-          source: C(
+          source: inSection(
+            sc.fields.products,
             segments(cc.fields.source, [
               ['collection', cc.fields.collection],
               ['related', cc.fields.related],
               ['recent', cc.fields.recent],
             ]),
           ),
-          collectionHandle: C({
+          collectionHandle: inSection(sc.fields.products, {
             type: 'text',
             label: sc.fields.collection,
             collectionPicker: true,
             visibleIf: { field: 'source', is: 'collection' },
           }),
-          limit: C({ type: 'number', label: sc.fields.limit, min: 1, max: 24 }),
+          limit: inSection(sc.fields.products, {
+            type: 'number',
+            label: sc.fields.limit,
+            min: 1,
+            max: 24,
+          }),
           layout: L(
             segments(sc.fields.layout, [
               ['grid', sc.fields.grid],
@@ -167,12 +175,11 @@ export function blocksCommerceLeaves(options: Options): Record<string, Component
             ]),
           ),
           columns: L({ type: 'number', label: sc.fields.columns, min: 2, max: 6 }),
-          phoneColumns: L(
-            segments(sc.fields.phoneColumns, [
-              ['1', '1'],
-              ['2', '2'],
-            ]),
-          ),
+          // A carousel and a row scroll sideways on a phone already.
+          phoneColumns: L({
+            ...phoneLayout(sc.fields.phoneColumns),
+            visibleIf: { field: 'layout', is: 'grid' },
+          }),
           gap: inSection(S.layout, px(sc.fields.gap, 96)),
           rowGap: inSection(S.layout, px(sc.fields.rowGap, 96)),
           evenRows: L(yesNo(sc.fields.evenRows)),
@@ -216,7 +223,7 @@ export function blocksCommerceLeaves(options: Options): Record<string, Component
               products={products}
               layout={layout as ProductGridLayout}
               columns={columns as number}
-              phoneColumns={Number(phoneColumns)}
+              phoneColumns={phoneLayoutOf(phoneColumns)}
               gap={gap as number}
               rowGap={(rowGap as number) || undefined}
               evenRows={evenRows === true}

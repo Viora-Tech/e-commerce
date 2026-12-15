@@ -145,6 +145,16 @@ export const S = copy.sections
 /** A field filed under one of the panel's sections (the admin draws the titles). */
 export const inSection = <T extends object>(section: string, field: T) => ({ ...field, section })
 
+/** A product grid's "On phone": one or two columns, or one sideways row. */
+export const phoneLayout = (label: string) =>
+  segments(label, [
+    ['1', f.oneColumn],
+    ['2', f.twoColumns],
+    ['carousel', f.phoneCarousel],
+  ])
+export const phoneLayoutOf = (value: unknown): number | 'carousel' =>
+  value === 'carousel' ? 'carousel' : Number(value)
+
 export const slot = { type: 'slot', label: f.content, allow: BLOCKS_IN_GROUPS } as const
 export const px = (label: string, max = 200) => ({ type: 'number', label, min: 0, max }) as const
 export const yesNo = (label: string) =>

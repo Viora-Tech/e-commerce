@@ -673,6 +673,10 @@ export default [
     everyPage: 'हर पेज पर',
   }),
   translation(customizeContent.inspector, {
+    card: 'कार्ड',
+    showBrand: 'ब्रांड दिखाएँ',
+    showRating: 'रेटिंग दिखाएँ',
+    secondPicture: 'कर्सर लाने पर दूसरी तस्वीर',
     empty: 'सेटिंग बदलने के लिए कोई सेक्शन चुनें।',
     emptyFields: 'इस सेक्शन की कोई सेटिंग नहीं है।',
     inside: (name: string) => `${name} के अंदर`,

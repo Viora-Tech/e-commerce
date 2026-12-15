@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { requestFieldFocus } from '@/lib/customize-canvas-events'
 import InspectorFields from './inspector-fields'
 
 const SETTINGS = { type: 'object', objectFields: { spacing: {}, advanced: {} } }
@@ -49,7 +51,11 @@ function draw(names: string[]) {
 }
 
 beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn()
+  Element.prototype.animate = vi.fn()
+  window.matchMedia = vi.fn(() => ({ matches: true })) as never
   puck.selectedItem = { type: 'Hero', props: { id: 'hero-1' } } as never
+  window.localStorage.clear()
 })
 
 describe('InspectorFields', () => {
@@ -73,5 +79,16 @@ describe('InspectorFields', () => {
       '[animation]',
       '[padding]',
     ])
+  })
+
+  it('folds a titled group, remembers it for the type, and opens it for a canvas click', async () => {
+    puck.selectedItem = { type: 'BlocksFaq', props: { id: 'faq-1' } } as never
+    draw(['gap', 'colours'])
+    await userEvent.click(screen.getByRole('button', { name: 'Layout' }))
+    expect(screen.queryByText('gap')).toBeNull()
+    cleanup()
+    expect(draw(['gap', 'colours'])).toEqual(['colours'])
+    act(() => requestFieldFocus({ blockId: 'faq-1', field: 'gap', focus: false, pickImage: false }))
+    expect(screen.getByText('gap')).toBeTruthy()
   })
 })

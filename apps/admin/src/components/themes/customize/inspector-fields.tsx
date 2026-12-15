@@ -2,13 +2,19 @@
 
 import { fieldVisible } from '@commerce/blocks/section-blocks'
 import { Fragment, type ReactNode, useEffect } from 'react'
+import { customizeContent } from '@/data/customize'
+import { useCopy } from '@/hooks/use-copy'
 import { BlockListsProvider } from '@/lib/customize-block-lists'
 import { type FieldFocusRequest, onFieldFocus } from '@/lib/customize-canvas-events'
+import { cardOptions } from '@/lib/customize-card-options'
 import { sectionOf, sectionRuns } from '@/lib/customize-field-sections'
 import { isElementStyleField, isSectionSettingsField } from '@/lib/customize-field-shape'
+import { useClosedGroups } from '@/lib/customize-folds'
 import { useCustomizePuck } from '@/lib/customize-puck'
 import { boxOf } from '@/lib/customize-section-box'
+import ProductCardOptions from './product-card-options'
 import SectionBoxField from './section-box-field'
+import SettingsGroup from './settings-group'
 
 type InspectorFieldsProps = {
   /** Puck's rendered fields, keyed by field name (the `fields` override's `fields` prop, 0.24+). */
@@ -66,14 +72,23 @@ export default function InspectorFields({ fields }: InspectorFieldsProps) {
   const selected = useCustomizePuck((s) => s.selectedItem)
   const components = useCustomizePuck((s) => s.config.components)
   const selectedId = useCustomizePuck((s) => s.selectedItem?.props.id)
-  // A click on the canvas asks for one of this block's fields.
+  const copy = useCopy(customizeContent.inspector)
+  const { closed, set: setGroup, open: openGroup } = useClosedGroups(selected?.type ?? '')
+  // A click on the canvas asks for one of this block's fields, opening the group it is folded in.
   useEffect(
     () =>
       onFieldFocus((request) => {
         if (request.blockId !== selectedId) return
-        showField(request, window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+        const fieldsOf = components[selected?.type ?? '']?.fields as
+          | Record<string, unknown>
+          | undefined
+        const title = sectionOf(fieldsOf?.[request.field])
+        if (title) openGroup(title)
+        const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        // After the group has drawn its fields.
+        requestAnimationFrame(() => showField(request, calm))
       }),
-    [selectedId],
+    [selectedId, components, selected?.type, openGroup],
   )
 
   // Render logic
@@ -107,6 +122,10 @@ export default function InspectorFields({ fields }: InspectorFieldsProps) {
   const shared = items.filter(([name]) => advanced.has(name))
   // Fields that name a section (the Blocks theme's) sit under Shopify-style titles.
   const runs = sectionRuns(own, ([name]) => sectionOf(configFields[name]))
+  // A product grid's Card switches follow its columns (frame 59).
+  const cardAfter = cardOptions(props)
+    ? runs.findIndex((run) => run.items.some(([name]) => name === 'columns'))
+    : -1
 
   // One column with the fields' own gap between the section's fields and the folded rows, so
   // the last field (a list's "Add item" buttons, say) never touches the first row's line.
@@ -116,19 +135,32 @@ export default function InspectorFields({ fields }: InspectorFieldsProps) {
         // The section's lists are blocks in Layers: here they keep only "Use store content".
         <BlockListsProvider value={selected?.type !== 'LiquidSection'}>
           <div className="flex flex-col gap-3.5">
-            {runs.map((run, i) =>
-              run.title ? (
-                <section
-                  key={`section-${run.items[0]?.[0]}`}
-                  className={`flex flex-col gap-3.5 ${i > 0 ? 'border-t border-border pt-3.5' : ''}`}
-                >
-                  <h3 className="text-caption font-semibold text-foreground">{run.title}</h3>
-                  {marked(run.items)}
-                </section>
-              ) : (
-                <Fragment key={`fields-${run.items[0]?.[0]}`}>{marked(run.items)}</Fragment>
-              ),
-            )}
+            {runs.map((run, i) => (
+              <Fragment key={`run-${run.items[0]?.[0]}`}>
+                {run.title ? (
+                  <SettingsGroup
+                    title={run.title}
+                    first={i === 0}
+                    open={!closed.includes(run.title)}
+                    onOpenChange={(open) => setGroup(run.title ?? '', open)}
+                  >
+                    {marked(run.items)}
+                  </SettingsGroup>
+                ) : (
+                  marked(run.items)
+                )}
+                {i === cardAfter ? (
+                  <SettingsGroup
+                    title={copy.card}
+                    first={false}
+                    open={!closed.includes(copy.card)}
+                    onOpenChange={(open) => setGroup(copy.card, open)}
+                  >
+                    <ProductCardOptions />
+                  </SettingsGroup>
+                ) : null}
+              </Fragment>
+            ))}
             {closing.map(({ name, box }) => (
               <div key={name} data-inspector-field={name} className="border-t border-border pt-3.5">
                 <SectionBoxField box={box} />

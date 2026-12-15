@@ -43,6 +43,8 @@ export const blocksSectionsContent = {
     large: 'Large',
     product: 'Product',
     collection: 'Collection',
+    /** The Product grid's first group in the panel. */
+    products: 'Products',
     limit: 'Products to show',
     card: 'Card',
     layout: 'Layout',
@@ -50,7 +52,7 @@ export const blocksSectionsContent = {
     carousel: 'Carousel',
     row: 'One row',
     columns: 'Columns',
-    phoneColumns: 'Columns on phone',
+    phoneColumns: 'On phone',
     gap: 'Gap',
     rowGap: 'Space between rows (0: the same)',
     evenRows: 'Rows of equal height',

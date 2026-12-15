@@ -9,6 +9,7 @@ import {
   CAROUSEL_ITEM,
   GRID_COLUMNS,
   GRID_PHONE,
+  GRID_PHONE_CAROUSEL,
   PRODUCT_ROW,
 } from './blocks-commerce-styles'
 
@@ -21,7 +22,7 @@ type BlocksProductGridProps = {
   hasCard: boolean
   products: CardProduct[]
   columns?: number | undefined
-  phoneColumns?: number | undefined
+  phoneColumns?: number | 'carousel' | undefined
   layout?: ProductGridLayout | undefined
   /** Gap between cards, px. */
   gap?: number | undefined
@@ -39,7 +40,8 @@ const sizesFor = (columns: number, phone: number) =>
   `(min-width: 64rem) ${Math.round(100 / columns)}vw, (min-width: 48rem) ${Math.round(100 / Math.min(columns, 3))}vw, ${Math.round(100 / phone)}vw`
 
 /**
- * Product cards from a collection, as a grid (2 to 6 columns, 1 or 2 on a phone) or a carousel
+ * Product cards from a collection, as a grid (2 to 6 columns, 1 or 2 on a phone, or a
+ * sideways row there) or a carousel
  * (one row that scrolls sideways and snaps, no script), or a row whose cards share the width and
  * scroll only when they run out of room. Every cell draws the same card block tree
  * (the grid's one Product card) with that cell's product, as Shopify Horizon's product list does.
@@ -70,7 +72,7 @@ export default function BlocksProductGrid({
   const style = { '--grid-gap': `${Math.min(gap, 96) / 16}rem` } as CSSProperties
   const gridStyle =
     typeof rowGap === 'number' ? { ...style, rowGap: `${Math.min(rowGap, 96) / 16}rem` } : style
-  const sizes = sizesFor(cols, phone)
+  const sizes = sizesFor(cols, phoneColumns === 'carousel' ? 10 / 7 : phone)
   const Card = asSlot(content)
 
   return layout === 'carousel' ? (
@@ -92,7 +94,7 @@ export default function BlocksProductGrid({
   ) : (
     <div
       data-slot="product-grid"
-      className={`grid w-full gap-(--grid-gap) ${GRID_PHONE[phone]} ${GRID_COLUMNS[cols]}${evenRows ? ' auto-rows-fr' : ''}`}
+      className={`grid w-full gap-(--grid-gap) ${phoneColumns === 'carousel' ? GRID_PHONE_CAROUSEL : GRID_PHONE[phone]} ${GRID_COLUMNS[cols]}${evenRows ? ' auto-rows-fr' : ''}`}
       style={gridStyle}
     >
       {items.map((product, i) => (

@@ -10,7 +10,7 @@ export const blocksBrowseContent = {
     showImage: 'Show image',
     showCount: 'Show product count',
     columns: 'Columns',
-    phoneColumns: 'Columns on phone',
+    phoneColumns: 'On phone',
     gap: 'Gap',
     style: 'Style',
     numbers: 'Page numbers',

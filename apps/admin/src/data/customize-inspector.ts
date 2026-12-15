@@ -1,6 +1,11 @@
 /** Copy for Customize › the inspector: settings tabs and controls, image and link pickers, array items. */
 export const inspectorContent = {
   inspector: {
+    /** The Product grid's card switches (frame 59): they set the card's own blocks. */
+    card: 'Card',
+    showBrand: 'Show brand',
+    showRating: 'Show rating',
+    secondPicture: 'Second picture on hover',
     empty: 'Select a section to edit its settings.',
     emptyFields: 'This section has no settings.',
     inside: (name: string) => `In ${name}`,
