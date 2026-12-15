@@ -108,6 +108,7 @@ import growthbook from './growthbook'
 import gstAlreadyInvoiced from './gst-already-invoiced'
 import gstInvoiceActions from './gst-invoice-actions'
 import gstInvoiceEdit from './gst-invoice-edit'
+import gstInvoiceRefresh from './gst-invoice-refresh'
 import gstInvoices from './gst-invoices'
 import gstListFilters from './gst-list-filters'
 import gstQueuePage from './gst-queue-page'
@@ -362,6 +363,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...gstAlreadyInvoiced,
   ...gstInvoiceActions,
   ...gstInvoiceEdit,
+  ...gstInvoiceRefresh,
   ...gstInvoices,
   ...gstListFilters,
   ...gstQueuePage,

@@ -26,6 +26,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { issueCreditNote, issueCreditNotes } from '../src/credit-notes'
 import { reviseForOrderEdit } from '../src/order-edit'
 import { enqueueOrder, enqueueOrderParcels, issueDrafts } from '../src/queue'
+import { refreshInvoiceGst } from '../src/refresh-gst'
 import { invoice } from '../src/schema'
 
 /*
@@ -286,6 +287,23 @@ describe('one tax invoice per parcel', () => {
     expect(hrDoc?.lines.filter((l) => !l.charge).map((l) => l.description)).toEqual(['Kurta / M'])
     expect(kaDoc?.lines.filter((l) => !l.charge).map((l) => l.description)).toEqual(['Cap'])
     expect(kaDoc?.lines.find((l) => l.charge)?.totalPaise).toBe(3_333)
+  })
+
+  it('recalculating GST on one queued parcel rebuilds the other queued parcel too', async () => {
+    const t = await seed()
+    await addParcels(t, split(t))
+    const queued = await inStore(t.storeId, (tx) =>
+      enqueueOrderParcels(tx, t.storeId, t.orderId, 'manual', at),
+    )
+    // The lines sold at 12%; the product follows the store's 18%.
+    const { changedLines } = await inStore(t.storeId, (tx) =>
+      refreshInvoiceGst(tx, t.storeId, queued[0]?.row.id as string),
+    )
+    expect(changedLines).toBe(2)
+    const rows = await invoicesOf(t.orderId)
+    expect(rows.map((r) => r.status)).toEqual(['draft', 'draft'])
+    expect(rows.map((r) => r.totalPaise)).toEqual([106_667, 53_333])
+    expect(rows.map((r) => r.igstPaise)).toEqual([16_271, 8_136])
   })
 
   it('is idempotent per parcel', async () => {

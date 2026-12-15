@@ -1,9 +1,12 @@
+import { RefreshCw } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import Link from '@/components/layout/link'
 import StatusChip from '@/components/layout/status-chip'
 import type { ChipTone } from '@/components/status/tone'
 import type { ResourceColumnSpec } from '@/components/table/resource-table'
+import RowMenu from '@/components/table/row-menu'
 import type { gstAlreadyInvoicedContent } from '@/data/gst-already-invoiced'
+import type { gstInvoiceRefreshContent } from '@/data/gst-invoice-refresh'
 import type { gstListFiltersContent } from '@/data/gst-list-filters'
 import type { gstQueuePageContent } from '@/data/gst-queue-page'
 import type { api } from '@/lib/api-client'
@@ -16,6 +19,7 @@ type Copy = {
   queue: typeof gstQueuePageContent
   lists: typeof gstListFiltersContent
   record: typeof gstAlreadyInvoicedContent
+  refresh: typeof gstInvoiceRefreshContent
 }
 
 type Handlers = {
@@ -24,6 +28,8 @@ type Handlers = {
   onIssue: (row: QueueRow) => void
   /** "Already invoiced": record the invoice this order got outside Koomerce. */
   onRecord: (row: QueueRow) => void
+  /** "Recalculate GST": read the rate and HSN from the products again. */
+  onRefreshGst: (row: QueueRow) => void
 }
 
 const TONE: Record<QueueRow['status'], ChipTone> = {
@@ -49,7 +55,7 @@ const fixHelpOf = (row: QueueRow, copy: Copy['queue']) =>
 
 /**
  * The Queue's columns (Figma 928:10728): order and when it became due, products, customer,
- * GSTIN, taxable, GST, status, then Already invoiced and Issue or Fix. Order, Date, Taxable and
+ * GSTIN, taxable, GST, status, then Already invoiced, Issue or Fix, and the ⋯ menu. Order, Date, Taxable and
  * GST sort on the server; each sort value is the server's own key, so a page reads the same.
  */
 export function queueColumns(
@@ -162,7 +168,7 @@ export function queueColumns(
       title: c.columns.action,
       align: 'end',
       hideable: false,
-      className: 'w-56',
+      className: 'w-64',
       render: (r) => (
         <span className="inline-flex items-center justify-end gap-1">
           <Button
@@ -194,6 +200,16 @@ export function queueColumns(
               {c.fix}
             </Button>
           )}
+          <RowMenu
+            items={[
+              {
+                label: copy.refresh.button,
+                icon: RefreshCw,
+                disabled: handlers.busy,
+                onSelect: () => handlers.onRefreshGst(r),
+              },
+            ]}
+          />
         </span>
       ),
     },

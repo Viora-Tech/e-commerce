@@ -192,6 +192,8 @@ export default function InvoiceDetail({ params }: AppPageProps) {
         : outsideCopy.outsideBody
   // One without details is only undone: cancelling would queue the order again.
   const cancellable = live && !noDetails
+  /** Recalculate GST also takes a queued draft, before it has a number. */
+  const refreshable = cancellable || (doc.kind === 'tax_invoice' && doc.status === 'draft')
   const facts = [
     {
       label: copy.fields.number,
@@ -351,7 +353,7 @@ export default function InvoiceDetail({ params }: AppPageProps) {
           disabled={busy !== null}
         />
       ) : null}
-      {cancellable ? (
+      {refreshable ? (
         <DataCard bodyClassName="flex flex-col" title={refreshCopy.title}>
           <p className="text-body text-muted-foreground">{refreshCopy.body}</p>
           <Button
