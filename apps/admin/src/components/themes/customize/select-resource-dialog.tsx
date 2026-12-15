@@ -10,10 +10,11 @@ import SearchField from '@/components/fields/search-field'
 import DialogContent from '@/components/layout/dialog-content'
 import DialogFooter from '@/components/layout/dialog-footer'
 import DialogHeader from '@/components/layout/dialog-header'
+import StatusChip from '@/components/layout/status-chip'
 import ProductThumb from '@/components/products/product-thumb'
 import { customizeContent } from '@/data/customize'
 import { useCopy, useLocale } from '@/hooks/use-copy'
-import { searchLinkTargets } from '@/lib/customize-link-targets'
+import { searchLinkTargets, searchLiveTargets } from '@/lib/customize-link-targets'
 import type { LinkTarget } from '@/lib/customize-links'
 import type { ResourceKind } from '@/lib/customize-resource'
 import { formatPaise } from '@/lib/money'
@@ -23,6 +24,11 @@ type SelectResourceDialogProps = {
   kind: ResourceKind
   /** The store address of the one chosen now (`/products/<handle>`), ticked when listed. */
   current: string | null
+  /**
+   * Only the ones the store shows, for choosing what the canvas previews: a draft's page is a
+   * 404. Left out for a setting, which may name a draft ahead of its launch; it is marked then.
+   */
+  liveOnly?: boolean | undefined
   onClose: () => void
   onSelect: (target: LinkTarget) => void
 }
@@ -40,6 +46,7 @@ export default function SelectResourceDialog({
   open,
   kind,
   current,
+  liveOnly = false,
   onClose,
   onSelect,
 }: SelectResourceDialogProps) {
@@ -63,7 +70,8 @@ export default function SelectResourceDialog({
     setRows(null)
     const timer = window.setTimeout(
       () => {
-        searchLinkTargets(kind, query).then(
+        const search = liveOnly ? searchLiveTargets : searchLinkTargets
+        search(kind, query).then(
           (found) => active && setRows(found),
           () => active && setRows([]),
         )
@@ -74,7 +82,7 @@ export default function SelectResourceDialog({
       active = false
       window.clearTimeout(timer)
     }
-  }, [open, query, kind])
+  }, [open, query, kind, liveOnly])
 
   // Helpers
   const detailOf = (target: LinkTarget): string | null => {
@@ -145,6 +153,9 @@ export default function SelectResourceDialog({
                         </span>
                       ) : null}
                     </span>
+                    {target.notLive ? (
+                      <StatusChip>{copy.notLive[target.notLive]}</StatusChip>
+                    ) : null}
                     <RadioGroupItem
                       value={target.href}
                       className="data-checked:border-foreground data-checked:bg-foreground dark:data-checked:bg-foreground [&_[data-slot=radio-group-indicator]>span]:bg-background"

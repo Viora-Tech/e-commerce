@@ -318,6 +318,7 @@ export default [
       page: 'कोई पेज नहीं मिला',
     },
     products: (count: number) => `${count} प्रोडक्ट`,
+    notLive: { draft: 'ड्राफ़्ट', archived: 'आर्काइव' },
     loading: 'लोड हो रहा है…',
     cancel: 'रद्द करें',
     select: 'चुनें',

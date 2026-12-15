@@ -9,15 +9,19 @@ const api = vi.hoisted(() => ({
 }))
 vi.mock('@/lib/api-client', () => ({ api }))
 
-const { searchAllLinkTargets, searchLinkTargets } = await import('./customize-link-targets')
+const { searchAllLinkTargets, searchLinkTargets, searchLiveTargets } = await import(
+  './customize-link-targets'
+)
 
 beforeEach(() => {
   api.products.list.mockResolvedValue({
-    items: [{ id: 'p1', title: 'Glass pad', handle: 'glass-pad', imageUrl: null }],
+    items: [
+      { id: 'p1', title: 'Glass pad', handle: 'glass-pad', imageUrl: null, status: 'active' },
+    ],
   })
   api.collections.list.mockResolvedValue([
-    { id: 'c1', title: 'Keyboards', handle: 'keyboards', imageUrl: null },
-    { id: 'c2', title: 'Mice', handle: 'mice', imageUrl: null },
+    { id: 'c1', title: 'Keyboards', handle: 'keyboards', imageUrl: null, status: 'draft' },
+    { id: 'c2', title: 'Mice', handle: 'mice', imageUrl: null, status: 'active' },
   ])
   api.pages.list.mockResolvedValue([
     { id: 'g1', title: 'About us', handle: 'about' },
@@ -42,5 +46,14 @@ describe('link target search', () => {
     expect(groups.map((g) => g.kind)).toEqual(['product', 'collection', 'page', 'policy'])
     expect(groups[0]?.items[0]?.href).toBe('/products/glass-pad')
     expect(api.products.list).toHaveBeenCalledWith({ page: 1, perPage: 30 })
+  })
+
+  it('lists only what the store shows for a preview, and marks drafts elsewhere', async () => {
+    expect((await searchLinkTargets('collection', 'key'))[0]?.notLive).toBe('draft')
+    expect((await searchLiveTargets('collection', '')).map((t) => t.title)).toEqual(['Mice'])
+    await searchLiveTargets('product', '')
+    expect(api.products.list).toHaveBeenCalledWith({ page: 1, perPage: 30, status: 'active' })
+    // Pages have no drafts here: a hidden one still opens in the theme preview.
+    expect((await searchLiveTargets('page', '')).map((t) => t.href)).toEqual(['/pages/about'])
   })
 })

@@ -592,6 +592,8 @@ export const customizeContent = {
       page: 'No pages found',
     },
     products: (count: number) => (count === 1 ? '1 product' : `${count} products`),
+    /** Its page is not on the store: a draft, or archived. */
+    notLive: { draft: 'Draft', archived: 'Archived' },
     loading: 'Loading…',
     cancel: 'Cancel',
     select: 'Select',

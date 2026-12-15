@@ -2,7 +2,7 @@ import type { ProductDetail } from '@commerce/blocks'
 import type { TemplateKey } from '@commerce/core/theme'
 import { api } from '@/lib/api-client'
 import { catalogCards } from './customize-config'
-import { searchLinkTargets } from './customize-link-targets'
+import { searchLinkTargets, searchLiveTargets } from './customize-link-targets'
 import { collectionHref, type LinkTarget, pageHref, productHref } from './customize-links'
 import type { PreviewResource } from './customize-preview'
 
@@ -51,6 +51,15 @@ export async function listResources(kind: ResourceKind, query = ''): Promise<Res
   const rows = await searchLinkTargets(kind, query)
   // A page whose address is the home page ("/") has no page of its own to preview a template on.
   return rows.map(resourceOfTarget).filter((o) => o.handle !== '')
+}
+
+/**
+ * The resource a template opens on when the address names none: the first one the store page can
+ * show, else the first one there is (a store with only drafts).
+ */
+export async function firstResource(kind: ResourceKind): Promise<ResourceOption | null> {
+  const live = (await searchLiveTargets(kind, '')).map(resourceOfTarget).find((o) => o.handle)
+  return live ?? (await listResources(kind))[0] ?? null
 }
 
 /** One product, collection or page by its id or its handle (a page the canvas opened). */

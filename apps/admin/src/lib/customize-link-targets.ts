@@ -36,10 +36,15 @@ const once = (key: string, load: () => Promise<LinkTarget[]>): Promise<LinkTarge
 const matches = (title: string, query: string) =>
   title.toLowerCase().includes(query.trim().toLowerCase())
 
-async function products(query: string): Promise<LinkTarget[]> {
+async function products(query: string, live = false): Promise<LinkTarget[]> {
   const q = query.trim()
-  return once(`product:${q}`, async () => {
-    const r = await api.products.list({ page: 1, perPage: 30, ...(q ? { search: q } : {}) })
+  return once(`product:${live}:${q}`, async () => {
+    const r = await api.products.list({
+      page: 1,
+      perPage: 30,
+      ...(q ? { search: q } : {}),
+      ...(live ? { status: 'active' as const } : {}),
+    })
     return r.items.map((p) => ({
       kind: 'product' as const,
       id: p.id,
@@ -47,6 +52,7 @@ async function products(query: string): Promise<LinkTarget[]> {
       href: productHref(p.handle),
       imageUrl: p.imageUrl,
       pricePaise: p.minPricePaise,
+      notLive: p.status === 'active' ? undefined : p.status,
     }))
   })
 }
@@ -60,6 +66,7 @@ async function collections(query: string): Promise<LinkTarget[]> {
       href: collectionHref(c.handle),
       imageUrl: c.imageUrl,
       productCount: c.productCount,
+      notLive: c.status === 'active' ? undefined : c.status,
     })),
   )
   return all.filter((t) => matches(t.title, query))
@@ -104,7 +111,7 @@ async function articles(query: string): Promise<LinkTarget[]> {
 }
 
 const LOADERS: Record<LinkKind, (query: string) => Promise<LinkTarget[]>> = {
-  product: products,
+  product: (query) => products(query),
   collection: collections,
   page: pages,
   article: articles,
@@ -114,6 +121,15 @@ const LOADERS: Record<LinkKind, (query: string) => Promise<LinkTarget[]>> = {
 /** Targets of one kind matching `query` (blank lists the first page). */
 export function searchLinkTargets(kind: LinkKind, query: string): Promise<LinkTarget[]> {
   return LOADERS[kind](query)
+}
+
+/**
+ * The targets whose page the store shows, for previewing a template on one: a draft product or
+ * collection answers 404. (A hidden page still opens in the theme preview, so pages all count.)
+ */
+export async function searchLiveTargets(kind: LinkKind, query: string): Promise<LinkTarget[]> {
+  const found = kind === 'product' ? await products(query, true) : await LOADERS[kind](query)
+  return found.filter((t) => !t.notLive)
 }
 
 /** The listed target a stored href points at, for showing its title in the field. */

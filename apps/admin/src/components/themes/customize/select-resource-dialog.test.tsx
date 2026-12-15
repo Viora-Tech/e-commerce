@@ -7,10 +7,20 @@ import SelectResourceDialog from './select-resource-dialog'
 const { rows } = vi.hoisted(() => ({
   rows: [
     { kind: 'collection', id: 'a', title: 'Mice', href: '/collections/mice', productCount: 24 },
-    { kind: 'collection', id: 'b', title: 'Pads', href: '/collections/pads', productCount: 1 },
+    {
+      kind: 'collection',
+      id: 'b',
+      title: 'Pads',
+      href: '/collections/pads',
+      productCount: 1,
+      notLive: 'draft',
+    },
   ],
 }))
-vi.mock('@/lib/customize-link-targets', () => ({ searchLinkTargets: vi.fn(async () => rows) }))
+vi.mock('@/lib/customize-link-targets', () => ({
+  searchLinkTargets: vi.fn(async () => rows),
+  searchLiveTargets: vi.fn(async () => rows.slice(0, 1)),
+}))
 
 describe('SelectResourceDialog', () => {
   it('ticks the current one and changes nothing until Select', async () => {
@@ -36,5 +46,21 @@ describe('SelectResourceDialog', () => {
     await user.click(select)
     expect(onSelect).toHaveBeenCalledWith(rows[1])
     expect(onClose).toHaveBeenCalled()
+  })
+
+  it('marks a draft for a setting and leaves it out of the preview choice', async () => {
+    const props = {
+      open: true,
+      kind: 'collection',
+      current: null,
+      onClose: () => {},
+      onSelect: () => {},
+    } as const
+    const { unmount } = render(<SelectResourceDialog {...props} />)
+    expect(await screen.findByText('Draft')).toBeTruthy()
+    unmount()
+    render(<SelectResourceDialog {...props} liveOnly />)
+    expect(await screen.findByText('Mice')).toBeTruthy()
+    expect(screen.queryByText('Pads')).toBeNull()
   })
 })

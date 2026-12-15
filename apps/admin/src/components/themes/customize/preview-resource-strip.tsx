@@ -51,6 +51,7 @@ export default function PreviewResourceStrip({ kind, value, onChange }: PreviewR
       <SelectResourceDialog
         open={open}
         kind={kind}
+        liveOnly
         current={value ? resourceHref(kind, value.handle) : null}
         onClose={() => setOpen(false)}
         onSelect={(target) => onChange(resourceOfTarget(target))}

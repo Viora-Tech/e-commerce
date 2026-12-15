@@ -10,7 +10,7 @@ import { catalogCards } from './customize-config'
 import type { PreviewContext, PreviewResource } from './customize-preview'
 import {
   findResource,
-  listResources,
+  firstResource,
   loadResource,
   type ResourceKind,
   type ResourceOption,
@@ -23,7 +23,7 @@ type Wanted = { kind: ResourceKind | null; want: { id: string } | { handle: stri
  * Everything the Customize preview draws dynamic sections from: the store's menus,
  * its products, and the product, collection or page chosen in the resource picker (or opened by
  * a link followed in the store-page canvas, `pickHandle`). The picker searches on the server
- * (`listResources`), so a catalogue of any size can be previewed.
+ * (`SelectResourceDialog`), so a catalogue of any size can be previewed.
  */
 export function useCustomizePreview(template: TemplateKey, initialResource: string | null) {
   // Hooks
@@ -57,15 +57,14 @@ export function useCustomizePreview(template: TemplateKey, initialResource: stri
     if (!kind) return
     let active = true
     const load = async () => {
-      const first = await listResources(kind)
-      if (!active) return
       const w = wanted.current
       wanted.current = null
       const found =
         w && (w.kind === null || w.kind === kind)
           ? await findResource(kind, w.want).catch(() => null)
           : null
-      if (active) setSelected(found ?? first[0] ?? null)
+      const next = found ?? (await firstResource(kind))
+      if (active) setSelected(next)
     }
     load().catch(() => undefined)
     return () => {
