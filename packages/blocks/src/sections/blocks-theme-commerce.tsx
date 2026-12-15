@@ -16,6 +16,7 @@ import { picturesWanted } from './blocks-theme-card-tree'
 import {
   block,
   C,
+  designId,
   inSection,
   isEditing,
   L,
@@ -201,6 +202,7 @@ export function blocksCommerceLeaves(options: Options): Record<string, Component
       },
       ({
         puck,
+        id,
         resolved,
         content,
         hasCard,
@@ -216,7 +218,7 @@ export function blocksCommerceLeaves(options: Options): Record<string, Component
         const editing = isEditing(puck)
         if (products.length === 0 && !editing) return null
         return (
-          <div className="w-full">
+          <div data-block-id={designId(puck, id)} className="w-full">
             <BlocksProductGrid
               content={content}
               hasCard={hasCard !== false}

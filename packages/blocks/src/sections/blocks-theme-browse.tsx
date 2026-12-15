@@ -17,6 +17,7 @@ import { defaultGridCard } from './blocks-theme-card'
 import {
   block,
   C,
+  designId,
   inSection,
   isEditing,
   L,
@@ -129,12 +130,12 @@ function browseLeaves(): Configs {
         },
       },
       { columns: 3, phoneColumns: '2', gap: 24, content: defaultGridCard() },
-      ({ puck, content, columns, phoneColumns, gap }) => {
+      ({ puck, id, content, columns, phoneColumns, gap }) => {
         const view = viewOf(puck)
         const editing = isEditing(puck)
         if (!view && !editing) return null
         return (
-          <div className="w-full" data-slot="results-grid">
+          <div data-block-id={designId(puck, id)} className="w-full" data-slot="results-grid">
             <BlocksProductGrid
               content={content}
               hasCard
