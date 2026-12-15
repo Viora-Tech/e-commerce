@@ -17,7 +17,8 @@ import LayerItemRow from './layer-item-row'
 
 type LiquidSectionBlocksProps = {
   rows: LiquidBlockRow[]
-  types: LiquidBlockType[]
+  /** What can be added; types that name their own row (`addLabel`) get one each, not a menu. */
+  types: (LiquidBlockType & { addLabel?: string | undefined })[]
   canAdd: boolean
   /** The block whose settings the inspector shows, if it is one of these. */
   activeId: string | null
@@ -64,17 +65,26 @@ export default function LiquidSectionBlocks({
   // Render logic
   const addIcon = <LayerAddIcon />
   const items: Item[] = rows
+  const named = types.length > 0 && types.every((t) => t.addLabel)
 
   return (
     // One 0.75rem step per level, no guide line (Shopify).
     <div className={LAYER_NEST}>
-      {canAdd && types.length === 1 && types[0] ? (
+      {canAdd && named
+        ? types.map((t) => (
+            <button key={t.type} type="button" onClick={() => onAdd(t.type)} className={ADD_ROW}>
+              {addIcon}
+              {t.addLabel}
+            </button>
+          ))
+        : null}
+      {canAdd && !named && types.length === 1 && types[0] ? (
         <button type="button" onClick={() => onAdd(types[0]?.type ?? '')} className={ADD_ROW}>
           {addIcon}
           {copy.addBlock}
         </button>
       ) : null}
-      {canAdd && types.length > 1 ? (
+      {canAdd && !named && types.length > 1 ? (
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
