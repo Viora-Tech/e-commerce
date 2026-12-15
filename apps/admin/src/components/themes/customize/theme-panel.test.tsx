@@ -9,11 +9,14 @@ import {
 } from '@commerce/core/theme'
 import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { Toaster } from 'sonner'
 import { describe, expect, it, vi } from 'vitest'
 import { customizeContent } from '@/data/customize'
+import { customizeThemeSettingsContent as settings } from '@/data/customize-theme-settings'
 import ThemePanel from './theme-panel'
 
 const copy = customizeContent.themePanel
+const style = settings.style
 
 function setup(theme: Theme = defaultTheme) {
   const onChange = vi.fn()
@@ -62,13 +65,45 @@ describe('ThemePanel (Figma "Editor sidebars · Shopify copy", frames 2 to 4)', 
     expect(container.textContent).not.toMatch(/--[a-z]|token|BRAND/)
   })
 
-  it('offers Undo after a preset in Theme style, bringing back the theme it replaced', async () => {
+  it('asks before a preset replaces the colours, then offers Undo (frame 66)', async () => {
     const { onChange, user } = setup()
+    render(<Toaster />)
     open(copy.themeStyle)
     await user.click(screen.getByRole('button', { name: /Bold/ }))
+    expect(onChange).not.toHaveBeenCalled()
+    await user.click(await screen.findByRole('button', { name: style.apply }))
     expect(onChange.mock.calls[0]?.[0].preset).toBe('bold')
-    await user.click(screen.getByRole('button', { name: copy.undo }))
+    fireEvent.click(await screen.findByRole('button', { name: style.undo }))
     expect(onChange.mock.calls[1]?.[0]).toEqual(defaultTheme)
+  })
+
+  it('shows Logo on dark pages only while dark mode is on (frame 62)', () => {
+    const logo = { mediaId: '0198c0de-0000-7000-8000-000000000001', url: 'https://x.test/l.png' }
+    const theme = { ...defaultTheme, brand: { ...defaultTheme.brand, logo } }
+    const { unmount } = render(
+      <ThemePanel
+        theme={{ ...theme, darkMode: { ...theme.darkMode, enabled: false } }}
+        mode="light"
+        onChange={vi.fn()}
+      />,
+    )
+    open(copy.rows.brand)
+    expect(screen.queryByText(settings.brand.darkLogo)).toBeNull()
+    unmount()
+    setup({ ...theme, darkMode: { ...theme.darkMode, enabled: true } })
+    open(copy.rows.brand)
+    expect(screen.getByText(settings.brand.darkLogo)).toBeTruthy()
+    expect(screen.getByText(settings.brand.darkLogoUnset)).toBeTruthy()
+  })
+
+  it('saves an @name as the full link (frame 65)', async () => {
+    const { onChange, user } = setup()
+    open(copy.rows.social)
+    await user.click(screen.getByRole('textbox', { name: 'Instagram' }))
+    await user.paste('@waimers.in')
+    expect(onChange.mock.calls[0]?.[0].social.links).toEqual([
+      { platform: 'instagram', url: 'https://www.instagram.com/waimers.in' },
+    ])
   })
 
   it('shows the shared colours with their codes', () => {
@@ -165,6 +200,8 @@ describe('ThemePanel (Figma "Editor sidebars · Shopify copy", frames 2 to 4)', 
   it('offers reset only once something differs from the preset', () => {
     setup()
     open(copy.themeStyle)
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: copy.reset }).disabled).toBe(true)
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: style.resetTo('Waimers') }).disabled,
+    ).toBe(true)
   })
 })

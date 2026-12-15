@@ -124,6 +124,7 @@ import {
   Clock01Icon as PhClock,
   Compass01Icon as PhCompass,
   HeadphonesIcon as PhHeadphones,
+  FavouriteIcon as PhHeart,
   Image02Icon as PhImages,
   LockIcon as PhLock,
   ComputerIcon as PhMonitor,
@@ -226,6 +227,7 @@ export const TrendingUp = defineIcon(HugeChartUpIcon, 'TrendingUp', 'duotone')
 
 /* Brand marks (sources, channels, WhatsApp actions, sign-in): the real logos in their colours. */
 export {
+  DiscordLogo,
   FacebookLogo,
   GoogleLogo,
   InstagramLogo,
@@ -403,6 +405,7 @@ export const MapPinLineIcon = defineIcon(MapPinLine, 'MapPinLineIcon')
 export const WarningIcon = defineIcon(Warning, 'WarningIcon')
 /** Rating stars (Content types "Rating" field); pass `weight="fill"` for a chosen star. */
 export const StarIcon = defineIcon(PhStar, 'StarIcon')
+export const HeartIcon = defineIcon(PhHeart, 'HeartIcon')
 export const StarHalfIcon = defineIcon(PhStarHalf, 'StarHalfIcon', 'fill')
 
 /** Semantic map for new code. */

@@ -121,8 +121,6 @@ export const customizeContent = {
     ],
   },
   themePanel: {
-    reset: 'Reset to preset',
-    resetHelp: 'Put back every setting of the preset this theme started from',
     colours: 'Colours',
     typography: 'Typography',
     buttons: 'Buttons',
@@ -130,7 +128,6 @@ export const customizeContent = {
     sharedColours: 'Shared colours',
     darkMode: 'Dark mode',
     themeStyle: 'Theme style',
-    themeStyleHelp: 'Start from a ready look. Your own colours and fonts are replaced.',
     coloursIntro: 'Schemes are sets of colours a section can use.',
     schemesHeading: 'Schemes',
     sharedHelp: (scheme: string, mode: string) =>
@@ -221,9 +218,6 @@ export const customizeContent = {
     preset: 'Preset',
     scheme: 'Scheme',
     schemes: { light: 'Light', dark: 'Dark' },
-    presetApplied: (name: string) =>
-      `${name} preset applied. Your own colours and fonts were replaced.`,
-    undo: 'Undo',
     back: 'Theme settings',
     open: (name: string) => `Open ${name}`,
     help: {
