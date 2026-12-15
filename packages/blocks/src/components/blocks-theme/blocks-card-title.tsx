@@ -15,6 +15,7 @@ type BlocksCardTitleProps = {
   reserve?: boolean | undefined
   /** Leave the brand out of a name that starts with it ("Pulsar X2" reads "X2"). */
   hideBrand?: boolean | undefined
+  font?: 'body' | 'heading' | undefined
 }
 
 /** The name without its brand in front; whole when nothing would be left. */
@@ -35,6 +36,7 @@ export default function BlocksCardTitle({
   showVendor = false,
   reserve = false,
   hideBrand = false,
+  font = 'body',
 }: BlocksCardTitleProps) {
   // Hooks
   const scope = useCardScope()
@@ -49,7 +51,7 @@ export default function BlocksCardTitle({
   const full = sample ? copy.sample.title : product.title
   const vendor = sample ? copy.sample.vendor : product.vendor
   const title = hideBrand ? withoutBrand(full, vendor) : full
-  const classes = `${TITLE.base} ${TITLE.sizes[size] ?? TITLE.sizes.small} ${TITLE.lines[lines] ?? ''}${reserve ? ` ${TITLE.reserve}` : ''}`
+  const classes = `${TITLE.base} ${TITLE.sizes[size] ?? TITLE.sizes.small} ${TITLE.lines[lines] ?? ''}${reserve ? ` ${TITLE.reserve}` : ''}${font === 'heading' ? ` ${TITLE.headingFont}` : ''}`
 
   return (
     <div className="flex min-w-0 flex-col gap-0.5">

@@ -114,16 +114,18 @@ function cardLeaves(): Record<string, ComponentConfig> {
             visibleIf: { field: 'scrub', is: true },
           }),
           blend: C(yesNo(cc.fields.blend)),
+          plate: C(yesNo(cc.fields.plate)),
         },
       },
-      { hover: 'swap', scrub: false, scrubLook: 'dots', pictures: 2, blend: false },
-      ({ puck, hover, scrub, scrubLook, blend }) => (
+      { hover: 'swap', scrub: false, scrubLook: 'dots', pictures: 2, blend: false, plate: false },
+      ({ puck, hover, scrub, scrubLook, blend, plate }) => (
         <BlocksCardImage
           editing={isEditing(puck)}
           hover={hover as CardImageHover}
           scrub={scrub === true}
           scrubLook={scrubLook === 'strip' ? 'strip' : 'dots'}
           blend={blend === true}
+          plate={plate === true}
         />
       ),
     ),
@@ -142,6 +144,12 @@ function cardLeaves(): Record<string, ComponentConfig> {
           ),
           reserve: L(yesNo(cc.fields.reserve)),
           hideBrand: C(yesNo(cc.fields.hideBrand)),
+          font: L(
+            segments(cc.fields.font, [
+              ['body', cc.fields.bodyFont],
+              ['heading', cc.fields.headingFont],
+            ]),
+          ),
           ...leafLayout(false),
         },
       },
@@ -151,9 +159,10 @@ function cardLeaves(): Record<string, ComponentConfig> {
         lines: 'two',
         reserve: false,
         hideBrand: false,
+        font: 'body',
         ...leafDefaults(false),
       },
-      ({ puck, showVendor, size: s, lines, reserve, hideBrand }) => (
+      ({ puck, showVendor, size: s, lines, reserve, hideBrand, font }) => (
         <BlocksCardTitle
           editing={isEditing(puck)}
           showVendor={showVendor === true}
@@ -161,6 +170,7 @@ function cardLeaves(): Record<string, ComponentConfig> {
           lines={lines as 'two'}
           reserve={reserve === true}
           hideBrand={hideBrand === true}
+          font={font === 'heading' ? 'heading' : 'body'}
         />
       ),
     ),
@@ -178,6 +188,7 @@ function cardLeaves(): Record<string, ComponentConfig> {
               ['heading', cc.fields.headingFont],
             ]),
           ),
+          status: C(yesNo(cc.fields.status)),
           ...leafLayout(false),
         },
       },
@@ -187,9 +198,10 @@ function cardLeaves(): Record<string, ComponentConfig> {
         showFrom: true,
         size: 'small',
         font: 'body',
+        status: false,
         ...leafDefaults(false),
       },
-      ({ puck, showCompare, saving, showFrom, size: s, font }) => (
+      ({ puck, showCompare, saving, showFrom, size: s, font, status }) => (
         <BlocksCardPrice
           editing={isEditing(puck)}
           showCompare={showCompare !== false}
@@ -197,6 +209,7 @@ function cardLeaves(): Record<string, ComponentConfig> {
           showFrom={showFrom !== false}
           size={s as 'small'}
           font={font === 'heading' ? 'heading' : 'body'}
+          status={status === true}
         />
       ),
     ),

@@ -9,6 +9,8 @@ export const blocksCardContent = {
   details: 'Details',
   fields: {
     product: 'Product (empty inside a grid)',
+    status: 'Say sold out or pre-order',
+    plate: 'Small picture on a white plate',
     blocks: 'Blocks',
     ratio: 'Picture shape',
     square: 'Square',

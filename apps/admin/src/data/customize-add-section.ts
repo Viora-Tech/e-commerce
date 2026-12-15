@@ -70,6 +70,7 @@ export const addSectionContent = {
       KitMarquee: 'Blocks that scroll past on a loop, for logos or short messages',
       KitTabs: 'Tabs that each hold their own blocks, one shown at a time',
       KitTabsHeading: 'A heading that rolls through the tab names as the tabs beside it change',
+      KitSlideNumber: 'Which slide of the carousel this is, like 01 / 04',
       KitAccordion: 'Rows that open and close, for questions or details',
       KitProduct: 'One product you choose, sold right there with its pictures and buy buttons',
       KitPanels: 'Tall picture panels in a row; the one under the pointer opens wide',

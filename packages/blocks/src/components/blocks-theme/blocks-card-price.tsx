@@ -17,6 +17,8 @@ type BlocksCardPriceProps = {
   /** "From" before the lowest price when the variants' prices differ. */
   showFrom?: boolean | undefined
   font?: 'body' | 'heading' | undefined
+  /** "Sold out" in place of the price, and "Pre-order" before it. */
+  status?: boolean | undefined
 }
 
 /** The card's price: the sale price, and the compare at price struck through when there is one. */
@@ -27,6 +29,7 @@ export default function BlocksCardPrice({
   saving = false,
   showFrom = true,
   font = 'body',
+  status = false,
 }: BlocksCardPriceProps) {
   // Hooks
   const scope = useCardScope()
@@ -40,13 +43,21 @@ export default function BlocksCardPrice({
   const extra = `${saving ? ` ${PRICE.saving}` : ''}${font === 'heading' ? ` ${PRICE.headingFont}` : ''}`
   const sizeClass = PRICE.sizes[size] ?? PRICE.sizes.small
 
-  return product === 'sample' ? (
+  const gone = status && product !== 'sample' && product.available <= 0 && !product.preorder
+  const early = status && product !== 'sample' && Boolean(product.preorderOn || product.preorder)
+
+  return gone ? (
+    <span className={PRICE.status}>{copy.badge.soldOut}</span>
+  ) : product === 'sample' ? (
     <div className={`${PRICE.sample} ${size === 'large' ? 'text-lg' : 'text-sm'}`}>
       <span>{copy.sample.price}</span>
       {showCompare ? <span className={PRICE.sampleCompare}>{copy.sample.compare}</span> : null}
     </div>
   ) : (
-    <div className={`${PRICE.base} ${sizeClass} ${showCompare ? '' : PRICE.noCompare}${extra}`}>
+    <div
+      className={`${PRICE.base} ${sizeClass} ${showCompare ? '' : PRICE.noCompare}${extra}${status ? ` ${PRICE.statusRow}` : ''}`}
+    >
+      {early ? <span className={PRICE.status}>{copy.badge.preorder} ·</span> : null}
       <Price
         pricePaise={product.pricePaise}
         mrpPaise={showCompare ? product.mrpPaise : null}

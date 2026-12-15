@@ -9,6 +9,7 @@ export const BLOCKS_KIT_SECTIONS = [
   'KitMarquee',
   'KitTabs',
   'KitTabsHeading',
+  'KitSlideNumber',
   'KitAccordion',
   'KitPanels',
   'KitProduct',

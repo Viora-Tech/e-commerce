@@ -59,7 +59,8 @@ export default function BlocksCardStrip({
       href={href}
       data-card-media=""
       tabIndex={-1}
-      className={className}
+      // Above the title's link, which stretches over the card: the strip answers the pointer.
+      className={`${className} z-[2]`}
       onPointerEnter={handleEnter}
       onPointerMove={handleMove}
       onPointerLeave={handleLeave}

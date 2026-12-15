@@ -5,6 +5,7 @@ import KitAccordionItem, {
 } from '../components/blocks-kit/kit-accordion-item'
 import KitCarousel, { type KitCarouselProps } from '../components/blocks-kit/kit-carousel'
 import KitMarquee, { type KitMarqueeProps } from '../components/blocks-kit/kit-marquee'
+import KitSlideNumber from '../components/blocks-kit/kit-slide-number'
 import KitTab, { type KitTabProps } from '../components/blocks-kit/kit-tab'
 import KitTabs, { type KitTabsProps } from '../components/blocks-kit/kit-tabs'
 import KitTabsHeading from '../components/blocks-kit/kit-tabs-heading'
@@ -29,6 +30,7 @@ type GroupType = Extract<
   | 'KitMarquee'
   | 'KitTabs'
   | 'KitTabsHeading'
+  | 'KitSlideNumber'
   | 'KitTab'
   | 'KitAccordion'
   | 'KitAccordionItem'
@@ -51,8 +53,11 @@ export function blocksKitGroups(): Record<GroupType, ComponentConfig> {
           segments(kf.controlsPlace, [
             ['over', kf.overSlides],
             ['below', kf.underSlides],
+            ['film', kf.onFilm],
           ]),
         ),
+        screen: L({ ...yesNo(kf.fillScreen), visibleIf: { field: 'controls', is: 'film' } }),
+        scrollCue: C({ ...text(kf.scrollCue), visibleIf: { field: 'controls', is: 'film' } }),
       },
       {
         content: [],
@@ -64,6 +69,8 @@ export function blocksKitGroups(): Record<GroupType, ComponentConfig> {
         arrows: true,
         dots: false,
         controls: 'over',
+        screen: false,
+        scrollCue: '',
       },
       (p) => <KitCarousel {...(p as unknown as KitCarouselProps)} />,
     ),
@@ -138,6 +145,10 @@ export function blocksKitGroups(): Record<GroupType, ComponentConfig> {
       { text: copy.tabsHeading },
       (p) => <KitTabsHeading text={(p.text as string) ?? ''} id={p.id as string} />,
     ),
+
+    KitSlideNumber: kitBlock('KitSlideNumber', {}, {}, (p) => (
+      <KitSlideNumber id={p.id as string} />
+    )),
 
     KitAccordion: kitBlock(
       'KitAccordion',

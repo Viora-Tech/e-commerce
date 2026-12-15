@@ -107,6 +107,8 @@ export const blocksThemeContent = {
     separator: 'Between blocks',
     dot: 'Dot',
     scrollOnPhone: 'Scroll sideways on phone',
+    frosted: 'Blur what is behind',
+    keepWidth: 'Keep its width in a full row',
     tone: 'Colour',
     soft: 'Soft',
     width: 'Width',

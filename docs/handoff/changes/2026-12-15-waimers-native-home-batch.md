@@ -37,6 +37,23 @@ name, and `--live-theme <id>` picks another). Nothing is published.
 - A sold out product takes names through the Back in stock app. The Liquid theme saved them as
   tagged customers instead.
 
+## Hero carousel
+
+- `scripts/waimers-native/convert/hero-carousel.ts`. Differs from live by 0.43 % on a computer and
+  1.35 % on a phone. The section is mostly dark, so the pictures were compared by eye too. The
+  local store has no files for the four clips, so only the grounds could be compared. The two
+  slides that were off in the theme are kept, hidden.
+- New block: `KitSlideNumber` ("01 / 04", read from the carousel around it).
+- New optional settings, defaults draw as before: Slide (full picture or video look: clip, clip for
+  phones, words' side, last block at the bottom, hidden page heading), Carousel ("On a full
+  picture" controls with progress bars, fill the screen, Scroll button), Group (blur what is
+  behind, keep its width), Card image (white plate), title (heading font), price (says sold out or
+  pre-order).
+- A clip downloads and plays only while its slide is on screen.
+- `blocksShellCss`: the imported theme's reveal script moves every heading, which trapped a card
+  title's link inside the title. Cards of converted sections are links all over again, and the film
+  strip sits above that link so it still follows the pointer.
+
 Known: `PRICE` in `blocks-card-styles.ts` has variants such as `[&_.price__compare]` that never
 match (Tailwind reads `__` as spaces), so Card price's Size does nothing. Left alone: fixing it
 would change saved themes. All six tabs' cards are in the page (the Liquid theme fetched them when

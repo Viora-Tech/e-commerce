@@ -45,6 +45,10 @@ export const CARD_EVEN = { root: 'flex-1', slot: 'flex-1 [&>*:last-child]:mt-aut
 export const MEDIA_BLEND =
   'bg-(--color-card-media,var(--muted))! [&_img]:size-full! [&_img]:max-w-none! [&_img]:[mix-blend-mode:var(--card-media-blend,multiply)]'
 
+/** A thumbnail: the whole picture, small, on white. */
+export const MEDIA_PLATE =
+  'size-11! shrink-0 rounded-xl! bg-white! md:size-13! [&_img]:object-contain!'
+
 /** The film strip: pictures side by side, a whole one per step, and dots on a dark pill. */
 export const STRIP = {
   frame:
@@ -71,6 +75,7 @@ export const TITLE = {
   // The title is the card's link: its box stretches over the whole card (Quick add sits above).
   link: 'text-inherit after:absolute after:inset-0 after:z-[1] after:content-[""]',
   linkAiry: 'tracking-[0.01em]!',
+  headingFont: 'font-(family-name:--font-heading)! font-semibold!',
   vendor: 'text-xs text-(--muted-foreground)',
   sizes: { small: 'text-sm!', medium: 'text-base!', large: 'text-lg!' },
   // Room for two lines whether or not the second is used, so the rows under it line up.
@@ -82,6 +87,9 @@ export const TITLE = {
 export const PRICE = {
   base: '[&_.price]:flex! [&_.price]:flex-wrap! [&_.price]:items-baseline! [&_.price]:gap-x-2! [&_.price]:m-0! [&_.price__current]:font-(family-name:--font-body)! [&_.price__current]:font-medium! [&_.price__current]:text-(--foreground)! [&_.price__compare]:text-(--muted-foreground)! [&_.price__save]:hidden!',
   noCompare: '[&_.price__compare]:hidden!',
+  status: 'text-xs text-(--muted-foreground)',
+  statusRow:
+    'flex items-baseline gap-1 [&_.price>:first-child]:text-xs! [&_.price>:first-child]:font-normal! [&_.price>:first-child]:text-(--muted-foreground)!',
   // By place, not by name: Tailwind reads the `__` of `price__badge` in a variant as spaces.
   headingFont:
     '[&_.price>:first-child]:font-(family-name:--font-heading)! [&_.price--on-sale>:first-child]:font-semibold!',

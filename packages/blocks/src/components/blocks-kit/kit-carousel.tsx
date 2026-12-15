@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react'
 import { asSlot } from '../../slot-types'
 import KitCarouselControls from './kit-carousel-controls'
+import KitFilmControls from './kit-film-controls'
 
 export type KitCarouselProps = {
   id?: string | undefined
@@ -16,8 +17,15 @@ export type KitCarouselProps = {
   interval: number
   arrows: boolean
   dots: boolean
-  /** Arrows over the slides' edges, or in one row with the dots under them. */
-  controls?: 'over' | 'below' | undefined
+  /**
+   * Arrows over the slides' edges, in one row with the dots under them, or `film`: everything over
+   * a full picture, the dots as bars that fill while each slide plays.
+   */
+  controls?: 'over' | 'below' | 'film' | undefined
+  /** Film: slides fill the screen below the header. */
+  screen?: boolean | undefined
+  /** Film: the words on the button that scrolls past the carousel; empty for none. */
+  scrollCue?: string | undefined
   editing?: boolean | undefined
 }
 
@@ -33,6 +41,9 @@ const TRACK = [
   '[&>*]:basis-[calc((100%-(var(--kit-per-phone)-1)*var(--kit-gap))/var(--kit-per-phone))]',
   'md:[&>*]:basis-[calc((100%-(var(--kit-per)-1)*var(--kit-gap))/var(--kit-per))]',
 ].join(' ')
+
+// As tall as the screen less what sits above (measured by the controls once the page runs).
+const FILM_SCREEN = '[&>*]:min-h-[calc(100svh-var(--film-above,9rem))]!'
 
 /**
  * A carousel group: its blocks and groups side by side on a snapping track that a finger or a
@@ -50,9 +61,12 @@ export default function KitCarousel({
   arrows,
   dots,
   controls = 'over',
+  screen = false,
+  scrollCue = '',
   editing,
 }: KitCarouselProps) {
   // Render logic
+  const film = controls === 'film'
   const Content = asSlot(content)
   const style = {
     '--kit-per': clamp(perView, 1, 6, 1),
@@ -62,15 +76,27 @@ export default function KitCarousel({
 
   return (
     <div data-block-id={id} data-kit-carousel="" className="relative" style={style}>
-      <Content className={TRACK} minEmptyHeight={96} />
-      <KitCarouselControls
-        autoplay={autoplay && !editing}
-        intervalSeconds={clamp(interval, 2, 30, 6)}
-        arrows={arrows}
-        dots={dots}
-        below={controls === 'below'}
-        solo={controls === 'below' && !editing && perView === 1 && perViewPhone === 1}
-      />
+      <Content className={film && screen ? `${TRACK} ${FILM_SCREEN}` : TRACK} minEmptyHeight={96} />
+      {film ? (
+        <KitFilmControls
+          autoplay={autoplay && !editing}
+          intervalSeconds={clamp(interval, 2, 30, 6)}
+          arrows={arrows}
+          dots={dots}
+          scrollCue={scrollCue}
+          screen={screen}
+          solo={!editing}
+        />
+      ) : (
+        <KitCarouselControls
+          autoplay={autoplay && !editing}
+          intervalSeconds={clamp(interval, 2, 30, 6)}
+          arrows={arrows}
+          dots={dots}
+          below={controls === 'below'}
+          solo={controls === 'below' && !editing && perView === 1 && perViewPhone === 1}
+        />
+      )}
     </div>
   )
 }

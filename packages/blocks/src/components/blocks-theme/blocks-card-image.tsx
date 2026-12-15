@@ -7,7 +7,7 @@ import ProductImagePlaceholder from '../product-image-placeholder'
 import BlocksCardHint from './blocks-card-hint'
 import { cardProductOf, useCardScope } from './blocks-card-scope'
 import BlocksCardStrip from './blocks-card-strip'
-import { CARD_RADIUS, CARD_RATIO, MEDIA, MEDIA_BLEND } from './blocks-card-styles'
+import { CARD_RADIUS, CARD_RATIO, MEDIA, MEDIA_BLEND, MEDIA_PLATE } from './blocks-card-styles'
 
 export type CardImageHover = 'swap' | 'zoom' | 'none'
 
@@ -22,6 +22,8 @@ type BlocksCardImageProps = {
   scrubLook?: 'dots' | 'strip' | undefined
   /** White photo backgrounds blended into the card's panel. */
   blend?: boolean | undefined
+  /** A small whole picture on a white plate, for a card laid out as a row. */
+  plate?: boolean | undefined
 }
 
 /** The pointer's share of the box's width as a picture index. */
@@ -42,6 +44,7 @@ export default function BlocksCardImage({
   scrub = false,
   scrubLook = 'dots',
   blend = false,
+  plate = false,
 }: BlocksCardImageProps) {
   // Hooks
   const scope = useCardScope()
@@ -60,7 +63,7 @@ export default function BlocksCardImage({
   if (!product) return null
 
   // Render logic
-  const box = `${MEDIA.box} ${CARD_RATIO[scope.ratio] ?? CARD_RATIO.square} ${CARD_RADIUS[scope.radius] ?? ''} ${hover === 'zoom' ? MEDIA.zoom : ''}${blend ? ` ${MEDIA_BLEND}` : ''}`
+  const box = `${MEDIA.box} ${CARD_RATIO[scope.ratio] ?? CARD_RATIO.square} ${CARD_RADIUS[scope.radius] ?? ''} ${hover === 'zoom' ? MEDIA.zoom : ''}${blend ? ` ${MEDIA_BLEND}` : ''}${plate ? ` ${MEDIA_PLATE}` : ''}`
   if (product === 'sample') {
     return (
       <div data-card-media="" className={box}>

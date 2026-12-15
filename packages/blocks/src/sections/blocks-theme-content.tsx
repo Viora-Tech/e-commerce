@@ -1,15 +1,20 @@
 import type { BlocksSectionFrameProps } from '../components/blocks-theme/blocks-section-frame'
 import BlocksSlide, { type SlideHeight } from '../components/blocks-theme/blocks-slide'
+import BlocksSlideFilm, {
+  type BlocksSlideFilmProps,
+} from '../components/blocks-theme/blocks-slide-film'
 import { blocksContentCopy as cc } from '../data/blocks-theme-content'
 import {
   block,
   C,
   inSection,
+  isEditing,
   px,
   S,
   sectionGroupShape,
   segments,
   slot,
+  yesNo,
 } from './blocks-theme-fields'
 import { type Configs, nodeOf, section } from './blocks-theme-page'
 import { imageField } from './framed'
@@ -33,6 +38,9 @@ const HEIGHTS: [string, string][] = [
   ['large', cc.fields.large],
 ]
 
+/** A setting that only the film look has. */
+const filmOnly = (field: object) => ({ ...field, visibleIf: { field: 'look', is: 'film' } })
+
 /** The Slide block: a group with its own picture behind its blocks. */
 function slideLeaf(): Configs {
   return {
@@ -42,20 +50,66 @@ function slideLeaf(): Configs {
         fields: {
           content: slot,
           image: C(imageField(cc.fields.image)),
+          look: C(
+            segments(cc.fields.look, [
+              ['panel', cc.fields.panel],
+              ['film', cc.fields.film],
+            ]),
+          ),
+          video: filmOnly(C({ type: 'text', label: cc.fields.video })),
+          mobileVideo: filmOnly(C({ type: 'text', label: cc.fields.mobileVideo })),
+          showPoster: filmOnly(C(yesNo(cc.fields.showPoster))),
+          hiddenTitle: filmOnly(C({ type: 'text', label: cc.fields.hiddenTitle })),
+          align: filmOnly(
+            inSection(
+              S.layout,
+              segments(cc.fields.align, [
+                ['left', cc.fields.left],
+                ['center', cc.fields.center],
+                ['right', cc.fields.right],
+              ]),
+            ),
+          ),
+          pinLast: filmOnly(inSection(S.layout, yesNo(cc.fields.pinLast))),
           overlay: inSection(S.appearance, px(cc.fields.overlay, 90)),
-          height: inSection(S.size, segments(cc.fields.height, HEIGHTS)),
+          height: {
+            ...inSection(S.size, segments(cc.fields.height, HEIGHTS)),
+            visibleIf: { field: 'look', is: 'panel' },
+          },
         },
       },
-      { content: [], image: { url: '', alt: '' }, overlay: 40, height: 'medium' },
-      ({ id, content, image, overlay, height }) => (
-        <BlocksSlide
-          id={id as string}
-          content={content}
-          image={image as { url: string; alt: string }}
-          overlay={overlay as number}
-          height={height as SlideHeight}
-        />
-      ),
+      {
+        content: [],
+        image: { url: '', alt: '' },
+        look: 'panel',
+        video: '',
+        mobileVideo: '',
+        showPoster: false,
+        hiddenTitle: '',
+        align: 'left',
+        pinLast: false,
+        overlay: 40,
+        height: 'medium',
+      },
+      ({ puck, id, content, image, overlay, height, look, ...film }) =>
+        look === 'film' ? (
+          <BlocksSlideFilm
+            {...(film as Omit<BlocksSlideFilmProps, 'content'>)}
+            id={id as string}
+            content={content}
+            image={image as { url: string; alt: string }}
+            overlay={overlay as number}
+            editing={isEditing(puck)}
+          />
+        ) : (
+          <BlocksSlide
+            id={id as string}
+            content={content}
+            image={image as { url: string; alt: string }}
+            overlay={overlay as number}
+            height={height as SlideHeight}
+          />
+        ),
     ),
   }
 }

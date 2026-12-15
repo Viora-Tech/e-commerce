@@ -163,6 +163,8 @@ export function blocksThemeSections(
             ]),
           ),
           maxWidth: inSection(S.size, px(f.maxWidth, 2400)),
+          // Added later with no default, as Frosted below.
+          keepWidth: inSection(S.size, yesNo(f.keepWidth)),
         },
         after: {
           borderStyle: inSection(
@@ -177,6 +179,8 @@ export function blocksThemeSections(
             visibleIf: { field: 'borderStyle', is: 'solid' },
           }),
           radius: inSection(S.borders, { type: 'text', label: f.radius }),
+          // Added later with no default: a group saved before it draws the same.
+          frosted: inSection(S.appearance, yesNo(f.frosted)),
           link: inSection(S.link, { type: 'text', label: f.blockLink }),
         },
       },

@@ -223,6 +223,7 @@ describe('blocksShellCss', () => {
     const css = blocksShellCss(theme) ?? ''
     expect(css).toContain('--foreground:var(--color-ink)')
     expect(css).toContain('--radius:')
+    expect(css).toContain('[data-slot=product-card] h3')
     // The theme's own fonts stay its own.
     expect(css).not.toContain('--font-')
   })
