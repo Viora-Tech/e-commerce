@@ -15,6 +15,7 @@ import DataCard from '@/components/layout/data-card'
 import KeyValueList from '@/components/layout/key-value-list'
 import { appsContent } from '@/data/apps'
 import { useCopy } from '@/hooks/use-copy'
+import { useWorkerUrl } from '@/hooks/use-worker-url'
 import { api } from '@/lib/api-client'
 import LoadFailedState from './load-failed-state'
 
@@ -26,8 +27,6 @@ type CourierWebhookCardProps = {
   help: string
 }
 
-const WORKER_URL = process.env.NEXT_PUBLIC_WORKER_URL ?? 'http://localhost:4100'
-
 export default function CourierWebhookCard({
   providerId,
   title,
@@ -35,6 +34,7 @@ export default function CourierWebhookCard({
   help,
 }: CourierWebhookCardProps) {
   // Hooks
+  const workerUrl = useWorkerUrl()
   const apps = useCopy(appsContent)
   const [storeId, setStoreId] = useState<string | null>(null)
   /** The store read failed: Try again instead of a bar that never fills. */
@@ -55,7 +55,7 @@ export default function CourierWebhookCard({
 
   // Render logic
   // Shiprocket gets the neutral alias (its form refuses a URL naming it); others the named path.
-  const url = storeId ? `${WORKER_URL}${courierWebhookPath(providerId, storeId)}` : null
+  const url = storeId ? `${workerUrl}${courierWebhookPath(providerId, storeId)}` : null
 
   return (
     <DataCard title={title}>

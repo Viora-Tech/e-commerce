@@ -11,6 +11,7 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from '@commerce/ui/sh
 import { Input } from '@commerce/ui/shadcn/input'
 import { shiprocketAppContent } from '@/data/shiprocket'
 import { useCopy } from '@/hooks/use-copy'
+import { useWorkerUrl } from '@/hooks/use-worker-url'
 
 type ConnectAdvancedFieldsProps = {
   baseUrl: string
@@ -19,8 +20,6 @@ type ConnectAdvancedFieldsProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
 }
-
-const WORKER_URL = process.env.NEXT_PUBLIC_WORKER_URL ?? 'http://localhost:4100'
 
 /** The rarely-touched fields: the manual base URL override and the webhook shared secret + URL.
  *  Collapsed by default so the guided fields above stay the whole story for a merchant who only
@@ -33,6 +32,7 @@ export default function ConnectAdvancedFields({
   onOpenChange,
 }: ConnectAdvancedFieldsProps) {
   // Hooks
+  const workerUrl = useWorkerUrl()
   const copy = useCopy(shiprocketAppContent.connect.advanced)
 
   // Derived
@@ -42,7 +42,7 @@ export default function ConnectAdvancedFields({
         {copy.webhookNeedsDomain}
         <br />
         <code className="rounded bg-muted px-1 py-0.5 font-mono text-foreground">
-          {`${WORKER_URL}${courierWebhookPath('shiprocket', '<store id>')}`}
+          {`${workerUrl}${courierWebhookPath('shiprocket', '<store id>')}`}
         </code>
       </p>
     )

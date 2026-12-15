@@ -12,6 +12,7 @@ import { Input } from '@commerce/ui/shadcn/input'
 import { Switch } from '@commerce/ui/shadcn/switch'
 import { delhiveryAppContent } from '@/data/delhivery'
 import { useCopy } from '@/hooks/use-copy'
+import { useWorkerUrl } from '@/hooks/use-worker-url'
 
 type ConnectAdvancedFieldsProps = {
   baseUrl: string
@@ -21,8 +22,6 @@ type ConnectAdvancedFieldsProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
 }
-
-const WORKER_URL = process.env.NEXT_PUBLIC_WORKER_URL ?? 'http://localhost:4100'
 
 /** The rarely-touched fields: the manual base URL override, Express quotes, and the webhook
  *  shared secret + URL. Collapsed by default so the guided fields above stay the whole story
@@ -36,6 +35,7 @@ export default function ConnectAdvancedFields({
   onOpenChange,
 }: ConnectAdvancedFieldsProps) {
   // Hooks
+  const workerUrl = useWorkerUrl()
   const copy = useCopy(delhiveryAppContent).connect.advanced
 
   // Derived
@@ -44,7 +44,7 @@ export default function ConnectAdvancedFields({
     return (
       <div className="flex flex-col gap-2">
         <code className="w-fit rounded bg-muted px-1 py-0.5 font-mono text-caption text-foreground">
-          {`${WORKER_URL}/webhooks/shipments/delhivery/<store id>`}
+          {`${workerUrl}/webhooks/shipments/delhivery/<store id>`}
         </code>
         <Alert tone="info">
           <InfoIcon aria-hidden="true" />

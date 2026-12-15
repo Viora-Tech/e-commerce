@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import CopyField from '@/components/fields/copy-field'
 import { sesSetupContent } from '@/data/ses-setup'
 import { useCopy } from '@/hooks/use-copy'
+import { useWorkerUrl } from '@/hooks/use-worker-url'
 import { api } from '@/lib/api-client'
 
 type Check = Awaited<ReturnType<typeof api.notifications.checkSes>>
@@ -16,14 +17,13 @@ type SesSetupCardProps = {
 
 type State = { kind: 'checking' } | { kind: 'done'; check: Check } | { kind: 'failed' }
 
-const WORKER_URL = process.env.NEXT_PUBLIC_WORKER_URL ?? 'http://localhost:4100'
-
 /**
  * Under the SES fields: the after-save connection check (errors block sending, sandbox only
  * warns) and how to send this store's bounces and complaints to its suppression list.
  */
 export default function SesSetupCard({ runKey }: SesSetupCardProps) {
   // Hooks
+  const workerUrl = useWorkerUrl()
   const copy = useCopy(sesSetupContent)
   const [state, setState] = useState<State>({ kind: 'checking' })
   const [attempt, setAttempt] = useState(0)
@@ -111,7 +111,7 @@ export default function SesSetupCard({ runKey }: SesSetupCardProps) {
         </label>
         <CopyField
           id="ses-events-url"
-          value={`${WORKER_URL}/webhooks/email/ses/${storeId ?? '<store id>'}`}
+          value={`${workerUrl}/webhooks/email/ses/${storeId ?? '<store id>'}`}
         />
       </section>
     </div>

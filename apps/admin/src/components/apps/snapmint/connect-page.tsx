@@ -12,6 +12,7 @@ import type { FieldValues } from '@/components/apps/shared/provider-settings'
 import GatewayFeeCard from '@/components/payments/gateway-fee-card'
 import { snapmintAppContent } from '@/data/snapmint'
 import { useCopy } from '@/hooks/use-copy'
+import { useWorkerUrl } from '@/hooks/use-worker-url'
 import { api } from '@/lib/api-client'
 import ConnectGuide from './connect-guide'
 import ConnectSetupCard from './connect-setup-card'
@@ -19,8 +20,6 @@ import ConnectSetupCard from './connect-setup-card'
 type Ctx = ConnectContext<TestOutcome>
 
 const PROVIDER_ID = 'snapmint' as const
-
-const WORKER_URL = process.env.NEXT_PUBLIC_WORKER_URL ?? 'http://localhost:4100'
 
 const emptyValues: FieldValues = {
   merchantId: '',
@@ -48,6 +47,7 @@ const testConnection = (values: FieldValues) =>
  *  for choosing Snapmint at checkout, each in its own card. */
 export default function ConnectPage() {
   // Hooks
+  const workerUrl = useWorkerUrl()
   const { connect: copy } = useCopy(snapmintAppContent)
   const [storeId, setStoreId] = useState<string | null>(null)
 
@@ -101,7 +101,7 @@ export default function ConnectPage() {
       below={
         <>
           <ConnectSetupCard
-            webhookUrl={`${WORKER_URL}/webhooks/payments/${PROVIDER_ID}/${storeId ?? '<store id>'}`}
+            webhookUrl={`${workerUrl}/webhooks/payments/${PROVIDER_ID}/${storeId ?? '<store id>'}`}
           />
           <GatewayFeeCard
             providerId={PROVIDER_ID}

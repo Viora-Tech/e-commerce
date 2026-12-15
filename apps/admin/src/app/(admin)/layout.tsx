@@ -1,4 +1,4 @@
-import { loadEnv } from '@commerce/config'
+import { loadEnv, workerPublicUrl } from '@commerce/config'
 import { unfinishedStore } from '@commerce/core'
 import { nextPlanUp } from '@commerce/core/billing'
 import { issuesArePublic } from '@commerce/core/bug-reports'
@@ -10,6 +10,7 @@ import AccentStyle from '@/components/layout/accent-style'
 import RefreshNavCounts from '@/components/layout/refresh-nav-counts'
 import RefreshOnFocus from '@/components/layout/refresh-on-focus'
 import StorageScopeProvider from '@/components/layout/storage-scope-provider'
+import WorkerUrlProvider from '@/components/layout/worker-url-provider'
 import { billingContent } from '@/data/billing'
 import { appEntryHref } from '@/lib/apps-gallery'
 import { getSession } from '@/lib/auth'
@@ -161,7 +162,13 @@ export default async function AdminLayout({ children }: { children: ReactNode })
         >
           {/* No active org yet: auto-pick it when the member belongs to exactly one store, else
             show the picker instead of letting every page below throw "Pick a store first". */}
-          {active ? <>{children}</> : <SelectStore stores={storeOptions} autoSelect />}
+          {active ? (
+            <WorkerUrlProvider url={workerPublicUrl(loadEnv(process.env))}>
+              {children}
+            </WorkerUrlProvider>
+          ) : (
+            <SelectStore stores={storeOptions} autoSelect />
+          )}
         </AdminFrame>
       </StorageScopeProvider>
     </>
