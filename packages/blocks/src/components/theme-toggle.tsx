@@ -1,12 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import {
-  themeToggleContent as copy,
-  THEME_COOKIE,
-  THEME_COOKIE_MAX_AGE_S,
-  THEME_MODE_NEXT,
-} from '../data/theme-toggle'
+import { themeToggleContent as copy, THEME_MODE_NEXT } from '../data/theme-toggle'
+import { applyThemeMode } from '../theme-mode'
 import type { ThemeMode } from '../types'
 import Icon from './icon'
 
@@ -24,15 +20,6 @@ const ICON: Record<ThemeMode, 'sun' | 'moon' | 'contrast'> = {
   system: 'contrast',
 }
 
-/** Stamp the mode on <html> and remember it, so the next server render matches with no flash. */
-function applyMode(mode: ThemeMode): void {
-  const root = document.documentElement
-  if (mode === 'system') root.removeAttribute('data-theme')
-  else root.setAttribute('data-theme', mode)
-  // biome-ignore lint/suspicious/noDocumentCookie: the Cookie Store API is not in Safari; this is a single first-party preference cookie.
-  document.cookie = `${THEME_COOKIE}=${mode}; path=/; max-age=${THEME_COOKIE_MAX_AGE_S}; samesite=lax`
-}
-
 export default function ThemeToggle({ initial, withLabel = false, className }: ThemeToggleProps) {
   // Hooks
   const [mode, setMode] = useState<ThemeMode>(initial)
@@ -41,7 +28,7 @@ export default function ThemeToggle({ initial, withLabel = false, className }: T
   const handleCycle = () => {
     const next = THEME_MODE_NEXT[mode]
     setMode(next)
-    applyMode(next)
+    applyThemeMode(next)
   }
 
   // Render logic

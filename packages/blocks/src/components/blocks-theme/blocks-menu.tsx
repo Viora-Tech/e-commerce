@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { blocksThemeContent as copy } from '../../data/blocks-theme'
 import { safeHref } from '../../slot-types'
+import BlocksMenuBar from './blocks-menu-bar'
 import BlocksMenuFold from './blocks-menu-fold'
 import { MENU } from './blocks-menu-styles'
 import { BK, menuView } from './blocks-theme-styles'
@@ -34,6 +35,8 @@ export type BlocksMenuProps = {
   smallLinks?: boolean | undefined
   /** A dot between the links of a row. */
   dots?: boolean | undefined
+  /** A row whose sub-menus open in panels across the bar, with products beside them if set. */
+  panels?: { collection?: string | undefined } | undefined
 }
 
 /**
@@ -52,6 +55,7 @@ export default function BlocksMenu({
   foldOnPhone,
   smallLinks,
   dots,
+  panels,
 }: BlocksMenuProps) {
   // Render logic
   const row = layout === 'row'
@@ -59,6 +63,16 @@ export default function BlocksMenu({
   const links = resolved?.links ?? []
   const view = menuView(links.length, editing === true)
   if (view === 'hidden') return null
+  if (row && panels && view === 'links')
+    return (
+      <BlocksMenuBar
+        id={id}
+        label={resolved?.title ?? ''}
+        links={links}
+        preview={panels.collection ? { collection: panels.collection } : undefined}
+        className={hideOnPhone ? 'max-md:hidden' : undefined}
+      />
+    )
 
   const size = smallLinks ? MENU.small : 'text-sm'
   const hint =

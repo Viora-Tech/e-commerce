@@ -6,6 +6,8 @@
  *   meteor-effect, fade-in:     Aceternity UI Meteors, `effects/meteors.tsx`
  *   kit-orbit, kit-float, kit-marker: the Orbit and Headline blocks, `components/blocks-kit/`
  *   kit-settle, kit-fill:      Review photos, `components/blocks-kit/kit-photo-browser.tsx`
+ *   bk-lip:                    the Header's line bending into its corners, `components/blocks-theme/`
+ *   bk-drop-in:                the Menu button's panel, `components/blocks-kit/`
  *   bk-beam:                   the Group's light round its edge, `components/blocks-theme/`
  * Reduced motion: the components never start these animations (see each file).
  */
@@ -53,6 +55,22 @@
 
   to {
     opacity: 1;
+  }
+}
+
+/* The Blocks header's line: registered so it can bend smoothly into the corners (an initial
+   value may not be relative, so a plain 0px). */
+@property --bk-lip {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* Menu button: its panel settles into place. */
+@keyframes bk-drop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-0.375rem) scale(0.98);
   }
 }
 

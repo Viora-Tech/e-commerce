@@ -15,6 +15,7 @@
  */
 import { DESIGN_ACTIONS, type DesignAction } from '@commerce/core/theme-design-mode'
 import { themeDesignContent as copy } from '@/data/theme-design'
+import { boxElements, boxOf, revealBlock } from './liquid-design-boxes'
 
 /**
  * The outline and name tab: neutral-900 with a 1px white ring (Figma frame 14), so they show on a
@@ -246,17 +247,6 @@ export function pointedElement(event: MouseEvent): Element | null {
   return under.find((el) => el !== target && holds(el, x, y)) ?? target
 }
 
-/** A block picked in Layers that a marquee's cut-off row hides: the row scrolls it to the middle. */
-export function revealInRow(el: HTMLElement | null): void {
-  const row = el?.closest<HTMLElement>('[data-kit-row]')
-  const box = boxOf(el)
-  if (!row || !box || el === row) return
-  const view = row.getBoundingClientRect()
-  if (box.left >= view.left && box.right <= view.right) return
-  const left = box.left + box.width / 2 - (view.left + view.width / 2)
-  row.scrollBy({ left, behavior: 'smooth' })
-}
-
 /** The nested group or block of a Blocks theme section under the pointer, by its id. */
 export function nestedBlockAt(target: EventTarget | null): string | null {
   const el = target instanceof Element ? target : null
@@ -264,36 +254,6 @@ export function nestedBlockAt(target: EventTarget | null): string | null {
   const block = el?.closest<HTMLElement>('[data-block-id]')
   if (!root || !block || block === root || !root.contains(block)) return null
   return block.dataset.blockId ?? null
-}
-
-/**
- * A section's box on screen. Our own themes' wrappers are `display: contents` (no box of their
- * own, so the page lays out as on the store): their box is their children's together.
- */
-export function boxOf(el: Element | null | undefined): DOMRect | null {
-  if (!el) return null
-  const view = el.ownerDocument.defaultView
-  if (view?.getComputedStyle(el).display !== 'contents') return el.getBoundingClientRect()
-  const boxes = [...el.children]
-    .map((child) => boxOf(child))
-    .filter((r): r is DOMRect => r !== null && r.height > 0)
-  if (!boxes.length) return null
-  const left = Math.min(...boxes.map((r) => r.left))
-  const top = Math.min(...boxes.map((r) => r.top))
-  const right = Math.max(...boxes.map((r) => r.right))
-  const bottom = Math.max(...boxes.map((r) => r.bottom))
-  return new DOMRect(left, top, right - left, bottom - top)
-}
-
-/**
- * The elements whose size is `el`'s on-screen size: itself, or its children's boxes when it has
- * none of its own (`display: contents`), as `boxOf` measures it.
- */
-export function boxElements(el: Element | null | undefined): Element[] {
-  if (!el) return []
-  const view = el.ownerDocument.defaultView
-  if (view?.getComputedStyle(el).display !== 'contents') return [el]
-  return [...el.children].flatMap((child) => boxElements(child))
 }
 
 /** Puts an outline on a section's on-screen box; false when it is not on the page. */
@@ -469,7 +429,7 @@ export function createDesignOverlay(
     },
     setSelected(id, blockId = null, near = null) {
       const block = id ? blockId : null
-      if (block && block !== selectedBlock) revealInRow(outlineTarget(doc, id, block, near))
+      if (block && block !== selectedBlock) revealBlock(outlineTarget(doc, id, block, near))
       selectedId = id
       selectedBlock = block
       selectedNear = near

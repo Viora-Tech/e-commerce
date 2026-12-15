@@ -1,4 +1,9 @@
-import { type AppBlockOwner, type CardProduct, createBlocksConfig } from '@commerce/blocks/puck'
+import {
+  type AppBlockOwner,
+  type CardProduct,
+  createBlocksConfig,
+  toMenuLinks,
+} from '@commerce/blocks/puck'
 import { applyBindings, isBinding } from '@commerce/core/dynamic-sources'
 import { toNavLinks } from '@commerce/core/navigation'
 import { GROUP_SECTIONS, SINGLE_SECTIONS } from '@commerce/core/theme'
@@ -190,8 +195,7 @@ export function createCustomizeConfig(
       loadMenu: async (handle) => {
         const menu = (await loadStoreMenus()).menus.find((m) => m.handle === handle)
         if (!menu) return null
-        const links = toNavLinks(menu.items).map(({ label, href }) => ({ label, href }))
-        return { title: menu.title, links }
+        return { title: menu.title, links: toMenuLinks(toNavLinks(menu.items)) }
       },
     },
     APP_BLOCK_SOURCES,

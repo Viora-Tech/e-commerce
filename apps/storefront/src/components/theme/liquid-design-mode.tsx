@@ -13,6 +13,7 @@ import {
 import { THEME_PREVIEW_PARAM } from '@commerce/core/theme-preview'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useTransition } from 'react'
+import { boxOf } from '@/lib/liquid-design-boxes'
 import { createEmptyPage } from '@/lib/liquid-design-empty'
 import { designFrameHref } from '@/lib/liquid-design-links'
 import {
@@ -27,7 +28,6 @@ import {
   selectionEvents,
 } from '@/lib/liquid-design-mode'
 import {
-  boxOf,
   createDesignOverlay,
   inOverlay,
   nestedBlockAt,

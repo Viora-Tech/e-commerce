@@ -11,6 +11,7 @@ import BlocksPaymentIcons, {
 import BlocksSocialIcons, {
   type BlocksSocialIconsProps,
 } from '../components/blocks-theme/blocks-social-icons'
+import { blocksHeaderContent } from '../data/blocks-header'
 import { blocksThemeContent as copy } from '../data/blocks-theme'
 import { blocksSectionsContent as sc } from '../data/blocks-theme-sections'
 import type { BlocksBrandLoader, BlocksMenuLoader, BlocksPoliciesLoader } from './blocks-theme'
@@ -39,6 +40,8 @@ import { inlineText } from './inline-fields'
  *        bar, newsletter): the store's menus, logo, social profiles, signup and payment marks.
  * WHERE: `./blocks-theme.tsx` merges these into `blocksThemeSections`.
  */
+
+const hf = blocksHeaderContent.fields
 
 type Options = {
   loadMenu?: BlocksMenuLoader | undefined
@@ -94,6 +97,13 @@ export function blocksChromeLeaves(options: Options): Record<string, ComponentCo
               href: { type: 'text', label: f.link },
             },
           }),
+          panels: C({ ...yesNo(hf.panels), visibleIf: { field: 'layout', is: 'row' } }),
+          preview: C({
+            type: 'text',
+            label: hf.previewCollection,
+            collectionPicker: 'pick',
+            visibleIf: { field: 'panels', is: true },
+          }),
           capsHeading: inSection(S.layout, yesNo(f.capsHeading)),
           foldOnPhone: inSection(S.layout, yesNo(f.foldOnPhone)),
           smallLinks: inSection(S.layout, yesNo(f.smallLinks)),
@@ -114,9 +124,16 @@ export function blocksChromeLeaves(options: Options): Record<string, ComponentCo
           foldOnPhone={p.foldOnPhone === true}
           smallLinks={p.smallLinks === true}
           dots={p.dots === true}
+          panels={p.panels === true ? { collection: String(p.preview ?? '') } : undefined}
         />
       ),
-      { resolveData: menuResolver(options.loadMenu, options.loadPolicies) },
+      {
+        resolveData: menuResolver(
+          options.loadMenu,
+          options.loadPolicies,
+          (p) => p.layout === 'row' && p.panels === true,
+        ),
+      },
     ),
 
     BlocksLogo: block(

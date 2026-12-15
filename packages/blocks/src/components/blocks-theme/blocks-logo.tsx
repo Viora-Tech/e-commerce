@@ -24,9 +24,9 @@ const rem = (px: number) => `${Number((px / 16).toFixed(4))}rem`
 const BOXED =
   'h-(--logo-h) w-(--logo-w) max-w-none object-contain md:h-(--logo-h-md) md:w-(--logo-w-md)'
 const ON_DARK =
-  'hidden [:root[data-theme=dark]_&]:block [@media(prefers-color-scheme:dark){:root:not([data-theme])_&}]:block'
+  'hidden! [:root[data-theme=dark]_&]:block! [@media(prefers-color-scheme:dark){:root:not([data-theme])_&}]:block!'
 const ON_LIGHT =
-  '[:root[data-theme=dark]_&]:hidden [@media(prefers-color-scheme:dark){:root:not([data-theme])_&}]:hidden'
+  '[:root[data-theme=dark]_&]:hidden! [@media(prefers-color-scheme:dark){:root:not([data-theme])_&}]:hidden!'
 
 /** The logo: the picked image, else the store's logo, else its name in the heading font. */
 export default function BlocksLogo({

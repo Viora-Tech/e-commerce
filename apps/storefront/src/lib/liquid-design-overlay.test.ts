@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { revealBlock, revealInRow } from './liquid-design-boxes'
 import {
   createDesignOverlay,
   edgeAt,
   nestedBlockAt,
   outlineTarget,
   pointedElement,
-  revealInRow,
 } from './liquid-design-overlay'
 
 function page() {
@@ -79,6 +79,19 @@ describe('a block in a marquee row', () => {
     expect(scrollBy).not.toHaveBeenCalled()
     revealInRow(el('cut'))
     expect(scrollBy).toHaveBeenCalledWith({ left: 500, behavior: 'smooth' })
+  })
+})
+
+describe('a block in something closed', () => {
+  it('opens what holds it when it is picked', () => {
+    document.body.innerHTML =
+      '<dialog data-bk-drawer=""><details id="menu"><summary></summary><i id="row"></i></details></dialog>'
+    const drawer = document.querySelector('dialog') as HTMLDialogElement
+    const show = vi.fn()
+    Object.assign(drawer, { show })
+    revealBlock(document.getElementById('row'))
+    expect((document.getElementById('menu') as HTMLDetailsElement).open).toBe(true)
+    expect(show).toHaveBeenCalledOnce()
   })
 })
 

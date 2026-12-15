@@ -25,6 +25,8 @@ export const blocksKitContent = {
     KitReviewWrite: 'Write a review button',
     KitStat: 'Stat',
     KitMarketPicker: 'Country picker',
+    KitDropdown: 'Menu button',
+    KitMenuRow: 'Menu row',
     KitForm: 'Form',
     KitFormField: 'Form field',
     KitPopup: 'Pop-up',

@@ -92,6 +92,7 @@ export const addSectionContent = {
       KitReviewWrite: 'A button that asks which product, then opens its review form',
       KitStat: 'One big number and what it counts',
       KitMarketPicker: 'The shopper’s country and currency, with a list to change it',
+      KitDropdown: 'A button that opens a small panel of links, like account and wishlist',
       KitStockCount: 'How many products a collection has, or how many are in stock now',
       KitForm: 'Fields that send a message to your inbox, like a contact or advice form',
       KitPopup: 'Any blocks in a pop-up that opens after a delay, on leaving or halfway down',

@@ -1,4 +1,5 @@
 import 'server-only'
+import { toMenuLinks } from '@commerce/blocks'
 import type { BlocksConfigOptions } from '@commerce/blocks/puck'
 import { liquidLocalization } from '@commerce/core'
 import { toNavLinks } from '@commerce/core/navigation'
@@ -16,12 +17,11 @@ export function chromeLoaders(
   storeId: string,
 ): Pick<BlocksConfigOptions, 'loadMenu' | 'loadPolicies' | 'loadMarkets'> {
   return {
-    // The Blocks theme's Menu block: one store menu's links, flat.
+    // The Blocks theme's Menu block: one store menu's links, with their sub-menus.
     loadMenu: async (handle) => {
       const menu = (await layoutData(storeId)).menus.find((m) => m.handle === handle)
       if (!menu) return null
-      const links = toNavLinks(menu.items).map(({ label, href }) => ({ label, href }))
-      return { title: menu.title, links }
+      return { title: menu.title, links: toMenuLinks(toNavLinks(menu.items)) }
     },
     // A Menu block that lists the store's policies, with the link that reopens the cookie choice.
     loadPolicies: async () => ({

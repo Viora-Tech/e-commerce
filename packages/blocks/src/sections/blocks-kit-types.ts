@@ -30,6 +30,7 @@ export const BLOCKS_KIT_SECTIONS = [
   'KitStat',
   'KitStockCount',
   'KitMarketPicker',
+  'KitDropdown',
   'KitForm',
   'KitPopup',
   'KitSticky',
@@ -51,5 +52,6 @@ export const BLOCKS_KIT_CHILDREN = [
   'KitUnboxBox',
   'KitPostCard',
   'KitPostText',
+  'KitMenuRow',
 ] as const
 export type BlocksKitChild = (typeof BLOCKS_KIT_CHILDREN)[number]
