@@ -144,7 +144,7 @@ export default function InlineFormatMenu({
             placeholder={copy.linkPlaceholder}
             aria-label={copy.link}
             aria-invalid={invalid}
-            className="h-6 w-56 rounded-md border border-input bg-transparent px-2 text-xs text-foreground outline-none placeholder:text-muted-foreground focus:border-primary aria-invalid:border-danger"
+            className="h-6 w-56 rounded-md border border-input bg-transparent px-2 text-xs text-foreground outline-none placeholder:text-muted-foreground focus:border-foreground aria-invalid:border-danger"
           />
           <button type="submit" aria-label={copy.applyLink} title={copy.applyLink}>
             <CheckIcon aria-hidden weight="regular" />

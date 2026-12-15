@@ -89,7 +89,7 @@ export default function LinkTargetRows({
             data-link-row
             onClick={() => onPick(pick.href, pick.title, pick.kind)}
             aria-current={current ? 'true' : undefined}
-            className={cn(ROW, current && 'bg-primary-soft hover:bg-primary-soft')}
+            className={cn(ROW, current && 'bg-muted hover:bg-muted')}
           >
             <Glyph>
               {pick.imageUrl ? (

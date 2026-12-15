@@ -180,7 +180,7 @@ export default function AddPickerPreview({
                       CHROME_FOCUS,
                     )}
                   >
-                    <span className="flex aspect-[128/88] w-full overflow-hidden rounded-md border border-border bg-muted transition-colors group-hover/style:border-primary">
+                    <span className="flex aspect-[128/88] w-full overflow-hidden rounded-md border border-border bg-muted transition-colors group-hover/style:border-foreground">
                       {tile}
                     </span>
                     <span className="truncate text-xs text-foreground">{label}</span>

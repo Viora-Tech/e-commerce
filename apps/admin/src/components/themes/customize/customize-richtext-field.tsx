@@ -31,7 +31,7 @@ const BOX = [
   '[--puck-field-richtext-menu-color-bg:transparent] [--puck-field-richtext-menu-color-separator:var(--border)]',
   '[--puck-field-richtext-menu-space-y:0.25rem] [--puck-field-richtext-menu-space-x:0.375rem]',
   '[--puck-iconbutton-color-icon:var(--muted-foreground)] [--puck-iconbutton-color-icon-hover:var(--foreground)]',
-  '[--puck-iconbutton-color-bg-hover:var(--accent)] [--puck-iconbutton-color-icon-active:var(--primary)]',
+  '[--puck-iconbutton-color-bg-hover:var(--accent)] [--puck-iconbutton-color-icon-active:var(--foreground)]',
   '[--puck-iconbutton-color-icon-disabled:var(--muted-foreground)] [--puck-color-text-subtle:var(--muted-foreground)]',
   '[--puck-color-surface:transparent] [--puck-color-surface-subtle:transparent] [--puck-color-surface-muted:var(--muted)]',
   '[--puck-color-border:var(--border)] [--puck-color-border-muted:var(--border)]',
@@ -59,8 +59,8 @@ const MENU = [
   '[&_[class*=RichTextMenu]_button]:inline-flex [&_[class*=RichTextMenu]_button]:size-7 [&_[class*=RichTextMenu]_button]:items-center [&_[class*=RichTextMenu]_button]:justify-center',
   '[&_[class*=RichTextMenu]_button]:rounded-md [&_[class*=RichTextMenu]_button]:text-muted-foreground [&_[class*=RichTextMenu]_button]:transition-colors',
   '[&_[class*=RichTextMenu]_button:hover]:bg-accent [&_[class*=RichTextMenu]_button:hover]:text-foreground',
-  '[&_[class*=RichTextMenu]_button[aria-pressed=true]]:bg-primary-soft [&_[class*=RichTextMenu]_button[aria-pressed=true]]:text-primary',
-  '[&_[class*=RichTextMenu]_button[class*=IconButton--active]]:bg-primary-soft [&_[class*=RichTextMenu]_button[class*=IconButton--active]]:text-primary',
+  '[&_[class*=RichTextMenu]_button[aria-pressed=true]]:bg-muted [&_[class*=RichTextMenu]_button[aria-pressed=true]]:text-foreground',
+  '[&_[class*=RichTextMenu]_button[class*=IconButton--active]]:bg-muted [&_[class*=RichTextMenu]_button[class*=IconButton--active]]:text-foreground',
   '[&_[class*=RichTextMenu]_button_svg]:size-4',
 ].join(' ')
 

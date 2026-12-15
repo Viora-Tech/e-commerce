@@ -76,7 +76,7 @@ export default function AddPickerList({
         href={appStoreUrl()}
         target="_blank"
         rel="noopener noreferrer"
-        className="rounded-sm text-xs font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring/70 focus-visible:outline-none"
+        className="rounded-sm text-xs font-medium text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring/70 focus-visible:outline-none"
       >
         {copy.appsEmpty.link}
       </a>

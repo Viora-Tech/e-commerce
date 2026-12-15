@@ -139,7 +139,7 @@ export default function ImageField({ value, onChange }: ImageFieldProps) {
         onDrop={handleDrop}
         className={cn(
           'relative flex min-h-36 flex-col items-center justify-center gap-2 overflow-hidden rounded-xl border bg-muted/60 p-2 transition-colors duration-150 motion-reduce:transition-none',
-          dragOver ? 'border-primary bg-primary-soft' : 'border-border',
+          dragOver ? 'border-foreground bg-muted' : 'border-border',
           !hasImage && 'border-dashed',
         )}
       >
@@ -171,14 +171,14 @@ export default function ImageField({ value, onChange }: ImageFieldProps) {
               transition={{ duration: reducedMotion ? 0 : 0.15 }}
               className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 bg-card/85 backdrop-blur-sm"
             >
-              <Upload aria-hidden className="size-4 text-primary" />
+              <Upload aria-hidden className="size-4 text-foreground" />
               <span className="text-xs font-medium" aria-live="polite">
                 {uploading ? copy.uploading(Math.round((progress ?? 0) * 100)) : copy.drop}
               </span>
               {uploading ? (
                 <span className="h-1 w-2/3 overflow-hidden rounded-full bg-muted">
                   <span
-                    className="block h-full rounded-full w-(--w) bg-primary transition-[width] duration-150"
+                    className="block h-full rounded-full w-(--w) bg-foreground transition-[width] duration-150"
                     style={{ '--w': `${Math.round((progress ?? 0) * 100)}%` } as CSSProperties}
                   />
                 </span>

@@ -231,7 +231,7 @@ export default function BlockToolbarBar({
               title={copy.toolbar.askAi(label)}
               className={ASK}
             >
-              <AiIcon aria-hidden weight="regular" className="size-3.5 text-primary" />
+              <AiIcon aria-hidden weight="regular" className="size-3.5 text-foreground" />
               {copy.toolbar.askForChanges}
             </button>
             <span aria-hidden className={SEPARATOR} />

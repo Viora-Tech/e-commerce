@@ -73,7 +73,7 @@ export default function AppsPanel({ installed, theme, onChange, imported = [] }:
           target="_blank"
           rel="noopener noreferrer"
           className={cn(
-            'rounded-sm text-xs font-medium text-primary hover:underline',
+            'rounded-sm text-xs font-medium text-foreground hover:underline',
             CHROME_FOCUS,
           )}
         >

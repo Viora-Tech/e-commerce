@@ -16,10 +16,10 @@ export const FIELD_TEXTAREA =
 export const SWATCH_CHIP =
   'flex h-7 items-center gap-1.5 rounded-full border py-1 pr-2.5 pl-1.5 text-xs leading-[1.0625rem] font-medium text-foreground transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-reduce:transition-none'
 
-/** The chosen chip wears the accent ring on its soft wash; the others sit on the card. */
+/** The chosen chip wears a dark ring on a grey wash; the others sit on the card. */
 export const swatchChipState = (checked: boolean): string =>
   checked
-    ? 'border-[1.5px] border-primary bg-primary-soft'
+    ? 'border-[1.5px] border-foreground bg-muted'
     : 'border-border bg-card hover:bg-muted/60'
 
 /**

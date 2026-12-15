@@ -182,7 +182,7 @@ export default function InboxEmbedCard({ expanded, onToggleOpen }: InboxEmbedCar
                 <Link
                   href={MANAGE_HREF}
                   className={cn(
-                    'rounded-sm text-xs font-medium text-primary hover:underline',
+                    'rounded-sm text-xs font-medium text-foreground hover:underline',
                     CHROME_FOCUS,
                   )}
                 >

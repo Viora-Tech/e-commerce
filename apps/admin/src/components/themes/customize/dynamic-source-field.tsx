@@ -119,7 +119,7 @@ export default function DynamicSourceField({
             disabled={readOnly}
             aria-label={copy.connect}
             title={copy.connect}
-            className="size-6 rounded-md text-muted-foreground hover:text-primary"
+            className="size-6 rounded-md text-muted-foreground hover:text-foreground"
           >
             <DynamicSource aria-hidden className="size-3.5" />
           </Button>

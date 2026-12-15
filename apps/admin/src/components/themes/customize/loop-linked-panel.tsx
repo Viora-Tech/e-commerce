@@ -77,9 +77,9 @@ export default function LoopLinkedPanel({
     .join(', ')
 
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-primary/30 bg-primary/5 p-3">
+    <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/60 p-3">
       <div className="flex items-start gap-2">
-        <DynamicSource aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
+        <DynamicSource aria-hidden className="mt-0.5 size-4 shrink-0 text-foreground" />
         <div className="flex min-w-0 flex-col">
           <span className={CHROME_META}>{copy.linked}</span>
           <span className="truncate text-caption font-medium text-foreground">

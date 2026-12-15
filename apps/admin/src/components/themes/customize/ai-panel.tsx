@@ -126,7 +126,7 @@ export default function AiPanel({ storeId, enabled, page, theme, target }: AiPan
       <>
         {head}
         <div className="flex flex-col items-start gap-3 px-4 pb-6">
-          <span className="flex size-9 items-center justify-center rounded-xl bg-primary-soft text-primary">
+          <span className="flex size-9 items-center justify-center rounded-xl bg-muted text-foreground">
             <AiIcon aria-hidden weight="regular" className="size-5" />
           </span>
           <p className="text-sm font-semibold text-foreground">{copy.offTitle}</p>

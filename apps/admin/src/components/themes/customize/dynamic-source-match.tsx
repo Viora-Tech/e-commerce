@@ -15,7 +15,7 @@ export default function DynamicSourceMatch({ text, query }: DynamicSourceMatchPr
       {parts.map((part, i) =>
         part.match ? (
           // biome-ignore lint/suspicious/noArrayIndexKey: parts are fixed slices of one string
-          <mark key={i} className="rounded-sm bg-primary/15 text-foreground">
+          <mark key={i} className="rounded-sm bg-foreground/15 text-foreground">
             {part.text}
           </mark>
         ) : (
