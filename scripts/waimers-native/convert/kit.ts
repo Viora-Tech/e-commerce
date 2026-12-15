@@ -14,6 +14,9 @@ const components = createBlocksConfig(async () => [], {}).components as Record<
   { defaultProps?: Record<string, unknown> } | undefined
 >
 
+/** A block type's default settings, from the real config. */
+export const blockDefaults = (type: string) => components[type]?.defaultProps
+
 export type Ctx = {
   /** One node: defaults, then `props`; `children` fill its `content` slot. */
   n: (type: string, props?: Record<string, unknown>, children?: Node[]) => Node

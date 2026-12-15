@@ -23,7 +23,8 @@ import {
 import { createDb, store, themeFile, withStore } from '@commerce/db'
 import { and, eq } from 'drizzle-orm'
 import { CONVERTERS } from './convert'
-import { type LiquidProps, makeCtx, type Node } from './convert/kit'
+import { blockDefaults, type LiquidProps, makeCtx, type Node } from './convert/kit'
+import { pageEdits } from './page-edits'
 
 const DRAFT_NAME = 'Waimers native (draft)'
 const STORE_SLUG = 'waimers'
@@ -41,17 +42,6 @@ const arg = (name: string) => {
   const i = process.argv.indexOf(`--${name}`)
   return i >= 0 ? process.argv[i + 1] : undefined
 }
-
-/** Values the editor looks up while a page is open (a Product count's number, a grid's products). */
-const LOOKED_UP = new Set(['total', 'resolved', 'hasCard', 'labels'])
-
-/** A page as text without the looked-up values and the key order, to see a real edit. */
-const plain = (data: unknown): string =>
-  JSON.stringify(data, (key, value) => {
-    if (LOOKED_UP.has(key)) return undefined
-    if (!value || typeof value !== 'object' || Array.isArray(value)) return value
-    return Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)))
-  })
 
 const twinId = (key: string) => `KitSection-wm-${key}`
 
@@ -95,12 +85,14 @@ async function main() {
     )
     const loaded = await loadTemplate(tx, draft.id, 'home', '', {})
     const edited = await loadTemplate(tx, draft.id, 'home', '', { withDraft: true })
-    // Opening Customize alone saves a draft with the live numbers it looked up; nothing is lost.
-    if (edited.draft && plain(edited.data) !== plain(loaded.data))
+    // Opening Customize can save a draft of looked-up numbers and filled-in defaults; nobody's edit.
+    const edits = edited.draft ? pageEdits(loaded.data, edited.data, blockDefaults) : []
+    if (edits.length > 0)
       throw new Error(
-        'convert-home: the home page has unsaved Customize edits; save or discard them first',
+        `convert-home: the home page has unsaved Customize edits; save or discard them first\n${edits.join('\n')}`,
       )
-    if (edited.draft) console.log('replacing a Customize draft that only holds looked-up numbers')
+    if (edited.draft)
+      console.log('replacing a Customize draft that only holds looked-up values and defaults')
     let content = loaded.data.content.filter((s) => !TEST_LEFTOVERS.has(s.type)) as Node[]
 
     if (finish) {
