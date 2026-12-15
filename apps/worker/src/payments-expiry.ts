@@ -3,12 +3,14 @@ import {
   expireUnpaidOrders,
   parsePaymentSettings,
   queuePaymentPendingNudges,
+  recoverPaidCheckoutDrafts,
   refreshPaymentCredentials,
   releaseExpiredDraftHolds,
   resolvePaymentProviders,
   runCodConfirmationSweep,
   runManualFollowUp,
   runPayOnlineReminders,
+  withSwitchedOffGateways,
 } from '@commerce/core'
 import { registriesForStore } from '@commerce/core/registries'
 import {
@@ -41,6 +43,9 @@ export const EXPIRY_EVERY_MS = 60_000
  * hours ahead, then the order is cancelled. Shoppers are never reminded
  * automatically; the merchant sends that from the order.
  *
+ * First of all, gateways are asked about checkout drafts still waiting for payment, so a shopper
+ * who paid without a webhook or a return gets their order (`recoverPaidCheckoutDrafts`).
+ *
  * Before that, each store's unfinished online payments get their one "payment not finished"
  * nudge (`queuePaymentPendingNudges`), a few minutes after checkout.
  *
@@ -58,6 +63,7 @@ export function createUnpaidOrderExpiry(db: Db, opts: { settingsSecret: string }
     let cancelled = 0
     let paid = 0
     let nudged = 0
+    const draftsPaid = await recoverDrafts(db, drafted, opts.settingsSecret)
     for (const storeId of storeIds) {
       // "Your payment did not go through" (once per order, with the retry link), before the
       // expiry below can cancel it. A failure here never stops the expiry.
@@ -107,6 +113,7 @@ export function createUnpaidOrderExpiry(db: Db, opts: { settingsSecret: string }
       stores: storeIds.length,
       cancelled,
       paid,
+      draftsPaid,
       nudged,
       ...transfers,
       ...cod,
@@ -116,6 +123,39 @@ export function createUnpaidOrderExpiry(db: Db, opts: { settingsSecret: string }
     }
   }
   return { run }
+}
+
+/** Checkout drafts the gateway says were paid become orders, also for a gateway now switched off. */
+async function recoverDrafts(db: Db, storeIds: readonly string[], settingsSecret: string) {
+  let paid = 0
+  for (const storeId of storeIds) {
+    try {
+      const providers = await withStore(db, storeId, async (tx) => {
+        const { payments } = await registriesForStore(tx, storeId)
+        await refreshPaymentCredentials({ storeId, tx }, payments, settingsSecret)
+        const [s] = await tx
+          .select({ payments: store.payments })
+          .from(store)
+          .where(eq(store.id, storeId))
+        const settings = withSwitchedOffGateways(parsePaymentSettings(s?.payments))
+        return resolvePaymentProviders(payments, settings, settingsSecret).providers
+      })
+      for (const r of await recoverPaidCheckoutDrafts(db, storeId, providers)) {
+        if (r.result === 'paid') paid += 1
+        if (r.result === 'skipped') {
+          logger.warn('checkout draft payment check skipped', {
+            storeId,
+            orderId: r.orderId,
+            reason: r.reason,
+          })
+        }
+      }
+    } catch (err) {
+      logger.warn('checkout draft payment check failed', { storeId, error: err })
+    }
+  }
+  if (paid) logger.info('paid checkout drafts recovered', { paid })
+  return paid
 }
 
 /** COD shoppers asked to pay online two days ago and still unpaid: their one reminder. */
