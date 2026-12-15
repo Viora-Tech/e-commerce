@@ -1989,6 +1989,13 @@
       "when": 1798200000000,
       "tag": "0299_catalog_price_per_currency",
       "breakpoints": true
+    },
+    {
+      "idx": 284,
+      "version": "7",
+      "when": 1798300000000,
+      "tag": "0300_order_replacement",
+      "breakpoints": true
     }
   ]
 }

@@ -1551,6 +1551,12 @@ export const order = pgTable(
     discountLabel: text('discount_label'),
     discountPaise: integer('discount_paise').notNull().default(0),
     totalPaise: integer('total_paise').notNull(),
+    /**
+     * "Mark as replacement" (0300): how much of this order's total is the replaced order's money,
+     * already counted there, so sales reports leave it out (core order/replacement-sql.ts). Null:
+     * not a replacement. Kept by core order/replacement.ts `recomputeCarriedOver` only.
+     */
+    carriedOverPaise: integer('carried_over_paise'),
     /** GST already contained in total_paise (Indian prices are tax inclusive). */
     taxPaise: integer('tax_paise').notNull().default(0),
     /** GstBreakdown snapshot: rate, CGST/SGST or IGST, as charged. */

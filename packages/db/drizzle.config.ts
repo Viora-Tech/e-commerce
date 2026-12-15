@@ -26,6 +26,7 @@ export default defineConfig({
     './src/market-schema.ts',
     './src/marketing-schema.ts',
     './src/metafield-schema.ts',
+    './src/order-replacement-schema.ts',
     './src/pixel-schema.ts',
     './src/rollout-schema.ts',
     './src/privacy-schema.ts',
