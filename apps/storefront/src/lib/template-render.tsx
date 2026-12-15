@@ -40,6 +40,8 @@ import { backInStockContext } from './back-in-stock-context'
 import { CARD_PICTURES, getProductByHandle, listCardProducts } from './catalog'
 import { collectionCards, listCollections } from './collections'
 import { requestExperiments } from './experiments'
+import { loadLaterBlocksAction } from './later-blocks-actions'
+import { LATER_TEMPLATES } from './later-blocks-find'
 import { digest } from './liquid-cache'
 import { importedTheme } from './liquid-context'
 import { liquidSplit, STREAM_GRACE_MS, settlesWithin } from './liquid-split'
@@ -349,6 +351,15 @@ export async function renderTemplate(
   const inPlace = laterHtml !== null && (await settlesWithin(laterHtml, STREAM_GRACE_MS))
   if (inPlace) for (const [id, html] of (await laterHtml) ?? []) liquidHtml?.set(id, html)
   const streamed = inPlace ? null : laterHtml
+  // Customize's canvas: blocks may show editor-only hints (a Menu block with no menu).
+  const designMode = preview && (await headers()).get('x-theme-design-mode') === '1'
+  // Blocks of these pages need nothing from the route, so a tab or slide can be drawn later on its
+  // own (`later-blocks.tsx`). In the canvas everything is in the page, to be clicked.
+  const suffix = (preview && options.view) || options.suffix || ''
+  const loadLater =
+    !designMode && LATER_TEMPLATES.has(key)
+      ? loadLaterBlocksAction.bind(null, key, suffix)
+      : undefined
   const metadata: SectionMetadata = {
     renderers: {
       // Any template can show the shopper's history; routes add their own sections.
@@ -380,8 +391,8 @@ export async function renderTemplate(
     cartActions: options.cartActions,
     newsletterAction: subscribeAction,
     NotifyMe: NotifyMeForm,
-    // Customize's canvas: blocks may show editor-only hints (a Menu block with no menu).
-    designMode: preview && (await headers()).get('x-theme-design-mode') === '1',
+    loadLater,
+    designMode,
   }
   // An imported theme (`liquidHtml` is null only for our own): our sections read the imported
   // defaults where nothing is saved, so a theme imported before #1049 keeps our product-page

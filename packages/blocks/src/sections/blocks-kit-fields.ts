@@ -8,6 +8,7 @@ import type { ComponentConfig, Fields } from '@puckeditor/core'
 import { blocksKitContent as copy } from '../data/blocks-kit'
 import type { BlocksKitChild, BlocksKitPageSection, BlocksKitSection } from './blocks-kit-types'
 import { inSection, isEditing, type PuckProp, S } from './blocks-theme-fields'
+import type { SectionMetadata } from './dynamic'
 
 export {
   BLOCKS_KIT_CHILDREN,
@@ -52,7 +53,10 @@ export const image = (label: string) =>
     },
   }) as const
 
-type Render = (props: Record<string, unknown> & { editing: boolean }) => React.ReactNode
+type Render = (
+  props: Record<string, unknown> & { editing: boolean },
+  metadata: SectionMetadata | undefined,
+) => React.ReactNode
 
 /** Every hour of the day as a time ("12:00"), for a cut-off picker. */
 export const hours = (label: string) =>
@@ -83,6 +87,6 @@ export const kitBlock = (
     // Puck's `puck` prop stays here: it holds functions and the component map, which a client
     // block (Countdown) cannot take across the server boundary. Slots are drawn by server parts.
     render: ({ puck, ...props }: Record<string, unknown> & { puck?: PuckProp }) =>
-      render({ ...props, editing: isEditing(puck) }),
+      render({ ...props, editing: isEditing(puck) }, puck?.metadata as SectionMetadata | undefined),
     ...extra,
   }) as ComponentConfig

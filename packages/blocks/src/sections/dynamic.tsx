@@ -1,5 +1,6 @@
 import type { ComponentConfig, Fields } from '@puckeditor/core'
 import type { ComponentType, ReactNode } from 'react'
+import type { LaterLoader } from '../components/blocks-kit/later'
 import EditorOverlay from '../components/editor-overlay'
 import SectionCustomCss from '../components/section-custom-css'
 import type { NewsletterAction } from '../components/sections/newsletter'
@@ -61,6 +62,12 @@ export type SectionMetadata = {
    */
   liquid?: { fields: Record<string, Fields> } | undefined
   newsletterAction?: NewsletterAction | undefined
+  /**
+   * Draws blocks of this page on the server when a shopper is about to see them: a Tabs group's
+   * other tabs, a Carousel's other slides (`components/blocks-kit/later.ts`). Unset in the editor
+   * and on pages whose blocks read the page's own product or listing: everything is drawn at once.
+   */
+  loadLater?: LaterLoader | undefined
   /**
    * The store page is drawn inside Customize's canvas (the Theme scripts frame): blocks may show
    * editor-only hints, such as a Menu block with no menu picked. Never set on the live store.

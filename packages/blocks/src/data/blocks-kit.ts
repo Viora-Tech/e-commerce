@@ -266,6 +266,8 @@ export const blocksKitContent = {
   },
   product: { hint: 'Choose a product in the settings of this Product block.' },
   carousel: { previous: 'Previous slide', next: 'Next slide', goTo: 'Go to slide {n}' },
+  /** A tab or slide that loads just before it is shown, when that did not work. */
+  later: { failed: 'This part did not load.', retry: 'Try again' },
   /** What a new Tab or Accordion row is called. */
   tab: (n: number) => `Tab ${n}`,
   row: 'A question or a heading',

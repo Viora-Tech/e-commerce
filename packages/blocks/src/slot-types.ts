@@ -12,6 +12,11 @@ export type SlotRender = (props?: {
   style?: CSSProperties
   minEmptyHeight?: number
   as?: ElementType
+  /**
+   * What stands in for a child that comes later (`components/blocks-kit/later.ts`); undefined
+   * draws the child. Only the storefront's server renderer knows it.
+   */
+  later?: (child: SlotContent[number], index: number) => ReactNode | undefined
 }) => ReactNode
 
 /** Stored slot content: the child blocks, each `{ type, props }`. */

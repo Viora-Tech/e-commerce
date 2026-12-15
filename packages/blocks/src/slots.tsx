@@ -65,7 +65,12 @@ export function withServerSlots(
       createElement(
         (opts.as ?? 'div') as ElementType,
         { className: opts.className, style: opts.style },
-        ...content.filter((c) => !isHiddenBlock(c)).map((c) => renderChild(c)),
+        ...content
+          .filter((c) => !isHiddenBlock(c))
+          .map((c, i) => {
+            const standIn = opts.later?.(c, i)
+            return standIn === undefined ? renderChild(c) : standIn
+          }),
       )
   return mapFields(props, (fields ?? {}) as Record<string, FieldShape>, toSlot) as Record<
     string,

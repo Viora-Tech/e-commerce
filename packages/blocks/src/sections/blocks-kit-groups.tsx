@@ -72,7 +72,7 @@ export function blocksKitGroups(): Record<GroupType, ComponentConfig> {
         screen: false,
         scrollCue: '',
       },
-      (p) => <KitCarousel {...(p as unknown as KitCarouselProps)} />,
+      (p, meta) => <KitCarousel {...(p as unknown as KitCarouselProps)} load={meta?.loadLater} />,
     ),
 
     KitMarquee: kitBlock(
@@ -121,7 +121,7 @@ export function blocksKitGroups(): Record<GroupType, ComponentConfig> {
         gap: 24,
         enter: false,
       },
-      (p) => <KitTabs {...(p as unknown as KitTabsProps)} />,
+      (p, meta) => <KitTabs {...(p as unknown as KitTabsProps)} load={meta?.loadLater} />,
       {
         // The buttons' labels come from the Tab blocks (in the editor and on save).
         resolveData: ({ props }) => ({

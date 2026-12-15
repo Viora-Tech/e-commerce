@@ -3,6 +3,7 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { cx } from '../../slot-types'
 import { BK } from '../blocks-theme/blocks-theme-styles'
+import { PIECE_READY_EVENT } from './later'
 import { TAB_PICKED_EVENT, type TabPicked, tabScope } from './tab-picked'
 
 export type KitTabsControlsProps = {
@@ -96,6 +97,16 @@ export default function KitTabsControls({
     tabScope(row)?.dispatchEvent(new CustomEvent(TAB_PICKED_EVENT, { detail }))
     const moving = !stillMotion()
     const before = row?.children[active]?.getBoundingClientRect()
+    const panels = row?.nextElementSibling?.children
+    const panel = panels?.[to] as HTMLElement | undefined
+    // Not in the page yet: it stands as tall as the tab before it, so nothing below moves.
+    const waiting = panel?.dataset.kitLater === 'waiting'
+    if (panel && waiting) {
+      const shown = panels?.[active] as HTMLElement | undefined
+      panel.style.minHeight = `${(shown?.offsetHeight ?? 0) / 16}rem`
+      if (enter && moving)
+        panel.addEventListener(PIECE_READY_EVENT, () => raiseCards(panel), { once: true })
+    }
     setActive(to)
     // After the panel and the button have changed: the fill slides over and the cards come in.
     requestAnimationFrame(() => {
@@ -108,7 +119,7 @@ export default function KitTabsControls({
           [{ transform: `translateX(${Math.sign(before.left - after.left) * 0.75}rem)` }, {}],
           { duration: 420, easing: 'cubic-bezier(0.3, 1.25, 0.5, 1)' },
         )
-      if (enter) raiseCards(row?.nextElementSibling?.children[to])
+      if (enter && !waiting) raiseCards(panel)
     })
   }
   const handleKey = (event: KeyboardEvent<HTMLDivElement>) => {

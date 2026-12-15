@@ -2,6 +2,9 @@ import type { CSSProperties } from 'react'
 import { asSlot } from '../../slot-types'
 import KitCarouselControls from './kit-carousel-controls'
 import KitFilmControls from './kit-film-controls'
+import KitLater from './kit-later'
+import type { LaterLoader } from './later'
+import { laterFrom } from './later-slot'
 
 export type KitCarouselProps = {
   id?: string | undefined
@@ -26,6 +29,8 @@ export type KitCarouselProps = {
   screen?: boolean | undefined
   /** Film: the words on the button that scrolls past the carousel; empty for none. */
   scrollCue?: string | undefined
+  /** The storefront's loader: slides out of view that hold products come later (`./later.ts`). */
+  load?: LaterLoader | undefined
   editing?: boolean | undefined
 }
 
@@ -63,10 +68,13 @@ export default function KitCarousel({
   controls = 'over',
   screen = false,
   scrollCue = '',
+  load,
   editing,
 }: KitCarouselProps) {
   // Render logic
   const film = controls === 'film'
+  // Film slides start and stop their own clips, so all of them are in the page.
+  const later = film ? undefined : load
   const Content = asSlot(content)
   const style = {
     '--kit-per': clamp(perView, 1, 6, 1),
@@ -74,9 +82,14 @@ export default function KitCarousel({
     '--kit-gap': `${clamp(gap, 0, 96, 16) / 16}rem`,
   } as CSSProperties
 
-  return (
-    <div data-block-id={id} data-kit-carousel="" className="relative" style={style}>
-      <Content className={film && screen ? `${TRACK} ${FILM_SCREEN}` : TRACK} minEmptyHeight={96} />
+  const inView = Math.max(clamp(perView, 1, 6, 1), clamp(perViewPhone, 1, 3, 1))
+  const parts = (
+    <>
+      <Content
+        className={film && screen ? `${TRACK} ${FILM_SCREEN}` : TRACK}
+        minEmptyHeight={96}
+        {...(later ? { later: laterFrom(inView) } : {})}
+      />
       {film ? (
         <KitFilmControls
           autoplay={autoplay && !editing}
@@ -97,6 +110,12 @@ export default function KitCarousel({
           solo={controls === 'below' && !editing && perView === 1 && perViewPhone === 1}
         />
       )}
+    </>
+  )
+
+  return (
+    <div data-block-id={id} data-kit-carousel="" className="relative" style={style}>
+      {later ? <KitLater load={later}>{parts}</KitLater> : parts}
     </div>
   )
 }
