@@ -11,6 +11,7 @@ import { useRef } from 'react'
 import { api } from '@/lib/api-client'
 import { type CustomizeDoc, splitDoc } from './customize-doc'
 import { notifyDraftsWritten } from './draft-writes'
+import { changeCount } from './unsaved-changes'
 
 type Ref = { key: TemplateKey; suffix: string }
 type Part = { template: TemplateKey; suffix: string; data: TemplateData }
@@ -45,6 +46,8 @@ export function useTemplateDrafts(themeId: string, onError: () => void) {
   const saved = useRef(new Map<string, string>())
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const latest = useRef<Part[] | null>(null)
+  /** The page as it is on screen, per row, written or not. */
+  const current = useRef(new Map<string, Part>())
   const inflight = useRef<Promise<void>>(Promise.resolve())
 
   // Helpers
@@ -79,20 +82,32 @@ export function useTemplateDrafts(themeId: string, onError: () => void) {
   const prime = (parts: Part[], savedParts: Part[] = parts) => {
     if (timer.current) clearTimeout(timer.current)
     latest.current = null
-    for (const part of parts) sent.current.set(keyOf(part), stableJson(part.data))
+    for (const part of parts) {
+      const json = stableJson(part.data)
+      sent.current.set(keyOf(part), json)
+      current.current.set(keyOf(part), part)
+    }
     saved.current = new Map(savedParts.map((part) => [keyOf(part), stableJson(part.data)]))
   }
 
-  /** Whether `parts` differ from what is stored (`stored`) and from what was saved (`unsaved`). */
+  /** Whether `parts` differ from what is stored (`stored`) and how many changes from what was saved. */
   const compare = (parts: Part[]) => {
     let stored = false
-    let unsaved = false
+    let unsaved = 0
     for (const p of parts) {
       const json = stableJson(p.data)
+      current.current.set(keyOf(p), p)
       if (sent.current.get(keyOf(p)) !== json) stored = true
-      if (saved.current.get(keyOf(p)) !== json) unsaved = true
+      unsaved += changeCount(saved.current.get(keyOf(p)), json)
     }
     return { stored, unsaved }
+  }
+
+  /** "Keep mine" over someone else's save: every row of this page is written again, as here. */
+  const rewrite = () => {
+    const rows = [...saved.current.keys()].flatMap((key) => current.current.get(key) ?? [])
+    for (const part of rows) sent.current.delete(keyOf(part))
+    latest.current = rows
   }
 
   /** Save committed the drafts: what is stored now is the saved content. */
@@ -109,5 +124,5 @@ export function useTemplateDrafts(themeId: string, onError: () => void) {
   /** Whether an edit is still waiting to be written (leaving now would lose it). */
   const pending = () => latest.current !== null
 
-  return { schedule, flush, prime, compare, markSaved, pending }
+  return { schedule, flush, prime, compare, rewrite, markSaved, pending }
 }

@@ -19,16 +19,16 @@ describe('useTemplateDrafts unsaved state', () => {
   it('is saved again when an edit is undone back to the saved content', () => {
     const drafts = setup()
     drafts.prime([part('Saved') as never])
-    expect(drafts.compare([part('Edited') as never])).toEqual({ stored: true, unsaved: true })
-    expect(drafts.compare([part('Saved') as never])).toEqual({ stored: false, unsaved: false })
+    expect(drafts.compare([part('Edited') as never])).toEqual({ stored: true, unsaved: 1 })
+    expect(drafts.compare([part('Saved') as never])).toEqual({ stored: false, unsaved: 0 })
   })
 
   it('treats a leftover draft as unsaved only when it differs from the saved page', () => {
     const drafts = setup()
     drafts.prime([part('Draft') as never], [part('Saved') as never])
-    expect(drafts.compare([part('Draft') as never]).unsaved).toBe(true)
+    expect(drafts.compare([part('Draft') as never]).unsaved).toBe(1)
     drafts.prime([part('Same') as never], [part('Same') as never])
-    expect(drafts.compare([part('Same') as never]).unsaved).toBe(false)
+    expect(drafts.compare([part('Same') as never]).unsaved).toBe(0)
   })
 
   it('takes the stored content as saved after Save', async () => {
@@ -37,8 +37,8 @@ describe('useTemplateDrafts unsaved state', () => {
     drafts.schedule([part('New') as never])
     await drafts.flush()
     drafts.markSaved()
-    expect(drafts.compare([part('New') as never]).unsaved).toBe(false)
-    expect(drafts.compare([part('Saved') as never]).unsaved).toBe(true)
+    expect(drafts.compare([part('New') as never]).unsaved).toBe(0)
+    expect(drafts.compare([part('Saved') as never]).unsaved).toBe(1)
   })
 
   it('is not an edit when a block only fills in what it works out on load', () => {
@@ -62,7 +62,7 @@ describe('useTemplateDrafts unsaved state', () => {
     drafts.prime([tabs() as never])
     expect(drafts.compare([tabs(['Mice', 'Keyboards']) as never])).toEqual({
       stored: false,
-      unsaved: false,
+      unsaved: 0,
     })
   })
 })

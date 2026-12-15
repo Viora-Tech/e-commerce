@@ -1231,6 +1231,8 @@ export const ACTION_DOCS: Record<string, string> = {
     "The canvas's HTML for imported sections, keyed by section id (scripts removed).",
   'themes.import.saveSettings':
     "Saves an imported theme's own Theme settings (favicon, colours, fonts…); returns the saved values.",
+  'themes.lastSaved':
+    'When a theme was last saved and by whom, so an open editor notices another save.',
   'themes.logo': "The live theme's logo for the admin sidebar (every page load): one small read.",
   'themes.packs':
     "A theme's opt-in section packs (Zero Drift…): which pack sections its Customize Add menu offers.",

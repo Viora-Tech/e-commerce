@@ -564,6 +564,33 @@ export const customizeContent = {
     undo: 'Undo',
   },
   /** Publish confirmation (Figma 697:3994). */
+  /** The theme was saved somewhere else while this editor was open (frame 61). */
+  otherSave: {
+    when: (minutes: number) =>
+      minutes < 1
+        ? 'just now'
+        : minutes < 60
+          ? `${minutes} min ago`
+          : minutes < 1440
+            ? `${Math.floor(minutes / 60)} h ago`
+            : `${Math.floor(minutes / 1440)} d ago`,
+    savedTab: (by: string | null, when: string) =>
+      by
+        ? `${by} saved this theme ${when} in another tab.`
+        : `This theme was saved ${when} in another tab.`,
+    savedBy: (by: string, when: string) => `${by} saved this theme ${when}.`,
+    unsaved: (n: number) => `You have ${n} unsaved ${n === 1 ? 'change' : 'changes'}.`,
+    keepMine: 'Keep mine',
+    reload: 'Reload',
+    keepTitle: 'Save over the other changes?',
+    keepBody: (saved: string) =>
+      `${saved} Saving now replaces that copy of this page and the theme settings with yours. Theirs stays in Version history.`,
+    keepConfirm: 'Save mine',
+    reloadTitle: (n: number) => `Reload and lose ${n} unsaved ${n === 1 ? 'change' : 'changes'}?`,
+    reloadBody:
+      'The editor opens the theme as it was last saved. Your unsaved changes cannot be brought back.',
+    reloadConfirm: 'Reload',
+  },
   publishDialog: {
     title: (name: string) => `Publish ${name}?`,
     /** Figma frame 20: one line naming the theme that stops being live. */

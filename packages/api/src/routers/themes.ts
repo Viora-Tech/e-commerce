@@ -339,6 +339,14 @@ export const themesRouter = {
       return presentOne(context.tx, context.scope.storeId, found)
     }),
 
+  /** When a theme was last saved and by whom, so an open editor notices another save. */
+  lastSaved: can(permissions.ONLINE_STORE_READ)
+    .input(IdInput)
+    .handler(async ({ context, input }) => {
+      const found = await getTheme(context.tx, input.id)
+      return found ? { at: found.updatedAt, by: found.updatedBy } : null
+    }),
+
   create: can(permissions.ONLINE_STORE_WRITE)
     .input(z.object({ preset: z.enum(THEME_PRESET_IDS), name: z.string().max(50).optional() }))
     .handler(({ context, input }) =>

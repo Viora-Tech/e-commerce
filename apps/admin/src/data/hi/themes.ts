@@ -294,6 +294,30 @@ export default [
   translation(customizeContent.header, {
     logoNote: 'लोगो और फ़ेविकॉन थीम सेटिंग में हैं',
   }),
+  translation(customizeContent.otherSave, {
+    when: (minutes: number) =>
+      minutes < 1
+        ? 'अभी-अभी'
+        : minutes < 60
+          ? `${minutes} मिनट पहले`
+          : minutes < 1440
+            ? `${Math.floor(minutes / 60)} घंटे पहले`
+            : `${Math.floor(minutes / 1440)} दिन पहले`,
+    savedTab: (by: string | null, when: string) =>
+      by ? `${by} ने यह थीम ${when} दूसरे टैब में सेव की।` : `यह थीम ${when} दूसरे टैब में सेव हुई।`,
+    savedBy: (by: string, when: string) => `${by} ने यह थीम ${when} सेव की।`,
+    unsaved: (n: number) => `आपके ${n} बदलाव अभी सेव नहीं हुए हैं।`,
+    keepMine: 'मेरा रखें',
+    reload: 'रीलोड करें',
+    keepTitle: 'दूसरे बदलावों के ऊपर सेव करें?',
+    keepBody: (saved: string) =>
+      `${saved} अभी सेव करने पर इस पेज और थीम सेटिंग की वह कॉपी आपकी कॉपी से बदल जाएगी। उनकी कॉपी Version history में रहेगी।`,
+    keepConfirm: 'मेरा सेव करें',
+    reloadTitle: (n: number) => `रीलोड करें और ${n} बदलाव छोड़ दें?`,
+    reloadBody:
+      'एडिटर थीम को वैसे खोलेगा जैसी वह आख़िरी बार सेव हुई थी। आपके बिना सेव किए बदलाव वापस नहीं आएँगे।',
+    reloadConfirm: 'रीलोड करें',
+  }),
   translation(customizeContent.css, {
     problem: (line: number, what: string) => `लाइन ${line}: ${what}`,
     kinds: {
