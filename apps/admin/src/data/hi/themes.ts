@@ -262,6 +262,13 @@ export default [
     themeColours: 'थीम के रंग',
     pickColour: (hex: string) => `${hex} इस्तेमाल करें`,
   }),
+  translation(customizeContent.settingsControls, {
+    device: 'स्क्रीन का साइज़',
+    paddingTop: 'ऊपर',
+    paddingBottom: 'नीचे',
+    padding: 'पैडिंग',
+    paddingHelp: 'फ़ोन और टैबलेट की अपनी वैल्यू होती है; उन्हें आइकन से सेट करें।',
+  }),
   translation(customizeContent.resource, {
     previewing: (name: string) => `प्रीव्यू: ${name}`,
     empty: 'अभी प्रीव्यू के लिए कुछ नहीं है',
