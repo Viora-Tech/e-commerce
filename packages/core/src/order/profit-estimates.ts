@@ -10,7 +10,9 @@
  *                     all, counts ₹0 and is flagged "packing cost not set"
  *          delivery = what the courier charged each live consignment, else an estimate:
  *                     0. not booked yet: the courier quote saved at checkout (Delivery
- *                        options), the figure the order's Delivery option card shows;
+ *                        options), the figure the order's Delivery option card shows; an order
+ *                        placed on backup takes the price of a courier that answered after
+ *                        checkout stopped waiting (`delivery.lateQuote`), when one did;
  *                     1. the highest real charge in the last 60 days for that courier and
  *                        destination state (any courier, when none is booked yet and the store
  *                        has none switched on);

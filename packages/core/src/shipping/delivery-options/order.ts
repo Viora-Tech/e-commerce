@@ -6,6 +6,7 @@ import { CheckoutRuleViolation, ShippingRateUnavailable } from '../../errors'
 import type { ShippingRateOption } from '../rates'
 import { parseShippingSettings, toShippingPolicy } from '../settings'
 import { type DeliveryChoice, orderDeliveryFor, type SnapshotParcel } from './checkout'
+import { lateQuoteFor } from './late-quote'
 import { resolveParcelDeliveries } from './parcels'
 import type { ZoneQuote } from './resolve-types'
 import type { ProviderAnswer } from './routes'
@@ -22,6 +23,11 @@ export type OrderDeliveryInput = {
   shown: Record<string, number> | null
   /** A cart checkout priced as several parcels (one per location): each re-priced, added up. */
   parcels?: readonly SnapshotParcel[] | null | undefined
+  /**
+   * Each parcel's answers with the couriers that answered after checkout gave up (`landedAnswers`):
+   * only an order left on backup reads them, for what delivery will cost the store.
+   */
+  late?: readonly ProviderAnswer[][] | null | undefined
 }
 
 /**
@@ -69,18 +75,15 @@ export async function priceOrderDelivery(
       answers: p.answers,
     })),
   )
-  const result = resolveParcelDeliveries(
-    {
-      config,
-      zone: cart.zone,
-      policy: toShippingPolicy(settings),
-      now: new Date(),
-      // The tick as the shopper left it (checkout sends the state it last showed).
-      insure: delivery.choice.insured,
-    },
-    parcels,
-    cart.valuePaise,
-  )
+  const base = {
+    config,
+    zone: cart.zone,
+    policy: toShippingPolicy(settings),
+    now: new Date(),
+    // The tick as the shopper left it (checkout sends the state it last showed).
+    insure: delivery.choice.insured,
+  }
+  const result = resolveParcelDeliveries(base, parcels, cart.valuePaise)
   // A split cart saves every parcel's quoted courier, keyed by where it leaves from.
   const out = orderDeliveryFor(
     result,
@@ -96,8 +99,32 @@ export async function priceOrderDelivery(
       ...p,
       variantIds: split?.[i]?.lines.map((l) => l.variantId) ?? [],
     }))
-    const delivery = routes ? { ...out.delivery, parcels: routes } : out.delivery
-    return { shipping: out.shipping, delivery, backupRateId: out.backupRateId }
+    // On backup: what the courier that answered too late costs, for Profit only.
+    const late = delivery.late
+    const lateQuote =
+      late && !out.delivery.route
+        ? lateQuoteFor(
+            resolveParcelDeliveries(
+              base,
+              parcels.map((p, i) => ({ ...p, answers: late[i] ?? p.answers })),
+              cart.valuePaise,
+            ),
+            delivery.choice,
+            cart.payment,
+            config,
+            split?.map((p) => p.key),
+            split?.map((p) => p.lines.map((l) => l.variantId)),
+          )
+        : null
+    return {
+      shipping: out.shipping,
+      delivery: {
+        ...out.delivery,
+        ...(routes ? { parcels: routes } : {}),
+        ...(lateQuote ? { lateQuote } : {}),
+      },
+      backupRateId: out.backupRateId,
+    }
   }
   if (out.problem === 'prepaid_only') {
     throw new CheckoutRuleViolation('cod_prepaid_only_option', { storeId: ctx.storeId })

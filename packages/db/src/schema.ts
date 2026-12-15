@@ -2335,6 +2335,27 @@ export type OrderDeliveryRoute = {
   promisedLatest: string | null
   quoteSource: 'live' | 'cache' | 'backup'
   parcels?: import('./delivery-schema').OrderDeliveryParcelRoute[] | undefined
+  /** An order on backup whose courier answered after checkout stopped waiting. */
+  lateQuote?: OrderLateQuote | undefined
+}
+
+/**
+ * What the courier asks for an order placed on backup, from an answer that came too late for
+ * checkout: Profit's delivery estimate until the real charge (`order/profit-parcels.ts`). Never
+ * charged, shown to the shopper or booked.
+ */
+export type OrderLateQuote = {
+  /** For the whole order, before markup and insurance. */
+  courierCostPaise: number
+  /** A split cart: each parcel's own, stamped with its fulfilment order (`withParcelIds`). */
+  parcels?:
+    | Array<
+        Pick<
+          import('./delivery-schema').OrderDeliveryParcelRoute,
+          'locationId' | 'onHold' | 'variantIds' | 'fulfillmentOrderId' | 'courierCostPaise'
+        >
+      >
+    | undefined
 }
 
 export type DiscountKind = 'code' | 'automatic'

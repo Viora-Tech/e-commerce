@@ -13,6 +13,7 @@ import {
   type DeliveryResolveResult,
   deliverySnapshotKey,
   gatherProviderAnswers,
+  landedAnswers,
   type ProviderAnswer,
   type QuoteCache,
   type QuoteParcel,
@@ -350,6 +351,8 @@ export async function deliveryForOrder(
   answers: ProviderAnswer[]
   shown: Record<string, number> | null
   parcels: SnapshotParcel[] | null
+  /** Couriers that answered after checkout stopped waiting, per parcel (cost only). */
+  late?: ProviderAnswer[][] | null
 } | null> {
   if (!choice) return null
   const config = await activeDeliveryConfig(tx, storeId)
@@ -365,6 +368,10 @@ export async function deliveryForOrder(
       answers: snapshot.answers,
       shown: snapshot.shown,
       parcels: snapshot.parcels ?? null,
+      late: await landedAnswers(
+        redisCache(),
+        snapshot.parcels?.map((p) => p.answers) ?? [snapshot.answers],
+      ),
     }
   }
   const settings = await loadShippingSettings(tx, storeId)

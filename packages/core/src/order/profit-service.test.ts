@@ -918,3 +918,64 @@ describe('delivery abroad (order #2575)', () => {
     expect(domestic?.flags.courierDefaultAbroad).toBe(false)
   })
 })
+
+describe('an order placed on backup whose courier answered late (order #2599)', () => {
+  /** Saves the order as checkout does on backup: no route, with or without a late quote. */
+  async function onBackup(orderId: string, latePaise?: number) {
+    await owner
+      .update(order)
+      .set({
+        shipping: {
+          rateId: 'std',
+          rateName: 'Standard',
+          zoneId: 'z',
+          zoneName: 'India',
+          listPricePaise: 4_900,
+          pricePaise: 4_900,
+          codSurchargePaise: null,
+          minTransitDays: null,
+          maxTransitDays: null,
+          delivery: {
+            optionId: 'std',
+            optionName: 'Standard',
+            route: null,
+            pickedBy: 'backup',
+            insured: false,
+            insurancePaise: null,
+            markupPaise: 0,
+            courierCostPaise: null,
+            promisedEarliest: null,
+            promisedLatest: null,
+            quoteSource: 'backup',
+            ...(latePaise ? { lateQuote: { courierCostPaise: latePaise } } : {}),
+          },
+        },
+      })
+      .where(eq(order.id, orderId))
+  }
+
+  it('counts the late price, not the fallback, until the real charge is known', async () => {
+    const t = await seed()
+    const placed = await place(t)
+    await onBackup(placed.orderId, 5_914)
+    const before = await inStore(t, (ctx) => orderProfit(ctx, placed.orderId))
+    expect(before).toMatchObject({ courierPaise: 5_914, estimated: true })
+    await owner.insert(shipment).values({
+      storeId: t.storeId,
+      orderId: placed.orderId,
+      provider: 'delhivery',
+      waybill: 'LATE1',
+      courierChargePaise: 6_300,
+    })
+    const after = await inStore(t, (ctx) => orderProfit(ctx, placed.orderId))
+    expect(after).toMatchObject({ courierPaise: 6_300 })
+  })
+
+  it('keeps the fallback when no courier answered', async () => {
+    const t = await seed()
+    const placed = await place(t)
+    await onBackup(placed.orderId)
+    const profit = await inStore(t, (ctx) => orderProfit(ctx, placed.orderId))
+    expect(profit).toMatchObject({ courierPaise: 10_000 })
+  })
+})

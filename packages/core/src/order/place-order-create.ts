@@ -445,7 +445,7 @@ export const createOrder: WorkflowStep<State> = {
         fallbackRegistrationId: origin.gstRegistrationId,
       })
       // A split cart's parcel routes learn their parcel's id, so booking matches it exactly.
-      if (delivery?.parcels?.length) {
+      if (delivery?.parcels?.length || delivery?.lateQuote?.parcels?.length) {
         await saveParcelIds(
           ctx.tx,
           o.id,
