@@ -152,6 +152,8 @@ export const inspectorContent = {
     animationOff: 'Section animations are off in Theme settings, under Layout.',
     background: 'Background',
     backgroundColour: 'Colour',
+    /** In the colour box while the section has no colour of its own. */
+    pickColour: 'Pick a colour',
     backgroundImage: 'Image',
     noBackground: 'None',
     overlay: 'Overlay',

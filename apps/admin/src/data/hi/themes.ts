@@ -284,6 +284,7 @@ export default [
     animationOff: 'थीम सेटिंग के लेआउट में सेक्शन एनिमेशन बंद हैं।',
     background: 'बैकग्राउंड',
     backgroundColour: 'रंग',
+    pickColour: 'रंग चुनें',
     backgroundImage: 'इमेज',
     noBackground: 'कोई नहीं',
     overlay: 'ओवरले',

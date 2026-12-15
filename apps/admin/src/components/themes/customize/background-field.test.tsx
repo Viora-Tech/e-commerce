@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
+
+import { defaultTheme, schemeFor } from '@commerce/core/theme'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { customizeContent } from '@/data/customize'
+import { PreviewModeContext, ThemePreviewContext } from '@/lib/customize-theme-context'
 import BackgroundField from './background-field'
 
 vi.mock('@/components/media/media-pick-dialog', () => ({ default: () => null }))
@@ -23,6 +26,18 @@ function Harness({ start }: { start: Record<string, unknown> }) {
       maxOverlay={90}
       onPatch={(patch) => setValue((v) => ({ ...v, ...patch }))}
     />
+  )
+}
+
+const THEME = { ...defaultTheme, darkMode: { ...defaultTheme.darkMode, enabled: true } }
+
+function inMode(mode: 'light' | 'dark', start: Record<string, unknown>) {
+  return render(
+    <ThemePreviewContext.Provider value={THEME}>
+      <PreviewModeContext.Provider value={mode}>
+        <Harness start={start} />
+      </PreviewModeContext.Provider>
+    </ThemePreviewContext.Provider>,
   )
 }
 
@@ -60,5 +75,21 @@ describe('BackgroundField', () => {
     await user.clear(box)
     await user.type(box, '#112233')
     expect(style.backgroundColor).toBe('#112233')
+  })
+
+  it('shows no colour until one is chosen, then the one the canvas draws', async () => {
+    const user = userEvent.setup()
+    const none = { backgroundColor: '', backgroundImage: { url: '' }, overlayOpacity: 0 }
+    inMode('dark', none)
+    await user.click(segment(copy.backgroundColour))
+    const box = screen.getByRole('textbox') as HTMLInputElement
+    expect(box.value).toBe('')
+    expect(style.backgroundColor).toBe('')
+
+    // A theme colour reads as the dark page paints it.
+    await user.click(segment(copy.backgroundTokens.background))
+    expect(style.backgroundColor).toBe('background')
+    expect(box.value).toBe(schemeFor(THEME, 'dark').background.toUpperCase())
+    expect(box.value).not.toBe(schemeFor(THEME, 'light').background.toUpperCase())
   })
 })

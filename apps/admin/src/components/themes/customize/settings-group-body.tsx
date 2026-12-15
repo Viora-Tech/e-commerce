@@ -78,6 +78,7 @@ export default function SettingsGroupBody({
               image={(value.backgroundImage ?? {}) as { url?: string; alt?: string }}
               overlay={fields.overlayOpacity ? Number(value.overlayOpacity) || 0 : undefined}
               maxOverlay={(fields.overlayOpacity as { max?: number } | undefined)?.max ?? 100}
+              schemeId={typeof value.colorScheme === 'string' ? value.colorScheme : undefined}
               onPatch={onPatch}
             />
           )
