@@ -8,6 +8,7 @@ import { heroCarousel } from './hero-carousel'
 import type { Ctx, LiquidProps, Node } from './kit'
 import { latestDrop } from './latest-drop'
 import { logoCarousel } from './logo-carousel'
+import { notesSeries } from './notes-series'
 import { perfectMatch } from './perfect-match'
 import { promoBento } from './promo-bento'
 import { reviewsShowcase } from './reviews-showcase'
@@ -28,4 +29,5 @@ export const CONVERTERS: Record<string, (p: LiquidProps, ctx: Ctx) => Node> = {
   'brand-lab': brandLab,
   'logo-carousel': logoCarousel,
   'drop-reveal': dropReveal,
+  'notes-series': notesSeries,
 }

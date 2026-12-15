@@ -81,6 +81,7 @@ export const addSectionContent = {
       KitBrandTile:
         'A brand’s picture over its name, linked to its collection, for a Marquee or a Grid',
       KitUnbox: 'A gift box that opens as the page scrolls, with your products flying out of it',
+      KitPosts: 'Posts from your blog as cards, newest first or a series in order',
       KitMosaic: 'Picture and clip tiles of different sizes that fit together, each one a link',
       KitRating: 'Your store’s star rating from the Reviews app, or one you type',
       KitReviewCards: 'Published reviews as cards, in a grid, a swiping row or a moving wall',

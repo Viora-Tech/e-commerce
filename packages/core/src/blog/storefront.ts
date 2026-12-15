@@ -100,10 +100,10 @@ export async function getVisibleArticle(
   return { ...row, previous: previous ?? null, next: next ?? null }
 }
 
-/** Newest visible posts, optionally from one blog: feeds the home page block. */
+/** Newest visible posts, optionally from one blog or with one tag: feeds the home page blocks. */
 export async function recentVisibleArticles(
   tx: StoreTx,
-  opts: { blogHandle?: string | undefined; limit: number },
+  opts: { blogHandle?: string | undefined; tag?: string | undefined; limit: number },
   now: Date = new Date(),
 ) {
   return tx
@@ -112,7 +112,13 @@ export async function recentVisibleArticles(
     .innerJoin(blog, eq(blog.id, article.blogId))
     .innerJoin(store, eq(store.id, article.storeId))
     .leftJoin(media, eq(media.id, article.imageMediaId))
-    .where(and(visibleNow(now), opts.blogHandle ? eq(blog.handle, opts.blogHandle) : undefined))
+    .where(
+      and(
+        visibleNow(now),
+        opts.blogHandle ? eq(blog.handle, opts.blogHandle) : undefined,
+        opts.tag ? sql`${opts.tag} = any(${article.tags})` : undefined,
+      ),
+    )
     .orderBy(desc(article.publishedAt), desc(article.id))
     .limit(opts.limit)
 }

@@ -89,6 +89,7 @@ export const blogRouter = {
     .input(
       z.object({
         blogHandle: z.string().max(200).optional(),
+        tag: z.string().max(200).optional(),
         limit: z.number().int().min(1).max(12),
       }),
     )

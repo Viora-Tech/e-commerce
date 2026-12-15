@@ -161,6 +161,16 @@ name, and `--live-theme <id>` picks another). Nothing is published.
 - `scripts/waimers-native/theme-files.ts` reads the theme's words, colours and settings (the box
   front uses its logo).
 
+## Notes series ("Mouse Notes")
+
+- `scripts/waimers-native/convert/notes-series.ts`. Differs from live by under 3 % on a computer and
+  0.6 % on a phone.
+- New blocks: `KitPosts` (a blog's posts as cards, newest first or by the number in a tag such as
+  `notes-03`), `KitPostCard` (the one card they all wear) and `KitPostText` (series and number,
+  title, excerpt, date, Read). They work for any blog, not only this series.
+- A posts query can now ask for one tag (`recentVisibleArticles`, the admin's `blog.recent`), and
+  card posts carry their tags. At most 12 posts come back, as before.
+
 ## Unsaved edits and `convert-home.ts`
 
 - The script refused a draft that only the editor had written. `page-edits.ts` now leaves out

@@ -341,6 +341,7 @@ export function createBlocksConfig(
           loadProduct: options.loadProduct,
           loadProductDetail: options.loadProductDetail,
           loadCollections: options.loadCollections,
+          loadArticles: options.loadArticles,
         }) as unknown as Pick<Config<BlockProps>['components'], keyof BlocksKitProps>),
         ...(zeroDriftProductSections() as unknown as Pick<
           Config<BlockProps>['components'],

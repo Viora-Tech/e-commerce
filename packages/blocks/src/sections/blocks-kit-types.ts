@@ -17,6 +17,7 @@ export const BLOCKS_KIT_SECTIONS = [
   'KitHeadline',
   'KitBrandTile',
   'KitUnbox',
+  'KitPosts',
   'KitProduct',
   'KitProductPicture',
   'KitProductLink',
@@ -46,5 +47,7 @@ export const BLOCKS_KIT_CHILDREN = [
   'KitTile',
   'KitOrbitItem',
   'KitUnboxBox',
+  'KitPostCard',
+  'KitPostText',
 ] as const
 export type BlocksKitChild = (typeof BLOCKS_KIT_CHILDREN)[number]

@@ -8,6 +8,8 @@ import type { CardArticle } from './types'
 /** How the "Blog posts" block gets its posts; blank handle means every blog. */
 export type ArticleLoader = (query: {
   blogHandle?: string | undefined
+  /** Only posts with this tag. */
+  tag?: string | undefined
   limit: number
 }) => Promise<CardArticle[]>
 

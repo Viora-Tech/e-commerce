@@ -178,6 +178,7 @@ export type CardArticle = {
   imageUrl: string | null
   imageAlt: string | null
   blogTitle: string
+  tags?: string[] | undefined
 }
 
 /** One published review as the product page shows it (Reviews app). */

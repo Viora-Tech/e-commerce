@@ -1,4 +1,5 @@
 import type { ComponentConfig } from '@puckeditor/core'
+import type { ArticleLoader } from '../blog-posts-block'
 import KitCountdown, { type KitCountdownProps } from '../components/blocks-kit/kit-countdown'
 import KitVideo, { type KitVideoProps } from '../components/blocks-kit/kit-video'
 import { blocksKitContent as copy } from '../data/blocks-kit'
@@ -24,6 +25,7 @@ import { blocksKitGroups } from './blocks-kit-groups'
 import { blocksKitMosaic } from './blocks-kit-mosaic'
 import { blocksKitOrbit } from './blocks-kit-orbit'
 import { blocksKitPanels } from './blocks-kit-panels'
+import { blocksKitPosts } from './blocks-kit-posts'
 import { blocksKitProduct, type ProductDetailLoader } from './blocks-kit-product'
 import { blocksKitSection } from './blocks-kit-section'
 import { blocksKitSocial } from './blocks-kit-social'
@@ -69,6 +71,8 @@ export type BlocksKitOptions = {
   loadProduct?: SingleProductLoader | undefined
   /** Collections by handle, for a Product count of every product. */
   loadCollections?: CollectionLoader | undefined
+  /** Blog posts, for Posts. */
+  loadArticles?: ArticleLoader | undefined
 }
 
 export function blocksKitSections(
@@ -81,6 +85,7 @@ export function blocksKitSections(
     ...blocksKitOrbit(options),
     ...blocksKitBrand(options),
     ...blocksKitUnbox(),
+    ...blocksKitPosts(options.loadArticles),
     ...blocksKitSocial(options.loadReviews),
     ...blocksKitStore(options),
     ...blocksKitProduct(options.loadProductDetail),
