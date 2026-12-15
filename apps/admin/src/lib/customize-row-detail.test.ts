@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blockDetail, plainText, rowDetail } from './customize-row-detail'
+import { blockDetail, plainText, rowDetail, slideRow } from './customize-row-detail'
 
 const block = (type: string, props: Record<string, unknown>) =>
   ({ type, props: { id: type, ...props } }) as never
@@ -41,5 +41,36 @@ describe('Layers row detail', () => {
   it('leaves the detail out when it repeats the name', () => {
     expect(rowDetail('Shop', block('BlocksMenu', { menu: 'x', heading: 'Shop' }), null)).toBeNull()
     expect(rowDetail('Heading', block('BlocksHeading', { text: 'Hi' }), null)).toBe('Hi')
+  })
+
+  describe('a slide', () => {
+    const picture = { url: 'http://x/uploads/01a1fd68-3be1-75eb-a1b2-0123456789ab.webp', alt: '' }
+    const slide = (content: unknown[], props = {}) =>
+      block('BlocksSlide', { image: picture, content, ...props })
+    const row = (s: never, index = 0) => slideRow('Slide', s, index, rowDetail('Slide', s, null))
+
+    it('never shows the id of its picture', () => {
+      expect(blockDetail(slide([]), null)).toBe('')
+      expect(row(slide([]), 1)).toEqual({ name: 'Slide 2', detail: null })
+    })
+
+    it('is named by the heading or product inside it', () => {
+      const bar = (props: Record<string, unknown>) =>
+        slide([
+          block('KitSlideNumber', {}),
+          block('BlocksProductCard', { productHandle: 'lofree-hyzen', content: [], ...props }),
+        ])
+      expect(row(bar({ resolved: { title: 'Lofree Hyzen' } })).detail).toBe('Lofree Hyzen')
+      expect(row(bar({})).detail).toBe('Lofree hyzen')
+      const headed = slide([block('BlocksGroup', { content: [block('T', { text: 'New in' })] })])
+      expect(row(headed)).toEqual({ name: 'Slide', detail: 'New in' })
+    })
+
+    it("keeps its own words and the merchant's name", () => {
+      const alt = { image: { ...picture, alt: 'Desk setup' } }
+      expect(row(slide([], alt))).toEqual({ name: 'Slide', detail: 'Desk setup' })
+      const named = slide([], { _name: 'Sale' })
+      expect(slideRow('Sale', named, 2, null)).toEqual({ name: 'Sale', detail: null })
+    })
   })
 })

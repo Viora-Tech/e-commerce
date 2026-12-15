@@ -37,10 +37,14 @@ export function plainText(value: string): string {
     .slice(0, MAX_CHARS)
 }
 
-/** `https://cdn/…/hero-mouse.webp?v=2` → `hero-mouse.webp`. */
+/** A file an upload named by its id (`01a1fd68-3be1-75eb-….webp`): no name a person gave it. */
+const ID_FILE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i
+
+/** `https://cdn/…/hero-mouse.webp?v=2` → `hero-mouse.webp`; '' when the name is only an id. */
 function fileName(url: string): string {
   const path = url.split(/[?#]/)[0] ?? ''
   const last = path.split('/').filter(Boolean).at(-1) ?? ''
+  if (ID_FILE.test(last)) return ''
   try {
     return decodeURIComponent(last)
   } catch {
@@ -54,6 +58,16 @@ function imageDetail(value: unknown): string {
   const { alt, url } = value as { alt?: unknown; url?: unknown }
   if (typeof alt === 'string' && alt.trim()) return plainText(alt)
   return typeof url === 'string' && url.trim() ? fileName(url.trim()) : ''
+}
+
+/** The words one block shows, pictures aside ('' for none). */
+function blockWords(props: Record<string, unknown>): string {
+  for (const key of TEXT_KEYS) {
+    const value = props[key]
+    const words = typeof value === 'string' ? plainText(value) : ''
+    if (words) return words
+  }
+  return ''
 }
 
 /** A store menu, as far as naming a Menu block needs it. */
@@ -73,17 +87,53 @@ export function blockDetail(
     const heading = typeof props.heading === 'string' ? props.heading.trim() : ''
     return plainText(menu?.title || heading)
   }
-  for (const key of TEXT_KEYS) {
-    const value = props[key]
-    if (typeof value !== 'string') continue
-    const words = plainText(value)
-    if (words) return words
-  }
+  const own = blockWords(props)
+  if (own) return own
   for (const key of IMAGE_KEYS) {
     const words = imageDetail(props[key])
     if (words) return words
   }
   return ''
+}
+
+/** A product block's product: its title once loaded, else its handle as words. */
+function productName(props: Record<string, unknown>): string {
+  const handle = typeof props.productHandle === 'string' ? props.productHandle.trim() : ''
+  if (!handle) return ''
+  const title = (props.resolved as { title?: unknown } | null | undefined)?.title
+  if (typeof title === 'string' && title.trim()) return plainText(title)
+  const words = handle.replace(/-+/g, ' ').trim()
+  return words.charAt(0).toUpperCase() + words.slice(1)
+}
+
+/** The first words or product inside a block, at any depth, in reading order ('' for none). */
+function wordsInside(content: unknown): string {
+  if (!Array.isArray(content)) return ''
+  for (const child of content as TemplateSection[]) {
+    const props = (child?.props ?? {}) as Record<string, unknown>
+    if (props._hidden === true) continue
+    const words = blockWords(props) || productName(props) || wordsInside(props.content)
+    if (words) return words
+  }
+  return ''
+}
+
+/**
+ * A slide in Layers: what it shows, from its own words down to the product or heading inside it
+ * ("Slide – Pulsar TenZ 2.0"), else its number ("Slide 1"), so a row never reads as a picture's
+ * upload id. Any other block, or a slide the merchant renamed, keeps `name`.
+ */
+export function slideRow(
+  name: string,
+  block: TemplateSection,
+  index: number,
+  detail: string | null,
+): { name: string; detail: string | null } {
+  if (block.type !== 'BlocksSlide' || detail) return { name, detail }
+  const inside = wordsInside(block.props.content)
+  if (inside) return { name, detail: inside }
+  const renamed = typeof block.props._name === 'string' && block.props._name.trim() !== ''
+  return { name: renamed ? name : `${name} ${index + 1}`, detail: null }
 }
 
 /** The detail shown after the name, or null when there is none or it only repeats the name. */
