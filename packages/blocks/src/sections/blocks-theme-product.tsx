@@ -256,7 +256,7 @@ export function blocksProductSections(leaves: Configs): Configs {
     ...own,
     BlocksMainProduct: block(
       'BlocksMainProduct',
-      { ...sectionGroupShape(), padding: false },
+      { ...sectionGroupShape({ animation: false }), padding: false },
       {
         ...SECTION_GROUP_DEFAULTS,
         direction: 'row',

@@ -24,6 +24,14 @@ describe('playEntrance', () => {
     expect(animate.mock.calls[0]?.[0][0]).toEqual({ opacity: 0, transform: 'translateY(24px)' })
   })
 
+  it("moves a Blocks theme section's content, not the picture behind it", () => {
+    const el = section(
+      '<div><section data-bk-root=""><div aria-hidden="true"></div><div id="content"></div></section></div>',
+    )
+    playEntrance(el, 'fade')
+    expect((animate.mock.contexts[0] as HTMLElement).id).toBe('content')
+  })
+
   it('does nothing for None, an unknown effect, a missing section or reduced motion', () => {
     const el = section('<div><p></p></div>')
     playEntrance(el, 'none')

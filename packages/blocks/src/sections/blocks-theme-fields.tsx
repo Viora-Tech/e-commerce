@@ -7,6 +7,7 @@ import {
 import { blocksThemeContent as copy } from '../data/blocks-theme'
 import { BLOCKS_KIT_SECTIONS } from './blocks-kit-types'
 import type { SectionMetadata } from './dynamic'
+import { imageField } from './framed'
 
 /**
  * The Blocks theme's field builders and the `block` config helper (`./blocks-theme.tsx` holds
@@ -191,7 +192,16 @@ export function coloursField(type: BlocksThemeSection) {
     label: copy.colours.group,
     section: S.appearance,
     flat: true,
-    objectFields: Object.fromEntries(keys.map((k) => [k, colour(copy.colours[k])])),
+    // A page section's background is one control with its picture (`sectionBackground`), so the
+    // editor leaves the plain colour box out.
+    objectFields: Object.fromEntries(
+      keys.map((k) => [
+        k,
+        k === 'background' && BLOCKS_PAGE_SECTIONS.includes(type)
+          ? { ...colour(copy.colours[k]), box: 'background' as const }
+          : colour(copy.colours[k]),
+      ]),
+    ),
   } as const
 }
 export const coloursDefault = (type: BlocksThemeSection): Record<string, string> =>
@@ -366,13 +376,41 @@ export const groupLayoutFields = () => ({
   scrollOnPhone: L(yesNo(f.scrollOnPhone)),
 })
 
+/** The same effects as the older sections' (`section-settings.ts`). */
+const ENTRANCE_FIELD = {
+  ...choice(f.entrance, [
+    ['none', f.none],
+    ['fade', f.fade],
+    ['slide-up', f.slideUp],
+    ['zoom', f.zoom],
+  ]),
+  box: 'animation',
+} as const
+
 /** A section's own settings: under Content (before Layout) and under Size. */
-type SectionExtra = { content?: Record<string, unknown>; size?: Record<string, unknown> }
+type SectionExtra = {
+  content?: Record<string, unknown>
+  size?: Record<string, unknown>
+  /**
+   * Off for a section that sits at the top of its page (the header, a page's main section): the
+   * entrance only plays for a section that starts below the fold, so it would do nothing.
+   */
+  animation?: boolean
+  /** Off for the kit's section, which has its own picture and colour scheme. */
+  background?: boolean
+}
+
+/** Shown per setting by the plain editor; Customize draws one control for each `box`. */
+const sectionBackground = () => ({
+  backgroundImage: { ...inSection(S.appearance, imageField(f.backgroundImage)), box: 'background' },
+  overlay: { ...inSection(S.appearance, px(f.overlay, 90)), box: 'background' },
+})
 
 /**
  * A section that works like a group (`BlocksSectionGroup`): its slot, the Group block's Layout,
- * Size → Content width, then (after Appearance) top and bottom padding. Only the Footer uses it
- * now; a later Header or Hero takes the same shape.
+ * Size → Content width, the background picture under Appearance, the entrance animation, then top
+ * and bottom padding. The picture and the animation have no default: a section saved before them
+ * draws the same.
  */
 export const sectionGroupShape = (extra: SectionExtra = {}) => ({
   fields: {
@@ -387,10 +425,14 @@ export const sectionGroupShape = (extra: SectionExtra = {}) => ({
       ]),
     ),
     ...extra.size,
+    ...(extra.background === false ? {} : sectionBackground()),
   },
   after: {
-    paddingTop: inSection(S.padding, px(f.paddingTop, 240)),
-    paddingBottom: inSection(S.padding, px(f.paddingBottom, 240)),
+    ...(extra.animation === false
+      ? {}
+      : { entranceAnimation: inSection(S.appearance, ENTRANCE_FIELD) }),
+    paddingTop: { ...inSection(S.padding, px(f.paddingTop, 240)), box: 'padding' },
+    paddingBottom: { ...inSection(S.padding, px(f.paddingBottom, 240)), box: 'padding' },
   },
 })
 

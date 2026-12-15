@@ -35,7 +35,13 @@ export function playEntrance(section: Element | null | undefined, animation: str
   const frame = section.classList.contains('section-frame')
     ? section
     : section.querySelector('.section-frame')
-  const target = frame?.lastElementChild ?? section.firstElementChild ?? section
+  // A Blocks theme section: its content, after the background picture (`aria-hidden`).
+  const blocks = section.matches('[data-bk-root]')
+    ? section
+    : section.querySelector('[data-bk-root]')
+  const content =
+    blocks && [...blocks.children].find((el) => el.getAttribute('aria-hidden') !== 'true')
+  const target = frame?.lastElementChild ?? content ?? section.firstElementChild ?? section
   target.animate(
     [
       { opacity: from.opacity, transform: entranceTransform(from) || 'none' },

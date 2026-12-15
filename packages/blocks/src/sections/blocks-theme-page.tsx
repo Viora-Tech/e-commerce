@@ -15,14 +15,12 @@ import {
   inSection,
   isEditing,
   type PuckProp,
-  px,
   S,
   SECTION_GROUP_DEFAULTS,
   sectionGroupShape,
   segments,
   yesNo,
 } from './blocks-theme-fields'
-import { imageField } from './framed'
 
 /**
  * SOURCE OF TRUTH KEYWORDS: Blocks theme page sections, announcement bar
@@ -73,6 +71,7 @@ export function blocksPageSections(leaves: Configs): Configs {
     BlocksAnnouncementBar: section(
       'BlocksAnnouncementBar',
       sectionGroupShape({
+        animation: false,
         content: {
           href: C({ type: 'text', label: sc.fields.sectionLink }),
           dismissible: C(yesNo(sc.fields.dismissible)),
@@ -107,6 +106,7 @@ export function blocksPageSections(leaves: Configs): Configs {
     BlocksHeader: section(
       'BlocksHeader',
       sectionGroupShape({
+        animation: false,
         content: {
           sticky: C(yesNo(sc.fields.sticky)),
           divider: C(yesNo(sc.fields.divider)),
@@ -150,9 +150,7 @@ export function blocksPageSections(leaves: Configs): Configs {
       'BlocksHero',
       sectionGroupShape({
         content: {
-          backgroundImage: C(imageField(sc.fields.backgroundImage)),
           backgroundVideo: C({ type: 'text', label: sc.fields.backgroundVideo }),
-          overlay: inSection(S.appearance, px(sc.fields.overlay, 90)),
         },
         size: {
           height: inSection(

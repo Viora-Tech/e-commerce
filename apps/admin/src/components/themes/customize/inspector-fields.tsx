@@ -7,6 +7,8 @@ import { type FieldFocusRequest, onFieldFocus } from '@/lib/customize-canvas-eve
 import { sectionOf, sectionRuns } from '@/lib/customize-field-sections'
 import { isElementStyleField, isSectionSettingsField } from '@/lib/customize-field-shape'
 import { useCustomizePuck } from '@/lib/customize-puck'
+import { boxOf } from '@/lib/customize-section-box'
+import SectionBoxField from './section-box-field'
 
 type InspectorFieldsProps = {
   /** Puck's rendered fields, keyed by field name (the `fields` override's `fields` prop, 0.24+). */
@@ -90,7 +92,18 @@ export default function InspectorFields({ fields }: InspectorFieldsProps) {
   const items = Object.entries(fields).filter(
     (entry): entry is NamedField => entry[1] != null && fieldVisible(configFields[entry[0]], props),
   )
-  const own = items.filter(([name]) => !advanced.has(name))
+  // A Blocks section's background, padding and animation are one control each (`box`): the
+  // background takes its picture's place under Appearance, the other two close the panel.
+  const own = items.flatMap(([name, node]): NamedField[] => {
+    if (advanced.has(name)) return []
+    const box = boxOf(configFields[name])
+    if (!box) return [[name, node]]
+    return name === 'backgroundImage' ? [[name, <SectionBoxField key={box} box={box} />]] : []
+  })
+  const closing = items.flatMap(([name]) => {
+    const box = boxOf(configFields[name])
+    return box && (name === 'paddingTop' || name === 'entranceAnimation') ? [{ name, box }] : []
+  })
   const shared = items.filter(([name]) => advanced.has(name))
   // Fields that name a section (the Blocks theme's) sit under Shopify-style titles.
   const runs = sectionRuns(own, ([name]) => sectionOf(configFields[name]))
@@ -116,6 +129,11 @@ export default function InspectorFields({ fields }: InspectorFieldsProps) {
                 <Fragment key={`fields-${run.items[0]?.[0]}`}>{marked(run.items)}</Fragment>
               ),
             )}
+            {closing.map(({ name, box }) => (
+              <div key={name} data-inspector-field={name} className="border-t border-border pt-3.5">
+                <SectionBoxField box={box} />
+              </div>
+            ))}
           </div>
         </BlockListsProvider>
       ) : null}

@@ -11,12 +11,27 @@ const puck = {
     components: {
       Hero: { fields: { settings: SETTINGS, heading: { type: 'text' } } },
       RichText: { fields: { text: { type: 'textarea' } } },
+      BlocksFaq: {
+        fields: {
+          gap: { type: 'number', section: 'Layout' },
+          backgroundImage: { type: 'object', section: 'Appearance', box: 'background' },
+          overlay: { type: 'number', section: 'Appearance', box: 'background' },
+          colours: { type: 'object', section: 'Appearance' },
+          entranceAnimation: { type: 'select', section: 'Appearance', box: 'animation' },
+          paddingTop: { type: 'number', section: 'Padding', box: 'padding' },
+          paddingBottom: { type: 'number', section: 'Padding', box: 'padding' },
+        },
+      },
     },
   },
 }
 vi.mock('@/lib/customize-puck', async (original) => ({
   ...(await original<typeof import('@/lib/customize-puck')>()),
   useCustomizePuck: (select: (s: typeof puck) => unknown) => select(puck),
+}))
+
+vi.mock('./section-box-field', () => ({
+  default: ({ box }: { box: string }) => <p data-testid="field">[{box}]</p>,
 }))
 
 // Puck hands the override its rendered fields keyed by field name.
@@ -46,5 +61,17 @@ describe('InspectorFields', () => {
     puck.selectedItem = { type: 'RichText', props: { id: 'text-1' } } as never
     expect(draw(['text'])).toEqual(['text'])
     expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it("draws one control for a Blocks section's background, animation and padding", () => {
+    puck.selectedItem = { type: 'BlocksFaq', props: { id: 'faq-1' } } as never
+    const names = ['gap', 'backgroundImage', 'overlay', 'colours']
+    expect(draw([...names, 'entranceAnimation', 'paddingTop', 'paddingBottom'])).toEqual([
+      'gap',
+      '[background]',
+      'colours',
+      '[animation]',
+      '[padding]',
+    ])
   })
 })

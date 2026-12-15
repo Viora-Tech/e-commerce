@@ -211,7 +211,7 @@ export function blocksBrowseSections(leaves: Configs): Configs {
     ...own,
     BlocksMainCollection: block(
       'BlocksMainCollection',
-      { ...sectionGroupShape(), padding: false },
+      { ...sectionGroupShape({ animation: false }), padding: false },
       {
         ...SECTION_GROUP_DEFAULTS,
         gap: 32,

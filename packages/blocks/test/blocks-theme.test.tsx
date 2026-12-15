@@ -404,6 +404,23 @@ describe('Footer works like a group', () => {
     expect(sections).toEqual(['Layout', 'Size', 'Appearance', 'Padding'])
   })
 
+  it('pads per screen size only once a size has its own value', () => {
+    const html = footer({ paddingTop: { mobile: 16, tablet: 32, desktop: 0 } })
+    expect(html).toContain('pt-(--bk-pt) md:pt-(--bk-pt-md) lg:pt-(--bk-pt-lg)')
+    expect(html).toContain('--bk-pt:1rem;--bk-pt-md:2rem;--bk-pt-lg:0rem')
+    // The other side stays the plain number it was.
+    expect(html).toContain('padding-bottom:3rem')
+  })
+
+  it('draws a picture behind its blocks, and nothing extra without one', () => {
+    expect(footer({ backgroundImage: { url: '', alt: '' }, entranceAnimation: 'none' })).toBe(
+      BEFORE,
+    )
+    const html = footer({ backgroundImage: { url: '/desk.webp' }, overlay: 30 })
+    expect(html).toContain('src="/desk.webp"')
+    expect(html).toContain('opacity:0.3')
+  })
+
   it('lays its blocks out from the settings', () => {
     const html = footer({ direction: 'row', align: 'center', justify: 'between', wrap: true })
     expect(html).toContain(

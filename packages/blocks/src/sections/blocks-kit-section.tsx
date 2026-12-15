@@ -13,7 +13,7 @@ import {
 
 /** The kit's page section: a blank section group on a colour scheme (`KitSection`). */
 export function blocksKitSection() {
-  const shape = sectionGroupShape()
+  const shape = sectionGroupShape({ background: false })
   return {
     KitSection: kitBlock(
       'KitSection',

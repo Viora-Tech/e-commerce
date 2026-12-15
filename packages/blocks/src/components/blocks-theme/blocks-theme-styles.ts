@@ -451,8 +451,47 @@ export type SectionGroupProps = Pick<
    * keeps the saved order on a phone.
    */
   reverse?: boolean | undefined
-  paddingTop?: number | undefined
-  paddingBottom?: number | undefined
+  paddingTop?: SectionPadding | undefined
+  paddingBottom?: SectionPadding | undefined
+}
+
+/** A section's top or bottom padding in px: one number everywhere, or a value per screen size. */
+export type SectionPadding =
+  | number
+  | { mobile?: number | undefined; tablet?: number | undefined; desktop?: number | undefined }
+
+const PADDING_SIDE = {
+  top: {
+    className: 'pt-(--bk-pt) md:pt-(--bk-pt-md) lg:pt-(--bk-pt-lg)',
+    prop: 'paddingTop',
+    name: '--bk-pt',
+  },
+  bottom: {
+    className: 'pb-(--bk-pb) md:pb-(--bk-pb-md) lg:pb-(--bk-pb-lg)',
+    prop: 'paddingBottom',
+    name: '--bk-pb',
+  },
+} as const
+
+/**
+ * One side of a section's padding. A number is the inline style it always was; per screen size it
+ * is a class reading one variable per breakpoint, each falling back to the smaller screen's.
+ */
+function sectionPadding(value: SectionPadding | undefined, side: 'top' | 'bottom'): Box {
+  const { className, prop, name } = PADDING_SIDE[side]
+  if (typeof value !== 'object' || value === null)
+    return { className: '', style: { [prop]: rem(value, 240) } }
+  const mobile = value.mobile ?? 0
+  const tablet = value.tablet ?? mobile
+  const desktop = value.desktop ?? tablet
+  return {
+    className,
+    style: {
+      [name]: rem(mobile, 240) ?? '0rem',
+      [`${name}-md`]: rem(tablet, 240) ?? '0rem',
+      [`${name}-lg`]: rem(desktop, 240) ?? '0rem',
+    } as CSSProperties,
+  }
 }
 
 /**
@@ -463,7 +502,11 @@ export type SectionGroupProps = Pick<
  */
 export function sectionLayout(p: SectionGroupProps): { outer: Box; inner: Box } {
   const page = p.contentWidth !== 'full' && p.contentWidth !== 'wide'
-  const padding = { paddingTop: rem(p.paddingTop, 240), paddingBottom: rem(p.paddingBottom, 240) }
+  const top = sectionPadding(p.paddingTop, 'top')
+  const bottom = sectionPadding(p.paddingBottom, 'bottom')
+  const padding = { ...top.style, ...bottom.style }
+  const box = p.contentWidth === 'wide' ? WIDE_INNER : FOOTER_INNER
+  const width = page || p.contentWidth === 'wide' ? box.className : 'w-full'
   const inner = [
     'flex',
     DIRECTION[directionOf(p)],
@@ -475,11 +518,10 @@ export function sectionLayout(p: SectionGroupProps): { outer: Box; inner: Box } 
   const gap = rem(p.gap, 240)
   const flow = flowExtras(p, directionOf(p), gap)
   return {
-    outer: page
-      ? { className: FOOTER_INNER.className, style: { ...FOOTER_INNER.style, ...padding } }
-      : p.contentWidth === 'wide'
-        ? { className: WIDE_INNER.className, style: { ...WIDE_INNER.style, ...padding } }
-        : { className: 'w-full', style: padding },
+    outer: {
+      className: [width, top.className, bottom.className].filter(Boolean).join(' '),
+      style: width === 'w-full' ? padding : { ...box.style, ...padding },
+    },
     inner: {
       className: [...inner, flow.className].filter(Boolean).join(' '),
       style: { gap, ...flow.style },

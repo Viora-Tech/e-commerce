@@ -84,7 +84,7 @@ export function blocksSearchSections(leaves: Configs): Configs {
     ...own,
     BlocksMainSearch: block(
       'BlocksMainSearch',
-      { ...sectionGroupShape(), padding: false },
+      { ...sectionGroupShape({ animation: false }), padding: false },
       {
         ...SECTION_GROUP_DEFAULTS,
         gap: 32,

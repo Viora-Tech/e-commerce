@@ -24,6 +24,8 @@ type BackgroundFieldProps = {
   maxOverlay: number
   /** The section's colour scheme, whose colours the theme colours take. */
   schemeId?: string | undefined
+  /** Off where a colour is only kept by its code (the Blocks theme): no "follow the theme" row. */
+  themeColours?: boolean | undefined
   /** Colour, picture and overlay, several of them in one edit (one undo step). */
   onPatch: (patch: Record<string, unknown>) => void
 }
@@ -65,6 +67,7 @@ export default function BackgroundField({
   overlay,
   maxOverlay,
   schemeId,
+  themeColours = true,
   onPatch,
 }: BackgroundFieldProps) {
   // Hooks
@@ -122,33 +125,35 @@ export default function BackgroundField({
             placeholder={copy.pickColour}
             onChange={handleColour}
           />
-          <div className="flex flex-col gap-1.5">
-            <p className="text-xs leading-4 text-muted-foreground">{copy.followsTheme}</p>
-            <div
-              role="radiogroup"
-              aria-label={copy.followsTheme}
-              className="flex flex-wrap gap-1.5"
-            >
-              {TOKENS.map((token) => (
-                // biome-ignore lint/a11y/useSemanticElements: a styled chip in a radio group; a native radio input cannot carry this look.
-                <button
-                  key={token}
-                  type="button"
-                  role="radio"
-                  aria-checked={colour === token}
-                  onClick={() => handleColour(token)}
-                  className={cn(SWATCH_CHIP, swatchChipState(colour === token))}
-                >
-                  <span
-                    aria-hidden
-                    className="size-4 shrink-0 rounded-full ring-1 ring-border ring-inset"
-                    style={{ backgroundColor: swatch[token] }}
-                  />
-                  {copy.backgroundTokens[token]}
-                </button>
-              ))}
+          {themeColours ? (
+            <div className="flex flex-col gap-1.5">
+              <p className="text-xs leading-4 text-muted-foreground">{copy.followsTheme}</p>
+              <div
+                role="radiogroup"
+                aria-label={copy.followsTheme}
+                className="flex flex-wrap gap-1.5"
+              >
+                {TOKENS.map((token) => (
+                  // biome-ignore lint/a11y/useSemanticElements: a styled chip in a radio group; a native radio input cannot carry this look.
+                  <button
+                    key={token}
+                    type="button"
+                    role="radio"
+                    aria-checked={colour === token}
+                    onClick={() => handleColour(token)}
+                    className={cn(SWATCH_CHIP, swatchChipState(colour === token))}
+                  >
+                    <span
+                      aria-hidden
+                      className="size-4 shrink-0 rounded-full ring-1 ring-border ring-inset"
+                      style={{ backgroundColor: swatch[token] }}
+                    />
+                    {copy.backgroundTokens[token]}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+          ) : null}
         </>
       ) : null}
       {mode === 'image' ? (
