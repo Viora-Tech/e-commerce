@@ -164,6 +164,8 @@ export const ThemeSchema = z.object({
       type: z.enum(['drawer', 'page']),
       /** "Add ₹X more for free shipping", when a shipping rate is free above an amount. */
       freeShippingBar: z.boolean(),
+      /** A note box in the cart drawer and on the cart page; unset is off. */
+      orderNote: z.boolean().optional(),
     })
     .default(DEFAULT_CART),
   /** Theme settings → Social media: the store's profiles, used wherever a section shows socials. */
@@ -183,6 +185,10 @@ export const ThemeSchema = z.object({
     .object({
       logo: MediaRefSchema.nullable(),
       logoWidth: z.number().int().min(60).max(320),
+      /** The logo's width on a phone; unset keeps `logoWidth` there too. */
+      logoWidthPhone: z.number().int().min(60).max(320).optional(),
+      /** Drawn instead of `logo` on dark pages, while dark mode is on; unset keeps the main one. */
+      logoDark: MediaRefSchema.nullable().optional(),
       favicon: MediaRefSchema.nullable(),
     })
     .default(DEFAULT_BRAND),

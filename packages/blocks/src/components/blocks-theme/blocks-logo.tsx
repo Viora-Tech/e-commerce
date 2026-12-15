@@ -3,7 +3,12 @@ import { blocksThemeContent as copy } from '../../data/blocks-theme'
 import { BK } from './blocks-theme-styles'
 
 /** The store's own name and logo (`loadBrand`), what a Logo block falls back to. */
-export type BlocksBrand = { name: string; logoUrl: string | null }
+export type BlocksBrand = {
+  name: string
+  logoUrl: string | null
+  /** The theme's logo for dark pages, while dark mode is on. */
+  logoDarkUrl?: string | null | undefined
+}
 
 export type BlocksLogoProps = {
   id?: string | undefined
@@ -55,7 +60,8 @@ export default function BlocksLogo({
       : { width: rem(wide) }
   ) as CSSProperties
   const look = boxed ? BOXED : 'h-auto'
-  const dark = darkImage?.url || ''
+  // The theme's dark logo stands in only where its main logo does, never beside a picked image.
+  const dark = darkImage?.url || (image?.url ? '' : resolved?.logoDarkUrl) || ''
 
   return (
     <a

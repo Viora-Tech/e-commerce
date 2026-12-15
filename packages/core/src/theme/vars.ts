@@ -81,6 +81,8 @@ export function themeLayoutVars(theme: Theme): CssVars {
     '--card-ratio': CARD_RATIO[cards.imageRatio],
     '--logo-width': rem(brand.logoWidth),
   }
+  // Only when the merchant set one: the header reads `--logo-width` on phones otherwise.
+  if (brand.logoWidthPhone) vars['--logo-width-phone'] = rem(brand.logoWidthPhone)
   for (const [name, px] of Object.entries(SECTION_STEPS)) {
     vars[name] = rem(px * layout.sectionSpacing)
   }

@@ -36,6 +36,8 @@ export const cartContent = {
     label: 'Progress towards free shipping',
   },
   total: 'Total',
+  /** Theme settings > Cart > Order note: the box in the drawer and on the cart page. */
+  note: { label: 'Order note', placeholder: 'Anything we should know about this order?' },
   /** After "Buy again", the order's items that could not go in the cart (#162). */
   reorderSkipped: {
     heading:

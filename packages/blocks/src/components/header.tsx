@@ -16,7 +16,13 @@ type HeaderProps = {
   storeName: string
   /** The merchant's logo from the theme; the store name as text when unset. */
   /** `height` keeps the file's aspect ratio at `width`, so the header reserves its space before the logo loads (no layout shift). */
-  logo?: { url: string; width: number; height?: number | undefined } | null
+  logo?: {
+    url: string
+    width: number
+    height?: number | undefined
+    /** The theme's second logo, shown instead on dark pages (section-header.css swaps them). */
+    darkUrl?: string | undefined
+  } | null
   links: NavLink[]
   themeMode: ThemeMode
   showThemeToggle: boolean
@@ -64,13 +70,22 @@ export default function Header({
           </div>
           <a href="/" className="header__logo">
             {logo ? (
-              <img
-                src={logo.url}
-                alt={storeName}
-                width={logo.width}
-                height={logo.height}
-                className="header__logo-image header__logo-image--sized"
-              />
+              <>
+                <img
+                  src={logo.url}
+                  alt={storeName}
+                  width={logo.width}
+                  height={logo.height}
+                  className={`header__logo-image header__logo-image--sized${logo.darkUrl ? ' header__logo-image--light' : ''}`}
+                />
+                {logo.darkUrl ? (
+                  <img
+                    src={logo.darkUrl}
+                    alt={storeName}
+                    className="header__logo-image header__logo-image--sized header__logo-image--dark"
+                  />
+                ) : null}
+              </>
             ) : (
               <span className="header__logo-text">{storeName}</span>
             )}

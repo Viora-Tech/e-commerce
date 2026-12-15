@@ -4,6 +4,7 @@ import { CART_ADDED_EVENT, Icon, useFormatCart, useMarketPricing } from '@commer
 import { useEffect, useRef, useState, useTransition } from 'react'
 import { cartContent as content } from '@/data/cart'
 import { cartDrawerAction, setQuantityAction } from '@/lib/cart-actions'
+import CartNote from './cart-note'
 import FreeShippingProgress from './free-shipping-progress'
 
 type Drawer = Awaited<ReturnType<typeof cartDrawerAction>>
@@ -11,6 +12,8 @@ type Drawer = Awaited<ReturnType<typeof cartDrawerAction>>
 type CartDrawerProps = {
   /** Theme settings → Cart → "Free shipping bar". */
   freeShippingBar: boolean
+  /** Theme settings → Cart → "Order note". */
+  orderNote: boolean
 }
 
 /** How long the slide-out runs before the dialog really closes (section-cart.css). */
@@ -21,7 +24,7 @@ const CLOSE_MS = 320
  * side instead of leaving the page (the theme's own drawer styles, section-cart.css). Quantities
  * change in place; Check out and View cart lead on. Without JavaScript the bag stays a link.
  */
-export default function CartDrawer({ freeShippingBar }: CartDrawerProps) {
+export default function CartDrawer({ freeShippingBar, orderNote }: CartDrawerProps) {
   // Hooks
   const money = useFormatCart()
   const pricing = useMarketPricing()
@@ -185,6 +188,7 @@ export default function CartDrawer({ freeShippingBar }: CartDrawerProps) {
               </ul>
             </div>
             <div className="cart-drawer__footer">
+              {orderNote ? <CartNote /> : null}
               <div className="cart-drawer__total">
                 <div className="cart-drawer__total-text">
                   <span className="cart-drawer__total-label">{content.subtotal}</span>

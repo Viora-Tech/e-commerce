@@ -56,6 +56,7 @@ import { storeRead } from './store-cache'
 import { inStore } from './store-context'
 import { layoutData } from './store-layout'
 import { readPreview } from './storefront-gate'
+import { darkLogoUrl } from './theme-logo'
 
 type TemplateOptions = {
   /** The resource's assigned alternate (`product.template_suffix`); blank for the default. */
@@ -184,13 +185,16 @@ export async function blocksConfig(storeId: string, read: ReturnType<typeof read
           layoutData(storeId),
           requestTheme(storeId),
         ])
-        const logoUrl = themeId
-          ? await read(
-              `theme-logo|${themeId}`,
-              async (tx) => (await getTheme(tx, themeId))?.settings.brand.logo?.url ?? null,
-            )
-          : null
-        return { name: current?.name ?? '', logoUrl }
+        const logos = themeId
+          ? await read(`theme-logos|${themeId}`, async (tx) => {
+              const settings = (await getTheme(tx, themeId))?.settings
+              return {
+                logoUrl: settings?.brand.logo?.url ?? null,
+                logoDarkUrl: (settings && darkLogoUrl(settings)) ?? null,
+              }
+            })
+          : { logoUrl: null }
+        return { name: current?.name ?? '', ...logos }
       },
       // The Reviews app's sections: published reviews only, null without the app.
       loadReviews: (query) =>

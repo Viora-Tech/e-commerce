@@ -38,6 +38,33 @@ function rememberToken(token: string): void {
  */
 const loadTheme = () => import('@commerce/core/theme')
 
+/**
+ * The header's logo is markup, not a variable: the picked pictures go in here, so a change shows
+ * before it is saved. A first logo (the header showed the store's name) comes with the save.
+ */
+function paintLogo(theme: Theme): void {
+  const dark = theme.darkMode.enabled ? theme.brand.logoDark?.url : undefined
+  for (const main of document.querySelectorAll<HTMLImageElement>(
+    '.header__logo > img.header__logo-image--sized:not(.header__logo-image--dark)',
+  )) {
+    const url = theme.brand.logo?.url
+    if (url && main.getAttribute('src') !== url) {
+      main.removeAttribute('height')
+      main.src = url
+    }
+    const second = main.parentElement?.querySelector<HTMLImageElement>('.header__logo-image--dark')
+    main.classList.toggle('header__logo-image--light', Boolean(dark))
+    // The store's own element may be React's: hidden, never removed.
+    if (second) second.style.display = dark ? '' : 'none'
+    if (!dark) continue
+    const image = second ?? main.parentElement?.appendChild(new Image())
+    if (!image) continue
+    image.className = 'header__logo-image header__logo-image--sized header__logo-image--dark'
+    image.alt = main.alt
+    if (image.getAttribute('src') !== dark) image.src = dark
+  }
+}
+
 /** Paints a draft exactly as the server would: the same CSS, attributes and mode. */
 function paint(
   { themeToCss, themeRootAttrs }: Awaited<ReturnType<typeof loadTheme>>,
@@ -56,6 +83,7 @@ function paint(
     root.setAttribute(name, value)
   }
   root.setAttribute('data-theme', mode)
+  paintLogo(theme)
 }
 
 /**
