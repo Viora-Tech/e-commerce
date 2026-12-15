@@ -1,12 +1,13 @@
 #!/usr/bin/env bun
 /**
- * Converts Waimers' home sections, one at a time, from Liquid to Blocks trees (a `KitSection`
- * holding groups and blocks) in the LOCAL "Waimers native (draft)" theme only. Each converted
+ * Converts Waimers' home sections (or its header's and footer's, with `--template`), one at a
+ * time, from Liquid to Blocks trees (a `KitSection` holding groups and blocks) in the LOCAL "Waimers native (draft)" theme only. Each converted
  * section goes in right after its Liquid original, which is hidden (kept, so the live look stays
  * one click away and `shot-diff.ts` can compare); `--finish` deletes the hidden originals that
  * have a converted twin. Saved through the same draft-then-save path Customize uses.
  *
  *   bun run --env-file=.env scripts/waimers-native/convert-home.ts --only ships_today [--apply]
+ *   bun run --env-file=.env scripts/waimers-native/convert-home.ts --template footer --only footer
  *   bun run --env-file=.env scripts/waimers-native/convert-home.ts --finish [--apply]
  *
  * Refuses a database that is not on localhost and any theme but the draft. Dry run (prints the
@@ -44,12 +45,18 @@ const arg = (name: string) => {
   return i >= 0 ? process.argv[i + 1] : undefined
 }
 
+/** The templates it converts: the home page and the two drawn around every page. */
+const TEMPLATES = ['home', 'header', 'footer'] as const
+type Template = (typeof TEMPLATES)[number]
+
 const twinId = (key: string) => `KitSection-wm-${key}`
 
 async function main() {
   const env = loadEnv(process.env)
   const apply = process.argv.includes('--apply')
   const finish = process.argv.includes('--finish')
+  const template = (arg('template') ?? 'home') as Template
+  if (!TEMPLATES.includes(template)) throw new Error(`convert-home: no template "${template}"`)
   const only = (arg('only') ?? '').split(',').filter(Boolean)
   if (!finish && only.length === 0)
     throw new Error('convert-home: give --only <sectionKey> or --finish')
@@ -65,13 +72,13 @@ async function main() {
     const draft = (await listThemes(tx)).find((t) => t.name === DRAFT_NAME && t.role !== 'main')
     if (!draft) throw new Error('convert-home: run seed-draft.ts --apply first')
     const files = await readThemeFiles(tx, draft.id)
-    const loaded = await loadTemplate(tx, draft.id, 'home', '', {})
-    const edited = await loadTemplate(tx, draft.id, 'home', '', { withDraft: true })
+    const loaded = await loadTemplate(tx, draft.id, template, '', {})
+    const edited = await loadTemplate(tx, draft.id, template, '', { withDraft: true })
     // Opening Customize can save a draft of looked-up numbers and filled-in defaults; nobody's edit.
     const edits = edited.draft ? pageEdits(loaded.data, edited.data, blockDefaults) : []
     if (edits.length > 0)
       throw new Error(
-        `convert-home: the home page has unsaved Customize edits; save or discard them first\n${edits.join('\n')}`,
+        `convert-home: ${template} has unsaved Customize edits; save or discard them first\n${edits.join('\n')}`,
       )
     if (edited.draft)
       console.log('replacing a Customize draft that only holds looked-up values and defaults')
@@ -85,7 +92,7 @@ async function main() {
     }
     for (const key of only) {
       const i = content.findIndex((s) => s.type === 'LiquidSection' && s.props.sectionKey === key)
-      if (i < 0) throw new Error(`convert-home: no Liquid section "${key}" on home`)
+      if (i < 0) throw new Error(`convert-home: no Liquid section "${key}" on ${template}`)
       const original = content[i] as Node
       const type = String(original.props.sectionType)
       const convert = CONVERTERS[type]
@@ -104,9 +111,9 @@ async function main() {
       console.log(`dry run: ${content.length} sections; add --apply to save`)
       return
     }
-    await saveTemplateDraft(tx, storeId, { themeId: draft.id, template: 'home', suffix: '', data })
-    const saved = await commitTemplateDraft(tx, { themeId: draft.id, template: 'home', suffix: '' })
-    console.log(saved ? `saved home: ${content.length} sections` : 'nothing changed')
+    await saveTemplateDraft(tx, storeId, { themeId: draft.id, template, suffix: '', data })
+    const saved = await commitTemplateDraft(tx, { themeId: draft.id, template, suffix: '' })
+    console.log(saved ? `saved ${template}: ${content.length} sections` : 'nothing changed')
   })
   process.exit(0)
 }
