@@ -6,7 +6,7 @@ import type { MediaImage } from '../../types'
 import Icon from '../icon'
 import Picture from '../picture'
 import ProductImagePlaceholder from '../product-image-placeholder'
-import BlocksCardHint from './blocks-card-hint'
+import BlocksNoProductHint from './blocks-no-product-hint'
 import BlocksPdpRail from './blocks-pdp-rail'
 import { FRAME, GALLERY } from './blocks-pdp-styles'
 import BlocksPdpZoom from './blocks-pdp-zoom'
@@ -61,7 +61,7 @@ export default function BlocksPdpGallery({
   }
 
   // Early returns
-  if (!product) return editing ? <BlocksCardHint text={copy.hints.noProduct} /> : null
+  if (!product) return editing ? <BlocksNoProductHint /> : null
   if (images.length === 0)
     return (
       <div className={GALLERY.placeholder}>

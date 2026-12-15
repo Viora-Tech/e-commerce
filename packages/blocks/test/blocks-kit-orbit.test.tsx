@@ -34,6 +34,33 @@ describe('Orbit', () => {
     expect(orbitProduct(products.slice(0, 2), 'daily', 'x', 0)).toBeNull()
   })
 
+  it('never shows one product twice while the collection has another', async () => {
+    const config = createBlocksConfig(async () => products, {
+      loadProduct: async (handle: string) => product(handle),
+    })
+    const components = config.components as unknown as Record<string, ComponentConfig>
+    const place = (id: string, props = {}) => ({
+      type: 'KitOrbitItem',
+      props: { id, collection: 'all', picks: 'first', productHandle: '', ...props },
+    })
+    const shown = async (content: ReturnType<typeof place>[]) => {
+      const parent = { type: 'KitOrbit', props: { id: 'orbit', content } }
+      const done = await Promise.all(
+        content.map((item) =>
+          components.KitOrbitItem?.resolveData?.(item as never, { parent } as never),
+        ),
+      )
+      return done.map((d) => (d?.props as { resolved?: CardProduct } | undefined)?.resolved?.handle)
+    }
+    expect(await shown([place('1'), place('2')])).toEqual(['a', 'b'])
+    // A product named on a later place counts too; once all are shown, they start again.
+    expect(await shown([place('1'), place('2', { productHandle: 'a' }), place('3')])).toEqual([
+      'b',
+      'a',
+      'a',
+    ])
+  })
+
   it('leaves no empty circle on the live page', () => {
     expect(renderToStaticMarkup(<KitOrbitItem />)).toBe('')
     expect(renderToStaticMarkup(<KitOrbitItem editing />)).toContain('data-orbit')

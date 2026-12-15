@@ -2,7 +2,7 @@
 
 import { blocksProductContent as copy } from '../../data/blocks-theme-product'
 import Price from '../price'
-import BlocksCardHint from './blocks-card-hint'
+import BlocksNoProductHint from './blocks-no-product-hint'
 import { PDP_PRICE } from './blocks-pdp-styles'
 import { useProductScope } from './blocks-product-scope'
 
@@ -32,7 +32,7 @@ export default function BlocksPdpPrice({
   const { product, variant } = useProductScope()
 
   // Early returns
-  if (!product) return editing ? <BlocksCardHint text={copy.hints.noProduct} /> : null
+  if (!product) return editing ? <BlocksNoProductHint /> : null
   if (!variant) return null
 
   // Render logic

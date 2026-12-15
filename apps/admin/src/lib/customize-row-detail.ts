@@ -70,16 +70,21 @@ function blockWords(props: Record<string, unknown>): string {
   return ''
 }
 
-/** A store menu, as far as naming a Menu block needs it. */
+/** A store menu or collection, as far as naming a block needs it. */
 type MenuTitle = { handle: string; title: string }
+
+/** Blocks with no words of their own, named by the product or collection they show. */
+const SHOWS_PRODUCT = new Set(['KitOrbitItem', 'KitProduct'])
 
 /**
  * What the block shows, as one line ('' when it shows nothing worth naming: a group, a divider,
- * an empty text). `menus` names a Menu block by its store menu's title.
+ * an empty text). `menus` names a Menu block by its store menu's title, `collections` a block that
+ * shows a product out of a collection.
  */
 export function blockDetail(
   block: TemplateSection,
   menus: readonly MenuTitle[] | null | undefined,
+  collections?: readonly MenuTitle[] | null | undefined,
 ): string {
   const props = (block.props ?? {}) as Record<string, unknown>
   if (typeof props.menu === 'string' && props.menu.trim()) {
@@ -89,6 +94,11 @@ export function blockDetail(
   }
   const own = blockWords(props)
   if (own) return own
+  if (SHOWS_PRODUCT.has(block.type)) {
+    const handle = typeof props.collection === 'string' ? props.collection.trim() : ''
+    const title = collections?.find((c) => c.handle === handle)?.title
+    return productName(props) || (title ? plainText(title) : '')
+  }
   for (const key of IMAGE_KEYS) {
     const words = imageDetail(props[key])
     if (words) return words
@@ -100,7 +110,11 @@ export function blockDetail(
 function productName(props: Record<string, unknown>): string {
   const handle = typeof props.productHandle === 'string' ? props.productHandle.trim() : ''
   if (!handle) return ''
-  const title = (props.resolved as { title?: unknown } | null | undefined)?.title
+  const found = props.resolved as
+    | { title?: unknown; product?: { title?: unknown } }
+    | null
+    | undefined
+  const title = found?.title ?? found?.product?.title
   if (typeof title === 'string' && title.trim()) return plainText(title)
   const words = handle.replace(/-+/g, ' ').trim()
   return words.charAt(0).toUpperCase() + words.slice(1)
@@ -141,8 +155,9 @@ export function rowDetail(
   name: string,
   block: TemplateSection,
   menus: readonly MenuTitle[] | null | undefined,
+  collections?: readonly MenuTitle[] | null | undefined,
 ): string | null {
-  const detail = blockDetail(block, menus)
+  const detail = blockDetail(block, menus, collections)
   if (!detail || detail.toLowerCase() === name.trim().toLowerCase()) return null
   return detail
 }

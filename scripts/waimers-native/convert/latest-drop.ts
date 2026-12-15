@@ -55,7 +55,7 @@ export function latestDrop(p: LiquidProps, ctx: Ctx): Node {
         ]
       : []),
     ...(deadline
-      ? [n('KitCountdown', { mode: 'deadline', deadline, look: 'boxes', before: '{time}' })]
+      ? [n('KitCountdown', { mode: 'deadline', deadline, look: 'tiles', before: '{time}' })]
       : []),
     n(
       'BlocksGroup',

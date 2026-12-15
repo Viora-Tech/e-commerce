@@ -38,6 +38,18 @@ describe('Layers row detail', () => {
     expect(blockDetail(block('BlocksGroup', { content: [] }), null)).toBe('')
   })
 
+  it('names an orbit place by its product, else its collection', () => {
+    const collections = [{ handle: 'glass-mousepads', title: 'Glass Mousepads' }]
+    const name = (props: Record<string, unknown>) =>
+      rowDetail('Orbit product', block('KitOrbitItem', props), null, collections)
+    expect(name({ collection: 'glass-mousepads', resolved: { title: 'Pad' } })).toBe(
+      'Glass Mousepads',
+    )
+    expect(name({ collection: 'all', productHandle: 'pulsar-x2' })).toBe('Pulsar x2')
+    expect(name({ productHandle: 'x', resolved: { title: 'Pulsar X2' } })).toBe('Pulsar X2')
+    expect(name({ collection: 'gone' })).toBeNull()
+  })
+
   it('leaves the detail out when it repeats the name', () => {
     expect(rowDetail('Shop', block('BlocksMenu', { menu: 'x', heading: 'Shop' }), null)).toBeNull()
     expect(rowDetail('Heading', block('BlocksHeading', { text: 'Hi' }), null)).toBe('Hi')

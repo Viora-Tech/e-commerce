@@ -64,6 +64,7 @@ export const blocksKitContent = {
     look: 'Look',
     text: 'Text',
     boxes: 'Boxes',
+    tiles: 'Big boxes',
     strip: 'Strip line',
     content: 'Blocks',
     perView: 'Slides in view on a computer',
@@ -184,7 +185,7 @@ export const blocksKitContent = {
     none: 'None',
     bigTitle: 'Large bold title',
     orbitSeconds: 'Seconds for one turn',
-    orbitCollection: 'Collection to choose from (its handle, like all)',
+    orbitCollection: 'Collection to choose from',
     orbitProduct: 'Or always this product',
     picks: 'Shows',
     picksDaily: 'Another each day',
@@ -214,7 +215,7 @@ export const blocksKitContent = {
   stock: { text: '{count} products in stock', sample: 85 },
   productLink: 'Shop now',
   headline: { text: 'Find your perfect [match]', words: '' },
-  product: { hint: 'Choose a product for this block.' },
+  product: { hint: 'Choose a product in the settings of this Product block.' },
   carousel: { previous: 'Previous slide', next: 'Next slide', goTo: 'Go to slide {n}' },
   /** What a new Tab or Accordion row is called. */
   tab: (n: number) => `Tab ${n}`,
@@ -280,6 +281,7 @@ export const blocksKitContent = {
     /** Stands in for the time until the page is live, as the theme does. */
     placeholder: '…',
     units: { d: 'd', h: 'h', m: 'm', s: 's' },
+    words: { d: 'Days', h: 'Hrs', m: 'Min', s: 'Sec' },
     before: 'Ships today if you order in the next {time}',
     after: '',
   },

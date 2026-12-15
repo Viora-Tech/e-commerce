@@ -21,34 +21,79 @@ const textSum = (value: string) =>
 
 /**
  * The product a place shows out of the in stock ones that have a picture: the first, or another
- * each day. Places with the same collection start apart by their own id, so they rarely match.
+ * each day. A product in `taken` is passed over while the collection has another.
  */
 export function orbitProduct(
   products: CardProduct[],
   picks: unknown,
   id: string,
   now: number,
+  taken: ReadonlySet<string> = new Set(),
 ): CardProduct | null {
   const ready = products.filter((p) => p.available > 0 && p.images[0])
-  if (picks === 'first') return ready[0] ?? null
-  return ready[(Math.floor(now / DAY_MS) + textSum(id)) % ready.length] ?? null
+  const start = picks === 'first' ? 0 : (Math.floor(now / DAY_MS) + textSum(id)) % ready.length
+  const turn = [...ready.slice(start), ...ready.slice(0, start)]
+  return turn.find((p) => !taken.has(p.handle)) ?? turn[0] ?? null
 }
+
+type Place = { type?: string; props: Record<string, unknown> }
+type Found = Map<string, CardProduct | null>
 
 /** Orbit (products circling a middle), its products, and the Headline with a marked word. */
 export function blocksKitOrbit(loaders: {
   loadProducts?: ProductLoader | undefined
   loadProduct?: SingleProductLoader | undefined
 }) {
-  const find = async (props: Record<string, unknown>) => {
-    const handle = String(props.productHandle ?? '').trim()
-    const collectionHandle = String(props.collection ?? '').trim() || 'all'
-    try {
-      if (handle) return (await loaders.loadProduct?.(handle)) ?? null
-      const products = (await loaders.loadProducts?.({ collectionHandle, limit: CHOICE })) ?? []
-      return orbitProduct(products, props.picks, String(props.id ?? ''), Date.now())
-    } catch {
-      return null
+  const word = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
+  const one = (handle: string) =>
+    Promise.resolve(loaders.loadProduct?.(handle) ?? null).catch(() => null)
+  const many = (collectionHandle: string) =>
+    Promise.resolve(loaders.loadProducts?.({ collectionHandle, limit: CHOICE }) ?? []).catch(
+      () => [],
+    )
+
+  /** Every place of one Orbit at once: the named products first, then one more for each place. */
+  const findAll = async (places: Place[]): Promise<Found> => {
+    const found: Found = new Map()
+    const lists = new Map<string, Promise<CardProduct[]>>()
+    const open = places.filter((p) => !word(p.props.productHandle))
+    for (const p of open) {
+      const handle = word(p.props.collection) || 'all'
+      if (!lists.has(handle)) lists.set(handle, many(handle))
     }
+    const named = places.filter((p) => word(p.props.productHandle))
+    const products = await Promise.all(named.map((p) => one(word(p.props.productHandle))))
+    named.forEach((p, i) => {
+      found.set(String(p.props.id), products[i] ?? null)
+    })
+    const taken = new Set(products.flatMap((p) => (p ? [p.handle] : [])))
+    for (const p of open) {
+      const list = (await lists.get(word(p.props.collection) || 'all')) ?? []
+      const id = String(p.props.id)
+      const product = orbitProduct(list, p.props.picks, id, Date.now(), taken)
+      if (product) taken.add(product.handle)
+      found.set(id, product)
+    }
+    return found
+  }
+
+  // The places of one Orbit resolve one by one but share this answer, so no two show one product.
+  const orbits = new WeakMap<object, { key: string; found: Promise<Found> }>()
+  const find = async (props: Record<string, unknown>, parent: Place | null | undefined) => {
+    const inOrbit = parent?.props.content
+    const id = String(props.id ?? '')
+    const places = (Array.isArray(inOrbit) ? (inOrbit as Place[]) : [])
+      .filter((p) => p.type === 'KitOrbitItem' && p.props._hidden !== true)
+      .map((p) => (p.props.id === id ? { props } : p))
+    if (!parent || !places.some((p) => p.props.id === id))
+      return (await findAll([{ props }])).get(id) ?? null
+    const key = JSON.stringify(
+      places.map(({ props: p }) => [p.id, p.collection, p.picks, p.productHandle]),
+    )
+    const known = orbits.get(parent)
+    const answer = known?.key === key ? known : { key, found: findAll(places) }
+    orbits.set(parent, answer)
+    return (await answer.found).get(id) ?? null
   }
   return {
     KitOrbit: kitBlock(
@@ -68,7 +113,7 @@ export function blocksKitOrbit(loaders: {
     KitOrbitItem: kitBlock(
       'KitOrbitItem',
       {
-        collection: C(text(kf.orbitCollection)),
+        collection: C({ ...text(kf.orbitCollection), collectionPicker: true }),
         picks: C(
           segments(kf.picks, [
             ['daily', kf.picksDaily],
@@ -80,8 +125,8 @@ export function blocksKitOrbit(loaders: {
       ITEM_DEFAULTS,
       (p) => <KitOrbitItem {...(p as unknown as KitOrbitItemProps)} />,
       {
-        resolveData: async ({ props }) => ({
-          props: { ...props, resolved: await find(props) },
+        resolveData: async ({ props }, { parent }) => ({
+          props: { ...props, resolved: await find(props, parent as Place | null) },
           readOnly: { resolved: true },
         }),
       },

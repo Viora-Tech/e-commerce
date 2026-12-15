@@ -1,7 +1,6 @@
 'use client'
 
-import { blocksProductContent as copy } from '../../data/blocks-theme-product'
-import BlocksCardHint from './blocks-card-hint'
+import BlocksNoProductHint from './blocks-no-product-hint'
 import { TITLE_SIZE } from './blocks-pdp-styles'
 import { useProductScope } from './blocks-product-scope'
 import { BK } from './blocks-theme-styles'
@@ -25,7 +24,7 @@ export default function BlocksPdpTitle({
   const { product } = useProductScope()
 
   // Early returns
-  if (!product) return editing ? <BlocksCardHint text={copy.hints.noProduct} /> : null
+  if (!product) return editing ? <BlocksNoProductHint /> : null
 
   return (
     <div className="flex flex-col gap-1">

@@ -137,6 +137,7 @@ export function blocksKitSections(
           segments(kf.look, [
             ['text', kf.text],
             ['boxes', kf.boxes],
+            ['tiles', kf.tiles],
             ['strip', kf.strip],
           ]),
         ),

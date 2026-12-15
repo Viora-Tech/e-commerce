@@ -194,7 +194,7 @@ export default function SectionTreeItem({
     ownName,
     section,
     index,
-    depth > 0 ? rowDetail(ownName, section, storeMenus?.menus) : null,
+    depth > 0 ? rowDetail(ownName, section, storeMenus?.menus, storeMenus?.collections) : null,
   )
   // Imported sections keep Shopify's own blocks (above); ours turn list items into blocks.
   const ownFields = section.type === 'LiquidSection' ? undefined : fields

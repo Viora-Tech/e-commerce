@@ -50,13 +50,7 @@ export function perfectMatch(p: LiquidProps, ctx: Ctx): Node {
         },
         [
           n('KitOrbit', { seconds: 60 }, [
-            ...places.map((place) =>
-              n('KitOrbitItem', {
-                ...place,
-                _name: place.productHandle || place.collection,
-                picks: 'daily',
-              }),
-            ),
+            ...places.map((place) => n('KitOrbitItem', { ...place, picks: 'daily' })),
             n(
               'BlocksGroup',
               { _name: 'Middle', align: 'center', gap: 32, maxWidth: 420, mobileWidth: 'fill' },

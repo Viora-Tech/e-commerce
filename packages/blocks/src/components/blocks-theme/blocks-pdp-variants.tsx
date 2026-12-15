@@ -6,6 +6,7 @@ import type { ProductDetail } from '../../types'
 import Picture from '../picture'
 import BlocksCardHint from './blocks-card-hint'
 import { swatchColour } from './blocks-card-swatches'
+import BlocksNoProductHint from './blocks-no-product-hint'
 import { FINE, VARIANTS } from './blocks-pdp-styles'
 import { isColourOption, valueBuyable, variantFor } from './blocks-pdp-variant-match'
 import { useProductScope } from './blocks-product-scope'
@@ -49,7 +50,7 @@ export default function BlocksPdpVariants({
   }
 
   // Early returns
-  if (!product) return editing ? <BlocksCardHint text={copy.hints.noProduct} /> : null
+  if (!product) return editing ? <BlocksNoProductHint /> : null
   const options = product.options.filter((o) => o.values.length > 0)
   if (product.variants.length <= 1 || options.length === 0)
     return editing ? <BlocksCardHint text={copy.hints.oneVariant} /> : null

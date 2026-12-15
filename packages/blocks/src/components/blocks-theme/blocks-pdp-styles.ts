@@ -88,7 +88,7 @@ export const TITLE_SIZE = {
   medium: 'text-2xl! md:text-3xl!',
   large: 'text-3xl! md:text-4xl!',
   /** The theme's own section heading size. */
-  heading: 'text-2xl leading-[1.1]! text-balance',
+  heading: 'text-2xl leading-[1.2]! text-balance',
 }
 
 export const PDP_PRICE = {

@@ -6,7 +6,7 @@ import { variantOnPreorder } from '../../preorder-state'
 import { announceCartAdded, trackCommerce } from '../../store-actions'
 import Icon from '../icon'
 import { pickedQuantity, quantityCap } from '../product-quantity'
-import BlocksCardHint from './blocks-card-hint'
+import BlocksNoProductHint from './blocks-no-product-hint'
 import BlocksPdpNotify from './blocks-pdp-notify'
 import { BUY } from './blocks-pdp-styles'
 import { useProductScope } from './blocks-product-scope'
@@ -108,7 +108,7 @@ export default function BlocksPdpBuy({
   }
 
   // Early returns
-  if (!product) return editing ? <BlocksCardHint text={copy.hints.noProduct} /> : null
+  if (!product) return editing ? <BlocksNoProductHint /> : null
 
   // Render logic
   const preorder = isPreorder()

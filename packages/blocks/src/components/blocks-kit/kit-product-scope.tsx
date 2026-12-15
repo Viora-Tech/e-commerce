@@ -31,6 +31,7 @@ export default function KitProductScope({
       product={product}
       addToCart={addLine}
       editing={editing}
+      chosen
       rating={null}
       notify={notify && NotifyMe ? { ...notify, Form: NotifyMe } : undefined}
     >

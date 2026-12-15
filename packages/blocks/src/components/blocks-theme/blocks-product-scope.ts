@@ -30,6 +30,8 @@ export type ProductScope = {
   addToCart?: AddToCart | undefined
   buyNow?: BuyNow | undefined
   editing: boolean
+  /** Inside a Product block, which asks for its product itself when none is chosen. */
+  chosen?: boolean | undefined
   /** The product's real rating (Reviews app, else the imported one); null without reviews. */
   rating: { rating: number; count: number } | null
   /** Set when a sold out product can take names for its return (a Product block's only). */

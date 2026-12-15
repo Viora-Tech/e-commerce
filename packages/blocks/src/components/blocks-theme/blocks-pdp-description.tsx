@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { blocksProductContent as copy } from '../../data/blocks-theme-product'
 import { descriptionDoc } from '../../product-data'
 import BlocksCardHint from './blocks-card-hint'
+import BlocksNoProductHint from './blocks-no-product-hint'
 import { useProductScope } from './blocks-product-scope'
 import { BK } from './blocks-theme-styles'
 
@@ -26,7 +27,7 @@ export default function BlocksPdpDescription({
   const [open, setOpen] = useState(false)
 
   // Early returns
-  if (!product) return editing ? <BlocksCardHint text={copy.hints.noProduct} /> : null
+  if (!product) return editing ? <BlocksNoProductHint /> : null
   const doc = descriptionDoc(product.description)
   if (!doc) return editing ? <BlocksCardHint text={copy.hints.noDescription} /> : null
 

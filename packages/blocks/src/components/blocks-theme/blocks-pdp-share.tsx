@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { blocksProductContent as copy } from '../../data/blocks-theme-product'
 import Icon from '../icon'
-import BlocksCardHint from './blocks-card-hint'
+import BlocksNoProductHint from './blocks-no-product-hint'
 import { SHARE } from './blocks-pdp-styles'
 import { useProductScope } from './blocks-product-scope'
 
@@ -66,7 +66,7 @@ export default function BlocksPdpShare({
   }
 
   // Early returns
-  if (!product) return editing ? <BlocksCardHint text={copy.hints.noProduct} /> : null
+  if (!product) return editing ? <BlocksNoProductHint /> : null
 
   return (
     <div className={SHARE.root} data-slot="share">
