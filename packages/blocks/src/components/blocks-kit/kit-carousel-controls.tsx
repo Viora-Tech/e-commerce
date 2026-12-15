@@ -11,6 +11,10 @@ export type KitCarouselControlsProps = {
   intervalSeconds: number
   arrows: boolean
   dots: boolean
+  /** One row under the slides: arrow, dots, arrow. */
+  below?: boolean | undefined
+  /** One slide at a time: the others are out of reach of the keyboard and screen readers. */
+  solo?: boolean | undefined
 }
 
 /** The carousel's track: the first element of the `data-kit-carousel` box. */
@@ -26,12 +30,24 @@ function pages(track: HTMLElement): { count: number; at: number } {
 
 const ROUND = `flex size-10 cursor-pointer items-center justify-center rounded-full border-(length:--border-width) border-(--border)! bg-(--background)! text-(--foreground)! shadow-sm ${BK.focus}`
 
+const OVER = { dot: 'w-2 bg-(--border)!', dotOn: 'w-6 bg-(--foreground)!' }
+/** The row under the slides: outlined arrows either side of dots, the current one an accent bar. */
+const BELOW = {
+  row: 'mt-8 flex items-center justify-center gap-4',
+  arrow:
+    'inline-flex size-10 cursor-pointer items-center justify-center rounded-full! border! border-solid! border-(--border)! bg-transparent! p-0! text-(--foreground)! transition-colors hover:border-(--foreground)! hover:bg-(--foreground)! hover:text-(--background)!',
+  dot: 'w-2 bg-[color-mix(in_srgb,var(--foreground)_22%,transparent)]!',
+  dotOn: 'w-[1.375rem] bg-(--primary)!',
+}
+
 /** Arrows, dots and autoplay for a `KitCarousel` (it pauses on hover, focus and reduced motion). */
 export default function KitCarouselControls({
   autoplay,
   intervalSeconds,
   arrows,
   dots,
+  below = false,
+  solo = false,
 }: KitCarouselControlsProps) {
   // Hooks
   const reduce = useReducedMotion()
@@ -50,6 +66,14 @@ export default function KitCarouselControls({
       window.removeEventListener('resize', read)
     }
   }, [])
+
+  useEffect(() => {
+    const track = trackOf(ref.current)
+    if (!track || !solo) return
+    Array.from(track.children).forEach((slide, i) => {
+      ;(slide as HTMLElement).inert = i !== state.at
+    })
+  }, [solo, state.at])
 
   useEffect(() => {
     const track = trackOf(ref.current)
@@ -90,8 +114,46 @@ export default function KitCarouselControls({
 
   // Render logic
   const many = state.count > 1
+  const look = below ? BELOW : OVER
+  const dotRow = Array.from({ length: state.count }, (_, i) => (
+    <button
+      // biome-ignore lint/suspicious/noArrayIndexKey: one dot per page, in order.
+      key={i}
+      type="button"
+      aria-label={copy.carousel.goTo.replace('{n}', String(i + 1))}
+      aria-current={i === state.at || undefined}
+      onClick={() => handleGo(i)}
+      className={`h-2 cursor-pointer rounded-full border-0! p-0 transition-all ${i === state.at ? look.dotOn : look.dot} ${BK.focus}`}
+    />
+  ))
 
-  return (
+  return below ? (
+    <div ref={ref} className={many ? BELOW.row : 'hidden'}>
+      {arrows ? (
+        <button
+          type="button"
+          aria-label={copy.carousel.previous}
+          onClick={() => handleGo(state.at - 1)}
+          className={`${BELOW.arrow} ${BK.focus}`}
+        >
+          <span className="inline-flex rotate-180">
+            <Icon name="arrow" size={16} />
+          </span>
+        </button>
+      ) : null}
+      {dots ? <div className="flex items-center gap-2">{dotRow}</div> : null}
+      {arrows ? (
+        <button
+          type="button"
+          aria-label={copy.carousel.next}
+          onClick={() => handleGo(state.at + 1)}
+          className={`${BELOW.arrow} ${BK.focus}`}
+        >
+          <Icon name="arrow" size={16} />
+        </button>
+      ) : null}
+    </div>
+  ) : (
     <div ref={ref} className="contents">
       {arrows && many ? (
         <>
@@ -115,21 +177,7 @@ export default function KitCarouselControls({
           </button>
         </>
       ) : null}
-      {dots && many ? (
-        <div className="mt-4 flex justify-center gap-2">
-          {Array.from({ length: state.count }, (_, i) => (
-            <button
-              // biome-ignore lint/suspicious/noArrayIndexKey: one dot per page, in order.
-              key={i}
-              type="button"
-              aria-label={copy.carousel.goTo.replace('{n}', String(i + 1))}
-              aria-current={i === state.at || undefined}
-              onClick={() => handleGo(i)}
-              className={`h-2 cursor-pointer rounded-full border-0! p-0 transition-all ${i === state.at ? 'w-6 bg-(--foreground)!' : 'w-2 bg-(--border)!'} ${BK.focus}`}
-            />
-          ))}
-        </div>
-      ) : null}
+      {dots && many ? <div className="mt-4 flex justify-center gap-2">{dotRow}</div> : null}
     </div>
   )
 }

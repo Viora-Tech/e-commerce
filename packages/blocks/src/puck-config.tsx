@@ -18,6 +18,7 @@ import {
   sectionSettingsField,
 } from './section-settings'
 import { type BlocksKitProps, blocksKitSections } from './sections/blocks-kit'
+import type { ProductDetailLoader } from './sections/blocks-kit-product'
 import type { ProductCountLoader } from './sections/blocks-kit-store'
 import {
   type BlocksBrandLoader,
@@ -184,6 +185,8 @@ export type BlocksConfigOptions = {
    * it the count comes from `loadProducts` (at most 250) or `loadCollections`.
    */
   loadProductCount?: ProductCountLoader | undefined
+  /** One product with its variants and pictures, for the kit's Product block. */
+  loadProductDetail?: ProductDetailLoader | undefined
   /**
    * The store's opt-in theme packs (`store.apps.settings.core.themePacks`). Only decides which
    * sections the Add menu offers (`sectionCategories`); every section still renders.
@@ -335,6 +338,7 @@ export function createBlocksConfig(
           loadReviews: options.loadReviews,
           loadProducts,
           loadProductCount: options.loadProductCount,
+          loadProductDetail: options.loadProductDetail,
           loadCollections: options.loadCollections,
         }) as unknown as Pick<Config<BlockProps>['components'], keyof BlocksKitProps>),
         ...(zeroDriftProductSections() as unknown as Pick<

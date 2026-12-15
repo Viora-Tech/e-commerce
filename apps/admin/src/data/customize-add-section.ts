@@ -71,6 +71,7 @@ export const addSectionContent = {
       KitTabs: 'Tabs that each hold their own blocks, one shown at a time',
       KitTabsHeading: 'A heading that rolls through the tab names as the tabs beside it change',
       KitAccordion: 'Rows that open and close, for questions or details',
+      KitProduct: 'One product you choose, sold right there with its pictures and buy buttons',
       KitPanels: 'Tall picture panels in a row; the one under the pointer opens wide',
       KitRating: 'Your store’s star rating from the Reviews app, or one you type',
       KitReviewCards: 'Published reviews as cards, in a grid or a swiping row',

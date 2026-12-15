@@ -22,6 +22,21 @@ name, and `--live-theme <id>` picks another). Nothing is published.
   page, and its cards' add to cart works (`StoreActionsProvider`).
 - `convert-home.ts` no longer refuses a Customize draft that differs only in looked-up numbers.
 
+## Featured carousel ("Picked for you")
+
+- `scripts/waimers-native/convert/featured-carousel.ts`. Differs from live by 2.18 % on a computer
+  and 2.12 % on a phone. Seven slides are kept; the two whose products are not in the local store
+  draw nothing, as live.
+- New block: `KitProduct` (one chosen product sold on any page). The product page's own blocks
+  (gallery, title, price, options, buy buttons, share) work inside it. The storefront gives it the
+  product through `loadProductDetail`, and the Back in stock app's form through `metadata.NotifyMe`.
+- New optional settings, defaults draw as before: Carousel (arrows below with the dots), Product
+  gallery (wide shape, framed with a thumbnail rail), title (section heading size, h2), price (the
+  theme's own look), options (fine lines, picture swatches), Buy buttons (dark and tall; sold out
+  asks to be told), Share (bare icons with Telegram).
+- A sold out product takes names through the Back in stock app. The Liquid theme saved them as
+  tagged customers instead.
+
 Known: `PRICE` in `blocks-card-styles.ts` has variants such as `[&_.price__compare]` that never
 match (Tailwind reads `__` as spaces), so Card price's Size does nothing. Left alone: fixing it
 would change saved themes. All six tabs' cards are in the page (the Liquid theme fetched them when

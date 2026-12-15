@@ -9,6 +9,8 @@ import { BK } from './blocks-theme-styles'
 type BlocksPdpTitleProps = {
   size?: keyof typeof TITLE_SIZE | undefined
   showVendor?: boolean | undefined
+  /** `h2` where the page's main heading is something else (a product on the home page). */
+  level?: 'h1' | 'h2' | undefined
   editing?: boolean | undefined
 }
 
@@ -16,6 +18,7 @@ type BlocksPdpTitleProps = {
 export default function BlocksPdpTitle({
   size = 'medium',
   showVendor = false,
+  level: Tag = 'h1',
   editing = false,
 }: BlocksPdpTitleProps) {
   // Hooks
@@ -29,9 +32,9 @@ export default function BlocksPdpTitle({
       {showVendor && product.vendor ? (
         <p className={`m-0 text-sm ${BK.muted}`}>{product.vendor}</p>
       ) : null}
-      <h1 className={`${BK.heading} ${TITLE_SIZE[size] ?? TITLE_SIZE.medium} leading-tight`}>
+      <Tag className={`${BK.heading} ${TITLE_SIZE[size] ?? TITLE_SIZE.medium} leading-tight`}>
         {product.title}
-      </h1>
+      </Tag>
     </div>
   )
 }

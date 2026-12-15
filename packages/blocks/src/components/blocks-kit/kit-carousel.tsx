@@ -16,6 +16,8 @@ export type KitCarouselProps = {
   interval: number
   arrows: boolean
   dots: boolean
+  /** Arrows over the slides' edges, or in one row with the dots under them. */
+  controls?: 'over' | 'below' | undefined
   editing?: boolean | undefined
 }
 
@@ -47,6 +49,7 @@ export default function KitCarousel({
   interval,
   arrows,
   dots,
+  controls = 'over',
   editing,
 }: KitCarouselProps) {
   // Render logic
@@ -65,6 +68,8 @@ export default function KitCarousel({
         intervalSeconds={clamp(interval, 2, 30, 6)}
         arrows={arrows}
         dots={dots}
+        below={controls === 'below'}
+        solo={controls === 'below' && !editing && perView === 1 && perViewPhone === 1}
       />
     </div>
   )

@@ -1,9 +1,12 @@
 'use client'
 
 import { blocksProductContent as copy } from '../../data/blocks-theme-product'
+import { variantImageUrls } from '../../product-gallery-order'
+import type { ProductDetail } from '../../types'
+import Picture from '../picture'
 import BlocksCardHint from './blocks-card-hint'
 import { swatchColour } from './blocks-card-swatches'
-import { VARIANTS } from './blocks-pdp-styles'
+import { FINE, VARIANTS } from './blocks-pdp-styles'
 import { isColourOption, valueBuyable, variantFor } from './blocks-pdp-variant-match'
 import { useProductScope } from './blocks-product-scope'
 import { BK } from './blocks-theme-styles'
@@ -13,7 +16,17 @@ export type VariantPickerStyle = 'buttons' | 'dropdown' | 'swatches'
 type BlocksPdpVariantsProps = {
   /** Swatches paint colour options as dots; other options stay buttons. */
   look?: VariantPickerStyle | undefined
+  /** Hairline pills, and round swatches of the variant's own picture with an accent ring. */
+  fine?: boolean | undefined
   editing?: boolean | undefined
+}
+
+/** A value's own picture: the first one of a variant that has it. */
+const pictureOf = (product: ProductDetail, valueId: string) => {
+  const urls = product.variants
+    .filter((v) => v.optionValueIds.includes(valueId))
+    .flatMap((v) => variantImageUrls(v))
+  return product.images.find((i) => i.url === urls[0])
 }
 
 /**
@@ -22,6 +35,7 @@ type BlocksPdpVariantsProps = {
  */
 export default function BlocksPdpVariants({
   look = 'buttons',
+  fine = false,
   editing = false,
 }: BlocksPdpVariantsProps) {
   // Hooks
@@ -46,10 +60,14 @@ export default function BlocksPdpVariants({
         const chosen = option.values.find((v) => variant?.optionValueIds.includes(v.id))
         const swatches = look === 'swatches' && isColourOption(option.name)
         return (
-          <fieldset key={option.id} className={VARIANTS.option}>
-            <legend className={VARIANTS.legend}>
-              {option.name}
-              {chosen ? <span className={VARIANTS.chosen}>: {chosen.value}</span> : null}
+          <fieldset key={option.id} className={fine ? FINE.option : VARIANTS.option}>
+            <legend className={fine ? FINE.legend : VARIANTS.legend}>
+              {fine ? <span className={FINE.name}>{option.name}</span> : option.name}
+              {chosen ? (
+                <span className={fine ? FINE.chosen : VARIANTS.chosen}>
+                  {fine ? chosen.value : `: ${chosen.value}`}
+                </span>
+              ) : null}
             </legend>
             {look === 'dropdown' ? (
               <select
@@ -66,11 +84,12 @@ export default function BlocksPdpVariants({
                 ))}
               </select>
             ) : (
-              <div className={VARIANTS.buttons}>
+              <div className={fine && swatches ? FINE.swatches : VARIANTS.buttons}>
                 {option.values.map((v) => {
                   const on = v.id === chosen?.id
                   const gone = !valueBuyable(product, variant, option.id, v.id)
                   const colour = swatches ? swatchColour(v.value) : null
+                  const picture = fine && swatches ? pictureOf(product, v.id) : undefined
                   return swatches ? (
                     <button
                       key={v.id}
@@ -78,14 +97,22 @@ export default function BlocksPdpVariants({
                       title={v.value}
                       aria-label={v.value}
                       aria-pressed={on}
-                      className={`${VARIANTS.swatch} ${on ? 'border-(--foreground)' : 'border-(--border)'} ${gone ? 'opacity-50' : ''} ${BK.focus}`}
+                      className={
+                        fine
+                          ? `${FINE.swatch} ${on ? FINE.swatchOn : 'border-(--border)!'} ${gone ? FINE.swatchGone : ''} ${BK.focus}`
+                          : `${VARIANTS.swatch} ${on ? 'border-(--foreground)' : 'border-(--border)'} ${gone ? 'opacity-50' : ''} ${BK.focus}`
+                      }
                       onClick={() => handlePick(option.id, v.id)}
                     >
                       <span
-                        className={VARIANTS.swatchFill}
-                        style={colour ? { background: colour } : undefined}
+                        className={fine ? FINE.fill : VARIANTS.swatchFill}
+                        style={colour && !picture ? { background: colour } : undefined}
                       >
-                        {colour ? null : v.value.slice(0, 1)}
+                        {picture ? (
+                          <Picture image={picture} alt="" sizes="2.25rem" fill ariaHidden />
+                        ) : colour ? null : (
+                          v.value.slice(0, 1)
+                        )}
                       </span>
                     </button>
                   ) : (
@@ -93,7 +120,11 @@ export default function BlocksPdpVariants({
                       key={v.id}
                       type="button"
                       aria-pressed={on}
-                      className={`${VARIANTS.button} ${on ? VARIANTS.on : VARIANTS.off} ${gone ? VARIANTS.gone : ''} ${BK.focus}`}
+                      className={
+                        fine
+                          ? `${FINE.button} ${on ? VARIANTS.on : VARIANTS.off} ${gone ? FINE.gone : ''} ${gone && !on ? FINE.goneOff : ''} ${BK.focus}`
+                          : `${VARIANTS.button} ${on ? VARIANTS.on : VARIANTS.off} ${gone ? VARIANTS.gone : ''} ${BK.focus}`
+                      }
                       onClick={() => handlePick(option.id, v.id)}
                     >
                       {v.value}

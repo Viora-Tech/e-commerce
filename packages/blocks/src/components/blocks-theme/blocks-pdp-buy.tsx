@@ -4,8 +4,10 @@ import { useState, useTransition } from 'react'
 import { blocksProductContent as copy } from '../../data/blocks-theme-product'
 import { variantOnPreorder } from '../../preorder-state'
 import { announceCartAdded, trackCommerce } from '../../store-actions'
+import Icon from '../icon'
 import { pickedQuantity, quantityCap } from '../product-quantity'
 import BlocksCardHint from './blocks-card-hint'
+import BlocksPdpNotify from './blocks-pdp-notify'
 import { BUY } from './blocks-pdp-styles'
 import { useProductScope } from './blocks-product-scope'
 import { BK, BUTTON } from './blocks-theme-styles'
@@ -14,13 +16,18 @@ type BlocksPdpBuyProps = {
   showQuantity?: boolean | undefined
   showBuyNow?: boolean | undefined
   /** Add to cart filled (the accent) or outlined (with Buy now filled). */
-  addStyle?: 'default' | 'outline' | undefined
+  addStyle?: 'default' | 'outline' | 'dark' | undefined
+  /** Sold out: the Back in stock signup in place of the buttons, where the store has the app. */
+  notifyHeading?: string | undefined
+  notifyText?: string | undefined
+  showNotify?: boolean | undefined
   editing?: boolean | undefined
 }
 
 type State = 'idle' | 'added' | 'failed'
 
-const buttonClass = (look: 'default' | 'outline') => `${BUTTON.base} ${BUTTON[look]} ${BK.focus}`
+const buttonClass = (look: 'default' | 'outline' | 'dark') =>
+  `${BUTTON.base} ${look === 'dark' ? BUY.dark : BUTTON[look]} ${BK.focus}`
 
 const launching = (at: string | null | undefined) => (at ? Date.parse(at) > Date.now() : false)
 
@@ -34,10 +41,13 @@ export default function BlocksPdpBuy({
   showQuantity = true,
   showBuyNow = true,
   addStyle = 'outline',
+  showNotify = false,
+  notifyHeading = '',
+  notifyText = '',
   editing = false,
 }: BlocksPdpBuyProps) {
   // Hooks
-  const { product, variant, quantity, setQuantity, addToCart, buyNow } = useProductScope()
+  const { product, variant, quantity, setQuantity, addToCart, buyNow, notify } = useProductScope()
   const [state, setState] = useState<State>('idle')
   const [error, setError] = useState<string | null>(null)
   const [pending, start] = useTransition()
@@ -113,6 +123,7 @@ export default function BlocksPdpBuy({
           ? copy.ui.soldOut
           : null
   const inert = editing || !addToCart
+  const signup = showNotify && notify && blocked === copy.ui.soldOut
   const addLabel =
     state === 'added'
       ? copy.ui.added
@@ -122,42 +133,53 @@ export default function BlocksPdpBuy({
           ? product.preorder.buttonLabel
           : copy.ui.addToCart
   const cap = quantityCap(variant, preorder)
+  const dark = addStyle === 'dark'
+  const step = dark ? `${BUY.step} ${BUY.stepTall}` : BUY.step
 
-  return (
+  return signup ? (
+    <BlocksPdpNotify heading={notifyHeading} text={notifyText} />
+  ) : (
     <div className={BUY.root} data-slot="buy-buttons">
       <div className={BUY.row}>
         {showQuantity && !blocked ? (
-          <fieldset className={BUY.stepper} aria-label={copy.ui.quantity}>
+          <fieldset
+            className={dark ? `${BUY.stepper} ${BUY.pill}` : BUY.stepper}
+            aria-label={copy.ui.quantity}
+          >
             <button
               type="button"
-              className={BUY.step}
+              className={step}
               aria-label={copy.ui.decrease}
               disabled={count <= 1}
               onClick={() => handleStep(-1)}
             >
-              −
+              {dark ? <Icon name="minus" size={16} /> : '−'}
             </button>
-            <output className={BUY.count} aria-live="polite">
+            <output
+              className={dark ? `${BUY.count} ${BUY.countTall}` : BUY.count}
+              aria-live="polite"
+            >
               {count}
             </output>
             <button
               type="button"
-              className={BUY.step}
+              className={step}
               aria-label={copy.ui.increase}
               disabled={cap !== undefined && count >= cap}
               onClick={() => handleStep(1)}
             >
-              +
+              {dark ? <Icon name="plus" size={16} /> : '+'}
             </button>
           </fieldset>
         ) : null}
         <button
           type="button"
-          className={`${buttonClass(blocked ? 'outline' : addStyle)} ${BUY.grow}`}
+          className={`${buttonClass(blocked && !dark ? 'outline' : addStyle)} ${BUY.grow}`}
           disabled={Boolean(blocked) || pending}
           onClick={inert ? undefined : handleAdd}
           aria-live="polite"
         >
+          {dark && !blocked ? <Icon name="cart" size={16} /> : null}
           {blocked ?? addLabel}
         </button>
       </div>

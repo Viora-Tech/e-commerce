@@ -11,6 +11,8 @@ type BlocksPdpPriceProps = {
   showCompare?: boolean | undefined
   showSaving?: boolean | undefined
   showTaxNote?: boolean | undefined
+  /** The theme's own price, as its cards show it, in place of the sizes here. */
+  plain?: boolean | undefined
   editing?: boolean | undefined
 }
 
@@ -23,6 +25,7 @@ export default function BlocksPdpPrice({
   showCompare = true,
   showSaving = true,
   showTaxNote = true,
+  plain = false,
   editing = false,
 }: BlocksPdpPriceProps) {
   // Hooks
@@ -37,7 +40,7 @@ export default function BlocksPdpPrice({
 
   return (
     <div className={PDP_PRICE.root}>
-      <div className={classes}>
+      <div className={plain ? undefined : classes}>
         <Price
           pricePaise={variant.pricePaise}
           mrpPaise={showCompare ? variant.mrpPaise : null}

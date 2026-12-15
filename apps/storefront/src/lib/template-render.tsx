@@ -31,11 +31,13 @@ import { resolveAllData } from '@puckeditor/core'
 import { cookies, headers } from 'next/headers'
 import { Fragment, Suspense } from 'react'
 import ExperimentBeacon from '@/components/analytics/experiment-beacon'
+import NotifyMeForm from '@/components/product/notify-me-form'
 import RecentlyViewed from '@/components/product/recently-viewed'
 import DeferredLiquid from '@/components/theme/deferred-liquid'
 import DesignSectionSlot from '@/components/theme/design-section-slot'
 import LiquidHtml from '@/components/theme/liquid-html'
-import { CARD_PICTURES, listCardProducts } from './catalog'
+import { backInStockContext } from './back-in-stock-context'
+import { CARD_PICTURES, getProductByHandle, listCardProducts } from './catalog'
 import { collectionCards, listCollections } from './collections'
 import { requestExperiments } from './experiments'
 import { digest } from './liquid-cache'
@@ -199,6 +201,14 @@ export async function blocksConfig(storeId: string, read: ReturnType<typeof read
         read(`widget-reviews|${digest(query)}`, async (tx) => {
           const state = await reviewsState(tx, storeId)
           return state.installed ? storeWidgetReviews(tx, state.settings, query) : null
+        }),
+      // The Blocks kit's Product: a chosen product sold on any page, as its own page reads it.
+      loadProductDetail: (handle) =>
+        read(`product-detail|${handle}`, async (tx) => {
+          const product = await getProductByHandle(tx, handle)
+          if (!product) return null
+          const { installed, ...notify } = await backInStockContext(tx, storeId, product.id)
+          return { product, notify: installed ? notify : null }
         }),
       // The Blocks kit's Product count: the collection page's own numbers.
       loadProductCount: (handle, counts) =>
@@ -369,6 +379,7 @@ export async function renderTemplate(
         : undefined,
     cartActions: options.cartActions,
     newsletterAction: subscribeAction,
+    NotifyMe: NotifyMeForm,
     // Customize's canvas: blocks may show editor-only hints (a Menu block with no menu).
     designMode: preview && (await headers()).get('x-theme-design-mode') === '1',
   }

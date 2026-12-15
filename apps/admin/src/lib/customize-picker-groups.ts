@@ -24,6 +24,7 @@ export const BUILD_PARTS = [
       'KitTabsHeading',
       'KitAccordion',
       'KitPanels',
+      'KitProduct',
     ],
   },
   { id: 'proof', types: ['KitRating', 'KitReviewCards', 'KitStat', 'KitStockCount'] },

@@ -24,6 +24,7 @@ export const blocksKitContent = {
     KitSticky: 'Sticky bar',
     KitSection: 'Section',
     KitStockCount: 'Product count',
+    KitProduct: 'Product',
     KitPanels: 'Expanding panels',
     KitPanel: 'Panel',
   } as Record<string, string>,
@@ -60,6 +61,10 @@ export const blocksKitContent = {
     interval: 'Seconds per slide',
     arrows: 'Show arrows',
     dots: 'Show dots',
+    controlsPlace: 'Arrows sit',
+    overSlides: 'On the slides',
+    underSlides: 'Below, with the dots',
+    product: 'Product',
     speed: 'Seconds for one pass (higher is slower)',
     reverse: 'Scroll the other way',
     pauseOnHover: 'Stop while the pointer is on it',
@@ -158,6 +163,7 @@ export const blocksKitContent = {
   video: { empty: 'Pick a video file' },
   /** Stock count: the line, and the number the editor shows before the page is live. */
   stock: { text: '{count} products in stock', sample: 85 },
+  product: { hint: 'Choose a product for this block.' },
   carousel: { previous: 'Previous slide', next: 'Next slide', goTo: 'Go to slide {n}' },
   /** What a new Tab or Accordion row is called. */
   tab: (n: number) => `Tab ${n}`,

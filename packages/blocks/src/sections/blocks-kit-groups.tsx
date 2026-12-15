@@ -47,6 +47,12 @@ export function blocksKitGroups(): Record<GroupType, ComponentConfig> {
         interval: C({ ...num(kf.interval, 2, 30), visibleIf: { field: 'autoplay', is: true } }),
         arrows: L(yesNo(kf.arrows)),
         dots: L(yesNo(kf.dots)),
+        controls: L(
+          segments(kf.controlsPlace, [
+            ['over', kf.overSlides],
+            ['below', kf.underSlides],
+          ]),
+        ),
       },
       {
         content: [],
@@ -57,6 +63,7 @@ export function blocksKitGroups(): Record<GroupType, ComponentConfig> {
         interval: 6,
         arrows: true,
         dots: false,
+        controls: 'over',
       },
       (p) => <KitCarousel {...(p as unknown as KitCarouselProps)} />,
     ),

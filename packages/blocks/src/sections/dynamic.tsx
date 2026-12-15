@@ -1,5 +1,5 @@
 import type { ComponentConfig, Fields } from '@puckeditor/core'
-import type { ReactNode } from 'react'
+import type { ComponentType, ReactNode } from 'react'
 import EditorOverlay from '../components/editor-overlay'
 import SectionCustomCss from '../components/section-custom-css'
 import type { NewsletterAction } from '../components/sections/newsletter'
@@ -14,7 +14,7 @@ import {
   sectionSettingsField,
 } from '../section-settings'
 import type { AddToCart, BuyNow } from '../store-actions'
-import type { BlocksBrowseView, BlocksCartView, ProductDetail } from '../types'
+import type { BlocksBrowseView, BlocksCartView, NotifyMeFormProps, ProductDetail } from '../types'
 import { SCHEMES } from './framed'
 import { inlineText } from './inline-fields'
 import { mainProductDefaults, mainProductFields, showHide as yesNo } from './main-product-settings'
@@ -74,6 +74,8 @@ export type SectionMetadata = {
    * it wants, e.g. "Notify me" added outside a product page.
    */
   appBlockContext?: Record<string, unknown> | undefined
+  /** The Back in stock app's signup form, for a Product block's sold out product. */
+  NotifyMe?: ComponentType<NotifyMeFormProps> | undefined
   /**
    * The product being viewed, on a product template (the storefront product route, or
    * the Customize canvas previewing a product). Product sections (tabs, specs, size

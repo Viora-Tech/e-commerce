@@ -21,6 +21,7 @@ import {
 import { blocksKitFrames } from './blocks-kit-frames'
 import { blocksKitGroups } from './blocks-kit-groups'
 import { blocksKitPanels } from './blocks-kit-panels'
+import { blocksKitProduct, type ProductDetailLoader } from './blocks-kit-product'
 import { blocksKitSection } from './blocks-kit-section'
 import { blocksKitSocial } from './blocks-kit-social'
 import { blocksKitStore, type ProductCountLoader } from './blocks-kit-store'
@@ -58,6 +59,8 @@ export type BlocksKitOptions = {
   loadProducts?: ProductLoader | undefined
   /** A collection's products in stock or in all, counted by the store (better than the two). */
   loadProductCount?: ProductCountLoader | undefined
+  /** One product with its variants and pictures, for a Product block. */
+  loadProductDetail?: ProductDetailLoader | undefined
   /** Collections by handle, for a Product count of every product. */
   loadCollections?: CollectionLoader | undefined
 }
@@ -70,6 +73,7 @@ export function blocksKitSections(
     ...blocksKitPanels(),
     ...blocksKitSocial(options.loadReviews),
     ...blocksKitStore(options),
+    ...blocksKitProduct(options.loadProductDetail),
     ...blocksKitFrames(),
     ...blocksKitSection(),
     KitVideo: kitBlock(

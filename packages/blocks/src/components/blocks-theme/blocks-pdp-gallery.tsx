@@ -3,10 +3,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { blocksProductContent as copy } from '../../data/blocks-theme-product'
 import type { MediaImage } from '../../types'
+import Icon from '../icon'
 import Picture from '../picture'
 import ProductImagePlaceholder from '../product-image-placeholder'
 import BlocksCardHint from './blocks-card-hint'
-import { GALLERY } from './blocks-pdp-styles'
+import BlocksPdpRail from './blocks-pdp-rail'
+import { FRAME, GALLERY } from './blocks-pdp-styles'
 import BlocksPdpZoom from './blocks-pdp-zoom'
 import { useProductScope } from './blocks-product-scope'
 
@@ -17,6 +19,8 @@ type BlocksPdpGalleryProps = {
   layout?: GalleryLayout | undefined
   ratio?: GalleryRatio | undefined
   zoom?: boolean | undefined
+  /** Whole pictures inside a hairline, thumbnails between arrows, arrows on hover. */
+  framed?: boolean | undefined
   editing?: boolean | undefined
 }
 
@@ -32,6 +36,7 @@ export default function BlocksPdpGallery({
   layout = 'thumbnails',
   ratio = 'square',
   zoom = true,
+  framed = false,
   editing = false,
 }: BlocksPdpGalleryProps) {
   // Hooks
@@ -65,10 +70,32 @@ export default function BlocksPdpGallery({
     )
 
   // Render logic
-  const box = `${GALLERY.ratio[ratio] ?? GALLERY.ratio.square} ${GALLERY.media} ${ratio === 'natural' ? GALLERY.natural : ''}`
+  const box = `${GALLERY.ratio[ratio] ?? GALLERY.ratio.square} ${GALLERY.media} ${ratio === 'natural' ? GALLERY.natural : ''}${framed ? ` ${FRAME.contain}` : ''}`
+
+  const swipe = (
+    <div
+      ref={track}
+      className={`${GALLERY.track} ${layout === 'stacked' ? 'md:hidden' : ''}${framed ? ` ${FRAME.track}` : ''}`}
+      onScroll={handleScroll}
+    >
+      {images.map((img, i) => (
+        <div key={img.url} className={`${GALLERY.slide} ${box}`}>
+          <GalleryMedia
+            img={img}
+            eager={i === 0 && !framed}
+            title={product.title}
+            onZoom={zoom ? () => setZoomed(i) : undefined}
+          />
+        </div>
+      ))}
+    </div>
+  )
 
   return (
-    <div className={GALLERY.root} data-slot="product-gallery">
+    <div
+      className={framed ? `${GALLERY.root} ${FRAME.root}` : GALLERY.root}
+      data-slot="product-gallery"
+    >
       {layout === 'stacked' ? (
         <div className={GALLERY.stacked}>
           {images.map((img, i) => (
@@ -83,30 +110,30 @@ export default function BlocksPdpGallery({
           ))}
         </div>
       ) : null}
-      <div
-        ref={track}
-        className={`${GALLERY.track} ${layout === 'stacked' ? 'md:hidden' : ''}`}
-        onScroll={handleScroll}
-      >
-        {images.map((img, i) => (
-          <div key={img.url} className={`${GALLERY.slide} ${box}`}>
-            <GalleryMedia
-              img={img}
-              eager={i === 0}
-              title={product.title}
-              onZoom={zoom ? () => setZoomed(i) : undefined}
-            />
-          </div>
-        ))}
-      </div>
+      {framed ? (
+        <div className={FRAME.stage}>
+          {swipe}
+          {images.length > 1 ? (
+            <>
+              <StageArrow step={-1} at={slide} count={images.length} onGo={setSlide} />
+              <StageArrow step={1} at={slide} count={images.length} onGo={setSlide} />
+            </>
+          ) : null}
+        </div>
+      ) : (
+        swipe
+      )}
       {images.length > 1 ? (
-        <div className={GALLERY.dots} aria-hidden="true">
+        <div className={framed ? `${GALLERY.dots} ${FRAME.dots}` : GALLERY.dots} aria-hidden="true">
           {images.map((img, i) => (
             <span key={img.url} className={i === slide ? GALLERY.dotOn : GALLERY.dot} />
           ))}
         </div>
       ) : null}
-      {layout === 'thumbnails' && images.length > 1 ? (
+      {framed && images.length > 1 ? (
+        <BlocksPdpRail images={images} slide={slide} onPick={setSlide} />
+      ) : null}
+      {layout === 'thumbnails' && !framed && images.length > 1 ? (
         <div className={`${GALLERY.thumbs} hidden md:flex`}>
           {images.map((img, i) => (
             <button
@@ -133,6 +160,28 @@ export default function BlocksPdpGallery({
     </div>
   )
 }
+
+type StageArrowProps = {
+  step: 1 | -1
+  at: number
+  count: number
+  onGo: (index: number) => void
+}
+
+/** The framed look's previous or next picture, shown while the pointer is over the picture. */
+const StageArrow = ({ step, at, count, onGo }: StageArrowProps) => (
+  <button
+    type="button"
+    className={`${step < 0 ? 'left-4' : 'right-4'} ${FRAME.nav}`}
+    aria-label={step < 0 ? copy.ui.previousPicture : copy.ui.nextPicture}
+    disabled={at + step < 0 || at + step >= count}
+    onClick={() => onGo(at + step)}
+  >
+    <span className={step < 0 ? 'inline-flex rotate-180' : 'inline-flex'}>
+      <Icon name="arrow" size={16} />
+    </span>
+  </button>
+)
 
 type GalleryMediaProps = {
   img: MediaImage
