@@ -8,7 +8,7 @@
  *   bun run --env-file=.env scripts/waimers-native/shot-diff.ts \
  *     [--paths /,/pages/about] [--out <dir>] [--origin http://localhost:3100] \
  *     [--live-sel <css>] [--draft-sel <css>] [--theme <draft theme id>] \
- *     [--live-theme <theme id>] [--only desktop|phone] [--keep-fixed]
+ *     [--live-theme <theme id>] [--only desktop|phone] [--keep-fixed] [--motion]
  *
  * The live side is the imported Waimers theme ("Glide (imported)"): as published when it is the store's live theme,
  * else through its own preview token (locally another theme may be published).
@@ -183,7 +183,8 @@ async function main() {
     const ctx = await browser.newContext({
       viewport: { width: vp.width, height: vp.height },
       deviceScaleFactor: 1,
-      reducedMotion: 'reduce',
+      // `--motion`: as a visitor with motion on sees it, every animation held at its start.
+      reducedMotion: process.argv.includes('--motion') ? 'no-preference' : 'reduce',
     })
     // An answered cookie banner, so neither side draws it over the page.
     await ctx.addCookies([

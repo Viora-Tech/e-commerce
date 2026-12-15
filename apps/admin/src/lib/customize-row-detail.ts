@@ -74,7 +74,7 @@ function blockWords(props: Record<string, unknown>): string {
 type MenuTitle = { handle: string; title: string }
 
 /** Blocks with no words of their own, named by the product or collection they show. */
-const SHOWS_PRODUCT = new Set(['KitOrbitItem', 'KitProduct'])
+const SHOWS_PRODUCT = new Set(['KitOrbitItem', 'KitProduct', 'KitBrandTile'])
 
 /**
  * What the block shows, as one line ('' when it shows nothing worth naming: a group, a divider,

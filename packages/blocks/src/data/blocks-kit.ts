@@ -38,6 +38,7 @@ export const blocksKitContent = {
     KitOrbit: 'Orbit',
     KitOrbitItem: 'Orbit product',
     KitHeadline: 'Headline',
+    KitBrandTile: 'Brand tile',
   } as Record<string, string>,
   fields: {
     videoUrl: 'Video file URL',
@@ -178,6 +179,10 @@ export const blocksKitContent = {
     tall: 'Tall',
     rowHeight: 'Row height on a computer',
     tileCollection: 'Collection (its handle, like mice)',
+    brandCollection: 'Brand (its collection)',
+    brandName: "Name (blank uses the collection's)",
+    softEdges: 'Fade into both sides',
+    followScroll: 'Scrolling the page speeds it up',
     tileLink: 'Link (blank opens the collection)',
     tilePicture: "Picture (blank uses the collection's)",
     tileShade: 'Shade behind the words',
@@ -216,6 +221,7 @@ export const blocksKitContent = {
   stock: { text: '{count} products in stock', sample: 85 },
   productLink: 'Shop now',
   headline: { text: 'Find your perfect [match]', words: '' },
+  brandTile: { hint: 'Choose a brand' },
   product: { hint: 'Choose a product in the settings of this Product block.' },
   carousel: { previous: 'Previous slide', next: 'Next slide', goTo: 'Go to slide {n}' },
   /** What a new Tab or Accordion row is called. */

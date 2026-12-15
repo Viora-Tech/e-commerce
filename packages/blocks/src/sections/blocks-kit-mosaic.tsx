@@ -29,7 +29,7 @@ const tile = (size: string) => ({
 })
 
 /** A collection's own picture, else the first of its products that has one. */
-function collectionPicture(
+export function collectionPicture(
   loadProducts: ProductLoader | undefined,
   loadCollections: CollectionLoader | undefined,
 ) {

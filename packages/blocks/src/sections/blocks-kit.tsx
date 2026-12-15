@@ -4,6 +4,7 @@ import KitVideo, { type KitVideoProps } from '../components/blocks-kit/kit-video
 import { blocksKitContent as copy } from '../data/blocks-kit'
 import type { ProductLoader } from '../puck-config'
 import type { ReviewsLoader } from '../types'
+import { blocksKitBrand } from './blocks-kit-brand'
 import {
   type BlocksKitChild,
   type BlocksKitPageSection,
@@ -77,6 +78,7 @@ export function blocksKitSections(
     ...blocksKitPanels(),
     ...blocksKitMosaic(options),
     ...blocksKitOrbit(options),
+    ...blocksKitBrand(options),
     ...blocksKitSocial(options.loadReviews),
     ...blocksKitStore(options),
     ...blocksKitProduct(options.loadProductDetail),

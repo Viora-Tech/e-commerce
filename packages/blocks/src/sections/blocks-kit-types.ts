@@ -15,6 +15,7 @@ export const BLOCKS_KIT_SECTIONS = [
   'KitMosaic',
   'KitOrbit',
   'KitHeadline',
+  'KitBrandTile',
   'KitProduct',
   'KitProductPicture',
   'KitProductLink',

@@ -26,6 +26,7 @@ const SKIPS: Record<string, string> = {
   KitReviewWrite: 'a Blocks kit block that takes its place from the group around it',
   KitOrbit: 'a Blocks kit block that takes its place from the group around it',
   KitHeadline: 'a Blocks kit block that takes its place from the group around it',
+  KitBrandTile: 'a Blocks kit block that takes its place from the group around it',
   KitOrbitItem: 'a product of an Orbit, which gives it its place',
   KitTile: 'a tile of a Mosaic, which gives it its place',
   LiquidSection: "an imported Shopify section, set by its own theme's schema",

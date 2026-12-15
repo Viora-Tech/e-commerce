@@ -1,5 +1,7 @@
 import type { CSSProperties } from 'react'
 import { asSlot, cx } from '../../slot-types'
+import { SOFT_EDGES } from './brand-styles'
+import KitMarqueeMotion from './kit-marquee-motion'
 
 export type KitMarqueeProps = {
   id?: string | undefined
@@ -11,6 +13,10 @@ export type KitMarqueeProps = {
   pauseOnHover: boolean
   /** Space between blocks, in px. */
   gap: number
+  /** The row fades and blurs into both sides. */
+  softEdges?: boolean | undefined
+  /** Scrolling the page speeds it up, or turns it round; off screen it waits. */
+  followScroll?: boolean | undefined
   editing?: boolean | undefined
 }
 
@@ -29,6 +35,8 @@ export default function KitMarquee({
   reverse,
   pauseOnHover,
   gap,
+  softEdges,
+  followScroll,
   editing,
 }: KitMarqueeProps) {
   // Render logic
@@ -36,11 +44,16 @@ export default function KitMarquee({
   const style = {
     '--kit-duration': `${Math.max(4, Math.min(240, Number(speed) || 40))}s`,
     '--kit-gap': `${Math.max(0, Math.min(96, Number(gap) || 0)) / 16}rem`,
+    // The keyframes add `--gap`; each copy's own end padding already is the gap. Unset, the whole
+    // transform is invalid and the row stands still.
+    '--gap': '0rem',
   } as CSSProperties
   const motion = cx(
     MOVING,
     reverse && '[animation-direction:reverse]',
     pauseOnHover && 'group-hover:[animation-play-state:paused]',
+    followScroll && 'group-data-away:[animation-play-state:paused]',
+    softEdges && SOFT_EDGES.still,
   )
 
   return editing ? (
@@ -48,7 +61,12 @@ export default function KitMarquee({
       <Content className={cx(COPY, 'flex-wrap')} minEmptyHeight={64} />
     </div>
   ) : (
-    <div data-block-id={id} className="group flex overflow-hidden" style={style}>
+    <div
+      data-block-id={id}
+      className={cx('group flex overflow-hidden', softEdges && SOFT_EDGES.root)}
+      style={style}
+    >
+      {followScroll ? <KitMarqueeMotion /> : null}
       <div className={cx(COPY, motion)}>
         <Content className="contents" />
       </div>

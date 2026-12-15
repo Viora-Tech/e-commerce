@@ -78,6 +78,8 @@ export const addSectionContent = {
       KitPanels: 'Tall picture panels in a row; the one under the pointer opens wide',
       KitOrbit: 'Products that go slowly round a heading, or anything else you put in the middle',
       KitHeadline: 'A heading with one word marked in colour, which can roll through other words',
+      KitBrandTile:
+        'A brand’s picture over its name, linked to its collection, for a Marquee or a Grid',
       KitMosaic: 'Picture and clip tiles of different sizes that fit together, each one a link',
       KitRating: 'Your store’s star rating from the Reviews app, or one you type',
       KitReviewCards: 'Published reviews as cards, in a grid, a swiping row or a moving wall',

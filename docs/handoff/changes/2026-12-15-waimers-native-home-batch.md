@@ -128,6 +128,19 @@ name, and `--live-theme <id>` picks another). Nothing is published.
   at), Group (centre on a phone), Heading (capital letters), Text (larger, airy).
 - The theme's empty "lone fifth brand takes the whole row" rule is left out (the grid has eight).
 
+## Logo carousel ("Brands we carry")
+
+- `scripts/waimers-native/convert/logo-carousel.ts`. Differs from live by 1.6 % on a computer and
+  under 3 % on a phone, both rows held at their start (`shot-diff.ts --motion`, new: it compares what
+  a visitor with motion on sees).
+- New block `KitBrandTile` (a brand's collection picture, name and link, or your own). New optional
+  Marquee settings: fade into both sides, and scrolling the page speeds it up (off screen it waits).
+- Fixed: the Marquee block never moved. Its keyframes add `--gap`, which nothing set, so the whole
+  transform was invalid.
+- For visitors who ask for less motion the brands wrap onto rows. Live cuts the row off at both
+  sides there, so most brands cannot be seen.
+- The theme's "Logos only" and "Press" displays are not built; the converter stops on them.
+
 ## Unsaved edits and `convert-home.ts`
 
 - The script refused a draft that only the editor had written. `page-edits.ts` now leaves out
