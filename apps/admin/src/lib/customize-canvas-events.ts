@@ -55,12 +55,24 @@ type PlayRequest = { blockId: string; animation: string }
 
 const PLAY_EVENT = 'customize:play-animation'
 const FIELD_EVENT = 'customize:focus-field'
+const KEEP_EVENT = 'customize:keep-selection'
 const ASK_AI_EVENT = 'customize:ask-ai'
 
 function listen<T>(name: string, handler: (detail: T) => void): () => void {
   const listener = (e: Event) => handler((e as CustomEvent<T>).detail)
   window.addEventListener(name, listener)
   return () => window.removeEventListener(name, listener)
+}
+
+/** The selection to put back after an undo or redo (`keptSelection`). */
+type KeptSelection = { index: number; zone: string }
+
+export function requestKeepSelection(selector: KeptSelection): void {
+  window.dispatchEvent(new CustomEvent(KEEP_EVENT, { detail: selector }))
+}
+
+export function onKeepSelection(handler: (selector: KeptSelection) => void): () => void {
+  return listen(KEEP_EVENT, handler)
 }
 
 /** The inspector scrolls to the field (and focuses it, or opens its image picker). */

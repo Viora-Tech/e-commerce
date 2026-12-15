@@ -15,11 +15,11 @@ import { createCustomizeConfig } from '@/lib/customize-config'
 import { type CustomizeDoc, loadedDocs } from '@/lib/customize-doc'
 import {
   FONT_SAMPLES,
+  handlePuckAction,
   isDesktopHome,
   isSourceError,
   LOAD_TIMEOUT_MS,
   leftoverDrafts,
-  revealInserted,
   sameRef,
 } from '@/lib/customize-editor'
 import { CUSTOMIZE_OVERRIDES } from '@/lib/customize-overrides'
@@ -57,6 +57,7 @@ import SectionRemovedToast from './section-removed-toast'
 import TemplatePicker, { editorPages, type TemplateRef, templateLabel } from './template-picker'
 import ThemePanel from './theme-panel'
 import ThemeSettingsHistory from './theme-settings-history'
+import UndoSelection from './undo-selection'
 import { useCreateTemplate } from './use-create-template'
 import { useEditorMessages } from './use-editor-messages'
 
@@ -421,7 +422,7 @@ export default function CustomizeEditor({
           data={doc as unknown as Data}
           metadata={metadata}
           onChange={handleChange}
-          onAction={revealInserted}
+          onAction={handlePuckAction}
           onPublish={() => handleSave()}
           iframe={{ enabled: true, waitForStyles: true }}
           dnd={{ behavior: 'auto' }}
@@ -441,6 +442,7 @@ export default function CustomizeEditor({
             <CustomizeHotkeys />
             <ThemeSettingsHistory settings={settings} onRestore={setSettings} />
             <SectionRemovedToast />
+            <UndoSelection />
             <CustomizeLayout
               topBar={topBar}
               settings={settingsPanel}
