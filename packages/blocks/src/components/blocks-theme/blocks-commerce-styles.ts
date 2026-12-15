@@ -13,6 +13,18 @@ export const BADGE = {
   outline: 'border-(--border) bg-transparent text-(--foreground)',
 }
 
+/** A Badge that tells a state ("Shipping now"): a dot and small capitals on a tint. */
+export const STATUS_BADGE = {
+  base: 'inline-flex w-fit shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 font-(family-name:--font-heading) text-[0.6875rem] leading-normal font-semibold tracking-[0.08em] whitespace-nowrap uppercase',
+  dot: 'size-1.5 shrink-0 rounded-full bg-current',
+  tone: {
+    neutral: 'bg-[color-mix(in_srgb,var(--foreground)_8%,transparent)] text-(--muted-foreground)',
+    success:
+      'bg-[color-mix(in_srgb,var(--color-success,#1f9254)_14%,transparent)] text-(--color-success,#1f9254)',
+    accent: 'bg-[color-mix(in_srgb,var(--primary)_14%,transparent)] text-(--primary)',
+  },
+}
+
 /** The card's picture box per ratio. */
 export const CARD_RATIO = {
   square: 'aspect-square',

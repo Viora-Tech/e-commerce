@@ -4,6 +4,7 @@
  * keyframes. Only motion lives here; every look is Tailwind in the component.
  *   marquee, marquee-vertical: Magic UI Marquee (MIT), `effects/marquee.tsx`
  *   meteor-effect, fade-in:     Aceternity UI Meteors, `effects/meteors.tsx`
+ *   bk-beam:                   the Group's light round its edge, `components/blocks-theme/`
  * Reduced motion: the components never start these animations (see each file).
  */
 
@@ -50,5 +51,18 @@
 
   to {
     opacity: 1;
+  }
+}
+
+/* Group block: the angle its edge light has reached, and one turn of it. */
+@property --bk-beam-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes bk-beam {
+  to {
+    --bk-beam-angle: 360deg;
   }
 }

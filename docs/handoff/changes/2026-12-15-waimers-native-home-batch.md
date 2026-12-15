@@ -77,6 +77,16 @@ name, and `--live-theme <id>` picks another). Nothing is published.
   only replaces sides that have some), Text (paragraph size: larger, small capitals, bold small
   capitals; accent colour).
 
+## Drops teaser ("Next drops")
+
+- `scripts/waimers-native/convert/drops-teaser.ts`. Differs from live by 2.07 % on a computer and
+  0.88 % on a phone. One link breaks after "v4" where live breaks before the arrow.
+- The cards are fixed words in the page. The Liquid section draws them from the Roadmap entries
+  ticked "Show on home page" when there are any (none locally), so on the live store the two can
+  differ. No block repeats a store's own entries yet.
+- New optional settings, defaults draw as before: Group (thicker left edge, a light that runs round
+  the edge), Badge (status looks with a dot), Text (tight lines).
+
 ## Unsaved edits and `convert-home.ts`
 
 - The script refused a draft that only the editor had written. `page-edits.ts` now leaves out

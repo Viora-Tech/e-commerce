@@ -16,6 +16,10 @@ export type BlocksGroupProps = GroupLayoutProps & {
   phonePadding?: number | undefined
   /** Space between its blocks on a phone (px); blank keeps the gap. */
   phoneGap?: number | undefined
+  /** A thicker quiet line down its left edge, over its border. */
+  stripe?: boolean | undefined
+  /** A light in the accent colour that keeps going round its edge. */
+  beam?: boolean | undefined
 }
 
 const PHONE_PADDING = {
@@ -38,6 +42,11 @@ function phoneSpace(px: number | undefined, padding: GroupLayoutProps['padding']
   }
 }
 const clamp = (px: number) => Math.max(0, Math.min(px, 200))
+/** Drawn over the border as a ring: a turning sweep of colour, masked to the edge. */
+const BEAM =
+  "relative before:pointer-events-none before:absolute before:-inset-px before:rounded-[inherit] before:p-[0.09375rem] before:content-[''] before:[background:conic-gradient(from_var(--bk-beam-angle),transparent_0_76%,var(--primary)_90%,var(--ring)_100%)] before:[mask:linear-gradient(#000_0_0)_content-box_exclude,linear-gradient(#000_0_0)] motion-safe:before:animate-[bk-beam_4.5s_linear_infinite]"
+const STRIPE =
+  'border-l-[0.1875rem]! border-l-[color-mix(in_srgb,var(--foreground)_22%,transparent)]!'
 const FROSTED = 'backdrop-blur-lg backdrop-saturate-150'
 
 /**
@@ -52,13 +61,21 @@ export default function BlocksGroup({
   keepWidth,
   phonePadding,
   phoneGap,
+  stripe,
+  beam,
   ...layout
 }: BlocksGroupProps) {
   // Render logic
   const Content = asSlot(content)
   const { box: place, inner } = groupLayout(layout)
   const phone = phoneSpace(phonePadding, layout.padding)
-  const extra = [frosted ? FROSTED : '', keepWidth ? 'shrink-0' : '', phone?.className ?? '']
+  const extra = [
+    frosted ? FROSTED : '',
+    keepWidth ? 'shrink-0' : '',
+    phone?.className ?? '',
+    stripe ? STRIPE : '',
+    beam ? BEAM : '',
+  ]
     .filter(Boolean)
     .join(' ')
   const box = extra

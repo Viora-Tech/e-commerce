@@ -418,7 +418,9 @@ export const TEXT_LOOK = {
   normal: '',
   lead: 'text-base leading-normal font-normal',
   caption: 'text-xs leading-normal font-normal tracking-[0.08em] uppercase',
-  eyebrow: 'text-[0.6875rem] leading-normal font-semibold tracking-[0.12em] uppercase',
+  compact: 'text-sm leading-normal font-normal [&_strong]:font-semibold!',
+  eyebrow:
+    'font-(family-name:--font-heading) text-[0.6875rem] leading-normal font-semibold tracking-[0.12em] uppercase',
 }
 export type TypePreset = keyof typeof HEADING_SIZE
 export const presetOf = (value: unknown, fallback: TypePreset): TypePreset =>

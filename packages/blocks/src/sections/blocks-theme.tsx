@@ -183,6 +183,8 @@ export function blocksThemeSections(
           radius: inSection(S.borders, { type: 'text', label: f.radius }),
           // Added later with no default: a group saved before it draws the same.
           frosted: inSection(S.appearance, yesNo(f.frosted)),
+          stripe: inSection(S.borders, yesNo(f.stripe)),
+          beam: inSection(S.borders, yesNo(f.beam)),
           link: inSection(S.link, { type: 'text', label: f.blockLink }),
         },
       },
@@ -219,6 +221,7 @@ export function blocksThemeSections(
             S.typography,
             segments(f.textLook, [
               ['normal', f.normal],
+              ['compact', f.compact],
               ['lead', f.lead],
               ['caption', f.caption],
               ['eyebrow', f.eyebrow],

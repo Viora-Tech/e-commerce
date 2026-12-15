@@ -2,6 +2,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import KitProductLink from '../src/components/blocks-kit/kit-product-link'
 import KitProductPicture from '../src/components/blocks-kit/kit-product-picture'
+import BlocksBadge from '../src/components/blocks-theme/blocks-badge'
+import BlocksGroup from '../src/components/blocks-theme/blocks-group'
 import {
   type ProductScope,
   ProductScopeContext,
@@ -48,5 +50,22 @@ describe('a Text block with a paragraph size', () => {
       <BlocksText body="<p>Hi</p>" preset="p" look="eyebrow" tone="accent" />,
     )
     expect(eyebrow).toContain('uppercase text-(--primary)')
+  })
+})
+
+describe('a card that stands out', () => {
+  it('has a thicker edge and a light round it only when asked', () => {
+    const group = (props = {}) => renderToStaticMarkup(<BlocksGroup content={null} {...props} />)
+    expect(group({ stripe: false, beam: false })).toBe(group())
+    expect(group({ stripe: true })).toContain('border-l-[0.1875rem]!')
+    expect(group({ beam: true })).toContain('motion-safe:before:animate-[bk-beam')
+  })
+
+  it('tells a state with a dot, and keeps the other Badge looks', () => {
+    const badge = (variant?: 'success' | 'secondary') =>
+      renderToStaticMarkup(<BlocksBadge text="Shipping now" variant={variant} />)
+    expect(badge('success')).toContain('bg-current')
+    expect(badge('secondary')).not.toContain('bg-current')
+    expect(badge()).toContain('bg-(--primary)')
   })
 })
