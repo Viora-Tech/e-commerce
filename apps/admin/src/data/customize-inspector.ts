@@ -129,6 +129,9 @@ export const inspectorContent = {
       `Focal point at ${Math.round(x)}% across and ${Math.round(y)}% down. Use the arrow keys to move it.`,
     /** The focal point dialog (frame 56). */
     focalReset: 'Reset to centre',
+    focalMissing: 'This picture cannot be shown',
+    focalMissingHint:
+      'Its file is missing or did not load. Pick the picture again, then set its focal point.',
     focalDesktop: 'Desktop',
     focalPhone: 'Phone',
     focalCancel: 'Cancel',
