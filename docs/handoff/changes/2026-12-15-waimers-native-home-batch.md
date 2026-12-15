@@ -205,6 +205,21 @@ name, and `--live-theme <id>` picks another). Nothing is published.
   same stand-in picture on both sides in the browser: picture, wash and stars sit alike.
 
 
+## The whole home page against live (15 Dec)
+
+- All sixteen shown sections are converted. Page height: 13,745 px against 13,755 on a computer,
+  19,872 against 19,854 on a phone. Fifteen sections are as tall as live or within 3 px; Featured
+  carousel is 11 px shorter on a computer and 16 px taller on a phone.
+- A full-page picture of the phone page goes blank past about 16,384 px (a limit of the capture).
+  Scrolled to, the same part draws in full.
+- Requests after scrolling to the end: 176 against 268 on a computer, 185 against 220 on a phone.
+- The page's own HTML is heavier, because every tab and slide is in it from the start: 2.4 MB
+  against 0.5 MB, or 322 KB against 82 KB zipped. Tabbed products and Featured carousel make up
+  most of the markup. Measured on the dev server, so script sizes say nothing about production.
+  Worth fixing before this theme goes live: draw the tabs and slides nobody has opened later.
+- In Layers, an orbit place that draws from every product now says "All products".
+
+
 ## Unsaved edits and `convert-home.ts`
 
 - The script refused a draft that only the editor had written. `page-edits.ts` now leaves out

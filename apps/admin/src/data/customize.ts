@@ -482,6 +482,8 @@ export const customizeContent = {
     duplicate: (name: string) => `Duplicate ${name}`,
     remove: (name: string) => `Remove ${name}`,
     hidden: 'Hidden',
+    /** A block that shows a product out of every product, in Layers. */
+    allProducts: 'All products',
     empty: 'No sections here yet.',
     /** An empty template, in Layers and on the canvas (frame 36). */
     emptyPage: 'This page has no sections yet',

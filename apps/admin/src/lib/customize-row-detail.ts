@@ -161,3 +161,12 @@ export function rowDetail(
   if (!detail || detail.toLowerCase() === name.trim().toLowerCase()) return null
   return detail
 }
+
+/** The store's collections with Shopify's built-in `all` named, unless the store has its own. */
+export function withAllProducts(
+  collections: readonly MenuTitle[] | null | undefined,
+  title: string,
+): readonly MenuTitle[] {
+  const own = collections ?? []
+  return own.some((c) => c.handle === 'all') ? own : [...own, { handle: 'all', title }]
+}

@@ -261,6 +261,7 @@ export function blocksThemeSections(
         fields: {
           label: C(inlineText(f.label)),
           href: C({ type: 'text', label: f.link }),
+          newTab: C(yesNo(f.newTab)),
           variant: C(
             segments(f.style, [
               ['default', f.default],
@@ -280,7 +281,6 @@ export function blocksThemeSections(
           caps: inSection(S.layout, yesNo(f.caps)),
           phoneFull: inSection(S.layout, yesNo(f.phoneFull)),
           glow: inSection(S.layout, yesNo(f.glow)),
-          newTab: C(yesNo(f.newTab)),
           ...leafLayout(false),
         },
       },

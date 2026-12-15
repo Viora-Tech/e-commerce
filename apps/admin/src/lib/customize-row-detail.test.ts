@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { blockDetail, plainText, rowDetail, slideRow } from './customize-row-detail'
+import {
+  blockDetail,
+  plainText,
+  rowDetail,
+  slideRow,
+  withAllProducts,
+} from './customize-row-detail'
 
 const block = (type: string, props: Record<string, unknown>) =>
   ({ type, props: { id: type, ...props } }) as never
@@ -48,6 +54,11 @@ describe('Layers row detail', () => {
     expect(name({ collection: 'all', productHandle: 'pulsar-x2' })).toBe('Pulsar x2')
     expect(name({ productHandle: 'x', resolved: { title: 'Pulsar X2' } })).toBe('Pulsar X2')
     expect(name({ collection: 'gone' })).toBeNull()
+    expect(withAllProducts(null, 'All products')).toEqual([
+      { handle: 'all', title: 'All products' },
+    ])
+    const own = [{ handle: 'all', title: 'Everything' }]
+    expect(withAllProducts(own, 'All products')).toBe(own)
   })
 
   it('leaves the detail out when it repeats the name', () => {
