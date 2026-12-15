@@ -38,6 +38,7 @@ export default function SortableListItem({
     <li
       ref={setNodeRef}
       style={style}
+      data-dragging={sortable.isDragging || undefined}
       className={cn(
         'relative',
         sortable.isDragging ? ROW_STATE_CLASS.placeholder : ROW_STATE_CLASS.row,

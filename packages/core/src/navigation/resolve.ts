@@ -109,3 +109,77 @@ export function toFooterColumns(
     ? [{ id: menu.id, heading: menu.title, links: loose }, ...columns]
     : columns
 }
+
+/**
+ * A footer "Menu" block (Shopify's footer menu block), saved in the Footer section's `menus`
+ * list: which menu, an optional heading over it, and for footers moved over from the old
+ * Navigation setting, which part of a nested menu it stands for (`parent`: that item's
+ * children; `part: 'loose'`: the top-level links without children), so they look the same.
+ */
+export type FooterMenuBlock = {
+  heading?: unknown
+  menu?: unknown
+  parent?: unknown
+  part?: unknown
+  _key?: unknown
+}
+
+type MenuLike = { id: string; title: string; handle: string; items: readonly NavigationItem[] }
+
+const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '')
+
+/** The footer's columns from its Menu blocks, in order; a block whose menu is gone draws nothing. */
+export function footerMenuColumns(
+  blocks: readonly FooterMenuBlock[],
+  menusByHandle: ReadonlyMap<string, MenuLike>,
+): NavColumn[] {
+  return blocks.flatMap((block, index) => {
+    const menu = menusByHandle.get(text(block.menu))
+    if (!menu) return []
+    const links = toNavLinks(menu.items)
+    const id = text(block._key) || `${menu.id}-${index}`
+    const heading = text(block.heading)
+    const parent = links.find((l) => l.id === text(block.parent) && (l.children?.length ?? 0) > 0)
+    if (parent) {
+      const children = (parent.children ?? []).map(({ id: cid, label, href }) => ({
+        id: cid,
+        label,
+        href,
+      }))
+      return [{ id, heading: heading || parent.label, links: children }]
+    }
+    const shown =
+      block.part === 'loose' ? links.filter((l) => (l.children?.length ?? 0) === 0) : links
+    if (shown.length === 0) return []
+    return [
+      {
+        id,
+        heading: heading || menu.title,
+        links: shown.map(({ id: lid, label, href }) => ({ id: lid, label, href })),
+      },
+    ]
+  })
+}
+
+/**
+ * The Menu blocks that draw exactly the columns the old Navigation setting drew (`footer`
+ * handles through `toFooterColumns`): one block for a flat menu; for a nested one, a block for
+ * its loose links and one per parent item. Empty when no footer menu is set.
+ */
+export function legacyFooterMenuBlocks(
+  handles: readonly string[],
+  menusByHandle: ReadonlyMap<string, MenuLike>,
+): FooterMenuBlock[] {
+  return handles.flatMap((handle) => {
+    const menu = menusByHandle.get(handle)
+    if (!menu) return []
+    const links = toNavLinks(menu.items)
+    const grouped = links.filter((l) => (l.children?.length ?? 0) > 0)
+    if (grouped.length === 0) return links.length > 0 ? [{ heading: '', menu: handle }] : []
+    const loose = links.some((l) => (l.children?.length ?? 0) === 0)
+    return [
+      ...(loose ? [{ heading: '', menu: handle, part: 'loose' }] : []),
+      ...grouped.map((l) => ({ heading: '', menu: handle, parent: l.id })),
+    ]
+  })
+}

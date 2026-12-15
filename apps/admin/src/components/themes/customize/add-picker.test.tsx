@@ -303,6 +303,50 @@ describe('AddPicker theme packs', () => {
   it('files them into the same short groups once the pack is on', () => {
     renderWith(['zero-drift'])
     expect(category(G.popups)).toBeTruthy()
-    expect(category(G.productPage)).toBeTruthy()
+    expect(category(G.pageSections)).toBeTruthy()
+  })
+})
+
+describe('AddPicker section pictures and styles', () => {
+  it('shows the static pictures of a section and its styles at once, with no live frame', async () => {
+    const { user } = setup({ index: 0 })
+    await user.hover(row('Hero'))
+    const sources = [...document.querySelectorAll('img')].map((img) => img.getAttribute('src'))
+    expect(sources).toContain('/section-previews/Hero.webp')
+    expect(sources).toContain('/section-previews/Hero--split.webp')
+    expect(document.querySelector('iframe')).toBeNull()
+  })
+
+  it('adds the Blocks footer in its first style, a tree of groups and blocks', async () => {
+    const components = puck.config.components as Record<string, unknown>
+    components.BlocksFooter = { label: 'Blocks footer', defaultProps: { content: [], gap: 40 } }
+    components.BlocksGroup = { label: 'Group', defaultProps: { content: [], gap: 16 } }
+    try {
+      render(
+        <ThemePacksContext.Provider value={['blocks']}>
+          <AddPicker
+            mode="section"
+            zone="footer-zone"
+            group="footer"
+            index={0}
+            count={0}
+            onDone={vi.fn()}
+          />
+        </ThemePacksContext.Provider>,
+      )
+      const user = userEvent.setup()
+      await user.click(row('Blocks footer'))
+      const replace = dispatch.mock.calls
+        .map(([action]) => action)
+        .find((a) => a.type === 'replace')
+      const content = replace?.data.props.content as { type: string; props: { id?: string } }[]
+      expect(content.map((c) => c.type)).toEqual(['BlocksGroup', 'BlocksDivider', 'BlocksGroup'])
+      // Each block gets its own defaults and a fresh id.
+      expect(content[0]?.props).toMatchObject({ gap: 48, direction: 'row' })
+      expect(content[0]?.props.id).toBeTruthy()
+    } finally {
+      delete components.BlocksFooter
+      delete components.BlocksGroup
+    }
   })
 })

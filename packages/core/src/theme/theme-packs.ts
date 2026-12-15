@@ -4,9 +4,10 @@ import { appSettingsOf, parseAppsSettings } from '../apps/settings'
 
 /**
  * Every theme pack. `zero-drift` is `ZERO_DRIFT_PACK` in `@commerce/blocks/puck`, which lists
- * its sections (`THEME_PACK_SECTIONS`).
+ * its sections (`THEME_PACK_SECTIONS`); `blocks` is the Blocks theme's groups and blocks
+ * (`BLOCKS_THEME_PACK`), turned on for a theme made from "Blocks" only.
  */
-export const THEME_PACK_IDS = ['zero-drift'] as const
+export const THEME_PACK_IDS = ['zero-drift', 'blocks'] as const
 export type ThemePackId = (typeof THEME_PACK_IDS)[number]
 
 /** The core plugin's `store.apps.settings` entry, shared with the tax switches. */

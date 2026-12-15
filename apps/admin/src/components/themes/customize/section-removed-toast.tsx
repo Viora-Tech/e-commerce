@@ -47,8 +47,7 @@ export default function SectionRemovedToast() {
     if (gone.length !== 1 || !removed) return
     const puck = getPuck()
     const label = puck.config.components[removed.type]?.label ?? removed.type
-    toast.success(copy.title(sectionName(removed, label)), {
-      description: copy.body,
+    toast(copy.title(sectionName(removed, label)), {
       action: { label: copy.undo, onClick: () => getPuck().history.back() },
     })
   }, [index, doc, getPuck, copy])

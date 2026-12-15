@@ -39,6 +39,16 @@ describe('live visitors', () => {
     expect(live.perMinute[LIVE_MINUTES - 1]).toBe(2)
     expect(live.perMinute[LIVE_MINUTES - 6]).toBe(1)
     expect(live.last30).toBe(2)
+    expect(live.now).toBe(2)
+  })
+
+  it('counts only the last 5 minutes as live now', async () => {
+    const now = new Date('2026-09-22T11:30:15Z')
+    await recordVisit(redis, storeId, 'visitor-now', now)
+    await recordVisit(redis, storeId, 'visitor-earlier', new Date(now.getTime() - 10 * 60_000))
+    const live = await liveVisitors(redis, storeId, now)
+    expect(live.last30).toBe(2)
+    expect(live.now).toBe(1)
   })
 
   it('drops visits older than the window', async () => {

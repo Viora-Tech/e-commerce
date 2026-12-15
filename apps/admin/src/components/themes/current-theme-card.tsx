@@ -42,7 +42,13 @@ export default function CurrentThemeCard({ theme, origin, busy, onAction }: Curr
   // Render logic
   const editorHref = routes.onlineStore.themeEditor(theme.id)
   return (
-    <Card gap="none" inset="none" className="relative overflow-hidden">
+    <Card
+      gap="none"
+      inset="none"
+      // Chrome draws the foot's backdrop blur past a rounded overflow clip, so its corners showed
+      // a light speck: clip the whole card to its own radius.
+      className="relative isolate overflow-hidden [clip-path:inset(0_round_var(--radius-lg))]"
+    >
       <Link href={editorHref} aria-label={copy.editTheme} className="block">
         <ThemeCoverPicture
           name={theme.name}

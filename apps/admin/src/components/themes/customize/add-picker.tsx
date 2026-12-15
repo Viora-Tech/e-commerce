@@ -1,8 +1,9 @@
 'use client'
 
-import { presetProps } from '@commerce/blocks/section-presets'
+import { firstStyleDiffers, presetProps, presetsFor } from '@commerce/blocks/section-presets'
 import {
   isSectionHidden,
+  MAX_BLOCK_DEPTH,
   MAX_VISIBLE_SECTIONS,
   type SectionGroup,
   type TemplateSection,
@@ -13,6 +14,7 @@ import { Input } from '@commerce/ui/shadcn/input'
 import { type KeyboardEvent, useState } from 'react'
 import { toast } from 'sonner'
 import { customizeContent } from '@/data/customize'
+import { customizeLayersContent } from '@/data/customize-layers'
 import { themeImportContent } from '@/data/theme-import'
 import { useCopy } from '@/hooks/use-copy'
 import { blockLanding } from '@/lib/customize-add-block'
@@ -21,13 +23,15 @@ import {
   firstItem,
   type PickerItem,
   pickerRows,
+  readableType,
   stepRow,
 } from '@/lib/customize-add-picker'
 import { CHROME_FOCUS } from '@/lib/customize-chrome'
 import { type CustomizeDoc, MAIN_ZONE, zoneSections } from '@/lib/customize-doc'
+import { SEGMENT_ON } from '@/lib/customize-field-styles'
 import { clampInsertIndex, insertActions, sectionName } from '@/lib/customize-insert'
 import { useCustomizePuck } from '@/lib/customize-puck'
-import { insertCopyActions, zoneItems } from '@/lib/customize-slots'
+import { fitsInZone, insertCopyActions, zoneItems } from '@/lib/customize-slots'
 import { useImportedTheme } from '@/lib/customize-theme-context'
 import { newImportedSection } from '@/lib/imported-sections'
 import { type PickerMode, type PickerTab, useAddPicker } from '@/lib/use-add-picker'
@@ -50,10 +54,16 @@ type AddPickerProps = {
 }
 
 /**
- * The Add popover (Figma 1231:163, Shopify's section picker): a search, Sections (or Blocks) |
- * Apps, folding categories of names with an icon each, and a large preview of the one under the
- * pointer or keyboard. A click adds it where the "+" was clicked and selects it; ↑ ↓ move, Enter
- * adds or folds, Escape closes (the popover). The footer says where it goes.
+ * The Add popover, Shopify's (Figma "Editor sidebars · Shopify copy", frames 15 and 16).
+ *
+ * - Sections (40rem × 30rem): a search, Sections | Apps, folding groups with one open, 2rem rows
+ *   with a small icon and the name, and on the right, on grey, the hovered section's picture,
+ *   name, one line of help, its styles and Add section.
+ * - Blocks (17rem, under the Add block row): a search, Blocks | Apps, then only the blocks this
+ *   place accepts under small grey group labels; no preview, so it stays fast.
+ *
+ * One flat list of matches while searching. A click adds it where the "+" was clicked and selects
+ * it; ↑ ↓ move, Enter adds or folds, Escape closes (the popover). The footer says where it goes.
  */
 export default function AddPicker({ mode, zone, group, index, count, onDone }: AddPickerProps) {
   // Hooks
@@ -61,9 +71,10 @@ export default function AddPicker({ mode, zone, group, index, count, onDone }: A
   const blockCopy = useCopy(customizeContent.addBlock)
   const mineCopy = useCopy(customizeContent.mySections)
   const importedCopy = useCopy(themeImportContent.addPanel)
+  const nestCopy = useCopy(customizeLayersContent.nesting)
   const [tab, setTab] = useState<PickerTab>('main')
   const [query, setQuery] = useState('')
-  /** Open categories by id; null until the merchant folds one (then only the first is open). */
+  /** Open categories by id; null until the merchant folds one (until then only the likely one). */
   const [open, setOpen] = useState<ReadonlySet<string> | null>(null)
   const [active, setActive] = useState<string | null>(null)
   const [previewed, setPreviewed] = useState<PickerItem | null>(null)
@@ -74,28 +85,45 @@ export default function AddPicker({ mode, zone, group, index, count, onDone }: A
   const categories = useAddPicker({ mode, tab, zone, group, index })
 
   // Helpers
-  const labelOf = (type: string) => components[type]?.label ?? type
+  const labelOf = (type: string) => components[type]?.label ?? readableType(type)
+  const defaultsOf = (type: string) =>
+    (components[type]?.defaultProps ?? {}) as Record<string, unknown>
 
   // Event handlers
+  // Past the nesting limit (a saved section or preset with groups inside): refused, as Shopify does.
+  const tooDeep = (block: TemplateSection) => {
+    if (fitsInZone(doc, zone, block)) return false
+    toast.error(nestCopy.tooDeep(MAX_BLOCK_DEPTH))
+    return true
+  }
+
   const handleAdd = (item: PickerItem, presetId?: string) => {
     if (full) return
     const target = { zone, index }
     const add = item.add
     if (add.kind === 'imported') {
       const block = theme ? newImportedSection(theme, add.type, add.preset) : null
-      if (!block) return
+      if (!block || tooDeep(block)) return
       for (const action of insertCopyActions(target, block, count)) dispatch(action)
       toast.success(importedCopy.added(add.name))
     } else if (add.kind === 'saved') {
       const block = add.section.block as TemplateSection
+      if (tooDeep(block)) return
       for (const action of insertCopyActions(target, block, count)) dispatch(action)
       toast.success(mineCopy.added(add.section.name))
-    } else if (presetId) {
-      const defaults = (components[add.type]?.defaultProps ?? {}) as Record<string, unknown>
-      const props = { ...presetProps(add.type, presetId, defaults), id: add.type }
+    } else if (presetId || firstStyleDiffers(add.type, defaultsOf(add.type))) {
+      // A picked style, or a section whose first style is a whole tree (the Blocks footer).
+      const style = presetId ?? presetsFor(add.type)[0]?.id ?? ''
+      const props = {
+        ...presetProps(add.type, style, defaultsOf(add.type), defaultsOf),
+        id: add.type,
+      }
       const block = { type: add.type, props } as TemplateSection
+      if (tooDeep(block)) return
       for (const action of insertCopyActions(target, block, count)) dispatch(action)
     } else {
+      const props = (components[add.type]?.defaultProps ?? {}) as TemplateSection['props']
+      if (tooDeep({ type: add.type, props } as TemplateSection)) return
       for (const action of insertActions(target, add.type, count)) dispatch(action)
     }
     setQuery('')
@@ -131,7 +159,7 @@ export default function AddPicker({ mode, zone, group, index, count, onDone }: A
     } else if (e.key === 'Enter' && activeRow) {
       e.preventDefault()
       if (activeRow.kind === 'item') handleAdd(activeRow.item)
-      else handleToggle(activeRow.category.id)
+      else if (mode === 'section') handleToggle(activeRow.category.id)
     }
   }
 
@@ -139,7 +167,13 @@ export default function AddPicker({ mode, zone, group, index, count, onDone }: A
   // Read by the handlers above when they run, after this render has set them.
   const searching = query.trim() !== ''
   const shown = filterCategories(categories, query)
-  const openIds = open ?? new Set(categories[0] ? [categories[0].id] : [])
+  // At first only the group that suits this "+" is open (the first one where none is marked).
+  const opening = categories.find((c) => c.likely) ?? categories[0]
+  // Blocks are few: every group stays open under its label.
+  const openIds =
+    mode === 'block'
+      ? new Set(categories.map((c) => c.id))
+      : (open ?? new Set(opening ? [opening.id] : []))
   const rows = pickerRows(shown, openIds, searching)
   const activeRow = rows.find((r) => r.key === active) ?? null
   const preview =
@@ -172,11 +206,21 @@ export default function AddPicker({ mode, zone, group, index, count, onDone }: A
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: ↑ ↓ Enter from the search box or any row; each row is its own button.
     <div
-      className="flex h-[min(34rem,calc(100svh-4rem))] min-h-0 flex-col"
+      className={cn(
+        'flex min-h-0 flex-col',
+        mode === 'block'
+          ? 'max-h-[min(30rem,calc(100svh-4rem))]'
+          : 'h-[min(30rem,calc(100svh-4rem))]',
+      )}
       onKeyDown={handleKeyDown}
     >
       <div className="flex min-h-0 flex-1">
-        <div className="flex min-h-0 w-full flex-col gap-2 p-2 sm:w-[19rem] sm:shrink-0 sm:border-r sm:border-border">
+        <div
+          className={cn(
+            'flex min-h-0 w-full flex-col gap-2 p-2',
+            mode === 'section' && 'sm:w-64 sm:shrink-0 sm:border-r sm:border-border',
+          )}
+        >
           <Input
             type="search"
             autoFocus
@@ -187,7 +231,7 @@ export default function AddPicker({ mode, zone, group, index, count, onDone }: A
             }}
             placeholder={search}
             aria-label={search}
-            className="h-9 rounded-lg px-3 text-caption"
+            className="h-8 rounded-lg px-3 text-caption"
           />
           <div
             role="tablist"
@@ -204,7 +248,7 @@ export default function AddPicker({ mode, zone, group, index, count, onDone }: A
                 className={cn(
                   'flex h-8 flex-1 items-center justify-center rounded-md text-caption font-medium text-muted-foreground transition-[color,background-color,box-shadow] duration-150 hover:text-foreground motion-reduce:transition-none',
                   CHROME_FOCUS,
-                  tab === t.id && 'bg-card text-foreground shadow-card',
+                  tab === t.id && SEGMENT_ON,
                 )}
               >
                 {t.label}
@@ -224,6 +268,7 @@ export default function AddPicker({ mode, zone, group, index, count, onDone }: A
             rows={rows}
             active={active}
             generate={mode === 'section' && tab === 'main'}
+            grouped={mode === 'block'}
             apps={tab === 'apps'}
             disabled={full}
             empty={mode === 'block' ? copy.emptyBlocks : copy.empty}
@@ -232,13 +277,15 @@ export default function AddPicker({ mode, zone, group, index, count, onDone }: A
             onAdd={(item) => handleAdd(item)}
           />
         </div>
-        <AddPickerPreview
-          item={preview}
-          mode={mode}
-          disabled={full}
-          onAdd={handleAdd}
-          className="hidden min-w-0 flex-1 sm:flex"
-        />
+        {mode === 'block' ? null : (
+          <AddPickerPreview
+            item={preview}
+            mode={mode}
+            disabled={full}
+            onAdd={handleAdd}
+            className="hidden min-w-0 flex-1 bg-muted/60 sm:flex"
+          />
+        )}
       </div>
       {footer ? (
         <p className="flex items-center gap-2 border-t border-border px-4 py-2.5 text-xs leading-[1.0625rem] text-muted-foreground">

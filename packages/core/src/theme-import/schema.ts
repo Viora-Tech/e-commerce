@@ -59,8 +59,11 @@ export type ShopifyTemplateBlock = {
   static?: boolean | undefined
 }
 
-/** Shopify nests theme blocks at most this deep (a tab's contents inside a tab); deeper is a loop. */
-export const MAX_BLOCK_DEPTH = 8
+/**
+ * Shopify nests theme blocks at most this deep (a tab's contents inside a tab); deeper is a loop.
+ * The same limit our own Layers and block tree keep (`theme/block-tree.ts`), one constant for both.
+ */
+export { MAX_BLOCK_DEPTH } from '../theme/block-tree'
 
 /** `templates/*.json` and `sections/*-group.json`. */
 export type ShopifyJsonTemplate = {

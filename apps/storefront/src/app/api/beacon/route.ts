@@ -184,10 +184,12 @@ export const POST = withEvlog(async (request: Request) => {
     return new Response(null, { status: 204 })
   }
 
-  await recordVisit(sharedRedis(loadEnv(process.env).REDIS_URL), storeId, visitorId)
+  const bot = isBotUserAgent(h.get('user-agent'))
+  // A bot is no visitor: the live and daily counts skip it, as Sessions already does below.
+  if (!bot) await recordVisit(sharedRedis(loadEnv(process.env).REDIS_URL), storeId, visitorId)
 
   // Browse abandonment: a known shopper's product page view, written after the response.
-  const viewedHandle = isBotUserAgent(h.get('user-agent')) ? null : productHandleFromHref(href)
+  const viewedHandle = bot ? null : productHandleFromHref(href)
   if (viewedHandle) {
     const customerToken = jar.get(CUSTOMER_COOKIE)?.value ?? null
     const viewCartId = await readCartId()
@@ -233,7 +235,7 @@ export const POST = withEvlog(async (request: Request) => {
     await inStore(storeId, async (tx) => {
       // A bot is no visit: it would count against the plan's fair-use visits for nothing.
       // Nor is the yes on the banner: a visit already counted without cookies stays one visit.
-      if (!isBotUserAgent(h.get('user-agent')) && !alreadyCounted)
+      if (!bot && !alreadyCounted)
         await recordMarketingSession(tx, storeId, { visitorId, attribution: current })
       if (cartId) await setCartAttribution(tx, cartId, picked)
       // Affiliate link clicks are counted by the proxy, consent or not (`lib/referral-landing.ts`).

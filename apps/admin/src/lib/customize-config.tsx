@@ -1,14 +1,17 @@
 import { type AppBlockOwner, type CardProduct, createBlocksConfig } from '@commerce/blocks/puck'
 import { applyBindings, isBinding } from '@commerce/core/dynamic-sources'
+import { toNavLinks } from '@commerce/core/navigation'
 import { GROUP_SECTIONS, SINGLE_SECTIONS } from '@commerce/core/theme'
 import { LIQUID_SECTION } from '@commerce/core/theme-import'
 import { type ComponentConfig, type Config, DropZone } from '@puckeditor/core'
 import Image from '@tiptap/extension-image'
 import type { ReactNode } from 'react'
+import CanvasEmptyTemplate from '@/components/themes/customize/canvas-empty-template'
 import DynamicSourceSection from '@/components/themes/customize/dynamic-source-section'
 import FieldFormatMenu from '@/components/themes/customize/field-format-menu'
 import InlineFormatMenu from '@/components/themes/customize/inline-format-menu'
 import { api } from '@/lib/api-client'
+import { loadStoreMenus } from '@/lib/customize-store-menus'
 import { APP_BLOCK_SOURCES } from '../../../../commerce.blocks.config'
 
 /**
@@ -75,7 +78,7 @@ function withHiding(component: ComponentConfig): ComponentConfig {
 }
 
 /**
- * Every richtext field, nested ones included, gets our menus: the canvas one (B/I/U plus a link
+ * Every richtext field, nested ones included, fits its text in the panel and gets our menus: the canvas one (B/I/U plus a link
  * control) and the right panel's, both in Hugeicons glyphs instead of Puck's built-in icons. Done here rather than in `@commerce/blocks` so the storefront never loads it.
  */
 function withInlineMenu(fields: unknown): unknown {
@@ -83,8 +86,19 @@ function withInlineMenu(fields: unknown): unknown {
   return Object.fromEntries(
     Object.entries(fields as Record<string, Record<string, unknown>>).map(([key, field]) => {
       if (!field || typeof field !== 'object') return [key, field]
+      // `initialHeight: 'auto'`: Puck's panel editor otherwise sets an inline `height: 192px` on
+      // its box, a tall empty field for one line; it now fits its text (customize-richtext-field
+      // keeps it between two lines and a cap).
       if (field.type === 'richtext')
-        return [key, { ...field, renderInlineMenu: InlineFormatMenu, renderMenu: FieldFormatMenu }]
+        return [
+          key,
+          {
+            ...field,
+            initialHeight: 'auto',
+            renderInlineMenu: InlineFormatMenu,
+            renderMenu: FieldFormatMenu,
+          },
+        ]
       if (field.type === 'array')
         return [key, { ...field, arrayFields: withInlineMenu(field.arrayFields) }]
       if (field.type === 'object')
@@ -142,6 +156,14 @@ export function createCustomizeConfig(
     {
       richtextExtensions: RICHTEXT_EXTENSIONS,
       loadArticles: (query) => api.blog.recent(query),
+      // The Blocks theme's Collection card with none chosen: the store's Nth collection.
+      loadCollectionList: async () =>
+        (await api.collections.list()).map((c) => ({
+          handle: c.handle,
+          title: c.title,
+          imageUrl: c.imageUrl,
+          productCount: c.productCount,
+        })),
       loadCollections: async (handles) => {
         const all = await api.collections.list()
         return handles.flatMap((h) =>
@@ -164,6 +186,13 @@ export function createCustomizeConfig(
           reviews: [],
         })),
       themePacks,
+      // The Blocks theme's Menu block: a store menu's links, from the menus Customize loads once.
+      loadMenu: async (handle) => {
+        const menu = (await loadStoreMenus()).menus.find((m) => m.handle === handle)
+        if (!menu) return null
+        const links = toNavLinks(menu.items).map(({ label, href }) => ({ label, href }))
+        return { title: menu.title, links }
+      },
     },
     APP_BLOCK_SOURCES,
     enabledAppIds,
@@ -191,6 +220,7 @@ export function createCustomizeConfig(
         <>
           <DropZone zone="header" allow={[...GROUP_SECTIONS.header, LIQUID_SECTION]} />
           {children}
+          <CanvasEmptyTemplate />
           <DropZone zone="footer" allow={[...GROUP_SECTIONS.footer, LIQUID_SECTION]} />
         </>
       ),

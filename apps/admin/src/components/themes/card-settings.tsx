@@ -5,7 +5,7 @@ import SwitchRow from '@/components/fields/switch-row'
 import { themesContent } from '@/data/themes'
 import { useCopy } from '@/hooks/use-copy'
 import ChoiceField from './choice-field'
-import RangeField from './range-field'
+import SliderField from './customize/slider-field'
 
 type CardSettingsProps = {
   theme: Theme
@@ -81,13 +81,13 @@ export default function CardSettings({ theme, onChange }: CardSettingsProps) {
         onChange={(hoverImage) => setCards({ hoverImage })}
         weight="normal"
       />
-      <RangeField
+      <SliderField
         label={copy.cards.radius}
         value={theme.shape.cardRadius}
         min={0}
         max={40}
         step={1}
-        format={copy.units.px}
+        unit="px"
         onChange={(cardRadius) => onChange({ ...theme, shape: { ...theme.shape, cardRadius } })}
       />
     </>

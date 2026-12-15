@@ -1,0 +1,68 @@
+import BlocksSectionFrame from '../blocks-theme/blocks-section-frame'
+import type { SectionGroupProps } from '../blocks-theme/blocks-theme-styles'
+import { schemeBox } from './scheme'
+
+export type KitSectionProps = SectionGroupProps & {
+  id?: string | undefined
+  content: unknown
+  /** A colour scheme id (`scheme-1` …), or blank for the page's colours. */
+  scheme: string
+  /** A picture filling the section behind its blocks, with a dark wash over it (0 to 90 %). */
+  backdrop?: { url?: string; alt?: string } | undefined
+  wash: number
+  /** At least this tall, in rem steps (`none` keeps the content's height). */
+  minHeight: 'none' | 'half' | 'screen'
+  /** A hairline across the full width above and below (a slim strip between two bands). */
+  lines?: boolean | undefined
+}
+
+const PLAIN_URL = /^(https?:\/\/|\/(?![/\\]))[^\s"'<>]*$/
+/**
+ * The hairlines. The width falls back to 1px: inside an imported theme's page (the Waimers draft)
+ * the Blocks tokens are not on the root, and a bare `var(--border-width)` drew 3px (`medium`).
+ */
+const LINES = 'border-y-[length:var(--border-width,0.0625rem)] border-(--border)'
+const HEIGHT = { none: '', half: 'min-h-[50svh]', screen: 'min-h-svh' }
+
+/**
+ * A blank section that is a group (the Blocks shape): any groups and blocks in a page-width or
+ * full-width row or column, on a colour scheme, with an optional backdrop picture. Converted
+ * theme sections (Waimers' first) are trees of groups and blocks inside one of these.
+ */
+export default function KitSection({
+  id,
+  content,
+  scheme,
+  backdrop,
+  wash,
+  minHeight,
+  lines,
+  ...layout
+}: KitSectionProps) {
+  // Render logic
+  const box = schemeBox(scheme)
+  const url = backdrop?.url && PLAIN_URL.test(backdrop.url) ? backdrop.url : null
+  const dim = Math.max(0, Math.min(90, Number(wash) || 0)) / 100
+
+  return (
+    <div className={box.className} style={box.style}>
+      <BlocksSectionFrame
+        id={id}
+        slot="kit-section"
+        content={content}
+        className={`${HEIGHT[minHeight] ?? ''} ${lines ? LINES : ''}`}
+        backdrop={
+          url ? (
+            <div aria-hidden className="absolute inset-0 overflow-hidden">
+              <img src={url} alt="" loading="lazy" className="size-full object-cover" />
+              {dim > 0 ? (
+                <div className="absolute inset-0 bg-black" style={{ opacity: dim }} />
+              ) : null}
+            </div>
+          ) : null
+        }
+        {...layout}
+      />
+    </div>
+  )
+}

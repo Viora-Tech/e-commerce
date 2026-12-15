@@ -2,6 +2,7 @@ import { createDb, type StoreTx, store, withStore } from '@commerce/db'
 import { resetDb } from '@commerce/db/test'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import {
+  createBlocksTheme,
   createThemeFromPreset,
   duplicateTheme,
   ensureMainTheme,
@@ -49,6 +50,32 @@ const withSections = (...types: string[]): TemplateData => ({
 const types = (data: TemplateData) => data.content.map((s) => s.type)
 
 describe('theme templates', () => {
+  it('opens a Blocks theme product page as Blocks, even after a first draft stored the old one', async () => {
+    const storeId = await seedStore()
+    const blocks = await inStore(storeId, (tx) => createBlocksTheme(tx, storeId, {}))
+    const product = await inStore(storeId, (tx) => loadTemplate(tx, blocks.id, 'product'))
+    expect(types(product.data)).toEqual(['BlocksMainProduct'])
+    // The editor's first draft creates the row; an undo back leaves the plain default in it.
+    await inStore(storeId, (tx) =>
+      saveTemplateDraft(tx, storeId, {
+        themeId: blocks.id,
+        template: 'product',
+        suffix: '',
+        // As the editor stores it: the section's defaults filled in.
+        data: withSections('MainProduct'),
+      }),
+    )
+    const again = await inStore(storeId, (tx) =>
+      loadTemplate(tx, blocks.id, 'product', '', { withDraft: true }),
+    )
+    expect(types(again.data)).toEqual(['BlocksMainProduct'])
+    expect(again.draft).toBe(false)
+    // Other themes keep the older section.
+    const main = await inStore(storeId, (tx) => ensureMainTheme(tx, storeId))
+    const old = await inStore(storeId, (tx) => loadTemplate(tx, main.id, 'product'))
+    expect(types(old.data)).toEqual(['MainProduct'])
+  })
+
   it('falls back to code defaults so an untouched store renders as before', async () => {
     const storeId = await seedStore()
     const main = await inStore(storeId, (tx) => ensureMainTheme(tx, storeId))

@@ -33,6 +33,8 @@ export type AnnouncementBarProps = LegacyAnnouncement & {
 
 const f = copy.fields
 
+const ROTATE = { field: 'displayMode', is: 'rotate' } as const
+
 const onOff = (label: string) => ({ type: 'radio', label, options: copy.onOff }) as const
 
 /** The bar was never framed, so its settings start with no padding: it looks as it did. */
@@ -76,11 +78,26 @@ export function announcementBarSection(): ComponentConfig {
         },
       },
       displayMode: { type: 'select', label: f.displayMode, options: [...copy.displayModes] },
-      autorotate: onOff(f.autorotate),
-      autorotateSpeed: { type: 'number', label: f.autorotateSpeed, min: 3, max: 8 },
-      marqueeSpeed: { type: 'number', label: f.marqueeSpeed, min: 20, max: 60, step: 5 },
+      // Shopify's `visible_if`: each speed only for the display it drives.
+      autorotate: { ...onOff(f.autorotate), visibleIf: ROTATE },
+      autorotateSpeed: {
+        type: 'number',
+        label: f.autorotateSpeed,
+        min: 3,
+        max: 8,
+        visibleIf: [ROTATE, { field: 'autorotate', not: false }],
+      },
+      marqueeSpeed: {
+        type: 'number',
+        label: f.marqueeSpeed,
+        min: 20,
+        max: 60,
+        step: 5,
+        visibleIf: { field: 'displayMode', is: 'marquee' },
+      },
       showSocial: onOff(f.showSocial),
       socials: {
+        visibleIf: { field: 'showSocial', not: false },
         type: 'array',
         label: f.socials,
         max: 4,

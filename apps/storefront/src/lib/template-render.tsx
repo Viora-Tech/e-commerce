@@ -9,6 +9,7 @@ import {
   boundLoops,
   boundPaths,
   defaultTemplate,
+  getTheme,
   isSectionHidden,
   loadLoopValues,
   loadSourceValues,
@@ -19,6 +20,7 @@ import {
   toCardArticle,
   versionTemplate,
 } from '@commerce/core'
+import { toNavLinks } from '@commerce/core/navigation'
 import { preorderBlocks } from '@commerce/core/preorder-block'
 import { appBlockSourcesForStore } from '@commerce/core/registries'
 import type { StoreTx } from '@commerce/db'
@@ -26,11 +28,12 @@ import { type Assignments, variantMatches } from '@commerce/plugin-growthbook/as
 import { reviewsState, storeWidgetReviews } from '@commerce/plugin-reviews/server'
 import type { ComponentConfig } from '@puckeditor/core'
 import { resolveAllData } from '@puckeditor/core'
-import { headers } from 'next/headers'
+import { cookies, headers } from 'next/headers'
 import { Fragment, Suspense } from 'react'
 import ExperimentBeacon from '@/components/analytics/experiment-beacon'
 import RecentlyViewed from '@/components/product/recently-viewed'
 import DeferredLiquid from '@/components/theme/deferred-liquid'
+import DesignSectionSlot from '@/components/theme/design-section-slot'
 import LiquidHtml from '@/components/theme/liquid-html'
 import { listCardProducts } from './catalog'
 import { collectionCards, listCollections } from './collections'
@@ -41,10 +44,13 @@ import { liquidSplit, STREAM_GRACE_MS, settlesWithin } from './liquid-split'
 import { mainProductStylesheetUrls, renderLiquidSections } from './liquid-theme'
 import { attachImageMedia } from './media-lookup'
 import { subscribeAction } from './newsletter-actions'
+import { collectionProductCount } from './product-count'
+import { parseRecentlyViewed, RECENTLY_VIEWED_COOKIE } from './recently-viewed'
 import { abThemeId } from './rollout-ab'
 import { needsSectionStyles, sectionStylesHref } from './section-styles'
 import { storeRead } from './store-cache'
 import { inStore } from './store-context'
+import { layoutData } from './store-layout'
 import { readPreview } from './storefront-gate'
 
 type TemplateOptions = {
@@ -60,6 +66,14 @@ type TemplateOptions = {
   product?: SectionMetadata['product']
   /** Actions bound to `product` (the sticky add-to-cart bar's add to cart). */
   productActions?: SectionMetadata['productActions']
+  /** A collection or search listing, for the Blocks theme's collection and search blocks. */
+  browseView?: SectionMetadata['browseView']
+  /**
+   * The cart for the Blocks theme's cart page blocks, loaded only when the template draws the
+   * Blocks Cart page (the older cart section loads its own).
+   */
+  loadCartView?: (() => Promise<NonNullable<SectionMetadata['cartView']>>) | undefined
+  cartActions?: SectionMetadata['cartActions']
   /** The page's own product or collection, for settings connected to its dynamic sources. */
   sources?: { productId?: string | undefined; collectionId?: string | undefined }
   /** Told which section types this request draws (hidden ones left out), before they render. */
@@ -103,12 +117,12 @@ export async function rendersImportedTheme(storeId: string): Promise<boolean> {
  * Store reads for one template render: cached per store version, except in a theme preview,
  * which shows drafts and must read everything as it is now.
  */
-function readerFor(storeId: string, preview: boolean) {
+export function readerFor(storeId: string, preview: boolean) {
   return <T,>(key: string, read: (tx: StoreTx) => Promise<T>): Promise<T> =>
     preview ? inStore(storeId, read) : storeRead(storeId, key, read)
 }
 
-async function blocksConfig(storeId: string, read: ReturnType<typeof readerFor>) {
+export async function blocksConfig(storeId: string, read: ReturnType<typeof readerFor>) {
   // Plugin manifests hold React components: charge the budget a nominal size, never walk them.
   const { allSources, enabledIds } = await storeRead(
     storeId,
@@ -134,6 +148,19 @@ async function blocksConfig(storeId: string, read: ReturnType<typeof readerFor>)
         read(`articles|${digest(query)}`, async (tx) =>
           (await recentVisibleArticles(tx, query)).map(toCardArticle),
         ),
+      // A Blocks Product grid of the shopper's recently viewed products (the product page cookie).
+      loadRecentlyViewed: async (limit) => {
+        const handles = parseRecentlyViewed(
+          (await cookies()).get(RECENTLY_VIEWED_COOKIE)?.value,
+        ).slice(0, limit)
+        return handles.length
+          ? read(`card-products|${limit}||${handles.join(',')}`, (tx) =>
+              listCardProducts(tx, limit, undefined, handles),
+            )
+          : []
+      },
+      // The Blocks theme's Collection card with none chosen: the store's Nth collection.
+      loadCollectionList: () => read('collections', (tx) => listCollections(tx)),
       loadCollections: async (handles) => {
         const all = await read('collections', (tx) => listCollections(tx))
         return handles.flatMap((h) => all.filter((c) => c.handle === h))
@@ -143,12 +170,38 @@ async function blocksConfig(storeId: string, read: ReturnType<typeof readerFor>)
           `card-product|${handle}`,
           async (tx) => (await listCardProducts(tx, 1, undefined, [handle]))[0] ?? null,
         ),
+      // The Blocks theme's Menu block: one store menu's links, flat.
+      loadMenu: async (handle) => {
+        const menu = (await layoutData(storeId)).menus.find((m) => m.handle === handle)
+        if (!menu) return null
+        const links = toNavLinks(menu.items).map(({ label, href }) => ({ label, href }))
+        return { title: menu.title, links }
+      },
+      // The Blocks theme's Logo and Copyright: the store's name and the rendered theme's logo.
+      loadBrand: async () => {
+        const [{ current }, { themeId }] = await Promise.all([
+          layoutData(storeId),
+          requestTheme(storeId),
+        ])
+        const logoUrl = themeId
+          ? await read(
+              `theme-logo|${themeId}`,
+              async (tx) => (await getTheme(tx, themeId))?.settings.brand.logo?.url ?? null,
+            )
+          : null
+        return { name: current?.name ?? '', logoUrl }
+      },
       // The Reviews app's sections: published reviews only, null without the app.
       loadReviews: (query) =>
         read(`widget-reviews|${digest(query)}`, async (tx) => {
           const state = await reviewsState(tx, storeId)
           return state.installed ? storeWidgetReviews(tx, state.settings, query) : null
         }),
+      // The Blocks kit's Product count: the collection page's own numbers.
+      loadProductCount: (handle, counts) =>
+        read(`product-count|${counts}|${handle}`, (tx) =>
+          collectionProductCount(tx, handle, counts),
+        ),
     },
     sources,
     enabledIds,
@@ -306,7 +359,15 @@ export async function renderTemplate(
     appBlockContext: options.appBlockContext,
     product: options.product,
     productActions: options.productActions,
+    browseView: options.browseView,
+    cartView:
+      options.loadCartView && visible.content.some((s) => s.type === 'BlocksMainCart')
+        ? await options.loadCartView()
+        : undefined,
+    cartActions: options.cartActions,
     newsletterAction: subscribeAction,
+    // Customize's canvas: blocks may show editor-only hints (a Menu block with no menu).
+    designMode: preview && (await headers()).get('x-theme-design-mode') === '1',
   }
   // An imported theme (`liquidHtml` is null only for our own): our sections read the imported
   // defaults where nothing is saved, so a theme imported before #1049 keeps our product-page
@@ -358,11 +419,13 @@ export async function renderTemplate(
     // editor's marks find the section by (`liquid-design-overlay.ts`, the same id scheme as an
     // imported theme's sections). Every preview, not only the design-mode frame: the frame's own
     // refetch (`router.refresh()`) is not a frame load, and the proxy cannot tell it apart.
+    // The slot also takes the section the editor redraws on its own after a settings edit
+    // (`editor-section-render.tsx`), so the canvas never fetches the whole page for it.
     if (preview && !liquidHtml) {
       return (
-        <div key={item.props.id} id={`shopify-section-${item.props.id}`} className="contents">
+        <DesignSectionSlot key={item.props.id} id={item.props.id}>
           {section}
-        </div>
+        </DesignSectionSlot>
       )
     }
     return (

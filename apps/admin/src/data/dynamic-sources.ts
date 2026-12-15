@@ -109,21 +109,17 @@ export const dynamicSourcePickerContent = {
   } satisfies Record<SettingKind, string>,
   sections: {
     product: 'Product',
+    productMetafields: 'Product metafields',
     collection: 'Collection',
+    collectionMetafields: 'Collection metafields',
     shop: 'Store',
   },
-  /** Under a content type's name in its section header. */
-  contentType: 'Content type',
-  count: (n: number) => (n === 1 ? '1 source' : `${n} sources`),
+  /** Under the list while content type entries wait for a search. */
+  entriesHint: 'Search to find entries of your content types.',
   search: 'Search sources',
   loading: 'Loading sources',
   failed: 'Could not load sources',
   empty: 'Nothing in your store fits this setting yet.',
   emptyHelp: 'Add extra fields in Settings › Custom data, or entries in Content › Content types.',
   noMatch: (query: string) => `No sources match “${query}”`,
-  noMatchHelp: 'Try a field name, a content type or one of its entries.',
-  clear: 'Clear search',
-  connected: 'Connected',
-  keys: 'Use ↑ ↓ to move and Enter to connect.',
-  cancel: 'Cancel',
 }

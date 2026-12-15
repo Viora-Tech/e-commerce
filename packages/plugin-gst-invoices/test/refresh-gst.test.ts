@@ -1,6 +1,7 @@
 import {
   address,
   createDb,
+  fulfillmentOrder,
   order,
   orderLine,
   product,
@@ -29,8 +30,15 @@ beforeEach(async () => {
   await resetDb(owner)
 })
 
+type Seed = {
+  pricePaise?: number
+  discountPaise?: number
+  /** Leave the invoice in the queue, unnumbered. */
+  queued?: boolean
+}
+
 /** Order #2419's shape: the product had no GST when it sold, so the order recorded 0%. */
-async function seed() {
+async function seed({ pricePaise = 118_000, discountPaise = 0, queued = false }: Seed = {}) {
   const [s] = await owner
     .insert(store)
     .values({
@@ -48,7 +56,7 @@ async function seed() {
   if (!p) throw new Error('seed')
   const [v] = await owner
     .insert(variant)
-    .values({ storeId: s.id, productId: p.id, title: 'Default', pricePaise: 118_000 })
+    .values({ storeId: s.id, productId: p.id, title: 'Default', pricePaise })
     .returning()
   if (!v) throw new Error('seed')
   const [a] = await owner
@@ -74,8 +82,9 @@ async function seed() {
       checkoutPaidAt: new Date(),
       paymentMethod: 'razorpay',
       shippingAddressId: a?.id,
-      subtotalPaise: 118_000,
-      totalPaise: 118_000,
+      subtotalPaise: pricePaise,
+      discountPaise,
+      totalPaise: pricePaise - discountPaise,
       taxPaise: 0,
       taxBreakdown: { ratePercent: 0, interState: true, byRate: [] },
       email: 'aarav@example.com',
@@ -89,14 +98,16 @@ async function seed() {
     title: 'Pad',
     variantTitle: 'Default',
     quantity: 1,
-    unitPricePaise: 118_000,
+    unitPricePaise: pricePaise,
     gstRatePercent: 0,
   })
   const at = d('2026-11-02T10:00:00Z')
   const inv = await withStore(app, s.id, async (tx) => {
     const q = await enqueueOrder(tx, s.id, o.id, 'manual', at)
     if (!q) throw new Error('not queued')
-    await issueDrafts(tx, s.id, [{ id: q.row.id, invoiceDate: at }], { commit: true, now: at })
+    if (!queued) {
+      await issueDrafts(tx, s.id, [{ id: q.row.id, invoiceDate: at }], { commit: true, now: at })
+    }
     const [row] = await tx.select().from(invoice).where(eq(invoice.id, q.row.id))
     return row as typeof invoice.$inferSelect
   })
@@ -152,5 +163,79 @@ describe('recalculate GST from products', () => {
     await expect(
       withStore(app, storeId, (tx) => refreshInvoiceGst(tx, storeId, inv.id)),
     ).rejects.toMatchObject({ code: 'invalid' })
+  })
+})
+
+describe('recalculate GST on a queued invoice', () => {
+  // ₹11,180 less a ₹500 discount, saved at 0%: ₹10,680 paid, so ₹9,050.85 + ₹1,629.15 GST.
+  const discounted = { pricePaise: 1_118_000, discountPaise: 50_000, queued: true }
+
+  it('splits a discounted order saved at 0% without changing what was paid', async () => {
+    const { storeId, productId, orderId, inv } = await seed(discounted)
+    expect(inv).toMatchObject({ status: 'draft', totalPaise: 1_068_000, taxablePaise: 1_068_000 })
+    expect(taxOf(inv)).toBe(0)
+    await owner.update(product).set({ gstRatePercent: 18 }).where(eq(product.id, productId))
+
+    const { row, changedLines } = await withStore(app, storeId, (tx) =>
+      refreshInvoiceGst(tx, storeId, inv.id),
+    )
+
+    expect(changedLines).toBe(1)
+    expect(row).toMatchObject({
+      status: 'draft',
+      number: null,
+      totalPaise: 1_068_000,
+      taxablePaise: 905_085,
+      igstPaise: 162_915,
+    })
+    const [o] = await owner.select().from(order).where(eq(order.id, orderId))
+    expect(o?.totalPaise).toBe(1_068_000)
+    expect(o?.discountPaise).toBe(50_000)
+  })
+
+  it('reads the same when checkout stored the 0% split on the parcel, and issues with it', async () => {
+    const { storeId, productId, orderId, inv } = await seed(discounted)
+    await owner
+      .update(fulfillmentOrder)
+      .set({
+        subtotalPaise: 1_118_000,
+        discountPaise: 50_000,
+        adjustmentPaise: 0,
+        shippingPaise: 0,
+        totalPaise: 1_068_000,
+        taxPaise: 0,
+        taxBreakdown: { ratePercent: 0, interState: true, byRate: [] },
+      })
+      .where(eq(fulfillmentOrder.orderId, orderId))
+    await owner.update(product).set({ gstRatePercent: 18 }).where(eq(product.id, productId))
+
+    await withStore(app, storeId, (tx) => refreshInvoiceGst(tx, storeId, inv.id))
+    const at = d('2026-11-03T10:00:00Z')
+    await withStore(app, storeId, (tx) =>
+      issueDrafts(tx, storeId, [{ id: inv.id, invoiceDate: at }], { commit: true, now: at }),
+    )
+
+    const [issued] = await owner.select().from(invoice).where(eq(invoice.id, inv.id))
+    expect(issued).toMatchObject({
+      status: 'issued',
+      totalPaise: 1_068_000,
+      taxablePaise: 905_085,
+      igstPaise: 162_915,
+    })
+    expect(issued?.number).toBeTruthy()
+  })
+
+  it('turns Charge GST back on for the order too', async () => {
+    const { storeId, productId, inv } = await seed({ queued: true })
+    await owner.update(product).set({ gstRatePercent: 18 }).where(eq(product.id, productId))
+    await owner.update(variant).set({ taxable: false }).where(eq(variant.productId, productId))
+    const off = await withStore(app, storeId, (tx) => refreshInvoiceGst(tx, storeId, inv.id))
+    expect(off.changedLines).toBe(0)
+    expect(taxOf(off.row)).toBe(0)
+
+    await owner.update(variant).set({ taxable: true }).where(eq(variant.productId, productId))
+    const on = await withStore(app, storeId, (tx) => refreshInvoiceGst(tx, storeId, inv.id))
+    expect(on.changedLines).toBe(1)
+    expect(on.row.igstPaise).toBe(18_000)
   })
 })

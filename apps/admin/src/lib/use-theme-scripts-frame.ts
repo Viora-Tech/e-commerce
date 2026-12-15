@@ -5,31 +5,35 @@ import {
   type DesignAction,
   type DesignModeMessage,
   isDesignAction,
+  isDesignKey,
   isDesignModeMessage,
 } from '@commerce/core/theme-design-mode'
 import type { PuckAction } from '@puckeditor/core'
 import { type RefObject, useEffect, useMemo, useRef, useState } from 'react'
+import { customizeContent } from '@/data/customize'
+import { useCopy } from '@/hooks/use-copy'
 import { requestAskAi } from './customize-canvas-events'
-import type { CustomizeDoc } from './customize-doc'
+import { type CustomizeDoc, MAIN_ZONE } from './customize-doc'
 import { sectionName } from './customize-insert'
 import { anchorInFrame, useRequestInsert } from './customize-insert-context'
 import { getLayerHover, setLayerHover, subscribeLayerHover } from './customize-layers'
 import { useCustomizePuck } from './customize-puck'
 import { locateBlock, zoneItems } from './customize-slots'
+import { menuWords, useStoreMenus } from './customize-store-menus'
 import {
   useImportedTheme,
   useLiquidBlocks,
   usePreviewMode,
   useThemePreview,
 } from './customize-theme-context'
-import { subscribeDraftsWritten } from './draft-writes'
 import {
   designFrameSelection,
   designFrameZones,
   puckIdForSection,
   sectionIdForPuck,
 } from './liquid-design-frame'
-import { ownFrameSelection, ownFrameZones } from './own-design-frame'
+import { ownBlockSignatures, ownFrameSelection, ownFrameZones } from './own-design-frame'
+import { useOwnFrameEdits } from './use-own-frame-edits'
 
 /** How long edits must settle before the page re-renders the sections that changed. */
 const SETTLE_MS = 180
@@ -42,6 +46,19 @@ type FrameOptions = {
   inspector: boolean
   /** The frame landed on a page (its first load, a reload, or a link followed inside it). */
   onPage: (path: string) => void
+}
+
+/**
+ * A shortcut pressed while focus was in the page (another origin, so none of the editor's key
+ * listeners heard it): replayed on the editor's document, so the same handlers run as for a press
+ * here: `customize-hotkeys` (Delete, Cmd/Ctrl+D/C/V, Shift+H, Alt+arrows, Esc), `useEditorKeys`
+ * (save, command bar, add section, devices), full view's backslash, and Puck's own undo/redo, which
+ * reads `code` and the modifiers exactly as from a real press. The key-up lets go of the key in
+ * Puck's held-keys store.
+ */
+function replayKey(key: Omit<KeyboardEventInit, 'bubbles' | 'cancelable'>): void {
+  for (const type of ['keydown', 'keyup'] as const)
+    document.dispatchEvent(new KeyboardEvent(type, { ...key, bubbles: true, cancelable: true }))
 }
 
 /** Our own theme: the page's section ids are the Puck ids. */
@@ -105,6 +122,8 @@ export function useThemeScriptsFrame(
     return typeof id === 'string' ? id : null
   })
   const components = useCustomizePuck((s) => s.config.components)
+  const emptyCopy = useCopy(customizeContent.emptyCanvas)
+  const storeMenus = useStoreMenus()
   const settings = useThemePreview()
   const mode = usePreviewMode()
   // Our own theme: the server draws the page from the drafts; only names and marks go over.
@@ -120,12 +139,27 @@ export function useThemeScriptsFrame(
           ? ownFrameZones(doc, (type) => components[type]?.label ?? type)
           : designFrameZones(doc, schemas, locale),
         selected: own
-          ? ownFrameSelection(selectedId)
+          ? ownFrameSelection(selectedId, focus, doc)
           : designFrameSelection(doc, schemas, selectedId, focus),
         inspector,
+        // Our own theme with an empty template: the page draws a placeholder with these words.
+        empty: own && doc.content.every((s) => s.props._hidden === true) ? emptyCopy : undefined,
+        // Our own theme: each section's list items, so a click selects one as a block.
+        blocks: own
+          ? ownBlockSignatures(
+              doc,
+              (type) => components[type]?.fields as Record<string, unknown> | undefined,
+              (type, list, item) =>
+                type === 'Footer' && list === 'menus'
+                  ? menuWords(storeMenus, item)
+                  : { texts: [], links: [] },
+            )
+          : undefined,
       }),
-    [own, doc, components, schemas, locale, selectedId, focus, inspector],
+    [own, doc, components, schemas, locale, selectedId, focus, inspector, emptyCopy, storeMenus],
   )
+  // Our own theme: each edit reaches the page as a word, a section, or (rarely) a refetch.
+  useOwnFrameEdits(frame, origin, own)
   // The latest doc and callbacks for the message handler, without re-subscribing on every edit.
   const latest = useRef({ doc, schemas, onPage, own, settings, mode })
 
@@ -153,6 +187,11 @@ export function useThemeScriptsFrame(
         if (mine && next) post({ type: 'theme-preview:apply', theme: next, mode: shown })
         return
       }
+      if (isDesignKey(event.data)) {
+        const { type: _type, ...key } = event.data
+        replayKey(key)
+        return
+      }
       if (!isDesignModeMessage(event.data)) return
       const data = event.data
       const { doc: current } = latest.current
@@ -162,12 +201,26 @@ export function useThemeScriptsFrame(
           latest.current.onPage(data.path)
         return
       }
+      // How long an edit took to show on the page (our own theme), for measuring the canvas.
+      if (data.type === 'theme-design:timing') {
+        if (typeof data.ms === 'number')
+          console.info(`[customize] canvas ${data.kind} ${Math.round(data.ms)} ms`)
+        return
+      }
       if (data.type === 'theme-design:hovered') {
         setLayerHover(data.sectionId ? toPuck(data.sectionId) : null, 'canvas')
         return
       }
       // The page's "Add section" pill: the Add popover beside it, adding after that section.
       if (data.type === 'theme-design:add') {
+        // The empty page's "Add section": at the end of the template, as Layers' Template row.
+        if (data.group === 'template') {
+          const el = frame.current
+          if (!el || typeof data.rect !== 'object' || data.rect === null) return
+          const index = zoneItems(current, MAIN_ZONE).length
+          requestInsert({ zone: MAIN_ZONE, index, anchor: anchorInFrame(el, data.rect) })
+          return
+        }
         const puckId = toPuck(data.sectionId)
         const at = puckId ? locateBlock(current, puckId) : null
         const el = frame.current
@@ -182,6 +235,17 @@ export function useThemeScriptsFrame(
         if (isDesignAction(data.action)) runAction(dispatch, current, puckId, data.action)
         return
       }
+      // A block nested in a group (the Blocks theme) is a Puck block of its own: the click
+      // selects the innermost one, at any depth, rather than its section.
+      const nested =
+        typeof data.blockId === 'string' && data.blockId !== puckId
+          ? locateBlock(current, data.blockId)
+          : null
+      if (nested) {
+        dispatch({ type: 'setUi', ui: { itemSelector: nested } })
+        setFocus(null)
+        return
+      }
       const at = locateBlock(current, puckId)
       if (!at) return
       dispatch({ type: 'setUi', ui: { itemSelector: at } })
@@ -193,15 +257,10 @@ export function useThemeScriptsFrame(
       if (hover.from !== 'tree') return
       post({ type: 'theme-design:hover', sectionId: toSection(hover.id) })
     })
-    // Our own theme: the drafts were written, so the page fetches itself again.
-    const unsubscribeDrafts = subscribeDraftsWritten(() => {
-      if (latest.current.own) post({ type: 'theme-design:refresh' })
-    })
     window.addEventListener('message', handleMessage)
     return () => {
       window.removeEventListener('message', handleMessage)
       unsubscribe()
-      unsubscribeDrafts()
     }
   }, [frame, origin, dispatch, setFocus, requestInsert])
 

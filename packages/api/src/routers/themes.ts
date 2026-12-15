@@ -1,6 +1,7 @@
 import { settingsSecret } from '@commerce/config'
 import {
   createBlankTheme,
+  createBlocksTheme,
   createThemeFromPreset,
   deleteTheme,
   duplicateTheme,
@@ -357,6 +358,18 @@ export const themesRouter = {
         present(
           context.scope.storeId,
           await createBlankTheme(context.tx, context.scope.storeId, input, savedBy(context)),
+        ),
+      ),
+    ),
+
+  /** "Blocks": the theme built from groups and blocks; only its footer for now. */
+  createBlocks: can(permissions.ONLINE_STORE_WRITE)
+    .input(z.object({ name: z.string().max(50).optional() }))
+    .handler(({ context, input }) =>
+      libraryErrors(async () =>
+        present(
+          context.scope.storeId,
+          await createBlocksTheme(context.tx, context.scope.storeId, input, savedBy(context)),
         ),
       ),
     ),

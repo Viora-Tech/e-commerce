@@ -8,17 +8,18 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useState } from 'react'
 import { customizeContent, sectionSortLabels } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
-import { CHROME_FOCUS, CHROME_GROUP_LABEL, CHROME_TRANSITION } from '@/lib/customize-chrome'
-import { type CustomizeDoc, zoneSections } from '@/lib/customize-doc'
+import { CHROME_FOCUS, CHROME_TRANSITION, LAYER_DROP_LINE } from '@/lib/customize-chrome'
+import { type CustomizeDoc, MAIN_ZONE, zoneSections } from '@/lib/customize-doc'
 import { sectionName } from '@/lib/customize-insert'
 import { layerMatches } from '@/lib/customize-layers'
 import { useCustomizePuck } from '@/lib/customize-puck'
 import AddSectionPopover from './add-section-popover'
+import EmptyTemplate from './empty-template'
 import SectionTreeEntry from './section-tree-entry'
 
 type SectionGroupProps = {
   title: string
-  /** The header and footer groups show on every page: "· On every page" after the title. */
+  /** The header and footer groups show on every page: said in the heading's tooltip. */
   everyPage?: boolean
   zone: string
   group: GroupKey | null
@@ -76,10 +77,10 @@ function matchesKey(s: Store, zone: string, query: string): string {
 }
 
 /**
- * One block of the Layers tree (Figma 392:5543 "Section groups": "Header group · On every
- * page", "Template", "Footer group · On every page", Figma 682:82056): a small muted heading
+ * One block of the Layers tree, Shopify's (Figma "Editor sidebars · Shopify copy", frame 1:
+ * "Header", "Template", "Footer"; "On every page" in the heading's tooltip): a 13px semibold heading
  * in sentence case (owner, 5 Dec: never capitals) that folds the group, the sections as draggable rows with an insert line between each pair, and
- * "+ Add section" closing the group.
+ * "⊕ Add section" closing the group (opening it in the footer group, as Shopify's).
  */
 export default function SectionGroup({ title, everyPage, zone, group, query }: SectionGroupProps) {
   // Hooks
@@ -116,6 +117,10 @@ export default function SectionGroup({ title, everyPage, zone, group, query }: S
   // Render logic
   const items = itemsOf(key)
   const count = items.length
+  // The footer group opens with "Add section" (it adds at the top), as Shopify's.
+  const addFirst = group === 'footer'
+  // An empty template gets the dashed box with its own Add and AI buttons (frame 36).
+  const emptyTemplate = count === 0 && zone === MAIN_ZONE && !shown
 
   return (
     <section className="flex flex-col border-border px-2 py-2 not-first:border-t not-first:border-border/70">
@@ -124,24 +129,20 @@ export default function SectionGroup({ title, everyPage, zone, group, query }: S
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open || Boolean(shown)}
         aria-label={copy.groupToggle(title)}
+        // "On every page" moved off the heading into its tooltip (Figma "Editor sidebars ·
+        // Shopify copy", frame 1: Header, Template, Footer).
+        title={everyPage ? `${title} · ${groups.everyPage}` : undefined}
         className={cn(
-          'group/heading flex h-7 items-center gap-1 rounded-md px-2 text-left hover:text-foreground',
-          CHROME_GROUP_LABEL,
+          'group/heading flex h-7 items-center gap-1 rounded-md px-2 text-left text-caption leading-5 font-semibold text-foreground',
           CHROME_TRANSITION,
           CHROME_FOCUS,
         )}
       >
         <span className="min-w-0 truncate">{title}</span>
-        {everyPage ? (
-          <span className="min-w-0 shrink truncate font-normal">
-            <span aria-hidden>· </span>
-            {groups.everyPage}
-          </span>
-        ) : null}
         <ChevronDown
           aria-hidden
           className={cn(
-            'ml-auto size-3 shrink-0 transition-[opacity,transform] duration-200 motion-reduce:transition-none',
+            'ml-auto size-3 shrink-0 text-muted-foreground transition-[opacity,transform] duration-200 motion-reduce:transition-none',
             open || shown
               ? 'opacity-0 group-hover/heading:opacity-100 group-focus-visible/heading:opacity-100'
               : '-rotate-90',
@@ -160,7 +161,11 @@ export default function SectionGroup({ title, everyPage, zone, group, query }: S
             className="-mx-1 overflow-hidden px-1 pt-1.5"
           >
             <div className="flex flex-col gap-0.5">
-              {count === 0 ? (
+              {addFirst && !shown ? (
+                <AddSectionPopover zone={zone} group={group} index={0} count={count} />
+              ) : null}
+              {emptyTemplate ? <EmptyTemplate /> : null}
+              {count === 0 && !emptyTemplate ? (
                 <p className="px-2 py-1.5 text-xs text-muted-foreground">{copy.empty}</p>
               ) : null}
               {shown ? (
@@ -182,6 +187,7 @@ export default function SectionGroup({ title, everyPage, zone, group, query }: S
                   getTitle={(i) => i.name}
                   labels={sectionSortLabels}
                   className="flex flex-col gap-0.5"
+                  itemClassName={LAYER_DROP_LINE}
                   renderItem={(item, { handle }) => {
                     const index = items.indexOf(item)
                     return (
@@ -197,7 +203,7 @@ export default function SectionGroup({ title, everyPage, zone, group, query }: S
                   }}
                 />
               )}
-              {shown ? null : (
+              {shown || addFirst || emptyTemplate ? null : (
                 <AddSectionPopover zone={zone} group={group} index={count} count={count} />
               )}
             </div>

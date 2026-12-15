@@ -39,6 +39,7 @@ export const footerContent = {
   newsletterFailed: 'That did not go through. Try again.',
   rights: 'All rights reserved.',
   helpCardFallback: 'Help card',
+  menuFallback: 'Menu',
   socialFallback: 'Social link',
   paymentFallback: 'Payment method',
   paymentMethods: 'Payment methods',
@@ -94,5 +95,8 @@ export const footerContent = {
     showNewsletter: 'Newsletter sign-up',
     newsletterHeading: 'Newsletter heading',
     newsletterButton: 'Newsletter button',
+    menus: 'Menus',
+    menuHeading: "Heading (blank uses the menu's name)",
+    menu: 'Menu',
   },
 } as const

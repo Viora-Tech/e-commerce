@@ -1,22 +1,24 @@
 'use client'
 
 import { appStoreUrl } from '@commerce/config/site'
-import { AiIcon, ChevronRight, Plus, Puzzle, SearchX } from '@commerce/ui/icons'
+import { AiIcon, ChevronDown, ChevronRight, Plus, Puzzle, SearchX } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
-import { useEffect, useRef } from 'react'
+import { Fragment, useEffect, useRef } from 'react'
 import AppLogo from '@/components/apps/app-logo'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
 import type { PickerItem, PickerRow } from '@/lib/customize-add-picker'
-import { CHROME_FOCUS, CHROME_META, CHROME_TRANSITION } from '@/lib/customize-chrome'
+import { CHROME_FOCUS, CHROME_GROUP_LABEL, CHROME_TRANSITION } from '@/lib/customize-chrome'
 import SectionIcon from './section-icon'
 
 type AddPickerListProps = {
   rows: PickerRow[]
   /** The row the pointer or the arrow keys are on. */
   active: string | null
-  /** Shows Shopify's "Generate" entry above the list (Sections tab). */
+  /** The Sections tab: Shopify's "Generate" entry at the foot of the list. */
   generate: boolean
+  /** Blocks: every group open under a small grey label, not a folding row. */
+  grouped: boolean
   /** The Apps tab: an empty list points to the App Store. */
   apps: boolean
   /** A full page: nothing can be added. */
@@ -34,14 +36,17 @@ const ROW = cn(
 )
 
 /**
- * The Add popover's list (Figma 1231:163): folding categories with their count, and under an
- * open one its sections by name in sentence case, each with its small glyph and a "+" on the
- * active row. Pointing at a row previews it; the active row scrolls into view.
+ * The Add popover's list (Figma "Editor sidebars · Shopify copy", frames 15 and 16): folding
+ * groups by name with a chevron on the right (Blocks: small grey group labels, all open), and
+ * under an open one its rows by name in sentence case (Build your own with a small label over
+ * each part), each with its small glyph and a "+" on the hovered row, which turns grey. A search
+ * lists the matches flat. Pointing at a row previews it; the active row scrolls into view.
  */
 export default function AddPickerList({
   rows,
   active,
   generate,
+  grouped,
   apps,
   disabled,
   empty,
@@ -95,25 +100,20 @@ export default function AddPickerList({
       )}
       inert={disabled}
     >
-      {generate ? (
-        <button
-          type="button"
-          disabled
-          className={cn(
-            ROW,
-            'mb-1 h-9 border border-dashed border-border text-muted-foreground disabled:cursor-not-allowed',
-          )}
-        >
-          <AiIcon aria-hidden className="size-4 shrink-0 text-primary" />
-          <span className="min-w-0 flex-1 truncate">{copy.generate.label}</span>
-          <span className="rounded-md bg-muted px-1.5 text-micro leading-4 font-medium text-muted-foreground">
-            {copy.generate.soon}
-          </span>
-        </button>
-      ) : null}
       {rows.length === 0 ? emptyState : null}
       {rows.map((row) => {
         const isActive = row.key === active
+        if (row.kind === 'category' && grouped) {
+          return (
+            <p
+              key={row.key}
+              data-row={row.key}
+              className={cn(CHROME_GROUP_LABEL, 'mt-1 px-2 pt-1')}
+            >
+              {row.category.title}
+            </p>
+          )
+        }
         if (row.kind === 'category') {
           return (
             <button
@@ -125,24 +125,24 @@ export default function AddPickerList({
               title={copy.toggleGroup(row.category.title)}
               onClick={() => onToggle(row.category.id)}
               onMouseEnter={() => onActivate(row.key)}
-              className={cn(ROW, 'font-medium text-foreground', isActive && 'bg-muted/70')}
+              className={cn(ROW, 'font-semibold text-foreground', isActive && 'bg-muted')}
             >
-              <ChevronRight
-                aria-hidden
-                className={cn(
-                  'size-3.5 shrink-0 text-muted-foreground transition-transform duration-150 motion-reduce:transition-none',
-                  row.open && 'rotate-90',
-                )}
-              />
               {row.category.app ? (
                 <AppLogo id={row.category.app.id} icon={row.category.app.icon} size={20} />
               ) : null}
               <span className="min-w-0 flex-1 truncate">{row.category.title}</span>
-              <span className={CHROME_META}>{row.category.items.length}</span>
+              {row.open ? (
+                <ChevronDown
+                  aria-hidden
+                  className="size-3.5 shrink-0 rotate-180 text-muted-foreground"
+                />
+              ) : (
+                <ChevronRight aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+              )}
             </button>
           )
         }
-        return (
+        const button = (
           <button
             key={row.key}
             data-row={row.key}
@@ -152,11 +152,7 @@ export default function AddPickerList({
             onClick={() => onAdd(row.item)}
             onMouseEnter={() => onActivate(row.key)}
             onFocus={() => onActivate(row.key)}
-            className={cn(
-              ROW,
-              'group/item pl-7 text-foreground hover:bg-muted/70',
-              isActive && 'bg-muted/70',
-            )}
+            className={cn(ROW, 'group/item text-foreground hover:bg-muted', isActive && 'bg-muted')}
           >
             <SectionIcon
               type={row.item.type}
@@ -177,7 +173,27 @@ export default function AddPickerList({
             </span>
           </button>
         )
+        if (!row.label) return button
+        return (
+          <Fragment key={row.key}>
+            <p className={cn(CHROME_GROUP_LABEL, 'mt-1 shrink-0 px-2 pt-1')}>{row.label}</p>
+            {button}
+          </Fragment>
+        )
       })}
+      {generate ? (
+        <button
+          type="button"
+          disabled
+          className={cn(ROW, 'mt-auto text-foreground disabled:cursor-not-allowed')}
+        >
+          <AiIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+          <span className="min-w-0 flex-1 truncate">{copy.generate.label}</span>
+          <span className="rounded-md border border-border px-1.5 text-micro leading-4 font-medium text-muted-foreground">
+            {copy.generate.soon}
+          </span>
+        </button>
+      ) : null}
     </div>
   )
 }

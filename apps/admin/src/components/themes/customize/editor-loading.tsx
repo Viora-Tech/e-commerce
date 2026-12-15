@@ -4,6 +4,7 @@ import { ArrowLeft, RotateCcw, WifiOff } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import { Button } from '@commerce/ui/shadcn/button'
 import { motion, useReducedMotion } from 'motion/react'
+import { useEffect, useState } from 'react'
 import Link from '@/components/layout/link'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
@@ -17,19 +18,42 @@ type EditorLoadingProps = {
   onRetry: () => void
 }
 
-/** The skeleton canvas: four product cards under the hero. */
-const CARDS = [0, 1, 2, 3]
+/** The Layers skeleton (frame 37): group labels as short bars, rows as 2rem lines. */
+const LAYERS: { label: boolean; width: string }[] = [
+  { label: true, width: 'w-16' },
+  { label: false, width: 'w-11/12' },
+  { label: false, width: 'w-3/4' },
+  { label: false, width: 'w-full' },
+  { label: true, width: 'w-20' },
+  { label: false, width: 'w-4/5' },
+  { label: false, width: 'w-11/12' },
+  { label: true, width: 'w-14' },
+  { label: false, width: 'w-2/3' },
+]
+
+/** The rail's three icons (Layers, Theme settings, App embeds). */
+const RAIL = [0, 1, 2]
+
+/** After this long still loading, offer a reload (frame 37). */
+const STILL_MS = 10_000
 
 /**
- * The editor while its first page loads (Proofly look): the editor's own frame drawn as
- * placeholders (top bar, rail, panel) around a skeleton page with a header, a hero and a product
- * row, under a soft shimmer (still under reduced motion), with the store's name. When the page
- * cannot be loaded it says so, with Try again and help.
+ * The editor while its first page loads (frame 37): the editor's frame as placeholders (top
+ * bar, the three rail icons, the Layers rows with their group labels) around a grey page that
+ * pulses softly, no spinner, with the store's name. After 10 s it adds "Still loading… Reload";
+ * when the page cannot be loaded it says so, with Try again and help.
  */
 export default function EditorLoading({ storeName, state, onRetry }: EditorLoadingProps) {
   // Hooks
   const copy = useCopy(customizeContent.loading)
   const reducedMotion = useReducedMotion()
+  const [slow, setSlow] = useState(false)
+
+  useEffect(() => {
+    if (state !== 'loading') return
+    const timer = window.setTimeout(() => setSlow(true), STILL_MS)
+    return () => window.clearTimeout(timer)
+  }, [state])
 
   // Render logic
   const failed = state === 'failed'
@@ -45,53 +69,38 @@ export default function EditorLoading({ storeName, state, onRetry }: EditorLoadi
         </div>
         <Bone still={still} className="h-9 w-28 rounded-[0.625rem]" />
         <Bone still={still} className="h-9 w-20 rounded-[0.625rem]" />
-        <Bone still={still} className="size-8 rounded-full" />
       </div>
       <div className="flex min-h-0 flex-1">
-        <div className="flex w-16 shrink-0 flex-col items-center gap-3 border-r border-border bg-card py-4">
-          <Bone still={still} className="size-8 rounded-[0.5625rem]" />
+        <div className="flex w-14 shrink-0 flex-col items-center gap-2 border-r border-border bg-card py-3">
+          {RAIL.map((i) => (
+            <Bone key={i} still={still} className="size-8 rounded-lg" />
+          ))}
         </div>
-        <div className="hidden w-[19rem] shrink-0 flex-col gap-4 border-r border-border bg-card p-4 md:flex">
-          <div className="flex flex-col gap-1.5 border-b border-border pb-3">
-            <p className="truncate text-sm leading-5 font-semibold text-foreground">{storeName}</p>
-            <Bone still={still} className="h-3 w-24" />
-          </div>
-          <Bone still={still} className="h-[2.375rem] w-full rounded-lg" />
-          <Bone still={still} className="h-10 w-full rounded-[0.625rem]" />
-          <div className="grid grid-cols-2 gap-x-3 gap-y-3.5">
-            {CARDS.map((i) => (
-              <Bone key={i} still={still} className="h-[5.5rem] rounded-[0.625rem]" />
-            ))}
-          </div>
+        <div className="hidden w-[19rem] shrink-0 flex-col gap-1 border-r border-border bg-card p-3 md:flex">
+          {LAYERS.map((row, i) =>
+            row.label ? (
+              // biome-ignore lint/suspicious/noArrayIndexKey: a fixed skeleton list
+              <Bone key={i} still={still} className={cn('mt-2 h-2.5 first:mt-0', row.width)} />
+            ) : (
+              // biome-ignore lint/suspicious/noArrayIndexKey: a fixed skeleton list
+              <div key={i} className="flex h-8 items-center">
+                <Bone still={still} className={cn('h-4', row.width)} />
+              </div>
+            ),
+          )}
         </div>
         <main className="relative flex min-w-0 flex-1 justify-center bg-muted px-6 pt-8">
-          <div className="flex h-full w-full max-w-[72rem] flex-col overflow-hidden rounded-t-[0.625rem] bg-card shadow-popover">
-            <div className="h-7 bg-foreground/80" />
-            <div className="flex items-center gap-6 px-8 py-4">
-              <Bone still={still} className="h-5 w-24" />
-              <div className="flex-1" />
-              {CARDS.map((i) => (
-                <Bone key={i} still={still} className="hidden h-3 w-16 sm:block" />
-              ))}
-            </div>
-            <div className="flex h-64 flex-col justify-center gap-3 bg-muted/60 px-14">
-              <Bone still={still} className="h-9 w-2/5" />
-              <Bone still={still} className="h-4 w-1/2" />
-              <Bone still={still} className="mt-2 h-10 w-36 rounded-lg" />
-            </div>
-            <div className="flex flex-col gap-4 px-8 py-8">
-              <Bone still={still} className="h-6 w-32" />
-              <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                {CARDS.map((i) => (
-                  <div key={i} className="flex flex-col gap-2">
-                    <Bone still={still} className="aspect-[3/2] rounded-lg" />
-                    <Bone still={still} className="h-3.5 w-3/4" />
-                    <Bone still={still} className="h-3.5 w-1/3" />
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
+          <motion.div
+            aria-hidden
+            className="h-full w-full max-w-[72rem] rounded-t-[0.625rem] bg-foreground/[0.06]"
+            initial={false}
+            animate={still ? { opacity: 1 } : { opacity: [1, 0.55, 1] }}
+            transition={
+              still
+                ? { duration: 0 }
+                : { duration: 2, ease: 'easeInOut', repeat: Number.POSITIVE_INFINITY }
+            }
+          />
           {failed ? (
             <div className="absolute inset-0 flex items-center justify-center bg-background/60 p-6 backdrop-blur-[2px]">
               <div
@@ -130,9 +139,18 @@ export default function EditorLoading({ storeName, state, onRetry }: EditorLoadi
           ) : (
             <p
               role="status"
-              className="absolute bottom-6 left-1/2 -translate-x-1/2 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground shadow-card"
+              className="absolute bottom-6 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium whitespace-nowrap text-muted-foreground shadow-card"
             >
-              {copy.message(storeName)}
+              {slow ? copy.still : copy.message(storeName)}
+              {slow ? (
+                <button
+                  type="button"
+                  onClick={() => window.location.reload()}
+                  className="font-medium text-foreground underline underline-offset-2 hover:text-link"
+                >
+                  {copy.reload}
+                </button>
+              ) : null}
             </p>
           )}
         </main>

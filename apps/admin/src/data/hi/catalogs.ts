@@ -64,9 +64,6 @@ export default [
       name: 'टाइटल',
       addMarket: 'एक मार्केट जोड़ें',
       pricing: 'कीमतें',
-      setPricesIn: 'कीमतें इसमें',
-      storeCurrency: (code) => `स्टोर की करेंसी (${code})`,
-      marketCurrency: (code) => `${code}, मार्केट की करेंसी`,
       autoInclude: 'सभी प्रोडक्ट अपने-आप शामिल करें',
       tableAfterSave: 'इसके प्रोडक्ट देखने और उनकी कीमतें तय करने के लिए कैटलॉग सेव करें।',
       autoIncludeHelp: 'आपका हर प्रोडक्ट, आज और आगे भी। प्रोडक्ट और कलेक्शन चुनने के लिए बंद करें।',
@@ -109,8 +106,10 @@ export default [
       direction: { up: 'बढ़ाएँ', down: 'घटाएँ' },
       percent: 'प्रतिशत',
       fixedTitle: 'तय कीमतें',
-      fixedHelp: (currency) =>
-        `किसी वेरिएंट की ${currency} में कीमत, जैसी लिखी वैसी: न कन्वर्ज़न, न बदलाव, न राउंडिंग।`,
+      fixedHelp: (currencies) =>
+        `किसी वेरिएंट की ${currencies} में कीमत, जैसी लिखी वैसी: न कन्वर्ज़न, न बदलाव, न राउंडिंग। खाली बॉक्स में बदली हुई कीमत ही रहती है।`,
+      keptPrices: (n, currencies) =>
+        `${currencies} में ${n} कीमतें रखी हुई हैं। यहाँ कोई मार्केट अभी यह करेंसी इस्तेमाल नहीं करता।`,
       fixedNeedsMarket: 'तय कीमतें उसकी करेंसी में रखने के लिए ऊपर कोई विदेशी मार्केट चुनें।',
       pickVariants: 'वेरिएंट चुनें',
       searchVariants: 'प्रोडक्ट या SKU खोजें',
@@ -150,6 +149,7 @@ export default [
       catalogPrice: 'कैटलॉग कीमत',
       priceIn: (currency) => `${currency} में कीमत`,
       compareAt: 'तुलना कीमत',
+      compareAtIn: (currency) => `${currency} में तुलना कीमत`,
       compareAtHelp: 'कीमत के बगल में कटी हुई दिखती है। तय कीमत के साथ खाली छोड़ने पर कोई नहीं दिखती।',
       none: 'कोई नहीं',
       auto: 'अपने आप',

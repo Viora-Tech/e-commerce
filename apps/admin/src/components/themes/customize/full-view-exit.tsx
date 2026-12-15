@@ -13,9 +13,10 @@ const SEGMENT =
   'flex h-7 items-center gap-1.5 rounded-full px-3 text-caption leading-5 font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-reduce:transition-none'
 
 /**
- * Full view's controls and keys: a floating pill at the bottom of the page while full view is
- * on. Full view opens in Preview (Puck's interactive mode: a click works like on the live
- * store); Edit goes back to picking sections without leaving full view. "Exit full view", `\`
+ * Full view's controls and keys (frame 40): a floating pill at the bottom of the page while full
+ * view is on, "Full view", the click mode, then "Show panels \". Full view opens in Preview
+ * (Puck's interactive mode: a click works like on the live store); Edit goes back to picking
+ * sections without leaving full view. "Show panels", `\`
  * or Ctrl/⌘ + `.` toggle full view and Esc leaves it, in the admin and inside the canvas frame,
  * never while typing.
  */
@@ -76,6 +77,12 @@ export default function FullViewExit() {
           transition={{ duration: reducedMotion ? 0 : 0.18, ease: 'easeOut' }}
           className="absolute bottom-5 left-1/2 z-30 flex h-9 -translate-x-1/2 items-center gap-1 rounded-full bg-ink-strong p-1 text-background shadow-popover"
         >
+          {/* Frame 40: "Full view" names the state, then how to get the panels back. */}
+          <span className="flex items-center gap-1.5 pr-1 pl-2.5 text-caption leading-5 font-semibold whitespace-nowrap">
+            <ExitFullViewIcon aria-hidden weight="regular" className="size-4" />
+            {copy.fullView}
+          </span>
+          <span aria-hidden className="h-4 w-px bg-background/20" />
           <fieldset
             aria-label={copy.modeLabel}
             className="m-0 flex items-center gap-0.5 border-0 p-0"
@@ -103,9 +110,11 @@ export default function FullViewExit() {
           <button
             type="button"
             onClick={() => view.setFull(false)}
-            className={cn(SEGMENT, 'text-background hover:bg-background/10')}
+            className={cn(
+              SEGMENT,
+              'font-normal text-background/65 hover:bg-background/10 hover:text-background',
+            )}
           >
-            <ExitFullViewIcon aria-hidden weight="regular" className="size-4" />
             {copy.exitFullView}
             <kbd className="rounded bg-background/15 px-1.5 text-xs font-medium">
               {copy.exitHint}

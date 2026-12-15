@@ -68,6 +68,7 @@ import {
   GridViewIcon as HugeGridViewIcon,
   HashtagIcon as HugeHashtagIcon,
   ImageAdd01Icon as HugeImageAdd01Icon,
+  KeyboardIcon as HugeKeyboardIcon,
   LayersIcon as HugeLayersIcon,
   LayoutBottomIcon as HugeLayoutBottomIcon,
   LayoutThreeColumnIcon as HugeLayoutThreeColumnIcon,
@@ -344,6 +345,8 @@ export { Upload_ as Upload }
 export const Download = defineIcon(DownloadSimple, 'Download')
 export const RefreshCw = defineIcon(ArrowClockwise, 'RefreshCw')
 export const Save = defineIcon(HugeFloppyDiskIcon, 'Save') // kit "save-01" on Save to draft
+/** Theme editor ⋯ menu: Keyboard shortcuts. */
+export const Keyboard = defineIcon(HugeKeyboardIcon, 'Keyboard')
 export const RotateCcw = defineIcon(HugeRotateLeft01Icon, 'RotateCcw')
 export const Printer_ = defineIcon(Printer, 'Printer')
 export { Printer_ as Printer }

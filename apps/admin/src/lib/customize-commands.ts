@@ -3,7 +3,9 @@
  * WHAT:  The theme editor's command bar entries (Figma 1235:163), grouped Add / Go to / Do: add a
  *        section, jump to a section in Layers, open a page or template, open a Theme settings
  *        group or App embeds, switch an app embed, undo and redo, preview, save, publish, the
- *        device, Version history, keyboard shortcuts, and remove the selected section.
+ *        device, Version history, keyboard shortcuts, and remove the selected section; Page
+ *        settings, Build with AI and Audit (their panels), What's new, Help docs and Get support
+ *        (none of them has a rail button).
  * WHY:   Pure, so what the bar offers in each state is tested without the editor; the command
  *        bar (`command-bar.tsx`) gathers the state and runs the picked entry.
  */
@@ -18,6 +20,9 @@ export type CommandIcon =
   | 'page'
   | 'theme'
   | 'apps'
+  | 'settings'
+  | 'ai'
+  | 'audit'
   | 'undo'
   | 'redo'
   | 'save'
@@ -26,6 +31,9 @@ export type CommandIcon =
   | 'device'
   | 'versions'
   | 'shortcuts'
+  | 'news'
+  | 'help'
+  | 'support'
   | 'remove'
 
 export type EditorCommand = {
@@ -51,6 +59,9 @@ type CommandCopy = {
   panel: string
   themeSettings: string
   appEmbeds: string
+  pageSettings: string
+  ai: string
+  audit: string
   turnOn: (name: string) => string
   turnOff: (name: string) => string
   undo: string
@@ -60,6 +71,9 @@ type CommandCopy = {
   preview: string
   device: Record<PreviewDevice, string>
   shortcuts: string
+  whatsNew: string
+  help: string
+  support: string
   versions: string
   remove: (name: string) => string
 }
@@ -84,6 +98,9 @@ export type CommandActions = {
   addSection: () => void
   openTheme: (group: string | null) => void
   openApps: () => void
+  openPageSettings: () => void
+  openAi: () => void
+  openAudit: () => void
   toggleEmbed: (type: string, on: boolean) => void
   undo: () => void
   redo: () => void
@@ -93,6 +110,9 @@ export type CommandActions = {
   device: (device: PreviewDevice) => void
   versions: () => void
   shortcuts: () => void
+  whatsNew: () => void
+  help: () => void
+  support: () => void
   removeSelected: () => void
 }
 
@@ -155,6 +175,23 @@ export function editorCommands(
       hint: copy.panel,
       icon: 'apps',
       run: act.openApps,
+    },
+    {
+      id: 'page-settings',
+      group: 'goTo',
+      label: copy.pageSettings,
+      hint: copy.panel,
+      icon: 'settings',
+      run: act.openPageSettings,
+    },
+    { id: 'ai', group: 'goTo', label: copy.ai, hint: copy.panel, icon: 'ai', run: act.openAi },
+    {
+      id: 'audit',
+      group: 'goTo',
+      label: copy.audit,
+      hint: copy.panel,
+      icon: 'audit',
+      run: act.openAudit,
     },
   ]
   const doing: EditorCommand[] = [
@@ -232,6 +269,9 @@ export function editorCommands(
       icon: 'shortcuts',
       run: act.shortcuts,
     },
+    { id: 'whats-new', group: 'do', label: copy.whatsNew, icon: 'news', run: act.whatsNew },
+    { id: 'help', group: 'do', label: copy.help, icon: 'help', run: act.help },
+    { id: 'support', group: 'do', label: copy.support, icon: 'support', run: act.support },
     ...(state.selected
       ? [
           {

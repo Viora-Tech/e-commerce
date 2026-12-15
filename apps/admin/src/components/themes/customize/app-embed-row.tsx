@@ -40,7 +40,7 @@ export default function AppEmbedRow({ embed: e, expanded, onToggleOpen, onSet }:
   const advanced = fields.filter(([, def]) => def.metadata?.advanced)
 
   return (
-    <li className="rounded-xl border border-border bg-card">
+    <li className="border-b border-border last:border-b-0">
       <AppEmbedHead
         appId={e.appId}
         label={e.embed.label}
@@ -53,7 +53,7 @@ export default function AppEmbedRow({ embed: e, expanded, onToggleOpen, onSet }:
         onCheckedChange={(on) => onSet(on, e.props)}
       />
       {expanded && fields.length ? (
-        <div className="flex flex-col gap-3 border-t border-border p-3">
+        <div className="flex flex-col gap-3 px-4 pt-1 pb-4">
           {e.embed.description ? (
             <p className="text-xs leading-[1.0625rem] text-muted-foreground">
               {e.embed.description}

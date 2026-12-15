@@ -1,15 +1,16 @@
 'use client'
 
-import type { TemplateSection } from '@commerce/core/theme'
+import { MAX_BLOCK_DEPTH, type TemplateSection } from '@commerce/core/theme'
 import { cn } from '@commerce/ui/lib/utils'
 import { SortableList } from '@commerce/ui/sortable'
 import { useState } from 'react'
-import { customizeContent, sectionSortLabels } from '@/data/customize'
+import { sectionSortLabels } from '@/data/customize'
+import { customizeLayersContent } from '@/data/customize-layers'
 import { useCopy } from '@/hooks/use-copy'
-import { CHROME_META } from '@/lib/customize-chrome'
+import { CHROME_META, LAYER_DROP_LINE, LAYER_NEST } from '@/lib/customize-chrome'
 import { sectionName } from '@/lib/customize-insert'
 import { useCustomizePuck } from '@/lib/customize-puck'
-import { reorderActions } from '@/lib/customize-slots'
+import { reorderActions, slotTakesBlocks } from '@/lib/customize-slots'
 import AddSectionPopover from './add-section-popover'
 import SectionTreeItem from './section-tree-item'
 
@@ -21,20 +22,21 @@ type SlotZoneListProps = {
   items: TemplateSection[]
   /** Name of the container, for "Move out of …". */
   parentName: string
+  /** The block level of this slot's rows (1 for a section's own slot). */
   depth: number
 }
 
 type Item = { id: string; section: TemplateSection }
 
 /**
- * One slot of a container in the Sections tree: its blocks as draggable rows
- * (reordering is a Puck `reorder` on the slot's zone), an insert line between
- * rows and "Add block" at the end. Rows are full tree items, so containers
- * nest to any depth. The hairline on the left is the indent guide.
+ * One slot of a container in the Sections tree: "⊕ Add block" first (Shopify), then its blocks
+ * as draggable rows (reordering is a Puck `reorder` on the slot's zone) with an insert line
+ * between rows. Rows are full tree items, so containers nest, up to `MAX_BLOCK_DEPTH` levels:
+ * a slot deeper than that greys its "Add block".
  */
 export default function SlotZoneList({ zone, label, items, parentName, depth }: SlotZoneListProps) {
   // Hooks
-  const copy = useCopy(customizeContent.tree)
+  const nestCopy = useCopy(customizeLayersContent.nesting)
   const dispatch = useCustomizePuck((s) => s.dispatch)
   const selector = useCustomizePuck((s) => s.appState.ui.itemSelector)
   const components = useCustomizePuck((s) => s.config.components)
@@ -58,17 +60,24 @@ export default function SlotZoneList({ zone, label, items, parentName, depth }: 
   const count = items.length
 
   return (
-    <div className="ml-6 flex flex-col border-l border-border/80 pl-1.5">
+    <div className={LAYER_NEST}>
       {label ? <p className={cn('px-2 pt-1.5 pb-0.5', CHROME_META)}>{label}</p> : null}
-      {count === 0 ? (
-        <p className="px-2 py-1.5 text-xs text-muted-foreground">{copy.emptySlot}</p>
-      ) : null}
+      {/* The first row inserts at the start, as Shopify's top "Add block" does. */}
+      <AddSectionPopover
+        zone={zone}
+        group={null}
+        index={0}
+        count={count}
+        slot
+        disabledReason={slotTakesBlocks(depth) ? undefined : nestCopy.limit(MAX_BLOCK_DEPTH)}
+      />
       <SortableList
         items={rows}
         onReorder={handleReorder}
         getTitle={(i) => sectionName(i.section, labelOf(i.section.type))}
         labels={sectionSortLabels}
-        className="flex flex-col gap-0.5 pt-1"
+        className="flex flex-col gap-0.5"
+        itemClassName={LAYER_DROP_LINE}
         renderItem={(item, { handle }) => {
           const index = rows.indexOf(item)
           return (
@@ -89,7 +98,6 @@ export default function SlotZoneList({ zone, label, items, parentName, depth }: 
           )
         }}
       />
-      <AddSectionPopover zone={zone} group={null} index={count} count={count} slot />
     </div>
   )
 }

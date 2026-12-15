@@ -13,8 +13,8 @@ import { type FixedPriceDraft, majorText } from './catalog-form-state'
 type CatalogCsvActionsProps = {
   catalogId: string
   catalogName: string
-  /** The market currency prices are set in; null (no market abroad) turns Import off. */
-  currency: string | null
+  /** The market currencies prices are set in; none (no market abroad) turns Import off. */
+  currencies: string[]
   prices: FixedPriceDraft[]
   disabled: boolean
   onImported: (prices: FixedPriceDraft[]) => void
@@ -32,6 +32,9 @@ const HEADERS = [
   'Currency',
 ]
 
+/** One price: a variant in a currency. */
+const priceKey = (p: { variantId: string; currency: string }) => `${p.variantId}:${p.currency}`
+
 /** A file name from the catalog's title: "gulf-range-prices.csv". */
 const fileName = (name: string) =>
   `${
@@ -43,13 +46,13 @@ const fileName = (name: string) =>
 
 /**
  * Shopify's Export and Import beside the catalog's Products heading. Export downloads every
- * variant with the catalog's saved fixed prices; Import reads a file back into the form (the
+ * variant with the catalog's saved fixed prices, a row per market currency; Import reads a file back into the form (the
  * prices are saved with Save, like typed ones).
  */
 export default function CatalogCsvActions({
   catalogId,
   catalogName,
-  currency,
+  currencies,
   prices,
   disabled,
   onImported,
@@ -76,7 +79,7 @@ export default function CatalogCsvActions({
             r.included ? 'Yes' : 'No',
             r.amountMinor !== null && r.currency ? majorText(r.amountMinor, r.currency) : '',
             r.compareAtMinor !== null && r.currency ? majorText(r.compareAtMinor, r.currency) : '',
-            r.currency ?? currency ?? '',
+            r.currency ?? (currencies.length === 1 ? currencies[0] : ''),
           ]),
         ),
       )
@@ -90,22 +93,23 @@ export default function CatalogCsvActions({
   const handleFile = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     e.target.value = ''
-    if (!file || !currency) return
+    if (!file || currencies.length === 0) return
     setBusy('import')
     try {
       const got = await api.catalogs.matchPriceCsv({
         id: catalogId,
         csv: await file.text(),
-        currency,
+        currencies,
       })
-      const touched = new Set([...got.cleared, ...got.prices.map((p) => p.variantId)])
+      const touched = new Set([...got.cleared, ...got.prices].map(priceKey))
       onImported([
-        ...prices.filter((p) => !touched.has(p.variantId)),
+        ...prices.filter((p) => !touched.has(priceKey(p))),
         ...got.prices.map(
           (p): FixedPriceDraft => ({
             variantId: p.variantId,
-            amount: majorText(p.amountMinor, currency),
-            compareAt: p.compareAtMinor === null ? '' : majorText(p.compareAtMinor, currency),
+            currency: p.currency,
+            amount: majorText(p.amountMinor, p.currency),
+            compareAt: p.compareAtMinor === null ? '' : majorText(p.compareAtMinor, p.currency),
             item: { id: p.variantId, title: p.label },
           }),
         ),
@@ -139,8 +143,8 @@ export default function CatalogCsvActions({
         variant="outline"
         size="sm"
         loading={busy === 'import'}
-        disabled={busy !== null || disabled || !currency}
-        title={currency ? undefined : copy.needsMarket}
+        disabled={busy !== null || disabled || currencies.length === 0}
+        title={currencies.length > 0 ? undefined : copy.needsMarket}
         onClick={() => fileRef.current?.click()}
       >
         {copy.import}

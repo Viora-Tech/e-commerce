@@ -1,6 +1,6 @@
 import { richtextFromLexical } from '@commerce/blocks/puck'
 import type { TemplateSection } from '@commerce/core/theme'
-import { instantiateCustomSection } from '@commerce/core/theme'
+import { instantiateCustomSection, MAX_BLOCK_DEPTH } from '@commerce/core/theme'
 import type { PuckAction } from '@puckeditor/core'
 import {
   type CustomizeDoc,
@@ -199,6 +199,58 @@ export function slotOwner(
   const located = locateBlock(doc, id)
   return located ? { id, ...located } : null
 }
+
+/**
+ * The containers a block in `zone` sits in, innermost first: the slot's owner, its owner's
+ * owner, up to the section. Empty for a root zone. Layers opens these rows so a block picked on
+ * the canvas shows.
+ */
+export function slotAncestors(doc: CustomizeDoc, zone: string): string[] {
+  const ids: string[] = []
+  let current = zone
+  for (let depth = 0; depth < 64; depth++) {
+    const owner = slotOwner(doc, current)
+    if (!owner) break
+    ids.push(owner.id)
+    current = owner.zone
+  }
+  return ids
+}
+
+/**
+ * The block level of a zone's rows: 0 for a root zone (sections), 1 for a section's own slot,
+ * 2 inside a group in it, and so on (`MAX_BLOCK_DEPTH` is the deepest a block may sit).
+ */
+export const zoneDepth = (doc: CustomizeDoc, zone: string): number =>
+  slotAncestors(doc, zone).length
+
+/** Levels of blocks inside a block, at any depth in its slots (0 when it holds none). */
+export function blockHeight(block: TemplateSection): number {
+  const inValue = (value: unknown): number => {
+    if (Array.isArray(value)) {
+      const blocks =
+        value.length > 0 &&
+        value.every(
+          (v) => v && typeof v === 'object' && typeof (v as TemplateSection).type === 'string',
+        )
+      if (blocks) return 1 + Math.max(...(value as TemplateSection[]).map(blockHeight))
+      return Math.max(0, ...value.map(inValue))
+    }
+    if (value && typeof value === 'object') return Math.max(0, ...Object.values(value).map(inValue))
+    return 0
+  }
+  return Math.max(
+    0,
+    ...Object.entries(block.props ?? {}).map(([k, v]) => (k === 'id' ? 0 : inValue(v))),
+  )
+}
+
+/** Whether `block` (and everything inside it) may go into `zone` without nesting too deep. */
+export const fitsInZone = (doc: CustomizeDoc, zone: string, block: TemplateSection): boolean =>
+  zoneDepth(doc, zone) + blockHeight(block) <= MAX_BLOCK_DEPTH
+
+/** Whether a slot at block level `depth` (its rows' level) still takes new blocks. */
+export const slotTakesBlocks = (depth: number): boolean => depth <= MAX_BLOCK_DEPTH
 
 /** Where a single drag moved one row, from the list before and after it. */
 function movedIndexes(before: string[], after: string[]): { from: number; to: number } | null {

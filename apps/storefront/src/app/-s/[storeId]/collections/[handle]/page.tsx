@@ -17,6 +17,7 @@ import MainCollection from '@/components/collections/main-collection'
 import { COLLECTION_SORTS } from '@/data/browse'
 import { COLLECTION_PER_PAGE } from '@/data/collections'
 import { AUTO_DESCRIPTION_PRODUCTS } from '@/data/seo'
+import { blocksBrowseView } from '@/lib/blocks-browse-view'
 import { listCardProducts } from '@/lib/catalog'
 import { collectionLeadTitles, getCollectionByHandle } from '@/lib/collections'
 import { digest } from '@/lib/liquid-cache'
@@ -135,6 +136,22 @@ export default async function CollectionPage({ params, searchParams }: Params) {
     suffix: data.collection.templateSuffix,
     sources: { collectionId: data.collection.id || undefined },
     view: typeof query.view === 'string' ? query.view : undefined,
+    // The Blocks theme's collection blocks draw the same listing from plain data.
+    browseView: blocksBrowseView({
+      kind: 'collection',
+      path: `/collections/${data.collection.handle}`,
+      title: data.collection.title,
+      description: data.collection.description,
+      imageUrl: data.collection.imageUrl,
+      products: data.products,
+      result: data.result,
+      filters,
+      sort: data.sort,
+      defaultSort: data.defaultSort,
+      sorts: COLLECTION_SORTS,
+      page,
+      perPage: COLLECTION_PER_PAGE,
+    }),
     renderers: {
       MainCollection: (settings) => (
         <MainCollection

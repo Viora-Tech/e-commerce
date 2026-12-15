@@ -27,8 +27,15 @@ describe('HomePageSettings', () => {
   it('loads the listing and previews it as Google might', async () => {
     render(<HomePageSettings title="Home page" domain="waimers.in" />)
     expect(await screen.findByDisplayValue('Waimers')).toBeTruthy()
+    // The address: the domain as a grey prefix, and the Google preview's URL.
     expect(screen.getByText('waimers.in')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: copy.save })).toBeNull()
+    expect(screen.getByText('https://waimers.in')).toBeTruthy()
+    expect(screen.getByText(copy.used(7, 70))).toBeTruthy()
+    // Save and Discard stay at the foot, off until something changes.
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: copy.save }).disabled).toBe(true)
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: copy.discard }).disabled).toBe(
+      true,
+    )
   })
 
   it('saves a changed SEO title to the store preferences', async () => {

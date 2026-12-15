@@ -1,13 +1,17 @@
 'use client'
 
+import { editorGlyphs } from '@commerce/ui/icons'
 import { Switch } from '@commerce/ui/shadcn/switch'
 import { ToggleGroup, ToggleGroupItem } from '@commerce/ui/shadcn/toggle-group'
+import { alignGlyphs, segmentsInline } from '@/lib/customize-segments'
 import FieldFrame from './field-frame'
+import SettingsSegmented from './settings-segmented'
 
 type Option = { label: string; value: string | number | boolean | undefined | null | object }
 
 type CustomizeRadioFieldProps = {
-  field: { label?: string; options: readonly Option[] }
+  /** `section`: a Blocks theme setting, drawn as Shopify's compact row. */
+  field: { label?: string; options: readonly Option[]; section?: string }
   value: Option['value']
   onChange: (value: Option['value']) => void
   id?: string
@@ -35,11 +39,9 @@ export default function CustomizeRadioField({
 
   if (isBooleanPair) {
     const checked = value === true
-    const current = field.options.find((o) => o.value === value)
     return (
       <FieldFrame label={label} htmlFor={id} inline>
         <span className="flex items-center gap-2">
-          <span className="text-xs text-muted-foreground">{current?.label}</span>
           <Switch
             id={id}
             checked={checked}
@@ -47,6 +49,36 @@ export default function CustomizeRadioField({
             onCheckedChange={(next) => onChange(next)}
           />
         </span>
+      </FieldFrame>
+    )
+  }
+
+  // Plain choices (every segmented control in the panel): the same control as Theme settings
+  // (Preview mode), the chosen option raised on a card. `alignGlyphs` decides whether alignment
+  // choices show as icons, and `segmentsInline` (one rule for every segmented control) whether it
+  // sits beside its label or on its own row under it.
+  const plain = field.options.every(
+    (o) => typeof o.value === 'string' || typeof o.value === 'number',
+  )
+  if (plain) {
+    const glyphs = alignGlyphs(field.options)
+    const options = field.options.map((o, i) => {
+      const glyph = glyphs?.[i]
+      return {
+        label: o.label,
+        value: o.value as string | number,
+        icon: glyph ? editorGlyphs[glyph] : undefined,
+      }
+    })
+    return (
+      <FieldFrame label={label} compact={segmentsInline(label, field.options)}>
+        <SettingsSegmented
+          label={label}
+          hideLabel
+          options={options}
+          value={(value ?? options[0]?.value ?? '') as string | number}
+          onChange={(next) => !readOnly && onChange(next)}
+        />
       </FieldFrame>
     )
   }

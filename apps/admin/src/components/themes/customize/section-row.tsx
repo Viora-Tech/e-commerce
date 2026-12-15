@@ -24,7 +24,14 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from '@commerce/ui/shadcn/dropdown-menu'
-import { type KeyboardEvent, type MouseEvent, type ReactNode, useRef, useState } from 'react'
+import {
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from 'react'
 import { toast } from 'sonner'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
@@ -33,9 +40,11 @@ import {
   CHROME_ROW,
   CHROME_ROW_HOVER,
   CHROME_ROW_SELECTED,
+  CHROME_ROW_SELECTED_MUTED,
   CHROME_TRANSITION,
 } from '@/lib/customize-chrome'
 import { copyBlock } from '@/lib/customize-clipboard'
+import { revealRow } from '@/lib/customize-layers'
 import { sectionHandle } from '@/lib/customize-section-kinds'
 import { useStorageScope } from '@/lib/storage-scope'
 import SectionIcon from './section-icon'
@@ -44,6 +53,8 @@ type SectionRowProps = {
   section: TemplateSection
   /** The name shown: the merchant's own (Rename) or the section type's label. */
   name: string
+  /** A nested block's content, shown after the name in muted italic ("Text – Get drops first"). */
+  detail?: string | null | undefined
   selected: boolean
   /** Its block is under the pointer on the page: the row lights up as on hover. */
   hovered?: boolean | undefined
@@ -71,6 +82,11 @@ type SectionRowProps = {
   onMoveDown?: (() => void) | undefined
 }
 
+/** The row's eye and ⋯ buttons, on a plain row and on the filled selected one. */
+const OFF_SELECTED = 'text-muted-foreground hover:text-foreground'
+const ON_SELECTED =
+  'text-primary-foreground/70 hover:bg-primary-foreground/10 hover:text-primary-foreground'
+
 /**
  * One section in the tree, Shopify-style: drag handle, glyph, name, the eye
  * (always visible while hidden) and a "more" menu (also on right-click, Figma 696:87006):
@@ -80,6 +96,7 @@ type SectionRowProps = {
 export default function SectionRow({
   section,
   name,
+  detail,
   selected,
   hovered = false,
   onHover,
@@ -108,6 +125,11 @@ export default function SectionRow({
   const [menuOpen, setMenuOpen] = useState(false)
   const rowRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  // Picked anywhere (the canvas, a shortcut): the row scrolls into view in Layers.
+  useEffect(() => {
+    if (!selected) return
+    return revealRow(rowRef.current)
+  }, [selected])
 
   // Event handlers
   const handleStartRename = () => {
@@ -174,7 +196,10 @@ export default function SectionRow({
           aria-expanded={blocksOpen}
           aria-label={blocksOpen ? copy.hideChildren(name) : copy.showChildren(name)}
           className={cn(
-            'flex size-4 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-foreground',
+            'flex size-4 shrink-0 items-center justify-center rounded',
+            selected
+              ? cn(CHROME_ROW_SELECTED_MUTED, 'hover:text-primary-foreground')
+              : 'text-muted-foreground hover:text-foreground',
             CHROME_FOCUS,
           )}
         >
@@ -189,7 +214,11 @@ export default function SectionRow({
       )}
       {renaming ? (
         <span className="flex min-w-0 flex-1 items-center gap-2 pl-0.5">
-          <SectionIcon type={section.type} handle={sectionHandle(section)} tile="sm" />
+          <SectionIcon
+            type={section.type}
+            handle={sectionHandle(section)}
+            className="size-4 shrink-0 text-muted-foreground"
+          />
           <input
             ref={inputRef}
             // biome-ignore lint/a11y/noAutofocus: the input only exists because Rename was just chosen.
@@ -217,20 +246,29 @@ export default function SectionRow({
             hidden && 'text-muted-foreground',
           )}
         >
+          {/* A plain glyph in the text's colour, as Shopify's (no tinted tile). */}
           <SectionIcon
             type={section.type}
             handle={sectionHandle(section)}
-            tile="sm"
-            className={cn(hidden && 'opacity-50 grayscale')}
-          />
-          <span
             className={cn(
-              'truncate',
-              selected && 'font-medium',
-              hidden && 'line-through decoration-border-strong',
+              'size-4 shrink-0',
+              selected ? CHROME_ROW_SELECTED_MUTED : 'text-muted-foreground',
+              hidden && 'opacity-50',
             )}
-          >
+          />
+          <span className={cn('truncate', selected && 'font-medium')}>
             {name}
+            {detail ? (
+              <span
+                className={cn(
+                  'font-normal italic',
+                  selected ? CHROME_ROW_SELECTED_MUTED : 'text-muted-foreground',
+                )}
+              >
+                {' '}
+                – {detail}
+              </span>
+            ) : null}
           </span>
         </button>
       )}
@@ -240,9 +278,8 @@ export default function SectionRow({
             // Overlays the end of the row instead of squeezing the name; the fade
             // matches the row's own background so the name slides under it.
             'absolute inset-y-0 right-1 items-center bg-linear-to-l via-70% to-transparent pl-6',
-            // The selected wash is translucent, so the fade layers a card base under it.
             selected
-              ? 'from-[color-mix(in_oklab,var(--primary)_10%,var(--card))] via-[color-mix(in_oklab,var(--primary)_10%,var(--card))]'
+              ? 'from-primary via-primary'
               : hovered
                 ? 'from-[color-mix(in_oklab,var(--muted)_60%,var(--card))] via-[color-mix(in_oklab,var(--muted)_60%,var(--card))]'
                 : 'from-card via-card group-hover:from-[color-mix(in_oklab,var(--muted)_60%,var(--card))] group-hover:via-[color-mix(in_oklab,var(--muted)_60%,var(--card))]',
@@ -252,7 +289,7 @@ export default function SectionRow({
           <Button
             variant="ghost"
             size="icon-sm"
-            className="size-6 rounded-md text-muted-foreground hover:text-foreground"
+            className={cn('size-6 rounded-md', selected ? ON_SELECTED : OFF_SELECTED)}
             onClick={onToggleHidden}
             aria-label={eyeLabel}
             title={eyeLabel}
@@ -269,7 +306,7 @@ export default function SectionRow({
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  className="size-6 rounded-md text-muted-foreground hover:text-foreground"
+                  className={cn('size-6 rounded-md', selected ? ON_SELECTED : OFF_SELECTED)}
                   aria-label={copy.more(name)}
                   title={copy.more(name)}
                 >
@@ -280,7 +317,8 @@ export default function SectionRow({
             <DropdownMenuContent
               align="start"
               side="right"
-              className="min-w-40"
+              // As tall as the screen allows, so Remove at the end shows without scrolling.
+              className="max-h-(--available-height) min-w-40"
               // After Rename the menu hands focus to the new name input, not
               // back to its trigger (which a blur would read as "done").
               finalFocus={() => inputRef.current ?? true}

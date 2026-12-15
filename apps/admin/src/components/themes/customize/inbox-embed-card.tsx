@@ -105,7 +105,7 @@ export default function InboxEmbedCard({ expanded, onToggleOpen }: InboxEmbedCar
   // Early returns
   if (loadFailed) {
     return (
-      <li className="rounded-xl border border-border bg-card p-3">
+      <li className="border-b border-border px-4 py-3 last:border-b-0">
         <p className={cn(CHROME_LABEL, 'text-foreground')}>{copy.label}</p>
         <p className={CHROME_META}>{copy.loadFailed}</p>
       </li>
@@ -124,7 +124,7 @@ export default function InboxEmbedCard({ expanded, onToggleOpen }: InboxEmbedCar
           : null
 
   return (
-    <li className="rounded-xl border border-border bg-card">
+    <li className="border-b border-border last:border-b-0">
       <AppEmbedHead
         appId={INBOX_APP_ID}
         label={copy.label}
@@ -145,7 +145,7 @@ export default function InboxEmbedCard({ expanded, onToggleOpen }: InboxEmbedCar
       >
         <div inert={!expanded} className="min-h-0 overflow-hidden">
           {settings && widget ? (
-            <div className="flex flex-col gap-3 border-t border-border p-3">
+            <div className="flex flex-col gap-3 px-4 pt-1 pb-4">
               <p className={cn(CHROME_BODY, 'text-muted-foreground')}>{copy.description}</p>
               <span className={CHROME_GROUP_LABEL}>{copy.preview}</span>
               <InboxEmbedPreview

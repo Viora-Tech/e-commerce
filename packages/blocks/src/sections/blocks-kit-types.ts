@@ -1,0 +1,34 @@
+/**
+ * The Blocks kit's block types (`./blocks-kit.tsx`), with no imports, so the Blocks theme's
+ * group slots (`BLOCKS_IN_GROUPS`) and the theme pack can list them without an import cycle.
+ */
+export const BLOCKS_KIT_SECTIONS = [
+  'KitVideo',
+  'KitCountdown',
+  'KitCarousel',
+  'KitMarquee',
+  'KitTabs',
+  'KitAccordion',
+  'KitPanels',
+  'KitRating',
+  'KitReviewCards',
+  'KitStat',
+  'KitStockCount',
+  'KitForm',
+  'KitPopup',
+  'KitSticky',
+] as const
+export type BlocksKitSection = (typeof BLOCKS_KIT_SECTIONS)[number]
+
+/** Kit page sections: they sit on the page, never inside a group. */
+export const BLOCKS_KIT_PAGE_SECTIONS = ['KitSection'] as const
+export type BlocksKitPageSection = (typeof BLOCKS_KIT_PAGE_SECTIONS)[number]
+
+/** Kit blocks that only go inside one parent (a Tab in Tabs, a row in an Accordion). */
+export const BLOCKS_KIT_CHILDREN = [
+  'KitTab',
+  'KitAccordionItem',
+  'KitFormField',
+  'KitPanel',
+] as const
+export type BlocksKitChild = (typeof BLOCKS_KIT_CHILDREN)[number]

@@ -1,45 +1,52 @@
 'use client'
 
+import { cn } from '@commerce/ui/lib/utils'
+import { Kbd } from '@commerce/ui/shadcn/kbd'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
 import { modKey } from '@/lib/assistant-events'
-import { SHORTCUTS } from '@/lib/customize-shortcuts'
+import { SHORTCUTS, type ShortcutGroup } from '@/lib/customize-shortcuts'
 
-type ShortcutListProps = {
-  /** Two columns, as the shortcuts dialog (Figma 392:11346); one in the Help panel. */
-  columns?: 1 | 2
-}
+const GROUPS: readonly ShortcutGroup[] = ['general', 'editing', 'view']
 
 /**
- * Every editor shortcut (`lib/customize-shortcuts.ts`): its name on the left and the keys in one
- * small chip on the right ("⌘ Z"), shared by the Help panel and the shortcuts dialog.
+ * Every editor shortcut (`lib/customize-shortcuts.ts`) in three groups, General, Editing and View,
+ * split by thin lines (Figma "Editor sidebars · Shopify copy", frame 19): its name on the left and
+ * each key in its own small grey key cap on the right. Shared by the Help panel and the shortcuts
+ * dialog.
  */
-export default function ShortcutList({ columns = 1 }: ShortcutListProps) {
+export default function ShortcutList() {
   // Hooks
   const copy = useCopy(customizeContent.help)
 
   // Render logic
   const mod = modKey()
-  const half = columns === 2 ? Math.ceil(SHORTCUTS.length / 2) : SHORTCUTS.length
-  const cols = [SHORTCUTS.slice(0, half), SHORTCUTS.slice(half)].filter((c) => c.length > 0)
 
   return (
-    <div className="flex gap-8">
-      {cols.map((col) => (
-        <dl key={col[0]?.id} className="flex min-w-0 flex-1 flex-col gap-2">
-          {col.map(({ id, keys }) => (
-            <div key={id} className="flex min-h-[1.3125rem] items-center gap-2">
-              <dt className="min-w-0 flex-1 truncate text-caption font-normal leading-[1.1875rem] text-foreground">
-                {copy.keys[id]}
-              </dt>
-              <dd>
-                <kbd className="rounded-md bg-muted px-1.5 py-0.5 font-sans text-xs leading-[1.0625rem] whitespace-nowrap text-muted-foreground">
-                  {keys(mod)}
-                </kbd>
-              </dd>
-            </div>
-          ))}
-        </dl>
+    <div className="flex flex-col">
+      {GROUPS.map((group, index) => (
+        <section
+          key={group}
+          className={cn('flex flex-col gap-2', index > 0 && 'mt-3 border-t border-border pt-3')}
+        >
+          <h3 className="text-caption font-medium text-muted-foreground">{copy.groups[group]}</h3>
+          <dl className="flex flex-col gap-2">
+            {SHORTCUTS.filter((s) => s.group === group).map(({ id, keys }) => (
+              <div key={id} className="flex min-h-6 items-center gap-2">
+                <dt className="min-w-0 flex-1 truncate text-caption leading-[1.1875rem] font-normal text-foreground">
+                  {copy.keys[id]}
+                </dt>
+                <dd className="flex shrink-0 items-center gap-1">
+                  {keys(mod)
+                    .split(' ')
+                    .map((key) => (
+                      <Kbd key={key}>{key}</Kbd>
+                    ))}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
       ))}
     </div>
   )

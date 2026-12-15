@@ -6,13 +6,19 @@
  */
 'use client'
 
-import { APPS_CATEGORY, hiddenPackSections, sectionCategories } from '@commerce/blocks/puck'
+import {
+  APPS_CATEGORY,
+  BLOCKS_IN_GROUPS,
+  BLOCKS_THEME_SECTIONS,
+  hiddenPackSections,
+  sectionCategories,
+} from '@commerce/blocks/puck'
 import { GROUP_SECTIONS, type SectionGroup } from '@commerce/core/theme'
 import { customizeContent } from '@/data/customize'
 import { themeImportContent } from '@/data/theme-import'
 import { useCopy } from '@/hooks/use-copy'
 import { BLOCK_GROUPS, type BlockGroupId, slotAllows } from './customize-add-block'
-import type { PickerCategory, PickerItem } from './customize-add-picker'
+import { type PickerCategory, type PickerItem, readableType } from './customize-add-picker'
 import { type CustomizeDoc, zoneSections } from './customize-doc'
 import { useMySections } from './customize-my-sections'
 import { likelyGroup, pickerGroups } from './customize-picker-groups'
@@ -25,6 +31,17 @@ import {
 } from './customize-theme-context'
 import { formatPattern } from './format-date'
 import { importedSections, sectionTypeCounts, shopifyTemplateName } from './imported-sections'
+
+/**
+ * The Blocks theme's pieces that only go inside a section (Card title, Cart lines, Copyright …),
+ * and its header and footer, which their group places: offered by a section's "Add block", never
+ * as a section of their own (they used to fill eight "More" groups).
+ */
+const BLOCKS_THEME_PARTS: ReadonlySet<string> = new Set([
+  ...BLOCKS_IN_GROUPS.filter((t) => (BLOCKS_THEME_SECTIONS as readonly string[]).includes(t)),
+  'BlocksHeader',
+  'BlocksFooter',
+])
 
 /** `section`: a "+ Add section" in Layers or on the canvas; `block`: "Add block" in a section. */
 export type PickerMode = 'section' | 'block'
@@ -63,7 +80,9 @@ export function useAddPicker({ mode, tab, zone, group, index = 0 }: Options): Pi
   const saved = useMySections(useEditingThemeId())
 
   const labelOf = (type: string) =>
-    (mode === 'block' ? blockCopy.labels[type] : undefined) ?? components[type]?.label ?? type
+    (mode === 'block' ? blockCopy.labels[type] : undefined) ??
+    components[type]?.label ??
+    readableType(type)
   const item = (type: string, source?: string): PickerItem => ({
     key: type,
     label: labelOf(type),
@@ -99,15 +118,20 @@ export function useAddPicker({ mode, tab, zone, group, index = 0 }: Options): Pi
   }
 
   if (mode === 'block') {
-    return (Object.keys(BLOCK_GROUPS) as BlockGroupId[])
-      .map((id) =>
+    const grouped = new Set<string>(Object.values(BLOCK_GROUPS).flat())
+    // A slot that names its own blocks (the Blocks theme's groups take Heading, Text, Menu …
+    // of its own) lists those too; they belong to none of the generic groups.
+    const own = (allowed ?? []).filter((t) => components[t] && !grouped.has(t))
+    return [
+      ...(Object.keys(BLOCK_GROUPS) as BlockGroupId[]).map((id) =>
         category(
           id,
           blockCopy.groups[id],
           BLOCK_GROUPS[id].filter((t) => components[t] && fits(t)),
         ),
-      )
-      .filter((c) => c.items.length > 0)
+      ),
+      category('own', copy.groups.blocks, own),
+    ].filter((c) => c.items.length > 0)
   }
 
   const out: PickerCategory[] = []
@@ -120,6 +144,8 @@ export function useAddPicker({ mode, tab, zone, group, index = 0 }: Options): Pi
     out.push({
       id: 'imported',
       title: importedCopy.title,
+      // The store's own sections are the ones most likely wanted: their group opens first.
+      likely: sections.length > 0,
       items: sections.map((s) => ({
         key: `imported:${s.type}:${s.preset}`,
         label: s.name,
@@ -140,13 +166,28 @@ export function useAddPicker({ mode, tab, zone, group, index = 0 }: Options): Pi
   }
   const library = Object.entries(sectionCategories(themePacks))
   const sections = library.flatMap(([id, c]) =>
-    c && !(BUILD as readonly string[]).includes(id) ? c.components : [],
+    c && !(BUILD as readonly string[]).includes(id)
+      ? c.components.filter((t) => !BLOCKS_THEME_PARTS.has(t))
+      : [],
   )
-  const short = pickerGroups([...new Set(sections)]).map((g) =>
-    category(g.id, copy.groups[g.id.startsWith('more') ? 'more' : (g.id as never)], g.types),
-  )
-  // The group most likely wanted at this "+" goes first, so it is the one open.
+  // The group most likely wanted at this "+" goes first, and is the only one open (unless the
+  // store's own theme sections, listed above, are open instead).
   const likely = likelyGroup(template, index)
+  const ownOpen = out.some((c) => c.likely)
+  const short = pickerGroups([...new Set(sections)]).map((g) => {
+    const c = category(
+      g.id,
+      copy.groups[g.id.startsWith('more') ? 'more' : (g.id as never)],
+      g.types,
+    )
+    if (g.parts) {
+      c.labels = Object.fromEntries(
+        Object.entries(g.parts).map(([type, part]) => [type, copy.buildParts[part]]),
+      )
+    }
+    if (g.id === likely && !ownOpen) c.likely = true
+    return c
+  })
   out.push(...short.filter((c) => c.id === likely), ...short.filter((c) => c.id !== likely))
   if (saved.items.length > 0) {
     out.push({

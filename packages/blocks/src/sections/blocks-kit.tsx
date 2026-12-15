@@ -1,0 +1,145 @@
+import type { ComponentConfig } from '@puckeditor/core'
+import KitCountdown, { type KitCountdownProps } from '../components/blocks-kit/kit-countdown'
+import KitVideo, { type KitVideoProps } from '../components/blocks-kit/kit-video'
+import { blocksKitContent as copy } from '../data/blocks-kit'
+import type { ProductLoader } from '../puck-config'
+import type { ReviewsLoader } from '../types'
+import {
+  type BlocksKitChild,
+  type BlocksKitPageSection,
+  type BlocksKitSection,
+  C,
+  hours,
+  image,
+  kf,
+  kitBlock,
+  L,
+  segments,
+  text,
+  yesNo,
+} from './blocks-kit-fields'
+import { blocksKitFrames } from './blocks-kit-frames'
+import { blocksKitGroups } from './blocks-kit-groups'
+import { blocksKitPanels } from './blocks-kit-panels'
+import { blocksKitSection } from './blocks-kit-section'
+import { blocksKitSocial } from './blocks-kit-social'
+import { blocksKitStore, type ProductCountLoader } from './blocks-kit-store'
+import type { CollectionLoader } from './library'
+
+/**
+ * SOURCE OF TRUTH KEYWORDS: Blocks kit, KitVideo, KitCountdown, shared blocks for converted themes
+ * WHAT:  Blocks that sit in any Blocks theme group beside Heading, Text and Button: video,
+ *        countdown (and, as the conversion goes on, carousel, marquee, tabs, accordion, product
+ *        loop, reviews, stats, forms and popups). Each reads only the Blocks tokens, so a theme's
+ *        tokens (Waimers' among them) restyle them with everything else.
+ * WHY:   The Waimers theme is being rebuilt from groups and blocks (docs/handoff/changes/
+ *        2026-12-13-waimers-native-conversion.md); these are the pieces the Blocks theme itself
+ *        does not have yet, generic so any store can use them.
+ * WHERE: `../puck-config.tsx` registers them; groups allow them through `BLOCKS_IN_GROUPS`; the
+ *        `blocks` theme pack offers them (`../section-categories.ts`).
+ */
+
+export {
+  BLOCKS_KIT_CHILDREN,
+  BLOCKS_KIT_PAGE_SECTIONS,
+  BLOCKS_KIT_SECTIONS,
+  type BlocksKitChild,
+  type BlocksKitPageSection,
+  type BlocksKitSection,
+} from './blocks-kit-fields'
+
+type KitType = BlocksKitSection | BlocksKitChild | BlocksKitPageSection
+export type BlocksKitProps = Record<KitType, Record<string, unknown>>
+
+/** What the kit reads from the store (the storefront and the editor pass their own). */
+export type BlocksKitOptions = {
+  loadReviews?: ReviewsLoader | undefined
+  /** Products of a collection, for the Stock count. */
+  loadProducts?: ProductLoader | undefined
+  /** A collection's products in stock or in all, counted by the store (better than the two). */
+  loadProductCount?: ProductCountLoader | undefined
+  /** Collections by handle, for a Product count of every product. */
+  loadCollections?: CollectionLoader | undefined
+}
+
+export function blocksKitSections(
+  options: BlocksKitOptions = {},
+): Record<KitType, ComponentConfig> {
+  return {
+    ...blocksKitGroups(),
+    ...blocksKitPanels(),
+    ...blocksKitSocial(options.loadReviews),
+    ...blocksKitStore(options),
+    ...blocksKitFrames(),
+    ...blocksKitSection(),
+    KitVideo: kitBlock(
+      'KitVideo',
+      {
+        src: C(text(kf.videoUrl)),
+        mobileSrc: C(text(kf.mobileVideoUrl)),
+        poster: C(image(kf.poster)),
+        fit: L(
+          segments(kf.fit, [
+            ['cover', kf.cover],
+            ['contain', kf.contain],
+          ]),
+        ),
+        ratio: L(
+          segments(kf.ratio, [
+            ['16/9', '16:9'],
+            ['4/5', '4:5'],
+            ['1/1', '1:1'],
+            ['natural', kf.natural],
+            ['fill', kf.fill],
+          ]),
+        ),
+        autoplay: C(yesNo(kf.autoplay)),
+        controls: C(yesNo(kf.controls)),
+        priority: C(yesNo(kf.priority)),
+      },
+      {
+        src: '',
+        mobileSrc: '',
+        poster: { url: '', alt: '' },
+        fit: 'cover',
+        ratio: '16/9',
+        autoplay: true,
+        controls: false,
+        priority: false,
+      },
+      (p) => <KitVideo {...(p as unknown as KitVideoProps)} />,
+    ),
+
+    KitCountdown: kitBlock(
+      'KitCountdown',
+      {
+        mode: C(
+          segments(kf.mode, [
+            ['daily', kf.daily],
+            ['deadline', kf.deadline],
+          ]),
+        ),
+        deadline: C({ ...text(kf.deadlineAt), visibleIf: { field: 'mode', is: 'deadline' } }),
+        cutoffHour: C({ ...hours(kf.cutoffHour), visibleIf: { field: 'mode', is: 'daily' } }),
+        before: C(text(kf.before)),
+        after: C(text(kf.after)),
+        look: L(
+          segments(kf.look, [
+            ['text', kf.text],
+            ['boxes', kf.boxes],
+            ['strip', kf.strip],
+          ]),
+        ),
+      },
+      {
+        mode: 'daily',
+        deadline: '',
+        cutoffHour: 12,
+        before: copy.countdown.before,
+        after: copy.countdown.after,
+        look: 'text',
+      },
+      (p) => <KitCountdown {...(p as unknown as KitCountdownProps)} />,
+    ),
+  } satisfies Record<KitType, ComponentConfig>
+}

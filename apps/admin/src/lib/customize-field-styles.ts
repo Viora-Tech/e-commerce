@@ -8,7 +8,9 @@ export const FIELD_CONTROL = 'h-9 rounded-lg px-3 text-sm'
 /** A text box and search: 40px, 10px radius. */
 export const FIELD_INPUT = 'h-10 rounded-[0.625rem] px-3 text-sm'
 
-export const FIELD_TEXTAREA = 'min-h-[4.5rem] rounded-[0.625rem] px-3 py-2 text-sm leading-5'
+/** A multi-line text: two lines to start, growing with its text, scrolling past 15rem. */
+export const FIELD_TEXTAREA =
+  'field-sizing-content min-h-[3.5rem] max-h-[15rem] rounded-[0.625rem] px-3 py-2 text-sm leading-5'
 
 /** A swatch chip (Figma inspector "Colour chips", 369:5147): colour dot plus name, pill shaped. */
 export const SWATCH_CHIP =
@@ -19,3 +21,11 @@ export const swatchChipState = (checked: boolean): string =>
   checked
     ? 'border-[1.5px] border-primary bg-primary-soft'
     : 'border-border bg-card hover:bg-muted/60'
+
+/**
+ * The chosen segment of a segmented control (theme settings, panel fields, Add tabs, device
+ * switch): a card chip with a 1px border-colour ring, even on all four sides. Not `shadow-card`,
+ * whose top highlight and downward contact and ambient shadows made the gap above the chip look
+ * thin and the gap below dark inside the track's 0.125rem inset.
+ */
+export const SEGMENT_ON = 'bg-card text-foreground ring-1 ring-border'

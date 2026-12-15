@@ -1,16 +1,17 @@
 'use client'
 
 import { applyThemePreset, type Theme } from '@commerce/core/theme'
-import { CreditCard, ExternalLink, InfoIcon } from '@commerce/ui/icons'
+import { ExternalLink, InfoIcon } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import { Button } from '@commerce/ui/shadcn/button'
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { customizeContent } from '@/data/customize'
 import { themesContent } from '@/data/themes'
 import { useCopy } from '@/hooks/use-copy'
-import { CHROME_FOCUS } from '@/lib/customize-chrome'
+import { CHROME_FOCUS, CHROME_TRANSITION } from '@/lib/customize-chrome'
+import { useSchemeEdit } from '@/lib/customize-panel'
 import { routes } from '@/lib/routes'
-import { type ThemeGroup, themeGroupSummary } from '@/lib/theme-panel-summary'
 import BrandSettings from '../brand-settings'
 import CardSettings from '../card-settings'
 import CartSettings from '../cart-settings'
@@ -18,11 +19,12 @@ import CustomCssSettings from '../custom-css-settings'
 import LayoutSettings from '../layout-settings'
 import SocialSettings from '../social-settings'
 import ThemePresets from '../theme-presets'
-import FoldedGroup from './folded-group'
 import PanelTitle from './panel-title'
-import SettingsSegmented from './settings-segmented'
+import SchemeEditor from './scheme-editor'
 import ThemeButtonsGroup from './theme-buttons-group'
 import ThemeColoursGroup from './theme-colours-group'
+import ThemeDarkModeGroup from './theme-dark-mode-group'
+import ThemeGroupRow from './theme-group-row'
 import ThemeSchemeCards from './theme-scheme-cards'
 import ThemeTypeGroup from './theme-type-group'
 
@@ -31,57 +33,94 @@ type ThemePanelProps = {
   /** Which mode's colours the swatches edit; follows the canvas's light/dark switch. */
   mode: 'light' | 'dark'
   onChange: (next: Theme) => void
-  /** The Scheme switch; it also flips the canvas. Left out, the switch is not shown. */
+  /** The canvas's light/dark switch, shown in Dark mode. Left out, the switch is not shown. */
   onMode?: ((mode: 'light' | 'dark') => void) | undefined
 }
 
-/** The groups folded under "More settings", in Figma 1233:312's order; Colours sit open above. */
-const FOLDED: Exclude<ThemeGroup, 'colours'>[] = [
+type Group =
+  | 'brand'
+  | 'colours'
+  | 'shared'
+  | 'dark'
+  | 'typography'
+  | 'buttons'
+  | 'layout'
+  | 'cards'
+  | 'cart'
+  | 'social'
+  | 'css'
+  | 'style'
+
+/** The groups, top to bottom (Figma "Editor sidebars · Shopify copy", frame 2). */
+const GROUPS: Group[] = [
+  'brand',
+  'colours',
+  'shared',
+  'dark',
   'typography',
   'buttons',
   'layout',
   'cards',
   'cart',
   'social',
-  'brand',
   'css',
+  'style',
 ]
 
-const ROW = `flex w-full items-center gap-2 border-t border-border py-3 text-left ${CHROME_FOCUS}`
-const HEADING = 'text-xs leading-[1.0625rem] font-medium text-foreground'
+const HELP = 'text-xs leading-4 text-muted-foreground'
 
 /**
- * The editor's Theme settings panel (Figma 1233:312, the "Core" design): Preview mode, the
- * palette (preset tiles with Reset), the page colours as swatches and the colour schemes as
- * cards, all open; then "More settings" folded one row per group (Typography, Buttons, Layout,
- * Product cards, Cart, Social media, Logo & favicon, Custom CSS) with what each is set to now,
- * and Checkout branding in Settings. Plain words only: no token or variable names. Picking a
- * preset restyles the preview at once and offers Undo (Figma 697:6170).
+ * The editor's Theme settings panel, Shopify's accordion (Figma "Editor sidebars · Shopify
+ * copy", frames 2 to 4): one 3rem row per group (Logo and favicon, Colours, Shared colours, Dark
+ * mode, Typography, Buttons, Layout, Product cards, Cart, Social media, Custom CSS, Theme style),
+ * one open at a time, then Checkout branding, which opens Settings. Plain words only: no token
+ * or variable names. Picking a preset in Theme style restyles the preview at once and offers
+ * Undo (Figma 697:6170).
  */
 export default function ThemePanel({ theme, mode, onChange, onMode }: ThemePanelProps) {
   // Hooks
   const copy = useCopy(customizeContent.themePanel)
   const panels = useCopy(customizeContent.panels)
   const labels = useCopy(themesContent)
+  const edit = useSchemeEdit()
+  /** The one open group; none at first. */
+  const [open, setOpen] = useState<Group | null>(null)
   /** The theme as it was before the last preset was picked, for Undo. */
   const [beforePreset, setBeforePreset] = useState<Theme | null>(null)
 
   // Helpers
-  const nameOf = (g: ThemeGroup) =>
-    g === 'colours'
-      ? copy.colours
-      : g === 'typography'
-        ? copy.typography
-        : g === 'buttons'
-          ? copy.buttons
-          : copy.rows[g]
+  const titleOf = (g: Group) =>
+    g === 'colours' || g === 'typography' || g === 'buttons'
+      ? copy[g]
+      : g === 'shared'
+        ? copy.sharedColours
+        : g === 'dark'
+          ? copy.darkMode
+          : g === 'style'
+            ? copy.themeStyle
+            : copy.rows[g]
 
-  // Helpers
-  const groupBody = (g: Exclude<ThemeGroup, 'colours'>) =>
-    g === 'typography' ? (
+  const pristine = () =>
+    JSON.stringify(applyThemePreset(theme, theme.preset)) === JSON.stringify(theme)
+  const body = (g: Group) =>
+    g === 'brand' ? (
+      <BrandSettings theme={theme} onChange={onChange} />
+    ) : g === 'colours' ? (
+      <>
+        <p className={HELP}>{copy.coloursIntro}</p>
+        <h3 className="pt-1 text-caption leading-[1.1875rem] font-semibold text-foreground">
+          {copy.schemesHeading}
+        </h3>
+        <ThemeSchemeCards theme={theme} mode={mode} />
+      </>
+    ) : g === 'shared' ? (
+      <ThemeColoursGroup theme={theme} mode={mode} onChange={onChange} />
+    ) : g === 'dark' ? (
+      <ThemeDarkModeGroup theme={theme} mode={mode} onChange={onChange} onMode={onMode} />
+    ) : g === 'typography' ? (
       <ThemeTypeGroup theme={theme} onChange={onChange} />
     ) : g === 'buttons' ? (
-      <ThemeButtonsGroup theme={theme} mode={mode} onChange={onChange} />
+      <ThemeButtonsGroup theme={theme} onChange={onChange} />
     ) : g === 'layout' ? (
       <LayoutSettings theme={theme} onChange={onChange} />
     ) : g === 'cards' ? (
@@ -93,7 +132,40 @@ export default function ThemePanel({ theme, mode, onChange, onMode }: ThemePanel
     ) : g === 'css' ? (
       <CustomCssSettings theme={theme} onChange={onChange} />
     ) : (
-      <BrandSettings theme={theme} onChange={onChange} />
+      <>
+        <div className="flex items-center justify-between gap-2">
+          <p className={HELP}>{copy.themeStyleHelp}</p>
+          <Button
+            variant="ghost"
+            size="xs"
+            onClick={handleReset}
+            disabled={pristine()}
+            title={copy.resetHelp}
+            className="shrink-0 text-muted-foreground"
+          >
+            {copy.reset}
+          </Button>
+        </div>
+        <ThemePresets theme={theme} onChange={handlePreset} compact />
+        {beforePreset ? (
+          <p
+            role="status"
+            className="flex gap-2 rounded-lg border border-info-border bg-info-soft p-3 text-xs leading-[1.0625rem] text-info"
+          >
+            <InfoIcon aria-hidden className="mt-px size-3.5 shrink-0" />
+            <span>
+              {copy.presetApplied(labels.presets.items[theme.preset].label)}{' '}
+              <button
+                type="button"
+                onClick={handleUndoPreset}
+                className={`font-semibold underline underline-offset-2 ${CHROME_FOCUS}`}
+              >
+                {copy.undo}
+              </button>
+            </span>
+          </p>
+        ) : null}
+      </>
     )
 
   // Event handlers
@@ -113,96 +185,49 @@ export default function ThemePanel({ theme, mode, onChange, onMode }: ThemePanel
   }
 
   // Render logic
-  const pristine = JSON.stringify(applyThemePreset(theme, theme.preset)) === JSON.stringify(theme)
-
   return (
     <>
-      <PanelTitle title={panels.theme} />
-      <div className="-mt-3 flex flex-col gap-4 px-4 pb-4">
-        <p className="text-xs leading-[1.0625rem] text-muted-foreground">{copy.intro}</p>
-        {onMode && theme.darkMode.enabled ? (
-          <SettingsSegmented
-            label={copy.previewMode}
-            value={mode}
-            options={[
-              { value: 'light' as const, label: copy.schemes.light },
-              { value: 'dark' as const, label: copy.schemes.dark },
-            ]}
-            onChange={onMode}
+      {edit.editing && edit.slot
+        ? createPortal(
+            <SchemeEditor
+              theme={theme}
+              schemeId={edit.editing}
+              onChange={onChange}
+              onClose={edit.close}
+            />,
+            edit.slot,
+          )
+        : null}
+      <PanelTitle title={panels.theme} size="md" />
+      <div className="-mt-1 flex flex-col border-t border-border">
+        {GROUPS.map((g) => (
+          <ThemeGroupRow
+            key={g}
+            title={titleOf(g)}
+            open={open === g}
+            onOpenChange={(next) => setOpen(next ? g : null)}
+          >
+            {body(g)}
+          </ThemeGroupRow>
+        ))}
+        <a
+          href={routes.settings.checkout()}
+          target="_blank"
+          rel="noreferrer"
+          className={cn(
+            'flex h-12 w-full items-center gap-2 border-b border-border px-4 text-left hover:bg-muted/60',
+            CHROME_TRANSITION,
+            CHROME_FOCUS,
+          )}
+        >
+          <span className="min-w-0 flex-1 truncate text-sm leading-5 font-semibold text-foreground">
+            {copy.rows.checkout}
+          </span>
+          <ExternalLink
+            aria-label={copy.newTab}
+            className="size-4 shrink-0 text-muted-foreground"
           />
-        ) : null}
-        <section className="flex flex-col gap-2">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className={HEADING}>{copy.palette}</h3>
-            <Button
-              variant="ghost"
-              size="xs"
-              onClick={handleReset}
-              disabled={pristine}
-              title={copy.resetHelp}
-              className="text-muted-foreground"
-            >
-              {copy.reset}
-            </Button>
-          </div>
-          <ThemePresets theme={theme} onChange={handlePreset} compact />
-          {beforePreset ? (
-            <p
-              role="status"
-              className="flex gap-2 rounded-lg border border-info-border bg-info-soft p-3 text-xs leading-[1.0625rem] text-info"
-            >
-              <InfoIcon aria-hidden className="mt-px size-3.5 shrink-0" />
-              <span>
-                {copy.presetApplied(labels.presets.items[theme.preset].label)}{' '}
-                <button
-                  type="button"
-                  onClick={handleUndoPreset}
-                  className={`font-semibold underline underline-offset-2 ${CHROME_FOCUS}`}
-                >
-                  {copy.undo}
-                </button>
-              </span>
-            </p>
-          ) : null}
-        </section>
-        <section className="flex flex-col gap-3">
-          <h3 className={HEADING}>{copy.colours}</h3>
-          <ThemeColoursGroup theme={theme} mode={mode} onChange={onChange} />
-        </section>
-        {theme.schemes.length > 1 ? (
-          <section className="flex flex-col gap-2">
-            <h3 className={HEADING}>{copy.colourSchemes}</h3>
-            <ThemeSchemeCards theme={theme} mode={mode} onChange={onChange} />
-          </section>
-        ) : null}
-        <section className="flex flex-col">
-          <h3 className={cn(HEADING, 'pb-2 text-muted-foreground')}>{copy.moreSettings}</h3>
-          {FOLDED.map((g) => (
-            <FoldedGroup
-              key={g}
-              title={nameOf(g)}
-              summary={themeGroupSummary(g, theme, copy, (r) => labels.cards.ratios[r])}
-            >
-              <p className="text-xs leading-[1.0625rem] text-muted-foreground">{copy.help[g]}</p>
-              <div className="flex flex-col gap-4">{groupBody(g)}</div>
-            </FoldedGroup>
-          ))}
-          <a href={routes.settings.checkout()} target="_blank" rel="noreferrer" className={ROW}>
-            <CreditCard aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="truncate text-sm leading-5 text-foreground">
-                {copy.rows.checkout}
-              </span>
-              <span className="truncate text-xs leading-[1.0625rem] text-muted-foreground">
-                {copy.summary.checkout}
-              </span>
-            </span>
-            <ExternalLink
-              aria-label={copy.newTab}
-              className="size-3.5 shrink-0 text-muted-foreground"
-            />
-          </a>
-        </section>
+        </a>
       </div>
     </>
   )

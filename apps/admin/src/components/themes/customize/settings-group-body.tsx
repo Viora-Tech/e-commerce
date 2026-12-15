@@ -1,8 +1,10 @@
 'use client'
 
 import { AutoField, type Field } from '@puckeditor/core'
+import { segmentsInline } from '@/lib/customize-segments'
 import AnimationField from './animation-field'
 import BackgroundField from './background-field'
+import FieldFrame from './field-frame'
 import SchemeChips from './scheme-chips'
 import SettingsSegmented from './settings-segmented'
 import SpacingField from './spacing-field'
@@ -111,13 +113,19 @@ export default function SettingsGroupBody({
           optionsOf(field).length > 0
         ) {
           return (
-            <SettingsSegmented
+            <FieldFrame
               key={key}
               label={labelOf(field, key)}
-              options={optionsOf(field)}
-              value={value[key] as string}
-              onChange={(next) => onChange(key, next)}
-            />
+              compact={segmentsInline(labelOf(field, key), optionsOf(field))}
+            >
+              <SettingsSegmented
+                label={labelOf(field, key)}
+                hideLabel
+                options={optionsOf(field)}
+                value={value[key] as string}
+                onChange={(next) => onChange(key, next)}
+              />
+            </FieldFrame>
           )
         }
         return (

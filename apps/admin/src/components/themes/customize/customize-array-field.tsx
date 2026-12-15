@@ -16,6 +16,7 @@ import { useState } from 'react'
 import { arrayItemSortLabels, customizeContent } from '@/data/customize'
 import { dynamicSourcesContent } from '@/data/dynamic-sources'
 import { useCopy } from '@/hooks/use-copy'
+import { useListsAsBlocks } from '@/lib/customize-block-lists'
 import { type FieldLike, isImageField } from '@/lib/customize-field-shape'
 import { isLiquidBlocks, liquidItemFields, liquidItemTitle } from '@/lib/customize-liquid-blocks'
 import { itemKinds } from '@/lib/customize-loops'
@@ -75,6 +76,7 @@ export default function CustomizeArrayField({
   const copy = useCopy(customizeContent.array)
   const loopCopy = useCopy(dynamicSourcesContent.loops)
   const [linking, setLinking] = useState(false)
+  const asBlocks = useListsAsBlocks()
 
   // Helpers
   const titleOf = (item: Record<string, unknown>, index: number) =>
@@ -127,6 +129,35 @@ export default function CustomizeArrayField({
   const liquid = isLiquidBlocks(field.arrayFields)
   const atMax = field.max !== undefined && items.length >= field.max
   const canDelete = items.length > (field.min ?? 0)
+  // A section's own list: its items are blocks in Layers, so only the store-content link stays.
+  const blocksElsewhere = asBlocks && !name.includes('.') && !liquid
+  const linkable = Object.keys(kinds).length > 0 && !readOnly
+
+  if (blocksElsewhere && !linked && !linkable) return null
+  if (blocksElsewhere && !linked) {
+    return (
+      <FieldFrame label={label}>
+        <p className="text-xs leading-[1.0625rem] text-muted-foreground">
+          {copy.blocksInLayers(items.length)}
+        </p>
+        <div>
+          <Button type="button" variant="ghost" size="sm" onClick={() => setLinking(true)}>
+            <DynamicSource aria-hidden />
+            {loopCopy.use}
+          </Button>
+        </div>
+        {linking ? (
+          <LoopDialog
+            kinds={kinds}
+            labels={fieldLabels}
+            current={null}
+            onCancel={() => setLinking(false)}
+            onConfirm={handleLink}
+          />
+        ) : null}
+      </FieldFrame>
+    )
+  }
 
   return (
     <FieldFrame label={label}>

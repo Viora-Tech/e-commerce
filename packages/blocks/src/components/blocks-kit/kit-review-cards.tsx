@@ -1,0 +1,74 @@
+import { blocksKitContent as copy } from '../../data/blocks-kit'
+import { cx } from '../../slot-types'
+import type { StoreReviewCard } from '../../types'
+import { BK } from '../blocks-theme/blocks-theme-styles'
+import KitReviewCard from './kit-review-card'
+
+export type KitReviewCardsProps = {
+  id?: string | undefined
+  reviews: StoreReviewCard[]
+  /** Grid: wraps in columns; row: one swiping line. */
+  layout: 'grid' | 'row'
+  columns: number
+  showProduct: boolean
+  showPhoto: boolean
+  editing?: boolean | undefined
+}
+
+/** The editor's stand-in cards while the store has no reviews to show. */
+const SAMPLES: StoreReviewCard[] = copy.reviews.samples.map((s, i) => ({
+  id: `sample-${i}`,
+  rating: 5,
+  title: s.title,
+  body: s.body,
+  name: s.name,
+  verified: true,
+  createdAt: '2026-01-01',
+  product: null,
+  photos: [],
+}))
+
+const COLS: Record<number, string> = {
+  2: 'md:grid-cols-2',
+  3: 'md:grid-cols-3',
+  4: 'md:grid-cols-4',
+}
+
+/** Published reviews from the Reviews app as cards, in a grid or a swiping row. */
+export default function KitReviewCards({
+  id,
+  reviews,
+  layout,
+  columns,
+  showProduct,
+  showPhoto,
+  editing,
+}: KitReviewCardsProps) {
+  // Early returns
+  if (reviews.length === 0 && !editing) return null
+
+  // Render logic
+  const shown = reviews.length > 0 ? reviews : SAMPLES
+  const list =
+    layout === 'row'
+      ? 'flex snap-x snap-mandatory gap-4 overflow-x-auto [scrollbar-width:none] [&>*]:w-[min(20rem,80%)] [&>*]:shrink-0 [&>*]:snap-start'
+      : cx('grid grid-cols-1 gap-4', COLS[columns] ?? COLS[3])
+
+  return (
+    <div data-block-id={id} className="w-full">
+      <div className={list}>
+        {shown.map((review) => (
+          <KitReviewCard
+            key={review.id}
+            review={review}
+            showProduct={showProduct}
+            showPhoto={showPhoto}
+          />
+        ))}
+      </div>
+      {reviews.length === 0 ? (
+        <p className={`mt-3 text-sm ${BK.muted}`}>{copy.reviews.hint}</p>
+      ) : null}
+    </div>
+  )
+}

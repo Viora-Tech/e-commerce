@@ -11,15 +11,16 @@ import { requestAskAi } from '@/lib/customize-canvas-events'
 import { deleteWithCollapse } from '@/lib/customize-canvas-motion'
 import { type CustomizeDoc, FOOTER_ZONE, HEADER_ZONE } from '@/lib/customize-doc'
 import { sectionName } from '@/lib/customize-insert'
+import { findItemBlock } from '@/lib/customize-item-blocks'
 import { useCustomizePuck } from '@/lib/customize-puck'
 import { sectionHandle } from '@/lib/customize-section-kinds'
 import { findBlock, locateBlock, slotOwner } from '@/lib/customize-slots'
 import { useLiquidBlocks } from '@/lib/customize-theme-context'
 import ImportedSectionNote from './imported-section-note'
-import InspectorBreadcrumb from './inspector-breadcrumb'
 import InspectorEmpty from './inspector-empty'
 import InspectorHead, { type InspectorAction } from './inspector-head'
 import InspectorRemove from './inspector-remove'
+import ItemBlockInspector from './item-block-inspector'
 import LiquidBlockInspector from './liquid-block-inspector'
 import PoliciesSourceNote from './policies-source-note'
 import SectionIcon from './section-icon'
@@ -35,10 +36,10 @@ const canvasElement = (id: string): HTMLElement | null =>
     .querySelector<HTMLIFrameElement>('iframe')
     ?.contentDocument?.querySelector<HTMLElement>(`[data-puck-component="${id}"]`) ?? null
 
-/** The right panel for the selected section or block (Figma 1229:163, Shopify's section view):
- * where it sits ("Template · Home page"), its name with ⋯ and ×, a short help paragraph, then
- * its fields. The fields every section shares (layout, spacing, style, custom CSS) are folded
- * rows under the section's own fields (`SectionSettingsGroups`). A red "Remove section" (or
+/** The right panel for the selected section or block (Figma "Editor sidebars · Shopify copy",
+ * frames 7 and 8, Shopify's section view): one head row with its glyph, name, ⋯ and × (where it
+ * sits and its help in the name's tooltip), then its fields. The fields every section shares
+ * follow under plain headers (`SectionSettingsGroups`); only Custom CSS stays folded. A red "Remove section" (or
  * "Remove block") closes the panel at the bottom. With nothing selected the layout hides the
  * panel (audit #128); `InspectorEmpty` is the fallback when it is shown anyway. Esc deselects
  * (`CustomizeHotkeys`). */
@@ -103,19 +104,23 @@ export default function SectionInspector({ page }: SectionInspectorProps) {
   if (blockFocus && hasFocusedBlock) {
     return <LiquidBlockInspector section={selected} sectionLabel={label} blockId={blockFocus} />
   }
+  // Our own section: one of its list items (an announcement, a slide) picked as a block.
+  const itemFocus =
+    !liquidType && focus && focus.sectionId === selected.props.id ? focus.blockId : null
+  if (itemFocus && findItemBlock(selected.props, component?.fields, itemFocus)) {
+    return <ItemBlockInspector section={selected} sectionLabel={label} blockId={itemFocus} />
+  }
 
   const located = locateBlock(data, selected.props.id)
-  // Inside another block's slot: a block, with its path for context.
+  // Inside another block's slot: a block, shown by its icon and name alone (no path above it).
   const isBlock = located ? slotOwner(data, located.zone) !== null : false
-  const context = isBlock ? (
-    <InspectorBreadcrumb blockId={selected.props.id} />
-  ) : located?.zone === HEADER_ZONE ? (
-    copy.context.header
-  ) : located?.zone === FOOTER_ZONE ? (
-    copy.context.footer
-  ) : (
-    copy.context.template(page)
-  )
+  const context = isBlock
+    ? null
+    : located?.zone === HEADER_ZONE
+      ? copy.context.header
+      : located?.zone === FOOTER_ZONE
+        ? copy.context.footer
+        : copy.context.template(page)
   const locked = SINGLE_SECTIONS.has(selected.type)
   const hidden = selected.props._hidden === true
   const help = liquidType ? '' : (addCopy.descriptions[selected.type] ?? '')
@@ -147,11 +152,21 @@ export default function SectionInspector({ page }: SectionInspectorProps) {
       aria-label={copy.label}
     >
       <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto overscroll-contain p-4">
-        <InspectorHead context={context} title={label} actions={actions} onClose={handleClose}>
-          {help ? (
-            <p className="text-caption leading-[1.1875rem] text-muted-foreground">{help}</p>
-          ) : null}
-        </InspectorHead>
+        <InspectorHead
+          context={null}
+          title={label}
+          tooltip={[context, help].filter(Boolean).join(' · ') || undefined}
+          icon={
+            // The type's glyph before the name, as in Shopify (no tinted tile).
+            <SectionIcon
+              type={selected.type}
+              handle={sectionHandle(selected)}
+              className="size-4 shrink-0"
+            />
+          }
+          actions={actions}
+          onClose={handleClose}
+        />
         {liquidType ? <ImportedSectionNote sectionType={liquidType} place="top" /> : null}
         {liquidType ? <PoliciesSourceNote names={[liquidType, label]} /> : null}
         {hasFields ? (

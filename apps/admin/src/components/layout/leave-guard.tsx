@@ -6,25 +6,11 @@ import ConfirmDialog from '@/components/layout/confirm-dialog'
 import { leaveGuardContent } from '@/data/common'
 import { useCopy } from '@/hooks/use-copy'
 import { holdForUnsaved } from '@/lib/focus-refresh'
+import { leavingHref } from '@/lib/leaving-href'
 
 type LeaveGuardProps = {
   /** The form has changes not saved yet. */
   when: boolean
-}
-
-/** A click on an in-admin link that would leave this page; null for anything else. */
-function leavingHref(e: MouseEvent): string | null {
-  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
-    return null
-  }
-  const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null
-  if (!a || a.target === '_blank' || a.hasAttribute('download')) return null
-  const url = new URL(a.href, window.location.href)
-  if (url.origin !== window.location.origin) return null
-  if (url.pathname === window.location.pathname && url.search === window.location.search) {
-    return null
-  }
-  return `${url.pathname}${url.search}${url.hash}`
 }
 
 /**

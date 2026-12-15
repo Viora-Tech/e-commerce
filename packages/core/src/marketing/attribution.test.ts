@@ -32,6 +32,13 @@ describe('classifyChannel', () => {
     [{ referrerHost: 'mail.google.com' }, 'email'],
     [{ referrerHost: 'someblog.in' }, 'referral'],
     [{ referrerHost: 'instagram.com', clickIds: { fbclid: true } }, 'paid_social'],
+    // An Instagram ad opened in the app: Meta's own utm_source=ig, or no referrer at all.
+    [{ source: 'ig', referrerHost: 'l.instagram.com', clickIds: { fbclid: true } }, 'paid_social'],
+    [{ clickIds: { fbclid: true } }, 'paid_social'],
+    // The same link shared without an ad click stays organic.
+    [{ source: 'ig', referrerHost: 'l.instagram.com' }, 'social'],
+    // fbclid on a link from another site (a blog quoting the ad's URL) is that site's referral.
+    [{ referrerHost: 'someblog.com', clickIds: { fbclid: true } }, 'referral'],
     [{ clickIds: { gclid: true } }, 'paid_search'],
     [{}, 'direct'],
   ] as const)('%o is %s', (input, expected) => {

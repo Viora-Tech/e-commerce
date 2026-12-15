@@ -1,7 +1,7 @@
 'use client'
 
 import { PREFERENCE_LIMITS, type StorePreferences } from '@commerce/core/preferences'
-import { RotateCcw, Save, X } from '@commerce/ui/icons'
+import { RotateCcw, X } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Input } from '@commerce/ui/shadcn/input'
@@ -15,6 +15,7 @@ import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
+import { CHROME_META } from '@/lib/customize-chrome'
 import { FIELD_INPUT, FIELD_TEXTAREA } from '@/lib/customize-field-styles'
 import FieldFrame from './field-frame'
 import SettingsSegmented from './settings-segmented'
@@ -27,6 +28,9 @@ type HomePageSettingsProps = {
 }
 
 type Section = 'seo' | 'password'
+
+/** A field label with something on its right (the SEO fields' character count). */
+const LABEL = 'min-w-0 flex-1 text-caption leading-[1.1875rem] font-normal text-foreground'
 
 /**
  * Page settings for the home page (Figma 381:7853): its title and address (fixed for the home
@@ -118,34 +122,26 @@ export default function HomePageSettings({ title, domain }: HomePageSettingsProp
         <Input id="page-title" value={title} readOnly className={FIELD_INPUT} />
       </FieldFrame>
       <FieldFrame label={copy.handle} htmlFor="page-handle">
-        <Input id="page-handle" value="/" readOnly className={FIELD_INPUT} />
+        {/* The home page's address is the store's own: its domain as a grey prefix, then "/". */}
+        <div className="flex h-10 items-center rounded-[0.625rem] border border-input px-3 text-sm focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50">
+          <span className="shrink-0 text-muted-foreground">{domain}</span>
+          <Input
+            id="page-handle"
+            value="/"
+            readOnly
+            className="h-auto min-w-0 flex-1 rounded-none border-0 bg-transparent p-0 text-sm shadow-none focus-visible:ring-0 dark:bg-transparent"
+          />
+        </div>
       </FieldFrame>
-      <p className="text-micro leading-[1.0625rem] font-medium tracking-[0.05em] text-muted-foreground uppercase">
+      <p className="pt-1 text-caption leading-[1.1875rem] font-semibold text-foreground">
         {copy.listing}
       </p>
-      <FieldFrame label={copy.seoTitle} htmlFor="page-seo-title">
-        <Input
-          id="page-seo-title"
-          value={form.seo.title}
-          maxLength={PREFERENCE_LIMITS.seoTitle}
-          onChange={(e) => patch('seo', { title: e.target.value })}
-          className={FIELD_INPUT}
-        />
-      </FieldFrame>
-      <FieldFrame label={copy.seoDescription} htmlFor="page-seo-description">
-        <Textarea
-          id="page-seo-description"
-          value={form.seo.description}
-          maxLength={PREFERENCE_LIMITS.seoDescription}
-          onChange={(e) => patch('seo', { description: e.target.value })}
-          className={FIELD_TEXTAREA}
-        />
-      </FieldFrame>
+      {/* Frame 26: the Google preview first, then the fields that make it. */}
       <figure
         aria-label={copy.previewLabel}
-        className="flex flex-col gap-0.5 rounded-[0.625rem] bg-muted p-3"
+        className="-mt-2 flex flex-col gap-0.5 rounded-[0.625rem] border border-border bg-muted/60 p-3"
       >
-        <span className="truncate text-xs leading-[1.0625rem] text-muted-foreground">{domain}</span>
+        <span className="truncate text-xs leading-[1.0625rem] text-success">{`https://${domain}`}</span>
         <span className="text-sm leading-5 font-medium text-link">{form.seo.title || title}</span>
         {form.seo.description ? (
           <span className="line-clamp-2 text-xs leading-[1.0625rem] text-muted-foreground">
@@ -153,14 +149,46 @@ export default function HomePageSettings({ title, domain }: HomePageSettingsProp
           </span>
         ) : null}
       </figure>
-      <div className="flex items-center gap-2.5">
-        <span className="relative h-12 w-[4.5rem] shrink-0 overflow-hidden rounded-lg border border-border bg-muted">
+      <div className="flex flex-col gap-1.5">
+        <div className="flex items-center gap-2">
+          <label htmlFor="page-seo-title" className={LABEL}>
+            {copy.seoTitle}
+          </label>
+          <span className={CHROME_META}>
+            {copy.used(form.seo.title.length, PREFERENCE_LIMITS.seoTitle)}
+          </span>
+        </div>
+        <Input
+          id="page-seo-title"
+          value={form.seo.title}
+          maxLength={PREFERENCE_LIMITS.seoTitle}
+          onChange={(e) => patch('seo', { title: e.target.value })}
+          className={FIELD_INPUT}
+        />
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <div className="flex items-center gap-2">
+          <label htmlFor="page-seo-description" className={LABEL}>
+            {copy.seoDescription}
+          </label>
+          <span className={CHROME_META}>
+            {copy.used(form.seo.description.length, PREFERENCE_LIMITS.seoDescription)}
+          </span>
+        </div>
+        <Textarea
+          id="page-seo-description"
+          value={form.seo.description}
+          maxLength={PREFERENCE_LIMITS.seoDescription}
+          onChange={(e) => patch('seo', { description: e.target.value })}
+          className={FIELD_TEXTAREA}
+        />
+      </div>
+      <p className={LABEL}>{copy.socialImage}</p>
+      <div className="-mt-2 flex items-center gap-2.5">
+        <span className="relative h-[3.125rem] w-24 shrink-0 overflow-hidden rounded-lg border border-border bg-muted">
           {image ? (
-            <Image src={image.url} alt="" fill sizes="4.5rem" className="object-cover" />
+            <Image src={image.url} alt="" fill sizes="6rem" className="object-cover" />
           ) : null}
-        </span>
-        <span className="min-w-0 flex-1 truncate text-caption leading-[1.1875rem] font-medium text-foreground">
-          {copy.socialImage}
         </span>
         {image ? (
           <Button
@@ -209,17 +237,15 @@ export default function HomePageSettings({ title, domain }: HomePageSettingsProp
           </p>
         </FieldFrame>
       ) : null}
-      {dirty ? (
-        <div className="sticky bottom-0 -mx-4 flex items-center justify-end gap-2 border-t border-border bg-card px-4 py-3">
-          <Button size="sm" variant="ghost" onClick={() => setForm(saved)} disabled={busy}>
-            {copy.discard}
-          </Button>
-          <Button loading={busy} size="sm" onClick={handleSave} disabled={busy || shortPassword}>
-            <Save aria-hidden="true" />
-            {copy.save}
-          </Button>
-        </div>
-      ) : null}
+      {/* Frame 26: Save and Discard pinned at the foot, live only once something changed. */}
+      <div className="sticky bottom-0 -mx-4 flex items-center justify-end gap-2 border-t border-border bg-muted px-4 py-3">
+        <Button variant="outline" onClick={() => setForm(saved)} disabled={busy || !dirty}>
+          {copy.discard}
+        </Button>
+        <Button loading={busy} onClick={handleSave} disabled={busy || !dirty || shortPassword}>
+          {copy.save}
+        </Button>
+      </div>
       <MediaPickDialog
         open={picking}
         title={copy.pickImage}

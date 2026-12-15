@@ -1,4 +1,4 @@
-import { type CollectionRules, notSystemTest } from '@commerce/core'
+import { type CollectionRules, collectionOrder, notSystemTest } from '@commerce/core'
 import type { StoreTx } from '@commerce/db'
 import { collection, collectionProduct, media, product, productMedia, variant } from '@commerce/db'
 import { and, asc, count, desc, eq, ilike, inArray, sql } from 'drizzle-orm'
@@ -106,7 +106,7 @@ export async function getCollection(tx: StoreTx, id: string) {
     )
     .leftJoin(media, eq(media.id, productMedia.mediaId))
     .where(eq(collectionProduct.collectionId, id))
-    .orderBy(asc(collectionProduct.position))
+    .orderBy(...collectionOrder)
   const [image] = row.imageMediaId
     ? await tx.select({ url: media.url }).from(media).where(eq(media.id, row.imageMediaId))
     : []

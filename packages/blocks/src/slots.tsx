@@ -91,5 +91,41 @@ export function renderBlock(
     (child) => renderBlock(child, components, puck),
   )
   const Render = config.render as unknown as (p: Record<string, unknown>) => ReactNode
-  return createElement(Render, { key: String(item.props.id ?? ''), ...props, puck })
+  // No key for a block without an id (a section's starting content drawn as a preview, before
+  // Puck fills the ids): an empty key on every sibling was a duplicate-key error in the editor.
+  const id = item.props.id
+  const key = id === undefined || id === null || id === '' ? undefined : String(id)
+  return createElement(Render, { key, ...props, puck })
+}
+
+/**
+ * Runs a block's render, and its slot children's, once and throws the output away, so whatever
+ * metadata it reads (a route renderer such as the footer's, the product) is read now rather than
+ * when React later draws the element `renderBlock` returns. False when a render throws: the block
+ * cannot be drawn this way, and the caller should draw the whole page instead.
+ */
+export function probeBlock(
+  item: Item,
+  components: Components,
+  puck: Record<string, unknown>,
+): boolean {
+  const config = components[item.type]
+  if (!config?.render || isHiddenBlock(item)) return true
+  let ok = true
+  const props = withServerSlots(
+    { ...(config.defaultProps as Record<string, unknown> | undefined), ...item.props },
+    config.fields as Record<string, unknown> | undefined,
+    (child) => {
+      ok = probeBlock(child, components, puck) && ok
+      return null
+    },
+  )
+  try {
+    const Render = config.render as unknown as (p: Record<string, unknown>) => unknown
+    const out = Render({ ...props, puck })
+    if (out instanceof Promise) out.catch(() => undefined)
+  } catch {
+    return false
+  }
+  return ok
 }

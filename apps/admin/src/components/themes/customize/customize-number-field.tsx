@@ -2,11 +2,20 @@
 
 import { cn } from '@commerce/ui/lib/utils'
 import { Input } from '@commerce/ui/shadcn/input'
+import { Slider } from '@commerce/ui/shadcn/slider'
 import { FIELD_CONTROL } from '@/lib/customize-field-styles'
 import FieldFrame from './field-frame'
 
 type CustomizeNumberFieldProps = {
-  field: { label?: string; placeholder?: string; min?: number; max?: number; step?: number }
+  field: {
+    label?: string
+    placeholder?: string
+    min?: number
+    max?: number
+    step?: number
+    /** A Blocks theme setting: Shopify's compact row. */
+    section?: string
+  }
   value: number | undefined
   onChange: (value: number) => void
   id?: string
@@ -14,7 +23,10 @@ type CustomizeNumberFieldProps = {
   name: string
 }
 
-/** Puck's `number` field: a slider alongside the input when the field has both a min and a max. */
+/**
+ * Puck's `number` field on Shopify's compact row: the label on the left, then a slider beside a
+ * small number box when the field has both a min and a max.
+ */
 export default function CustomizeNumberField({
   field,
   value,
@@ -35,18 +47,21 @@ export default function CustomizeNumberField({
   const current = value ?? field.min ?? 0
 
   return (
-    <FieldFrame label={label} htmlFor={id}>
+    <FieldFrame label={label} htmlFor={id} compact>
       <div className="flex items-center gap-3">
         {hasRange ? (
-          <input
-            type="range"
+          <Slider
+            value={current}
             min={field.min}
             max={field.max}
             step={field.step ?? 1}
-            value={current}
             disabled={readOnly}
-            onChange={(e) => handleChange(e.target.value)}
-            className="h-1 w-full min-w-0 flex-1 cursor-pointer accent-primary"
+            onValueChange={(next) => {
+              const n = typeof next === 'number' ? next : next[0]
+              if (typeof n === 'number') onChange(n)
+            }}
+            aria-label={label}
+            className="min-w-0 flex-1"
           />
         ) : null}
         <Input

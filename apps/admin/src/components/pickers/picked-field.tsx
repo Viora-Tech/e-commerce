@@ -1,6 +1,7 @@
 'use client'
 
 import { Search, X } from '@commerce/ui/icons'
+import { cn } from '@commerce/ui/lib/utils'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Skeleton } from '@commerce/ui/shadcn/skeleton'
 import { type ReactNode, useEffect, useState } from 'react'
@@ -26,6 +27,8 @@ type PickedFieldProps = {
   onChange: (next: { kind: string; ids: string[] }) => void
   /** Extra control on each picked row, before the remove button (e.g. an amount input). */
   rowExtra?: ((item: PickItem) => ReactNode) | undefined
+  /** Controls too wide for the row (several inputs), on a line of their own under it. */
+  rowBelow?: ((item: PickItem) => ReactNode) | undefined
   /** Opens the caller's own picker instead of the Browse dialog (the products picker with its
    *  filters and stock); picks come back through `onChange` and show by `loadPicked`. */
   onBrowse?: (() => void) | undefined
@@ -48,6 +51,7 @@ export default function PickedField({
   loadPicked,
   onChange,
   rowExtra,
+  rowBelow,
   onBrowse,
 }: PickedFieldProps) {
   // Hooks
@@ -119,7 +123,10 @@ export default function PickedField({
       {chosen.length > 0 ? (
         <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
           {chosen.map((p) => (
-            <li key={p.id} className="flex items-center gap-3 px-3 py-2">
+            <li
+              key={p.id}
+              className={cn('flex items-center gap-3 px-3 py-2', rowBelow && 'flex-wrap')}
+            >
               {(p.thumb ?? 'image') === 'image' ? <ProductThumb url={p.imageUrl ?? null} /> : null}
               {p.thumb === 'initial' ? (
                 <span
@@ -145,6 +152,7 @@ export default function PickedField({
               >
                 <X />
               </Button>
+              {rowBelow ? <div className="basis-full">{rowBelow(p)}</div> : null}
             </li>
           ))}
         </ul>

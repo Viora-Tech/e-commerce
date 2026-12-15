@@ -8,6 +8,8 @@ import type IORedis from 'ioredis'
  * Keys expire after two hours; nothing is persisted.
  */
 export const LIVE_MINUTES = 30
+/** The trailing minutes "live now" counts. */
+export const NOW_MINUTES = 5
 const KEY_TTL_SECONDS = 2 * 3600
 /** Daily uniques feed the analytics section, so they outlive the live window. */
 const DAY_TTL_SECONDS = 90 * 86_400
@@ -15,12 +17,18 @@ const DAY_TTL_SECONDS = 90 * 86_400
 export type LiveVisitors = {
   /** Unique visitors across the last 30 minutes. */
   last30: number
+  /**
+   * Unique visitors across the last 5 minutes: the home page's "live now", Shopify's "right now"
+   * window. Absent in test doubles, which then read zero.
+   */
+  now?: number
   /** Unique visitors per minute, oldest first, 30 entries. */
   perMinute: number[]
 }
 
 export const EMPTY_LIVE_VISITORS: LiveVisitors = {
   last30: 0,
+  now: 0,
   perMinute: Array.from({ length: LIVE_MINUTES }, () => 0),
 }
 
@@ -97,11 +105,13 @@ export async function liveVisitors(
     const pipeline = redis.multi()
     for (const k of keys) pipeline.pfcount(k)
     pipeline.pfcount(...keys)
+    pipeline.pfcount(...keys.slice(-NOW_MINUTES))
     const results = (await pipeline.exec()) ?? []
     const numbers = results.map(([, v]) => (typeof v === 'number' ? v : Number(v) || 0))
     const perMinute = numbers.slice(0, LIVE_MINUTES)
     const last30 = numbers[LIVE_MINUTES] ?? 0
-    return { last30, perMinute }
+    const nowCount = numbers[LIVE_MINUTES + 1] ?? 0
+    return { last30, now: nowCount, perMinute }
   } catch {
     return EMPTY_LIVE_VISITORS
   }

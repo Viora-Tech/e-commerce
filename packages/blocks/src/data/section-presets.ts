@@ -28,4 +28,23 @@ export const sectionPresetsContent = {
     imageLeft: { label: 'Picture left', description: 'Picture on the left of the list' },
     imageRight: { label: 'Picture right', description: 'Picture on the right of the list' },
   },
+  BlocksFooter: {
+    storeAndLinks: {
+      label: 'Store and links',
+      description: 'Logo, a line and socials, 4 link columns, then © and payments',
+    },
+    storeAndLinksBig: {
+      label: 'Store and links, big',
+      description: 'The same, with wide link sections and "See all" below',
+    },
+    linksWithBadges: {
+      label: 'Links with badges',
+      description: 'Quick links with icons and "New" or "Sale" badges, 4 link columns',
+    },
+    newsletterFirst: {
+      label: 'Newsletter first',
+      description: 'A big email signup on top, then link columns and ©',
+    },
+    simple: { label: 'Simple', description: 'One row: logo, a few links and socials, then ©' },
+  },
 } as const

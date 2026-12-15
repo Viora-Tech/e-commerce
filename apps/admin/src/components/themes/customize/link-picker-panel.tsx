@@ -180,7 +180,7 @@ export default function LinkPickerPanel({ value, onPick, newTab, onNewTab }: Lin
                 onOpenKind={handleOpenKind}
               />
               <LinkTargetRows
-                heading={copy.browse}
+                heading={recent.length > 0 ? copy.browse : undefined}
                 rows={[
                   { type: 'home' },
                   ...LINK_KINDS.map((k) => ({ type: 'kind' as const, kind: k })),

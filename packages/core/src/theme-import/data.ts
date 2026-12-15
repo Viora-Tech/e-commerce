@@ -24,6 +24,7 @@ import {
   parsePage,
   parseUnavailable,
 } from '../catalog/browse-params'
+import { collectionOrder } from '../collections/members'
 import { pickedRecommendationIdsFor } from '../discovery/recommendations'
 import { soldInRequestCatalog } from '../markets/catalog-rules'
 import type { MarketPricing } from '../markets/presentment'
@@ -296,7 +297,7 @@ export async function storeLiquidData(
               soldInRequestCatalog(product.id),
             ),
           )
-          .orderBy(asc(collectionProduct.position))
+          .orderBy(...collectionOrder)
           .limit(limit)
         return loadProducts(
           tx,

@@ -14,6 +14,7 @@ import {
   variantOptionValue,
 } from '@commerce/db'
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { collectionOrder } from '../collections/members'
 import { soldInRequestCatalog } from '../markets/catalog-rules'
 import {
   type MarketPricing,
@@ -321,7 +322,7 @@ async function collectionMembers(
             soldInRequestCatalog(product.id),
           ),
         )
-        .orderBy(asc(collection.handle), asc(collectionProduct.position))
+        .orderBy(asc(collection.handle), ...collectionOrder)
     : []
   const members = new Map<string, { id: string; handle: string }[]>()
   for (const r of rows) {

@@ -138,3 +138,23 @@ export function layerMatches(
     sectionName(block, labelOf(block.type)).toLowerCase().includes(words),
   )
 }
+
+/** Long enough for a parent row that just opened (its 0.18 s slide) to have its full height. */
+const REVEAL_MS = 220
+
+/**
+ * Scrolls a Layers row into view once its parents have opened: only as far as needed, never the
+ * editor around Layers. Returns the cancel for an effect's cleanup.
+ */
+export function revealRow(row: HTMLElement | null): () => void {
+  const timer = setTimeout(() => {
+    if (!row?.isConnected) return
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    row.scrollIntoView({
+      block: 'nearest',
+      inline: 'nearest',
+      behavior: reduced ? 'auto' : 'smooth',
+    })
+  }, REVEAL_MS)
+  return () => clearTimeout(timer)
+}

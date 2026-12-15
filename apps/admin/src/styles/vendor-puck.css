@@ -96,17 +96,19 @@
   }
 }
 
-/* Block outlines on the Customize canvas, as the Figma builder frames draw them: 1px solid
- * accent around a hovered block, 2px around the selected one, no tinted fill. Puck
+/* Block outlines on the Customize canvas (Figma "Editor sidebars · Shopify copy", frame 14): a
+ * two-tone line, dark neutral with a 1px white ring inside it, so it shows on a light or a dark
+ * section in either admin mode; 1px dark around a hovered block, 2px around the selected one, no
+ * tinted fill. Puck
  * mounts this overlay in the admin document over the preview, so admin tokens apply; its
  * class names are hashed, so they are matched by their stable part. */
 [data-puck-overlay] {
   --puck-slot-component-color-overlay: transparent;
   --puck-color-selection-bg: transparent;
-  /* The editor blue of the name tab (block-toolbar-bar.tsx) and the real-store overlay. */
-  --puck-slot-component-color-overlay-border: #2c6ecb;
-  --puck-slot-component-color-border-selected: #2c6ecb;
-  --puck-color-selection-border: #2c6ecb;
+  /* The dark of the name tab (block-toolbar-bar.tsx) and the real-store overlay. */
+  --puck-slot-component-color-overlay-border: #171717;
+  --puck-slot-component-color-border-selected: #171717;
+  --puck-color-selection-border: #171717;
 }
 
 /* Editor chrome drawn inside the canvas iframe (the block toolbar and its menus, Puck's
@@ -151,14 +153,17 @@
 /* Figma 1228:10743 / 1229:163: a thin solid line around a hovered block, a 2px one around the
  * selected block, in screen pixels at any canvas zoom (`--canvas-zoom`, lib/customize-zoom.ts). */
 [data-puck-overlay] [class*="DraggableComponent-overlay_"] {
-  outline: calc(1px / var(--canvas-zoom, 1)) solid #2c6ecb;
+  outline: calc(1px / var(--canvas-zoom, 1)) solid #171717;
   outline-offset: calc(-1px / var(--canvas-zoom, 1));
+  /* The white ring just inside the dark line: the outline paints over the shadow's outer part. */
+  box-shadow: inset 0 0 0 calc(2px / var(--canvas-zoom, 1)) #fff;
   background: transparent;
 }
 
 [data-puck-overlay][class*="--isSelected"] [class*="DraggableComponent-overlay_"] {
   outline-width: calc(2px / var(--canvas-zoom, 1));
   outline-offset: calc(-2px / var(--canvas-zoom, 1));
+  box-shadow: inset 0 0 0 calc(3px / var(--canvas-zoom, 1)) #fff;
 }
 
 /* Puck's own action bar is empty on the canvas (BlockToolbar draws the one toolbar and takes

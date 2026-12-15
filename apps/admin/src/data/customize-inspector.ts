@@ -21,6 +21,14 @@ export const inspectorContent = {
     /** The red button at the bottom of the panel. */
     removeSection: 'Remove section',
     removeBlock: 'Remove block',
+    /** The shared section settings' headers (Figma "Editor sidebars · Shopify copy", frame 8). */
+    groups: {
+      layout: 'Layout',
+      colourSpacing: 'Colour and spacing',
+      spacing: 'Spacing',
+      visibility: 'Visibility',
+      customCss: 'Custom CSS',
+    },
   },
   bar: {
     themes: 'Themes',
@@ -37,6 +45,8 @@ export const inspectorContent = {
     undo: 'Undo',
     redo: 'Redo',
     save: 'Save',
+    /** The ▾ beside Save on a draft theme: it holds Publish. */
+    saveMenu: 'More save options',
     saved: 'Saved',
     savedDraft: 'Your draft is saved. Publish when you want visitors to see it.',
     savedLive: 'Visitors see the changes now.',
@@ -58,6 +68,8 @@ export const inspectorContent = {
     discarded: 'Changes discarded',
     discardFailed: 'Could not discard your changes. They are still here; try again.',
     more: 'More actions',
+    /** The top bar's AI button (it opens Build with AI on the left). */
+    ai: 'AI',
     editCode: 'Edit code',
     versions: 'Version history',
     aiConnected: 'AI connected',
@@ -66,6 +78,23 @@ export const inspectorContent = {
     appEmbeds: 'App embeds',
     previewDark: 'Preview in dark mode',
     previewLight: 'Preview in light mode',
+    /** The Save ▾ menu (Figma frame 13). */
+    publishHint: 'Make this theme live',
+    saveAndPreview: 'Save and preview',
+    saveKeys: 'Ctrl S',
+    discardChanges: 'Discard changes',
+    discardTitle: 'Discard unsaved changes?',
+    discardBody: 'Every change since your last save is lost. This cannot be undone.',
+    discardConfirm: 'Discard changes',
+    /** Leaving the editor with unsaved changes (Figma frame 21). */
+    leave: {
+      title: 'You have unsaved changes',
+      body: 'Save them before you leave, or discard them. They are only on this theme and are not live yet.',
+      bodyLive: 'Save them before you leave, or discard them. Saving puts them on your live store.',
+      discard: 'Discard and leave',
+      keep: 'Keep editing',
+      save: 'Save and leave',
+    },
   },
   image: {
     choose: 'Choose image',
@@ -103,6 +132,10 @@ export const inspectorContent = {
     device: 'Screen size',
     paddingTop: 'Top',
     paddingBottom: 'Bottom',
+    /** Shopify's padding rows (Figma "Editor sidebars · Shopify copy", frame 8). */
+    paddingFor: 'Padding for',
+    topPadding: 'Top padding',
+    bottomPadding: 'Bottom padding',
     spacingHint: (device: string) => `Space above and below on ${device}`,
     unit: 'px',
     editing: 'Editing',
@@ -140,21 +173,17 @@ export const inspectorContent = {
     closeSearch: 'Close search',
     noLayers: (query: string) => `No layers match “${query}”`,
     theme: 'Theme settings',
-    pages: 'Pages',
     /** The page picker's Checkout: opens the Checkout editor (Settings → Checkout). */
     checkout: 'Checkout',
     checkoutHint: 'Checkout editor',
     newPage: 'New page',
     apps: 'App embeds',
     settings: 'Page settings',
-    help: 'Help',
     audit: 'Audit',
-    media: 'Media',
-    mediaSoon:
-      'Your store’s pictures will be here, ready to drag onto the page. For now, pick a picture in an image setting.',
   },
   link: {
-    placeholder: 'Choose a link',
+    /** Figma frame 18: the empty field reads like Shopify's. */
+    placeholder: 'Paste a link or search',
     search: 'Search or paste a link',
     searchIn: (kind: string) => `Search ${kind.toLowerCase()}`,
     back: 'Back',
@@ -215,5 +244,8 @@ export const inspectorContent = {
     remove: (name: string) => `Remove ${name}`,
     more: (name: string) => `More actions for ${name}`,
     itemFallback: (index: number) => `Item ${index + 1}`,
+    /** A section's list in its own settings: the items are blocks under it in Layers. */
+    blocksInLayers: (count: number) =>
+      count === 1 ? '1 block, edited in Layers' : `${count} blocks, edited in Layers`,
   },
 } as const

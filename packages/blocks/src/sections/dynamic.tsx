@@ -13,8 +13,8 @@ import {
   type SettingsKind,
   sectionSettingsField,
 } from '../section-settings'
-import type { AddToCart } from '../store-actions'
-import type { ProductDetail } from '../types'
+import type { AddToCart, BuyNow } from '../store-actions'
+import type { BlocksBrowseView, BlocksCartView, ProductDetail } from '../types'
 import { SCHEMES } from './framed'
 import { inlineText } from './inline-fields'
 import { mainProductDefaults, mainProductFields, showHide as yesNo } from './main-product-settings'
@@ -62,6 +62,11 @@ export type SectionMetadata = {
   liquid?: { fields: Record<string, Fields> } | undefined
   newsletterAction?: NewsletterAction | undefined
   /**
+   * The store page is drawn inside Customize's canvas (the Theme scripts frame): blocks may show
+   * editor-only hints, such as a Menu block with no menu picked. Never set on the live store.
+   */
+  designMode?: boolean | undefined
+  /**
    * Data and bound actions app blocks need beyond their own settings (the
    * product on a product page, a server action bound to the store) — the
    * same "storefront hands it through metadata" pattern as `renderers`. Read
@@ -76,11 +81,22 @@ export type SectionMetadata = {
    */
   product?: ProductDetail | undefined
   /**
+   * A collection or search page's listing (products, filters, sort, paging) for the Blocks
+   * theme's collection and search blocks; set by those routes only.
+   */
+  browseView?: BlocksBrowseView | undefined
+  /** The shopper's cart for the Blocks theme's cart page blocks; set by the cart route only. */
+  cartView?: BlocksCartView | undefined
+  /** Changes a cart line's quantity (0 removes it): the storefront's own cart action. */
+  cartActions?:
+    | { setQuantity?: ((lineId: string, quantity: number) => Promise<void>) | undefined }
+    | undefined
+  /**
    * Actions on `product` the storefront binds for product sections: the sticky add-to-cart
    * bar adds the selected variant with `addToCart`. Unset in the Customize canvas, where
    * those buttons stay inert.
    */
-  productActions?: { addToCart?: AddToCart | undefined } | undefined
+  productActions?: { addToCart?: AddToCart | undefined; buyNow?: BuyNow | undefined } | undefined
 }
 
 type Def = { label: string; fields: Fields; defaultProps: SectionSettings }

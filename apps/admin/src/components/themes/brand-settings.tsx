@@ -3,8 +3,8 @@
 import type { Theme } from '@commerce/core/theme'
 import { themesContent } from '@/data/themes'
 import { useCopy } from '@/hooks/use-copy'
+import SliderField from './customize/slider-field'
 import MediaSlot from './media-slot'
-import RangeField from './range-field'
 
 type BrandSettingsProps = {
   theme: Theme
@@ -33,13 +33,13 @@ export default function BrandSettings({ theme, onChange }: BrandSettingsProps) {
         onChange={(logo) => setBrand({ logo })}
       />
       {brand.logo ? (
-        <RangeField
+        <SliderField
           label={copy.brand.logoWidth}
           value={brand.logoWidth}
           min={60}
           max={320}
           step={4}
-          format={copy.units.px}
+          unit="px"
           onChange={(logoWidth) => setBrand({ logoWidth })}
         />
       ) : null}

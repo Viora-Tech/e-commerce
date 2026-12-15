@@ -52,6 +52,39 @@ describe('normalizeDoc', () => {
     expect(nested?.props.body).toBe('<p><strong>Nested</strong></p>')
   })
 
+  it('fills the defaults of blocks inside slots too, so their controls show the value drawn', () => {
+    const doc: CustomizeDoc = {
+      root: { props: {} },
+      content: [
+        {
+          type: 'BlocksFooter',
+          props: {
+            id: 'f',
+            content: [
+              {
+                type: 'BlocksGroup',
+                props: { id: 'g', content: [{ type: 'BlocksText', props: { id: 't' } }] },
+              },
+            ],
+          },
+        },
+      ],
+      zones: {},
+    }
+    const out = normalizeDoc(doc, createCustomizeConfig())
+    type Node = { props: Record<string, unknown> }
+    const group = ((out.content[0]?.props.content ?? []) as Node[])[0]
+    expect(group?.props).toMatchObject({ id: 'g', direction: 'column', width: 'fit' })
+    const text = ((group?.props.content ?? []) as Node[])[0]
+    expect(text?.props).toMatchObject({
+      id: 't',
+      width: 'fit',
+      maxWidth: 'none',
+      alignment: 'left',
+      preset: 'p',
+    })
+  })
+
   it('leaves HTML and plain strings as they are', () => {
     const doc: CustomizeDoc = {
       root: { props: {} },

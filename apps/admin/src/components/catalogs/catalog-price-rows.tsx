@@ -3,18 +3,16 @@
 import { ChevronDown, ChevronUpIcon } from '@commerce/ui/icons'
 import { Checkbox } from '@commerce/ui/shadcn/checkbox'
 import { Input } from '@commerce/ui/shadcn/input'
+import { Fragment } from 'react'
 import StatusChip from '@/components/layout/status-chip'
 import ProductThumb from '@/components/products/product-thumb'
 import { catalogsContent } from '@/data/catalogs'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import type { api } from '@/lib/api-client'
-import type { FixedPriceDraft } from './catalog-form-state'
+import { draftOf, type FixedPriceDraft, type PriceField } from './catalog-form-state'
 
 type ProductRow = Awaited<ReturnType<typeof api.catalogs.productPrices>>['rows'][number]
 type VariantRow = ProductRow['variants'][number]
-
-/** Which price a row's input edits. */
-export type PriceField = 'amount' | 'compareAt'
 
 type CatalogPriceRowsProps = {
   row: ProductRow
@@ -27,13 +25,20 @@ type CatalogPriceRowsProps = {
   /** The catalog adjustment in basis points (null while not a number). */
   adjustmentBp: number | null
   includeCompareAt: boolean
-  currency: string | null
+  /** A price and a compare-at cell for each; none shows one pair in rupees. */
+  currencies: string[]
   prices: FixedPriceDraft[]
   disabled: boolean
   selectDisabled: boolean
   onSelect: (on: boolean) => void
   onToggle: () => void
-  onPrice: (variantId: string, label: string, field: PriceField, value: string) => void
+  onPrice: (
+    variantId: string,
+    label: string,
+    currency: string,
+    field: PriceField,
+    value: string,
+  ) => void
 }
 
 /** "Red / M" for a variant row; nothing for a product's only one. */
@@ -55,7 +60,7 @@ export default function CatalogPriceRows({
   editable,
   adjustmentBp,
   includeCompareAt,
-  currency,
+  currencies,
   prices,
   disabled,
   selectDisabled,
@@ -78,7 +83,6 @@ export default function CatalogPriceRows({
     v.pricePaise === null ? copy.noPrice : fmt.money(v.pricePaise)
 
   const priceCells = (v: VariantRow) => {
-    const fixed = prices.find((p) => p.variantId === v.variantId)
     const label = labelOf(v)
     if (!editable) {
       const compare =
@@ -94,37 +98,42 @@ export default function CatalogPriceRows({
             {v.pricePaise === null ? copy.noPrice : fmt.money(adjusted(v.pricePaise))}
           </td>
           <td className={`${CELL} text-right tabular-nums text-muted-foreground`}>{compare}</td>
+          {extraCells > 0 ? <td className={CELL} colSpan={extraCells} /> : null}
         </>
       )
     }
-    return (
-      <>
-        <td className={`${CELL} text-right`}>
-          <Input
-            inputMode="decimal"
-            aria-label={`${copy.priceIn(currency ?? '')}: ${label}`}
-            placeholder={copy.auto}
-            title={copy.autoHelp}
-            value={fixed?.amount ?? ''}
-            disabled={disabled}
-            onChange={(e) => onPrice(v.variantId, label, 'amount', e.target.value)}
-            className="ml-auto w-28 text-right"
-          />
-        </td>
-        <td className={`${CELL} text-right`}>
-          <Input
-            inputMode="decimal"
-            aria-label={`${copy.compareAt}: ${label}`}
-            placeholder={copy.none}
-            title={copy.compareAtHelp}
-            value={fixed?.compareAt ?? ''}
-            disabled={disabled}
-            onChange={(e) => onPrice(v.variantId, label, 'compareAt', e.target.value)}
-            className="ml-auto w-28 text-right"
-          />
-        </td>
-      </>
-    )
+    return currencies.map((currency) => {
+      const fixed = draftOf(prices, v.variantId, currency)
+      const compareLabel = currencies.length > 1 ? copy.compareAtIn(currency) : copy.compareAt
+      return (
+        <Fragment key={currency}>
+          <td className={`${CELL} text-right`}>
+            <Input
+              inputMode="decimal"
+              aria-label={`${copy.priceIn(currency)}: ${label}`}
+              placeholder={copy.auto}
+              title={copy.autoHelp}
+              value={fixed?.amount ?? ''}
+              disabled={disabled}
+              onChange={(e) => onPrice(v.variantId, label, currency, 'amount', e.target.value)}
+              className="ml-auto w-28 text-right"
+            />
+          </td>
+          <td className={`${CELL} text-right`}>
+            <Input
+              inputMode="decimal"
+              aria-label={`${compareLabel}: ${label}`}
+              placeholder={copy.none}
+              title={copy.compareAtHelp}
+              value={fixed?.compareAt ?? ''}
+              disabled={disabled}
+              onChange={(e) => onPrice(v.variantId, label, currency, 'compareAt', e.target.value)}
+              className="ml-auto w-28 text-right"
+            />
+          </td>
+        </Fragment>
+      )
+    })
   }
   const range = () => {
     const priced = row.variants.flatMap((v) => (v.pricePaise === null ? [] : [v.pricePaise]))
@@ -137,6 +146,8 @@ export default function CatalogPriceRows({
   // Render logic
   const single = row.variants.length <= 1
   const only = row.variants[0]
+  /** The other currencies' columns, empty beside one price in rupees. */
+  const extraCells = Math.max(0, currencies.length - 1) * 2
 
   return (
     <>
@@ -184,14 +195,7 @@ export default function CatalogPriceRows({
         <td className={`${CELL} text-right tabular-nums text-muted-foreground`}>
           {single && only ? storePrice(only) : range()}
         </td>
-        {single && only ? (
-          priceCells(only)
-        ) : (
-          <>
-            <td className={CELL} />
-            <td className={CELL} />
-          </>
-        )}
+        {single && only ? priceCells(only) : <td className={CELL} colSpan={2 + extraCells} />}
       </tr>
       {!single && expanded
         ? row.variants.map((v) => (

@@ -1,6 +1,6 @@
 'use client'
 
-import { ChevronsUpDown, ExternalLink, X } from '@commerce/ui/icons'
+import { ExternalLink, X } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import { Popover, PopoverContent, PopoverTrigger } from '@commerce/ui/shadcn/popover'
 import { useEffect, useState } from 'react'
@@ -22,9 +22,10 @@ type LinkPickerProps = {
 }
 
 /**
- * Shopify's link field: the chosen link as a chip (its type's glyph, its
- * title such as a product's name, and its type), a clear button, and a
- * popover to pick something else. Stores the storefront path
+ * Shopify's link field (Figma "Editor sidebars · Shopify copy", frame 18): empty, it reads "Paste
+ * a link or search" with a link glyph; picked, the link as a chip (its type's glyph, its title
+ * such as a product's name, and its type) with an x to clear. The drop list opens under the
+ * field at its width. Stores the storefront path
  * (`/products/<handle>` …) as the plain `href` string, so blocks and old docs
  * need no change. The data shape is documented in `lib/customize-links.ts`.
  */
@@ -91,7 +92,6 @@ export default function LinkPicker({
                 <Icon aria-hidden weight="regular" className="size-3.5" />
               </span>
               <span className="flex-1 truncate text-muted-foreground">{shown}</span>
-              <ChevronsUpDown aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
             </>
           ) : (
             <span className="flex max-w-full min-w-0 items-center gap-1.5 rounded-md bg-muted py-0.5 pr-2 pl-1">
@@ -114,7 +114,7 @@ export default function LinkPicker({
         <PopoverContent
           align="start"
           side="bottom"
-          className="w-80 max-w-[calc(100vw-2rem)] gap-0 p-0"
+          className="w-(--anchor-width) max-w-[calc(100vw-2rem)] min-w-72 gap-0 p-0"
         >
           <LinkPickerPanel value={href} onPick={handlePick} newTab={newTab} onNewTab={onNewTab} />
         </PopoverContent>

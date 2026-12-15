@@ -4,12 +4,32 @@ import { Input } from '@commerce/ui/shadcn/input'
 import { Textarea } from '@commerce/ui/shadcn/textarea'
 import { FIELD_INPUT, FIELD_TEXTAREA } from '@/lib/customize-field-styles'
 import { isLinkTextField } from '@/lib/customize-links'
+import CustomizeColourField from './customize-colour-field'
 import FieldFrame from './field-frame'
+import IconPickerField from './icon-picker-field'
 import LinkPicker from './link-picker'
+import MenuPickerField from './menu-picker-field'
 import ProductHandleField from './product-handle-field'
 
 type CustomizeTextFieldProps = {
-  field: { type: 'text' | 'textarea'; label?: string; placeholder?: string }
+  field: {
+    type: 'text' | 'textarea'
+    label?: string
+    placeholder?: string
+    /** The field holds a menu handle (a footer Menu block): pick a store menu. */
+    menuPicker?: boolean
+    /**
+     * The field holds a collection handle: pick a collection. `true` (the Product grid): empty
+     * means all products; `'pick'` (the Collection card): empty asks for one.
+     */
+    collectionPicker?: boolean | 'pick'
+    /** The field holds an icon key (the Blocks Icon block): pick from its icon set. */
+    iconPicker?: boolean
+    /** The field holds a colour override (a Blocks theme block's Colours): the colour picker. */
+    colourPicker?: boolean
+    /** A Blocks theme setting: a colour sits on Shopify's compact row. */
+    section?: string
+  }
   value: string | undefined
   onChange: (value: string) => void
   id?: string
@@ -40,6 +60,48 @@ export default function CustomizeTextField({
     )
   }
 
+  // A footer Menu block's menu: one of the store's menus, its links edited in Content → Menus.
+  if (field.menuPicker) {
+    return (
+      <FieldFrame label={label} htmlFor={id}>
+        <MenuPickerField id={id} value={value} onChange={onChange} readOnly={readOnly} />
+      </FieldFrame>
+    )
+  }
+
+  // The Blocks Product grid's collection: one of the store's collections, stored as its handle.
+  if (field.collectionPicker) {
+    return (
+      <FieldFrame label={label} htmlFor={id}>
+        <ProductHandleField
+          kind={field.collectionPicker === 'pick' ? 'collectionCard' : 'collection'}
+          id={id}
+          value={value}
+          onChange={onChange}
+          readOnly={readOnly}
+        />
+      </FieldFrame>
+    )
+  }
+
+  // The Blocks Icon block's glyph: a searchable grid of the theme's icon set.
+  if (field.iconPicker) {
+    return (
+      <FieldFrame label={label} htmlFor={id}>
+        <IconPickerField id={id} value={value} onChange={onChange} readOnly={readOnly} />
+      </FieldFrame>
+    )
+  }
+
+  // A Blocks theme block's colour override: swatch + hex, empty = the theme's colour.
+  if (field.colourPicker) {
+    return (
+      <FieldFrame label={label} htmlFor={id} compact>
+        <CustomizeColourField id={id} value={value} onChange={onChange} readOnly={readOnly} />
+      </FieldFrame>
+    )
+  }
+
   // The Product card element stores a product handle: pick it from the catalogue.
   if (field.type === 'text' && name.split('.').pop() === 'productHandle') {
     return (
@@ -61,7 +123,7 @@ export default function CustomizeTextField({
           onChange={(e) => onChange(e.target.value)}
           placeholder={field.placeholder}
           disabled={readOnly}
-          rows={3}
+          rows={2}
           className={FIELD_TEXTAREA}
         />
       ) : (

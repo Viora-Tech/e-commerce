@@ -19,6 +19,10 @@
  * - Our own themes use the same frame: `state` then only names the sections (ids are Puck ids,
  *   wrapped `#shopify-section-<id>` in design mode), and `refresh` re-fetches the page once the
  *   editor's drafts are written.
+ * - Keys: once the page is clicked, keyboard focus is in the frame (another origin), so the
+ *   editor's own key listeners never hear a press. The page sends the editor's shortcut keys
+ *   back as `key` (never while typing in a field or with text selected) and the editor replays
+ *   them on its own document, so every shortcut works the same wherever focus is.
  */
 export const THEME_DESIGN_MODE_PARAM = 'theme-design-mode'
 
@@ -36,6 +40,18 @@ export type DesignModeSection = {
 
 export type DesignModeSelection = { sectionId: string; blockId: string | null } | null
 
+/**
+ * Our own theme's block (one list item of a section: an announcement, a slide, a social link)
+ * as the page can recognise it without markup of its own: its words, links and picture files.
+ * A click is matched to the innermost element that names exactly one block.
+ */
+export type DesignBlockSignature = {
+  id: string
+  texts: string[]
+  links: string[]
+  images: string[]
+}
+
 export type DesignModeReady = {
   type: 'theme-design:ready'
   /** The page the frame is on: path and query, without the preview's own params. */
@@ -49,6 +65,14 @@ export type DesignModeState = {
   selected: DesignModeSelection
   /** Inspector on (default): clicks select. Off: links navigate like on the store. */
   inspector?: boolean | undefined
+  /**
+   * Our own theme, a template with no sections: the words (in the editor's language) for the
+   * placeholder the page draws between header and footer, whose button sends `add` with
+   * `group: 'template'`. Absent while the template has sections.
+   */
+  empty?: { title: string; hint: string; add: string } | undefined
+  /** Our own theme: each section's blocks, by section id, for clicks to select a block. */
+  blocks?: Record<string, DesignBlockSignature[]> | undefined
 }
 
 export type DesignModeClicked = {
@@ -76,6 +100,8 @@ export type DesignModeAdd = {
   type: 'theme-design:add'
   sectionId: string
   rect: { x: number; y: number; width: number; height: number }
+  /** `template`: the empty page's button: add at the end of the template (`sectionId` unused). */
+  group?: 'template' | undefined
 }
 
 /** The pointer over a section in the page (null: over none). */
@@ -85,12 +111,67 @@ export type DesignModeHovered = { type: 'theme-design:hovered'; sectionId: strin
 export type DesignModeHover = { type: 'theme-design:hover'; sectionId: string | null }
 
 /**
- * Our own themes: the editor wrote its drafts, so the page fetches itself again (keeping its
- * scroll) and shows the unsaved edits. An imported theme's sections come with `state` instead.
+ * Our own themes: the editor wrote its drafts. The page fetches itself again (keeping its scroll)
+ * only when it has to: `full` (a section was added, removed, moved or shown since the last
+ * refresh), or one of `sections` (the ones edited since) could not be drawn on its own
+ * (`theme-design:section` fell back). A settings-only edit was already drawn by `section`. An
+ * imported theme's sections come with `state` instead.
  */
-export type DesignModeRefresh = { type: 'theme-design:refresh' }
+export type DesignModeRefresh = {
+  type: 'theme-design:refresh'
+  full?: boolean | undefined
+  sections?: string[] | undefined
+}
+
+/**
+ * Our own themes: one section's settings changed (nothing added, removed or moved). The page
+ * draws just that section again from `section` (its stored block, unsaved settings included) and
+ * swaps it in, without fetching the whole page; a late answer for an older edit is dropped.
+ * `template` is the template the section belongs to (`header`, `footer` or the open one).
+ */
+export type DesignModeSectionRender = {
+  type: 'theme-design:section'
+  sectionId: string
+  template: string
+  section: unknown
+}
+
+/**
+ * Our own themes: a text setting changed from `from` to `to` (a heading typed into). The page
+ * changes the matching words in that section at once, before `section` redraws it, so typing
+ * shows on the canvas with no round trip. Only an unambiguous match is changed.
+ */
+export type DesignModeText = {
+  type: 'theme-design:text'
+  sectionId: string
+  from: string
+  to: string
+}
+
+/** How long the page took to show an edit, for the editor's console (measuring the canvas). */
+export type DesignModeTiming = {
+  type: 'theme-design:timing'
+  kind: 'text' | 'section' | 'refresh'
+  ms: number
+  sectionId?: string | undefined
+}
+
+/**
+ * A shortcut key pressed while focus was in the page (`designKeyOf`): the editor replays it on its
+ * own document, so Delete, undo and the rest work after a click on the canvas.
+ */
+export type DesignModeKey = {
+  type: 'theme-design:key'
+  key: string
+  code: string
+  ctrlKey: boolean
+  metaKey: boolean
+  shiftKey: boolean
+  altKey: boolean
+}
 
 export type DesignModeMessage =
+  | DesignModeKey
   | DesignModeReady
   | DesignModeState
   | DesignModeClicked
@@ -99,8 +180,12 @@ export type DesignModeMessage =
   | DesignModeHovered
   | DesignModeHover
   | DesignModeRefresh
+  | DesignModeSectionRender
+  | DesignModeText
+  | DesignModeTiming
 
 const TYPES = new Set([
+  'theme-design:key',
   'theme-design:ready',
   'theme-design:state',
   'theme-design:clicked',
@@ -109,6 +194,9 @@ const TYPES = new Set([
   'theme-design:hovered',
   'theme-design:hover',
   'theme-design:refresh',
+  'theme-design:section',
+  'theme-design:text',
+  'theme-design:timing',
 ])
 
 export function isDesignModeMessage(data: unknown): data is DesignModeMessage {
@@ -138,4 +226,54 @@ export function designFramePage(pathname: string, search: string): string {
   for (const p of DESIGN_FRAME_PARAMS) params.delete(p)
   const query = params.toString()
   return query ? `${pathname}?${query}` : pathname
+}
+
+type KeyPress = Pick<
+  KeyboardEvent,
+  'key' | 'code' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey' | 'repeat'
+>
+
+/** With Cmd/Ctrl: undo, redo, duplicate, copy, paste, hide (with Shift), save, command bar. */
+const MOD_KEYS = new Set(['z', 'y', 'd', 'c', 'v', 'h', 's', 'k'])
+/** Without a modifier: remove, deselect, add section, shortcuts, devices, full view. */
+const PLAIN_KEYS = new Set(['delete', 'backspace', 'escape', '/', '?', '1', '2', '3', '\\'])
+
+/**
+ * The editor's shortcut a key press in the page stands for, as the message to send the editor,
+ * or null to leave the key to the page: a press in a field (`editable`), Cmd/Ctrl+C with text
+ * selected (`selection`, a real copy), a held-down repeat, and every other key stay on the page.
+ */
+export function designKeyOf(
+  e: KeyPress,
+  { editable, selection }: { editable: boolean; selection: boolean },
+): DesignModeKey | null {
+  if (editable || e.repeat) return null
+  const key = e.key.toLowerCase()
+  const mod = e.ctrlKey || e.metaKey
+  let shortcut = false
+  if (e.altKey) shortcut = !mod && (key === 'arrowup' || key === 'arrowdown')
+  else if (mod) shortcut = MOD_KEYS.has(key) && (key !== 'c' || !selection)
+  else shortcut = PLAIN_KEYS.has(key)
+  if (!shortcut || (selection && (key === 'delete' || key === 'backspace'))) return null
+  return {
+    type: 'theme-design:key',
+    key: e.key,
+    code: e.code,
+    ctrlKey: e.ctrlKey,
+    metaKey: e.metaKey,
+    shiftKey: e.shiftKey,
+    altKey: e.altKey,
+  }
+}
+
+/** A `theme-design:key` message as sent by the page, every field of the right type. */
+export function isDesignKey(data: unknown): data is DesignModeKey {
+  if (typeof data !== 'object' || data === null) return false
+  const d = data as Record<string, unknown>
+  return (
+    d.type === 'theme-design:key' &&
+    typeof d.key === 'string' &&
+    typeof d.code === 'string' &&
+    ['ctrlKey', 'metaKey', 'shiftKey', 'altKey'].every((k) => typeof d[k] === 'boolean')
+  )
 }

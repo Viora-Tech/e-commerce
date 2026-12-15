@@ -12,7 +12,11 @@ type TemplateManagerDialogsProps = {
   manager: ReturnType<typeof useTemplateManager>
 }
 
-/** A template manager's rename and delete dialogs, kept outside the picker's popover. */
+/**
+ * A template manager's rename and delete dialogs (frame 39), kept outside the picker's popover:
+ * Rename says who moves with the new name; Delete names `product.preorder`, who goes back to the
+ * default template, and has a red Delete.
+ */
 export default function TemplateManagerDialogs({ manager }: TemplateManagerDialogsProps) {
   // Hooks
   const copy = useCopy(customizeContent.templates)
@@ -31,7 +35,13 @@ export default function TemplateManagerDialogs({ manager }: TemplateManagerDialo
         cancelLabel={renameCopy.cancel}
         initialName={pending.suffix}
         maxLength={40}
-        help={`${renameCopy.help}${used ? ` ${renameCopy.moves(used)}` : ''}`}
+        // Frame 39: the rule, then on its own line who moves with the new name.
+        help={
+          <>
+            {renameCopy.help}
+            {used ? <span className="mt-3 block">{renameCopy.moves(used)}</span> : null}
+          </>
+        }
         normalise={(typed) => typed.trim().toLowerCase()}
         isValid={(name) => TEMPLATE_SUFFIX.test(name) && name !== pending.suffix}
         busy={manager.busy}
@@ -50,8 +60,8 @@ export default function TemplateManagerDialogs({ manager }: TemplateManagerDialo
       tone="destructive"
       open
       onOpenChange={(open) => !open && manager.setPending(null)}
-      title={deleteCopy.title(copy.alternate(copy.names[pending.kind], pending.suffix))}
-      body={used ? `${deleteCopy.body} ${deleteCopy.fallback(used)}` : deleteCopy.body}
+      title={deleteCopy.title(`${pending.kind}.${pending.suffix}`)}
+      body={used ? deleteCopy.fallback(used, deleteCopy.kinds[pending.kind]) : deleteCopy.body}
       confirmLabel={deleteCopy.confirm}
       cancelLabel={deleteCopy.cancel}
       onConfirm={() => void manager.remove()}

@@ -47,6 +47,10 @@ export type CardProduct = {
   preorder?: { buttonLabel: string } | null | undefined
   /** Published reviews (Reviews app); absent or null when the product has none. */
   rating?: { average: number; count: number } | null | undefined
+  /** When the product was added (ISO), for a card's "New" badge; absent in older data. */
+  createdAt?: string | null | undefined
+  /** The values of its colour option ("Black", "White"), for a card's swatches; absent: none. */
+  swatches?: readonly string[] | null | undefined
 }
 
 /** One of the product's extra fields, ready to show: `text` to parse, `html` for a panel body. */
@@ -316,4 +320,95 @@ export type NotifyMeWidget = {
   newsletter: boolean
   newsletterText: string
   newsletterPrechecked: boolean
+}
+
+/** One filter group as the Blocks theme's filters draw it, worked out by the storefront. */
+export type BrowseFilterGroup = {
+  id: string
+  title: string
+  /** The URL parameter its values are sent under. */
+  param: string
+  type: 'list' | 'boolean' | 'price_range'
+  values: { value: string; label: string; count: number; checked: boolean }[]
+  /** Price groups: the listing's top price and the picked range, in rupees. */
+  price?: { max: number; min: number | null; to: number | null; minParam: string; maxParam: string }
+  /** Open at first (something in it is picked, or it is availability). */
+  open: boolean
+}
+
+/**
+ * A collection or search listing as the Blocks theme's collection and search blocks read it
+ * (`SectionMetadata.browseView`): the products of this page, the filters and sort, paging and
+ * the collection's own words. Plain data the storefront builds from its existing loaders.
+ */
+export type BlocksBrowseView = {
+  kind: 'collection' | 'search'
+  /** Where the filters and sort submit (`/collections/x`, `/search`). */
+  path: string
+  title: string
+  /** Lexical JSON or plain text; null without one. */
+  description: unknown
+  imageUrl: string | null
+  /** The search words, on a search page. */
+  q?: string | undefined
+  /** "Showing results for …" when the words as typed found nothing. */
+  corrected?: string | null | undefined
+  products: CardProduct[]
+  total: number
+  page: number
+  pages: number
+  sort: string
+  /** Null when the listing's default sort is in force. */
+  sortParam: string | null
+  sorts: { value: string; label: string }[]
+  groups: BrowseFilterGroup[]
+  /** Picked filters as chips, each with the link that drops it. */
+  active: { label: string; href: string }[]
+  /** The listing with no filters (Clear all). */
+  clearHref: string
+  /** A page of the listing, filters and sort kept: `{page}` stands for the number. */
+  pageHref: string
+}
+
+/** One cart line as the Blocks theme's cart blocks draw it. */
+export type BlocksCartLine = {
+  id: string
+  variantId: string
+  productHandle: string
+  productTitle: string
+  /** Empty for a product with one variant ("Default"). */
+  variantTitle: string
+  imageUrl: string | null
+  quantity: number
+  unitPricePaise: number
+  linePaise: number
+  /** The most that can be ordered (stock). */
+  available: number
+  /** A pre-order line's badge and note; null otherwise. */
+  preorder: { badge: string; note: string | null } | null
+  /** The line's price went up since it was added (its sale ended). */
+  priceChanged: boolean
+}
+
+/**
+ * The shopper's cart as the Blocks theme's cart page blocks read it (`SectionMetadata.cartView`),
+ * worked out by the storefront from its own cart, discount and shipping loaders.
+ */
+export type BlocksCartView = {
+  lines: BlocksCartLine[]
+  itemCount: number
+  subtotalPaise: number
+  /** The applied discount's label and amount; null without one. */
+  discount: { label: string; paise: number } | null
+  totalPaise: number
+  /** Shipping before an address: free, or worked out at checkout. */
+  shippingLabel: string
+  /** Free shipping from this total (after discounts); null when the store has none here. */
+  freeShippingPaise: number | null
+  taxNote: string
+  paymentLabels: string[]
+  /** Back to the shop in the shopper's market. */
+  shopHref: string
+  /** A note under a line whose price went up, in the shopper's language. */
+  priceChangedNote: string
 }

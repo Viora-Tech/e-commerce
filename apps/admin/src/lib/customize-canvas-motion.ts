@@ -28,14 +28,29 @@ const EASE = 'ease-out'
 // can't be trusted). #4ea674 only applies before that first write.
 const RING_COLOR = 'var(--admin-accent, #4ea674)'
 
+/**
+ * Text being edited on the canvas (frame 41): a dark ring a little off the words, the gap
+ * between filled white, so the ring reads on light and dark sections alike; the caret in the
+ * text colour.
+ */
+export const INLINE_EDIT_CSS = `
+    [data-puck-component] [contenteditable='true']:focus {
+      outline: 0.125rem solid #1a1a1a;
+      outline-offset: 0.25rem;
+      border-radius: 0.25rem;
+      box-shadow: 0 0 0 0.25rem rgb(255 255 255 / 0.9);
+      caret-color: currentColor;
+    }
+`
+
 /** Injected into the iframe's `<head>` — vendor-puck.css and the admin's own stylesheets never reach it. */
 export function canvasMotionCss(reducedMotion: boolean): string {
   if (reducedMotion) {
-    return `
+    return `${INLINE_EDIT_CSS}
       [data-puck-component], [data-puck-line-placeholder] { transition: none !important; animation: none !important; }
     `
   }
-  return `
+  return `${INLINE_EDIT_CSS}
     [data-puck-component] {
       transition: translate ${DURATION_MOVE}ms ${EASE}, opacity ${DURATION_ENTER}ms ${EASE};
     }

@@ -214,7 +214,8 @@ export function librarySections(loaders: Loaders): LibraryConfig {
         handles: {
           type: 'array',
           label: 'Collections',
-          getItemSummary: (c: { handle?: string }) => c.handle || 'Collection',
+          // The admin names each block by the collection's title from the store; the handle is never a name.
+          getItemSummary: () => 'Collection',
           arrayFields: { handle: { type: 'text', label: 'Collection handle' } },
         },
       },

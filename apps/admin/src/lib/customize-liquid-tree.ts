@@ -23,6 +23,8 @@ export type LiquidBlockRow = {
   /** The block type's name, shown after a title taken from the block's own text. */
   typeName: string | null
   hidden: boolean
+  /** A picture for the row beyond its section's glyph: a social link's platform (`instagram`). */
+  glyph?: string | undefined
 }
 
 /** A block type the merchant can add. */

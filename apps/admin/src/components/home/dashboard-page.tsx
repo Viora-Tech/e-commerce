@@ -88,7 +88,7 @@ export default function DashboardPage({
         </HomeEnter>
       </div>
       <HomeEnter index={2}>
-        <SalesHero initial={analytics} liveNow={summary.liveVisitors.last30} />
+        <SalesHero initial={analytics} liveNow={summary.liveVisitors.now ?? 0} />
       </HomeEnter>
       {signals ? (
         <HomeEnter index={3}>

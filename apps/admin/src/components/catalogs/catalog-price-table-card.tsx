@@ -4,7 +4,7 @@ import type { CatalogView } from '@commerce/core'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Checkbox } from '@commerce/ui/shadcn/checkbox'
 import { Skeleton } from '@commerce/ui/shadcn/skeleton'
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import SearchField from '@/components/fields/search-field'
 import EmptyState from '@/components/layout/empty-state'
@@ -14,8 +14,13 @@ import { catalogsContent } from '@/data/catalogs'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
-import type { FixedPriceDraft } from './catalog-form-state'
-import CatalogPriceRows, { type PriceField } from './catalog-price-rows'
+import {
+  type FixedPriceDraft,
+  type PriceField,
+  withoutBlank,
+  withTyped,
+} from './catalog-form-state'
+import CatalogPriceRows from './catalog-price-rows'
 import CatalogProductFilters, { type CatalogProductFilter } from './catalog-product-filters'
 import CatalogProductSortMenu, { type CatalogProductSort } from './catalog-product-sort'
 
@@ -26,8 +31,8 @@ type CatalogPriceTableCardProps = {
   /** The adjustment typed on the pricing card, in basis points (null while not a number). */
   adjustmentBp: number | null
   includeCompareAt: boolean
-  /** The market currency fixed prices are typed in; null when prices stay the store's own. */
-  currency: string | null
+  /** The market currencies fixed prices are typed in; none when prices stay the store's own. */
+  currencies: string[]
   prices: FixedPriceDraft[]
   disabled: boolean
   /** The products card has unsaved changes: include / exclude waits for Save or Discard. */
@@ -52,7 +57,7 @@ export default function CatalogPriceTableCard({
   catalogId,
   adjustmentBp,
   includeCompareAt,
-  currency,
+  currencies,
   prices,
   disabled,
   membershipLocked,
@@ -119,16 +124,15 @@ export default function CatalogPriceTableCard({
     setSelected([])
   }
 
-  const handlePrice = (variantId: string, label: string, field: PriceField, value: string) => {
-    const current = prices.find((p) => p.variantId === variantId) ?? {
-      variantId,
-      amount: '',
-      compareAt: '',
-      item: { id: variantId, title: label },
-    }
-    const next = { ...current, [field]: value }
-    const rest = prices.filter((p) => p.variantId !== variantId)
-    onPrices(next.amount.trim() === '' && next.compareAt.trim() === '' ? rest : [...rest, next])
+  const handlePrice = (
+    variantId: string,
+    label: string,
+    currency: string,
+    field: PriceField,
+    value: string,
+  ) => {
+    const next = withTyped(prices, { id: variantId, title: label }, currency, field, value)
+    onPrices(withoutBlank(next, variantId, currency))
   }
 
   const handleMove = async (included: boolean) => {
@@ -163,6 +167,8 @@ export default function CatalogPriceTableCard({
   const canExclude = ticked.some((r) => r.included)
   const canInclude = ticked.some((r) => !r.included)
   const selectDisabled = disabled || membershipLocked || moving
+  /** A price and a compare-at column per currency; one pair, in rupees, without any. */
+  const pairs = Math.max(1, currencies.length)
 
   return (
     <div className="flex flex-col overflow-hidden rounded-xl border bg-card shadow-xs">
@@ -224,7 +230,7 @@ export default function CatalogPriceTableCard({
           />
         ) : (
           <div className="overflow-x-auto border-t border-border">
-            <table className="w-full min-w-[40rem] text-body">
+            <table className="w-full text-body" style={{ minWidth: `${22 + pairs * 18}rem` }}>
               <thead className="border-b border-border bg-muted/60 text-caption text-muted-foreground">
                 <tr>
                   <th className="w-10 px-3 py-2 text-left font-medium">
@@ -236,7 +242,7 @@ export default function CatalogPriceTableCard({
                     />
                   </th>
                   {selected.length > 0 ? (
-                    <th colSpan={4} className="px-3 py-2 text-left font-medium">
+                    <th colSpan={2 + pairs * 2} className="px-3 py-2 text-left font-medium">
                       <span className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-ink-strong">{copy.selected(selected.length)}</span>
                         <span className="flex gap-2">
@@ -267,10 +273,16 @@ export default function CatalogPriceTableCard({
                     <>
                       <th className="px-3 py-2 text-left font-medium">{copy.product}</th>
                       <th className="w-32 px-3 py-2 text-right font-medium">{copy.basePrice}</th>
-                      <th className="w-36 px-3 py-2 text-right font-medium">
-                        {currency ? copy.priceIn(currency) : copy.catalogPrice}
-                      </th>
-                      <th className="w-36 px-3 py-2 text-right font-medium">{copy.compareAt}</th>
+                      {(currencies.length > 0 ? currencies : [null]).map((currency) => (
+                        <Fragment key={currency ?? 'store'}>
+                          <th className="w-36 px-3 py-2 text-right font-medium">
+                            {currency ? copy.priceIn(currency) : copy.catalogPrice}
+                          </th>
+                          <th className="w-36 px-3 py-2 text-right font-medium">
+                            {currency && pairs > 1 ? copy.compareAtIn(currency) : copy.compareAt}
+                          </th>
+                        </Fragment>
+                      ))}
                     </>
                   )}
                 </tr>
@@ -283,10 +295,10 @@ export default function CatalogPriceTableCard({
                     showMembership={tab === 'all'}
                     selected={selected.includes(r.productId)}
                     expanded={expanded.includes(r.productId)}
-                    editable={r.included && currency !== null}
+                    editable={r.included && currencies.length > 0}
                     adjustmentBp={adjustmentBp}
                     includeCompareAt={includeCompareAt}
-                    currency={currency}
+                    currencies={currencies}
                     prices={prices}
                     disabled={disabled}
                     selectDisabled={selectDisabled}

@@ -31,11 +31,11 @@ import { routes } from '@/lib/routes'
 import CatalogCsvActions from './catalog-csv-actions'
 import {
   adjustmentBp,
-  amountMinor,
   type CatalogFormState,
-  compareAtMinor,
   emptyCatalog,
   fromCatalog,
+  pricesToSave,
+  pricingOf,
 } from './catalog-form-state'
 import CatalogMarketsCard from './catalog-markets-card'
 import CatalogPriceTableCard from './catalog-price-table-card'
@@ -53,18 +53,6 @@ type CatalogFormProps = {
 
 const initialForm = (c: CatalogView | null): CatalogFormState =>
   c ? fromCatalog(c) : emptyCatalog()
-
-/**
- * What the picked markets mean for prices: a rupee market locks them (its checkout charges the
- * products' own prices), and fixed prices are typed in the first market abroad's currency.
- */
-function pricingOf(markets: MarketView[], marketIds: string[]) {
-  const picked = markets.filter((m) => marketIds.includes(m.id))
-  return {
-    rupeeLocked: picked.some((m) => m.currency === 'INR'),
-    currency: picked.find((m) => m.currency !== 'INR')?.currency ?? null,
-  }
-}
 
 /**
  * Create or edit a catalog as a full page, laid out as Shopify's: the slim "‹ Catalogs" bar (More
@@ -101,26 +89,11 @@ export default function CatalogForm({
       setError(copy.toasts.nameNeeded)
       return
     }
-    const { rupeeLocked, currency } = pricingOf(markets, form.marketIds)
+    const locked = pricingOf(markets, form.marketIds).rupeeLocked
     const bp = adjustmentBp(form)
-    const prices =
-      currency && !rupeeLocked
-        ? form.prices.map((p) => ({
-            variantId: p.variantId,
-            currency,
-            amountMinor: amountMinor(p.amount, currency),
-            compareAtMinor: compareAtMinor(p.compareAt, currency),
-          }))
-        : []
-    if (
-      bp === null ||
-      prices.some((p) => p.amountMinor === null || Number.isNaN(p.compareAtMinor))
-    ) {
-      setError(copy.toasts.badAmount)
-      return
-    }
-    if (prices.some((p) => p.compareAtMinor !== null && p.compareAtMinor <= (p.amountMinor ?? 0))) {
-      setError(copy.toasts.compareAtLow)
+    const checked = pricesToSave(form.prices)
+    if (bp === null || checked.error) {
+      setError(copy.toasts[checked.error ?? 'badAmount'])
       return
     }
     setBusy(true)
@@ -129,12 +102,12 @@ export default function CatalogForm({
       name: form.name,
       status: form.status,
       scope: form.scope,
-      priceAdjustmentBp: rupeeLocked ? 0 : bp,
-      includeCompareAt: rupeeLocked ? true : form.includeCompareAt,
+      priceAdjustmentBp: locked ? 0 : bp,
+      includeCompareAt: locked ? true : form.includeCompareAt,
       productIds: form.productIds,
       collectionIds: form.collectionIds,
       marketIds: form.marketIds,
-      prices: prices.map((p) => ({ ...p, amountMinor: p.amountMinor as number })),
+      prices: checked.prices,
     }
     try {
       if (!catalog) {
@@ -190,7 +163,7 @@ export default function CatalogForm({
   const f = copy.form
   const canManage = hasPermission(permissions.SETTINGS_MANAGE)
   const dirty = JSON.stringify(form) !== saved
-  const { rupeeLocked, currency } = pricingOf(markets, form.marketIds)
+  const { rupeeLocked, currencies } = pricingOf(markets, form.marketIds)
   const savedForm = JSON.parse(saved) as CatalogFormState
   const membershipLocked =
     form.scope !== savedForm.scope ||
@@ -290,7 +263,7 @@ export default function CatalogForm({
 
         <CatalogPricesCard
           form={form}
-          currency={currency}
+          currencies={currencies}
           rupeeLocked={rupeeLocked}
           disabled={!canManage}
           onChange={patch}
@@ -307,7 +280,7 @@ export default function CatalogForm({
               <CatalogCsvActions
                 catalogId={catalog.id}
                 catalogName={catalog.name}
-                currency={rupeeLocked ? null : currency}
+                currencies={currencies}
                 prices={form.prices}
                 disabled={!canManage}
                 onImported={(prices) => patch({ prices })}
@@ -320,7 +293,7 @@ export default function CatalogForm({
               catalogId={catalog.id}
               adjustmentBp={rupeeLocked ? 0 : adjustmentBp(form)}
               includeCompareAt={rupeeLocked || form.includeCompareAt}
-              currency={rupeeLocked ? null : currency}
+              currencies={currencies}
               prices={form.prices}
               disabled={!canManage}
               membershipLocked={membershipLocked}

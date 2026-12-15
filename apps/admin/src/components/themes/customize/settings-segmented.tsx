@@ -3,6 +3,7 @@
 import type { IconComponent } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import { type KeyboardEvent, useId } from 'react'
+import { SEGMENT_ON } from '@/lib/customize-field-styles'
 
 type Option<T> = { label: string; value: T; icon?: IconComponent | undefined }
 
@@ -78,11 +79,10 @@ export default function SettingsSegmented<T extends string | number | boolean>({
               className={cn(
                 'flex h-7 min-w-0 items-center justify-center gap-1 rounded-md text-xs leading-[1.0625rem] font-medium whitespace-nowrap transition-[color,background-color,box-shadow] duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-reduce:transition-none',
                 fill && 'flex-1',
-                // Four or more choices share a narrow panel: tighter sides keep every word whole.
-                options.length > 3 ? 'px-1' : 'px-2.5',
-                checked
-                  ? 'bg-card text-foreground shadow-card'
-                  : 'text-muted-foreground hover:text-foreground',
+                // More choices share a narrow panel: tighter sides keep every word whole (the
+                // same padding `segmentPaddingRem` counts).
+                options.length > 3 ? 'px-1' : options.length === 3 ? 'px-1.5' : 'px-2.5',
+                checked ? SEGMENT_ON : 'text-muted-foreground hover:text-foreground',
               )}
             >
               {Icon ? <Icon aria-hidden weight="regular" className="size-3.5 shrink-0" /> : null}

@@ -7,14 +7,24 @@
  * style of a section is its plain defaults.
  */
 import { sectionPresetsContent as copy } from './data/section-presets'
+import { BLOCKS_FOOTER_STYLES } from './sections/blocks-footer-styles'
+
+/** The style names and descriptions, English; the admin lays its Hindi over them. */
+export { sectionPresetsContent } from './data/section-presets'
 
 type Props = Record<string, unknown>
+/** A block type's own default settings (the editor's `defaultProps`), for a style's tree. */
+export type BlockDefaults = (type: string) => Props | undefined
 
 export type SectionPreset = {
   id: string
   label: string
   description: string
-  /** The style's settings, from the section's own defaults. */
+  /**
+   * The style's settings, from the section's own defaults. A section made of groups and blocks
+   * (the Blocks theme's) may return a whole different tree in its slots: each child names only
+   * the settings it changes, and `presetProps` fills in the rest from that block's defaults.
+   */
   apply: (defaults: Props) => Props
 }
 
@@ -114,6 +124,8 @@ export const SECTION_PRESETS: Readonly<Record<string, readonly SectionPreset[]>>
       apply: (d) => ({ ...d, imageSide: 'right' }),
     },
   ],
+  // The Blocks theme's sections: each style a different tree of groups and blocks.
+  BlocksFooter: BLOCKS_FOOTER_STYLES,
 }
 
 /** The styles a section type offers; empty when it has none (it is added as it is). */
@@ -121,21 +133,71 @@ export function presetsFor(type: string): readonly SectionPreset[] {
   return SECTION_PRESETS[type] ?? []
 }
 
+type Node = { type: string; props: Props }
+
+const isNode = (v: unknown): v is Node =>
+  !!v &&
+  typeof v === 'object' &&
+  typeof (v as Node).type === 'string' &&
+  !!(v as Node).props &&
+  typeof (v as Node).props === 'object'
+
+/**
+ * Every child block in `props`' slots, its missing settings filled from its type's defaults
+ * (when given) and a placeholder id from its place in the tree (`style-0-2`), so the tree draws
+ * and is stored like any other; adding it to a page gives every block a fresh id.
+ */
+function fillTree(props: Props, blockDefaults: BlockDefaults | undefined, path: string): Props {
+  const out: Props = {}
+  for (const [key, value] of Object.entries(props)) {
+    out[key] =
+      Array.isArray(value) && value.length > 0 && value.every(isNode)
+        ? value.map((child, i) => {
+            const id = `${path}-${i}`
+            const own = { ...cloneProps(blockDefaults?.(child.type) ?? {}), ...child.props }
+            return { ...child, props: { ...fillTree(own, blockDefaults, id), id: own.id ?? id } }
+          })
+        : value
+  }
+  return out
+}
+
+function cloneProps(props: Props): Props {
+  try {
+    return structuredClone(props)
+  } catch {
+    // Defaults holding something that cannot be cloned (a function) are copied one level deep.
+    return { ...props }
+  }
+}
+
 /**
  * A section's settings in one style: a deep copy of its defaults with the style applied, so
  * the defaults the editor holds are never shared with the new section. Unknown style: the
- * defaults.
+ * defaults. With `blockDefaults`, every child block a style puts in a slot gets the rest of its
+ * settings from its own defaults, so the inspector shows each one as if it had been added alone.
  */
-export function presetProps(type: string, presetId: string, defaults: Props): Props {
+export function presetProps(
+  type: string,
+  presetId: string,
+  defaults: Props,
+  blockDefaults?: BlockDefaults,
+): Props {
   const preset = presetsFor(type).find((p) => p.id === presetId)
-  let copied: Props
-  try {
-    copied = structuredClone(defaults)
-  } catch {
-    // Defaults holding something that cannot be cloned (a function) are copied one level deep.
-    copied = { ...defaults }
-  }
-  return preset ? preset.apply(copied) : copied
+  const copied = cloneProps(defaults)
+  const styled = preset ? preset.apply(copied) : copied
+  return preset ? fillTree(styled, blockDefaults, `${type}-${presetId}`) : styled
+}
+
+/**
+ * Whether the Add button should add a section in its first style rather than its bare
+ * defaults: only when that style changes something (a Blocks footer's first style is a whole
+ * tree, a Hero's is its defaults as they are).
+ */
+export function firstStyleDiffers(type: string, defaults: Props): boolean {
+  const first = presetsFor(type)[0]
+  if (!first) return false
+  return JSON.stringify(presetProps(type, first.id, defaults)) !== JSON.stringify(defaults)
 }
 
 /** The picture name `bun run section-previews` writes for a style: `<Type>--<style>`. */

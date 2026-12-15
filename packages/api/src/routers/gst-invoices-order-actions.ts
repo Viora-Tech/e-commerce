@@ -218,9 +218,10 @@ const invoicesForOrders = can(permissions.ORDERS_READ)
   })
 
 /**
- * "Recalculate GST from products" on an issued, unfiled tax invoice: the order's lines take
- * their products' GST and HSN as they are now, and the invoice is rebuilt under the same
- * number and date. Once reported in GSTR-1 it is locked; a credit note is the way then.
+ * "Recalculate GST from products" on an unfiled tax invoice, queued or issued: the order's
+ * lines take their products' GST and HSN as they are now, and the invoice is rebuilt under the
+ * same number and date (a queued one stays queued, and its PDF is drawn when it is issued).
+ * Once reported in GSTR-1 it is locked; a credit note is the way then.
  */
 const refreshInvoiceGst = can(permissions.ORDERS_WRITE)
   .input(z.object({ id: z.uuid() }))
@@ -232,7 +233,7 @@ const refreshInvoiceGst = can(permissions.ORDERS_WRITE)
         context.scope.storeId,
         input.id,
       )
-      const done = await renderAndStore(renderDeps(context), row.id)
+      const done = row.status === 'draft' ? row : await renderAndStore(renderDeps(context), row.id)
       return { id: done.id, number: done.number, changedLines }
     } catch (err) {
       asOrpc(err)
@@ -241,7 +242,7 @@ const refreshInvoiceGst = can(permissions.ORDERS_WRITE)
 
 /**
  * "Recalculate GST" on the Invoices list: the same rebuild for every selected document it can
- * take (issued tax invoices not yet in GSTR-1). Others are skipped and counted, never an error,
+ * take (tax invoices not yet in GSTR-1). Others are skipped and counted, never an error,
  * so one filed invoice in the selection does not stop the rest.
  */
 const bulkRefreshInvoiceGst = can(permissions.ORDERS_WRITE)
@@ -263,7 +264,7 @@ const bulkRefreshInvoiceGst = can(permissions.ORDERS_WRITE)
           unchanged++
           continue
         }
-        await renderAndStore(renderDeps(context), row.id)
+        if (row.status !== 'draft') await renderAndStore(renderDeps(context), row.id)
         updated++
       } catch (err) {
         if (err instanceof InvoiceError) skipped++

@@ -30,6 +30,36 @@ type PictureProps = {
   fetchPriority?: 'high' | 'low' | 'auto' | undefined
   sizes?: string | undefined
   ariaHidden?: boolean | undefined
+  /**
+   * A different picture below 48rem (art direction, the Blocks theme's Image): its own sources
+   * come first in the `<picture>`, so a phone downloads only it.
+   */
+  phone?: PictureProps['image'] | null | undefined
+}
+
+/** The phone picture's `<source>`s: its AVIF and WebP widths, or the file itself. */
+function phoneSources(phone: PictureProps['image'], sizes: string | undefined) {
+  const media = '(max-width: 47.99rem)'
+  const variants = phone.variants
+  if (!variants || Object.keys(variants).length === 0)
+    return <source media={media} srcSet={phone.url} />
+  const original = originalCandidate(phone, widthsOf(variants))
+  return (
+    <>
+      <source
+        media={media}
+        type="image/avif"
+        srcSet={srcSet(variants, 'avif', original)}
+        sizes={sizes}
+      />
+      <source
+        media={media}
+        type="image/webp"
+        srcSet={srcSet(variants, 'webp', original)}
+        sizes={sizes}
+      />
+    </>
+  )
 }
 
 /**
@@ -125,6 +155,7 @@ export default function Picture({
   fetchPriority,
   sizes,
   ariaHidden,
+  phone,
 }: PictureProps) {
   // Render logic
   const variants = image.variants
@@ -132,7 +163,27 @@ export default function Picture({
   const style = blur || ownStyle ? { ...blur, ...ownStyle } : undefined
 
   // Early returns
-  if (!variants || Object.keys(variants).length === 0) {
+  const hasVariants = !!variants && Object.keys(variants).length > 0
+  if (!hasVariants && phone?.url) {
+    return (
+      <picture style={fill ? FILL_WRAPPER : undefined}>
+        {phoneSources(phone, sizes)}
+        <img
+          className={className}
+          style={style}
+          src={image.url}
+          alt={alt}
+          width={width}
+          height={height}
+          loading={loading}
+          fetchPriority={fetchPriority}
+          sizes={sizes}
+          aria-hidden={ariaHidden}
+        />
+      </picture>
+    )
+  }
+  if (!variants || !hasVariants) {
     return (
       <img
         className={className}
@@ -154,6 +205,7 @@ export default function Picture({
   const fallbackWebp = widest ? variants[String(widest)]?.webp : undefined
   return (
     <picture style={fill ? FILL_WRAPPER : undefined}>
+      {phone?.url ? phoneSources(phone, sizes) : null}
       <source type="image/avif" srcSet={srcSet(variants, 'avif', original)} sizes={sizes} />
       <source type="image/webp" srcSet={srcSet(variants, 'webp', original)} sizes={sizes} />
       <img

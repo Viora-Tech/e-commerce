@@ -25,6 +25,7 @@ import {
 import { CUSTOMIZE_OVERRIDES } from '@/lib/customize-overrides'
 import { customizePreviewPath } from '@/lib/customize-preview-path'
 import { previewDefaultMode, useDeviceDark } from '@/lib/customize-preview-root'
+import { legacyMenuBlocks, loadStoreMenus } from '@/lib/customize-store-menus'
 import { useThemePacks } from '@/lib/customize-theme-context'
 import { scopeFor } from '@/lib/dynamic-sources'
 import { useInboxEmbedFor } from '@/lib/inbox-embed-store'
@@ -49,12 +50,12 @@ import CustomizeLayout from './customize-layout'
 import CustomizeTopBar from './customize-top-bar'
 import EditorLoading from './editor-loading'
 import ImportedThemeSettings from './imported-theme-settings'
-import PagesPanel from './pages-panel'
 import PublishThemeDialog from './publish-theme-dialog'
 import ResourcePicker from './resource-picker'
 import SectionRemovedToast from './section-removed-toast'
 import TemplatePicker, { editorPages, type TemplateRef, templateLabel } from './template-picker'
 import ThemePanel from './theme-panel'
+import ThemeSettingsHistory from './theme-settings-history'
 import { useEditorMessages } from './use-editor-messages'
 
 type CustomizeEditorProps = {
@@ -161,11 +162,14 @@ export default function CustomizeEditor({
     const timer = window.setTimeout(() => active && setLoadFailed(true), LOAD_TIMEOUT_MS)
     const get = (template: TemplateRef['key'] | 'header' | 'footer', suffix = '') =>
       api.themes.templates.get({ themeId: record.id, template, suffix })
-    Promise.all([get('header'), get(ref.key, ref.suffix), get('footer')]).then(
-      ([header, main, footer]) => {
+    Promise.all([get('header'), get(ref.key, ref.suffix), get('footer'), loadStoreMenus()]).then(
+      ([header, main, footer, menus]) => {
         if (!active) return
         window.clearTimeout(timer)
-        const { doc, savedDoc } = loadedDocs({ header, main, footer }, config, record.imported)
+        // A footer saved before Menu blocks gets them from the Navigation setting (not imported).
+        const extras = record.imported ? {} : { footerMenus: legacyMenuBlocks(menus) }
+        const parts = { header, main, footer }
+        const { doc, savedDoc } = loadedDocs(parts, config, record.imported, extras)
         const loadedParts = partsOf(ref, doc)
         drafts.prime(loadedParts, partsOf(ref, savedDoc))
         const changed = drafts.compare(loadedParts).unsaved
@@ -199,8 +203,7 @@ export default function CustomizeEditor({
   const handleChange = (data: Data) => {
     if (!loaded) return
     const parts = partsOf(loaded.ref, data as unknown as CustomizeDoc)
-    // Unsaved means the page differs from what was saved (Shopify): an undo back to it turns
-    // Save grey again. A change from what is stored is written as a draft.
+    // Unsaved = differs from what was saved (an undo back greys Save); a change is a draft.
     const { stored, unsaved } = drafts.compare(parts)
     if (unsaved !== templatesDirty) setTemplatesDirty(unsaved)
     // A write still waiting is replaced too, or an undo before it fired would write the edit.
@@ -243,7 +246,9 @@ export default function CustomizeEditor({
       return true
     } catch (err) {
       // A connected setting whose source is gone names itself (see dynamic sources).
+      // A failed save stays until closed or retried (frame 35).
       toast.error(isSourceError(err) ? err.message : copy.saveFailed, {
+        duration: Number.POSITIVE_INFINITY,
         action: { label: copy.retry, onClick: () => void handleSave() },
       })
       return false
@@ -327,8 +332,7 @@ export default function CustomizeEditor({
   const liquidHead = importedSettings.head
   const previewPath = customizePreviewPath(ref.key, ref.suffix, preview.resource) // Preview button
   const sourceScope = scopeFor(ref.key, preview.kind, preview.resourceId)
-  // Keep showing the previously loaded template (dimmed via `switching`) while the
-  // next one fetches, instead of unmounting the whole editor to a blank "Connecting" screen.
+  // The last template stays (dimmed) while the next fetches, not a blank "Connecting" screen.
   const doc = loaded?.doc ?? null
 
   const topBar = (
@@ -428,21 +432,12 @@ export default function CustomizeEditor({
             installedApps={installedApps}
           >
             <CustomizeHotkeys />
+            <ThemeSettingsHistory settings={settings} onRestore={setSettings} />
             <SectionRemovedToast />
             <CustomizeLayout
               topBar={topBar}
               settings={settingsPanel}
               apps={appsPanel}
-              pages={
-                <PagesPanel
-                  themeId={record.id}
-                  value={ref}
-                  alternates={alternates}
-                  onPick={handleTemplate}
-                  onCreate={handleCreateFor}
-                  onManaged={handleManaged}
-                />
-              }
               device={device}
               loading={switching}
               store={store}
@@ -473,7 +468,6 @@ export default function CustomizeEditor({
         open={confirmPublish}
         name={record.name}
         liveName={liveName}
-        domain={store.domain}
         dirty={dirty}
         onOpenChange={setConfirmPublish}
         onConfirm={handlePublish}
@@ -482,6 +476,7 @@ export default function CustomizeEditor({
         <CreateTemplateDialog
           current={ref}
           initialKind={creatingKind}
+          alternates={alternates}
           busy={creating === 'busy'}
           onCancel={() => {
             setCreating('closed')

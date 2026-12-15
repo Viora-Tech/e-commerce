@@ -129,6 +129,8 @@ export const themesContent = {
     blank: 'Start from scratch',
     blankBody: 'Base settings and empty pages: a header, a footer and each page’s main section.',
     blankName: 'Blank theme',
+    blocks: 'Blocks',
+    blocksBody: 'Built from groups and blocks you can move anywhere. Starts with a footer.',
     name: 'Theme name',
     cancel: 'Cancel',
     confirm: 'Add theme',
@@ -160,6 +162,21 @@ export const themesContent = {
     loading: 'Loading versions',
     failed: 'Could not load versions',
     empty: 'No versions yet. One is kept each time you save.',
+  },
+  /** Theme settings for a theme made from "Blocks": the few tokens every block reads. */
+  blocksStyle: {
+    heading: 'Blocks style',
+    help: 'A few settings that restyle every group and block in this theme.',
+    base: 'Base colour',
+    accent: 'Accent colour',
+    border: 'Border colour',
+    borderWidth: 'Border width',
+    radius: 'Corner radius',
+    headingFont: 'Heading font',
+    bodyFont: 'Body font',
+    blockBorderWidth: 'Block border width',
+    blockRadius: 'Block corner radius',
+    px: (n: number) => `${n}px`,
   },
   renameDialog: {
     title: 'Rename theme',
@@ -259,7 +276,11 @@ export const themesContent = {
     headingScale: 'Heading size',
     bodySize: 'Body text size',
     tracking: 'Heading letter spacing',
-    categories: { sans: 'Sans serif', serif: 'Serif' },
+    /** The font popover (frame 33). */
+    search: 'Search fonts',
+    inTheme: 'In this theme',
+    allFonts: 'All fonts',
+    noFonts: 'No fonts match',
   },
   buttons: {
     style: 'Style',

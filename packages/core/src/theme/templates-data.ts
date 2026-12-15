@@ -68,7 +68,8 @@ export const MAIN_SECTION: Partial<Record<TemplateKind, string>> = {
 
 /** Sections that belong in a group rather than a template. */
 export const GROUP_SECTIONS: Record<SectionGroup, readonly string[]> = {
-  header: ['AnnouncementBar', 'Header'],
+  // The Blocks theme's header sections too (`@commerce/blocks` → `blocks-theme-page.tsx`).
+  header: ['AnnouncementBar', 'Header', 'BlocksAnnouncementBar', 'BlocksHeader'],
   footer: [
     'Footer',
     'Newsletter',
@@ -78,6 +79,8 @@ export const GROUP_SECTIONS: Record<SectionGroup, readonly string[]> = {
     'MobileDock',
     'CookieBanner',
     'SignupPopup',
+    // The Blocks theme's footer, a tree of groups and blocks (`blocks-theme-defaults.ts`).
+    'BlocksFooter',
   ],
 }
 
@@ -89,6 +92,13 @@ export const SINGLE_SECTIONS = new Set([
   ...Object.values(MAIN_SECTION),
   'Header',
   'Footer',
+  'BlocksFooter',
+  'BlocksHeader',
+  // The Blocks theme's main sections (`blocks-theme-pages.ts`).
+  'BlocksMainProduct',
+  'BlocksMainCollection',
+  'BlocksMainCart',
+  'BlocksMainSearch',
   'CookieBanner',
 ])
 

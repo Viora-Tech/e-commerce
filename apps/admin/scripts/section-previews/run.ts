@@ -10,9 +10,11 @@
  *
  * Chrome: `CHROME_PATH`, else the usual install location for this OS. `--serve` only serves the
  * page of sections (add `?mode=dark`) to look at in a browser, without taking pictures.
+ * `--only=Blocks` redraws only the types whose name starts with those words (one section and
+ * its styles: `--only=BlocksFooter`) and keeps every other picture as it is.
  */
 import { existsSync } from 'node:fs'
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { defaultTheme, THEME_FONTS } from '@commerce/core/theme'
 import tailwind from '@tailwindcss/postcss'
@@ -23,6 +25,8 @@ const ADMIN = resolve(import.meta.dir, '../..')
 const STOREFRONT_CSS = resolve(ADMIN, '../storefront/src/app/globals.css')
 const SECTION_STYLES = resolve(ADMIN, '../../packages/blocks/src/styles')
 const OUT_DIR = join(ADMIN, 'public/section-previews')
+/** The live preview's sample photos and logo, which the Blocks sections' pictures use. */
+const SAMPLES_DIR = join(ADMIN, 'public/section-samples')
 const LIST_FILE = join(ADMIN, 'src/lib/section-previews.ts')
 
 /** Sections are drawn at a desktop content width, then scaled to this many pixels wide. */
@@ -108,15 +112,51 @@ ${rows.join('\n')}
 `
 }
 
+/** `--only=<prefix>`: the types to redraw; empty redraws everything. */
+const ONLY = (process.argv.find((a) => a.startsWith('--only='))?.slice('--only='.length) ?? '')
+  .trim()
+  .replace(/[^\w-]/g, '')
+
+/** The pictures already listed, kept when only some types are redrawn. */
+async function keptShapes(): Promise<Record<string, number>> {
+  if (!ONLY) return {}
+  const { SECTION_PREVIEWS } = await import(LIST_FILE)
+  return Object.fromEntries(
+    Object.entries(SECTION_PREVIEWS as Record<string, number>).filter(
+      ([type]) => !type.startsWith(ONLY),
+    ),
+  )
+}
+
+/** Clears the pictures about to be redrawn: all of them, or only `--only`'s. */
+async function clearPictures(): Promise<void> {
+  if (!ONLY) {
+    await rm(OUT_DIR, { recursive: true, force: true })
+    await mkdir(OUT_DIR, { recursive: true })
+    return
+  }
+  await mkdir(OUT_DIR, { recursive: true })
+  const names = await readdir(OUT_DIR)
+  await Promise.all(
+    names.filter((n) => n.startsWith(ONLY)).map((n) => rm(join(OUT_DIR, n), { force: true })),
+  )
+}
+
 async function main() {
   const [css, script] = await Promise.all([storefrontCss(), bundle()])
   const html = page(css)
   const server = Bun.serve({
     port: 0,
-    fetch(req) {
+    async fetch(req) {
       const { pathname } = new URL(req.url)
       if (pathname === '/entry.js') {
         return new Response(script, { headers: { 'content-type': 'text/javascript' } })
+      }
+      const sample = /^\/section-samples\/([\w-]+\.svg)$/.exec(pathname)?.[1]
+      if (sample) {
+        return new Response(Bun.file(join(SAMPLES_DIR, sample)), {
+          headers: { 'content-type': 'image/svg+xml' },
+        })
       }
       return new Response(html, { headers: { 'content-type': 'text/html' } })
     },
@@ -127,11 +167,11 @@ async function main() {
     return
   }
   const browser = await puppeteer.launch({ executablePath: chromePath(), headless: true })
+  const kept = await keptShapes()
   const shapes: Record<string, number> = {}
   const darkDone = new Set<string>()
   try {
-    await rm(OUT_DIR, { recursive: true, force: true })
-    await mkdir(OUT_DIR, { recursive: true })
+    await clearPictures()
     for (const mode of ['light', 'dark'] as const) {
       const tab = await browser.newPage()
       await tab.setViewport({
@@ -144,7 +184,7 @@ async function main() {
         { name: 'prefers-reduced-motion', value: 'reduce' },
         { name: 'prefers-color-scheme', value: mode },
       ])
-      await tab.goto(`${server.url}?mode=${mode}`, { waitUntil: 'networkidle0' })
+      await tab.goto(`${server.url}?mode=${mode}&only=${ONLY}`, { waitUntil: 'networkidle0' })
       await tab.waitForFunction(() => Array.isArray(window.__previews), { timeout: 60_000 })
       const types = await tab.evaluate(() => window.__previews ?? [])
       for (const type of types) {
@@ -167,7 +207,9 @@ async function main() {
           console.warn(`${type} (${mode}): over 40 KB at every quality, left out`)
           continue
         }
-        if (mode === 'light' && bytes.byteLength < MIN_BYTES) {
+        // The Blocks sections are flat colour and type: a header bar is a small file yet drawn
+        // (the page drops the ones that drew nothing before they get here).
+        if (mode === 'light' && bytes.byteLength < MIN_BYTES && !type.startsWith('Blocks')) {
           console.log(`${type}: draws nothing without a store, keeps its glyph`)
           continue
         }
@@ -182,7 +224,7 @@ async function main() {
     }
     // A type is listed only with both pictures, so the admin never asks for a missing file.
     const both = Object.fromEntries(Object.entries(shapes).filter(([t]) => darkDone.has(t)))
-    await writeFile(LIST_FILE, listFile(both))
+    await writeFile(LIST_FILE, listFile({ ...kept, ...both }))
   } finally {
     await browser.close()
     server.stop(true)

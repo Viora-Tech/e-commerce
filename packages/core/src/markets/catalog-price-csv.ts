@@ -1,16 +1,17 @@
 /** SOURCE OF TRUTH: catalogPriceExport, matchCatalogPriceCsv, CATALOG_CSV_HEADERS
  * WHAT:  Markets › Catalogs › Export and Import, after Shopify's catalog CSV: one row per
- *        variant (Handle, Title, Variant title, Variant SKU, Included, Price, Compare-at price,
- *        Currency). Export lists every live product's variants with the catalog's fixed prices;
- *        Import reads a file back and matches each row to a variant by SKU, else by handle and
- *        variant title, so the admin can put its prices in the form before saving.
+ *        variant and market currency (Handle, Title, Variant title, Variant SKU, Included,
+ *        Price, Compare-at price, Currency). Export lists every live product's variants with the
+ *        catalog's fixed prices; Import reads a file back and matches each row to a variant by
+ *        SKU, else by handle and variant title, and to a currency by its Currency column, so the
+ *        admin can put its prices in the form before saving.
  * WHY:   A merchant pricing a few hundred variants for a market does it in a spreadsheet.
  *        Import never writes: the prices go through the same Save as typed ones.
  * WHERE: `catalogs.exportPrices`, `catalogs.matchPriceCsv` (api), the catalog page's Products card.
  */
-import { catalog, catalogPrice, product, variant } from '@commerce/db'
+import { catalog, catalogPrice, market, product, variant } from '@commerce/db'
 import { minorDigits } from '@commerce/money'
-import { and, asc, eq, isNull, sql } from 'drizzle-orm'
+import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { parseCsv } from '../catalog/import-csv'
 import type { StoreContext } from '../context'
@@ -28,8 +29,8 @@ export const CATALOG_CSV_HEADERS = [
   'Currency',
 ] as const
 
-/** Most rows one file may hold: a catalog names at most 5,000 fixed prices. */
-const MAX_ROWS = 5000
+/** Most rows one file may hold: a catalog holds at most 20,000 fixed prices. */
+const MAX_ROWS = 20_000
 
 export const CatalogPriceExportSchema = z.object({ id: z.uuid() })
 
@@ -45,7 +46,10 @@ export type CatalogPriceExportRow = {
   currency: string | null
 }
 
-/** Every live product's variants, A–Z, with whether the catalog sells it and its fixed prices. */
+/**
+ * Every live product's variants, A–Z, with whether the catalog sells it and its fixed prices: a
+ * row for each currency its markets sell in (the rupee aside), and for any other it has a price in.
+ */
 export async function catalogPriceExport(
   ctx: StoreContext,
   id: string,
@@ -57,23 +61,34 @@ export async function catalogPriceExport(
   if (!row) throw new CatalogError('CATALOG_NOT_FOUND', 'Catalog not found', ctx.storeId)
   const included =
     row.scope === 'all' ? sql<boolean>`true` : sql<boolean>`${product.id} in ${chosenProducts(id)}`
+  const abroad = await ctx.tx
+    .selectDistinct({ currency: market.currency })
+    .from(market)
+    .where(and(eq(market.catalogId, id), ne(market.currency, 'INR')))
+    .orderBy(asc(market.currency))
+  const prices = await ctx.tx
+    .select({
+      variantId: catalogPrice.variantId,
+      currency: catalogPrice.currency,
+      amountMinor: catalogPrice.amountMinor,
+      compareAtMinor: catalogPrice.compareAtMinor,
+    })
+    .from(catalogPrice)
+    .where(eq(catalogPrice.catalogId, id))
+    .orderBy(asc(catalogPrice.currency))
+  const byVariant = new Map<string, typeof prices>()
+  for (const p of prices) byVariant.set(p.variantId, [...(byVariant.get(p.variantId) ?? []), p])
   const rows = await ctx.tx
     .select({
+      variantId: variant.id,
       handle: product.handle,
       title: product.title,
       variantTitle: variant.title,
       sku: variant.sku,
       included,
-      amountMinor: catalogPrice.amountMinor,
-      compareAtMinor: catalogPrice.compareAtMinor,
-      currency: catalogPrice.currency,
     })
     .from(variant)
     .innerJoin(product, eq(product.id, variant.productId))
-    .leftJoin(
-      catalogPrice,
-      and(eq(catalogPrice.variantId, variant.id), eq(catalogPrice.catalogId, id)),
-    )
     .where(
       and(
         eq(product.status, 'active'),
@@ -82,25 +97,44 @@ export async function catalogPriceExport(
       ),
     )
     .orderBy(asc(product.title), asc(product.id), asc(variant.position))
-    .limit(MAX_ROWS * 4)
-  return rows.map((r) => ({ ...r, included: Boolean(r.included) }))
+    .limit(MAX_ROWS)
+  return rows.flatMap(({ variantId, ...r }) => {
+    const own = byVariant.get(variantId) ?? []
+    const currencies = [...new Set([...abroad, ...own].map((p) => p.currency))]
+    return (currencies.length > 0 ? currencies : [null]).map((currency) => {
+      const price = own.find((p) => p.currency === currency)
+      return {
+        ...r,
+        included: Boolean(r.included),
+        amountMinor: price?.amountMinor ?? null,
+        compareAtMinor: price?.compareAtMinor ?? null,
+        currency,
+      }
+    })
+  })
 }
 
 export const CatalogPriceCsvSchema = z.object({
   id: z.uuid(),
   /** The file's text (about 1 MB at most). */
   csv: z.string().max(2_000_000),
-  /** The market currency the form sets prices in. */
-  currency: z
-    .string()
-    .trim()
-    .toUpperCase()
-    .regex(/^[A-Z]{3}$/),
+  /** The currencies the form sets prices in: its markets', the rupee aside. */
+  currencies: z
+    .array(
+      z
+        .string()
+        .trim()
+        .toUpperCase()
+        .regex(/^[A-Z]{3}$/),
+    )
+    .min(1)
+    .max(200),
 })
 export type CatalogPriceCsvInput = z.input<typeof CatalogPriceCsvSchema>
 
 export type CatalogCsvPrice = {
   variantId: string
+  currency: string
   /** "Product · Variant" for the form's row. */
   label: string
   amountMinor: number
@@ -109,8 +143,8 @@ export type CatalogCsvPrice = {
 
 export type CatalogCsvResult = {
   prices: CatalogCsvPrice[]
-  /** Variants whose Price cell was empty: their fixed price goes. */
-  cleared: string[]
+  /** Rows whose Price cell was empty: that variant's fixed price in that currency goes. */
+  cleared: { variantId: string; currency: string }[]
   problems: { line: number; message: string }[]
 }
 
@@ -124,7 +158,8 @@ function minorOf(text: string | undefined, digits: number): number | null {
 
 /**
  * Matches a catalog CSV's rows to variants: by Variant SKU when it names one variant, else by
- * Handle and Variant title (Handle alone for a product with one variant). Reads only.
+ * Handle and Variant title (Handle alone for a product with one variant). The Currency column
+ * says which price the row sets; it may be blank when the catalog has one currency. Reads only.
  */
 export async function matchCatalogPriceCsv(
   ctx: StoreContext,
@@ -146,6 +181,7 @@ export async function matchCatalogPriceCsv(
     sku: col('Variant SKU'),
     price: col('Price'),
     compare: col('Compare-at price'),
+    currency: col('Currency'),
   }
   if (at.price < 0 || (at.sku < 0 && at.handle < 0)) {
     return {
@@ -175,7 +211,7 @@ export async function matchCatalogPriceCsv(
     if (v.sku) bySku.set(v.sku.toLowerCase(), [...(bySku.get(v.sku.toLowerCase()) ?? []), v])
     byHandle.set(v.handle.toLowerCase(), [...(byHandle.get(v.handle.toLowerCase()) ?? []), v])
   }
-  const digits = minorDigits(input.currency)
+  const only = input.currencies.length === 1 ? input.currencies[0] : undefined
   const seen = new Set<string>()
   body.forEach((cells, i) => {
     const line = i + 2
@@ -192,15 +228,29 @@ export async function matchCatalogPriceCsv(
       out.problems.push({ line, message: 'No variant matches this row’s SKU or handle' })
       return
     }
-    if (seen.has(v.id)) {
+    const currency = cell(at.currency).toUpperCase() || only
+    if (!currency) {
+      out.problems.push({
+        line,
+        message: `Fill in the Currency column: ${input.currencies.join(', ')}`,
+      })
+      return
+    }
+    if (!input.currencies.includes(currency)) {
+      out.problems.push({ line, message: `No market in this catalog uses ${currency}` })
+      return
+    }
+    const key = `${v.id}:${currency}`
+    if (seen.has(key)) {
       out.problems.push({ line, message: 'This variant is on an earlier row too' })
       return
     }
-    seen.add(v.id)
+    seen.add(key)
+    const digits = minorDigits(currency)
     const amount = minorOf(cell(at.price), digits)
     const compare = minorOf(cell(at.compare), digits)
     if (amount === null) {
-      out.cleared.push(v.id)
+      out.cleared.push({ variantId: v.id, currency })
       return
     }
     if (Number.isNaN(amount) || (compare !== null && Number.isNaN(compare))) {
@@ -213,7 +263,13 @@ export async function matchCatalogPriceCsv(
     }
     const label =
       v.title && v.title !== 'Default' ? `${v.productTitle} · ${v.title}` : v.productTitle
-    out.prices.push({ variantId: v.id, label, amountMinor: amount, compareAtMinor: compare })
+    out.prices.push({
+      variantId: v.id,
+      currency,
+      label,
+      amountMinor: amount,
+      compareAtMinor: compare,
+    })
   })
   return out
 }

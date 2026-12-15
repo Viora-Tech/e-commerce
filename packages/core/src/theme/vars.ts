@@ -1,3 +1,4 @@
+import { blocksTokenVars } from './blocks-tokens'
 import { emiPlacement } from './emi-embed'
 import { fontStack } from './fonts'
 import type { ColorScheme, StatusColors, Theme } from './schema'
@@ -83,7 +84,8 @@ export function themeLayoutVars(theme: Theme): CssVars {
   for (const [name, px] of Object.entries(SECTION_STEPS)) {
     vars[name] = rem(px * layout.sectionSpacing)
   }
-  return vars
+  // The Blocks theme's tokens last: its fonts and border width win over the theme's own.
+  return theme.blocks ? { ...vars, ...blocksTokenVars(theme.blocks) } : vars
 }
 
 /** Every custom property a page in `mode` needs; what the live preview applies. */

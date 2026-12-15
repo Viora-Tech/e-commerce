@@ -26,7 +26,7 @@ export const addSectionContent = {
       hero: 'Hero',
       products: 'Products',
       collections: 'Collections',
-      productPage: 'Product page',
+      pageSections: 'Page sections',
       promo: 'Promotions',
       story: 'Story and trust',
       logos: 'Logos and brands',
@@ -35,7 +35,16 @@ export const addSectionContent = {
       media: 'Media',
       engage: 'Engage',
       popups: 'Pop-ups and chat',
+      /** A section's own blocks, in its "Add block" list. */
+      blocks: 'Blocks',
+      buildYourOwn: 'Build your own',
       more: 'More',
+    },
+    /** The small labels inside Build your own (`BUILD_PARTS`). */
+    buildParts: {
+      layoutMotion: 'Layout and motion',
+      proof: 'Reviews and numbers',
+      frames: 'Forms and pop-ups',
     },
     preview: {
       styles: 'Styles',
@@ -54,10 +63,101 @@ export const addSectionContent = {
     limit: (max: number) =>
       `This page has ${max} sections, the most one page can hold. Remove or hide one to add another.`,
     descriptions: {
+      KitSection: 'A blank section to build from groups and blocks, on a colour scheme',
+      KitVideo: 'A video from your files that plays muted on a loop, or with controls',
+      KitCountdown: 'Time left until a date or today’s order cut-off',
+      KitCarousel: 'Blocks or groups side by side that swipe, with arrows, dots and autoplay',
+      KitMarquee: 'Blocks that scroll past on a loop, for logos or short messages',
+      KitTabs: 'Tabs that each hold their own blocks, one shown at a time',
+      KitAccordion: 'Rows that open and close, for questions or details',
+      KitPanels: 'Tall picture panels in a row; the one under the pointer opens wide',
+      KitRating: 'Your store’s star rating from the Reviews app, or one you type',
+      KitReviewCards: 'Published reviews as cards, in a grid or a swiping row',
+      KitStat: 'One big number and what it counts',
+      KitStockCount: 'How many products a collection has, or how many are in stock now',
+      KitForm: 'Fields that send a message to your inbox, like a contact or advice form',
+      KitPopup: 'Any blocks in a pop-up that opens after a delay, on leaving or halfway down',
+      KitSticky: 'Any blocks in a bar pinned to the top or bottom of the screen',
       Hero: 'A large banner with a heading, text and a button',
       ImageBanner: 'A full-width image with a caption over it',
       ImageWithText: 'An image next to a heading and a short message',
       AnnouncementBar: 'A slim strip for a promo or shipping message',
+      BlocksAnnouncementBar:
+        'A slim accent bar with a message, an optional link and a close button, built from blocks',
+      BlocksHeader:
+        'Logo, menu, search, account and cart icons, sticky, with a phone menu drawer, built from blocks',
+      BlocksHero:
+        'A big heading, text and two buttons over an image or video with an overlay, built from blocks',
+      BlocksFeaturedProducts:
+        'A heading with a View all link and product cards from a collection, as a grid or carousel, built from blocks',
+      BlocksCollectionList:
+        'A heading with a View all link and a grid of collection cards with pictures, built from blocks',
+      BlocksImageWithText:
+        'A picture beside a heading, text and button, picture on the left or right, built from blocks',
+      BlocksFeatures:
+        'A heading and columns of icon, heading and text for your selling points, built from blocks',
+      BlocksNewsletter:
+        'A heading, a line of text and an email signup for your newsletter, built from blocks',
+      BlocksProductCard:
+        'A product card built from blocks: picture, title, price, rating, badge, swatches and quick add',
+      BlocksCardImage:
+        'The card picture; shows the second picture on hover, or scrubs through pictures',
+      BlocksCardTitle: 'The product name, linking to the product',
+      BlocksCardPrice: 'The price, with the compare at price struck through on a sale',
+      BlocksCardRating: 'Stars and review count; hidden while the product has no reviews',
+      BlocksCardBadge: 'Sale, Sold out, New or your own words on the card',
+      BlocksCardSwatches: 'Dots for the colours the product comes in',
+      BlocksCardQuickAdd: 'A button that adds the product to the cart without leaving the page',
+      BlocksMainProduct:
+        'The product page: gallery, title, price, variants, add to cart, delivery check, details and share, built from blocks',
+      BlocksProductGallery: 'The product pictures: swipe on a phone, thumbnails and click to zoom',
+      BlocksProductTitle: 'The product name as the page heading',
+      BlocksProductPrice: 'The picked variant price, compare at price, saving and tax note',
+      BlocksProductRating: 'Stars and review count, linking to the reviews',
+      BlocksVariantPicker: 'Pick a size or colour as buttons, a dropdown or swatches',
+      BlocksStockNote: 'In stock, only a few left, pre-order or out of stock',
+      BlocksBuyButtons: 'Quantity, Add to cart and Buy it now',
+      BlocksDeliveryEstimate: 'A PIN code check for the delivery date and cash on delivery',
+      BlocksProductDescription: 'The product description, with Read more for long text',
+      BlocksProductShare: 'Share on WhatsApp, Facebook or X, or copy the link',
+      BlocksMainCollection:
+        'The collection page: banner, sort, filters in a sidebar or phone sheet, product cards and pages, built from blocks',
+      BlocksCollectionBanner: 'The collection title, description and picture',
+      BlocksProductCount: 'How many products the listing has',
+      BlocksSortSelect: 'Sort the listing by price, name or newest',
+      BlocksFacetFilters: 'Filters in a sidebar on a computer and a sheet on a phone',
+      BlocksActiveFilters: 'The picked filters as chips to remove, and Clear all',
+      BlocksResultsGrid: 'The listing as product cards, built from the Product card blocks',
+      BlocksPagination: 'Page numbers or a Load more button',
+      BlocksEmptyState: 'Blocks shown only when there is nothing to list or the cart is empty',
+      BlocksMainCart:
+        'The cart page: lines with quantity, a note, free shipping bar, totals and Check out, built from blocks',
+      BlocksCartTitle: 'The cart heading and item count',
+      BlocksCartLines: 'Each item with its picture, quantity and Remove',
+      BlocksCartNote: 'A note for the order that checkout picks up',
+      BlocksFreeShipping: 'How much more for free shipping, with a bar',
+      BlocksCartSummary: 'Subtotal, discount, shipping and total',
+      BlocksCheckoutButton: 'The Check out button and the ways to pay',
+      BlocksCartContents: 'Blocks shown while the cart has items',
+      BlocksMainSearch:
+        'The search results page: a search box, sort, filters, product cards and pages, built from blocks',
+      BlocksSearchBox: 'A search field that opens the search page',
+      BlocksPredictiveSearch: 'A search field that lists matching products as shoppers type',
+      BlocksSlide: 'One slide: a picture with blocks over it',
+      BlocksSlideshow:
+        'Several full-width slides that swipe and play by themselves, built from blocks',
+      BlocksLogoList: 'A heading and a row of brand or press logos, built from blocks',
+      BlocksTestimonials: 'Customer quotes with stars in a grid of cards, built from blocks',
+      BlocksFaq: 'Questions and answers that open and close, built from blocks',
+      BlocksRichText: 'A centred heading, text and a button, built from blocks',
+      BlocksVideo: 'A heading and a video from your files, built from blocks',
+      BlocksMultirow:
+        'Rows of a picture beside words, taking turns left and right, built from blocks',
+      BlocksRelatedProducts:
+        'Product cards from the same collection as the product on screen, built from blocks',
+      BlocksRecentlyViewed: 'The products the shopper looked at last, built from blocks',
+      BlocksSaleBanner: 'A bold sale strip with a countdown and a button, built from blocks',
+      BlocksContactForm: 'A contact form that sends messages to your inbox, built from blocks',
       RichText: 'A block of formatted text',
       Multicolumn: 'Several columns of text with an icon or image each',
       Testimonials: 'Customer quotes in a row or carousel',
@@ -187,5 +287,7 @@ export const addSectionContent = {
       contrast: 'Pick colours with more contrast in Theme settings.',
     },
     count: (n: number) => (n === 1 ? '1 thing to fix' : `${n} things to fix`),
+    fix: 'Fix',
+    fixLabel: (what: string) => `Fix: ${what}`,
   },
 } as const

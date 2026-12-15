@@ -70,6 +70,7 @@ import customersBulkEdit from './customers-bulk-edit'
 import customizeAi from './customize-ai'
 import customizeAppEmbeds from './customize-app-embeds'
 import customizeInboxEmbed from './customize-inbox-embed'
+import customizeLayers from './customize-layers'
 import customizeTools from './customize-tools'
 import dateRange from './date-range'
 import dates from './dates'
@@ -107,6 +108,7 @@ import growthbook from './growthbook'
 import gstAlreadyInvoiced from './gst-already-invoiced'
 import gstInvoiceActions from './gst-invoice-actions'
 import gstInvoiceEdit from './gst-invoice-edit'
+import gstInvoiceRefresh from './gst-invoice-refresh'
 import gstInvoices from './gst-invoices'
 import gstListFilters from './gst-list-filters'
 import gstQueuePage from './gst-queue-page'
@@ -191,6 +193,8 @@ import searchApp from './search-app'
 import searchConsole from './search-console'
 import searchDiscovery from './search-discovery'
 import searchFilters from './search-filters'
+import sectionPresets from './section-presets'
+import sectionSamples from './section-samples'
 import selectProducts from './select-products'
 import seoAssistant from './seo-assistant'
 import seoHealth from './seo-health'
@@ -328,6 +332,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...customizeAi,
   ...customizeAppEmbeds,
   ...customizeInboxEmbed,
+  ...customizeLayers,
   ...customizeTools,
   ...themeEditorApps,
   ...dates,
@@ -358,6 +363,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...gstAlreadyInvoiced,
   ...gstInvoiceActions,
   ...gstInvoiceEdit,
+  ...gstInvoiceRefresh,
   ...gstInvoices,
   ...gstListFilters,
   ...gstQueuePage,
@@ -486,4 +492,6 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...whatsappHome,
   ...salesChannels,
   ...saleSource,
+  ...sectionPresets,
+  ...sectionSamples,
 ]

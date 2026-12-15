@@ -19,7 +19,7 @@ type Editor = Parameters<NonNullable<RichtextField['renderMenu']>>[0]['editor']
 type RichtextFormatControlsProps = {
   editor: Editor
   readOnly: boolean
-  /** The canvas menu keeps to bold, italic and underline; the panel adds the rest. */
+  /** The canvas menu keeps to bold and italic (frame 41); the panel adds the rest. */
   set: 'inline' | 'full'
 }
 
@@ -51,7 +51,7 @@ const CONTROLS: Control[] = [
     command: 'toggleUnderline',
     mark: 'underline',
     icon: TextUnderlineIcon,
-    inline: true,
+    inline: false,
   },
   { key: 'strike', command: 'toggleStrike', mark: 'strike', icon: TextStrikeIcon, inline: false },
   {

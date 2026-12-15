@@ -1,0 +1,105 @@
+/**
+ * Class strings for the Blocks theme's store pieces (Badge, Product card, product grid): shadcn's
+ * Badge and Card on the theme tokens. The shared Price and sale badge components carry the older
+ * themes' classes (`.price`, `.badge`), styled outside Tailwind's layers, so the overrides here are
+ * `!important` (as `BUTTON` is). Kept whole so Tailwind finds them (`*-styles.ts` is scanned). Pure.
+ */
+
+/** shadcn's Badge variants. */
+export const BADGE = {
+  base: 'inline-flex w-fit shrink-0 items-center justify-center gap-1 rounded-full border-(length:--border-width) border-solid px-2 py-0.5 text-xs font-medium whitespace-nowrap',
+  default: 'border-transparent bg-(--primary) text-(--primary-foreground)',
+  secondary: 'border-transparent bg-(--muted) text-(--foreground)',
+  outline: 'border-(--border) bg-transparent text-(--foreground)',
+}
+
+/** The card's picture box per ratio. */
+export const CARD_RATIO = {
+  square: 'aspect-square',
+  portrait: 'aspect-[4/5]',
+  landscape: 'aspect-[4/3]',
+  tall: 'aspect-[2/3]',
+}
+
+export const CARD = {
+  root: 'group/card flex min-w-0 flex-col gap-3 text-(--foreground) no-underline',
+  media:
+    'relative w-full overflow-hidden rounded-(--radius) bg-(--muted) [&_img]:absolute [&_img]:inset-0 [&_img]:size-full [&_img]:object-cover [&_img]:transition-transform [&_img]:duration-500 group-hover/card:[&_img]:scale-[1.03]',
+  placeholder:
+    'absolute inset-0 flex items-center justify-center text-(--muted-foreground) [&_svg]:size-12',
+  badges: 'absolute top-2 left-2 z-[1] flex flex-col gap-1',
+  // The shared sale badge (`.badge`) as the default Badge, in the corner box above.
+  sale: '[&_.badge]:static! [&_.badge]:inline-flex! [&_.badge]:rounded-full! [&_.badge]:border-0! [&_.badge]:bg-(--primary)! [&_.badge]:px-2! [&_.badge]:py-0.5! [&_.badge]:text-xs! [&_.badge]:font-medium! [&_.badge]:text-(--primary-foreground)! [&_.badge]:shadow-none!',
+  body: 'flex min-w-0 flex-col gap-1',
+  vendor: 'text-xs text-(--muted-foreground)',
+  title:
+    'line-clamp-2 text-sm font-medium text-(--foreground) group-hover/card:underline underline-offset-4',
+  // The shared Price (`.price`): price in the text colour, MRP struck through and muted.
+  price:
+    '[&_.price]:flex! [&_.price]:flex-wrap! [&_.price]:items-baseline! [&_.price]:gap-x-2! [&_.price__current]:font-(family-name:--font-body)! [&_.price__current]:text-sm! [&_.price__current]:font-medium! [&_.price__current]:text-(--foreground)! [&_.price__compare]:text-xs! [&_.price__compare]:text-(--muted-foreground)! [&_.price__save]:hidden!',
+  placeholderPrice: 'text-sm font-medium text-(--muted-foreground)',
+}
+
+/** Columns on a computer and a tablet; the phone count comes from `GRID_PHONE`. */
+export const GRID_COLUMNS: Record<number, string> = {
+  1: 'md:grid-cols-1',
+  2: 'md:grid-cols-2',
+  3: 'md:grid-cols-3',
+  4: 'md:grid-cols-3 lg:grid-cols-4',
+  5: 'md:grid-cols-3 lg:grid-cols-5',
+  6: 'md:grid-cols-4 lg:grid-cols-6',
+}
+export const GRID_PHONE: Record<number, string> = { 1: 'grid-cols-1', 2: 'grid-cols-2' }
+
+/** A carousel: one row that scrolls sideways and snaps, cards a set share of the width. */
+export const CAROUSEL = {
+  track:
+    'flex snap-x snap-mandatory gap-(--grid-gap) overflow-x-auto overscroll-x-contain pb-2 [scrollbar-width:thin]',
+  item: 'shrink-0 snap-start',
+}
+export const CAROUSEL_ITEM: Record<number, string> = {
+  2: 'basis-[80%] md:basis-[calc((100%-var(--grid-gap))/2)]',
+  3: 'basis-[70%] md:basis-[calc((100%-2*var(--grid-gap))/3)]',
+  4: 'basis-[70%] md:basis-[calc((100%-2*var(--grid-gap))/3)] lg:basis-[calc((100%-3*var(--grid-gap))/4)]',
+  5: 'basis-[70%] md:basis-[calc((100%-2*var(--grid-gap))/3)] lg:basis-[calc((100%-4*var(--grid-gap))/5)]',
+  6: 'basis-[60%] md:basis-[calc((100%-3*var(--grid-gap))/4)] lg:basis-[calc((100%-5*var(--grid-gap))/6)]',
+}
+
+/** The collection card: the picture with the title under it, or over it on a dark wash. */
+export const COLLECTION_CARD = {
+  root: 'group/card flex min-w-0 flex-col gap-3 text-(--foreground) no-underline',
+  overlayRoot: 'group/card relative block min-w-0 overflow-hidden rounded-(--radius) no-underline',
+  wash: 'pointer-events-none absolute inset-0 bg-linear-to-t from-black/60 via-black/10 to-transparent',
+  overlayText: 'absolute inset-x-0 bottom-0 flex flex-col gap-0.5 p-4 text-white',
+  title: 'text-base font-medium group-hover/card:underline underline-offset-4',
+  count: 'text-xs opacity-75',
+}
+
+/** The Image block's box per ratio; `auto` keeps the picture's own shape. */
+export const IMAGE_RATIO = {
+  auto: '',
+  square: 'aspect-square',
+  portrait: 'aspect-[4/5]',
+  landscape: 'aspect-[4/3]',
+  wide: 'aspect-video',
+  fill: 'h-full min-h-[12rem] self-stretch',
+}
+
+export const IMAGE = {
+  box: 'relative block w-full overflow-hidden no-underline',
+  // A shaped box: the picture fills it; `auto`: the picture sets the height.
+  shaped: '[&_img]:absolute [&_img]:inset-0 [&_img]:size-full',
+  natural: '[&_img]:block [&_img]:h-auto [&_img]:w-full',
+  cover: '[&_img]:object-cover',
+  contain: '[&_img]:object-contain',
+  rounded: 'rounded-(--radius)',
+  empty:
+    'flex aspect-[4/3] w-full flex-col items-center justify-center gap-2 rounded-(--radius) bg-(--muted) text-sm text-(--muted-foreground) [&_svg]:size-8',
+}
+
+/** The Icon block's sizes. */
+export const ICON_SIZE = {
+  small: 'size-5',
+  medium: 'size-8',
+  large: 'size-12',
+}

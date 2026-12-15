@@ -4,19 +4,22 @@ import type { SectionGroup, TemplateSection } from '@commerce/core/theme'
 import { useGetPuck } from '@puckeditor/core'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import type { ReactNode } from 'react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
 import { deleteWithCollapse, scrollToSection } from '@/lib/customize-canvas-motion'
 import type { CustomizeDoc } from '@/lib/customize-doc'
+import { renamedProps, sectionName } from '@/lib/customize-insert'
 import {
-  type BlockFieldLike,
-  renamedProps,
-  sectionBlocks,
-  sectionName,
-  withBlockAdded,
-  withBlockRemoved,
-} from '@/lib/customize-insert'
+  type ItemBlockRow,
+  itemBlockRows,
+  itemBlockTypes,
+  withItemBlockAdded,
+  withItemBlockDuplicated,
+  withItemBlockRemoved,
+  withItemBlocksOrdered,
+  withItemBlockToggled,
+} from '@/lib/customize-item-blocks'
 import { clearLayerHover, setLayerHover, useLayerHovered } from '@/lib/customize-layers'
 import {
   type LiquidBlockRow,
@@ -30,12 +33,14 @@ import {
   withLiquidBlockToggled,
 } from '@/lib/customize-liquid-tree'
 import { useCustomizePuck } from '@/lib/customize-puck'
-import { hasSlots, moveOutActions, slotZones } from '@/lib/customize-slots'
+import { rowDetail } from '@/lib/customize-row-detail'
+import { sectionHandle } from '@/lib/customize-section-kinds'
+import { hasSlots, moveOutActions, slotAncestors, slotZones } from '@/lib/customize-slots'
+import { storeItemName, useStoreMenus } from '@/lib/customize-store-menus'
 import { useImportedTheme, useLiquidBlocks } from '@/lib/customize-theme-context'
 import AddSectionPopover from './add-section-popover'
 import LiquidSectionBlocks from './liquid-section-blocks'
 import SaveSectionDialog from './save-section-dialog'
-import SectionBlocks from './section-blocks'
 import SectionRow from './section-row'
 import SlotZoneList from './slot-zone-list'
 
@@ -86,10 +91,24 @@ export default function SectionTreeItem({
   const reducedMotion = useReducedMotion()
   const importedTheme = useImportedTheme()
   const liquidBlocks = useLiquidBlocks()
+  const storeMenus = useStoreMenus()
   const hovered = useLayerHovered(section.props.id)
-  // Containers start open, so what they hold is visible; sections with blocks start closed.
-  const [open, setOpen] = useState(() => hasSlots(fields as SlotFields))
+  // Sections start closed (Shopify), unless picked; containers inside an opened section start
+  // open, so what they hold is visible. The effect below opens any row holding the selection.
+  const [open, setOpen] = useState(() => (depth === 0 ? selected : hasSlots(fields as SlotFields)))
   const [savingCopy, setSavingCopy] = useState(false)
+  // A block inside this one is selected (from the canvas, a shortcut or the URL): open the row so
+  // the selected row shows; the same for one of its list items picked on the canvas.
+  const holdsSelection = useCustomizePuck((s) => {
+    const zone = s.appState.ui.itemSelector?.zone
+    if (!zone) return false
+    return slotAncestors(s.appState.data as unknown as CustomizeDoc, zone).includes(
+      section.props.id,
+    )
+  })
+  useEffect(() => {
+    if (holdsSelection || liquidBlocks.focus?.sectionId === section.props.id) setOpen(true)
+  }, [holdsSelection, liquidBlocks.focus?.sectionId, section.props.id])
 
   // Helpers
   const moveTo = (to: number) => () => {
@@ -145,21 +164,40 @@ export default function SectionTreeItem({
     replaceProps(withLiquidBlockRemoved(section.props, blockIndex))
   }
 
-  const handleAddBlock = (key: string) => {
-    const field = (fields as Record<string, BlockFieldLike> | undefined)?.[key]
-    if (!field) return
-    replaceProps(withBlockAdded(section.props, key, field))
+  // Our own sections: each list item (announcement, slide, social link) is a block.
+  const handleSelectItemBlock = (row: ItemBlockRow) => {
+    select()
+    liquidBlocks.setFocus({ sectionId: section.props.id, blockId: row.id })
+  }
+
+  const handleAddItemBlock = (list: string) => {
+    const added = withItemBlockAdded(section.props, fields, list)
+    replaceProps(added.props)
     setOpen(true)
     select()
+    liquidBlocks.setFocus({ sectionId: section.props.id, blockId: added.id })
   }
+
+  const handleItemBlock =
+    (change: typeof withItemBlockToggled, clearFocus = false) =>
+    (rowIndex: number) => {
+      const row = itemRows[rowIndex]
+      if (!row) return
+      if (clearFocus && liquidBlocks.focus?.blockId === row.id) liquidBlocks.setFocus(null)
+      replaceProps(change(section.props, fields, row.list, row.at))
+    }
 
   // Render logic
   const name = sectionName(section, label)
-  const lists = sectionBlocks(
-    section.props,
-    fields as Record<string, BlockFieldLike> | undefined,
-    arrayCopy.itemFallback,
+  // A nested block's content after its name: "Text – Pro-grade gear…" (sections keep their name).
+  const detail = depth > 0 ? rowDetail(name, section, storeMenus?.menus) : null
+  // Imported sections keep Shopify's own blocks (above); ours turn list items into blocks.
+  const ownFields = section.type === 'LiquidSection' ? undefined : fields
+  const itemRows = itemBlockRows(section.props, ownFields, arrayCopy.itemFallback, (list, item) =>
+    storeItemName(storeMenus, section.type, list, item),
   )
+  const itemTypes = itemBlockTypes(section.props, ownFields)
+  const hasItems = itemRows.length > 0 || itemTypes.length > 0
   const zones = slotZones(section.props, fields as SlotFields)
   const liquidSchema = liquidSchemaOf()
   const liquidTypes =
@@ -167,7 +205,7 @@ export default function SectionTreeItem({
   const liquidRows = liquidSchema ? liquidBlockRows(section.props, liquidTypes) : []
   const liquidCanAdd = liquidTypes.length > 0 && liquidCanAddBlock(section.props, liquidSchema)
   const hasLiquid = liquidRows.length > 0 || liquidCanAdd
-  const hasBlocks = lists.length > 0 || zones.length > 0 || hasLiquid
+  const hasBlocks = hasItems || zones.length > 0 || hasLiquid
   const activeBlockId =
     liquidBlocks.focus?.sectionId === section.props.id ? liquidBlocks.focus.blockId : null
   const moveOut = parentName
@@ -201,6 +239,7 @@ export default function SectionTreeItem({
       <SectionRow
         section={section}
         name={name}
+        detail={detail}
         selected={selected}
         hovered={hovered}
         onHover={(on) =>
@@ -252,14 +291,23 @@ export default function SectionTreeItem({
                 onDuplicate={(i) => replaceProps(withLiquidBlockDuplicated(section.props, i))}
                 onRemove={handleRemoveLiquidBlock}
                 onReorder={(ids) => replaceProps(withLiquidBlocksOrdered(section.props, ids))}
+                parentType={section.type}
+                parentHandle={sectionHandle(section)}
               />
             ) : null}
-            {lists.length > 0 ? (
-              <SectionBlocks
-                lists={lists}
-                onSelect={select}
-                onAdd={handleAddBlock}
-                onRemove={(key, i) => replaceProps(withBlockRemoved(section.props, key, i))}
+            {hasItems && !hasLiquid ? (
+              <LiquidSectionBlocks
+                rows={itemRows}
+                types={itemTypes}
+                canAdd={itemTypes.length > 0}
+                activeId={activeBlockId}
+                onSelect={(row) => handleSelectItemBlock(row as ItemBlockRow)}
+                onAdd={handleAddItemBlock}
+                onToggleHidden={handleItemBlock(withItemBlockToggled)}
+                onDuplicate={handleItemBlock(withItemBlockDuplicated)}
+                onRemove={handleItemBlock(withItemBlockRemoved, true)}
+                onReorder={(ids) => replaceProps(withItemBlocksOrdered(section.props, fields, ids))}
+                parentType={section.type}
               />
             ) : null}
             {zones.map((z) => (

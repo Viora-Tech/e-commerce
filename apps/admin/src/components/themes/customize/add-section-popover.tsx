@@ -7,8 +7,14 @@ import { Popover, PopoverContent, PopoverTrigger } from '@commerce/ui/shadcn/pop
 import { useState } from 'react'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
-import { CHROME_FOCUS, CHROME_ROW_HOVER, CHROME_TRANSITION } from '@/lib/customize-chrome'
+import {
+  CHROME_FOCUS,
+  CHROME_ROW_HOVER,
+  CHROME_TRANSITION,
+  LAYER_ADD_ROW,
+} from '@/lib/customize-chrome'
 import AddPicker from './add-picker'
+import LayerAddIcon from './layer-add-icon'
 
 type AddSectionPopoverProps = {
   /** Puck zone the section lands in. */
@@ -25,6 +31,11 @@ type AddSectionPopoverProps = {
   variant?: 'row' | 'line'
   /** Inside a container's slot: reads "Add block" rather than "Add section". */
   slot?: boolean | undefined
+  /**
+   * Set at the deepest nesting level: the slot's "Add block" row is greyed, opens nothing and
+   * shows this as its tooltip.
+   */
+  disabledReason?: string | undefined
 }
 
 /**
@@ -38,10 +49,28 @@ export default function AddSectionPopover({
   count,
   variant = 'row',
   slot = false,
+  disabledReason,
 }: AddSectionPopoverProps) {
   // Hooks
   const copy = useCopy(customizeContent.tree)
   const [open, setOpen] = useState(false)
+
+  // Early returns
+  if (disabledReason && variant === 'row') {
+    return (
+      <button
+        type="button"
+        aria-disabled
+        title={disabledReason}
+        aria-label={`${copy.addToSlot}. ${disabledReason}`}
+        className={cn(LAYER_ADD_ROW, CHROME_FOCUS)}
+      >
+        <LayerAddIcon />
+        {copy.addToSlot}
+      </button>
+    )
+  }
+  if (disabledReason) return null
 
   // Render logic
   const trigger =
@@ -51,9 +80,10 @@ export default function AddSectionPopover({
         aria-label={slot ? copy.addToSlotHere : copy.insertHere}
         title={slot ? copy.addToSlotHere : copy.insertHere}
         className={cn(
-          // A 0.5rem band straddling the gap above a row: the line and its "+" (centred, as on
-          // the canvas) fade in while the pointer is in the band or the popover is open.
-          'group/insert absolute inset-x-1 -top-[0.3125rem] z-20 flex h-2 items-center outline-none',
+          // A 0.5rem band straddling the gap above a row (Shopify): a thin line from the
+          // row's icon column, its ⊕ centred, fading in while the pointer is in the band, it
+          // has focus or the popover is open. Absolute, so nothing moves.
+          'group/insert absolute right-1 left-[3.375rem] -top-[0.3125rem] z-20 flex h-2 items-center rounded-full outline-none',
           'focus-visible:[&>*]:opacity-100 data-[popup-open]:[&>*]:opacity-100 hover:[&>*]:opacity-100',
         )}
       >
@@ -63,32 +93,42 @@ export default function AddSectionPopover({
         </span>
         <span className="h-px flex-1 bg-primary opacity-0 transition-opacity duration-150 motion-reduce:transition-none" />
       </button>
+    ) : slot ? (
+      // A container's first row (Shopify): "⊕ Add block" right under its name.
+      <button type="button" className={cn(LAYER_ADD_ROW, CHROME_FOCUS)}>
+        <LayerAddIcon />
+        {copy.addToSlot}
+      </button>
     ) : (
+      // A group's "⊕ Add section" (Figma "Editor sidebars · Shopify copy", frame 1): the ringed
+      // plus and the words muted, foreground on hover, lined up with the rows' glyphs.
       <button
         type="button"
         className={cn(
-          'group/add flex h-8 w-full items-center gap-2 rounded-lg pl-[1.375rem] text-left text-caption font-normal text-muted-foreground data-[popup-open]:bg-muted/60 data-[popup-open]:text-foreground',
+          'flex h-8 w-full items-center gap-2 rounded-lg pl-[3.25rem] text-left text-caption font-normal text-muted-foreground data-[popup-open]:bg-muted/60 data-[popup-open]:text-foreground',
           CHROME_ROW_HOVER,
           CHROME_TRANSITION,
           CHROME_FOCUS,
         )}
       >
-        <span className="flex size-5 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 group-hover/add:text-primary motion-reduce:transition-none">
-          <Plus aria-hidden className="size-4" />
-        </span>
-        {slot ? copy.addToSlot : copy.add}
+        <LayerAddIcon />
+        {copy.add}
       </button>
     )
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger render={trigger} />
+      {/* Sections: 40rem beside the list (frame 15); blocks: 17rem under the row (frame 16). */}
       <PopoverContent
         align="start"
-        side="right"
-        sideOffset={12}
+        side={slot ? 'bottom' : 'right'}
+        sideOffset={slot ? 4 : 12}
         collisionPadding={16}
-        className="w-[min(41rem,calc(100vw-2rem))] gap-0 overflow-hidden p-0"
+        className={cn(
+          'gap-0 overflow-hidden p-0',
+          slot ? 'w-68 max-w-[calc(100vw-2rem)]' : 'w-[min(40rem,calc(100vw-2rem))]',
+        )}
       >
         <AddPicker
           mode={slot ? 'block' : 'section'}

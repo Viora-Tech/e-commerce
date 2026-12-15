@@ -14,8 +14,11 @@ import DialogHeader from '@/components/layout/dialog-header'
 import { themesContent } from '@/data/themes'
 import { useCopy } from '@/hooks/use-copy'
 
-/** Where a new theme starts: a preset's look over the live theme's pages, or a blank theme. */
-export type ThemeStart = ThemePresetId | 'blank'
+/**
+ * Where a new theme starts: a preset's look over the live theme's pages, a blank theme, or the
+ * Blocks theme (groups and blocks; only a footer for now).
+ */
+export type ThemeStart = ThemePresetId | 'blank' | 'blocks'
 
 type AddThemeDialogProps = {
   open: boolean
@@ -51,7 +54,8 @@ export default function AddThemeDialog({
 
   // Render logic
   const presets = presetCopy.items
-  const startLabel = start === 'blank' ? copy.blankName : presets[start].label
+  const startLabel =
+    start === 'blank' ? copy.blankName : start === 'blocks' ? copy.blocks : presets[start].label
   const finalName = name.trim() || startLabel
 
   return (
@@ -88,6 +92,25 @@ export default function AddThemeDialog({
               </button>
             )
           })}
+          <button
+            type="button"
+            aria-pressed={start === 'blocks'}
+            onClick={() => setStart('blocks')}
+            className={cn(TILE, 'col-span-2', tileState(start === 'blocks'))}
+          >
+            <span
+              aria-hidden
+              className="grid size-10 shrink-0 grid-cols-2 gap-0.5 rounded-md border border-border bg-muted p-1"
+            >
+              <span className="rounded-sm bg-foreground/70" />
+              <span className="rounded-sm bg-foreground/30" />
+              <span className="col-span-2 rounded-sm bg-foreground/50" />
+            </span>
+            <span className="flex min-w-0 flex-col gap-0.5">
+              <span className="text-body font-semibold text-foreground">{copy.blocks}</span>
+              <span className="text-caption text-muted-foreground">{copy.blocksBody}</span>
+            </span>
+          </button>
           <button
             type="button"
             aria-pressed={start === 'blank'}

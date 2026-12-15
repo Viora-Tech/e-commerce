@@ -20,6 +20,7 @@ import { appsContent } from '@/data/apps'
 import { filterPanelContent } from '@/data/filter-panel'
 import { gstAlreadyInvoicedContent } from '@/data/gst-already-invoiced'
 import { gstInvoiceActionsContent } from '@/data/gst-invoice-actions'
+import { gstInvoiceRefreshContent } from '@/data/gst-invoice-refresh'
 import { gstInvoicesContent } from '@/data/gst-invoices'
 import { gstListFiltersContent } from '@/data/gst-list-filters'
 import { gstQueuePageContent } from '@/data/gst-queue-page'
@@ -76,6 +77,7 @@ function QueueList() {
   const apps = useCopy(appsContent)
   const recordCopy = useCopy(gstAlreadyInvoicedContent)
   const actionsCopy = useCopy(gstInvoiceActionsContent)
+  const refreshCopy = useCopy(gstInvoiceRefreshContent)
   const fmt = useFormat()
   const router = useRouter()
   const numbers = useGstNumbers()
@@ -148,6 +150,18 @@ function QueueList() {
     setBusy(true)
     try {
       await api.gstInvoices.queue.remove({ ids })
+      reload()
+    } catch (err) {
+      toast.error(errorText(err, gstInvoicesCopy.queue.failed))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const handleRefreshGst = async (row: QueueRow) => {
+    setBusy(true)
+    try {
+      const r = await api.gstInvoices.refreshGst({ id: row.id })
+      toast.success(refreshCopy.done(r?.changedLines ?? 0))
       reload()
     } catch (err) {
       toast.error(errorText(err, gstInvoicesCopy.queue.failed))
@@ -268,11 +282,16 @@ function QueueList() {
         <ResourceTable
           fill
           resourceName={lists.queueResource}
-          columns={queueColumns({ queue: copy, lists, record: recordCopy }, fmt, {
-            busy,
-            onIssue: (r) => setReviewing([r]),
-            onRecord: setRecording,
-          })}
+          columns={queueColumns(
+            { queue: copy, lists, record: recordCopy, refresh: refreshCopy },
+            fmt,
+            {
+              busy,
+              onIssue: (r) => setReviewing([r]),
+              onRecord: setRecording,
+              onRefreshGst: handleRefreshGst,
+            },
+          )}
           items={rows}
           getId={(r) => r.id}
           loading={loading && result === null}

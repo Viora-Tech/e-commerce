@@ -1,0 +1,39 @@
+'use client'
+
+import { blocksCardContent as copy } from '../../data/blocks-theme-card'
+import BlocksCardHint from './blocks-card-hint'
+import { cardProductOf, useCardScope } from './blocks-card-scope'
+import BlocksCardStars from './blocks-card-stars'
+import { RATING } from './blocks-card-styles'
+
+type BlocksCardRatingProps = {
+  /** In the theme editor (a hint shows outside a card). */
+  editing?: boolean | undefined
+  showCount?: boolean | undefined
+}
+
+/** The product's stars and review count (Reviews app); nothing when it has no reviews yet. */
+export default function BlocksCardRating({
+  editing = false,
+  showCount = true,
+}: BlocksCardRatingProps) {
+  // Hooks
+  const scope = useCardScope()
+
+  // Early returns
+  if (!scope.inCard) return editing ? <BlocksCardHint text={copy.hints.outsideCard} /> : null
+  const product = cardProductOf(scope)
+  if (!product) return null
+  const rating = product === 'sample' ? { average: 4.5, count: copy.sample.count } : product.rating
+  if (!rating || rating.count <= 0 || rating.average <= 0) return null
+
+  // Render logic
+  const shown = String(Math.round(rating.average * 10) / 10)
+
+  return (
+    <div className={RATING.row} role="img" aria-label={copy.rating.label(shown, rating.count)}>
+      <BlocksCardStars rating={rating.average} />
+      {showCount ? <span aria-hidden="true">({rating.count})</span> : null}
+    </div>
+  )
+}

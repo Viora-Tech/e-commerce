@@ -41,7 +41,7 @@ export default function LayersHeader({ title, query, onQueryChange }: LayersHead
 
   // Render logic
   return (
-    <header className="sticky top-0 z-10 flex h-[3.4375rem] shrink-0 items-center gap-2 bg-card px-4 pt-2">
+    <header className="sticky top-0 z-10 flex h-12 shrink-0 items-center gap-2 bg-card px-4">
       {searching ? (
         <>
           <Input
@@ -67,7 +67,7 @@ export default function LayersHeader({ title, query, onQueryChange }: LayersHead
         </>
       ) : (
         <>
-          <h2 className="min-w-0 flex-1 truncate text-base leading-[1.4375rem] font-semibold text-foreground">
+          <h2 className="min-w-0 flex-1 truncate text-sm leading-5 font-semibold text-foreground">
             {title}
           </h2>
           <Button

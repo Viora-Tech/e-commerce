@@ -9,20 +9,19 @@ export const customizeContent = {
   rail: {
     label: 'Editor panels',
     sections: 'Layers',
-    add: 'Add section',
+    /** The AI panel's head and the top bar AI button's full name. */
     ai: 'Build with AI',
-    pages: 'Pages',
-    media: 'Media',
     theme: 'Theme settings',
     apps: 'App embeds',
-    settings: 'Page settings',
-    help: 'Help with the editor',
   },
   view: {
+    /** Under the phone preview (Figma frame 22). */
+    phoneCaption: (px: number) => `Phone · ${px} px`,
     fullView: 'Full view',
     fullViewHint: (keys: string) => `See the page alone (${keys})`,
-    exitFullView: 'Exit full view',
-    exitHint: 'Esc',
+    /** The full-view pill (frame 40): "Full view · Show panels \". */
+    exitFullView: 'Show panels',
+    exitHint: '\\',
     modeLabel: 'What a click does',
     preview: 'Preview',
     previewHint: 'Clicks work like on your live store',
@@ -50,23 +49,18 @@ export const customizeContent = {
     retry: 'Try again',
     help: 'Get help',
     back: 'Back to themes',
+    /** After 10 s still loading (frame 37). */
+    still: 'Still loading…',
+    reload: 'Reload',
   },
   ai: {
     title: 'What would you like to build or change on this page?',
     newChat: 'New chat',
-    chips: [
-      'Write a short headline for my home page banner',
-      'Suggest sections for a Diwali sale page',
-      'Which sections are on this page?',
-    ],
+    chips: ['Write a headline for my banner', 'Suggest sections for a Diwali sale page'],
     target: {
-      title: (label: string) => `Ask about the selected block: ${label}`,
-      chips: [
-        'Rewrite the text',
-        'Make it shorter',
-        'Translate to Hindi',
-        'Suggest a better heading',
-      ],
+      title: (label: string) => `Asking about: ${label}`,
+      dismiss: 'Stop asking about this block',
+      chips: ['Rewrite the text', 'Make it shorter', 'Translate to Hindi'],
       prompt: (chip: string, label: string) => `${chip} in the selected “${label}” block.`,
     },
     offTitle: 'AI is not set up for this store',
@@ -95,8 +89,8 @@ export const customizeContent = {
     },
   },
   help: {
-    shortcuts: 'Keyboard shortcuts',
     dialogTitle: 'Keyboard shortcuts',
+    groups: { general: 'General', editing: 'Editing', view: 'View' },
     close: 'Close',
     keys: {
       undo: 'Undo',
@@ -115,11 +109,12 @@ export const customizeContent = {
       commandBar: 'Search and run anything',
       shortcuts: 'Show these shortcuts',
     },
-    guide: 'Open the editor guide',
+    support: 'Get support',
+    supportGreeting: 'Hi, I need help with the theme editor.',
     whatsNew: 'What’s new',
     news: [
       'Theme settings: colours, fonts and buttons in one place',
-      'Page settings: your home page’s Google listing and social image',
+      'Page settings: your home page’s Google listing',
       'Full view: press \\ to see the page alone',
     ],
   },
@@ -129,6 +124,54 @@ export const customizeContent = {
     colours: 'Colours',
     typography: 'Typography',
     buttons: 'Buttons',
+    /** The accordion's other groups (Figma "Editor sidebars · Shopify copy", frame 2). */
+    sharedColours: 'Shared colours',
+    darkMode: 'Dark mode',
+    themeStyle: 'Theme style',
+    themeStyleHelp: 'Start from a ready look. Your own colours and fonts are replaced.',
+    coloursIntro: 'Schemes are sets of colours a section can use.',
+    schemesHeading: 'Schemes',
+    sharedHelp: (scheme: string, mode: string) =>
+      `Brand marks, links, buttons and status colours. Edits ${scheme}, the scheme ${mode} pages use.`,
+    blocksBase: 'Block base',
+    blocksAccent: 'Block accent',
+    blocksBorder: 'Block border',
+    headingSize: 'Heading size',
+    bodySize: 'Body text size',
+    /** A scheme open in the right panel (Figma "Editor sidebars · Shopify copy", frame 6). */
+    schemeTilesHelp: 'Pick a scheme on any section. Click a tile to edit it.',
+    editSchemeOf: (name: string) => `Edit ${name}`,
+    editingScheme: (name: string) => `Editing ${name}`,
+    schemeEditHelp: (name: string) =>
+      `Changing these colours changes every section that uses ${name}.`,
+    schemeRoles: {
+      background: 'Background',
+      text: 'Text',
+      textMuted: 'Muted text',
+      line: 'Lines and borders',
+      surface: 'Cards and panels',
+      button: 'Button',
+      buttonText: 'Button text',
+      accent: 'Accent',
+    },
+    useOnLight: 'Use on light pages',
+    useOnDark: 'Use on dark pages',
+    schemeMore: (name: string) => `More for ${name}`,
+    closeScheme: 'Back to theme settings',
+    /** The scheme's ⋯ (frame 34). */
+    renameScheme: 'Rename',
+    renameSchemeTitle: 'Rename scheme',
+    schemeName: 'Name',
+    duplicateScheme: 'Duplicate',
+    deleteScheme: 'Delete scheme',
+    schemeCopyName: (name: string) => `${name} copy`,
+    schemeSample: 'Button',
+    save: 'Save',
+    cancel: 'Cancel',
+    editScheme: 'Edit scheme',
+    buttonStyleShort: 'Style',
+    capitals: 'Capital letters',
+    capitalsHelp: 'Shows button text in capitals across the store.',
     swatches: {
       brand: 'Brand',
       accent: 'Accent',
@@ -154,7 +197,7 @@ export const customizeContent = {
     moreButtons: 'More button settings',
     rows: {
       presets: 'Presets',
-      brand: 'Logo & favicon',
+      brand: 'Logo and favicon',
       layout: 'Layout',
       cards: 'Product cards',
       cart: 'Cart',
@@ -240,7 +283,9 @@ export const customizeContent = {
     passwordHelp:
       'Visitors type this to see the store. It locks the whole store, not just this page.',
     passwordShort: (min: number) => `Use at least ${min} characters`,
-    save: 'Save page settings',
+    save: 'Save',
+    /** Characters used of the most a field takes: "31 / 70". */
+    used: (n: number, max: number) => `${n} / ${max}`,
     discard: 'Discard',
     saved: 'Page settings saved',
     failed: 'Could not save the page settings. Try again.',
@@ -349,21 +394,52 @@ export const customizeContent = {
       cancel: 'Cancel',
       confirm: 'Rename',
     },
+    /** Frame 39: "Delete product.preorder?", who falls back, and that it can't be undone. */
     deleteDialog: {
       title: (name: string) => `Delete ${name}?`,
-      body: 'Its sections are removed from this theme for good.',
-      fallback: (used: string) => `${used} using it will show the default template instead.`,
+      body: "Its sections are removed from this theme. This can't be undone.",
+      fallback: (used: string, kind: string) =>
+        `${used} use it. They go back to the default ${kind} template. This can't be undone.`,
+      kinds: {
+        product: 'product',
+        collection: 'collection',
+        page: 'page',
+        blog: 'blog',
+        article: 'blog post',
+      },
       cancel: 'Cancel',
-      confirm: 'Delete template',
+      confirm: 'Delete',
     },
   },
+  /** Create template (frame 38). */
   createDialog: {
     title: 'Create template',
-    body: 'A new template starts as a copy of the one you choose. Assign it to products, collections, pages, blogs or blog posts from their own settings.',
+    titleFor: {
+      product: 'Create a product template',
+      collection: 'Create a collection template',
+      page: 'Create a page template',
+      blog: 'Create a blog template',
+      article: 'Create a blog post template',
+    },
     kind: 'Template type',
     name: 'Name',
-    nameHelp: 'Lowercase letters, numbers and hyphens, for example preorder.',
+    nameHelp: (saved: string) => `Lowercase letters, numbers and hyphens. Saved as ${saved}`,
+    namePlaceholder: 'preorder',
     basedOn: 'Based on',
+    defaultOf: {
+      product: 'Default product',
+      collection: 'Default collection',
+      page: 'Default page',
+      blog: 'Default blog',
+      article: 'Default blog post',
+    },
+    assignHelp: {
+      product: "Pick it for a product on that product's page in Products.",
+      collection: "Pick it for a collection on that collection's page in Collections.",
+      page: "Pick it for a page on that page's settings in Pages.",
+      blog: "Pick it for a blog on that blog's settings in Blog posts.",
+      article: "Pick it for a blog post on that post's page in Blog posts.",
+    },
     cancel: 'Cancel',
     confirm: 'Create template',
     created: 'Template created',
@@ -397,6 +473,9 @@ export const customizeContent = {
     remove: (name: string) => `Remove ${name}`,
     hidden: 'Hidden',
     empty: 'No sections here yet.',
+    /** An empty template, in Layers and on the canvas (frame 36). */
+    emptyPage: 'This page has no sections yet',
+    buildWithAi: 'Build with AI',
     locked: 'This section shows the page content and cannot be removed',
     more: (name: string) => `More actions for ${name}`,
     rename: 'Rename',
@@ -419,7 +498,6 @@ export const customizeContent = {
     blockHiddenNote: 'Hidden on the page. Shoppers do not see this block.',
     addToSlot: 'Add block',
     addToSlotHere: 'Add block here',
-    emptySlot: 'Empty. Add a block or drag one in.',
     showChildren: (name: string) => `Show what is inside ${name}`,
     hideChildren: (name: string) => `Hide what is inside ${name}`,
     moveOut: (parent: string) => `Move out of ${parent}`,
@@ -467,22 +545,18 @@ export const customizeContent = {
   /** The toast after a section is removed (Figma 697:2969). */
   removed: {
     title: (name: string) => `${name} removed`,
-    body: 'Undo puts it back where it was.',
     undo: 'Undo',
   },
   /** Publish confirmation (Figma 697:3994). */
   publishDialog: {
     title: (name: string) => `Publish ${name}?`,
-    body: (live: string, domain: string) =>
-      `It replaces ${live} on ${domain}. Visitors see it right away.`,
-    bodyNoLive: (domain: string) => `It goes live on ${domain}. Visitors see it right away.`,
-    liveNow: 'Live now',
-    after: 'After publishing',
-    saveFirst: 'Save your changes before publishing. We save them first.',
-    goBack: 'You can go back from Version history at any time.',
+    /** Figma frame 20: one line naming the theme that stops being live. */
+    body: (name: string, live: string) =>
+      `${name} becomes your live theme. Your current live theme, ${live}, moves to your theme library, and you can publish it again at any time.`,
+    bodyNoLive: (name: string) => `${name} becomes your live theme. Visitors see it right away.`,
+    saveFirst: 'Unsaved changes are saved first.',
     cancel: 'Cancel',
     publish: 'Publish',
-    saveAndPublish: 'Save and publish',
   },
   clipboard: {
     copied: (name: string) => `${name} copied`,
@@ -501,6 +575,54 @@ export const customizeContent = {
     loading: 'Loading…',
     clear: 'Remove product',
   },
+  /** The Blocks Product grid's collection picker. */
+  collectionPicker: {
+    placeholder: 'All products (newest first)',
+    search: 'Search collections',
+    empty: 'No collections found',
+    loading: 'Loading…',
+    clear: 'Show all products',
+  },
+  /** The Blocks Icon block's icon picker. */
+  iconPicker: {
+    placeholder: 'Choose an icon',
+    search: 'Search icons',
+    empty: 'No icons match',
+  },
+  /** The Blocks Collection card's collection picker. */
+  collectionCardPicker: {
+    placeholder: 'Choose a collection',
+    search: 'Search collections',
+    empty: 'No collections found',
+    loading: 'Loading…',
+    clear: 'Remove collection',
+  },
+  /** A footer Menu block's menu: pick a store menu; its links are edited in Content → Menus. */
+  /** A block's colour override in the right panel (Blocks theme → Colours). */
+  colourField: {
+    default: 'Default',
+    pick: 'Pick a colour',
+    clear: 'Use the theme colour',
+    invalid: 'Type a colour like #1F1F21',
+    /** The picker popover (frame 32). */
+    square: 'Saturation and brightness',
+    hue: 'Hue',
+    hex: 'Colour code',
+    themeColours: 'Theme colours',
+    pickColour: (hex: string) => `Use ${hex}`,
+  },
+  menuPicker: {
+    none: 'Choose a menu',
+    loading: 'Loading menus…',
+    edit: 'Edit menu',
+    hint: 'The links come from this menu. Edit them in Content → Menus.',
+  },
+  /** The store-page canvas on a template with no sections: a box between header and footer. */
+  emptyCanvas: {
+    title: 'This page has no sections yet',
+    hint: 'Add a section to start building it.',
+    add: 'Add section',
+  },
   toolbar: {
     label: (name: string) => `${name} actions`,
     drag: (name: string) => `Drag to move ${name}`,
@@ -516,6 +638,9 @@ export const customizeContent = {
     hide: 'Hide on the page',
     show: 'Show on the page',
     clearFormatting: 'Clear formatting',
+    /** The canvas text bar's AI button (frame 41). */
+    rewrite: 'Rewrite',
+    rewriteHint: 'Rewrite this text with AI',
     format: 'Text style',
     link: 'Link',
     editLink: 'Edit link',
@@ -535,10 +660,6 @@ export const customizeContent = {
     },
   },
   ...addSectionContent,
-  breadcrumb: {
-    label: 'Where this is',
-    select: (name: string) => `Select ${name}`,
-  },
   ...inspectorContent,
 } as const
 

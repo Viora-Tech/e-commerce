@@ -1,10 +1,12 @@
 'use client'
 
+import { Popover, PopoverContent, PopoverTrigger } from '@commerce/ui/shadcn/popover'
 import { useState } from 'react'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
-import { CHROME_FOCUS } from '@/lib/customize-chrome'
 import { toHex } from '@/lib/theme-quick-settings'
+import ColourPicker from './colour-picker'
+import SettingRow from './setting-row'
 
 type SwatchRowProps = {
   label: string
@@ -14,9 +16,10 @@ type SwatchRowProps = {
 }
 
 /**
- * One colour of the Theme panel (Figma 369:121898 "Swatch row"): a 28px swatch that opens the
- * system colour picker, the colour's name, and its code on the right, which can be typed or
- * pasted over (kept only once it is a whole colour).
+ * One colour of the editor's panels, Shopify's (Figma "Editor sidebars · Shopify copy", frame 3):
+ * the name on the left, then one 2rem box holding a 1rem swatch, which opens the colour picker
+ * popover (frame 32: square, hue, code, theme colours), and the colour's code, which can be typed or pasted over (kept only once it is a whole
+ * colour).
  */
 export default function SwatchRow({ label, value, onChange }: SwatchRowProps) {
   // Hooks
@@ -36,32 +39,29 @@ export default function SwatchRow({ label, value, onChange }: SwatchRowProps) {
 
   // Render logic
   return (
-    <div className="flex items-center gap-2.5">
-      <label
-        className="relative size-7 shrink-0 cursor-pointer overflow-hidden rounded-[0.5rem] border border-border focus-within:ring-2 focus-within:ring-ring"
-        style={{ backgroundColor: value }}
-      >
+    <SettingRow label={label}>
+      <span className="flex h-8 w-full min-w-0 items-center gap-2 rounded-lg border border-input bg-input-surface px-2 shadow-input focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50">
+        <Popover>
+          <PopoverTrigger
+            aria-label={copy.pickOf(label)}
+            className="size-4 shrink-0 cursor-pointer rounded-[0.25rem] border border-border outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            style={{ backgroundColor: value }}
+          />
+          <PopoverContent align="start" className="w-60 p-3">
+            <ColourPicker value={value} onChange={onChange} />
+          </PopoverContent>
+        </Popover>
         <input
-          type="color"
-          value={value.toLowerCase()}
-          onChange={(e) => onChange(e.target.value.toUpperCase())}
-          aria-label={copy.pickOf(label)}
-          className="absolute inset-0 size-full cursor-pointer opacity-0"
+          value={draft ?? value}
+          onChange={(e) => handleText(e.target.value)}
+          onBlur={() => setDraft(null)}
+          aria-label={copy.hexOf(label)}
+          aria-invalid={draft !== null || undefined}
+          spellCheck={false}
+          maxLength={7}
+          className="h-full min-w-0 flex-1 bg-transparent text-caption text-foreground uppercase tabular-nums outline-none aria-invalid:text-danger"
         />
-      </label>
-      <span className="min-w-0 flex-1 truncate text-caption leading-[1.1875rem] font-medium text-foreground">
-        {label}
       </span>
-      <input
-        value={draft ?? value}
-        onChange={(e) => handleText(e.target.value)}
-        onBlur={() => setDraft(null)}
-        aria-label={copy.hexOf(label)}
-        aria-invalid={draft !== null || undefined}
-        spellCheck={false}
-        maxLength={7}
-        className={`w-[4.75rem] rounded-md bg-transparent px-1.5 py-0.5 text-right text-xs leading-[1.0625rem] text-muted-foreground uppercase tabular-nums hover:bg-muted focus:bg-muted focus:text-foreground aria-invalid:text-danger ${CHROME_FOCUS}`}
-      />
-    </div>
+    </SettingRow>
   )
 }
