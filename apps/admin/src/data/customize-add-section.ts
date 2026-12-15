@@ -69,6 +69,7 @@ export const addSectionContent = {
       KitCarousel: 'Blocks or groups side by side that swipe, with arrows, dots and autoplay',
       KitMarquee: 'Blocks that scroll past on a loop, for logos or short messages',
       KitTabs: 'Tabs that each hold their own blocks, one shown at a time',
+      KitTabsHeading: 'A heading that rolls through the tab names as the tabs beside it change',
       KitAccordion: 'Rows that open and close, for questions or details',
       KitPanels: 'Tall picture panels in a row; the one under the pointer opens wide',
       KitRating: 'Your store’s star rating from the Reviews app, or one you type',
@@ -107,6 +108,7 @@ export const addSectionContent = {
       BlocksCardRating: 'Stars and review count; hidden while the product has no reviews',
       BlocksCardBadge: 'Sale, Sold out, New or your own words on the card',
       BlocksCardSwatches: 'Dots for the colours the product comes in',
+      BlocksCardWishlist: 'A heart on the picture that saves the product to the wishlist',
       BlocksCardQuickAdd: 'A button that adds the product to the cart without leaving the page',
       BlocksMainProduct:
         'The product page: gallery, title, price, variants, add to cart, delivery check, details and share, built from blocks',

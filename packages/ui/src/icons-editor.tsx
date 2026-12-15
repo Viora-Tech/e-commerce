@@ -101,6 +101,7 @@ import {
   SlidersHorizontalIcon as EdVariantPicker,
   VideoReplayIcon as EdVideoSection,
   AlertCircleIcon as EdWarningCircle,
+  FavouriteIcon as EdWishlist,
 } from '@hugeicons/core-free-icons'
 import { defineIcon } from './lib/icon'
 
@@ -215,6 +216,7 @@ export const editorGlyphs = {
   cardBadge: defineIcon(EdCardBadge, 'GlyphCardBadge'),
   swatches: defineIcon(EdSwatches, 'GlyphSwatches'),
   quickAdd: defineIcon(EdQuickAdd, 'GlyphQuickAdd'),
+  wishlist: defineIcon(EdWishlist, 'GlyphWishlist'),
   newsletter: defineIcon(EdNewsletter, 'GlyphNewsletter'),
 } as const
 export type EditorGlyph = keyof typeof editorGlyphs

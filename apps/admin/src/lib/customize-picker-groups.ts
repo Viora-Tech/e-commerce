@@ -21,6 +21,7 @@ export const BUILD_PARTS = [
       'KitCarousel',
       'KitMarquee',
       'KitTabs',
+      'KitTabsHeading',
       'KitAccordion',
       'KitPanels',
     ],

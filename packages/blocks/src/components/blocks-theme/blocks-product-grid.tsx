@@ -19,6 +19,10 @@ type BlocksProductGridProps = {
   layout?: ProductGridLayout | undefined
   /** Gap between cards, px. */
   gap?: number | undefined
+  /** Space between rows, px; the same as `gap` when not set. */
+  rowGap?: number | undefined
+  /** Every row as tall as the tallest one. */
+  evenRows?: boolean | undefined
   /** In the editor with no products: this many stand-in cards; zero on the live site. */
   placeholders?: number | undefined
   editing: boolean
@@ -42,6 +46,8 @@ export default function BlocksProductGrid({
   phoneColumns = 2,
   layout = 'grid',
   gap = 24,
+  rowGap,
+  evenRows = false,
   placeholders = 0,
   editing,
 }: BlocksProductGridProps) {
@@ -55,6 +61,8 @@ export default function BlocksProductGrid({
   const cols = Math.min(6, Math.max(2, Math.round(columns)))
   const phone = phoneColumns === 1 ? 1 : 2
   const style = { '--grid-gap': `${Math.min(gap, 96) / 16}rem` } as CSSProperties
+  const gridStyle =
+    typeof rowGap === 'number' ? { ...style, rowGap: `${Math.min(rowGap, 96) / 16}rem` } : style
   const sizes = sizesFor(cols, phone)
   const Card = asSlot(content)
 
@@ -69,8 +77,8 @@ export default function BlocksProductGrid({
   ) : (
     <div
       data-slot="product-grid"
-      className={`grid w-full gap-(--grid-gap) ${GRID_PHONE[phone]} ${GRID_COLUMNS[cols]}`}
-      style={style}
+      className={`grid w-full gap-(--grid-gap) ${GRID_PHONE[phone]} ${GRID_COLUMNS[cols]}${evenRows ? ' auto-rows-fr' : ''}`}
+      style={gridStyle}
     >
       {items.map((product, i) => (
         <div key={product?.id ?? i} className="flex min-w-0 flex-col">

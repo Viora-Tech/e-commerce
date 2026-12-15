@@ -6,9 +6,9 @@ import ProductCardSaleBadge from '../product-card-sale-badge'
 import BlocksBadge, { type BadgeVariant } from './blocks-badge'
 import BlocksCardHint from './blocks-card-hint'
 import { cardProductOf, useCardScope } from './blocks-card-scope'
-import { BADGE_POSITION, SALE_AS_BADGE } from './blocks-card-styles'
+import { BADGE_POSITION, PLATE, SALE_AS_BADGE } from './blocks-card-styles'
 
-export type CardBadgeKind = 'auto' | 'sale' | 'soldOut' | 'new' | 'custom'
+export type CardBadgeKind = 'auto' | 'sale' | 'soldOut' | 'new' | 'custom' | 'stock'
 
 type BlocksCardBadgeProps = {
   /** In the theme editor (a hint shows outside a card). */
@@ -46,6 +46,19 @@ function shownFor(kind: CardBadgeKind, product: CardProduct, text: string, newDa
   return 'sale'
 }
 
+type StockState = 'soldOut' | 'preorder' | 'low' | 'soon'
+
+/** Up to this many left counts as low stock (the imported themes' own rule). */
+const LOW = 5
+
+/** A Stock badge's state: launching later, sold out, on pre-order or nearly gone. */
+function stockState(product: CardProduct): StockState | null {
+  if (product.comingSoon) return 'soon'
+  if (product.available <= 0) return product.preorder ? 'preorder' : 'soldOut'
+  if (product.preorderOn) return 'preorder'
+  return product.available <= LOW ? 'low' : null
+}
+
 /** The editor stand-in's words for each kind. */
 const sampleFor = (kind: CardBadgeKind, text: string) =>
   kind === 'custom' ? text : kind === 'new' ? copy.badge.newItem : copy.sample.badge
@@ -68,6 +81,17 @@ export default function BlocksCardBadge({
   if (!product) return null
 
   // Render logic
+  if (kind === 'stock') {
+    const state = product === 'sample' ? 'preorder' : stockState(product)
+    return state ? (
+      <div className={position === 'inline' ? BADGE_POSITION.inline : PLATE.position}>
+        <span data-slot="badge" className={`${PLATE.base} ${PLATE[state]}`}>
+          {state === 'preorder' ? <span aria-hidden="true" className={PLATE.dot} /> : null}
+          {copy.badge[state]}
+        </span>
+      </div>
+    ) : null
+  }
   const box = BADGE_POSITION[position] ?? BADGE_POSITION.corner
   const shown: Shown =
     product === 'sample'

@@ -1,6 +1,23 @@
-import { SCHEME_BRIDGE_VARS } from './blocks-tokens'
+import { blocksTokenVars, SCHEME_BRIDGE_VARS } from './blocks-tokens'
 import type { Theme } from './schema'
 import { cssVarsToDeclarations, schemeVars, themeColorVars, themeLayoutVars } from './vars'
+
+/**
+ * The Blocks tokens an imported (Liquid) theme's page is missing when Blocks sections sit in it
+ * (a theme converted section by section: `blocks` set, `useSchemes` on). Its own css-variables
+ * give the colour schemes and the fonts, so only the colour bridge, the corners and the border
+ * width are added; every other imported theme gets nothing.
+ */
+export function blocksShellCss(theme: Theme): string | null {
+  if (!theme.blocks?.useSchemes) return null
+  const { '--radius': radius = '', '--border-width': border = '' } = blocksTokenVars(theme.blocks)
+  const bridge = cssVarsToDeclarations({ ...SCHEME_BRIDGE_VARS })
+  const schemes = theme.schemes.map((s) => `.color-${s.id}`).join(',')
+  return [
+    `:root{${bridge};${cssVarsToDeclarations({ '--radius': radius, '--border-width': border })}}`,
+    schemes ? `${schemes}{${bridge}}` : '',
+  ].join('')
+}
 
 export type ThemeMode = 'light' | 'dark' | 'system'
 

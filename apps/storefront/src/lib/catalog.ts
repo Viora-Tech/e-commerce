@@ -116,6 +116,12 @@ export function cardPreorder(
   return { buttonLabel: resolvePreorderSettings(p, v.preorderOverride, campaign).buttonLabel }
 }
 
+/** The product's pre-order switch (or its campaign), whatever is left in stock. */
+export const preorderSwitchedOn = (
+  p: ProductPreorderRow,
+  campaign: PreorderCampaignTerms | null,
+): boolean => resolvePreorderSettings(p, null, campaign).enabled
+
 /**
  * The pre-order campaigns (Products › Pre-orders) of these products that sell on the online
  * store now, keyed by campaign id. The market is left out here (pages are cached per store,
@@ -163,6 +169,9 @@ export async function cardRatings(
   )
 }
 
+/** How many pictures a card gets unless it asks for more. */
+export const CARD_PICTURES = 2
+
 /** Products for cards: first two images, lowest price, summed availability. */
 export async function listCardProducts(
   tx: StoreTx,
@@ -170,6 +179,8 @@ export async function listCardProducts(
   productType?: string,
   /** Only these products, in this order (featured product, recently viewed). */
   handles?: string[],
+  /** Pictures per product: two, or more for a card that scrubs through them. */
+  pictures = CARD_PICTURES,
 ): Promise<CardProduct[]> {
   if (handles?.length === 0) return []
   const found = await tx
@@ -223,7 +234,7 @@ export async function listCardProducts(
     })
     .from(productMedia)
     .innerJoin(media, eq(media.id, productMedia.mediaId))
-    .where(and(inArray(productMedia.productId, ids), sql`${productMedia.position} < 2`))
+    .where(and(inArray(productMedia.productId, ids), sql`${productMedia.position} < ${pictures}`))
     .orderBy(asc(productMedia.position))
   const ratings = await cardRatings(tx, ids)
   const swatches = await cardSwatches(tx, ids)
@@ -248,6 +259,8 @@ export async function listCardProducts(
       quickAddVariantId: vs.length === 1 && cheapest ? (vs[0]?.id ?? null) : null,
       variantPrices: variantPrices(vs),
       preorder: cardPreorder(p, vs, campaignFor(campaigns, p)),
+      ...(isLaunched(p.launchAt) ? {} : { comingSoon: true }),
+      ...(preorderSwitchedOn(p, campaignFor(campaigns, p)) ? { preorderOn: true } : {}),
       rating: ratings.get(p.id) ?? null,
       createdAt: p.createdAt?.toISOString() ?? null,
       swatches: swatches.get(p.id) ?? null,

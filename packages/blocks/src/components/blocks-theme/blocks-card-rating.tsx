@@ -10,12 +10,17 @@ type BlocksCardRatingProps = {
   /** In the theme editor (a hint shows outside a card). */
   editing?: boolean | undefined
   showCount?: boolean | undefined
+  /** The score beside the stars ("4.5"). */
+  showValue?: boolean | undefined
+  accent?: boolean | undefined
 }
 
 /** The product's stars and review count (Reviews app); nothing when it has no reviews yet. */
 export default function BlocksCardRating({
   editing = false,
   showCount = true,
+  showValue = false,
+  accent = false,
 }: BlocksCardRatingProps) {
   // Hooks
   const scope = useCardScope()
@@ -32,7 +37,12 @@ export default function BlocksCardRating({
 
   return (
     <div className={RATING.row} role="img" aria-label={copy.rating.label(shown, rating.count)}>
-      <BlocksCardStars rating={rating.average} />
+      <BlocksCardStars rating={rating.average} accent={accent} />
+      {showValue ? (
+        <span aria-hidden="true" className={RATING.value}>
+          {shown}
+        </span>
+      ) : null}
       {showCount ? <span aria-hidden="true">({rating.count})</span> : null}
     </div>
   )

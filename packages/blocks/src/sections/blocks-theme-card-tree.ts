@@ -19,6 +19,7 @@ export const CARD_BLOCKS = [
   'BlocksCardBadge',
   'BlocksCardSwatches',
   'BlocksCardQuickAdd',
+  'BlocksCardWishlist',
 ] as const
 
 /** What a Product card holds: its own blocks and the generic ones. */
@@ -32,6 +33,15 @@ export const CARD_CHILDREN = [
   'BlocksIcon',
   'BlocksDivider',
 ] as const
+
+/** The most pictures any Card image in these blocks (however deep) scrubs through; two by default. */
+export function picturesWanted(blocks: unknown): number {
+  if (!Array.isArray(blocks)) return 2
+  return (blocks as CardNode[]).reduce((most, { type, props }) => {
+    const own = type === 'BlocksCardImage' && props?.scrub === true ? Number(props.pictures) : 2
+    return Math.max(most, Math.min(6, own || 2), picturesWanted(props?.content))
+  }, 2)
+}
 
 /** The settings a fixed card was saved with. */
 type Legacy = { showBadge?: unknown; showVendor?: unknown }

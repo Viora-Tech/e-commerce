@@ -11,6 +11,7 @@ export const blocksKitContent = {
     KitCarousel: 'Carousel',
     KitMarquee: 'Marquee',
     KitTabs: 'Tabs',
+    KitTabsHeading: 'Tabs heading',
     KitTab: 'Tab',
     KitAccordion: 'Accordion',
     KitAccordionItem: 'Accordion row',
@@ -67,6 +68,8 @@ export const blocksKitContent = {
     center: 'Centre',
     pills: 'Pills',
     underline: 'Underline',
+    outlined: 'Outlined',
+    enter: 'Cards rise in when a tab is chosen',
     label: 'Label',
     title: 'Title',
     open: 'Open when the page loads',
@@ -159,6 +162,7 @@ export const blocksKitContent = {
   /** What a new Tab or Accordion row is called. */
   tab: (n: number) => `Tab ${n}`,
   row: 'A question or a heading',
+  tabsHeading: 'Shop the range',
   rating: {
     label: (n: string) => `Rated ${n} out of 5`,
     outOf: '/ 5',

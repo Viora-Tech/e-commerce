@@ -19,7 +19,7 @@ import {
   blocksThemeTemplate,
 } from './blocks-theme-defaults'
 import { blocksTokenVars, DEFAULT_BLOCKS_TOKENS, readableOn } from './blocks-tokens'
-import { themeToCss } from './css'
+import { blocksShellCss, themeToCss } from './css'
 import { defaultTheme, parseTheme } from './schema'
 import { themeToCssVars } from './vars'
 
@@ -210,5 +210,20 @@ describe('Blocks tokens', () => {
   it('reads an older theme without the group as not a Blocks theme', () => {
     const { blocks: _drop, ...old } = defaultTheme
     expect(parseTheme(old).blocks).toBeNull()
+  })
+})
+
+describe('blocksShellCss', () => {
+  it('gives an imported theme on Blocks sections its missing tokens, and any other theme none', () => {
+    expect(blocksShellCss(defaultTheme)).toBeNull()
+    const theme = parseTheme({
+      ...defaultTheme,
+      blocks: { ...DEFAULT_BLOCKS_TOKENS, useSchemes: true },
+    })
+    const css = blocksShellCss(theme) ?? ''
+    expect(css).toContain('--foreground:var(--color-ink)')
+    expect(css).toContain('--radius:')
+    // The theme's own fonts stay its own.
+    expect(css).not.toContain('--font-')
   })
 })

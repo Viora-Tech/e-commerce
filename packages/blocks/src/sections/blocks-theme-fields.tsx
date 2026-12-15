@@ -55,6 +55,7 @@ export const BLOCKS_THEME_SECTIONS = [
   'BlocksCardBadge',
   'BlocksCardSwatches',
   'BlocksCardQuickAdd',
+  'BlocksCardWishlist',
   'BlocksProductGallery',
   'BlocksProductTitle',
   'BlocksProductPrice',

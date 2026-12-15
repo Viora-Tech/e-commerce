@@ -1,0 +1,28 @@
+# Waimers native home page: the next sections (15 Dec 2026)
+
+The local draft theme "Waimers native (draft)" gets its next home sections as trees of Blocks
+groups and blocks. Compare side: the imported theme "Glide (imported)" (`shot-diff.ts` finds it by
+name, and `--live-theme <id>` picks another). Nothing is published.
+
+## Tabbed products
+
+- `scripts/waimers-native/convert/tabbed-products.ts` and `product-card.ts` (the Waimers card as
+  the shared card tree). Differs from live by 1.50 % on a computer and 1.19 % on a phone.
+- New blocks: `KitTabsHeading` (rolls through the tab names) and `BlocksCardWishlist` (the heart;
+  inside an imported theme it uses that theme's own wishlist script).
+- New optional settings, defaults draw as before: Tabs (outlined look, gap, cards rise in, arrow
+  keys), Tab (gap), Product grid (row gap, equal rows), Product card (gap, as tall as its row), Card
+  image (film strip, pictures to load, blend), title (keep two lines, leave out the brand), price
+  (percentage saved, no "From", heading font), rating (score, accent stars), badge (stock kind),
+  quick add (dark, large, capitals, own words, pre-orders open the page), Button (dark, dark
+  outline, large, capitals, full width on a phone).
+- Card products carry `comingSoon` and `preorderOn`, and a grid whose card scrubs asks the loader
+  for more pictures (`pictures`); every other grid keeps its query and cache key.
+- `blocksShellCss`: an imported theme that is on Blocks colour schemes gets the Blocks tokens on its
+  page, and its cards' add to cart works (`StoreActionsProvider`).
+- `convert-home.ts` no longer refuses a Customize draft that differs only in looked-up numbers.
+
+Known: `PRICE` in `blocks-card-styles.ts` has variants such as `[&_.price__compare]` that never
+match (Tailwind reads `__` as spaces), so Card price's Size does nothing. Left alone: fixing it
+would change saved themes. All six tabs' cards are in the page (the Liquid theme fetched them when
+a tab was picked), which adds about 100 KB compressed to the draft's home page.

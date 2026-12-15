@@ -7,6 +7,7 @@ import KitCarousel, { type KitCarouselProps } from '../components/blocks-kit/kit
 import KitMarquee, { type KitMarqueeProps } from '../components/blocks-kit/kit-marquee'
 import KitTab, { type KitTabProps } from '../components/blocks-kit/kit-tab'
 import KitTabs, { type KitTabsProps } from '../components/blocks-kit/kit-tabs'
+import KitTabsHeading from '../components/blocks-kit/kit-tabs-heading'
 import { blocksKitContent as copy } from '../data/blocks-kit'
 import { C, kf, kitBlock, L, num, segments, text, yesNo } from './blocks-kit-fields'
 import type { BlocksKitChild, BlocksKitSection } from './blocks-kit-types'
@@ -24,7 +25,13 @@ type Child = { props?: { label?: unknown } }
  */
 type GroupType = Extract<
   BlocksKitSection | BlocksKitChild,
-  'KitCarousel' | 'KitMarquee' | 'KitTabs' | 'KitTab' | 'KitAccordion' | 'KitAccordionItem'
+  | 'KitCarousel'
+  | 'KitMarquee'
+  | 'KitTabs'
+  | 'KitTabsHeading'
+  | 'KitTab'
+  | 'KitAccordion'
+  | 'KitAccordionItem'
 >
 
 export function blocksKitGroups(): Record<GroupType, ComponentConfig> {
@@ -81,8 +88,11 @@ export function blocksKitGroups(): Record<GroupType, ComponentConfig> {
           segments(kf.look, [
             ['pills', kf.pills],
             ['underline', kf.underline],
+            ['outline', kf.outlined],
           ]),
         ),
+        gap: L(num(kf.gap, 0, 96)),
+        enter: L(yesNo(kf.enter)),
       },
       {
         content: [
@@ -91,6 +101,8 @@ export function blocksKitGroups(): Record<GroupType, ComponentConfig> {
         ],
         alignment: 'center',
         look: 'pills',
+        gap: 24,
+        enter: false,
       },
       (p) => <KitTabs {...(p as unknown as KitTabsProps)} />,
       {
@@ -108,9 +120,16 @@ export function blocksKitGroups(): Record<GroupType, ComponentConfig> {
 
     KitTab: kitBlock(
       'KitTab',
-      { label: C(text(kf.label)), content: slotOf() },
-      { label: copy.tab(1), content: [] },
+      { label: C(text(kf.label)), content: slotOf(), gap: L(num(kf.gap, 0, 96)) },
+      { label: copy.tab(1), content: [], gap: 16 },
       (p) => <KitTab {...(p as unknown as KitTabProps)} />,
+    ),
+
+    KitTabsHeading: kitBlock(
+      'KitTabsHeading',
+      { text: C(text(kf.text)) },
+      { text: copy.tabsHeading },
+      (p) => <KitTabsHeading text={(p.text as string) ?? ''} id={p.id as string} />,
     ),
 
     KitAccordion: kitBlock(

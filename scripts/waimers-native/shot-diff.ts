@@ -7,8 +7,11 @@
  *
  *   bun run --env-file=.env scripts/waimers-native/shot-diff.ts \
  *     [--paths /,/pages/about] [--out <dir>] [--origin http://localhost:3100] \
- *     [--live-sel <css>] [--draft-sel <css>] [--theme <draft theme id>] [--keep-fixed]
+ *     [--live-sel <css>] [--draft-sel <css>] [--theme <draft theme id>] \
+ *     [--live-theme <theme id>] [--only desktop|phone] [--keep-fixed]
  *
+ * The live side is the imported Waimers theme ("Glide (imported)"): as published when it is the store's live theme,
+ * else through its own preview token (locally another theme may be published).
  * `--live-sel` / `--draft-sel` shoot one element instead of the whole page (a section: the
  * imported theme's `#shopify-section-…` box on the live side, the native section's
  * `[data-block-id="…"]` on the draft side). Prints the share of pixels that differ; writes
@@ -20,10 +23,11 @@ import { join } from 'node:path'
 import { loadEnv, settingsSecret } from '@commerce/config'
 import { signThemePreviewToken } from '@commerce/core'
 import { createDb, store, theme } from '@commerce/db'
-import { and, eq } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import { type Browser, chromium, type Page } from 'playwright'
 
 const DRAFT_NAME = 'Waimers native (draft)'
+const LIVE_NAME = 'Glide (imported)'
 const VIEWPORTS = [
   { name: 'desktop', width: 1440, height: 900 },
   { name: 'phone', width: 390, height: 844 },
@@ -69,6 +73,15 @@ async function shoot(page: Page, url: string, selector: string | null): Promise<
   await still(page)
   if (selector) {
     const el = page.locator(selector).first()
+    // The sticky header slides over a section scrolled into view, at a different spot each side;
+    // a picture missing on this machine would compare its alt text. Both keep their space.
+    await el.evaluate((target) => {
+      for (const n of Array.from(document.querySelectorAll<HTMLElement>('body *'))) {
+        const stuck = getComputedStyle(n).position === 'sticky' && !n.contains(target)
+        const missing = n instanceof HTMLImageElement && n.complete && n.naturalWidth === 0
+        if ((stuck && !target.contains(n)) || missing) n.style.setProperty('visibility', 'hidden')
+      }
+    })
     return el.screenshot({ animations: 'disabled' })
   }
   return page.screenshot({ fullPage: true, animations: 'disabled' })
@@ -134,19 +147,22 @@ async function diff(browser: Browser, a: Buffer, b: Buffer) {
   return result
 }
 
-async function draftThemeId(): Promise<{ storeId: string; themeId: string }> {
+/** The store, the draft theme and the theme to hold it to (`published`: no preview token needed). */
+async function themeIds() {
   const env = loadEnv(process.env)
   const db = createDb(env.DATABASE_URL_OWNER)
   const [s] = await db.select({ id: store.id }).from(store).where(eq(store.slug, 'waimers'))
   if (!s) throw new Error('shot-diff: no waimers store')
-  const given = arg('theme', '')
-  if (given) return { storeId: s.id, themeId: given }
-  const [t] = await db
-    .select({ id: theme.id })
+  const themes = await db
+    .select({ id: theme.id, name: theme.name, role: theme.role })
     .from(theme)
-    .where(and(eq(theme.storeId, s.id), eq(theme.name, DRAFT_NAME)))
-  if (!t) throw new Error('shot-diff: run seed-draft.ts --apply first')
-  return { storeId: s.id, themeId: t.id }
+    .where(eq(theme.storeId, s.id))
+  const draft = arg('theme', '') || themes.find((t) => t.name === DRAFT_NAME)?.id
+  if (!draft) throw new Error('shot-diff: run seed-draft.ts --apply first')
+  const liveId = arg('live-theme', '')
+  const live = themes.find((t) => (liveId ? t.id === liveId : t.name === LIVE_NAME))
+  if (!live) throw new Error(`shot-diff: no theme "${liveId || LIVE_NAME}"`)
+  return { storeId: s.id, draft, live: live.id, published: live.role === 'main' }
 }
 
 async function main() {
@@ -156,11 +172,14 @@ async function main() {
   const liveSel = arg('live-sel', '') || null
   const draftSel = arg('draft-sel', '') || null
   mkdirSync(out, { recursive: true })
-  const { storeId, themeId } = await draftThemeId()
-  const token = signThemePreviewToken({ secret: settingsSecret(), storeId, themeId })
+  const ids = await themeIds()
+  const preview = (themeId: string) =>
+    signThemePreviewToken({ secret: settingsSecret(), storeId: ids.storeId, themeId })
+  const token = preview(ids.draft)
+  const only = arg('only', '')
 
   const browser = await chromium.launch()
-  for (const vp of VIEWPORTS) {
+  for (const vp of VIEWPORTS.filter((v) => !only || v.name === only)) {
     const ctx = await browser.newContext({
       viewport: { width: vp.width, height: vp.height },
       deviceScaleFactor: 1,
@@ -176,7 +195,9 @@ async function main() {
       const sep = path.includes('?') ? '&' : '?'
       // The draft visit keeps its preview in a cookie: drop it, so the live side is the live theme.
       await ctx.clearCookies({ name: 'wc_theme_preview' })
-      const live = await shoot(page, `${origin}${path}`, liveSel)
+      const livePath = ids.published ? path : `${path}${sep}theme-preview=${preview(ids.live)}`
+      const live = await shoot(page, `${origin}${livePath}`, liveSel)
+      await ctx.clearCookies({ name: 'wc_theme_preview' })
       const draft = await shoot(page, `${origin}${path}${sep}theme-preview=${token}`, draftSel)
       const d = await diff(browser, live, draft)
       writeFileSync(join(out, `${name}-live.png`), live)

@@ -119,6 +119,7 @@ export const BLOCK_COLOUR_KEYS: Record<string, readonly ColourKey[]> = {
   BlocksCardBadge: ['button', 'buttonText'],
   BlocksCardSwatches: ['border'],
   BlocksCardQuickAdd: ['button', 'buttonText'],
+  BlocksCardWishlist: ['button'],
   BlocksProductGallery: ['background'],
   BlocksProductTitle: ['text'],
   BlocksProductPrice: ['text'],
@@ -379,6 +380,11 @@ export const BUTTON = {
   // dividers and vanished on a muted section, and a theme with no border width left a bare link.
   outline:
     'border-[length:max(1px,var(--border-width))]! border-solid! border-[color-mix(in_oklab,var(--foreground)_40%,transparent)]! bg-transparent! text-(--foreground)! hover:bg-[color-mix(in_oklab,var(--foreground)_8%,transparent)]!',
+  /** Ink on the page and its outline; the pointer swaps the two. */
+  dark: 'border! border-solid! border-(--foreground)! bg-(--foreground)! text-(--background)! hover:bg-transparent! hover:text-(--foreground)!',
+  line: 'border! border-solid! border-(--foreground)! bg-transparent! text-(--foreground)! hover:bg-(--foreground)! hover:text-(--background)!',
+  large: 'h-14! px-6!',
+  caps: 'font-(family-name:--font-heading)! uppercase! tracking-[0.01em]!',
   link: 'h-auto border-0! bg-transparent! px-0 text-(--foreground)! underline-offset-4 hover:underline',
 }
 

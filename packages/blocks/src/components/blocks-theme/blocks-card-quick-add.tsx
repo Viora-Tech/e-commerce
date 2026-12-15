@@ -11,8 +11,15 @@ import { BK, BUTTON } from './blocks-theme-styles'
 type BlocksCardQuickAddProps = {
   /** In the theme editor (a hint shows outside a card). */
   editing?: boolean | undefined
-  variant?: 'default' | 'outline' | undefined
+  variant?: 'default' | 'outline' | 'dark' | undefined
   width?: 'fit' | 'fill' | undefined
+  size?: 'default' | 'tall' | undefined
+  /** Capitals in the heading font. */
+  caps?: boolean | undefined
+  /** The button's words; "Quick add" when empty. */
+  label?: string | undefined
+  /** A pre-order opens the product page, where its ship date and terms are. */
+  preorderOpens?: boolean | undefined
 }
 
 type State = 'idle' | 'adding' | 'added' | 'failed'
@@ -33,6 +40,10 @@ export default function BlocksCardQuickAdd({
   editing = false,
   variant = 'outline',
   width = 'fill',
+  size = 'default',
+  caps = false,
+  label = '',
+  preorderOpens = false,
 }: BlocksCardQuickAddProps) {
   // Hooks
   const scope = useCardScope()
@@ -67,16 +78,21 @@ export default function BlocksCardQuickAdd({
   if (!product) return null
 
   // Render logic
-  const classes = `${BUTTON.base} ${BUTTON[variant] ?? BUTTON.outline} ${BK.focus} ${width === 'fill' ? QUICK_ADD.fill : ''}`
+  const look = variant === 'dark' ? QUICK_ADD.dark : (BUTTON[variant] ?? BUTTON.outline)
+  const extra = `${size === 'tall' ? ` ${QUICK_ADD.tall}` : ''}${caps ? ` ${QUICK_ADD.caps}` : ''}`
+  const classes = `${BUTTON.base} ${look} ${BK.focus} ${width === 'fill' ? QUICK_ADD.fill : ''}${extra}`
   const sample = product === 'sample'
   const soldOut = !sample && product.available <= 0 && !product.preorder
-  const choose = !sample && !product.quickAddVariantId
+  const opens =
+    !sample && preorderOpens && !soldOut && Boolean(product.preorder || product.preorderOn)
+  const choose = !sample && (opens || !product.quickAddVariantId) && !(preorderOpens && soldOut)
+  const words = state === 'idle' && label.trim() ? label : LABEL[state]
 
   return (
     <div className={QUICK_ADD.wrap}>
       {choose ? (
         <a href={`/products/${product.handle}`} className={classes} data-slot="button">
-          {copy.quickAdd.choose}
+          {opens ? copy.badge.preorder : copy.quickAdd.choose}
         </a>
       ) : (
         <button
@@ -91,7 +107,7 @@ export default function BlocksCardQuickAdd({
             ? copy.quickAdd.soldOut
             : !sample && product.preorder && state === 'idle'
               ? product.preorder.buttonLabel
-              : LABEL[state]}
+              : words}
         </button>
       )}
     </div>

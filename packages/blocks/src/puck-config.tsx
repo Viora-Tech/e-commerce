@@ -118,6 +118,8 @@ export type ProductLoader = (query: {
   /** Set by the collection block; the loader reads membership rather than type. */
   collectionHandle?: string | undefined
   limit: number
+  /** Pictures per product, for a card that scrubs through more than the usual two. */
+  pictures?: number | undefined
 }) => Promise<CardProduct[]>
 
 const SCHEMES = [

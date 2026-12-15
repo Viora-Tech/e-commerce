@@ -45,6 +45,10 @@ export type CardProduct = {
    * "Pre-order" badge and its button reads `buttonLabel` instead of "Sold out". Null otherwise.
    */
   preorder?: { buttonLabel: string } | null | undefined
+  /** Its pre-order switch is on, even while some units are in stock (`preorder` is then null). */
+  preorderOn?: boolean | undefined
+  /** Set while its launch date is still ahead: listed, not for sale yet. */
+  comingSoon?: boolean | undefined
   /** Published reviews (Reviews app); absent or null when the product has none. */
   rating?: { average: number; count: number } | null | undefined
   /** When the product was added (ISO), for a card's "New" badge; absent in older data. */

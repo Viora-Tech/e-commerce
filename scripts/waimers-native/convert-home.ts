@@ -42,6 +42,17 @@ const arg = (name: string) => {
   return i >= 0 ? process.argv[i + 1] : undefined
 }
 
+/** Values the editor looks up while a page is open (a Product count's number, a grid's products). */
+const LOOKED_UP = new Set(['total', 'resolved', 'hasCard', 'labels'])
+
+/** A page as text without the looked-up values and the key order, to see a real edit. */
+const plain = (data: unknown): string =>
+  JSON.stringify(data, (key, value) => {
+    if (LOOKED_UP.has(key)) return undefined
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return value
+    return Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)))
+  })
+
 const twinId = (key: string) => `KitSection-wm-${key}`
 
 async function main() {
@@ -82,11 +93,14 @@ async function main() {
     const schemes = Object.fromEntries(
       Object.entries(current?.color_schemes ?? {}).map(([id, s]) => [id, s.settings]),
     )
-    const loaded = await loadTemplate(tx, draft.id, 'home', '', { withDraft: true })
-    if (loaded.draft)
+    const loaded = await loadTemplate(tx, draft.id, 'home', '', {})
+    const edited = await loadTemplate(tx, draft.id, 'home', '', { withDraft: true })
+    // Opening Customize alone saves a draft with the live numbers it looked up; nothing is lost.
+    if (edited.draft && plain(edited.data) !== plain(loaded.data))
       throw new Error(
         'convert-home: the home page has unsaved Customize edits; save or discard them first',
       )
+    if (edited.draft) console.log('replacing a Customize draft that only holds looked-up numbers')
     let content = loaded.data.content.filter((s) => !TEST_LEFTOVERS.has(s.type)) as Node[]
 
     if (finish) {

@@ -364,6 +364,7 @@ const EXTRA_GLYPHS: Record<string, EditorGlyph> = {
   BlocksCardBadge: 'cardBadge',
   BlocksCardSwatches: 'swatches',
   BlocksCardQuickAdd: 'quickAdd',
+  BlocksCardWishlist: 'wishlist',
   BlocksProductGallery: 'pdpGallery',
   BlocksProductTitle: 'pdpTitle',
   BlocksProductPrice: 'pdpPrice',
@@ -513,6 +514,7 @@ const GLYPH_KEYS = new Set<string>([
   'cardBadge',
   'swatches',
   'quickAdd',
+  'wishlist',
   'newsletter',
 ] satisfies EditorGlyph[])
 

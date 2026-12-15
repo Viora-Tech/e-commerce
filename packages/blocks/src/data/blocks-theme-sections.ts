@@ -51,6 +51,8 @@ export const blocksSectionsContent = {
     columns: 'Columns',
     phoneColumns: 'Columns on phone',
     gap: 'Gap',
+    rowGap: 'Space between rows (0: the same)',
+    evenRows: 'Rows of equal height',
     ratio: 'Picture shape',
     square: 'Square',
     portrait: 'Portrait',

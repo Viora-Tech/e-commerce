@@ -8,6 +8,7 @@ export const BLOCKS_KIT_SECTIONS = [
   'KitCarousel',
   'KitMarquee',
   'KitTabs',
+  'KitTabsHeading',
   'KitAccordion',
   'KitPanels',
   'KitRating',

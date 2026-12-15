@@ -11,6 +11,17 @@ type BlocksCardTitleProps = {
   size?: keyof typeof TITLE.sizes | undefined
   lines?: keyof typeof TITLE.lines | undefined
   showVendor?: boolean | undefined
+  /** Room for two lines even when the name needs one. */
+  reserve?: boolean | undefined
+  /** Leave the brand out of a name that starts with it ("Pulsar X2" reads "X2"). */
+  hideBrand?: boolean | undefined
+}
+
+/** The name without its brand in front; whole when nothing would be left. */
+const withoutBrand = (title: string, vendor: string | null) => {
+  const brand = vendor?.trim().toLowerCase()
+  if (!brand || !title.toLowerCase().startsWith(`${brand} `)) return title
+  return title.slice(brand.length).trim() || title
 }
 
 /**
@@ -22,6 +33,8 @@ export default function BlocksCardTitle({
   size = 'small',
   lines = 'two',
   showVendor = false,
+  reserve = false,
+  hideBrand = false,
 }: BlocksCardTitleProps) {
   // Hooks
   const scope = useCardScope()
@@ -33,9 +46,10 @@ export default function BlocksCardTitle({
 
   // Render logic
   const sample = product === 'sample'
-  const title = sample ? copy.sample.title : product.title
+  const full = sample ? copy.sample.title : product.title
   const vendor = sample ? copy.sample.vendor : product.vendor
-  const classes = `${TITLE.base} ${TITLE.sizes[size] ?? TITLE.sizes.small} ${TITLE.lines[lines] ?? ''}`
+  const title = hideBrand ? withoutBrand(full, vendor) : full
+  const classes = `${TITLE.base} ${TITLE.sizes[size] ?? TITLE.sizes.small} ${TITLE.lines[lines] ?? ''}${reserve ? ` ${TITLE.reserve}` : ''}`
 
   return (
     <div className="flex min-w-0 flex-col gap-0.5">
@@ -44,7 +58,11 @@ export default function BlocksCardTitle({
         {sample ? (
           title
         ) : (
-          <a href={`/products/${product.handle}`} className={TITLE.link}>
+          <a
+            href={`/products/${product.handle}`}
+            className={reserve ? `${TITLE.link} ${TITLE.linkAiry}` : TITLE.link}
+            {...(title === full ? {} : { 'aria-label': full })}
+          >
             {title}
           </a>
         )}

@@ -14,6 +14,8 @@ const SKIPS: Record<string, string> = {
   WhatsappChat: 'a button fixed to the corner of every page',
   StickyAtc: 'a bar fixed to the bottom of the product page',
   CookieBanner: 'floats over the page until answered',
+  BlocksCardWishlist: 'a block of the product card, with the Blocks panel (colours, padding)',
+  KitTabsHeading: 'a Blocks kit block that takes its place from the group around it',
   LiquidSection: "an imported Shopify section, set by its own theme's schema",
 }
 

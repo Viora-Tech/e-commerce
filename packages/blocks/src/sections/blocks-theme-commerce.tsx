@@ -12,6 +12,7 @@ import { blocksContentCopy as cc } from '../data/blocks-theme-content'
 import { blocksSectionsContent as sc } from '../data/blocks-theme-sections'
 import type { CardCollection, CardProduct } from '../types'
 import { blocksCardBlocks, defaultGridCard, migrateGridCard } from './blocks-theme-card'
+import { picturesWanted } from './blocks-theme-card-tree'
 import {
   block,
   C,
@@ -42,6 +43,7 @@ import type { CollectionLoader, SingleProductLoader } from './library'
 export type BlocksProductsLoader = (query: {
   collectionHandle?: string | undefined
   limit: number
+  pictures?: number | undefined
 }) => Promise<CardProduct[]>
 
 /** Every collection of the store, in its own order (a card with none chosen takes the Nth). */
@@ -84,9 +86,12 @@ async function gridProducts(
   options: Options,
 ): Promise<CardProduct[]> {
   const limit = clampLimit(props.limit)
+  // Only a card that scrubs through more than two pictures asks for more of them.
+  const wanted = picturesWanted(props.content)
+  const pictures = wanted > 2 ? { pictures: wanted } : {}
   const load = (collectionHandle: string | undefined, n = limit) =>
     options.loadProducts
-      ? options.loadProducts({ collectionHandle, limit: n }).catch(() => [])
+      ? options.loadProducts({ collectionHandle, limit: n, ...pictures }).catch(() => [])
       : Promise.resolve([])
   if (props.source === 'recent') {
     const product = metadata?.product
@@ -164,6 +169,8 @@ export function blocksCommerceLeaves(options: Options): Record<string, Component
             ]),
           ),
           gap: inSection(S.layout, px(sc.fields.gap, 96)),
+          rowGap: inSection(S.layout, px(sc.fields.rowGap, 96)),
+          evenRows: L(yesNo(sc.fields.evenRows)),
           // The grid's card: one Product card whose blocks repeat for every product.
           content: { type: 'slot', label: sc.fields.card, allow: ['BlocksProductCard'] },
         },
@@ -176,9 +183,23 @@ export function blocksCommerceLeaves(options: Options): Record<string, Component
         columns: 4,
         phoneColumns: '2',
         gap: 24,
+        rowGap: 0,
+        evenRows: false,
         content: defaultGridCard(),
       },
-      ({ puck, resolved, content, hasCard, limit, layout, columns, phoneColumns, gap }) => {
+      ({
+        puck,
+        resolved,
+        content,
+        hasCard,
+        limit,
+        layout,
+        columns,
+        phoneColumns,
+        gap,
+        rowGap,
+        evenRows,
+      }) => {
         const products = (resolved as CardProduct[] | undefined) ?? []
         const editing = isEditing(puck)
         if (products.length === 0 && !editing) return null
@@ -192,6 +213,8 @@ export function blocksCommerceLeaves(options: Options): Record<string, Component
               columns={columns as number}
               phoneColumns={Number(phoneColumns)}
               gap={gap as number}
+              rowGap={(rowGap as number) || undefined}
+              evenRows={evenRows === true}
               placeholders={editing ? clampLimit(limit) : 0}
               editing={editing}
             />

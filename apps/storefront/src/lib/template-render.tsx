@@ -35,7 +35,7 @@ import RecentlyViewed from '@/components/product/recently-viewed'
 import DeferredLiquid from '@/components/theme/deferred-liquid'
 import DesignSectionSlot from '@/components/theme/design-section-slot'
 import LiquidHtml from '@/components/theme/liquid-html'
-import { listCardProducts } from './catalog'
+import { CARD_PICTURES, listCardProducts } from './catalog'
 import { collectionCards, listCollections } from './collections'
 import { requestExperiments } from './experiments'
 import { digest } from './liquid-cache'
@@ -135,14 +135,17 @@ export async function blocksConfig(storeId: string, read: ReturnType<typeof read
   // route is where a real React tree is already in play, so it fills the gap here.
   const sources = allSources.map((s) => (s.id === 'core' ? { ...s, blocks: preorderBlocks } : s))
   return createBlocksConfig(
-    ({ productType, collectionHandle, limit }) =>
-      collectionHandle
-        ? read(`collection-cards|${collectionHandle}|${limit}`, (tx) =>
-            collectionCards(tx, collectionHandle, limit),
+    ({ productType, collectionHandle, limit, pictures }) => {
+      // The usual two pictures keep the key (and the cached cards) every other grid uses.
+      const more = pictures && pictures > CARD_PICTURES ? `|${pictures}p` : ''
+      return collectionHandle
+        ? read(`collection-cards|${collectionHandle}|${limit}${more}`, (tx) =>
+            collectionCards(tx, collectionHandle, limit, pictures),
           )
-        : read(`card-products|${limit}|${productType ?? ''}`, (tx) =>
-            listCardProducts(tx, limit, productType),
-          ),
+        : read(`card-products|${limit}|${productType ?? ''}${more}`, (tx) =>
+            listCardProducts(tx, limit, productType, undefined, pictures),
+          )
+    },
     {
       loadArticles: (query) =>
         read(`articles|${digest(query)}`, async (tx) =>

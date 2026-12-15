@@ -6,7 +6,8 @@ import Picture from '../picture'
 import ProductImagePlaceholder from '../product-image-placeholder'
 import BlocksCardHint from './blocks-card-hint'
 import { cardProductOf, useCardScope } from './blocks-card-scope'
-import { CARD_RADIUS, CARD_RATIO, MEDIA } from './blocks-card-styles'
+import BlocksCardStrip from './blocks-card-strip'
+import { CARD_RADIUS, CARD_RATIO, MEDIA, MEDIA_BLEND } from './blocks-card-styles'
 
 export type CardImageHover = 'swap' | 'zoom' | 'none'
 
@@ -17,6 +18,10 @@ type BlocksCardImageProps = {
   hover?: CardImageHover | undefined
   /** Moving the pointer across the picture steps through the product's pictures. */
   scrub?: boolean | undefined
+  /** `strip`: pictures slide past like film, with dots always on show. `dots`: they swap in place. */
+  scrubLook?: 'dots' | 'strip' | undefined
+  /** White photo backgrounds blended into the card's panel. */
+  blend?: boolean | undefined
 }
 
 /** The pointer's share of the box's width as a picture index. */
@@ -35,6 +40,8 @@ export default function BlocksCardImage({
   editing = false,
   hover = 'swap',
   scrub = false,
+  scrubLook = 'dots',
+  blend = false,
 }: BlocksCardImageProps) {
   // Hooks
   const scope = useCardScope()
@@ -53,7 +60,7 @@ export default function BlocksCardImage({
   if (!product) return null
 
   // Render logic
-  const box = `${MEDIA.box} ${CARD_RATIO[scope.ratio] ?? CARD_RATIO.square} ${CARD_RADIUS[scope.radius] ?? ''} ${hover === 'zoom' ? MEDIA.zoom : ''}`
+  const box = `${MEDIA.box} ${CARD_RATIO[scope.ratio] ?? CARD_RATIO.square} ${CARD_RADIUS[scope.radius] ?? ''} ${hover === 'zoom' ? MEDIA.zoom : ''}${blend ? ` ${MEDIA_BLEND}` : ''}`
   if (product === 'sample') {
     return (
       <div data-card-media="" className={box}>
@@ -66,6 +73,17 @@ export default function BlocksCardImage({
   const images = product.images.filter((i) => !i.contentType?.startsWith('video/'))
   const scrubbing = scrub && images.length > 1
   const first = images[scrubbing ? index : 0]
+  if (scrubbing && scrubLook === 'strip')
+    return (
+      <BlocksCardStrip
+        href={`/products/${product.handle}`}
+        images={images}
+        title={product.title}
+        sizes={scope.sizes}
+        className={box}
+        placeholder={!blend}
+      />
+    )
   const second = !scrubbing && hover === 'swap' ? images[1] : undefined
 
   return (

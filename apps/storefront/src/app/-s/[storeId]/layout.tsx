@@ -47,6 +47,7 @@ import ConsentManager from '@/components/privacy/consent-manager'
 import EmiTileProvider from '@/components/product/emi-tile-provider'
 import PredictiveSearch from '@/components/search/predictive-search'
 import AppEmbeds from '@/components/theme/app-embeds'
+import BlocksShellStyle from '@/components/theme/blocks-shell-style'
 import LiquidBoot from '@/components/theme/liquid-boot'
 import LiquidDesignMode from '@/components/theme/liquid-design-mode'
 import LiquidHtml from '@/components/theme/liquid-html'
@@ -394,6 +395,7 @@ export default async function StoreLayout({ children, params }: Props) {
         <head>
           {sentryMeta}
           {liquid.fontsHref ? <link rel="stylesheet" href={liquid.fontsHref} /> : null}
+          <BlocksShellStyle theme={theme} />
           {/* The theme's own favicon (Theme settings → Favicon) first: its head lands in <body>. */}
           {liquidFavicon ? <link rel="icon" href={liquidFavicon} /> : null}
         </head>
@@ -415,7 +417,9 @@ export default async function StoreLayout({ children, params }: Props) {
                   )
                 : header}
               <main id="MainContent" tabIndex={-1} {...reactAttrs(liquid.mainAttrs)}>
-                {page}
+                <StoreActionsProvider addToCart={theme.blocks ? addLineAction : undefined}>
+                  {page}
+                </StoreActionsProvider>
               </main>
               {footer}
             </EmiTileProvider>

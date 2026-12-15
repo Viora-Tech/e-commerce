@@ -6,6 +6,7 @@ import BlocksCardQuickAdd from '../components/blocks-theme/blocks-card-quick-add
 import BlocksCardRating from '../components/blocks-theme/blocks-card-rating'
 import BlocksCardSwatches from '../components/blocks-theme/blocks-card-swatches'
 import BlocksCardTitle from '../components/blocks-theme/blocks-card-title'
+import BlocksCardWishlist from '../components/blocks-theme/blocks-card-wishlist'
 import BlocksProductCard, {
   type CardLayout,
   type CardRadius,
@@ -27,6 +28,7 @@ import {
   L,
   leafDefaults,
   leafLayout,
+  px,
   segments,
   yesNo,
 } from './blocks-theme-fields'
@@ -78,6 +80,8 @@ const cardFields = () => ({
       ['over', cc.fields.over],
     ]),
   ),
+  gap: L(px(cc.fields.gap, 48)),
+  even: L(yesNo(cc.fields.even)),
 })
 
 /** The card blocks' configs (the Product card itself comes after, built over their defaults). */
@@ -95,14 +99,31 @@ function cardLeaves(): Record<string, ComponentConfig> {
             ]),
           ),
           scrub: C(yesNo(cc.fields.scrub)),
+          scrubLook: C({
+            ...segments(cc.fields.scrubLook, [
+              ['dots', cc.fields.swapInPlace],
+              ['strip', cc.fields.filmStrip],
+            ]),
+            visibleIf: { field: 'scrub', is: true },
+          }),
+          pictures: C({
+            type: 'number',
+            label: cc.fields.pictures,
+            min: 2,
+            max: 6,
+            visibleIf: { field: 'scrub', is: true },
+          }),
+          blend: C(yesNo(cc.fields.blend)),
         },
       },
-      { hover: 'swap', scrub: false },
-      ({ puck, hover, scrub }) => (
+      { hover: 'swap', scrub: false, scrubLook: 'dots', pictures: 2, blend: false },
+      ({ puck, hover, scrub, scrubLook, blend }) => (
         <BlocksCardImage
           editing={isEditing(puck)}
           hover={hover as CardImageHover}
           scrub={scrub === true}
+          scrubLook={scrubLook === 'strip' ? 'strip' : 'dots'}
+          blend={blend === true}
         />
       ),
     ),
@@ -119,16 +140,27 @@ function cardLeaves(): Record<string, ComponentConfig> {
               ['all', cc.fields.all],
             ]),
           ),
+          reserve: L(yesNo(cc.fields.reserve)),
+          hideBrand: C(yesNo(cc.fields.hideBrand)),
           ...leafLayout(false),
         },
       },
-      { showVendor: false, size: 'small', lines: 'two', ...leafDefaults(false) },
-      ({ puck, showVendor, size: s, lines }) => (
+      {
+        showVendor: false,
+        size: 'small',
+        lines: 'two',
+        reserve: false,
+        hideBrand: false,
+        ...leafDefaults(false),
+      },
+      ({ puck, showVendor, size: s, lines, reserve, hideBrand }) => (
         <BlocksCardTitle
           editing={isEditing(puck)}
           showVendor={showVendor === true}
           size={s as 'small'}
           lines={lines as 'two'}
+          reserve={reserve === true}
+          hideBrand={hideBrand === true}
         />
       ),
     ),
@@ -137,25 +169,55 @@ function cardLeaves(): Record<string, ComponentConfig> {
       {
         fields: {
           showCompare: C(yesNo(cc.fields.showCompare)),
+          saving: C(yesNo(cc.fields.saving)),
+          showFrom: C(yesNo(cc.fields.showFrom)),
           size: size(cc.fields.size),
+          font: L(
+            segments(cc.fields.font, [
+              ['body', cc.fields.bodyFont],
+              ['heading', cc.fields.headingFont],
+            ]),
+          ),
           ...leafLayout(false),
         },
       },
-      { showCompare: true, size: 'small', ...leafDefaults(false) },
-      ({ puck, showCompare, size: s }) => (
+      {
+        showCompare: true,
+        saving: false,
+        showFrom: true,
+        size: 'small',
+        font: 'body',
+        ...leafDefaults(false),
+      },
+      ({ puck, showCompare, saving, showFrom, size: s, font }) => (
         <BlocksCardPrice
           editing={isEditing(puck)}
           showCompare={showCompare !== false}
+          saving={saving === true}
+          showFrom={showFrom !== false}
           size={s as 'small'}
+          font={font === 'heading' ? 'heading' : 'body'}
         />
       ),
     ),
     BlocksCardRating: block(
       'BlocksCardRating',
-      { fields: { showCount: C(yesNo(cc.fields.showCount)), ...leafLayout(false) } },
-      { showCount: true, ...leafDefaults(false) },
-      ({ puck, showCount }) => (
-        <BlocksCardRating editing={isEditing(puck)} showCount={showCount !== false} />
+      {
+        fields: {
+          showValue: C(yesNo(cc.fields.showValue)),
+          showCount: C(yesNo(cc.fields.showCount)),
+          accent: L(yesNo(cc.fields.accentStars)),
+          ...leafLayout(false),
+        },
+      },
+      { showValue: false, showCount: true, accent: false, ...leafDefaults(false) },
+      ({ puck, showValue, showCount, accent }) => (
+        <BlocksCardRating
+          editing={isEditing(puck)}
+          showValue={showValue === true}
+          showCount={showCount !== false}
+          accent={accent === true}
+        />
       ),
     ),
     BlocksCardBadge: block(
@@ -171,6 +233,7 @@ function cardLeaves(): Record<string, ComponentConfig> {
               { label: cc.fields.soldOut, value: 'soldOut' },
               { label: cc.fields.newItem, value: 'new' },
               { label: cc.fields.custom, value: 'custom' },
+              { label: cc.fields.stock, value: 'stock' },
             ],
           }),
           text: C({
@@ -245,20 +308,45 @@ function cardLeaves(): Record<string, ComponentConfig> {
             segments(cc.fields.button, [
               ['default', cc.fields.default],
               ['outline', cc.fields.outline],
+              ['dark', cc.fields.dark],
             ]),
           ),
+          label: C({ type: 'text', label: cc.fields.buttonText }),
+          preorderOpens: C(yesNo(cc.fields.preorderOpens)),
+          size: L(
+            segments(cc.fields.size, [
+              ['default', cc.fields.medium],
+              ['tall', cc.fields.large],
+            ]),
+          ),
+          caps: L(yesNo(cc.fields.caps)),
           ...leafLayout(false),
         },
       },
-      { variant: 'outline', ...leafDefaults(false), width: 'fill' },
-      ({ puck, variant, width }) => (
+      {
+        variant: 'outline',
+        label: '',
+        preorderOpens: false,
+        size: 'default',
+        caps: false,
+        ...leafDefaults(false),
+        width: 'fill',
+      },
+      ({ puck, variant, width, label, preorderOpens, size: s, caps }) => (
         <BlocksCardQuickAdd
           editing={isEditing(puck)}
-          variant={variant === 'default' ? 'default' : 'outline'}
+          variant={variant === 'default' || variant === 'dark' ? variant : 'outline'}
           width={width === 'fit' ? 'fit' : 'fill'}
+          label={(label as string) ?? ''}
+          preorderOpens={preorderOpens === true}
+          size={s === 'tall' ? 'tall' : 'default'}
+          caps={caps === true}
         />
       ),
     ),
+    BlocksCardWishlist: block('BlocksCardWishlist', { fields: {} }, {}, ({ puck }) => (
+      <BlocksCardWishlist editing={isEditing(puck)} />
+    )),
   }
 }
 
@@ -286,9 +374,11 @@ export function blocksCardBlocks(options: Options): Record<string, ComponentConf
         ratio: 'square',
         radius: 'theme',
         layout: 'below',
+        gap: 12,
+        even: false,
         content: cardTree(defaultsOf).props.content as CardNode[],
       },
-      ({ puck, id, content, resolved, productHandle, ratio, radius, layout }) => (
+      ({ puck, id, content, resolved, productHandle, ratio, radius, layout, gap, even }) => (
         <BlocksProductCard
           id={id as string}
           content={content}
@@ -298,6 +388,8 @@ export function blocksCardBlocks(options: Options): Record<string, ComponentConf
           ratio={ratio as CardRatio}
           radius={radius as CardRadius}
           layout={layout as CardLayout}
+          gap={gap === 12 ? undefined : (gap as number | undefined)}
+          even={even === true}
         />
       ),
       {
