@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { customizeContent } from '@/data/customize'
@@ -39,11 +40,17 @@ describe('InlineFormatMenu (frame 41)', () => {
     })
   })
 
-  it('in the panel keeps clear formatting instead', () => {
+  it('in the panel offers Rewrite too, and the rest of the formatting behind More', async () => {
     render(<InlineFormatMenu {...menuProps} set="full" />)
+    expect(screen.getByRole('button', { name: customizeContent.toolbar.rewrite })).toBeTruthy()
+    await userEvent.click(
+      screen.getByRole('button', { name: customizeContent.toolbar.moreFormatting }),
+    )
     expect(
-      screen.getByRole('button', { name: customizeContent.toolbar.clearFormatting }),
+      await screen.findByRole('menuitem', { name: customizeContent.toolbar.clearFormatting }),
     ).toBeTruthy()
-    expect(screen.queryByRole('button', { name: customizeContent.toolbar.rewrite })).toBeNull()
+    // This editor has no lists or headings, so neither is offered.
+    expect(screen.queryByRole('menuitem', { name: 'Numbered list' })).toBeNull()
+    expect(screen.queryByRole('menuitem', { name: 'Heading' })).toBeNull()
   })
 })

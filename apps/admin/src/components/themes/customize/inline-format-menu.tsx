@@ -1,7 +1,8 @@
 'use client'
 
 import type { TemplateSection } from '@commerce/core/theme'
-import { AiIcon, CheckIcon, LinkIcon, RotateCcw, X } from '@commerce/ui/icons'
+import { AiIcon, CheckIcon, LinkIcon, X } from '@commerce/ui/icons'
+import { cn } from '@commerce/ui/lib/utils'
 import { RichTextMenu, type RichtextField } from '@puckeditor/core'
 import { type FormEvent, type KeyboardEvent, useState } from 'react'
 import { customizeContent } from '@/data/customize'
@@ -10,18 +11,21 @@ import { requestAskAi } from '@/lib/customize-canvas-events'
 import { sectionName } from '@/lib/customize-insert'
 import { normalisePastedUrl } from '@/lib/customize-links'
 import { useCustomizePuck } from '@/lib/customize-puck'
+import { LIST_CONTROLS, MARK_CONTROLS } from '@/lib/richtext-controls'
 import RichtextFormatControls from './richtext-format-controls'
+import RichtextMoreMenu from './richtext-more-menu'
 
 type InlineFormatMenuProps = Parameters<NonNullable<RichtextField['renderInlineMenu']>>[0] & {
-  /** `full`: the right panel's menu (lists, quote, rule, headings too); `inline` on the canvas. */
+  /** `full`: the right panel's toolbar (frame 58); `inline` on the canvas (frame 41). */
   set?: 'inline' | 'full' | undefined
 }
 
 /**
  * The rich-text menu on the canvas (`renderInlineMenu` on every richtext field, see
  * `customize-config.tsx`), frame 41: bold, italic, a link control and Rewrite, which opens the
- * AI panel on the block and asks for a rewrite. With `set="full"` it is the right panel's menu
- * (`field-format-menu.tsx`): underline, lists, quote, rule, headings and clear formatting too. The buttons are ours in Hugeicons glyphs
+ * AI panel on the block and asks for a rewrite. With `set="full"` it is the right panel's toolbar
+ * (`field-format-menu.tsx`, frame 58): a bulleted list too, Rewrite at the far end, and the rest
+ * of the formatting behind ⋯ (`RichtextMoreMenu`). The buttons are ours in Hugeicons glyphs
  * (`RichtextFormatControls`), not Puck's built-in ones. The link
  * form lives inside the menu (`data-puck-rte-menu`), so typing in it keeps the text selected
  * and the menu open. Links take the same targets the link picker accepts (`normalisePastedUrl`).
@@ -71,9 +75,6 @@ export default function InlineFormatMenu({
     editor?.chain().focus().extendMarkRange('link').unsetLink().run()
     setDraft(null)
   }
-  const handleClear = () => {
-    editor?.chain().focus().unsetAllMarks().run()
-  }
   // Rewrite (frame 41): the AI panel opens on this block and asks for a rewrite at once.
   const handleRewrite = () => {
     if (!selected) return
@@ -87,14 +88,12 @@ export default function InlineFormatMenu({
 
   // Render logic
   const active = editor?.isActive('link') === true
+  const panel = set === 'full'
 
   return (
     <RichTextMenu>
       <RichTextMenu.Group>
-        {set === 'full' && typeof editor?.commands.toggleHeading === 'function' ? (
-          <RichTextMenu.HeadingSelect />
-        ) : null}
-        <RichtextFormatControls editor={editor} readOnly={readOnly} set={set} />
+        <RichtextFormatControls editor={editor} readOnly={readOnly} controls={MARK_CONTROLS} />
         <button
           type="button"
           onClick={handleOpen}
@@ -105,30 +104,26 @@ export default function InlineFormatMenu({
         >
           <LinkIcon aria-hidden weight="regular" />
         </button>
-        <span aria-hidden className="mx-0.5 h-4 w-px shrink-0 self-center bg-border" />
-        {set === 'inline' ? (
-          // `!`: the toolbar sizes its buttons as 1.5rem squares; this one carries a word.
-          <button
-            type="button"
-            onClick={handleRewrite}
-            disabled={readOnly || !selected}
-            title={copy.rewriteHint}
-            className="w-auto! gap-1 px-1.5! text-xs font-medium text-foreground!"
-          >
-            <AiIcon aria-hidden weight="regular" />
-            {copy.rewrite}
-          </button>
+        {panel ? (
+          <RichtextFormatControls editor={editor} readOnly={readOnly} controls={LIST_CONTROLS} />
         ) : (
-          <button
-            type="button"
-            onClick={handleClear}
-            disabled={readOnly || !editor}
-            aria-label={copy.clearFormatting}
-            title={copy.clearFormatting}
-          >
-            <RotateCcw aria-hidden weight="regular" />
-          </button>
+          <span aria-hidden className="mx-0.5 h-4 w-px shrink-0 self-center bg-border" />
         )}
+        {/* `!`: the toolbar sizes its buttons as small squares; this one carries a word. */}
+        <button
+          type="button"
+          onClick={handleRewrite}
+          disabled={readOnly || !selected}
+          title={copy.rewriteHint}
+          className={cn(
+            'w-auto! gap-1 px-1.5! text-xs font-medium text-foreground!',
+            panel && 'ml-auto',
+          )}
+        >
+          <AiIcon aria-hidden weight="regular" />
+          {copy.rewrite}
+        </button>
+        {panel ? <RichtextMoreMenu editor={editor} readOnly={readOnly} /> : null}
       </RichTextMenu.Group>
       {draft === null ? null : (
         <form onSubmit={handleSubmit} className="flex items-center gap-0.5 pl-1">

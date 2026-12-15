@@ -24,7 +24,7 @@ type CustomizeRichTextFieldProps = {
 const BOX = [
   'overflow-hidden rounded-[0.625rem] border border-input bg-input-surface text-foreground shadow-input',
   'transition-[border-color,box-shadow] hover:border-border-strong',
-  'focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50',
+  'focus-within:border-foreground focus-within:ring-1 focus-within:ring-foreground',
   '[--puck-field-color-bg:transparent] [--puck-field-color-text:var(--foreground)]',
   '[--puck-field-border-width:0px] [--puck-field-font-size:0.875rem]',
   '[--puck-field-space-y:0.5rem] [--puck-field-space-x:0.75rem]',
@@ -41,20 +41,22 @@ const BOX = [
  * Every rich text in the panel hugs its words, as Shopify's: Puck's box gets no fixed height
  * (`initialHeight: 'auto'`, set in `customize-config.tsx`, replaces its inline 192px), no 128px
  * minimum and no focus outline of its own; the text starts at two lines (two 1.25rem lines and
- * the 0.5rem padding above and below, as our multi-line inputs) and grows, and past 15rem the box
- * scrolls.
+ * the 0.5rem padding above and below, as our multi-line inputs) and grows to ten (frame 58), past
+ * which the box scrolls.
  */
 const FIT = [
-  '[&_[class*=RichTextEditor--editor]]:min-h-0 [&_[class*=RichTextEditor--editor]]:max-h-[15rem]',
+  '[&_[class*=RichTextEditor--editor]]:min-h-0 [&_[class*=RichTextEditor--editor]]:max-h-[13.5rem]',
   '[&_[class*=RichTextEditor--editor]]:outline-none!',
   '[&_.ProseMirror]:min-h-[3.5rem] [&_.ProseMirror]:text-sm [&_.ProseMirror]:leading-5',
 ].join(' ')
 
 /**
  * The menu reads as the top of the same input: a hairline under it, every button the same 1.75rem
- * square, evenly spaced and centred, with a hover wash and the active mark in the accent.
+ * square, evenly spaced and centred, with a hover wash and the active mark in the accent. The row
+ * fills the box, so Rewrite and ⋯ sit at its far end (frame 58).
  */
 const MENU = [
+  '[&_[class*=RichTextMenu-group]]:w-full',
   '[&_[class*=RichTextMenu-group]]:flex [&_[class*=RichTextMenu-group]]:items-center [&_[class*=RichTextMenu-group]]:gap-0.5',
   '[&_[class*=RichTextMenu]_button]:inline-flex [&_[class*=RichTextMenu]_button]:size-7 [&_[class*=RichTextMenu]_button]:items-center [&_[class*=RichTextMenu]_button]:justify-center',
   '[&_[class*=RichTextMenu]_button]:rounded-md [&_[class*=RichTextMenu]_button]:text-muted-foreground [&_[class*=RichTextMenu]_button]:transition-colors',

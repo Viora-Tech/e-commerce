@@ -665,6 +665,11 @@ export const customizeContent = {
     hide: 'Hide',
     show: 'Show',
     clearFormatting: 'Clear formatting',
+    /** The panel toolbar's ⋯ menu (frame 58). */
+    moreFormatting: 'More formatting',
+    heading: 'Heading',
+    paragraph: 'Normal text',
+    headingLevel: (level: number) => `Heading ${level}`,
     /** The canvas text bar's AI button (frame 41). */
     rewrite: 'Rewrite',
     rewriteHint: 'Rewrite this text with AI',
