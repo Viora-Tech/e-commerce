@@ -13,6 +13,9 @@ export const DEFAULT_PANELS: PanelState = { left: true, right: true }
 
 const STORAGE_KEY = 'customize.panels.v1'
 
+/** Under 1024px wide the left panel folds away (frame 81); the same step as Tailwind's `lg`. */
+const NARROW_WINDOW = '(width < 64rem)'
+
 /** A stored value read defensively (it comes from localStorage): anything odd is the default. */
 export function parsePanelState(raw: string | null): PanelState {
   if (!raw) return DEFAULT_PANELS
@@ -49,6 +52,18 @@ export function useEditorViewState(): EditorView {
   // Read after mount: the server render cannot know the browser's choice.
   const [panels, setPanels] = useState<PanelState>(DEFAULT_PANELS)
   const [full, setFull] = useState(false)
+  // On a narrow window the left panel starts folded and opens over the canvas; that never
+  // changes the remembered choice for a full-size window.
+  const [narrow, setNarrow] = useState(false)
+  const [leftOver, setLeftOver] = useState(false)
+  useEffect(() => {
+    const query = window.matchMedia?.(NARROW_WINDOW)
+    if (!query) return
+    const update = () => setNarrow(query.matches)
+    update()
+    query.addEventListener('change', update)
+    return () => query.removeEventListener('change', update)
+  }, [])
   useEffect(() => {
     try {
       setPanels(parsePanelState(window.localStorage.getItem(STORAGE_KEY)))
@@ -67,9 +82,10 @@ export function useEditorViewState(): EditorView {
   }
 
   return {
-    ...panels,
+    left: narrow ? leftOver : panels.left,
+    right: panels.right,
     full,
-    setLeft: (open) => save({ ...panels, left: open }),
+    setLeft: (open) => (narrow ? setLeftOver(open) : save({ ...panels, left: open })),
     setRight: (open) => save({ ...panels, right: open }),
     setFull,
   }

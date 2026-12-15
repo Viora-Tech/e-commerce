@@ -4,6 +4,10 @@
  * Hindi overlay: `data/hi/customize-layers.ts`.
  */
 export const customizeLayersContent = {
+  rows: {
+    /** Read out for a section's row (frame 78). */
+    place: (name: string, at: number, of: number) => `${name}, section ${at} of ${of}`,
+  },
   /** The line under a filtered tree (frame 71). */
   search: {
     matches: (n: number) => `${n} ${n === 1 ? 'match' : 'matches'}`,

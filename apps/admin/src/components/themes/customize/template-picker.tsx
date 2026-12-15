@@ -80,7 +80,7 @@ export default function TemplatePicker({
             <button
               type="button"
               aria-label={copy.label}
-              className="flex h-[2.375rem] w-60 items-center gap-2 rounded-[0.625rem] bg-muted pr-2.5 pl-3 text-left text-sm leading-5 font-semibold text-foreground transition-colors duration-150 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/70 focus-visible:outline-none motion-reduce:transition-none data-[popup-open]:bg-accent"
+              className="flex h-[2.375rem] w-60 max-w-full items-center max-[85.375rem]:w-44 max-lg:w-36 gap-2 rounded-[0.625rem] bg-muted pr-2.5 pl-3 text-left text-sm leading-5 font-semibold text-foreground transition-colors duration-150 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/70 focus-visible:outline-none motion-reduce:transition-none data-[popup-open]:bg-accent"
             >
               {loading || manager.busy ? (
                 <Spinner className="shrink-0" />

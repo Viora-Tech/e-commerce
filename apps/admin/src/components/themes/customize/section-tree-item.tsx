@@ -64,6 +64,8 @@ type SectionTreeItemProps = {
   parentName?: string | undefined
   /** How deep in slots this row sits (0 for a section in a group). */
   depth?: number | undefined
+  /** A section's place among all of the page's sections. */
+  place?: { at: number; of: number } | undefined
 }
 
 type SlotFields = Parameters<typeof slotZones>[1]
@@ -86,6 +88,7 @@ export default function SectionTreeItem({
   isNew,
   parentName,
   depth = 0,
+  place,
 }: SectionTreeItemProps) {
   // Hooks
   const arrayCopy = useCopy(customizeContent.array)
@@ -274,6 +277,7 @@ export default function SectionTreeItem({
       <SectionRow
         section={section}
         name={name}
+        place={place}
         detail={detail}
         selected={selected && activeBlockId === null}
         holdsPicked={activeBlockId !== null || holdsSelection}
@@ -314,7 +318,8 @@ export default function SectionTreeItem({
             animate={{ height: 'auto', opacity: 1 }}
             exit={reducedMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
             transition={{ duration: reducedMotion ? 0 : 0.18, ease: 'easeOut' }}
-            className="overflow-hidden"
+            // Clips a little outside, so a focused row keeps its whole ring (frame 78).
+            className="overflow-clip [overflow-clip-margin:0.25rem]"
           >
             {hasLiquid ? (
               <LiquidSectionBlocks

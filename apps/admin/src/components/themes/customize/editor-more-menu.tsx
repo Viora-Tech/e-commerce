@@ -7,6 +7,7 @@ import {
   FullViewIcon,
   HelpCircle,
   History,
+  InfoIcon,
   Keyboard,
   LinkIcon,
   Megaphone,
@@ -33,6 +34,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import Link from '@/components/layout/link'
 import { customizeContent } from '@/data/customize'
+import { customizeTipsContent } from '@/data/customize-tips'
 import { customizeToolsContent } from '@/data/customize-tools'
 import { themeEditorAppsContent } from '@/data/theme-editor-apps'
 import { themeShareContent } from '@/data/themes-page'
@@ -89,6 +91,7 @@ export default function EditorMoreMenu({
   const copy = useCopy(customizeContent.bar)
   const menu = useCopy(customizeToolsContent.menu)
   const share = useCopy(themeShareContent)
+  const tips = useCopy(customizeTipsContent)
   const viewCopy = useCopy(customizeContent.view)
   const panels = useCopy(customizeContent.panels)
   const help = useCopy(customizeContent.help)
@@ -165,6 +168,10 @@ export default function EditorMoreMenu({
           <DropdownMenuItem render={<a href={EDITOR_HELP_URL} target="_blank" rel="noreferrer" />}>
             <HelpCircle aria-hidden className={ICON} />
             {menu.help}
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={tools.showTips}>
+            <InfoIcon aria-hidden className={ICON} />
+            {tips.again}
           </DropdownMenuItem>
           <DropdownMenuItem
             render={

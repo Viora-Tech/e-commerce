@@ -154,7 +154,7 @@ export default function CustomizeTopBar({
 
   // Render logic
   return (
-    <header className="grid h-14 shrink-0 grid-cols-[1fr_minmax(0,auto)_minmax(max-content,1fr)] items-center gap-3 bg-card px-3">
+    <header className="grid h-14 shrink-0 grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] items-center gap-3 bg-card px-3">
       <div className="flex min-w-0 items-center gap-1">
         <Button
           variant="ghost"
@@ -182,9 +182,12 @@ export default function CustomizeTopBar({
             codeHref={codeHref}
             onRecord={onRecord}
           />
-          <StatusChip tone={live ? 'success' : 'neutral'}>
-            {live ? editor.live : editor.draft}
-          </StatusChip>
+          {/* No room for the chip on a narrow window (frame 81). */}
+          <span className="flex shrink-0 max-lg:hidden">
+            <StatusChip tone={live ? 'success' : 'neutral'}>
+              {live ? editor.live : editor.draft}
+            </StatusChip>
+          </span>
         </div>
         {pickers}
       </div>
@@ -213,13 +216,13 @@ export default function CustomizeTopBar({
           ))}
         </fieldset>
         <ZoomMenu onDevice={onDevice} />
-        {/* Full view (frame 40): hides both panels; the \\ key does the same. */}
+        {/* Full view (frame 40): hides both panels; the \\ key and the ⋯ menu do the same. */}
         <button
           type="button"
           onClick={() => view.setFull(true)}
           aria-label={viewCopy.fullView}
           title={viewCopy.fullViewHint('\\')}
-          className={ICON_BUTTON}
+          className={cn(ICON_BUTTON, 'max-lg:hidden')}
         >
           <FullViewIcon aria-hidden weight="regular" />
         </button>

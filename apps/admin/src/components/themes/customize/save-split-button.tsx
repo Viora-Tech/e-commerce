@@ -78,7 +78,7 @@ export default function SaveSplitButton({
 
   return (
     <>
-      <ButtonGroup>
+      <ButtonGroup data-tip="save">
         <Button
           loading={busy}
           onClick={() => void onSave()}

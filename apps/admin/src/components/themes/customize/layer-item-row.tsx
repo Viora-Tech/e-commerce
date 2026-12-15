@@ -92,6 +92,7 @@ export default function LayerItemRow({
     // biome-ignore lint/a11y/noStaticElementInteractions: right-click opens the same menu the row's own "more" button does.
     <div
       ref={rowRef}
+      data-layer-row=""
       onContextMenu={handleContextMenu}
       className={cn(
         'group/block gap-0.5 pr-1',
@@ -109,6 +110,7 @@ export default function LayerItemRow({
       <button
         type="button"
         onClick={onSelect}
+        data-layer-select=""
         aria-label={copy.selectBlock(row.title)}
         aria-current={active ? 'true' : undefined}
         className={cn(

@@ -7,6 +7,7 @@ import { customizeLayersContent } from '@/data/customize-layers'
 import { useCopy } from '@/hooks/use-copy'
 import { CHROME_META } from '@/lib/customize-chrome'
 import { FOOTER_ZONE, HEADER_ZONE, MAIN_ZONE } from '@/lib/customize-doc'
+import { handleLayerKeys } from '@/lib/customize-layer-keys'
 import { LayerSearchContext } from '@/lib/customize-layer-search'
 import { useLayerSearchOf } from '@/lib/use-layer-search'
 import LayersHeader from './layers-header'
@@ -34,7 +35,8 @@ export default function SectionsTree({ templateLabel, preview }: SectionsTreePro
       <LayersHeader title={templateLabel} query={query} onQueryChange={setQuery} />
       {preview}
       <LayerSearchContext value={search}>
-        <div className="flex flex-col">
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: the arrow keys of the rows' own buttons, caught once for the list. */}
+        <div className="flex flex-col" onKeyDown={handleLayerKeys}>
           <SectionGroup title={copy.header} everyPage zone={HEADER_ZONE} group="header" />
           <SectionGroup title={copy.template} zone={MAIN_ZONE} group={null} />
           <SectionGroup title={copy.footer} everyPage zone={FOOTER_ZONE} group="footer" />

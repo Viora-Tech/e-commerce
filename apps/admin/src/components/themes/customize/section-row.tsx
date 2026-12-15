@@ -15,6 +15,7 @@ import {
 } from 'react'
 import { toast } from 'sonner'
 import { customizeContent } from '@/data/customize'
+import { customizeLayersContent } from '@/data/customize-layers'
 import { useCopy } from '@/hooks/use-copy'
 import { blockApp } from '@/lib/customize-app-blocks'
 import { onRename as onRenameRequest } from '@/lib/customize-canvas-events'
@@ -40,6 +41,8 @@ type SectionRowProps = {
   section: TemplateSection
   /** The name shown: the merchant's own (Rename) or the section type's label. */
   name: string
+  /** A section's place on the page, read out with its name ("Hero, section 2 of 5", frame 78). */
+  place?: { at: number; of: number } | undefined
   /** A nested block's content, shown after the name in muted italic ("Text – Get drops first"). */
   detail?: string | null | undefined
   /** This row is the one picked: filled. False when one of its own items is picked instead. */
@@ -86,6 +89,7 @@ const OFF_SELECTED = 'text-muted-foreground hover:text-foreground'
 export default function SectionRow({
   section,
   name,
+  place,
   detail,
   selected,
   holdsPicked = false,
@@ -110,6 +114,7 @@ export default function SectionRow({
   // Hooks
   const clipboardCopy = useCopy(customizeContent.clipboard)
   const copy = useCopy(customizeContent.tree)
+  const layers = useCopy(customizeLayersContent.rows)
   const storageScope = useStorageScope()
   const [renaming, setRenaming] = useState(false)
   const [draft, setDraft] = useState(name)
@@ -173,6 +178,7 @@ export default function SectionRow({
       {/* biome-ignore lint/a11y/noStaticElementInteractions: right-click opens the same menu the row's own "more" button does. */}
       <div
         ref={rowRef}
+        data-layer-row=""
         onContextMenu={handleContextMenu}
         onPointerEnter={() => onHover?.(true)}
         onPointerLeave={() => onHover?.(false)}
@@ -194,6 +200,7 @@ export default function SectionRow({
           <button
             type="button"
             onClick={onToggleBlocks}
+            data-layer-toggle=""
             aria-expanded={blocksOpen}
             aria-label={blocksOpen ? copy.hideChildren(name) : copy.showChildren(name)}
             className={cn(
@@ -238,7 +245,8 @@ export default function SectionRow({
             type="button"
             onClick={onSelect}
             onDoubleClick={handleStartRename}
-            aria-label={copy.select(name)}
+            data-layer-select=""
+            aria-label={place ? layers.place(name, place.at, place.of) : copy.select(name)}
             aria-current={selected ? 'true' : undefined}
             className={cn(
               'flex h-full min-w-0 flex-1 items-center gap-2 rounded-md pl-0.5 text-left',

@@ -2,6 +2,9 @@ import { customizeLayersContent } from '@/data/customize-layers'
 import { translation } from '@/lib/i18n'
 
 export default [
+  translation(customizeLayersContent.rows, {
+    place: (name: string, at: number, of: number) => `${name}, ${of} में से सेक्शन ${at}`,
+  }),
   translation(customizeLayersContent.search, {
     matches: (n: number) => `${n} मिले`,
   }),

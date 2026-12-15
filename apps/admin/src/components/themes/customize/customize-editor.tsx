@@ -238,9 +238,9 @@ export default function CustomizeEditor({
 
   /**
    * Saves the drafts and theme settings; true when it worked. Someone else's save in between asks
-   * first (frame 61); `over` is the answer "Keep mine": this editor's whole copy is written.
+   * first (frame 61); `over` is the answer "Keep mine": this editor's whole copy is written. Publishing says so itself: `quiet`.
    */
-  const handleSave = async (over = false): Promise<boolean> => {
+  const handleSave = async (over = false, quiet = false): Promise<boolean> => {
     setSaving(true)
     try {
       if (!over && (await otherSave.check())) {
@@ -262,9 +262,8 @@ export default function CustomizeEditor({
       drafts.markSaved()
       setChanges(0)
       const saved = record.role === 'main' ? copy.savedLive : copy.savedDraft
-      toast.success(copy.saved, {
-        description: published ? `${saved} ${copy.codePublished(published)}` : saved,
-      })
+      const description = published ? `${saved} ${copy.codePublished(published)}` : saved
+      if (!quiet) toast.success(copy.saved, { description })
       if (isDesktopHome(loaded, device)) thumbnail.refresh()
       return true
     } catch (err) {
@@ -306,7 +305,7 @@ export default function CustomizeEditor({
 
   /** Makes this theme the live one, saving unsaved changes first. */
   const handlePublish = async () => {
-    if (dirty && !(await handleSave())) return
+    if (dirty && !(await handleSave(false, true))) return
     setPublishing(true)
     try {
       setRecord(await api.themes.publish({ id: record.id }))

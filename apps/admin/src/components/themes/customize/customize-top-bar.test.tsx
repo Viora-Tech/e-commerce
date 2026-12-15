@@ -176,6 +176,7 @@ describe('CustomizeTopBar: tools (Figma 1232:354, 1234:479, 1235:163)', () => {
     setCommandOpen: vi.fn(),
     openShortcuts: vi.fn(),
     openWhatsNew: vi.fn(),
+    showTips: vi.fn(),
     ...over,
   })
 
