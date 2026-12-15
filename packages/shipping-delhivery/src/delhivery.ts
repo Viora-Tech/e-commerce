@@ -37,8 +37,10 @@ import {
   type CredentialCheck,
   courierFetch,
   courierJson,
+  courierLookupFetch,
   type NdrActionInput,
   type NdrActionResult,
+  openCourierConnections,
   type RateOption,
   type RateQuery,
   type RateQuote,
@@ -120,10 +122,13 @@ export class DelhiveryProvider implements ShippingProvider {
 
   private readonly baseUrl: string
   private readonly fetchImpl: typeof fetch
+  /** Lookups only, never a booking, cancel or pickup (`courierLookupFetch`). */
+  private readonly lookupFetch: typeof fetch
 
   constructor(private readonly config: DelhiveryConfig) {
     this.baseUrl = (config.baseUrl || DELHIVERY_BASE_URL).replace(/\/+$/, '')
     this.fetchImpl = config.fetchImpl ?? fetch
+    this.lookupFetch = config.fetchImpl ?? courierLookupFetch
   }
 
   /** The Connect page's mode (Surface unless Express is on): what `quoteRate` prices, so a
@@ -152,13 +157,14 @@ export class DelhiveryProvider implements ShippingProvider {
       baseUrl: this.baseUrl,
       headers: (extra) => this.headers(extra),
       fetchImpl: this.fetchImpl,
+      lookupFetch: this.lookupFetch,
     }
   }
 
-  private async getJson<T>(path: string): Promise<T> {
+  private async getJson<T>(path: string, fetchImpl = this.fetchImpl): Promise<T> {
     const res = await courierFetch(this.id, `${this.baseUrl}${path}`, {
       headers: this.headers(),
-      fetchImpl: this.fetchImpl,
+      fetchImpl,
     })
     return courierJson<T>(this.id, res)
   }
@@ -186,6 +192,7 @@ export class DelhiveryProvider implements ShippingProvider {
   async checkServiceability(query: ServiceabilityQuery): Promise<Serviceability> {
     const data = await this.getJson<ServiceabilityResponse>(
       `/c/api/pin-codes/json/?filter_codes=${encodeURIComponent(query.destinationPincode)}`,
+      this.lookupFetch,
     )
     const entry = data.delivery_codes?.[0]?.postal_code
 
@@ -260,6 +267,12 @@ export class DelhiveryProvider implements ShippingProvider {
     if (quoted.every((r) => r.status === 'rejected'))
       throw (quoted[0] as PromiseRejectedResult).reason
     return quoted.flatMap((r) => (r.status === 'fulfilled' && r.value ? [r.value] : []))
+  }
+
+  /** What one checkout quote asks at once: prices and transit days for Surface and Express,
+   *  prepaid and COD (8), and the PIN code (1). */
+  async openConnections(): Promise<void> {
+    await openCourierConnections(this.baseUrl, 9)
   }
 
   async reserveWaybill(): Promise<string> {

@@ -514,6 +514,11 @@ export type ShippingProvider = {
    */
   quoteOptions?(query: RateQuery): Promise<RateOption[]>
   /**
+   * Optional: open the connections a checkout quote will use (`openCourierConnections`), called
+   * when a shopper reaches checkout. Sends no credentials and never throws.
+   */
+  openConnections?(): Promise<void>
+  /**
    * Look up serviceability. Throws CourierError on transport or auth failure;
    * returns `serviceable: false` for a successful lookup with a negative
    * answer. The distinction matters: the first is our problem and gets a

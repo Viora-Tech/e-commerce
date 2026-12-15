@@ -43,6 +43,7 @@ import { repeatCheckoutResult, tooManyFromIp } from './checkout-repeat'
 import type { CheckoutResult } from './checkout-result'
 import { checkoutDeviceId, tooManyUnpaidFromIp } from './checkout-unpaid-cap'
 import { requestConsent } from './consent-cookie'
+import { openCheckoutCouriers } from './courier-connections'
 import { currentCustomer } from './customer-session'
 import { db } from './db'
 import { cleanParcelKeys, deliveryForOrder, type ParcelKeysForm } from './delivery-options'
@@ -265,6 +266,8 @@ export async function captureContactAction(contact: {
   const storeId = await requestStoreId()
   const cartId = await checkoutCartId()
   if (!cartId) return
+  // The address comes next: couriers opened with the page may have gone idle since.
+  after(() => openCheckoutCouriers(storeId))
   await inStore(storeId, (tx) => captureCartContact({ storeId, tx }, cartId, contact))
 }
 

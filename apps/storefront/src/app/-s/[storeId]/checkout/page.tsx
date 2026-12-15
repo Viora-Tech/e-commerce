@@ -19,6 +19,7 @@ import { orderSharingOffered } from '@commerce/core/pixels/server'
 import { storeMarkets } from '@commerce/db'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
+import { after } from 'next/server'
 import PixelTrack from '@/components/analytics/pixel-track'
 import CheckoutForm from '@/components/checkout/checkout-form'
 import { emiHintContent } from '@/data/product'
@@ -29,6 +30,7 @@ import { abroadStorePath, checkoutMarket, sellsElsewhere } from '@/lib/checkout-
 import { parseCheckoutPay, payQuery } from '@/lib/checkout-pay'
 import { readCheckoutSession } from '@/lib/checkout-session'
 import { requestConsent } from '@/lib/consent-cookie'
+import { openCheckoutCouriers } from '@/lib/courier-connections'
 import { currentCustomer } from '@/lib/customer-session'
 import { db } from '@/lib/db'
 import { cartDiscountView } from '@/lib/discount-view'
@@ -130,6 +132,8 @@ export default async function CheckoutPage({ params, searchParams }: Params) {
     offered: countries,
     sellsElsewhere: elsewhere,
   })
+  // The couriers are asked for prices once the PIN code is in: be connected by then.
+  if (!market.abroad) after(() => openCheckoutCouriers(storeId))
   // "Shipping outside India?": the same cart in the shopper's country store, or the store abroad.
   const abroadStore = elsewhere
     ? abroadStorePath(markets, own, requestHeaders.get('x-visitor-country'))
