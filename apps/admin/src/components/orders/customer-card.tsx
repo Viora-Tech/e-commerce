@@ -111,7 +111,7 @@ export default function CustomerCard({ order }: CustomerCardProps) {
                 href={`${routes.orders.list()}?query=${encodeURIComponent(order.email)}`}
                 className="w-fit text-link underline-offset-2 hover:underline"
               >
-                {c.orderCount(order.customerOrderNumber)}
+                {c.orderCount(order.customerOrderNumber, order.customerOrders)}
               </Link>
             ) : null
           ) : (

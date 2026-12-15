@@ -382,7 +382,9 @@ export const orderDetailContent = {
     heading: 'Customer',
     guest: 'Guest checkout',
     contact: 'Contact',
-    orderCount: (n: number) => (n === 1 ? 'First order' : `${ordinal(n)} order`),
+    /** Which of the customer's orders this is: "2nd of 3 orders". */
+    orderCount: (n: number, total: number) =>
+      total <= 1 ? 'First order' : `${n === 1 ? 'First' : ordinal(n)} of ${total} orders`,
     copy: (what: string) => `Copy ${what}`,
     copied: (what: string) => `${what} copied`,
     email: 'Email',
