@@ -1,4 +1,4 @@
-import { themeShareContent, themesPageContent } from '@/data/themes-page'
+import { themeNameMenuContent, themeShareContent, themesPageContent } from '@/data/themes-page'
 import { translation } from '@/lib/i18n'
 
 export default [
@@ -33,5 +33,9 @@ export default [
     qr: 'QR कोड, जो फ़ोन पर प्रीव्यू खोलता है',
     failed: 'प्रीव्यू लिंक नहीं बन सका।',
     retry: 'फिर कोशिश करें',
+  }),
+  translation(themeNameMenuContent, {
+    label: (name) => `${name}: थीम मेन्यू`,
+    newTab: 'नए टैब में प्रीव्यू',
   }),
 ]

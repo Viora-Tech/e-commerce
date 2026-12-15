@@ -27,6 +27,7 @@ import { customizePreviewPath } from '@/lib/customize-preview-path'
 import { previewDefaultMode, useDeviceDark } from '@/lib/customize-preview-root'
 import { legacyMenuBlocks, loadStoreMenus } from '@/lib/customize-store-menus'
 import { useThemePacks } from '@/lib/customize-theme-context'
+import { displayThemeName } from '@/lib/customize-theme-name'
 import { scopeFor } from '@/lib/dynamic-sources'
 import { useInboxEmbedFor } from '@/lib/inbox-embed-store'
 import { routes } from '@/lib/routes'
@@ -309,7 +310,9 @@ export default function CustomizeEditor({
     setPublishing(true)
     try {
       setRecord(await api.themes.publish({ id: record.id }))
-      toast.success(messages.editor.published)
+      toast.success(messages.page.published(displayThemeName(record.name)), {
+        action: { label: messages.page.viewStore, onClick: () => window.open(origin, '_blank') },
+      })
     } catch {
       toast.error(messages.library.failed)
     } finally {
@@ -345,7 +348,6 @@ export default function CustomizeEditor({
   const topBar = (
     <>
       <CustomizeTopBar
-        name={record.name}
         live={record.role === 'main'}
         dirty={dirty}
         codeDrafts={codeDrafts.count}

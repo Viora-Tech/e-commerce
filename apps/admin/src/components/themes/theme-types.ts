@@ -14,3 +14,10 @@ export const versionPreviewUrl = (
   batchId: string,
   path = '/',
 ): string => `${previewUrl(origin, token, path)}&theme-version=${encodeURIComponent(batchId)}`
+
+/** The store address and page a preview link opens, without its token (for a fresh link). */
+export const previewAddress = (href: string): { origin: string; path: string } => {
+  const url = new URL(href)
+  url.searchParams.delete('theme-preview')
+  return { origin: url.origin, path: `${url.pathname}${url.search}` }
+}

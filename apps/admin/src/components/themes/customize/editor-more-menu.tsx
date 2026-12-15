@@ -31,12 +31,11 @@ import {
 } from '@commerce/ui/shadcn/dropdown-menu'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import NameDialog from '@/components/fields/name-dialog'
 import Link from '@/components/layout/link'
 import { customizeContent } from '@/data/customize'
 import { customizeToolsContent } from '@/data/customize-tools'
 import { themeEditorAppsContent } from '@/data/theme-editor-apps'
-import { themesContent } from '@/data/themes'
+import { themeShareContent } from '@/data/themes-page'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { usePanelOpener } from '@/lib/customize-panel'
@@ -45,9 +44,11 @@ import { useEditorTools } from '@/lib/customize-tools'
 import { useEditorView } from '@/lib/customize-view'
 import { formatWhen } from '@/lib/format-date'
 import { useThemeScriptsView } from '@/lib/theme-scripts-view'
-import type { ThemeItem } from '../theme-types'
+import SharePreviewDialog from '../share-preview-dialog'
+import { previewAddress, type ThemeItem } from '../theme-types'
 import AuditMenuItem from './audit-menu-item'
 import { EDITOR_HELP_URL, editorSupportUrl } from './customize-rail'
+import RenameThemeDialog from './rename-theme-dialog'
 
 type EditorMoreMenuProps = {
   /** The theme being edited: its name, Live or not and last save show at the foot. */
@@ -68,7 +69,8 @@ const ICON = 'size-4 text-muted-foreground'
 
 /**
  * The top bar's ⋯ menu, Shopify's (Figma "Editor sidebars · Shopify copy", frame 12): one short
- * menu, icon and words, no submenus, 15rem, anchored to the right edge: Preview store, Version
+ * menu, icon and words, no submenus, 15rem, anchored to the right edge: Preview store, Share
+ * preview (a draft theme, frame 74), Version
  * history, Page settings, Keyboard shortcuts (?), What's new, Help docs, Get support (help left
  * the rail, 14 Dec); then the theme tools (Edit code, Rename, Duplicate);
  * then the editor's views (Audit with its count, Full view, the real-page canvas, light/dark
@@ -86,7 +88,7 @@ export default function EditorMoreMenu({
   // Hooks
   const copy = useCopy(customizeContent.bar)
   const menu = useCopy(customizeToolsContent.menu)
-  const renameCopy = useCopy(themesContent.renameDialog)
+  const share = useCopy(themeShareContent)
   const viewCopy = useCopy(customizeContent.view)
   const panels = useCopy(customizeContent.panels)
   const help = useCopy(customizeContent.help)
@@ -96,21 +98,9 @@ export default function EditorMoreMenu({
   const view = useEditorView()
   const scripts = useThemeScriptsView()
   const [renaming, setRenaming] = useState(false)
-  const [busy, setBusy] = useState(false)
+  const [sharing, setSharing] = useState(false)
 
   // Event handlers
-  const handleRename = async (name: string) => {
-    setBusy(true)
-    try {
-      onRecord(await api.themes.rename({ id: record.id, name }))
-      setRenaming(false)
-      toast.success(menu.renamed)
-    } catch {
-      toast.error(menu.renameFailed)
-    } finally {
-      setBusy(false)
-    }
-  }
   const handleDuplicate = async () => {
     try {
       const copied = await api.themes.duplicate({ id: record.id })
@@ -149,6 +139,12 @@ export default function EditorMoreMenu({
             <Eye aria-hidden className={ICON} />
             {menu.previewStore}
           </DropdownMenuItem>
+          {live ? null : (
+            <DropdownMenuItem onClick={() => setSharing(true)}>
+              <LinkIcon aria-hidden className={ICON} />
+              {share.action}
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem onClick={() => tools.setVersionsOpen(true)}>
             <History aria-hidden className={ICON} />
             {copy.versions}
@@ -234,20 +230,19 @@ export default function EditorMoreMenu({
           </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>
-      <NameDialog
+      <RenameThemeDialog
         open={renaming}
-        key={record.name}
-        title={renameCopy.title}
-        label={renameCopy.name}
-        submitLabel={renameCopy.confirm}
-        cancelLabel={renameCopy.cancel}
-        initialName={record.name}
-        maxLength={50}
-        isValid={(name) => name !== record.name}
-        busy={busy}
-        onCancel={() => setRenaming(false)}
-        onSubmit={(name) => handleRename(name)}
+        record={record}
+        onClose={() => setRenaming(false)}
+        onRecord={onRecord}
       />
+      {sharing ? (
+        <SharePreviewDialog
+          theme={record}
+          {...previewAddress(previewHref)}
+          onClose={() => setSharing(false)}
+        />
+      ) : null}
     </>
   )
 }

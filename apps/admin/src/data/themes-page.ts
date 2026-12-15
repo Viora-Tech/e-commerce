@@ -38,3 +38,9 @@ export const themeShareContent = {
   failed: 'Could not make a preview link.',
   retry: 'Try again',
 } as const
+
+/** The theme's name in the editor's top bar, a menu (frame 76). */
+export const themeNameMenuContent = {
+  label: (name: string) => `${name}: theme menu`,
+  newTab: 'Preview in a new tab',
+} as const

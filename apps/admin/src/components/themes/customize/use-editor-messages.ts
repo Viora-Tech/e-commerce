@@ -1,5 +1,6 @@
 import { customizeContent } from '@/data/customize'
 import { themesContent } from '@/data/themes'
+import { themesPageContent } from '@/data/themes-page'
 import { useCopy } from '@/hooks/use-copy'
 
 /**
@@ -9,8 +10,8 @@ import { useCopy } from '@/hooks/use-copy'
 export function useEditorMessages() {
   return {
     themes: useCopy(themesContent),
-    editor: useCopy(themesContent.editor),
     library: useCopy(themesContent.library),
+    page: useCopy(themesPageContent),
     templates: useCopy(customizeContent.templates),
     createDialog: useCopy(customizeContent.createDialog),
   }

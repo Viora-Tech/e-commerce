@@ -25,7 +25,6 @@ import { SEGMENT_ON } from '@/lib/customize-field-styles'
 import { usePanelOpener, usePanelSwitcher } from '@/lib/customize-panel'
 import { useCustomizePuck } from '@/lib/customize-puck'
 import type { EditorKey } from '@/lib/customize-shortcuts'
-import { displayThemeName } from '@/lib/customize-theme-name'
 import { useEditorTools } from '@/lib/customize-tools'
 import { useEditorView } from '@/lib/customize-view'
 import { useCanvasZoom } from '@/lib/customize-zoom'
@@ -40,10 +39,10 @@ import InspectorToggle from './inspector-toggle'
 import SaveSplitButton from './save-split-button'
 import SaveStatus from './save-status'
 import type { TemplateRef } from './template-picker'
+import ThemeNameMenu from './theme-name-menu'
 import ZoomMenu from './zoom-menu'
 
 type CustomizeTopBarProps = {
-  name: string
   live: boolean
   dirty: boolean
   /** Imported themes: files saved in Edit code, not published; Save publishes them too. */
@@ -89,7 +88,7 @@ const ICON_BUTTON =
 /**
  * Customize's bar, laid out as Shopify's (Figma "Editor sidebars · Shopify copy", frame 10): the
  * back arrow and the panel switcher (Sections, Theme settings, App embeds, then ours) on the left;
- * the theme's name with its Live or Draft chip and the page switcher in the centre; the
+ * the theme's name, a menu (frame 76), with its Live or Draft chip and the page switcher in the centre; the
  * Inspector arrow, the device switch, the zoom readout, undo, redo, the save status (or "Viewing
  * an old version" while Version history shows one), ⋯ and "Save | ▾" on the right. Save waits for
  * a change; on a draft theme the ▾ holds Publish, which saves first. On the live theme saving is
@@ -97,7 +96,6 @@ const ICON_BUTTON =
  * Save and preview and Discard are in the Save ▾. Leaving by a link with unsaved changes asks first.
  */
 export default function CustomizeTopBar({
-  name,
   live,
   dirty,
   codeDrafts = 0,
@@ -178,9 +176,12 @@ export default function CustomizeTopBar({
       </div>
       <div className="flex min-w-0 items-center gap-4">
         <div className="flex min-w-0 items-center gap-2">
-          <h1 className="truncate text-caption leading-5 font-medium text-foreground normal-case">
-            {displayThemeName(name)}
-          </h1>
+          <ThemeNameMenu
+            record={record}
+            previewHref={previewHref}
+            codeHref={codeHref}
+            onRecord={onRecord}
+          />
           <StatusChip tone={live ? 'success' : 'neutral'}>
             {live ? editor.live : editor.draft}
           </StatusChip>
