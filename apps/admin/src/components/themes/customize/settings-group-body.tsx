@@ -40,7 +40,7 @@ const maxOf = (field: Field | undefined): number => {
  * The inside of one Section settings group, in the Figma inspector's controls (369:5112,
  * 369:5133, 369:5142): width, alignment, corners and shadow as segmented switches, padding per
  * screen size behind a device switch, the colour scheme as swatch chips, and the background as
- * "Colour | Image". Anything else (and every element style group) stays Puck's own field.
+ * "None | Colour | Image". Anything else (and every element style group) stays Puck's own field.
  */
 export default function SettingsGroupBody({
   group,
@@ -76,12 +76,9 @@ export default function SettingsGroupBody({
               key={key}
               colour={typeof value.backgroundColor === 'string' ? value.backgroundColor : ''}
               image={(value.backgroundImage ?? {}) as { url?: string; alt?: string }}
-              imageField={fields.backgroundImage as Field}
-              overlayField={fields.overlayOpacity}
-              overlay={value.overlayOpacity}
-              onColour={(next) => onChange('backgroundColor', next)}
-              onImage={(next) => onChange('backgroundImage', next)}
-              onOverlay={(next) => onChange('overlayOpacity', next)}
+              overlay={fields.overlayOpacity ? Number(value.overlayOpacity) || 0 : undefined}
+              maxOverlay={(fields.overlayOpacity as { max?: number } | undefined)?.max ?? 100}
+              onPatch={onPatch}
             />
           )
         }
@@ -89,7 +86,6 @@ export default function SettingsGroupBody({
           return (
             <AnimationField
               key={key}
-              label={labelOf(field, key)}
               options={optionsOf(field) as { label: string; value: string }[]}
               value={typeof value[key] === 'string' ? (value[key] as string) : 'none'}
               onChange={(next) => onChange(key, next)}
