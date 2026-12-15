@@ -40,4 +40,29 @@ describe('useTemplateDrafts unsaved state', () => {
     expect(drafts.compare([part('New') as never]).unsaved).toBe(false)
     expect(drafts.compare([part('Saved') as never]).unsaved).toBe(true)
   })
+
+  it('is not an edit when a block only fills in what it works out on load', () => {
+    const drafts = setup()
+    const tabs = (labels?: string[]) => ({
+      template: 'page' as const,
+      suffix: '',
+      data: {
+        root: { props: {} },
+        content: [
+          {
+            type: 'KitSection',
+            props: {
+              id: 's',
+              content: [{ type: 'KitTabs', props: { id: 't', ...(labels ? { labels } : {}) } }],
+            },
+          },
+        ],
+      },
+    })
+    drafts.prime([tabs() as never])
+    expect(drafts.compare([tabs(['Mice', 'Keyboards']) as never])).toEqual({
+      stored: false,
+      unsaved: false,
+    })
+  })
 })

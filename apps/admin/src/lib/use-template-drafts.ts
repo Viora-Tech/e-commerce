@@ -2,9 +2,10 @@
 
 import {
   stripResolved as clean,
-  stableTemplateJson as stableJson,
+  stableTemplateJson,
   type TemplateData,
   type TemplateKey,
+  withoutComputed,
 } from '@commerce/core/theme'
 import { useRef } from 'react'
 import { api } from '@/lib/api-client'
@@ -25,6 +26,9 @@ export function partsOf(ref: Ref, doc: CustomizeDoc): Part[] {
     { template: 'footer', suffix: '', data: clean(footer) },
   ]
 }
+
+/** One copy to compare: what a block works out on load (a stock count, tab labels) never counts. */
+const stableJson = (data: TemplateData) => stableTemplateJson(withoutComputed(data))
 
 const keyOf = (p: Part) => `${p.template}.${p.suffix}`
 
