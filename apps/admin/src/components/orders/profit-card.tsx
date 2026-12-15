@@ -101,6 +101,7 @@ export default function ProfitCard({ orderId, shipment }: ProfitCardProps) {
     [copy.fees, profit.feesPaise, true, true],
     [copy.conversion, profit.conversionPaise, true, profit.conversionPaise !== 0],
     [copy.rto, profit.rtoPaise, true, profit.rtoPaise > 0],
+    [copy.supplierCredit, profit.supplierCreditPaise, false, profit.supplierCreditPaise > 0],
   ]
   // Whether the payment fees are the gateway's own figure or estimated from the store's rates.
   const feeSource = profit.feeSource
@@ -160,6 +161,11 @@ export default function ProfitCard({ orderId, shipment }: ProfitCardProps) {
         </p>
         <MoreDetails>
           <TotalsList lines={lines} />
+          {profit.carriedOverPaise > 0 ? (
+            <p className="text-caption text-muted-foreground">
+              {copy.carriedOver(fmt.money(profit.carriedOverPaise))}
+            </p>
+          ) : null}
           {notes.length > 0 ? (
             <ul className="flex flex-col gap-1 text-caption text-muted-foreground">
               {notes.map((k) => (

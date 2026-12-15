@@ -9,8 +9,10 @@ import DeliveryRouteCard from './delivery-route-card'
 import type { OrderDetail } from './order-detail-types'
 import OrderNotesCard from './order-notes-card'
 import ProfitCard from './profit-card'
+import ReplacementCard from './replacement-card'
 import ShippingAddressCard from './shipping-address-card'
 import TagsCard from './tags-card'
+import type { useOrderReplacement } from './use-order-replacement'
 
 type OrderSideColumnProps = {
   order: OrderDetail
@@ -18,6 +20,8 @@ type OrderSideColumnProps = {
   appCards: string[]
   /** An imported order: no profit card. */
   readOnly: boolean
+  /** Its link to the order it replaces, or was replaced by: one card on both. */
+  replacement: ReturnType<typeof useOrderReplacement>
   /** Orders: edit, and not imported: a failed courier order can be retried. */
   canRetry: boolean
   /** Analytics: read: the delivery route shows the shipping margin. */
@@ -46,6 +50,7 @@ export default function OrderSideColumn({
   order,
   appCards,
   readOnly,
+  replacement,
   canRetry,
   showMargin,
   onChanged,
@@ -64,8 +69,13 @@ export default function OrderSideColumn({
       />
       <DeliveryRouteCard order={order} showMargin={showMargin} />
       <CourierPickCard order={order} />
+      {replacement.view ? (
+        <ReplacementCard orderId={order.id} view={replacement.view} actions={replacement.actions} />
+      ) : null}
       {readOnly ? null : (
         <ProfitCard
+          /* Linking, changing the credit or unlinking changes this order's own profit too. */
+          key={`${replacement.view?.link.source}:${replacement.view?.link.supplierCreditPaise}`}
           orderId={order.id}
           shipment={
             order.shipment

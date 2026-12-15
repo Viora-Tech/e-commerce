@@ -24,6 +24,7 @@ import { routes } from '@/lib/routes'
 import AddTrackingDialog, { type AddTrackingTarget } from './add-tracking-dialog'
 import MarkImportedPaidDialog from './mark-imported-paid-dialog'
 import ShipmentChoicePicker, { type ShipmentChoice } from './shipment-choice'
+import type { ReplacementActions } from './use-order-replacement'
 
 type OrderActionsProps = {
   status: OrderStatus
@@ -75,6 +76,8 @@ type OrderActionsProps = {
   onRestore?: (() => void) | undefined
   /** Starts a new draft from this order ("Duplicate order"); undefined hides it. */
   onDuplicate?: (() => void) | undefined
+  /** "Mark as replacement", or Edit and Remove once linked; imported orders too. */
+  replacement?: ReplacementActions | undefined
   /** "Archive order": off the working tabs; undefined hides it (no right, or already archived). */
   onArchive?: (() => void) | undefined
   /** Opens "Cancel order" (reason, restock, notify, refund); undefined once it cannot be cancelled. */
@@ -132,6 +135,7 @@ export default function OrderActions({
   addTracking,
   onRestore,
   onDuplicate,
+  replacement = {},
   onArchive,
   onCancel,
   onDelete,
@@ -279,6 +283,9 @@ export default function OrderActions({
               !readOnly && { disabled: busy, onSelect: onRequestBalance },
             viewInvoices: invoicesHref && { href: invoicesHref },
             duplicate: onDuplicate && { disabled: busy, onSelect: onDuplicate },
+            markReplacement: replacement.onMark && { onSelect: replacement.onMark },
+            editReplacement: replacement.onEdit && { onSelect: replacement.onEdit },
+            removeReplacement: replacement.onRemove && { onSelect: replacement.onRemove },
             archive: onArchive && { onSelect: onArchive },
             restore: onRestore &&
               undos.restore &&

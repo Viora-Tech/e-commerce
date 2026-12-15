@@ -158,6 +158,7 @@ import orderDetail from './order-detail'
 import orderEdit from './order-edit'
 import orderHold from './order-hold'
 import orderListFilters from './order-list-filters'
+import orderReplacement from './order-replacement'
 import orders from './orders'
 import ordersBulk from './orders-bulk'
 import ordersBulkEdit from './orders-bulk-edit'
@@ -398,6 +399,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...orderHold,
   ...customerPrivacy,
   ...orderListFilters,
+  ...orderReplacement,
   ...shopifyImportFiles,
   ...shopifyImportRun,
   ...shopifyImportSettings,

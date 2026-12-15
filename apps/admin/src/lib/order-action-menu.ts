@@ -1,6 +1,7 @@
 import {
   AppWindow,
   Archive,
+  ArrowLeftRight,
   Bell,
   CancelCircle,
   CircleCheck,
@@ -92,6 +93,10 @@ const ORDER_ACTIONS = {
   addTags: { group: 'organise', icon: Tag },
   removeTags: { group: 'organise', icon: Tag },
   duplicate: { group: 'organise', icon: FileEdit },
+  // The link to the faulty order this one replaces (owner, 15 Dec 2026). Removing it is red.
+  markReplacement: { group: 'organise', icon: ArrowLeftRight },
+  editReplacement: { group: 'organise', icon: ArrowLeftRight },
+  removeReplacement: { group: 'organise', icon: CancelCircle, danger: true },
   archive: { group: 'organise', icon: Archive },
   unarchive: { group: 'organise', icon: Undo },
   restore: { group: 'organise', icon: RotateCcw },
