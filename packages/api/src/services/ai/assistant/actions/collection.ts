@@ -4,20 +4,9 @@
  * Undo hides a new collection (it becomes a draft) or takes the added products back out.
  */
 import { descriptionFromText } from '@commerce/ai'
-import { createCollection, notSystemTest, permissions } from '@commerce/core'
+import { appendToCollections, createCollection, notSystemTest, permissions } from '@commerce/core'
 import { collection, collectionProduct, product } from '@commerce/db'
-import {
-  and,
-  arrayContains,
-  asc,
-  eq,
-  ilike,
-  inArray,
-  max,
-  ne,
-  notInArray,
-  type SQL,
-} from 'drizzle-orm'
+import { and, arrayContains, asc, eq, ilike, inArray, ne, notInArray, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
 import { findCollections, findProductsByName, listed, MAX_ITEMS, ProposalProblem } from './resolve'
 import { type ActionEnv, defineAction } from './types'
@@ -193,21 +182,11 @@ export const collectionAction = defineAction<Raw, Resolved>({
       .from(collectionProduct)
       .where(eq(collectionProduct.collectionId, collectionId))
     const fresh = productIds.filter((id) => !present.some((p) => p.id === id))
-    const [last] = await env.tx
-      .select({ n: max(collectionProduct.position) })
-      .from(collectionProduct)
-      .where(eq(collectionProduct.collectionId, collectionId))
-    const start = (last?.n ?? -1) + 1
-    if (fresh.length) {
-      await env.tx.insert(collectionProduct).values(
-        fresh.map((productId, i) => ({
-          storeId: env.storeId,
-          collectionId,
-          productId,
-          position: start + i,
-        })),
-      )
-    }
+    await appendToCollections(
+      env.tx,
+      env.storeId,
+      fresh.map((productId) => ({ collectionId, productId })),
+    )
     return {
       message: `${fresh.length} products added to ${resolved.title}`,
       href: `/products/collections/${collectionId}`,

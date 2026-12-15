@@ -7,8 +7,9 @@ import {
   metafieldDefinition,
   type StoreTx,
 } from '@commerce/db'
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { noteProductsChanged } from '../../catalog/changes'
+import { appendToCollections } from '../../collections/members'
 import { CommerceError } from '../../errors'
 import { InvalidMetaobject } from '../../metaobjects/schemas'
 import { setMetafields } from '../../metaobjects/service'
@@ -186,16 +187,10 @@ function collectionExecutor(mode: 'add' | 'remove'): ActionExecutor<CollectionCo
       const c = await manualCollection(tx, config.collectionId)
       const changed = [{ type: 'collection', id: c.id }]
       if (mode === 'add') {
-        const [pos] = await tx
-          .select({ next: sql<number>`coalesce(max(${collectionProduct.position}) + 1, 0)::int` })
-          .from(collectionProduct)
-          .where(eq(collectionProduct.collectionId, c.id))
-        const [row] = await tx
-          .insert(collectionProduct)
-          .values({ storeId: ctx.storeId, collectionId: c.id, productId, position: pos?.next ?? 0 })
-          .onConflictDoNothing()
-          .returning({ id: collectionProduct.id })
-        if (!row) return { noop: true, summary: `Already in ${c.title}` }
+        const [added] = await appendToCollections(tx, ctx.storeId, [
+          { collectionId: c.id, productId },
+        ])
+        if (!added) return { noop: true, summary: `Already in ${c.title}` }
         await noteChanged(tx, ctx, productId)
         return { summary: `Added to ${c.title}`, changed, output: { collection: c.title } }
       }

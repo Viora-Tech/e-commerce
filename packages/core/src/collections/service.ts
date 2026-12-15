@@ -11,6 +11,7 @@ import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { slugify } from '../catalog/products'
 import { onHandleChange } from '../redirects/handle-change'
 import { noteIndexNowRemoved } from '../seo/indexnow-service'
+import { appendToCollections } from './members'
 import { type CollectionRules, type RuleProduct, selectMembers } from './rules'
 import { type CollectionPatch, type CollectionWrite, InvalidCollection } from './schemas'
 
@@ -307,7 +308,10 @@ export async function collectionsForProducts(
   return out
 }
 
-/** Replace the manual collections a single product sits in (used by the product form). */
+/**
+ * Set which manual collections a single product sits in (used by the product form). It keeps its
+ * place in the ones it is already in, leaves the ones not listed, and joins new ones at the end.
+ */
 export async function setProductCollections(
   tx: StoreTx,
   storeId: string,
@@ -318,27 +322,22 @@ export async function setProductCollections(
     .select({ id: collection.id })
     .from(collection)
     .where(eq(collection.kind, 'manual'))
-  const manualIds = new Set(manual.map((m) => m.id))
-  await tx
-    .delete(collectionProduct)
-    .where(
-      and(
-        eq(collectionProduct.productId, productId),
-        inArray(collectionProduct.collectionId, [
-          ...manualIds,
-          '00000000-0000-0000-0000-000000000000',
-        ]),
-      ),
-    )
-  const wanted = collectionIds.filter((c) => manualIds.has(c))
-  if (wanted.length === 0) return
-  await tx.insert(collectionProduct).values(
-    wanted.map((collectionId) => ({
-      id: newId(),
-      storeId,
-      collectionId,
-      productId,
-      position: 0,
-    })),
+  const wanted = new Set(collectionIds)
+  const dropped = manual.filter((m) => !wanted.has(m.id)).map((m) => m.id)
+  if (dropped.length > 0) {
+    await tx
+      .delete(collectionProduct)
+      .where(
+        and(
+          eq(collectionProduct.productId, productId),
+          inArray(collectionProduct.collectionId, dropped),
+        ),
+      )
+  }
+  const kept = manual.filter((m) => wanted.has(m.id))
+  await appendToCollections(
+    tx,
+    storeId,
+    kept.map((m) => ({ collectionId: m.id, productId })),
   )
 }

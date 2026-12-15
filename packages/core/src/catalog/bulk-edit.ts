@@ -10,11 +10,11 @@ import {
   collectionProduct,
   inventoryLevel,
   location,
-  newId,
   product,
   variant,
 } from '@commerce/db'
 import { and, asc, eq, inArray, isNull, notInArray, or } from 'drizzle-orm'
+import { appendToCollections } from '../collections/members'
 import { setStock } from '../inventory/levels'
 import type { ManualReason } from '../inventory/schemas'
 import { fillMissingSaleCost } from '../order/sale-cost-backfill'
@@ -390,7 +390,7 @@ export async function bulkEdit(
   let stockChanges = 0
 
   const removals: ReturnType<typeof and>[] = []
-  const additions: (typeof collectionProduct.$inferInsert)[] = []
+  const additions: { collectionId: string; productId: string }[] = []
   for (const [productId, { patch, variantId }] of productPatch) {
     const cur = current.get(variantId)
     if (!cur) continue
@@ -420,14 +420,13 @@ export async function bulkEdit(
           and(eq(collectionProduct.productId, productId), eq(collectionProduct.collectionId, c)),
         )
       }
-      for (const c of added)
-        additions.push({ id: newId(), storeId, collectionId: c, productId, position: 0 })
+      for (const c of added) additions.push({ collectionId: c, productId })
       undoProduct.collectionIds = before
     }
     undoRow(variantId).product = undoProduct
   }
   if (removals.length) await tx.delete(collectionProduct).where(or(...removals))
-  if (additions.length) await tx.insert(collectionProduct).values(additions)
+  await appendToCollections(tx, storeId, additions)
 
   for (const r of normalised) {
     const cur = current.get(r.variantId)

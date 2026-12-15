@@ -1,6 +1,6 @@
 import 'server-only'
 import type { CardProduct } from '@commerce/blocks'
-import { notSystemTest, soldInRequestCatalog } from '@commerce/core'
+import { collectionOrder, notSystemTest, soldInRequestCatalog } from '@commerce/core'
 import { bestByHandle, handleCandidates } from '@commerce/core/catalog'
 import type { CollectionSort } from '@commerce/core/collections'
 import type { StoreTx } from '@commerce/db'
@@ -130,12 +130,12 @@ export async function getCollectionByHandle(
   }
 }
 
-/** Sort keys the storefront honours; `manual` follows `collection_product.position`. */
+/** Sort keys the storefront honours; `manual` follows the merchant's own order. */
 function orderFor(sort: CollectionSort) {
-  if (sort === 'title_asc') return asc(product.title)
-  if (sort === 'title_desc') return desc(product.title)
-  if (sort === 'created_desc') return desc(product.createdAt)
-  return asc(collectionProduct.position)
+  if (sort === 'title_asc') return [asc(product.title)]
+  if (sort === 'title_desc') return [desc(product.title)]
+  if (sort === 'created_desc') return [desc(product.createdAt)]
+  return collectionOrder
 }
 
 type CollectionProducts = { items: CardProduct[]; total: number }
@@ -186,7 +186,7 @@ async function listCollectionProducts(
     .from(collectionProduct)
     .innerJoin(product, eq(product.id, collectionProduct.productId))
     .where(where)
-    .orderBy(orderFor(options.sort))
+    .orderBy(...orderFor(options.sort))
     .limit(options.perPage)
     .offset((options.page - 1) * options.perPage)
   if (rows.length === 0) return { items: [], total }
@@ -307,7 +307,7 @@ export async function collectionLeadTitles(
         .from(collectionProduct)
         .innerJoin(product, eq(product.id, collectionProduct.productId))
         .where(and(eq(collectionProduct.collectionId, found.id), live))
-        .orderBy(orderFor(found.sortOrder))
+        .orderBy(...orderFor(found.sortOrder))
         .limit(limit)
     : await tx
         .select({ title: product.title })

@@ -10,6 +10,7 @@ import {
   variant,
 } from '@commerce/db'
 import { and, asc, eq, inArray, isNull, min } from 'drizzle-orm'
+import { collectionOrder } from '../collections/members'
 import type { FieldType } from '../metaobjects/schemas'
 import { metaobjectsByType } from '../metaobjects/storefront'
 import {
@@ -151,7 +152,7 @@ export async function previewCollectionProducts(
     .from(collectionProduct)
     .innerJoin(product, eq(product.id, collectionProduct.productId))
     .where(and(eq(collectionProduct.collectionId, found.id), eq(product.status, 'active')))
-    .orderBy(asc(collectionProduct.position))
+    .orderBy(...collectionOrder)
     .limit(Math.min(limit, LOOP_MAX))
   if (!rows.length) return []
   const ids = rows.map((r) => r.id)
