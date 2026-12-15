@@ -34,6 +34,8 @@ export type BlocksImageProps = {
   height?: number | undefined
   /** Grey and faint until pointed at (it, or the link it sits in). */
   quiet?: boolean | undefined
+  /** In the store's page inside the editor: this block's id, so a click or outline finds it. */
+  blockId?: string | undefined
   /** In the editor with no picture: a stand-in box and a hint. */
   editing?: boolean | undefined
 }
@@ -54,6 +56,7 @@ export default function BlocksImage({
   sizes = '(min-width: 80rem) 80rem, 100vw',
   height,
   quiet = false,
+  blockId,
   editing = false,
 }: BlocksImageProps) {
   // Render logic
@@ -81,7 +84,7 @@ export default function BlocksImage({
   if (!image || !url) {
     if (!editing) return null
     return (
-      <div data-slot="image" data-placeholder="" className={IMAGE.empty}>
+      <div data-block-id={blockId} data-slot="image" data-placeholder="" className={IMAGE.empty}>
         <ProductImagePlaceholder />
         <span>{sc.hints.pickImage}</span>
       </div>
@@ -102,14 +105,14 @@ export default function BlocksImage({
 
   if (link) {
     return (
-      <a href={link} data-slot="image" className={className} style={style}>
+      <a href={link} data-block-id={blockId} data-slot="image" className={className} style={style}>
         {picture}
       </a>
     )
   }
 
   return (
-    <div data-slot="image" className={className} style={style}>
+    <div data-block-id={blockId} data-slot="image" className={className} style={style}>
       {picture}
     </div>
   )

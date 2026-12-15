@@ -55,6 +55,13 @@ describe('kit groups', () => {
     expect(draw('KitMarquee', { ...editing, content: slot('logo') }).match(/logo/g)).toHaveLength(1)
   })
 
+  it('keeps the marquee one cut-off row in the editor, as on the page', () => {
+    const html = draw('KitMarquee', { ...editing, content: slot('logo') })
+    expect(html).toContain('data-kit-row')
+    expect(html).toContain('overflow-x-auto')
+    expect(html).not.toContain('flex-wrap')
+  })
+
   it('names the tab buttons after the Tab blocks and shows the first tab first', async () => {
     const resolve = components().KitTabs?.resolveData as (d: unknown, p: unknown) => unknown
     const resolved = (await resolve(

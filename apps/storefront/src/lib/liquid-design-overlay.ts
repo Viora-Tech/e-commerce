@@ -244,6 +244,17 @@ export function pointedElement(event: MouseEvent): Element | null {
   return under.find((el) => el !== target && holds(el, x, y)) ?? target
 }
 
+/** A block picked in Layers that a marquee's cut-off row hides: the row scrolls it to the middle. */
+export function revealInRow(el: HTMLElement | null): void {
+  const row = el?.closest<HTMLElement>('[data-kit-row]')
+  const box = boxOf(el)
+  if (!row || !box || el === row) return
+  const view = row.getBoundingClientRect()
+  if (box.left >= view.left && box.right <= view.right) return
+  const left = box.left + box.width / 2 - (view.left + view.width / 2)
+  row.scrollBy({ left, behavior: 'smooth' })
+}
+
 /** The nested group or block of a Blocks theme section under the pointer, by its id. */
 export function nestedBlockAt(target: EventTarget | null): string | null {
   const el = target instanceof Element ? target : null
@@ -452,8 +463,10 @@ export function createDesignOverlay(
       schedule()
     },
     setSelected(id, blockId = null) {
+      const block = id ? blockId : null
+      if (block && block !== selectedBlock) revealInRow(outlineTarget(doc, id, block))
       selectedId = id
-      selectedBlock = id ? blockId : null
+      selectedBlock = block
       schedule()
     },
     setEnabled(on) {

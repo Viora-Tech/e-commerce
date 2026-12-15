@@ -26,7 +26,8 @@ const MOVING = 'animate-[marquee_var(--kit-duration)_linear_infinite] motion-red
 
 /**
  * A marquee group: its blocks in a row that scrolls past on a loop (logos, announcements,
- * reviews). In the editor and under reduced motion it stands still and is drawn once.
+ * reviews). In the editor and under reduced motion it stands still and is drawn once:
+ * the editor shows the same cut-off row, and scrolls it to a block picked in Layers.
  */
 export default function KitMarquee({
   id,
@@ -57,8 +58,13 @@ export default function KitMarquee({
   )
 
   return editing ? (
-    <div data-block-id={id} style={style}>
-      <Content className={cx(COPY, 'flex-wrap')} minEmptyHeight={64} />
+    <div
+      data-block-id={id}
+      data-kit-row=""
+      className={cx('flex overflow-x-auto [scrollbar-width:none]', softEdges && SOFT_EDGES.root)}
+      style={style}
+    >
+      <Content className={cx(COPY, 'min-w-full')} minEmptyHeight={64} />
     </div>
   ) : (
     <div

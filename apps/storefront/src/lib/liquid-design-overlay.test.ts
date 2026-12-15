@@ -6,6 +6,7 @@ import {
   nestedBlockAt,
   outlineTarget,
   pointedElement,
+  revealInRow,
 } from './liquid-design-overlay'
 
 function page() {
@@ -55,6 +56,24 @@ describe('a product card under its stretched name link', () => {
     }
     expect(at(50)).toBe('a')
     expect(at(10)).toBe('price')
+  })
+})
+
+describe('a block in a marquee row', () => {
+  it('is scrolled to the middle of the row only when cut off', () => {
+    document.body.innerHTML =
+      '<div id="row" data-kit-row=""><i id="in"></i><i id="cut"></i></div><i id="out"></i>'
+    const el = (id: string) => document.getElementById(id) as HTMLElement
+    const scrollBy = vi.fn()
+    Object.assign(el('row'), { scrollBy })
+    el('row').getBoundingClientRect = () => new DOMRect(0, 0, 300, 40)
+    el('in').getBoundingClientRect = () => new DOMRect(10, 0, 100, 40)
+    el('cut').getBoundingClientRect = () => new DOMRect(600, 0, 100, 40)
+    revealInRow(el('in'))
+    revealInRow(el('out'))
+    expect(scrollBy).not.toHaveBeenCalled()
+    revealInRow(el('cut'))
+    expect(scrollBy).toHaveBeenCalledWith({ left: 500, behavior: 'smooth' })
   })
 })
 

@@ -9,6 +9,7 @@ import { blocksSectionsContent as sc } from '../data/blocks-theme-sections'
 import {
   block,
   C,
+  designId,
   inSection,
   isEditing,
   L,
@@ -81,8 +82,22 @@ export function blocksMediaLeaves(): Record<string, ComponentConfig> {
         },
       },
       { ...IMAGE_DEFAULTS, ...leafDefaults(false), width: 'fill' },
-      ({ puck, image, phoneImage, ratio, fit, radius, href, priority, sizes, height, quiet }) => (
+      ({
+        puck,
+        id,
+        image,
+        phoneImage,
+        ratio,
+        fit,
+        radius,
+        href,
+        priority,
+        sizes,
+        height,
+        quiet,
+      }) => (
         <BlocksImage
+          blockId={designId(puck, id)}
           image={image as BlocksImageSource}
           phoneImage={phoneImage as BlocksImageSource}
           ratio={ratio as ImageRatio}
