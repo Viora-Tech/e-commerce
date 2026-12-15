@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest'
-import { nestedBlockAt, outlineTarget } from './liquid-design-overlay'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createDesignOverlay, nestedBlockAt, outlineTarget } from './liquid-design-overlay'
 
 function page() {
   document.body.innerHTML = `
@@ -29,5 +29,49 @@ describe('canvas outline for nested Blocks theme blocks', () => {
     expect(nestedBlockAt(doc.getElementById('link'))).toBe('help')
     expect(nestedBlockAt(doc.querySelector('footer'))).toBeNull()
     expect(nestedBlockAt(doc.getElementById('plain'))).toBeNull()
+  })
+})
+
+describe('canvas outline size', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('follows the selected section when it grows and the page does not', () => {
+    const observed = new Set<Element>()
+    let resized = () => {}
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(run: () => void) {
+          resized = run
+        }
+        observe = (el: Element) => observed.add(el)
+        unobserve = (el: Element) => observed.delete(el)
+        disconnect = () => observed.clear()
+      },
+    )
+    vi.stubGlobal('requestAnimationFrame', (run: () => void) => {
+      run()
+      return 0
+    })
+    const doc = page()
+    const footer = doc.querySelector('footer') as HTMLElement
+    const hero = doc.getElementById('shopify-section-hero') as HTMLElement
+    let height = 60
+    footer.getBoundingClientRect = () => new DOMRect(0, 0, 800, height)
+    const overlay = createDesignOverlay(doc, () => {})
+    overlay.setEnabled(true)
+    overlay.setSelected('bf')
+    // The wrapper has no box of its own: the footer inside it is what is watched.
+    expect(observed.has(footer)).toBe(true)
+    const outlined = (px: number) =>
+      [...doc.querySelectorAll<HTMLElement>('div')].some((el) => el.style.height === `${px}px`)
+    expect(outlined(60)).toBe(true)
+    height = 104
+    resized()
+    expect(outlined(104)).toBe(true)
+
+    overlay.setSelected('hero')
+    expect(observed.has(footer)).toBe(false)
+    expect(observed.has(hero)).toBe(true)
   })
 })

@@ -222,6 +222,17 @@ export function boxOf(el: Element | null | undefined): DOMRect | null {
   return new DOMRect(left, top, right - left, bottom - top)
 }
 
+/**
+ * The elements whose size is `el`'s on-screen size: itself, or its children's boxes when it has
+ * none of its own (`display: contents`), as `boxOf` measures it.
+ */
+export function boxElements(el: Element | null | undefined): Element[] {
+  if (!el) return []
+  const view = el.ownerDocument.defaultView
+  if (view?.getComputedStyle(el).display !== 'contents') return [el]
+  return [...el.children].flatMap((child) => boxElements(child))
+}
+
 /** Puts an outline on a section's on-screen box; false when it is not on the page. */
 function place(frame: HTMLElement, el: HTMLElement | null): DOMRect | null {
   const rect = boxOf(el)
@@ -274,6 +285,16 @@ export function createDesignOverlay(
 
   const name = (id: string) => sections.get(id)?.name || copy.section
 
+  // A section can change size while the page keeps its own (a short page whose main part fills the
+  // rest, a header whose menu moves to its own row), so the outlined boxes are watched too.
+  let watched: Element[] = []
+  const watch = (next: Element[]) => {
+    if (next.length === watched.length && next.every((el, i) => el === watched[i])) return
+    for (const el of watched) if (!next.includes(el)) resize.unobserve(el)
+    for (const el of next) if (!watched.includes(el)) resize.observe(el)
+    watched = next
+  }
+
   const draw = () => {
     frameReq = 0
     const sameAsSelected = hoverId === selectedId && hoverBlock === selectedBlock
@@ -283,6 +304,16 @@ export function createDesignOverlay(
       selected.frame,
       enabled ? outlineTarget(doc, selectedId, selectedBlock) : null,
     )
+    watch([
+      ...new Set(
+        enabled
+          ? [
+              ...boxElements(outlineTarget(doc, selectedId, selectedBlock)),
+              ...boxElements(sectionEl(doc, hoverId)),
+            ]
+          : [],
+      ),
+    ])
     if (!rect) {
       tools.bar.style.display = 'none'
     } else {
