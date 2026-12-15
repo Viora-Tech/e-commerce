@@ -33,6 +33,26 @@ describe('cssProblem', () => {
     })
   })
 
+  it('finds a forgotten ; before a line that also lost its :', () => {
+    expect(section('h2 {\n  color: red\n  font-size 2rem;\n}')).toEqual({
+      line: 2,
+      kind: 'semicolon',
+      near: 'red',
+    })
+    expect(section('h2 {\n  color: red;\n  font-size 2rem\n}')).toMatchObject({
+      line: 3,
+      kind: 'colon',
+    })
+    for (const css of [
+      'a { background: url(x.png)\n  top left / cover; }',
+      'a { transition: color 0.2s,\n  opacity 0.2s; }',
+      'a { will-change: transform,\n  opacity; }',
+      'a { box-shadow: 0 0 1px red,\n  inset 0 0 1px blue; }',
+      'a { box-shadow: 0 0 1px red\n  inset; }',
+    ])
+      expect(section(css), css).toBeNull()
+  })
+
   it('finds braces, quotes, comments, colons, values and plain words', () => {
     expect(section('h2 {\n  color: red;')).toMatchObject({ line: 1, kind: 'unclosed' })
     expect(section('h2 { color: red; }\n}')).toMatchObject({ line: 2, kind: 'extra' })

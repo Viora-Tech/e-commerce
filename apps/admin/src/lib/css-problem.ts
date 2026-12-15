@@ -17,6 +17,9 @@ const STARTS_PROPERTY = /^(--[\w-]+|-?[a-z][a-z-]*)\s*:(?!:)/i
 /** `color: red`, not the selector `a:hover`: a value sits after a space. */
 const IS_DECLARATION = /^(--[\w-]+|-?[a-z][a-z-]*)\s*:\s+\S/i
 
+/** Values that list property names or areas over several lines, so a bare word is no mistake. */
+const LIST_VALUE = /^(transition|will-change|grid|font)/i
+
 const lastWord = (text: string) => text.trim().split(/\s+/).at(-1) ?? ''
 
 /** Comments blanked out (line breaks kept) and quoted text masked, or the one left open. */
@@ -61,12 +64,23 @@ function linesOf(text: string, line: number): Line[] {
   return lines
 }
 
+/**
+ * A property written without its `:` (`color red`), by the names merchants use most. Not `top`,
+ * `left` and the like: a `background` over two lines can start its second one with them.
+ */
+const FORGOT_COLON =
+  /^(--[\w-]+|(?:background|border|margin|padding|font|text|letter|line|max|min|grid|flex|align|justify|object|box|white|word|z|row|column|overflow|transition|animation|outline|list|aspect)(?:-[a-z]+)+|color|background|border|margin|padding|font|width|height|display|position|opacity|gap|inset|transform|transition|animation|overflow|cursor|visibility|filter)\s+[^:]+$/i
+
 /** A line that a new property follows without a `;` between them. */
 function missingSemicolon(lines: Line[], nextIsRule: boolean): CssProblem | null {
   for (const [i, { text, line }] of lines.entries()) {
     const next = lines[i + 1]
     if (!next || text.endsWith(',') || !IS_DECLARATION.test(lines[0]?.text ?? '')) continue
-    if (STARTS_PROPERTY.test(next.text) || (nextIsRule && i === lines.length - 2))
+    if (
+      STARTS_PROPERTY.test(next.text) ||
+      (FORGOT_COLON.test(next.text) && !LIST_VALUE.test(lines[0]?.text ?? '')) ||
+      (nextIsRule && i === lines.length - 2)
+    )
       return { line, kind: 'semicolon', near: lastWord(text) }
   }
   return null
