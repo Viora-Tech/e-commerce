@@ -27,6 +27,11 @@ describe('canvas outline for nested Blocks theme blocks', () => {
     expect(outlineTarget(doc, 'bf', null)?.id).toBe('shopify-section-bf')
     expect(outlineTarget(doc, 'bf', 'bf')?.id).toBe('shopify-section-bf')
     expect(outlineTarget(doc, 'bf', 'gone')?.id).toBe('shopify-section-bf')
+    // A grid's one card, drawn per product: the one pointed at.
+    const help = doc.querySelector('nav')
+    const twin = help?.cloneNode(true) as HTMLElement
+    help?.after(twin)
+    expect(outlineTarget(doc, 'bf', 'help', twin.firstElementChild)).toBe(twin)
     // Other sections' list blocks keep the section outline.
     expect(outlineTarget(doc, 'hero', 'slide')?.id).toBe('shopify-section-hero')
   })

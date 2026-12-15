@@ -106,6 +106,9 @@ export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDes
     let signatures: DesignModeState['blocks']
     let hovered: string | null = null
     let hoveredBlock: string | null = null
+    /** The block's own element under the pointer, and the one last clicked (cards repeat ids). */
+    let hoveredEl: Element | null = null
+    let clicked: Element | null = null
     let queue = Promise.resolve()
     const post = (message: object) => window.parent.postMessage(message, adminOrigin)
     const overlay = createDesignOverlay(
@@ -184,7 +187,7 @@ export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDes
       overlay.setSections(
         new Map(named.map((s) => [s.id, { name: s.name ?? '', locked: s.locked === true }])),
       )
-      overlay.setSelected(next, state.selected?.blockId ?? null)
+      overlay.setSelected(next, state.selected?.blockId ?? null, clicked)
     }
 
     const apply = async (state: DesignModeState) => {
@@ -222,6 +225,7 @@ export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDes
       overlay.setSelected(
         state.selected?.sectionId ?? null,
         isOwn(state.selected) ? (state.selected?.blockId ?? null) : null,
+        clicked,
       )
     }
 
@@ -247,10 +251,12 @@ export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDes
     // selected only selects it, and nothing on the page sees it (Shopify's first click).
     const handleSelectClick = (event: MouseEvent) => {
       if (inOverlay(event.target)) return
-      const hit = clickTarget(pointedElement(event), signatures)
+      const target = pointedElement(event)
+      const hit = clickTarget(target, signatures)
       if (clickIntent(hit, selected, inspector) !== 'select' || !hit) return
       event.preventDefault()
       event.stopImmediatePropagation()
+      clicked = target
       post({ type: 'theme-design:clicked', ...hit })
     }
     // Otherwise the click works as on the store; a link opens its page here with the preview kept.
@@ -285,10 +291,14 @@ export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDes
       if (!inspector) return
       const id = inOverlay(event.target) ? hovered : sectionIdAt(event.target)
       // Our own sections: the nested group or block under the pointer gets the outline.
-      const block = !inOverlay(event.target) ? nestedBlockAt(pointedElement(event)) : hoveredBlock
-      if (id === hovered && block === hoveredBlock) return
+      const over = !inOverlay(event.target)
+      const el = over ? pointedElement(event) : hoveredEl
+      const block = over ? nestedBlockAt(el) : hoveredBlock
+      const own = el?.closest('[data-block-id]') ?? null
+      if (id === hovered && own === hoveredEl) return
       hoveredBlock = block
-      overlay.setHover(id, block)
+      hoveredEl = own
+      overlay.setHover(id, block, own)
       if (id === hovered) return
       hovered = id
       post({ type: 'theme-design:hovered', sectionId: id })
@@ -308,6 +318,7 @@ export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDes
       if (hovered === null) return
       hovered = null
       hoveredBlock = null
+      hoveredEl = null
       overlay.setHover(null)
       post({ type: 'theme-design:hovered', sectionId: null })
     }

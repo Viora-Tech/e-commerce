@@ -30,8 +30,8 @@ export type DesignOverlay = {
   /** The names and one-per-page flags the editor sent, by Shopify section id. */
   setSections: (sections: ReadonlyMap<string, SectionInfo>) => void
   /** `blockId`: a Blocks theme group or block inside the section, outlined instead of it. */
-  setHover: (sectionId: string | null, blockId?: string | null) => void
-  setSelected: (sectionId: string | null, blockId?: string | null) => void
+  setHover: (sectionId: string | null, blockId?: string | null, near?: Element | null) => void
+  setSelected: (sectionId: string | null, blockId?: string | null, near?: Element | null) => void
   /** Inspector off: nothing is drawn. */
   setEnabled: (on: boolean) => void
   destroy: () => void
@@ -213,19 +213,21 @@ const NESTED_ROOT = '[data-bk-root]'
 
 /**
  * What an outline goes round: a nested group or block of a Blocks theme section when one is
- * picked and on the page, else the section.
+ * picked and on the page, else the section. A grid draws its one card tree for every product, so
+ * the same block is there many times: `near` (what was pointed at or clicked) says which one.
  */
 export function outlineTarget(
   doc: Document,
   sectionId: string | null,
   blockId: string | null,
+  near: Element | null = null,
 ): HTMLElement | null {
   const section = sectionEl(doc, sectionId)
   if (!section || !blockId || blockId === sectionId) return section
-  return (
-    section.querySelector<HTMLElement>(`${NESTED_ROOT} [data-block-id="${CSS.escape(blockId)}"]`) ??
-    section
-  )
+  const name = `[data-block-id="${CSS.escape(blockId)}"]`
+  const own = near?.isConnected ? near.closest<HTMLElement>(name) : null
+  if (own && section.contains(own)) return own
+  return section.querySelector<HTMLElement>(`${NESTED_ROOT} ${name}`) ?? section
 }
 
 const holds = (el: Element, x: number, y: number) =>
@@ -329,8 +331,10 @@ export function createDesignOverlay(
   let sections: ReadonlyMap<string, SectionInfo> = new Map()
   let hoverId: string | null = null
   let hoverBlock: string | null = null
+  let hoverNear: Element | null = null
   let selectedId: string | null = null
   let selectedBlock: string | null = null
+  let selectedNear: Element | null = null
   let enabled = true
   let frameReq = 0
   // A picked nested block is what the toolbar acts on (the editor finds it at any depth).
@@ -364,16 +368,16 @@ export function createDesignOverlay(
     frameReq = 0
     const sameAsSelected = hoverId === selectedId && hoverBlock === selectedBlock
     const showHover = enabled && hoverId !== null && !sameAsSelected
-    place(hover.frame, showHover ? outlineTarget(doc, hoverId, hoverBlock) : null)
+    place(hover.frame, showHover ? outlineTarget(doc, hoverId, hoverBlock, hoverNear) : null)
     const rect = place(
       selected.frame,
-      enabled ? outlineTarget(doc, selectedId, selectedBlock) : null,
+      enabled ? outlineTarget(doc, selectedId, selectedBlock, selectedNear) : null,
     )
     watch([
       ...new Set(
         enabled
           ? [
-              ...boxElements(outlineTarget(doc, selectedId, selectedBlock)),
+              ...boxElements(outlineTarget(doc, selectedId, selectedBlock, selectedNear)),
               ...boxElements(sectionEl(doc, hoverId)),
             ]
           : [],
@@ -457,16 +461,18 @@ export function createDesignOverlay(
       sections = next
       schedule()
     },
-    setHover(id, blockId = null) {
+    setHover(id, blockId = null, near = null) {
       hoverId = id
       hoverBlock = id ? blockId : null
+      hoverNear = near
       schedule()
     },
-    setSelected(id, blockId = null) {
+    setSelected(id, blockId = null, near = null) {
       const block = id ? blockId : null
-      if (block && block !== selectedBlock) revealInRow(outlineTarget(doc, id, block))
+      if (block && block !== selectedBlock) revealInRow(outlineTarget(doc, id, block, near))
       selectedId = id
       selectedBlock = block
+      selectedNear = near
       schedule()
     },
     setEnabled(on) {
