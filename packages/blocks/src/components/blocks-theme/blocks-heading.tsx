@@ -7,17 +7,22 @@ export type BlocksHeadingProps = {
   text: ReactNode
   /** Typography preset: Heading 1 to 6 set the tag and size, Paragraph a plain line. */
   size: TypePreset
+  /** In capitals, whatever the theme does with this heading. */
+  caps?: boolean | undefined
 }
 
 /** A heading in the theme's heading font. */
-export default function BlocksHeading({ id, text, size }: BlocksHeadingProps) {
+export default function BlocksHeading({ id, text, size, caps }: BlocksHeadingProps) {
   // Render logic
   const preset = presetOf(size, 'h3')
   const Tag = preset
   if (!text) return null
 
   return (
-    <Tag data-block-id={id} className={`${BK.heading} ${HEADING_SIZE[preset]}`}>
+    <Tag
+      data-block-id={id}
+      className={`${BK.heading} ${HEADING_SIZE[preset]}${caps ? ' uppercase!' : ''}`}
+    >
       {text}
     </Tag>
   )

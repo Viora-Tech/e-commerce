@@ -417,6 +417,8 @@ export const HEADING_SIZE = {
 export const TEXT_LOOK = {
   normal: '',
   lead: 'text-base leading-normal font-normal',
+  /** As `lead` with more air between the lines, for a paragraph of several. */
+  reading: 'text-base leading-[1.6] font-normal',
   caption: 'text-xs leading-normal font-normal tracking-[0.08em] uppercase',
   compact: 'text-sm leading-normal font-normal [&_strong]:font-semibold!',
   eyebrow:

@@ -63,6 +63,12 @@ export const GRID_COLUMNS: Record<number, string> = {
   5: 'md:grid-cols-3 lg:grid-cols-5',
   6: 'md:grid-cols-4 lg:grid-cols-6',
 }
+/** Hairlines between the cells: every cell draws its top and left one, the outer ones cut off. */
+export const GRID_LINES =
+  '-mt-px! -ml-px! w-[calc(100%_+_1px)]! [&>*]:border-(--border)! [&>*]:[border-style:solid]! [&>*]:[border-width:0.0625rem_0_0_0.0625rem]!'
+/** The pointed-at cell stays clear while the others go soft. */
+export const GRID_DIM =
+  'hover:[&>*:not(:hover)]:opacity-45 hover:[&>*:not(:hover)]:blur-[0.125rem] motion-safe:[&>*]:transition-[filter,opacity] motion-safe:[&>*]:duration-350'
 export const GRID_PHONE: Record<number, string> = { 1: 'grid-cols-1', 2: 'grid-cols-2' }
 
 /** A carousel: one row that scrolls sideways and snaps, cards a set share of the width. */
@@ -107,6 +113,10 @@ export const IMAGE = {
   cover: '[&_img]:object-cover',
   contain: '[&_img]:object-contain',
   rounded: 'rounded-(--radius)',
+  // A logo: one height, its own width.
+  logo: 'block w-fit max-w-full no-underline [&_img]:block [&_img]:h-(--bk-image-height)! [&_img]:w-auto! [&_img]:max-w-full [&_img]:object-contain',
+  quiet:
+    '[&_img]:opacity-75 [&_img]:grayscale motion-safe:[&_img]:transition-[filter,opacity] motion-safe:[&_img]:duration-200 hover:[&_img]:opacity-100 hover:[&_img]:grayscale-0 [a:hover_&_img]:opacity-100 [a:hover_&_img]:grayscale-0',
   empty:
     'flex aspect-[4/3] w-full flex-col items-center justify-center gap-2 rounded-(--radius) bg-(--muted) text-sm text-(--muted-foreground) [&_svg]:size-8',
 }

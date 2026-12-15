@@ -86,16 +86,21 @@ export function blocksExtraLeaves(options: Options): Record<string, ComponentCon
             ]),
           ),
           gap: inSection(S.layout, px(sc.fields.gap, 96)),
+          // Added later with no default: a grid saved before them draws the same.
+          lines: inSection(S.appearance, yesNo(sc.fields.gridLines)),
+          dimOthers: inSection(S.appearance, yesNo(sc.fields.dimOthers)),
         },
       },
       { content: [], columns: 3, phoneColumns: '1', gap: 24 },
-      ({ id, content, columns, phoneColumns, gap }) => (
+      ({ id, content, columns, phoneColumns, gap, lines, dimOthers }) => (
         <BlocksGrid
           id={id as string}
           content={content}
           columns={columns as number}
           phoneColumns={Number(phoneColumns)}
           gap={gap as number}
+          lines={lines === true}
+          dimOthers={dimOthers === true}
         />
       ),
     ),

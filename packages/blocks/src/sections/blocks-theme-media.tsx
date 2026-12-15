@@ -67,6 +67,9 @@ export function blocksMediaLeaves(): Record<string, ComponentConfig> {
               ['contain', sc.fields.contain],
             ]),
           ),
+          // Added later with no default, as Grey until pointed at.
+          height: L({ type: 'number', label: sc.fields.setHeight, min: 0, max: 400 }),
+          quiet: inSection(S.appearance, yesNo(sc.fields.quiet)),
           radius: inSection(
             S.appearance,
             segments(sc.fields.corners, [
@@ -78,7 +81,7 @@ export function blocksMediaLeaves(): Record<string, ComponentConfig> {
         },
       },
       { ...IMAGE_DEFAULTS, ...leafDefaults(false), width: 'fill' },
-      ({ puck, image, phoneImage, ratio, fit, radius, href, priority, sizes }) => (
+      ({ puck, image, phoneImage, ratio, fit, radius, href, priority, sizes, height, quiet }) => (
         <BlocksImage
           image={image as BlocksImageSource}
           phoneImage={phoneImage as BlocksImageSource}
@@ -88,6 +91,8 @@ export function blocksMediaLeaves(): Record<string, ComponentConfig> {
           href={(href as string) || undefined}
           priority={priority === true}
           sizes={typeof sizes === 'string' && sizes ? sizes : undefined}
+          height={typeof height === 'number' ? height : undefined}
+          quiet={quiet === true}
           editing={isEditing(puck)}
         />
       ),

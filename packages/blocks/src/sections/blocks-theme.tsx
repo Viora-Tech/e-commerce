@@ -167,6 +167,7 @@ export function blocksThemeSections(
           keepWidth: inSection(S.size, yesNo(f.keepWidth)),
           phonePadding: inSection(S.size, px(f.phonePadding)),
           phoneGap: inSection(S.size, px(f.phoneGap, 96)),
+          phoneCenter: inSection(S.size, yesNo(f.phoneCenter)),
         },
         after: {
           borderStyle: inSection(
@@ -196,7 +197,14 @@ export function blocksThemeSections(
 
     BlocksHeading: block(
       'BlocksHeading',
-      { fields: { text: C(inlineText(f.text)), ...leafLayout(true), size: preset() } },
+      {
+        fields: {
+          text: C(inlineText(f.text)),
+          ...leafLayout(true),
+          size: preset(),
+          caps: inSection(S.layout, yesNo(f.caps)),
+        },
+      },
       { text: copy.defaults.heading, ...leafDefaults(true), size: 'h3' },
       ({ puck: _puck, ...p }) => <BlocksHeading {...(p as unknown as BlocksHeadingProps)} />,
     ),
@@ -223,6 +231,7 @@ export function blocksThemeSections(
               ['normal', f.normal],
               ['compact', f.compact],
               ['lead', f.lead],
+              ['reading', f.reading],
               ['caption', f.caption],
               ['eyebrow', f.eyebrow],
             ]),

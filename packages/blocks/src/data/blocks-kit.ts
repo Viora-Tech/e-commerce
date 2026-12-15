@@ -154,6 +154,7 @@ export const blocksKitContent = {
     halfScreen: 'Half the screen',
     fullScreen: 'Full screen',
     lines: 'Lines above and below',
+    crest: 'Rounded top corners',
     stockCollection: 'Collection to count (its handle, like all)',
     stockText: 'Text ({count} is the number)',
     counts: 'Counts',

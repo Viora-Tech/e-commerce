@@ -16,6 +16,8 @@ export type BlocksGroupProps = GroupLayoutProps & {
   phonePadding?: number | undefined
   /** Space between its blocks on a phone (px); blank keeps the gap. */
   phoneGap?: number | undefined
+  /** On a phone its blocks and their words sit in the middle, across the whole width. */
+  phoneCenter?: boolean | undefined
   /** A thicker quiet line down its left edge, over its border. */
   stripe?: boolean | undefined
   /** A light in the accent colour that keeps going round its edge. */
@@ -28,6 +30,7 @@ const PHONE_PADDING = {
   left: 'max-md:pl-(--bk-phone-pad)!',
   right: 'max-md:pr-(--bk-phone-pad)!',
 }
+const PHONE_CENTER = 'max-md:items-center! max-md:text-center'
 const PHONE_GAP = 'max-md:gap-(--bk-phone-gap)!'
 
 /** The phone space as a rem variable and the classes for the sides it replaces; none if unset. */
@@ -61,6 +64,7 @@ export default function BlocksGroup({
   keepWidth,
   phonePadding,
   phoneGap,
+  phoneCenter,
   stripe,
   beam,
   ...layout
@@ -72,6 +76,7 @@ export default function BlocksGroup({
   const extra = [
     frosted ? FROSTED : '',
     keepWidth ? 'shrink-0' : '',
+    phoneCenter ? 'max-md:max-w-none!' : '',
     phone?.className ?? '',
     stripe ? STRIPE : '',
     beam ? BEAM : '',
@@ -85,10 +90,13 @@ export default function BlocksGroup({
     typeof phoneGap === 'number'
       ? ({ '--bk-phone-gap': `${clamp(phoneGap) / 16}rem` } as CSSProperties)
       : null
+  const flow = [inner.className, gap ? PHONE_GAP : '', phoneCenter ? PHONE_CENTER : '']
+    .filter(Boolean)
+    .join(' ')
   const href = safeHref(link)
   const body = (
     <Content
-      className={gap ? `${inner.className} ${PHONE_GAP}` : inner.className}
+      className={flow}
       style={gap ? { ...inner.style, ...gap } : inner.style}
       minEmptyHeight={48}
     />

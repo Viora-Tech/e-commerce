@@ -44,7 +44,7 @@ export function latestDrop(p: LiquidProps, ctx: Ctx): Node {
     ...(kicker ? [n('BlocksText', { body: para(kicker), look: 'caption' })] : []),
     n('BlocksProductTitle', { size: 'heading', level: 'h2' }),
     n('BlocksProductPrice', { showSaving: false, showTaxNote: false, plain: true }),
-    ...(blurb ? [n('BlocksText', { body: blurb, look: 'lead' })] : []),
+    ...(blurb ? [n('BlocksText', { body: blurb, look: 'reading' })] : []),
     ...(specs.length
       ? [
           n(

@@ -39,7 +39,8 @@ export function blocksKitSection() {
           ]),
         ),
         lines: L(yesNo(kf.lines)),
-        // Added later with no default: a section saved before it is always drawn.
+        // Added later with no default: a section saved before them draws the same.
+        crest: L(yesNo(kf.crest)),
         needsReviews: C(yesNo(kf.needsReviews)),
         ...shape.after,
       },

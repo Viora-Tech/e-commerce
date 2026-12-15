@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 import { asSlot } from '../../slot-types'
-import { GRID_COLUMNS, GRID_PHONE } from './blocks-commerce-styles'
+import { GRID_COLUMNS, GRID_DIM, GRID_LINES, GRID_PHONE } from './blocks-commerce-styles'
 
 type BlocksGridProps = {
   id?: string | undefined
@@ -9,6 +9,10 @@ type BlocksGridProps = {
   phoneColumns?: number | undefined
   /** Gap between items, px. */
   gap?: number | undefined
+  /** Hairlines between the cells (with no gap). */
+  lines?: boolean | undefined
+  /** Pointing at one cell softens the others. */
+  dimOthers?: boolean | undefined
 }
 
 /**
@@ -21,17 +25,24 @@ export default function BlocksGrid({
   columns = 3,
   phoneColumns = 1,
   gap = 24,
+  lines,
+  dimOthers,
 }: BlocksGridProps) {
   // Render logic
   const Content = asSlot(content)
   const cols = Math.min(6, Math.max(1, Math.round(columns)))
   const phone = phoneColumns === 2 ? 2 : 1
+  const extra = `${lines ? ` ${GRID_LINES}` : ''}${dimOthers ? ` ${GRID_DIM}` : ''}`
   const style = { '--grid-gap': `${Math.min(gap, 96) / 16}rem` } as CSSProperties
 
   return (
-    <div data-block-id={id} data-slot="blocks-grid" className="w-full">
+    <div
+      data-block-id={id}
+      data-slot="blocks-grid"
+      className={lines ? 'w-full overflow-hidden' : 'w-full'}
+    >
       <Content
-        className={`grid w-full gap-(--grid-gap) ${GRID_PHONE[phone]} ${GRID_COLUMNS[cols]}`}
+        className={`grid w-full gap-(--grid-gap) ${GRID_PHONE[phone]} ${GRID_COLUMNS[cols]}${extra}`}
         style={style}
         minEmptyHeight={96}
       />

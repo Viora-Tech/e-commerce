@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import { blocksSectionsContent as sc } from '../../data/blocks-theme-sections'
 import { safeHref } from '../../slot-types'
 import Picture from '../picture'
@@ -29,6 +30,10 @@ export type BlocksImageProps = {
   priority?: boolean | undefined
   /** The picture's width on the page, for `srcset` (`sizes`); the full page width by default. */
   sizes?: string | undefined
+  /** Drawn this tall (px) at its own width, as a logo is; blank keeps `ratio`. */
+  height?: number | undefined
+  /** Grey and faint until pointed at (it, or the link it sits in). */
+  quiet?: boolean | undefined
   /** In the editor with no picture: a stand-in box and a hint. */
   editing?: boolean | undefined
 }
@@ -47,18 +52,27 @@ export default function BlocksImage({
   href,
   priority = false,
   sizes = '(min-width: 80rem) 80rem, 100vw',
+  height,
+  quiet = false,
   editing = false,
 }: BlocksImageProps) {
   // Render logic
   const url = image?.url?.trim() ?? ''
   const link = href ? safeHref(href) : null
   const shape = IMAGE_RATIO[ratio] ?? ''
+  const tall = typeof height === 'number' && height > 0 ? Math.min(height, 400) : null
+  const style = tall ? ({ '--bk-image-height': `${tall / 16}rem` } as CSSProperties) : undefined
   const className = [
-    IMAGE.box,
-    shape,
-    shape ? IMAGE.shaped : IMAGE.natural,
-    fit === 'contain' ? IMAGE.contain : IMAGE.cover,
-    radius === 'none' ? '' : IMAGE.rounded,
+    ...(tall
+      ? [IMAGE.logo]
+      : [
+          IMAGE.box,
+          shape,
+          shape ? IMAGE.shaped : IMAGE.natural,
+          fit === 'contain' ? IMAGE.contain : IMAGE.cover,
+          radius === 'none' ? '' : IMAGE.rounded,
+        ]),
+    quiet ? IMAGE.quiet : '',
   ]
     .filter(Boolean)
     .join(' ')
@@ -80,7 +94,7 @@ export default function BlocksImage({
       phone={phoneImage?.url ? { ...phoneImage, alt: phoneImage.alt ?? '' } : null}
       alt={image.alt ?? ''}
       sizes={sizes}
-      placeholder={fit !== 'contain'}
+      placeholder={fit !== 'contain' && !tall}
       loading={priority ? 'eager' : 'lazy'}
       fetchPriority={priority ? 'high' : undefined}
     />
@@ -88,14 +102,14 @@ export default function BlocksImage({
 
   if (link) {
     return (
-      <a href={link} data-slot="image" className={className}>
+      <a href={link} data-slot="image" className={className} style={style}>
         {picture}
       </a>
     )
   }
 
   return (
-    <div data-slot="image" className={className}>
+    <div data-slot="image" className={className} style={style}>
       {picture}
     </div>
   )

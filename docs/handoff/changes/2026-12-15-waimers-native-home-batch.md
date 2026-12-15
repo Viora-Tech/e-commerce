@@ -68,9 +68,8 @@ name, and `--live-theme <id>` picks another). Nothing is published.
 
 - `scripts/waimers-native/convert/latest-drop.ts`. No product is chosen on live, so live draws
   nothing and neither does the block tree. With a product chosen on both sides of a throwaway copy
-  it differs by 0.71 % on a computer and 5.26 % on a phone (a two line name is 4 px shorter, and
-  everything under it moves up). With a deadline too, 1.83 % and 11.92 %: the Countdown block's boxes
-  are smaller than the theme's and say d, h, m, s.
+  it differs by 0.7 % on a computer and 2.8 % on a phone, with a deadline too (the Countdown block's
+  new "Big boxes" look).
 - New blocks for inside a Product: `KitProductPicture` (one big picture, the second on hover) and
   `KitProductLink` (a button to whichever product is chosen).
 - New optional settings, defaults draw as before: Group (gap on a phone; the phone's space inside
@@ -96,8 +95,9 @@ name, and `--live-theme <id>` picks another). Nothing is published.
   is pointed at and in the editor, a column on a phone), `KitOrbitItem` (a collection's in stock
   product with a picture, the first or another each day, or one chosen product) and `KitHeadline`
   (one word marked in the accent colour that rolls through other words).
-- The theme picks by the second and never shows a product twice; here each place picks for itself
-  once a day, so two places on the same collection can now and then match.
+- The theme picks by the second; here the products change once a day. The places of one Orbit are
+  looked up together, so a product shows twice only when its collection has no other.
+- In Layers a place is named by its product, else by its collection's title.
 
 ## Reviews showcase
 
@@ -117,6 +117,16 @@ name, and `--live-theme <id>` picks another). Nothing is published.
 - On imported themes our older section stylesheet (`/api/section-styles`) also styles
   `.rs-browser`, so live shows a second shadow and a pill behind "1 / 5" that the theme does not ask
   for. The blocks follow the theme.
+
+## Brand story ("The Glasspad Lab")
+
+- `scripts/waimers-native/convert/brand-lab.ts`. Differs from live by 5.2 % on a computer and 5.9 %
+  on a phone: everything below the heading sits one pixel higher or lower (rounding), and the soft
+  text is the Charcoal scheme's grey instead of 65 to 70 % white.
+- New optional settings, defaults draw as before: Section (rounded top corners), Grid (thin lines
+  between, pointing at one softens the rest), Picture (set height for a logo, grey until pointed
+  at), Group (centre on a phone), Heading (capital letters), Text (larger, airy).
+- The theme's empty "lone fifth brand takes the whole row" rule is left out (the grid has eight).
 
 ## Unsaved edits and `convert-home.ts`
 
