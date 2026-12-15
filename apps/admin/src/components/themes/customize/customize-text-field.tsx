@@ -18,6 +18,8 @@ type CustomizeTextFieldProps = {
     placeholder?: string
     /** The field holds a menu handle (a footer Menu block): pick a store menu. */
     menuPicker?: boolean
+    /** What an empty menu field means ("Main menu from Navigation"); it can then be cleared. */
+    emptyLabel?: string
     /**
      * The field holds a collection handle: pick a collection. `true` (the Product grid): empty
      * means all products; `'pick'` (the Collection card): empty asks for one.
@@ -60,11 +62,17 @@ export default function CustomizeTextField({
     )
   }
 
-  // A footer Menu block's menu: one of the store's menus, its links edited in Content → Menus.
+  // A menu setting: one of the store's menus, its links edited in Content → Menus.
   if (field.menuPicker) {
     return (
       <FieldFrame label={label} htmlFor={id}>
-        <MenuPickerField id={id} value={value} onChange={onChange} readOnly={readOnly} />
+        <MenuPickerField
+          id={id}
+          value={value}
+          onChange={onChange}
+          readOnly={readOnly}
+          emptyLabel={field.emptyLabel}
+        />
       </FieldFrame>
     )
   }

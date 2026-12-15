@@ -265,8 +265,12 @@ export default [
   translation(customizeContent.menuPicker, {
     none: 'मेन्यू चुनें',
     loading: 'मेन्यू लोड हो रहे हैं…',
-    edit: 'मेन्यू बदलें',
-    hint: 'लिंक इसी मेन्यू से आते हैं। इन्हें कंटेंट → मेन्यू में बदलें।',
+    search: 'मेन्यू खोजें',
+    empty: 'कोई मेन्यू नहीं मिला',
+    links: (count: number) => `${count} लिंक`,
+    edit: (name: string) => `${name} बदलें`,
+    create: 'मेन्यू बनाएँ',
+    clear: 'मेन्यू हटाएँ',
   }),
   translation(customizeContent.array, {
     addItem: 'आइटम जोड़ें',

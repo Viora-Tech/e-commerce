@@ -42,7 +42,8 @@ export const headerContent = {
   wishlist: 'Wishlist',
   wishlistHref: '/pages/wishlist',
   fields: {
-    menu: 'Menu handle (blank uses Navigation)',
+    menu: 'Menu',
+    menuEmpty: 'Main menu from Navigation',
     logoPosition: 'Logo position (desktop)',
     sticky: 'Sticky header',
     showWishlist: 'Wishlist link',

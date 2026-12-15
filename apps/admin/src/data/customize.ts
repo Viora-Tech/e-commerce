@@ -615,8 +615,12 @@ export const customizeContent = {
   menuPicker: {
     none: 'Choose a menu',
     loading: 'Loading menus…',
-    edit: 'Edit menu',
-    hint: 'The links come from this menu. Edit them in Content → Menus.',
+    search: 'Search menus',
+    empty: 'No menus match',
+    links: (count: number) => (count === 1 ? '1 link' : `${count} links`),
+    edit: (name: string) => `Edit ${name}`,
+    create: 'Create menu',
+    clear: 'Remove menu',
   },
   /** The store-page canvas on a template with no sections: a box between header and footer. */
   emptyCanvas: {

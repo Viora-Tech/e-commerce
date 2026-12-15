@@ -227,7 +227,17 @@ export function schemaText(value: string | undefined, locale: Record<string, unk
 type FieldHelp = { metadata?: { help?: string | undefined } | undefined }
 
 export type LiquidField =
-  | ({ type: 'text' | 'textarea'; label: string; placeholder?: string | undefined } & FieldHelp)
+  | ({
+      type: 'text' | 'textarea'
+      label: string
+      placeholder?: string | undefined
+      /** The text is a menu, product or collection handle: the editor draws that picker. */
+      menuPicker?: boolean | undefined
+      productPicker?: boolean | undefined
+      collectionPicker?: 'pick' | undefined
+      /** What an empty menu field shows. */
+      emptyLabel?: string | undefined
+    } & FieldHelp)
   | ({
       type: 'number'
       label: string
@@ -361,7 +371,7 @@ function bareSettingField(
     case 'page':
       return { type: 'text', label: `${label} (page handle)` }
     case 'link_list':
-      return { type: 'text', label: `${label} (menu handle)` }
+      return { type: 'text', label, menuPicker: true, emptyLabel: 'No menu' }
     case 'color':
     case 'color_background':
       return { type: 'text', label, placeholder: '#000000' }

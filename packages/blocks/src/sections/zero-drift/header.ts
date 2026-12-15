@@ -60,7 +60,7 @@ const showHide = (label: string) =>
   ({ type: 'radio', label, options: copy.options.showHide }) as const
 
 const FIELDS = {
-  menu: { type: 'text', label: f.menu },
+  menu: { type: 'text', label: f.menu, menuPicker: true, emptyLabel: f.menuEmpty },
   logoPosition: { type: 'select', label: f.logoPosition, options: copy.options.logoPosition },
   sticky: { type: 'select', label: f.sticky, options: copy.options.sticky },
   showWishlist: showHide(f.showWishlist),
