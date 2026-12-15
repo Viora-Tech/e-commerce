@@ -110,12 +110,21 @@ export function blocksMediaLeaves(): Record<string, ComponentConfig> {
               ['large', sc.fields.large],
             ]),
           ),
+          // Added later with no default: an icon saved before them draws the same.
+          plate: L(yesNo(sc.fields.iconPlate)),
+          dot: L(yesNo(sc.fields.iconDot)),
           ...leafLayout(false),
         },
       },
       { icon: 'truck', label: '', size: 'medium', ...leafDefaults(false) },
-      ({ icon, label, size }) => (
-        <BlocksIcon icon={icon as string} label={label as string} size={size as IconSize} />
+      ({ icon, label, size, plate, dot }) => (
+        <BlocksIcon
+          icon={icon as string}
+          label={label as string}
+          size={size as IconSize}
+          plate={plate === true}
+          dot={dot === true}
+        />
       ),
     ),
   }

@@ -9,6 +9,8 @@ type BlocksGridProps = {
   phoneColumns?: number | undefined
   /** Gap between items, px. */
   gap?: number | undefined
+  /** Gap on a phone, px; blank keeps the gap. */
+  phoneGap?: number | undefined
   /** Hairlines between the cells (with no gap). */
   lines?: boolean | undefined
   /** Pointing at one cell softens the others. */
@@ -25,6 +27,7 @@ export default function BlocksGrid({
   columns = 3,
   phoneColumns = 1,
   gap = 24,
+  phoneGap,
   lines,
   dimOthers,
 }: BlocksGridProps) {
@@ -33,7 +36,11 @@ export default function BlocksGrid({
   const cols = Math.min(6, Math.max(1, Math.round(columns)))
   const phone = phoneColumns === 2 ? 2 : 1
   const extra = `${lines ? ` ${GRID_LINES}` : ''}${dimOthers ? ` ${GRID_DIM}` : ''}`
-  const style = { '--grid-gap': `${Math.min(gap, 96) / 16}rem` } as CSSProperties
+  const small = typeof phoneGap === 'number'
+  const style = {
+    '--grid-gap': `${Math.min(gap, 96) / 16}rem`,
+    ...(small ? { '--grid-phone-gap': `${Math.max(0, Math.min(phoneGap, 96)) / 16}rem` } : {}),
+  } as CSSProperties
 
   return (
     <div
@@ -42,7 +49,7 @@ export default function BlocksGrid({
       className={lines ? 'w-full overflow-hidden' : 'w-full'}
     >
       <Content
-        className={`grid w-full gap-(--grid-gap) ${GRID_PHONE[phone]} ${GRID_COLUMNS[cols]}${extra}`}
+        className={`grid w-full gap-(--grid-gap) ${GRID_PHONE[phone]} ${GRID_COLUMNS[cols]}${extra}${small ? ' max-md:gap-(--grid-phone-gap)!' : ''}`}
         style={style}
         minEmptyHeight={96}
       />

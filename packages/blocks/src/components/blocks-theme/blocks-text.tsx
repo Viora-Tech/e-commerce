@@ -8,10 +8,18 @@ export type BlocksTextProps = {
   body: ReactNode | object
   /** Typography preset; Paragraph (muted body copy, the footer's tagline) by default. */
   preset?: TypePreset | undefined
-  /** Paragraph colour: soft (the muted text colour, the default), the text colour or the accent. */
-  tone?: 'muted' | 'full' | 'accent' | undefined
+  /** Paragraph colour: soft (the muted text colour, the default), the text colour the accent or a mix. */
+  tone?: 'muted' | 'full' | 'accent' | 'tint' | undefined
   /** A paragraph's size: larger, small spaced capitals, or smaller bold ones. */
   look?: keyof typeof TEXT_LOOK | undefined
+}
+
+const TONE = {
+  muted: '',
+  full: 'text-(--foreground)',
+  accent: 'text-(--primary)',
+  /** The text colour with a third of the accent in it. */
+  tint: 'text-[color-mix(in_oklab,var(--primary)_35%,var(--foreground))]',
 }
 
 /** Rich text in the theme's body font; a heading preset draws it in the heading font. */
@@ -19,8 +27,7 @@ export default function BlocksText({ id, body, preset, tone, look }: BlocksTextP
   // Render logic
   const type = presetOf(preset, 'p')
   const paragraph = (look && TEXT_LOOK[look]) || HEADING_SIZE.p
-  const colour =
-    tone === 'full' ? 'text-(--foreground)' : tone === 'accent' ? 'text-(--primary)' : BK.muted
+  const colour = (tone && TONE[tone]) || BK.muted
   const classes = type === 'p' ? `${paragraph} ${colour}` : `${BK.heading} ${HEADING_SIZE[type]}`
 
   return (

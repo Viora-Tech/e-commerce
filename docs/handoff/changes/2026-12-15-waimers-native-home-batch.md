@@ -187,6 +187,24 @@ name, and `--live-theme <id>` picks another). Nothing is published.
   of the store's Files. Deleting that theme would lose them.
 
 
+## Community invite ("Join the Waimers Discord")
+
+- `scripts/waimers-native/convert/discord-cta.ts`. Differs from live by under 1 % on a computer and
+  1.5 % on a phone; what is left is the stars, which stand somewhere else on every load.
+- Nothing is read from Discord. There is no member count, on live or here. The green dot on the
+  mark is drawn by the theme and says nothing true about who is online; it is a switch on the Icon.
+- The button takes the Discord address from the theme's social settings when it has none typed, as
+  live does. It is copied at conversion, so a later change there has to be made on the button too.
+- New settings, all off by default, so saved themes draw the same: `KitSection` colour over the
+  picture (dark or the section's own) and small rising stars; Icon on a round plate with a dot;
+  Button glow and "Open in a new tab"; Grid gap on a phone; Text sizes "Light small capitals",
+  "Capitals" and "Small print", and the colour "A touch of accent". Five more icons.
+- Not built: the purple light the theme paints where there is no picture (the conversion stops
+  without one) and its fine film grain.
+- The background picture is missing on this machine (404), so the comparison was also made with the
+  same stand-in picture on both sides in the browser: picture, wash and stars sit alike.
+
+
 ## Unsaved edits and `convert-home.ts`
 
 - The script refused a draft that only the editor had written. `page-edits.ts` now leaves out

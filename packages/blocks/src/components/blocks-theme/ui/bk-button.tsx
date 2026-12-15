@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { linkTarget } from '../../../link'
 import { safeHref } from '../../../slot-types'
 import { BK, BUTTON } from '../blocks-theme-styles'
 
@@ -8,6 +9,8 @@ type BkButtonProps = {
   href?: string | undefined
   type?: 'button' | 'submit' | undefined
   disabled?: boolean | undefined
+  /** Opens the link in a new tab. */
+  newTab?: boolean | undefined
   className?: string | undefined
   children: ReactNode
 }
@@ -21,6 +24,7 @@ export default function BkButton({
   href,
   type = 'button',
   disabled,
+  newTab,
   className,
   children,
 }: BkButtonProps) {
@@ -31,7 +35,7 @@ export default function BkButton({
   const link = safeHref(href)
 
   return link ? (
-    <a href={link} className={classes} data-slot="button">
+    <a href={link} className={classes} data-slot="button" {...linkTarget({ newTab })}>
       {children}
     </a>
   ) : (

@@ -1,6 +1,7 @@
 /** Waimers section converters by Liquid section type (`sections/<type>.liquid`). */
 import { brandLab } from './brand-lab'
 import { categoryPanels } from './category-panels'
+import { discordCta } from './discord-cta'
 import { dropReveal } from './drop-reveal'
 import { dropsTeaser } from './drops-teaser'
 import { featuredCarousel } from './featured-carousel'
@@ -32,4 +33,5 @@ export const CONVERTERS: Record<string, (p: LiquidProps, ctx: Ctx) => Node> = {
   'drop-reveal': dropReveal,
   'notes-series': notesSeries,
   'social-wall': socialWall,
+  'discord-cta': discordCta,
 }

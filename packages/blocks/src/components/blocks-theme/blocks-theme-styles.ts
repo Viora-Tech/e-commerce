@@ -385,6 +385,7 @@ export const BUTTON = {
   line: 'border! border-solid! border-(--foreground)! bg-transparent! text-(--foreground)! hover:bg-(--foreground)! hover:text-(--background)!',
   large: 'h-14! px-6!',
   caps: 'font-(family-name:--font-heading)! uppercase! tracking-[0.01em]!',
+  glow: 'shadow-[0_1.125rem_3.125rem_-1rem_color-mix(in_oklab,var(--primary)_92%,transparent)]',
   link: 'h-auto border-0! bg-transparent! px-0 text-(--foreground)! underline-offset-4 hover:underline',
 }
 
@@ -420,6 +421,14 @@ export const TEXT_LOOK = {
   /** As `lead` with more air between the lines, for a paragraph of several. */
   reading: 'text-base leading-[1.6] font-normal',
   caption: 'text-xs leading-normal font-normal tracking-[0.08em] uppercase',
+  /** A short name in the heading font's capitals, at paragraph size. */
+  label:
+    'font-(family-name:--font-heading) text-sm leading-normal font-medium tracking-[0.01em] uppercase',
+  /** A lighter, slightly larger `eyebrow`. */
+  overline:
+    'font-(family-name:--font-heading) text-xs leading-normal font-medium tracking-[0.12em] uppercase',
+  /** Small print, as written. */
+  small: 'text-xs leading-normal font-normal',
   compact: 'text-sm leading-normal font-normal [&_strong]:font-semibold!',
   eyebrow:
     'font-(family-name:--font-heading) text-[0.6875rem] leading-normal font-semibold tracking-[0.12em] uppercase',

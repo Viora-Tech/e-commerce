@@ -89,6 +89,8 @@ export const blocksSectionsContent = {
     setHeight: 'Set height (for a logo; blank keeps the shape)',
     quiet: 'Grey until pointed at',
     gridLines: 'Thin lines between',
+    iconPlate: 'On a round plate',
+    iconDot: 'Green dot on the plate',
     dimOthers: 'Pointing at one softens the rest',
     icon: 'Icon',
     iconSize: 'Size',

@@ -1,5 +1,6 @@
 import BlocksSectionFrame from '../blocks-theme/blocks-section-frame'
 import type { SectionGroupProps } from '../blocks-theme/blocks-theme-styles'
+import KitStarField from './kit-star-field'
 import { schemeBox } from './scheme'
 
 export type KitSectionProps = SectionGroupProps & {
@@ -10,6 +11,10 @@ export type KitSectionProps = SectionGroupProps & {
   /** A picture filling the section behind its blocks, with a dark wash over it (0 to 90 %). */
   backdrop?: { url?: string; alt?: string } | undefined
   wash: number
+  /** The wash is dark (the default) or the section's own colour. */
+  washTone?: 'dark' | 'page' | undefined
+  /** Small stars rising slowly behind the blocks. */
+  stars?: boolean | undefined
   /** At least this tall, in rem steps (`none` keeps the content's height). */
   minHeight: 'none' | 'half' | 'screen'
   /** A hairline across the full width above and below (a slim strip between two bands). */
@@ -44,6 +49,8 @@ export default function KitSection({
   scheme,
   backdrop,
   wash,
+  washTone,
+  stars,
   minHeight,
   lines,
   crest,
@@ -55,6 +62,7 @@ export default function KitSection({
   const box = schemeBox(scheme)
   const wrap = [box.className, needsReviews && !editing ? WITH_REVIEWS : '', crest ? CREST : '']
   const url = backdrop?.url && PLAIN_URL.test(backdrop.url) ? backdrop.url : null
+  const sky = stars ? <KitStarField /> : null
   const dim = Math.max(0, Math.min(90, Number(wash) || 0)) / 100
 
   return (
@@ -69,10 +77,16 @@ export default function KitSection({
             <div aria-hidden className="absolute inset-0 overflow-hidden">
               <img src={url} alt="" loading="lazy" className="size-full object-cover" />
               {dim > 0 ? (
-                <div className="absolute inset-0 bg-black" style={{ opacity: dim }} />
+                <div
+                  className={`absolute inset-0 ${washTone === 'page' ? 'bg-(--background)' : 'bg-black'}`}
+                  style={{ opacity: dim }}
+                />
               ) : null}
+              {sky}
             </div>
-          ) : null
+          ) : (
+            sky
+          )
         }
         {...layout}
       />

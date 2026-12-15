@@ -9,25 +9,40 @@ type BlocksIconProps = {
   size?: IconSize | undefined
   /** Read out for screen readers; empty: the icon is decoration only. */
   label?: string | undefined
+  /** In a round tinted plate, lifted by a soft accent glow. */
+  plate?: boolean | undefined
+  /** A green dot on the plate's edge, cut out of it as chat apps do. */
+  dot?: boolean | undefined
 }
+
+const PLATE =
+  'relative inline-flex size-14 items-center justify-center rounded-full border-[length:var(--border-width,0.0625rem)] border-[color-mix(in_srgb,var(--foreground)_18%,transparent)] bg-[color-mix(in_srgb,var(--foreground)_8%,transparent)] shadow-[0_0.75rem_2.5rem_-0.875rem_color-mix(in_oklab,var(--primary)_90%,transparent)]'
+const DOT =
+  'absolute right-px bottom-px size-3 rounded-full bg-[#1f9254] shadow-[0_0_0_0.1875rem_var(--background)] motion-safe:animate-pulse'
 
 /**
  * The Blocks theme's Icon: one glyph of the theme's Hugeicons set, in the text colour
  * (`currentColor`), at a small, medium or large size.
  */
-export default function BlocksIcon({ icon, size = 'medium', label = '' }: BlocksIconProps) {
+export default function BlocksIcon({
+  icon,
+  size = 'medium',
+  label = '',
+  plate,
+  dot,
+}: BlocksIconProps) {
   // Render logic
   const body = Object.hasOwn(BLOCKS_ICONS, icon) ? BLOCKS_ICONS[icon] : undefined
 
   // Early returns
   if (!body) return null
 
-  return (
+  const glyph = (
     <svg
       data-slot="icon"
       viewBox="0 0 24 24"
       fill="none"
-      className={`block shrink-0 text-(--foreground) ${ICON_SIZE[size] ?? ICON_SIZE.medium}`}
+      className={`block shrink-0 text-(--foreground) ${plate ? 'size-7' : (ICON_SIZE[size] ?? ICON_SIZE.medium)}`}
       role={label ? 'img' : undefined}
       aria-label={label || undefined}
       aria-hidden={label ? undefined : true}
@@ -35,5 +50,14 @@ export default function BlocksIcon({ icon, size = 'medium', label = '' }: Blocks
       // biome-ignore lint/security/noDangerouslySetInnerHtml: static glyph data from the icon set
       dangerouslySetInnerHTML={{ __html: body }}
     />
+  )
+
+  return plate ? (
+    <span data-slot="icon-plate" className={PLATE}>
+      {glyph}
+      {dot ? <span aria-hidden className={DOT} /> : null}
+    </span>
+  ) : (
+    glyph
   )
 }

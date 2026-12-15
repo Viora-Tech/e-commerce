@@ -12,6 +12,10 @@ export type BlocksButtonProps = {
   caps?: boolean | undefined
   /** As wide as its group on a phone. */
   phoneFull?: boolean | undefined
+  /** A soft light in the accent colour under it. */
+  glow?: boolean | undefined
+  /** Opens its link in a new tab. */
+  newTab?: boolean | undefined
 }
 
 /** A button or link button (shadcn's three looks) on the theme's tokens. */
@@ -23,6 +27,8 @@ export default function BlocksButton({
   size = 'default',
   caps = false,
   phoneFull = false,
+  glow = false,
+  newTab = false,
 }: BlocksButtonProps) {
   // Early returns
   if (!label) return null
@@ -32,13 +38,14 @@ export default function BlocksButton({
     size === 'large' ? BUTTON.large : '',
     caps ? BUTTON.caps : '',
     phoneFull ? 'max-md:w-full' : '',
+    glow ? BUTTON.glow : '',
   ]
     .filter(Boolean)
     .join(' ')
 
   return (
     <div data-block-id={id} className={phoneFull ? 'flex max-md:w-full' : 'flex'}>
-      <BkButton variant={variant} href={href} className={extra || undefined}>
+      <BkButton variant={variant} href={href} newTab={newTab} className={extra || undefined}>
         {label}
       </BkButton>
     </div>
