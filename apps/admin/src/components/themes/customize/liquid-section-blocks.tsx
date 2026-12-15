@@ -40,7 +40,7 @@ const ADD_ROW = cn(LAYER_ADD_ROW, CHROME_FOCUS)
 /**
  * A section's list items under its Layers row (an imported Shopify section's blocks, or the
  * social links, slides and payment methods of our own sections): each item by its own text,
- * draggable, with hide and a ⋯ menu (duplicate, remove), under a blue "⊕ Add block" first row (a
+ * draggable, with hide and a ⋯ menu (duplicate, remove), under a muted "⊕ Add block" first row (a
  * menu when the list allows more than one type), the way a slot's blocks are listed. A hidden item stays
  * listed, dimmed. Clicking one opens its settings alone.
  */

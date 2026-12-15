@@ -40,6 +40,8 @@ import {
   CHROME_ROW,
   CHROME_ROW_HOVER,
   CHROME_ROW_SELECTED,
+  CHROME_ROW_SELECTED_BUTTON,
+  CHROME_ROW_SELECTED_FADE,
   CHROME_ROW_SELECTED_MUTED,
   CHROME_TRANSITION,
 } from '@/lib/customize-chrome'
@@ -55,7 +57,10 @@ type SectionRowProps = {
   name: string
   /** A nested block's content, shown after the name in muted italic ("Text – Get drops first"). */
   detail?: string | null | undefined
+  /** This row is the one picked: filled. False when one of its own items is picked instead. */
   selected: boolean
+  /** Something inside it is picked: its name turns medium weight, the row stays unfilled. */
+  holdsPicked?: boolean | undefined
   /** Its block is under the pointer on the page: the row lights up as on hover. */
   hovered?: boolean | undefined
   /** The pointer entering (true) or leaving (false) the row, to outline its block on the page. */
@@ -82,10 +87,8 @@ type SectionRowProps = {
   onMoveDown?: (() => void) | undefined
 }
 
-/** The row's eye and ⋯ buttons, on a plain row and on the filled selected one. */
+/** The row's eye and ⋯ buttons on a plain row (`CHROME_ROW_SELECTED_BUTTON` on the filled one). */
 const OFF_SELECTED = 'text-muted-foreground hover:text-foreground'
-const ON_SELECTED =
-  'text-primary-foreground/70 hover:bg-primary-foreground/10 hover:text-primary-foreground'
 
 /**
  * One section in the tree, Shopify-style: drag handle, glyph, name, the eye
@@ -98,6 +101,7 @@ export default function SectionRow({
   name,
   detail,
   selected,
+  holdsPicked = false,
   hovered = false,
   onHover,
   locked,
@@ -198,7 +202,7 @@ export default function SectionRow({
           className={cn(
             'flex size-4 shrink-0 items-center justify-center rounded',
             selected
-              ? cn(CHROME_ROW_SELECTED_MUTED, 'hover:text-primary-foreground')
+              ? CHROME_ROW_SELECTED_BUTTON
               : 'text-muted-foreground hover:text-foreground',
             CHROME_FOCUS,
           )}
@@ -243,7 +247,7 @@ export default function SectionRow({
           className={cn(
             'flex h-full min-w-0 flex-1 items-center gap-2 rounded-md pl-0.5 text-left',
             CHROME_FOCUS,
-            hidden && 'text-muted-foreground',
+            hidden && !selected && 'text-muted-foreground',
           )}
         >
           {/* A plain glyph in the text's colour, as Shopify's (no tinted tile). */}
@@ -256,7 +260,7 @@ export default function SectionRow({
               hidden && 'opacity-50',
             )}
           />
-          <span className={cn('truncate', selected && 'font-medium')}>
+          <span className={cn('truncate', (selected || holdsPicked) && 'font-medium')}>
             {name}
             {detail ? (
               <span
@@ -279,7 +283,7 @@ export default function SectionRow({
             // matches the row's own background so the name slides under it.
             'absolute inset-y-0 right-1 items-center bg-linear-to-l via-70% to-transparent pl-6',
             selected
-              ? 'from-primary via-primary'
+              ? CHROME_ROW_SELECTED_FADE
               : hovered
                 ? 'from-[color-mix(in_oklab,var(--muted)_60%,var(--card))] via-[color-mix(in_oklab,var(--muted)_60%,var(--card))]'
                 : 'from-card via-card group-hover:from-[color-mix(in_oklab,var(--muted)_60%,var(--card))] group-hover:via-[color-mix(in_oklab,var(--muted)_60%,var(--card))]',
@@ -289,7 +293,7 @@ export default function SectionRow({
           <Button
             variant="ghost"
             size="icon-sm"
-            className={cn('size-6 rounded-md', selected ? ON_SELECTED : OFF_SELECTED)}
+            className={cn('size-6 rounded-md', selected ? CHROME_ROW_SELECTED_BUTTON : OFF_SELECTED)}
             onClick={onToggleHidden}
             aria-label={eyeLabel}
             title={eyeLabel}
@@ -306,7 +310,7 @@ export default function SectionRow({
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  className={cn('size-6 rounded-md', selected ? ON_SELECTED : OFF_SELECTED)}
+                  className={cn('size-6 rounded-md', selected ? CHROME_ROW_SELECTED_BUTTON : OFF_SELECTED)}
                   aria-label={copy.more(name)}
                   title={copy.more(name)}
                 >

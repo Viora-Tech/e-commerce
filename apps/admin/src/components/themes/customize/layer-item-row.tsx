@@ -27,6 +27,7 @@ import {
   CHROME_ROW,
   CHROME_ROW_HOVER,
   CHROME_ROW_SELECTED,
+  CHROME_ROW_SELECTED_BUTTON,
   CHROME_ROW_SELECTED_MUTED,
   CHROME_TRANSITION,
 } from '@/lib/customize-chrome'
@@ -58,10 +59,6 @@ const PLATFORM_LOGOS: Record<string, typeof InstagramLogo> = {
   facebook: FacebookLogo,
   twitter: XLogo,
 }
-
-/** The eye and ⋯ on the filled selected row. */
-const ICON_ON_SELECTED =
-  'text-primary-foreground/70 hover:bg-primary-foreground/10 hover:text-primary-foreground'
 
 const ICON_BUTTON = cn(
   'flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground',
@@ -121,6 +118,7 @@ export default function LayerItemRow({
         type="button"
         onClick={onSelect}
         aria-label={copy.selectBlock(row.title)}
+        aria-current={active ? 'true' : undefined}
         className={cn(
           'flex h-full min-w-0 flex-1 items-center gap-2 rounded-md pl-0.5 text-left',
           active ? '' : row.hidden ? 'text-muted-foreground/70' : 'text-foreground/85',
@@ -131,7 +129,7 @@ export default function LayerItemRow({
           <span
             aria-hidden
             className={cn(
-              'flex size-5 shrink-0 items-center justify-center rounded-md bg-muted [&>svg]:size-3.5',
+              'flex size-5 shrink-0 items-center justify-center rounded-md bg-muted text-foreground [&>svg]:size-3.5',
               row.hidden && 'opacity-50 grayscale',
             )}
           >
@@ -173,7 +171,7 @@ export default function LayerItemRow({
           onClick={onToggleHidden}
           aria-label={eyeLabel}
           title={eyeLabel}
-          className={cn(ICON_BUTTON, active && ICON_ON_SELECTED)}
+          className={cn(ICON_BUTTON, active && CHROME_ROW_SELECTED_BUTTON)}
         >
           {row.hidden ? (
             <EyeOff aria-hidden className="size-3.5" />
@@ -188,7 +186,7 @@ export default function LayerItemRow({
                 type="button"
                 aria-label={copy.blockMore(row.title)}
                 title={copy.blockMore(row.title)}
-                className={cn(ICON_BUTTON, active && ICON_ON_SELECTED)}
+                className={cn(ICON_BUTTON, active && CHROME_ROW_SELECTED_BUTTON)}
               >
                 <MoreHorizontal aria-hidden className="size-3.5" />
               </button>

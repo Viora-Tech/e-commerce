@@ -87,11 +87,11 @@ export default function AddSectionPopover({
           'focus-visible:[&>*]:opacity-100 data-[popup-open]:[&>*]:opacity-100 hover:[&>*]:opacity-100',
         )}
       >
-        <span className="h-px flex-1 bg-primary opacity-0 transition-opacity duration-150 motion-reduce:transition-none" />
-        <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-card text-primary opacity-0 ring-1 ring-primary transition-opacity duration-150 motion-reduce:transition-none">
+        <span className="h-px flex-1 bg-foreground opacity-0 transition-opacity duration-150 motion-reduce:transition-none" />
+        <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-card text-foreground opacity-0 ring-1 ring-foreground transition-opacity duration-150 motion-reduce:transition-none">
           <Plus aria-hidden className="size-3" />
         </span>
-        <span className="h-px flex-1 bg-primary opacity-0 transition-opacity duration-150 motion-reduce:transition-none" />
+        <span className="h-px flex-1 bg-foreground opacity-0 transition-opacity duration-150 motion-reduce:transition-none" />
       </button>
     ) : slot ? (
       // A container's first row (Shopify): "⊕ Add block" right under its name.

@@ -4,7 +4,9 @@ import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { customizeContent } from '@/data/customize'
+import { CHROME_ROW_SELECTED } from '@/lib/customize-chrome'
 import { getLayerHover, setLayerHover } from '@/lib/customize-layers'
+import { type LiquidBlockFocus, LiquidBlocksContext } from '@/lib/customize-theme-context'
 import SectionTreeItem from './section-tree-item'
 
 const tree = customizeContent.tree
@@ -214,5 +216,49 @@ describe('SectionTreeItem', () => {
     expect(row.className).toContain('bg-muted/60 text-foreground')
     act(() => setLayerHover('other', 'canvas'))
     expect(row.className).not.toContain('bg-muted/60 text-foreground')
+  })
+
+  describe('one filled row', () => {
+    const filled = () =>
+      [...document.querySelectorAll('div')]
+        .filter((el) => CHROME_ROW_SELECTED.split(' ').every((c) => el.classList.contains(c)))
+        .map((el) => el.querySelector('[aria-current="true"]')?.getAttribute('aria-label'))
+
+    function withFocus(focus: LiquidBlockFocus | null) {
+      const props = { zone: 'root:default-zone', group: null, index: 2, count: 4, label: 'Hero' }
+      return (
+        <LiquidBlocksContext.Provider value={{ fields: null, focus, setFocus: () => {} }}>
+          <SectionTreeItem
+            section={hero({
+              slides: [
+                { title: 'Summer', _key: 'a' },
+                { title: 'Winter', _key: 'b' },
+              ],
+            })}
+            {...props}
+            selected
+            locked={false}
+            handle={null}
+            isNew={false}
+          />
+        </LiquidBlocksContext.Provider>
+      )
+    }
+
+    it('fills only the picked item, then only the section on the way back', () => {
+      const { rerender } = render(withFocus({ sectionId: 'hero-1', blockId: 'b' }))
+      expect(filled()).toEqual([tree.selectBlock('Winter')])
+      rerender(withFocus(null))
+      expect(filled()).toEqual([tree.select('Hero')])
+    })
+
+    it('hands the fill back to the section when the item is gone', () => {
+      render(withFocus({ sectionId: 'hero-1', blockId: 'deleted' }))
+      expect(filled()).toEqual([tree.select('Hero')])
+    })
+
+    it('never uses the accent the merchant picked for the admin', () => {
+      expect(CHROME_ROW_SELECTED).not.toContain('primary')
+    })
   })
 })

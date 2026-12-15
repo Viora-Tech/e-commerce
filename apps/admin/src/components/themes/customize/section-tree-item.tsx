@@ -206,8 +206,15 @@ export default function SectionTreeItem({
   const liquidCanAdd = liquidTypes.length > 0 && liquidCanAddBlock(section.props, liquidSchema)
   const hasLiquid = liquidRows.length > 0 || liquidCanAdd
   const hasBlocks = hasItems || zones.length > 0 || hasLiquid
-  const activeBlockId =
-    liquidBlocks.focus?.sectionId === section.props.id ? liquidBlocks.focus.blockId : null
+  // A list item has no Puck selection of its own: its section stays selected underneath. Only
+  // the item's row is filled then; an item that is gone (undone) hands the fill back.
+  const focusedId =
+    selected && liquidBlocks.focus?.sectionId === section.props.id
+      ? liquidBlocks.focus.blockId
+      : null
+  const activeBlockId = [...liquidRows, ...itemRows].some((r) => r.id === focusedId)
+    ? focusedId
+    : null
   const moveOut = parentName
     ? () => {
         for (const action of moveOutActions(
@@ -240,7 +247,8 @@ export default function SectionTreeItem({
         section={section}
         name={name}
         detail={detail}
-        selected={selected}
+        selected={selected && activeBlockId === null}
+        holdsPicked={activeBlockId !== null || holdsSelection}
         hovered={hovered}
         onHover={(on) =>
           on ? setLayerHover(section.props.id, 'tree') : clearLayerHover(section.props.id)
