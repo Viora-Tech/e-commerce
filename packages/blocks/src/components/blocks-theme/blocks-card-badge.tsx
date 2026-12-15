@@ -11,6 +11,8 @@ import { BADGE_POSITION, PLATE, SALE_AS_BADGE } from './blocks-card-styles'
 export type CardBadgeKind = 'auto' | 'sale' | 'soldOut' | 'new' | 'custom' | 'stock'
 
 type BlocksCardBadgeProps = {
+  /** In the store's page inside the editor: this block's id, so a click or outline finds it. */
+  blockId?: string | undefined
   /** In the theme editor (a hint shows outside a card). */
   editing?: boolean | undefined
   /** Auto: sold out, pre-order or the sale percentage, whichever applies. */
@@ -65,6 +67,7 @@ const sampleFor = (kind: CardBadgeKind, text: string) =>
 
 /** A badge on the card's picture or in line: Sale, Sold out, New or custom words. */
 export default function BlocksCardBadge({
+  blockId,
   editing = false,
   kind = 'auto',
   text = '',
@@ -84,7 +87,10 @@ export default function BlocksCardBadge({
   if (kind === 'stock') {
     const state = product === 'sample' ? 'preorder' : stockState(product)
     return state ? (
-      <div className={position === 'inline' ? BADGE_POSITION.inline : PLATE.position}>
+      <div
+        data-block-id={blockId}
+        className={position === 'inline' ? BADGE_POSITION.inline : PLATE.position}
+      >
         <span data-slot="badge" className={`${PLATE.base} ${PLATE[state]}`}>
           {state === 'preorder' ? <span aria-hidden="true" className={PLATE.dot} /> : null}
           {copy.badge[state]}
@@ -100,7 +106,7 @@ export default function BlocksCardBadge({
   const sale = shown === 'sale' && product !== 'sample' ? product : null
 
   return sale ? (
-    <div className={`${box} ${SALE_AS_BADGE}`}>
+    <div data-block-id={blockId} className={`${box} ${SALE_AS_BADGE}`}>
       <ProductCardSaleBadge
         pricePaise={sale.pricePaise}
         mrpPaise={sale.mrpPaise}
@@ -109,7 +115,7 @@ export default function BlocksCardBadge({
       />
     </div>
   ) : shown && shown !== 'sale' ? (
-    <div className={box}>
+    <div data-block-id={blockId} className={box}>
       <BlocksBadge text={shown.text} variant={shown.soft ? 'secondary' : variant} />
     </div>
   ) : null

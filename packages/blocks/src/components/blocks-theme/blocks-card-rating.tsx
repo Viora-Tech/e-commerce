@@ -7,6 +7,8 @@ import BlocksCardStars from './blocks-card-stars'
 import { RATING } from './blocks-card-styles'
 
 type BlocksCardRatingProps = {
+  /** In the store's page inside the editor: this block's id, so a click or outline finds it. */
+  blockId?: string | undefined
   /** In the theme editor (a hint shows outside a card). */
   editing?: boolean | undefined
   showCount?: boolean | undefined
@@ -17,6 +19,7 @@ type BlocksCardRatingProps = {
 
 /** The product's stars and review count (Reviews app); nothing when it has no reviews yet. */
 export default function BlocksCardRating({
+  blockId,
   editing = false,
   showCount = true,
   showValue = false,
@@ -36,7 +39,12 @@ export default function BlocksCardRating({
   const shown = String(Math.round(rating.average * 10) / 10)
 
   return (
-    <div className={RATING.row} role="img" aria-label={copy.rating.label(shown, rating.count)}>
+    <div
+      data-block-id={blockId}
+      className={RATING.row}
+      role="img"
+      aria-label={copy.rating.label(shown, rating.count)}
+    >
       <BlocksCardStars rating={rating.average} accent={accent} />
       {showValue ? (
         <span aria-hidden="true" className={RATING.value}>

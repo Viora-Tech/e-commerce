@@ -31,6 +31,7 @@ import {
   createDesignOverlay,
   inOverlay,
   nestedBlockAt,
+  pointedElement,
   sectionIdAt,
 } from '@/lib/liquid-design-overlay'
 import { createOwnCanvas } from '@/lib/own-design-canvas'
@@ -246,8 +247,7 @@ export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDes
     // selected only selects it, and nothing on the page sees it (Shopify's first click).
     const handleSelectClick = (event: MouseEvent) => {
       if (inOverlay(event.target)) return
-      const target = event.target instanceof Element ? event.target : null
-      const hit = clickTarget(target, signatures)
+      const hit = clickTarget(pointedElement(event), signatures)
       if (clickIntent(hit, selected, inspector) !== 'select' || !hit) return
       event.preventDefault()
       event.stopImmediatePropagation()
@@ -285,7 +285,7 @@ export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDes
       if (!inspector) return
       const id = inOverlay(event.target) ? hovered : sectionIdAt(event.target)
       // Our own sections: the nested group or block under the pointer gets the outline.
-      const block = !inOverlay(event.target) ? nestedBlockAt(event.target) : hoveredBlock
+      const block = !inOverlay(event.target) ? nestedBlockAt(pointedElement(event)) : hoveredBlock
       if (id === hovered && block === hoveredBlock) return
       hoveredBlock = block
       overlay.setHover(id, block)
@@ -317,6 +317,8 @@ export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDes
     document.addEventListener('click', handleClick, true)
     document.addEventListener('submit', handleSubmit, true)
     document.addEventListener('pointerover', handlePointer, true)
+    // Inside one stretched link the pointer passes from the picture to the name with no `over`.
+    document.addEventListener('pointermove', handlePointer, true)
     document.addEventListener('keydown', handleKey, true)
     document.documentElement.addEventListener('pointerleave', handleLeave)
     post({
@@ -329,6 +331,7 @@ export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDes
       document.removeEventListener('click', handleClick, true)
       document.removeEventListener('submit', handleSubmit, true)
       document.removeEventListener('pointerover', handlePointer, true)
+      document.removeEventListener('pointermove', handlePointer, true)
       document.removeEventListener('keydown', handleKey, true)
       document.documentElement.removeEventListener('pointerleave', handleLeave)
       overlay.destroy()

@@ -10,6 +10,8 @@ import { WISHLIST } from './blocks-card-styles'
 import { BK } from './blocks-theme-styles'
 
 type BlocksCardWishlistProps = {
+  /** In the store's page inside the editor: this block's id, so a click or outline finds it. */
+  blockId?: string | undefined
   /** In the theme editor (a hint shows outside a card; the heart never saves). */
   editing?: boolean | undefined
 }
@@ -23,7 +25,7 @@ const themeHasWishlist = () =>
  * theme that keeps its own wishlist (its header count and wishlist page), the heart carries that
  * theme's attributes and its script does the saving, so both show the same list.
  */
-export default function BlocksCardWishlist({ editing = false }: BlocksCardWishlistProps) {
+export default function BlocksCardWishlist({ blockId, editing = false }: BlocksCardWishlistProps) {
   // Hooks
   const scope = useCardScope()
   const saved = useWishlist()
@@ -45,6 +47,7 @@ export default function BlocksCardWishlist({ editing = false }: BlocksCardWishli
   return (
     <button
       type="button"
+      data-block-id={blockId}
       className={`${WISHLIST} ${BK.focus}`}
       aria-pressed={!sample && saved.includes(product.handle)}
       aria-label={copy.wishlist.save(sample ? copy.sample.title : product.title)}

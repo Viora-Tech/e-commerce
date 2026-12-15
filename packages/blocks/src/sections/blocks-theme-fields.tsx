@@ -329,6 +329,12 @@ export const block = (
 export const isEditing = (puck: PuckProp | undefined) =>
   puck?.isEditing === true || (puck?.metadata as SectionMetadata | undefined)?.designMode === true
 
+/** A block's id on the store page in Customize's frame only; shoppers' markup stays without it. */
+export const designId = (puck: PuckProp | undefined, id: unknown): string | undefined =>
+  (puck?.metadata as SectionMetadata | undefined)?.designMode === true && typeof id === 'string'
+    ? id
+    : undefined
+
 export const GROUP_DEFAULTS = {
   content: [],
   direction: 'column',

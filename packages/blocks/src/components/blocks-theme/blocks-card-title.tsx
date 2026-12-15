@@ -6,6 +6,8 @@ import { cardProductOf, useCardScope } from './blocks-card-scope'
 import { TITLE } from './blocks-card-styles'
 
 type BlocksCardTitleProps = {
+  /** In the store's page inside the editor: this block's id, so a click or outline finds it. */
+  blockId?: string | undefined
   /** In the theme editor (a hint shows outside a card). */
   editing?: boolean | undefined
   size?: keyof typeof TITLE.sizes | undefined
@@ -30,6 +32,7 @@ const withoutBrand = (title: string, vendor: string | null) => {
  * the picture and the space around open the product too. The brand can sit above it.
  */
 export default function BlocksCardTitle({
+  blockId,
   editing = false,
   size = 'small',
   lines = 'two',
@@ -54,7 +57,7 @@ export default function BlocksCardTitle({
   const classes = `${TITLE.base} ${TITLE.sizes[size] ?? TITLE.sizes.small} ${TITLE.lines[lines] ?? ''}${reserve ? ` ${TITLE.reserve}` : ''}${font === 'heading' ? ` ${TITLE.headingFont}` : ''}`
 
   return (
-    <div className="flex min-w-0 flex-col gap-0.5">
+    <div data-block-id={blockId} className="flex min-w-0 flex-col gap-0.5">
       {showVendor && vendor ? <span className={TITLE.vendor}>{vendor}</span> : null}
       <h3 className={classes}>
         {sample ? (

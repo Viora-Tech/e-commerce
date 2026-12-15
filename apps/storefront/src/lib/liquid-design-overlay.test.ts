@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createDesignOverlay, edgeAt, nestedBlockAt, outlineTarget } from './liquid-design-overlay'
+import {
+  createDesignOverlay,
+  edgeAt,
+  nestedBlockAt,
+  outlineTarget,
+  pointedElement,
+} from './liquid-design-overlay'
 
 function page() {
   document.body.innerHTML = `
@@ -29,6 +35,26 @@ describe('canvas outline for nested Blocks theme blocks', () => {
     expect(nestedBlockAt(doc.getElementById('link'))).toBe('help')
     expect(nestedBlockAt(doc.querySelector('footer'))).toBeNull()
     expect(nestedBlockAt(doc.getElementById('plain'))).toBeNull()
+  })
+})
+
+describe('a product card under its stretched name link', () => {
+  const rect = (top: number) => [new DOMRect(0, top, 100, 20)] as unknown as DOMRectList
+
+  it('is the name only over its words, and the part beneath elsewhere', () => {
+    document.body.innerHTML = '<p id="price">₹1</p><h3 id="name"><a id="a">Mouse</a></h3>'
+    const [a, price] = ['a', 'price'].map((id) => document.getElementById(id) as HTMLElement)
+    if (!a || !price) throw new Error('no card')
+    a.getClientRects = () => rect(40)
+    price.getClientRects = () => rect(0)
+    document.elementsFromPoint = () => [a, price]
+    const at = (clientY: number) => {
+      const event = new MouseEvent('click', { clientX: 10, clientY })
+      Object.defineProperty(event, 'target', { value: a })
+      return pointedElement(event)?.id
+    }
+    expect(at(50)).toBe('a')
+    expect(at(10)).toBe('price')
   })
 })
 

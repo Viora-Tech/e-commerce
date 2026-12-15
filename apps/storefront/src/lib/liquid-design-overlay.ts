@@ -228,6 +228,22 @@ export function outlineTarget(
   )
 }
 
+const holds = (el: Element, x: number, y: number) =>
+  [...el.getClientRects()].some((r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom)
+
+/**
+ * The element whose own box is under the pointer. A product card's name is a link stretched over
+ * the whole card (its `::after`), so every point of the card reports that link: where the link's
+ * words are not under the pointer, the picture, price or group beneath is meant.
+ */
+export function pointedElement(event: MouseEvent): Element | null {
+  const target = event.target instanceof Element ? event.target : null
+  const { clientX: x, clientY: y } = event
+  if (target?.tagName !== 'A' || holds(target, x, y)) return target
+  const under = target.ownerDocument.elementsFromPoint?.(x, y) ?? []
+  return under.find((el) => el !== target && holds(el, x, y)) ?? target
+}
+
 /** The nested group or block of a Blocks theme section under the pointer, by its id. */
 export function nestedBlockAt(target: EventTarget | null): string | null {
   const el = target instanceof Element ? target : null

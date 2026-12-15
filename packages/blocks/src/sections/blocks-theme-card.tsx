@@ -24,6 +24,7 @@ import {
 import {
   block,
   C,
+  designId,
   isEditing,
   L,
   leafDefaults,
@@ -120,9 +121,10 @@ function cardLeaves(): Record<string, ComponentConfig> {
         },
       },
       { hover: 'swap', scrub: false, scrubLook: 'dots', pictures: 2, blend: false, plate: false },
-      ({ puck, hover, scrub, scrubLook, blend, plate, outline }) => (
+      ({ puck, id, hover, scrub, scrubLook, blend, plate, outline }) => (
         <BlocksCardImage
           editing={isEditing(puck)}
+          blockId={designId(puck, id)}
           hover={hover as CardImageHover}
           scrub={scrub === true}
           scrubLook={scrubLook === 'strip' ? 'strip' : 'dots'}
@@ -165,9 +167,10 @@ function cardLeaves(): Record<string, ComponentConfig> {
         font: 'body',
         ...leafDefaults(false),
       },
-      ({ puck, showVendor, size: s, lines, reserve, hideBrand, font }) => (
+      ({ puck, id, showVendor, size: s, lines, reserve, hideBrand, font }) => (
         <BlocksCardTitle
           editing={isEditing(puck)}
+          blockId={designId(puck, id)}
           showVendor={showVendor === true}
           size={s as 'small'}
           lines={lines as 'two'}
@@ -205,9 +208,10 @@ function cardLeaves(): Record<string, ComponentConfig> {
         status: false,
         ...leafDefaults(false),
       },
-      ({ puck, showCompare, saving, showFrom, roomy, size: s, font, status }) => (
+      ({ puck, id, showCompare, saving, showFrom, roomy, size: s, font, status }) => (
         <BlocksCardPrice
           editing={isEditing(puck)}
+          blockId={designId(puck, id)}
           showCompare={showCompare !== false}
           saving={saving === true}
           roomy={roomy === true}
@@ -229,9 +233,10 @@ function cardLeaves(): Record<string, ComponentConfig> {
         },
       },
       { showValue: false, showCount: true, accent: false, ...leafDefaults(false) },
-      ({ puck, showValue, showCount, accent }) => (
+      ({ puck, id, showValue, showCount, accent }) => (
         <BlocksCardRating
           editing={isEditing(puck)}
+          blockId={designId(puck, id)}
           showValue={showValue === true}
           showCount={showCount !== false}
           accent={accent === true}
@@ -282,9 +287,10 @@ function cardLeaves(): Record<string, ComponentConfig> {
         },
       },
       { kind: 'auto', text: '', newDays: 30, position: 'corner', variant: 'default' },
-      ({ puck, kind, text, newDays, position, variant }) => (
+      ({ puck, id, kind, text, newDays, position, variant }) => (
         <BlocksCardBadge
           editing={isEditing(puck)}
+          blockId={designId(puck, id)}
           kind={kind as CardBadgeKind}
           text={(text as string) ?? ''}
           newDays={newDays as number}
@@ -309,9 +315,10 @@ function cardLeaves(): Record<string, ComponentConfig> {
         },
       },
       { max: 5, size: 'small', shape: 'circle', ...leafDefaults(false) },
-      ({ puck, max, size: s, shape }) => (
+      ({ puck, id, max, size: s, shape }) => (
         <BlocksCardSwatches
           editing={isEditing(puck)}
+          blockId={designId(puck, id)}
           max={max as number}
           size={s as 'small'}
           shape={shape as 'circle'}
@@ -350,9 +357,10 @@ function cardLeaves(): Record<string, ComponentConfig> {
         ...leafDefaults(false),
         width: 'fill',
       },
-      ({ puck, variant, width, label, preorderOpens, size: s, caps }) => (
+      ({ puck, id, variant, width, label, preorderOpens, size: s, caps }) => (
         <BlocksCardQuickAdd
           editing={isEditing(puck)}
+          blockId={designId(puck, id)}
           variant={variant === 'default' || variant === 'dark' ? variant : 'outline'}
           width={width === 'fit' ? 'fit' : 'fill'}
           label={(label as string) ?? ''}
@@ -362,8 +370,8 @@ function cardLeaves(): Record<string, ComponentConfig> {
         />
       ),
     ),
-    BlocksCardWishlist: block('BlocksCardWishlist', { fields: {} }, {}, ({ puck }) => (
-      <BlocksCardWishlist editing={isEditing(puck)} />
+    BlocksCardWishlist: block('BlocksCardWishlist', { fields: {} }, {}, ({ puck, id }) => (
+      <BlocksCardWishlist editing={isEditing(puck)} blockId={designId(puck, id)} />
     )),
   }
 }

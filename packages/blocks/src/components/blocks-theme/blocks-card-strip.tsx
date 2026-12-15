@@ -6,6 +6,8 @@ import Picture from '../picture'
 import { STRIP } from './blocks-card-styles'
 
 type BlocksCardStripProps = {
+  /** In the store's page inside the editor: this block's id, so a click or outline finds it. */
+  blockId?: string | undefined
   href: string
   /** The cover first, then the pictures the pointer steps through. */
   images: MediaImage[]
@@ -31,6 +33,7 @@ const zoneOf = (event: PointerEvent<HTMLElement>, zones: number) => {
  * other pictures load only once a pointer arrives.
  */
 export default function BlocksCardStrip({
+  blockId,
   href,
   images,
   title,
@@ -58,6 +61,7 @@ export default function BlocksCardStrip({
     <a
       href={href}
       data-card-media=""
+      data-block-id={blockId}
       tabIndex={-1}
       // Above the title's link, which stretches over the card: the strip answers the pointer.
       className={`${className} z-[2]`}

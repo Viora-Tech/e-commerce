@@ -9,6 +9,8 @@ import { QUICK_ADD } from './blocks-card-styles'
 import { BK, BUTTON } from './blocks-theme-styles'
 
 type BlocksCardQuickAddProps = {
+  /** In the store's page inside the editor: this block's id, so a click or outline finds it. */
+  blockId?: string | undefined
   /** In the theme editor (a hint shows outside a card). */
   editing?: boolean | undefined
   variant?: 'default' | 'outline' | 'dark' | undefined
@@ -37,6 +39,7 @@ const LABEL: Record<State, string> = {
  * stretched link. In the editor it is a picture and never adds.
  */
 export default function BlocksCardQuickAdd({
+  blockId,
   editing = false,
   variant = 'outline',
   width = 'fill',
@@ -89,7 +92,7 @@ export default function BlocksCardQuickAdd({
   const words = state === 'idle' && label.trim() ? label : LABEL[state]
 
   return (
-    <div className={QUICK_ADD.wrap}>
+    <div data-block-id={blockId} className={QUICK_ADD.wrap}>
       {choose ? (
         <a href={`/products/${product.handle}`} className={classes} data-slot="button">
           {opens ? copy.badge.preorder : copy.quickAdd.choose}

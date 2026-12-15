@@ -81,6 +81,31 @@ describe('Card blocks, optional looks', () => {
     expect(html).toContain('>Maya X<')
   })
 
+  it('card blocks carry their id only on the store page inside the editor', () => {
+    const types = ['Title', 'Price', 'Image', 'QuickAdd', 'Wishlist'].map((t) => `BlocksCard${t}`)
+    for (const type of types) {
+      const own = (designMode: boolean) =>
+        renderToStaticMarkup(
+          renderBlock(
+            {
+              type: 'BlocksProductCard',
+              props: {
+                ...components.BlocksProductCard?.defaultProps,
+                id: 'card',
+                resolved: product(),
+                content: [{ type, props: { ...components[type]?.defaultProps, id: 'leaf' } }],
+              },
+            },
+            components as never,
+            { isEditing: false, metadata: { designMode } },
+          ),
+        ).includes('data-block-id="leaf"')
+      expect([type, own(true)]).toEqual([type, true])
+      // Quick add fills the card by default, so its own box carries the id for everyone already.
+      if (type !== 'BlocksCardQuickAdd') expect([type, own(false)]).toEqual([type, false])
+    }
+  })
+
   it('the heart names its product for an imported theme’s own wishlist', () => {
     expect(card('BlocksCardWishlist', {})).toContain('data-wishlist-handle="lamzu-maya"')
   })

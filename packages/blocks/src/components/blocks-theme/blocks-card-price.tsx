@@ -7,6 +7,8 @@ import { cardProductOf, useCardScope } from './blocks-card-scope'
 import { PRICE } from './blocks-card-styles'
 
 type BlocksCardPriceProps = {
+  /** In the store's page inside the editor: this block's id, so a click or outline finds it. */
+  blockId?: string | undefined
   /** In the theme editor (a hint shows outside a card). */
   editing?: boolean | undefined
   size?: keyof typeof PRICE.sizes | undefined
@@ -25,6 +27,7 @@ type BlocksCardPriceProps = {
 
 /** The card's price: the sale price, and the compare at price struck through when there is one. */
 export default function BlocksCardPrice({
+  blockId,
   editing = false,
   size = 'small',
   showCompare = true,
@@ -50,14 +53,20 @@ export default function BlocksCardPrice({
   const early = status && product !== 'sample' && Boolean(product.preorderOn || product.preorder)
 
   return gone ? (
-    <span className={PRICE.status}>{copy.badge.soldOut}</span>
+    <span data-block-id={blockId} className={PRICE.status}>
+      {copy.badge.soldOut}
+    </span>
   ) : product === 'sample' ? (
-    <div className={`${PRICE.sample} ${size === 'large' ? 'text-lg' : 'text-sm'}`}>
+    <div
+      data-block-id={blockId}
+      className={`${PRICE.sample} ${size === 'large' ? 'text-lg' : 'text-sm'}`}
+    >
       <span>{copy.sample.price}</span>
       {showCompare ? <span className={PRICE.sampleCompare}>{copy.sample.compare}</span> : null}
     </div>
   ) : (
     <div
+      data-block-id={blockId}
       className={`${PRICE.base} ${sizeClass} ${showCompare ? '' : PRICE.noCompare}${extra}${status ? ` ${PRICE.statusRow}` : ''}`}
     >
       {early ? <span className={PRICE.status}>{copy.badge.preorder} ·</span> : null}

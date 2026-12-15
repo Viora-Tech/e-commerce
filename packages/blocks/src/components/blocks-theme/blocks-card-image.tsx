@@ -12,6 +12,8 @@ import { CARD_RADIUS, CARD_RATIO, MEDIA, MEDIA_BLEND, MEDIA_PLATE } from './bloc
 export type CardImageHover = 'swap' | 'zoom' | 'none'
 
 type BlocksCardImageProps = {
+  /** In the store's page inside the editor: this block's id, so a click or outline finds it. */
+  blockId?: string | undefined
   /** In the theme editor (a hint shows outside a card). */
   editing?: boolean | undefined
   /** On hover: the second picture fades in, the picture zooms a little, or nothing. */
@@ -41,6 +43,7 @@ const indexAt = (event: PointerEvent<HTMLElement>, count: number) => {
  * links to the product too, out of the tab order (the title is the link to tab to).
  */
 export default function BlocksCardImage({
+  blockId,
   editing = false,
   hover = 'swap',
   scrub = false,
@@ -69,7 +72,7 @@ export default function BlocksCardImage({
   const box = `${MEDIA.box} ${CARD_RATIO[scope.ratio] ?? CARD_RATIO.square} ${CARD_RADIUS[scope.radius] ?? ''} ${hover === 'zoom' ? MEDIA.zoom : ''}${blend ? ` ${MEDIA_BLEND}` : ''}${plate ? ` ${MEDIA_PLATE}` : ''}${outline ? ` ${MEDIA.line}` : ''}`
   if (product === 'sample') {
     return (
-      <div data-card-media="" className={box}>
+      <div data-card-media="" data-block-id={blockId} className={box}>
         <div className={MEDIA.placeholder}>
           <ProductImagePlaceholder />
         </div>
@@ -82,6 +85,7 @@ export default function BlocksCardImage({
   if (scrubbing && scrubLook === 'strip')
     return (
       <BlocksCardStrip
+        blockId={blockId}
         href={`/products/${product.handle}`}
         images={images}
         title={product.title}
@@ -96,6 +100,7 @@ export default function BlocksCardImage({
     <a
       href={`/products/${product.handle}`}
       data-card-media=""
+      data-block-id={blockId}
       tabIndex={-1}
       className={box}
       onPointerMove={scrubbing ? handleMove : undefined}
