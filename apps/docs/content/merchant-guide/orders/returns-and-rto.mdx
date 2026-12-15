@@ -1,6 +1,6 @@
 ---
 title: Returns and RTO
-description: Set your return rules, handle a customer's return from request to refund, and deal with parcels the courier brings back (RTO).
+description: Set your return rules, handle a customer's return from request to refund, replace a faulty item, and deal with parcels the courier brings back (RTO).
 ---
 
 # Returns and RTO
@@ -98,6 +98,50 @@ Otherwise select **Put back in stock** when you are ready.
   customer is told their exchange is on its way, with the new order number and a link to it.
 
 </Steps>
+
+## Replace a faulty item
+
+When an item is faulty and you agree to replace it, always start from the **old order**, so the
+money, the stock and the GST stay linked to the first sale.
+
+1. Open the old order and select **Create return**, then approve it.
+2. When the item reaches you, select **Mark as received** and choose **Damaged**, so it is not
+   sold again.
+3. Settle the return by what the customer gets:
+
+| The customer gets | Choose | GST |
+| --- | --- | --- |
+| **The same product again** | **Exchange** | The old invoice stays. The new order is ₹0. |
+| **A different product** | **Store credit** | The old sale gets a credit note, and the new order gets a normal invoice for its full price. |
+
+For **Store credit**, the old order's invoice must already be issued. If it is still in the GST
+invoices **Queue**, no credit note is made.
+
+After an **Exchange**, the ₹0 order can still show in the **Queue**. Ask your accountant whether
+to issue it or remove it.
+
+<Callout type="warning">
+  Do not use **Add credit** on the customer's page for a replacement. It only changes their
+  balance: the old order still counts as a sale and gets no credit note, so you can pay GST twice.
+</Callout>
+
+**The last date for a credit note** is 30 November after the end of the financial year of the
+sale, or the day you file that year's annual return if that is earlier. For a sale between
+April 2026 and March 2027, that is 30 November 2027.
+
+**Orders imported from Shopify** are records only, so you cannot open a return on them. Ask your
+accountant how to correct the old sale before you give store credit.
+
+### Work out the profit on a replacement
+
+Add these three together:
+
+- the **Profit** on the old order,
+- the **Profit** on the new order (a ₹0 exchange shows a loss, which is right),
+- any credit your supplier gives you for the faulty item.
+
+Koomerce does not record the supplier's credit, so keep your own note of it with both order
+numbers.
 
 ## Emails the customer gets
 
