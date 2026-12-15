@@ -10,15 +10,26 @@ import KitTab, { type KitTabProps } from '../components/blocks-kit/kit-tab'
 import KitTabs, { type KitTabsProps } from '../components/blocks-kit/kit-tabs'
 import KitTabsHeading from '../components/blocks-kit/kit-tabs-heading'
 import { blocksKitContent as copy } from '../data/blocks-kit'
+import { faqSettingsContent as faq } from '../data/faq-settings'
 import { C, kf, kitBlock, L, num, segments, text, yesNo } from './blocks-kit-fields'
 import type { BlocksKitChild, BlocksKitSection } from './blocks-kit-types'
 import { BLOCKS_IN_GROUPS } from './blocks-theme-fields'
+import { faqIconField, multiOpenField, openFirstField } from './faq-fields'
 
 /** A slot that takes `allow` (every block and group by default). */
 const slotOf = (allow: readonly string[] = BLOCKS_IN_GROUPS) =>
   C({ type: 'slot', label: kf.content, allow: [...allow] })
 
-type Child = { props?: { label?: unknown } }
+type Child = { props?: { label?: unknown; open?: unknown } }
+
+/** An accordion's props with its first row open ("Open the first item"), or shut once turned off. */
+function withFirstOpen<P extends Record<string, unknown>>(props: P, changed: boolean): P {
+  const rows = Array.isArray(props.content) ? (props.content as Child[]) : []
+  const [first, ...rest] = rows
+  const open = props.openFirst === true
+  if (!first || (first.props?.open === true) === open || !(open || changed)) return props
+  return { ...props, content: [{ ...first, props: { ...first.props, open } }, ...rest] }
+}
 
 /**
  * The kit's container blocks: Carousel and Marquee (any blocks or groups, side by side), Tabs
@@ -161,7 +172,13 @@ export function blocksKitGroups(): Record<GroupType, ComponentConfig> {
 
     KitAccordion: kitBlock(
       'KitAccordion',
-      { content: slotOf(['KitAccordionItem']) },
+      {
+        content: { ...slotOf(['KitAccordionItem']), addLabel: faq.addRow },
+        // Added later with no defaults: an accordion saved before them draws the same.
+        openFirst: C(openFirstField()),
+        multiOpen: C(multiOpenField(true)),
+        icon: L(faqIconField('plus')),
+      },
       {
         content: [
           { type: 'KitAccordionItem', props: { title: copy.row, open: false, content: [] } },
@@ -169,6 +186,13 @@ export function blocksKitGroups(): Record<GroupType, ComponentConfig> {
         ],
       },
       (p) => <KitAccordion {...(p as unknown as KitAccordionProps)} />,
+      {
+        // A row opens by its own switch, so this one sets the first row's (in the editor and on
+        // save) and shoppers get the page with it open.
+        resolveData: ({ props }, { changed }) => ({
+          props: withFirstOpen(props, changed.openFirst === true),
+        }),
+      },
     ),
 
     KitAccordionItem: kitBlock(

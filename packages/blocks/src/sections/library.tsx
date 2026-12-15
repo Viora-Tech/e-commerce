@@ -11,6 +11,7 @@ import { sectionsContent as copy } from '../data/sections'
 import { defaultSectionSettings } from '../section-settings'
 import type { CardCollection, CardProduct } from '../types'
 import { yesNo } from './custom-fields'
+import { type FaqSettings, faqSettings, questionsField } from './faq-fields'
 import {
   coverField,
   type Frame,
@@ -73,7 +74,7 @@ export type LibraryProps = {
     items: { quote: string; author: string; role: string }[]
   }
   LogoList: Frame & { heading: string; logos: { image: Image; href: string }[] }
-  Faq: Frame & { heading: string; items: { question: string; answer: string }[] }
+  Faq: Frame & FaqSettings & { heading: string; items: { question: string; answer: string }[] }
   Video: Frame & {
     heading: string
     url: string
@@ -303,18 +304,20 @@ export function librarySections(loaders: Loaders): LibraryConfig {
       'FAQ',
       {
         heading,
-        items: {
-          type: 'array',
-          label: 'Questions',
-          getItemSummary: (q: { question?: string }) => q.question || 'Question',
-          arrayFields: {
-            question: inlineText('Question'),
-            answer: inlineRichtext('Answer'),
-          },
-        },
+        items: questionsField(),
+        ...faqSettings({ multiOpen: true, icon: 'plus' }),
       },
       { heading: copy.faq.heading, items: copy.faq.items.map((q) => ({ ...q })) },
-      (p, _meta, editing) => <Faq heading={p.heading} items={p.items} editing={editing} />,
+      (p, _meta, editing) => (
+        <Faq
+          heading={p.heading}
+          items={p.items}
+          openFirst={p.openFirst}
+          multiOpen={p.multiOpen}
+          icon={p.icon}
+          editing={editing}
+        />
+      ),
     ),
 
     Video: framed<LibraryProps['Video']>(

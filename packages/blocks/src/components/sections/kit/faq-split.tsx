@@ -1,12 +1,13 @@
 // Pattern after common two-column FAQ layouts (our own implementation). See THIRD_PARTY_NOTICES.md.
-import type { ReactNode } from 'react'
+import { type ReactNode, useId } from 'react'
+import type { FaqSettings } from '../../../sections/faq-fields'
 import type { Link } from '../../../sections/framed'
-import Icon from '../../icon'
+import FaqIcon from '../../faq-icon'
 import RichCopy from '../../rich-copy'
 import KitButtons from './kit-buttons'
 
 /** Copy is a string in storage, a React node while edited on the canvas. */
-type FaqSplitProps = {
+type FaqSplitProps = FaqSettings & {
   heading: ReactNode
   text: ReactNode
   contactHeading: ReactNode
@@ -26,8 +27,14 @@ export default function FaqSplit({
   contactHeading,
   contact,
   items,
+  openFirst = false,
+  multiOpen = true,
+  icon = 'chevron',
   editing,
 }: FaqSplitProps) {
+  // Hooks
+  const name = useId()
+
   // Render logic
   return (
     <div className="page-width grid grid-cols-1 gap-[2rem] text-left md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-[3.5rem]">
@@ -45,12 +52,18 @@ export default function FaqSplit({
       </div>
       <div className="flex flex-col divide-y divide-[var(--color-line)] border-y border-[var(--color-line)]">
         {(items ?? []).map((item, i) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: merchant-edited rows carry no id and never reorder between renders.
-          <details key={i} className="group" open={editing || undefined}>
+          <details
+            // biome-ignore lint/suspicious/noArrayIndexKey: merchant-edited rows carry no id and never reorder between renders.
+            key={i}
+            className="group/faq"
+            // One name on all of them: the browser keeps a single one open.
+            name={multiOpen || editing ? undefined : name}
+            open={editing || (openFirst && i === 0) || undefined}
+          >
             <summary className="flex cursor-pointer list-none items-center justify-between gap-[1rem] py-[1.125rem] text-body font-semibold text-[var(--color-ink)] [&::-webkit-details-marker]:hidden">
               <span>{item.question}</span>
-              <span className="shrink-0 text-[var(--color-muted)] transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none">
-                <Icon name="chevron-down" size={16} />
+              <span className="inline-flex shrink-0 text-[var(--color-muted)]">
+                <FaqIcon kind={icon} />
               </span>
             </summary>
             <RichCopy

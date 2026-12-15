@@ -2,7 +2,7 @@ import type { TemplateSection } from '@commerce/core/theme'
 import { createContext, useContext } from 'react'
 import { sectionName } from './customize-insert'
 import { type ItemNameOf, itemBlockRows } from './customize-item-blocks'
-import { rowDetail, slideRow } from './customize-row-detail'
+import { rowDetail, slideRow, wordsAsName } from './customize-row-detail'
 import { slotZones } from './customize-slots'
 
 /**
@@ -38,7 +38,8 @@ export function layerName(
   collections: Named,
 ): { name: string; detail: string | null } {
   const name = sectionName(block, label)
-  return slideRow(name, block, index, depth > 0 ? rowDetail(name, block, menus, collections) : null)
+  const detail = depth > 0 ? rowDetail(name, block, menus, collections) : null
+  return wordsAsName(slideRow(name, block, index, detail), block)
 }
 
 export type LayerSearch = {

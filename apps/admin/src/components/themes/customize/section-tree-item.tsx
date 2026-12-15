@@ -355,6 +355,7 @@ export default function SectionTreeItem({
                 zone={z.zone}
                 label={zones.length > 1 ? z.label : null}
                 items={z.items}
+                add={z.add}
                 parentId={section.props.id}
                 parentName={name}
                 depth={depth + 1}

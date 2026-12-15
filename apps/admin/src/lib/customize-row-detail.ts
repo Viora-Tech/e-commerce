@@ -150,6 +150,20 @@ export function slideRow(
   return { name: renamed ? name : `${name} ${index + 1}`, detail: null }
 }
 
+/** Rows of one kind side by side, where the kind says nothing: each goes by its own words. */
+const NAMED_BY_WORDS = new Set(['KitAccordionItem'])
+
+/** An accordion row as its question ("How long does delivery take?"), unless it was renamed. */
+export function wordsAsName(
+  row: { name: string; detail: string | null },
+  block: TemplateSection,
+): { name: string; detail: string | null } {
+  const renamed = typeof block.props._name === 'string' && block.props._name.trim() !== ''
+  return row.detail && !renamed && NAMED_BY_WORDS.has(block.type)
+    ? { name: row.detail, detail: null }
+    : row
+}
+
 /** The detail shown after the name, or null when there is none or it only repeats the name. */
 export function rowDetail(
   name: string,

@@ -11,10 +11,10 @@ type Option = { label: string; value: string | number | boolean | undefined | nu
 
 type CustomizeRadioFieldProps = {
   /**
-   * `unset`: what a true/false setting does on blocks saved before it existed.
+   * `unset`: what the setting does on blocks saved before it existed.
    * `section`: a Blocks theme setting, drawn as Shopify's compact row.
    */
-  field: { label?: string; options: readonly Option[]; section?: string; unset?: boolean }
+  field: { label?: string; options: readonly Option[]; section?: string; unset?: boolean | string }
   value: Option['value']
   onChange: (value: Option['value']) => void
   id?: string
@@ -79,7 +79,7 @@ export default function CustomizeRadioField({
           label={label}
           hideLabel
           options={options}
-          value={(value ?? options[0]?.value ?? '') as string | number}
+          value={(value ?? field.unset ?? options[0]?.value ?? '') as string | number}
           onChange={(next) => !readOnly && onChange(next)}
         />
       </FieldFrame>

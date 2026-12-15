@@ -7,12 +7,19 @@ import { type ReactNode, useState } from 'react'
 import { sectionSortLabels } from '@/data/customize'
 import { customizeLayersContent } from '@/data/customize-layers'
 import { useCopy } from '@/hooks/use-copy'
-import { CHROME_META, LAYER_DROP_LINE, LAYER_NEST } from '@/lib/customize-chrome'
-import { sectionName } from '@/lib/customize-insert'
+import {
+  CHROME_FOCUS,
+  CHROME_META,
+  LAYER_ADD_ROW,
+  LAYER_DROP_LINE,
+  LAYER_NEST,
+} from '@/lib/customize-chrome'
+import { insertActions, sectionName } from '@/lib/customize-insert'
 import { keepsLayer, useLayerSearch } from '@/lib/customize-layer-search'
 import { useCustomizePuck } from '@/lib/customize-puck'
 import { reorderActions, slotTakesBlocks } from '@/lib/customize-slots'
 import AddSectionPopover from './add-section-popover'
+import LayerAddIcon from './layer-add-icon'
 import NoGrip from './no-grip'
 import SectionTreeItem from './section-tree-item'
 
@@ -22,6 +29,8 @@ type SlotZoneListProps = {
   /** Shown above the rows when the block has several slots ("Column 2", "Tab: Shipping"). */
   label: string | null
   items: TemplateSection[]
+  /** The slot takes one kind of block: its add row says so and adds one at the end at once. */
+  add?: { type: string; label: string } | undefined
   /** The container's block id. */
   parentId: string
   /** Name of the container, for "Move out of …". */
@@ -42,6 +51,7 @@ export default function SlotZoneList({
   zone,
   label,
   items,
+  add,
   parentId,
   parentName,
   depth,
@@ -85,6 +95,11 @@ export default function SlotZoneList({
     for (const action of actions) dispatch(action)
   }
 
+  const handleAdd = (type: string) => {
+    for (const action of insertActions({ zone, index: items.length }, type, items.length))
+      dispatch(action)
+  }
+
   // Early returns
   // Searching: only the rows that match, or hold a match, with nothing to drag or add.
   if (search?.parents.has(parentId)) {
@@ -100,15 +115,25 @@ export default function SlotZoneList({
   return (
     <div className={LAYER_NEST}>
       {label ? <p className={cn('px-2 pt-1.5 pb-0.5', CHROME_META)}>{label}</p> : null}
-      {/* The first row inserts at the start, as Shopify's top "Add block" does. */}
-      <AddSectionPopover
-        zone={zone}
-        group={null}
-        index={0}
-        count={count}
-        slot
-        disabledReason={slotTakesBlocks(depth) ? undefined : nestCopy.limit(MAX_BLOCK_DEPTH)}
-      />
+      {add && slotTakesBlocks(depth) ? (
+        <button
+          type="button"
+          onClick={() => handleAdd(add.type)}
+          className={cn(LAYER_ADD_ROW, CHROME_FOCUS)}
+        >
+          <LayerAddIcon />
+          {add.label}
+        </button>
+      ) : (
+        <AddSectionPopover
+          zone={zone}
+          group={null}
+          index={0}
+          count={count}
+          slot
+          disabledReason={slotTakesBlocks(depth) ? undefined : nestCopy.limit(MAX_BLOCK_DEPTH)}
+        />
+      )}
       <SortableList
         items={rows}
         onReorder={handleReorder}

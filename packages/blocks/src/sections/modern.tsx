@@ -10,6 +10,7 @@ import StatsCounter from '../components/sections/stats-counter'
 import TestimonialMarquee from '../components/sections/testimonial-marquee'
 import VideoHero from '../components/sections/video-hero'
 import { modernSectionsContent as copy } from '../data/modern-sections'
+import { type FaqSettings, faqSettings, questionsField } from './faq-fields'
 import {
   coverField,
   type Frame,
@@ -74,12 +75,12 @@ export type ModernProps = {
     heading: string
     stats: { value: number; prefix: string; suffix: string; label: string }[]
   }
-  FaqAccordion: Frame & {
-    heading: string
-    intro: string
-    items: { question: string; answer: string }[]
-    multiOpen: boolean
-  }
+  FaqAccordion: Frame &
+    FaqSettings & {
+      heading: string
+      intro: string
+      items: { question: string; answer: string }[]
+    }
   CtaBanner: Frame & {
     kicker: string
     heading: string
@@ -325,23 +326,8 @@ export function modernSections(): ModernConfig {
       {
         heading,
         intro: inlineRichtext('Side intro (desktop)'),
-        items: {
-          type: 'array',
-          label: 'Questions',
-          getItemSummary: (q: { question?: string }) => q.question || 'Question',
-          arrayFields: {
-            question: inlineText('Question'),
-            answer: inlineRichtext('Answer'),
-          },
-        },
-        multiOpen: {
-          type: 'radio',
-          label: 'Multiple open at once',
-          options: [
-            { label: 'Yes', value: true },
-            { label: 'No, single open', value: false },
-          ],
-        },
+        items: questionsField(),
+        ...faqSettings({ multiOpen: false, icon: 'plus' }),
       },
       {
         heading: copy.faqAccordion.heading,
@@ -355,6 +341,8 @@ export function modernSections(): ModernConfig {
           intro={p.intro}
           items={p.items}
           multiOpen={p.multiOpen}
+          openFirst={p.openFirst}
+          icon={p.icon}
           editing={editing}
         />
       ),

@@ -31,8 +31,12 @@ export default function KitAccordionItem({
         className={`flex cursor-pointer list-none items-center justify-between gap-4 py-4 font-(family-name:--font-heading) text-(--foreground) [&::-webkit-details-marker]:hidden ${BK.focus}`}
       >
         <span>{title}</span>
-        <span className="transition-transform group-open/acc:rotate-45">
+        {/* Its accordion says which of the two shows (KitAccordion's `icon`). */}
+        <span className="[display:var(--acc-plus,block)] transition-transform group-open/acc:rotate-45">
           <Icon name="plus" size={18} />
+        </span>
+        <span className="[display:var(--acc-chevron,none)] transition-transform group-open/acc:rotate-180">
+          <Icon name="chevron-down" size={18} />
         </span>
       </summary>
       <Content className={`flex flex-col gap-3 pb-4 ${BK.body}`} minEmptyHeight={48} />
