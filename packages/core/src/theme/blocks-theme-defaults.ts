@@ -216,7 +216,7 @@ function blocksFooterGroup(): StoredBlock[] {
     'blocks-footer-newsletter': 'Email signup',
   }
   const columns = (top.props.content as StoredBlock[]).map((block) => {
-    const _name = names[block.props.id]
+    const _name = names[String(block.props.id)]
     return _name ? { ...block, props: { ...block.props, _name } } : block
   })
   const row = { direction: 'row', justify: 'between' }
