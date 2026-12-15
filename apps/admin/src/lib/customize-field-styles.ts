@@ -18,9 +18,7 @@ export const SWATCH_CHIP =
 
 /** The chosen chip wears a dark ring on a grey wash; the others sit on the card. */
 export const swatchChipState = (checked: boolean): string =>
-  checked
-    ? 'border-[1.5px] border-foreground bg-muted'
-    : 'border-border bg-card hover:bg-muted/60'
+  checked ? 'border-[1.5px] border-foreground bg-muted' : 'border-border bg-card hover:bg-muted/60'
 
 /**
  * The chosen segment of a segmented control (theme settings, panel fields, Add tabs, device

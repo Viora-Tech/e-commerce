@@ -201,9 +201,7 @@ export default function SectionRow({
           aria-label={blocksOpen ? copy.hideChildren(name) : copy.showChildren(name)}
           className={cn(
             'flex size-4 shrink-0 items-center justify-center rounded',
-            selected
-              ? CHROME_ROW_SELECTED_BUTTON
-              : 'text-muted-foreground hover:text-foreground',
+            selected ? CHROME_ROW_SELECTED_BUTTON : 'text-muted-foreground hover:text-foreground',
             CHROME_FOCUS,
           )}
         >
@@ -293,7 +291,10 @@ export default function SectionRow({
           <Button
             variant="ghost"
             size="icon-sm"
-            className={cn('size-6 rounded-md', selected ? CHROME_ROW_SELECTED_BUTTON : OFF_SELECTED)}
+            className={cn(
+              'size-6 rounded-md',
+              selected ? CHROME_ROW_SELECTED_BUTTON : OFF_SELECTED,
+            )}
             onClick={onToggleHidden}
             aria-label={eyeLabel}
             title={eyeLabel}
@@ -310,7 +311,10 @@ export default function SectionRow({
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  className={cn('size-6 rounded-md', selected ? CHROME_ROW_SELECTED_BUTTON : OFF_SELECTED)}
+                  className={cn(
+                    'size-6 rounded-md',
+                    selected ? CHROME_ROW_SELECTED_BUTTON : OFF_SELECTED,
+                  )}
                   aria-label={copy.more(name)}
                   title={copy.more(name)}
                 >
