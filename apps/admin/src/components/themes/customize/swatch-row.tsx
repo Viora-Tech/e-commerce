@@ -28,13 +28,19 @@ export default function SwatchRow({ label, value, onChange }: SwatchRowProps) {
 
   // Event handlers
   const handleText = (text: string) => {
-    const hex = toHex(text)
+    // A three-letter code waits for blur: it may be the start of a six-letter one.
+    const hex = text.replace('#', '').trim().length === 6 ? toHex(text) : null
     if (hex) {
       onChange(hex)
       setDraft(null)
       return
     }
     setDraft(text)
+  }
+  const handleBlur = () => {
+    const hex = draft === null ? null : toHex(draft)
+    if (hex) onChange(hex)
+    setDraft(null)
   }
 
   // Render logic
@@ -54,7 +60,7 @@ export default function SwatchRow({ label, value, onChange }: SwatchRowProps) {
         <input
           value={draft ?? value}
           onChange={(e) => handleText(e.target.value)}
-          onBlur={() => setDraft(null)}
+          onBlur={handleBlur}
           aria-label={copy.hexOf(label)}
           aria-invalid={draft !== null || undefined}
           spellCheck={false}
