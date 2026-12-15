@@ -74,6 +74,7 @@ export const addSectionContent = {
       KitAccordion: 'Rows that open and close, for questions or details',
       KitProduct: 'One product you choose, sold right there with its pictures and buy buttons',
       KitPanels: 'Tall picture panels in a row; the one under the pointer opens wide',
+      KitMosaic: 'Picture and clip tiles of different sizes that fit together, each one a link',
       KitRating: 'Your store’s star rating from the Reviews app, or one you type',
       KitReviewCards: 'Published reviews as cards, in a grid or a swiping row',
       KitStat: 'One big number and what it counts',

@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import { asSlot, safeHref } from '../../slot-types'
 import { type GroupLayoutProps, groupLayout } from './blocks-theme-styles'
 
@@ -11,8 +12,11 @@ export type BlocksGroupProps = GroupLayoutProps & {
   frosted?: boolean | undefined
   /** Keeps its own width in a row that runs out of room. */
   keepWidth?: boolean | undefined
+  /** Space inside on a phone (px), in place of its padding; blank keeps the padding. */
+  phonePadding?: number | undefined
 }
 
+const PHONE_PADDING = 'max-md:p-(--bk-phone-pad)!'
 const FROSTED = 'backdrop-blur-lg backdrop-saturate-150'
 
 /**
@@ -25,13 +29,19 @@ export default function BlocksGroup({
   link,
   frosted,
   keepWidth,
+  phonePadding,
   ...layout
 }: BlocksGroupProps) {
   // Render logic
   const Content = asSlot(content)
   const { box: place, inner } = groupLayout(layout)
-  const extra = `${frosted ? ` ${FROSTED}` : ''}${keepWidth ? ' shrink-0' : ''}`
-  const box = extra ? { ...place, className: `${place.className}${extra}` } : place
+  const onPhone = typeof phonePadding === 'number' ? Math.max(0, Math.min(phonePadding, 200)) : null
+  const extra = `${frosted ? ` ${FROSTED}` : ''}${keepWidth ? ' shrink-0' : ''}${onPhone === null ? '' : ` ${PHONE_PADDING}`}`
+  const style =
+    onPhone === null
+      ? place.style
+      : ({ ...place.style, '--bk-phone-pad': `${onPhone / 16}rem` } as CSSProperties)
+  const box = extra ? { className: `${place.className}${extra}`, style } : place
   const href = safeHref(link)
   const body = <Content className={inner.className} style={inner.style} minEmptyHeight={48} />
 

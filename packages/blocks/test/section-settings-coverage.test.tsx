@@ -18,6 +18,8 @@ const SKIPS: Record<string, string> = {
   KitSlideNumber: 'a Blocks kit block that takes its place from the group around it',
   KitProduct: 'a Blocks kit block that takes its place from the group around it',
   KitTabsHeading: 'a Blocks kit block that takes its place from the group around it',
+  KitMosaic: 'a Blocks kit block that takes its place from the group around it',
+  KitTile: 'a tile of a Mosaic, which gives it its place',
   LiquidSection: "an imported Shopify section, set by its own theme's schema",
 }
 

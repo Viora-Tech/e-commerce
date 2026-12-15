@@ -20,6 +20,7 @@ import {
 } from './blocks-kit-fields'
 import { blocksKitFrames } from './blocks-kit-frames'
 import { blocksKitGroups } from './blocks-kit-groups'
+import { blocksKitMosaic } from './blocks-kit-mosaic'
 import { blocksKitPanels } from './blocks-kit-panels'
 import { blocksKitProduct, type ProductDetailLoader } from './blocks-kit-product'
 import { blocksKitSection } from './blocks-kit-section'
@@ -71,6 +72,7 @@ export function blocksKitSections(
   return {
     ...blocksKitGroups(),
     ...blocksKitPanels(),
+    ...blocksKitMosaic(options),
     ...blocksKitSocial(options.loadReviews),
     ...blocksKitStore(options),
     ...blocksKitProduct(options.loadProductDetail),

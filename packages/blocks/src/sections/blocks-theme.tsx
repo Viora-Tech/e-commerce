@@ -165,6 +165,7 @@ export function blocksThemeSections(
           maxWidth: inSection(S.size, px(f.maxWidth, 2400)),
           // Added later with no default, as Frosted below.
           keepWidth: inSection(S.size, yesNo(f.keepWidth)),
+          phonePadding: inSection(S.size, px(f.phonePadding)),
         },
         after: {
           borderStyle: inSection(

@@ -54,6 +54,22 @@ name, and `--live-theme <id>` picks another). Nothing is published.
   title's link inside the title. Cards of converted sections are links all over again, and the film
   strip sits above that link so it still follows the pointer.
 
+## Promo bento
+
+- `scripts/waimers-native/convert/promo-bento.ts`. Differs from live by 0.00 % on a computer and on
+  a phone. The local store has no files for the four clips or the collections' pictures, so the
+  layout, words and shade were compared, not the pictures.
+- New blocks: `KitMosaic` (tiles of different sizes that fit together) and its `KitTile` (picture or
+  clip, words on a shade, one link). A Tile with no picture uses its collection's, else the first
+  product's that has one. The clip plays only while the tile is on screen.
+- New optional setting, default draws as before: Group (space inside on a phone).
+
+## Unsaved edits and `convert-home.ts`
+
+- The script refused a draft that only the editor had written. `page-edits.ts` now leaves out
+  looked-up values and a setting that was missing and is filled in with its own default. Any other
+  difference still stops it, and it lists where.
+
 Known: `PRICE` in `blocks-card-styles.ts` has variants such as `[&_.price__compare]` that never
 match (Tailwind reads `__` as spaces), so Card price's Size does nothing. Left alone: fixing it
 would change saved themes. All six tabs' cards are in the page (the Liquid theme fetched them when

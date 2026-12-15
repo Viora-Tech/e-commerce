@@ -25,6 +25,7 @@ export const BUILD_PARTS = [
       'KitSlideNumber',
       'KitAccordion',
       'KitPanels',
+      'KitMosaic',
       'KitProduct',
     ],
   },

@@ -3,6 +3,7 @@ import { categoryPanels } from './category-panels'
 import { featuredCarousel } from './featured-carousel'
 import { heroCarousel } from './hero-carousel'
 import type { Ctx, LiquidProps, Node } from './kit'
+import { promoBento } from './promo-bento'
 import { shipsToday } from './ships-today'
 import { tabbedProducts } from './tabbed-products'
 
@@ -12,4 +13,5 @@ export const CONVERTERS: Record<string, (p: LiquidProps, ctx: Ctx) => Node> = {
   'category-panels': categoryPanels,
   'tabbed-products': tabbedProducts,
   'featured-carousel': featuredCarousel,
+  'promo-bento': promoBento,
 }
