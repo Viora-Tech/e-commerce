@@ -7,6 +7,7 @@ import { dropReveal } from './drop-reveal'
 import { dropsTeaser } from './drops-teaser'
 import { featuredCarousel } from './featured-carousel'
 import { footer } from './footer'
+import { header } from './header'
 import { heroCarousel } from './hero-carousel'
 import type { Ctx, LiquidProps, Node } from './kit'
 import { latestDrop } from './latest-drop'
@@ -38,6 +39,7 @@ export const CONVERTERS: Record<string, (p: LiquidProps, ctx: Ctx) => Node> = {
   'social-wall': socialWall,
   'discord-cta': discordCta,
   'announcement-bar': announcementBar,
+  header,
   newsletter,
   footer,
 }
