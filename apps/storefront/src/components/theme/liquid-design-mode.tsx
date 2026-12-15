@@ -31,6 +31,7 @@ import {
   createDesignOverlay,
   inOverlay,
   nestedBlockAt,
+  outlineTarget,
   pointedElement,
   sectionIdAt,
 } from '@/lib/liquid-design-overlay'
@@ -167,19 +168,21 @@ export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDes
         )
       : null
 
-    /** Our own section newly selected: scrolled to when it is off the screen. */
-    const scrollToOwn = (next: string | null) => {
-      if (!next || next === selected?.sectionId) return
-      const box = boxOf(document.getElementById(`shopify-section-${next}`))
+    /** Our own section or nested block newly selected: scrolled to when it is off the screen. */
+    const scrollToOwn = (next: DesignModeSelection) => {
+      if (!next) return
+      if (next.sectionId === selected?.sectionId && next.blockId === selected.blockId) return
+      const box = boxOf(outlineTarget(document, next.sectionId, next.blockId, clicked))
       const view = document.documentElement.clientHeight
-      if (box && (box.top < 0 || box.top > view))
+      const nested = Boolean(next.blockId) && next.blockId !== next.sectionId
+      if (box && ((nested ? box.bottom < 80 : box.top < 0) || box.top > view - 80))
         window.scrollBy({ top: box.top - 80, behavior: 'smooth' })
     }
 
     /** Our own theme: the marks follow the editor; the server draws the sections. */
     const mark = (state: DesignModeState) => {
       const next = state.selected?.sectionId ?? null
-      scrollToOwn(next)
+      scrollToOwn(state.selected)
       selected = state.selected
       const named = Object.values(state.zones).flat()
       ownCanvas.sections(new Set(named.map((s) => s.id)))
@@ -215,7 +218,7 @@ export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDes
       // Shopify's events are for the theme's own sections; ours are scrolled to as on our themes.
       if (!isOwn(plan.deselect)) selectionEvents(document, plan.deselect, false)
       if (!isOwn(plan.select)) selectionEvents(document, plan.select, true)
-      else scrollToOwn(plan.select?.sectionId ?? null)
+      else scrollToOwn(state.selected)
       known = next
       selected = state.selected
       overlay.setSections(
