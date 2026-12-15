@@ -53,6 +53,8 @@ export default function KitTabsHeading({ id, text }: KitTabsHeadingProps) {
     <h2
       ref={ref}
       data-block-id={id}
+      // An imported theme's reveal script wraps a heading's words, which then no longer swap here.
+      data-heading-no-mask=""
       className={`${BK.heading} ${HEADING_SIZE.h2} w-full overflow-hidden text-center`}
     >
       <span className={rolling ? 'sr-only' : undefined}>{shown}</span>
