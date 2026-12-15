@@ -1,3 +1,4 @@
+import { countsAsOrder, newMoney } from '@commerce/core'
 import { inboxConversation, inboxMessage, notification, order, type StoreTx } from '@commerce/db'
 import { and, eq, gte, inArray, lt, ne, sql } from 'drizzle-orm'
 
@@ -55,7 +56,7 @@ async function periodStats(tx: StoreTx, from: Date, to: Date): Promise<WhatsappP
     )
   const [recovered] = await tx
     .select({
-      paise: sql<number>`coalesce(sum(${order.totalPaise}), 0)::bigint`,
+      paise: sql<number>`coalesce(sum(${newMoney(order.totalPaise)}), 0)::bigint`,
       orders: sql<number>`count(*)::int`,
     })
     .from(order)
@@ -64,6 +65,7 @@ async function periodStats(tx: StoreTx, from: Date, to: Date): Promise<WhatsappP
         inArray(order.cartId, reminders),
         ne(order.status, 'draft'),
         ne(order.status, 'cancelled'),
+        countsAsOrder,
       ),
     )
   return {

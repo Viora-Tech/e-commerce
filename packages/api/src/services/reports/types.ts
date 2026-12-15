@@ -1,4 +1,9 @@
-import { notTestOrder, type ProfitAverages, type ProfitVerdict } from '@commerce/core'
+import {
+  countsAsOrder,
+  notTestOrder,
+  type ProfitAverages,
+  type ProfitVerdict,
+} from '@commerce/core'
 import type { StoreTx } from '@commerce/db'
 import { order } from '@commerce/db'
 import { and, gte, lt, ne } from 'drizzle-orm'
@@ -63,7 +68,7 @@ export type ReportBuilder = (tx: StoreTx, span: ReportSpan) => Promise<ReportDat
  */
 export const notDraft = and(ne(order.status, 'draft'), notTestOrder)
 
-export const counted = and(notDraft, ne(order.status, 'cancelled'))
+export const counted = and(notDraft, ne(order.status, 'cancelled'), countsAsOrder)
 
 export const placedIn = (span: ReportSpan) =>
   and(gte(order.placedAt, span.from), lt(order.placedAt, span.to))

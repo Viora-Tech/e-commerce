@@ -1,4 +1,4 @@
-import { notTestOrder } from '@commerce/core'
+import { countsAsOrder, newMoney, notTestOrder } from '@commerce/core'
 import {
   addToSplit,
   type CustomerSplit,
@@ -153,7 +153,12 @@ async function storeFunnel(
 }
 
 const TOP_CAMPAIGNS = 10
-const counted = and(ne(order.status, 'draft'), ne(order.status, 'cancelled'), notTestOrder)
+const counted = and(
+  ne(order.status, 'draft'),
+  ne(order.status, 'cancelled'),
+  notTestOrder,
+  countsAsOrder,
+)
 
 type SessionRow = {
   channel: string
@@ -200,7 +205,7 @@ async function ordersIn(tx: StoreTx, from: Date, to: Date): Promise<AttributedOr
   return tx
     .select({
       placedAt: order.placedAt,
-      totalPaise: order.totalPaise,
+      totalPaise: newMoney(order.totalPaise),
       channel: sql<string | null>`${order.attribution}->>'channel'`,
       source: sql<string | null>`${order.attribution}->>'source'`,
       medium: sql<string | null>`${order.attribution}->>'medium'`,

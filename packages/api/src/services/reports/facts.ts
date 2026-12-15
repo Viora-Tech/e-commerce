@@ -1,4 +1,4 @@
-import { notTestOrder } from '@commerce/core'
+import { countsAsOrder, newMoney, notTestOrder } from '@commerce/core'
 import type { StoreTx } from '@commerce/db'
 import { address, order, refund, shipment } from '@commerce/db'
 import { and, eq, gte, inArray, lt, sql } from 'drizzle-orm'
@@ -13,6 +13,11 @@ export type OrderFact = {
   paymentStatus: string
   fulfillmentStatus: string
   cancelled: boolean
+  /**
+   * False for a replacement order that brought no new money: not one more order. Its money below
+   * is then ₹0, while its GST stays as invoiced (core order/replacement-sql.ts).
+   */
+  ownSale: boolean
   customerId: string | null
   email: string | null
   paymentMethod: string | null
@@ -50,11 +55,12 @@ export async function orderFacts(tx: StoreTx, span: ReportSpan): Promise<OrderFa
       customerId: order.customerId,
       email: order.email,
       paymentMethod: order.paymentMethod,
-      subtotalPaise: order.subtotalPaise,
-      discountPaise: order.discountPaise,
-      shippingPaise: order.shippingPaise,
-      adjustmentPaise: order.paymentAdjustmentPaise,
-      totalPaise: order.totalPaise,
+      ownSale: countsAsOrder,
+      subtotalPaise: newMoney(order.subtotalPaise),
+      discountPaise: newMoney(order.discountPaise),
+      shippingPaise: newMoney(order.shippingPaise),
+      adjustmentPaise: newMoney(order.paymentAdjustmentPaise),
+      totalPaise: newMoney(order.totalPaise),
       taxPaise: order.taxPaise,
       cgstPaise: taxPart('cgstPaise'),
       sgstPaise: taxPart('sgstPaise'),

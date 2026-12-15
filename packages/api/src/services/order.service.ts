@@ -1,6 +1,7 @@
 import {
   capturePayment,
   changeOrderStatus,
+  countsAsOrder,
   heldParcels,
   insertOutboxEvent,
   isForeignPayment,
@@ -126,6 +127,7 @@ export async function orderStats(tx: StoreTx, now = new Date()): Promise<OrderSt
       paymentStatus: order.paymentStatus,
       fulfillmentStatus: order.fulfillmentStatus,
       placedAt: order.placedAt,
+      ownSale: countsAsOrder,
     })
     .from(order)
     .where(and(notDraft, notTestOrder, gte(order.placedAt, lastStart)))
@@ -137,7 +139,8 @@ export async function orderStats(tx: StoreTx, now = new Date()): Promise<OrderSt
     previous: prev.filter(pick).length,
   })
   return {
-    total: window(() => true),
+    // A replacement order with no new money is not one more order.
+    total: window((r) => r.ownSale),
     unpaid: window((r) => r.status === 'open' && UNPAID_PAYMENT_STATUSES.includes(r.paymentStatus)),
     delivered: window((r) => r.status !== 'cancelled' && r.fulfillmentStatus === 'delivered'),
     cancelled: window((r) => r.status === 'cancelled'),

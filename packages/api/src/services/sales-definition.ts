@@ -9,9 +9,11 @@
  *   sales number and goal ring, salesSummary's headline, the query's `total_sales`.
  * - Net sales (`NET_SALES`): the products' price after discounts, before shipping and GST. The
  *   query's `net_sales` and salesSummary's second line.
+ * - A replacement order ("Mark as replacement") counts only its new money, and is not one more
+ *   order when it brought none (core order/replacement-sql.ts).
  * Refunds are their own number (money sent back, dated when sent), never taken off either.
  */
-import { notTestOrder } from '@commerce/core'
+import { countsAsOrder, newMoney, notTestOrder } from '@commerce/core'
 import { order } from '@commerce/db'
 import { and, ne, type SQL, sql } from 'drizzle-orm'
 
@@ -29,7 +31,10 @@ export const PLACED_ORDER = and(ne(order.status, 'draft'), notTestOrder) as SQL
 export const CANCELLED = sql`${order.status} = 'cancelled'`
 
 /** Sales: what shoppers paid, over the rows in scope. */
-export const TOTAL_SALES = sql<number>`coalesce(sum(${order.totalPaise}), 0)::bigint`
+export const TOTAL_SALES = sql<number>`coalesce(sum(${newMoney(order.totalPaise)}), 0)::bigint`
 
 /** Net sales: product prices after discounts, before shipping and GST. */
-export const NET_SALES = sql<number>`coalesce(sum(${order.subtotalPaise} - ${order.discountPaise}), 0)::bigint`
+export const NET_SALES = sql<number>`coalesce(sum(${newMoney(sql`(${order.subtotalPaise} - ${order.discountPaise})`)}), 0)::bigint`
+
+/** How many orders: a replacement with no new money is not one more. */
+export const ORDER_COUNT = sql<number>`(count(*) filter (where ${countsAsOrder}))::int`

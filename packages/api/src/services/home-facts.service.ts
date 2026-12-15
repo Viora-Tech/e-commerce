@@ -1,5 +1,5 @@
 /** SOURCE OF TRUTH: Home's extra counts — WHAT: orders to ship older than 30 days, products out of stock, and how the last 30 days of orders were really paid (the gateway's own method when it said) / WHY: the Home redesign (19 Nov 2026) shows the old to-ship orders as their own row, an "out of stock" badge on Restock and real payment method names instead of "Other" */
-import { notTestOrder } from '@commerce/core'
+import { countsAsOrder, notTestOrder } from '@commerce/core'
 import type { StoreTx } from '@commerce/db'
 import { order, payment, product, sellableStock, variant } from '@commerce/db'
 import { and, count, desc, eq, gte, isNotNull, isNull, lt, ne, sql } from 'drizzle-orm'
@@ -112,6 +112,7 @@ export async function homeFacts(tx: StoreTx, opts: { now?: Date } = {}): Promise
           ne(order.status, 'draft'),
           ne(order.status, 'cancelled'),
           notTestOrder,
+          countsAsOrder,
           gte(order.placedAt, mixFrom),
         ),
       )

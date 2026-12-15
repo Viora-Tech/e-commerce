@@ -1,3 +1,4 @@
+import { countsAsOrder, newMoney } from '@commerce/core'
 import {
   type CampaignCounts,
   type CampaignFunnelStep,
@@ -105,7 +106,7 @@ export async function campaignReport(
       ),
     tx
       .select({
-        totalPaise: order.totalPaise,
+        totalPaise: newMoney(order.totalPaise),
         placedAt: order.placedAt,
         landing: sql<string | null>`${attr('landing')}`,
         returning: returningCustomer,
@@ -116,6 +117,7 @@ export async function campaignReport(
           gte(order.placedAt, since),
           ours(attr('campaignId'), attr('campaign')),
           sql`${order.status} not in ('draft', 'cancelled')`,
+          countsAsOrder,
           eq(order.isTest, false),
         ),
       ),

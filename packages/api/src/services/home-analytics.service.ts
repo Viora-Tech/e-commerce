@@ -1,4 +1,11 @@
-import { ABANDONED_AFTER_MS, NET_UNITS, notTestCartContact, notTestOrder } from '@commerce/core'
+import {
+  ABANDONED_AFTER_MS,
+  countsAsOrder,
+  NET_UNITS,
+  newMoney,
+  notTestCartContact,
+  notTestOrder,
+} from '@commerce/core'
 import { HOME_METRICS, type HomeMetric, parseHomeTiles } from '@commerce/core/home-metrics'
 import type { StoreTx } from '@commerce/db'
 import { cart, order, orderLine, product, refund, storeMember, variant } from '@commerce/db'
@@ -101,15 +108,16 @@ async function load(tx: StoreTx, w: Window, hourly: boolean) {
         bucket: orderBucket,
         /* The whole-window row of the grouping sets (distinct returning customers overall). */
         total: sql<number>`grouping(${orderBucket})`.mapWith(Number),
-        sales: sumInt(order.totalPaise),
-        orders: countWhere(undefined),
-        gross: sumInt(order.subtotalPaise),
-        discounts: sumInt(order.discountPaise),
-        shipping: sumInt(order.shippingPaise),
+        sales: sumInt(newMoney(order.totalPaise)),
+        // A replacement with no new money is not one more order; GST stays as invoiced.
+        orders: countWhere(countsAsOrder),
+        gross: sumInt(newMoney(order.subtotalPaise)),
+        discounts: sumInt(newMoney(order.discountPaise)),
+        shipping: sumInt(newMoney(order.shippingPaise)),
         gst: sumInt(order.taxPaise),
-        cod: countWhere(eq(order.paymentMethod, 'cod')),
+        cod: countWhere(and(eq(order.paymentMethod, 'cod'), countsAsOrder)),
         returning:
-          sql<number>`count(distinct ${order.customerId}) filter (where ${isReturning})::int`.mapWith(
+          sql<number>`count(distinct ${order.customerId}) filter (where ${isReturning} and ${countsAsOrder})::int`.mapWith(
             Number,
           ),
       })
@@ -154,7 +162,7 @@ async function load(tx: StoreTx, w: Window, hourly: boolean) {
       .from(orderLine)
       .innerJoin(order, eq(order.id, orderLine.orderId))
       .innerJoin(variant, eq(variant.id, orderLine.variantId))
-      .where(inWindow)
+      .where(and(inWindow, countsAsOrder))
       .groupBy(lineBucket),
   ])
   return { orders, refunds, carts, lines }
@@ -256,7 +264,7 @@ async function bestSeller(tx: StoreTx, w: Window) {
     .innerJoin(order, eq(order.id, orderLine.orderId))
     .innerJoin(variant, eq(variant.id, orderLine.variantId))
     .innerJoin(product, eq(product.id, variant.productId))
-    .where(and(counted, gte(order.placedAt, w.from), lt(order.placedAt, w.to)))
+    .where(and(counted, countsAsOrder, gte(order.placedAt, w.from), lt(order.placedAt, w.to)))
     .groupBy(product.title)
     .orderBy(desc(units))
     .limit(1)

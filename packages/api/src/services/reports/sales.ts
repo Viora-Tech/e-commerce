@@ -1,4 +1,4 @@
-import { NET_UNITS, notSystemTest } from '@commerce/core'
+import { NET_UNITS, newMoney, notSystemTest } from '@commerce/core'
 import type { StoreTx } from '@commerce/db'
 import { discount, discountUsage, order, orderLine, product, variant } from '@commerce/db'
 import { and, eq, sql } from 'drizzle-orm'
@@ -38,7 +38,7 @@ export type LineFact = {
 
 /** Order lines of counted orders placed in the span, with product facts. */
 export async function lineFacts(tx: StoreTx, span: ReportSpan): Promise<LineFact[]> {
-  const rows = await tx
+  return tx
     .select({
       orderId: order.id,
       productId: product.id,
@@ -50,14 +50,13 @@ export async function lineFacts(tx: StoreTx, span: ReportSpan): Promise<LineFact
       sku: variant.sku,
       quantity: orderLine.quantity,
       netUnits: sql<number>`${NET_UNITS}`.mapWith(Number),
-      unitPricePaise: orderLine.unitPricePaise,
+      grossPaise: newMoney(sql`(${orderLine.quantity} * ${orderLine.unitPricePaise})`),
     })
     .from(orderLine)
     .innerJoin(order, eq(order.id, orderLine.orderId))
     .innerJoin(variant, eq(variant.id, orderLine.variantId))
     .innerJoin(product, eq(product.id, variant.productId))
     .where(and(counted, placedIn(span), notSystemTest))
-  return rows.map(({ unitPricePaise, ...r }) => ({ ...r, grossPaise: r.quantity * unitPricePaise }))
 }
 
 /** "Mouse / Black" reads better than a bare "Black"; a default variant reads as its product. */
@@ -135,7 +134,8 @@ function orderGroups(
   return withShare(rows, 'totalSales', total).sort(byDesc('totalSales'))
 }
 
-const live = (orders: OrderFact[]) => orders.filter((o) => !o.cancelled)
+/** Orders that are a sale: not cancelled, and not a replacement paid with the old order's money. */
+const live = (orders: OrderFact[]) => orders.filter((o) => !o.cancelled && o.ownSale)
 
 /** Report rows are plain text, so channel ids are named here; orders before tracking read "Not tracked". */
 const CHANNEL_NAMES: Record<string, string> = {
@@ -156,14 +156,15 @@ const channelLabel = (id: string | null) => (id ? (CHANNEL_NAMES[id] ?? id) : 'N
 
 export const salesBuilders: Record<string, ReportBuilder> = {
   'sales-over-time': async (tx, span) => {
-    const orders = live(await orderFacts(tx, span))
+    // Replacement orders stay in for their GST; their money is already only the new part.
+    const orders = (await orderFacts(tx, span)).filter((o) => !o.cancelled)
     const refunds = await refundFacts(tx, span)
     const day = (pick: (o: OrderFact) => number) =>
       bucketByDay(
         orders.map((o) => ({ at: o.placedAt, weight: pick(o) })),
         span.days,
       )
-    const orderCount = day(() => 1)
+    const orderCount = day((o) => (o.ownSale ? 1 : 0))
     const gross = day((o) => o.subtotalPaise)
     const discounts = day((o) => o.discountPaise)
     const shipping = day((o) => o.shippingPaise)
@@ -313,7 +314,7 @@ export const salesBuilders: Record<string, ReportBuilder> = {
         title: discount.title,
         code: discount.code,
         amountPaise: discountUsage.amountPaise,
-        totalPaise: order.totalPaise,
+        totalPaise: newMoney(order.totalPaise),
       })
       .from(discountUsage)
       .innerJoin(discount, eq(discount.id, discountUsage.discountId))

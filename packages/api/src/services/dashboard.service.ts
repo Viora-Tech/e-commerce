@@ -1,5 +1,7 @@
 import {
+  countsAsOrder,
   NET_UNITS,
+  newMoney,
   notSystemTest,
   notTestOrder,
   type OrderFulfillmentStatus,
@@ -323,9 +325,9 @@ export async function dashboardSummary(
       day: dayOf,
       hour: hourOf,
       activityHour,
-      live: countWhere(liveOrder),
-      livePaise: sumWhere(order.totalPaise, liveOrder),
-      liveBeforeNow: countWhere(and(liveOrder, lt(order.placedAt, now))),
+      live: countWhere(and(liveOrder, countsAsOrder)),
+      livePaise: sumWhere(newMoney(order.totalPaise), liveOrder),
+      liveBeforeNow: countWhere(and(liveOrder, countsAsOrder, lt(order.placedAt, now))),
       // Pending: open orders still waiting for their money (COD included).
       pending: countWhere(
         and(eq(order.status, 'open'), inArray(order.paymentStatus, [...UNPAID_PAYMENT_STATUSES])),
@@ -418,7 +420,7 @@ export async function dashboardSummary(
       .where(and(gte(product.createdAt, lastStart), notSystemTest))
       .groupBy(newProductDay),
     tx
-      .select({ total: sum(order.totalPaise).mapWith(Number) })
+      .select({ total: sum(newMoney(order.totalPaise)).mapWith(Number) })
       .from(order)
       .where(and(notDraft, liveOrder)),
     tx
@@ -445,13 +447,15 @@ export async function dashboardSummary(
         title: product.title,
         handle: product.handle,
         units: sum(NET_UNITS).mapWith(Number),
-        revenuePaise: sum(sql`${orderLine.quantity} * ${orderLine.unitPricePaise}`).mapWith(Number),
+        revenuePaise: sum(
+          newMoney(sql`(${orderLine.quantity} * ${orderLine.unitPricePaise})`),
+        ).mapWith(Number),
       })
       .from(orderLine)
       .innerJoin(order, eq(order.id, orderLine.orderId))
       .innerJoin(variant, eq(variant.id, orderLine.variantId))
       .innerJoin(product, eq(product.id, variant.productId))
-      .where(and(notDraft, liveOrder, gte(order.placedAt, thirtyDaysAgo)))
+      .where(and(notDraft, liveOrder, countsAsOrder, gte(order.placedAt, thirtyDaysAgo)))
       .groupBy(variant.productId, product.title, product.handle)
       .orderBy(desc(sum(NET_UNITS)))
       .limit(TOP_PRODUCTS),
@@ -472,14 +476,14 @@ export async function dashboardSummary(
     tx
       .select({
         stateCode: address.stateCode,
-        revenuePaise: sum(order.totalPaise).mapWith(Number),
+        revenuePaise: sum(newMoney(order.totalPaise)).mapWith(Number),
         orders: count(),
       })
       .from(order)
       .innerJoin(address, eq(address.id, order.shippingAddressId))
-      .where(and(notDraft, liveOrder, gte(order.placedAt, thirtyDaysAgo)))
+      .where(and(notDraft, liveOrder, countsAsOrder, gte(order.placedAt, thirtyDaysAgo)))
       .groupBy(address.stateCode)
-      .orderBy(desc(sum(order.totalPaise))),
+      .orderBy(desc(sum(newMoney(order.totalPaise)))),
     tx
       .select({ type: product.productType, n: count() })
       .from(product)
@@ -558,7 +562,7 @@ export async function dashboardSummary(
       : Promise.resolve([]),
     /* Revenue per IST day for 90 days: the month ring, best day, streak and last month. */
     tx
-      .select({ day: revenueDay, paise: sumInt(order.totalPaise) })
+      .select({ day: revenueDay, paise: sumInt(newMoney(order.totalPaise)) })
       .from(order)
       // The shared sales rule (sales-definition.ts): Ask AI and the query read the same total.
       .where(and(SALES_ORDER, gte(order.placedAt, ninetyDaysAgo)))
@@ -921,10 +925,10 @@ export async function dashboardCharts(
   const prevFrom = startOfDay(now, range * 2 - 1)
 
   const day = stepIndex(order.placedAt, prevFrom, DAY_MS)
-  const revenueExpr = sql<number>`sum(${orderLine.quantity} * ${orderLine.unitPricePaise})`
+  const revenueExpr = sql<number>`sum(${newMoney(sql`(${orderLine.quantity} * ${orderLine.unitPricePaise})`)})`
   const [rows, topRows] = await Promise.all([
     tx
-      .select({ day, paise: sumInt(order.totalPaise), n: count() })
+      .select({ day, paise: sumInt(newMoney(order.totalPaise)), n: countWhere(countsAsOrder) })
       .from(order)
       .where(and(notDraft, ne(order.status, 'cancelled'), gte(order.placedAt, prevFrom)))
       .groupBy(day),
@@ -939,7 +943,7 @@ export async function dashboardCharts(
       .innerJoin(order, eq(order.id, orderLine.orderId))
       .innerJoin(variant, eq(variant.id, orderLine.variantId))
       .innerJoin(product, eq(product.id, variant.productId))
-      .where(and(notDraft, ne(order.status, 'cancelled'), gte(order.placedAt, from)))
+      .where(and(notDraft, ne(order.status, 'cancelled'), countsAsOrder, gte(order.placedAt, from)))
       .groupBy(variant.productId, product.title)
       .orderBy(desc(revenueExpr))
       .limit(TOP_PRODUCTS),

@@ -121,7 +121,7 @@ export const orderBuilders: Record<string, ReportBuilder> = {
 
   'orders-over-time': async (tx, span) => {
     const all = await orderFacts(tx, span)
-    const orders = all.filter((o) => !o.cancelled)
+    const orders = all.filter((o) => !o.cancelled && o.ownSale)
     const units = await tx
       .select({ orderId: orderLine.orderId, units: sum(orderLine.quantity).mapWith(Number) })
       .from(orderLine)
@@ -152,13 +152,13 @@ export const orderBuilders: Record<string, ReportBuilder> = {
         orders: orders.length,
         units: totalUnits,
         unitsPerOrder: ratio(totalUnits, orders.length),
-        cancelled: all.length - orders.length,
+        cancelled: all.filter((o) => o.cancelled).length,
       },
     }
   },
 
   'aov-over-time': async (tx, span) => {
-    const orders = (await orderFacts(tx, span)).filter((o) => !o.cancelled)
+    const orders = (await orderFacts(tx, span)).filter((o) => !o.cancelled && o.ownSale)
     const count = perDay(orders, span.days)
     const sales = perDay(orders, span.days, (o) => o.totalPaise)
     const aov = (s: number, n: number) => (n > 0 ? Math.round(s / n) : null)
@@ -178,11 +178,16 @@ export const orderBuilders: Record<string, ReportBuilder> = {
   },
 
   'orders-by-status': async (tx, span) =>
-    groupedByKey(await orderFacts(tx, span), stageOf, 'status', STATUS_ORDER),
+    groupedByKey(
+      (await orderFacts(tx, span)).filter((o) => o.ownSale),
+      stageOf,
+      'status',
+      STATUS_ORDER,
+    ),
 
   'orders-by-payment-status': async (tx, span) =>
     groupedByKey(
-      (await orderFacts(tx, span)).filter((o) => !o.cancelled),
+      (await orderFacts(tx, span)).filter((o) => !o.cancelled && o.ownSale),
       (o) => o.paymentStatus,
       'paymentStatus',
       PAYMENT_ORDER,
