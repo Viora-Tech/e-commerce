@@ -295,13 +295,18 @@ const COMPUTED_PROPS: Record<string, (props: Record<string, unknown>) => readonl
   KitRating: (props) => (props.source === 'fixed' ? [] : ['rating', 'count']),
 }
 
-/** The template without anything its blocks work out on load (only to compare two copies). */
+/**
+ * The template without anything its blocks work out on load (only to compare two copies). An empty
+ * list counts as no list: the editor adds `[]` for a slot the saved block has no entry for (the
+ * Menu block's `head` and `foot`), which is nobody's change.
+ */
 export function withoutComputed(data: TemplateData): TemplateData {
   const strip = (block: StoredBlock): StoredBlock => {
     const computed = COMPUTED_PROPS[block.type]?.(block.props) ?? []
-    if (!computed.some((key) => key in block.props)) return block
     const props = Object.fromEntries(
-      Object.entries(block.props).filter(([key]) => !computed.includes(key)),
+      Object.entries(block.props).filter(
+        ([key, value]) => !computed.includes(key) && !(Array.isArray(value) && value.length === 0),
+      ),
     )
     return { ...block, props }
   }

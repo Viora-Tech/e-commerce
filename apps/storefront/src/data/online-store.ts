@@ -11,7 +11,7 @@ export const passwordContent = {
 
 export const previewBarContent = {
   label: (name: string) => `Previewing ${name}`,
-  hint: 'Only you can see this theme. Shoppers see your live theme.',
+  hint: 'Only people with the preview link see this theme. Shoppers see your live theme.',
   exit: 'Exit preview',
 } as const
 
