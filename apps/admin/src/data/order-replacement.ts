@@ -49,7 +49,7 @@ export const orderReplacementContent = {
     replaces: 'This order replaces',
     replacedBy: 'This order was replaced by',
     edit: 'Edit replacement',
-    remove: 'Remove replacement link',
+    remove: 'Remove link',
     fromReturn: "This link comes from the return's exchange. Use Edit to add the company's credit.",
     item: 'Faulty item',
     itemBack: {

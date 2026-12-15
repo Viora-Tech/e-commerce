@@ -43,3 +43,12 @@ shipments and RTO, stock and reorder, A/B results, and the lists of orders thems
 - An imported order has no delivery, packing or fee costs. The card leaves them out and says so;
   the Profit report still estimates delivery for imported orders, as it always did.
 - Ask AI's profit per product counts the replacement's cost but not the company's credit.
+
+## Fixed while testing in Chrome (15 Dec, evening)
+
+- The company's credit refused paise: `MoneyInput` had no `step`, so the browser stopped the form at
+  6608.54. It is `step="any"` now, for every money box that uses it.
+- "−₹122" broke after its sign beside a long label: `TotalsList` keeps a figure on one line.
+- The card's menu cut off "Remove replacement link"; it says "Remove link" there.
+
+Checked: link (−₹4,210.58), credit 6608.54 (₹2,397.96), remove. Not checked: Hindi, phone width.

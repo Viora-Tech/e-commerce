@@ -17,6 +17,9 @@ export type TotalsLine = {
   negative?: boolean
 }
 
+/** A figure stays on one line beside a long label: "−₹122" must not break after its sign. */
+const isFigure = (value: ReactNode) => typeof value === 'string' && /^[−-]?₹[\d,.]+$/.test(value)
+
 type TotalsListProps = {
   lines: readonly TotalsLine[]
   /**
@@ -57,6 +60,7 @@ export default function TotalsList({ lines, columns = false, className }: Totals
           <dd
             className={cn(
               'tabular-nums',
+              isFigure(line.value) && 'whitespace-nowrap',
               columns && 'text-right',
               line.quiet && 'text-muted-foreground',
               line.negative && 'text-danger',
