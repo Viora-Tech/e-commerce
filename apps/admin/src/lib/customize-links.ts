@@ -32,6 +32,9 @@ export type LinkTarget = {
   /** The storefront path this target lives at. */
   href: string
   imageUrl?: string | null | undefined
+  /** A product's lowest price, and how many products a collection holds (the picker's detail). */
+  pricePaise?: number | null | undefined
+  productCount?: number | undefined
 }
 
 /** What a stored href turned out to be. */

@@ -446,14 +446,23 @@ export const customizeContent = {
     created: 'Template created',
     failed: 'Could not create the template',
   },
+  /** The strip at the top of Layers: what the template is previewed with (frame 45). */
   resource: {
-    label: 'Preview',
-    product: 'Choose a product',
-    collection: 'Choose a collection',
-    page: 'Choose a page',
-    search: 'Search',
+    previewing: (name: string) => `Preview: ${name}`,
     empty: 'Nothing to preview yet',
-    noMatch: 'Nothing matches',
+    change: 'Change',
+    changeLabel: {
+      product: 'Change preview product',
+      collection: 'Change preview collection',
+      page: 'Change preview page',
+    },
+  },
+  /** An app block's settings: whose it is, and that its app is off (frame 50). */
+  appBlock: {
+    from: (app: string) => `From ${app}`,
+    open: 'Open app',
+    off: (app: string) => `${app} is off, so this shows nothing.`,
+    turnOn: 'Turn on',
   },
   groups: {
     header: 'Header',
@@ -571,17 +580,25 @@ export const customizeContent = {
   colourChoice: { placeholder: 'For example #1f1f21' },
   productPicker: {
     placeholder: 'Choose a product',
-    search: 'Search products',
-    empty: 'No products found',
-    loading: 'Loading…',
     clear: 'Remove product',
+  },
+  /** The dialog that picks one product, collection or page (frame 46). */
+  selectResource: {
+    title: { product: 'Select product', collection: 'Select collection', page: 'Select page' },
+    search: { product: 'Search products', collection: 'Search collections', page: 'Search pages' },
+    empty: {
+      product: 'No products found',
+      collection: 'No collections found',
+      page: 'No pages found',
+    },
+    products: (count: number) => (count === 1 ? '1 product' : `${count} products`),
+    loading: 'Loading…',
+    cancel: 'Cancel',
+    select: 'Select',
   },
   /** The Blocks Product grid's collection picker. */
   collectionPicker: {
     placeholder: 'All products (newest first)',
-    search: 'Search collections',
-    empty: 'No collections found',
-    loading: 'Loading…',
     clear: 'Show all products',
   },
   /** The Blocks Icon block's icon picker. */
@@ -593,9 +610,6 @@ export const customizeContent = {
   /** The Blocks Collection card's collection picker. */
   collectionCardPicker: {
     placeholder: 'Choose a collection',
-    search: 'Search collections',
-    empty: 'No collections found',
-    loading: 'Loading…',
     clear: 'Remove collection',
   },
   /** A footer Menu block's menu: pick a store menu; its links are edited in Content → Menus. */

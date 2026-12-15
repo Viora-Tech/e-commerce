@@ -262,6 +262,35 @@ export default [
     themeColours: 'थीम के रंग',
     pickColour: (hex: string) => `${hex} इस्तेमाल करें`,
   }),
+  translation(customizeContent.resource, {
+    previewing: (name: string) => `प्रीव्यू: ${name}`,
+    empty: 'अभी प्रीव्यू के लिए कुछ नहीं है',
+    change: 'बदलें',
+    changeLabel: {
+      product: 'प्रीव्यू प्रोडक्ट बदलें',
+      collection: 'प्रीव्यू कलेक्शन बदलें',
+      page: 'प्रीव्यू पेज बदलें',
+    },
+  }),
+  translation(customizeContent.appBlock, {
+    from: (app: string) => `${app} से`,
+    open: 'ऐप खोलें',
+    off: (app: string) => `${app} बंद है, इसलिए यहाँ कुछ नहीं दिखता।`,
+    turnOn: 'चालू करें',
+  }),
+  translation(customizeContent.selectResource, {
+    title: { product: 'प्रोडक्ट चुनें', collection: 'कलेक्शन चुनें', page: 'पेज चुनें' },
+    search: { product: 'प्रोडक्ट खोजें', collection: 'कलेक्शन खोजें', page: 'पेज खोजें' },
+    empty: {
+      product: 'कोई प्रोडक्ट नहीं मिला',
+      collection: 'कोई कलेक्शन नहीं मिला',
+      page: 'कोई पेज नहीं मिला',
+    },
+    products: (count: number) => `${count} प्रोडक्ट`,
+    loading: 'लोड हो रहा है…',
+    cancel: 'रद्द करें',
+    select: 'चुनें',
+  }),
   translation(customizeContent.menuPicker, {
     none: 'मेन्यू चुनें',
     loading: 'मेन्यू लोड हो रहे हैं…',

@@ -3,6 +3,7 @@ import type { TemplateKey } from '@commerce/core/theme'
 import { api } from '@/lib/api-client'
 import { catalogCards } from './customize-config'
 import { searchLinkTargets } from './customize-link-targets'
+import { collectionHref, type LinkTarget, pageHref, productHref } from './customize-links'
 import type { PreviewResource } from './customize-preview'
 
 /** Templates that preview with a chosen resource, and the resource they need. */
@@ -12,7 +13,12 @@ export type ResourceKind = (typeof RESOURCE_KINDS)[number]
 export const resourceKindOf = (key: TemplateKey): ResourceKind | null =>
   (RESOURCE_KINDS as readonly string[]).includes(key) ? (key as ResourceKind) : null
 
-export type ResourceOption = { id: string; title: string; handle: string }
+export type ResourceOption = {
+  id: string
+  title: string
+  handle: string
+  imageUrl?: string | null | undefined
+}
 
 /** `/products/a%20b` → `a b`: the handle a link target's store address ends in. */
 function handleOfHref(href: string): string {
@@ -24,6 +30,18 @@ function handleOfHref(href: string): string {
   }
 }
 
+/** A picker's row as the resource the preview uses. */
+export const resourceOfTarget = (t: LinkTarget): ResourceOption => ({
+  id: t.id,
+  title: t.title,
+  handle: handleOfHref(t.href),
+  imageUrl: t.imageUrl,
+})
+
+/** The store address a resource lives at, as the picker's rows carry it. */
+export const resourceHref = (kind: ResourceKind, handle: string): string =>
+  ({ product: productHref, collection: collectionHref, page: pageHref })[kind](handle)
+
 /**
  * What the resource picker offers for a template kind, matching `query` (blank: the first ones).
  * Products search on the server, so a big catalogue never loads whole; collections and pages
@@ -32,9 +50,7 @@ function handleOfHref(href: string): string {
 export async function listResources(kind: ResourceKind, query = ''): Promise<ResourceOption[]> {
   const rows = await searchLinkTargets(kind, query)
   // A page whose address is the home page ("/") has no page of its own to preview a template on.
-  return rows
-    .map((t) => ({ id: t.id, title: t.title, handle: handleOfHref(t.href) }))
-    .filter((o) => o.handle !== '')
+  return rows.map(resourceOfTarget).filter((o) => o.handle !== '')
 }
 
 /** One product, collection or page by its id or its handle (a page the canvas opened). */
@@ -45,7 +61,7 @@ export async function findResource(
   if (kind === 'product' && 'id' in want) {
     const r = await api.products.list({ page: 1, perPage: 1, ids: [want.id] })
     const p = r.items[0]
-    return p ? { id: p.id, title: p.title, handle: p.handle } : null
+    return p ? { id: p.id, title: p.title, handle: p.handle, imageUrl: p.imageUrl } : null
   }
   const rows = await listResources(kind, 'handle' in want && kind === 'product' ? want.handle : '')
   return rows.find((r) => ('id' in want ? r.id === want.id : r.handle === want.handle)) ?? null

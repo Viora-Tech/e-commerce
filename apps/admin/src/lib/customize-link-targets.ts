@@ -46,6 +46,7 @@ async function products(query: string): Promise<LinkTarget[]> {
       title: p.title,
       href: productHref(p.handle),
       imageUrl: p.imageUrl,
+      pricePaise: p.minPricePaise,
     }))
   })
 }
@@ -58,6 +59,7 @@ async function collections(query: string): Promise<LinkTarget[]> {
       title: c.title,
       href: collectionHref(c.handle),
       imageUrl: c.imageUrl,
+      productCount: c.productCount,
     })),
   )
   return all.filter((t) => matches(t.title, query))

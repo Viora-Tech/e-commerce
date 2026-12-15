@@ -25,6 +25,8 @@ type CustomizeTextFieldProps = {
      * means all products; `'pick'` (the Collection card): empty asks for one.
      */
     collectionPicker?: boolean | 'pick'
+    /** The field holds a product handle: pick a product. */
+    productPicker?: boolean
     /** The field holds an icon key (the Blocks Icon block): pick from its icon set. */
     iconPicker?: boolean
     /** The field holds a colour override (a Blocks theme block's Colours): the colour picker. */
@@ -110,8 +112,9 @@ export default function CustomizeTextField({
     )
   }
 
-  // The Product card element stores a product handle: pick it from the catalogue.
-  if (field.type === 'text' && name.split('.').pop() === 'productHandle') {
+  // A product handle (the Product card element, an imported theme's product setting): pick it
+  // from the catalogue.
+  if (field.productPicker || (field.type === 'text' && name.split('.').pop() === 'productHandle')) {
     return (
       <FieldFrame label={label} htmlFor={id}>
         <ProductHandleField id={id} value={value} onChange={onChange} readOnly={readOnly} />

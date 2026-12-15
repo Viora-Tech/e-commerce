@@ -363,9 +363,9 @@ function bareSettingField(
     case 'liquid':
       return { type: 'textarea', label }
     case 'product':
-      return { type: 'text', label: `${label} (product handle)` }
+      return { type: 'text', label, productPicker: true }
     case 'collection':
-      return { type: 'text', label: `${label} (collection handle)` }
+      return { type: 'text', label, collectionPicker: 'pick' }
     case 'blog':
       return { type: 'text', label: `${label} (blog handle)` }
     case 'page':
