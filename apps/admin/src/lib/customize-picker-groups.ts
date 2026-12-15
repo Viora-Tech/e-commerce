@@ -33,7 +33,18 @@ export const BUILD_PARTS = [
       'KitProductLink',
     ],
   },
-  { id: 'proof', types: ['KitRating', 'KitReviewCards', 'KitStat', 'KitStockCount'] },
+  {
+    id: 'proof',
+    types: [
+      'KitRating',
+      'KitReviewCards',
+      'KitReviewers',
+      'KitReviewPhotos',
+      'KitReviewWrite',
+      'KitStat',
+      'KitStockCount',
+    ],
+  },
   { id: 'frames', types: ['KitForm', 'KitPopup', 'KitSticky'] },
 ] as const satisfies readonly { id: string; types: readonly string[] }[]
 

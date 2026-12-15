@@ -3,12 +3,17 @@ import { cx } from '../../slot-types'
 import type { StoreReviewCard } from '../../types'
 import { BK } from '../blocks-theme/blocks-theme-styles'
 import KitReviewCard from './kit-review-card'
+import KitReviewWall from './kit-review-wall'
+import KitWallCard from './kit-wall-card'
+import { WALL } from './review-styles'
 
 export type KitReviewCardsProps = {
   id?: string | undefined
   reviews: StoreReviewCard[]
-  /** Grid: wraps in columns; row: one swiping line. */
-  layout: 'grid' | 'row'
+  /** Grid: wraps in columns; row: one swiping line; wall: cards gliding past on their own. */
+  layout: 'grid' | 'row' | 'wall'
+  /** Wall: seconds one pass takes. */
+  speed?: number | undefined
   columns: number
   showProduct: boolean
   showPhoto: boolean
@@ -39,6 +44,7 @@ export default function KitReviewCards({
   id,
   reviews,
   layout,
+  speed,
   columns,
   showProduct,
   showPhoto,
@@ -49,6 +55,36 @@ export default function KitReviewCards({
 
   // Render logic
   const shown = reviews.length > 0 ? reviews : SAMPLES
+  if (layout === 'wall') {
+    const cards = (half: number, small: boolean) =>
+      shown
+        .filter((_, i) => i % 2 === half)
+        .map((review) => (
+          <div key={review.id} className={small ? undefined : WALL.rowCard}>
+            <KitWallCard
+              review={review}
+              showProduct={showProduct}
+              showPhoto={showPhoto}
+              small={small}
+            />
+          </div>
+        ))
+    const half = (n: number) => ({ big: cards(n, false), small: cards(n, true) })
+    const odd = half(0)
+    return (
+      <div data-block-id={id} className="w-full min-w-0">
+        <KitReviewWall
+          odd={odd}
+          even={shown.length > 1 ? half(1) : odd}
+          speed={Math.max(10, Math.min(240, Number(speed) || 70))}
+          still={editing === true}
+        />
+        {reviews.length === 0 ? (
+          <p className={`mt-3 text-sm ${BK.muted}`}>{copy.reviews.hint}</p>
+        ) : null}
+      </div>
+    )
+  }
   const list =
     layout === 'row'
       ? 'flex snap-x snap-mandatory gap-4 overflow-x-auto [scrollbar-width:none] [&>*]:w-[min(20rem,80%)] [&>*]:shrink-0 [&>*]:snap-start'

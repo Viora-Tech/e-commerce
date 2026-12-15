@@ -5,6 +5,7 @@
  *   marquee, marquee-vertical: Magic UI Marquee (MIT), `effects/marquee.tsx`
  *   meteor-effect, fade-in:     Aceternity UI Meteors, `effects/meteors.tsx`
  *   kit-orbit, kit-float, kit-marker: the Orbit and Headline blocks, `components/blocks-kit/`
+ *   kit-settle, kit-fill:      Review photos, `components/blocks-kit/kit-photo-browser.tsx`
  *   bk-beam:                   the Group's light round its edge, `components/blocks-theme/`
  * Reduced motion: the components never start these animations (see each file).
  */
@@ -95,5 +96,18 @@
 @keyframes kit-float {
   50% {
     translate: 0 -0.375rem;
+  }
+}
+
+/* Review photos: a new photo settles into its frame, and the line under it fills. */
+@keyframes kit-settle {
+  from {
+    transform: scale(1.08);
+  }
+}
+
+@keyframes kit-fill {
+  to {
+    transform: scaleX(1);
   }
 }

@@ -67,6 +67,7 @@ export const blocksSectionsContent = {
     statusNeutral: 'Status',
     statusSuccess: 'Status, green',
     statusAccent: 'Status, accent',
+    badgePill: 'Wide label',
     textPosition: 'Name',
     below: 'Below',
     onPicture: 'On picture',

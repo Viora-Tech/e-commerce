@@ -99,6 +99,25 @@ name, and `--live-theme <id>` picks another). Nothing is published.
 - The theme picks by the second and never shows a product twice; here each place picks for itself
   once a day, so two places on the same collection can now and then match.
 
+## Reviews showcase
+
+- `scripts/waimers-native/convert/reviews-showcase.ts`. With 12 test reviews in the local store
+  (since deleted) it differed from live by 3.79 % on a computer and 12.34 % on a phone. On the phone
+  most of that is the shot's own scrollbar moving the edge to edge rows by 7 px; what is left is the
+  two parts below and names, which live shows as saved and we shorten to "Asha P.".
+- New blocks: `KitReviewers` (round initials of the latest reviewers), `KitReviewPhotos` (review
+  photos in a browser window) and `KitReviewWrite` (asks which product, then opens its reviews).
+  New looks: Rating "Huge" with your own words for the count, Review cards "Moving wall", Badge
+  "Wide label". A Section can hide itself while it has no review cards (`needsReviews`), as the
+  theme's does.
+- Left out: the "verified buyers" total and the small product picture on a card, which the Reviews
+  app does not hand to blocks. The app does count verified reviews (`storeReviewTotals`), so the
+  total can be added later.
+- `reviews-widget.tsx` opens its form for `?write_review`, for shoppers who may write one.
+- On imported themes our older section stylesheet (`/api/section-styles`) also styles
+  `.rs-browser`, so live shows a second shadow and a pill behind "1 / 5" that the theme does not ask
+  for. The blocks follow the theme.
+
 ## Unsaved edits and `convert-home.ts`
 
 - The script refused a draft that only the editor had written. `page-edits.ts` now leaves out

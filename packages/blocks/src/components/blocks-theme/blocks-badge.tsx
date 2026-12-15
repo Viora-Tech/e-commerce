@@ -1,6 +1,6 @@
 import { BADGE, STATUS_BADGE } from './blocks-commerce-styles'
 
-export type BadgeVariant = 'default' | 'secondary' | 'outline' | BadgeStatus
+export type BadgeVariant = 'default' | 'secondary' | 'outline' | 'pill' | BadgeStatus
 /** Status labels: small capitals on a tint of their colour, with a dot. */
 type BadgeStatus = keyof typeof STATUS_BADGE.tone
 

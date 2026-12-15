@@ -28,7 +28,8 @@ const CHIP =
 /**
  * The Reviews app on a product page (Storefront 21:8): the summary with per-star bars and
  * "Write a review" on the left, filter chips and review cards on the right, six at a time.
- * The form opens in a dialog; a shopper from a review request email lands with it open.
+ * The form opens in a dialog; a shopper from a review request email, or from a
+ * "Write a review" button on another page, lands with it open.
  */
 export default function ReviewsWidget({ context }: ReviewsWidgetProps) {
   // Hooks
@@ -37,7 +38,9 @@ export default function ReviewsWidget({ context }: ReviewsWidgetProps) {
   const [shown, setShown] = useState(PAGE)
   const [formKey, setFormKey] = useState(0)
   useEffect(() => {
-    if (context.openForm && context.write === 'open') dialog.current?.showModal()
+    // `?write_review`: the "Write a review" button elsewhere, which asked for this product.
+    const asked = new URLSearchParams(window.location.search).has('write_review')
+    if ((context.openForm || asked) && context.write === 'open') dialog.current?.showModal()
   }, [context.openForm, context.write])
 
   // Event handlers

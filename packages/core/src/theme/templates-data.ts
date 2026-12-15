@@ -287,6 +287,8 @@ const COMPUTED_PROPS: Record<string, (props: Record<string, unknown>) => readonl
   KitStockCount: () => ['total'],
   KitTabs: () => ['labels'],
   KitReviewCards: () => ['reviews'],
+  KitReviewPhotos: () => ['reviews'],
+  KitReviewers: () => ['reviews', 'total'],
   // A rating typed by hand is the merchant's own.
   KitRating: (props) => (props.source === 'fixed' ? [] : ['rating', 'count']),
 }

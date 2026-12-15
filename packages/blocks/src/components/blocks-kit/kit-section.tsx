@@ -14,6 +14,9 @@ export type KitSectionProps = SectionGroupProps & {
   minHeight: 'none' | 'half' | 'screen'
   /** A hairline across the full width above and below (a slim strip between two bands). */
   lines?: boolean | undefined
+  /** Not drawn at all while there is no review card in it. */
+  needsReviews?: boolean | undefined
+  editing?: boolean | undefined
 }
 
 const PLAIN_URL = /^(https?:\/\/|\/(?![/\\]))[^\s"'<>]*$/
@@ -22,6 +25,8 @@ const PLAIN_URL = /^(https?:\/\/|\/(?![/\\]))[^\s"'<>]*$/
  * the Blocks tokens are not on the root, and a bare `var(--border-width)` drew 3px (`medium`).
  */
 const LINES = 'border-y-[length:var(--border-width,0.0625rem)] border-(--border)'
+/** Review cards are the only articles a section draws. */
+const WITH_REVIEWS = 'not-has-[article]:hidden'
 const HEIGHT = { none: '', half: 'min-h-[50svh]', screen: 'min-h-svh' }
 
 /**
@@ -37,6 +42,8 @@ export default function KitSection({
   wash,
   minHeight,
   lines,
+  needsReviews,
+  editing,
   ...layout
 }: KitSectionProps) {
   // Render logic
@@ -45,7 +52,10 @@ export default function KitSection({
   const dim = Math.max(0, Math.min(90, Number(wash) || 0)) / 100
 
   return (
-    <div className={box.className} style={box.style}>
+    <div
+      className={needsReviews && !editing ? `${box.className} ${WITH_REVIEWS}` : box.className}
+      style={box.style}
+    >
       <BlocksSectionFrame
         id={id}
         slot="kit-section"

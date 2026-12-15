@@ -1,9 +1,14 @@
 import type { ComponentConfig } from '@puckeditor/core'
 import KitRating, { type KitRatingProps } from '../components/blocks-kit/kit-rating'
 import KitReviewCards, { type KitReviewCardsProps } from '../components/blocks-kit/kit-review-cards'
+import KitReviewPhotos, {
+  type KitReviewPhotosProps,
+} from '../components/blocks-kit/kit-review-photos'
+import KitReviewWrite, { type KitReviewWriteProps } from '../components/blocks-kit/kit-review-write'
+import KitReviewers, { type KitReviewersProps } from '../components/blocks-kit/kit-reviewers'
 import KitStat, { type KitStatProps } from '../components/blocks-kit/kit-stat'
 import { blocksKitContent as copy } from '../data/blocks-kit'
-import type { ReviewsLoader, StoreReviews } from '../types'
+import type { ReviewsLoader, StoreReviews, StoreReviewsQuery } from '../types'
 import { C, kf, kitBlock, L, num, segments, text, yesNo } from './blocks-kit-fields'
 
 const align = () =>
@@ -19,6 +24,9 @@ const clamp = (n: unknown, min: number, max: number, fallback: number) =>
     ? Math.min(max, Math.max(min, Math.round(n)))
     : fallback
 
+const ask = (load: ReviewsLoader | undefined, query: StoreReviewsQuery) =>
+  load ? load(query).catch(() => null) : Promise.resolve(null)
+
 /** The store's reviews, read once per page however many blocks ask for the summary. */
 const summaryOf = (load: ReviewsLoader | undefined) => {
   let pending: Promise<StoreReviews | null> | null = null
@@ -30,7 +38,7 @@ const summaryOf = (load: ReviewsLoader | undefined) => {
 
 /**
  * The kit's proof blocks: Rating (the store's score from the Reviews app, or a typed one), Review
- * cards (published reviews as cards) and Stat (one number and what it counts).
+ * cards (published reviews as cards), Reviewers, Review photos, the Write a review button and Stat (one number and what it counts).
  */
 export function blocksKitSocial(loadReviews: ReviewsLoader | undefined) {
   const summary = summaryOf(loadReviews)
@@ -48,10 +56,13 @@ export function blocksKitSocial(loadReviews: ReviewsLoader | undefined) {
         count: C({ ...num(kf.count, 0, 1_000_000), visibleIf: { field: 'source', is: 'fixed' } }),
         showNumber: C(yesNo(kf.showNumber)),
         showCount: C(yesNo(kf.showCount)),
+        // Added later with no default: blank keeps the usual line.
+        countText: C({ ...text(kf.countText), visibleIf: { field: 'showCount', is: true } }),
         size: L(
           segments(kf.size, [
             ['small', kf.small],
             ['big', kf.big],
+            ['huge', kf.huge],
           ]),
         ),
         alignment: align(),
@@ -85,8 +96,10 @@ export function blocksKitSocial(loadReviews: ReviewsLoader | undefined) {
           segments(kf.layout, [
             ['grid', kf.grid],
             ['row', kf.row],
+            ['wall', kf.wall],
           ]),
         ),
+        speed: L({ ...num(kf.speed, 10, 240), visibleIf: { field: 'layout', is: 'wall' } }),
         columns: L({ ...num(kf.columns, 2, 4), visibleIf: { field: 'layout', is: 'grid' } }),
         showProduct: L(yesNo(kf.showProduct)),
         showPhoto: L(yesNo(kf.showPhoto)),
@@ -114,6 +127,66 @@ export function blocksKitSocial(loadReviews: ReviewsLoader | undefined) {
           return { props: { ...props, reviews: got?.reviews ?? [] }, readOnly: { reviews: true } }
         },
       },
+    ),
+
+    KitReviewers: kitBlock(
+      'KitReviewers',
+      { limit: C(num(kf.reviewers, 1, 12)) },
+      { limit: 6 },
+      (p) => <KitReviewers {...(p as unknown as KitReviewersProps)} />,
+      {
+        resolveData: async ({ props }) => {
+          const got = await ask(loadReviews, { limit: clamp(props.limit, 1, 12, 6) })
+          return {
+            props: { ...props, reviews: got?.reviews ?? [], total: got?.summary.count ?? 0 },
+            readOnly: { reviews: true, total: true },
+          }
+        },
+      },
+    ),
+
+    KitReviewPhotos: kitBlock(
+      'KitReviewPhotos',
+      { limit: C(num(kf.photos, 1, 20)), address: C(text(kf.address)) },
+      { limit: 10, address: '' },
+      (p) => <KitReviewPhotos {...(p as unknown as KitReviewPhotosProps)} />,
+      {
+        resolveData: async ({ props }) => {
+          const got = await ask(loadReviews, {
+            limit: clamp(props.limit, 1, 20, 10),
+            withPhotos: true,
+          })
+          return { props: { ...props, reviews: got?.reviews ?? [] }, readOnly: { reviews: true } }
+        },
+      },
+    ),
+
+    KitReviewWrite: kitBlock(
+      'KitReviewWrite',
+      {
+        label: C(text(kf.button)),
+        title: C(text(kf.writeTitle)),
+        placeholder: C(text(kf.placeholder)),
+        note: C(text(kf.writeNote)),
+        variant: L(
+          segments(kf.look, [
+            ['dark', kf.dark],
+            ['line', kf.outlined],
+          ]),
+        ),
+        caps: L(yesNo(kf.caps)),
+        phoneFull: L(yesNo(kf.phoneFull)),
+      },
+      {
+        label: copy.reviews.write.label,
+        title: copy.reviews.write.title,
+        placeholder: copy.reviews.write.placeholder,
+        note: copy.reviews.write.note,
+        variant: 'dark',
+        caps: false,
+        phoneFull: false,
+      },
+      (p) => <KitReviewWrite {...(p as unknown as KitReviewWriteProps)} />,
     ),
 
     KitStat: kitBlock(

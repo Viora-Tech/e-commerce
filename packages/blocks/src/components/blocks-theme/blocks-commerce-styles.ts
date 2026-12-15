@@ -11,6 +11,8 @@ export const BADGE = {
   default: 'border-transparent bg-(--primary) text-(--primary-foreground)',
   secondary: 'border-transparent bg-(--muted) text-(--foreground)',
   outline: 'border-(--border) bg-transparent text-(--foreground)',
+  /** A roomy label in spaced capitals on a tint of the accent, over a heading. */
+  pill: 'border-0! bg-[color-mix(in_srgb,var(--primary)_14%,transparent)] px-3.5! py-1.5! leading-normal! font-bold! tracking-[0.12em] text-(--primary) uppercase max-md:whitespace-normal',
 }
 
 /** A Badge that tells a state ("Shipping now"): a dot and small capitals on a tint. */

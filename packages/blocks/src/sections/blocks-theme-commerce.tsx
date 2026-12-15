@@ -129,6 +129,7 @@ export function blocksCommerceLeaves(options: Options): Record<string, Component
               ['neutral', sc.fields.statusNeutral],
               ['success', sc.fields.statusSuccess],
               ['accent', sc.fields.statusAccent],
+              ['pill', sc.fields.badgePill],
             ]),
           ),
           ...leafLayout(false),
