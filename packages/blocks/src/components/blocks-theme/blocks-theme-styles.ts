@@ -413,6 +413,13 @@ export const HEADING_SIZE = {
   h6: 'text-xs leading-normal',
   p: 'text-sm leading-relaxed font-normal',
 }
+/** A paragraph's other sizes, from a Text block's Size. */
+export const TEXT_LOOK = {
+  normal: '',
+  lead: 'text-base leading-normal font-normal',
+  caption: 'text-xs leading-normal font-normal tracking-[0.08em] uppercase',
+  eyebrow: 'text-[0.6875rem] leading-normal font-semibold tracking-[0.12em] uppercase',
+}
 export type TypePreset = keyof typeof HEADING_SIZE
 export const presetOf = (value: unknown, fallback: TypePreset): TypePreset =>
   typeof value === 'string' && value in HEADING_SIZE ? (value as TypePreset) : fallback

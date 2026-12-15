@@ -88,5 +88,15 @@ describe('a group with its own space inside on a phone', () => {
     )
     expect(set).toContain('--bk-phone-pad:1rem')
     expect(set).toContain('padding-top:2.5rem')
+    expect(set).toContain('max-md:pl-(--bk-phone-pad)!')
+  })
+
+  it('leaves a side with no space alone, and sets the gap apart from it', () => {
+    const html = renderToStaticMarkup(
+      <BlocksGroup content={slot('')} padding={{ top: 80 }} phonePadding={64} phoneGap={32} />,
+    )
+    expect(html).toContain('max-md:pt-(--bk-phone-pad)!')
+    expect(html).not.toContain('max-md:pl-')
+    expect(html).toContain('--bk-phone-gap:2rem')
   })
 })

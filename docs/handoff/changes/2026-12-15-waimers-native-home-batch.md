@@ -64,6 +64,19 @@ name, and `--live-theme <id>` picks another). Nothing is published.
   product's that has one. The clip plays only while the tile is on screen.
 - New optional setting, default draws as before: Group (space inside on a phone).
 
+## Featured release
+
+- `scripts/waimers-native/convert/latest-drop.ts`. No product is chosen on live, so live draws
+  nothing and neither does the block tree. With a product chosen on both sides of a throwaway copy
+  it differs by 0.71 % on a computer and 5.26 % on a phone (a two line name is 4 px shorter, and
+  everything under it moves up). With a deadline too, 1.83 % and 11.92 %: the Countdown block's boxes
+  are smaller than the theme's and say d, h, m, s.
+- New blocks for inside a Product: `KitProductPicture` (one big picture, the second on hover) and
+  `KitProductLink` (a button to whichever product is chosen).
+- New optional settings, defaults draw as before: Group (gap on a phone; the phone's space inside
+  only replaces sides that have some), Text (paragraph size: larger, small capitals, bold small
+  capitals; accent colour).
+
 ## Unsaved edits and `convert-home.ts`
 
 - The script refused a draft that only the editor had written. `page-edits.ts` now leaves out

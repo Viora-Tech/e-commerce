@@ -73,6 +73,8 @@ export const addSectionContent = {
       KitSlideNumber: 'Which slide of the carousel this is, like 01 / 04',
       KitAccordion: 'Rows that open and close, for questions or details',
       KitProduct: 'One product you choose, sold right there with its pictures and buy buttons',
+      KitProductPicture: 'One big picture of the product around it, with its second on hover',
+      KitProductLink: 'A button to the page of the product around it',
       KitPanels: 'Tall picture panels in a row; the one under the pointer opens wide',
       KitMosaic: 'Picture and clip tiles of different sizes that fit together, each one a link',
       KitRating: 'Your store’s star rating from the Reviews app, or one you type',

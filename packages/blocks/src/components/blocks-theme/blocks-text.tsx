@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import RichCopy from '../rich-copy'
-import { BK, HEADING_SIZE, presetOf, type TypePreset } from './blocks-theme-styles'
+import { BK, HEADING_SIZE, presetOf, TEXT_LOOK, type TypePreset } from './blocks-theme-styles'
 
 export type BlocksTextProps = {
   id?: string | undefined
@@ -8,21 +8,23 @@ export type BlocksTextProps = {
   body: ReactNode | object
   /** Typography preset; Paragraph (muted body copy, the footer's tagline) by default. */
   preset?: TypePreset | undefined
-  /** Paragraph colour: soft (the muted text colour, the default) or full (the text colour). */
-  tone?: 'muted' | 'full' | undefined
+  /** Paragraph colour: soft (the muted text colour, the default), the text colour or the accent. */
+  tone?: 'muted' | 'full' | 'accent' | undefined
+  /** A paragraph's size: larger, small spaced capitals, or smaller bold ones. */
+  look?: keyof typeof TEXT_LOOK | undefined
 }
 
 /** Rich text in the theme's body font; a heading preset draws it in the heading font. */
-export default function BlocksText({ id, body, preset, tone }: BlocksTextProps) {
+export default function BlocksText({ id, body, preset, tone, look }: BlocksTextProps) {
   // Render logic
   const type = presetOf(preset, 'p')
-  const look =
-    type === 'p'
-      ? `${HEADING_SIZE.p} ${tone === 'full' ? 'text-(--foreground)' : BK.muted}`
-      : `${BK.heading} ${HEADING_SIZE[type]}`
+  const paragraph = (look && TEXT_LOOK[look]) || HEADING_SIZE.p
+  const colour =
+    tone === 'full' ? 'text-(--foreground)' : tone === 'accent' ? 'text-(--primary)' : BK.muted
+  const classes = type === 'p' ? `${paragraph} ${colour}` : `${BK.heading} ${HEADING_SIZE[type]}`
 
   return (
-    <div data-block-id={id} className={`${look} [&_a]:underline [&_p]:m-0 [&_p+p]:mt-2`}>
+    <div data-block-id={id} className={`${classes} [&_a]:underline [&_p]:m-0 [&_p+p]:mt-2`}>
       <RichCopy value={body} />
     </div>
   )

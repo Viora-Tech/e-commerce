@@ -12,11 +12,32 @@ export type BlocksGroupProps = GroupLayoutProps & {
   frosted?: boolean | undefined
   /** Keeps its own width in a row that runs out of room. */
   keepWidth?: boolean | undefined
-  /** Space inside on a phone (px), in place of its padding; blank keeps the padding. */
+  /** On a phone, the space inside on the sides that have any (px); blank keeps the padding. */
   phonePadding?: number | undefined
+  /** Space between its blocks on a phone (px); blank keeps the gap. */
+  phoneGap?: number | undefined
 }
 
-const PHONE_PADDING = 'max-md:p-(--bk-phone-pad)!'
+const PHONE_PADDING = {
+  top: 'max-md:pt-(--bk-phone-pad)!',
+  bottom: 'max-md:pb-(--bk-phone-pad)!',
+  left: 'max-md:pl-(--bk-phone-pad)!',
+  right: 'max-md:pr-(--bk-phone-pad)!',
+}
+const PHONE_GAP = 'max-md:gap-(--bk-phone-gap)!'
+
+/** The phone space as a rem variable and the classes for the sides it replaces; none if unset. */
+function phoneSpace(px: number | undefined, padding: GroupLayoutProps['padding']) {
+  if (typeof px !== 'number') return null
+  const has = (side: keyof typeof PHONE_PADDING) =>
+    (typeof padding === 'number' ? padding : (padding?.[side] ?? 0)) > 0
+  const sides = (['top', 'bottom', 'left', 'right'] as const).filter(has)
+  return {
+    className: sides.map((s) => PHONE_PADDING[s]).join(' '),
+    style: { '--bk-phone-pad': `${clamp(px) / 16}rem` } as CSSProperties,
+  }
+}
+const clamp = (px: number) => Math.max(0, Math.min(px, 200))
 const FROSTED = 'backdrop-blur-lg backdrop-saturate-150'
 
 /**
@@ -30,20 +51,31 @@ export default function BlocksGroup({
   frosted,
   keepWidth,
   phonePadding,
+  phoneGap,
   ...layout
 }: BlocksGroupProps) {
   // Render logic
   const Content = asSlot(content)
   const { box: place, inner } = groupLayout(layout)
-  const onPhone = typeof phonePadding === 'number' ? Math.max(0, Math.min(phonePadding, 200)) : null
-  const extra = `${frosted ? ` ${FROSTED}` : ''}${keepWidth ? ' shrink-0' : ''}${onPhone === null ? '' : ` ${PHONE_PADDING}`}`
-  const style =
-    onPhone === null
-      ? place.style
-      : ({ ...place.style, '--bk-phone-pad': `${onPhone / 16}rem` } as CSSProperties)
-  const box = extra ? { className: `${place.className}${extra}`, style } : place
+  const phone = phoneSpace(phonePadding, layout.padding)
+  const extra = [frosted ? FROSTED : '', keepWidth ? 'shrink-0' : '', phone?.className ?? '']
+    .filter(Boolean)
+    .join(' ')
+  const box = extra
+    ? { className: `${place.className} ${extra}`, style: { ...place.style, ...phone?.style } }
+    : place
+  const gap =
+    typeof phoneGap === 'number'
+      ? ({ '--bk-phone-gap': `${clamp(phoneGap) / 16}rem` } as CSSProperties)
+      : null
   const href = safeHref(link)
-  const body = <Content className={inner.className} style={inner.style} minEmptyHeight={48} />
+  const body = (
+    <Content
+      className={gap ? `${inner.className} ${PHONE_GAP}` : inner.className}
+      style={gap ? { ...inner.style, ...gap } : inner.style}
+      minEmptyHeight={48}
+    />
+  )
 
   return href ? (
     <a

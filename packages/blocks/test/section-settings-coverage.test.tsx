@@ -17,6 +17,8 @@ const SKIPS: Record<string, string> = {
   BlocksCardWishlist: 'a block of the product card, with the Blocks panel (colours, padding)',
   KitSlideNumber: 'a Blocks kit block that takes its place from the group around it',
   KitProduct: 'a Blocks kit block that takes its place from the group around it',
+  KitProductPicture: 'a piece of the Product block around it',
+  KitProductLink: 'a piece of the Product block around it',
   KitTabsHeading: 'a Blocks kit block that takes its place from the group around it',
   KitMosaic: 'a Blocks kit block that takes its place from the group around it',
   KitTile: 'a tile of a Mosaic, which gives it its place',

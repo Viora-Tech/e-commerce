@@ -57,9 +57,12 @@ export function makeCtx(section: string, { locale, schemes }: ThemeFiles): Ctx {
   return { n, t, colours }
 }
 
+/** Plain text safe inside rich text. */
+export const safeText = (text: string) =>
+  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+
 /** Plain text as a rich-text body (escaped, one paragraph). */
-export const para = (text: string) =>
-  `<p>${text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p>`
+export const para = (text: string) => `<p>${safeText(text)}</p>`
 
 /** A Liquid range value in px as a number (Blocks spacing is px numbers drawn as rem). */
 export const px = (v: unknown, fallback = 0) => (typeof v === 'number' ? v : fallback)

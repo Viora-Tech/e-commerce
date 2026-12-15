@@ -15,7 +15,7 @@ import BlocksPaymentIcons, {
 import BlocksSocialIcons, {
   type BlocksSocialIconsProps,
 } from '../components/blocks-theme/blocks-social-icons'
-import BlocksText from '../components/blocks-theme/blocks-text'
+import BlocksText, { type BlocksTextProps } from '../components/blocks-theme/blocks-text'
 import BkSeparator from '../components/blocks-theme/ui/bk-separator'
 import { blocksThemeContent as copy } from '../data/blocks-theme'
 import { blocksSectionsContent as sc } from '../data/blocks-theme-sections'
@@ -166,6 +166,7 @@ export function blocksThemeSections(
           // Added later with no default, as Frosted below.
           keepWidth: inSection(S.size, yesNo(f.keepWidth)),
           phonePadding: inSection(S.size, px(f.phonePadding)),
+          phoneGap: inSection(S.size, px(f.phoneGap, 96)),
         },
         after: {
           borderStyle: inSection(
@@ -211,17 +212,28 @@ export function blocksThemeSections(
             segments(f.tone, [
               ['muted', f.soft],
               ['full', f.full],
+              ['accent', f.accent],
+            ]),
+          ),
+          look: inSection(
+            S.typography,
+            segments(f.textLook, [
+              ['normal', f.normal],
+              ['lead', f.lead],
+              ['caption', f.caption],
+              ['eyebrow', f.eyebrow],
             ]),
           ),
         },
       },
       { body: copy.defaults.text, ...leafDefaults(true), preset: 'p' },
-      ({ id, body, preset: type, tone }) => (
+      ({ id, body, preset: type, tone, look }) => (
         <BlocksText
           id={id as string}
           body={body as string}
           preset={type as 'p'}
-          tone={tone === 'full' ? 'full' : 'muted'}
+          tone={tone as BlocksTextProps['tone']}
+          look={look as BlocksTextProps['look']}
         />
       ),
     ),

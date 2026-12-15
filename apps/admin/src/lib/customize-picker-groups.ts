@@ -27,6 +27,8 @@ export const BUILD_PARTS = [
       'KitPanels',
       'KitMosaic',
       'KitProduct',
+      'KitProductPicture',
+      'KitProductLink',
     ],
   },
   { id: 'proof', types: ['KitRating', 'KitReviewCards', 'KitStat', 'KitStockCount'] },
