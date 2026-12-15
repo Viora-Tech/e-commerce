@@ -174,7 +174,7 @@ export default function AddPicker({ mode, zone, group, index, count, onDone }: A
     mode === 'block'
       ? new Set(categories.map((c) => c.id))
       : (open ?? new Set(opening ? [opening.id] : []))
-  const rows = pickerRows(shown, openIds, searching)
+  const rows = pickerRows(shown, openIds, searching, copy.namesakes)
   const activeRow = rows.find((r) => r.key === active) ?? null
   const preview =
     (previewed && rows.some((r) => r.key === previewed.key) ? previewed : null) ?? firstItem(rows)

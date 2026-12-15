@@ -770,6 +770,16 @@ export default [
       buildYourOwn: 'ख़ुद बनाएँ',
       more: 'और',
     },
+    namesakes: {
+      theme: 'आपकी थीम से',
+      saved: 'मेरे सेक्शन',
+      types: {
+        Video: 'हेडिंग और वीडियो',
+        BlocksVideo: 'हेडिंग और वीडियो ब्लॉक',
+        KitVideo: 'बिना आवाज़ अपने आप चलता है',
+        VideoPlayer: 'YouTube, Vimeo या फ़ाइल',
+      },
+    },
     buildParts: {
       layoutMotion: 'लेआउट और मोशन',
       proof: 'रिव्यू और आंकड़े',

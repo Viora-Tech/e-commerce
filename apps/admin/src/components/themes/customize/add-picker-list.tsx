@@ -148,7 +148,10 @@ export default function AddPickerList({
             data-row={row.key}
             type="button"
             data-active={isActive || undefined}
-            aria-label={copy.addNamed(row.item.label)}
+            aria-label={copy.addNamed(
+              row.detail ? `${row.item.label}, ${row.detail}` : row.item.label,
+            )}
+            title={row.detail}
             onClick={() => onAdd(row.item)}
             onMouseEnter={() => onActivate(row.key)}
             onFocus={() => onActivate(row.key)}
@@ -159,7 +162,13 @@ export default function AddPickerList({
               handle={row.item.handle}
               className="size-4 shrink-0 text-muted-foreground"
             />
-            <span className="min-w-0 flex-1 truncate">{row.item.label}</span>
+            <span className="min-w-0 flex-1 truncate">
+              {row.item.label}
+              {/* Several matches with this name: a few words on what each one is. */}
+              {row.detail ? (
+                <span className="ml-1.5 text-xs text-muted-foreground">{row.detail}</span>
+              ) : null}
+            </span>
             {/* Figma 1231:163: the hovered row's "+" at the right edge; the whole row adds. */}
             <span
               aria-hidden

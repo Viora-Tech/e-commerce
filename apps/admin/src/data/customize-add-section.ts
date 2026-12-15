@@ -40,6 +40,17 @@ export const addSectionContent = {
       buildYourOwn: 'Build your own',
       more: 'More',
     },
+    /** A few words after the name of a search match that shares it with another one. */
+    namesakes: {
+      theme: 'From your theme',
+      saved: 'My sections',
+      types: {
+        Video: 'Heading and video',
+        BlocksVideo: 'Heading and video blocks',
+        KitVideo: 'Plays by itself, muted',
+        VideoPlayer: 'YouTube, Vimeo or file',
+      } as Record<string, string>,
+    },
     /** The small labels inside Build your own (`BUILD_PARTS`). */
     buildParts: {
       layoutMotion: 'Layout and motion',

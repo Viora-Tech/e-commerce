@@ -56,8 +56,34 @@ export type PickerCategory = {
 
 export type PickerRow =
   | { kind: 'category'; key: string; category: PickerCategory; open: boolean }
-  /** `label`: the small part label drawn above this item (none in search results). */
-  | { kind: 'item'; key: string; item: PickerItem; label?: string | undefined }
+  /**
+   * `label`: the small part label drawn above this item (none in search results). `detail`: a few
+   * words after the name in search results, where another match has the same name.
+   */
+  | {
+      kind: 'item'
+      key: string
+      item: PickerItem
+      label?: string | undefined
+      detail?: string | undefined
+    }
+
+/** The words that tell namesakes apart: the store's own theme, My sections, then per type. */
+export type NamesakeWords = { theme: string; saved: string; types: Record<string, string> }
+
+/** What an item really is, for a search match whose name another match has too. */
+function detailOf(item: PickerItem, alike: readonly PickerItem[], words: NamesakeWords): string {
+  const { add } = item
+  if (add.kind === 'imported') {
+    // Two of the theme's own with one name: their file names differ.
+    const own = alike.filter((i) => i.add.kind === 'imported')
+    return own.some((i) => i.key !== item.key && i.handle !== item.handle) && item.handle
+      ? item.handle
+      : words.theme
+  }
+  if (add.kind === 'saved') return words.saved
+  return words.types[item.type] ?? item.source ?? item.description
+}
 
 /**
  * Keeps the items whose name, description or file name has `needle`, and the categories that
@@ -85,22 +111,23 @@ export function filterCategories(
 /**
  * The rows on screen, top to bottom: each category's heading, then its items while it is open. A
  * search shows one flat list of the matches instead, with no headings or part labels (each item
- * once).
+ * once; `words` then tell apart the ones with the same name).
  */
 export function pickerRows(
   categories: readonly PickerCategory[],
   open: ReadonlySet<string>,
   searching: boolean,
+  words?: NamesakeWords,
 ): PickerRow[] {
   if (searching) {
-    const seen = new Set<string>()
-    return categories.flatMap((category) =>
-      category.items.flatMap((item) => {
-        if (seen.has(item.key)) return []
-        seen.add(item.key)
-        return [{ kind: 'item', key: item.key, item } as PickerRow]
-      }),
-    )
+    const items = new Map(categories.flatMap((c) => c.items.map((i) => [i.key, i] as const)))
+    return [...items.values()].map((item): PickerRow => {
+      const name = item.label.toLowerCase()
+      const alike = words ? [...items.values()].filter((i) => i.label.toLowerCase() === name) : []
+      const detail =
+        words && alike.length > 1 ? detailOf(item, alike, words) || undefined : undefined
+      return { kind: 'item', key: item.key, item, detail }
+    })
   }
   return categories.flatMap((category) => {
     const isOpen = open.has(category.id)
