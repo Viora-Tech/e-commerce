@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react'
 import { blocksCardContent as copy } from '../../data/blocks-theme-card'
+import { withImageVariants } from '../../image-variants'
 import type { CardProduct } from '../../types'
 import BlocksCardHint from './blocks-card-hint'
 import {
@@ -50,7 +51,7 @@ export default function BlocksCardRoot({
   const parent = useCardScope()
 
   // Render logic
-  const shown = product ?? (ownProduct ? null : parent.product)
+  const shown = product ? withImageVariants(product) : ownProduct ? null : parent.product
   const scope: CardScope = {
     ...parent,
     product: shown,

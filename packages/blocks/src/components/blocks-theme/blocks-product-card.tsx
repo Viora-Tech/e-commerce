@@ -1,3 +1,4 @@
+import { compactProduct } from '../../image-variants'
 import { asSlot } from '../../slot-types'
 import type { CardProduct } from '../../types'
 import BlocksCardRoot from './blocks-card-root'
@@ -48,7 +49,7 @@ export default function BlocksProductCard({
   return (
     <BlocksCardRoot
       id={id}
-      product={product}
+      product={product && compactProduct(product)}
       ownProduct={ownProduct}
       editing={editing}
       ratio={ratio}

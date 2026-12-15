@@ -1,5 +1,5 @@
 import { blocksKitContent as copy } from '../../data/blocks-kit'
-import { withImageVariants } from '../../image-variants'
+import { compactProduct } from '../../image-variants'
 import { asSlot } from '../../slot-types'
 import type { ProductDetail } from '../../types'
 import BlocksCardHint from '../blocks-theme/blocks-card-hint'
@@ -42,7 +42,7 @@ export default function KitProduct({
   const Content = asSlot(content)
   // The browser needs none of the long description or product fields for these blocks.
   const product = resolved
-    ? withImageVariants({ ...resolved.product, description: null, fields: undefined })
+    ? compactProduct({ ...resolved.product, description: null, fields: undefined })
     : null
 
   return (

@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import { blocksCardContent as copy } from '../../data/blocks-theme-card'
+import { compactProduct } from '../../image-variants'
 import { asSlot, type SlotRender } from '../../slot-types'
 import type { CardProduct } from '../../types'
 import BlocksCardHint from './blocks-card-hint'
@@ -113,9 +114,11 @@ type GridCellProps = {
   sizes: string
 }
 
-/** One cell: the grid's card tree with this cell's product. */
+/** One cell: the grid's card tree with this cell's product, sent small (the provider rebuilds it). */
 const GridCell = ({ card: Card, product, editing, sizes }: GridCellProps) => (
-  <BlocksCardProvider value={{ product, inGrid: true, editing, sizes }}>
+  <BlocksCardProvider
+    value={{ product: product && compactProduct(product), inGrid: true, editing, sizes }}
+  >
     <Card className="contents" minEmptyHeight={64} />
   </BlocksCardProvider>
 )

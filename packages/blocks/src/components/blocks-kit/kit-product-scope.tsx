@@ -1,12 +1,14 @@
 'use client'
 
 import type { ReactNode } from 'react'
+import { withImageVariants } from '../../image-variants'
 import { useStoreActions } from '../../store-actions'
 import type { ProductDetail } from '../../types'
 import BlocksProductProvider from '../blocks-theme/blocks-product-provider'
 import type { ProductNotify } from '../blocks-theme/blocks-product-scope'
 
 type KitProductScopeProps = {
+  /** Its images' variants may come as widths alone (`compactProduct`). */
   product: ProductDetail | null
   editing: boolean
   /** The Back in stock app's settings for this product, and the storefront's form for it. */
@@ -28,7 +30,7 @@ export default function KitProductScope({
 
   return (
     <BlocksProductProvider
-      product={product}
+      product={product && withImageVariants(product)}
       addToCart={addLine}
       editing={editing}
       chosen

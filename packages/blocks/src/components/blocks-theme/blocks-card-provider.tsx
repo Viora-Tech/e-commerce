@@ -1,6 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
+import { withImageVariants } from '../../image-variants'
 import { type CardScope, CardScopeContext, useCardScope } from './blocks-card-scope'
 
 type BlocksCardProviderProps = {
@@ -18,7 +19,8 @@ export default function BlocksCardProvider({ value, children }: BlocksCardProvid
   const parent = useCardScope()
 
   // Render logic
-  const scope: CardScope = { ...parent, ...value }
+  const given = value.product ? { ...value, product: withImageVariants(value.product) } : value
+  const scope: CardScope = { ...parent, ...given }
 
   return <CardScopeContext value={scope}>{children}</CardScopeContext>
 }
