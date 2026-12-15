@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fitZoom, stepZoom, zoomLabel } from './customize-zoom'
+import { deviceWidth, fitZoom, zoomLabel } from './customize-zoom'
 
 describe('fitZoom', () => {
   it('scales a wide device down to the space, in whole percents, never above 100 %', () => {
@@ -14,17 +14,11 @@ describe('fitZoom', () => {
   })
 })
 
-describe('stepZoom', () => {
-  it('moves to the next fixed level, from a level or from between levels', () => {
-    expect(stepZoom(1, 1)).toBe(1.25)
-    expect(stepZoom(1, -1)).toBe(0.75)
-    expect(stepZoom(0.6, 1)).toBe(0.75)
-    expect(stepZoom(0.6, -1)).toBe(0.5)
-  })
-
-  it('stays inside 25–200 %', () => {
-    expect(stepZoom(2, 1)).toBe(2)
-    expect(stepZoom(0.25, -1)).toBe(0.25)
+describe('deviceWidth', () => {
+  it('uses the picked width only while its device is shown', () => {
+    expect(deviceWidth('desktop', null)).toBe(1440)
+    expect(deviceWidth('desktop', { px: 1280, device: 'desktop' })).toBe(1280)
+    expect(deviceWidth('mobile', { px: 1280, device: 'desktop' })).toBe(390)
   })
 })
 

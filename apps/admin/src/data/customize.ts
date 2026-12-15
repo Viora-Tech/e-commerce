@@ -105,6 +105,7 @@ export const customizeContent = {
       remove: 'Remove selected',
       deselect: 'Deselect',
       device: 'Switch device',
+      fitZoom: 'Fit to window',
       fullView: 'Full view',
       commandBar: 'Search and run anything',
       shortcuts: 'Show these shortcuts',

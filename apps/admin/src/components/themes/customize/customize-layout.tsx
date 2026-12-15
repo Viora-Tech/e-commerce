@@ -24,7 +24,14 @@ import type { ResourceKind } from '@/lib/customize-resource'
 import type { EditorKey } from '@/lib/customize-shortcuts'
 import { EditorToolsContext, type VersionBatch } from '@/lib/customize-tools'
 import { EditorViewContext, useEditorViewState } from '@/lib/customize-view'
-import { type CanvasZoom, CanvasZoomContext, DEVICE_PX, fitZoom } from '@/lib/customize-zoom'
+import {
+  type CanvasZoom,
+  CanvasZoomContext,
+  DEVICE_PX,
+  deviceWidth,
+  fitZoom,
+  type PickedWidth,
+} from '@/lib/customize-zoom'
 import { lastScriptsView, ThemeScriptsViewContext } from '@/lib/theme-scripts-view'
 import { useEditorKeys } from '@/lib/use-editor-keys'
 import { useReopenSettings } from '@/lib/use-reopen-settings'
@@ -141,6 +148,7 @@ export default function CustomizeLayout({
   const reducedMotion = useReducedMotion()
   const panels = useCopy(customizeContent.panels)
   const [zoomMode, setZoomMode] = useState<CanvasZoom>('fit')
+  const [width, setWidth] = useState<PickedWidth | null>(null)
   // The real store page is the canvas by default; the ⋯ menu can go back to the drawn one.
   const [scripts, setScriptsState] = useState(lastScriptsView.on)
   const [inspector, setInspectorState] = useState(lastScriptsView.inspector)
@@ -208,11 +216,14 @@ export default function CustomizeLayout({
     setPanel(next)
     if (!view.left) view.setLeft(true)
   }
-  /** `/` opens Add (leaving full view), `?` the shortcuts dialog (`lib/customize-shortcuts.ts`). */
+  /** `/` opens Add (leaving full view), `?` the shortcuts dialog, Ctrl 0 fits the page. */
   const handleKey = (key: EditorKey, e: KeyboardEvent) => {
     if (key === 'shortcuts') {
       e.preventDefault()
       setShortcuts((open) => !open)
+    } else if (key === 'fitZoom') {
+      e.preventDefault()
+      setZoomMode('fit')
     } else if (key === 'addSection') {
       e.preventDefault()
       if (view.full) view.setFull(false)
@@ -271,11 +282,12 @@ export default function CustomizeLayout({
   // tablet and phone keep their width, centred.
   const fullBleed = view.full && device === 'desktop' && room.width > 0
   // At Fit, a desktop page also takes any width past its 1440 px, so the canvas fills the space.
-  const fills = device === 'desktop' && zoomMode === 'fit' && room.width > DEVICE_PX.desktop
-  const devicePx = fullBleed || fills ? room.width : DEVICE_PX[device]
-  const fit = fitZoom(devicePx, room.width)
-  const zoom = fullBleed ? 1 : zoomMode === 'fit' ? fit : zoomMode
-  const zoomState = { zoom, mode: zoomMode, fit, devicePx, setMode: setZoomMode }
+  const fills =
+    device === 'desktop' && !width && zoomMode === 'fit' && room.width > DEVICE_PX.desktop
+  const devicePx = fullBleed || fills ? room.width : deviceWidth(device, width)
+  const fixedZoom = zoomMode === 'fit' ? fitZoom(devicePx, room.width) : zoomMode
+  const zoom = fullBleed ? 1 : fixedZoom
+  const zoomState = { zoom, mode: zoomMode, devicePx, setMode: setZoomMode, setWidth }
   const scriptsView = scriptsFrame
     ? { on: scripts, setOn: setScripts, inspector, setInspector }
     : null

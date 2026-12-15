@@ -3,7 +3,7 @@
  * WHAT:  Every keyboard shortcut of the theme editor, as the Help panel and the shortcuts
  *        dialog list them (Figma 381:8563, 392:10617), and the editor-level keys this module
  *        itself recognises: save, the command bar, add section, the shortcuts dialog and the
- *        three devices. Redo is also ⌘/Ctrl ⇧ Z (Puck's).
+ *        three devices and Fit to window. Redo is also ⌘/Ctrl ⇧ Z (Puck's).
  * WHY:   One list, so the panel, the dialog and the handlers can't drift apart. Selection keys
  *        (duplicate, copy, paste, hide, move, remove, deselect) live in `customize-hotkeys.tsx`,
  *        undo/redo are Puck's, full view is `full-view-exit.tsx`.
@@ -22,6 +22,7 @@ type ShortcutId =
   | 'remove'
   | 'deselect'
   | 'device'
+  | 'fitZoom'
   | 'fullView'
   | 'shortcuts'
   | 'commandBar'
@@ -49,6 +50,7 @@ export const SHORTCUTS: { id: ShortcutId; group: ShortcutGroup; keys: (mod: stri
     { id: 'remove', group: 'editing', keys: () => 'Delete' },
     { id: 'deselect', group: 'editing', keys: () => 'Esc' },
     { id: 'device', group: 'view', keys: () => '1 2 3' },
+    { id: 'fitZoom', group: 'view', keys: (mod) => `${mod} 0` },
     { id: 'fullView', group: 'view', keys: () => '\\' },
   ]
 
@@ -60,6 +62,7 @@ export type EditorKey =
   | 'desktop'
   | 'tablet'
   | 'mobile'
+  | 'fitZoom'
 
 type KeyLike = Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'>
 
@@ -70,6 +73,7 @@ export function editorKeyOf(e: KeyLike): EditorKey | null {
   const mod = e.metaKey || e.ctrlKey
   if (e.altKey) return null
   if (mod && !e.shiftKey && e.key.toLowerCase() === 'k') return 'commandBar'
+  if (mod && !e.shiftKey && e.key === '0') return 'fitZoom'
   if (mod) return !e.shiftKey && e.key.toLowerCase() === 's' ? 'save' : null
   if (e.key === '/') return 'addSection'
   if (e.key === '?') return 'shortcuts'

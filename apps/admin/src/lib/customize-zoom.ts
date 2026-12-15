@@ -1,10 +1,11 @@
 /**
- * SOURCE OF TRUTH KEYWORDS: canvas zoom, DEVICE_PX, ZOOM_STEPS, fitZoom, CanvasZoomContext
+ * SOURCE OF TRUTH KEYWORDS: canvas zoom, DEVICE_PX, PREVIEW_WIDTHS, ZOOM_STEPS, fitZoom, CanvasZoomContext
  * WHAT:  The Customize canvas's design widths and zoom: the page is laid out at the device's
- *        real width (1440 / 834 / 390 px, Figma 696:89327) and scaled to Fit, or to a fixed 25–200 %.
+ *        real width (1440 / 834 / 390 px, Figma 696:89327) or at a width picked from the menu
+ *        (Figma 1307:12305), and scaled to Fit, or to a fixed 50, 75 or 100 %.
  * WHY:   A desktop preview squeezed into the space between the panels showed the tablet layout;
  *        drawing it at 1440 px and scaling keeps what the merchant sees true to the store.
- * WHERE: `customize-layout.tsx` scales the frame, `customize-top-bar.tsx` shows "1440 PX / 60 %",
+ * WHERE: `customize-layout.tsx` scales the frame, `customize-top-bar.tsx` shows "1440 · 60 %",
  *        `preview-frame.tsx` hands the zoom to the canvas (`--canvas-zoom`) so the toolbar,
  *        "+" line and outlines keep their size.
  */
@@ -15,11 +16,26 @@ import type { PreviewDevice } from '@/components/themes/theme-preview'
 /** The width each preview device is laid out at, in CSS pixels. */
 export const DEVICE_PX: Record<PreviewDevice, number> = { desktop: 1440, tablet: 834, mobile: 390 }
 
-/** The fixed zoom levels, smallest first. */
-export const ZOOM_STEPS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2] as const
+/** The widths the menu offers, each with the device it belongs to (its name in `bar.zoom.widths`). */
+export const PREVIEW_WIDTHS = [
+  { px: 1440, device: 'desktop', name: 'desktop' },
+  { px: 1280, device: 'desktop', name: 'laptop' },
+  { px: 1024, device: 'tablet', name: 'tablet' },
+  { px: 834, device: 'tablet', name: 'smallTablet' },
+  { px: 390, device: 'mobile', name: 'phone' },
+] as const
 
-export const MIN_ZOOM = 0.25
-export const MAX_ZOOM = 2
+/** A width picked from the menu. It belongs to its device: switching device drops it. */
+export type PickedWidth = { px: number; device: PreviewDevice }
+
+/** The width `device` is laid out at: the picked one while it belongs to this device. */
+export const deviceWidth = (device: PreviewDevice, picked: PickedWidth | null): number =>
+  picked?.device === device ? picked.px : DEVICE_PX[device]
+
+/** The fixed zoom levels, smallest first. */
+export const ZOOM_STEPS = [0.5, 0.75, 1] as const
+
+const MIN_ZOOM = 0.25
 
 /** "fit" follows the space available; a number is a fixed zoom. */
 export type CanvasZoom = 'fit' | number
@@ -28,12 +44,6 @@ export type CanvasZoom = 'fit' | number
 export function fitZoom(devicePx: number, availablePx: number): number {
   if (devicePx <= 0 || availablePx <= 0) return 1
   return Math.max(MIN_ZOOM, Math.min(1, Math.floor((availablePx / devicePx) * 100) / 100))
-}
-
-/** The next fixed level in or out from `current` (which may sit between levels, like Fit's). */
-export function stepZoom(current: number, direction: -1 | 1): number {
-  if (direction === 1) return ZOOM_STEPS.find((z) => z > current + 0.001) ?? MAX_ZOOM
-  return [...ZOOM_STEPS].reverse().find((z) => z < current - 0.001) ?? MIN_ZOOM
 }
 
 /** "60 %" */
@@ -52,20 +62,20 @@ type CanvasZoomState = {
   /** The zoom the canvas is drawn at now (Fit resolved to a number). */
   zoom: number
   mode: CanvasZoom
-  /** What Fit comes to in the space there is now. */
-  fit: number
   /** The width the page is laid out at. */
   devicePx: number
   setMode: (mode: CanvasZoom) => void
+  /** Lays the page out at a picked width; null goes back to the device's own. */
+  setWidth: (width: PickedWidth | null) => void
 }
 
 /** The canvas's zoom and its control. `CustomizeLayout` provides it; 100 % outside Customize. */
 export const CanvasZoomContext = createContext<CanvasZoomState>({
   zoom: 1,
   mode: 'fit',
-  fit: 1,
   devicePx: DEVICE_PX.desktop,
   setMode: () => {},
+  setWidth: () => {},
 })
 
 export const useCanvasZoom = () => useContext(CanvasZoomContext)

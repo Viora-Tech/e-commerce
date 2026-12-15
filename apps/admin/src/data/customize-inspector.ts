@@ -34,11 +34,18 @@ export const inspectorContent = {
     themes: 'Themes',
     device: 'Preview size',
     zoom: {
-      label: (px: number, zoom: string) => `Page ${px} px wide, shown at ${zoom}. Change zoom`,
-      px: (px: number) => `${px} PX`,
-      zoomIn: 'Zoom in',
-      zoomOut: 'Zoom out',
-      fit: (zoom: string) => `Fit (${zoom})`,
+      label: (px: number, zoom: string) =>
+        `Page ${px} px wide, shown at ${zoom}. Change zoom or width`,
+      zoom: 'Zoom',
+      width: 'Width',
+      fit: 'Fit to window',
+      widths: {
+        desktop: 'Desktop',
+        laptop: 'Laptop',
+        tablet: 'Tablet',
+        smallTablet: 'Small tablet',
+        phone: 'Phone',
+      },
     },
     preview: 'Preview',
     publish: 'Publish',

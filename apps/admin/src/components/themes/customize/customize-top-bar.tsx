@@ -28,6 +28,7 @@ import type { EditorKey } from '@/lib/customize-shortcuts'
 import { displayThemeName } from '@/lib/customize-theme-name'
 import { useEditorTools } from '@/lib/customize-tools'
 import { useEditorView } from '@/lib/customize-view'
+import { useCanvasZoom } from '@/lib/customize-zoom'
 import { routes } from '@/lib/routes'
 import { useEditorKeys } from '@/lib/use-editor-keys'
 import type { PreviewDevice } from '../theme-preview'
@@ -131,6 +132,7 @@ export default function CustomizeTopBar({
   const rail = useCopy(customizeContent.rail)
   const viewCopy = useCopy(customizeContent.view)
   const view = useEditorView()
+  const { setWidth } = useCanvasZoom()
   // ⌘/Ctrl + S saves (on the live theme that is Publish); ⌘/Ctrl + K opens the command bar;
   // 1, 2, 3 switch the device.
   useEditorKeys((key: EditorKey, e: KeyboardEvent) => {
@@ -141,9 +143,16 @@ export default function CustomizeTopBar({
       e.preventDefault()
       if (dirty && !saving && !publishing) void onSave()
     } else if (key === 'desktop' || key === 'tablet' || key === 'mobile') {
-      onDevice(key)
+      handleDevice(key)
     }
   })
+
+  // Event handlers
+  /** The switch goes to the device's own width, dropping one picked from the width menu. */
+  const handleDevice = (next: PreviewDevice) => {
+    setWidth(null)
+    onDevice(next)
+  }
 
   // Render logic
   return (
@@ -188,7 +197,7 @@ export default function CustomizeTopBar({
             <button
               key={value}
               type="button"
-              onClick={() => onDevice(value)}
+              onClick={() => handleDevice(value)}
               aria-label={devices[value]}
               aria-pressed={device === value}
               title={devices[value]}
@@ -202,7 +211,7 @@ export default function CustomizeTopBar({
             </button>
           ))}
         </fieldset>
-        <ZoomMenu />
+        <ZoomMenu onDevice={onDevice} />
         {/* Full view (frame 40): hides both panels; the \\ key does the same. */}
         <button
           type="button"

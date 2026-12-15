@@ -28,6 +28,11 @@ describe('editorKeyOf', () => {
     expect(press('k')).toBeNull()
   })
 
+  it('fits the page to the window on Ctrl or ⌘ + 0', () => {
+    expect(press('0', { ctrl: true })).toBe('fitZoom')
+    expect(press('0')).toBeNull()
+  })
+
   it('opens Add on / and the shortcuts on ?', () => {
     expect(press('/')).toBe('addSection')
     expect(press('?', { shift: true })).toBe('shortcuts')
