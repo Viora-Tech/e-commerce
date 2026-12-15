@@ -89,7 +89,6 @@ export type DesignModeClicked = {
   blockId: string | null
 }
 
-/** The selection toolbar's buttons. */
 /** The selection toolbar's buttons, in the order both canvases show them (Figma 1229:163). */
 export const DESIGN_ACTIONS = ['ask', 'duplicate', 'hide', 'remove'] as const
 export type DesignAction = (typeof DESIGN_ACTIONS)[number]
@@ -101,13 +100,15 @@ export type DesignModeAction = {
 }
 
 /**
- * The "Add section" pill under a section in the page was clicked: the editor opens its Add
- * popover beside `rect` (the pill, in the page's viewport pixels) to add after that section.
+ * The + on a section's edge in the page was clicked: the editor opens its Add popover beside
+ * `rect` (the +, in the page's viewport pixels) to add after that section, or before it.
  */
 export type DesignModeAdd = {
   type: 'theme-design:add'
   sectionId: string
   rect: { x: number; y: number; width: number; height: number }
+  /** The + was on the section's top edge: add before it. */
+  before?: boolean | undefined
   /** `template`: the empty page's button: add at the end of the template (`sectionId` unused). */
   group?: 'template' | undefined
 }

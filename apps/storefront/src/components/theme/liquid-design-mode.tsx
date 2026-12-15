@@ -110,10 +110,11 @@ export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDes
     const overlay = createDesignOverlay(
       document,
       (action: DesignAction, sectionId) => post({ type: 'theme-design:action', action, sectionId }),
-      (sectionId, r) =>
+      (edge, r) =>
         post({
           type: 'theme-design:add',
-          sectionId,
+          sectionId: edge.id,
+          before: edge.side === 'top',
           rect: { x: r.left, y: r.top, width: r.width, height: r.height },
         }),
     )

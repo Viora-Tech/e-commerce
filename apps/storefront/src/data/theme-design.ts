@@ -5,7 +5,7 @@ export const themeDesignContent = {
   duplicate: 'Duplicate section',
   hide: 'Hide section',
   remove: 'Remove section',
-  /** The pill under a section that opens the editor's Add popover. */
+  /** The + on a section's edge that opens the editor's Add popover. */
   addSection: 'Add section',
   /** The name tab when the editor sent none. */
   section: 'Section',

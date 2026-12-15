@@ -103,7 +103,7 @@ function runAction(
  * unsaved settings and names, the selection and the Inspector switch, again on each change. Back
  * from the page: a click selects a section, the toolbar asks AI for changes to it, duplicates, hides or
  * removes it, the
- * "Add section" pill opens the Add popover after it, hovering lights its Layers row (and a
+ * + on its edge opens the Add popover there, hovering lights its Layers row (and a
  * hovered row outlines it there), and a page change is reported to `onPage`. Messages go only
  * to and are taken only from `origin` and that frame.
  */
@@ -214,7 +214,7 @@ export function useThemeScriptsFrame(
         setLayerHover(data.sectionId ? toPuck(data.sectionId) : null, 'canvas')
         return
       }
-      // The page's "Add section" pill: the Add popover beside it, adding after that section.
+      // The + on a section's edge: the Add popover beside it, adding after (or before) that section.
       if (data.type === 'theme-design:add') {
         // The empty page's "Add section": at the end of the template, as Layers' Template row.
         if (data.group === 'template') {
@@ -228,7 +228,11 @@ export function useThemeScriptsFrame(
         const at = puckId ? locateBlock(current, puckId) : null
         const el = frame.current
         if (!at || !el || typeof data.rect !== 'object' || data.rect === null) return
-        requestInsert({ zone: at.zone, index: at.index + 1, anchor: anchorInFrame(el, data.rect) })
+        requestInsert({
+          zone: at.zone,
+          index: data.before === true ? at.index : at.index + 1,
+          anchor: anchorInFrame(el, data.rect),
+        })
         return
       }
       if (data.type !== 'theme-design:clicked' && data.type !== 'theme-design:action') return

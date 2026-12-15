@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createDesignOverlay, nestedBlockAt, outlineTarget } from './liquid-design-overlay'
+import { createDesignOverlay, edgeAt, nestedBlockAt, outlineTarget } from './liquid-design-overlay'
 
 function page() {
   document.body.innerHTML = `
@@ -73,5 +73,54 @@ describe('canvas outline size', () => {
     overlay.setSelected('hero')
     expect(observed.has(footer)).toBe(false)
     expect(observed.has(hero)).toBe(true)
+  })
+})
+
+describe('canvas insert line', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('belongs to the edge the pointer is near, and to none in the middle of a section', () => {
+    const box = { top: 100, bottom: 300 }
+    expect(edgeAt('hero', box, 105, 12)).toEqual({ id: 'hero', side: 'top' })
+    expect(edgeAt('hero', box, 292, 12)).toEqual({ id: 'hero', side: 'bottom' })
+    expect(edgeAt('hero', box, 200, 12)).toBeNull()
+  })
+
+  it('shows near an edge only, and adds at that edge', () => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe = () => {}
+        unobserve = () => {}
+        disconnect = () => {}
+      },
+    )
+    vi.stubGlobal('requestAnimationFrame', (run: () => void) => {
+      run()
+      return 0
+    })
+    const doc = page()
+    const hero = doc.getElementById('shopify-section-hero') as HTMLElement
+    hero.getBoundingClientRect = () => new DOMRect(0, 100, 800, 200)
+    const added: unknown[] = []
+    const overlay = createDesignOverlay(
+      doc,
+      () => {},
+      (edge) => added.push(edge),
+    )
+    const button = doc.querySelector<HTMLButtonElement>('button[aria-label="Add section"]')
+    const line = button?.parentElement as HTMLElement
+    const move = (clientY: number) =>
+      doc
+        .getElementById('plain')
+        ?.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientY }))
+    move(200)
+    expect(line.style.display).toBe('none')
+    move(104)
+    expect(line.style.display).toBe('block')
+    button?.click()
+    expect(added).toEqual([{ id: 'hero', side: 'top' }])
+    expect(line.style.display).toBe('none')
+    overlay.destroy()
   })
 })
