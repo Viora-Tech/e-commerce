@@ -27,9 +27,7 @@ import { EditorViewContext, useEditorViewState } from '@/lib/customize-view'
 import {
   type CanvasZoom,
   CanvasZoomContext,
-  DEVICE_PX,
-  deviceWidth,
-  fitZoom,
+  canvasView,
   type PickedWidth,
 } from '@/lib/customize-zoom'
 import { lastScriptsView, ThemeScriptsViewContext } from '@/lib/theme-scripts-view'
@@ -84,6 +82,8 @@ type CustomizeLayoutProps = {
   template: TemplateKey
   /** The product, collection or page previewed on the canvas, for Page settings. */
   previewResource: { kind: ResourceKind; id: string | null; title: string | null } | null
+  /** The strip at the top of Layers that changes it. */
+  previewStrip: ReactNode
   /** The AI assistant is on for this store and member (the AI tab can chat). */
   aiEnabled: boolean
   /** The theme being edited, for the AI tab: its name and whether it is live. */
@@ -127,6 +127,7 @@ export default function CustomizeLayout({
   templateLabel,
   template,
   previewResource,
+  previewStrip,
   aiEnabled,
   theme,
   scriptsFrame = null,
@@ -260,7 +261,7 @@ export default function CustomizeLayout({
         target={aiTarget}
       />
     ),
-    sections: <SectionsTree templateLabel={templateLabel} />,
+    sections: <SectionsTree templateLabel={templateLabel} preview={previewStrip} />,
     audit: <AuditPanel onOpenTheme={() => setPanel('theme')} />,
     apps,
     theme: settings,
@@ -278,15 +279,13 @@ export default function CustomizeLayout({
   // Shopify's switcher sits in the top bar, which the editor builds: handed over by context.
   const switcher = <CustomizeRail active={panel} onChange={openPanel} />
 
-  // Full view at desktop width lays the page out at the window's own width, edge to edge;
-  // tablet and phone keep their width, centred.
-  const fullBleed = view.full && device === 'desktop' && room.width > 0
-  // At Fit, a desktop page also takes any width past its 1440 px, so the canvas fills the space.
-  const fills =
-    device === 'desktop' && !width && zoomMode === 'fit' && room.width > DEVICE_PX.desktop
-  const devicePx = fullBleed || fills ? room.width : deviceWidth(device, width)
-  const fixedZoom = zoomMode === 'fit' ? fitZoom(devicePx, room.width) : zoomMode
-  const zoom = fullBleed ? 1 : fixedZoom
+  const { fullBleed, devicePx, zoom } = canvasView({
+    device,
+    picked: width,
+    mode: zoomMode,
+    roomWidth: room.width,
+    full: view.full,
+  })
   const zoomState = { zoom, mode: zoomMode, devicePx, setMode: setZoomMode, setWidth }
   const scriptsView = scriptsFrame
     ? { on: scripts, setOn: setScripts, inspector, setInspector }

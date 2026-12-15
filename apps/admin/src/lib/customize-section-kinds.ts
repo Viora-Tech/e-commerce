@@ -1,4 +1,5 @@
 import type { EditorGlyph } from '@commerce/ui/icons'
+import { appBlockGlyph } from './customize-app-blocks'
 import { SECTION_ICONS } from './customize-puck'
 
 /**
@@ -413,7 +414,7 @@ export function sectionGlyph(type: string, handle?: string): EditorGlyph {
   if (type === IMPORTED) return importedGlyph(handle)
   const extra = EXTRA_GLYPHS[type]
   if (extra) return extra
-  if (type.includes('/')) return 'shapes'
+  if (type.includes('/')) return appBlockGlyph(type)
   const key = SECTION_ICONS[type]
   return key && isGlyph(key) ? key : 'page'
 }

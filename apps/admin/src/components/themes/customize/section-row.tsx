@@ -35,6 +35,7 @@ import {
 import { toast } from 'sonner'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
+import { blockApp } from '@/lib/customize-app-blocks'
 import {
   CHROME_FOCUS,
   CHROME_ROW,
@@ -170,6 +171,7 @@ export default function SectionRow({
 
   // Render logic
   const hidden = section.props._hidden === true
+  const app = blockApp(section.type)
   const eyeLabel = hidden ? copy.show(name) : copy.hide(name)
 
   return (
@@ -272,6 +274,16 @@ export default function SectionRow({
               </span>
             ) : null}
           </span>
+          {app ? (
+            <span
+              className={cn(
+                'ml-auto max-w-24 shrink-0 truncate rounded px-1.5 text-micro leading-4 font-medium',
+                selected ? 'bg-background/15 text-background' : 'bg-muted text-muted-foreground',
+              )}
+            >
+              {app.name}
+            </span>
+          ) : null}
         </button>
       )}
       {renaming ? null : (

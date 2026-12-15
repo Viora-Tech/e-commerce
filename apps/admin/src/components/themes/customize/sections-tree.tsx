@@ -1,7 +1,7 @@
 'use client'
 
 import { cn } from '@commerce/ui/lib/utils'
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
 import { CHROME_META } from '@/lib/customize-chrome'
@@ -21,6 +21,8 @@ import SectionGroup from './section-group'
 type SectionsTreeProps = {
   /** The open template's name, for the panel's head ("Home page"). */
   templateLabel: string
+  /** What the template is previewed with, and "Change" (product, collection and page templates). */
+  preview: ReactNode
 }
 
 type Store = Parameters<Parameters<typeof useCustomizePuck>[0]>[0]
@@ -37,7 +39,7 @@ function anyMatch(s: Store, query: string): boolean {
   )
 }
 
-export default function SectionsTree({ templateLabel }: SectionsTreeProps) {
+export default function SectionsTree({ templateLabel, preview }: SectionsTreeProps) {
   // Hooks
   const copy = useCopy(customizeContent.groups)
   const panels = useCopy(customizeContent.panels)
@@ -48,6 +50,7 @@ export default function SectionsTree({ templateLabel }: SectionsTreeProps) {
   return (
     <div className="flex flex-col">
       <LayersHeader title={templateLabel} query={query} onQueryChange={setQuery} />
+      {preview}
       {found ? null : (
         <p className={cn('px-4 py-2', CHROME_META)}>{panels.noLayers(query.trim())}</p>
       )}

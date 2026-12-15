@@ -50,8 +50,8 @@ import CustomizeLayout from './customize-layout'
 import CustomizeTopBar from './customize-top-bar'
 import EditorLoading from './editor-loading'
 import ImportedThemeSettings from './imported-theme-settings'
+import PreviewResourceStrip from './preview-resource-strip'
 import PublishThemeDialog from './publish-theme-dialog'
-import ResourcePicker from './resource-picker'
 import SectionRemovedToast from './section-removed-toast'
 import TemplatePicker, { editorPages, type TemplateRef, templateLabel } from './template-picker'
 import ThemePanel from './theme-panel'
@@ -359,25 +359,15 @@ export default function CustomizeEditor({
       onTemplate={handleTemplate}
       onSettings={setSettings}
       pickers={
-        <>
-          <TemplatePicker
-            themeId={record.id}
-            value={ref}
-            alternates={alternates}
-            loading={switching}
-            onChange={handleTemplate}
-            onCreate={handleCreateFor}
-            onManaged={handleManaged}
-          />
-          {preview.kind ? (
-            <ResourcePicker
-              kind={preview.kind}
-              value={preview.selected}
-              options={preview.options}
-              onChange={canvas.pickResource}
-            />
-          ) : null}
-        </>
+        <TemplatePicker
+          themeId={record.id}
+          value={ref}
+          alternates={alternates}
+          loading={switching}
+          onChange={handleTemplate}
+          onCreate={handleCreateFor}
+          onManaged={handleManaged}
+        />
       }
     />
   )
@@ -444,6 +434,15 @@ export default function CustomizeEditor({
               templateLabel={templateLabel(ref, messages.templates)}
               template={ref.key}
               previewResource={previewResource}
+              previewStrip={
+                preview.kind ? (
+                  <PreviewResourceStrip
+                    kind={preview.kind}
+                    value={preview.selected}
+                    onChange={canvas.pickResource}
+                  />
+                ) : null
+              }
               aiEnabled={ai.assistant}
               theme={{ name: record.name, live: record.role === 'main' }}
               scriptsFrame={canvas.scriptsFrame}

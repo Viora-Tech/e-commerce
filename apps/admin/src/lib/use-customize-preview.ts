@@ -29,7 +29,6 @@ export function useCustomizePreview(template: TemplateKey, initialResource: stri
   // Hooks
   const [context, setContext] = useState<PreviewContext | null>(null)
   const [cards, setCards] = useState<CardProduct[]>([])
-  const [options, setOptions] = useState<ResourceOption[]>([])
   const [selected, setSelected] = useState<ResourceOption | null>(null)
   const [resource, setResource] = useState<PreviewResource>(null)
   const [notifyMe, setNotifyMe] = useState<NotifyMeWidget | null>(null)
@@ -53,7 +52,6 @@ export function useCustomizePreview(template: TemplateKey, initialResource: stri
   }, [])
 
   useEffect(() => {
-    setOptions([])
     setResource(null)
     setSelected(null)
     if (!kind) return
@@ -61,7 +59,6 @@ export function useCustomizePreview(template: TemplateKey, initialResource: stri
     const load = async () => {
       const first = await listResources(kind)
       if (!active) return
-      setOptions(first)
       const w = wanted.current
       wanted.current = null
       const found =
@@ -111,7 +108,6 @@ export function useCustomizePreview(template: TemplateKey, initialResource: stri
     context,
     cards,
     kind,
-    options,
     resourceId,
     selected,
     setSelected,

@@ -29,7 +29,7 @@ export const PREVIEW_WIDTHS = [
 export type PickedWidth = { px: number; device: PreviewDevice }
 
 /** The width `device` is laid out at: the picked one while it belongs to this device. */
-export const deviceWidth = (device: PreviewDevice, picked: PickedWidth | null): number =>
+const deviceWidth = (device: PreviewDevice, picked: PickedWidth | null): number =>
   picked?.device === device ? picked.px : DEVICE_PX[device]
 
 /** The fixed zoom levels, smallest first. */
@@ -44,6 +44,28 @@ export type CanvasZoom = 'fit' | number
 export function fitZoom(devicePx: number, availablePx: number): number {
   if (devicePx <= 0 || availablePx <= 0) return 1
   return Math.max(MIN_ZOOM, Math.min(1, Math.floor((availablePx / devicePx) * 100) / 100))
+}
+
+/**
+ * The width the page is laid out at and the zoom it is drawn at. Full view at desktop width uses
+ * the window's own width, edge to edge; tablet and phone keep theirs, centred. At Fit, a desktop
+ * page with no picked width also takes any width past its 1440 px, so the canvas fills the space.
+ */
+export function canvasView(view: {
+  device: PreviewDevice
+  picked: PickedWidth | null
+  mode: CanvasZoom
+  roomWidth: number
+  full: boolean
+}): { fullBleed: boolean; devicePx: number; zoom: number } {
+  const { device, picked, mode, roomWidth } = view
+  const desktop = device === 'desktop'
+  const fullBleed = view.full && desktop && roomWidth > 0
+  const fills =
+    desktop && picked?.device !== device && mode === 'fit' && roomWidth > DEVICE_PX.desktop
+  const devicePx = fullBleed || fills ? roomWidth : deviceWidth(device, picked)
+  if (fullBleed) return { fullBleed, devicePx, zoom: 1 }
+  return { fullBleed, devicePx, zoom: mode === 'fit' ? fitZoom(devicePx, roomWidth) : mode }
 }
 
 /** "60 %" */
