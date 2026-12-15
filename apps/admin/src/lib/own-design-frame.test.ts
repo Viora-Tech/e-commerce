@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import type { CustomizeDoc } from './customize-doc'
 import { FOOTER_ZONE, HEADER_ZONE } from './customize-doc'
 import {
+  changedNativeSections,
   changedOwnSections,
   changedTexts,
   ownFrameSelection,
@@ -142,5 +144,40 @@ describe('changedTexts', () => {
         { url: '/b', image: 'b.jpg', textColor: '#fff', align: 'center', heading: 'New' },
       ),
     ).toEqual([])
+  })
+})
+
+describe('changedNativeSections (our sections on an imported theme)', () => {
+  const ours = (id: string, props = {}) => ({ type: 'KitSection', props: { id, ...props } })
+  const theirs = (id: string, props = {}) => ({ type: 'LiquidSection', props: { id, ...props } })
+  const page = (...content: unknown[]) =>
+    ({ root: { props: {} }, content, zones: {} }) as unknown as CustomizeDoc
+
+  it("redraws our edited section and leaves the theme's own to the state message", () => {
+    const [a, l] = [ours('a'), theirs('l')]
+    const { added, edited } = changedNativeSections(
+      page(a, l),
+      page(ours('a', { gap: 8 }), theirs('l', { settings: {} })),
+      'home',
+    )
+    expect(edited.map((s) => s.id)).toEqual(['a'])
+    expect(added).toBe(false)
+  })
+
+  it('draws nothing again for a section that is only a new object (a move, an undo)', () => {
+    const before = page(ours('a', { gap: 8 }), theirs('l'))
+    const copy = page(theirs('l'), ours('a', { gap: 8, resolved: [1] }))
+    expect(changedNativeSections(before, copy, 'home')).toEqual({ added: false, edited: [] })
+  })
+
+  it('asks for the page only when a section of ours comes onto it', () => {
+    const [a, b, l] = [ours('a'), ours('b'), theirs('l')]
+    const moved = changedNativeSections(page(a, l, b), page(b, a, l), 'home')
+    expect(moved).toEqual({ added: false, edited: [] })
+    expect(changedNativeSections(page(a, b), page(a), 'home').added).toBe(false)
+    expect(changedNativeSections(page(a), page(a, b), 'home').added).toBe(true)
+    const hidden = ours('b', { _hidden: true })
+    expect(changedNativeSections(page(a, hidden), page(a, b), 'home').added).toBe(true)
+    expect(changedNativeSections(page(a, b), page(a, hidden), 'home').edited).toEqual([])
   })
 })

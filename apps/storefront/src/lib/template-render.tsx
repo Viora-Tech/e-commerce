@@ -422,23 +422,24 @@ export async function renderTemplate(
     if (!section) return null
     // Our product section stands in for the theme's. Inside `.shopify-section` our own look
     // (every `:not(:where(.shopify-section *))` rule) drops away and the theme's shows.
-    if (liquidHtml && item.type === 'MainProduct') {
-      return (
-        <div key={item.props.id} className="shopify-section">
-          {section}
-        </div>
-      )
-    }
+    const inTheme =
+      liquidHtml && item.type === 'MainProduct' ? (
+        <div className="shopify-section">{section}</div>
+      ) : null
+    if (inTheme && !metadata.designMode) return <Fragment key={item.props.id}>{inTheme}</Fragment>
     // A theme preview of our own theme (Customize's canvas among them): a box-less wrapper the
     // editor's marks find the section by (`liquid-design-overlay.ts`, the same id scheme as an
     // imported theme's sections). Every preview, not only the design-mode frame: the frame's own
     // refetch (`router.refresh()`) is not a frame load, and the proxy cannot tell it apart.
     // The slot also takes the section the editor redraws on its own after a settings edit
     // (`editor-section-render.tsx`), so the canvas never fetches the whole page for it.
-    if (preview && !liquidHtml) {
+    // On an imported theme only our own sections, and only in the editor's canvas: the theme's
+    // sections bring their own wrapper, and its plain preview keeps the store's exact markup.
+    const ownSlot = liquidHtml ? metadata.designMode && item.type !== 'LiquidSection' : preview
+    if (ownSlot) {
       return (
         <DesignSectionSlot key={item.props.id} id={item.props.id}>
-          {section}
+          {inTheme ?? section}
         </DesignSectionSlot>
       )
     }

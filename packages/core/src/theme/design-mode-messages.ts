@@ -18,7 +18,9 @@
  *   editor where they led.
  * - Our own themes use the same frame: `state` then only names the sections (ids are Puck ids,
  *   wrapped `#shopify-section-<id>` in design mode), and `refresh` re-fetches the page once the
- *   editor's drafts are written.
+ *   editor's drafts are written. Our own sections on an imported theme's page work the same way
+ *   beside the theme's: named in `state` in page order with `placement: null`, edited by `text`
+ *   and `section`.
  * - Keys: once the page is clicked, keyboard focus is in the frame (another origin), so the
  *   editor's own key listeners never hear a press. The page sends the editor's shortcut keys
  *   back as `key` (never while typing in a field or with text selected) and the editor replays
@@ -26,11 +28,17 @@
  */
 export const THEME_DESIGN_MODE_PARAM = 'theme-design-mode'
 
-/** One imported section as Customize has it now. */
+/** One section as Customize has it now. */
 export type DesignModeSection = {
-  /** Shopify's `section.id` (`template--123__hero`); the page wraps it in `#shopify-section-<id>`. */
+  /**
+   * Shopify's `section.id` (`template--123__hero`), or the Puck id of one of our own sections; the
+   * page wraps it in `#shopify-section-<id>`.
+   */
   id: string
-  /** The placement the storefront renders (`LiquidSectionPlacement`); validated there. */
+  /**
+   * The placement the storefront renders (`LiquidSectionPlacement`); validated there. Null for one
+   * of our own sections, which the server draws from the drafts.
+   */
   placement: unknown
   /** The name Layers shows, for the canvas's name tab. */
   name?: string | undefined
@@ -71,7 +79,7 @@ export type DesignModeState = {
    * `group: 'template'`. Absent while the template has sections.
    */
   empty?: { title: string; hint: string; add: string } | undefined
-  /** Our own theme: each section's blocks, by section id, for clicks to select a block. */
+  /** Our own sections: each one's blocks, by section id, for clicks to select a block. */
   blocks?: Record<string, DesignBlockSignature[]> | undefined
 }
 

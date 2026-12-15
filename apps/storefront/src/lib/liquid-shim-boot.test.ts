@@ -4,7 +4,10 @@ import { liquidShim } from './liquid-shim'
 
 /** SOURCE OF TRUTH: starting an imported theme's parked scripts. WHAT they all start, in order, even when the editor drew a section again meanwhile. WHY one script that never loaded kept the theme's reveal from starting, so every heading stayed invisible in Customize. No network: jsdom loads no external file, the tests fire `load` themselves. */
 
-type Booting = Window & { __commerceShim?: boolean; __commerceBootTheme?: () => Promise<void> }
+type Booting = Window & {
+  __commerceShim?: boolean | undefined
+  __commerceBootTheme?: () => Promise<void>
+}
 
 const parked = (attrs: string, text = '') =>
   `<script type="text/x-theme-deferred" ${attrs}>${text}</script>`

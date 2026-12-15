@@ -8,6 +8,7 @@ import {
   isDesignKey,
   isDesignModeMessage,
 } from '@commerce/core/theme-design-mode'
+import { LIQUID_SECTION } from '@commerce/core/theme-import'
 import type { PuckAction } from '@puckeditor/core'
 import { type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 import { customizeContent } from '@/data/customize'
@@ -137,29 +138,31 @@ export function useThemeScriptsFrame(
         type: 'theme-design:state',
         zones: own
           ? ownFrameZones(doc, (type) => components[type]?.label ?? type)
-          : designFrameZones(doc, schemas, locale),
+          : designFrameZones(doc, schemas, locale, (type) => components[type]?.label ?? type),
         selected: own
           ? ownFrameSelection(selectedId, focus, doc)
           : designFrameSelection(doc, schemas, selectedId, focus),
         inspector,
         // Our own theme with an empty template: the page draws a placeholder with these words.
         empty: own && doc.content.every((s) => s.props._hidden === true) ? emptyCopy : undefined,
-        // Our own theme: each section's list items, so a click selects one as a block.
-        blocks: own
-          ? ownBlockSignatures(
-              doc,
-              (type) => components[type]?.fields as Record<string, unknown> | undefined,
-              (type, list, item) =>
-                type === 'Footer' && list === 'menus'
-                  ? menuWords(storeMenus, item)
-                  : { texts: [], links: [] },
-            )
-          : undefined,
+        // Our own sections: each one's list items, so a click selects one as a block.
+        blocks: ownBlockSignatures(
+          doc,
+          (type) =>
+            type === LIQUID_SECTION
+              ? undefined
+              : (components[type]?.fields as Record<string, unknown> | undefined),
+          (type, list, item) =>
+            type === 'Footer' && list === 'menus'
+              ? menuWords(storeMenus, item)
+              : { texts: [], links: [] },
+        ),
       }),
     [own, doc, components, schemas, locale, selectedId, focus, inspector, emptyCopy, storeMenus],
   )
-  // Our own theme: each edit reaches the page as a word, a section, or (rarely) a refetch.
-  useOwnFrameEdits(frame, origin, own)
+  // Our own sections, on any theme: each edit reaches the page as a word, a section, or (rarely)
+  // a refetch. An imported theme's own sections go with the state above.
+  useOwnFrameEdits(frame, origin, !own)
   // The latest doc and callbacks for the message handler, without re-subscribing on every edit.
   const latest = useRef({ doc, schemas, onPage, own, settings, mode })
 
@@ -170,7 +173,7 @@ export function useThemeScriptsFrame(
   useEffect(() => {
     const post = (data: DesignModeMessage | ThemePreviewApply) =>
       frame.current?.contentWindow?.postMessage(data, origin)
-    // A section's page id ↔ its Puck id: the same on our own theme.
+    // A section's page id ↔ its Puck id: the same for our own sections.
     const toPuck = (sectionId: string) => {
       const { doc: current, schemas: known, own: mine } = latest.current
       return mine ? ownId(current, sectionId) : puckIdForSection(current, known, sectionId)

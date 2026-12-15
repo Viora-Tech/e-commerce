@@ -12,12 +12,14 @@ import {
 } from '@commerce/core/theme-design-mode'
 import { THEME_PREVIEW_PARAM } from '@commerce/core/theme-preview'
 import { useRouter } from 'next/navigation'
-import { useEffect } from 'react'
+import { useEffect, useRef, useTransition } from 'react'
 import { createEmptyPage } from '@/lib/liquid-design-empty'
 import { designFrameHref } from '@/lib/liquid-design-links'
 import {
   clickIntent,
   clickTarget,
+  dropSecondCopies,
+  isNative,
   placeSection,
   planDesignUpdate,
   removeSection,
@@ -87,6 +89,9 @@ async function renderSections(
 export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDesignModeProps) {
   // Hooks
   const router = useRouter()
+  const [fetching, startFetching] = useTransition()
+  /** An imported theme's page fetched itself again: put its sections back in order. */
+  const settle = useRef<(() => void) | null>(null)
   useEffect(() => {
     const query = new URLSearchParams(window.location.search)
     const token = query.get(THEME_PREVIEW_PARAM)
@@ -113,10 +118,37 @@ export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDes
         }),
     )
 
-    // Our own theme: edits reach the page section by section (`lib/own-design-canvas.ts`).
-    const ownCanvas = own
-      ? createOwnCanvas({ token, refresh: () => router.refresh(), timing: post })
-      : null
+    /** The sections as the editor last named them, by group. */
+    let zones: DesignModeState['zones'] = {}
+
+    /**
+     * An imported theme: fetches the page again for a section of ours it does not hold yet. The
+     * theme's sections stay as drawn here, with what its scripts did to them (`settle`).
+     */
+    const refetchImported = () => {
+      const kept = new Map<string, Element>()
+      for (const id of known.keys()) {
+        const el = document.getElementById(`shopify-section-${id}`)
+        if (el) kept.set(id, el)
+      }
+      settle.current = () => {
+        dropSecondCopies(document, kept)
+        for (const sections of Object.values(zones))
+          reorderSections(
+            document,
+            sections.map((s) => s.id),
+          )
+      }
+      startFetching(() => router.refresh())
+    }
+
+    // Our own sections: edits reach the page one section at a time (`lib/own-design-canvas.ts`).
+    const ownCanvas = createOwnCanvas({
+      token,
+      refresh: own ? () => router.refresh() : refetchImported,
+      timing: post,
+      imported: !own,
+    })
 
     // Our own theme, an empty template: a placeholder between header and footer.
     const emptyPage = own
@@ -130,19 +162,22 @@ export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDes
         )
       : null
 
+    /** Our own section newly selected: scrolled to when it is off the screen. */
+    const scrollToOwn = (next: string | null) => {
+      if (!next || next === selected?.sectionId) return
+      const box = boxOf(document.getElementById(`shopify-section-${next}`))
+      const view = document.documentElement.clientHeight
+      if (box && (box.top < 0 || box.top > view))
+        window.scrollBy({ top: box.top - 80, behavior: 'smooth' })
+    }
+
     /** Our own theme: the marks follow the editor; the server draws the sections. */
     const mark = (state: DesignModeState) => {
       const next = state.selected?.sectionId ?? null
-      if (next && next !== selected?.sectionId) {
-        const el = document.getElementById(`shopify-section-${next}`)
-        const box = boxOf(el)
-        const view = document.documentElement.clientHeight
-        if (box && (box.top < 0 || box.top > view))
-          window.scrollBy({ top: box.top - 80, behavior: 'smooth' })
-      }
+      scrollToOwn(next)
       selected = state.selected
       const named = Object.values(state.zones).flat()
-      ownCanvas?.sections(new Set(named.map((s) => s.id)))
+      ownCanvas.sections(new Set(named.map((s) => s.id)))
       emptyPage?.show(state.empty ?? null)
       overlay.setSections(
         new Map(named.map((s) => [s.id, { name: s.name ?? '', locked: s.locked === true }])),
@@ -152,6 +187,11 @@ export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDes
 
     const apply = async (state: DesignModeState) => {
       if (own) return mark(state)
+      const named = Object.values(state.zones).flat()
+      const natives = new Set(named.filter(isNative).map((s) => s.id))
+      const isOwn = (sel: DesignModeSelection) => sel !== null && natives.has(sel.sectionId)
+      zones = state.zones
+      ownCanvas.sections(natives)
       const plan = planDesignUpdate(known, selected, state)
       for (const id of plan.remove) removeSection(document, id)
       const html = await renderSections(token, plan.render).catch(() => null)
@@ -167,18 +207,20 @@ export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDes
         }
         reorderSections(document, order)
       }
-      selectionEvents(document, plan.deselect, false)
-      selectionEvents(document, plan.select, true)
+      // Shopify's events are for the theme's own sections; ours are scrolled to as on our themes.
+      if (!isOwn(plan.deselect)) selectionEvents(document, plan.deselect, false)
+      if (!isOwn(plan.select)) selectionEvents(document, plan.select, true)
+      else scrollToOwn(plan.select?.sectionId ?? null)
       known = next
       selected = state.selected
       overlay.setSections(
-        new Map(
-          Object.values(state.zones)
-            .flat()
-            .map((s) => [s.id, { name: s.name ?? '', locked: s.locked === true }]),
-        ),
+        new Map(named.map((s) => [s.id, { name: s.name ?? '', locked: s.locked === true }])),
       )
-      overlay.setSelected(state.selected?.sectionId ?? null)
+      // Only our own sections' nested blocks are outlined on their own.
+      overlay.setSelected(
+        state.selected?.sectionId ?? null,
+        isOwn(state.selected) ? (state.selected?.blockId ?? null) : null,
+      )
     }
 
     const handleMessage = (event: MessageEvent) => {
@@ -187,9 +229,9 @@ export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDes
       if (data.type === 'theme-design:hover') overlay.setHover(data.sectionId)
       if (data.type === 'theme-design:play')
         playEntrance(document.getElementById(`shopify-section-${data.sectionId}`), data.animation)
-      if (data.type === 'theme-design:refresh') ownCanvas?.written(data)
-      if (data.type === 'theme-design:text') ownCanvas?.text(data)
-      if (data.type === 'theme-design:section') void ownCanvas?.section(data)
+      if (data.type === 'theme-design:refresh') ownCanvas.written(data)
+      if (data.type === 'theme-design:text') ownCanvas.text(data)
+      if (data.type === 'theme-design:section') void ownCanvas.section(data)
       if (data.type !== 'theme-design:state') return
       inspector = data.inspector !== false
       signatures = data.blocks
@@ -241,8 +283,8 @@ export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDes
     const handlePointer = (event: PointerEvent) => {
       if (!inspector) return
       const id = inOverlay(event.target) ? hovered : sectionIdAt(event.target)
-      // Our own Blocks theme: the nested group or block under the pointer gets the outline.
-      const block = own && !inOverlay(event.target) ? nestedBlockAt(event.target) : hoveredBlock
+      // Our own sections: the nested group or block under the pointer gets the outline.
+      const block = !inOverlay(event.target) ? nestedBlockAt(event.target) : hoveredBlock
       if (id === hovered && block === hoveredBlock) return
       hoveredBlock = block
       overlay.setHover(id, block)
@@ -292,6 +334,11 @@ export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDes
       emptyPage?.destroy()
     }
   }, [adminOrigin, own, router])
+  useEffect(() => {
+    if (fetching) return
+    settle.current?.()
+    settle.current = null
+  }, [fetching])
 
   // Render logic
   return null

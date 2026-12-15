@@ -160,6 +160,9 @@ const SHIM = `(function () {
       if (ref instanceof NodeType && ref.parentNode && ref.parentNode !== this) {
         return insertBefore.call(ref.parentNode, node, ref);
       }
+      // Customize draws the theme's sections again itself, so React may name one it took out: the
+      // new section goes in at the end and the editor's order puts it in place.
+      if (config.designMode && ref instanceof NodeType && !ref.parentNode) ref = null;
       return insertBefore.call(this, node, ref);
     };
   }

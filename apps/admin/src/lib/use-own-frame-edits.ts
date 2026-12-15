@@ -7,7 +7,12 @@ import type { CustomizeDoc } from './customize-doc'
 import { useCustomizePuck } from './customize-puck'
 import { useOpenTemplate } from './customize-theme-context'
 import { subscribeDraftsWritten } from './draft-writes'
-import { changedOwnSections, changedTexts, ownFrameStructure } from './own-design-frame'
+import {
+  changedNativeSections,
+  changedOwnSections,
+  changedTexts,
+  ownFrameStructure,
+} from './own-design-frame'
 
 /** Typing pauses this long before the edited section is drawn again on the server. */
 const SECTION_SETTLE_MS = 120
@@ -17,7 +22,7 @@ const stored = (block: TemplateSection): TemplateSection =>
   stripResolved({ root: {}, content: [block] }).content[0] ?? block
 
 /**
- * Our own theme on the real-store-page canvas: sends each edit the cheapest way the page can show
+ * Our own sections on the real-store-page canvas: sends each edit the cheapest way the page can show
  * it (`apps/storefront/src/lib/own-design-canvas.ts`), instead of having it fetch the whole page
  * after every keystroke:
  *
@@ -27,12 +32,14 @@ const stored = (block: TemplateSection): TemplateSection =>
  *   last one (`full`: a section added, removed, moved, shown) and which sections were edited, so
  *   the page fetches itself again only when it must.
  *
- * Does nothing for an imported theme (its sections go with `theme-design:state`).
+ * On an imported theme (`imported`) this covers only our sections among the theme's own, which go
+ * with `theme-design:state`, as does every section's order: `full` is then only a section of ours
+ * the page may not hold yet (added, duplicated, shown).
  */
 export function useOwnFrameEdits(
   frame: RefObject<HTMLIFrameElement | null>,
   origin: string,
-  own: boolean,
+  imported: boolean,
 ) {
   const doc = useCustomizePuck((s) => s.appState.data as unknown as CustomizeDoc)
   const open = useOpenTemplate() ?? 'home'
@@ -43,14 +50,16 @@ export function useOwnFrameEdits(
   useEffect(() => {
     const before = previous.current
     previous.current = doc
-    if (!own || !before || before === doc) return
+    if (!before || before === doc) return
     const post = (message: DesignModeMessage) =>
       frame.current?.contentWindow?.postMessage(message, origin)
-    if (ownFrameStructure(before) !== ownFrameStructure(doc)) {
+    const native = imported ? changedNativeSections(before, doc, open) : null
+    if (native?.added) since.current.full = true
+    if (!native && ownFrameStructure(before) !== ownFrameStructure(doc)) {
       since.current.full = true
       return
     }
-    for (const { id, template, block } of changedOwnSections(before, doc, open)) {
+    for (const { id, template, block } of native?.edited ?? changedOwnSections(before, doc, open)) {
       since.current.sections.add(id)
       const old = [...Object.values(before.zones).flat(), ...before.content].find(
         (s) => s.props.id === id,
@@ -66,12 +75,11 @@ export function useOwnFrameEdits(
         }, SECTION_SETTLE_MS),
       )
     }
-  }, [doc, own, open, frame, origin])
+  }, [doc, imported, open, frame, origin])
 
   // The drafts were written: the page refetches itself if the layout changed or a section could
   // not be drawn on its own.
   useEffect(() => {
-    if (!own) return
     const pending = timers.current
     const unsubscribe = subscribeDraftsWritten(() => {
       const { full, sections } = since.current
@@ -86,5 +94,5 @@ export function useOwnFrameEdits(
       for (const timer of pending.values()) clearTimeout(timer)
       pending.clear()
     }
-  }, [own, frame, origin])
+  }, [frame, origin])
 }
