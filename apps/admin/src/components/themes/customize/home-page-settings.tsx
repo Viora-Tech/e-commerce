@@ -1,6 +1,6 @@
 'use client'
 
-import { PREFERENCE_LIMITS, type StorePreferences } from '@commerce/core/preferences'
+import { PREFERENCE_LIMITS } from '@commerce/core/preferences'
 import { RotateCcw, X } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import { Button } from '@commerce/ui/shadcn/button'
@@ -8,15 +8,13 @@ import { Input } from '@commerce/ui/shadcn/input'
 import { Skeleton } from '@commerce/ui/shadcn/skeleton'
 import { Textarea } from '@commerce/ui/shadcn/textarea'
 import Image from 'next/image'
-import { useEffect, useState } from 'react'
-import { toast } from 'sonner'
+import { useState } from 'react'
 import MediaPickDialog from '@/components/media/media-pick-dialog'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
-import { api } from '@/lib/api-client'
-import { errorText } from '@/lib/api-errors'
 import { CHROME_META } from '@/lib/customize-chrome'
 import { FIELD_INPUT, FIELD_TEXTAREA } from '@/lib/customize-field-styles'
+import { useStorePreferences } from '@/lib/use-store-preferences'
 import FieldFrame from './field-frame'
 import SettingsSegmented from './settings-segmented'
 
@@ -26,8 +24,6 @@ type HomePageSettingsProps = {
   /** The store's web address, for the Google preview. */
   domain: string
 }
-
-type Section = 'seo' | 'password'
 
 /** A field label with something on its right (the SEO fields' character count). */
 const LABEL = 'min-w-0 flex-1 text-caption leading-[1.1875rem] font-normal text-foreground'
@@ -41,48 +37,10 @@ const LABEL = 'min-w-0 flex-1 text-caption leading-[1.1875rem] font-normal text-
 export default function HomePageSettings({ title, domain }: HomePageSettingsProps) {
   // Hooks
   const copy = useCopy(customizeContent.pageSettings)
-  const [saved, setSaved] = useState<StorePreferences | null>(null)
-  const [form, setForm] = useState<StorePreferences | null>(null)
-  const [failed, setFailed] = useState(false)
-  const [busy, setBusy] = useState(false)
+  const { form, dirty, failed, busy, patch, discard, save, retry } = useStorePreferences(copy)
   const [picking, setPicking] = useState(false)
-  const [attempt, setAttempt] = useState(0)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` re-runs the load on Try again.
-  useEffect(() => {
-    let live = true
-    setFailed(false)
-    api.store.getPreferences().then(
-      (prefs) => {
-        if (!live) return
-        setSaved(prefs)
-        setForm(prefs)
-      },
-      () => live && setFailed(true),
-    )
-    return () => {
-      live = false
-    }
-  }, [attempt])
-
-  // Helpers
-  const patch = <K extends Section>(key: K, part: Partial<StorePreferences[K]>) =>
-    setForm((f) => (f ? { ...f, [key]: { ...f[key], ...part } } : f))
 
   // Event handlers
-  const handleSave = async () => {
-    if (!form) return
-    setBusy(true)
-    try {
-      const next = await api.store.updatePreferences(form)
-      setSaved(next)
-      setForm(next)
-      toast.success(copy.saved)
-    } catch (err) {
-      toast.error(errorText(err, copy.failed))
-    } finally {
-      setBusy(false)
-    }
-  }
   const handlePick = (media: { id: string; url: string } | null) => {
     setPicking(false)
     if (media) patch('seo', { image: { mediaId: media.id, url: media.url } })
@@ -93,14 +51,14 @@ export default function HomePageSettings({ title, domain }: HomePageSettingsProp
     return (
       <div className="flex flex-col items-start gap-2">
         <p className="text-caption font-normal text-muted-foreground">{copy.loadFailed}</p>
-        <Button variant="outline" size="sm" onClick={() => setAttempt((n) => n + 1)}>
+        <Button variant="outline" size="sm" onClick={retry}>
           <RotateCcw aria-hidden="true" />
           {copy.retry}
         </Button>
       </div>
     )
   }
-  if (!form || !saved) {
+  if (!form) {
     return (
       <div aria-busy className="flex flex-col gap-4">
         {[0, 1, 2, 3].map((i) => (
@@ -111,7 +69,6 @@ export default function HomePageSettings({ title, domain }: HomePageSettingsProp
   }
 
   // Render logic
-  const dirty = JSON.stringify(form) !== JSON.stringify(saved)
   const shortPassword =
     form.password.enabled && form.password.password.trim().length < PREFERENCE_LIMITS.passwordMin
   const image = form.seo.image
@@ -239,10 +196,14 @@ export default function HomePageSettings({ title, domain }: HomePageSettingsProp
       ) : null}
       {/* Frame 26: Save and Discard pinned at the foot, live only once something changed. */}
       <div className="sticky bottom-0 -mx-4 flex items-center justify-end gap-2 border-t border-border bg-muted px-4 py-3">
-        <Button variant="outline" onClick={() => setForm(saved)} disabled={busy || !dirty}>
+        <Button variant="outline" onClick={discard} disabled={busy || !dirty}>
           {copy.discard}
         </Button>
-        <Button loading={busy} onClick={handleSave} disabled={busy || !dirty || shortPassword}>
+        <Button
+          loading={busy}
+          onClick={() => void save()}
+          disabled={busy || !dirty || shortPassword}
+        >
           {copy.save}
         </Button>
       </div>

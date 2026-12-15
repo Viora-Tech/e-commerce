@@ -3,6 +3,7 @@ import { DEFAULT_INBOX_SETTINGS } from '@commerce/core/inbox'
 import { defaultTheme } from '@commerce/core/theme'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { customizeContent } from '@/data/customize'
 import { customizeInboxEmbedContent as copy } from '@/data/customize-inbox-embed'
 import { resetInboxEmbed } from '@/lib/inbox-embed-store'
 import AppsPanel from './apps-panel'
@@ -34,9 +35,9 @@ describe('App embeds: Inbox chat', () => {
     unmount()
     panel(['inbox'])
     expect(await screen.findByText(copy.label)).toBeTruthy()
-    expect(screen.getByRole('link', { name: copy.manage }).getAttribute('href')).toBe(
-      '/sales-channels/inbox/settings',
-    )
+    expect(
+      screen.getByRole('link', { name: customizeContent.appBlock.open }).getAttribute('href'),
+    ).toBe('/sales-channels/inbox/settings')
   })
 
   it("turning it off saves the Inbox app's widget setting", async () => {

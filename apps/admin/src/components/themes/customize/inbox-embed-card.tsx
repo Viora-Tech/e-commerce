@@ -9,23 +9,17 @@ import {
 import { cn } from '@commerce/ui/lib/utils'
 import { Textarea } from '@commerce/ui/shadcn/textarea'
 import { useEffect, useId, useRef, useState } from 'react'
-import Link from '@/components/layout/link'
 import { customizeInboxEmbedContent } from '@/data/customize-inbox-embed'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
-import {
-  CHROME_BODY,
-  CHROME_FOCUS,
-  CHROME_GROUP_LABEL,
-  CHROME_LABEL,
-  CHROME_META,
-} from '@/lib/customize-chrome'
+import { CHROME_BODY, CHROME_GROUP_LABEL, CHROME_LABEL, CHROME_META } from '@/lib/customize-chrome'
 import { FIELD_INPUT } from '@/lib/customize-field-styles'
 import { loadInboxEmbed, patchInboxEmbed, useInboxEmbed } from '@/lib/inbox-embed-store'
 import AppEmbedHead from './app-embed-head'
 import FieldFrame from './field-frame'
 import InboxEmbedField from './inbox-embed-field'
 import InboxEmbedPreview from './inbox-embed-preview'
+import OpenAppLink from './open-app-link'
 
 type InboxEmbedCardProps = {
   /** Opens this card and closes the others, like every other embed row. */
@@ -54,7 +48,7 @@ const GROUPS = INBOX_WIDGET_FIELDS.filter((f) => f.key !== 'enabled').reduce<
 /**
  * The Inbox app's "Online store chat" embed (Shopify Inbox's app embed): a switch, the greeting
  * and the chat button's look, with a live picture of the button. These are the Inbox app's own
- * settings (`inbox.settings.save`), not the theme's, so they save as they change; "Manage app"
+ * settings (`inbox.settings.save`), not the theme's, so they save as they change; "Open app"
  * opens the rest of the Inbox settings.
  */
 export default function InboxEmbedCard({ expanded, onToggleOpen }: InboxEmbedCardProps) {
@@ -124,7 +118,7 @@ export default function InboxEmbedCard({ expanded, onToggleOpen }: InboxEmbedCar
           : null
 
   return (
-    <li className="border-b border-border last:border-b-0">
+    <li className={cn('border-b border-border last:border-b-0', expanded && 'bg-muted/40')}>
       <AppEmbedHead
         appId={INBOX_APP_ID}
         label={copy.label}
@@ -179,15 +173,7 @@ export default function InboxEmbedCard({ expanded, onToggleOpen }: InboxEmbedCar
                 </div>
               ))}
               <div className="flex items-center justify-between gap-2">
-                <Link
-                  href={MANAGE_HREF}
-                  className={cn(
-                    'rounded-sm text-xs font-medium text-foreground hover:underline',
-                    CHROME_FOCUS,
-                  )}
-                >
-                  {copy.manage}
-                </Link>
+                <OpenAppLink href={MANAGE_HREF} />
                 {status ? (
                   <span
                     role="status"

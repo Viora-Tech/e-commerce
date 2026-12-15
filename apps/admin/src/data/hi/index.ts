@@ -71,6 +71,7 @@ import customizeAi from './customize-ai'
 import customizeAppEmbeds from './customize-app-embeds'
 import customizeInboxEmbed from './customize-inbox-embed'
 import customizeLayers from './customize-layers'
+import customizeStoreSettings from './customize-store-settings'
 import customizeThemeSettings from './customize-theme-settings'
 import customizeTools from './customize-tools'
 import dateRange from './date-range'
@@ -337,6 +338,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...customizeInboxEmbed,
   ...customizeLayers,
   ...customizeThemeSettings,
+  ...customizeStoreSettings,
   ...customizeTools,
   ...themeEditorApps,
   ...dates,

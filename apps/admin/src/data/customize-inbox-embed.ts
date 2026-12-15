@@ -6,7 +6,6 @@ export const customizeInboxEmbedContent = {
     'The chat button shoppers use to message you. These settings belong to the Inbox app, so they save as you change them, not with the theme.',
   greeting: 'Greeting message',
   greetingPlaceholder: 'Hi, how can we help?',
-  manage: 'Manage app',
   preview: 'Preview',
   previewChat: 'Chat',
   saving: 'Saving…',

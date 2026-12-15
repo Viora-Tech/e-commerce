@@ -1,6 +1,6 @@
 'use client'
 
-import { ChevronRight } from '@commerce/ui/icons'
+import { ChevronDown } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import { Switch } from '@commerce/ui/shadcn/switch'
 import { CHROME_FOCUS, CHROME_META } from '@/lib/customize-chrome'
@@ -23,8 +23,8 @@ type AppEmbedHeadProps = {
 }
 
 /**
- * The head of an App embeds row, as Shopify's App embeds list has it: a chevron on the left that
- * opens the embed's settings inline, the app's real logo, the embed's name in bold with the app's
+ * The head of an App embeds row, as Shopify's App embeds list has it: a chevron on the left (down,
+ * up while open, frame 79) that opens the embed's settings inline, the app's real logo, the embed's name in bold with the app's
  * name under it, and the switch on the right.
  */
 export default function AppEmbedHead({
@@ -63,11 +63,11 @@ export default function AppEmbedHead({
             CHROME_FOCUS,
           )}
         >
-          <ChevronRight
+          <ChevronDown
             aria-hidden
             className={cn(
               'size-3.5 shrink-0 text-foreground transition-transform duration-150 ease-out motion-reduce:transition-none',
-              expanded && 'rotate-90',
+              expanded && 'rotate-180',
             )}
           />
           {text}
