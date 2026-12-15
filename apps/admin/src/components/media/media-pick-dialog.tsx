@@ -44,6 +44,8 @@ type MediaPickDialogProps = {
   doneLabel?: string
   /** Shown when the library has no images yet. */
   empty?: string
+  /** The kind of file shown first (the filter chips can still change it). */
+  startWith?: MediaFileTypeFilter
   /** Multiple files can be selected, in pick order. Defaults to single-select. */
   multiple?: boolean
   /**
@@ -97,6 +99,7 @@ export default function MediaPickDialog({
   description,
   doneLabel,
   empty,
+  startWith = 'all',
   multiple,
   items: fixedItems,
   onClose,
@@ -113,7 +116,7 @@ export default function MediaPickDialog({
   const [loadingMore, setLoadingMore] = useState(false)
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<MediaSortKey>('newest')
-  const [fileType, setFileType] = useState<MediaFileTypeFilter>('all')
+  const [fileType, setFileType] = useState<MediaFileTypeFilter>(startWith)
   const [sizeFilter, setSizeFilter] = useState<MediaSizeFilter>('all')
   const [used, setUsed] = useState<MediaUsedFilter>('all')
   const [view, setView] = useState<MediaViewMode>('grid')

@@ -32,6 +32,7 @@ import { blocksKitSocial } from './blocks-kit-social'
 import { blocksKitSocialPost } from './blocks-kit-social-post'
 import { blocksKitStore, type ProductCountLoader } from './blocks-kit-store'
 import { blocksKitUnbox } from './blocks-kit-unbox'
+import { videoField } from './framed'
 import type { CollectionLoader, SingleProductLoader } from './library'
 
 /**
@@ -96,9 +97,15 @@ export function blocksKitSections(
     KitVideo: kitBlock(
       'KitVideo',
       {
-        src: C(text(kf.videoUrl)),
-        mobileSrc: C(text(kf.mobileVideoUrl)),
-        poster: C(image(kf.poster)),
+        src: C(videoField(kf.videoUrl, 'embed')),
+        mobileSrc: C(videoField(kf.mobileVideoUrl, 'file')),
+        autoplay: C(yesNo(kf.autoplay)),
+        loop: C({
+          ...yesNo(kf.loop),
+          unset: true,
+          visibleIf: { field: 'autoplay', is: true },
+        }),
+        poster: C({ ...image(kf.poster), tile: true }),
         fit: L(
           segments(kf.fit, [
             ['cover', kf.cover],
@@ -114,7 +121,6 @@ export function blocksKitSections(
             ['fill', kf.fill],
           ]),
         ),
-        autoplay: C(yesNo(kf.autoplay)),
         controls: C(yesNo(kf.controls)),
         priority: C(yesNo(kf.priority)),
       },
@@ -125,6 +131,7 @@ export function blocksKitSections(
         fit: 'cover',
         ratio: '16/9',
         autoplay: true,
+        loop: true,
         controls: false,
         priority: false,
       },

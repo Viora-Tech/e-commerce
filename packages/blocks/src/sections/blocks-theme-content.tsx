@@ -56,8 +56,8 @@ function slideLeaf(): Configs {
               ['film', cc.fields.film],
             ]),
           ),
-          video: filmOnly(C({ type: 'text', label: cc.fields.video })),
-          mobileVideo: filmOnly(C({ type: 'text', label: cc.fields.mobileVideo })),
+          video: filmOnly(C({ type: 'text', label: cc.fields.video, video: 'file' })),
+          mobileVideo: filmOnly(C({ type: 'text', label: cc.fields.mobileVideo, video: 'file' })),
           showPoster: filmOnly(C(yesNo(cc.fields.showPoster))),
           hiddenTitle: filmOnly(C({ type: 'text', label: cc.fields.hiddenTitle })),
           align: filmOnly(

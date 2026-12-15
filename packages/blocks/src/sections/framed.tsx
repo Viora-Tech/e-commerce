@@ -27,6 +27,8 @@ export type Image = {
   url: string
   alt: string
   focal?: FocalPoint | undefined
+  /** A video's cover picked since covers are drawn over YouTube and Vimeo too. */
+  cover?: boolean | undefined
   /**
    * Never saved by the editor: the storefront looks the URL up in the media library at
    * render time (`attachImageMedia`) so `<Picture>` can serve AVIF/WebP and a ThumbHash.
@@ -59,6 +61,15 @@ export const imageField = (label = 'Image') =>
       alt: { type: 'text', label: 'Alt text' },
     },
   }) as const
+/**
+ * A video: the admin draws Upload (from Files) or Link over it. `embed`: a YouTube or Vimeo link
+ * works too; `file`: a background video, files only.
+ */
+export const videoField = (label: string, kind: 'embed' | 'file') =>
+  ({ type: 'text', label, video: kind }) as const
+/** A video's cover: a small tile with Change, and no alt text (nothing reads it out). */
+export const coverField = (label = 'Cover image') =>
+  ({ ...imageField(label), tile: true, hideAlt: true }) as const
 export const linkField = (label = 'Button') =>
   ({
     type: 'object',

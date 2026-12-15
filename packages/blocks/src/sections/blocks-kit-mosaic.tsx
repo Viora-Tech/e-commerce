@@ -4,6 +4,7 @@ import KitTile, { type KitTileProps } from '../components/blocks-kit/kit-tile'
 import type { ProductLoader } from '../puck-config'
 import { C, image, kf, kitBlock, L, num, segments, text, yesNo } from './blocks-kit-fields'
 import { BLOCKS_IN_GROUPS } from './blocks-theme-fields'
+import { videoField } from './framed'
 import type { CollectionLoader } from './library'
 
 /** How many of a collection's products are looked through for one with a picture. */
@@ -77,8 +78,8 @@ export function blocksKitMosaic(loaders: {
         collection: C(text(kf.tileCollection)),
         link: C(text(kf.tileLink)),
         image: C(image(kf.tilePicture)),
-        video: C(text(kf.videoUrl)),
-        mobileVideo: C(text(kf.mobileVideoUrl)),
+        video: C(videoField(kf.videoUrl, 'file')),
+        mobileVideo: C(videoField(kf.mobileVideoUrl, 'file')),
         size: L(
           segments(kf.size, [
             ['small', kf.small],

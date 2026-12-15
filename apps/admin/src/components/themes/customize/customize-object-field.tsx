@@ -138,7 +138,12 @@ export default function CustomizeObjectField({
   if (isImageField(field)) {
     return (
       <FieldFrame label={label}>
-        <ImageField value={value} onChange={onChange} />
+        <ImageField
+          value={value}
+          onChange={onChange}
+          tile={(field as { tile?: boolean }).tile}
+          hideAlt={(field as { hideAlt?: boolean }).hideAlt}
+        />
       </FieldFrame>
     )
   }

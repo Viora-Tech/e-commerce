@@ -10,8 +10,11 @@ import SettingsSegmented from './settings-segmented'
 type Option = { label: string; value: string | number | boolean | undefined | null | object }
 
 type CustomizeRadioFieldProps = {
-  /** `section`: a Blocks theme setting, drawn as Shopify's compact row. */
-  field: { label?: string; options: readonly Option[]; section?: string }
+  /**
+   * `unset`: what a true/false setting does on blocks saved before it existed.
+   * `section`: a Blocks theme setting, drawn as Shopify's compact row.
+   */
+  field: { label?: string; options: readonly Option[]; section?: string; unset?: boolean }
   value: Option['value']
   onChange: (value: Option['value']) => void
   id?: string
@@ -38,7 +41,7 @@ export default function CustomizeRadioField({
     field.options.length === 2 && field.options.every((o) => typeof o.value === 'boolean')
 
   if (isBooleanPair) {
-    const checked = value === true
+    const checked = (value ?? field.unset) === true
     return (
       <FieldFrame label={label} htmlFor={id} inline>
         <span className="flex items-center gap-2">

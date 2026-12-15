@@ -151,7 +151,7 @@ export function blocksPageSections(leaves: Configs): Configs {
       sectionGroupShape({
         background: 'main',
         content: {
-          backgroundVideo: C({ type: 'text', label: sc.fields.backgroundVideo }),
+          backgroundVideo: C({ type: 'text', label: sc.fields.backgroundVideo, video: 'file' }),
         },
         size: {
           height: inSection(

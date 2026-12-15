@@ -1,16 +1,21 @@
 import type { ReactNode } from 'react'
 import { videoEmbedUrl as embedUrl } from '../../video-url'
+import VideoEmbed from '../video-embed'
 
 /** `heading` is a string in storage, a React node while edited on the canvas. */
 type Props = {
   heading: ReactNode
   url: string
-  poster: { url: string; alt: string }
+  /** `cover`: picked since covers are drawn over YouTube and Vimeo too. */
+  poster: { url: string; alt: string; cover?: boolean | undefined }
   empty: string
+  /** Absent on sections saved before these were settings. */
+  autoplay?: boolean | undefined
+  loop?: boolean | undefined
 }
 
 // Port of sections/video.liquid: an embedded or self-hosted video at 16:9.
-export default function Video({ heading, url, poster, empty }: Props) {
+export default function Video({ heading, url, poster, empty, autoplay, loop }: Props) {
   const embed = url ? embedUrl(url) : null
   return (
     <div className="video-section page-width">
@@ -18,17 +23,26 @@ export default function Video({ heading, url, poster, empty }: Props) {
       <div className="video-section__frame">
         {!url ? <p className="text-caption">{empty}</p> : null}
         {embed ? (
-          <iframe
-            src={embed}
+          <VideoEmbed
+            url={url}
             title={typeof heading === 'string' && heading ? heading : 'Video'}
-            loading="lazy"
-            allow="autoplay; encrypted-media; picture-in-picture"
-            allowFullScreen
+            // A cover picked before it was drawn over YouTube and Vimeo stays off the store.
+            cover={poster.cover ? poster.url : undefined}
+            autoplay={autoplay}
+            loop={loop}
           />
         ) : null}
         {url && !embed ? (
-          // biome-ignore lint/a11y/useMediaCaption: merchant videos carry no caption track.
-          <video src={url} poster={poster.url || undefined} controls preload="metadata" />
+          <video
+            src={url}
+            poster={poster.url || undefined}
+            controls
+            autoPlay={autoplay}
+            muted={autoplay}
+            playsInline={autoplay}
+            loop={loop}
+            preload="metadata"
+          />
         ) : null}
       </div>
     </div>

@@ -11,6 +11,7 @@ import TestimonialMarquee from '../components/sections/testimonial-marquee'
 import VideoHero from '../components/sections/video-hero'
 import { modernSectionsContent as copy } from '../data/modern-sections'
 import {
+  coverField,
   type Frame,
   framed,
   type Image,
@@ -19,6 +20,7 @@ import {
   type Link,
   linkField,
   noImage,
+  videoField,
 } from './framed'
 import { inlineRichtext, inlineText, inlineTextarea } from './inline-fields'
 
@@ -173,8 +175,8 @@ export function modernSections(): ModernConfig {
     VideoHero: framed<ModernProps['VideoHero']>(
       'Video hero',
       {
-        videoUrl: { type: 'text', label: 'Video URL (mp4)' },
-        poster: imageField('Poster image'),
+        videoUrl: videoField('Video', 'file'),
+        poster: coverField(),
         overlayOpacity: { type: 'number', label: 'Overlay opacity (%)', min: 0, max: 90 },
         eyebrow: inlineText('Eyebrow'),
         heading,

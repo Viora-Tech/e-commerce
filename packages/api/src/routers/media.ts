@@ -30,6 +30,8 @@ import {
   storageRoom,
   UploadIntentSchema,
   updateMedia,
+  VideoLinkSchema,
+  videoLinkInfo,
   videoPosterByUrl,
 } from '@commerce/core'
 import { BlockedUrlError } from '@commerce/core/safe-fetch'
@@ -266,6 +268,11 @@ export const mediaRouter = {
   posterFor: can(permissions.CONTENT_READ)
     .input(z.object({ url: z.string().trim().min(1).max(2000) }))
     .handler(({ context, input }) => videoPosterByUrl(context.tx, input.url)),
+
+  /** The title, picture and length of a YouTube or Vimeo video, shown under a pasted link in Customize. */
+  videoLink: can(permissions.CONTENT_READ)
+    .input(VideoLinkSchema)
+    .handler(({ input }) => videoLinkInfo(input)),
 
   delete: can(permissions.CONTENT_WRITE)
     .input(z.object({ id: z.uuid() }))

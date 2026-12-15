@@ -622,6 +622,8 @@ export const ACTION_DOCS: Record<string, string> = {
   'media.setPoster':
     "A video's poster picture: the frame the admin grabbed on upload, or one picked by hand (null clears).",
   'media.usedIn': 'The products using one file, for the file page.',
+  'media.videoLink':
+    'The title, picture and length of a YouTube or Vimeo video, shown under a pasted link in Customize.',
   'meilisearch.reindex': "Queues a full rebuild of the store's search index in the worker.",
   'meilisearch.test':
     'Checks the address and admin key, then prepares the index and a search-only key.',
@@ -1218,6 +1220,8 @@ export const ACTION_DOCS: Record<string, string> = {
     "Publish everything: Customize's drafts saved and Edit code's files live in one step, with one version history entry (Customize Save and Edit code Publish both use it).",
   'themes.createBlank':
     '"Start from scratch": base settings and empty templates, nothing from the live theme.',
+  'themes.createBlocks':
+    '"Blocks": the theme built from groups and blocks; only its footer for now.',
   'themes.customSections.list': 'The saved sections.',
   'themes.import.editor':
     "Schemas, labels and the theme's head for Customize; null for our own themes.",

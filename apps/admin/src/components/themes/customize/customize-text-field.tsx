@@ -10,6 +10,7 @@ import IconPickerField from './icon-picker-field'
 import LinkPicker from './link-picker'
 import MenuPickerField from './menu-picker-field'
 import ProductHandleField from './product-handle-field'
+import VideoSourceField from './video-source-field'
 
 type CustomizeTextFieldProps = {
   field: {
@@ -31,6 +32,8 @@ type CustomizeTextFieldProps = {
     iconPicker?: boolean
     /** The field holds a colour override (a Blocks theme block's Colours): the colour picker. */
     colourPicker?: boolean
+    /** The field holds a video: Upload (Files) or Link. `embed` plays YouTube and Vimeo too. */
+    video?: 'embed' | 'file'
     /** A Blocks theme setting: a colour sits on Shopify's compact row. */
     section?: string
   }
@@ -74,6 +77,21 @@ export default function CustomizeTextField({
           onChange={onChange}
           readOnly={readOnly}
           emptyLabel={field.emptyLabel}
+        />
+      </FieldFrame>
+    )
+  }
+
+  if (field.video) {
+    return (
+      <FieldFrame label={label}>
+        <VideoSourceField
+          id={id}
+          label={label}
+          kind={field.video}
+          value={value}
+          onChange={onChange}
+          readOnly={readOnly}
         />
       </FieldFrame>
     )

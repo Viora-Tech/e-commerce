@@ -89,6 +89,9 @@ export default function ImageField({
   }, [value])
 
   // Helpers
+  // A cover picked from now on also covers a YouTube or Vimeo player; one saved before never did,
+  // and stays off the store until it is picked again.
+  const cover = (next: ImageValue): ImageValue => (hideAlt ? { ...next, cover: true } : next)
   const set = (next: ImageValue) => {
     latest.current = next
     onChange(next)
@@ -99,7 +102,7 @@ export default function ImageField({
     setPicking(false)
     if (!media) return
     setPreview({ variants: media.variants ?? null, thumbhash: media.thumbhash ?? null })
-    set(withPicture(asImage(value), media.url, media.alt))
+    set(cover(withPicture(asImage(value), media.url, media.alt)))
   }
 
   const handleDrop = async (e: DragEvent<HTMLDivElement>) => {
@@ -120,7 +123,7 @@ export default function ImageField({
       // Anything changed while the file uploaded is kept; alt typed meanwhile is for this picture.
       const now = asImage(latest.current)
       const typed = (now.alt ?? '') !== altBefore ? (now.alt ?? '') : null
-      set(withPicture(now, done.url, typed ?? done.alt))
+      set(cover(withPicture(now, done.url, typed ?? done.alt)))
     } catch {
       toast.error(copy.uploadFailed)
     } finally {

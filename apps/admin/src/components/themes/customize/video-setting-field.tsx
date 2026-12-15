@@ -75,13 +75,17 @@ export default function VideoSettingField({
         {links.map(([key, sub]) => (
           <AutoField
             key={key}
-            field={sub}
+            field={
+              key === 'url' || key === 'mobileUrl'
+                ? ({ ...sub, video: 'file' } as unknown as Field)
+                : sub
+            }
             value={video[key]}
             onChange={key === 'url' ? handleUrl : handleSub(key)}
           />
         ))}
         <FieldFrame label={copy.poster}>
-          <ImageField value={video.poster} onChange={handleSub('poster')} />
+          <ImageField tile hideAlt value={video.poster} onChange={handleSub('poster')} />
           <p className="text-caption text-muted-foreground">{copy.posterHint}</p>
         </FieldFrame>
       </div>

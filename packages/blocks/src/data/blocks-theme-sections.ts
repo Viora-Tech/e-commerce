@@ -36,7 +36,7 @@ export const blocksSectionsContent = {
     showCount: 'Show item count',
     menuLayout: 'Layout',
     hideOnPhone: 'Hide on phone',
-    backgroundVideo: 'Background video link (MP4)',
+    backgroundVideo: 'Background video',
     height: 'Height',
     small: 'Small',
     medium: 'Medium',

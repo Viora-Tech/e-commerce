@@ -15,7 +15,7 @@ import VideoElement, { type VideoElementProps } from '../components/custom/video
 import { CUSTOM_ICON_NAMES } from '../custom-icons'
 import { customSectionsContent as copy } from '../data/custom-sections'
 import { colourChoice, component, f, labels, px, responsive, yesNo } from './custom-fields'
-import { imageField, inlineLinkField, linkField } from './framed'
+import { coverField, imageField, inlineLinkField, linkField, videoField } from './framed'
 import { inlineRichtextLong, inlineText, type RichtextExtensions } from './inline-fields'
 import type { SingleProductLoader } from './library'
 
@@ -143,11 +143,13 @@ export function customElementBlocks(
     VideoPlayer: component(
       labels.VideoPlayer,
       {
-        url: { type: 'text', label: f.videoUrl },
-        poster: imageField(f.poster),
+        url: videoField(f.videoUrl, 'embed'),
+        autoplay: yesNo(f.autoplay),
+        loop: yesNo(f.loop),
+        poster: coverField(f.poster),
         title: { type: 'text', label: f.htmlTitle },
       },
-      { url: '', poster: { url: '', alt: '' }, title: '' },
+      { url: '', autoplay: false, loop: false, poster: { url: '', alt: '' }, title: '' },
       ({ puck: _puck, ...props }) => <VideoElement {...(props as unknown as VideoElementProps)} />,
     ),
 
