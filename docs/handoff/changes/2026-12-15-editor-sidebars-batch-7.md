@@ -63,3 +63,32 @@ migration. Not opened in a browser yet: checked by tests and typecheck only.
 Admin, blocks and storefront typecheck clean. Tests of the touched files pass. Already failing before
 this batch: `packages/core/src/theme/versions.test.ts` (one restore test), the core typecheck
 (`market-currency-payment.test.ts`) and `lint:components` in files this batch did not touch.
+
+## Fixes after the Chrome test
+
+- **Blocks theme sections:** Background (None, Colour, Image), Padding per screen size and Animation
+  now use the same controls as the older sections. Fields carry `box` (`sectionGroupShape` in
+  `packages/blocks/src/sections/blocks-theme-fields.tsx`); `section-box-field.tsx` draws one control
+  per box and writes the section's props in one edit. `paddingTop` / `paddingBottom` stay a plain
+  number until one screen size is changed, then become `{ mobile, tablet, desktop }`. The picture is
+  `backgroundImage` + `overlay` and the effect `entranceAnimation`, all without defaults, so saved
+  sections draw the same markup. `KitSection` gets padding and animation only: it has its own picture
+  and colour scheme.
+- Left out there: Animation on the header, the announcement bar and the product, collection, cart and
+  search main sections (the effect only plays for a section that starts below the fold); the "Or
+  follow the theme" chips (Blocks colours are kept as codes only); light text over a picture outside
+  the Hero (the merchant sets Text colour).
+- A picture inserted from the Media panel on a selected Blocks section now becomes its background,
+  since the section has a picture setting.
+- **Preview resource:** with none in the address the template opens on the first active product or
+  collection (a draft only when nothing is active). Change on the preview lists active ones only; the
+  same dialog in a section's settings lists all and marks Draft or Archived.
+- **Canvas outline:** it watches the size of the selected and hovered sections, not only the page's.
+- **Background colour box:** the first press on Colour saved nothing; the box showed the light
+  scheme's background as if it were set. It is now empty ("Pick a colour") until one is chosen, and
+  theme colours read from the scheme and mode the canvas draws.
+- **Layers row:** the hover fade keeps the row's round corners.
+
+Checks: admin, blocks and storefront typecheck clean, touched tests pass.
+`packages/blocks/test/section-settings-coverage.test.tsx` fails the same 101 cases with and without
+these changes (Blocks and Kit blocks have no shared `settings`).
