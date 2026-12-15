@@ -756,6 +756,8 @@ export const ACTION_DOCS: Record<string, string> = {
     '"Mark as not delivered": undo a "Mark as delivered" pressed by mistake.',
   'orders.markNotShipped':
     '"Mark as not shipped": packed items back to To ship when no courier booking is live.',
+  'orders.markReplacement':
+    'Link an order to the old one it replaces, so the two count as one sale.',
   'orders.markShipmentCancelled':
     "Cancelled on the courier's own app before pickup (refused once the courier has collected the parcel; use Send back / RTO): recorded here only; the items go back to Unfulfilled.",
   'orders.neighbours':
@@ -780,6 +782,11 @@ export const ACTION_DOCS: Record<string, string> = {
   'orders.releaseDraft': "Stop holding a draft's items; they go back on sale.",
   'orders.releaseFulfillment':
     'Release the hold: the order goes back to where it was (to pack, or partly shipped).',
+  'orders.removeReplacement': 'Remove the link: both orders count on their own again.',
+  'orders.replacement':
+    "The order's replacement card: the linked orders, their one profit and the GST facts; null when not linked.",
+  'orders.replacementCandidates':
+    "Orders this one could replace: the same customer's first, or any by number.",
   'orders.requestBalance':
     "Ask the shopper for a deposit pre-order's balance: email and WhatsApp (when set up) with a signed pay link.",
   'orders.requestOnlinePayment': '"Ask to pay online" on an unpaid cash on delivery order (e.g.',
@@ -829,6 +836,8 @@ export const ACTION_DOCS: Record<string, string> = {
     "\"Edit\" on the order page's customer card: this order's contact and shipping address, optionally copied to the customer's saved address, and optionally moved to the customer who has the new email.",
   'orders.updateNote':
     "The pencil on the order page's Notes card: add, change or clear the order's note.",
+  'orders.updateReplacement':
+    "Change the company's credit, the reason or whether the faulty item is back.",
   'orders.whatsappChat':
     '"WhatsApp" click to chat on an order, draft or abandoned checkout: the phone, names and signed links the admin types the chat from.',
   'pages.list': "Each page with its content (body), for the list's Content column, as Shopify's.",
@@ -1083,6 +1092,8 @@ export const ACTION_DOCS: Record<string, string> = {
   'shipments.wallets': 'One card per connected courier - each has its own account and balance.',
   'shipments.weightDisputes':
     'Shipments › Weight disputes: parcels billed above their booking or at a higher weight.',
+  'shipping.freeAbove':
+    "The order value from which the store ships free everywhere in India, as the cart's free shipping bar counts towards it; null when no rate promises one.",
   'shipping.profiles.collectionProducts':
     'Products of the picked collections, for "Add a collection\'s products".',
   'shipping.profiles.create':

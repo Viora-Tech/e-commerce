@@ -334,6 +334,7 @@ export {
   replacementView,
   updateReplacement,
 } from './order/replacement'
+export type { CombinedProfit, ReplacementMissing } from './order/replacement-profit'
 export * from './order/replacement-sql'
 export * from './order/restore-order'
 export * from './order/routing-settings'

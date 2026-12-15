@@ -71,6 +71,7 @@ import { orderHoldRoutes } from './order-hold'
 import { orderListRoutes } from './order-list'
 import { listFilters } from './order-list-filters'
 import { orderMessageRoutes } from './order-messages'
+import { orderReplacementRoutes } from './order-replacement'
 import { orderUndoRoutes } from './order-undo'
 
 /** A page of the Orders list: its filters, the page and the order status. */
@@ -141,7 +142,6 @@ export const ordersRouter = {
 
   /** How many orders are waiting to ship. */
   toShipCount: can(permissions.ORDERS_READ).handler(({ context }) => readyToShipCount(context.tx)),
-  /** One order: lines, payments, shipment, pending courier orders, balance, parts, order history. */
   /** One order with its lines, payments, shipment, balance due and the customer's order history. */
   get: can(permissions.ORDERS_READ)
     .input(z.object({ id: z.uuid() }))
@@ -154,7 +154,7 @@ export const ordersRouter = {
           shipmentDetailsForOrder(context.tx, shipping, input.id),
           orderBalance(context.tx, input.id, o.totalPaise),
           customerOrderCount(context.tx, o.customerId),
-          customerOrderIndex(context.tx, o.customerId, o.placedAt),
+          customerOrderIndex(context.tx, o),
           courierOrdersForOrder({ storeId: context.scope.storeId, tx: context.tx }, input.id),
           orderPartShipping(context.tx, input.id, o.parcels, shipping),
         ])
@@ -512,4 +512,5 @@ export const ordersRouter = {
   ...orderContactRoutes,
   ...orderConversionRoutes,
   ...orderDeleteRoutes,
+  ...orderReplacementRoutes,
 }
