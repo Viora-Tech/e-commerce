@@ -1,13 +1,20 @@
 import type { ProductDetail } from '@commerce/blocks'
+import { formatArticleDate, readingMinutes } from '@commerce/core/blog'
 import type { TemplateKey } from '@commerce/core/theme'
 import { api } from '@/lib/api-client'
 import { catalogCards } from './customize-config'
 import { searchLinkTargets, searchLiveTargets } from './customize-link-targets'
-import { collectionHref, type LinkTarget, pageHref, productHref } from './customize-links'
+import {
+  articleHref,
+  collectionHref,
+  type LinkTarget,
+  pageHref,
+  productHref,
+} from './customize-links'
 import type { PreviewResource } from './customize-preview'
 
 /** Templates that preview with a chosen resource, and the resource they need. */
-const RESOURCE_KINDS = ['product', 'collection', 'page'] as const
+const RESOURCE_KINDS = ['product', 'collection', 'page', 'article'] as const
 export type ResourceKind = (typeof RESOURCE_KINDS)[number]
 
 export const resourceKindOf = (key: TemplateKey): ResourceKind | null =>
@@ -18,11 +25,17 @@ export type ResourceOption = {
   title: string
   handle: string
   imageUrl?: string | null | undefined
+  /** A blog post's blog: its address needs both handles. */
+  blog?: string | undefined
 }
 
-/** `/products/a%20b` → `a b`: the handle a link target's store address ends in. */
-function handleOfHref(href: string): string {
-  const last = href.split('?')[0]?.split('/').pop() ?? ''
+/** `/products/a%20b` → `a b`: the handle a link target's store address ends in (`back` 1: the one before). */
+function handleOfHref(href: string, back = 0): string {
+  const last =
+    href
+      .split('?')[0]
+      ?.split('/')
+      .at(-1 - back) ?? ''
   try {
     return decodeURIComponent(last)
   } catch {
@@ -36,11 +49,14 @@ export const resourceOfTarget = (t: LinkTarget): ResourceOption => ({
   title: t.title,
   handle: handleOfHref(t.href),
   imageUrl: t.imageUrl,
+  ...(t.kind === 'article' ? { blog: handleOfHref(t.href, 1) } : {}),
 })
 
 /** The store address a resource lives at, as the picker's rows carry it. */
-export const resourceHref = (kind: ResourceKind, handle: string): string =>
-  ({ product: productHref, collection: collectionHref, page: pageHref })[kind](handle)
+export const resourceHref = (kind: ResourceKind, option: ResourceOption): string =>
+  kind === 'article'
+    ? articleHref(option.blog ?? '', option.handle)
+    : { product: productHref, collection: collectionHref, page: pageHref }[kind](option.handle)
 
 /**
  * What the resource picker offers for a template kind, matching `query` (blank: the first ones).
@@ -62,11 +78,37 @@ export async function firstResource(kind: ResourceKind): Promise<ResourceOption 
   return live ?? (await listResources(kind))[0] ?? null
 }
 
-/** One product, collection or page by its id or its handle (a page the canvas opened). */
+/** A post by its id, or by its two handles among the newest 100. */
+async function findArticle(
+  want: { id: string } | { handle: string; blog?: string | undefined },
+): Promise<ResourceOption | null> {
+  const option = (a: {
+    id: string
+    title: string
+    handle: string
+    blogHandle: string
+    imageUrl: string | null
+  }) => ({
+    id: a.id,
+    title: a.title,
+    handle: a.handle,
+    blog: a.blogHandle,
+    imageUrl: a.imageUrl,
+  })
+  if ('id' in want) return option(await api.blog.get({ id: want.id }))
+  const { rows } = await api.blog.list({ page: 1, perPage: 100, status: 'all' })
+  const found = rows.find(
+    (a) => a.handle === want.handle && (!want.blog || a.blogHandle === want.blog),
+  )
+  return found ? option(found) : null
+}
+
+/** One product, collection, page or post by its id or its handle (a page the canvas opened). */
 export async function findResource(
   kind: ResourceKind,
-  want: { id: string } | { handle: string },
+  want: { id: string } | { handle: string; blog?: string | undefined },
 ): Promise<ResourceOption | null> {
+  if (kind === 'article') return findArticle(want)
   if (kind === 'product' && 'id' in want) {
     const r = await api.products.list({ page: 1, perPage: 1, ids: [want.id] })
     const p = r.items[0]
@@ -135,6 +177,29 @@ export async function loadResource(kind: ResourceKind, id: string): Promise<Prev
       title: c.title,
       handle: c.handle,
       cards: rows.items.flatMap((r) => cards.filter((card) => card.handle === r.handle)),
+    }
+  }
+  if (kind === 'article') {
+    const a = await api.blog.get({ id })
+    const at = new Date(a.publishedAt ?? a.updatedAt)
+    const path = articleHref(a.blogHandle, a.handle)
+    return {
+      kind,
+      handle: a.handle,
+      blog: a.blogHandle,
+      view: {
+        title: a.title,
+        author: a.author || null,
+        blogHandle: a.blogHandle,
+        path,
+        url: path,
+        publishedAt: at.toISOString(),
+        dateLabel: formatArticleDate(at, 'Asia/Kolkata'),
+        readingTime: `${readingMinutes(a.body)} min read`,
+        imageUrl: a.imageUrl,
+        imageAlt: a.imageAlt,
+        body: a.body,
+      },
     }
   }
   const page = await api.pages.get({ id })

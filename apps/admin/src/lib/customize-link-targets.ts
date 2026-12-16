@@ -91,13 +91,13 @@ async function policies(query: string): Promise<LinkTarget[]> {
   return (await allPages()).filter((t) => t.kind === 'policy' && matches(t.title, query))
 }
 
-async function articles(query: string): Promise<LinkTarget[]> {
+async function articles(query: string, live = false): Promise<LinkTarget[]> {
   const q = query.trim()
-  return once(`article:${q}`, async () => {
+  return once(`article:${live}:${q}`, async () => {
     const r = await api.blog.list({
       page: 1,
       perPage: 30,
-      status: 'all',
+      status: live ? 'published' : 'all',
       ...(q ? { query: q } : {}),
     })
     return r.rows.map((a) => ({
@@ -114,7 +114,7 @@ const LOADERS: Record<LinkKind, (query: string) => Promise<LinkTarget[]>> = {
   product: (query) => products(query),
   collection: collections,
   page: pages,
-  article: articles,
+  article: (query) => articles(query),
   policy: policies,
 }
 
@@ -124,10 +124,11 @@ export function searchLinkTargets(kind: LinkKind, query: string): Promise<LinkTa
 }
 
 /**
- * The targets whose page the store shows, for previewing a template on one: a draft product or
- * collection answers 404. (A hidden page still opens in the theme preview, so pages all count.)
+ * The targets whose page the store shows, for previewing a template on one: a draft product,
+ * collection or post answers 404. (A hidden page still opens in the theme preview, so pages all count.)
  */
 export async function searchLiveTargets(kind: LinkKind, query: string): Promise<LinkTarget[]> {
+  if (kind === 'article') return articles(query, true)
   const found = kind === 'product' ? await products(query, true) : await LOADERS[kind](query)
   return found.filter((t) => !t.notLive)
 }

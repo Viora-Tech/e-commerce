@@ -55,7 +55,7 @@ import EditorHistory from './editor-history'
 import EditorLoading from './editor-loading'
 import EditorNotices from './editor-notices'
 import EditorSettingsPanel from './editor-settings-panel'
-import PreviewResourceStrip from './preview-resource-strip'
+import PreviewStrip from './preview-strip'
 import PublishThemeDialog from './publish-theme-dialog'
 import TemplatePicker, { editorPages, type TemplateRef, templateLabel } from './template-picker'
 import { useCreateTemplate } from './use-create-template'
@@ -458,13 +458,7 @@ export default function CustomizeEditor({
               templateLabel={templateLabel(ref, messages.templates)}
               template={ref.key}
               previewResource={previewResource}
-              previewStrip={
-                <PreviewResourceStrip
-                  kind={preview.kind}
-                  value={preview.selected}
-                  onChange={canvas.pickResource}
-                />
-              }
+              previewStrip={<PreviewStrip preview={preview} canvas={canvas} />}
               aiEnabled={ai.assistant}
               theme={{ name: record.name, live: record.role === 'main' }}
               scriptsFrame={canvas.scriptsFrame}

@@ -221,6 +221,8 @@ export const inspectorContent = {
     checkout: 'Checkout',
     checkoutHint: 'Checkout editor',
     newPage: 'New page',
+    /** Over search, 404, account and sign in on the page list. */
+    otherPages: 'Other pages',
     apps: 'App embeds',
     settings: 'Page settings',
     audit: 'Audit',

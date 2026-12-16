@@ -450,7 +450,12 @@ export const customizeContent = {
       product: 'Change preview product',
       collection: 'Change preview collection',
       page: 'Change preview page',
+      article: 'Change preview post',
+      search: 'Change preview search',
     },
+    /** The search page's field after Change. */
+    searchFor: 'Search for',
+    show: 'Show',
   },
   /** An app block's settings: whose it is, and that its app is off (frame 50). */
   appBlock: {
@@ -691,12 +696,23 @@ export const customizeContent = {
   },
   /** The dialog that picks one product, collection or page (frame 46). */
   selectResource: {
-    title: { product: 'Select product', collection: 'Select collection', page: 'Select page' },
-    search: { product: 'Search products', collection: 'Search collections', page: 'Search pages' },
+    title: {
+      product: 'Select product',
+      collection: 'Select collection',
+      page: 'Select page',
+      article: 'Select blog post',
+    },
+    search: {
+      product: 'Search products',
+      collection: 'Search collections',
+      page: 'Search pages',
+      article: 'Search blog posts',
+    },
     empty: {
       product: 'No products found',
       collection: 'No collections found',
       page: 'No pages found',
+      article: 'No blog posts found',
     },
     products: (count: number) => (count === 1 ? '1 product' : `${count} products`),
     /** Its page is not on the store: a draft, or archived. */

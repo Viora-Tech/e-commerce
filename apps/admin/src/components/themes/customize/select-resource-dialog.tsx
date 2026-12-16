@@ -37,7 +37,7 @@ type SelectResourceDialogProps = {
 const SEARCH_DELAY_MS = 200
 
 /**
- * Picks one product, collection or page (Figma 1307:12090): search, rows with a picture, the name
+ * Picks one product, collection, page or blog post (Figma 1307:12090): search, rows with a picture, the name
  * and a grey detail (a collection's product count, a product's price, a page's address), one
  * choice on the right, then Select. Used by product and collection settings and by "Change" on
  * the preview. Arrow keys move the choice; nothing changes until Select.
@@ -88,7 +88,7 @@ export default function SelectResourceDialog({
   const detailOf = (target: LinkTarget): string | null => {
     if (target.productCount !== undefined) return copy.products(target.productCount)
     if (target.pricePaise != null) return formatPaise(target.pricePaise, locale)
-    return kind === 'page' ? target.href : null
+    return kind === 'page' || kind === 'article' ? target.href : null
   }
 
   // Event handlers

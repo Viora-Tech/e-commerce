@@ -17,7 +17,10 @@ import {
   resourceKindOf,
 } from './customize-resource'
 
-type Wanted = { kind: ResourceKind | null; want: { id: string } | { handle: string } }
+type Wanted = {
+  kind: ResourceKind | null
+  want: { id: string } | { handle: string; blog?: string | undefined }
+}
 
 /**
  * Everything the Customize preview draws dynamic sections from: the store's menus,
@@ -89,18 +92,18 @@ export function useCustomizePreview(template: TemplateKey, initialResource: stri
    * has that kind, else once the template switch to it loads.
    */
   const pickHandle = useCallback(
-    (to: ResourceKind, handle: string) => {
+    (to: ResourceKind, handle: string, blog?: string) => {
       if (to !== kind) {
-        wanted.current = { kind: to, want: { handle } }
+        wanted.current = { kind: to, want: { handle, blog } }
         return
       }
-      if (selected?.handle === handle) return
-      findResource(to, { handle }).then(
+      if (selected?.handle === handle && selected.blog === blog) return
+      findResource(to, { handle, blog }).then(
         (found) => found && setSelected(found),
         () => undefined,
       )
     },
-    [kind, selected?.handle],
+    [kind, selected?.handle, selected?.blog],
   )
 
   return {
