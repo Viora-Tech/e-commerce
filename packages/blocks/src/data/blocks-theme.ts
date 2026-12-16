@@ -120,6 +120,7 @@ export const blocksThemeContent = {
     headingLook: 'Look',
     tight: 'Big and tight',
     tightLarge: 'Bigger and tight',
+    tightSmall: 'Smaller and tight',
     raised: 'Raised',
     quiet: 'Quiet',
     wideBar: 'Wide bar with an arrow',

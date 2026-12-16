@@ -2,6 +2,7 @@ import type { ComponentConfig } from '@puckeditor/core'
 import type { ArticleLoader } from '../blog-posts-block'
 import KitCountdown, { type KitCountdownProps } from '../components/blocks-kit/kit-countdown'
 import KitVideo, { type KitVideoProps } from '../components/blocks-kit/kit-video'
+import type { AccessoriesLoader } from '../components/blocks-kit/product-page/kit-add-ons'
 import { blocksKitContent as copy } from '../data/blocks-kit'
 import type { ProductLoader } from '../puck-config'
 import type { ReviewsLoader } from '../types'
@@ -78,6 +79,8 @@ export type BlocksKitOptions = {
   loadProductCount?: ProductCountLoader | undefined
   /** One product with its variants and pictures, for a Product block. */
   loadProductDetail?: ProductDetailLoader | undefined
+  /** What to tick along with a product, for Accessories. */
+  loadAccessories?: AccessoriesLoader | undefined
   /** One product as a card, by handle, for an Orbit product chosen by hand. */
   loadProduct?: SingleProductLoader | undefined
   /** Collections by handle, for a Product count of every product. */

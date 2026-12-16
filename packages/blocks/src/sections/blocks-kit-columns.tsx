@@ -21,10 +21,12 @@ export function blocksKitColumns(): Record<'KitColumns', ComponentConfig> {
         content: { ...slotOf(['BlocksGroup']), addLabel: cc.add, itemLabel: cc.item },
         columns: L(num(cc.count, 2, 4)),
         ratio: L({
-          ...segments(
-            cc.ratio,
-            ['1:1', '2:1', '1:2'].map((r) => [r, r]),
-          ),
+          ...segments(cc.ratio, [
+            ['1:1', '1:1'],
+            ['2:1', '2:1'],
+            ['1:2', '1:2'],
+            ['product', cc.product],
+          ]),
           visibleIf: { field: 'columns', is: 2 },
         }),
         gap: L(num(kf.gap, 0, 96)),

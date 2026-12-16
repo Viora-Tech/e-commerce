@@ -15,6 +15,9 @@ export const COLUMNS_RATIO: Record<string, string> = {
   '1:1': 'md:grid-cols-2',
   '2:1': 'md:grid-cols-[2fr_1fr]',
   '1:2': 'md:grid-cols-[1fr_2fr]',
+  /** Pictures at 60 per cent that stay in view beside a buy box; side by side from 61.875rem. */
+  product:
+    'max-[61.8125rem]:grid-cols-1! min-[61.875rem]:grid-cols-[60%_minmax(0,1fr)] min-[61.875rem]:items-start min-[61.875rem]:[&>*:first-child]:sticky min-[61.875rem]:[&>*:first-child]:top-[calc(var(--header-sticky-height,4.75rem)+1rem)]',
 }
 
 /** Three and four are always equal. */

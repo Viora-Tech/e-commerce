@@ -1,6 +1,7 @@
 'use client'
 
 import { blocksProductContent as copy } from '../../data/blocks-theme-product'
+import { LIT_PRICE } from '../blocks-kit/product-page-styles'
 import Price from '../price'
 import BlocksNoProductHint from './blocks-no-product-hint'
 import { PDP_PRICE } from './blocks-pdp-styles'
@@ -9,7 +10,7 @@ import { useProductScope } from './blocks-product-scope'
 type BlocksPdpPriceProps = {
   /** In the store's page inside the editor: this block's id, so a click or outline finds it. */
   blockId?: string | undefined
-  size?: keyof typeof PDP_PRICE.sizes | undefined
+  size?: keyof typeof PDP_PRICE.sizes | 'buyBox' | undefined
   showCompare?: boolean | undefined
   showSaving?: boolean | undefined
   showTaxNote?: boolean | undefined
@@ -39,10 +40,16 @@ export default function BlocksPdpPrice({
   if (!variant) return null
 
   // Render logic
-  const classes = `${PDP_PRICE.row} ${PDP_PRICE.sizes[size] ?? PDP_PRICE.sizes.medium} ${showCompare ? '' : PDP_PRICE.noCompare} ${showSaving ? '' : PDP_PRICE.noSaving}`
+  const classes =
+    size === 'buyBox'
+      ? LIT_PRICE
+      : `${PDP_PRICE.row} ${PDP_PRICE.sizes[size] ?? PDP_PRICE.sizes.medium} ${showCompare ? '' : PDP_PRICE.noCompare} ${showSaving ? '' : PDP_PRICE.noSaving}`
 
   return (
-    <div data-block-id={blockId} className={PDP_PRICE.root}>
+    <div
+      data-block-id={blockId}
+      className={size === 'buyBox' ? `${PDP_PRICE.root} -mt-2!` : PDP_PRICE.root}
+    >
       <div className={plain ? undefined : classes}>
         <Price
           pricePaise={variant.pricePaise}

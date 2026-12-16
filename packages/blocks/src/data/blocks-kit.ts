@@ -105,6 +105,8 @@ export const blocksKitContent = {
     underline: 'Underline',
     outlined: 'Outlined',
     joined: 'One joined bar',
+    ruledBar: 'Joined bar between lines',
+    tabRows: 'Rows that open on a phone, empty tabs left out',
     tabsBeside: 'Beside the heading on a computer',
     enter: 'Cards rise in when a tab is chosen',
     openFirst: 'First tab open',
@@ -373,6 +375,7 @@ export const blocksKitContent = {
   columns: {
     count: 'Columns',
     ratio: 'Ratio',
+    product: 'Product page',
     phone: 'On phone',
     stack: 'Stack',
     scroll: 'Scroll',

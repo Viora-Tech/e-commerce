@@ -7,6 +7,7 @@ import { announceCartAdded, trackCommerce } from '../../store-actions'
 import Icon from '../icon'
 import { pickedQuantity, quantityCap } from '../product-quantity'
 import BlocksNoProductHint from './blocks-no-product-hint'
+import BlocksPdpBuyFull from './blocks-pdp-buy-full'
 import BlocksPdpNotify from './blocks-pdp-notify'
 import { BUY } from './blocks-pdp-styles'
 import { useProductScope } from './blocks-product-scope'
@@ -21,6 +22,10 @@ type BlocksPdpBuyProps = {
   notifyHeading?: string | undefined
   notifyText?: string | undefined
   showNotify?: boolean | undefined
+  /** Everything around the buttons too: launch, pre-order, sold out (`blocks-pdp-buy-full.tsx`). */
+  full?: boolean | undefined
+  /** With `full`: a Stock bar says what is left, so the line under the buttons does not. */
+  stockAbove?: boolean | undefined
   editing?: boolean | undefined
 }
 
@@ -44,6 +49,8 @@ export default function BlocksPdpBuy({
   showNotify = false,
   notifyHeading = '',
   notifyText = '',
+  full = false,
+  stockAbove = false,
   editing = false,
 }: BlocksPdpBuyProps) {
   // Hooks
@@ -109,6 +116,7 @@ export default function BlocksPdpBuy({
 
   // Early returns
   if (!product) return editing ? <BlocksNoProductHint /> : null
+  if (full) return <BlocksPdpBuyFull stockShown={stockAbove} editing={editing} />
 
   // Render logic
   const preorder = isPreorder()

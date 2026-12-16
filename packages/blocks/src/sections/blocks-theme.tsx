@@ -225,6 +225,7 @@ export function blocksThemeSections(
               ['normal', f.normal],
               ['tight', f.tight],
               ['tightLarge', f.tightLarge],
+              ['tightSmall', f.tightSmall],
               ['cardName', f.cardName],
             ]),
           ),

@@ -50,6 +50,8 @@ export type BlocksProductsLoader = (query: {
   pictures?: number | undefined
   /** A product's id: the merchant's own picks for it, then others like it. */
   relatedTo?: string | undefined
+  /** With `relatedTo`: the closest matches (picks, then same brand and kind) that are in stock. */
+  inStock?: boolean | undefined
 }) => Promise<CardProduct[]>
 
 /** Every collection of the store, in its own order (a card with none chosen takes the Nth). */
@@ -114,14 +116,20 @@ async function gridProducts(
     return found.filter((p): p is CardProduct => Boolean(p))
   }
   const own = metadata?.product?.id
-  if (props.source === 'recommended' && own && options.loadProducts) {
+  const closest = props.source === 'closest'
+  if ((props.source === 'recommended' || closest) && own && options.loadProducts) {
     const found = await options
-      .loadProducts({ limit: limit + 1, ...pictures, relatedTo: own })
+      .loadProducts({
+        limit: limit + 1,
+        ...pictures,
+        relatedTo: own,
+        ...(closest ? { inStock: true } : {}),
+      })
       .catch(() => [])
     return found.filter((p) => p.id !== own).slice(0, limit)
   }
   // On a page with no product, "Related" has only the store's products to go by.
-  if (props.source === 'related' || props.source === 'recommended') {
+  if (props.source === 'related' || props.source === 'recommended' || closest) {
     const product = metadata?.product
     // On the cart page: the newest products that are not in the cart yet.
     const inCart = new Set(product ? [] : metadata?.cartView?.lines.map((l) => l.productHandle))
@@ -184,6 +192,7 @@ export function blocksCommerceLeaves(options: Options): Record<string, Component
             choice(cc.fields.source, [
               ['collection', cc.fields.collection],
               ['recommended', cc.fields.recommended],
+              ['closest', cc.fields.closest],
               ['related', cc.fields.related],
               ['picked', cc.fields.picked],
               ['recent', cc.fields.recent],

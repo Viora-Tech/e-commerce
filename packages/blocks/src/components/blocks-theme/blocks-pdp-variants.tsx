@@ -7,12 +7,13 @@ import Picture from '../picture'
 import BlocksCardHint from './blocks-card-hint'
 import { swatchColour } from './blocks-card-swatches'
 import BlocksNoProductHint from './blocks-no-product-hint'
+import BlocksPdpPickerLit from './blocks-pdp-picker-lit'
 import { FINE, VARIANTS } from './blocks-pdp-styles'
 import { isColourOption, valueBuyable, variantFor } from './blocks-pdp-variant-match'
 import { useProductScope } from './blocks-product-scope'
 import { BK } from './blocks-theme-styles'
 
-export type VariantPickerStyle = 'buttons' | 'dropdown' | 'swatches'
+export type VariantPickerStyle = 'buttons' | 'dropdown' | 'swatches' | 'soft'
 
 type BlocksPdpVariantsProps = {
   /** Swatches paint colour options as dots; other options stay buttons. */
@@ -54,6 +55,7 @@ export default function BlocksPdpVariants({
   const options = product.options.filter((o) => o.values.length > 0)
   if (product.variants.length <= 1 || options.length === 0)
     return editing ? <BlocksCardHint text={copy.hints.oneVariant} /> : null
+  if (look === 'soft') return <BlocksPdpPickerLit />
 
   return (
     <div className={VARIANTS.root} data-slot="variant-picker">

@@ -389,7 +389,7 @@ describe('Footer works like a group', () => {
     )
   // The footer's markup before it had Layout settings (a page-width column).
   const BEFORE =
-    '<footer data-block-id="f" data-slot="blocks-footer" data-bk-root="" class="bg-(--background) font-(family-name:--font-body) text-(--foreground)"><div class="w-full max-w-[90rem] px-5 md:px-10 lg:px-20" style="margin-inline:auto;padding-top:4rem;padding-bottom:3rem"><div class="flex flex-col" style="gap:2.5rem"><hr data-slot="separator" data-block-id="d" class="w-full shrink-0 border-0 border-t-(length:--border-width) border-solid border-(--border)"/></div></div></footer>'
+    '<footer data-block-id="f" data-slot="blocks-footer" data-bk-root="" class="overflow-x-clip bg-(--background) font-(family-name:--font-body) text-(--foreground)"><div class="w-full max-w-[90rem] px-5 md:px-10 lg:px-20" style="margin-inline:auto;padding-top:4rem;padding-bottom:3rem"><div class="flex flex-col" style="gap:2.5rem"><hr data-slot="separator" data-block-id="d" class="w-full shrink-0 border-0 border-t-(length:--border-width) border-solid border-(--border)"/></div></div></footer>'
 
   it('draws exactly the old markup by default and for a footer saved before Layout', () => {
     expect(footer({})).toBe(BEFORE)

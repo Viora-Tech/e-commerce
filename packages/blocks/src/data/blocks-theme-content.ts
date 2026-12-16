@@ -29,6 +29,7 @@ export const blocksContentCopy = {
     source: 'Products from',
     collection: 'A collection',
     recommended: 'Related',
+    closest: 'Closest, in stock only',
     related: 'Same collection',
     picked: 'Picked by hand',
     hideEmpty: 'Hide when empty',

@@ -4,6 +4,8 @@
  * section's element instead of through props. Pure.
  */
 export const TAB_PICKED_EVENT = 'commerce:tab-picked'
+/** Sent to a tab's panel that should open (a link to something in it), for its phone row. */
+export const TAB_OPEN_EVENT = 'commerce:tab-open'
 export type TabPicked = { labels: string[]; from: number; to: number }
 
 /** The section both blocks sit in. */

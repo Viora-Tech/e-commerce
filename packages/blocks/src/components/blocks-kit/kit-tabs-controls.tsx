@@ -4,38 +4,45 @@ import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { cx } from '../../slot-types'
 import { BK } from '../blocks-theme/blocks-theme-styles'
 import { PIECE_READY_EVENT } from './later'
-import { TAB_PICKED_EVENT, type TabPicked, tabScope } from './tab-picked'
+import { TAB_OPEN_EVENT, TAB_PICKED_EVENT, type TabPicked, tabScope } from './tab-picked'
 
 export type KitTabsControlsProps = {
   labels: string[]
   alignment: 'left' | 'center'
-  look: 'pills' | 'underline' | 'outline' | 'joined'
+  look: 'pills' | 'underline' | 'outline' | 'joined' | 'ruled'
   /** The chosen tab's cards rise in one after the other. */
   enter?: boolean | undefined
   /** Off: no tab is open until the shopper picks one. */
   openFirst?: boolean | undefined
   /** On a computer, at the right of the heading above. */
   beside?: boolean | undefined
+  /** The tabs are rows that open on a phone, where this bar is not shown (`kit-tab-row.tsx`). */
+  rows?: boolean | undefined
 }
+
+const JOINED =
+  'shrink-0 rounded-[calc(var(--radius)*0.85)]! border-0! px-4! py-2! min-h-10! font-(family-name:--font-heading)! text-sm! leading-normal! font-medium! whitespace-nowrap active:scale-95'
 
 const SHAPE = {
   pills: 'rounded-full px-4 py-2',
   underline: 'border-b-2 px-1 pb-2',
   outline:
     'relative shrink-0 rounded-full! border! border-solid! px-6! py-3! font-(family-name:--font-heading)! text-sm! leading-normal! font-semibold! tracking-[0.01em]! whitespace-nowrap',
-  joined:
-    'shrink-0 rounded-[calc(var(--radius)*0.85)]! border-0! px-4! py-2! min-h-10! font-(family-name:--font-heading)! text-sm! leading-normal! font-medium! whitespace-nowrap active:scale-95',
+  joined: JOINED,
+  ruled: JOINED,
 }
 const ON = {
   pills: 'border-0! bg-(--primary)! text-(--primary-foreground)!',
   underline: 'border-(--foreground)! bg-transparent! text-(--foreground)!',
   outline: 'border-(--foreground)! bg-(--foreground)! text-(--background)!',
   joined: 'bg-(--foreground)! text-(--background)!',
+  ruled: 'bg-(--foreground)! text-(--background)!',
 }
 const OFF = {
   pills: 'border-0! bg-(--muted)! text-(--foreground)!',
   underline: 'border-transparent! bg-transparent! text-(--muted-foreground)!',
   joined: 'bg-transparent! text-(--foreground)!',
+  ruled: 'bg-transparent! text-(--muted-foreground)! hover:text-(--foreground)!',
   outline:
     'border-(--border)! bg-transparent! text-(--foreground)! hover:border-(--foreground)! hover:bg-(--foreground)! hover:text-(--background)!',
 }
@@ -51,6 +58,8 @@ const ROW = {
 /** The box a joined bar scrolls in. */
 const BAR =
   'py-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden data-[align=center]:text-center'
+/** The bar over a line of its own, inside a ruled group. */
+const RULED = 'border-b border-solid border-(--border) pt-0! pb-4!'
 /** Level with the heading, whose own gap to the tabs is about this much. */
 const BESIDE = 'lg:absolute lg:right-0 lg:bottom-[calc(100%+2.0625rem)] lg:max-w-[70%]'
 
@@ -64,6 +73,8 @@ const MOVES: Record<string, (i: number, n: number) => number> = {
   Home: () => 0,
   End: (_, n) => n - 1,
 }
+
+const isEmpty = (panel: Element) => panel.querySelector(':scope > div > :empty') !== null
 
 const stillMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -98,6 +109,7 @@ export default function KitTabsControls({
   enter = false,
   openFirst = true,
   beside = false,
+  rows = false,
 }: KitTabsControlsProps) {
   // Hooks
   const [active, setActive] = useState(openFirst ? 0 : -1)
@@ -106,11 +118,45 @@ export default function KitTabsControls({
   useEffect(() => {
     const panels = panelsOf(ref.current)
     if (!panels) return
+    if (rows) {
+      Array.from(panels.children).forEach((panel, i) => {
+        panel.toggleAttribute('data-active', i === active)
+      })
+      return
+    }
     panels.classList.remove('[&>*:not(:first-child)]:hidden', '[&>*]:hidden')
     Array.from(panels.children).forEach((panel, i) => {
       ;(panel as HTMLElement).hidden = i !== active
     })
-  }, [active])
+  }, [active, rows])
+
+  // Rows: the first tab with something in it is the open one, and a link to something inside a
+  // tab (`#reviews`) opens that tab, however the shopper came.
+  useEffect(() => {
+    const panels = rows ? Array.from(panelsOf(ref.current)?.children ?? []) : []
+    if (panels.length === 0) return
+    const show = (index: number) => {
+      if (index < 0) return
+      setActive(index)
+      panels[index]?.dispatchEvent(new Event(TAB_OPEN_EVENT, { bubbles: true }))
+    }
+    const first = panels.findIndex((panel) => !isEmpty(panel))
+    if (first > 0) show(first)
+    const follow = (hash: string) => {
+      const target = hash.length > 1 ? document.getElementById(hash.slice(1)) : null
+      const index = target ? panels.findIndex((panel) => panel.contains(target)) : -1
+      if (index < 0) return
+      show(index)
+      requestAnimationFrame(() => target?.scrollIntoView({ block: 'start' }))
+    }
+    const onClick = (event: MouseEvent) => {
+      const link = event.target instanceof Element ? event.target.closest('a[href^="#"]') : null
+      if (link) follow(link.getAttribute('href') ?? '')
+    }
+    follow(window.location.hash)
+    document.addEventListener('click', onClick)
+    return () => document.removeEventListener('click', onClick)
+  }, [rows])
 
   // Event handlers
   const handlePick = (to: number) => {
@@ -137,7 +183,7 @@ export default function KitTabsControls({
       const after = button?.getBoundingClientRect()
       button?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
       if (!moving) return
-      if ((look === 'outline' || look === 'joined') && before && after)
+      if (look !== 'pills' && look !== 'underline' && before && after)
         button?.animate(
           [{ transform: `translateX(${Math.sign(before.left - after.left) * 0.75}rem)` }, {}],
           { duration: 420, easing: 'cubic-bezier(0.3, 1.25, 0.5, 1)' },
@@ -149,7 +195,13 @@ export default function KitTabsControls({
     const move = MOVES[event.key]
     if (!move) return
     event.preventDefault()
-    const to = move(Math.max(0, active), labels.length)
+    const panels = panelsOf(ref.current)?.children
+    const gone = (i: number) => rows && panels?.[i] !== undefined && isEmpty(panels[i])
+    let to = move(Math.max(0, active), labels.length)
+    // Past the tabs that are left out, the way the key goes (Home and End look inwards).
+    const step = event.key === 'ArrowLeft' || event.key === 'End' ? -1 : 1
+    for (let n = 0; n < labels.length && gone(to); n++)
+      to = (to + step + labels.length) % labels.length
     handlePick(to)
     ;(ref.current?.children[to] as HTMLElement | undefined)?.focus()
   }
@@ -158,15 +210,16 @@ export default function KitTabsControls({
   if (labels.length < 2) return <div ref={ref} hidden />
 
   // Render logic
+  const bar = look === 'joined' || look === 'ruled'
   const list = (
     <div
       ref={ref}
       role="tablist"
       onKeyDown={handleKey}
       className={cx(
-        look === 'joined' ? ROW.joined : look === 'outline' ? ROW.line : ROW.wrap,
+        bar ? ROW.joined : look === 'outline' ? ROW.line : ROW.wrap,
         alignment === 'center' ? 'justify-center' : 'justify-start',
-        beside && look !== 'joined' ? BESIDE : '',
+        beside && !bar ? BESIDE : '',
       )}
     >
       {labels.map((label, i) => (
@@ -191,8 +244,17 @@ export default function KitTabsControls({
     </div>
   )
 
-  return look === 'joined' ? (
-    <div data-tabs-bar="" data-align={alignment} className={beside ? `${BAR} ${BESIDE}` : BAR}>
+  return bar ? (
+    <div
+      data-tabs-bar=""
+      data-align={alignment}
+      className={cx(
+        BAR,
+        beside && BESIDE,
+        look === 'ruled' && RULED,
+        rows && 'max-[46.8125rem]:hidden',
+      )}
+    >
       {list}
     </div>
   ) : (

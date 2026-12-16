@@ -6,6 +6,11 @@ export const stickyAtcContent = {
     { label: 'Card in the bottom corner', value: 'corner' },
     { label: 'Full-width bar', value: 'bar' },
   ],
+  lookLabel: 'Look',
+  looks: [
+    { label: 'Solid', value: 'solid' },
+    { label: 'Frosted glass', value: 'glass' },
+  ],
   addLabelField: 'Button label',
   soldOutLabelField: 'Sold out label',
   defaults: {

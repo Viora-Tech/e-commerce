@@ -92,6 +92,9 @@ export const TITLE_SIZE = {
   /** The Heading block's big and tight look. */
   tight:
     'text-[clamp(1.875rem,1.3rem+2.5vw,3.5rem)]! leading-[1.1]! font-bold! tracking-[-0.03em]! normal-case! text-balance',
+  /** Beside a gallery: a little smaller, closer together. */
+  buyBox:
+    'm-0! text-[clamp(1.75rem,1.25rem+1.7vw,3rem)]! leading-[1.06]! font-bold! tracking-[-0.035em]! normal-case!',
 }
 
 export const PDP_PRICE = {

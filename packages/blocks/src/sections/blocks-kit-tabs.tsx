@@ -8,7 +8,17 @@ import { C, kf, kitBlock, L, num, segments, slotOf, text, yesNo } from './blocks
 
 const tf = blocksThemeContent.fields
 
-type Child = { props?: { label?: unknown } }
+type Child = { type: string; props: Record<string, unknown> }
+
+/** The Tab blocks, told whether they are rows on a phone (`row`, worked out, never set by hand). */
+const rowTabs = (content: unknown, rows: boolean) => {
+  const tabs = Array.isArray(content) ? (content as Child[]) : []
+  if (!rows && !tabs.some((tab) => tab.props?.row)) return content
+  return tabs.map((tab, i) => {
+    const { row: _was, ...props } = tab.props
+    return { ...tab, props: rows ? { ...props, row: i === 0 ? 'open' : 'closed' } : props }
+  })
+}
 
 /** The kit's Tabs (Tab blocks only, each holding any blocks) and the heading that names the open one. */
 export function blocksKitTabs(): Record<'KitTabs' | 'KitTab' | 'KitTabsHeading', ComponentConfig> {
@@ -29,6 +39,7 @@ export function blocksKitTabs(): Record<'KitTabs' | 'KitTab' | 'KitTabsHeading',
             ['underline', kf.underline],
             ['outline', kf.outlined],
             ['joined', kf.joined],
+            ['ruled', kf.ruledBar],
           ]),
         ),
         // Added later with no default: tabs saved before it stay under their heading.
@@ -37,6 +48,8 @@ export function blocksKitTabs(): Record<'KitTabs' | 'KitTab' | 'KitTabsHeading',
         enter: L(yesNo(kf.enter)),
         // Added later with no default: tabs saved before it start on the first one.
         openFirst: L({ ...yesNo(kf.openFirst), unset: true }),
+        // Added later with no default: tabs saved before it are buttons on a phone too.
+        rows: L({ ...yesNo(kf.tabRows), unset: false }),
       },
       {
         content: [
@@ -54,6 +67,7 @@ export function blocksKitTabs(): Record<'KitTabs' | 'KitTab' | 'KitTabsHeading',
         resolveData: ({ props }) => ({
           props: {
             ...props,
+            content: rowTabs(props.content, props.rows === true),
             labels: (Array.isArray(props.content) ? (props.content as Child[]) : []).map((c, i) =>
               typeof c.props?.label === 'string' && c.props.label ? c.props.label : copy.tab(i + 1),
             ),

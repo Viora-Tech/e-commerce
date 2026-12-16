@@ -25,7 +25,7 @@ import { eq } from 'drizzle-orm'
 import type { Metadata } from 'next'
 import { headers } from 'next/headers'
 import { notFound } from 'next/navigation'
-import { cache } from 'react'
+import { cache, type ReactNode } from 'react'
 import PixelTrack from '@/components/analytics/pixel-track'
 import LiquidProductOffers from '@/components/cart/liquid-product-offers'
 import DeliveryEstimateWidget from '@/components/product/delivery-estimate'
@@ -276,12 +276,43 @@ export default async function ProductPage({ params, searchParams }: Params) {
     found.currency,
     found.storeName,
   )
+  // What surrounds the buy box on the page: the EMI sheet's data, and the visit for "Recently
+  // viewed". The Zero Drift section and the Blocks one are both drawn inside it.
+  const inPage = (section: ReactNode) => (
+    <>
+      {emiConfig ? (
+        <EmiOffersProvider config={emiConfig} title={product.title} deals={emiDeals}>
+          {section}
+        </EmiOffersProvider>
+      ) : (
+        section
+      )}
+      <RecordView handle={product.handle} />
+    </>
+  )
   const page = await renderTemplate(storeId, 'product', {
     suffix: product.templateSuffix,
     sources: { productId: product.id },
     product,
     // Buy it now: the Blocks theme's Buy buttons check out only this item, as ProductView does.
     productActions: { addToCart: addLineAction, buyNow: buyNowAction },
+    productPage: {
+      fields: shown.fields,
+      collection: extras.collection,
+      policyPanels: policies,
+      upiDiscount: abroad || upiInOffers ? null : upiDiscount,
+      UnderPrice: emiUnderPrice ? UnderPrice : undefined,
+      belowBuy: cartOffers?.autoPlace ? offers : null,
+      notify: bis.installed
+        ? {
+            Form: NotifyMeForm,
+            whatsappEnabled: bis.whatsappEnabled,
+            buttonText: bis.buttonText,
+            widget: bis.widget,
+          }
+        : undefined,
+      wrap: inPage,
+    },
     view,
     appBlockContext: {
       notifyMe:
@@ -349,18 +380,7 @@ export default async function ProductPage({ params, searchParams }: Params) {
             }
           />
         )
-        return (
-          <>
-            {emiConfig ? (
-              <EmiOffersProvider config={emiConfig} title={product.title} deals={emiDeals}>
-                {view}
-              </EmiOffersProvider>
-            ) : (
-              view
-            )}
-            <RecordView handle={product.handle} />
-          </>
-        )
+        return inPage(view)
       },
       RelatedProducts: (s) => (
         <RelatedProducts

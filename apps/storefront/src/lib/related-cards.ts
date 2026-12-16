@@ -4,6 +4,7 @@ import type { CardProduct } from '@commerce/blocks'
 import { pickedRecommendationHandlesFor } from '@commerce/core'
 import type { StoreTx } from '@commerce/db'
 import { listCardProducts } from './catalog'
+import { recommendedProducts } from './recommended-products'
 import { relatedHandles } from './related'
 
 /**
@@ -27,4 +28,23 @@ export async function relatedCards(
   const have = new Set(found.map((p) => p.id))
   const newest = await listCardProducts(tx, limit, undefined, undefined, pictures)
   return [...found, ...newest.filter((p) => !have.has(p.id))].slice(0, limit)
+}
+
+/**
+ * A Blocks Product grid set to "Closest, in stock only": the list Shopify's own recommendations
+ * give (the merchant's picks, then the same brand and kind), sold out ones left out, so a theme
+ * brought over keeps the row its shoppers saw.
+ */
+export async function closestCards(
+  tx: StoreTx,
+  storeId: string,
+  productId: string,
+  limit: number,
+  pictures?: number,
+): Promise<CardProduct[]> {
+  const found = await recommendedProducts(tx, storeId, { productId, limit, intent: 'related' })
+  const handles = found?.map((p) => p.handle) ?? []
+  if (handles.length === 0) return []
+  const cards = await listCardProducts(tx, handles.length, undefined, handles, pictures)
+  return handles.flatMap((h) => cards.find((c) => c.handle === h) ?? [])
 }
