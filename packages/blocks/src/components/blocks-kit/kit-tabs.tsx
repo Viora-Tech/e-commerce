@@ -11,7 +11,9 @@ export type KitTabsProps = {
   /** The tabs' labels in order, filled from the Tab blocks when the page resolves. */
   labels?: string[] | undefined
   alignment: 'left' | 'center'
-  look: 'pills' | 'underline' | 'outline'
+  look: 'pills' | 'underline' | 'outline' | 'joined'
+  /** On a computer the buttons sit at the right of the Tabs heading above, not under it. */
+  beside?: boolean | undefined
   /** Space between the buttons and the tab, px. */
   gap?: number | undefined
   /** The chosen tab's cards rise in one after the other. */
@@ -34,6 +36,7 @@ export default function KitTabs({
   labels = [],
   alignment,
   look,
+  beside = false,
   gap = 24,
   enter = false,
   openFirst = true,
@@ -51,6 +54,7 @@ export default function KitTabs({
         look={look}
         enter={enter}
         openFirst={openFirst}
+        beside={beside}
       />
       <Content
         className={cx(
@@ -64,7 +68,11 @@ export default function KitTabs({
   )
 
   return (
-    <div data-block-id={id} className="flex flex-col gap-6" {...spacing}>
+    <div
+      data-block-id={id}
+      className={beside ? 'relative flex flex-col gap-6' : 'flex flex-col gap-6'}
+      {...spacing}
+    >
       {load ? <KitLater load={load}>{parts}</KitLater> : parts}
     </div>
   )

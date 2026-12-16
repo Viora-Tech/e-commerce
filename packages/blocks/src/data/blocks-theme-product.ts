@@ -42,6 +42,7 @@ export const blocksProductContent = {
     notifyText: 'Sold out text',
     framed: 'Whole pictures in a frame',
     sectionHeading: 'Heading',
+    tightHeading: 'Big and tight',
     level: 'It is',
     pageTitle: "The page's title",
     sectionTitle: "A section's heading",

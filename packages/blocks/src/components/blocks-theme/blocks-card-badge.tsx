@@ -6,7 +6,7 @@ import ProductCardSaleBadge from '../product-card-sale-badge'
 import BlocksBadge, { type BadgeVariant } from './blocks-badge'
 import BlocksCardHint from './blocks-card-hint'
 import { cardProductOf, useCardScope } from './blocks-card-scope'
-import { BADGE_POSITION, PLATE, SALE_AS_BADGE } from './blocks-card-styles'
+import { BADGE_POSITION, BOXED, PLATE, SALE_AS_BADGE } from './blocks-card-styles'
 
 export type CardBadgeKind = 'auto' | 'sale' | 'soldOut' | 'new' | 'custom' | 'stock'
 
@@ -89,7 +89,11 @@ export default function BlocksCardBadge({
     return state ? (
       <div
         data-block-id={blockId}
-        className={position === 'inline' ? BADGE_POSITION.inline : PLATE.position}
+        className={
+          position === 'inline'
+            ? BADGE_POSITION.inline
+            : `${PLATE.position}${scope.boxed ? ` ${BOXED.badge}` : ''}`
+        }
       >
         <span data-slot="badge" className={`${PLATE.base} ${PLATE[state]}`}>
           {state === 'preorder' ? <span aria-hidden="true" className={PLATE.dot} /> : null}

@@ -135,10 +135,12 @@ export default function BlocksPdpBuy({
   const cap = quantityCap(variant, preorder)
   /** The tall looks: icons in place of signs, and a cart on the button. */
   const dark = addStyle === 'dark' || addStyle === 'raised'
+  const raised = addStyle === 'raised'
+  const glyph = raised ? 14 : 16
   const step = dark ? `${BUY.step} ${BUY.stepTall}` : BUY.step
 
   return signup ? (
-    <BlocksPdpNotify heading={notifyHeading} text={notifyText} />
+    <BlocksPdpNotify heading={notifyHeading} text={notifyText} compact={raised} />
   ) : (
     <div className={BUY.root} data-slot="buy-buttons">
       <div className={BUY.row}>
@@ -154,7 +156,7 @@ export default function BlocksPdpBuy({
               disabled={count <= 1}
               onClick={() => handleStep(-1)}
             >
-              {dark ? <Icon name="minus" size={16} /> : '−'}
+              {dark ? <Icon name="minus" size={glyph} /> : '−'}
             </button>
             <output
               className={dark ? `${BUY.count} ${BUY.countTall}` : BUY.count}
@@ -169,7 +171,7 @@ export default function BlocksPdpBuy({
               disabled={cap !== undefined && count >= cap}
               onClick={() => handleStep(1)}
             >
-              {dark ? <Icon name="plus" size={16} /> : '+'}
+              {dark ? <Icon name="plus" size={glyph} /> : '+'}
             </button>
           </fieldset>
         ) : null}
@@ -180,7 +182,7 @@ export default function BlocksPdpBuy({
           onClick={inert ? undefined : handleAdd}
           aria-live="polite"
         >
-          {dark && !blocked ? <Icon name="cart" size={16} /> : null}
+          {dark && !blocked ? <Icon name="cart" size={raised ? 18 : 16} /> : null}
           {blocked ?? addLabel}
         </button>
       </div>

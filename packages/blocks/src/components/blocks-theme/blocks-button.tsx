@@ -6,7 +6,7 @@ export type BlocksButtonProps = {
   id?: string | undefined
   label: ReactNode
   href: string
-  variant: 'default' | 'outline' | 'link' | 'dark' | 'line' | 'raised' | 'quiet'
+  variant: 'default' | 'outline' | 'link' | 'dark' | 'line' | 'raised' | 'quiet' | 'bar'
   size?: 'default' | 'large' | undefined
   /** Capitals in the heading font. */
   caps?: boolean | undefined
@@ -46,13 +46,41 @@ export default function BlocksButton({
     .filter(Boolean)
     .join(' ')
 
+  const bar = variant === 'bar'
+
   return (
     <div
       data-block-id={id}
-      className={full ? 'flex w-full' : phoneFull ? 'flex max-md:w-full' : 'flex'}
+      className={
+        bar
+          ? 'flex w-full justify-center'
+          : full
+            ? 'flex w-full'
+            : phoneFull
+              ? 'flex max-md:w-full'
+              : 'flex'
+      }
     >
       <BkButton variant={variant} href={href} newTab={newTab} className={extra || undefined}>
         {label}
+        {bar ? (
+          <span aria-hidden="true" className={BUTTON.barKey}>
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 16 16"
+              className="size-4"
+              fill="none"
+              stroke="currentColor"
+            >
+              <path
+                d="M3 8h10M9 4l4 4-4 4"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </span>
+        ) : null}
       </BkButton>
     </div>
   )

@@ -104,6 +104,8 @@ export const blocksKitContent = {
     pills: 'Pills',
     underline: 'Underline',
     outlined: 'Outlined',
+    joined: 'One joined bar',
+    tabsBeside: 'Beside the heading on a computer',
     enter: 'Cards rise in when a tab is chosen',
     openFirst: 'First tab open',
     label: 'Label',

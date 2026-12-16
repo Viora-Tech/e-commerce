@@ -299,6 +299,7 @@ export function blocksThemeSections(
               ['line', f.darkOutline],
               ['raised', f.raised],
               ['quiet', f.quiet],
+              ['bar', f.wideBar],
             ]),
           ),
           size: inSection(

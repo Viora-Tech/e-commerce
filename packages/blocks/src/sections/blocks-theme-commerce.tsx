@@ -223,6 +223,8 @@ export function blocksCommerceLeaves(options: Options): Record<string, Component
           }),
           gap: inSection(S.layout, px(sc.fields.gap, 96)),
           rowGap: inSection(S.layout, px(sc.fields.rowGap, 96)),
+          // Added later with no default: a grid saved before it keeps its gap.
+          phoneGap: inSection(S.layout, px(sc.fields.phoneGap, 96)),
           evenRows: L(yesNo(sc.fields.evenRows)),
           // The grid's card: one Product card whose blocks repeat for every product.
           content: { type: 'slot', label: sc.fields.card, allow: ['BlocksProductCard'] },
@@ -252,6 +254,7 @@ export function blocksCommerceLeaves(options: Options): Record<string, Component
         phoneColumns,
         gap,
         rowGap,
+        phoneGap,
         evenRows,
       }) => {
         const products = (resolved as CardProduct[] | undefined) ?? []
@@ -268,6 +271,7 @@ export function blocksCommerceLeaves(options: Options): Record<string, Component
               phoneColumns={phoneLayoutOf(phoneColumns)}
               gap={gap as number}
               rowGap={(rowGap as number) || undefined}
+              phoneGap={phoneGap as number | undefined}
               evenRows={evenRows === true}
               placeholders={editing ? clampLimit(limit) : 0}
               editing={editing}

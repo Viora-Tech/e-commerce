@@ -123,6 +123,7 @@ function productLeaves(): Configs {
               ['medium', pc.fields.medium],
               ['large', pc.fields.large],
               ['heading', pc.fields.sectionHeading],
+              ['tight', pc.fields.tightHeading],
             ]),
           ),
           level: C(

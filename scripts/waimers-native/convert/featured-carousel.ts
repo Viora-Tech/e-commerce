@@ -51,7 +51,7 @@ function aside(ctx: Ctx, p: LiquidProps): Node[] {
                   link: text(p.help_link) || '/pages/contact',
                 },
                 [
-                  ctx.n('BlocksIcon', { icon: 'question', size: 'small', label: '' }),
+                  ctx.n('BlocksIcon', { icon: 'question', size: 'xsmall', label: '' }),
                   ctx.n('BlocksText', {
                     body: `<p><u>${t('products.need_help') || 'Need help?'}</u></p>`,
                   }),
@@ -78,7 +78,7 @@ function slide(ctx: Ctx, p: LiquidProps, s: Record<string, unknown>): Node | nul
     [
       n('BlocksGroup', { _name: 'Buy box', gap: 16, maxWidth: 560 }, [
         ...(eyebrow ? [kicker(ctx, eyebrow)] : []),
-        n('BlocksProductTitle', { size: 'heading', level: 'h2' }),
+        n('BlocksProductTitle', { size: 'tight', level: 'h2' }),
         n('BlocksProductPrice', { showSaving: false, showTaxNote: false, plain: true }),
         n('BlocksVariantPicker', { look: 'swatches', fine: true }),
         // The theme asks for Shopify's own checkout button here, which its imported copy never draws.
@@ -103,6 +103,7 @@ function slide(ctx: Ctx, p: LiquidProps, s: Record<string, unknown>): Node | nul
                 n('BlocksText', {
                   body: `<p><strong>${t('products.view_full_details') || 'View full details'}</strong></p>`,
                   tone: 'full',
+                  look: 'lead',
                 }),
                 n('BlocksIcon', { icon: 'arrowRight', size: 'small', label: '' }),
               ],
@@ -132,7 +133,7 @@ export function featuredCarousel(p: LiquidProps, ctx: Ctx): Node {
     {
       scheme: scheme(p),
       direction: 'column',
-      gap: 32,
+      gap: 28,
       contentWidth: 'wide',
       paddingTop: space(p.padding_top, 64),
       paddingBottom: space(p.padding_bottom, 64),
@@ -153,7 +154,7 @@ export function featuredCarousel(p: LiquidProps, ctx: Ctx): Node {
           surface: 'panel',
           glow: 'left',
           mobileWidth: 'fill',
-          padding: { top: 36, bottom: 36, left: 36, right: 36 },
+          padding: { top: 36, bottom: 32, left: 36, right: 36 },
           phonePadding: 16,
           phoneSidePadding: 16,
         },
@@ -169,6 +170,7 @@ export function featuredCarousel(p: LiquidProps, ctx: Ctx): Node {
               arrows: true,
               dots: true,
               controls: 'below',
+              corner: true,
             },
             slides,
           ),

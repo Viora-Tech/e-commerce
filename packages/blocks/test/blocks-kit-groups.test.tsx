@@ -82,6 +82,16 @@ describe('kit groups', () => {
     expect(html).toContain('[&amp;&gt;*:not(:first-child)]:hidden')
   })
 
+  it('keeps a joined bar of tabs in a box that scrolls, beside the heading when asked', () => {
+    const tabs = (props: Record<string, unknown>) =>
+      draw('KitTabs', { labels: ['A', 'B'], content: slot('one', 'two'), ...props })
+    const joined = tabs({ look: 'joined', beside: true })
+    expect(joined).toContain('data-tabs-bar')
+    expect(joined).toContain('lg:absolute')
+    expect(tabs({})).not.toContain('data-tabs-bar')
+    expect(tabs({})).not.toContain('lg:absolute')
+  })
+
   it('keeps accordion rows open in the editor and closed on the page unless set', () => {
     expect(draw('KitAccordionItem', { content: slot('x') })).not.toContain(' open=""')
     expect(draw('KitAccordionItem', { ...editing, content: slot('x') })).toContain(' open=""')

@@ -28,8 +28,11 @@ export function blocksKitTabs(): Record<'KitTabs' | 'KitTab' | 'KitTabsHeading',
             ['pills', kf.pills],
             ['underline', kf.underline],
             ['outline', kf.outlined],
+            ['joined', kf.joined],
           ]),
         ),
+        // Added later with no default: tabs saved before it stay under their heading.
+        beside: L(yesNo(kf.tabsBeside)),
         gap: L(num(kf.gap, 0, 96)),
         enter: L(yesNo(kf.enter)),
         // Added later with no default: tabs saved before it start on the first one.

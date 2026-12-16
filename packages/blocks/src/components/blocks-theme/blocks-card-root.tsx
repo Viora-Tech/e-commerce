@@ -13,7 +13,7 @@ import {
   CardScopeContext,
   useCardScope,
 } from './blocks-card-scope'
-import { CARD_EVEN, CARD_RADIUS, CARD_RATIO, CARD_ROOT } from './blocks-card-styles'
+import { BOXED, CARD_EVEN, CARD_RADIUS, CARD_RATIO, CARD_ROOT } from './blocks-card-styles'
 
 type BlocksCardRootProps = {
   id?: string | undefined
@@ -27,6 +27,8 @@ type BlocksCardRootProps = {
   layout: CardLayout
   /** As tall as the other cards in its row. */
   even?: boolean | undefined
+  /** In a box of its own. */
+  boxed?: boolean | undefined
   /** The slot's blocks, drawn by the server. */
   children: ReactNode
 }
@@ -45,6 +47,7 @@ export default function BlocksCardRoot({
   radius,
   layout,
   even = false,
+  boxed = false,
   children,
 }: BlocksCardRootProps) {
   // Hooks
@@ -60,6 +63,7 @@ export default function BlocksCardRoot({
     ratio,
     radius,
     layout,
+    boxed: boxed && layout !== 'over',
   }
   const over = layout === 'over'
   const hint = !shown && !parent.inGrid && scope.editing ? copy.hints.pickProduct : null
@@ -73,7 +77,7 @@ export default function BlocksCardRoot({
       data-block-id={id}
       data-placeholder={shown ? undefined : ''}
       data-layout={layout}
-      className={`${CARD_ROOT}${even ? ` ${CARD_EVEN.root}` : ''} ${over ? `${CARD_RATIO[ratio] ?? CARD_RATIO.square} ${CARD_RADIUS[radius] ?? ''} overflow-hidden` : ''}`}
+      className={`${CARD_ROOT}${even ? ` ${CARD_EVEN.root}` : ''}${scope.boxed ? ` ${BOXED.root}` : ''} ${over ? `${CARD_RATIO[ratio] ?? CARD_RATIO.square} ${CARD_RADIUS[radius] ?? ''} overflow-hidden` : ''}`}
     >
       <CardScopeContext value={scope}>{children}</CardScopeContext>
       {hint ? <BlocksCardHint text={hint} /> : null}

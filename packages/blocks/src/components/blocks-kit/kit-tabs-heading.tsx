@@ -58,7 +58,7 @@ export default function KitTabsHeading({ id, text, look, alignment }: KitTabsHea
       data-block-id={id}
       // An imported theme's reveal script wraps a heading's words, which then no longer swap here.
       data-heading-no-mask=""
-      className={`${headingType('h2', look)} w-full overflow-hidden ${look ? '-mb-[0.15em]! pb-[0.15em]!' : ''} ${alignment === 'left' ? 'text-left' : 'text-center'}`}
+      className={`${headingType('h2', look)} w-full overflow-hidden ${look ? '-mb-[0.15em]! pb-[0.15em]! [&]:leading-[1.2]!' : ''} ${alignment === 'left' ? 'text-left' : 'text-center'}`}
     >
       <span className={rolling ? 'sr-only' : undefined}>{shown}</span>
       {rolling ? (

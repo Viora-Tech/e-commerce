@@ -122,6 +122,7 @@ export const blocksThemeContent = {
     tightLarge: 'Bigger and tight',
     raised: 'Raised',
     quiet: 'Quiet',
+    wideBar: 'Wide bar with an arrow',
     stripe: 'Thicker left edge',
     beam: 'A light runs round the edge',
     keepWidth: 'Keep its width in a full row',

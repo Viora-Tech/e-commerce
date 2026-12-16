@@ -7,13 +7,15 @@ import { useProductScope } from './blocks-product-scope'
 type BlocksPdpNotifyProps = {
   heading: string
   text: string
+  /** Beside raised buttons: the theme's card surface, closer together. */
+  compact?: boolean | undefined
 }
 
 /**
  * Where a sold out product's buy buttons would be: a bordered panel with the Back in stock app's
  * own signup form in it. Drawn only when the store has the app and its campaign covers the product.
  */
-export default function BlocksPdpNotify({ heading, text }: BlocksPdpNotifyProps) {
+export default function BlocksPdpNotify({ heading, text, compact }: BlocksPdpNotifyProps) {
   // Hooks
   const { product, variant, notify } = useProductScope()
 
@@ -24,7 +26,10 @@ export default function BlocksPdpNotify({ heading, text }: BlocksPdpNotifyProps)
   const { Form, widget, ...rest } = notify
 
   return (
-    <div className={NOTIFY.root} data-slot="notify-me">
+    <div
+      className={compact ? `${NOTIFY.root} ${NOTIFY.compact}` : NOTIFY.root}
+      data-slot="notify-me"
+    >
       <div className={NOTIFY.head}>
         <span className={NOTIFY.chip}>
           <span className={NOTIFY.dot} aria-hidden="true" />

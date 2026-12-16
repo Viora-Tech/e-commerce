@@ -4,7 +4,7 @@ import { blocksCardContent as copy } from '../../data/blocks-theme-card'
 import Price from '../price'
 import BlocksCardHint from './blocks-card-hint'
 import { cardProductOf, useCardScope } from './blocks-card-scope'
-import { PRICE } from './blocks-card-styles'
+import { BOXED, PRICE } from './blocks-card-styles'
 
 type BlocksCardPriceProps = {
   /** In the store's page inside the editor: this block's id, so a click or outline finds it. */
@@ -46,7 +46,7 @@ export default function BlocksCardPrice({
   if (!product) return null
 
   // Render logic
-  const extra = `${saving ? ` ${PRICE.saving}${roomy ? ` ${PRICE.roomy}` : ''}` : ''}${font === 'heading' ? ` ${PRICE.headingFont}` : ''}`
+  const extra = `${saving ? ` ${PRICE.saving}${roomy ? ` ${PRICE.roomy}` : ''}` : ''}${font === 'heading' ? ` ${PRICE.headingFont}` : ''}${scope.boxed ? ` ${BOXED.price}` : ''}`
   const sizeClass = PRICE.sizes[size] ?? PRICE.sizes.small
 
   const gone = status && product !== 'sample' && product.available <= 0 && !product.preorder
