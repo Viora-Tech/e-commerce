@@ -585,6 +585,12 @@ export const customizeContent = {
       'The editor opens the theme as it was last saved. Your unsaved changes cannot be brought back.',
     reloadConfirm: 'Reload',
   },
+  /** No connection: the line under the top bar, and Save's tooltip meanwhile (frame 91). */
+  connection: {
+    offline: "You're offline. Keep editing; Save works again when you're back.",
+    back: 'Back online',
+    saveWaits: "You're offline. Save works again when you're back.",
+  },
   publishDialog: {
     title: (name: string) => `Publish ${name}?`,
     /** Figma frame 20: one line naming the theme that stops being live. */

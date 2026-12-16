@@ -40,6 +40,8 @@ const keyOf = (p: Part) => `${p.template}.${p.suffix}`
  * what was saved (an undo back to it is saved again), not that something was edited.
  */
 export function useTemplateDrafts(themeId: string, onError: () => void) {
+  // A write that fails (no connection) keeps its edit: it counts as waiting, and the next write,
+  // Save, or `retry` sends it again.
   // Hooks
   const sent = useRef(new Map<string, string>())
   /** The content Save last committed (or the load found with no draft), per row. */
@@ -56,23 +58,36 @@ export function useTemplateDrafts(themeId: string, onError: () => void) {
     for (const part of parts) {
       const json = stableJson(part.data)
       if (sent.current.get(keyOf(part)) === json) continue
-      sent.current.set(keyOf(part), json)
       await api.themes.templates.saveDraft({ themeId, ...part })
+      sent.current.set(keyOf(part), json)
       wrote = true
     }
     // The store-page canvas fetches the page again now that it shows this edit.
     if (wrote) notifyDraftsWritten()
   }
 
-  const flush = async () => {
+  /** Writes what is waiting; false when it could not be written (the edit still waits). */
+  const flush = async (): Promise<boolean> => {
     if (timer.current) clearTimeout(timer.current)
     timer.current = null
     const parts = latest.current
     latest.current = null
+    let ok = true
     inflight.current = inflight.current
       .then(() => (parts ? write(parts) : undefined))
-      .catch(onError)
+      .catch(() => {
+        ok = false
+        // A newer edit made meanwhile already holds this one.
+        latest.current ??= parts
+        onError()
+      })
     await inflight.current
+    return ok
+  }
+
+  /** The connection is back: write what could not be written without it. */
+  const retry = () => {
+    if (latest.current) void flush()
   }
 
   /**
@@ -124,5 +139,5 @@ export function useTemplateDrafts(themeId: string, onError: () => void) {
   /** Whether an edit is still waiting to be written (leaving now would lose it). */
   const pending = () => latest.current !== null
 
-  return { schedule, flush, prime, compare, rewrite, markSaved, pending }
+  return { schedule, flush, retry, prime, compare, rewrite, markSaved, pending }
 }

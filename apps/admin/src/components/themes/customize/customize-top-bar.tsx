@@ -48,6 +48,8 @@ type CustomizeTopBarProps = {
   /** Imported themes: files saved in Edit code, not published; Save publishes them too. */
   codeDrafts?: number | undefined
   saving: boolean
+  /** No connection: saving and publishing wait (frame 91). */
+  offline?: boolean | undefined
   publishing: boolean
   canPublish: boolean
   device: PreviewDevice
@@ -100,6 +102,7 @@ export default function CustomizeTopBar({
   dirty,
   codeDrafts = 0,
   saving,
+  offline = false,
   publishing,
   canPublish,
   device,
@@ -139,7 +142,7 @@ export default function CustomizeTopBar({
       tools.setCommandOpen(!tools.commandOpen)
     } else if (key === 'save') {
       e.preventDefault()
-      if (dirty && !saving && !publishing) void onSave()
+      if (dirty && !saving && !publishing && !offline) void onSave()
     } else if (key === 'desktop' || key === 'tablet' || key === 'mobile') {
       handleDevice(key)
     }
@@ -283,6 +286,7 @@ export default function CustomizeTopBar({
           live={live}
           dirty={dirty}
           saving={saving}
+          offline={offline}
           publishing={publishing}
           canPublish={canPublish}
           codeDrafts={codeDrafts}
@@ -301,9 +305,9 @@ export default function CustomizeTopBar({
         onSave={onSave}
         onPublish={onPublish}
         previewHref={previewHref}
-        dirty={dirty}
+        dirty={dirty && !offline}
         live={live}
-        canPublish={canPublish}
+        canPublish={canPublish && !offline}
       />
     </header>
   )

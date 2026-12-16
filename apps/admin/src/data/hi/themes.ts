@@ -291,6 +291,11 @@ export default [
       'एडिटर थीम को वैसे खोलेगा जैसी वह आख़िरी बार सेव हुई थी। आपके बिना सेव किए बदलाव वापस नहीं आएँगे।',
     reloadConfirm: 'रीलोड करें',
   }),
+  translation(customizeContent.connection, {
+    offline: 'आप ऑफ़लाइन हैं। एडिट करते रहें; कनेक्शन लौटते ही सेव फिर काम करेगा।',
+    back: 'फिर से ऑनलाइन',
+    saveWaits: 'आप ऑफ़लाइन हैं। कनेक्शन लौटते ही सेव फिर काम करेगा।',
+  }),
   translation(customizeContent.css, {
     problem: (line: number, what: string) => `लाइन ${line}: ${what}`,
     kinds: {

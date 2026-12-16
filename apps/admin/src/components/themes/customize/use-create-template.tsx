@@ -14,7 +14,7 @@ type CreateTemplateArgs = {
   alternates: { template: string; suffix: string }[]
   messages: ReturnType<typeof useEditorMessages>
   /** Edits still waiting are written first, so the copy has them. */
-  flush: () => Promise<void>
+  flush: () => Promise<unknown>
   onCreated: (ref: TemplateRef) => void
 }
 

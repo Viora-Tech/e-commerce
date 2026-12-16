@@ -32,6 +32,7 @@ import { scopeFor } from '@/lib/dynamic-sources'
 import { useInboxEmbedFor } from '@/lib/inbox-embed-store'
 import { routes } from '@/lib/routes'
 import { useCodeDrafts } from '@/lib/use-code-drafts'
+import { useConnection } from '@/lib/use-connection'
 import { useCustomizeMetadata } from '@/lib/use-customize-metadata'
 import { useCustomizePreview } from '@/lib/use-customize-preview'
 import { useImportedThemeSettings } from '@/lib/use-imported-theme-settings'
@@ -40,7 +41,7 @@ import { type LiquidEditorInfo, useLiquidTheme } from '@/lib/use-liquid-theme'
 import { useOtherSave } from '@/lib/use-other-save'
 import { useStoreCanvas } from '@/lib/use-store-canvas'
 import { partsOf, useTemplateDrafts } from '@/lib/use-template-drafts'
-import type { TemplateChange } from '@/lib/use-template-manager'
+import { refAfterChange, type TemplateChange } from '@/lib/use-template-manager'
 import { useThemeThumbnail } from '@/lib/use-theme-thumbnail'
 import type { PreviewDevice } from '../theme-preview'
 import { previewUrl, type ThemeItem } from '../theme-types'
@@ -49,16 +50,13 @@ import CustomizeContexts from './customize-contexts'
 import CustomizeHotkeys from './customize-hotkeys'
 import CustomizeLayout from './customize-layout'
 import CustomizeTopBar from './customize-top-bar'
+import EditorHistory from './editor-history'
 import EditorLoading from './editor-loading'
-import ImportedThemeSettings from './imported-theme-settings'
-import OtherSaveNotice from './other-save-notice'
+import EditorNotices from './editor-notices'
+import EditorSettingsPanel from './editor-settings-panel'
 import PreviewResourceStrip from './preview-resource-strip'
 import PublishThemeDialog from './publish-theme-dialog'
-import SectionRemovedToast from './section-removed-toast'
 import TemplatePicker, { editorPages, type TemplateRef, templateLabel } from './template-picker'
-import ThemePanel from './theme-panel'
-import ThemeSettingsHistory from './theme-settings-history'
-import UndoSelection from './undo-selection'
 import { useCreateTemplate } from './use-create-template'
 import { useEditorMessages } from './use-editor-messages'
 
@@ -132,7 +130,11 @@ export default function CustomizeEditor({
   // `<Puck>` reads `config` only at mount: installed apps and theme packs come from the server.
   const themePacks = useThemePacks()
   const [config] = useState(() => createCustomizeConfig(new Set(installedApps), themePacks))
-  const drafts = useTemplateDrafts(record.id, () => toast.error(copy.draftFailed))
+  const drafts = useTemplateDrafts(record.id, () => {
+    // Offline the line under the top bar says it, and the edit is written once back.
+    if (navigator.onLine) toast.error(copy.draftFailed)
+  })
+  const connection = useConnection(drafts.retry)
   const codeDrafts = useCodeDrafts(record.id, record.imported)
   const otherSave = useOtherSave(record.id, record.updatedAt)
   const createTemplate = useCreateTemplate({
@@ -232,8 +234,9 @@ export default function CustomizeEditor({
     if (!fromCanvas) canvas.reset()
     if (sameRef(next, ref)) return
     setSwitching(true)
-    await drafts.flush()
-    setRef(next)
+    // An edit that could not be written would be lost by leaving its page.
+    if (await drafts.flush()) setRef(next)
+    else setSwitching(false)
   }
 
   /**
@@ -249,7 +252,7 @@ export default function CustomizeEditor({
       }
       const published = await otherSave.saving(async () => {
         if (over) drafts.rewrite()
-        await drafts.flush()
+        if (!(await drafts.flush())) throw new Error('drafts not written')
         const code = await codeDrafts.commit()
         if (over || !sameThemeSettings(settings, record.settings, installedApps)) {
           const next = await api.themes.update({ id: record.id, settings })
@@ -322,13 +325,9 @@ export default function CustomizeEditor({
   /** The picker renamed, duplicated or deleted an alternate: refresh it, follow the open one. */
   const handleManaged = (change: TemplateChange) => {
     api.themes.templates.list({ themeId: record.id }).then(setAlternates, () => undefined)
-    const open = ref.key === change.kind
-    if (change.type === 'renamed' && open && ref.suffix === change.from) {
-      setRef({ key: change.kind, suffix: change.to })
-    } else if (change.type === 'deleted' && open && ref.suffix === change.suffix) {
-      setSwitching(true)
-      setRef({ key: change.kind, suffix: '' })
-    }
+    const next = refAfterChange(ref, change)
+    if (change.type === 'deleted' && next) setSwitching(true)
+    if (next) setRef(next)
   }
 
   // Render logic
@@ -351,6 +350,7 @@ export default function CustomizeEditor({
         dirty={dirty}
         codeDrafts={codeDrafts.count}
         saving={saving}
+        offline={connection === 'offline'}
         publishing={publishing}
         canPublish={canPublish}
         device={device}
@@ -379,7 +379,8 @@ export default function CustomizeEditor({
           />
         }
       />
-      <OtherSaveNotice
+      <EditorNotices
+        connection={connection}
         other={otherSave.other}
         me={user.name || user.email}
         changes={changes + Number(settingsDirty || importedSettings.dirty)}
@@ -391,22 +392,15 @@ export default function CustomizeEditor({
     </>
   )
 
-  const settingsPanel = liquidInfo ? (
-    <ImportedThemeSettings
+  const settingsPanel = (
+    <EditorSettingsPanel
       themeId={record.id}
       info={liquidInfo}
-      values={importedSettings.values}
-      onChange={importedSettings.onChange}
-    />
-  ) : (
-    <ThemePanel theme={settings} mode={mode} onChange={setSettings} onMode={setModePick} />
-  )
-  const appsPanel = (
-    <AppsPanel
-      installed={installedApps}
-      theme={settings}
+      imported={importedSettings}
+      settings={settings}
+      mode={mode}
       onChange={setSettings}
-      imported={liquidInfo?.appEmbeds}
+      onMode={setModePick}
     />
   )
   const previewResource = preview.kind
@@ -441,13 +435,18 @@ export default function CustomizeEditor({
             installedApps={installedApps}
           >
             <CustomizeHotkeys />
-            <ThemeSettingsHistory settings={settings} onRestore={setSettings} />
-            <SectionRemovedToast />
-            <UndoSelection />
+            <EditorHistory settings={settings} onRestore={setSettings} />
             <CustomizeLayout
               topBar={topBar}
               settings={settingsPanel}
-              apps={appsPanel}
+              apps={
+                <AppsPanel
+                  installed={installedApps}
+                  theme={settings}
+                  onChange={setSettings}
+                  imported={liquidInfo?.appEmbeds}
+                />
+              }
               device={device}
               loading={switching}
               store={store}
