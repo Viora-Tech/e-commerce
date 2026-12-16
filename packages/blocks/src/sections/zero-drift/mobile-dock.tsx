@@ -7,6 +7,8 @@ import { hasCopy } from '../main-product-settings'
 
 export type MobileDockProps = {
   links: { icon: string; label: string; url: string }[]
+  /** Added later with no default: a dock saved before it draws the same. */
+  tight?: boolean
 }
 
 const f = copy.fields
@@ -38,11 +40,13 @@ export function mobileDockSection(): ComponentConfig {
           url: { type: 'text', label: f.url },
         },
       },
+      tight: { type: 'radio', label: f.tight, options: copy.yesNo },
     },
     defaultProps: { links: copy.links.map((l) => ({ ...l })) },
-    render: ({ puck, links }) => (
+    render: ({ puck, links, tight }) => (
       <MobileDock
         links={(links ?? []).filter((l) => hasCopy(l.label)).slice(0, copy.maxLinks)}
+        tight={tight === true}
         cartCount={cartCountOf((puck?.metadata ?? {}) as SectionMetadata)}
       />
     ),

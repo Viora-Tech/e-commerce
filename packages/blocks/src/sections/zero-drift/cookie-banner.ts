@@ -28,6 +28,12 @@ export type CookieBannerSettings = {
   preferencesLabel: ReactNode
   /** Seconds before the banner appears; nothing optional loads in the meantime either way. */
   delay: number
+  /** Without the title over the message. Added later with no default, as the next one. */
+  noHeading?: boolean | undefined
+  /** A bar on the very bottom of the window, edge to edge, in place of a floating one. */
+  flush?: boolean | undefined
+  /** Accept in the store's button colour, in place of two equal buttons. */
+  solidAccept?: boolean | undefined
 }
 
 const DEFAULTS: CookieBannerSettings = {
@@ -51,6 +57,9 @@ const FIELDS = {
   declineLabel: inlineText(copy.fields.declineLabel),
   showPreferences: { type: 'radio', label: copy.fields.showPreferences, options: copy.showHide },
   preferencesLabel: inlineText(copy.fields.preferencesLabel),
+  noHeading: { type: 'radio', label: copy.fields.noHeading, options: copy.hideShow },
+  flush: { type: 'radio', label: copy.fields.flush, options: copy.yesNo },
+  solidAccept: { type: 'radio', label: copy.fields.solidAccept, options: copy.yesNo },
   delay: { type: 'number', label: copy.fields.delay, min: 0, max: 20 },
 } as unknown as Fields
 
@@ -79,5 +88,8 @@ export function cookieBannerSettings(s: Record<string, unknown>): CookieBannerSe
       typeof s.showPreferences === 'boolean' ? s.showPreferences : DEFAULTS.showPreferences,
     preferencesLabel: copyValue(s.preferencesLabel, DEFAULTS.preferencesLabel),
     delay: Math.min(MAX_DELAY_SECONDS, Math.max(0, delay)),
+    ...(s.noHeading === true ? { noHeading: true } : {}),
+    ...(s.flush === true ? { flush: true } : {}),
+    ...(s.solidAccept === true ? { solidAccept: true } : {}),
   }
 }

@@ -145,3 +145,27 @@
     inset: -0.875rem -0.5rem;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Rewards button (Loyalty app) above the mobile dock                  */
+/* ------------------------------------------------------------------ */
+/* It sat 1rem off the bottom, over the dock's Account and Cart. Above the dock
+   now, and above what stands on the dock: the product page's sticky add to cart
+   (an imported theme says how tall it is) and the cart's checkout bar. */
+@media screen and (max-width: 749px) {
+  body:has(.mobile-dock) .kl-launcher {
+    --kl-above-dock: var(--sticky-atc-offset, 0px);
+
+    bottom: calc(
+      var(--mobile-dock-height, 0px) + var(--rv-gutter, 0px) + 0.75rem + var(--kl-above-dock)
+    );
+  }
+
+  body:has(.mobile-dock):has(.sticky-atc:not([hidden])) .kl-launcher {
+    --kl-above-dock: var(--sticky-atc-offset, 6rem);
+  }
+
+  body:has(.mobile-dock):has(.cart-checkout-bar) .kl-launcher {
+    --kl-above-dock: 4.75rem;
+  }
+}

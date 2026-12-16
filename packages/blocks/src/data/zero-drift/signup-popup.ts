@@ -57,6 +57,7 @@ export const signupPopupContent = {
     kicker: 'Small label',
     heading: 'Heading ([brackets] colour a word)',
     text: 'Text',
+    placeholder: 'Words in the email box (empty = Email address)',
     buttonLabel: 'Button',
     finePrint: 'Small print',
     successHeading: 'After signing up: heading',

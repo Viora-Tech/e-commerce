@@ -50,6 +50,7 @@ type SignupPopupProps = {
   successHeading: ReactNode
   successText: ReactNode
   discountCode: string
+  placeholder?: string | undefined
   figure: CardProduct | null
   feed: CardProduct[]
   editing: boolean
@@ -222,6 +223,7 @@ export default function SignupPopup({
           kicker={text.kicker}
           heading={text.heading}
           text={text.text}
+          placeholder={text.placeholder}
           buttonLabel={text.buttonLabel}
           finePrint={text.finePrint}
           successHeading={text.successHeading}

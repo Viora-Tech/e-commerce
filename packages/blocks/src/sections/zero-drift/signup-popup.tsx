@@ -34,6 +34,8 @@ export type SignupPopupProps = {
   successHeading: string
   successText: string
   discountCode: string
+  /** Added later with no default: a popup saved before it says Email address. */
+  placeholder?: string | undefined
   /** Filled by resolveData; not edited directly. */
   resolved?: { figure: CardProduct | null; feed: CardProduct[] } | undefined
 }
@@ -93,6 +95,7 @@ export function signupPopupSection(loaders: ZeroDriftLoaders): ComponentConfig {
       kicker: inlineText(copy.fields.kicker),
       heading: inlineText(copy.fields.heading),
       text: inlineTextarea(copy.fields.text),
+      placeholder: { type: 'text', label: copy.fields.placeholder },
       buttonLabel: inlineText(copy.fields.buttonLabel),
       finePrint: inlineText(copy.fields.finePrint),
       successHeading: inlineText(copy.fields.successHeading),

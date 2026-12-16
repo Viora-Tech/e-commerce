@@ -468,6 +468,10 @@ export const TEXT_LOOK = {
   cardTitle:
     'font-(family-name:--font-heading) text-[0.9375rem] leading-normal font-bold tracking-[0.02em] uppercase',
   cardText: 'text-[0.8125rem] leading-normal font-normal',
+  itemTitle: 'text-[0.9375rem] leading-normal font-semibold tracking-[-0.01em]',
+  /** Over a footer's words, as its menus' quiet headings. */
+  columnTitle:
+    'font-(family-name:--font-heading) text-xs leading-normal font-semibold tracking-[0.04em]',
   eyebrow:
     'font-(family-name:--font-heading) text-[0.6875rem] leading-normal font-semibold tracking-[0.12em] uppercase',
 }

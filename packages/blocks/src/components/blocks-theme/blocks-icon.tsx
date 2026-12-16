@@ -19,6 +19,8 @@ type BlocksIconProps = {
   disc?: boolean | undefined
   /** In the accent colour. */
   accent?: boolean | undefined
+  /** In the quiet text colour. */
+  muted?: boolean | undefined
   /** On a small square tile of the text colour's faintest tint. */
   tile?: boolean | undefined
 }
@@ -46,6 +48,7 @@ export default function BlocksIcon({
   dot,
   disc,
   accent,
+  muted,
   tile,
 }: BlocksIconProps) {
   // Render logic
@@ -60,7 +63,7 @@ export default function BlocksIcon({
       data-slot="icon"
       viewBox="0 0 24 24"
       fill="none"
-      className={`block shrink-0 ${disc || accent ? 'text-(--primary)' : 'text-(--foreground)'} ${plate ? 'size-7' : (ICON_SIZE[size] ?? ICON_SIZE.medium)}`}
+      className={`block shrink-0 ${disc || accent ? 'text-(--primary)' : muted ? 'text-(--muted-foreground)' : 'text-(--foreground)'} ${plate ? 'size-7' : (ICON_SIZE[size] ?? ICON_SIZE.medium)}`}
       role={label ? 'img' : undefined}
       aria-label={label || undefined}
       aria-hidden={label ? undefined : true}

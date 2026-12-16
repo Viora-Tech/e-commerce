@@ -424,6 +424,7 @@
 
 .signup-popup__feed {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
   margin: 0;
   padding: 0;
@@ -446,7 +447,7 @@
 
 .signup-popup__feed-item a {
   display: grid;
-  grid-template-columns: 2.375rem 1fr auto;
+  grid-template-columns: 2.375rem minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.625rem;
   padding: 0.5rem 0.625rem;

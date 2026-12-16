@@ -61,7 +61,7 @@ export default function BlocksFooterFrame({
       data-block-id={id}
       data-slot="blocks-footer"
       data-bk-root=""
-      className={`${picture ? 'relative ' : ''}bg-(--background) ${BK.body}${own ? ` ${own}` : ''}`}
+      className={`${picture ? 'relative ' : ''}overflow-x-clip bg-(--background) ${BK.body}${own ? ` ${own}` : ''}`}
       style={{ ...colourVars({ ...colours, background: fill }), backgroundColor: fill }}
     >
       {own ? <SectionCustomCss css={customCss} /> : null}

@@ -9,6 +9,8 @@ type BlocksMenuFoldProps = {
   heading: ReactNode
   /** The heading's type. */
   className: string
+  /** Taller, with the links right under it. */
+  bright?: boolean | undefined
   children: ReactNode
 }
 
@@ -16,7 +18,12 @@ type BlocksMenuFoldProps = {
  * A footer column's heading and links: on a phone the heading is a button that opens the links,
  * so a long footer stays short; from a tablet up both simply show.
  */
-export default function BlocksMenuFold({ heading, className, children }: BlocksMenuFoldProps) {
+export default function BlocksMenuFold({
+  heading,
+  className,
+  bright,
+  children,
+}: BlocksMenuFoldProps) {
   // Hooks
   const [open, setOpen] = useState(false)
   const listId = useId()
@@ -32,15 +39,19 @@ export default function BlocksMenuFold({ heading, className, children }: BlocksM
         aria-expanded={open}
         aria-controls={listId}
         onClick={handleToggle}
-        className={`${MENU.foldButton} ${BK.heading} ${className} ${BK.focus}`}
+        className={`${MENU.foldButton} ${BK.heading} ${className} ${BK.focus}${bright ? ' min-h-11' : ''}`}
       >
         {heading}
         <span className={`${MENU.foldChevron} ${open ? 'rotate-180' : ''}`}>
           <Icon name="chevron-down" size={16} />
         </span>
       </button>
-      <p className={`${BK.heading} ${className} max-md:hidden`}>{heading}</p>
-      <div id={listId} className={open ? '' : 'max-md:hidden'}>
+      <p
+        className={`${BK.heading} ${className}${bright ? ` ${MENU.brightTitle}` : ''} max-md:hidden`}
+      >
+        {heading}
+      </p>
+      <div id={listId} className={open ? (bright ? 'max-md:pt-3' : '') : 'max-md:hidden'}>
         {children}
       </div>
     </>

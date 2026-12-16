@@ -12,6 +12,8 @@ type MobileDockProps = {
    */
   links: { icon: string; label: ReactNode; url: string }[]
   cartCount: number
+  /** Labels close under their icons, the links edge to edge, a trolley for the cart. */
+  tight?: boolean | undefined
 }
 
 /**
@@ -19,7 +21,7 @@ type MobileDockProps = {
  * with up to four links and the cart (with its count) always last. The link for the page
  * being viewed is marked current once the dock knows the path, after hydration.
  */
-export default function MobileDock({ links, cartCount }: MobileDockProps) {
+export default function MobileDock({ links, cartCount, tight }: MobileDockProps) {
   // Hooks
   const [path, setPath] = useState<string | null>(null)
   useEffect(() => setPath(window.location.pathname), [])
@@ -31,7 +33,7 @@ export default function MobileDock({ links, cartCount }: MobileDockProps) {
   })
 
   return (
-    <nav className="mobile-dock" aria-label={copy.nav}>
+    <nav className={`mobile-dock${tight ? ' mobile-dock--tight' : ''}`} aria-label={copy.nav}>
       <ul className="mobile-dock__list">
         {shown.map((link) => (
           <li key={link.key} className="mobile-dock__item">
@@ -50,7 +52,7 @@ export default function MobileDock({ links, cartCount }: MobileDockProps) {
         <li className="mobile-dock__item">
           <a href="/cart" className="mobile-dock__link">
             <span className="mobile-dock__icon">
-              <Icon name="cart" size={22} />
+              <Icon name={tight ? 'trolley' : 'cart'} size={22} />
               {cartCount > 0 ? <span className="mobile-dock__cart-count">{cartCount}</span> : null}
             </span>
             <span className="mobile-dock__label text-caption">{copy.cart}</span>

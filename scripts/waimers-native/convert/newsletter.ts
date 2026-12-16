@@ -66,7 +66,7 @@ export function newsletter(p: LiquidProps, ctx: Ctx): Node {
                 ? [
                     n('BlocksText', {
                       body: para(eyebrow),
-                      look: 'eyebrow',
+                      look: 'overline',
                       tone: 'tint',
                       dot: true,
                     }),

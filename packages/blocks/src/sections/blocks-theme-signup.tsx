@@ -186,6 +186,7 @@ export function blocksSignupLeaves(withBrand: WithBrand): Record<SignupLeaf, Com
             segments(f.style, [
               ['pills', f.pills],
               ['cards', f.cards],
+              ['marks', f.marks],
             ]),
           ),
           ...leafLayout(false),
