@@ -1252,6 +1252,8 @@ export const ACTION_DOCS: Record<string, string> = {
     'Making a theme live is its own permission, as Shopify separates edit and publish.',
   'themes.setPacks':
     'Turns section packs on or off for one theme: owners and administrators (settings manage).',
+  'themes.shareToken':
+    'Share preview: a fresh token for a link to this theme that works for 14 days.',
   'themes.templates.assignments':
     'How many products, collections, pages, blogs and posts use each alternate (store-wide).',
   'themes.templates.live':

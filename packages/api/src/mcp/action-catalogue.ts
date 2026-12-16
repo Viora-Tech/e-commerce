@@ -214,6 +214,8 @@ const READ_PATHS = new Set([
   'themes.import.render',
   'themes.logo',
   'themes.packs',
+  // Signs a link, saves nothing.
+  'themes.shareToken',
 ])
 
 /** Whole namespaces no client may see: people's own sign-in, store picking, the platform. */

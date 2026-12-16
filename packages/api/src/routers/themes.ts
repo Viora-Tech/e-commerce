@@ -22,6 +22,7 @@ import {
   saveThemePacks,
   setThemeThumbnail,
   signThemePreviewToken,
+  signThemeShareToken,
   snapshotTheme,
   storeThemePacks,
   THEME_PACK_IDS,
@@ -337,6 +338,18 @@ export const themesRouter = {
       const found = await getTheme(context.tx, input.id)
       if (!found) throw new ORPCError('NOT_FOUND', { message: 'Theme not found' })
       return presentOne(context.tx, context.scope.storeId, found)
+    }),
+
+  /** Share preview: a fresh token for a link to this theme that works for 14 days. */
+  shareToken: can(permissions.ONLINE_STORE_READ)
+    .input(IdInput)
+    .handler(async ({ context, input }) => {
+      const found = await getTheme(context.tx, input.id)
+      if (!found) throw new ORPCError('NOT_FOUND', { message: 'Theme not found' })
+      const { storeId } = context.scope
+      return {
+        token: signThemeShareToken({ secret: settingsSecret(), storeId, themeId: found.id }),
+      }
     }),
 
   /** When a theme was last saved and by whom, so an open editor notices another save. */

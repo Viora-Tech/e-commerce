@@ -26,9 +26,9 @@ type PageRequest = {
   host: string | null
   hostname: string
   pick: MarketPick
-  /** The verified theme preview, if any, and the `?theme-preview=` param it came from. */
+  /** The verified theme preview, if any, and the token it came from (the link's, or the cookie's). */
   preview: unknown
-  param: string | null
+  token: string | null
   secure: boolean
   locked: boolean
   seoFile: boolean
@@ -40,9 +40,11 @@ type PageRequest = {
 
 /** Sets the page's cookies and cache header on `response`, and notes the visit. */
 export async function finishPageResponse(response: NextResponse, page: PageRequest) {
-  const { request, storeId, headers, pick, preview, param, secure, locked, seoFile } = page
-  if (preview && param && request.headers.get('sec-fetch-dest') === 'document') {
-    response.cookies.set(PREVIEW_COOKIE, param, {
+  const { request, storeId, headers, pick, preview, token, secure, locked, seoFile } = page
+  // Set again on each page, so a shared link (14 days) is not cut off an hour into a visit; the
+  // token itself still ends when it ends.
+  if (preview && token && request.headers.get('sec-fetch-dest') === 'document') {
+    response.cookies.set(PREVIEW_COOKIE, token, {
       httpOnly: true,
       sameSite: 'lax',
       secure,
