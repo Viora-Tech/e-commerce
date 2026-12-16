@@ -13,6 +13,7 @@ import {
 import { THEME_PREVIEW_PARAM } from '@commerce/core/theme-preview'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useTransition } from 'react'
+import { isOpeningTab, openTabsAround } from '@/lib/design-open-tab'
 import { createReveal } from '@/lib/design-reveal'
 import { createEmptyPage } from '@/lib/liquid-design-empty'
 import { designFrameHref } from '@/lib/liquid-design-links'
@@ -173,6 +174,12 @@ export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDes
     const scrollToOwn = (next: DesignModeSelection) => {
       if (!next) return reveal.stop()
       if (next.sectionId === selected?.sectionId && next.blockId === selected.blockId) return
+      if (next.blockId)
+        openTabsAround(
+          document.querySelector(
+            `[id="shopify-section-${CSS.escape(next.sectionId)}"] [data-block-id="${CSS.escape(next.blockId)}"]`,
+          ),
+        )
       reveal.to(
         () => outlineTarget(document, next.sectionId, next.blockId, clicked),
         Boolean(next.blockId) && next.blockId !== next.sectionId,
@@ -255,7 +262,7 @@ export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDes
     // First, before the page's own handlers (window, capture): a click on something not yet
     // selected only selects it, and nothing on the page sees it (Shopify's first click).
     const handleSelectClick = (event: MouseEvent) => {
-      if (inOverlay(event.target)) return
+      if (inOverlay(event.target) || isOpeningTab()) return
       const target = pointedElement(event)
       const hit = clickTarget(target, signatures)
       if (clickIntent(hit, selected, inspector) !== 'select' || !hit) return

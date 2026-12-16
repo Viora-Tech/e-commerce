@@ -18,7 +18,7 @@ type PanelBlocksProps = {
   addLabel?: string | undefined
   onAdd?: (() => void) | undefined
   onReorder: (before: string[], after: string[]) => void
-  onOpen: (id: string, index: number) => void
+  onOpen: (id: string) => void
 }
 
 const ROW = 'flex h-8 items-center gap-2 rounded-md text-caption'
@@ -59,7 +59,7 @@ export default function PanelBlocks({
               {handle}
               <button
                 type="button"
-                onClick={() => onOpen(row.id, rows.indexOf(row))}
+                onClick={() => onOpen(row.id)}
                 className={cn(
                   'flex h-full min-w-0 flex-1 items-center gap-2 rounded-md pr-1.5 text-left',
                   row.hidden ? 'text-muted-foreground' : 'text-foreground',

@@ -5,7 +5,6 @@ import { blockPanelsContent } from '@/data/customize-block-panels'
 import { useCopy } from '@/hooks/use-copy'
 import { useSelectedBlock } from '@/hooks/use-selected-block'
 import { withSaved } from '@/lib/customize-block-panels'
-import { openTabOnCanvas } from '@/lib/customize-canvas-tabs'
 import SectionIcon from '../section-icon'
 import PanelBlocks from './panel-blocks'
 import PanelChoice from './panel-choice'
@@ -22,10 +21,6 @@ export default function TabsPanel({ fields }: TabsPanelProps) {
   const { props, patch, openBlock, addCopy, reorder, reload } = useSelectedBlock()
 
   // Event handlers
-  const handleOpen = (tabId: string, index: number) => {
-    openTabOnCanvas(id, index)
-    openBlock(tabId)
-  }
   const handleAdd = () => {
     const label = copy.tabs.fallback(tabs.length + 1)
     addCopy(id, { type: 'KitTab', props: { id: '', label, content: [], gap: 16 } }, tabs.length)
@@ -55,7 +50,7 @@ export default function TabsPanel({ fields }: TabsPanelProps) {
         addLabel={copy.tabs.add}
         onAdd={handleAdd}
         onReorder={handleReorder}
-        onOpen={handleOpen}
+        onOpen={openBlock}
       />
       <PanelChoice
         label={copy.shared.style}
