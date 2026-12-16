@@ -26,6 +26,11 @@ export default [
       sessionsOver: (n, days) => `${days} दिन में ${n} विज़िट`,
       firstSession: 'पहली विज़िट',
     },
+    adClick: {
+      label: 'Meta विज्ञापन पर क्लिक',
+      unnamed: 'विज्ञापन का नाम नहीं मिला',
+      byContact: 'ईमेल या फ़ोन से मिलाया गया',
+    },
     channels: {
       direct: 'सीधे',
       organic_search: 'सर्च (फ़्री)',

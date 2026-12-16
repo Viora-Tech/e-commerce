@@ -617,6 +617,12 @@ referrer counts as `referral`, never `direct`. Orders and revenue per link are p
 same way as the Growth overview's `outcomes`. Pure rules: `@commerce/core/marketing`
 `short-links.ts`.
 
+The same JSON also holds `adClick`, the last Meta ad click of the 7 days before (campaign, ad, ad set,
+time), beside whatever the last visit's source is: `marketing/ad-click.ts` (pure), `visit-source.ts`
+(what one beacon records) and `order-ad-click.ts` (at order placement, the cart's own click or one
+on another cart of the store with the same email or phone, `matchedBy: 'contact'`). An order whose
+visit was not recorded can hold `adClick` alone, without `channel`.
+
 ### Themes: thumbnails, versions and blog templates
 
 - `0097_theme_thumbnail`: `theme.thumbnail_url` and `theme.updated_by` (both nullable). The

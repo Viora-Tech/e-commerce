@@ -9,7 +9,10 @@ import {
   channelPhone,
   confirmAccountDeletion,
   createDataRequest,
+  decodeAttribution,
   deliverCustomerCode,
+  dropCartAdClick,
+  encodeAttribution,
   encodeConsent,
   loadCustomerPrivacySettings,
   otpLimiterId,
@@ -26,7 +29,14 @@ import { cookies, headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { accountContent } from '@/data/account'
 import { privacyContent } from '@/data/privacy'
-import { ATTRIBUTION_COOKIE, MARKETING_CLICK_COOKIE, SESSION_COOKIE } from './attribution-cookie'
+import {
+  ATTRIBUTION_COOKIE,
+  ATTRIBUTION_MAX_AGE,
+  MARKETING_CLICK_COOKIE,
+  SESSION_COOKIE,
+} from './attribution-cookie'
+import { readCartId } from './cart-cookie'
+import { checkoutCartId } from './checkout-context'
 import {
   clearCustomerToken,
   currentCustomer,
@@ -111,7 +121,27 @@ export async function recordConsentAction(choice: {
       jar.delete(name)
     }
   }
+  if (!choice.analytics || !choice.marketing) await forgetStoredAdClick(sid)
   return { ok: true }
+}
+
+/** A no deletes the Meta ad click we hold for this browser: in its cookie and on its open carts. */
+async function forgetStoredAdClick(sid: string): Promise<void> {
+  const jar = await cookies()
+  const touch = decodeAttribution(jar.get(ATTRIBUTION_COOKIE)?.value)
+  if (touch?.adClick) {
+    jar.set(ATTRIBUTION_COOKIE, encodeAttribution({ ...touch, adClick: undefined }), {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: (await headers()).get('x-forwarded-proto') === 'https',
+      path: '/',
+      maxAge: ATTRIBUTION_MAX_AGE,
+    })
+  }
+  const carts = new Set([await readCartId(), await checkoutCartId()])
+  await inStore(sid, async (tx) => {
+    for (const id of carts) if (id) await dropCartAdClick(tx, id)
+  })
 }
 
 type PhoneCodeState = { ok: boolean; mobile?: string; error?: string }

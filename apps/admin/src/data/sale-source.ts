@@ -33,6 +33,12 @@ export const saleSourceContent = {
       `${n === 1 ? '1 session' : `${n} sessions`} over ${days === 1 ? '1 day' : `${days} days`}`,
     firstSession: 'First session',
   },
+  /** A click on a Meta ad in the 7 days before the order (order page only). */
+  adClick: {
+    label: 'Meta ad click',
+    unnamed: 'Ad name not sent',
+    byContact: 'matched by email or phone',
+  },
   /** The same names as the Orders list's Channel column and filter. */
   channels: CHANNEL_LABELS,
   admin: {

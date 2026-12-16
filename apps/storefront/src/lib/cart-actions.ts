@@ -7,6 +7,7 @@ import {
   addToCart,
   captureCartContact,
   createCart,
+  dropCartAdClick,
   findRedeemableGiftCard,
   getCart,
   type PlacedAndPaid,
@@ -300,6 +301,9 @@ export async function checkoutAction(submitted: CheckoutForm): Promise<CheckoutR
   const visitorId = await discoveryVisitor(storeId)
   const jar = await cookies()
   const shopperConsent = await requestConsent(storeId)
+  // A no on the banner: the order keeps no ad click, not even one from another browser.
+  const saidYes = shopperConsent.consent
+  const adClickDeclined = saidYes !== null && !(saidYes.analytics && saidYes.marketing)
   const ua = (await headers()).get('user-agent')
   await inStore(storeId, async (tx) => {
     await captureCartContact({ storeId, tx }, cartId, {
@@ -308,6 +312,7 @@ export async function checkoutAction(submitted: CheckoutForm): Promise<CheckoutR
       name: form.name,
     })
     await setCartAttribution(tx, cartId, attribution)
+    if (adClickDeclined) await dropCartAdClick(tx, cartId)
     await setCartVisitor(tx, cartId, visitorId)
     // Pixels: the order copies the cart's tracking. The answer on the banner now decides: a yes
     // taken back keeps the server Purchase off, a yes the collector never stamped (blocked or
@@ -460,6 +465,7 @@ export async function checkoutAction(submitted: CheckoutForm): Promise<CheckoutR
         paymentFallbacks: fallbacks,
         shopperIp: ip,
         checkoutDeviceId: deviceId,
+        adClickDeclined,
         giftCardIds,
         // Store credit only ever comes from the signed-in customer's own balance.
         ...(me && form.useStoreCredit === true ? { storeCredit: { customerId: me.id } } : {}),

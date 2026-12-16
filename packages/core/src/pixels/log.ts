@@ -11,6 +11,7 @@ import {
   type StoreTx,
 } from '@commerce/db'
 import { and, eq, sql } from 'drizzle-orm'
+import { isNoSaleReason, type LoggedSkipReason } from './client'
 import { cleanMetaMessage } from './meta'
 
 export type LogKey = {
@@ -106,16 +107,38 @@ export async function bumpDay(
     })
 }
 
+type ReasonColumns = { skipReason: PixelSkipReason | null; error: string | null }
+
+/**
+ * Where a skip's reason is kept. The "no new sale" reasons sit in `error` (a skipped row has no
+ * Meta message): the `skip_reason` check in the database lists only the first seven, and naming
+ * three more there would take a migration. Read them back with `withSkipReason`.
+ */
+function reasonColumns(reason: LoggedSkipReason): ReasonColumns {
+  return isNoSaleReason(reason)
+    ? { skipReason: null, error: reason }
+    : { skipReason: reason, error: null }
+}
+
+/** A log row with its reason in `skipReason`, wherever it was kept. */
+export function withSkipReason<T extends ReasonColumns & { status: string }>(
+  row: T,
+): Omit<T, 'skipReason'> & { skipReason: LoggedSkipReason | null } {
+  return row.status === 'skipped' && isNoSaleReason(row.error)
+    ? { ...row, skipReason: row.error, error: null }
+    : row
+}
+
 /** A skipped event: logged with its reason and counted. */
 export async function logSkip(
   tx: StoreTx,
   k: LogKey,
-  reason: PixelSkipReason,
+  reason: LoggedSkipReason,
   extra: { orderId?: string | null; valuePaise?: number | null } = {},
   now: Date = new Date(),
 ): Promise<void> {
   const existing = await findLogRow(tx, k)
-  if (existing?.status === 'skipped' && existing.skipReason === reason) return
-  await upsertLogRow(tx, k, { status: 'skipped', skipReason: reason, ...extra })
+  if (existing?.status === 'skipped' && withSkipReason(existing).skipReason === reason) return
+  await upsertLogRow(tx, k, { status: 'skipped', ...reasonColumns(reason), ...extra })
   await bumpDay(tx, k, 'skipped', now)
 }

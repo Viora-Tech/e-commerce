@@ -16,7 +16,7 @@ import {
   verifyOrderViewToken,
 } from '@commerce/core'
 import { OPEN_ATTEMPT_STATUSES } from '@commerce/core/order-status'
-import { purchaseEventId } from '@commerce/core/pixels'
+import { noSaleReason, purchaseEventId } from '@commerce/core/pixels/server'
 import { getRegistries } from '@commerce/core/registries'
 import { address, giftCard, order, orderLine, payment, shipment, withStore } from '@commerce/db'
 import type { CheckoutSession } from '@commerce/payments'
@@ -144,6 +144,9 @@ export default async function ThankYouPage({ params, searchParams }: Params) {
     return {
       canPayOnline,
       codPayOnline: codAsked && canPayOnline,
+      // A replacement, all store credit or a staff order: Meta hears of no Purchase from here
+      // either (the server job skips it for the same reason).
+      noSale: (await noSaleReason(tx, storeId, o)) !== null,
       owned: ownedBySession,
       shipmentStatus: ship?.status ?? null,
       trackingUrl,
@@ -210,8 +213,8 @@ export default async function ThankYouPage({ params, searchParams }: Params) {
   return (
     <>
       {measured && !isDraft ? <ExperimentBeacon order={data.order.id} /> : null}
-      {/* Pixels app: the browser Purchase (ord_<orderId>); test orders never count. */}
-      {data.order.isTest || isDraft ? null : (
+      {/* Pixels app: the browser Purchase (ord_<orderId>); only a real new sale counts. */}
+      {data.order.isTest || isDraft || data.noSale ? null : (
         <PixelTrack
           event={{
             name: 'Purchase',

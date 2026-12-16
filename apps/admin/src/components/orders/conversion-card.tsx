@@ -22,7 +22,7 @@ import { useCopy, useFormat } from '@/hooks/use-copy'
 import { useLoad } from '@/hooks/use-load'
 import { api } from '@/lib/api-client'
 import { orderChannel } from '@/lib/order-channel'
-import { type SaleAttribution, sourceMedium } from '@/lib/sale-source'
+import { adClickText, recordedTouch, type SaleAttribution, sourceMedium } from '@/lib/sale-source'
 import SalesChannelCard from './sales-channel-card'
 
 type ConversionCardProps = {
@@ -35,7 +35,15 @@ type ConversionCardProps = {
   hasVisitor: boolean
 }
 
-type Row = { key: string; icon: IconComponent; label: string; value: string; className?: string }
+type Row = {
+  key: string
+  icon: IconComponent
+  label: string
+  value: string
+  className?: string
+  /** A long value runs over several lines instead of being cut. */
+  wrap?: boolean
+}
 
 type Copy = typeof saleSourceContent
 
@@ -61,8 +69,8 @@ const RISK_TONE: Record<RiskLevel, string> = {
  * review", change 4): one row per fact with its icon. Fraud risk (from the COD & RTO score),
  * Source and Landing page show; came from, source / medium, campaign, affiliate code and the
  * visit time open with View more details. Sessions ("3 sessions over 15 days") and the first
- * session's source show when the order kept the shopper's visitor id. An agent or social sale
- * keeps its own card.
+ * session's source show when the order kept the shopper's visitor id. Meta ad click shows when the
+ * shopper clicked one in the 7 days before. An agent or social sale keeps its own card.
  */
 export default function ConversionCard({
   orderId,
@@ -84,6 +92,9 @@ export default function ConversionCard({
   )
 
   // Early returns
+  const clicked = adClickText(attribution, copy, (at) =>
+    fmt.pattern(at, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }),
+  )
   const soldThrough = orderChannel(attribution)
   if (attribution && soldThrough) {
     return (
@@ -91,13 +102,14 @@ export default function ConversionCard({
         channel={soldThrough}
         cameFrom={attribution.referrer ?? attribution.source ?? null}
         campaign={attribution.campaign ?? null}
+        adClick={clicked ? { label: copy.adClick.label, value: clicked } : null}
       />
     )
   }
 
   // Render logic
   const c = copy.conversion
-  const a = attribution ?? null
+  const a = recordedTouch(attribution)
   const risk = cod?.risk ?? null
   const channel = a ? (copy.channels[a.channel as keyof typeof copy.channels] ?? a.channel) : null
   const top: (Row | null)[] = [
@@ -116,6 +128,9 @@ export default function ConversionCard({
       label: c.source,
       value: !a ? copy.notRecorded : a.channel === 'direct' ? c.direct : (channel ?? ''),
     },
+    clicked
+      ? { key: 'adClick', icon: Megaphone, label: copy.adClick.label, value: clicked, wrap: true }
+      : null,
     a?.landing ? { key: 'landing', icon: FileText, label: c.landing, value: a.landing } : null,
     visits
       ? {
@@ -181,7 +196,14 @@ function RowList({ rows }: RowListProps) {
             <r.icon className="size-4" aria-hidden="true" />
             {r.label}
           </dt>
-          <dd className={cn('min-w-0 truncate text-right', r.className)} title={r.value}>
+          <dd
+            className={cn(
+              'min-w-0 text-right',
+              r.wrap ? 'text-pretty break-words' : 'truncate',
+              r.className,
+            )}
+            title={r.value}
+          >
             {r.value}
           </dd>
         </div>

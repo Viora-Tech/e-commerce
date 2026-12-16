@@ -3,6 +3,7 @@
  * workflow and the admin reports all read these rules, and client components
  * import them through `@commerce/core/marketing`.
  */
+import { type AdClickTouch, parseAdClickTouch } from './ad-click'
 
 export const MARKETING_CHANNELS = [
   'direct',
@@ -38,6 +39,8 @@ export type Attribution = {
   linkId?: string | undefined
   /** An affiliate's referral code from `?ref=` (Affiliates app), lower-cased. */
   ref?: string | undefined
+  /** The last Meta ad click (`ad-click.ts`), kept whatever the last visit's source is. */
+  adClick?: AdClickTouch | undefined
   /** ISO time of the touch. */
   at: string
 }
@@ -185,12 +188,8 @@ export function classifyChannel(input: {
   return 'direct'
 }
 
-/**
- * Attribution for a landing page and its referrer. The referrer counts only
- * when it is another site; navigating within the store is not a source.
- * `marketing` carries the ids a tracked email link resolved to.
- */
-export function attributionFromVisit(input: {
+/** One visit as the beacon sees it. */
+export type AttributionVisit = {
   landingUrl: string
   referrer?: string | null | undefined
   storeHost?: string | null | undefined
@@ -201,8 +200,16 @@ export function attributionFromVisit(input: {
   }
   /** Set when the visit came through a short link (`/l/<slug>`). */
   linkId?: string | undefined
-  now?: Date | undefined
-}): Attribution {
+}
+
+/**
+ * Attribution for a landing page and its referrer. The referrer counts only
+ * when it is another site; navigating within the store is not a source.
+ * `marketing` carries the ids a tracked email link resolved to.
+ */
+export function attributionFromVisit(
+  input: AttributionVisit & { now?: Date | undefined },
+): Attribution {
   let params = new URLSearchParams()
   let landing: string | undefined
   try {
@@ -307,6 +314,7 @@ export function decodeAttribution(raw: string | null | undefined): Attribution |
       automationId: str(v.automationId, 40),
       linkId: str(v.linkId, 40),
       ref: refCodeOf(str(v.ref, 40)) ?? undefined,
+      adClick: parseAdClickTouch(v.adClick) ?? undefined,
       at: v.at,
     }
   } catch {
@@ -357,5 +365,10 @@ export function withReferral(
     const at = new Date(attribution.at).getTime()
     if (at >= referral.at.getTime()) return attribution
   }
-  return { channel: 'affiliate', ref: referral.code, at: referral.at.toISOString() }
+  return {
+    channel: 'affiliate',
+    ref: referral.code,
+    at: referral.at.toISOString(),
+    ...(attribution?.adClick ? { adClick: attribution.adClick } : {}),
+  }
 }

@@ -4,8 +4,10 @@ import {
   attributionFromVisit,
   compactAttribution,
   decodeAttribution,
+  dropCartAdClick,
   encodeAttribution,
-  pickAttribution,
+  readKeptLanding,
+  readVisit,
   recordMarketingSession,
   setCartAttribution,
 } from '@commerce/core'
@@ -32,7 +34,7 @@ import {
   SESSION_MAX_AGE,
 } from '@/lib/attribution-cookie'
 import { readCartId } from '@/lib/cart-cookie'
-import { analyticsAllowed } from '@/lib/consent-cookie'
+import { requestConsent } from '@/lib/consent-cookie'
 import { CUSTOMER_COOKIE } from '@/lib/customer-session'
 import { parseDiscoveryEvent, recordBeaconDiscovery } from '@/lib/discovery-events'
 import { recordShopperProductView } from '@/lib/product-view'
@@ -40,20 +42,27 @@ import { withEvlog } from '@/lib/request-log'
 import { inStore } from '@/lib/store-context'
 import { parseVisitorId, VISITOR_COOKIE, VISITOR_COOKIE_MAX_AGE } from '@/lib/visitor-cookie'
 
-type BeaconBody = { href?: unknown; referrer?: unknown; discovery?: unknown }
+type BeaconBody = {
+  href?: unknown
+  referrer?: unknown
+  discovery?: unknown
+  /** The ad landing kept in the browser (`{ url, at }`), sent only after a yes to both. */
+  adClick?: unknown
+}
 
 async function readBody(
   request: Request,
-): Promise<{ href: string; referrer: string | null; discovery: unknown }> {
+): Promise<{ href: string; referrer: string | null; discovery: unknown; adClick: unknown }> {
   try {
     const body = (await request.json()) as BeaconBody
     return {
       href: typeof body.href === 'string' ? body.href.slice(0, 2000) : '',
       referrer: typeof body.referrer === 'string' ? body.referrer.slice(0, 2000) : null,
       discovery: body.discovery,
+      adClick: body.adClick,
     }
   } catch {
-    return { href: '', referrer: null, discovery: null }
+    return { href: '', referrer: null, discovery: null, adClick: null }
   }
 }
 
@@ -66,6 +75,7 @@ function hasCampaignSignal(href: string): boolean {
       p.has('utm_medium') ||
       p.has('utm_campaign') ||
       p.has('gclid') ||
+      p.has('fbclid') ||
       p.has('ref')
     )
   } catch {
@@ -141,7 +151,9 @@ function sameTouch(a: Attribution, b: Attribution): boolean {
 /**
  * Page-view beacon. Counts the visitor for the live and daily cards, and at
  * the start of a session records where it came from (UTM tags, referrer or a
- * tracked marketing link) for Marketing reports and order attribution. The
+ * tracked marketing link) for Marketing reports and order attribution. A
+ * shopper who landed from an ad and said yes on a later page is recorded from
+ * that landing, which the browser kept (`lib/pixels/ad-click.ts`). The
  * proxy derives `x-store-id` from the host and mints the visitor cookie, so
  * the body only supplies the page URL and document.referrer.
  */
@@ -151,7 +163,8 @@ export const POST = withEvlog(async (request: Request) => {
   const storeId = h.get('x-store-id')
   if (!storeId) return new Response(null, { status: 204 })
   // No analytics consent: count the visit without cookies or ids (totals only), nothing else.
-  if (!(await analyticsAllowed(storeId))) {
+  const { consent } = await requestConsent(storeId)
+  if (!consent?.analytics) {
     const { href, referrer, discovery } = await readBody(request)
     if (discovery === undefined && !isBotUserAgent(h.get('user-agent'))) {
       await countAnonymousVisit(request, h, storeId, href, referrer)
@@ -172,7 +185,7 @@ export const POST = withEvlog(async (request: Request) => {
     })
   }
 
-  const { href, referrer, discovery } = await readBody(request)
+  const { href, referrer, discovery, adClick } = await readBody(request)
   // A Search & discovery event (a search, a result or recommendation click, a row seen) rides
   // the same consent check but is no page view: written after the response, nothing else runs.
   if (discovery !== undefined) {
@@ -212,32 +225,41 @@ export const POST = withEvlog(async (request: Request) => {
     path: '/',
     maxAge: SESSION_MAX_AGE,
   })
-  if (inSession && !click && !linkId && !hasCampaignSignal(href)) {
-    return new Response(null, { status: 204 })
-  }
-
-  const current = attributionFromVisit({
+  const now = new Date()
+  const previous = decodeAttribution(jar.get(ATTRIBUTION_COOKIE)?.value)
+  const visit = readVisit({
     landingUrl: href || request.url,
     referrer,
     storeHost: h.get('host'),
     ...(click ? { marketing: click } : {}),
     ...(linkId ? { linkId } : {}),
+    kept: readKeptLanding(adClick, h.get('host'), now),
+    previous,
+    adClicks: consent.marketing,
+    now,
   })
-  const previous = decodeAttribution(jar.get(ATTRIBUTION_COOKIE)?.value)
+  const { current } = visit
+  const ours = Boolean(click || linkId)
   // Reloading a tagged page inside a live session is the same session, not a new one.
-  if (inSession && !click && !linkId && previous && sameTouch(current, previous)) {
-    return new Response(null, { status: 204 })
-  }
-  const picked = compactAttribution(pickAttribution(current, previous))
+  const startsSession =
+    !inSession ||
+    ours ||
+    (hasCampaignSignal(href) && !(previous !== null && sameTouch(current, previous)))
+  // The same source can still bring a new ad click (another ad of the same campaign).
+  if (!startsSession && !visit.newAdClick) return new Response(null, { status: 204 })
+  const picked = compactAttribution(visit.picked)
   const cartId = await readCartId()
   const alreadyCounted = await countedAnonymously(h, storeId)
   try {
     await inStore(storeId, async (tx) => {
       // A bot is no visit: it would count against the plan's fair-use visits for nothing.
       // Nor is the yes on the banner: a visit already counted without cookies stays one visit.
-      if (!bot && !alreadyCounted)
+      if (startsSession && !bot && !alreadyCounted)
         await recordMarketingSession(tx, storeId, { visitorId, attribution: current })
-      if (cartId) await setCartAttribution(tx, cartId, picked)
+      if (cartId) {
+        await setCartAttribution(tx, cartId, picked)
+        if (!consent.marketing) await dropCartAdClick(tx, cartId)
+      }
       // Affiliate link clicks are counted by the proxy, consent or not (`lib/referral-landing.ts`).
     })
   } catch (err) {

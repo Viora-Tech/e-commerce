@@ -130,6 +130,9 @@ export const pixelsContent = {
       paused: 'Pixel paused',
       errored: 'Token not working',
       no_tracking: 'No browser details on the order',
+      replacement: 'Replacement order, not a new sale',
+      store_credit: 'Paid in full with store credit',
+      staff_order: 'Ordered by a staff member',
     } as Record<string, string>,
     columns: {
       time: 'Time',

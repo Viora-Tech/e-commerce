@@ -50,6 +50,64 @@ describe('banner and Chatwoot island modules', () => {
   })
 })
 
+describe('the kept ad landing on plain pages', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  /** Runs the island with this consent cookie and returns the beacon bodies it sent. */
+  function beacons(cookie: string, kept: object | null): Record<string, unknown>[] {
+    const sent: { url: string; body: string }[] = []
+    const storage = new Map(kept ? [['wc_ad_click', JSON.stringify(kept)]] : [])
+    const page = {
+      cookie,
+      readyState: 'complete',
+      referrer: '',
+      currentScript: null,
+      addEventListener: () => {},
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      getElementById: () => null,
+      documentElement: { getAttribute: () => null },
+    }
+    vi.stubGlobal('document', page)
+    vi.stubGlobal('location', { href: 'https://w.in/cart', pathname: '/cart', search: '' })
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => storage.get(k) ?? null,
+      setItem: (k: string, v: string) => storage.set(k, v),
+      removeItem: (k: string) => storage.delete(k),
+    })
+    vi.stubGlobal('window', {
+      addEventListener: () => {},
+      requestIdleCallback: (f: () => void) => f(),
+    })
+    vi.stubGlobal('navigator', {})
+    vi.stubGlobal('fetch', async (url: string, init: { body: string }) => {
+      sent.push({ url, body: init.body })
+      return new Response(null, { status: 204 })
+    })
+    new Function(islandScript(base))()
+    return sent.filter((s) => s.url === '/api/beacon').map((s) => JSON.parse(String(s.body)))
+  }
+
+  const kept = {
+    fbclid: 'IwAR1',
+    at: Date.now() - 60_000,
+    landingUrl: 'https://w.in/products/pad?utm_source=ig&utm_medium=paid_social',
+  }
+
+  it('goes with the visit after a yes to both, and never before or after a no', () => {
+    const yes = beacons('wc_consent=a1m1.v2.t1792800000', kept)
+    expect(yes).toHaveLength(1)
+    expect(yes[0]).toMatchObject({ adClick: { url: kept.landingUrl, at: kept.at } })
+    for (const cookie of ['', 'wc_consent=a0m0.v2.t1792800000', 'wc_consent=a1m0.v2.t1792800000']) {
+      for (const body of beacons(cookie, kept)) expect(body).not.toHaveProperty('adClick')
+    }
+    const none = beacons('wc_consent=a1m1.v2.t1792800000', null)
+    expect(none[0]).not.toHaveProperty('adClick')
+  })
+})
+
 describe('plain page region check', () => {
   it('falls back to no banner when the check fails or is slow', () => {
     const code = islandScript({ ...base, region: 'pending' })

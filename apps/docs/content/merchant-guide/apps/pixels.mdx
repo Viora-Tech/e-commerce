@@ -43,6 +43,16 @@ Choose on each pixel:
 
 Meta only accepts server events within 7 days of the order. An order delivered later than that is skipped and shows **Older than 7 days** in the event log. Test orders (payment test keys) and imported orders are never sent.
 
+Orders that are not a new sale are not sent either, so Meta never counts them as a sale an ad brought: an order marked as a replacement, an order paid in full with store credit, and an order placed with a staff member's sign-in email. The event log shows the reason. Cash on delivery orders, gift card orders and orders partly paid with store credit still count.
+
+## Orders that came from an ad
+
+When the shopper clicked one of your Meta ads in the 7 days before ordering, the order page shows **Meta ad click** in the **Conversion** card, with the campaign, the ad and the time. It stays there even when the shopper came back later from Google or typed your address. Seeing an ad without clicking it never counts.
+
+- The ad needs its URL parameters (`utm_source={{site_source_name}}&utm_medium=paid_social&utm_campaign={{campaign.name}}&utm_content={{ad.name}}&utm_term={{adset.name}}`). Facebook adds its own click code to ordinary links too, so a link without these tags is not shown as an ad click.
+- **matched by email or phone** means the click was in another browser, for example Instagram's own, where the same shopper had typed the same email or phone at checkout.
+- Clicks are kept only from shoppers who allowed cookies. A no on the banner deletes the click.
+
 ## Consent
 
 Nothing is sent, from the browser or the server, unless the shopper said yes to **Marketing** in the cookie banner. The marketing line names advertising partners such as Meta. When Pixels was released, every store's banner was asked again once.

@@ -195,7 +195,12 @@ export default function ConsentManager({
     <>
       {/* Every visit counts: without a yes the server counts it cookieless (totals only). Once
           the region is known, so a pending page sends one beacon, not an anonymous one first. */}
-      {region === 'pending' ? null : <VisitBeacon consented={consent?.analytics === true} />}
+      {region === 'pending' ? null : (
+        <VisitBeacon
+          consented={consent?.analytics === true}
+          adClicks={consent?.marketing === true}
+        />
+      )}
       {consent?.analytics ? <DiscoveryTracker /> : null}
       {/* Anonymous page speed (no cookies, no ids): reported whatever the consent. */}
       <WebVitalsBeacon />

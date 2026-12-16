@@ -2,17 +2,22 @@
 import { createHash } from 'node:crypto'
 import {
   address,
+  authSchema,
   cookieConsent,
   createDb,
   customer,
   order,
   orderLine,
+  orderReplacement,
   outboxEvent,
+  payment,
   pixelConnection,
   pixelEventDay,
   pixelEventLog,
   product,
+  role,
   store,
+  storeMember,
   variant,
   withStore,
 } from '@commerce/db'
@@ -24,7 +29,15 @@ import { relayStoreOutbox } from '../outbox/relay'
 import { insertOutboxEvent } from '../outbox/write'
 import { corePlugin } from '../plugins/core-plugin'
 import { encryptSecret } from '../secrets'
-import { createPixel, listPixels, pixelStats, sendPixelTest, setPixelToken } from './connections'
+import {
+  createPixel,
+  getPixelLog,
+  listPixelLog,
+  listPixels,
+  pixelStats,
+  sendPixelTest,
+  setPixelToken,
+} from './connections'
 import type { PixelOrderJob, PixelSendJob } from './jobs'
 import type { FetchLike } from './meta'
 import { runPixelOrderJob } from './order-trigger'
@@ -241,6 +254,95 @@ describe('order job', () => {
     await runPixelOrderJob(app, job, fakeQueue<PixelSendJob>().queue, later)
     const [old] = await owner.select().from(pixelEventLog)
     expect(old?.skipReason).toBe('too_old')
+  })
+})
+
+describe('orders that are no new sale', () => {
+  type Seeded = Awaited<ReturnType<typeof seed>>
+  const pay = (s: Seeded, provider: string, amountPaise: number) =>
+    owner.insert(payment).values({
+      storeId: s.storeId,
+      orderId: s.orderId,
+      provider,
+      providerRef: `${provider}_${s.orderId}`,
+      amountPaise,
+      status: 'captured',
+      idempotencyKey: `${provider}-${s.orderId}`,
+    })
+  const staff = async (s: Seeded, email: string, status: 'active' | 'invited') => {
+    const [u] = await owner
+      .insert(authSchema.user)
+      .values({ id: `u-${email}`, name: 'Staff', email })
+      .returning()
+    const [r] = await owner
+      .insert(role)
+      .values({ storeId: s.storeId, slug: 'staff', name: 'Staff' })
+      .returning()
+    await owner.insert(storeMember).values({
+      storeId: s.storeId,
+      userId: u?.id as string,
+      roleId: r?.id as string,
+      status,
+    })
+  }
+  const markReplacement = async (s: Seeded) => {
+    const [old] = await owner
+      .insert(order)
+      .values({ storeId: s.storeId, number: 7, status: 'open', subtotalPaise: 1, totalPaise: 1 })
+      .returning()
+    await owner.insert(orderReplacement).values({
+      storeId: s.storeId,
+      orderId: s.orderId,
+      replacesOrderId: old?.id as string,
+    })
+  }
+
+  it.each([
+    ['replacement', markReplacement],
+    ['store_credit', (s: Seeded) => pay(s, 'store_credit', 99_800)],
+    ['staff_order', (s: Seeded) => staff(s, 'Asha@Example.com', 'active')],
+  ] as const)('a %s order queues nothing and the Event log says why', async (reason, make) => {
+    const s = await seed()
+    await make(s)
+    const job = await orderRow(s.storeId, s.orderId, 'order.placed')
+    const send = fakeQueue<PixelSendJob>()
+    expect(await runPixelOrderJob(app, job, send.queue)).toEqual({ queued: 0, skipped: 1 })
+    // A second run of the job adds no second row.
+    await runPixelOrderJob(app, job, send.queue)
+    expect(send.calls).toHaveLength(0)
+    const log = await withStore(app, s.storeId, (tx) => listPixelLog(tx, { offset: 0, limit: 25 }))
+    expect(log.rows).toMatchObject([{ status: 'skipped', skipReason: reason, error: null }])
+    const id = log.rows[0]?.id as string
+    const one = await withStore(app, s.storeId, (tx) => getPixelLog(tx, id))
+    expect(one).toMatchObject({ skipReason: reason, error: null })
+  })
+
+  it('cash on delivery, gift cards, part store credit and an invited member still count', async () => {
+    const s = await seed()
+    await pay(s, 'store_credit', 50_000)
+    await pay(s, 'gift_card', 49_800)
+    await staff(s, 'asha@example.com', 'invited')
+    const job = await orderRow(s.storeId, s.orderId, 'order.placed')
+    const send = fakeQueue<PixelSendJob>()
+    expect(await runPixelOrderJob(app, job, send.queue)).toEqual({ queued: 1, skipped: 0 })
+  })
+
+  it('an order marked as a replacement after it was queued is not sent', async () => {
+    const s = await seed()
+    await markReplacement(s)
+    const meta = fakeFetch(200, { events_received: 1 })
+    const job: PixelSendJob = {
+      storeId: s.storeId,
+      connectionId: s.connectionId,
+      origin: 'order',
+      eventName: 'Purchase',
+      eventId: `ord_${s.orderId}`,
+      orderId: s.orderId,
+    }
+    expect(await runPixelSendJob(app, job, { settingsSecret: SECRET, fetch: meta.fn })).toBe(
+      'skipped',
+    )
+    expect(meta.calls).toHaveLength(0)
   })
 })
 

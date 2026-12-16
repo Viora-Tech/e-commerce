@@ -1,5 +1,5 @@
 import { cart, marketingSession, type StoreTx } from '@commerce/db'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { type Attribution, compactAttribution } from './attribution'
 
 /**
@@ -51,7 +51,11 @@ export async function setCartVisitor(
     .where(and(eq(cart.id, cartId), eq(cart.status, 'open')))
 }
 
-/** Stamp an open cart with the touch that brought the shopper; the order copies it. */
+/**
+ * Stamp an open cart with the touch that brought the shopper; the order copies it. A Meta ad click
+ * already on the cart stays unless the touch carries a newer one: a recovery email opened in
+ * another browser must not lose it (`dropCartAdClick` removes it on a no).
+ */
 export async function setCartAttribution(
   tx: StoreTx,
   cartId: string,
@@ -60,6 +64,18 @@ export async function setCartAttribution(
   if (!attribution) return
   await tx
     .update(cart)
-    .set({ attribution: compactAttribution(attribution) })
+    .set({
+      attribution: sql`${JSON.stringify(compactAttribution(attribution))}::jsonb || case
+        when ${cart.attribution}->'adClick'->>'at' > ${attribution.adClick?.at ?? ''}::text
+        then jsonb_build_object('adClick', ${cart.attribution}->'adClick') else '{}'::jsonb end`,
+    })
     .where(and(eq(cart.id, cartId), eq(cart.status, 'open')))
+}
+
+/** The shopper said no on the banner: the ad click leaves their open cart. */
+export async function dropCartAdClick(tx: StoreTx, cartId: string): Promise<void> {
+  await tx
+    .update(cart)
+    .set({ attribution: sql`${cart.attribution} - 'adClick'` })
+    .where(and(eq(cart.id, cartId), eq(cart.status, 'open'), sql`${cart.attribution} ? 'adClick'`))
 }

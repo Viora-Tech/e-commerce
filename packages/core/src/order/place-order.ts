@@ -21,6 +21,7 @@ import {
   ShippingUnavailable,
 } from '../errors'
 import { GIFT_CARD_PROVIDER } from '../gift-cards/service'
+import { orderAdClick } from '../marketing/order-ad-click'
 import { hasPaymentTriesLeft, TooManyPaymentTries } from '../payments/attempt-cap'
 import {
   createPaymentAttempt,
@@ -203,6 +204,23 @@ const enforceCheckoutRules: WorkflowStep<State> = {
       // shopper back to their unpaid order above; anything else may be ordered.
     }
     return { contact, draft }
+  },
+}
+
+/** The Meta ad click the order keeps beside its source: the cart's, else one matched by contact. */
+const keepAdClick: WorkflowStep<State> = {
+  name: 'keepAdClick',
+  async run({ ctx, input, cartAttribution, contact }) {
+    const typed = input.checkout
+    return {
+      cartAttribution: await orderAdClick(ctx, {
+        cartId: input.cartId,
+        attribution: cartAttribution,
+        contact: { email: contact?.email ?? typed?.email, phone: contact?.phone ?? typed?.phone },
+        declined: input.adClickDeclined === true,
+        now: new Date(),
+      }),
+    }
   },
 }
 
@@ -390,6 +408,7 @@ export async function placeOrder(
       resolveShipping,
       enforceCheckoutRules,
       assessRisk,
+      keepAdClick,
       prepareDraft,
       reserveStock,
       createOrder,

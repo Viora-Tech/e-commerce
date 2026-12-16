@@ -280,9 +280,25 @@ export function impliedOrderConsent(f: NoBrowserOrderFacts): boolean {
   return !!country && !consentRequiredIn(country)
 }
 
+/**
+ * Orders that are no new sale, so Meta never hears of a Purchase (`no-sale.ts`): marked as a
+ * replacement, paid in full with store credit, or placed by staff.
+ */
+export const NO_SALE_REASONS = ['replacement', 'store_credit', 'staff_order'] as const
+export type NoSaleReason = (typeof NO_SALE_REASONS)[number]
+
+/** Every reason the Event log can show. */
+export type LoggedSkipReason = PixelSkipReason | NoSaleReason
+
+export function isNoSaleReason(value: string | null | undefined): value is NoSaleReason {
+  return (NO_SALE_REASONS as readonly string[]).includes(value ?? '')
+}
+
 export type PurchaseOrderFacts = {
   isTest: boolean
   importedFrom: string | null
+  /** Why the order is no new sale (`noSaleReason`); null or left out when it is one. */
+  noSale?: NoSaleReason | null | undefined
   tracking: PixelTracking | null
   placedAt: Date
   /**
@@ -294,13 +310,14 @@ export type PurchaseOrderFacts = {
 
 /**
  * Why an order's server Purchase is not sent, or null to send it. Test orders (gateway test
- * keys) and imported orders never count; an order without collector tracking is skipped unless
+ * keys), imported orders and orders that are no new sale never count; an order without collector tracking is skipped unless
  * its buyer counts as opted in by region (`impliedOrderConsent`); an order without marketing
  * consent is skipped; Meta refuses events older than 7 days.
  */
-export function purchaseSkipReason(o: PurchaseOrderFacts, now: Date): PixelSkipReason | null {
+export function purchaseSkipReason(o: PurchaseOrderFacts, now: Date): LoggedSkipReason | null {
   if (o.isTest) return 'test_order'
   if (o.importedFrom) return 'imported'
+  if (o.noSale) return o.noSale
   if (!o.tracking && !o.impliedConsent) return 'no_tracking'
   if (o.tracking && !maySendOrderPurchase(o.tracking)) return 'no_consent'
   if (now.getTime() - o.placedAt.getTime() > META_MAX_EVENT_AGE_MS) return 'too_old'

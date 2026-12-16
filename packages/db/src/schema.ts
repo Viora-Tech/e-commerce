@@ -1209,6 +1209,21 @@ export type MarketingAttribution = {
   linkId?: string | undefined
   /** An affiliate's referral code from `?ref=` (Affiliates app). */
   ref?: string | undefined
+  /**
+   * The last Meta ad click, kept beside the last visit's source (core marketing/ad-click.ts). On
+   * an order whose visit was never recorded this can be the only key: there is no `channel` then.
+   */
+  adClick?:
+    | {
+        channel: 'paid_social'
+        source?: string | undefined
+        campaign?: string | undefined
+        ad?: string | undefined
+        adSet?: string | undefined
+        at: string
+        matchedBy?: 'contact' | undefined
+      }
+    | undefined
   /** ISO time of the touch. */
   at: string
 }
