@@ -23,6 +23,16 @@ export function schemeVars(s: ColorScheme): CssVars {
     // The always-dark band: a constant, not a derivation (see Zero Drift's css-variables).
     '--color-dark-band': s.text,
     '--color-on-dark-band': s.background,
+    ...solidButtonVars(s),
+  }
+}
+
+/** A scheme's own solid button colours; nothing when it has none. */
+export function solidButtonVars(s: ColorScheme): CssVars {
+  if (!s.solidButton) return {}
+  return {
+    '--color-button': s.solidButton,
+    '--color-on-button': s.solidButtonText ?? s.buttonText,
   }
 }
 

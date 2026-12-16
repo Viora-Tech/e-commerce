@@ -6,8 +6,12 @@
  */
 import type { ComponentConfig, Fields } from '@puckeditor/core'
 import { blocksKitContent as copy } from '../data/blocks-kit'
+import { kitOverlaysContent } from '../data/kit-added/overlays'
+import { kitPagesContent } from '../data/kit-added/pages'
+import { kitProductContent } from '../data/kit-added/product'
+import { kitToolsContent } from '../data/kit-added/tools'
 import type { BlocksKitChild, BlocksKitPageSection, BlocksKitSection } from './blocks-kit-types'
-import { inSection, isEditing, type PuckProp, S } from './blocks-theme-fields'
+import { BLOCKS_IN_GROUPS, inSection, isEditing, type PuckProp, S } from './blocks-theme-fields'
 import type { SectionMetadata } from './dynamic'
 
 export {
@@ -21,8 +25,20 @@ export {
 
 export const kf = copy.fields
 
+const LABELS: Record<string, string> = {
+  ...copy.labels,
+  ...kitProductContent.labels,
+  ...kitOverlaysContent.labels,
+  ...kitPagesContent.labels,
+  ...kitToolsContent.labels,
+}
+
 export const C = (field: object) => inSection(S.content, field)
 export const L = (field: object) => inSection(S.layout, field)
+
+/** A slot that takes `allow` (every block and group by default). */
+export const slotOf = (allow: readonly string[] = BLOCKS_IN_GROUPS) =>
+  C({ type: 'slot', label: kf.content, allow: [...allow] })
 
 export const text = (label: string) => ({ type: 'text', label }) as const
 export const num = (label: string, min: number, max: number) =>
@@ -81,7 +97,7 @@ export const kitBlock = (
   extra: Partial<ComponentConfig> = {},
 ): ComponentConfig =>
   ({
-    label: copy.labels[type] ?? type,
+    label: LABELS[type] ?? type,
     fields: fields as Fields,
     defaultProps,
     // Puck's `puck` prop stays here: it holds functions and the component map, which a client

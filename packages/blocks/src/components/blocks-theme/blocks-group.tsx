@@ -1,6 +1,14 @@
 import type { CSSProperties } from 'react'
 import { asSlot, safeHref } from '../../slot-types'
 import { schemeBox } from '../blocks-kit/scheme'
+import {
+  type GroupGlow,
+  glowClass,
+  SURFACE,
+  SURFACE_RADIUS,
+  type Surface,
+  surfaceOf,
+} from './blocks-look-styles'
 import { type GroupLayoutProps, groupLayout } from './blocks-theme-styles'
 
 export type BlocksGroupProps = GroupLayoutProps & {
@@ -25,6 +33,10 @@ export type BlocksGroupProps = GroupLayoutProps & {
   stripe?: boolean | undefined
   /** A light in the accent colour that keeps going round its edge. */
   beam?: boolean | undefined
+  /** A card or a panel: the scheme's surface colour, a hairline, round corners, a soft shadow. */
+  surface?: Surface | 'none' | undefined
+  /** A faint light of the accent colour in it, from this side. */
+  glow?: GroupGlow | 'none' | undefined
   /** A colour scheme of its own (`scheme-1` …), painting its box; blank keeps the section's. */
   scheme?: string | undefined
   /** The screens it is drawn on; every one unless chosen. */
@@ -102,6 +114,8 @@ export default function BlocksGroup({
   phoneCenter,
   stripe,
   beam,
+  surface,
+  glow,
   scheme,
   showOn = 'all',
   hover,
@@ -111,7 +125,12 @@ export default function BlocksGroup({
   // Render logic
   const Content = asSlot(content)
   const paint = schemeBox(scheme)
-  const { box: place, inner } = groupLayout({ ...layout, filled: paint.className !== '' })
+  const card = surfaceOf(surface)
+  const { box: place, inner } = groupLayout({
+    ...layout,
+    filled: paint.className !== '',
+    themeRadius: card && SURFACE_RADIUS[card],
+  })
   const phone = phoneSpace(phonePadding, phoneSidePadding, layout.padding)
   const extra = [
     frosted ? FROSTED : '',
@@ -120,9 +139,14 @@ export default function BlocksGroup({
     phone?.className ?? '',
     stripe ? STRIPE : '',
     beam ? BEAM : '',
+    card ? SURFACE[card] : '',
+    glowClass(glow),
     SHOW_ON[showOn] ?? '',
     hover === 'lift' ? LIFT : hover === 'underline' ? 'hover:underline' : '',
-    paint.className ? `${paint.className} bg-(--background) text-(--foreground)` : '',
+    // A card in a scheme of its own is painted with that scheme's surface.
+    paint.className
+      ? `${paint.className} ${card ? '' : 'bg-(--background)'} text-(--foreground)`
+      : '',
   ]
     .filter(Boolean)
     .join(' ')

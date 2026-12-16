@@ -26,6 +26,7 @@ import {
   type BlocksThemeSection,
   block,
   C,
+  choice,
   f,
   GROUP_DEFAULTS,
   groupLayoutFields,
@@ -165,6 +166,23 @@ export function blocksThemeSections(
           radius: inSection(S.borders, { type: 'text', label: f.radius }),
           // Added later with no default: a group saved before it draws the same.
           scheme: inSection(S.appearance, schemeField()),
+          surface: inSection(
+            S.appearance,
+            segments(f.surface, [
+              ['none', f.none],
+              ['card', f.card],
+              ['panel', f.panel],
+            ]),
+          ),
+          glow: inSection(
+            S.appearance,
+            choice(f.groupGlow, [
+              ['none', f.none],
+              ['left', f.fromLeft],
+              ['right', f.fromRight],
+              ['top', f.fromTop],
+            ]),
+          ),
           frosted: inSection(S.appearance, yesNo(f.frosted)),
           stripe: inSection(S.borders, yesNo(f.stripe)),
           beam: inSection(S.borders, yesNo(f.beam)),
@@ -193,6 +211,15 @@ export function blocksThemeSections(
           text: C(inlineText(f.text)),
           ...leafLayout(true),
           size: preset(),
+          // Added later with no default: a heading saved before it keeps its preset's type.
+          look: inSection(
+            S.typography,
+            segments(f.headingLook, [
+              ['normal', f.normal],
+              ['tight', f.tight],
+              ['tightLarge', f.tightLarge],
+            ]),
+          ),
           caps: inSection(S.layout, yesNo(f.caps)),
           big: inSection(S.layout, yesNo(f.big)),
         },
@@ -265,6 +292,8 @@ export function blocksThemeSections(
               ['link', f.linkStyle],
               ['dark', f.dark],
               ['line', f.darkOutline],
+              ['raised', f.raised],
+              ['quiet', f.quiet],
             ]),
           ),
           size: inSection(

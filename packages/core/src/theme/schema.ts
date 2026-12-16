@@ -75,6 +75,13 @@ export const ColorSchemeSchema = z.object({
   button: hex,
   buttonText: hex,
   accent: hex,
+  /**
+   * Solid buttons in a colour of their own, when `button` is also the colour of links, icons and
+   * small titles and has to be lighter than the button (Waimers' dark pages). Unset: `button`. A theme sets it on
+   * every scheme or on none: a group in a scheme without it would keep the colour around it.
+   */
+  solidButton: hex.optional(),
+  solidButtonText: hex.optional(),
 })
 export type ColorScheme = z.infer<typeof ColorSchemeSchema>
 

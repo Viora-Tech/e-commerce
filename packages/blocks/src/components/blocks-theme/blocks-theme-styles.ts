@@ -32,6 +32,8 @@ export type GroupLayoutProps = FlowProps & {
   colours?: BlockColours | undefined
   /** Painted some other way (a colour scheme), so its corners are rounded all the same. */
   filled?: boolean | undefined
+  /** The corners an empty `radius` means; the theme's own unless the group is a card or panel. */
+  themeRadius?: string | undefined
 }
 
 const rem = (px: number | undefined, max: number): string | undefined =>
@@ -171,7 +173,8 @@ export const BLOCK_COLOUR_KEYS: Record<string, readonly ColourKey[]> = {
  * A block's colour overrides as the theme tokens they replace, set on the block's own root so
  * everything inside repaints: text sets `--foreground` (and the muted text), the button its
  * `--primary` pair, the input `--input`, a line, pill or border `--border`. Bad or empty values
- * are left out, so the theme's colours show.
+ * are left out, so the theme's colours show. `--button` is the same colour again, for the solid
+ * button of a scheme that has one of its own.
  */
 export function colourVars(colours: BlockColours | undefined): CSSProperties {
   const c = (key: ColourKey) => hexColour(colours?.[key])
@@ -187,9 +190,15 @@ export function colourVars(colours: BlockColours | undefined): CSSProperties {
   const border = c('border') ?? c('line') ?? c('pill')
   if (border) vars['--border'] = border
   const button = c('button')
-  if (button) vars['--primary'] = button
+  if (button) {
+    vars['--primary'] = button
+    vars['--button'] = button
+  }
   const buttonText = c('buttonText')
-  if (buttonText) vars['--primary-foreground'] = buttonText
+  if (buttonText) {
+    vars['--primary-foreground'] = buttonText
+    vars['--button-foreground'] = buttonText
+  }
   const input = c('input')
   if (input) vars['--input'] = input
   return vars as CSSProperties
@@ -208,10 +217,10 @@ export const FOOTER_INNER = {
 
 /**
  * The wide content box (a section group's "Wide" width): at most 1440 px, sides growing with the
- * window from 20 to 40 px, the page box imported themes such as Waimers' use.
+ * window from 20 to 40 px, unless the theme's tokens give it other sizes (`wideVars` in core).
  */
 export const WIDE_INNER = {
-  className: 'w-full max-w-[90rem] px-[clamp(1.25rem,2.5vw,2.5rem)]',
+  className: 'w-full max-w-(--bk-wide,90rem) px-(--bk-wide-sides,clamp(1.25rem,2.5vw,2.5rem))',
   style: { marginInline: 'auto' },
 } as const
 
@@ -252,12 +261,12 @@ export const hexColour = (value: unknown): string | undefined =>
     ? value.trim()
     : undefined
 
-/** A radius override in px; empty (or not a number) keeps the theme's `--radius`. */
-function radiusOf(value: unknown): string {
+/** A radius override in px; empty (or not a number) keeps the theme's. */
+function radiusOf(value: unknown, fallback = 'var(--radius)'): string {
   const n = typeof value === 'number' ? value : Number.parseFloat(String(value ?? ''))
   return Number.isFinite(n) && String(value ?? '').trim() !== ''
     ? `${Number((Math.max(0, Math.min(n, 64)) / 16).toFixed(4))}rem`
-    : 'var(--radius)'
+    : fallback
 }
 
 type Box = { className: string; style: CSSProperties }
@@ -311,7 +320,9 @@ export function groupLayout(p: GroupLayoutProps): { box: Box; inner: Box } {
         maxWidth: rem(p.maxWidth, 2400),
         ...(solid ? { border: `${lineWidth} solid ${borderColour ?? 'var(--border)'}` } : {}),
         ...(background ? { backgroundColor: background } : {}),
-        ...(solid || background || p.filled ? { borderRadius: radiusOf(p.radius) } : {}),
+        ...(solid || background || p.filled || p.themeRadius
+          ? { borderRadius: radiusOf(p.radius, p.themeRadius) }
+          : {}),
       },
     },
     inner: {
@@ -377,7 +388,14 @@ export function leafBox(p: LeafBoxProps): { real: boolean; style: CSSProperties 
  */
 export const BUTTON = {
   base: 'inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-(--radius)! px-4 text-sm font-medium whitespace-nowrap no-underline transition-[background-color,border-color,color,opacity] disabled:pointer-events-none disabled:opacity-50',
-  default: 'border-0! bg-(--primary)! text-(--primary-foreground)! hover:opacity-90',
+  default:
+    'border-0! bg-(--button,var(--primary))! text-(--button-foreground,var(--primary-foreground))! hover:opacity-90',
+  /** Solid with a light top edge and a glow of its own colour; 3rem tall. */
+  raised:
+    'h-12! border-0! bg-(--button,var(--primary))! bg-[image:linear-gradient(to_bottom,rgb(255_255_255/0.1),transparent)]! px-6! font-semibold! text-(--button-foreground,var(--primary-foreground))! shadow-[inset_0_0.0625rem_0_rgb(255_255_255/0.18),0_0.0625rem_0.125rem_rgb(0_0_0/0.3),0_0.5rem_1.5rem_-0.5rem_color-mix(in_oklab,var(--button,var(--primary))_60%,transparent)] transition-[background-color,translate,scale]! hover:bg-[color-mix(in_oklab,var(--button,var(--primary))_88%,white)]! hover:bg-none! active:scale-[0.97] motion-safe:hover:-translate-y-px',
+  /** Its quiet partner: a faint fill of the text colour inside a hairline. */
+  quiet:
+    'h-12! border-[length:max(1px,var(--border-width))]! border-solid! border-[color-mix(in_srgb,var(--foreground)_15%,transparent)]! bg-[color-mix(in_srgb,var(--foreground)_5%,transparent)]! px-6! font-semibold! text-(--foreground)! transition-[background-color,translate,scale]! hover:bg-[color-mix(in_srgb,var(--foreground)_10%,transparent)]! active:scale-[0.97] motion-safe:hover:-translate-y-px',
   // The edge is the text colour at 40%, at least 1px wide: `--border` is a hairline meant for
   // dividers and vanished on a muted section, and a theme with no border width left a bare link.
   outline:

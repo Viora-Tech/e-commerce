@@ -5,7 +5,9 @@ import KitVideo, { type KitVideoProps } from '../components/blocks-kit/kit-video
 import { blocksKitContent as copy } from '../data/blocks-kit'
 import type { ProductLoader } from '../puck-config'
 import type { ReviewsLoader } from '../types'
+import { blocksKitAccordion } from './blocks-kit-accordion'
 import { blocksKitBrand } from './blocks-kit-brand'
+import { blocksKitCarousel } from './blocks-kit-carousel'
 import { blocksKitChrome, type MarketsLoader } from './blocks-kit-chrome'
 import {
   type BlocksKitChild,
@@ -22,7 +24,7 @@ import {
   yesNo,
 } from './blocks-kit-fields'
 import { blocksKitFrames } from './blocks-kit-frames'
-import { blocksKitGroups } from './blocks-kit-groups'
+import { blocksKitMarquee } from './blocks-kit-marquee'
 import { blocksKitMosaic } from './blocks-kit-mosaic'
 import { blocksKitOrbit } from './blocks-kit-orbit'
 import { blocksKitPanels } from './blocks-kit-panels'
@@ -32,8 +34,13 @@ import { blocksKitSection } from './blocks-kit-section'
 import { blocksKitSocial } from './blocks-kit-social'
 import { blocksKitSocialPost } from './blocks-kit-social-post'
 import { blocksKitStore, type ProductCountLoader } from './blocks-kit-store'
+import { blocksKitTabs } from './blocks-kit-tabs'
 import { blocksKitUnbox } from './blocks-kit-unbox'
 import { videoField } from './framed'
+import { kitAddedOverlays } from './kit-added/overlays'
+import { kitAddedPages } from './kit-added/pages'
+import { kitAddedProduct } from './kit-added/product'
+import { kitAddedTools } from './kit-added/tools'
 import type { CollectionLoader, SingleProductLoader } from './library'
 
 /**
@@ -84,7 +91,10 @@ export function blocksKitSections(
   options: BlocksKitOptions = {},
 ): Record<KitType, ComponentConfig> {
   return {
-    ...blocksKitGroups(),
+    ...blocksKitCarousel(),
+    ...blocksKitMarquee(),
+    ...blocksKitTabs(),
+    ...blocksKitAccordion(),
     ...blocksKitPanels(),
     ...blocksKitMosaic(options),
     ...blocksKitOrbit(options),
@@ -98,6 +108,10 @@ export function blocksKitSections(
     ...blocksKitChrome(options.loadMarkets),
     ...blocksKitFrames(),
     ...blocksKitSection(),
+    ...kitAddedProduct(options),
+    ...kitAddedOverlays(options),
+    ...kitAddedPages(options),
+    ...kitAddedTools(options),
     KitVideo: kitBlock(
       'KitVideo',
       {

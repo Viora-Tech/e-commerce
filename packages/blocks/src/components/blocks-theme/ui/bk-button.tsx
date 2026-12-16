@@ -4,7 +4,7 @@ import { safeHref } from '../../../slot-types'
 import { BK, BUTTON } from '../blocks-theme-styles'
 
 type BkButtonProps = {
-  variant?: 'default' | 'outline' | 'link' | 'dark' | 'line' | undefined
+  variant?: 'default' | 'outline' | 'link' | 'dark' | 'line' | 'raised' | 'quiet' | undefined
   /** A link when set (and safe), else a button. */
   href?: string | undefined
   type?: 'button' | 'submit' | undefined

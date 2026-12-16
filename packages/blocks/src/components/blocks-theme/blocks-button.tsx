@@ -6,7 +6,7 @@ export type BlocksButtonProps = {
   id?: string | undefined
   label: ReactNode
   href: string
-  variant: 'default' | 'outline' | 'link' | 'dark' | 'line'
+  variant: 'default' | 'outline' | 'link' | 'dark' | 'line' | 'raised' | 'quiet'
   size?: 'default' | 'large' | undefined
   /** Capitals in the heading font. */
   caps?: boolean | undefined

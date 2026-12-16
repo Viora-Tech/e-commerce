@@ -80,7 +80,7 @@ describe('Expanding panels', () => {
   it('gives a section the wide page box only when asked', () => {
     expect(sectionLayout({}).outer.className).toContain('max-w-[90rem] px-5')
     expect(sectionLayout({ contentWidth: 'wide' }).outer.className).toContain(
-      'px-[clamp(1.25rem,2.5vw,2.5rem)]',
+      'px-(--bk-wide-sides,clamp(1.25rem,2.5vw,2.5rem))',
     )
   })
 })

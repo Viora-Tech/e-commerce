@@ -163,7 +163,9 @@ describe('Blocks theme colours', () => {
     })
     expect(colourVars({ button: '#E11D48', buttonText: '#FFFFFF', input: '#333333' })).toEqual({
       '--primary': '#E11D48',
+      '--button': '#E11D48',
       '--primary-foreground': '#FFFFFF',
+      '--button-foreground': '#FFFFFF',
       '--input': '#333333',
     })
     expect(colourVars({ line: '#444444' })).toEqual({ '--border': '#444444' })
@@ -190,8 +192,8 @@ describe('Blocks theme colours', () => {
   })
 
   it('fills the default button from --primary, winning over the base reset', () => {
-    expect(BUTTON.default).toContain('bg-(--primary)!')
-    expect(BUTTON.default).toContain('text-(--primary-foreground)!')
+    expect(BUTTON.default).toContain('bg-(--button,var(--primary))!')
+    expect(BUTTON.default).toContain('text-(--button-foreground,var(--primary-foreground))!')
     expect(BUTTON.outline).toContain(
       'border-[color-mix(in_oklab,var(--foreground)_40%,transparent)]!',
     )

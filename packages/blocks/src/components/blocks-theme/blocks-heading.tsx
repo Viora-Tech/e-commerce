@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
-import { BK, HEADING_SIZE, presetOf, type TypePreset } from './blocks-theme-styles'
+import { type HeadingLook, headingType } from './blocks-look-styles'
+import { presetOf, type TypePreset } from './blocks-theme-styles'
 
 export type BlocksHeadingProps = {
   id?: string | undefined
@@ -11,10 +12,12 @@ export type BlocksHeadingProps = {
   caps?: boolean | undefined
   /** As large as a page title while it stays the heading it is (2.5 rem, 3 on a computer). */
   big?: boolean | undefined
+  /** Big, tight and as typed; blank keeps the preset's own type. */
+  look?: HeadingLook | undefined
 }
 
 /** A heading in the theme's heading font. */
-export default function BlocksHeading({ id, text, size, caps, big }: BlocksHeadingProps) {
+export default function BlocksHeading({ id, text, size, caps, big, look }: BlocksHeadingProps) {
   // Render logic
   const preset = presetOf(size, 'h3')
   const Tag = preset
@@ -23,7 +26,7 @@ export default function BlocksHeading({ id, text, size, caps, big }: BlocksHeadi
   return (
     <Tag
       data-block-id={id}
-      className={`${BK.heading} ${HEADING_SIZE[preset]}${caps ? ' uppercase!' : ''}${big ? ' text-[2.5rem]! leading-[1.2]! md:text-5xl!' : ''}`}
+      className={`${headingType(preset, look)}${caps ? ' uppercase!' : ''}${big ? ' text-[2.5rem]! leading-[1.2]! md:text-5xl!' : ''}`}
     >
       {text}
     </Tag>

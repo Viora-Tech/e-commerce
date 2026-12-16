@@ -2,6 +2,7 @@ import type { ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import KitSection, { type KitSectionProps } from '../src/components/blocks-kit/kit-section'
+import BlocksButton from '../src/components/blocks-theme/blocks-button'
 import BlocksGrid from '../src/components/blocks-theme/blocks-grid'
 import BlocksGroup from '../src/components/blocks-theme/blocks-group'
 import BlocksHeading from '../src/components/blocks-theme/blocks-heading'
@@ -42,5 +43,46 @@ describe('options added later', () => {
     expect(section()).not.toContain('rounded-t-')
     expect(draw(<BlocksHeading text="Pulsar" size="h4" caps />)).toContain('uppercase!')
     expect(draw(<BlocksHeading text="Pulsar" size="h4" />)).not.toContain('uppercase')
+  })
+})
+
+describe('the Waimers base look', () => {
+  it('paints a group as a card or a panel, with a light in it, only when asked', () => {
+    const card = draw(<BlocksGroup content={content} surface="card" glow="right" />)
+    expect(card).toContain('bg-(--muted)')
+    expect(card).toContain('radial-gradient')
+    expect(card).toContain('border-radius:calc(var(--radius) * 1.5)')
+    expect(draw(<BlocksGroup content={content} surface="panel" />)).toContain('* 2)')
+    // Its own corners win.
+    expect(draw(<BlocksGroup content={content} surface="card" radius="8" />)).toContain(
+      'border-radius:0.5rem',
+    )
+    const plain = draw(<BlocksGroup content={content} />)
+    expect(draw(<BlocksGroup content={content} surface="none" glow="none" />)).toBe(plain)
+    expect(plain).not.toMatch(/bg-\(--muted\)|radial-gradient|border-radius/)
+  })
+
+  it('wears the surface of its own scheme, not the page colour', () => {
+    const html = draw(<BlocksGroup content={content} surface="card" scheme="scheme-4" />)
+    expect(html).toContain('color-scheme-4')
+    expect(html).not.toContain('bg-(--background)')
+  })
+
+  it('sets a heading big and tight only when asked', () => {
+    const plain = draw(<BlocksHeading text="Pick your gear" size="h2" />)
+    expect(plain).not.toContain('clamp(')
+    const tight = draw(<BlocksHeading text="Pick your gear" size="h2" look="tight" />)
+    expect(tight).toContain('tracking-[-0.03em]!')
+    expect(tight).toContain('<h2')
+    // A paragraph has no big look.
+    expect(draw(<BlocksHeading text="x" size="p" look="tight" />)).not.toContain('tracking')
+  })
+
+  it('draws the raised and quiet buttons 3rem tall', () => {
+    for (const variant of ['raised', 'quiet'] as const) {
+      const html = draw(<BlocksButton label="Shop" href="/" variant={variant} />)
+      expect(html).toContain('h-12!')
+    }
+    expect(draw(<BlocksButton label="Shop" href="/" variant="default" />)).not.toContain('h-12!')
   })
 })

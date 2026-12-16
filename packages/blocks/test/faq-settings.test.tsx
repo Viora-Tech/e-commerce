@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import Faq from '../src/components/sections/faq'
 import FaqAccordion from '../src/components/sections/faq-accordion'
 import FaqSplit from '../src/components/sections/kit/faq-split'
-import { blocksKitGroups } from '../src/sections/blocks-kit-groups'
+import { blocksKitAccordion } from '../src/sections/blocks-kit-accordion'
 import { faqSettings } from '../src/sections/faq-fields'
 
 const items = [
@@ -61,7 +61,7 @@ describe('questions lists (frame 70)', () => {
 describe('Accordion block: Open the first item', () => {
   const resolve = (props: object, changed: object) =>
     (
-      blocksKitGroups().KitAccordion.resolveData as unknown as (
+      blocksKitAccordion().KitAccordion.resolveData as unknown as (
         data: object,
         params: object,
       ) => { props: { content: { props: { open: boolean } }[] } }
