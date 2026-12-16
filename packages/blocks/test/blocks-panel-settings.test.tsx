@@ -46,7 +46,10 @@ describe('settings added for the editor panels (frames 92 to 101)', () => {
   it('keeps a heading its size whatever its level', () => {
     expect(draw('BlocksHeading', { text: 'Hi', size: 'h2' })).toContain('<h2')
     const h1 = draw('BlocksHeading', { text: 'Hi', size: 'h2', level: 'h1' })
-    expect(h1.replaceAll('h1', 'h2')).toBe(draw('BlocksHeading', { text: 'Hi', size: 'h2' }))
+    expect(h1).toContain('<h1')
+    // base.css sizes a heading by its tag; the `h2` class keeps the size that was picked.
+    expect(h1).toMatch(/class="[^"]*\bh2\b/)
+    expect(draw('BlocksHeading', { text: 'Hi', size: 'h2' })).not.toMatch(/class="[^"]*\sh2\b/)
   })
 
   it('opens no tab until one is picked when the first one is not open', () => {

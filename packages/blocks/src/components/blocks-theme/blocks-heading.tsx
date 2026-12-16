@@ -31,12 +31,14 @@ export default function BlocksHeading({
   // Render logic
   const preset = presetOf(size, 'h3')
   const Tag = level ? presetOf(level, preset) : preset
+  // base.css sizes headings by their tag, outside Tailwind's layers: its class keeps the chosen size.
+  const sized = Tag === preset ? '' : ` ${preset}`
   if (!text) return null
 
   return (
     <Tag
       data-block-id={id}
-      className={`${headingType(preset, look)}${caps ? ' uppercase!' : ''}${big ? ' text-[2.5rem]! leading-[1.2]! md:text-5xl!' : ''}`}
+      className={`${headingType(preset, look)}${sized}${caps ? ' uppercase!' : ''}${big ? ' text-[2.5rem]! leading-[1.2]! md:text-5xl!' : ''}`}
     >
       {text}
     </Tag>
