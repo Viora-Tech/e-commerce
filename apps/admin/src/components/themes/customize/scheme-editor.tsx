@@ -33,7 +33,8 @@ type SchemeEditorProps = {
   onClose: () => void
 }
 
-type Role = Exclude<keyof ColorScheme, 'id' | 'name'>
+type SolidRole = 'solidButton' | 'solidButtonText'
+type Role = Exclude<keyof ColorScheme, 'id' | 'name' | SolidRole>
 
 /** The scheme's colours, in frame 34's order: what a shopper sees first, then the finer ones. */
 const ROLES: Role[] = [
@@ -46,6 +47,9 @@ const ROLES: Role[] = [
   'textMuted',
   'surface',
 ]
+
+/** Solid buttons in their own colours: listed only for a scheme that sets them. */
+const SOLID_ROLES: SolidRole[] = ['solidButton', 'solidButtonText']
 
 /** A free `scheme-N` id for a duplicate. */
 function freeId(theme: Theme): string {
@@ -92,6 +96,10 @@ export default function SchemeEditor({ theme, schemeId, onChange, onClose }: Sch
   if (!scheme) return null
 
   // Render logic
+  const rows = [
+    ...ROLES.map((role) => ({ role, label: copy.schemeRoles[role], value: scheme[role] })),
+    ...SOLID_ROLES.map((role) => ({ role, label: copy.solidRoles[role], value: scheme[role] })),
+  ].flatMap(({ value, ...row }) => (value ? [{ ...row, value }] : []))
   const usedByPages =
     theme.lightScheme === scheme.id || (theme.darkMode.enabled && theme.darkScheme === scheme.id)
   const canDelete = theme.schemes.length > 1 && !usedByPages && !pageUses
@@ -195,12 +203,12 @@ export default function SchemeEditor({ theme, schemeId, onChange, onClose }: Sch
           {copy.schemeEditHelp(scheme.name)}
         </p>
         {/* The scheme's colours share one placement: if one name goes above, all do. */}
-        <LabelGroup value={ROLES.map((role) => copy.schemeRoles[role])}>
-          {ROLES.map((role) => (
+        <LabelGroup value={rows.map((row) => row.label)}>
+          {rows.map(({ role, label, value }) => (
             <SwatchRow
               key={role}
-              label={copy.schemeRoles[role]}
-              value={scheme[role]}
+              label={label}
+              value={value}
               onChange={(hex) => setScheme({ [role]: hex })}
             />
           ))}

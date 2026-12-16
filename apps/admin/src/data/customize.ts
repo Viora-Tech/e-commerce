@@ -153,6 +153,7 @@ export const customizeContent = {
       buttonText: 'Button text',
       accent: 'Accent',
     },
+    solidRoles: { solidButton: 'Solid button', solidButtonText: 'Solid button text' },
     useOnLight: 'Use on light pages',
     useOnDark: 'Use on dark pages',
     schemeMore: (name: string) => `More for ${name}`,

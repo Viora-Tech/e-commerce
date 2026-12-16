@@ -476,6 +476,7 @@ export default [
       buttonText: 'बटन का टेक्स्ट',
       accent: 'एक्सेंट',
     },
+    solidRoles: { solidButton: 'भरा हुआ बटन', solidButtonText: 'भरे हुए बटन का टेक्स्ट' },
     useOnLight: 'लाइट पेज पर इस्तेमाल करें',
     useOnDark: 'डार्क पेज पर इस्तेमाल करें',
     schemeMore: (name: string) => `${name} के और विकल्प`,
