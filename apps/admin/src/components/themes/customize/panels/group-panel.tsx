@@ -4,27 +4,42 @@ import { blockPanelsContent } from '@/data/customize-block-panels'
 import { useCopy } from '@/hooks/use-copy'
 import { useSelectedBlock } from '@/hooks/use-selected-block'
 import { evenPadding } from '@/lib/customize-block-panels'
+import CustomizeSelectField from '../customize-select-field'
 import FieldFrame from '../field-frame'
 import SliderField from '../slider-field'
 import PanelChoice from './panel-choice'
-import PanelField, { type PanelFields } from './panel-field'
 
-type GroupPanelProps = { fields: PanelFields }
+type Option = { label: string; value: string }
 
+/** Stands for no scheme of its own: the colours around the group. */
+const INHERIT = 'inherit'
 const TITLE = 'text-caption font-semibold text-foreground'
 
 /** Group (frame 94): how its blocks sit, then its colours and one padding for every side. */
-export default function GroupPanel({ fields }: GroupPanelProps) {
+export default function GroupPanel() {
   // Hooks
   const copy = useCopy(blockPanelsContent)
-  const { props, patch } = useSelectedBlock()
+  const { props, components, patch } = useSelectedBlock()
 
   // Render logic
   const padding = evenPadding(props.padding)
+  const field = components.BlocksGroup?.fields?.scheme as { options?: Option[] } | undefined
+  const schemes = [
+    { label: copy.group.inherit, value: INHERIT },
+    ...(field?.options ?? []).filter((o) => o.value),
+  ]
   return (
     <>
       <h3 className={TITLE}>{copy.shared.layout}</h3>
-      <PanelField fields={fields} name="direction" />
+      <PanelChoice
+        label={copy.group.direction}
+        value={String(props.direction ?? 'column')}
+        options={[
+          { value: 'row', label: copy.shared.row },
+          { value: 'column', label: copy.group.column },
+        ]}
+        onChange={(direction) => patch({ direction })}
+      />
       <PanelChoice
         label={copy.group.align}
         value={String(props.align ?? 'stretch')}
@@ -55,7 +70,12 @@ export default function GroupPanel({ fields }: GroupPanelProps) {
         onChange={(width) => patch({ width })}
       />
       <h3 className={`${TITLE} border-t border-border pt-3.5`}>{copy.group.colour}</h3>
-      <PanelField fields={fields} name="scheme" />
+      <CustomizeSelectField
+        name="scheme"
+        field={{ label: copy.group.scheme, options: schemes }}
+        value={String(props.scheme || INHERIT)}
+        onChange={(next) => patch({ scheme: next === INHERIT ? undefined : next })}
+      />
       {padding === null ? (
         <FieldFrame label={copy.group.padding} compact>
           <span className="text-caption text-muted-foreground">{copy.group.mixed}</span>

@@ -47,6 +47,10 @@ export const blockPanelsContent = {
     taken: (section: string) => `${section} already uses H1`,
   },
   group: {
+    direction: 'Direction',
+    column: 'Column',
+    scheme: 'Scheme',
+    inherit: 'Inherit',
     align: 'Align',
     gap: 'Gap',
     fill: 'Fill',

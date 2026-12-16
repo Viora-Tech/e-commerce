@@ -1,5 +1,4 @@
 import type { TemplateSection } from '@commerce/core/theme'
-import { withFreshBlockIds } from '@commerce/core/theme'
 import {
   type CustomizeDoc,
   FOOTER_ZONE,
@@ -61,6 +60,13 @@ export function mapInside(
       : next
   })
 }
+
+/** A block from a section's starting content, ready for the page: it and all inside get an id. */
+export const withNewIds = (block: { type: string; props: Record<string, unknown> }) =>
+  mapInside([block], (b) => ({
+    ...b,
+    props: { ...b.props, id: `${b.type}-${globalThis.crypto.randomUUID()}` },
+  }))[0] as TemplateSection
 
 /** A block with some settings changed; `undefined` takes a setting away. */
 export function withProps(block: TemplateSection, values: Record<string, unknown>) {
@@ -130,7 +136,7 @@ export function columnsFor(
 ): TemplateSection[] {
   const now = [...blocksOf(content)]
   while (now.length > count && blocksOf(now.at(-1)?.props.content).length === 0) now.pop()
-  while (now.length < count) now.push(withFreshBlockIds(column))
+  while (now.length < count) now.push(withNewIds(column))
   return now
 }
 

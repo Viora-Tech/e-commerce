@@ -12,6 +12,7 @@ import {
   quoteStars,
   quoteTitle,
   reviewCards,
+  withNewIds,
   withProps,
   withQuoteStars,
   withReviews,
@@ -132,6 +133,13 @@ describe('block panels (frames 92 to 101)', () => {
     expect(off[1]).toEqual(content[1])
     const again = withReviews(off, true, quoteCards(off) as TemplateSection, fresh)
     expect(again.filter((b) => b.type === 'KitReviewCards')).toHaveLength(1)
+  })
+
+  it('gives a section’s starting block and all inside it new ids', () => {
+    const made = { type: 'BlocksGroup', props: { content: [{ type: 'BlocksText', props: {} }] } }
+    const copy = withNewIds(made)
+    expect(copy.props.id).toMatch(/^BlocksGroup-/)
+    expect((copy.props.content as TemplateSection[])[0]?.props.id).toMatch(/^BlocksText-/)
   })
 
   it('reads arrows and dots as one choice', () => {

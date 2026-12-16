@@ -44,6 +44,10 @@ export default [
     taken: (section: string) => `${section} में पहले से H1 है`,
   }),
   translation(copy.group, {
+    direction: 'दिशा',
+    column: 'कॉलम',
+    scheme: 'स्कीम',
+    inherit: 'बाहर वाले जैसा',
     align: 'अलाइन',
     gap: 'दूरी',
     fill: 'पूरी',

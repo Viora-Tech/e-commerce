@@ -2,7 +2,7 @@
 
 import type { TemplateSection } from '@commerce/core/theme'
 import { useReducedMotion } from 'motion/react'
-import { withProps } from '@/lib/customize-block-panels'
+import { withNewIds, withProps } from '@/lib/customize-block-panels'
 import { scrollToSection } from '@/lib/customize-canvas-motion'
 import type { CustomizeDoc } from '@/lib/customize-doc'
 import { useCustomizePuck } from '@/lib/customize-puck'
@@ -55,10 +55,10 @@ export function useSelectedBlock() {
       dispatch({ type: 'setUi', ui: { itemSelector: at } })
       scrollToSection(id, reducedMotion === true)
     },
-    /** Put a copy of `block` at the end of a container and open it. */
+    /** Put a copy of `block` (a section's starting one, say) at the end of a container and open it. */
     addCopy: (containerId: string, block: TemplateSection, count: number) => {
       const target = { zone: `${containerId}:content`, index: count }
-      for (const action of insertCopyActions(target, block, count)) dispatch(action)
+      for (const action of insertCopyActions(target, withNewIds(block), count)) dispatch(action)
     },
     /** A drag in a panel's list: the same order in the container, this panel still open. */
     reorder: (containerId: string, before: string[], after: string[]) => {

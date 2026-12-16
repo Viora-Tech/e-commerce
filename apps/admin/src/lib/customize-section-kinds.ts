@@ -415,6 +415,7 @@ const EXTRA_GLYPHS: Record<string, EditorGlyph> = {
   BlocksPostGrid: 'grid',
   BlocksMainNotFound: 'notFound',
   KitColumns: 'columns',
+  KitCarousel: 'carousel',
   KitTabs: 'tabs',
   KitTab: 'folder',
   BlocksSlide: 'slide',

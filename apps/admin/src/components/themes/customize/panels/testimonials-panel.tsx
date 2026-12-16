@@ -1,7 +1,6 @@
 'use client'
 
 import type { TemplateSection } from '@commerce/core/theme'
-import { withFreshBlockIds } from '@commerce/core/theme'
 import { blockPanelsContent } from '@/data/customize-block-panels'
 import { useCopy } from '@/hooks/use-copy'
 import { useSelectedBlock } from '@/hooks/use-selected-block'
@@ -12,6 +11,7 @@ import {
   quoteStars,
   quoteTitle,
   reviewCards,
+  withNewIds,
   withQuoteStars,
   withReviews,
 } from '@/lib/customize-block-panels'
@@ -49,16 +49,15 @@ export default function TestimonialsPanel() {
   }
   const handleReviews = (on: boolean) => {
     if (!cards) return
-    const fresh = withFreshBlockIds({
+    const fresh = withNewIds({
       type: 'KitReviewCards',
       props: {
         ...components.KitReviewCards?.defaultProps,
-        id: '',
         minRating: 5,
         layout: swipes ? 'row' : 'grid',
         columns: Math.min(4, Math.max(2, quoteColumns(cards))),
       },
-    } as TemplateSection)
+    })
     const content = withReviews(props.content, on, cards, fresh)
     patch({ content })
     const shown = on ? reviewCards(content) : null
