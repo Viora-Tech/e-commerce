@@ -124,6 +124,7 @@ export type ProductLoader = (query: {
   limit: number
   /** Pictures per product, for a card that scrubs through more than the usual two. */
   pictures?: number | undefined
+  relatedTo?: string | undefined
 }) => Promise<CardProduct[]>
 
 const SCHEMES = [

@@ -2,6 +2,7 @@
 
 import { type ReactNode, useActionState, useId } from 'react'
 import { blocksThemeContent as copy } from '../../data/blocks-theme'
+import Icon from '../icon'
 import type { NewsletterAction, NewsletterState } from '../sections/newsletter'
 import BlocksEmailTopics, { type EmailTopic } from './blocks-email-topics'
 import { SIGNUP } from './blocks-signup-styles'
@@ -14,6 +15,10 @@ export type BlocksEmailSignupProps = {
   heading: ReactNode
   placeholder: string
   button: ReactNode
+  /** An arrow on the button instead of its words (which screen readers still hear). */
+  buttonLook?: 'text' | 'arrow' | undefined
+  /** What it says once someone signed up; blank keeps the usual line. */
+  success?: string | undefined
   /** `pill`: the button inside one large rounded box; `plain` (default): box and button. */
   look?: 'plain' | 'pill' | undefined
   /** What the shopper can ask to hear about, as chips above the box. */
@@ -34,6 +39,8 @@ export default function BlocksEmailSignup({
   heading,
   placeholder,
   button,
+  buttonLook = 'text',
+  success = '',
   look = 'plain',
   topics = [],
   topicsHeading = '',
@@ -55,7 +62,7 @@ export default function BlocksEmailSignup({
       {heading ? <p className={`${BK.heading} text-sm font-medium`}>{heading}</p> : null}
       {state.status === 'done' ? (
         <p role="status" className={`m-0 text-sm ${BK.muted}`}>
-          {copy.signup.thanks}
+          {success.trim() || copy.signup.thanks}
         </p>
       ) : (
         <form action={submit} className={chips.length > 0 ? 'flex flex-col gap-6' : undefined}>
@@ -80,7 +87,14 @@ export default function BlocksEmailSignup({
               disabled={pending}
               className={styles.button}
             >
-              {button}
+              {buttonLook === 'arrow' ? (
+                <>
+                  <span className="sr-only">{button}</span>
+                  <Icon name="arrow-right" size={16} />
+                </>
+              ) : (
+                button
+              )}
             </BkButton>
           </div>
         </form>

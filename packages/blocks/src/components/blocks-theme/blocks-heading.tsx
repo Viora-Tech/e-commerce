@@ -8,6 +8,8 @@ export type BlocksHeadingProps = {
   text: ReactNode
   /** Typography preset: Heading 1 to 6 set the tag and size, Paragraph a plain line. */
   size: TypePreset
+  /** The tag it is for search engines (h1 …), whatever its size; blank follows the preset. */
+  level?: string | undefined
   /** In capitals, whatever the theme does with this heading. */
   caps?: boolean | undefined
   /** As large as a page title while it stays the heading it is (2.5 rem, 3 on a computer). */
@@ -17,10 +19,18 @@ export type BlocksHeadingProps = {
 }
 
 /** A heading in the theme's heading font. */
-export default function BlocksHeading({ id, text, size, caps, big, look }: BlocksHeadingProps) {
+export default function BlocksHeading({
+  id,
+  text,
+  size,
+  level,
+  caps,
+  big,
+  look,
+}: BlocksHeadingProps) {
   // Render logic
   const preset = presetOf(size, 'h3')
-  const Tag = preset
+  const Tag = level ? presetOf(level, preset) : preset
   if (!text) return null
 
   return (

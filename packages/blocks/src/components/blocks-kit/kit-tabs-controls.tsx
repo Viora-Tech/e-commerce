@@ -12,6 +12,8 @@ export type KitTabsControlsProps = {
   look: 'pills' | 'underline' | 'outline'
   /** The chosen tab's cards rise in one after the other. */
   enter?: boolean | undefined
+  /** Off: no tab is open until the shopper picks one. */
+  openFirst?: boolean | undefined
 }
 
 const SHAPE = {
@@ -75,15 +77,16 @@ export default function KitTabsControls({
   alignment,
   look,
   enter = false,
+  openFirst = true,
 }: KitTabsControlsProps) {
   // Hooks
-  const [active, setActive] = useState(0)
+  const [active, setActive] = useState(openFirst ? 0 : -1)
   const ref = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const panels = ref.current?.nextElementSibling
     if (!panels) return
-    panels.classList.remove('[&>*:not(:first-child)]:hidden')
+    panels.classList.remove('[&>*:not(:first-child)]:hidden', '[&>*]:hidden')
     Array.from(panels.children).forEach((panel, i) => {
       ;(panel as HTMLElement).hidden = i !== active
     })
@@ -93,7 +96,7 @@ export default function KitTabsControls({
   const handlePick = (to: number) => {
     if (to === active) return
     const row = ref.current
-    const detail: TabPicked = { labels, from: active, to }
+    const detail: TabPicked = { labels, from: Math.max(0, active), to }
     tabScope(row)?.dispatchEvent(new CustomEvent(TAB_PICKED_EVENT, { detail }))
     const moving = !stillMotion()
     const before = row?.children[active]?.getBoundingClientRect()
@@ -126,7 +129,7 @@ export default function KitTabsControls({
     const move = MOVES[event.key]
     if (!move) return
     event.preventDefault()
-    const to = move(active, labels.length)
+    const to = move(Math.max(0, active), labels.length)
     handlePick(to)
     ;(ref.current?.children[to] as HTMLElement | undefined)?.focus()
   }
@@ -152,7 +155,7 @@ export default function KitTabsControls({
           type="button"
           role="tab"
           aria-selected={i === active}
-          tabIndex={i === active ? 0 : -1}
+          tabIndex={i === Math.max(0, active) ? 0 : -1}
           onClick={() => handlePick(i)}
           className={cx(
             SHAPE[look] ?? SHAPE.pills,

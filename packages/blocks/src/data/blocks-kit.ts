@@ -104,6 +104,7 @@ export const blocksKitContent = {
     underline: 'Underline',
     outlined: 'Outlined',
     enter: 'Cards rise in when a tab is chosen',
+    openFirst: 'First tab open',
     label: 'Label',
     title: 'Title',
     open: 'Open when the page loads',

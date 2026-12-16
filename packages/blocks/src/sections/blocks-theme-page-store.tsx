@@ -1,6 +1,6 @@
 import type { BlocksSectionFrameProps } from '../components/blocks-theme/blocks-section-frame'
 import { blocksSectionsContent as sc } from '../data/blocks-theme-sections'
-import { inSection, S, sectionGroupShape, segments } from './blocks-theme-fields'
+import { inSection, S, sectionGroupShape, segments, yesNo } from './blocks-theme-fields'
 import { type Configs, nodeOf, section } from './blocks-theme-page'
 
 /**
@@ -82,6 +82,25 @@ export function blocksStoreSections(leaves: Configs): Configs {
               ['right', sc.fields.pictureRight],
             ]),
           ),
+          // Added later with no default: a section saved before them draws the same.
+          split: inSection(
+            S.layout,
+            segments(sc.fields.split, [
+              ['40', '40%'],
+              ['50', '50%'],
+              ['60', '60%'],
+            ]),
+          ),
+          pictureHeight: inSection(
+            S.layout,
+            segments(sc.fields.pictureHeight, [
+              ['fit', sc.fields.pictureFit],
+              ['small', 'S'],
+              ['medium', 'M'],
+              ['large', 'L'],
+            ]),
+          ),
+          pictureFirst: inSection(S.layout, { ...yesNo(sc.fields.pictureFirst), unset: true }),
         },
       }),
       {

@@ -16,6 +16,8 @@ export type KitTabsProps = {
   gap?: number | undefined
   /** The chosen tab's cards rise in one after the other. */
   enter?: boolean | undefined
+  /** The first tab is open when the page loads; off leaves every tab closed until one is picked. */
+  openFirst?: boolean | undefined
   /** The storefront's loader: the other tabs' products come later (`./later.ts`). */
   load?: LaterLoader | undefined
   editing?: boolean | undefined
@@ -34,6 +36,7 @@ export default function KitTabs({
   look,
   gap = 24,
   enter = false,
+  openFirst = true,
   load,
 }: KitTabsProps) {
   // Render logic
@@ -42,9 +45,18 @@ export default function KitTabs({
 
   const parts = (
     <>
-      <KitTabsControls labels={labels} alignment={alignment} look={look} enter={enter} />
+      <KitTabsControls
+        labels={labels}
+        alignment={alignment}
+        look={look}
+        enter={enter}
+        openFirst={openFirst}
+      />
       <Content
-        className={cx('flex flex-col', '[&>*:not(:first-child)]:hidden')}
+        className={cx(
+          'flex flex-col',
+          openFirst ? '[&>*:not(:first-child)]:hidden' : '[&>*]:hidden',
+        )}
         minEmptyHeight={96}
         {...(load ? { later: laterFrom(1) } : {})}
       />

@@ -10,6 +10,8 @@ export type BlocksButtonProps = {
   size?: 'default' | 'large' | undefined
   /** Capitals in the heading font. */
   caps?: boolean | undefined
+  /** As wide as its group on every screen. */
+  full?: boolean | undefined
   /** As wide as its group on a phone. */
   phoneFull?: boolean | undefined
   /** A soft light in the accent colour under it. */
@@ -26,6 +28,7 @@ export default function BlocksButton({
   variant,
   size = 'default',
   caps = false,
+  full = false,
   phoneFull = false,
   glow = false,
   newTab = false,
@@ -37,14 +40,17 @@ export default function BlocksButton({
   const extra = [
     size === 'large' ? BUTTON.large : '',
     caps ? BUTTON.caps : '',
-    phoneFull ? 'max-md:w-full' : '',
+    full ? 'w-full' : phoneFull ? 'max-md:w-full' : '',
     glow ? BUTTON.glow : '',
   ]
     .filter(Boolean)
     .join(' ')
 
   return (
-    <div data-block-id={id} className={phoneFull ? 'flex max-md:w-full' : 'flex'}>
+    <div
+      data-block-id={id}
+      className={full ? 'flex w-full' : phoneFull ? 'flex max-md:w-full' : 'flex'}
+    >
       <BkButton variant={variant} href={href} newTab={newTab} className={extra || undefined}>
         {label}
       </BkButton>

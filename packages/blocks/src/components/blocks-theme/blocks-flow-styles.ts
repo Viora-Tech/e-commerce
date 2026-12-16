@@ -11,8 +11,9 @@
  * Kept whole here so Tailwind finds the classes (`*-styles.ts` is scanned). Pure.
  */
 import type { CSSProperties } from 'react'
+import { type SplitProps, splitClass } from './blocks-split-styles'
 
-export type FlowProps = {
+export type FlowProps = SplitProps & {
   separator?: 'none' | 'dot' | 'line' | 'cells' | undefined
   scrollOnPhone?: boolean | undefined
 }
@@ -66,6 +67,7 @@ export function flowExtras(
     p.separator === 'cells' ? CELLS : '',
     sepClass,
     p.scrollOnPhone ? SCROLL_ON_PHONE : '',
+    splitClass(p),
   ]
     .filter(Boolean)
     .join(' ')

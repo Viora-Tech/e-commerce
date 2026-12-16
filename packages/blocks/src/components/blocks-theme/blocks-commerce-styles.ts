@@ -142,3 +142,6 @@ export const ICON_SIZE = {
   medium: 'size-8',
   large: 'size-12',
 }
+
+/** A product row's section with nothing to show (the canvas always has stand-in cards). */
+export const HIDE_EMPTY = 'not-has-[[data-slot^=product-]]:hidden'

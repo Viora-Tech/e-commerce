@@ -50,6 +50,7 @@ import { attachImageMedia } from './media-lookup'
 import { subscribeAction } from './newsletter-actions'
 import { collectionProductCount } from './product-count'
 import { parseRecentlyViewed, RECENTLY_VIEWED_COOKIE } from './recently-viewed'
+import { relatedCards } from './related-cards'
 import { abThemeId } from './rollout-ab'
 import { needsSectionStyles, sectionStylesHref } from './section-styles'
 import { storeRead } from './store-cache'
@@ -142,9 +143,13 @@ export async function blocksConfig(storeId: string, read: ReturnType<typeof read
   // route is where a real React tree is already in play, so it fills the gap here.
   const sources = allSources.map((s) => (s.id === 'core' ? { ...s, blocks: preorderBlocks } : s))
   return createBlocksConfig(
-    ({ productType, collectionHandle, limit, pictures }) => {
+    ({ productType, collectionHandle, limit, pictures, relatedTo }) => {
       // The usual two pictures keep the key (and the cached cards) every other grid uses.
       const more = pictures && pictures > CARD_PICTURES ? `|${pictures}p` : ''
+      if (relatedTo)
+        return read(`related-cards|${relatedTo}|${limit}${more}`, (tx) =>
+          relatedCards(tx, relatedTo, limit, pictures),
+        )
       return collectionHandle
         ? read(`collection-cards|${collectionHandle}|${limit}${more}`, (tx) =>
             collectionCards(tx, collectionHandle, limit, pictures),

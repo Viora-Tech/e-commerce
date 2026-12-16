@@ -30,6 +30,7 @@ import {
   f,
   GROUP_DEFAULTS,
   groupLayoutFields,
+  HEADING_LEVELS,
   inSection,
   leafDefaults,
   leafLayout,
@@ -212,6 +213,8 @@ export function blocksThemeSections(
           text: C(inlineText(f.text)),
           ...leafLayout(true),
           size: preset(),
+          // Added later with no default: the tag follows the preset until one is chosen.
+          level: inSection(S.typography, choice(f.level, HEADING_LEVELS)),
           // Added later with no default: a heading saved before it keeps its preset's type.
           look: inSection(
             S.typography,
@@ -306,6 +309,8 @@ export function blocksThemeSections(
             ]),
           ),
           caps: inSection(S.layout, yesNo(f.caps)),
+          // Added later with no default: a button saved before it keeps its own width.
+          full: inSection(S.layout, yesNo(f.fullWidth)),
           phoneFull: inSection(S.layout, yesNo(f.phoneFull)),
           glow: inSection(S.layout, yesNo(f.glow)),
           ...leafLayout(false),
