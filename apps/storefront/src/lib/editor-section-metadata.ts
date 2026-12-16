@@ -31,5 +31,9 @@ export function editorSectionMetadata(
     },
   } as SectionMetadata
   const page = { enumerable: false, configurable: true, get: pageOnly }
-  return Object.defineProperties(metadata, { browseView: page, cartView: page })
+  return Object.defineProperties(metadata, {
+    browseView: page,
+    cartView: page,
+    articleView: page,
+  })
 }

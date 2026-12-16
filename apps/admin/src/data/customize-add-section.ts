@@ -170,6 +170,17 @@ export const addSectionContent = {
       BlocksCartContents: 'Blocks shown while the cart has items',
       BlocksMainSearch:
         'The search results page: a search box, sort, filters, product cards and pages, built from blocks',
+      BlocksMainArticle:
+        'The blog post page: title, date and author, featured image, the post and share buttons, built from blocks',
+      BlocksArticleTitle: 'The post’s title',
+      BlocksArticleMeta: 'When the post was published and who wrote it',
+      BlocksArticleImage: 'The post’s featured image',
+      BlocksArticleBody: 'The post itself, as written in Content',
+      BlocksArticleShare: 'Buttons that share the post on WhatsApp, Facebook and X',
+      BlocksMorePosts: 'A heading over a grid of your other blog posts',
+      BlocksPostGrid: 'Blog posts as cards with a picture, date and title',
+      BlocksMainNotFound:
+        'The page for a wrong address: a heading, text, a button back to the shop and a search box, built from blocks',
       BlocksSearchBox: 'A search field that opens the search page',
       BlocksPredictiveSearch: 'A search field that lists matching products as shoppers type',
       BlocksSlide: 'One slide: a picture with blocks over it',

@@ -151,5 +151,20 @@ export default async function ArticlePage({ params, searchParams }: Params) {
     suffix: post.templateSuffix,
     view,
     renderers: { MainArticle: () => main },
+    // The Blocks theme's blog post blocks (`packages/blocks` → `blocks-theme-article.tsx`).
+    articleView: {
+      title: post.title,
+      author: post.author || null,
+      blogHandle: blog.handle,
+      path: `${blogPath}/${post.handle}`,
+      url,
+      publishedAt: published.toISOString(),
+      dateLabel: formatArticleDate(published, post.timeZone),
+      readingTime: copy.readingTime(readingMinutes(post.body)),
+      imageUrl: post.imageUrl,
+      imageAlt: post.imageAlt,
+      body: post.body,
+      schema: <JsonLd data={schema} />,
+    },
   })
 }

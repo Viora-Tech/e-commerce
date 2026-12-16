@@ -5,6 +5,7 @@
  * WHY:   Zero Drift is the Waimers store's own theme; other stores start on our generic groups.
  * WHERE: `./puck-config.tsx` builds Puck's categories from it; the admin Add panel lists it.
  */
+import { BLOCKS_ARTICLE_SECTIONS } from './sections/blocks-article-types'
 import { BLOCKS_KIT_PAGE_SECTIONS, BLOCKS_KIT_SECTIONS } from './sections/blocks-kit-types'
 import { BLOCKS_THEME_SECTIONS } from './sections/blocks-theme'
 import { ELEMENT_BLOCKS, LAYOUT_BLOCKS } from './sections/custom'
@@ -95,7 +96,12 @@ export const SECTION_CATEGORIES = {
   // only in a theme made from "Blocks".
   blocksTheme: {
     title: 'Blocks',
-    components: [...BLOCKS_THEME_SECTIONS, ...BLOCKS_KIT_PAGE_SECTIONS, ...BLOCKS_KIT_SECTIONS],
+    components: [
+      ...BLOCKS_THEME_SECTIONS,
+      ...BLOCKS_ARTICLE_SECTIONS,
+      ...BLOCKS_KIT_PAGE_SECTIONS,
+      ...BLOCKS_KIT_SECTIONS,
+    ],
   },
 } as const
 
@@ -110,6 +116,7 @@ export const THEME_PACK_SECTIONS: Record<string, readonly string[]> = {
   [ZERO_DRIFT_PACK]: [...ZERO_DRIFT_SECTIONS, ...ZERO_DRIFT_PRODUCT_SECTIONS],
   [BLOCKS_THEME_PACK]: [
     ...BLOCKS_THEME_SECTIONS,
+    ...BLOCKS_ARTICLE_SECTIONS,
     ...BLOCKS_KIT_PAGE_SECTIONS,
     ...BLOCKS_KIT_SECTIONS,
   ],

@@ -80,7 +80,7 @@ const handleFromUrl = (url: string | undefined) => url?.match(/\/collections\/([
 
 /**
  * A grid's products by its source: a collection's (or the newest), the page product's
- * collection without the product itself (Related), or the shopper's Recently viewed (none in the
+ * collection without the product itself (Related; on the cart page, what is not in the cart), or the shopper's Recently viewed (none in the
  * editor, which has no shopper).
  */
 async function gridProducts(
@@ -105,8 +105,13 @@ async function gridProducts(
   }
   if (props.source === 'related') {
     const product = metadata?.product
-    const found = await load(handleFromUrl(product?.collection?.url) || undefined, limit + 1)
-    return found.filter((p) => p.id !== product?.id).slice(0, limit)
+    // On the cart page: the newest products that are not in the cart yet.
+    const inCart = new Set(product ? [] : metadata?.cartView?.lines.map((l) => l.productHandle))
+    const found = await load(
+      handleFromUrl(product?.collection?.url) || undefined,
+      Math.min(limit + 1 + inCart.size, 24),
+    )
+    return found.filter((p) => p.id !== product?.id && !inCart.has(p.handle)).slice(0, limit)
   }
   const handle = typeof props.collectionHandle === 'string' ? props.collectionHandle.trim() : ''
   return load(handle || undefined)

@@ -15,7 +15,13 @@ import {
   sectionSettingsField,
 } from '../section-settings'
 import type { AddToCart, BuyNow } from '../store-actions'
-import type { BlocksBrowseView, BlocksCartView, NotifyMeFormProps, ProductDetail } from '../types'
+import type {
+  BlocksArticleView,
+  BlocksBrowseView,
+  BlocksCartView,
+  NotifyMeFormProps,
+  ProductDetail,
+} from '../types'
 import { SCHEMES } from './framed'
 import { inlineText } from './inline-fields'
 import { mainProductDefaults, mainProductFields, showHide as yesNo } from './main-product-settings'
@@ -94,6 +100,8 @@ export type SectionMetadata = {
    * theme's collection and search blocks; set by those routes only.
    */
   browseView?: BlocksBrowseView | undefined
+  /** The open blog post, for the Blocks theme's blog post blocks; set by that route only. */
+  articleView?: BlocksArticleView | undefined
   /** The shopper's cart for the Blocks theme's cart page blocks; set by the cart route only. */
   cartView?: BlocksCartView | undefined
   /** Changes a cart line's quantity (0 removes it): the storefront's own cart action. */

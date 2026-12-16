@@ -396,6 +396,30 @@ export type BlocksCartLine = {
 }
 
 /**
+ * The open blog post as the Blocks theme's blog post blocks read it
+ * (`SectionMetadata.articleView`), worked out by the storefront's blog post page.
+ */
+export type BlocksArticleView = {
+  title: string
+  author: string | null
+  /** The blog it is in, whose other posts "More posts" lists. */
+  blogHandle: string
+  /** The post's own path, and its full address for sharing. */
+  path: string
+  url: string
+  /** ISO timestamp, and the date as the store shows it. */
+  publishedAt: string
+  dateLabel: string
+  readingTime: string
+  imageUrl: string | null
+  imageAlt: string | null
+  /** The post as stored (`parseRichText` reads it). */
+  body: unknown
+  /** The post's structured data for search engines, drawn with the section. */
+  schema?: ReactNode
+}
+
+/**
  * The shopper's cart as the Blocks theme's cart page blocks read it (`SectionMetadata.cartView`),
  * worked out by the storefront from its own cart, discount and shipping loaders.
  */

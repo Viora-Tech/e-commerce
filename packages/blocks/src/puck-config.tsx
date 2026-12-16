@@ -21,12 +21,11 @@ import { type BlocksKitProps, blocksKitSections } from './sections/blocks-kit'
 import type { MarketsLoader } from './sections/blocks-kit-chrome'
 import type { ProductDetailLoader } from './sections/blocks-kit-product'
 import type { ProductCountLoader } from './sections/blocks-kit-store'
-import {
-  type BlocksBrandLoader,
-  type BlocksMenuLoader,
-  type BlocksPoliciesLoader,
-  type BlocksThemeProps,
-  blocksThemeSections,
+import { type BlocksThemePageProps, blocksThemeWithPages } from './sections/blocks-pages'
+import type {
+  BlocksBrandLoader,
+  BlocksMenuLoader,
+  BlocksPoliciesLoader,
 } from './sections/blocks-theme'
 import { type CustomProps, customSections } from './sections/custom'
 import { type DynamicSection, dynamicSections, type SectionSettings } from './sections/dynamic'
@@ -105,6 +104,7 @@ export {
   type ZeroDriftProductProps,
 } from './sections/zero-drift-product'
 export type {
+  BlocksArticleView,
   BlocksBrowseView,
   BlocksCartView,
   CardCollection,
@@ -220,7 +220,7 @@ export type BlockProps = {
   KitProps &
   ReviewsWidgetProps &
   CustomProps &
-  BlocksThemeProps &
+  BlocksThemePageProps &
   BlocksKitProps &
   Record<DynamicSection | 'LiquidSection', SectionSettings>
 
@@ -331,7 +331,7 @@ export function createBlocksConfig(
           loadProduct: options.loadProduct,
           richtextExtensions: options.richtextExtensions,
         }) as unknown as Pick<Config<BlockProps>['components'], keyof CustomProps>),
-        ...(blocksThemeSections({
+        ...(blocksThemeWithPages({
           loadMenu: options.loadMenu,
           loadBrand: options.loadBrand,
           loadPolicies: options.loadPolicies,
@@ -340,8 +340,9 @@ export function createBlocksConfig(
           loadCollections: options.loadCollections,
           loadCollectionList: options.loadCollectionList,
           loadRecentlyViewed: options.loadRecentlyViewed,
+          loadArticles: options.loadArticles,
           richtextExtensions: options.richtextExtensions,
-        }) as unknown as Pick<Config<BlockProps>['components'], keyof BlocksThemeProps>),
+        }) as unknown as Pick<Config<BlockProps>['components'], keyof BlocksThemePageProps>),
         ...(blocksKitSections({
           loadReviews: options.loadReviews,
           loadProducts,

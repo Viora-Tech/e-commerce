@@ -73,6 +73,8 @@ type TemplateOptions = {
   productActions?: SectionMetadata['productActions']
   /** A collection or search listing, for the Blocks theme's collection and search blocks. */
   browseView?: SectionMetadata['browseView']
+  /** The open blog post, for the Blocks theme's blog post blocks. */
+  articleView?: SectionMetadata['articleView']
   /**
    * The cart for the Blocks theme's cart page blocks, loaded only when the template draws the
    * Blocks Cart page (the older cart section loads its own).
@@ -382,6 +384,7 @@ export async function renderTemplate(
     product: options.product,
     productActions: options.productActions,
     browseView: options.browseView,
+    articleView: options.articleView,
     cartView:
       options.loadCartView && visible.content.some((s) => s.type === 'BlocksMainCart')
         ? await options.loadCartView()
