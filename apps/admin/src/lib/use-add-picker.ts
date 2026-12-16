@@ -45,7 +45,8 @@ const BLOCKS_THEME_PARTS: ReadonlySet<string> = new Set([
 
 /** `section`: a "+ Add section" in Layers or on the canvas; `block`: "Add block" in a section. */
 export type PickerMode = 'section' | 'block'
-export type PickerTab = 'main' | 'apps'
+/** `saved`: the store's own saved sections (frame 89), on a page's "+" only. */
+export type PickerTab = 'main' | 'apps' | 'saved'
 
 type Options = {
   mode: PickerMode
@@ -66,6 +67,7 @@ type Owners = Record<string, { appId?: string; appName: string; appIcon?: string
 export function useAddPicker({ mode, tab, zone, group, index = 0 }: Options): PickerCategory[] {
   const copy = useCopy(customizeContent.addSection)
   const blockCopy = useCopy(customizeContent.addBlock)
+  const savedCopy = useCopy(customizeContent.mySections)
   const groups = useCopy(customizeContent.groups)
   const importedCopy = useCopy(themeImportContent.addPanel)
   const components = useCustomizePuck((s) => s.config.components)
@@ -115,6 +117,26 @@ export function useAddPicker({ mode, tab, zone, group, index = 0 }: Options): Pi
       byApp.set(app, group)
     }
     return [...byApp.values()]
+  }
+
+  if (tab === 'saved') {
+    return [
+      {
+        id: 'saved',
+        title: copy.tabs.saved,
+        items: saved.items.map((s) => ({
+          key: `saved:${s.id}`,
+          label: s.name,
+          description: savedCopy.savedOn(
+            formatPattern(s.createdAt, { day: 'numeric', month: 'short' }),
+          ),
+          type: s.block.type,
+          handle:
+            typeof s.block.props?.sectionType === 'string' ? s.block.props.sectionType : undefined,
+          add: { kind: 'saved', section: s },
+        })),
+      },
+    ]
   }
 
   if (mode === 'block') {
@@ -189,23 +211,6 @@ export function useAddPicker({ mode, tab, zone, group, index = 0 }: Options): Pi
     return c
   })
   out.push(...short.filter((c) => c.id === likely), ...short.filter((c) => c.id !== likely))
-  if (saved.items.length > 0) {
-    out.push({
-      id: 'mine',
-      title: copy.tabs.mine,
-      items: saved.items.map((s) => ({
-        key: `saved:${s.id}`,
-        label: s.name,
-        description: copy.preview.saved(
-          formatPattern(s.createdAt, { day: 'numeric', month: 'short' }),
-        ),
-        type: s.block.type,
-        handle:
-          typeof s.block.props?.sectionType === 'string' ? s.block.props.sectionType : undefined,
-        add: { kind: 'saved', section: s },
-      })),
-    })
-  }
   for (const id of BUILD) {
     const c = library.find(([k]) => k === id)?.[1]
     if (c) out.push(category(id, copy.build[id], c.components))

@@ -46,7 +46,7 @@ type SectionRowMenuProps = {
 /**
  * A Layers row's menu, from its ⋯ button or a right-click (Figma "Editor sidebars · Shopify copy",
  * frame 53): Rename, Duplicate, Copy and Paste after; under a line Move up, Move down, Hide (and
- * our own Move out and Save as my section); then Remove in red. Each item shows its keys.
+ * our own Move out and Save for reuse); then Remove in red. Each item shows its keys.
  */
 export default function SectionRowMenu({
   hidden,

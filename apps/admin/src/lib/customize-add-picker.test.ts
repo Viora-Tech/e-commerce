@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   filterCategories,
-  firstItem,
   type PickerCategory,
   pickerRows,
   readableType,
@@ -63,11 +62,6 @@ describe('add picker rows', () => {
     expect(stepRow(rows, 'c:banners', 1)).toBe('Hero')
     expect(stepRow(rows, 'c:imported', 1)).toBe('c:banners')
     expect(stepRow([], null, 1)).toBeNull()
-  })
-
-  it('previews the first item before the pointer reaches one', () => {
-    expect(firstItem(pickerRows(CATEGORIES, new Set(['text']), false))?.key).toBe('RichText')
-    expect(firstItem(pickerRows(CATEGORIES, new Set(), false))).toBeNull()
   })
 })
 

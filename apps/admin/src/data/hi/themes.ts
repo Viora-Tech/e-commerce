@@ -728,10 +728,39 @@ export default [
     cancel: 'रद्द करें',
     publish: 'पब्लिश करें',
   }),
+  translation(customizeContent.mySections, {
+    empty: 'अभी कोई सेव किया सेक्शन नहीं',
+    emptyHint:
+      'लेयर्स में किसी सेक्शन का मेन्यू खोलें और "दोबारा इस्तेमाल के लिए सेव करें" चुनें। वह यहाँ दिखेगा, किसी भी पेज पर जोड़ने के लिए तैयार।',
+    more: (name: string) => `${name} के और विकल्प`,
+    rename: 'नाम बदलें',
+    renameLabel: (name: string) => `${name} का नया नाम`,
+    renameFailed: 'सेक्शन का नाम नहीं बदला जा सका',
+    remove: 'हटाएँ',
+    removeTitle: (name: string) => `${name} हटाएँ?`,
+    removeBody: 'जिन पेजों पर इसकी कॉपी है, उन पर वह बनी रहेगी। इसे वापस नहीं लाया जा सकता।',
+    removed: 'सेक्शन हटाया गया',
+    removeFailed: 'सेक्शन नहीं हटाया जा सका',
+    loadFailed: 'सेव किए सेक्शन लोड नहीं हो सके',
+    added: (name: string) => `${name} जोड़ा गया`,
+    savedOn: (date: string) => `${date} को सेव किया`,
+  }),
+  translation(customizeContent.saveSection, {
+    title: 'दोबारा इस्तेमाल के लिए सेव करें',
+    description:
+      'इस सेक्शन की एक कॉपी रखें, जिसे किसी भी पेज पर फिर जोड़ सकें। बाद में कॉपी बदलने से वे पेज नहीं बदलते जिन पर यह पहले से है।',
+    name: 'नाम',
+    namePlaceholder: 'जैसे: गर्मियों का ऑफ़र बैनर',
+    cancel: 'रद्द करें',
+    confirm: 'सेक्शन सेव करें',
+    saving: 'सेव हो रहा है',
+    saved: (name: string) => `${name} सेव हुआ। "सेक्शन जोड़ें" में "सेव किए" के नीचे मिलेगा।`,
+    failed: 'सेक्शन सेव नहीं हो सका',
+  }),
   translation(customizeContent.addSection, {
     search: 'सेक्शन खोजें',
     searchBlocks: 'ब्लॉक खोजें',
-    tabs: { sections: 'सेक्शन', blocks: 'ब्लॉक', apps: 'ऐप', mine: 'मेरे सेक्शन' },
+    tabs: { sections: 'सेक्शन', blocks: 'ब्लॉक', apps: 'ऐप', saved: 'सेव किए' },
     tabsLabel: 'क्या जोड़ना है',
     toggleGroup: (name: string) => `${name} दिखाएँ या छिपाएँ`,
     empty: 'कोई सेक्शन नहीं मिला',
@@ -764,7 +793,7 @@ export default [
     },
     namesakes: {
       theme: 'आपकी थीम से',
-      saved: 'मेरे सेक्शन',
+      saved: 'सेव किए',
       types: {
         Video: 'हेडिंग और वीडियो',
         BlocksVideo: 'हेडिंग और वीडियो ब्लॉक',
@@ -782,8 +811,6 @@ export default [
       style: (style: string) => `${style} स्टाइल जोड़ें`,
       stylePicture: (label: string, style: string) => `${label}, ${style} स्टाइल`,
       imported: 'आपकी थीम का सेक्शन। यह थीम की अपनी सेटिंग से शुरू होता है।',
-      saved: (date: string) => `आपका सेव किया सेक्शन, ${date} का`,
-      hint: 'यहाँ देखने के लिए किसी सेक्शन पर पॉइंटर रखें।',
     },
     lands: {
       after: (name: string, where: string) => `${where}, ${name} के बाद जाएगा`,

@@ -3,8 +3,8 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { api } from './api-client'
 
 /**
- * "My sections" in the editor: one list per theme being edited, shared by the Add panel's tab
- * and the tree's "Save as my section", so a save shows in the tab at once. Loaded on first use;
+ * Saved sections in the editor: one list per theme being edited, shared by the Add panel's Saved
+ * tab and the tree's "Save for reuse", so a save shows in the tab at once. Loaded on first use;
  * `refresh` after any change. The server returns only what this theme can render: a section
  * holding an imported Shopify section stays with the theme it was saved from.
  */
@@ -67,6 +67,12 @@ export async function saveMySection(
     })
   }
   return saved
+}
+
+/** Renames a saved section; copies on pages keep their own names. */
+export async function renameMySection(id: string, name: string): Promise<void> {
+  await api.themes.customSections.rename({ id, name })
+  set({ ...state, items: state.items.map((s) => (s.id === id ? { ...s, name: name.trim() } : s)) })
 }
 
 /** Deletes a saved section. Pages already using a copy keep it. */

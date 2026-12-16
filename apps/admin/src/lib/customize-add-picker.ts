@@ -68,7 +68,7 @@ export type PickerRow =
       detail?: string | undefined
     }
 
-/** The words that tell namesakes apart: the store's own theme, My sections, then per type. */
+/** The words that tell namesakes apart: the store's own theme, Saved, then per type. */
 export type NamesakeWords = { theme: string; saved: string; types: Record<string, string> }
 
 /** What an item really is, for a search match whose name another match has too. */
@@ -158,10 +158,4 @@ export function stepRow(
   const at = rows.findIndex((r) => r.key === key)
   if (at < 0) return rows[step === 1 ? 0 : rows.length - 1]?.key ?? null
   return rows[(at + step + rows.length) % rows.length]?.key ?? null
-}
-
-/** The first item in the list, previewed before the pointer reaches one. */
-export function firstItem(rows: readonly PickerRow[]): PickerItem | null {
-  for (const row of rows) if (row.kind === 'item') return row.item
-  return null
 }

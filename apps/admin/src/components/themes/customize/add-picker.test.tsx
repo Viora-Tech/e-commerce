@@ -42,9 +42,11 @@ vi.mock('@commerce/blocks/puck', async (original) => ({
 const saved = vi.hoisted(() => ({
   state: { status: 'ready', items: [] as CustomSection[] },
 }))
+const mine = vi.hoisted(() => ({ rename: vi.fn(), remove: vi.fn() }))
 vi.mock('@/lib/customize-my-sections', () => ({
   useMySections: () => saved.state,
-  deleteMySection: vi.fn(),
+  deleteMySection: mine.remove,
+  renameMySection: mine.rename,
 }))
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
 vi.mock('sonner', () => ({ toast }))
@@ -160,13 +162,17 @@ describe('AddPicker (Figma 1231:163)', () => {
     expect(dispatch.mock.calls[0]?.[0]).toMatchObject({ type: 'insert', componentType: 'Hero' })
   })
 
-  it('previews the row under the pointer with its description and an Add button', async () => {
-    const { user } = setup()
+  it('shows the row under the pointer, then the arrow keys, in a side card (frame 86)', async () => {
+    const { user } = setup({ index: 0 })
+    expect(screen.queryByRole('complementary')).toBeNull()
     await user.click(category(G.text))
     await user.hover(row('Rich text'))
-    expect(screen.getByText(copy.descriptions.RichText ?? '')).toBeTruthy()
-    await user.click(screen.getByRole('button', { name: copy.add }))
-    expect(dispatch.mock.calls[0]?.[0]).toMatchObject({ componentType: 'RichText' })
+    expect(screen.getByRole('complementary', { name: 'Rich text' }).textContent).toContain(
+      copy.descriptions.RichText,
+    )
+    await user.hover(row('Hero'))
+    await user.keyboard('{ArrowUp}{ArrowDown}')
+    expect(screen.getByRole('complementary', { name: 'Hero' })).toBeTruthy()
   })
 
   it('adds a section in a style picked in the preview', async () => {
@@ -198,7 +204,7 @@ describe('AddPicker (Figma 1231:163)', () => {
     setup({ group: 'header', zone: 'header-zone', index: 0, count: 0 })
     expect(row('Announcement bar')).toBeTruthy()
     expect(findRow('Hero')).toBeNull()
-    expect(screen.queryByRole('button', { name: copy.tabs.mine })).toBeNull()
+    expect(screen.queryByRole('tab', { name: copy.tabs.saved })).toBeNull()
     expect(screen.getByText(copy.lands.first(copy.lands.where.header))).toBeTruthy()
   })
 
@@ -225,10 +231,11 @@ describe('AddPicker (Figma 1231:163)', () => {
     expect(dispatch.mock.calls[0]?.[0]).toMatchObject({ componentType: 'ReviewsWidget' })
   })
 
-  it('adds a fresh copy of a saved section from My sections', async () => {
+  it('adds a fresh copy of a saved section from the Saved tab (frame 89)', async () => {
     saved.state = { status: 'ready', items: [BANNER] }
     const { onDone, user } = setup()
-    await user.click(category(copy.tabs.mine))
+    await user.click(screen.getByRole('tab', { name: copy.tabs.saved }))
+    expect(screen.getByText(/^Saved \d+ Oct|^Saved Oct \d+/)).toBeTruthy()
     await user.click(row('Sale banner'))
     const [insert, replace] = dispatch.mock.calls.map(([action]) => action)
     expect(insert).toMatchObject({ type: 'insert', componentType: 'Hero', destinationIndex: 1 })
@@ -236,6 +243,25 @@ describe('AddPicker (Figma 1231:163)', () => {
     expect(replace.data.props.id).not.toBe('old-id')
     expect(toast.success).toHaveBeenCalledWith(customizeContent.mySections.added('Sale banner'))
     expect(onDone).toHaveBeenCalledTimes(1)
+  })
+
+  it('renames and deletes a saved section from its menu (frame 89)', async () => {
+    saved.state = { status: 'ready', items: [BANNER] }
+    const mineCopy = customizeContent.mySections
+    const { onDone, user } = setup()
+    await user.click(screen.getByRole('tab', { name: copy.tabs.saved }))
+    await user.click(screen.getByRole('button', { name: mineCopy.more('Sale banner') }))
+    await user.click(screen.getByRole('menuitem', { name: mineCopy.rename }))
+    const input = screen.getByRole('textbox', { name: mineCopy.renameLabel('Sale banner') })
+    await user.clear(input)
+    await user.type(input, 'Diwali banner{Enter}')
+    expect(mine.rename).toHaveBeenCalledExactlyOnceWith('s1', 'Diwali banner')
+    await user.click(screen.getByRole('button', { name: mineCopy.more('Sale banner') }))
+    await user.click(screen.getByRole('menuitem', { name: mineCopy.remove }))
+    expect(mine.remove).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: mineCopy.remove }))
+    expect(mine.remove).toHaveBeenCalledExactlyOnceWith('s1')
+    expect(onDone).not.toHaveBeenCalled()
   })
 
   it('stops offering sections on a full page until one is removed or hidden (Figma 698:92403)', () => {

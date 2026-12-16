@@ -514,14 +514,20 @@ export const customizeContent = {
     /** The ⋯ menu's keyboard-free reorder, beside drag (audit #196). */
     moveUpItem: 'Move up',
     moveDownItem: 'Move down',
-    saveAsSection: 'Save as my section',
+    saveAsSection: 'Save for reuse',
   },
+  /** The Add section popover's Saved tab (frame 89). */
   mySections: {
-    tab: 'My sections',
     empty: 'No saved sections yet',
     emptyHint:
-      'Build a section, open its menu in the Sections list and choose Save as my section. It shows up here, ready to add to any page.',
-    remove: (name: string) => `Delete ${name}`,
+      'Open a section’s menu in Layers and choose Save for reuse. It shows up here, ready to add to any page.',
+    more: (name: string) => `More for ${name}`,
+    rename: 'Rename',
+    renameLabel: (name: string) => `New name for ${name}`,
+    renameFailed: 'Could not rename the section',
+    remove: 'Delete',
+    removeTitle: (name: string) => `Delete ${name}?`,
+    removeBody: 'Pages that already have a copy keep it. This can’t be undone.',
     removed: 'Section deleted',
     removeFailed: 'Could not delete the section',
     loadFailed: 'Could not load your saved sections',
@@ -529,7 +535,7 @@ export const customizeContent = {
     savedOn: (date: string) => `Saved ${date}`,
   },
   saveSection: {
-    title: 'Save as my section',
+    title: 'Save for reuse',
     description:
       'Keep a copy of this section to add again on any page. Changing the copy later does not change pages that already use it.',
     name: 'Name',
@@ -537,7 +543,7 @@ export const customizeContent = {
     cancel: 'Cancel',
     confirm: 'Save section',
     saving: 'Saving',
-    saved: (name: string) => `${name} saved to My sections`,
+    saved: (name: string) => `${name} saved. Find it in Add section, under Saved.`,
     failed: 'Could not save the section',
   },
   /** "Add block" inside a section (Figma 696:87552). */

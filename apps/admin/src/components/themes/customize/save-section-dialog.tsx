@@ -24,7 +24,7 @@ type SaveSectionDialogProps = {
   onClose: () => void
 }
 
-/** "Save as my section": names a copy of the block and keeps it in the store's library. */
+/** "Save for reuse" (frame 89): names a copy of the block and keeps it in the store's library. */
 export default function SaveSectionDialog({ block, defaultName, onClose }: SaveSectionDialogProps) {
   // Hooks
   const copy = useCopy(customizeContent.saveSection)

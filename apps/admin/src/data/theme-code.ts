@@ -130,7 +130,7 @@ export const themeCodeContent = {
   problems: { heading: 'Problems' },
   locked: {
     title: (name: string) => `${name} is part of the ${siteConfig.brand.name} library`,
-    body: `This section is part of the ${siteConfig.brand.name} library. Its code is not editable — change it with its settings in the theme editor, or add it to a page and save it to My sections to make your own copy.`,
+    body: `This section is part of the ${siteConfig.brand.name} library. Its code is not editable — change it with its settings in the theme editor, or add it to a page and choose Save for reuse in its menu to make your own copy.`,
     usedOn: (where: string) => `Used on: ${where}`,
     unused: 'Not used on any page of this theme yet',
     updates: `Updates: improved by ${siteConfig.brand.name}, applied automatically`,

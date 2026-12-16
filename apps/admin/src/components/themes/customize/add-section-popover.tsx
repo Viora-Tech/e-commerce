@@ -119,16 +119,13 @@ export default function AddSectionPopover({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger render={trigger} />
-      {/* Sections: 40rem beside the list (frame 15); blocks: 17rem under the row (frame 16). */}
+      {/* Sections beside the row with the side card next to them (frame 86); blocks under it. */}
       <PopoverContent
         align="start"
         side={slot ? 'bottom' : 'right'}
         sideOffset={slot ? 4 : 12}
         collisionPadding={16}
-        className={cn(
-          'gap-0 overflow-hidden p-0',
-          slot ? 'w-68 max-w-[calc(100vw-2rem)]' : 'w-[min(40rem,calc(100vw-2rem))]',
-        )}
+        className={cn('max-w-[calc(100vw-2rem)] gap-0 p-0', slot ? 'w-68' : 'w-72')}
       >
         <AddPicker
           mode={slot ? 'block' : 'section'}

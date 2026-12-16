@@ -3,8 +3,8 @@ export const addSectionContent = {
   addSection: {
     search: 'Search sections',
     searchBlocks: 'Search blocks',
-    /** The popover's tabs: Sections | Apps, or Blocks | Apps inside a section. */
-    tabs: { sections: 'Sections', blocks: 'Blocks', apps: 'Apps', mine: 'My sections' },
+    /** The popover's tabs: Sections | Apps | Saved, or Blocks | Apps inside a section. */
+    tabs: { sections: 'Sections', blocks: 'Blocks', apps: 'Apps', saved: 'Saved' },
     tabsLabel: 'What to add',
     toggleGroup: (name: string) => `Show or hide ${name}`,
     empty: 'No sections match',
@@ -43,7 +43,7 @@ export const addSectionContent = {
     /** A few words after the name of a search match that shares it with another one. */
     namesakes: {
       theme: 'From your theme',
-      saved: 'My sections',
+      saved: 'Saved',
       types: {
         Video: 'Heading and video',
         BlocksVideo: 'Heading and video blocks',
@@ -62,8 +62,6 @@ export const addSectionContent = {
       style: (style: string) => `Add the ${style} style`,
       stylePicture: (label: string, style: string) => `${label}, ${style} style`,
       imported: "A section from your theme. It starts with the theme's own settings.",
-      saved: (date: string) => `Your saved section, from ${date}`,
-      hint: 'Point at a section to see it here.',
     },
     /** Where the new section goes, under the list (Figma 1231:163). */
     lands: {
