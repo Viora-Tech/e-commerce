@@ -89,6 +89,12 @@ export const TITLE_SIZE = {
   large: 'text-3xl! md:text-4xl!',
   /** The theme's own section heading size. */
   heading: 'text-2xl leading-[1.2]! text-balance',
+  /** The Heading block's big and tight look. */
+  tight:
+    'text-[clamp(1.875rem,1.3rem+2.5vw,3.5rem)]! leading-[1.1]! font-bold! tracking-[-0.03em]! normal-case! text-balance',
+  /** Beside a gallery: a little smaller, closer together. */
+  buyBox:
+    'm-0! text-[clamp(1.75rem,1.25rem+1.7vw,3rem)]! leading-[1.06]! font-bold! tracking-[-0.035em]! normal-case!',
 }
 
 export const PDP_PRICE = {
@@ -144,6 +150,8 @@ export const BUY = {
 /** A sold out product's signup panel (the app's form is styled from here, by place). */
 export const NOTIFY = {
   root: 'grid gap-6 rounded-(--radius) border border-solid border-(--border) bg-(--background) p-6 [&_form]:m-0 [&_form]:grid [&_form]:gap-3 [&_form_label]:text-[0.8125rem] [&_form_label]:font-semibold [&_form>div]:grid [&_form>div]:gap-3 [&_form>div>div]:grid [&_form>div>div]:min-w-0 [&_form>div>div]:gap-1 [&_input:not([type=checkbox])]:w-full! [&_input:not([type=checkbox])]:min-w-0 [&_input:not([type=checkbox])]:rounded-(--radius)! [&_input:not([type=checkbox])]:border! [&_input:not([type=checkbox])]:border-solid! [&_input:not([type=checkbox])]:border-(--border)! [&_input:not([type=checkbox])]:bg-(--background)! [&_input:not([type=checkbox])]:p-3! [&_input:not([type=checkbox])]:text-base! [&_form>button]:w-full [&_form>p]:m-0 [&_form>p]:text-xs [&_form>p]:text-(--muted-foreground)',
+  compact:
+    'gap-2! rounded-[calc(var(--radius)*1.5)] bg-(--muted) p-4! [&_p]:text-sm [&_p:first-of-type]:text-lg [&_p:first-of-type]:leading-[1.2]',
   head: 'grid gap-2',
   chip: 'inline-flex items-center gap-1.5 justify-self-start rounded-full bg-[color-mix(in_srgb,#b3261e_14%,transparent)] px-2.5 py-1 font-(family-name:--font-heading) text-[0.6875rem] font-semibold tracking-[0.08em] whitespace-nowrap text-[#b3261e] uppercase',
   dot: 'size-1.5 shrink-0 rounded-full bg-current',

@@ -10,11 +10,9 @@ export const BRAND_TILE = {
 const EDGE =
   "motion-reduce:before:hidden motion-reduce:after:hidden before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:z-[2] before:w-[14%] before:backdrop-blur-[0.3125rem] before:[mask-image:linear-gradient(90deg,#000,transparent)] before:content-[''] after:pointer-events-none after:absolute after:inset-y-0 after:right-0 after:z-[2] after:w-[14%] after:backdrop-blur-[0.3125rem] after:[mask-image:linear-gradient(-90deg,#000,transparent)] after:content-['']"
 
-/** A moving row that fades and blurs into both sides; standing still, it wraps in the middle. */
+/** A moving row that fades and blurs into both sides; standing still, it is one row to scroll. */
 export const SOFT_EDGES = {
   root: `relative motion-safe:[mask-image:linear-gradient(to_right,transparent,#000_8%,#000_92%,transparent)] ${EDGE}`,
-  still:
-    'motion-reduce:shrink motion-reduce:flex-wrap motion-reduce:justify-center motion-reduce:pr-0',
 }
 
 /** Only the last 2rem of each side fade, with no blur, moving or standing still. */

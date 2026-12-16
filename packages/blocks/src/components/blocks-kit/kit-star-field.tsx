@@ -26,7 +26,7 @@ export default function KitStarField() {
       ref={canvas}
       data-slot="stars"
       aria-hidden
-      className="pointer-events-none absolute inset-0 size-full"
+      className="pointer-events-none absolute inset-0 size-full!"
     />
   )
 }

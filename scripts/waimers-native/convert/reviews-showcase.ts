@@ -11,12 +11,14 @@
  * Sizes from `section-reviews-showcase.css`: 40 px under the heading (32 on a phone), 48 px between
  * the photos (1.05 parts) and the wall (1 part).
  */
-import { button, type Ctx, type LiquidProps, type Node, scheme, space } from './kit'
+import { button, type Ctx, kicker, type LiquidProps, type Node, scheme, space } from './kit'
 
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
 const num = (v: unknown, fallback: number) => (typeof v === 'number' ? v : fallback)
 /** The wall's part of the 1440 px page box beside the photos. */
 const WALL_WIDTH = 636
+/** The score in its largest size, the number and the stars as two blocks side by side. */
+const SCORE = { source: 'store', size: 'huge', alignment: 'left' }
 
 export function reviewsShowcase(p: LiquidProps, ctx: Ctx): Node {
   const { n } = ctx
@@ -50,6 +52,7 @@ export function reviewsShowcase(p: LiquidProps, ctx: Ctx): Node {
     speed: num(p.speed, 70),
     showProduct: p.show_product !== false,
     showPhoto: true,
+    raised: true,
   })
   return n(
     'KitSection',
@@ -63,31 +66,66 @@ export function reviewsShowcase(p: LiquidProps, ctx: Ctx): Node {
     },
     [
       n('BlocksGroup', { _name: 'Reviews', gap: 40, phoneGap: 32 }, [
-        n('BlocksGroup', { _name: 'Heading', align: 'center', gap: 16 }, [
-          ...(eyebrow ? [n('BlocksBadge', { text: eyebrow, variant: 'pill' })] : []),
-          n('KitRating', {
-            source: 'store',
-            size: 'huge',
-            alignment: 'center',
-            countText: text(p.heading) || 'From [count] reviews',
-          }),
-          n('KitReviewers', { limit: 6 }),
-          ...(actions.length
-            ? [
-                n(
-                  'BlocksGroup',
-                  {
-                    _name: 'Buttons',
-                    direction: 'row',
-                    justify: 'center',
-                    gap: 12,
-                    mobileWidth: 'fill',
-                    padding: { top: 8, bottom: 0, left: 0, right: 0 },
-                  },
-                  actions,
-                ),
-              ]
-            : []),
+        n('BlocksGroup', { _name: 'Heading', gap: 8, mobileWidth: 'fill' }, [
+          ...(eyebrow ? [kicker(ctx, eyebrow)] : []),
+          n(
+            'BlocksGroup',
+            {
+              _name: 'Score and buttons',
+              direction: 'row',
+              align: 'end',
+              gap: 40,
+              phoneGap: 8,
+              mobileWidth: 'fill',
+            },
+            [
+              n(
+                'BlocksGroup',
+                {
+                  _name: 'Score',
+                  direction: 'row',
+                  align: 'end',
+                  gap: 40,
+                  phoneGap: 16,
+                  stackOnPhone: false,
+                  width: 'fill',
+                  mobileWidth: 'fill',
+                },
+                [
+                  n('KitRating', { ...SCORE, part: 'number' }),
+                  n('BlocksGroup', { _name: 'Stars and reviewers', gap: 8 }, [
+                    n('KitRating', {
+                      ...SCORE,
+                      part: 'stars',
+                      countText: text(p.heading) || 'From [count] reviews',
+                    }),
+                    n('BlocksGroup', { _name: 'Reviewers', showOn: 'tabletUp' }, [
+                      n('KitReviewers', { limit: 6, alignment: 'left' }),
+                    ]),
+                  ]),
+                ],
+              ),
+              n('BlocksGroup', { _name: 'Reviewers on a phone', showOn: 'phone' }, [
+                n('KitReviewers', { limit: 6, alignment: 'left' }),
+              ]),
+              ...(actions.length
+                ? [
+                    n(
+                      'BlocksGroup',
+                      {
+                        _name: 'Buttons',
+                        direction: 'row',
+                        justify: 'end',
+                        gap: 12,
+                        keepWidth: true,
+                        mobileWidth: 'fill',
+                      },
+                      actions,
+                    ),
+                  ]
+                : []),
+            ],
+          ),
         ]),
         photos
           ? n(
@@ -101,7 +139,7 @@ export function reviewsShowcase(p: LiquidProps, ctx: Ctx): Node {
               },
               [
                 n('BlocksGroup', { _name: 'Photos', width: 'fill', mobileWidth: 'fill' }, [
-                  n('KitReviewPhotos', { limit: 10 }),
+                  n('KitReviewPhotos', { limit: 10, seconds: 8, raised: true }),
                 ]),
                 n(
                   'BlocksGroup',

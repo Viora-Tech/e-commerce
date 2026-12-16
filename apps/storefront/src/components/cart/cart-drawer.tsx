@@ -54,10 +54,11 @@ export default function CartDrawer({ freeShippingBar, orderNote }: CartDrawerPro
       e.preventDefault()
       open()
     }
-    document.addEventListener('click', onClick)
+    // Capture: the theme editor's canvas opens any other link's page itself (`liquid-design-mode.tsx`).
+    document.addEventListener('click', onClick, true)
     window.addEventListener(CART_ADDED_EVENT, open)
     return () => {
-      document.removeEventListener('click', onClick)
+      document.removeEventListener('click', onClick, true)
       window.removeEventListener(CART_ADDED_EVENT, open)
     }
   }, [])

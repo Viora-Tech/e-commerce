@@ -149,6 +149,8 @@ export function createOwnCanvas({ token, refresh, timing, imported = false }: Ow
         return
       }
       done()
+      // Carousels count their slides on a resize: a slide just added or removed changes the dots.
+      window.dispatchEvent(new Event('resize'))
       awaitRefresh.delete(sectionId)
       timing({
         type: 'theme-design:timing',

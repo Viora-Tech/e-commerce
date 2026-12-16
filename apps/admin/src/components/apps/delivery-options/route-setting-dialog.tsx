@@ -17,6 +17,7 @@ import { toast } from 'sonner'
 import ChoiceField from '@/components/apps/gst-invoices/choice-field'
 import MoneyInput from '@/components/fields/money-input'
 import SwitchRow from '@/components/fields/switch-row'
+import ConfirmDialog from '@/components/layout/confirm-dialog'
 import DialogContent from '@/components/layout/dialog-content'
 import DialogFooter from '@/components/layout/dialog-footer'
 import DialogHeader from '@/components/layout/dialog-header'
@@ -89,6 +90,7 @@ export default function RouteSettingDialog({
   // Hooks
   const copy = useCopy(deliveryOptionsContent)
   const [draft, setDraft] = useState<Draft>(() => draftOf(current))
+  const [confirming, setConfirming] = useState(false)
   /** Which action is running, so only its button spins. */
   const [busy, setBusy] = useState<'save' | 'remove' | null>(null)
 
@@ -254,7 +256,7 @@ export default function RouteSettingDialog({
             <Button
               variant="ghost"
               className="mr-auto"
-              onClick={handleRemove}
+              onClick={() => setConfirming(true)}
               disabled={busy !== null}
               loading={busy === 'remove'}
             >
@@ -275,6 +277,15 @@ export default function RouteSettingDialog({
           </Button>
         </DialogFooter>
       </DialogContent>
+      <ConfirmDialog
+        tone="destructive"
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={d.removeTitle}
+        body={d.removeBody}
+        confirmLabel={d.remove}
+        onConfirm={handleRemove}
+      />
     </Dialog>
   )
 }

@@ -5,7 +5,7 @@ import { blocksCardContent as copy } from '../../data/blocks-theme-card'
 import { trackCommerce, useStoreActions } from '../../store-actions'
 import BlocksCardHint from './blocks-card-hint'
 import { cardProductOf, useCardScope } from './blocks-card-scope'
-import { QUICK_ADD } from './blocks-card-styles'
+import { BOXED, QUICK_ADD } from './blocks-card-styles'
 import { BK, BUTTON } from './blocks-theme-styles'
 
 type BlocksCardQuickAddProps = {
@@ -81,7 +81,12 @@ export default function BlocksCardQuickAdd({
   if (!product) return null
 
   // Render logic
-  const look = variant === 'dark' ? QUICK_ADD.dark : (BUTTON[variant] ?? BUTTON.outline)
+  // In a box the card gives the button its look, so the two never set the same thing.
+  const look = scope.boxed
+    ? BOXED.button
+    : variant === 'dark'
+      ? QUICK_ADD.dark
+      : (BUTTON[variant] ?? BUTTON.outline)
   const extra = `${size === 'tall' ? ` ${QUICK_ADD.tall}` : ''}${caps ? ` ${QUICK_ADD.caps}` : ''}`
   const classes = `${BUTTON.base} ${look} ${BK.focus} ${width === 'fill' ? QUICK_ADD.fill : ''}${extra}`
   const sample = product === 'sample'
@@ -92,7 +97,10 @@ export default function BlocksCardQuickAdd({
   const words = state === 'idle' && label.trim() ? label : LABEL[state]
 
   return (
-    <div data-block-id={blockId} className={QUICK_ADD.wrap}>
+    <div
+      data-block-id={blockId}
+      className={scope.boxed ? `${QUICK_ADD.wrap} ${BOXED.add}` : QUICK_ADD.wrap}
+    >
       {choose ? (
         <a href={`/products/${product.handle}`} className={classes} data-slot="button">
           {opens ? copy.badge.preorder : copy.quickAdd.choose}

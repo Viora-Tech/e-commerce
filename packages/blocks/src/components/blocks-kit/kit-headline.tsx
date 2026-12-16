@@ -34,7 +34,7 @@ export default function KitHeadline({ id, text, words, size, look }: KitHeadline
     <h2
       data-block-id={id}
       data-heading-no-mask=""
-      className={`${HEADLINE.box} ${look ? headingType('h2', look) : (HEADLINE.size[size] ?? HEADLINE.size.big)}`}
+      className={`${HEADLINE.box} ${look ? headingType('h1', look) : (HEADLINE.size[size] ?? HEADLINE.size.big)}`}
     >
       {before}
       {mark ? (

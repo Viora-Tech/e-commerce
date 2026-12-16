@@ -9,7 +9,7 @@ export type BlocksTextProps = {
   /** Typography preset; Paragraph (muted body copy, the footer's tagline) by default. */
   preset?: TypePreset | undefined
   /** Paragraph colour: soft (the muted text colour, the default), the text colour the accent or a mix. */
-  tone?: 'muted' | 'full' | 'accent' | 'tint' | undefined
+  tone?: 'muted' | 'full' | 'accent' | 'tint' | 'faint' | undefined
   /** A paragraph's size: larger, small spaced capitals, or smaller bold ones. */
   look?: keyof typeof TEXT_LOOK | undefined
   /** A small dot in its colour before the words, breathing slowly. */
@@ -23,6 +23,8 @@ const TONE = {
   muted: '',
   full: 'text-(--foreground)',
   accent: 'text-(--primary)',
+  /** Quieter than soft, for a date or a small label. */
+  faint: 'text-[color-mix(in_srgb,var(--muted-foreground)_75%,var(--background))]',
   /** The text colour with a third of the accent in it. */
   tint: 'text-[color-mix(in_oklab,var(--primary)_35%,var(--foreground))]',
 }

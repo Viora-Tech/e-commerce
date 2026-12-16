@@ -55,13 +55,21 @@ const TIGHT_SIZE: Partial<Record<TypePreset, string>> = {
   h4: `${SMALL} text-base! leading-[1.35]!`,
 }
 const LARGER = `${TIGHT} text-[clamp(2.25rem,1.4rem+3.6vw,5rem)]! leading-[1.1]!`
+const SMALLER = `${TIGHT} text-[clamp(1.75rem,1.3rem+2vw,3rem)]! leading-[1.2]!`
 
-export type HeadingLook = 'tight' | 'tightLarge'
+export type HeadingLook = 'tight' | 'tightLarge' | 'tightSmall' | 'cardName'
+/** A name on a card: bold as Heading 3, lighter as the rest. */
+const CARD_NAME = {
+  bold: 'text-xl! leading-[1.2]! font-bold! tracking-[-0.02em]! normal-case!',
+  light: 'text-xl! leading-[1.2]! font-semibold! tracking-[-0.015em]! normal-case!',
+}
 
 /** A heading's type: its preset, in the look chosen for it (none keeps the preset as it was). */
 export function headingType(preset: TypePreset, look: unknown): string {
   const base = `${BK.heading} ${HEADING_SIZE[preset]}`
+  if (look === 'cardName') return `${base} ${preset === 'h3' ? CARD_NAME.bold : CARD_NAME.light}`
   if (look === 'tightLarge') return `${base} ${LARGER}`
+  if (look === 'tightSmall') return `${base} ${SMALLER}`
   if (look === 'tight' && TIGHT_SIZE[preset]) return `${base} ${TIGHT_SIZE[preset]}`
   return base
 }

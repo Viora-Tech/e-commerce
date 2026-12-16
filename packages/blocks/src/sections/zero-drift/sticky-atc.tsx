@@ -1,5 +1,6 @@
 import type { ComponentConfig } from '@puckeditor/core'
 import type { ReactNode } from 'react'
+import { GLASS_BAR } from '../../components/blocks-kit/product-page-styles'
 import ProductSectionHint from '../../components/sections/zero-drift/product-section-hint'
 import StickyAtc from '../../components/sticky-atc'
 import { stickyAtcContent as copy } from '../../data/zero-drift/sticky-atc'
@@ -8,6 +9,7 @@ import { inlineText } from '../inline-fields'
 
 export type StickyAtcProps = {
   placement: 'corner' | 'bar'
+  look?: 'solid' | 'glass' | undefined
   /** Inline copy: a string, or Puck's inline editor node on the canvas. */
   addLabel: ReactNode
   soldOutLabel: ReactNode
@@ -24,16 +26,18 @@ export function stickyAtcSection(): ComponentConfig {
     label: copy.label,
     fields: {
       placement: { type: 'select', label: copy.placementLabel, options: copy.placements },
+      // Added later with no default: a bar saved before it stays solid.
+      look: { type: 'select', label: copy.lookLabel, options: copy.looks, unset: 'solid' },
       addLabel: inlineText(copy.addLabelField),
       soldOutLabel: inlineText(copy.soldOutLabelField),
     },
     defaultProps: { ...copy.defaults },
-    render: ({ puck, placement, addLabel, soldOutLabel }) => {
+    render: ({ puck, placement, look, addLabel, soldOutLabel }) => {
       const meta = (puck?.metadata ?? {}) as SectionMetadata
       // Like the other product sections: nothing on the storefront, a hint in the editor.
       if (!meta.product)
         return puck?.isEditing ? <ProductSectionHint text={copy.noProduct} /> : null
-      return (
+      const bar = (
         <StickyAtc
           product={meta.product}
           placement={placement === 'bar' ? 'bar' : 'corner'}
@@ -43,6 +47,7 @@ export function stickyAtcSection(): ComponentConfig {
           preview={puck?.isEditing === true}
         />
       )
+      return look === 'glass' ? <div className={GLASS_BAR}>{bar}</div> : bar
     },
   } as ComponentConfig
 }

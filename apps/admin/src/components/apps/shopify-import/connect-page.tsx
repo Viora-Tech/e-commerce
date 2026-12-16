@@ -14,6 +14,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import LoadFailedState from '@/components/apps/shared/load-failed-state'
+import ConfirmDialog from '@/components/layout/confirm-dialog'
 import DataCard from '@/components/layout/data-card'
 import DataCardSkeleton from '@/components/layout/data-card-skeleton'
 import { appsContent } from '@/data/apps'
@@ -49,6 +50,7 @@ export default function ConnectPage() {
   const [connection, setConnection] = useState<Connection | undefined>(undefined)
   const [chosen, setChosen] = useState<ImportResource[]>([...IMPORT_RESOURCES])
   const [busy, setBusy] = useState(false)
+  const [confirming, setConfirming] = useState(false)
   const [includeUnused, setIncludeUnused] = useState(false)
   const [checks, setChecks] = useState<PreflightCheck[]>([])
   /** The connection read failed: Try again, not the connect form (it may be connected). */
@@ -107,6 +109,8 @@ export default function ConnectPage() {
       await api.shopifyImport.disconnect()
       setConnection(null)
       toast.success(copy.disconnected)
+    } catch (err) {
+      toast.error(errorText(err, copy.disconnectFailed))
     } finally {
       setBusy(false)
     }
@@ -202,7 +206,7 @@ export default function ConnectPage() {
               type="button"
               variant="outline"
               size="sm"
-              onClick={handleDisconnect}
+              onClick={() => setConfirming(true)}
               disabled={busy}
             >
               {copy.disconnect}
@@ -272,6 +276,15 @@ export default function ConnectPage() {
           {copy.preview}
         </Button>
       </div>
+      <ConfirmDialog
+        tone="destructive"
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={copy.disconnectTitle}
+        body={copy.disconnectBody}
+        confirmLabel={copy.disconnect}
+        onConfirm={handleDisconnect}
+      />
     </div>
   )
 }

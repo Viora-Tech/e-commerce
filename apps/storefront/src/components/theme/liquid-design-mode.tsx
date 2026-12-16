@@ -13,6 +13,7 @@ import {
 import { THEME_PREVIEW_PARAM } from '@commerce/core/theme-preview'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useTransition } from 'react'
+import { isOpeningTab, openTabsAround } from '@/lib/design-open-tab'
 import { createReveal } from '@/lib/design-reveal'
 import { createEmptyPage } from '@/lib/liquid-design-empty'
 import { designFrameHref } from '@/lib/liquid-design-links'
@@ -46,6 +47,19 @@ type LiquidDesignModeProps = {
    */
   own?: boolean | undefined
 }
+
+/**
+ * An empty column draws nothing on the store; here it gets a dashed box, so it can be seen and
+ * clicked. Whole class strings, so Tailwind finds them.
+ */
+const EMPTY_COLUMNS = [
+  '[&_[data-slot=columns]_[data-slot=group]:not(:has([data-block-id]))]:min-h-24',
+  '[&_[data-slot=columns]_[data-slot=group]:not(:has([data-block-id]))]:rounded-lg',
+  '[&_[data-slot=columns]_[data-slot=group]:not(:has([data-block-id]))]:outline-1',
+  '[&_[data-slot=columns]_[data-slot=group]:not(:has([data-block-id]))]:-outline-offset-1',
+  '[&_[data-slot=columns]_[data-slot=group]:not(:has([data-block-id]))]:outline-dashed',
+  '[&_[data-slot=columns]_[data-slot=group]:not(:has([data-block-id]))]:outline-current/30',
+]
 
 const EDITABLE_TAGS = new Set(['input', 'textarea', 'select'])
 
@@ -100,6 +114,7 @@ export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDes
     if (!token || window.parent === window) return
     // Our own theme mounts this on every preview page: only Customize's canvas frame turns it on.
     if (own && query.get(THEME_DESIGN_MODE_PARAM) !== '1') return
+    document.body.classList.add(...EMPTY_COLUMNS)
     let known = new Map<string, string>()
     let selected: DesignModeSelection = null
     let inspector = true
@@ -173,6 +188,12 @@ export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDes
     const scrollToOwn = (next: DesignModeSelection) => {
       if (!next) return reveal.stop()
       if (next.sectionId === selected?.sectionId && next.blockId === selected.blockId) return
+      if (next.blockId)
+        openTabsAround(
+          document.querySelector(
+            `[id="shopify-section-${CSS.escape(next.sectionId)}"] [data-block-id="${CSS.escape(next.blockId)}"]`,
+          ),
+        )
       reveal.to(
         () => outlineTarget(document, next.sectionId, next.blockId, clicked),
         Boolean(next.blockId) && next.blockId !== next.sectionId,
@@ -255,7 +276,7 @@ export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDes
     // First, before the page's own handlers (window, capture): a click on something not yet
     // selected only selects it, and nothing on the page sees it (Shopify's first click).
     const handleSelectClick = (event: MouseEvent) => {
-      if (inOverlay(event.target)) return
+      if (inOverlay(event.target) || isOpeningTab()) return
       const target = pointedElement(event)
       const hit = clickTarget(target, signatures)
       if (clickIntent(hit, selected, inspector) !== 'select' || !hit) return
@@ -353,6 +374,7 @@ export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDes
       reveal.stop()
       overlay.destroy()
       emptyPage?.destroy()
+      document.body.classList.remove(...EMPTY_COLUMNS)
     }
   }, [adminOrigin, own, router])
   useEffect(() => {

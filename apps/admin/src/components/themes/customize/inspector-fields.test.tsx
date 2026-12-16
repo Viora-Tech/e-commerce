@@ -12,6 +12,9 @@ const puck = {
   config: {
     components: {
       Hero: { fields: { settings: SETTINGS, heading: { type: 'text' } } },
+      BlocksButton: {
+        fields: { label: { type: 'text' }, caps: { type: 'radio' }, glow: { type: 'radio' } },
+      },
       RichText: { fields: { text: { type: 'textarea' } } },
       BlocksFaq: {
         fields: {
@@ -30,6 +33,14 @@ const puck = {
 vi.mock('@/lib/customize-puck', async (original) => ({
   ...(await original<typeof import('@/lib/customize-puck')>()),
   useCustomizePuck: (select: (s: typeof puck) => unknown) => select(puck),
+}))
+
+vi.mock('./panels/block-panel', () => ({
+  default: ({ type, fields }: { type: string; fields: Record<string, unknown> }) => (
+    <p>
+      {type} panel: {Object.keys(fields).join(', ')}
+    </p>
+  ),
 }))
 
 vi.mock('./section-box-field', () => ({
@@ -79,6 +90,23 @@ describe('InspectorFields', () => {
       '[animation]',
       '[padding]',
     ])
+  })
+
+  it("starts with a block's own short panel, the rest folded under More settings", async () => {
+    puck.selectedItem = { type: 'BlocksButton', props: { id: 'button-1' } } as never
+    expect(draw(['label', 'caps', 'glow'])).toEqual([])
+    expect(screen.getByText('BlocksButton panel: label, caps, glow')).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'More settings' }))
+    expect(screen.getAllByTestId('field').map((el) => el.textContent)).toEqual(['caps', 'glow'])
+  })
+
+  it('opens More settings for a canvas click on a field inside it', async () => {
+    puck.selectedItem = { type: 'BlocksButton', props: { id: 'button-1' } } as never
+    draw(['label', 'caps'])
+    await act(async () =>
+      requestFieldFocus({ blockId: 'button-1', field: 'caps', focus: false, pickImage: false }),
+    )
+    expect(screen.getByTestId('field').textContent).toBe('caps')
   })
 
   it('folds a titled group, remembers it for the type, and opens it for a canvas click', async () => {

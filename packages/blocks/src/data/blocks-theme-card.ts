@@ -38,6 +38,7 @@ export const blocksCardContent = {
     blend: 'Blend white photo backgrounds',
     gap: 'Space between blocks',
     even: 'As tall as its row',
+    boxed: 'In a box of its own',
     reserve: 'Always keep room for two lines',
     hideBrand: 'Leave the brand out of the name',
     saving: 'Show the percentage saved',

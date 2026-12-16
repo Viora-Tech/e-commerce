@@ -223,6 +223,76 @@ the GPU work below showed up as choppy scrolling, menus and drawers (November 20
    on table rows (`tr` cannot be contained), so a list that must render hundreds of rows uses a
    virtualiser instead.
 
+## UI polish
+
+Check these before calling a screen done, in the admin, the storefront and theme blocks. They come
+from two posts the owner picked on 16 Dec 2026
+([17 polish tips](https://www.instagram.com/p/Dg2mDu4Rx75/),
+[10 transitions](https://www.instagram.com/p/Dg_YniKNg2k/)), corrected where a tip was only half
+right. The `ui-polish` sweep (`docs/guardrails.md`) checks the ones marked *checked*.
+
+### Layout and type
+
+1. **Few alignment lines.** Icon, title, text and button in one card share one left edge. A new
+   edge needs a reason.
+2. **A highlight sticks out, its text does not move.** The background of a selected or hovered row
+   extends past the text, so its label stays in line with the rows around it.
+3. **Button labels stay on one line** (`whitespace-nowrap`). If it does not fit, shorten the label
+   or stack the buttons; Hindi labels are longer, so check them too.
+4. **Nothing scrolls sideways** at 20rem wide. Text people type (URLs, emails, SKUs) gets
+   `wrap-anywhere`, flex children get `min-w-0`. A wide table scrolls inside its own box.
+5. **No thin text.** Weight 400 or more everywhere; `font-thin`, `font-extralight` and
+   `font-light` are not used (*checked*). A merchant's own font choice in a theme is theirs.
+6. **0 and O look different in codes** people read or type out (coupon, gift card, OTP, SKU,
+   tracking number). In the admin use `font-mono`: Geist Mono marks its 0, and Plus Jakarta Sans has
+   no slashed zero, so `slashed-zero` does nothing there. In a theme, `slashed-zero` works only if
+   the shop's font has the feature. Not in prices.
+7. **Hang the quote mark** of a large quote outside the text edge, so the words line up with what is
+   above and below. Where there is no room beside it (phones), leave it inside.
+8. **Screen heights.** `svh` for a hero or first screen, so the button is visible with the browser
+   bar showing and nothing jumps. `dvh` for drawers, editors and app panels that must fill what is
+   visible. Never `h-screen` or `100vh` in a class (*checked*).
+
+### Colour
+
+9. **Our tokens first.** Status, text, border and surface colours come from the design tokens or the
+   theme's settings, never a stock green or red. (`hardcoded-colours` sweep.)
+10. **Shades keep the hue of what they sit on.** On a coloured card, borders, muted text and
+    buttons are lighter or darker shades of that colour, not grey. The admin is neutral on purpose.
+11. **Shadows on a coloured surface take its hue**, darker. Plain black at low opacity is right on
+    white, grey and black.
+12. **Ease a gradient over a picture.** A two-stop fade shows a hard band where it ends; add two or
+    three stops in between, and check the text on it still reads.
+13. **Fade overlapping things as one group.** Put `opacity` on the parent of stacked avatars or
+    pictures, not on each one, or they show through each other.
+
+### Meaning and access
+
+14. **Say it in words, not only colour.** "Past due" with an icon, not a red date. The same for
+    stock, payment and delivery states.
+15. **Keep the focus ring.** `outline-none` only with a visible `focus-visible` style, or
+    `focus-within` on the box around a field. Tab through the screen once.
+16. **Every public page has its own title, description and share picture.** No framework default.
+
+### Transitions
+
+Everything here also follows "Motion" and "Smooth UI" above: `transform`, `opacity` or `clip-path`,
+under 300ms, and no movement under reduced motion.
+
+| Transition | Rule |
+| --- | --- |
+| Menu grows from its button | Always. `motion-popup` already does it. |
+| Smooth movement | Aim for the screen's own rate, 60 fps or more. 24 fps is not a target. |
+| Switch | The knob may stretch a little while it slides and lands round (`scale`, not `width`). |
+| Tab pill | The marker glides between tabs: front edge first, back edge after. |
+| Skeleton to content | Fade into the content, at the same size, so nothing jumps. Never delay content that is ready for the effect. |
+| Button to progress | Only with real progress, and only for work over about a second. Otherwise the button's normal loading state. The button keeps its size and the result is said in words. |
+| Search icon to field | Only where space is tight. A list page's search stays open. |
+| Hold to confirm | For a delete that can be undone or redone. It needs a keyboard way (hold Enter or Space) and a label that says "Hold to". It never replaces ConfirmDialog for something permanent. |
+| Magnetic button, tilt while dragging, filling heart | Decoration. Storefront only, one per page at most, with a mouse only, and never on Add to cart, checkout or payment. |
+
+Adding one of these to a screen that already exists is a visible change: ask the owner first.
+
 ## Inline editing in theme sections
 
 Text drawn on the canvas uses the field helpers in `packages/blocks/src/sections/inline-fields.ts`

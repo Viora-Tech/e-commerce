@@ -33,6 +33,14 @@ export const cookieBannerContent = {
     { label: 'Show', value: true },
     { label: 'Hide', value: false },
   ],
+  hideShow: [
+    { label: 'Show', value: false },
+    { label: 'Hide', value: true },
+  ],
+  yesNo: [
+    { label: 'No', value: false },
+    { label: 'Yes', value: true },
+  ],
   fields: {
     position: 'Position',
     message: 'Message (Settings → Customer privacy text wins when set)',
@@ -42,6 +50,9 @@ export const cookieBannerContent = {
     declineLabel: 'Decline button',
     showPreferences: 'Let shoppers choose categories',
     preferencesLabel: 'Choose link text',
+    noHeading: 'Title above the message',
+    flush: 'Bar touches the edges of the window',
+    solidAccept: 'Accept button in the main colour',
     delay: 'Wait before showing (seconds, 0-20)',
   },
 } as const

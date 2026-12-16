@@ -49,7 +49,7 @@ export function perfectMatch(p: LiquidProps, ctx: Ctx): Node {
           phonePadding: 64,
         },
         [
-          n('KitOrbit', { seconds: 60 }, [
+          n('KitOrbit', { seconds: 60, phoneGrid: true }, [
             ...places.map((place) => n('KitOrbitItem', { ...place, picks: 'daily' })),
             n(
               'BlocksGroup',
@@ -59,7 +59,7 @@ export function perfectMatch(p: LiquidProps, ctx: Ctx): Node {
                   ? [
                       n('BlocksGroup', { _name: 'Heading', mobileWidth: 'fill' }, [
                         n('KitHeadline', {
-                          look: 'tightLarge',
+                          look: 'tight',
                           text: heading,
                           words: text(p.highlight_words),
                           size: 'big',

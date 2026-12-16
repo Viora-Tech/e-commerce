@@ -21,7 +21,12 @@ import {
   updateThemeSettings,
 } from './library'
 import { applyThemePreset } from './presets'
-import { readThemePreviewToken, signThemePreviewToken } from './preview-token'
+import {
+  readThemePreviewToken,
+  signThemePreviewToken,
+  signThemeShareToken,
+  verifyThemePreviewToken,
+} from './preview-token'
 import { defaultTheme } from './schema'
 import { blankTemplate, defaultTemplate } from './templates-data'
 
@@ -283,5 +288,26 @@ describe('preview token', () => {
     expect(
       readThemePreviewToken({ secret, storeId, token: one, now: Date.now() + 2 * 3600_000 }),
     ).toBeNull()
+  })
+
+  it("a share link's token works for 14 days, for one theme of one store", () => {
+    const day = 24 * 3600_000
+    const now = Date.now()
+    const token = signThemeShareToken({ secret, storeId, themeId, now })
+    const read = (over = {}) => readThemePreviewToken({ secret, storeId, token, now, ...over })
+    expect(read()).toEqual({ themeId, shared: true })
+    expect(read({ now: now + 13.9 * day })).toEqual({ themeId, shared: true })
+    expect(read({ now: now + 14 * day })).toBeNull()
+    expect(read({ storeId: themeId })).toBeNull()
+    expect(read({ token: token.replace(themeId, storeId) })).toBeNull()
+  })
+
+  it('a share link never passes as the admin preview, and neither turns into the other', () => {
+    const token = signThemeShareToken({ secret, storeId, themeId })
+    expect(verifyThemePreviewToken({ secret, storeId, token })).toBe(false)
+    const read = (t: string) => readThemePreviewToken({ secret, storeId, token: t })
+    expect(read(token.replace('.share', ''))).toBeNull()
+    const [exp, id, sig] = signThemePreviewToken({ secret, storeId, themeId }).split('.')
+    expect(read(`${exp}.${id}.share.${sig}`)).toBeNull()
   })
 })

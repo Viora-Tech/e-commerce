@@ -75,6 +75,7 @@ export default function BuilderTemplatesDialog({
   const [name, setName] = useState('')
   const [busy, setBusy] = useState<string | null>(null)
   const [pending, setPending] = useState<Pending | null>(null)
+  const [deleting, setDeleting] = useState<Row | null>(null)
   const [openedId, setOpenedId] = useState<string | null>(null)
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null)
 
@@ -155,11 +156,16 @@ export default function BuilderTemplatesDialog({
     await refresh()
   }
 
-  const handleDelete = async (id: string) => {
-    await api.marketing.emailTemplates.delete({ id })
-    toast.success(copy.templates.deleted)
-    if (openedId === id) setOpenedId(null)
-    await refresh()
+  const handleDelete = async () => {
+    if (!deleting) return
+    try {
+      await api.marketing.emailTemplates.delete({ id: deleting.id })
+      toast.success(copy.templates.deleted)
+      if (openedId === deleting.id) setOpenedId(null)
+      await refresh()
+    } catch (err) {
+      toast.error(errorText(err, String(err)))
+    }
   }
 
   const handleUse = async () => {
@@ -347,7 +353,7 @@ export default function BuilderTemplatesDialog({
                     variant="ghost"
                     size="icon"
                     aria-label={copy.templates.delete(r.name)}
-                    onClick={() => void handleDelete(r.id)}
+                    onClick={() => setDeleting(r)}
                   >
                     <Trash2 />
                   </Button>
@@ -366,6 +372,15 @@ export default function BuilderTemplatesDialog({
         confirmLabel={copy.templates.replaceConfirm}
         cancelLabel={copy.templates.replaceCancel}
         onConfirm={handleUse}
+      />
+      <ConfirmDialog
+        tone="destructive"
+        open={deleting !== null}
+        onOpenChange={(o) => !o && setDeleting(null)}
+        title={deleting ? copy.templates.deleteTitle(deleting.name) : ''}
+        body={copy.templates.deleteBody}
+        confirmLabel={copy.templates.deleteConfirm}
+        onConfirm={handleDelete}
       />
     </Dialog>
   )

@@ -56,7 +56,7 @@ export function socialWall(p: LiquidProps, ctx: Ctx): Node {
           ...(links.length
             ? [
                 n('BlocksGroup', { _name: 'Profiles', mobileWidth: 'fill' }, [
-                  n('BlocksSocialIcons', { links, circles: true }),
+                  n('BlocksSocialIcons', { links, circles: true, square: true }),
                 ]),
               ]
             : []),
@@ -73,6 +73,7 @@ export function socialWall(p: LiquidProps, ctx: Ctx): Node {
             image: { url: own?.url || (still ? asset(still) : ''), alt: own?.alt ?? '' },
             caption: text(s.caption),
             link: text(s.link) || text(s.url),
+            lift: true,
           })
         }),
       ),

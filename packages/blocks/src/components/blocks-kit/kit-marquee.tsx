@@ -69,7 +69,6 @@ export default function KitMarquee({
     reverse && '[animation-direction:reverse]',
     pauseOnHover && 'group-hover:[animation-play-state:paused]',
     followScroll && 'group-data-away:[animation-play-state:paused]',
-    softEdges && SOFT_EDGES.still,
   )
 
   // One element in both copies: the page's data then describes the row once.
@@ -99,7 +98,7 @@ export default function KitMarquee({
         softEdges && SOFT_EDGES.root,
         fadedEnds && FADED_ENDS,
         // Standing still, the rest of the row is reached by scrolling it.
-        followScroll && !softEdges && 'motion-reduce:overflow-x-auto',
+        (followScroll || softEdges) && 'motion-reduce:overflow-x-auto [scrollbar-width:none]',
       )}
       style={style}
     >

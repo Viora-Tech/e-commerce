@@ -3,7 +3,7 @@
 import { type PointerEvent, useState } from 'react'
 import type { MediaImage } from '../../types'
 import Picture from '../picture'
-import { STRIP } from './blocks-card-styles'
+import { BOXED, STRIP } from './blocks-card-styles'
 
 type BlocksCardStripProps = {
   /** In the store's page inside the editor: this block's id, so a click or outline finds it. */
@@ -17,6 +17,8 @@ type BlocksCardStripProps = {
   className: string
   /** Off when the photos blend into the panel: a blur behind them would show through. */
   placeholder: boolean
+  /** The card sits in a box, whose button slides up over the picture's foot. */
+  boxed?: boolean | undefined
 }
 
 /** The picture under the pointer: the box is split into one zone per picture after the cover. */
@@ -40,6 +42,7 @@ export default function BlocksCardStrip({
   sizes,
   className,
   placeholder,
+  boxed = false,
 }: BlocksCardStripProps) {
   // Hooks
   const [entered, setEntered] = useState(false)
@@ -86,7 +89,7 @@ export default function BlocksCardStrip({
         </span>
       ))}
       {images.length > 2 ? (
-        <span className={STRIP.pill} aria-hidden="true">
+        <span className={boxed ? `${STRIP.pill} ${BOXED.pill}` : STRIP.pill} aria-hidden="true">
           {images.slice(1).map((image, i) => (
             <span key={image.url} className={i + 1 === index ? STRIP.dotOn : STRIP.dot} />
           ))}

@@ -1,7 +1,9 @@
 import type { ComponentConfig, Fields } from '@puckeditor/core'
 import type { ComponentType, ReactNode } from 'react'
 import type { LaterLoader } from '../components/blocks-kit/later'
+import type { ProductNotify, ProductSelling } from '../components/blocks-theme/blocks-product-scope'
 import EditorOverlay from '../components/editor-overlay'
+import type { PolicyPanel } from '../components/product-accordions'
 import SectionCustomCss from '../components/section-custom-css'
 import type { NewsletterAction } from '../components/sections/newsletter'
 import { sectionsContent } from '../data/sections'
@@ -114,6 +116,22 @@ export type SectionMetadata = {
    * those buttons stay inert.
    */
   productActions?: { addToCart?: AddToCart | undefined; buyNow?: BuyNow | undefined } | undefined
+  /**
+   * What the product route knows beyond `product`, for the Blocks theme's Product information
+   * section and the blocks in it: its extra fields, its collection, the published policies, the
+   * UPI discount and EMI strip, and the Back in stock form. Set by that route only.
+   */
+  productPage?: ProductPageContext | undefined
+}
+
+export type ProductPageContext = ProductSelling & {
+  /** The product's own fields, their HTML sanitised (`productFieldsRichtext`). */
+  fields?: ProductDetail['fields']
+  collection?: ProductDetail['collection']
+  policyPanels?: PolicyPanel[] | undefined
+  notify?: ProductNotify | undefined
+  /** What has to stand around the section: the EMI sheet's data, the recently viewed record. */
+  wrap?: ((section: ReactNode) => ReactNode) | undefined
 }
 
 type Def = { label: string; fields: Fields; defaultProps: SectionSettings }

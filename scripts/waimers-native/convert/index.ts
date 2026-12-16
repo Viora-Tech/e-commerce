@@ -2,6 +2,7 @@
 import { announcementBar } from './announcement-bar'
 import { brandLab } from './brand-lab'
 import { categoryPanels } from './category-panels'
+import { cookieBanner } from './cookie-banner'
 import { discordCta } from './discord-cta'
 import { dropReveal } from './drop-reveal'
 import { dropsTeaser } from './drops-teaser'
@@ -12,12 +13,17 @@ import { heroCarousel } from './hero-carousel'
 import type { Ctx, LiquidProps, Node } from './kit'
 import { latestDrop } from './latest-drop'
 import { logoCarousel } from './logo-carousel'
+import { mainProduct } from './main-product'
+import { mobileDock } from './mobile-dock'
 import { newsletter } from './newsletter'
 import { notesSeries } from './notes-series'
 import { perfectMatch } from './perfect-match'
+import { relatedProducts, sizeGuide, sizeTable, stickyAtc } from './product-rest'
+import { productTabs } from './product-tabs'
 import { promoBento } from './promo-bento'
 import { reviewsShowcase } from './reviews-showcase'
 import { shipsToday } from './ships-today'
+import { signupPopup } from './signup-popup'
 import { socialWall } from './social-wall'
 import { tabbedProducts } from './tabbed-products'
 
@@ -42,4 +48,13 @@ export const CONVERTERS: Record<string, (p: LiquidProps, ctx: Ctx) => Node> = {
   header,
   newsletter,
   footer,
+  'mobile-dock': mobileDock,
+  'cookie-banner': cookieBanner,
+  'signup-popup': signupPopup,
+  'main-product': mainProduct,
+  'product-size-guide': sizeGuide,
+  'product-size-table': sizeTable,
+  'product-tabs': productTabs,
+  'related-products': relatedProducts,
+  'sticky-atc': stickyAtc,
 }

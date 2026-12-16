@@ -52,6 +52,7 @@ import LiquidBoot from '@/components/theme/liquid-boot'
 import LiquidDesignMode from '@/components/theme/liquid-design-mode'
 import LiquidHtml from '@/components/theme/liquid-html'
 import LiquidReviewsCarousel from '@/components/theme/liquid-reviews-carousel'
+import PageSpareRoom, { MAIN_WITH_SPARE_ROOM } from '@/components/theme/page-spare-room'
 import PreviewBar from '@/components/theme/preview-bar'
 import ThemeCartAdded from '@/components/theme/theme-cart-added'
 import ThemePreviewBridge from '@/components/theme/theme-preview-bridge'
@@ -456,9 +457,10 @@ export default async function StoreLayout({ children, params }: Props) {
             {previewName && !preview?.inFrame ? <PreviewBar themeName={previewName} /> : null}
             {preview ? null : <StaffSignInBar storeId={storeId} />}
             <StoreChrome>{header}</StoreChrome>
-            <main id="MainContent" className="grow">
+            <main id="MainContent" className={theme.blocks ? MAIN_WITH_SPARE_ROOM : 'grow'}>
               <StoreActionsProvider addToCart={addLineAction}>{page}</StoreActionsProvider>
             </main>
+            {theme.blocks ? <PageSpareRoom /> : null}
             {cartAppDrawer ??
               (theme.cart.type === 'drawer' ? (
                 <CartDrawer

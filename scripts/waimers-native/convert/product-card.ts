@@ -13,7 +13,7 @@ type CardOptions = {
 
 export function productCard(ctx: Ctx, { hideBrand = false }: CardOptions = {}): Node {
   const { n } = ctx
-  return n('BlocksProductCard', { ratio: 'square', radius: 'theme', gap: 8, even: true }, [
+  return n('BlocksProductCard', { ratio: 'square', gap: 0, even: true, boxed: true }, [
     n('BlocksCardImage', {
       hover: 'none',
       scrub: true,
@@ -28,23 +28,14 @@ export function productCard(ctx: Ctx, { hideBrand = false }: CardOptions = {}): 
       {
         _name: 'Details',
         direction: 'column',
-        gap: 4,
-        padding: { top: 4, bottom: 0, left: 0, right: 0 },
+        gap: 6,
       },
       [
         n('BlocksCardTitle', { size: 'small', lines: 'two', reserve: true, hideBrand }),
         n('BlocksCardRating', { showValue: true, showCount: true, accent: true }),
+        n('BlocksCardPrice', { saving: true, showFrom: false, font: 'heading' }),
       ],
     ),
-    n('BlocksGroup', { _name: 'Buy', direction: 'column', gap: 12 }, [
-      n('BlocksCardPrice', { saving: true, showFrom: false, font: 'heading' }),
-      n('BlocksCardQuickAdd', {
-        variant: 'dark',
-        label: 'Add to cart',
-        preorderOpens: true,
-        size: 'tall',
-        caps: true,
-      }),
-    ]),
+    n('BlocksCardQuickAdd', { variant: 'default', label: 'Add to cart', preorderOpens: true }),
   ])
 }

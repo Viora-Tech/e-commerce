@@ -178,6 +178,8 @@ export type DrawerData = {
    */
   pickCount?: number | undefined
   addons: DrawerAddon[]
+  /** The theme editor's sample lines, not a cart: the drawer's buttons do nothing. */
+  sample?: true | undefined
 }
 
 /** Where an add in the drawer came from (the analytics' sources). */

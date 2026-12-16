@@ -6,6 +6,7 @@ import { headers } from 'next/headers'
 import { cartContent as content } from '@/data/cart'
 import { readCartId } from '@/lib/cart-cookie'
 import { cartDiscountView } from '@/lib/discount-view'
+import { editorSampleCart } from '@/lib/editor-sample-cart'
 import { MARKET_HEADERS, marketPath } from '@/lib/markets'
 import { storeCartMethods } from '@/lib/payments'
 import { priceChangedNote } from '@/lib/price-changed'
@@ -16,11 +17,14 @@ import { inStore } from '@/lib/store-context'
 /**
  * The shopper's cart as plain data for the Blocks theme's cart page blocks
  * (`SectionMetadata.cartView`): the same cart, discount, free-shipping and payment-method
- * loaders and rules as the older cart page (`cart-contents.tsx`), nothing of its own.
+ * loaders and rules as the older cart page (`cart-contents.tsx`), nothing of its own. In the theme editor's canvas an empty
+ * cart holds sample lines (`editor-sample-cart.ts`).
  */
 export async function blocksCartView(storeId: string): Promise<BlocksCartView> {
   const cartId = await readCartId()
-  const cart = cartId ? await inStore(storeId, (tx) => getCart({ storeId, tx }, cartId)) : null
+  const sample = await editorSampleCart(storeId)
+  const own = cartId ? await inStore(storeId, (tx) => getCart({ storeId, tx }, cartId)) : null
+  const cart = sample ?? own
   const lines = cart?.status === 'open' ? cart.lines : []
   const requestHeaders = await headers()
   const shopHref = marketPath(requestHeaders.get(MARKET_HEADERS.prefix) ?? '', '/collections')
@@ -43,16 +47,19 @@ export async function blocksCartView(storeId: string): Promise<BlocksCartView> {
       paymentLabels: [],
     }
   }
-  const discount = await cartDiscountView(cart.id, cart.discountCode)
+  const discount = sample ? null : await cartDiscountView(cart.id, cart.discountCode)
   const discountPaise = discount?.amountPaise ?? 0
   const total = Math.max(0, cart.subtotalPaise - discountPaise)
-  const india = await inStore(storeId, (tx) => cartShippingHint(tx, storeId, cart.id))
+  const india = await inStore(storeId, (tx) =>
+    cartShippingHint(tx, storeId, sample ? null : cart.id),
+  )
   const hint = abroad ? { charged: true, freeAbovePaise: null } : india
   const threshold = discount?.freeShipping ? null : hint.freeAbovePaise
   const freeNow = discount?.freeShipping === true || (threshold !== null && total >= threshold)
   const methods = await storeRead(storeId, 'cart-methods', (tx) => storeCartMethods(tx, storeId))
   return {
     ...base,
+    ...(sample ? { sample: true as const } : {}),
     lines: lines.map((l) => ({
       id: l.id,
       variantId: l.variantId,

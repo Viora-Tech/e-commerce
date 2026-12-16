@@ -31,8 +31,8 @@ const QR = { width: 320, margin: 1, errorCorrectionLevel: 'M' } as const
 /**
  * Share a preview of a draft theme (Figma "Editor sidebars · Shopify copy", frame 74): the
  * preview link in a read-only box with Copy, and a QR code to open it on a phone. The link is
- * the one Preview always opened, asked for again as the dialog opens so it has its whole hour;
- * it shows this one theme and nothing else.
+ * made as the dialog opens, so it has its whole 14 days (`THEME_SHARE_TTL_SECONDS`); it shows
+ * this one theme and nothing else, and never opens the editor.
  */
 export default function SharePreviewDialog({
   theme,
@@ -43,8 +43,8 @@ export default function SharePreviewDialog({
   // Hooks
   const copy = useCopy(themeShareContent)
   const { data, failed, retry } = useLoad(async () => {
-    const { previewToken } = await api.themes.get({ id: theme.id })
-    const url = previewUrl(origin, previewToken, path)
+    const { token } = await api.themes.shareToken({ id: theme.id })
+    const url = previewUrl(origin, token, path)
     return { url, qr: await toDataURL(url, QR) }
   }, [theme.id, origin, path])
 

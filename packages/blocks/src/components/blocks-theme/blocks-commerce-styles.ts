@@ -66,6 +66,9 @@ export const GRID_COLUMNS: Record<number, string> = {
 /** Hairlines between the cells: every cell draws its top and left one, the outer ones cut off. */
 export const GRID_LINES =
   '-mt-px! -ml-px! w-[calc(100%_+_1px)]! [&>*]:border-(--border)! [&>*]:[border-style:solid]! [&>*]:[border-width:0.0625rem_0_0_0.0625rem]!'
+/** The same on a phone with its columns apart: only the lines between the rows are left. */
+export const GRID_LINES_PHONE =
+  'max-md:ml-0! max-md:w-full! max-md:gap-x-(--grid-phone-gap)! max-md:[&>*]:border-l-0!'
 /** The pointed-at cell stays clear while the others go soft. */
 export const GRID_DIM =
   'hover:[&>*:not(:hover)]:opacity-45 hover:[&>*:not(:hover)]:blur-[0.125rem] motion-safe:[&>*]:transition-[filter,opacity] motion-safe:[&>*]:duration-350'
@@ -142,3 +145,6 @@ export const ICON_SIZE = {
   medium: 'size-8',
   large: 'size-12',
 }
+
+/** A product row's section with nothing to show (the canvas always has stand-in cards). */
+export const HIDE_EMPTY = 'not-has-[[data-slot^=product-]]:hidden'

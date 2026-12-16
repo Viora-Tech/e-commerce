@@ -52,15 +52,6 @@ import type { SectionMetadata } from './dynamic'
 
 const meta = (puck: PuckProp | undefined) => (puck?.metadata ?? {}) as SectionMetadata
 
-const size = (label: string) =>
-  L(
-    segments(label, [
-      ['small', pc.fields.small],
-      ['medium', pc.fields.medium],
-      ['large', pc.fields.large],
-    ]),
-  )
-
 /** The product's real rating as the product page hands it (`appBlockContext.rating`). */
 const ratingOf = (m: SectionMetadata): { rating: number; count: number } | null => {
   const r = m.appBlockContext?.rating as { rating?: unknown; count?: unknown } | null | undefined
@@ -90,6 +81,13 @@ function productLeaves(): Configs {
             ]),
           ),
           zoom: C(yesNo(pc.fields.zoom)),
+          // Added later with no defaults: a gallery saved before them draws as it did.
+          lit: L({ ...yesNo(pc.fields.lit), unset: false }),
+          lens: C({
+            ...yesNo(pc.fields.lens),
+            unset: false,
+            visibleIf: { field: 'lit', is: true },
+          }),
           framed: L(yesNo(pc.fields.framed)),
           ...leafLayout(false),
         },
@@ -102,12 +100,14 @@ function productLeaves(): Configs {
         ...leafDefaults(false),
         width: 'fill',
       },
-      ({ puck, layout, ratio, zoom, framed }) => (
+      ({ puck, layout, ratio, zoom, framed, lit, lens }) => (
         <BlocksPdpGallery
           layout={layout as GalleryLayout}
           ratio={ratio as GalleryRatio}
           zoom={zoom !== false}
           framed={framed === true}
+          lit={lit === true}
+          lens={lens === true}
           editing={isEditing(puck)}
         />
       ),
@@ -123,6 +123,8 @@ function productLeaves(): Configs {
               ['medium', pc.fields.medium],
               ['large', pc.fields.large],
               ['heading', pc.fields.sectionHeading],
+              ['tight', pc.fields.tightHeading],
+              ['buyBox', pc.fields.buyBox],
             ]),
           ),
           level: C(
@@ -153,7 +155,14 @@ function productLeaves(): Configs {
           showSaving: C(yesNo(pc.fields.showSaving)),
           showTaxNote: C(yesNo(pc.fields.showTaxNote)),
           plain: L(yesNo(pc.fields.plainPrice)),
-          size: size(pc.fields.size),
+          size: L(
+            segments(pc.fields.size, [
+              ['small', pc.fields.small],
+              ['medium', pc.fields.medium],
+              ['large', pc.fields.large],
+              ['buyBox', pc.fields.buyBox],
+            ]),
+          ),
           ...leafLayout(false),
         },
       },
@@ -179,10 +188,21 @@ function productLeaves(): Configs {
     ),
     BlocksProductRating: block(
       'BlocksProductRating',
-      { fields: { showCount: C(yesNo(pc.fields.showCount)), ...leafLayout(false) } },
+      {
+        fields: {
+          showCount: C(yesNo(pc.fields.showCount)),
+          // Added later with no default: without it a product with no reviews shows no stars.
+          invite: C({ ...yesNo(pc.fields.invite), unset: false }),
+          ...leafLayout(false),
+        },
+      },
       { showCount: true, ...leafDefaults(false) },
-      ({ puck, showCount }) => (
-        <BlocksPdpRating showCount={showCount !== false} editing={isEditing(puck)} />
+      ({ puck, showCount, invite }) => (
+        <BlocksPdpRating
+          showCount={showCount !== false}
+          invite={invite === true}
+          editing={isEditing(puck)}
+        />
       ),
     ),
     BlocksVariantPicker: block(
@@ -194,6 +214,7 @@ function productLeaves(): Configs {
               ['buttons', pc.fields.buttons],
               ['dropdown', pc.fields.dropdown],
               ['swatches', pc.fields.swatches],
+              ['soft', pc.fields.softPills],
             ]),
           ),
           fine: L(yesNo(pc.fields.fine)),
@@ -236,6 +257,13 @@ function productLeaves(): Configs {
               ['raised', blocksThemeContent.fields.raised],
             ]),
           ),
+          // Added later with no defaults: buttons saved before them say only what they did.
+          full: C({ ...yesNo(pc.fields.fullButtons), unset: false }),
+          stockAbove: C({
+            ...yesNo(pc.fields.stockAbove),
+            unset: false,
+            visibleIf: { field: 'full', is: true },
+          }),
           showNotify: C(yesNo(pc.fields.showNotify)),
           notifyHeading: C({ type: 'text', label: pc.fields.notifyHeading }),
           notifyText: C({ type: 'text', label: pc.fields.notifyText }),
@@ -252,8 +280,20 @@ function productLeaves(): Configs {
         ...leafDefaults(false),
         width: 'fill',
       },
-      ({ puck, showQuantity, showBuyNow, addStyle, showNotify, notifyHeading, notifyText }) => (
+      ({
+        puck,
+        showQuantity,
+        showBuyNow,
+        addStyle,
+        showNotify,
+        notifyHeading,
+        notifyText,
+        full,
+        stockAbove,
+      }) => (
         <BlocksPdpBuy
+          full={full === true}
+          stockAbove={stockAbove === true}
           showQuantity={showQuantity !== false}
           showBuyNow={showBuyNow !== false}
           addStyle={
@@ -374,13 +414,22 @@ export function blocksProductSections(leaves: Configs): Configs {
         const m = meta(puck)
         const editing = isEditing(puck)
         if (!m.product && !editing) return null
-        return (
+        const page = m.productPage
+        const section = (
           <BlocksProductProvider
             product={m.product ? withImageVariants({ ...m.product, fields: undefined }) : null}
             addToCart={m.productActions?.addToCart}
             buyNow={m.productActions?.buyNow}
             editing={editing}
             rating={ratingOf(m)}
+            notify={page?.notify}
+            selling={
+              page && {
+                upiDiscount: page.upiDiscount,
+                UnderPrice: page.UnderPrice,
+                belowBuy: page.belowBuy,
+              }
+            }
           >
             <BlocksSectionFrame
               {...(p as unknown as BlocksSectionFrameProps)}
@@ -389,6 +438,7 @@ export function blocksProductSections(leaves: Configs): Configs {
             />
           </BlocksProductProvider>
         )
+        return page?.wrap ? page.wrap(section) : section
       },
       {},
       true,

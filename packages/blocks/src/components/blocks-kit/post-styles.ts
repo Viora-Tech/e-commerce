@@ -17,7 +17,7 @@ export const POST_CARD =
 
 /** The card on the theme's card surface, its words as typed: a small bold title. */
 export const POST_CARD_RAISED =
-  'rounded-[calc(var(--radius)*1.5)]! bg-(--muted)! [&_h3]:text-base! [&_h3]:leading-[1.35]! [&_h3]:font-semibold! [&_h3]:tracking-[-0.015em]! [&_h3]:normal-case! [&_h3~p]:text-[0.8125rem] [&>p:first-child]:tracking-normal! [&>p:first-child]:normal-case!'
+  'rounded-[calc(var(--radius)*1.5)]! bg-(--muted)! shadow-[inset_0_0.0625rem_0_rgb(255_255_255/0.05),0_0.0625rem_0.125rem_rgb(10_10_10/0.04),0_0.75rem_2rem_-0.75rem_rgb(10_10_10/0.12)]! hover:border-[color-mix(in_srgb,var(--foreground)_15%,transparent)]! [&_h3]:text-lg! [&_h3]:leading-[1.2]! [&_h3]:font-bold! [&_h3]:tracking-[-0.02em]! [&_h3]:capitalize! [&>p:last-child]:transition-transform motion-safe:hover:[&>p:last-child]:translate-x-1 motion-safe:[&>p:last-child]:tracking-normal! [&>p:first-child]:tracking-normal! [&>p:first-child]:normal-case!'
 
 /** One piece of a post each. The title is the card's link: its box covers the whole card. */
 export const POST_PIECE = {

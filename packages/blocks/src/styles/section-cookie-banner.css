@@ -356,3 +356,35 @@
   font-weight: 500;
   text-decoration: none;
 }
+
+/* The section's "Bar touches the edges of the window": on the window's bottom, only the top
+   corners round, larger buttons and an underlined Preferences. */
+.cookie-banner--bar.cookie-banner--flush:not(.cookie-banner--static, :where(.shopify-section *)) {
+  right: 0;
+  bottom: 0;
+  left: 0;
+}
+
+.cookie-banner--bar.cookie-banner--flush .cookie-banner__card:not(:where(.shopify-section *)) {
+  padding: 1.875rem var(--page-margin);
+  border-width: 0.0625rem 0 0;
+  border-radius: var(--radius-m) var(--radius-m) 0 0;
+}
+
+.cookie-banner--flush .cookie-banner__actions:not(:where(.shopify-section *)) {
+  gap: var(--space-3);
+}
+
+.cookie-banner--flush .cookie-banner__button:not(:where(.shopify-section *)) {
+  height: 3rem;
+  padding-inline: 1.5rem;
+}
+
+.cookie-banner--flush .cookie-banner__link:not(:where(.shopify-section *)) {
+  height: auto;
+  padding: 0;
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  text-decoration: underline;
+}

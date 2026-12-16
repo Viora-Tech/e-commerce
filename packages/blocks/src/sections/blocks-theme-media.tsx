@@ -134,11 +134,12 @@ export function blocksMediaLeaves(): Record<string, ComponentConfig> {
           disc: L(yesNo(f.iconDisc)),
           tile: L(yesNo(f.iconTile)),
           accent: inSection(S.appearance, yesNo(f.iconAccent)),
+          muted: inSection(S.appearance, yesNo(f.iconMuted)),
           ...leafLayout(false),
         },
       },
       { icon: 'truck', label: '', size: 'medium', ...leafDefaults(false) },
-      ({ puck, id, icon, label, size, plate, dot, disc, tile, accent }) => (
+      ({ puck, id, icon, label, size, plate, dot, disc, tile, accent, muted }) => (
         <BlocksIcon
           blockId={designId(puck, id)}
           icon={icon as string}
@@ -149,6 +150,7 @@ export function blocksMediaLeaves(): Record<string, ComponentConfig> {
           disc={disc === true}
           tile={tile === true}
           accent={accent === true}
+          muted={muted === true}
         />
       ),
     ),

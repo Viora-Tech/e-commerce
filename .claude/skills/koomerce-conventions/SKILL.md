@@ -61,6 +61,8 @@ Files are kebab-case and named after the component (`order-status-cell.tsx` defa
   (`section-<name>.css`): still rem, colours from theme CSS variables.
 - Motion and "smooth UI" rules (no `transition-all`, no backdrop blur on big fixed surfaces,
   named transition properties) are in `docs/conventions.md`, "Motion" and "Smooth UI".
+- Before calling a screen done, go through "UI polish" in `docs/conventions.md` (alignment, one-line
+  buttons, no sideways scroll, focus ring, words as well as colour, which transitions are allowed).
 
 ## Server barrels in client code
 

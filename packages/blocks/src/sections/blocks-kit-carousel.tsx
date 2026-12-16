@@ -26,7 +26,10 @@ export function blocksKitCarousel(): Record<'KitCarousel' | 'KitSlideNumber', Co
         ),
         screen: L({ ...yesNo(kf.fillScreen), visibleIf: { field: 'controls', is: 'film' } }),
         // Added later with no default: a carousel saved before it draws the same.
-        corner: L({ ...yesNo(kf.arrowsCorner), visibleIf: { field: 'controls', is: 'film' } }),
+        corner: L({
+          ...yesNo(kf.arrowsCorner),
+          visibleIf: { field: 'controls', is: ['film', 'below'] },
+        }),
         scrollCue: C({ ...text(kf.scrollCue), visibleIf: { field: 'controls', is: 'film' } }),
       },
       {

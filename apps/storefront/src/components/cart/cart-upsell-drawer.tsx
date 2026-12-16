@@ -128,7 +128,8 @@ export default function CartUpsellDrawer({
   }, [look.settings.openOnAdd, prefix, preview])
 
   useEffect(() => {
-    if (!visible || viewed.current || preview || !data || data.upsells.length === 0) return
+    if (!visible || viewed.current || preview || !data || data.sample || data.upsells.length === 0)
+      return
     viewed.current = true
     void cartUpsellSeenAction('upsell_view')
   }, [visible, data, preview])
@@ -138,11 +139,14 @@ export default function CartUpsellDrawer({
     const d = await cartUpsellDrawerAction()
     setData(d && pickShownUpsells(d))
   }
-  const run = (work: () => Promise<unknown>) =>
+  // The theme editor's sample lines (`data.sample`) are a picture: nothing reaches a cart.
+  const run = (work: () => Promise<unknown>) => {
+    if (data?.sample) return
     startTransition(async () => {
       await work()
       await refresh()
     })
+  }
 
   // Event handlers
   const handleClose = () => {

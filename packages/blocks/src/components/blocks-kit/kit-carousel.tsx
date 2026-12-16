@@ -28,7 +28,10 @@ export type KitCarouselProps = {
   controls?: 'over' | 'below' | 'film' | undefined
   /** Film: slides fill the screen below the header. */
   screen?: boolean | undefined
-  /** Film: square arrows together in the bottom right corner, and round corners below. */
+  /**
+   * Square arrows in a corner: the bottom right on film (and round corners below), the bottom left
+   * in the row under the slides.
+   */
   corner?: boolean | undefined
   /** Film: the words on the button that scrolls past the carousel; empty for none. */
   scrollCue?: string | undefined
@@ -117,6 +120,7 @@ export default function KitCarousel({
           arrows={arrows}
           dots={dots}
           below={controls === 'below'}
+          corner={corner === true}
           solo={controls === 'below' && !editing && perView === 1 && perViewPhone === 1}
         />
       )}

@@ -38,8 +38,12 @@ type Work = { tx: StoreTx; storeId: string; themeId: string; copyId: string; fil
 
 const pageName = ({ template, suffix }: Page) => (suffix ? `${template}.${suffix}` : template)
 const twinId = (key: string) => `KitSection-wm-${key}`
-const isLiquid = (s: Node, key?: unknown) =>
-  s.type === 'LiquidSection' && (key === undefined || s.props.sectionKey === key)
+/** The theme's product section is our own older one with its settings; it has no key of its own. */
+const isMain = (s: Node) => s.type === 'MainProduct'
+const keyOf = (s: Node) => (isMain(s) ? 'main' : String(s.props.sectionKey))
+const kindOf = (s: Node) => (isMain(s) ? 'main-product' : String(s.props.sectionType))
+const isLiquid = (s: Node, key?: string) =>
+  (s.type === 'LiquidSection' || isMain(s)) && (key === undefined || keyOf(s) === key)
 
 /** The page's saved sections; stops on a Customize draft that holds a person's own edits. */
 async function savedPage({ tx, themeId }: Work, page: Page): Promise<TemplateData> {
@@ -68,8 +72,8 @@ async function original(work: Work, page: Page, content: Node[], key: string): P
 async function convertible(work: Work, page: Page): Promise<string[]> {
   const copy = await loadTemplate(work.tx, work.copyId, page.template, page.suffix, {})
   return (copy.data.content as Node[])
-    .filter((s) => isLiquid(s) && !s.props._hidden && CONVERTERS[String(s.props.sectionType)])
-    .map((s) => String(s.props.sectionKey))
+    .filter((s) => isLiquid(s) && !s.props._hidden && CONVERTERS[kindOf(s)])
+    .map(keyOf)
 }
 
 async function convertPage(work: Work, page: Page, keys: string[], print: boolean) {
@@ -77,8 +81,8 @@ async function convertPage(work: Work, page: Page, keys: string[], print: boolea
   let content = saved.content as Node[]
   for (const key of keys) {
     const from = await original(work, page, content, key)
-    const convert = CONVERTERS[String(from.props.sectionType)]
-    if (!convert) throw new Error(`convert-home: no converter for "${from.props.sectionType}" yet`)
+    const convert = CONVERTERS[kindOf(from)]
+    if (!convert) throw new Error(`convert-home: no converter for "${kindOf(from)}" yet`)
     const tree = convert(from.props as LiquidProps, makeCtx(key, work.files))
     tree.props.id = twinId(key)
     tree.props._name = from.props._name
@@ -94,7 +98,7 @@ async function convertPage(work: Work, page: Page, keys: string[], print: boolea
   }
   if (finish) {
     const ids = new Set(content.map((s) => s.props.id))
-    content = content.filter((s) => !(isLiquid(s) && ids.has(twinId(String(s.props.sectionKey)))))
+    content = content.filter((s) => !(isLiquid(s) && ids.has(twinId(keyOf(s)))))
   }
   const what = `${pageName(page)}: ${keys.join(', ') || 'nothing to convert'}`
   if (!apply) {

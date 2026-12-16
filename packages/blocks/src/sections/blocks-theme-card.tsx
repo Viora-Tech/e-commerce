@@ -83,6 +83,8 @@ const cardFields = () => ({
   ),
   gap: L(px(cc.fields.gap, 48)),
   even: L(yesNo(cc.fields.even)),
+  // Added later with no default: a card saved before it draws the same.
+  boxed: L({ ...yesNo(cc.fields.boxed), visibleIf: { field: 'layout', is: 'below' } }),
 })
 
 /** The card blocks' configs (the Product card itself comes after, built over their defaults). */
@@ -404,7 +406,7 @@ export function blocksCardBlocks(options: Options): Record<string, ComponentConf
         even: false,
         content: cardTree(defaultsOf).props.content as CardNode[],
       },
-      ({ puck, id, content, resolved, productHandle, ratio, radius, layout, gap, even }) => (
+      ({ puck, id, content, resolved, productHandle, ratio, radius, layout, gap, even, boxed }) => (
         <BlocksProductCard
           id={id as string}
           content={content}
@@ -416,6 +418,7 @@ export function blocksCardBlocks(options: Options): Record<string, ComponentConf
           layout={layout as CardLayout}
           gap={gap === 12 ? undefined : (gap as number | undefined)}
           even={even === true}
+          boxed={boxed === true}
         />
       ),
       {

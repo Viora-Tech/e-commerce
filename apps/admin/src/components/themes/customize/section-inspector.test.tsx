@@ -22,6 +22,8 @@ const puck = {
     components: {
       RichText: { label: 'Rich text', fields: { text: { type: 'textarea' } } },
       Hero: { label: 'Hero', fields: { heading: { type: 'text' }, settings: SETTINGS } },
+      KitColumns: { label: 'Columns', fields: { content: { type: 'slot', itemLabel: 'Column' } } },
+      BlocksGroup: { label: 'Group', fields: { gap: { type: 'number' } } },
       Divider: { label: 'Divider', fields: {} },
       MainProduct: { label: 'Product information', fields: { gallery: { type: 'radio' } } },
     },
@@ -32,6 +34,10 @@ const puck = {
       content: [
         { type: 'RichText', props: { id: 'text-1' } },
         { type: 'Hero', props: { id: 'hero-1' } },
+        {
+          type: 'KitColumns',
+          props: { id: 'columns-1', content: [{ type: 'BlocksGroup', props: { id: 'group-1' } }] },
+        },
       ],
       zones: {},
     },
@@ -93,6 +99,17 @@ describe('SectionInspector', () => {
     )
     expect(screen.queryByRole('tablist')).toBeNull()
     expect(screen.getByTestId('fields')).toBeTruthy()
+  })
+
+  it('names a block by its place and goes back to what holds it (frames 92 to 95)', async () => {
+    const user = setup({ type: 'BlocksGroup', props: { id: 'group-1' } })
+    const name = screen.getByRole('heading', { name: 'Column 1' })
+    expect(name.parentElement?.getAttribute('title')).toContain('Column 1 in Columns')
+    await user.click(screen.getByRole('button', { name: 'Back to Columns' }))
+    expect(dispatch).toHaveBeenCalledWith({
+      type: 'setUi',
+      ui: { itemSelector: { index: 2, zone: 'root:default-zone' } },
+    })
   })
 
   it('closes the panel with ×', async () => {

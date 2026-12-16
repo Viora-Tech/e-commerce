@@ -11,6 +11,8 @@ export type KitWallCardProps = {
   showPhoto: boolean
   /** A narrow card of the tilted columns, or a full one of the rows. */
   small?: boolean | undefined
+  /** On the theme's card colour with its shadow. */
+  raised?: boolean | undefined
 }
 
 /** One review on the moving wall: photo, stars, title, words, and who wrote it under a line. */
@@ -19,12 +21,13 @@ export default function KitWallCard({
   showProduct,
   showPhoto,
   small = false,
+  raised,
 }: KitWallCardProps) {
   // Render logic
   const photo = showPhoto ? review.photos[0] : undefined
 
   return (
-    <article className={cx(W.root, small ? W.small : W.big)}>
+    <article className={cx(W.root, raised && W.raised, small ? W.small : W.big)}>
       {photo ? (
         <img
           src={photo}

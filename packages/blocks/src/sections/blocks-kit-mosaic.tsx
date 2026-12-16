@@ -62,6 +62,8 @@ export function blocksKitMosaic(loaders: {
         content: C({ type: 'slot', label: kf.content, allow: ['KitTile'] }),
         rowHeight: L(num(kf.rowHeight, 120, 800)),
         gap: L(num(kf.gap, 0, 96)),
+        // Added later with no default: a mosaic saved before it draws the same.
+        black: L(yesNo(kf.blackTiles)),
       },
       {
         content: [tile('tall'), tile('wide'), tile('wide'), tile('tall')],

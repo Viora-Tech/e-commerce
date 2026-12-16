@@ -392,10 +392,17 @@ export const BUTTON = {
     'border-0! bg-(--button,var(--primary))! text-(--button-foreground,var(--primary-foreground))! hover:opacity-90',
   /** Solid with a light top edge and a glow of its own colour; 3rem tall. */
   raised:
-    'h-12! border-0! bg-(--button,var(--primary))! bg-[image:linear-gradient(to_bottom,rgb(255_255_255/0.1),transparent)]! px-6! font-semibold! text-(--button-foreground,var(--primary-foreground))! shadow-[inset_0_0.0625rem_0_rgb(255_255_255/0.18),0_0.0625rem_0.125rem_rgb(0_0_0/0.3),0_0.5rem_1.5rem_-0.5rem_color-mix(in_oklab,var(--button,var(--primary))_60%,transparent)] transition-[background-color,translate,scale]! hover:bg-[color-mix(in_oklab,var(--button,var(--primary))_88%,white)]! hover:bg-none! active:scale-[0.97] motion-safe:hover:-translate-y-px',
+    'h-12! border-0! bg-(--button,var(--primary))! bg-[image:linear-gradient(to_bottom,rgb(255_255_255/0.1),transparent)]! px-[1.5625rem]! text-sm! font-semibold! text-(--button-foreground,var(--primary-foreground))! shadow-[inset_0_0.0625rem_0_rgb(255_255_255/0.18),0_0.0625rem_0.125rem_rgb(0_0_0/0.3),0_0.5rem_1.5rem_-0.5rem_color-mix(in_oklab,var(--button,var(--primary))_60%,transparent)] transition-[background-color,translate,scale]! hover:bg-[color-mix(in_oklab,var(--button,var(--primary))_88%,white)]! hover:bg-none! active:scale-[0.97] motion-safe:hover:-translate-y-px',
   /** Its quiet partner: a faint fill of the text colour inside a hairline. */
   quiet:
-    'h-12! border-[length:max(1px,var(--border-width))]! border-solid! border-[color-mix(in_srgb,var(--foreground)_15%,transparent)]! bg-[color-mix(in_srgb,var(--foreground)_5%,transparent)]! px-6! font-semibold! text-(--foreground)! transition-[background-color,translate,scale]! hover:bg-[color-mix(in_srgb,var(--foreground)_10%,transparent)]! active:scale-[0.97] motion-safe:hover:-translate-y-px',
+    'h-12! border-[length:max(1px,var(--border-width))]! border-solid! border-[color-mix(in_srgb,var(--foreground)_15%,transparent)]! bg-[color-mix(in_srgb,var(--foreground)_5%,transparent)]! px-6! text-sm! font-semibold! text-(--foreground)! transition-[background-color,translate,scale]! hover:bg-[color-mix(in_srgb,var(--foreground)_10%,transparent)]! active:scale-[0.97] motion-safe:hover:-translate-y-px',
+  /** As tall, with nothing but an outline of the text colour: for a dark band. */
+  clear:
+    'h-12! border-[length:max(1px,var(--border-width))]! border-solid! border-(--foreground)! bg-transparent! px-6! text-sm! font-semibold! text-(--foreground)! transition-[background-color,translate,scale]! hover:bg-[color-mix(in_srgb,var(--foreground)_10%,transparent)]! active:scale-[0.97] motion-safe:hover:-translate-y-px',
+  /** A wide quiet bar, its words at the left and an arrow on an accent key at the right. */
+  bar: 'group/bar relative h-14! w-full max-w-96 justify-start! overflow-hidden border-[length:max(1px,var(--border-width))]! border-solid! border-[color-mix(in_srgb,var(--foreground)_15%,transparent)]! bg-(--muted)! pr-15! pl-5! text-[0.9375rem]! font-semibold! text-(--foreground)! shadow-[0_0.0625rem_0.125rem_rgb(10_10_10/0.04),0_0.75rem_2rem_-0.75rem_rgb(10_10_10/0.12)] hover:border-[color-mix(in_srgb,var(--primary)_60%,transparent)]! hover:text-(--primary)! active:scale-[0.97] motion-safe:hover:-translate-y-px transition-[border-color,color,translate,scale]!',
+  barKey:
+    'absolute top-1/2 right-[0.4375rem] grid size-10 -translate-y-1/2 place-items-center rounded-[calc(var(--radius)*0.85)] bg-(--button,var(--primary)) text-(--button-foreground,var(--primary-foreground)) motion-safe:transition-[translate,scale] motion-safe:duration-200 motion-safe:group-hover/bar:-translate-x-0.5 motion-safe:group-hover/bar:scale-104',
   // The edge is the text colour at 40%, at least 1px wide: `--border` is a hairline meant for
   // dividers and vanished on a muted section, and a theme with no border width left a bare link.
   outline:
@@ -447,6 +454,9 @@ export const TEXT_LOOK = {
   /** A lighter, slightly larger `eyebrow`. */
   overline:
     'font-(family-name:--font-heading) text-xs leading-normal font-medium tracking-[0.12em] uppercase',
+  /** The small line over a big tight title. */
+  kicker:
+    'font-(family-name:--font-heading) text-xs leading-normal font-semibold tracking-[0.08em] uppercase',
   /** Small print, as written. */
   small: 'text-xs leading-normal font-normal',
   compact: 'text-sm leading-normal font-normal [&_strong]:font-semibold!',
@@ -458,6 +468,10 @@ export const TEXT_LOOK = {
   cardTitle:
     'font-(family-name:--font-heading) text-[0.9375rem] leading-normal font-bold tracking-[0.02em] uppercase',
   cardText: 'text-[0.8125rem] leading-normal font-normal',
+  itemTitle: 'text-[0.9375rem] leading-normal font-semibold tracking-[-0.01em]',
+  /** Over a footer's words, as its menus' quiet headings. */
+  columnTitle:
+    'font-(family-name:--font-heading) text-xs leading-normal font-semibold tracking-[0.04em]',
   eyebrow:
     'font-(family-name:--font-heading) text-[0.6875rem] leading-normal font-semibold tracking-[0.12em] uppercase',
 }

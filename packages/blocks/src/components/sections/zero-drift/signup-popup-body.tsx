@@ -13,6 +13,7 @@ type SignupPopupBodyProps = {
   kicker: ReactNode
   heading: ReactNode
   text: ReactNode
+  placeholder?: string | undefined
   buttonLabel: ReactNode
   finePrint: ReactNode
   successHeading: ReactNode
@@ -49,6 +50,7 @@ export default function SignupPopupBody({
   kicker,
   heading,
   text,
+  placeholder,
   buttonLabel,
   finePrint,
   successHeading,
@@ -160,7 +162,7 @@ export default function SignupPopupBody({
               autoComplete="email"
               autoCapitalize="off"
               autoCorrect="off"
-              placeholder={copy.emailPlaceholder}
+              placeholder={placeholder?.trim() || copy.emailPlaceholder}
               required
             />
             <button type="submit" className="btn btn--primary" disabled={pending}>

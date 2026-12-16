@@ -1,12 +1,14 @@
 /**
- * Drops teaser, "Next drops" (`sections/drops-teaser.liquid`): the next arrivals as cards, each a
- * Group of month, name, line, status label and link, under a heading row with the roadmap button.
+ * Drops teaser, "Next drops" (`sections/drops-teaser.liquid`): the next arrivals as rows of one
+ * panel, each a Group of month, name, line, status label and link, under a heading row with the
+ * roadmap button.
  *
- * The theme draws these cards from the Roadmap entries ticked "Show on home page" when there are
+ * The theme draws these from the Roadmap entries ticked "Show on home page" when there are
  * any, and from the section's own cards when there are none. The Blocks tree has the section's own
  * cards only: no block repeats a store's own entries yet.
  *
- * Sizes from `section-drops-teaser.css`: cards 16 px apart, 24 by 32 px inside, 8 px between rows.
+ * Sizes from `section-drops-teaser.css`: and the live styles: 24 px inside each row (20 by 16
+ * on a phone), the month 176 px wide and 32 px from the words.
  */
 import {
   button,
@@ -25,7 +27,7 @@ const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
 /** The theme's statuses as the Badge's looks; anything else is "Coming". */
 const STATUS: Record<string, string> = { shipping: 'success', preorder: 'accent' }
 
-function card({ n, t }: Ctx, s: Record<string, unknown>, first: boolean): Node {
+function card({ n, t }: Ctx, s: Record<string, unknown>, last: boolean): Node {
   const title = text(s.title)
   const status = text(s.status) in STATUS ? text(s.status) : 'coming'
   const link = text(s.link)
@@ -34,18 +36,26 @@ function card({ n, t }: Ctx, s: Record<string, unknown>, first: boolean): Node {
     'BlocksGroup',
     {
       _name: title || 'Drop',
-      gap: 8,
-      justify: 'between',
-      height: 'fill',
-      padding: { top: 24, bottom: 24, left: 32, right: 32 },
-      surface: 'card',
-      // The theme's light on the next drop, the first card.
-      beam: first,
+      direction: 'row',
+      align: 'center',
+      gap: 32,
+      phoneGap: 4,
+      mobileWidth: 'fill',
+      // With the line under it, a row is as tall as live's.
+      padding: { top: 24, bottom: last ? 24 : 23, left: 24, right: 24 },
+      phonePadding: 20,
+      phoneSidePadding: 16,
     },
     [
-      n('BlocksGroup', { _name: 'Words', gap: 8 }, [
-        ...(text(s.period) ? [n('BlocksText', { body: para(text(s.period)), look: 'small' })] : []),
-        ...(title ? [n('BlocksHeading', { text: title, size: 'h3', look: 'tight' })] : []),
+      n(
+        'BlocksGroup',
+        { _name: 'When', width: 'fill', maxWidth: 176, keepWidth: true, mobileWidth: 'fill' },
+        text(s.period)
+          ? [n('BlocksText', { body: para(text(s.period)), look: 'cardText', tone: 'faint' })]
+          : [],
+      ),
+      n('BlocksGroup', { _name: 'Words', gap: 4, width: 'fill', mobileWidth: 'fill' }, [
+        ...(title ? [n('BlocksHeading', { text: title, size: 'h3', look: 'cardName' })] : []),
         ...(text(s.text) ? [n('BlocksText', { body: para(text(s.text)), look: 'compact' })] : []),
       ]),
       n(
@@ -55,9 +65,12 @@ function card({ n, t }: Ctx, s: Record<string, unknown>, first: boolean): Node {
           direction: 'row',
           align: 'center',
           justify: 'between',
-          gap: 12,
+          gap: 16,
           stackOnPhone: false,
+          keepWidth: true,
+          mobileWidth: 'fill',
           padding: { top: 12, bottom: 0, left: 0, right: 0 },
+          phonePadding: 20,
         },
         [
           n('BlocksBadge', {
@@ -66,15 +79,25 @@ function card({ n, t }: Ctx, s: Record<string, unknown>, first: boolean): Node {
           }),
           ...(link && label
             ? [
-                n('BlocksGroup', { _name: 'Link', link }, [
-                  n('BlocksText', {
-                    body: para(`${label} →`)
-                      .replace('<p>', '<p><strong>')
-                      .replace('</p>', '</strong></p>'),
-                    tone: 'full',
-                    look: 'compact',
-                  }),
-                ]),
+                // On a phone, as tall as a finger needs.
+                n(
+                  'BlocksGroup',
+                  {
+                    _name: 'Link',
+                    link,
+                    padding: { top: 1, bottom: 1, left: 0, right: 0 },
+                    phonePadding: 11.5,
+                  },
+                  [
+                    n('BlocksText', {
+                      body: para(`${label} →`)
+                        .replace('<p>', '<p><strong>')
+                        .replace('</p>', '</strong></p>'),
+                      tone: 'full',
+                      look: 'compact',
+                    }),
+                  ],
+                ),
               ]
             : []),
         ],
@@ -88,12 +111,13 @@ export function dropsTeaser(p: LiquidProps, ctx: Ctx): Node {
   const eyebrow = text(p.eyebrow)
   const heading = text(p.heading)
   const link = text(p.roadmap_link)
+  const drops = p.blocks ?? []
   return n(
     'KitSection',
     {
       scheme: scheme(p),
       direction: 'column',
-      gap: 32,
+      gap: 28,
       contentWidth: 'wide',
       paddingTop: space(p.padding_top, 64),
       paddingBottom: space(p.padding_bottom, 64),
@@ -118,9 +142,12 @@ export function dropsTeaser(p: LiquidProps, ctx: Ctx): Node {
         ],
       ),
       n(
-        'BlocksGrid',
-        { _name: 'Drops', columns: 4, phoneColumns: '1', gap: 16 },
-        (p.blocks ?? []).map((b, i) => card(ctx, b.settings, i === 0)),
+        'BlocksGroup',
+        { _name: 'Drops', surface: 'panel', gap: 0, mobileWidth: 'fill' },
+        drops.flatMap((b, i) => {
+          const last = i === drops.length - 1
+          return [card(ctx, b.settings, last), ...(last ? [] : [n('BlocksDivider')])]
+        }),
       ),
     ],
   )

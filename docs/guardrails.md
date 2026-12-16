@@ -380,6 +380,13 @@ fails. **Fix**: the shadcn popover `Select` from `@commerce/ui/shadcn/select` (i
 and className on `SelectTrigger`); an option whose value is `''` travels under a stand-in such as
 `'__none__'`. No allow-list. The storefront still uses NativeSelect, so it stays in packages/ui.
 
+### af. `ui-polish` (`scripts/sweeps/ui-polish.test.ts`)
+
+Two of the "UI polish" rules (`docs/conventions.md`) over the source of every app and of
+`packages/{ui,blocks,editor}`: no thin text (`font-thin`, `font-extralight`, `font-light`) and no
+`h-screen`, `min-h-screen`, `max-h-screen` or `100vh` in a class. **Fix**: `font-normal` or
+heavier; `svh` for a first screen, `dvh` for a drawer or panel. No allow-list.
+
 ### The `no-restyle` guard (`bun run lint:design`)
 
 `.oxlintrc.json` runs `@shadcn/lint`'s `no-restyle` twice. `shadcn/no-restyle` warns for every

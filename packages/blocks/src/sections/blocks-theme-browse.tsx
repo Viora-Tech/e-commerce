@@ -208,10 +208,14 @@ function browseLeaves(): Configs {
           : meta?.cartView
             ? meta.cartView.lines.length > 0
             : null
-        if (has === true) return editing ? <BlocksCardHint text={bc.hints.empty} /> : null
+        // Over the editor's sample cart both are drawn, so the empty state can still be designed.
+        const sample = editing && meta?.cartView?.sample === true
+        if (has === true && !sample)
+          return editing ? <BlocksCardHint text={bc.hints.empty} /> : null
         if (has === null && !editing) return null
         return (
           <div className={EMPTY.root} data-slot="empty-state">
+            {sample ? <BlocksCardHint text={bc.hints.empty} /> : null}
             <Content className="flex flex-col items-center gap-3" minEmptyHeight={64} />
           </div>
         )

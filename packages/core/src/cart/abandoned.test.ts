@@ -145,6 +145,42 @@ describe('abandoned carts', () => {
     expect(listed.total).toBe(0)
   })
 
+  it('fills an empty contact from the account, and never replaces a typed one', async () => {
+    const { storeId, variantId } = await seed()
+    const account = { email: 'Asha@Example.in', phone: '9876543210', name: 'Asha' }
+    const read = async (id: string) =>
+      (await owner.select().from(cart).where(eq(cart.id, id))).map((c) => [
+        c.email,
+        c.phone,
+        c.customerName,
+      ])[0]
+    const { empty, gift, phoneOnly } = await withStore(app, storeId, async (tx) => {
+      const ctx = { storeId, tx }
+      const fill = (id: string) => captureCartContact(ctx, id, account, { onlyIfEmpty: true })
+      const empty = await createCart(ctx)
+      await addToCart(ctx, empty, variantId, 1)
+      expect(await fill(empty)).toEqual({ id: empty })
+      // Opened again: nothing to write, so the quiet time is not started over.
+      expect(await fill(empty)).toBeNull()
+      const gift = await createCart(ctx)
+      await captureCartContact(ctx, gift, { email: 'friend@example.in', name: 'Friend' })
+      expect(await fill(gift)).toBeNull()
+      const phoneOnly = await createCart(ctx)
+      await captureCartContact(ctx, phoneOnly, { phone: '9000000001' })
+      expect(await fill(phoneOnly)).toBeNull()
+      return { empty, gift, phoneOnly }
+    })
+    expect(await read(empty)).toEqual(['asha@example.in', '9876543210', 'Asha'])
+    expect(await read(gift)).toEqual(['friend@example.in', null, 'Friend'])
+    expect(await read(phoneOnly)).toEqual([null, '9000000001', null])
+    // Left alone past the grace period, it is on the Abandoned checkouts list.
+    const later = new Date(Date.now() + ABANDONED_AFTER_MS + 60_000)
+    const listed = await withStore(app, storeId, (tx) =>
+      listAbandoned({ storeId, tx }, { page: 1, perPage: 25, now: later }),
+    )
+    expect(listed.items.map((c) => c.id)).toEqual([empty])
+  })
+
   it('skips the release smoke test carts (SES simulator contact) everywhere', async () => {
     const { storeId, variantId } = await seed()
     await quietCart(storeId, variantId, 120, 'success@simulator.amazonses.com')

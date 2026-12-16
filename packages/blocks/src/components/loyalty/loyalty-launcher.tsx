@@ -103,7 +103,7 @@ export default function LoyaltyLauncher({
         onClick={handleToggle}
         onPointerEnter={handlePreload}
         onFocus={handlePreload}
-        className={`fixed bottom-[1.875rem] z-[2147483000] inline-flex h-12 cursor-pointer touch-manipulation items-center gap-2 rounded-[0.75rem]! border-0! bg-(image:--kl-head) bg-(--kl-head-solid)! px-4! text-[0.9375rem]! font-semibold! normal-case! leading-none tracking-normal! text-(--kl-head-text)! shadow-[0_0.25rem_1rem_rgb(0_0_0/0.2)] transition-[scale] duration-150 ease-out active:scale-95 max-[30rem]:bottom-4 ${side} ${open && s.layout === 'popup' ? 'pointer-events-none opacity-0' : ''}`}
+        className={`kl-launcher fixed bottom-[1.875rem] z-[2147483000] inline-flex h-12 cursor-pointer touch-manipulation items-center gap-2 rounded-[0.75rem]! border-0! bg-(image:--kl-head) bg-(--kl-head-solid)! px-4! text-[0.9375rem]! font-semibold! normal-case! leading-none tracking-normal! text-(--kl-head-text)! shadow-[0_0.25rem_1rem_rgb(0_0_0/0.2)] transition-[scale] duration-150 ease-out active:scale-95 max-[30rem]:bottom-4 ${side} ${open && s.layout === 'popup' ? 'pointer-events-none opacity-0' : ''}`}
       >
         {s.launcherIcon === 'none' ? null : <LoyaltyIcon name={s.launcherIcon} />}
         {s.launcherText ? <span>{s.launcherText}</span> : null}

@@ -1,12 +1,24 @@
 'use client'
 
-import { type ComponentType, createContext, use } from 'react'
+import { type ComponentType, createContext, type ReactNode, use } from 'react'
+import type { EmiBuy } from '../../app-blocks/emi-offers-types'
 import type { AddToCart, BuyNow } from '../../store-actions'
 import type { NotifyMeFormProps, ProductDetail } from '../../types'
+import type { UpiDiscount } from '../product-payment-signals'
 
 /** The Back in stock app's signup form and its settings for one product. */
 export type ProductNotify = Omit<NotifyMeFormProps, 'variantId'> & {
   Form: ComponentType<NotifyMeFormProps>
+}
+
+/** What the storefront's product page knows about selling the product, beyond the product. */
+export type ProductSelling = {
+  /** The store's discount for paying by UPI, as its checkout charges it; null: it has none. */
+  upiDiscount?: UpiDiscount | null | undefined
+  /** The EMI & offers strip, for the picked variant's price; unset where the store shows none. */
+  UnderPrice?: ComponentType<{ pricePaise: number; onBuy?: EmiBuy | undefined }> | undefined
+  /** The Cart drawer app's offers, when the app places them by itself. */
+  belowBuy?: ReactNode
 }
 
 export type PdpVariant = ProductDetail['variants'][number]
@@ -36,6 +48,8 @@ export type ProductScope = {
   rating: { rating: number; count: number } | null
   /** Set when a sold out product can take names for its return (a Product block's only). */
   notify?: ProductNotify | undefined
+  /** Set on the product page only. */
+  selling?: ProductSelling | undefined
 }
 
 const noop = () => undefined

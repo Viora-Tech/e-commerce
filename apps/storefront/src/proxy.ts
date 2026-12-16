@@ -321,7 +321,8 @@ async function routeRequest(
   // Customize's canvas (`lib/liquid-design-mode.ts`): a valid preview, in the frame or the
   // frame's own refetch after a section is added (`lib/design-mode-request.ts`).
   const design = isDesignModeRequest({
-    preview: Boolean(preview && token),
+    // A shared link shows the theme; only the editor's own token opens its canvas.
+    preview: Boolean(preview && token && !preview.shared),
     param: request.nextUrl.searchParams.get(THEME_DESIGN_MODE_PARAM) === '1',
     inFrame,
     // Not the `RSC` header: Next.js strips it before the proxy runs.
@@ -413,7 +414,7 @@ async function routeRequest(
     hostname,
     pick,
     preview,
-    param,
+    token,
     secure,
     locked,
     seoFile,

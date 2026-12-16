@@ -200,6 +200,11 @@ const PRESETS: [string, string][] = [
   ['h5', f.heading5],
   ['h6', f.heading6],
 ]
+/** A heading's tag: H1 to H6, or a plain line. */
+export const HEADING_LEVELS: [string, string][] = [
+  ...[1, 2, 3, 4, 5, 6].map((n): [string, string] => [`h${n}`, `H${n}`]),
+  ['p', f.paragraph],
+]
 export const preset = () =>
   inSection(S.typography, { ...choice(f.preset, PRESETS), help: f.presetHelp })
 

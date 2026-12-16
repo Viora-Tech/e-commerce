@@ -31,8 +31,8 @@ export const themeShareContent = {
   copy: 'Copy',
   copied: 'Link copied',
   copyFailed: 'Could not copy the link. Select it and copy it yourself.',
-  /** The link is today's Preview link, so it lasts as long (`THEME_PREVIEW_TTL_SECONDS`). */
-  help: 'Works for 1 hour. Anyone with the link sees this draft, not your live theme.',
+  /** The days are `THEME_SHARE_TTL_SECONDS` in `@commerce/core`. */
+  help: 'Works for 14 days. Anyone with the link sees this draft, not your live theme.',
   open: 'Open preview',
   qr: 'QR code that opens the preview on a phone',
   failed: 'Could not make a preview link.',

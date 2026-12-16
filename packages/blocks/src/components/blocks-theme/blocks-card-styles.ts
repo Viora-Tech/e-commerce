@@ -4,6 +4,7 @@
  * scanned). Pure.
  */
 import type { CardLayout, CardRadius, CardRatio } from './blocks-card-scope'
+import { GROUP_GLOW, SURFACE } from './blocks-look-styles'
 
 export const CARD_RATIO: Record<CardRatio, string> = {
   square: 'aspect-square',
@@ -37,6 +38,34 @@ export const CARD_SLOT: Record<CardLayout, string> = {
  * outside Tailwind's layers.
  */
 export const CARD_EVEN = { root: 'flex-1', slot: 'flex-1 [&>*:last-child]:mt-auto!' }
+
+/**
+ * A card in a box of its own: the theme's card surface round everything, the picture edge to edge
+ * on a deeper ground with a light of the accent in it, dark chips on the picture, and the words on
+ * the box's own padding. Each card block reads `boxed` from the card around it.
+ *
+ * With a mouse the Quick add button waits out of sight and slides up over the foot of the picture
+ * (the box is a size container, so `100cqw` is the picture's height); a finger finds it at the foot
+ * of the card. `!` where the block's usual look or an imported theme's page sets the same thing.
+ */
+export const BOXED = {
+  root: `${SURFACE.card} overflow-hidden [container-type:inline-size] hover:border-[color-mix(in_srgb,var(--foreground)_15%,transparent)] motion-safe:transition-[border-color,translate] motion-safe:duration-200 motion-safe:hover:-translate-y-1`,
+  slot: 'gap-0! [&>[data-slot=group]]:px-4! [&>[data-slot=group]]:pt-3.5! [&>[data-slot=group]]:pb-4! max-md:[&>[data-slot=group]]:px-3! max-md:[&>[data-slot=group]]:pt-2.5! max-md:[&>[data-slot=group]]:pb-3!',
+  media: `rounded-none! bg-[color-mix(in_srgb,var(--foreground)_6%,var(--muted))]! ${GROUP_GLOW.top}`,
+  badge:
+    'flex top-3! left-3! max-md:top-1.5! max-md:left-1.5! [&>span]:h-6! max-md:[&>span]:h-5! [&>span]:rounded-lg! [&>span]:border! [&>span]:border-solid! [&>span]:border-white/14! [&>span]:bg-[rgb(10_10_10/0.62)]! [&>span]:px-2! max-md:[&>span]:px-1.5! [&>span]:text-[0.6875rem]! max-md:[&>span]:text-[0.625rem]! [&>span]:leading-normal! [&>span]:font-semibold! [&>span]:tracking-normal! [&>span]:text-white! [&>span]:normal-case! [&>span]:shadow-none! [&>span]:backdrop-blur-sm',
+  heart:
+    'size-9 max-md:size-11 rounded-[calc(var(--radius)*0.85)]! border! border-solid! border-white/14! bg-[rgb(10_10_10/0.55)]! text-white! backdrop-blur-sm motion-safe:hover:scale-108',
+  title:
+    'text-[0.9375rem]! leading-[1.35]! font-semibold! tracking-[-0.01em]! motion-safe:transition-colors group-hover/card:text-(--primary) max-md:text-[0.8125rem]!',
+  price:
+    'pt-1 [&_.price.price>:first-child]:text-[1.0625rem]! max-md:[&_.price.price>:first-child]:text-[0.9375rem]! [&_.price.price>:first-child]:font-bold! [&_.price.price>:first-child]:tracking-[-0.01em]!',
+  add: 'z-[3]! px-4 pb-4 max-md:px-3 max-md:pb-3 [@media(hover:hover)_and_(min-width:64rem)]:absolute [@media(hover:hover)_and_(min-width:64rem)]:inset-x-3 [@media(hover:hover)_and_(min-width:64rem)]:top-[calc(100cqw-3.5rem)] [@media(hover:hover)_and_(min-width:64rem)]:translate-y-2 [@media(hover:hover)_and_(min-width:64rem)]:p-0 [@media(hover:hover)_and_(min-width:64rem)]:opacity-0 group-hover/card:translate-y-0! group-hover/card:opacity-100! group-focus-within/card:translate-y-0! group-focus-within/card:opacity-100! motion-safe:transition-[opacity,translate] motion-safe:duration-200 motion-safe:ease-(--ease-out)',
+  button:
+    'h-11! border! border-solid! border-[color-mix(in_srgb,var(--foreground)_15%,transparent)]! bg-[color-mix(in_srgb,var(--foreground)_4%,transparent)]! px-4! text-sm! font-semibold! text-(--foreground)! max-md:px-2! max-md:text-[0.8125rem]! hover:border-(--foreground)! hover:bg-(--foreground)! hover:text-(--background)! [@media(hover:hover)_and_(min-width:64rem)]:border-transparent! [@media(hover:hover)_and_(min-width:64rem)]:bg-(--button,var(--primary))! [@media(hover:hover)_and_(min-width:64rem)]:text-(--button-foreground,var(--primary-foreground))! [@media(hover:hover)_and_(min-width:64rem)]:hover:bg-[color-mix(in_oklab,var(--button,var(--primary))_88%,white)]!',
+  /** The picture dots, clear of the button that slides up under them. */
+  pill: '[@media(hover:hover)_and_(min-width:64rem)]:bottom-16!',
+}
 
 /**
  * Photos shot on white, blended into the card's own panel (an imported theme's card colour when
@@ -74,7 +103,8 @@ export const MEDIA = {
 }
 
 export const TITLE = {
-  base: 'm-0! font-(family-name:--font-body)! font-medium! leading-snug! tracking-normal! text-(--foreground) underline-offset-4 group-hover/card:underline',
+  base: 'm-0! font-(family-name:--font-body)! text-(--foreground)',
+  type: 'font-medium! leading-snug! tracking-normal! underline-offset-4 group-hover/card:underline',
   // The title is the card's link: its box stretches over the whole card (Quick add sits above).
   link: 'text-inherit after:absolute after:inset-0 after:z-[1] after:content-[""]',
   linkAiry: 'tracking-[0.01em]!',
@@ -83,7 +113,7 @@ export const TITLE = {
   sizes: { small: 'text-sm!', medium: 'text-base!', large: 'text-lg!' },
   // Room for two lines whether or not the second is used, so the rows under it line up.
   reserve: 'min-h-[2.7em]',
-  lines: { one: 'line-clamp-1', two: 'line-clamp-2', all: '' },
+  lines: { one: 'line-clamp-1!', two: 'line-clamp-2!', all: '' },
 }
 
 /** The shared Price (`.price`): price in the text colour, compare at struck through and muted. */
@@ -135,7 +165,8 @@ export const PLATE = {
 
 /** The heart in the picture's corner. It fills once saved (`aria-pressed`). */
 export const WISHLIST =
-  'group/heart absolute! top-2 right-2 z-[3] grid size-8 cursor-pointer place-items-center rounded-full! border-0! bg-white/90! p-0! text-[#1f1f21]! transition-transform duration-200 active:scale-90'
+  'group/heart absolute! top-2 right-2 z-[3] grid cursor-pointer place-items-center p-0! transition-transform duration-200 active:scale-90'
+export const HEART = 'size-8 rounded-full! border-0! bg-white/90! text-[#1f1f21]!'
 
 export const BADGE_POSITION = {
   corner: 'absolute top-2 left-2 z-[2]',

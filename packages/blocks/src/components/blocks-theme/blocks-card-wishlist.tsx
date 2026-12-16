@@ -6,7 +6,7 @@ import { toggleWishlist, useWishlist } from '../../wishlist'
 import Icon from '../icon'
 import BlocksCardHint from './blocks-card-hint'
 import { cardProductOf, useCardScope } from './blocks-card-scope'
-import { WISHLIST } from './blocks-card-styles'
+import { BOXED, HEART, WISHLIST } from './blocks-card-styles'
 import { BK } from './blocks-theme-styles'
 
 type BlocksCardWishlistProps = {
@@ -48,7 +48,7 @@ export default function BlocksCardWishlist({ blockId, editing = false }: BlocksC
     <button
       type="button"
       data-block-id={blockId}
-      className={`${WISHLIST} ${BK.focus}`}
+      className={`${WISHLIST} ${scope.boxed ? BOXED.heart : HEART} ${BK.focus}`}
       aria-pressed={!sample && saved.includes(product.handle)}
       aria-label={copy.wishlist.save(sample ? copy.sample.title : product.title)}
       {...(sample || editing

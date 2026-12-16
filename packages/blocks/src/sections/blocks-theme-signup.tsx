@@ -54,6 +54,11 @@ export function blocksSignupLeaves(withBrand: WithBrand): Record<SignupLeaf, Com
             },
           }),
           circles: inSection(S.layout, yesNo(f.circles)),
+          // Added later with no default: round buttons saved before it stay round.
+          square: inSection(S.layout, {
+            ...yesNo(f.squareIcons),
+            visibleIf: { field: 'circles', is: true },
+          }),
           size: inSection(
             S.layout,
             segments(f.size, [
@@ -87,6 +92,13 @@ export function blocksSignupLeaves(withBrand: WithBrand): Record<SignupLeaf, Com
           placeholder: C({ type: 'text', label: f.placeholder }),
           button: C(inlineText(f.button)),
           // Added later with no default: a signup saved before them draws the same.
+          buttonLook: C(
+            segments(f.buttonLook, [
+              ['text', f.buttonWords],
+              ['arrow', f.arrow],
+            ]),
+          ),
+          success: C({ type: 'text', label: f.success, placeholder: copy.signup.thanks }),
           note: C({ type: 'text', label: f.signupNote }),
           topicsHeading: C({ type: 'text', label: f.topicsHeading }),
           topics: C({
@@ -115,12 +127,26 @@ export function blocksSignupLeaves(withBrand: WithBrand): Record<SignupLeaf, Com
         button: copy.defaults.join,
         ...leafDefaults(false),
       },
-      ({ puck, id, heading, placeholder, button, look, topics, topicsHeading, note }) => (
+      ({
+        puck,
+        id,
+        heading,
+        placeholder,
+        button,
+        buttonLook,
+        success,
+        look,
+        topics,
+        topicsHeading,
+        note,
+      }) => (
         <BlocksEmailSignup
           id={id as string}
           heading={heading as string}
           placeholder={placeholder as string}
           button={button as string}
+          buttonLook={buttonLook as BlocksEmailSignupProps['buttonLook']}
+          success={success as string | undefined}
           look={look as BlocksEmailSignupProps['look']}
           topics={topics as BlocksEmailSignupProps['topics']}
           topicsHeading={topicsHeading as string}
@@ -160,6 +186,7 @@ export function blocksSignupLeaves(withBrand: WithBrand): Record<SignupLeaf, Com
             segments(f.style, [
               ['pills', f.pills],
               ['cards', f.cards],
+              ['marks', f.marks],
             ]),
           ),
           ...leafLayout(false),

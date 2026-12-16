@@ -30,7 +30,7 @@ export function dropReveal(p: LiquidProps, ctx: Ctx): Node {
     [
       n('KitUnbox', { length: 2.2 }, [
         n('BlocksGroup', { _name: 'Words', gap: 12, maxWidth: 840 }, [
-          ...(heading ? [title(ctx, heading, { look: 'tightLarge' })] : []),
+          ...(heading ? [title(ctx, heading, { size: 'h1', level: 'h2' })] : []),
           ...(words ? [n('BlocksText', { body: para(words), look: 'lead' })] : []),
         ]),
         n(
@@ -38,6 +38,7 @@ export function dropReveal(p: LiquidProps, ctx: Ctx): Node {
           {
             mark: { url: (typeof logo === 'string' ? logo : logo?.url) ?? '', alt: '' },
             ribbon: p.show_ribbon === true,
+            grey: true,
             tag: p.show_ribbon === true ? text(p.ribbon_label) : '',
           },
           [

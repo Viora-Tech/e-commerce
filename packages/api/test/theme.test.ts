@@ -155,6 +155,18 @@ describe('theme library', () => {
       }),
     ).toEqual({ themeId: bold.id })
 
+    // Share preview: the same theme, for 14 days, and not as the admin's own preview.
+    const { token } = await call(appRouter.themes.shareToken, { id: bold.id }, c)
+    const inDays = (days: number) =>
+      readThemePreviewToken({
+        secret: settingsSecret(),
+        storeId: m.storeId,
+        token,
+        now: Date.now() + days * 86_400_000,
+      })
+    expect(inDays(13)).toEqual({ themeId: bold.id, shared: true })
+    expect(inDays(15)).toBeNull()
+
     const edited = { ...bold.settings, roundedSections: !bold.settings.roundedSections }
     const saved = await call(appRouter.themes.update, { id: bold.id, settings: edited }, c)
     expect(saved.settings.roundedSections).toBe(edited.roundedSections)

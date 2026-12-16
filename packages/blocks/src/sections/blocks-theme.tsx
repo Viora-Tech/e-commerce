@@ -30,6 +30,7 @@ import {
   f,
   GROUP_DEFAULTS,
   groupLayoutFields,
+  HEADING_LEVELS,
   inSection,
   leafDefaults,
   leafLayout,
@@ -147,8 +148,10 @@ export function blocksThemeSections(
           keepWidth: inSection(S.size, yesNo(f.keepWidth)),
           phonePadding: inSection(S.size, px(f.phonePadding)),
           phoneSidePadding: inSection(S.size, px(f.phoneSidePadding)),
+          phoneBottomPadding: inSection(S.size, px(f.phoneBottomPadding)),
           phoneGap: inSection(S.size, px(f.phoneGap, 96)),
           phoneCenter: inSection(S.size, yesNo(f.phoneCenter)),
+          phoneWide: inSection(S.size, yesNo(f.phoneWide)),
           showOn: inSection(S.size, showOnField()),
         },
         after: {
@@ -194,6 +197,7 @@ export function blocksThemeSections(
             segments(f.hover, [
               ['none', f.none],
               ['lift', f.lift],
+              ['raise', f.raise],
               ['underline', f.underline],
             ]),
           ),
@@ -212,6 +216,8 @@ export function blocksThemeSections(
           text: C(inlineText(f.text)),
           ...leafLayout(true),
           size: preset(),
+          // Added later with no default: the tag follows the preset until one is chosen.
+          level: inSection(S.typography, choice(f.level, HEADING_LEVELS)),
           // Added later with no default: a heading saved before it keeps its preset's type.
           look: inSection(
             S.typography,
@@ -219,6 +225,8 @@ export function blocksThemeSections(
               ['normal', f.normal],
               ['tight', f.tight],
               ['tightLarge', f.tightLarge],
+              ['tightSmall', f.tightSmall],
+              ['cardName', f.cardName],
             ]),
           ),
           caps: inSection(S.layout, yesNo(f.caps)),
@@ -244,6 +252,7 @@ export function blocksThemeSections(
               ['full', f.full],
               ['accent', f.accent],
               ['tint', f.tint],
+              ['faint', f.faint],
             ]),
           ),
           look: inSection(
@@ -257,11 +266,14 @@ export function blocksThemeSections(
               ['caption', f.caption],
               ['eyebrow', f.eyebrow],
               ['overline', f.overline],
+              ['kicker', f.kicker],
               ['label', f.labelLook],
               ['ticker', f.ticker],
               ['tickerPlain', f.tickerPlain],
               ['cardTitle', f.cardTitle],
               ['cardText', f.cardText],
+              ['itemTitle', f.itemTitle],
+              ['columnTitle', f.columnTitle],
             ]),
           ),
           dot: inSection(S.typography, yesNo(f.textDot)),
@@ -296,6 +308,8 @@ export function blocksThemeSections(
               ['line', f.darkOutline],
               ['raised', f.raised],
               ['quiet', f.quiet],
+              ['bar', f.wideBar],
+              ['clear', f.tallOutline],
             ]),
           ),
           size: inSection(
@@ -306,6 +320,8 @@ export function blocksThemeSections(
             ]),
           ),
           caps: inSection(S.layout, yesNo(f.caps)),
+          // Added later with no default: a button saved before it keeps its own width.
+          full: inSection(S.layout, yesNo(f.fullWidth)),
           phoneFull: inSection(S.layout, yesNo(f.phoneFull)),
           glow: inSection(S.layout, yesNo(f.glow)),
           ...leafLayout(false),
@@ -334,15 +350,18 @@ export function blocksThemeSections(
             ]),
           ),
           bleed: C(yesNo(f.bleed)),
+          // Added later with no default: a line saved before it keeps its colour.
+          strong: C(yesNo(f.strongLine)),
           ...leafLayout(false),
         },
       },
       { style: 'solid', ...leafDefaults(false) },
-      ({ id, style, bleed }) => (
+      ({ id, style, bleed, strong }) => (
         <BkSeparator
           blockId={id as string}
           variant={style === 'dashed' ? 'dashed' : 'solid'}
           bleed={bleed === true}
+          strong={strong === true}
         />
       ),
     ),

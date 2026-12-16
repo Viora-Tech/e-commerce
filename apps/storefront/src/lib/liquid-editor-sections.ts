@@ -41,7 +41,7 @@ function productHandle(path: string): string | null {
  */
 export async function editorSectionsResponse(req: Request, storeId: string): Promise<Response> {
   const preview = readPreview(storeId, (await headers()).get('x-theme-preview'))
-  if (!preview) return new Response('Not found', { status: 404 })
+  if (!preview || preview.shared) return new Response('Not found', { status: 404 })
   const body = BodySchema.safeParse(await req.json().catch(() => null))
   if (!body.success) return new Response('Bad request', { status: 400 })
   const { path, sections } = body.data

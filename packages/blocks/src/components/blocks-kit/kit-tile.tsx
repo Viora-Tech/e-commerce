@@ -91,11 +91,11 @@ export default function KitTile({
   )
 
   return href ? (
-    <a data-block-id={id} href={href} className={box}>
+    <a data-block-id={id} href={href} data-slot="tile" className={box}>
       {body}
     </a>
   ) : (
-    <div data-block-id={id} className={box}>
+    <div data-block-id={id} data-slot="tile" className={box}>
       {body}
     </div>
   )

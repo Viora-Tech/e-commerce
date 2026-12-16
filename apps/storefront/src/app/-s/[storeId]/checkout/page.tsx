@@ -23,6 +23,7 @@ import { after } from 'next/server'
 import PixelTrack from '@/components/analytics/pixel-track'
 import CheckoutForm from '@/components/checkout/checkout-form'
 import { emiHintContent } from '@/data/product'
+import { saveAccountContact } from '@/lib/account-contact'
 import { readBuyNowCartId } from '@/lib/buy-now-cookie'
 import { readCartId } from '@/lib/cart-cookie'
 import { withThemeLogo } from '@/lib/checkout-look'
@@ -41,6 +42,7 @@ import { MARKET_HEADERS } from '@/lib/markets'
 import { storeCheckoutMethods, storeOffersEmi, storePaymentMethodRules } from '@/lib/payments'
 import { cartDepositTerms } from '@/lib/preorder'
 import { priceChangedNote } from '@/lib/price-changed'
+import { isPrefetch } from '@/lib/referral-click'
 import { storeSignIn } from '@/lib/sign-in-methods'
 import { inStore } from '@/lib/store-context'
 
@@ -134,6 +136,9 @@ export default async function CheckoutPage({ params, searchParams }: Params) {
   })
   // The couriers are asked for prices once the PIN code is in: be connected by then.
   if (!market.abroad) after(() => openCheckoutCouriers(storeId))
+  // Signed in: the checkout has a contact from the start, so one left here can be recovered even
+  // when no field is touched (leaving a field is what saves it otherwise).
+  if (me && !isPrefetch(requestHeaders)) after(() => saveAccountContact(storeId, cart.id, me))
   // "Shipping outside India?": the same cart in the shopper's country store, or the store abroad.
   const abroadStore = elsewhere
     ? abroadStorePath(markets, own, requestHeaders.get('x-visitor-country'))

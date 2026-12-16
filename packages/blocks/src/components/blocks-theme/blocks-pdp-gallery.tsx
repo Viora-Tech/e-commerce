@@ -7,6 +7,7 @@ import Icon from '../icon'
 import Picture from '../picture'
 import ProductImagePlaceholder from '../product-image-placeholder'
 import BlocksNoProductHint from './blocks-no-product-hint'
+import BlocksPdpGalleryLit from './blocks-pdp-gallery-lit'
 import BlocksPdpRail from './blocks-pdp-rail'
 import { FRAME, GALLERY } from './blocks-pdp-styles'
 import BlocksPdpZoom from './blocks-pdp-zoom'
@@ -21,6 +22,9 @@ type BlocksPdpGalleryProps = {
   zoom?: boolean | undefined
   /** Whole pictures inside a hairline, thumbnails between arrows, arrows on hover. */
   framed?: boolean | undefined
+  /** One picture at a time on a stage with a light of the accent behind it. */
+  lit?: boolean | undefined
+  lens?: boolean | undefined
   editing?: boolean | undefined
 }
 
@@ -37,6 +41,8 @@ export default function BlocksPdpGallery({
   ratio = 'square',
   zoom = true,
   framed = false,
+  lit = false,
+  lens = false,
   editing = false,
 }: BlocksPdpGalleryProps) {
   // Hooks
@@ -62,6 +68,7 @@ export default function BlocksPdpGallery({
 
   // Early returns
   if (!product) return editing ? <BlocksNoProductHint /> : null
+  if (lit) return <BlocksPdpGalleryLit stacked={layout === 'stacked'} lens={lens} />
   if (images.length === 0)
     return (
       <div className={GALLERY.placeholder}>

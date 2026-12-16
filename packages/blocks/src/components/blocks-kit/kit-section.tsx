@@ -96,7 +96,7 @@ export default function KitSection({
         backdrop={
           url ? (
             <div aria-hidden className="absolute inset-0 overflow-hidden">
-              <img src={url} alt="" loading="lazy" className="size-full object-cover" />
+              <img src={url} alt="" loading="lazy" className="size-full! object-cover" />
               {dim > 0 ? (
                 <div
                   className={`absolute inset-0 ${washTone === 'page' ? 'bg-(--background)' : 'bg-black'}`}

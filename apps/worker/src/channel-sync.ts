@@ -41,8 +41,11 @@ export function createChannelSync(
               'sync',
               { storeId, provider },
               {
-                jobId: `channel-sync:${storeId}:${provider}`,
+                // BullMQ ignores an add while a job with this id exists, so a failed one must
+                // go too: kept, it blocks every later sweep of this platform for 14 days.
+                jobId: `channel-sweep:${storeId}:${provider}`,
                 removeOnComplete: true,
+                removeOnFail: true,
               },
             )
         return { stores: stores.length }

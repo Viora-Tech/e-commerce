@@ -90,7 +90,8 @@ export default function KitReviewWrite({
   const button = [
     BUTTON.base,
     BUTTON[variant] ?? BUTTON.dark,
-    BUTTON.large,
+    // Raised and quiet have a height of their own, the other buttons' beside them.
+    ...(variant === 'raised' || variant === 'quiet' ? [] : [BUTTON.large]),
     'cursor-pointer text-sm!',
   ]
   if (caps) button.push(BUTTON.caps)

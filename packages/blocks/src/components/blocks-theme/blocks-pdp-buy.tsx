@@ -7,6 +7,7 @@ import { announceCartAdded, trackCommerce } from '../../store-actions'
 import Icon from '../icon'
 import { pickedQuantity, quantityCap } from '../product-quantity'
 import BlocksNoProductHint from './blocks-no-product-hint'
+import BlocksPdpBuyFull from './blocks-pdp-buy-full'
 import BlocksPdpNotify from './blocks-pdp-notify'
 import { BUY } from './blocks-pdp-styles'
 import { useProductScope } from './blocks-product-scope'
@@ -21,6 +22,10 @@ type BlocksPdpBuyProps = {
   notifyHeading?: string | undefined
   notifyText?: string | undefined
   showNotify?: boolean | undefined
+  /** Everything around the buttons too: launch, pre-order, sold out (`blocks-pdp-buy-full.tsx`). */
+  full?: boolean | undefined
+  /** With `full`: a Stock bar says what is left, so the line under the buttons does not. */
+  stockAbove?: boolean | undefined
   editing?: boolean | undefined
 }
 
@@ -44,6 +49,8 @@ export default function BlocksPdpBuy({
   showNotify = false,
   notifyHeading = '',
   notifyText = '',
+  full = false,
+  stockAbove = false,
   editing = false,
 }: BlocksPdpBuyProps) {
   // Hooks
@@ -109,6 +116,7 @@ export default function BlocksPdpBuy({
 
   // Early returns
   if (!product) return editing ? <BlocksNoProductHint /> : null
+  if (full) return <BlocksPdpBuyFull stockShown={stockAbove} editing={editing} />
 
   // Render logic
   const preorder = isPreorder()
@@ -135,10 +143,12 @@ export default function BlocksPdpBuy({
   const cap = quantityCap(variant, preorder)
   /** The tall looks: icons in place of signs, and a cart on the button. */
   const dark = addStyle === 'dark' || addStyle === 'raised'
+  const raised = addStyle === 'raised'
+  const glyph = raised ? 14 : 16
   const step = dark ? `${BUY.step} ${BUY.stepTall}` : BUY.step
 
   return signup ? (
-    <BlocksPdpNotify heading={notifyHeading} text={notifyText} />
+    <BlocksPdpNotify heading={notifyHeading} text={notifyText} compact={raised} />
   ) : (
     <div className={BUY.root} data-slot="buy-buttons">
       <div className={BUY.row}>
@@ -154,7 +164,7 @@ export default function BlocksPdpBuy({
               disabled={count <= 1}
               onClick={() => handleStep(-1)}
             >
-              {dark ? <Icon name="minus" size={16} /> : '−'}
+              {dark ? <Icon name="minus" size={glyph} /> : '−'}
             </button>
             <output
               className={dark ? `${BUY.count} ${BUY.countTall}` : BUY.count}
@@ -169,7 +179,7 @@ export default function BlocksPdpBuy({
               disabled={cap !== undefined && count >= cap}
               onClick={() => handleStep(1)}
             >
-              {dark ? <Icon name="plus" size={16} /> : '+'}
+              {dark ? <Icon name="plus" size={glyph} /> : '+'}
             </button>
           </fieldset>
         ) : null}
@@ -180,7 +190,7 @@ export default function BlocksPdpBuy({
           onClick={inert ? undefined : handleAdd}
           aria-live="polite"
         >
-          {dark && !blocked ? <Icon name="cart" size={16} /> : null}
+          {dark && !blocked ? <Icon name="cart" size={raised ? 18 : 16} /> : null}
           {blocked ?? addLabel}
         </button>
       </div>

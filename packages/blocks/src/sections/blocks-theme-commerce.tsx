@@ -16,6 +16,7 @@ import { picturesWanted } from './blocks-theme-card-tree'
 import {
   block,
   C,
+  choice,
   designId,
   inSection,
   isEditing,
@@ -47,6 +48,10 @@ export type BlocksProductsLoader = (query: {
   collectionHandle?: string | undefined
   limit: number
   pictures?: number | undefined
+  /** A product's id: the merchant's own picks for it, then others like it. */
+  relatedTo?: string | undefined
+  /** With `relatedTo`: the closest matches (picks, then same brand and kind) that are in stock. */
+  inStock?: boolean | undefined
 }) => Promise<CardProduct[]>
 
 /** Every collection of the store, in its own order (a card with none chosen takes the Nth). */
@@ -103,7 +108,28 @@ async function gridProducts(
       : []
     return seen.filter((p) => p.handle !== product?.handle).slice(0, limit)
   }
-  if (props.source === 'related') {
+  if (props.source === 'picked') {
+    const handles = pickedHandles(props.products).slice(0, limit)
+    const found = await Promise.all(
+      handles.map((h) => options.loadProduct?.(h).catch(() => null) ?? null),
+    )
+    return found.filter((p): p is CardProduct => Boolean(p))
+  }
+  const own = metadata?.product?.id
+  const closest = props.source === 'closest'
+  if ((props.source === 'recommended' || closest) && own && options.loadProducts) {
+    const found = await options
+      .loadProducts({
+        limit: limit + 1,
+        ...pictures,
+        relatedTo: own,
+        ...(closest ? { inStock: true } : {}),
+      })
+      .catch(() => [])
+    return found.filter((p) => p.id !== own).slice(0, limit)
+  }
+  // On a page with no product, "Related" has only the store's products to go by.
+  if (props.source === 'related' || props.source === 'recommended' || closest) {
     const product = metadata?.product
     // On the cart page: the newest products that are not in the cart yet.
     const inCart = new Set(product ? [] : metadata?.cartView?.lines.map((l) => l.productHandle))
@@ -116,6 +142,10 @@ async function gridProducts(
   const handle = typeof props.collectionHandle === 'string' ? props.collectionHandle.trim() : ''
   return load(handle || undefined)
 }
+
+/** A picked list as saved: product handles with commas between. */
+const pickedHandles = (value: unknown): string[] =>
+  (typeof value === 'string' ? value.split(',') : []).map((h) => h.trim()).filter(Boolean)
 
 const clampLimit = (n: unknown) =>
   typeof n === 'number' && Number.isFinite(n) ? Math.min(24, Math.max(1, Math.round(n))) : 4
@@ -159,9 +189,12 @@ export function blocksCommerceLeaves(options: Options): Record<string, Component
           // Added later: older grids read as a collection's products.
           source: inSection(
             sc.fields.products,
-            segments(cc.fields.source, [
+            choice(cc.fields.source, [
               ['collection', cc.fields.collection],
+              ['recommended', cc.fields.recommended],
+              ['closest', cc.fields.closest],
               ['related', cc.fields.related],
+              ['picked', cc.fields.picked],
               ['recent', cc.fields.recent],
             ]),
           ),
@@ -170,6 +203,13 @@ export function blocksCommerceLeaves(options: Options): Record<string, Component
             label: sc.fields.collection,
             collectionPicker: true,
             visibleIf: { field: 'source', is: 'collection' },
+          }),
+          // Added later with no default, as the two sources before it.
+          products: inSection(sc.fields.products, {
+            type: 'text',
+            label: sc.fields.products,
+            productsPicker: true,
+            visibleIf: { field: 'source', is: 'picked' },
           }),
           limit: inSection(sc.fields.products, {
             type: 'number',
@@ -192,6 +232,8 @@ export function blocksCommerceLeaves(options: Options): Record<string, Component
           }),
           gap: inSection(S.layout, px(sc.fields.gap, 96)),
           rowGap: inSection(S.layout, px(sc.fields.rowGap, 96)),
+          // Added later with no default: a grid saved before it keeps its gap.
+          phoneGap: inSection(S.layout, px(sc.fields.phoneGap, 96)),
           evenRows: L(yesNo(sc.fields.evenRows)),
           // The grid's card: one Product card whose blocks repeat for every product.
           content: { type: 'slot', label: sc.fields.card, allow: ['BlocksProductCard'] },
@@ -221,6 +263,7 @@ export function blocksCommerceLeaves(options: Options): Record<string, Component
         phoneColumns,
         gap,
         rowGap,
+        phoneGap,
         evenRows,
       }) => {
         const products = (resolved as CardProduct[] | undefined) ?? []
@@ -237,6 +280,7 @@ export function blocksCommerceLeaves(options: Options): Record<string, Component
               phoneColumns={phoneLayoutOf(phoneColumns)}
               gap={gap as number}
               rowGap={(rowGap as number) || undefined}
+              phoneGap={phoneGap as number | undefined}
               evenRows={evenRows === true}
               placeholders={editing ? clampLimit(limit) : 0}
               editing={editing}

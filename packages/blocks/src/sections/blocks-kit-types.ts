@@ -14,6 +14,7 @@ export const BLOCKS_KIT_SECTIONS = [
   'KitCountdown',
   'KitCarousel',
   'KitMarquee',
+  'KitColumns',
   'KitTabs',
   'KitTabsHeading',
   'KitSlideNumber',

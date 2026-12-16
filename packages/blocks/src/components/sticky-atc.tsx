@@ -2,6 +2,7 @@
 
 import { type ReactNode, useEffect, useState, useTransition } from 'react'
 import { stickyAtcContent as copy } from '../data/zero-drift/sticky-atc'
+import { addWithExtras } from '../product-extras'
 import { onVariantChange } from '../product-variant-event'
 import type { AddToCart } from '../store-actions'
 import type { ProductDetail } from '../types'
@@ -71,7 +72,7 @@ export default function StickyAtc({
     if (!variant?.purchasable || !onAddToCart) return
     startTransition(async () => {
       // Refused (a pre-order campaign keeping pre-orders apart, #143): nothing was added.
-      if (await onAddToCart(variant.id, 1)) return
+      if (await addWithExtras(product.id, onAddToCart)(variant.id, 1)) return
       setAdded(true)
       setTimeout(() => setAdded(false), 2000)
     })

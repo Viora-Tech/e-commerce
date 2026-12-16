@@ -1,3 +1,4 @@
+import { HIDE_EMPTY } from '../components/blocks-theme/blocks-commerce-styles'
 import type { BlocksSectionFrameProps } from '../components/blocks-theme/blocks-section-frame'
 import BlocksSlide, { type SlideHeight } from '../components/blocks-theme/blocks-slide'
 import BlocksSlideFilm, {
@@ -335,7 +336,8 @@ export function blocksContentSections(leaves: Configs): Configs {
     ),
     BlocksRelatedProducts: section(
       'BlocksRelatedProducts',
-      sectionGroupShape(),
+      // Added later with no default: a section saved before it keeps its heading.
+      sectionGroupShape({ content: { hideEmpty: C(yesNo(cc.fields.hideEmpty)) } }),
       {
         ...page,
         gap: 32,
@@ -344,7 +346,10 @@ export function blocksContentSections(leaves: Configs): Configs {
           node('BlocksProductGrid', { source: 'related', limit: 4 }),
         ],
       },
-      framed('blocks-related-products'),
+      (p) => ({
+        ...framed('blocks-related-products')(p),
+        ...(p.hideEmpty === true ? { className: HIDE_EMPTY } : {}),
+      }),
     ),
     BlocksRecentlyViewed: section(
       'BlocksRecentlyViewed',

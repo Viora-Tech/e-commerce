@@ -2,7 +2,8 @@
  * Promo bento (`sections/promo-bento.liquid`): picture and clip tiles of different sizes on a
  * page itself. One Mosaic of Tiles; each Tile holds its words.
  *
- * Sizes from `section-promo-bento.css`: rows of 300 px, 12 px between tiles.
+ * Sizes from `section-promo-bento.css` and the live styles: rows of 300 px, 12 px between tiles, the
+ * mosaic 52 px from each side of the window (24 on a phone), its tiles black with big corners.
  */
 import { type Ctx, type LiquidProps, type Node, para, space, title } from './kit'
 
@@ -47,7 +48,7 @@ export function promoBento(p: LiquidProps, ctx: Ctx): Node {
     'KitSection',
     {
       direction: 'column',
-      contentWidth: 'wide',
+      contentWidth: 'full',
       paddingTop: space(p.padding_top, 64),
       paddingBottom: space(p.padding_bottom, 64),
     },
@@ -57,6 +58,10 @@ export function promoBento(p: LiquidProps, ctx: Ctx): Node {
         {
           _name: 'Words and tiles',
           gap: 32,
+          mobileWidth: 'fill',
+          padding: { top: 40, bottom: 40, left: 52, right: 52 },
+          phonePadding: 16,
+          phoneSidePadding: 24,
         },
         [
           ...(heading || line
@@ -69,7 +74,7 @@ export function promoBento(p: LiquidProps, ctx: Ctx): Node {
             : []),
           n(
             'KitMosaic',
-            { rowHeight: 300, gap: 12 },
+            { rowHeight: 300, gap: 12, black: true },
             (p.blocks ?? []).map((b) => tile(ctx, p, b.settings)),
           ),
         ],

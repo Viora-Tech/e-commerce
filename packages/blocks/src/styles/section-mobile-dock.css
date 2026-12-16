@@ -128,3 +128,19 @@
     line-height: 1.4;
   }
 }
+
+/* The section's "Labels close under their icons": the links share the whole bar. */
+@media screen and (max-width: 749px) {
+  .mobile-dock.mobile-dock--tight .mobile-dock__list:not(:where(.shopify-section *)) {
+    padding-inline: 0;
+  }
+
+  .mobile-dock.mobile-dock--tight .mobile-dock__link:not(:where(.shopify-section *)) {
+    gap: 0.125rem;
+  }
+
+  .mobile-dock.mobile-dock--tight .mobile-dock__label:not(:where(.shopify-section *)) {
+    font-weight: 400;
+    line-height: 1.2;
+  }
+}

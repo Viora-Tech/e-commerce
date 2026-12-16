@@ -21,6 +21,8 @@ export type CardScope = {
   ratio: CardRatio
   radius: CardRadius
   layout: CardLayout
+  /** The card sits in a box of its own (`BOXED` in `./blocks-card-styles.ts`). */
+  boxed?: boolean | undefined
   /** The picture's width in its grid, for `sizes`. */
   sizes: string
 }

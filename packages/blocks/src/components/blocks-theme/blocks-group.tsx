@@ -25,10 +25,14 @@ export type BlocksGroupProps = GroupLayoutProps & {
   phonePadding?: number | undefined
   /** As `phonePadding`, for the left and right alone; blank follows it. */
   phoneSidePadding?: number | undefined
+  /** As `phonePadding`, for the bottom alone; blank follows it. */
+  phoneBottomPadding?: number | undefined
   /** Space between its blocks on a phone (px); blank keeps the gap. */
   phoneGap?: number | undefined
   /** On a phone its blocks and their words sit in the middle, across the whole width. */
   phoneCenter?: boolean | undefined
+  /** Its max width is for larger screens. */
+  phoneWide?: boolean | undefined
   /** A thicker quiet line down its left edge, over its border. */
   stripe?: boolean | undefined
   /** A light in the accent colour that keeps going round its edge. */
@@ -42,7 +46,7 @@ export type BlocksGroupProps = GroupLayoutProps & {
   /** The screens it is drawn on; every one unless chosen. */
   showOn?: keyof typeof SHOW_ON | undefined
   /** What a linked group does when pointed at. */
-  hover?: 'none' | 'lift' | 'underline' | undefined
+  hover?: 'none' | 'lift' | 'raise' | 'underline' | undefined
   /** Its link opens in a new tab. */
   newTab?: boolean | undefined
 }
@@ -58,6 +62,10 @@ const SHOW_ON = {
 const LIFT =
   'motion-safe:transition-[border-color,background-color,translate] motion-safe:duration-300 hover:border-[color-mix(in_srgb,var(--primary)_55%,transparent)]! hover:bg-[color-mix(in_srgb,var(--primary)_5%,transparent)] motion-safe:hover:-translate-y-0.5'
 
+/** Rises on the same colours; an arrow at its end moves on a little. */
+const RAISE =
+  'group/raise motion-safe:transition-[border-color,translate] motion-safe:duration-[240ms] hover:border-[color-mix(in_srgb,var(--foreground)_15%,transparent)]! motion-safe:hover:-translate-y-[0.1875rem] motion-safe:[&_[data-slot=icon]:last-child]:transition-transform motion-safe:hover:[&_[data-slot=icon]:last-child]:translate-x-1'
+
 const PHONE_PADDING = {
   top: 'max-md:pt-(--bk-phone-pad)!',
   bottom: 'max-md:pb-(--bk-phone-pad)!',
@@ -68,24 +76,33 @@ const PHONE_SIDE: Record<string, string> = {
   left: 'max-md:pl-(--bk-phone-side)!',
   right: 'max-md:pr-(--bk-phone-side)!',
 }
-const PHONE_CENTER = 'max-md:items-center! max-md:text-center'
+const PHONE_BOTTOM = 'max-md:pb-(--bk-phone-bottom)!'
+/** A logo keeps to the start of its group; here it goes to the middle with the rest. */
+const PHONE_CENTER = 'max-md:items-center! max-md:text-center max-md:[&>a.self-start]:self-center'
 const PHONE_GAP = 'max-md:gap-(--bk-phone-gap)!'
 
 /** The phone space as a rem variable and the classes for the sides it replaces; none if unset. */
 function phoneSpace(
   px: number | undefined,
   side: number | undefined,
+  bottom: number | undefined,
   padding: GroupLayoutProps['padding'],
 ) {
   if (typeof px !== 'number') return null
   const own = typeof side === 'number'
+  const low = typeof bottom === 'number'
   const has = (s: keyof typeof PHONE_PADDING) =>
     (typeof padding === 'number' ? padding : (padding?.[s] ?? 0)) > 0
   const sides = (['top', 'bottom', 'left', 'right'] as const).filter(has)
   return {
-    className: sides.map((s) => (own && PHONE_SIDE[s]) || PHONE_PADDING[s]).join(' '),
+    className: sides
+      .map((s) =>
+        s === 'bottom' && low ? PHONE_BOTTOM : (own && PHONE_SIDE[s]) || PHONE_PADDING[s],
+      )
+      .join(' '),
     style: {
       '--bk-phone-pad': `${clamp(px) / 16}rem`,
+      ...(low ? { '--bk-phone-bottom': `${clamp(bottom) / 16}rem` } : {}),
       ...(own ? { '--bk-phone-side': `${clamp(side) / 16}rem` } : {}),
     } as CSSProperties,
   }
@@ -110,8 +127,10 @@ export default function BlocksGroup({
   keepWidth,
   phonePadding,
   phoneSidePadding,
+  phoneBottomPadding,
   phoneGap,
   phoneCenter,
+  phoneWide,
   stripe,
   beam,
   surface,
@@ -131,18 +150,24 @@ export default function BlocksGroup({
     filled: paint.className !== '',
     themeRadius: card && SURFACE_RADIUS[card],
   })
-  const phone = phoneSpace(phonePadding, phoneSidePadding, layout.padding)
+  const phone = phoneSpace(phonePadding, phoneSidePadding, phoneBottomPadding, layout.padding)
   const extra = [
     frosted ? FROSTED : '',
     keepWidth ? 'shrink-0' : '',
-    phoneCenter ? 'max-md:max-w-none!' : '',
+    phoneCenter || phoneWide ? 'max-md:max-w-none!' : '',
     phone?.className ?? '',
     stripe ? STRIPE : '',
     beam ? BEAM : '',
     card ? SURFACE[card] : '',
     glowClass(glow),
     SHOW_ON[showOn] ?? '',
-    hover === 'lift' ? LIFT : hover === 'underline' ? 'hover:underline' : '',
+    hover === 'lift'
+      ? LIFT
+      : hover === 'raise'
+        ? RAISE
+        : hover === 'underline'
+          ? 'hover:underline'
+          : '',
     // A card in a scheme of its own is painted with that scheme's surface.
     paint.className
       ? `${paint.className} ${card ? '' : 'bg-(--background)'} text-(--foreground)`

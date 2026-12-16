@@ -89,12 +89,12 @@ export const title = ({ n }: Ctx, text: string, props: Record<string, unknown> =
 
 /** The small line over a title, in the accent colour. */
 export const kicker = ({ n }: Ctx, text: string, props: Record<string, unknown> = {}) =>
-  n('BlocksText', { body: para(text), look: 'eyebrow', tone: 'accent', ...props })
+  n('BlocksText', { body: para(text), look: 'kicker', tone: 'accent', ...props })
 
 /** A button: raised for what the section asks for, quiet for the way to the rest. */
 export const button = (
   { n }: Ctx,
-  variant: 'raised' | 'quiet',
+  variant: 'raised' | 'quiet' | 'clear',
   props: { label: string; href: string } & Record<string, unknown>,
 ) => n('BlocksButton', { variant, phoneFull: true, ...props })
 

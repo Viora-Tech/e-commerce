@@ -48,6 +48,7 @@ export default function PixelCard({ pixel, onChanged }: PixelCardProps) {
   const [editing, setEditing] = useState(false)
   const [replacing, setReplacing] = useState(false)
   const [removing, setRemoving] = useState(false)
+  const [clearing, setClearing] = useState(false)
   const [busy, setBusy] = useState(false)
 
   // Helpers
@@ -114,7 +115,12 @@ export default function PixelCard({ pixel, onChanged }: PixelCardProps) {
       onSelect: handlePause,
       hidden: pixel.status === 'errored',
     },
-    { label: c.removeToken, onSelect: handleClearToken, hidden: !pixel.hasToken },
+    {
+      label: c.removeToken,
+      onSelect: () => setClearing(true),
+      hidden: !pixel.hasToken,
+      destructive: true,
+    },
     { label: c.remove, onSelect: () => setRemoving(true), destructive: true },
   ]
 
@@ -216,6 +222,15 @@ export default function PixelCard({ pixel, onChanged }: PixelCardProps) {
         onOpenChange={setReplacing}
         pixelId={pixel.id}
         onSaved={onChanged}
+      />
+      <ConfirmDialog
+        tone="destructive"
+        open={clearing}
+        onOpenChange={setClearing}
+        title={c.removeTokenTitle}
+        body={c.removeTokenBody}
+        confirmLabel={c.removeToken}
+        onConfirm={handleClearToken}
       />
       <ConfirmDialog
         open={removing}

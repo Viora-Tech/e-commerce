@@ -35,6 +35,7 @@ import RecentlyViewed from '@/components/product/recently-viewed'
 import DeferredLiquid from '@/components/theme/deferred-liquid'
 import DesignSectionSlot from '@/components/theme/design-section-slot'
 import LiquidHtml from '@/components/theme/liquid-html'
+import { accessoriesFor } from './accessories'
 import { backInStockContext } from './back-in-stock-context'
 import { CARD_PICTURES, getProductByHandle, listCardProducts } from './catalog'
 import { chromeLoaders } from './chrome-loaders'
@@ -50,6 +51,7 @@ import { attachImageMedia } from './media-lookup'
 import { subscribeAction } from './newsletter-actions'
 import { collectionProductCount } from './product-count'
 import { parseRecentlyViewed, RECENTLY_VIEWED_COOKIE } from './recently-viewed'
+import { closestCards, relatedCards } from './related-cards'
 import { abThemeId } from './rollout-ab'
 import { needsSectionStyles, sectionStylesHref } from './section-styles'
 import { storeRead } from './store-cache'
@@ -71,6 +73,8 @@ type TemplateOptions = {
   product?: SectionMetadata['product']
   /** Actions bound to `product` (the sticky add-to-cart bar's add to cart). */
   productActions?: SectionMetadata['productActions']
+  /** The product page's payment, offers and fields, for the Blocks theme's product blocks. */
+  productPage?: SectionMetadata['productPage']
   /** A collection or search listing, for the Blocks theme's collection and search blocks. */
   browseView?: SectionMetadata['browseView']
   /** The open blog post, for the Blocks theme's blog post blocks. */
@@ -142,9 +146,17 @@ export async function blocksConfig(storeId: string, read: ReturnType<typeof read
   // route is where a real React tree is already in play, so it fills the gap here.
   const sources = allSources.map((s) => (s.id === 'core' ? { ...s, blocks: preorderBlocks } : s))
   return createBlocksConfig(
-    ({ productType, collectionHandle, limit, pictures }) => {
+    ({ productType, collectionHandle, limit, pictures, relatedTo, inStock }) => {
       // The usual two pictures keep the key (and the cached cards) every other grid uses.
       const more = pictures && pictures > CARD_PICTURES ? `|${pictures}p` : ''
+      if (relatedTo && inStock)
+        return read(`closest-cards|${relatedTo}|${limit}${more}`, (tx) =>
+          closestCards(tx, storeId, relatedTo, limit, pictures),
+        )
+      if (relatedTo)
+        return read(`related-cards|${relatedTo}|${limit}${more}`, (tx) =>
+          relatedCards(tx, relatedTo, limit, pictures),
+        )
       return collectionHandle
         ? read(`collection-cards|${collectionHandle}|${limit}${more}`, (tx) =>
             collectionCards(tx, collectionHandle, limit, pictures),
@@ -212,6 +224,9 @@ export async function blocksConfig(storeId: string, read: ReturnType<typeof read
           const { installed, ...notify } = await backInStockContext(tx, storeId, product.id)
           return { product, notify: installed ? notify : null }
         }),
+      // The Blocks kit's Accessories: what to tick along with the page's product.
+      loadAccessories: (query) =>
+        read(`accessories|${digest(query)}`, (tx) => accessoriesFor(tx, query)),
       // The Blocks kit's Product count: the collection page's own numbers.
       loadProductCount: (handle, counts) =>
         read(`product-count|${counts}|${handle}`, (tx) =>
@@ -383,6 +398,7 @@ export async function renderTemplate(
     appBlockContext: options.appBlockContext,
     product: options.product,
     productActions: options.productActions,
+    productPage: options.productPage,
     browseView: options.browseView,
     articleView: options.articleView,
     cartView:

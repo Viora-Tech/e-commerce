@@ -20,6 +20,9 @@ export const whatsappSignupContent = {
   quality: 'Quality',
   connectedOn: 'Connected',
   disconnect: 'Disconnect',
+  disconnectTitle: 'Disconnect WhatsApp?',
+  disconnectBody:
+    'Customers stop getting WhatsApp messages from your shop until you connect it again.',
   disconnected: 'WhatsApp disconnected',
   status: {
     active: 'Working',

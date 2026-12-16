@@ -13,6 +13,8 @@ export type KitCarouselControlsProps = {
   dots: boolean
   /** One row under the slides: arrow, dots, arrow. */
   below?: boolean | undefined
+  /** That row at the left, with square arrows. */
+  corner?: boolean | undefined
   /** One slide at a time: the others are out of reach of the keyboard and screen readers. */
   solo?: boolean | undefined
 }
@@ -36,6 +38,9 @@ const BELOW = {
   row: 'mt-8 flex items-center justify-center gap-4',
   arrow:
     'inline-flex size-10 cursor-pointer items-center justify-center rounded-full! border! border-solid! border-(--border)! bg-transparent! p-0! text-(--foreground)! transition-colors hover:border-(--foreground)! hover:bg-(--foreground)! hover:text-(--background)!',
+  cornerRow: 'flex items-center pt-9 gap-4',
+  cornerArrow:
+    'inline-flex size-11 cursor-pointer items-center justify-center rounded-(--radius)! border! border-solid! border-[color-mix(in_srgb,var(--foreground)_15%,transparent)]! bg-transparent! p-0! text-(--foreground)! transition-colors hover:border-(--foreground)! hover:bg-(--foreground)! hover:text-(--background)!',
   dot: 'w-2 bg-[color-mix(in_srgb,var(--foreground)_22%,transparent)]!',
   dotOn: 'w-[1.375rem] bg-(--primary)!',
 }
@@ -47,6 +52,7 @@ export default function KitCarouselControls({
   arrows,
   dots,
   below = false,
+  corner = false,
   solo = false,
 }: KitCarouselControlsProps) {
   // Hooks
@@ -115,6 +121,7 @@ export default function KitCarouselControls({
   // Render logic
   const many = state.count > 1
   const look = below ? BELOW : OVER
+  const arrow = `${corner ? BELOW.cornerArrow : BELOW.arrow} ${BK.focus}`
   const dotRow = Array.from({ length: state.count }, (_, i) => (
     <button
       // biome-ignore lint/suspicious/noArrayIndexKey: one dot per page, in order.
@@ -128,13 +135,13 @@ export default function KitCarouselControls({
   ))
 
   return below ? (
-    <div ref={ref} className={many ? BELOW.row : 'hidden'}>
+    <div ref={ref} className={many ? (corner ? BELOW.cornerRow : BELOW.row) : 'hidden'}>
       {arrows ? (
         <button
           type="button"
           aria-label={copy.carousel.previous}
           onClick={() => handleGo(state.at - 1)}
-          className={`${BELOW.arrow} ${BK.focus}`}
+          className={arrow}
         >
           <span className="inline-flex rotate-180">
             <Icon name="arrow" size={16} />
@@ -147,7 +154,7 @@ export default function KitCarouselControls({
           type="button"
           aria-label={copy.carousel.next}
           onClick={() => handleGo(state.at + 1)}
-          className={`${BELOW.arrow} ${BK.focus}`}
+          className={arrow}
         >
           <Icon name="arrow" size={16} />
         </button>

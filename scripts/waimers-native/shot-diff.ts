@@ -46,7 +46,7 @@ function arg(name: string, fallback: string): string {
 }
 
 /** Stills a page for a fair picture: no motion, videos on their first frame, no carets. */
-const STILL_CSS = `*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}`
+const STILL_CSS = `nextjs-portal{display:none!important}*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}`
 
 async function still(page: Page) {
   await page.addStyleTag({ content: STILL_CSS })

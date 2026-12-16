@@ -424,6 +424,8 @@ export type BlocksArticleView = {
  * worked out by the storefront from its own cart, discount and shipping loaders.
  */
 export type BlocksCartView = {
+  /** The theme editor's sample lines over an empty cart; unset for a real cart. */
+  sample?: true | undefined
   lines: BlocksCartLine[]
   itemCount: number
   subtotalPaise: number

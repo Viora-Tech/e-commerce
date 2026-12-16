@@ -73,6 +73,15 @@ describe('Blocks cart page', () => {
     expect(out).not.toContain('data-slot="cart-contents"')
   })
 
+  it("draws the empty state under the editor's sample lines, and nowhere else", () => {
+    const sample = cart({ sample: true })
+    const editor = html({ cartView: sample, designMode: true })
+    expect(editor).toContain('Lamzu Atlantis')
+    expect(editor).toContain('Your cart is empty')
+    expect(html({ cartView: cart(), designMode: true })).not.toContain('Your cart is empty')
+    expect(html({ cartView: sample })).not.toContain('Your cart is empty')
+  })
+
   it('draws nothing without a cart on the live store', () => {
     expect(html()).toBe('')
   })

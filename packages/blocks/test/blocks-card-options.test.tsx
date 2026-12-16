@@ -127,6 +127,33 @@ describe('Card blocks, optional looks', () => {
 })
 
 describe('Tabs heading', () => {
+  it('a boxed card puts its blocks in one box and keeps quick add reachable by keyboard', () => {
+    const inBox = (type: string, boxed: boolean | undefined) =>
+      renderToStaticMarkup(
+        renderBlock(
+          {
+            type: 'BlocksProductCard',
+            props: {
+              ...components.BlocksProductCard?.defaultProps,
+              id: 'card',
+              productHandle: 'lamzu-maya',
+              resolved: product(),
+              boxed,
+              content: [{ type, props: { ...components[type]?.defaultProps, id: 'c' } }],
+            },
+          } as never,
+          components as never,
+          {},
+        ) as never,
+      )
+    expect(inBox('BlocksCardQuickAdd', true)).toContain('[container-type:inline-size]')
+    expect(inBox('BlocksCardQuickAdd', true)).toContain('group-focus-within/card:opacity-100!')
+    expect(inBox('BlocksCardTitle', true)).not.toContain('text-sm!')
+    // Saved before the setting: as it was.
+    expect(components.BlocksProductCard?.defaultProps).not.toHaveProperty('boxed')
+    expect(inBox('BlocksCardQuickAdd', undefined)).not.toContain('container-type')
+  })
+
   it('rolls through the names between two tabs, either way', () => {
     const labels = ['A', 'B', 'C', 'D']
     expect(namesBetween({ labels, from: 0, to: 2 })).toEqual(['A', 'B', 'C'])

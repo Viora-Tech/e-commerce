@@ -26,8 +26,8 @@ const ICONS: Record<string, string> = {
   guaranteed: 'verified',
   star: 'starFilled',
 }
-/** The marks the theme draws for the store's payment methods, as it words them. */
-const PAYMENTS = ['Upi', 'Visa', 'Master', 'Rupay', 'American E']
+/** The store's payment methods with a logo; the live theme leaves American Express out. */
+const PAYMENTS = ['UPI', 'Visa', 'Mastercard', 'RuPay']
 
 const side = (top: number, bottom: number) => ({ top, bottom, left: 0, right: 0 })
 
@@ -44,19 +44,19 @@ function helpCard({ n }: Ctx, s: Settings): Node {
       width: 'fill',
       surface: 'card',
       padding: { top: 16, bottom: 16, left: 24, right: 24 },
-      ...(link ? { link, hover: 'lift', newTab: /^https?:/.test(link) } : {}),
+      ...(link ? { link, hover: 'raise', newTab: /^https?:/.test(link) } : {}),
     },
     [
       n('BlocksIcon', { icon: ICONS[text(s.icon)] ?? 'question', size: 'small', disc: true }),
       n('BlocksGroup', { _name: 'Words', gap: 2, width: 'fill', mobileWidth: 'fill' }, [
         n('BlocksText', {
-          body: `<p><strong>${safeText(text(s.title))}</strong></p>`,
-          look: 'compact',
+          body: `<p>${safeText(text(s.title))}</p>`,
+          look: 'itemTitle',
           tone: 'full',
         }),
         n('BlocksText', { body: para(text(s.text)), look: 'cardText' }),
       ]),
-      ...(link ? [n('BlocksIcon', { icon: 'chevronRight', size: 'small' })] : []),
+      ...(link ? [n('BlocksIcon', { icon: 'chevronRight', size: 'small', muted: true })] : []),
     ],
   )
 }
@@ -71,10 +71,12 @@ function about(ctx: Ctx, s: Settings): Node {
     { _name: heading || 'About', gap: 28, phoneCenter: true, align: 'start', mobileWidth: 'fill' },
     [
       ...(s.show_logo === true
-        ? [n('BlocksLogo', { ...themeLogo(ctx), logoWidth: 140, logoHeight: 36 })]
+        ? [n('BlocksLogo', { ...themeLogo(ctx), logoWidth: 138.5, logoHeight: 36 })]
         : []),
-      n('BlocksGroup', { _name: 'Words', gap: 24, phoneCenter: true, padding: side(12, 0) }, [
-        ...(heading ? [n('BlocksText', { body: para(heading), look: 'label', tone: 'full' })] : []),
+      n('BlocksGroup', { _name: 'Words', gap: 24, phoneCenter: true }, [
+        ...(heading
+          ? [n('BlocksText', { body: para(heading), look: 'columnTitle', tone: 'faint' })]
+          : []),
         ...(words ? [n('BlocksText', { body: para(words), look: 'compact' })] : []),
       ]),
       ...(links.length ? [n('BlocksSocialIcons', { links, circles: true, size: 'large' })] : []),
@@ -91,7 +93,8 @@ function column({ n }: Ctx, s: Settings): Node {
     heading: text(s.heading),
     menu,
     ...(menu ? {} : { source: 'own', links }),
-    capsHeading: true,
+    bright: true,
+    tallLinks: true,
     foldOnPhone: true,
   })
 }
@@ -101,10 +104,18 @@ export function footer(p: LiquidProps, ctx: Ctx): Node {
   const blocks = p.blocks ?? []
   const of = (type: string) => blocks.filter((b) => b.type === type).map((b) => b.settings)
   const cards = of('help_card')
+  const cookieLink = JSON.stringify(of('column')).includes('#cookie-settings')
   if (scheme(p)) throw new Error("convert: only a Footer in the page's own colours is built")
   return n(
     'BlocksFooter',
-    { direction: 'column', gap: 0, contentWidth: 'wide', paddingTop: 0, paddingBottom: 0 },
+    {
+      direction: 'column',
+      gap: 0,
+      contentWidth: 'wide',
+      paddingTop: 0,
+      // The floating bar at the bottom of a phone covers this much.
+      paddingBottom: { mobile: 80, tablet: 0 },
+    },
     [
       ...(cards.length
         ? [
@@ -124,11 +135,23 @@ export function footer(p: LiquidProps, ctx: Ctx): Node {
         : []),
       n(
         'BlocksGroup',
-        { _name: 'Columns', mobileWidth: 'fill', padding: side(48, 48), phonePadding: 40 },
+        {
+          _name: 'Columns',
+          mobileWidth: 'fill',
+          padding: side(48, 48),
+          phonePadding: 11,
+          phoneBottomPadding: 48,
+        },
         [
           n(
             'BlocksGrid',
-            { columns: Number(p.columns) || 4, phoneColumns: '1', gap: 32, firstWide: true },
+            {
+              columns: Number(p.columns) || 4,
+              phoneColumns: '1',
+              gap: 32,
+              phoneGap: 4,
+              firstWide: true,
+            },
             [...of('text').map((s) => about(ctx, s)), ...of('column').map((s) => column(ctx, s))],
           ),
         ],
@@ -151,7 +174,7 @@ export function footer(p: LiquidProps, ctx: Ctx): Node {
           ...(p.show_payment_icons === true
             ? [
                 n('BlocksPaymentIcons', {
-                  look: 'cards',
+                  look: 'marks',
                   methods: PAYMENTS.map((label) => ({ label })),
                 }),
               ]
@@ -164,6 +187,8 @@ export function footer(p: LiquidProps, ctx: Ctx): Node {
                   layout: 'row',
                   smallLinks: true,
                   dots: true,
+                  tallLinks: true,
+                  ...(cookieLink ? { noCookieLink: true } : {}),
                 }),
               ]
             : []),

@@ -35,9 +35,18 @@ export type BlocksMenuProps = {
   smallLinks?: boolean | undefined
   /** A dot between the links of a row. */
   dots?: boolean | undefined
+  /** The heading small and quiet, the links almost in the full text colour. */
+  bright?: boolean | undefined
+  /** Each link as tall as a finger on a phone. */
+  tallLinks?: boolean | undefined
+  /** Without the link that reopens the cookie choice (another menu has it). */
+  noCookieLink?: boolean | undefined
   /** A row whose sub-menus open in panels across the bar, with products beside them if set. */
   panels?: { collection?: string | undefined } | undefined
 }
+
+/** The storefront's link that reopens the cookie choice (`lib/cookie-settings.ts`). */
+const COOKIE_SETTINGS = '#cookie-settings'
 
 /**
  * One of the store's menus (or links typed into the block, or the store's policies): as a footer
@@ -55,12 +64,15 @@ export default function BlocksMenu({
   foldOnPhone,
   smallLinks,
   dots,
+  bright,
+  tallLinks,
+  noCookieLink,
   panels,
 }: BlocksMenuProps) {
   // Render logic
   const row = layout === 'row'
   const title = heading || (row ? '' : resolved?.title)
-  const links = resolved?.links ?? []
+  const links = (resolved?.links ?? []).filter((l) => !noCookieLink || l.href !== COOKIE_SETTINGS)
   const view = menuView(links.length, editing === true)
   if (view === 'hidden') return null
   if (row && panels && view === 'links')
@@ -74,7 +86,9 @@ export default function BlocksMenu({
       />
     )
 
-  const size = smallLinks ? MENU.small : 'text-sm'
+  const look = bright ? MENU.bright : `${smallLinks ? MENU.small : 'text-sm'} ${MENU.link}`
+  const tap = tallLinks ? ` ${MENU.tall}` : foldOnPhone ? ` ${MENU.foldedLink}` : ''
+  const headingLook = bright ? MENU.brightHeading : capsHeading ? MENU.caps : ''
   const hint =
     view === 'hint' ? <p className={`text-sm ${BK.muted}`}>{copy.hints.pickMenu}</p> : null
   const list =
@@ -84,10 +98,7 @@ export default function BlocksMenu({
       >
         {links.map((link) => (
           <li key={`${link.href}|${link.label}`}>
-            <a
-              href={safeHref(link.href) ?? '#'}
-              className={`${size} ${MENU.link} ${BK.focus}${foldOnPhone ? ` ${MENU.foldedLink}` : ''}`}
-            >
+            <a href={safeHref(link.href) ?? '#'} className={`${look} ${BK.focus}${tap}`}>
               {link.label}
             </a>
           </li>
@@ -98,18 +109,20 @@ export default function BlocksMenu({
   return (
     <nav
       data-block-id={id}
-      className={`${row ? 'flex flex-row flex-wrap items-center gap-6' : `flex min-w-[8rem] flex-col ${capsHeading ? 'gap-3' : 'gap-4'}${foldOnPhone ? ' max-md:pb-3' : ''}`} ${hideOnPhone ? 'max-md:hidden' : ''}`.trim()}
+      className={`${row ? 'flex flex-row flex-wrap items-center gap-6' : `flex min-w-[8rem] flex-col ${bright ? '' : capsHeading ? 'gap-3' : 'gap-4'}${foldOnPhone && !bright ? ' max-md:pb-3' : ''}`} ${hideOnPhone ? 'max-md:hidden' : ''}`.trim()}
       aria-label={typeof title === 'string' ? title : undefined}
     >
       {title && foldOnPhone && !row ? (
-        <BlocksMenuFold heading={title} className={capsHeading ? MENU.caps : MENU.heading}>
+        <BlocksMenuFold heading={title} className={headingLook || MENU.heading} bright={bright}>
           {hint}
           {list}
         </BlocksMenuFold>
       ) : (
         <>
           {title ? (
-            <p className={`${BK.heading} ${capsHeading ? MENU.caps : 'text-sm font-medium'}`}>
+            <p
+              className={`${BK.heading} ${headingLook || 'text-sm font-medium'}${bright ? ` ${MENU.brightTitle}` : ''}`}
+            >
               {title}
             </p>
           ) : null}

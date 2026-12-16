@@ -11,6 +11,7 @@ import { sectionCategories } from './section-categories'
 
 export { BLOCKS_KIT_PAGE_SECTIONS, BLOCKS_KIT_SECTIONS } from './sections/blocks-kit-types'
 
+import type { AccessoriesLoader } from './components/blocks-kit/product-page/kit-add-ons'
 import {
   defaultSectionSettings,
   migrateSectionSettings,
@@ -124,6 +125,9 @@ export type ProductLoader = (query: {
   limit: number
   /** Pictures per product, for a card that scrubs through more than the usual two. */
   pictures?: number | undefined
+  relatedTo?: string | undefined
+  /** With `relatedTo`: only the closest matches that are in stock. */
+  inStock?: boolean | undefined
 }) => Promise<CardProduct[]>
 
 const SCHEMES = [
@@ -190,6 +194,8 @@ export type BlocksConfigOptions = {
   loadProductCount?: ProductCountLoader | undefined
   /** One product with its variants and pictures, for the kit's Product block. */
   loadProductDetail?: ProductDetailLoader | undefined
+  /** What to tick along with the page's product, for the kit's Accessories block. */
+  loadAccessories?: AccessoriesLoader | undefined
   /**
    * The store's opt-in theme packs (`store.apps.settings.core.themePacks`). Only decides which
    * sections the Add menu offers (`sectionCategories`); every section still renders.
@@ -349,6 +355,7 @@ export function createBlocksConfig(
           loadProductCount: options.loadProductCount,
           loadProduct: options.loadProduct,
           loadProductDetail: options.loadProductDetail,
+          loadAccessories: options.loadAccessories,
           loadMarkets: options.loadMarkets,
           loadCollections: options.loadCollections,
           loadArticles: options.loadArticles,

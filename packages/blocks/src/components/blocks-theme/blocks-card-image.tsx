@@ -7,7 +7,14 @@ import ProductImagePlaceholder from '../product-image-placeholder'
 import BlocksCardHint from './blocks-card-hint'
 import { cardProductOf, useCardScope } from './blocks-card-scope'
 import BlocksCardStrip from './blocks-card-strip'
-import { CARD_RADIUS, CARD_RATIO, MEDIA, MEDIA_BLEND, MEDIA_PLATE } from './blocks-card-styles'
+import {
+  BOXED,
+  CARD_RADIUS,
+  CARD_RATIO,
+  MEDIA,
+  MEDIA_BLEND,
+  MEDIA_PLATE,
+} from './blocks-card-styles'
 
 export type CardImageHover = 'swap' | 'zoom' | 'none'
 
@@ -69,7 +76,7 @@ export default function BlocksCardImage({
   if (!product) return null
 
   // Render logic
-  const box = `${MEDIA.box} ${CARD_RATIO[scope.ratio] ?? CARD_RATIO.square} ${CARD_RADIUS[scope.radius] ?? ''} ${hover === 'zoom' ? MEDIA.zoom : ''}${blend ? ` ${MEDIA_BLEND}` : ''}${plate ? ` ${MEDIA_PLATE}` : ''}${outline ? ` ${MEDIA.line}` : ''}`
+  const box = `${MEDIA.box} ${CARD_RATIO[scope.ratio] ?? CARD_RATIO.square} ${CARD_RADIUS[scope.radius] ?? ''} ${hover === 'zoom' ? MEDIA.zoom : ''}${blend ? ` ${MEDIA_BLEND}` : ''}${plate ? ` ${MEDIA_PLATE}` : ''}${outline ? ` ${MEDIA.line}` : ''}${scope.boxed ? ` ${BOXED.media}` : ''}`
   if (product === 'sample') {
     return (
       <div data-card-media="" data-block-id={blockId} className={box}>
@@ -92,6 +99,7 @@ export default function BlocksCardImage({
         sizes={scope.sizes}
         className={box}
         placeholder={!blend}
+        boxed={scope.boxed}
       />
     )
   const second = !scrubbing && hover === 'swap' ? images[1] : undefined

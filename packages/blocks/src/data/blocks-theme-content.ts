@@ -28,7 +28,11 @@ export const blocksContentCopy = {
     large: 'Large',
     source: 'Products from',
     collection: 'A collection',
-    related: 'Related to the product',
+    recommended: 'Related',
+    closest: 'Closest, in stock only',
+    related: 'Same collection',
+    picked: 'Picked by hand',
+    hideEmpty: 'Hide when empty',
     recent: 'Recently viewed',
   },
   slides: [

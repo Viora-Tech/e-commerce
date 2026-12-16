@@ -72,6 +72,12 @@ export function blocksMenuLeaves(
           foldOnPhone: inSection(S.layout, yesNo(f.foldOnPhone)),
           smallLinks: inSection(S.layout, yesNo(f.smallLinks)),
           dots: inSection(S.layout, yesNo(f.dotsBetween)),
+          bright: inSection(S.layout, yesNo(f.brightMenu)),
+          tallLinks: inSection(S.layout, yesNo(f.tallLinks)),
+          noCookieLink: C({
+            ...yesNo(f.noCookieLink),
+            visibleIf: { field: 'source', is: 'policies' },
+          }),
           ...leafLayout(false),
         },
       },
@@ -88,6 +94,9 @@ export function blocksMenuLeaves(
           foldOnPhone={p.foldOnPhone === true}
           smallLinks={p.smallLinks === true}
           dots={p.dots === true}
+          bright={p.bright === true}
+          tallLinks={p.tallLinks === true}
+          noCookieLink={p.noCookieLink === true}
           panels={p.panels === true ? { collection: String(p.preview ?? '') } : undefined}
         />
       ),

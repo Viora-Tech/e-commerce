@@ -1,4 +1,4 @@
-import { signThemePreviewToken } from '@commerce/core'
+import { signThemePreviewToken, signThemeShareToken } from '@commerce/core'
 import { NextRequest } from 'next/server'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { SECTION_PATH_HEADER } from './routing'
@@ -109,6 +109,25 @@ describe('proxy: a previewed page in a frame asks for a section', () => {
     expect(forwarded(res, 'x-theme-preview')).toBe(t)
     expect(forwarded(res, 'x-theme-version')).toBe(VERSION)
     expect(res.headers.get('set-cookie')).toBeNull()
+  }, 60_000)
+
+  it('opens a shared link as a visit that keeps previewing, but never as the canvas', async () => {
+    const t = signThemeShareToken({
+      secret: 'test-only-production-secret-0123456789',
+      storeId: STORE,
+      themeId: THEME,
+    })
+    const visit = { 'sec-fetch-dest': 'document' }
+    const res = await get(`/?theme-preview=${t}`, visit)
+    expect(forwarded(res, 'x-theme-preview')).toBe(t)
+    expect(res.headers.get('set-cookie')).toContain(`wc_theme_preview=${t}`)
+    const next = await get('/collections/all', { ...visit, cookie: `wc_theme_preview=${t}` })
+    expect(next.headers.get('set-cookie')).toContain(`wc_theme_preview=${t}`)
+
+    const canvas = (tok: string) =>
+      get(`/?theme-preview=${tok}&theme-design-mode=1`, { 'sec-fetch-dest': 'iframe' })
+    expect(forwarded(await canvas(t), 'x-theme-design-mode')).toBeNull()
+    expect(forwarded(await canvas(token()), 'x-theme-design-mode')).toBe('1')
   }, 60_000)
 
   it('renders the live theme without it', async () => {

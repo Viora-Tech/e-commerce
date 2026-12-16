@@ -1,3 +1,4 @@
+export { type AccessoriesQuery, pickAccessories, ruleFor } from './accessory-rules'
 export { default as AffiliateSignupBlock } from './app-blocks/affiliate-signup-block'
 export {
   type DeliveryCheckerContext,
@@ -32,6 +33,7 @@ export {
   type PreorderCountdownContext,
 } from './app-blocks/preorder-countdown-block'
 export { default as ArticleCard } from './components/article-card'
+export type { AddOnItem } from './components/blocks-kit/product-page/kit-add-ons'
 export { default as BlogPosts } from './components/blog-posts'
 export { default as Breadcrumbs } from './components/breadcrumbs'
 export { default as CursorFill } from './components/cursor-fill'

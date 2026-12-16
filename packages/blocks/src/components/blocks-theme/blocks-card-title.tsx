@@ -3,7 +3,7 @@
 import { blocksCardContent as copy } from '../../data/blocks-theme-card'
 import BlocksCardHint from './blocks-card-hint'
 import { cardProductOf, useCardScope } from './blocks-card-scope'
-import { TITLE } from './blocks-card-styles'
+import { BOXED, TITLE } from './blocks-card-styles'
 
 type BlocksCardTitleProps = {
   /** In the store's page inside the editor: this block's id, so a click or outline finds it. */
@@ -54,18 +54,20 @@ export default function BlocksCardTitle({
   const full = sample ? copy.sample.title : product.title
   const vendor = sample ? copy.sample.vendor : product.vendor
   const title = hideBrand ? withoutBrand(full, vendor) : full
-  const classes = `${TITLE.base} ${TITLE.sizes[size] ?? TITLE.sizes.small} ${TITLE.lines[lines] ?? ''}${reserve ? ` ${TITLE.reserve}` : ''}${font === 'heading' ? ` ${TITLE.headingFont}` : ''}`
+  const type = scope.boxed ? BOXED.title : `${TITLE.type} ${TITLE.sizes[size] ?? TITLE.sizes.small}`
+  const classes = `${TITLE.base} ${type} ${TITLE.lines[lines] ?? ''}${reserve ? ` ${TITLE.reserve}` : ''}${font === 'heading' ? ` ${TITLE.headingFont}` : ''}`
 
   return (
     <div data-block-id={blockId} className="flex min-w-0 flex-col gap-0.5">
       {showVendor && vendor ? <span className={TITLE.vendor}>{vendor}</span> : null}
-      <h3 className={classes}>
+      {/* An imported theme's reveal script would wrap the words, which breaks the two-line limit. */}
+      <h3 className={classes} data-heading-no-mask="">
         {sample ? (
           title
         ) : (
           <a
             href={`/products/${product.handle}`}
-            className={reserve ? `${TITLE.link} ${TITLE.linkAiry}` : TITLE.link}
+            className={reserve && !scope.boxed ? `${TITLE.link} ${TITLE.linkAiry}` : TITLE.link}
             {...(title === full ? {} : { 'aria-label': full })}
           >
             {title}

@@ -5,6 +5,7 @@ import { Button } from '@commerce/ui/shadcn/button'
 import { Input } from '@commerce/ui/shadcn/input'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import ConfirmDialog from '@/components/layout/confirm-dialog'
 import NoticeBar from '@/components/layout/notice-bar'
 import StatusChip from '@/components/layout/status-chip'
 import SettingsRow from '@/components/settings/settings-row'
@@ -32,6 +33,7 @@ export default function XKeysCard({ settings, onChanged }: XKeysCardProps) {
   const [clientId, setClientId] = useState(settings.settings.xClientId ?? '')
   const [secret, setSecret] = useState('')
   const [busy, setBusy] = useState(false)
+  const [confirming, setConfirming] = useState(false)
 
   // Event handlers
   const handleCopy = async () => {
@@ -129,7 +131,7 @@ export default function XKeysCard({ settings, onChanged }: XKeysCardProps) {
         </div>
         <div className="flex flex-wrap justify-end gap-2">
           {saved ? (
-            <Button variant="ghost" onClick={handleRemove} disabled={busy}>
+            <Button variant="ghost" onClick={() => setConfirming(true)} disabled={busy}>
               {x.removeKeys}
             </Button>
           ) : null}
@@ -146,6 +148,15 @@ export default function XKeysCard({ settings, onChanged }: XKeysCardProps) {
           {x.scopes(settings.x.scopes.join(', '))}
         </p>
       </div>
+      <ConfirmDialog
+        tone="destructive"
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={x.removeTitle}
+        body={x.removeBody}
+        confirmLabel={x.removeKeys}
+        onConfirm={handleRemove}
+      />
     </div>
   )
 }
