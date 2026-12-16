@@ -48,6 +48,19 @@ type LiquidDesignModeProps = {
   own?: boolean | undefined
 }
 
+/**
+ * An empty column draws nothing on the store; here it gets a dashed box, so it can be seen and
+ * clicked. Whole class strings, so Tailwind finds them.
+ */
+const EMPTY_COLUMNS = [
+  '[&_[data-slot=columns]_[data-slot=group]:not(:has([data-block-id]))]:min-h-24',
+  '[&_[data-slot=columns]_[data-slot=group]:not(:has([data-block-id]))]:rounded-lg',
+  '[&_[data-slot=columns]_[data-slot=group]:not(:has([data-block-id]))]:outline-1',
+  '[&_[data-slot=columns]_[data-slot=group]:not(:has([data-block-id]))]:-outline-offset-1',
+  '[&_[data-slot=columns]_[data-slot=group]:not(:has([data-block-id]))]:outline-dashed',
+  '[&_[data-slot=columns]_[data-slot=group]:not(:has([data-block-id]))]:outline-current/30',
+]
+
 const EDITABLE_TAGS = new Set(['input', 'textarea', 'select'])
 
 /** A field the shopper types in, where every key stays on the page. */
@@ -101,6 +114,7 @@ export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDes
     if (!token || window.parent === window) return
     // Our own theme mounts this on every preview page: only Customize's canvas frame turns it on.
     if (own && query.get(THEME_DESIGN_MODE_PARAM) !== '1') return
+    document.body.classList.add(...EMPTY_COLUMNS)
     let known = new Map<string, string>()
     let selected: DesignModeSelection = null
     let inspector = true
@@ -360,6 +374,7 @@ export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDes
       reveal.stop()
       overlay.destroy()
       emptyPage?.destroy()
+      document.body.classList.remove(...EMPTY_COLUMNS)
     }
   }, [adminOrigin, own, router])
   useEffect(() => {

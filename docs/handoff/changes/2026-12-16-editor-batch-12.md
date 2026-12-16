@@ -40,3 +40,12 @@ New settings have no default, so a saved theme draws as before until one is chan
 ## Not done
 
 - Searching Layers for "Column 2" does not find it.
+
+## Chrome test, 16 Dec
+
+Fixed while testing: a heading's Size did nothing once its Level was another one (`base.css` sizes
+headings by tag; the size's own class is added now), and an empty column could not be seen on the
+canvas (a dashed box, in the editor only).
+
+Open, owner to decide: a group's Width "Fill" only fills a row. In a centred column it changes
+nothing. Making it fill there also widens groups saved that way, such as the FAQ in Blocks.
