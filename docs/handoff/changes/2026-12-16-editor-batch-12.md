@@ -6,7 +6,7 @@ under a folded "More settings".
 ## Frames
 
 - **92 Button**: label, link, Primary / Secondary / Link, width Fit or Full, open in a new tab.
-- **93 Heading**: text, size S to XL, level (H1 to H4), align, and a note when another section already uses H1.
+- **93 Heading**: text, size S to XL, level (H1 to H3, or the saved one), align, and a note when another section already uses H1.
 - **94 Group**: direction Row or Column, align, gap, width, scheme (Inherit or a scheme), padding.
 - **95 Columns**: a new block, `KitColumns`. 2 to 4 columns, ratio, gap, stack or scroll on a phone. Layers names them Column 1, Column 2.
 - **96 Tabs**: the tabs to open, sort and add, style, first tab open. Picking a tab, or a block inside one, opens it on the canvas.
