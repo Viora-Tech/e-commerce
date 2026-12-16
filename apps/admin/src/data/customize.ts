@@ -517,6 +517,46 @@ export const customizeContent = {
     saveAsSection: 'Save for reuse',
     copyToPages: 'Copy to another page…',
   },
+  /** The list under Undo, long press or right-click (frame 90). */
+  undoSteps: {
+    title: 'Go back to…',
+    hint: 'Undo. Hold or right-click for the list.',
+    inside: (section: string, block: string) =>
+      `${section} ${/^[A-Z][a-z]/.test(block) ? block.charAt(0).toLowerCase() + block.slice(1) : block}`,
+    changed: (what: string) => `Changed ${what}`,
+    added: (what: string) => `Added ${what}`,
+    removed: (what: string) => `Removed ${what}`,
+    moved: (what: string, way?: 'up' | 'down') => `Moved ${what}${way ? ` ${way}` : ''}`,
+    hid: (what: string) => `Hid ${what}`,
+    showed: (what: string) => `Showed ${what}`,
+    renamed: (what: string) => `Renamed ${what}`,
+    settings: (group: string, part?: string) => (part ? `${group}: ${part}` : group),
+    groups: {
+      colours: 'Colours',
+      sharedColours: 'Shared colours',
+      darkMode: 'Dark mode',
+      typography: 'Typography',
+      buttons: 'Buttons',
+      layout: 'Layout',
+      cards: 'Product cards',
+      cart: 'Cart settings',
+      social: 'Social media',
+      brand: 'Logo and favicon',
+      css: 'Custom CSS',
+      appEmbeds: 'App embeds',
+      themeStyle: 'Theme style',
+    },
+    page: 'Changed page settings',
+    opened: 'When you opened the page',
+    when: (minutes: number) =>
+      minutes < 1
+        ? 'just now'
+        : minutes < 60
+          ? `${minutes} min`
+          : minutes < 1440
+            ? `${Math.floor(minutes / 60)} h`
+            : `${Math.floor(minutes / 1440)} d`,
+  },
   /** `Copy "Diwali banner" to…` (frame 88). */
   copyToPages: {
     title: (name: string) => `Copy “${name}” to…`,

@@ -728,6 +728,45 @@ export default [
     cancel: 'रद्द करें',
     publish: 'पब्लिश करें',
   }),
+  translation(customizeContent.undoSteps, {
+    title: 'यहाँ वापस जाएँ…',
+    hint: 'पीछे। सूची के लिए दबाए रखें या राइट-क्लिक करें।',
+    inside: (section: string, block: string) => `${section} › ${block}`,
+    changed: (what: string) => `${what} बदला`,
+    added: (what: string) => `${what} जोड़ा`,
+    removed: (what: string) => `${what} हटाया`,
+    moved: (what: string, way?: 'up' | 'down') =>
+      way ? `${what} ${way === 'up' ? 'ऊपर' : 'नीचे'} किया` : `${what} की जगह बदली`,
+    hid: (what: string) => `${what} छिपाया`,
+    showed: (what: string) => `${what} दिखाया`,
+    renamed: (what: string) => `${what} का नाम बदला`,
+    settings: (group: string, part?: string) => (part ? `${group}: ${part}` : group),
+    groups: {
+      colours: 'रंग',
+      sharedColours: 'साझा रंग',
+      darkMode: 'डार्क मोड',
+      typography: 'टाइपोग्राफ़ी',
+      buttons: 'बटन',
+      layout: 'लेआउट',
+      cards: 'प्रोडक्ट कार्ड',
+      cart: 'कार्ट सेटिंग',
+      social: 'सोशल मीडिया',
+      brand: 'लोगो और फ़ेविकॉन',
+      css: 'कस्टम CSS',
+      appEmbeds: 'ऐप एम्बेड',
+      themeStyle: 'थीम स्टाइल',
+    },
+    page: 'पेज की सेटिंग बदली',
+    opened: 'जब आपने पेज खोला था',
+    when: (minutes: number) =>
+      minutes < 1
+        ? 'अभी'
+        : minutes < 60
+          ? `${minutes} मि`
+          : minutes < 1440
+            ? `${Math.floor(minutes / 60)} घं`
+            : `${Math.floor(minutes / 1440)} दिन`,
+  }),
   translation(customizeContent.copyToPages, {
     title: (name: string) => `“${name}” को कहाँ कॉपी करें…`,
     pages: 'किन पेजों पर कॉपी करना है',

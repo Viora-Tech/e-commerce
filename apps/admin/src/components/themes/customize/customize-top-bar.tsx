@@ -10,7 +10,6 @@ import {
   Redo,
   Smartphone,
   Tablet,
-  Undo,
 } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import { Button } from '@commerce/ui/shadcn/button'
@@ -40,6 +39,7 @@ import SaveSplitButton from './save-split-button'
 import SaveStatus from './save-status'
 import type { TemplateRef } from './template-picker'
 import ThemeNameMenu from './theme-name-menu'
+import UndoStepsButton from './undo-steps-button'
 import ZoomMenu from './zoom-menu'
 
 type CustomizeTopBarProps = {
@@ -230,16 +230,7 @@ export default function CustomizeTopBar({
           <FullViewIcon aria-hidden weight="regular" />
         </button>
         <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-border" />
-        <button
-          type="button"
-          onClick={history.back}
-          disabled={!history.hasPast}
-          aria-label={copy.undo}
-          title={copy.undo}
-          className={ICON_BUTTON}
-        >
-          <Undo aria-hidden weight="regular" />
-        </button>
+        <UndoStepsButton className={ICON_BUTTON} />
         <button
           type="button"
           onClick={history.forward}
