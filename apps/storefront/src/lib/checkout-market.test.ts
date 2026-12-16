@@ -1,4 +1,5 @@
 /** SOURCE OF TRUTH: tests for checkout on a market abroad — WHAT: the countries, the EMI switch, the server refusal and the draft reopening on /us / WHY: a US checkout once took a saved Delhi address, said "PIN code" and offered EMI in rupees */
+import type { EmiOffersConfig } from '@commerce/plugin-emi/offer'
 import { describe, expect, it } from 'vitest'
 import {
   abroadStorePath,
@@ -61,6 +62,18 @@ describe('checkoutMarket', () => {
       placeOrder: 'Place order',
     })
     expect(india.emiMonthly).not.toBeNull()
+  })
+
+  it("says the EMI app's own monthly amount, not a guess over 12 months", () => {
+    const emiOffers = {
+      minPricePaise: 300_000,
+      display: 'full',
+      providers: [{ id: 'snapmint', terms: null }],
+    } as unknown as EmiOffersConfig
+    const o = { emiMinPaise: null, coveredByCards: false, cod: false, placeOrder: 'Place order' }
+    // ₹12,000 over Snapmint's 6 months is ₹2,000; over 12 months it would be ₹1,000.
+    expect(payView(1_200_000, { ...o, emiOffers }).emiMonthly).toBe('₹2,000')
+    expect(payView(200_000, { ...o, emiOffers }).emiMonthly).toBeNull()
   })
 })
 

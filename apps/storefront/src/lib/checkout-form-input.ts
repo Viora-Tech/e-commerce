@@ -7,6 +7,7 @@ import type {
 } from '@commerce/core/customer-accounts'
 import type { PaymentMethodRule } from '@commerce/core/payment-method-rules'
 import type { PolicyLink } from '@commerce/core/policies'
+import type { EmiOffersConfig } from '@commerce/plugin-emi/offer'
 import type { CheckoutPay } from '@/lib/checkout-pay'
 import type { CheckoutFieldKey } from '@/lib/checkout-validation'
 import type { CartDiscountView } from '@/lib/discount-view'
@@ -47,8 +48,10 @@ export type CheckoutFormInput = {
    * keeps the usual first way to pay. Ignored when the store does not offer it for this cart.
    */
   pay?: CheckoutPay | null | undefined
-  /** The smallest amount the store offers EMI on; null when it offers none. */
+  /** The older EMI hint's smallest amount; null when the store has none or uses the EMI app. */
   emiMinPaise?: number | null
+  /** EMI & pay later app: what it offers at checkout; null when it shows nothing here. */
+  emiOffers?: EmiOffersConfig | null | undefined
   /** How shoppers sign in here, and whether a guest may check out. */
   signIn?: CheckoutSignIn
   /** Settings → Checkout → Checkout content (#158): the store's wording in this language. */

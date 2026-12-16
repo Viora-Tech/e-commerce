@@ -138,12 +138,13 @@ export default async function CheckoutPage({ params, searchParams }: Params) {
   const abroadStore = elsewhere
     ? abroadStorePath(markets, own, requestHeaders.get('x-visitor-country'))
     : null
-  // The EMI line under the total: the EMI app's own minimum once installed, else the older hint's.
+  // The EMI line under the total: the EMI app's own offer once installed (`emiOffers` below), else
+  // the older hint's common card tenures.
   // EMI (Snapmint, card EMI) is an Indian way to pay: none on a market abroad.
   const emiMinPaise = market.abroad
     ? null
     : emiApp.installed
-      ? (emiApp.config?.minPricePaise ?? null)
+      ? null
       : (await inStore(storeId, (tx) => storeOffersEmi(tx, storeId)))
         ? emiHintContent.minPricePaise
         : null
