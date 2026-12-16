@@ -11,6 +11,7 @@ import FreeShippingProgress from '@/components/cart/free-shipping-progress'
 import { cartContent as content } from '@/data/cart'
 import { readCartId } from '@/lib/cart-cookie'
 import { cartDiscountView } from '@/lib/discount-view'
+import { editorSampleCart } from '@/lib/editor-sample-cart'
 import { storeKeptEmi } from '@/lib/emi-offers'
 import { emiConfigWhere } from '@/lib/emi-tiles'
 import { MARKET_HEADERS, marketPath } from '@/lib/markets'
@@ -37,7 +38,10 @@ function shippingLabel(charged: boolean, freeNow: boolean): string {
 export default async function CartContents({ storeId, reorderSkipped }: CartContentsProps) {
   // Hooks
   const cartId = await readCartId()
-  const cart = cartId ? await inStore(storeId, (tx) => getCart({ storeId, tx }, cartId)) : null
+  // The theme editor's canvas: a few products in place of an empty cart.
+  const sample = await editorSampleCart(storeId)
+  const own = cartId ? await inStore(storeId, (tx) => getCart({ storeId, tx }, cartId)) : null
+  const cart = sample ?? own
   const lines = cart?.status === 'open' ? cart.lines : []
   const requestHeaders = await headers()
   // Back to the shop inside the shopper's market (`/ae/collections`), not the default one.
@@ -63,10 +67,12 @@ export default async function CartContents({ storeId, reorderSkipped }: CartCont
 
   // Render logic
   const { cart: cartSettings } = (await requestThemeSettings(storeId)).theme
-  const discount = await cartDiscountView(cart.id, cart.discountCode)
+  const discount = sample ? null : await cartDiscountView(cart.id, cart.discountCode)
   const discountPaise = discount?.amountPaise ?? 0
   const total = Math.max(0, cart.subtotalPaise - discountPaise)
-  const india = await inStore(storeId, (tx) => cartShippingHint(tx, storeId, cart.id))
+  const india = await inStore(storeId, (tx) =>
+    cartShippingHint(tx, storeId, sample ? null : cart.id),
+  )
   // The hint is India's rates; a market abroad ships on its own zone's rates, priced at checkout.
   const abroad = isAbroad(requestHeaders.get(MARKET_HEADERS.country) ?? 'IN')
   const hint = abroad ? { charged: true, freeAbovePaise: null } : india

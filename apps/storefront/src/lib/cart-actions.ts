@@ -49,6 +49,7 @@ import { currentCustomer } from './customer-session'
 import { db } from './db'
 import { cleanParcelKeys, deliveryForOrder, type ParcelKeysForm } from './delivery-options'
 import { discoveryVisitor, recordDiscoveryCartAdd } from './discovery-events'
+import { editorSampleCart, isSampleLine } from './editor-sample-cart'
 import { hasChatCookie, postChatCartLine } from './inbox'
 import { requestMarketId } from './market-catalog'
 import { requestChargeCurrency } from './market-pricing'
@@ -155,14 +156,19 @@ export async function cartCountAction() {
   return { item_count: open?.itemCount ?? 0, total_price: open?.subtotalPaise ?? 0, items: [] }
 }
 
-/** The cart drawer's contents (Theme settings → Cart → Drawer): lines, subtotal, free shipping. */
+/**
+ * The cart drawer's contents (Theme settings → Cart → Drawer): lines, subtotal, free shipping.
+ * In the theme editor's canvas an empty cart holds sample lines.
+ */
 export async function cartDrawerAction() {
   const storeId = await requestStoreId()
   const cartId = await readCartId()
+  const sample = await editorSampleCart(storeId)
   return inStore(storeId, async (tx) => {
     const cart = cartId ? await getCart({ storeId, tx }, cartId) : null
-    const open = cart?.status === 'open' ? cart : null
-    const hint = await cartShippingHint(tx, storeId, open?.id ?? null)
+    const own = cart?.status === 'open' ? cart : null
+    const open = sample ?? own
+    const hint = await cartShippingHint(tx, storeId, own?.id ?? null)
     return {
       lines: (open?.lines ?? []).map((l) => ({
         id: l.id,
@@ -185,6 +191,8 @@ export async function cartDrawerAction() {
 }
 
 export async function setQuantityAction(lineId: string, quantity: number) {
+  // The editor's sample lines are a picture: no cart holds them.
+  if (isSampleLine(lineId)) return
   const storeId = await requestStoreId()
   const cartId = await readCartId()
   if (!cartId) return

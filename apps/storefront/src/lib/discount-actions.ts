@@ -6,6 +6,7 @@ import { type CodeRejection, checkDiscountCode, setCartDiscountCode } from '@com
 import { revalidatePath } from 'next/cache'
 import { headers } from 'next/headers'
 import { checkoutCartId } from './checkout-context'
+import { editorSampleCart } from './editor-sample-cart'
 import { clientIp, rateLimited } from './rate-limit'
 import { requestStoreId } from './request-store'
 import { inStore } from './store-context'
@@ -22,7 +23,8 @@ type DiscountActionResult = { ok: true } | { ok: false; reason: CodeRejection }
 export async function applyDiscountAction(code: string): Promise<DiscountActionResult> {
   const storeId = await requestStoreId()
   const cartId = await checkoutCartId()
-  if (!cartId) return { ok: false, reason: 'invalid' }
+  // The theme editor's sample cart takes no code.
+  if (!cartId || (await editorSampleCart(storeId))) return { ok: false, reason: 'invalid' }
   const [byIp, byCart] = await Promise.all([
     rateLimited(
       'discount-apply:ip',

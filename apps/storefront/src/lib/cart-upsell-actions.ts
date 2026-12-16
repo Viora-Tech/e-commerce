@@ -16,6 +16,7 @@ import { addLineAction } from './cart-actions'
 import { readCartId } from './cart-cookie'
 import { requestCartDrawer } from './cart-upsell-request'
 import { currentCustomer } from './customer-session'
+import { editorSampleCart } from './editor-sample-cart'
 import { requestMarketId } from './market-catalog'
 import { requestStoreId } from './request-store'
 import { inStore } from './store-context'
@@ -27,7 +28,10 @@ import { inStore } from './store-context'
  * and every amount is worked out here (`cartUpsellView`).
  */
 
-/** The drawer for the shopper's cart; null when the app is not live on this store. */
+/**
+ * The drawer for the shopper's cart (in the theme editor's canvas, sample lines in place of an
+ * empty one); null when the app is not live on this store.
+ */
 export async function cartUpsellDrawerAction(): Promise<DrawerData | null> {
   const storeId = await requestStoreId()
   const drawer = await requestCartDrawer(storeId)
@@ -35,6 +39,7 @@ export async function cartUpsellDrawerAction(): Promise<DrawerData | null> {
   const cartId = await readCartId()
   // A signed-in shopper's own discounts (segments, one per customer) show in the drawer too.
   const me = await currentCustomer(storeId)
+  const sample = await editorSampleCart(storeId)
   return inStore(storeId, async (tx) => {
     // The preview link's draft draws its bar from its own tiers (display only).
     const data = await cartUpsellView(
@@ -43,6 +48,7 @@ export async function cartUpsellDrawerAction(): Promise<DrawerData | null> {
       cartId,
       { email: me?.email },
       drawer.preview,
+      sample,
     )
     if (!drawer.config.upsells.showRating || data.upsells.length === 0) return data
     // Stars on the upsell cards: the Reviews app's published reviews, when it is installed.

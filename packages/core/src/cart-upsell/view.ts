@@ -13,7 +13,7 @@ import {
   variant,
 } from '@commerce/db'
 import { and, asc, desc, eq, inArray, notInArray } from 'drizzle-orm'
-import { getCart, productFirstImages } from '../cart/cart'
+import { type CartView, getCart, productFirstImages } from '../cart/cart'
 import type { StoreContext } from '../context'
 import type { DiscountRule } from '../discounts/evaluate'
 import { type DiscountShopper, resolveCartDiscount, withCollections } from '../discounts/resolve'
@@ -206,7 +206,8 @@ async function tierRules(
 /**
  * The drawer for this cart (an empty drawer without one). `draft`: the preview link's draft,
  * whose bar is drawn from its own tiers (display only; its discounts exist only after Publish,
- * so the prices and checkout are unchanged).
+ * so the prices and checkout are unchanged). `sample`: the theme editor's made-up cart, drawn in
+ * place of the shopper's; it is no stored cart, so no discount is looked up for it.
  */
 export async function cartUpsellView(
   ctx: StoreContext,
@@ -214,8 +215,9 @@ export async function cartUpsellView(
   cartId: string | null,
   shopper: DiscountShopper = {},
   draft = false,
+  sample: CartView | null = null,
 ): Promise<DrawerData> {
-  const cart = cartId ? await getCart(ctx, cartId) : null
+  const cart = sample ?? (cartId ? await getCart(ctx, cartId) : null)
   const open = cart?.status === 'open' ? cart : null
   const productIds = [...new Set((open?.lines ?? []).map((l) => l.productId ?? ''))].filter(Boolean)
   const withCols = await withCollections(
@@ -230,7 +232,7 @@ export async function cartUpsellView(
   const collections = new Map(withCols.lines.map((l) => [l.productId, l.collectionIds ?? []]))
   const [cards, resolved, rules] = await Promise.all([
     productCards(ctx, productIds),
-    open
+    open && !sample
       ? resolveCartDiscount(ctx, open.id, open.discountCode, shopper)
       : Promise.resolve({ outcome: null, codeRejected: null }),
     draft ? configTierRules(config) : tierRules(ctx, config),
@@ -289,7 +291,7 @@ export async function cartUpsellView(
     compareAtPaise: u.compareAtPaise,
     variants: u.variants,
   }))
-  return buildDrawerData({
+  const data = buildDrawerData({
     config,
     lines,
     upsells,
@@ -306,6 +308,7 @@ export async function cartUpsellView(
     now: shopper.now,
     draft,
   })
+  return sample ? { ...data, sample: true } : data
 }
 
 /**
