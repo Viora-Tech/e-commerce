@@ -49,7 +49,14 @@ const GROUP_OF: Partial<Record<keyof Theme, SettingsGroup>> = {
   blocks: 'themeStyle',
 }
 
-const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b)
+/** By value, whatever order the keys came in (a block's load hands them back in another). */
+const text = (value: unknown) =>
+  JSON.stringify(value, (_key, v) =>
+    v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)))
+      : v,
+  )
+const same = (a: unknown, b: unknown) => a === b || text(a) === text(b)
 
 /** The document without what blocks work out on load, which is nobody's step. */
 function plain(data: CustomizeDoc): CustomizeDoc {

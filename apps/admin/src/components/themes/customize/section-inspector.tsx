@@ -1,6 +1,6 @@
 'use client'
 
-import { SINGLE_SECTIONS } from '@commerce/core/theme'
+import { SINGLE_SECTIONS, type TemplateSection } from '@commerce/core/theme'
 import { AiIcon, Copy, Eye, EyeOff } from '@commerce/ui/icons'
 import { Puck } from '@puckeditor/core'
 import { motion, useReducedMotion } from 'motion/react'
@@ -28,6 +28,7 @@ import ItemBlockInspector from './item-block-inspector'
 import LiquidBlockInspector from './liquid-block-inspector'
 import PoliciesSourceNote from './policies-source-note'
 import SectionIcon from './section-icon'
+import ShowOnField from './show-on-field'
 
 type SectionInspectorProps = {
   /** The open template's name ("Home page"), for the "Template · Home page" line. */
@@ -72,16 +73,20 @@ export default function SectionInspector({ page }: SectionInspectorProps) {
     if (located)
       dispatch({ type: 'duplicate', sourceIndex: located.index, sourceZone: located.zone })
   }
-  const handleToggleHidden = () => {
-    const located = selected ? locateBlock(data, selected.props.id) : null
-    const block = selected ? findBlock(data, selected.props.id) : null
+  const handleProps = (props: TemplateSection['props']) => {
+    const located = locateBlock(data, props.id)
+    const block = findBlock(data, props.id)
     if (!located || !block) return
     dispatch({
       type: 'replace',
       destinationIndex: located.index,
       destinationZone: located.zone,
-      data: { ...block, props: { ...block.props, _hidden: block.props._hidden !== true } },
+      data: { ...block, props },
     })
+  }
+  const handleToggleHidden = () => {
+    const block = selected ? findBlock(data, selected.props.id) : null
+    if (block) handleProps({ ...block.props, _hidden: block.props._hidden !== true })
   }
 
   // Early returns
@@ -192,6 +197,14 @@ export default function SectionInspector({ page }: SectionInspectorProps) {
         )}
         {liquidType ? <ImportedSectionNote sectionType={liquidType} place="bottom" /> : null}
         {selected.type === 'Header' ? <HeaderLogoNote /> : null}
+        {/* The page needs its main section; an imported theme's draws its own markup. */}
+        {locked || liquidType ? null : (
+          <ShowOnField
+            props={(findBlock(data, selected.props.id) ?? selected).props}
+            fields={component?.fields as Record<string, unknown> | undefined}
+            onChange={handleProps}
+          />
+        )}
       </div>
       {locked ? null : (
         <InspectorRemove

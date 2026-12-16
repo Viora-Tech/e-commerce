@@ -18,7 +18,17 @@ const copy = customizeContent.bar
 vi.mock('@/lib/customize-puck', async (original) => ({
   ...(await original<typeof import('@/lib/customize-puck')>()),
   useCustomizePuck: (select: (s: unknown) => unknown) =>
-    select({ history: { back: vi.fn(), forward: vi.fn(), hasPast: false, hasFuture: false } }),
+    select({
+      history: {
+        back: vi.fn(),
+        forward: vi.fn(),
+        hasPast: false,
+        hasFuture: false,
+        histories: [],
+        index: 0,
+      },
+      config: { components: {} },
+    }),
 }))
 vi.mock('./zoom-menu', () => ({ default: () => null }))
 vi.mock('./editor-more-menu', () => ({ default: () => null }))

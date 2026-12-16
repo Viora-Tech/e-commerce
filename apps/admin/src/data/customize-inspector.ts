@@ -31,7 +31,7 @@ export const inspectorContent = {
       layout: 'Layout',
       colourSpacing: 'Colour and spacing',
       spacing: 'Spacing',
-      visibility: 'Visibility',
+      animationAnchor: 'Animation and anchor',
       customCss: 'Custom CSS',
     },
   },

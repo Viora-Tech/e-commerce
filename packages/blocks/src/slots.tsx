@@ -24,6 +24,18 @@ type Item = { type: string; props: Record<string, unknown> }
 export const isHiddenBlock = (item: { props?: Record<string, unknown> }): boolean =>
   item.props?._hidden === true
 
+/** The screens a block is drawn on when it is not all of them (`_showOn`, the editor's "Show on"). */
+const SCREEN_CLASS: Record<string, string> = {
+  computer: 'contents max-md:hidden',
+  phone: 'contents md:hidden',
+}
+
+/** What a block draws, on its own screens only; a block on every screen is left as it is. */
+export function onItsScreens(drawn: ReactNode, showOn: unknown, key?: string): ReactNode {
+  const className = typeof showOn === 'string' ? SCREEN_CLASS[showOn] : undefined
+  return className ? createElement('div', { key, className }, drawn) : drawn
+}
+
 function mapSlots(
   value: unknown,
   field: FieldShape | undefined,
@@ -100,7 +112,7 @@ export function renderBlock(
   // Puck fills the ids): an empty key on every sibling was a duplicate-key error in the editor.
   const id = item.props.id
   const key = id === undefined || id === null || id === '' ? undefined : String(id)
-  return createElement(Render, { key, ...props, puck })
+  return onItsScreens(createElement(Render, { key, ...props, puck }), props._showOn, key)
 }
 
 /**

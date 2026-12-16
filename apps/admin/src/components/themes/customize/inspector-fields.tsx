@@ -105,7 +105,11 @@ export default function InspectorFields({ fields }: InspectorFieldsProps) {
   const props = (selected?.props ?? {}) as Record<string, unknown>
   // A setting that does not apply to the current choices hides (Shopify's `visible_if`).
   const items = Object.entries(fields).filter(
-    (entry): entry is NamedField => entry[1] != null && fieldVisible(configFields[entry[0]], props),
+    (entry): entry is NamedField =>
+      entry[1] != null &&
+      // The panel's own last row (`show-on-field.tsx`).
+      entry[0] !== 'showOn' &&
+      fieldVisible(configFields[entry[0]], props),
   )
   // A Blocks section's background, padding and animation are one control each (`box`): the
   // background takes its picture's place under Appearance, the other two close the panel.

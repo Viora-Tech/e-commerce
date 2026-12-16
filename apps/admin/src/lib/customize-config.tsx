@@ -4,6 +4,7 @@ import {
   createBlocksConfig,
   toMenuLinks,
 } from '@commerce/blocks/puck'
+import { onItsScreens } from '@commerce/blocks/slots'
 import { applyBindings, isBinding } from '@commerce/core/dynamic-sources'
 import { toNavLinks } from '@commerce/core/navigation'
 import { GROUP_SECTIONS, SINGLE_SECTIONS } from '@commerce/core/theme'
@@ -73,7 +74,9 @@ type Render = (props: Record<string, unknown>) => ReactNode
 function withHiding(component: ComponentConfig): ComponentConfig {
   const render = component.render as unknown as Render
   const hidden: Render = (props) =>
-    props._hidden === true ? null : <DynamicSourceSection render={render} props={props} />
+    props._hidden === true
+      ? null
+      : onItsScreens(<DynamicSourceSection render={render} props={props} />, props._showOn)
   return {
     ...component,
     fields: withInlineMenu(component.fields) as ComponentConfig['fields'],

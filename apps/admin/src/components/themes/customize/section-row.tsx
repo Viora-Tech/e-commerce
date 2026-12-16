@@ -1,7 +1,7 @@
 'use client'
 
 import type { TemplateSection } from '@commerce/core/theme'
-import { ChevronRight, Eye, EyeOff, MoreHorizontal } from '@commerce/ui/icons'
+import { ChevronRight, Eye, EyeOff, Monitor, MoreHorizontal, Smartphone } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import { Button } from '@commerce/ui/shadcn/button'
 import { DropdownMenu, DropdownMenuTrigger } from '@commerce/ui/shadcn/dropdown-menu'
@@ -58,6 +58,8 @@ type SectionRowProps = {
   handle: ReactNode
   /** Set when the section holds blocks, so the row gets a show/hide toggle for them. */
   blocksOpen: boolean | null
+  /** The one screen it is drawn on ("Show on", frame 87); null: both, or hidden. */
+  onlyOn?: 'computer' | 'phone' | null | undefined
   onToggleBlocks: () => void
   onSelect: () => void
   onToggleHidden: () => void
@@ -97,6 +99,7 @@ export default function SectionRow({
   holdsPicked = false,
   hovered = false,
   onHover,
+  onlyOn = null,
   locked,
   handle,
   blocksOpen,
@@ -118,6 +121,7 @@ export default function SectionRow({
   const clipboardCopy = useCopy(customizeContent.clipboard)
   const copy = useCopy(customizeContent.tree)
   const layers = useCopy(customizeLayersContent.rows)
+  const showOn = useCopy(customizeContent.showOn.only)
   const storageScope = useStorageScope()
   const [renaming, setRenaming] = useState(false)
   const [draft, setDraft] = useState(name)
@@ -174,6 +178,7 @@ export default function SectionRow({
   // Render logic
   const hidden = section.props._hidden === true
   const app = blockApp(section.type)
+  const OnlyIcon = onlyOn === 'computer' ? Monitor : onlyOn === 'phone' ? Smartphone : null
   const eyeLabel = hidden ? copy.show(name) : copy.hide(name)
 
   return (
@@ -289,6 +294,19 @@ export default function SectionRow({
                 )}
               >
                 {app.name}
+              </span>
+            ) : null}
+            {OnlyIcon && onlyOn ? (
+              <span title={showOn[onlyOn]} className={cn('shrink-0 pr-1', app ? null : 'ml-auto')}>
+                <OnlyIcon
+                  aria-hidden
+                  weight="regular"
+                  className={cn(
+                    'size-3.5',
+                    selected ? CHROME_ROW_SELECTED_MUTED : 'text-muted-foreground',
+                  )}
+                />
+                <span className="sr-only">{showOn[onlyOn]}</span>
               </span>
             ) : null}
           </button>

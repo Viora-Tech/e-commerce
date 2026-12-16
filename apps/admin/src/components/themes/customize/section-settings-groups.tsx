@@ -23,14 +23,17 @@ type Part =
 /** Groups that stay folded: the A/B test, which most sections never use. */
 const FOLDED = new Set(['experiment'])
 
+/** Rows of their own: the screens are the panel's last row (`show-on-field.tsx`, frame 87). */
+const OWN_ROWS = ['showOnMobile', 'showOnDesktop', 'customCss']
+
 const HEADER = 'text-caption leading-[1.1875rem] font-semibold text-foreground'
 
 /**
  * The settings every section shares (and a custom block's Size / Typography / Colour / Corners),
  * under the section's own fields, as Shopify splits them (Figma "Editor sidebars · Shopify copy",
  * frame 8): plain headers with a hairline above, Layout, then "Colour and spacing" (the colour
- * scheme and style, then the padding), then Visibility (show on mobile and desktop, entrance,
- * anchor). Only Custom CSS, and the A/B test, stay folded rows at the end. Display only: every
+ * scheme and style, then the padding), then the entrance animation
+ * and the anchor. Only Custom CSS, and the A/B test, stay folded rows at the end. Display only: every
  * setting saves in its own group as before.
  */
 export default function SectionSettingsGroups({
@@ -77,6 +80,8 @@ export default function SectionSettingsGroups({
   for (const key of keys) {
     if (FOLDED.has(key)) continue
     if (merged && key === 'style') continue
+    if (key === 'visibility') continue
+    if (key === 'advanced' && Object.keys(fieldsOf(key, undefined, OWN_ROWS)).length === 0) continue
     const title =
       key === 'layout'
         ? copy.layout
@@ -85,7 +90,7 @@ export default function SectionSettingsGroups({
             ? copy.colourSpacing
             : copy.spacing
           : key === 'advanced'
-            ? copy.visibility
+            ? copy.animationAnchor
             : (all[key]?.label ?? key)
     parts.push({
       kind: 'header',
@@ -113,7 +118,7 @@ export default function SectionSettingsGroups({
           <section key={part.key} className="flex flex-col gap-3 border-t border-border pt-4">
             <h3 className={HEADER}>{part.title}</h3>
             {part.groups.map((g) =>
-              body(g, fieldsOf(g, undefined, g === 'advanced' ? ['customCss'] : undefined)),
+              body(g, fieldsOf(g, undefined, g === 'advanced' ? OWN_ROWS : undefined)),
             )}
           </section>
         ) : (

@@ -517,6 +517,18 @@ export const customizeContent = {
     saveAsSection: 'Save for reuse',
     copyToPages: 'Copy to another page…',
   },
+  /** The last row of a section's or block's settings (frame 87). */
+  showOn: {
+    label: 'Show on',
+    computer: 'Computer',
+    phone: 'Phone',
+    hiddenPhone: 'Hidden on phones.',
+    hiddenComputer: 'Hidden on computers.',
+    /** A Group saved as "Computers" before the two buttons. */
+    hiddenSmall: 'Hidden on phones and tablets.',
+    hidden: 'Hidden everywhere.',
+    only: { computer: 'Only on computers', phone: 'Only on phones' },
+  },
   /** The list under Undo, long press or right-click (frame 90). */
   undoSteps: {
     title: 'Go back to…',

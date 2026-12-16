@@ -38,6 +38,7 @@ import { pasteActions, pasteRefusal } from '@/lib/customize-paste'
 import { useCustomizePuck } from '@/lib/customize-puck'
 import { withAllProducts } from '@/lib/customize-row-detail'
 import { sectionHandle } from '@/lib/customize-section-kinds'
+import { onlyScreen } from '@/lib/customize-show-on'
 import { hasSlots, moveOutActions, slotAncestors, slotZones } from '@/lib/customize-slots'
 import { storeItemName, useStoreMenus } from '@/lib/customize-store-menus'
 import { useImportedTheme, useLiquidBlocks } from '@/lib/customize-theme-context'
@@ -289,6 +290,7 @@ export default function SectionTreeItem({
         onHover={(on) =>
           on ? setLayerHover(section.props.id, 'tree') : clearLayerHover(section.props.id)
         }
+        onlyOn={onlyScreen(section.props, fields)}
         locked={locked}
         handle={handle}
         blocksOpen={hasBlocks ? blocksOpen : null}

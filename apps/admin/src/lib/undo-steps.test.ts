@@ -65,6 +65,9 @@ describe('describeStep', () => {
 
   it('says nothing for a step that changed nothing', () => {
     expect(step(state([hero()]), state([hero()]))).toBeNull()
+    // Nor for what a block works out on load, or its keys in another order.
+    const menu = (props: object) => state([block('Group', 'g', props)])
+    expect(step(menu({ a: 1, b: 2 }), menu({ b: 2, a: 1, resolved: { links: [] } }))).toBeNull()
     // The editor fills in a slot the saved block had no entry for.
     expect(step(state([hero()]), state([hero(undefined, { foot: [] })]))).toBeNull()
   })
