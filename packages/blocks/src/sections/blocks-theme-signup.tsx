@@ -58,6 +58,7 @@ export function blocksSignupLeaves(withBrand: WithBrand): Record<SignupLeaf, Com
             S.layout,
             segments(f.size, [
               ['small', f.small],
+              ['bar', f.tapSize],
               ['medium', f.medium],
               ['large', f.large],
             ]),

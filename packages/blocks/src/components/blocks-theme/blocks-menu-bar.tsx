@@ -6,6 +6,7 @@ import { cx, safeHref } from '../../slot-types'
 import { useMenuPanels } from '../../use-menu-panels'
 import { useNavIndicator } from '../../use-nav-indicator'
 import Icon from '../icon'
+import { FLOAT } from './blocks-header-float-styles'
 import { BAR } from './blocks-header-styles'
 import type { BlocksMenuLink } from './blocks-menu'
 import BlocksMenuPanel from './blocks-menu-panel'
@@ -120,7 +121,10 @@ export default function BlocksMenuBar({
                 className={BAR.panel}
               >
                 <div className={BAR.panelClip}>
-                  <div className={WIDE_INNER.className} style={WIDE_INNER.style}>
+                  <div
+                    className={cx(WIDE_INNER.className, FLOAT.panelBox)}
+                    style={WIDE_INNER.style}
+                  >
                     <BlocksMenuPanel
                       link={link}
                       preview={preview}

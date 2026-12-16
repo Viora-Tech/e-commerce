@@ -16,3 +16,7 @@ export const SOFT_EDGES = {
   still:
     'motion-reduce:shrink motion-reduce:flex-wrap motion-reduce:justify-center motion-reduce:pr-0',
 }
+
+/** Only the last 2rem of each side fade, with no blur, moving or standing still. */
+export const FADED_ENDS =
+  '[mask-image:linear-gradient(90deg,transparent,#000_2rem,#000_calc(100%-2rem),transparent)]'

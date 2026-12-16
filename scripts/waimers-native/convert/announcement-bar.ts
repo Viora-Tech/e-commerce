@@ -2,8 +2,8 @@
  * Announcement bar (`sections/announcement-bar.liquid`): the store's social profiles pinned at the
  * left of a computer, and the messages scrolling past beside them with a star between.
  *
- * Sizes from `section-announcement.css`: 36 px tall, 16 px icons, 40 px around each star. The
- * bar's colour goes on behind the header's round corners, as the theme's own does.
+ * Sizes from `revamp-styles.liquid`: 32 px tall, 16 px icons in 28 px squares, the words as typed,
+ * 40 px around each star and a short fade at both ends of the moving line.
  */
 import { type Ctx, type LiquidProps, type Node, px, safeText, scheme } from './kit'
 import { socialLinks } from './social-links'
@@ -20,7 +20,11 @@ function message({ n }: Ctx, s: Record<string, unknown>): Node[] {
   const body = words(s.text)
   const link = words(s.link)
   if (!body) return []
-  const line = n('BlocksText', { body: `<p>${safeText(body)}</p>`, look: 'ticker', tone: 'full' })
+  const line = n('BlocksText', {
+    body: `<p>${safeText(body)}</p>`,
+    look: 'tickerPlain',
+    tone: 'full',
+  })
   return [
     n(
       'BlocksGroup',
@@ -46,37 +50,62 @@ export function announcementBar(p: LiquidProps, ctx: Ctx): Node {
     'KitSection',
     {
       scheme: scheme(p),
-      underlap: true,
-      direction: 'row',
-      stackOnPhone: false,
-      align: 'center',
       gap: 0,
       contentWidth: 'full',
-      paddingTop: 9,
-      paddingBottom: 9,
+      paddingTop: 2,
+      paddingBottom: 2,
     },
     [
-      ...(links.length
-        ? [
-            n(
-              'BlocksGroup',
-              {
-                _name: 'Profiles',
-                showOn: 'computer',
-                keepWidth: true,
-                padding: { top: 0, bottom: 0, left: 24, right: 24 },
-              },
-              [n('BlocksSocialIcons', { links, size: 'small' })],
-            ),
-          ]
-        : []),
-      n('BlocksGroup', { _name: 'Messages', width: 'fill', mobileWidth: 'fill' }, [
-        n(
-          'KitMarquee',
-          { speed: px(p.marquee_speed, 35), gap: 40, separator: 'star', pauseOnHover: true },
-          (p.blocks ?? []).flatMap((b) => message(ctx, b.settings)),
-        ),
-      ]),
+      n(
+        'BlocksGroup',
+        {
+          _name: 'Bar',
+          direction: 'row',
+          stackOnPhone: false,
+          align: 'center',
+          gap: 20,
+          padding: { top: 0, bottom: 0, left: 43, right: 43 },
+          phonePadding: 16,
+        },
+        [
+          ...(links.length
+            ? [
+                n(
+                  'BlocksGroup',
+                  {
+                    _name: 'Profiles',
+                    showOn: 'computer',
+                    keepWidth: true,
+                    padding: { top: 0, bottom: 0, left: 0, right: 24 },
+                  },
+                  [n('BlocksSocialIcons', { links, size: 'bar' })],
+                ),
+              ]
+            : []),
+          n(
+            'BlocksGroup',
+            {
+              _name: 'Messages',
+              width: 'fill',
+              mobileWidth: 'fill',
+              padding: { top: 5, bottom: 5, left: 0, right: 0 },
+            },
+            [
+              n(
+                'KitMarquee',
+                {
+                  speed: px(p.marquee_speed, 35),
+                  gap: 40,
+                  separator: 'star',
+                  pauseOnHover: true,
+                  fadedEnds: true,
+                },
+                (p.blocks ?? []).flatMap((b) => message(ctx, b.settings)),
+              ),
+            ],
+          ),
+        ],
+      ),
     ],
   )
 }

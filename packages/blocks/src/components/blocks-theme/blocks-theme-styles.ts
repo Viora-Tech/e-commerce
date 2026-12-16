@@ -452,6 +452,8 @@ export const TEXT_LOOK = {
   compact: 'text-sm leading-normal font-normal [&_strong]:font-semibold!',
   /** One line of an announcement bar. */
   ticker: 'text-xs leading-normal font-medium tracking-[0.08em] uppercase',
+  /** The same line as it is typed. */
+  tickerPlain: 'text-xs leading-normal font-medium',
   /** A small card's name in the heading font's capitals, and the line under it. */
   cardTitle:
     'font-(family-name:--font-heading) text-[0.9375rem] leading-normal font-bold tracking-[0.02em] uppercase',

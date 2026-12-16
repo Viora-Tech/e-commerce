@@ -1,5 +1,6 @@
 import type { ComponentConfig } from '@puckeditor/core'
 import BlocksDismiss from '../components/blocks-theme/blocks-dismiss'
+import { HEADER_FLOAT } from '../components/blocks-theme/blocks-header-float-styles'
 import BlocksHeaderState from '../components/blocks-theme/blocks-header-state'
 import { HEADER_CREST } from '../components/blocks-theme/blocks-header-styles'
 import BlocksHeroBackdrop, {
@@ -113,8 +114,9 @@ export function blocksPageSections(leaves: Configs): Configs {
         content: {
           sticky: C(yesNo(sc.fields.sticky)),
           divider: C(yesNo(sc.fields.divider)),
-          // Added later with no default: a header saved before it draws the same.
+          // Added later with no default: a header saved before them draws the same.
           crest: C(yesNo(blocksHeaderContent.fields.crest)),
+          float: C(yesNo(blocksHeaderContent.fields.float)),
         },
       }),
       {
@@ -140,16 +142,19 @@ export function blocksPageSections(leaves: Configs): Configs {
         sticky: true,
         divider: true,
       },
-      ({ sticky, divider, crest, ...p }) => ({
+      ({ sticky, divider, crest, float, ...p }) => ({
         ...(p as unknown as BlocksSectionFrameProps),
         as: 'header',
         slot: 'blocks-header',
         className: [
           sticky !== false ? 'sticky top-0 z-40' : '',
-          divider !== false && !crest ? 'border-0 border-b border-solid border-(--border)' : '',
-          crest ? HEADER_CREST : '',
+          divider !== false && !crest && !float
+            ? 'border-0 border-b border-solid border-(--border)'
+            : '',
+          float ? HEADER_FLOAT : crest ? HEADER_CREST : '',
         ].join(' '),
-        trailing: crest ? <BlocksHeaderState /> : null,
+        data: float ? { 'data-float': '' } : undefined,
+        trailing: crest || float ? <BlocksHeaderState lip={crest === true && !float} /> : null,
       }),
     ),
 

@@ -15,6 +15,8 @@ export type BlocksHeaderIconProps = {
   showCount?: boolean | undefined
   /** Fills with the text colour when pointed at; the cart is drawn as a trolley. */
   filled?: boolean | undefined
+  /** With `filled`: the cart is a thin trolley without a basket's lines. */
+  trolley?: boolean | undefined
 }
 
 const HREF: Record<HeaderIconKind, string> = {
@@ -31,6 +33,7 @@ export default function BlocksHeaderIcon({
   count = 0,
   showCount,
   filled,
+  trolley,
 }: BlocksHeaderIconProps) {
   // Render logic
   const bubble = kind === 'cart' && showCount !== false && count > 0
@@ -44,7 +47,9 @@ export default function BlocksHeaderIcon({
       title={label}
       className={HEADER_BUTTON}
     >
-      {kind === 'cart' ? (
+      {kind === 'cart' && trolley ? (
+        <Icon name="trolley" size={18} />
+      ) : kind === 'cart' ? (
         <span className="inline-flex [&>svg]:size-[1.125rem] [&>svg]:text-inherit!">
           <BlocksIcon icon="cart" size="small" />
         </span>

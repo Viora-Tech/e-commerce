@@ -226,6 +226,7 @@ export const blocksKitContent = {
     postWords: "Words (for the series, blank uses the blog's name)",
     postLetters: 'Letters of the excerpt (0 for all)',
     softEdges: 'Fade into both sides',
+    fadedEnds: 'Short fade at both ends',
     followScroll: 'Scrolling the page speeds it up',
     tileLink: 'Link (blank opens the collection)',
     tilePicture: "Picture (blank uses the collection's)",

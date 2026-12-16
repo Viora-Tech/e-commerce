@@ -258,6 +258,7 @@ export function blocksThemeSections(
               ['overline', f.overline],
               ['label', f.labelLook],
               ['ticker', f.ticker],
+              ['tickerPlain', f.tickerPlain],
               ['cardTitle', f.cardTitle],
               ['cardText', f.cardText],
             ]),

@@ -11,7 +11,7 @@ export type BlocksSocialIconsProps = {
   /** Each icon in a round outlined button that fills when pointed at. */
   circles?: boolean | undefined
   /** The glyphs' size; without it 20 px (18 in a round button), as first drawn. */
-  size?: 'small' | 'large' | undefined
+  size?: 'small' | 'bar' | 'large' | undefined
 }
 
 const CIRCLE =
@@ -19,6 +19,9 @@ const CIRCLE =
 
 /** Small: a slim bar's, a little faded until pointed at. Large: they fill their buttons. */
 const SMALL = 'text-(--foreground) opacity-70 transition-opacity hover:opacity-100'
+/** As small, each in a square that is easier to hit. */
+const BAR =
+  'size-7 items-center justify-center text-(--foreground) opacity-80 transition-opacity hover:opacity-100'
 
 const ICONS: Record<Platform, IconName> = {
   instagram: 'instagram',
@@ -34,8 +37,16 @@ export default function BlocksSocialIcons({ id, links, circles, size }: BlocksSo
   // Render logic
   const shown = (links ?? []).filter((l) => l.platform in ICONS)
   if (shown.length === 0) return null
-  const glyph = size === 'small' ? 16 : size === 'large' ? 32 : circles ? 18 : 20
-  const gap = size === 'small' ? 'gap-4' : size === 'large' || !circles ? 'gap-3' : 'gap-2'
+  const glyph = size === 'small' || size === 'bar' ? 16 : size === 'large' ? 32 : circles ? 18 : 20
+  const gap =
+    size === 'bar'
+      ? 'gap-0.5'
+      : size === 'small'
+        ? 'gap-4'
+        : size === 'large' || !circles
+          ? 'gap-3'
+          : 'gap-2'
+  const look = circles ? CIRCLE : size === 'small' ? SMALL : size === 'bar' ? BAR : BK.link
 
   return (
     <ul data-block-id={id} className={`m-0 flex list-none flex-wrap items-center ${gap} p-0`}>
@@ -51,7 +62,7 @@ export default function BlocksSocialIcons({ id, links, circles, size }: BlocksSo
                 aria-label={copy.socialNames[l.platform]}
                 target="_blank"
                 rel="noreferrer"
-                className={`flex ${circles ? CIRCLE : size === 'small' ? SMALL : BK.link} ${BK.focus}`}
+                className={`flex ${look} ${BK.focus}`}
               >
                 {icon}
               </a>

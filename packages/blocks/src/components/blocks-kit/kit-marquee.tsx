@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 import { asSlot, cx } from '../../slot-types'
-import { SOFT_EDGES } from './brand-styles'
+import { FADED_ENDS, SOFT_EDGES } from './brand-styles'
 import KitMarqueeMotion from './kit-marquee-motion'
 
 export type KitMarqueeProps = {
@@ -15,6 +15,8 @@ export type KitMarqueeProps = {
   gap: number
   /** The row fades and blurs into both sides. */
   softEdges?: boolean | undefined
+  /** A short plain fade at both ends; the first block starts a gap in. */
+  fadedEnds?: boolean | undefined
   /** Scrolling the page speeds it up, or turns it round; off screen it waits. */
   followScroll?: boolean | undefined
   /** A small star between the blocks, which then keep to one line. */
@@ -24,6 +26,7 @@ export type KitMarqueeProps = {
 
 // The keyframes are the Magic UI Marquee's (`styles/effects.css`, credited there).
 const COPY = 'flex shrink-0 items-center gap-(--kit-gap) pr-(--kit-gap)'
+const COPY_IN = 'flex shrink-0 items-center gap-(--kit-gap) pl-(--kit-gap)'
 const STAR = {
   page: "whitespace-nowrap [&>*>*]:flex [&>*>*]:items-center [&>*>*]:after:ml-(--kit-gap) [&>*>*]:after:text-[0.625rem] [&>*>*]:after:opacity-50 [&>*>*]:after:content-['✦'/'']",
   /** In the editor the blocks sit straight in the row. */
@@ -45,6 +48,7 @@ export default function KitMarquee({
   pauseOnHover,
   gap,
   softEdges,
+  fadedEnds,
   followScroll,
   separator,
   editing,
@@ -58,6 +62,7 @@ export default function KitMarquee({
     // transform is invalid and the row stands still.
     '--gap': '0rem',
   } as CSSProperties
+  const copy = fadedEnds ? COPY_IN : COPY
   const star = separator === 'star' && STAR.page
   const motion = cx(
     MOVING,
@@ -74,11 +79,15 @@ export default function KitMarquee({
     <div
       data-block-id={id}
       data-kit-row=""
-      className={cx('flex overflow-x-auto [scrollbar-width:none]', softEdges && SOFT_EDGES.root)}
+      className={cx(
+        'flex overflow-x-auto [scrollbar-width:none]',
+        softEdges && SOFT_EDGES.root,
+        fadedEnds && FADED_ENDS,
+      )}
       style={style}
     >
       <Content
-        className={cx(COPY, 'min-w-full', separator === 'star' && STAR.editor)}
+        className={cx(copy, 'min-w-full', separator === 'star' && STAR.editor)}
         minEmptyHeight={64}
       />
     </div>
@@ -88,16 +97,15 @@ export default function KitMarquee({
       className={cx(
         'group flex overflow-hidden',
         softEdges && SOFT_EDGES.root,
+        fadedEnds && FADED_ENDS,
         // Standing still, the rest of the row is reached by scrolling it.
         followScroll && !softEdges && 'motion-reduce:overflow-x-auto',
       )}
       style={style}
     >
       {followScroll ? <KitMarqueeMotion /> : null}
-      <div className={cx(COPY, star, motion)}>
-        {row}
-      </div>
-      <div aria-hidden inert className={cx(COPY, star, motion, 'motion-reduce:hidden')}>
+      <div className={cx(copy, star, motion)}>{row}</div>
+      <div aria-hidden inert className={cx(copy, star, motion, 'motion-reduce:hidden')}>
         {row}
       </div>
     </div>

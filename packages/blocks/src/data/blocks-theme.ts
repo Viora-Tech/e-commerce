@@ -230,6 +230,8 @@ export const blocksThemeContent = {
     hover: 'When pointed at',
     lift: 'Lifts a little',
     ticker: 'Announcement',
+    tickerPlain: 'Announcement, as typed',
+    tapSize: 'Small, with room to tap',
     cardTitle: 'Card name',
     cardText: 'Card line',
     textDot: 'Dot before the words',

@@ -15,6 +15,7 @@ export function blocksKitMarquee(): Record<'KitMarquee', ComponentConfig> {
         gap: L(num(kf.gap, 0, 96)),
         // Added later with no default: a marquee saved before them draws the same.
         softEdges: L(yesNo(kf.softEdges)),
+        fadedEnds: L(yesNo(kf.fadedEnds)),
         followScroll: C(yesNo(kf.followScroll)),
         separator: L(
           segments(kf.separator, [

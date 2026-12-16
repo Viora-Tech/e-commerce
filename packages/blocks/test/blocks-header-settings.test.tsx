@@ -100,3 +100,21 @@ describe('toMenuLinks', () => {
     ])
   })
 })
+
+describe('floating header', () => {
+  const header = (props: object) => {
+    const block = createBlocksConfig(async () => [], {}).components.BlocksHeader as unknown as {
+      defaultProps: object
+      render: (p: object) => React.ReactElement
+    }
+    return html(block.render({ ...block.defaultProps, content: () => null, ...props }))
+  }
+  it('is off until chosen, and then says so to the pieces inside it', () => {
+    expect(header({})).not.toContain('data-float')
+    expect(header({ float: true })).toContain('data-float=""')
+  })
+  it('draws no line under a floating bar, even with rounded corners on', () => {
+    expect(header({ crest: true })).toContain('--bk-lip')
+    expect(header({ crest: true, float: true })).not.toContain('--bk-lip')
+  })
+})

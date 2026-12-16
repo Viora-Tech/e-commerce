@@ -5,6 +5,7 @@ import { blocksThemeContent as base } from '../../data/blocks-theme'
 import { blocksSectionsContent as copy } from '../../data/blocks-theme-sections'
 import { cx, safeHref } from '../../slot-types'
 import Icon from '../icon'
+import { FLOAT } from './blocks-header-float-styles'
 import { DRAWER, HEADER_BUTTON } from './blocks-header-styles'
 import type { BlocksMenuLinks } from './blocks-menu'
 import { menuView } from './blocks-theme-styles'
@@ -47,10 +48,12 @@ export default function BlocksMenuDrawer({
   }
   const handleClose = () => dialogRef.current?.close()
   const handleClosed = () => setOpen(false)
-  // The dialog's own box is the drawer: a click that lands on it and beyond its edge is the backdrop.
+  // The dialog's own box is the drawer: a click that lands on it and beyond its edges is the backdrop.
   const handleBackdrop = (event: MouseEvent<HTMLDialogElement>) => {
     const box = event.currentTarget.getBoundingClientRect()
-    if (event.target === event.currentTarget && event.clientX > box.right) handleClose()
+    const { clientX: x, clientY: y } = event
+    const beyond = x < box.left || x > box.right || y < box.top || y > box.bottom
+    if (event.target === event.currentTarget && beyond) handleClose()
   }
 
   // Render logic
@@ -86,7 +89,7 @@ export default function BlocksMenuDrawer({
             type="button"
             onClick={handleClose}
             aria-label={copy.icons.closeMenu}
-            className={HEADER_BUTTON}
+            className={cx(HEADER_BUTTON, FLOAT.close)}
           >
             <Icon name="close" size={18} />
           </button>

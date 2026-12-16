@@ -3,14 +3,15 @@
  * the middle, and search, cart and the menu button at the right; on a phone the drawer's button
  * and the logo alone, as the dock at the bottom of the screen has search and cart.
  *
- * Sizes from `section-header.css`: 76 px tall (16 px around 44), 36 px round buttons 4 px apart,
- * a logo 34 px tall (30 on a phone), a 264 px menu panel.
+ * A floating glass bar (`revamp-styles.liquid`, `revamp-header-float.liquid`) that narrows once the
+ * page scrolls: 60 px tall (56 on a phone), 40 px round buttons 4 px apart, a logo 26 px tall, a
+ * 264 px menu panel.
  */
 import type { Ctx, LiquidProps, Node } from './kit'
 import { themeLogo } from './logo'
 
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
-const LOGO = { logoWidth: 132, logoHeight: 34, phoneWidth: 117 }
+const LOGO = { logoWidth: 100, logoHeight: 26 }
 const ROW = { direction: 'row', stackOnPhone: false, align: 'center' }
 
 /** The menu button's rows, in the theme's order and words. */
@@ -43,13 +44,13 @@ export function header(p: LiquidProps, ctx: Ctx): Node {
     {
       ...ROW,
       justify: 'between',
-      gap: 32,
-      contentWidth: 'wide',
-      paddingTop: 18,
-      paddingBottom: 18,
+      gap: 16,
+      contentWidth: 'full',
+      paddingTop: 0,
+      paddingBottom: 0,
       sticky: true,
       divider: false,
-      crest: true,
+      float: true,
     },
     [
       n('BlocksGroup', { _name: 'Menu', ...ROW, width: 'fill', mobileWidth: 'fill' }, [
@@ -58,7 +59,7 @@ export function header(p: LiquidProps, ctx: Ctx): Node {
           rows: true,
           account: true,
           upToTablet: true,
-          head: [n('BlocksLogo', { ...logo, logoWidth: 117, logoHeight: 30 })],
+          head: [n('BlocksLogo', { ...logo, ...LOGO })],
           foot: [n('KitMarketPicker', {})],
         }),
         n('BlocksGroup', { _name: 'Computer menu', ...ROW, showOn: 'computer' }, [
@@ -84,7 +85,7 @@ export function header(p: LiquidProps, ctx: Ctx): Node {
               menuItem: 'Brands',
               collection: text(p.search_featured_collection),
             }),
-            n('BlocksCartIcon', { look: 'filled' }),
+            n('BlocksCartIcon', { look: 'trolley' }),
           ]),
           n('BlocksGroup', { _name: 'Menu button', ...ROW, showOn: 'computer' }, [
             n('KitDropdown', { label: 'Menu' }, moreRows(ctx, p)),

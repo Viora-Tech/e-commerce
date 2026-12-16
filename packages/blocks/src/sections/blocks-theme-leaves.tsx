@@ -95,6 +95,7 @@ const iconBlock = (type: BlocksThemeSection, kind: HeaderIconKind) =>
           segments(hf.look, [
             ['plain', hf.plain],
             ['filled', hf.filled],
+            ...(kind === 'cart' ? ([['trolley', hf.trolley]] as [string, string][]) : []),
           ]),
         ),
         ...leafLayout(false),
@@ -107,7 +108,8 @@ const iconBlock = (type: BlocksThemeSection, kind: HeaderIconKind) =>
         kind={kind}
         count={cartCountOf(puck)}
         showCount={showCount !== false}
-        filled={look === 'filled'}
+        filled={look === 'filled' || look === 'trolley'}
+        trolley={look === 'trolley'}
       />
     ),
   )

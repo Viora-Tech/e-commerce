@@ -96,10 +96,21 @@ async function shoot(page: Page, selector: string | null): Promise<Buffer> {
       for (const n of Array.from(document.querySelectorAll<HTMLElement>('body *'))) {
         const stuck = getComputedStyle(n).position === 'sticky' && !n.contains(target)
         const missing = n instanceof HTMLImageElement && n.complete && n.naturalWidth === 0
-        if ((stuck && !target.contains(n)) || missing) n.style.setProperty('visibility', 'hidden')
+        if ((stuck && !target.contains(n)) || missing) {
+          if (stuck) n.dataset.shotHid = n.style.visibility
+          n.style.setProperty('visibility', 'hidden')
+        }
       }
     })
-    return el.screenshot({ animations: 'disabled' })
+    const shot = await el.screenshot({ animations: 'disabled' })
+    // Shown again, or the header would be missing from its own picture later.
+    await page.evaluate(() => {
+      for (const n of Array.from(document.querySelectorAll<HTMLElement>('[data-shot-hid]'))) {
+        n.style.visibility = n.dataset.shotHid ?? ''
+        delete n.dataset.shotHid
+      }
+    })
+    return shot
   }
   return page.screenshot({ fullPage: true, animations: 'disabled' })
 }
