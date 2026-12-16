@@ -77,7 +77,8 @@ const PHONE_SIDE: Record<string, string> = {
   right: 'max-md:pr-(--bk-phone-side)!',
 }
 const PHONE_BOTTOM = 'max-md:pb-(--bk-phone-bottom)!'
-const PHONE_CENTER = 'max-md:items-center! max-md:text-center'
+/** A logo keeps to the start of its group; here it goes to the middle with the rest. */
+const PHONE_CENTER = 'max-md:items-center! max-md:text-center max-md:[&>a.self-start]:self-center'
 const PHONE_GAP = 'max-md:gap-(--bk-phone-gap)!'
 
 /** The phone space as a rem variable and the classes for the sides it replaces; none if unset. */

@@ -73,7 +73,7 @@ function about(ctx: Ctx, s: Settings): Node {
       ...(s.show_logo === true
         ? [n('BlocksLogo', { ...themeLogo(ctx), logoWidth: 138.5, logoHeight: 36 })]
         : []),
-      n('BlocksGroup', { _name: 'Words', gap: 24, phoneCenter: true, padding: side(12, 0) }, [
+      n('BlocksGroup', { _name: 'Words', gap: 24, phoneCenter: true }, [
         ...(heading
           ? [n('BlocksText', { body: para(heading), look: 'columnTitle', tone: 'faint' })]
           : []),

@@ -16,7 +16,7 @@ const CARD =
 
 /** White in both modes, so every logo keeps its own colours. */
 const TILE =
-  'grid h-[1.875rem] w-12 place-items-center overflow-hidden rounded-[0.375rem] bg-white px-[0.36rem] py-[0.3rem] font-[Arial,sans-serif] text-[0.5rem] font-bold whitespace-nowrap text-[#222] shadow-[inset_0_0_0_0.0625rem_rgb(0_0_0/0.08)] motion-safe:transition-[translate] motion-safe:hover:-translate-y-0.5'
+  'flex h-[1.875rem] w-12 items-center justify-center overflow-hidden rounded-[0.375rem] bg-white px-[0.36rem] py-[0.3rem] font-[Arial,sans-serif] text-[0.5rem] font-bold whitespace-nowrap text-[#222] shadow-[inset_0_0_0_0.0625rem_rgb(0_0_0/0.08)] motion-safe:transition-[translate] motion-safe:hover:-translate-y-0.5'
 const LOOK = { pills: PILL, cards: CARD, marks: TILE }
 
 /** The payment methods the store takes, as small outlined pills (UPI, RuPay, Visa …). */
@@ -42,7 +42,7 @@ export default function BlocksPaymentIcons({ id, methods, look }: BlocksPaymentI
             <span className="sr-only">{m.label}</span>
             <span
               aria-hidden
-              className="block size-full min-h-0"
+              className="block size-full [&>svg]:block [&>svg]:size-full!"
               // Our own fixed marks (`payment-marks.ts`), never merchant input.
               // biome-ignore lint/security/noDangerouslySetInnerHtml: static logo data
               dangerouslySetInnerHTML={{ __html: mark }}
