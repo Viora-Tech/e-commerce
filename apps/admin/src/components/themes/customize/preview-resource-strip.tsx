@@ -14,7 +14,8 @@ import {
 import SelectResourceDialog from './select-resource-dialog'
 
 type PreviewResourceStripProps = {
-  kind: ResourceKind
+  /** What the open template is previewed with; null: nothing to choose, so no strip. */
+  kind: ResourceKind | null
   value: ResourceOption | null
   onChange: (option: ResourceOption) => void
 }
@@ -28,6 +29,9 @@ export default function PreviewResourceStrip({ kind, value, onChange }: PreviewR
   // Hooks
   const copy = useCopy(customizeContent.resource)
   const [open, setOpen] = useState(false)
+
+  // Early returns
+  if (!kind) return null
 
   // Render logic
   return (

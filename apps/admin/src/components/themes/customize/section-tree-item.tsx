@@ -1,6 +1,6 @@
 'use client'
 
-import type { SectionGroup, TemplateSection } from '@commerce/core/theme'
+import { type SectionGroup, SINGLE_SECTIONS, type TemplateSection } from '@commerce/core/theme'
 import { useGetPuck } from '@puckeditor/core'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import type { ReactNode } from 'react'
@@ -43,6 +43,7 @@ import { storeItemName, useStoreMenus } from '@/lib/customize-store-menus'
 import { useImportedTheme, useLiquidBlocks } from '@/lib/customize-theme-context'
 import { useStorageScope } from '@/lib/storage-scope'
 import AddSectionPopover from './add-section-popover'
+import CopyToPagesDialog from './copy-to-pages-dialog'
 import LiquidSectionBlocks from './liquid-section-blocks'
 import SaveSectionDialog from './save-section-dialog'
 import SectionRow from './section-row'
@@ -107,6 +108,7 @@ export default function SectionTreeItem({
   // open, so what they hold is visible. The effect below opens any row holding the selection.
   const [open, setOpen] = useState(() => (depth === 0 ? selected : hasSlots(fields as SlotFields)))
   const [savingCopy, setSavingCopy] = useState(false)
+  const [copying, setCopying] = useState(false)
   // A block inside this one is selected (from the canvas, a shortcut or the URL): open the row so
   // the selected row shows; the same for one of its list items picked on the canvas.
   const holdsSelection = useCustomizePuck((s) => {
@@ -244,6 +246,8 @@ export default function SectionTreeItem({
   // Searching: a row holding matches is open on those alone; any other row folds as always.
   const filtering = search?.parents.has(section.props.id) === true
   const blocksOpen = open || filtering
+  // A page's own section goes to other pages; a header or footer is on every page already.
+  const copiesToPages = depth === 0 && group === null && !SINGLE_SECTIONS.has(section.type)
   const moveOut = parentName
     ? () => {
         for (const action of moveOutActions(
@@ -296,6 +300,7 @@ export default function SectionTreeItem({
         onDuplicate={() => dispatch({ type: 'duplicate', sourceIndex: index, sourceZone: zone })}
         pasteAfter={pasteAfter}
         onRename={(next) => replaceProps(renamedProps(section.props, next, label))}
+        onCopyToPages={copiesToPages ? () => setCopying(true) : undefined}
         onSaveAsSection={() => setSavingCopy(true)}
         moveOutLabel={parentName}
         onMoveOut={moveOut}
@@ -369,6 +374,9 @@ export default function SectionTreeItem({
           </motion.div>
         ) : null}
       </AnimatePresence>
+      {copying ? (
+        <CopyToPagesDialog section={section} name={name} onClose={() => setCopying(false)} />
+      ) : null}
       {savingCopy ? (
         <SaveSectionDialog
           block={section}

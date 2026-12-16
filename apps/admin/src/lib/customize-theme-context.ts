@@ -110,6 +110,13 @@ export function useLiquidBlocks(): LiquidBlocksState {
  */
 export const OpenTemplateContext = createContext<TemplateKind | null>(null)
 
+/** The very page open in Customize, its alternate included. Null outside Customize. */
+export const OpenPageContext = createContext<{ key: TemplateKind; suffix: string } | null>(null)
+
+export function useOpenPage(): { key: TemplateKind; suffix: string } | null {
+  return useContext(OpenPageContext)
+}
+
 export function useOpenTemplate(): TemplateKind | null {
   return useContext(OpenTemplateContext)
 }

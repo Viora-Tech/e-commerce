@@ -515,6 +515,22 @@ export const customizeContent = {
     moveUpItem: 'Move up',
     moveDownItem: 'Move down',
     saveAsSection: 'Save for reuse',
+    copyToPages: 'Copy to another page…',
+  },
+  /** `Copy "Diwali banner" to…` (frame 88). */
+  copyToPages: {
+    title: (name: string) => `Copy “${name}” to…`,
+    pages: 'Pages to copy it to',
+    place: 'Place it',
+    top: 'At the top',
+    end: 'At the end',
+    cancel: 'Cancel',
+    confirm: (n: number) => (n === 0 ? 'Copy' : `Copy to ${n} ${n === 1 ? 'page' : 'pages'}`),
+    copied: (n: number) => `Copied to ${n} ${n === 1 ? 'page' : 'pages'}`,
+    undo: 'Undo',
+    full: (pages: string[]) =>
+      `${pages.join(', ')} ${pages.length === 1 ? 'is' : 'are'} full. Remove or hide a section there first.`,
+    failed: 'Could not copy the section. Try again.',
   },
   /** The Add section popover's Saved tab (frame 89). */
   mySections: {

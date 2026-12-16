@@ -67,7 +67,9 @@ type SectionRowProps = {
   onRename: (name: string) => void
   /** Passed this row's own element, so the caller can collapse it before dispatching. */
   onRemove: (el: HTMLElement | null) => void
-  /** "Save as my section": keep a copy in the store's library. */
+  /** "Copy to another page…": a whole section of the page itself. */
+  onCopyToPages?: (() => void) | undefined
+  /** "Save for reuse": keep a copy in the store's library. */
   onSaveAsSection?: (() => void) | undefined
   /** Set for a nested block: the container's name and moving the block out of it. */
   moveOutLabel?: string | undefined
@@ -105,6 +107,7 @@ export default function SectionRow({
   pasteAfter,
   onRename,
   onRemove,
+  onCopyToPages,
   onSaveAsSection,
   moveOutLabel,
   onMoveOut,
@@ -352,6 +355,7 @@ export default function SectionRow({
                 onMoveDown={onMoveDown}
                 onMoveOut={onMoveOut}
                 moveOutLabel={moveOutLabel}
+                onCopyToPages={locked ? undefined : onCopyToPages}
                 onSaveAsSection={locked ? undefined : onSaveAsSection}
                 onRemove={locked ? undefined : () => onRemove(rowRef.current)}
               />

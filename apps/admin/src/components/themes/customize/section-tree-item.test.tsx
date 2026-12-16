@@ -53,6 +53,9 @@ const motion = vi.hoisted(() => ({ scrollToSection: vi.fn(), deleteWithCollapse:
 vi.mock('@/lib/customize-canvas-motion', () => motion)
 // Its own tests cover the add popover; the save dialog talks to the API.
 vi.mock('./add-section-popover', () => ({ default: () => null }))
+vi.mock('./copy-to-pages-dialog', () => ({
+  default: ({ name }: { name: string }) => <div role="dialog">copy {name}</div>,
+}))
 vi.mock('./save-section-dialog', () => ({
   default: ({ defaultName }: { defaultName: string }) => <div role="dialog">{defaultName}</div>,
 }))
@@ -189,6 +192,18 @@ describe('SectionTreeItem', () => {
       expect.anything(),
       true,
     )
+  })
+
+  it('copies a whole section of the page to other pages, never a header one (frame 88)', async () => {
+    const user = setup()
+    await user.click(screen.getByRole('button', { name: tree.more('Hero') }))
+    await user.click(await screen.findByRole('menuitem', { name: tree.copyToPages }))
+    expect(screen.getByRole('dialog').textContent).toBe('copy Hero')
+    document.body.innerHTML = ''
+    setup(hero(), { group: 'header', zone: 'root:header' })
+    await user.click(screen.getByRole('button', { name: tree.more('Hero') }))
+    expect(await screen.findByRole('menuitem', { name: tree.saveAsSection })).toBeTruthy()
+    expect(screen.queryByRole('menuitem', { name: tree.copyToPages })).toBeNull()
   })
 
   it('a locked section can be renamed but not duplicated, saved or removed', async () => {

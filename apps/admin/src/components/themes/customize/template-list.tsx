@@ -6,15 +6,7 @@ import {
   type TemplateKind,
   templateName,
 } from '@commerce/core/theme'
-import {
-  editorGlyphs,
-  Home,
-  type IconComponent,
-  Lock,
-  Plus,
-  ShoppingCart,
-  UserCircle,
-} from '@commerce/ui/icons'
+import { Plus, ShoppingCart } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import {
   Command,
@@ -28,6 +20,7 @@ import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
 import { CHROME_META } from '@/lib/customize-chrome'
 import { routes } from '@/lib/routes'
+import { KIND_ICONS } from '@/lib/template-kind-icons'
 import type { useTemplateManager } from '@/lib/use-template-manager'
 import TemplateAlternateMenu, { type AlternateAction } from './template-alternate-menu'
 import type { TemplateRef } from './template-picker'
@@ -62,21 +55,6 @@ const GROUPS: readonly (readonly (TemplateKind | 'checkout')[])[] = [
   ['page', 'blog', 'article'],
   ['search', 'not_found', 'account', 'login'],
 ]
-
-/** Each kind's glyph, from the editor set (Hugeicons). */
-const KIND_ICONS: Record<TemplateKind, IconComponent> = {
-  home: Home,
-  product: editorGlyphs.package,
-  collection: editorGlyphs.grid,
-  page: editorGlyphs.page,
-  blog: editorGlyphs.news,
-  article: editorGlyphs.text,
-  cart: editorGlyphs.cart,
-  search: editorGlyphs.search,
-  not_found: editorGlyphs.notFound,
-  account: UserCircle,
-  login: Lock,
-}
 
 /** The first kind of a group (the content group adds New page). */
 const key0 = (group: readonly string[]) => group[0]

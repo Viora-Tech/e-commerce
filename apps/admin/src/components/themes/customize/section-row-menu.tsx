@@ -10,6 +10,7 @@ import {
   Copy,
   Eye,
   EyeOff,
+  editorGlyphs,
   Pencil,
   Trash2,
 } from '@commerce/ui/icons'
@@ -25,6 +26,8 @@ import { useCopy } from '@/hooks/use-copy'
 import { modKey } from '@/lib/assistant-events'
 import { ROW_KEYS } from '@/lib/customize-shortcuts'
 
+const PageIcon = editorGlyphs.page
+
 type SectionRowMenuProps = {
   hidden: boolean
   /** The rename box, focused when the menu closes after Rename. */
@@ -39,6 +42,7 @@ type SectionRowMenuProps = {
   onMoveDown?: (() => void) | undefined
   onMoveOut?: (() => void) | undefined
   moveOutLabel?: string | undefined
+  onCopyToPages?: (() => void) | undefined
   onSaveAsSection?: (() => void) | undefined
   onRemove?: (() => void) | undefined
 }
@@ -46,7 +50,7 @@ type SectionRowMenuProps = {
 /**
  * A Layers row's menu, from its ⋯ button or a right-click (Figma "Editor sidebars · Shopify copy",
  * frame 53): Rename, Duplicate, Copy and Paste after; under a line Move up, Move down, Hide (and
- * our own Move out and Save for reuse); then Remove in red. Each item shows its keys.
+ * our own Move out, Copy to another page and Save for reuse); then Remove in red. Each item shows its keys.
  */
 export default function SectionRowMenu({
   hidden,
@@ -60,6 +64,7 @@ export default function SectionRowMenu({
   onMoveDown,
   onMoveOut,
   moveOutLabel,
+  onCopyToPages,
   onSaveAsSection,
   onRemove,
 }: SectionRowMenuProps) {
@@ -131,6 +136,12 @@ export default function SectionRowMenu({
         {hidden ? toolbar.show : toolbar.hide}
         <DropdownMenuShortcut aria-hidden>{ROW_KEYS.hide(mod)}</DropdownMenuShortcut>
       </DropdownMenuItem>
+      {onCopyToPages ? (
+        <DropdownMenuItem onClick={onCopyToPages}>
+          <PageIcon aria-hidden />
+          {copy.copyToPages}
+        </DropdownMenuItem>
+      ) : null}
       {onSaveAsSection ? (
         <DropdownMenuItem onClick={onSaveAsSection}>
           <Bookmark aria-hidden />

@@ -61,9 +61,11 @@ export default function AddPickerPreview({ item, disabled, onAdd }: AddPickerPre
       className="size-full rounded-md border-0"
     />
   )
-  if (type && hasSectionPicture(type)) {
+  if ((type || (saved && !saved.thumbnail)) && hasSectionPicture(item.type)) {
     // The static picture first: no frame to build, so hovering from row to row is instant.
-    picture = <SectionPicture type={type} label={item.label} fit="tile" className="size-full" />
+    picture = (
+      <SectionPicture type={item.type} label={item.label} fit="tile" className="size-full" />
+    )
   } else if (type) {
     // No picture yet: drawn live with sample content, the sketch above as its fallback.
     picture = (

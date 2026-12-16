@@ -12,6 +12,7 @@ import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { sameThemeSettings } from '@/lib/customize-app-embeds'
 import { createCustomizeConfig } from '@/lib/customize-config'
+import { clearCopiedPages, useCopiedPages } from '@/lib/customize-copy-to-pages'
 import { type CustomizeDoc, loadedDocs } from '@/lib/customize-doc'
 import {
   FONT_SAMPLES,
@@ -135,6 +136,7 @@ export default function CustomizeEditor({
     if (navigator.onLine) toast.error(copy.draftFailed)
   })
   const connection = useConnection(drafts.retry)
+  const copiedPages = useCopiedPages() // copies on pages that are not open wait for Save too
   const codeDrafts = useCodeDrafts(record.id, record.imported)
   const otherSave = useOtherSave(record.id, record.updatedAt)
   const createTemplate = useCreateTemplate({
@@ -264,6 +266,7 @@ export default function CustomizeEditor({
       })
       drafts.markSaved()
       setChanges(0)
+      clearCopiedPages()
       const saved = record.role === 'main' ? copy.savedLive : copy.savedDraft
       const description = published ? `${saved} ${copy.codePublished(published)}` : saved
       if (!quiet) toast.success(copy.saved, { description })
@@ -296,6 +299,7 @@ export default function CustomizeEditor({
     setSettings(record.settings)
     importedSettings.discard()
     setChanges(0)
+    clearCopiedPages()
     setNonce((n) => n + 1)
     toast.success(copy.discarded)
   }
@@ -332,7 +336,8 @@ export default function CustomizeEditor({
 
   // Render logic
   const settingsDirty = !sameThemeSettings(settings, record.settings, installedApps)
-  const dirty = changes > 0 || settingsDirty || importedSettings.dirty || codeDrafts.count > 0
+  const pageDirty = changes + copiedPages > 0
+  const dirty = pageDirty || settingsDirty || importedSettings.dirty || codeDrafts.count > 0
   const mode = settings.darkMode.enabled
     ? (modePick ?? previewDefaultMode(settings.darkMode, deviceDark))
     : 'light'
@@ -431,7 +436,7 @@ export default function CustomizeEditor({
             liquidFields={liquidTheme.fields}
             mode={mode}
             sourceScope={sourceScope}
-            template={loaded?.ref.key ?? ref.key}
+            page={loaded?.ref ?? ref}
             installedApps={installedApps}
           >
             <CustomizeHotkeys />
@@ -454,13 +459,11 @@ export default function CustomizeEditor({
               template={ref.key}
               previewResource={previewResource}
               previewStrip={
-                preview.kind ? (
-                  <PreviewResourceStrip
-                    kind={preview.kind}
-                    value={preview.selected}
-                    onChange={canvas.pickResource}
-                  />
-                ) : null
+                <PreviewResourceStrip
+                  kind={preview.kind}
+                  value={preview.selected}
+                  onChange={canvas.pickResource}
+                />
               }
               aiEnabled={ai.assistant}
               theme={{ name: record.name, live: record.role === 'main' }}

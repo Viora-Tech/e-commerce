@@ -5,6 +5,7 @@ import {
   InstalledAppsContext,
   LiquidHeadContext,
   LiquidThemeSettingsContext,
+  OpenPageContext,
   OpenTemplateContext,
   PreviewModeContext,
   ThemePreviewContext,
@@ -23,8 +24,8 @@ type CustomizeContextsProps = {
   liquidFields: ComponentProps<typeof ImportedThemeProvider>['fields']
   mode: ContextType<typeof PreviewModeContext>
   sourceScope: ContextType<typeof DynamicSourceContext>
-  /** The template open on the canvas. */
-  template: ContextType<typeof OpenTemplateContext>
+  /** The page open on the canvas. */
+  page: NonNullable<ContextType<typeof OpenPageContext>>
   /** The store's installed apps, for the app embeds the canvas draws. */
   installedApps: ContextType<typeof InstalledAppsContext>
   children: ReactNode
@@ -39,7 +40,7 @@ export default function CustomizeContexts({
   liquidFields,
   mode,
   sourceScope,
-  template,
+  page,
   installedApps,
   children,
 }: CustomizeContextsProps) {
@@ -50,10 +51,12 @@ export default function CustomizeContexts({
           <ImportedThemeProvider info={liquidInfo} fields={liquidFields}>
             <PreviewModeContext.Provider value={mode}>
               <DynamicSourceContext.Provider value={sourceScope}>
-                <OpenTemplateContext.Provider value={template}>
-                  <InstalledAppsContext.Provider value={installedApps}>
-                    {children}
-                  </InstalledAppsContext.Provider>
+                <OpenTemplateContext.Provider value={page.key}>
+                  <OpenPageContext.Provider value={page}>
+                    <InstalledAppsContext.Provider value={installedApps}>
+                      {children}
+                    </InstalledAppsContext.Provider>
+                  </OpenPageContext.Provider>
                 </OpenTemplateContext.Provider>
               </DynamicSourceContext.Provider>
             </PreviewModeContext.Provider>

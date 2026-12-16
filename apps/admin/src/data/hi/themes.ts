@@ -728,6 +728,20 @@ export default [
     cancel: 'रद्द करें',
     publish: 'पब्लिश करें',
   }),
+  translation(customizeContent.copyToPages, {
+    title: (name: string) => `“${name}” को कहाँ कॉपी करें…`,
+    pages: 'किन पेजों पर कॉपी करना है',
+    place: 'कहाँ रखें',
+    top: 'सबसे ऊपर',
+    end: 'सबसे नीचे',
+    cancel: 'रद्द करें',
+    confirm: (n: number) => (n === 0 ? 'कॉपी करें' : `${n} पेज पर कॉपी करें`),
+    copied: (n: number) => `${n} पेज पर कॉपी हुआ`,
+    undo: 'वापस लें',
+    full: (pages: string[]) =>
+      `${pages.join(', ')} पर और जगह नहीं है। पहले वहाँ कोई सेक्शन हटाएँ या छिपाएँ।`,
+    failed: 'सेक्शन कॉपी नहीं हो सका। फिर कोशिश करें।',
+  }),
   translation(customizeContent.mySections, {
     empty: 'अभी कोई सेव किया सेक्शन नहीं',
     emptyHint:
