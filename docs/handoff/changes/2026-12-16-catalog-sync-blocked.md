@@ -8,4 +8,8 @@
 - Fix (`apps/worker/src/channel-sync.ts`): a failed sweep job is removed (the failure is still
   logged and reported), and the id starts with `channel-sweep:` so jobs already stuck on live
   block nothing after the release.
-- Until the release, "Sync now" in Sales channels works: it uses a new id each time.
+- A second cause on live, found with "Sync now": the worker service has no `META_APP_ID` or
+  `META_APP_SECRET` ("Facebook connections are not set up."); only storefront and admin do since
+  the server move. `META_WEBHOOK_VERIFY_TOKEN`, `SHOPIFY_APP_CLIENT_SECRET`,
+  `MERCHANT_GOOGLE_CLIENT_ID/SECRET`, `R2_*` and `SENTRY_DSN` are missing from it too. The worker
+  receives Meta's webhooks and sends social posts, so those need the settings as well.
