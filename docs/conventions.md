@@ -243,9 +243,10 @@ right. The `ui-polish` sweep (`docs/guardrails.md`) checks the ones marked *chec
    `wrap-anywhere`, flex children get `min-w-0`. A wide table scrolls inside its own box.
 5. **No thin text.** Weight 400 or more everywhere; `font-thin`, `font-extralight` and
    `font-light` are not used (*checked*). A merchant's own font choice in a theme is theirs.
-6. **Slashed zero in codes** people read or type out (coupon, gift card, OTP, SKU, tracking
-   number): `slashed-zero`, with `tabular-nums` where digits line up. Not in prices. It only shows
-   if the font has the feature.
+6. **0 and O look different in codes** people read or type out (coupon, gift card, OTP, SKU,
+   tracking number). In the admin use `font-mono`: Geist Mono marks its 0, and Plus Jakarta Sans has
+   no slashed zero, so `slashed-zero` does nothing there. In a theme, `slashed-zero` works only if
+   the shop's font has the feature. Not in prices.
 7. **Hang the quote mark** of a large quote outside the text edge, so the words line up with what is
    above and below. Where there is no room beside it (phones), leave it inside.
 8. **Screen heights.** `svh` for a hero or first screen, so the button is visible with the browser
