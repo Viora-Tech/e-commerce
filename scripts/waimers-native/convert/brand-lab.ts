@@ -5,7 +5,7 @@
  *
  * Sizes from `section-brand-lab.css`: 80 px above and below (64 on a phone), words 320 px wide
  * and 48 px from the grid, 24 px inside each brand, logos 28 px tall. On a phone the brands stand
- * in one centred column.
+ * two across, with lines between the rows alone.
  */
 import {
   button,
@@ -32,8 +32,9 @@ function brand({ n }: Ctx, s: Record<string, unknown>): Node | null {
       link: text(s.link),
       gap: 8,
       padding: PADDING,
+      phonePadding: 16,
+      phoneSidePadding: 0,
       align: 'start',
-      phoneCenter: true,
     },
     [
       ...(logo?.url
@@ -46,7 +47,7 @@ function brand({ n }: Ctx, s: Record<string, unknown>): Node | null {
             }),
           ]
         : []),
-      n('BlocksHeading', { text: name, size: 'h3', look: 'tight' }),
+      n('BlocksHeading', { text: name, size: 'h4', level: 'h3', look: 'cardName' }),
       ...(text(s.description)
         ? [n('BlocksText', { body: para(text(s.description)), look: 'compact' })]
         : []),
@@ -79,7 +80,7 @@ export function brandLab(p: LiquidProps, ctx: Ctx): Node {
           align: 'center',
           gap: 48,
           phoneGap: 40,
-          padding: { top: 80, bottom: 80, left: 40, right: 40 },
+          padding: { top: 72, bottom: 72, left: 43, right: 43 },
           phonePadding: 32,
           phoneSidePadding: 16,
           // Dark whatever the page is, as live.
@@ -93,9 +94,9 @@ export function brandLab(p: LiquidProps, ctx: Ctx): Node {
               gap: 16,
               align: 'start',
               maxWidth: 320,
+              phoneWide: true,
               keepWidth: true,
               mobileWidth: 'fill',
-              phoneCenter: true,
             },
             [
               ...(heading && eyebrow ? [kicker(ctx, eyebrow)] : []),
@@ -103,7 +104,7 @@ export function brandLab(p: LiquidProps, ctx: Ctx): Node {
               ...(intro ? [n('BlocksText', { body: intro, look: 'reading' })] : []),
               ...(label && link
                 ? [
-                    button(ctx, 'quiet', {
+                    button(ctx, 'clear', {
                       label,
                       href: link,
                     }),
@@ -114,7 +115,7 @@ export function brandLab(p: LiquidProps, ctx: Ctx): Node {
           n('BlocksGroup', { _name: 'Brands', width: 'fill', mobileWidth: 'fill' }, [
             n(
               'BlocksGrid',
-              { columns: 4, phoneColumns: '1', gap: 0, lines: true, dimOthers: true },
+              { columns: 4, phoneColumns: '2', gap: 0, phoneGap: 16, lines: true, dimOthers: true },
               brands,
             ),
           ]),

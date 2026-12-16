@@ -56,7 +56,7 @@ export function logoCarousel(p: LiquidProps, ctx: Ctx): Node {
               [
                 line(),
                 n('BlocksGroup', { _name: 'Words', keepWidth: true }, [
-                  n('BlocksText', { body: para(heading), look: 'caption' }),
+                  n('BlocksText', { body: para(heading), look: 'small', tone: 'faint' }),
                 ]),
                 line(),
               ],

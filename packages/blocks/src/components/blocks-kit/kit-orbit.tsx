@@ -8,6 +8,8 @@ export type KitOrbitProps = {
   content: unknown
   /** Seconds for one turn. */
   seconds: number
+  /** Three across on a phone, in place of one column. */
+  phoneGrid?: boolean | undefined
   editing?: boolean | undefined
 }
 
@@ -16,7 +18,13 @@ export type KitOrbitProps = {
  * is pointed at. On a phone they stand in a column over the middle blocks. In the editor they hold
  * still, to be picked.
  */
-export default function KitOrbit({ id, content, seconds, editing = false }: KitOrbitProps) {
+export default function KitOrbit({
+  id,
+  content,
+  seconds,
+  phoneGrid,
+  editing = false,
+}: KitOrbitProps) {
   // Render logic
   const Content = asSlot(content)
   const time = Math.max(10, Math.min(600, Number(seconds) || 60))
@@ -25,7 +33,7 @@ export default function KitOrbit({ id, content, seconds, editing = false }: KitO
   return (
     <div data-block-id={id} data-slot="orbit" style={style}>
       <Content
-        className={`${ORBIT.stage} ${ORBIT_PLACES}${editing ? ` ${ORBIT.held}` : ''}`}
+        className={`${ORBIT.stage} ${ORBIT_PLACES}${phoneGrid ? ` ${ORBIT.phoneGrid}` : ''}${editing ? ` ${ORBIT.held}` : ''}`}
         minEmptyHeight={240}
       />
     </div>

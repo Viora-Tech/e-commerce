@@ -29,6 +29,8 @@ export type BlocksGroupProps = GroupLayoutProps & {
   phoneGap?: number | undefined
   /** On a phone its blocks and their words sit in the middle, across the whole width. */
   phoneCenter?: boolean | undefined
+  /** Its max width is for larger screens. */
+  phoneWide?: boolean | undefined
   /** A thicker quiet line down its left edge, over its border. */
   stripe?: boolean | undefined
   /** A light in the accent colour that keeps going round its edge. */
@@ -112,6 +114,7 @@ export default function BlocksGroup({
   phoneSidePadding,
   phoneGap,
   phoneCenter,
+  phoneWide,
   stripe,
   beam,
   surface,
@@ -135,7 +138,7 @@ export default function BlocksGroup({
   const extra = [
     frosted ? FROSTED : '',
     keepWidth ? 'shrink-0' : '',
-    phoneCenter ? 'max-md:max-w-none!' : '',
+    phoneCenter || phoneWide ? 'max-md:max-w-none!' : '',
     phone?.className ?? '',
     stripe ? STRIPE : '',
     beam ? BEAM : '',

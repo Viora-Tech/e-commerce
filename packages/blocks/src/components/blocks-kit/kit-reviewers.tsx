@@ -9,11 +9,18 @@ export type KitReviewersProps = {
   reviews: StoreReviewCard[]
   /** Every published review, for the "+12" at the end. */
   total: number
+  alignment?: 'left' | 'center' | undefined
   editing?: boolean | undefined
 }
 
 /** The latest reviewers as a row of round initials; pointing at one tells who and about what. */
-export default function KitReviewers({ id, reviews, total, editing }: KitReviewersProps) {
+export default function KitReviewers({
+  id,
+  reviews,
+  total,
+  alignment,
+  editing,
+}: KitReviewersProps) {
   // Early returns
   if (reviews.length === 0)
     return editing ? (
@@ -26,7 +33,7 @@ export default function KitReviewers({ id, reviews, total, editing }: KitReviewe
   const more = total - reviews.length
 
   return (
-    <div data-block-id={id} className={REVIEWERS.row}>
+    <div data-block-id={id} className={alignment === 'left' ? REVIEWERS.left : REVIEWERS.row}>
       {reviews.map((review, i) => (
         <button
           type="button"

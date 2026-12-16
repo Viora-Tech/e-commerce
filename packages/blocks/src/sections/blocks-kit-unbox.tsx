@@ -27,6 +27,8 @@ export function blocksKitUnbox() {
         mark: C(image(kf.unboxMark)),
         ribbon: C(yesNo(kf.unboxRibbon)),
         tag: C(text(kf.unboxTag)),
+        // Added later with no default: a box saved before it keeps the section's colours.
+        grey: C(yesNo(kf.unboxGrey)),
       },
       { content: [], mark: { url: '', alt: '' }, ribbon: true, tag: '' },
       (p) => <KitUnboxBox {...(p as unknown as KitUnboxBoxProps)} />,

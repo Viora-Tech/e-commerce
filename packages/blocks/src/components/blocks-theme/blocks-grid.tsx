@@ -1,6 +1,12 @@
 import type { CSSProperties } from 'react'
 import { asSlot } from '../../slot-types'
-import { GRID_COLUMNS, GRID_DIM, GRID_LINES, GRID_PHONE } from './blocks-commerce-styles'
+import {
+  GRID_COLUMNS,
+  GRID_DIM,
+  GRID_LINES,
+  GRID_LINES_PHONE,
+  GRID_PHONE,
+} from './blocks-commerce-styles'
 
 type BlocksGridProps = {
   id?: string | undefined
@@ -9,7 +15,7 @@ type BlocksGridProps = {
   phoneColumns?: number | undefined
   /** Gap between items, px. */
   gap?: number | undefined
-  /** Gap on a phone, px; blank keeps the gap. */
+  /** Gap on a phone, px; blank keeps the gap. With `lines`, it parts the columns alone. */
   phoneGap?: number | undefined
   /** Hairlines between the cells (with no gap). */
   lines?: boolean | undefined
@@ -52,7 +58,7 @@ export default function BlocksGrid({
       className={lines ? 'w-full overflow-hidden' : 'w-full'}
     >
       <Content
-        className={`grid w-full gap-(--grid-gap) ${GRID_PHONE[phone]} ${GRID_COLUMNS[cols]}${extra}${small ? ' max-md:gap-(--grid-phone-gap)!' : ''}`}
+        className={`grid w-full gap-(--grid-gap) ${GRID_PHONE[phone]} ${GRID_COLUMNS[cols]}${extra}${small ? ` ${lines ? GRID_LINES_PHONE : 'max-md:gap-(--grid-phone-gap)!'}` : ''}`}
         style={style}
         minEmptyHeight={96}
       />

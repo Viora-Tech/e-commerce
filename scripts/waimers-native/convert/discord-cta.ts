@@ -23,7 +23,7 @@ function perk({ n }: Ctx, s: Record<string, unknown>): Node {
   const title = text(s.title)
   const words = text(s.text)
   return n('BlocksGroup', { _name: title || 'Perk', gap: 0 }, [
-    n('BlocksDivider', {}),
+    n('BlocksDivider', { strong: true }),
     n(
       'BlocksGroup',
       { gap: 8, align: 'start', padding: { top: 16, bottom: 0, left: 0, right: 0 } },
@@ -34,8 +34,12 @@ function perk({ n }: Ctx, s: Record<string, unknown>): Node {
           label: '',
           accent: true,
         }),
-        ...(title ? [n('BlocksText', { body: para(title), look: 'label', tone: 'full' })] : []),
-        ...(words ? [n('BlocksText', { body: para(words), look: 'compact' })] : []),
+        ...(title
+          ? [n('BlocksText', { body: para(title), look: 'label', tone: 'full', alignment: 'left' })]
+          : []),
+        ...(words
+          ? [n('BlocksText', { body: para(words), look: 'compact', alignment: 'left' })]
+          : []),
       ],
     ),
   ])
@@ -84,7 +88,7 @@ export function discordCta(p: LiquidProps, ctx: Ctx): Node {
             n('BlocksGroup', { _name: 'Mark', padding: { top: 0, bottom: 8, left: 0, right: 0 } }, [
               n('BlocksIcon', { icon: 'discord', label: '', plate: true, dot: true }),
             ]),
-            ...line(p.eyebrow, { look: 'eyebrow', tone: 'tint', alignment: 'center' }),
+            ...line(p.eyebrow, { look: 'overline', tone: 'tint', alignment: 'center' }),
             ...(text(p.heading)
               ? [
                   n('BlocksGroup', { _name: 'Heading', maxWidth: 720 }, [

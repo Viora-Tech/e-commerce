@@ -17,6 +17,8 @@ export type KitReviewCardsProps = {
   columns: number
   showProduct: boolean
   showPhoto: boolean
+  /** Wall: cards on the theme's card colour with its shadow. */
+  raised?: boolean | undefined
   editing?: boolean | undefined
 }
 
@@ -48,6 +50,7 @@ export default function KitReviewCards({
   columns,
   showProduct,
   showPhoto,
+  raised,
   editing,
 }: KitReviewCardsProps) {
   // Early returns
@@ -66,6 +69,7 @@ export default function KitReviewCards({
               showProduct={showProduct}
               showPhoto={showPhoto}
               small={small}
+              raised={raised}
             />
           </div>
         ))

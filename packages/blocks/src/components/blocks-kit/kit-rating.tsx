@@ -16,6 +16,8 @@ export type KitRatingProps = {
    * biggest words, counting up over gold stars. */
   size: 'small' | 'big' | 'huge'
   alignment: 'left' | 'center'
+  /** Of the huge size, the number or the stars and count alone. */
+  part?: 'all' | 'number' | 'stars' | undefined
   editing?: boolean | undefined
 }
 
@@ -29,6 +31,7 @@ export default function KitRating({
   countText,
   size,
   alignment,
+  part,
   editing,
 }: KitRatingProps) {
   // Early returns
@@ -45,7 +48,9 @@ export default function KitRating({
         : copy.rating.count(count)
       : ''
   if (size === 'huge')
-    return <KitScore id={id} rating={Number(shown)} showNumber={showNumber} line={counted} />
+    return (
+      <KitScore id={id} rating={Number(shown)} showNumber={showNumber} line={counted} part={part} />
+    )
 
   return size === 'big' ? (
     <div

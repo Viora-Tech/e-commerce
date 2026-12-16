@@ -150,6 +150,7 @@ export function blocksThemeSections(
           phoneSidePadding: inSection(S.size, px(f.phoneSidePadding)),
           phoneGap: inSection(S.size, px(f.phoneGap, 96)),
           phoneCenter: inSection(S.size, yesNo(f.phoneCenter)),
+          phoneWide: inSection(S.size, yesNo(f.phoneWide)),
           showOn: inSection(S.size, showOnField()),
         },
         after: {
@@ -222,6 +223,7 @@ export function blocksThemeSections(
               ['normal', f.normal],
               ['tight', f.tight],
               ['tightLarge', f.tightLarge],
+              ['cardName', f.cardName],
             ]),
           ),
           caps: inSection(S.layout, yesNo(f.caps)),
@@ -247,6 +249,7 @@ export function blocksThemeSections(
               ['full', f.full],
               ['accent', f.accent],
               ['tint', f.tint],
+              ['faint', f.faint],
             ]),
           ),
           look: inSection(
@@ -260,6 +263,7 @@ export function blocksThemeSections(
               ['caption', f.caption],
               ['eyebrow', f.eyebrow],
               ['overline', f.overline],
+              ['kicker', f.kicker],
               ['label', f.labelLook],
               ['ticker', f.ticker],
               ['tickerPlain', f.tickerPlain],
@@ -300,6 +304,7 @@ export function blocksThemeSections(
               ['raised', f.raised],
               ['quiet', f.quiet],
               ['bar', f.wideBar],
+              ['clear', f.tallOutline],
             ]),
           ),
           size: inSection(
@@ -340,15 +345,18 @@ export function blocksThemeSections(
             ]),
           ),
           bleed: C(yesNo(f.bleed)),
+          // Added later with no default: a line saved before it keeps its colour.
+          strong: C(yesNo(f.strongLine)),
           ...leafLayout(false),
         },
       },
       { style: 'solid', ...leafDefaults(false) },
-      ({ id, style, bleed }) => (
+      ({ id, style, bleed, strong }) => (
         <BkSeparator
           blockId={id as string}
           variant={style === 'dashed' ? 'dashed' : 'solid'}
           bleed={bleed === true}
+          strong={strong === true}
         />
       ),
     ),

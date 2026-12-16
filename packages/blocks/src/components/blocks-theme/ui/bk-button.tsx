@@ -12,6 +12,7 @@ type BkButtonProps = {
     | 'line'
     | 'raised'
     | 'quiet'
+    | 'clear'
     | 'bar'
     | undefined
   /** A link when set (and safe), else a button. */

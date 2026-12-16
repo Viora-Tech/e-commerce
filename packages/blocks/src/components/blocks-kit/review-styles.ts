@@ -15,11 +15,17 @@ export const SCORE = {
   stars: 'relative inline-block text-[1.625rem] leading-none tracking-[0.25rem]',
   starsBase: 'text-(--border)',
   starsFill: `absolute inset-y-0 left-0 overflow-hidden whitespace-nowrap ${GOLD}`,
+  /** Drawn in parts: the number alone in the text colour, extra large, or the rest of it. */
+  part: 'flex flex-col items-start gap-2 text-left',
+  giant:
+    'text-[clamp(5rem,3rem+8vw,11rem)] tracking-[-0.05em] text-(--foreground) tabular-nums leading-none',
+  partCount: 'm-0! text-[0.9375rem] text-(--muted-foreground)',
   count: 'mt-2! mb-0! text-[0.9375rem] text-(--muted-foreground)',
 }
 
 export const REVIEWERS = {
   row: 'flex justify-center',
+  left: 'flex justify-start',
   item: 'group/who relative -ml-2! grid size-10 cursor-default place-items-center rounded-full! border-2! border-solid! border-(--background)! p-0! text-sm! font-bold! first:ml-0! hover:z-2 focus-visible:z-2 motion-safe:transition-transform motion-safe:hover:-translate-y-1 motion-safe:hover:scale-[1.08]',
   person: 'text-white!',
   more: 'bg-[color-mix(in_srgb,var(--foreground)_18%,var(--background))] text-xs! text-(--foreground)',
@@ -28,6 +34,7 @@ export const REVIEWERS = {
 }
 
 export const BROWSER = {
+  raised: 'rounded-[calc(var(--radius)*2)]! bg-(--muted)!',
   box: 'w-full overflow-hidden rounded-[0.875rem] border border-solid border-(--border) bg-(--background) shadow-[0_1.875rem_3.75rem_-2.1875rem_rgb(0_0_0/55%)]',
   bar: 'grid h-11 grid-cols-[auto_1fr_auto] items-center gap-4 border-b border-solid border-(--border) bg-[color-mix(in_srgb,var(--foreground)_4%,var(--background))] px-4',
   dot: 'size-[0.6875rem] rounded-full bg-[color-mix(in_srgb,var(--foreground)_16%,transparent)]',
@@ -46,7 +53,7 @@ export const BROWSER = {
   product: 'basis-full text-[0.8125rem] text-white/80! underline underline-offset-[0.1875rem]',
   progress:
     'relative -mt-[0.1875rem]! h-[0.1875rem] bg-[color-mix(in_srgb,var(--foreground)_8%,transparent)]',
-  fill: 'block size-full origin-left scale-x-0 bg-(--primary) motion-safe:animate-[kit-fill_4.5s_linear_both]',
+  fill: 'block size-full origin-left scale-x-0 bg-(--primary) motion-safe:animate-[kit-fill_var(--photo-time,4.5s)_linear_both]',
 }
 
 const MOVE = 'motion-safe:animate-[marquee_var(--wall-time)_linear_infinite] [--gap:0rem]'
@@ -71,6 +78,8 @@ export const WALL = {
 /** One card: `big` in the rows, `small` in the columns. */
 export const WALL_CARD = {
   root: 'flex flex-col overflow-hidden rounded-(--radius) border border-solid border-(--border) bg-(--background) text-(--foreground) transition-[border-color,transform] duration-300 hover:border-(--foreground) motion-safe:hover:-translate-y-0.5',
+  raised:
+    '[&]:rounded-[calc(var(--radius)*1.5)] [&]:bg-(--muted) shadow-[inset_0_0.0625rem_0_rgb(255_255_255/0.05),0_0.0625rem_0.125rem_rgb(10_10_10/0.04),0_0.75rem_2rem_-0.75rem_rgb(10_10_10/0.12)]',
   big: 'h-full gap-3 p-6',
   small: 'w-[14.375rem] gap-2 p-4',
   photo: 'max-w-none! border-b border-solid border-(--border) object-cover',

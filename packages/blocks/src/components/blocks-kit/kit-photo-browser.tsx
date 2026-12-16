@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { type CSSProperties, useEffect, useRef, useState } from 'react'
 import { blocksKitContent as copy } from '../../data/blocks-kit'
 import { useReducedMotion } from '../../use-reduced-motion'
 import Icon from '../icon'
@@ -17,6 +17,9 @@ export type PhotoSlide = {
 export type KitPhotoBrowserProps = {
   slides: PhotoSlide[]
   address: string
+  /** Seconds for each photo; unset, 4.5 and the next one as the pointer leaves. */
+  seconds?: number | undefined
+  raised?: boolean | undefined
   /** The editor: the first photo stays. */
   still: boolean
 }
@@ -26,8 +29,15 @@ const EVERY_MS = 4500
 /**
  * The slideshow of `KitReviewPhotos`: a photo every 4.5 seconds with a filling line under it. It
  * waits while pointed at or off screen; a click moves on, and is the only way with reduced motion.
+ * With `seconds` the filling line is the clock: held, it stops, then finishes the same photo.
  */
-export default function KitPhotoBrowser({ slides, address, still }: KitPhotoBrowserProps) {
+export default function KitPhotoBrowser({
+  slides,
+  address,
+  seconds,
+  raised,
+  still,
+}: KitPhotoBrowserProps) {
   // Hooks
   const reduce = useReducedMotion()
   const box = useRef<HTMLDivElement>(null)
@@ -45,29 +55,50 @@ export default function KitPhotoBrowser({ slides, address, still }: KitPhotoBrow
     return () => watch.disconnect()
   }, [])
 
+  const own = typeof seconds === 'number' && seconds > 0
   // biome-ignore lint/correctness/useExhaustiveDependencies: `turn` starts the wait again after a click.
   useEffect(() => {
-    if (still || held || !seen || reduce || slides.length < 2) return
+    if (own || still || held || !seen || reduce || slides.length < 2) return
     const timer = window.setTimeout(() => setTurn((t) => t + 1), EVERY_MS)
     return () => window.clearTimeout(timer)
-  }, [turn, still, held, seen, reduce, slides.length])
+  }, [turn, own, still, held, seen, reduce, slides.length])
 
   // Event handlers
   const handleEnter = () => setHeld(true)
   const handleLeave = () => {
     setHeld(false)
-    setTurn((t) => t + 1)
+    if (!own) setTurn((t) => t + 1)
   }
   const handleClick = (e: React.MouseEvent) => {
     if (!(e.target as HTMLElement).closest('a')) setTurn((t) => t + 1)
   }
 
+  const handleFocus = (e: React.FocusEvent) => {
+    if (own && (e.target as HTMLElement).matches(':focus-visible')) setHeld(true)
+  }
+  const handleBlur = () => {
+    if (own) setHeld(false)
+  }
+  const handleFilled = () => {
+    if (own && slides.length > 1) setTurn((t) => t + 1)
+  }
+
   // Render logic
+  const waits = held || still || (own && !seen)
+  const time = own ? ({ '--photo-time': `${Math.min(60, seconds)}s` } as CSSProperties) : undefined
   const at = turn % slides.length
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: waiting under the pointer is an extra; the photos move on by themselves.
-    <div ref={box} className={BROWSER.box} onMouseEnter={handleEnter} onMouseLeave={handleLeave}>
+    <div
+      ref={box}
+      className={raised ? `${BROWSER.box} ${BROWSER.raised}` : BROWSER.box}
+      style={time}
+      onMouseEnter={handleEnter}
+      onMouseLeave={handleLeave}
+      onFocus={handleFocus}
+      onBlur={handleBlur}
+    >
       <div aria-hidden="true" className={BROWSER.bar}>
         <span className="flex gap-[0.4375rem]">
           <i className={BROWSER.dot} />
@@ -113,7 +144,8 @@ export default function KitPhotoBrowser({ slides, address, still }: KitPhotoBrow
         <span
           key={turn}
           className={BROWSER.fill}
-          style={held || still ? { animationPlayState: 'paused' } : undefined}
+          onAnimationEnd={handleFilled}
+          style={waits ? { animationPlayState: 'paused' } : undefined}
         />
       </div>
     </div>

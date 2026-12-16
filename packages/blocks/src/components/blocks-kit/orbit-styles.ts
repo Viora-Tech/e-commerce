@@ -6,6 +6,9 @@ export const ORBIT = {
   /** A square on a computer with the other blocks in its middle; one column on a phone. */
   stage:
     'relative mx-auto! flex w-full max-w-[26.25rem] flex-col items-center gap-8 text-center md:aspect-square md:max-w-[53.75rem] md:justify-center md:gap-0 md:[container-type:inline-size] md:[&:has([data-orbit]:is(:hover,:focus-visible))_[data-orbit]]:[animation-play-state:paused] max-md:[&>:not([data-orbit])]:mt-4!',
+  /** On a phone the pictures stand three across over the other blocks. */
+  phoneGrid:
+    'max-md:grid! max-md:max-w-none! max-md:grid-cols-3 max-md:gap-x-2! max-md:gap-y-3! max-md:[&>:not([data-orbit])]:col-span-3 max-md:[&_[data-orbit]>span]:size-full max-md:[&_[data-orbit]>span]:aspect-square',
   held: '[&_[data-orbit]]:[animation-play-state:paused]!',
   /** One picture: its place on the ring is `--orbit-i` of `--orbit-n`, the first at the top. */
   item: 'block text-inherit no-underline [--orbit-a:calc(360deg/var(--orbit-n)*var(--orbit-i)-90deg)] [--orbit-r:40cqw] md:absolute md:top-1/2 md:left-1/2 md:-translate-x-1/2 md:-translate-y-1/2 md:transform-[rotate(var(--orbit-a))_translateX(var(--orbit-r))_rotate(calc(var(--orbit-a)*-1))] motion-safe:md:animate-[kit-orbit_var(--orbit-time)_linear_infinite] focus-visible:outline-none',

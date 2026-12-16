@@ -10,6 +10,10 @@ export type KitReviewPhotosProps = {
   limit: number
   /** Address bar text; blank shows the shop's own address. */
   address: string
+  /** Seconds for each photo; held under the pointer, it then finishes the same photo's time. */
+  seconds?: number | undefined
+  /** The window on the theme's card colour, with a panel's corners. */
+  raised?: boolean | undefined
   editing?: boolean | undefined
 }
 
@@ -19,6 +23,8 @@ export default function KitReviewPhotos({
   reviews,
   limit,
   address,
+  seconds,
+  raised,
   editing = false,
 }: KitReviewPhotosProps) {
   // Early returns
@@ -43,7 +49,13 @@ export default function KitReviewPhotos({
   // Render logic
   return (
     <div data-block-id={id} className="w-full">
-      <KitPhotoBrowser slides={slides} address={address} still={editing} />
+      <KitPhotoBrowser
+        slides={slides}
+        address={address}
+        seconds={seconds}
+        raised={raised}
+        still={editing}
+      />
     </div>
   )
 }

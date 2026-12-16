@@ -6,7 +6,7 @@ import { blocksKitContent as copy } from '../data/blocks-kit'
 import { blocksThemeContent } from '../data/blocks-theme'
 import type { ProductLoader } from '../puck-config'
 import type { CardProduct } from '../types'
-import { C, kf, kitBlock, L, num, segments, text } from './blocks-kit-fields'
+import { C, kf, kitBlock, L, num, segments, text, yesNo } from './blocks-kit-fields'
 import { BLOCKS_IN_GROUPS } from './blocks-theme-fields'
 import type { SingleProductLoader } from './library'
 
@@ -108,6 +108,8 @@ export function blocksKitOrbit(loaders: {
           allow: ['KitOrbitItem', ...BLOCKS_IN_GROUPS],
         }),
         seconds: L(num(kf.orbitSeconds, 10, 600)),
+        // Added later with no default: an orbit saved before it keeps its one column.
+        phoneGrid: L(yesNo(kf.orbitPhoneGrid)),
       },
       { content: [item, item, item, item, item, item], seconds: 60 },
       (p) => <KitOrbit {...(p as unknown as KitOrbitProps)} />,

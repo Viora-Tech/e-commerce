@@ -66,6 +66,15 @@ export function blocksKitSocial(loadReviews: ReviewsLoader | undefined) {
           ]),
         ),
         alignment: align(),
+        // Added later with no default: a rating saved before it is drawn whole.
+        part: L({
+          ...segments(kf.ratingPart, [
+            ['all', kf.ratingAll],
+            ['number', kf.ratingNumber],
+            ['stars', kf.ratingStars],
+          ]),
+          visibleIf: { field: 'size', is: 'huge' },
+        }),
       },
       {
         source: 'store',
@@ -103,6 +112,8 @@ export function blocksKitSocial(loadReviews: ReviewsLoader | undefined) {
         columns: L({ ...num(kf.columns, 2, 4), visibleIf: { field: 'layout', is: 'grid' } }),
         showProduct: L(yesNo(kf.showProduct)),
         showPhoto: L(yesNo(kf.showPhoto)),
+        // Added later with no default: a wall saved before it draws the same.
+        raised: L({ ...yesNo(kf.onCards), visibleIf: { field: 'layout', is: 'wall' } }),
       },
       {
         limit: 6,
@@ -131,7 +142,8 @@ export function blocksKitSocial(loadReviews: ReviewsLoader | undefined) {
 
     KitReviewers: kitBlock(
       'KitReviewers',
-      { limit: C(num(kf.reviewers, 1, 12)) },
+      // `alignment` came later with no default: reviewers saved before it stay in the middle.
+      { limit: C(num(kf.reviewers, 1, 12)), alignment: align() },
       { limit: 6 },
       (p) => <KitReviewers {...(p as unknown as KitReviewersProps)} />,
       {
@@ -147,7 +159,13 @@ export function blocksKitSocial(loadReviews: ReviewsLoader | undefined) {
 
     KitReviewPhotos: kitBlock(
       'KitReviewPhotos',
-      { limit: C(num(kf.photos, 1, 20)), address: C(text(kf.address)) },
+      {
+        limit: C(num(kf.photos, 1, 20)),
+        address: C(text(kf.address)),
+        // Added later with no default: photos saved before them draw the same.
+        seconds: C(num(kf.photoSeconds, 2, 60)),
+        raised: L(yesNo(kf.onCards)),
+      },
       { limit: 10, address: '' },
       (p) => <KitReviewPhotos {...(p as unknown as KitReviewPhotosProps)} />,
       {

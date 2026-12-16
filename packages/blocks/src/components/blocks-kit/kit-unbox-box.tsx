@@ -1,6 +1,6 @@
 import { asSlot } from '../../slot-types'
 import Picture from '../picture'
-import { BOX, RIBBON, UNBOX_ROW, UNBOX_SCENE } from './unbox-styles'
+import { BOX, RIBBON, UNBOX_GREY, UNBOX_ROW, UNBOX_SCENE } from './unbox-styles'
 
 export type KitUnboxBoxProps = {
   id?: string | undefined
@@ -9,6 +9,8 @@ export type KitUnboxBoxProps = {
   /** Printed on the front of the box. */
   mark?: { url?: string; alt?: string } | null | undefined
   ribbon: boolean
+  /** Plain greys in place of the section's colours. */
+  grey?: boolean | undefined
   /** A small label on the closed box, such as an offer. */
   tag: string
 }
@@ -17,13 +19,18 @@ export type KitUnboxBoxProps = {
  * The Unboxing's gift box and the products in it. The box is scenery: drawn only while the film
  * plays, its back behind the products and its front over them, so they seem to come out of it.
  */
-export default function KitUnboxBox({ id, content, mark, ribbon, tag }: KitUnboxBoxProps) {
+export default function KitUnboxBox({ id, content, mark, ribbon, grey, tag }: KitUnboxBoxProps) {
   // Render logic
   const Content = asSlot(content)
   const label = tag.trim()
 
   return (
-    <div data-block-id={id} data-slot="unbox-box" data-unbox="scene" className={UNBOX_SCENE}>
+    <div
+      data-block-id={id}
+      data-slot="unbox-box"
+      data-unbox="scene"
+      className={grey ? `${UNBOX_SCENE} ${UNBOX_GREY}` : UNBOX_SCENE}
+    >
       <div aria-hidden data-unbox="box" className={`${BOX.box} ${BOX.back}`}>
         <span className={BOX.ground} />
         <span className={BOX.shell} />

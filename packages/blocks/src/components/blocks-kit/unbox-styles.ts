@@ -20,6 +20,10 @@ export const UNBOX = {
 export const UNBOX_SCENE =
   'relative w-full group-data-play/unbox:h-full group-data-play/unbox:max-h-[calc(20rem+var(--box-h))] group-data-play/unbox:min-h-0 group-data-play/unbox:flex-1 group-data-play/unbox:[perspective:93.75rem] [--box-0:color-mix(in_srgb,var(--border)_26%,var(--background))] [--box-1:color-mix(in_srgb,var(--border)_62%,var(--background))] [--box-2:var(--border)] [--box-3:color-mix(in_srgb,var(--border)_86%,var(--foreground))] [--box-4:color-mix(in_srgb,var(--border)_68%,var(--foreground))] [--box-deep:color-mix(in_srgb,var(--primary)_58%,#140d1c)] [--box-in:color-mix(in_srgb,var(--primary)_88%,#140d1c)] [--box-lit:color-mix(in_srgb,var(--primary)_72%,#ffffff)]'
 
+/** The box in greys of its own, light on a light page and a little deeper on a dark one. */
+export const UNBOX_GREY =
+  '[&]:[--box-0:#ececf1] [&]:[--box-1:#e0e0e7] [&]:[--box-2:#d6d6df] [&]:[--box-3:#c6c6d1] [&]:[--box-4:#b8b8c5] [[data-theme=dark]_&]:[--box-0:#dcdce3] [[data-theme=dark]_&]:[--box-1:#cfcfd8] [[data-theme=dark]_&]:[--box-2:#c2c2cd] [[data-theme=dark]_&]:[--box-3:#aeaebb] [[data-theme=dark]_&]:[--box-4:#9e9eac]'
+
 /** The products in the film: one even row near the top, each free to move. */
 export const UNBOX_ROW = [
   'group-data-play/unbox:absolute group-data-play/unbox:inset-x-0 group-data-play/unbox:top-[6%] group-data-play/unbox:z-[2]',

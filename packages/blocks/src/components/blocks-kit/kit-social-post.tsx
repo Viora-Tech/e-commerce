@@ -14,6 +14,8 @@ export type KitSocialPostProps = {
   caption: string
   /** The post's own address, opened in a new tab. */
   link: string
+  /** Rounder, and rises under the pointer. */
+  lift?: boolean | undefined
   editing?: boolean | undefined
 }
 
@@ -27,6 +29,7 @@ export default function KitSocialPost({
   image,
   caption,
   link,
+  lift,
   editing = false,
 }: KitSocialPostProps) {
   // Early returns
@@ -36,6 +39,7 @@ export default function KitSocialPost({
   const name = blocksThemeContent.socialNames[network] ?? ''
   const text = caption.trim()
   const href = safeHref(link)
+  const box = lift ? `${SOCIAL_POST.root} ${SOCIAL_POST.lift}` : SOCIAL_POST.root
   const body = (
     <>
       {image?.url ? (
@@ -63,12 +67,12 @@ export default function KitSocialPost({
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className={SOCIAL_POST.root}
+      className={box}
     >
       {body}
     </a>
   ) : (
-    <div data-block-id={id} data-slot="social-post" className={SOCIAL_POST.root}>
+    <div data-block-id={id} data-slot="social-post" className={box}>
       {body}
     </div>
   )

@@ -54,6 +54,11 @@ export function blocksSignupLeaves(withBrand: WithBrand): Record<SignupLeaf, Com
             },
           }),
           circles: inSection(S.layout, yesNo(f.circles)),
+          // Added later with no default: round buttons saved before it stay round.
+          square: inSection(S.layout, {
+            ...yesNo(f.squareIcons),
+            visibleIf: { field: 'circles', is: true },
+          }),
           size: inSection(
             S.layout,
             segments(f.size, [
