@@ -7,11 +7,11 @@
  * under Undo (`undo-steps-button.tsx`). Pure.
  */
 import { type TemplateData, type Theme, withoutComputed } from '@commerce/core/theme'
-import type { customizeContent } from '@/data/customize'
+import { customizeContent } from '@/data/customize'
 import type { CustomizeDoc } from './customize-doc'
 import { sectionName } from './customize-insert'
 import { eachBlock } from './customize-slots'
-import { sameSettings } from './theme-settings-history'
+import { sameSettings, themeSettingsOf } from './theme-settings-history'
 
 type Words = typeof customizeContent.undoSteps
 type Block = { type: string; props: Record<string, unknown> & { id: string } }
@@ -141,8 +141,18 @@ export function describeStep(
   words: Words,
   labelOf: (type: string) => string,
 ): string | null {
-  const settings = settingsStep(before.settings, after.settings, words)
-  if (settings) return settings
+  return (
+    settingsStep(before.settings, after.settings, words) ?? pageStep(before, after, words, labelOf)
+  )
+}
+
+/** The page edit between two states in words; null when there was none. */
+function pageStep(
+  before: Pick<UndoState, 'data'>,
+  after: Pick<UndoState, 'data' | 'selected'>,
+  words: Words,
+  labelOf: (type: string) => string,
+): string | null {
   const was = placed(plain(before.data))
   const now = placed(plain(after.data))
 
@@ -201,4 +211,36 @@ export function describeStep(
     return words.changed(nameIn(now, p))
   }
   return same(before.data.root, after.data.root) ? null : words.page
+}
+
+/** One entry of Puck's history. The first one, the page as opened, has no id. */
+export type HistoryEntry = { id?: string | undefined; state: { data?: unknown; ui?: unknown } }
+
+/** Two history entries with nothing the merchant did between them. */
+function isEmptyStep(before: HistoryEntry, after: HistoryEntry): boolean {
+  if (!before.state.data || !after.state.data) return false
+  if (!sameSettings(themeSettingsOf(before.state.ui), themeSettingsOf(after.state.ui))) return false
+  const data = (entry: HistoryEntry) => ({ data: entry.state.data as CustomizeDoc })
+  return pageStep(data(before), data(after), customizeContent.undoSteps, (type) => type) === null
+}
+
+/**
+ * The history without its empty steps. Puck records one whenever a block finishes loading its
+ * products or posts (its own `replace` on load), so a page opened with Undo already on and the
+ * first press did nothing. The loaded state takes the place of the one before it. `known` holds
+ * the ids already found to be real steps, so each is compared once. The same array when all are.
+ */
+export function withoutEmptySteps<T extends HistoryEntry>(
+  histories: readonly T[],
+  known: Set<string>,
+): readonly T[] {
+  const out: T[] = []
+  for (const entry of histories) {
+    const before = out.at(-1)
+    if (!before || (entry.id && known.has(entry.id)) || !isEmptyStep(before, entry)) {
+      if (entry.id) known.add(entry.id)
+      out.push(entry)
+    } else out[out.length - 1] = { ...entry, id: before.id }
+  }
+  return out.length === histories.length ? histories : out
 }

@@ -1,6 +1,7 @@
 'use client'
 
 import type { Theme } from '@commerce/core/theme'
+import RealUndoSteps from './real-undo-steps'
 import SectionRemovedToast from './section-removed-toast'
 import ThemeSettingsHistory from './theme-settings-history'
 import UndoSelection from './undo-selection'
@@ -14,6 +15,7 @@ type EditorHistoryProps = {
 export default function EditorHistory({ settings, onRestore }: EditorHistoryProps) {
   return (
     <>
+      <RealUndoSteps />
       <ThemeSettingsHistory settings={settings} onRestore={onRestore} />
       <SectionRemovedToast />
       <UndoSelection />

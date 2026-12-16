@@ -2,7 +2,7 @@ import { defaultTheme, type TemplateSection } from '@commerce/core/theme'
 import { describe, expect, it } from 'vitest'
 import { customizeContent } from '@/data/customize'
 import type { CustomizeDoc } from './customize-doc'
-import { describeStep, type UndoState } from './undo-steps'
+import { describeStep, type UndoState, withoutEmptySteps } from './undo-steps'
 
 const words = customizeContent.undoSteps
 const labels: Record<string, string> = {
@@ -70,5 +70,45 @@ describe('describeStep', () => {
     expect(step(menu({ a: 1, b: 2 }), menu({ b: 2, a: 1, resolved: { links: [] } }))).toBeNull()
     // The editor fills in a slot the saved block had no entry for.
     expect(step(state([hero()]), state([hero(undefined, { foot: [] })]))).toBeNull()
+  })
+})
+
+describe('withoutEmptySteps', () => {
+  const entry = (id: string | undefined, content: TemplateSection[], ui: object = {}) => ({
+    id,
+    state: { data: state(content).data, ui },
+  })
+  const loaded = (id: string, text: string) =>
+    entry(id, [hero({ text }, { resolved: { products: [1, 2] } })])
+  const opened = entry(undefined, [hero()])
+
+  it('leaves nothing to undo after blocks load their data', () => {
+    const first = loaded('a', 'Hi')
+    const out = withoutEmptySteps([opened, first, loaded('b', 'Hi')], new Set())
+    expect(out).toEqual([{ ...first, id: undefined }])
+  })
+
+  it('keeps each edit once, with a late load folded into it', () => {
+    const out = withoutEmptySteps(
+      [
+        opened,
+        loaded('load', 'Hi'),
+        entry('edit', [hero({ text: 'Hello' })]),
+        loaded('late', 'Hello'),
+      ],
+      new Set(),
+    )
+    expect(out.map((h) => h.id)).toEqual([undefined, 'edit'])
+    expect(out[1]?.state).toEqual(loaded('late', 'Hello').state)
+  })
+
+  it('keeps Theme settings steps, and gives back the same list when every step is real', () => {
+    const themed = entry('theme', [hero()], { themeSettings: defaultTheme })
+    const list = [opened, themed, loaded('edit', 'Hello')]
+    expect(withoutEmptySteps(list.slice(0, 1), new Set())).toHaveLength(1)
+    const known = new Set<string>()
+    expect(withoutEmptySteps([opened, themed], known)).toHaveLength(2)
+    expect([...known]).toEqual(['theme'])
+    expect(withoutEmptySteps(list, known)).toBe(list)
   })
 })

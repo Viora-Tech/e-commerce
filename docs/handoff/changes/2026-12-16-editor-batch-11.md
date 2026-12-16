@@ -25,6 +25,8 @@ cart, search, blog post and 404 pages.
 - **88 Copy to another page:** in a section's menu, with Undo (`lib/customize-copy-to-pages.ts`).
 - **89 Saved sections:** a Saved tab with rename and delete.
 - **90 Undo list:** hold or right-click Undo for the last 10 steps (`lib/undo-steps.ts`).
+  Undo is off until there is a real edit: Puck added a step each time a block loaded its products or
+  posts, and `withoutEmptySteps` (`real-undo-steps.tsx`) folds those into the step before.
 - **91 Connection lost:** a line under the bar; edits stay and Save waits.
 
 ## Saved themes
