@@ -3,7 +3,10 @@ import KitTab, { type KitTabProps } from '../components/blocks-kit/kit-tab'
 import KitTabs, { type KitTabsProps } from '../components/blocks-kit/kit-tabs'
 import KitTabsHeading from '../components/blocks-kit/kit-tabs-heading'
 import { blocksKitContent as copy } from '../data/blocks-kit'
+import { blocksThemeContent } from '../data/blocks-theme'
 import { C, kf, kitBlock, L, num, segments, slotOf, text, yesNo } from './blocks-kit-fields'
+
+const tf = blocksThemeContent.fields
 
 type Child = { props?: { label?: unknown } }
 
@@ -63,9 +66,31 @@ export function blocksKitTabs(): Record<'KitTabs' | 'KitTab' | 'KitTabsHeading',
 
     KitTabsHeading: kitBlock(
       'KitTabsHeading',
-      { text: C(text(kf.text)) },
+      {
+        text: C(text(kf.text)),
+        // Added later with no default: a heading saved before them draws the same.
+        look: L(
+          segments(tf.headingLook, [
+            ['tight', tf.tight],
+            ['tightLarge', tf.tightLarge],
+          ]),
+        ),
+        alignment: L(
+          segments(kf.alignment, [
+            ['left', kf.left],
+            ['center', kf.center],
+          ]),
+        ),
+      },
       { text: copy.tabsHeading },
-      (p) => <KitTabsHeading text={(p.text as string) ?? ''} id={p.id as string} />,
+      (p) => (
+        <KitTabsHeading
+          text={(p.text as string) ?? ''}
+          id={p.id as string}
+          look={p.look as string | undefined}
+          alignment={p.alignment as 'left' | 'center' | undefined}
+        />
+      ),
     ),
   }
 }

@@ -11,7 +11,7 @@
  * Sizes from `section-reviews-showcase.css`: 40 px under the heading (32 on a phone), 48 px between
  * the photos (1.05 parts) and the wall (1 part).
  */
-import { type Ctx, type LiquidProps, type Node, px, scheme } from './kit'
+import { button, type Ctx, type LiquidProps, type Node, scheme, space } from './kit'
 
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
 const num = (v: unknown, fallback: number) => (typeof v === 'number' ? v : fallback)
@@ -27,12 +27,8 @@ export function reviewsShowcase(p: LiquidProps, ctx: Ctx): Node {
   const actions = [
     ...(all.label && all.href
       ? [
-          n('BlocksButton', {
+          button(ctx, 'quiet', {
             ...all,
-            variant: 'line',
-            size: 'large',
-            caps: true,
-            phoneFull: true,
           }),
         ]
       : []),
@@ -41,8 +37,7 @@ export function reviewsShowcase(p: LiquidProps, ctx: Ctx): Node {
           n('KitReviewWrite', {
             label: write,
             placeholder: 'Type the product name, e.g. Pulsar X2',
-            variant: 'dark',
-            caps: true,
+            variant: 'raised',
             phoneFull: true,
           }),
         ]
@@ -62,8 +57,8 @@ export function reviewsShowcase(p: LiquidProps, ctx: Ctx): Node {
       scheme: scheme(p),
       direction: 'column',
       contentWidth: 'wide',
-      paddingTop: px(p.padding_top, 64),
-      paddingBottom: px(p.padding_bottom, 64),
+      paddingTop: space(p.padding_top, 64),
+      paddingBottom: space(p.padding_bottom, 64),
       needsReviews: true,
     },
     [

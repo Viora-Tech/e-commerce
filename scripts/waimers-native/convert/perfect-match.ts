@@ -9,7 +9,7 @@
  * Sizes from `section-perfect-match.css`: 80 px above and below (64 on a phone) inside the
  * section's own padding, 32 px between the heading and the button.
  */
-import { type Ctx, type LiquidProps, type Node, px, scheme } from './kit'
+import { button, type Ctx, type LiquidProps, type Node, scheme, space } from './kit'
 
 const PLACES = 6
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
@@ -37,8 +37,8 @@ export function perfectMatch(p: LiquidProps, ctx: Ctx): Node {
       scheme: scheme(p),
       direction: 'column',
       contentWidth: 'wide',
-      paddingTop: px(p.padding_top),
-      paddingBottom: px(p.padding_bottom),
+      paddingTop: space(p.padding_top),
+      paddingBottom: space(p.padding_bottom),
     },
     [
       n(
@@ -59,6 +59,7 @@ export function perfectMatch(p: LiquidProps, ctx: Ctx): Node {
                   ? [
                       n('BlocksGroup', { _name: 'Heading', mobileWidth: 'fill' }, [
                         n('KitHeadline', {
+                          look: 'tightLarge',
                           text: heading,
                           words: text(p.highlight_words),
                           size: 'big',
@@ -68,13 +69,9 @@ export function perfectMatch(p: LiquidProps, ctx: Ctx): Node {
                   : []),
                 ...(cta
                   ? [
-                      n('BlocksButton', {
+                      button(ctx, 'raised', {
                         label: cta,
                         href: text(p.cta_link) || '/pages/find-your-match',
-                        variant: 'dark',
-                        size: 'large',
-                        caps: true,
-                        phoneFull: true,
                       }),
                     ]
                   : []),

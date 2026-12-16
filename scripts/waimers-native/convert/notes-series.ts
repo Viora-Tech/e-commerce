@@ -6,7 +6,18 @@
  * Sizes from `section-notes-series.css`: 32 px under the heading row, four cards across, 16 px
  * apart, at least 220 px tall; on a phone a row to swipe.
  */
-import { type Ctx, type LiquidProps, type Node, para, px, scheme } from './kit'
+import {
+  button,
+  type Ctx,
+  kicker,
+  type LiquidProps,
+  type Node,
+  para,
+  px,
+  scheme,
+  space,
+  title,
+} from './kit'
 
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
 
@@ -23,8 +34,8 @@ export function notesSeries(p: LiquidProps, ctx: Ctx): Node {
       direction: 'column',
       gap: 32,
       contentWidth: 'wide',
-      paddingTop: px(p.padding_top, 64),
-      paddingBottom: px(p.padding_bottom, 64),
+      paddingTop: space(p.padding_top, 64),
+      paddingBottom: space(p.padding_bottom, 64),
     },
     [
       n(
@@ -38,19 +49,15 @@ export function notesSeries(p: LiquidProps, ctx: Ctx): Node {
         },
         [
           n('BlocksGroup', { _name: 'Words', gap: 12, width: 'fill', mobileWidth: 'fill' }, [
-            ...(eyebrow ? [n('BlocksText', { body: para(eyebrow), look: 'eyebrow' })] : []),
-            ...(heading ? [n('BlocksHeading', { text: heading, size: 'h2' })] : []),
+            ...(eyebrow ? [kicker(ctx, eyebrow)] : []),
+            ...(heading ? [title(ctx, heading)] : []),
             ...(words ? [n('BlocksText', { body: para(words), look: 'lead' })] : []),
           ]),
           ...(p.show_view_all !== false
             ? [
-                n('BlocksButton', {
+                button(ctx, 'quiet', {
                   label: t('sections.notes_series.view_all') || 'All notes',
                   href: `/blogs/${blog}`,
-                  variant: 'line',
-                  size: 'large',
-                  caps: true,
-                  phoneFull: true,
                 }),
               ]
             : []),
@@ -68,7 +75,7 @@ export function notesSeries(p: LiquidProps, ctx: Ctx): Node {
           gap: 16,
         },
         [
-          n('KitPostCard', {}, [
+          n('KitPostCard', { raised: true }, [
             n('KitPostText', { shows: 'label', words: text(p.series_label) }),
             n('KitPostText', { shows: 'title' }),
             n('KitPostText', { shows: 'excerpt', letters: 96 }),

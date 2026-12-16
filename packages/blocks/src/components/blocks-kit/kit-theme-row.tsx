@@ -24,8 +24,11 @@ export default function KitThemeRow() {
     before.current = shownTheme()
   }
   const handleClick = () => {
-    if (shownTheme() !== before.current) return
-    applyThemeMode(before.current === 'dark' ? 'light' : 'dark')
+    const now = shownTheme()
+    const answered = now !== before.current
+    // The theme's own script keeps the choice for its pages only: say it again, so pages it does
+    // not draw (checkout, account) follow the shopper too.
+    applyThemeMode(answered ? now : before.current === 'dark' ? 'light' : 'dark')
   }
 
   // Render logic

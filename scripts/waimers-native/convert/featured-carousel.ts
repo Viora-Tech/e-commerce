@@ -7,7 +7,7 @@
  * Sizes from `section-featured-carousel.css` and `section-featured-product.css`: heading 32 px over
  * the slides, 48 px between the two halves (32 on a phone), 16 px between the rows of the right one.
  */
-import { type Ctx, type LiquidProps, type Node, para, px, scheme } from './kit'
+import { type Ctx, kicker, type LiquidProps, type Node, px, scheme, space, title } from './kit'
 
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
 const pad = (top: number, bottom = 0) => ({ top, bottom, left: 0, right: 0 })
@@ -77,13 +77,13 @@ function slide(ctx: Ctx, p: LiquidProps, s: Record<string, unknown>): Node | nul
     { _name: 'Details', width: 'fill', mobileWidth: 'fill', gap: 16 },
     [
       n('BlocksGroup', { _name: 'Buy box', gap: 16, maxWidth: 560 }, [
-        ...(eyebrow ? [n('BlocksText', { body: para(eyebrow), preset: 'h6' })] : []),
+        ...(eyebrow ? [kicker(ctx, eyebrow)] : []),
         n('BlocksProductTitle', { size: 'heading', level: 'h2' }),
         n('BlocksProductPrice', { showSaving: false, showTaxNote: false, plain: true }),
         n('BlocksVariantPicker', { look: 'swatches', fine: true }),
         // The theme asks for Shopify's own checkout button here, which its imported copy never draws.
         n('BlocksBuyButtons', {
-          addStyle: 'dark',
+          addStyle: 'raised',
           showBuyNow: false,
           showNotify: true,
           notifyHeading: t('products.notify.sold_out') || 'Currently out of stock',
@@ -134,33 +134,45 @@ export function featuredCarousel(p: LiquidProps, ctx: Ctx): Node {
       direction: 'column',
       gap: 32,
       contentWidth: 'wide',
-      paddingTop: px(p.padding_top, 64),
-      paddingBottom: px(p.padding_bottom, 64),
+      paddingTop: space(p.padding_top, 64),
+      paddingBottom: space(p.padding_bottom, 64),
     },
     [
       ...(heading || eyebrow
         ? [
             ctx.n('BlocksGroup', { direction: 'column', gap: 8 }, [
-              ...(eyebrow ? [ctx.n('BlocksText', { body: para(eyebrow), preset: 'h6' })] : []),
-              ...(heading
-                ? [ctx.n('BlocksHeading', { text: heading, size: 'h2', alignment: 'center' })]
-                : []),
+              ...(eyebrow ? [kicker(ctx, eyebrow)] : []),
+              ...(heading ? [title(ctx, heading)] : []),
             ]),
           ]
         : []),
       ctx.n(
-        'KitCarousel',
+        'BlocksGroup',
         {
-          perView: 1,
-          perViewPhone: 1,
-          gap: 0,
-          autoplay: p.autoplay === true,
-          interval: px(p.autoplay_interval, 7),
-          arrows: true,
-          dots: true,
-          controls: 'below',
+          _name: 'Panel',
+          surface: 'panel',
+          glow: 'left',
+          mobileWidth: 'fill',
+          padding: { top: 36, bottom: 36, left: 36, right: 36 },
+          phonePadding: 16,
+          phoneSidePadding: 16,
         },
-        slides,
+        [
+          ctx.n(
+            'KitCarousel',
+            {
+              perView: 1,
+              perViewPhone: 1,
+              gap: 0,
+              autoplay: p.autoplay === true,
+              interval: px(p.autoplay_interval, 7),
+              arrows: true,
+              dots: true,
+              controls: 'below',
+            },
+            slides,
+          ),
+        ],
       ),
     ],
   )

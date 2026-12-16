@@ -7,7 +7,7 @@
  * wide (62 % of a phone), 16 px apart. This page's wall is the moving row with one network's posts;
  * the theme's grid, its arrows and its network tabs are not built, so the conversion stops on them.
  */
-import { type Ctx, type LiquidProps, type Node, para, px, scheme } from './kit'
+import { type Ctx, type LiquidProps, type Node, para, px, scheme, space, title } from './kit'
 
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
 const NETWORK: Record<string, string> = { instagram: 'instagram', x: 'twitter', youtube: 'youtube' }
@@ -33,9 +33,9 @@ export function socialWall(p: LiquidProps, ctx: Ctx): Node {
       direction: 'column',
       gap: 32,
       contentWidth: 'wide',
-      paddingTop: px(p.padding_top, 64),
+      paddingTop: space(p.padding_top, 64),
       // The theme's row carries 8 px of its own under the posts.
-      paddingBottom: px(p.padding_bottom, 64) + 8,
+      paddingBottom: space(p.padding_bottom, 64) + 8,
     },
     [
       n(
@@ -49,7 +49,7 @@ export function socialWall(p: LiquidProps, ctx: Ctx): Node {
         },
         [
           n('BlocksGroup', { _name: 'Words', gap: 8, width: 'fill', mobileWidth: 'fill' }, [
-            ...(heading ? [n('BlocksHeading', { text: heading, size: 'h2' })] : []),
+            ...(heading ? [title(ctx, heading)] : []),
             ...(words ? [n('BlocksText', { body: para(words), look: 'lead' })] : []),
           ]),
           // In its own group so the row starts at the left once a phone stacks them.

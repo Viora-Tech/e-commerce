@@ -15,6 +15,10 @@ export const POSTS = {
 export const POST_CARD =
   'group/post relative flex min-h-[13.75rem] w-full flex-col gap-3 rounded-(--radius) border-[length:var(--border-width,0.0625rem)] border-(--border) bg-[color-mix(in_srgb,var(--foreground)_3%,var(--background))] p-6! transition-[transform,border-color,box-shadow] duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)] focus-within:border-[color-mix(in_srgb,var(--primary)_55%,transparent)] hover:border-[color-mix(in_srgb,var(--primary)_55%,transparent)] hover:shadow-[0_1rem_2rem_-1.125rem_rgb(0_0_0/45%)] motion-safe:hover:-translate-y-1 motion-reduce:transition-none'
 
+/** The card on the theme's card surface, its words as typed: a small bold title. */
+export const POST_CARD_RAISED =
+  'rounded-[calc(var(--radius)*1.5)]! bg-(--muted)! [&_h3]:text-base! [&_h3]:leading-[1.35]! [&_h3]:font-semibold! [&_h3]:tracking-[-0.015em]! [&_h3]:normal-case! [&_h3~p]:text-[0.8125rem] [&>p:first-child]:tracking-normal! [&>p:first-child]:normal-case!'
+
 /** One piece of a post each. The title is the card's link: its box covers the whole card. */
 export const POST_PIECE = {
   label: 'text-xs leading-[1.4] font-bold tracking-widest text-(--primary) uppercase',

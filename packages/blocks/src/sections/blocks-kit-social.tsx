@@ -172,6 +172,8 @@ export function blocksKitSocial(loadReviews: ReviewsLoader | undefined) {
           segments(kf.look, [
             ['dark', kf.dark],
             ['line', kf.outlined],
+            ['raised', kf.raised],
+            ['quiet', kf.quiet],
           ]),
         ),
         caps: L(yesNo(kf.caps)),

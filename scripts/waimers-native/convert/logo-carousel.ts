@@ -7,7 +7,7 @@
  * 200 px wide (150 on a phone). The theme's other two displays ("Logos only", "Press") are not
  * used on this page, so `display` other than tiles stops the conversion.
  */
-import { type Ctx, type LiquidProps, type Node, para, px, scheme } from './kit'
+import { type Ctx, type LiquidProps, type Node, para, px, scheme, space } from './kit'
 
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
 
@@ -38,8 +38,8 @@ export function logoCarousel(p: LiquidProps, ctx: Ctx): Node {
       direction: 'column',
       gap: 32,
       contentWidth: 'wide',
-      paddingTop: px(p.padding_top, 48),
-      paddingBottom: px(p.padding_bottom, 48),
+      paddingTop: space(p.padding_top, 48),
+      paddingBottom: space(p.padding_bottom, 48),
     },
     [
       ...(heading

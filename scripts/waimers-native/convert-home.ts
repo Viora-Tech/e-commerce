@@ -1,119 +1,139 @@
 #!/usr/bin/env bun
 /**
- * Converts Waimers' home sections (or its header's and footer's, with `--template`), one at a
- * time, from Liquid to Blocks trees (a `KitSection` holding groups and blocks) in the LOCAL "Waimers native (draft)" theme only. Each converted
- * section goes in right after its Liquid original, which is hidden (kept, so the live look stays
- * one click away and `shot-diff.ts` can compare); `--finish` deletes the hidden originals that
- * have a converted twin. Saved through the same draft-then-save path Customize uses.
+ * Converts sections of any page of "Waimers native v2" (LOCAL database only) from Liquid to
+ * Blocks trees (a `KitSection` holding groups and blocks). A converted section goes in right
+ * after its Liquid original, which is hidden; `--finish` deletes the hidden originals that have a
+ * converted twin. A section can be converted again at any time: without its original on the page,
+ * its settings are read from the live copy. Saved through the same draft-then-save path
+ * Customize uses.
  *
  *   bun run --env-file=.env scripts/waimers-native/convert-home.ts --only ships_today [--apply]
- *   bun run --env-file=.env scripts/waimers-native/convert-home.ts --template footer --only footer
- *   bun run --env-file=.env scripts/waimers-native/convert-home.ts --finish [--apply]
+ *   … --template page --suffix about --only discord      one section of another page
+ *   … --template footer --all                            every section there with a converter
+ *   … --every                                            the same on every page of the theme
+ *   … --finish                                           drop the originals (with any of these)
  *
- * Refuses a database that is not on localhost and any theme but the draft. Dry run (prints the
- * tree) unless `--apply`.
+ * Dry run unless `--apply`: names what it would do, and with `--only` prints the tree.
  */
-import { loadEnv } from '@commerce/config'
 import {
   commitTemplateDraft,
-  listThemes,
+  listTemplates,
   loadTemplate,
   saveTemplateDraft,
   type TemplateData,
+  type TemplateKey,
 } from '@commerce/core'
-import { createDb, store, withStore } from '@commerce/db'
-import { eq } from 'drizzle-orm'
+import type { StoreTx } from '@commerce/db'
 import { CONVERTERS } from './convert'
-import { blockDefaults, type LiquidProps, makeCtx, type Node } from './convert/kit'
+import { blockDefaults, type LiquidProps, makeCtx, type Node, type ThemeFiles } from './convert/kit'
 import { pageEdits } from './page-edits'
+import { arg, inWaimers, waimersThemes } from './theme'
 import { readThemeFiles } from './theme-files'
 
-const DRAFT_NAME = 'Waimers native (draft)'
-const STORE_SLUG = 'waimers'
-/** Blocks I added by hand while testing the kit; never part of the converted page. */
-const TEST_LEFTOVERS = new Set(['KitCountdown', 'KitTabs'])
+const apply = process.argv.includes('--apply')
+const finish = process.argv.includes('--finish')
 
-function assertLocal(url: string) {
-  const host = new URL(url).hostname
-  if (host !== 'localhost' && host !== '127.0.0.1') {
-    throw new Error(`convert-home: refusing a non-local database (${host})`)
-  }
-}
+type Page = { template: TemplateKey; suffix: string }
+type Work = { tx: StoreTx; storeId: string; themeId: string; copyId: string; files: ThemeFiles }
 
-const arg = (name: string) => {
-  const i = process.argv.indexOf(`--${name}`)
-  return i >= 0 ? process.argv[i + 1] : undefined
-}
-
-/** The templates it converts: the home page and the two drawn around every page. */
-const TEMPLATES = ['home', 'header', 'footer'] as const
-type Template = (typeof TEMPLATES)[number]
-
+const pageName = ({ template, suffix }: Page) => (suffix ? `${template}.${suffix}` : template)
 const twinId = (key: string) => `KitSection-wm-${key}`
+const isLiquid = (s: Node, key?: unknown) =>
+  s.type === 'LiquidSection' && (key === undefined || s.props.sectionKey === key)
+
+/** The page's saved sections; stops on a Customize draft that holds a person's own edits. */
+async function savedPage({ tx, themeId }: Work, page: Page): Promise<TemplateData> {
+  const loaded = await loadTemplate(tx, themeId, page.template, page.suffix, {})
+  const edited = await loadTemplate(tx, themeId, page.template, page.suffix, { withDraft: true })
+  // Opening Customize can save a draft of looked-up numbers and filled-in defaults; nobody's edit.
+  const edits = edited.draft ? pageEdits(loaded.data, edited.data, blockDefaults) : []
+  if (edits.length > 0)
+    throw new Error(
+      `convert-home: ${pageName(page)} has unsaved Customize edits; save or discard them first\n${edits.join('\n')}`,
+    )
+  return loaded.data
+}
+
+/** The Liquid section `key`: the one on the page, else the live copy's. */
+async function original(work: Work, page: Page, content: Node[], key: string): Promise<Node> {
+  const here = content.find((s) => isLiquid(s, key))
+  if (here) return here
+  const copy = await loadTemplate(work.tx, work.copyId, page.template, page.suffix, {})
+  const there = (copy.data.content as Node[]).find((s) => isLiquid(s, key))
+  if (!there) throw new Error(`convert-home: no Liquid section "${key}" on ${pageName(page)}`)
+  return there
+}
+
+/** Every section of the page that has a converter and is shown on live. */
+async function convertible(work: Work, page: Page): Promise<string[]> {
+  const copy = await loadTemplate(work.tx, work.copyId, page.template, page.suffix, {})
+  return (copy.data.content as Node[])
+    .filter((s) => isLiquid(s) && !s.props._hidden && CONVERTERS[String(s.props.sectionType)])
+    .map((s) => String(s.props.sectionKey))
+}
+
+async function convertPage(work: Work, page: Page, keys: string[], print: boolean) {
+  const saved = await savedPage(work, page)
+  let content = saved.content as Node[]
+  for (const key of keys) {
+    const from = await original(work, page, content, key)
+    const convert = CONVERTERS[String(from.props.sectionType)]
+    if (!convert) throw new Error(`convert-home: no converter for "${from.props.sectionType}" yet`)
+    const tree = convert(from.props as LiquidProps, makeCtx(key, work.files))
+    tree.props.id = twinId(key)
+    tree.props._name = from.props._name
+    const twin = content.findIndex((s) => s.props.id === twinId(key))
+    if (twin >= 0) content = content.with(twin, tree)
+    else {
+      const at = content.findIndex((s) => isLiquid(s, key))
+      if (at < 0) throw new Error(`convert-home: "${key}" was taken off ${pageName(page)}`)
+      const hidden = { ...from, props: { ...from.props, _hidden: true } }
+      content = [...content.slice(0, at), hidden, tree, ...content.slice(at + 1)]
+    }
+    if (print) console.log(JSON.stringify(tree, null, 1))
+  }
+  if (finish) {
+    const ids = new Set(content.map((s) => s.props.id))
+    content = content.filter((s) => !(isLiquid(s) && ids.has(twinId(String(s.props.sectionKey)))))
+  }
+  const what = `${pageName(page)}: ${keys.join(', ') || 'nothing to convert'}`
+  if (!apply) {
+    console.log(`dry run, ${what}`)
+    return
+  }
+  const target = { themeId: work.themeId, ...page }
+  const data = { ...saved, content } as TemplateData
+  await saveTemplateDraft(work.tx, work.storeId, { ...target, data })
+  const changed = await commitTemplateDraft(work.tx, target)
+  console.log(`${changed ? 'saved' : 'unchanged'}, ${what}`)
+}
 
 async function main() {
-  const env = loadEnv(process.env)
-  const apply = process.argv.includes('--apply')
-  const finish = process.argv.includes('--finish')
-  const template = (arg('template') ?? 'home') as Template
-  if (!TEMPLATES.includes(template)) throw new Error(`convert-home: no template "${template}"`)
+  const every = process.argv.includes('--every')
+  const all = process.argv.includes('--all')
   const only = (arg('only') ?? '').split(',').filter(Boolean)
-  if (!finish && only.length === 0)
-    throw new Error('convert-home: give --only <sectionKey> or --finish')
-  assertLocal(env.DATABASE_URL)
-  assertLocal(env.DATABASE_URL_OWNER)
-  const owner = createDb(env.DATABASE_URL_OWNER)
-  const app = createDb(env.DATABASE_URL)
-  const [found] = await owner.select({ id: store.id }).from(store).where(eq(store.slug, STORE_SLUG))
-  if (!found) throw new Error(`convert-home: no store "${STORE_SLUG}"`)
-  const storeId = found.id
+  if (!every && !all && !finish && only.length === 0)
+    throw new Error('convert-home: give --only <sectionKey>, --all, --every or --finish')
 
-  await withStore(app, storeId, async (tx) => {
-    const draft = (await listThemes(tx)).find((t) => t.name === DRAFT_NAME && t.role !== 'main')
-    if (!draft) throw new Error('convert-home: run seed-draft.ts --apply first')
-    const files = await readThemeFiles(tx, draft.id)
-    const loaded = await loadTemplate(tx, draft.id, template, '', {})
-    const edited = await loadTemplate(tx, draft.id, template, '', { withDraft: true })
-    // Opening Customize can save a draft of looked-up numbers and filled-in defaults; nobody's edit.
-    const edits = edited.draft ? pageEdits(loaded.data, edited.data, blockDefaults) : []
-    if (edits.length > 0)
-      throw new Error(
-        `convert-home: ${template} has unsaved Customize edits; save or discard them first\n${edits.join('\n')}`,
-      )
-    if (edited.draft)
-      console.log('replacing a Customize draft that only holds looked-up values and defaults')
-    let content = loaded.data.content.filter((s) => !TEST_LEFTOVERS.has(s.type)) as Node[]
-
-    if (finish) {
-      const twins = new Set(content.map((s) => s.props.id))
-      content = content.filter(
-        (s) => !(s.type === 'LiquidSection' && twins.has(twinId(String(s.props.sectionKey)))),
-      )
-    }
-    for (const key of only) {
-      const i = content.findIndex((s) => s.type === 'LiquidSection' && s.props.sectionKey === key)
-      if (i < 0) throw new Error(`convert-home: no Liquid section "${key}" on ${template}`)
-      const original = content[i] as Node
-      const type = String(original.props.sectionType)
-      const convert = CONVERTERS[type]
-      if (!convert) throw new Error(`convert-home: no converter for "${type}" yet`)
-      const tree = convert(original.props as LiquidProps, makeCtx(key, files))
-      tree.props.id = twinId(key)
-      tree.props._name = original.props._name
-      content = content.filter((s) => s.props.id !== twinId(key))
-      const at = content.findIndex((s) => s.props.id === original.props.id)
-      content[at] = { ...original, props: { ...original.props, _hidden: true } }
-      content.splice(at + 1, 0, tree)
-      if (!apply) console.log(JSON.stringify(tree, null, 1))
-    }
-    const data = { ...loaded.data, content } as TemplateData
-    if (!apply) {
-      console.log(`dry run: ${content.length} sections; add --apply to save`)
+  await inWaimers(async (tx, storeId) => {
+    const { copy, native } = await waimersThemes(tx)
+    if (!native) throw new Error('convert-home: run seed-draft.ts --apply first')
+    const files = await readThemeFiles(tx, native.id)
+    const work = { tx, storeId, themeId: native.id, copyId: copy.id, files }
+    const pages = await listTemplates(tx, native.id)
+    if (every) {
+      for (const { template, suffix } of pages) {
+        const keys = await convertible(work, { template, suffix })
+        if (keys.length) await convertPage(work, { template, suffix }, keys, false)
+      }
       return
     }
-    await saveTemplateDraft(tx, storeId, { themeId: draft.id, template, suffix: '', data })
-    const saved = await commitTemplateDraft(tx, { themeId: draft.id, template, suffix: '' })
-    console.log(saved ? `saved ${template}: ${content.length} sections` : 'nothing changed')
+    const want = { template: arg('template') ?? 'home', suffix: arg('suffix') ?? '' }
+    const page = pages.find((p) => p.template === want.template && p.suffix === want.suffix)
+    if (!page) throw new Error(`convert-home: no page "${want.template}" "${want.suffix}"`)
+    const at = { template: page.template, suffix: page.suffix }
+    const keys = all ? await convertible(work, at) : only
+    await convertPage(work, at, keys, !apply && only.length > 0)
   })
   process.exit(0)
 }

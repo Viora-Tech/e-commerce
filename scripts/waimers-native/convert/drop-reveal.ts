@@ -7,7 +7,7 @@
  * Sizes from `section-drop-reveal.css`: 64 px above and below, 32 px between the words, the
  * products and the button; cards 180 to 320 px wide, 24 px apart.
  */
-import { type Ctx, type LiquidProps, type Node, para, px, scheme } from './kit'
+import { button, type Ctx, type LiquidProps, type Node, para, px, scheme, title } from './kit'
 
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
 
@@ -29,8 +29,8 @@ export function dropReveal(p: LiquidProps, ctx: Ctx): Node {
     },
     [
       n('KitUnbox', { length: 2.2 }, [
-        n('BlocksGroup', { _name: 'Words', gap: 12, maxWidth: 720 }, [
-          ...(heading ? [n('BlocksHeading', { text: heading, size: 'h2', big: true })] : []),
+        n('BlocksGroup', { _name: 'Words', gap: 12, maxWidth: 840 }, [
+          ...(heading ? [title(ctx, heading, { look: 'tightLarge' })] : []),
           ...(words ? [n('BlocksText', { body: para(words), look: 'lead' })] : []),
         ]),
         n(
@@ -68,13 +68,9 @@ export function dropReveal(p: LiquidProps, ctx: Ctx): Node {
         ),
         ...(label
           ? [
-              n('BlocksButton', {
+              button(ctx, 'raised', {
                 label,
                 href: text(p.cta_link) || `/collections/${collection}`,
-                variant: 'dark',
-                size: 'large',
-                caps: true,
-                phoneFull: true,
               }),
             ]
           : []),

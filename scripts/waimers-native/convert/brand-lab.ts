@@ -7,7 +7,16 @@
  * and 48 px from the grid, 24 px inside each brand, logos 28 px tall. On a phone the brands stand
  * in one centred column.
  */
-import { type Ctx, type LiquidProps, type Node, para } from './kit'
+import {
+  button,
+  type Ctx,
+  insetPanel,
+  kicker,
+  type LiquidProps,
+  type Node,
+  para,
+  title,
+} from './kit'
 
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
 const PADDING = { top: 24, bottom: 24, left: 24, right: 24 }
@@ -37,7 +46,7 @@ function brand({ n }: Ctx, s: Record<string, unknown>): Node | null {
             }),
           ]
         : []),
-      n('BlocksHeading', { text: name, size: 'h4', caps: true }),
+      n('BlocksHeading', { text: name, size: 'h3', look: 'tight' }),
       ...(text(s.description)
         ? [n('BlocksText', { body: para(text(s.description)), look: 'compact' })]
         : []),
@@ -55,26 +64,26 @@ export function brandLab(p: LiquidProps, ctx: Ctx): Node {
   const brands = (p.blocks ?? []).map((b) => brand(ctx, b.settings)).filter((x): x is Node => !!x)
   return n(
     'KitSection',
-    // The theme paints this band in its dark band colours whatever the page's scheme: Charcoal.
     {
-      scheme: 'scheme-3',
-      crest: true,
       direction: 'column',
-      contentWidth: 'wide',
+      contentWidth: 'full',
       paddingTop: 0,
       paddingBottom: 0,
     },
     [
-      n(
-        'BlocksGroup',
+      insetPanel(
+        ctx,
         {
           _name: 'Words and brands',
           direction: 'row',
           align: 'center',
           gap: 48,
           phoneGap: 40,
-          padding: { top: 80, bottom: 80, left: 0, right: 0 },
-          phonePadding: 64,
+          padding: { top: 80, bottom: 80, left: 40, right: 40 },
+          phonePadding: 32,
+          phoneSidePadding: 16,
+          // Dark whatever the page is, as live.
+          colours: { background: '#111113', text: '#FAFAFA', border: '#FFFFFF14' },
         },
         [
           n(
@@ -89,20 +98,14 @@ export function brandLab(p: LiquidProps, ctx: Ctx): Node {
               phoneCenter: true,
             },
             [
-              ...(heading && eyebrow
-                ? [n('BlocksText', { body: para(eyebrow), look: 'eyebrow', tone: 'accent' })]
-                : []),
-              ...(heading ? [n('BlocksHeading', { text: heading, size: 'h2' })] : []),
+              ...(heading && eyebrow ? [kicker(ctx, eyebrow)] : []),
+              ...(heading ? [title(ctx, heading)] : []),
               ...(intro ? [n('BlocksText', { body: intro, look: 'reading' })] : []),
               ...(label && link
                 ? [
-                    n('BlocksButton', {
+                    button(ctx, 'quiet', {
                       label,
                       href: link,
-                      variant: 'line',
-                      size: 'large',
-                      caps: true,
-                      phoneFull: true,
                     }),
                   ]
                 : []),

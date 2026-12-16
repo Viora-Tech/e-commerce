@@ -75,5 +75,41 @@ export const para = (text: string) => `<p>${safeText(text)}</p>`
 /** A Liquid range value in px as a number (Blocks spacing is px numbers drawn as rem). */
 export const px = (v: unknown, fallback = 0) => (typeof v === 'number' ? v : fallback)
 
-/** The Liquid section's colour scheme id, or the page's. */
-export const scheme = (p: LiquidProps) => (typeof p.color_scheme === 'string' ? p.color_scheme : '')
+/** The one colour scheme that stays itself; live draws every other one as the plain page. */
+const PURPLE = 'scheme-4'
+/** The section's colour scheme: Purple, or blank for the page's own light and dark. */
+export const scheme = (p: LiquidProps) => (p.color_scheme === PURPLE ? PURPLE : '')
+
+/** Space above or below a section: live draws one and a half times what its setting says. */
+export const space = (v: unknown, fallback = 0) => Math.round(px(v, fallback) * 1.5)
+
+/** A section's title: big, tight, as typed. */
+export const title = ({ n }: Ctx, text: string, props: Record<string, unknown> = {}) =>
+  n('BlocksHeading', { text, size: 'h2', look: 'tight', ...props })
+
+/** The small line over a title, in the accent colour. */
+export const kicker = ({ n }: Ctx, text: string, props: Record<string, unknown> = {}) =>
+  n('BlocksText', { body: para(text), look: 'eyebrow', tone: 'accent', ...props })
+
+/** A button: raised for what the section asks for, quiet for the way to the rest. */
+export const button = (
+  { n }: Ctx,
+  variant: 'raised' | 'quiet',
+  props: { label: string; href: string } & Record<string, unknown>,
+) => n('BlocksButton', { variant, phoneFull: true, ...props })
+
+/**
+ * A large rounded panel that stops a little short of both sides of the window, for a section that
+ * is otherwise full width.
+ */
+export const insetPanel = ({ n }: Ctx, props: Record<string, unknown>, children: Node[]) =>
+  n(
+    'BlocksGroup',
+    {
+      _name: 'Inset',
+      mobileWidth: 'fill',
+      padding: { top: 0, bottom: 0, left: 12, right: 12 },
+      phonePadding: 8,
+    },
+    [n('BlocksGroup', { surface: 'panel', mobileWidth: 'fill', ...props }, children)],
+  )

@@ -240,6 +240,8 @@ export const blocksThemeContent = {
     underline: 'Underlined words',
     small: 'Small',
     iconDisc: 'On a round tint of the accent',
+    iconTile: 'On a small square tile',
+    iconAccent: 'In the accent colour',
     menuSource: 'Links from',
     menuStore: 'A menu',
     menuOwn: 'Typed links',

@@ -21,6 +21,8 @@ export type KitSectionProps = SectionGroupProps & {
   lines?: boolean | undefined
   /** Rounded top corners over the section above, as a coloured band wears them. */
   crest?: boolean | undefined
+  /** A rounded, outlined panel that stops a little short of both sides of the window. */
+  inset?: boolean | undefined
   /** Its colour carries on a little below it, behind the next section's rounded top corners. */
   underlap?: boolean | undefined
   /** Not drawn at all while there is no review card in it. */
@@ -36,6 +38,8 @@ const PLAIN_URL = /^(https?:\/\/|\/(?![/\\]))[^\s"'<>]*$/
 const LINES = 'border-y-[length:var(--border-width,0.0625rem)] border-(--border)'
 /** The corners grow with the window, 16 to 30 px; what is inside stays inside them. */
 const CREST = 'rounded-t-[clamp(1rem,1.578vw,1.875rem)] overflow-clip'
+const INSET =
+  'mx-2! overflow-clip rounded-[calc(var(--radius)*2)] border-[length:var(--border-width,0.0625rem)] border-solid border-(--border) md:mx-3!'
 const UNDERLAP =
   "after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-[clamp(1rem,1.578vw,1.875rem)] after:bg-(--background) after:content-['']"
 /** Review cards are the only articles a section draws. */
@@ -58,6 +62,7 @@ export default function KitSection({
   minHeight,
   lines,
   crest,
+  inset,
   underlap,
   needsReviews,
   editing,
@@ -65,7 +70,12 @@ export default function KitSection({
 }: KitSectionProps) {
   // Render logic
   const box = schemeBox(scheme)
-  const wrap = [box.className, needsReviews && !editing ? WITH_REVIEWS : '', crest ? CREST : '']
+  const wrap = [
+    box.className,
+    needsReviews && !editing ? WITH_REVIEWS : '',
+    crest ? CREST : '',
+    inset ? INSET : '',
+  ]
   const url = backdrop?.url && PLAIN_URL.test(backdrop.url) ? backdrop.url : null
   const sky = stars ? <KitStarField /> : null
   const dim = Math.max(0, Math.min(90, Number(wash) || 0)) / 100

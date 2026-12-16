@@ -3,11 +3,14 @@ import KitHeadline, { type KitHeadlineProps } from '../components/blocks-kit/kit
 import KitOrbit, { type KitOrbitProps } from '../components/blocks-kit/kit-orbit'
 import KitOrbitItem, { type KitOrbitItemProps } from '../components/blocks-kit/kit-orbit-item'
 import { blocksKitContent as copy } from '../data/blocks-kit'
+import { blocksThemeContent } from '../data/blocks-theme'
 import type { ProductLoader } from '../puck-config'
 import type { CardProduct } from '../types'
 import { C, kf, kitBlock, L, num, segments, text } from './blocks-kit-fields'
 import { BLOCKS_IN_GROUPS } from './blocks-theme-fields'
 import type { SingleProductLoader } from './library'
+
+const tf = blocksThemeContent.fields
 
 /** How many of a collection's products one place chooses from. */
 const CHOICE = 40
@@ -141,6 +144,13 @@ export function blocksKitOrbit(loaders: {
           segments(kf.size, [
             ['big', kf.big],
             ['medium', kf.medium],
+          ]),
+        ),
+        // Added later with no default: a headline saved before it draws the same.
+        look: L(
+          segments(tf.headingLook, [
+            ['tight', tf.tight],
+            ['tightLarge', tf.tightLarge],
           ]),
         ),
       },

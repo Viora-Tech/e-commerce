@@ -1,11 +1,15 @@
 import type { ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+import KitHeadline from '../src/components/blocks-kit/kit-headline'
+import KitPostCard from '../src/components/blocks-kit/kit-post-card'
 import KitSection, { type KitSectionProps } from '../src/components/blocks-kit/kit-section'
+import KitTabsHeading from '../src/components/blocks-kit/kit-tabs-heading'
 import BlocksButton from '../src/components/blocks-theme/blocks-button'
 import BlocksGrid from '../src/components/blocks-theme/blocks-grid'
 import BlocksGroup from '../src/components/blocks-theme/blocks-group'
 import BlocksHeading from '../src/components/blocks-theme/blocks-heading'
+import BlocksIcon from '../src/components/blocks-theme/blocks-icon'
 import BlocksImage from '../src/components/blocks-theme/blocks-image'
 
 const draw = (node: ReactElement) => renderToStaticMarkup(node)
@@ -84,5 +88,25 @@ describe('the Waimers base look', () => {
       expect(html).toContain('h-12!')
     }
     expect(draw(<BlocksButton label="Shop" href="/" variant="default" />)).not.toContain('h-12!')
+  })
+
+  it('tints, tiles and insets only when asked', () => {
+    const icon = draw(<BlocksIcon icon="truck" />)
+    expect(icon).not.toMatch(/icon-tile|text-\(--primary\)/)
+    const tile = draw(<BlocksIcon icon="truck" tile accent />)
+    expect(tile).toContain('data-slot="icon-tile"')
+    expect(tile).toContain('text-(--primary)')
+    expect(draw(<KitPostCard content={content} />)).not.toContain('bg-(--muted)!')
+    expect(draw(<KitPostCard content={content} raised />)).toContain('bg-(--muted)!')
+  })
+
+  it('sets a tabs heading and a headline big and tight only when asked', () => {
+    const heading = draw(<KitTabsHeading text="Shop the range" />)
+    expect(heading).toContain('text-center')
+    expect(heading).not.toContain('clamp(')
+    const left = draw(<KitTabsHeading text="Shop the range" look="tight" alignment="left" />)
+    expect(left).toContain('text-left')
+    expect(left).toContain('clamp(')
+    expect(draw(<KitHeadline text="Find your [match]" words="" size="big" />)).toContain('2.5rem')
   })
 })

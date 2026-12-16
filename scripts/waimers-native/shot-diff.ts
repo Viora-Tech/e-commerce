@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * Side-by-side screenshots of Waimers' live theme and the "Waimers native (draft)" theme on the
+ * Side-by-side screenshots of Waimers' live theme and the "Waimers native v2" theme on the
  * LOCAL storefront, with a pixel diff per page and viewport, so a converted section can be held
  * to the live look. The draft is shown through a signed theme-preview token (the same grant the
  * admin's Preview button makes); nothing is written anywhere but the output folder.
@@ -9,11 +9,14 @@
  *     [--paths /,/pages/about] [--out <dir>] [--origin http://localhost:3100] \
  *     [--live-sel <css>] [--draft-sel <css>] [--theme <draft theme id>] \
  *     [--live-theme <theme id>] [--only desktop|phone] [--keep-fixed] [--motion] \
- *     [--no-media] [--dark]
+ *     [--no-media] [--dark] [--light] [--sections [key,key]]
  *
  * The live side is the local copy of the theme live on www.waimers.in ("Live copy (Zero Drift)",
  * made by import-live.ts): as published when it is the store's live theme,
  * else through its own preview token (locally another theme may be published).
+ * `--light`: as a shopper who picked the light theme; without it both sides are dark.
+ * `--sections`: one figure and picture set for every converted section on the page (or the named
+ * ones), from one load of each side.
  * `--live-sel` / `--draft-sel` shoot one element instead of the whole page (a section: the
  * imported theme's `#shopify-section-…` box on the live side, the native section's
  * `[data-block-id="…"]` on the draft side). Prints the share of pixels that differ; writes
@@ -27,9 +30,11 @@ import { signThemePreviewToken } from '@commerce/core'
 import { createDb, store, theme } from '@commerce/db'
 import { eq } from 'drizzle-orm'
 import { type Browser, chromium, type Page } from 'playwright'
+import { COPY_NAME, NATIVE_NAME, STORE_SLUG } from './theme'
 
-const DRAFT_NAME = 'Waimers native (draft)'
-const LIVE_NAME = 'Live copy (Zero Drift)'
+/** A converted section's block id, before its Liquid key (convert-home.ts). */
+const TWIN = 'KitSection-wm-'
+
 const VIEWPORTS = [
   { name: 'desktop', width: 1440, height: 900 },
   { name: 'phone', width: 390, height: 844 },
@@ -76,10 +81,13 @@ async function still(page: Page) {
  */
 const NO_MEDIA_CSS = `img,video,picture,canvas,iframe{visibility:hidden!important}`
 
-async function shoot(page: Page, url: string, selector: string | null): Promise<Buffer> {
+async function open(page: Page, url: string) {
   await page.goto(url, { waitUntil: 'networkidle', timeout: 90_000 })
   await still(page)
   if (process.argv.includes('--no-media')) await page.addStyleTag({ content: NO_MEDIA_CSS })
+}
+
+async function shoot(page: Page, selector: string | null): Promise<Buffer> {
   if (selector) {
     const el = page.locator(selector).first()
     // The sticky header slides over a section scrolled into view, at a different spot each side;
@@ -156,21 +164,39 @@ async function diff(browser: Browser, a: Buffer, b: Buffer) {
   return result
 }
 
+/** What `--sections` names; every section when the flag stands alone. */
+function wantedSections(): string[] | null {
+  const at = process.argv.indexOf('--sections')
+  if (at < 0) return null
+  const named = process.argv[at + 1]
+  return named && !named.startsWith('--') ? named.split(',') : []
+}
+
+/** Every converted section on the draft page open now, by its Liquid key. */
+const convertedKeys = (page: Page) =>
+  page.evaluate(
+    (prefix) =>
+      Array.from(document.querySelectorAll<HTMLElement>(`[data-block-id^="${prefix}"]`)).map((el) =>
+        (el.dataset.blockId ?? '').slice(prefix.length),
+      ),
+    TWIN,
+  )
+
 /** The store, the draft theme and the theme to hold it to (`published`: no preview token needed). */
 async function themeIds() {
   const env = loadEnv(process.env)
   const db = createDb(env.DATABASE_URL_OWNER)
-  const [s] = await db.select({ id: store.id }).from(store).where(eq(store.slug, 'waimers'))
+  const [s] = await db.select({ id: store.id }).from(store).where(eq(store.slug, STORE_SLUG))
   if (!s) throw new Error('shot-diff: no waimers store')
   const themes = await db
     .select({ id: theme.id, name: theme.name, role: theme.role })
     .from(theme)
     .where(eq(theme.storeId, s.id))
-  const draft = arg('theme', '') || themes.find((t) => t.name === DRAFT_NAME)?.id
+  const draft = arg('theme', '') || themes.find((t) => t.name === NATIVE_NAME)?.id
   if (!draft) throw new Error('shot-diff: run seed-draft.ts --apply first')
   const liveId = arg('live-theme', '')
-  const live = themes.find((t) => (liveId ? t.id === liveId : t.name === LIVE_NAME))
-  if (!live) throw new Error(`shot-diff: no theme "${liveId || LIVE_NAME}"`)
+  const live = themes.find((t) => (liveId ? t.id === liveId : t.name === COPY_NAME))
+  if (!live) throw new Error(`shot-diff: no theme "${liveId || COPY_NAME}"`)
   return { storeId: s.id, draft, live: live.id, published: live.role === 'main' }
 }
 
@@ -186,6 +212,7 @@ async function main() {
     signThemePreviewToken({ secret: settingsSecret(), storeId: ids.storeId, themeId })
   const token = preview(ids.draft)
   const only = arg('only', '')
+  const wanted = wantedSections()
 
   const browser = await chromium.launch()
   for (const vp of VIEWPORTS.filter((v) => !only || v.name === only)) {
@@ -202,6 +229,8 @@ async function main() {
     await ctx.addCookies([
       { name: 'wc_consent', value: `a1m1.v9.t${Math.floor(Date.now() / 1000)}`, url: origin },
     ])
+    if (process.argv.includes('--light'))
+      await ctx.addInitScript(() => localStorage.setItem('glide-theme', 'light'))
     const page = await ctx.newPage()
     for (const path of paths) {
       const name = `${path.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'home'}-${vp.name}`
@@ -209,17 +238,45 @@ async function main() {
       // The draft visit keeps its preview in a cookie: drop it, so the live side is the live theme.
       await ctx.clearCookies({ name: 'wc_theme_preview' })
       const livePath = ids.published ? path : `${path}${sep}theme-preview=${preview(ids.live)}`
-      const live = await shoot(page, `${origin}${livePath}`, liveSel)
+      const draftPath = `${path}${sep}theme-preview=${token}`
+      const report = async (label: string, live: Buffer, draft: Buffer) => {
+        const d = await diff(browser, live, draft)
+        writeFileSync(join(out, `${label}-live.png`), live)
+        writeFileSync(join(out, `${label}-draft.png`), draft)
+        writeFileSync(
+          join(out, `${label}-diff.png`),
+          Buffer.from(d.png.split(',')[1] ?? '', 'base64'),
+        )
+        const pct = (d.share * 100).toFixed(2)
+        console.log(
+          `${label}: ${pct}% of pixels differ (live ${d.size[0]}x${d.size[1]}, draft ${d.size[2]}x${d.size[3]})`,
+        )
+      }
+      if (!wanted) {
+        await open(page, `${origin}${livePath}`)
+        const live = await shoot(page, liveSel)
+        await ctx.clearCookies({ name: 'wc_theme_preview' })
+        await open(page, `${origin}${draftPath}`)
+        await report(name, live, await shoot(page, draftSel))
+        continue
+      }
+      // The draft first: it says which sections there are.
+      await open(page, `${origin}${draftPath}`)
+      const keys = (await convertedKeys(page)).filter((k) => !wanted.length || wanted.includes(k))
+      const drafts = new Map<string, Buffer>()
+      for (const k of keys) {
+        const twin = `[data-block-id="${TWIN}${k}"]`
+        if (await page.locator(twin).first().isVisible()) drafts.set(k, await shoot(page, twin))
+      }
       await ctx.clearCookies({ name: 'wc_theme_preview' })
-      const draft = await shoot(page, `${origin}${path}${sep}theme-preview=${token}`, draftSel)
-      const d = await diff(browser, live, draft)
-      writeFileSync(join(out, `${name}-live.png`), live)
-      writeFileSync(join(out, `${name}-draft.png`), draft)
-      writeFileSync(join(out, `${name}-diff.png`), Buffer.from(d.png.split(',')[1] ?? '', 'base64'))
-      const pct = (d.share * 100).toFixed(2)
-      console.log(
-        `${name}: ${pct}% of pixels differ (live ${d.size[0]}x${d.size[1]}, draft ${d.size[2]}x${d.size[3]})`,
-      )
+      await open(page, `${origin}${livePath}`)
+      for (const k of keys) {
+        const box = `[id="shopify-section-${k}"], [id^="shopify-section-"][id$="__${k}"]`
+        const draft = drafts.get(k)
+        if (!draft || !(await page.locator(box).first().isVisible()))
+          console.log(`${name}-${k}: not shown on the ${draft ? 'live' : 'draft'} side`)
+        else await report(`${name}-${k}`, await shoot(page, box), draft)
+      }
     }
     await ctx.close()
   }

@@ -8,7 +8,17 @@
  *
  * Sizes from `section-drops-teaser.css`: cards 16 px apart, 24 by 32 px inside, 8 px between rows.
  */
-import { type Ctx, type LiquidProps, type Node, para, px, scheme } from './kit'
+import {
+  button,
+  type Ctx,
+  kicker,
+  type LiquidProps,
+  type Node,
+  para,
+  scheme,
+  space,
+  title,
+} from './kit'
 
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
 
@@ -28,18 +38,14 @@ function card({ n, t }: Ctx, s: Record<string, unknown>, first: boolean): Node {
       justify: 'between',
       height: 'fill',
       padding: { top: 24, bottom: 24, left: 32, right: 32 },
-      borderStyle: 'solid',
-      borderWidth: 1,
-      stripe: true,
+      surface: 'card',
       // The theme's light on the next drop, the first card.
       beam: first,
     },
     [
       n('BlocksGroup', { _name: 'Words', gap: 8 }, [
-        ...(text(s.period)
-          ? [n('BlocksText', { body: para(text(s.period)), look: 'caption' })]
-          : []),
-        ...(title ? [n('BlocksHeading', { text: title, size: 'h4' })] : []),
+        ...(text(s.period) ? [n('BlocksText', { body: para(text(s.period)), look: 'small' })] : []),
+        ...(title ? [n('BlocksHeading', { text: title, size: 'h3', look: 'tight' })] : []),
         ...(text(s.text) ? [n('BlocksText', { body: para(text(s.text)), look: 'compact' })] : []),
       ]),
       n(
@@ -89,8 +95,8 @@ export function dropsTeaser(p: LiquidProps, ctx: Ctx): Node {
       direction: 'column',
       gap: 32,
       contentWidth: 'wide',
-      paddingTop: px(p.padding_top, 64),
-      paddingBottom: px(p.padding_bottom, 64),
+      paddingTop: space(p.padding_top, 64),
+      paddingBottom: space(p.padding_bottom, 64),
     },
     [
       n(
@@ -98,20 +104,14 @@ export function dropsTeaser(p: LiquidProps, ctx: Ctx): Node {
         { _name: 'Heading', direction: 'row', align: 'end', justify: 'between', gap: 24 },
         [
           n('BlocksGroup', { _name: 'Title', gap: 8, mobileWidth: 'fill' }, [
-            ...(eyebrow
-              ? [n('BlocksText', { body: para(eyebrow), look: 'eyebrow', tone: 'accent' })]
-              : []),
-            ...(heading ? [n('BlocksHeading', { text: heading, size: 'h2' })] : []),
+            ...(eyebrow ? [kicker(ctx, eyebrow)] : []),
+            ...(heading ? [title(ctx, heading)] : []),
           ]),
           ...(link
             ? [
-                n('BlocksButton', {
+                button(ctx, 'quiet', {
                   label: text(p.roadmap_label) || 'Full roadmap',
                   href: link,
-                  variant: 'line',
-                  size: 'large',
-                  caps: true,
-                  phoneFull: true,
                 }),
               ]
             : []),

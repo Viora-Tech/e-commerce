@@ -5,7 +5,7 @@
  * Sizes from `section-newsletter.css`: 40 px above and below the card's content and 48 px beside
  * it (32 on a phone), the two halves up to 560 px wide and 32 px apart, 12 px between lines.
  */
-import { type Ctx, type LiquidProps, type Node, para, px, scheme } from './kit'
+import { type Ctx, type LiquidProps, type Node, para, scheme, space, title } from './kit'
 
 const text = (v: unknown) =>
   (typeof v === 'string' ? v : '')
@@ -26,9 +26,9 @@ export function newsletter(p: LiquidProps, ctx: Ctx): Node {
     {
       direction: 'column',
       contentWidth: 'wide',
-      paddingTop: px(p.padding_top, 32),
+      paddingTop: space(p.padding_top, 32),
       // Nothing under it on a phone, where the footer starts with space of its own.
-      paddingBottom: { mobile: 0, tablet: px(p.padding_bottom, 32) },
+      paddingBottom: { mobile: 0, tablet: space(p.padding_bottom, 32) },
     },
     [
       n(
@@ -36,6 +36,8 @@ export function newsletter(p: LiquidProps, ctx: Ctx): Node {
         {
           _name: 'Card',
           scheme: scheme(p),
+          surface: 'panel',
+          glow: 'right',
           direction: 'row',
           stackOnPhone: true,
           align: 'center',
@@ -64,13 +66,13 @@ export function newsletter(p: LiquidProps, ctx: Ctx): Node {
                 ? [
                     n('BlocksText', {
                       body: para(eyebrow),
-                      look: 'overline',
+                      look: 'eyebrow',
                       tone: 'tint',
                       dot: true,
                     }),
                   ]
                 : []),
-              ...(heading ? [n('BlocksHeading', { text: heading, size: 'h2' })] : []),
+              ...(heading ? [title(ctx, heading)] : []),
               ...(words ? [n('BlocksText', { body: para(words), look: 'lead' })] : []),
             ],
           ),

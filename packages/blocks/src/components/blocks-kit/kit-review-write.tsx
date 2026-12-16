@@ -9,7 +9,7 @@ import { WRITE } from './review-styles'
 export type KitReviewWriteProps = {
   id?: string | undefined
   label: string
-  variant: 'dark' | 'line'
+  variant: 'dark' | 'line' | 'raised' | 'quiet'
   caps: boolean
   phoneFull: boolean
   /** The pop-up's question. */

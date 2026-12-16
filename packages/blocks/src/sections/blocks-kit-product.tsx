@@ -70,6 +70,8 @@ export function blocksKitProduct(load: ProductDetailLoader | undefined) {
             ['dark', kf.dark],
             ['line', kf.outlined],
             ['link', kf.text],
+            ['raised', kf.raised],
+            ['quiet', kf.quiet],
           ]),
         ),
         size: L(

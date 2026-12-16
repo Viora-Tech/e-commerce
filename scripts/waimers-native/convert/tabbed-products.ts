@@ -5,7 +5,7 @@
  * Sizes from `section-tabbed-products.css`: heading 24 px over the tabs, tabs 32 px over the
  * grid, grid gaps 24 (rows) and 16 (columns), the button 40 px below.
  */
-import { type Ctx, type LiquidProps, type Node, px, scheme } from './kit'
+import { button, type Ctx, type LiquidProps, type Node, px, scheme, space, title } from './kit'
 import { productCard } from './product-card'
 
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
@@ -31,13 +31,9 @@ const tab = (ctx: Ctx, p: LiquidProps, s: Record<string, unknown>, first: boolea
       [productCard(ctx, { hideBrand: !first })],
     ),
     ctx.n('BlocksGroup', { direction: 'column', align: 'center', mobileWidth: 'fill' }, [
-      ctx.n('BlocksButton', {
+      button(ctx, 'quiet', {
         label: ctx.t('sections.tabbed_products.view_all') || 'View all',
         href: `/collections/${handle}`,
-        variant: 'line',
-        size: 'large',
-        caps: true,
-        phoneFull: true,
       }),
     ]),
   ])
@@ -48,7 +44,7 @@ export function tabbedProducts(p: LiquidProps, ctx: Ctx): Node {
   const tabs = (p.blocks ?? [])
     .map((b, i) => tab(ctx, p, b.settings, i === 0))
     .filter((x): x is Node => !!x)
-  const title = p.heading_follows_tab === false ? 'BlocksHeading' : 'KitTabsHeading'
+  const fixed = p.heading_follows_tab === false
   return ctx.n(
     'KitSection',
     {
@@ -56,15 +52,22 @@ export function tabbedProducts(p: LiquidProps, ctx: Ctx): Node {
       direction: 'column',
       gap: 24,
       contentWidth: 'wide',
-      paddingTop: px(p.padding_top, 64),
-      paddingBottom: px(p.padding_bottom, 64),
+      paddingTop: space(p.padding_top, 64),
+      paddingBottom: space(p.padding_bottom, 64),
     },
     [
-      ...(heading ? [ctx.n(title, { text: heading, size: 'h2' })] : []),
+      ...(heading
+        ? [
+            fixed
+              ? title(ctx, heading)
+              : ctx.n('KitTabsHeading', { text: heading, look: 'tight', alignment: 'left' }),
+          ]
+        : []),
       ctx.n(
         'KitTabs',
         {
-          alignment: p.align === 'left' ? 'left' : 'center',
+          // Live keeps every heading and row of tabs at the left, whatever the section says.
+          alignment: 'left',
           look: 'outline',
           gap: 32,
           enter: true,

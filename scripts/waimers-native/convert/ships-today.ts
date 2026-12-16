@@ -9,7 +9,7 @@
  * Spacing from `section-ships-today.css`: 32 px column gap plus the dot's 4 px and its 16 + 8 px
  * after it (desktop); 12 px above and below the 14 px line (12 and 10 here: the Text block's line is 2 px taller and sits its words 1 px higher).
  */
-import { type Ctx, type LiquidProps, type Node, para, px, scheme } from './kit'
+import { type Ctx, type LiquidProps, type Node, para, scheme, space } from './kit'
 
 const ICONS: Record<string, string> = {
   payment: 'card',
@@ -27,17 +27,15 @@ const ICONS: Record<string, string> = {
  * Icon block's small size is 20 px where the theme draws 18, so the gap is 6 px, not 8, to keep
  * the words where the theme puts them.
  */
-const fact = (ctx: Ctx, iconColour: string, icon: string, body: string, tone: 'muted' | 'full') =>
+const fact = (ctx: Ctx, icon: string, body: string, tone: 'muted' | 'full') =>
   ctx.n('BlocksGroup', { direction: 'row', align: 'center', gap: 6, stackOnPhone: false }, [
-    ctx.n('BlocksIcon', { icon, size: 'small', label: '', colours: { text: iconColour } }),
+    ctx.n('BlocksIcon', { icon, size: 'small', label: '', accent: true, tile: true }),
     ctx.n('BlocksText', { body, tone }),
   ])
 
 export function shipsToday(p: LiquidProps, ctx: Ctx): Node {
   const lead = ctx.t('sections.ships_today.before').replace('{{ time }}', '…')
   const count = ctx.t('sections.ships_today.count').replace('{{ count }}', '{count}')
-  const c = ctx.colours(scheme(p))
-  const brand = c.button ?? ''
   return ctx.n(
     'KitSection',
     {
@@ -50,14 +48,14 @@ export function shipsToday(p: LiquidProps, ctx: Ctx): Node {
       separator: 'dot',
       scrollOnPhone: true,
       gap: 60,
-      paddingTop: px(p.padding_top) + 12,
-      paddingBottom: px(p.padding_bottom) + 10,
+      paddingTop: space(p.padding_top) + 12,
+      paddingBottom: space(p.padding_bottom) + 10,
       lines: true,
     },
     [
       // The lead line: Countdown's strip look (bold until the cut-off, soft after, as the theme).
       ctx.n('BlocksGroup', { direction: 'row', align: 'center', gap: 6, stackOnPhone: false }, [
-        ctx.n('BlocksIcon', { icon: 'clock', size: 'small', label: '', colours: { text: brand } }),
+        ctx.n('BlocksIcon', { icon: 'clock', size: 'small', label: '', accent: true, tile: true }),
         ctx.n('KitCountdown', {
           mode: 'daily',
           cutoffHour: typeof p.cutoff_hour === 'number' ? p.cutoff_hour : 12,
@@ -81,7 +79,6 @@ export function shipsToday(p: LiquidProps, ctx: Ctx): Node {
       ...(p.blocks ?? []).map((b) =>
         fact(
           ctx,
-          brand,
           ICONS[String(b.settings.icon)] ?? 'check',
           para(String(b.settings.text ?? '')),
           'muted',

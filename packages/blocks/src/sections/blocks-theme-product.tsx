@@ -18,6 +18,7 @@ import BlocksProductProvider from '../components/blocks-theme/blocks-product-pro
 import BlocksSectionFrame, {
   type BlocksSectionFrameProps,
 } from '../components/blocks-theme/blocks-section-frame'
+import { blocksThemeContent } from '../data/blocks-theme'
 import { blocksProductContent as pc } from '../data/blocks-theme-product'
 import { withImageVariants } from '../image-variants'
 import {
@@ -232,6 +233,7 @@ function productLeaves(): Configs {
               ['default', pc.fields.filled],
               ['outline', pc.fields.outline],
               ['dark', pc.fields.dark],
+              ['raised', blocksThemeContent.fields.raised],
             ]),
           ),
           showNotify: C(yesNo(pc.fields.showNotify)),
@@ -254,7 +256,11 @@ function productLeaves(): Configs {
         <BlocksPdpBuy
           showQuantity={showQuantity !== false}
           showBuyNow={showBuyNow !== false}
-          addStyle={addStyle === 'default' || addStyle === 'dark' ? addStyle : 'outline'}
+          addStyle={
+            addStyle === 'default' || addStyle === 'dark' || addStyle === 'raised'
+              ? addStyle
+              : 'outline'
+          }
           showNotify={showNotify === true}
           notifyHeading={notifyHeading as string}
           notifyText={notifyText as string}

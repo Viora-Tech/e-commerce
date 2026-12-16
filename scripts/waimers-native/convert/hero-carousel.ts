@@ -77,8 +77,8 @@ function slide(ctx: Ctx, p: LiquidProps, type: string, s: Settings, first: boole
       ? [
           n('BlocksButton', {
             label,
-            link: text(s[`cta${i}_link`]),
-            variant: i === 1 ? 'default' : 'outline',
+            href: text(s[`cta${i}_link`]),
+            variant: i === 1 ? 'raised' : 'quiet',
           }),
         ]
       : []
@@ -103,7 +103,7 @@ function slide(ctx: Ctx, p: LiquidProps, type: string, s: Settings, first: boole
     [
       ...(p.show_slide_counter !== false ? [n('KitSlideNumber')] : []),
       ...(meta ? [n('BlocksText', { body: para(meta), preset: 'h6' })] : []),
-      ...(heading ? [n('BlocksHeading', { text: heading, size: 'h1' })] : []),
+      ...(heading ? [n('BlocksHeading', { text: heading, size: 'h1', look: 'tight' })] : []),
       ...(subheading ? [n('BlocksText', { body: para(subheading) })] : []),
       ...(buttons.length
         ? [n('BlocksGroup', { _name: 'Buttons', direction: 'row', gap: 12, wrap: true }, buttons)]

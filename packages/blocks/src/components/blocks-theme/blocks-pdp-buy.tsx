@@ -16,7 +16,7 @@ type BlocksPdpBuyProps = {
   showQuantity?: boolean | undefined
   showBuyNow?: boolean | undefined
   /** Add to cart filled (the accent) or outlined (with Buy now filled). */
-  addStyle?: 'default' | 'outline' | 'dark' | undefined
+  addStyle?: 'default' | 'outline' | 'dark' | 'raised' | undefined
   /** Sold out: the Back in stock signup in place of the buttons, where the store has the app. */
   notifyHeading?: string | undefined
   notifyText?: string | undefined
@@ -26,7 +26,7 @@ type BlocksPdpBuyProps = {
 
 type State = 'idle' | 'added' | 'failed'
 
-const buttonClass = (look: 'default' | 'outline' | 'dark') =>
+const buttonClass = (look: 'default' | 'outline' | 'dark' | 'raised') =>
   `${BUTTON.base} ${look === 'dark' ? BUY.dark : BUTTON[look]} ${BK.focus}`
 
 const launching = (at: string | null | undefined) => (at ? Date.parse(at) > Date.now() : false)
@@ -133,7 +133,8 @@ export default function BlocksPdpBuy({
           ? product.preorder.buttonLabel
           : copy.ui.addToCart
   const cap = quantityCap(variant, preorder)
-  const dark = addStyle === 'dark'
+  /** The tall looks: icons in place of signs, and a cart on the button. */
+  const dark = addStyle === 'dark' || addStyle === 'raised'
   const step = dark ? `${BUY.step} ${BUY.stepTall}` : BUY.step
 
   return signup ? (

@@ -6,7 +6,7 @@ import KitPosts, { type KitPostsProps } from '../components/blocks-kit/kit-posts
 import type { ShownPost } from '../components/blocks-kit/post-scope'
 import { blocksKitContent as copy } from '../data/blocks-kit'
 import type { CardArticle } from '../types'
-import { C, kf, kitBlock, L, num, segments, text } from './blocks-kit-fields'
+import { C, kf, kitBlock, L, num, segments, text, yesNo } from './blocks-kit-fields'
 import { BLOCKS_IN_GROUPS } from './blocks-theme-fields'
 
 /** As many posts as the store hands out at once. */
@@ -108,6 +108,7 @@ export function blocksKitPosts(loadArticles: ArticleLoader | undefined) {
           label: kf.content,
           allow: ['KitPostText', ...BLOCKS_IN_GROUPS],
         }),
+        raised: L(yesNo(kf.raised)),
       },
       { content: [] },
       (p) => <KitPostCard {...(p as unknown as KitPostCardProps)} />,

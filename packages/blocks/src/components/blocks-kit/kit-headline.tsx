@@ -1,3 +1,4 @@
+import { headingType } from '../blocks-theme/blocks-look-styles'
 import KitRollingWord from './kit-rolling-word'
 import { HEADLINE } from './orbit-styles'
 
@@ -8,6 +9,8 @@ export type KitHeadlineProps = {
   /** Words the marked one changes through, with | between them. */
   words: string
   size: 'big' | 'medium'
+  /** Big and tight (`tight`, `tightLarge`), in place of the size. */
+  look?: string | undefined
 }
 
 /** "Find your [match] now" as before, marked and after; no brackets, no mark. */
@@ -19,7 +22,7 @@ const partsOf = (text: string) => {
 }
 
 /** A heading with one word marked in the accent colour, which can roll through other words. */
-export default function KitHeadline({ id, text, words, size }: KitHeadlineProps) {
+export default function KitHeadline({ id, text, words, size, look }: KitHeadlineProps) {
   // Early returns
   if (!text.trim()) return null
 
@@ -31,7 +34,7 @@ export default function KitHeadline({ id, text, words, size }: KitHeadlineProps)
     <h2
       data-block-id={id}
       data-heading-no-mask=""
-      className={`${HEADLINE.box} ${HEADLINE.size[size] ?? HEADLINE.size.big}`}
+      className={`${HEADLINE.box} ${look ? headingType('h2', look) : (HEADLINE.size[size] ?? HEADLINE.size.big)}`}
     >
       {before}
       {mark ? (

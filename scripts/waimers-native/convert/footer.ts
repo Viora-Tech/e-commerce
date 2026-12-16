@@ -6,7 +6,7 @@
  * Sizes from `section-footer.css`: 64 px above (40 on a phone), cards 16 px apart, 40 px to the
  * line under them and 48 around the columns, six columns 32 px apart with About us two wide.
  */
-import { type Ctx, type LiquidProps, type Node, para, scheme } from './kit'
+import { type Ctx, type LiquidProps, type Node, para, safeText, scheme } from './kit'
 import { themeLogo } from './logo'
 import { socialLinks } from './social-links'
 
@@ -42,14 +42,18 @@ function helpCard({ n }: Ctx, s: Settings): Node {
       align: 'center',
       gap: 16,
       width: 'fill',
-      borderStyle: 'solid',
+      surface: 'card',
       padding: { top: 16, bottom: 16, left: 24, right: 24 },
       ...(link ? { link, hover: 'lift', newTab: /^https?:/.test(link) } : {}),
     },
     [
       n('BlocksIcon', { icon: ICONS[text(s.icon)] ?? 'question', size: 'small', disc: true }),
       n('BlocksGroup', { _name: 'Words', gap: 2, width: 'fill', mobileWidth: 'fill' }, [
-        n('BlocksText', { body: para(text(s.title)), look: 'cardTitle', tone: 'full' }),
+        n('BlocksText', {
+          body: `<p><strong>${safeText(text(s.title))}</strong></p>`,
+          look: 'compact',
+          tone: 'full',
+        }),
         n('BlocksText', { body: para(text(s.text)), look: 'cardText' }),
       ]),
       ...(link ? [n('BlocksIcon', { icon: 'chevronRight', size: 'small' })] : []),
@@ -97,8 +101,7 @@ export function footer(p: LiquidProps, ctx: Ctx): Node {
   const blocks = p.blocks ?? []
   const of = (type: string) => blocks.filter((b) => b.type === type).map((b) => b.settings)
   const cards = of('help_card')
-  if (scheme(p) && scheme(p) !== 'scheme-1')
-    throw new Error("convert: only a Footer in the page's own colours is built")
+  if (scheme(p)) throw new Error("convert: only a Footer in the page's own colours is built")
   return n(
     'BlocksFooter',
     { direction: 'column', gap: 0, contentWidth: 'wide', paddingTop: 0, paddingBottom: 0 },

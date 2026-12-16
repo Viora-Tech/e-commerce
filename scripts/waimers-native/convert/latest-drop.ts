@@ -6,7 +6,7 @@
  * Sizes from `section-latest-drop.css`: 80 px above and below inside the section's own padding, the
  * picture 58 % of the row, 48 px between the two halves, 16 px between the rows of the right one.
  */
-import { type Ctx, type LiquidProps, type Node, para, px, safeText, scheme } from './kit'
+import { type Ctx, kicker, type LiquidProps, type Node, para, safeText, scheme, space } from './kit'
 
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
 
@@ -21,11 +21,10 @@ function spec({ n }: Ctx, s: Record<string, unknown>): Node | null {
       _name: label || 'Fact',
       gap: 2,
       padding: { top: 8, bottom: 8, left: 16, right: 16 },
-      borderStyle: 'solid',
-      borderWidth: 1,
+      surface: 'card',
     },
     [
-      ...(label ? [n('BlocksText', { body: para(label), look: 'caption' })] : []),
+      ...(label ? [n('BlocksText', { body: para(label), look: 'small' })] : []),
       ...(value ? [n('BlocksText', { body: para(value), tone: 'full' })] : []),
     ],
   )
@@ -33,7 +32,7 @@ function spec({ n }: Ctx, s: Record<string, unknown>): Node | null {
 
 export function latestDrop(p: LiquidProps, ctx: Ctx): Node {
   const { n } = ctx
-  const kicker = text(p.kicker)
+  const over = text(p.kicker)
   const blurb = text(p.blurb)
   const deadline = text(p.deadline)
   const cta = text(p.cta_label)
@@ -41,7 +40,7 @@ export function latestDrop(p: LiquidProps, ctx: Ctx): Node {
   const moreLink = text(p.secondary_link)
   const specs = (p.blocks ?? []).map((b) => spec(ctx, b.settings)).filter((x): x is Node => !!x)
   const details = [
-    ...(kicker ? [n('BlocksText', { body: para(kicker), look: 'caption' })] : []),
+    ...(over ? [kicker(ctx, over)] : []),
     n('BlocksProductTitle', { size: 'heading', level: 'h2' }),
     n('BlocksProductPrice', { showSaving: false, showTaxNote: false, plain: true }),
     ...(blurb ? [n('BlocksText', { body: blurb, look: 'reading' })] : []),
@@ -73,9 +72,7 @@ export function latestDrop(p: LiquidProps, ctx: Ctx): Node {
           ? [
               n('KitProductLink', {
                 label: cta,
-                variant: 'dark',
-                size: 'large',
-                caps: true,
+                variant: 'raised',
                 phoneFull: true,
               }),
             ]
@@ -96,8 +93,8 @@ export function latestDrop(p: LiquidProps, ctx: Ctx): Node {
       scheme: scheme(p),
       direction: 'column',
       contentWidth: 'wide',
-      paddingTop: px(p.padding_top),
-      paddingBottom: px(p.padding_bottom),
+      paddingTop: space(p.padding_top),
+      paddingBottom: space(p.padding_bottom),
     },
     [
       n('KitProduct', { productHandle: text(p.product) }, [

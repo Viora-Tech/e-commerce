@@ -8,7 +8,7 @@
  * opens the theme's own profile address when it has none typed, as in the theme. The theme's purple
  * glow stands in only where there is no picture, so the conversion stops there.
  */
-import { type Ctx, type LiquidProps, type Node, para, px, scheme } from './kit'
+import { button, type Ctx, type LiquidProps, type Node, para, px, scheme } from './kit'
 
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
 /** The theme's icon names in the Blocks icon set. */
@@ -19,7 +19,7 @@ const ICONS: Record<string, string> = {
   guaranteed: 'verified',
 }
 
-function perk({ n }: Ctx, s: Record<string, unknown>, accent: string): Node {
+function perk({ n }: Ctx, s: Record<string, unknown>): Node {
   const title = text(s.title)
   const words = text(s.text)
   return n('BlocksGroup', { _name: title || 'Perk', gap: 0 }, [
@@ -32,7 +32,7 @@ function perk({ n }: Ctx, s: Record<string, unknown>, accent: string): Node {
           icon: ICONS[text(s.icon)] ?? 'check',
           size: 'small',
           label: '',
-          colours: { text: accent },
+          accent: true,
         }),
         ...(title ? [n('BlocksText', { body: para(title), look: 'label', tone: 'full' })] : []),
         ...(words ? [n('BlocksText', { body: para(words), look: 'compact' })] : []),
@@ -49,18 +49,17 @@ export function discordCta(p: LiquidProps, ctx: Ctx): Node {
   if (!picture?.url) throw new Error('convert: the Community invite needs its picture')
   const href = text(p.button_url) || text(setting('social_discord'))
   const label = text(p.button_label)
-  const accent = ctx.colours(scheme(p)).button ?? ''
   const line = (v: unknown, props: Record<string, unknown>) =>
     text(v) ? [n('BlocksText', { body: para(text(v)), ...props })] : []
   return n(
     'KitSection',
     {
       scheme: scheme(p),
-      crest: true,
       stars: true,
       backdrop: { url: picture.url, alt: '' },
       wash: px(p.overlay_opacity, 50),
       washTone: 'page',
+      inset: true,
       direction: 'column',
       align: 'center',
       contentWidth: 'wide',
@@ -85,13 +84,14 @@ export function discordCta(p: LiquidProps, ctx: Ctx): Node {
             n('BlocksGroup', { _name: 'Mark', padding: { top: 0, bottom: 8, left: 0, right: 0 } }, [
               n('BlocksIcon', { icon: 'discord', label: '', plate: true, dot: true }),
             ]),
-            ...line(p.eyebrow, { look: 'overline', tone: 'tint', alignment: 'center' }),
+            ...line(p.eyebrow, { look: 'eyebrow', tone: 'tint', alignment: 'center' }),
             ...(text(p.heading)
               ? [
-                  n('BlocksGroup', { _name: 'Heading', maxWidth: 336 }, [
+                  n('BlocksGroup', { _name: 'Heading', maxWidth: 720 }, [
                     n('BlocksHeading', {
                       text: text(p.heading),
                       size: 'h2',
+                      look: 'tight',
                       alignment: 'center',
                     }),
                   ]),
@@ -103,20 +103,15 @@ export function discordCta(p: LiquidProps, ctx: Ctx): Node {
             n(
               'BlocksGrid',
               { columns: 4, phoneColumns: '1', gap: 32, phoneGap: 24 },
-              (p.blocks ?? []).map((b) => perk(ctx, b.settings, accent)),
+              (p.blocks ?? []).map((b) => perk(ctx, b.settings)),
             ),
           ]),
           n('BlocksGroup', { _name: 'Join', gap: 12, align: 'center', mobileWidth: 'fill' }, [
             ...(href && label
               ? [
-                  n('BlocksButton', {
+                  button(ctx, 'raised', {
                     label,
                     href,
-                    variant: 'default',
-                    size: 'large',
-                    caps: true,
-                    phoneFull: true,
-                    glow: true,
                     newTab: true,
                   }),
                 ]

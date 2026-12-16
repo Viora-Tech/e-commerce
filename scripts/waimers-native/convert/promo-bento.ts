@@ -1,11 +1,10 @@
 /**
  * Promo bento (`sections/promo-bento.liquid`): picture and clip tiles of different sizes on a
- * rounded panel in the section's own colour. One Mosaic of Tiles; each Tile holds its words.
+ * page itself. One Mosaic of Tiles; each Tile holds its words.
  *
- * Sizes from `section-promo-bento.css`: panel padding 40 px (16 on a phone), radius 16, rows of
- * 300 px, 16 px between tiles.
+ * Sizes from `section-promo-bento.css`: rows of 300 px, 12 px between tiles.
  */
-import { type Ctx, type LiquidProps, type Node, para, px } from './kit'
+import { type Ctx, type LiquidProps, type Node, para, space, title } from './kit'
 
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
 const url = (v: unknown, key = 'url') => text((v as Record<string, unknown> | null)?.[key])
@@ -33,7 +32,7 @@ function tile({ n }: Ctx, p: LiquidProps, s: Record<string, unknown>): Node {
     words
       ? [
           ...(eyebrow ? [n('BlocksText', { body: para(eyebrow), preset: 'h5' })] : []),
-          ...(title ? [n('BlocksHeading', { text: title, size: 'h3' })] : []),
+          ...(title ? [n('BlocksHeading', { text: title, size: 'h2', look: 'tightLarge' })] : []),
           ...(subtitle ? [n('BlocksText', { body: para(subtitle) })] : []),
         ]
       : [],
@@ -44,38 +43,33 @@ export function promoBento(p: LiquidProps, ctx: Ctx): Node {
   const { n } = ctx
   const heading = text(p.heading)
   const line = text(p.subheading)
-  const ground = ctx.colours(text(p.color_scheme)).background
   return n(
     'KitSection',
     {
       direction: 'column',
       contentWidth: 'wide',
-      paddingTop: px(p.padding_top, 64),
-      paddingBottom: px(p.padding_bottom, 64),
+      paddingTop: space(p.padding_top, 64),
+      paddingBottom: space(p.padding_bottom, 64),
     },
     [
       n(
         'BlocksGroup',
         {
-          _name: 'Panel',
+          _name: 'Words and tiles',
           gap: 32,
-          padding: { top: 40, bottom: 40, left: 40, right: 40 },
-          phonePadding: 16,
-          radius: '16',
-          colours: { background: ground },
         },
         [
           ...(heading || line
             ? [
                 n('BlocksGroup', { gap: 8 }, [
-                  ...(heading ? [n('BlocksHeading', { text: heading, size: 'h2' })] : []),
+                  ...(heading ? [title(ctx, heading)] : []),
                   ...(line ? [n('BlocksText', { body: para(line) })] : []),
                 ]),
               ]
             : []),
           n(
             'KitMosaic',
-            { rowHeight: 300, gap: 16 },
+            { rowHeight: 300, gap: 12 },
             (p.blocks ?? []).map((b) => tile(ctx, p, b.settings)),
           ),
         ],
