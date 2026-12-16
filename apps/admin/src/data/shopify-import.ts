@@ -214,6 +214,10 @@ export const shopifyImportContent = {
     } satisfies Record<AuthMode, string>,
     verified: 'Checked',
     disconnect: 'Disconnect',
+    disconnectTitle: 'Disconnect your Shopify store?',
+    disconnectBody:
+      'You need to connect it again before the next import. What you already imported stays here.',
+    disconnectFailed: 'Could not disconnect. Try again.',
     change: 'Change',
     changeIntro:
       'Connect again with the new details. The current connection keeps working until the new one is checked.',

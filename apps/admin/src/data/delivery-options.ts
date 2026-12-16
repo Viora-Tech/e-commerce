@@ -100,6 +100,9 @@ export const deliveryOptionsContent = {
     showName: 'Show the courier name to shoppers',
     showNameHelp: 'Off, checkout shows only the option, like "Standard", and Air or Surface.',
     remove: 'Remove setting',
+    removeTitle: 'Remove this route setting?',
+    removeBody:
+      'Its insurance and cost values are deleted, and the route goes back to the usual settings.',
   },
   options: {
     title: 'Delivery options',

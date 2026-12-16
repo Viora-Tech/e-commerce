@@ -115,6 +115,9 @@ export const socialSetupContent = {
       keysSaved: 'X keys saved',
       removeKeys: 'Remove keys',
       keysRemoved: 'X keys removed',
+      removeTitle: 'Remove your X keys?',
+      removeBody:
+        'The saved Client ID and Secret are deleted. You need to paste them again to use X.',
       connect: 'Connect X account',
       soon: 'Posting to X arrives soon. Your keys are saved and ready.',
       needKeys: 'Save your keys first.',

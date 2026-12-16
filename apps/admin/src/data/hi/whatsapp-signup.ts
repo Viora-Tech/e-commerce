@@ -23,6 +23,8 @@ export default [
     quality: 'क्वालिटी',
     connectedOn: 'जुड़ा',
     disconnect: 'हटाएं',
+    disconnectTitle: 'WhatsApp हटाएं?',
+    disconnectBody: 'जब तक आप इसे फिर से नहीं जोड़ते, ग्राहकों को आपकी दुकान से WhatsApp मैसेज नहीं मिलेंगे।',
     disconnected: 'WhatsApp हटा दिया',
     status: {
       active: 'चल रहा है',

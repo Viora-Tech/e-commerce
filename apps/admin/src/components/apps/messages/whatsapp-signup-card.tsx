@@ -3,6 +3,7 @@
 import { Button } from '@commerce/ui/shadcn/button'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
+import ConfirmDialog from '@/components/layout/confirm-dialog'
 import StatusChip from '@/components/layout/status-chip'
 import { whatsappSignupContent } from '@/data/whatsapp-signup'
 import { useCopy, useFormat } from '@/hooks/use-copy'
@@ -36,6 +37,7 @@ export default function WhatsappSignupCard() {
   const fmt = useFormat()
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const [busy, setBusy] = useState<Busy>('idle')
+  const [confirming, setConfirming] = useState(false)
 
   useEffect(() => {
     api.platformApps
@@ -167,7 +169,7 @@ export default function WhatsappSignupCard() {
             loading={busy === 'disconnecting'}
             type="button"
             variant="ghost"
-            onClick={handleDisconnect}
+            onClick={() => setConfirming(true)}
             disabled={busy !== 'idle'}
           >
             {copy.disconnect}
@@ -180,6 +182,15 @@ export default function WhatsappSignupCard() {
           <p className="text-caption text-muted-foreground">{copy.manual}</p>
         </>
       ) : null}
+      <ConfirmDialog
+        tone="destructive"
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={copy.disconnectTitle}
+        body={copy.disconnectBody}
+        confirmLabel={copy.disconnect}
+        onConfirm={handleDisconnect}
+      />
     </div>
   )
 }

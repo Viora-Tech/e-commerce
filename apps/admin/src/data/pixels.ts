@@ -66,6 +66,9 @@ export const pixelsContent = {
     testSent: 'Test event sent. Check Events Manager → Test events.',
     testFailed: (message: string) => `Meta refused the test event: ${message}`,
     tokenRemoved: 'Token removed. Only the browser pixel runs now.',
+    removeTokenTitle: 'Remove the token?',
+    removeTokenBody:
+      'Events stop going from our server and only the browser pixel runs. You need to paste the token again to turn it back on.',
     removeTitle: 'Remove this pixel?',
     removeBody:
       'The browser pixel stops loading and no more events are sent to it. Its event log is deleted.',

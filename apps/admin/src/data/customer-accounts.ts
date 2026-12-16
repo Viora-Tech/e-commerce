@@ -74,6 +74,10 @@ export const customerAccountsContent = {
     saved: 'App saved',
     remove: 'Remove my app',
     removed: 'App removed',
+    removeTitle: 'Remove your app?',
+    removeBody:
+      'Its saved keys are deleted and customers can no longer sign in this way until you set it up again.',
+    removeFailed: 'Could not remove the app. Try again.',
     failed: 'Could not save. Check every field and try again.',
     redirectLabel: 'Redirect address to add in your app',
     copy: 'Copy',

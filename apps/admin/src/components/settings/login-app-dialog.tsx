@@ -9,6 +9,7 @@ import { Textarea } from '@commerce/ui/shadcn/textarea'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import CopyField from '@/components/fields/copy-field'
+import ConfirmDialog from '@/components/layout/confirm-dialog'
 import FormDialog from '@/components/layout/form-dialog'
 import { customerAccountsContent, PROVIDER_COPY } from '@/data/customer-accounts'
 import { useCopy } from '@/hooks/use-copy'
@@ -44,6 +45,7 @@ export default function LoginAppDialog({
   const providers = useCopy(PROVIDER_COPY)
   const [values, setValues] = useState<Record<string, string>>(saved ?? {})
   const [busy, setBusy] = useState(false)
+  const [confirming, setConfirming] = useState(false)
 
   // Event handlers
   const handleSave = async () => {
@@ -69,6 +71,8 @@ export default function LoginAppDialog({
       toast.success(content.sheet.removed)
       onSaved()
       onOpenChange(false)
+    } catch (err) {
+      toast.error(errorText(err, content.sheet.removeFailed))
     } finally {
       setBusy(false)
     }
@@ -93,7 +97,7 @@ export default function LoginAppDialog({
       onSubmit={handleSave}
       secondaryAction={
         saved ? (
-          <Button type="button" variant="ghost" onClick={handleRemove} disabled={busy}>
+          <Button type="button" variant="ghost" onClick={() => setConfirming(true)} disabled={busy}>
             <Trash2 aria-hidden="true" />
             {content.sheet.remove}
           </Button>
@@ -146,6 +150,15 @@ export default function LoginAppDialog({
           })}
         </FieldGroup>
       </div>
+      <ConfirmDialog
+        tone="destructive"
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={content.sheet.removeTitle}
+        body={content.sheet.removeBody}
+        confirmLabel={content.sheet.remove}
+        onConfirm={handleRemove}
+      />
     </FormDialog>
   )
 }

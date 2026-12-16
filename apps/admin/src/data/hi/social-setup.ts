@@ -117,6 +117,9 @@ export default [
         keysSaved: 'X कीज़ सेव हुईं',
         removeKeys: 'कीज़ हटाएं',
         keysRemoved: 'X कीज़ हटाई गईं',
+        removeTitle: 'अपनी X कीज़ हटाएं?',
+        removeBody:
+          'सेव की गई Client ID और Secret मिट जाएंगी। X इस्तेमाल करने के लिए इन्हें फिर से डालना होगा।',
         connect: 'X अकाउंट जोड़ें',
         soon: 'X पर पोस्टिंग जल्द आ रही है। आपकी कीज़ सेव और तैयार हैं।',
         needKeys: 'पहले अपनी कीज़ सेव करें।',
