@@ -76,8 +76,8 @@ describe('the theme switch default', () => {
 
 describe('the amount on the tile', () => {
   it('is an estimate ("from") without the provider terms, in whole rupees', () => {
-    // ₹2,699 over 12 months is ₹224.92: shown as ₹225.
-    expect(lineFor(config, 269_900)).toEqual({ monthly: '₹225', estimate: true })
+    // ₹2,699 over 6 months, Snapmint's longest, is ₹449.83: shown as ₹450.
+    expect(lineFor(config, 269_900)).toEqual({ monthly: '₹450', estimate: true })
   })
 
   it('names the provider plan when its terms are known', () => {
@@ -86,8 +86,8 @@ describe('the amount on the tile', () => {
   })
 
   it('groups large amounts the Indian way', () => {
-    // ₹15,00,000 over 12 months.
-    expect(lineFor(config, 150_000_000)).toEqual({ monthly: '₹1,25,000', estimate: true })
+    // ₹15,00,000 over 6 months.
+    expect(lineFor(config, 150_000_000)).toEqual({ monthly: '₹2,50,000', estimate: true })
   })
 })
 
@@ -118,7 +118,7 @@ describe('where the app shows the offer', () => {
   it('the cart line: or ₹X/month for the cart total, nothing under the minimum', () => {
     const cart = emiConfigWhere(shown, 'cart')
     const line = tileEmiLine(cart ? emiOfferFor(cart, 300_000) : null)
-    expect(line).toEqual({ monthly: '₹250', estimate: true })
+    expect(line).toEqual({ monthly: '₹500', estimate: true })
     expect(cart ? emiOfferFor(cart, 99_000) : null).toBeNull()
   })
 })

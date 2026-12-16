@@ -218,6 +218,7 @@ export const STOREFRONT_CACHE_EXEMPT: Record<string, string> = {
   order: SHOPPER,
   order_line: SHOPPER,
   order_note: SHOPPER,
+  order_replacement: ADMIN,
   outbox_event: LOG,
   payment: SHOPPER,
   payment_event: LOG,
@@ -296,6 +297,8 @@ export const STOREFRONT_CACHE_EXEMPT: Record<string, string> = {
   transfer: ADMIN,
   transfer_line: ADMIN,
   usage_bill: ADMIN,
+  // Its trigger rewrites the bundle's `inventory_level` rows, which are rendered.
+  variant_component: ADMIN,
 }
 
 /** Parses a notification payload; null for anything that is not one of ours. */

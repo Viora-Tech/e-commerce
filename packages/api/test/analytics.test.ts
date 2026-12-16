@@ -881,19 +881,19 @@ describe('analytics.report', () => {
       orders: 1,
       netSales: 100_000,
       costOfGoods: 50_000,
-      courierCost: 6_000,
+      courierCost: 6_700,
       gatewayFees: 2_360,
       rtoCost: 0,
-      profit: 41_640,
+      profit: 40_940,
     })
-    expect(byMonth.totals.profit).toBe(41_640)
+    expect(byMonth.totals.profit).toBe(40_940)
     const byProduct = await report(a, 'profit-by-product', '30d')
     expect(row(byProduct, p?.id as string)).toMatchObject({
       product: 'Shirt',
       units: 1,
       netSales: 100_000,
       costOfGoods: 50_000,
-      profit: 41_640,
+      profit: 40_940,
     })
   })
 
@@ -1029,22 +1029,22 @@ describe('analytics.report', () => {
     expect(row(january, '2026-01')).toMatchObject({
       orders: 2,
       packingCost: 1_600,
-      courierCost: 16_000,
-      profit: 125_320,
+      courierCost: 16_700,
+      profit: 124_620,
       expenses: 6_200_000,
-      netProfit: 125_320 - 6_200_000,
+      netProfit: 124_620 - 6_200_000,
       estimatedOrders: 1,
     })
     expect(january.profit).toMatchObject({
       orders: 2,
       estimatedOrders: 1,
-      perOrderPaise: 62_660,
-      perUnitPaise: Math.round(125_320 / 3),
-      verdict: { kind: 'short', shortPaise: 6_200_000 - 125_320, ordersNeeded: 97 },
+      perOrderPaise: 62_310,
+      perUnitPaise: Math.round(124_620 / 3),
+      verdict: { kind: 'short', shortPaise: 6_200_000 - 124_620, ordersNeeded: 98 },
       soFar: null,
     })
     expect(january.profit?.byBasket).toEqual([
-      { size: '1', orders: 1, perOrderPaise: 40_840 },
+      { size: '1', orders: 1, perOrderPaise: 40_140 },
       { size: '2', orders: 1, perOrderPaise: 84_480 },
       { size: '3+', orders: 0, perOrderPaise: null },
     ])

@@ -119,9 +119,12 @@ export async function loadTemplate(
   const saved = parsed === null || plain(parsed) ? await codeDefault(tx, themeId, key) : parsed
   const raw = options.withDraft ? parseTemplateData(row.draft) : null
   // The editor fills a section's defaults into its first draft: one lone main section is still
-  // the plain default, so it hides no Blocks section from the editor.
+  // the plain default, so it hides no Blocks section from the editor. Only for pages that have
+  // one: a home page of just a Hero is a real edit (a restored version, say).
   const onlyMain = (d: TemplateData) =>
-    d.content.length === 1 && d.content[0]?.type === defaultTemplate(key).content[0]?.type
+    blocksPageTemplate(key) !== null &&
+    d.content.length === 1 &&
+    d.content[0]?.type === defaultTemplate(key).content[0]?.type
   const stored = raw && onlyMain(raw) && !plain(saved) && !onlyMain(saved) ? null : raw
   // A draft equal to the saved template is no edit (Save would change nothing).
   const draft =

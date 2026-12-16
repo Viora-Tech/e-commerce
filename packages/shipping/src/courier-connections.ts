@@ -124,7 +124,10 @@ function send(url: URL, init: RequestInit, kept: boolean): Promise<Response> {
  * transit days) and takes a text body or none. The caller's `signal` still ends it, the second
  * ask included. Never pass it to a call that books, cancels or schedules.
  */
-export const courierLookupFetch: typeof fetch = async (input, init = {}) => {
+export const courierLookupFetch = (async (
+  input: Request | URL | string,
+  init: RequestInit = {},
+) => {
   if (process.versions.bun || input instanceof Request) return fetch(input, init)
   const url = new URL(input)
   try {
@@ -134,7 +137,8 @@ export const courierLookupFetch: typeof fetch = async (input, init = {}) => {
     // Its neighbours in the pool are likely closed too: a connection of its own.
     return send(url, init, false)
   }
-}
+  // Bun's own `fetch` type also asks for `preconnect`, which no courier call uses.
+}) as typeof fetch
 
 /**
  * Open `count` connections to a courier (or keep the open ones from going idle) before a quote

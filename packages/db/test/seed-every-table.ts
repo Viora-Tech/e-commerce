@@ -201,11 +201,21 @@ export async function seedEveryTable(
   const seeded: string[] = []
   const failed: { table: string; error: string }[] = []
 
+  /** The side of an `a <> b` check (an order replacing another) this key is on. */
+  const unequal = (fk: ForeignKey): 'first' | 'second' | null => {
+    for (const c of checks) {
+      const pair = c.table === fk.child ? /"?(\w+)"? <> "?(\w+)"?/.exec(c.def) : null
+      if (pair?.[1] === fk.column) return 'first'
+      if (pair?.[2] === fk.column) return 'second'
+    }
+    return null
+  }
+
   /** An existing row id for a foreign key target, creating a non-store parent row if needed. */
   const parentId = async (fk: ForeignKey): Promise<unknown> => {
     if (fk.parentColumn !== 'id') return undefined
     const own = ids.get(fk.parent)
-    if (own?.length) return own[0]
+    if (own?.length) return (unequal(fk) === 'second' && own[1]) || own[0]
     if (tables.includes(fk.parent)) return undefined
     const known = globals.get(fk.parent)
     if (known) return known
@@ -228,6 +238,9 @@ export async function seedEveryTable(
       const fk = fks.find((f) => f.child === table && f.column === col.name)
       let value: unknown
       if (storeScoped && col.name === 'store_id') value = storeId
+      // Two keys that must differ, and one parent row to point at: the one that may be empty is.
+      else if (fk && !col.notNull && unequal(fk) && (ids.get(fk.parent)?.length ?? 0) < 2)
+        value = undefined
       else if (fk) value = await parentId(fk)
       // A value chosen for this column wins over the first literal its check allows.
       else if (PATTERNED[`${table}.${col.name}`]) value = valueFor(col, table)
