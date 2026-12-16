@@ -12,6 +12,7 @@ export const blocksKitContent = {
     KitCountdown: 'Countdown',
     KitCarousel: 'Carousel',
     KitMarquee: 'Marquee',
+    KitColumns: 'Columns',
     KitTabs: 'Tabs',
     KitTabsHeading: 'Tabs heading',
     KitSlideNumber: 'Slide number',
@@ -355,6 +356,16 @@ export const blocksKitContent = {
     words: { d: 'Days', h: 'Hrs', m: 'Min', s: 'Sec' },
     before: 'Ships today if you order in the next {time}',
     after: '',
+  },
+  /** The Columns block. */
+  columns: {
+    count: 'Columns',
+    ratio: 'Ratio',
+    phone: 'On phone',
+    stack: 'Stack',
+    scroll: 'Scroll',
+    item: 'Column',
+    add: 'Add column',
   },
   scheme: {
     label: 'Colour scheme',

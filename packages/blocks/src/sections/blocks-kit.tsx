@@ -9,6 +9,7 @@ import { blocksKitAccordion } from './blocks-kit-accordion'
 import { blocksKitBrand } from './blocks-kit-brand'
 import { blocksKitCarousel } from './blocks-kit-carousel'
 import { blocksKitChrome, type MarketsLoader } from './blocks-kit-chrome'
+import { blocksKitColumns } from './blocks-kit-columns'
 import {
   type BlocksKitChild,
   type BlocksKitPageSection,
@@ -93,6 +94,7 @@ export function blocksKitSections(
   return {
     ...blocksKitCarousel(),
     ...blocksKitMarquee(),
+    ...blocksKitColumns(),
     ...blocksKitTabs(),
     ...blocksKitAccordion(),
     ...blocksKitPanels(),

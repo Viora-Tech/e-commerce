@@ -20,6 +20,7 @@ export const BUILD_PARTS = [
       'KitCountdown',
       'KitCarousel',
       'KitMarquee',
+      'KitColumns',
       'KitTabs',
       'KitTabsHeading',
       'KitSlideNumber',

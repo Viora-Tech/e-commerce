@@ -77,6 +77,7 @@ export const addSectionContent = {
       KitCountdown: 'Time left until a date or today’s order cut-off',
       KitCarousel: 'Blocks or groups side by side that swipe, with arrows, dots and autoplay',
       KitMarquee: 'Blocks that scroll past on a loop, for logos or short messages',
+      KitColumns: 'Two to four columns side by side, each holding its own blocks',
       KitTabs: 'Tabs that each hold their own blocks, one shown at a time',
       KitTabsHeading: 'A heading that rolls through the tab names as the tabs beside it change',
       KitSlideNumber: 'Which slide of the carousel this is, like 01 / 04',
