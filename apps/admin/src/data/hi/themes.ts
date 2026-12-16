@@ -885,6 +885,7 @@ export default [
       layoutMotion: 'लेआउट और मोशन',
       proof: 'रिव्यू और आंकड़े',
       frames: 'फ़ॉर्म और पॉप-अप',
+      productPage: 'प्रोडक्ट पेज के लिए',
     },
     preview: {
       styles: 'स्टाइल',

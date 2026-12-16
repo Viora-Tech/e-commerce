@@ -51,6 +51,23 @@ export const BUILD_PARTS = [
     ],
   },
   { id: 'frames', types: ['KitMarketPicker', 'KitDropdown', 'KitForm', 'KitPopup', 'KitSticky'] },
+  {
+    id: 'productPage',
+    types: [
+      'KitProductTrail',
+      'KitProductEmi',
+      'KitProductUpi',
+      'KitProductStock',
+      'KitProductSpecs',
+      'KitProductTrust',
+      'KitProductFolds',
+      'KitProductWriteUp',
+      'KitProductReviews',
+      'KitAddOns',
+      'KitSizeGuide',
+      'KitSizeTable',
+    ],
+  },
 ] as const satisfies readonly { id: string; types: readonly string[] }[]
 
 export type BuildPartId = (typeof BUILD_PARTS)[number]['id']
