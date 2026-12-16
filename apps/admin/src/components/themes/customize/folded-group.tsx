@@ -13,6 +13,9 @@ type FoldedGroupProps = {
   title: string
   /** What the group is set to now, under the title (Theme settings rows). */
   summary?: string | undefined
+  /** Opened from outside as well (a canvas click on a field inside it). */
+  open?: boolean | undefined
+  onOpenChange?: ((open: boolean) => void) | undefined
   children: ReactNode
 }
 
@@ -20,10 +23,21 @@ type FoldedGroupProps = {
  * A less-used group of settings in the right panel (Figma 1229:163, "Color and spacing",
  * "Custom CSS"): a row with a line above and a chevron, closed until the merchant opens it.
  */
-export default function FoldedGroup({ title, summary, children }: FoldedGroupProps) {
+export default function FoldedGroup({
+  title,
+  summary,
+  open,
+  onOpenChange,
+  children,
+}: FoldedGroupProps) {
   // Render logic
   return (
-    <Collapsible className="border-t border-border" data-folded-group={title}>
+    <Collapsible
+      {...(open === undefined ? {} : { open })}
+      {...(onOpenChange ? { onOpenChange } : {})}
+      className="border-t border-border"
+      data-folded-group={title}
+    >
       <CollapsibleTrigger
         className={`group flex w-full items-center gap-2 rounded-md py-3 text-left ${CHROME_FOCUS}`}
       >

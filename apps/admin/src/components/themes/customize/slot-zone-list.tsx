@@ -31,6 +31,8 @@ type SlotZoneListProps = {
   items: TemplateSection[]
   /** The slot takes one kind of block: its add row says so and adds one at the end at once. */
   add?: { type: string; label: string } | undefined
+  /** The rows go by this and their number ("Column 1"). */
+  itemLabel?: string | undefined
   /** The container's block id. */
   parentId: string
   /** Name of the container, for "Move out of …". */
@@ -52,6 +54,7 @@ export default function SlotZoneList({
   label,
   items,
   add,
+  itemLabel,
   parentId,
   parentName,
   depth,
@@ -66,6 +69,8 @@ export default function SlotZoneList({
 
   // Helpers
   const labelOf = (type: string) => components[type]?.label ?? type
+  const rowLabel = (section: TemplateSection, index: number) =>
+    itemLabel ? `${itemLabel} ${index + 1}` : labelOf(section.type)
 
   const renderRow = (section: TemplateSection, index: number, handle: ReactNode) => (
     <SectionTreeItem
@@ -75,7 +80,7 @@ export default function SlotZoneList({
       group={null}
       index={index}
       count={items.length}
-      label={labelOf(section.type)}
+      label={rowLabel(section, index)}
       selected={selector?.zone === zone && selector.index === index}
       locked={false}
       handle={handle}
@@ -137,7 +142,7 @@ export default function SlotZoneList({
       <SortableList
         items={rows}
         onReorder={handleReorder}
-        getTitle={(i) => sectionName(i.section, labelOf(i.section.type))}
+        getTitle={(i) => sectionName(i.section, rowLabel(i.section, rows.indexOf(i)))}
         labels={sectionSortLabels}
         className="flex flex-col gap-0.5"
         itemClassName={LAYER_DROP_LINE}

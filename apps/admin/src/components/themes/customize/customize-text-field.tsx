@@ -10,6 +10,7 @@ import IconPickerField from './icon-picker-field'
 import LinkPicker from './link-picker'
 import MenuPickerField from './menu-picker-field'
 import ProductHandleField from './product-handle-field'
+import ProductsField from './products-field'
 import VideoSourceField from './video-source-field'
 
 type CustomizeTextFieldProps = {
@@ -28,6 +29,8 @@ type CustomizeTextFieldProps = {
     collectionPicker?: boolean | 'pick'
     /** The field holds a product handle: pick a product. */
     productPicker?: boolean
+    /** The field holds several product handles (a Product grid's Picked by hand). */
+    productsPicker?: boolean
     /** The field holds an icon key (the Blocks Icon block): pick from its icon set. */
     iconPicker?: boolean
     /** The field holds a colour override (a Blocks theme block's Colours): the colour picker. */
@@ -128,6 +131,10 @@ export default function CustomizeTextField({
         <CustomizeColourField id={id} value={value} onChange={onChange} readOnly={readOnly} />
       </FieldFrame>
     )
+  }
+
+  if (field.productsPicker) {
+    return <ProductsField label={label} value={value ?? ''} onChange={onChange} />
   }
 
   // A product handle (the Product card element, an imported theme's product setting): pick it

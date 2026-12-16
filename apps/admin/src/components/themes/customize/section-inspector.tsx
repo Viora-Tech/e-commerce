@@ -1,21 +1,23 @@
 'use client'
 
 import { SINGLE_SECTIONS, type TemplateSection } from '@commerce/core/theme'
-import { AiIcon, Copy, Eye, EyeOff } from '@commerce/ui/icons'
+import { AiIcon, ChevronLeftIcon, Copy, Eye, EyeOff } from '@commerce/ui/icons'
 import { Puck } from '@puckeditor/core'
 import { motion, useReducedMotion } from 'motion/react'
 import type { MouseEvent } from 'react'
 import { customizeContent } from '@/data/customize'
+import { blockPanelsContent } from '@/data/customize-block-panels'
 import { useCopy } from '@/hooks/use-copy'
 import { blockApp } from '@/lib/customize-app-blocks'
 import { requestAskAi } from '@/lib/customize-canvas-events'
 import { deleteWithCollapse } from '@/lib/customize-canvas-motion'
+import { CHROME_FOCUS } from '@/lib/customize-chrome'
 import { type CustomizeDoc, FOOTER_ZONE, HEADER_ZONE } from '@/lib/customize-doc'
 import { sectionName } from '@/lib/customize-insert'
 import { findItemBlock } from '@/lib/customize-item-blocks'
 import { useCustomizePuck } from '@/lib/customize-puck'
 import { sectionHandle } from '@/lib/customize-section-kinds'
-import { findBlock, locateBlock, slotOwner } from '@/lib/customize-slots'
+import { blockLabel, findBlock, locateBlock, slotOwner } from '@/lib/customize-slots'
 import { useLiquidBlocks } from '@/lib/customize-theme-context'
 import AppBlockHead from './app-block-head'
 import AppEmbedIcon from './app-embed-icon'
@@ -52,6 +54,8 @@ export default function SectionInspector({ page }: SectionInspectorProps) {
   // Hooks
   const copy = useCopy(customizeContent.inspector)
   const addCopy = useCopy(customizeContent.addSection)
+  const tree = useCopy(customizeContent.tree)
+  const panelCopy = useCopy(blockPanelsContent.shared)
   const selected = useCustomizePuck((s) => s.selectedItem)
   const components = useCustomizePuck((s) => s.config.components)
   const data = useCustomizePuck((s) => s.appState.data as unknown as CustomizeDoc)
@@ -95,7 +99,7 @@ export default function SectionInspector({ page }: SectionInspectorProps) {
   // Render logic
   const component = components[selected.type]
   // A renamed section (or an imported one, named after its theme schema) shows its own name.
-  const label = sectionName(selected, component?.label ?? selected.type)
+  const label = sectionName(selected, blockLabel(data, selected, components))
   const hasFields = Object.keys(component?.fields ?? {}).length > 0
   // An imported Shopify section names its file in the theme (`props.sectionType`).
   const liquidType =
@@ -121,10 +125,13 @@ export default function SectionInspector({ page }: SectionInspectorProps) {
   }
 
   const located = locateBlock(data, selected.props.id)
-  // Inside another block's slot: a block, shown by its icon and name alone (no path above it).
-  const isBlock = located ? slotOwner(data, located.zone) !== null : false
+  // Inside another block's slot: a block, with the way back to what holds it under its name.
+  const owner = located ? slotOwner(data, located.zone) : null
+  const parent = owner ? findBlock(data, owner.id) : null
+  const parentName = parent ? sectionName(parent, blockLabel(data, parent, components)) : ''
+  const isBlock = owner !== null
   const context = isBlock
-    ? null
+    ? panelCopy.inParent(label, parentName)
     : located?.zone === HEADER_ZONE
       ? copy.context.header
       : located?.zone === FOOTER_ZONE
@@ -163,7 +170,23 @@ export default function SectionInspector({ page }: SectionInspectorProps) {
     >
       <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto overscroll-contain p-4">
         <InspectorHead
-          context={null}
+          context={
+            owner ? (
+              <button
+                type="button"
+                onClick={() =>
+                  dispatch({
+                    type: 'setUi',
+                    ui: { itemSelector: { index: owner.index, zone: owner.zone } },
+                  })
+                }
+                className={`-ml-1 flex items-center gap-1 rounded-md px-1 hover:text-foreground ${CHROME_FOCUS}`}
+              >
+                <ChevronLeftIcon aria-hidden className="size-3.5" />
+                {tree.backToSection(parentName)}
+              </button>
+            ) : null
+          }
           title={label}
           tooltip={[context, help].filter(Boolean).join(' · ') || undefined}
           icon={

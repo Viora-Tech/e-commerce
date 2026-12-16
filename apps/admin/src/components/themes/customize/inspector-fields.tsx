@@ -1,10 +1,12 @@
 'use client'
 
 import { fieldVisible } from '@commerce/blocks/section-blocks'
-import { Fragment, type ReactNode, useEffect } from 'react'
+import { Fragment, type ReactNode, useEffect, useState } from 'react'
 import { customizeContent } from '@/data/customize'
+import { blockPanelsContent } from '@/data/customize-block-panels'
 import { useCopy } from '@/hooks/use-copy'
 import { BlockListsProvider } from '@/lib/customize-block-lists'
+import { panelFields } from '@/lib/customize-block-panels'
 import { type FieldFocusRequest, onFieldFocus } from '@/lib/customize-canvas-events'
 import { cardOptions } from '@/lib/customize-card-options'
 import { sectionOf, sectionRuns } from '@/lib/customize-field-sections'
@@ -12,6 +14,8 @@ import { isElementStyleField, isSectionSettingsField } from '@/lib/customize-fie
 import { useClosedGroups } from '@/lib/customize-folds'
 import { useCustomizePuck } from '@/lib/customize-puck'
 import { boxOf } from '@/lib/customize-section-box'
+import FoldedGroup from './folded-group'
+import BlockPanel from './panels/block-panel'
 import ProductCardOptions from './product-card-options'
 import SectionBoxField from './section-box-field'
 import SettingsGroup from './settings-group'
@@ -66,6 +70,8 @@ function showField(request: FieldFocusRequest, reducedMotion: boolean): void {
  * fields come first, flat on the panel (Figma 1229:163); the shared Layout / Spacing / Style /
  * Advanced groups (one object field per component) follow as folded rows
  * (`SectionSettingsGroups`). Fields are matched by name from the component config.
+ * A much used block (frames 92 to 101) starts with its own short panel (`BlockPanel`), and every
+ * other field it has waits under one folded "More settings".
  */
 export default function InspectorFields({ fields }: InspectorFieldsProps) {
   // Hooks
@@ -73,7 +79,9 @@ export default function InspectorFields({ fields }: InspectorFieldsProps) {
   const components = useCustomizePuck((s) => s.config.components)
   const selectedId = useCustomizePuck((s) => s.selectedItem?.props.id)
   const copy = useCopy(customizeContent.inspector)
+  const panelCopy = useCopy(blockPanelsContent.shared)
   const { closed, set: setGroup, open: openGroup } = useClosedGroups(selected?.type ?? '')
+  const [more, setMore] = useState(false)
   // A click on the canvas asks for one of this block's fields, opening the group it is folded in.
   useEffect(
     () =>
@@ -84,6 +92,7 @@ export default function InspectorFields({ fields }: InspectorFieldsProps) {
           | undefined
         const title = sectionOf(fieldsOf?.[request.field])
         if (title) openGroup(title)
+        if (!panelFields(selected?.type)?.includes(request.field)) setMore(true)
         const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
         // After the group has drawn its fields.
         requestAnimationFrame(() => showField(request, calm))
@@ -104,13 +113,15 @@ export default function InspectorFields({ fields }: InspectorFieldsProps) {
   const configFields = Object.fromEntries(config)
   const props = (selected?.props ?? {}) as Record<string, unknown>
   // A setting that does not apply to the current choices hides (Shopify's `visible_if`).
-  const items = Object.entries(fields).filter(
+  const shown = Object.entries(fields).filter(
     (entry): entry is NamedField =>
       entry[1] != null &&
       // The panel's own last row (`show-on-field.tsx`).
       entry[0] !== 'showOn' &&
       fieldVisible(configFields[entry[0]], props),
   )
+  const inPanel = panelFields(selected?.type)
+  const items = inPanel ? shown.filter(([name]) => !inPanel.includes(name)) : shown
   // A Blocks section's background, padding and animation are one control each (`box`): the
   // background takes its picture's place under Appearance, the other two close the panel.
   const own = items.flatMap(([name, node]): NamedField[] => {
@@ -133,10 +144,8 @@ export default function InspectorFields({ fields }: InspectorFieldsProps) {
     ? runs.findIndex((run) => run.items.some(([name]) => name === 'columns'))
     : -1
 
-  // One column with the fields' own gap between the section's fields and the folded rows, so
-  // the last field (a list's "Add item" buttons, say) never touches the first row's line.
-  return (
-    <div className="flex flex-col gap-3.5">
+  const rest = (
+    <>
       {own.length > 0 ? (
         // The section's lists are blocks in Layers: here they keep only "Use store content".
         <BlockListsProvider value={selected?.type !== 'LiquidSection'}>
@@ -181,6 +190,25 @@ export default function InspectorFields({ fields }: InspectorFieldsProps) {
         </BlockListsProvider>
       ) : null}
       {shared.length > 0 ? <div className="flex flex-col">{marked(shared)}</div> : null}
+    </>
+  )
+
+  // One column with the fields' own gap between the section's fields and the folded rows, so
+  // the last field (a list's "Add item" buttons, say) never touches the first row's line.
+  return (
+    <div className="flex flex-col gap-3.5">
+      {inPanel && selected ? (
+        <>
+          <BlockPanel type={selected.type} fields={Object.fromEntries(shown)} />
+          {items.length > 0 ? (
+            <FoldedGroup title={panelCopy.more} open={more} onOpenChange={setMore}>
+              {rest}
+            </FoldedGroup>
+          ) : null}
+        </>
+      ) : (
+        rest
+      )}
     </div>
   )
 }

@@ -31,6 +31,8 @@ type FieldLike = {
   allow?: readonly string[] | undefined
   /** A slot of one kind of block: its add row's words ("Add row"), which adds one at once. */
   addLabel?: string | undefined
+  /** What its blocks go by, numbered ("Column 1"), until one is renamed. */
+  itemLabel?: string | undefined
 }
 
 /** One slot of a block, as the tree lists it. */
@@ -43,6 +45,8 @@ type SlotZone = {
   items: TemplateSection[]
   /** A slot that takes one kind of block and names its add row (`addLabel`). */
   add?: { type: string; label: string } | undefined
+  /** What its rows are called, numbered, in place of their type's name. */
+  itemLabel?: string | undefined
 }
 
 const blocksIn = (value: unknown): TemplateSection[] =>
@@ -75,6 +79,7 @@ export function slotZones(
           ...(field.addLabel && field.allow?.length === 1 && field.allow[0]
             ? { add: { type: field.allow[0], label: field.addLabel } }
             : {}),
+          ...(field.itemLabel ? { itemLabel: field.itemLabel } : {}),
         })
       } else if (field.type === 'array' && field.arrayFields && Array.isArray(value[key])) {
         ;(value[key] as Record<string, unknown>[]).forEach((item, i) => {
@@ -88,6 +93,26 @@ export function slotZones(
   }
   visit(props, fields ?? {}, '', null)
   return out
+}
+
+/**
+ * What a block is called before any rename: "Column 2" inside a slot that numbers its blocks,
+ * else its type's label.
+ */
+export function blockLabel(
+  doc: CustomizeDoc,
+  block: TemplateSection,
+  components: Record<string, { label?: string | undefined; fields?: unknown } | undefined>,
+): string {
+  const label = components[block.type]?.label ?? block.type
+  const at = locateBlock(doc, block.props.id)
+  const owner = at ? slotOwner(doc, at.zone) : null
+  const parent = owner ? findBlock(doc, owner.id) : null
+  const fields = (parent ? components[parent.type]?.fields : undefined) as
+    | Record<string, FieldLike>
+    | undefined
+  const slot = fields?.[at?.zone.slice(at.zone.indexOf(':') + 1) ?? '']
+  return slot?.itemLabel && at ? `${slot.itemLabel} ${at.index + 1}` : label
 }
 
 /** Whether a block has any slot at all (so the tree gives it a disclosure). */

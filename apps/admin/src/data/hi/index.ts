@@ -69,6 +69,7 @@ import customers from './customers'
 import customersBulkEdit from './customers-bulk-edit'
 import customizeAi from './customize-ai'
 import customizeAppEmbeds from './customize-app-embeds'
+import customizeBlockPanels from './customize-block-panels'
 import customizeInboxEmbed from './customize-inbox-embed'
 import customizeLayers from './customize-layers'
 import customizeStoreSettings from './customize-store-settings'
@@ -337,6 +338,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...customizeAi,
   ...customizeAppEmbeds,
   ...customizeInboxEmbed,
+  ...customizeBlockPanels,
   ...customizeLayers,
   ...customizeThemeSettings,
   ...customizeStoreSettings,
