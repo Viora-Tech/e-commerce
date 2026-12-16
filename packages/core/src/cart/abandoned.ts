@@ -269,11 +269,16 @@ export function recoveryUrl(cartId: string, secret: string, storefrontUrl: strin
   return `${storefrontUrl.replace(/\/$/, '')}${recoveryPath(recoveryToken(cartId, secret))}`
 }
 
-/** Contact typed into the checkout form; what turns a cart into a recoverable one. */
+/**
+ * Contact typed into the checkout form; what turns a cart into a recoverable one.
+ * `onlyIfEmpty`: for contact the shopper did not type here (their account's). It is written only
+ * while the cart has no email or phone, so it never replaces what they typed.
+ */
 export async function captureCartContact(
   ctx: StoreContext,
   cartId: string,
   contact: { email?: string | undefined; phone?: string | undefined; name?: string | undefined },
+  opts: { onlyIfEmpty?: boolean | undefined } = {},
 ) {
   const email = contact.email?.trim().toLowerCase()
   const [row] = await ctx.tx
@@ -284,7 +289,13 @@ export async function captureCartContact(
       customerName: contact.name?.trim() || null,
       updatedAt: new Date(),
     })
-    .where(and(eq(cart.id, cartId), eq(cart.status, 'open')))
+    .where(
+      and(
+        eq(cart.id, cartId),
+        eq(cart.status, 'open'),
+        ...(opts.onlyIfEmpty ? [isNull(cart.email), isNull(cart.phone)] : []),
+      ),
+    )
     .returning({ id: cart.id })
   return row ?? null
 }
