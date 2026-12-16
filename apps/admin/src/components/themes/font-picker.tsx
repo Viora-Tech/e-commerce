@@ -1,7 +1,7 @@
 'use client'
 
 import { THEME_FONT_IDS, THEME_FONTS, type ThemeFontId } from '@commerce/core/theme'
-import { CheckIcon, ChevronDown } from '@commerce/ui/icons'
+import { ChevronDown } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import {
   Command,
@@ -65,8 +65,8 @@ export default function FontPicker({
       className={ITEM}
       style={family(id)}
     >
+      {/* The tick on the chosen one is `CommandItem`'s own, from `data-checked`. */}
       <span className="min-w-0 flex-1 truncate">{THEME_FONTS[id].label}</span>
-      {id === value ? <CheckIcon aria-hidden className="size-4" /> : null}
     </CommandItem>
   )
 

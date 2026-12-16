@@ -12,6 +12,8 @@ export type KitPanelsProps = {
   /** Each panel's height on a phone (px). */
   phoneHeight: number
   gap: number
+  /** Big titles as typed over pictures that fill their panel, each with its own hairline. */
+  big?: boolean | undefined
   /** How many times wider the open panel is than a closed one. */
   grow: number
 }
@@ -34,21 +36,30 @@ export default function KitPanels({
   phoneHeight,
   gap,
   grow,
+  big,
 }: KitPanelsProps) {
   // Render logic
   const Content = asSlot(content)
   const low = rem(minHeight, 520, 1600)
   const high = rem(Math.max(minHeight, maxHeight), 680, 1600)
   const style = {
-    '--kp-height': `clamp(${low}, 46vw, ${high})`,
+    '--kp-height': `clamp(${low}, ${big ? '40vw' : '46vw'}, ${high})`,
     '--kp-phone': rem(phoneHeight, 170, 800),
     '--kp-gap': rem(gap, 12, 96),
     '--kp-grow': String(Math.max(1, Math.min(8, Number(grow) || 1))),
   } as CSSProperties
 
   return (
-    <div data-block-id={id} data-slot="panels" style={style}>
-      <Content className={PANELS.row} minEmptyHeight={160} />
+    <div
+      data-block-id={id}
+      data-slot="panels"
+      {...(big ? { 'data-panels-big': '' } : {})}
+      style={style}
+    >
+      <Content
+        className={big ? `${PANELS.row} ${PANELS.bigRow}` : PANELS.row}
+        minEmptyHeight={160}
+      />
     </div>
   )
 }

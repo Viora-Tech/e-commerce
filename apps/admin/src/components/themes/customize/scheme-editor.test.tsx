@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { defaultTheme, type Theme } from '@commerce/core/theme'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { customizeContent } from '@/data/customize'
@@ -35,6 +35,17 @@ describe('SchemeEditor (frame 34)', () => {
     for (const label of Object.values(copy.schemeRoles)) {
       expect(screen.getByLabelText(copy.hexOf(label))).toBeTruthy()
     }
+  })
+
+  it('lists solid button colours only for a scheme that has its own', () => {
+    if (!other) return
+    const solid = { ...other, solidButton: '#6c3baa', solidButtonText: '#ffffff' }
+    setup()
+    expect(screen.queryByLabelText(copy.hexOf(copy.solidRoles.solidButton))).toBeNull()
+    cleanup()
+    setup({ ...defaultTheme, schemes: [solid] }, solid.id)
+    expect(screen.getByLabelText(copy.hexOf(copy.solidRoles.solidButton))).toBeTruthy()
+    expect(screen.getByLabelText(copy.hexOf(copy.solidRoles.solidButtonText))).toBeTruthy()
   })
 
   it('edits only this scheme', () => {

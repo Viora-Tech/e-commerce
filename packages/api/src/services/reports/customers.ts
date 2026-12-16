@@ -1,3 +1,4 @@
+import { newMoney } from '@commerce/core'
 import type { StoreTx } from '@commerce/db'
 import { address, customer, order } from '@commerce/db'
 import { eq, inArray } from 'drizzle-orm'
@@ -35,7 +36,7 @@ async function buyerOrders(tx: StoreTx): Promise<BuyerOrder[]> {
     .select({
       id: order.id,
       placedAt: order.placedAt,
-      totalPaise: order.totalPaise,
+      totalPaise: newMoney(order.totalPaise),
       customerId: order.customerId,
       email: order.email,
       stateCode: address.stateCode,

@@ -11,7 +11,8 @@ import type { MediaImage } from './types'
  *        18 product images carried 36 KB there, 10 near-identical CDN URLs each (Lofree Hyzen
  *        on waimers.in, 22 Nov 2026); their widths are about 30 bytes.
  * WHERE: compacted by the storefront product page (`lib/product-view-props.ts`), rebuilt at
- *        the top of `ProductView`.
+ *        the top of `ProductView`; compacted by a Product grid and a Product block (`compactProduct`),
+ *        rebuilt by the client providers around their blocks.
  */
 
 type Variants = NonNullable<MediaImage['variants']>
@@ -62,4 +63,18 @@ export function expandImageVariants(image: MediaImage): MediaImage {
 export function withImageVariants<P extends { images: MediaImage[] }>(item: P): P {
   if (!item.images.some((i) => i.variantWidths && !i.variants)) return item
   return { ...item, images: item.images.map(expandImageVariants) }
+}
+
+const compacted = new WeakMap<object, object>()
+
+/**
+ * A product (or anything with `images`) on its way to the browser: every image as widths alone,
+ * and the same object again for the same product, so a page that shows it twice sends it once.
+ */
+export function compactProduct<P extends { images: MediaImage[] }>(item: P): P {
+  const known = compacted.get(item) as P | undefined
+  if (known) return known
+  const small = { ...item, images: item.images.map(compactImageVariants) }
+  compacted.set(item, small)
+  return small
 }

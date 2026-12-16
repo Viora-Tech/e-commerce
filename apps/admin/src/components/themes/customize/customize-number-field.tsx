@@ -5,6 +5,7 @@ import { Input } from '@commerce/ui/shadcn/input'
 import { Slider } from '@commerce/ui/shadcn/slider'
 import { FIELD_CONTROL } from '@/lib/customize-field-styles'
 import FieldFrame from './field-frame'
+import SliderField from './slider-field'
 
 type CustomizeNumberFieldProps = {
   field: {
@@ -13,6 +14,8 @@ type CustomizeNumberFieldProps = {
     min?: number
     max?: number
     step?: number
+    /** The unit inside the number box ("s"), for a field with both a min and a max. */
+    unit?: string
     /** A Blocks theme setting: Shopify's compact row. */
     section?: string
   }
@@ -39,6 +42,21 @@ export default function CustomizeNumberField({
   const handleChange = (raw: string) => {
     const next = Number(raw)
     if (!Number.isNaN(next)) onChange(next)
+  }
+
+  // Early returns
+  if (field.unit && field.min !== undefined && field.max !== undefined && !readOnly) {
+    return (
+      <SliderField
+        label={field.label ?? name}
+        value={value ?? field.min}
+        min={field.min}
+        max={field.max}
+        step={field.step ?? 1}
+        unit={field.unit}
+        onChange={onChange}
+      />
+    )
   }
 
   // Render logic

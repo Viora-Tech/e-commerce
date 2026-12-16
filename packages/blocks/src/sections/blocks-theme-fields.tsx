@@ -5,8 +5,10 @@ import {
   leafBox,
 } from '../components/blocks-theme/blocks-theme-styles'
 import { blocksThemeContent as copy } from '../data/blocks-theme'
+import { CUSTOM_CSS_FIELD } from '../section-settings'
 import { BLOCKS_KIT_SECTIONS } from './blocks-kit-types'
 import type { SectionMetadata } from './dynamic'
+import { imageField } from './framed'
 
 /**
  * The Blocks theme's field builders and the `block` config helper (`./blocks-theme.tsx` holds
@@ -54,6 +56,7 @@ export const BLOCKS_THEME_SECTIONS = [
   'BlocksCardBadge',
   'BlocksCardSwatches',
   'BlocksCardQuickAdd',
+  'BlocksCardWishlist',
   'BlocksProductGallery',
   'BlocksProductTitle',
   'BlocksProductPrice',
@@ -143,6 +146,16 @@ export const S = copy.sections
 /** A field filed under one of the panel's sections (the admin draws the titles). */
 export const inSection = <T extends object>(section: string, field: T) => ({ ...field, section })
 
+/** A product grid's "On phone": one or two columns, or one sideways row. */
+export const phoneLayout = (label: string) =>
+  segments(label, [
+    ['1', f.oneColumn],
+    ['2', f.twoColumns],
+    ['carousel', f.phoneCarousel],
+  ])
+export const phoneLayoutOf = (value: unknown): number | 'carousel' =>
+  value === 'carousel' ? 'carousel' : Number(value)
+
 export const slot = { type: 'slot', label: f.content, allow: BLOCKS_IN_GROUPS } as const
 export const px = (label: string, max = 200) => ({ type: 'number', label, min: 0, max }) as const
 export const yesNo = (label: string) =>
@@ -168,6 +181,16 @@ export const segments = (label: string, options: [string, string][]) =>
     options: options.map(([value, text]) => ({ label: text, value })),
   }) as const
 
+/** The screens a block is drawn on (`SHOW_ON` in the Group block). */
+export const showOnField = () =>
+  choice(f.showOn, [
+    ['all', f.showAll],
+    ['phone', f.showPhone],
+    ['phoneTablet', f.showPhoneTablet],
+    ['tabletUp', f.showTabletUp],
+    ['computer', f.showComputer],
+  ])
+
 const PRESETS: [string, string][] = [
   ['p', f.paragraph],
   ['h1', f.heading1],
@@ -191,7 +214,16 @@ export function coloursField(type: BlocksThemeSection) {
     label: copy.colours.group,
     section: S.appearance,
     flat: true,
-    objectFields: Object.fromEntries(keys.map((k) => [k, colour(copy.colours[k])])),
+    // A page section's background is one control with its picture (`sectionBackground`), so the
+    // editor leaves the plain colour box out.
+    objectFields: Object.fromEntries(
+      keys.map((k) => [
+        k,
+        k === 'background' && BLOCKS_PAGE_SECTIONS.includes(type)
+          ? { ...colour(copy.colours[k]), box: 'background' as const }
+          : colour(copy.colours[k]),
+      ]),
+    ),
   } as const
 }
 export const coloursDefault = (type: BlocksThemeSection): Record<string, string> =>
@@ -307,6 +339,12 @@ export const block = (
 export const isEditing = (puck: PuckProp | undefined) =>
   puck?.isEditing === true || (puck?.metadata as SectionMetadata | undefined)?.designMode === true
 
+/** A block's id on the store page in Customize's frame only; shoppers' markup stays without it. */
+export const designId = (puck: PuckProp | undefined, id: unknown): string | undefined =>
+  (puck?.metadata as SectionMetadata | undefined)?.designMode === true && typeof id === 'string'
+    ? id
+    : undefined
+
 export const GROUP_DEFAULTS = {
   content: [],
   direction: 'column',
@@ -361,18 +399,54 @@ export const groupLayoutFields = () => ({
       ['none', f.none],
       ['dot', f.dot],
       ['line', f.line],
+      ['cells', f.cells],
     ]),
   ),
   scrollOnPhone: L(yesNo(f.scrollOnPhone)),
 })
 
+/** The same effects as the older sections' (`section-settings.ts`). */
+const ENTRANCE_FIELD = {
+  ...choice(f.entrance, [
+    ['none', f.none],
+    ['fade', f.fade],
+    ['slide-up', f.slideUp],
+    ['zoom', f.zoom],
+  ]),
+  box: 'animation',
+} as const
+
 /** A section's own settings: under Content (before Layout) and under Size. */
-type SectionExtra = { content?: Record<string, unknown>; size?: Record<string, unknown> }
+type SectionExtra = {
+  content?: Record<string, unknown>
+  size?: Record<string, unknown>
+  /**
+   * Off for a section that sits at the top of its page (the header, a page's main section): the
+   * entrance only plays for a section that starts below the fold, so it would do nothing.
+   */
+  animation?: boolean
+  /**
+   * Off for the kit's section, which has its own picture and colour scheme. `main`: the picture is
+   * what the section is about (a hero), so one picked in the Media panel goes into it.
+   */
+  background?: boolean | 'main'
+}
+
+/** Shown per setting by the plain editor; Customize draws one control for each `box`. */
+const sectionBackground = (main: boolean) => ({
+  backgroundImage: {
+    ...inSection(S.appearance, imageField(f.backgroundImage)),
+    box: 'background',
+    ...(main ? { mainPicture: true } : {}),
+  },
+  overlay: { ...inSection(S.appearance, px(f.overlay, 90)), box: 'background' },
+})
 
 /**
  * A section that works like a group (`BlocksSectionGroup`): its slot, the Group block's Layout,
- * Size → Content width, then (after Appearance) top and bottom padding. Only the Footer uses it
- * now; a later Header or Hero takes the same shape.
+ * Size → Content width, the background picture under Appearance, the entrance animation, then top
+ * and bottom padding. The picture and the animation have no default: a section saved before them
+ * draws the same.
  */
 export const sectionGroupShape = (extra: SectionExtra = {}) => ({
   fields: {
@@ -383,14 +457,21 @@ export const sectionGroupShape = (extra: SectionExtra = {}) => ({
       S.size,
       segments(f.contentWidth, [
         ['page', f.page],
+        ['wide', f.wide],
         ['full', f.full],
       ]),
     ),
     ...extra.size,
+    ...(extra.background === false ? {} : sectionBackground(extra.background === 'main')),
   },
   after: {
-    paddingTop: inSection(S.padding, px(f.paddingTop, 240)),
-    paddingBottom: inSection(S.padding, px(f.paddingBottom, 240)),
+    ...(extra.animation === false
+      ? {}
+      : { entranceAnimation: inSection(S.appearance, ENTRANCE_FIELD) }),
+    paddingTop: { ...inSection(S.padding, px(f.paddingTop, 240)), box: 'padding' },
+    paddingBottom: { ...inSection(S.padding, px(f.paddingBottom, 240)), box: 'padding' },
+    // No default: a section without it draws exactly as before.
+    customCss: { ...CUSTOM_CSS_FIELD, box: 'css' },
   },
 })
 

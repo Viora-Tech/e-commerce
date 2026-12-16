@@ -14,6 +14,19 @@ export type TemplateChange =
   | { type: 'duplicated'; kind: AlternateKind; suffix: string }
   | { type: 'deleted'; kind: AlternateKind; suffix: string }
 
+/** The page the editor moves to when the open alternate was renamed or deleted; null: stays. */
+export function refAfterChange(
+  open: { key: string; suffix: string },
+  change: TemplateChange,
+): { key: AlternateKind; suffix: string } | null {
+  if (open.key !== change.kind) return null
+  if (change.type === 'renamed' && open.suffix === change.from)
+    return { key: change.kind, suffix: change.to }
+  if (change.type === 'deleted' && open.suffix === change.suffix)
+    return { key: change.kind, suffix: '' }
+  return null
+}
+
 /** The alternate a rename or delete dialog is open for. */
 type PendingTemplate = { action: 'rename' | 'delete'; kind: AlternateKind; suffix: string }
 

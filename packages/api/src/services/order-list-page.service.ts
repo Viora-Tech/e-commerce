@@ -3,6 +3,8 @@
  * sidebar's orders to ship, and `orders.listPage`, the page's server render in one transaction.
  */
 import {
+  countsAsOrder,
+  newMoney,
   notTestOrder,
   type OrderStatus,
   shipmentLabelUrl,
@@ -262,9 +264,10 @@ function tileColumns(now: Date) {
   const weekStart = new Date(now.getTime() - 7 * 86_400_000)
   const lastWeekStart = new Date(now.getTime() - 14 * 86_400_000)
   // Test-mode orders (gateway test keys) moved no real money: not counted as new or as sales.
-  const live = and(notDraft, ne(order.status, 'cancelled'), notTestOrder)
+  // Nor is a replacement order with no new money (core order/replacement-sql.ts).
+  const live = and(notDraft, ne(order.status, 'cancelled'), notTestOrder, countsAsOrder)
   const paise = (where: SQL | undefined) =>
-    sql<number>`coalesce(sum(${order.totalPaise}) filter (where ${where ?? sql`true`}), 0)::bigint`.mapWith(
+    sql<number>`coalesce(sum(${newMoney(order.totalPaise)}) filter (where ${where ?? sql`true`}), 0)::bigint`.mapWith(
       Number,
     )
   return {

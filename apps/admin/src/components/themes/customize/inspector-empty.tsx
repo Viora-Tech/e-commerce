@@ -31,8 +31,8 @@ export default function InspectorEmpty() {
           className="flex flex-col gap-1.5 rounded-xl border border-border bg-muted p-3"
         >
           <span className="h-2 w-1/3 rounded-full bg-muted-foreground/25" />
-          <span className="flex h-12 items-center rounded-md border-[1.5px] border-primary bg-primary-soft px-2">
-            <span className="h-1.5 w-1/2 rounded-full bg-primary/60" />
+          <span className="flex h-12 items-center rounded-md border-[1.5px] border-foreground bg-muted px-2">
+            <span className="h-1.5 w-1/2 rounded-full bg-foreground/60" />
           </span>
           <span className="h-6 rounded-md bg-muted-foreground/15" />
           <span className="h-6 rounded-md bg-muted-foreground/15" />

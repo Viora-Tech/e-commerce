@@ -152,7 +152,7 @@ export const returnDetailContent = {
     refund: 'Refund',
     refundHint: 'Money goes back the way they paid.',
     credit: 'Store credit',
-    creditHint: 'A gift card they can spend in your shop. Emailed right away.',
+    creditHint: 'Goes onto their store credit balance, to spend on their next order.',
     exchange: 'Exchange',
     exchangeHint: 'Creates a free draft order for the same items. You then send it like any order.',
     reship: 'Send it again',

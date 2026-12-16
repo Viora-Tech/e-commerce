@@ -18,12 +18,14 @@ import {
   sectionSettingsField,
 } from './section-settings'
 import { type BlocksKitProps, blocksKitSections } from './sections/blocks-kit'
+import type { MarketsLoader } from './sections/blocks-kit-chrome'
+import type { ProductDetailLoader } from './sections/blocks-kit-product'
 import type { ProductCountLoader } from './sections/blocks-kit-store'
-import {
-  type BlocksBrandLoader,
-  type BlocksMenuLoader,
-  type BlocksThemeProps,
-  blocksThemeSections,
+import { type BlocksThemePageProps, blocksThemeWithPages } from './sections/blocks-pages'
+import type {
+  BlocksBrandLoader,
+  BlocksMenuLoader,
+  BlocksPoliciesLoader,
 } from './sections/blocks-theme'
 import { type CustomProps, customSections } from './sections/custom'
 import { type DynamicSection, dynamicSections, type SectionSettings } from './sections/dynamic'
@@ -54,6 +56,7 @@ export type { ArticleLoader, BlogPostsProps } from './blog-posts-block'
 export { BLOCK_COLOUR_KEYS } from './components/blocks-theme/blocks-theme-styles'
 export type { NewsletterAction, NewsletterState } from './components/sections/newsletter'
 export { richtextFromLexical } from './lexical-html'
+export { toMenuLinks } from './menu-links'
 export {
   defaultSectionSettings,
   type LegacySectionProps,
@@ -101,6 +104,7 @@ export {
   type ZeroDriftProductProps,
 } from './sections/zero-drift-product'
 export type {
+  BlocksArticleView,
   BlocksBrowseView,
   BlocksCartView,
   CardCollection,
@@ -118,6 +122,8 @@ export type ProductLoader = (query: {
   /** Set by the collection block; the loader reads membership rather than type. */
   collectionHandle?: string | undefined
   limit: number
+  /** Pictures per product, for a card that scrubs through more than the usual two. */
+  pictures?: number | undefined
 }) => Promise<CardProduct[]>
 
 const SCHEMES = [
@@ -182,6 +188,8 @@ export type BlocksConfigOptions = {
    * it the count comes from `loadProducts` (at most 250) or `loadCollections`.
    */
   loadProductCount?: ProductCountLoader | undefined
+  /** One product with its variants and pictures, for the kit's Product block. */
+  loadProductDetail?: ProductDetailLoader | undefined
   /**
    * The store's opt-in theme packs (`store.apps.settings.core.themePacks`). Only decides which
    * sections the Add menu offers (`sectionCategories`); every section still renders.
@@ -191,6 +199,10 @@ export type BlocksConfigOptions = {
   loadMenu?: BlocksMenuLoader | undefined
   /** The store's name and logo, for the Blocks theme's Logo and Copyright blocks. */
   loadBrand?: BlocksBrandLoader | undefined
+  /** The store's policy pages, for a Menu block that lists them. */
+  loadPolicies?: BlocksPoliciesLoader | undefined
+  /** The countries the store sells to, for the kit's Country picker. */
+  loadMarkets?: MarketsLoader | undefined
 }
 
 export type BlockProps = {
@@ -208,7 +220,7 @@ export type BlockProps = {
   KitProps &
   ReviewsWidgetProps &
   CustomProps &
-  BlocksThemeProps &
+  BlocksThemePageProps &
   BlocksKitProps &
   Record<DynamicSection | 'LiquidSection', SectionSettings>
 
@@ -319,21 +331,27 @@ export function createBlocksConfig(
           loadProduct: options.loadProduct,
           richtextExtensions: options.richtextExtensions,
         }) as unknown as Pick<Config<BlockProps>['components'], keyof CustomProps>),
-        ...(blocksThemeSections({
+        ...(blocksThemeWithPages({
           loadMenu: options.loadMenu,
           loadBrand: options.loadBrand,
+          loadPolicies: options.loadPolicies,
           loadProducts,
           loadProduct: options.loadProduct,
           loadCollections: options.loadCollections,
           loadCollectionList: options.loadCollectionList,
           loadRecentlyViewed: options.loadRecentlyViewed,
+          loadArticles: options.loadArticles,
           richtextExtensions: options.richtextExtensions,
-        }) as unknown as Pick<Config<BlockProps>['components'], keyof BlocksThemeProps>),
+        }) as unknown as Pick<Config<BlockProps>['components'], keyof BlocksThemePageProps>),
         ...(blocksKitSections({
           loadReviews: options.loadReviews,
           loadProducts,
           loadProductCount: options.loadProductCount,
+          loadProduct: options.loadProduct,
+          loadProductDetail: options.loadProductDetail,
+          loadMarkets: options.loadMarkets,
           loadCollections: options.loadCollections,
+          loadArticles: options.loadArticles,
         }) as unknown as Pick<Config<BlockProps>['components'], keyof BlocksKitProps>),
         ...(zeroDriftProductSections() as unknown as Pick<
           Config<BlockProps>['components'],

@@ -6,6 +6,12 @@ import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { testShippingConnection } from '../src/services/shipping.service'
 
+// Price and PIN lookups use kept-open connections of their own, which a mocked `fetch` never sees.
+vi.mock('@commerce/shipping', async (original) => ({
+  ...(await original<typeof import('@commerce/shipping')>()),
+  courierLookupFetch: (...args: Parameters<typeof fetch>) => fetch(...args),
+}))
+
 /**
  * Unit-level coverage for the Connect page's "Test connection" button. No
  * network call ever leaves this process: fetch is mocked, so this never

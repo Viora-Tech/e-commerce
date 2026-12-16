@@ -3,6 +3,8 @@ import { RATING } from './blocks-card-styles'
 type BlocksCardStarsProps = {
   /** Out of five. */
   rating: number
+  /** Filled stars in the theme's accent colour instead of the text colour. */
+  accent?: boolean | undefined
 }
 
 const STAR =
@@ -19,14 +21,14 @@ const Row = () => (
 )
 
 /** Five stars filled to the rating (a muted row with the filled share laid over it). */
-export default function BlocksCardStars({ rating }: BlocksCardStarsProps) {
+export default function BlocksCardStars({ rating, accent = false }: BlocksCardStarsProps) {
   // Render logic
   const share = `${Math.min(100, Math.max(0, (rating / 5) * 100))}%`
 
   return (
     <span className={RATING.stars} aria-hidden="true">
       <Row />
-      <span className={RATING.fill} style={{ width: share }}>
+      <span className={accent ? RATING.accentFill : RATING.fill} style={{ width: share }}>
         <Row />
       </span>
     </span>

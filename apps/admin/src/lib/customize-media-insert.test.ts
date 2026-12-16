@@ -77,4 +77,12 @@ describe('mediaAction', () => {
     })
     expect(mediaAction(doc, () => ({}), 'g', { url: 'x.jpg', alt: null })).toBeNull()
   })
+
+  it("leaves a Blocks section's background alone, except a hero's", () => {
+    const image = { type: 'object', objectFields: { url: {}, alt: {} }, box: 'background' }
+    expect(mediaTarget({ backgroundImage: image }, {})).toBeNull()
+    expect(mediaTarget({ backgroundImage: { ...image, mainPicture: true } }, {})).toEqual([
+      'backgroundImage',
+    ])
+  })
 })

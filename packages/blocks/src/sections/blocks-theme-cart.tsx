@@ -194,7 +194,7 @@ export function blocksCartSections(leaves: Configs): Configs {
     ...own,
     BlocksMainCart: block(
       'BlocksMainCart',
-      { ...sectionGroupShape(), padding: false },
+      { ...sectionGroupShape({ animation: false }), padding: false },
       {
         ...SECTION_GROUP_DEFAULTS,
         gap: 32,

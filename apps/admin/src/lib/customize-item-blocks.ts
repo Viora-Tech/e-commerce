@@ -1,5 +1,6 @@
 import {
   blockListKeys,
+  fieldVisible,
   ITEM_HIDDEN,
   ITEM_KEY,
   newItemKey,
@@ -23,6 +24,8 @@ export type ItemFieldLike = {
   arrayFields?: Record<string, unknown> | undefined
   defaultItemProps?: Record<string, unknown> | ((index: number) => Record<string, unknown>)
   getItemSummary?: ((item: Record<string, unknown>, index?: number) => string) | undefined
+  /** The list's own add row in Layers ("Add announcement"); without it, "Add block". */
+  addLabel?: string | undefined
   /** A choice each item should differ in (a social link's `platform`): new items skip used ones. */
   uniqueBy?: string | undefined
 }
@@ -150,15 +153,22 @@ export function itemBlockRows(
   return rows
 }
 
-/** The lists a block can be added to now (under their `max`), as the "Add block" menu. */
-export function itemBlockTypes(props: Props, fields: Fields): { type: string; name: string }[] {
+/** The lists a block can be added to now (shown, and under their `max`), as the "Add block" menu. */
+export function itemBlockTypes(
+  props: Props,
+  fields: Fields,
+): { type: string; name: string; addLabel?: string | undefined }[] {
   return blockListKeys(fields)
     .filter((list) => !isLinked(props, list))
+    .filter((list) => fieldVisible(fields?.[list], props))
     .filter((list) => {
       const max = fieldOf(fields, list).max
       return max === undefined || itemsOf(props, list).length < max
     })
-    .map((list) => ({ type: list, name: fieldOf(fields, list).label ?? list }))
+    .map((list) => {
+      const { label, addLabel } = fieldOf(fields, list)
+      return { type: list, name: label ?? list, ...(addLabel ? { addLabel } : {}) }
+    })
 }
 
 /** The block with this id, or null when it is gone (removed, undone). */

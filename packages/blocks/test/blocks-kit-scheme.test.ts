@@ -24,7 +24,7 @@ describe('a Blocks section colour scheme', () => {
       'scheme-4',
       'scheme-5',
     ])
-    expect(Object.keys(SCHEME_BRIDGE)).toHaveLength(9)
+    expect(Object.keys(SCHEME_BRIDGE)).toHaveLength(11)
   })
 })
 

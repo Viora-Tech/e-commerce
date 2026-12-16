@@ -1209,6 +1209,21 @@ export type MarketingAttribution = {
   linkId?: string | undefined
   /** An affiliate's referral code from `?ref=` (Affiliates app). */
   ref?: string | undefined
+  /**
+   * The last Meta ad click, kept beside the last visit's source (core marketing/ad-click.ts). On
+   * an order whose visit was never recorded this can be the only key: there is no `channel` then.
+   */
+  adClick?:
+    | {
+        channel: 'paid_social'
+        source?: string | undefined
+        campaign?: string | undefined
+        ad?: string | undefined
+        adSet?: string | undefined
+        at: string
+        matchedBy?: 'contact' | undefined
+      }
+    | undefined
   /** ISO time of the touch. */
   at: string
 }
@@ -1551,6 +1566,12 @@ export const order = pgTable(
     discountLabel: text('discount_label'),
     discountPaise: integer('discount_paise').notNull().default(0),
     totalPaise: integer('total_paise').notNull(),
+    /**
+     * "Mark as replacement" (0300): how much of this order's total is the replaced order's money,
+     * already counted there, so sales reports leave it out (core order/replacement-sql.ts). Null:
+     * not a replacement. Kept by core order/replacement.ts `recomputeCarriedOver` only.
+     */
+    carriedOverPaise: integer('carried_over_paise'),
     /** GST already contained in total_paise (Indian prices are tax inclusive). */
     taxPaise: integer('tax_paise').notNull().default(0),
     /** GstBreakdown snapshot: rate, CGST/SGST or IGST, as charged. */
@@ -2335,6 +2356,27 @@ export type OrderDeliveryRoute = {
   promisedLatest: string | null
   quoteSource: 'live' | 'cache' | 'backup'
   parcels?: import('./delivery-schema').OrderDeliveryParcelRoute[] | undefined
+  /** An order on backup whose courier answered after checkout stopped waiting. */
+  lateQuote?: OrderLateQuote | undefined
+}
+
+/**
+ * What the courier asks for an order placed on backup, from an answer that came too late for
+ * checkout: Profit's delivery estimate until the real charge (`order/profit-parcels.ts`). Never
+ * charged, shown to the shopper or booked.
+ */
+export type OrderLateQuote = {
+  /** For the whole order, before markup and insurance. */
+  courierCostPaise: number
+  /** A split cart: each parcel's own, stamped with its fulfilment order (`withParcelIds`). */
+  parcels?:
+    | Array<
+        Pick<
+          import('./delivery-schema').OrderDeliveryParcelRoute,
+          'locationId' | 'onHold' | 'variantIds' | 'fulfillmentOrderId' | 'courierCostPaise'
+        >
+      >
+    | undefined
 }
 
 export type DiscountKind = 'code' | 'automatic'

@@ -5,6 +5,7 @@ import { isAbroad } from '@commerce/core/checkout-address'
 import { emiOfferFor } from '@commerce/plugin-emi/offer-for'
 import { headers } from 'next/headers'
 import CartCheckoutLink from '@/components/cart/cart-checkout-link'
+import CartNote from '@/components/cart/cart-note'
 import DiscountCodeField from '@/components/cart/discount-code-field'
 import FreeShippingProgress from '@/components/cart/free-shipping-progress'
 import { cartContent as content } from '@/data/cart'
@@ -18,6 +19,7 @@ import { priceChangedNote } from '@/lib/price-changed'
 import { cartShippingHint } from '@/lib/shipping'
 import { storeRead } from '@/lib/store-cache'
 import { inStore } from '@/lib/store-context'
+import { requestThemeSettings } from '@/lib/store-layout'
 import CartLines from './cart-lines'
 
 type CartContentsProps = {
@@ -60,6 +62,7 @@ export default async function CartContents({ storeId, reorderSkipped }: CartCont
   }
 
   // Render logic
+  const { cart: cartSettings } = (await requestThemeSettings(storeId)).theme
   const discount = await cartDiscountView(cart.id, cart.discountCode)
   const discountPaise = discount?.amountPaise ?? 0
   const total = Math.max(0, cart.subtotalPaise - discountPaise)
@@ -153,7 +156,7 @@ export default async function CartContents({ storeId, reorderSkipped }: CartCont
               <span>{content.shipping}</span>
               <span>{shippingLabel(hint.charged, freeNow)}</span>
             </div>
-            {hint.charged && threshold !== null ? (
+            {cartSettings.freeShippingBar && hint.charged && threshold !== null ? (
               <FreeShippingProgress thresholdPaise={threshold} totalPaise={total} />
             ) : null}
             <div className="cart-summary__row cart-summary__row--total">
@@ -173,6 +176,7 @@ export default async function CartContents({ storeId, reorderSkipped }: CartCont
               </div>
             ) : null}
             {emi ? <EmiOffersBlock context={emi} layout="line" /> : null}
+            {cartSettings.orderNote ? <CartNote /> : null}
             <p className="text-caption">
               {abroad ? content.taxesAtCheckoutAbroad : content.taxesAtCheckout}
             </p>

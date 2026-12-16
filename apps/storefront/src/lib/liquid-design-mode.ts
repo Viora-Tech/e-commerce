@@ -11,6 +11,9 @@
  * - `shopify:section:select` / `:deselect`, `shopify:block:select` / `:deselect` as the editor's
  *   selection moves.
  *
+ * One of our own sections on the page (`placement: null`) is only ordered here: the server draws it
+ * and its edits come on their own (`own-design-canvas.ts`).
+ *
  * All bubble and carry `detail.sectionId` (`section.id` in Liquid), and `blockId` for blocks.
  * The planning half is plain data; the DOM half only runs in the browser.
  */
@@ -39,6 +42,9 @@ type DesignPlan = {
 const sameSelection = (a: DesignModeSelection, b: DesignModeSelection) =>
   a?.sectionId === b?.sectionId && a?.blockId === b?.blockId
 
+/** One of our own sections: the server draws it, not the theme's Liquid. */
+export const isNative = (s: DesignModeSection): boolean => s.placement === null
+
 /**
  * The work one `state` message asks for. On the first one (`known` empty) every section renders:
  * the page loaded the saved theme, the editor may hold unsaved changes.
@@ -52,6 +58,7 @@ export function planDesignUpdate(
   const render: DesignModeSection[] = []
   for (const sections of Object.values(next.zones)) {
     for (const s of sections) {
+      if (isNative(s)) continue
       const json = JSON.stringify(s.placement)
       after.set(s.id, json)
       if (known.get(s.id) !== json) render.push(s)
@@ -253,21 +260,46 @@ export function placeSection(
   fire(fresh, 'section:load', { sectionId: section.id })
 }
 
-/** Moves a group's sections into the editor's order, firing `section:reorder` on each one moved. */
+/**
+ * Moves a group's sections into the editor's order, firing `section:reorder` on each one moved.
+ * Elements between them that are no section of the order (one just hidden or removed) are passed over.
+ */
 export function reorderSections(doc: Document, order: readonly string[]): void {
-  let previous: Element | null = null
-  for (const id of order) {
-    const el = doc.getElementById(sectionElementId(id))
-    if (!el) continue
-    if (
-      previous &&
-      el.previousElementSibling !== previous &&
-      previous.parentNode === el.parentNode
-    ) {
-      previous.after(el)
-      fire(el, 'section:reorder', { sectionId: id })
-    }
-    previous = el
+  const els = order
+    .map((id) => doc.getElementById(sectionElementId(id)))
+    .filter((el): el is HTMLElement => el !== null)
+  const known = new Set<Element>(els)
+  const before = (el: Element) => {
+    let at = el.previousElementSibling
+    while (at && !known.has(at)) at = at.previousElementSibling
+    return at
+  }
+  const moved = (el: Element) =>
+    fire(el, 'section:reorder', { sectionId: el.id.slice(WRAPPER_PREFIX.length) })
+  const [first, second] = els
+  if (first && second && first.parentNode === second.parentNode && before(first)) {
+    // Moved to the top (or just added there): it alone moves, not every section after it.
+    els.find((el) => el.parentNode === first.parentNode && !before(el))?.before(first)
+    moved(first)
+  }
+  for (const [i, el] of els.entries()) {
+    const previous = els[i - 1]
+    if (!previous || before(el) === previous || previous.parentNode !== el.parentNode) continue
+    previous.after(el)
+    moved(el)
+  }
+}
+
+/**
+ * After the page fetched itself again (one of our sections was added): React puts its own copy of a
+ * theme section the editor had drawn beside that one, so only `kept`, the copy the theme's scripts
+ * run on, stays.
+ */
+export function dropSecondCopies(doc: Document, kept: ReadonlyMap<string, Element>): void {
+  for (const [id, el] of kept) {
+    if (!el.isConnected) continue
+    for (const other of doc.querySelectorAll(`[id="${CSS.escape(sectionElementId(id))}"]`))
+      if (other !== el) other.remove()
   }
 }
 

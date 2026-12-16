@@ -11,7 +11,19 @@ export type SaleAttribution = {
   landing?: string | undefined
   ref?: string | undefined
   at?: string | undefined
+  /** The last Meta ad click of the 7 days before the order, whatever the source is. */
+  adClick?: SaleAdClick | undefined
 }
+
+/** A Meta ad click kept beside the order's source (core marketing/ad-click.ts). */
+type SaleAdClick = {
+  campaign?: string | undefined
+  ad?: string | undefined
+  at: string
+  matchedBy?: 'contact' | undefined
+}
+
+type ClickOnly = Pick<SaleAttribution, 'adClick'>
 
 export type SaleSourceRow = { key: string; label: string; value: string }
 
@@ -21,6 +33,32 @@ type Copy = typeof saleSourceContent
 export function sourceMedium(a: SaleAttribution): string | null {
   if (!a.source && !a.medium) return null
   return [a.source ?? '', a.medium ?? ''].filter(Boolean).join(' / ')
+}
+
+/**
+ * The touch when the visit was recorded. An order whose visit was not can still carry an ad click
+ * found by email or phone: it has no channel, so its source stays "not recorded".
+ */
+export function recordedTouch(
+  a: SaleAttribution | ClickOnly | null | undefined,
+): SaleAttribution | null {
+  return a && 'channel' in a && a.channel ? a : null
+}
+
+/** "Waimers Retargeting Dec · New Sales ad · 14 Dec, 7:10 pm", and how it was matched; null for none. */
+export function adClickText(
+  a: SaleAttribution | ClickOnly | null | undefined,
+  copy: Copy,
+  when: (at: string) => string,
+): string | null {
+  const click = a?.adClick
+  if (!click) return null
+  const names = [click.campaign, click.ad].filter(Boolean)
+  return [
+    ...(names.length > 0 ? names : [copy.adClick.unnamed]),
+    when(click.at),
+    ...(click.matchedBy === 'contact' ? [copy.adClick.byContact] : []),
+  ].join(' · ')
 }
 
 /**

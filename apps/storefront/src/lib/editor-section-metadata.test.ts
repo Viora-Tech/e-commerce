@@ -31,4 +31,22 @@ describe('a section redrawn alone for the editor', () => {
     expect(html).toContain('data-block-id="help"')
     expect(html).toContain('Pick a menu')
   })
+
+  it('asks for the whole page when a block reads the listing, not when Puck copies the metadata', () => {
+    let pageAsked = 0
+    const metadata = editorSectionMetadata(
+      {},
+      undefined,
+      () => undefined,
+      () => {
+        pageAsked++
+        return undefined
+      },
+    )
+    expect({ ...metadata }.designMode).toBe(true)
+    expect(pageAsked).toBe(0)
+    expect(metadata.browseView).toBeUndefined()
+    expect(metadata.cartView).toBeUndefined()
+    expect(pageAsked).toBe(2)
+  })
 })

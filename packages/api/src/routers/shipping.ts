@@ -1,5 +1,7 @@
 import {
+  activeDeliveryConfig,
   CommerceError,
+  cartShippingHintFor,
   collectionProductIds,
   createShippingProfile,
   createShippingZone,
@@ -49,6 +51,18 @@ function zoneFields(zone: Zone): Record<string, unknown> {
  * `settings.manage`.
  */
 export const shippingRouter = {
+  /**
+   * The order value from which the store ships free everywhere in India, as the cart's free
+   * shipping bar counts towards it; null when no rate promises one. While the Delivery options app
+   * prices checkout by its own rules the cart promises nothing (the storefront's
+   * `cartShippingHint`): `byApp` says so.
+   */
+  freeAbove: can(permissions.SETTINGS_READ).handler(async ({ context }) => {
+    if (await activeDeliveryConfig(context.tx, context.scope.storeId))
+      return { paise: null, byApp: true }
+    return { paise: (await cartShippingHintFor(context.tx, null)).freeAbovePaise, byApp: false }
+  }),
+
   profiles: {
     list: can(permissions.SETTINGS_READ).handler(({ context }) =>
       listShippingProfiles(context.tx, context.scope.storeId),

@@ -23,6 +23,8 @@ export type DelhiveryWire = {
   baseUrl: string
   headers: (extra?: Record<string, string>) => Record<string, string>
   fetchImpl: typeof fetch
+  /** Price and transit day lookups only: kept-open connections (`courierLookupFetch`). */
+  lookupFetch: typeof fetch
 }
 
 /** Delhivery's answer when `pickup_location` names no warehouse on the account. */

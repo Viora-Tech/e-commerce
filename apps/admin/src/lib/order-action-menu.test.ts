@@ -137,3 +137,26 @@ describe('Resend order confirmation (12 Dec 2026)', () => {
     expect(items[1]?.label).toBe('Resend order confirmation')
   })
 })
+
+describe('Mark as replacement (owner, 15 Dec 2026)', () => {
+  it('sits in Organise, with Remove in red', () => {
+    const items = orderActionItems(
+      labels,
+      {
+        duplicate: { onSelect: () => {} },
+        editReplacement: { onSelect: () => {} },
+        removeReplacement: { onSelect: () => {} },
+        archive: { onSelect: () => {} },
+      },
+      { groupLabels: groups },
+    )
+    expect(items.map((i) => i.label)).toEqual([
+      'Duplicate order',
+      'Edit replacement',
+      'Remove replacement link',
+      'Archive order',
+    ])
+    expect(items[0]?.heading).toBe(groups.organise)
+    expect(items[2]?.destructive).toBe(true)
+  })
+})

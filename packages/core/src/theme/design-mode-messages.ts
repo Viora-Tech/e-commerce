@@ -18,7 +18,9 @@
  *   editor where they led.
  * - Our own themes use the same frame: `state` then only names the sections (ids are Puck ids,
  *   wrapped `#shopify-section-<id>` in design mode), and `refresh` re-fetches the page once the
- *   editor's drafts are written.
+ *   editor's drafts are written. Our own sections on an imported theme's page work the same way
+ *   beside the theme's: named in `state` in page order with `placement: null`, edited by `text`
+ *   and `section`.
  * - Keys: once the page is clicked, keyboard focus is in the frame (another origin), so the
  *   editor's own key listeners never hear a press. The page sends the editor's shortcut keys
  *   back as `key` (never while typing in a field or with text selected) and the editor replays
@@ -26,11 +28,17 @@
  */
 export const THEME_DESIGN_MODE_PARAM = 'theme-design-mode'
 
-/** One imported section as Customize has it now. */
+/** One section as Customize has it now. */
 export type DesignModeSection = {
-  /** Shopify's `section.id` (`template--123__hero`); the page wraps it in `#shopify-section-<id>`. */
+  /**
+   * Shopify's `section.id` (`template--123__hero`), or the Puck id of one of our own sections; the
+   * page wraps it in `#shopify-section-<id>`.
+   */
   id: string
-  /** The placement the storefront renders (`LiquidSectionPlacement`); validated there. */
+  /**
+   * The placement the storefront renders (`LiquidSectionPlacement`); validated there. Null for one
+   * of our own sections, which the server draws from the drafts.
+   */
   placement: unknown
   /** The name Layers shows, for the canvas's name tab. */
   name?: string | undefined
@@ -71,7 +79,7 @@ export type DesignModeState = {
    * `group: 'template'`. Absent while the template has sections.
    */
   empty?: { title: string; hint: string; add: string } | undefined
-  /** Our own theme: each section's blocks, by section id, for clicks to select a block. */
+  /** Our own sections: each one's blocks, by section id, for clicks to select a block. */
   blocks?: Record<string, DesignBlockSignature[]> | undefined
 }
 
@@ -81,7 +89,6 @@ export type DesignModeClicked = {
   blockId: string | null
 }
 
-/** The selection toolbar's buttons. */
 /** The selection toolbar's buttons, in the order both canvases show them (Figma 1229:163). */
 export const DESIGN_ACTIONS = ['ask', 'duplicate', 'hide', 'remove'] as const
 export type DesignAction = (typeof DESIGN_ACTIONS)[number]
@@ -93,13 +100,15 @@ export type DesignModeAction = {
 }
 
 /**
- * The "Add section" pill under a section in the page was clicked: the editor opens its Add
- * popover beside `rect` (the pill, in the page's viewport pixels) to add after that section.
+ * The + on a section's edge in the page was clicked: the editor opens its Add popover beside
+ * `rect` (the +, in the page's viewport pixels) to add after that section, or before it.
  */
 export type DesignModeAdd = {
   type: 'theme-design:add'
   sectionId: string
   rect: { x: number; y: number; width: number; height: number }
+  /** The + was on the section's top edge: add before it. */
+  before?: boolean | undefined
   /** `template`: the empty page's button: add at the end of the template (`sectionId` unused). */
   group?: 'template' | undefined
 }
@@ -109,6 +118,12 @@ export type DesignModeHovered = { type: 'theme-design:hovered'; sectionId: strin
 
 /** A Layers row hovered in the editor: outline its section in the page (null: none). */
 export type DesignModeHover = { type: 'theme-design:hover'; sectionId: string | null }
+
+/** The Preview button beside a section's Animation: play that entrance once on the page. */
+export type DesignModePlay = { type: 'theme-design:play'; sectionId: string; animation: string }
+
+/** An imported theme's page: show it in this mode, whatever its script chose; nothing is saved. */
+export type DesignModeMode = { type: 'theme-design:mode'; mode: 'light' | 'dark' }
 
 /**
  * Our own themes: the editor wrote its drafts. The page fetches itself again (keeping its scroll)
@@ -179,6 +194,8 @@ export type DesignModeMessage =
   | DesignModeAdd
   | DesignModeHovered
   | DesignModeHover
+  | DesignModePlay
+  | DesignModeMode
   | DesignModeRefresh
   | DesignModeSectionRender
   | DesignModeText
@@ -193,6 +210,8 @@ const TYPES = new Set([
   'theme-design:add',
   'theme-design:hovered',
   'theme-design:hover',
+  'theme-design:play',
+  'theme-design:mode',
   'theme-design:refresh',
   'theme-design:section',
   'theme-design:text',
@@ -235,8 +254,8 @@ type KeyPress = Pick<
 
 /** With Cmd/Ctrl: undo, redo, duplicate, copy, paste, hide (with Shift), save, command bar. */
 const MOD_KEYS = new Set(['z', 'y', 'd', 'c', 'v', 'h', 's', 'k'])
-/** Without a modifier: remove, deselect, add section, shortcuts, devices, full view. */
-const PLAIN_KEYS = new Set(['delete', 'backspace', 'escape', '/', '?', '1', '2', '3', '\\'])
+/** Without a modifier: rename, remove, deselect, add section, shortcuts, devices, full view. */
+const PLAIN_KEYS = new Set(['f2', 'delete', 'backspace', 'escape', '/', '?', '1', '2', '3', '\\'])
 
 /**
  * The editor's shortcut a key press in the page stands for, as the message to send the editor,

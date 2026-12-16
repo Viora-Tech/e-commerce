@@ -1,9 +1,14 @@
 'use client'
 
+import { CUSTOM_CSS_MAX } from '@commerce/blocks/section-settings'
 import { AutoField, type Field } from '@puckeditor/core'
+import { customizeContent } from '@/data/customize'
+import { useCopy } from '@/hooks/use-copy'
+import { useCustomizePuck } from '@/lib/customize-puck'
 import { segmentsInline } from '@/lib/customize-segments'
 import AnimationField from './animation-field'
 import BackgroundField from './background-field'
+import CssCodeField from './css-code-field'
 import FieldFrame from './field-frame'
 import SchemeChips from './scheme-chips'
 import SettingsSegmented from './settings-segmented'
@@ -40,7 +45,7 @@ const maxOf = (field: Field | undefined): number => {
  * The inside of one Section settings group, in the Figma inspector's controls (369:5112,
  * 369:5133, 369:5142): width, alignment, corners and shadow as segmented switches, padding per
  * screen size behind a device switch, the colour scheme as swatch chips, and the background as
- * "Colour | Image". Anything else (and every element style group) stays Puck's own field.
+ * "None | Colour | Image". Anything else (and every element style group) stays Puck's own field.
  */
 export default function SettingsGroupBody({
   group,
@@ -49,6 +54,10 @@ export default function SettingsGroupBody({
   onChange,
   onPatch,
 }: SettingsGroupBodyProps) {
+  // Hooks
+  const css = useCopy(customizeContent.css)
+  const blockId = useCustomizePuck((s) => String(s.selectedItem?.props.id ?? ''))
+
   // Render logic
   const isSpacing = group === 'spacing' && 'paddingTop' in fields && 'paddingBottom' in fields
   const hasBackground =
@@ -76,12 +85,24 @@ export default function SettingsGroupBody({
               key={key}
               colour={typeof value.backgroundColor === 'string' ? value.backgroundColor : ''}
               image={(value.backgroundImage ?? {}) as { url?: string; alt?: string }}
-              imageField={fields.backgroundImage as Field}
-              overlayField={fields.overlayOpacity}
-              overlay={value.overlayOpacity}
-              onColour={(next) => onChange('backgroundColor', next)}
-              onImage={(next) => onChange('backgroundImage', next)}
-              onOverlay={(next) => onChange('overlayOpacity', next)}
+              overlay={fields.overlayOpacity ? Number(value.overlayOpacity) || 0 : undefined}
+              maxOverlay={(fields.overlayOpacity as { max?: number } | undefined)?.max ?? 100}
+              schemeId={typeof value.colorScheme === 'string' ? value.colorScheme : undefined}
+              onPatch={onPatch}
+            />
+          )
+        }
+        if (group === 'advanced' && key === 'customCss') {
+          return (
+            <CssCodeField
+              key={`${key}-${blockId}`}
+              label={labelOf(field, key)}
+              value={typeof value[key] === 'string' ? (value[key] as string) : ''}
+              onChange={(next) => onChange(key, next)}
+              max={CUSTOM_CSS_MAX}
+              draftKey={blockId}
+              nested
+              note={css.sectionNote}
             />
           )
         }
@@ -89,7 +110,6 @@ export default function SettingsGroupBody({
           return (
             <AnimationField
               key={key}
-              label={labelOf(field, key)}
               options={optionsOf(field) as { label: string; value: string }[]}
               value={typeof value[key] === 'string' ? (value[key] as string) : 'none'}
               onChange={(next) => onChange(key, next)}

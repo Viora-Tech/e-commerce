@@ -6,6 +6,7 @@ import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
 import { CHROME_FOCUS, CHROME_TRANSITION } from '@/lib/customize-chrome'
 import { routes } from '@/lib/routes'
+import StoreSettingsAccordion from './store-settings-accordion'
 
 type StoreSettingsPanelProps = {
   /** Opens the Theme settings panel (colours, type, layout). */
@@ -33,7 +34,8 @@ const ROW = cn(
 )
 
 /**
- * The rail's Settings tab: everything a theme shows that is set outside it (the store's title and
+ * Page settings' "Store-wide settings": the store's name, password page and search listing edited in
+ * place (frame 80), then everything else a theme shows that is set outside it (the store's title and
  * sharing picture, menus, contact details, policies, cookie banner, checkout, domains), as links,
  * plus a way back to the theme's own colours and type.
  */
@@ -43,33 +45,36 @@ export default function StoreSettingsPanel({ onOpenTheme }: StoreSettingsPanelPr
 
   // Render logic
   return (
-    <div className="flex flex-col gap-1 px-2 pb-3">
-      <button type="button" onClick={onOpenTheme} className={ROW}>
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="text-caption leading-5 font-medium text-foreground">
-            {copy.theme.title}
-          </span>
-          <span className="text-xs text-muted-foreground">{copy.theme.hint}</span>
-        </span>
-        <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-      </button>
-      <p className="px-3 pt-3 pb-1 text-micro leading-4 font-medium text-muted-foreground">
-        {copy.heading}
-      </p>
-      {LINKS.map((link) => (
-        <a key={link.key} href={link.href} target="_blank" rel="noreferrer" className={ROW}>
+    <div className="flex flex-col gap-2 pb-3">
+      <StoreSettingsAccordion />
+      <div className="flex flex-col gap-1 px-2">
+        <button type="button" onClick={onOpenTheme} className={ROW}>
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="text-caption leading-5 font-medium text-foreground">
-              {copy.links[link.key].title}
+              {copy.theme.title}
             </span>
-            <span className="text-xs text-muted-foreground">{copy.links[link.key].hint}</span>
+            <span className="text-xs text-muted-foreground">{copy.theme.hint}</span>
           </span>
-          <ExternalLink
-            aria-label={copy.newTab}
-            className="size-3.5 shrink-0 text-muted-foreground"
-          />
-        </a>
-      ))}
+          <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        </button>
+        <p className="px-3 pt-3 pb-1 text-micro leading-4 font-medium text-muted-foreground">
+          {copy.heading}
+        </p>
+        {LINKS.map((link) => (
+          <a key={link.key} href={link.href} target="_blank" rel="noreferrer" className={ROW}>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="text-caption leading-5 font-medium text-foreground">
+                {copy.links[link.key].title}
+              </span>
+              <span className="text-xs text-muted-foreground">{copy.links[link.key].hint}</span>
+            </span>
+            <ExternalLink
+              aria-label={copy.newTab}
+              className="size-3.5 shrink-0 text-muted-foreground"
+            />
+          </a>
+        ))}
+      </div>
     </div>
   )
 }

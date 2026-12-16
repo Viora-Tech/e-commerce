@@ -19,6 +19,7 @@ export default function Price({
   showSaving = true,
   variantId,
   variants,
+  showFrom = true,
 }: {
   /** Null: the merchant listed the item before setting a price (#913). */
   pricePaise: number | null
@@ -34,6 +35,8 @@ export default function Price({
    * shows it (a fixed catalog price, else converted) when their prices differ.
    */
   variants?: readonly { id: string; pricePaise: number }[] | undefined
+  /** Off: the lowest price alone, without the word. */
+  showFrom?: boolean | undefined
 }) {
   // Hooks
   const formatPaise = useFormatPaise()
@@ -68,7 +71,9 @@ export default function Price({
 
   return (
     <div className={`price${onSale ? ' price--on-sale' : ''}`}>
-      <span className="price__current">{lowest?.varies ? copy.from(current) : current}</span>
+      <span className="price__current">
+        {lowest?.varies && showFrom ? copy.from(current) : current}
+      </span>
       {onSale ? (
         <>
           <span className="price__compare">

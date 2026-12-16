@@ -1,6 +1,17 @@
 import 'server-only'
 import { request } from 'node:http'
-import { type PageVisit, pagesToWarm, WARM_USER_AGENT } from './recent-pages'
+import { storeMarkets } from '@commerce/db'
+import { logger } from '@commerce/observability/logging'
+import { db } from './db'
+import {
+  MARKET_FIRST_MS,
+  MARKET_REFRESH_MS,
+  marketPagesToWarm,
+  marketPassAt,
+  warmMarketPages,
+} from './market-warm'
+import { type PageVisit, pagesToWarm, recentVisits, WARM_USER_AGENT } from './recent-pages'
+import { renderQueueStats } from './render-gate'
 
 /**
  * Re-renders a store's recently viewed pages right after the store changes, so the next shopper
@@ -10,6 +21,9 @@ import { type PageVisit, pagesToWarm, WARM_USER_AGENT } from './recent-pages'
  * calls `scheduleWarm` when a store's data changes. Warming waits until the store has been quiet
  * for a few seconds (an import writes for minutes; nothing is warmed until it stops), then
  * fetches each page once, one at a time, from this same server, as a visitor without cookies.
+ *
+ * Then, for a store with several markets, the home page of each (`market-warm.ts`), slowly and at
+ * most every few minutes: their domains get too few visitors to keep their own pages ready.
  */
 
 /** Quiet time after the last change before warming starts. */
@@ -19,7 +33,30 @@ const FETCH_TIMEOUT_MS = 20_000
 
 type WarmState = { timers: Map<string, ReturnType<typeof setTimeout>>; running: Set<string> }
 
-const g = globalThis as unknown as { __storefrontWarm?: WarmState }
+type MarketState = {
+  /** The next pass per store, and when it is due. */
+  next: Map<string, { timer: ReturnType<typeof setTimeout>; at: number }>
+  /** When each store's last pass started. */
+  last: Map<string, number>
+  /** One pass at a time in this process: the next one starts when this settles. */
+  queue: Promise<void>
+}
+
+const g = globalThis as unknown as {
+  __storefrontWarm?: WarmState
+  __storefrontMarketWarm?: MarketState
+  __storefrontWarmReady?: (storeId: string) => Promise<void>
+}
+
+/**
+ * What must be known before a warm render can be kept (`store-cache.ts`, the store's next
+ * scheduled change): without it the first page a warm loads is drawn and thrown away.
+ */
+export function beforeWarm(ready: (storeId: string) => Promise<void>): void {
+  g.__storefrontWarmReady = ready
+}
+
+const ready = async (storeId: string) => g.__storefrontWarmReady?.(storeId)
 
 function state(): WarmState {
   g.__storefrontWarm ??= { timers: new Map(), running: new Set() }
@@ -49,14 +86,89 @@ async function warm(storeId: string): Promise<void> {
   if (s.running.has(storeId)) return scheduleWarm(storeId)
   s.running.add(storeId)
   try {
-    for (const page of pagesToWarm(storeId)) await fetchPage(page)
+    const pages = pagesToWarm(storeId)
+    if (pages.length > 0) await ready(storeId)
+    for (const page of pages) await fetchPage(page)
   } finally {
     s.running.delete(storeId)
   }
+  scheduleMarketWarm(storeId, 0)
+}
+
+function marketState(): MarketState {
+  g.__storefrontMarketWarm ??= { next: new Map(), last: new Map(), queue: Promise.resolve() }
+  return g.__storefrontMarketWarm
+}
+
+/**
+ * Warms the store's market pages in `delayMs`, or as soon after as the gap between passes allows;
+ * an earlier pass already due is enough. Production only: a dev server must not draw a store's
+ * every market after each save.
+ */
+function scheduleMarketWarm(storeId: string, delayMs: number): void {
+  if (process.env.NODE_ENV !== 'production') return
+  const s = marketState()
+  const at = marketPassAt(Date.now(), delayMs, s.last.get(storeId))
+  const pending = s.next.get(storeId)
+  if (pending && pending.at <= at) return
+  if (pending) clearTimeout(pending.timer)
+  const timer = setTimeout(() => {
+    s.next.delete(storeId)
+    s.queue = s.queue
+      .then(() => warmMarkets(storeId))
+      .catch((error) => logger.warn('market pages not warmed', { storeId, error }))
+  }, at - Date.now())
+  timer.unref?.()
+  s.next.set(storeId, { timer, at })
+}
+
+/**
+ * A shopper opened one of the store's pages (`proxy-page-response.ts`): the first one this
+ * process sees, after a deploy or a quiet day, starts the store's market passes.
+ */
+export function noteStoreOpen(storeId: string): void {
+  const s = marketState()
+  if (s.last.has(storeId) || s.next.has(storeId)) return
+  scheduleMarketWarm(storeId, MARKET_FIRST_MS)
+}
+
+async function warmMarkets(storeId: string): Promise<void> {
+  const s = marketState()
+  const visits = recentVisits(storeId)
+  // Nobody came for a day: stop, until someone does (`noteStoreOpen`).
+  if (visits.length === 0) {
+    s.last.delete(storeId)
+    return
+  }
+  // A change is settling: the warm it starts asks for this pass again.
+  if (state().timers.has(storeId)) return
+  const started = Date.now()
+  s.last.set(storeId, started)
+  const pages = marketPagesToWarm(await storeMarkets(db(), storeId), visits)
+  // One market: nothing to keep ready. A market added later is a change, which asks again.
+  if (pages.length === 0) return
+  scheduleMarketWarm(storeId, MARKET_REFRESH_MS)
+  await ready(storeId)
+  const loaded = await warmMarketPages(pages, {
+    fetchPage,
+    changed: () => state().timers.has(storeId),
+    busy: () => {
+      const queue = renderQueueStats()
+      return queue !== null && queue.running + queue.queued > 0
+    },
+    rest: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    now: Date.now,
+  })
+  logger.info('storefront market pages warmed', {
+    storeId,
+    loaded,
+    of: pages.length,
+    ms: Date.now() - started,
+  })
 }
 
 /** GETs one page from this server, as its own host would, and reads the answer to the end. */
-function fetchPage(page: PageVisit): Promise<void> {
+function fetchPage(page: Omit<PageVisit, 'at'>): Promise<void> {
   return new Promise((resolve) => {
     const req = request(
       {

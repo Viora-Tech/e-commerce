@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fitZoom, stepZoom, zoomLabel } from './customize-zoom'
+import { canvasView, fitZoom, zoomLabel } from './customize-zoom'
 
 describe('fitZoom', () => {
   it('scales a wide device down to the space, in whole percents, never above 100 %', () => {
@@ -14,17 +14,29 @@ describe('fitZoom', () => {
   })
 })
 
-describe('stepZoom', () => {
-  it('moves to the next fixed level, from a level or from between levels', () => {
-    expect(stepZoom(1, 1)).toBe(1.25)
-    expect(stepZoom(1, -1)).toBe(0.75)
-    expect(stepZoom(0.6, 1)).toBe(0.75)
-    expect(stepZoom(0.6, -1)).toBe(0.5)
+describe('canvasView', () => {
+  const view = {
+    device: 'desktop',
+    picked: null,
+    mode: 'fit',
+    roomWidth: 1600,
+    full: false,
+  } as const
+  const laptop = { px: 1280, device: 'desktop' } as const
+
+  it('fills a wide window at Fit, unless a width is picked', () => {
+    expect(canvasView(view)).toEqual({ fullBleed: false, devicePx: 1600, zoom: 1 })
+    expect(canvasView({ ...view, picked: laptop }).devicePx).toBe(1280)
+    expect(canvasView({ ...view, mode: 1 }).devicePx).toBe(1440)
   })
 
-  it('stays inside 25–200 %', () => {
-    expect(stepZoom(2, 1)).toBe(2)
-    expect(stepZoom(0.25, -1)).toBe(0.25)
+  it('uses a picked width only while its device is shown', () => {
+    expect(canvasView({ ...view, device: 'mobile', picked: laptop }).devicePx).toBe(390)
+  })
+
+  it('goes edge to edge in full view', () => {
+    const full = canvasView({ ...view, picked: laptop, full: true, mode: 0.5 })
+    expect(full).toEqual({ fullBleed: true, devicePx: 1600, zoom: 1 })
   })
 })
 

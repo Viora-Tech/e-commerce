@@ -10,8 +10,10 @@ import SettingRow from './setting-row'
 
 type SwatchRowProps = {
   label: string
-  /** `#RRGGBB`. */
+  /** `#RRGGBB`, or empty while no colour is chosen. */
   value: string
+  /** Said in the empty box. */
+  placeholder?: string | undefined
   onChange: (hex: string) => void
 }
 
@@ -21,20 +23,26 @@ type SwatchRowProps = {
  * popover (frame 32: square, hue, code, theme colours), and the colour's code, which can be typed or pasted over (kept only once it is a whole
  * colour).
  */
-export default function SwatchRow({ label, value, onChange }: SwatchRowProps) {
+export default function SwatchRow({ label, value, placeholder, onChange }: SwatchRowProps) {
   // Hooks
   const copy = useCopy(customizeContent.themePanel)
   const [draft, setDraft] = useState<string | null>(null)
 
   // Event handlers
   const handleText = (text: string) => {
-    const hex = toHex(text)
+    // A three-letter code waits for blur: it may be the start of a six-letter one.
+    const hex = text.replace('#', '').trim().length === 6 ? toHex(text) : null
     if (hex) {
       onChange(hex)
       setDraft(null)
       return
     }
     setDraft(text)
+  }
+  const handleBlur = () => {
+    const hex = draft === null ? null : toHex(draft)
+    if (hex) onChange(hex)
+    setDraft(null)
   }
 
   // Render logic
@@ -45,7 +53,7 @@ export default function SwatchRow({ label, value, onChange }: SwatchRowProps) {
           <PopoverTrigger
             aria-label={copy.pickOf(label)}
             className="size-4 shrink-0 cursor-pointer rounded-[0.25rem] border border-border outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            style={{ backgroundColor: value }}
+            style={value ? { backgroundColor: value } : undefined}
           />
           <PopoverContent align="start" className="w-60 p-3">
             <ColourPicker value={value} onChange={onChange} />
@@ -54,12 +62,13 @@ export default function SwatchRow({ label, value, onChange }: SwatchRowProps) {
         <input
           value={draft ?? value}
           onChange={(e) => handleText(e.target.value)}
-          onBlur={() => setDraft(null)}
+          onBlur={handleBlur}
           aria-label={copy.hexOf(label)}
           aria-invalid={draft !== null || undefined}
           spellCheck={false}
           maxLength={7}
-          className="h-full min-w-0 flex-1 bg-transparent text-caption text-foreground uppercase tabular-nums outline-none aria-invalid:text-danger"
+          placeholder={placeholder}
+          className="h-full min-w-0 flex-1 bg-transparent text-caption text-foreground uppercase tabular-nums outline-none placeholder:text-muted-foreground placeholder:normal-case aria-invalid:text-danger"
         />
       </span>
     </SettingRow>

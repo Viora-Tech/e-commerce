@@ -37,6 +37,7 @@ import { storeLowStockThreshold } from '../catalog/stock-threshold'
 import { notSystemTest } from '../catalog/system-test'
 import type { StoreContext } from '../context'
 import { NET_UNITS } from '../order/net-units'
+import { countsAsOrder, newMoney } from '../order/replacement-sql'
 import { notTestOrder } from '../order/test-orders'
 import { buildHomeCards, type HomeCard, type HomeCardFacts, parseHomeCard } from './rules'
 
@@ -49,7 +50,12 @@ const BEST_SELLER_ROWS = 10
 const SALES_ROWS = 30
 
 /** A real order: not a draft, not paid on test keys, not cancelled. */
-const realOrder = and(ne(order.status, 'draft'), ne(order.status, 'cancelled'), notTestOrder)
+const realOrder = and(
+  ne(order.status, 'draft'),
+  ne(order.status, 'cancelled'),
+  notTestOrder,
+  countsAsOrder,
+)
 
 async function firstImages(ctx: StoreContext, productIds: string[]): Promise<Map<string, string>> {
   const out = new Map<string, string>()
@@ -122,7 +128,9 @@ async function salesBetween(
       productId: variant.productId,
       title: product.title,
       units: sum(NET_UNITS).mapWith(Number),
-      revenuePaise: sum(sql`${orderLine.quantity} * ${orderLine.unitPricePaise}`).mapWith(Number),
+      revenuePaise: sum(
+        newMoney(sql`(${orderLine.quantity} * ${orderLine.unitPricePaise})`),
+      ).mapWith(Number),
     })
     .from(orderLine)
     .innerJoin(order, eq(order.id, orderLine.orderId))

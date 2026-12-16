@@ -1,10 +1,12 @@
 import BlocksBrowseBanner from '../components/blocks-theme/blocks-browse-banner'
 import BlocksBrowseChips from '../components/blocks-theme/blocks-browse-chips'
 import BlocksBrowseCount from '../components/blocks-theme/blocks-browse-count'
-import BlocksBrowseFilters from '../components/blocks-theme/blocks-browse-filters'
+import BlocksBrowseFilters, {
+  type FiltersLayout,
+} from '../components/blocks-theme/blocks-browse-filters'
 import BlocksBrowsePages, { type PagingStyle } from '../components/blocks-theme/blocks-browse-pages'
 import BlocksBrowseSort from '../components/blocks-theme/blocks-browse-sort'
-import { EMPTY } from '../components/blocks-theme/blocks-browse-styles'
+import { EMPTY, FILTERS_WIDE } from '../components/blocks-theme/blocks-browse-styles'
 import BlocksCardHint from '../components/blocks-theme/blocks-card-hint'
 import BlocksProductGrid from '../components/blocks-theme/blocks-product-grid'
 import BlocksSectionFrame, {
@@ -17,12 +19,15 @@ import { defaultGridCard } from './blocks-theme-card'
 import {
   block,
   C,
+  designId,
   inSection,
   isEditing,
   L,
   leafDefaults,
   leafLayout,
   type PuckProp,
+  phoneLayout,
+  phoneLayoutOf,
   px,
   S,
   SECTION_GROUP_DEFAULTS,
@@ -103,11 +108,36 @@ function browseLeaves(): Configs {
     ),
     BlocksFacetFilters: block(
       'BlocksFacetFilters',
-      { fields: { heading: C({ type: 'text', label: bc.fields.heading }), ...leafLayout(false) } },
+      {
+        fields: {
+          // Added later with no defaults: `unset` is how a block saved before them draws.
+          layout: C({
+            ...segments(bc.fields.filtersLayout, [
+              ['sidebar', bc.fields.sidebar],
+              ['bar', bc.fields.topBar],
+              ['drawer', bc.fields.drawer],
+            ]),
+            sketches: 'filters',
+          }),
+          showSort: C({ ...yesNo(bc.fields.sortMenu), unset: false }),
+          showCounts: C({ ...yesNo(bc.fields.counts), unset: true }),
+          swatches: C({ ...yesNo(bc.fields.swatches), unset: false, linkAfter: 'filters' }),
+          heading: C({ type: 'text', label: bc.fields.heading }),
+          ...leafLayout(false),
+        },
+      },
       { heading: bc.ui.filters, ...leafDefaults(false), width: 'fill' },
-      ({ puck, heading }) =>
+      ({ puck, heading, layout, showSort, showCounts, swatches }) =>
         withView(puck, (view, editing) => (
-          <BlocksBrowseFilters view={view} editing={editing} heading={heading as string} />
+          <BlocksBrowseFilters
+            view={view}
+            editing={editing}
+            heading={heading as string}
+            layout={layout as FiltersLayout | undefined}
+            showSort={showSort === true}
+            showCounts={showCounts !== false}
+            swatches={swatches === true}
+          />
         )),
     ),
     BlocksActiveFilters: block(
@@ -121,29 +151,24 @@ function browseLeaves(): Configs {
       {
         fields: {
           columns: L({ type: 'number', label: bc.fields.columns, min: 2, max: 6 }),
-          phoneColumns: L(
-            segments(bc.fields.phoneColumns, [
-              ['1', '1'],
-              ['2', '2'],
-            ]),
-          ),
+          phoneColumns: L(phoneLayout(bc.fields.phoneColumns)),
           gap: inSection(S.layout, px(bc.fields.gap, 96)),
           content: { type: 'slot', label: bc.fields.card, allow: ['BlocksProductCard'] },
         },
       },
       { columns: 3, phoneColumns: '2', gap: 24, content: defaultGridCard() },
-      ({ puck, content, columns, phoneColumns, gap }) => {
+      ({ puck, id, content, columns, phoneColumns, gap }) => {
         const view = viewOf(puck)
         const editing = isEditing(puck)
         if (!view && !editing) return null
         return (
-          <div className="w-full" data-slot="results-grid">
+          <div data-block-id={designId(puck, id)} className="w-full" data-slot="results-grid">
             <BlocksProductGrid
               content={content}
               hasCard
               products={view?.products ?? []}
               columns={columns as number}
-              phoneColumns={Number(phoneColumns)}
+              phoneColumns={phoneLayoutOf(phoneColumns)}
               gap={gap as number}
               placeholders={editing && !view ? 6 : 0}
               editing={editing}
@@ -211,7 +236,7 @@ export function blocksBrowseSections(leaves: Configs): Configs {
     ...own,
     BlocksMainCollection: block(
       'BlocksMainCollection',
-      { ...sectionGroupShape(), padding: false },
+      { ...sectionGroupShape({ animation: false }), padding: false },
       {
         ...SECTION_GROUP_DEFAULTS,
         gap: 32,
@@ -230,7 +255,7 @@ export function blocksBrowseSections(leaves: Configs): Configs {
             content: [node('BlocksProductCount'), node('BlocksSortSelect')],
           }),
           node('BlocksGroup', {
-            _name: 'Listing',
+            _name: 'Product grid',
             direction: 'row',
             align: 'start',
             gap: 40,
@@ -265,6 +290,7 @@ export function blocksBrowseSections(leaves: Configs): Configs {
             {...(p as unknown as BlocksSectionFrameProps)}
             as="section"
             slot="blocks-main-collection"
+            className={FILTERS_WIDE}
           />
         )
       },

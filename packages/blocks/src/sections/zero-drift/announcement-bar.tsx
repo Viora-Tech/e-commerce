@@ -70,6 +70,7 @@ export function announcementBarSection(): ComponentConfig {
       announcements: {
         type: 'array',
         label: f.announcements,
+        addLabel: f.addAnnouncement,
         getItemSummary: (a) => (typeof a.link === 'string' && a.link) || f.fallback,
         defaultItemProps: { ...copy.newAnnouncement },
         arrayFields: {
@@ -85,6 +86,7 @@ export function announcementBarSection(): ComponentConfig {
         label: f.autorotateSpeed,
         min: 3,
         max: 8,
+        unit: f.seconds,
         visibleIf: [ROTATE, { field: 'autorotate', not: false }],
       },
       marqueeSpeed: {
@@ -92,6 +94,7 @@ export function announcementBarSection(): ComponentConfig {
         label: f.marqueeSpeed,
         min: 20,
         max: 60,
+        unit: f.seconds,
         step: 5,
         visibleIf: { field: 'displayMode', is: 'marquee' },
       },
@@ -100,6 +103,7 @@ export function announcementBarSection(): ComponentConfig {
         visibleIf: { field: 'showSocial', not: false },
         type: 'array',
         label: f.socials,
+        addLabel: f.addSocial,
         max: 4,
         getItemSummary: (s) => (typeof s.platform === 'string' && s.platform) || f.socialFallback,
         defaultItemProps: { platform: 'instagram', url: '' },

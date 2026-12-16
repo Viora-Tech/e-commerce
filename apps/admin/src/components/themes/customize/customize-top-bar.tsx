@@ -10,7 +10,6 @@ import {
   Redo,
   Smartphone,
   Tablet,
-  Undo,
 } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import { Button } from '@commerce/ui/shadcn/button'
@@ -25,9 +24,9 @@ import { SEGMENT_ON } from '@/lib/customize-field-styles'
 import { usePanelOpener, usePanelSwitcher } from '@/lib/customize-panel'
 import { useCustomizePuck } from '@/lib/customize-puck'
 import type { EditorKey } from '@/lib/customize-shortcuts'
-import { displayThemeName } from '@/lib/customize-theme-name'
 import { useEditorTools } from '@/lib/customize-tools'
 import { useEditorView } from '@/lib/customize-view'
+import { useCanvasZoom } from '@/lib/customize-zoom'
 import { routes } from '@/lib/routes'
 import { useEditorKeys } from '@/lib/use-editor-keys'
 import type { PreviewDevice } from '../theme-preview'
@@ -39,15 +38,18 @@ import InspectorToggle from './inspector-toggle'
 import SaveSplitButton from './save-split-button'
 import SaveStatus from './save-status'
 import type { TemplateRef } from './template-picker'
+import ThemeNameMenu from './theme-name-menu'
+import UndoStepsButton from './undo-steps-button'
 import ZoomMenu from './zoom-menu'
 
 type CustomizeTopBarProps = {
-  name: string
   live: boolean
   dirty: boolean
   /** Imported themes: files saved in Edit code, not published; Save publishes them too. */
   codeDrafts?: number | undefined
   saving: boolean
+  /** No connection: saving and publishing wait (frame 91). */
+  offline?: boolean | undefined
   publishing: boolean
   canPublish: boolean
   device: PreviewDevice
@@ -88,7 +90,7 @@ const ICON_BUTTON =
 /**
  * Customize's bar, laid out as Shopify's (Figma "Editor sidebars · Shopify copy", frame 10): the
  * back arrow and the panel switcher (Sections, Theme settings, App embeds, then ours) on the left;
- * the theme's name with its Live or Draft chip and the page switcher in the centre; the
+ * the theme's name, a menu (frame 76), with its Live or Draft chip and the page switcher in the centre; the
  * Inspector arrow, the device switch, the zoom readout, undo, redo, the save status (or "Viewing
  * an old version" while Version history shows one), ⋯ and "Save | ▾" on the right. Save waits for
  * a change; on a draft theme the ▾ holds Publish, which saves first. On the live theme saving is
@@ -96,11 +98,11 @@ const ICON_BUTTON =
  * Save and preview and Discard are in the Save ▾. Leaving by a link with unsaved changes asks first.
  */
 export default function CustomizeTopBar({
-  name,
   live,
   dirty,
   codeDrafts = 0,
   saving,
+  offline = false,
   publishing,
   canPublish,
   device,
@@ -131,6 +133,7 @@ export default function CustomizeTopBar({
   const rail = useCopy(customizeContent.rail)
   const viewCopy = useCopy(customizeContent.view)
   const view = useEditorView()
+  const { setWidth } = useCanvasZoom()
   // ⌘/Ctrl + S saves (on the live theme that is Publish); ⌘/Ctrl + K opens the command bar;
   // 1, 2, 3 switch the device.
   useEditorKeys((key: EditorKey, e: KeyboardEvent) => {
@@ -139,15 +142,22 @@ export default function CustomizeTopBar({
       tools.setCommandOpen(!tools.commandOpen)
     } else if (key === 'save') {
       e.preventDefault()
-      if (dirty && !saving && !publishing) void onSave()
+      if (dirty && !saving && !publishing && !offline) void onSave()
     } else if (key === 'desktop' || key === 'tablet' || key === 'mobile') {
-      onDevice(key)
+      handleDevice(key)
     }
   })
 
+  // Event handlers
+  /** The switch goes to the device's own width, dropping one picked from the width menu. */
+  const handleDevice = (next: PreviewDevice) => {
+    setWidth(null)
+    onDevice(next)
+  }
+
   // Render logic
   return (
-    <header className="grid h-14 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 bg-card px-3">
+    <header className="grid h-14 shrink-0 grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] items-center gap-3 bg-card px-3">
       <div className="flex min-w-0 items-center gap-1">
         <Button
           variant="ghost"
@@ -169,12 +179,18 @@ export default function CustomizeTopBar({
       </div>
       <div className="flex min-w-0 items-center gap-4">
         <div className="flex min-w-0 items-center gap-2">
-          <h1 className="truncate text-caption leading-5 font-medium text-foreground normal-case">
-            {displayThemeName(name)}
-          </h1>
-          <StatusChip tone={live ? 'success' : 'neutral'}>
-            {live ? editor.live : editor.draft}
-          </StatusChip>
+          <ThemeNameMenu
+            record={record}
+            previewHref={previewHref}
+            codeHref={codeHref}
+            onRecord={onRecord}
+          />
+          {/* No room for the chip on a narrow window (frame 81). */}
+          <span className="flex shrink-0 max-lg:hidden">
+            <StatusChip tone={live ? 'success' : 'neutral'}>
+              {live ? editor.live : editor.draft}
+            </StatusChip>
+          </span>
         </div>
         {pickers}
       </div>
@@ -188,7 +204,7 @@ export default function CustomizeTopBar({
             <button
               key={value}
               type="button"
-              onClick={() => onDevice(value)}
+              onClick={() => handleDevice(value)}
               aria-label={devices[value]}
               aria-pressed={device === value}
               title={devices[value]}
@@ -202,28 +218,19 @@ export default function CustomizeTopBar({
             </button>
           ))}
         </fieldset>
-        <ZoomMenu />
-        {/* Full view (frame 40): hides both panels; the \\ key does the same. */}
+        <ZoomMenu onDevice={onDevice} />
+        {/* Full view (frame 40): hides both panels; the \\ key and the ⋯ menu do the same. */}
         <button
           type="button"
           onClick={() => view.setFull(true)}
           aria-label={viewCopy.fullView}
           title={viewCopy.fullViewHint('\\')}
-          className={ICON_BUTTON}
+          className={cn(ICON_BUTTON, 'max-lg:hidden')}
         >
           <FullViewIcon aria-hidden weight="regular" />
         </button>
         <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-border" />
-        <button
-          type="button"
-          onClick={history.back}
-          disabled={!history.hasPast}
-          aria-label={copy.undo}
-          title={copy.undo}
-          className={ICON_BUTTON}
-        >
-          <Undo aria-hidden weight="regular" />
-        </button>
+        <UndoStepsButton className={ICON_BUTTON} />
         <button
           type="button"
           onClick={history.forward}
@@ -270,6 +277,7 @@ export default function CustomizeTopBar({
           live={live}
           dirty={dirty}
           saving={saving}
+          offline={offline}
           publishing={publishing}
           canPublish={canPublish}
           codeDrafts={codeDrafts}
@@ -288,9 +296,9 @@ export default function CustomizeTopBar({
         onSave={onSave}
         onPublish={onPublish}
         previewHref={previewHref}
-        dirty={dirty}
+        dirty={dirty && !offline}
         live={live}
-        canPublish={canPublish}
+        canPublish={canPublish && !offline}
       />
     </header>
   )

@@ -2,6 +2,8 @@
 
 import 'server-only'
 
+import { withImportedDefaults } from '@commerce/blocks/imported-defaults'
+import { LIQUID_SECTION } from '@commerce/core/theme-import'
 import { headers } from 'next/headers'
 import type { ReactNode } from 'react'
 import { asEditorSection, renderEditorSection } from './editor-section-render'
@@ -14,10 +16,10 @@ const TEMPLATE = /^[a-z_]{1,40}(\.[a-z0-9-]{1,40})?$/
 export type EditorSectionResult = { node: ReactNode } | { fallback: true }
 
 /**
- * Customize's canvas, our own theme: draws one section from the editor's unsaved block, so a
- * settings edit shows without fetching the whole page (`theme-design:section`). Only for a preview
- * token this store's admin signed; an imported theme, a malformed block, or a section that needs
- * the page around it answers `fallback` and the canvas fetches the page instead.
+ * Customize's canvas: draws one of our own sections from the editor's unsaved block, so a settings
+ * edit shows without fetching the whole page (`theme-design:section`). Only for a preview token
+ * this store's admin signed; an imported theme's Liquid section, a malformed block, or a section
+ * that needs the page around it answers `fallback` and the canvas fetches the page instead.
  */
 export async function renderEditorSectionAction(
   token: string,
@@ -31,9 +33,10 @@ export async function renderEditorSectionAction(
   const block = asEditorSection(section)
   const themeId = preview?.themeId
   if (!storeId || !themeId || !block) return { fallback: true }
-  if (await importedTheme(storeId, themeId)) return { fallback: true }
+  if (block.type === LIQUID_SECTION) return { fallback: true }
   try {
-    const node = await renderEditorSection(storeId, template, block)
+    const shown = (await importedTheme(storeId, themeId)) ? withImportedDefaults(block) : block
+    const node = await renderEditorSection(storeId, template, shown)
     return node === undefined ? { fallback: true } : { node }
   } catch {
     return { fallback: true }

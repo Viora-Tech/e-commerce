@@ -12,14 +12,18 @@ import { blocksContentCopy as cc } from '../data/blocks-theme-content'
 import { blocksSectionsContent as sc } from '../data/blocks-theme-sections'
 import type { CardCollection, CardProduct } from '../types'
 import { blocksCardBlocks, defaultGridCard, migrateGridCard } from './blocks-theme-card'
+import { picturesWanted } from './blocks-theme-card-tree'
 import {
   block,
   C,
+  designId,
   inSection,
   isEditing,
   L,
   leafDefaults,
   leafLayout,
+  phoneLayout,
+  phoneLayoutOf,
   px,
   S,
   segments,
@@ -42,6 +46,7 @@ import type { CollectionLoader, SingleProductLoader } from './library'
 export type BlocksProductsLoader = (query: {
   collectionHandle?: string | undefined
   limit: number
+  pictures?: number | undefined
 }) => Promise<CardProduct[]>
 
 /** Every collection of the store, in its own order (a card with none chosen takes the Nth). */
@@ -75,7 +80,7 @@ const handleFromUrl = (url: string | undefined) => url?.match(/\/collections\/([
 
 /**
  * A grid's products by its source: a collection's (or the newest), the page product's
- * collection without the product itself (Related), or the shopper's Recently viewed (none in the
+ * collection without the product itself (Related; on the cart page, what is not in the cart), or the shopper's Recently viewed (none in the
  * editor, which has no shopper).
  */
 async function gridProducts(
@@ -84,9 +89,12 @@ async function gridProducts(
   options: Options,
 ): Promise<CardProduct[]> {
   const limit = clampLimit(props.limit)
+  // Only a card that scrubs through more than two pictures asks for more of them.
+  const wanted = picturesWanted(props.content)
+  const pictures = wanted > 2 ? { pictures: wanted } : {}
   const load = (collectionHandle: string | undefined, n = limit) =>
     options.loadProducts
-      ? options.loadProducts({ collectionHandle, limit: n }).catch(() => [])
+      ? options.loadProducts({ collectionHandle, limit: n, ...pictures }).catch(() => [])
       : Promise.resolve([])
   if (props.source === 'recent') {
     const product = metadata?.product
@@ -97,8 +105,13 @@ async function gridProducts(
   }
   if (props.source === 'related') {
     const product = metadata?.product
-    const found = await load(handleFromUrl(product?.collection?.url) || undefined, limit + 1)
-    return found.filter((p) => p.id !== product?.id).slice(0, limit)
+    // On the cart page: the newest products that are not in the cart yet.
+    const inCart = new Set(product ? [] : metadata?.cartView?.lines.map((l) => l.productHandle))
+    const found = await load(
+      handleFromUrl(product?.collection?.url) || undefined,
+      Math.min(limit + 1 + inCart.size, 24),
+    )
+    return found.filter((p) => p.id !== product?.id && !inCart.has(p.handle)).slice(0, limit)
   }
   const handle = typeof props.collectionHandle === 'string' ? props.collectionHandle.trim() : ''
   return load(handle || undefined)
@@ -121,14 +134,22 @@ export function blocksCommerceLeaves(options: Options): Record<string, Component
               ['default', sc.fields.filled],
               ['secondary', sc.fields.soft],
               ['outline', sc.fields.outline],
+              ['neutral', sc.fields.statusNeutral],
+              ['success', sc.fields.statusSuccess],
+              ['accent', sc.fields.statusAccent],
+              ['pill', sc.fields.badgePill],
             ]),
           ),
           ...leafLayout(false),
         },
       },
       { text: sc.defaults.badge, variant: 'default', ...leafDefaults(false) },
-      ({ text, variant }) => (
-        <BlocksBadge text={(text as string) ?? ''} variant={variant as BadgeVariant} />
+      ({ puck, id, text, variant }) => (
+        <BlocksBadge
+          blockId={designId(puck, id)}
+          text={(text as string) ?? ''}
+          variant={variant as BadgeVariant}
+        />
       ),
     ),
     BlocksProductGrid: block(
@@ -136,34 +157,42 @@ export function blocksCommerceLeaves(options: Options): Record<string, Component
       {
         fields: {
           // Added later: older grids read as a collection's products.
-          source: C(
+          source: inSection(
+            sc.fields.products,
             segments(cc.fields.source, [
               ['collection', cc.fields.collection],
               ['related', cc.fields.related],
               ['recent', cc.fields.recent],
             ]),
           ),
-          collectionHandle: C({
+          collectionHandle: inSection(sc.fields.products, {
             type: 'text',
             label: sc.fields.collection,
             collectionPicker: true,
             visibleIf: { field: 'source', is: 'collection' },
           }),
-          limit: C({ type: 'number', label: sc.fields.limit, min: 1, max: 24 }),
+          limit: inSection(sc.fields.products, {
+            type: 'number',
+            label: sc.fields.limit,
+            min: 1,
+            max: 24,
+          }),
           layout: L(
             segments(sc.fields.layout, [
               ['grid', sc.fields.grid],
               ['carousel', sc.fields.carousel],
+              ['row', sc.fields.row],
             ]),
           ),
           columns: L({ type: 'number', label: sc.fields.columns, min: 2, max: 6 }),
-          phoneColumns: L(
-            segments(sc.fields.phoneColumns, [
-              ['1', '1'],
-              ['2', '2'],
-            ]),
-          ),
+          // A carousel and a row scroll sideways on a phone already.
+          phoneColumns: L({
+            ...phoneLayout(sc.fields.phoneColumns),
+            visibleIf: { field: 'layout', is: 'grid' },
+          }),
           gap: inSection(S.layout, px(sc.fields.gap, 96)),
+          rowGap: inSection(S.layout, px(sc.fields.rowGap, 96)),
+          evenRows: L(yesNo(sc.fields.evenRows)),
           // The grid's card: one Product card whose blocks repeat for every product.
           content: { type: 'slot', label: sc.fields.card, allow: ['BlocksProductCard'] },
         },
@@ -176,22 +205,39 @@ export function blocksCommerceLeaves(options: Options): Record<string, Component
         columns: 4,
         phoneColumns: '2',
         gap: 24,
+        rowGap: 0,
+        evenRows: false,
         content: defaultGridCard(),
       },
-      ({ puck, resolved, content, hasCard, limit, layout, columns, phoneColumns, gap }) => {
+      ({
+        puck,
+        id,
+        resolved,
+        content,
+        hasCard,
+        limit,
+        layout,
+        columns,
+        phoneColumns,
+        gap,
+        rowGap,
+        evenRows,
+      }) => {
         const products = (resolved as CardProduct[] | undefined) ?? []
         const editing = isEditing(puck)
         if (products.length === 0 && !editing) return null
         return (
-          <div className="w-full">
+          <div data-block-id={designId(puck, id)} className="w-full">
             <BlocksProductGrid
               content={content}
               hasCard={hasCard !== false}
               products={products}
               layout={layout as ProductGridLayout}
               columns={columns as number}
-              phoneColumns={Number(phoneColumns)}
+              phoneColumns={phoneLayoutOf(phoneColumns)}
               gap={gap as number}
+              rowGap={(rowGap as number) || undefined}
+              evenRows={evenRows === true}
               placeholders={editing ? clampLimit(limit) : 0}
               editing={editing}
             />

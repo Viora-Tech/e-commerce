@@ -8,11 +8,12 @@ import {
   isDesignKey,
   isDesignModeMessage,
 } from '@commerce/core/theme-design-mode'
+import { LIQUID_SECTION } from '@commerce/core/theme-import'
 import type { PuckAction } from '@puckeditor/core'
 import { type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
-import { requestAskAi } from './customize-canvas-events'
+import { onPlayAnimation, requestAskAi } from './customize-canvas-events'
 import { type CustomizeDoc, MAIN_ZONE } from './customize-doc'
 import { sectionName } from './customize-insert'
 import { anchorInFrame, useRequestInsert } from './customize-insert-context'
@@ -33,6 +34,7 @@ import {
   sectionIdForPuck,
 } from './liquid-design-frame'
 import { ownBlockSignatures, ownFrameSelection, ownFrameZones } from './own-design-frame'
+import { useImportedFrameMode } from './use-imported-frame-mode'
 import { useOwnFrameEdits } from './use-own-frame-edits'
 
 /** How long edits must settle before the page re-renders the sections that changed. */
@@ -102,7 +104,7 @@ function runAction(
  * unsaved settings and names, the selection and the Inspector switch, again on each change. Back
  * from the page: a click selects a section, the toolbar asks AI for changes to it, duplicates, hides or
  * removes it, the
- * "Add section" pill opens the Add popover after it, hovering lights its Layers row (and a
+ * + on its edge opens the Add popover there, hovering lights its Layers row (and a
  * hovered row outlines it there), and a page change is reported to `onPage`. Messages go only
  * to and are taken only from `origin` and that frame.
  */
@@ -137,29 +139,32 @@ export function useThemeScriptsFrame(
         type: 'theme-design:state',
         zones: own
           ? ownFrameZones(doc, (type) => components[type]?.label ?? type)
-          : designFrameZones(doc, schemas, locale),
+          : designFrameZones(doc, schemas, locale, (type) => components[type]?.label ?? type),
         selected: own
           ? ownFrameSelection(selectedId, focus, doc)
           : designFrameSelection(doc, schemas, selectedId, focus),
         inspector,
         // Our own theme with an empty template: the page draws a placeholder with these words.
         empty: own && doc.content.every((s) => s.props._hidden === true) ? emptyCopy : undefined,
-        // Our own theme: each section's list items, so a click selects one as a block.
-        blocks: own
-          ? ownBlockSignatures(
-              doc,
-              (type) => components[type]?.fields as Record<string, unknown> | undefined,
-              (type, list, item) =>
-                type === 'Footer' && list === 'menus'
-                  ? menuWords(storeMenus, item)
-                  : { texts: [], links: [] },
-            )
-          : undefined,
+        // Our own sections: each one's list items, so a click selects one as a block.
+        blocks: ownBlockSignatures(
+          doc,
+          (type) =>
+            type === LIQUID_SECTION
+              ? undefined
+              : (components[type]?.fields as Record<string, unknown> | undefined),
+          (type, list, item) =>
+            type === 'Footer' && list === 'menus'
+              ? menuWords(storeMenus, item)
+              : { texts: [], links: [] },
+        ),
       }),
     [own, doc, components, schemas, locale, selectedId, focus, inspector, emptyCopy, storeMenus],
   )
-  // Our own theme: each edit reaches the page as a word, a section, or (rarely) a refetch.
-  useOwnFrameEdits(frame, origin, own)
+  // Our own sections, on any theme: each edit reaches the page as a word, a section, or (rarely)
+  // a refetch. An imported theme's own sections go with the state above.
+  useOwnFrameEdits(frame, origin, !own)
+  useImportedFrameMode(frame, origin, !own, ready)
   // The latest doc and callbacks for the message handler, without re-subscribing on every edit.
   const latest = useRef({ doc, schemas, onPage, own, settings, mode })
 
@@ -170,7 +175,7 @@ export function useThemeScriptsFrame(
   useEffect(() => {
     const post = (data: DesignModeMessage | ThemePreviewApply) =>
       frame.current?.contentWindow?.postMessage(data, origin)
-    // A section's page id ↔ its Puck id: the same on our own theme.
+    // A section's page id ↔ its Puck id: the same for our own sections.
     const toPuck = (sectionId: string) => {
       const { doc: current, schemas: known, own: mine } = latest.current
       return mine ? ownId(current, sectionId) : puckIdForSection(current, known, sectionId)
@@ -211,7 +216,7 @@ export function useThemeScriptsFrame(
         setLayerHover(data.sectionId ? toPuck(data.sectionId) : null, 'canvas')
         return
       }
-      // The page's "Add section" pill: the Add popover beside it, adding after that section.
+      // The + on a section's edge: the Add popover beside it, adding after (or before) that section.
       if (data.type === 'theme-design:add') {
         // The empty page's "Add section": at the end of the template, as Layers' Template row.
         if (data.group === 'template') {
@@ -225,7 +230,11 @@ export function useThemeScriptsFrame(
         const at = puckId ? locateBlock(current, puckId) : null
         const el = frame.current
         if (!at || !el || typeof data.rect !== 'object' || data.rect === null) return
-        requestInsert({ zone: at.zone, index: at.index + 1, anchor: anchorInFrame(el, data.rect) })
+        requestInsert({
+          zone: at.zone,
+          index: data.before === true ? at.index : at.index + 1,
+          anchor: anchorInFrame(el, data.rect),
+        })
         return
       }
       if (data.type !== 'theme-design:clicked' && data.type !== 'theme-design:action') return
@@ -257,10 +266,15 @@ export function useThemeScriptsFrame(
       if (hover.from !== 'tree') return
       post({ type: 'theme-design:hover', sectionId: toSection(hover.id) })
     })
+    const stopPlaying = onPlayAnimation(({ blockId, animation }) => {
+      const sectionId = toSection(blockId)
+      if (sectionId) post({ type: 'theme-design:play', sectionId, animation })
+    })
     window.addEventListener('message', handleMessage)
     return () => {
       window.removeEventListener('message', handleMessage)
       unsubscribe()
+      stopPlaying()
     }
   }, [frame, origin, dispatch, setFocus, requestInsert])
 

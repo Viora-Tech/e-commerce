@@ -200,11 +200,56 @@ export function blocksFooterSection(): StoredBlock {
   ])
 }
 
+/**
+ * A new theme's footer group (Figma "Editor sidebars · Shopify copy", frame 69): the footer above
+ * as two sections, the Footer with its columns straight inside it and a Bottom bar with the
+ * copyright, payment and policy line. Drawn the same as the one section; saved footers keep theirs.
+ */
+function blocksFooterGroup(): StoredBlock[] {
+  const [top, divider, bottom] = blocksFooterSection().props.content as [
+    StoredBlock,
+    StoredBlock,
+    StoredBlock,
+  ]
+  const names: Record<string, string> = {
+    'blocks-footer-brand': 'Brand and about',
+    'blocks-footer-newsletter': 'Email signup',
+  }
+  const columns = (top.props.content as StoredBlock[]).map((block) => {
+    const _name = names[String(block.props.id)]
+    return _name ? { ...block, props: { ...block.props, _name } } : block
+  })
+  const row = { direction: 'row', justify: 'between' }
+  return [
+    node(
+      T.footer,
+      'blocks-footer',
+      { ...row, gap: 48, align: 'start', paddingBottom: 40 },
+      columns,
+    ),
+    node(
+      T.footer,
+      'blocks-footer-bar',
+      { _name: 'Bottom bar', ...row, align: 'center', wrap: true, paddingTop: 0 },
+      [
+        divider,
+        ...(bottom.props.content as StoredBlock[]),
+        node(T.menu, 'blocks-footer-policies', {
+          _name: 'Policy links',
+          source: 'policies',
+          layout: 'row',
+          smallLinks: true,
+        }),
+      ],
+    ),
+  ]
+}
+
 /** The Blocks theme's stored templates: header and home empty, the footer group its footer. */
 export function blocksThemeTemplate(key: 'header' | 'footer' | 'home'): TemplateData {
   return {
     root: { props: {} },
-    content: key === 'footer' ? [blocksFooterSection() as TemplateData['content'][number]] : [],
+    content: key === 'footer' ? (blocksFooterGroup() as TemplateData['content']) : [],
     zones: {},
   }
 }

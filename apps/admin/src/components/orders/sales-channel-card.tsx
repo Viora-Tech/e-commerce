@@ -14,10 +14,17 @@ type SalesChannelCardProps = {
   /** Where the visit came from, as recorded on the order (referrer host or utm source). */
   cameFrom: string | null
   campaign: string | null
+  /** The "Meta ad click" row, in the member's words; left out when there was none. */
+  adClick?: { label: string; value: string } | null | undefined
 }
 
 /** Figma "Agentic sales · Order from an agent": which agent or social channel sold this order. */
-export default function SalesChannelCard({ channel, cameFrom, campaign }: SalesChannelCardProps) {
+export default function SalesChannelCard({
+  channel,
+  cameFrom,
+  campaign,
+  adClick,
+}: SalesChannelCardProps) {
   // Hooks
   const copy = useCopy(salesChannelsContent.orderCard)
 
@@ -52,6 +59,7 @@ export default function SalesChannelCard({ channel, cameFrom, campaign }: SalesC
           { label: copy.checkout, value: copy.onStore },
           { label: copy.cameFrom, value: cameFrom ?? copy.unknown, hidden: !cameFrom },
           { label: copy.campaign, value: campaign ?? '', hidden: !campaign },
+          ...(adClick ? [adClick] : []),
         ]}
       />
     </DataCard>

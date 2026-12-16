@@ -5,7 +5,12 @@ import KeyValueList from '@/components/layout/key-value-list'
 import { saleSourceContent } from '@/data/sale-source'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import { orderChannel } from '@/lib/order-channel'
-import { type SaleAttribution, type SaleSourceRow, saleSourceRows } from '@/lib/sale-source'
+import {
+  recordedTouch,
+  type SaleAttribution,
+  type SaleSourceRow,
+  saleSourceRows,
+} from '@/lib/sale-source'
 import SalesChannelCard from './sales-channel-card'
 
 /** Who made a staff draft (`orders.getDraft`'s `createdBy`, from the activity log). */
@@ -29,12 +34,13 @@ type SaleSourceCardProps = {
  * draft says it was created in the admin and by whom. Nothing recorded says so ("Direct, or not
  * recorded"), so the card never looks missing (owner, 18 Nov 2026).
  */
-export default function SaleSourceCard({ attribution, staffDraft }: SaleSourceCardProps) {
+export default function SaleSourceCard({ attribution: stored, staffDraft }: SaleSourceCardProps) {
   // Hooks
   const copy = useCopy(saleSourceContent)
   const fmt = useFormat()
 
   // Early returns
+  const attribution = recordedTouch(stored)
   const soldThrough = orderChannel(attribution)
   if (attribution && soldThrough) {
     return (

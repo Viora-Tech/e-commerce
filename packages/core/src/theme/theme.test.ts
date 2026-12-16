@@ -125,6 +125,7 @@ describe('themeToCssVars', () => {
       'data-card-emi': 'off',
       'data-emi-price': 'off',
       'data-cart': 'page',
+      'data-section-animations': 'on',
     })
     const onCards = {
       ...defaultTheme,

@@ -345,7 +345,9 @@ describe('offer for a price', () => {
       1_200_000,
     )
     expect(offer?.providers[0]).toMatchObject({ id: 'snapmint', estimate: true })
-    expect(offer?.monthlyPaise).toBe(100_000)
+    // Never 9 or 12 months: Snapmint does not offer them.
+    expect(offer?.providers[0]?.plans.map((p) => p.months)).toEqual([3, 6])
+    expect(offer?.monthlyPaise).toBe(200_000)
   })
 
   it('leaves out Snapmint for a price none of its plans takes', () => {

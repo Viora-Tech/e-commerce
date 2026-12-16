@@ -6,15 +6,7 @@ import {
   type TemplateKind,
   templateName,
 } from '@commerce/core/theme'
-import {
-  editorGlyphs,
-  Home,
-  type IconComponent,
-  Lock,
-  Plus,
-  ShoppingCart,
-  UserCircle,
-} from '@commerce/ui/icons'
+import { Plus, ShoppingCart } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import {
   Command,
@@ -28,6 +20,7 @@ import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
 import { CHROME_META } from '@/lib/customize-chrome'
 import { routes } from '@/lib/routes'
+import { KIND_ICONS } from '@/lib/template-kind-icons'
 import type { useTemplateManager } from '@/lib/use-template-manager'
 import TemplateAlternateMenu, { type AlternateAction } from './template-alternate-menu'
 import type { TemplateRef } from './template-picker'
@@ -48,7 +41,8 @@ type TemplateListProps = {
 /**
  * Shopify's page list (Figma "Editor sidebars · Shopify copy", frame 11): the search first, then
  * 2rem rows with the kind's glyph, groups split by thin lines, the open page on a grey fill
- * rather than ticked. The kinds' own headings stay for screen readers only.
+ * rather than ticked. The kinds' own headings stay for screen readers only;
+ * the last group is headed "Other pages" (frame 85).
  */
 const LOOK =
   'bg-transparent **:data-[slot=command-input-wrapper]:p-0 **:data-[slot=input-group]:h-8! **:data-[slot=input-group]:rounded-lg! **:data-[slot=command-group]:p-0 **:[[cmdk-group-heading]]:sr-only'
@@ -62,21 +56,6 @@ const GROUPS: readonly (readonly (TemplateKind | 'checkout')[])[] = [
   ['page', 'blog', 'article'],
   ['search', 'not_found', 'account', 'login'],
 ]
-
-/** Each kind's glyph, from the editor set (Hugeicons). */
-const KIND_ICONS: Record<TemplateKind, IconComponent> = {
-  home: Home,
-  product: editorGlyphs.package,
-  collection: editorGlyphs.grid,
-  page: editorGlyphs.page,
-  blog: editorGlyphs.news,
-  article: editorGlyphs.text,
-  cart: editorGlyphs.cart,
-  search: editorGlyphs.search,
-  not_found: editorGlyphs.notFound,
-  account: UserCircle,
-  login: Lock,
-}
 
 /** The first kind of a group (the content group adds New page). */
 const key0 = (group: readonly string[]) => group[0]
@@ -135,7 +114,19 @@ export default function TemplateList({
       <CommandList className="max-h-[27rem] pt-1">
         <CommandEmpty>{copy.empty}</CommandEmpty>
         {GROUPS.map((group, index) => (
-          <div key={group.join()} className={cn(index > 0 && 'mt-1 border-t border-border pt-1')}>
+          // Gone with its line and heading while a search leaves none of its pages.
+          <div
+            key={group.join()}
+            className={cn(
+              'not-has-[[cmdk-group]:not([hidden])]:hidden',
+              index > 0 && 'mt-1 border-t border-border pt-1',
+            )}
+          >
+            {key0(group) === 'search' ? (
+              <p className="px-2 pt-1 pb-1.5 text-caption font-medium text-muted-foreground">
+                {panels.otherPages}
+              </p>
+            ) : null}
             {group.map((key) => {
               if (key === 'checkout') {
                 // Checkout is not a theme template: it opens the Checkout editor (Settings →

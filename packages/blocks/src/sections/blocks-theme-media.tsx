@@ -9,6 +9,8 @@ import { blocksSectionsContent as sc } from '../data/blocks-theme-sections'
 import {
   block,
   C,
+  designId,
+  f,
   inSection,
   isEditing,
   L,
@@ -67,6 +69,9 @@ export function blocksMediaLeaves(): Record<string, ComponentConfig> {
               ['contain', sc.fields.contain],
             ]),
           ),
+          // Added later with no default, as Grey until pointed at.
+          height: L({ type: 'number', label: sc.fields.setHeight, min: 0, max: 400 }),
+          quiet: inSection(S.appearance, yesNo(sc.fields.quiet)),
           radius: inSection(
             S.appearance,
             segments(sc.fields.corners, [
@@ -78,8 +83,22 @@ export function blocksMediaLeaves(): Record<string, ComponentConfig> {
         },
       },
       { ...IMAGE_DEFAULTS, ...leafDefaults(false), width: 'fill' },
-      ({ puck, image, phoneImage, ratio, fit, radius, href, priority, sizes }) => (
+      ({
+        puck,
+        id,
+        image,
+        phoneImage,
+        ratio,
+        fit,
+        radius,
+        href,
+        priority,
+        sizes,
+        height,
+        quiet,
+      }) => (
         <BlocksImage
+          blockId={designId(puck, id)}
           image={image as BlocksImageSource}
           phoneImage={phoneImage as BlocksImageSource}
           ratio={ratio as ImageRatio}
@@ -88,6 +107,8 @@ export function blocksMediaLeaves(): Record<string, ComponentConfig> {
           href={(href as string) || undefined}
           priority={priority === true}
           sizes={typeof sizes === 'string' && sizes ? sizes : undefined}
+          height={typeof height === 'number' ? height : undefined}
+          quiet={quiet === true}
           editing={isEditing(puck)}
         />
       ),
@@ -100,17 +121,35 @@ export function blocksMediaLeaves(): Record<string, ComponentConfig> {
           label: C({ type: 'text', label: sc.fields.iconLabel }),
           size: L(
             segments(sc.fields.iconSize, [
+              ['tiny', f.tiny],
+              ['xsmall', f.xsmall],
               ['small', sc.fields.small],
               ['medium', sc.fields.medium],
               ['large', sc.fields.large],
             ]),
           ),
+          // Added later with no default: an icon saved before them draws the same.
+          plate: L(yesNo(sc.fields.iconPlate)),
+          dot: L(yesNo(sc.fields.iconDot)),
+          disc: L(yesNo(f.iconDisc)),
+          tile: L(yesNo(f.iconTile)),
+          accent: inSection(S.appearance, yesNo(f.iconAccent)),
           ...leafLayout(false),
         },
       },
       { icon: 'truck', label: '', size: 'medium', ...leafDefaults(false) },
-      ({ icon, label, size }) => (
-        <BlocksIcon icon={icon as string} label={label as string} size={size as IconSize} />
+      ({ puck, id, icon, label, size, plate, dot, disc, tile, accent }) => (
+        <BlocksIcon
+          blockId={designId(puck, id)}
+          icon={icon as string}
+          label={label as string}
+          size={size as IconSize}
+          plate={plate === true}
+          dot={dot === true}
+          disc={disc === true}
+          tile={tile === true}
+          accent={accent === true}
+        />
       ),
     ),
   }

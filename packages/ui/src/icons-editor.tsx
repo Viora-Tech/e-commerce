@@ -61,6 +61,7 @@ import {
   StarHalfIcon as EdPdpRating,
   Share01Icon as EdPdpShare,
   CursorTextIcon as EdPdpTitle,
+  PencilEdit01Icon as EdPencil,
   AiSearchIcon as EdPredictive,
   Money03Icon as EdPrice,
   PackageSearchIcon as EdProductCount,
@@ -75,7 +76,7 @@ import {
   LayoutTwoRowIcon as EdRows,
   FireIcon as EdSaleBanner,
   Search02Icon as EdSearchBox,
-  ViewIcon as EdSearchPage,
+  SearchList01Icon as EdSearchPage,
   ShapeCollectionIcon as EdShapes,
   Share08Icon as EdShare,
   SlideIcon as EdSlide,
@@ -100,7 +101,8 @@ import {
   UserIcon as EdUser,
   SlidersHorizontalIcon as EdVariantPicker,
   VideoReplayIcon as EdVideoSection,
-  AlertCircleIcon as EdWarningCircle,
+  Alert02Icon as EdWarning,
+  FavouriteIcon as EdWishlist,
 } from '@hugeicons/core-free-icons'
 import { defineIcon } from './lib/icon'
 
@@ -134,7 +136,7 @@ export const editorGlyphs = {
   gallery: defineIcon(EdImages, 'GlyphGallery'),
   cart: defineIcon(EdBasket, 'GlyphCart'),
   search: defineIcon(EdMagnifyingGlass, 'GlyphSearch'),
-  notFound: defineIcon(EdWarningCircle, 'GlyphNotFound'),
+  notFound: defineIcon(EdWarning, 'GlyphNotFound'),
   // Build-your-own blocks: containers and elements.
   group: defineIcon(EdBoundingBox, 'GlyphGroup'),
   tabs: defineIcon(EdTabs, 'GlyphTabs'),
@@ -179,6 +181,7 @@ export const editorGlyphs = {
   contact: defineIcon(EdContact, 'GlyphContact'),
   searchBox: defineIcon(EdSearchBox, 'GlyphSearchBox'),
   predictive: defineIcon(EdPredictive, 'GlyphPredictive'),
+  blogPost: defineIcon(EdPencil, 'GlyphBlogPost'),
   searchPage: defineIcon(EdSearchPage, 'GlyphSearchPage'),
   cartTitle: defineIcon(EdCartTitle, 'GlyphCartTitle'),
   cartLines: defineIcon(EdCartLines, 'GlyphCartLines'),
@@ -215,6 +218,7 @@ export const editorGlyphs = {
   cardBadge: defineIcon(EdCardBadge, 'GlyphCardBadge'),
   swatches: defineIcon(EdSwatches, 'GlyphSwatches'),
   quickAdd: defineIcon(EdQuickAdd, 'GlyphQuickAdd'),
+  wishlist: defineIcon(EdWishlist, 'GlyphWishlist'),
   newsletter: defineIcon(EdNewsletter, 'GlyphNewsletter'),
 } as const
 export type EditorGlyph = keyof typeof editorGlyphs

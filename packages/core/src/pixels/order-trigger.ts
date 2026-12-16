@@ -1,4 +1,4 @@
-/** SOURCE OF TRUTH: Pixels server Purchase planner — WHAT: for an order placed / paid / delivered outbox row, picks each pixel whose Purchase trigger matches, logs the skips (test, imported, no tracking, no consent, older than 7 days, paused, errored) and queues one send job per pixel / WHY: the server Purchase is what survives ad blockers and closed tabs, and it must fire once per pixel at the moment the merchant chose */
+/** SOURCE OF TRUTH: Pixels server Purchase planner — WHAT: for an order placed / paid / delivered outbox row, picks each pixel whose Purchase trigger matches, logs the skips (test, imported, no new sale, no tracking, no consent, older than 7 days, paused, errored) and queues one send job per pixel / WHY: the server Purchase is what survives ad blockers and closed tabs, and it must fire once per pixel at the moment the merchant chose */
 import { type Db, order, outboxEvent, pixelConnection, withStore } from '@commerce/db'
 import { and, eq } from 'drizzle-orm'
 import {
@@ -14,6 +14,7 @@ import {
   sendJobOptions,
 } from './jobs'
 import { findLogRow, logSkip, upsertLogRow } from './log'
+import { noSaleReason } from './no-sale'
 import { orderImpliedConsent } from './order-consent'
 
 const ORDER_EVENTS: ReadonlySet<string> = new Set(['order.placed', 'order.paid', 'order.delivered'])
@@ -47,12 +48,14 @@ export async function runPixelOrderJob(
         shippingAddressId: order.shippingAddressId,
         billingAddressId: order.billingAddressId,
         customerId: order.customerId,
+        email: order.email,
       })
       .from(order)
       .where(eq(order.id, orderId))
     if (!o) return null
     // No browser at checkout (a staff or API order): the buyer's region decides.
     const impliedConsent = await orderImpliedConsent(tx, job.storeId, o)
+    const noSale = await noSaleReason(tx, job.storeId, o)
     const pixels = await tx
       .select()
       .from(pixelConnection)
@@ -78,7 +81,7 @@ export async function runPixelOrderJob(
       if (existing?.status === 'sent') continue
       const extra = { orderId: o.id, valuePaise: o.totalPaise }
       const reason =
-        purchaseSkipReason({ ...o, impliedConsent }, now) ??
+        purchaseSkipReason({ ...o, impliedConsent, noSale }, now) ??
         (p.status === 'paused' ? 'paused' : p.status === 'errored' ? 'errored' : null)
       if (reason) {
         await logSkip(tx, key, reason, extra, now)

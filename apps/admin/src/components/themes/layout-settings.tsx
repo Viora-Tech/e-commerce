@@ -12,7 +12,7 @@ type LayoutSettingsProps = {
 }
 
 /**
- * Page width, section rhythm, section corners, input radius and border weight, as sliders with
+ * Page width, section rhythm, section corners, section animations, input radius and border weight, as sliders with
  * their number beside them (Figma "Editor sidebars · Shopify copy", frame 4); a Blocks theme's
  * own border width and corner radius follow (they were the old "Blocks style" block).
  */
@@ -54,6 +54,13 @@ export default function LayoutSettings({ theme, onChange }: LayoutSettingsProps)
         label={copy.layout.roundedSections}
         checked={theme.roundedSections}
         onChange={(roundedSections) => onChange({ ...theme, roundedSections })}
+        weight="normal"
+      />
+      <SwitchRow
+        label={copy.layout.animations}
+        description={copy.layout.animationsHelp}
+        checked={theme.layout.animations !== false}
+        onChange={(animations) => setLayout({ animations })}
         weight="normal"
       />
       <SliderField

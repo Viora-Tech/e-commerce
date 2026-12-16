@@ -1,6 +1,6 @@
 ---
 title: Returns and RTO
-description: Set your return rules, handle a customer's return from request to refund, and deal with parcels the courier brings back (RTO).
+description: Set your return rules, handle a customer's return from request to refund, replace a faulty item, and deal with parcels the courier brings back (RTO).
 ---
 
 # Returns and RTO
@@ -98,6 +98,74 @@ Otherwise select **Put back in stock** when you are ready.
   customer is told their exchange is on its way, with the new order number and a link to it.
 
 </Steps>
+
+## Replace a faulty item
+
+When an item is faulty and you agree to replace it, always start from the **old order**, so the
+money, the stock and the GST stay linked to the first sale.
+
+1. Open the old order and select **Create return**, then approve it.
+2. When the item reaches you, select **Mark as received** and choose **Damaged**, so it is not
+   sold again.
+3. Settle the return by what the customer gets:
+
+| The customer gets | Choose | GST |
+| --- | --- | --- |
+| **The same product again** | **Exchange** | The old invoice stays. The new order is ₹0. |
+| **A different product** | **Store credit** | The old sale gets a credit note, and the new order gets a normal invoice for its full price. |
+
+For **Store credit**, the old order's invoice must already be issued. If it is still in the GST
+invoices **Queue**, no credit note is made.
+
+After an **Exchange**, the ₹0 order can still show in the **Queue**. Ask your accountant whether
+to issue it or remove it.
+
+<Callout type="warning">
+  Do not use **Add credit** on the customer's page for a replacement. It only changes their
+  balance: the old order still counts as a sale and gets no credit note, so you can pay GST twice.
+</Callout>
+
+**The last date for a credit note** is 30 November after the end of the financial year of the
+sale, or the day you file that year's annual return if that is earlier. For a sale between
+April 2026 and March 2027, that is 30 November 2027.
+
+**Orders imported from Shopify** are records only, so you cannot open a return on them. Link the
+two orders with **Mark as replacement** (below), and ask your accountant how to correct the old
+sale before you give store credit.
+
+### Link the two orders
+
+When the new order is already placed, tell Koomerce that it replaces the old one. The two then
+count as **one sale with one profit**, instead of two sales.
+
+1. Open the **new** order and select **More actions → Mark as replacement**.
+2. Pick the **old order**. This customer's orders are listed first; type an order number to find
+   another. Orders imported from Shopify work too.
+3. Fill in what you know: the **company's credit** (what the company gave you for the faulty item,
+   before GST), whether the faulty item is back with you, and a reason. All of it can wait.
+4. Select **Mark as replacement**.
+
+Both orders now show a **Replacement** card with a link to the other order, the profit on both
+orders and how it adds up. Costs we do not know, such as the delivery of an imported order, are
+left out, and the card says so.
+
+- **Change it later:** select **Edit replacement** on either order, for example when the company's
+  credit arrives.
+- **Undo it:** select **Remove replacement link**. Both orders count on their own again.
+- **An Exchange from a return** is linked by itself.
+
+**What changes in your reports:** the part of the new order that was paid with the old order's
+store credit is no longer counted as a new sale, and the new order is not counted as one more
+order. Its costs still count. If the customer paid extra, that extra money is a new sale.
+
+**What does not change:** GST, invoices, credit notes, the GST invoices queue and your stock. The
+card shows the facts your accountant needs: whether the old order has an invoice here, whether a
+credit note was made, the last date for one, and where the new order's invoice stands.
+
+<Callout type="info">
+  Same item, replaced free: usually no new GST. Different item, or store credit: usually a credit
+  note for the old sale and a full invoice for the new one. Ask your accountant.
+</Callout>
 
 ## Emails the customer gets
 

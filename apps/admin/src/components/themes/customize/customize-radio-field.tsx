@@ -5,13 +5,27 @@ import { Switch } from '@commerce/ui/shadcn/switch'
 import { ToggleGroup, ToggleGroupItem } from '@commerce/ui/shadcn/toggle-group'
 import { alignGlyphs, segmentsInline } from '@/lib/customize-segments'
 import FieldFrame from './field-frame'
+import FilterLayoutSketch from './filter-layout-sketch'
+import FiltersPageLink from './filters-page-link'
 import SettingsSegmented from './settings-segmented'
+import SketchTiles from './sketch-tiles'
 
 type Option = { label: string; value: string | number | boolean | undefined | null | object }
 
 type CustomizeRadioFieldProps = {
-  /** `section`: a Blocks theme setting, drawn as Shopify's compact row. */
-  field: { label?: string; options: readonly Option[]; section?: string }
+  /**
+   * `unset`: what the setting does on blocks saved before it existed.
+   * `sketches`: the choices as small drawings. `linkAfter`: a link to the settings page under it.
+   * `section`: a Blocks theme setting, drawn as Shopify's compact row.
+   */
+  field: {
+    label?: string
+    options: readonly Option[]
+    section?: string
+    unset?: boolean | string
+    sketches?: string
+    linkAfter?: string
+  }
   value: Option['value']
   onChange: (value: Option['value']) => void
   id?: string
@@ -38,8 +52,8 @@ export default function CustomizeRadioField({
     field.options.length === 2 && field.options.every((o) => typeof o.value === 'boolean')
 
   if (isBooleanPair) {
-    const checked = value === true
-    return (
+    const checked = (value ?? field.unset) === true
+    const row = (
       <FieldFrame label={label} htmlFor={id} inline>
         <span className="flex items-center gap-2">
           <Switch
@@ -50,6 +64,28 @@ export default function CustomizeRadioField({
           />
         </span>
       </FieldFrame>
+    )
+    if (field.linkAfter !== 'filters') return row
+    return (
+      <>
+        {row}
+        <FiltersPageLink />
+      </>
+    )
+  }
+
+  if (field.sketches === 'filters') {
+    return (
+      <SketchTiles
+        label={label}
+        value={String(value ?? field.options[0]?.value ?? '')}
+        options={field.options.map((o) => ({
+          value: String(o.value),
+          label: o.label,
+          sketch: <FilterLayoutSketch layout={String(o.value)} />,
+        }))}
+        onChange={(next) => !readOnly && onChange(next)}
+      />
     )
   }
 
@@ -76,7 +112,7 @@ export default function CustomizeRadioField({
           label={label}
           hideLabel
           options={options}
-          value={(value ?? options[0]?.value ?? '') as string | number}
+          value={(value ?? field.unset ?? options[0]?.value ?? '') as string | number}
           onChange={(next) => !readOnly && onChange(next)}
         />
       </FieldFrame>

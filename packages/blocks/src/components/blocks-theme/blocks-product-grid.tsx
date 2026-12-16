@@ -1,12 +1,20 @@
 import type { CSSProperties } from 'react'
 import { blocksCardContent as copy } from '../../data/blocks-theme-card'
+import { compactProduct } from '../../image-variants'
 import { asSlot, type SlotRender } from '../../slot-types'
 import type { CardProduct } from '../../types'
 import BlocksCardHint from './blocks-card-hint'
 import BlocksCardProvider from './blocks-card-provider'
-import { CAROUSEL, CAROUSEL_ITEM, GRID_COLUMNS, GRID_PHONE } from './blocks-commerce-styles'
+import {
+  CAROUSEL,
+  CAROUSEL_ITEM,
+  GRID_COLUMNS,
+  GRID_PHONE,
+  GRID_PHONE_CAROUSEL,
+  PRODUCT_ROW,
+} from './blocks-commerce-styles'
 
-export type ProductGridLayout = 'grid' | 'carousel'
+export type ProductGridLayout = 'grid' | 'carousel' | 'row'
 
 type BlocksProductGridProps = {
   /** The grid's card: one Product card block tree, repeated for every product. */
@@ -15,10 +23,14 @@ type BlocksProductGridProps = {
   hasCard: boolean
   products: CardProduct[]
   columns?: number | undefined
-  phoneColumns?: number | undefined
+  phoneColumns?: number | 'carousel' | undefined
   layout?: ProductGridLayout | undefined
   /** Gap between cards, px. */
   gap?: number | undefined
+  /** Space between rows, px; the same as `gap` when not set. */
+  rowGap?: number | undefined
+  /** Every row as tall as the tallest one. */
+  evenRows?: boolean | undefined
   /** In the editor with no products: this many stand-in cards; zero on the live site. */
   placeholders?: number | undefined
   editing: boolean
@@ -29,8 +41,10 @@ const sizesFor = (columns: number, phone: number) =>
   `(min-width: 64rem) ${Math.round(100 / columns)}vw, (min-width: 48rem) ${Math.round(100 / Math.min(columns, 3))}vw, ${Math.round(100 / phone)}vw`
 
 /**
- * Product cards from a collection, as a grid (2 to 6 columns, 1 or 2 on a phone) or a carousel
- * (one row that scrolls sideways and snaps, no script). Every cell draws the same card block tree
+ * Product cards from a collection, as a grid (2 to 6 columns, 1 or 2 on a phone, or a
+ * sideways row there) or a carousel
+ * (one row that scrolls sideways and snaps, no script), or a row whose cards share the width and
+ * scroll only when they run out of room. Every cell draws the same card block tree
  * (the grid's one Product card) with that cell's product, as Shopify Horizon's product list does.
  * Stand-in cards fill it in the editor when the store has no products to show.
  */
@@ -42,6 +56,8 @@ export default function BlocksProductGrid({
   phoneColumns = 2,
   layout = 'grid',
   gap = 24,
+  rowGap,
+  evenRows = false,
   placeholders = 0,
   editing,
 }: BlocksProductGridProps) {
@@ -55,7 +71,9 @@ export default function BlocksProductGrid({
   const cols = Math.min(6, Math.max(2, Math.round(columns)))
   const phone = phoneColumns === 1 ? 1 : 2
   const style = { '--grid-gap': `${Math.min(gap, 96) / 16}rem` } as CSSProperties
-  const sizes = sizesFor(cols, phone)
+  const gridStyle =
+    typeof rowGap === 'number' ? { ...style, rowGap: `${Math.min(rowGap, 96) / 16}rem` } : style
+  const sizes = sizesFor(cols, phoneColumns === 'carousel' ? 10 / 7 : phone)
   const Card = asSlot(content)
 
   return layout === 'carousel' ? (
@@ -66,11 +84,19 @@ export default function BlocksProductGrid({
         </div>
       ))}
     </div>
+  ) : layout === 'row' ? (
+    <div data-slot="product-row" className={PRODUCT_ROW.track} style={style}>
+      {items.map((product, i) => (
+        <div key={product?.id ?? i} className={PRODUCT_ROW.item}>
+          <GridCell card={Card} product={product} editing={editing} sizes={sizes} />
+        </div>
+      ))}
+    </div>
   ) : (
     <div
       data-slot="product-grid"
-      className={`grid w-full gap-(--grid-gap) ${GRID_PHONE[phone]} ${GRID_COLUMNS[cols]}`}
-      style={style}
+      className={`grid w-full gap-(--grid-gap) ${phoneColumns === 'carousel' ? GRID_PHONE_CAROUSEL : GRID_PHONE[phone]} ${GRID_COLUMNS[cols]}${evenRows ? ' auto-rows-fr' : ''}`}
+      style={gridStyle}
     >
       {items.map((product, i) => (
         <div key={product?.id ?? i} className="flex min-w-0 flex-col">
@@ -88,9 +114,11 @@ type GridCellProps = {
   sizes: string
 }
 
-/** One cell: the grid's card tree with this cell's product. */
+/** One cell: the grid's card tree with this cell's product, sent small (the provider rebuilds it). */
 const GridCell = ({ card: Card, product, editing, sizes }: GridCellProps) => (
-  <BlocksCardProvider value={{ product, inGrid: true, editing, sizes }}>
+  <BlocksCardProvider
+    value={{ product: product && compactProduct(product), inGrid: true, editing, sizes }}
+  >
     <Card className="contents" minEmptyHeight={64} />
   </BlocksCardProvider>
 )

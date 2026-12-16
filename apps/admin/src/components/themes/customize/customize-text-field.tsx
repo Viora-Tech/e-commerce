@@ -10,6 +10,7 @@ import IconPickerField from './icon-picker-field'
 import LinkPicker from './link-picker'
 import MenuPickerField from './menu-picker-field'
 import ProductHandleField from './product-handle-field'
+import VideoSourceField from './video-source-field'
 
 type CustomizeTextFieldProps = {
   field: {
@@ -18,15 +19,21 @@ type CustomizeTextFieldProps = {
     placeholder?: string
     /** The field holds a menu handle (a footer Menu block): pick a store menu. */
     menuPicker?: boolean
+    /** What an empty menu field means ("Main menu from Navigation"); it can then be cleared. */
+    emptyLabel?: string
     /**
      * The field holds a collection handle: pick a collection. `true` (the Product grid): empty
      * means all products; `'pick'` (the Collection card): empty asks for one.
      */
     collectionPicker?: boolean | 'pick'
+    /** The field holds a product handle: pick a product. */
+    productPicker?: boolean
     /** The field holds an icon key (the Blocks Icon block): pick from its icon set. */
     iconPicker?: boolean
     /** The field holds a colour override (a Blocks theme block's Colours): the colour picker. */
     colourPicker?: boolean
+    /** The field holds a video: Upload (Files) or Link. `embed` plays YouTube and Vimeo too. */
+    video?: 'embed' | 'file'
     /** A Blocks theme setting: a colour sits on Shopify's compact row. */
     section?: string
   }
@@ -60,11 +67,32 @@ export default function CustomizeTextField({
     )
   }
 
-  // A footer Menu block's menu: one of the store's menus, its links edited in Content → Menus.
+  // A menu setting: one of the store's menus, its links edited in Content → Menus.
   if (field.menuPicker) {
     return (
       <FieldFrame label={label} htmlFor={id}>
-        <MenuPickerField id={id} value={value} onChange={onChange} readOnly={readOnly} />
+        <MenuPickerField
+          id={id}
+          value={value}
+          onChange={onChange}
+          readOnly={readOnly}
+          emptyLabel={field.emptyLabel}
+        />
+      </FieldFrame>
+    )
+  }
+
+  if (field.video) {
+    return (
+      <FieldFrame label={label}>
+        <VideoSourceField
+          id={id}
+          label={label}
+          kind={field.video}
+          value={value}
+          onChange={onChange}
+          readOnly={readOnly}
+        />
       </FieldFrame>
     )
   }
@@ -102,8 +130,9 @@ export default function CustomizeTextField({
     )
   }
 
-  // The Product card element stores a product handle: pick it from the catalogue.
-  if (field.type === 'text' && name.split('.').pop() === 'productHandle') {
+  // A product handle (the Product card element, an imported theme's product setting): pick it
+  // from the catalogue.
+  if (field.productPicker || (field.type === 'text' && name.split('.').pop() === 'productHandle')) {
     return (
       <FieldFrame label={label} htmlFor={id}>
         <ProductHandleField id={id} value={value} onChange={onChange} readOnly={readOnly} />

@@ -64,11 +64,12 @@ export const GET = withEvlog(async (request: Request, { params }: Params) => {
       linkId: link.id,
     })
     const previous = decodeAttribution(jar.get(ATTRIBUTION_COOKIE)?.value)
-    response.cookies.set(
-      ATTRIBUTION_COOKIE,
-      encodeAttribution(compactAttribution(pickAttribution(current, previous))),
-      { ...cookie, maxAge: ATTRIBUTION_MAX_AGE },
-    )
+    // The last Meta ad click stays beside the link; the landing page's beacon reads a new one.
+    const picked = { ...pickAttribution(current, previous), adClick: previous?.adClick }
+    response.cookies.set(ATTRIBUTION_COOKIE, encodeAttribution(compactAttribution(picked)), {
+      ...cookie,
+      maxAge: ATTRIBUTION_MAX_AGE,
+    })
   }
   return response
 })

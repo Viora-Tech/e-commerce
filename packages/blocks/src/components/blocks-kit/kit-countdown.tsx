@@ -26,9 +26,10 @@ export type KitCountdownProps = {
   after: string
   /**
    * `strip`: one small line, bold in the text colour while it runs and soft (muted, medium) once
-   * it has passed, the way a shipping strip shows its cut-off.
+   * it has passed, the way a shipping strip shows its cut-off. `tiles`: bigger boxes with a word
+   * under each number, the way a release page counts down.
    */
-  look: 'text' | 'boxes' | 'strip'
+  look: 'text' | 'boxes' | 'tiles' | 'strip'
   /** In the theme editor: always drawn, with a sample time when the real one has none. */
   editing?: boolean | undefined
 }
@@ -36,6 +37,24 @@ export type KitCountdownProps = {
 /** The strip look: 14 px, bold while it runs, soft once passed (`data-state` on the root). */
 const STRIP =
   'text-sm leading-relaxed font-semibold data-[state=after]:font-medium data-[state=after]:text-(--muted-foreground)'
+
+/** The two boxed looks: the row, one box, its number and its unit. */
+const BOXES = {
+  boxes: {
+    row: 'gap-2',
+    box: 'px-2 py-1',
+    number: 'font-(family-name:--font-heading) text-xl',
+    unit: 'text-(--muted-foreground) text-xs',
+    units: copy.countdown.units,
+  },
+  tiles: {
+    row: 'gap-3',
+    box: 'gap-1 p-2',
+    number: 'font-(family-name:--font-heading) font-medium text-2xl leading-normal',
+    unit: 'text-(--muted-foreground) text-xs leading-normal tracking-[0.06em] uppercase',
+    units: copy.countdown.words,
+  },
+} as const
 
 const target = (p: Pick<KitCountdownProps, 'mode' | 'deadline' | 'cutoffHour'>, now: number) =>
   p.mode === 'daily' ? cutoffAt(now, p.cutoffHour) : deadlineAt(p.deadline)
@@ -73,13 +92,14 @@ export default function KitCountdown({
   const units = copy.countdown.units
   const time =
     shown === 'pending' ? copy.countdown.placeholder : shown ? shortTime(shown, units) : ''
+  const boxed = look === 'boxes' || look === 'tiles' ? BOXES[look] : null
   const boxes =
-    look === 'boxes' && shown !== null && shown !== 'pending'
+    boxed && shown !== null && shown !== 'pending'
       ? ([
-          [shown.days, units.d],
-          [shown.hours, units.h],
-          [shown.minutes, units.m],
-          [shown.seconds, units.s],
+          [shown.days, boxed.units.d],
+          [shown.hours, boxed.units.h],
+          [shown.minutes, boxed.units.m],
+          [shown.seconds, boxed.units.s],
         ] as const)
       : null
 
@@ -87,20 +107,18 @@ export default function KitCountdown({
     <span
       data-block-id={id}
       data-state={shown === null ? 'after' : 'before'}
-      className={`${BK.body} inline-flex items-center gap-2 ${look === 'strip' ? STRIP : ''}`}
+      className={`${BK.body} inline-flex items-center ${boxed?.row ?? 'gap-2'} ${look === 'strip' ? STRIP : ''}`}
     >
       {shown === null ? (
         after
-      ) : boxes ? (
+      ) : boxed && boxes ? (
         boxes.map(([n, unit]) => (
           <span
             key={unit}
-            className="inline-flex min-w-12 flex-col items-center rounded-(--radius) border-(length:--border-width) border-(--border) px-2 py-1 tabular-nums"
+            className={`inline-flex min-w-12 flex-col items-center rounded-(--radius) border-(length:--border-width) border-(--border) ${boxed.box} tabular-nums`}
           >
-            <span className="font-(family-name:--font-heading) text-xl">
-              {String(n).padStart(2, '0')}
-            </span>
-            <span className="text-(--muted-foreground) text-xs">{unit}</span>
+            <span className={boxed.number}>{String(n).padStart(2, '0')}</span>
+            <span className={boxed.unit}>{unit}</span>
           </span>
         ))
       ) : (

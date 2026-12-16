@@ -1,4 +1,5 @@
 import type { EditorGlyph } from '@commerce/ui/icons'
+import { appBlockGlyph } from './customize-app-blocks'
 import { SECTION_ICONS } from './customize-puck'
 
 /**
@@ -88,6 +89,15 @@ const KINDS: Record<string, SectionKind> = {
   BlocksSearchBox: 'text',
   BlocksPredictiveSearch: 'text',
   BlocksMainSearch: 'product',
+  BlocksMainArticle: 'text',
+  BlocksArticleTitle: 'text',
+  BlocksArticleMeta: 'text',
+  BlocksArticleImage: 'media',
+  BlocksArticleBody: 'text',
+  BlocksArticleShare: 'text',
+  BlocksMorePosts: 'text',
+  BlocksPostGrid: 'text',
+  BlocksMainNotFound: 'text',
   BlocksSlide: 'media',
   BlocksSlideshow: 'media',
   BlocksLogoList: 'media',
@@ -363,6 +373,7 @@ const EXTRA_GLYPHS: Record<string, EditorGlyph> = {
   BlocksCardBadge: 'cardBadge',
   BlocksCardSwatches: 'swatches',
   BlocksCardQuickAdd: 'quickAdd',
+  BlocksCardWishlist: 'wishlist',
   BlocksProductGallery: 'pdpGallery',
   BlocksProductTitle: 'pdpTitle',
   BlocksProductPrice: 'pdpPrice',
@@ -394,6 +405,15 @@ const EXTRA_GLYPHS: Record<string, EditorGlyph> = {
   BlocksSearchBox: 'searchBox',
   BlocksPredictiveSearch: 'predictive',
   BlocksMainSearch: 'searchPage',
+  BlocksMainArticle: 'blogPost',
+  BlocksArticleTitle: 'text',
+  BlocksArticleMeta: 'text',
+  BlocksArticleImage: 'image',
+  BlocksArticleBody: 'text',
+  BlocksArticleShare: 'share',
+  BlocksMorePosts: 'grid',
+  BlocksPostGrid: 'grid',
+  BlocksMainNotFound: 'notFound',
   BlocksSlide: 'slide',
   BlocksSlideshow: 'slideshow',
   BlocksLogoList: 'logoList',
@@ -413,7 +433,7 @@ export function sectionGlyph(type: string, handle?: string): EditorGlyph {
   if (type === IMPORTED) return importedGlyph(handle)
   const extra = EXTRA_GLYPHS[type]
   if (extra) return extra
-  if (type.includes('/')) return 'shapes'
+  if (type.includes('/')) return appBlockGlyph(type)
   const key = SECTION_ICONS[type]
   return key && isGlyph(key) ? key : 'page'
 }
@@ -477,6 +497,7 @@ const GLYPH_KEYS = new Set<string>([
   'searchBox',
   'predictive',
   'searchPage',
+  'blogPost',
   'cartTitle',
   'cartLines',
   'cartNote',
@@ -512,6 +533,7 @@ const GLYPH_KEYS = new Set<string>([
   'cardBadge',
   'swatches',
   'quickAdd',
+  'wishlist',
   'newsletter',
 ] satisfies EditorGlyph[])
 

@@ -95,7 +95,7 @@ export default function IconPickerField({ id, value, onChange, readOnly }: IconP
                 aria-pressed={key === current}
                 className={cn(
                   'flex aspect-square items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none',
-                  key === current && 'bg-primary-soft text-primary',
+                  key === current && 'bg-muted text-foreground',
                 )}
               >
                 {glyph(key, 'size-5')}

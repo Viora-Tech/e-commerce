@@ -92,13 +92,13 @@ export default function SectionProposer({ page }: SectionProposerProps) {
   return (
     <section className="flex flex-col gap-2.5 rounded-[0.625rem] border border-border bg-card p-3">
       <div className="flex items-center gap-2">
-        <AiIcon aria-hidden weight="regular" className="size-3.5 text-primary" />
+        <AiIcon aria-hidden weight="regular" className="size-3.5 text-foreground" />
         <h3 className="text-caption font-semibold text-foreground">{ai.builder.title}</h3>
       </div>
       {proposal ? (
         <div className="flex flex-col gap-2.5">
           <div className="flex flex-col gap-1 rounded-lg bg-muted/60 p-2.5">
-            <span className="text-caption font-medium text-primary">
+            <span className="text-caption font-medium text-foreground">
               {ai.builder.types[proposal.type]}
             </span>
             {typeof proposal.props.heading === 'string' ? (

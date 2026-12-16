@@ -60,6 +60,10 @@ A fresh storefront process renders slowly the first time (4 to 12 seconds were m
 13 November). After it starts, the worker loads each live store's home and `/collections/all`
 once (`apps/worker/src/storefront-warmup.ts`), so shoppers do not pay for the cold start.
 
+A store's other markets follow from the storefront itself: a minute after the store's first page
+view, after changes and hourly, it loads each market's home page slowly
+([Storefront performance, Warming](/developer-docs/building/performance#warming)).
+
 ## Lighter pages for imported themes
 
 An imported Shopify theme already produces finished HTML, but a Next page still sends React,

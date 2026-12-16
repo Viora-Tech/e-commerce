@@ -119,6 +119,8 @@ export type PlaceOrderInput = {
    * while ago (`DuplicateCheckout` kind `placed`). Never skips the unpaid-duplicate block.
    */
   orderAgain?: boolean | undefined
+  /** This browser said no on the cookie banner: the order keeps no ad click, its own or matched. */
+  adClickDeclined?: boolean | undefined
 }
 export type PlaceOrderResult = {
   orderId: string

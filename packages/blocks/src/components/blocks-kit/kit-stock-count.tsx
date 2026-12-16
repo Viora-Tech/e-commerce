@@ -10,6 +10,8 @@ export type KitStockCountProps = {
   text: string
   /** An icon before the line (a key of the Blocks icon set), blank for none. */
   icon: string
+  /** The icon on a small square tile, in the accent colour. */
+  tile?: boolean | undefined
   /** What is counted: products in stock now, or every product of the collection. */
   counts?: 'stock' | 'all' | undefined
   /** The line opens the collection (filtered to what is in stock when counting stock). */
@@ -31,6 +33,7 @@ export default function KitStockCount({
   collection,
   text,
   icon,
+  tile,
   counts,
   link,
   strong = true,
@@ -55,8 +58,12 @@ export default function KitStockCount({
   const words = strong ? 'font-semibold text-(--foreground)' : 'text-(--muted-foreground)'
 
   return (
-    <p data-block-id={id} className="m-0 inline-flex items-center gap-2 text-sm whitespace-nowrap">
-      {icon ? (
+    <p
+      data-block-id={id}
+      className="m-0 inline-flex items-center gap-2 text-sm whitespace-nowrap has-data-[slot=icon-tile]:gap-3"
+    >
+      {icon && tile ? <BlocksIcon icon={icon} size="small" accent tile /> : null}
+      {icon && !tile ? (
         <span className="contents [&_svg]:size-[1.125rem] [&_svg]:text-(--primary)">
           <BlocksIcon icon={icon} size="small" />
         </span>

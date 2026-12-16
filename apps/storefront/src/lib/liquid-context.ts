@@ -22,7 +22,7 @@ import { formsInstalled } from './forms-context'
 import { NONCE_MARK, newTrace, type RenderTrace, traceContextReads } from './liquid-cache'
 import { toLiquidCart } from './liquid-cart'
 import { cachedLiquidData } from './liquid-data-cache'
-import { listingQuery, marketKey, type RequestScope, requestScope, scopeAt } from './liquid-scope'
+import { listingQuery, type RequestScope, requestScope, scopeAt } from './liquid-scope'
 import './search-engine'
 import { cachedForStore } from './store-cache'
 import { inStore } from './store-context'
@@ -91,18 +91,24 @@ async function createLiquidContext(
   nonce: string,
 ): Promise<LiquidPageContext> {
   const host = new URL(scope.origin).host
-  const data = await storeLiquidData(tx, {
+  const options = {
     storeId,
     host,
     origin: scope.origin,
     cart: async () => cart,
     customer,
     reviews: await reviewsLiquidSource(tx, storeId),
-    pricing: scope.pricing,
-  })
+  }
+  const data = await storeLiquidData(tx, { ...options, pricing: scope.pricing })
+  // Products are read in rupees, kept once for every market, and priced for this one.
+  const rupees = scope.pricing ? await storeLiquidData(tx, options) : data
   return createPageContext({
     bundle: theme.bundle,
-    data: cachedLiquidData(storeId, scope.origin, data, marketKey(scope)),
+    data: cachedLiquidData(storeId, data, {
+      rupees,
+      pricing: scope.pricing,
+      catalogId: scope.catalogId,
+    }),
     request: {
       template: scope.template,
       path: scope.path,

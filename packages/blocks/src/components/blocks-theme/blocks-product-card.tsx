@@ -1,8 +1,9 @@
+import { compactProduct } from '../../image-variants'
 import { asSlot } from '../../slot-types'
 import type { CardProduct } from '../../types'
 import BlocksCardRoot from './blocks-card-root'
 import type { CardLayout, CardRadius, CardRatio } from './blocks-card-scope'
-import { CARD_SLOT } from './blocks-card-styles'
+import { CARD_EVEN, CARD_SLOT } from './blocks-card-styles'
 
 export type { CardLayout, CardRadius, CardRatio } from './blocks-card-scope'
 
@@ -18,6 +19,10 @@ type BlocksProductCardProps = {
   ratio?: CardRatio | undefined
   radius?: CardRadius | undefined
   layout?: CardLayout | undefined
+  /** As tall as the other cards in its row, the last block at the bottom. */
+  even?: boolean | undefined
+  /** Space between the card's blocks, px; the usual 12 when not set. */
+  gap?: number | undefined
 }
 
 /**
@@ -35,6 +40,8 @@ export default function BlocksProductCard({
   ratio = 'square',
   radius = 'theme',
   layout = 'below',
+  even = false,
+  gap,
 }: BlocksProductCardProps) {
   // Render logic
   const Content = asSlot(content)
@@ -42,14 +49,19 @@ export default function BlocksProductCard({
   return (
     <BlocksCardRoot
       id={id}
-      product={product}
+      product={product && compactProduct(product)}
       ownProduct={ownProduct}
       editing={editing}
       ratio={ratio}
       radius={radius}
       layout={layout}
+      even={even}
     >
-      <Content className={CARD_SLOT[layout] ?? CARD_SLOT.below} minEmptyHeight={64} />
+      <Content
+        className={`${CARD_SLOT[layout] ?? CARD_SLOT.below}${even ? ` ${CARD_EVEN.slot}` : ''}`}
+        {...(typeof gap === 'number' ? { style: { gap: `${gap / 16}rem` } } : {})}
+        minEmptyHeight={64}
+      />
     </BlocksCardRoot>
   )
 }

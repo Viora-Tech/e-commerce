@@ -17,6 +17,7 @@ import {
 } from '@commerce/ui/shadcn/collapsible'
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@commerce/ui/shadcn/field'
 import { Input } from '@commerce/ui/shadcn/input'
+import { useWorkerUrl } from '@/hooks/use-worker-url'
 
 type CourierAdvancedCopy = {
   trigger: string
@@ -38,8 +39,6 @@ type CourierAdvancedFieldsProps = {
   onOpenChange: (open: boolean) => void
 }
 
-const WORKER_URL = process.env.NEXT_PUBLIC_WORKER_URL ?? 'http://localhost:4100'
-
 export default function CourierAdvancedFields({
   providerId,
   copy,
@@ -49,6 +48,9 @@ export default function CourierAdvancedFields({
   open,
   onOpenChange,
 }: CourierAdvancedFieldsProps) {
+  // Hooks
+  const workerUrl = useWorkerUrl()
+
   return (
     <Collapsible open={open} onOpenChange={onOpenChange}>
       <CollapsibleTrigger className="group flex w-fit items-center gap-1.5 text-body font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
@@ -91,7 +93,7 @@ export default function CourierAdvancedFields({
               {copy.webhookNeedsDomain}
               <br />
               <code className="rounded bg-muted px-1 py-0.5 font-mono text-foreground">
-                {`${WORKER_URL}/webhooks/shipments/${providerId}/<store id>`}
+                {`${workerUrl}/webhooks/shipments/${providerId}/<store id>`}
               </code>
             </p>
           </div>

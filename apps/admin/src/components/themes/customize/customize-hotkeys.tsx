@@ -1,7 +1,6 @@
 'use client'
 
-import { GROUP_SECTIONS, MAX_BLOCK_DEPTH, SINGLE_SECTIONS } from '@commerce/core/theme'
-import { LIQUID_SECTION } from '@commerce/core/theme-import'
+import { MAX_BLOCK_DEPTH, SINGLE_SECTIONS } from '@commerce/core/theme'
 import { useGetPuck } from '@puckeditor/core'
 import { useReducedMotion } from 'motion/react'
 import { useEffect } from 'react'
@@ -12,9 +11,10 @@ import { useCopy } from '@/hooks/use-copy'
 import { deleteWithCollapse } from '@/lib/customize-canvas-motion'
 import { copiedBlock, copyBlock } from '@/lib/customize-clipboard'
 import { type CustomizeDoc, MAIN_ZONE } from '@/lib/customize-doc'
-import { groupForZone, sectionName } from '@/lib/customize-insert'
+import { sectionName } from '@/lib/customize-insert'
+import { pasteActions, pasteRefusal, pasteTarget } from '@/lib/customize-paste'
 import { useCustomizePuck } from '@/lib/customize-puck'
-import { fitsInZone, insertCopyActions, stepActions, zoneItems } from '@/lib/customize-slots'
+import { stepActions, zoneItems } from '@/lib/customize-slots'
 import { useStorageScope } from '@/lib/storage-scope'
 
 const EDITABLE_TAGS = new Set(['input', 'textarea', 'select'])
@@ -26,7 +26,7 @@ const EDITABLE_TAGS = new Set(['input', 'textarea', 'select'])
  *   there is one of per page (header, footer, main), which only moves and hides;
  * - Cmd/Ctrl+C copies it, children and all, and Cmd/Ctrl+V pastes a fresh copy
  *   (new ids) after the selection, or at the end of the template;
- * - Cmd/Ctrl+Shift+H hides it on the page, or shows it again (Figma 696:87006);
+ * - Ctrl+H (Cmd+Shift+H on a Mac) hides it on the page, or shows it again (Figma frame 53);
  * - Alt+Up / Alt+Down move it one place within its zone;
  * - Delete/Backspace is intercepted so it plays the same collapse the canvas
  *   overlay and the Sections tree use before removing (Puck's own handler, on
@@ -93,25 +93,14 @@ export default function CustomizeHotkeys() {
       const block = copiedBlock(storageScope)
       if (!block) return
       e.preventDefault()
-      const { data, selector, zone } = current()
-      const target = selector
-        ? { zone, index: selector.index + 1 }
-        : { zone: MAIN_ZONE, index: zoneItems(data, MAIN_ZONE).length }
-      const group = groupForZone(target.zone)
-      // An imported theme's own sections go in its groups as well as its templates.
-      const allowed = group
-        ? GROUP_SECTIONS[group].includes(block.type) || block.type === LIQUID_SECTION
-        : !SINGLE_SECTIONS.has(block.type)
-      if (!allowed) {
-        toast.error(copy.cannotPaste)
+      const { data, selector } = current()
+      const target = pasteTarget(data, selector)
+      const refusal = pasteRefusal(data, target.zone, block)
+      if (refusal) {
+        toast.error(refusal === 'deep' ? nestCopy.tooDeep(MAX_BLOCK_DEPTH) : copy.cannotPaste)
         return
       }
-      if (!fitsInZone(data, target.zone, block)) {
-        toast.error(nestCopy.tooDeep(MAX_BLOCK_DEPTH))
-        return
-      }
-      const count = zoneItems(data, target.zone).length
-      for (const action of insertCopyActions(target, block, count)) dispatch(action)
+      for (const action of pasteActions(data, target, block)) dispatch(action)
       toast.success(copy.pasted(sectionName(block, labelOf(block.type))))
     }
 
@@ -160,7 +149,7 @@ export default function CustomizeHotkeys() {
       if (isEditableTarget(e.target)) return
       const key = e.key.toLowerCase()
       const mod = e.metaKey || e.ctrlKey
-      if (mod && e.shiftKey && key === 'h') handleHide(e)
+      if (mod && key === 'h') handleHide(e)
       else if (mod && key === 'd') handleDuplicate(e)
       else if (mod && key === 'c') handleCopy(e)
       else if (mod && key === 'v') handlePaste(e)

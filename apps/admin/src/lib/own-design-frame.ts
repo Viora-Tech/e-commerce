@@ -5,12 +5,18 @@
  * section in `#shopify-section-<Puck id>` in design mode, so the ids are the Puck ids and nothing
  * is rendered from here: the server draws the page from the drafts. Plain logic, no React.
  */
-import { SINGLE_SECTIONS, type TemplateSection } from '@commerce/core/theme'
+import {
+  SINGLE_SECTIONS,
+  stableTemplateJson,
+  type TemplateSection,
+  withoutComputed,
+} from '@commerce/core/theme'
 import type {
   DesignBlockSignature,
   DesignModeSection,
   DesignModeSelection,
 } from '@commerce/core/theme-design-mode'
+import { LIQUID_SECTION } from '@commerce/core/theme-import'
 import { type CustomizeDoc, FOOTER_ZONE, HEADER_ZONE } from './customize-doc'
 import { sectionName } from './customize-insert'
 import { itemBlockRows } from './customize-item-blocks'
@@ -194,6 +200,35 @@ export function changedOwnSections(
       return old.get(id) === s ? [] : [{ id, template: templateOf(zone, open), block: s }]
     }),
   )
+}
+
+/**
+ * An edit to our own sections on an imported theme's page, where the theme's own sections travel
+ * with `theme-design:state`: the ones to draw again, and whether one came onto the page (added,
+ * duplicated, shown, brought back by undo), which the page may not hold yet.
+ */
+export function changedNativeSections(
+  before: CustomizeDoc,
+  after: CustomizeDoc,
+  open: string,
+): { added: boolean; edited: ReturnType<typeof changedOwnSections> } {
+  const shown = new Set(
+    [...Object.values(before.zones).flat(), ...before.content]
+      .filter((s) => s.props._hidden !== true)
+      .map((s) => String(s.props.id)),
+  )
+  // Moving a section or an undo hands every section over as a new object: compare what they hold.
+  const old = new Map(
+    [...Object.values(before.zones).flat(), ...before.content].map((s) => [String(s.props.id), s]),
+  )
+  const held = (s: TemplateSection) =>
+    stableTemplateJson(withoutComputed({ root: {}, content: [s] }))
+  const edited = changedOwnSections(before, after, open).filter(({ id, block }) => {
+    if (block.type === LIQUID_SECTION || block.props._hidden === true) return false
+    const was = old.get(id)
+    return !was || !shown.has(id) || held(was) !== held(block)
+  })
+  return { added: edited.some((s) => !shown.has(s.id)), edited }
 }
 
 /** Settings whose strings are never words on the page (links, pictures, colours, choices). */

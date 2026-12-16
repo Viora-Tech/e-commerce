@@ -7,7 +7,13 @@
  * phones or addresses ever leave here.
  */
 import { type AiRuntime, type AiToolSet, defineAiTool, guardData } from '@commerce/ai'
-import { abandonedStats, notTestOrder, UNPAID_PAYMENT_STATUSES } from '@commerce/core'
+import {
+  abandonedStats,
+  countsAsOrder,
+  newMoney,
+  notTestOrder,
+  UNPAID_PAYMENT_STATUSES,
+} from '@commerce/core'
 import { dayKey, formatInZone } from '@commerce/dates'
 import {
   type Db,
@@ -25,7 +31,14 @@ import { and, asc, count, desc, eq, gte, inArray, isNull, lt, sql, sum } from 'd
 import { z } from 'zod'
 import { NET_UNITS } from '../analytics-query-sql'
 import { viewFilter } from '../order-views'
-import { CANCELLED, NET_SALES, PLACED_ORDER, SALES_ORDER, TOTAL_SALES } from '../sales-definition'
+import {
+  CANCELLED,
+  NET_SALES,
+  ORDER_COUNT,
+  PLACED_ORDER,
+  SALES_ORDER,
+  TOTAL_SALES,
+} from '../sales-definition'
 import {
   type AnswerTable,
   answerTable,
@@ -89,11 +102,13 @@ async function salesWindow(tx: StoreTx, from: Date, to: Date) {
   const inWindow = and(gte(order.placedAt, from), lt(order.placedAt, to))
   const [kept] = await tx
     .select({
-      orders: sql<number>`count(*)::int`,
+      orders: ORDER_COUNT,
       sales: TOTAL_SALES.mapWith(Number),
       net: NET_SALES.mapWith(Number),
-      discounts: sql<number>`coalesce(sum(${order.discountPaise}), 0)::bigint`.mapWith(Number),
-      tracked: sql<number>`(count(*) filter (where (${order.attribution}->>'channel') is not null))::int`,
+      discounts: sql<number>`coalesce(sum(${newMoney(order.discountPaise)}), 0)::bigint`.mapWith(
+        Number,
+      ),
+      tracked: sql<number>`(count(*) filter (where (${order.attribution}->>'channel') is not null and ${countsAsOrder}))::int`,
     })
     .from(order)
     .where(and(live, inWindow))
@@ -156,8 +171,8 @@ async function salesSeries(
   const found = await tx
     .select({
       bucket,
-      totalSales: sql<number>`coalesce(sum(${order.totalPaise}), 0)::bigint`.mapWith(Number),
-      orders: sql<number>`count(*)::int`,
+      totalSales: TOTAL_SALES.mapWith(Number),
+      orders: ORDER_COUNT,
     })
     .from(order)
     .where(and(live, gte(order.placedAt, from), lt(order.placedAt, to)))
@@ -268,7 +283,7 @@ export function storeTools(env: ToolEnv): AiToolSet {
           const p = resolvePeriod(input, env.now(), env.store.timezone)
           // A line whose product was deleted keeps its own title (left joins, not inner).
           const title = sql<string>`coalesce(${product.title}, ${orderLine.title}, '')`
-          const revenue = sql`${orderLine.quantity} * ${orderLine.unitPricePaise}`
+          const revenue = newMoney(sql`(${orderLine.quantity} * ${orderLine.unitPricePaise})`)
           const rows = await tx
             .select({
               title,
@@ -279,7 +294,7 @@ export function storeTools(env: ToolEnv): AiToolSet {
             .innerJoin(order, eq(order.id, orderLine.orderId))
             .leftJoin(variant, eq(variant.id, orderLine.variantId))
             .leftJoin(product, eq(product.id, variant.productId))
-            .where(and(live, gte(order.placedAt, p.from), lt(order.placedAt, p.to)))
+            .where(and(live, countsAsOrder, gte(order.placedAt, p.from), lt(order.placedAt, p.to)))
             .groupBy(product.id, title)
             // Ties by sales, then by name: the same order every time (audit, 5 Dec).
             .orderBy(desc(sum(NET_UNITS)), desc(sum(revenue)), asc(title))

@@ -65,6 +65,23 @@ describe('planDesignUpdate', () => {
   })
 })
 
+describe('planDesignUpdate with our own sections on the page', () => {
+  it('never renders or removes them: the server draws those', () => {
+    const own = { id: 'KitSection-1', placement: null, name: 'Hero' }
+    const first = planDesignUpdate(new Map(), null, {
+      zones: { template: [section('a'), own] },
+      selected: null,
+    })
+    expect(first.render.map((s) => s.id)).toEqual(['a'])
+    const plan = planDesignUpdate(first.known, null, {
+      zones: { template: [section('a')] },
+      selected: null,
+    })
+    expect(plan.remove).toEqual([])
+    expect(plan.render).toEqual([])
+  })
+})
+
 describe('clickIntent', () => {
   const hero = { sectionId: 'hero', blockId: null }
   const slide = { sectionId: 'hero', blockId: 'slide-1' }

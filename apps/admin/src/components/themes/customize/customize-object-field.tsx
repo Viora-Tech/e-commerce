@@ -19,6 +19,7 @@ import {
   isSectionSettingsField,
   isVideoField,
 } from '@/lib/customize-field-shape'
+import { boxOf } from '@/lib/customize-section-box'
 import { LabelGroup } from '@/lib/label-group'
 import ColourChoiceField from './colour-choice-field'
 import FieldFrame from './field-frame'
@@ -64,6 +65,20 @@ export default function CustomizeObjectField({
   const handleSubChange = (key: string) => (subValue: unknown) =>
     onChange({ ...((value ?? {}) as Record<string, unknown>), [key]: subValue })
 
+  // Helpers
+  const subFieldsOf = (entries: [string, Field][]) => (
+    <>
+      {entries.map(([key, subField]) => (
+        <StableAutoField
+          key={key}
+          field={subField}
+          value={((value ?? {}) as Record<string, unknown>)[key]}
+          onChange={handleSubChange(key)}
+        />
+      ))}
+    </>
+  )
+
   // Early returns
   const objectValue = (value ?? {}) as Record<string, unknown>
   const objectFields = (field.objectFields ?? {}) as Record<string, Field>
@@ -104,30 +119,16 @@ export default function CustomizeObjectField({
 
   // Render logic
   const Icon = iconForField(field)
-  const subFields = (
-    <>
-      {Object.entries(objectFields).map(([key, subField]) => (
-        <StableAutoField
-          key={key}
-          field={subField}
-          value={objectValue[key]}
-          onChange={handleSubChange(key)}
-        />
-      ))}
-    </>
-  )
 
   // A Blocks theme block's colours or padding: its fields laid straight onto the panel, under
   // the section title the inspector draws (Shopify's Appearance and Padding), not folded away.
   // Its rows share one placement (a block's Background and Text): if one name goes above, all do.
+  // A section's background colour is part of its Background control, not a row here.
   if ((field as { flat?: boolean }).flat) {
+    const rows = Object.entries(objectFields).filter(([, f]) => boxOf(f) === null)
     return (
-      <LabelGroup
-        value={Object.entries(objectFields).map(
-          ([key, f]) => (f as { label?: string }).label ?? key,
-        )}
-      >
-        <div className="flex flex-col gap-3.5">{subFields}</div>
+      <LabelGroup value={rows.map(([key, f]) => (f as { label?: string }).label ?? key)}>
+        <div className="flex flex-col gap-3.5">{subFieldsOf(rows)}</div>
       </LabelGroup>
     )
   }
@@ -137,7 +138,12 @@ export default function CustomizeObjectField({
   if (isImageField(field)) {
     return (
       <FieldFrame label={label}>
-        <ImageField value={value} onChange={onChange} />
+        <ImageField
+          value={value}
+          onChange={onChange}
+          tile={(field as { tile?: boolean }).tile}
+          hideAlt={(field as { hideAlt?: boolean }).hideAlt}
+        />
       </FieldFrame>
     )
   }
@@ -188,7 +194,9 @@ export default function CustomizeObjectField({
         />
       </CollapsibleTrigger>
       <CollapsibleContent>
-        <div className="flex flex-col gap-4 border-t border-border p-2.5">{subFields}</div>
+        <div className="flex flex-col gap-4 border-t border-border p-2.5">
+          {subFieldsOf(Object.entries(objectFields))}
+        </div>
       </CollapsibleContent>
     </Collapsible>
   )

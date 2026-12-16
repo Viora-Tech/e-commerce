@@ -173,6 +173,7 @@ export function toCardArticle(row: {
   blogHandle: string
   blogTitle: string
   timeZone: string
+  tags?: string[] | undefined
 }) {
   return {
     id: row.id,
@@ -185,5 +186,6 @@ export function toCardArticle(row: {
     imageUrl: row.imageUrl,
     imageAlt: row.imageAlt,
     blogTitle: row.blogTitle,
+    ...(row.tags ? { tags: row.tags } : {}),
   }
 }

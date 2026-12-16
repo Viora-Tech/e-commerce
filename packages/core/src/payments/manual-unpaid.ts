@@ -36,7 +36,7 @@ export function phoneKey(raw: string | null | undefined): string | null {
 }
 
 /** Trimmed and lower-cased; null when empty. */
-function emailKey(raw: string | null | undefined): string | null {
+export function emailKey(raw: string | null | undefined): string | null {
   const e = (raw ?? '').trim().toLowerCase()
   return e || null
 }

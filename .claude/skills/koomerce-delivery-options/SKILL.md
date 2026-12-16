@@ -42,7 +42,7 @@ For each enabled option, in position order:
 
 Then `checkout.ts`:
 
-- `quoteDelivery` gathers answers (`quotes.ts`, 800 ms per app, cache, breaker in `health.ts`) and
+- `quoteDelivery` gathers answers (`quotes.ts`, 3 s per app with nothing cached, 800 ms when a stale answer can stand in, cache, breaker in `health.ts`) and
   resolves. The storefront writes the **quote snapshot** with `shownPrices(result)`: every price
   the shopper saw, keyed by option, route, insured and payment, plus `|fee` keys for a separate
   COD fee.

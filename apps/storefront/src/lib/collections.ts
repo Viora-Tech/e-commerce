@@ -3,6 +3,7 @@ import type { CardProduct } from '@commerce/blocks'
 import { collectionOrder, notSystemTest, soldInRequestCatalog } from '@commerce/core'
 import { bestByHandle, handleCandidates } from '@commerce/core/catalog'
 import type { CollectionSort } from '@commerce/core/collections'
+import { isLaunched } from '@commerce/core/preorder'
 import type { StoreTx } from '@commerce/db'
 import {
   collection,
@@ -17,11 +18,13 @@ import type { RichTextValue } from '@commerce/richtext'
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { cardSwatches } from './card-swatches'
 import {
+  CARD_PICTURES,
   campaignFor,
   cardPreorder,
   cardRatings,
   cheapestPriced,
   listCardProducts,
+  preorderSwitchedOn,
   storefrontCampaigns,
   variantPrices,
 } from './catalog'
@@ -148,7 +151,7 @@ type CollectionProducts = { items: CardProduct[]; total: number }
 async function listCollectionProducts(
   tx: StoreTx,
   collectionId: string,
-  options: { sort: CollectionSort; page: number; perPage: number },
+  options: { sort: CollectionSort; page: number; perPage: number; pictures?: number | undefined },
 ): Promise<CollectionProducts> {
   const where = and(
     eq(collectionProduct.collectionId, collectionId),
@@ -223,7 +226,12 @@ async function listCollectionProducts(
     })
     .from(productMedia)
     .innerJoin(media, eq(media.id, productMedia.mediaId))
-    .where(and(inArray(productMedia.productId, ids), sql`${productMedia.position} < 2`))
+    .where(
+      and(
+        inArray(productMedia.productId, ids),
+        sql`${productMedia.position} < ${options.pictures ?? CARD_PICTURES}`,
+      ),
+    )
     .orderBy(asc(productMedia.position))
   const ratings = await cardRatings(tx, ids)
   const swatches = await cardSwatches(tx, ids)
@@ -248,6 +256,8 @@ async function listCollectionProducts(
       quickAddVariantId: vs.length === 1 && cheapest ? (vs[0]?.id ?? null) : null,
       variantPrices: variantPrices(vs),
       preorder: cardPreorder(p, vs, campaignFor(campaigns, p)),
+      ...(isLaunched(p.launchAt) ? {} : { comingSoon: true }),
+      ...(preorderSwitchedOn(p, campaignFor(campaigns, p)) ? { preorderOn: true } : {}),
       rating: ratings.get(p.id) ?? null,
       createdAt: p.createdAt?.toISOString() ?? null,
       swatches: swatches.get(p.id) ?? null,
@@ -279,14 +289,17 @@ export async function collectionCards(
   tx: StoreTx,
   handle: string,
   limit: number,
+  /** Pictures per product (two unless a card scrubs through more). */
+  pictures?: number | undefined,
 ): Promise<CardProduct[]> {
   const found = await getCollectionByHandle(tx, handle)
   if (!found) return []
-  if (!found.id) return listCardProducts(tx, limit)
+  if (!found.id) return listCardProducts(tx, limit, undefined, undefined, pictures)
   const { items } = await listCollectionProducts(tx, found.id, {
     sort: found.sortOrder,
     page: 1,
     perPage: limit,
+    pictures,
   })
   return items
 }

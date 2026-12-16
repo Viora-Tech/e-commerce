@@ -3,6 +3,7 @@ import { and, desc, eq, ne, sql } from 'drizzle-orm'
 import { storeAppsRow } from '../apps/store-apps'
 import { copyThemeImport } from '../theme-import/bundle-store'
 import { BLOCKS_THEME_TEMPLATES, blocksThemeTemplate } from './blocks-theme-defaults'
+import { BLOCKS_START_PAGES, blocksStartPage } from './blocks-theme-pages'
 import { DEFAULT_BLOCKS_TOKENS } from './blocks-tokens'
 import { EMI_EMBED, templateEmiHint, withCarriedEmi } from './emi-embed'
 import { ThemeLibraryError } from './library-error'
@@ -361,14 +362,16 @@ export async function createBlocksTheme(
     .returning()
   if (!created) throw new Error('theme insert returned nothing')
   await tx.insert(themeTemplate).values(
-    BLOCKS_THEME_TEMPLATES.map((template) => ({
-      id: newId(),
-      storeId,
-      themeId: created.id,
-      template,
-      suffix: '',
-      sections: blocksThemeTemplate(template),
-    })),
+    [
+      ...BLOCKS_THEME_TEMPLATES.map((template) => ({
+        template,
+        sections: blocksThemeTemplate(template),
+      })),
+      ...BLOCKS_START_PAGES.map((template) => ({
+        template,
+        sections: blocksStartPage(template),
+      })),
+    ].map((row) => ({ id: newId(), storeId, themeId: created.id, suffix: '', ...row })),
   )
   return toRecord(created)
 }

@@ -218,6 +218,7 @@ export * from './media/replace'
 export * from './media/service'
 export * from './media/settings'
 export { mediaUsage } from './media/usage'
+export * from './media/video-link'
 export * from './member-account/alert-prefs'
 export * from './member-account/alerts'
 export * from './member-account/avatar'
@@ -322,6 +323,19 @@ export * from './order/recompute'
 export * from './order/refresh-gst'
 export * from './order/refund'
 export * from './order/refund-routes'
+export {
+  MarkReplacementSchema,
+  markReplacement,
+  ReplacementDetailsSchema,
+  ReplacementNotAllowed,
+  type ReplacementView,
+  removeReplacement,
+  replacementCandidates,
+  replacementView,
+  updateReplacement,
+} from './order/replacement'
+export type { CombinedProfit, ReplacementMissing } from './order/replacement-profit'
+export * from './order/replacement-sql'
 export * from './order/restore-order'
 export * from './order/routing-settings'
 export * from './order/sale-cost-backfill'
@@ -348,6 +362,7 @@ export * from './payments/checkout-drafts'
 export * from './payments/cod-pay-online'
 export * from './payments/confirm'
 export * from './payments/credentials'
+export * from './payments/draft-recovery'
 export * from './payments/emi'
 export * from './payments/expiry'
 export * from './payments/fallback'

@@ -74,6 +74,8 @@ export function blocksKitStore({ loadProducts, loadProductCount, loadCollections
         ),
         text: C(text(kf.stockText)),
         icon: C({ type: 'text', label: kf.icon, iconPicker: true }),
+        // Added later with no default: a count saved before it draws the same.
+        tile: C(yesNo(kf.iconTile)),
         link: C(yesNo(kf.stockLink)),
         strong: C(yesNo(kf.strong)),
       },

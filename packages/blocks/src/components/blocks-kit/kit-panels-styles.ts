@@ -30,6 +30,26 @@ export const PANELS = {
     'md:[&:not(:has(>:hover,>:focus-within))>*:not(:first-child)_:is(h1,h2,h3,h4,h5,h6)]:text-[1.25rem]! md:[&:has(>:hover,>:focus-within)>*:not(:hover):not(:focus-within)_:is(h1,h2,h3,h4,h5,h6)]:text-[1.25rem]!',
     'motion-safe:md:[&_:is(p,svg)]:transition-opacity motion-safe:md:[&_:is(p,svg)]:delay-200',
   ].join(' '),
+  /** Big titles: over the row's own sizes, for a theme that draws its panels as posters. */
+  bigRow: [
+    'max-md:gap-[calc(var(--kp-gap)*0.67)]!',
+    '[&_:is(h1,h2,h3,h4,h5,h6)]:normal-case! [&_:is(h1,h2,h3,h4,h5,h6)]:tracking-[-0.02em]!',
+    'md:[&_:is(h1,h2,h3,h4,h5,h6)]:text-[clamp(1.75rem,1rem+2.6vw,3.5rem)]! md:[&_:is(h1,h2,h3,h4,h5,h6)]:leading-[1.45]! md:[&_:is(h1,h2,h3,h4,h5,h6)]:tracking-[-0.03em]!',
+    'md:[&[class]:not(:has(>:hover,>:focus-within))>*:not(:first-child)_:is(h1,h2,h3,h4,h5,h6)]:text-lg! md:[&[class]:has(>:hover,>:focus-within)>*:not(:hover):not(:focus-within)_:is(h1,h2,h3,h4,h5,h6)]:text-lg!',
+    'md:[&[class]:not(:has(>:hover,>:focus-within))>*:not(:first-child)_:is(h1,h2,h3,h4,h5,h6)]:tracking-[-0.01em]! md:[&[class]:has(>:hover,>:focus-within)>*:not(:hover):not(:focus-within)_:is(h1,h2,h3,h4,h5,h6)]:tracking-[-0.01em]! md:[&[class]:not(:has(>:hover,>:focus-within))>*:not(:first-child)_:is(h1,h2,h3,h4,h5,h6)]:leading-[1.95]! md:[&[class]:has(>:hover,>:focus-within)>*:not(:hover):not(:focus-within)_:is(h1,h2,h3,h4,h5,h6)]:leading-[1.95]!',
+    // The open panel's edge takes the accent (its own `--primary` is white).
+    '[--kp-accent:color-mix(in_srgb,var(--primary)_45%,transparent)] md:[&:not(:has(>:hover,>:focus-within))>*:first-child]:border-(--kp-accent)! md:[&>*:hover]:border-(--kp-accent)! md:[&>*:focus-within]:border-(--kp-accent)!',
+    // The line on top: small print in its own box.
+    '[&>*>:last-child>:first-child_p]:text-xs! [&>*>:last-child>:first-child_p]:font-medium!',
+    // Closed: boxes that hold no heading (the line on top, the button) go with their words.
+    'md:[&:not(:has(>:hover,>:focus-within))>*:not(:first-child)_[data-slot=group]:not(:has(:is(h1,h2,h3,h4,h5,h6)))]:opacity-0 md:[&:has(>:hover,>:focus-within)>*:not(:hover):not(:focus-within)_[data-slot=group]:not(:has(:is(h1,h2,h3,h4,h5,h6)))]:opacity-0',
+    'motion-safe:md:[&_[data-slot=group]]:transition-opacity motion-safe:md:[&_[data-slot=group]]:delay-200',
+  ].join(' '),
+  bigPanel:
+    'in-data-panels-big:rounded-[calc(var(--radius)*1.5)] in-data-panels-big:border-[length:var(--border-width,0.0625rem)] in-data-panels-big:border-solid in-data-panels-big:border-(--border) in-data-panels-big:bg-(--muted) md:in-data-panels-big:rounded-[calc(var(--radius)*2)] max-md:in-data-panels-big:px-4! max-md:in-data-panels-big:py-3.5! in-data-panels-big:[&>:last-child>:first-child]:self-start max-md:in-data-panels-big:[&>:last-child>:first-child]:self-end max-md:in-data-panels-big:[&>:last-child>:first-child]:-mt-0.5! max-md:in-data-panels-big:[&>:last-child>:first-child]:-mr-1!',
+  bigPicture: 'in-data-panels-big:size-full! in-data-panels-big:max-w-none!',
+  bigShade:
+    'in-data-panels-big:bg-[linear-gradient(to_top,rgb(0_0_0/0.72),rgb(0_0_0/0.08)_55%,transparent)]!',
   /** One panel: a dark rounded card with its picture filling it, the blocks over a shade. */
   panel:
     'relative flex flex-col overflow-hidden rounded-[var(--radius,0.5rem)] bg-[#17171b] text-white no-underline',

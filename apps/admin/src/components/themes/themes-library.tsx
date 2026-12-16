@@ -3,8 +3,9 @@
 import { siteConfig } from '@commerce/config/site'
 import type { RolloutHold, WebPerformance } from '@commerce/core'
 import type { ThemePackId, ThemePresetId } from '@commerce/core/theme'
-import { Copy, Palette, Plus, Store } from '@commerce/ui/icons'
+import { Copy, Palette, Store } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
+import { Card } from '@commerce/ui/shadcn/card'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import NameDialog from '@/components/fields/name-dialog'
@@ -16,15 +17,17 @@ import MarketsSection from '@/components/markets/markets-section'
 import MarketsTopBar from '@/components/markets/markets-top-bar'
 import StoreAccessBanner from '@/components/online-store/store-access-banner'
 import { themesContent } from '@/data/themes'
+import { themesPageContent } from '@/data/themes-page'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { routes } from '@/lib/routes'
 import AddThemeDialog, { type ThemeStart } from './add-theme-dialog'
+import AddThemeMenu from './add-theme-menu'
 import CurrentThemeCard from './current-theme-card'
 import PublishThemeDialog from './customize/publish-theme-dialog'
 import DiscoverThemes from './discover-themes'
-import ImportThemeMenu from './import-theme-menu'
 import RolloutsPromoCard from './rollouts-promo-card'
+import SharePreviewDialog from './share-preview-dialog'
 import type { ThemeAction } from './theme-actions-menu'
 import ThemeLibraryRow from './theme-library-row'
 import ThemePacksCard from './theme-packs-card'
@@ -71,12 +74,11 @@ function download(theme: ThemeItem): void {
 }
 
 /**
- * Online Store › Themes, as Shopify's Online Store page: the slim "Online Store" bar with Preview
- * store, the live theme, the Rollouts card, Draft themes (Import, New), Discover themes (our
- * presets and the Shopify zip import) and "Learn more about themes"; our web performance and
- * section packs follow at the bottom.
+ * Online Store › Themes (Figma "Editor sidebars · Shopify copy", frame 72): the slim "Online
+ * Store" bar with Preview store, then Themes with Add theme, the speed stats, the Current theme
+ * card and the Theme library. Under them, as before: the Rollouts card, Discover themes (our
+ * presets and the Shopify zip import), "Learn more about themes" and section packs.
  */
-
 export default function ThemesLibrary({
   initial,
   origin,
@@ -88,16 +90,19 @@ export default function ThemesLibrary({
 }: ThemesLibraryProps) {
   // Hooks
   const deleteCopy = useCopy(themesContent.deleteDialog)
+  const page = useCopy(themesPageContent)
   const [themes, setThemes] = useState(initial)
   /** What is running ('publish:<id>', 'duplicate:<id>', 'add'…), so only the pressed button spins. */
   const [pending, setPending] = useState<string | null>(null)
-  /** The Add theme dialog, open on a preset or on "Start from scratch"; null when closed. */
-  const [adding, setAdding] = useState<'preset' | 'blank' | null>(null)
+  /** The Add theme dialog: presets, Blocks, start from scratch. */
+  const [adding, setAdding] = useState(false)
   const presetCopy = useCopy(themesContent.presets)
   const copy = useCopy(themesContent.library)
   const renameCopy = useCopy(themesContent.renameDialog)
   const [renaming, setRenaming] = useState<ThemeItem | null>(null)
   const [deleting, setDeleting] = useState<ThemeItem | null>(null)
+  /** The draft whose preview link is being shared. */
+  const [sharing, setSharing] = useState<ThemeItem | null>(null)
   const [versioning, setVersioning] = useState<ThemeItem | null>(null)
   /** The theme whose Publish was pressed: it goes live only after the confirmation, as in Customize. */
   const [confirming, setConfirming] = useState<ThemeItem | null>(null)
@@ -126,7 +131,7 @@ export default function ThemesLibrary({
             ? await api.themes.createBlocks({ name })
             : await api.themes.create({ preset: start, name })
       upsert(created)
-      setAdding(null)
+      setAdding(false)
       toast.success(copy.duplicated(created.name))
     })
 
@@ -154,7 +159,9 @@ export default function ThemesLibrary({
       setThemes((list) =>
         order(list.map((t) => (t.id === live.id ? live : { ...t, role: 'unpublished' as const }))),
       )
-      toast.success(copy.published(live.name))
+      toast.success(page.published(live.name), {
+        action: { label: page.viewStore, onClick: () => window.open(origin, '_blank', 'noopener') },
+      })
     })
 
   /** A version became the theme's drafts: refresh so its "Unsaved changes" chip shows. */
@@ -170,14 +177,16 @@ export default function ThemesLibrary({
       await api.themes.delete({ id })
       setThemes((list) => list.filter((t) => t.id !== id))
       setDeleting(null)
-      toast.success(copy.deleted)
+      toast.success(page.removed)
     })
 
   /* The dialog stays open and spins until the theme is gone; a failure leaves it open. */
   const handleConfirmDelete = () => (deleting ? handleDelete(deleting.id) : undefined)
 
   const handleAction = (theme: ThemeItem, action: ThemeAction) => {
-    if (action === 'rename') setRenaming(theme)
+    if (action === 'preview') setSharing(theme)
+    else if (action === 'publish') setConfirming(theme)
+    else if (action === 'rename') setRenaming(theme)
     else if (action === 'delete') setDeleting(theme)
     else if (action === 'download') download(theme)
     else if (action === 'versions') setVersioning(theme)
@@ -217,72 +226,62 @@ export default function ThemesLibrary({
         }
       />
       <div className="mx-auto flex w-full max-w-[60.5rem] flex-col gap-10">
-        {passwordOn ? <StoreAccessBanner /> : null}
-        {/* Speed stats sit at the top, above the live theme, as in Shopify (owner, 1 Dec 2026). */}
-        {performance ? <WebPerformanceStrip data={performance} /> : null}
-        {live ? (
-          <CurrentThemeCard
-            theme={live}
-            origin={origin}
-            busy={busy}
-            onAction={(action) => handleAction(live, action)}
-          />
-        ) : null}
-        <RolloutsPromoCard />
-        <MarketsSection
-          title={copy.draftHeading}
-          action={
-            <div className="flex items-center gap-2">
-              <ImportThemeMenu disabled={busy} />
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={busy}
-                onClick={() => setAdding('preset')}
-              >
-                <Plus aria-hidden="true" />
-                {copy.newTheme}
-              </Button>
-            </div>
-          }
-        >
-          {library.length === 0 ? (
-            <EmptyState
-              icon={Palette}
-              heading={copy.emptyTitle}
-              body={copy.emptyBody}
-              action={
-                live ? (
-                  <Button
-                    variant="outline"
-                    disabled={busy}
-                    loading={pending === `duplicate:${live.id}`}
-                    onClick={() => handleAction(live, 'duplicate')}
-                  >
-                    <Copy aria-hidden="true" />
-                    {copy.duplicateCurrent}
-                  </Button>
-                ) : undefined
-              }
+        <div className="flex flex-col gap-4">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-xl leading-tight font-semibold text-ink-strong">{page.title}</h2>
+            <AddThemeMenu disabled={busy} onPreset={() => setAdding(true)} />
+          </div>
+          {passwordOn ? <StoreAccessBanner /> : null}
+          {/* Speed stats sit at the top, above the live theme, as in Shopify (owner, 1 Dec 2026). */}
+          {performance ? <WebPerformanceStrip data={performance} /> : null}
+          {live ? (
+            <CurrentThemeCard
+              theme={live}
+              origin={origin}
+              busy={busy}
+              onAction={(action) => handleAction(live, action)}
             />
-          ) : (
-            <ul>
-              {library.map((t) => (
-                <ThemeLibraryRow
-                  key={t.id}
-                  theme={t}
-                  origin={origin}
-                  hold={holds[t.id]}
-                  busy={busy}
-                  publishing={pending === `publish:${t.id}`}
-                  canPublish={canPublish}
-                  onPublish={() => setConfirming(t)}
-                  onAction={(action) => handleAction(t, action)}
+          ) : null}
+          <Card gap="none" inset="none">
+            <h3 className="px-4 py-3 text-card-title text-ink-strong">{page.library}</h3>
+            {library.length === 0 ? (
+              <div className="border-t border-border">
+                <EmptyState
+                  icon={Palette}
+                  heading={copy.emptyTitle}
+                  body={copy.emptyBody}
+                  action={
+                    live ? (
+                      <Button
+                        variant="outline"
+                        disabled={busy}
+                        loading={pending === `duplicate:${live.id}`}
+                        onClick={() => handleAction(live, 'duplicate')}
+                      >
+                        <Copy aria-hidden="true" />
+                        {copy.duplicateCurrent}
+                      </Button>
+                    ) : undefined
+                  }
                 />
-              ))}
-            </ul>
-          )}
-        </MarketsSection>
+              </div>
+            ) : (
+              <ul>
+                {library.map((t) => (
+                  <ThemeLibraryRow
+                    key={t.id}
+                    theme={t}
+                    hold={holds[t.id]}
+                    busy={busy}
+                    canPublish={canPublish}
+                    onAction={(action) => handleAction(t, action)}
+                  />
+                ))}
+              </ul>
+            )}
+          </Card>
+        </div>
+        <RolloutsPromoCard />
         <MarketsSection
           title={copy.discoverHeading}
           card={false}
@@ -313,12 +312,11 @@ export default function ThemesLibrary({
         {canManagePacks ? <ThemePacksCard themes={themes} onSaved={handlePacks} /> : null}
       </div>
       <AddThemeDialog
-        // Remounted per opening, so "Start from scratch" opens with the blank choice picked.
-        key={adding ?? 'closed'}
-        open={adding !== null}
+        // Remounted per opening, so it starts with an empty name.
+        key={adding ? 'open' : 'closed'}
+        open={adding}
         busy={pending === 'add'}
-        initialStart={adding === 'blank' ? 'blank' : undefined}
-        onOpenChange={(open) => !open && setAdding(null)}
+        onOpenChange={setAdding}
         onAdd={handleAdd}
       />
       {renaming ? (
@@ -335,6 +333,9 @@ export default function ThemesLibrary({
           onCancel={() => setRenaming(null)}
           onSubmit={(name) => handleRename(renaming.id, name)}
         />
+      ) : null}
+      {sharing ? (
+        <SharePreviewDialog theme={sharing} origin={origin} onClose={() => setSharing(null)} />
       ) : null}
       {versioning ? (
         <ThemeVersionHistory
@@ -360,9 +361,9 @@ export default function ThemesLibrary({
         tone="destructive"
         open={deleting !== null}
         onOpenChange={(open) => !open && setDeleting(null)}
-        title={deleteCopy.title(deleting?.name ?? '')}
+        title={page.removeTitle(deleting?.name ?? '')}
         body={deleteCopy.body}
-        confirmLabel={deleteCopy.confirm}
+        confirmLabel={page.removeConfirm}
         cancelLabel={deleteCopy.cancel}
         busy={pending === 'delete'}
         onConfirm={handleConfirmDelete}

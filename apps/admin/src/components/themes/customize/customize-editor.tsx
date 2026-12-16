@@ -12,14 +12,15 @@ import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { sameThemeSettings } from '@/lib/customize-app-embeds'
 import { createCustomizeConfig } from '@/lib/customize-config'
+import { clearCopiedPages, useCopiedPages } from '@/lib/customize-copy-to-pages'
 import { type CustomizeDoc, loadedDocs } from '@/lib/customize-doc'
 import {
   FONT_SAMPLES,
+  handlePuckAction,
   isDesktopHome,
   isSourceError,
   LOAD_TIMEOUT_MS,
   leftoverDrafts,
-  revealInserted,
   sameRef,
 } from '@/lib/customize-editor'
 import { CUSTOMIZE_OVERRIDES } from '@/lib/customize-overrides'
@@ -27,35 +28,37 @@ import { customizePreviewPath } from '@/lib/customize-preview-path'
 import { previewDefaultMode, useDeviceDark } from '@/lib/customize-preview-root'
 import { legacyMenuBlocks, loadStoreMenus } from '@/lib/customize-store-menus'
 import { useThemePacks } from '@/lib/customize-theme-context'
+import { displayThemeName } from '@/lib/customize-theme-name'
 import { scopeFor } from '@/lib/dynamic-sources'
 import { useInboxEmbedFor } from '@/lib/inbox-embed-store'
 import { routes } from '@/lib/routes'
 import { useCodeDrafts } from '@/lib/use-code-drafts'
+import { useConnection } from '@/lib/use-connection'
 import { useCustomizeMetadata } from '@/lib/use-customize-metadata'
 import { useCustomizePreview } from '@/lib/use-customize-preview'
 import { useImportedThemeSettings } from '@/lib/use-imported-theme-settings'
 import { useLeaveWarning } from '@/lib/use-leave-warning'
 import { type LiquidEditorInfo, useLiquidTheme } from '@/lib/use-liquid-theme'
+import { useOtherSave } from '@/lib/use-other-save'
 import { useStoreCanvas } from '@/lib/use-store-canvas'
 import { partsOf, useTemplateDrafts } from '@/lib/use-template-drafts'
-import type { TemplateChange } from '@/lib/use-template-manager'
+import { refAfterChange, type TemplateChange } from '@/lib/use-template-manager'
 import { useThemeThumbnail } from '@/lib/use-theme-thumbnail'
 import type { PreviewDevice } from '../theme-preview'
 import { previewUrl, type ThemeItem } from '../theme-types'
 import AppsPanel from './apps-panel'
-import CreateTemplateDialog, { type AlternateKind } from './create-template-dialog'
 import CustomizeContexts from './customize-contexts'
 import CustomizeHotkeys from './customize-hotkeys'
 import CustomizeLayout from './customize-layout'
 import CustomizeTopBar from './customize-top-bar'
+import EditorHistory from './editor-history'
 import EditorLoading from './editor-loading'
-import ImportedThemeSettings from './imported-theme-settings'
+import EditorNotices from './editor-notices'
+import EditorSettingsPanel from './editor-settings-panel'
+import PreviewStrip from './preview-strip'
 import PublishThemeDialog from './publish-theme-dialog'
-import ResourcePicker from './resource-picker'
-import SectionRemovedToast from './section-removed-toast'
 import TemplatePicker, { editorPages, type TemplateRef, templateLabel } from './template-picker'
-import ThemePanel from './theme-panel'
-import ThemeSettingsHistory from './theme-settings-history'
+import { useCreateTemplate } from './use-create-template'
 import { useEditorMessages } from './use-editor-messages'
 
 type CustomizeEditorProps = {
@@ -113,12 +116,11 @@ export default function CustomizeEditor({
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const [switching, setSwitching] = useState(false)
   const [alternates, setAlternates] = useState<{ template: string; suffix: string }[]>([])
-  const [templatesDirty, setTemplatesDirty] = useState(false)
+  /** Unsaved changes on the open page (sections and its own settings). */
+  const [changes, setChanges] = useState(0)
   const [saving, setSaving] = useState(false)
   const [publishing, setPublishing] = useState(false)
   const [confirmPublish, setConfirmPublish] = useState(false)
-  const [creating, setCreating] = useState<'closed' | 'open' | 'busy'>('closed')
-  const [creatingKind, setCreatingKind] = useState<AlternateKind | null>(null)
   const [device, setDevice] = useState<PreviewDevice>('desktop')
   /** The toolbar's Light/Dark pick; until the first click the preview follows the theme's default. */
   const [modePick, setModePick] = useState<'light' | 'dark' | null>(null)
@@ -129,8 +131,25 @@ export default function CustomizeEditor({
   // `<Puck>` reads `config` only at mount: installed apps and theme packs come from the server.
   const themePacks = useThemePacks()
   const [config] = useState(() => createCustomizeConfig(new Set(installedApps), themePacks))
-  const drafts = useTemplateDrafts(record.id, () => toast.error(copy.draftFailed))
+  const drafts = useTemplateDrafts(record.id, () => {
+    // Offline the line under the top bar says it, and the edit is written once back.
+    if (navigator.onLine) toast.error(copy.draftFailed)
+  })
+  const connection = useConnection(drafts.retry)
+  const copiedPages = useCopiedPages() // copies on pages that are not open wait for Save too
   const codeDrafts = useCodeDrafts(record.id, record.imported)
+  const otherSave = useOtherSave(record.id, record.updatedAt)
+  const createTemplate = useCreateTemplate({
+    themeId: record.id,
+    current: ref,
+    alternates,
+    messages,
+    flush: drafts.flush,
+    onCreated: (next) => {
+      setSwitching(true)
+      setRef(next)
+    },
+  })
   const preview = useCustomizePreview(ref.key, initial.resource)
   const deviceDark = useDeviceDark()
   // An imported Shopify theme: section fields from each `{% schema %}`; its own Theme settings
@@ -150,7 +169,7 @@ export default function CustomizeEditor({
   const thumbnail = useThemeThumbnail({
     themeId: record.id,
     picture: record.thumbnailUrl ?? null,
-    onSavedHome: isDesktopHome(loaded, device) && !switching && !templatesDirty,
+    onSavedHome: isDesktopHome(loaded, device) && !switching && changes === 0,
   })
   const metadata = useCustomizeMetadata(preview, settings.brand, record.id, liquidTheme, loaded)
   useInboxEmbedFor(installedApps) // the canvas draws the Inbox chat button (CanvasInboxLauncher)
@@ -173,7 +192,8 @@ export default function CustomizeEditor({
         const loadedParts = partsOf(ref, doc)
         drafts.prime(loadedParts, partsOf(ref, savedDoc))
         const changed = drafts.compare(loadedParts).unsaved
-        setTemplatesDirty(leftoverDrafts([{ draft: changed }], !loaded, handleDiscard, copy))
+        leftoverDrafts([{ draft: changed > 0 }], !loaded, handleDiscard, copy)
+        setChanges(changed)
         setLoaded({ ref, doc, nonce })
         setSwitching(false)
       },
@@ -194,9 +214,10 @@ export default function CustomizeEditor({
   // Drafts live on the server: leaving only loses a write in flight, or unsaved theme settings.
   useLeaveWarning(
     () =>
-      !sameThemeSettings(settings, record.settings, installedApps) ||
-      importedSettings.dirty ||
-      drafts.pending(),
+      !otherSave.reloading() &&
+      (!sameThemeSettings(settings, record.settings, installedApps) ||
+        importedSettings.dirty ||
+        drafts.pending()),
   )
 
   // Event handlers
@@ -205,14 +226,9 @@ export default function CustomizeEditor({
     const parts = partsOf(loaded.ref, data as unknown as CustomizeDoc)
     // Unsaved = differs from what was saved (an undo back greys Save); a change is a draft.
     const { stored, unsaved } = drafts.compare(parts)
-    if (unsaved !== templatesDirty) setTemplatesDirty(unsaved)
+    if (unsaved !== changes) setChanges(unsaved)
     // A write still waiting is replaced too, or an undo before it fired would write the edit.
     if (stored || drafts.pending()) drafts.schedule(parts)
-  }
-
-  const handleCreateFor = (kind: AlternateKind) => {
-    setCreatingKind(kind)
-    setCreating('open')
   }
 
   /** A template picked by hand opens its own page; the canvas following a link keeps its page. */
@@ -220,28 +236,40 @@ export default function CustomizeEditor({
     if (!fromCanvas) canvas.reset()
     if (sameRef(next, ref)) return
     setSwitching(true)
-    await drafts.flush()
-    setRef(next)
+    // An edit that could not be written would be lost by leaving its page.
+    if (await drafts.flush()) setRef(next)
+    else setSwitching(false)
   }
 
-  /** Saves the drafts and theme settings; true when it worked. */
-  const handleSave = async (): Promise<boolean> => {
+  /**
+   * Saves the drafts and theme settings; true when it worked. Someone else's save in between asks
+   * first (frame 61); `over` is the answer "Keep mine": this editor's whole copy is written. Publishing says so itself: `quiet`.
+   */
+  const handleSave = async (over = false, quiet = false): Promise<boolean> => {
     setSaving(true)
     try {
-      await drafts.flush()
-      const { published } = await codeDrafts.commit()
-      if (!sameThemeSettings(settings, record.settings, installedApps)) {
-        const next = await api.themes.update({ id: record.id, settings })
-        setRecord(next)
-        setSettings(next.settings)
+      if (!over && (await otherSave.check())) {
+        otherSave.setAsking(true)
+        return false
       }
-      await importedSettings.save()
-      drafts.markSaved()
-      setTemplatesDirty(false)
-      const saved = record.role === 'main' ? copy.savedLive : copy.savedDraft
-      toast.success(copy.saved, {
-        description: published ? `${saved} ${copy.codePublished(published)}` : saved,
+      const published = await otherSave.saving(async () => {
+        if (over) drafts.rewrite()
+        if (!(await drafts.flush())) throw new Error('drafts not written')
+        const code = await codeDrafts.commit()
+        if (over || !sameThemeSettings(settings, record.settings, installedApps)) {
+          const next = await api.themes.update({ id: record.id, settings })
+          setRecord(next)
+          setSettings(next.settings)
+        }
+        await importedSettings.save()
+        return code.published
       })
+      drafts.markSaved()
+      setChanges(0)
+      clearCopiedPages()
+      const saved = record.role === 'main' ? copy.savedLive : copy.savedDraft
+      const description = published ? `${saved} ${copy.codePublished(published)}` : saved
+      if (!quiet) toast.success(copy.saved, { description })
       if (isDesktopHome(loaded, device)) thumbnail.refresh()
       return true
     } catch (err) {
@@ -249,7 +277,7 @@ export default function CustomizeEditor({
       // A failed save stays until closed or retried (frame 35).
       toast.error(isSourceError(err) ? err.message : copy.saveFailed, {
         duration: Number.POSITIVE_INFINITY,
-        action: { label: copy.retry, onClick: () => void handleSave() },
+        action: { label: copy.retry, onClick: () => void handleSave(over) },
       })
       return false
     } finally {
@@ -270,7 +298,8 @@ export default function CustomizeEditor({
     }
     setSettings(record.settings)
     importedSettings.discard()
-    setTemplatesDirty(false)
+    setChanges(0)
+    clearCopiedPages()
     setNonce((n) => n + 1)
     toast.success(copy.discarded)
   }
@@ -283,11 +312,13 @@ export default function CustomizeEditor({
 
   /** Makes this theme the live one, saving unsaved changes first. */
   const handlePublish = async () => {
-    if (dirty && !(await handleSave())) return
+    if (dirty && !(await handleSave(false, true))) return
     setPublishing(true)
     try {
       setRecord(await api.themes.publish({ id: record.id }))
-      toast.success(messages.editor.published)
+      toast.success(messages.page.published(displayThemeName(record.name)), {
+        action: { label: messages.page.viewStore, onClick: () => window.open(origin, '_blank') },
+      })
     } catch {
       toast.error(messages.library.failed)
     } finally {
@@ -298,33 +329,15 @@ export default function CustomizeEditor({
   /** The picker renamed, duplicated or deleted an alternate: refresh it, follow the open one. */
   const handleManaged = (change: TemplateChange) => {
     api.themes.templates.list({ themeId: record.id }).then(setAlternates, () => undefined)
-    const open = ref.key === change.kind
-    if (change.type === 'renamed' && open && ref.suffix === change.from) {
-      setRef({ key: change.kind, suffix: change.to })
-    } else if (change.type === 'deleted' && open && ref.suffix === change.suffix) {
-      setSwitching(true)
-      setRef({ key: change.kind, suffix: '' })
-    }
-  }
-
-  const handleCreate = async (kind: TemplateKind, suffix: string, basedOn: string) => {
-    setCreating('busy')
-    try {
-      await drafts.flush()
-      await api.themes.templates.create({ themeId: record.id, template: kind, suffix, basedOn })
-      toast.success(messages.createDialog.created)
-      setCreating('closed')
-      setSwitching(true)
-      setRef({ key: kind, suffix })
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : messages.createDialog.failed)
-      setCreating('open')
-    }
+    const next = refAfterChange(ref, change)
+    if (change.type === 'deleted' && next) setSwitching(true)
+    if (next) setRef(next)
   }
 
   // Render logic
   const settingsDirty = !sameThemeSettings(settings, record.settings, installedApps)
-  const dirty = templatesDirty || settingsDirty || importedSettings.dirty || codeDrafts.count > 0
+  const pageDirty = changes + copiedPages > 0
+  const dirty = pageDirty || settingsDirty || importedSettings.dirty || codeDrafts.count > 0
   const mode = settings.darkMode.enabled
     ? (modePick ?? previewDefaultMode(settings.darkMode, deviceDark))
     : 'light'
@@ -336,68 +349,63 @@ export default function CustomizeEditor({
   const doc = loaded?.doc ?? null
 
   const topBar = (
-    <CustomizeTopBar
-      name={record.name}
-      live={record.role === 'main'}
-      dirty={dirty}
-      codeDrafts={codeDrafts.count}
-      saving={saving}
-      publishing={publishing}
-      canPublish={canPublish}
-      device={device}
-      previewHref={previewUrl(origin, record.previewToken, previewPath)}
-      codeHref={routes.onlineStore.themeCode(record.id)}
-      aiConnected={ai.connected}
-      preview={{ mode, darkMode: settings.darkMode.enabled, onMode: setModePick }}
-      onDevice={setDevice}
-      onDiscard={handleDiscard}
-      onSave={handleSave}
-      onPublish={() => setConfirmPublish(true)}
-      record={record}
-      onRecord={setRecord}
-      pages={editorPages(alternates)}
-      onTemplate={handleTemplate}
-      onSettings={setSettings}
-      pickers={
-        <>
+    <>
+      <CustomizeTopBar
+        live={record.role === 'main'}
+        dirty={dirty}
+        codeDrafts={codeDrafts.count}
+        saving={saving}
+        offline={connection === 'offline'}
+        publishing={publishing}
+        canPublish={canPublish}
+        device={device}
+        previewHref={previewUrl(origin, record.previewToken, previewPath)}
+        codeHref={routes.onlineStore.themeCode(record.id)}
+        aiConnected={ai.connected}
+        preview={{ mode, darkMode: settings.darkMode.enabled, onMode: setModePick }}
+        onDevice={setDevice}
+        onDiscard={handleDiscard}
+        onSave={() => handleSave()}
+        onPublish={() => setConfirmPublish(true)}
+        record={record}
+        onRecord={setRecord}
+        pages={editorPages(alternates)}
+        onTemplate={handleTemplate}
+        onSettings={setSettings}
+        pickers={
           <TemplatePicker
             themeId={record.id}
             value={ref}
             alternates={alternates}
             loading={switching}
             onChange={handleTemplate}
-            onCreate={handleCreateFor}
+            onCreate={createTemplate.open}
             onManaged={handleManaged}
           />
-          {preview.kind ? (
-            <ResourcePicker
-              kind={preview.kind}
-              value={preview.selected}
-              options={preview.options}
-              onChange={canvas.pickResource}
-            />
-          ) : null}
-        </>
-      }
-    />
+        }
+      />
+      <EditorNotices
+        connection={connection}
+        other={otherSave.other}
+        me={user.name || user.email}
+        changes={changes + Number(settingsDirty || importedSettings.dirty)}
+        asking={otherSave.asking}
+        onAsking={otherSave.setAsking}
+        onKeepMine={() => handleSave(true)}
+        onReload={otherSave.reload}
+      />
+    </>
   )
 
-  const settingsPanel = liquidInfo ? (
-    <ImportedThemeSettings
+  const settingsPanel = (
+    <EditorSettingsPanel
       themeId={record.id}
       info={liquidInfo}
-      values={importedSettings.values}
-      onChange={importedSettings.onChange}
-    />
-  ) : (
-    <ThemePanel theme={settings} mode={mode} onChange={setSettings} onMode={setModePick} />
-  )
-  const appsPanel = (
-    <AppsPanel
-      installed={installedApps}
-      theme={settings}
+      imported={importedSettings}
+      settings={settings}
+      mode={mode}
       onChange={setSettings}
-      imported={liquidInfo?.appEmbeds}
+      onMode={setModePick}
     />
   )
   const previewResource = preview.kind
@@ -414,8 +422,8 @@ export default function CustomizeEditor({
           data={doc as unknown as Data}
           metadata={metadata}
           onChange={handleChange}
-          onAction={revealInserted}
-          onPublish={handleSave}
+          onAction={handlePuckAction}
+          onPublish={() => handleSave()}
           iframe={{ enabled: true, waitForStyles: true }}
           dnd={{ behavior: 'auto' }}
           overrides={CUSTOMIZE_OVERRIDES}
@@ -428,22 +436,29 @@ export default function CustomizeEditor({
             liquidFields={liquidTheme.fields}
             mode={mode}
             sourceScope={sourceScope}
-            template={loaded?.ref.key ?? ref.key}
+            page={loaded?.ref ?? ref}
             installedApps={installedApps}
           >
             <CustomizeHotkeys />
-            <ThemeSettingsHistory settings={settings} onRestore={setSettings} />
-            <SectionRemovedToast />
+            <EditorHistory settings={settings} onRestore={setSettings} />
             <CustomizeLayout
               topBar={topBar}
               settings={settingsPanel}
-              apps={appsPanel}
+              apps={
+                <AppsPanel
+                  installed={installedApps}
+                  theme={settings}
+                  onChange={setSettings}
+                  imported={liquidInfo?.appEmbeds}
+                />
+              }
               device={device}
               loading={switching}
               store={store}
               templateLabel={templateLabel(ref, messages.templates)}
               template={ref.key}
               previewResource={previewResource}
+              previewStrip={<PreviewStrip preview={preview} canvas={canvas} />}
               aiEnabled={ai.assistant}
               theme={{ name: record.name, live: record.role === 'main' }}
               scriptsFrame={canvas.scriptsFrame}
@@ -472,19 +487,7 @@ export default function CustomizeEditor({
         onOpenChange={setConfirmPublish}
         onConfirm={handlePublish}
       />
-      {creating === 'closed' ? null : (
-        <CreateTemplateDialog
-          current={ref}
-          initialKind={creatingKind}
-          alternates={alternates}
-          busy={creating === 'busy'}
-          onCancel={() => {
-            setCreating('closed')
-            setCreatingKind(null)
-          }}
-          onCreate={handleCreate}
-        />
-      )}
+      {createTemplate.dialog}
     </>
   )
 }

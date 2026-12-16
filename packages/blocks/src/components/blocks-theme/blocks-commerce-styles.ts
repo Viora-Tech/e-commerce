@@ -11,6 +11,20 @@ export const BADGE = {
   default: 'border-transparent bg-(--primary) text-(--primary-foreground)',
   secondary: 'border-transparent bg-(--muted) text-(--foreground)',
   outline: 'border-(--border) bg-transparent text-(--foreground)',
+  /** A roomy label in spaced capitals on a tint of the accent, over a heading. */
+  pill: 'border-0! bg-[color-mix(in_srgb,var(--primary)_14%,transparent)] px-3.5! py-1.5! leading-normal! font-bold! tracking-[0.12em] text-(--primary) uppercase max-md:whitespace-normal',
+}
+
+/** A Badge that tells a state ("Shipping now"): a dot and small capitals on a tint. */
+export const STATUS_BADGE = {
+  base: 'inline-flex w-fit shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 font-(family-name:--font-heading) text-[0.6875rem] leading-normal font-semibold tracking-[0.08em] whitespace-nowrap uppercase',
+  dot: 'size-1.5 shrink-0 rounded-full bg-current',
+  tone: {
+    neutral: 'bg-[color-mix(in_srgb,var(--foreground)_8%,transparent)] text-(--muted-foreground)',
+    success:
+      'bg-[color-mix(in_srgb,var(--color-success,#1f9254)_14%,transparent)] text-(--color-success,#1f9254)',
+    accent: 'bg-[color-mix(in_srgb,var(--primary)_14%,transparent)] text-(--primary)',
+  },
 }
 
 /** The card's picture box per ratio. */
@@ -49,13 +63,32 @@ export const GRID_COLUMNS: Record<number, string> = {
   5: 'md:grid-cols-3 lg:grid-cols-5',
   6: 'md:grid-cols-4 lg:grid-cols-6',
 }
+/** Hairlines between the cells: every cell draws its top and left one, the outer ones cut off. */
+export const GRID_LINES =
+  '-mt-px! -ml-px! w-[calc(100%_+_1px)]! [&>*]:border-(--border)! [&>*]:[border-style:solid]! [&>*]:[border-width:0.0625rem_0_0_0.0625rem]!'
+/** The pointed-at cell stays clear while the others go soft. */
+export const GRID_DIM =
+  'hover:[&>*:not(:hover)]:opacity-45 hover:[&>*:not(:hover)]:blur-[0.125rem] motion-safe:[&>*]:transition-[filter,opacity] motion-safe:[&>*]:duration-350'
 export const GRID_PHONE: Record<number, string> = { 1: 'grid-cols-1', 2: 'grid-cols-2' }
+
+/**
+ * A grid that becomes one sideways row on a phone, the same card width as `CAROUSEL`'s. No
+ * scrollbar: a phone has none, and a narrow desktop window (the editor's canvas) drew one.
+ */
+export const GRID_PHONE_CAROUSEL =
+  'max-md:flex max-md:snap-x max-md:snap-mandatory max-md:overflow-x-auto max-md:overscroll-x-contain max-md:pb-2 max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden max-md:[&>*]:shrink-0 max-md:[&>*]:basis-[70%] max-md:[&>*]:snap-start'
 
 /** A carousel: one row that scrolls sideways and snaps, cards a set share of the width. */
 export const CAROUSEL = {
   track:
     'flex snap-x snap-mandatory gap-(--grid-gap) overflow-x-auto overscroll-x-contain pb-2 [scrollbar-width:thin]',
   item: 'shrink-0 snap-start',
+}
+/** Every card in one row, sharing its width (180 to 320 px each); it scrolls when they do not fit. */
+export const PRODUCT_ROW = {
+  track:
+    'flex snap-x snap-mandatory gap-(--grid-gap) overflow-x-auto overscroll-x-contain pb-4! [scrollbar-color:var(--border)_transparent] [scrollbar-width:thin]',
+  item: 'max-w-80 min-w-[11.25rem] flex-[1_0_11.25rem] snap-start',
 }
 export const CAROUSEL_ITEM: Record<number, string> = {
   2: 'basis-[80%] md:basis-[calc((100%-var(--grid-gap))/2)]',
@@ -93,12 +126,18 @@ export const IMAGE = {
   cover: '[&_img]:object-cover',
   contain: '[&_img]:object-contain',
   rounded: 'rounded-(--radius)',
+  // A logo: one height, its own width.
+  logo: 'block w-fit max-w-full no-underline [&_img]:block [&_img]:h-(--bk-image-height)! [&_img]:w-auto! [&_img]:max-w-full [&_img]:object-contain',
+  quiet:
+    '[&_img]:opacity-75 [&_img]:grayscale motion-safe:[&_img]:transition-[filter,opacity] motion-safe:[&_img]:duration-200 hover:[&_img]:opacity-100 hover:[&_img]:grayscale-0 [a:hover_&_img]:opacity-100 [a:hover_&_img]:grayscale-0',
   empty:
     'flex aspect-[4/3] w-full flex-col items-center justify-center gap-2 rounded-(--radius) bg-(--muted) text-sm text-(--muted-foreground) [&_svg]:size-8',
 }
 
 /** The Icon block's sizes. */
 export const ICON_SIZE = {
+  tiny: 'size-3',
+  xsmall: 'size-4',
   small: 'size-5',
   medium: 'size-8',
   large: 'size-12',

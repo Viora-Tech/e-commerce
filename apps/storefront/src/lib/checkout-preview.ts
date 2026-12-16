@@ -11,6 +11,7 @@ import {
 import { lowestEmiPaise } from '@commerce/core/emi'
 import { hiddenPaymentMethods, type PaymentMethodRule } from '@commerce/core/payment-method-rules'
 import { formatMoney } from '@commerce/money'
+import { type EmiOffersConfig, emiOfferFor } from '@commerce/plugin-emi/offer-for'
 import { checkoutContent as content } from '@/data/checkout'
 import { deliveryOptionsContent as appCopy } from '@/data/delivery-options'
 import { storeCreditCheckoutContent } from '@/data/store-credit'
@@ -432,7 +433,10 @@ export function shippingRow(
 export function payView(
   payNowPaise: number,
   o: {
+    /** The older EMI hint's minimum; null when the store has none or uses the EMI app. */
     emiMinPaise: number | null
+    /** EMI & pay later app: its offers, so this line and the payment step say the same amount. */
+    emiOffers?: EmiOffersConfig | null | undefined
     coveredByCards: boolean
     cod: boolean
     placeOrder: string
@@ -441,8 +445,10 @@ export function payView(
   },
 ): { payNow: string; emiMonthly: string | null; payLabel: string } {
   const payNow = (o.format ?? formatPaise)(payNowPaise)
-  const emiMonthly =
-    o.emiMinPaise !== null && payNowPaise >= o.emiMinPaise && payNowPaise > 0
+  const offer = emiOfferFor(o.emiOffers ?? null, payNowPaise)
+  const emiMonthly = offer
+    ? formatPaise(offer.monthlyPaise)
+    : o.emiMinPaise !== null && payNowPaise >= o.emiMinPaise && payNowPaise > 0
       ? formatPaise(lowestEmiPaise(payNowPaise))
       : null
   const payLabel = o.coveredByCards

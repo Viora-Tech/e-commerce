@@ -1,4 +1,4 @@
-import { importedMethod, NET_UNITS, notTestOrder } from '@commerce/core'
+import { countsAsOrder, importedMethod, NET_UNITS, newMoney, notTestOrder } from '@commerce/core'
 import type { StoreTx } from '@commerce/db'
 import {
   address,
@@ -36,6 +36,8 @@ import { countWhere, istDaySql, sumInt } from './sql-buckets'
 /** Test-mode orders (gateway test keys, no real money) are left out too. */
 const notDraft = and(ne(order.status, 'draft'), notTestOrder)
 const counted = and(notDraft, ne(order.status, 'cancelled'))
+/** Orders that are a sale of their own: not a replacement paid with the old order's money. */
+const sales = and(counted, countsAsOrder)
 
 const TOP_PRODUCTS = 8
 const STATE_ROWS = 8
@@ -106,7 +108,7 @@ type OrderGroup = {
  * millisecond precision, as the JS Date comparison it replaces did.
  */
 async function orderGroups(tx: StoreTx, from: Date, to: Date): Promise<OrderGroup[]> {
-  const inRange = and(counted, gte(order.placedAt, from), lt(order.placedAt, to))
+  const inRange = and(sales, gte(order.placedAt, from), lt(order.placedAt, to))
   const firsts = tx.$with('firsts').as(
     tx
       .select({
@@ -135,7 +137,7 @@ async function orderGroups(tx: StoreTx, from: Date, to: Date): Promise<OrderGrou
       tracked,
       returning,
       orders: countWhere(undefined),
-      revenuePaise: sumInt(order.totalPaise),
+      revenuePaise: sumInt(newMoney(order.totalPaise)),
     })
     .from(order)
     .leftJoin(firsts, eq(firsts.customerId, order.customerId))
@@ -283,8 +285,8 @@ export async function analyticsOverview(
     },
   ]
 
-  const inRange = and(counted, gte(order.placedAt, range.from), lt(order.placedAt, range.to))
-  const lineRevenue = sum(sql`${orderLine.quantity} * ${orderLine.unitPricePaise}`)
+  const inRange = and(sales, gte(order.placedAt, range.from), lt(order.placedAt, range.to))
+  const lineRevenue = sum(newMoney(sql`(${orderLine.quantity} * ${orderLine.unitPricePaise})`))
   const [topRows, stateRows, [cartsRow], [checkoutRow], breakdownNow, breakdownPrev] =
     await Promise.all([
       tx
@@ -306,13 +308,13 @@ export async function analyticsOverview(
         .select({
           stateCode: address.stateCode,
           orders: count(),
-          revenuePaise: sum(order.totalPaise).mapWith(Number),
+          revenuePaise: sum(newMoney(order.totalPaise)).mapWith(Number),
         })
         .from(order)
         .innerJoin(address, eq(address.id, order.shippingAddressId))
         .where(inRange)
         .groupBy(address.stateCode)
-        .orderBy(desc(sum(order.totalPaise)))
+        .orderBy(desc(sum(newMoney(order.totalPaise))))
         .limit(STATE_ROWS),
       tx
         .select({ n: count() })
@@ -426,9 +428,9 @@ export async function analyticsLive(
   // Counted on its own: the event list starts at IST midnight and is capped, so between 00:00
   // and 01:00 (or on a busy day) it would miss orders from the last hour.
   const [lastHour] = await tx
-    .select({ n: count(), revenue: sum(order.totalPaise) })
+    .select({ n: count(), revenue: sum(newMoney(order.totalPaise)) })
     .from(order)
-    .where(and(counted, gte(order.placedAt, hourAgo)))
+    .where(and(sales, gte(order.placedAt, hourAgo)))
   const events: AnalyticsLive['events'] = [
     ...recentOrders.map((o) => ({
       id: `order-${o.id}`,
@@ -468,7 +470,7 @@ export async function bigSaleDays(tx: StoreTx, limit = 5): Promise<SaleDay[]> {
   const rows = await tx
     .select({
       day,
-      revenue: sql<number>`coalesce(sum(${order.totalPaise}), 0)::bigint`,
+      revenue: sql<number>`coalesce(sum(${newMoney(order.totalPaise)}), 0)::bigint`,
       orders: sql<number>`count(*)::int`,
     })
     .from(order)
@@ -476,6 +478,7 @@ export async function bigSaleDays(tx: StoreTx, limit = 5): Promise<SaleDay[]> {
       and(
         sql`${order.status} not in ('draft', 'cancelled')`,
         notTestOrder,
+        countsAsOrder,
         gte(order.placedAt, sql`now() - interval '365 days'`),
       ),
     )

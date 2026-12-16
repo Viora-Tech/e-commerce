@@ -6,50 +6,37 @@ import {
   presetsFor,
   sectionPresetsContent,
 } from '@commerce/blocks/section-presets'
-import { Plus, Trash2 } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
-import { Button } from '@commerce/ui/shadcn/button'
 import Image from 'next/image'
-import { toast } from 'sonner'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
 import type { PickerItem } from '@/lib/customize-add-picker'
 import { CHROME_FOCUS, CHROME_GROUP_LABEL, CHROME_META } from '@/lib/customize-chrome'
-import { deleteMySection } from '@/lib/customize-my-sections'
-import type { PickerMode } from '@/lib/use-add-picker'
 import LiveSectionPreview from './live-section-preview'
 import SectionPicture, { hasSectionPicture } from './section-picture'
 import SectionPreview from './section-preview'
 
 type AddPickerPreviewProps = {
-  /** The row under the pointer or keyboard; the first item until there is one. */
-  item: PickerItem | null
-  mode: PickerMode
+  /** The row under the pointer or keyboard. */
+  item: PickerItem
   disabled: boolean
-  /** Adds the item, in one of its styles when `presetId` is given. */
-  onAdd: (item: PickerItem, presetId?: string) => void
-  className?: string
+  /** Adds the item in the style `presetId`. */
+  onAdd: (item: PickerItem, presetId: string) => void
 }
 
 type StyleWords = Record<string, Record<string, { label: string; description: string }>>
 
 /**
- * The Add popover's large preview (Figma 1231:163, right), filling the pane above its words: the
- * static picture from `bun run section-previews` when the section has one (shown at once, so
- * moving between rows is instant), else our own section drawn live with sample content in the
- * theme's colours and fonts (`LiveSectionPreview`), else an illustrated stand-in; its name, one
- * line on what it does, the styles it offers (their pictures the same way), and an Add button.
+ * The side card beside the Add section list (Figma "Editor sidebars · Shopify copy", frame 86):
+ * 20rem wide, the hovered section's picture, its name and one line of what it is for. The picture
+ * is the static one from `bun run section-previews` when there is one (shown at once, so moving
+ * between rows is instant), else our own section drawn live with sample content
+ * (`LiveSectionPreview`), else an illustrated stand-in. The styles a section comes in sit under
+ * the words. No room for it on a narrow window, where a click on the row still adds.
  */
-export default function AddPickerPreview({
-  item,
-  mode,
-  disabled,
-  onAdd,
-  className,
-}: AddPickerPreviewProps) {
+export default function AddPickerPreview({ item, disabled, onAdd }: AddPickerPreviewProps) {
   // Hooks
   const copy = useCopy(customizeContent.addSection)
-  const mineCopy = useCopy(customizeContent.mySections)
   const styleWords = useCopy(sectionPresetsContent)
 
   // Helpers
@@ -59,26 +46,6 @@ export default function AddPickerPreview({
     presetId: string,
     fallback: { label: string; description: string },
   ) => (styleWords as unknown as StyleWords)[sectionType]?.[presetId] ?? fallback
-
-  // Event handlers
-  /** A saved section can be deleted from My sections here, as in Shopify's saved list. */
-  const handleDelete = async (id: string) => {
-    try {
-      await deleteMySection(id)
-      toast.success(mineCopy.removed)
-    } catch {
-      toast.error(mineCopy.removeFailed)
-    }
-  }
-
-  // Early returns
-  if (!item) {
-    return (
-      <div className={cn('items-center justify-center p-6 text-center', className)}>
-        <p className="text-xs text-muted-foreground">{copy.preview.hint}</p>
-      </div>
-    )
-  }
 
   // Render logic
   const type = item.add.kind === 'type' ? item.add.type : null
@@ -91,18 +58,13 @@ export default function AddPickerPreview({
     <SectionPreview
       type={item.type}
       handle={item.handle}
-      className="aspect-video w-full rounded-lg"
+      className="size-full rounded-md border-0"
     />
   )
-  if (type && hasSectionPicture(type)) {
+  if ((type || (saved && !saved.thumbnail)) && hasSectionPicture(item.type)) {
     // The static picture first: no frame to build, so hovering from row to row is instant.
     picture = (
-      <SectionPicture
-        type={type}
-        label={item.label}
-        fit="card"
-        className="max-h-full w-full rounded-lg border border-border"
-      />
+      <SectionPicture type={item.type} label={item.label} fit="tile" className="size-full" />
     )
   } else if (type) {
     // No picture yet: drawn live with sample content, the sketch above as its fallback.
@@ -112,37 +74,39 @@ export default function AddPickerPreview({
         type={type}
         fit="pane"
         fallback={picture}
-        className="size-full rounded-lg"
+        className="size-full"
       />
     )
   } else if (saved?.thumbnail) {
     picture = (
-      <span className="relative block aspect-video w-full overflow-hidden rounded-lg border border-border">
+      <span className="relative block size-full">
         <Image
           src={saved.thumbnail}
           alt=""
           fill
-          sizes="30rem"
+          sizes="20rem"
           className="object-cover object-top"
         />
       </span>
     )
   }
   return (
-    <div className={cn('min-h-0 flex-col gap-3 overflow-y-auto p-3', className)}>
-      {/* The preview takes every bit of height the words below leave. */}
-      <div className="flex min-h-40 flex-1 items-center justify-center overflow-hidden rounded-lg">
+    <aside
+      aria-label={item.label}
+      className="glass-popover absolute top-0 left-[calc(100%+0.75rem)] z-10 hidden max-h-full w-80 flex-col gap-2.5 overflow-y-auto overscroll-contain rounded-lg p-2.5 lg:flex"
+    >
+      <div className="flex aspect-video shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted">
         {picture}
       </div>
-      <div className="flex shrink-0 flex-col gap-1 px-1">
-        <p className="text-sm leading-5 font-semibold text-foreground">{item.label}</p>
+      <div className="flex shrink-0 flex-col gap-1">
+        <p className="text-caption leading-5 font-semibold text-foreground">{item.label}</p>
         {item.description ? (
-          <p className="text-caption leading-5 text-muted-foreground">{item.description}</p>
+          <p className="text-xs leading-[1.0625rem] text-muted-foreground">{item.description}</p>
         ) : null}
         {by ? <p className={CHROME_META}>{copy.by(by)}</p> : null}
       </div>
       {type && styles.length > 0 ? (
-        <div className="flex shrink-0 flex-col gap-1.5 px-1">
+        <div className="flex shrink-0 flex-col gap-1.5">
           <p className={CHROME_GROUP_LABEL}>{copy.preview.styles}</p>
           <ul className="grid grid-cols-3 gap-2">
             {styles.map((preset) => {
@@ -180,7 +144,7 @@ export default function AddPickerPreview({
                       CHROME_FOCUS,
                     )}
                   >
-                    <span className="flex aspect-[128/88] w-full overflow-hidden rounded-md border border-border bg-muted transition-colors group-hover/style:border-primary">
+                    <span className="flex aspect-[128/88] w-full overflow-hidden rounded-md border border-border bg-muted transition-colors group-hover/style:border-foreground">
                       {tile}
                     </span>
                     <span className="truncate text-xs text-foreground">{label}</span>
@@ -191,18 +155,6 @@ export default function AddPickerPreview({
           </ul>
         </div>
       ) : null}
-      <div className="flex shrink-0 items-center gap-2 px-1 pb-1">
-        <Button size="sm" disabled={disabled} onClick={() => onAdd(item)}>
-          <Plus aria-hidden data-icon="inline-start" />
-          {mode === 'block' ? copy.addBlock : copy.add}
-        </Button>
-        {saved ? (
-          <Button size="sm" variant="ghost" onClick={() => handleDelete(saved.id)}>
-            <Trash2 aria-hidden data-icon="inline-start" />
-            {mineCopy.remove(saved.name)}
-          </Button>
-        ) : null}
-      </div>
-    </div>
+    </aside>
   )
 }

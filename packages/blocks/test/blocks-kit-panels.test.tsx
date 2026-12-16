@@ -80,7 +80,17 @@ describe('Expanding panels', () => {
   it('gives a section the wide page box only when asked', () => {
     expect(sectionLayout({}).outer.className).toContain('max-w-[90rem] px-5')
     expect(sectionLayout({ contentWidth: 'wide' }).outer.className).toContain(
-      'px-[clamp(1.25rem,2.5vw,2.5rem)]',
+      'px-(--bk-wide-sides,clamp(1.25rem,2.5vw,2.5rem))',
     )
+  })
+
+  it('takes the big look only when asked, with a lower row', () => {
+    const row = { minHeight: 416, maxHeight: 608, phoneHeight: 140, gap: 12, grow: 3.2 }
+    expect(renderToStaticMarkup(<KitPanels content={slot('')} {...row} />)).not.toContain(
+      'data-panels-big',
+    )
+    const big = renderToStaticMarkup(<KitPanels content={slot('')} {...row} big />)
+    expect(big).toContain('data-panels-big=""')
+    expect(big).toContain('40vw')
   })
 })

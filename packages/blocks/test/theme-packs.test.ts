@@ -10,6 +10,7 @@ import {
   ZERO_DRIFT_PRODUCT_SECTIONS,
   ZERO_DRIFT_SECTIONS,
 } from '../src/puck-config'
+import { BLOCKS_ARTICLE_SECTIONS } from '../src/sections/blocks-article-types'
 import { BLOCKS_KIT_PAGE_SECTIONS, BLOCKS_KIT_SECTIONS } from '../src/sections/blocks-kit-types'
 
 /** The older sections the Blocks pack has its own version of (`PACK_REPLACES`). */
@@ -62,6 +63,7 @@ describe('sectionCategories', () => {
       [
         ...zeroDriftTypes,
         ...BLOCKS_THEME_SECTIONS,
+        ...BLOCKS_ARTICLE_SECTIONS,
         ...BLOCKS_KIT_PAGE_SECTIONS,
         ...BLOCKS_KIT_SECTIONS,
       ].sort(),

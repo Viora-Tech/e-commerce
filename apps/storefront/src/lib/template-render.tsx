@@ -20,7 +20,6 @@ import {
   toCardArticle,
   versionTemplate,
 } from '@commerce/core'
-import { toNavLinks } from '@commerce/core/navigation'
 import { preorderBlocks } from '@commerce/core/preorder-block'
 import { appBlockSourcesForStore } from '@commerce/core/registries'
 import type { StoreTx } from '@commerce/db'
@@ -31,13 +30,18 @@ import { resolveAllData } from '@puckeditor/core'
 import { cookies, headers } from 'next/headers'
 import { Fragment, Suspense } from 'react'
 import ExperimentBeacon from '@/components/analytics/experiment-beacon'
+import NotifyMeForm from '@/components/product/notify-me-form'
 import RecentlyViewed from '@/components/product/recently-viewed'
 import DeferredLiquid from '@/components/theme/deferred-liquid'
 import DesignSectionSlot from '@/components/theme/design-section-slot'
 import LiquidHtml from '@/components/theme/liquid-html'
-import { listCardProducts } from './catalog'
+import { backInStockContext } from './back-in-stock-context'
+import { CARD_PICTURES, getProductByHandle, listCardProducts } from './catalog'
+import { chromeLoaders } from './chrome-loaders'
 import { collectionCards, listCollections } from './collections'
 import { requestExperiments } from './experiments'
+import { loadLaterBlocksAction } from './later-blocks-actions'
+import { LATER_TEMPLATES } from './later-blocks-find'
 import { digest } from './liquid-cache'
 import { importedTheme } from './liquid-context'
 import { liquidSplit, STREAM_GRACE_MS, settlesWithin } from './liquid-split'
@@ -52,6 +56,7 @@ import { storeRead } from './store-cache'
 import { inStore } from './store-context'
 import { layoutData } from './store-layout'
 import { readPreview } from './storefront-gate'
+import { darkLogoUrl } from './theme-logo'
 
 type TemplateOptions = {
   /** The resource's assigned alternate (`product.template_suffix`); blank for the default. */
@@ -68,6 +73,8 @@ type TemplateOptions = {
   productActions?: SectionMetadata['productActions']
   /** A collection or search listing, for the Blocks theme's collection and search blocks. */
   browseView?: SectionMetadata['browseView']
+  /** The open blog post, for the Blocks theme's blog post blocks. */
+  articleView?: SectionMetadata['articleView']
   /**
    * The cart for the Blocks theme's cart page blocks, loaded only when the template draws the
    * Blocks Cart page (the older cart section loads its own).
@@ -135,14 +142,17 @@ export async function blocksConfig(storeId: string, read: ReturnType<typeof read
   // route is where a real React tree is already in play, so it fills the gap here.
   const sources = allSources.map((s) => (s.id === 'core' ? { ...s, blocks: preorderBlocks } : s))
   return createBlocksConfig(
-    ({ productType, collectionHandle, limit }) =>
-      collectionHandle
-        ? read(`collection-cards|${collectionHandle}|${limit}`, (tx) =>
-            collectionCards(tx, collectionHandle, limit),
+    ({ productType, collectionHandle, limit, pictures }) => {
+      // The usual two pictures keep the key (and the cached cards) every other grid uses.
+      const more = pictures && pictures > CARD_PICTURES ? `|${pictures}p` : ''
+      return collectionHandle
+        ? read(`collection-cards|${collectionHandle}|${limit}${more}`, (tx) =>
+            collectionCards(tx, collectionHandle, limit, pictures),
           )
-        : read(`card-products|${limit}|${productType ?? ''}`, (tx) =>
-            listCardProducts(tx, limit, productType),
-          ),
+        : read(`card-products|${limit}|${productType ?? ''}${more}`, (tx) =>
+            listCardProducts(tx, limit, productType, undefined, pictures),
+          )
+    },
     {
       loadArticles: (query) =>
         read(`articles|${digest(query)}`, async (tx) =>
@@ -170,32 +180,37 @@ export async function blocksConfig(storeId: string, read: ReturnType<typeof read
           `card-product|${handle}`,
           async (tx) => (await listCardProducts(tx, 1, undefined, [handle]))[0] ?? null,
         ),
-      // The Blocks theme's Menu block: one store menu's links, flat.
-      loadMenu: async (handle) => {
-        const menu = (await layoutData(storeId)).menus.find((m) => m.handle === handle)
-        if (!menu) return null
-        const links = toNavLinks(menu.items).map(({ label, href }) => ({ label, href }))
-        return { title: menu.title, links }
-      },
+      ...chromeLoaders(storeId),
       // The Blocks theme's Logo and Copyright: the store's name and the rendered theme's logo.
       loadBrand: async () => {
         const [{ current }, { themeId }] = await Promise.all([
           layoutData(storeId),
           requestTheme(storeId),
         ])
-        const logoUrl = themeId
-          ? await read(
-              `theme-logo|${themeId}`,
-              async (tx) => (await getTheme(tx, themeId))?.settings.brand.logo?.url ?? null,
-            )
-          : null
-        return { name: current?.name ?? '', logoUrl }
+        const logos = themeId
+          ? await read(`theme-logos|${themeId}`, async (tx) => {
+              const settings = (await getTheme(tx, themeId))?.settings
+              return {
+                logoUrl: settings?.brand.logo?.url ?? null,
+                logoDarkUrl: (settings && darkLogoUrl(settings)) ?? null,
+              }
+            })
+          : { logoUrl: null }
+        return { name: current?.name ?? '', ...logos }
       },
       // The Reviews app's sections: published reviews only, null without the app.
       loadReviews: (query) =>
         read(`widget-reviews|${digest(query)}`, async (tx) => {
           const state = await reviewsState(tx, storeId)
           return state.installed ? storeWidgetReviews(tx, state.settings, query) : null
+        }),
+      // The Blocks kit's Product: a chosen product sold on any page, as its own page reads it.
+      loadProductDetail: (handle) =>
+        read(`product-detail|${handle}`, async (tx) => {
+          const product = await getProductByHandle(tx, handle)
+          if (!product) return null
+          const { installed, ...notify } = await backInStockContext(tx, storeId, product.id)
+          return { product, notify: installed ? notify : null }
         }),
       // The Blocks kit's Product count: the collection page's own numbers.
       loadProductCount: (handle, counts) =>
@@ -336,6 +351,15 @@ export async function renderTemplate(
   const inPlace = laterHtml !== null && (await settlesWithin(laterHtml, STREAM_GRACE_MS))
   if (inPlace) for (const [id, html] of (await laterHtml) ?? []) liquidHtml?.set(id, html)
   const streamed = inPlace ? null : laterHtml
+  // Customize's canvas: blocks may show editor-only hints (a Menu block with no menu).
+  const designMode = preview && (await headers()).get('x-theme-design-mode') === '1'
+  // Blocks of these pages need nothing from the route, so a tab or slide can be drawn later on its
+  // own (`later-blocks.tsx`). In the canvas everything is in the page, to be clicked.
+  const suffix = (preview && options.view) || options.suffix || ''
+  const loadLater =
+    !designMode && LATER_TEMPLATES.has(key)
+      ? loadLaterBlocksAction.bind(null, key, suffix)
+      : undefined
   const metadata: SectionMetadata = {
     renderers: {
       // Any template can show the shopper's history; routes add their own sections.
@@ -360,14 +384,16 @@ export async function renderTemplate(
     product: options.product,
     productActions: options.productActions,
     browseView: options.browseView,
+    articleView: options.articleView,
     cartView:
       options.loadCartView && visible.content.some((s) => s.type === 'BlocksMainCart')
         ? await options.loadCartView()
         : undefined,
     cartActions: options.cartActions,
     newsletterAction: subscribeAction,
-    // Customize's canvas: blocks may show editor-only hints (a Menu block with no menu).
-    designMode: preview && (await headers()).get('x-theme-design-mode') === '1',
+    NotifyMe: NotifyMeForm,
+    loadLater,
+    designMode,
   }
   // An imported theme (`liquidHtml` is null only for our own): our sections read the imported
   // defaults where nothing is saved, so a theme imported before #1049 keeps our product-page
@@ -408,23 +434,24 @@ export async function renderTemplate(
     if (!section) return null
     // Our product section stands in for the theme's. Inside `.shopify-section` our own look
     // (every `:not(:where(.shopify-section *))` rule) drops away and the theme's shows.
-    if (liquidHtml && item.type === 'MainProduct') {
-      return (
-        <div key={item.props.id} className="shopify-section">
-          {section}
-        </div>
-      )
-    }
+    const inTheme =
+      liquidHtml && item.type === 'MainProduct' ? (
+        <div className="shopify-section">{section}</div>
+      ) : null
+    if (inTheme && !metadata.designMode) return <Fragment key={item.props.id}>{inTheme}</Fragment>
     // A theme preview of our own theme (Customize's canvas among them): a box-less wrapper the
     // editor's marks find the section by (`liquid-design-overlay.ts`, the same id scheme as an
     // imported theme's sections). Every preview, not only the design-mode frame: the frame's own
     // refetch (`router.refresh()`) is not a frame load, and the proxy cannot tell it apart.
     // The slot also takes the section the editor redraws on its own after a settings edit
     // (`editor-section-render.tsx`), so the canvas never fetches the whole page for it.
-    if (preview && !liquidHtml) {
+    // On an imported theme only our own sections, and only in the editor's canvas: the theme's
+    // sections bring their own wrapper, and its plain preview keeps the store's exact markup.
+    const ownSlot = liquidHtml ? metadata.designMode && item.type !== 'LiquidSection' : preview
+    if (ownSlot) {
       return (
         <DesignSectionSlot key={item.props.id} id={item.props.id}>
-          {section}
+          {inTheme ?? section}
         </DesignSectionSlot>
       )
     }

@@ -26,11 +26,12 @@ import { halfKgSteps, type ProviderAnswer, type QuotedService } from './routes'
 const CHECKOUT_COURIER_DEADLINE_MS = 800
 /**
  * When nothing is cached for this app and PIN code (not even stale), waiting the short
- * deadline only drops the app: RapidShyp answers in 1.8–2 s, so its couriers were missing for
- * every first shopper at a PIN. With nothing to stand in, the first ask waits this long; later
- * shoppers get the cached answer at once and the refresh runs behind.
+ * deadline only drops the app, so its couriers were missing for every first shopper at a PIN.
+ * With nothing to stand in, the first ask waits this long (owner, 15 Dec 2026: a shopper may
+ * wait 2 to 3 s; it was 2.5 s); later shoppers get the cached answer at once and the refresh
+ * runs behind.
  */
-const CHECKOUT_COLD_DEADLINE_MS = 2500
+const CHECKOUT_COLD_DEADLINE_MS = 3000
 /** Live prices and serviceability, per app, origin>PIN, slab and value bucket: fresh for 6 h. */
 export const DELIVERY_QUOTE_FRESH_MS = 6 * 3600 * 1000
 /** Kept (stale-while-revalidate) for 7 days, for when the live call misses its deadline. */
@@ -53,7 +54,7 @@ export type CheckoutQuoteQuery = {
 
 type CachedAnswer = Pick<ProviderAnswer, 'serviceable' | 'services' | 'notServed'>
 /** What the cache holds: the answer and when it was asked (epoch ms). */
-type CachedEntry = { at: number; answer: CachedAnswer }
+export type CachedEntry = { at: number; answer: CachedAnswer }
 
 /** COD charges and insurance depend on value: ₹0–2k, ₹2–5k, ₹5k+. */
 export function valueBucket(valuePaise: number): string {
@@ -275,7 +276,7 @@ export async function gatherProviderAnswers(
         const answer = await Promise.race([work, late])
         if (answer === TIMED_OUT) {
           const why = `No answer within ${deadline} ms`
-          return fromCache(true, why) ?? failed(why)
+          return fromCache(true, why) ?? { ...failed(why), lateKey: key }
         }
         const ms = now() - started
         return { ...base, ...answer, status: 'ok', source: 'live', ms, error: null }

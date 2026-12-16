@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { customizeContent } from '@/data/customize'
 import { customizeToolsContent } from '@/data/customize-tools'
 import { themesContent } from '@/data/themes'
+import { themeNameMenuContent, themeShareContent } from '@/data/themes-page'
 import { PanelOpenerContext } from '@/lib/customize-panel'
 import { type EditorTools, EditorToolsContext } from '@/lib/customize-tools'
 import { EditorViewContext } from '@/lib/customize-view'
@@ -17,7 +18,17 @@ const copy = customizeContent.bar
 vi.mock('@/lib/customize-puck', async (original) => ({
   ...(await original<typeof import('@/lib/customize-puck')>()),
   useCustomizePuck: (select: (s: unknown) => unknown) =>
-    select({ history: { back: vi.fn(), forward: vi.fn(), hasPast: false, hasFuture: false } }),
+    select({
+      history: {
+        back: vi.fn(),
+        forward: vi.fn(),
+        hasPast: false,
+        hasFuture: false,
+        histories: [],
+        index: 0,
+      },
+      config: { components: {} },
+    }),
 }))
 vi.mock('./zoom-menu', () => ({ default: () => null }))
 vi.mock('./editor-more-menu', () => ({ default: () => null }))
@@ -36,7 +47,6 @@ function setup(props: Partial<ComponentProps<typeof CustomizeTopBar>>) {
   }
   render(
     <CustomizeTopBar
-      name="Copy of Waimers"
       live={false}
       dirty={false}
       saving={false}
@@ -135,6 +145,29 @@ describe('CustomizeTopBar: "Save | ▾" (Figma "Editor sidebars · Shopify copy"
     expect(screen.getByRole('status').textContent).toBe(copy.saving)
   })
 
+  it('opens the theme’s menu from its name: preview, share, rename, code, back (frame 76)', async () => {
+    const { user } = setup({})
+    await user.click(screen.getByRole('button', { name: 'Copy of Waimers' }))
+    await screen.findByRole('menu')
+    expect(screen.getAllByRole('menuitem').map((i) => i.textContent)).toEqual([
+      themeNameMenuContent.newTab,
+      themeShareContent.action,
+      themesContent.library.rename,
+      themesContent.library.editCode,
+      themesContent.editor.back,
+    ])
+  })
+
+  it('has no Share preview on the live theme', async () => {
+    const { user } = setup({
+      live: true,
+      record: { id: 't1', name: 'Waimers', role: 'main' } as ThemeItem,
+    })
+    await user.click(screen.getByRole('button', { name: 'Waimers' }))
+    await screen.findByRole('menu')
+    expect(screen.queryByRole('menuitem', { name: themeShareContent.action })).toBeNull()
+  })
+
   it('goes back to Themes with an icon-only chevron', () => {
     setup({})
     const back = screen.getByRole('button', { name: themesContent.editor.back })
@@ -153,6 +186,7 @@ describe('CustomizeTopBar: tools (Figma 1232:354, 1234:479, 1235:163)', () => {
     setCommandOpen: vi.fn(),
     openShortcuts: vi.fn(),
     openWhatsNew: vi.fn(),
+    showTips: vi.fn(),
     ...over,
   })
 
@@ -231,7 +265,6 @@ describe('CustomizeTopBar: tools (Figma 1232:354, 1234:479, 1235:163)', () => {
 function TopBar() {
   return (
     <CustomizeTopBar
-      name="Copy of Waimers"
       live={false}
       dirty={false}
       saving={false}

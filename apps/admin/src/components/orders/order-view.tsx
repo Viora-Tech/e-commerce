@@ -56,6 +56,7 @@ import ParcelsCard from './parcels-card'
 import PartlyShippedCard from './partly-shipped-card'
 import PaymentCard from './payment-card'
 import RefundDialog from './refund-dialog'
+import ReplacementDialogs from './replacement-dialogs'
 import SendMessageDialog from './send-message-dialog'
 import ShipmentPanel from './shipment-panel'
 import TimelineCard from './timeline-card'
@@ -63,6 +64,7 @@ import UnfulfilledCard from './unfulfilled-card'
 import { useDuplicateOrder } from './use-duplicate-order'
 import { useOrderAppActions } from './use-order-app-actions'
 import { type ReviewedMessage, useOrderMessages } from './use-order-messages'
+import { useOrderReplacement } from './use-order-replacement'
 import { useOrderUndo } from './use-order-undo'
 
 type OrderViewProps = {
@@ -112,6 +114,7 @@ export default function OrderView({
   const [delivering, setDelivering] = useState(false)
   const messages = useOrderMessages(order.id, setBusy, () => router.refresh())
   const undo = useOrderUndo(order.id, setBusy, () => router.refresh())
+  const replacement = useOrderReplacement(order, hasPermission(permissions.ORDERS_WRITE))
   useEffect(() => {
     if (asked.get('fulfil') !== '1') return
     // Packed already (its booking was cancelled): book it again or type its tracking.
@@ -356,6 +359,7 @@ export default function OrderView({
               invoicesHref={appCards.includes(INVOICES_APP) ? `#${INVOICES_ANCHOR}` : undefined}
               orderNumber={order.number}
               customerEmail={order.email}
+              replacement={replacement.actions}
               onArchive={canArchive && !order.archivedAt ? () => undo.archive(true) : undefined}
               appItems={[
                 ...automation.items([order.id], { runsLink: true }),
@@ -480,6 +484,7 @@ export default function OrderView({
           order={order}
           appCards={appCards}
           readOnly={readOnly}
+          replacement={replacement}
           canRetry={!readOnly && hasPermission(permissions.ORDERS_WRITE)}
           showMargin={hasPermission(permissions.ANALYTICS_READ)}
           onChanged={refresh}
@@ -501,6 +506,7 @@ export default function OrderView({
         }
         onClose={() => setReviewing(null)}
       />
+      <ReplacementDialogs orderId={order.id} replacement={replacement} onDone={refresh} />
       <HoldFulfillmentDialog
         orderId={holding ? order.id : null}
         onClose={() => setHolding(false)}

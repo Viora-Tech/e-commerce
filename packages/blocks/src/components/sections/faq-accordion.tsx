@@ -5,6 +5,7 @@
 // between hairlines, each with a plus that turns to a minus when open.
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { loadMotion } from '../../lazy-motion'
+import type { FaqSettings } from '../../sections/faq-fields'
 import { useReducedMotion } from '../../use-reduced-motion'
 import Icon from '../icon'
 import RichCopy from '../rich-copy'
@@ -12,11 +13,10 @@ import RichCopy from '../rich-copy'
 /** Copy is a string in storage, a React node while edited on the canvas. */
 type FaqItem = { question: ReactNode; answer: ReactNode }
 
-type FaqAccordionProps = {
+type FaqAccordionProps = FaqSettings & {
   heading: ReactNode
   intro: ReactNode
   items: FaqItem[]
-  multiOpen: boolean
   /** On the Customize canvas every answer is open, so it can be clicked and edited. */
   editing?: boolean | undefined
 }
@@ -25,6 +25,8 @@ type FaqPanelProps = {
   id: string
   labelledBy: string
   open: boolean
+  /** Open since the page loaded: shown as it is, with no entrance. */
+  still: boolean
   answer: ReactNode
   /** Called once a closing panel has finished its exit, so the parent can unmount it. */
   onExited: () => void
@@ -36,17 +38,22 @@ export default function FaqAccordion({
   heading,
   intro,
   items,
-  multiOpen,
+  multiOpen = false,
+  openFirst = false,
+  icon = 'plus',
   editing = false,
 }: FaqAccordionProps) {
   // Hooks
   const reducedMotion = useReducedMotion()
-  const [openIds, setOpenIds] = useState<Set<number>>(new Set())
+  const [openIds, setOpenIds] = useState<Set<number>>(() => new Set(openFirst ? [0] : []))
+  // The first answer, open with the page: it does not play its entrance.
+  const [still, setStill] = useState(openFirst)
   // Panels still playing their exit: kept mounted until FaqPanel reports it is done.
   const [closingIds, setClosingIds] = useState<Set<number>>(new Set())
 
   // Event handlers
   const handleToggle = (index: number) => {
+    setStill(false)
     const next = multiOpen ? new Set(openIds) : new Set<number>()
     if (openIds.has(index)) next.delete(index)
     else next.add(index)
@@ -90,15 +97,25 @@ export default function FaqAccordion({
                 className="faq-accordion__question"
               >
                 <span>{item.question}</span>
-                <span aria-hidden className="faq-accordion__icon">
-                  <Icon name={isOpen ? 'minus' : 'plus'} size={16} />
-                </span>
+                {icon === 'chevron' ? (
+                  <span
+                    aria-hidden
+                    className={`faq-accordion__icon transition-transform duration-200 motion-reduce:transition-none ${isOpen ? 'rotate-180' : ''}`}
+                  >
+                    <Icon name="chevron-down" size={16} />
+                  </span>
+                ) : (
+                  <span aria-hidden className="faq-accordion__icon">
+                    <Icon name={isOpen ? 'minus' : 'plus'} size={16} />
+                  </span>
+                )}
               </button>
               {isOpen || closingIds.has(i) ? (
                 <FaqPanel
                   id={panelId}
                   labelledBy={buttonId}
                   open={isOpen}
+                  still={still && i === 0}
                   answer={item.answer}
                   onExited={() => handleExited(i)}
                 />
@@ -116,7 +133,7 @@ export default function FaqAccordion({
  * (height and opacity, 0.25 s ease-out). Motion is fetched on first use rather than
  * with the page; reduced motion (or a failed fetch) opens and shuts instantly.
  */
-function FaqPanel({ id, labelledBy, open, answer, onExited }: FaqPanelProps) {
+function FaqPanel({ id, labelledBy, open, still, answer, onExited }: FaqPanelProps) {
   // Hooks
   const reducedMotion = useReducedMotion()
   const ref = useRef<HTMLDivElement>(null)
@@ -131,7 +148,7 @@ function FaqPanel({ id, labelledBy, open, answer, onExited }: FaqPanelProps) {
     // A fresh panel grows from zero; one reopened mid-exit grows from where it is.
     const from = mounted.current ? el?.offsetHeight : 0
     mounted.current = true
-    if (!el) return
+    if (!el || (still && open)) return
     if (reducedMotion) {
       if (!open) exited.current()
       return
@@ -167,7 +184,7 @@ function FaqPanel({ id, labelledBy, open, answer, onExited }: FaqPanelProps) {
       live = false
       run?.stop()
     }
-  }, [open, reducedMotion])
+  }, [open, still, reducedMotion])
 
   return (
     // biome-ignore lint/a11y/useSemanticElements: the same div + role the Motion version rendered; a <section> would pick up the theme's section styles.

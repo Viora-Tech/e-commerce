@@ -3,6 +3,7 @@
  * its name. Our own email and WhatsApp sends, plus the `utm_campaign` names on tracking links
  * and tagged visits, each with its sessions and sales since 1 January (IST).
  */
+import { countsAsOrder, newMoney } from '@commerce/core'
 import { type MarketingCampaignStatus, utmName } from '@commerce/core/marketing'
 import { dayStart } from '@commerce/dates'
 import {
@@ -86,7 +87,7 @@ export async function campaignPerformance(
         campaignId: attr('campaignId'),
         tag: sql<string | null>`lower(${attr('campaign')})`,
         n: sql<number>`count(*)::int`,
-        sales: sql<number>`coalesce(sum(${order.totalPaise}), 0)::bigint`,
+        sales: sql<number>`coalesce(sum(${newMoney(order.totalPaise)}), 0)::bigint`,
         first: sql<string>`min(${order.placedAt})`,
         last: sql<string>`max(${order.placedAt})`,
       })
@@ -95,6 +96,7 @@ export async function campaignPerformance(
         and(
           gte(order.placedAt, since),
           sql`${order.status} not in ('draft', 'cancelled')`,
+          countsAsOrder,
           eq(order.isTest, false),
           sql`(${attr('campaignId')} is not null or ${attr('campaign')} is not null)`,
         ),

@@ -1,6 +1,47 @@
-import { SCHEME_BRIDGE_VARS } from './blocks-tokens'
+import { blocksTokenVars, SCHEME_BRIDGE_VARS, wideVars } from './blocks-tokens'
 import type { Theme } from './schema'
-import { cssVarsToDeclarations, schemeVars, themeColorVars, themeLayoutVars } from './vars'
+import {
+  cssVarsToDeclarations,
+  schemeFor,
+  schemeVars,
+  solidButtonVars,
+  themeColorVars,
+  themeLayoutVars,
+} from './vars'
+
+// An imported theme's reveal script moves every heading, which would trap a card title's link
+// (it stretches over the whole card) inside the title.
+const CARD_TITLE_STILL =
+  '[data-slot=product-card] h3,[data-slot=product-card] .heading-rise__inner{translate:none!important}'
+
+/**
+ * The Blocks tokens an imported (Liquid) theme's page is missing when Blocks sections sit in it
+ * (a theme converted section by section: `blocks` set, `useSchemes` on). Its own css-variables
+ * give the colour schemes and the fonts, so only the colour bridge, the corners, the border width,
+ * the Wide box and the schemes' solid buttons are added; every other imported theme gets nothing.
+ */
+export function blocksShellCss(theme: Theme): string | null {
+  if (!theme.blocks?.useSchemes) return null
+  const { '--radius': radius = '', '--border-width': border = '' } = blocksTokenVars(theme.blocks)
+  const bridge = cssVarsToDeclarations({ ...SCHEME_BRIDGE_VARS })
+  const schemes = theme.schemes.map((s) => `.color-${s.id}`).join(',')
+  const root = {
+    '--radius': radius,
+    '--border-width': border,
+    ...wideVars(theme.blocks),
+    ...solidButtonVars(schemeFor(theme, 'light')),
+  }
+  const solid = theme.schemes.map((s) => {
+    const vars = cssVarsToDeclarations(solidButtonVars(s))
+    return vars ? `.color-${s.id}{${vars}}` : ''
+  })
+  return [
+    `:root{${bridge};${cssVarsToDeclarations(root)}}`,
+    schemes ? `${schemes}{${bridge}}` : '',
+    ...solid,
+    CARD_TITLE_STILL,
+  ].join('')
+}
 
 export type ThemeMode = 'light' | 'dark' | 'system'
 

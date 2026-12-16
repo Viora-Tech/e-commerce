@@ -1,7 +1,7 @@
 'use client'
 
-import type { FocalPoint } from '@commerce/blocks/media'
-import { ImagePlus, MoreHorizontal, RotateCcw, Trash2, Upload } from '@commerce/ui/icons'
+import { type FocalPoint, Picture } from '@commerce/blocks/media'
+import { ImagePlus, MoreHorizontal, Pencil, TargetIcon, Trash2, Upload } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import { Button } from '@commerce/ui/shadcn/button'
 import {
@@ -22,7 +22,8 @@ import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
 import { FIELD_CONTROL } from '@/lib/customize-field-styles'
 import { rejectReason, uploadFile } from '@/lib/upload'
-import ImageFocalPreview from './image-focal-preview'
+import FocalPointDialog from './focal-point-dialog'
+import ImageFileLine from './image-file-line'
 
 /**
  * A section image as stored in the theme doc: `{ url, alt, focal? }`
@@ -34,6 +35,13 @@ type ImageValue = { url?: string; alt?: string; focal?: FocalPoint } & Record<st
 type ImageFieldProps = {
   value: unknown
   onChange: (value: unknown) => void
+  /**
+   * A small tile with Change and Remove beside it (a section's background, frame 48). No focal
+   * point: a background picture is always centred on the page.
+   */
+  tile?: boolean | undefined
+  /** A video's cover: nothing reads its alt text out, so it has no box for it. */
+  hideAlt?: boolean | undefined
 }
 
 type Preview = { variants: MediaVariants | null; thumbhash: string | null }
@@ -52,11 +60,16 @@ function withPicture(image: ImageValue, url: string, alt: string | null): ImageV
 }
 
 /**
- * Shopify's image setting: a large preview you can drop a file onto, Select
- * for the media library, alt text under it, a focal point set by clicking the
- * picture, and Replace / Remove in the "more" menu.
+ * Shopify's image setting (Figma "Editor sidebars · Shopify copy", frame 55). Empty: a dashed box
+ * with Select (the media library) that also takes a dropped file. Filled: the picture, its file
+ * name and size, Change, a ⋯ menu (Focal point, Alt text, Remove) and the alt text under it.
  */
-export default function ImageField({ value, onChange }: ImageFieldProps) {
+export default function ImageField({
+  value,
+  onChange,
+  tile = false,
+  hideAlt = false,
+}: ImageFieldProps) {
   // Hooks
   const copy = useCopy(customizeContent.image)
   const reducedMotion = useReducedMotion()
@@ -64,7 +77,11 @@ export default function ImageField({ value, onChange }: ImageFieldProps) {
   const [dragOver, setDragOver] = useState(false)
   const [progress, setProgress] = useState<number | null>(null)
   const [preview, setPreview] = useState<Preview>(NO_PREVIEW)
+  const [focusing, setFocusing] = useState(false)
   const altId = useId()
+  /** The ⋯ menu's Alt text was chosen: the menu hands focus to the alt box as it closes. */
+  const toAlt = useRef(false)
+  const altInput = useRef<HTMLInputElement>(null)
   /** The value as last rendered or set: an upload that finishes later builds on it, not on a stale copy. */
   const latest = useRef(value)
   useEffect(() => {
@@ -72,6 +89,9 @@ export default function ImageField({ value, onChange }: ImageFieldProps) {
   }, [value])
 
   // Helpers
+  // A cover picked from now on also covers a YouTube or Vimeo player; one saved before never did,
+  // and stays off the store until it is picked again.
+  const cover = (next: ImageValue): ImageValue => (hideAlt ? { ...next, cover: true } : next)
   const set = (next: ImageValue) => {
     latest.current = next
     onChange(next)
@@ -82,7 +102,7 @@ export default function ImageField({ value, onChange }: ImageFieldProps) {
     setPicking(false)
     if (!media) return
     setPreview({ variants: media.variants ?? null, thumbhash: media.thumbhash ?? null })
-    set(withPicture(asImage(value), media.url, media.alt))
+    set(cover(withPicture(asImage(value), media.url, media.alt)))
   }
 
   const handleDrop = async (e: DragEvent<HTMLDivElement>) => {
@@ -103,7 +123,7 @@ export default function ImageField({ value, onChange }: ImageFieldProps) {
       // Anything changed while the file uploaded is kept; alt typed meanwhile is for this picture.
       const now = asImage(latest.current)
       const typed = (now.alt ?? '') !== altBefore ? (now.alt ?? '') : null
-      set(withPicture(now, done.url, typed ?? done.alt))
+      set(cover(withPicture(now, done.url, typed ?? done.alt)))
     } catch {
       toast.error(copy.uploadFailed)
     } finally {
@@ -117,9 +137,17 @@ export default function ImageField({ value, onChange }: ImageFieldProps) {
     set({ ...rest, url: '' })
   }
 
-  const handleResetFocal = () => {
+  const handleMenuClosed = () => {
+    const alt = toAlt.current
+    toAlt.current = false
+    return alt ? altInput.current : true
+  }
+
+  /** The centre is what every picture does without a focal point, so it is not stored. */
+  const handleFocal = (focal: FocalPoint | null) => {
     const { focal: _drop, ...rest } = asImage(value)
-    set(rest)
+    setFocusing(false)
+    set(focal ? { ...rest, focal } : rest)
   }
 
   // Render logic
@@ -127,133 +155,170 @@ export default function ImageField({ value, onChange }: ImageFieldProps) {
   const hasImage = Boolean(image.url)
   const uploading = progress !== null
 
+  const small = tile && hasImage
+  const pickButton = (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      disabled={uploading}
+      onClick={() => setPicking(true)}
+      // The canvas opens this picker on a second click on the image (InspectorFields).
+      data-image-pick=""
+    >
+      {hasImage ? copy.change : copy.select}
+    </Button>
+  )
+
   return (
     <div className="flex flex-col gap-3">
-      {/* biome-ignore lint/a11y/noStaticElementInteractions: a drop target only; Select is the keyboard path. */}
-      <div
-        onDragOver={(e) => {
-          e.preventDefault()
-          setDragOver(true)
-        }}
-        onDragLeave={() => setDragOver(false)}
-        onDrop={handleDrop}
-        className={cn(
-          'relative flex min-h-36 flex-col items-center justify-center gap-2 overflow-hidden rounded-xl border bg-muted/60 p-2 transition-colors duration-150 motion-reduce:transition-none',
-          dragOver ? 'border-primary bg-primary-soft' : 'border-border',
-          !hasImage && 'border-dashed',
-        )}
-      >
-        {hasImage && image.url ? (
-          <ImageFocalPreview
-            url={image.url}
-            alt={image.alt ?? ''}
-            focal={image.focal}
-            variants={preview.variants}
-            thumbhash={preview.thumbhash}
-            onFocal={(focal) => set({ ...image, focal })}
-          />
-        ) : (
-          <div className="flex flex-col items-center gap-1 px-4 py-4 text-center">
-            <span className="flex size-9 items-center justify-center rounded-xl bg-card text-muted-foreground shadow-card">
-              <ImagePlus aria-hidden className="size-4" />
-            </span>
-            <p className="text-caption font-medium text-foreground">{copy.drop}</p>
-            <p className="text-xs text-muted-foreground">{copy.dropHint}</p>
-          </div>
-        )}
-        <AnimatePresence>
-          {uploading || dragOver ? (
-            <motion.div
-              key="state"
-              initial={reducedMotion ? false : { opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: reducedMotion ? 0 : 0.15 }}
-              className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 bg-card/85 backdrop-blur-sm"
-            >
-              <Upload aria-hidden className="size-4 text-primary" />
-              <span className="text-xs font-medium" aria-live="polite">
-                {uploading ? copy.uploading(Math.round((progress ?? 0) * 100)) : copy.drop}
-              </span>
-              {uploading ? (
-                <span className="h-1 w-2/3 overflow-hidden rounded-full bg-muted">
-                  <span
-                    className="block h-full rounded-full w-(--w) bg-primary transition-[width] duration-150"
-                    style={{ '--w': `${Math.round((progress ?? 0) * 100)}%` } as CSSProperties}
-                  />
-                </span>
-              ) : null}
-            </motion.div>
-          ) : null}
-        </AnimatePresence>
-      </div>
-      <div className="flex items-center gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="flex-1"
-          disabled={uploading}
-          onClick={() => setPicking(true)}
-          // The canvas opens this picker on a second click on the image (InspectorFields).
-          data-image-pick=""
+      <div className={small ? 'flex items-center gap-2.5' : 'contents'}>
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: a drop target only; Select is the keyboard path. */}
+        <div
+          onDragOver={(e) => {
+            e.preventDefault()
+            setDragOver(true)
+          }}
+          onDragLeave={() => setDragOver(false)}
+          onDrop={handleDrop}
+          className={cn(
+            'relative flex flex-col items-center justify-center gap-2 overflow-hidden border bg-muted/60 transition-colors duration-150 motion-reduce:transition-none',
+            small ? 'h-16 w-28 shrink-0 rounded-lg' : 'min-h-30 rounded-lg',
+            dragOver ? 'border-foreground bg-muted' : 'border-border',
+            !hasImage && 'border-dashed',
+          )}
         >
-          {hasImage ? copy.change : copy.select}
-        </Button>
-        {hasImage ? (
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon-sm"
-                  aria-label={copy.more}
-                  title={copy.more}
-                >
-                  <MoreHorizontal aria-hidden />
-                </Button>
-              }
+          {small && image.url ? (
+            <Picture
+              image={{ url: image.url, alt: image.alt ?? '', ...preview }}
+              alt={image.alt ?? ''}
+              width={224}
+              height={128}
+              sizes="7rem"
+              className="size-full object-cover"
             />
-            <DropdownMenuContent align="end" className="min-w-44">
-              <DropdownMenuItem onClick={() => setPicking(true)}>
-                <ImagePlus aria-hidden />
-                {copy.replace}
-              </DropdownMenuItem>
-              {image.focal ? (
-                <DropdownMenuItem onClick={handleResetFocal}>
-                  <RotateCcw aria-hidden />
-                  {copy.focalReset}
+          ) : hasImage && image.url ? (
+            <Picture
+              image={{ url: image.url, alt: image.alt ?? '', ...preview }}
+              alt={image.alt ?? ''}
+              width={640}
+              height={400}
+              sizes="20rem"
+              className="block h-auto max-h-48 w-auto max-w-full object-contain"
+            />
+          ) : (
+            <div className="flex flex-col items-center gap-2 px-4 py-5 text-center">
+              <ImagePlus aria-hidden className="size-5 text-muted-foreground" />
+              {pickButton}
+              <p className="text-xs text-muted-foreground">{copy.dropHint}</p>
+            </div>
+          )}
+          <AnimatePresence>
+            {uploading || dragOver ? (
+              <motion.div
+                key="state"
+                initial={reducedMotion ? false : { opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: reducedMotion ? 0 : 0.15 }}
+                className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 bg-card/85 backdrop-blur-sm"
+              >
+                <Upload aria-hidden className="size-4 text-foreground" />
+                <span className="text-xs font-medium" aria-live="polite">
+                  {uploading ? copy.uploading(Math.round((progress ?? 0) * 100)) : copy.drop}
+                </span>
+                {uploading ? (
+                  <span className="h-1 w-2/3 overflow-hidden rounded-full bg-muted">
+                    <span
+                      className="block h-full rounded-full w-(--w) bg-foreground transition-[width] duration-150"
+                      style={{ '--w': `${Math.round((progress ?? 0) * 100)}%` } as CSSProperties}
+                    />
+                  </span>
+                ) : null}
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
+        </div>
+        {small ? (
+          <div className="flex flex-col items-start gap-1">
+            {pickButton}
+            <button
+              type="button"
+              onClick={handleRemove}
+              className="rounded-md px-1 text-caption font-medium text-danger hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            >
+              {copy.remove}
+            </button>
+          </div>
+        ) : hasImage && image.url ? (
+          <div className="flex items-center gap-2">
+            <ImageFileLine url={image.url} />
+            {pickButton}
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon-sm"
+                    aria-label={copy.more}
+                    title={copy.more}
+                  >
+                    <MoreHorizontal aria-hidden />
+                  </Button>
+                }
+              />
+              <DropdownMenuContent align="end" className="min-w-44" finalFocus={handleMenuClosed}>
+                <DropdownMenuItem onClick={() => setFocusing(true)}>
+                  <TargetIcon aria-hidden />
+                  {copy.focal}
                 </DropdownMenuItem>
-              ) : null}
-              <DropdownMenuSeparator />
-              <DropdownMenuItem variant="destructive" onClick={handleRemove}>
-                <Trash2 aria-hidden />
-                {copy.remove}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+                {hideAlt ? null : (
+                  <DropdownMenuItem onClick={() => (toAlt.current = true)}>
+                    <Pencil aria-hidden />
+                    {copy.alt}
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem variant="destructive" onClick={handleRemove}>
+                  <Trash2 aria-hidden />
+                  {copy.remove}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         ) : null}
       </div>
-      {hasImage ? <p className="text-xs text-muted-foreground">{copy.focalHint}</p> : null}
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor={altId} className="text-xs font-medium text-muted-foreground">
-          {copy.alt}
-        </label>
-        <Input
-          id={altId}
-          data-alt-input=""
-          value={image.alt ?? ''}
-          onChange={(e) => set({ ...image, alt: e.target.value })}
-          placeholder={copy.altPlaceholder}
-          aria-describedby={`${altId}-hint`}
-          size="lg"
-          className={FIELD_CONTROL}
+      {hideAlt || (!hasImage && !uploading) ? null : (
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor={altId} className="text-xs font-medium text-foreground">
+            {copy.alt}
+          </label>
+          <Input
+            ref={altInput}
+            id={altId}
+            data-alt-input=""
+            value={image.alt ?? ''}
+            onChange={(e) => set({ ...image, alt: e.target.value })}
+            placeholder={copy.altPlaceholder}
+            aria-describedby={`${altId}-hint`}
+            size="lg"
+            className={FIELD_CONTROL}
+          />
+          <p id={`${altId}-hint`} className="text-xs text-muted-foreground">
+            {copy.altHint}
+          </p>
+        </div>
+      )}
+      {focusing && image.url ? (
+        <FocalPointDialog
+          url={image.url}
+          alt={image.alt ?? ''}
+          focal={image.focal}
+          onClose={() => setFocusing(false)}
+          onSave={handleFocal}
         />
-        <p id={`${altId}-hint`} className="text-xs text-muted-foreground">
-          {copy.altHint}
-        </p>
-      </div>
+      ) : null}
       <MediaPickDialog
         open={picking}
         title={copy.dialog}

@@ -4,7 +4,10 @@ import { type SQL, sql } from 'drizzle-orm'
 /** Payment states where the whole order total was received (a refund may follow). */
 const PAID = `('paid', 'partially_refunded', 'refunded', 'refund_needed')`
 
-/** One order's received-and-kept amount, for an `"order" o` row. */
+/**
+ * One order's received-and-kept amount, for an `"order" o` row. On a replacement order the part
+ * paid with the replaced order's money is left out: that order already counts it.
+ */
 const ORDER_NET_PAID = `greatest(0,
   (case
     when o.payment_status in ${PAID} then o.total_paise
@@ -12,6 +15,7 @@ const ORDER_NET_PAID = `greatest(0,
       select coalesce(sum(p.amount_paise), 0) from "payment" p
       where p.order_id = o.id and p.status = 'captured')
     else 0 end)
+  - coalesce(o.carried_over_paise, 0)
   - coalesce((o.import_meta ->> 'refundedPaise')::int, 0)
   - (select coalesce(sum(r.amount_paise), 0) from "refund" r
      where r.order_id = o.id and r.status in ('processed', 'manual')))`

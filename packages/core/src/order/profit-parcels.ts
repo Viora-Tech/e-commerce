@@ -11,6 +11,7 @@ import {
   address,
   fulfillmentOrder,
   fulfillmentOrderLine,
+  type OrderLateQuote,
   type OrderShippingSnapshot,
   order,
   type StoreTx,
@@ -75,6 +76,13 @@ type OrderRow = {
 
 const positive = (paise: number | null | undefined) => (paise != null && paise > 0 ? paise : null)
 
+/** A late quote's share for one parcel: the whole for an order's only parcel, else its own. */
+function lateQuoteOf(late: OrderLateQuote, parcelId: string | null, parcelCount: number) {
+  if (parcelCount <= 1) return positive(late.courierCostPaise)
+  const own = late.parcels?.filter((p) => parcelId !== null && p.fulfillmentOrderId === parcelId)
+  return positive(own?.reduce((sum, p) => sum + (p.courierCostPaise ?? 0), 0))
+}
+
 /**
  * Checkout's courier quote per parcel while nothing is booked (PARCEL_COSTS step 0): a cart split
  * across locations by each parcel route's fulfilment order, else the order's one route for its
@@ -83,6 +91,9 @@ const positive = (paise: number | null | undefined) => (paise != null && paise >
 function quoteFor(o: OrderRow, parcelId: string | null, parcelCount: number): number | null {
   const delivery = o.shipping?.delivery
   if (!delivery) return null
+  // Placed on backup: the courier that answered after checkout stopped waiting, when one did.
+  if (!delivery.route && delivery.lateQuote)
+    return lateQuoteOf(delivery.lateQuote, parcelId, parcelCount)
   if (delivery.parcels?.length) {
     if (!parcelId) return null
     const route = delivery.parcels.find((r) => r.fulfillmentOrderId === parcelId)

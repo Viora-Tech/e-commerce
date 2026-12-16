@@ -50,7 +50,7 @@ export type OutlineSource = {
 const L = THEME_OUTLINE_LIMITS
 
 /** Props a section keeps for the editor, never offered as settings. */
-const INTERNAL = new Set(['id', '_name', '_hidden', '_aboveFold', 'editMode', 'puck'])
+const INTERNAL = new Set(['id', '_name', '_hidden', '_showOn', '_aboveFold', 'editMode', 'puck'])
 
 /** Body copy (HTML) as the plain text the outline shows. */
 export function htmlToText(html: string): string {

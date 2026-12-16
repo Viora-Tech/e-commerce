@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   filterCategories,
-  firstItem,
   type PickerCategory,
   pickerRows,
   readableType,
@@ -64,11 +63,6 @@ describe('add picker rows', () => {
     expect(stepRow(rows, 'c:imported', 1)).toBe('c:banners')
     expect(stepRow([], null, 1)).toBeNull()
   })
-
-  it('previews the first item before the pointer reaches one', () => {
-    expect(firstItem(pickerRows(CATEGORIES, new Set(['text']), false))?.key).toBe('RichText')
-    expect(firstItem(pickerRows(CATEGORIES, new Set(), false))).toBeNull()
-  })
 })
 
 describe('readableType', () => {
@@ -78,5 +72,39 @@ describe('readableType', () => {
     expect(readableType('KitStickyBar')).toBe('Sticky bar')
     expect(readableType('Blocks')).toBe('Blocks')
     expect(readableType('RichText')).toBe('Rich text')
+  })
+})
+
+describe('search matches with the same name', () => {
+  const words = {
+    theme: 'From your theme',
+    saved: 'My sections',
+    types: { KitVideo: 'Only video' },
+  }
+  const own = (key: string, handle: string) => ({
+    ...item(key, 'Video', '', handle),
+    add: { kind: 'imported' as const, type: handle, preset: 0, name: 'Video' },
+  })
+  const details = (items: PickerCategory['items']) =>
+    pickerRows([{ id: 'a', title: 'A', items }], new Set(), true, words).map((r) =>
+      r.kind === 'item' ? r.detail : null,
+    )
+
+  it('says what each one is, and nothing for a name of its own', () => {
+    expect(
+      details([
+        own('i1', 'video'),
+        item('KitVideo', 'Video'),
+        item('Other', 'Video', 'A described one'),
+        item('VideoHero', 'Video hero'),
+      ]),
+    ).toEqual(['From your theme', 'Only video', 'A described one', undefined])
+  })
+
+  it("tells two of the theme's own apart by their file", () => {
+    expect(details([own('i1', 'video'), own('i2', 'video-scrub')])).toEqual([
+      'video',
+      'video-scrub',
+    ])
   })
 })

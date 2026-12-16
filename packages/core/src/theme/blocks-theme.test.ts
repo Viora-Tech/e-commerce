@@ -19,7 +19,8 @@ import {
   blocksThemeTemplate,
 } from './blocks-theme-defaults'
 import { blocksTokenVars, DEFAULT_BLOCKS_TOKENS, readableOn } from './blocks-tokens'
-import { themeToCss } from './css'
+import { blocksShellCss, themeToCss } from './css'
+import type { StoredBlock } from './nested-blocks'
 import { defaultTheme, parseTheme } from './schema'
 import { themeToCssVars } from './vars'
 
@@ -67,10 +68,20 @@ describe('the Blocks footer', () => {
     expect((blocksFooterSection().props.content as unknown[]).length).toBe(3)
   })
 
-  it('stores only the footer in the footer group; header and home start empty', () => {
-    expect(blocksThemeTemplate('footer').content.map((s) => s.type)).toEqual([
-      BLOCKS_THEME_TYPES.footer,
+  it('stores the Footer and its Bottom bar; header and home start empty', () => {
+    const group = blocksThemeTemplate('footer').content as unknown as StoredBlock[]
+    expect(group.map((s) => names(s).filter((n) => !n.startsWith('    ')))).toEqual([
+      ['BlocksFooter', '  Brand and about', '  Shop', '  Help', '  About', '  Email signup'],
+      [
+        'Bottom bar',
+        '  BlocksDivider',
+        '  BlocksCopyright',
+        '  BlocksPaymentIcons',
+        '  Policy links',
+      ],
     ])
+    const ids = group.flatMap((s) => treeIds(s))
+    expect(new Set(ids).size).toBe(ids.length)
     expect(blocksThemeTemplate('header').content).toEqual([])
     expect(blocksThemeTemplate('home').content).toEqual([])
   })
@@ -210,5 +221,21 @@ describe('Blocks tokens', () => {
   it('reads an older theme without the group as not a Blocks theme', () => {
     const { blocks: _drop, ...old } = defaultTheme
     expect(parseTheme(old).blocks).toBeNull()
+  })
+})
+
+describe('blocksShellCss', () => {
+  it('gives an imported theme on Blocks sections its missing tokens, and any other theme none', () => {
+    expect(blocksShellCss(defaultTheme)).toBeNull()
+    const theme = parseTheme({
+      ...defaultTheme,
+      blocks: { ...DEFAULT_BLOCKS_TOKENS, useSchemes: true },
+    })
+    const css = blocksShellCss(theme) ?? ''
+    expect(css).toContain('--foreground:var(--color-ink)')
+    expect(css).toContain('--radius:')
+    expect(css).toContain('[data-slot=product-card] h3')
+    // The theme's own fonts stay its own.
+    expect(css).not.toContain('--font-')
   })
 })

@@ -4,7 +4,7 @@
  * merchant's (or a model's) text only ever reaches the database as a parameter: field names
  * pick from these maps, values are bound, operators come from a closed list.
  */
-import { NET_UNITS, notTestOrder, RETURNED_UNITS } from '@commerce/core'
+import { countsAsOrder, NET_UNITS, newMoney, notTestOrder, RETURNED_UNITS } from '@commerce/core'
 import type { QueryCondition, QueryOperator, QueryTable } from '@commerce/core/analytics-query'
 import { fieldOf } from '@commerce/core/analytics-query'
 import { INDIAN_STATE_NAMES } from '@commerce/core/states'
@@ -122,8 +122,13 @@ const exGst = (paise: SQL) => sql`(${paise} * case
     else 100::numeric / (100 + coalesce(${ESTIMATED_LINE_GST}, 18))
   end)`
 
-/** A money sum over orders not cancelled. */
+/** Not cancelled, and a sale of its own: not a replacement paid with the old order's money. */
+const KEPT_SALE = sql`${KEPT} and ${countsAsOrder}`
+
+/** A sum over orders not cancelled, as it was charged (GST). */
 const keptSum = (x: SQL) => sql`coalesce(sum(${x}) filter (where ${KEPT}), 0)::bigint`
+/** A sales sum over orders not cancelled; a replacement order adds only its new money. */
+const keptMoney = (x: SQL) => keptSum(newMoney(sql`(${x})`))
 
 /**
  * `withCancelled`: the query reads a cancelled_* metric, so cancelled orders are rows too;
@@ -135,20 +140,20 @@ export function tableSql(
   opts: { withCancelled?: boolean } = {},
 ): TableSql {
   if (table === 'sales') {
-    const customersExpr = sql`count(distinct ${order.customerId}) filter (where ${KEPT})`
-    const newExpr = sql`count(distinct ${order.customerId}) filter (where ${KEPT} and ${FIRST_ORDER})`
+    const customersExpr = sql`count(distinct ${order.customerId}) filter (where ${KEPT_SALE})`
+    const newExpr = sql`count(distinct ${order.customerId}) filter (where ${KEPT_SALE} and ${FIRST_ORDER})`
     return {
       exprs: {
         // The shared definitions (sales-definition.ts), kept to orders not cancelled.
-        net_sales: keptSum(sql`${order.subtotalPaise} - ${order.discountPaise}`),
-        gross_sales: keptSum(sql`${order.subtotalPaise}`),
-        discounts: keptSum(sql`${order.discountPaise}`),
-        shipping: keptSum(sql`${order.shippingPaise}`),
+        net_sales: keptMoney(sql`${order.subtotalPaise} - ${order.discountPaise}`),
+        gross_sales: keptMoney(sql`${order.subtotalPaise}`),
+        discounts: keptMoney(sql`${order.discountPaise}`),
+        shipping: keptMoney(sql`${order.shippingPaise}`),
         taxes: keptSum(sql`${order.taxPaise}`),
-        total_sales: keptSum(sql`${order.totalPaise}`),
-        orders: sql`(count(*) filter (where ${KEPT}))::int`,
-        average_order_value: sql`coalesce(round(avg(${order.totalPaise}) filter (where ${KEPT})), 0)::bigint`,
-        cod_orders: sql`(count(*) filter (where ${KEPT} and ${order.paymentMethod} = 'cod'))::int`,
+        total_sales: keptMoney(sql`${order.totalPaise}`),
+        orders: sql`(count(*) filter (where ${KEPT_SALE}))::int`,
+        average_order_value: sql`coalesce(round(avg(${newMoney(order.totalPaise)}) filter (where ${KEPT_SALE})), 0)::bigint`,
+        cod_orders: sql`(count(*) filter (where ${KEPT_SALE} and ${order.paymentMethod} = 'cod'))::int`,
         customers: sql`${customersExpr}::int`,
         new_customers: sql`${newExpr}::int`,
         returning_customers: sql`(${customersExpr} - ${newExpr})::int`,
@@ -177,17 +182,18 @@ export function tableSql(
   if (table === 'products') {
     return {
       exprs: {
-        net_quantity: sql`coalesce(sum(${NET_UNITS}), 0)::int`,
-        ordered_quantity: sql`coalesce(sum(${orderLine.quantity}), 0)::int`,
-        gross_sales: sql`coalesce(sum(${orderLine.quantity} * ${orderLine.unitPricePaise}), 0)::bigint`,
+        // A replacement with no new money is not one more unit sold; its cost still counts.
+        net_quantity: sql`coalesce(sum(${NET_UNITS}) filter (where ${countsAsOrder}), 0)::int`,
+        ordered_quantity: sql`coalesce(sum(${orderLine.quantity}) filter (where ${countsAsOrder}), 0)::int`,
+        gross_sales: sql`coalesce(sum(${newMoney(sql`(${orderLine.quantity} * ${orderLine.unitPricePaise})`)}), 0)::bigint`,
         cost: sql`coalesce(sum(${orderLine.quantity} * ${orderLine.costAtSalePaise}), 0)::bigint`,
         // Profit only where the cost is known: a missing cost is never read as ₹0 (audit, 5 Dec).
         // Before GST, as Analytics › Profit counts sales: the GST inside a price is never profit.
-        gross_profit: sql`coalesce(round(sum(${NET_UNITS} * (${exGst(sql`${orderLine.unitPricePaise}`)} - ${orderLine.costAtSalePaise})) filter (where ${orderLine.costAtSalePaise} is not null)), 0)::bigint`,
-        sales_with_cost: sql`coalesce(round(sum(${NET_UNITS} * ${exGst(sql`${orderLine.unitPricePaise}`)}) filter (where ${orderLine.costAtSalePaise} is not null)), 0)::bigint`,
+        gross_profit: sql`coalesce(round(sum(${NET_UNITS} * (${exGst(newMoney(orderLine.unitPricePaise))} - ${orderLine.costAtSalePaise})) filter (where ${orderLine.costAtSalePaise} is not null)), 0)::bigint`,
+        sales_with_cost: sql`coalesce(round(sum(${NET_UNITS} * ${exGst(newMoney(orderLine.unitPricePaise))}) filter (where ${orderLine.costAtSalePaise} is not null)), 0)::bigint`,
         products_without_cost: sql`(count(distinct coalesce(${product.id}::text, ${orderLine.title})) filter (where ${orderLine.costAtSalePaise} is null))::int`,
-        orders: sql`count(distinct ${order.id})::int`,
-        customers: sql`count(distinct ${order.customerId})::int`,
+        orders: sql`(count(distinct ${order.id}) filter (where ${countsAsOrder}))::int`,
+        customers: sql`(count(distinct ${order.customerId}) filter (where ${countsAsOrder}))::int`,
         returned_quantity: sql`coalesce(sum(${RETURNED_UNITS}), 0)::int`,
         return_rate: sql`coalesce(sum(${RETURNED_UNITS})::float8 / nullif(sum(${orderLine.quantity}), 0), 0)`,
         product_title: sql`coalesce(${product.title}, ${orderLine.title}, '')`,

@@ -1,25 +1,15 @@
 'use client'
 
-import {
-  Copy,
-  Eye,
-  EyeOff,
-  FacebookLogo,
-  InstagramLogo,
-  MoreHorizontal,
-  Trash2,
-  WhatsappLogo,
-  XLogo,
-  YoutubeLogo,
-} from '@commerce/ui/icons'
+import { Copy, Eye, EyeOff, MoreHorizontal, Trash2 } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@commerce/ui/shadcn/dropdown-menu'
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
 import {
@@ -27,11 +17,14 @@ import {
   CHROME_ROW,
   CHROME_ROW_HOVER,
   CHROME_ROW_SELECTED,
+  CHROME_ROW_SELECTED_BUTTON,
   CHROME_ROW_SELECTED_MUTED,
   CHROME_TRANSITION,
 } from '@/lib/customize-chrome'
 import { revealRow } from '@/lib/customize-layers'
 import type { LiquidBlockRow } from '@/lib/customize-liquid-tree'
+import { PLATFORM_LOGOS } from '@/lib/platform-logos'
+import LayerName from './layer-name'
 import SectionIcon from './section-icon'
 
 type LayerItemRowProps = {
@@ -49,19 +42,6 @@ type LayerItemRowProps = {
   onDuplicate: () => void
   onRemove: () => void
 }
-
-/** A social link's platform as its logo, the way the store draws it. */
-const PLATFORM_LOGOS: Record<string, typeof InstagramLogo> = {
-  instagram: InstagramLogo,
-  youtube: YoutubeLogo,
-  whatsapp: WhatsappLogo,
-  facebook: FacebookLogo,
-  twitter: XLogo,
-}
-
-/** The eye and ⋯ on the filled selected row. */
-const ICON_ON_SELECTED =
-  'text-primary-foreground/70 hover:bg-primary-foreground/10 hover:text-primary-foreground'
 
 const ICON_BUTTON = cn(
   'flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground',
@@ -89,6 +69,7 @@ export default function LayerItemRow({
 }: LayerItemRowProps) {
   // Hooks
   const copy = useCopy(customizeContent.tree)
+  const toolbar = useCopy(customizeContent.toolbar)
   const [menuOpen, setMenuOpen] = useState(false)
   const rowRef = useRef<HTMLDivElement>(null)
   // Picked on the canvas: the row scrolls into view in Layers.
@@ -97,13 +78,22 @@ export default function LayerItemRow({
     return revealRow(rowRef.current)
   }, [active])
 
+  // Event handlers
+  const handleContextMenu = (e: MouseEvent<HTMLDivElement>) => {
+    e.preventDefault()
+    setMenuOpen(true)
+  }
+
   // Render logic
   const eyeLabel = row.hidden ? copy.showBlock(row.title) : copy.hideBlock(row.title)
-  const Logo = row.glyph ? PLATFORM_LOGOS[row.glyph] : undefined
+  const Logo = row.glyph ? (PLATFORM_LOGOS as Record<string, typeof Copy>)[row.glyph] : undefined
 
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: right-click opens the same menu the row's own "more" button does.
     <div
       ref={rowRef}
+      data-layer-row=""
+      onContextMenu={handleContextMenu}
       className={cn(
         'group/block gap-0.5 pr-1',
         CHROME_ROW,
@@ -120,7 +110,9 @@ export default function LayerItemRow({
       <button
         type="button"
         onClick={onSelect}
+        data-layer-select=""
         aria-label={copy.selectBlock(row.title)}
+        aria-current={active ? 'true' : undefined}
         className={cn(
           'flex h-full min-w-0 flex-1 items-center gap-2 rounded-md pl-0.5 text-left',
           active ? '' : row.hidden ? 'text-muted-foreground/70' : 'text-foreground/85',
@@ -131,7 +123,7 @@ export default function LayerItemRow({
           <span
             aria-hidden
             className={cn(
-              'flex size-5 shrink-0 items-center justify-center rounded-md bg-muted [&>svg]:size-3.5',
+              'flex size-5 shrink-0 items-center justify-center rounded-md bg-muted text-foreground [&>svg]:size-3.5',
               row.hidden && 'opacity-50 grayscale',
             )}
           >
@@ -148,7 +140,9 @@ export default function LayerItemRow({
             )}
           />
         )}
-        <span className="truncate">{row.title}</span>
+        <span className="truncate">
+          <LayerName text={row.title} />
+        </span>
         {row.typeName ? (
           <span
             className={cn(
@@ -173,7 +167,7 @@ export default function LayerItemRow({
           onClick={onToggleHidden}
           aria-label={eyeLabel}
           title={eyeLabel}
-          className={cn(ICON_BUTTON, active && ICON_ON_SELECTED)}
+          className={cn(ICON_BUTTON, active && CHROME_ROW_SELECTED_BUTTON)}
         >
           {row.hidden ? (
             <EyeOff aria-hidden className="size-3.5" />
@@ -188,22 +182,27 @@ export default function LayerItemRow({
                 type="button"
                 aria-label={copy.blockMore(row.title)}
                 title={copy.blockMore(row.title)}
-                className={cn(ICON_BUTTON, active && ICON_ON_SELECTED)}
+                className={cn(ICON_BUTTON, active && CHROME_ROW_SELECTED_BUTTON)}
               >
                 <MoreHorizontal aria-hidden className="size-3.5" />
               </button>
             }
           />
-          <DropdownMenuContent align="end" className="min-w-36">
+          <DropdownMenuContent align="end" className="min-w-44">
             {canDuplicate ? (
               <DropdownMenuItem onClick={onDuplicate}>
                 <Copy aria-hidden />
                 {copy.duplicateBlock}
               </DropdownMenuItem>
             ) : null}
+            <DropdownMenuItem onClick={onToggleHidden}>
+              {row.hidden ? <Eye aria-hidden /> : <EyeOff aria-hidden />}
+              {row.hidden ? toolbar.show : toolbar.hide}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" onClick={onRemove}>
               <Trash2 aria-hidden />
-              {copy.removeBlock(row.title)}
+              {copy.removeItem}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

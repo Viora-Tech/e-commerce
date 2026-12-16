@@ -71,6 +71,9 @@ import customizeAi from './customize-ai'
 import customizeAppEmbeds from './customize-app-embeds'
 import customizeInboxEmbed from './customize-inbox-embed'
 import customizeLayers from './customize-layers'
+import customizeStoreSettings from './customize-store-settings'
+import customizeThemeSettings from './customize-theme-settings'
+import customizeTips from './customize-tips'
 import customizeTools from './customize-tools'
 import dateRange from './date-range'
 import dates from './dates'
@@ -157,6 +160,7 @@ import orderDetail from './order-detail'
 import orderEdit from './order-edit'
 import orderHold from './order-hold'
 import orderListFilters from './order-list-filters'
+import orderReplacement from './order-replacement'
 import orders from './orders'
 import ordersBulk from './orders-bulk'
 import ordersBulkEdit from './orders-bulk-edit'
@@ -235,6 +239,7 @@ import themeCode from './theme-code'
 import themeEditorApps from './theme-editor-apps'
 import themeImport from './theme-import'
 import themes from './themes'
+import themesPage from './themes-page'
 import umami from './umami'
 import variantBox from './variant-box'
 import variantPage from './variant-page'
@@ -333,6 +338,9 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...customizeAppEmbeds,
   ...customizeInboxEmbed,
   ...customizeLayers,
+  ...customizeThemeSettings,
+  ...customizeStoreSettings,
+  ...customizeTips,
   ...customizeTools,
   ...themeEditorApps,
   ...dates,
@@ -395,6 +403,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...orderHold,
   ...customerPrivacy,
   ...orderListFilters,
+  ...orderReplacement,
   ...shopifyImportFiles,
   ...shopifyImportRun,
   ...shopifyImportSettings,
@@ -466,6 +475,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...themeCode,
   ...themeImport,
   ...themes,
+  ...themesPage,
   ...searchApp,
   ...searchDiscovery,
   ...searchFilters,

@@ -1,5 +1,5 @@
 import { heroCarouselContent as copy } from '../data/zero-drift/hero-carousel'
-import { imageField, linkField } from './framed'
+import { imageField, linkField, videoField } from './framed'
 import { inlineText } from './inline-fields'
 
 const f = copy.fields
@@ -55,7 +55,7 @@ export const heroFields = {
       metaLabel: inlineText(f.metaLabel),
       image: { ...imageField(f.picture), visibleIf: NOT_VIDEO },
       mobileImage: { ...imageField(f.mobilePicture), visibleIf: NOT_VIDEO },
-      videoUrl: { type: 'text', label: f.videoUrl, visibleIf: VIDEO },
+      videoUrl: { ...videoField(f.videoUrl, 'file'), visibleIf: VIDEO },
       poster: { ...imageField(f.poster), visibleIf: VIDEO },
       cta: linkField(f.cta),
       cta2: linkField(f.cta2),

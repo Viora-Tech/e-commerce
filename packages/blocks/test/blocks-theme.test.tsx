@@ -163,7 +163,9 @@ describe('Blocks theme colours', () => {
     })
     expect(colourVars({ button: '#E11D48', buttonText: '#FFFFFF', input: '#333333' })).toEqual({
       '--primary': '#E11D48',
+      '--button': '#E11D48',
       '--primary-foreground': '#FFFFFF',
+      '--button-foreground': '#FFFFFF',
       '--input': '#333333',
     })
     expect(colourVars({ line: '#444444' })).toEqual({ '--border': '#444444' })
@@ -190,8 +192,8 @@ describe('Blocks theme colours', () => {
   })
 
   it('fills the default button from --primary, winning over the base reset', () => {
-    expect(BUTTON.default).toContain('bg-(--primary)!')
-    expect(BUTTON.default).toContain('text-(--primary-foreground)!')
+    expect(BUTTON.default).toContain('bg-(--button,var(--primary))!')
+    expect(BUTTON.default).toContain('text-(--button-foreground,var(--primary-foreground))!')
     expect(BUTTON.outline).toContain(
       'border-[color-mix(in_oklab,var(--foreground)_40%,transparent)]!',
     )
@@ -227,10 +229,11 @@ describe('Blocks theme Colours settings', () => {
   it("file every block's settings under Shopify's sections: colours, then padding last", () => {
     for (const type of BLOCKS_THEME_SECTIONS) {
       const fields = components[type]?.fields ?? {}
-      const names = Object.keys(fields)
-      expect(names.at(-1), type).toBe(
-        BLOCKS_PAGE_SECTIONS.includes(type) ? 'paddingBottom' : 'padding',
-      )
+      const page = BLOCKS_PAGE_SECTIONS.includes(type)
+      // A page section ends with Custom CSS, which the panel draws as its own folded row.
+      expect(Object.keys(fields).at(-1), type).toBe(page ? 'customCss' : 'padding')
+      const names = Object.keys(fields).filter((name) => name !== 'customCss')
+      expect(names.at(-1), type).toBe(page ? 'paddingBottom' : 'padding')
       const colours = fields.colours as unknown as {
         section?: string
         flat?: boolean
@@ -244,7 +247,7 @@ describe('Blocks theme Colours settings', () => {
       const defaults = components[type]?.defaultProps as { colours?: Record<string, string> }
       expect(Object.values(defaults.colours ?? {}).every((v) => v === '')).toBe(true)
       for (const [name, field] of Object.entries(fields)) {
-        if ((field as { type: string }).type === 'slot') continue
+        if ((field as { type: string }).type === 'slot' || name === 'customCss') continue
         expect((field as { section?: string }).section, `${type}.${name}`).toBeTruthy()
       }
     }
@@ -402,6 +405,23 @@ describe('Footer works like a group', () => {
       .map((field) => field.section)
       .filter((s, i, all) => s && all.indexOf(s) === i)
     expect(sections).toEqual(['Layout', 'Size', 'Appearance', 'Padding'])
+  })
+
+  it('pads per screen size only once a size has its own value', () => {
+    const html = footer({ paddingTop: { mobile: 16, tablet: 32, desktop: 0 } })
+    expect(html).toContain('pt-(--bk-pt) md:pt-(--bk-pt-md) lg:pt-(--bk-pt-lg)')
+    expect(html).toContain('--bk-pt:1rem;--bk-pt-md:2rem;--bk-pt-lg:0rem')
+    // The other side stays the plain number it was.
+    expect(html).toContain('padding-bottom:3rem')
+  })
+
+  it('draws a picture behind its blocks, and nothing extra without one', () => {
+    expect(footer({ backgroundImage: { url: '', alt: '' }, entranceAnimation: 'none' })).toBe(
+      BEFORE,
+    )
+    const html = footer({ backgroundImage: { url: '/desk.webp' }, overlay: 30 })
+    expect(html).toContain('src="/desk.webp"')
+    expect(html).toContain('opacity:0.3')
   })
 
   it('lays its blocks out from the settings', () => {

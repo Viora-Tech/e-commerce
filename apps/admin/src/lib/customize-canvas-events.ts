@@ -9,6 +9,7 @@
  * is always the admin's window.
  */
 
+import { playEntrance } from '@commerce/blocks/entrance'
 import { fieldForClick } from './customize-field-target'
 
 export type FieldFocusRequest = {
@@ -28,7 +29,33 @@ export type AskAiRequest = {
   ask?: string | undefined
 }
 
+/** Rename (F2) asked for a block whose Layers row may not be on screen yet. */
+let renaming: string | null = null
+const RENAME_EVENT = 'customize:rename'
+
+/** The picked block's Layers row turns into its name box: now, or as soon as the row shows. */
+export function requestRename(blockId: string): void {
+  renaming = blockId
+  window.dispatchEvent(new CustomEvent(RENAME_EVENT, { detail: blockId }))
+}
+
+/** For a Layers row: runs `start` when F2 asks to rename this block, also just before it showed. */
+export function onRename(blockId: string, start: () => void): () => void {
+  const take = () => {
+    if (renaming !== blockId) return
+    renaming = null
+    start()
+  }
+  take()
+  return listen<string>(RENAME_EVENT, take)
+}
+
+/** Play a section's entrance animation once on the canvas. */
+type PlayRequest = { blockId: string; animation: string }
+
+const PLAY_EVENT = 'customize:play-animation'
 const FIELD_EVENT = 'customize:focus-field'
+const KEEP_EVENT = 'customize:keep-selection'
 const ASK_AI_EVENT = 'customize:ask-ai'
 
 function listen<T>(name: string, handler: (detail: T) => void): () => void {
@@ -37,8 +64,19 @@ function listen<T>(name: string, handler: (detail: T) => void): () => void {
   return () => window.removeEventListener(name, listener)
 }
 
+/** The selection to put back after an undo or redo (`keptSelection`). */
+type KeptSelection = { index: number; zone: string }
+
+export function requestKeepSelection(selector: KeptSelection): void {
+  window.dispatchEvent(new CustomEvent(KEEP_EVENT, { detail: selector }))
+}
+
+export function onKeepSelection(handler: (selector: KeptSelection) => void): () => void {
+  return listen(KEEP_EVENT, handler)
+}
+
 /** The inspector scrolls to the field (and focuses it, or opens its image picker). */
-function requestFieldFocus(request: FieldFocusRequest): void {
+export function requestFieldFocus(request: FieldFocusRequest): void {
   window.dispatchEvent(new CustomEvent(FIELD_EVENT, { detail: request }))
 }
 
@@ -53,6 +91,24 @@ export function requestAskAi(request: AskAiRequest): void {
 
 export function onAskAi(handler: (request: AskAiRequest) => void): () => void {
   return listen(ASK_AI_EVENT, handler)
+}
+
+/**
+ * The Preview button beside Animation: plays the entrance on the canvas. The drawn canvas is this
+ * window's own frame, played here; the store-page canvas is another origin, told by message
+ * (`useThemeScriptsFrame`).
+ */
+export function requestPlayAnimation(request: PlayRequest): void {
+  const frame = document.querySelector<HTMLIFrameElement>('#main iframe')
+  playEntrance(
+    frame?.contentDocument?.querySelector(`[data-puck-component="${CSS.escape(request.blockId)}"]`),
+    request.animation,
+  )
+  window.dispatchEvent(new CustomEvent(PLAY_EVENT, { detail: request }))
+}
+
+export function onPlayAnimation(handler: (request: PlayRequest) => void): () => void {
+  return listen(PLAY_EVENT, handler)
 }
 
 /** Elements whose words are one field: headings, paragraphs, buttons, links, list items. */

@@ -20,6 +20,8 @@ type SaveSplitButtonProps = {
   live: boolean
   dirty: boolean
   saving: boolean
+  /** No connection: Save and its menu wait, and say why (frame 91). */
+  offline: boolean
   publishing: boolean
   /** The member may publish: the ▾ menu offers Publish on a draft theme. */
   canPublish: boolean
@@ -45,6 +47,7 @@ export default function SaveSplitButton({
   live,
   dirty,
   saving,
+  offline,
   publishing,
   canPublish,
   codeDrafts,
@@ -55,6 +58,7 @@ export default function SaveSplitButton({
 }: SaveSplitButtonProps) {
   // Hooks
   const copy = useCopy(customizeContent.bar)
+  const connection = useCopy(customizeContent.connection)
   const [discarding, setDiscarding] = useState(false)
 
   // Event handlers
@@ -78,11 +82,12 @@ export default function SaveSplitButton({
 
   return (
     <>
-      <ButtonGroup>
+      {/* A disabled button takes no pointer, so the group carries the offline tooltip. */}
+      <ButtonGroup data-tip="save" title={offline ? connection.saveWaits : undefined}>
         <Button
           loading={busy}
           onClick={() => void onSave()}
-          disabled={!dirty || busy}
+          disabled={!dirty || busy || offline}
           title={title}
         >
           {copy.save}
@@ -97,7 +102,7 @@ export default function SaveSplitButton({
                 title={copy.saveMenu}
               />
             }
-            disabled={busy}
+            disabled={busy || offline}
           >
             <ChevronDown aria-hidden />
           </DropdownMenuTrigger>

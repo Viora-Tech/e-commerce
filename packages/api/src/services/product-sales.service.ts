@@ -1,4 +1,4 @@
-import { NET_UNITS } from '@commerce/core'
+import { NET_UNITS, newMoney } from '@commerce/core'
 import type { StoreTx } from '@commerce/db'
 import { order, orderLine, refund, variant } from '@commerce/db'
 import { and, eq, gte, inArray, sql } from 'drizzle-orm'
@@ -40,9 +40,10 @@ export async function productSales(
       buyerKey: sql<string>`coalesce(${order.customerId}::text, lower(${order.email}), ${order.id}::text)`,
       quantity: orderLine.quantity,
       netUnits: sql<number>`${NET_UNITS}`.mapWith(Number),
-      unitPricePaise: orderLine.unitPricePaise,
-      orderSubtotalPaise: order.subtotalPaise,
-      orderDiscountPaise: order.discountPaise,
+      // On a replacement order only the new money counts (core order/replacement-sql.ts).
+      unitPricePaise: newMoney(orderLine.unitPricePaise),
+      orderSubtotalPaise: newMoney(order.subtotalPaise),
+      orderDiscountPaise: newMoney(order.discountPaise),
       placedAt: order.placedAt,
     })
     .from(orderLine)

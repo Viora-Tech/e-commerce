@@ -80,9 +80,11 @@ import {
   courierBaseUrlProblem,
   courierFetch,
   courierJson,
+  courierLookupFetch,
   isValidPincode,
   type NdrActionInput,
   type NdrActionResult,
+  openCourierConnections,
   type ProviderField,
   type PushOrderResult,
   type RateOption,
@@ -228,6 +230,8 @@ export class RapidshypProvider implements ShippingProvider {
 
   private readonly baseUrl: string
   private readonly fetchImpl: typeof fetch
+  /** Serviceability only, never a booking, cancel or pickup (`courierLookupFetch`). */
+  private readonly lookupFetch: typeof fetch
   /**
    * Serviceability calls in flight, by request body. Checkout asks prepaid rates, COD rates and
    * serviceability at once, and each of those used to post the same body again: six calls, two
@@ -238,6 +242,7 @@ export class RapidshypProvider implements ShippingProvider {
   constructor(private readonly config: RapidshypConfig) {
     this.baseUrl = (config.baseUrl || RAPIDSHYP_BASE_URL).replace(/\/+$/, '')
     this.fetchImpl = config.fetchImpl ?? fetch
+    this.lookupFetch = config.fetchImpl ?? courierLookupFetch
   }
 
   private headers(): Record<string, string> {
@@ -248,12 +253,12 @@ export class RapidshypProvider implements ShippingProvider {
     }
   }
 
-  private async postJson<T>(path: string, body: unknown): Promise<T> {
+  private async postJson<T>(path: string, body: unknown, fetchImpl = this.fetchImpl): Promise<T> {
     const res = await courierFetch(this.id, `${this.baseUrl}${path}`, {
       method: 'POST',
       headers: this.headers(),
       body: JSON.stringify(body),
-      fetchImpl: this.fetchImpl,
+      fetchImpl,
       timeoutMs: COURIER_TIMEOUT_MS,
     }).catch((error: unknown) => {
       throw this.explained(error)
@@ -312,11 +317,17 @@ export class RapidshypProvider implements ShippingProvider {
     const call = this.postJson<ServiceabilityResponse>(
       '/rapidshyp/apis/v1/serviceabilty_check',
       body,
+      this.lookupFetch,
     )
       .then((data) => data.serviceable_courier_list ?? [])
       .finally(() => this.inflight.delete(key))
     this.inflight.set(key, call)
     return call
+  }
+
+  /** A checkout quote asks twice at once: the prepaid list and the COD list. */
+  async openConnections(): Promise<void> {
+    await openCourierConnections(this.baseUrl, 2)
   }
 
   async checkServiceability(query: ServiceabilityQuery): Promise<Serviceability> {

@@ -37,6 +37,9 @@ export default [
     fees: 'पेमेंट फ़ीस',
     conversion: 'करेंसी बदलाव',
     rto: 'RTO खर्च',
+    supplierCredit: 'कंपनी का क्रेडिट',
+    carriedOver: (amount) =>
+      `इस ऑर्डर के ${amount} पुराने ऑर्डर के पैसे से दिए गए, इसलिए इसे नई बिक्री नहीं गिना गया। दोनों ऑर्डर का मुनाफ़ा रिप्लेसमेंट कार्ड में है।`,
     profit: 'मुनाफ़ा',
     margin: (percent) => `${percent} मार्जिन`,
     notes: {

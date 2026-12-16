@@ -60,6 +60,20 @@ describe('comparableTemplate', () => {
     )
   })
 
+  it('treats an empty slot as a missing one, in a nested block too, but not an emptied one', () => {
+    const json = (menu: Record<string, unknown>) =>
+      stableTemplateJson(
+        comparableTemplate({
+          root: {},
+          content: [
+            { type: 'Header', props: { id: 'h', content: [{ type: 'Menu', props: menu }] } },
+          ],
+        } as never),
+      )
+    expect(json({ id: 'm', head: [], foot: [] })).toBe(json({ id: 'm' }))
+    expect(json({ id: 'm', head: [hero] })).not.toBe(json({ id: 'm', head: [] }))
+  })
+
   it('keeps zones that hold sections', () => {
     const draft = { root: { props: {} }, content: [], zones: { 'x:y': [hero] } }
     expect(comparableTemplate(draft).zones).toEqual({ 'x:y': [hero] })

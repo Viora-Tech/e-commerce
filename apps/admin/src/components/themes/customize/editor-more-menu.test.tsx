@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { customizeContent } from '@/data/customize'
+import { customizeTipsContent } from '@/data/customize-tips'
 import { customizeToolsContent } from '@/data/customize-tools'
 import { PanelOpenerContext } from '@/lib/customize-panel'
 import { type EditorTools, EditorToolsContext } from '@/lib/customize-tools'
@@ -40,6 +41,7 @@ async function open() {
     setCommandOpen: vi.fn(),
     openShortcuts: vi.fn(),
     openWhatsNew: vi.fn(),
+    showTips: vi.fn(),
   }
   const user = userEvent.setup()
   render(
@@ -96,6 +98,12 @@ describe('Editor ⋯ menu (frame 12)', () => {
     ).toMatch(/^https:\/\/wa\.me\//)
     await user.click(screen.getByRole('menuitem', { name: customizeContent.help.whatsNew }))
     expect(tools.openWhatsNew).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows the three tips again (frame 77)', async () => {
+    const { tools, user } = await open()
+    await user.click(screen.getByRole('menuitem', { name: customizeTipsContent.again }))
+    expect(tools.showTips).toHaveBeenCalledTimes(1)
   })
 
   it('opens Version history as the side panel', async () => {

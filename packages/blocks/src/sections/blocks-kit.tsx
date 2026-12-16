@@ -1,9 +1,14 @@
 import type { ComponentConfig } from '@puckeditor/core'
+import type { ArticleLoader } from '../blog-posts-block'
 import KitCountdown, { type KitCountdownProps } from '../components/blocks-kit/kit-countdown'
 import KitVideo, { type KitVideoProps } from '../components/blocks-kit/kit-video'
 import { blocksKitContent as copy } from '../data/blocks-kit'
 import type { ProductLoader } from '../puck-config'
 import type { ReviewsLoader } from '../types'
+import { blocksKitAccordion } from './blocks-kit-accordion'
+import { blocksKitBrand } from './blocks-kit-brand'
+import { blocksKitCarousel } from './blocks-kit-carousel'
+import { blocksKitChrome, type MarketsLoader } from './blocks-kit-chrome'
 import {
   type BlocksKitChild,
   type BlocksKitPageSection,
@@ -19,12 +24,24 @@ import {
   yesNo,
 } from './blocks-kit-fields'
 import { blocksKitFrames } from './blocks-kit-frames'
-import { blocksKitGroups } from './blocks-kit-groups'
+import { blocksKitMarquee } from './blocks-kit-marquee'
+import { blocksKitMosaic } from './blocks-kit-mosaic'
+import { blocksKitOrbit } from './blocks-kit-orbit'
 import { blocksKitPanels } from './blocks-kit-panels'
+import { blocksKitPosts } from './blocks-kit-posts'
+import { blocksKitProduct, type ProductDetailLoader } from './blocks-kit-product'
 import { blocksKitSection } from './blocks-kit-section'
 import { blocksKitSocial } from './blocks-kit-social'
+import { blocksKitSocialPost } from './blocks-kit-social-post'
 import { blocksKitStore, type ProductCountLoader } from './blocks-kit-store'
-import type { CollectionLoader } from './library'
+import { blocksKitTabs } from './blocks-kit-tabs'
+import { blocksKitUnbox } from './blocks-kit-unbox'
+import { videoField } from './framed'
+import { kitAddedOverlays } from './kit-added/overlays'
+import { kitAddedPages } from './kit-added/pages'
+import { kitAddedProduct } from './kit-added/product'
+import { kitAddedTools } from './kit-added/tools'
+import type { CollectionLoader, SingleProductLoader } from './library'
 
 /**
  * SOURCE OF TRUTH KEYWORDS: Blocks kit, KitVideo, KitCountdown, shared blocks for converted themes
@@ -58,26 +75,55 @@ export type BlocksKitOptions = {
   loadProducts?: ProductLoader | undefined
   /** A collection's products in stock or in all, counted by the store (better than the two). */
   loadProductCount?: ProductCountLoader | undefined
+  /** One product with its variants and pictures, for a Product block. */
+  loadProductDetail?: ProductDetailLoader | undefined
+  /** One product as a card, by handle, for an Orbit product chosen by hand. */
+  loadProduct?: SingleProductLoader | undefined
   /** Collections by handle, for a Product count of every product. */
   loadCollections?: CollectionLoader | undefined
+  /** Blog posts, for Posts. */
+  loadArticles?: ArticleLoader | undefined
+  /** The store's countries, for the Country picker. */
+  loadMarkets?: MarketsLoader | undefined
 }
 
 export function blocksKitSections(
   options: BlocksKitOptions = {},
 ): Record<KitType, ComponentConfig> {
   return {
-    ...blocksKitGroups(),
+    ...blocksKitCarousel(),
+    ...blocksKitMarquee(),
+    ...blocksKitTabs(),
+    ...blocksKitAccordion(),
     ...blocksKitPanels(),
+    ...blocksKitMosaic(options),
+    ...blocksKitOrbit(options),
+    ...blocksKitBrand(options),
+    ...blocksKitUnbox(),
+    ...blocksKitSocialPost(),
+    ...blocksKitPosts(options.loadArticles),
     ...blocksKitSocial(options.loadReviews),
     ...blocksKitStore(options),
+    ...blocksKitProduct(options.loadProductDetail),
+    ...blocksKitChrome(options.loadMarkets),
     ...blocksKitFrames(),
     ...blocksKitSection(),
+    ...kitAddedProduct(options),
+    ...kitAddedOverlays(options),
+    ...kitAddedPages(options),
+    ...kitAddedTools(options),
     KitVideo: kitBlock(
       'KitVideo',
       {
-        src: C(text(kf.videoUrl)),
-        mobileSrc: C(text(kf.mobileVideoUrl)),
-        poster: C(image(kf.poster)),
+        src: C(videoField(kf.videoUrl, 'embed')),
+        mobileSrc: C(videoField(kf.mobileVideoUrl, 'file')),
+        autoplay: C(yesNo(kf.autoplay)),
+        loop: C({
+          ...yesNo(kf.loop),
+          unset: true,
+          visibleIf: { field: 'autoplay', is: true },
+        }),
+        poster: C({ ...image(kf.poster), tile: true }),
         fit: L(
           segments(kf.fit, [
             ['cover', kf.cover],
@@ -93,7 +139,6 @@ export function blocksKitSections(
             ['fill', kf.fill],
           ]),
         ),
-        autoplay: C(yesNo(kf.autoplay)),
         controls: C(yesNo(kf.controls)),
         priority: C(yesNo(kf.priority)),
       },
@@ -104,6 +149,7 @@ export function blocksKitSections(
         fit: 'cover',
         ratio: '16/9',
         autoplay: true,
+        loop: true,
         controls: false,
         priority: false,
       },
@@ -127,6 +173,7 @@ export function blocksKitSections(
           segments(kf.look, [
             ['text', kf.text],
             ['boxes', kf.boxes],
+            ['tiles', kf.tiles],
             ['strip', kf.strip],
           ]),
         ),

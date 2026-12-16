@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { requestFieldFocus } from '@/lib/customize-canvas-events'
 import InspectorFields from './inspector-fields'
 
 const SETTINGS = { type: 'object', objectFields: { spacing: {}, advanced: {} } }
@@ -11,12 +13,27 @@ const puck = {
     components: {
       Hero: { fields: { settings: SETTINGS, heading: { type: 'text' } } },
       RichText: { fields: { text: { type: 'textarea' } } },
+      BlocksFaq: {
+        fields: {
+          gap: { type: 'number', section: 'Layout' },
+          backgroundImage: { type: 'object', section: 'Appearance', box: 'background' },
+          overlay: { type: 'number', section: 'Appearance', box: 'background' },
+          colours: { type: 'object', section: 'Appearance' },
+          entranceAnimation: { type: 'select', section: 'Appearance', box: 'animation' },
+          paddingTop: { type: 'number', section: 'Padding', box: 'padding' },
+          paddingBottom: { type: 'number', section: 'Padding', box: 'padding' },
+        },
+      },
     },
   },
 }
 vi.mock('@/lib/customize-puck', async (original) => ({
   ...(await original<typeof import('@/lib/customize-puck')>()),
   useCustomizePuck: (select: (s: typeof puck) => unknown) => select(puck),
+}))
+
+vi.mock('./section-box-field', () => ({
+  default: ({ box }: { box: string }) => <p data-testid="field">[{box}]</p>,
 }))
 
 // Puck hands the override its rendered fields keyed by field name.
@@ -34,7 +51,11 @@ function draw(names: string[]) {
 }
 
 beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn()
+  Element.prototype.animate = vi.fn()
+  window.matchMedia = vi.fn(() => ({ matches: true })) as never
   puck.selectedItem = { type: 'Hero', props: { id: 'hero-1' } } as never
+  window.localStorage.clear()
 })
 
 describe('InspectorFields', () => {
@@ -46,5 +67,28 @@ describe('InspectorFields', () => {
     puck.selectedItem = { type: 'RichText', props: { id: 'text-1' } } as never
     expect(draw(['text'])).toEqual(['text'])
     expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it("draws one control for a Blocks section's background, animation and padding", () => {
+    puck.selectedItem = { type: 'BlocksFaq', props: { id: 'faq-1' } } as never
+    const names = ['gap', 'backgroundImage', 'overlay', 'colours']
+    expect(draw([...names, 'entranceAnimation', 'paddingTop', 'paddingBottom'])).toEqual([
+      'gap',
+      '[background]',
+      'colours',
+      '[animation]',
+      '[padding]',
+    ])
+  })
+
+  it('folds a titled group, remembers it for the type, and opens it for a canvas click', async () => {
+    puck.selectedItem = { type: 'BlocksFaq', props: { id: 'faq-1' } } as never
+    draw(['gap', 'colours'])
+    await userEvent.click(screen.getByRole('button', { name: 'Layout' }))
+    expect(screen.queryByText('gap')).toBeNull()
+    cleanup()
+    expect(draw(['gap', 'colours'])).toEqual(['colours'])
+    act(() => requestFieldFocus({ blockId: 'faq-1', field: 'gap', focus: false, pickImage: false }))
+    expect(screen.getByText('gap')).toBeTruthy()
   })
 })

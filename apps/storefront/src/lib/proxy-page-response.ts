@@ -2,6 +2,7 @@ import 'server-only'
 import { CONSENT_COOKIE } from '@commerce/core/preferences'
 import type { NextRequest, NextResponse } from 'next/server'
 import { FEED_FILES } from '../data/product-feed'
+import { noteStoreOpen } from './cache-warm'
 import { consentOf } from './consent-cookie'
 import { isSharedPage } from './edge-cache'
 import { MARKET_COOKIE, MARKET_COOKIE_MAX_AGE, type MarketPick, savedChoice } from './markets'
@@ -110,6 +111,7 @@ export async function finishPageResponse(response: NextResponse, page: PageReque
       proto: request.headers.get('x-forwarded-proto'),
       path: request.nextUrl.pathname,
     })
+    noteStoreOpen(storeId)
   }
   return response
 }

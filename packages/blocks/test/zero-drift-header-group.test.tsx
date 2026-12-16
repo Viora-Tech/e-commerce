@@ -149,6 +149,24 @@ describe('Header (Zero Drift header group)', () => {
     ).not.toContain('/pages/wishlist')
   })
 
+  it('shows every icon unless it is switched off, and can put the logo above the menu', () => {
+    const draw = (saved: Record<string, unknown>) =>
+      renderToStaticMarkup(<Header {...headerProps} settings={headerSettings(saved)} />)
+    const before = draw({ menu: 'main-menu' })
+    for (const href of ['/search', '/account', '/cart']) expect(before).toContain(`href="${href}"`)
+
+    const bare = draw({
+      showSearch: false,
+      showAccount: false,
+      showCart: false,
+      logoPosition: 'above',
+    })
+    for (const href of ['/search', '/account', '/cart'])
+      expect(bare).not.toContain(`class="header__icon-btn" href="${href}"`)
+    expect(bare).not.toContain('header__cart-link')
+    expect(bare).toContain('header__row--logo-above')
+  })
+
   it('puts curated feature cards and collection images in the dropdowns', () => {
     const settings = headerSettings({})
     const html = renderToStaticMarkup(

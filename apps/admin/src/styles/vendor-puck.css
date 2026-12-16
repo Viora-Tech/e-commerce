@@ -150,6 +150,33 @@
   scrollbar-gutter: auto;
 }
 
+/* One focus ring in the whole editor (Figma 1310:12047, frame 78): 0.125rem in the text colour
+ * with a gap of the same size, on keyboard focus only. It stands in for the ring each control
+ * brings (a coloured one, inside or outside), popovers and dialogs included; text boxes keep
+ * their own border, since a click focuses those visibly too. A Layers row wears it whole. */
+:root:has([data-editor-chrome])
+:is(
+  button,
+  a,
+  summary,
+  [role="button"],
+  [role="switch"],
+  [role="checkbox"],
+  [role="radio"],
+  [role="tab"],
+  [role="slider"]
+):not([data-layer-select]):focus-visible,
+[data-layer-row]:has(> [data-layer-select]:focus-visible) {
+  --ring: transparent;
+  --tw-ring-shadow: 0 0 #0000;
+  outline: 0.125rem solid var(--foreground);
+  outline-offset: 0.125rem;
+}
+
+[data-layer-select]:focus-visible {
+  --tw-ring-shadow: 0 0 #0000;
+}
+
 /* Figma 1228:10743 / 1229:163: a thin solid line around a hovered block, a 2px one around the
  * selected block, in screen pixels at any canvas zoom (`--canvas-zoom`, lib/customize-zoom.ts). */
 [data-puck-overlay] [class*="DraggableComponent-overlay_"] {

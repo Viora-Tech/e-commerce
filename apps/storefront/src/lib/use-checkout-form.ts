@@ -435,6 +435,7 @@ export function useCheckoutForm(input: CheckoutFormInput) {
   const chargedInMarket = offered.some((m) => m.id === payment && m.abroad)
   const { payNow, emiMonthly, payLabel } = payView(payNowPaise, {
     emiMinPaise,
+    emiOffers: input.emiOffers,
     coveredByCards,
     cod: payment === 'cod',
     placeOrder: copy.placeOrder,

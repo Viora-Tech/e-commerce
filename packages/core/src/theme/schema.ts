@@ -75,6 +75,13 @@ export const ColorSchemeSchema = z.object({
   button: hex,
   buttonText: hex,
   accent: hex,
+  /**
+   * Solid buttons in a colour of their own, when `button` is also the colour of links, icons and
+   * small titles and has to be lighter than the button (Waimers' dark pages). Unset: `button`. A theme sets it on
+   * every scheme or on none: a group in a scheme without it would keep the colour around it.
+   */
+  solidButton: hex.optional(),
+  solidButtonText: hex.optional(),
 })
 export type ColorScheme = z.infer<typeof ColorSchemeSchema>
 
@@ -125,6 +132,8 @@ export const ThemeSchema = z.object({
       pageWidth: z.number().int().min(960).max(1920),
       /** Multiplier on the section rhythm (the larger spacing steps). */
       sectionSpacing: z.number().min(0.5).max(1.5),
+      /** False: no section plays its entrance animation. Absent (every older theme): they play. */
+      animations: z.boolean().optional(),
     })
     .default(DEFAULT_LAYOUT),
   buttons: z
@@ -162,6 +171,8 @@ export const ThemeSchema = z.object({
       type: z.enum(['drawer', 'page']),
       /** "Add ₹X more for free shipping", when a shipping rate is free above an amount. */
       freeShippingBar: z.boolean(),
+      /** A note box in the cart drawer and on the cart page; unset is off. */
+      orderNote: z.boolean().optional(),
     })
     .default(DEFAULT_CART),
   /** Theme settings → Social media: the store's profiles, used wherever a section shows socials. */
@@ -181,6 +192,10 @@ export const ThemeSchema = z.object({
     .object({
       logo: MediaRefSchema.nullable(),
       logoWidth: z.number().int().min(60).max(320),
+      /** The logo's width on a phone; unset keeps `logoWidth` there too. */
+      logoWidthPhone: z.number().int().min(60).max(320).optional(),
+      /** Drawn instead of `logo` on dark pages, while dark mode is on; unset keeps the main one. */
+      logoDark: MediaRefSchema.nullable().optional(),
       favicon: MediaRefSchema.nullable(),
     })
     .default(DEFAULT_BRAND),

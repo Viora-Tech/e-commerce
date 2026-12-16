@@ -56,7 +56,7 @@ function visibleSpan(doc: Document, zoom: number): { left: number; right: number
 
 /**
  * The canvas's "+" between sections: move the pointer near the edge between
- * two sections and a thin accent line with a "+" appears there; clicking it
+ * two sections and a thin dark line with a round "+" appears there (Figma frame 52); clicking it
  * opens the Add popover beside it for that exact spot. Drawn as our own layer
  * in the preview (not in Puck's per-section overlay, which unmounts as soon
  * as the pointer leaves its section and would make the "+" unreachable).
@@ -165,10 +165,10 @@ export default function CanvasInsertLine({ document }: CanvasInsertLineProps) {
           exit={{ opacity: 0 }}
           transition={{ duration: reducedMotion ? 0 : 0.15, ease: 'easeOut' }}
           style={{ top: hit.y, left: hit.left, width: hit.width }}
-          // Fixed palette plus the admin accent: this sits over storefront colours.
+          // Fixed palette, the hover outline's dark: this sits over storefront colours.
           className="pointer-events-none fixed z-50 flex h-0 items-center justify-center"
         >
-          <span className="absolute inset-x-0 h-[calc(0.125rem/var(--canvas-zoom,1))] rounded-full bg-[#2c6ecb]" />
+          <span className="absolute inset-x-0 h-[calc(0.125rem/var(--canvas-zoom,1))] rounded-full bg-[#171717] ring-1 ring-white" />
           <button
             ref={buttonRef}
             type="button"
@@ -178,11 +178,10 @@ export default function CanvasInsertLine({ document }: CanvasInsertLineProps) {
             // `!`: the store's unlayered `button` styles beat Tailwind here (#908).
             className={cn(
               UNZOOMED,
-              'pointer-events-auto relative m-0! flex h-6! w-auto! min-w-0! items-center gap-1 rounded-full! border-0! bg-[#2c6ecb]! pr-2.5! pl-1.5! text-xs! leading-none! font-medium! tracking-normal! whitespace-nowrap text-white! normal-case! shadow-md ring-2 ring-white transition-transform duration-150 hover:scale-105 motion-reduce:transition-none',
+              'pointer-events-auto relative m-0! flex size-6.5! min-w-0! items-center justify-center rounded-full! border-0! bg-[#171717]! p-0! text-white! shadow-md ring-1 ring-white transition-transform duration-150 hover:scale-105 motion-reduce:transition-none',
             )}
           >
             <Plus aria-hidden className="size-3.5" />
-            {label}
           </button>
         </motion.div>
       ) : null}

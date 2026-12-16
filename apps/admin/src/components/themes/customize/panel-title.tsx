@@ -21,7 +21,7 @@ export default function PanelTitle({ title, icon, action, size = 'lg' }: PanelTi
   // Render logic
   return (
     <header className="flex min-h-[1.4375rem] shrink-0 items-center gap-2 px-4 pt-4 pb-4">
-      {icon ? <span className="flex shrink-0 items-center text-primary">{icon}</span> : null}
+      {icon ? <span className="flex shrink-0 items-center text-foreground">{icon}</span> : null}
       <h2
         className={cn(
           'min-w-0 flex-1 truncate font-semibold text-foreground',

@@ -4,6 +4,8 @@ export type BlocksHeroBackdropProps = {
   video?: string | undefined
   /** How dark the overlay over the picture is, 0 to 90 (per cent). */
   overlay?: number | undefined
+  /** Load the picture as it nears the screen (a section further down the page). */
+  lazy?: boolean | undefined
 }
 
 /** A plain web link for the video; anything else is dropped. */
@@ -20,7 +22,12 @@ export const hasHeroMedia = (p: BlocksHeroBackdropProps) =>
  * A hero's background: the image, the video over it (muted, looping, never on reduced motion's
  * account a sound), and a dark overlay so the words read. Nothing without a picture.
  */
-export default function BlocksHeroBackdrop({ image, video, overlay }: BlocksHeroBackdropProps) {
+export default function BlocksHeroBackdrop({
+  image,
+  video,
+  overlay,
+  lazy,
+}: BlocksHeroBackdropProps) {
   // Render logic
   const src = videoSrc(video)
   const url = image?.url?.trim() ?? ''
@@ -29,7 +36,14 @@ export default function BlocksHeroBackdrop({ image, video, overlay }: BlocksHero
 
   return (
     <div aria-hidden className="absolute inset-0 overflow-hidden">
-      {url ? <img src={url} alt="" className="size-full object-cover" /> : null}
+      {url ? (
+        <img
+          src={url}
+          alt=""
+          loading={lazy ? 'lazy' : undefined}
+          className="size-full object-cover"
+        />
+      ) : null}
       {src ? (
         <video
           src={src}

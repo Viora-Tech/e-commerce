@@ -68,8 +68,9 @@ export const MAIN_SECTION: Partial<Record<TemplateKind, string>> = {
 
 /** Sections that belong in a group rather than a template. */
 export const GROUP_SECTIONS: Record<SectionGroup, readonly string[]> = {
-  // The Blocks theme's header sections too (`@commerce/blocks` → `blocks-theme-page.tsx`).
-  header: ['AnnouncementBar', 'Header', 'BlocksAnnouncementBar', 'BlocksHeader'],
+  // The Blocks theme's header sections too (`@commerce/blocks` → `blocks-theme-page.tsx`), and the
+  // kit's blank Section in both: a converted theme's announcement bar and newsletter are one.
+  header: ['AnnouncementBar', 'Header', 'BlocksAnnouncementBar', 'BlocksHeader', 'KitSection'],
   footer: [
     'Footer',
     'Newsletter',
@@ -81,6 +82,7 @@ export const GROUP_SECTIONS: Record<SectionGroup, readonly string[]> = {
     'SignupPopup',
     // The Blocks theme's footer, a tree of groups and blocks (`blocks-theme-defaults.ts`).
     'BlocksFooter',
+    'KitSection',
   ],
 }
 
@@ -99,6 +101,8 @@ export const SINGLE_SECTIONS = new Set([
   'BlocksMainCollection',
   'BlocksMainCart',
   'BlocksMainSearch',
+  'BlocksMainArticle',
+  'BlocksMainNotFound',
   'CookieBanner',
 ])
 
@@ -277,12 +281,51 @@ export function stripResolved(data: TemplateData): TemplateData {
 }
 
 /**
+ * Settings a block's `resolveData` works out each time the page loads, beside `resolved`: a stock
+ * count, the tabs' labels from their Tab blocks, the Reviews app's rating. Nobody typed them, so
+ * they never count as a change: before this, opening a page that holds one wrote a draft and said
+ * "Unsaved changes". `@commerce/blocks` test/computed-props checks the list against the blocks.
+ */
+const COMPUTED_PROPS: Record<string, (props: Record<string, unknown>) => readonly string[]> = {
+  BlocksProductGrid: () => ['hasCard'],
+  KitStockCount: () => ['total'],
+  KitTabs: () => ['labels'],
+  KitReviewCards: () => ['reviews'],
+  KitReviewPhotos: () => ['reviews'],
+  KitReviewers: () => ['reviews', 'total'],
+  // A rating typed by hand is the merchant's own.
+  KitRating: (props) => (props.source === 'fixed' ? [] : ['rating', 'count']),
+}
+
+/**
+ * The template without anything its blocks work out on load (only to compare two copies). An empty
+ * list counts as no list: the editor adds `[]` for a slot the saved block has no entry for (the
+ * Menu block's `head` and `foot`), which is nobody's change.
+ */
+export function withoutComputed(data: TemplateData): TemplateData {
+  const strip = (block: StoredBlock): StoredBlock => {
+    const computed = COMPUTED_PROPS[block.type]?.(block.props) ?? []
+    const props = Object.fromEntries(
+      Object.entries(block.props).filter(
+        ([key, value]) => !computed.includes(key) && !(Array.isArray(value) && value.length === 0),
+      ),
+    )
+    return { ...block, props }
+  }
+  const stripped = stripResolved(data)
+  return {
+    ...stripped,
+    content: stripped.content.map((s) => mapNestedBlocks(s, strip) as TemplateSection),
+  }
+}
+
+/**
  * The template as Save would compare it: no resolveData output, and no empty `zones` (the editor
  * always sends `zones: {}`; an imported theme's saved sections have none). Without this, undoing
  * an edit left a draft that differed only by `zones: {}`, and "Unsaved changes" never went away.
  */
 export function comparableTemplate(data: TemplateData): TemplateData {
-  const { zones, ...rest } = stripResolved(data)
+  const { zones, ...rest } = withoutComputed(data)
   return zones && Object.keys(zones).length > 0 ? { ...rest, zones } : rest
 }
 

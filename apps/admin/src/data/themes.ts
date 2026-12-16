@@ -12,16 +12,8 @@ export const themesContent = {
     /** The slim top bar's section name, as Shopify's Online Store page. */
     section: 'Online Store',
     previewStore: 'Preview store',
-    /** The live theme's subtitle: "Glide · Last saved: 25 Nov by Asha". */
-    liveLine: (name: string, saved: string) => `${name} · ${saved}`,
-    editTheme: 'Edit theme',
     /** The live theme card's ⋯ menu (Shopify's has no label on the button). */
     liveActions: 'Live theme actions',
-    /** Shopify's Online Store cards, top to bottom. */
-    draftHeading: 'Draft themes',
-    importMenu: 'Import',
-    importZip: 'Upload zip file',
-    newTheme: 'New',
     discoverHeading: 'Discover themes',
     /** Shopify's "by Shopify" under each Discover tile: who made the preset. */
     presetBy: `by ${siteConfig.brand.name}`,
@@ -35,18 +27,12 @@ export const themesContent = {
       action: 'Try Rollouts',
       learnMore: 'Learn more',
     },
-    /** The ▾ beside a draft's Publish, as Shopify's: rollouts that will publish it. */
-    publishOptions: 'Publish options',
-    noRollouts: 'No rollouts found',
-    createRollout: 'Create rollout',
     /** The line under Discover themes, as Shopify's "Learn more about themes". */
     learnMoreAbout: 'Learn more about',
     learnMoreThemes: 'themes',
     /** The library's read failed (the page shows Try again). */
     loadFailed: 'Could not load themes',
     live: 'Live',
-    lastSaved: (when: string) => `Last saved: ${when.charAt(0).toLowerCase()}${when.slice(1)}`,
-    savedBy: (saved: string, who: string) => `${saved} by ${who}`,
     unsaved: 'Unsaved changes',
     unsavedHelp:
       'Edits in Customize that are not saved yet. Open Customize to save or discard them.',
@@ -72,10 +58,8 @@ export const themesContent = {
     importBody:
       'Upload the theme zip Shopify emails you. It keeps its look and runs on our cart, checkout (UPI, COD, GST) and accounts. Your live theme does not change.',
     importAction: 'Upload theme zip',
-    published: (name: string) => `${name} is now live`,
     duplicated: (name: string) => `Added ${name}`,
     renamed: 'Theme renamed',
-    deleted: 'Theme deleted',
     failed: 'Something went wrong. Try again.',
   },
   /** Online Store › Themes: opt-in section packs (Zero Drift), turned on per theme. */
@@ -184,11 +168,10 @@ export const themesContent = {
     cancel: 'Cancel',
     confirm: 'Save',
   },
+  /** Remove a theme: its title and button are in `themes-page.ts`. */
   deleteDialog: {
-    title: (name: string) => `Delete ${name}?`,
     body: 'The theme and its settings are removed for good. This cannot be undone.',
     cancel: 'Cancel',
-    confirm: 'Delete theme',
   },
   editor: {
     back: 'Back to themes',
@@ -291,65 +274,20 @@ export const themesContent = {
     radius: 'Corner radius',
     preview: 'Add to cart',
   },
-  cards: {
-    ratio: 'Image shape',
-    ratios: { square: 'Square', portrait: 'Portrait', landscape: 'Landscape', natural: 'Natural' },
-    vendor: 'Show vendor',
-    saleBadge: 'Show sale badge',
-    hoverImage: 'Second image on hover',
-    radius: 'Corner radius',
-    style: 'Card style',
-    styles: { standard: 'Standard', minimal: 'Minimal' },
-    rating: 'Show rating',
-    ratingHelp: 'Stars from the Reviews app, on products that have reviews.',
-    quickAdd: 'Show quick add',
-    wishlist: 'Show wishlist',
-  },
-  cart: {
-    type: 'Cart opens as',
-    types: { drawer: 'Drawer', page: 'Cart page' },
-    typeHelp: 'A drawer slides in from the side, so shoppers stay on the page.',
-    freeShippingBar: 'Free shipping bar',
-    freeShippingHelp:
-      'Shows "Add ₹X more for free shipping" when a shipping rate is free above an amount.',
-  },
   css: {
     label: 'Custom CSS',
     placeholder: '.product-card__title { letter-spacing: 0.02em; }',
     limit: (used: number, max: number) =>
       `${used.toLocaleString('en-IN')} of ${max.toLocaleString('en-IN')} characters`,
   },
-  social: {
-    placeholder: 'https://',
-    invalid: 'Enter a full link, starting with https://',
-    platforms: {
-      instagram: 'Instagram',
-      whatsapp: 'WhatsApp',
-      youtube: 'YouTube',
-      facebook: 'Facebook',
-      twitter: 'X (Twitter)',
-      discord: 'Discord',
-    },
-  },
   layout: {
     pageWidth: 'Page width',
     sectionSpacing: 'Section spacing',
     roundedSections: 'Rounded sections',
+    animations: 'Section animations',
+    animationsHelp: 'Off stops every section from animating as it scrolls into view.',
     inputRadius: 'Input corner radius',
     borderWidth: 'Border thickness',
-  },
-  brand: {
-    logo: 'Logo',
-    logoHelp: 'Shows in the storefront header.',
-    logoWidth: 'Logo width',
-    favicon: 'Favicon',
-    faviconHelp: 'A square image, 32 by 32 or larger.',
-    pick: 'Choose image',
-    change: 'Change',
-    remove: 'Remove',
-    pickLogo: 'Choose a logo',
-    pickFavicon: 'Choose a favicon',
-    emptyLibrary: 'No images yet. Upload some under Content › Files.',
   },
   units: {
     px: (n: number) => `${n}px`,

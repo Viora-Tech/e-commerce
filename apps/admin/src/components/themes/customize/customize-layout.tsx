@@ -7,10 +7,8 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import type { ReactNode } from 'react'
 import { useEffect, useState } from 'react'
 import { customizeContent } from '@/data/customize'
-import { themeEditorAppsContent } from '@/data/theme-editor-apps'
 import { useCopy } from '@/hooks/use-copy'
-import { type AskAiRequest, onAskAi } from '@/lib/customize-canvas-events'
-import { CHROME_PANEL } from '@/lib/customize-chrome'
+import { type AskAiRequest, onAskAi, requestRename } from '@/lib/customize-canvas-events'
 import { type CustomizeDoc, MAIN_ZONE, zoneSections } from '@/lib/customize-doc'
 import { anchorOf, InsertContext, type InsertRequest } from '@/lib/customize-insert-context'
 import {
@@ -22,9 +20,15 @@ import {
 import { useCustomizePuck } from '@/lib/customize-puck'
 import type { ResourceKind } from '@/lib/customize-resource'
 import type { EditorKey } from '@/lib/customize-shortcuts'
+import { useEditorTips } from '@/lib/customize-tips'
 import { EditorToolsContext, type VersionBatch } from '@/lib/customize-tools'
 import { EditorViewContext, useEditorViewState } from '@/lib/customize-view'
-import { type CanvasZoom, CanvasZoomContext, DEVICE_PX, fitZoom } from '@/lib/customize-zoom'
+import {
+  type CanvasZoom,
+  CanvasZoomContext,
+  canvasView,
+  type PickedWidth,
+} from '@/lib/customize-zoom'
 import { lastScriptsView, ThemeScriptsViewContext } from '@/lib/theme-scripts-view'
 import { useEditorKeys } from '@/lib/use-editor-keys'
 import { useReopenSettings } from '@/lib/use-reopen-settings'
@@ -33,13 +37,17 @@ import AddSectionAnchored from './add-section-anchored'
 import AiPanel from './ai-panel'
 import AuditPanel from './audit-panel'
 import CustomizeRail from './customize-rail'
+import EditorSidePanel from './editor-side-panel'
+import EditorTips from './editor-tips'
 import FullViewExit from './full-view-exit'
+import InspectorHint from './inspector-hint'
 import PageSettingsPanel from './page-settings-panel'
 import PanelTitle from './panel-title'
 import PanelToggle from './panel-toggle'
 import PhoneBody, { PHONE_CHROME } from './phone-body'
 import SectionInspector from './section-inspector'
 import SectionUrlSync from './section-url-sync'
+import SectionsButton from './sections-button'
 import SectionsTree from './sections-tree'
 import ShortcutsDialog from './shortcuts-dialog'
 import ThemeScriptsFrame from './theme-scripts-frame'
@@ -47,16 +55,6 @@ import VersionHistoryPanel from './version-history-panel'
 import VersionPreview from './version-preview'
 import WhatsNewDialog from './whats-new-dialog'
 
-/**
- * Side panels close by narrowing to nothing (the canvas grows into the room, like a drawer)
- * while their content fades and drifts toward the edge, instead of vanishing in one frame.
- * Width is the one layout property animated here: there is no transform that hands the space
- * back to the canvas.
- */
-const PANEL_SLIDE =
-  'transition-[width] duration-[var(--duration-modal)] ease-drawer motion-reduce:transition-none'
-const PANEL_CONTENT =
-  'transition-[opacity,transform] duration-[var(--duration-popover)] ease-out motion-reduce:transition-none'
 /** The tallest phone screen drawn, in CSS px at 100% (an iPhone's 390 × 844 viewport). */
 const PHONE_SCREEN_PX = 844
 
@@ -77,6 +75,8 @@ type CustomizeLayoutProps = {
   template: TemplateKey
   /** The product, collection or page previewed on the canvas, for Page settings. */
   previewResource: { kind: ResourceKind; id: string | null; title: string | null } | null
+  /** The strip at the top of Layers that changes it. */
+  previewStrip: ReactNode
   /** The AI assistant is on for this store and member (the AI tab can chat). */
   aiEnabled: boolean
   /** The theme being edited, for the AI tab: its name and whether it is live. */
@@ -120,6 +120,7 @@ export default function CustomizeLayout({
   templateLabel,
   template,
   previewResource,
+  previewStrip,
   aiEnabled,
   theme,
   scriptsFrame = null,
@@ -141,10 +142,10 @@ export default function CustomizeLayout({
   const reducedMotion = useReducedMotion()
   const panels = useCopy(customizeContent.panels)
   const [zoomMode, setZoomMode] = useState<CanvasZoom>('fit')
+  const [width, setWidth] = useState<PickedWidth | null>(null)
   // The real store page is the canvas by default; the ⋯ menu can go back to the drawn one.
   const [scripts, setScriptsState] = useState(lastScriptsView.on)
   const [inspector, setInspectorState] = useState(lastScriptsView.inspector)
-  const scriptsCopy = useCopy(themeEditorAppsContent)
   const dispatch = useCustomizePuck((s) => s.dispatch)
   // Only whether something is selected: the whole item changes on every keystroke.
   const hasSelection = useCustomizePuck((s) => s.selectedItem !== null)
@@ -157,6 +158,7 @@ export default function CustomizeLayout({
   const getPuck = useGetPuck()
   // Called later, on a key press, so it can use the handler declared below.
   useEditorKeys((key, e) => handleKey(key, e))
+  const tips = useEditorTips(() => openPanel('sections'))
   // The canvas area's inner size: Fit scales the page into its width, and the frame fills
   // its height.
   const [stage, setStage] = useState<HTMLDivElement | null>(null)
@@ -208,11 +210,20 @@ export default function CustomizeLayout({
     setPanel(next)
     if (!view.left) view.setLeft(true)
   }
-  /** `/` opens Add (leaving full view), `?` the shortcuts dialog (`lib/customize-shortcuts.ts`). */
+  /** `/` opens Add (leaving full view), `?` the shortcuts, Ctrl 0 fits the page, F2 renames. */
   const handleKey = (key: EditorKey, e: KeyboardEvent) => {
     if (key === 'shortcuts') {
       e.preventDefault()
       setShortcuts((open) => !open)
+    } else if (key === 'fitZoom') {
+      e.preventDefault()
+      setZoomMode('fit')
+    } else if (key === 'rename') {
+      const picked = getPuck().selectedItem?.props.id
+      if (!picked) return
+      e.preventDefault()
+      openPanel('sections')
+      requestRename(picked)
     } else if (key === 'addSection') {
       e.preventDefault()
       if (view.full) view.setFull(false)
@@ -249,7 +260,7 @@ export default function CustomizeLayout({
         target={aiTarget}
       />
     ),
-    sections: <SectionsTree templateLabel={templateLabel} />,
+    sections: <SectionsTree templateLabel={templateLabel} preview={previewStrip} />,
     audit: <AuditPanel onOpenTheme={() => setPanel('theme')} />,
     apps,
     theme: settings,
@@ -267,15 +278,14 @@ export default function CustomizeLayout({
   // Shopify's switcher sits in the top bar, which the editor builds: handed over by context.
   const switcher = <CustomizeRail active={panel} onChange={openPanel} />
 
-  // Full view at desktop width lays the page out at the window's own width, edge to edge;
-  // tablet and phone keep their width, centred.
-  const fullBleed = view.full && device === 'desktop' && room.width > 0
-  // At Fit, a desktop page also takes any width past its 1440 px, so the canvas fills the space.
-  const fills = device === 'desktop' && zoomMode === 'fit' && room.width > DEVICE_PX.desktop
-  const devicePx = fullBleed || fills ? room.width : DEVICE_PX[device]
-  const fit = fitZoom(devicePx, room.width)
-  const zoom = fullBleed ? 1 : zoomMode === 'fit' ? fit : zoomMode
-  const zoomState = { zoom, mode: zoomMode, fit, devicePx, setMode: setZoomMode }
+  const { fullBleed, devicePx, zoom } = canvasView({
+    device,
+    picked: width,
+    mode: zoomMode,
+    roomWidth: room.width,
+    full: view.full,
+  })
+  const zoomState = { zoom, mode: zoomMode, devicePx, setMode: setZoomMode, setWidth }
   const scriptsView = scriptsFrame
     ? { on: scripts, setOn: setScripts, inspector, setInspector }
     : null
@@ -306,6 +316,7 @@ export default function CustomizeLayout({
     setCommandOpen,
     openShortcuts: () => setShortcuts(true),
     openWhatsNew: () => setWhatsNew(true),
+    showTips: tips.start,
   }
   // The phone preview sits in a phone body (Figma 1235:311); its rim comes off the screen's
   // height.
@@ -360,44 +371,31 @@ export default function CustomizeLayout({
                       <PanelSwitcherContext value={switcher}>{topBar}</PanelSwitcherContext>
                     )}
                     <div
-                      className={cn('flex min-h-0 flex-1', !view.full && 'border-t border-border')}
+                      className={cn(
+                        'relative flex min-h-0 flex-1',
+                        !view.full && 'border-t border-border',
+                      )}
                     >
-                      <aside
-                        inert={!showLeft}
-                        aria-hidden={!showLeft}
-                        className={cn(
-                          CHROME_PANEL,
-                          PANEL_SLIDE,
-                          showLeft ? 'w-[19rem] border-r border-border' : 'w-0',
-                        )}
-                      >
-                        <div
-                          className={cn(
-                            'flex min-h-0 w-[19rem] flex-1 flex-col',
-                            PANEL_CONTENT,
-                            !showLeft && '-translate-x-3 opacity-0',
-                          )}
-                        >
-                          {title ? <PanelTitle title={title} /> : null}
-                          <AnimatePresence mode="wait" initial={false}>
-                            <motion.div
-                              key={panel}
-                              initial={reducedMotion ? false : { opacity: 0 }}
-                              animate={{ opacity: 1 }}
-                              exit={reducedMotion ? undefined : { opacity: 0 }}
-                              transition={{ duration: reducedMotion ? 0 : 0.15, ease: 'easeOut' }}
-                              className={cn(
-                                'flex min-h-0 flex-1 flex-col',
-                                // AI owns its scroll below a fixed head; every other panel
-                                // scrolls here.
-                                panel === 'ai' ? 'overflow-hidden' : 'overflow-y-auto',
-                              )}
-                            >
-                              {panelContent}
-                            </motion.div>
-                          </AnimatePresence>
-                        </div>
-                      </aside>
+                      <EditorSidePanel side="left" open={showLeft}>
+                        {title ? <PanelTitle title={title} /> : null}
+                        <AnimatePresence mode="wait" initial={false}>
+                          <motion.div
+                            key={panel}
+                            initial={reducedMotion ? false : { opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={reducedMotion ? undefined : { opacity: 0 }}
+                            transition={{ duration: reducedMotion ? 0 : 0.15, ease: 'easeOut' }}
+                            className={cn(
+                              'flex min-h-0 flex-1 flex-col',
+                              // AI owns its scroll below a fixed head; every other panel
+                              // scrolls here.
+                              panel === 'ai' ? 'overflow-hidden' : 'overflow-y-auto',
+                            )}
+                          >
+                            {panelContent}
+                          </motion.div>
+                        </AnimatePresence>
+                      </EditorSidePanel>
                       <main id="main" className="relative flex min-w-0 flex-1 bg-muted">
                         {/* The page is laid out at the device's real width and scaled (CSS transform) to
                 the zoom; the outer box takes the scaled size, so a zoom wider than the space
@@ -416,18 +414,14 @@ export default function CustomizeLayout({
                         </div>
                         {view.full ? null : (
                           <>
-                            <PanelToggle side="left" />
-                            <PanelToggle side="right" />
+                            {showLeft ? null : (
+                              <SectionsButton onOpen={() => openPanel('sections')} />
+                            )}
+                            <PanelToggle side="left" shown={showLeft} />
+                            <PanelToggle side="right" shown={showRight} />
                           </>
                         )}
-                        {storePage && !inspector && !view.full ? (
-                          <p
-                            role="status"
-                            className="pointer-events-none absolute bottom-6 left-1/2 -translate-x-1/2 rounded-full bg-popover px-4 py-2 text-caption text-popover-foreground shadow-popover"
-                          >
-                            {scriptsCopy.inspectorHint}
-                          </p>
-                        ) : null}
+                        {storePage && !inspector && !view.full ? <InspectorHint /> : null}
                         <FullViewExit />
                         {previewing && !view.full ? (
                           <VersionPreview
@@ -437,43 +431,27 @@ export default function CustomizeLayout({
                           />
                         ) : null}
                       </main>
-                      <aside
-                        inert={!showRight}
-                        aria-hidden={!showRight}
-                        data-inspector=""
-                        className={cn(
-                          CHROME_PANEL,
-                          PANEL_SLIDE,
-                          showRight ? 'w-[21.25rem] border-l border-border' : 'w-0',
+                      <EditorSidePanel side="right" open={showRight}>
+                        {versionsOpen ? (
+                          <VersionHistoryPanel
+                            theme={versions.theme}
+                            me={versions.me}
+                            dirty={versions.dirty}
+                            onRestored={versions.onRestored}
+                          />
+                        ) : showScheme ? (
+                          <div ref={setSchemeSlot} className="flex min-h-0 flex-1 flex-col" />
+                        ) : (
+                          <SectionInspector page={templateLabel} />
                         )}
-                      >
-                        <div
-                          className={cn(
-                            'flex min-h-0 w-[21.25rem] flex-1 flex-col',
-                            PANEL_CONTENT,
-                            !showRight && 'translate-x-3 opacity-0',
-                          )}
-                        >
-                          {versionsOpen ? (
-                            <VersionHistoryPanel
-                              theme={versions.theme}
-                              me={versions.me}
-                              dirty={versions.dirty}
-                              onRestored={versions.onRestored}
-                            />
-                          ) : showScheme ? (
-                            <div ref={setSchemeSlot} className="flex min-h-0 flex-1 flex-col" />
-                          ) : (
-                            <SectionInspector page={templateLabel} />
-                          )}
-                        </div>
-                      </aside>
+                      </EditorSidePanel>
                     </div>
                   </div>
                   <AddSectionAnchored request={inserting} onClose={() => setInserting(null)} />
                   <ShortcutsDialog open={shortcuts} onOpenChange={setShortcuts} />
                   <WhatsNewDialog open={whatsNew} onOpenChange={setWhatsNew} />
                   <SectionUrlSync />
+                  {view.full ? null : <EditorTips tips={tips} />}
                 </SchemeEditContext>
               </PanelOpenerContext>
             </InsertContext.Provider>

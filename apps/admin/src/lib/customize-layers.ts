@@ -1,10 +1,8 @@
-import type { TemplateSection } from '@commerce/core/theme'
 import { useSyncExternalStore } from 'react'
-import { sectionName } from './customize-insert'
 import { CANVAS_ZOOM_VAR } from './customize-zoom'
 
 /**
- * Layers panel helpers: the name filter behind its search icon, and the two-way hover link
+ * Layers panel helpers: the two-way hover link
  * between a Layers row and its block on the canvas (copied from the Webflow Navigator):
  * hovering a row outlines the block on the page, hovering the page highlights the row.
  *
@@ -101,42 +99,6 @@ export function installLayerHover(doc: Document): () => void {
     marked?.removeAttribute(HOVER_MARK)
     handleLeave()
   }
-}
-
-/** A Puck slot holds an array of blocks, each `{ type, props: { id } }`. */
-function isBlock(value: unknown): value is TemplateSection {
-  if (!value || typeof value !== 'object') return false
-  const block = value as { type?: unknown; props?: { id?: unknown } }
-  return typeof block.type === 'string' && typeof block.props?.id === 'string'
-}
-
-/** The blocks nested in a section's slots, at any depth. */
-function nestedBlocks(section: TemplateSection): TemplateSection[] {
-  const found: TemplateSection[] = []
-  for (const value of Object.values(section.props)) {
-    if (!Array.isArray(value)) continue
-    for (const item of value) {
-      if (!isBlock(item)) continue
-      found.push(item, ...nestedBlocks(item))
-    }
-  }
-  return found
-}
-
-/**
- * Whether a section stays in the filtered Layers tree: its name, or the name of a block nested
- * in it, holds the search words (any case). An empty search keeps everything.
- */
-export function layerMatches(
-  section: TemplateSection,
-  labelOf: (type: string) => string,
-  query: string,
-): boolean {
-  const words = query.trim().toLowerCase()
-  if (!words) return true
-  return [section, ...nestedBlocks(section)].some((block) =>
-    sectionName(block, labelOf(block.type)).toLowerCase().includes(words),
-  )
 }
 
 /** Long enough for a parent row that just opened (its 0.18 s slide) to have its full height. */

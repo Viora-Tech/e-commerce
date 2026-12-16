@@ -26,7 +26,11 @@ vi.mock('@commerce/core', () => ({
   nextScheduledChange: vi.fn(),
 }))
 vi.mock('@commerce/observability/logging', () => ({ logger: { error: vi.fn() } }))
-vi.mock('./cache-warm', () => ({ scheduleWarm: vi.fn(), WARM_QUIET_MS: 0 }))
+vi.mock('./cache-warm', () => ({
+  beforeWarm: vi.fn(),
+  scheduleWarm: vi.fn(),
+  WARM_QUIET_MS: 0,
+}))
 vi.mock('./market-catalog', () => ({ requestCatalogId: async () => null }))
 
 const transactions = vi.fn()

@@ -33,6 +33,8 @@ export function blocksKitPanels() {
         phoneHeight: L(num(kf.panelsPhone, 80, 800)),
         gap: L(num(kf.gap, 0, 96)),
         grow: L(num(kf.panelsGrow, 1, 8)),
+        // Added later with no default: panels saved before it draw the same.
+        big: L(yesNo(kf.panelsBig)),
       },
       {
         content: [

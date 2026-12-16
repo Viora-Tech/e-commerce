@@ -30,6 +30,10 @@ export type GroupLayoutProps = FlowProps & {
   background?: string | undefined
   radius?: string | number | undefined
   colours?: BlockColours | undefined
+  /** Painted some other way (a colour scheme), so its corners are rounded all the same. */
+  filled?: boolean | undefined
+  /** The corners an empty `radius` means; the theme's own unless the group is a card or panel. */
+  themeRadius?: string | undefined
 }
 
 const rem = (px: number | undefined, max: number): string | undefined =>
@@ -119,6 +123,7 @@ export const BLOCK_COLOUR_KEYS: Record<string, readonly ColourKey[]> = {
   BlocksCardBadge: ['button', 'buttonText'],
   BlocksCardSwatches: ['border'],
   BlocksCardQuickAdd: ['button', 'buttonText'],
+  BlocksCardWishlist: ['button'],
   BlocksProductGallery: ['background'],
   BlocksProductTitle: ['text'],
   BlocksProductPrice: ['text'],
@@ -168,7 +173,8 @@ export const BLOCK_COLOUR_KEYS: Record<string, readonly ColourKey[]> = {
  * A block's colour overrides as the theme tokens they replace, set on the block's own root so
  * everything inside repaints: text sets `--foreground` (and the muted text), the button its
  * `--primary` pair, the input `--input`, a line, pill or border `--border`. Bad or empty values
- * are left out, so the theme's colours show.
+ * are left out, so the theme's colours show. `--button` is the same colour again, for the solid
+ * button of a scheme that has one of its own.
  */
 export function colourVars(colours: BlockColours | undefined): CSSProperties {
   const c = (key: ColourKey) => hexColour(colours?.[key])
@@ -184,9 +190,15 @@ export function colourVars(colours: BlockColours | undefined): CSSProperties {
   const border = c('border') ?? c('line') ?? c('pill')
   if (border) vars['--border'] = border
   const button = c('button')
-  if (button) vars['--primary'] = button
+  if (button) {
+    vars['--primary'] = button
+    vars['--button'] = button
+  }
   const buttonText = c('buttonText')
-  if (buttonText) vars['--primary-foreground'] = buttonText
+  if (buttonText) {
+    vars['--primary-foreground'] = buttonText
+    vars['--button-foreground'] = buttonText
+  }
   const input = c('input')
   if (input) vars['--input'] = input
   return vars as CSSProperties
@@ -205,10 +217,10 @@ export const FOOTER_INNER = {
 
 /**
  * The wide content box (a section group's "Wide" width): at most 1440 px, sides growing with the
- * window from 20 to 40 px, the page box imported themes such as Waimers' use.
+ * window from 20 to 40 px, unless the theme's tokens give it other sizes (`wideVars` in core).
  */
 export const WIDE_INNER = {
-  className: 'w-full max-w-[90rem] px-[clamp(1.25rem,2.5vw,2.5rem)]',
+  className: 'w-full max-w-(--bk-wide,90rem) px-(--bk-wide-sides,clamp(1.25rem,2.5vw,2.5rem))',
   style: { marginInline: 'auto' },
 } as const
 
@@ -249,12 +261,12 @@ export const hexColour = (value: unknown): string | undefined =>
     ? value.trim()
     : undefined
 
-/** A radius override in px; empty (or not a number) keeps the theme's `--radius`. */
-function radiusOf(value: unknown): string {
+/** A radius override in px; empty (or not a number) keeps the theme's. */
+function radiusOf(value: unknown, fallback = 'var(--radius)'): string {
   const n = typeof value === 'number' ? value : Number.parseFloat(String(value ?? ''))
   return Number.isFinite(n) && String(value ?? '').trim() !== ''
     ? `${Number((Math.max(0, Math.min(n, 64)) / 16).toFixed(4))}rem`
-    : 'var(--radius)'
+    : fallback
 }
 
 type Box = { className: string; style: CSSProperties }
@@ -308,7 +320,9 @@ export function groupLayout(p: GroupLayoutProps): { box: Box; inner: Box } {
         maxWidth: rem(p.maxWidth, 2400),
         ...(solid ? { border: `${lineWidth} solid ${borderColour ?? 'var(--border)'}` } : {}),
         ...(background ? { backgroundColor: background } : {}),
-        ...(solid || background ? { borderRadius: radiusOf(p.radius) } : {}),
+        ...(solid || background || p.filled || p.themeRadius
+          ? { borderRadius: radiusOf(p.radius, p.themeRadius) }
+          : {}),
       },
     },
     inner: {
@@ -374,11 +388,24 @@ export function leafBox(p: LeafBoxProps): { real: boolean; style: CSSProperties 
  */
 export const BUTTON = {
   base: 'inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-(--radius)! px-4 text-sm font-medium whitespace-nowrap no-underline transition-[background-color,border-color,color,opacity] disabled:pointer-events-none disabled:opacity-50',
-  default: 'border-0! bg-(--primary)! text-(--primary-foreground)! hover:opacity-90',
+  default:
+    'border-0! bg-(--button,var(--primary))! text-(--button-foreground,var(--primary-foreground))! hover:opacity-90',
+  /** Solid with a light top edge and a glow of its own colour; 3rem tall. */
+  raised:
+    'h-12! border-0! bg-(--button,var(--primary))! bg-[image:linear-gradient(to_bottom,rgb(255_255_255/0.1),transparent)]! px-6! font-semibold! text-(--button-foreground,var(--primary-foreground))! shadow-[inset_0_0.0625rem_0_rgb(255_255_255/0.18),0_0.0625rem_0.125rem_rgb(0_0_0/0.3),0_0.5rem_1.5rem_-0.5rem_color-mix(in_oklab,var(--button,var(--primary))_60%,transparent)] transition-[background-color,translate,scale]! hover:bg-[color-mix(in_oklab,var(--button,var(--primary))_88%,white)]! hover:bg-none! active:scale-[0.97] motion-safe:hover:-translate-y-px',
+  /** Its quiet partner: a faint fill of the text colour inside a hairline. */
+  quiet:
+    'h-12! border-[length:max(1px,var(--border-width))]! border-solid! border-[color-mix(in_srgb,var(--foreground)_15%,transparent)]! bg-[color-mix(in_srgb,var(--foreground)_5%,transparent)]! px-6! font-semibold! text-(--foreground)! transition-[background-color,translate,scale]! hover:bg-[color-mix(in_srgb,var(--foreground)_10%,transparent)]! active:scale-[0.97] motion-safe:hover:-translate-y-px',
   // The edge is the text colour at 40%, at least 1px wide: `--border` is a hairline meant for
   // dividers and vanished on a muted section, and a theme with no border width left a bare link.
   outline:
     'border-[length:max(1px,var(--border-width))]! border-solid! border-[color-mix(in_oklab,var(--foreground)_40%,transparent)]! bg-transparent! text-(--foreground)! hover:bg-[color-mix(in_oklab,var(--foreground)_8%,transparent)]!',
+  /** Ink on the page and its outline; the pointer swaps the two. */
+  dark: 'border! border-solid! border-(--foreground)! bg-(--foreground)! text-(--background)! hover:bg-transparent! hover:text-(--foreground)!',
+  line: 'border! border-solid! border-(--foreground)! bg-transparent! text-(--foreground)! hover:bg-(--foreground)! hover:text-(--background)!',
+  large: 'h-14! px-6!',
+  caps: 'font-(family-name:--font-heading)! uppercase! tracking-[0.01em]!',
+  glow: 'shadow-[0_1.125rem_3.125rem_-1rem_color-mix(in_oklab,var(--primary)_92%,transparent)]',
   link: 'h-auto border-0! bg-transparent! px-0 text-(--foreground)! underline-offset-4 hover:underline',
 }
 
@@ -406,6 +433,33 @@ export const HEADING_SIZE = {
   h5: 'text-xs leading-normal uppercase tracking-wide',
   h6: 'text-xs leading-normal',
   p: 'text-sm leading-relaxed font-normal',
+}
+/** A paragraph's other sizes, from a Text block's Size. */
+export const TEXT_LOOK = {
+  normal: '',
+  lead: 'text-base leading-normal font-normal',
+  /** As `lead` with more air between the lines, for a paragraph of several. */
+  reading: 'text-base leading-[1.6] font-normal',
+  caption: 'text-xs leading-normal font-normal tracking-[0.08em] uppercase',
+  /** A short name in the heading font's capitals, at paragraph size. */
+  label:
+    'font-(family-name:--font-heading) text-sm leading-normal font-medium tracking-[0.01em] uppercase',
+  /** A lighter, slightly larger `eyebrow`. */
+  overline:
+    'font-(family-name:--font-heading) text-xs leading-normal font-medium tracking-[0.12em] uppercase',
+  /** Small print, as written. */
+  small: 'text-xs leading-normal font-normal',
+  compact: 'text-sm leading-normal font-normal [&_strong]:font-semibold!',
+  /** One line of an announcement bar. */
+  ticker: 'text-xs leading-normal font-medium tracking-[0.08em] uppercase',
+  /** The same line as it is typed. */
+  tickerPlain: 'text-xs leading-normal font-medium',
+  /** A small card's name in the heading font's capitals, and the line under it. */
+  cardTitle:
+    'font-(family-name:--font-heading) text-[0.9375rem] leading-normal font-bold tracking-[0.02em] uppercase',
+  cardText: 'text-[0.8125rem] leading-normal font-normal',
+  eyebrow:
+    'font-(family-name:--font-heading) text-[0.6875rem] leading-normal font-semibold tracking-[0.12em] uppercase',
 }
 export type TypePreset = keyof typeof HEADING_SIZE
 export const presetOf = (value: unknown, fallback: TypePreset): TypePreset =>
@@ -451,8 +505,47 @@ export type SectionGroupProps = Pick<
    * keeps the saved order on a phone.
    */
   reverse?: boolean | undefined
-  paddingTop?: number | undefined
-  paddingBottom?: number | undefined
+  paddingTop?: SectionPadding | undefined
+  paddingBottom?: SectionPadding | undefined
+}
+
+/** A section's top or bottom padding in px: one number everywhere, or a value per screen size. */
+export type SectionPadding =
+  | number
+  | { mobile?: number | undefined; tablet?: number | undefined; desktop?: number | undefined }
+
+const PADDING_SIDE = {
+  top: {
+    className: 'pt-(--bk-pt) md:pt-(--bk-pt-md) lg:pt-(--bk-pt-lg)',
+    prop: 'paddingTop',
+    name: '--bk-pt',
+  },
+  bottom: {
+    className: 'pb-(--bk-pb) md:pb-(--bk-pb-md) lg:pb-(--bk-pb-lg)',
+    prop: 'paddingBottom',
+    name: '--bk-pb',
+  },
+} as const
+
+/**
+ * One side of a section's padding. A number is the inline style it always was; per screen size it
+ * is a class reading one variable per breakpoint, each falling back to the smaller screen's.
+ */
+function sectionPadding(value: SectionPadding | undefined, side: 'top' | 'bottom'): Box {
+  const { className, prop, name } = PADDING_SIDE[side]
+  if (typeof value !== 'object' || value === null)
+    return { className: '', style: { [prop]: rem(value, 240) } }
+  const mobile = value.mobile ?? 0
+  const tablet = value.tablet ?? mobile
+  const desktop = value.desktop ?? tablet
+  return {
+    className,
+    style: {
+      [name]: rem(mobile, 240) ?? '0rem',
+      [`${name}-md`]: rem(tablet, 240) ?? '0rem',
+      [`${name}-lg`]: rem(desktop, 240) ?? '0rem',
+    } as CSSProperties,
+  }
 }
 
 /**
@@ -463,7 +556,11 @@ export type SectionGroupProps = Pick<
  */
 export function sectionLayout(p: SectionGroupProps): { outer: Box; inner: Box } {
   const page = p.contentWidth !== 'full' && p.contentWidth !== 'wide'
-  const padding = { paddingTop: rem(p.paddingTop, 240), paddingBottom: rem(p.paddingBottom, 240) }
+  const top = sectionPadding(p.paddingTop, 'top')
+  const bottom = sectionPadding(p.paddingBottom, 'bottom')
+  const padding = { ...top.style, ...bottom.style }
+  const box = p.contentWidth === 'wide' ? WIDE_INNER : FOOTER_INNER
+  const width = page || p.contentWidth === 'wide' ? box.className : 'w-full'
   const inner = [
     'flex',
     DIRECTION[directionOf(p)],
@@ -475,11 +572,10 @@ export function sectionLayout(p: SectionGroupProps): { outer: Box; inner: Box } 
   const gap = rem(p.gap, 240)
   const flow = flowExtras(p, directionOf(p), gap)
   return {
-    outer: page
-      ? { className: FOOTER_INNER.className, style: { ...FOOTER_INNER.style, ...padding } }
-      : p.contentWidth === 'wide'
-        ? { className: WIDE_INNER.className, style: { ...WIDE_INNER.style, ...padding } }
-        : { className: 'w-full', style: padding },
+    outer: {
+      className: [width, top.className, bottom.className].filter(Boolean).join(' '),
+      style: width === 'w-full' ? padding : { ...box.style, ...padding },
+    },
     inner: {
       className: [...inner, flow.className].filter(Boolean).join(' '),
       style: { gap, ...flow.style },

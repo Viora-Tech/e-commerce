@@ -37,6 +37,7 @@ function setup() {
     setCommandOpen: vi.fn(),
     openShortcuts: vi.fn(),
     openWhatsNew: vi.fn(),
+    showTips: vi.fn(),
   }
   const props = {
     pages: [{ key: 'product' as const, suffix: '' }],

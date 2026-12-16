@@ -21,9 +21,11 @@ import { errorText } from '@/lib/api-errors'
 type CreateMenuDialogProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** Made from somewhere else (the theme editor): stay here with it instead of opening it. */
+  onCreated?: ((menu: { id: string; handle: string }) => void) | undefined
 }
 
-export default function CreateMenuDialog({ open, onOpenChange }: CreateMenuDialogProps) {
+export default function CreateMenuDialog({ open, onOpenChange, onCreated }: CreateMenuDialogProps) {
   // Hooks
   const { create: copy } = useCopy(menusContent)
   const router = useRouter()
@@ -38,7 +40,8 @@ export default function CreateMenuDialog({ open, onOpenChange }: CreateMenuDialo
       const m = await api.navigation.save({ title, handle: handle || slugify(title), items: [] })
       if (!m) throw new Error(copy.failed)
       onOpenChange(false)
-      router.push(`/content/menus/${m.id}`)
+      if (onCreated) onCreated(m)
+      else router.push(`/content/menus/${m.id}`)
     } catch (err) {
       toast.error(errorText(err, copy.failed))
     } finally {

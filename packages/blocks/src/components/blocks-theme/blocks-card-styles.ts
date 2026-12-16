@@ -31,8 +31,38 @@ export const CARD_SLOT: Record<CardLayout, string> = {
   over: 'relative isolate flex min-w-0 flex-1 flex-col justify-end gap-2 overflow-hidden p-4 text-white [--foreground:#fff] [--muted-foreground:rgb(255_255_255/0.8)] [&_[data-card-media]]:absolute! [&_[data-card-media]]:inset-0 [&_[data-card-media]]:-z-10 [&_[data-card-media]]:aspect-auto! [&_[data-card-media]]:rounded-none! after:pointer-events-none after:absolute after:inset-0 after:-z-[5] after:bg-linear-to-t after:from-black/70 after:via-black/20 after:to-transparent',
 }
 
+/**
+ * A card as tall as its neighbours in the row: it fills its grid cell and its last block sits at
+ * the bottom, so prices and buttons line up. `!important`: the base reset (`* { margin: 0 }`) is
+ * outside Tailwind's layers.
+ */
+export const CARD_EVEN = { root: 'flex-1', slot: 'flex-1 [&>*:last-child]:mt-auto!' }
+
+/**
+ * Photos shot on white, blended into the card's own panel (an imported theme's card colour when
+ * it has one): white times the panel is the panel, so only the product shows.
+ */
+export const MEDIA_BLEND =
+  'bg-(--color-card-media,var(--muted))! [&_img]:size-full! [&_img]:max-w-none! [&_img]:[mix-blend-mode:var(--card-media-blend,multiply)]'
+
+/** A thumbnail: the whole picture, small, on white. */
+export const MEDIA_PLATE =
+  'size-11! shrink-0 rounded-xl! bg-white! md:size-13! in-data-film-corner:size-14! md:in-data-film-corner:size-14! [&_img]:object-contain!'
+
+/** The film strip: pictures side by side, a whole one per step, and dots on a dark pill. */
+export const STRIP = {
+  frame:
+    'absolute inset-0 transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none',
+  pill: 'pointer-events-none absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-[rgb(17_17_19/0.72)] px-2.5 py-[0.4375rem]',
+  dot: 'h-[0.4375rem] w-[0.4375rem] rounded-full bg-white/40 transition-[width,background-color] duration-200',
+  dotOn: 'h-[0.4375rem] w-5 rounded-full bg-white transition-[width,background-color] duration-200',
+}
+
 export const MEDIA = {
-  box: 'relative block w-full overflow-hidden bg-(--muted) [&_img]:absolute [&_img]:inset-0 [&_img]:size-full [&_img]:object-cover',
+  // `size-full!`: an imported theme's own `img { height: auto }` left pictures that are not square
+  // short of their box.
+  box: 'relative block w-full overflow-hidden bg-(--muted) [&_img]:absolute [&_img]:inset-0 [&_img]:size-full! [&_img]:object-cover',
+  line: 'border-[length:var(--border-width,0.0625rem)]! border-solid border-(--border)! bg-(--background)!',
   zoom: '[&_img]:transition-transform [&_img]:duration-500 [&_img]:ease-(--ease-out) group-hover/card:[&_img]:scale-[1.04]',
   second:
     'opacity-0 transition-opacity duration-300 ease-(--ease-out) group-hover/card:opacity-100 motion-reduce:transition-none',
@@ -47,8 +77,12 @@ export const TITLE = {
   base: 'm-0! font-(family-name:--font-body)! font-medium! leading-snug! tracking-normal! text-(--foreground) underline-offset-4 group-hover/card:underline',
   // The title is the card's link: its box stretches over the whole card (Quick add sits above).
   link: 'text-inherit after:absolute after:inset-0 after:z-[1] after:content-[""]',
+  linkAiry: 'tracking-[0.01em]!',
+  headingFont: 'font-(family-name:--font-heading)! font-semibold!',
   vendor: 'text-xs text-(--muted-foreground)',
   sizes: { small: 'text-sm!', medium: 'text-base!', large: 'text-lg!' },
+  // Room for two lines whether or not the second is used, so the rows under it line up.
+  reserve: 'min-h-[2.7em]',
   lines: { one: 'line-clamp-1', two: 'line-clamp-2', all: '' },
 }
 
@@ -56,6 +90,18 @@ export const TITLE = {
 export const PRICE = {
   base: '[&_.price]:flex! [&_.price]:flex-wrap! [&_.price]:items-baseline! [&_.price]:gap-x-2! [&_.price]:m-0! [&_.price__current]:font-(family-name:--font-body)! [&_.price__current]:font-medium! [&_.price__current]:text-(--foreground)! [&_.price__compare]:text-(--muted-foreground)! [&_.price__save]:hidden!',
   noCompare: '[&_.price__compare]:hidden!',
+  status: 'text-xs text-(--muted-foreground)',
+  statusRow:
+    'flex items-baseline gap-1 [&_.price>:first-child]:text-xs! [&_.price>:first-child]:font-normal! [&_.price>:first-child]:text-(--muted-foreground)!',
+  // By place, not by name: Tailwind reads the `__` of `price__badge` in a variant as spaces.
+  headingFont:
+    '[&_.price>:first-child]:font-(family-name:--font-heading)! [&_.price--on-sale>:first-child]:font-semibold!',
+  // One line always: price, compare at (left out on a phone) and the share saved on a tint.
+  saving:
+    '[&_.price]:flex-nowrap! [&_.price]:items-center! [&_.price]:gap-x-1.5! md:[&_.price]:gap-x-2! [&_.price]:overflow-hidden! [&_.price>:first-child]:whitespace-nowrap! [&_.price>:first-child]:text-sm! [&_.price>:first-child]:leading-normal! md:[&_.price>:first-child]:text-[0.9375rem]! [&_.price>:nth-child(2)]:whitespace-nowrap! [&_.price>:nth-child(2)]:text-[0.8125rem]! max-md:[&_.price>:nth-child(2)]:hidden! [&_.price>.badge]:m-0! [&_.price>.badge]:inline-flex! [&_.price>.badge]:h-5! [&_.price>.badge]:items-center! [&_.price>.badge]:rounded-full! [&_.price>.badge]:border-0! [&_.price>.badge]:bg-[color-mix(in_srgb,var(--primary)_14%,transparent)]! [&_.price>.badge]:px-1! md:[&_.price>.badge]:px-1.5! [&_.price>.badge]:py-0! [&_.price>.badge]:font-(family-name:--font-heading)! [&_.price>.badge]:text-[0.625rem]! md:[&_.price>.badge]:text-[0.6875rem]! [&_.price>.badge]:font-semibold! [&_.price>.badge]:whitespace-nowrap! [&_.price>.badge]:text-(--primary)!',
+  // Longer selectors than `saving`, so they win whatever order Tailwind writes them in.
+  roomy:
+    '[&_.price.price]:flex-wrap! [&_.price.price]:gap-2! [&_.price.price>:first-child]:text-base! [&_.price.price>:nth-child(2)]:inline! [&_.price.price>:nth-child(2)]:text-sm! [&_.price.price>.badge.badge]:ml-1! [&_.price.price>.badge.badge]:h-6! [&_.price.price>.badge.badge]:px-2! [&_.price.price>.badge.badge]:text-xs!',
   sizes: {
     small: '[&_.price__current]:text-sm! [&_.price__compare]:text-xs!',
     medium: '[&_.price__current]:text-base! [&_.price__compare]:text-sm!',
@@ -69,8 +115,27 @@ export const RATING = {
   row: 'flex items-center gap-1.5 text-xs text-(--muted-foreground)',
   stars: 'relative inline-flex text-(--muted-foreground)/40',
   fill: 'absolute inset-y-0 left-0 inline-flex overflow-hidden text-(--foreground)',
+  accentFill: 'absolute inset-y-0 left-0 inline-flex overflow-hidden text-(--primary)',
+  value: 'text-sm font-medium text-(--foreground)',
   star: 'size-3.5 shrink-0',
 }
+
+/** A stock badge on its own ground, so it reads on a light or a dark photo: one look per state. */
+export const PLATE = {
+  position: 'absolute top-3 left-3 z-[2]',
+  base: 'inline-flex h-6 items-center rounded-full px-2 font-(family-name:--font-heading) text-xs uppercase',
+  soldOut:
+    'bg-white/95 font-normal tracking-[0.01em] text-[#6b6b6e] shadow-[inset_0_0_0_1px_rgb(31_31_33/0.1)]',
+  preorder:
+    'gap-1.5 bg-[rgb(17_17_19/0.78)] font-semibold tracking-[0.04em] text-white shadow-[inset_0_0_0_1px_rgb(255_255_255/0.14)]',
+  low: 'bg-(--primary) font-semibold tracking-[0.01em] text-(--background) shadow-[0_1px_6px_rgb(31_31_33/0.22)]',
+  soon: 'bg-(--primary) font-semibold tracking-[0.01em] text-(--background)',
+  dot: 'size-1.5 rounded-full bg-[#a78bfa]',
+}
+
+/** The heart in the picture's corner. It fills once saved (`aria-pressed`). */
+export const WISHLIST =
+  'group/heart absolute! top-2 right-2 z-[3] grid size-8 cursor-pointer place-items-center rounded-full! border-0! bg-white/90! p-0! text-[#1f1f21]! transition-transform duration-200 active:scale-90'
 
 export const BADGE_POSITION = {
   corner: 'absolute top-2 left-2 z-[2]',
@@ -90,6 +155,10 @@ export const SWATCH = {
 }
 
 export const QUICK_ADD = {
+  // The shopper's own words for the button; the dark look inverts under the pointer.
+  dark: 'border! border-solid! border-(--foreground)! bg-(--foreground)! text-(--background)! hover:bg-(--background)! hover:text-(--foreground)!',
+  tall: 'h-12! px-4! text-xs!',
+  caps: 'font-(family-name:--font-heading)! uppercase! tracking-[0.01em]!',
   // Above the title's stretched link, so a click adds instead of opening the product.
   wrap: 'relative z-[2]',
   fill: 'w-full',

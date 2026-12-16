@@ -28,10 +28,20 @@ describe('editorKeyOf', () => {
     expect(press('k')).toBeNull()
   })
 
+  it('fits the page to the window on Ctrl or ⌘ + 0', () => {
+    expect(press('0', { ctrl: true })).toBe('fitZoom')
+    expect(press('0')).toBeNull()
+  })
+
   it('opens Add on / and the shortcuts on ?', () => {
     expect(press('/')).toBe('addSection')
     expect(press('?', { shift: true })).toBe('shortcuts')
     expect(press('/', { ctrl: true })).toBeNull()
+  })
+
+  it('renames the picked section on F2', () => {
+    expect(press('F2')).toBe('rename')
+    expect(press('F2', { ctrl: true })).toBeNull()
   })
 
   it('switches device on 1, 2 and 3 alone', () => {

@@ -262,6 +262,20 @@ const ISLANDS = `(function () {
       localStorage.setItem('wc_ad_click', JSON.stringify({ fbclid: fb, at: Date.now(), landingUrl: u.toString() }));
     } catch (e) {}
   }
+  // The kept ad landing for the visit beacon, after a yes to both (components/analytics/visit-beacon.tsx).
+  function keptLanding(consent) {
+    if (!consent.analytics || !consent.marketing) return null;
+    try {
+      var v = JSON.parse(localStorage.getItem('wc_ad_click') || 'null');
+      var age = v ? Date.now() - v.at : NaN;
+      return v && typeof v.landingUrl === 'string' && age > -60000 && age <= 604800000 ? { url: v.landingUrl, at: v.at } : null;
+    } catch (e) { return null; }
+  }
+  function sendVisit(kept) {
+    var body = { href: location.href, referrer: document.referrer };
+    if (kept) body.adClick = kept;
+    send('/api/beacon', body);
+  }
   function apply(consent) {
     adClick(consent);
     if (c.umami && (consent ? consent.analytics : !c.umami.waitForConsent)) {
@@ -277,8 +291,12 @@ const ISLANDS = `(function () {
     }
     if (!consent) return;
     if (consent.analytics) {
+      var kept = keptLanding(consent);
+      // A yes to marketing after the visit was sent: once more, with the kept landing.
+      if (kept && done.visit) once('ad-visit', function () { sendVisit(kept); });
       once('visit', function () {
-        send('/api/beacon', { href: location.href, referrer: document.referrer });
+        if (kept) done['ad-visit'] = true;
+        sendVisit(kept);
         document.addEventListener('click', discoveryClick, { capture: true, passive: true });
       });
       idle(function () {

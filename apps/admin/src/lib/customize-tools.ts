@@ -24,6 +24,8 @@ export type EditorTools = {
   openShortcuts: () => void
   /** The "What's new" dialog (the ⋯ menu, Ctrl K). */
   openWhatsNew: () => void
+  /** The three first-visit tips again (frame 77). */
+  showTips: () => void
 }
 
 const NONE: EditorTools = {
@@ -35,6 +37,7 @@ const NONE: EditorTools = {
   setCommandOpen: () => undefined,
   openShortcuts: () => undefined,
   openWhatsNew: () => undefined,
+  showTips: () => undefined,
 }
 
 export const EditorToolsContext = createContext<EditorTools>(NONE)

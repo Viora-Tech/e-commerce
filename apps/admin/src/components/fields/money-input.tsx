@@ -55,6 +55,8 @@ export default function MoneyInput({
         type="number"
         inputMode="decimal"
         min={0}
+        // Without it the browser takes whole rupees only and stops the form at 6608.54.
+        step="any"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         disabled={disabled}

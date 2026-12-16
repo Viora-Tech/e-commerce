@@ -1,8 +1,13 @@
 'use client'
 
-import { createContext, use } from 'react'
+import { type ComponentType, createContext, use } from 'react'
 import type { AddToCart, BuyNow } from '../../store-actions'
-import type { ProductDetail } from '../../types'
+import type { NotifyMeFormProps, ProductDetail } from '../../types'
+
+/** The Back in stock app's signup form and its settings for one product. */
+export type ProductNotify = Omit<NotifyMeFormProps, 'variantId'> & {
+  Form: ComponentType<NotifyMeFormProps>
+}
 
 export type PdpVariant = ProductDetail['variants'][number]
 
@@ -25,8 +30,12 @@ export type ProductScope = {
   addToCart?: AddToCart | undefined
   buyNow?: BuyNow | undefined
   editing: boolean
+  /** Inside a Product block, which asks for its product itself when none is chosen. */
+  chosen?: boolean | undefined
   /** The product's real rating (Reviews app, else the imported one); null without reviews. */
   rating: { rating: number; count: number } | null
+  /** Set when a sold out product can take names for its return (a Product block's only). */
+  notify?: ProductNotify | undefined
 }
 
 const noop = () => undefined

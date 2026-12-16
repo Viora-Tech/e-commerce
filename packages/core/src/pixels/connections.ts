@@ -18,7 +18,7 @@ import { decryptSecret, encryptSecret } from '../secrets'
 import { isMetaPixelId, MAX_PIXELS_PER_STORE, PIXEL_EVENTS, PURCHASE_TRIGGERS } from './client'
 import { hashUserData } from './hash'
 import { PIXELS_APP_ID } from './jobs'
-import { bumpDay, upsertLogRow } from './log'
+import { bumpDay, upsertLogRow, withSkipReason } from './log'
 import { buildMetaEvent, type FetchLike, matchedOf, sendMetaEvents, verifyPixelToken } from './meta'
 
 class PixelError extends CommerceError {}
@@ -335,13 +335,13 @@ export async function listPixelLog(tx: StoreTx, filter: z.infer<typeof PixelLogF
       .offset(filter.offset),
     tx.select({ n: count() }).from(pixelEventLog).where(where),
   ])
-  return { rows, total: total?.n ?? 0 }
+  return { rows: rows.map(withSkipReason), total: total?.n ?? 0 }
 }
 
 export async function getPixelLog(tx: StoreTx, id: string) {
   const [r] = await tx.select().from(pixelEventLog).where(eq(pixelEventLog.id, id))
   if (!r) throw new PixelError('PIXEL_EVENT_NOT_FOUND', 'That event is no longer in the log')
-  return r
+  return withSkipReason(r)
 }
 
 /** The last `days` days: events sent, purchases sent, failures, and skips for no consent. */

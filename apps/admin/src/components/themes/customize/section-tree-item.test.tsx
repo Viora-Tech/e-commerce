@@ -4,7 +4,12 @@ import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { customizeContent } from '@/data/customize'
+import { requestRename } from '@/lib/customize-canvas-events'
+import { CHROME_ROW_SELECTED } from '@/lib/customize-chrome'
+import { copyBlock } from '@/lib/customize-clipboard'
 import { getLayerHover, setLayerHover } from '@/lib/customize-layers'
+import { type LiquidBlockFocus, LiquidBlocksContext } from '@/lib/customize-theme-context'
+import { StorageScopeContext } from '@/lib/storage-scope'
 import SectionTreeItem from './section-tree-item'
 
 const tree = customizeContent.tree
@@ -48,6 +53,9 @@ const motion = vi.hoisted(() => ({ scrollToSection: vi.fn(), deleteWithCollapse:
 vi.mock('@/lib/customize-canvas-motion', () => motion)
 // Its own tests cover the add popover; the save dialog talks to the API.
 vi.mock('./add-section-popover', () => ({ default: () => null }))
+vi.mock('./copy-to-pages-dialog', () => ({
+  default: ({ name }: { name: string }) => <div role="dialog">copy {name}</div>,
+}))
 vi.mock('./save-section-dialog', () => ({
   default: ({ defaultName }: { defaultName: string }) => <div role="dialog">{defaultName}</div>,
 }))
@@ -140,7 +148,7 @@ describe('SectionTreeItem', () => {
       { title: 'New slide', _key: 'slides-2' },
     ])
     await user.click(screen.getByRole('button', { name: tree.blockMore('Summer') }))
-    await user.click(await screen.findByRole('menuitem', { name: tree.removeBlock('Summer') }))
+    await user.click(await screen.findByRole('menuitem', { name: tree.removeItem }))
     // Unkeyed here (a doc loaded through normalizeDoc always has keys), so it is keyed afresh.
     expect(replaced().props.slides).toEqual([{ title: 'Winter', _key: 'slides-0' }])
   })
@@ -186,12 +194,81 @@ describe('SectionTreeItem', () => {
     )
   })
 
+  it('copies a whole section of the page to other pages, never a header one (frame 88)', async () => {
+    const user = setup()
+    await user.click(screen.getByRole('button', { name: tree.more('Hero') }))
+    await user.click(await screen.findByRole('menuitem', { name: tree.copyToPages }))
+    expect(screen.getByRole('dialog').textContent).toBe('copy Hero')
+    document.body.innerHTML = ''
+    setup(hero(), { group: 'header', zone: 'root:header' })
+    await user.click(screen.getByRole('button', { name: tree.more('Hero') }))
+    expect(await screen.findByRole('menuitem', { name: tree.saveAsSection })).toBeTruthy()
+    expect(screen.queryByRole('menuitem', { name: tree.copyToPages })).toBeNull()
+  })
+
   it('a locked section can be renamed but not duplicated, saved or removed', async () => {
     const user = setup(hero(), { locked: true })
     await user.click(screen.getByRole('button', { name: tree.more('Hero') }))
     expect(await screen.findByRole('menuitem', { name: tree.rename })).toBeTruthy()
     for (const name of [tree.duplicateItem, tree.saveAsSection, tree.removeItem])
       expect(screen.queryByRole('menuitem', { name })).toBeNull()
+  })
+
+  it('an emptied name goes back to the type, with the keys shown under the box', async () => {
+    const user = setup(hero({ _name: 'Diwali banner' }))
+    await user.dblClick(screen.getByRole('button', { name: tree.select('Diwali banner') }))
+    expect(screen.getByText(tree.renameHint)).toBeTruthy()
+    await user.clear(screen.getByRole('textbox', { name: tree.renameLabel('Diwali banner') }))
+    await user.keyboard('{Enter}')
+    expect(replaced().props._name).toBeUndefined()
+    expect(screen.queryByText(tree.renameHint)).toBeNull()
+  })
+
+  it('F2 renames the picked row, also when its row shows only afterwards', () => {
+    act(() => requestRename('hero-1'))
+    setup(hero(), { selected: true })
+    expect(screen.getByRole('textbox', { name: tree.renameLabel('Hero') })).toBeTruthy()
+  })
+
+  it('offers "Paste after" only with a copied section that may go there', async () => {
+    const scope = { storeId: 's1', userId: 'u1' }
+    const user = userEvent.setup()
+    const row = (section: TemplateSection) => (
+      <StorageScopeContext.Provider value={scope}>
+        <SectionTreeItem
+          section={section}
+          zone="root:default-zone"
+          group={null}
+          index={2}
+          count={4}
+          label="Hero"
+          selected={false}
+          locked={false}
+          handle={null}
+          isNew={false}
+        />
+      </StorageScopeContext.Provider>
+    )
+    render(row(hero()))
+    const more = () => screen.getByRole('button', { name: tree.more('Hero') })
+    const paste = () => screen.queryByRole('menuitem', { name: tree.pasteAfter })
+    await user.click(more())
+    await screen.findByRole('menuitem', { name: tree.rename })
+    expect(paste()).toBeNull()
+    await user.keyboard('{Escape}')
+
+    copyBlock(scope, { type: 'MainProduct', props: { id: 'main' } } as TemplateSection)
+    await user.click(more())
+    await screen.findByRole('menuitem', { name: tree.rename })
+    expect(paste()).toBeNull()
+    await user.keyboard('{Escape}')
+
+    copyBlock(scope, { type: 'RichText', props: { id: 'text' } } as TemplateSection)
+    await user.click(more())
+    await user.click(await screen.findByRole('menuitem', { name: tree.pasteAfter }))
+    expect(dispatch).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'insert', componentType: 'RichText' }),
+    )
   })
 
   it('offers "Move out" only for a block nested in a container', async () => {
@@ -214,5 +291,49 @@ describe('SectionTreeItem', () => {
     expect(row.className).toContain('bg-muted/60 text-foreground')
     act(() => setLayerHover('other', 'canvas'))
     expect(row.className).not.toContain('bg-muted/60 text-foreground')
+  })
+
+  describe('one filled row', () => {
+    const filled = () =>
+      [...document.querySelectorAll('div')]
+        .filter((el) => CHROME_ROW_SELECTED.split(' ').every((c) => el.classList.contains(c)))
+        .map((el) => el.querySelector('[aria-current="true"]')?.getAttribute('aria-label'))
+
+    function withFocus(focus: LiquidBlockFocus | null) {
+      const props = { zone: 'root:default-zone', group: null, index: 2, count: 4, label: 'Hero' }
+      return (
+        <LiquidBlocksContext.Provider value={{ fields: null, focus, setFocus: () => {} }}>
+          <SectionTreeItem
+            section={hero({
+              slides: [
+                { title: 'Summer', _key: 'a' },
+                { title: 'Winter', _key: 'b' },
+              ],
+            })}
+            {...props}
+            selected
+            locked={false}
+            handle={null}
+            isNew={false}
+          />
+        </LiquidBlocksContext.Provider>
+      )
+    }
+
+    it('fills only the picked item, then only the section on the way back', () => {
+      const { rerender } = render(withFocus({ sectionId: 'hero-1', blockId: 'b' }))
+      expect(filled()).toEqual([tree.selectBlock('Winter')])
+      rerender(withFocus(null))
+      expect(filled()).toEqual([tree.select('Hero')])
+    })
+
+    it('hands the fill back to the section when the item is gone', () => {
+      render(withFocus({ sectionId: 'hero-1', blockId: 'deleted' }))
+      expect(filled()).toEqual([tree.select('Hero')])
+    })
+
+    it('never uses the accent the merchant picked for the admin', () => {
+      expect(CHROME_ROW_SELECTED).not.toContain('primary')
+    })
   })
 })

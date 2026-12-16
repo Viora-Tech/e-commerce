@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { customizeContent } from '@/data/customize'
@@ -15,7 +16,6 @@ vi.mock('@/components/media/media-pick-dialog', () => ({
     </button>
   ),
 }))
-vi.mock('./image-focal-preview', () => ({ default: () => null }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }))
 
 const copy = customizeContent.image
@@ -42,7 +42,7 @@ describe('ImageField drop upload', () => {
     )
     render(<Harness />)
     const file = new File(['x'], 'pad.png', { type: 'image/png' })
-    const target = screen.getByText(copy.drop).closest('div.relative') as HTMLElement
+    const target = screen.getByText(copy.dropHint).closest('div.relative') as HTMLElement
     await act(async () => {
       fireEvent.drop(target, { dataTransfer: { files: [file] } })
     })
@@ -67,5 +67,52 @@ describe('ImageField replace', () => {
     render(<Harness start={old} />)
     fireEvent.click(screen.getByText('pick'))
     expect(latest).toMatchObject({ url: 'https://cdn.x/new.webp', alt: '' })
+  })
+})
+
+describe('ImageField menu', () => {
+  const filled = { url: 'https://cdn.x/a.webp', alt: 'Red pad', focal: { x: 30, y: 60 } }
+  const choose = async (name: string) => {
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: copy.more }))
+    await user.click(await screen.findByRole('menuitem', { name }))
+    return user
+  }
+
+  it('has no alt box until there is a picture', () => {
+    render(<Harness />)
+    expect(screen.queryByLabelText(copy.alt)).toBeNull()
+    expect(screen.getByRole('button', { name: copy.select })).toBeTruthy()
+  })
+
+  it('moves the focal point in its dialog and keeps it only on Save', async () => {
+    render(<Harness start={filled} />)
+    let user = await choose(copy.focal)
+    const ring = () => screen.getByRole('button', { name: /Focal point at/ })
+    ring().focus()
+    await user.keyboard('{ArrowRight}')
+    expect(latest.focal).toEqual({ x: 30, y: 60 })
+    await user.click(screen.getByRole('button', { name: copy.focalCancel }))
+    expect(latest.focal).toEqual({ x: 30, y: 60 })
+
+    user = await choose(copy.focal)
+    ring().focus()
+    await user.keyboard('{ArrowRight}')
+    await user.click(screen.getByRole('button', { name: copy.focalSave }))
+    expect(latest.focal).toEqual({ x: 35, y: 60 })
+  })
+
+  it('back to the centre drops the focal point', async () => {
+    render(<Harness start={filled} />)
+    const user = await choose(copy.focal)
+    await user.click(screen.getByRole('button', { name: copy.focalReset }))
+    await user.click(screen.getByRole('button', { name: copy.focalSave }))
+    expect(latest).toEqual({ url: filled.url, alt: 'Red pad' })
+  })
+
+  it('Alt text puts the cursor in the alt box', async () => {
+    render(<Harness start={filled} />)
+    await choose(copy.alt)
+    await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText(copy.alt)))
   })
 })

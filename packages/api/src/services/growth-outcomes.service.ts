@@ -1,4 +1,4 @@
-import { notTestOrder } from '@commerce/core'
+import { countsAsOrder, newMoney, notTestOrder } from '@commerce/core'
 import type { StoreTx } from '@commerce/db'
 import {
   automationWorkflow,
@@ -44,7 +44,12 @@ export type OutcomeOrder = {
   discountKey: string | null
 }
 
-const counted = and(ne(order.status, 'draft'), ne(order.status, 'cancelled'), notTestOrder)
+const counted = and(
+  ne(order.status, 'draft'),
+  ne(order.status, 'cancelled'),
+  notTestOrder,
+  countsAsOrder,
+)
 
 const keyOf: Record<OutcomeKind, (o: OutcomeOrder) => string | null> = {
   campaigns: (o) => o.campaignId,
@@ -96,7 +101,7 @@ function topKey(items: Map<string, number>): [string, number] | null {
 async function outcomeOrders(tx: StoreTx, from: Date, to: Date): Promise<OutcomeOrder[]> {
   const rows = await tx
     .select({
-      totalPaise: order.totalPaise,
+      totalPaise: newMoney(order.totalPaise),
       campaignId: sql<string | null>`${order.attribution}->>'campaignId'`,
       automationId: sql<string | null>`${order.attribution}->>'automationId'`,
       linkId: sql<string | null>`${order.attribution}->>'linkId'`,

@@ -19,13 +19,20 @@ const doc = {
 } as unknown as CustomizeDoc
 
 describe('the Theme scripts frame state', () => {
-  it('lists imported sections by group with Shopify section ids, ours left out', () => {
-    const zones = designFrameZones(doc, {})
+  it('lists sections by group: imported ones by Shopify section id, ours by name only', () => {
+    const zones = designFrameZones(doc, {}, {}, () => 'Rich text')
     expect(Object.keys(zones)).toEqual(['header-group', 'template', 'footer-group'])
     expect(zones.template?.map((s) => s.id)).toEqual([
       expect.stringMatching(/^template--\d+__hero$/),
+      'ours',
       expect.stringMatching(/^template--\d+__faq$/),
     ])
+    expect(zones.template?.[1]).toEqual({
+      id: 'ours',
+      placement: null,
+      name: 'Rich text',
+      locked: false,
+    })
     expect(zones['header-group']?.[0]?.id).toMatch(/^sections--\d+__header$/)
   })
 
@@ -38,7 +45,7 @@ describe('the Theme scripts frame state', () => {
       blockId: 'slide_1',
     })
     expect(focused?.blockId).toBe('slide_1')
-    expect(designFrameSelection(doc, {}, 'ours', null)).toBeNull()
+    expect(designFrameSelection(doc, {}, 'gone', null)).toBeNull()
     expect(puckIdForSection(doc, {}, sel?.sectionId ?? '')).toBe('LiquidSection-faq')
     expect(puckIdForSection(doc, {}, 'nope')).toBeNull()
   })
@@ -59,5 +66,25 @@ describe('the Theme scripts frame state', () => {
     ])
     const id = sectionIdForPuck(named, {}, 'LiquidSection-faq')
     expect(id).toMatch(/__faq$/)
+  })
+
+  it('selects our own section, and the block inside it, as on our own themes', () => {
+    const kit = {
+      type: 'KitSection',
+      props: { id: 'kit', content: [{ type: 'BlocksText', props: { id: 'words' } }] },
+    }
+    const mixed = { ...doc, content: [liquid('hero'), kit] } as unknown as CustomizeDoc
+    expect(designFrameSelection(mixed, {}, 'kit', null)).toEqual({
+      sectionId: 'kit',
+      blockId: null,
+    })
+    expect(designFrameSelection(mixed, {}, 'words', null)).toEqual({
+      sectionId: 'kit',
+      blockId: 'words',
+    })
+    // Back from the page: a click on either, and the toolbar's action on the block.
+    expect(puckIdForSection(mixed, {}, 'kit')).toBe('kit')
+    expect(puckIdForSection(mixed, {}, 'words')).toBe('words')
+    expect(sectionIdForPuck(mixed, {}, 'kit')).toBe('kit')
   })
 })

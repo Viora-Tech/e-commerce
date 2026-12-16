@@ -24,7 +24,10 @@ describe('ColourPicker (frame 32)', () => {
   it('offers the theme colours as dots, once each', () => {
     const onChange = vi.fn()
     render(<ColourPicker value="#000000" onChange={onChange} />)
-    expect(screen.getAllByRole('button')).toHaveLength(4)
+    const dots = screen.getAllByRole('button')
+    expect(dots).toHaveLength(4)
+    // Ten equal columns, as many as the most dots, so the last one never wraps to a second line.
+    expect(dots[0]?.parentElement?.className).toContain('grid-cols-10')
     fireEvent.click(screen.getByRole('button', { name: copy.pickColour('#6E33D9') }))
     expect(onChange).toHaveBeenCalledWith('#6E33D9')
   })

@@ -6,6 +6,8 @@ import { cardProductOf, useCardScope } from './blocks-card-scope'
 import { SWATCH } from './blocks-card-styles'
 
 type BlocksCardSwatchesProps = {
+  /** In the store's page inside the editor: this block's id, so a click or outline finds it. */
+  blockId?: string | undefined
   /** In the theme editor (a hint shows outside a card). */
   editing?: boolean | undefined
   /** The most dots before "+N". */
@@ -35,6 +37,7 @@ export const swatchColour = (value: string): string | null => {
 
 /** The product's colours as small dots (its colour option's values), up to a set number. */
 export default function BlocksCardSwatches({
+  blockId,
   editing = false,
   max = 5,
   size = 'small',
@@ -56,7 +59,12 @@ export default function BlocksCardSwatches({
   const dot = `${SWATCH.dot} ${SWATCH.sizes[size] ?? SWATCH.sizes.small} ${SWATCH.shapes[shape] ?? SWATCH.shapes.circle}`
 
   return (
-    <div className={SWATCH.row} role="img" aria-label={copy.swatches.label(values.join(', '))}>
+    <div
+      data-block-id={blockId}
+      className={SWATCH.row}
+      role="img"
+      aria-label={copy.swatches.label(values.join(', '))}
+    >
       {shown.map((value) => {
         const colour = swatchColour(value)
         return (

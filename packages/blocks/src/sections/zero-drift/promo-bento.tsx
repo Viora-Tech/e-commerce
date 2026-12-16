@@ -2,7 +2,7 @@ import PromoBento from '../../components/sections/zero-drift/promo-bento'
 import type { PromoTileView } from '../../components/sections/zero-drift/promo-tile'
 import { promoBentoContent as copy } from '../../data/zero-drift/promo-bento'
 import { defaultSectionSettings } from '../../section-settings'
-import { type Frame, framed, type Image, imageField, noImage } from '../framed'
+import { type Frame, framed, type Image, imageField, noImage, videoField } from '../framed'
 import { inlineText } from '../inline-fields'
 import type { ZeroDriftLoaders } from './loaders'
 
@@ -86,7 +86,7 @@ export function promoBentoSection(loaders: ZeroDriftLoaders) {
             label: "Product handle (borrows this product's photo and link)",
           },
           image: imageField('Image (overrides the collection and product)'),
-          videoUrl: { type: 'text', label: 'Video link (a short muted loop, overrides the image)' },
+          videoUrl: videoField('Video (a short muted loop, overrides the image)', 'file'),
           imageFit: { type: 'select', label: 'Image fit', options: copy.fits },
           textTheme: { type: 'select', label: 'Text colour', options: copy.textThemes },
           showText: {

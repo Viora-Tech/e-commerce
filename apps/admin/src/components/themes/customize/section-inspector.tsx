@@ -1,12 +1,13 @@
 'use client'
 
-import { SINGLE_SECTIONS } from '@commerce/core/theme'
+import { SINGLE_SECTIONS, type TemplateSection } from '@commerce/core/theme'
 import { AiIcon, Copy, Eye, EyeOff } from '@commerce/ui/icons'
 import { Puck } from '@puckeditor/core'
 import { motion, useReducedMotion } from 'motion/react'
 import type { MouseEvent } from 'react'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
+import { blockApp } from '@/lib/customize-app-blocks'
 import { requestAskAi } from '@/lib/customize-canvas-events'
 import { deleteWithCollapse } from '@/lib/customize-canvas-motion'
 import { type CustomizeDoc, FOOTER_ZONE, HEADER_ZONE } from '@/lib/customize-doc'
@@ -16,6 +17,9 @@ import { useCustomizePuck } from '@/lib/customize-puck'
 import { sectionHandle } from '@/lib/customize-section-kinds'
 import { findBlock, locateBlock, slotOwner } from '@/lib/customize-slots'
 import { useLiquidBlocks } from '@/lib/customize-theme-context'
+import AppBlockHead from './app-block-head'
+import AppEmbedIcon from './app-embed-icon'
+import HeaderLogoNote from './header-logo-note'
 import ImportedSectionNote from './imported-section-note'
 import InspectorEmpty from './inspector-empty'
 import InspectorHead, { type InspectorAction } from './inspector-head'
@@ -24,6 +28,7 @@ import ItemBlockInspector from './item-block-inspector'
 import LiquidBlockInspector from './liquid-block-inspector'
 import PoliciesSourceNote from './policies-source-note'
 import SectionIcon from './section-icon'
+import ShowOnField from './show-on-field'
 
 type SectionInspectorProps = {
   /** The open template's name ("Home page"), for the "Template · Home page" line. */
@@ -68,16 +73,20 @@ export default function SectionInspector({ page }: SectionInspectorProps) {
     if (located)
       dispatch({ type: 'duplicate', sourceIndex: located.index, sourceZone: located.zone })
   }
-  const handleToggleHidden = () => {
-    const located = selected ? locateBlock(data, selected.props.id) : null
-    const block = selected ? findBlock(data, selected.props.id) : null
+  const handleProps = (props: TemplateSection['props']) => {
+    const located = locateBlock(data, props.id)
+    const block = findBlock(data, props.id)
     if (!located || !block) return
     dispatch({
       type: 'replace',
       destinationIndex: located.index,
       destinationZone: located.zone,
-      data: { ...block, props: { ...block.props, _hidden: block.props._hidden !== true } },
+      data: { ...block, props },
     })
+  }
+  const handleToggleHidden = () => {
+    const block = selected ? findBlock(data, selected.props.id) : null
+    if (block) handleProps({ ...block.props, _hidden: block.props._hidden !== true })
   }
 
   // Early returns
@@ -121,6 +130,7 @@ export default function SectionInspector({ page }: SectionInspectorProps) {
       : located?.zone === FOOTER_ZONE
         ? copy.context.footer
         : copy.context.template(page)
+  const app = blockApp(selected.type)
   const locked = SINGLE_SECTIONS.has(selected.type)
   const hidden = selected.props._hidden === true
   const help = liquidType ? '' : (addCopy.descriptions[selected.type] ?? '')
@@ -157,16 +167,22 @@ export default function SectionInspector({ page }: SectionInspectorProps) {
           title={label}
           tooltip={[context, help].filter(Boolean).join(' · ') || undefined}
           icon={
-            // The type's glyph before the name, as in Shopify (no tinted tile).
-            <SectionIcon
-              type={selected.type}
-              handle={sectionHandle(selected)}
-              className="size-4 shrink-0"
-            />
+            // An app block shows its app's logo; else the type's glyph, as in Shopify (no tile).
+            app ? (
+              <AppEmbedIcon appId={app.id} size={20} />
+            ) : (
+              <SectionIcon
+                type={selected.type}
+                handle={sectionHandle(selected)}
+                className="size-4 shrink-0"
+              />
+            )
           }
           actions={actions}
           onClose={handleClose}
-        />
+        >
+          {app ? <AppBlockHead app={app} /> : null}
+        </InspectorHead>
         {liquidType ? <ImportedSectionNote sectionType={liquidType} place="top" /> : null}
         {liquidType ? <PoliciesSourceNote names={[liquidType, label]} /> : null}
         {hasFields ? (
@@ -180,6 +196,15 @@ export default function SectionInspector({ page }: SectionInspectorProps) {
           </div>
         )}
         {liquidType ? <ImportedSectionNote sectionType={liquidType} place="bottom" /> : null}
+        {selected.type === 'Header' ? <HeaderLogoNote /> : null}
+        {/* The page needs its main section; an imported theme's draws its own markup. */}
+        {locked || liquidType ? null : (
+          <ShowOnField
+            props={(findBlock(data, selected.props.id) ?? selected).props}
+            fields={component?.fields as Record<string, unknown> | undefined}
+            onChange={handleProps}
+          />
+        )}
       </div>
       {locked ? null : (
         <InspectorRemove

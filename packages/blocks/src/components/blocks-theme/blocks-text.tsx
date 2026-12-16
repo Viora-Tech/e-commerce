@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import RichCopy from '../rich-copy'
-import { BK, HEADING_SIZE, presetOf, type TypePreset } from './blocks-theme-styles'
+import { BK, HEADING_SIZE, presetOf, TEXT_LOOK, type TypePreset } from './blocks-theme-styles'
 
 export type BlocksTextProps = {
   id?: string | undefined
@@ -8,21 +8,38 @@ export type BlocksTextProps = {
   body: ReactNode | object
   /** Typography preset; Paragraph (muted body copy, the footer's tagline) by default. */
   preset?: TypePreset | undefined
-  /** Paragraph colour: soft (the muted text colour, the default) or full (the text colour). */
-  tone?: 'muted' | 'full' | undefined
+  /** Paragraph colour: soft (the muted text colour, the default), the text colour the accent or a mix. */
+  tone?: 'muted' | 'full' | 'accent' | 'tint' | undefined
+  /** A paragraph's size: larger, small spaced capitals, or smaller bold ones. */
+  look?: keyof typeof TEXT_LOOK | undefined
+  /** A small dot in its colour before the words, breathing slowly. */
+  dot?: boolean | undefined
+}
+
+const DOT =
+  "flex items-center gap-2 before:size-1.5 before:shrink-0 before:rounded-full before:bg-current before:content-[''] motion-safe:before:animate-[pulse_2.6s_ease-in-out_infinite]"
+
+const TONE = {
+  muted: '',
+  full: 'text-(--foreground)',
+  accent: 'text-(--primary)',
+  /** The text colour with a third of the accent in it. */
+  tint: 'text-[color-mix(in_oklab,var(--primary)_35%,var(--foreground))]',
 }
 
 /** Rich text in the theme's body font; a heading preset draws it in the heading font. */
-export default function BlocksText({ id, body, preset, tone }: BlocksTextProps) {
+export default function BlocksText({ id, body, preset, tone, look, dot }: BlocksTextProps) {
   // Render logic
   const type = presetOf(preset, 'p')
-  const look =
-    type === 'p'
-      ? `${HEADING_SIZE.p} ${tone === 'full' ? 'text-(--foreground)' : BK.muted}`
-      : `${BK.heading} ${HEADING_SIZE[type]}`
+  const paragraph = (look && TEXT_LOOK[look]) || HEADING_SIZE.p
+  const colour = (tone && TONE[tone]) || BK.muted
+  const classes = type === 'p' ? `${paragraph} ${colour}` : `${BK.heading} ${HEADING_SIZE[type]}`
 
   return (
-    <div data-block-id={id} className={`${look} [&_a]:underline [&_p]:m-0 [&_p+p]:mt-2`}>
+    <div
+      data-block-id={id}
+      className={`${classes} [&_a]:underline [&_p]:m-0 [&_p+p]:mt-2${dot ? ` ${DOT}` : ''}`}
+    >
       <RichCopy value={body} />
     </div>
   )

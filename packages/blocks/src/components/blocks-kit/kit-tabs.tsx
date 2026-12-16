@@ -1,5 +1,8 @@
 import { asSlot, cx } from '../../slot-types'
+import KitLater from './kit-later'
 import KitTabsControls from './kit-tabs-controls'
+import type { LaterLoader } from './later'
+import { laterFrom } from './later-slot'
 
 export type KitTabsProps = {
   id?: string | undefined
@@ -8,26 +11,49 @@ export type KitTabsProps = {
   /** The tabs' labels in order, filled from the Tab blocks when the page resolves. */
   labels?: string[] | undefined
   alignment: 'left' | 'center'
-  look: 'pills' | 'underline'
+  look: 'pills' | 'underline' | 'outline'
+  /** Space between the buttons and the tab, px. */
+  gap?: number | undefined
+  /** The chosen tab's cards rise in one after the other. */
+  enter?: boolean | undefined
+  /** The storefront's loader: the other tabs' products come later (`./later.ts`). */
+  load?: LaterLoader | undefined
   editing?: boolean | undefined
 }
 
 /**
  * A tabs group: a row of tab buttons over its Tab blocks, one shown at a time. The server draws
- * the first tab only (no jump when the page goes live); every tab stays in the page's markup, and
- * a small client part (the buttons) shows the chosen one.
+ * the first tab only (no jump when the page goes live), and a small client part (the buttons)
+ * shows the chosen one. With a loader, tabs that hold products come just before they are opened.
  */
-export default function KitTabs({ id, content, labels = [], alignment, look }: KitTabsProps) {
+export default function KitTabs({
+  id,
+  content,
+  labels = [],
+  alignment,
+  look,
+  gap = 24,
+  enter = false,
+  load,
+}: KitTabsProps) {
   // Render logic
   const Content = asSlot(content)
+  const spacing = gap === 24 ? {} : { style: { gap: `${gap / 16}rem` } }
 
-  return (
-    <div data-block-id={id} className="flex flex-col gap-6">
-      <KitTabsControls labels={labels} alignment={alignment} look={look} />
+  const parts = (
+    <>
+      <KitTabsControls labels={labels} alignment={alignment} look={look} enter={enter} />
       <Content
         className={cx('flex flex-col', '[&>*:not(:first-child)]:hidden')}
         minEmptyHeight={96}
+        {...(load ? { later: laterFrom(1) } : {})}
       />
+    </>
+  )
+
+  return (
+    <div data-block-id={id} className="flex flex-col gap-6" {...spacing}>
+      {load ? <KitLater load={load}>{parts}</KitLater> : parts}
     </div>
   )
 }

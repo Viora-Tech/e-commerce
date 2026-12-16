@@ -1,5 +1,6 @@
 import type { ComponentConfig, Fields } from '@puckeditor/core'
-import type { ReactNode } from 'react'
+import type { ComponentType, ReactNode } from 'react'
+import type { LaterLoader } from '../components/blocks-kit/later'
 import EditorOverlay from '../components/editor-overlay'
 import SectionCustomCss from '../components/section-custom-css'
 import type { NewsletterAction } from '../components/sections/newsletter'
@@ -14,7 +15,13 @@ import {
   sectionSettingsField,
 } from '../section-settings'
 import type { AddToCart, BuyNow } from '../store-actions'
-import type { BlocksBrowseView, BlocksCartView, ProductDetail } from '../types'
+import type {
+  BlocksArticleView,
+  BlocksBrowseView,
+  BlocksCartView,
+  NotifyMeFormProps,
+  ProductDetail,
+} from '../types'
 import { SCHEMES } from './framed'
 import { inlineText } from './inline-fields'
 import { mainProductDefaults, mainProductFields, showHide as yesNo } from './main-product-settings'
@@ -62,6 +69,12 @@ export type SectionMetadata = {
   liquid?: { fields: Record<string, Fields> } | undefined
   newsletterAction?: NewsletterAction | undefined
   /**
+   * Draws blocks of this page on the server when a shopper is about to see them: a Tabs group's
+   * other tabs, a Carousel's other slides (`components/blocks-kit/later.ts`). Unset in the editor
+   * and on pages whose blocks read the page's own product or listing: everything is drawn at once.
+   */
+  loadLater?: LaterLoader | undefined
+  /**
    * The store page is drawn inside Customize's canvas (the Theme scripts frame): blocks may show
    * editor-only hints, such as a Menu block with no menu picked. Never set on the live store.
    */
@@ -74,6 +87,8 @@ export type SectionMetadata = {
    * it wants, e.g. "Notify me" added outside a product page.
    */
   appBlockContext?: Record<string, unknown> | undefined
+  /** The Back in stock app's signup form, for a Product block's sold out product. */
+  NotifyMe?: ComponentType<NotifyMeFormProps> | undefined
   /**
    * The product being viewed, on a product template (the storefront product route, or
    * the Customize canvas previewing a product). Product sections (tabs, specs, size
@@ -85,6 +100,8 @@ export type SectionMetadata = {
    * theme's collection and search blocks; set by those routes only.
    */
   browseView?: BlocksBrowseView | undefined
+  /** The open blog post, for the Blocks theme's blog post blocks; set by that route only. */
+  articleView?: BlocksArticleView | undefined
   /** The shopper's cart for the Blocks theme's cart page blocks; set by the cart route only. */
   cartView?: BlocksCartView | undefined
   /** Changes a cart line's quantity (0 removes it): the storefront's own cart action. */

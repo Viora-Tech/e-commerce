@@ -21,12 +21,35 @@ export const BUILD_PARTS = [
       'KitCarousel',
       'KitMarquee',
       'KitTabs',
+      'KitTabsHeading',
+      'KitSlideNumber',
       'KitAccordion',
       'KitPanels',
+      'KitMosaic',
+      'KitOrbit',
+      'KitHeadline',
+      'KitBrandTile',
+      'KitUnbox',
+      'KitPosts',
+      'KitSocialPost',
+      'KitProduct',
+      'KitProductPicture',
+      'KitProductLink',
     ],
   },
-  { id: 'proof', types: ['KitRating', 'KitReviewCards', 'KitStat', 'KitStockCount'] },
-  { id: 'frames', types: ['KitForm', 'KitPopup', 'KitSticky'] },
+  {
+    id: 'proof',
+    types: [
+      'KitRating',
+      'KitReviewCards',
+      'KitReviewers',
+      'KitReviewPhotos',
+      'KitReviewWrite',
+      'KitStat',
+      'KitStockCount',
+    ],
+  },
+  { id: 'frames', types: ['KitMarketPicker', 'KitDropdown', 'KitForm', 'KitPopup', 'KitSticky'] },
 ] as const satisfies readonly { id: string; types: readonly string[] }[]
 
 export type BuildPartId = (typeof BUILD_PARTS)[number]['id']
@@ -63,7 +86,7 @@ export const PICKER_GROUPS = [
     types: ['CollectionList', 'CollectionGrid', 'CategoryPanels', 'DropsTeaser', 'DropReveal'],
   },
   // One group for the sections a page template is built around: the Blocks theme's main product,
-  // collection, cart and search sections (`BLOCKS_PICKER_LEADS`), then other themes' older
+  // collection, cart, search, blog post and 404 sections (`BLOCKS_PICKER_LEADS`), then other themes' older
   // product-page sections. It may hold more than 8.
   {
     id: 'pageSections',
@@ -153,10 +176,12 @@ export const BLOCKS_PICKER_LEADS: Partial<Record<(typeof PICKER_GROUPS)[number][
       'BlocksMainCollection',
       'BlocksMainCart',
       'BlocksMainSearch',
+      'BlocksMainArticle',
+      'BlocksMainNotFound',
     ],
     promo: ['BlocksAnnouncementBar', 'BlocksImageWithText', 'BlocksSaleBanner', 'BlocksMultirow'],
     text: ['BlocksFeatures', 'BlocksRichText'],
-    engage: ['BlocksNewsletter', 'BlocksFaq', 'BlocksContactForm'],
+    engage: ['BlocksNewsletter', 'BlocksFaq', 'BlocksContactForm', 'BlocksMorePosts'],
     story: ['BlocksTestimonials'],
     logos: ['BlocksLogoList'],
     media: ['BlocksVideo'],
@@ -221,10 +246,17 @@ export function pickerGroups(available: readonly string[]): PickerGroup[] {
 }
 
 /** Templates built around one main section: their "+" opens Page sections. */
-const PAGE_TEMPLATES: ReadonlySet<string> = new Set(['product', 'collection', 'cart', 'search'])
+const PAGE_TEMPLATES: ReadonlySet<string> = new Set([
+  'product',
+  'collection',
+  'cart',
+  'search',
+  'article',
+  'not_found',
+])
 
 /**
- * The group to open (the only one open) for a "+": a product, collection, cart or search page
+ * The group to open (the only one open) for a "+": a product, collection, cart, search, blog post or 404 page
  * wants its page sections, the top of any other page a hero, anywhere else what is new.
  */
 export function likelyGroup(template: string | null, index: number): PickerGroupId {

@@ -27,6 +27,10 @@ type FieldLike = {
   arrayFields?: Record<string, FieldLike> | undefined
   objectFields?: Record<string, FieldLike> | undefined
   getItemSummary?: ((item: Record<string, unknown>, index?: number) => string) | undefined
+  /** A slot's blocks by type. */
+  allow?: readonly string[] | undefined
+  /** A slot of one kind of block: its add row's words ("Add row"), which adds one at once. */
+  addLabel?: string | undefined
 }
 
 /** One slot of a block, as the tree lists it. */
@@ -37,6 +41,8 @@ type SlotZone = {
   /** What the tree calls it: the slot's label, or its array item's summary ("Column 2"). */
   label: string
   items: TemplateSection[]
+  /** A slot that takes one kind of block and names its add row (`addLabel`). */
+  add?: { type: string; label: string } | undefined
 }
 
 const blocksIn = (value: unknown): TemplateSection[] =>
@@ -66,6 +72,9 @@ export function slotZones(
           propPath: path,
           label: itemLabel ?? field.label ?? key,
           items: blocksIn(value[key]),
+          ...(field.addLabel && field.allow?.length === 1 && field.allow[0]
+            ? { add: { type: field.allow[0], label: field.addLabel } }
+            : {}),
         })
       } else if (field.type === 'array' && field.arrayFields && Array.isArray(value[key])) {
         ;(value[key] as Record<string, unknown>[]).forEach((item, i) => {

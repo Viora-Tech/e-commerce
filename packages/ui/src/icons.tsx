@@ -54,6 +54,8 @@ import {
   ChatGptIcon as HugeChatGptIcon,
   CircleDashedIcon as HugeCircleDashedIcon,
   ClaudeIcon as HugeClaudeIcon,
+  ClipboardIcon as HugeClipboardIcon,
+  ClipboardPasteIcon as HugeClipboardPasteIcon,
   CoffeeIcon as HugeCoffeeIcon,
   ColorPickerIcon as HugeColorPickerIcon,
   CopilotIcon as HugeCopilotIcon,
@@ -122,6 +124,7 @@ import {
   Clock01Icon as PhClock,
   Compass01Icon as PhCompass,
   HeadphonesIcon as PhHeadphones,
+  FavouriteIcon as PhHeart,
   Image02Icon as PhImages,
   LockIcon as PhLock,
   ComputerIcon as PhMonitor,
@@ -194,6 +197,8 @@ export const FileText_ = defineIcon(HugeFile01Icon, 'FileText', 'duotone')
 export { FileText_ as FileText }
 export const FileEdit = defineIcon(HugeFileEditIcon, 'FileEdit', 'duotone')
 export const FileBarChart = defineIcon(HugeAnalytics02Icon, 'FileBarChart', 'duotone')
+export const Clipboard = defineIcon(HugeClipboardIcon, 'Clipboard')
+export const ClipboardPaste = defineIcon(HugeClipboardPasteIcon, 'ClipboardPaste')
 export const ClipboardList = defineIcon(HugeTask01Icon, 'ClipboardList', 'duotone')
 export const History = defineIcon(HugeWorkHistoryIcon, 'History', 'duotone')
 export const ListTree = defineIcon(TreeStructure, 'ListTree', 'duotone')
@@ -222,6 +227,7 @@ export const TrendingUp = defineIcon(HugeChartUpIcon, 'TrendingUp', 'duotone')
 
 /* Brand marks (sources, channels, WhatsApp actions, sign-in): the real logos in their colours. */
 export {
+  DiscordLogo,
   FacebookLogo,
   GoogleLogo,
   InstagramLogo,
@@ -399,6 +405,7 @@ export const MapPinLineIcon = defineIcon(MapPinLine, 'MapPinLineIcon')
 export const WarningIcon = defineIcon(Warning, 'WarningIcon')
 /** Rating stars (Content types "Rating" field); pass `weight="fill"` for a chosen star. */
 export const StarIcon = defineIcon(PhStar, 'StarIcon')
+export const HeartIcon = defineIcon(PhHeart, 'HeartIcon')
 export const StarHalfIcon = defineIcon(PhStarHalf, 'StarHalfIcon', 'fill')
 
 /** Semantic map for new code. */

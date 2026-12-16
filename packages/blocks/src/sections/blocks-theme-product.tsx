@@ -18,11 +18,13 @@ import BlocksProductProvider from '../components/blocks-theme/blocks-product-pro
 import BlocksSectionFrame, {
   type BlocksSectionFrameProps,
 } from '../components/blocks-theme/blocks-section-frame'
+import { blocksThemeContent } from '../data/blocks-theme'
 import { blocksProductContent as pc } from '../data/blocks-theme-product'
 import { withImageVariants } from '../image-variants'
 import {
   block,
   C,
+  designId,
   isEditing,
   L,
   leafDefaults,
@@ -84,18 +86,28 @@ function productLeaves(): Configs {
               ['square', pc.fields.square],
               ['portrait', pc.fields.portrait],
               ['natural', pc.fields.natural],
+              ['wide', pc.fields.wide],
             ]),
           ),
           zoom: C(yesNo(pc.fields.zoom)),
+          framed: L(yesNo(pc.fields.framed)),
           ...leafLayout(false),
         },
       },
-      { layout: 'thumbnails', ratio: 'square', zoom: true, ...leafDefaults(false), width: 'fill' },
-      ({ puck, layout, ratio, zoom }) => (
+      {
+        layout: 'thumbnails',
+        ratio: 'square',
+        zoom: true,
+        framed: false,
+        ...leafDefaults(false),
+        width: 'fill',
+      },
+      ({ puck, layout, ratio, zoom, framed }) => (
         <BlocksPdpGallery
           layout={layout as GalleryLayout}
           ratio={ratio as GalleryRatio}
           zoom={zoom !== false}
+          framed={framed === true}
           editing={isEditing(puck)}
         />
       ),
@@ -105,14 +117,29 @@ function productLeaves(): Configs {
       {
         fields: {
           showVendor: C(yesNo(pc.fields.showVendor)),
-          size: size(pc.fields.size),
+          size: L(
+            segments(pc.fields.size, [
+              ['small', pc.fields.small],
+              ['medium', pc.fields.medium],
+              ['large', pc.fields.large],
+              ['heading', pc.fields.sectionHeading],
+            ]),
+          ),
+          level: C(
+            segments(pc.fields.level, [
+              ['h1', pc.fields.pageTitle],
+              ['h2', pc.fields.sectionTitle],
+            ]),
+          ),
           ...leafLayout(false),
         },
       },
-      { showVendor: false, size: 'medium', ...leafDefaults(false) },
-      ({ puck, showVendor, size: s }) => (
+      { showVendor: false, size: 'medium', level: 'h1', ...leafDefaults(false) },
+      ({ puck, id, showVendor, size: s, level }) => (
         <BlocksPdpTitle
+          blockId={designId(puck, id)}
           showVendor={showVendor === true}
+          level={level === 'h2' ? 'h2' : 'h1'}
           size={s as 'medium'}
           editing={isEditing(puck)}
         />
@@ -125,6 +152,7 @@ function productLeaves(): Configs {
           showCompare: C(yesNo(pc.fields.showCompare)),
           showSaving: C(yesNo(pc.fields.showSaving)),
           showTaxNote: C(yesNo(pc.fields.showTaxNote)),
+          plain: L(yesNo(pc.fields.plainPrice)),
           size: size(pc.fields.size),
           ...leafLayout(false),
         },
@@ -133,14 +161,17 @@ function productLeaves(): Configs {
         showCompare: true,
         showSaving: true,
         showTaxNote: true,
+        plain: false,
         size: 'medium',
         ...leafDefaults(false),
       },
-      ({ puck, showCompare, showSaving, showTaxNote, size: s }) => (
+      ({ puck, id, showCompare, showSaving, showTaxNote, plain, size: s }) => (
         <BlocksPdpPrice
+          blockId={designId(puck, id)}
           showCompare={showCompare !== false}
           showSaving={showSaving !== false}
           showTaxNote={showTaxNote !== false}
+          plain={plain === true}
           size={s as 'medium'}
           editing={isEditing(puck)}
         />
@@ -165,12 +196,17 @@ function productLeaves(): Configs {
               ['swatches', pc.fields.swatches],
             ]),
           ),
+          fine: L(yesNo(pc.fields.fine)),
           ...leafLayout(false),
         },
       },
-      { look: 'buttons', ...leafDefaults(false), width: 'fill' },
-      ({ puck, look }) => (
-        <BlocksPdpVariants look={look as VariantPickerStyle} editing={isEditing(puck)} />
+      { look: 'buttons', fine: false, ...leafDefaults(false), width: 'fill' },
+      ({ puck, look, fine }) => (
+        <BlocksPdpVariants
+          look={look as VariantPickerStyle}
+          fine={fine === true}
+          editing={isEditing(puck)}
+        />
       ),
     ),
     BlocksStockNote: block(
@@ -196,8 +232,13 @@ function productLeaves(): Configs {
             segments(pc.fields.addStyle, [
               ['default', pc.fields.filled],
               ['outline', pc.fields.outline],
+              ['dark', pc.fields.dark],
+              ['raised', blocksThemeContent.fields.raised],
             ]),
           ),
+          showNotify: C(yesNo(pc.fields.showNotify)),
+          notifyHeading: C({ type: 'text', label: pc.fields.notifyHeading }),
+          notifyText: C({ type: 'text', label: pc.fields.notifyText }),
           ...leafLayout(false),
         },
       },
@@ -205,14 +246,24 @@ function productLeaves(): Configs {
         showQuantity: true,
         showBuyNow: true,
         addStyle: 'outline',
+        showNotify: false,
+        notifyHeading: pc.defaults.notifyHeading,
+        notifyText: pc.defaults.notifyText,
         ...leafDefaults(false),
         width: 'fill',
       },
-      ({ puck, showQuantity, showBuyNow, addStyle }) => (
+      ({ puck, showQuantity, showBuyNow, addStyle, showNotify, notifyHeading, notifyText }) => (
         <BlocksPdpBuy
           showQuantity={showQuantity !== false}
           showBuyNow={showBuyNow !== false}
-          addStyle={addStyle === 'default' ? 'default' : 'outline'}
+          addStyle={
+            addStyle === 'default' || addStyle === 'dark' || addStyle === 'raised'
+              ? addStyle
+              : 'outline'
+          }
+          showNotify={showNotify === true}
+          notifyHeading={notifyHeading as string}
+          notifyText={notifyText as string}
           editing={isEditing(puck)}
         />
       ),
@@ -241,9 +292,22 @@ function productLeaves(): Configs {
     ),
     BlocksProductShare: block(
       'BlocksProductShare',
-      { fields: { label: C({ type: 'text', label: pc.fields.label }), ...leafLayout(false) } },
-      { label: pc.defaults.shareLabel, ...leafDefaults(false) },
-      ({ puck, label }) => <BlocksPdpShare label={label as string} editing={isEditing(puck)} />,
+      {
+        fields: {
+          label: C({ type: 'text', label: pc.fields.label }),
+          plain: L(yesNo(pc.fields.plainIcons)),
+          ...leafLayout(false),
+        },
+      },
+      { label: pc.defaults.shareLabel, plain: false, ...leafDefaults(false) },
+      ({ puck, id, label, plain }) => (
+        <BlocksPdpShare
+          blockId={designId(puck, id)}
+          label={label as string}
+          plain={plain === true}
+          editing={isEditing(puck)}
+        />
+      ),
     ),
   }
 }
@@ -256,7 +320,7 @@ export function blocksProductSections(leaves: Configs): Configs {
     ...own,
     BlocksMainProduct: block(
       'BlocksMainProduct',
-      { ...sectionGroupShape(), padding: false },
+      { ...sectionGroupShape({ animation: false }), padding: false },
       {
         ...SECTION_GROUP_DEFAULTS,
         direction: 'row',

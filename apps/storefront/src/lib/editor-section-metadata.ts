@@ -6,7 +6,9 @@ import type { SectionMetadata } from '@commerce/blocks/puck'
  * with editor-only hints (a Menu block with no menu shows "Pick a menu") must look the same after
  * an edit as on the first full page load, not vanish as on the live store. `routeOnly` answers
  * the keys only the route can fill (the page's product …); `pageOnly` the ones that always need
- * the whole page (a collection's listing). Pure.
+ * the whole page (a collection's listing). Those two are not enumerable: Puck copies the metadata
+ * for every block that looks something up, and that copy alone must not count as a block reading the
+ * listing, or a section with a product grid or a stock count never draws on its own. Pure.
  */
 export function editorSectionMetadata(
   renderers: NonNullable<SectionMetadata['renderers']>,
@@ -14,7 +16,7 @@ export function editorSectionMetadata(
   routeOnly: () => undefined,
   pageOnly: () => undefined = routeOnly,
 ): SectionMetadata {
-  return {
+  const metadata = {
     renderers,
     newsletterAction,
     designMode: true,
@@ -27,11 +29,11 @@ export function editorSectionMetadata(
     get appBlockContext() {
       return routeOnly()
     },
-    get browseView() {
-      return pageOnly()
-    },
-    get cartView() {
-      return pageOnly()
-    },
   } as SectionMetadata
+  const page = { enumerable: false, configurable: true, get: pageOnly }
+  return Object.defineProperties(metadata, {
+    browseView: page,
+    cartView: page,
+    articleView: page,
+  })
 }

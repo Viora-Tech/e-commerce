@@ -6,11 +6,13 @@ import ProductCardSaleBadge from '../product-card-sale-badge'
 import BlocksBadge, { type BadgeVariant } from './blocks-badge'
 import BlocksCardHint from './blocks-card-hint'
 import { cardProductOf, useCardScope } from './blocks-card-scope'
-import { BADGE_POSITION, SALE_AS_BADGE } from './blocks-card-styles'
+import { BADGE_POSITION, PLATE, SALE_AS_BADGE } from './blocks-card-styles'
 
-export type CardBadgeKind = 'auto' | 'sale' | 'soldOut' | 'new' | 'custom'
+export type CardBadgeKind = 'auto' | 'sale' | 'soldOut' | 'new' | 'custom' | 'stock'
 
 type BlocksCardBadgeProps = {
+  /** In the store's page inside the editor: this block's id, so a click or outline finds it. */
+  blockId?: string | undefined
   /** In the theme editor (a hint shows outside a card). */
   editing?: boolean | undefined
   /** Auto: sold out, pre-order or the sale percentage, whichever applies. */
@@ -46,12 +48,26 @@ function shownFor(kind: CardBadgeKind, product: CardProduct, text: string, newDa
   return 'sale'
 }
 
+type StockState = 'soldOut' | 'preorder' | 'low' | 'soon'
+
+/** Up to this many left counts as low stock (the imported themes' own rule). */
+const LOW = 5
+
+/** A Stock badge's state: launching later, sold out, on pre-order or nearly gone. */
+function stockState(product: CardProduct): StockState | null {
+  if (product.comingSoon) return 'soon'
+  if (product.available <= 0) return product.preorder ? 'preorder' : 'soldOut'
+  if (product.preorderOn) return 'preorder'
+  return product.available <= LOW ? 'low' : null
+}
+
 /** The editor stand-in's words for each kind. */
 const sampleFor = (kind: CardBadgeKind, text: string) =>
   kind === 'custom' ? text : kind === 'new' ? copy.badge.newItem : copy.sample.badge
 
 /** A badge on the card's picture or in line: Sale, Sold out, New or custom words. */
 export default function BlocksCardBadge({
+  blockId,
   editing = false,
   kind = 'auto',
   text = '',
@@ -68,6 +84,20 @@ export default function BlocksCardBadge({
   if (!product) return null
 
   // Render logic
+  if (kind === 'stock') {
+    const state = product === 'sample' ? 'preorder' : stockState(product)
+    return state ? (
+      <div
+        data-block-id={blockId}
+        className={position === 'inline' ? BADGE_POSITION.inline : PLATE.position}
+      >
+        <span data-slot="badge" className={`${PLATE.base} ${PLATE[state]}`}>
+          {state === 'preorder' ? <span aria-hidden="true" className={PLATE.dot} /> : null}
+          {copy.badge[state]}
+        </span>
+      </div>
+    ) : null
+  }
   const box = BADGE_POSITION[position] ?? BADGE_POSITION.corner
   const shown: Shown =
     product === 'sample'
@@ -76,7 +106,7 @@ export default function BlocksCardBadge({
   const sale = shown === 'sale' && product !== 'sample' ? product : null
 
   return sale ? (
-    <div className={`${box} ${SALE_AS_BADGE}`}>
+    <div data-block-id={blockId} className={`${box} ${SALE_AS_BADGE}`}>
       <ProductCardSaleBadge
         pricePaise={sale.pricePaise}
         mrpPaise={sale.mrpPaise}
@@ -85,7 +115,7 @@ export default function BlocksCardBadge({
       />
     </div>
   ) : shown && shown !== 'sale' ? (
-    <div className={box}>
+    <div data-block-id={blockId} className={box}>
       <BlocksBadge text={shown.text} variant={shown.soft ? 'secondary' : variant} />
     </div>
   ) : null

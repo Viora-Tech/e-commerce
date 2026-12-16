@@ -17,7 +17,7 @@ import type { StoreTx } from '@commerce/db'
 import { order, payment, refund } from '@commerce/db'
 import type { ShippingRegistry } from '@commerce/shipping'
 import { ORPCError } from '@orpc/server'
-import { and, asc, count, desc, eq, gt, inArray, lt, lte, ne, notInArray, sum } from 'drizzle-orm'
+import { and, asc, count, desc, eq, gt, inArray, lt, ne, notInArray, sql, sum } from 'drizzle-orm'
 import { loadShippingSettings } from './shipping.service'
 
 /** The orders either side of this one by number, for the header's arrows. */
@@ -39,31 +39,37 @@ export async function orderNeighbours(tx: StoreTx, id: string) {
   return { previous: previous ?? null, next: next ?? null }
 }
 
-/** How many orders this customer has placed, so the detail page can say "3rd order". */
+/**
+ * The customer's orders as their own page counts them: every placed one, imported and cancelled
+ * ones too, never a draft or a test order.
+ */
+const customersOrders = (customerId: string) =>
+  and(eq(order.customerId, customerId), ne(order.status, 'draft'), eq(order.isTest, false))
+
+/** How many orders this customer has placed, so the detail page can say "2nd of 3 orders". */
 export async function customerOrderCount(tx: StoreTx, customerId: string | null): Promise<number> {
   if (!customerId) return 0
-  const [row] = await tx
-    .select({ total: count() })
-    .from(order)
-    .where(and(eq(order.customerId, customerId), ne(order.status, 'cancelled')))
+  const [row] = await tx.select({ total: count() }).from(order).where(customersOrders(customerId))
   return row?.total ?? 0
 }
 
-/** Which order this one is in that customer's history (1 = their first). */
+/**
+ * Which order this one is in that customer's history (1 = their first). Compared with the row's
+ * own time inside Postgres: a JS Date keeps milliseconds, the column microseconds, so an order
+ * placed here was later than itself and never counted (a 2nd order read "First order").
+ */
 export async function customerOrderIndex(
   tx: StoreTx,
-  customerId: string | null,
-  placedAt: Date,
+  o: { id: string; customerId: string | null },
 ): Promise<number> {
-  if (!customerId) return 0
+  if (!o.customerId) return 0
   const [row] = await tx
     .select({ total: count() })
     .from(order)
     .where(
       and(
-        eq(order.customerId, customerId),
-        ne(order.status, 'cancelled'),
-        lte(order.placedAt, placedAt),
+        customersOrders(o.customerId),
+        sql`(${order.placedAt}, ${order.id}) <= (select x.placed_at, x.id from "order" x where x.id = ${o.id})`,
       ),
     )
   return row?.total ?? 0

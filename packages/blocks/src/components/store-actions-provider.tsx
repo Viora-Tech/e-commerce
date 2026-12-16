@@ -16,5 +16,9 @@ export default function StoreActionsProvider({
         return refused
       }
     : undefined
-  return <StoreActionsContext value={{ addToCart: add }}>{children}</StoreActionsContext>
+  return (
+    <StoreActionsContext value={{ addToCart: add, addLine: addToCart }}>
+      {children}
+    </StoreActionsContext>
+  )
 }

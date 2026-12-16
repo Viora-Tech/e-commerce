@@ -29,6 +29,12 @@ export const BlocksTokensSchema = z.object({
    * paints with the scheme of the section it sits in (`.color-<id>`), as the Waimers theme does.
    */
   useSchemes: z.boolean().default(false),
+  /**
+   * The "Wide" content width in px and its side space on a large window in px. Both were added
+   * later without a default: a theme saved before them keeps the 90rem box.
+   */
+  wideWidth: z.number().int().min(960).max(1920).optional(),
+  wideSides: z.number().int().min(16).max(96).optional(),
 })
 export type BlocksTokens = z.infer<typeof BlocksTokensSchema>
 
@@ -79,6 +85,23 @@ export const SCHEME_BRIDGE_VARS: Readonly<Record<string, string>> = {
   '--border': 'var(--color-line)',
   '--input': 'var(--color-line)',
   '--ring': 'var(--color-accent)',
+  // A solid button's own colours, where a scheme has them (`solidButton` in `./schema.ts`).
+  '--button': 'var(--color-button,var(--color-brand))',
+  '--button-foreground': 'var(--color-on-button,var(--color-on-brand))',
+}
+
+/** The "Wide" box's variables; none for a theme that does not set it. */
+export function wideVars(tokens: BlocksTokens): Record<string, string> {
+  const { wideWidth, wideSides } = tokens
+  return {
+    ...(wideWidth ? { '--bk-wide': rem(wideWidth) } : {}),
+    // Grows with the window, from 1rem to the chosen space (3rem is reached at 100rem wide).
+    ...(wideSides
+      ? {
+          '--bk-wide-sides': `clamp(1rem,${Number((wideSides / 16).toFixed(4))}vw,${rem(wideSides)})`,
+        }
+      : {}),
+  }
 }
 
 /** The CSS custom properties the Blocks theme's groups and blocks read. */
@@ -88,6 +111,7 @@ export function blocksTokenVars(tokens: BlocksTokens): Record<string, string> {
     '--radius': rem(tokens.radius),
     '--font-heading': fontStack(tokens.headingFont),
     '--font-body': fontStack(tokens.bodyFont),
+    ...wideVars(tokens),
   }
   if (tokens.useSchemes) return { ...SCHEME_BRIDGE_VARS, ...shape }
   const foreground = readableOn(tokens.base)

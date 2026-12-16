@@ -13,7 +13,7 @@ type SaveStatusProps = {
 /**
  * The top bar's save status beside undo and redo (Figma 682:82056, 697:3483): a green check with
  * "All changes saved", amber "Unsaved changes", or "Saving…" while Save runs. Screen readers hear
- * each change. The words drop on narrow screens; the icon and its title stay.
+ * each change. The words drop under 1366px (frame 81); the icon and its title stay.
  */
 export default function SaveStatus({ dirty, saving }: SaveStatusProps) {
   // Hooks
@@ -39,7 +39,7 @@ export default function SaveStatus({ dirty, saving }: SaveStatusProps) {
       ) : (
         <CircleCheck aria-hidden weight="regular" className="text-success" />
       )}
-      <span className="sr-only lg:not-sr-only">{label}</span>
+      <span className="sr-only min-[85.375rem]:not-sr-only">{label}</span>
     </span>
   )
 }

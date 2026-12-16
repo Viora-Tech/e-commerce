@@ -316,6 +316,13 @@ focus-disclosure {
   max-height: 4rem;
 }
 
+/* Theme settings > Logo and favicon > Width on phone; unset keeps the desktop width. */
+@media screen and (max-width: 749px) {
+  .header__logo-image--sized {
+    width: var(--logo-width-phone, var(--logo-width, 8.75rem));
+  }
+}
+
 :root[data-theme="dark"] .header__logo:not(:has(.header__logo-image--dark)) .header__logo-image:not(:where(.shopify-section *)) {
   filter: brightness(0) invert(1);
 }
@@ -516,6 +523,27 @@ focus-disclosure {
   .header__row--logo-left .header__nav {
     order: 2;
     grid-column: 2;
+    justify-self: center;
+  }
+
+  /* Logo above: its own row, centred in the bar, with the menu centred under
+     it and the icons beside the logo. */
+  .header__row--logo-above {
+    grid-template-columns: 1fr auto 1fr;
+    row-gap: var(--space-4);
+  }
+
+  .header__row--logo-above .header__logo {
+    order: 1;
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: center;
+  }
+
+  .header__row--logo-above .header__nav {
+    order: 4;
+    grid-column: 1 / -1;
+    grid-row: 2;
     justify-self: center;
   }
 

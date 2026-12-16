@@ -87,11 +87,11 @@ export default function AddSectionPopover({
           'focus-visible:[&>*]:opacity-100 data-[popup-open]:[&>*]:opacity-100 hover:[&>*]:opacity-100',
         )}
       >
-        <span className="h-px flex-1 bg-primary opacity-0 transition-opacity duration-150 motion-reduce:transition-none" />
-        <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-card text-primary opacity-0 ring-1 ring-primary transition-opacity duration-150 motion-reduce:transition-none">
+        <span className="h-px flex-1 bg-foreground opacity-0 transition-opacity duration-150 motion-reduce:transition-none" />
+        <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-card text-foreground opacity-0 ring-1 ring-foreground transition-opacity duration-150 motion-reduce:transition-none">
           <Plus aria-hidden className="size-3" />
         </span>
-        <span className="h-px flex-1 bg-primary opacity-0 transition-opacity duration-150 motion-reduce:transition-none" />
+        <span className="h-px flex-1 bg-foreground opacity-0 transition-opacity duration-150 motion-reduce:transition-none" />
       </button>
     ) : slot ? (
       // A container's first row (Shopify): "⊕ Add block" right under its name.
@@ -119,16 +119,13 @@ export default function AddSectionPopover({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger render={trigger} />
-      {/* Sections: 40rem beside the list (frame 15); blocks: 17rem under the row (frame 16). */}
+      {/* Sections beside the row with the side card next to them (frame 86); blocks under it. */}
       <PopoverContent
         align="start"
         side={slot ? 'bottom' : 'right'}
         sideOffset={slot ? 4 : 12}
         collisionPadding={16}
-        className={cn(
-          'gap-0 overflow-hidden p-0',
-          slot ? 'w-68 max-w-[calc(100vw-2rem)]' : 'w-[min(40rem,calc(100vw-2rem))]',
-        )}
+        className={cn('max-w-[calc(100vw-2rem)] gap-0 p-0', slot ? 'w-68' : 'w-72')}
       >
         <AddPicker
           mode={slot ? 'block' : 'section'}

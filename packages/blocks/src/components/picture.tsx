@@ -24,7 +24,11 @@ type PictureProps = {
    * a bare `<img>`: swapping one in never changes the layout.
    */
   fill?: boolean | undefined
-  /** Off for `object-fit: contain` images, where the blur would show in the letterbox. */
+  /**
+   * Off for `object-fit: contain` images, where the blur would show in the letterbox. A lazy
+   * picture never has one: the blur is 4 to 6 KB of the page each, for a picture that loads
+   * before it is scrolled to.
+   */
   placeholder?: boolean | undefined
   loading?: 'lazy' | 'eager' | undefined
   fetchPriority?: 'high' | 'low' | 'auto' | undefined
@@ -159,7 +163,8 @@ export default function Picture({
 }: PictureProps) {
   // Render logic
   const variants = image.variants
-  const blur = placeholder ? blurStyle(image.thumbhash, image.url) : undefined
+  const blur =
+    placeholder && loading === 'eager' ? blurStyle(image.thumbhash, image.url) : undefined
   const style = blur || ownStyle ? { ...blur, ...ownStyle } : undefined
 
   // Early returns

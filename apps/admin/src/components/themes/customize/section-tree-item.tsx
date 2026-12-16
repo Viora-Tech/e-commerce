@@ -1,6 +1,6 @@
 'use client'
 
-import type { SectionGroup, TemplateSection } from '@commerce/core/theme'
+import { type SectionGroup, SINGLE_SECTIONS, type TemplateSection } from '@commerce/core/theme'
 import { useGetPuck } from '@puckeditor/core'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import type { ReactNode } from 'react'
@@ -8,8 +8,9 @@ import { useEffect, useState } from 'react'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
 import { deleteWithCollapse, scrollToSection } from '@/lib/customize-canvas-motion'
+import { copiedBlock } from '@/lib/customize-clipboard'
 import type { CustomizeDoc } from '@/lib/customize-doc'
-import { renamedProps, sectionName } from '@/lib/customize-insert'
+import { renamedProps } from '@/lib/customize-insert'
 import {
   type ItemBlockRow,
   itemBlockRows,
@@ -20,6 +21,7 @@ import {
   withItemBlocksOrdered,
   withItemBlockToggled,
 } from '@/lib/customize-item-blocks'
+import { layerName, useLayerSearch } from '@/lib/customize-layer-search'
 import { clearLayerHover, setLayerHover, useLayerHovered } from '@/lib/customize-layers'
 import {
   type LiquidBlockRow,
@@ -32,13 +34,17 @@ import {
   withLiquidBlocksOrdered,
   withLiquidBlockToggled,
 } from '@/lib/customize-liquid-tree'
+import { pasteActions, pasteRefusal } from '@/lib/customize-paste'
 import { useCustomizePuck } from '@/lib/customize-puck'
-import { rowDetail } from '@/lib/customize-row-detail'
+import { withAllProducts } from '@/lib/customize-row-detail'
 import { sectionHandle } from '@/lib/customize-section-kinds'
+import { onlyScreen } from '@/lib/customize-show-on'
 import { hasSlots, moveOutActions, slotAncestors, slotZones } from '@/lib/customize-slots'
 import { storeItemName, useStoreMenus } from '@/lib/customize-store-menus'
 import { useImportedTheme, useLiquidBlocks } from '@/lib/customize-theme-context'
+import { useStorageScope } from '@/lib/storage-scope'
 import AddSectionPopover from './add-section-popover'
+import CopyToPagesDialog from './copy-to-pages-dialog'
 import LiquidSectionBlocks from './liquid-section-blocks'
 import SaveSectionDialog from './save-section-dialog'
 import SectionRow from './section-row'
@@ -60,6 +66,8 @@ type SectionTreeItemProps = {
   parentName?: string | undefined
   /** How deep in slots this row sits (0 for a section in a group). */
   depth?: number | undefined
+  /** A section's place among all of the page's sections. */
+  place?: { at: number; of: number } | undefined
 }
 
 type SlotFields = Parameters<typeof slotZones>[1]
@@ -82,9 +90,11 @@ export default function SectionTreeItem({
   isNew,
   parentName,
   depth = 0,
+  place,
 }: SectionTreeItemProps) {
   // Hooks
   const arrayCopy = useCopy(customizeContent.array)
+  const treeCopy = useCopy(customizeContent.tree)
   const dispatch = useCustomizePuck((s) => s.dispatch)
   const fields = useCustomizePuck((s) => s.config.components[section.type]?.fields)
   const getPuck = useGetPuck()
@@ -92,11 +102,14 @@ export default function SectionTreeItem({
   const importedTheme = useImportedTheme()
   const liquidBlocks = useLiquidBlocks()
   const storeMenus = useStoreMenus()
+  const storageScope = useStorageScope()
   const hovered = useLayerHovered(section.props.id)
+  const search = useLayerSearch()
   // Sections start closed (Shopify), unless picked; containers inside an opened section start
   // open, so what they hold is visible. The effect below opens any row holding the selection.
   const [open, setOpen] = useState(() => (depth === 0 ? selected : hasSlots(fields as SlotFields)))
   const [savingCopy, setSavingCopy] = useState(false)
+  const [copying, setCopying] = useState(false)
   // A block inside this one is selected (from the canvas, a shortcut or the URL): open the row so
   // the selected row shows; the same for one of its list items picked on the canvas.
   const holdsSelection = useCustomizePuck((s) => {
@@ -126,6 +139,16 @@ export default function SectionTreeItem({
   const select = () => {
     dispatch({ type: 'setUi', ui: { itemSelector: { index, zone } } })
     scrollToSection(section.props.id, reducedMotion === true)
+  }
+
+  /** "Paste after": null with nothing copied, or when the copied block may not go here. */
+  const pasteAfter = () => {
+    const block = copiedBlock(storageScope)
+    const data = getPuck().appState.data as unknown as CustomizeDoc
+    if (!block || pasteRefusal(data, zone, block)) return null
+    return () => {
+      for (const action of pasteActions(data, { zone, index: index + 1 }, block)) dispatch(action)
+    }
   }
 
   // An imported Shopify section keeps its blocks in `props.blocks`, typed by its schema.
@@ -188,9 +211,15 @@ export default function SectionTreeItem({
     }
 
   // Render logic
-  const name = sectionName(section, label)
   // A nested block's content after its name: "Text – Pro-grade gear…" (sections keep their name).
-  const detail = depth > 0 ? rowDetail(name, section, storeMenus?.menus) : null
+  const { name, detail } = layerName(
+    section,
+    label,
+    index,
+    depth,
+    storeMenus?.menus,
+    withAllProducts(storeMenus?.collections, treeCopy.allProducts),
+  )
   // Imported sections keep Shopify's own blocks (above); ours turn list items into blocks.
   const ownFields = section.type === 'LiquidSection' ? undefined : fields
   const itemRows = itemBlockRows(section.props, ownFields, arrayCopy.itemFallback, (list, item) =>
@@ -206,8 +235,20 @@ export default function SectionTreeItem({
   const liquidCanAdd = liquidTypes.length > 0 && liquidCanAddBlock(section.props, liquidSchema)
   const hasLiquid = liquidRows.length > 0 || liquidCanAdd
   const hasBlocks = hasItems || zones.length > 0 || hasLiquid
-  const activeBlockId =
-    liquidBlocks.focus?.sectionId === section.props.id ? liquidBlocks.focus.blockId : null
+  // A list item has no Puck selection of its own: its section stays selected underneath. Only
+  // the item's row is filled then; an item that is gone (undone) hands the fill back.
+  const focusedId =
+    selected && liquidBlocks.focus?.sectionId === section.props.id
+      ? liquidBlocks.focus.blockId
+      : null
+  const activeBlockId = [...liquidRows, ...itemRows].some((r) => r.id === focusedId)
+    ? focusedId
+    : null
+  // Searching: a row holding matches is open on those alone; any other row folds as always.
+  const filtering = search?.parents.has(section.props.id) === true
+  const blocksOpen = open || filtering
+  // A page's own section goes to other pages; a header or footer is on every page already.
+  const copiesToPages = depth === 0 && group === null && !SINGLE_SECTIONS.has(section.type)
   const moveOut = parentName
     ? () => {
         for (const action of moveOutActions(
@@ -228,33 +269,40 @@ export default function SectionTreeItem({
       transition={{ duration: reducedMotion ? 0 : 0.18, ease: 'easeOut' }}
       className="relative"
     >
-      <AddSectionPopover
-        zone={zone}
-        group={group}
-        index={index}
-        count={count}
-        variant="line"
-        slot={depth > 0}
-      />
+      {search ? null : (
+        <AddSectionPopover
+          zone={zone}
+          group={group}
+          index={index}
+          count={count}
+          variant="line"
+          slot={depth > 0}
+        />
+      )}
       <SectionRow
         section={section}
         name={name}
+        place={place}
         detail={detail}
-        selected={selected}
+        selected={selected && activeBlockId === null}
+        holdsPicked={activeBlockId !== null || holdsSelection}
         hovered={hovered}
         onHover={(on) =>
           on ? setLayerHover(section.props.id, 'tree') : clearLayerHover(section.props.id)
         }
+        onlyOn={onlyScreen(section.props, fields)}
         locked={locked}
         handle={handle}
-        blocksOpen={hasBlocks ? open : null}
+        blocksOpen={hasBlocks ? blocksOpen : null}
         onToggleBlocks={() => setOpen((v) => !v)}
         onSelect={handleSelect}
         onToggleHidden={() =>
           replaceProps({ ...section.props, _hidden: section.props._hidden !== true })
         }
         onDuplicate={() => dispatch({ type: 'duplicate', sourceIndex: index, sourceZone: zone })}
+        pasteAfter={pasteAfter}
         onRename={(next) => replaceProps(renamedProps(section.props, next, label))}
+        onCopyToPages={copiesToPages ? () => setCopying(true) : undefined}
         onSaveAsSection={() => setSavingCopy(true)}
         moveOutLabel={parentName}
         onMoveOut={moveOut}
@@ -270,14 +318,15 @@ export default function SectionTreeItem({
         }
       />
       <AnimatePresence initial={false}>
-        {hasBlocks && open ? (
+        {hasBlocks && blocksOpen ? (
           <motion.div
             key="blocks"
             initial={reducedMotion ? false : { height: 0, opacity: 0 }}
             animate={{ height: 'auto', opacity: 1 }}
             exit={reducedMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
             transition={{ duration: reducedMotion ? 0 : 0.18, ease: 'easeOut' }}
-            className="overflow-hidden"
+            // Clips a little outside, so a focused row keeps its whole ring (frame 78).
+            className="overflow-clip [overflow-clip-margin:0.25rem]"
           >
             {hasLiquid ? (
               <LiquidSectionBlocks
@@ -293,6 +342,7 @@ export default function SectionTreeItem({
                 onReorder={(ids) => replaceProps(withLiquidBlocksOrdered(section.props, ids))}
                 parentType={section.type}
                 parentHandle={sectionHandle(section)}
+                parentId={section.props.id}
               />
             ) : null}
             {hasItems && !hasLiquid ? (
@@ -308,6 +358,7 @@ export default function SectionTreeItem({
                 onRemove={handleItemBlock(withItemBlockRemoved, true)}
                 onReorder={(ids) => replaceProps(withItemBlocksOrdered(section.props, fields, ids))}
                 parentType={section.type}
+                parentId={section.props.id}
               />
             ) : null}
             {zones.map((z) => (
@@ -316,6 +367,8 @@ export default function SectionTreeItem({
                 zone={z.zone}
                 label={zones.length > 1 ? z.label : null}
                 items={z.items}
+                add={z.add}
+                parentId={section.props.id}
                 parentName={name}
                 depth={depth + 1}
               />
@@ -323,6 +376,9 @@ export default function SectionTreeItem({
           </motion.div>
         ) : null}
       </AnimatePresence>
+      {copying ? (
+        <CopyToPagesDialog section={section} name={name} onClose={() => setCopying(false)} />
+      ) : null}
       {savingCopy ? (
         <SaveSectionDialog
           block={section}

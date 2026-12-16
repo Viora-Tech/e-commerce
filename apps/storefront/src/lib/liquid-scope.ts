@@ -88,7 +88,7 @@ export async function signedOut(storeId: string): Promise<boolean> {
 }
 
 /** What a market changes about the data: its prices and its catalog's products. */
-export function marketKey(scope: RequestScope): string {
+function marketKey(scope: RequestScope): string {
   return [pricingKey(scope.pricing), scope.catalogId ? `catalog:${scope.catalogId}` : '']
     .filter(Boolean)
     .join('|')

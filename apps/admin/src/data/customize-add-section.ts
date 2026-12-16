@@ -3,8 +3,8 @@ export const addSectionContent = {
   addSection: {
     search: 'Search sections',
     searchBlocks: 'Search blocks',
-    /** The popover's tabs: Sections | Apps, or Blocks | Apps inside a section. */
-    tabs: { sections: 'Sections', blocks: 'Blocks', apps: 'Apps', mine: 'My sections' },
+    /** The popover's tabs: Sections | Apps | Saved, or Blocks | Apps inside a section. */
+    tabs: { sections: 'Sections', blocks: 'Blocks', apps: 'Apps', saved: 'Saved' },
     tabsLabel: 'What to add',
     toggleGroup: (name: string) => `Show or hide ${name}`,
     empty: 'No sections match',
@@ -40,6 +40,17 @@ export const addSectionContent = {
       buildYourOwn: 'Build your own',
       more: 'More',
     },
+    /** A few words after the name of a search match that shares it with another one. */
+    namesakes: {
+      theme: 'From your theme',
+      saved: 'Saved',
+      types: {
+        Video: 'Heading and video',
+        BlocksVideo: 'Heading and video blocks',
+        KitVideo: 'Plays by itself, muted',
+        VideoPlayer: 'YouTube, Vimeo or file',
+      } as Record<string, string>,
+    },
     /** The small labels inside Build your own (`BUILD_PARTS`). */
     buildParts: {
       layoutMotion: 'Layout and motion',
@@ -51,8 +62,6 @@ export const addSectionContent = {
       style: (style: string) => `Add the ${style} style`,
       stylePicture: (label: string, style: string) => `${label}, ${style} style`,
       imported: "A section from your theme. It starts with the theme's own settings.",
-      saved: (date: string) => `Your saved section, from ${date}`,
-      hint: 'Point at a section to see it here.',
     },
     /** Where the new section goes, under the list (Figma 1231:163). */
     lands: {
@@ -69,11 +78,30 @@ export const addSectionContent = {
       KitCarousel: 'Blocks or groups side by side that swipe, with arrows, dots and autoplay',
       KitMarquee: 'Blocks that scroll past on a loop, for logos or short messages',
       KitTabs: 'Tabs that each hold their own blocks, one shown at a time',
+      KitTabsHeading: 'A heading that rolls through the tab names as the tabs beside it change',
+      KitSlideNumber: 'Which slide of the carousel this is, like 01 / 04',
       KitAccordion: 'Rows that open and close, for questions or details',
+      KitProduct: 'One product you choose, sold right there with its pictures and buy buttons',
+      KitProductPicture: 'One big picture of the product around it, with its second on hover',
+      KitProductLink: 'A button to the page of the product around it',
       KitPanels: 'Tall picture panels in a row; the one under the pointer opens wide',
+      KitOrbit: 'Products that go slowly round a heading, or anything else you put in the middle',
+      KitHeadline: 'A heading with one word marked in colour, which can roll through other words',
+      KitBrandTile:
+        'A brand’s picture over its name, linked to its collection, for a Marquee or a Grid',
+      KitUnbox: 'A gift box that opens as the page scrolls, with your products flying out of it',
+      KitPosts: 'Posts from your blog as cards, newest first or a series in order',
+      KitSocialPost:
+        'A post you picked from Instagram, X or YouTube: its picture, caption and link',
+      KitMosaic: 'Picture and clip tiles of different sizes that fit together, each one a link',
       KitRating: 'Your store’s star rating from the Reviews app, or one you type',
-      KitReviewCards: 'Published reviews as cards, in a grid or a swiping row',
+      KitReviewCards: 'Published reviews as cards, in a grid, a swiping row or a moving wall',
+      KitReviewers: 'Your latest reviewers as round initials, with how many more there are',
+      KitReviewPhotos: 'Photos from your reviews, one at a time in a browser window',
+      KitReviewWrite: 'A button that asks which product, then opens its review form',
       KitStat: 'One big number and what it counts',
+      KitMarketPicker: 'The shopper’s country and currency, with a list to change it',
+      KitDropdown: 'A button that opens a small panel of links, like account and wishlist',
       KitStockCount: 'How many products a collection has, or how many are in stock now',
       KitForm: 'Fields that send a message to your inbox, like a contact or advice form',
       KitPopup: 'Any blocks in a pop-up that opens after a delay, on leaving or halfway down',
@@ -107,6 +135,7 @@ export const addSectionContent = {
       BlocksCardRating: 'Stars and review count; hidden while the product has no reviews',
       BlocksCardBadge: 'Sale, Sold out, New or your own words on the card',
       BlocksCardSwatches: 'Dots for the colours the product comes in',
+      BlocksCardWishlist: 'A heart on the picture that saves the product to the wishlist',
       BlocksCardQuickAdd: 'A button that adds the product to the cart without leaving the page',
       BlocksMainProduct:
         'The product page: gallery, title, price, variants, add to cart, delivery check, details and share, built from blocks',
@@ -141,6 +170,17 @@ export const addSectionContent = {
       BlocksCartContents: 'Blocks shown while the cart has items',
       BlocksMainSearch:
         'The search results page: a search box, sort, filters, product cards and pages, built from blocks',
+      BlocksMainArticle:
+        'The blog post page: title, date and author, featured image, the post and share buttons, built from blocks',
+      BlocksArticleTitle: 'The post’s title',
+      BlocksArticleMeta: 'When the post was published and who wrote it',
+      BlocksArticleImage: 'The post’s featured image',
+      BlocksArticleBody: 'The post itself, as written in Content',
+      BlocksArticleShare: 'Buttons that share the post on WhatsApp, Facebook and X',
+      BlocksMorePosts: 'A heading over a grid of your other blog posts',
+      BlocksPostGrid: 'Blog posts as cards with a picture, date and title',
+      BlocksMainNotFound:
+        'The page for a wrong address: a heading, text, a button back to the shop and a search box, built from blocks',
       BlocksSearchBox: 'A search field that opens the search page',
       BlocksPredictiveSearch: 'A search field that lists matching products as shoppers type',
       BlocksSlide: 'One slide: a picture with blocks over it',

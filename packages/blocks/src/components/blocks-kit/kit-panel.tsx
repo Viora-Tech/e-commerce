@@ -47,9 +47,14 @@ export default function KitPanel({
   const body = (
     <>
       {src ? (
-        <img src={src} alt={image?.alt ?? ''} loading="lazy" className={PANELS.picture} />
+        <img
+          src={src}
+          alt={image?.alt ?? ''}
+          loading="lazy"
+          className={`${PANELS.picture} ${PANELS.bigPicture}`}
+        />
       ) : null}
-      {shade ? <span aria-hidden className={PANELS.shade} /> : null}
+      {shade ? <span aria-hidden className={`${PANELS.shade} ${PANELS.bigShade}`} /> : null}
       <Content
         className={`relative flex h-full flex-col ${JUSTIFY[justify] ?? JUSTIFY.end}`}
         style={{ gap: rem(gap, 8) }}
@@ -59,11 +64,16 @@ export default function KitPanel({
   )
 
   return href ? (
-    <a data-block-id={id} href={href} className={PANELS.panel} style={style}>
+    <a
+      data-block-id={id}
+      href={href}
+      className={`${PANELS.panel} ${PANELS.bigPanel}`}
+      style={style}
+    >
       {body}
     </a>
   ) : (
-    <div data-block-id={id} className={PANELS.panel} style={style}>
+    <div data-block-id={id} className={`${PANELS.panel} ${PANELS.bigPanel}`} style={style}>
       {body}
     </div>
   )

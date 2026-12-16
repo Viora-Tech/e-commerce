@@ -12,6 +12,7 @@ export const snapmintAppContent = {
       'Let shoppers pay in monthly EMIs on UPI or a debit card, no credit card needed. Snapmint shows at checkout as its own way to pay, only to shoppers it can approve.',
     signupUrl: 'https://snapmint.com/',
     openSignup: 'Open Snapmint',
+    markSent: 'I have sent both',
     steps: {
       one: {
         title: 'Get your Snapmint details',
@@ -20,7 +21,7 @@ export const snapmintAppContent = {
       },
       two: {
         title: 'Send Snapmint two things',
-        body: 'Snapmint only takes checkouts from addresses it knows, and sends payment updates to the address below. Email both to your Snapmint account manager before your first test.',
+        body: 'Email your Snapmint account manager the payment updates URL below and your server IP address. Then press "I have sent both".',
       },
       three: {
         title: 'Paste your details below',
@@ -62,13 +63,14 @@ export const snapmintAppContent = {
     discard: 'Discard',
     setup: {
       heading: 'What to send Snapmint',
-      intro: 'Snapmint sets these up on their side. Until they do, checkouts and updates fail.',
+      intro:
+        'Snapmint sets these up on their side. Until they add the URL, payment updates do not reach your store.',
       webhookLabel: 'Payment updates URL',
       webhookHelp:
         'Snapmint sends every payment result here. Your store must be on a public web address; localhost does not work.',
       ipLabel: 'Server IP address',
       ipHelp:
-        'Snapmint only accepts checkouts from your store’s server IP addresses (one for testing, one for live). Ask us for them if you do not have them, then send them to Snapmint to add to their allow list.',
+        'Snapmint needs this to tell us which shoppers it would turn down, so we can hide it from them. Checkout works without it. Ask us for the address if you do not have it.',
     },
   },
   overview: {
@@ -93,7 +95,7 @@ export const snapmintAppContent = {
     limits: [
       'Shoppers need a 10-digit Indian mobile number; orders in other currencies do not show Snapmint.',
       'Snapmint decides who gets EMI and on what plan; the shopper finishes on Snapmint’s page.',
-      'Snapmint must add your server IP addresses and payment updates URL before it works.',
+      'Snapmint must add your payment updates URL before its updates reach your store.',
     ],
   },
 }

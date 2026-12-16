@@ -47,6 +47,7 @@ import ConsentManager from '@/components/privacy/consent-manager'
 import EmiTileProvider from '@/components/product/emi-tile-provider'
 import PredictiveSearch from '@/components/search/predictive-search'
 import AppEmbeds from '@/components/theme/app-embeds'
+import BlocksShellStyle from '@/components/theme/blocks-shell-style'
 import LiquidBoot from '@/components/theme/liquid-boot'
 import LiquidDesignMode from '@/components/theme/liquid-design-mode'
 import LiquidHtml from '@/components/theme/liquid-html'
@@ -74,11 +75,9 @@ import { liquidShim, shimPreview } from '@/lib/liquid-shim'
 import { liquidLayoutFor, reactAttrs } from '@/lib/liquid-theme'
 import { requestMarketPricing } from '@/lib/market-pricing'
 import { MARKET_HEADERS } from '@/lib/markets'
-import { mediaByUrl } from '@/lib/media-lookup'
 import { subscribeAction } from '@/lib/newsletter-actions'
 import { storePixels } from '@/lib/pixels/pixels'
 import { requestCart } from '@/lib/request-cart'
-import { heightForWidth } from '@/lib/section-images'
 import { sectionStylesHref } from '@/lib/section-styles'
 import { requestOrigin, verificationMeta } from '@/lib/seo'
 import { storeShareImages } from '@/lib/share-image'
@@ -94,6 +93,7 @@ import {
   themedRerender,
 } from '@/lib/store-layout'
 import { liveThemeId, renderTemplate } from '@/lib/template-render'
+import { themeLogo } from '@/lib/theme-logo'
 import { htmlThemeAttr, resolveThemeMode, THEME_COOKIE, themeViewport } from '@/lib/theme-mode'
 import { umamiTrackerOf } from '@/lib/umami'
 
@@ -144,16 +144,7 @@ export default async function StoreLayout({ children, params }: Props) {
     : null
   const theme = previewed?.settings ?? (await liveTheme(storeId))
   const previewName = previewed && previewed.role !== 'main' ? previewed.name : null
-  // The logo's real aspect ratio, so the header reserves its height before it loads.
-  const logo = theme.brand.logo
-  const logoHeight = logo
-    ? heightForWidth(
-        (await storeRead(storeId, `media|${logo.url}`, (tx) => mediaByUrl(tx, [logo.url]))).get(
-          logo.url,
-        ),
-        theme.brand.logoWidth,
-      )
-    : undefined
+  const logo = await themeLogo(storeId, theme)
 
   // An imported Shopify theme draws its own page shell (`layout/theme.liquid`): its
   // stylesheets, icon sprites, cart drawer and scripts around our <main>. Never around the
@@ -238,15 +229,7 @@ export default async function StoreLayout({ children, params }: Props) {
                 search={
                   <PredictiveSearch label={searchContent.title} popular={popular} brands={brands} />
                 }
-                logo={
-                  theme.brand.logo
-                    ? {
-                        url: theme.brand.logo.url,
-                        width: theme.brand.logoWidth,
-                        height: logoHeight,
-                      }
-                    : null
-                }
+                logo={logo}
                 settings={hs}
                 collections={collections}
               />
@@ -342,15 +325,7 @@ export default async function StoreLayout({ children, params }: Props) {
                 themeToggle={
                   theme.darkMode.enabled && theme.darkMode.togglePosition === 'footer' ? mode : null
                 }
-                logo={
-                  theme.brand.logo
-                    ? {
-                        url: theme.brand.logo.url,
-                        width: theme.brand.logoWidth,
-                        height: logoHeight,
-                      }
-                    : null
-                }
+                logo={logo}
               />
             )
           },
@@ -394,6 +369,7 @@ export default async function StoreLayout({ children, params }: Props) {
         <head>
           {sentryMeta}
           {liquid.fontsHref ? <link rel="stylesheet" href={liquid.fontsHref} /> : null}
+          <BlocksShellStyle theme={theme} />
           {/* The theme's own favicon (Theme settings → Favicon) first: its head lands in <body>. */}
           {liquidFavicon ? <link rel="icon" href={liquidFavicon} /> : null}
         </head>
@@ -415,7 +391,9 @@ export default async function StoreLayout({ children, params }: Props) {
                   )
                 : header}
               <main id="MainContent" tabIndex={-1} {...reactAttrs(liquid.mainAttrs)}>
-                {page}
+                <StoreActionsProvider addToCart={theme.blocks ? addLineAction : undefined}>
+                  {page}
+                </StoreActionsProvider>
               </main>
               {footer}
             </EmiTileProvider>
@@ -483,7 +461,10 @@ export default async function StoreLayout({ children, params }: Props) {
             </main>
             {cartAppDrawer ??
               (theme.cart.type === 'drawer' ? (
-                <CartDrawer freeShippingBar={theme.cart.freeShippingBar} />
+                <CartDrawer
+                  freeShippingBar={theme.cart.freeShippingBar}
+                  orderNote={theme.cart.orderNote === true}
+                />
               ) : null)}
             {cartSticky}
             <StoreChrome>

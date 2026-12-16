@@ -29,6 +29,8 @@ export type BuyNow = (
 export type StoreActions = {
   /** Adds one line to the shopper's cart; the header's count refreshes with the layout. */
   addToCart?: AddToCart | undefined
+  /** The same add without `announceCartAdded`, for product blocks that announce it themselves. */
+  addLine?: AddToCart | undefined
 }
 
 export const StoreActionsContext = createContext<StoreActions>({})

@@ -1,5 +1,8 @@
 import type { ComponentConfig } from '@puckeditor/core'
 import BlocksDismiss from '../components/blocks-theme/blocks-dismiss'
+import { HEADER_FLOAT } from '../components/blocks-theme/blocks-header-float-styles'
+import BlocksHeaderState from '../components/blocks-theme/blocks-header-state'
+import { HEADER_CREST } from '../components/blocks-theme/blocks-header-styles'
 import BlocksHeroBackdrop, {
   type BlocksHeroBackdropProps,
   hasHeroMedia,
@@ -7,6 +10,7 @@ import BlocksHeroBackdrop, {
 import BlocksSectionFrame, {
   type BlocksSectionFrameProps,
 } from '../components/blocks-theme/blocks-section-frame'
+import { blocksHeaderContent } from '../data/blocks-header'
 import { blocksSectionsContent as sc } from '../data/blocks-theme-sections'
 import {
   type BlocksThemeSection,
@@ -15,14 +19,12 @@ import {
   inSection,
   isEditing,
   type PuckProp,
-  px,
   S,
   SECTION_GROUP_DEFAULTS,
   sectionGroupShape,
   segments,
   yesNo,
 } from './blocks-theme-fields'
-import { imageField } from './framed'
 
 /**
  * SOURCE OF TRUTH KEYWORDS: Blocks theme page sections, announcement bar
@@ -73,6 +75,7 @@ export function blocksPageSections(leaves: Configs): Configs {
     BlocksAnnouncementBar: section(
       'BlocksAnnouncementBar',
       sectionGroupShape({
+        animation: false,
         content: {
           href: C({ type: 'text', label: sc.fields.sectionLink }),
           dismissible: C(yesNo(sc.fields.dismissible)),
@@ -107,9 +110,13 @@ export function blocksPageSections(leaves: Configs): Configs {
     BlocksHeader: section(
       'BlocksHeader',
       sectionGroupShape({
+        animation: false,
         content: {
           sticky: C(yesNo(sc.fields.sticky)),
           divider: C(yesNo(sc.fields.divider)),
+          // Added later with no default: a header saved before them draws the same.
+          crest: C(yesNo(blocksHeaderContent.fields.crest)),
+          float: C(yesNo(blocksHeaderContent.fields.float)),
         },
       }),
       {
@@ -135,24 +142,28 @@ export function blocksPageSections(leaves: Configs): Configs {
         sticky: true,
         divider: true,
       },
-      ({ sticky, divider, ...p }) => ({
+      ({ sticky, divider, crest, float, ...p }) => ({
         ...(p as unknown as BlocksSectionFrameProps),
         as: 'header',
         slot: 'blocks-header',
         className: [
           sticky !== false ? 'sticky top-0 z-40' : '',
-          divider !== false ? 'border-0 border-b border-solid border-(--border)' : '',
+          divider !== false && !crest && !float
+            ? 'border-0 border-b border-solid border-(--border)'
+            : '',
+          float ? HEADER_FLOAT : crest ? HEADER_CREST : '',
         ].join(' '),
+        data: float ? { 'data-float': '' } : undefined,
+        trailing: crest || float ? <BlocksHeaderState lip={crest === true && !float} /> : null,
       }),
     ),
 
     BlocksHero: section(
       'BlocksHero',
       sectionGroupShape({
+        background: 'main',
         content: {
-          backgroundImage: C(imageField(sc.fields.backgroundImage)),
-          backgroundVideo: C({ type: 'text', label: sc.fields.backgroundVideo }),
-          overlay: inSection(S.appearance, px(sc.fields.overlay, 90)),
+          backgroundVideo: C({ type: 'text', label: sc.fields.backgroundVideo, video: 'file' }),
         },
         size: {
           height: inSection(

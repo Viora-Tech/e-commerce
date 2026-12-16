@@ -18,3 +18,13 @@ export function readCartNote(): string {
     return ''
   }
 }
+
+/** Keeps the cart's note in this browser until checkout; an empty one clears it. */
+export function writeCartNote(note: string): void {
+  try {
+    if (note.trim()) window.localStorage.setItem(CART_NOTE_KEY, note)
+    else window.localStorage.removeItem(CART_NOTE_KEY)
+  } catch {
+    // Storage blocked: the note stays on screen only.
+  }
+}

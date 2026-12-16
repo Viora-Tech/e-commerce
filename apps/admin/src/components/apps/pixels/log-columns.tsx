@@ -52,6 +52,8 @@ export function logColumns(
     {
       id: 'status',
       title: c.status,
+      // A long skip reason takes a second line instead of running under Matched.
+      className: 'whitespace-normal',
       render: (r) => (
         <span className="flex flex-col items-start gap-1">
           <StatusChip tone={TONE[r.status] ?? 'neutral'}>
@@ -68,6 +70,9 @@ export function logColumns(
     {
       id: 'matched',
       title: c.matched,
+      // Up to 12 details: several lines in a wider column, never over Value and Order.
+      className: 'w-[24%] whitespace-normal',
+      minWidth: 14,
       render: (r) => matchedText(copy, r.matched as Record<string, boolean>) || copy.log.none,
     },
     {

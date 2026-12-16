@@ -15,7 +15,7 @@ import {
   TabbedProducts,
   ZeroDriftCookieBanner,
 } from '@commerce/blocks'
-import type { CardProduct, SectionMetadata } from '@commerce/blocks/puck'
+import type { BlocksArticleView, CardProduct, SectionMetadata } from '@commerce/blocks/puck'
 import { isValidElement } from 'react'
 import NotifyMePreview from '@/components/themes/customize/notify-me-preview'
 import { customizeContent } from '@/data/customize'
@@ -36,6 +36,7 @@ export type PreviewResource =
   | { kind: 'product'; product: ProductDetail }
   | { kind: 'collection'; title: string; handle?: string; cards: CardProduct[] }
   | { kind: 'page'; title: string; handle?: string; body: unknown }
+  | { kind: 'article'; handle: string; blog: string; view: BlocksArticleView }
   | null
 
 type PreviewOptions = {
@@ -166,5 +167,6 @@ export function previewMetadata({
     },
     // Product page sections (tabs, specs, size guide...) draw from the previewed product.
     product: resource?.kind === 'product' ? resource.product : undefined,
+    articleView: resource?.kind === 'article' ? resource.view : undefined,
   }
 }

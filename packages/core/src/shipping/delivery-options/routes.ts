@@ -117,6 +117,11 @@ export type ProviderAnswer = {
   error: string | null
   /** A cached answer past its 6 h, used because the live call missed or the app is skipped. */
   stale?: boolean | undefined
+  /**
+   * Set when the app missed the deadline: the cache key its answer lands under, so an order placed
+   * on backup can still learn what the courier costs (`landedAnswers`). Holds no credential.
+   */
+  lateKey?: string | undefined
   /** The PIN code answer; null when serviceability did not answer. */
   serviceable: boolean | null
   /** Why the app said no, when it named a known reason (Delhivery's embargo). */

@@ -5,7 +5,6 @@ import { useState } from 'react'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
 import { LabelGroup } from '@/lib/label-group'
-import SettingRow from './setting-row'
 import SettingsSegmented from './settings-segmented'
 import SliderField from './slider-field'
 
@@ -28,8 +27,8 @@ const DEVICES = [
 
 /**
  * Section padding per screen size, Shopify's way (Figma "Editor sidebars · Shopify copy", frame 8):
- * "Padding for" with a small device switch, then Top padding and Bottom padding, each a slider
- * with its number and px, for the chosen screen size.
+ * "Padding" with a small device switch on its title row, then Top and Bottom, each a slider with
+ * its number and px, for the chosen screen size (frame 47).
  */
 export default function SpacingField({ value, max, onChange }: SpacingFieldProps) {
   // Hooks
@@ -51,19 +50,22 @@ export default function SpacingField({ value, max, onChange }: SpacingFieldProps
 
   return (
     <div className="flex flex-col gap-3">
-      <SettingRow label={copy.paddingFor}>
+      <div className="flex min-h-8 items-center justify-between gap-3">
+        <span className="text-caption leading-[1.1875rem] font-semibold text-foreground">
+          {copy.padding}
+        </span>
         <SettingsSegmented
           label={copy.device}
           options={deviceOptions}
           value={device}
           onChange={setDevice}
           hideLabel
+          fill={false}
         />
-      </SettingRow>
-      {/* Top and Bottom padding share one placement: if one name goes above, both do. */}
-      <LabelGroup value={[copy.topPadding, copy.bottomPadding]}>
+      </div>
+      <LabelGroup value={[copy.paddingTop, copy.paddingBottom]}>
         <SliderField
-          label={copy.topPadding}
+          label={copy.paddingTop}
           value={current('paddingTop')}
           min={0}
           max={max}
@@ -72,7 +74,7 @@ export default function SpacingField({ value, max, onChange }: SpacingFieldProps
           onChange={(next) => set('paddingTop', next)}
         />
         <SliderField
-          label={copy.bottomPadding}
+          label={copy.paddingBottom}
           value={current('paddingBottom')}
           min={0}
           max={max}
@@ -81,6 +83,7 @@ export default function SpacingField({ value, max, onChange }: SpacingFieldProps
           onChange={(next) => set('paddingBottom', next)}
         />
       </LabelGroup>
+      <p className="text-xs leading-4 text-muted-foreground">{copy.paddingHelp}</p>
     </div>
   )
 }

@@ -12,6 +12,7 @@ import ProviderConnectPage, {
 import type { FieldValues } from '@/components/apps/shared/provider-settings'
 import { decentroAppContent } from '@/data/decentro'
 import { useCopy } from '@/hooks/use-copy'
+import { useWorkerUrl } from '@/hooks/use-worker-url'
 import { api } from '@/lib/api-client'
 import ConnectAdvancedFields from './connect-advanced-fields'
 import ConnectCallbackFields from './connect-callback-fields'
@@ -19,8 +20,6 @@ import ConnectGuide from './connect-guide'
 
 type Ctx = ConnectContext<TestOutcome>
 const PROVIDER_ID = 'decentro'
-
-const WORKER_URL = process.env.NEXT_PUBLIC_WORKER_URL ?? 'http://localhost:4100'
 
 const emptyValues: FieldValues = {
   clientId: '',
@@ -53,10 +52,11 @@ const keysFilled = (values: FieldValues) =>
 /** A failed re-test drops the Overview's "tested" badge in `ProviderConnectPage`. */
 const testConnection = (values: FieldValues) => api.store.testDecentroConnection({ fields: values })
 
+/** Saved keys keep step two done after a reload; a fresh test is needed only for unsaved ones. */
 const renderGuide = ({ values, savedValues, enabled, testStatus, opened, onOpen }: Ctx) => (
   <ConnectGuide
     step1Done={opened || filled(values.clientId)}
-    step2Done={keysFilled(values) && testStatus === 'ok'}
+    step2Done={keysFilled(savedValues) || (keysFilled(values) && testStatus === 'ok')}
     step3Done={enabled && filled(savedValues.clientId) && filled(savedValues.webhookSecret)}
     onOpenSignup={onOpen}
   />
@@ -66,6 +66,7 @@ const renderGuide = ({ values, savedValues, enabled, testStatus, opened, onOpen 
  *  "Test connection", the payment updates (callback) settings, and payouts under Advanced. */
 export default function ConnectPage() {
   // Hooks
+  const workerUrl = useWorkerUrl()
   const copy = useCopy(decentroAppContent.connect)
   const [storeId, setStoreId] = useState<string | null>(null)
 
@@ -95,7 +96,7 @@ export default function ConnectPage() {
     <>
       <ConnectCallbackFields
         webhookSecret={values.webhookSecret ?? ''}
-        webhookUrl={`${WORKER_URL}/webhooks/payments/${PROVIDER_ID}/${storeId ?? '<store id>'}`}
+        webhookUrl={`${workerUrl}/webhooks/payments/${PROVIDER_ID}/${storeId ?? '<store id>'}`}
         onNewSecret={() => setField('webhookSecret', newSecret())}
       />
       <ConnectAdvancedFields

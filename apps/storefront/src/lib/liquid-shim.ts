@@ -27,7 +27,9 @@
  *   runs them in document order, each external file once, so no theme script edits markup
  *   React is still hydrating. The common "print stylesheet, then all" pattern is switched on
  *   here too: `lib/liquid-defer.ts` swaps its inline `onload` (blocked by our CSP) for
- *   `data-theme-promote`.
+ *   `data-theme-promote`. A placeholder no longer on the page is skipped: Customize draws each
+ *   section again as it opens, and waiting for a script in the old copy, which never loads, kept
+ *   every later one from starting (the theme's reveal, so headings stayed invisible).
  * - Sections below the fold (`lib/liquid-fold.ts`): their parked scripts (`data-theme-near`)
  *   run once the rest have, when the section comes within a screen of the viewport, and an
  *   autoplaying video (`data-theme-autoplay`) starts then.
@@ -158,6 +160,9 @@ const SHIM = `(function () {
       if (ref instanceof NodeType && ref.parentNode && ref.parentNode !== this) {
         return insertBefore.call(ref.parentNode, node, ref);
       }
+      // Customize draws the theme's sections again itself, so React may name one it took out: the
+      // new section goes in at the end and the editor's order puts it in place.
+      if (config.designMode && ref instanceof NodeType && !ref.parentNode) ref = null;
       return insertBefore.call(this, node, ref);
     };
   }
@@ -234,6 +239,8 @@ const SHIM = `(function () {
   var booted = Object.create(null);
   function runParked(node) {
     return new Promise(function (done) {
+      // Its section was drawn again meanwhile (Customize): a script put beside it never loads.
+      if (!node.isConnected) { done(); return; }
       var src = node.getAttribute('data-theme-src');
       var key = src ? new URL(src, location.href).href : null;
       if (node.getAttribute('data-theme-ran') || (key && booted[key])) { done(); return; }

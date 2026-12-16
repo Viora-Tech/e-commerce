@@ -2,11 +2,13 @@
  * The analytics page's sales breakdown (audit #100), read the way Shopify lays it out: gross
  * sales → discounts → returns → net sales → shipping → total sales. Prices in India include GST,
  * so GST is shown as part of the totals, not added on top. Cancelled orders are out; refunds
- * count when they were made, on orders that were not cancelled.
+ * count when they were made, on orders that were not cancelled. A replacement order counts only its
+ * new money (order/replacement-sql.ts); GST stays as invoiced.
  */
 
 import { order, refund, type StoreTx } from '@commerce/db'
 import { and, eq, gte, inArray, lt, ne, sql } from 'drizzle-orm'
+import { newMoney } from '../order/replacement-sql'
 import { notTestOrder } from '../order/test-orders'
 
 export type SalesBreakdownSums = {
@@ -51,9 +53,9 @@ export async function salesBreakdownSums(
   const num = (col: unknown) => sql<number>`coalesce(sum(${col}), 0)::bigint`.mapWith(Number)
   const [placed] = await tx
     .select({
-      grossPaise: num(order.subtotalPaise),
-      discountsPaise: num(order.discountPaise),
-      shippingPaise: num(order.shippingPaise),
+      grossPaise: num(newMoney(order.subtotalPaise)),
+      discountsPaise: num(newMoney(order.discountPaise)),
+      shippingPaise: num(newMoney(order.shippingPaise)),
       taxPaise: num(order.taxPaise),
     })
     .from(order)

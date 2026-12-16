@@ -18,7 +18,8 @@ phases P1 and P2 (resilience and margin) as built.
 | `routes.ts` | Route identity (`providerId:serviceId`), carrier names ("Bluedart Air" → Blue Dart), Surface vs Express, selector matching, route settings, insurance price |
 | `rules.ts` | Which rules a cart matches per option, and the pool they leave (intersect; nothing in common → the highest-placed rule wins) |
 | `resolve.ts` | `resolveDeliveryOptions(input)`: the pure engine. Pool → drop with reasons → pick by strategy (or a rule's default) → price. Standard picked again for COD. Backup. Trace |
-| `quotes.ts` | `gatherProviderAnswers`: every domestic app in parallel, 800 ms checkout deadline each, cache by app, origin>PIN, 500 g slab and value bucket (fresh 6 h, kept 7 days for stale-while-revalidate). Late answers still land in the cache |
+| `quotes.ts` | `gatherProviderAnswers`: every domestic app in parallel, 3 s checkout deadline each with nothing cached (800 ms when an older answer can stand in), cache by app, origin>PIN, 500 g slab and value bucket (fresh 6 h, kept 7 days for stale-while-revalidate). Late answers still land in the cache |
+| `late-quote.ts` | `landedAnswers` and `lateQuoteFor`: an answer that landed after the deadline gives an order placed on backup its courier cost (`delivery.lateQuote`), read by Profit only |
 | `health.ts` | Circuit breaker per store and app, each app's recent live calls, the hourly checkout and backup counters, and `deliveryHealth` for the app page |
 | `margin.ts` | `shippingMargin`: shipping charged against courier cost plus insurance. Pure; the admin imports it as `@commerce/core/delivery-margin` |
 | `checkout.ts` | `quoteDelivery` (gather + resolve), the quote snapshot shape, `orderDeliveryFor` (the choice → price charged + `OrderDeliveryRoute`) |
@@ -94,10 +95,16 @@ calls (tests, a plain JSON cache) has no breaker and no health; nothing else cha
 
 - **Stale-while-revalidate.** A cache entry is `{ at, answer }` under
   `{shipping}:delivery-quote:v2:…` for 7 days. Under 6 h old it is used as is. Older, the app is
-  asked live within the 800 ms deadline; if that misses or fails, the stale answer is used
+  asked live within the 800 ms deadline (3 s when nothing is cached); if that misses or fails, the stale answer is used
   (`source: 'cache'`, `stale: true`, `error` says why the live call was not used) and the live
   call keeps running and rewrites the entry when it lands. `cacheOnly` (place order without a
   snapshot) takes stale entries too and never calls a courier.
+- **Open connections.** Price and PIN code lookups (Delhivery, RapidShyp) go through
+  `courierLookupFetch` (`packages/shipping/src/courier-connections.ts`), which keeps connections
+  open for 170 s; Node's `fetch` drops them after about 4 s. The storefront opens them when a
+  shopper reaches checkout and when they leave the contact field (`openCheckoutCouriers`), with
+  an empty request and no credentials. A lookup on a connection the courier had already closed
+  is asked once more. Bookings, cancels and pickups use plain `fetch` and are never repeated.
 - **Circuit breaker.** Each live call is recorded when it ends, not at the deadline: a late
   answer is a success (and is cached), and only a call that throws (an error, or the adapter's
   own timeout) counts towards

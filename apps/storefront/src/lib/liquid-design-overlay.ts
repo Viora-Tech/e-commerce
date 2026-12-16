@@ -7,16 +7,16 @@
  *   editor) with its name in a tab at the top left;
  * - selection: the same outline and tab, plus a toolbar under the section with Ask for changes,
  *   Duplicate, Hide and Remove, which the editor carries out;
- * - an "Add section" pill on the bottom edge of the hovered section (not the selected one), which
- *   opens the editor's Add popover to add after it (Figma 1231:163).
+ * - a thin line with a round + in the middle on a section's top or bottom edge, only while the
+ *   pointer is near that edge; the + opens the editor's Add popover for that spot (Figma frame 52).
  *
  * Everything sits in one fixed layer above the page that takes no clicks except the toolbar's.
  * Styles are set on the elements (the theme's page has no Tailwind); sizes in rem. Browser only.
  */
 import { DESIGN_ACTIONS, type DesignAction } from '@commerce/core/theme-design-mode'
 import { themeDesignContent as copy } from '@/data/theme-design'
+import { boxElements, boxOf, revealBlock } from './liquid-design-boxes'
 
-const ACCENT = '#2c6ecb'
 /**
  * The outline and name tab: neutral-900 with a 1px white ring (Figma frame 14), so they show on a
  * light or a dark section.
@@ -31,8 +31,8 @@ export type DesignOverlay = {
   /** The names and one-per-page flags the editor sent, by Shopify section id. */
   setSections: (sections: ReadonlyMap<string, SectionInfo>) => void
   /** `blockId`: a Blocks theme group or block inside the section, outlined instead of it. */
-  setHover: (sectionId: string | null, blockId?: string | null) => void
-  setSelected: (sectionId: string | null, blockId?: string | null) => void
+  setHover: (sectionId: string | null, blockId?: string | null, near?: Element | null) => void
+  setSelected: (sectionId: string | null, blockId?: string | null, near?: Element | null) => void
   /** Inspector off: nothing is drawn. */
   setEnabled: (on: boolean) => void
   destroy: () => void
@@ -139,36 +139,71 @@ function toolbar(doc: Document, onAction: (a: DesignAction) => void) {
   return { bar, buttons }
 }
 
-/** The "Add section" pill (Figma 1231:163): accent, white text, a plus. */
-function addPill(doc: Document, onClick: (pill: HTMLButtonElement) => void): HTMLButtonElement {
-  const pill = styled(doc, 'button', {
+/** A section edge the pointer is near: the + there adds before (`top`) or after the section. */
+export type InsertEdge = { id: string; side: 'top' | 'bottom' }
+
+/** How close (in rem) the pointer must be to an edge for the line to show. */
+const BAND_REM = 0.75
+/** The space between a picked section and its toolbar: room for the round + on the edge. */
+const TOOLBAR_GAP = 18
+
+/** The edge of a section's box within `band` pixels of `y`, the closer one when both are. */
+export function edgeAt(
+  id: string,
+  rect: Pick<DOMRect, 'top' | 'bottom'>,
+  y: number,
+  band: number,
+): InsertEdge | null {
+  const top = Math.abs(y - rect.top)
+  const bottom = Math.abs(rect.bottom - y)
+  if (Math.min(top, bottom) > band) return null
+  return { id, side: top < bottom ? 'top' : 'bottom' }
+}
+
+/** The line on an edge and its round + (Figma frame 52), in the outline's dark colour. */
+function insertLine(doc: Document, onClick: (button: HTMLButtonElement) => void) {
+  const line = styled(doc, 'div', {
     position: 'fixed',
     display: 'none',
+    height: '0.125rem',
+    background: OUTLINE,
+    boxShadow: `0 0 0 1px ${RING}`,
+    transform: 'translateY(-50%)',
+    pointerEvents: 'none',
+  })
+  const button = styled(doc, 'button', {
+    position: 'absolute',
+    left: '50%',
+    top: '50%',
+    transform: 'translate(-50%, -50%)',
+    display: 'flex',
     alignItems: 'center',
-    gap: '0.25rem',
-    height: '1.5rem',
-    padding: '0 0.625rem 0 0.5rem',
+    justifyContent: 'center',
+    width: '1.625rem',
+    height: '1.625rem',
+    minWidth: '0',
+    minHeight: '0',
+    padding: '0',
+    margin: '0',
     border: '0',
     borderRadius: '100rem',
-    background: ACCENT,
+    background: OUTLINE,
     color: '#fff',
-    font: '500 0.75rem/1 system-ui, -apple-system, sans-serif',
-    whiteSpace: 'nowrap',
-    boxShadow: '0 0 0 0.125rem #fff, 0 0.25rem 0.75rem rgba(0,0,0,0.25)',
+    boxShadow: `0 0 0 1px ${RING}, 0 0.25rem 0.75rem rgba(0,0,0,0.25)`,
     cursor: 'pointer',
     pointerEvents: 'auto',
-    textTransform: 'none',
-    letterSpacing: 'normal',
   })
-  pill.type = 'button'
-  pill.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>`
-  pill.append(doc.createTextNode(copy.addSection))
-  pill.addEventListener('click', (e) => {
+  button.type = 'button'
+  button.title = copy.addSection
+  button.setAttribute('aria-label', copy.addSection)
+  button.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>`
+  button.addEventListener('click', (e) => {
     e.preventDefault()
     e.stopPropagation()
-    onClick(pill)
+    onClick(button)
   })
-  return pill
+  line.append(button)
+  return { line, button }
 }
 
 const sectionEl = (doc: Document, id: string | null) =>
@@ -179,19 +214,37 @@ const NESTED_ROOT = '[data-bk-root]'
 
 /**
  * What an outline goes round: a nested group or block of a Blocks theme section when one is
- * picked and on the page, else the section.
+ * picked and on the page, else the section. A grid draws its one card tree for every product, so
+ * the same block is there many times: `near` (what was pointed at or clicked) says which one.
  */
 export function outlineTarget(
   doc: Document,
   sectionId: string | null,
   blockId: string | null,
+  near: Element | null = null,
 ): HTMLElement | null {
   const section = sectionEl(doc, sectionId)
   if (!section || !blockId || blockId === sectionId) return section
-  return (
-    section.querySelector<HTMLElement>(`${NESTED_ROOT} [data-block-id="${CSS.escape(blockId)}"]`) ??
-    section
-  )
+  const name = `[data-block-id="${CSS.escape(blockId)}"]`
+  const own = near?.isConnected ? near.closest<HTMLElement>(name) : null
+  if (own && section.contains(own)) return own
+  return section.querySelector<HTMLElement>(`${NESTED_ROOT} ${name}`) ?? section
+}
+
+const holds = (el: Element, x: number, y: number) =>
+  [...el.getClientRects()].some((r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom)
+
+/**
+ * The element whose own box is under the pointer. A product card's name is a link stretched over
+ * the whole card (its `::after`), so every point of the card reports that link: where the link's
+ * words are not under the pointer, the picture, price or group beneath is meant.
+ */
+export function pointedElement(event: MouseEvent): Element | null {
+  const target = event.target instanceof Element ? event.target : null
+  const { clientX: x, clientY: y } = event
+  if (target?.tagName !== 'A' || holds(target, x, y)) return target
+  const under = target.ownerDocument.elementsFromPoint?.(x, y) ?? []
+  return under.find((el) => el !== target && holds(el, x, y)) ?? target
 }
 
 /** The nested group or block of a Blocks theme section under the pointer, by its id. */
@@ -201,25 +254,6 @@ export function nestedBlockAt(target: EventTarget | null): string | null {
   const block = el?.closest<HTMLElement>('[data-block-id]')
   if (!root || !block || block === root || !root.contains(block)) return null
   return block.dataset.blockId ?? null
-}
-
-/**
- * A section's box on screen. Our own themes' wrappers are `display: contents` (no box of their
- * own, so the page lays out as on the store): their box is their children's together.
- */
-export function boxOf(el: Element | null | undefined): DOMRect | null {
-  if (!el) return null
-  const view = el.ownerDocument.defaultView
-  if (view?.getComputedStyle(el).display !== 'contents') return el.getBoundingClientRect()
-  const boxes = [...el.children]
-    .map((child) => boxOf(child))
-    .filter((r): r is DOMRect => r !== null && r.height > 0)
-  if (!boxes.length) return null
-  const left = Math.min(...boxes.map((r) => r.left))
-  const top = Math.min(...boxes.map((r) => r.top))
-  const right = Math.max(...boxes.map((r) => r.right))
-  const bottom = Math.max(...boxes.map((r) => r.bottom))
-  return new DOMRect(left, top, right - left, bottom - top)
 }
 
 /** Puts an outline on a section's on-screen box; false when it is not on the page. */
@@ -243,7 +277,7 @@ function place(frame: HTMLElement, el: HTMLElement | null): DOMRect | null {
 export function createDesignOverlay(
   doc: Document,
   onAction: (action: DesignAction, sectionId: string) => void,
-  onAdd: (sectionId: string, pill: DOMRect) => void = () => undefined,
+  onAdd: (edge: InsertEdge, button: DOMRect) => void = () => undefined,
 ): DesignOverlay {
   const root = styled(doc, 'div', {
     position: 'fixed',
@@ -257,8 +291,10 @@ export function createDesignOverlay(
   let sections: ReadonlyMap<string, SectionInfo> = new Map()
   let hoverId: string | null = null
   let hoverBlock: string | null = null
+  let hoverNear: Element | null = null
   let selectedId: string | null = null
   let selectedBlock: string | null = null
+  let selectedNear: Element | null = null
   let enabled = true
   let frameReq = 0
   // A picked nested block is what the toolbar acts on (the editor finds it at any depth).
@@ -266,30 +302,54 @@ export function createDesignOverlay(
     const target = selectedBlock ?? selectedId
     if (target) onAction(action, target)
   })
-  /** The section the pill adds after: the hovered one, else the selected one. */
-  let pillId: string | null = null
-  const pill = addPill(doc, (el) => pillId && onAdd(pillId, el.getBoundingClientRect()))
-  root.append(hover.frame, selected.frame, tools.bar, pill)
+  /** The edge the pointer is near, where the line shows; null away from every edge. */
+  let edge: InsertEdge | null = null
+  const insert = insertLine(doc, (el) => {
+    if (!edge) return
+    onAdd(edge, el.getBoundingClientRect())
+    setEdge(null)
+  })
+  root.append(hover.frame, selected.frame, insert.line, tools.bar)
   doc.body.append(root)
 
   const name = (id: string) => sections.get(id)?.name || copy.section
+
+  // A section can change size while the page keeps its own (a short page whose main part fills the
+  // rest, a header whose menu moves to its own row), so the outlined boxes are watched too.
+  let watched: Element[] = []
+  const watch = (next: Element[]) => {
+    if (next.length === watched.length && next.every((el, i) => el === watched[i])) return
+    for (const el of watched) if (!next.includes(el)) resize.unobserve(el)
+    for (const el of next) if (!watched.includes(el)) resize.observe(el)
+    watched = next
+  }
 
   const draw = () => {
     frameReq = 0
     const sameAsSelected = hoverId === selectedId && hoverBlock === selectedBlock
     const showHover = enabled && hoverId !== null && !sameAsSelected
-    place(hover.frame, showHover ? outlineTarget(doc, hoverId, hoverBlock) : null)
+    place(hover.frame, showHover ? outlineTarget(doc, hoverId, hoverBlock, hoverNear) : null)
     const rect = place(
       selected.frame,
-      enabled ? outlineTarget(doc, selectedId, selectedBlock) : null,
+      enabled ? outlineTarget(doc, selectedId, selectedBlock, selectedNear) : null,
     )
+    watch([
+      ...new Set(
+        enabled
+          ? [
+              ...boxElements(outlineTarget(doc, selectedId, selectedBlock, selectedNear)),
+              ...boxElements(sectionEl(doc, hoverId)),
+            ]
+          : [],
+      ),
+    ])
     if (!rect) {
       tools.bar.style.display = 'none'
     } else {
       const view = doc.documentElement.clientHeight
       const barHeight = tools.bar.offsetHeight || 42
       // Under the section, kept on screen while the section runs past the bottom.
-      const top = Math.max(rect.top + 8, Math.min(rect.bottom + 8, view - barHeight - 8))
+      const top = Math.max(rect.top + 8, Math.min(rect.bottom + TOOLBAR_GAP, view - barHeight - 8))
       const locked =
         !selectedBlock && selectedId ? (sections.get(selectedId)?.locked ?? false) : false
       for (const action of ['duplicate', 'remove'] as const) {
@@ -300,18 +360,20 @@ export function createDesignOverlay(
       const width = tools.bar.offsetWidth
       tools.bar.style.left = `${Math.max(8, rect.left + rect.width / 2 - width / 2)}px`
     }
-    // The pill sits on the bottom edge of the hovered section, centred; never on the selected
-    // one, whose toolbar sits there (Figma 1229:163 shows none).
-    pillId = enabled && hoverId !== selectedId ? hoverId : null
-    const pillRect = pillId ? boxOf(sectionEl(doc, pillId)) : null
-    if (!pillRect || pillRect.height === 0) {
-      pill.style.display = 'none'
+    // The line crosses the whole section on the edge the pointer is near.
+    const edgeBox = enabled && edge ? boxOf(sectionEl(doc, edge.id)) : null
+    if (!edge || !edgeBox || edgeBox.height === 0) {
+      insert.line.style.display = 'none'
     } else {
-      pill.style.display = 'flex'
-      const view = doc.documentElement.clientHeight
-      const top = Math.min(pillRect.bottom - pill.offsetHeight / 2, view - pill.offsetHeight - 8)
-      pill.style.top = `${Math.max(8, top)}px`
-      pill.style.left = `${pillRect.left + pillRect.width / 2 - pill.offsetWidth / 2}px`
+      const y = edge.side === 'top' ? edgeBox.top : edgeBox.bottom
+      // Half the + stays on screen at the very top or bottom of the page.
+      const at = Math.min(Math.max(y, 14), doc.documentElement.clientHeight - 14)
+      Object.assign(insert.line.style, {
+        display: 'block',
+        top: `${at}px`,
+        left: `${edgeBox.left}px`,
+        width: `${edgeBox.width}px`,
+      })
     }
     // The tab sits inside the outline when the section starts at the top of the screen.
     for (const [b, r] of [
@@ -329,6 +391,24 @@ export function createDesignOverlay(
   const schedule = () => {
     if (!frameReq) frameReq = requestAnimationFrame(draw)
   }
+  function setEdge(next: InsertEdge | null) {
+    if (next?.id === edge?.id && next?.side === edge?.side) return
+    edge = next
+    schedule()
+  }
+  const band =
+    BAND_REM *
+    (Number.parseFloat(doc.defaultView?.getComputedStyle(doc.documentElement).fontSize ?? '') || 16)
+  const handleMove = (e: PointerEvent) => {
+    // On the + itself: it stays. On the toolbar: no line under it.
+    if (e.target instanceof Node && insert.button.contains(e.target)) return
+    const id = enabled && !inOverlay(e.target) ? sectionIdAt(e.target) : null
+    const box = id ? boxOf(sectionEl(doc, id)) : null
+    setEdge(id && box ? edgeAt(id, box, e.clientY, band) : null)
+  }
+  const handleLeave = () => setEdge(null)
+  doc.addEventListener('pointermove', handleMove, { capture: true, passive: true })
+  doc.documentElement.addEventListener('pointerleave', handleLeave)
   // Sections grow as images load and move as the page scrolls: redraw on both.
   const resize = new ResizeObserver(schedule)
   resize.observe(doc.body)
@@ -341,14 +421,18 @@ export function createDesignOverlay(
       sections = next
       schedule()
     },
-    setHover(id, blockId = null) {
+    setHover(id, blockId = null, near = null) {
       hoverId = id
       hoverBlock = id ? blockId : null
+      hoverNear = near
       schedule()
     },
-    setSelected(id, blockId = null) {
+    setSelected(id, blockId = null, near = null) {
+      const block = id ? blockId : null
+      if (block && block !== selectedBlock) revealBlock(outlineTarget(doc, id, block, near))
       selectedId = id
-      selectedBlock = id ? blockId : null
+      selectedBlock = block
+      selectedNear = near
       schedule()
     },
     setEnabled(on) {
@@ -357,6 +441,8 @@ export function createDesignOverlay(
     },
     destroy() {
       resize.disconnect()
+      doc.removeEventListener('pointermove', handleMove, { capture: true })
+      doc.documentElement.removeEventListener('pointerleave', handleLeave)
       view?.removeEventListener('scroll', schedule, { capture: true })
       view?.removeEventListener('resize', schedule)
       if (frameReq) cancelAnimationFrame(frameReq)

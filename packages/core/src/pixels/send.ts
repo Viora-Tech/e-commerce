@@ -17,7 +17,7 @@ import { recordAppActivity, recordAppError } from '../apps/installation'
 import { CommerceError } from '../errors'
 import { insertOutboxEvent } from '../outbox/write'
 import { decryptSecret } from '../secrets'
-import { maySendOrderPurchase } from './client'
+import { type LoggedSkipReason, maySendOrderPurchase } from './client'
 import { hashUserData } from './hash'
 import {
   PIXELS_APP_ID,
@@ -34,6 +34,7 @@ import {
   matchedOf,
   sendMetaEvents,
 } from './meta'
+import { noSaleReason } from './no-sale'
 import { orderImpliedConsent } from './order-consent'
 
 /** A Meta error worth another try; BullMQ retries the job with backoff. */
@@ -71,9 +72,12 @@ type Prepared =
 async function orderEvent(
   tx: StoreTx,
   job: PixelOrderSendJob,
-): Promise<{ event: MetaEventInput; valuePaise: number } | 'no_consent' | null> {
+): Promise<{ event: MetaEventInput; valuePaise: number } | LoggedSkipReason | null> {
   const [o] = await tx.select().from(order).where(eq(order.id, job.orderId))
   if (!o) return null
+  // Marked as a replacement since it was queued, for one.
+  const noSale = await noSaleReason(tx, o.storeId, o)
+  if (noSale) return noSale
   // No tracking: placed without the buyer's browser (staff or API), so the buyer's region decides.
   const implied = await orderImpliedConsent(tx, o.storeId, o)
   if (!implied && !maySendOrderPurchase(o.tracking)) return 'no_consent'
@@ -244,8 +248,8 @@ async function prepare(
   }
   const built = job.origin === 'order' ? await orderEvent(tx, job) : await storefrontEvent(tx, job)
   if (built === null) return { kind: 'done', outcome: 'gone' }
-  if (built === 'no_consent') {
-    await logSkip(tx, key, 'no_consent', { orderId }, now)
+  if (typeof built === 'string') {
+    await logSkip(tx, key, built, { orderId }, now)
     return { kind: 'done', outcome: 'skipped' }
   }
   return {

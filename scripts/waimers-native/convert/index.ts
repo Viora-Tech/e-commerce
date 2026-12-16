@@ -1,9 +1,45 @@
 /** Waimers section converters by Liquid section type (`sections/<type>.liquid`). */
+import { announcementBar } from './announcement-bar'
+import { brandLab } from './brand-lab'
 import { categoryPanels } from './category-panels'
+import { discordCta } from './discord-cta'
+import { dropReveal } from './drop-reveal'
+import { dropsTeaser } from './drops-teaser'
+import { featuredCarousel } from './featured-carousel'
+import { footer } from './footer'
+import { header } from './header'
+import { heroCarousel } from './hero-carousel'
 import type { Ctx, LiquidProps, Node } from './kit'
+import { latestDrop } from './latest-drop'
+import { logoCarousel } from './logo-carousel'
+import { newsletter } from './newsletter'
+import { notesSeries } from './notes-series'
+import { perfectMatch } from './perfect-match'
+import { promoBento } from './promo-bento'
+import { reviewsShowcase } from './reviews-showcase'
 import { shipsToday } from './ships-today'
+import { socialWall } from './social-wall'
+import { tabbedProducts } from './tabbed-products'
 
 export const CONVERTERS: Record<string, (p: LiquidProps, ctx: Ctx) => Node> = {
+  'hero-carousel': heroCarousel,
   'ships-today': shipsToday,
   'category-panels': categoryPanels,
+  'tabbed-products': tabbedProducts,
+  'featured-carousel': featuredCarousel,
+  'promo-bento': promoBento,
+  'latest-drop': latestDrop,
+  'drops-teaser': dropsTeaser,
+  'perfect-match': perfectMatch,
+  'reviews-showcase': reviewsShowcase,
+  'brand-lab': brandLab,
+  'logo-carousel': logoCarousel,
+  'drop-reveal': dropReveal,
+  'notes-series': notesSeries,
+  'social-wall': socialWall,
+  'discord-cta': discordCta,
+  'announcement-bar': announcementBar,
+  header,
+  newsletter,
+  footer,
 }

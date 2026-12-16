@@ -25,7 +25,7 @@ type PageSettingsPanelProps = {
 
 const LINK = `flex w-fit items-center gap-1 rounded-sm text-caption leading-[1.1875rem] font-medium text-link hover:underline ${CHROME_FOCUS}`
 
-type SharedKind = ResourceKind | 'blog' | 'article'
+type SharedKind = ResourceKind | 'blog'
 
 /** Where each kind's own pages are edited: one (the previewed one) and the list of all. */
 const KIND_ROUTES: Record<SharedKind, { one?: (id: string) => string; all: () => string }> = {
@@ -33,7 +33,7 @@ const KIND_ROUTES: Record<SharedKind, { one?: (id: string) => string; all: () =>
   collection: { one: routes.products.collection, all: routes.products.collections },
   page: { one: routes.onlineStore.page, all: routes.onlineStore.pages },
   blog: { all: routes.content.blogs },
-  article: { all: routes.content.blogPosts },
+  article: { one: routes.content.blogPost, all: routes.content.blogPosts },
 }
 
 const sharedKindOf = (template: TemplateKey): SharedKind | null =>

@@ -11,13 +11,17 @@ const PILL_PAD_REM = 0.875
  * never reflows and React never re-renders for it. Appears in place on first show rather than
  * sliding in from the left edge.
  */
-export function useNavIndicator(look: 'underline' | 'pill') {
-  const indicatorRef = useRef<HTMLLIElement>(null)
+export function useNavIndicator<E extends HTMLElement = HTMLLIElement>(
+  look: 'underline' | 'pill',
+  /** The words it goes under, inside an item. */
+  linkSelector = '.header__menu-link',
+) {
+  const indicatorRef = useRef<E>(null)
 
   const moveTo = (item: Element | null | undefined) => {
     const indicator = indicatorRef.current
     const list = indicator?.parentElement
-    const link = item?.querySelector('.header__menu-link')
+    const link = item?.querySelector(linkSelector)
     if (!indicator || !list || !link) return
     const pad = look === 'pill' ? remToPx(PILL_PAD_REM) : 0
     const lb = list.getBoundingClientRect()

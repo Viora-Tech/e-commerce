@@ -9,6 +9,7 @@ import {
 } from '@commerce/db'
 import { and, asc, desc, eq, inArray, lte, sql } from 'drizzle-orm'
 import { isSuppressed } from '../email-suppression/guard'
+import { countsAsOrder, newMoney } from '../order/replacement-sql'
 import { campaignAudience } from './audience'
 import { type CampaignInput, campaignProblems, utmName } from './campaign-input'
 import { applyMergeTags, type EmailBlock, parseEmailBlocks, renderMarketingEmail } from './email'
@@ -442,7 +443,7 @@ export async function campaignStats(
     .select({
       id: sql<string>`${order.attribution} ->> 'campaignId'`,
       orders: sql<number>`count(*)::int`,
-      revenue: sql<number>`coalesce(sum(${order.totalPaise}), 0)::int`,
+      revenue: sql<number>`coalesce(sum(${newMoney(order.totalPaise)}), 0)::int`,
     })
     .from(order)
     .where(
@@ -453,6 +454,7 @@ export async function campaignStats(
         )})`,
         sql`${order.status} not in ('draft', 'cancelled')`,
         eq(order.isTest, false),
+        countsAsOrder,
       ),
     )
     .groupBy(sql`${order.attribution} ->> 'campaignId'`)

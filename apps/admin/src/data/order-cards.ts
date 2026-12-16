@@ -30,6 +30,10 @@ export const profitCardContent = {
   /** Paid in another currency: our rupee figure less what the gateway converted it to. */
   conversion: 'Currency conversion',
   rto: 'RTO costs',
+  /** A replacement order: what the company gave for the faulty item. */
+  supplierCredit: "Company's credit",
+  carriedOver: (amount: string) =>
+    `${amount} of this order was paid with the old order's money, so it is not counted as a new sale. The Replacement card has the profit on both orders.`,
   profit: 'Profit',
   margin: (percent: string) => `${percent} margin`,
   notes: {

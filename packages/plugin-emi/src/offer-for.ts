@@ -94,13 +94,16 @@ export function withRazorpayTerms(
   }
 }
 
+/** Snapmint's own plans run to 6 months; the longer common tenures are card EMI's. */
+const SNAPMINT_TENURES_MONTHS = [3, 6] as const
+
 /**
  * Plans worked out from the tenures card EMI and Snapmint commonly offer, as no-cost
  * instalments: what we show when the provider's own terms are not known. Interest is unknown,
  * so it is never claimed either way.
  */
-function estimatedPlans(pricePaise: number): EmiPlan[] {
-  return EMI_TENURES_MONTHS.map((months) => ({
+function estimatedPlans(pricePaise: number, tenures: readonly number[]): EmiPlan[] {
+  return tenures.map((months) => ({
     months,
     monthlyPaise: monthlyEmiPaise(pricePaise, months),
     downPaymentPaise: null,
@@ -162,7 +165,12 @@ export function providerOfferFor(
   const own = provider.id === 'snapmint' && provider.terms
   const months = provider.id === 'razorpay' ? (display?.noCostMonths ?? []) : []
   const plans = (
-    own ? snapmintPlansFor(pricePaise, provider.terms ?? []) : estimatedPlans(pricePaise)
+    own
+      ? snapmintPlansFor(pricePaise, provider.terms ?? [])
+      : estimatedPlans(
+          pricePaise,
+          provider.id === 'snapmint' ? SNAPMINT_TENURES_MONTHS : EMI_TENURES_MONTHS,
+        )
   ).map((p) => (months.includes(p.months) ? noCostPlan(p, pricePaise) : p))
   if (plans.length === 0) return null
   return {

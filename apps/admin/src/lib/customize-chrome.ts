@@ -5,7 +5,7 @@
  * - type: 13px body, 12px labels, 11px meta; headings semibold with tight
  *   tracking; figures tabular; sentence case everywhere, never all caps
  * - rows: 32px tall on a 4px grid, 8px radius, a soft `muted/60` hover, and
- *   selected = filled in the primary colour (Shopify's filled row, in our neutral)
+ *   selected = filled in the text colour (Shopify's filled row), never the merchant's accent
  * - panels: 12px radius, hairline token borders
  * - motion: colour transitions at 150ms, off under reduced motion
  * - focus: a visible 2px ring in the accent on every interactive element
@@ -27,7 +27,6 @@ export const CHROME_BODY = 'text-caption font-normal leading-5'
 /** 12px label text. */
 export const CHROME_LABEL = 'text-xs leading-4 font-medium'
 
-/** 11px meta text: counts, hints, "by <app>". */
 /**
  * Where a dragged Layers row will land (frame 30): its slot drawn as a 2px line in the text
  * colour (near-black, light in dark mode; never blue) with a hollow dot at its start, in place
@@ -36,6 +35,7 @@ export const CHROME_LABEL = 'text-xs leading-4 font-medium'
 export const LAYER_DROP_LINE =
   'data-dragging:bg-transparent! data-dragging:outline-0! data-dragging:*:opacity-0! data-dragging:before:absolute data-dragging:before:inset-x-1 data-dragging:before:top-1/2 data-dragging:before:h-0.5 data-dragging:before:-translate-y-1/2 data-dragging:before:rounded-full data-dragging:before:bg-foreground data-dragging:after:absolute data-dragging:after:top-1/2 data-dragging:after:left-0 data-dragging:after:size-2 data-dragging:after:-translate-y-1/2 data-dragging:after:rounded-full data-dragging:after:border-2 data-dragging:after:border-foreground data-dragging:after:bg-card'
 
+/** 11px meta text: counts, hints, "by <app>". */
 export const CHROME_META = 'text-micro leading-4 text-muted-foreground tabular-nums'
 
 /** A group heading inside a panel: 11px medium muted, sentence case (never all caps). */
@@ -47,9 +47,10 @@ export const CHROME_ROW = 'relative flex h-8 items-center rounded-lg text-captio
 /**
  * One nesting level in Layers: a plain 0.75rem step (no guide line, as in Shopify) for every list
  * under a row, slot blocks and list items alike, so all rows of a depth line up and deep trees
- * keep their names readable.
+ * keep their names readable. The 0.125rem above and between rows keeps a filled row from
+ * touching its neighbours (its section's row included).
  */
-export const LAYER_NEST = 'ml-3 flex flex-col'
+export const LAYER_NEST = 'ml-3 flex flex-col gap-0.5 pt-0.5'
 
 /**
  * "⊕ Add block", the first row of every container in Layers (Shopify): its ⊕ where the
@@ -64,13 +65,21 @@ export const LAYER_ADD_ROW =
 export const CHROME_ROW_HOVER = 'hover:bg-muted/60 hover:text-foreground'
 
 /**
- * Selected row: filled in the primary colour with its foreground (Shopify's filled row, in our
- * neutral: near-black in light mode, near-white in dark).
+ * Selected row: filled in the text colour with the page colour on it (Shopify's filled row:
+ * near-black in light mode, near-white in dark). Not `primary`: that follows the accent the
+ * merchant picked for the admin, so a green accent painted the rows green.
  */
-export const CHROME_ROW_SELECTED = 'bg-primary text-primary-foreground'
+export const CHROME_ROW_SELECTED = 'bg-foreground text-background'
 
 /** Muted text and icons on a selected row. */
-export const CHROME_ROW_SELECTED_MUTED = 'text-primary-foreground/70'
+export const CHROME_ROW_SELECTED_MUTED = 'text-background/70'
+
+/** The eye, ⋯ and chevron buttons on a selected row. */
+export const CHROME_ROW_SELECTED_BUTTON =
+  'text-background/70 hover:bg-background/15 hover:text-background'
+
+/** The fade behind the buttons at a selected row's end, in the row's own fill. */
+export const CHROME_ROW_SELECTED_FADE = 'from-foreground via-foreground'
 
 /** A floating side panel on the editor backdrop. */
 export const CHROME_PANEL = 'flex shrink-0 flex-col overflow-hidden bg-card'

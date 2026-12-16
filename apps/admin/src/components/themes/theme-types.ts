@@ -15,9 +15,9 @@ export const versionPreviewUrl = (
   path = '/',
 ): string => `${previewUrl(origin, token, path)}&theme-version=${encodeURIComponent(batchId)}`
 
-/** "Last saved today, 6:08 pm by Asha", or without the name for themes saved before it was kept. */
-export const savedLine = (
-  copy: { lastSaved: (when: string) => string; savedBy: (saved: string, who: string) => string },
-  when: string,
-  by: string | null,
-): string => (by ? copy.savedBy(copy.lastSaved(when), by) : copy.lastSaved(when))
+/** The store address and page a preview link opens, without its token (for a fresh link). */
+export const previewAddress = (href: string): { origin: string; path: string } => {
+  const url = new URL(href)
+  url.searchParams.delete('theme-preview')
+  return { origin: url.origin, path: `${url.pathname}${url.search}` }
+}

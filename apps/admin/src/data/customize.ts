@@ -97,6 +97,7 @@ export const customizeContent = {
       redo: 'Redo',
       save: 'Save',
       addSection: 'Add section',
+      rename: 'Rename selected',
       duplicate: 'Duplicate selected',
       copy: 'Copy selected',
       paste: 'Paste',
@@ -105,6 +106,7 @@ export const customizeContent = {
       remove: 'Remove selected',
       deselect: 'Deselect',
       device: 'Switch device',
+      fitZoom: 'Fit to window',
       fullView: 'Full view',
       commandBar: 'Search and run anything',
       shortcuts: 'Show these shortcuts',
@@ -119,8 +121,6 @@ export const customizeContent = {
     ],
   },
   themePanel: {
-    reset: 'Reset to preset',
-    resetHelp: 'Put back every setting of the preset this theme started from',
     colours: 'Colours',
     typography: 'Typography',
     buttons: 'Buttons',
@@ -128,7 +128,6 @@ export const customizeContent = {
     sharedColours: 'Shared colours',
     darkMode: 'Dark mode',
     themeStyle: 'Theme style',
-    themeStyleHelp: 'Start from a ready look. Your own colours and fonts are replaced.',
     coloursIntro: 'Schemes are sets of colours a section can use.',
     schemesHeading: 'Schemes',
     sharedHelp: (scheme: string, mode: string) =>
@@ -154,6 +153,7 @@ export const customizeContent = {
       buttonText: 'Button text',
       accent: 'Accent',
     },
+    solidRoles: { solidButton: 'Solid button', solidButtonText: 'Solid button text' },
     useOnLight: 'Use on light pages',
     useOnDark: 'Use on dark pages',
     schemeMore: (name: string) => `More for ${name}`,
@@ -219,9 +219,6 @@ export const customizeContent = {
     preset: 'Preset',
     scheme: 'Scheme',
     schemes: { light: 'Light', dark: 'Dark' },
-    presetApplied: (name: string) =>
-      `${name} preset applied. Your own colours and fonts were replaced.`,
-    undo: 'Undo',
     back: 'Theme settings',
     open: (name: string) => `Open ${name}`,
     help: {
@@ -445,14 +442,28 @@ export const customizeContent = {
     created: 'Template created',
     failed: 'Could not create the template',
   },
+  /** The strip at the top of Layers: what the template is previewed with (frame 45). */
   resource: {
-    label: 'Preview',
-    product: 'Choose a product',
-    collection: 'Choose a collection',
-    page: 'Choose a page',
-    search: 'Search',
+    previewing: (name: string) => `Preview: ${name}`,
     empty: 'Nothing to preview yet',
-    noMatch: 'Nothing matches',
+    change: 'Change',
+    changeLabel: {
+      product: 'Change preview product',
+      collection: 'Change preview collection',
+      page: 'Change preview page',
+      article: 'Change preview post',
+      search: 'Change preview search',
+    },
+    /** The search page's field after Change. */
+    searchFor: 'Search for',
+    show: 'Show',
+  },
+  /** An app block's settings: whose it is, and that its app is off (frame 50). */
+  appBlock: {
+    from: (app: string) => `From ${app}`,
+    open: 'Open app',
+    off: (app: string) => `${app} is off, so this shows nothing.`,
+    turnOn: 'Turn on',
   },
   groups: {
     header: 'Header',
@@ -472,6 +483,8 @@ export const customizeContent = {
     duplicate: (name: string) => `Duplicate ${name}`,
     remove: (name: string) => `Remove ${name}`,
     hidden: 'Hidden',
+    /** A block that shows a product out of every product, in Layers. */
+    allProducts: 'All products',
     empty: 'No sections here yet.',
     /** An empty template, in Layers and on the canvas (frame 36). */
     emptyPage: 'This page has no sections yet',
@@ -480,7 +493,10 @@ export const customizeContent = {
     more: (name: string) => `More actions for ${name}`,
     rename: 'Rename',
     renameLabel: (name: string) => `New name for ${name}`,
+    /** Under the box while renaming (frame 54). */
+    renameHint: 'Enter to save · Esc to cancel',
     duplicateItem: 'Duplicate',
+    pasteAfter: 'Paste after',
     removeItem: 'Remove',
     insertHere: 'Add section here',
     groupToggle: (name: string) => `Show or hide the ${name} sections`,
@@ -504,14 +520,88 @@ export const customizeContent = {
     /** The ⋯ menu's keyboard-free reorder, beside drag (audit #196). */
     moveUpItem: 'Move up',
     moveDownItem: 'Move down',
-    saveAsSection: 'Save as my section',
+    saveAsSection: 'Save for reuse',
+    copyToPages: 'Copy to another page…',
   },
+  /** The last row of a section's or block's settings (frame 87). */
+  showOn: {
+    label: 'Show on',
+    computer: 'Computer',
+    phone: 'Phone',
+    hiddenPhone: 'Hidden on phones.',
+    hiddenComputer: 'Hidden on computers.',
+    /** A Group saved as "Computers" before the two buttons. */
+    hiddenSmall: 'Hidden on phones and tablets.',
+    hidden: 'Hidden everywhere.',
+    only: { computer: 'Only on computers', phone: 'Only on phones' },
+  },
+  /** The list under Undo, long press or right-click (frame 90). */
+  undoSteps: {
+    title: 'Go back to…',
+    hint: 'Undo. Hold or right-click for the list.',
+    inside: (section: string, block: string) =>
+      `${section} ${/^[A-Z][a-z]/.test(block) ? block.charAt(0).toLowerCase() + block.slice(1) : block}`,
+    changed: (what: string) => `Changed ${what}`,
+    added: (what: string) => `Added ${what}`,
+    removed: (what: string) => `Removed ${what}`,
+    moved: (what: string, way?: 'up' | 'down') => `Moved ${what}${way ? ` ${way}` : ''}`,
+    hid: (what: string) => `Hid ${what}`,
+    showed: (what: string) => `Showed ${what}`,
+    renamed: (what: string) => `Renamed ${what}`,
+    settings: (group: string, part?: string) => (part ? `${group}: ${part}` : group),
+    groups: {
+      colours: 'Colours',
+      sharedColours: 'Shared colours',
+      darkMode: 'Dark mode',
+      typography: 'Typography',
+      buttons: 'Buttons',
+      layout: 'Layout',
+      cards: 'Product cards',
+      cart: 'Cart settings',
+      social: 'Social media',
+      brand: 'Logo and favicon',
+      css: 'Custom CSS',
+      appEmbeds: 'App embeds',
+      themeStyle: 'Theme style',
+    },
+    page: 'Changed page settings',
+    opened: 'When you opened the page',
+    when: (minutes: number) =>
+      minutes < 1
+        ? 'just now'
+        : minutes < 60
+          ? `${minutes} min`
+          : minutes < 1440
+            ? `${Math.floor(minutes / 60)} h`
+            : `${Math.floor(minutes / 1440)} d`,
+  },
+  /** `Copy "Diwali banner" to…` (frame 88). */
+  copyToPages: {
+    title: (name: string) => `Copy “${name}” to…`,
+    pages: 'Pages to copy it to',
+    place: 'Place it',
+    top: 'At the top',
+    end: 'At the end',
+    cancel: 'Cancel',
+    confirm: (n: number) => (n === 0 ? 'Copy' : `Copy to ${n} ${n === 1 ? 'page' : 'pages'}`),
+    copied: (n: number) => `Copied to ${n} ${n === 1 ? 'page' : 'pages'}`,
+    undo: 'Undo',
+    full: (pages: string[]) =>
+      `${pages.join(', ')} ${pages.length === 1 ? 'is' : 'are'} full. Remove or hide a section there first.`,
+    failed: 'Could not copy the section. Try again.',
+  },
+  /** The Add section popover's Saved tab (frame 89). */
   mySections: {
-    tab: 'My sections',
     empty: 'No saved sections yet',
     emptyHint:
-      'Build a section, open its menu in the Sections list and choose Save as my section. It shows up here, ready to add to any page.',
-    remove: (name: string) => `Delete ${name}`,
+      'Open a section’s menu in Layers and choose Save for reuse. It shows up here, ready to add to any page.',
+    more: (name: string) => `More for ${name}`,
+    rename: 'Rename',
+    renameLabel: (name: string) => `New name for ${name}`,
+    renameFailed: 'Could not rename the section',
+    remove: 'Delete',
+    removeTitle: (name: string) => `Delete ${name}?`,
+    removeBody: 'Pages that already have a copy keep it. This can’t be undone.',
     removed: 'Section deleted',
     removeFailed: 'Could not delete the section',
     loadFailed: 'Could not load your saved sections',
@@ -519,7 +609,7 @@ export const customizeContent = {
     savedOn: (date: string) => `Saved ${date}`,
   },
   saveSection: {
-    title: 'Save as my section',
+    title: 'Save for reuse',
     description:
       'Keep a copy of this section to add again on any page. Changing the copy later does not change pages that already use it.',
     name: 'Name',
@@ -527,7 +617,7 @@ export const customizeContent = {
     cancel: 'Cancel',
     confirm: 'Save section',
     saving: 'Saving',
-    saved: (name: string) => `${name} saved to My sections`,
+    saved: (name: string) => `${name} saved. Find it in Add section, under Saved.`,
     failed: 'Could not save the section',
   },
   /** "Add block" inside a section (Figma 696:87552). */
@@ -548,6 +638,39 @@ export const customizeContent = {
     undo: 'Undo',
   },
   /** Publish confirmation (Figma 697:3994). */
+  /** The theme was saved somewhere else while this editor was open (frame 61). */
+  otherSave: {
+    when: (minutes: number) =>
+      minutes < 1
+        ? 'just now'
+        : minutes < 60
+          ? `${minutes} min ago`
+          : minutes < 1440
+            ? `${Math.floor(minutes / 60)} h ago`
+            : `${Math.floor(minutes / 1440)} d ago`,
+    savedTab: (by: string | null, when: string) =>
+      by
+        ? `${by} saved this theme ${when} in another tab.`
+        : `This theme was saved ${when} in another tab.`,
+    savedBy: (by: string, when: string) => `${by} saved this theme ${when}.`,
+    unsaved: (n: number) => `You have ${n} unsaved ${n === 1 ? 'change' : 'changes'}.`,
+    keepMine: 'Keep mine',
+    reload: 'Reload',
+    keepTitle: 'Save over the other changes?',
+    keepBody: (saved: string) =>
+      `${saved} Saving now replaces that copy of this page and the theme settings with yours. Theirs stays in Version history.`,
+    keepConfirm: 'Save mine',
+    reloadTitle: (n: number) => `Reload and lose ${n} unsaved ${n === 1 ? 'change' : 'changes'}?`,
+    reloadBody:
+      'The editor opens the theme as it was last saved. Your unsaved changes cannot be brought back.',
+    reloadConfirm: 'Reload',
+  },
+  /** No connection: the line under the top bar, and Save's tooltip meanwhile (frame 91). */
+  connection: {
+    offline: "You're offline. Keep editing; Save works again when you're back.",
+    back: 'Back online',
+    saveWaits: "You're offline. Save works again when you're back.",
+  },
   publishDialog: {
     title: (name: string) => `Publish ${name}?`,
     /** Figma frame 20: one line naming the theme that stops being live. */
@@ -570,19 +693,42 @@ export const customizeContent = {
   colourChoice: { placeholder: 'For example #1f1f21' },
   productPicker: {
     placeholder: 'Choose a product',
-    search: 'Search products',
-    empty: 'No products found',
-    loading: 'Loading…',
     clear: 'Remove product',
+  },
+  /** The dialog that picks one product, collection or page (frame 46). */
+  selectResource: {
+    title: {
+      product: 'Select product',
+      collection: 'Select collection',
+      page: 'Select page',
+      article: 'Select blog post',
+    },
+    search: {
+      product: 'Search products',
+      collection: 'Search collections',
+      page: 'Search pages',
+      article: 'Search blog posts',
+    },
+    empty: {
+      product: 'No products found',
+      collection: 'No collections found',
+      page: 'No pages found',
+      article: 'No blog posts found',
+    },
+    products: (count: number) => (count === 1 ? '1 product' : `${count} products`),
+    /** Its page is not on the store: a draft, or archived. */
+    notLive: { draft: 'Draft', archived: 'Archived' },
+    loading: 'Loading…',
+    cancel: 'Cancel',
+    select: 'Select',
   },
   /** The Blocks Product grid's collection picker. */
   collectionPicker: {
     placeholder: 'All products (newest first)',
-    search: 'Search collections',
-    empty: 'No collections found',
-    loading: 'Loading…',
     clear: 'Show all products',
   },
+  /** Under the Filters block's settings: which filters there are is the Search app's. */
+  filterSettings: { link: 'Choose which filters show in Search & discovery › Filters' },
   /** The Blocks Icon block's icon picker. */
   iconPicker: {
     placeholder: 'Choose an icon',
@@ -592,9 +738,6 @@ export const customizeContent = {
   /** The Blocks Collection card's collection picker. */
   collectionCardPicker: {
     placeholder: 'Choose a collection',
-    search: 'Search collections',
-    empty: 'No collections found',
-    loading: 'Loading…',
     clear: 'Remove collection',
   },
   /** A footer Menu block's menu: pick a store menu; its links are edited in Content → Menus. */
@@ -614,8 +757,12 @@ export const customizeContent = {
   menuPicker: {
     none: 'Choose a menu',
     loading: 'Loading menus…',
-    edit: 'Edit menu',
-    hint: 'The links come from this menu. Edit them in Content → Menus.',
+    search: 'Search menus',
+    empty: 'No menus match',
+    links: (count: number) => (count === 1 ? '1 link' : `${count} links`),
+    edit: (name: string) => `Edit ${name}`,
+    create: 'Create menu',
+    clear: 'Remove menu',
   },
   /** The store-page canvas on a template with no sections: a box between header and footer. */
   emptyCanvas: {
@@ -635,9 +782,14 @@ export const customizeContent = {
     showNamed: (name: string) => `Show ${name}`,
     more: (name: string) => `More for ${name}`,
     copy: 'Copy',
-    hide: 'Hide on the page',
-    show: 'Show on the page',
+    hide: 'Hide',
+    show: 'Show',
     clearFormatting: 'Clear formatting',
+    /** The panel toolbar's ⋯ menu (frame 58). */
+    moreFormatting: 'More formatting',
+    heading: 'Heading',
+    paragraph: 'Normal text',
+    headingLevel: (level: number) => `Heading ${level}`,
     /** The canvas text bar's AI button (frame 41). */
     rewrite: 'Rewrite',
     rewriteHint: 'Rewrite this text with AI',

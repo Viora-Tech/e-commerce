@@ -131,7 +131,7 @@ export async function delhiveryTransitDays(
     pdt: 'B2C',
   })
   try {
-    const res = await wire.fetchImpl(`${wire.baseUrl}/api/dc/expected_tat?${q}`, {
+    const res = await wire.lookupFetch(`${wire.baseUrl}/api/dc/expected_tat?${q}`, {
       headers: wire.headers(),
       signal: AbortSignal.timeout(COURIER_TIMEOUT_MS),
     })
@@ -169,7 +169,7 @@ export async function quoteDelhiveryMode(
     const res = await courierFetch(
       wire.id,
       `${wire.baseUrl}/api/kinko/v1/invoice/charges/.json?${q}`,
-      { headers: wire.headers(), fetchImpl: wire.fetchImpl },
+      { headers: wire.headers(), fetchImpl: wire.lookupFetch },
     )
     return courierJson<ChargesResponse>(wire.id, res)
   }

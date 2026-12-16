@@ -3,6 +3,7 @@
 import { blocksProductContent as copy } from '../../data/blocks-theme-product'
 import BlocksCardHint from './blocks-card-hint'
 import BlocksCardStars from './blocks-card-stars'
+import BlocksNoProductHint from './blocks-no-product-hint'
 import { useProductScope } from './blocks-product-scope'
 
 type BlocksPdpRatingProps = {
@@ -19,7 +20,7 @@ export default function BlocksPdpRating({
   const { product, rating } = useProductScope()
 
   // Early returns
-  if (!product) return editing ? <BlocksCardHint text={copy.hints.noProduct} /> : null
+  if (!product) return editing ? <BlocksNoProductHint /> : null
   if (!rating || rating.count <= 0)
     return editing ? <BlocksCardHint text={copy.hints.noReviews} /> : null
 

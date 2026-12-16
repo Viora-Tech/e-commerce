@@ -1,6 +1,7 @@
 import {
   allocateProfit,
   computeOrderProfit,
+  countsAsNewOrder,
   expensesForMonth,
   type MonthExpenses,
   monthlyExpenseVersions,
@@ -33,6 +34,8 @@ import {
  * estimated until known (order/profit-estimates.ts), so every figure is a floor while
  * `estimatedOrders` is above zero. Monthly expenses (finance/monthly-expenses.ts) come off the
  * month's order profit for net profit; the month in progress counts the days so far.
+ * A replacement order ("Mark as replacement") counts its new money, its costs and the company's
+ * credit, but is not one more order or unit when it brought no new money.
  */
 
 type Profited = { orderId: string; placedAt: Date; profit: OrderProfit; facts: ProfitFactsOf }
@@ -63,7 +66,8 @@ function moneyColumns(group: Profited[]) {
   const profit = sumOf(group, (p) => p.profit.profitPaise)
   return {
     netSales,
-    costOfGoods: sumOf(group, (p) => p.profit.goodsPaise),
+    // Less what the company credited for a faulty item, so the columns add up to the profit.
+    costOfGoods: sumOf(group, (p) => p.profit.goodsPaise - p.profit.supplierCreditPaise),
     packingCost: sumOf(group, (p) => p.profit.packingPaise),
     // Delivery as the order's Profit card adds it up: the courier charge, its tracking
     // messages and its insurance.
@@ -80,12 +84,17 @@ function moneyColumns(group: Profited[]) {
   }
 }
 
-/** Units sold in an order: not gift cards, not put back in stock. */
+const ownSale = (p: Profited) =>
+  countsAsNewOrder({ ...p.facts, carriedOverPaise: p.facts.carriedOverPaise ?? null })
+
+/** Units sold in an order: not gift cards, not put back in stock, not a replacement. */
 const unitsOf = (p: Profited) =>
-  sumOf(
-    p.facts.lines.filter((l) => !l.giftCard),
-    (l) => Math.max(0, l.quantity - l.restockedQuantity),
-  )
+  ownSale(p)
+    ? sumOf(
+        p.facts.lines.filter((l) => !l.giftCard),
+        (l) => Math.max(0, l.quantity - l.restockedQuantity),
+      )
+    : 0
 
 /** The months the span touches (IST), each with the expenses its counted days carry. */
 async function monthsIn(tx: StoreTx, span: ReportSpan): Promise<MonthExpenses[]> {
@@ -102,6 +111,7 @@ function insightsOf(profits: Profited[], months: MonthExpenses[]): ProfitInsight
       profitPaise: p.profit.profitPaise,
       units: unitsOf(p),
       estimated: p.profit.estimated,
+      countsAsOrder: ownSale(p),
     })),
   )
   const expensesPaise = sumOf(months, (m) => m.countedPaise)
@@ -136,7 +146,7 @@ const profitByMonth: ReportBuilder = async (tx, span) => {
       key: m.month,
       values: {
         month: m.month,
-        orders: group.length,
+        orders: group.filter(ownSale).length,
         ...money,
         expenses: m.countedPaise,
         netProfit: money.profit - m.countedPaise,
@@ -149,7 +159,7 @@ const profitByMonth: ReportBuilder = async (tx, span) => {
   return {
     rows,
     totals: {
-      orders: profits.length,
+      orders: profits.filter(ownSale).length,
       ...money,
       expenses,
       netProfit: money.profit - expenses,
@@ -200,9 +210,9 @@ const profitByProduct: ReportBuilder = async (tx, span) => {
       parts.push({
         productId: at.productId,
         title: at.title,
-        units: Math.max(0, l.quantity - l.restockedQuantity),
+        units: ownSale(p) ? Math.max(0, l.quantity - l.restockedQuantity) : 0,
         net: share.netSalesPaise,
-        goods: share.goodsPaise,
+        goods: share.goodsPaise - share.supplierCreditPaise,
         profit: share.profitPaise,
       })
     })

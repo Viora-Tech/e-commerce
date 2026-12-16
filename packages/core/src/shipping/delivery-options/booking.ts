@@ -120,6 +120,25 @@ export function deliveryForParcel(
   return { ...delivery, ...route }
 }
 
+/** A late quote's parcels stamped the same way; parcels placed as one may share an id. */
+function withLateIds(delivery: OrderDeliveryRoute, made: readonly ParcelRef[]): OrderDeliveryRoute {
+  const { lateQuote } = delivery
+  if (!lateQuote?.parcels?.some((p) => !p.fulfillmentOrderId)) return delivery
+  const parcels = lateQuote.parcels.map((p) => ({
+    ...p,
+    fulfillmentOrderId:
+      p.fulfillmentOrderId ??
+      made.find(
+        (m) =>
+          m.locationId === p.locationId &&
+          (m.status === 'on_hold') === p.onHold &&
+          sameGoods(m.variantIds, p.variantIds),
+      )?.id ??
+      undefined,
+  }))
+  return { ...delivery, lateQuote: { ...lateQuote, parcels } }
+}
+
 /**
  * Stamp each saved parcel route with the fulfilment order placing made for it (same location,
  * pre-order with pre-order), each used once. Unchanged (same object) when there is nothing to
@@ -129,6 +148,7 @@ export function withParcelIds(
   delivery: OrderDeliveryRoute | null | undefined,
   made: readonly ParcelRef[],
 ): OrderDeliveryRoute | null | undefined {
+  if (delivery?.lateQuote) return withLateIds(delivery, made)
   if (!delivery?.parcels?.length) return delivery
   const taken = new Set<string>()
   let changed = false

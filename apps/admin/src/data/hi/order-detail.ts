@@ -346,7 +346,8 @@ export default [
       heading: 'ग्राहक',
       guest: 'गेस्ट चेकआउट',
       contact: 'संपर्क',
-      orderCount: (n) => (n === 1 ? 'पहला ऑर्डर' : `${n}वां ऑर्डर`),
+      orderCount: (n, total) =>
+        total <= 1 ? 'पहला ऑर्डर' : `${total} में से ${n === 1 ? 'पहला' : `${n}वां`} ऑर्डर`,
       copy: (what) => `${what} कॉपी करें`,
       copied: (what) => `${what} कॉपी हो गया`,
       email: 'ईमेल',

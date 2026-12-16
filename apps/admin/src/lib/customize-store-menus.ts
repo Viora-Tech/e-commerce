@@ -24,6 +24,8 @@ export type StoreMenus = {
 
 let pending: Promise<StoreMenus> | null = null
 let loaded: StoreMenus | null = null
+/** Everyone showing the menus, told when they are read again. */
+const listeners = new Set<(menus: StoreMenus) => void>()
 
 /** The store's collections (handle and title); none when they cannot be read. */
 const loadCollections = (): Promise<StoreCollection[]> =>
@@ -52,14 +54,28 @@ export function loadStoreMenus(): Promise<StoreMenus> {
   return pending
 }
 
+/** Reads the menus again and updates every field showing them; an unreadable answer changes nothing. */
+export async function refreshStoreMenus(): Promise<void> {
+  const before = loaded
+  pending = null
+  const next = await loadStoreMenus()
+  if (next.menus.length === 0 && before) {
+    loaded = before
+    return
+  }
+  for (const listener of listeners) listener(next)
+}
+
 /** The menus once loaded (null while loading). */
 export function useStoreMenus(): StoreMenus | null {
   const [menus, setMenus] = useState<StoreMenus | null>(loaded)
   useEffect(() => {
     let active = true
     void loadStoreMenus().then((m) => active && setMenus(m))
+    listeners.add(setMenus)
     return () => {
       active = false
+      listeners.delete(setMenus)
     }
   }, [])
   return menus

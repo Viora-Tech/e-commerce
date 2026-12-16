@@ -10,26 +10,28 @@ import { catalogCards } from './customize-config'
 import type { PreviewContext, PreviewResource } from './customize-preview'
 import {
   findResource,
-  listResources,
+  firstResource,
   loadResource,
   type ResourceKind,
   type ResourceOption,
   resourceKindOf,
 } from './customize-resource'
 
-type Wanted = { kind: ResourceKind | null; want: { id: string } | { handle: string } }
+type Wanted = {
+  kind: ResourceKind | null
+  want: { id: string } | { handle: string; blog?: string | undefined }
+}
 
 /**
  * Everything the Customize preview draws dynamic sections from: the store's menus,
  * its products, and the product, collection or page chosen in the resource picker (or opened by
  * a link followed in the store-page canvas, `pickHandle`). The picker searches on the server
- * (`listResources`), so a catalogue of any size can be previewed.
+ * (`SelectResourceDialog`), so a catalogue of any size can be previewed.
  */
 export function useCustomizePreview(template: TemplateKey, initialResource: string | null) {
   // Hooks
   const [context, setContext] = useState<PreviewContext | null>(null)
   const [cards, setCards] = useState<CardProduct[]>([])
-  const [options, setOptions] = useState<ResourceOption[]>([])
   const [selected, setSelected] = useState<ResourceOption | null>(null)
   const [resource, setResource] = useState<PreviewResource>(null)
   const [notifyMe, setNotifyMe] = useState<NotifyMeWidget | null>(null)
@@ -53,22 +55,19 @@ export function useCustomizePreview(template: TemplateKey, initialResource: stri
   }, [])
 
   useEffect(() => {
-    setOptions([])
     setResource(null)
     setSelected(null)
     if (!kind) return
     let active = true
     const load = async () => {
-      const first = await listResources(kind)
-      if (!active) return
-      setOptions(first)
       const w = wanted.current
       wanted.current = null
       const found =
         w && (w.kind === null || w.kind === kind)
           ? await findResource(kind, w.want).catch(() => null)
           : null
-      if (active) setSelected(found ?? first[0] ?? null)
+      const next = found ?? (await firstResource(kind))
+      if (active) setSelected(next)
     }
     load().catch(() => undefined)
     return () => {
@@ -93,25 +92,24 @@ export function useCustomizePreview(template: TemplateKey, initialResource: stri
    * has that kind, else once the template switch to it loads.
    */
   const pickHandle = useCallback(
-    (to: ResourceKind, handle: string) => {
+    (to: ResourceKind, handle: string, blog?: string) => {
       if (to !== kind) {
-        wanted.current = { kind: to, want: { handle } }
+        wanted.current = { kind: to, want: { handle, blog } }
         return
       }
-      if (selected?.handle === handle) return
-      findResource(to, { handle }).then(
+      if (selected?.handle === handle && selected.blog === blog) return
+      findResource(to, { handle, blog }).then(
         (found) => found && setSelected(found),
         () => undefined,
       )
     },
-    [kind, selected?.handle],
+    [kind, selected?.handle, selected?.blog],
   )
 
   return {
     context,
     cards,
     kind,
-    options,
     resourceId,
     selected,
     setSelected,

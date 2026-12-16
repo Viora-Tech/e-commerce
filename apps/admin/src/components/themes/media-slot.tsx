@@ -1,25 +1,43 @@
 'use client'
 
 import type { ThemeMediaRef } from '@commerce/core/theme'
+import { cn } from '@commerce/ui/lib/utils'
 import { Button } from '@commerce/ui/shadcn/button'
 import Image from 'next/image'
 import { useState } from 'react'
 import MediaPickDialog from '@/components/media/media-pick-dialog'
-import { themesContent } from '@/data/themes'
+import { customizeThemeSettingsContent } from '@/data/customize-theme-settings'
 import { useCopy } from '@/hooks/use-copy'
 
 type MediaSlotProps = {
   label: string
-  help: string
-  dialogTitle: string
   value: ThemeMediaRef | null
+  /** A wide tile for a logo, a small square for the browser tab's icon. */
+  shape: 'wide' | 'icon'
+  /** A dark tile, for a logo drawn on dark pages. */
+  onDark?: boolean | undefined
+  /** A short grey note beside the button: the size to use, or what an empty one does. */
+  note?: string | undefined
+  /** The note's longer words, on hover. */
+  noteTitle?: string | undefined
   onChange: (value: ThemeMediaRef | null) => void
 }
 
-/** One brand image (logo, favicon) picked from the media library. */
-export default function MediaSlot({ label, help, dialogTitle, value, onChange }: MediaSlotProps) {
+/**
+ * One brand picture of Theme settings › Logo and favicon (Figma "Editor sidebars · Shopify copy",
+ * frame 62): its name, then the picture with Change and Remove beside it, or Select when empty.
+ */
+export default function MediaSlot({
+  label,
+  value,
+  shape,
+  onDark = false,
+  note,
+  noteTitle,
+  onChange,
+}: MediaSlotProps) {
   // Hooks
-  const copy = useCopy(themesContent)
+  const copy = useCopy(customizeThemeSettingsContent.brand)
   const [picking, setPicking] = useState(false)
 
   // Event handlers
@@ -28,37 +46,60 @@ export default function MediaSlot({ label, help, dialogTitle, value, onChange }:
     if (media) onChange({ mediaId: media.id, url: media.url })
   }
 
+  // Render logic
+  const icon = shape === 'icon'
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-col gap-0.5">
-        <span className="text-body text-foreground">{label}</span>
-        <p className="text-caption text-muted-foreground">{help}</p>
-      </div>
-      <div className="flex items-center gap-3">
-        <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-muted">
-          {value ? (
+      <span className="text-caption leading-[1.1875rem] font-medium text-foreground">{label}</span>
+      <div className="flex min-w-0 items-center gap-2.5">
+        {value ? (
+          <span
+            className={cn(
+              'flex shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border',
+              icon ? 'size-8 p-1' : 'h-11 w-28 px-2 py-1',
+              onDark ? 'bg-neutral-900' : 'bg-white',
+            )}
+          >
             <Image
               src={value.url}
               alt=""
-              width={56}
-              height={56}
+              width={icon ? 64 : 224}
+              height={icon ? 64 : 88}
               className="size-full object-contain"
             />
-          ) : null}
-        </div>
-        <Button type="button" variant="outline" size="sm" onClick={() => setPicking(true)}>
-          {value ? copy.brand.change : copy.brand.pick}
+          </span>
+        ) : null}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          aria-label={value ? copy.changeOf(label) : copy.selectOf(label)}
+          onClick={() => setPicking(true)}
+        >
+          {value ? copy.change : copy.select}
         </Button>
         {value ? (
-          <Button type="button" variant="ghost" size="sm" onClick={() => onChange(null)}>
-            {copy.brand.remove}
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-label={copy.removeOf(label)}
+            onClick={() => onChange(null)}
+            className="px-1.5 text-muted-foreground"
+          >
+            {copy.remove}
           </Button>
+        ) : null}
+        {note ? (
+          <span className="min-w-0 truncate text-xs text-muted-foreground" title={noteTitle}>
+            {note}
+          </span>
         ) : null}
       </div>
       <MediaPickDialog
         open={picking}
-        title={dialogTitle}
-        empty={copy.brand.emptyLibrary}
+        title={copy.selectOf(label)}
+        empty={copy.emptyLibrary}
         onClose={() => setPicking(false)}
         onPick={handlePick}
       />

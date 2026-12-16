@@ -8,6 +8,7 @@ import PricingCards from '../components/sections/kit/pricing-cards'
 import TestimonialGrid from '../components/sections/kit/testimonial-grid'
 import TestimonialSpotlight from '../components/sections/kit/testimonial-spotlight'
 import { kitSectionsContent as copy } from '../data/kit-sections'
+import { type FaqSettings, faqSettings, questionsField } from './faq-fields'
 import {
   type Frame,
   framed,
@@ -43,13 +44,14 @@ export type KitTrustProps = {
     quotes: { quote: string; author: string; role: string; rating: number }[]
   }
   TestimonialSpotlight: Frame & { quote: string; author: string; role: string; photo: Image }
-  FaqSplit: Frame & {
-    heading: string
-    text: string
-    contactHeading: string
-    contact: Link
-    items: { question: string; answer: string }[]
-  }
+  FaqSplit: Frame &
+    FaqSettings & {
+      heading: string
+      text: string
+      contactHeading: string
+      contact: Link
+      items: { question: string; answer: string }[]
+    }
   ComparisonTable: Frame & {
     heading: string
     text: string
@@ -217,14 +219,8 @@ export function kitTrustSections(): Record<keyof KitTrustProps, ComponentConfig>
         text: inlineRichtext(f.text),
         contactHeading: inlineText(f.contactHeading),
         contact: inlineLinkField(f.contactButton),
-        items: {
-          type: 'array',
-          label: f.questions,
-          max: 20,
-          arrayFields: { question: inlineText(f.question), answer: inlineRichtext(f.answer) },
-          defaultItemProps: { question: '', answer: '' },
-          getItemSummary: (item: { question?: unknown }) => summary(item.question, f.question),
-        },
+        items: questionsField(20),
+        ...faqSettings({ multiOpen: true, icon: 'chevron' }),
       },
       {
         heading: copy.faqSplit.heading,

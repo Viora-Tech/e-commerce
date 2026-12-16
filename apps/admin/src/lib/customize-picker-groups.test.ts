@@ -15,6 +15,8 @@ describe('pickerGroups', () => {
       'BlocksMainCollection',
       'BlocksMainCart',
       'BlocksMainSearch',
+      'BlocksMainArticle',
+      'BlocksMainNotFound',
     ])
     expect(groups).toEqual([
       {
@@ -24,6 +26,8 @@ describe('pickerGroups', () => {
           'BlocksMainCollection',
           'BlocksMainCart',
           'BlocksMainSearch',
+          'BlocksMainArticle',
+          'BlocksMainNotFound',
           ...older,
         ],
       },

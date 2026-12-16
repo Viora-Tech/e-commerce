@@ -13,7 +13,9 @@ type BlocksProductProviderProps = {
   addToCart?: AddToCart | undefined
   buyNow?: BuyNow | undefined
   editing: boolean
+  chosen?: boolean | undefined
   rating: { rating: number; count: number } | null
+  notify?: ProductScope['notify']
   children: ReactNode
 }
 
@@ -30,7 +32,9 @@ export default function BlocksProductProvider({
   addToCart,
   buyNow,
   editing,
+  chosen,
   rating,
+  notify,
   children,
 }: BlocksProductProviderProps) {
   // Hooks
@@ -71,7 +75,9 @@ export default function BlocksProductProvider({
     addToCart,
     buyNow,
     editing,
+    chosen,
     rating,
+    notify,
   }
 
   return <ProductScopeContext value={scope}>{children}</ProductScopeContext>

@@ -13,21 +13,24 @@ function makeStars(): Star[] {
   }))
 }
 
+/** Another band to listen on (the canvas's parent otherwise), the variable its accent is in, and the other stars' colour. */
+export type StarLook = { band: HTMLElement; brand: string; other: string }
+
 /**
  * Port of assets/discord-stars.js. Draws rising stars on `canvas` (a few in the brand colour,
  * leaning away from the pointer) while the band is on screen and the tab is visible; with
  * reduced motion the stars are drawn once and stay still. Returns the teardown.
  */
-export function startStarfield(canvas: HTMLCanvasElement): () => void {
-  const band = canvas.parentElement
+export function startStarfield(canvas: HTMLCanvasElement, look?: StarLook): () => void {
+  const band = look?.band ?? canvas.parentElement
   const win = canvas.ownerDocument.defaultView
   const ctx = canvas.getContext('2d')
   if (!band || !win || !ctx) return () => {}
 
   const reduce = win.matchMedia('(prefers-reduced-motion: reduce)')
   const style = win.getComputedStyle(band)
-  const brand = style.getPropertyValue('--color-brand').trim() || FALLBACK_BRAND
-  const ink = style.getPropertyValue('--discord-ink').trim() || style.color
+  const brand = style.getPropertyValue(look?.brand ?? '--color-brand').trim() || FALLBACK_BRAND
+  const ink = look?.other || style.getPropertyValue('--discord-ink').trim() || style.color
   const stars = makeStars()
   let mx = 0
   let my = 0

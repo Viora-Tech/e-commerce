@@ -164,3 +164,21 @@ describe('a list whose items should differ', () => {
     expect(rows[0]?.glyph).toBe('youtube')
   })
 })
+
+describe('itemBlockTypes add rows', () => {
+  const lists = {
+    announcements: { type: 'array', label: 'Announcements', addLabel: 'Add announcement' },
+    socials: {
+      type: 'array',
+      label: 'Social links',
+      visibleIf: { field: 'showSocial', not: false },
+    },
+  }
+
+  it("keeps a list's own add words and leaves out a list that is switched off", () => {
+    expect(itemBlockTypes({ showSocial: false }, lists)).toEqual([
+      { type: 'announcements', name: 'Announcements', addLabel: 'Add announcement' },
+    ])
+    expect(itemBlockTypes({}, lists).map((t) => t.type)).toEqual(['announcements', 'socials'])
+  })
+})

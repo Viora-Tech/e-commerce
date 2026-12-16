@@ -2,7 +2,7 @@
 
 import { blocksProductContent as copy } from '../../data/blocks-theme-product'
 import { variantOnPreorder } from '../../preorder-state'
-import BlocksCardHint from './blocks-card-hint'
+import BlocksNoProductHint from './blocks-no-product-hint'
 import { STOCK } from './blocks-pdp-styles'
 import { useProductScope } from './blocks-product-scope'
 
@@ -18,7 +18,7 @@ export default function BlocksPdpStock({ threshold = 5, editing = false }: Block
   const { product, variant } = useProductScope()
 
   // Early returns
-  if (!product) return editing ? <BlocksCardHint text={copy.hints.noProduct} /> : null
+  if (!product) return editing ? <BlocksNoProductHint /> : null
   if (!variant) return null
 
   // Render logic

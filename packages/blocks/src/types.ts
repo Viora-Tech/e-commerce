@@ -45,6 +45,10 @@ export type CardProduct = {
    * "Pre-order" badge and its button reads `buttonLabel` instead of "Sold out". Null otherwise.
    */
   preorder?: { buttonLabel: string } | null | undefined
+  /** Its pre-order switch is on, even while some units are in stock (`preorder` is then null). */
+  preorderOn?: boolean | undefined
+  /** Set while its launch date is still ahead: listed, not for sale yet. */
+  comingSoon?: boolean | undefined
   /** Published reviews (Reviews app); absent or null when the product has none. */
   rating?: { average: number; count: number } | null | undefined
   /** When the product was added (ISO), for a card's "New" badge; absent in older data. */
@@ -174,6 +178,7 @@ export type CardArticle = {
   imageUrl: string | null
   imageAlt: string | null
   blogTitle: string
+  tags?: string[] | undefined
 }
 
 /** One published review as the product page shows it (Reviews app). */
@@ -388,6 +393,30 @@ export type BlocksCartLine = {
   preorder: { badge: string; note: string | null } | null
   /** The line's price went up since it was added (its sale ended). */
   priceChanged: boolean
+}
+
+/**
+ * The open blog post as the Blocks theme's blog post blocks read it
+ * (`SectionMetadata.articleView`), worked out by the storefront's blog post page.
+ */
+export type BlocksArticleView = {
+  title: string
+  author: string | null
+  /** The blog it is in, whose other posts "More posts" lists. */
+  blogHandle: string
+  /** The post's own path, and its full address for sharing. */
+  path: string
+  url: string
+  /** ISO timestamp, and the date as the store shows it. */
+  publishedAt: string
+  dateLabel: string
+  readingTime: string
+  imageUrl: string | null
+  imageAlt: string | null
+  /** The post as stored (`parseRichText` reads it). */
+  body: unknown
+  /** The post's structured data for search engines, drawn with the section. */
+  schema?: ReactNode
 }
 
 /**

@@ -19,6 +19,8 @@ export const SCHEME_BRIDGE: Readonly<Record<string, string>> = {
   '--border': 'var(--color-line)',
   '--input': 'var(--color-line)',
   '--ring': 'var(--color-accent)',
+  '--button': 'var(--color-button,var(--color-brand))',
+  '--button-foreground': 'var(--color-on-button,var(--color-on-brand))',
 }
 
 const SCHEME_ID = /^[a-z0-9-]{1,40}$/

@@ -1,10 +1,12 @@
 import { blocksKitContent as copy } from '../../data/blocks-kit'
 import { cx } from '../../slot-types'
+import { videoEmbedUrl } from '../../video-url'
 import Icon from '../icon'
+import VideoEmbed from '../video-embed'
 
 export type KitVideoProps = {
   id?: string | undefined
-  /** The video file (desktop), and an optional smaller one for phones. */
+  /** The video file (desktop) or a YouTube or Vimeo link, and an optional smaller one for phones. */
   src: string
   mobileSrc: string
   /** The still shown until it plays: an image picked in Files. */
@@ -14,6 +16,8 @@ export type KitVideoProps = {
   /** Shape of the box: a fixed ratio, the video's own, or the height of its group. */
   ratio: '16/9' | '4/5' | '1/1' | 'natural' | 'fill'
   autoplay: boolean
+  /** Off: an autoplaying video stops at its end. Absent (saved before): it loops. */
+  loop?: boolean | undefined
   controls: boolean
   /** The page's main picture (a first hero): loads at once. */
   priority: boolean
@@ -31,7 +35,10 @@ const RATIO: Record<KitVideoProps['ratio'], string> = {
 
 const PLAIN_URL = /^(https?:\/\/|\/(?![/\\]))/
 
-/** A self-hosted video (from Files): muted autoplay loop for heroes, or with controls. */
+/**
+ * A video from Files (a muted autoplay loop for heroes, or with controls), or a YouTube or Vimeo
+ * one in its own player.
+ */
 export default function KitVideo({
   id,
   src,
@@ -40,6 +47,7 @@ export default function KitVideo({
   fit,
   ratio,
   autoplay,
+  loop = true,
   controls,
   priority,
   editing,
@@ -65,6 +73,22 @@ export default function KitVideo({
     )
   }
 
+  if (videoEmbedUrl(src)) {
+    return (
+      <div data-block-id={id} className={cx(box, 'relative overflow-hidden')}>
+        <VideoEmbed
+          url={src}
+          title={poster?.alt || copy.labels.KitVideo || ''}
+          cover={posterUrl}
+          autoplay={autoplay}
+          loop={autoplay && loop}
+          editing={editing}
+          className="absolute inset-0 size-full border-0"
+        />
+      </div>
+    )
+  }
+
   // Render logic
   const phone = PLAIN_URL.test(mobileSrc) ? mobileSrc : null
 
@@ -80,7 +104,7 @@ export default function KitVideo({
       aria-label={poster?.alt || undefined}
       autoPlay={autoplay}
       muted={autoplay}
-      loop={autoplay}
+      loop={autoplay && loop}
       playsInline
       controls={controls}
       preload={priority ? 'auto' : 'metadata'}

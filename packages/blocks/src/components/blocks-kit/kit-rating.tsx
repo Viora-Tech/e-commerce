@@ -1,6 +1,7 @@
 import { blocksKitContent as copy } from '../../data/blocks-kit'
 import { cx } from '../../slot-types'
 import { BK } from '../blocks-theme/blocks-theme-styles'
+import KitScore from './kit-score'
 import KitStars from './kit-stars'
 
 export type KitRatingProps = {
@@ -9,8 +10,11 @@ export type KitRatingProps = {
   count: number
   showNumber: boolean
   showCount: boolean
-  /** Big: a headline score ("4.9 / 5") over the stars; small: one line. */
-  size: 'small' | 'big'
+  /** The count line in other words ([count] is the number); blank keeps the usual one. */
+  countText?: string | undefined
+  /** Big: a headline score ("4.9 / 5") over the stars; small: one line; huge: the full width's
+   * biggest words, counting up over gold stars. */
+  size: 'small' | 'big' | 'huge'
   alignment: 'left' | 'center'
   editing?: boolean | undefined
 }
@@ -22,6 +26,7 @@ export default function KitRating({
   count,
   showNumber,
   showCount,
+  countText,
   size,
   alignment,
   editing,
@@ -33,7 +38,14 @@ export default function KitRating({
   // Render logic
   const shown = (value > 0 ? value : 4.8).toFixed(1)
   const label = copy.rating.label(shown)
-  const counted = showCount && count > 0 ? copy.rating.count(count) : ''
+  const counted =
+    showCount && count > 0
+      ? countText?.trim()
+        ? countText.replaceAll('[count]', count.toLocaleString('en-IN'))
+        : copy.rating.count(count)
+      : ''
+  if (size === 'huge')
+    return <KitScore id={id} rating={Number(shown)} showNumber={showNumber} line={counted} />
 
   return size === 'big' ? (
     <div

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { saleSourceContent } from '@/data/sale-source'
-import { saleSourceLabel, saleSourceRows, sourceMedium } from './sale-source'
+import {
+  adClickText,
+  recordedTouch,
+  saleSourceLabel,
+  saleSourceRows,
+  sourceMedium,
+} from './sale-source'
 
 const AT = '2026-11-18T10:00:00.000Z'
 
@@ -39,6 +45,30 @@ describe('saleSourceRows', () => {
     expect(saleSourceRows({ channel: 'newsletter_v2' }, saleSourceContent)[0]?.value).toBe(
       'newsletter_v2',
     )
+  })
+})
+
+describe('adClickText', () => {
+  const when = () => '14 Dec, 7:10 pm'
+  const adClick = { campaign: 'Waimers Retargeting Dec', ad: 'New Sales ad', at: AT }
+
+  it('names the campaign, the ad and the time, and nothing without a click', () => {
+    expect(adClickText({ channel: 'direct', adClick }, saleSourceContent, when)).toBe(
+      'Waimers Retargeting Dec · New Sales ad · 14 Dec, 7:10 pm',
+    )
+    expect(adClickText({ channel: 'direct' }, saleSourceContent, when)).toBeNull()
+    expect(adClickText(null, saleSourceContent, when)).toBeNull()
+  })
+
+  it('says when it was matched by contact, and when Meta sent no names', () => {
+    expect(
+      adClickText({ adClick: { at: AT, matchedBy: 'contact' } }, saleSourceContent, when),
+    ).toBe('Ad name not sent · 14 Dec, 7:10 pm · matched by email or phone')
+  })
+
+  it('a click alone is no recorded visit', () => {
+    expect(recordedTouch({ adClick })).toBeNull()
+    expect(recordedTouch({ channel: 'direct', adClick })?.channel).toBe('direct')
   })
 })
 

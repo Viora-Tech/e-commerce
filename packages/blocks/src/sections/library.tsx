@@ -10,7 +10,10 @@ import Video from '../components/sections/video'
 import { sectionsContent as copy } from '../data/sections'
 import { defaultSectionSettings } from '../section-settings'
 import type { CardCollection, CardProduct } from '../types'
+import { yesNo } from './custom-fields'
+import { type FaqSettings, faqSettings, questionsField } from './faq-fields'
 import {
+  coverField,
   type Frame,
   framed,
   type Image,
@@ -18,6 +21,7 @@ import {
   inlineLinkField,
   type Link,
   noImage,
+  videoField,
 } from './framed'
 import { inlineRichtext, inlineText, inlineTextarea } from './inline-fields'
 import { type AnnouncementBarProps, announcementBarSection } from './zero-drift/announcement-bar'
@@ -70,8 +74,14 @@ export type LibraryProps = {
     items: { quote: string; author: string; role: string }[]
   }
   LogoList: Frame & { heading: string; logos: { image: Image; href: string }[] }
-  Faq: Frame & { heading: string; items: { question: string; answer: string }[] }
-  Video: Frame & { heading: string; url: string; poster: Image }
+  Faq: Frame & FaqSettings & { heading: string; items: { question: string; answer: string }[] }
+  Video: Frame & {
+    heading: string
+    url: string
+    autoplay?: boolean
+    loop?: boolean
+    poster: Image
+  }
   Newsletter: NewsletterProps
 }
 
@@ -294,29 +304,42 @@ export function librarySections(loaders: Loaders): LibraryConfig {
       'FAQ',
       {
         heading,
-        items: {
-          type: 'array',
-          label: 'Questions',
-          getItemSummary: (q: { question?: string }) => q.question || 'Question',
-          arrayFields: {
-            question: inlineText('Question'),
-            answer: inlineRichtext('Answer'),
-          },
-        },
+        items: questionsField(),
+        ...faqSettings({ multiOpen: true, icon: 'plus' }),
       },
       { heading: copy.faq.heading, items: copy.faq.items.map((q) => ({ ...q })) },
-      (p, _meta, editing) => <Faq heading={p.heading} items={p.items} editing={editing} />,
+      (p, _meta, editing) => (
+        <Faq
+          heading={p.heading}
+          items={p.items}
+          openFirst={p.openFirst}
+          multiOpen={p.multiOpen}
+          icon={p.icon}
+          editing={editing}
+        />
+      ),
     ),
 
     Video: framed<LibraryProps['Video']>(
       'Video',
       {
         heading,
-        url: { type: 'text', label: 'Video link' },
-        poster: imageField('Cover image'),
+        url: videoField('Video', 'embed'),
+        autoplay: yesNo('Autoplay, muted'),
+        loop: yesNo('Loop'),
+        poster: coverField(),
       },
-      { heading: copy.video.heading, url: '', poster: noImage },
-      (p) => <Video heading={p.heading} url={p.url} poster={p.poster} empty={copy.video.empty} />,
+      { heading: copy.video.heading, url: '', autoplay: false, loop: false, poster: noImage },
+      (p) => (
+        <Video
+          heading={p.heading}
+          url={p.url}
+          autoplay={p.autoplay}
+          loop={p.loop}
+          poster={p.poster}
+          empty={copy.video.empty}
+        />
+      ),
     ),
 
     Newsletter: newsletterSection(),

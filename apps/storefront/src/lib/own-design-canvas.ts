@@ -1,5 +1,5 @@
 /**
- * Customize's canvas on our OWN theme (`components/theme/liquid-design-mode.tsx`): how an edit
+ * Customize's canvas for our OWN sections (`components/theme/liquid-design-mode.tsx`): how an edit
  * reaches the page without fetching all of it, like Shopify's editor.
  *
  * - Text typed into a setting is changed in place at once (`theme-design:text`, `liquid-design-text.ts`).
@@ -9,6 +9,10 @@
  *   (`theme-design:refresh`): a section added, removed, moved or shown (`full`), or an edited
  *   section that could not be drawn on its own (it needs the page around it).
  * - A section removed in the editor disappears at once, before that refetch.
+ *
+ * On an imported theme (`imported`) these are our sections among the theme's own, which the canvas
+ * draws, orders and removes itself: the page is then fetched again only for a section of ours it
+ * does not hold yet.
  *
  * Browser only; no React.
  */
@@ -33,6 +37,8 @@ type OwnCanvasOptions = {
   refresh: () => void
   /** Tells the editor how long an edit took to show. */
   timing: (message: DesignModeTiming) => void
+  /** The page is an imported theme's. */
+  imported?: boolean | undefined
 }
 
 const wrapper = (id: string) => document.getElementById(`shopify-section-${id}`)
@@ -45,13 +51,24 @@ export const drewNothing = (el: HTMLElement | null): boolean =>
 const isHidden = (section: unknown) =>
   (section as { props?: { _hidden?: unknown } } | null)?.props?._hidden === true
 
+/**
+ * An imported theme hides headings until its reveal script marks them (`is-revealed`), and drawing
+ * a section again can drop that mark: its headings are shown.
+ */
+function showHeadings(el: HTMLElement | null): void {
+  for (const h of el?.querySelectorAll('h1, h2, h3') ?? []) {
+    h.classList.add('is-revealed')
+    if (h.querySelector('.heading-rise__inner')) h.classList.add('heading-rise')
+  }
+}
+
 /** After the browser has painted the change. */
 const painted = () =>
   new Promise<void>((resolve) =>
     requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
   )
 
-export function createOwnCanvas({ token, refresh, timing }: OwnCanvasOptions) {
+export function createOwnCanvas({ token, refresh, timing, imported = false }: OwnCanvasOptions) {
   /** Sections whose last edit could not be drawn on their own: the next refresh fetches the page. */
   const stale = new Set<string>()
   /** The newest request per section. */
@@ -123,6 +140,7 @@ export function createOwnCanvas({ token, refresh, timing }: OwnCanvasOptions) {
       }
       setSectionOverride(sectionId, result.node, seq)
       await painted()
+      if (imported) showHeadings(wrapper(sectionId))
       // Never leave a hole: a shown section that came back empty keeps the page's copy and the
       // page is fetched again (now, if the drafts are already written, else when they are).
       if (!isHidden(section) && drewNothing(wrapper(sectionId))) {
@@ -143,7 +161,10 @@ export function createOwnCanvas({ token, refresh, timing }: OwnCanvasOptions) {
     /** The drafts were written: fetch the page only if something on it needs that. */
     written({ full, sections }: DesignModeRefresh) {
       const edited = sections ?? []
-      if (full || sections === undefined || edited.some((id) => stale.has(id))) {
+      const layout = imported
+        ? full === true && [...(named ?? [])].some((id) => !wrapper(id))
+        : full || sections === undefined
+      if (layout || edited.some((id) => stale.has(id))) {
         refetch()
         return
       }

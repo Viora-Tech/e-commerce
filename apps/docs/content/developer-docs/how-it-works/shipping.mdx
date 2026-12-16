@@ -29,7 +29,7 @@ Two ways, chosen by the store:
   per product): flat or weight-based prices by state. Code: `packages/core/src/shipping/rates*.ts`,
   `profiles*.ts`.
 - **Delivery options** app: Standard and Express cards priced from live quotes of the connected
-  couriers for the shopper's PIN code, with an 800 ms deadline per app, a cache, a circuit
+  couriers for the shopper's PIN code, with a deadline per app (3 s with nothing cached, 800 ms when an older answer can stand in), a cache, a circuit
   breaker and a backup price. The chosen route is saved on the order and booked later.
   [Delivery options engine](/developer-docs/building/delivery-options).
 
