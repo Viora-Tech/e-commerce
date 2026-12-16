@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import { asSlot } from '../../slot-types'
+import { FILM_CONTROLS } from './film-styles'
 import KitCarouselControls from './kit-carousel-controls'
 import KitFilmControls from './kit-film-controls'
 import KitLater from './kit-later'
@@ -27,6 +28,8 @@ export type KitCarouselProps = {
   controls?: 'over' | 'below' | 'film' | undefined
   /** Film: slides fill the screen below the header. */
   screen?: boolean | undefined
+  /** Film: square arrows together in the bottom right corner, and round corners below. */
+  corner?: boolean | undefined
   /** Film: the words on the button that scrolls past the carousel; empty for none. */
   scrollCue?: string | undefined
   /** The storefront's loader: slides out of view that hold products come later (`./later.ts`). */
@@ -49,6 +52,9 @@ const TRACK = [
 
 // As tall as the screen less what sits above (measured by the controls once the page runs).
 const FILM_SCREEN = '[&>*]:min-h-[calc(100svh-var(--film-above,9rem))]!'
+/** The same with the arrows in the corner: starting under a floating header, full height on a phone. */
+const FILM_SCREEN_CORNER =
+  '[&>*]:min-h-[calc(100svh-3rem)]! md:[&>*]:min-h-[calc(100svh-var(--film-above,2.75rem))]!'
 
 /**
  * A carousel group: its blocks and groups side by side on a snapping track that a finger or a
@@ -67,12 +73,15 @@ export default function KitCarousel({
   dots,
   controls = 'over',
   screen = false,
+  corner,
   scrollCue = '',
   load,
   editing,
 }: KitCarouselProps) {
   // Render logic
   const film = controls === 'film'
+  const cornered = film && corner === true
+  const fill = cornered ? FILM_SCREEN_CORNER : FILM_SCREEN
   // Film slides start and stop their own clips, so all of them are in the page.
   const later = film ? undefined : load
   const Content = asSlot(content)
@@ -86,7 +95,7 @@ export default function KitCarousel({
   const parts = (
     <>
       <Content
-        className={film && screen ? `${TRACK} ${FILM_SCREEN}` : TRACK}
+        className={film && screen ? `${TRACK} ${fill}` : TRACK}
         minEmptyHeight={96}
         {...(later ? { later: laterFrom(inView) } : {})}
       />
@@ -95,6 +104,7 @@ export default function KitCarousel({
           autoplay={autoplay && !editing}
           intervalSeconds={clamp(interval, 2, 30, 6)}
           arrows={arrows}
+          corner={cornered}
           dots={dots}
           scrollCue={scrollCue}
           screen={screen}
@@ -114,7 +124,13 @@ export default function KitCarousel({
   )
 
   return (
-    <div data-block-id={id} data-kit-carousel="" className="relative" style={style}>
+    <div
+      data-block-id={id}
+      data-kit-carousel=""
+      {...(cornered ? { 'data-film-corner': '' } : {})}
+      className={cornered ? `relative ${FILM_CONTROLS.cornerBox}` : 'relative'}
+      style={style}
+    >
       {later ? <KitLater load={later}>{parts}</KitLater> : parts}
     </div>
   )

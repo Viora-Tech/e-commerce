@@ -47,7 +47,7 @@ export const MEDIA_BLEND =
 
 /** A thumbnail: the whole picture, small, on white. */
 export const MEDIA_PLATE =
-  'size-11! shrink-0 rounded-xl! bg-white! md:size-13! [&_img]:object-contain!'
+  'size-11! shrink-0 rounded-xl! bg-white! md:size-13! in-data-film-corner:size-14! md:in-data-film-corner:size-14! [&_img]:object-contain!'
 
 /** The film strip: pictures side by side, a whole one per step, and dots on a dark pill. */
 export const STRIP = {

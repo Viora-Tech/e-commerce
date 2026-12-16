@@ -399,6 +399,7 @@ export const groupLayoutFields = () => ({
       ['none', f.none],
       ['dot', f.dot],
       ['line', f.line],
+      ['cells', f.cells],
     ]),
   ),
   scrollOnPhone: L(yesNo(f.scrollOnPhone)),

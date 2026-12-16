@@ -73,4 +73,27 @@ describe('a film carousel', () => {
     expect(html).toContain('--film-above')
     expect(html).toContain('Scroll')
   })
+
+  it('keeps the arrows at the sides unless they are put in the corner', () => {
+    const at = (props: Record<string, unknown>) =>
+      draw(node('KitCarousel', { controls: 'film', screen: true, content: [film()], ...props }))
+    expect(at({})).not.toContain('data-film-corner=""')
+    expect(at({ corner: true })).toContain('data-film-corner=""')
+    // Only a full picture has a corner look.
+    expect(at({ corner: true, controls: 'over' })).not.toContain('data-film-corner=""')
+  })
+})
+
+describe('a film that shows whole and plays to its end', () => {
+  it('plays once, with nothing over it', () => {
+    const html = draw(film({ whole: true, toEnd: true }))
+    expect(html).toContain('data-to-end=""')
+    expect(html).not.toContain('loop=""')
+    expect(html).toContain('object-contain')
+    expect(draw(film())).toContain('loop=""')
+  })
+
+  it('leaves its picture out of the page when that comes with the slide', () => {
+    expect(draw(film({ showPoster: true, posterLater: true }))).not.toContain('poster=')
+  })
 })

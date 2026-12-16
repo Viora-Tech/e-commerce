@@ -10,6 +10,8 @@ type KitFilmControlsProps = {
   autoplay: boolean
   intervalSeconds: number
   arrows: boolean
+  /** The arrows side by side in the corner, square, rather than round at the sides. */
+  corner?: boolean | undefined
   dots: boolean
   /** A button under the bars that moves the page past the carousel; empty for none. */
   scrollCue: string
@@ -24,14 +26,16 @@ const trackOf = (el: HTMLElement | null) =>
   (boxOf(el)?.firstElementChild as HTMLElement | null) ?? null
 
 /**
- * Controls over a carousel of films: round arrows at the sides, one bar per slide that fills while
- * the slide plays and then moves on, and a Scroll button. Waits while the pointer or the keyboard
+ * Controls over a carousel of films: arrows at the sides or in the corner, one bar per slide that fills while
+ * the slide plays and then moves on, and a Scroll button. A slide whose clip plays to its end
+ * (`data-to-end`) stays for as long as the clip, its bar following it. Waits while the pointer or the keyboard
  * is on the carousel, or while it is off the screen; with reduced motion it never moves by itself.
  */
 export default function KitFilmControls({
   autoplay,
   intervalSeconds,
   arrows,
+  corner = false,
   dots,
   scrollCue,
   screen,
@@ -119,6 +123,17 @@ export default function KitFilmControls({
     )
     clock.onfinish = () =>
       track.scrollTo({ left: ((state.at + 1) % state.count) * track.clientWidth })
+    // A clip that plays to its end is the clock instead, once the browser knows its length.
+    const clip = track.children[state.at]?.querySelector<HTMLVideoElement>('video[data-to-end]')
+    const follow = () => {
+      if (!clip || !Number.isFinite(clip.duration) || clock.playState === 'finished') return
+      const length = clip.duration * 1000
+      if (clock.effect?.getTiming().duration !== length)
+        clock.effect?.updateTiming({ duration: length })
+      if (Math.abs(Number(clock.currentTime) - clip.currentTime * 1000) > 200)
+        clock.currentTime = clip.currentTime * 1000
+    }
+    clip?.addEventListener('timeupdate', follow)
     const held = { pointer: false, focus: false, away: false }
     const hold = (key: keyof typeof held, on: boolean) => {
       held[key] = on
@@ -139,6 +154,7 @@ export default function KitFilmControls({
     box.addEventListener('focusout', focusOut)
     return () => {
       clock.cancel()
+      clip?.removeEventListener('timeupdate', follow)
       watch.disconnect()
       box.removeEventListener('pointerenter', enter)
       box.removeEventListener('pointerleave', leave)
@@ -172,7 +188,11 @@ export default function KitFilmControls({
             type="button"
             aria-label={copy.carousel.previous}
             onClick={() => handleGo(state.at - 1)}
-            className={`left-4 ${FILM_CONTROLS.arrow}`}
+            className={
+              corner
+                ? `${FILM_CONTROLS.cornerArrow} ${FILM_CONTROLS.cornerPrevious}`
+                : `left-4 ${FILM_CONTROLS.arrow}`
+            }
           >
             <span className="inline-flex rotate-180">
               <Icon name="arrow" size={16} />
@@ -182,14 +202,20 @@ export default function KitFilmControls({
             type="button"
             aria-label={copy.carousel.next}
             onClick={() => handleGo(state.at + 1)}
-            className={`right-4 ${FILM_CONTROLS.arrow}`}
+            className={
+              corner
+                ? `${FILM_CONTROLS.cornerArrow} ${FILM_CONTROLS.cornerNext}`
+                : `right-4 ${FILM_CONTROLS.arrow}`
+            }
           >
             <Icon name="arrow" size={16} />
           </button>
         </>
       ) : null}
       {dots && many ? (
-        <div className={`${FILM_CONTROLS.bars} ${scrollCue ? 'bottom-20' : 'bottom-4'}`}>
+        <div
+          className={`${FILM_CONTROLS.bars} ${corner ? FILM_CONTROLS.cornerBars : scrollCue ? 'bottom-20' : 'bottom-4'}`}
+        >
           {Array.from({ length: state.count }, (_, i) => (
             <button
               // biome-ignore lint/suspicious/noArrayIndexKey: one bar per slide, in order.

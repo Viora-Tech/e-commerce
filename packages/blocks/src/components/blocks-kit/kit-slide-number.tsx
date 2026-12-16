@@ -29,7 +29,8 @@ export default function KitSlideNumber({ id }: KitSlideNumberProps) {
     <p
       ref={ref}
       data-block-id={id}
-      className="m-0 min-h-[1.125rem] font-(family-name:--font-heading) text-xs leading-normal tracking-[0.14em] text-(--foreground) uppercase tabular-nums opacity-75!"
+      data-slide-number=""
+      className="m-0 min-h-[1.125rem] font-(family-name:--font-heading) text-xs leading-normal tracking-[0.14em] text-(--foreground) uppercase tabular-nums opacity-75! max-md:in-data-film-corner:hidden md:in-data-film-corner:absolute md:in-data-film-corner:right-34! md:in-data-film-corner:bottom-10! md:in-data-film-corner:left-auto! md:in-data-film-corner:text-[0.8125rem]!"
     >
       {text}
     </p>

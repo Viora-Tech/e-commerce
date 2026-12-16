@@ -12,7 +12,15 @@ export const FILM = {
   /** Follows the pointer a little (`--film-x`, `--film-y` from the carousel, -1 to 1). */
   drift:
     'absolute inset-0 scale-[1.04] transform-[translate3d(calc(var(--film-x,0)*-0.5rem),calc(var(--film-y,0)*-0.5rem),0)] transition-transform duration-450 ease-(--ease-out) motion-reduce:scale-100 motion-reduce:transform-none',
-  fill: 'absolute inset-0 size-full object-cover',
+  /** `size-full!`: an imported theme's own `video { height: auto }` left the film short of its slide. */
+  fill: 'absolute inset-0 size-full! max-w-none! object-cover',
+  /** The whole clip on a near black of the accent colour, its sides faded into it from tablet up. */
+  whole:
+    'absolute inset-0 size-full! object-contain md:mx-auto! md:w-auto! md:max-w-full! md:[mask-image:linear-gradient(90deg,transparent,#000_3%,#000_97%,transparent)]',
+  wholeGround: 'absolute inset-0 bg-[color-mix(in_srgb,var(--primary)_14%,#000)]',
+  /** With the arrows in the corner: even shade from the foot and the top, whatever side words are on. */
+  cornerScrim:
+    'in-data-film-corner:bg-[linear-gradient(to_top,rgb(0_0_0/calc(var(--film-shade)*1.2)),transparent_32%),linear-gradient(to_bottom,rgb(0_0_0/calc(var(--film-shade)*0.9)),transparent_18%)]!',
   scrim: {
     left: 'absolute inset-0 bg-[linear-gradient(100deg,rgb(0_0_0/var(--film-shade)),rgb(0_0_0/calc(var(--film-shade)*0.45))_42%,transparent_74%)] after:absolute after:inset-0 after:bg-[radial-gradient(130%_100%_at_0%_100%,var(--primary),transparent_62%)] after:opacity-10 after:content-[""]',
     center:
@@ -32,10 +40,27 @@ export const FILM = {
   /** The last block leaves the column for the bottom of the picture, clear of the bars. */
   pinLast:
     '[&>:last-child]:absolute! [&>:last-child]:bottom-16 [&>:last-child]:left-24 [&>:last-child]:w-max [&>:last-child]:max-w-[28.75rem] max-md:[&>:last-child]:inset-x-5 max-md:[&>:last-child]:bottom-18 max-md:[&>:last-child]:w-auto max-md:[&>:last-child]:max-w-none',
+  /**
+   * With the arrows in the corner the last block takes the other corner, its name bolder; on a
+   * phone it spans the picture, clear of a bar fixed to the foot of the screen.
+   */
+  pinLastCorner: [
+    'max-md:in-data-film-corner:[&>:last-child:not([data-slide-number])]:inset-x-3! max-md:in-data-film-corner:[&>:last-child:not([data-slide-number])]:bottom-22!',
+    'md:in-data-film-corner:[&>:last-child:not([data-slide-number])]:bottom-7! md:in-data-film-corner:[&>:last-child:not([data-slide-number])]:left-7! md:in-data-film-corner:[&>:last-child:not([data-slide-number])]:min-w-96',
+    'in-data-film-corner:[&>:last-child_h3]:leading-[1.3]! in-data-film-corner:[&>:last-child_h3]:font-bold! in-data-film-corner:[&>:last-child_h3]:tracking-[-0.015em]!',
+    'in-data-film-corner:[&>:last-child_.price>*]:text-[0.8125rem]!',
+  ].join(' '),
 }
 
 /** The carousel's own parts over the film. */
 export const FILM_CONTROLS = {
+  /** Arrows in the corner: the whole picture ends in round corners. */
+  cornerBox: 'overflow-clip rounded-b-[calc(var(--radius)*2)] bg-black',
+  /** Square glass arrows side by side: bottom right, or top right under the header on a phone. */
+  cornerArrow: `absolute! top-18 z-[2] flex size-11 cursor-pointer items-center justify-center rounded-(--radius)! border! border-solid! border-white/16! bg-[rgb(16_16_18/0.55)]! p-0! text-white! backdrop-blur-md transition-colors hover:bg-[rgb(16_16_18/0.8)]! md:top-auto md:bottom-7 ${BK.focus}`,
+  cornerPrevious: 'right-16 md:right-20',
+  cornerNext: 'right-3 md:right-7',
+  cornerBars: 'bottom-43 max-md:px-2.5! max-md:py-1.5! md:bottom-6',
   arrow: `absolute! top-1/2 z-[2] flex size-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full! border-0! bg-white/90! p-0! text-[#1f1f21]! transition-colors hover:bg-[#1f1f21]! hover:text-white! md:size-11 ${BK.focus}`,
   bars: 'absolute left-1/2 z-[2] flex -translate-x-1/2 gap-2 rounded-full bg-black/25 px-3 py-2',
   bar: `relative block h-1 w-7 cursor-pointer overflow-hidden rounded-full! border-0! p-0! ${BK.focus}`,

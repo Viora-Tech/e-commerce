@@ -16,6 +16,12 @@ export type BlocksSlideFilmProps = {
   mobileVideo?: string | undefined
   /** The picture stays under the clip until it plays (always, in the editor). */
   showPoster?: boolean | undefined
+  /** That picture is fetched when the slide comes up (any slide but the first). */
+  posterLater?: boolean | undefined
+  /** The whole clip shows, with nothing over it, rather than filling the slide. */
+  whole?: boolean | undefined
+  /** The clip plays once, to its end, before the carousel moves on. */
+  toEnd?: boolean | undefined
   align?: SlideAlign | undefined
   /** The slide's last block sits at the bottom of the picture. */
   pinLast?: boolean | undefined
@@ -41,6 +47,9 @@ export default function BlocksSlideFilm({
   video,
   mobileVideo,
   showPoster = false,
+  posterLater,
+  whole,
+  toEnd,
   align = 'left',
   pinLast = false,
   hiddenTitle,
@@ -52,6 +61,8 @@ export default function BlocksSlideFilm({
   const still = link(image?.url)
   const shade = Math.max(0, Math.min(overlay, 90)) / 100
 
+  const entire = src !== '' && whole === true
+
   return (
     <div
       data-block-id={id}
@@ -62,23 +73,29 @@ export default function BlocksSlideFilm({
       style={{ ...toneVars('media'), '--film-shade': shade } as React.CSSProperties}
     >
       <div className={FILM.media} aria-hidden="true">
-        <div className={FILM.drift}>
+        {entire ? <div className={FILM.wholeGround} /> : null}
+        <div className={entire ? 'absolute inset-0' : FILM.drift}>
           {src ? (
             <BlocksSlideVideo
               src={src}
               mobileSrc={link(mobileVideo) || undefined}
               poster={still && (showPoster || editing) ? still : undefined}
+              posterLater={posterLater === true && !editing}
+              whole={entire}
+              toEnd={toEnd === true}
             />
           ) : still ? (
             <img src={still} alt="" className={FILM.fill} />
           ) : null}
-          <div className={FILM.grain} style={{ backgroundImage: GRAIN }} />
+          {entire ? null : <div className={FILM.grain} style={{ backgroundImage: GRAIN }} />}
         </div>
-        <div className={FILM.scrim[align] ?? FILM.scrim.left} />
+        {entire ? null : (
+          <div className={`${FILM.scrim[align] ?? FILM.scrim.left} ${FILM.cornerScrim}`} />
+        )}
       </div>
       {hiddenTitle ? <h1 className="sr-only">{hiddenTitle}</h1> : null}
       <Content
-        className={`${FILM.content} ${FILM.align[align] ?? FILM.align.left}${pinLast ? ` ${FILM.pinLast}` : ''}`}
+        className={`${FILM.content} ${FILM.align[align] ?? FILM.align.left}${pinLast ? ` ${FILM.pinLast} ${FILM.pinLastCorner}` : ''}`}
         minEmptyHeight={64}
       />
     </div>

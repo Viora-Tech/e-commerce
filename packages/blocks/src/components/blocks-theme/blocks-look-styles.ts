@@ -16,15 +16,19 @@ const SURFACE_BASE =
 export const SURFACE_RADIUS = {
   card: 'calc(var(--radius) * 1.5)',
   panel: 'calc(var(--radius) * 2)',
+  button: 'var(--radius)',
 } as const
 export type Surface = keyof typeof SURFACE_RADIUS
 
 export const SURFACE: Record<Surface, string> = {
   card: `${SURFACE_BASE} rounded-[calc(var(--radius)*1.5)]`,
   panel: `${SURFACE_BASE} rounded-[calc(var(--radius)*2)]`,
+  /** The button colours, for a group that looks like one inside something already linked. */
+  button:
+    'rounded-(--radius) bg-(--button,var(--primary)) text-(--foreground) [--foreground:var(--button-foreground,var(--primary-foreground))]',
 }
 export const surfaceOf = (value: unknown): Surface | undefined =>
-  value === 'card' || value === 'panel' ? value : undefined
+  value === 'card' || value === 'panel' || value === 'button' ? value : undefined
 
 /** A faint light of the accent colour, from one side of the group. */
 export const GROUP_GLOW = {

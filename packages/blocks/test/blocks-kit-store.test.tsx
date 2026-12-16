@@ -109,6 +109,21 @@ describe('Stock count', () => {
   })
 })
 
+describe('a card of equal cells', () => {
+  it('shares the row out and draws no mark in the gaps', () => {
+    const cells = flowExtras({ separator: 'cells' }, 'stacked', '0rem')
+    expect(cells.className).toContain('md:[&>*]:flex-[1_1_14rem]')
+    expect(cells.className).not.toContain('before:')
+    expect(cells.style).toEqual({})
+  })
+
+  it('puts the count icon on a tile only when asked', () => {
+    const components = createBlocksConfig(async () => []).components as unknown as Components
+    expect(draw(components, { total: 4 })).not.toContain('data-slot="icon-tile"')
+    expect(draw(components, { total: 4, tile: true })).toContain('data-slot="icon-tile"')
+  })
+})
+
 describe('Text colour', () => {
   it('stays soft by default and can be the full text colour', () => {
     expect(renderToStaticMarkup(<BlocksText body="<p>Hi</p>" />)).toContain(

@@ -33,6 +33,7 @@ export function blocksKitSection() {
         stars: C(yesNo(kf.stars)),
         crest: L(yesNo(kf.crest)),
         inset: L(yesNo(kf.inset)),
+        behindHeader: L(yesNo(kf.behindHeader)),
         underlap: L(yesNo(kf.underlap)),
         needsReviews: C(yesNo(kf.needsReviews)),
         ...shape.after,

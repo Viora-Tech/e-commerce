@@ -59,6 +59,13 @@ function slideLeaf(): Configs {
           video: filmOnly(C({ type: 'text', label: cc.fields.video, video: 'file' })),
           mobileVideo: filmOnly(C({ type: 'text', label: cc.fields.mobileVideo, video: 'file' })),
           showPoster: filmOnly(C(yesNo(cc.fields.showPoster))),
+          // Added later with no default: a slide saved before them draws the same.
+          posterLater: {
+            ...C(yesNo(cc.fields.posterLater)),
+            visibleIf: { field: 'showPoster', is: true },
+          },
+          whole: filmOnly(C(yesNo(cc.fields.whole))),
+          toEnd: filmOnly(C(yesNo(cc.fields.toEnd))),
           hiddenTitle: filmOnly(C({ type: 'text', label: cc.fields.hiddenTitle })),
           align: filmOnly(
             inSection(

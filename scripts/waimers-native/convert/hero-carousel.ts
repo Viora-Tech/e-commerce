@@ -4,7 +4,9 @@
  * the slide number, its words and buttons when it has any, and the product bar at the bottom: the
  * shared Product card with its picture, name and price in a row on a blurred strip.
  *
- * Sizes from `section-hero-carousel.css`: the bar is 52 px of picture inside 8 px, 12 px apart.
+ * As live (`revamp-home.liquid`, `revamp-tweaks.liquid`): the film starts behind the floating
+ * header, its arrows sit in the bottom right corner with the slide number beside them, the product
+ * bar is in the other corner, and each slide stays 1.6 times its setting, at least 8 seconds.
  */
 import { type Ctx, type LiquidProps, type Node, para, px } from './kit'
 
@@ -35,29 +37,44 @@ function productBar(ctx: Ctx, handle: string): Node {
         borderWidth: 1,
         radius: '18',
         frosted: true,
-        colours: { background: '#0c0c106b', border: '#ffffff29' },
+        colours: { background: '#10101299', border: '#ffffff29' },
       },
       [
         n('BlocksCardImage', { hover: 'none', plate: true }),
-        n('BlocksGroup', { _name: 'Name and price', width: 'fill', mobileWidth: 'fill', gap: 2 }, [
-          n('BlocksCardTitle', { size: 'small', lines: 'one', font: 'heading' }),
-          n('BlocksCardPrice', { showCompare: false, showFrom: false, status: true }),
-        ]),
+        n(
+          'BlocksGroup',
+          {
+            _name: 'Name and price',
+            width: 'fill',
+            mobileWidth: 'fill',
+            height: 'fill',
+            justify: 'center',
+            gap: 2,
+          },
+          [
+            n('BlocksCardTitle', { size: 'medium', lines: 'one', font: 'heading' }),
+            n('BlocksCardPrice', { showCompare: false, showFrom: false, status: true }),
+          ],
+        ),
         n(
           'BlocksGroup',
           {
             _name: 'Shop',
             keepWidth: true,
+            surface: 'button',
             direction: 'row',
             align: 'center',
-            gap: 6,
+            gap: 8,
             stackOnPhone: false,
-            padding: pad(10, 16),
-            radius: '12',
-            colours: { background: '#ffffff', text: '#17171a' },
+            padding: pad(13, 16),
+            phonePadding: 12,
           },
           [
-            n('BlocksText', { body: para(t('sections.hero.bar_cta') || 'Shop'), preset: 'h5' }),
+            n('BlocksText', {
+              body: para(t('sections.hero.bar_cta') || 'Shop'),
+              look: 'label',
+              tone: 'full',
+            }),
             n('BlocksIcon', { icon: 'arrowRight', size: 'small', label: '' }),
           ],
         ),
@@ -66,7 +83,15 @@ function productBar(ctx: Ctx, handle: string): Node {
   ])
 }
 
-function slide(ctx: Ctx, p: LiquidProps, type: string, s: Settings, first: boolean): Node {
+/** The Diwali sale film: its words are in the video, so all of it shows, once, to its end. */
+const SALE_SLIDE = 'video_slide_uzi1eg'
+
+function slide(
+  ctx: Ctx,
+  p: LiquidProps,
+  { id, type, settings: s }: { id: string; type: string; settings: Settings },
+  first: boolean,
+): Node {
   const { n } = ctx
   const heading = text(s.heading)
   const subheading = text(s.subheading)
@@ -86,7 +111,8 @@ function slide(ctx: Ctx, p: LiquidProps, type: string, s: Settings, first: boole
   const handle = s.show_product_chip !== false ? text(s.product) : ''
   const video =
     type === 'video_slide' ? (s.video as Record<string, unknown> | undefined) : undefined
-  const poster = url(video?.poster) || url(s.poster)
+  // The first slide's own poster is the one shoppers see; the others show their film's cover.
+  const poster = first ? url(s.poster) || url(video?.poster) : url(video?.poster) || url(s.poster)
   return n(
     'BlocksSlide',
     {
@@ -94,6 +120,9 @@ function slide(ctx: Ctx, p: LiquidProps, type: string, s: Settings, first: boole
       image: { url: poster || url(s.image), alt: '' },
       video: url(video) || text(s.video_url),
       mobileVideo: text(video?.mobileUrl),
+      showPoster: !first || url(s.poster) !== '',
+      ...(first ? {} : { posterLater: true }),
+      ...(id === SALE_SLIDE ? { whole: true, toEnd: true } : {}),
       overlay: px(p.scrim_opacity, 45),
       align: text(s.text_position) || 'left',
       pinLast: handle !== '',
@@ -122,6 +151,7 @@ export function heroCarousel(p: LiquidProps, ctx: Ctx): Node {
       direction: 'column',
       gap: 0,
       contentWidth: 'full',
+      behindHeader: true,
       paddingTop: px(p.padding_top),
       paddingBottom: px(p.padding_bottom),
     },
@@ -133,17 +163,15 @@ export function heroCarousel(p: LiquidProps, ctx: Ctx): Node {
           perViewPhone: 1,
           gap: 0,
           autoplay: p.autoplay === true,
-          interval: px(p.autoplay_interval, 5),
+          interval: Math.max(px(p.autoplay_interval, 5) * 1.6, 8),
           arrows: p.show_arrows !== false,
           dots: p.show_dots !== false,
           controls: 'film',
           screen: p.height_mode === 'viewport',
-          scrollCue: p.show_scroll_cue
-            ? text(p.scroll_cue_text) || ctx.t('sections.hero.scroll_cue') || 'Scroll'
-            : '',
+          corner: true,
         },
         blocks.map((b) => {
-          const node = slide(ctx, p, b.type, b.settings, b === firstShown)
+          const node = slide(ctx, p, b, b === firstShown)
           // A slide switched off in the theme stays, switched off.
           return b.disabled ? { ...node, props: { ...node.props, _hidden: true } } : node
         }),

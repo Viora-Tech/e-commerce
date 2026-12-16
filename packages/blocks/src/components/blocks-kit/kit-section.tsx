@@ -23,6 +23,8 @@ export type KitSectionProps = SectionGroupProps & {
   crest?: boolean | undefined
   /** A rounded, outlined panel that stops a little short of both sides of the window. */
   inset?: boolean | undefined
+  /** Its first pixels sit behind a floating header (`blocks-header-float-styles.ts`). */
+  behindHeader?: boolean | undefined
   /** Its colour carries on a little below it, behind the next section's rounded top corners. */
   underlap?: boolean | undefined
   /** Not drawn at all while there is no review card in it. */
@@ -40,6 +42,8 @@ const LINES = 'border-y-[length:var(--border-width,0.0625rem)] border-(--border)
 const CREST = 'rounded-t-[clamp(1rem,1.578vw,1.875rem)] overflow-clip'
 const INSET =
   'mx-2! overflow-clip rounded-[calc(var(--radius)*2)] border-[length:var(--border-width,0.0625rem)] border-solid border-(--border) md:mx-3!'
+/** As far up as a floating bar is tall, with half the gap above it. */
+const BEHIND_HEADER = '-mt-16! md:-mt-18!'
 const UNDERLAP =
   "after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-[clamp(1rem,1.578vw,1.875rem)] after:bg-(--background) after:content-['']"
 /** Review cards are the only articles a section draws. */
@@ -63,6 +67,7 @@ export default function KitSection({
   lines,
   crest,
   inset,
+  behindHeader,
   underlap,
   needsReviews,
   editing,
@@ -75,6 +80,7 @@ export default function KitSection({
     needsReviews && !editing ? WITH_REVIEWS : '',
     crest ? CREST : '',
     inset ? INSET : '',
+    behindHeader ? BEHIND_HEADER : '',
   ]
   const url = backdrop?.url && PLAIN_URL.test(backdrop.url) ? backdrop.url : null
   const sky = stars ? <KitStarField /> : null

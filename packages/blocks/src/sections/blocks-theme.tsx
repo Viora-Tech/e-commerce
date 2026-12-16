@@ -172,6 +172,7 @@ export function blocksThemeSections(
               ['none', f.none],
               ['card', f.card],
               ['panel', f.panel],
+              ['button', f.buttonSurface],
             ]),
           ),
           glow: inSection(
