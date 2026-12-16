@@ -76,6 +76,8 @@ function placed(data: CustomizeDoc): Map<string, Placed> {
   const out = new Map<string, Placed>()
   eachBlock(data, (b, zone) => {
     const block = b as Block
+    // An imported section's own list item: a type and no props. Its edit is the section's.
+    if (!block.props) return undefined
     const at = zone.indexOf(':')
     const owner = zone.slice(0, at)
     const parent = owner === 'root' ? null : owner

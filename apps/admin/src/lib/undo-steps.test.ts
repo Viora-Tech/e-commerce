@@ -73,6 +73,15 @@ describe('describeStep', () => {
   })
 })
 
+describe('an imported section', () => {
+  it('reads list items that have a type and no props as part of the section', () => {
+    const imported = (title: string) =>
+      state([block('Imported', 'imp', { blocks: [{ type: 'slide', settings: { title } }] })])
+    expect(step(imported('One'), imported('One'))).toBeNull()
+    expect(step(imported('One'), imported('Two'))).toBe('Changed Imported')
+  })
+})
+
 describe('withoutEmptySteps', () => {
   const entry = (id: string | undefined, content: TemplateSection[], ui: object = {}) => ({
     id,
