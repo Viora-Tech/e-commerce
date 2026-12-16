@@ -34,6 +34,7 @@ import {
   sectionIdForPuck,
 } from './liquid-design-frame'
 import { ownBlockSignatures, ownFrameSelection, ownFrameZones } from './own-design-frame'
+import { useImportedFrameMode } from './use-imported-frame-mode'
 import { useOwnFrameEdits } from './use-own-frame-edits'
 
 /** How long edits must settle before the page re-renders the sections that changed. */
@@ -163,6 +164,7 @@ export function useThemeScriptsFrame(
   // Our own sections, on any theme: each edit reaches the page as a word, a section, or (rarely)
   // a refetch. An imported theme's own sections go with the state above.
   useOwnFrameEdits(frame, origin, !own)
+  useImportedFrameMode(frame, origin, !own, ready)
   // The latest doc and callbacks for the message handler, without re-subscribing on every edit.
   const latest = useRef({ doc, schemas, onPage, own, settings, mode })
 
