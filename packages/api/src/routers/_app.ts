@@ -62,6 +62,7 @@ import { productsRouter } from './products'
 import { profitCostsRouter } from './profit-costs'
 import { purchaseDocumentsRouter } from './purchase-documents'
 import { inboundShipmentsRouter, purchaseChargesRouter, suppliersRouter } from './purchasing'
+import { quantityBreaksRouter } from './quantity-breaks'
 import { reauthRouter } from './reauth'
 import { redirectsRouter } from './redirects'
 import { returnsRouter } from './returns'
@@ -147,6 +148,7 @@ export const appRouter = {
   codRto: codRtoRouter,
   loyalty: loyaltyRouter,
   cartUpsell: cartUpsellRouter,
+  quantityBreaks: quantityBreaksRouter,
   deliveryOptions: deliveryOptionsRouter,
   platformApps: platformAppsRouter,
   backInStock: backInStockRouter,

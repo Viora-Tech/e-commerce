@@ -1,5 +1,6 @@
 'use client'
 
+import { addWithBreak, buyNowWithBreak } from '../../break-selection'
 import { addWithExtras } from '../../product-extras'
 import { LIT_BUY } from '../blocks-kit/product-page-styles'
 import ProductBuyButtons from '../product-buy-buttons'
@@ -48,13 +49,18 @@ export default function BlocksPdpBuyFull({ stockShown, editing }: BlocksPdpBuyFu
 
   return (
     <div className={LIT_BUY} data-slot="buy-buttons">
+      {noDispatch || product.notSoldHere ? null : selling?.aboveBuy}
       <ProductBuyButtons
         product={product}
         variant={variant}
         countdown={countdown}
         isPreorder={isPreorder}
-        onAddToCart={editing || !addToCart ? undefined : addWithExtras(product.id, addToCart)}
-        onBuyNow={buyNow}
+        onAddToCart={
+          editing || !addToCart
+            ? undefined
+            : addWithExtras(product.id, addWithBreak(product.id, addToCart))
+        }
+        onBuyNow={buyNow && buyNowWithBreak(product.id, buyNow)}
         quantity={quantity}
         onQuantityChange={setQuantity}
         NotifyMe={notify?.Form}

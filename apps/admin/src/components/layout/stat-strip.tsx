@@ -1,11 +1,13 @@
 import type { IconComponent } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
+import type { ReactNode } from 'react'
 import StatTile from '@/components/layout/stat-tile'
 import type { TileTone } from '@/components/status/tile-tone'
 
 type StatStripTile<T extends string> = {
   id: string
-  label: string
+  /** Words, or words with a small help button after them. */
+  label: ReactNode
   /** Already formatted (money, count). */
   value: string
   /** Percent change against the previous period; the sign picks the arrow. */

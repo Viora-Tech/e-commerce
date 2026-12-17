@@ -427,6 +427,7 @@ export function blocksProductSections(leaves: Configs): Configs {
               page && {
                 upiDiscount: page.upiDiscount,
                 UnderPrice: page.UnderPrice,
+                aboveBuy: page.aboveBuy,
                 belowBuy: page.belowBuy,
               }
             }

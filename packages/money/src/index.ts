@@ -11,3 +11,4 @@
 export * from './currencies'
 export * from './format'
 export * from './presentment'
+export * from './quantity-tiers'

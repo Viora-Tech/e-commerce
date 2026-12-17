@@ -9,6 +9,8 @@ import { addToCart, createCart } from './cart'
 export type BuyNowCartInput = {
   variantId: string
   quantity: number
+  /** More lines bought with it (a Quantity breaks tier with a different size for each item). */
+  more?: readonly { variantId: string; quantity: number }[] | undefined
   /** The storefront's market for this request (Markets › Catalogs decide what it sells). */
   marketId?: string | null | undefined
   /** The shopper's own cart (the `wc_cart` cookie), read only: never changed here. */
@@ -20,7 +22,7 @@ export type BuyNowCartInput = {
 }
 
 /**
- * A new open cart with one line: `quantity` of `variantId`. The shopper's own cart is only
+ * A new open cart with one line, `quantity` of `variantId` (and `more`, a tier's other lines). The shopper's own cart is only
  * read, for what the order should credit (the pixels' browser details and consent, the
  * marketing touch, the visitor, the signed-in customer). The same refusals as Add to cart
  * apply (sold out, not sold in this market, the cart limit); a pre-order alone in its cart is
@@ -46,5 +48,8 @@ export async function createBuyNowCart(ctx: StoreContext, input: BuyNowCartInput
   await addToCart(ctx, id, input.variantId, Math.max(1, Math.floor(input.quantity) || 1), {
     marketId: input.marketId,
   })
+  for (const l of input.more ?? []) {
+    await addToCart(ctx, id, l.variantId, l.quantity, { marketId: input.marketId })
+  }
   return id
 }

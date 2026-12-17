@@ -55,7 +55,7 @@ export async function blocksCartView(
     }
     return { view, discount: null }
   }
-  const discount = sample ? null : await cartDiscountView(cart.id, cart.discountCode)
+  const discount = sample ? null : await cartDiscountView(cart)
   const discountPaise = discount?.amountPaise ?? 0
   const total = Math.max(0, cart.subtotalPaise - discountPaise)
   const india = await inStore(storeId, (tx) =>
@@ -92,11 +92,13 @@ export async function blocksCartView(
         ? { badge: l.preorderBadge ?? content.preorder, note: l.preorderNote ?? null }
         : null,
       priceChanged: Boolean(l.saleEndedFromPaise),
+      tier: discount?.breaks?.[l.id] ?? null,
     })),
     itemCount: lines.reduce((n, l) => n + l.quantity, 0),
     subtotalPaise: cart.subtotalPaise,
     discount:
       discount?.label && discountPaise > 0 ? { label: discount.label, paise: discountPaise } : null,
+    nudge: discount?.nudge ?? null,
     totalPaise: total,
     shippingLabel: !hint.charged || freeNow ? content.shippingFree : content.shippingAtCheckout,
     freeShippingPaise: hint.charged ? threshold : null,

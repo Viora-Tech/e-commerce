@@ -1,6 +1,7 @@
 import type { RichTextValue } from '@commerce/richtext'
 import type { ReactNode } from 'react'
 import type { EmiOffersContext } from './app-blocks/emi-offers-types'
+import type { CartLineBreak, CartNudge } from './components/quantity-breaks/break-types'
 /** Data shapes blocks render. Apps fetch these; blocks never touch the database. */
 
 /**
@@ -394,6 +395,8 @@ export type BlocksCartLine = {
   preorder: { badge: string; note: string | null } | null
   /** The line's price went up since it was added (its sale ended). */
   priceChanged: boolean
+  /** The quantity break its items reached (Quantity breaks app); unset without one. */
+  tier?: CartLineBreak | null | undefined
 }
 
 /**
@@ -465,6 +468,8 @@ export type BlocksCartView = {
   subtotalPaise: number
   /** The applied discount's label and amount; null without one. */
   discount: { label: string; paise: number } | null
+  /** The next quantity break within reach (Quantity breaks app). */
+  nudge?: CartNudge | null | undefined
   totalPaise: number
   /** Shipping before an address: free, or worked out at checkout. */
   shippingLabel: string

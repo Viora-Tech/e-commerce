@@ -1,6 +1,7 @@
 'use client'
 
 import { formatPaise, useFormatCart, useFormatPaise, useMarketPricing } from '@commerce/blocks'
+import { CartBreak } from '@commerce/blocks/quantity-breaks'
 import type { CartView } from '@commerce/core'
 import CheckoutDiscount from '@/components/checkout/checkout-discount'
 import CheckoutLoyalty from '@/components/checkout/checkout-loyalty'
@@ -142,7 +143,12 @@ export default function CheckoutSummary({
               preorderNote={l.preorderNote}
               priceNote={l.saleEndedFromPaise ? priceChangedNote : null}
               format={money}
-              price={cartMoney.line(l)}
+              price={
+                <CartBreak line={l} tier={discount?.breaks?.[l.id]} part="total" on="checkout" />
+              }
+              deal={
+                <CartBreak line={l} tier={discount?.breaks?.[l.id]} part="chip" on="checkout" />
+              }
             />
           ))}
         </SummaryItems>

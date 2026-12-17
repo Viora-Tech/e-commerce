@@ -55,6 +55,19 @@ const ALLOWLIST: AllowEntry[] = [
       'a native colour input needs a hex value; black is only its swatch while the merchant leaves the chat colour blank (the theme colour)',
   },
   {
+    file: 'apps/admin/src/components/apps/quantity-breaks/preview-card.tsx',
+    reason:
+      "a light shop theme's own variables, so the preview shows the cards as on a store, not in admin colours",
+  },
+  {
+    file: 'apps/storefront/src/components/product/liquid-quantity-breaks.tsx',
+    reason: 'imported themes have no error colour variable to read',
+  },
+  {
+    file: 'packages/blocks/src/components/quantity-breaks/cart-break.tsx',
+    reason: 'the saving green, as a fallback where a theme sets no success colour',
+  },
+  {
     file: 'apps/admin/src/components/settings/accent-wheel.tsx',
     reason:
       'the accent colour wheel paints the full hue spectrum with a white centre; it shows raw colours the merchant picks from, not themed UI',

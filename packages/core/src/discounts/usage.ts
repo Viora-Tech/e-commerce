@@ -1,9 +1,10 @@
 /** SOURCE OF TRUTH: discount use bookkeeping — WHAT: claim a use of each applied discount under a row lock, record it per order (an unpaid checkout draft only notes it; counted when paid), and give the uses back when the order is undone / WHY: usage limits and per-customer caps must hold however many checkouts race, combined discounts each count a use, and a failed payment must not use up a shopper's code */
-import { discount, discountUsage, order, orderNote } from '@commerce/db'
+import { type DiscountUsageTier, discount, discountUsage, order, orderNote } from '@commerce/db'
 import { and, eq, isNull, lt, or, sql } from 'drizzle-orm'
 import type { StoreContext } from '../context'
 import { DiscountUnavailable } from '../errors'
 import { customerUsageCount, type ResolvedDiscount } from './resolve'
+import { usageTiers } from './tiers'
 
 /**
  * Count one use of a discount, or throw `DiscountUnavailable` when it has run
@@ -51,6 +52,8 @@ type UseOrder = {
   /** The checkout's phone: a one-per-customer cap also counts earlier uses by it. */
   phone?: string | null | undefined
   discountPaise: number
+  /** Quantity tiers reached (the Quantity breaks app reads its numbers from them). */
+  tiers?: DiscountUsageTier[] | null | undefined
 }
 
 /**
@@ -69,7 +72,7 @@ export async function recordDiscountUses(
 ): Promise<void> {
   const parts = applied.parts ?? [{ ...applied, amountPaise: order.discountPaise }]
   for (const part of parts) {
-    const use = { ...order, discountPaise: part.amountPaise }
+    const use = { ...order, discountPaise: part.amountPaise, tiers: usageTiers(part) }
     if (opts.noteOnly) await insertUse(ctx, part.discount.id, use, false)
     else await recordDiscountUse(ctx, part.discount.id, use)
   }
@@ -89,6 +92,7 @@ async function insertUse(
     // Per-customer caps key on the lower-cased email, as `customerUsageCount` reads it.
     email: order.email?.toLowerCase() ?? null,
     amountPaise: order.discountPaise,
+    tiers: order.tiers ?? null,
     counted,
   })
 }

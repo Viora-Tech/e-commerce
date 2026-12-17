@@ -48,6 +48,7 @@ import { chatLauncherHtml, chatModuleSpec } from '@/lib/plain-html/chat-launcher
 import { islandScript } from '@/lib/plain-html/islands'
 import { THEME_COMPAT_CSS } from '@/lib/plain-html/theme-compat'
 import { ourFontsHref } from '@/lib/plain-html/theme-fonts'
+import { productBreaks } from '@/lib/quantity-breaks'
 import { policyPanels } from '@/lib/related'
 import { productReviews } from '@/lib/reviews'
 import { abThemeId } from '@/lib/rollout-ab'
@@ -154,6 +155,8 @@ export async function renderProductPage(storeId: string, handle: string): Promis
   if (resolveAppEmbeds(embeds, theme.appEmbeds).some((e) => e.enabled)) {
     return { skip: 'app-embed' }
   }
+  // The tier cards change the theme's own buy form, which only the Next page does.
+  if (await productBreaks(storeId, product)) return { skip: 'quantity-breaks' }
 
   const [reviews, extras, upiDiscount, emiApp, bis, policies, offerPolicies] = await Promise.all([
     productReviews(storeId, product, {

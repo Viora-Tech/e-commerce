@@ -3,6 +3,7 @@
 import { msUntil } from '@commerce/dates'
 import { type ComponentType, type ReactNode, useEffect, useState } from 'react'
 import type { EmiBuy, EmiPayChoice } from '../app-blocks/emi-offers-types'
+import { addWithBreak, buyNowWithBreak } from '../break-selection'
 import { mainProductContent as copy } from '../data/zero-drift/main-product'
 import { withImageVariants } from '../image-variants'
 import { useMarketPricing } from '../money-format'
@@ -59,6 +60,8 @@ type ProductViewProps = {
    * so its own state resets when the shopper picks a different one).
    */
   NotifyMe?: ComponentType<NotifyMeFormProps> | undefined
+  /** Right above the buy buttons: the Quantity breaks app's tier cards. */
+  aboveBuy?: ReactNode
   /** Server-resolved data `NotifyMe` needs beyond the selected variant id. */
   notifyMeProps?: Omit<NotifyMeFormProps, 'variantId'> | undefined
   /** The MainProduct section's settings (`mainProductSettings(saved)`); defaults when omitted. */
@@ -92,9 +95,10 @@ export default function ProductView(props: ProductViewProps) {
 
 function ProductViewBody({
   product,
-  onAddToCart,
-  onBuyNow,
+  onAddToCart: plainAdd,
+  onBuyNow: plainBuy,
   UnderPrice,
+  aboveBuy,
   belowBuy,
   NotifyMe,
   notifyMeProps,
@@ -135,9 +139,11 @@ function ProductViewBody({
   // its own cart like Buy it now (`onBuyNow`), and reported like it.
   const handleEmiBuy = async (choice: EmiPayChoice) => {
     const v = product.variants.find((x) => x.id === variantId) ?? defaultVariant(product)
-    if (!v || !onAddToCart) return { error: 'unavailable' }
+    if (!v || !plainAdd) return { error: 'unavailable' }
     const count = pickedQuantity(quantity, v, variantOnPreorder(product, v))
-    const done = onBuyNow ? await onBuyNow(v.id, count, choice) : await onAddToCart(v.id, count)
+    const done = plainBuy
+      ? await buyNowWithBreak(product.id, plainBuy)(v.id, count, choice)
+      : await addWithBreak(product.id, plainAdd)(v.id, count)
     if (!done || !('error' in done)) {
       trackCommerce({
         name: 'AddToCart',
@@ -151,6 +157,9 @@ function ProductViewBody({
   }
 
   // Render logic
+  // Both add the picked quantity break where the product has one (`break-selection.ts`).
+  const onAddToCart = plainAdd && addWithBreak(product.id, plainAdd)
+  const onBuyNow = plainBuy && buyNowWithBreak(product.id, plainBuy)
   const s = settings ?? mainProductSettings()
   const abroadPrices = pricing !== null && pricing.currency !== 'INR'
   const variant = product.variants.find((v) => v.id === variantId) ?? defaultVariant(product)
@@ -260,6 +269,7 @@ function ProductViewBody({
               preorder={isPreorder}
             />
           ) : null}
+          {noDispatch || product.notSoldHere ? null : aboveBuy}
           <ProductBuyButtons
             product={product}
             variant={variant}

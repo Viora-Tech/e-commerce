@@ -28,6 +28,7 @@ export * from './order-replacement-schema'
 export * from './pixel-schema'
 export * from './privacy-schema'
 export * from './purchasing-schema'
+export * from './quantity-breaks-schema'
 export {
   apiAuthCodeStore,
   apiGrantForAccess,

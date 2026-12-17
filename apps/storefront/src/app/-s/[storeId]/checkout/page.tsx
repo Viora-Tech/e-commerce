@@ -108,7 +108,7 @@ export default async function CheckoutPage({ params, searchParams }: Params) {
   ] = await Promise.all([
     storeSignIn(storeId),
     inStore(storeId, (tx) => storeCheckoutMethods(tx, storeId, { currency: chargeCurrency })),
-    cartDiscountView(cart.id, cart.discountCode),
+    cartDiscountView(cart),
     currentCustomer(storeId),
     inStore(storeId, (tx) => cartDepositTerms(tx, storeId, cart.id)),
     inStore(storeId, (tx) => storeCheckoutSettings({ tx, storeId })),

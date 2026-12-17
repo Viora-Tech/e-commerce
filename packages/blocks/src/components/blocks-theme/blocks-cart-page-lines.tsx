@@ -2,9 +2,10 @@
 
 import { useTransition } from 'react'
 import { blocksCartContent as copy } from '../../data/blocks-theme-cart'
-import { useFormatCart } from '../../money-format'
 import type { BlocksCartView } from '../../types'
 import Icon from '../icon'
+import CartBreak from '../quantity-breaks/cart-break'
+import CartBreakNudge from '../quantity-breaks/cart-break-nudge'
 import { LINES_SOFT } from './blocks-cart-look-styles'
 import { LINES } from './blocks-cart-styles'
 import { BK } from './blocks-theme-styles'
@@ -29,7 +30,6 @@ export default function BlocksCartPageLines({
   look = 'plain',
 }: BlocksCartPageLinesProps) {
   // Hooks
-  const money = useFormatCart()
   const [pending, start] = useTransition()
 
   // Event handlers
@@ -45,66 +45,72 @@ export default function BlocksCartPageLines({
   const S = soft ? LINES_SOFT : LINES
 
   return (
-    <ul className={S.list} aria-busy={pending} data-slot="cart-lines">
-      {view.lines.map((l) => (
-        <li key={l.id} className={S.line}>
-          <a
-            href={`/products/${l.productHandle}`}
-            className={`${S.image} ${S.sizes[imageSize] ?? S.sizes.medium}`}
-            tabIndex={-1}
-          >
-            {l.imageUrl ? <img src={l.imageUrl} alt={l.productTitle} loading="lazy" /> : null}
-          </a>
-          <div className={S.info}>
-            <a href={`/products/${l.productHandle}`} className={S.title}>
-              {l.productTitle}
+    <>
+      <CartBreakNudge nudge={view.nudge} className="mb-4!" />
+      <ul className={S.list} aria-busy={pending} data-slot="cart-lines">
+        {view.lines.map((l) => (
+          <li key={l.id} className={S.line}>
+            <a
+              href={`/products/${l.productHandle}`}
+              className={`${S.image} ${S.sizes[imageSize] ?? S.sizes.medium}`}
+              tabIndex={-1}
+            >
+              {l.imageUrl ? <img src={l.imageUrl} alt={l.productTitle} loading="lazy" /> : null}
             </a>
-            {l.variantTitle ? <p className={S.variant}>{l.variantTitle}</p> : null}
-            {l.preorder ? <span className={S.badge}>{l.preorder.badge}</span> : null}
-            {l.preorder?.note ? <p className={S.note}>{l.preorder.note}</p> : null}
-            {l.priceChanged ? (
-              <p className={S.note} role="status">
-                {view.priceChangedNote}
-              </p>
-            ) : null}
-            <div className={S.actions}>
-              <fieldset
-                className={`m-0 p-0 ${S.stepper}`}
-                aria-label={copy.ui.quantity(l.productTitle)}
-              >
+            <div className={S.info}>
+              <a href={`/products/${l.productHandle}`} className={S.title}>
+                {l.productTitle}
+              </a>
+              {l.variantTitle ? <p className={S.variant}>{l.variantTitle}</p> : null}
+              <CartBreak line={l} tier={l.tier} part="chip" />
+              {l.preorder ? <span className={S.badge}>{l.preorder.badge}</span> : null}
+              {l.preorder?.note ? <p className={S.note}>{l.preorder.note}</p> : null}
+              {l.priceChanged ? (
+                <p className={S.note} role="status">
+                  {view.priceChangedNote}
+                </p>
+              ) : null}
+              <div className={S.actions}>
+                <fieldset
+                  className={`m-0 p-0 ${S.stepper}`}
+                  aria-label={copy.ui.quantity(l.productTitle)}
+                >
+                  <button
+                    type="button"
+                    className={`${S.step} ${BK.focus}`}
+                    aria-label={copy.ui.decrease}
+                    disabled={pending || l.quantity <= 1}
+                    onClick={() => handleSet(l.id, l.quantity - 1)}
+                  >
+                    {soft ? <Icon name="minus" size={16} /> : '−'}
+                  </button>
+                  <output className={S.qty}>{l.quantity}</output>
+                  <button
+                    type="button"
+                    className={`${S.step} ${BK.focus}`}
+                    aria-label={copy.ui.increase}
+                    disabled={pending || (l.available > 0 && l.quantity >= l.available)}
+                    onClick={() => handleSet(l.id, l.quantity + 1)}
+                  >
+                    {soft ? <Icon name="plus" size={16} /> : '+'}
+                  </button>
+                </fieldset>
                 <button
                   type="button"
-                  className={`${S.step} ${BK.focus}`}
-                  aria-label={copy.ui.decrease}
-                  disabled={pending || l.quantity <= 1}
-                  onClick={() => handleSet(l.id, l.quantity - 1)}
+                  className={`${S.remove} ${BK.focus}`}
+                  disabled={pending}
+                  onClick={() => handleSet(l.id, 0)}
                 >
-                  {soft ? <Icon name="minus" size={16} /> : '−'}
+                  {copy.ui.remove}
                 </button>
-                <output className={S.qty}>{l.quantity}</output>
-                <button
-                  type="button"
-                  className={`${S.step} ${BK.focus}`}
-                  aria-label={copy.ui.increase}
-                  disabled={pending || (l.available > 0 && l.quantity >= l.available)}
-                  onClick={() => handleSet(l.id, l.quantity + 1)}
-                >
-                  {soft ? <Icon name="plus" size={16} /> : '+'}
-                </button>
-              </fieldset>
-              <button
-                type="button"
-                className={`${S.remove} ${BK.focus}`}
-                disabled={pending}
-                onClick={() => handleSet(l.id, 0)}
-              >
-                {copy.ui.remove}
-              </button>
+              </div>
             </div>
-          </div>
-          <span className={S.price}>{money.line(l)}</span>
-        </li>
-      ))}
-    </ul>
+            <span className={S.price}>
+              <CartBreak line={l} tier={l.tier} part="total" />
+            </span>
+          </li>
+        ))}
+      </ul>
+    </>
   )
 }

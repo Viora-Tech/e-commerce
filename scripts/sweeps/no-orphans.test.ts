@@ -788,11 +788,6 @@ const ALLOWLIST: AllowEntry[] = [
     reason: 'no external importer today — investigate before removing',
   },
   {
-    file: 'packages/core/src/discounts/evaluate.ts',
-    names: ['eligibleLines'],
-    reason: 'no external importer today — investigate before removing',
-  },
-  {
     file: 'packages/core/src/discounts/resolve.ts',
     names: ['loadDiscountCart', 'findDiscountByCode', 'listAutomaticDiscounts'],
     reason: 'no external importer today — investigate before removing',

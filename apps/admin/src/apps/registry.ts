@@ -98,6 +98,10 @@ import SesConnectPage from '@/components/apps/messages/ses-connect-page'
 import WhatsappConnectPage from '@/components/apps/messages/whatsapp-connect-page'
 import PixelEventLogPage from '@/components/apps/pixels/event-log-page'
 import PixelsPage from '@/components/apps/pixels/pixels-page'
+import QuantityBreakDealPage from '@/components/apps/quantity-breaks/deal-page'
+import QuantityBreakDealsPage from '@/components/apps/quantity-breaks/deals-page'
+import QuantityBreakOverviewPage from '@/components/apps/quantity-breaks/overview-page'
+import QuantityBreakSettingsPage from '@/components/apps/quantity-breaks/settings-page'
 import RapidshypConnectPage from '@/components/apps/rapidshyp/connect-page'
 import RapidshypOverviewPage from '@/components/apps/rapidshyp/overview-page'
 import RazorpayConnectPage from '@/components/apps/razorpay/connect-page'
@@ -299,6 +303,14 @@ export const ADMIN_APPS: Record<string, AdminApp> = {
     // Upcart's editor fills the window under its own top bar (cart switcher, Publish).
     fullPages: ['editor'],
     frameless: ['editor'],
+  },
+  'quantity-breaks': {
+    pages: {
+      '': QuantityBreakOverviewPage,
+      deals: QuantityBreakDealsPage,
+      'deals/[id]': QuantityBreakDealPage,
+      settings: QuantityBreakSettingsPage,
+    },
   },
   loyalty: {
     pages: {

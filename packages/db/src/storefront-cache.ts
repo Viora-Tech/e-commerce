@@ -93,6 +93,8 @@ export const STOREFRONT_CACHE_TABLES = [
   'product_option_value',
   // Search & discovery (0209): hand-picked recommendations, search pins and boosts.
   'product_recommendation',
+  // Quantity breaks app (0302): the tier cards on product pages.
+  'quantity_break_deal',
   'review',
   'review_media',
   // Reviews app (0203): the AI summary and answered questions on product pages.

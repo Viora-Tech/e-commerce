@@ -43,6 +43,7 @@ export const NAMESPACE_AREA: Record<string, ApiArea> = {
   shortLinks: 'marketing',
   social: 'marketing',
   cartUpsell: 'marketing',
+  quantityBreaks: 'marketing',
   salesChannels: 'marketing',
   themes: 'online_store',
   pages: 'online_store',

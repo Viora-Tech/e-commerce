@@ -65,7 +65,11 @@ export function discountColumns(
       // over Type (#996).
       render: (d) => (
         <span className="line-clamp-2 block max-w-48 whitespace-normal">
-          {d.type === 'combo' ? copy.comboCount(d.combos?.length ?? 0) : describeDiscountValue(d)}
+          {d.type === 'combo'
+            ? copy.comboCount(d.combos?.length ?? 0)
+            : d.tierCount
+              ? copy.tierCount(d.tierCount)
+              : describeDiscountValue(d)}
         </span>
       ),
     },

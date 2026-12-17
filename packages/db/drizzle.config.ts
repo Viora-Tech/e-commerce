@@ -31,6 +31,7 @@ export default defineConfig({
     './src/rollout-schema.ts',
     './src/privacy-schema.ts',
     './src/purchasing-schema.ts',
+    './src/quantity-breaks-schema.ts',
     './src/returns-schema.ts',
     './src/search-console-schema.ts',
     './src/shopper-login-schema.ts',

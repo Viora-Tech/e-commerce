@@ -2,6 +2,8 @@
 
 import { formatCountdown, formatInZone } from '@commerce/dates'
 import { type ComponentType, type CSSProperties, useEffect, useState, useTransition } from 'react'
+import { useBreakPick } from '../break-selection'
+import { quantityBreaksContent } from '../data/quantity-breaks'
 import { mainProductContent as copy } from '../data/zero-drift/main-product'
 import { useFormatPaise } from '../money-format'
 import { safeHref } from '../slot-types'
@@ -10,6 +12,7 @@ import type { NotifyMeFormProps, ProductDetail } from '../types'
 import { useReducedMotion } from '../use-reduced-motion'
 import Icon from './icon'
 import { quantityCap as capFor, pickedQuantity as capQuantity } from './product-quantity'
+import { STEPPER_UNDER_BREAKS } from './quantity-breaks/break-styles'
 import QuantityInput from './quantity-input'
 
 type ProductBuyButtonsProps = {
@@ -98,6 +101,8 @@ export default function ProductBuyButtons({
   // second click on a slow load does not add the item again.
   const [leaving, setLeaving] = useState(false)
   const reduceMotion = useReducedMotion()
+  // Quantity breaks app: the tier picked above is what the buttons add, and say.
+  const deal = useBreakPick(product.id, quantity ?? ownQuantity, onQuantityChange ?? setOwnQuantity)
   useStickyPreorderLabel(isPreorder ? (product.preorder?.buttonLabel ?? ui.preorderLabel) : null)
 
   // Helpers
@@ -112,8 +117,8 @@ export default function ProductBuyButtons({
       name: 'AddToCart',
       productId: product.id,
       variantId,
-      valuePaise: (pricePaise ?? 0) * pickedQuantity(),
-      numItems: pickedQuantity(),
+      valuePaise: deal?.totalPaise ?? (pricePaise ?? 0) * pickedQuantity(),
+      numItems: deal?.count ?? pickedQuantity(),
     })
 
   // Event handlers
@@ -193,7 +198,9 @@ export default function ProductBuyButtons({
             ? ui.added
             : isPreorder
               ? (preorder?.buttonLabel ?? ui.preorderLabel)
-              : ui.addToCart
+              : deal
+                ? quantityBreaksContent.add(deal.count, deal.total)
+                : ui.addToCart
   // Sold out and not on pre-order: the panel takes the buy buttons' place (the theme's
   // snippets/product-notify), with the back-in-stock form when the app is installed.
   const soldOut =
@@ -338,14 +345,21 @@ export default function ProductBuyButtons({
                 onChange={setQuantity}
                 max={maxQuantity}
                 disabled={pending}
-                className="buy-buttons__quantity"
+                className={`buy-buttons__quantity ${STEPPER_UNDER_BREAKS}`}
               />
             ) : null}
             <button
               type="button"
               className={`btn ${buyable && !solid ? 'btn--secondary' : 'btn--primary'} buy-buttons__submit${pending ? ' is-loading' : ''}${isPreorder ? ' buy-buttons__submit--preorder' : ''} ${buttonColourClass}`}
               style={buttonStyle}
-              disabled={!variant?.purchasable || unpriced || launching || pending || !onAddToCart}
+              disabled={
+                !variant?.purchasable ||
+                unpriced ||
+                launching ||
+                pending ||
+                !onAddToCart ||
+                Boolean(deal?.problem)
+              }
               onClick={handleAdd}
             >
               {solid ? <Icon name="cart" size={18} /> : null}
@@ -356,7 +370,7 @@ export default function ProductBuyButtons({
             <button
               type="button"
               className={`btn ${solid ? 'btn--secondary' : 'btn--primary'} buy-buttons__buy-now`}
-              disabled={pending || leaving || !onAddToCart}
+              disabled={pending || leaving || !onAddToCart || Boolean(deal?.problem)}
               onClick={handleBuyNow}
             >
               <span className="btn__label">{ui.buyNow}</span>

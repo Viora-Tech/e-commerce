@@ -186,6 +186,7 @@ import profitCosts from './profit-costs'
 import profitReport from './profit-report'
 import purchaseDocuments from './purchase-documents'
 import purchasing from './purchasing'
+import quantityBreaks from './quantity-breaks'
 import rapidshyp from './rapidshyp'
 import razorpayWebsites from './razorpay-websites'
 import resourcePicker from './resource-picker'
@@ -499,6 +500,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...shadowfax,
   ...snapmint,
   ...emi,
+  ...quantityBreaks,
   ...growthbook,
   ...whatsappSignup,
   ...whatsappChat,

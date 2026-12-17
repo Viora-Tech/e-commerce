@@ -14,6 +14,8 @@ export type DiscountSummaryInput = {
   productValues: Record<string, number> | null
   combos: DiscountCombo[] | null
   bxgy: DiscountBxgy | null
+  /** The Quantity breaks app's tiers, which price it instead of `value`. */
+  tierCount?: number | null | undefined
   minSubtotalPaise: number | null
   minQuantity: number | null
   shippingStateCount: number
@@ -29,7 +31,7 @@ const CLASSES = ['products', 'order', 'shipping'] as const
 /** What the discount gives and to what: "₹200 off on 18 products", "Buy 2 items, get 1 free". */
 function scopePart(
   d: DiscountSummaryInput,
-  s: Copy['listSummary'],
+  { listSummary: s, tierCount }: Pick<Copy, 'listSummary' | 'tierCount'>,
   money: (paise: number) => string,
 ): string {
   if (d.type === 'combo') return s.combos(d.combos?.length ?? 0)
@@ -47,7 +49,7 @@ function scopePart(
       ? s.spendGet(money(buys.amountPaise), gets.quantity, how)
       : s.buyGet(buys.quantity, gets.quantity, how)
   }
-  const value = describeDiscountValue(d)
+  const value = d.tierCount ? tierCount(d.tierCount) : describeDiscountValue(d)
   if (d.type === 'order') return s.onOrder(value)
   if (d.appliesTo === 'products') return s.onProducts(value, d.appliesToCount)
   if (d.appliesTo === 'collections') return s.onCollections(value, d.appliesToCount)
@@ -65,7 +67,7 @@ export function discountListSummary(
   money: (paise: number) => string,
 ): string {
   const s = copy.listSummary
-  const parts = [scopePart(d, s, money)]
+  const parts = [scopePart(d, copy, money)]
   if (d.minSubtotalPaise) parts.push(s.minimum(money(d.minSubtotalPaise)))
   else if (d.minQuantity) parts.push(s.minQuantity(d.minQuantity))
   const perOrder = d.type === 'bxgy' ? d.bxgy?.maxUsesPerOrder : null

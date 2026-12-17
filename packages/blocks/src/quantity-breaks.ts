@@ -1,0 +1,10 @@
+/** SOURCE OF TRUTH: `@commerce/blocks/quantity-breaks` — WHAT: the Quantity breaks app's tier cards, their data types, pure helpers and the pick the buy buttons read / WHY: the storefront, the app's block and the admin's preview draw the same component; one subpath so the main barrel does not grow */
+export * from './break-selection'
+export * from './components/quantity-breaks/break-math'
+export * from './components/quantity-breaks/break-product'
+export * from './components/quantity-breaks/break-types'
+export { default as CartBreak } from './components/quantity-breaks/cart-break'
+export { default as CartBreakNudge } from './components/quantity-breaks/cart-break-nudge'
+export { default as QuantityBreakCards } from './components/quantity-breaks/quantity-break-cards'
+export type { BreakActions } from './components/quantity-breaks/use-break-cards'
+export { quantityBreaksContent } from './data/quantity-breaks'

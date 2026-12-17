@@ -965,6 +965,16 @@ export const ACTION_DOCS: Record<string, string> = {
     '"Use this cost on sold orders": sold order lines of this order\'s products, their cost now and where it came from.',
   'purchaseOrders.updatePastOrderCosts':
     '"Also update the cost on orders already sold": after a save, receipt, charge or document on this order (or shipment), sold lines with no cost or an estimated one take the landed cost.',
+  'quantityBreaks.duplicate': 'A paused copy of a deal.',
+  'quantityBreaks.get': 'One deal and what it brought in since it began.',
+  'quantityBreaks.overview':
+    'Every deal with its last 30 days, and the totals against the 30 days before.',
+  'quantityBreaks.preview':
+    'The first product a deal covers, to preview its cards with real prices.',
+  'quantityBreaks.save':
+    'Create (no id) or save a deal; refused when one of its products is in another live deal.',
+  'quantityBreaks.setLive': 'Pause a deal, or put it live again.',
+  'quantityBreaks.settings': 'What the cart shows about a deal.',
   'reauth.passkeyOptions':
     'WebAuthn options for a passkey step-up; the challenge is kept server-side on the session.',
   'reauth.sendOtp': "Mail a fresh step-up code to the member's own address.",

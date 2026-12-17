@@ -60,7 +60,7 @@ export const LIT_STOCK = PART
 
 export const LIT_BUY = [
   PART,
-  'w-full',
+  'w-full [&>[data-quantity-breaks]]:mb-4!',
   '[&_.quantity-input]:h-13! [&_.quantity-input]:min-h-13! [&_.quantity-input]:rounded-(--radius)! [&_.quantity-input]:border-[color-mix(in_srgb,var(--foreground)_15%,transparent)]!',
   // The number field hides its own ring (component-quantity.css), so its box shows one.
   String.raw`[&_.quantity-input:has(.quantity-input\_\_field:focus-visible)]:[outline:0.125rem_solid_var(--foreground)]! [&_.quantity-input:has(.quantity-input\_\_field:focus-visible)]:outline-offset-[0.125rem]! [&_.quantity-input\_\_button:focus-visible]:[outline:0.125rem_solid_var(--foreground)]! [&_.quantity-input\_\_button:focus-visible]:outline-offset-[-0.125rem]!`,

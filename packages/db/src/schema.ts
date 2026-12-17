@@ -2427,6 +2427,26 @@ export type DiscountCombo = {
 }
 
 /**
+ * One quantity tier (the Quantity breaks app): from `quantity` items on, `percent` (basis
+ * points) or `fixed` (paise) comes off each item, or the set of `quantity` costs `price` paise.
+ */
+export type DiscountTier = {
+  quantity: number
+  method: 'percent' | 'fixed' | 'price'
+  value: number
+}
+/** One group that reached a tier on an order, kept on `discount_usage.tiers`. */
+export type DiscountUsageTier = {
+  productIds: string[]
+  items: number
+  tierQuantity: number
+  grossPaise: number
+  amountPaise: number
+}
+/** Whether tiers count each product on its own (variants mix) or every product of the deal. */
+export type DiscountTierCountMode = 'per_product' | 'together'
+
+/**
  * A discount code or an automatic offer. `value` is basis points for
  * `percent` and paise for `fixed`; free shipping has no value. Windows and
  * usage limits are optional; `used_count` is bumped in the order transaction.
@@ -2465,6 +2485,12 @@ export const discount = pgTable(
     bxgy: jsonb('bxgy').$type<DiscountBxgy>(),
     /** Combo deal: Combo 1..N; only for type `combo`. */
     combos: jsonb('combos').$type<DiscountCombo[]>(),
+    /** Quantity tiers, set only by the Quantity breaks app; null prices the discount as before. */
+    tiers: jsonb('tiers').$type<DiscountTier[]>(),
+    tierCountMode: text('tier_count_mode')
+      .$type<DiscountTierCountMode>()
+      .notNull()
+      .default('per_product'),
     /** Free shipping only to these Indian state codes; empty means every state. */
     shippingStates: jsonb('shipping_states').$type<string[]>().notNull().default([]),
     /** Free shipping skips rates above this price; null means any rate. */
@@ -2513,6 +2539,8 @@ export const discountUsage = pgTable(
     customerId: uuid('customer_id').references(() => customer.id),
     email: text('email'),
     amountPaise: integer('amount_paise').notNull(),
+    /** Quantity tiers: what each group bought and saved (the Quantity breaks app's numbers). */
+    tiers: jsonb('tiers').$type<DiscountUsageTier[]>(),
     /**
      * False while the order is an unpaid checkout draft: the use is noted (which discounts,
      * how much) but not counted against the limits until the payment succeeds.
