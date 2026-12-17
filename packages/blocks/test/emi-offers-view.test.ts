@@ -19,7 +19,6 @@ import {
 import {
   cardBankTiles,
   compareBanks,
-  creditBankCount,
   defaultMonths,
   defaultPick,
   emiCards,
@@ -153,8 +152,6 @@ describe('EMI card and sheet', () => {
     })
     expect(rowGateway(tabs[0]!.rows[0]!).name).toBe('Snapmint')
     expect(rowSubline(tabs[1]!.rows[0]!)).toBe('from ₹900/month · 15% a year')
-    expect(creditBankCount(offer([withBanks]))).toBe(2)
-    expect(creditBankCount(offer([razorpay]))).toBeNull()
     expect(gatewaysFine(offer([withBanks, snapmint]))).toContain(
       'Plans come from your connected gateways: Razorpay and Snapmint.',
     )
@@ -215,9 +212,18 @@ describe('EMI card and sheet', () => {
   it('names the cards: No Cost EMI only when a card plan costs nothing', () => {
     const free = provider('razorpay', [plan(3, 90_000, { noCost: true }), plan(6, 46_000)])
     expect(emiCards(offer([free, snapmint]))).toEqual({
-      card: { monthlyPaise: 46_000, noCost: true },
-      cardless: { monthlyPaise: 35_500 },
+      // The cheapest plan is not the free one, so the banner may not say "0%".
+      card: {
+        monthlyPaise: 46_000,
+        months: 6,
+        downPaymentPaise: null,
+        zeroCost: false,
+        noCost: true,
+      },
+      cardless: { monthlyPaise: 35_500, months: 6, downPaymentPaise: 67_500, zeroCost: false },
     })
+    const allFree = provider('razorpay', [plan(6, 46_000, { noCost: true })])
+    expect(emiCards(offer([allFree])).card?.zeroCost).toBe(true)
     expect(emiCards(offer([razorpay])).card?.noCost).toBe(false)
     expect(emiCards(offer([snapmint])).card).toBeNull()
   })

@@ -198,10 +198,34 @@ export function rowLogo(row: EmiRow): { src: string; wide: boolean } | null {
   return { src: PROVIDER_LOGOS[row.provider.id], wide: false }
 }
 
+/** The plan behind a lowest monthly amount: how long it runs and what it asks for. */
+type EmiLeadPlan = {
+  monthlyPaise: number
+  /** Null when no listed plan has that amount. */
+  months: number | null
+  downPaymentPaise: number | null
+  /** This very plan adds nothing to the price, so "0%" may be said of it. */
+  zeroCost: boolean
+}
+
 /** The banner's two offers: card EMI and EMI on UPI, each with its lowest monthly amount. */
 export type EmiCards = {
-  card: { monthlyPaise: number; noCost: boolean } | null
-  cardless: { monthlyPaise: number } | null
+  card: (EmiLeadPlan & { noCost: boolean }) | null
+  cardless: EmiLeadPlan | null
+}
+
+/** The lowest monthly amount of these providers, with the plan it comes from. */
+function leadPlan(providers: EmiProviderOffer[]): EmiLeadPlan {
+  const monthlyPaise = Math.min(...providers.map((p) => p.monthlyPaise))
+  const plan = providers
+    .flatMap((p) => [...p.plans, ...(p.banks ?? []).flatMap((b) => b.plans)])
+    .find((x) => x.monthlyPaise === monthlyPaise)
+  return {
+    monthlyPaise,
+    months: plan?.months ?? null,
+    downPaymentPaise: plan?.downPaymentPaise ?? null,
+    zeroCost: plan?.noCost === true,
+  }
 }
 
 export function emiCards(offer: EmiOffersContext): EmiCards {
@@ -211,11 +235,11 @@ export function emiCards(offer: EmiOffersContext): EmiCards {
     card:
       card.length > 0
         ? {
-            monthlyPaise: Math.min(...card.map((p) => p.monthlyPaise)),
+            ...leadPlan(card),
             noCost: card.some((p) => p.plans.some((plan) => plan.noCost === true)),
           }
         : null,
-    cardless: snapmint ? { monthlyPaise: snapmint.monthlyPaise } : null,
+    cardless: snapmint ? leadPlan([snapmint]) : null,
   }
 }
 
@@ -224,14 +248,6 @@ function bankCodes(offer: EmiOffersContext): string[] | null {
   const banks = offer.providers.find((p) => p.id === 'razorpay')?.banks
   if (!banks) return null
   return [...new Set(banks.map((b) => baseCode(b.code)))].sort(compareBanks)
-}
-
-/** How many banks give credit card EMI on the price; null when the bank list is unknown. */
-export function creditBankCount(offer: EmiOffersContext): number | null {
-  const banks = offer.providers.find((p) => p.id === 'razorpay')?.banks
-  if (!banks) return null
-  const n = new Set(banks.filter((b) => !b.debit).map((b) => baseCode(b.code))).size
-  return n > 0 ? n : null
 }
 
 /**
