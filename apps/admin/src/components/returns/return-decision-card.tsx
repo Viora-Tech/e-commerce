@@ -123,6 +123,7 @@ export default function ReturnDecisionCard({
         returnId={detail.id}
         open={receiving}
         restockByDefault={detail.policy.restockAutomatically}
+        faulty={detail.kind === 'warranty'}
         onClose={() => setReceiving(false)}
         onDone={done(() => setReceiving(false))}
       />

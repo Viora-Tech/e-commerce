@@ -121,6 +121,7 @@ export default function ReturnsListDialogs({
           returnId={one}
           open
           restockByDefault={restock}
+          faulty={items.find((r) => r.id === one)?.kind === 'warranty'}
           onClose={onClose}
           onDone={finish}
         />

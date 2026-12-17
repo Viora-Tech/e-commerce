@@ -24,6 +24,7 @@ export const aftercareContent = {
     warranty: 'Warranty claim',
     open: 'See details',
     answer: 'Your answer is needed',
+    waitingForYou: 'Waiting for you',
   },
   back: 'Back to order',
   exchange: {
@@ -128,6 +129,7 @@ export const aftercareContent = {
   /** The box at the top: where it stands, in one line and one sentence. */
   now: {
     requested: ['The shop is looking at your request', 'We will email you when it is decided.'],
+    offer: ['The shop needs your answer', 'Nothing is picked up until you choose below.'],
     approved: ['Please get the item ready', 'Keep it packed with everything that came with it.'],
     self: ['Please send the item to the shop', 'The address is in the email we sent you.'],
     inTransit: ['Your item is on its way back', ''],

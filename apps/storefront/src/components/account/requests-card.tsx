@@ -42,7 +42,10 @@ export default function RequestsCard({ requests, orderNumber, timeZone }: Reques
                 </span>
               </span>
               <span className="flex shrink-0 items-center gap-2">
-                <StatusPill label={returnsContent.status[r.status]} tone={tone(r)} />
+                <StatusPill
+                  label={r.offer ? copy.waitingForYou : returnsContent.status[r.status]}
+                  tone={tone(r)}
+                />
                 <CheckoutIcon name="chevron" className="size-4 -rotate-90 text-ck-muted" />
               </span>
             </Link>

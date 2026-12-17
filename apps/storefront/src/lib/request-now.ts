@@ -16,6 +16,7 @@ export function requestNow(r: ShopperRequest, date: (d: Date) => string): Now {
       body: r.declined ? aftercareContent.status.reason(r.declined) : '',
     }
   }
+  if (r.offer) return said(now.offer)
   if (r.status === 'requested') return said(now.requested)
   if (r.feeDue) {
     return { title: now.payment(formatPaise(r.feePaise)), body: aftercareContent.status.feeNote }

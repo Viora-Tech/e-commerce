@@ -24,6 +24,8 @@ type ReceiveDialogProps = {
   open: boolean
   /** The store's "restock automatically" rule, the default for good items. */
   restockByDefault: boolean
+  /** A warranty claim: the item is faulty until tested, so it starts as damaged and off sale. */
+  faulty?: boolean
   onClose: () => void
   onDone: () => void
 }
@@ -35,14 +37,15 @@ export default function ReceiveDialog({
   returnId,
   open,
   restockByDefault,
+  faulty = false,
   onClose,
   onDone,
 }: ReceiveDialogProps) {
   // Hooks
   const copy = useCopy(returnDetailContent.receive)
   const returnDetailCopy = useCopy(returnDetailContent)
-  const [condition, setCondition] = useState<Condition>('good')
-  const [restock, setRestock] = useState(restockByDefault)
+  const [condition, setCondition] = useState<Condition>(faulty ? 'damaged' : 'good')
+  const [restock, setRestock] = useState(restockByDefault && !faulty)
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
 
