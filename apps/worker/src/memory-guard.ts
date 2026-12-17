@@ -66,6 +66,7 @@ const BULK = new Set([
   'channel-sync',
   'import-snapshot-cleanup',
   'review-summaries',
+  'cart-suggestions',
   'review-requests',
   'home-cards',
   'search-console-sweep',

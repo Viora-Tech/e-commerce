@@ -1998,6 +1998,13 @@
       "breakpoints": true
     },
     {
+      "idx": 285,
+      "version": "7",
+      "when": 1798400000000,
+      "tag": "0301_cart_ai_suggestions",
+      "breakpoints": true
+    },
+    {
       "idx": 287,
       "version": "7",
       "when": 1798600000000,

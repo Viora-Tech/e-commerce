@@ -6,6 +6,7 @@ import {
   checkQuota,
   isUnlimitedStore,
   type ModelTier,
+  PLAN_QUOTAS,
   TIER_CALL_WEIGHT,
   tierFor,
 } from '@commerce/ai'
@@ -39,6 +40,30 @@ export function effectiveAiPlan(slug: string, stored: AiPlan): AiPlan {
   return slug && isUnlimitedStore(slug) ? 'pro' : stored
 }
 
+/**
+ * The AI allowance left this month, as `admitAiCall` counts it: the plan's credits and bought
+ * ones less what was used. Null for the platform's own unlimited stores.
+ */
+export async function aiAllowanceLeft(
+  ctx: StoreContext,
+  now: Date = new Date(),
+): Promise<{ credits: number; calls: number | null; tokens: number | null } | null> {
+  const [settings, facts, used] = await Promise.all([
+    loadAiSettings(ctx),
+    aiStoreFacts(ctx.tx, ctx.storeId),
+    aiUsageForMonth(ctx, aiMonth(now)),
+  ])
+  if (facts.slug && isUnlimitedStore(facts.slug)) return null
+  const quota = PLAN_QUOTAS[effectiveAiPlan(facts.slug, settings.plan)]
+  const left = (cap: number | null, spent: number) =>
+    cap === null ? null : Math.max(0, cap - spent)
+  return {
+    credits: Math.max(0, quota.credits + Math.max(0, settings.extraCredits) - used.total.credits),
+    calls: left(quota.calls, used.total.calls),
+    tokens: left(quota.tokens, used.total.inputTokens + used.total.outputTokens),
+  }
+}
+
 export type AiAdmission =
   | {
       ok: true
@@ -54,11 +79,13 @@ export type AiAdmission =
 /**
  * Admits one call of `feature` for the store and counts it (as `TIER_CALL_WEIGHT` requests:
  * a "Best" quality write costs more of the allowance). Runs inside the caller's transaction.
+ * `onTier` fixes the model tier for a call the store's writing quality should not move.
  */
 export async function admitAiCall(
   ctx: StoreContext,
   feature: AiFeature,
   now: Date = new Date(),
+  onTier?: ModelTier,
 ): Promise<AiAdmission> {
   const month = aiMonth(now)
   const settings = await loadAiSettings(ctx)
@@ -73,7 +100,7 @@ export async function admitAiCall(
       ? ({ ok: true } as const)
       : checkQuota(plan, used.total, settings.extraCredits)
   if (!quota.ok) return { ok: false, reason: 'quota', limit: quota.reason, month }
-  const tier = tierFor(feature, settings.writingQuality)
+  const tier = onTier ?? tierFor(feature, settings.writingQuality)
   await recordAiUsage(ctx, { month, feature, calls: TIER_CALL_WEIGHT[tier] })
   return { ok: true, plan, tier, month, settings, store: facts }
 }

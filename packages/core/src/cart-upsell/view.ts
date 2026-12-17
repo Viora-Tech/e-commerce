@@ -29,6 +29,7 @@ import {
 import { CART_UPSELL_MANAGER } from './rewards'
 import type { CartDrawerConfig } from './schemas'
 import { sectionOn } from './schemas'
+import { approvedSuggestionIds, neverSuggestIds } from './suggestion-never'
 import { orderRuleCandidates, ruleTargetCollections } from './suggestion-rules'
 
 /** Most candidates read before `chooseUpsells` trims them to the merchant's limit. */
@@ -97,9 +98,11 @@ export async function productCards(ctx: StoreContext, ids: string[]): Promise<Pr
 
 /**
  * Upsell candidates in priority order. Picked: the merchant's list. Automatic: each cart
- * product's complementary then related picks (Search & discovery), then the suggestion rules'
- * collections (rules whose trigger collection holds a cart product, in rule order), then
- * products from the same collections; on an empty cart, the newest products.
+ * product's complementary then related picks (Search & discovery), then the approved
+ * "Suggestions picked by AI", then the suggestion rules' collections (rules whose trigger
+ * collection holds a cart product, in rule order), then products from the same collections; on
+ * an empty cart, the newest products. Products on the Never suggest list are skipped everywhere
+ * but in the merchant's own picks. Reads saved rows only: the storefront never calls AI.
  */
 async function upsellCandidates(
   ctx: StoreContext,
@@ -114,7 +117,12 @@ async function upsellCandidates(
     ids.push(...(await pickedRecommendationIdsFor(ctx.tx, pid, 'complementary')))
     ids.push(...(await pickedRecommendationIdsFor(ctx.tx, pid, 'related')))
   }
-  ids.push(...(await ruleCandidates(ctx, u.rules, cartProductIds, collectionIds, ids)))
+  const [never, approved] = await Promise.all([
+    neverSuggestIds(ctx.tx),
+    approvedSuggestionIds(ctx.tx, cartProductIds.slice(0, 4)),
+  ])
+  ids.push(...approved.filter((id) => !never.has(id)))
+  ids.push(...(await ruleCandidates(ctx, u.rules, cartProductIds, collectionIds, ids, never)))
   if (ids.length < MAX_CANDIDATES && collectionIds.length > 0) {
     const rows = await ctx.tx
       .selectDistinct({ id: collectionProduct.productId, position: collectionProduct.position })
@@ -125,6 +133,7 @@ async function upsellCandidates(
           cartProductIds.length
             ? notInArray(collectionProduct.productId, cartProductIds)
             : undefined,
+          never.size ? notInArray(collectionProduct.productId, [...never]) : undefined,
         ),
       )
       .orderBy(asc(collectionProduct.position))
@@ -135,7 +144,12 @@ async function upsellCandidates(
     const rows = await ctx.tx
       .select({ id: product.id })
       .from(product)
-      .where(eq(product.status, 'active'))
+      .where(
+        and(
+          eq(product.status, 'active'),
+          never.size ? notInArray(product.id, [...never]) : undefined,
+        ),
+      )
       .orderBy(desc(product.createdAt))
       .limit(MAX_CANDIDATES)
     ids.push(...rows.map((r) => r.id))
@@ -145,7 +159,8 @@ async function upsellCandidates(
 
 /**
  * Products from the suggestion rules that fire for the cart's collections, collection by
- * collection in rule order, never a cart product or one already picked; at most enough to bring
+ * collection in rule order, never a cart product, one already picked or one on the Never
+ * suggest list; at most enough to bring
  * the candidates to `MAX_CANDIDATES`. Reads one target collection at a time and stops when full.
  */
 async function ruleCandidates(
@@ -154,11 +169,12 @@ async function ruleCandidates(
   cartProductIds: string[],
   collectionIds: string[],
   picked: string[],
+  never: ReadonlySet<string>,
 ): Promise<string[]> {
   const need = MAX_CANDIDATES - new Set(picked).size
   const targets = ruleTargetCollections(rules, collectionIds)
   if (need <= 0 || targets.length === 0) return []
-  const exclude = new Set([...cartProductIds, ...picked])
+  const exclude = new Set([...cartProductIds, ...picked, ...never])
   const byCollection = new Map<string, string[]>()
   for (const cid of targets) {
     if (orderRuleCandidates(targets, byCollection, exclude, need).length >= need) break
@@ -171,6 +187,7 @@ async function ruleCandidates(
           cartProductIds.length
             ? notInArray(collectionProduct.productId, cartProductIds)
             : undefined,
+          never.size ? notInArray(collectionProduct.productId, [...never]) : undefined,
         ),
       )
       .orderBy(asc(collectionProduct.position))

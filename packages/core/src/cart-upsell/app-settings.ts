@@ -1,4 +1,4 @@
-/** SOURCE OF TRUTH: Cart drawer app settings — WHAT: the store-wide switches kept in `store.apps.settings['cart-upsell']`: how the app's own discounts combine (Upcart's Discount combinations) and the sticky cart button (Upcart's Sticky cart: on/off, icon, position, devices, pages, custom CSS) and the drawer's own colours (Settings) / WHY: these belong to the store, not to one cart; the storefront reads the sticky button with the live drawer, and every app discount takes the combinations */
+/** SOURCE OF TRUTH: Cart drawer app settings — WHAT: the store-wide switches kept in `store.apps.settings['cart-upsell']`: how the app's own discounts combine (Upcart's Discount combinations) and the sticky cart button (Upcart's Sticky cart: on/off, icon, position, devices, pages, custom CSS), the drawer's own colours (Settings) and how AI picks suggestions (Suggestions) / WHY: these belong to the store, not to one cart; the storefront reads the sticky button with the live drawer, and every app discount takes the combinations */
 import { type StoreTx, store } from '@commerce/db'
 import { eq } from 'drizzle-orm'
 import { z } from 'zod'
@@ -14,12 +14,24 @@ const CombinesSchema = z.object({
   shipping: z.boolean().default(false),
 })
 
+/** How "Suggestions picked by AI" picks; every switch starts on. */
+export const SuggestionSettingsSchema = z.object({
+  /** Leave out what the product page says is in the box. */
+  leaveOutInBox: z.boolean().default(true),
+  /** Tell the AI what was bought together, counting only products still sold. */
+  usePastOrders: z.boolean().default(true),
+  /** The worker picks for products added later; their picks wait for approval. */
+  pickNew: z.boolean().default(true),
+})
+export type SuggestionSettings = z.infer<typeof SuggestionSettingsSchema>
+
 /** Written field by field (not `.partial()`, which fills defaults in zod 4). */
 export const CartUpsellSettingsSchema = z.object({
   combinesWith: CombinesSchema.default(CombinesSchema.parse({})),
   sticky: StickySchema.default(StickySchema.parse({})),
   /** The drawer's own colours (Settings page); absent means the theme's. A bad value reads as absent. */
   colours: DrawerColoursSchema.optional().catch(undefined),
+  suggestions: SuggestionSettingsSchema.default(SuggestionSettingsSchema.parse({})),
 })
 export type CartUpsellSettings = z.infer<typeof CartUpsellSettingsSchema>
 
@@ -37,11 +49,11 @@ export async function cartUpsellSettings(
   return parseCartUpsellSettings(appSettingsOf(parseAppsSettings(s?.apps), CART_UPSELL_APP_ID))
 }
 
-/** Save one part (the combinations, the sticky button or the drawer colours) under the apps lock. */
+/** Save one part (the combinations, the sticky button, the drawer colours or the suggestion switches) under the apps lock. */
 export async function saveCartUpsellSettings(
   tx: StoreTx,
   storeId: string,
-  patch: { combinesWith?: unknown; sticky?: unknown; colours?: unknown },
+  patch: { combinesWith?: unknown; sticky?: unknown; colours?: unknown; suggestions?: unknown },
 ): Promise<CartUpsellSettings> {
   const apps = await lockStoreApps(tx, storeId)
   const now = parseCartUpsellSettings(appSettingsOf(apps, CART_UPSELL_APP_ID))
@@ -51,6 +63,10 @@ export async function saveCartUpsellSettings(
         ? now.combinesWith
         : CombinesSchema.parse(patch.combinesWith),
     sticky: patch.sticky === undefined ? now.sticky : StickySchema.parse(patch.sticky),
+    suggestions:
+      patch.suggestions === undefined
+        ? now.suggestions
+        : SuggestionSettingsSchema.parse(patch.suggestions),
   }
   const colours: DrawerColours | undefined =
     patch.colours === undefined ? now.colours : DrawerColoursSchema.parse(patch.colours)

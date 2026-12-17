@@ -30,6 +30,8 @@ import CartUpsellOffersPage from '@/components/apps/cart-upsell/offers-page'
 import CartUpsellSettingsPage from '@/components/apps/cart-upsell/settings-page'
 import CartUpsellSetupPage from '@/components/apps/cart-upsell/setup-page'
 import CartUpsellStickyPage from '@/components/apps/cart-upsell/sticky-page'
+import CartUpsellSuggestionEditPage from '@/components/apps/cart-upsell/suggestion-edit-page'
+import CartUpsellSuggestionsPage from '@/components/apps/cart-upsell/suggestions-page'
 import CashfreeConnectPage from '@/components/apps/cashfree/connect-page'
 import CashfreeOverviewPage from '@/components/apps/cashfree/overview-page'
 import ChatwootCustomerCard from '@/components/apps/chatwoot/customer-card'
@@ -284,6 +286,8 @@ export const ADMIN_APPS: Record<string, AdminApp> = {
       editor: CartUpsellEditorPage,
       setup: CartUpsellSetupPage,
       offers: CartUpsellOffersPage,
+      suggestions: CartUpsellSuggestionsPage,
+      'suggestions/[id]': CartUpsellSuggestionEditPage,
       analytics: CartUpsellAnalyticsPage,
       discounts: CartUpsellDiscountsPage,
       'discounts/[id]': CartUpsellDiscountBuilderPage,

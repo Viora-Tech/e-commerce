@@ -2,6 +2,9 @@
 import { newTierId } from './presets'
 import { MAX_RULE_TARGETS, MAX_SUGGESTION_RULES, type SuggestionRule } from './schemas'
 
+/** Most products one product's AI suggestions may hold once the merchant changed them by hand. */
+export const MAX_EDITED_PICKS = 8
+
 /**
  * The collections to suggest from, in order: for each rule (in the merchant's order) whose
  * trigger collection holds a cart product, its targets in their order. Each collection once;

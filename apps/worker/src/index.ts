@@ -55,6 +55,7 @@ import { AUTOMATION_PRUNE_EVERY_MS, createAutomationsPrune } from './automations
 import { createBackInStockWorker } from './back-in-stock'
 import { BILLING_EVERY_MS, createBillingSweep } from './billing'
 import { BUG_REPORT_SYNC_EVERY_MS, createBugReportSync } from './bug-report-sync'
+import { CART_SUGGESTIONS_EVERY_MS, createCartSuggestionSweep } from './cart-suggestions'
 import { CHANNEL_SYNC_EVERY_MS, createChannelSync } from './channel-sync'
 import { COURIER_CHARGES_EVERY_MS, createCourierChargeSync } from './courier-charges'
 import {
@@ -221,6 +222,7 @@ const themeScreenshots = createThemeScreenshotWorker(redis, db, {
   disabled: env.NODE_ENV === 'production' && !env.THEME_SCREENSHOT_CHROMIUM,
 })
 const aiBulkWrite = createAiBulkWriteWorker(redis, db, { settingsSecret: env.SETTINGS_SECRET })
+const cartSuggestions = createCartSuggestionSweep(db, aiBulkWrite.queue)
 const inboxAi = createInboxAiReplyWorker(redis, db)
 const inboxWhatsapp = createInboxWhatsappSendWorker(redis, db, {
   settingsSecret: env.SETTINGS_SECRET,
@@ -420,6 +422,12 @@ const sweepList: Sweep[] = [
     schedule: every(REVIEW_SUMMARIES_EVERY_MS),
     run: reviewSummaries.run,
     legacy: { queue: REVIEW_SUMMARIES_QUEUE, scheduler: 'refresh-review-summaries' },
+  },
+  // Cart drawer app: AI picks for products added since the last run, waiting for approval.
+  {
+    name: 'cart-suggestions',
+    schedule: every(CART_SUGGESTIONS_EVERY_MS),
+    run: cartSuggestions.run,
   },
   {
     name: 'affiliate-commissions',

@@ -21,6 +21,7 @@ import { cartUpsellDiscounts } from './cart-upsell-discounts'
 import { cartUpsellExtras } from './cart-upsell-extras'
 import { asPrecondition, cartUpsellCtx as ctxOf, requireCartUpsell } from './cart-upsell-guard'
 import { cartUpsellSticky } from './cart-upsell-sticky'
+import { cartUpsellSuggestions } from './cart-upsell-suggestions'
 
 /** Which drawer: Version A (the default) or the A/B test's Version B. */
 const version = z.enum(['a', 'b']).default('a')
@@ -81,4 +82,5 @@ export const cartUpsellRouter = {
   ...cartUpsellDiscounts,
   ...cartUpsellExtras,
   ...cartUpsellSticky,
+  ...cartUpsellSuggestions,
 }

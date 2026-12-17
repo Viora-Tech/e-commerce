@@ -226,6 +226,9 @@ export const ACTION_DOCS: Record<string, string> = {
   'cartUpsell.analyticsCsv': "The period's days and sources as CSV.",
   'cartUpsell.analyticsTopProducts':
     "The products the cart's adds sold most of in the period (Top performing products).",
+  'cartUpsell.approveAllSuggestions':
+    'Approves every product in "To check" as of asOf; never the ones that need a look.',
+  'cartUpsell.approveSuggestion': "Puts one product's picks in the live cart.",
   'cartUpsell.carts':
     "Every cart, and each one's opens, orders and added revenue for the period (when given).",
   'cartUpsell.createTest':
@@ -234,6 +237,16 @@ export const ACTION_DOCS: Record<string, string> = {
   'cartUpsell.drawerColours':
     "The saved drawer colours (null until first saved) and the theme's own colours.",
   'cartUpsell.endTest': "End the A/B test; keep makes Version B's look Version A's draft first.",
+  'cartUpsell.estimateSuggestions':
+    'What each kind of run would cost in AI credits, and the credits left this month.',
+  'cartUpsell.getSuggestion': "One product's suggestions, with what was left out and why.",
+  'cartUpsell.getSuggestions':
+    'Whether AI is on, the switches, the Never suggest list, the last run and the tab counts.',
+  'cartUpsell.keepApprovedSuggestion':
+    'Drops newer picks for a product: the approved ones stay in the cart.',
+  'cartUpsell.listSuggestions': "One tab's products with what the cart offers next to each.",
+  'cartUpsell.pickSuggestions':
+    'Starts AI picking for every product, for five to try, for one, or for the ones left over.',
   'cartUpsell.previewLink':
     "A signed link that shows a version's draft on the storefront for a day.",
   'cartUpsell.previewProducts':
@@ -243,10 +256,15 @@ export const ACTION_DOCS: Record<string, string> = {
     "Upcart's Discount combinations, saved and written onto every app discount.",
   'cartUpsell.saveDiscount': 'Save the builder: Publish & exit (publish) or Save draft.',
   'cartUpsell.saveDraft': "Save a version's draft (shoppers see nothing until Publish).",
+  'cartUpsell.saveNeverSuggest': 'Replaces the Never suggest list.',
+  'cartUpsell.saveSuggestion':
+    "Saves the merchant's own list for a product, in order, and puts it in the live cart.",
+  'cartUpsell.saveSuggestionSettings': 'Saves the three "How it picks" switches.',
   'cartUpsell.setTraffic': 'The share of measured visitors who see Version B.',
   'cartUpsell.startTest': "Start an A/B test: Version B as a copy of Version A's draft.",
   'cartUpsell.state':
     "A version's draft and live config, when it was last published, and the A/B test.",
+  'cartUpsell.stopSuggestions': 'Stops the run that is going: products picked for so far are kept.',
   'cartUpsell.themeLook':
     "The live theme's colours, font and button corners: the preview paints the drawer in them.",
   'cartUpsell.unpublish':

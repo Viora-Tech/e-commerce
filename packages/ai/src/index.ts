@@ -13,6 +13,25 @@ export {
   campaignWriterInstructions,
   clampCampaignCopy,
 } from './campaign-writer'
+export {
+  CART_ANSWER_TOKENS,
+  CART_SUGGESTIONS_FEATURE,
+  CART_SUGGESTIONS_MARKER,
+  CART_SUGGESTIONS_MAX_OUTPUT_TOKENS,
+  CART_SUGGESTIONS_TEMPERATURE,
+  CART_SUGGESTIONS_TIER,
+  type CartCandidate,
+  type CartSuggestionInput,
+  CartSuggestionsSchema,
+  type CheckedCartSuggestions,
+  cartSuggestionCreditMillis,
+  cartSuggestionPageTokens,
+  cartSuggestionSharedTokens,
+  cartSuggestionsContent,
+  cartSuggestionsInstructions,
+  checkCartSuggestions,
+  MAX_CART_PICKS,
+} from './cart-suggestions'
 export * from './client'
 export {
   type AiContent,

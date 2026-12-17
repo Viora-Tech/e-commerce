@@ -18,102 +18,23 @@ import {
   seoKeywordsInstructions,
   writesCopy,
 } from '@commerce/ai'
-import { aiJob, aiJobItem, type Db, product, withStore } from '@commerce/db'
-import { and, asc, eq } from 'drizzle-orm'
+import { product, withStore } from '@commerce/db'
+import { eq } from 'drizzle-orm'
+import { runCartSuggestions } from '../cart-upsell/suggestion-run'
 import { productKeywordFacts } from '../seo/keywords'
+import { claimNext, finishItem, jobKind, type RunAiJobOptions, stopRun } from './job-steps'
 import type { AiJobOptions } from './jobs'
-import { refreshAiJobCounts } from './jobs'
 import { writerPhotos } from './photos'
 import { productPhotoIds } from './product-fields'
 import { type AiAdmission, admitAiCall } from './quota'
 import { recordAiUsage } from './usage'
 
-export type RunAiJobOptions = {
-  db: Db
-  storeId: string
-  jobId: string
-  /** Decrypts the store's storage settings to read photos; read from the env when omitted. */
-  settingsSecret?: string | undefined
-  signal?: AbortSignal | undefined
-}
+export type { RunAiJobOptions } from './job-steps'
 
 const STOPPED: Record<'feature_off' | 'quota' | 'ai_off', string> = {
   ai_off: 'AI is not switched on for this platform.',
   feature_off: 'Bulk "Write with AI" is turned off in Settings → AI.',
   quota: "Your store has used this month's AI allowance.",
-}
-
-/** Fails what is left of a run with one reason (AI off, switched off, out of allowance). */
-async function stopRun(opts: RunAiJobOptions, reason: keyof typeof STOPPED): Promise<void> {
-  await withStore(opts.db, opts.storeId, async (tx) => {
-    await tx
-      .update(aiJobItem)
-      .set({ status: 'failed', error: STOPPED[reason], updatedAt: new Date() })
-      .where(and(eq(aiJobItem.jobId, opts.jobId), eq(aiJobItem.status, 'pending')))
-    await refreshAiJobCounts({ storeId: opts.storeId, tx }, opts.jobId)
-    await tx
-      .update(aiJob)
-      .set({
-        status: 'failed',
-        error: STOPPED[reason],
-        finishedAt: new Date(),
-        updatedAt: new Date(),
-      })
-      .where(eq(aiJob.id, opts.jobId))
-  })
-}
-
-/** Takes the next pending item, or null when the run is finished or was cancelled. */
-async function claimNext(opts: RunAiJobOptions) {
-  return withStore(opts.db, opts.storeId, async (tx) => {
-    const [job] = await tx.select().from(aiJob).where(eq(aiJob.id, opts.jobId))
-    if (!job || job.status === 'cancelled' || job.status === 'done' || job.status === 'failed') {
-      return null
-    }
-    const [item] = await tx
-      .select({ id: aiJobItem.id, productId: aiJobItem.productId })
-      .from(aiJobItem)
-      .where(and(eq(aiJobItem.jobId, opts.jobId), eq(aiJobItem.status, 'pending')))
-      .orderBy(asc(aiJobItem.position))
-      .limit(1)
-    if (!item) {
-      await refreshAiJobCounts({ storeId: opts.storeId, tx }, opts.jobId)
-      await tx
-        .update(aiJob)
-        .set({ status: 'done', finishedAt: new Date(), updatedAt: new Date() })
-        .where(eq(aiJob.id, opts.jobId))
-      return null
-    }
-    if (job.status === 'queued') {
-      await tx
-        .update(aiJob)
-        .set({ status: 'running', startedAt: new Date(), updatedAt: new Date() })
-        .where(eq(aiJob.id, opts.jobId))
-    }
-    await tx
-      .update(aiJobItem)
-      .set({ status: 'running', updatedAt: new Date() })
-      .where(eq(aiJobItem.id, item.id))
-    return { item, options: job.options as AiJobOptions, userId: job.userId }
-  })
-}
-
-async function finishItem(
-  opts: RunAiJobOptions,
-  itemId: string,
-  outcome: { suggestion: unknown } | { error: string },
-): Promise<void> {
-  await withStore(opts.db, opts.storeId, async (tx) => {
-    await tx
-      .update(aiJobItem)
-      .set(
-        'error' in outcome
-          ? { status: 'failed', error: outcome.error, updatedAt: new Date() }
-          : { status: 'ready', suggestion: outcome.suggestion, error: null, updatedAt: new Date() },
-      )
-      .where(eq(aiJobItem.id, itemId))
-    await refreshAiJobCounts({ storeId: opts.storeId, tx }, opts.jobId)
-  })
 }
 
 type AdmittedCall = { admission: Extract<AiAdmission, { ok: true }>; model: AiModel }
@@ -125,13 +46,13 @@ async function admitCall(opts: RunAiJobOptions, itemId: string): Promise<Admitte
   )
   if (!admission.ok) {
     await finishItem(opts, itemId, { error: STOPPED[admission.reason] })
-    await stopRun(opts, admission.reason)
+    await stopRun(opts, STOPPED[admission.reason])
     return null
   }
   const model = aiModel('bulkWriter', process.env, admission.tier)
   if (!model) {
     await finishItem(opts, itemId, { error: STOPPED.ai_off })
-    await stopRun(opts, 'ai_off')
+    await stopRun(opts, STOPPED.ai_off)
     return null
   }
   return { admission, model }
@@ -174,14 +95,17 @@ async function loadFacts(opts: RunAiJobOptions, productId: string, options: AiJo
  * Works through a run until it is finished, cancelled or out of allowance. Each product is
  * one admitted, metered call per part (keywords, then the copy, which uses the product's own
  * keywords or, when it has none, the ones just suggested); reads and writes each take their
- * own short transaction.
+ * own short transaction. A cart suggestions run shares the queue and the tables, and has its
+ * own steps (`cart-upsell/suggestion-run.ts`).
  */
 export async function runAiJob(opts: RunAiJobOptions): Promise<void> {
+  if ((await jobKind(opts)) === 'cartSuggestions') return runCartSuggestions(opts)
   for (;;) {
     if (opts.signal?.aborted) return
     const next = await claimNext(opts)
     if (!next) return
-    const { item, options, userId } = next
+    const { item, userId } = next
+    const options = next.options as AiJobOptions
     const facts = await loadFacts(opts, item.productId, options)
     if (!facts) {
       await finishItem(opts, item.id, { error: 'This product no longer exists.' })

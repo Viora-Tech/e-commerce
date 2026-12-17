@@ -164,6 +164,8 @@ export const aiAction = pgTable(
 const AI_JOB_STATUSES = ['queued', 'running', 'done', 'failed', 'cancelled'] as const
 export type AiJobStatus = (typeof AI_JOB_STATUSES)[number]
 
+export type AiJobKind = 'productCopy' | 'cartSuggestions'
+
 export const aiJob = pgTable(
   'ai_job',
   {
@@ -172,10 +174,14 @@ export const aiJob = pgTable(
       .notNull()
       .references(() => store.id),
     userId: text('user_id').notNull(),
-    /** `productCopy`: descriptions, search text, tags and alt text for many products. */
-    kind: text('kind').$type<'productCopy'>().notNull().default('productCopy'),
+    /**
+     * `productCopy`: descriptions, search text, tags and alt text for many products.
+     * `cartSuggestions`: what the cart drawer offers next to each product (0301); its items'
+     * results go to `cart_suggestion`, for the merchant to approve.
+     */
+    kind: text('kind').$type<AiJobKind>().notNull().default('productCopy'),
     status: text('status').$type<AiJobStatus>().notNull().default('queued'),
-    /** `{ fields, language, tone, quality }`; see the API's bulk writer input. */
+    /** `{ fields, language, tone }` for product copy, `{ scope, includeApproved }` for cart suggestions. */
     options: jsonb('options').notNull(),
     total: integer('total').notNull().default(0),
     done: integer('done').notNull().default(0),
@@ -192,7 +198,11 @@ export const aiJob = pgTable(
       'ai_job_status_check',
       sql`${t.status} in ('queued', 'running', 'done', 'failed', 'cancelled')`,
     ),
-    check('ai_job_kind_check', sql`${t.kind} in ('productCopy')`),
+    check('ai_job_kind_check', sql`${t.kind} in ('productCopy', 'cartSuggestions')`),
+    /** One cart suggestions run at a time per store: two would spend credits on the same work. */
+    uniqueIndex('ai_job_cart_suggestions_live')
+      .on(t.storeId)
+      .where(sql`${t.kind} = 'cartSuggestions' and ${t.status} in ('queued', 'running')`),
   ],
 )
 
@@ -221,7 +231,8 @@ export const aiJobItem = pgTable(
       .references(() => product.id, { onDelete: 'cascade' }),
     position: integer('position').notNull().default(0),
     status: text('status').$type<AiJobItemStatus>().notNull().default('pending'),
-    /** The writer's clamped output (`ProductCopy` from @commerce/ai), once ready. */
+    /** The writer's clamped output (`ProductCopy` from @commerce/ai), once ready; a cart
+     *  suggestions item keeps only the tokens it used (the next estimate reads them). */
     suggestion: jsonb('suggestion'),
     error: text('error'),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

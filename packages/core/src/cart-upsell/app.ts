@@ -81,6 +81,8 @@ export const cartUpsellPlugin = definePlugin({
       { path: '', title: 'Cart drawer', navLabel: 'Home', icon: 'ShoppingCart' },
       { path: 'carts', title: 'All carts', navLabel: 'Carts', icon: 'ShoppingCart' },
       { path: 'offers', title: 'Offers', navLabel: 'Offers', icon: 'Gift' },
+      { path: 'suggestions', title: 'Suggestions', navLabel: 'Suggestions', icon: 'Sparkles' },
+      { path: 'suggestions/[id]', title: 'Suggestions' },
       { path: 'discounts', title: 'Discounts', navLabel: 'Discounts', icon: 'BadgePercent' },
       { path: 'discounts/[id]', title: 'Discount' },
       { path: 'sticky-cart', title: 'Sticky cart', navLabel: 'Sticky cart', icon: 'ShoppingCart' },

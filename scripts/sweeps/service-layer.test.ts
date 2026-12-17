@@ -299,6 +299,7 @@ const ALLOWLIST: AllowEntry[] = [
   { path: 'apps/worker/src/store-export.ts', exact: true, reason: WORKER },
   { path: 'apps/worker/src/home-cards.ts', exact: true, reason: WORKER },
   { path: 'apps/worker/src/review-summaries.ts', exact: true, reason: WORKER },
+  { path: 'apps/worker/src/cart-suggestions.ts', exact: true, reason: WORKER },
   { path: 'apps/worker/src/theme-screenshot.ts', exact: true, reason: WORKER },
   {
     path: 'packages/api/src/procedures/store.ts',

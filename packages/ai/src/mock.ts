@@ -11,6 +11,7 @@ import type { LanguageModelV4CallOptions, LanguageModelV4StreamPart } from '@ai-
 import { simulateReadableStream } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
 import { CAMPAIGN_WRITER_MARKER } from './campaign-writer'
+import { CART_SUGGESTIONS_MARKER } from './cart-suggestions'
 import type { AiFeature } from './features'
 import { INBOX_AGENT_MARKER } from './inbox-agent'
 import { INBOX_SUGGEST_MARKER, INBOX_SUMMARY_MARKER } from './inbox-assist'
@@ -167,11 +168,31 @@ function analyticsQuery(prompt: Prompt): string {
   return JSON.stringify({ query })
 }
 
+/** The two products after this one in the shop's list, the first marked to check when it is a part. */
+function cartSuggestions(prompt: Prompt): string {
+  const text = lastUserText(prompt)
+  const refs = [...text.matchAll(/^(p\d+) \| ([^|]+) \|/gm)].map((m) => ({
+    ref: m[1] as string,
+    title: (m[2] as string).trim(),
+  }))
+  const self = text.match(/own reference is (p\d+)/)?.[1]
+  const at = refs.findIndex((r) => r.ref === self)
+  const picks = [...refs.slice(at + 1), ...refs.slice(0, Math.max(0, at))].slice(0, 2)
+  const unclear = picks.some((p) => /dongle|adapter/i.test(p.title))
+  return JSON.stringify({
+    picks: picks.map((p) => ({ ref: p.ref, reason: `${p.title} is used together with it` })),
+    leftOut: [],
+    fitUnclear: unclear,
+    fitNote: unclear ? 'The page does not say the dongle fits' : '',
+  })
+}
+
 /** The canned structured answer for whichever writer or reader made the call. */
 function generated(prompt: Prompt): string {
   const system = systemText(prompt)
   if (system.includes(DOCUMENT_READ_MARKER)) return documentRead(system)
   if (system.includes(SEO_KEYWORDS_MARKER)) return seoKeywords(prompt)
+  if (system.includes(CART_SUGGESTIONS_MARKER)) return cartSuggestions(prompt)
   if (system.includes(SEO_ASSISTANT_MARKER)) return seoAssistant(prompt)
   if (system.includes(QUERY_WRITER_MARKER)) return analyticsQuery(prompt)
   if (system.includes(CAMPAIGN_WRITER_MARKER)) {
