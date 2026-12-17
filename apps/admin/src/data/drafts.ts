@@ -113,6 +113,8 @@ export const checkoutDraftContent = {
     label ?? (negative ? 'Payment method discount' : 'Payment method fee'),
   total: 'Total',
   contact: 'Contact',
+  address: 'Shipping address',
+  noAddress: 'No address given yet',
   timeline: 'Timeline',
   payLink: 'Copy payment link',
   payLinkCopied: 'Payment link copied',

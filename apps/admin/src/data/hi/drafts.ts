@@ -105,6 +105,8 @@ export default [
     items: 'आइटम',
     total: 'कुल',
     contact: 'संपर्क',
+    address: 'शिपिंग पता',
+    noAddress: 'अभी पता नहीं दिया गया',
     timeline: 'टाइमलाइन',
     payLink: 'पेमेंट लिंक कॉपी करें',
     payLinkCopied: 'पेमेंट लिंक कॉपी हो गया',

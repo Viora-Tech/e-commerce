@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import ActionMenu from '@/components/layout/action-menu'
+import AddressLines from '@/components/layout/address-lines'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
 import DataCard from '@/components/layout/data-card'
 import EmptyState from '@/components/layout/empty-state'
@@ -291,6 +292,16 @@ export default function CheckoutDraftView({ draft: d }: CheckoutDraftViewProps) 
               <div>
                 <dt className="text-muted-foreground">{copy.contact}</dt>
                 <dd>{[d.customer?.name, d.email, d.phone].filter(Boolean).join(' · ')}</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">{copy.address}</dt>
+                <dd className="min-w-0 break-words">
+                  {d.shippingAddress ? (
+                    <AddressLines address={d.shippingAddress} />
+                  ) : (
+                    copy.noAddress
+                  )}
+                </dd>
               </div>
               <div>
                 <dt className="text-muted-foreground">{copy.method}</dt>
