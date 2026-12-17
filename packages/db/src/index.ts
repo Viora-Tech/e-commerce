@@ -50,6 +50,7 @@ export {
   storesWithAutomationWork,
   storesWithBalanceDue,
   storesWithBugReports,
+  storesWithCartSuggestions,
   storesWithCertificateChecks,
   storesWithChannelConnections,
   storesWithDueAffiliateCommissions,
