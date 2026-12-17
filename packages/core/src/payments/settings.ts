@@ -157,7 +157,8 @@ export function builtInPaymentRegistry(): PaymentRegistry {
 
 /**
  * Build the providers a store has enabled, in checkout order, from the
- * registry with that store's decrypted credentials.
+ * registry with that store's decrypted credentials. This is what a NEW payment
+ * may start on; for one already started see `resolveStartedPaymentProviders`.
  */
 export function resolvePaymentProviders(
   registry: PaymentRegistry,
@@ -190,6 +191,33 @@ export function resolvePaymentProviders(
     else errors.push(`${id}: ${r.errors.join(', ')}`)
   }
   return { providers, errors }
+}
+
+/**
+ * The providers that may still answer for a payment ALREADY STARTED: the enabled ones, then
+ * every other gateway of the store's installed apps (the registry) whose keys are still saved.
+ * Switching a gateway off stops new payments, not the one a shopper is in the middle of, so its
+ * webhook, the shopper's return and the "was it paid?" checks keep working, with the same keys
+ * and so the same signature checks. Never for checkout or anything else that starts a payment.
+ * `errors` are those of the enabled providers; a half set up gateway that is off is left out.
+ */
+export function resolveStartedPaymentProviders(
+  registry: PaymentRegistry,
+  settings: PaymentSettings,
+  secret: string,
+  previousSecrets: string[] = [],
+): { providers: PaymentProvider[]; errors: string[] } {
+  const on = resolvePaymentProviders(registry, settings, secret, previousSecrets)
+  const { providers: saved } = decryptPaymentSettings(settings, secret, previousSecrets)
+  const off = registry.ids().flatMap((id) => {
+    // The shop's own UPI ID and bank account are not keys, and have nothing to ask.
+    if (id === 'manual' || on.providers.some((p) => p.id === id)) return []
+    const keys = saved[registry.get(id)?.credentialsFrom ?? id]
+    if (!keys || !Object.values(keys).some(Boolean)) return []
+    const r = registry.create(id, registry.configFor(id, saved))
+    return r.ok ? [r.provider] : []
+  })
+  return { providers: [...on.providers, ...off], errors: on.errors }
 }
 
 export { PaymentRegistry }

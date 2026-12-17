@@ -24,7 +24,12 @@ import { db } from './db'
 import { accessibleOrderId } from './order-access'
 import { redirectToOrderPage } from './order-view-cookie'
 import { nudgeOutbox } from './outbox'
-import { payOnlineGateway, storePaymentProviders, storeUnavailableMethods } from './payments'
+import {
+  payOnlineGateway,
+  storePaymentProviders,
+  storeStartedPaymentProviders,
+  storeUnavailableMethods,
+} from './payments'
 import { clientIp, rateLimited } from './rate-limit'
 import { requestStoreId } from './request-store'
 import { inStore } from './store-context'
@@ -177,7 +182,7 @@ export async function checkQrPaymentAction(orderNumber: number, viewToken: strin
       )
       .orderBy(desc(payment.attempt), desc(payment.id))
       .limit(1)
-    const providers = await storePaymentProviders(tx, storeId)
+    const providers = await storeStartedPaymentProviders(tx, storeId)
     const provider = providers.find((p) => p.id === latest?.provider)
     return provider ? { orderId: o.id, provider } : null
   })
@@ -193,7 +198,7 @@ export async function confirmPaymentAction(providerRef: string, confirmation: Cl
   const applied = await inStore(storeId, async (tx) => {
     const [p] = await tx.select().from(payment).where(eq(payment.providerRef, providerRef))
     if (!p) return null
-    const providers = await storePaymentProviders(tx, storeId)
+    const providers = await storeStartedPaymentProviders(tx, storeId)
     const provider = providers.find((x) => x.id === p.provider)
     if (!provider) return null
     return confirmClientPayment({ storeId, tx }, provider, providerRef, confirmation)

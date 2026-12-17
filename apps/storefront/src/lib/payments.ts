@@ -22,6 +22,7 @@ import {
   parsePaymentSettings,
   refreshPaymentCredentials,
   resolvePaymentProviders,
+  resolveStartedPaymentProviders,
 } from '@commerce/core'
 import { registriesForStore } from '@commerce/core/registries'
 import type { StoreTx } from '@commerce/db'
@@ -59,8 +60,11 @@ async function loadSettings(tx: StoreTx, storeId: string) {
   return parsePaymentSettings(s?.payments)
 }
 
-/** Providers the store has enabled and configured, in checkout order. */
-export async function storePaymentProviders(tx: StoreTx, storeId: string) {
+async function providersOf(
+  tx: StoreTx,
+  storeId: string,
+  resolve: typeof resolvePaymentProviders | typeof resolveStartedPaymentProviders,
+) {
   const { payments } = await registriesForStore(tx, storeId)
   const secret = settingsSecret()
   // Renew a gateway's OAuth token before it is used; a no-op unless one is due.
@@ -75,10 +79,21 @@ export async function storePaymentProviders(tx: StoreTx, storeId: string) {
     }
   }
   const settings = await loadSettings(tx, storeId)
-  const { providers, errors } = resolvePaymentProviders(payments, settings, secret)
+  const { providers, errors } = resolve(payments, settings, secret)
   if (errors.length) logger.warn('misconfigured payment providers', { storeId, errors })
   return providers
 }
+
+/** Providers the store has enabled and configured, in checkout order: what a new payment may use. */
+export const storePaymentProviders = (tx: StoreTx, storeId: string) =>
+  providersOf(tx, storeId, resolvePaymentProviders)
+
+/**
+ * Providers that may answer for a payment already started: also a gateway switched off since,
+ * while its keys are saved. Only to confirm or look up a payment, never to start one.
+ */
+export const storeStartedPaymentProviders = (tx: StoreTx, storeId: string) =>
+  providersOf(tx, storeId, resolveStartedPaymentProviders)
 
 /**
  * Gateway ids checkout hides now: their keys were refused and have not passed a check since

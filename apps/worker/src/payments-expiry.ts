@@ -6,11 +6,10 @@ import {
   recoverPaidCheckoutDrafts,
   refreshPaymentCredentials,
   releaseExpiredDraftHolds,
-  resolvePaymentProviders,
+  resolveStartedPaymentProviders,
   runCodConfirmationSweep,
   runManualFollowUp,
   runPayOnlineReminders,
-  withSwitchedOffGateways,
 } from '@commerce/core'
 import { registriesForStore } from '@commerce/core/registries'
 import {
@@ -81,7 +80,8 @@ export function createUnpaidOrderExpiry(db: Db, opts: { settingsSecret: string }
             .select({ payments: store.payments })
             .from(store)
             .where(eq(store.id, storeId))
-          return resolvePaymentProviders(
+          // Started before its gateway was switched off: still asked, and cancelled if unpaid.
+          return resolveStartedPaymentProviders(
             payments,
             parsePaymentSettings(s?.payments),
             opts.settingsSecret,
@@ -137,8 +137,8 @@ async function recoverDrafts(db: Db, storeIds: readonly string[], settingsSecret
           .select({ payments: store.payments })
           .from(store)
           .where(eq(store.id, storeId))
-        const settings = withSwitchedOffGateways(parsePaymentSettings(s?.payments))
-        return resolvePaymentProviders(payments, settings, settingsSecret).providers
+        const settings = parsePaymentSettings(s?.payments)
+        return resolveStartedPaymentProviders(payments, settings, settingsSecret).providers
       })
       for (const r of await recoverPaidCheckoutDrafts(db, storeId, providers)) {
         if (r.result === 'paid') paid += 1
