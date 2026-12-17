@@ -16,10 +16,14 @@ export const BANNER = {
 
 export const COUNT = 'm-0 text-sm text-(--muted-foreground)'
 
+/** The same words as a small heading, over an empty result. */
+export const COUNT_LARGE =
+  'm-0 text-xl leading-[1.2] font-semibold tracking-[-0.015em] wrap-anywhere text-(--foreground)'
+
 export const SORT = {
   root: 'flex items-center gap-2 text-sm text-(--muted-foreground)',
   select:
-    'h-10 rounded-(--radius) border-(length:max(1px,var(--border-width))) border-solid border-(--input) bg-transparent px-3 pr-8 text-sm text-(--foreground)',
+    'h-10 rounded-(--radius) border-[length:max(0.0625rem,var(--border-width,0.0625rem))] border-solid border-(--input) bg-transparent px-3 pr-8 text-sm text-(--foreground)',
 }
 
 export const FILTERS = {
@@ -33,33 +37,33 @@ export const FILTERS = {
   menus: 'flex flex-wrap items-center gap-2',
   menu: 'group/menu relative',
   menuButton:
-    'flex h-10 cursor-pointer list-none items-center gap-2 rounded-(--radius) border-(length:max(1px,var(--border-width))) border-solid border-(--border) px-4 text-sm font-medium text-(--foreground) group-open/menu:border-(--foreground) [&::-webkit-details-marker]:hidden',
+    'flex h-10 cursor-pointer list-none items-center gap-2 rounded-(--radius) border-[length:max(0.0625rem,var(--border-width,0.0625rem))] border-solid border-(--border) px-4 text-sm font-medium text-(--foreground) group-open/menu:border-(--foreground) [&::-webkit-details-marker]:hidden',
   menuPanel:
-    'absolute top-[calc(100%+0.375rem)] left-0 z-20 group-data-end/menu:right-0 group-data-end/menu:left-auto flex max-h-80 w-64 flex-col gap-2 overflow-y-auto rounded-(--radius) border-(length:max(1px,var(--border-width))) border-solid border-(--border) bg-(--background) p-4 shadow-lg',
+    'absolute top-[calc(100%+0.375rem)] left-0 z-20 group-data-end/menu:right-0 group-data-end/menu:left-auto flex max-h-80 w-64 flex-col gap-2 overflow-y-auto rounded-(--radius) border-[length:max(0.0625rem,var(--border-width,0.0625rem))] border-solid border-(--border) bg-(--background) p-4 shadow-lg',
   // The sheet on a computer: a panel down the right side.
   drawer: 'md:mt-0! md:mr-0! md:ml-auto! md:h-dvh! md:w-[24rem]! md:rounded-none!',
   phoneButton:
-    'inline-flex h-10 items-center gap-2 rounded-(--radius)! border-(length:max(1px,var(--border-width)))! border-solid! border-(--border)! bg-transparent! px-4 text-sm font-medium text-(--foreground)',
+    'inline-flex h-10 items-center gap-2 rounded-(--radius)! border-[length:max(0.0625rem,var(--border-width,0.0625rem))]! border-solid! border-(--border)! bg-transparent! px-4 text-sm font-medium text-(--foreground)',
   sheet:
     'fixed inset-0 m-0 mt-auto h-[85dvh] max-h-none w-full max-w-none rounded-t-[calc(var(--radius)*2+0.75rem)] border-0 bg-(--background) p-0 text-(--foreground) backdrop:bg-black/50',
   sheetHead:
-    'sticky top-0 z-[1] flex items-center justify-between border-0 border-b-(length:max(1px,var(--border-width))) border-solid border-(--border) bg-(--background) px-5 py-4',
+    'sticky top-0 z-[1] flex items-center justify-between border-0 border-b-[length:max(0.0625rem,var(--border-width,0.0625rem))] border-solid border-(--border) bg-(--background) px-5 py-4',
   sheetBody: 'flex flex-col px-5 pb-6',
   close:
     'inline-flex size-9 items-center justify-center rounded-full border-0! bg-(--muted)! text-(--foreground)',
   group:
-    'border-0 border-b-(length:max(1px,var(--border-width))) border-solid border-(--border) py-3',
+    'border-0 border-b-[length:max(0.0625rem,var(--border-width,0.0625rem))] border-solid border-(--border) py-3',
   summary:
     'flex cursor-pointer list-none items-center justify-between py-1 text-sm font-medium text-(--foreground) [&::-webkit-details-marker]:hidden',
   values: 'flex flex-col gap-2 pt-3',
   check: 'flex cursor-pointer items-center gap-3 text-sm text-(--foreground)',
   box: 'size-4 accent-(--foreground)',
   swatch:
-    'size-4 shrink-0 rounded-full border-(length:max(1px,var(--border-width))) border-solid border-(--border)',
+    'size-4 shrink-0 rounded-full border-[length:max(0.0625rem,var(--border-width,0.0625rem))] border-solid border-(--border)',
   countNum: 'ml-auto text-xs text-(--muted-foreground)',
   price: 'flex items-center gap-2',
   priceInput:
-    'h-10 w-full min-w-0 rounded-(--radius) border-(length:max(1px,var(--border-width))) border-solid border-(--input) bg-transparent px-3 text-sm text-(--foreground)',
+    'h-10 w-full min-w-0 rounded-(--radius) border-[length:max(0.0625rem,var(--border-width,0.0625rem))] border-solid border-(--input) bg-transparent px-3 text-sm text-(--foreground)',
   apply:
     'mt-4 inline-flex h-10 w-full items-center justify-center rounded-(--radius)! border-0! bg-(--primary)! text-sm font-medium text-(--primary-foreground)!',
   heading: 'm-0! pb-2 text-base! font-semibold! text-(--foreground)',
@@ -74,7 +78,7 @@ export const FILTERS_WIDE =
 
 export const CHIPS = {
   root: 'm-0 flex list-none flex-wrap items-center gap-2 p-0',
-  chip: 'inline-flex h-8 items-center gap-2 rounded-full border-(length:max(1px,var(--border-width))) border-solid border-(--border) px-3 text-xs text-(--foreground) no-underline hover:border-(--foreground)',
+  chip: 'inline-flex h-8 items-center gap-2 rounded-full border-[length:max(0.0625rem,var(--border-width,0.0625rem))] border-solid border-(--border) px-3 text-xs text-(--foreground) no-underline hover:border-(--foreground)',
   clear: 'text-xs text-(--muted-foreground) underline underline-offset-4',
 }
 
@@ -89,24 +93,24 @@ export const PAGES = {
 }
 
 export const EMPTY = {
-  root: 'flex w-full flex-col items-center gap-4 rounded-(--radius) border-(length:max(1px,var(--border-width))) border-dashed border-(--border) px-6 py-16 text-center',
+  root: 'flex w-full flex-col items-center gap-4 rounded-(--radius) border-[length:max(0.0625rem,var(--border-width,0.0625rem))] border-dashed border-(--border) px-6 py-16 text-center',
 }
 
 export const SEARCH_BOX = {
   form: 'flex w-full max-w-[40rem] items-center gap-2',
   input:
-    'h-11 w-full min-w-0 rounded-(--radius)! border-(length:max(1px,var(--border-width)))! border-solid! border-(--input)! bg-transparent! px-4 text-sm text-(--foreground) placeholder:text-(--muted-foreground)',
+    'h-11 w-full min-w-0 rounded-(--radius)! border-[length:max(0.0625rem,var(--border-width,0.0625rem))]! border-solid! border-(--input)! bg-transparent! px-4 text-sm text-(--foreground) placeholder:text-(--muted-foreground)',
 }
 
 export const PREDICTIVE = {
   root: 'relative w-full min-w-[12rem]',
   form: 'flex w-full items-center gap-2',
   field:
-    'flex h-10 w-full min-w-0 items-center gap-2 rounded-(--radius) border-(length:max(1px,var(--border-width))) border-solid border-(--input) px-3 text-(--muted-foreground) focus-within:border-(--foreground)',
+    'flex h-10 w-full min-w-0 items-center gap-2 rounded-(--radius) border-[length:max(0.0625rem,var(--border-width,0.0625rem))] border-solid border-(--input) px-3 text-(--muted-foreground) focus-within:border-(--foreground)',
   input:
     'h-full w-full min-w-0 border-0! bg-transparent! p-0 text-sm text-(--foreground) outline-none placeholder:text-(--muted-foreground) [&::-webkit-search-cancel-button]:hidden',
   panel:
-    'absolute inset-x-0 top-[calc(100%+0.5rem)] z-50 flex max-h-[70dvh] flex-col overflow-y-auto rounded-(--radius) border-(length:max(1px,var(--border-width))) border-solid border-(--border) bg-(--background) p-2 shadow-lg',
+    'absolute inset-x-0 top-[calc(100%+0.5rem)] z-50 flex max-h-[70dvh] flex-col overflow-y-auto rounded-(--radius) border-[length:max(0.0625rem,var(--border-width,0.0625rem))] border-solid border-(--border) bg-(--background) p-2 shadow-lg',
   heading: 'px-2 pt-1 pb-2 text-xs font-medium text-(--muted-foreground) uppercase tracking-wide',
   item: 'flex items-center gap-3 rounded-[calc(var(--radius)/2)] p-2 text-(--foreground) no-underline hover:bg-(--muted) focus-visible:bg-(--muted) focus-visible:outline-none',
   thumb:

@@ -11,19 +11,27 @@ export const emiOffersContent = {
   gateways: { razorpay: 'Razorpay', snapmint: 'Snapmint', cashfree: 'Cashfree' },
   via: (gateway: string) => `via ${gateway}`,
   /**
-   * The banner under the price (Figma "EMI look v2", 9 Dec 2026). With Snapmint, EMI on UPI leads
-   * and card EMI is a quieter line under it; without, card EMI leads.
+   * The banner under the price (badge look, 17 Dec 2026). With Snapmint, EMI on UPI leads and card
+   * EMI is a slim strip under it; without, card EMI leads.
    */
   banner: {
     upi: 'EMI on UPI',
     noCost: 'No Cost EMI',
     card: 'EMI on cards',
-    from: 'from',
+    from: 'From',
     perMonth: '/month',
-    withSnapmint: 'with Snapmint, no credit card needed',
-    onBanks: (n: number) => `on credit cards from ${n} banks`,
-    onCards: 'on credit and debit cards',
+    /** The tab on the banner's top edge. */
+    tab: { upi: 'Recommended', noCost: 'No Cost EMI', card: 'Easy EMI' },
+    /** The raised letters: "0%" only for a plan that adds nothing to the price. */
+    mark: { zero: '0%', emi: 'EMI' },
+    payNow: (amount: string) => `Pay ${amount} now`,
+    noCard: 'No credit card',
+    onCreditCards: 'Credit cards',
+    onCards: 'Credit and debit cards',
+    buyWithSnapmint: 'Buy on EMI with Snapmint',
+    viewEmiPlans: 'View EMI plans',
     viewPlans: 'View plans',
+    months: (n: number) => `(${n} months)`,
     /** The banner as a screen reader hears it. */
     label: (kind: string, monthly: string) => `${kind}, from ${monthly} a month. View plans`,
   },

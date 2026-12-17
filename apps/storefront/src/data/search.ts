@@ -38,6 +38,9 @@ export const PREDICTIVE_DEBOUNCE_MS = 200
 export const notFoundContent = {
   searchPlaceholder: 'Search products…',
   title: 'Page not found',
+  /** Shared links. */
+  description: (store: string) =>
+    `This page does not exist or has moved. Search ${store} or go back to the shop.`,
   body: 'The page you were looking for does not exist.',
   cta: 'Continue shopping',
 } as const

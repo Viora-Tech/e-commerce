@@ -4,6 +4,8 @@ import { useTransition } from 'react'
 import { blocksCartContent as copy } from '../../data/blocks-theme-cart'
 import { useFormatCart } from '../../money-format'
 import type { BlocksCartView } from '../../types'
+import Icon from '../icon'
+import { LINES_SOFT } from './blocks-cart-look-styles'
 import { LINES } from './blocks-cart-styles'
 import { BK } from './blocks-theme-styles'
 
@@ -12,6 +14,8 @@ type BlocksCartPageLinesProps = {
   /** The storefront's own line action; unset in the editor, where the buttons are a picture. */
   setQuantity?: ((lineId: string, quantity: number) => Promise<void>) | undefined
   imageSize?: keyof typeof LINES.sizes | undefined
+  /** `soft`: round steppers, the pre-order badge in the accent colour, its own picture size. */
+  look?: 'plain' | 'soft' | undefined
 }
 
 /**
@@ -22,6 +26,7 @@ export default function BlocksCartPageLines({
   view,
   setQuantity,
   imageSize = 'medium',
+  look = 'plain',
 }: BlocksCartPageLinesProps) {
   // Hooks
   const money = useFormatCart()
@@ -35,57 +40,61 @@ export default function BlocksCartPageLines({
   // Early returns
   if (view.lines.length === 0) return null
 
+  // Render logic
+  const soft = look === 'soft'
+  const S = soft ? LINES_SOFT : LINES
+
   return (
-    <ul className={LINES.list} aria-busy={pending} data-slot="cart-lines">
+    <ul className={S.list} aria-busy={pending} data-slot="cart-lines">
       {view.lines.map((l) => (
-        <li key={l.id} className={LINES.line}>
+        <li key={l.id} className={S.line}>
           <a
             href={`/products/${l.productHandle}`}
-            className={`${LINES.image} ${LINES.sizes[imageSize] ?? LINES.sizes.medium}`}
+            className={`${S.image} ${S.sizes[imageSize] ?? S.sizes.medium}`}
             tabIndex={-1}
           >
             {l.imageUrl ? <img src={l.imageUrl} alt={l.productTitle} loading="lazy" /> : null}
           </a>
-          <div className={LINES.info}>
-            <a href={`/products/${l.productHandle}`} className={LINES.title}>
+          <div className={S.info}>
+            <a href={`/products/${l.productHandle}`} className={S.title}>
               {l.productTitle}
             </a>
-            {l.variantTitle ? <p className={LINES.variant}>{l.variantTitle}</p> : null}
-            {l.preorder ? <span className={LINES.badge}>{l.preorder.badge}</span> : null}
-            {l.preorder?.note ? <p className={LINES.note}>{l.preorder.note}</p> : null}
+            {l.variantTitle ? <p className={S.variant}>{l.variantTitle}</p> : null}
+            {l.preorder ? <span className={S.badge}>{l.preorder.badge}</span> : null}
+            {l.preorder?.note ? <p className={S.note}>{l.preorder.note}</p> : null}
             {l.priceChanged ? (
-              <p className={LINES.note} role="status">
+              <p className={S.note} role="status">
                 {view.priceChangedNote}
               </p>
             ) : null}
-            <div className={LINES.actions}>
+            <div className={S.actions}>
               <fieldset
-                className={`m-0 p-0 ${LINES.stepper}`}
+                className={`m-0 p-0 ${S.stepper}`}
                 aria-label={copy.ui.quantity(l.productTitle)}
               >
                 <button
                   type="button"
-                  className={`${LINES.step} ${BK.focus}`}
+                  className={`${S.step} ${BK.focus}`}
                   aria-label={copy.ui.decrease}
                   disabled={pending || l.quantity <= 1}
                   onClick={() => handleSet(l.id, l.quantity - 1)}
                 >
-                  −
+                  {soft ? <Icon name="minus" size={16} /> : '−'}
                 </button>
-                <output className={LINES.qty}>{l.quantity}</output>
+                <output className={S.qty}>{l.quantity}</output>
                 <button
                   type="button"
-                  className={`${LINES.step} ${BK.focus}`}
+                  className={`${S.step} ${BK.focus}`}
                   aria-label={copy.ui.increase}
                   disabled={pending || (l.available > 0 && l.quantity >= l.available)}
                   onClick={() => handleSet(l.id, l.quantity + 1)}
                 >
-                  +
+                  {soft ? <Icon name="plus" size={16} /> : '+'}
                 </button>
               </fieldset>
               <button
                 type="button"
-                className={`${LINES.remove} ${BK.focus}`}
+                className={`${S.remove} ${BK.focus}`}
                 disabled={pending}
                 onClick={() => handleSet(l.id, 0)}
               >
@@ -93,7 +102,7 @@ export default function BlocksCartPageLines({
               </button>
             </div>
           </div>
-          <span className={LINES.price}>{money.line(l)}</span>
+          <span className={S.price}>{money.line(l)}</span>
         </li>
       ))}
     </ul>

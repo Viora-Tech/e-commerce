@@ -376,6 +376,8 @@ export const blocksKitContent = {
     count: 'Columns',
     ratio: 'Ratio',
     product: 'Product page',
+    filters: 'Filters',
+    cart: 'Cart',
     phone: 'On phone',
     stack: 'Stack',
     scroll: 'Scroll',

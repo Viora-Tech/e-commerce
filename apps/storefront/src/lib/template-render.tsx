@@ -28,13 +28,14 @@ import { reviewsState, storeWidgetReviews } from '@commerce/plugin-reviews/serve
 import type { ComponentConfig } from '@puckeditor/core'
 import { resolveAllData } from '@puckeditor/core'
 import { cookies, headers } from 'next/headers'
-import { Fragment, Suspense } from 'react'
+import { Fragment, type ReactNode, Suspense } from 'react'
 import ExperimentBeacon from '@/components/analytics/experiment-beacon'
 import NotifyMeForm from '@/components/product/notify-me-form'
 import RecentlyViewed from '@/components/product/recently-viewed'
 import DeferredLiquid from '@/components/theme/deferred-liquid'
 import DesignSectionSlot from '@/components/theme/design-section-slot'
 import LiquidHtml from '@/components/theme/liquid-html'
+import { withCardPictures } from '@/lib/browse-card-pictures'
 import { accessoriesFor } from './accessories'
 import { backInStockContext } from './back-in-stock-context'
 import { CARD_PICTURES, getProductByHandle, listCardProducts } from './catalog'
@@ -81,9 +82,15 @@ type TemplateOptions = {
   articleView?: SectionMetadata['articleView']
   /**
    * The cart for the Blocks theme's cart page blocks, loaded only when the template draws the
-   * Blocks Cart page (the older cart section loads its own).
+   * Blocks Cart page (the older cart section loads its own). `discountField` is the route's own
+   * code field for that cart.
    */
-  loadCartView?: (() => Promise<NonNullable<SectionMetadata['cartView']>>) | undefined
+  loadCartView?:
+    | (() => Promise<{
+        view: NonNullable<SectionMetadata['cartView']>
+        discountField?: ReactNode
+      }>)
+    | undefined
   cartActions?: SectionMetadata['cartActions']
   /** The page's own product or collection, for settings connected to its dynamic sources. */
   sources?: { productId?: string | undefined; collectionId?: string | undefined }
@@ -375,6 +382,10 @@ export async function renderTemplate(
     !designMode && LATER_TEMPLATES.has(key)
       ? loadLaterBlocksAction.bind(null, key, suffix)
       : undefined
+  const cart =
+    options.loadCartView && visible.content.some((s) => s.type === 'BlocksMainCart')
+      ? await options.loadCartView()
+      : undefined
   const metadata: SectionMetadata = {
     renderers: {
       // Any template can show the shopper's history; routes add their own sections.
@@ -399,13 +410,12 @@ export async function renderTemplate(
     product: options.product,
     productActions: options.productActions,
     productPage: options.productPage,
-    browseView: options.browseView,
+    browseView: await withCardPictures(storeId, options.browseView, visible.content),
     articleView: options.articleView,
-    cartView:
-      options.loadCartView && visible.content.some((s) => s.type === 'BlocksMainCart')
-        ? await options.loadCartView()
-        : undefined,
-    cartActions: options.cartActions,
+    cartView: cart?.view,
+    cartActions: cart?.discountField
+      ? { ...options.cartActions, discountField: cart.discountField }
+      : options.cartActions,
     newsletterAction: subscribeAction,
     NotifyMe: NotifyMeForm,
     loadLater,

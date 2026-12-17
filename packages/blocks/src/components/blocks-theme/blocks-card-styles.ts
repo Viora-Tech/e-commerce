@@ -2,6 +2,9 @@
  * Class strings for the Blocks theme's product card and its child blocks
  * (`blocks-card-*.tsx`), on the theme tokens. Kept whole so Tailwind finds them (`*-styles.ts` is
  * scanned). Pure.
+ *
+ * `String.raw` and `\_`: Tailwind reads a bare `_` in a selector as a space, so a class named
+ * `price__current` must be written `price\_\_current` in the source.
  */
 import type { CardLayout, CardRadius, CardRatio } from './blocks-card-scope'
 import { GROUP_GLOW, SURFACE } from './blocks-look-styles'
@@ -118,12 +121,12 @@ export const TITLE = {
 
 /** The shared Price (`.price`): price in the text colour, compare at struck through and muted. */
 export const PRICE = {
-  base: '[&_.price]:flex! [&_.price]:flex-wrap! [&_.price]:items-baseline! [&_.price]:gap-x-2! [&_.price]:m-0! [&_.price__current]:font-(family-name:--font-body)! [&_.price__current]:font-medium! [&_.price__current]:text-(--foreground)! [&_.price__compare]:text-(--muted-foreground)! [&_.price__save]:hidden!',
-  noCompare: '[&_.price__compare]:hidden!',
+  base: String.raw`[&_.price]:flex! [&_.price]:flex-wrap! [&_.price]:items-baseline! [&_.price]:gap-x-2! [&_.price]:m-0! [&_.price\_\_current]:font-(family-name:--font-body)! [&_.price\_\_current]:font-medium! [&_.price\_\_current]:text-(--foreground)! [&_.price\_\_compare]:text-(--muted-foreground)! [&_.price\_\_save]:hidden!`,
+  noCompare: String.raw`[&_.price\_\_compare]:hidden!`,
   status: 'text-xs text-(--muted-foreground)',
   statusRow:
     'flex items-baseline gap-1 [&_.price>:first-child]:text-xs! [&_.price>:first-child]:font-normal! [&_.price>:first-child]:text-(--muted-foreground)!',
-  // By place, not by name: Tailwind reads the `__` of `price__badge` in a variant as spaces.
+  // By place: one more step than the names in `base` and `sizes`, so these win over them.
   headingFont:
     '[&_.price>:first-child]:font-(family-name:--font-heading)! [&_.price--on-sale>:first-child]:font-semibold!',
   // One line always: price, compare at (left out on a phone) and the share saved on a tint.
@@ -133,9 +136,9 @@ export const PRICE = {
   roomy:
     '[&_.price.price]:flex-wrap! [&_.price.price]:gap-2! [&_.price.price>:first-child]:text-base! [&_.price.price>:nth-child(2)]:inline! [&_.price.price>:nth-child(2)]:text-sm! [&_.price.price>.badge.badge]:ml-1! [&_.price.price>.badge.badge]:h-6! [&_.price.price>.badge.badge]:px-2! [&_.price.price>.badge.badge]:text-xs!',
   sizes: {
-    small: '[&_.price__current]:text-sm! [&_.price__compare]:text-xs!',
-    medium: '[&_.price__current]:text-base! [&_.price__compare]:text-sm!',
-    large: '[&_.price__current]:text-lg! [&_.price__compare]:text-sm!',
+    small: String.raw`[&_.price\_\_current]:text-sm! [&_.price\_\_compare]:text-xs!`,
+    medium: String.raw`[&_.price\_\_current]:text-base! [&_.price\_\_compare]:text-sm!`,
+    large: String.raw`[&_.price\_\_current]:text-lg! [&_.price\_\_compare]:text-sm!`,
   },
   sample: 'flex items-baseline gap-2 font-medium',
   sampleCompare: 'text-xs text-(--muted-foreground) line-through',
@@ -179,7 +182,7 @@ export const SALE_AS_BADGE =
 
 export const SWATCH = {
   row: 'relative z-[2] flex flex-wrap items-center gap-1.5',
-  dot: 'inline-flex shrink-0 items-center justify-center overflow-hidden border-(length:max(1px,var(--border-width))) border-solid border-(--border) bg-(--muted) text-[0.5rem] font-semibold text-(--muted-foreground) uppercase',
+  dot: 'inline-flex shrink-0 items-center justify-center overflow-hidden border-[length:max(0.0625rem,var(--border-width,0.0625rem))] border-solid border-(--border) bg-(--muted) text-[0.5rem] font-semibold text-(--muted-foreground) uppercase',
   sizes: { small: 'size-3.5', medium: 'size-5', large: 'size-6' },
   shapes: { circle: 'rounded-full', square: 'rounded-[calc(var(--radius)/2)]' },
   more: 'text-xs text-(--muted-foreground)',

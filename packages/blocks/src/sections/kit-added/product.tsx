@@ -55,6 +55,8 @@ export function kitAddedProduct(options: BlocksKitOptions): Record<Added, Compon
           product={meta.product}
           collection={meta.productPage?.collection ?? meta.product.collection}
         />
+      ) : meta?.browseView?.kind === 'collection' ? (
+        <KitProductTrail listing={meta.browseView} />
       ) : (
         hint(editing, copy.hints.page)
       ),

@@ -6,7 +6,9 @@ import type { BlocksBrowseView } from '../../types'
 import Icon from '../icon'
 import { FILTERS } from './blocks-browse-styles'
 import { swatchColour } from './blocks-card-swatches'
+import { FILTER_CARD, FILTERS_CARD } from './blocks-listing-styles'
 import { isColourOption } from './blocks-pdp-variant-match'
+import { BK } from './blocks-theme-styles'
 
 type BlocksBrowseFilterFormProps = {
   view: BlocksBrowseView
@@ -17,6 +19,8 @@ type BlocksBrowseFilterFormProps = {
   swatches: boolean
   /** The groups as a row of menus, one open at a time, instead of a list. */
   menus?: boolean | undefined
+  /** The card's larger rows, folding arrows and quiet Apply; `sheet` pins Apply at the bottom. */
+  look?: 'plain' | 'card' | 'sheet' | undefined
 }
 
 /** A filter form's fields as a clean address: blank prices and the first page dropped. */
@@ -40,6 +44,7 @@ export default function BlocksBrowseFilterForm({
   showCounts,
   swatches,
   menus = false,
+  look = 'plain',
 }: BlocksBrowseFilterFormProps) {
   // Hooks
   const ref = useRef<HTMLFormElement>(null)
@@ -77,6 +82,10 @@ export default function BlocksBrowseFilterForm({
     if (!editing) window.location.assign(urlFor(e.currentTarget))
   }
 
+  // Render logic
+  const card = look !== 'plain'
+  const S = card ? FILTERS_CARD : FILTERS
+
   return (
     <form
       ref={ref}
@@ -84,7 +93,7 @@ export default function BlocksBrowseFilterForm({
       method="get"
       onChange={handleChange}
       onSubmit={handleSubmit}
-      className={menus ? FILTERS.menus : undefined}
+      className={menus ? S.menus : undefined}
     >
       {view.q ? <input type="hidden" name="q" value={view.q} /> : null}
       {view.sortParam ? <input type="hidden" name="sort_by" value={view.sortParam} /> : null}
@@ -93,23 +102,31 @@ export default function BlocksBrowseFilterForm({
           key={g.id}
           open={menus ? undefined : g.open}
           name={menus ? `${idPrefix}-menus` : undefined}
-          className={menus ? FILTERS.menu : FILTERS.group}
+          className={menus ? S.menu : S.group}
           onToggle={menus ? handleToggle : undefined}
         >
-          <summary className={menus ? FILTERS.menuButton : FILTERS.summary}>
+          <summary className={menus ? S.menuButton : S.summary}>
             {g.title}
-            {menus ? <Icon name="chevron-down" size={14} /> : <span aria-hidden="true">+</span>}
+            {menus ? (
+              <Icon name="chevron-down" size={14} />
+            ) : card ? (
+              <span aria-hidden className={FILTER_CARD.chevron}>
+                <Icon name="chevron-down" size={16} />
+              </span>
+            ) : (
+              <span aria-hidden="true">+</span>
+            )}
           </summary>
-          <div className={menus ? FILTERS.menuPanel : FILTERS.values}>
+          <div className={menus ? S.menuPanel : S.values}>
             {g.price ? (
               <div className="flex flex-col gap-2">
                 <p className="m-0 text-xs text-(--muted-foreground)">
                   {copy.ui.priceUpTo(`₹${g.price.max.toLocaleString('en-IN')}`)}
                 </p>
-                <div className={FILTERS.price}>
+                <div className={S.price}>
                   <input
                     id={`${idPrefix}-${g.id}-min`}
-                    className={FILTERS.priceInput}
+                    className={S.priceInput}
                     type="number"
                     min={0}
                     inputMode="numeric"
@@ -121,7 +138,7 @@ export default function BlocksBrowseFilterForm({
                   <span aria-hidden="true">–</span>
                   <input
                     id={`${idPrefix}-${g.id}-max`}
-                    className={FILTERS.priceInput}
+                    className={S.priceInput}
                     type="number"
                     min={0}
                     inputMode="numeric"
@@ -132,24 +149,26 @@ export default function BlocksBrowseFilterForm({
                   />
                 </div>
                 {menus ? (
-                  <button type="submit" className={FILTERS.apply}>
+                  <button type="submit" className={S.apply}>
                     {copy.ui.apply}
                   </button>
                 ) : null}
               </div>
             ) : (
               g.values.map((v) => (
-                <label key={`${g.id}-${v.value}`} className={FILTERS.check}>
+                <label key={`${g.id}-${v.value}`} className={S.check}>
                   <input
                     type="checkbox"
                     name={g.param}
                     value={v.value}
                     defaultChecked={v.checked}
-                    className={FILTERS.box}
+                    className={S.box}
                   />
                   <FilterSwatch value={swatches && isColourOption(g.title) ? v.label : null} />
                   <span>{v.label}</span>
-                  {showCounts ? <span className={FILTERS.countNum}>{v.count}</span> : null}
+                  {showCounts ? (
+                    <span className={S.countNum}>{card ? `(${v.count})` : v.count}</span>
+                  ) : null}
                 </label>
               ))
             )}
@@ -157,12 +176,20 @@ export default function BlocksBrowseFilterForm({
         </details>
       ))}
       {menus ? null : (
-        <button type="submit" className={FILTERS.apply}>
-          {copy.ui.apply}
-        </button>
+        <ApplyButton look={look} className={card ? `${S.apply} ${BK.focus}` : S.apply} />
       )}
     </form>
   )
+}
+
+/** Apply under the groups; in the sheet it stays at the bottom of the screen. */
+const ApplyButton = ({ look, className }: { look: string; className: string }) => {
+  const button = (
+    <button type="submit" className={className}>
+      {copy.ui.apply}
+    </button>
+  )
+  return look === 'sheet' ? <div className={FILTER_CARD.applySheet}>{button}</div> : button
 }
 
 /** A colour filter value's dot; nothing for a value that names no known colour. */

@@ -1,3 +1,7 @@
+/** The rewards page's line in search results and shared links. */
+export const rewardsDescription = (store: string) =>
+  `See how to earn points at ${store} and what you can spend them on.`
+
 /** The shopper's Points page (Loyalty points app). One point is ₹1 of store credit. */
 export const loyaltyAccountContent = {
   nav: 'Points',

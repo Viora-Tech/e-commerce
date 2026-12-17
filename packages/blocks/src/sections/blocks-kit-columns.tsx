@@ -26,6 +26,8 @@ export function blocksKitColumns(): Record<'KitColumns', ComponentConfig> {
             ['2:1', '2:1'],
             ['1:2', '1:2'],
             ['product', cc.product],
+            ['filters', cc.filters],
+            ['cart', cc.cart],
           ]),
           visibleIf: { field: 'columns', is: 2 },
         }),

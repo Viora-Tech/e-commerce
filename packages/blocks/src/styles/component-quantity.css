@@ -60,6 +60,18 @@
   background-color: var(--color-bg);
 }
 
+/* The number hides its own ring, so the field round it shows one. The buttons draw theirs
+   inside, because the field cuts off what sticks out. */
+.quantity-input:has(.quantity-input__field:focus-visible):not(:where(.shopify-section *)) {
+  outline: 0.125rem solid var(--color-ink);
+  outline-offset: 0.125rem;
+}
+
+.quantity-input__button:focus-visible:not(:where(.shopify-section *)) {
+  outline: 0.125rem solid var(--color-ink);
+  outline-offset: -0.125rem;
+}
+
 .quantity-input__button:not(:where(.shopify-section *)) {
   width: 40px;
   color: var(--color-muted);

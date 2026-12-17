@@ -108,7 +108,11 @@ export type SectionMetadata = {
   cartView?: BlocksCartView | undefined
   /** Changes a cart line's quantity (0 removes it): the storefront's own cart action. */
   cartActions?:
-    | { setQuantity?: ((lineId: string, quantity: number) => Promise<void>) | undefined }
+    | {
+        setQuantity?: ((lineId: string, quantity: number) => Promise<void>) | undefined
+        /** The storefront's own discount code field for this cart. */
+        discountField?: ReactNode
+      }
     | undefined
   /**
    * Actions on `product` the storefront binds for product sections: the sticky add-to-cart

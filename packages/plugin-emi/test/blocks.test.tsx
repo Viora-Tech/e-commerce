@@ -77,16 +77,18 @@ describe('EMI & offers app', () => {
         },
       }) as React.ReactElement,
     )
-    // Without Snapmint, card EMI leads the banner (Razorpay and Cashfree): "EMI on cards", whole
-    // rupees, no cost claim, the bank marks; no card EMI line under it. It opens the sheet.
+    // Without Snapmint, card EMI leads the banner (Razorpay and Cashfree): "Easy EMI", whole
+    // rupees, no "0%", the bank marks; no card EMI strip under it. It opens the sheet.
     expect(html).toContain('class="emi-banner"')
     expect(html).toContain('EMI on cards')
     expect(html).not.toContain('No Cost EMI')
     expect(html).toContain('<strong>₹1,000/month</strong>')
-    expect(html).toContain('on credit and debit cards')
+    expect(html).toContain('Easy EMI')
+    expect(html).not.toContain('0%</text>')
+    expect(html).toContain('Credit cards')
     expect(html).toContain('/emi-logos/marks/HDFC.png')
     expect(html).not.toContain('emi-card-line')
-    expect(html).toContain('View plans')
+    expect(html).toContain('View EMI plans')
     expect(html).toContain('Secured by')
     expect(html).toContain('<dialog')
   })
@@ -125,7 +127,10 @@ describe('EMI & offers app', () => {
     expect(html).toContain('class="emi-banner emi-banner--upi"')
     expect(html).toContain('EMI on UPI')
     expect(html).toContain('<strong>₹675/month</strong>')
-    expect(html).toContain('with Snapmint, no credit card needed')
+    expect(html).toContain('(3 months)')
+    expect(html).toContain('Recommended')
+    expect(html).toContain('Pay ₹675 now · No credit card')
+    expect(html).toContain('Buy on EMI with Snapmint')
     expect(html).toContain('/emi-logos/snapmint-mark.png')
     expect(html).not.toContain('Card EMI from')
     // No Razorpay: no "Secured by Razorpay".

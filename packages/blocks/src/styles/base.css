@@ -2059,6 +2059,12 @@ html {
   color: var(--color-muted);
 }
 
+.not-found__search:focus-within:not(:where(.shopify-section *)) {
+  border-color: var(--color-ink);
+  outline: 0.125rem solid var(--color-ink);
+  outline-offset: 0.125rem;
+}
+
 .not-found__search input:not(:where(.shopify-section *)) {
   flex: 1 1 auto;
   min-width: 0;

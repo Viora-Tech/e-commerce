@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import BlocksBrowseBanner from '../components/blocks-theme/blocks-browse-banner'
 import BlocksBrowseChips from '../components/blocks-theme/blocks-browse-chips'
 import BlocksBrowseCount from '../components/blocks-theme/blocks-browse-count'
@@ -6,8 +7,12 @@ import BlocksBrowseFilters, {
 } from '../components/blocks-theme/blocks-browse-filters'
 import BlocksBrowsePages, { type PagingStyle } from '../components/blocks-theme/blocks-browse-pages'
 import BlocksBrowseSort from '../components/blocks-theme/blocks-browse-sort'
+import { sortHref } from '../components/blocks-theme/blocks-browse-sort-href'
+import BlocksBrowseSortMenu from '../components/blocks-theme/blocks-browse-sort-menu'
 import { EMPTY, FILTERS_WIDE } from '../components/blocks-theme/blocks-browse-styles'
 import BlocksCardHint from '../components/blocks-theme/blocks-card-hint'
+import { type EmptyWhen, emptyShows } from '../components/blocks-theme/blocks-empty-when'
+import { EMPTY_BOX } from '../components/blocks-theme/blocks-listing-styles'
 import BlocksProductGrid from '../components/blocks-theme/blocks-product-grid'
 import BlocksSectionFrame, {
   type BlocksSectionFrameProps,
@@ -19,6 +24,7 @@ import { defaultGridCard } from './blocks-theme-card'
 import {
   block,
   C,
+  choice,
   designId,
   inSection,
   isEditing,
@@ -73,6 +79,19 @@ function browseLeaves(): Configs {
           showTitle: C(yesNo(bc.fields.showTitle)),
           showDescription: C(yesNo(bc.fields.showDescription)),
           showImage: C(yesNo(bc.fields.showImage)),
+          // These two added later with no default: a banner saved before them draws the same.
+          look: C({
+            ...segments(bc.fields.look, [
+              ['plain', bc.fields.plain],
+              ['panel', bc.fields.panel],
+            ]),
+            unset: 'plain',
+          }),
+          showCount: C({
+            ...yesNo(bc.fields.showCount),
+            unset: false,
+            visibleIf: { field: 'look', is: 'panel' },
+          }),
           ...leafLayout(false),
         },
       },
@@ -83,28 +102,64 @@ function browseLeaves(): Configs {
         ...leafDefaults(false),
         width: 'fill',
       },
-      ({ puck, showTitle, showDescription, showImage }) =>
+      ({ puck, showTitle, showDescription, showImage, look, showCount }) =>
         withView(puck, (view) => (
           <BlocksBrowseBanner
             view={view}
             showTitle={showTitle !== false}
             showDescription={showDescription !== false}
             showImage={showImage !== false}
+            look={look === 'panel' ? 'panel' : 'plain'}
+            showCount={showCount === true}
           />
         )),
     ),
     BlocksProductCount: block(
       'BlocksProductCount',
-      { fields: { ...leafLayout(false) } },
+      {
+        fields: {
+          look: C({
+            ...segments(bc.fields.look, [
+              ['plain', bc.fields.plain],
+              ['short', bc.fields.short],
+              ['large', bc.fields.large],
+            ]),
+            unset: 'plain',
+          }),
+          ...leafLayout(false),
+        },
+      },
       { ...leafDefaults(false) },
-      ({ puck }) => withView(puck, (view) => <BlocksBrowseCount view={view} />),
+      ({ puck, look }) =>
+        withView(puck, (view) => <BlocksBrowseCount view={view} look={look as 'plain'} />),
     ),
     BlocksSortSelect: block(
       'BlocksSortSelect',
-      { fields: { ...leafLayout(false) } },
+      {
+        fields: {
+          look: C({
+            ...segments(bc.fields.look, [
+              ['plain', bc.fields.plain],
+              ['menu', bc.fields.menu],
+            ]),
+            unset: 'plain',
+          }),
+          ...leafLayout(false),
+        },
+      },
       { ...leafDefaults(false) },
-      ({ puck }) =>
-        withView(puck, (view, editing) => <BlocksBrowseSort view={view} editing={editing} />),
+      ({ puck, look }) =>
+        withView(puck, (view, editing) =>
+          look !== 'menu' ? (
+            <BlocksBrowseSort view={view} editing={editing} />
+          ) : view.sorts.length > 1 ? (
+            <BlocksBrowseSortMenu
+              rows={view.sorts.map((s) => ({ ...s, href: sortHref(view, s.value) }))}
+              current={view.sort}
+              editing={editing}
+            />
+          ) : null,
+        ),
     ),
     BlocksFacetFilters: block(
       'BlocksFacetFilters',
@@ -122,12 +177,19 @@ function browseLeaves(): Configs {
           showSort: C({ ...yesNo(bc.fields.sortMenu), unset: false }),
           showCounts: C({ ...yesNo(bc.fields.counts), unset: true }),
           swatches: C({ ...yesNo(bc.fields.swatches), unset: false, linkAfter: 'filters' }),
+          look: C({
+            ...segments(bc.fields.look, [
+              ['plain', bc.fields.plain],
+              ['card', bc.fields.card],
+            ]),
+            unset: 'plain',
+          }),
           heading: C({ type: 'text', label: bc.fields.heading }),
           ...leafLayout(false),
         },
       },
       { heading: bc.ui.filters, ...leafDefaults(false), width: 'fill' },
-      ({ puck, heading, layout, showSort, showCounts, swatches }) =>
+      ({ puck, heading, layout, showSort, showCounts, swatches, look }) =>
         withView(puck, (view, editing) => (
           <BlocksBrowseFilters
             view={view}
@@ -137,14 +199,28 @@ function browseLeaves(): Configs {
             showSort={showSort === true}
             showCounts={showCounts !== false}
             swatches={swatches === true}
+            look={look === 'card' ? 'card' : 'plain'}
           />
         )),
     ),
     BlocksActiveFilters: block(
       'BlocksActiveFilters',
-      { fields: { ...leafLayout(false) } },
+      {
+        fields: {
+          look: C({
+            ...segments(bc.fields.look, [
+              ['pills', bc.fields.pills],
+              ['soft', bc.fields.soft],
+              ['clear', bc.fields.clearOnly],
+            ]),
+            unset: 'pills',
+          }),
+          ...leafLayout(false),
+        },
+      },
       { ...leafDefaults(false) },
-      ({ puck }) => withView(puck, (view) => <BlocksBrowseChips view={view} />),
+      ({ puck, look }) =>
+        withView(puck, (view) => <BlocksBrowseChips view={view} look={look as 'pills'} />),
     ),
     BlocksResultsGrid: block(
       'BlocksResultsGrid',
@@ -153,11 +229,14 @@ function browseLeaves(): Configs {
           columns: L({ type: 'number', label: bc.fields.columns, min: 2, max: 6 }),
           phoneColumns: L(phoneLayout(bc.fields.phoneColumns)),
           gap: inSection(S.layout, px(bc.fields.gap, 96)),
+          // Blank keeps the columns and gap above, as a grid saved before them.
+          phoneGap: inSection(S.layout, px(bc.fields.phoneGap, 96)),
+          wideColumns: L({ type: 'number', label: bc.fields.wideColumns, min: 4, max: 6 }),
           content: { type: 'slot', label: bc.fields.card, allow: ['BlocksProductCard'] },
         },
       },
       { columns: 3, phoneColumns: '2', gap: 24, content: defaultGridCard() },
-      ({ puck, id, content, columns, phoneColumns, gap }) => {
+      ({ puck, id, content, columns, phoneColumns, gap, phoneGap, wideColumns }) => {
         const view = viewOf(puck)
         const editing = isEditing(puck)
         if (!view && !editing) return null
@@ -170,6 +249,8 @@ function browseLeaves(): Configs {
               columns={columns as number}
               phoneColumns={phoneLayoutOf(phoneColumns)}
               gap={gap as number}
+              phoneGap={phoneGap as number | undefined}
+              wideColumns={wideColumns as number | undefined}
               placeholders={editing && !view ? 6 : 0}
               editing={editing}
             />
@@ -184,6 +265,7 @@ function browseLeaves(): Configs {
           look: C(
             segments(bc.fields.style, [
               ['numbers', bc.fields.numbers],
+              ['squares', bc.fields.squares],
               ['button', bc.fields.button],
             ]),
           ),
@@ -196,27 +278,79 @@ function browseLeaves(): Configs {
     ),
     BlocksEmptyState: block(
       'BlocksEmptyState',
-      { fields: { content: slot } },
+      {
+        fields: {
+          // Added later with no defaults: blank is the dashed box over an empty listing or cart.
+          when: C({
+            ...choice(bc.fields.when, [
+              ['', bc.fields.whenEmpty],
+              ['nothing', bc.fields.whenNothing],
+              ['filtered', bc.fields.whenFiltered],
+              ['start', bc.fields.whenStart],
+              ['results', bc.fields.whenResults],
+            ]),
+            unset: '',
+          }),
+          box: L({
+            ...segments(bc.fields.box, [
+              ['dashed', bc.fields.boxDashed],
+              ['solid', bc.fields.boxSolid],
+              ['none', bc.fields.boxNone],
+            ]),
+            unset: 'dashed',
+          }),
+          side: L({
+            ...segments(bc.fields.side, [
+              ['center', bc.fields.center],
+              ['left', bc.fields.left],
+            ]),
+            unset: 'center',
+          }),
+          gap: L(px(bc.fields.gap, 96)),
+          content: slot,
+        },
+      },
       { content: [] },
-      ({ puck, content }) => {
+      ({ puck, content, when, box, side, gap }) => {
         const meta = puck?.metadata as SectionMetadata | undefined
         const editing = isEditing(puck)
         const Content = asSlot(content)
-        // Something to list: a listing with products, or a cart with items. Null: neither here.
-        const has = meta?.browseView
-          ? meta.browseView.total > 0
-          : meta?.cartView
-            ? meta.cartView.lines.length > 0
-            : null
+        const on = (when || undefined) as EmptyWhen | undefined
+        // Null: a page with neither a listing nor a cart.
+        const shows = emptyShows(on, meta?.browseView, meta?.cartView)
+        const note = bc.hints[on ?? 'empty']
         // Over the editor's sample cart both are drawn, so the empty state can still be designed.
         const sample = editing && meta?.cartView?.sample === true
-        if (has === true && !sample)
-          return editing ? <BlocksCardHint text={bc.hints.empty} /> : null
-        if (has === null && !editing) return null
+        if (shows === false && !sample) return editing ? <BlocksCardHint text={note} /> : null
+        if (shows === null && !editing) return null
+        const framed = box === 'solid' || box === 'none'
+        const left = side === 'left'
+        // A listing goes across the whole width; words sit in the middle or at the left.
+        const items =
+          on === 'results'
+            ? 'items-stretch'
+            : left
+              ? 'items-start'
+              : framed
+                ? 'items-center text-center'
+                : 'items-center'
         return (
-          <div className={EMPTY.root} data-slot="empty-state">
-            {sample ? <BlocksCardHint text={bc.hints.empty} /> : null}
-            <Content className="flex flex-col items-center gap-3" minEmptyHeight={64} />
+          <div
+            className={
+              framed || left
+                ? `w-full ${EMPTY_BOX[box as 'solid'] ?? EMPTY_BOX.dashed}`
+                : EMPTY.root
+            }
+            data-slot="empty-state"
+          >
+            {sample ? <BlocksCardHint text={note} /> : null}
+            <Content
+              className={`flex flex-col ${items} ${typeof gap === 'number' ? 'gap-(--empty-gap)' : 'gap-3'}`}
+              {...(typeof gap === 'number'
+                ? { style: { '--empty-gap': `${gap / 16}rem` } as CSSProperties }
+                : {})}
+              minEmptyHeight={64}
+            />
           </div>
         )
       },

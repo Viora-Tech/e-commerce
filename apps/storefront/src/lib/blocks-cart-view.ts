@@ -1,14 +1,18 @@
 import 'server-only'
 import type { BlocksCartView } from '@commerce/blocks'
 import { getCart } from '@commerce/core'
+import { applyPaymentAdjustment } from '@commerce/core/adjustment-math'
 import { isAbroad } from '@commerce/core/checkout-address'
+import { emiOfferFor } from '@commerce/plugin-emi/offer-for'
 import { headers } from 'next/headers'
 import { cartContent as content } from '@/data/cart'
 import { readCartId } from '@/lib/cart-cookie'
-import { cartDiscountView } from '@/lib/discount-view'
+import { type CartDiscountView, cartDiscountView } from '@/lib/discount-view'
 import { editorSampleCart } from '@/lib/editor-sample-cart'
+import { storeKeptEmi } from '@/lib/emi-offers'
+import { emiConfigWhere } from '@/lib/emi-tiles'
 import { MARKET_HEADERS, marketPath } from '@/lib/markets'
-import { storeCartMethods } from '@/lib/payments'
+import { storeCartMethods, storeUpiDiscount } from '@/lib/payments'
 import { priceChangedNote } from '@/lib/price-changed'
 import { cartShippingHint } from '@/lib/shipping'
 import { storeRead } from '@/lib/store-cache'
@@ -20,7 +24,10 @@ import { inStore } from '@/lib/store-context'
  * loaders and rules as the older cart page (`cart-contents.tsx`), nothing of its own. In the theme editor's canvas an empty
  * cart holds sample lines (`editor-sample-cart.ts`).
  */
-export async function blocksCartView(storeId: string): Promise<BlocksCartView> {
+export async function blocksCartView(
+  storeId: string,
+  skipped?: BlocksCartView['skipped'],
+): Promise<{ view: BlocksCartView; discount: CartDiscountView | null }> {
   const cartId = await readCartId()
   const sample = await editorSampleCart(storeId)
   const own = cartId ? await inStore(storeId, (tx) => getCart({ storeId, tx }, cartId)) : null
@@ -35,7 +42,7 @@ export async function blocksCartView(storeId: string): Promise<BlocksCartView> {
     priceChangedNote: priceChangedNote(requestHeaders.get(MARKET_HEADERS.locale)),
   }
   if (!cart || lines.length === 0) {
-    return {
+    const view: BlocksCartView = {
       ...base,
       lines: [],
       itemCount: 0,
@@ -46,6 +53,7 @@ export async function blocksCartView(storeId: string): Promise<BlocksCartView> {
       freeShippingPaise: null,
       paymentLabels: [],
     }
+    return { view, discount: null }
   }
   const discount = sample ? null : await cartDiscountView(cart.id, cart.discountCode)
   const discountPaise = discount?.amountPaise ?? 0
@@ -57,7 +65,16 @@ export async function blocksCartView(storeId: string): Promise<BlocksCartView> {
   const threshold = discount?.freeShipping ? null : hint.freeAbovePaise
   const freeNow = discount?.freeShipping === true || (threshold !== null && total >= threshold)
   const methods = await storeRead(storeId, 'cart-methods', (tx) => storeCartMethods(tx, storeId))
-  return {
+  // As the older cart page: the price checkout charges by UPI, and EMI where the app offers it on
+  // the cart. Neither for a shopper abroad.
+  const upiDiscount = abroad
+    ? null
+    : await storeRead(storeId, 'upi-discount', (tx) => storeUpiDiscount(tx, storeId))
+  const upi = applyPaymentAdjustment(total, upiDiscount)
+  const emi = abroad
+    ? null
+    : emiOfferFor(emiConfigWhere(await storeKeptEmi(storeId), 'cart'), total)
+  const view: BlocksCartView = {
     ...base,
     ...(sample ? { sample: true as const } : {}),
     lines: lines.map((l) => ({
@@ -86,5 +103,12 @@ export async function blocksCartView(storeId: string): Promise<BlocksCartView> {
     paymentLabels: abroad
       ? [...content.paymentsAbroad]
       : methods.flatMap((id) => content.payments[id] ?? []),
+    upi:
+      upi.adjustmentPaise < 0
+        ? { totalPaise: upi.totalPaise, savePaise: -upi.adjustmentPaise }
+        : null,
+    emi,
+    skipped,
   }
+  return { view, discount }
 }

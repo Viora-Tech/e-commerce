@@ -102,6 +102,7 @@ export const kitProductContent = {
     addOnsHeading: 'Goes well with it',
   },
   inTheBox: 'In the box',
+  trail: { collections: 'Collections' },
   gone: (variant: string) => `${variant} (Sold out)`,
   hints: {
     page: 'Shown on product pages. Open a product to see it here.',

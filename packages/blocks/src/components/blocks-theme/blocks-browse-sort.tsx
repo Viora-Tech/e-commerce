@@ -2,24 +2,17 @@
 
 import { blocksBrowseContent as copy } from '../../data/blocks-theme-browse'
 import type { BlocksBrowseView } from '../../types'
+import { sortHref } from './blocks-browse-sort-href'
 import { SORT } from './blocks-browse-styles'
 import { BK } from './blocks-theme-styles'
 
 type BlocksBrowseSortProps = { view: BlocksBrowseView; editing: boolean }
 
-/** The listing's address with another sort, filters and words kept (page back to 1). */
-const hrefFor = (view: BlocksBrowseView, sort: string) => {
-  const url = new URL(view.pageHref.replace('{page}', '1'), 'http://x')
-  url.searchParams.delete('page')
-  url.searchParams.set('sort_by', sort)
-  return `${url.pathname}${url.search}`
-}
-
 /** Sort by: a select that reloads the listing in the chosen order. */
 export default function BlocksBrowseSort({ view, editing }: BlocksBrowseSortProps) {
   // Event handlers
   const handleChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    if (!editing) window.location.assign(hrefFor(view, e.target.value))
+    if (!editing) window.location.assign(sortHref(view, e.target.value))
   }
 
   // Early returns
