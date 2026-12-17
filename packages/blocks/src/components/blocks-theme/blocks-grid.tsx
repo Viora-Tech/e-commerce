@@ -6,6 +6,7 @@ import {
   GRID_LINES,
   GRID_LINES_PHONE,
   GRID_PHONE,
+  GRID_TABLET,
 } from './blocks-commerce-styles'
 
 type BlocksGridProps = {
@@ -13,6 +14,8 @@ type BlocksGridProps = {
   content: unknown
   columns?: number | undefined
   phoneColumns?: number | undefined
+  /** Columns on a tablet; blank follows the computer's, at most 3. */
+  tabletColumns?: number | undefined
   /** Gap between items, px. */
   gap?: number | undefined
   /** Gap on a phone, px; blank keeps the gap. With `lines`, it parts the columns alone. */
@@ -34,6 +37,7 @@ export default function BlocksGrid({
   content,
   columns = 3,
   phoneColumns = 1,
+  tabletColumns,
   gap = 24,
   phoneGap,
   lines,
@@ -44,7 +48,7 @@ export default function BlocksGrid({
   const Content = asSlot(content)
   const cols = Math.min(6, Math.max(1, Math.round(columns)))
   const phone = phoneColumns === 2 ? 2 : 1
-  const extra = `${lines ? ` ${GRID_LINES}` : ''}${dimOthers ? ` ${GRID_DIM}` : ''}${firstWide ? ' lg:[&>*:first-child]:col-span-2' : ''}`
+  const extra = `${GRID_TABLET[Number(tabletColumns)] ?? ''}${lines ? ` ${GRID_LINES}` : ''}${dimOthers ? ` ${GRID_DIM}` : ''}${firstWide ? ' lg:[&>*:first-child]:col-span-2' : ''}`
   const small = typeof phoneGap === 'number'
   const style = {
     '--grid-gap': `${Math.min(gap, 96) / 16}rem`,

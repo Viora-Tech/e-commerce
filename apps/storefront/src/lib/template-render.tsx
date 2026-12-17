@@ -80,6 +80,9 @@ type TemplateOptions = {
   browseView?: SectionMetadata['browseView']
   /** The open blog post, for the Blocks theme's blog post blocks. */
   articleView?: SectionMetadata['articleView']
+  /** The open content page, and the open blog, for the kit's page and blog blocks. */
+  pageView?: SectionMetadata['pageView']
+  blogView?: SectionMetadata['blogView']
   /**
    * The cart for the Blocks theme's cart page blocks, loaded only when the template draws the
    * Blocks Cart page (the older cart section loads its own). `discountField` is the route's own
@@ -194,10 +197,10 @@ export async function blocksConfig(storeId: string, read: ReturnType<typeof read
         const all = await read('collections', (tx) => listCollections(tx))
         return handles.flatMap((h) => all.filter((c) => c.handle === h))
       },
-      loadProduct: (handle) =>
+      loadProduct: (handle, pictures) =>
         read(
-          `card-product|${handle}`,
-          async (tx) => (await listCardProducts(tx, 1, undefined, [handle]))[0] ?? null,
+          pictures ? `card-product|${pictures}p|${handle}` : `card-product|${handle}`,
+          async (tx) => (await listCardProducts(tx, 1, undefined, [handle], pictures))[0] ?? null,
         ),
       ...chromeLoaders(storeId),
       // The Blocks theme's Logo and Copyright: the store's name and the rendered theme's logo.
@@ -412,6 +415,8 @@ export async function renderTemplate(
     productPage: options.productPage,
     browseView: await withCardPictures(storeId, options.browseView, visible.content),
     articleView: options.articleView,
+    pageView: options.pageView,
+    blogView: options.blogView,
     cartView: cart?.view,
     cartActions: cart?.discountField
       ? { ...options.cartActions, discountField: cart.discountField }

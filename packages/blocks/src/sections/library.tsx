@@ -32,7 +32,8 @@ import { type NewsletterProps, newsletterSection } from './zero-drift/newsletter
 export type CollectionLoader = (handles: string[]) => Promise<CardCollection[]>
 
 /** One product, by handle, for the featured product section. */
-export type SingleProductLoader = (handle: string) => Promise<CardProduct | null>
+/** `pictures`: more than a card's usual two, for one that slides through them. */
+export type SingleProductLoader = (handle: string, pictures?: number) => Promise<CardProduct | null>
 
 export type LibraryProps = {
   AnnouncementBar: AnnouncementBarProps

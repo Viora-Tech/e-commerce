@@ -418,6 +418,39 @@ export type BlocksArticleView = {
   body: unknown
   /** The post's structured data for search engines, drawn with the section. */
   schema?: ReactNode
+  /** The blog's name and address, for the way back to it. */
+  blogTitle?: string | undefined
+  blogPath?: string | undefined
+  tags?: string[] | undefined
+  /** The posts published just before and after it in the same blog. */
+  previous?: ArticleLink | null | undefined
+  next?: ArticleLink | null | undefined
+}
+
+export type ArticleLink = { href: string; title: string }
+
+/** A content page (Content › Pages) as page blocks read it (`SectionMetadata.pageView`). */
+export type BlocksPageView = {
+  title: string
+  /** The page as stored (`parseRichText` reads it). */
+  body: unknown
+}
+
+/** A blog's list of posts as blog blocks read it (`SectionMetadata.blogView`). */
+export type BlocksBlogView = {
+  title: string
+  /** The blog's own description; blank when it has none. */
+  intro: string
+  path: string
+  /** This page of the posts, newest first. */
+  posts: CardArticle[]
+  /** Every tag used in the blog, and the one the list is narrowed to. */
+  tags: string[]
+  tag: string | null
+  page: number
+  pages: number
+  /** The blog's structured data for search engines, drawn with its posts. */
+  schema?: ReactNode
 }
 
 /**

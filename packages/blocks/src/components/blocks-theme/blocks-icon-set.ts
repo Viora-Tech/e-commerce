@@ -110,6 +110,20 @@ export const BLOCKS_ICONS: Record<string, string> = {
     '<path d="M15.4 4.6L19.4 8.6M3 21L3.7 17.6C3.78 17.2 3.97 16.83 4.25 16.55L15.16 5.64C15.94 4.86 17.2 4.86 17.98 5.64L18.36 6.02C19.14 6.8 19.14 8.06 18.36 8.84L7.45 19.75C7.17 20.03 6.8 20.22 6.4 20.3L3 21Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>',
   discord:
     '<path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z" fill="currentColor"/>',
+  // Our own glyphs for a product's specs, drawn the same way (`components/icon.tsx` has them too).
+  sensor:
+    '<circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.5"/>',
+  speed:
+    '<path d="M4 17a8 8 0 1 1 16 0" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M12 17l4.2-4.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
+  switch:
+    '<rect x="4" y="10" width="16" height="10" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M9.5 10V6.5a2.5 2.5 0 0 1 5 0V10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
+  weight:
+    '<path d="M7.5 9h9l1.8 10.5a1 1 0 0 1-1 1.5H6.7a1 1 0 0 1-1-1.5L7.5 9Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M9.8 9a2.7 2.7 0 1 1 4.4 0" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
+  ruler:
+    '<rect x="2.5" y="8.5" width="19" height="7" rx="1.5" stroke="currentColor" stroke-width="1.5"/><path d="M7 8.5v3M12 8.5v4M17 8.5v3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
+  layers:
+    '<path d="M12 3.5l8.5 4.2L12 11.9 3.5 7.7 12 3.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M3.5 12.2L12 16.4l8.5-4.2M3.5 16.4L12 20.5l8.5-4.1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>',
+  link: '<path d="M10 14a4 4 0 0 0 5.7 0l3.1-3.1a4 4 0 0 0-5.7-5.7L12 6.3M14 10a4 4 0 0 0-5.7 0l-3.1 3.1a4 4 0 0 0 5.7 5.7l1.1-1.1" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"/>',
 }
 
 export const BLOCKS_ICON_NAMES = Object.keys(BLOCKS_ICONS)

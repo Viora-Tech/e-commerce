@@ -62,6 +62,12 @@ export const GRID_COLUMNS: Record<number, string> = {
   5: 'md:grid-cols-3 lg:grid-cols-5',
   6: 'md:grid-cols-4 lg:grid-cols-6',
 }
+/** A tablet's own count, over the one above. */
+export const GRID_TABLET: Record<number, string> = {
+  1: ' md:max-lg:grid-cols-1!',
+  2: ' md:max-lg:grid-cols-2!',
+  3: ' md:max-lg:grid-cols-3!',
+}
 /** More columns on a very wide screen (100rem and up). */
 export const GRID_WIDE: Record<number, string> = {
   4: 'min-[100rem]:grid-cols-4',
@@ -124,6 +130,9 @@ export const IMAGE_RATIO = {
   landscape: 'aspect-[4/3]',
   wide: 'aspect-video',
   fill: 'h-full min-h-[12rem] self-stretch',
+  /** As tall as its column and never short, with a panel's corners and hairline. */
+  panel:
+    'h-full min-h-[clamp(20rem,38vw,38rem)] self-stretch [&_img]:size-full! rounded-[calc(var(--radius)*2)]! border-[length:var(--border-width,0.0625rem)] border-solid border-(--border)',
 }
 
 export const IMAGE = {
@@ -153,3 +162,14 @@ export const ICON_SIZE = {
 
 /** A product row's section with nothing to show (the canvas always has stand-in cards). */
 export const HIDE_EMPTY = 'not-has-[[data-slot^=product-]]:hidden'
+
+/** A numbered grid: outlined figures and a hairline over each card, lit as it is pointed at. */
+export const NUMBERED = {
+  grid: 'max-md:gap-y-8!',
+  item: 'group/numbered',
+  plaque:
+    "m-0! mb-3! flex items-end gap-1 font-(family-name:--font-heading) leading-none after:ms-2 after:h-px after:flex-1 after:self-center after:bg-(--border) after:content-['']",
+  prefix: 'pb-1 text-xs font-semibold tracking-[0.1em] text-(--muted-foreground) uppercase',
+  figure:
+    'text-4xl leading-none font-bold tracking-[0.02em] text-transparent tabular-nums [-webkit-text-stroke:0.09375rem_color-mix(in_srgb,var(--foreground)_38%,transparent)] group-focus-within/numbered:text-(--primary) group-focus-within/numbered:[-webkit-text-stroke-color:var(--primary)] group-hover/numbered:text-(--primary) group-hover/numbered:[-webkit-text-stroke-color:var(--primary)] motion-safe:transition-colors motion-safe:duration-200 md:text-[2.625rem]',
+}

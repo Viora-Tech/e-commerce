@@ -96,6 +96,9 @@ export default async function ArticlePage({ params, searchParams }: Params) {
     ],
   }
 
+  const near = (other: { handle: string; title: string } | null) =>
+    other ? { href: `${blogPath}/${other.handle}`, title: other.title } : null
+
   const main = (
     <div className="page-width">
       <article className="article-page">
@@ -165,6 +168,11 @@ export default async function ArticlePage({ params, searchParams }: Params) {
       imageAlt: post.imageAlt,
       body: post.body,
       schema: <JsonLd data={schema} />,
+      blogTitle: blog.title,
+      blogPath,
+      tags: post.tags,
+      previous: near(post.previous),
+      next: near(post.next),
     },
   })
 }

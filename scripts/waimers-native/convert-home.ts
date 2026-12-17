@@ -50,6 +50,8 @@ const MAIN: Record<string, string> = {
   MainCollection: 'main-collection',
   MainSearch: 'main-search',
   MainCart: 'main-cart',
+  MainBlog: 'main-blog',
+  MainArticle: 'main-article',
 }
 const isMain = (s: Node) => Object.hasOwn(MAIN, s.type)
 const keyOf = (s: Node) => (isMain(s) ? 'main' : String(s.props.sectionKey))

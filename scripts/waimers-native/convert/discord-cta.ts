@@ -45,6 +45,9 @@ function perk({ n }: Ctx, s: Record<string, unknown>): Node {
   ])
 }
 
+/** The words over the dark picture, whatever the shopper's mode. */
+const LIGHT_WORDS = { text: '#FAFAFA', border: '#FFFFFF14' }
+
 export function discordCta(p: LiquidProps, ctx: Ctx): Node {
   const { n, setting } = ctx
   const platform = text(p.platform)
@@ -62,7 +65,9 @@ export function discordCta(p: LiquidProps, ctx: Ctx): Node {
       stars: true,
       backdrop: { url: picture.url, alt: '' },
       wash: px(p.overlay_opacity, 50),
-      washTone: 'page',
+      // Dark with light words in light mode too: live washes it with the page's own colour, which
+      // leaves black words on a grey picture.
+      washTone: 'dark',
       inset: true,
       direction: 'column',
       align: 'center',
@@ -79,7 +84,7 @@ export function discordCta(p: LiquidProps, ctx: Ctx): Node {
           align: 'center',
           width: 'fill',
           mobileWidth: 'fill',
-          phoneCenter: true,
+          colours: LIGHT_WORDS,
           padding: { top: 80, bottom: 80, left: 0, right: 0 },
           phonePadding: 64,
         },

@@ -235,6 +235,7 @@ export function blocksCommerceLeaves(options: Options): Record<string, Component
           // Added later with no default: a grid saved before it keeps its gap.
           phoneGap: inSection(S.layout, px(sc.fields.phoneGap, 96)),
           evenRows: L(yesNo(sc.fields.evenRows)),
+          numbered: L({ ...yesNo(sc.fields.numbered), visibleIf: { field: 'layout', is: 'grid' } }),
           // The grid's card: one Product card whose blocks repeat for every product.
           content: { type: 'slot', label: sc.fields.card, allow: ['BlocksProductCard'] },
         },
@@ -265,6 +266,7 @@ export function blocksCommerceLeaves(options: Options): Record<string, Component
         rowGap,
         phoneGap,
         evenRows,
+        numbered,
       }) => {
         const products = (resolved as CardProduct[] | undefined) ?? []
         const editing = isEditing(puck)
@@ -282,6 +284,7 @@ export function blocksCommerceLeaves(options: Options): Record<string, Component
               rowGap={(rowGap as number) || undefined}
               phoneGap={phoneGap as number | undefined}
               evenRows={evenRows === true}
+              numbered={numbered === true}
               placeholders={editing ? clampLimit(limit) : 0}
               editing={editing}
             />

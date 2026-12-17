@@ -12,6 +12,7 @@ import {
   GRID_PHONE,
   GRID_PHONE_CAROUSEL,
   GRID_WIDE,
+  NUMBERED,
   PRODUCT_ROW,
 } from './blocks-commerce-styles'
 
@@ -36,6 +37,8 @@ type BlocksProductGridProps = {
   wideColumns?: number | undefined
   /** Every row as tall as the tallest one. */
   evenRows?: boolean | undefined
+  /** "No. 01" in outlined figures over each card of a grid. */
+  numbered?: boolean | undefined
   /** In the editor with no products: this many stand-in cards; zero on the live site. */
   placeholders?: number | undefined
   editing: boolean
@@ -65,6 +68,7 @@ export default function BlocksProductGrid({
   phoneGap,
   wideColumns,
   evenRows = false,
+  numbered = false,
   placeholders = 0,
   editing,
 }: BlocksProductGridProps) {
@@ -106,11 +110,20 @@ export default function BlocksProductGrid({
   ) : (
     <div
       data-slot="product-grid"
-      className={`grid w-full gap-(--grid-gap) ${phoneColumns === 'carousel' ? GRID_PHONE_CAROUSEL : GRID_PHONE[phone]} ${GRID_COLUMNS[cols]}${GRID_WIDE[wideColumns ?? 0] ? ` ${GRID_WIDE[wideColumns ?? 0]}` : ''}${evenRows ? ' auto-rows-fr' : ''}${small ? ' max-md:gap-(--grid-phone-gap)!' : ''}`}
+      className={`grid w-full gap-(--grid-gap) ${phoneColumns === 'carousel' ? GRID_PHONE_CAROUSEL : GRID_PHONE[phone]} ${GRID_COLUMNS[cols]}${GRID_WIDE[wideColumns ?? 0] ? ` ${GRID_WIDE[wideColumns ?? 0]}` : ''}${evenRows ? ' auto-rows-fr' : ''}${small ? ' max-md:gap-(--grid-phone-gap)!' : ''}${numbered ? ` ${NUMBERED.grid}` : ''}`}
       style={gridStyle}
     >
       {items.map((product, i) => (
-        <div key={product?.id ?? i} className="flex min-w-0 flex-col">
+        <div
+          key={product?.id ?? i}
+          className={`flex min-w-0 flex-col${numbered ? ` ${NUMBERED.item}` : ''}`}
+        >
+          {numbered ? (
+            <p aria-hidden className={NUMBERED.plaque}>
+              <span className={NUMBERED.prefix}>{copy.grid.number}</span>
+              <span className={NUMBERED.figure}>{String(i + 1).padStart(2, '0')}</span>
+            </p>
+          ) : null}
           <GridCell card={Card} product={product} editing={editing} sizes={sizes} />
         </div>
       ))}

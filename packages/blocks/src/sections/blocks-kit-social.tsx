@@ -214,10 +214,14 @@ export function blocksKitSocial(loadReviews: ReviewsLoader | undefined) {
       {
         value: C(text(kf.value)),
         label: C(text(kf.statLabel)),
+        // Added later with no default: a stat saved before them draws the same.
+        before: C(text(kf.statBefore)),
+        after: C(text(kf.statAfter)),
         size: L(
           segments(kf.size, [
             ['medium', kf.medium],
             ['large', kf.large],
+            ['figure', kf.figure],
           ]),
         ),
         alignment: align(),

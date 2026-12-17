@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { BK } from '../blocks-theme/blocks-theme-styles'
+import { FORM_SOFT } from './form-styles'
 
 export type KitFormStatusProps = { thanks: string; error: string }
 
@@ -18,7 +19,7 @@ export default function KitFormStatus({ thanks, error }: KitFormStatusProps) {
   if (posted !== 'contact' && posted !== 'contact_error') return null
 
   return (
-    <p role="status" className={`m-0 text-sm ${BK.muted}`}>
+    <p role="status" className={`m-0 text-sm ${BK.muted} ${FORM_SOFT.status}`}>
       {posted === 'contact' ? thanks : error}
     </p>
   )

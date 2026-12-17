@@ -2,6 +2,10 @@
 export const ARTICLE = {
   /** A post reads in one narrow column, whatever the section's own width. */
   column: '[&>.relative>*]:mx-auto [&>.relative>*]:max-w-[51rem]!',
+  /** The words themselves 52rem wide, 1rem from the edges of a narrow window. */
+  wider:
+    '[&>.relative>*]:mx-auto [&>.relative>*]:w-[calc(100%-2rem)]! [&>.relative>*]:max-w-[52rem]! [&>.relative>*]:px-0! [&_.rte]:max-w-none! [&_.rte]:leading-[1.7]!',
+  tag: 'rounded-[calc(var(--radius)*0.67)] border-[length:var(--border-width,0.0625rem)] border-solid border-[color-mix(in_srgb,var(--foreground)_15%,transparent)] bg-[color-mix(in_srgb,var(--foreground)_5%,transparent)] px-2.5 py-1 text-(--primary)',
   meta: 'flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-(--muted-foreground)',
   image: 'block w-full rounded-(--radius) bg-(--muted) object-cover',
   body: 'rte text-(--foreground)! font-(family-name:--font-body) leading-relaxed [&_a]:underline',

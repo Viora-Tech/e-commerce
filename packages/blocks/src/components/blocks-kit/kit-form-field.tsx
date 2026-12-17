@@ -1,5 +1,7 @@
+import { blocksKitContent as copy } from '../../data/blocks-kit'
 import { cx } from '../../slot-types'
 import { BK, INPUT } from '../blocks-theme/blocks-theme-styles'
+import { FORM_SOFT } from './form-styles'
 
 export type KitFormFieldProps = {
   id?: string | undefined
@@ -7,10 +9,19 @@ export type KitFormFieldProps = {
   /** What it asks for: the four the store's inbox knows, or anything else (saved by its label). */
   kind: 'name' | 'email' | 'phone' | 'message' | 'other'
   /** For `other`: a line, a box, or a choice from `options` (one per line). */
-  input: 'text' | 'textarea' | 'select'
+  input: 'text' | 'textarea' | 'select' | 'fixed'
   options: string
   placeholder: string
   required: boolean
+  /** The name its answer is saved under, when that is not its label. */
+  savedAs?: string | undefined
+  /** A small line under the field. */
+  help?: string | undefined
+  /** In a soft form: two of these share a line. */
+  half?: boolean | undefined
+  /** A choice starts on its first answer rather than on none. */
+  firstChosen?: boolean | undefined
+  editing?: boolean | undefined
 }
 
 const NAMES = { name: 'name', email: 'email', phone: 'phone', message: 'body' } as const
@@ -36,30 +47,61 @@ export default function KitFormField({
   options,
   placeholder,
   required,
+  savedAs,
+  help,
+  half,
+  firstChosen,
+  editing,
 }: KitFormFieldProps) {
   // Render logic
-  const name = fieldName(kind, label)
+  const name = fieldName(kind, savedAs?.trim() || label)
   const uid = `${id ?? name}-input`
   const shape = kind === 'message' ? 'textarea' : kind === 'other' ? input : 'text'
-  const common = { id: uid, name, required, placeholder: placeholder || undefined }
+  const describedBy = help ? `${uid}-help` : undefined
+  const common = {
+    id: uid,
+    name,
+    required,
+    placeholder: placeholder || undefined,
+    'aria-describedby': describedBy,
+  }
+  const field = cx(INPUT, BK.focus, FORM_SOFT.input)
   const choices = options
     .split('\n')
     .map((o) => o.trim())
     .filter(Boolean)
 
+  // Early returns
+  if (shape === 'fixed')
+    return (
+      <div data-block-id={id} className={editing ? `text-xs ${BK.muted}` : 'hidden'}>
+        <input type="hidden" name={name} value={choices[0] ?? ''} />
+        {editing ? copy.form.fixed(label, choices[0] ?? '') : null}
+      </div>
+    )
+
   return (
-    <div data-block-id={id} className="flex flex-col gap-1.5">
-      <label htmlFor={uid} className={`text-sm ${BK.body}`}>
+    <div
+      data-block-id={id}
+      className={`flex flex-col gap-1.5 ${FORM_SOFT.gap} ${half ? FORM_SOFT.half : FORM_SOFT.whole}`}
+    >
+      <label htmlFor={uid} className={`text-sm ${BK.body} ${FORM_SOFT.label}`}>
         {label}
-        {required ? <span className={BK.muted}> *</span> : null}
+        {required ? <span className={`${BK.muted} ${FORM_SOFT.mark}`}> *</span> : null}
       </label>
       {shape === 'textarea' ? (
-        <textarea {...common} rows={4} className={cx(INPUT, BK.focus, 'h-auto py-2')} />
+        <textarea {...common} rows={4} className={cx(field, 'h-auto py-2', FORM_SOFT.box)} />
       ) : shape === 'select' ? (
-        <select {...common} defaultValue="" className={cx(INPUT, BK.focus)}>
-          <option value="" disabled>
-            {placeholder || label}
-          </option>
+        <select
+          {...common}
+          defaultValue={firstChosen ? choices[0] : ''}
+          className={cx(field, FORM_SOFT.select)}
+        >
+          {firstChosen ? null : (
+            <option value="" disabled>
+              {placeholder || label}
+            </option>
+          )}
           {choices.map((c) => (
             <option key={c} value={c}>
               {c}
@@ -67,13 +109,13 @@ export default function KitFormField({
           ))}
         </select>
       ) : (
-        <input
-          {...common}
-          type={TYPES[kind]}
-          autoComplete={AUTO[kind]}
-          className={cx(INPUT, BK.focus)}
-        />
+        <input {...common} type={TYPES[kind]} autoComplete={AUTO[kind]} className={field} />
       )}
+      {help ? (
+        <p id={describedBy} className={`m-0 text-xs ${BK.muted}`}>
+          {help}
+        </p>
+      ) : null}
     </div>
   )
 }

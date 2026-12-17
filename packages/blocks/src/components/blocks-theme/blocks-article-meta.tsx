@@ -8,6 +8,8 @@ type BlocksArticleMetaProps = {
   showDate: boolean
   showAuthor: boolean
   showReadingTime: boolean
+  /** `tag`: the post's first tag as a chip in front, all in small print. */
+  look?: 'plain' | 'tag' | undefined
   editing: boolean
 }
 
@@ -17,6 +19,7 @@ export default function BlocksArticleMeta({
   showDate,
   showAuthor,
   showReadingTime,
+  look,
   editing,
 }: BlocksArticleMetaProps) {
   // Early returns
@@ -32,10 +35,12 @@ export default function BlocksArticleMeta({
     showAuthor && view.author ? <span key="author">{copy.ui.by(view.author)}</span> : null,
     showReadingTime ? <span key="time">{view.readingTime}</span> : null,
   ].filter((part) => part !== null)
-  if (parts.length === 0) return null
+  const tag = look === 'tag' ? view.tags?.[0] : undefined
+  if (parts.length === 0 && !tag) return null
 
   return (
-    <p className={`m-0 ${ARTICLE.meta}`}>
+    <p className={`m-0 ${ARTICLE.meta} ${look === 'tag' ? 'text-xs!' : ''}`}>
+      {tag ? <span className={ARTICLE.tag}>{tag}</span> : null}
       {parts.flatMap((part, i) =>
         i === 0
           ? [part]

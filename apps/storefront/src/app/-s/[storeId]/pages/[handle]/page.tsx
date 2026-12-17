@@ -60,5 +60,6 @@ export default async function StorePage({ params, searchParams }: Params) {
         <MainPage title={found.title} body={found.body} showTitle={s.showTitle !== false} />
       ),
     },
+    pageView: { title: found.title, body: found.body },
   })
 }

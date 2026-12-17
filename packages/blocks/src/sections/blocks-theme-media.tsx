@@ -61,6 +61,7 @@ export function blocksMediaLeaves(): Record<string, ComponentConfig> {
               ['landscape', sc.fields.landscape],
               ['wide', sc.fields.wide],
               ['fill', sc.fields.fillBox],
+              ['panel', sc.fields.panelBox],
             ]),
           ),
           fit: L(
@@ -133,13 +134,14 @@ export function blocksMediaLeaves(): Record<string, ComponentConfig> {
           dot: L(yesNo(sc.fields.iconDot)),
           disc: L(yesNo(f.iconDisc)),
           tile: L(yesNo(f.iconTile)),
+          square: L(yesNo(f.iconSquare)),
           accent: inSection(S.appearance, yesNo(f.iconAccent)),
           muted: inSection(S.appearance, yesNo(f.iconMuted)),
           ...leafLayout(false),
         },
       },
       { icon: 'truck', label: '', size: 'medium', ...leafDefaults(false) },
-      ({ puck, id, icon, label, size, plate, dot, disc, tile, accent, muted }) => (
+      ({ puck, id, icon, label, size, plate, dot, disc, tile, square, accent, muted }) => (
         <BlocksIcon
           blockId={designId(puck, id)}
           icon={icon as string}
@@ -149,6 +151,7 @@ export function blocksMediaLeaves(): Record<string, ComponentConfig> {
           dot={dot === true}
           disc={disc === true}
           tile={tile === true}
+          square={square === true}
           accent={accent === true}
           muted={muted === true}
         />

@@ -31,6 +31,7 @@ export function blocksKitSection() {
           ]),
         ),
         stars: C(yesNo(kf.stars)),
+        stage: C(yesNo(kf.stage)),
         crest: L(yesNo(kf.crest)),
         inset: L(yesNo(kf.inset)),
         behindHeader: L(yesNo(kf.behindHeader)),

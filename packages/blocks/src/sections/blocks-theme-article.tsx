@@ -75,15 +75,23 @@ function articleLeaves(loadArticles: ArticleLoader | undefined): Configs {
               ['large', ac.fields.large],
             ]),
           ),
+          // Added later with no default: a title saved before it keeps its size.
+          look: L(
+            segments(ac.fields.look, [
+              ['plain', ac.fields.plain],
+              ['tight', ac.fields.tight],
+            ]),
+          ),
           ...leafLayout(false),
         },
       },
       { size: 'large', ...leafDefaults(false) },
-      ({ puck, id, size: s }) => (
+      ({ puck, id, size: s, look }) => (
         <BlocksArticleTitle
           view={viewOf(puck)}
           blockId={designId(puck, id)}
           size={size(s)}
+          look={look === 'tight' ? 'tight' : undefined}
           editing={isEditing(puck)}
         />
       ),
@@ -96,16 +104,23 @@ function articleLeaves(loadArticles: ArticleLoader | undefined): Configs {
           showDate: C(yesNo(ac.fields.showDate)),
           showAuthor: C(yesNo(ac.fields.showAuthor)),
           showReadingTime: C(yesNo(ac.fields.showReadingTime)),
+          look: L(
+            segments(ac.fields.look, [
+              ['plain', ac.fields.plain],
+              ['tag', ac.fields.tagChip],
+            ]),
+          ),
           ...leafLayout(false),
         },
       },
       { showDate: true, showAuthor: true, showReadingTime: false, ...leafDefaults(false) },
-      ({ puck, showDate, showAuthor, showReadingTime }) => (
+      ({ puck, showDate, showAuthor, showReadingTime, look }) => (
         <BlocksArticleMeta
           view={viewOf(puck)}
           showDate={showDate !== false}
           showAuthor={showAuthor !== false}
           showReadingTime={showReadingTime === true}
+          look={look === 'tag' ? 'tag' : undefined}
           editing={isEditing(puck)}
         />
       ),
@@ -143,14 +158,21 @@ function articleLeaves(loadArticles: ArticleLoader | undefined): Configs {
       {
         fields: {
           shareLabel: C({ type: 'text', label: ac.fields.shareLabel }),
+          look: L(
+            segments(ac.fields.look, [
+              ['icons', ac.fields.icons],
+              ['pills', ac.fields.pills],
+            ]),
+          ),
           ...leafLayout(false),
         },
       },
       { shareLabel: ac.defaults.share, ...leafDefaults(false) },
-      ({ puck, shareLabel }) => (
+      ({ puck, shareLabel, look }) => (
         <BlocksArticleShare
           view={viewOf(puck)}
           label={typeof shareLabel === 'string' ? shareLabel : ''}
+          look={look === 'pills' ? 'pills' : undefined}
           editing={isEditing(puck)}
         />
       ),
@@ -235,6 +257,12 @@ export function blocksArticleSections(
             ...article.fields.content,
             allow: [...BLOCKS_ARTICLE_BLOCKS, ...BLOCKS_IN_GROUPS],
           },
+          measure: L(
+            segments(ac.fields.measure, [
+              ['normal', ac.fields.normalWidth],
+              ['wider', ac.fields.wider],
+            ]),
+          ),
         },
         padding: false,
       },
@@ -251,7 +279,7 @@ export function blocksArticleSections(
           node('BlocksArticleShare'),
         ],
       },
-      ({ puck, ...p }) => {
+      ({ puck, measure, ...p }) => {
         const view = viewOf(puck)
         if (!view && !isEditing(puck)) return null
         return (
@@ -261,7 +289,7 @@ export function blocksArticleSections(
               {...(p as unknown as BlocksSectionFrameProps)}
               as="section"
               slot="blocks-main-article"
-              className={ARTICLE.column}
+              className={measure === 'wider' ? ARTICLE.wider : ARTICLE.column}
             />
           </>
         )

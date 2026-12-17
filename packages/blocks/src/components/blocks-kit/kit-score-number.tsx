@@ -16,6 +16,7 @@ export default function KitScoreNumber({ value, className }: { value: string; cl
     if (!el || reduce) return
     let frame = 0
     const target = Number(value)
+    const decimals = value.split('.')[1]?.length ?? 0
     const watch = new IntersectionObserver(
       ([entry]) => {
         if (!entry?.isIntersecting) return
@@ -23,7 +24,7 @@ export default function KitScoreNumber({ value, className }: { value: string; cl
         const start = performance.now()
         const step = (now: number) => {
           const t = Math.min(1, (now - start) / TIME_MS)
-          el.textContent = t < 1 ? (target * (1 - (1 - t) ** 4)).toFixed(1) : value
+          el.textContent = t < 1 ? (target * (1 - (1 - t) ** 4)).toFixed(decimals) : value
           if (t < 1) frame = requestAnimationFrame(step)
         }
         frame = requestAnimationFrame(step)

@@ -8,7 +8,10 @@ import { BK, BUTTON } from './blocks-theme-styles'
 /** `squares`: the numbers as larger squares with arrows for Previous and Next. */
 export type PagingStyle = 'numbers' | 'button' | 'squares'
 
-type BlocksBrowsePagesProps = { view: BlocksBrowseView; look?: PagingStyle | undefined }
+type BlocksBrowsePagesProps = {
+  view: Pick<BlocksBrowseView, 'page' | 'pages' | 'pageHref'>
+  look?: PagingStyle | undefined
+}
 
 /** The pages to list: the first, the last and two either side of this one; 0 is a gap. */
 const pagesAround = (page: number, pages: number): number[] => {
@@ -21,7 +24,8 @@ const pagesAround = (page: number, pages: number): number[] => {
 }
 
 /** A page of the listing. */
-const pageLink = (view: BlocksBrowseView, n: number) => view.pageHref.replace('{page}', String(n))
+const pageLink = (view: Pick<BlocksBrowseView, 'pageHref'>, n: number) =>
+  view.pageHref.replace('{page}', String(n))
 
 /**
  * Paging: page numbers with Previous and Next, or one Load more button that opens the next page
