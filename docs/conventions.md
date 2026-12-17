@@ -226,9 +226,10 @@ the GPU work below showed up as choppy scrolling, menus and drawers (November 20
 ## UI polish
 
 Check these before calling a screen done, in the admin, the storefront and theme blocks. They come
-from two posts the owner picked on 16 Dec 2026
+from three posts the owner picked on 16 and 17 Dec 2026
 ([17 polish tips](https://www.instagram.com/p/Dg2mDu4Rx75/),
-[10 transitions](https://www.instagram.com/p/Dg_YniKNg2k/)), corrected where a tip was only half
+[10 transitions](https://www.instagram.com/p/Dg_YniKNg2k/),
+[10 UI/UX tips](https://www.instagram.com/p/DgOXXIOtR2O/)), corrected where a tip was only half
 right. The `ui-polish` sweep (`docs/guardrails.md`) checks the ones marked *checked*.
 
 ### Layout and type
@@ -274,6 +275,19 @@ right. The `ui-polish` sweep (`docs/guardrails.md`) checks the ones marked *chec
     `focus-within` on the box around a field. Tab through the screen once.
 16. **Every public page has its own title, description and share picture.** No framework default.
 
+### Speed and choices
+
+17. **Answer within 400ms.** A like, switch or filter shows its new state at once and is put back with
+    a message if the server refuses. Never for payments, stock, refunds or anything sent to a
+    customer: those show a loading state and wait for the real answer.
+18. **The more often something is used, the less it moves.** Arrowing through a menu, search results
+    and table rows change instantly. Save the movement for things seen rarely.
+19. **Big, close targets.** At least 2.75rem for touch, and the main button near what it acts on. Use
+    padding to enlarge a small icon's click area.
+20. **Fewer choices at once.** One main button per screen; group long lists and put rare options
+    behind "More". Do not hide what people need to decide, such as price, delivery or fees.
+21. **Dim what is behind a dialog.** Dimming is enough; a heavy blur is slow on cheap phones.
+
 ### Transitions
 
 Everything here also follows "Motion" and "Smooth UI" above: `transform`, `opacity` or `clip-path`,
@@ -283,6 +297,11 @@ under 300ms, and no movement under reduced motion.
 | --- | --- |
 | Menu grows from its button | Always. `motion-popup` already does it. |
 | Smooth movement | Aim for the screen's own rate, 60 fps or more. 24 fps is not a target. |
+| Success on a button | A tick and one soft pulse after a save that really worked, with the word "Saved". Never a loop. |
+| Card opens into its details | Grow the same card where it opens in place. A real new page stays a page. |
+| Icon swap (copy to tick) | Cross-fade with a small scale. Blur is optional, and only on the icon. |
+| End of a scroll list | Leave the phone's own bounce alone; do not build one. |
+| Picture reveal | A `clip-path` wipe, once, below the first screen. Never on the main product picture or a hero: it delays what people came to see. |
 | Switch | The knob may stretch a little while it slides and lands round (`scale`, not `width`). |
 | Tab pill | The marker glides between tabs: front edge first, back edge after. |
 | Skeleton to content | Fade into the content, at the same size, so nothing jumps. Never delay content that is ready for the effect. |
