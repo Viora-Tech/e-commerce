@@ -16,6 +16,7 @@ import {
   generateStructured,
 } from '@commerce/ai'
 import { aiJobItem, withStore } from '@commerce/db'
+import { logger } from '@commerce/observability/logging'
 import { and, eq } from 'drizzle-orm'
 import { claimNext, finishItem, type RunAiJobOptions, stopRun } from '../ai/job-steps'
 import { admitAiCall } from '../ai/quota'
@@ -136,7 +137,12 @@ export async function runCartSuggestions(opts: RunAiJobOptions): Promise<void> {
         expectedInput: cartSuggestionSharedTokens(input) + cartSuggestionPageTokens(input.product),
       }
       await finishItem(opts, item.id, { suggestion: measured })
-    } catch {
+    } catch (err) {
+      logger.warn('cart suggestions: a product failed', {
+        storeId: opts.storeId,
+        productId: item.productId,
+        error: err instanceof Error ? `${err.name}: ${err.message}` : String(err),
+      })
       await finishItem(opts, item.id, { error: 'AI could not finish this product.' })
     }
   }

@@ -20,7 +20,8 @@ import { creditMillisFor } from './plans'
 export const CART_SUGGESTIONS_MARKER = 'Task: pick what the cart offers next to a product'
 export const CART_SUGGESTIONS_FEATURE: AiFeature = 'bulkWriter'
 export const CART_SUGGESTIONS_TIER: ModelTier = 'fast'
-export const CART_SUGGESTIONS_MAX_OUTPUT_TOKENS = 900
+/** Room for the model's thinking, which counts towards it: 900 ended before the answer began. */
+export const CART_SUGGESTIONS_MAX_OUTPUT_TOKENS = 5_000
 /** Choosing, not writing: the same page should get the same picks. */
 export const CART_SUGGESTIONS_TEMPERATURE = 0.2
 
@@ -223,12 +224,12 @@ export function checkCartSuggestions(
 }
 
 /**
- * Characters per token, on the careful side: English runs near 4, and these prompts are full of
- * model names, numbers and short references, which take more tokens.
+ * Characters per token, as a real call counted them (17 Dec 2026, 259 products: 13,084 tokens).
+ * Plain English runs near 4; these prompts are model names, numbers and short references.
  */
-const CHARS_PER_TOKEN = 3.3
-/** A full answer (four picks, two left out, with the JSON around them) before any is measured. */
-export const CART_ANSWER_TOKENS = 320
+const CHARS_PER_TOKEN = 1.7
+/** What a real call wrote, its thinking included, before this store's own calls are measured. */
+export const CART_ANSWER_TOKENS = 2_000
 
 const tokens = (text: string) => Math.ceil(text.length / CHARS_PER_TOKEN)
 

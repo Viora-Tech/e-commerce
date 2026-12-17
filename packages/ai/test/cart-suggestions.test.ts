@@ -187,7 +187,7 @@ describe('the estimate', () => {
       cartSuggestionPageTokens({ ...input().product, description })
     expect(page('A long line about this mouse. '.repeat(60))).toBeGreaterThan(page('Short.') + 400)
     // However long the page is, only so much of it is sent.
-    expect(page('word '.repeat(50_000))).toBeLessThan(1_000)
+    expect(page('word '.repeat(50_000))).toBeLessThan(2_000)
     // 10,000 in at ₹8.50 and 400 out at ₹42.50 per million is ₹0.102: 1.02 credits.
     expect(cartSuggestionCreditMillis(10_000, 400)).toBe(1_020)
   })

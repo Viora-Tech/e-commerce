@@ -49,3 +49,12 @@ storefront cache triggers), a wider `ai_job.kind` check, the one-run index and t
   local copy of the shop, so AI may suggest it until then.
 - Run "Try on 5 products first" on the real model and read the picks. Only the mock has been used.
 - The local shop's cart drawer is not live; the page says so.
+
+## First real run (17 Dec, later)
+
+- All 5 products failed: Haiku 5.5 thinks by default and its thinking counts towards the output
+  limit, so 900 tokens ended before the answer began. The limit is now 5,000, and the writers
+  (5,000) and Ask AI (4,500) have the same room. A failed product now logs its error.
+- One real call: 13,084 tokens in, 1,923 out, about 2 credits. The estimate expected half of that;
+  it now uses the measured size (1.7 characters per token, 2,000 tokens out).
+- A call that ends without an answer costs tokens that are not counted in the store's credits.
