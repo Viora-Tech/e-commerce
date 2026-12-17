@@ -3,6 +3,7 @@ import { accountRouter } from './account'
 import { activityRouter } from './activity'
 import { activityLogRouter } from './activity-log'
 import { affiliatesRouter } from './affiliates'
+import { aftercareRouter } from './aftercare'
 import { aiRouter } from './ai'
 import { analyticsRouter } from './analytics'
 import { apiAccessRouter } from './api-access'
@@ -116,6 +117,7 @@ export const appRouter = {
   seo: seoRouter,
   orders: ordersRouter,
   returns: returnsRouter,
+  aftercare: aftercareRouter,
   shipments: shipmentsRouter,
   shipping: shippingRouter,
   payments: paymentsRouter,

@@ -63,6 +63,8 @@ export default [
       exchange: 'बदला गया',
       store_credit: 'स्टोर क्रेडिट',
       reship: 'फिर से भेजा',
+      repair: 'ठीक किया',
+      send_back: 'वैसा ही वापस भेजा',
       none: 'बिना कुछ दिए बंद',
     },
     requested: 'माँगा गया',

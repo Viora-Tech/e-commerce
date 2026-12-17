@@ -8,6 +8,7 @@ export const NAMESPACE_AREA: Record<string, ApiArea> = {
   reviews: 'products',
   orders: 'orders',
   returns: 'orders',
+  aftercare: 'orders',
   codRto: 'orders',
   shipments: 'orders',
   gstInvoices: 'orders',

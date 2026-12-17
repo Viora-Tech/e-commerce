@@ -31,7 +31,9 @@ type ReturnsListDialogsProps = {
 
 /** What a list row may do now, by the same rules as the return page's buttons. */
 export function listActions(r: Item) {
-  return returnActions({ ...r, restockedAt: null })
+  const can = returnActions({ ...r, restockedAt: null })
+  // Exchanges and claims are settled on their own page, not closed from the list.
+  return { ...can, resolve: can.resolve && (r.kind === 'return' || r.kind === 'rto') }
 }
 
 /**

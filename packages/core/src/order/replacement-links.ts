@@ -109,6 +109,14 @@ export async function replacementAfter(
   return other?.replacesOrderId === orderId ? made : null
 }
 
+/** The old item came back after its replacement went out: the saved link says so from today. */
+export async function markOldItemBack(ctx: StoreContext, newOrderId: string): Promise<void> {
+  await ctx.tx
+    .update(orderReplacement)
+    .set({ itemState: 'received', itemReceivedOn: sql`current_date`, updatedAt: new Date() })
+    .where(and(eq(orderReplacement.orderId, newOrderId), eq(orderReplacement.itemState, 'waiting')))
+}
+
 /** Every link this order is part of, oldest first: usually one, more for a chain. */
 export async function replacementFamily(
   ctx: StoreContext,

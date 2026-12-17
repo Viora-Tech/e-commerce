@@ -240,6 +240,21 @@ describe('returns router', () => {
       refundMethod: 'store_credit',
       exchanges: false,
       autoApprove: { enabled: false, reasons: ['damaged', 'wrong_item'], maxValuePaise: 0 },
+      // Off by default, with the defaults the owner agreed (17 Dec).
+      exchange: {
+        windowDays: 7,
+        freePerOrder: 1,
+        feePaise: 9900,
+        sendWhen: 'arrives',
+        holdDays: 7,
+      },
+      warranty: {
+        enabled: false,
+        length: 12,
+        unit: 'months',
+        askSerial: true,
+        proof: { photos: true, video: true, invoice: false },
+      },
     })
   })
 })

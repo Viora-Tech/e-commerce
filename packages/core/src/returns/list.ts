@@ -1,14 +1,28 @@
 /** SOURCE OF TRUTH: the admin Returns list — WHAT: return requests a page at a time by tab, search and the filter panel (reason, outcome, asked on), and the tab counts / WHY: the Returns page and its counts read one query, split from service.ts which owns every state change */
-import { customer, order, orderLine, returnRequest, returnRequestLine } from '@commerce/db'
+import {
+  brandClaim,
+  customer,
+  order,
+  orderLine,
+  returnRequest,
+  returnRequestLine,
+} from '@commerce/db'
 import { and, count, desc, eq, gte, ilike, inArray, lt, or, sql } from 'drizzle-orm'
 import type { StoreContext } from '../context'
-import { type ReturnReason, type ReturnResolution, type ReturnStatus, returnLabel } from './policy'
+import {
+  feeDue,
+  type ReturnKind,
+  type ReturnReason,
+  type ReturnResolution,
+  type ReturnStatus,
+  returnLabel,
+} from './policy'
 
 export type ReturnListFilter = {
   page?: number | undefined
   perPage?: number | undefined
   status?: ReturnStatus[] | undefined
-  kind?: 'return' | 'rto' | undefined
+  kind?: ReturnKind | undefined
   search?: string | undefined
   /** The filter panel: why it came back, how it was settled, when it was asked for. */
   reasons?: ReturnReason[] | undefined
@@ -55,12 +69,16 @@ export async function listReturns(ctx: StoreContext, filter: ReturnListFilter = 
         orderNumber: order.number,
         email: order.email,
         customerName: customer.name,
+        feePaise: returnRequest.feePaise,
+        feePaidAt: returnRequest.feePaidAt,
+        brandStatus: brandClaim.status,
         items: sql<number>`(select coalesce(sum(${returnRequestLine.quantity}), 0)::int from ${returnRequestLine} where ${returnRequestLine.returnRequestId} = ${returnRequest.id})`,
         valuePaise: sql<number>`(select coalesce(sum(${returnRequestLine.quantity} * ${orderLine.unitPricePaise}), 0)::int from ${returnRequestLine} join ${orderLine} on ${orderLine.id} = ${returnRequestLine.orderLineId} where ${returnRequestLine.returnRequestId} = ${returnRequest.id})`,
       })
       .from(returnRequest)
       .innerJoin(order, eq(order.id, returnRequest.orderId))
       .leftJoin(customer, eq(customer.id, order.customerId))
+      .leftJoin(brandClaim, eq(brandClaim.returnRequestId, returnRequest.id))
       .where(where)
       .orderBy(desc(returnRequest.requestedAt))
       .limit(perPage)
@@ -73,8 +91,10 @@ export async function listReturns(ctx: StoreContext, filter: ReturnListFilter = 
       .where(where),
   ])
   return {
-    items: rows.map((r) => ({
+    items: rows.map(({ feePaise, feePaidAt, brandStatus, ...r }) => ({
       ...r,
+      /** What holds an approved exchange or claim up, shown instead of its plain status. */
+      waitingFor: waitingFor({ ...r, feePaise, feePaidAt, brandStatus }),
       label: returnLabel(r.number),
       items: Number(r.items),
       valuePaise: Number(r.valuePaise),
@@ -83,6 +103,20 @@ export async function listReturns(ctx: StoreContext, filter: ReturnListFilter = 
     page,
     perPage,
   }
+}
+
+const ENDED: readonly ReturnStatus[] = ['resolved', 'rejected', 'cancelled']
+
+function waitingFor(r: {
+  kind: ReturnKind
+  status: ReturnStatus
+  feePaise: number | null
+  feePaidAt: Date | null
+  brandStatus: string | null
+}): 'payment' | 'brand' | null {
+  if (r.status === 'cancelled' || r.status === 'rejected') return null
+  if (r.status !== 'requested' && !ENDED.includes(r.status) && feeDue(r)) return 'payment'
+  return r.status === 'received' && r.brandStatus === 'waiting' ? 'brand' : null
 }
 
 /** Counts for the Returns tabs. */
@@ -100,6 +134,9 @@ export async function returnCounts(ctx: StoreContext) {
     inProgress: sum((r) => r.status === 'approved' || r.status === 'in_transit'),
     received: sum((r) => r.status === 'received'),
     rto: sum((r) => r.kind === 'rto'),
+    return: sum((r) => r.kind === 'return'),
+    exchange: sum((r) => r.kind === 'exchange'),
+    warranty: sum((r) => r.kind === 'warranty'),
     /** RTO parcels back with the merchant, waiting for restock and a refund or re-ship. */
     rtoOpen: sum((r) => r.kind === 'rto' && r.status === 'received'),
   }

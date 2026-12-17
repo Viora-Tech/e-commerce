@@ -1,4 +1,4 @@
-import { order, orderLine, type StoreTx, store } from '@commerce/db'
+import { order, orderLine, returnRequest, type StoreTx, store } from '@commerce/db'
 import {
   counterYear,
   type DocumentSnapshot,
@@ -83,6 +83,25 @@ export async function isCancelledOrder(tx: StoreTx, orderId: string): Promise<bo
   return o?.status === 'cancelled'
 }
 
+/**
+ * The free order that sends the new item of an exchange or a warranty claim (Orders → Returns).
+ * Whether it needs a GST paper is the owner's accountant's call, so none is queued by itself;
+ * staff can still add it by hand. (An exchange draft made from an ordinary return is unchanged.)
+ */
+export async function isExchangeOrder(tx: StoreTx, orderId: string): Promise<boolean> {
+  const [r] = await tx
+    .select({ id: returnRequest.id })
+    .from(returnRequest)
+    .where(
+      and(
+        eq(returnRequest.exchangeOrderId, orderId),
+        inArray(returnRequest.kind, ['exchange', 'warranty']),
+      ),
+    )
+    .limit(1)
+  return r !== undefined
+}
+
 const CANCELLED_ORDER_MESSAGE =
   'This order is cancelled, so nothing was supplied and it gets no GST invoice.'
 
@@ -125,6 +144,7 @@ export async function enqueueOrderParcels(
     if (reason === 'manual') throw new InvoiceError('invalid', CANCELLED_ORDER_MESSAGE)
     return []
   }
+  if (reason !== 'manual' && (await isExchangeOrder(tx, orderId))) return []
   const settings = await loadSettings(tx, storeId)
   if (await soldOnlyGiftCards(tx, orderId)) {
     if (reason === 'manual') {

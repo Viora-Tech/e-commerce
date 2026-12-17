@@ -12,6 +12,8 @@ type ChoiceCardProps = {
   disabled?: boolean
   /** Shows a check at the right edge of the chosen card (`row` layout). */
   showCheck?: boolean
+  /** `danger`: the label and icon in red, for the choice that says no. */
+  tone?: 'default' | 'danger'
 }
 
 const BASE =
@@ -30,6 +32,7 @@ export default function ChoiceCard({
   layout,
   disabled,
   showCheck = false,
+  tone = 'default',
 }: ChoiceCardProps) {
   // Render logic
   const state = selected
@@ -50,11 +53,11 @@ export default function ChoiceCard({
     >
       {Icon ? (
         <Icon
-          className={`size-6 shrink-0 ${selected ? 'text-primary' : 'text-muted-foreground'}`}
+          className={`size-6 shrink-0 ${tone === 'danger' ? 'text-danger' : selected ? 'text-primary' : 'text-muted-foreground'}`}
         />
       ) : null}
       <span className={`flex flex-col gap-0.5 ${showCheck ? 'min-w-0 flex-1' : ''}`}>
-        <span className="font-medium">{label}</span>
+        <span className={`font-medium ${tone === 'danger' ? 'text-danger' : ''}`}>{label}</span>
         {description ? (
           <span className="text-caption text-muted-foreground">{description}</span>
         ) : null}

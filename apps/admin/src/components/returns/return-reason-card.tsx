@@ -5,10 +5,14 @@ import { returnDetailContent, returnRulesContent, returnsContent } from '@/data/
 import { useCopy } from '@/hooks/use-copy'
 import type { ReturnDetail } from './return-types'
 
-type ReturnReasonCardProps = { detail: ReturnDetail }
+type ReturnReasonCardProps = {
+  detail: ReturnDetail
+  /** What an exchange asks for, in one line; replaces "Wants an exchange" and its list. */
+  askedFor?: string
+}
 
 /** The customer's side: reason, note and photos. */
-export default function ReturnReasonCard({ detail: r }: ReturnReasonCardProps) {
+export default function ReturnReasonCard({ detail: r, askedFor }: ReturnReasonCardProps) {
   // Hooks
   const returnsCopy = useCopy(returnsContent)
   const returnRulesCopy = useCopy(returnRulesContent)
@@ -33,8 +37,8 @@ export default function ReturnReasonCard({ detail: r }: ReturnReasonCardProps) {
             { label: copy.reasonLabel, value: reason },
             {
               label: copy.wantsLabel,
-              hidden: !wants,
-              value: (
+              hidden: !wants && !askedFor,
+              value: askedFor ?? (
                 <span className="flex flex-col">
                   <span>{wants}</span>
                   {swaps.map((s) => (

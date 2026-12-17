@@ -28,6 +28,8 @@ type ReturnFormProps = {
   reasons: string[]
   /** The store takes exchanges for another variant. */
   exchanges: boolean
+  /** Swaps have their own form, so the line asking for one in the note is left out. */
+  hasSwapForm?: boolean
 }
 
 const copy = returnsContent.form
@@ -39,6 +41,7 @@ export default function ReturnForm({
   lines,
   reasons,
   exchanges,
+  hasSwapForm = false,
 }: ReturnFormProps) {
   // Hooks
   const [pending, start] = useTransition()
@@ -186,7 +189,9 @@ export default function ReturnForm({
             disabled={pending}
             onChange={(e) => setNote(e.target.value)}
           />
-          {exchanges ? null : <span className="text-small text-muted">{copy.exchangeNote}</span>}
+          {exchanges || hasSwapForm ? null : (
+            <span className="text-small text-muted">{copy.exchangeNote}</span>
+          )}
         </label>
       </fieldset>
 

@@ -286,6 +286,10 @@ export const STOREFRONT_CACHE_EXEMPT: Record<string, string> = {
   refund: SHOPPER,
   return_request: SHOPPER,
   return_request_line: SHOPPER,
+  // Exchanges and warranty (0304): what the shop asked of a brand, shown only in the admin.
+  brand_claim: ADMIN,
+  // Warranty lengths (0304): read only by the signed-in order and claim pages, never cached.
+  warranty_rule: 'read only by the shopper account pages, which are per shopper and never cached',
   review_request: SHOPPER,
   role: ADMIN,
   role_approval: ADMIN,

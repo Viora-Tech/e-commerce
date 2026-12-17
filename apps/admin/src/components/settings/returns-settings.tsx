@@ -1,7 +1,7 @@
 'use client'
 
 import { RETURN_REASONS, type ReturnPolicy, type ReturnReason } from '@commerce/core/returns'
-import { ArrowLeftRight, ClipboardList, CreditCard, RotateCcw } from '@commerce/ui/icons'
+import { CheckIcon, ClipboardList, CreditCard, RotateCcw } from '@commerce/ui/icons'
 import { Input } from '@commerce/ui/shadcn/input'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -18,6 +18,7 @@ import { useCopy } from '@/hooks/use-copy'
 import { useLoad } from '@/hooks/use-load'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
+import ExchangeSettingsCard from './exchange-settings-card'
 import ReturnCustomReasons from './return-custom-reasons'
 import ReturnsRulesCard from './returns-rules-card'
 import SettingsCard from './settings-card'
@@ -25,6 +26,7 @@ import SettingsDrill from './settings-drill'
 import SettingsDrillPanel from './settings-drill-panel'
 import SettingsRow from './settings-row'
 import SettingsSectionsHome from './settings-sections-home'
+import WarrantySettingsCard from './warranty-settings-card'
 
 const clampDays = (raw: string): number => {
   const n = Math.round(Number(raw))
@@ -33,7 +35,8 @@ const clampDays = (raw: string): number => {
 
 /**
  * Settings → Returns, Shopify-style (#147): rows for online requests (window, auto restock), the
- * reasons, exchanges and auto-approval, and the refund default, each opening in place.
+ * reasons, auto-approval and the refund default, each opening in place, with the Exchanges and
+ * Warranty claims cards between them on the first screen (owner, 17 Dec 2026).
  */
 export default function ReturnsSettings() {
   // Hooks
@@ -88,11 +91,6 @@ export default function ReturnsSettings() {
   // Render logic
   const dirty = form !== null && saved !== null && JSON.stringify(form) !== saved
   const r = rowsCopy.returns
-  const rules = form
-    ? [form.exchanges ? r.exchanges : null, form.autoApprove.enabled ? r.autoApprove : null]
-        .filter(Boolean)
-        .join(', ')
-    : ''
   const rows = form
     ? [
         {
@@ -108,7 +106,11 @@ export default function ReturnsSettings() {
             RETURN_REASONS.length + form.customReasons.length,
           ),
         },
-        { id: 'rules', title: r.rules, value: rules || rowsCopy.off },
+        {
+          id: 'rules',
+          title: r.autoApprove,
+          value: form.autoApprove.enabled ? rowsCopy.on : rowsCopy.off,
+        },
         {
           id: 'refund',
           title: r.refund,
@@ -118,53 +120,61 @@ export default function ReturnsSettings() {
     : []
 
   const value: Record<string, string> = Object.fromEntries(rows.map((row) => [row.id, row.value]))
-  const home = (
-    <SettingsSectionsHome
-      sections={[
-        {
-          id: 'returns-rules',
-          heading: r.rulesHeading,
-          description: r.rulesHeadingHint,
-          rows: [
-            {
-              id: 'requests',
-              icon: <RotateCcw />,
-              title: r.requests,
-              hint: r.requestsHint,
-              value: value.requests,
-            },
-            {
-              id: 'reasons',
-              icon: <ClipboardList />,
-              title: r.reasons,
-              hint: r.reasonsHint,
-              value: value.reasons,
-            },
-            {
-              id: 'rules',
-              icon: <ArrowLeftRight />,
-              title: r.rules,
-              hint: r.rulesHint,
-              value: value.rules,
-            },
-          ],
-        },
-        {
-          id: 'returns-refunds',
-          heading: r.refundHeading,
-          rows: [
-            {
-              id: 'refund',
-              icon: <CreditCard />,
-              title: r.refund,
-              hint: r.refundHint,
-              value: value.refund,
-            },
-          ],
-        },
-      ]}
-    />
-  )
+  const home = form ? (
+    <div className="flex flex-col gap-6">
+      <SettingsSectionsHome
+        sections={[
+          {
+            id: 'returns-rules',
+            heading: r.rulesHeading,
+            description: r.rulesHeadingHint,
+            rows: [
+              {
+                id: 'requests',
+                icon: <RotateCcw />,
+                title: r.requests,
+                hint: r.requestsHint,
+                value: value.requests,
+              },
+              {
+                id: 'reasons',
+                icon: <ClipboardList />,
+                title: r.reasons,
+                hint: r.reasonsHint,
+                value: value.reasons,
+              },
+              {
+                id: 'rules',
+                icon: <CheckIcon />,
+                title: r.autoApprove,
+                hint: r.autoApproveHint,
+                value: value.rules,
+              },
+            ],
+          },
+        ]}
+      />
+      <ExchangeSettingsCard policy={form} onPatch={patch} />
+      <WarrantySettingsCard policy={form} onPatch={patch} />
+      <SettingsSectionsHome
+        sections={[
+          {
+            id: 'returns-refunds',
+            heading: r.refundHeading,
+            rows: [
+              {
+                id: 'refund',
+                icon: <CreditCard />,
+                title: r.refund,
+                hint: r.refundHint,
+                value: value.refund,
+              },
+            ],
+          },
+        ]}
+      />
+    </div>
+  ) : null
 
   return (
     <div className="flex flex-col gap-4">

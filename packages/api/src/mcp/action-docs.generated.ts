@@ -82,6 +82,32 @@ export const ACTION_DOCS: Record<string, string> = {
     "Gives an affiliate their own default rate, or (null) back to the program's.",
   'affiliates.trend':
     'Sales, commission and clicks per week or month (last 12), with the products affiliates sell most.',
+  'aftercare.answerBrandClaim':
+    "Save the brand's answer; an approved credit joins the two orders' profit.",
+  'aftercare.answerOffer': 'The customer answered the offer by phone or chat.',
+  'aftercare.askBrandAgain':
+    'Ask the brand again: the claim waits from today and its old answer is cleared.',
+  'aftercare.createClaim': 'Open a warranty claim for a customer who asked by phone or chat.',
+  'aftercare.deleteWarrantyRule':
+    'Remove a warranty length: those items get the usual warranty again.',
+  'aftercare.get':
+    'One exchange or warranty claim: the swap, the held item, cover, the test and GST facts.',
+  'aftercare.getClaimOrder':
+    'An order\'s items with their warranty end dates, for the "Create claim" page.',
+  'aftercare.holdLonger': "Keep the new item off sale for the shop's hold days from today.",
+  'aftercare.listBrandClaims': 'Claims sent to a brand with no answer yet, the longest wait first.',
+  'aftercare.listWarrantyRules':
+    'Settings: warranty length by product or brand, and the brands the shop sells.',
+  'aftercare.offer':
+    'The wanted size sold out: offer another size, waiting for stock, store credit or a refund.',
+  'aftercare.repair': 'Repair a claimed item, free or for a price the customer pays first.',
+  'aftercare.saveTest': 'Save what staff found when they tested a claimed item.',
+  'aftercare.saveWarrantyRule': 'Add or change the warranty length of one brand or one product.',
+  'aftercare.sendBrandClaim': 'Note that a faulty item was claimed from its brand.',
+  'aftercare.sendItemBack': 'Note that a claimed item is on its way back to the customer.',
+  'aftercare.sendNewItem': 'Make the free order for the new item, linked to the old order.',
+  'aftercare.settleFee': 'Note that the exchange fee or repair price was paid, or let it go.',
+  'aftercare.summary': "Which kinds the shop takes, and how many claims wait for a brand's answer.",
   'ai.action': 'One AI action with its card, for "Open approval" from the MCP & API activity log.',
   'ai.activity': 'Settings → AI → Activity: every AI action in the store, newest first.',
   'ai.applyBulk': 'Applies the reviewed suggestions to products; logged in Activity with an undo.',

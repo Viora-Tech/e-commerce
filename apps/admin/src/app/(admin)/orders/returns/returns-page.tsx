@@ -1,13 +1,15 @@
 'use client'
 
-import { AppWindow, CancelCircle, CheckIcon, PackageOpen, Settings } from '@commerce/ui/icons'
+import type { ReturnKind } from '@commerce/core/returns'
+import { AppWindow, CancelCircle, CheckIcon, PackageOpen } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { useRouter } from 'next/navigation'
 import { parseAsInteger, parseAsString, parseAsStringLiteral, useQueryStates } from 'nuqs'
 import { Suspense, useEffect, useRef, useState } from 'react'
-import Link from '@/components/layout/link'
 import ProoflyListPage from '@/components/layout/proofly-list-page'
 import { returnColumns } from '@/components/returns/return-columns'
+import ReturnKindTabs from '@/components/returns/return-kind-tabs'
+import ReturnsHeaderActions from '@/components/returns/returns-header-actions'
 import ReturnsListDialogs, {
   listActions,
   type ReturnsListRequest,
@@ -15,12 +17,18 @@ import ReturnsListDialogs, {
 import ResourceTable from '@/components/table/resource-table'
 import RowMenu from '@/components/table/row-menu'
 import ViewSelect from '@/components/table/view-select'
+import { aftercareListContent } from '@/data/aftercare'
 import { returnFiltersContent } from '@/data/order-list-filters'
 import { returnDetailContent, returnListActionsContent, returnsContent } from '@/data/returns'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { type ListQuery, sameListQuery } from '@/lib/list-query'
-import { RETURN_LIST_FILTERS, type ReturnListFilter, returnListFilter } from '@/lib/return-filter'
+import {
+  RETURN_KIND_TABS,
+  RETURN_LIST_FILTERS,
+  type ReturnListFilter,
+  returnListFilter,
+} from '@/lib/return-filter'
 import {
   CLEAR_RETURN_FILTERS,
   hasReturnFilters,
@@ -35,20 +43,26 @@ import { parseRowsPerPage } from '@/lib/rows-per-page'
 type ListResult = Awaited<ReturnType<typeof api.returns.list>>
 type Item = ListResult['items'][number]
 type Counts = Awaited<ReturnType<typeof api.returns.counts>>
+type Summary = Awaited<ReturnType<typeof api.aftercare.summary>>
 
 type ReturnsInitial = {
   query: ListQuery<ReturnListFilter>
+  kind: ReturnKind | null
   perPage: number
   result: ListResult
   counts: Counts
+  aftercare: Summary
 }
 
-function fetchReturns(q: ListQuery<ReturnListFilter> & ReturnFilters, perPage: number) {
+type Query = ListQuery<ReturnListFilter> & ReturnFilters & { kind: ReturnKind | null }
+
+function fetchReturns(q: Query, perPage: number) {
   return api.returns.list({
     page: q.page,
     perPage,
     search: q.query || undefined,
     ...returnListFilter(q.status),
+    ...(q.kind ? { kind: q.kind } : {}),
     ...returnFilterInput(q),
   })
 }
@@ -56,6 +70,7 @@ function fetchReturns(q: ListQuery<ReturnListFilter> & ReturnFilters, perPage: n
 function ReturnsContent({ initial }: { initial: ReturnsInitial }) {
   // Hooks
   const copy = useCopy(returnsContent)
+  const kinds = useCopy(aftercareListContent)
   const detail = useCopy(returnDetailContent)
   const actions = useCopy(returnListActionsContent)
   const filterCopy = useCopy(returnFiltersContent)
@@ -66,6 +81,7 @@ function ReturnsContent({ initial }: { initial: ReturnsInitial }) {
       query: parseAsString.withDefault(''),
       page: parseAsInteger.withDefault(1),
       status: parseAsStringLiteral(RETURN_LIST_FILTERS),
+      kind: parseAsStringLiteral(RETURN_KIND_TABS),
       perPage: parseAsInteger.withDefault(initial.perPage),
       ...RETURN_FILTER_PARAMS,
     },
@@ -87,6 +103,7 @@ function ReturnsContent({ initial }: { initial: ReturnsInitial }) {
     if (
       firstRun &&
       size === initial.perPage &&
+      q.kind === initial.kind &&
       !hasReturnFilters(q) &&
       sameListQuery({ page: q.page, query: q.query, status: q.status }, initial.query)
     )
@@ -103,7 +120,7 @@ function ReturnsContent({ initial }: { initial: ReturnsInitial }) {
     return () => {
       cancelled = true
     }
-  }, [q, initial.query, initial.perPage])
+  }, [q, initial.query, initial.kind, initial.perPage])
 
   // Helpers
   const reload = async () => {
@@ -123,7 +140,7 @@ function ReturnsContent({ initial }: { initial: ReturnsInitial }) {
   }
 
   // Render logic
-  const { page, query, status } = q
+  const { page, query, status, kind } = q
   const perPage = parseRowsPerPage(q.perPage)
   const groups = returnFilterGroups(q, filterCopy, (patch) => setQ({ ...patch, page: 1 }))
   const c = initial.counts
@@ -135,25 +152,39 @@ function ReturnsContent({ initial }: { initial: ReturnsInitial }) {
     rto: c.rto,
   }
 
+  // With exchanges and warranty claims off (and none on record) the page is the plain Returns list.
+  const a = initial.aftercare
+  const showKinds = a.exchanges || a.warranty || c.exchange > 0 || c.warranty > 0
+  const views = showKinds ? RETURN_LIST_FILTERS.filter((s) => s !== 'rto') : RETURN_LIST_FILTERS
+  const empty =
+    kind === 'warranty'
+      ? { heading: kinds.emptyWarranty, body: kinds.emptyWarrantyBody[a.warranty ? 'on' : 'off'] }
+      : kind === 'exchange'
+        ? {
+            heading: kinds.emptyExchange,
+            body: kinds.emptyExchangeBody[a.exchanges ? 'on' : 'off'],
+          }
+        : { heading: copy.empty, body: copy.subtitle }
+
   return (
     <ProoflyListPage
       title={copy.title}
-      summary={c.requested > 0 ? copy.needDecision(c.requested) : copy.subtitle}
-      actions={
-        <Button
-          variant="outline"
-          render={<Link href={routes.settings.returns()} />}
-          nativeButton={false}
-        >
-          <Settings aria-hidden="true" />
-          {copy.rules}
-        </Button>
+      summary={
+        c.requested > 0
+          ? copy.needDecision(c.requested)
+          : showKinds
+            ? kinds.nothingToDecide
+            : copy.subtitle
       }
+      actions={<ReturnsHeaderActions waitingBrands={a.waitingBrands} claims={a.warranty} />}
     >
+      {showKinds ? (
+        <ReturnKindTabs value={kind} counts={c} onChange={(k) => setQ({ kind: k, page: 1 })} />
+      ) : null}
       <ResourceTable
         fill
         resourceName={copy.resource}
-        columns={returnColumns(copy, fmt)}
+        columns={returnColumns(copy, kinds, fmt)}
         items={items}
         getId={(r) => r.id}
         href={(r) => routes.orders.returnDetail(r.id)}
@@ -227,7 +258,7 @@ function ReturnsContent({ initial }: { initial: ReturnsInitial }) {
             formatCount={fmt.number}
             options={[
               { value: null, label: copy.tabs.all, count: c.all },
-              ...RETURN_LIST_FILTERS.map((s) => ({
+              ...views.map((s) => ({
                 value: s,
                 label: copy.tabs[s],
                 ...(counts[s] !== undefined ? { count: counts[s] } : {}),
@@ -240,7 +271,7 @@ function ReturnsContent({ initial }: { initial: ReturnsInitial }) {
         total={total}
         onPageChange={(page) => setQ({ page })}
         onPerPageChange={(n) => setQ({ perPage: n, page: 1 })}
-        empty={{ heading: copy.empty, body: copy.subtitle }}
+        empty={empty}
       />
       <ReturnsListDialogs
         request={request}

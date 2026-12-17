@@ -16,7 +16,7 @@ type ReturnsRulesCardProps = {
 
 const RUPEE = 100
 
-/** Settings → Returns: exchanges for another variant, and the auto-approve rule. */
+/** Settings → Returns: the auto-approve rule. */
 export default function ReturnsRulesCard({ policy, onPatch }: ReturnsRulesCardProps) {
   // Hooks
   const copy = useCopy(returnRulesContent)
@@ -37,67 +37,53 @@ export default function ReturnsRulesCard({ policy, onPatch }: ReturnsRulesCardPr
   const auto = policy.autoApprove
 
   return (
-    <>
-      <SettingsCard title={copy.exchangesTitle}>
-        <SwitchRow
-          id="returns-exchanges"
-          label={copy.exchanges}
-          description={copy.exchangesHint}
-          checked={policy.exchanges}
-          onChange={(exchanges) => onPatch({ exchanges })}
-          weight="semibold"
-          divided
-        />
-      </SettingsCard>
-
-      <SettingsCard title={copy.autoTitle} description={copy.autoDescription}>
-        <SwitchRow
-          id="returns-auto"
-          label={copy.auto}
-          checked={auto.enabled}
-          onChange={(enabled) => patchAuto({ enabled })}
-          weight="semibold"
-          divided
-        />
-        {auto.enabled ? (
-          <>
-            <SettingsRow
-              label={copy.autoMax}
-              description={copy.autoMaxHint}
-              htmlFor="returns-auto-max"
-            >
-              <Input
-                size="lg"
-                id="returns-auto-max"
-                type="number"
-                inputMode="numeric"
-                min="0"
-                className="w-32"
-                value={auto.maxValuePaise / RUPEE}
-                onChange={(e) =>
-                  patchAuto({ maxValuePaise: Math.max(0, parseRupees(e.target.value) ?? 0) })
-                }
-              />
-            </SettingsRow>
-            <SettingsRow label={copy.autoReasons}>
-              <div className="flex flex-col">
-                {policy.reasons.map((code) => (
-                  <SwitchRow
-                    key={code}
-                    id={`auto-reason-${code}`}
-                    label={labels.reasons[code]}
-                    checked={auto.reasons.includes(code)}
-                    onChange={(on) => handleReason(code, on)}
-                    className="py-3"
-                    weight="semibold"
-                    divided
-                  />
-                ))}
-              </div>
-            </SettingsRow>
-          </>
-        ) : null}
-      </SettingsCard>
-    </>
+    <SettingsCard title={copy.autoTitle} description={copy.autoDescription}>
+      <SwitchRow
+        id="returns-auto"
+        label={copy.auto}
+        checked={auto.enabled}
+        onChange={(enabled) => patchAuto({ enabled })}
+        weight="semibold"
+        divided
+      />
+      {auto.enabled ? (
+        <>
+          <SettingsRow
+            label={copy.autoMax}
+            description={copy.autoMaxHint}
+            htmlFor="returns-auto-max"
+          >
+            <Input
+              size="lg"
+              id="returns-auto-max"
+              type="number"
+              inputMode="numeric"
+              min="0"
+              className="w-32"
+              value={auto.maxValuePaise / RUPEE}
+              onChange={(e) =>
+                patchAuto({ maxValuePaise: Math.max(0, parseRupees(e.target.value) ?? 0) })
+              }
+            />
+          </SettingsRow>
+          <SettingsRow label={copy.autoReasons}>
+            <div className="flex flex-col">
+              {policy.reasons.map((code) => (
+                <SwitchRow
+                  key={code}
+                  id={`auto-reason-${code}`}
+                  label={labels.reasons[code]}
+                  checked={auto.reasons.includes(code)}
+                  onChange={(on) => handleReason(code, on)}
+                  className="py-3"
+                  weight="semibold"
+                  divided
+                />
+              ))}
+            </div>
+          </SettingsRow>
+        </>
+      ) : null}
+    </SettingsCard>
   )
 }

@@ -206,13 +206,25 @@ export async function anonymiseCustomer(
     await tx.update(notification).set({ to: ERASED }).where(inArray(notification.orderId, orderIds))
     // Returns: the shopper's note and their photos (rows and files).
     const returns = await tx
-      .select({ photos: returnRequest.photos })
+      .select({
+        photos: returnRequest.photos,
+        videoUrl: returnRequest.videoUrl,
+        addressId: returnRequest.addressId,
+      })
       .from(returnRequest)
       .where(inArray(returnRequest.orderId, orderIds))
-    photoUrls.push(...returns.flatMap((r) => r.photos))
+    photoUrls.push(...returns.flatMap((r) => [...r.photos, ...(r.videoUrl ? [r.videoUrl] : [])]))
+    // An address picked for an exchange or claim is a snapshot like the order's own.
+    const pickupIds = returns.flatMap((r) => r.addressId ?? [])
+    if (pickupIds.length > 0) {
+      await tx
+        .update(address)
+        .set({ name: ERASED, line1: ERASED, line2: null, phone: '' })
+        .where(inArray(address.id, pickupIds))
+    }
     await tx
       .update(returnRequest)
-      .set({ customerNote: null, photos: [] })
+      .set({ customerNote: null, photos: [], videoUrl: null, serialNumber: null })
       .where(inArray(returnRequest.orderId, orderIds))
     // Courier tracking and webhook payloads may carry the consignee's name, phone and
     // address; the merchant keeps only each scan's status and time.

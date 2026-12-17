@@ -29,6 +29,7 @@ vi.mock('@commerce/db', async (importOriginal) => ({
   storesWithUnpaidOnlineOrders: async () => [STORE],
   storesWithOpenCheckoutDrafts: async () => [STORE],
   storesWithExpiredDraftHolds: async () => [],
+  storesWithExpiredExchangeHolds: async () => [],
   storesWithPayOnlineRequests: async () => [],
   storesWithPendingCodChecks: async () => [],
   storesWithPendingManualOrders: async () => [],

@@ -10,6 +10,8 @@ import affiliateFilters from './affiliate-filters'
 import affiliatePortalDomain from './affiliate-portal-domain'
 import affiliates from './affiliates'
 import affiliatesLayout from './affiliates-layout'
+import aftercare from './aftercare'
+import aftercareSettings from './aftercare-settings'
 import agentReadiness from './agent-readiness'
 import agenticHome from './agentic-home'
 import ai from './ai'
@@ -246,6 +248,7 @@ import themesPage from './themes-page'
 import umami from './umami'
 import variantBox from './variant-box'
 import variantPage from './variant-page'
+import warrantyClaims from './warranty-claims'
 import whatsappApp from './whatsapp-app'
 import whatsappChat from './whatsapp-chat'
 import whatsappHome from './whatsapp-home'
@@ -263,6 +266,8 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...activityLog,
   ...account,
   ...addTracking,
+  ...aftercare,
+  ...aftercareSettings,
   ...affiliates,
   ...affiliatesLayout,
   ...affiliateCreatives,
@@ -436,6 +441,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...variantBox,
   ...madeFromItems,
   ...variantPage,
+  ...warrantyClaims,
   ...preorders,
   ...productPage,
   ...products,

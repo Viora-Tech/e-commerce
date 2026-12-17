@@ -1,5 +1,10 @@
 /** SOURCE OF TRUTH: affiliate commissions — WHAT: which affiliate an order earns for, the hold, approval with TDS, reversals / WHY: order events (paid, delivered, cancelled, RTO, refund) all land here */
-import { insertOutboxEvent, ORDER_EDIT_REFUND_REASON, phoneBlindIndex } from '@commerce/core'
+import {
+  insertOutboxEvent,
+  ORDER_EDIT_REFUND_REASON,
+  phoneBlindIndex,
+  swappedNotReturned,
+} from '@commerce/core'
 import {
   address,
   collectionProduct,
@@ -392,7 +397,9 @@ export async function approveDueCommissions(
       })
       .from(order)
       .where(eq(order.id, c.orderId))
-    const late = o ? lateReversal(o) : 'cancelled'
+    const reason = o ? lateReversal(o) : 'cancelled'
+    // Swapped for another size: the sale stands, and so does its commission.
+    const late = reason === 'rto' && (await swappedNotReturned({ tx }, c.orderId)) ? null : reason
     if (late) {
       if (await reverseCommission(tx, storeId, c.orderId, late)) counts.reversed++
       continue

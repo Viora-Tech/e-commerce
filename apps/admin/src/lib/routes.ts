@@ -96,6 +96,9 @@ export const routes = {
     shipmentWeightDisputes: () => '/orders/shipments/weight-disputes',
     returns: () => '/orders/returns',
     returnDetail: (returnId: string) => `/orders/returns/${id(returnId)}`,
+    /** Warranty claims waiting for a brand's answer. */
+    brandClaims: () => '/orders/returns/brand-claims',
+    newWarrantyClaim: () => '/orders/returns/new-claim',
   },
 
   products: {
@@ -382,6 +385,8 @@ export const routes = {
     /** One kind of record's extra fields (`products`, `blog-posts`, `store`…). */
     customDataOwner: (slug: string) => `/settings/custom-data/${id(slug)}`,
     returns: () => '/settings/returns',
+    /** How long each brand's or product's warranty runs. */
+    warrantyLength: () => '/settings/returns/warranty',
     /** Settings › Printed documents: the packing slip, pick list and invoice templates. */
     templates: () => '/settings/templates',
     template: (kind: string) => `/settings/templates/${id(kind)}`,

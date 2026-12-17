@@ -289,6 +289,7 @@ const NAMESPACE_TABLE: Record<string, string> = {
   redirects: 'url_redirect',
   orders: 'order',
   returns: 'return_request',
+  aftercare: 'return_request',
   shipments: 'shipment',
   'shipping.zones': 'shipping_zone',
   customerPrivacy: 'data_request',
@@ -357,6 +358,7 @@ const NAME_HINTS: [RegExp, string][] = [
   [/[Ss]egment/, 'customer_segment'],
   [/Address/, 'customer_address'],
   [/Role$/, 'role'],
+  [/WarrantyRule$/, 'warranty_rule'],
   [/Location$/, 'location'],
 ]
 

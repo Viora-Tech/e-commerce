@@ -14,6 +14,8 @@ type ReturnsCardProps = {
   timeZone: string
   /** Set right after the shopper sent a request. */
   justSent: boolean
+  /** Only the returns so far: another card asks "Something not right?". */
+  listOnly?: boolean
 }
 
 const copy = returnsContent.card
@@ -63,7 +65,13 @@ const tone = (r: Shopper) =>
       : 'neutral'
 
 /** The order page's returns section: the window, a start button, and every return so far. */
-export default function ReturnsCard({ state, orderNumber, timeZone, justSent }: ReturnsCardProps) {
+export default function ReturnsCard({
+  state,
+  orderNumber,
+  timeZone,
+  justSent,
+  listOnly = false,
+}: ReturnsCardProps) {
   // Render logic
   // RTO tasks are the shop's business; shoppers only see their own requests.
   const returns = state.returns.filter((r) => r.kind === 'return')
@@ -78,8 +86,10 @@ export default function ReturnsCard({ state, orderNumber, timeZone, justSent }: 
           {copy.sent}
         </p>
       ) : null}
-      <p className="text-[0.9375rem] text-ck-muted">{windowLine(state, timeZone)}</p>
-      {state.eligibility.open ? (
+      {listOnly ? null : (
+        <p className="text-[0.9375rem] text-ck-muted">{windowLine(state, timeZone)}</p>
+      )}
+      {state.eligibility.open && !listOnly ? (
         <Link
           href={`/account/orders/${orderNumber}/return`}
           className={`${CK_BUTTON_PRIMARY} h-12! sm:w-auto! sm:self-start`}

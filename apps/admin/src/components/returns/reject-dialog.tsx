@@ -15,17 +15,27 @@ import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
 
+/** An exchange or a claim says what it is instead of "return". */
+export type RejectWords = { title: string; confirm: string; placeholder: string }
+
 type RejectDialogProps = {
   returnId: string
+  words?: RejectWords | undefined
   open: boolean
   onClose: () => void
   onDone: () => void
 }
 
 /** Decline with a reason the customer reads. */
-export default function RejectDialog({ returnId, open, onClose, onDone }: RejectDialogProps) {
+export default function RejectDialog({
+  returnId,
+  words,
+  open,
+  onClose,
+  onDone,
+}: RejectDialogProps) {
   // Hooks
-  const copy = useCopy(returnDetailContent.rejectDialog)
+  const copy = { ...useCopy(returnDetailContent.rejectDialog), ...words }
   const returnDetailCopy = useCopy(returnDetailContent)
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)

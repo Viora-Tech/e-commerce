@@ -9,20 +9,34 @@ import { returnDetailContent } from '@/data/returns'
 import { useCopy } from '@/hooks/use-copy'
 import PickupDialog from './pickup-dialog'
 import ReceiveDialog from './receive-dialog'
-import RejectDialog from './reject-dialog'
+import RejectDialog, { type RejectWords } from './reject-dialog'
 import type { ReturnDetail } from './return-types'
 
 type ReturnDecisionCardProps = {
   detail: ReturnDetail
   can: ReturnType<typeof returnActions>
   onChanged: () => void
+  /** An exchange or a warranty claim: its own words for the decision and for its arrival. */
+  words?: {
+    heading: string
+    body: string
+    approve: string
+    receiveHeading: string
+    receiveBody: string
+    decline: RejectWords
+  }
 }
 
 /**
  * Figma "Return · Your decision": the banner above the columns with the one next step before
  * the parcel arrives (approve or decline, arrange the pickup, mark it received).
  */
-export default function ReturnDecisionCard({ detail, can, onChanged }: ReturnDecisionCardProps) {
+export default function ReturnDecisionCard({
+  detail,
+  can,
+  onChanged,
+  words,
+}: ReturnDecisionCardProps) {
   // Hooks
   const copy = useCopy(returnDetailContent)
   const [pickup, setPickup] = useState<'approve' | 'arrange' | null>(null)
@@ -36,8 +50,8 @@ export default function ReturnDecisionCard({ detail, can, onChanged }: ReturnDec
   }
 
   // Render logic
-  const d = copy.decision
-  const deciding = can.approve || can.reject
+  const d = { ...copy.decision, ...words }
+  const deciding = words ? can.approve : can.approve || can.reject
   const banner = deciding
     ? { eyebrow: d.title, title: d.heading, body: d.body, icon: <Undo aria-hidden="true" /> }
     : can.arrangePickup
@@ -94,12 +108,14 @@ export default function ReturnDecisionCard({ detail, can, onChanged }: ReturnDec
       <PickupDialog
         detail={detail}
         mode={pickup}
+        approveTitle={words?.approve}
         onClose={() => setPickup(null)}
         onDone={done(() => setPickup(null))}
       />
       <RejectDialog
         returnId={detail.id}
         open={rejecting}
+        words={words?.decline}
         onClose={() => setRejecting(false)}
         onDone={done(() => setRejecting(false))}
       />

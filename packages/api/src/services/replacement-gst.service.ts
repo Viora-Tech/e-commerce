@@ -19,6 +19,9 @@ export type ReplacementGst = {
     /** The last moment a credit note may be made for it (s.34(2), `creditNoteCutoff`). */
     creditNoteUntil: Date
     creditNotePassed: boolean
+    /** When it was sold, and the platform that billed it when it was brought over. */
+    placedAt: Date
+    importedFrom: string | null
   }
   /** The replacement: its invoice is issued, waits in the queue, or is not in the queue. */
   made: { state: 'issued' | 'queued' | 'out'; number: string | null }
@@ -28,13 +31,14 @@ export type ReplacementGst = {
 export async function replacementGst(
   tx: StoreTx,
   storeId: string,
-  pair: { orderId: string; replacesOrderId: string },
+  /** `orderId` null: an exchange or claim whose new item has not gone out. */
+  pair: { orderId: string | null; replacesOrderId: string },
   now = new Date(),
 ): Promise<ReplacementGst | null> {
   const apps = await getStoreApps(tx, storeId)
   if (!apps.installed.includes(GST_INVOICES_ID)) return null
   const [old] = await tx
-    .select({ placedAt: order.placedAt })
+    .select({ placedAt: order.placedAt, importedFrom: order.importedFrom })
     .from(order)
     .where(eq(order.id, pair.replacesOrderId))
   if (!old) return null
@@ -48,20 +52,23 @@ export async function replacementGst(
     oldInvoice?.invoiceDate ?? oldInvoice?.issuedAt ?? old.placedAt,
     settings.gstr9FiledOn,
   )
-  const newInvoice = await issued(pair.orderId, 'tax_invoice')
-  const [queued] = newInvoice
-    ? []
-    : await tx
-        .select({ id: invoice.id })
-        .from(invoice)
-        .where(and(eq(invoice.orderId, pair.orderId), queuedInvoiceDrafts()))
-        .limit(1)
+  const newInvoice = pair.orderId ? await issued(pair.orderId, 'tax_invoice') : null
+  const [queued] =
+    newInvoice || !pair.orderId
+      ? []
+      : await tx
+          .select({ id: invoice.id })
+          .from(invoice)
+          .where(and(eq(invoice.orderId, pair.orderId), queuedInvoiceDrafts()))
+          .limit(1)
   return {
     old: {
       invoice: oldInvoice ? { number: oldInvoice.number } : null,
       creditNote: creditNote ? { number: creditNote.number } : null,
       creditNoteUntil,
       creditNotePassed: now.getTime() > creditNoteUntil.getTime(),
+      placedAt: old.placedAt,
+      importedFrom: old.importedFrom,
     },
     made: {
       state: newInvoice ? 'issued' : queued ? 'queued' : 'out',

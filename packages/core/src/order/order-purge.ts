@@ -21,6 +21,7 @@ import {
 } from '@commerce/db'
 import { and, eq, inArray, or, sql } from 'drizzle-orm'
 import type { StoreContext } from '../context'
+import { releaseExchangeHold } from '../returns/exchange-hold'
 import { deleteFulfillmentOrders } from './fulfillment-orders'
 import { clearReplacementLinks } from './replacement-links'
 
@@ -68,13 +69,14 @@ export async function purgeOrderRows(ctx: StoreContext, ids: readonly string[]):
   ).map((p) => p.id)
 
   // Returns and their lines.
-  const returnIds = (
-    await tx
-      .select({ id: returnRequest.id })
-      .from(returnRequest)
-      .where(and(eq(returnRequest.storeId, storeId), inArray(returnRequest.orderId, orderIds)))
-  ).map((r) => r.id)
+  const returns = await tx
+    .select({ id: returnRequest.id, heldStock: returnRequest.heldStock })
+    .from(returnRequest)
+    .where(and(eq(returnRequest.storeId, storeId), inArray(returnRequest.orderId, orderIds)))
+  const returnIds = returns.map((r) => r.id)
   if (returnIds.length) {
+    // An exchange may be keeping its new item off sale.
+    for (const r of returns) await releaseExchangeHold(ctx, r)
     await tx
       .delete(returnRequestLine)
       .where(

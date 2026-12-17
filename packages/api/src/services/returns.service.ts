@@ -14,6 +14,7 @@ import {
   type ReceiveReturnInput,
   type RequestReturnInput,
   type ReturnListFilter,
+  type ReturnPolicy,
   receiveReturn,
   refundablePayments,
   refundReturn,
@@ -89,8 +90,18 @@ export const storeReturnCounts = (tx: StoreTx, storeId: string) => returnCounts(
 
 export const storeReturnPolicy = (tx: StoreTx, storeId: string) => loadReturnPolicy({ storeId, tx })
 
-export const updateStoreReturnPolicy = (tx: StoreTx, storeId: string, input: unknown) =>
-  saveReturnPolicy({ storeId, tx }, input)
+/** A caller that does not send the exchange or warranty rules leaves them as they are. */
+export async function updateStoreReturnPolicy(
+  tx: StoreTx,
+  storeId: string,
+  input: { [K in keyof ReturnPolicy]?: ReturnPolicy[K] | undefined },
+) {
+  const { exchange, warranty } = await loadReturnPolicy({ storeId, tx })
+  return saveReturnPolicy(
+    { storeId, tx },
+    { ...input, exchange: input.exchange ?? exchange, warranty: input.warranty ?? warranty },
+  )
+}
 
 export const orderReturns = (tx: StoreTx, storeId: string, orderId: string) =>
   orderReturnState({ storeId, tx }, orderId)

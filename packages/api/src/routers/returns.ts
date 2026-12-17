@@ -2,12 +2,15 @@ import { settingsSecret } from '@commerce/config'
 import {
   CUSTOM_REASON_MAX_LENGTH,
   CUSTOM_REASON_PREFIX,
+  ExchangeRulesSchema,
   MAX_CUSTOM_REASONS,
   permissions,
   REFUND_METHODS,
+  RETURN_KINDS,
   RETURN_REASONS,
   RETURN_RESOLUTIONS,
   RETURN_STATUSES,
+  WarrantyRulesSchema,
 } from '@commerce/core'
 import { z } from 'zod'
 import { can, PAGE_SIZE_MAX, SEARCH_MAX } from '../procedures'
@@ -52,7 +55,7 @@ export const returnsRouter = {
         page: z.number().int().min(1).default(1),
         perPage: z.number().int().min(1).max(PAGE_SIZE_MAX).default(25),
         status: z.array(z.enum(RETURN_STATUSES)).max(7).optional(),
-        kind: z.enum(['return', 'rto']).optional(),
+        kind: z.enum(RETURN_KINDS).optional(),
         search: z.string().trim().max(SEARCH_MAX).optional(),
         /** The filter panel's Reason, Outcome and Asked on. */
         reasons: z.array(z.enum(RETURN_REASONS)).max(RETURN_REASONS.length).optional(),
@@ -265,6 +268,8 @@ export const returnsRouter = {
         refundMethod: z.enum(['original', 'store_credit']),
         // Kept: without them every save turned exchanges and auto-approval back off.
         exchanges: z.boolean().optional(),
+        exchange: ExchangeRulesSchema.optional(),
+        warranty: WarrantyRulesSchema.optional(),
         autoApprove: z
           .object({
             enabled: z.boolean(),

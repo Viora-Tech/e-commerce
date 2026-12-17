@@ -31,7 +31,14 @@ type Outcome = 'refund' | 'credit' | 'exchange' | 'reship' | 'close'
 /** Back through the gateway, or recorded as paid back by hand. */
 type Way = 'original' | 'manual'
 
-type ReturnResolveCardProps = { detail: ReturnDetail; onChanged: () => void }
+type ReturnResolveCardProps = {
+  detail: ReturnDetail
+  onChanged: () => void
+  /** Only these ways to settle it (an exchange or a claim has its own buttons for the rest). */
+  outcomes?: readonly Outcome[]
+  /** Replaces "Settle this return". */
+  title?: string
+}
 
 /** Ways to record money paid back by hand (store credit is its own outcome). */
 const HAND_METHODS = ['upi', 'bank_transfer', 'cash', 'cheque', 'other'] as const
@@ -56,13 +63,21 @@ const isOutcome = (v: string): v is Outcome =>
 const isWay = (v: string): v is Way => v === 'original' || v === 'manual'
 
 /** Settle a received return or RTO: refund, store credit, exchange, re-ship or close. */
-export default function ReturnResolveCard({ detail: r, onChanged }: ReturnResolveCardProps) {
+export default function ReturnResolveCard({
+  detail: r,
+  onChanged,
+  outcomes,
+  title,
+}: ReturnResolveCardProps) {
   // Hooks
   const returnDetailCopy = useCopy(returnDetailContent)
   const copy = useCopy(returnDetailContent.resolve)
   // An order paid with store credit: the credit's original last day is pre-filled.
   const creditBack = useStoreCreditReturn(r.orderId)
-  const [outcome, setOutcome] = useState<Outcome>(() => firstChoice(r))
+  const [outcome, setOutcome] = useState<Outcome>(() => {
+    const first = firstChoice(r)
+    return !outcomes || outcomes.includes(first) ? first : (outcomes[0] ?? first)
+  })
   const [amount, setAmount] = useState(() => toRupees(r.suggestedRefundPaise ?? 0))
   const [way, setWay] = useState<Way | null>(null)
   const [method, setMethod] = useState<HandMethod>('upi')
@@ -136,7 +151,7 @@ export default function ReturnResolveCard({ detail: r, onChanged }: ReturnResolv
     ...(hasGateway ? [{ value: 'original', label: copy.original, hint: copy.originalHint }] : []),
     { value: 'manual', label: copy.byHand, hint: copy.byHandHint },
   ]
-  const choices = [
+  const allChoices = [
     ...(r.refundablePaise > 0
       ? [{ value: 'refund', label: copy.refund, hint: copy.refundHint }]
       : []),
@@ -145,6 +160,9 @@ export default function ReturnResolveCard({ detail: r, onChanged }: ReturnResolv
     ...(rto ? [] : [{ value: 'exchange', label: copy.exchange, hint: copy.exchangeHint }]),
     { value: 'close', label: copy.close, hint: copy.closeHint },
   ]
+  const choices = outcomes
+    ? allChoices.filter((c) => isOutcome(c.value) && outcomes.includes(c.value))
+    : allChoices
   const confirmLabel =
     outcome === 'refund'
       ? (byHand ? copy.confirmRecord : copy.confirmRefund)(formatPaise(validAmount ? paise : 0))
@@ -157,12 +175,17 @@ export default function ReturnResolveCard({ detail: r, onChanged }: ReturnResolv
             : copy.confirmClose
 
   return (
-    <DataCard title={copy.title} action={<RestockButton detail={r} onChanged={onChanged} />}>
+    <DataCard
+      title={title ?? copy.title}
+      action={<RestockButton detail={r} onChanged={onChanged} />}
+    >
       <div className="flex flex-col gap-4">
         <p className="text-body text-muted-foreground">
           {copy.body} {rto ? null : copy.defaultMethod(copy.methods[r.policy.refundMethod])}
         </p>
-        <ChoiceList name="resolve" choices={choices} value={outcome} onChange={handleOutcome} />
+        {choices.length > 1 ? (
+          <ChoiceList name="resolve" choices={choices} value={outcome} onChange={handleOutcome} />
+        ) : null}
         {needsAmount ? (
           <Field>
             <FieldLabel htmlFor="resolve-amount">{copy.amount}</FieldLabel>
