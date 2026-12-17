@@ -78,7 +78,8 @@ export function startEdgePurge(
   const startTimers = new Set<ReturnType<typeof setTimeout>>()
 
   const listener = listenStorefrontCache(listenUrl, {
-    onChange: (storeId, soft) => plan.note(storeId, soft, Date.now()),
+    // A sale (`stock`) is purged like an edit: the storefront lets no CDN keep an older copy.
+    onChange: (storeId, kind) => plan.note(storeId, kind === 'soft', Date.now()),
     onLost: () => {
       lost = true
     },

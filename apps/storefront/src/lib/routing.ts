@@ -188,6 +188,12 @@ export function routeForCheckoutHost(storeId: string, pathname: string): Route {
  */
 export const SECTION_PATH_HEADER = 'x-section-path'
 
+/**
+ * The version of the page's copy from before the last sale that this view is answered with
+ * (`lib/page-copies.ts`), set by the proxy only.
+ */
+export const EARLIER_STAMP_HEADER = 'x-earlier-stamp'
+
 export const DERIVED_HEADERS = [
   'x-store-id',
   'x-visitor-country',
@@ -202,6 +208,7 @@ export const DERIVED_HEADERS = [
   MISSING_ROUTE_HEADER,
   // The render queue ticket (`lib/render-gate.ts`).
   RENDER_TICKET_HEADER,
+  EARLIER_STAMP_HEADER,
   'x-listing',
   SECTION_PATH_HEADER,
   // Where the affiliate portal's links start (`lib/portal-routing.ts`).

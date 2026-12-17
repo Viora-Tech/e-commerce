@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { noteVisit, pagesToWarm, recentVisits } from './recent-pages'
+import { noteVisit, pagesToWarm, pagesToWarmAfterSale, recentVisits } from './recent-pages'
 
 const page = (path: string) => ({ host: 'shop.in', proto: 'https', path })
 
@@ -14,12 +14,13 @@ describe('recent pages', () => {
     expect(pagesToWarm('nobody', 4_000)).toEqual([])
   })
 
-  it('keeps at most eight pages a store, and forgets ones not viewed for a day', () => {
-    for (let i = 0; i < 12; i++) noteVisit('s3', page(`/pages/${i}`), 10_000 + i)
+  it('warms at most eight pages after an edit, 24 after a sale, and forgets ones not viewed for a day', () => {
+    for (let i = 0; i < 40; i++) noteVisit('s3', page(`/pages/${i}`), 10_000 + i)
     const kept = pagesToWarm('s3', 20_000).map((p) => p.path)
     expect(kept).toHaveLength(8)
-    expect(kept[0]).toBe('/pages/11')
-    expect(pagesToWarm('s3', 10_011 + 24 * 60 * 60_000)).toEqual([])
+    expect(kept[0]).toBe('/pages/39')
+    expect(pagesToWarmAfterSale('s3', 20_000)).toHaveLength(24)
+    expect(pagesToWarm('s3', 10_039 + 24 * 60 * 60_000)).toEqual([])
   })
 })
 
@@ -28,13 +29,13 @@ describe('recent visits across a store’s hosts', () => {
     noteVisit('s4', { host: 'us.shop.in', proto: 'https', path: '/products/a' }, 1)
     for (let i = 0; i < 30; i++) noteVisit('s4', page(`/pages/${i}`), 10 + i)
     expect(recentVisits('s4', 100).at(-1)).toMatchObject({ host: 'us.shop.in' })
-    expect(recentVisits('s4', 100)).toHaveLength(9)
+    expect(recentVisits('s4', 100)).toHaveLength(25)
     expect(pagesToWarm('s4', 100)).toHaveLength(8)
   })
 
   it('stays bounded when the host header keeps changing', () => {
     for (let i = 0; i < 500; i++)
       noteVisit('s5', { host: `shop.in:${i}`, proto: null, path: '/' }, i)
-    expect(recentVisits('s5', 1_000)).toHaveLength(64)
+    expect(recentVisits('s5', 1_000)).toHaveLength(96)
   })
 })

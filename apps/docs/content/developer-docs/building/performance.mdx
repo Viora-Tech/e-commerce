@@ -292,7 +292,8 @@ invalidate.
 
 | Write | Effect |
 | --- | --- |
-| Products, variants, options, stock (`inventory_level`), collections, menus, pages, blogs, articles, extra fields, content entries, reviews, discounts, shipping, locations, domains, redirects, theme files, templates, theme publish, store settings | that store's cache, at once |
+| Products, variants, options, collections, menus, pages, blogs, articles, extra fields, content entries, reviews, discounts, shipping, locations, domains, redirects, theme files, templates, theme publish, store settings | that store's cache, at once |
+| Stock (`inventory_level`), and a discount's use count below its limit | at once too, but the page's copy from before the write may be shown for up to 30 s (`:stock` payload, below) |
 | `media` (the worker finishing an image) | at most once a minute per store (`:soft` payload), so an image backlog does not empty the cache every few seconds |
 | The store row's order counter or the admin accent colour | nothing |
 | Carts, orders, customers, admin-only tables (`STOREFRONT_CACHE_EXEMPT`, each with its reason) | nothing |
@@ -310,12 +311,34 @@ migration. Not rendered: add it to `STOREFRONT_CACHE_EXEMPT` with the reason.
 If the listener loses its connection, caching stops (every request renders) until it is back,
 and the reconnect starts a new epoch, so nothing cached before the gap is served.
 
+### After a sale
+
+Every order writes stock, so each one used to make the next view of every page a full render.
+Since migration `0303` a stock write sends `<store id>:stock`. The store still gets a new version
+at once, but for `STOCK_WINDOW_MS` (30 s, `lib/cache-versions.ts`) a page whose last copy is
+behind on stock only is answered with that copy, while the page is drawn again in the background.
+
+- The proxy decides once per request (`lib/page-copies.ts`), and the whole page reads that one
+  version. Only a plain view of a shared page qualifies: never the cart, checkout, the account, a
+  signed-in shopper, a theme preview, the editor or a section request.
+- The 30 s run from the first stock write the copy does not have; later ones do not extend them.
+  Any other change ends every older copy at once, so a price edit shows on the next view.
+- Such an answer is `private, no-store`, so Cloudflare never keeps an older copy after its purge.
+- Nothing decides a purchase from a page: the cart and the order read stock and prices from the
+  database.
+
+The trigger sends `:stock` only while every listener understands it (it looks for their session
+names), and the plain store id otherwise, so a deploy or a rollback in any order is safe.
+
 ### Warming
 
 After a change, the store's recently viewed pages (up to eight, viewed in the last day, noted
 by `proxy.ts`) are re-rendered in the background once the store has been quiet for three seconds
 (`lib/cache-warm.ts`), one at a time, as a visitor without cookies. A merchant who saves and
 reloads usually gets the warmed page. During an import nothing is warmed until the writes stop.
+
+After a sale up to 24 recently viewed pages are drawn again three seconds later, at most once in
+ten seconds, one at a time and only while no shopper's render is waiting for a slot.
 
 **Markets.** Products are the slow part of an imported theme's first render (about 60% of it in
 December 2026), so every market of a store shares one copy, kept in rupees and priced for the

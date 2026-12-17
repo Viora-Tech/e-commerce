@@ -4,19 +4,22 @@ import { nextScheduledChange } from '@commerce/core'
 import { memoPerRequest, peekPerRequest, rememberPerRequest } from '@commerce/core/request-memo'
 import type { StoreTx } from '@commerce/db'
 import { logger } from '@commerce/observability/logging'
+import { headers } from 'next/headers'
 import { cache } from 'react'
 import { SOFT_DELAY_MS, StoreVersions } from './cache-versions'
-import { beforeWarm, scheduleWarm, WARM_QUIET_MS } from './cache-warm'
+import { beforeWarm, scheduleWarm, WARM_QUIET_MS, warmAfterSale } from './cache-warm'
 import { approxSize, LruCache } from './lru-cache'
 import { requestCatalogId } from './market-catalog'
+import { EARLIER_STAMP_HEADER } from './routing'
 import { storeChanges } from './store-changes'
 import { inStore } from './store-context'
 
 /**
  * The storefront's render cache: store data and rendered theme sections, kept in this process
  * until the store changes. Postgres tells us (`storefront_cache` NOTIFY from a trigger on every
- * table a page renders, migration 0115), so a merchant's save, a stock change or a theme
- * publish shows on the next request. Every key carries the store's stamp (`cache-versions.ts`);
+ * table a page renders, migration 0115), so a merchant's save or a theme publish shows on the
+ * next request. After a stock change the proxy may ask for the page's copy from before it
+ * (`page-copies.ts`), for at most `STOCK_WINDOW_MS`, while the new one is drawn. Every key carries the store's stamp (`cache-versions.ts`);
  * a new stamp leaves the old entries unread until the LRU drops them.
  *
  * Never cached: anything personal (cart, customer, checkout), and theme previews. Callers key
@@ -39,12 +42,12 @@ type Shared = {
 }
 
 // One cache per process: the app's server bundles (pages, route handlers) share it.
-const g = globalThis as unknown as { __storefrontCache?: Shared }
+const g = globalThis as unknown as { __storefrontRenderCache?: Shared }
 
 function shared(): Shared {
-  if (!g.__storefrontCache) {
+  if (!g.__storefrontRenderCache) {
     const mb = loadEnv(process.env).STOREFRONT_CACHE_MB ?? DEFAULT_CACHE_MB
-    g.__storefrontCache = {
+    g.__storefrontRenderCache = {
       versions: new StoreVersions(),
       entries: new LruCache({ maxSize: mb * 1024 * 1024 }),
       inFlight: new Map(),
@@ -52,16 +55,17 @@ function shared(): Shared {
       listening: mb === 0,
     }
   }
-  const s = g.__storefrontCache
+  const s = g.__storefrontRenderCache
   if (!s.listening) {
     s.listening = true
     // The process's one `storefront_cache` listener, shared with the proxy's small caches.
     storeChanges().subscribe({
-      onChange: (storeId, soft) => {
-        s.versions.notify(storeId, soft)
+      onChange: (storeId, kind) => {
+        s.versions.notify(storeId, kind)
         // Re-render the store's recent pages once the change has settled (a soft one applies
         // after its delay, so the warm waits for that too).
-        if (soft) scheduleWarm(storeId, SOFT_DELAY_MS + WARM_QUIET_MS, false)
+        if (kind === 'stock') warmAfterSale(storeId)
+        else if (kind === 'soft') scheduleWarm(storeId, SOFT_DELAY_MS + WARM_QUIET_MS, false)
         else scheduleWarm(storeId)
       },
       onLive: () => s.versions.connected(),
@@ -97,6 +101,16 @@ beforeWarm(async (storeId) => {
   if (stamp && s.versions.needsBoundary(storeId)) await lookUpBoundary(s, storeId, stamp)
 })
 
+/** The earlier copy the proxy chose for this page view, if any (`page-copies.ts`). */
+async function requestedEarlierStamp(): Promise<string | null> {
+  try {
+    return (await headers()).get(EARLIER_STAMP_HEADER)
+  } catch {
+    // Outside a request (a background warm, `after()`): the current version.
+    return null
+  }
+}
+
 /**
  * The store's stamp for this request (one per request, so a page never mixes two versions), or
  * null when caching is off. Right after a change, until the store's next scheduled change is
@@ -105,6 +119,9 @@ beforeWarm(async (storeId) => {
 const storeStamp = cache(async (storeId: string): Promise<string | null> => {
   const s = shared()
   const stamp = s.versions.stamp(storeId)
+  // Asked again here: an edit, or the window's end, may have come since the proxy chose.
+  const earlier = await requestedEarlierStamp()
+  if (earlier && s.versions.servable(storeId, earlier)) return earlier
   if (!stamp || !s.versions.needsBoundary(storeId)) return stamp
   settleBoundary(s, storeId, stamp)
   return null

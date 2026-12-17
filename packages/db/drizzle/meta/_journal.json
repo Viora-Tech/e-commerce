@@ -1996,6 +1996,13 @@
       "when": 1798300000000,
       "tag": "0300_order_replacement",
       "breakpoints": true
+    },
+    {
+      "idx": 287,
+      "version": "7",
+      "when": 1798600000000,
+      "tag": "0303_storefront_stock_notify",
+      "breakpoints": true
     }
   ]
 }

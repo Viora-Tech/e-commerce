@@ -1,6 +1,7 @@
 import 'server-only'
 import { loadEnv } from '@commerce/config'
 import { listenStorefrontCache } from '@commerce/core'
+import type { StoreChangeKind } from '@commerce/db'
 import { logger } from '@commerce/observability/logging'
 
 /**
@@ -15,8 +16,8 @@ import { logger } from '@commerce/observability/logging'
  */
 
 type StoreChangeListener = {
-  /** A write to a rendered table of this store committed (`soft`: media processing). */
-  onChange?: (storeId: string, soft: boolean) => void
+  /** A write to a rendered table of this store committed. */
+  onChange?: (storeId: string, kind: StoreChangeKind) => void
   /** Listening (again): anything before this may have been missed. Called at once if live. */
   onLive?: () => void
   /** The connection dropped: notifications are missed until `onLive`. */
@@ -26,7 +27,7 @@ type StoreChangeListener = {
 type StoreChangeHub = {
   /** Adds a listener; returns its removal. */
   subscribe: (listener: StoreChangeListener) => () => void
-  change: (storeId: string, soft: boolean) => void
+  change: (storeId: string, kind: StoreChangeKind) => void
   live: () => void
   lost: () => void
   readonly isLive: boolean
@@ -54,7 +55,7 @@ export function createStoreChangeHub(): StoreChangeHub {
         listeners.delete(listener)
       }
     },
-    change: (storeId, soft) => each((l) => l.onChange?.(storeId, soft)),
+    change: (storeId, kind) => each((l) => l.onChange?.(storeId, kind)),
     live: () => {
       isLive = true
       each((l) => l.onLive?.())
@@ -70,7 +71,7 @@ export function createStoreChangeHub(): StoreChangeHub {
 }
 
 const g = globalThis as unknown as {
-  __storefrontChanges?: { hub: StoreChangeHub; started: boolean }
+  __storefrontStoreChanges?: { hub: StoreChangeHub; started: boolean }
 }
 
 /**
@@ -78,8 +79,8 @@ const g = globalThis as unknown as {
  * with no database to listen to).
  */
 export function storeChanges(): StoreChangeHub {
-  g.__storefrontChanges ??= { hub: createStoreChangeHub(), started: false }
-  const s = g.__storefrontChanges
+  g.__storefrontStoreChanges ??= { hub: createStoreChangeHub(), started: false }
+  const s = g.__storefrontStoreChanges
   if (!s.started) {
     s.started = true
     // LISTEN needs a connection of its own for good, so never through PgBouncer.
@@ -108,17 +109,17 @@ export function watchStoreChanges(listener: StoreChangeListener): () => void {
 }
 
 /**
- * The listener for a small per-process cache: drop a store's entries when it changes (soft
- * changes are media processing, which these caches never read), and everything when the listener
- * comes back, since changes in the gap were missed. While it is down, the cache's TTL still holds.
+ * The listener for a small per-process cache: drop a store's entries when it is edited (media
+ * processing and stock moves touch no host, market, redirect or password, which is what these
+ * caches hold), and everything when the listener comes back, since changes in the gap were missed. While it is down, the cache's TTL still holds.
  */
 export function dropOnStoreChange(forget: {
   store: (storeId: string) => void
   all: () => void
 }): StoreChangeListener {
   return {
-    onChange: (storeId, soft) => {
-      if (!soft) forget.store(storeId)
+    onChange: (storeId, kind) => {
+      if (kind === 'hard') forget.store(storeId)
     },
     onLive: forget.all,
   }

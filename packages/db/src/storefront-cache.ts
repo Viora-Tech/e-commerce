@@ -11,7 +11,10 @@
 
 import postgres from 'postgres'
 
-/** The NOTIFY channel. Payload: the store id, or `<store id>:soft` for a write that may wait. */
+/**
+ * The NOTIFY channel. Payload: the store id, `<store id>:soft` for a write that may wait, or
+ * `<store id>:stock` for a write that only moved stock (see `StoreChangeKind`).
+ */
 export const STOREFRONT_CACHE_CHANNEL = 'storefront_cache'
 
 /**
@@ -24,10 +27,32 @@ export const STOREFRONT_START_PAYLOAD = 'storefront-start'
 /** Suffix on a soft notification (media processing): applied at most once a minute per store. */
 const STOREFRONT_CACHE_SOFT = ':soft'
 
+/** Suffix on a stock notification (`inventory_level`, a discount's use count): migration 0303. */
+const STOREFRONT_CACHE_STOCK = ':stock'
+
+/**
+ * The session name of a listener that understands `:stock`. Code from before 0303 listens as
+ * `storefront-cache`; while one of those is connected, the trigger keeps sending the plain store
+ * id, so the storefront and the worker can be deployed (or rolled back) in any order. Adding a
+ * payload that older code would ignore? Give the listener a new name and teach the trigger too.
+ */
+export const STOREFRONT_LISTENER_NAME = 'storefront-cache-v2'
+
+/**
+ * What a write did to a store's pages:
+ * - `hard`: something a page shows was edited; no page from before it may be served again.
+ * - `soft`: media processing; pages follow once it settles.
+ * - `stock`: only stock moved (a sale, a restock); a page from before it may be shown for a few
+ *   seconds while the new one is drawn. Never used to decide a purchase: the cart and the order
+ *   read stock from the database.
+ */
+export type StoreChangeKind = 'hard' | 'soft' | 'stock'
+
 /**
  * Tables a storefront page reads. A write to any of them drops that store's cached pages at once
  * (`media` softly: the worker updates rows as images finish processing). The `store` row itself
- * has its own trigger, which ignores the order counter and the admin's accent colour.
+ * has its own trigger, which ignores the order counter and the admin's accent colour. So do
+ * `inventory_level` and `discount` (0303): a stock move or a counted use is a `stock` change.
  */
 export const STOREFRONT_CACHE_TABLES = [
   'article',
@@ -304,17 +329,21 @@ export const STOREFRONT_CACHE_EXEMPT: Record<string, string> = {
 /** Parses a notification payload; null for anything that is not one of ours. */
 export function parseStorefrontCachePayload(
   payload: string,
-): { storeId: string; soft: boolean } | null {
-  const soft = payload.endsWith(STOREFRONT_CACHE_SOFT)
-  const storeId = soft ? payload.slice(0, -STOREFRONT_CACHE_SOFT.length) : payload
-  return UUID.test(storeId) ? { storeId, soft } : null
+): { storeId: string; kind: StoreChangeKind } | null {
+  const kind = payload.endsWith(STOREFRONT_CACHE_SOFT)
+    ? 'soft'
+    : payload.endsWith(STOREFRONT_CACHE_STOCK)
+      ? 'stock'
+      : 'hard'
+  const storeId = kind === 'hard' ? payload : payload.slice(0, -(kind.length + 1))
+  return UUID.test(storeId) ? { storeId, kind } : null
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export type StorefrontCacheHandlers = {
   /** A write to a rendered table of this store committed. */
-  onChange: (storeId: string, soft: boolean) => void
+  onChange: (storeId: string, kind: StoreChangeKind) => void
   /** Listening (again). Anything before this may have been missed. */
   onLive: () => void
   /** The connection dropped; notifications are missed until `onLive`. */
@@ -340,7 +369,7 @@ export function listenStorefrontCache(
     max: 1,
     idle_timeout: 0,
     max_lifetime: null,
-    connection: { application_name: 'storefront-cache' },
+    connection: { application_name: STOREFRONT_LISTENER_NAME },
     onclose: () => {
       handlers.onLost()
       retry()
@@ -353,7 +382,7 @@ export function listenStorefrontCache(
         return
       }
       const parsed = parseStorefrontCachePayload(payload)
-      if (parsed) handlers.onChange(parsed.storeId, parsed.soft)
+      if (parsed) handlers.onChange(parsed.storeId, parsed.kind)
     },
   }
   const sql = postgres(url, options as postgres.Options<Record<string, never>>)

@@ -44,6 +44,9 @@ layout, theme data Liquid reads, templates, layout data, product, collection and
   sends `NOTIFY storefront_cache, '<store id>'` when a write commits (migration `0115`, list in
   `packages/db/src/storefront-cache.ts`); the storefront listens on one connection and bumps that
   store's version. Nothing in the app has to remember to invalidate.
+- A **stock** write (every order makes some) may leave a page's copy from before it on show for up
+  to 30 seconds while the page is drawn again; any other edit shows at once
+  ([After a sale](/developer-docs/building/performance#after-a-sale)).
 - Theme **draft** saves do not notify (migration `0232`): editing a theme never empties the live
   store's cache. Publish does.
 - Never cached: the cart for a shopper with items, the signed-in customer, checkout, accounts,
