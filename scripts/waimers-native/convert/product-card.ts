@@ -9,9 +9,16 @@ import type { Ctx, Node } from './kit'
 type CardOptions = {
   /** The theme leaves the brand out of names on a collection's own tab. */
   hideBrand?: boolean
+  /** "From" before the price of a product with several; live writes it on the search page alone. */
+  showFrom?: boolean
+  /** Live's search page leaves the button out. */
+  button?: boolean
 }
 
-export function productCard(ctx: Ctx, { hideBrand = false }: CardOptions = {}): Node {
+export function productCard(
+  ctx: Ctx,
+  { hideBrand = false, showFrom = false, button = true }: CardOptions = {},
+): Node {
   const { n } = ctx
   return n('BlocksProductCard', { ratio: 'square', gap: 0, even: true, boxed: true }, [
     n('BlocksCardImage', {
@@ -33,9 +40,11 @@ export function productCard(ctx: Ctx, { hideBrand = false }: CardOptions = {}): 
       [
         n('BlocksCardTitle', { size: 'small', lines: 'two', reserve: true, hideBrand }),
         n('BlocksCardRating', { showValue: true, showCount: true, accent: true }),
-        n('BlocksCardPrice', { saving: true, showFrom: false, font: 'heading' }),
+        n('BlocksCardPrice', { saving: true, showFrom, font: 'heading' }),
       ],
     ),
-    n('BlocksCardQuickAdd', { variant: 'default', label: 'Add to cart', preorderOpens: true }),
+    ...(button
+      ? [n('BlocksCardQuickAdd', { variant: 'default', label: 'Add to cart', preorderOpens: true })]
+      : []),
   ])
 }

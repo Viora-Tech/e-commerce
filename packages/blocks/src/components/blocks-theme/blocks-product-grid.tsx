@@ -11,6 +11,7 @@ import {
   GRID_COLUMNS,
   GRID_PHONE,
   GRID_PHONE_CAROUSEL,
+  GRID_WIDE,
   PRODUCT_ROW,
 } from './blocks-commerce-styles'
 
@@ -31,6 +32,8 @@ type BlocksProductGridProps = {
   rowGap?: number | undefined
   /** Gap on a phone, px, between columns and rows; blank keeps the others. */
   phoneGap?: number | undefined
+  /** Columns on a very wide screen (100rem and up), 4 to 6; blank keeps `columns`. */
+  wideColumns?: number | undefined
   /** Every row as tall as the tallest one. */
   evenRows?: boolean | undefined
   /** In the editor with no products: this many stand-in cards; zero on the live site. */
@@ -60,6 +63,7 @@ export default function BlocksProductGrid({
   gap = 24,
   rowGap,
   phoneGap,
+  wideColumns,
   evenRows = false,
   placeholders = 0,
   editing,
@@ -102,7 +106,7 @@ export default function BlocksProductGrid({
   ) : (
     <div
       data-slot="product-grid"
-      className={`grid w-full gap-(--grid-gap) ${phoneColumns === 'carousel' ? GRID_PHONE_CAROUSEL : GRID_PHONE[phone]} ${GRID_COLUMNS[cols]}${evenRows ? ' auto-rows-fr' : ''}${small ? ' max-md:gap-(--grid-phone-gap)!' : ''}`}
+      className={`grid w-full gap-(--grid-gap) ${phoneColumns === 'carousel' ? GRID_PHONE_CAROUSEL : GRID_PHONE[phone]} ${GRID_COLUMNS[cols]}${GRID_WIDE[wideColumns ?? 0] ? ` ${GRID_WIDE[wideColumns ?? 0]}` : ''}${evenRows ? ' auto-rows-fr' : ''}${small ? ' max-md:gap-(--grid-phone-gap)!' : ''}`}
       style={gridStyle}
     >
       {items.map((product, i) => (

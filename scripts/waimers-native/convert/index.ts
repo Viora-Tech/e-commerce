@@ -1,6 +1,7 @@
 /** Waimers section converters by Liquid section type (`sections/<type>.liquid`). */
 import { announcementBar } from './announcement-bar'
 import { brandLab } from './brand-lab'
+import { mainCart } from './cart'
 import { categoryPanels } from './category-panels'
 import { cookieBanner } from './cookie-banner'
 import { discordCta } from './discord-cta'
@@ -12,6 +13,7 @@ import { header } from './header'
 import { heroCarousel } from './hero-carousel'
 import type { Ctx, LiquidProps, Node } from './kit'
 import { latestDrop } from './latest-drop'
+import { mainCollection, mainSearch, relatedCollections } from './listing'
 import { logoCarousel } from './logo-carousel'
 import { mainProduct } from './main-product'
 import { mobileDock } from './mobile-dock'
@@ -52,6 +54,10 @@ export const CONVERTERS: Record<string, (p: LiquidProps, ctx: Ctx) => Node> = {
   'cookie-banner': cookieBanner,
   'signup-popup': signupPopup,
   'main-product': mainProduct,
+  'main-collection': mainCollection,
+  'main-search': mainSearch,
+  'main-cart': mainCart,
+  'related-collections': relatedCollections,
   'product-size-guide': sizeGuide,
   'product-size-table': sizeTable,
   'product-tabs': productTabs,

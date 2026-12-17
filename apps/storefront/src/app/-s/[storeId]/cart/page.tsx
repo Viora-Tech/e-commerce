@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import DiscountCodeField from '@/components/cart/discount-code-field'
 import { cartContent } from '@/data/cart'
 import { blocksCartView } from '@/lib/blocks-cart-view'
 import { setQuantityAction } from '@/lib/cart-actions'
@@ -24,7 +25,13 @@ export default async function CartPage({ params, searchParams }: Params) {
   return renderTemplate(storeId, 'cart', {
     view,
     // The Blocks theme's cart blocks: the same cart as plain data, and the same line action.
-    loadCartView: () => blocksCartView(storeId),
+    loadCartView: async () => {
+      const { view: cart, discount } = await blocksCartView(
+        storeId,
+        reorderSkipped.titles.length > 0 ? reorderSkipped : undefined,
+      )
+      return { view: cart, discountField: <DiscountCodeField discount={discount} /> }
+    },
     cartActions: { setQuantity: setQuantityAction },
     renderers: {
       MainCart: () => <CartContents storeId={storeId} reorderSkipped={reorderSkipped} />,

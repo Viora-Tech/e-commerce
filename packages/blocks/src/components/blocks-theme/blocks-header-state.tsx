@@ -13,8 +13,8 @@ type BlocksHeaderStateProps = {
 
 /**
  * What a header that changes as the page scrolls needs to know, and its line under it: it marks the header
- * `data-scrolled` once the page has moved, and publishes the bar's height as
- * `--header-sticky-height`, which a theme's other sticky pieces sit below.
+ * `data-scrolled` once the page has moved, and publishes how far down the pinned bar reaches as
+ * `--header-sticky-height` (a floating bar is pinned a little below the window's top), which a theme's other sticky pieces sit below.
  */
 export default function BlocksHeaderState({ lip }: BlocksHeaderStateProps) {
   // Hooks
@@ -24,8 +24,12 @@ export default function BlocksHeaderState({ lip }: BlocksHeaderStateProps) {
     if (!header) return
     const root = document.documentElement
     const mark = () => header.toggleAttribute('data-scrolled', window.scrollY > STUCK_AFTER_PX)
-    const measure = () =>
-      root.style.setProperty('--header-sticky-height', `${Math.round(header.offsetHeight)}px`)
+    const measure = () => {
+      const { position, top } = getComputedStyle(header)
+      const inset = position === 'sticky' ? Number.parseFloat(top) || 0 : 0
+      const reach = Math.round(header.offsetHeight + inset)
+      root.style.setProperty('--header-sticky-height', `${reach}px`)
+    }
     const size = new ResizeObserver(measure)
     size.observe(header)
     mark()

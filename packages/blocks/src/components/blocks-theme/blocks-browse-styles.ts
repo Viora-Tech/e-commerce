@@ -16,6 +16,10 @@ export const BANNER = {
 
 export const COUNT = 'm-0 text-sm text-(--muted-foreground)'
 
+/** The same words as a small heading, over an empty result. */
+export const COUNT_LARGE =
+  'm-0 text-xl leading-[1.2] font-semibold tracking-[-0.015em] wrap-anywhere text-(--foreground)'
+
 export const SORT = {
   root: 'flex items-center gap-2 text-sm text-(--muted-foreground)',
   select:

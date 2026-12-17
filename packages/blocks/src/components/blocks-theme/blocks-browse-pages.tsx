@@ -1,9 +1,12 @@
 import { blocksBrowseContent as copy } from '../../data/blocks-theme-browse'
 import type { BlocksBrowseView } from '../../types'
+import Icon from '../icon'
 import { PAGES } from './blocks-browse-styles'
-import { BUTTON } from './blocks-theme-styles'
+import { PAGES_SQUARE } from './blocks-listing-styles'
+import { BK, BUTTON } from './blocks-theme-styles'
 
-export type PagingStyle = 'numbers' | 'button'
+/** `squares`: the numbers as larger squares with arrows for Previous and Next. */
+export type PagingStyle = 'numbers' | 'button' | 'squares'
 
 type BlocksBrowsePagesProps = { view: BlocksBrowseView; look?: PagingStyle | undefined }
 
@@ -30,6 +33,9 @@ export default function BlocksBrowsePages({ view, look = 'numbers' }: BlocksBrow
 
   // Render logic
   const last = view.page >= view.pages
+  const squares = look === 'squares'
+  const S = squares ? PAGES_SQUARE : PAGES
+  const ring = squares ? ` ${BK.focus}` : ''
 
   return look === 'button' ? (
     <div className={`${PAGES.root} flex-col gap-2`}>
@@ -45,31 +51,54 @@ export default function BlocksBrowsePages({ view, look = 'numbers' }: BlocksBrow
       )}
     </div>
   ) : (
-    <nav className={PAGES.root} aria-label={copy.ui.pageOf(view.page, view.pages)}>
+    <nav className={S.root} aria-label={copy.ui.pageOf(view.page, view.pages)}>
       {view.page > 1 ? (
-        <a href={pageLink(view, view.page - 1)} className={PAGES.edge} rel="prev">
-          {copy.ui.previous}
+        <a href={pageLink(view, view.page - 1)} className={`${S.edge}${ring}`} rel="prev">
+          {squares ? (
+            <>
+              <span className="sr-only">{copy.ui.previous}</span>
+              <span aria-hidden className="rotate-90">
+                <Icon name="chevron-down" size={16} />
+              </span>
+            </>
+          ) : (
+            copy.ui.previous
+          )}
         </a>
       ) : null}
       {pagesAround(view.page, view.pages).map((n, i) =>
         n === 0 ? (
           // biome-ignore lint/suspicious/noArrayIndexKey: gaps have no number of their own.
-          <span key={`gap-${i}`} className={PAGES.gap}>
+          <span key={`gap-${i}`} className={S.gap}>
             …
           </span>
         ) : n === view.page ? (
-          <span key={n} className={PAGES.current} aria-current="page">
+          <span key={n} className={S.current} aria-current="page">
             {n}
           </span>
         ) : (
-          <a key={n} href={pageLink(view, n)} className={PAGES.page} aria-label={copy.ui.page(n)}>
+          <a
+            key={n}
+            href={pageLink(view, n)}
+            className={`${S.page}${ring}`}
+            aria-label={copy.ui.page(n)}
+          >
             {n}
           </a>
         ),
       )}
       {last ? null : (
-        <a href={pageLink(view, view.page + 1)} className={PAGES.edge} rel="next">
-          {copy.ui.next}
+        <a href={pageLink(view, view.page + 1)} className={`${S.edge}${ring}`} rel="next">
+          {squares ? (
+            <>
+              <span className="sr-only">{copy.ui.next}</span>
+              <span aria-hidden className="-rotate-90">
+                <Icon name="chevron-down" size={16} />
+              </span>
+            </>
+          ) : (
+            copy.ui.next
+          )}
         </a>
       )}
     </nav>

@@ -36,12 +36,24 @@ const finish = process.argv.includes('--finish')
 type Page = { template: TemplateKey; suffix: string }
 type Work = { tx: StoreTx; storeId: string; themeId: string; copyId: string; files: ThemeFiles }
 
+/** Pages a theme has from the code until they are first saved, so the theme does not list them. */
+const UNSAVED: Page[] = [
+  { template: 'search', suffix: '' },
+  { template: 'cart', suffix: '' },
+]
+
 const pageName = ({ template, suffix }: Page) => (suffix ? `${template}.${suffix}` : template)
 const twinId = (key: string) => `KitSection-wm-${key}`
-/** The theme's product section is our own older one with its settings; it has no key of its own. */
-const isMain = (s: Node) => s.type === 'MainProduct'
+/** A page's main section is our own older one with the theme's settings; it has no key of its own. */
+const MAIN: Record<string, string> = {
+  MainProduct: 'main-product',
+  MainCollection: 'main-collection',
+  MainSearch: 'main-search',
+  MainCart: 'main-cart',
+}
+const isMain = (s: Node) => Object.hasOwn(MAIN, s.type)
 const keyOf = (s: Node) => (isMain(s) ? 'main' : String(s.props.sectionKey))
-const kindOf = (s: Node) => (isMain(s) ? 'main-product' : String(s.props.sectionType))
+const kindOf = (s: Node) => MAIN[s.type] ?? String(s.props.sectionType)
 const isLiquid = (s: Node, key?: string) =>
   (s.type === 'LiquidSection' || isMain(s)) && (key === undefined || keyOf(s) === key)
 
@@ -86,7 +98,9 @@ async function convertPage(work: Work, page: Page, keys: string[], print: boolea
     const tree = convert(from.props as LiquidProps, makeCtx(key, work.files))
     tree.props.id = twinId(key)
     tree.props._name = from.props._name
-    const twin = content.findIndex((s) => s.props.id === twinId(key))
+    // The search and cart pages started from the Blocks theme's own section, not the live one.
+    const starter = (s: Node) => isMain(from) && s.type === tree.type
+    const twin = content.findIndex((s) => s.props.id === twinId(key) || starter(s))
     if (twin >= 0) content = content.with(twin, tree)
     else {
       const at = content.findIndex((s) => isLiquid(s, key))
@@ -133,7 +147,9 @@ async function main() {
       return
     }
     const want = { template: arg('template') ?? 'home', suffix: arg('suffix') ?? '' }
-    const page = pages.find((p) => p.template === want.template && p.suffix === want.suffix)
+    const page =
+      pages.find((p) => p.template === want.template && p.suffix === want.suffix) ??
+      UNSAVED.find((p) => p.template === want.template && p.suffix === want.suffix)
     if (!page) throw new Error(`convert-home: no page "${want.template}" "${want.suffix}"`)
     const at = { template: page.template, suffix: page.suffix }
     const keys = all ? await convertible(work, at) : only

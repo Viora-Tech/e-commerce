@@ -3,9 +3,13 @@
 import { useRef } from 'react'
 import { blocksBrowseContent as copy } from '../../data/blocks-theme-browse'
 import type { BlocksBrowseView } from '../../types'
+import Icon from '../icon'
+import BlocksBrowseFilterCard from './blocks-browse-filter-card'
 import BlocksBrowseFilterForm from './blocks-browse-filter-form'
 import BlocksBrowseSort from './blocks-browse-sort'
-import { FILTERS } from './blocks-browse-styles'
+import { COUNT, FILTERS } from './blocks-browse-styles'
+import { FILTERS_CARD } from './blocks-listing-styles'
+import { BK } from './blocks-theme-styles'
 
 /** Beside the products, in a row above them, or behind a button at every width. */
 export type FiltersLayout = 'sidebar' | 'bar' | 'drawer'
@@ -21,6 +25,11 @@ type BlocksBrowseFiltersProps = {
   showCounts?: boolean | undefined
   /** A dot of its colour before each value of a colour filter. */
   swatches?: boolean | undefined
+  /**
+   * `card`: with the sidebar layout a card at every width (no button of its own); with any other a
+   * quiet Filters button that takes only its own room, for a row it shares with Sort by.
+   */
+  look?: 'plain' | 'card' | undefined
 }
 
 /**
@@ -37,6 +46,7 @@ export default function BlocksBrowseFilters({
   showSort = false,
   showCounts = true,
   swatches = false,
+  look = 'plain',
 }: BlocksBrowseFiltersProps) {
   // Hooks
   const sheet = useRef<HTMLDialogElement>(null)
@@ -48,27 +58,39 @@ export default function BlocksBrowseFilters({
   // Early returns
   if (view.groups.length === 0)
     return showSort ? <BlocksBrowseSort view={view} editing={editing} /> : null
+  if (look === 'card' && layout === 'sidebar')
+    return (
+      <BlocksBrowseFilterCard
+        view={view}
+        editing={editing}
+        heading={heading}
+        showCounts={showCounts}
+        swatches={swatches}
+      />
+    )
 
   // Render logic
   const picked = view.active.length
   const drawer = layout === 'drawer'
+  const card = look === 'card'
+  const S = card ? FILTERS_CARD : FILTERS
   const form = { view, editing, showCounts, swatches }
   const button = (
     <button
       type="button"
-      className={`${FILTERS.phoneButton} ${drawer ? '' : 'md:hidden'}`}
+      className={`${S.phoneButton} ${card ? BK.focus : drawer ? '' : 'md:hidden'}`}
       onClick={handleOpen}
     >
-      {copy.ui.filter}
+      {card ? copy.ui.filters : copy.ui.filter}
       {picked > 0 ? <span>({picked})</span> : null}
     </button>
   )
 
   return (
     <div
-      className="w-full"
+      className={card ? 'shrink-0' : 'w-full'}
       data-slot="filters"
-      data-filters-wide={layout === 'sidebar' ? undefined : ''}
+      data-filters-wide={card || layout === 'sidebar' ? undefined : ''}
     >
       {showSort ? (
         <div className={`${FILTERS.head} ${layout === 'bar' ? 'md:hidden' : ''}`}>
@@ -97,22 +119,25 @@ export default function BlocksBrowseFilters({
       ) : null}
       <dialog
         ref={sheet}
-        className={`${FILTERS.sheet} ${drawer ? FILTERS.drawer : ''}`}
+        className={`${S.sheet} ${drawer ? S.drawer : ''}`}
         aria-label={copy.ui.filters}
       >
         <div className={FILTERS.sheetHead}>
-          <span className="text-base font-semibold">{copy.ui.filters}</span>
+          <span className={`${card ? 'flex flex-col ' : ''}text-base font-semibold`}>
+            {copy.ui.filters}
+            {card ? <span className={COUNT}>{copy.ui.count(view.total)}</span> : null}
+          </span>
           <button
             type="button"
-            className={FILTERS.close}
+            className={S.close}
             onClick={handleClose}
             aria-label={copy.ui.close}
           >
-            ×
+            {card ? <Icon name="close" size={18} /> : '×'}
           </button>
         </div>
-        <div className={FILTERS.sheetBody}>
-          <BlocksBrowseFilterForm {...form} idPrefix="sheet" />
+        <div className={S.sheetBody}>
+          <BlocksBrowseFilterForm {...form} idPrefix="sheet" look={card ? 'sheet' : 'plain'} />
         </div>
       </dialog>
     </div>

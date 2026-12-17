@@ -29,6 +29,7 @@
     "./editor-selection": "./src/editor-selection.ts",
     "./section-presets": "./src/section-presets.ts",
     "./section-blocks": "./src/section-blocks.ts",
+    "./card-tree": "./src/sections/blocks-theme-card-tree.ts",
     "./icon-set": "./src/components/blocks-theme/blocks-icon-set.ts",
     "./imported-defaults": "./src/sections/imported-defaults.ts",
     "./phone-input": "./src/components/store-phone-input.tsx",

@@ -14,6 +14,7 @@ import {
   type PuckProp,
   SECTION_GROUP_DEFAULTS,
   sectionGroupShape,
+  segments,
 } from './blocks-theme-fields'
 import { type Configs, nodeOf } from './blocks-theme-page'
 import type { SectionMetadata } from './dynamic'
@@ -39,6 +40,14 @@ function searchLeaves(): Configs {
         fields: {
           placeholder: C({ type: 'text', label: bc.fields.placeholder }),
           button: C({ type: 'text', label: bc.fields.buttonText }),
+          // Added later with no default: a box saved before it draws the same.
+          look: C({
+            ...segments(bc.fields.look, [
+              ['plain', bc.fields.plain],
+              ['field', bc.fields.fieldLook],
+            ]),
+            unset: 'plain',
+          }),
           ...leafLayout(false),
         },
       },
@@ -48,11 +57,12 @@ function searchLeaves(): Configs {
         ...leafDefaults(false),
         width: 'fill',
       },
-      ({ puck, placeholder, button }) => (
+      ({ puck, placeholder, button, look }) => (
         <BlocksSearchBox
           q={viewOf(puck)?.q ?? ''}
           placeholder={placeholder as string}
           button={button as string}
+          look={look === 'field' ? 'field' : 'plain'}
         />
       ),
     ),

@@ -62,6 +62,12 @@ export const GRID_COLUMNS: Record<number, string> = {
   5: 'md:grid-cols-3 lg:grid-cols-5',
   6: 'md:grid-cols-4 lg:grid-cols-6',
 }
+/** More columns on a very wide screen (100rem and up). */
+export const GRID_WIDE: Record<number, string> = {
+  4: 'min-[100rem]:grid-cols-4',
+  5: 'min-[100rem]:grid-cols-5',
+  6: 'min-[100rem]:grid-cols-6',
+}
 /** Hairlines between the cells: every cell draws its top and left one, the outer ones cut off. */
 export const GRID_LINES =
   '-mt-px! -ml-px! w-[calc(100%_+_1px)]! [&>*]:border-(--border)! [&>*]:[border-style:solid]! [&>*]:[border-width:0.0625rem_0_0_0.0625rem]!'

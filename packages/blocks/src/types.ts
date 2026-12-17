@@ -1,5 +1,6 @@
 import type { RichTextValue } from '@commerce/richtext'
 import type { ReactNode } from 'react'
+import type { EmiOffersContext } from './app-blocks/emi-offers-types'
 /** Data shapes blocks render. Apps fetch these; blocks never touch the database. */
 
 /**
@@ -442,4 +443,10 @@ export type BlocksCartView = {
   shopHref: string
   /** A note under a line whose price went up, in the shopper's language. */
   priceChangedNote: string
+  /** The total when paid by UPI and what that saves; null when the store has no such discount. */
+  upi?: { totalPaise: number; savePaise: number } | null | undefined
+  /** "or ₹X/month with EMI" for this total; null when the app does not offer it here. */
+  emi?: EmiOffersContext | null | undefined
+  /** Items "Buy again" could not add: the first few names and how many more. */
+  skipped?: { titles: string[]; more: number } | undefined
 }

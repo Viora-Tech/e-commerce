@@ -14,6 +14,7 @@ import { eq } from 'drizzle-orm'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import MainCollection from '@/components/collections/main-collection'
+import JsonLd from '@/components/seo/json-ld'
 import { COLLECTION_SORTS } from '@/data/browse'
 import { COLLECTION_PER_PAGE } from '@/data/collections'
 import { AUTO_DESCRIPTION_PRODUCTS } from '@/data/seo'
@@ -21,7 +22,13 @@ import { blocksBrowseView } from '@/lib/blocks-browse-view'
 import { listCardProducts } from '@/lib/catalog'
 import { collectionLeadTitles, getCollectionByHandle } from '@/lib/collections'
 import { digest } from '@/lib/liquid-cache'
-import { collectionDescription, marketCanonical, pastLastPage, requestOrigin } from '@/lib/seo'
+import {
+  collectionDescription,
+  collectionGraph,
+  marketCanonical,
+  pastLastPage,
+  requestOrigin,
+} from '@/lib/seo'
 import { storeShareImages } from '@/lib/share-image'
 import { storeRead } from '@/lib/store-cache'
 import { renderTemplate } from '@/lib/template-render'
@@ -132,7 +139,11 @@ export default async function CollectionPage({ params, searchParams }: Params) {
   // `?page=` Google tries (Search Console filed them as duplicates choosing another canonical).
   if (!data || pastLastPage(page, data.result.handles.length)) notFound()
   const origin = await requestOrigin()
-  return renderTemplate(storeId, 'collection', {
+  let blocksListing = false
+  const rendered = await renderTemplate(storeId, 'collection', {
+    onSections: (types) => {
+      blocksListing = types.has('BlocksMainCollection')
+    },
     suffix: data.collection.templateSuffix,
     sources: { collectionId: data.collection.id || undefined },
     view: typeof query.view === 'string' ? query.view : undefined,
@@ -169,4 +180,30 @@ export default async function CollectionPage({ params, searchParams }: Params) {
       ),
     },
   })
+  return (
+    <>
+      {/* `MainCollection` writes this itself; the Blocks collection page only draws. */}
+      {blocksListing ? (
+        <JsonLd
+          data={collectionGraph(
+            {
+              handle: data.collection.handle,
+              title: data.collection.title,
+              description:
+                data.collection.seoDescription ||
+                richTextToPlainText(parseRichText(data.collection.description))
+                  .replace(/\s+/g, ' ')
+                  .trim() ||
+                undefined,
+            },
+            data.products,
+            (page - 1) * COLLECTION_PER_PAGE + 1,
+            data.result.total,
+            origin,
+          )}
+        />
+      ) : null}
+      {rendered}
+    </>
+  )
 }

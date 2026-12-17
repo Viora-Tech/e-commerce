@@ -1,10 +1,12 @@
 import BlocksCardHint from '../components/blocks-theme/blocks-card-hint'
+import { PHONE_BAR } from '../components/blocks-theme/blocks-cart-look-styles'
 import BlocksCartPageCheckout from '../components/blocks-theme/blocks-cart-page-checkout'
 import BlocksCartPageFree from '../components/blocks-theme/blocks-cart-page-free'
 import BlocksCartPageLines from '../components/blocks-theme/blocks-cart-page-lines'
 import BlocksCartPageNote from '../components/blocks-theme/blocks-cart-page-note'
 import BlocksCartPageSummary from '../components/blocks-theme/blocks-cart-page-summary'
-import { CART_TITLE } from '../components/blocks-theme/blocks-cart-styles'
+import BlocksCartPageTitle from '../components/blocks-theme/blocks-cart-page-title'
+import BlocksCartSkipped from '../components/blocks-theme/blocks-cart-skipped'
 import BlocksSectionFrame, {
   type BlocksSectionFrameProps,
 } from '../components/blocks-theme/blocks-section-frame'
@@ -60,21 +62,28 @@ function cartLeaves(): Configs {
         fields: {
           heading: C({ type: 'text', label: cc.fields.heading }),
           showCount: C(yesNo(cc.fields.showCount)),
+          // Added later with no defaults: a title saved before them draws the same.
+          look: C({
+            ...segments(cc.fields.look, [
+              ['plain', cc.fields.plain],
+              ['tight', cc.fields.tight],
+            ]),
+            unset: 'plain',
+          }),
+          showBack: C({ ...yesNo(cc.fields.showBack), unset: false }),
           ...leafLayout(false),
         },
       },
       { heading: cc.defaults.heading, showCount: true, ...leafDefaults(false) },
-      ({ puck, heading, showCount }) => {
-        const view = meta(puck).cartView
-        return (
-          <div className={CART_TITLE.root}>
-            <h1 className={CART_TITLE.heading}>{heading as string}</h1>
-            {showCount !== false && view && view.itemCount > 0 ? (
-              <span className={CART_TITLE.count}>{cc.ui.count(view.itemCount)}</span>
-            ) : null}
-          </div>
-        )
-      },
+      ({ puck, heading, showCount, look, showBack }) => (
+        <BlocksCartPageTitle
+          view={meta(puck).cartView}
+          heading={heading as string}
+          showCount={showCount !== false}
+          look={look === 'tight' ? 'tight' : 'plain'}
+          showBack={showBack === true}
+        />
+      ),
     ),
     BlocksCartLines: block(
       'BlocksCartLines',
@@ -87,17 +96,28 @@ function cartLeaves(): Configs {
               ['large', cc.fields.large],
             ]),
           ),
+          look: C({
+            ...segments(cc.fields.look, [
+              ['plain', cc.fields.plain],
+              ['soft', cc.fields.soft],
+            ]),
+            unset: 'plain',
+          }),
           ...leafLayout(false),
         },
       },
       { imageSize: 'medium', ...leafDefaults(false), width: 'fill' },
-      ({ puck, imageSize }) =>
+      ({ puck, imageSize, look }) =>
         withCart(puck, (view, editing) => (
-          <BlocksCartPageLines
-            view={view}
-            setQuantity={editing ? undefined : meta(puck).cartActions?.setQuantity}
-            imageSize={imageSize as 'medium'}
-          />
+          <>
+            {look === 'soft' ? <BlocksCartSkipped skipped={view.skipped} /> : null}
+            <BlocksCartPageLines
+              view={view}
+              setQuantity={editing ? undefined : meta(puck).cartActions?.setQuantity}
+              imageSize={imageSize as 'medium'}
+              look={look === 'soft' ? 'soft' : 'plain'}
+            />
+          </>
         )),
     ),
     BlocksCartNote: block(
@@ -141,9 +161,34 @@ function cartLeaves(): Configs {
     ),
     BlocksCartSummary: block(
       'BlocksCartSummary',
-      { fields: { ...leafLayout(false) } },
+      {
+        fields: {
+          look: C({
+            ...segments(cc.fields.look, [
+              ['plain', cc.fields.plain],
+              ['large', cc.fields.roomy],
+            ]),
+            unset: 'plain',
+          }),
+          showCode: C({ ...yesNo(cc.fields.showCode), unset: false }),
+          showFree: C({ ...yesNo(cc.fields.showFree), unset: false }),
+          showUpi: C({ ...yesNo(cc.fields.showUpi), unset: false }),
+          showEmi: C({ ...yesNo(cc.fields.showEmi), unset: false }),
+          ...leafLayout(false),
+        },
+      },
       { ...leafDefaults(false), width: 'fill' },
-      ({ puck }) => withCart(puck, (view) => <BlocksCartPageSummary view={view} />),
+      ({ puck, look, showCode, showFree, showUpi, showEmi }) =>
+        withCart(puck, (view) => (
+          <BlocksCartPageSummary
+            view={view}
+            look={look === 'large' ? 'large' : 'plain'}
+            code={showCode === true ? meta(puck).cartActions?.discountField : undefined}
+            showFree={showFree === true}
+            showUpi={showUpi === true}
+            showEmi={showEmi === true}
+          />
+        )),
     ),
     BlocksCheckoutButton: block(
       'BlocksCheckoutButton',
@@ -151,16 +196,26 @@ function cartLeaves(): Configs {
         fields: {
           label: C({ type: 'text', label: cc.fields.buttonLabel }),
           showMethods: C(yesNo(cc.fields.showMethods)),
+          look: C({
+            ...segments(cc.fields.look, [
+              ['plain', cc.fields.plain],
+              ['raised', cc.fields.raised],
+            ]),
+            unset: 'plain',
+          }),
+          phoneBar: C({ ...yesNo(cc.fields.phoneBar), unset: false }),
           ...leafLayout(false),
         },
       },
       { label: cc.defaults.checkout, showMethods: true, ...leafDefaults(false), width: 'fill' },
-      ({ puck, label, showMethods }) =>
+      ({ puck, label, showMethods, look, phoneBar }) =>
         withCart(puck, (view) => (
           <BlocksCartPageCheckout
             view={view}
             label={label as string}
             showMethods={showMethods !== false}
+            look={look === 'raised' ? 'raised' : 'plain'}
+            phoneBar={phoneBar === true}
           />
         )),
     ),
@@ -255,6 +310,7 @@ export function blocksCartSections(leaves: Configs): Configs {
             {...(p as unknown as BlocksSectionFrameProps)}
             as="section"
             slot="blocks-main-cart"
+            className={PHONE_BAR.room}
           />
         )
       },
