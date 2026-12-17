@@ -18,7 +18,9 @@ describe('checkQuota', () => {
   it('stops when the month credits are used, unless bought credits are left', () => {
     expect(checkQuota('starter', used(10, 0, 500))).toEqual({ ok: false, reason: 'credits' })
     expect(checkQuota('starter', used(10, 0, 500), 100)).toEqual({ ok: true })
-    expect(checkQuota('starter', used(10, 0, 600), 100)).toEqual({ ok: false, reason: 'credits' })
+    // 99 of 100 bought credits spent: the last one still counts. None left: stop.
+    expect(checkQuota('starter', used(10, 0, 599), 1)).toEqual({ ok: true })
+    expect(checkQuota('starter', used(10, 0, 600), 0)).toEqual({ ok: false, reason: 'credits' })
   })
 
   it('stops at the call safety cap', () => {

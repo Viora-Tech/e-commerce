@@ -65,12 +65,12 @@ export function creditMillisFor(tier: ModelTier, inputTokens: number, outputToke
 
 /**
  * Whether a store on `plan` that has used `used` this month may make one more call.
- * `extraCredits` are bought top-ups still left (they carry over until used).
+ * `extraCredits` are bought top-ups still left (they carry over until used). Use past the plan's
+ * credits has already come out of them, so it is never subtracted from them again here.
  */
 export function checkQuota(plan: AiPlan, used: AiUsageTotals, extraCredits = 0): QuotaCheck {
   const quota = PLAN_QUOTAS[plan]
-  if (used.credits >= quota.credits + Math.max(0, extraCredits))
-    return { ok: false, reason: 'credits' }
+  if (used.credits >= quota.credits && extraCredits <= 0) return { ok: false, reason: 'credits' }
   if (quota.calls !== null && used.calls >= quota.calls) return { ok: false, reason: 'calls' }
   if (quota.tokens !== null && used.inputTokens + used.outputTokens >= quota.tokens) {
     return { ok: false, reason: 'tokens' }

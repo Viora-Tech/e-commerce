@@ -58,7 +58,7 @@ export async function aiAllowanceLeft(
   const left = (cap: number | null, spent: number) =>
     cap === null ? null : Math.max(0, cap - spent)
   return {
-    credits: Math.max(0, quota.credits + Math.max(0, settings.extraCredits) - used.total.credits),
+    credits: Math.max(0, quota.credits - used.total.credits) + Math.max(0, settings.extraCredits),
     calls: left(quota.calls, used.total.calls),
     tokens: left(quota.tokens, used.total.inputTokens + used.total.outputTokens),
   }
