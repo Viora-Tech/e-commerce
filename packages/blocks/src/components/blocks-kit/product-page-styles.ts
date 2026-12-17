@@ -62,6 +62,8 @@ export const LIT_BUY = [
   PART,
   'w-full',
   '[&_.quantity-input]:h-13! [&_.quantity-input]:min-h-13! [&_.quantity-input]:rounded-(--radius)! [&_.quantity-input]:border-[color-mix(in_srgb,var(--foreground)_15%,transparent)]!',
+  // The number field hides its own ring (component-quantity.css), so its box shows one.
+  String.raw`[&_.quantity-input:has(.quantity-input\_\_field:focus-visible)]:[outline:0.125rem_solid_var(--foreground)]! [&_.quantity-input:has(.quantity-input\_\_field:focus-visible)]:outline-offset-[0.125rem]! [&_.quantity-input\_\_button:focus-visible]:[outline:0.125rem_solid_var(--foreground)]! [&_.quantity-input\_\_button:focus-visible]:outline-offset-[-0.125rem]!`,
   String.raw`[&_.buy-buttons\_\_submit]:h-13! [&_.buy-buttons\_\_submit]:rounded-(--radius)! [&_.buy-buttons\_\_submit]:text-[0.9375rem]! [&_.buy-buttons\_\_submit]:font-semibold! [&_.buy-buttons\_\_submit]:normal-case! [&_.buy-buttons\_\_submit]:tracking-normal!`,
   String.raw`[&_.buy-buttons\_\_submit:not(:disabled)]:border-0! [&_.buy-buttons\_\_submit:not(:disabled,.buy-buttons\_\_submit--preorder)]:bg-(--button,var(--primary))! [&_.buy-buttons\_\_submit:not(:disabled)]:bg-[image:linear-gradient(to_bottom,rgb(255_255_255/0.1),transparent)]! [&_.buy-buttons\_\_submit:not(:disabled)]:shadow-[inset_0_0.0625rem_0_rgb(255_255_255/0.18),0_0.0625rem_0.125rem_rgb(0_0_0/0.3),0_0.5rem_1.5rem_-0.5rem_color-mix(in_oklab,var(--button,var(--primary))_60%,transparent)]!`,
   String.raw`[&_.buy-buttons\_\_buy-now]:h-12! [&_.buy-buttons\_\_buy-now]:rounded-(--radius)! [&_.buy-buttons\_\_buy-now]:border! [&_.buy-buttons\_\_buy-now]:border-solid! [&_.buy-buttons\_\_buy-now]:border-[color-mix(in_srgb,var(--foreground)_15%,transparent)]! [&_.buy-buttons\_\_buy-now]:bg-[color-mix(in_srgb,var(--foreground)_5%,transparent)]! [&_.buy-buttons\_\_buy-now]:text-sm! [&_.buy-buttons\_\_buy-now]:font-semibold! [&_.buy-buttons\_\_buy-now]:tracking-normal! [&_.buy-buttons\_\_buy-now]:normal-case! [&_.buy-buttons\_\_buy-now]:text-(--foreground)!`,
@@ -112,7 +114,7 @@ export const ADD_ONS = {
     'size-10 flex-none overflow-hidden rounded-[calc(var(--radius)*0.5)] [&_img]:size-full! [&_img]:object-cover!',
   title: 'line-clamp-2 text-sm leading-[1.35]',
   select:
-    'h-auto! max-w-[40%] flex-none rounded-[calc(var(--radius)*0.5)]! border! border-solid! border-(--border)! bg-(--background)! px-2! py-1! text-[0.8125rem]! text-(--foreground)! max-[29.9375rem]:order-3 max-[29.9375rem]:max-w-none max-[29.9375rem]:flex-[1_1_100%]',
+    'h-auto! max-w-[40%] flex-none rounded-[calc(var(--radius)*0.5)]! border! border-solid! border-(--border)! bg-(--background)! px-2! py-1! text-[0.8125rem]! text-(--foreground)! max-[29.9375rem]:order-3 max-[29.9375rem]:max-w-full max-[29.9375rem]:min-w-0 max-[29.9375rem]:flex-[1_1_100%]',
   price: `${PART} ${PILL} w-auto! flex-none text-base font-medium tabular-nums`,
 }
 

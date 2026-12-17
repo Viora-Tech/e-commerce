@@ -6,13 +6,22 @@ import TrackOrderForm from '@/components/track-order/track-order-form'
 import { trackOrderContent as copy, RECENT_ORDERS_LIMIT } from '@/data/track-order'
 import { storeTimeZone } from '@/lib/account'
 import { currentCustomer } from '@/lib/customer-session'
+import { storeNameFor } from '@/lib/loyalty-view'
+import { pageShare } from '@/lib/page-share'
 import { marketCanonical } from '@/lib/seo'
 import { inStore } from '@/lib/store-context'
 
 type TrackOrderPageProps = { params: Promise<{ storeId: string }> }
 
-export async function generateMetadata(): Promise<Metadata> {
-  return { title: copy.metaTitle, alternates: { canonical: await marketCanonical('/track-order') } }
+export async function generateMetadata({ params }: TrackOrderPageProps): Promise<Metadata> {
+  const { storeId } = await params
+  const siteName = await storeNameFor(storeId)
+  return pageShare(storeId, {
+    siteName,
+    title: copy.metaTitle,
+    description: copy.metaDescription(siteName),
+    url: await marketCanonical('/track-order'),
+  })
 }
 
 /**

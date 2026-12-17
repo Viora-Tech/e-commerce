@@ -1,9 +1,24 @@
 import { EmptyState, Icon } from '@commerce/blocks'
+import type { Metadata } from 'next'
 import { headers } from 'next/headers'
 import { notFoundContent as copy } from '@/data/search'
 import { noteNotFoundRequest } from '@/lib/broken-links'
+import { storeNameFor } from '@/lib/loyalty-view'
 import { notFoundMarkupNeeded } from '@/lib/not-found-markup'
+import { pageShare } from '@/lib/page-share'
 import { renderTemplate } from '@/lib/template-render'
+
+/** Next reads this for every page that answers 404, a missing product or collection included. */
+export async function generateMetadata(): Promise<Metadata> {
+  const storeId = (await headers()).get('x-store-id')
+  if (!storeId) return { title: copy.title }
+  const siteName = await storeNameFor(storeId)
+  return pageShare(storeId, {
+    siteName,
+    title: copy.title,
+    description: copy.description(siteName),
+  })
+}
 
 /**
  * The theme's 404 template. Not-found pages get no params, so the store id comes from the proxy.

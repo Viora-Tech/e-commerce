@@ -4,17 +4,23 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { collectionsContent as copy } from '@/data/collections'
 import { listCollections } from '@/lib/collections'
+import { storeNameFor } from '@/lib/loyalty-view'
+import { pageShare } from '@/lib/page-share'
 import { sectionStylesHref } from '@/lib/section-styles'
 import { marketCanonical } from '@/lib/seo'
 import { inStore } from '@/lib/store-context'
 
 type Params = { params: Promise<{ storeId: string }> }
 
-export async function generateMetadata(): Promise<Metadata> {
-  return {
+export async function generateMetadata({ params }: Params): Promise<Metadata> {
+  const { storeId } = await params
+  const siteName = await storeNameFor(storeId)
+  return pageShare(storeId, {
+    siteName,
     title: copy.indexTitle,
-    alternates: { canonical: await marketCanonical('/collections') },
-  }
+    description: copy.indexDescription(siteName),
+    url: await marketCanonical('/collections'),
+  })
 }
 
 export default async function CollectionsIndex({ params }: Params) {

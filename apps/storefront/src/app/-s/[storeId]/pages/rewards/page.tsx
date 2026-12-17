@@ -2,15 +2,23 @@ import { LoyaltyLanding, loyaltyWidgetContent } from '@commerce/blocks/loyalty'
 import { loyaltyState } from '@commerce/core'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
+import { rewardsDescription } from '@/data/loyalty'
 import { loyaltyViewFor, storeBrandFor, storeNameFor } from '@/lib/loyalty-view'
-import { requestOrigin } from '@/lib/seo'
+import { pageShare } from '@/lib/page-share'
+import { marketCanonical, requestOrigin } from '@/lib/seo'
 import { inStore } from '@/lib/store-context'
 
 type RewardsPageProps = { params: Promise<{ storeId: string }> }
 
 export async function generateMetadata({ params }: RewardsPageProps): Promise<Metadata> {
   const { storeId } = await params
-  return { title: loyaltyWidgetContent.programName(await storeNameFor(storeId)) }
+  const siteName = await storeNameFor(storeId)
+  return pageShare(storeId, {
+    siteName,
+    title: loyaltyWidgetContent.programName(siteName),
+    description: rewardsDescription(siteName),
+    url: await marketCanonical('/pages/rewards'),
+  })
 }
 
 /**

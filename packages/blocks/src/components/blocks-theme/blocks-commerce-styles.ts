@@ -49,8 +49,7 @@ export const CARD = {
   title:
     'line-clamp-2 text-sm font-medium text-(--foreground) group-hover/card:underline underline-offset-4',
   // The shared Price (`.price`): price in the text colour, MRP struck through and muted.
-  price:
-    '[&_.price]:flex! [&_.price]:flex-wrap! [&_.price]:items-baseline! [&_.price]:gap-x-2! [&_.price__current]:font-(family-name:--font-body)! [&_.price__current]:text-sm! [&_.price__current]:font-medium! [&_.price__current]:text-(--foreground)! [&_.price__compare]:text-xs! [&_.price__compare]:text-(--muted-foreground)! [&_.price__save]:hidden!',
+  price: String.raw`[&_.price]:flex! [&_.price]:flex-wrap! [&_.price]:items-baseline! [&_.price]:gap-x-2! [&_.price\_\_current]:font-(family-name:--font-body)! [&_.price\_\_current]:text-sm! [&_.price\_\_current]:font-medium! [&_.price\_\_current]:text-(--foreground)! [&_.price\_\_compare]:text-xs! [&_.price\_\_compare]:text-(--muted-foreground)! [&_.price\_\_save]:hidden!`,
   placeholderPrice: 'text-sm font-medium text-(--muted-foreground)',
 }
 

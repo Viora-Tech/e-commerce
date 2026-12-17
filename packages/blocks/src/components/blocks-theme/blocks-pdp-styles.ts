@@ -1,6 +1,7 @@
 /**
  * Class strings for the Blocks theme's product page blocks (`blocks-pdp-*.tsx`), on the theme
- * tokens. Kept whole so Tailwind finds them (`*-styles.ts` is scanned). Pure.
+ * tokens. Kept whole so Tailwind finds them (`*-styles.ts` is scanned). `String.raw` and
+ * `\_` as in `blocks-card-styles.ts`. Pure.
  */
 
 export const GALLERY = {
@@ -23,7 +24,7 @@ export const GALLERY = {
   stackedItem: 'relative overflow-hidden rounded-(--radius) bg-(--muted)',
   thumbs: 'flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]',
   thumb:
-    'relative size-16 shrink-0 overflow-hidden rounded-(--radius)! border-(length:max(1px,var(--border-width)))! border-solid! bg-(--muted)! p-0 [&_img]:absolute [&_img]:inset-0 [&_img]:size-full [&_img]:object-cover',
+    'relative size-16 shrink-0 overflow-hidden rounded-(--radius)! border-[length:max(0.0625rem,var(--border-width,0.0625rem))]! border-solid! bg-(--muted)! p-0 [&_img]:absolute [&_img]:inset-0 [&_img]:size-full [&_img]:object-cover',
   thumbOn: 'border-(--foreground)!',
   thumbOff: 'border-transparent! opacity-70 hover:opacity-100',
   dots: 'flex justify-center gap-1.5 md:hidden',
@@ -99,14 +100,14 @@ export const TITLE_SIZE = {
 
 export const PDP_PRICE = {
   root: 'flex flex-col gap-1',
-  row: '[&_.price]:m-0! [&_.price]:flex! [&_.price]:flex-wrap! [&_.price]:items-baseline! [&_.price]:gap-x-3! [&_.price__current]:font-(family-name:--font-body)! [&_.price__current]:font-semibold! [&_.price__current]:text-(--foreground)! [&_.price__compare]:text-(--muted-foreground)! [&_.price__save]:text-sm! [&_.price__save]:font-medium! [&_.price__save]:text-(--foreground)! [&_.price__badge]:rounded-full! [&_.price__badge]:bg-(--primary)! [&_.price__badge]:px-2! [&_.price__badge]:py-0.5! [&_.price__badge]:text-xs! [&_.price__badge]:text-(--primary-foreground)!',
+  row: String.raw`[&_.price]:m-0! [&_.price]:flex! [&_.price]:flex-wrap! [&_.price]:items-baseline! [&_.price]:gap-x-3! [&_.price\_\_current]:font-(family-name:--font-body)! [&_.price\_\_current]:font-semibold! [&_.price\_\_current]:text-(--foreground)! [&_.price\_\_compare]:text-(--muted-foreground)! [&_.price\_\_save]:text-sm! [&_.price\_\_save]:font-medium! [&_.price\_\_save]:text-(--foreground)! [&_.price\_\_badge]:rounded-full! [&_.price\_\_badge]:bg-(--primary)! [&_.price\_\_badge]:px-2! [&_.price\_\_badge]:py-0.5! [&_.price\_\_badge]:text-xs! [&_.price\_\_badge]:text-(--primary-foreground)!`,
   sizes: {
-    small: '[&_.price__current]:text-lg! [&_.price__compare]:text-sm!',
-    medium: '[&_.price__current]:text-2xl! [&_.price__compare]:text-base!',
-    large: '[&_.price__current]:text-3xl! [&_.price__compare]:text-lg!',
+    small: String.raw`[&_.price\_\_current]:text-lg! [&_.price\_\_compare]:text-sm!`,
+    medium: String.raw`[&_.price\_\_current]:text-2xl! [&_.price\_\_compare]:text-base!`,
+    large: String.raw`[&_.price\_\_current]:text-3xl! [&_.price\_\_compare]:text-lg!`,
   },
-  noCompare: '[&_.price__compare]:hidden! [&_.price__save]:hidden! [&_.price__badge]:hidden!',
-  noSaving: '[&_.price__save]:hidden!',
+  noCompare: String.raw`[&_.price\_\_compare]:hidden! [&_.price\_\_save]:hidden! [&_.price\_\_badge]:hidden!`,
+  noSaving: String.raw`[&_.price\_\_save]:hidden!`,
   tax: 'text-xs text-(--muted-foreground)',
 }
 
@@ -117,25 +118,27 @@ export const VARIANTS = {
   chosen: 'font-medium text-(--foreground)',
   buttons: 'flex flex-wrap gap-2',
   button:
-    'inline-flex h-10 min-w-12 items-center justify-center rounded-(--radius)! border-(length:max(1px,var(--border-width)))! border-solid! px-4 text-sm font-medium transition-[background-color,border-color,color]',
+    'inline-flex h-10 min-w-12 items-center justify-center rounded-(--radius)! border-[length:max(0.0625rem,var(--border-width,0.0625rem))]! border-solid! px-4 text-sm font-medium transition-[background-color,border-color,color]',
   on: 'border-(--foreground)! bg-(--foreground)! text-(--background)!',
   off: 'border-(--border)! bg-transparent! text-(--foreground)! hover:border-(--foreground)!',
   gone: 'line-through opacity-50',
   swatch:
-    'relative inline-flex size-9 items-center justify-center rounded-full! border-(length:max(1px,var(--border-width)))! border-solid! bg-transparent! p-0.5 transition-[border-color]',
+    'relative inline-flex size-9 items-center justify-center rounded-full! border-[length:max(0.0625rem,var(--border-width,0.0625rem))]! border-solid! bg-transparent! p-0.5 transition-[border-color]',
   swatchFill:
     'inline-flex size-full items-center justify-center rounded-full bg-(--muted) text-[0.625rem] font-semibold text-(--muted-foreground) uppercase',
   select:
-    'h-10 w-full rounded-(--radius) border-(length:max(1px,var(--border-width))) border-solid border-(--input) bg-transparent px-3 text-sm text-(--foreground)',
+    'h-10 w-full rounded-(--radius) border-[length:max(0.0625rem,var(--border-width,0.0625rem))] border-solid border-(--input) bg-transparent px-3 text-sm text-(--foreground)',
 }
 
 export const BUY = {
   root: 'flex w-full flex-col gap-3',
-  row: 'flex w-full gap-3',
-  grow: 'flex-1',
+  // On a narrow phone the button goes under the quantity. Its width to wrap at is a little more
+  // than "Added to cart", so the row does not jump when the words on it change.
+  row: 'flex w-full flex-wrap gap-3',
+  grow: 'flex-[1_1_10.75rem]',
   full: 'w-full',
   stepper:
-    'inline-flex h-10 shrink-0 items-center rounded-(--radius) border-(length:max(1px,var(--border-width))) border-solid border-(--input)',
+    'inline-flex h-10 shrink-0 items-center rounded-(--radius) border-[length:max(0.0625rem,var(--border-width,0.0625rem))] border-solid border-(--input)',
   pill: 'h-12! rounded-full! border! border-solid! border-(--border)!',
   stepTall: 'h-full! cursor-pointer disabled:opacity-100!',
   countTall: 'text-base!',
@@ -169,13 +172,13 @@ export const STOCK = {
 
 export const DELIVERY = {
   // The shared PIN check (`.delivery-estimate`) on the Blocks tokens.
-  root: 'flex flex-col gap-2 text-sm [&_.delivery-estimate]:m-0! [&_.delivery-estimate]:border-0! [&_.delivery-estimate]:bg-transparent! [&_.delivery-estimate]:p-0! [&_.delivery-estimate]:flex! [&_.delivery-estimate]:flex-col! [&_.delivery-estimate]:gap-2! [&_.delivery-estimate__heading]:m-0! [&_.delivery-estimate__heading]:text-sm! [&_.delivery-estimate__heading]:font-medium! [&_.delivery-estimate__heading]:text-(--foreground)! [&_.delivery-estimate__form]:flex! [&_.delivery-estimate__form]:gap-2! [&_input]:h-10! [&_input]:min-w-0! [&_input]:flex-1! [&_input]:rounded-(--radius)! [&_input]:border-(length:max(1px,var(--border-width)))! [&_input]:border-solid! [&_input]:border-(--input)! [&_input]:bg-transparent! [&_input]:px-3! [&_input]:text-(--foreground)! [&_button]:h-10! [&_button]:rounded-(--radius)! [&_button]:border-0! [&_button]:bg-(--primary)! [&_button]:px-4! [&_button]:text-sm! [&_button]:font-medium! [&_button]:text-(--primary-foreground)! [&_button:disabled]:opacity-50! [&_.delivery-estimate__result_p]:m-0! [&_.delivery-estimate__result_p]:text-(--muted-foreground)! [&_.delivery-estimate__change]:h-auto! [&_.delivery-estimate__change]:bg-transparent! [&_.delivery-estimate__change]:px-0! [&_.delivery-estimate__change]:text-(--foreground)! [&_.delivery-estimate__change]:underline!',
+  root: String.raw`flex flex-col gap-2 text-sm [&_.delivery-estimate]:m-0! [&_.delivery-estimate]:border-0! [&_.delivery-estimate]:bg-transparent! [&_.delivery-estimate]:p-0! [&_.delivery-estimate]:flex! [&_.delivery-estimate]:flex-col! [&_.delivery-estimate]:gap-2! [&_.delivery-estimate\_\_heading]:m-0! [&_.delivery-estimate\_\_heading]:text-sm! [&_.delivery-estimate\_\_heading]:font-medium! [&_.delivery-estimate\_\_heading]:text-(--foreground)! [&_.delivery-estimate\_\_form]:flex! [&_.delivery-estimate\_\_form]:gap-2! [&_input]:h-10! [&_input]:min-w-0! [&_input]:flex-1! [&_input]:rounded-(--radius)! [&_input]:border-[length:max(0.0625rem,var(--border-width,0.0625rem))]! [&_input]:border-solid! [&_input]:border-(--input)! [&_input]:bg-transparent! [&_input]:px-3! [&_input]:text-(--foreground)! [&_button]:h-10! [&_button]:rounded-(--radius)! [&_button]:border-0! [&_button]:bg-(--primary)! [&_button]:px-4! [&_button]:text-sm! [&_button]:font-medium! [&_button]:text-(--primary-foreground)! [&_button:disabled]:opacity-50! [&_.delivery-estimate\_\_result_p]:m-0! [&_.delivery-estimate\_\_result_p]:text-(--muted-foreground)! [&_.delivery-estimate\_\_change]:h-auto! [&_.delivery-estimate\_\_change]:bg-transparent! [&_.delivery-estimate\_\_change]:px-0! [&_.delivery-estimate\_\_change]:text-(--foreground)! [&_.delivery-estimate\_\_change]:underline!`,
 }
 
 export const SHARE = {
   root: 'flex flex-wrap items-center gap-2 text-sm text-(--muted-foreground)',
   plain:
     'inline-flex size-7 items-center justify-center text-(--foreground)! hover:text-(--primary)!',
-  copy: 'h-9 rounded-full! border-(length:max(1px,var(--border-width)))! border-solid! border-(--border)! bg-transparent! px-3 text-sm text-(--foreground) hover:border-(--foreground)',
-  link: 'inline-flex size-9 items-center justify-center rounded-full border-(length:max(1px,var(--border-width))) border-solid border-(--border) bg-transparent text-(--foreground) transition-[border-color] hover:border-(--foreground) [&_svg]:size-4',
+  copy: 'h-9 rounded-full! border-[length:max(0.0625rem,var(--border-width,0.0625rem))]! border-solid! border-(--border)! bg-transparent! px-3 text-sm text-(--foreground) hover:border-(--foreground)',
+  link: 'inline-flex size-9 items-center justify-center rounded-full border-[length:max(0.0625rem,var(--border-width,0.0625rem))] border-solid border-(--border) bg-transparent text-(--foreground) transition-[border-color] hover:border-(--foreground) [&_svg]:size-4',
 }

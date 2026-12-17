@@ -6,10 +6,11 @@
 export const MOSAIC = {
   /**
    * Every tile black with a panel's corners, its words big and roomy, rising a little. A long word
-   * may run into the tile's side space: base.css clips headings, here only up and down.
+   * may run into the tile's side space: base.css clips headings, here only up and down. The size
+   * also stops at a share of the tile's own width (`cqi`), so "ACCESSORIES" fits a narrow tile.
    */
   black:
-    '[&_[data-slot=tile]]:rounded-[calc(var(--radius)*2)] [&_[data-slot=tile]]:bg-black [&_.kit-tile-words]:p-[clamp(1.25rem,2.5vw,2.25rem)] motion-safe:[&_.kit-tile-words]:transition-transform motion-safe:[&_.kit-tile-words]:duration-300 motion-safe:[&_[data-slot=tile]:hover_.kit-tile-words]:-translate-y-1 [&_[data-slot=tile]_:is(h1,h2,h3)]:text-[clamp(1.75rem,1.2rem+2.2vw,3.5rem)]! [&_[data-slot=tile]_:is(h1,h2,h3)]:tracking-[-0.03em]! [&_[data-slot=tile]_:is(h1,h2,h3)]:overflow-x-visible!',
+    '[&_[data-slot=tile]]:[container-type:inline-size] [&_[data-slot=tile]]:rounded-[calc(var(--radius)*2)] [&_[data-slot=tile]]:bg-black [&_.kit-tile-words]:p-[clamp(1.25rem,2.5vw,2.25rem)] motion-safe:[&_.kit-tile-words]:transition-transform motion-safe:[&_.kit-tile-words]:duration-300 motion-safe:[&_[data-slot=tile]:hover_.kit-tile-words]:-translate-y-1 [&_[data-slot=tile]_:is(h1,h2,h3)]:text-[min(11cqi,clamp(1.75rem,1.2rem+2.2vw,3.5rem))]! [&_[data-slot=tile]_:is(h1,h2,h3)]:tracking-[-0.03em]! [&_[data-slot=tile]_:is(h1,h2,h3)]:overflow-x-visible!',
   grid: 'grid w-full grid-cols-1 gap-(--km-gap) md:auto-rows-[calc(var(--km-row)*0.8667)] md:grid-flow-row-dense md:grid-cols-2 lg:auto-rows-[var(--km-row)] lg:grid-cols-4',
   tile: 'group/tile relative block aspect-[4/3] min-w-0 overflow-hidden rounded-(--radius) border border-solid border-(--border) bg-(--muted) text-inherit no-underline transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-(--primary) md:aspect-auto',
   linked: 'hover:border-(--foreground)',

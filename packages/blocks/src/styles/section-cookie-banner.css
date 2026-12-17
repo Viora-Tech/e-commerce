@@ -359,7 +359,7 @@
 
 /* The section's "Bar touches the edges of the window": on the window's bottom, only the top
    corners round, larger buttons and an underlined Preferences. */
-.cookie-banner--bar.cookie-banner--flush:not(.cookie-banner--static, :where(.shopify-section *)) {
+.cookie-banner--bar.cookie-banner--flush:not(.cookie-banner--static):not(:where(.shopify-section *)) {
   right: 0;
   bottom: 0;
   left: 0;

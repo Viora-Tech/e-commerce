@@ -124,6 +124,11 @@
   --ck-section-shadow:
     inset 0 0.0625rem 0 rgb(255 255 255 / 0.08), 0 0 0 0.0625rem var(--ck-line),
     0 0.0625rem 0.125rem rgb(0 0 0 / 0.5), 0 0.75rem 1.75rem -0.75rem rgb(0 0 0 / 0.7);
+  /* The summary card's glass, the same as in the system-dark block at the end of this file. */
+  --ck-card-surface: linear-gradient(to bottom, rgb(255 255 255 / 0.035), transparent 60%);
+  --ck-glass-blob: rgb(255 255 255 / 0.22);
+  --ck-glass-streak: rgb(255 255 255 / 0.1);
+  --ck-glass-fill: rgb(23 23 23 / 0.3);
   color-scheme: dark;
 }
 

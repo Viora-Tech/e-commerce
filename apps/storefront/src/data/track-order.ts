@@ -1,6 +1,9 @@
 /** Copy for the guest order lookup (Figma Pages · Track order). */
 export const trackOrderContent = {
   metaTitle: 'Track your order',
+  /** Search results and shared links. */
+  metaDescription: (store: string) =>
+    `See where your ${store} order is. You need the order number and the email or mobile number you used at checkout.`,
   title: 'Track your order',
   body: 'Enter your order number and the email or mobile number you used at checkout.',
   number: 'Order number',
