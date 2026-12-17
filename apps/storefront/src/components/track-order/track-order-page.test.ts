@@ -23,6 +23,7 @@ vi.mock('@/lib/store-context', () => ({
 }))
 vi.mock('@/lib/account', () => ({ storeTimeZone: async () => 'Asia/Kolkata' }))
 vi.mock('@/lib/seo', () => ({ marketCanonical: async (p: string) => p }))
+vi.mock('@/lib/page-share', () => ({ pageShare: async () => ({}) }))
 vi.mock('@/lib/track-order-actions', () => ({ trackOrderAction: vi.fn() }))
 // The real frame is async (it reads the store's checkout look); the `.ck` scope is what matters.
 vi.mock('@/components/account/account-frame', () => ({
