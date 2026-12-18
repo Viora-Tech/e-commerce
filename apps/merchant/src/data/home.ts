@@ -1,0 +1,23 @@
+/** Home copy (Figma P1 · Home). */
+export const homeCopy = {
+  morning: 'Good morning',
+  afternoon: 'Good afternoon',
+  evening: 'Good evening',
+  today: 'TODAY',
+  live: 'Live',
+  vsYesterday: 'vs yesterday',
+  orders: 'Orders',
+  visitors: 'Visitors',
+  conversion: 'Conversion',
+  toShip: 'to ship',
+  codToShip: 'COD to ship',
+  outOfStock: 'out of stock',
+  nextStep: 'NEXT STEP',
+  shipTitle: 'Pack and ship {n} orders',
+  shipTitleOne: 'Pack and ship 1 order',
+  shipBody: 'Open Orders to see them. Booking couriers from the phone comes next.',
+  calmTitle: 'All caught up',
+  calmBody: 'Every paid order is shipped. New ones show up here.',
+  notifications: 'Notifications',
+  salesHidden: 'Your role cannot see sales. Ask the owner if you need them.',
+}

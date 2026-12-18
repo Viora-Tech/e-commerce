@@ -1,0 +1,28 @@
+/** Store tab and store switcher copy (Figma P6 · Store). */
+export const storeCopy = {
+  title: 'Store',
+  online: 'Online',
+  switchTitle: 'Your stores',
+  switchEyebrow: 'SWITCH STORE',
+  current: 'Current',
+  owner: 'Owner',
+  admin: 'Admin',
+  member: 'Staff',
+  pickTitle: 'Pick a store',
+  notSetUp: 'Not set up yet',
+  switching: 'Switching…',
+  rows: {
+    customers: 'Customers',
+    shipments: 'Shipments',
+    analytics: 'Analytics',
+    discounts: 'Discounts',
+    onlineStore: 'Online store',
+    apps: 'Apps',
+    settings: 'Settings',
+  },
+  language: 'Language',
+  languageValue: 'English',
+  signOut: 'Sign out',
+  signOutBody: 'You will need a new code from your email to sign in again.',
+  noStores: 'You are not in any store yet. Ask the owner to invite you.',
+}

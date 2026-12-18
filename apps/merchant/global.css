@@ -1,0 +1,4 @@
+/* biome-ignore-all lint/suspicious/noUnknownAtRules: NativeWind v4 reads Tailwind v3 directives. */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
