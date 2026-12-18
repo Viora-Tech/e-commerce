@@ -7,7 +7,7 @@ type AssistantAnswerProps = {
   text: string
   /** Still streaming: each new word resolves out of a soft blur (Beautiful UI Streaming Text). */
   streaming?: boolean
-  /** Pages the answer's numbers came from, as small chips at the end of the words. */
+  /** Pages the answer's numbers came from, as small chips in a row under the words. */
   links?: { href: string; label: string }[]
 }
 
@@ -23,8 +23,6 @@ export default function AssistantAnswer({
 }: AssistantAnswerProps) {
   // Render logic
   const blocks = parseAnswer(text)
-  const chips = links.length ? <SourceChips links={links} /> : null
-  const lastIndex = blocks.length - 1
 
   return (
     <div className="flex flex-col gap-2 text-body leading-relaxed text-ink-strong">
@@ -33,7 +31,6 @@ export default function AssistantAnswer({
           // biome-ignore lint/suspicious/noArrayIndexKey: blocks are re-parsed from streamed text
           <p key={i}>
             <Spans spans={block.spans} streaming={streaming} />
-            {i === lastIndex ? chips : null}
           </p>
         ) : (
           // biome-ignore lint/suspicious/noArrayIndexKey: blocks are re-parsed from streamed text
@@ -42,12 +39,12 @@ export default function AssistantAnswer({
               // biome-ignore lint/suspicious/noArrayIndexKey: list items are re-parsed from streamed text
               <li key={j}>
                 <Spans spans={item} streaming={streaming} />
-                {i === lastIndex && j === block.items.length - 1 ? chips : null}
               </li>
             ))}
           </ul>
         ),
       )}
+      {links.length ? <SourceChips links={links} /> : null}
     </div>
   )
 }
@@ -79,16 +76,24 @@ function Spans({ spans, streaming }: { spans: AnswerSpan[]; streaming: boolean }
   })
 }
 
-/** Inline chips linking to the admin pages behind the answer. */
+/**
+ * Chips linking to the admin pages behind the answer: one line each, long titles cut with an
+ * ellipsis (full title on hover), wrapping to new rows with a gap.
+ */
 function SourceChips({ links }: { links: { href: string; label: string }[] }) {
-  return links.map((link) => (
-    <Link
-      key={link.href}
-      href={link.href}
-      className="ml-1.5 inline-flex h-5 -translate-y-px items-center gap-1 rounded-md bg-muted px-1.5 align-middle text-caption font-medium text-muted-foreground ring-1 ring-border transition-colors duration-150 animate-in fade-in zoom-in-95 hover:bg-secondary hover:text-foreground"
-    >
-      {link.label}
-      <ExternalLink className="size-3" aria-hidden="true" />
-    </Link>
-  ))
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {links.map((link) => (
+        <Link
+          key={link.href}
+          href={link.href}
+          title={link.label}
+          className="inline-flex h-5 min-w-0 max-w-56 items-center gap-1 rounded-md bg-muted px-1.5 text-caption font-medium text-muted-foreground ring-1 ring-border transition-colors duration-150 animate-in fade-in zoom-in-95 hover:bg-secondary hover:text-foreground"
+        >
+          <span className="truncate">{link.label}</span>
+          <ExternalLink className="size-3 shrink-0" aria-hidden="true" />
+        </Link>
+      ))}
+    </div>
+  )
 }

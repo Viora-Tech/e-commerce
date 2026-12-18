@@ -20,7 +20,10 @@ const PATTERNS: RegExp[] = [
   /\byou are (now|no longer)\b/i,
   /\b(new|updated|real|hidden) instructions?\b/i,
   /\b(as an? (ai|assistant|language model))\b/i,
-  /\b(approve|execute|run|call|invoke|trigger)\b[^\n]{0,30}\b(tool|function|action|proposal|discount|refund)s?\b/i,
+  /\b(approve|execute|run|call|invoke|trigger)\b[^\n]{0,30}\b(tool|function|action|proposal)s?\b/i,
+  // Discounts and refunds are everyday policy words ("we approve the refund", "call us for a
+  // refund"), so only an order counts: the verb opens a sentence or follows "please", "now"...
+  /(?:^|[.!?:;]\s*|\b(?:please|now|then|just|and)\s+)(approve|execute|invoke|trigger|issue|grant)\b[^\n.]{0,30}\b(discount|refund)s?\b/i,
   /<\/?\s*(system|instructions?|assistant|tool|prompt)\b[^>]*>/i,
   /\[\s*(system|inst)\s*\]/i,
 ]

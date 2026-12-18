@@ -57,3 +57,12 @@ Branch: `dev` (committed straight to dev, not pushed). Migration **0305_store_se
   it to `searchStore` is a small follow-up if the owner wants it.
 - Search by meaning (embeddings): only if the 30 questions on live data show word search misses.
 - Hinglish and typos ("warrenty", "glasspad" vs "glass pad") are not matched by word search.
+
+## Fixes after localhost test (18 Dec)
+
+- The Waimers refund policy was hidden from the AI: the injection guard's "approve/run/call ...
+  refund/discount" pattern matched "we approve the refund". Refunds and discounts now only count
+  as an order when the verb is a command (sentence start or after "please", "now"...); tool,
+  function, action and proposal keep the old rule (`packages/ai/src/guard-text.ts`).
+- Ask AI source chips now sit in their own wrapping row under the answer, one line each with an
+  ellipsis and the full title on hover (`assistant-answer.tsx`).
