@@ -26,7 +26,7 @@ const bps = z.number().int().min(0).max(1000)
  * Computers, Laptops and Accessories) whatever its taxonomy category says.
  */
 /** Couriers whose insurance terms the app knows (owner, 12 Nov 2026), by their app id. */
-export const INSURED_COURIERS = ['delhivery', 'shiprocket', 'rapidshyp'] as const
+export const INSURED_COURIERS = ['delhivery', 'shiprocket', 'rapidshyp', 'shipway'] as const
 export type InsuredCourier = (typeof INSURED_COURIERS)[number]
 
 const coverPaise = z.number().int().min(0).max(1_000_000_000)
@@ -70,6 +70,7 @@ const UNKNOWN_COVER: CourierCover = {
  * not offered on returns, replacements or BFSI/documents, which Create shipment never books);
  * its uninsured limit is not known. RapidShyp (ToS 8.1, every courier but India Post): ₹2,500
  * at most without insurance (or the order value, if lower); its insured cap is not known.
+ * Shipway (owner, 17 Dec 2026): insures every API booking itself, up to ₹50,000 of value.
  */
 export const DEFAULT_COURIER_COVER: Readonly<Record<InsuredCourier, CourierCover>> = {
   delhivery: { ...UNKNOWN_COVER, coverCapPaise: 3_000_000, coversFragile: true },
@@ -81,6 +82,7 @@ export const DEFAULT_COURIER_COVER: Readonly<Record<InsuredCourier, CourierCover
     deductibleBps: 50,
   },
   rapidshyp: { ...UNKNOWN_COVER, uninsuredLimitPaise: 250_000 },
+  shipway: { ...UNKNOWN_COVER, coverCapPaise: 5_000_000 },
 }
 
 export const ProtectCardSchema = z.object({

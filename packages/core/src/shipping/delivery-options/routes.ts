@@ -14,7 +14,11 @@ import {
 import { INSURANCE_GST_BPS, type ProtectQuote, protectFeePaise } from './protect'
 
 /** Couriers that resell other couriers. Their services name the carrier behind them. */
-export const AGGREGATOR_PROVIDERS: ReadonlySet<string> = new Set(['shiprocket', 'rapidshyp'])
+export const AGGREGATOR_PROVIDERS: ReadonlySet<string> = new Set([
+  'shiprocket',
+  'rapidshyp',
+  'shipway',
+])
 
 /** Known carriers: key, shopper-facing name, and how an aggregator spells them. */
 const CARRIERS: ReadonlyArray<{ key: string; name: string; match: RegExp }> = [
@@ -320,6 +324,9 @@ export type CourierInsuranceRate = {
   gstIncluded: boolean
   /** The courier's own bill can differ, so the admin labels it as an estimate. */
   estimate: boolean
+  /** A parcel worth this much or less is insured free (Shipway: ₹2,500); above it the rate
+   *  applies to the full value. */
+  freeUpToPaise?: number | undefined
 }
 
 /**
@@ -327,11 +334,14 @@ export type CourierInsuranceRate = {
  * (12 Nov 2026). RapidShyp: 0.89% + 18% GST (₹4,699 → ₹49.35, ₹26,899 → ₹282.49; a part-shipped
  * order was billed on 110% of its value, hence an estimate). Shiprocket: 1.05% GST included
  * (₹9,999 → ₹104.99, ₹14,889 → ₹156.33, ₹19,297 → ₹202.62). A rate the merchant sets on the
- * route replaces it.
+ * route replaces it. Shipway (owner, 17 Dec 2026, from Shipway; not in its API docs): automatic
+ * on API bookings, free up to ₹2,500, then about 0.75% + 18% GST of the full value (an estimate
+ * until the first bills confirm it).
  */
 export const COURIER_INSURANCE: Readonly<Record<string, CourierInsuranceRate>> = {
   rapidshyp: { bps: 89, gstIncluded: false, estimate: true },
   shiprocket: { bps: 105, gstIncluded: true, estimate: false },
+  shipway: { bps: 75, gstIncluded: false, estimate: true, freeUpToPaise: 250_000 },
 }
 
 /** Delhivery's own app (not Delhivery through an aggregator): insured with Delhivery Protect. */
@@ -403,7 +413,8 @@ export function insuranceQuote(
   }
   const rate = COURIER_INSURANCE[route.providerId]
   if (rate) {
-    const fee = insuranceFeePaise(valuePaise, rate.bps)
+    const free = rate.freeUpToPaise !== undefined && valuePaise <= rate.freeUpToPaise
+    const fee = free ? 0 : insuranceFeePaise(valuePaise, rate.bps)
     return rate.gstIncluded
       ? allIn('courier_rate', fee, rate.bps, rate.estimate)
       : taxed('courier_rate', fee, null, rate.bps, rate.estimate)

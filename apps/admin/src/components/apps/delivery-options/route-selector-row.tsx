@@ -15,7 +15,7 @@ type RouteSelectorRowProps = {
   onRemove?: (() => void) | undefined
 }
 
-const CHANNELS = ['any', 'direct', 'aggregator', 'shiprocket', 'rapidshyp'] as const
+const CHANNELS = ['any', 'direct', 'aggregator', 'shiprocket', 'rapidshyp', 'shipway'] as const
 const SPEEDS = ['any', 'standard', 'express'] as const
 
 /** One allowed route in a rule or option: courier, channel and speed. */
