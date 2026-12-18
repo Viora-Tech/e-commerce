@@ -7,9 +7,24 @@ import {
   orderLine,
   product,
   type StoreTx,
+  sellableStock,
   variant,
+  variantComponent,
 } from '@commerce/db'
-import { and, countDistinct, desc, eq, gte, inArray, min, ne, notInArray, sql } from 'drizzle-orm'
+import {
+  and,
+  countDistinct,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNull,
+  min,
+  ne,
+  notInArray,
+  or,
+  sql,
+} from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { neverSuggestIds } from './suggestion-never'
 
@@ -35,6 +50,10 @@ export type SuggestionCandidate = {
   title: string
   kinds: string[]
   pricePaise: number | null
+  /** Real orders holding it in the last year. */
+  sold: number
+  /** Some variant can be bought now: stock left, stock not tracked, or made from other items. */
+  inStock: boolean
 }
 
 /**
@@ -97,9 +116,50 @@ export type SuggestionShop = {
   candidates: SuggestionCandidate[]
 }
 
+/** Real orders per product in the last year: the best sellers among what a page names go first. */
+async function soldCounts(tx: StoreTx, now: Date): Promise<Map<string, number>> {
+  const rows = await tx
+    .select({ id: variant.productId, orders: countDistinct(order.id) })
+    .from(orderLine)
+    .innerJoin(variant, eq(variant.id, orderLine.variantId))
+    .innerJoin(order, eq(order.id, orderLine.orderId))
+    .where(
+      and(
+        notInArray(order.status, ['draft', 'cancelled']),
+        eq(order.isTest, false),
+        gte(order.placedAt, new Date(now.getTime() - PAIR_DAYS * 86_400_000)),
+      ),
+    )
+    .groupBy(variant.productId)
+  return new Map(rows.map((r) => [r.id, r.orders]))
+}
+
+/**
+ * Products with a variant that can be bought now. One made from other items counts as in stock:
+ * its own count says nothing, and this only orders a list, it never hides a product.
+ */
+async function inStockIds(tx: StoreTx): Promise<Set<string>> {
+  const rows = await tx
+    .selectDistinct({ id: variant.productId })
+    .from(variant)
+    .leftJoin(sellableStock, eq(sellableStock.variantId, variant.id))
+    .where(
+      and(
+        eq(variant.hiddenOnStore, false),
+        isNull(variant.archivedAt),
+        or(
+          eq(variant.trackInventory, false),
+          sql`coalesce(${sellableStock.onHand}, 0) - coalesce(${sellableStock.reserved}, 0) > 0`,
+          sql`exists (select 1 from ${variantComponent} where ${variantComponent.variantId} = ${variant.id})`,
+        ),
+      ),
+    )
+  return new Set(rows.map((r) => r.id))
+}
+
 /** The store's products as the AI sees them, newest first. */
-export async function suggestionShop(tx: StoreTx): Promise<SuggestionShop> {
-  const [rows, never] = await Promise.all([
+export async function suggestionShop(tx: StoreTx, now: Date = new Date()): Promise<SuggestionShop> {
+  const [rows, never, sold, inStock] = await Promise.all([
     tx
       .select({
         id: product.id,
@@ -113,6 +173,8 @@ export async function suggestionShop(tx: StoreTx): Promise<SuggestionShop> {
       .groupBy(product.id)
       .orderBy(desc(product.createdAt), desc(product.id)),
     neverSuggestIds(tx),
+    soldCounts(tx, now),
+    inStockIds(tx),
   ])
   const kinds = await productKinds(tx, rows)
   const all = rows.map((r) => ({
@@ -120,6 +182,8 @@ export async function suggestionShop(tx: StoreTx): Promise<SuggestionShop> {
     title: r.title,
     kinds: kinds.get(r.id) ?? [],
     pricePaise: r.pricePaise,
+    sold: sold.get(r.id) ?? 0,
+    inStock: inStock.has(r.id),
   }))
   return {
     products: new Map(all.map((c) => [c.id, c])),

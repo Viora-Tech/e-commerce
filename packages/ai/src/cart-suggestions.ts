@@ -15,6 +15,7 @@ import type { AiContent } from './engine'
 import type { AiFeature, ModelTier } from './features'
 import { guardData, HIDDEN_DATA } from './guard-text'
 import { creditMillisFor } from './plans'
+import { namedOnPage } from './works-with'
 
 /** Marks the call for the offline mock model. */
 export const CART_SUGGESTIONS_MARKER = 'Task: pick what the cart offers next to a product'
@@ -39,6 +40,10 @@ export type CartCandidate = {
   /** What kind of thing it is: product type, then collection titles. */
   kinds: string[]
   pricePaise: number | null
+  /** Real orders holding it in the last year; orders the products its page names. */
+  sold?: number
+  /** False when no variant can be bought now; the products its page names list these last. */
+  inStock?: boolean
 }
 
 export type CartSuggestionInput = {
@@ -77,6 +82,8 @@ export function cartSuggestionsInstructions(input: { leaveOutInBox: boolean }): 
     'Rules:',
     '- Order: parts and add-ons made to fit this exact product first (its skates, grips, dongle, cable, switches), then things used together with it (a mousepad, mouse skates or an arm sleeve for a mouse; a mouse, skates or an arm sleeve for a mousepad), then small accessories.',
     '- When the product is itself a part or add-on, the other way round works too: a product it is made for (a grip tape cut for one mouse goes with that mouse; a dongle with the mice its page says it works with), and other add-ons used alongside it (skates or an arm sleeve next to grip tape).',
+    '- When the message lists "Products its page says it works with", check each against the page and pick from them first, in the order given: several of them when the page names several (they are the models it fits, so two of them are not two things doing the same job). Out of stock ones only when nothing else fits.',
+    '- An add-on alongside a part must go on the same thing the part goes on (skates next to grip tape: both go on the mouse). A dongle, cable or charger has no such add-ons: an arm sleeve, grip tape or mousepad is a loose fit for it, so fill the picks with more of the products it works with first.',
     '- A different kind of thing is never a replacement: a mouse for a mousepad, a mousepad for a mouse, skates for a grip tape. Never pick a product that replaces it: another colour, edition, size or brand of the same kind of thing.',
     '- Pick different kinds of things. Never two that do the same job.',
     '- Brand does not matter. A mousepad, an arm sleeve or universal skates or grips from any brand go with any mouse. "Same brand" alone is not a reason to pick.',
@@ -134,6 +141,18 @@ function pageText(product: CartSuggestionInput['product']): string {
   ].join('\n')
 }
 
+/** The shop's products the page's works-with lines name, for the model to check. */
+function namedLine(input: CartSuggestionInput, refs: Map<string, string>): string | null {
+  const named = namedOnPage(input.product, input.candidates).flatMap((c) => {
+    const ref = refs.get(c.id)
+    if (!ref) return []
+    return [`${ref} ${cell(c.title, 90)}${c.inStock === false ? ' (out of stock)' : ''}`]
+  })
+  return named.length
+    ? `Products its page says it works with, in stock and best sellers first: ${named.join('; ')}`
+    : null
+}
+
 /** The user message: the shop's list first (the same for every product), then the product. */
 export function cartSuggestionsContent(input: CartSuggestionInput): AiContent[] {
   const refs = new Map(input.candidates.map((c, i) => [c.id, refOf(i)]))
@@ -152,6 +171,7 @@ export function cartSuggestionsContent(input: CartSuggestionInput): AiContent[] 
       text: [
         pageText(input.product),
         self ? `Its own reference is ${self}: never pick it.` : null,
+        namedLine(input, refs),
         together.length ? `Bought together in past orders: ${together.join(', ')}` : null,
       ]
         .filter(Boolean)

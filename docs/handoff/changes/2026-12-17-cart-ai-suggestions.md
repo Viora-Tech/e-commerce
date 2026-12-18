@@ -89,3 +89,37 @@ storefront cache triggers), a wider `ai_job.kind` check, the one-run index and t
 
 - Picks stay `to_check`/`needs_look` locally; nothing approved, nothing live.
 - The credit estimate (2,000 tokens out) is close to the new measured answers; no change.
+
+## Parts: the products the page says it works with (18 Dec, evening)
+
+- **Problem**: the 4K dongle page lists the mice it works with, but the AI picked one of them plus
+  a universal grip tape and an arm sleeve; the X3 grip tape left out the X3 CrazyLight its page
+  names.
+- **Fix**: `packages/ai/src/works-with.ts` (new, pure) reads the page's "Works with" / "Fits" /
+  "Compatible with" lines and its "Does not work with" lines, and finds the shop's products they
+  name, word for word with versions joined ("X2 v2" = "X2V2"; "X2" never names an "X2 v3", "X2H"
+  never an "X2H v3"; sizes and "mouse"/"gaming" ignored), never one the page rules out, up to 8,
+  in stock first, then most sold in the last year. The product block of the message now carries
+  "Products its page says it works with, in stock and best sellers first: p180 …; p101 …" (out of
+  stock ones marked). The shop's list block is unchanged, so it stays the same for every product.
+- **Rules added**: pick from that list first, several of them (they are the models it fits, not
+  two things doing the same job), out of stock ones only when nothing else fits; an add-on next
+  to a part must go on the same thing the part goes on, and a dongle, cable or charger has none,
+  so an arm sleeve, grip tape or mousepad is a loose fit for it.
+- **Facts** (`packages/core/src/cart-upsell/suggestion-facts.ts`): each candidate now carries
+  `sold` (real orders in the last 365 days) and `inStock` (a visible variant with stock left, stock
+  not tracked, or made from other items). Two extra queries per shop read, not per product.
+- Tests in `packages/ai/test/cart-suggestions.test.ts` (works-with lists, ordering, the prompt
+  line, the rules). The core DB tests were not run.
+- **Re-run, 2 products, local database** (3.55 credits, about 13,400 tokens in and 1,400 to 1,600
+  out each):
+
+| Product | Picks | Verdict |
+| --- | --- | --- |
+| Pulsar 4K Dongle | X2H Mini, X2H Mini Mitsuri, X2H Mini Muichiro, X2H Medium RRQ (all "listed on the page as working with it") | Good: only listed mice, no loose add-ons. Left out X2H CrazyLight (not listed) and Tengen (size not named) itself |
+| Supergrip Grip Tape for X3 | X3 Gaming Mouse, X3 CrazyLight, PTFE Skates, ES Arm Sleeve | Good: both mice the page names now picked |
+
+- **Watch**: every listed mouse is out of stock in the local copy, so the dongle's picks are all
+  out of stock there (the AI's reasons say so). Live stock differs; check what the cart does with
+  an out-of-stock pick before approving such picks on live.
+- Picks stay `to_check`; nothing approved, nothing live.

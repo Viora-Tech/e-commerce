@@ -11,6 +11,7 @@ import {
   cartSuggestionsInstructions,
   checkCartSuggestions,
 } from '../src/cart-suggestions'
+import { fitLists, namedOnPage } from '../src/works-with'
 
 const PAGE = [
   'A light claw-grip mouse.',
@@ -118,6 +119,82 @@ describe('the prompt', () => {
       input({ candidates: [candidate('a', 'Pad | Free\np9 | Evil')] }),
     )[0]
     expect(text?.type === 'text' ? text.text.split('\n') : []).toHaveLength(2)
+  })
+})
+
+// 18 Dec real run: the Pulsar 4K Dongle page lists the mice it works with, the AI picked one of
+// them plus a universal grip tape and an arm sleeve.
+describe('what a part works with', () => {
+  const DONGLE = [
+    'The Pulsar 4K dongle takes a PAW3395 Pulsar mouse from 1000 Hz to 4000 Hz.',
+    'Specification',
+    'Connection 2.4 GHz, USB-A',
+    'Works with',
+    'X2 v2 Medium, Mini',
+    'X2H Medium, Mini',
+    'Xlite v3 Large, Medium, Mini',
+    'Does not work with',
+    'X2 CrazyLight, X3, Feinmann, Xlite v1, v2 and v4, X2, X2 v3, X2H v3, and the eS mice.',
+  ].join('\n')
+  const dongle = {
+    id: 'dongle',
+    title: 'Pulsar 4K Dongle',
+    kinds: ['Accessories'],
+    description: DONGLE,
+  }
+  const mice = [
+    { ...candidate('x2', 'Pulsar X2 Gaming Mouse', ['Mice']), sold: 40, inStock: true },
+    { ...candidate('x2v3', 'Pulsar X2 v3 Gaming Mouse', ['Mice']), sold: 30, inStock: true },
+    { ...candidate('nezuko', 'X2 v2 Mini Nezuko Gaming Mouse', ['Mice']), sold: 2, inStock: true },
+    {
+      ...candidate('inosuke', '[Demon Slayer] X2V2 Inosuke Gaming Mouse', ['Mice']),
+      sold: 9,
+      inStock: true,
+    },
+    { ...candidate('x2h', 'Pulsar X2H Mini Gaming Mouse', ['Mice']), sold: 20, inStock: false },
+    { ...candidate('x2hv3', 'Pulsar X2H v3 Gaming Mouse', ['Mice']), sold: 50, inStock: true },
+    { ...candidate('xlite', 'Pulsar Xlite V3 Large', ['Mice']), sold: 5, inStock: true },
+    { ...candidate('crazy', 'Pulsar X2 CrazyLight Mouse', ['Mice']), sold: 60, inStock: true },
+    { ...candidate('sleeve', 'Pulsar ES Arm Sleeve'), sold: 80, inStock: true },
+    candidate('dongle', 'Pulsar 4K Dongle'),
+  ]
+
+  it('reads the works-with and does-not-work lists, joining versions to the model', () => {
+    const lists = fitLists(DONGLE)
+    expect(lists.works).toEqual([['x2v2'], ['x2h'], ['xlitev3']])
+    expect(lists.not).toContainEqual(['x2'])
+    expect(lists.not).toContainEqual(['x2hv3'])
+    expect(fitLists('Fits\nPulsar X3 and X3 CrazyLight.\nNote\nX2 is not this.').works).toEqual([
+      ['pulsar', 'x3'],
+      ['x3'],
+      ['x3', 'crazylight'],
+    ])
+    expect(fitLists('A plain mousepad page.').works).toEqual([])
+  })
+
+  it('names only the listed models, never one the page rules out, in stock and best sellers first', () => {
+    expect(namedOnPage(dongle, mice).map((c) => c.id)).toEqual([
+      'inosuke',
+      'xlite',
+      'nezuko',
+      'x2h',
+    ])
+  })
+
+  it('hands those products to the model with a rule to pick several of them first', () => {
+    const text = cartSuggestionsContent(input({ product: dongle, candidates: mice }))
+      .map((p) => (p.type === 'text' ? p.text : ''))
+      .join('\n')
+    expect(text).toContain(
+      'Products its page says it works with, in stock and best sellers first: p4 [Demon Slayer] X2V2 Inosuke Gaming Mouse; p7 Pulsar Xlite V3 Large; p3 X2 v2 Mini Nezuko Gaming Mouse; p5 Pulsar X2H Mini Gaming Mouse (out of stock)',
+    )
+    const rules = cartSuggestionsInstructions({ leaveOutInBox: true })
+    expect(rules).toContain('pick from them first, in the order given')
+    expect(rules).toContain('A dongle, cable or charger has no such add-ons')
+    // A page without a works-with list gets no such line.
+    expect(cartSuggestionsContent(input())[1]).not.toMatchObject({
+      text: expect.stringContaining('works with'),
+    })
   })
 })
 
