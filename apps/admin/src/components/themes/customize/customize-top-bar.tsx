@@ -185,8 +185,9 @@ export default function CustomizeTopBar({
             codeHref={codeHref}
             onRecord={onRecord}
           />
-          {/* No room for the chip on a narrow window (frame 81). */}
-          <span className="flex shrink-0 max-lg:hidden">
+          {/* No room for the chip on a narrow window (frame 81); at 1024px it covered the name and
+              the page picker, so it drops under 1280px. */}
+          <span className="flex shrink-0 max-xl:hidden">
             <StatusChip tone={live ? 'success' : 'neutral'}>
               {live ? editor.live : editor.draft}
             </StatusChip>
