@@ -190,21 +190,27 @@ export function orderBody(
  * The `Createreturns` body for a reverse pickup ("Generate Reverse Pickup"): with
  * `return_warehouse_id` and no `carrier_id`, Shipway creates the return and assigns a reverse
  * AWB itself (needs reverse auto-assignment on in the Shipway panel). The shopper's address goes
- * in the shipping fields. GUESS: return_order_status `R` with refund_payment_id 5 (store credits,
- * allowed for COD and prepaid) and empty transfer_details; refunds are made by this app, never
- * by Shipway, so the refund fields only satisfy Shipway's form.
+ * in the shipping fields. return_order_status `R` makes refund_payment_id and transfer_details
+ * mandatory (docs). The docs' "Refund Payment Methods" tables: COD refunds 1 Bank, 2 UPI,
+ * 3 Paytm, 4 Gift card, 5 Store credits; prepaid refunds 4 Gift card, 5 Store credits,
+ * 6 Original payment method. So a prepaid order sends 6 and a COD order 5: neither needs bank
+ * or UPI details. transfer_details stays `{}` because the docs mark it mandatory for every `R`
+ * with no exception for 5 or 6 (GUESS: Shipway accepts it empty). Refunds are made by this app,
+ * never by Shipway, so the refund fields only satisfy Shipway's form. `paymentType` is the
+ * original order's ('C' COD, 'P' prepaid).
  */
 export function returnBody(
   input: ReturnPickupInput,
   returnReasonId: string,
   returnWarehouseId: string,
   now: Date,
+  paymentType: 'C' | 'P' = 'P',
 ): Record<string, unknown> {
   return {
     order_id: input.reference,
     return_order_status: 'R',
     return_reason_id: returnReasonId,
-    refund_payment_id: '5',
+    refund_payment_id: paymentType === 'C' ? '5' : '6',
     transfer_details: {},
     return_warehouse_id: returnWarehouseId,
     products: input.lines.map((l) => ({
@@ -217,7 +223,7 @@ export function returnBody(
       return_reason_id: returnReasonId,
     })),
     order_total: rupees(input.valuePaise),
-    payment_type: 'P',
+    payment_type: paymentType,
     ...addressFields('billing', input.from),
     ...addressFields('shipping', input.from),
     order_weight: String(Math.max(1, Math.round(input.weightGrams || ASSUMED_WEIGHT_GRAMS))),

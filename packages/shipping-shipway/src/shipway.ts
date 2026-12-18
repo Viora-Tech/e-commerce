@@ -25,6 +25,7 @@
  * billed charge (no endpoint), insurance as an API field (Shipway insures API bookings itself:
  * see `SHIPWAY_INSURANCE` in `./client`).
  */
+import { logger } from '@commerce/observability/logging'
 import {
   type CancelRef,
   COURIER_TIMEOUT_MS,
@@ -78,6 +79,17 @@ export const SHIPWAY_TRACK_BATCH = 100
 /** How many order ids a booking tries when Shipway already holds one (`2471`, `2471-1`, ...). */
 const ORDER_ID_TRIES = 3
 
+/** One rate-card answer: `ok` when Shipway gave carriers and did not say it failed. */
+type RateAsk = { ok: boolean; rows: RateCardRow[] }
+
+/** A 4xx refusal or an odd body (maybe the decimal weight) is worth one whole-kg retry; a
+ *  timeout, 5xx outage, rate limit or bad key is not. */
+function retryableRateError(error: unknown): boolean {
+  if (!(error instanceof CourierError)) return false
+  if (error.kind === 'rejected' || error.kind === 'bad_response') return true
+  return error.kind === 'unavailable' && error.status !== undefined && error.status < 500
+}
+
 export type ShipwayConfig = {
   /** The email the Shipway account signs in with: Basic auth's username. */
   email: string
@@ -113,7 +125,7 @@ export class ShipwayProvider implements ShippingProvider {
   /** Rates and PIN lookups only, never a booking, cancel or pickup (`courierLookupFetch`). */
   private readonly lookupFetch: typeof fetch
   /** Rate asks in flight by query string: checkout asks the same route several times at once. */
-  private readonly inflight = new Map<string, Promise<RateCardRow[]>>()
+  private readonly inflight = new Map<string, Promise<RateAsk>>()
 
   constructor(private readonly config: ShipwayConfig) {
     this.baseUrl = (config.baseUrl || SHIPWAY_BASE_URL).replace(/\/+$/, '')
@@ -159,16 +171,22 @@ export class ShipwayProvider implements ShippingProvider {
     await openCourierConnections(this.baseUrl, 2)
   }
 
-  /** The rate card for a route. GUESS: the optional parameters' spelling (the docs' table says
-   *  Weight/Length/Breadth/Height/shipment type/cummulativePrice; its sample URL is camelCase). */
+  /**
+   * The rate card for a route, weight in KILOGRAMS (unlike booking's grams). GUESS: the
+   * optional parameters' spelling (the docs' table says Weight/Length/Breadth/Height/shipment
+   * type/cummulativePrice; its sample URL is camelCase). GUESS: the docs call `Weight` "Integer,
+   * in kg", but rounding a 350 g parcel up to 1 kg would quote 1 kg prices. So the decimal kg
+   * (0.35) goes first; only when Shipway answers that with an error, a non-success or an empty
+   * `rate_card` is it asked ONCE more with whole kilograms rounded up (min 1), and that answer
+   * is used. Timeouts and outages are not retried. Each ask is logged with the form used, so
+   * the first real check shows which one Shipway takes.
+   */
   private async rateCard(query: RateQuery): Promise<RateCardRow[]> {
     const cod = query.paymentMode === 'cod'
     const params = new URLSearchParams({
       fromPincode: query.originPincode,
       toPincode: query.destinationPincode,
       paymentType: cod ? 'cod' : 'prepaid',
-      // Kilograms here, unlike booking's grams.
-      weight: String(Math.max(query.weightGrams, 1) / 1000),
       shipment_type: '1',
     })
     if (query.dimensionsCm) {
@@ -177,11 +195,45 @@ export class ShipwayProvider implements ShippingProvider {
       params.set('height', String(Math.max(1, Math.round(query.dimensionsCm.height))))
     }
     if (cod) params.set('cummulativePrice', String(Math.round(query.declaredValuePaise / 100)))
+    const kg = Math.max(query.weightGrams, 1) / 1000
+    const wholeKg = Math.max(1, Math.ceil(kg))
+    const route = { provider: this.id, paymentType: params.get('paymentType') }
+
+    let first: RateAsk
+    try {
+      first = await this.rateAsk(params, kg)
+    } catch (error) {
+      if (!retryableRateError(error) || wholeKg === kg) throw error
+      first = { ok: false, rows: [] }
+    }
+    if (first.ok) {
+      logger.info('shipway rate card answered', { ...route, weightForm: 'decimal', weightKg: kg })
+      return first.rows
+    }
+    if (wholeKg === kg) return first.rows
+    const second = await this.rateAsk(params, wholeKg)
+    logger.info('shipway rate card answered', {
+      ...route,
+      weightForm: second.ok ? 'whole' : 'none',
+      weightKg: wholeKg,
+      decimalKg: kg,
+    })
+    return second.rows
+  }
+
+  /** One rate-card ask at a weight; identical asks in flight share one call. */
+  private rateAsk(base: URLSearchParams, weightKg: number): Promise<RateAsk> {
+    const params = new URLSearchParams(base)
+    params.set('weight', String(weightKg))
     const key = params.toString()
     const running = this.inflight.get(key)
     if (running) return running
     const call = this.get<RatesResponse>(`/getshipwaycarrierrates?${key}`, this.lookupFetch)
-      .then((data) => (Array.isArray(data.rate_card) ? data.rate_card : []))
+      .then((data): RateAsk => {
+        const rows = Array.isArray(data.rate_card) ? data.rate_card : []
+        const refused = data.success === false || /^(false|error|fail)/i.test(String(data.success))
+        return { ok: rows.length > 0 && !refused, rows: refused ? [] : rows }
+      })
       .finally(() => this.inflight.delete(key))
     this.inflight.set(key, call)
     return call
@@ -401,9 +453,15 @@ export class ShipwayProvider implements ShippingProvider {
   async createReturnPickup(input: ReturnPickupInput): Promise<CreateShipmentResult> {
     const reason = await this.returnReasonId()
     const now = this.config.now?.() ?? new Date()
+    // ReturnPickupInput carries no payment mode, so it is read from the original order's first
+    // Shipway booking (order id = the order number, `courierOrderRef`). Prepaid when Shipway
+    // does not hold that order (shipped with another courier) or the lookup fails.
+    const paymentType = await this.orderPaymentType(String(input.orderNumber)).catch(
+      () => 'P' as const,
+    )
     const data = await this.post<ReturnResponse>(
       '/Createreturns',
-      returnBody(input, reason, this.returnWarehouseId, now),
+      returnBody(input, reason, this.returnWarehouseId, now, paymentType),
     )
     const awb = data.awb_response?.AWB
     const rma = data.create_return_response?.rma_no

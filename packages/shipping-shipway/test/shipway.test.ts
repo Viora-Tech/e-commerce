@@ -131,6 +131,43 @@ describe('Shipway rates', () => {
     expect(await p.quoteOptions(rateQuery)).toEqual([])
     expect(await p.quoteRate(rateQuery)).toBeNull()
   })
+
+  it('uses the decimal-kg answer and asks once when Shipway takes it', async () => {
+    const { p, calls } = make({
+      '/api/getshipwaycarrierrates': () =>
+        json({ success: 'success', rate_card: [{ carrier_id: 1, delivery_charge: 45 }] }),
+    })
+    const [option] = await p.quoteOptions({ ...rateQuery, weightGrams: 350 })
+    expect(option?.pricePaise).toBe(4500)
+    expect(calls).toHaveLength(1)
+    expect(calls[0]?.url.searchParams.get('weight')).toBe('0.35')
+  })
+
+  it('retries once with whole kilograms rounded up when the decimal ask fails', async () => {
+    const { p, calls } = make({
+      '/api/getshipwaycarrierrates': (url) =>
+        url.searchParams.get('weight') === '2'
+          ? json({ success: 'success', rate_card: [{ carrier_id: 1, delivery_charge: 120 }] })
+          : json({ success: false, message: 'Weight must be an integer' }),
+    })
+    const query = { ...rateQuery, weightGrams: 1350 }
+    const [a, b] = await Promise.all([p.quoteOptions(query), p.quoteOptions(query)])
+    expect(a[0]?.pricePaise).toBe(12000)
+    expect(b[0]?.pricePaise).toBe(12000)
+    expect(calls.map((c) => c.url.searchParams.get('weight'))).toEqual(['1.35', '2'])
+  })
+
+  it('retries with 1 kg when the decimal ask is refused outright', async () => {
+    const { p, calls } = make({
+      '/api/getshipwaycarrierrates': (url) =>
+        url.searchParams.get('weight') === '1'
+          ? json({ rate_card: [{ carrier_id: 1, delivery_charge: 60 }] })
+          : json({ message: 'Invalid weight' }, 400),
+    })
+    const [option] = await p.quoteOptions({ ...rateQuery, weightGrams: 350 })
+    expect(option?.pricePaise).toBe(6000)
+    expect(calls.map((c) => c.url.searchParams.get('weight'))).toEqual(['0.35', '1'])
+  })
 })
 
 describe('Shipway serviceability', () => {
@@ -526,7 +563,7 @@ describe('Shipway returns', () => {
     )
     const r = await p.createReturnPickup(returnInput)
     expect(r).toEqual({ waybill: '241404214500006', providerRef: '70694.R-12-1044-R' })
-    const body = bodyOf(calls[1]?.init)
+    const body = bodyOf(calls.find((c) => c.url.pathname === '/api/Createreturns')?.init)
     expect(body).toMatchObject({
       order_id: 'R-12-1044',
       return_order_status: 'R',
@@ -536,6 +573,27 @@ describe('Shipway returns', () => {
       order_weight: '500',
     })
     expect(body.products[0]).toMatchObject({ amount: '1', return_reason_id: '29496' })
+  })
+
+  const returnRoutes = (paymentMethod: string) => ({
+    '/api/getorders': () => json({ success: 1, message: [{ payment_method: paymentMethod }] }),
+    '/api/Createreturns': () =>
+      json({ success: 1, create_return_response: { rma_no: '1.R-R' }, awb_response: { AWB: '9' } }),
+  })
+
+  it('refunds a prepaid order to the original payment method (6)', async () => {
+    const { p, calls } = make(returnRoutes('Prepaid'), { returnReasonId: '5' })
+    await p.createReturnPickup(returnInput)
+    expect(calls[0]?.url.searchParams.get('orderid')).toBe('1044')
+    const body = bodyOf(calls.find((c) => c.url.pathname === '/api/Createreturns')?.init)
+    expect(body).toMatchObject({ refund_payment_id: '6', payment_type: 'P', transfer_details: {} })
+  })
+
+  it('refunds a COD order as store credits (5)', async () => {
+    const { p, calls } = make(returnRoutes('COD'), { returnReasonId: '5' })
+    await p.createReturnPickup(returnInput)
+    const body = bodyOf(calls.find((c) => c.url.pathname === '/api/Createreturns')?.init)
+    expect(body).toMatchObject({ refund_payment_id: '5', payment_type: 'C' })
   })
 
   it('says to turn on reverse auto-assignment when the return got no AWB', async () => {

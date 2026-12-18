@@ -67,3 +67,9 @@ Rates match the Shipway panel (and whether `delivery_charge` includes GST/COD); 
 picked courier lands on that courier; label link opens; weight shows in grams correctly; COD
 amount on the label; Create pickup succeeds and what it answers; cancel; a webhook push arrives
 and updates the order; the insurance charge on the bill (free ≤ ₹2,500, ~0.75% + GST above).
+
+Follow-up (18 Dec): rate asks send decimal kg first and retry once with whole kg rounded up
+only if Shipway errors or gives no rate card (logs `weightForm` decimal/whole, check it on the
+first real quote). Returns send payment_type from the original order (GET Orders by order
+number, prepaid if not found) and refund_payment_id 6 (original method) for prepaid, 5 (store
+credits) for COD, per the docs' two refund tables; transfer_details stays `{}` (docs: mandatory).
