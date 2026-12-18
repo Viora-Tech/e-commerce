@@ -5,7 +5,8 @@
  *   icon-only segments, as Shopify's, each named by its label (aria-label and tooltip);
  * - `row`: text segments that fit whole in the compact row's right column (label on the left);
  * - `stacked`: text segments that would be cut there go on their own full-width row under the
- *   label.
+ *   label;
+ * - and a choice whose labels would be cut even there (`segmentsFit`) is drawn as a select.
  *
  * The fit is measured from the option count and each label's rendered width at the segmented
  * control's 0.75rem medium type (`textWidthRem`; a character estimate outside a browser).
@@ -65,6 +66,23 @@ export function fitsCompactRow(options: readonly SegmentOption[]): boolean {
 /** The segments' side padding, both sides together: tighter as the choices grow. */
 export function segmentPaddingRem(count: number): number {
   return count > 3 ? 0.5 : count === 3 ? 0.75 : 1.25
+}
+
+/** The full-width row a stacked segmented control gets (the right panel less its side padding). */
+const FULL_ROW_REM = 17.25
+
+/**
+ * Whether a choice can be segments at all: alignment icons, or text whose every label fits whole
+ * in an equal share of the full-width row. A longer list (the Text block's 18 "Paragraph size"
+ * looks) was squeezed to single letters, so it becomes a select like the Heading's size.
+ */
+export function segmentsFit(options: readonly SegmentOption[]): boolean {
+  if (alignGlyphs(options)) return true
+  const count = options.length
+  if (count === 0) return true
+  const share = (FULL_ROW_REM - TRACK_INSET_REM - GAP_REM * (count - 1)) / count
+  const longest = Math.max(...options.map((o) => textWidthRem(o.label, SEGMENT_FONT)))
+  return longest + segmentPaddingRem(count) + SEGMENT_MARGIN_REM <= share
 }
 
 export function segmentLayout(options: readonly SegmentOption[]): SegmentLayout {
