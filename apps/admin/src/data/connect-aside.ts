@@ -112,6 +112,16 @@ export const connectAsideContent = {
       helpBody:
         'Shadowfax emails it when your account is activated. Staging and production keys differ; use the production key.',
     },
+    shipway: {
+      connects: [
+        'Live rates from every Shipway courier at checkout',
+        'Book shipments with labels, pickups and return pickups',
+        'Tracking on every order, instantly with the webhook',
+      ],
+      helpTitle: 'Where is my License Key?',
+      helpBody:
+        'In Shipway, open Profile, then Manage profile. Use it with the email you sign in to Shipway with.',
+    },
     'dhl-express': {
       connects: [
         'DHL Express rates to the shopper’s country, in rupees',

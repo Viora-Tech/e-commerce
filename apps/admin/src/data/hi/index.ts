@@ -221,6 +221,7 @@ import shipments from './shipments'
 import shipping from './shipping'
 import shippingRates from './shipping-rates'
 import shiprocket from './shiprocket'
+import shipway from './shipway'
 import shopifyAppInstall from './shopify-app-install'
 import shopifyImport from './shopify-import'
 import shopifyImportFiles from './shopify-import-files'
@@ -503,6 +504,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...ekart,
   ...rapidshyp,
   ...shiprocket,
+  ...shipway,
   ...emailSuppression,
   ...sesSetup,
   ...shadowfax,

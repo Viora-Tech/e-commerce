@@ -25,6 +25,8 @@ type CourierWebhookCardProps = {
   /** Where to paste it, shown over the address. */
   where: string
   help: string
+  /** Added after the address: Shipway's `?token=` placeholder (it signs nothing). */
+  suffix?: string | undefined
 }
 
 export default function CourierWebhookCard({
@@ -32,6 +34,7 @@ export default function CourierWebhookCard({
   title,
   where,
   help,
+  suffix = '',
 }: CourierWebhookCardProps) {
   // Hooks
   const workerUrl = useWorkerUrl()
@@ -55,7 +58,7 @@ export default function CourierWebhookCard({
 
   // Render logic
   // Shiprocket gets the neutral alias (its form refuses a URL naming it); others the named path.
-  const url = storeId ? `${workerUrl}${courierWebhookPath(providerId, storeId)}` : null
+  const url = storeId ? `${workerUrl}${courierWebhookPath(providerId, storeId)}${suffix}` : null
 
   return (
     <DataCard title={title}>

@@ -96,6 +96,7 @@
     "@commerce/shipping-shadowfax": "workspace:*",
     "@commerce/shipping-shipglobal": "workspace:*",
     "@commerce/shipping-shiprocket": "workspace:*",
+    "@commerce/shipping-shipway": "workspace:*",
     "@commerce/shipping-xpressbees": "workspace:*",
     "@commerce/storage-r2": "workspace:*",
     "@commerce/storage-s3": "workspace:*",

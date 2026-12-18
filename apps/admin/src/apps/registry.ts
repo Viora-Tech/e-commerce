@@ -132,6 +132,8 @@ import ShipglobalConnectPage from '@/components/apps/shipglobal/connect-page'
 import ShipglobalOverviewPage from '@/components/apps/shipglobal/overview-page'
 import ShiprocketConnectPage from '@/components/apps/shiprocket/connect-page'
 import ShiprocketOverviewPage from '@/components/apps/shiprocket/overview-page'
+import ShipwayConnectPage from '@/components/apps/shipway/connect-page'
+import ShipwayOverviewPage from '@/components/apps/shipway/overview-page'
 import ConnectHeaderButton from '@/components/apps/shopify-import/connect-header-button'
 import ConnectPage from '@/components/apps/shopify-import/connect-page'
 import CsvPage from '@/components/apps/shopify-import/csv-page'
@@ -515,6 +517,13 @@ export const ADMIN_APPS: Record<string, AdminApp> = {
     pages: {
       '': ShiprocketOverviewPage,
       connect: ShiprocketConnectPage,
+    },
+    fullPages: ['connect'],
+  },
+  shipway: {
+    pages: {
+      '': ShipwayOverviewPage,
+      connect: ShipwayConnectPage,
     },
     fullPages: ['connect'],
   },

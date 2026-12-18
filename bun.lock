@@ -43,6 +43,7 @@
         "@commerce/shipping-shadowfax": "workspace:*",
         "@commerce/shipping-shipglobal": "workspace:*",
         "@commerce/shipping-shiprocket": "workspace:*",
+        "@commerce/shipping-shipway": "workspace:*",
         "@commerce/shipping-xpressbees": "workspace:*",
         "@commerce/storage-r2": "workspace:*",
         "@commerce/storage-s3": "workspace:*",
@@ -1337,6 +1338,21 @@
         "react": "^19.0.0",
       },
     },
+    "packages/shipping-shipway": {
+      "name": "@commerce/shipping-shipway",
+      "version": "0.0.0",
+      "dependencies": {
+        "@commerce/observability": "workspace:*",
+        "@commerce/plugins": "workspace:*",
+        "@commerce/shipping": "workspace:*",
+      },
+      "devDependencies": {
+        "@commerce/config": "workspace:*",
+        "@types/node": "^22.20.4",
+        "typescript": "~5.9.3",
+        "vitest": "^4.1.11",
+      },
+    },
     "packages/shipping-xpressbees": {
       "name": "@commerce/shipping-xpressbees",
       "version": "0.0.0",
@@ -1769,6 +1785,8 @@
     "@commerce/shipping-shipglobal": ["@commerce/shipping-shipglobal@workspace:packages/shipping-shipglobal"],
 
     "@commerce/shipping-shiprocket": ["@commerce/shipping-shiprocket@workspace:packages/shipping-shiprocket"],
+
+    "@commerce/shipping-shipway": ["@commerce/shipping-shipway@workspace:packages/shipping-shipway"],
 
     "@commerce/shipping-xpressbees": ["@commerce/shipping-xpressbees@workspace:packages/shipping-xpressbees"],
 

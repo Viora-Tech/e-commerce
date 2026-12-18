@@ -413,6 +413,63 @@ export const APP_CATALOGUE_DATA: CatalogueEntry[] = [
     credits: [],
   },
   {
+    id: 'shipway',
+    name: 'Shipway',
+    kind: 'connection',
+    category: 'shipping',
+    company: 'Shipway',
+    description:
+      'Courier rates, bookings with labels, pickups, returns and tracking across Shipway’s couriers.',
+    tagline: 'Multi-courier rates, labels, pickups, returns and tracking.',
+    highlights: [
+      'Rates from every Shipway courier',
+      'Labels, manifests and pickups',
+      'Return pickups and live tracking',
+    ],
+    guide: '/merchant-guide/apps/couriers',
+    worksWith: [
+      'The Shipments workspace, beside any other courier you install',
+      'The Delivery options app, as courier routes at checkout',
+    ],
+    screenshots: [],
+    keywords: ['courier', 'shipping', 'aggregator', 'shipway'],
+    faq: [],
+    icon: 'Truck',
+    access: {
+      resources: [
+        {
+          resource: 'orders',
+          level: 'read-write',
+          why: 'Reads orders to book pickups; tracking marks them delivered',
+        },
+        {
+          resource: 'shipments',
+          level: 'read-write',
+          why: 'Creates shipments, prints labels, tracks parcels',
+        },
+        {
+          resource: 'customers',
+          level: 'read',
+          why: 'Name, phone, email and address, for the parcel only',
+        },
+        {
+          resource: 'products',
+          level: 'read',
+          why: 'Weight and size, for courier rates',
+        },
+      ],
+      shares: [
+        {
+          when: 'Sent per shipment',
+          what: 'Ship-to name, address, phone and email, item names, SKUs and prices, parcel weight and size and the cash to collect on COD',
+        },
+      ],
+    },
+    adminPages: ['Overview', 'Connect'],
+    themeBlocks: [],
+    credits: [],
+  },
+  {
     id: 'bluedart',
     name: 'Blue Dart',
     kind: 'connection',

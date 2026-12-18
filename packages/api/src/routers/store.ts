@@ -432,6 +432,7 @@ export const storeRouter = {
   testDhlExpressConnection: courierConnectionTest('dhl-express'),
   testFedexConnection: courierConnectionTest('fedex'),
   testShipglobalConnection: courierConnectionTest('shipglobal'),
+  testShipwayConnection: courierConnectionTest('shipway'),
 
   /**
    * The Decentro Connect page's "Test connection": the form's values (a
