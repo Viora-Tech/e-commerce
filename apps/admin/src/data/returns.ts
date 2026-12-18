@@ -198,6 +198,9 @@ export const returnDetailContent = {
     done: (n: number) => (n === 1 ? '1 item back in stock.' : `${n} items back in stock.`),
     already: 'Items are back in stock.',
     notYet: 'Items are not back in stock yet.',
+    /** Asked first when the item arrived damaged or the test found a fault or damage. */
+    damagedTitle: 'This item was marked damaged',
+    damagedBody: 'Put it back in stock anyway? It can then be sold again.',
   },
   outcome: {
     title: 'Result',
