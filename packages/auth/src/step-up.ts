@@ -29,6 +29,7 @@ import {
   verifyAuthenticationResponse,
 } from '@simplewebauthn/server'
 import { and, eq } from 'drizzle-orm'
+import { markMobileReauthenticated, mobileSessionIdOf, mobileStepUpAgeMs } from './mobile-tokens'
 
 /** A step-up stays fresh for ten minutes; a sensitive action after that re-prompts. */
 export const STEP_UP_WINDOW_MS = 10 * 60 * 1000
@@ -63,6 +64,10 @@ export async function markReauthenticated(
   input: { sessionId: string; userId: string },
   now: Date = new Date(),
 ): Promise<boolean> {
+  // The mobile app's sessions (`mobile:<id>`) keep their own stamp.
+  const mobileId = mobileSessionIdOf(input.sessionId)
+  if (mobileId)
+    return markMobileReauthenticated(db, { sessionId: mobileId, userId: input.userId }, now)
   const rows = await db
     .update(authSchema.session)
     .set({ reauthenticatedAt: now })
@@ -303,6 +308,8 @@ export async function stepUpAgeMs(
   sessionId: string,
   now: Date = new Date(),
 ): Promise<number | null> {
+  const mobileId = mobileSessionIdOf(sessionId)
+  if (mobileId) return mobileStepUpAgeMs(db, mobileId, now)
   const [row] = await db
     .select({ at: authSchema.session.reauthenticatedAt })
     .from(authSchema.session)

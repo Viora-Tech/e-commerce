@@ -47,6 +47,7 @@ import { marketsRouter } from './markets'
 import { mediaRouter } from './media'
 import { meilisearchRouter } from './meilisearch'
 import { metaobjectsRouter } from './metaobjects'
+import { mobileAuthRouter } from './mobile-auth'
 import { monthlyExpensesRouter } from './monthly-expenses'
 import { navigationRouter } from './navigation'
 import { notificationsRouter } from './notifications'
@@ -92,6 +93,7 @@ export const appRouter = {
   me: protectedProcedure.handler(({ context }) => context.session),
   account: accountRouter,
   reauth: reauthRouter,
+  mobileAuth: mobileAuthRouter,
   store: storeRouter,
   storeData: storeDataRouter,
   appearance: appearanceRouter,

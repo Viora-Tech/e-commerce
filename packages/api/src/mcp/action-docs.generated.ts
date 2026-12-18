@@ -677,6 +677,16 @@ export const ACTION_DOCS: Record<string, string> = {
     'Rows for reference pickers: search results, or labels for ids already chosen.',
   'metaobjects.variantMetafields':
     "A product's variants' extra fields in one call (the product page asked once per variant: a product with 25 sizes sent 25 requests).",
+  'mobileAuth.refresh':
+    'Swaps the refresh token for a new pair; the old refresh token and access token stop working.',
+  'mobileAuth.requestCode':
+    'Mobile sign-in, step 1: emails the same 6-digit code as the web login.',
+  'mobileAuth.signOut': "The app's Sign out: revokes this phone's tokens.",
+  'mobileAuth.stores': 'The stores this member can open, and which one the app is in now.',
+  'mobileAuth.switchStore':
+    "Moves the app to another of the member's stores (the web's store switcher).",
+  'mobileAuth.verifyCode':
+    'Mobile sign-in, step 2: the code is checked by Better Auth (a new email gets an account, as on the web) and answered with an access + refresh token pair.',
   'monthlyExpenses.create':
     'Add a monthly expense from a month on (one-off: its last month is its first).',
   'monthlyExpenses.delete':

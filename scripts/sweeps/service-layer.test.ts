@@ -84,6 +84,12 @@ const ALLOWLIST: AllowEntry[] = [
       "step-up re-auth (A5) stamps Better Auth's own session, passkey and verification tables, which the auth package owns (platform-level, no RLS)",
   },
   {
+    path: 'packages/auth/src/mobile-tokens.ts',
+    exact: true,
+    reason:
+      "the mobile app's token sign-in owns its mobile_session / mobile_refresh_token tables and closes Better Auth's own session row (platform-level auth tables, no RLS)",
+  },
+  {
     path: 'apps/admin/src/app/api/health/route.ts',
     exact: true,
     reason:

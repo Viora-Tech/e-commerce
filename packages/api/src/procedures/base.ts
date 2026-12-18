@@ -1,3 +1,8 @@
+import {
+  authenticateMobileAccess,
+  MOBILE_ACCESS_PREFIX,
+  MOBILE_SESSION_PREFIX,
+} from '@commerce/auth'
 import { ORPCError, os } from '@orpc/server'
 import type { ApiContext } from '../context'
 import { type LogContext, procedureLog } from './logging'
@@ -17,8 +22,43 @@ type Session = {
 /** What a handler behind `protectedProcedure` sees. */
 export type SessionContext = ApiContext & { session: Session }
 
-/** The cookie session of the merchant making this request, or UNAUTHORIZED. */
+/**
+ * The mobile app's access token, when the request carries one (`Authorization: Bearer kmm_at_…`).
+ * Any other Authorization value is ignored here, so the cookie path is exactly as before.
+ */
+export function mobileAccessToken(headers: Headers): string | null {
+  const value = headers.get('authorization')?.match(/^Bearer\s+(\S+)$/i)?.[1]
+  return value?.startsWith(MOBILE_ACCESS_PREFIX) ? value : null
+}
+
+/**
+ * The mobile app's sign-in, standing in for a cookie session: same user, same active store,
+ * session id `mobile:<id>`. A bad token is refused outright (never falls back to a cookie);
+ * `data.reason` says `access_expired` (refresh, then retry) or `invalid_token` (sign in again).
+ */
+async function mobileSession(context: ApiContext & LogContext, token: string): Promise<Session> {
+  const found = await remember(context.memo, 'session', () =>
+    authenticateMobileAccess(context.db, token),
+  )
+  if (!found.ok) {
+    throw new ORPCError('UNAUTHORIZED', {
+      message: found.reason === 'expired' ? 'Access token expired' : 'Sign in required',
+      data: { reason: found.reason === 'expired' ? 'access_expired' : 'invalid_token' },
+    })
+  }
+  const { identity } = found
+  context.log.set({ userId: identity.user.id })
+  return {
+    user: identity.user,
+    activeOrganizationId: identity.activeOrganizationId,
+    sessionId: `${MOBILE_SESSION_PREFIX}${identity.sessionId}`,
+  }
+}
+
+/** The cookie session (or the mobile app's token) of the merchant making this request, or UNAUTHORIZED. */
 async function cookieSession(context: ApiContext & LogContext): Promise<Session> {
+  const token = mobileAccessToken(context.headers)
+  if (token) return mobileSession(context, token)
   const s = await remember(context.memo, 'session', () =>
     context.auth.api.getSession({ headers: context.headers }),
   )

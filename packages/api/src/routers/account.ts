@@ -1,3 +1,4 @@
+import { revokeMobileSessionsForUser } from '@commerce/auth'
 import { loadEnv, merchantGoogleSignIn, settingsSecret } from '@commerce/config'
 import {
   AVATAR_DATA_URL_MAX,
@@ -321,6 +322,8 @@ export const accountRouter = {
     await context.auth.api
       .revokeOtherSessions({ headers: context.headers })
       .catch(authRefusal('Could not sign the other devices out. Try again.'))
+    // The mobile app's sign-ins are other devices too.
+    await revokeMobileSessionsForUser(context.db, { userId: context.session.user.id })
     return { ok: true as const }
   }),
 
