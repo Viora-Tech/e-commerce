@@ -677,11 +677,19 @@ export const ACTION_DOCS: Record<string, string> = {
     'Rows for reference pickers: search results, or labels for ids already chosen.',
   'metaobjects.variantMetafields':
     "A product's variants' extra fields in one call (the product page asked once per variant: a product with 25 sizes sent 25 requests).",
+  'mobileAuth.pushSettings':
+    "Store tab: this phone's Order alerts, Sound and Only orders above, and whether it can get pushes.",
   'mobileAuth.refresh':
     'Swaps the refresh token for a new pair; the old refresh token and access token stop working.',
+  'mobileAuth.registerPushToken':
+    "Saves this phone's Expo push token for new-order alerts (any store the member is in, if their role may see orders).",
+  'mobileAuth.removePushToken':
+    "Forgets this phone's push token (notifications turned off on the phone); keeps the switches.",
   'mobileAuth.requestCode':
     'Mobile sign-in, step 1: emails the same 6-digit code as the web login.',
-  'mobileAuth.signOut': "The app's Sign out: revokes this phone's tokens.",
+  'mobileAuth.savePushSettings': "Store tab: saves this phone's switches.",
+  'mobileAuth.signOut':
+    "The app's Sign out: revokes this phone's tokens and forgets its push token.",
   'mobileAuth.stores': 'The stores this member can open, and which one the app is in now.',
   'mobileAuth.switchStore':
     "Moves the app to another of the member's stores (the web's store switcher).",

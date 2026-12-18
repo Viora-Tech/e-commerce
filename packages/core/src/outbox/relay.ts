@@ -29,6 +29,11 @@ import {
   enqueueAppJob,
   installedApps,
 } from '../plugins/events'
+import {
+  enqueueMobilePushForRow,
+  MOBILE_PUSH_OUTBOX_TYPES,
+  type MobilePushQueue,
+} from '../push/mobile-queue'
 import { enqueuePushForRow, PUSH_OUTBOX_TYPES, type PushQueue } from '../push/queue'
 import {
   OUTBOX_APP_EVENT,
@@ -71,6 +76,8 @@ export type OutboxRelayDeps = {
   pixelOrders?: PixelOrderQueue | undefined
   /** Staff browser push (`push/`). Absent: no push is queued (tests, a worker without VAPID keys). */
   push?: PushQueue | undefined
+  /** Merchant app push (Expo, `push/mobile-*`). Absent: no app push is queued (tests). */
+  mobilePush?: MobilePushQueue | undefined
   /** Inbox replies to WhatsApp (`inbox.whatsapp_reply`). Absent: those rows are just marked dispatched. */
   inboxWhatsapp?: InboxWhatsappQueue | undefined
   /** IndexNow's list of deleted paths per store (`seo.paths_removed`). Absent: those rows are just marked dispatched. */
@@ -133,6 +140,9 @@ async function dispatchRow(deps: OutboxRelayDeps, row: Row): Promise<void> {
   }
   if (deps.push && PUSH_OUTBOX_TYPES.has(type)) {
     await enqueuePushForRow(deps.push, row)
+  }
+  if (deps.mobilePush && MOBILE_PUSH_OUTBOX_TYPES.has(type)) {
+    await enqueueMobilePushForRow(deps.mobilePush, row)
   }
   if (type === 'inbox.whatsapp_reply' && payload.messageId && deps.inboxWhatsapp) {
     await enqueueInboxWhatsappSend(deps.inboxWhatsapp, {

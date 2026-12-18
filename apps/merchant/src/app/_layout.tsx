@@ -2,6 +2,7 @@ import '../../global.css'
 import { QueryClientProvider } from '@tanstack/react-query'
 import * as SplashScreen from 'expo-splash-screen'
 import AuthProvider from '@/components/auth-provider'
+import OrderAlerts from '@/components/order-alerts'
 import RootNavigator from '@/components/root-navigator'
 import { queryClient } from '@/lib/query-client'
 
@@ -14,6 +15,7 @@ export default function RootLayout() {
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <RootNavigator />
+        <OrderAlerts />
       </AuthProvider>
     </QueryClientProvider>
   )

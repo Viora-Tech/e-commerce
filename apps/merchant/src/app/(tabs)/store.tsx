@@ -3,6 +3,7 @@ import { Languages, LogOut, Users } from 'lucide-react-native'
 import { Alert } from 'react-native'
 import Divider from '@/components/divider'
 import MenuRow from '@/components/menu-row'
+import OrderAlertsCard from '@/components/order-alerts-card'
 import PageHeader from '@/components/page-header'
 import Screen from '@/components/screen'
 import StoreHeroCard from '@/components/store-hero-card'
@@ -61,6 +62,7 @@ export default function StoreScreen() {
           onPress={() => router.push('/customers')}
         />
       </TrayCard>
+      <OrderAlertsCard />
       <TrayCard inset="list">
         <MenuRow
           icon={Languages}

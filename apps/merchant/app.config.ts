@@ -31,6 +31,16 @@ const config: ExpoConfig = {
     'expo-secure-store',
     'expo-font',
     ['expo-splash-screen', { backgroundColor: '#f2f2ef' }],
+    // New-order push (src/lib/order-alerts.ts): the coin sound is bundled for iOS and Android;
+    // the server names it `order_coin.wav` and the Android channel `orders`.
+    [
+      'expo-notifications',
+      {
+        sounds: ['./assets/sounds/order_coin.wav'],
+        color: '#111111',
+        defaultChannel: 'orders',
+      },
+    ],
   ],
   experiments: { typedRoutes: true },
   extra: {

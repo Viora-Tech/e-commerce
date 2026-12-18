@@ -11,9 +11,17 @@ import {
   checkRateLimit,
   clientIp,
   createMemoryRateLimitStore,
+  deleteMobilePush,
+  ExpoPushTokenSchema,
+  MobilePushPlatformSchema,
+  MobilePushSettingsSchema,
+  mobilePushSettingsOf,
   type RateLimitRule,
   rateLimitKey,
+  registerMobilePushToken,
+  removeMobilePushToken,
   retryAfterSeconds,
+  saveMobilePushSettings,
 } from '@commerce/core'
 import { ORPCError } from '@orpc/server'
 import { z } from 'zod'
@@ -178,12 +186,45 @@ export const mobileAuthRouter = {
       return tokenOutput(result.tokens)
     }),
 
-  /** The app's Sign out: revokes this phone's tokens. */
+  /** The app's Sign out: revokes this phone's tokens and forgets its push token. */
   signOut: protectedProcedure.handler(async ({ context }) => {
     const id = mobileIdOf(context.session.sessionId)
+    await deleteMobilePush(context.db, id)
     await revokeMobileSession(context.db, { sessionId: id, userId: context.session.user.id })
     return { ok: true as const }
   }),
+
+  /**
+   * Saves this phone's Expo push token for new-order alerts (any store the member is in, if
+   * their role may see orders). Called on every app start; a token moves off any older session.
+   */
+  registerPushToken: protectedProcedure
+    .input(z.object({ token: ExpoPushTokenSchema, platform: MobilePushPlatformSchema }))
+    .handler(async ({ context, input }) => {
+      const id = mobileIdOf(context.session.sessionId)
+      await registerMobilePushToken(context.db, { sessionId: id, ...input })
+      return { ok: true as const }
+    }),
+
+  /** Forgets this phone's push token (notifications turned off on the phone); keeps the switches. */
+  removePushToken: protectedProcedure.handler(async ({ context }) => {
+    await removeMobilePushToken(context.db, mobileIdOf(context.session.sessionId))
+    return { ok: true as const }
+  }),
+
+  /** Store tab: this phone's Order alerts, Sound and Only orders above, and whether it can get pushes. */
+  pushSettings: protectedProcedure.handler(async ({ context }) =>
+    mobilePushSettingsOf(context.db, mobileIdOf(context.session.sessionId)),
+  ),
+
+  /** Store tab: saves this phone's switches. */
+  savePushSettings: protectedProcedure
+    .input(MobilePushSettingsSchema)
+    .handler(async ({ context, input }) => {
+      const id = mobileIdOf(context.session.sessionId)
+      await saveMobilePushSettings(context.db, id, input)
+      return mobilePushSettingsOf(context.db, id)
+    }),
 
   /** The stores this member can open, and which one the app is in now. */
   stores: protectedProcedure.handler(async ({ context }) => ({

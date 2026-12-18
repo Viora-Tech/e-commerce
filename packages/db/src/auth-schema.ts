@@ -213,3 +213,33 @@ export const mobileRefreshToken = pgTable(
   },
   (t) => [index('mobile_refresh_token_session').on(t.sessionId)],
 )
+
+/**
+ * The merchant app's "new order" push, one row per signed-in phone (`mobile_session`): its Expo
+ * push token and the Store tab's switches (Order alerts, Sound, Only orders above). The row is
+ * made when the app saves its settings or registers a token, and goes with the session (sign
+ * out deletes it; a revoked or expired session is skipped when sending). Platform-level like
+ * `mobile_session`: a phone signs in as a person, not as a store, so no store_id and no RLS; the
+ * worker picks the store's members first and only then reads their phones here.
+ */
+export const mobilePush = pgTable(
+  'mobile_push',
+  {
+    sessionId: text('session_id')
+      .primaryKey()
+      .references(() => mobileSession.id, { onDelete: 'cascade' }),
+    /** `ExponentPushToken[…]`; null until the phone allows notifications. */
+    expoPushToken: text('expo_push_token'),
+    /** `ios` or `android`. */
+    platform: text('platform'),
+    /** Store tab › Order alerts. */
+    alertsOn: boolean('alerts_on').notNull().default(true),
+    /** Store tab › Sound: the coin sound, or a silent notification. */
+    soundOn: boolean('sound_on').notNull().default(true),
+    /** Store tab › Only orders above: shop-currency paise; null means every order. */
+    minTotalPaise: integer('min_total_paise'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('mobile_push_token').on(t.expoPushToken)],
+)
