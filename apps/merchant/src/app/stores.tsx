@@ -46,6 +46,8 @@ export default function StoresScreen() {
       header={<PageHeader eyebrow={copy.switchEyebrow} title={title} />}
       withTabBar={false}
       footer={<PillButton label={copy.signOut} tone="light" onPress={() => signOut()} />}
+      refreshing={stores.isRefetching}
+      onRefresh={() => stores.refetch()}
     >
       {stores.isPending ? <SkeletonRows rows={2} /> : null}
       {stores.isError ? (

@@ -34,7 +34,12 @@ export default function SignInEmailStep({
         returnKeyType="send"
         onSubmitEditing={onSubmit}
       />
-      <PillButton label={busy ? copy.sending : copy.sendCode} onPress={onSubmit} busy={busy} />
+      <PillButton
+        label={busy ? copy.sending : copy.sendCode}
+        onPress={onSubmit}
+        busy={busy}
+        haptic
+      />
       <Text className="text-center font-body text-small text-muted">{copy.newHere}</Text>
     </>
   )

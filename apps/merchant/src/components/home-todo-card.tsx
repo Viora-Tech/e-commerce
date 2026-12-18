@@ -1,6 +1,5 @@
 import { useRouter } from 'expo-router'
 import { Banknote, PackageX, Truck } from 'lucide-react-native'
-import { Fragment } from 'react'
 import { homeHi } from '@/data/hi/home'
 import { homeCopy } from '@/data/home'
 import { useHomeTodos } from '@/hooks/use-home'
@@ -11,6 +10,7 @@ import Divider from './divider'
 import ErrorCard from './error-card'
 import MenuRow from './menu-row'
 import SkeletonRows from './skeleton-rows'
+import StaggerItem from './stagger-item'
 import TrayCard from './tray-card'
 
 /** Home's to-do list (Figma P1): orders to ship, COD to ship, products out of stock. */
@@ -55,10 +55,10 @@ export default function HomeTodoCard() {
   return (
     <TrayCard inset="list">
       {rows.map((r, i) => (
-        <Fragment key={r.key}>
+        <StaggerItem key={r.key} index={i}>
           {i > 0 ? <Divider /> : null}
           <MenuRow icon={r.icon} count={count(r.n)} label={r.label} onPress={r.onPress} />
-        </Fragment>
+        </StaggerItem>
       ))}
     </TrayCard>
   )

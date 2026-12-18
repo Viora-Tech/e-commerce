@@ -10,9 +10,11 @@ import PillButton from '@/components/pill-button'
 import Screen from '@/components/screen'
 import SegmentedTabs from '@/components/segmented-tabs'
 import SkeletonRows from '@/components/skeleton-rows'
+import StaggerItem from '@/components/stagger-item'
 import TrayCard from '@/components/tray-card'
 import { ordersHi } from '@/data/hi/orders'
 import { ordersCopy } from '@/data/orders'
+import { useFreshIds } from '@/hooks/use-fresh-ids'
 import { type OrdersTab, useOrders, useToShipCount } from '@/hooks/use-orders'
 import { errorMessage } from '@/lib/auth-api'
 import { fill, useCopy } from '@/lib/copy'
@@ -28,6 +30,11 @@ export default function OrdersScreen() {
   const orders = useOrders(tab)
   const toShip = useToShipCount()
   const [refreshing, setRefreshing] = useState(false)
+  const fresh = useFreshIds(
+    orders.data?.pages.flatMap((p) => p.items.map((o) => o.id)) ?? [],
+    tab,
+    orders.isSuccess,
+  )
 
   // Event handlers
   const handleRefresh = async () => {
@@ -43,6 +50,8 @@ export default function OrdersScreen() {
   const items = orders.data?.pages.flatMap((p) => p.items) ?? []
   const groups = groupByDay(items, { today: copy.today, yesterday: copy.yesterday })
   const options = TAB_ORDER.map((value) => ({ value, label: copy.tabs[value] }))
+  // Each row's place in the whole list, so the entry runs top to bottom across the day groups.
+  const place = new Map(items.map((o, i) => [o.id, i]))
 
   return (
     <Screen
@@ -74,10 +83,10 @@ export default function OrdersScreen() {
             </Text>
             <TrayCard inset="list">
               {g.items.map((o, i) => (
-                <Fragment key={o.id}>
+                <StaggerItem key={o.id} index={place.get(o.id) ?? 0} fresh={fresh.has(o.id)}>
                   {i > 0 ? <Divider /> : null}
-                  <OrderRow order={o} showTime={g.today} />
-                </Fragment>
+                  <OrderRow order={o} showTime={g.today} fresh={fresh.has(o.id)} />
+                </StaggerItem>
               ))}
             </TrayCard>
           </Fragment>

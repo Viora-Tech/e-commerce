@@ -47,7 +47,12 @@ export default function SignInCodeStep({
         returnKeyType="done"
         onSubmitEditing={onSubmit}
       />
-      <PillButton label={busy ? copy.verifying : copy.verify} onPress={onSubmit} busy={busy} />
+      <PillButton
+        label={busy ? copy.verifying : copy.verify}
+        onPress={onSubmit}
+        busy={busy}
+        haptic
+      />
       <View className="flex-row justify-center gap-6">
         <Pressable accessibilityRole="button" hitSlop={8} onPress={onResend}>
           <Text className="font-body-medium text-small text-ink">{copy.resend}</Text>

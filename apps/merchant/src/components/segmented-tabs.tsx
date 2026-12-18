@@ -1,11 +1,15 @@
-import { Pressable, Text, View } from 'react-native'
+import { Text, View } from 'react-native'
 import { cardShadow } from '@/lib/theme'
+import PressScale from './press-scale'
 
 type SegmentedTabsProps<T extends string> = {
   options: { value: T; label: string }[]
   value: T
   onChange: (value: T) => void
 }
+
+/** Each tab takes an equal share of the row. */
+const SHARE = { flex: 1 }
 
 /** The pill switch above a list (Figma P2: To ship · COD · Unpaid · All). */
 export default function SegmentedTabs<T extends string>({
@@ -18,13 +22,14 @@ export default function SegmentedTabs<T extends string>({
       {options.map((o) => {
         const on = o.value === value
         return (
-          <Pressable
+          <PressScale
             key={o.value}
+            boxStyle={SHARE}
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
             onPress={() => onChange(o.value)}
             style={on ? cardShadow : undefined}
-            className={`flex-1 items-center rounded-full py-2 ${on ? 'bg-white' : ''}`}
+            className={`items-center rounded-full py-2 ${on ? 'bg-white' : ''}`}
           >
             <Text
               numberOfLines={1}
@@ -32,7 +37,7 @@ export default function SegmentedTabs<T extends string>({
             >
               {o.label}
             </Text>
-          </Pressable>
+          </PressScale>
         )
       })}
     </View>

@@ -1,13 +1,15 @@
 import { Check } from 'lucide-react-native'
-import { Fragment } from 'react'
-import { ActivityIndicator, Pressable, Text, View } from 'react-native'
+import { ActivityIndicator, Text, View } from 'react-native'
 import { storeHi } from '@/data/hi/store'
 import { storeCopy } from '@/data/store'
 import type { MemberStore } from '@/lib/auth-api'
 import { useCopy } from '@/lib/copy'
 import { initials } from '@/lib/format'
+import { CARD_PRESS_SCALE } from '@/lib/motion'
 import { colors, ICON_STROKE } from '@/lib/theme'
 import Divider from './divider'
+import PressScale from './press-scale'
+import StaggerItem from './stagger-item'
 import TrayCard from './tray-card'
 
 type StoreListProps = {
@@ -32,9 +34,11 @@ export default function StoreList({ stores, activeId, pendingId, onPick }: Store
       {stores.map((s, i) => {
         const on = s.organizationId === activeId
         return (
-          <Fragment key={s.organizationId}>
+          <StaggerItem key={s.organizationId} index={i}>
             {i > 0 ? <Divider /> : null}
-            <Pressable
+            <PressScale
+              scale={CARD_PRESS_SCALE}
+              haptic
               accessibilityRole="button"
               accessibilityState={{ selected: on, disabled: !s.hasStore }}
               disabled={!s.hasStore || pendingId !== null}
@@ -59,8 +63,8 @@ export default function StoreList({ stores, activeId, pendingId, onPick }: Store
               ) : on ? (
                 <Check size={18} color={colors.ink} strokeWidth={ICON_STROKE} />
               ) : null}
-            </Pressable>
-          </Fragment>
+            </PressScale>
+          </StaggerItem>
         )
       })}
     </TrayCard>

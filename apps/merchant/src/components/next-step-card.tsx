@@ -1,5 +1,7 @@
-import { Pressable, Text } from 'react-native'
+import { Text } from 'react-native'
+import { CARD_PRESS_SCALE } from '@/lib/motion'
 import Eyebrow from './eyebrow'
+import PressScale from './press-scale'
 
 type NextStepCardProps = {
   eyebrow: string
@@ -11,7 +13,8 @@ type NextStepCardProps = {
 /** The dark "NEXT STEP" card at the foot of Home (Figma P1). */
 export default function NextStepCard({ eyebrow, title, body, onPress }: NextStepCardProps) {
   return (
-    <Pressable
+    <PressScale
+      scale={CARD_PRESS_SCALE}
       accessibilityRole={onPress ? 'button' : undefined}
       disabled={!onPress}
       onPress={onPress}
@@ -20,6 +23,6 @@ export default function NextStepCard({ eyebrow, title, body, onPress }: NextStep
       <Eyebrow tone="night">{eyebrow}</Eyebrow>
       <Text className="font-body-semibold text-stat text-white">{title}</Text>
       <Text className="font-body text-note text-night-sub">{body}</Text>
-    </Pressable>
+    </PressScale>
   )
 }

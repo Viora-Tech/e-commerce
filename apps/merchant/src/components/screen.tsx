@@ -5,6 +5,8 @@ import { colors } from '@/lib/theme'
 
 /* Styled by hand: NativeWind maps className only on React Native's own views. */
 const SAFE_AREA = { flex: 1, backgroundColor: colors.canvas }
+/** Android's pull-to-refresh spinner in our ink on a white disc (iOS uses tintColor). */
+const ANDROID_SPINNER = [colors.ink]
 
 type ScreenProps = {
   /** The page header, kept still above the scrolling body. */
@@ -30,7 +32,13 @@ export default function Screen({
 }: ScreenProps) {
   // Render logic
   const refresh = onRefresh ? (
-    <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.muted} />
+    <RefreshControl
+      refreshing={refreshing}
+      onRefresh={onRefresh}
+      tintColor={colors.muted}
+      colors={ANDROID_SPINNER}
+      progressBackgroundColor={colors.white}
+    />
   ) : undefined
 
   return (

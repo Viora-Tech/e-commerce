@@ -8,11 +8,12 @@ import OrderCustomerCard from '@/components/order-customer-card'
 import OrderItemsCard from '@/components/order-items-card'
 import OrderPaymentCard from '@/components/order-payment-card'
 import OrderShippingCard from '@/components/order-shipping-card'
+import OrderSkeleton from '@/components/order-skeleton'
 import OrderStatusLine from '@/components/order-status-line'
 import OrderTimelineCard from '@/components/order-timeline-card'
 import PillButton from '@/components/pill-button'
 import Screen from '@/components/screen'
-import SkeletonRows from '@/components/skeleton-rows'
+import StaggerItem from '@/components/stagger-item'
 import { commonCopy } from '@/data/common'
 import { commonHi } from '@/data/hi/common'
 import { ordersHi } from '@/data/hi/orders'
@@ -46,7 +47,7 @@ export default function OrderScreen() {
     </View>
   )
   const footer = canShip ? (
-    <PillButton label={copy.detail.createShipment} arrow onPress={handleShip} />
+    <PillButton label={copy.detail.createShipment} arrow haptic onPress={handleShip} />
   ) : undefined
 
   return (
@@ -57,19 +58,31 @@ export default function OrderScreen() {
       refreshing={order.isRefetching}
       onRefresh={() => order.refetch()}
     >
-      {order.isPending ? <SkeletonRows rows={3} /> : null}
+      {order.isPending ? <OrderSkeleton /> : null}
       {order.isError ? (
         <ErrorCard message={errorMessage(order.error)} onRetry={() => order.refetch()} />
       ) : null}
       {order.isSuccess && !o ? <EmptyCard icon={SearchX} title={copy.detail.notFound} /> : null}
       {o ? (
         <>
-          <OrderStatusLine order={o} />
-          <OrderItemsCard order={o} />
-          <OrderCustomerCard order={o} />
-          <OrderPaymentCard order={o} />
-          <OrderShippingCard order={o} />
-          <OrderTimelineCard order={o} />
+          <StaggerItem index={0}>
+            <OrderStatusLine order={o} />
+          </StaggerItem>
+          <StaggerItem index={1}>
+            <OrderItemsCard order={o} />
+          </StaggerItem>
+          <StaggerItem index={2}>
+            <OrderCustomerCard order={o} />
+          </StaggerItem>
+          <StaggerItem index={3}>
+            <OrderPaymentCard order={o} />
+          </StaggerItem>
+          <StaggerItem index={4}>
+            <OrderShippingCard order={o} />
+          </StaggerItem>
+          <StaggerItem index={5}>
+            <OrderTimelineCard order={o} />
+          </StaggerItem>
         </>
       ) : null}
     </Screen>

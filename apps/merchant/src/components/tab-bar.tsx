@@ -1,11 +1,20 @@
 import { type Href, useRouter } from 'expo-router'
 import { AppWindow, House, Inbox, type LucideIcon, Search, Tag } from 'lucide-react-native'
-import { Pressable, Text, View } from 'react-native'
+import { useEffect, useState } from 'react'
+import { type LayoutChangeEvent, type LayoutRectangle, View } from 'react-native'
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSpring,
+} from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { commonCopy } from '@/data/common'
 import { commonHi } from '@/data/hi/common'
 import { useCopy } from '@/lib/copy'
-import { barShadow, colors, ICON_STROKE } from '@/lib/theme'
+import { LEAD_SPRING, TRAIL_SPRING } from '@/lib/motion'
+import { barShadow, colors } from '@/lib/theme'
+import TabBarItem from './tab-bar-item'
 
 /** The part of the navigator's tab bar props this bar reads. */
 type TabBarProps = {
@@ -25,12 +34,61 @@ const TABS: Record<string, { tab: TabName; icon: LucideIcon; href: Href }> = {
 /** Figma bar sits 1.75rem above the screen edge; on phones with a home bar, just above it. */
 const BOTTOM_GAP = 28
 
-/** The floating dark pill tab bar (Figma P1–P6): the open tab is a white pill with its name. */
+const PILL = { position: 'absolute', left: 0, top: 0, backgroundColor: colors.white } as const
+
+/**
+ * The floating dark pill tab bar (Figma P1–P6): the open tab is a white pill with its name. The
+ * pill glides to the tapped tab, front edge first and back edge after (docs/conventions.md, "Tab
+ * pill"); with reduced motion it jumps.
+ */
 export default function TabBar({ state }: TabBarProps) {
   // Hooks
   const router = useRouter()
   const insets = useSafeAreaInsets()
   const copy = useCopy(commonCopy, commonHi)
+  const reduced = useReducedMotion()
+  const [boxes, setBoxes] = useState<Record<string, LayoutRectangle>>({})
+  const [placed, setPlaced] = useState(false)
+  const left = useSharedValue(0)
+  const right = useSharedValue(0)
+  const top = useSharedValue(0)
+  const height = useSharedValue(0)
+  const pill = useAnimatedStyle(() => ({
+    width: right.get() - left.get(),
+    height: height.get(),
+    borderRadius: height.get() / 2,
+    transform: [{ translateX: left.get() }, { translateY: top.get() }],
+  }))
+
+  useEffect(() => {
+    const activeKey = state.routes[state.index]?.key
+    const box = activeKey ? boxes[activeKey] : undefined
+    if (!box) return
+    const nextLeft = box.x
+    const nextRight = box.x + box.width
+    top.set(box.y)
+    height.set(box.height)
+    if (!placed || reduced) {
+      left.set(nextLeft)
+      right.set(nextRight)
+      setPlaced(true)
+      return
+    }
+    // The edge in the direction of travel leads; the other follows a little behind.
+    const goingRight = nextLeft > left.get()
+    left.set(withSpring(nextLeft, goingRight ? TRAIL_SPRING : LEAD_SPRING))
+    right.set(withSpring(nextRight, goingRight ? LEAD_SPRING : TRAIL_SPRING))
+  }, [boxes, state.routes, state.index, placed, reduced, left, right, top, height])
+
+  // Event handlers
+  const handleLayout = (key: string) => (e: LayoutChangeEvent) => {
+    const next = e.nativeEvent.layout
+    setBoxes((prev) => {
+      const was = prev[key]
+      if (was && was.x === next.x && was.width === next.width && was.y === next.y) return prev
+      return { ...prev, [key]: next }
+    })
+  }
 
   // Render logic
   const bottom = Math.max(insets.bottom, BOTTOM_GAP)
@@ -42,24 +100,20 @@ export default function TabBar({ state }: TabBarProps) {
         style={barShadow}
         className="flex-row gap-1 rounded-full bg-night-bar p-1.5"
       >
+        {placed ? <Animated.View pointerEvents="none" style={[PILL, pill]} /> : null}
         {state.routes.map((route, i) => {
           const meta = TABS[route.name]
           if (!meta) return null
-          const on = i === state.index
-          const Icon = meta.icon
-          const label = copy.tabs[meta.tab]
           return (
-            <Pressable
+            <TabBarItem
               key={route.key}
-              accessibilityRole="tab"
-              accessibilityLabel={label}
-              accessibilityState={{ selected: on }}
+              label={copy.tabs[meta.tab]}
+              icon={meta.icon}
+              on={i === state.index}
+              solid={!placed}
               onPress={() => router.navigate(meta.href)}
-              className={`flex-row items-center gap-1.5 rounded-full py-2.5 ${on ? 'bg-white px-3.5' : 'px-[0.6875rem]'}`}
-            >
-              <Icon size={19} color={on ? colors.ink : colors.barIcon} strokeWidth={ICON_STROKE} />
-              {on ? <Text className="font-body-medium text-note text-ink">{label}</Text> : null}
-            </Pressable>
+              onLayout={handleLayout(route.key)}
+            />
           )
         })}
       </View>

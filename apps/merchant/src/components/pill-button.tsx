@@ -1,6 +1,7 @@
 import { ArrowUpRight } from 'lucide-react-native'
-import { ActivityIndicator, Pressable, Text, View } from 'react-native'
+import { ActivityIndicator, Text, View } from 'react-native'
 import { cardShadow, colors, ICON_STROKE } from '@/lib/theme'
+import PressScale from './press-scale'
 
 type PillButtonProps = {
   label: string
@@ -11,6 +12,8 @@ type PillButtonProps = {
   arrow?: boolean
   busy?: boolean
   disabled?: boolean
+  /** A light tap on the phone when pressed (send code, verify, order actions). */
+  haptic?: boolean
 }
 
 /** The full-width pill button of the premium set. */
@@ -21,13 +24,15 @@ export default function PillButton({
   arrow = false,
   busy = false,
   disabled = false,
+  haptic = false,
 }: PillButtonProps) {
   // Render logic
   const dark = tone === 'dark'
   const off = disabled || busy
 
   return (
-    <Pressable
+    <PressScale
+      haptic={haptic}
       accessibilityRole="button"
       accessibilityState={{ disabled: off, busy }}
       disabled={off}
@@ -48,6 +53,6 @@ export default function PillButton({
           <ArrowUpRight size={16} color={colors.white} strokeWidth={ICON_STROKE} />
         </View>
       ) : null}
-    </Pressable>
+    </PressScale>
   )
 }

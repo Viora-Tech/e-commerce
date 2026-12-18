@@ -31,4 +31,6 @@ export const colors = {
   barIcon: '#d4d4d4',
   ok: '#15803d',
   bad: '#b91c1c',
+  /** The short glow behind a new order arriving at the top of the list (dot-ok green, faint). */
+  fresh: 'rgba(34,197,94,0.12)',
 } as const
