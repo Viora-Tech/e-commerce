@@ -79,6 +79,7 @@ import customizeStoreSettings from './customize-store-settings'
 import customizeThemeSettings from './customize-theme-settings'
 import customizeTips from './customize-tips'
 import customizeTools from './customize-tools'
+import customizeTree from './customize-tree'
 import dateRange from './date-range'
 import dates from './dates'
 import delhivery from './delhivery'
@@ -352,6 +353,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...customizeStoreSettings,
   ...customizeTips,
   ...customizeTools,
+  ...customizeTree,
   ...themeEditorApps,
   ...dates,
   ...delhivery,
