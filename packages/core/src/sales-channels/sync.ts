@@ -1,7 +1,8 @@
 /** SOURCE OF TRUTH: sales channel catalog sync — WHAT: build, send and delete items per connection / WHY: no transaction stays open while a platform answers */
 /**
  * The catalog sync for one platform connection (`meta`, `google`, `openai`): build the items,
- * send what changed (deleting what left), and move each channel on it through its states:
+ * send what changed (deleting what left; for Google also items unsent for 20+ days, see
+ * refresh.ts), and move each channel on it through its states:
  * `first_sync`/`connected` → `syncing` → `connected`, or `error` with the platform's words, or
  * `expired` when the access lapsed. Runs from the worker (every few hours, and "Sync now");
  * no database transaction stays open while a platform answers.
@@ -25,6 +26,7 @@ import { type ChannelDeps, channelsOf, loadConnection, readToken } from './conne
 import { googlePushItems, googleRefresh } from './google-merchant'
 import { ChannelApiError, metaPushItems, openAiPushFeed } from './providers'
 import { type ReconcileResult, reconcileDue, reconcileMetaCatalog } from './reconcile'
+import { itemsDueForRefresh } from './refresh'
 import { loadSalesChannelSettings, patchChannelStates } from './service'
 import { googleRejectedItems, metaRejectedItems, type RejectedItem } from './verdicts'
 
@@ -95,7 +97,11 @@ export async function syncChannelProvider(
       agents: provider === 'openai' ? settings.agents : undefined,
     })
     const listed = await tx
-      .select({ itemId: channelListing.itemId, hash: channelListing.hash })
+      .select({
+        itemId: channelListing.itemId,
+        hash: channelListing.hash,
+        syncedAt: channelListing.syncedAt,
+      })
       .from(channelListing)
       .where(and(eq(channelListing.storeId, storeId), eq(channelListing.provider, provider)))
     const [s] = await tx.select({ name: store.name }).from(store).where(eq(store.id, storeId))
@@ -134,8 +140,24 @@ export async function syncChannelProvider(
   const { connection, channels, items } = plan
   const before = new Map(plan.listed.map((l) => [l.itemId, l.hash]))
   const hashes = new Map(items.map((i) => [i.id, itemHash(i)]))
-  const changed: ChannelItem[] =
+  const edited: ChannelItem[] =
     provider === 'openai' ? items : items.filter((i) => before.get(i.id) !== hashes.get(i.id))
+  // Google drops a product not sent again within 30 days: also re-send unchanged items whose
+  // last send is 20+ days old (a few hundred per sync, oldest first; see refresh.ts).
+  const stale =
+    provider === 'google'
+      ? new Set(
+          itemsDueForRefresh(
+            plan.listed,
+            new Set(hashes.keys()),
+            new Set(edited.map((i) => i.id)),
+            now(),
+          ),
+        )
+      : new Set<string>()
+  const changed: ChannelItem[] = stale.size
+    ? [...edited, ...items.filter((i) => stale.has(i.id))]
+    : edited
   const removed = [...before.keys()].filter((id) => !hashes.has(id))
 
   // 2. Send, outside any transaction. Then ask what the platform refused; that check never
