@@ -65,16 +65,33 @@ export function withImageVariants<P extends { images: MediaImage[] }>(item: P): 
   return { ...item, images: item.images.map(expandImageVariants) }
 }
 
+/**
+ * Files that may be see-through: `Picture` never draws a blur preview under them, so their
+ * ThumbHash is not worth sending (`blurStyle` in `components/picture.tsx`).
+ */
+export const NO_BLUR_FILE = /\.(png|webp|gif|svg)(\?|$)/i
+
+/** The image without a ThumbHash nothing would draw. */
+function withoutUnusedHash(image: MediaImage): MediaImage {
+  if (!image.thumbhash || !NO_BLUR_FILE.test(image.url)) return image
+  const { thumbhash: _thumbhash, ...rest } = image
+  return rest
+}
+
 const compacted = new WeakMap<object, object>()
 
 /**
  * A product (or anything with `images`) on its way to the browser: every image as widths alone,
- * and the same object again for the same product, so a page that shows it twice sends it once.
+ * without a ThumbHash its file type never shows, and the same object again for the same
+ * product, so a page that shows it twice sends it once.
  */
 export function compactProduct<P extends { images: MediaImage[] }>(item: P): P {
   const known = compacted.get(item) as P | undefined
   if (known) return known
-  const small = { ...item, images: item.images.map(compactImageVariants) }
+  const small = {
+    ...item,
+    images: item.images.map((image) => withoutUnusedHash(compactImageVariants(image))),
+  }
   compacted.set(item, small)
   return small
 }

@@ -42,6 +42,17 @@ export type SignupPopupProps = {
 
 const MAX_FEED = 3
 
+/**
+ * A popup product as the page sends it: the popup draws only the first picture, the name, the
+ * link and whether it is in stock, so the other pictures and the variant prices stay behind
+ * (the hidden popups were about 12 KB of the home page's data).
+ */
+const popupProduct = (p: CardProduct): CardProduct => ({
+  ...p,
+  images: p.images.slice(0, 1),
+  variantPrices: undefined,
+})
+
 const defaults: SignupPopupProps = {
   style: 'split',
   image: noImage,
@@ -128,15 +139,16 @@ export function signupPopupSection(loaders: ZeroDriftLoaders): ComponentConfig {
       id,
       ...props
     }: SignupPopupProps & { id?: string; puck?: { metadata?: unknown; isEditing?: boolean } }) => {
-      const p = { ...defaults, ...props }
+      const { resolved, ...p } = { ...defaults, ...props }
       const meta = (puck?.metadata ?? {}) as SectionMetadata
       const editing = Boolean(puck?.isEditing)
+      const figure = resolved?.figure
       const popup = (
         <SignupPopup
           {...p}
           sectionId={typeof id === 'string' ? id : p.style}
-          figure={p.resolved?.figure ?? null}
-          feed={p.resolved?.feed ?? []}
+          figure={figure ? popupProduct(figure) : null}
+          feed={(resolved?.feed ?? []).map(popupProduct)}
           editing={editing}
           floating={editing}
           action={meta.newsletterAction}
