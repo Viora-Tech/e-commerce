@@ -1,7 +1,7 @@
 import { customizeContent } from '@/data/customize'
 import { translation } from '@/lib/i18n'
 
-/** Customize › Layers rows and the page names in the page picker. */
+/** Customize › Layers rows (page names are in `customize-editor.ts`). */
 export default [
   translation(customizeContent.tree, {
     add: 'सेक्शन जोड़ें',
@@ -46,20 +46,5 @@ export default [
     moveDownItem: 'नीचे ले जाएँ',
     saveAsSection: 'दोबारा इस्तेमाल के लिए सेव करें',
     copyToPages: 'दूसरे पेज पर कॉपी करें…',
-  }),
-  translation(customizeContent.templates.names, {
-    home: 'होम पेज',
-    product: 'प्रोडक्ट',
-    collection: 'कलेक्शन',
-    page: 'पेज',
-    blog: 'ब्लॉग',
-    article: 'ब्लॉग पोस्ट',
-    cart: 'कार्ट',
-    search: 'खोज',
-    not_found: '404 पेज',
-    account: 'ग्राहक अकाउंट',
-    login: 'साइन इन',
-    header: 'हेडर',
-    footer: 'फ़ुटर',
   }),
 ]
