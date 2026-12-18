@@ -25,6 +25,7 @@ import { desc, eq, inArray, sql } from 'drizzle-orm'
 import { notFound } from 'next/navigation'
 import { after } from 'next/server'
 import ExperimentBeacon from '@/components/analytics/experiment-beacon'
+import GooglePurchase from '@/components/analytics/google-purchase'
 import PixelTrack from '@/components/analytics/pixel-track'
 import CheckoutBalance from '@/components/checkout/checkout-balance'
 import PostPurchaseHost from '@/components/checkout/post-purchase-host'
@@ -222,6 +223,21 @@ export default async function ThankYouPage({ params, searchParams }: Params) {
             valuePaise: data.order.totalPaise,
             contentIds: data.lines.flatMap((l) => (l.variantId ? [l.variantId] : [])),
             numItems: data.lines.reduce((n, l) => n + l.quantity, 0),
+          }}
+        />
+      )}
+      {/* Google tag (GA4 / Ads): the same real new sales, once per order, after consent. */}
+      {data.order.isTest || isDraft || data.noSale ? null : (
+        <GooglePurchase
+          order={{
+            id: data.order.id,
+            number: data.order.number,
+            totalPaise: data.order.totalPaise,
+            lines: data.lines.map((l) => ({
+              variantId: l.variantId,
+              quantity: l.quantity,
+              unitPricePaise: l.unitPricePaise,
+            })),
           }}
         />
       )}
