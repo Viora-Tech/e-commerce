@@ -9,6 +9,7 @@ import {
 } from '@commerce/db'
 import { and, eq, inArray, isNull, lte, sql } from 'drizzle-orm'
 import type { WorkflowDefinition } from '../automations/definition'
+import { boughtElsewhere } from '../cart/abandoned'
 import { notTestCartContact } from '../cart/test-contact'
 import { decryptCustomerPhone } from '../customers/phone-crypto'
 import { SEND_WHATSAPP_ACTION } from './automation-engine-map'
@@ -116,6 +117,8 @@ export async function growthSweep(
           lte(cart.updatedAt, ago(after * 60_000)),
           lookback,
           sql`${lineCount} > 0`,
+          // The shopper already ordered from another cart since this one went quiet.
+          sql`not ${boughtElsewhere}`,
         ),
       )
       .limit(SWEEP_LIMIT)
@@ -160,6 +163,8 @@ export async function growthSweep(
           lte(cart.updatedAt, ago(after * 60_000)),
           lookback,
           sql`${lineCount} > 0`,
+          // The shopper already ordered from another cart since this one went quiet.
+          sql`not ${boughtElsewhere}`,
         ),
       )
       .limit(SWEEP_LIMIT)

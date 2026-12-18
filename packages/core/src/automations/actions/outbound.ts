@@ -59,6 +59,7 @@ async function recordPlanned(tx: StoreTx, plan: Planned, sent: Sent): Promise<Ac
   const results = sent?.results ?? []
   const failed = results.find((r) => !r.ok)
   // An address on the suppression list: recorded as skipped, the step goes on, no retry.
+  // Nothing went out, so the after-send writes (the cart's "Reminder sent") do not run.
   if (failed && isSuppressed(failed)) {
     await recordMessage(tx, plan.messageId, {
       ok: false,
@@ -66,8 +67,11 @@ async function recordPlanned(tx: StoreTx, plan: Planned, sent: Sent): Promise<Ac
       channel: plan.channel.id,
       error: failed.ok ? '' : failed.error,
     })
-    await plan.after?.(tx)
-    return plan.done
+    return {
+      noop: true,
+      summary: 'Not sent: the address is on the suppression list',
+      output: { skipped: 'suppressed' },
+    }
   }
   if (failed && !failed.ok) {
     await recordMessage(tx, plan.messageId, {
