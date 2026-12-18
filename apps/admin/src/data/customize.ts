@@ -422,6 +422,9 @@ export const customizeContent = {
     name: 'Name',
     nameHelp: (saved: string) => `Lowercase letters, numbers and hyphens. Saved as ${saved}`,
     namePlaceholder: 'preorder',
+    /** Why Create is off, under the name. */
+    nameNeedsLetters: 'Use at least one letter or number.',
+    nameTaken: 'A template with that name already exists.',
     basedOn: 'Based on',
     defaultOf: {
       product: 'Default product',
