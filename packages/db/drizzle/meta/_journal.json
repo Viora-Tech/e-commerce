@@ -2024,6 +2024,13 @@
       "when": 1798700000000,
       "tag": "0304_exchanges_and_warranty",
       "breakpoints": true
+    },
+    {
+      "idx": 289,
+      "version": "7",
+      "when": 1798800000000,
+      "tag": "0305_store_search",
+      "breakpoints": true
     }
   ]
 }
