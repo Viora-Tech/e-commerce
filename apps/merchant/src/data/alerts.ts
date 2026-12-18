@@ -12,6 +12,10 @@ export const alertsCopy = {
   blocked: 'Notifications are off for Koomerce on this phone.',
   openSettings: 'Open settings',
   saveFailed: 'Could not save. Check your connection.',
+  testButton: 'Try the alert',
+  testBody: 'Plays the coin and shows a sample alert on this phone.',
+  testTitle: 'New order #2481',
+  testText: '₹2,499 · Asha (sample)',
   channelName: 'New orders',
   channelSilentName: 'New orders (silent)',
 }

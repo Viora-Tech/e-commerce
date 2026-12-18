@@ -76,21 +76,25 @@ export default function OrdersScreen() {
           body={tab === 'toShip' ? copy.emptyToShip : copy.emptyOther}
         />
       ) : (
-        groups.map((g) => (
-          <Fragment key={g.key}>
-            <Text className="px-1.5 font-body-medium text-eyebrow tracking-eyebrow text-muted">
-              {g.label}
-            </Text>
-            <TrayCard inset="list">
-              {g.items.map((o, i) => (
-                <StaggerItem key={o.id} index={place.get(o.id) ?? 0} fresh={fresh.has(o.id)}>
-                  {i > 0 ? <Divider /> : null}
-                  <OrderRow order={o} showTime={g.today} fresh={fresh.has(o.id)} />
-                </StaggerItem>
-              ))}
-            </TrayCard>
-          </Fragment>
-        ))
+        // Keyed by the tab: switching tabs mounts the list afresh, so its rows come in one
+        // after another again instead of the shared orders just staying put.
+        <Fragment key={tab}>
+          {groups.map((g) => (
+            <Fragment key={g.key}>
+              <Text className="px-1.5 font-body-medium text-eyebrow tracking-eyebrow text-muted">
+                {g.label}
+              </Text>
+              <TrayCard inset="list">
+                {g.items.map((o, i) => (
+                  <StaggerItem key={o.id} index={place.get(o.id) ?? 0} fresh={fresh.has(o.id)}>
+                    {i > 0 ? <Divider /> : null}
+                    <OrderRow order={o} showTime={g.today} fresh={fresh.has(o.id)} />
+                  </StaggerItem>
+                ))}
+              </TrayCard>
+            </Fragment>
+          ))}
+        </Fragment>
       )}
       {orders.hasNextPage ? (
         <PillButton

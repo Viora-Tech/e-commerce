@@ -3,11 +3,13 @@ import { useEffect, useState } from 'react'
 import { Linking, Pressable, Switch, Text, TextInput, View } from 'react-native'
 import Divider from '@/components/divider'
 import Eyebrow from '@/components/eyebrow'
+import PillButton from '@/components/pill-button'
 import TrayCard from '@/components/tray-card'
 import { alertsCopy } from '@/data/alerts'
 import { alertsHi } from '@/data/hi/alerts'
 import { type PushSettings, usePushSettings, useSavePushSettings } from '@/hooks/use-push-settings'
 import { useCopy } from '@/lib/copy'
+import { sendTestAlert } from '@/lib/order-alerts'
 import { colors } from '@/lib/theme'
 
 type SwitchRowProps = {
@@ -62,6 +64,10 @@ export default function OrderAlertsCard() {
     const paise = toPaise(amount)
     setAmount(toRupeesText(paise))
     if (paise !== saved?.minTotalPaise) persist({ minTotalPaise: paise })
+  }
+
+  const handleTest = () => {
+    sendTestAlert({ title: copy.testTitle, body: copy.testText }).catch(() => undefined)
   }
 
   const handleOpenSettings = () => {
@@ -119,6 +125,11 @@ export default function OrderAlertsCard() {
             className="ml-1 min-w-0 flex-1 font-body text-row text-ink"
           />
         </View>
+      </View>
+      <Divider />
+      <View className="gap-2">
+        <Text className="font-body text-note text-muted">{copy.testBody}</Text>
+        <PillButton label={copy.testButton} tone="light" haptic onPress={handleTest} />
       </View>
       {save.isError ? (
         <Text className="font-body text-note text-bad">{copy.saveFailed}</Text>

@@ -68,6 +68,34 @@ export function playOrderSound(): void {
   }
 }
 
+let testPlayer: AudioPlayer | null = null
+
+/**
+ * Store › Order alerts › Try the alert: plays the coin in the app (works in Expo Go too) and shows
+ * a sample alert straight away as a local notification, so the member can hear and see it without
+ * a real order. The sample carries no order id, so tapping it opens nothing.
+ */
+export async function sendTestAlert(text: { title: string; body: string }): Promise<void> {
+  try {
+    testPlayer ??= createAudioPlayer(require('../../assets/sounds/order_coin.wav'))
+    await testPlayer.seekTo(0).catch(() => undefined)
+    testPlayer.play()
+  } catch {
+    // No sound is no reason to skip the banner.
+  }
+  try {
+    let { status } = await Notifications.getPermissionsAsync()
+    if (status === 'undetermined') status = (await Notifications.requestPermissionsAsync()).status
+    if (status !== 'granted') return
+    await Notifications.scheduleNotificationAsync({
+      content: { title: text.title, body: text.body, data: { type: 'test' }, sound: false },
+      trigger: Platform.OS === 'android' ? { channelId: ORDER_CHANNEL_SILENT } : null,
+    })
+  } catch {
+    // Expo Go or a phone that refuses: the coin above already played.
+  }
+}
+
 /**
  * Android channels. A channel's sound cannot change after it is made, so Sound on and off are
  * two channels and the server picks one per phone.
