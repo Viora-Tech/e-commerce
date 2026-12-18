@@ -131,6 +131,7 @@ export const FB_COOKIE_MAX_AGE = 60 * 60 * 24 * 390
 
 const FBP = /^fb\.[0-2]\.\d{10,13}\.\d{1,20}$/
 const FBC = /^fb\.[0-2]\.\d{10,13}\.[A-Za-z0-9_-]{1,500}$/
+/** A plausible ad click id (`fbclid`, `gclid`, `gbraid`, `wbraid`). */
 const FBCLID = /^[A-Za-z0-9_-]{1,500}$/
 
 /** `_fbp` for a browser that has none: creation time plus a random 10-digit number. */
@@ -199,6 +200,44 @@ export function parseAdClick(raw: string | null | undefined, now: Date): AdClick
     if (age < -60_000 || age > AD_CLICK_MAX_AGE_MS) return null
     const landingUrl = typeof v.landingUrl === 'string' ? pixelPageUrl(v.landingUrl) : null
     return { fbclid: v.fbclid, at: v.at, landingUrl }
+  } catch {
+    return null
+  }
+}
+
+/**
+ * A Google Ads click kept before consent, the same way as Meta's (`wc_gad_click`): the click id,
+ * when it was first seen and the landing page. Only the landing goes to our beacon after a yes to
+ * analytics and marketing; nothing goes to Google.
+ */
+export const GOOGLE_CLICK_KEY = 'wc_gad_click'
+
+export type GoogleClick = { id: string; at: number; landingUrl: string | null }
+
+/** The Google Ads click (`gclid`, `gbraid`, `wbraid`) in a landing URL, first seen now; else null. */
+export function googleClickFrom(href: string, now: Date): GoogleClick | null {
+  let p: URLSearchParams
+  try {
+    p = new URL(href).searchParams
+  } catch {
+    return null
+  }
+  const id = (p.get('gclid') ?? p.get('gbraid') ?? p.get('wbraid'))?.trim() ?? ''
+  if (!FBCLID.test(id)) return null
+  return { id, at: now.getTime(), landingUrl: pixelPageUrl(href) }
+}
+
+/** A kept Google click read back: null when malformed, from the future or older than 7 days. */
+export function parseGoogleClick(raw: string | null | undefined, now: Date): GoogleClick | null {
+  if (!raw || raw.length > 3000) return null
+  try {
+    const v = JSON.parse(raw) as Partial<GoogleClick>
+    if (typeof v.id !== 'string' || !FBCLID.test(v.id)) return null
+    if (typeof v.at !== 'number' || !Number.isInteger(v.at)) return null
+    const age = now.getTime() - v.at
+    if (age < -60_000 || age > AD_CLICK_MAX_AGE_MS) return null
+    const landingUrl = typeof v.landingUrl === 'string' ? pixelPageUrl(v.landingUrl) : null
+    return { id: v.id, at: v.at, landingUrl }
   } catch {
     return null
   }

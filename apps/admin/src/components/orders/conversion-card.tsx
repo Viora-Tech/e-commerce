@@ -1,6 +1,7 @@
 'use client'
 
 import type { RiskLevel } from '@commerce/core/cod-rto'
+import { isGoogleAdsTouch } from '@commerce/core/marketing'
 import {
   BarChart3,
   CalendarIcon,
@@ -22,7 +23,14 @@ import { useCopy, useFormat } from '@/hooks/use-copy'
 import { useLoad } from '@/hooks/use-load'
 import { api } from '@/lib/api-client'
 import { orderChannel } from '@/lib/order-channel'
-import { adClickText, recordedTouch, type SaleAttribution, sourceMedium } from '@/lib/sale-source'
+import {
+  adClickLabel,
+  adClickText,
+  recordedTouch,
+  type SaleAttribution,
+  saleChannelName,
+  sourceMedium,
+} from '@/lib/sale-source'
 import SalesChannelCard from './sales-channel-card'
 
 type ConversionCardProps = {
@@ -47,15 +55,16 @@ type Row = {
 
 type Copy = typeof saleSourceContent
 
-/** The first session's source as a name: its UTM source or referring site, else its channel. */
+/** The first session's source as a name: Google Ads, its UTM source or referring site, else its channel. */
 function firstSource(
   first: { channel: string; source: string | null; referrer: string | null },
   copy: Copy,
 ): string {
+  if (isGoogleAdsTouch(first)) return copy.googleAds
   const named = first.source ?? first.referrer
   if (named) return named.charAt(0).toUpperCase() + named.slice(1)
   if (first.channel === 'direct') return copy.conversion.direct
-  return copy.channels[first.channel as keyof Copy['channels']] ?? first.channel
+  return saleChannelName(first, copy)
 }
 
 const RISK_TONE: Record<RiskLevel, string> = {
@@ -69,8 +78,8 @@ const RISK_TONE: Record<RiskLevel, string> = {
  * review", change 4): one row per fact with its icon. Fraud risk (from the COD & RTO score),
  * Source and Landing page show; came from, source / medium, campaign, affiliate code and the
  * visit time open with View more details. Sessions ("3 sessions over 15 days") and the first
- * session's source show when the order kept the shopper's visitor id. Meta ad click shows when the
- * shopper clicked one in the 7 days before. An agent or social sale keeps its own card.
+ * session's source show when the order kept the shopper's visitor id. Meta ad click (or Google Ads
+ * click) shows when the shopper clicked one in the 7 days before. An agent or social sale keeps its own card.
  */
 export default function ConversionCard({
   orderId,
@@ -102,7 +111,7 @@ export default function ConversionCard({
         channel={soldThrough}
         cameFrom={attribution.referrer ?? attribution.source ?? null}
         campaign={attribution.campaign ?? null}
-        adClick={clicked ? { label: copy.adClick.label, value: clicked } : null}
+        adClick={clicked ? { label: adClickLabel(attribution, copy), value: clicked } : null}
       />
     )
   }
@@ -111,7 +120,7 @@ export default function ConversionCard({
   const c = copy.conversion
   const a = recordedTouch(attribution)
   const risk = cod?.risk ?? null
-  const channel = a ? (copy.channels[a.channel as keyof typeof copy.channels] ?? a.channel) : null
+  const channel = a ? saleChannelName(a, copy) : null
   const top: (Row | null)[] = [
     risk
       ? {
@@ -129,7 +138,13 @@ export default function ConversionCard({
       value: !a ? copy.notRecorded : a.channel === 'direct' ? c.direct : (channel ?? ''),
     },
     clicked
-      ? { key: 'adClick', icon: Megaphone, label: copy.adClick.label, value: clicked, wrap: true }
+      ? {
+          key: 'adClick',
+          icon: Megaphone,
+          label: adClickLabel(attribution, copy),
+          value: clicked,
+          wrap: true,
+        }
       : null,
     a?.landing ? { key: 'landing', icon: FileText, label: c.landing, value: a.landing } : null,
     visits

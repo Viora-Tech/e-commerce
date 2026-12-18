@@ -245,11 +245,12 @@ const ISLANDS = `(function () {
       inline("gtag('config'," + JSON.stringify(id) + ");");
     });
   }
-  // A Meta ad click waits in this browser for the banner's answer (lib/pixels/ad-click.ts):
+  // A Meta or Google ad click waits in this browser for the banner's answer (lib/pixels/ad-click.ts):
   // nothing is sent with it before a yes, and a no deletes it.
   function adClick(consent) {
     try {
-      if (consent && consent.marketing === false) { localStorage.removeItem('wc_ad_click'); return; }
+      if (consent && consent.marketing === false) { localStorage.removeItem('wc_ad_click'); localStorage.removeItem('wc_gad_click'); return; }
+      googleClick();
       var u = new URL(location.href);
       var fb = u.searchParams.get('fbclid');
       if (!fb || !/^[A-Za-z0-9_-]{1,500}$/.test(fb)) return;
@@ -262,14 +263,32 @@ const ISLANDS = `(function () {
       localStorage.setItem('wc_ad_click', JSON.stringify({ fbclid: fb, at: Date.now(), landingUrl: u.toString() }));
     } catch (e) {}
   }
-  // The kept ad landing for the visit beacon, after a yes to both (components/analytics/visit-beacon.tsx).
-  function keptLanding(consent) {
-    if (!consent.analytics || !consent.marketing) return null;
+  function googleClick() {
+    var u = new URL(location.href);
+    var id = u.searchParams.get('gclid') || u.searchParams.get('gbraid') || u.searchParams.get('wbraid');
+    if (!id || !/^[A-Za-z0-9_-]{1,500}$/.test(id)) return;
+    var kept = JSON.parse(localStorage.getItem('wc_gad_click') || 'null');
+    if (kept && kept.id === id) return;
+    Array.from(u.searchParams.keys()).forEach(function (k) {
+      if (!/^(utm_[a-z]+|fbclid|gclid|gbraid|wbraid|ttclid|variant)$/.test(k)) u.searchParams.delete(k);
+    });
+    u.hash = '';
+    localStorage.setItem('wc_gad_click', JSON.stringify({ id: id, at: Date.now(), landingUrl: u.toString() }));
+  }
+  function keptOne(key) {
     try {
-      var v = JSON.parse(localStorage.getItem('wc_ad_click') || 'null');
+      var v = JSON.parse(localStorage.getItem(key) || 'null');
       var age = v ? Date.now() - v.at : NaN;
       return v && typeof v.landingUrl === 'string' && age > -60000 && age <= 604800000 ? { url: v.landingUrl, at: v.at } : null;
     } catch (e) { return null; }
+  }
+  // The newest kept ad landing for the visit beacon, after a yes to both (components/analytics/visit-beacon.tsx).
+  function keptLanding(consent) {
+    if (!consent.analytics || !consent.marketing) return null;
+    var meta = keptOne('wc_ad_click');
+    var google = keptOne('wc_gad_click');
+    if (!meta) return google;
+    return google && google.at > meta.at ? google : meta;
   }
   function sendVisit(kept) {
     var body = { href: location.href, referrer: document.referrer };

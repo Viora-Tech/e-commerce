@@ -247,7 +247,9 @@ export function orderColumns(
       minWidth: 6,
       render: (o) => (
         <span className="block truncate text-caption font-normal text-muted-foreground">
-          {CHANNEL_LABELS[o.channel as OverviewChannel] ?? CHANNEL_LABELS.untracked}
+          {o.googleAds
+            ? copy.googleAds
+            : (CHANNEL_LABELS[o.channel as OverviewChannel] ?? CHANNEL_LABELS.untracked)}
         </span>
       ),
     },

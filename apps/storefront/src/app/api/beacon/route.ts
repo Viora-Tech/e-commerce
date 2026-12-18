@@ -17,6 +17,7 @@ import { logger } from '@commerce/observability/logging'
 import { recordVisit, sharedRedis } from '@commerce/queue'
 import { cookies, headers } from 'next/headers'
 import { after } from 'next/server'
+import { syncAbMarker } from '@/lib/ab-marker'
 import {
   anonymousSessionKey,
   anonymousVisitorId,
@@ -33,7 +34,6 @@ import {
   SESSION_COOKIE,
   SESSION_MAX_AGE,
 } from '@/lib/attribution-cookie'
-import { syncAbMarker } from '@/lib/ab-marker'
 import { readCartId } from '@/lib/cart-cookie'
 import { requestConsent } from '@/lib/consent-cookie'
 import { CUSTOMER_COOKIE } from '@/lib/customer-session'
@@ -76,6 +76,8 @@ function hasCampaignSignal(href: string): boolean {
       p.has('utm_medium') ||
       p.has('utm_campaign') ||
       p.has('gclid') ||
+      p.has('gbraid') ||
+      p.has('wbraid') ||
       p.has('fbclid') ||
       p.has('ref')
     )

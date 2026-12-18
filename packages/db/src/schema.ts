@@ -1210,12 +1210,13 @@ export type MarketingAttribution = {
   /** An affiliate's referral code from `?ref=` (Affiliates app). */
   ref?: string | undefined
   /**
-   * The last Meta ad click, kept beside the last visit's source (core marketing/ad-click.ts). On
-   * an order whose visit was never recorded this can be the only key: there is no `channel` then.
+   * The last Meta (`paid_social`) or Google (`paid_search`) ad click, kept beside the last visit's
+   * source (core marketing/ad-click.ts). On an order whose visit was never recorded this can be
+   * the only key: there is no `channel` then.
    */
   adClick?:
     | {
-        channel: 'paid_social'
+        channel: 'paid_social' | 'paid_search'
         source?: string | undefined
         campaign?: string | undefined
         ad?: string | undefined

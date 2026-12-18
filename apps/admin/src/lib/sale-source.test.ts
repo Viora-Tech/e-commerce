@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { saleSourceContent } from '@/data/sale-source'
 import {
+  adClickLabel,
   adClickText,
   recordedTouch,
   saleSourceLabel,
@@ -25,7 +26,7 @@ describe('saleSourceRows', () => {
       saleSourceContent,
     )
     expect(rows.map((r) => [r.key, r.value])).toEqual([
-      ['channel', 'Paid search'],
+      ['channel', 'Google Ads'],
       ['cameFrom', 'google.com'],
       ['sourceMedium', 'google / cpc'],
       ['campaign', 'diwali'],
@@ -88,6 +89,20 @@ describe('saleSourceLabel', () => {
     expect(saleSourceLabel({ channel: 'social', source: 'instagram' }, saleSourceContent)).toBe(
       'Instagram',
     )
+  })
+
+  it('calls paid search from Google "Google Ads", in the list and on the card', () => {
+    const touch = { channel: 'paid_search', source: 'google', medium: 'cpc' }
+    expect(saleSourceLabel(touch, saleSourceContent)).toBe('Google Ads')
+    expect(saleSourceRows(touch, saleSourceContent)[0]).toMatchObject({ value: 'Google Ads' })
+  })
+
+  it('labels a Google ad click apart from a Meta one', () => {
+    const at = '2026-12-18T10:00:00.000Z'
+    expect(adClickLabel({ adClick: { channel: 'paid_search', at } }, saleSourceContent)).toBe(
+      'Google Ads click',
+    )
+    expect(adClickLabel({ adClick: { at } }, saleSourceContent)).toBe('Meta ad click')
   })
 
   it('falls back to the marketing channel, then to not tracked', () => {

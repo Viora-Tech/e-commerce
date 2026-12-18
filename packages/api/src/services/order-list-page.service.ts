@@ -4,6 +4,7 @@
  */
 import {
   countsAsOrder,
+  GOOGLE_ADS_SOURCES,
   newMoney,
   notTestOrder,
   type OrderStatus,
@@ -109,6 +110,9 @@ function orderRows(tx: StoreTx, input: OrderListPageInput) {
       placedAt: order.placedAt,
       /* The Channel and Tags columns (Figma "State · Columns open"): where the visit came from. */
       channel: sql<string | null>`${order.attribution}->>'channel'`,
+      /* Paid search from a Google ad (core `isGoogleAdsTouch`): the Channel column says Google Ads. */
+      googleAds: sql<boolean>`coalesce(${order.attribution}->>'channel' = 'paid_search'
+        and lower(${order.attribution}->>'source') = any(${sql.param(GOOGLE_ADS_SOURCES)}::text[]), false)`,
       tags: order.tags,
       archivedAt: order.archivedAt,
       /* Fulfilment held (#1011): the row shows an "On hold" chip. */

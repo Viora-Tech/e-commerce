@@ -2,7 +2,7 @@
 
 import { usePathname } from 'next/navigation'
 import { useEffect } from 'react'
-import { keptAdClick, rememberAdClick } from '@/lib/pixels/ad-click'
+import { keptAdClick, keptGoogleClick, rememberAdClick } from '@/lib/pixels/ad-click'
 
 type VisitBeaconProps = {
   /** True after a yes to analytics; flipping it sends the page again with cookies and source. */
@@ -13,11 +13,13 @@ type VisitBeaconProps = {
 
 const BEACON_PATH = '/api/beacon'
 
-/** The kept ad landing for the beacon; this page's own ad click is kept first. */
+/** The newest kept ad landing (Meta or Google) for the beacon; this page's own click is kept first. */
 function keptLanding(): { url: string; at: number } | null {
   rememberAdClick(window.location.href)
-  const click = keptAdClick()
-  return click?.landingUrl ? { url: click.landingUrl, at: click.at } : null
+  const landings = [keptAdClick(), keptGoogleClick()]
+    .filter((c) => c?.landingUrl)
+    .map((c) => ({ url: c?.landingUrl as string, at: c?.at as number }))
+  return landings.sort((a, b) => b.at - a.at)[0] ?? null
 }
 
 /**

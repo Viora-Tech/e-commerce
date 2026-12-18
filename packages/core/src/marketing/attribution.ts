@@ -3,7 +3,12 @@
  * workflow and the admin reports all read these rules, and client components
  * import them through `@commerce/core/marketing`.
  */
-import { type AdClickTouch, parseAdClickTouch } from './ad-click'
+import {
+  type AdClickTouch,
+  GOOGLE_ADS_SOURCES,
+  GOOGLE_CLICK_IDS,
+  parseAdClickTouch,
+} from './ad-click'
 
 export const MARKETING_CHANNELS = [
   'direct',
@@ -39,10 +44,23 @@ export type Attribution = {
   linkId?: string | undefined
   /** An affiliate's referral code from `?ref=` (Affiliates app), lower-cased. */
   ref?: string | undefined
-  /** The last Meta ad click (`ad-click.ts`), kept whatever the last visit's source is. */
+  /** The last Meta or Google ad click (`ad-click.ts`), kept whatever the last visit's source is. */
   adClick?: AdClickTouch | undefined
   /** ISO time of the touch. */
   at: string
+}
+
+/**
+ * A last visit from a Google ad: paid search tagged as Google's (`google / cpc`, which a bare
+ * `gclid` also becomes). The admin calls these "Google Ads".
+ */
+export function isGoogleAdsTouch(
+  a: { channel?: string | null | undefined; source?: string | null | undefined } | null | undefined,
+): boolean {
+  return (
+    a?.channel === 'paid_search' &&
+    GOOGLE_ADS_SOURCES.includes(a.source?.trim().toLowerCase() ?? '')
+  )
 }
 
 /** How long a marketing touch keeps credit for a later direct visit (last non-direct click). */
@@ -109,7 +127,15 @@ const SOCIAL_SOURCES = [
   'snapchat',
   'reddit',
 ]
-const SEARCH_SOURCES = ['google', 'bing', 'duckduckgo', 'yahoo', 'adwords', 'googleads']
+const SEARCH_SOURCES = [
+  'google',
+  'bing',
+  'duckduckgo',
+  'yahoo',
+  'adwords',
+  'googleads',
+  'google_ads',
+]
 
 const hostMatches = (host: string, list: string[]) =>
   list.some((h) =>
@@ -225,14 +251,18 @@ export function attributionFromVisit(
     .replace(/^www\./, '')
     .split(':')[0]
   const externalRef = refHost && refHost !== ownHost ? refHost : null
-  const source = clip(params.get('utm_source'))
-  const medium = clip(params.get('utm_medium'))
+  // A Google Ads click id (auto-tagging) with no UTM tags is google / cpc, as Google Analytics
+  // reads it, so the order says Google Ads rather than the google.com referrer.
+  const googleClick = GOOGLE_CLICK_IDS.some((k) => params.has(k))
+  const tagged = params.has('utm_source') || params.has('utm_medium')
+  const source = clip(params.get('utm_source')) ?? (googleClick && !tagged ? 'google' : undefined)
+  const medium = clip(params.get('utm_medium')) ?? (googleClick && !tagged ? 'cpc' : undefined)
   const classified = classifyChannel({
     source,
     medium,
     referrerHost: externalRef,
     clickIds: {
-      gclid: params.has('gclid'),
+      gclid: googleClick,
       fbclid: params.has('fbclid'),
       msclkid: params.has('msclkid'),
     },

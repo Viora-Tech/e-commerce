@@ -53,6 +53,20 @@ When the shopper clicked one of your Meta ads in the 7 days before ordering, the
 - **matched by email or phone** means the click was in another browser, for example Instagram's own, where the same shopper had typed the same email or phone at checkout.
 - Clicks are kept only from shoppers who allowed cookies. A no on the banner deletes the click.
 
+### Google Ads
+
+Orders from Google Ads show the same way. When the shopper came from a Google ad, the order's
+**Source** says **Google Ads** (on the order page and in the **Channel** column of the Orders list),
+and the **Conversion** card shows **Google Ads click** with the campaign and the time. A later
+visit from somewhere else keeps the click there for 7 days, like a Meta ad click; when the
+shopper clicked both a Meta and a Google ad, the newest click is the one shown.
+
+- Turn on **auto-tagging** in your Google Ads account (it is on by default). Google then adds
+  its click code (`gclid`, or `gbraid` / `wbraid` on iPhones) to every ad click, and that alone is
+  enough. Links you tag yourself with `utm_source=google&utm_medium=cpc` count too.
+- Nothing is sent to Google from here; this only reads the link the shopper arrived with. In the
+  Orders list filter, Google Ads orders are under **Paid search**.
+
 ## Consent
 
 Nothing is sent, from the browser or the server, unless the shopper said yes to **Marketing** in the cookie banner. The marketing line names advertising partners such as Meta. When Pixels was released, every store's banner was asked again once.
