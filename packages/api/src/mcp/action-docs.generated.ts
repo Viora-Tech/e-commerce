@@ -127,6 +127,8 @@ export const ACTION_DOCS: Record<string, string> = {
   'ai.writeProduct': '"Write with AI" on the product page.',
   'analytics.bigSaleDays':
     'The store\'s biggest sales days in the last year, for the date picker\'s "Big sale days".',
+  'analytics.checkoutDropOff':
+    'Checkout drop-off for one range (the Analytics card): checkouts opened in it, then how many entered a contact, got shipping choices, started payment and paid (core checkoutFunnel), and where shoppers…',
   'analytics.getSavedReport': 'One saved report, to open a saved custom query in the editor.',
   'analytics.live': 'Visitors now, carts in flight and the last hour of activity.',
   'analytics.overview': 'KPI tiles, sales over time, breakdown cards and the funnel for one range.',

@@ -8,6 +8,7 @@ import {
 import { useRouter } from 'next/navigation'
 import { useEffect, useState, useTransition } from 'react'
 import { checkoutContent as content } from '@/data/checkout'
+import { noteAddressField, notePinFilled } from '@/lib/address-step-beacon'
 import { captureContactAction, checkoutAction } from '@/lib/cart-actions'
 import { readCartNote } from '@/lib/cart-note'
 import { addressBookHandlers } from '@/lib/checkout-address-book'
@@ -339,6 +340,7 @@ export function useCheckoutForm(input: CheckoutFormInput) {
   /** PIN code first: the directory's city and state, still editable; shipping re-quotes for the state. */
   const handlePlace = (place: { city: string; stateCode: string }, pincode: string) => {
     setForm((prev) => ({ ...prev, city: place.city, stateCode: place.stateCode }))
+    notePinFilled()
     if (place.stateCode !== form.stateCode) checkPincode(pincode, place.stateCode)
   }
   const handlePickAddress = (id: string) => {
@@ -356,6 +358,8 @@ export function useCheckoutForm(input: CheckoutFormInput) {
   /* Leaving a field shows its check; leaving the contact saves it, so a basket left here can be recovered. */
   const handleLeave = (key: CheckoutFieldKey) => {
     touch(key)
+    // Checkout drop-off: the last address field left (its name only).
+    if (key !== 'email' && key !== 'gstin') noteAddressField(key)
     if (key !== 'email' && key !== 'phone') return
     if (!form.email.includes('@') && form.phone.replace(/\D/g, '').length < 10) return
     void captureContactAction({ email: form.email, phone: form.phone, name: fullNameOf(form) })

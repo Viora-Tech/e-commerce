@@ -1385,6 +1385,13 @@ export const cart = pgTable(
      */
     checkoutOpenedAt: timestamp('checkout_opened_at', { withTimezone: true }),
     shippingQuotedAt: timestamp('shipping_quoted_at', { withTimezone: true }),
+    /**
+     * Checkout drop-off, address step (0309): the last address field the shopper left (its name,
+     * such as `pincode` or `line1`; never the value), and whether the PIN code lookup filled the
+     * city and state. Written on leaving a field, never touching `updatedAt`.
+     */
+    checkoutAddressField: text('checkout_address_field'),
+    checkoutPinFilled: boolean('checkout_pin_filled'),
   },
   (t) => [
     /* Abandoned-checkout job and the cart prune read carts by status and age. */

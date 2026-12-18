@@ -4,6 +4,7 @@ import type { AnalyticsOverview, HomeAnalytics } from '@commerce/api'
 import type { HomeMetric } from '@commerce/core/home-metrics'
 import { cn } from '@commerce/ui/lib/utils'
 import type { ReactNode } from 'react'
+import CheckoutDropOffList from '@/components/abandoned/checkout-drop-off-list'
 import { formatMetric, formatTick, METRIC_META } from '@/components/home/analytics/metric-meta'
 import Link from '@/components/layout/link'
 import { methodLabel } from '@/components/orders/order-detail-types'
@@ -15,11 +16,13 @@ import { useCopy, useFormat, useLocale } from '@/hooks/use-copy'
 import { INTL_LOCALE } from '@/lib/i18n'
 import { formatCompact, formatPaiseWhole } from '@/lib/money'
 import { routes } from '@/lib/routes'
+import AddressStepStops from './address-step-stops'
 import BreakdownLines from './breakdown-lines'
 import DashCard from './dash-card'
 import FunnelColumns from './funnel-columns'
 import OverTimeChart from './over-time-chart'
 import RankedList, { type RankedRow } from './ranked-list'
+import type { CheckoutDropOffData } from './use-checkout-drop-off'
 import type { DashCardId } from './use-dash-layout'
 import type { VisitorReport } from './use-visitor-report'
 
@@ -27,6 +30,8 @@ type DashGridProps = {
   overview: AnalyticsOverview
   metrics: HomeAnalytics
   visitors: VisitorReport | null
+  /** Checkout drop-off for this range (`analytics.checkoutDropOff`); null while it loads. */
+  dropOff: CheckoutDropOffData | null
   /** The legend's names for this range and the compared one (null when not comparing). */
   rangeLabel: string
   comparedLabel: string | null
@@ -69,6 +74,7 @@ export default function DashGrid({
   overview,
   metrics,
   visitors,
+  dropOff,
   rangeLabel,
   comparedLabel,
   hidden,
@@ -227,6 +233,16 @@ export default function DashGrid({
       {card('funnel', {
         empty: funnelEmpty,
         children: <FunnelColumns steps={overview.funnel} />,
+      })}
+      {card('checkoutDropOff', {
+        href: routes.orders.abandonedCheckouts(),
+        empty: !dropOff || dropOff.funnel.opened === 0,
+        children: dropOff ? (
+          <div className="flex flex-col gap-4">
+            <CheckoutDropOffList funnel={dropOff.funnel} />
+            <AddressStepStops stops={dropOff.addressStops} />
+          </div>
+        ) : null,
       })}
       {list('devices', umamiRows('devices'))}
       {list('locations', umamiRows('countries'))}

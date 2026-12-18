@@ -33,6 +33,7 @@ import TargetsLayer from './targets/targets-layer'
 import TargetsMenu from './targets/targets-menu'
 import { useTargets } from './targets/use-targets'
 import { useAutoRefresh } from './use-auto-refresh'
+import { useCheckoutDropOff } from './use-checkout-drop-off'
 import { useDashLayout } from './use-dash-layout'
 import { useVisitorReport } from './use-visitor-report'
 
@@ -73,6 +74,7 @@ export default function AnalyticsOverviewPage({
   const [refreshedAt, setRefreshedAt] = useState<Date | null>(null)
   const [fullscreen, setFullscreen] = useState(false)
   const visitors = useVisitorReport(range)
+  const dropOff = useCheckoutDropOff(range)
   const targets = useTargets()
   const autoRefresh = useAutoRefresh(() => {
     setAttempt((n) => n + 1)
@@ -222,6 +224,7 @@ export default function AnalyticsOverviewPage({
             overview={data.overview}
             metrics={data.metrics}
             visitors={visitors}
+            dropOff={dropOff}
             rangeLabel={spanLabel(toHomeRange(range))}
             comparedLabel={compared ? spanLabel(compared) : null}
             hidden={layout.hidden}
