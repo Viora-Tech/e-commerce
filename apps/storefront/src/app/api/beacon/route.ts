@@ -33,6 +33,7 @@ import {
   SESSION_COOKIE,
   SESSION_MAX_AGE,
 } from '@/lib/attribution-cookie'
+import { syncAbMarker } from '@/lib/ab-marker'
 import { readCartId } from '@/lib/cart-cookie'
 import { requestConsent } from '@/lib/consent-cookie'
 import { CUSTOMER_COOKIE } from '@/lib/customer-session'
@@ -162,8 +163,11 @@ export const POST = withEvlog(async (request: Request) => {
   const jar = await cookies()
   const storeId = h.get('x-store-id')
   if (!storeId) return new Response(null, { status: 204 })
-  // No analytics consent: count the visit without cookies or ids (totals only), nothing else.
   const { consent } = await requestConsent(storeId)
+  const secure = new URL(request.url).protocol === 'https:'
+  // The test marker follows consent and the store's running tests (`lib/ab-marker.ts`).
+  await syncAbMarker(jar, storeId, consent?.analytics === true, secure)
+  // No analytics consent: count the visit without cookies or ids (totals only), nothing else.
   if (!consent?.analytics) {
     const { href, referrer, discovery } = await readBody(request)
     if (discovery === undefined && !isBotUserAgent(h.get('user-agent'))) {
@@ -171,7 +175,6 @@ export const POST = withEvlog(async (request: Request) => {
     }
     return new Response(null, { status: 204 })
   }
-  const secure = new URL(request.url).protocol === 'https:'
   let visitorId = parseVisitorId(jar.get(VISITOR_COOKIE)?.value)
   if (!visitorId) {
     // Consent was just given on this page, before the proxy could mint the id.

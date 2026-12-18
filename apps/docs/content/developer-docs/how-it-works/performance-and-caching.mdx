@@ -21,8 +21,10 @@ may keep the page and for how long.
   15 November 2026 (default 30), with stale-while-revalidate of ten TTLs, capped at an hour.
   The Cloudflare cache rule **Store pages** on the `koomerce.app` zone (live since 15 November)
   makes the edge honour it for every merchant hostname: GET requests only, skipping any request
-  that carries the `cart`, `theme` or `recently_viewed` cookie and the paths `/checkout`, `/cart`,
-  `/account`, `/api/` and `/theme-actions/`.
+  that carries a cookie that changes the HTML (`EDGE_BYPASS_COOKIES` in `lib/edge-cache.ts`:
+  cart, sign-in, market, consent, previews, the A/B marker, `theme`, `recently_viewed`) and the
+  paths `/checkout`, `/cart`, `/account`, `/api/` and `/theme-actions/`. Analytics cookies such as
+  the visitor id do not skip it, so returning visitors are served from the edge too.
 - **Purge**: the worker purges a store's hostnames about 5 seconds after an edit settles (at
   most every 30 seconds per store; needs `CLOUDFLARE_CACHE_PURGE_TOKEN` and `CLOUDFLARE_ZONE_ID`), and the whole zone twice after a storefront deploy, because
   cached HTML from an old build points at scripts that no longer exist (`apps/worker/src/edge-purge.ts`).

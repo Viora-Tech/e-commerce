@@ -48,7 +48,7 @@ import { clientIp, rateLimited } from './rate-limit'
 import { lifetimeFor } from './shopper-login'
 import { codeChannelDeps, deliverableMethods, devChannels, storeSignIn } from './sign-in-methods'
 import { inStore } from './store-context'
-import { parseVisitorId, VISITOR_COOKIE } from './visitor-cookie'
+import { AB_COOKIE, parseVisitorId, VISITOR_COOKIE } from './visitor-cookie'
 
 /**
  * Privacy and phone sign-in server actions. As in `account-actions.ts`, the
@@ -114,6 +114,7 @@ export async function recordConsentAction(choice: {
   if (!choice.analytics) {
     for (const name of [
       VISITOR_COOKIE,
+      AB_COOKIE,
       ATTRIBUTION_COOKIE,
       SESSION_COOKIE,
       MARKETING_CLICK_COOKIE,

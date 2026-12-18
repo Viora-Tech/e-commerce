@@ -16,7 +16,7 @@ import { cookies } from 'next/headers'
 import { cache } from 'react'
 import { analyticsAllowed } from './consent-cookie'
 import { storeRead } from './store-cache'
-import { parseVisitorId, VISITOR_COOKIE } from './visitor-cookie'
+import { AB_COOKIE, testVisitorId, VISITOR_COOKIE } from './visitor-cookie'
 
 /**
  * GrowthBook experiments on the storefront (the GrowthBook app). Each store's SDK connection is
@@ -80,7 +80,9 @@ const NOBODY: RequestExperiments = { visitorId: null, assignments: NO_ASSIGNMENT
 export const requestExperiments = cache(async (storeId: string): Promise<RequestExperiments> => {
   const jar = await cookies()
   if (!(await analyticsAllowed(storeId))) return NOBODY
-  const visitorId = parseVisitorId(jar.get(VISITOR_COOKIE)?.value)
+  // Only a browser carrying the test marker is drawn a variant (`AB_COOKIE`): a CDN may hand
+  // anyone else the shared copy, which is always the Control.
+  const visitorId = testVisitorId(jar.get(VISITOR_COOKIE)?.value, jar.get(AB_COOKIE)?.value)
   if (!visitorId) return NOBODY
   return { visitorId, assignments: await assignVisitor(storeId, visitorId) }
 })

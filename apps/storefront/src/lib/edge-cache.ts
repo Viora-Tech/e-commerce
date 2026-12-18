@@ -2,12 +2,17 @@
  * Whether a shared cache (Cloudflare, a CDN) may keep a storefront page, and for how long. Pure:
  * `proxy.ts` asks once per request, before the page renders.
  *
- * Only a plain page view by a visitor carrying none of our cookies qualifies: that page is the
- * same for every such visitor (no cart, no account, no saved choices, no theme preview). Our
- * cookies are `wc_*`, plus `theme` (light or dark) and `recently_viewed`; anything else (analytics
- * cookies) does not change what we draw, and neither does `wc_ref` (the affiliate referral, read
- * only when an order is placed). Cart, checkout, account, actions and API routes never
- * qualify, and neither does a client-side navigation (`RSC: 1`), which the CDN cannot key apart.
+ * Only a plain page view whose HTML is the same for every visitor qualifies. Cookies decide it:
+ * a cookie in `EDGE_BYPASS_COOKIES` changes what the server draws (the cart, the account, the
+ * saved market, the consent answer, light or dark, recently viewed, a preview, a test arm), so
+ * its pages stay private, and Cloudflare's "Store pages" rule must skip its cache for the same
+ * list (a CDN keys by URL only and answers a hit before the origin is asked). The analytics,
+ * attribution and checkout cookies a visitor picks up on the first page (`NEUTRAL_COOKIES`:
+ * the visitor id, the session, the landing, the referral...) never change a catalogue page, so a
+ * returning visitor still gets the cached copy. Any other `wc_*` cookie is private until it is
+ * sorted into one of the two lists (`edge-cache.test.ts` checks every `wc_` name in the code).
+ * Cart, checkout, account, actions and API routes never qualify, and neither does a client-side
+ * navigation (`RSC: 1`), which the CDN cannot key apart.
  *
  * The page carries the CSP nonce it was rendered with, and a CDN hands that page (and its
  * header) to the next visitor too. Fine: an attacker reading a cached nonce would also need to
@@ -30,9 +35,68 @@ const SHARED_PAGES = [
 /** The longest a shared cache may serve a page past its TTL while it refetches. */
 const MAX_STALE_SECONDS = 3600
 
-const PERSONAL_COOKIES = new Set(['theme', 'recently_viewed'])
-/** Our cookies that never change what a page shows. */
-const NEUTRAL_COOKIES = new Set(['wc_ref'])
+/**
+ * Cookies whose value changes a catalogue page's HTML: a request carrying one is never served
+ * from, nor stored in, a shared cache. Cloudflare's "Store pages" rule lists exactly these
+ * (docs/handoff/changes/2026-12-18-returning-visitor-cache.md); add a name here and there together.
+ */
+export const EDGE_BYPASS_COOKIES = [
+  // Cart count, the theme's `cart` object (`cart-cookie.ts`), and the merchant's cart preview.
+  'wc_cart',
+  'wc_cart_preview',
+  // Signed in (`customer-session.ts`), and staff shopping as a customer.
+  'wc_customer',
+  'wc_staff_as',
+  // The saved market draws prices and language on plain URLs (`markets.ts`).
+  'wc_market',
+  // The cookie banner's answer: banner shown or not, which tags load (`consent-cookie.ts`).
+  'wc_consent',
+  // The store password's pass (`storefront-gate.ts`): without it the password page.
+  'wc_access',
+  // Theme preview, the editor's re-render, the plain HTML and Hono opt-outs, the portal's theme.
+  'wc_theme_preview',
+  'wc_rerender',
+  'wc_plain',
+  'wc_hono',
+  'wc_portal_theme',
+  // In a running experiment or A/B rollout (`visitor-cookie.ts` AB_COOKIE).
+  'wc_ab',
+  // Light or dark (`theme-mode.ts`), and the "Recently viewed" products drawn on the server.
+  'theme',
+  'recently_viewed',
+] as const
+
+/**
+ * Our cookies that never change what a catalogue page shows: analytics and attribution (read by
+ * the beacon and at checkout, and the visitor id only with `wc_ab` set), referrals (read when an
+ * order is placed), chat (read by its own routes), checkout and sign-in steps (their own pages).
+ */
+export const NEUTRAL_COOKIES = [
+  'wc_vid',
+  'wc_ses',
+  'wc_attr',
+  'wc_mk',
+  'wc_lk',
+  'wc_ad_click',
+  'wc_px_atc',
+  'wc_px_purchases',
+  'wc_ref',
+  'wc_lref',
+  'wc_chat',
+  'wc_checkout',
+  'wc_ckd',
+  'wc_buy_now',
+  'wc_ov',
+  'wc_login_b',
+  'wc_oauth',
+  'wc_link',
+  'wc_pk',
+  'wc_tc',
+  'wc_1tap',
+] as const
+
+const BYPASS = new Set<string>(EDGE_BYPASS_COOKIES)
+const NEUTRAL = new Set<string>(NEUTRAL_COOKIES)
 
 /** A catalogue or content page: the same for every visitor without cookies. */
 export function isSharedPage(pathname: string): boolean {
@@ -41,10 +105,11 @@ export function isSharedPage(pathname: string): boolean {
   return SHARED_PAGES.some((re) => re.test(pathname))
 }
 
-/** True for one of our cookies, whose value changes what a page shows. */
+/** True for a cookie that may change what a page shows: the bypass list, or an unsorted `wc_*`. */
 export function isPersonalCookie(name: string): boolean {
-  if (NEUTRAL_COOKIES.has(name)) return false
-  return name.startsWith('wc_') || PERSONAL_COOKIES.has(name)
+  if (BYPASS.has(name)) return true
+  if (NEUTRAL.has(name)) return false
+  return name.startsWith('wc_')
 }
 
 export type EdgeCacheInput = {
