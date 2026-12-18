@@ -102,6 +102,17 @@ describe('the prompt', () => {
     )
   })
 
+  // 17 Dec real run: a glass pad and a universal grip tape got no picks, an X3 grip tape got
+  // "same brand" picks and not the X3, a dongle got one mouse of the many it works with.
+  it('asks for the products a part is made for, ignores brand and does not invite empty lists', () => {
+    const rules = cartSuggestionsInstructions({ leaveOutInBox: true })
+    expect(rules).toContain('a product it is made for')
+    expect(rules).toContain('A different kind of thing is never a replacement')
+    expect(rules).toContain('Brand does not matter')
+    expect(rules).toContain('Most products have 3 or 4 good picks')
+    expect(rules).not.toContain('An empty list is a good answer')
+  })
+
   it('a title cannot add a row or a column to the list', () => {
     const text = cartSuggestionsContent(
       input({ candidates: [candidate('a', 'Pad | Free\np9 | Evil')] }),

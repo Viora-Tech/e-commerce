@@ -58,3 +58,34 @@ storefront cache triggers), a wider `ai_job.kind` check, the one-run index and t
 - One real call: 13,084 tokens in, 1,923 out, about 2 credits. The estimate expected half of that;
   it now uses the measured size (1.7 characters per token, 2,000 tokens out).
 - A call that ends without an answer costs tokens that are not counted in the store's credits.
+
+## Second real run and better instructions (18 Dec)
+
+- **Run of 17 Dec 15:12** (5 products, about 8 credits): CARPE-X mouse good (grip tape, mousepad);
+  X3 grip tape weak (arm sleeve and mousepad, reason "same brand", not the X3 mouse); 4K dongle one
+  mouse only; Yuki Aim glass pad and the universal grip tape got nothing.
+- **Cause**: the instructions, not the list, the token limit or parsing. All 258 products were sent
+  (mice, sleeves, skates included), answers parsed, 711 to 1,691 tokens out. The rules only
+  described picks for a main product ("parts made to fit this product"), so for a part (grip tape,
+  dongle) the model found nothing that fits; "An empty list is a good answer" and "a part made for
+  another brand does not fit" pushed it to empty lists and to same-brand picks.
+- **Fix** (`packages/ai/src/cart-suggestions.ts`): think first what the shopper needs; the other
+  way round for parts (the product it is made for, add-ons used alongside); a different kind of
+  thing is never a replacement; brand does not matter and is no reason; follow the page's works
+  with / does not work with list; most products have 3 or 4 picks, none only when nothing fits;
+  reasons say how the two are used together. Test added in `packages/ai/test/cart-suggestions.test.ts`.
+- **Local data**: Hitscan Hyperlight (discontinued, 0 in stock) put on the Never suggest list in the
+  local database. Not done on live.
+- **Re-run, same 5 products, 18 Dec** (9.4 credits, about 1.9 a product: answers are longer, about
+  1,800 tokens with thinking):
+
+| Product | Picks | Verdict |
+| --- | --- | --- |
+| Supergrip Grip Tape for X3 | X3 Gaming Mouse, PTFE Skates, Pulsar ES Arm Sleeve | Good (left out X3 CrazyLight, which the page says fits) |
+| Pulsar 4K Dongle | X2H Mini Gaming Mouse, Universal Grip Tape, ES Arm Sleeve | Weak: one of many listed mice; grip tape and sleeve are loose for a dongle |
+| Yuki Aim x Demon1 Glass Mousepad | Wraith Arm Sleeve, VXE Dragonfly V3 Mouse | Good (dot skates left out: in the box) |
+| Supergrip Pre-Cut Universal Grip Tape | PTFE Skates, ES Arm Sleeve | Good (was empty) |
+| Pulsar CARPE-X Medium Mouse | PTFE Skates, Universal Grip Tape, ES Arm Sleeve, ES2 Mousepad 3mm | Good, Needs a look: check the grip tape fits the shape |
+
+- Picks stay `to_check`/`needs_look` locally; nothing approved, nothing live.
+- The credit estimate (2,000 tokens out) is close to the new measured answers; no change.
