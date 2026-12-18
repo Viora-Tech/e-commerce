@@ -144,7 +144,7 @@ function boxFields(dims: CreateShipmentInput['dimensionsCm']) {
 }
 
 /** "2026-12-18 14:05:00", India time, as Shipway's `order_date` wants it. */
-export const shipwayDateTime = (now: Date): string => indiaLocalTime(now).replace('T', ' ')
+const shipwayDateTime = (now: Date): string => indiaLocalTime(now).replace('T', ' ')
 
 /**
  * The `v2orders` body that books a parcel ("Push order with label generation"). `order_weight`
@@ -247,7 +247,7 @@ export function mapShipwayStatus(code: string | null | undefined): ShipmentStatu
 }
 
 /** A scan's free-text status ("Out for delivery", "Delivered to consignee") reduced to ours. */
-export function scanStatus(text: string | undefined, fallback: ShipmentStatus): ShipmentStatus {
+function scanStatus(text: string | undefined, fallback: ShipmentStatus): ShipmentStatus {
   const s = (text ?? '').toLowerCase()
   if (/undelivered|not delivered|attempt/.test(s)) return 'in_transit'
   if (/\brto\b|return(ed)? to (origin|shipper|seller)/.test(s)) return 'rto'

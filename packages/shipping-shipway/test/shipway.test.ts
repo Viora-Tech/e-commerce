@@ -5,7 +5,7 @@
 import { describeShippingProvider, sampleShipment } from '@commerce/shipping/testing'
 import { describe, expect, it } from 'vitest'
 import { shipwayFactory } from '../src/factory'
-import { mapShipwayStatus, readTracking, scanStatus } from '../src/mapping'
+import { mapShipwayStatus, readTracking } from '../src/mapping'
 import { type ShipwayConfig, ShipwayProvider } from '../src/shipway'
 
 type Route = (url: URL, init?: RequestInit) => Response | Promise<Response>
@@ -351,8 +351,17 @@ describe('Shipway tracking', () => {
     expect(mapShipwayStatus('SCH')).toBe('created')
     expect(mapShipwayStatus('UND')).toBe('in_transit')
     expect(mapShipwayStatus('SOMETHING NEW')).toBe('in_transit')
-    expect(scanStatus('Undelivered - customer not available', 'in_transit')).toBe('in_transit')
-    expect(scanStatus('Delivered to consignee', 'in_transit')).toBe('delivered')
+    const scans = readTracking({
+      awb: 'X',
+      tracking_details: {
+        shipment_status: 'UND',
+        tracking_history: [
+          { status: 'Undelivered - customer not available', timestamp: '2026-12-18 10:00:00' },
+          { status: 'Delivered to consignee', timestamp: '2026-12-18 12:00:00' },
+        ],
+      },
+    })?.events.map((e) => e.status)
+    expect(scans).toEqual(['in_transit', 'delivered'])
     expect(readTracking({ awb: 'X', error: 'AWB not found' })).toBeNull()
   })
 })
