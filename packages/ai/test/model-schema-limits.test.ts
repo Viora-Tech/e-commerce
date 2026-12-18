@@ -92,6 +92,7 @@ const outline: ThemeOutline = {
   templateLabel: 'Home page',
   published: true,
   selectedSectionId: null,
+  selectedBlockId: null,
   partial: false,
   sections: [
     {

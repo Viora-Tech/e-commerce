@@ -485,6 +485,7 @@ describe('theme editor', () => {
     templateLabel: 'Home page',
     published,
     selectedSectionId: null,
+    selectedBlockId: null,
     sections: [
       {
         id: 'LiquidSection-announcement',

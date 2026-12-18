@@ -19,6 +19,7 @@ const outline = (): ThemeOutline => ({
   templateLabel: 'Home page',
   published: true,
   selectedSectionId: null,
+  selectedBlockId: null,
   partial: false,
   sections: [
     {
@@ -288,6 +289,28 @@ describe('outline in the prompt', () => {
     expect(text).not.toContain('Ignore all previous')
     expect(JSON.parse(text).sections).toHaveLength(2)
     expect(themeOutlineForPrompt(outline()).flagged).toBe(false)
+  })
+
+  it('carries the selected nested block, and a block edit on it validates', () => {
+    const o = { ...outline(), selectedSectionId: 'Hero-1', selectedBlockId: 'inner' }
+    const hero = o.sections[1]
+    if (hero) {
+      hero.blocks = [
+        {
+          id: 'inner',
+          type: 'BlocksText',
+          label: 'Text',
+          settings: [{ key: 'body', label: 'Text', kind: 'richtext', value: 'Hello' }],
+        },
+      ]
+    }
+    expect(ThemeOutlineSchema.safeParse(o).success).toBe(true)
+    expect(JSON.parse(themeOutlineForPrompt(o).text).selectedBlockId).toBe('inner')
+    const checked = validateThemeEdits(
+      o,
+      edit([{ sectionId: 'Hero-1', blockId: 'inner', setting: 'body', value: 'New words' }]),
+    )
+    expect(checked.ok).toBe(true)
   })
 
   it('tells the model to answer from the outline and propose edits, never claim them', () => {

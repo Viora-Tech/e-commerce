@@ -5,7 +5,8 @@ import { type CustomizeDoc, FOOTER_ZONE, HEADER_ZONE } from './customize-doc'
 /**
  * Applies a theme edit the editor's AI drafted (`@commerce/ai` theme-outline) to the Customize
  * document: a section setting is the section's prop (an imported section's settings sit at its
- * top level), a block setting sits in `props.blocks[i].settings` (nested blocks searched too).
+ * top level), a block setting sits in `props.blocks[i].settings` (nested blocks searched too),
+ * and a block of our own sections is a Puck item in a slot prop, its settings its props.
  * Pure: the AI panel hands the result to Puck as one `setData` with history, so Undo reverts
  * the whole edit and the draft autosave picks it up. Plain logic with no JSX.
  */
@@ -89,6 +90,33 @@ function editBlocks(
   return { blocks, found }
 }
 
+/**
+ * The props with the slot item `blockId`'s props changed, at any depth: our own sections keep
+ * their blocks as Puck items `{ type, props: { id, ... } }` in slot props (a Text inside a Group
+ * inside the section), and a block's settings are its props.
+ */
+function editSlots(
+  props: Record<string, unknown>,
+  blockId: string,
+  apply: (props: Record<string, unknown>) => Record<string, unknown>,
+): { props: Record<string, unknown>; found: boolean } {
+  for (const [key, value] of Object.entries(props)) {
+    if (!Array.isArray(value)) continue
+    for (let i = 0; i < value.length; i++) {
+      const item = value[i] as { type?: unknown; props?: unknown } | null
+      if (!item || typeof item !== 'object' || typeof item.type !== 'string') continue
+      const own = asRecord(item.props)
+      const next =
+        own.id === blockId ? { props: apply(own), found: true } : editSlots(own, blockId, apply)
+      if (!next.found) continue
+      const list = [...value]
+      list[i] = { ...item, props: next.props }
+      return { props: { ...props, [key]: list }, found: true }
+    }
+  }
+  return { props, found: false }
+}
+
 function editSection(
   section: TemplateSection,
   changes: ThemeEditChange[],
@@ -103,7 +131,12 @@ function editSection(
     const next = editBlocks(props.blocks, change.blockId, (settings) =>
       withChange(settings, change),
     )
-    if (next.found) props = { ...props, blocks: next.blocks }
+    if (next.found) {
+      props = { ...props, blocks: next.blocks }
+      continue
+    }
+    const slot = editSlots(props, change.blockId, (own) => withChange(own, change))
+    if (slot.found) props = slot.props
     else missing.push(change)
   }
   return { ...section, props: props as TemplateSection['props'] }

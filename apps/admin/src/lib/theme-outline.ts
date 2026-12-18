@@ -24,8 +24,9 @@ import type { ImportedTheme } from './imported-sections'
 
 /**
  * The open page as the editor's AI chat sends it (`@commerce/ai` theme-outline): each section
- * in order (header, page, footer) with its label and its text-like and simple settings, an
- * imported section's blocks too, values cut short and the whole outline fitted to its size.
+ * in order (header, page, footer) with its label and its text-like and simple settings, its
+ * blocks too (an imported section's, or those in a native section's slots at any depth),
+ * values cut short and the whole outline fitted to its size.
  * Built from Puck's data in the browser on every message, so it is what is on screen now,
  * unsaved edits included. Plain logic with no JSX, so it sits outside the component rule.
  */
@@ -44,6 +45,7 @@ export type OutlineSource = {
   imported: ImportedTheme | null
   theme: { name: string; published: boolean }
   templateLabel: string
+  /** Puck's selected item: a section, or a block inside one (its id either way). */
   selectedSectionId: string | null
 }
 
@@ -288,29 +290,78 @@ function liquidSection(
   }
 }
 
+/** A native section's or block's simple Puck fields as outline settings. */
+function nativeSettings(
+  props: Record<string, unknown>,
+  component: OutlineComponent | undefined,
+): ThemeOutlineSetting[] {
+  return limitList(
+    Object.entries(component?.fields ?? {})
+      .filter(([key]) => !INTERNAL.has(key))
+      .flatMap(([key, field]) =>
+        (field as ObjectField | null)?.type === 'object'
+          ? objectSettings(key, field as ObjectField, props[key])
+          : [nativeSetting(key, field, props[key])],
+      ),
+    L.maxSettings,
+  )
+}
+
+/** A Puck item as a slot holds it: `{ type, props: { id, ... } }`. */
+type SlotItem = { type: string; props: Record<string, unknown> }
+
+const isSlotItem = (raw: unknown): raw is SlotItem => {
+  if (!raw || typeof raw !== 'object') return false
+  const item = raw as { type?: unknown; props?: unknown }
+  if (typeof item.type !== 'string' || !item.props || typeof item.props !== 'object') return false
+  const id = (item.props as { id?: unknown }).id
+  return typeof id === 'string' && id.length > 0 && id.length <= 120
+}
+
+/**
+ * Every block inside a native section's slots (a Text inside a Group inside the section), at
+ * any depth, nested ones right after their parent: the same flat list an imported section's
+ * blocks give. Read from the props themselves, so a slot the config does not name still counts.
+ */
+function slotItems(props: Record<string, unknown>): SlotItem[] {
+  return Object.entries(props).flatMap(([key, value]) =>
+    INTERNAL.has(key) || !Array.isArray(value)
+      ? []
+      : value.filter(isSlotItem).flatMap((item) => [item, ...slotItems(item.props)]),
+  )
+}
+
 function nativeSection(
   section: TemplateSection,
   zone: ThemeOutlineSection['zone'],
-  component: OutlineComponent | undefined,
+  components: Record<string, OutlineComponent>,
+  selectedId: string | null,
 ): ThemeOutlineSection {
   const props = section.props as Record<string, unknown>
-  const fields = component?.fields ?? {}
+  const component = components[section.type]
+  const items = slotItems(props)
+  // The selected block keeps its place in the list even past `maxBlocks`.
+  const kept = items.slice(0, L.maxBlocks)
+  const picked =
+    selectedId && !kept.some((b) => b.props.id === selectedId)
+      ? [...kept.slice(0, L.maxBlocks - 1), ...items.filter((b) => b.props.id === selectedId)]
+      : kept
   return {
     id: String(props.id),
     zone,
     type: section.type.slice(0, 120),
     label: sectionName(section, component?.label || section.type).slice(0, 120),
-    settings: limitList(
-      Object.entries(fields)
-        .filter(([key]) => !INTERNAL.has(key))
-        .flatMap(([key, field]) =>
-          (field as ObjectField | null)?.type === 'object'
-            ? objectSettings(key, field as ObjectField, props[key])
-            : [nativeSetting(key, field, props[key])],
-        ),
-      L.maxSettings,
-    ),
-    blocks: [],
+    settings: nativeSettings(props, component),
+    blocks: picked.map((item) => {
+      const own = components[item.type]
+      const name = typeof item.props._name === 'string' ? item.props._name : ''
+      return {
+        id: String(item.props.id),
+        type: item.type.slice(0, 120),
+        label: (name || own?.label || item.type).slice(0, 120),
+        settings: nativeSettings(item.props, own),
+      }
+    }),
   }
 }
 
@@ -329,11 +380,18 @@ export function buildThemeOutline(source: OutlineSource): ThemeOutline {
       list.map((section) =>
         section.type === LIQUID_SECTION
           ? liquidSection(section, zone, source.imported)
-          : nativeSection(section, zone, source.components[section.type]),
+          : nativeSection(section, zone, source.components, source.selectedSectionId),
       ),
     )
     .filter((s) => s.id.length > 0 && s.id.length <= 120)
-  const selected = source.selectedSectionId
+  // The selected item may be a block inside a section (a Text in a Group): the outline then
+  // names its section as selected and the block as `selectedBlockId`.
+  const pickedId = source.selectedSectionId
+  const owner = pickedId
+    ? sections.find((s) => s.id === pickedId || s.blocks.some((b) => b.id === pickedId))
+    : undefined
+  const selected = owner?.id ?? null
+  const selectedBlockId = owner && owner.id !== pickedId ? pickedId : null
   const kept = sections.slice(0, L.maxSections)
   const chosen =
     selected && !kept.some((s) => s.id === selected)
@@ -345,6 +403,7 @@ export function buildThemeOutline(source: OutlineSource): ThemeOutline {
       templateLabel: source.templateLabel.slice(0, 120),
       published: source.theme.published,
       selectedSectionId: selected && chosen.some((s) => s.id === selected) ? selected : null,
+      selectedBlockId: selected && chosen.some((s) => s.id === selected) ? selectedBlockId : null,
       partial: sections.length > chosen.length,
       sections: chosen,
     },
