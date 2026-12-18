@@ -102,6 +102,22 @@ card is emptied and disabled so its code stops working. Both the card's history 
 credit history say what happened, and a card keeps its expiry date. Each card moves once: running
 it again changes nothing.
 
+## Newsletter signups and their interests
+
+When a shopper signs up with the newsletter form on your shop, they get a confirm email first.
+Once they open the link and press **Confirm**, they become a customer (or the customer they
+already are) with the **newsletter** tag and email marketing turned on.
+
+If the newsletter section shows interest choices (for example Mice, Keyboards), the ones the
+shopper ticked are added too, as tags that start with `interest:`. Each choice adds its **Tag**
+from the section settings in the editor, so the choice tagged `restock-mice` adds
+`interest:restock-mice`. You see them on the customer's **Tags** card, and you can filter or build
+a segment with the **Tag** filter, for example everyone with `interest:restock-mice` for a mouse
+restock email.
+
+Tags can only use letters, digits, spaces and dashes, so keep the section's tags that way.
+Signing up again with other choices adds the new ones; tags already on the customer stay.
+
 ## Merge two customers into one
 
 One shopper can end up with two customer records, for example when you corrected the email on

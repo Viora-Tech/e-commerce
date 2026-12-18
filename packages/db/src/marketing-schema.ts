@@ -320,6 +320,11 @@ export const newsletterSignup = pgTable(
     /** The link stops working after this; a new signup sends a new one. */
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
+    /**
+     * The interest chips ticked on the form (the section's interest tags). Kept until the
+     * link is confirmed, then added to the customer as `interest:<tag>` tags.
+     */
+    interests: text('interests').array().notNull().default([]),
     createdAt: createdAt(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

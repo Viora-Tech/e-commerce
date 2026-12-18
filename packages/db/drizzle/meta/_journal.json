@@ -2038,6 +2038,13 @@
       "when": 1798900000000,
       "tag": "0306_mobile_sessions",
       "breakpoints": true
+    },
+    {
+      "idx": 292,
+      "version": "7",
+      "when": 1798920000000,
+      "tag": "0308_newsletter_interests",
+      "breakpoints": true
     }
   ]
 }

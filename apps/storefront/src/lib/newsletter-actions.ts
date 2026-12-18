@@ -39,14 +39,19 @@ export async function subscribeAction(
     // Say "check your inbox" either way: the form must not reveal who already signed up.
     if (!byEmail.ok) return { status: 'done' }
   }
-  const result = await inStore(storeId, (tx) => requestNewsletterSignup(tx, storeId, email))
+  // The interest chips ticked on the form; core cleans them and keeps them with the pending
+  // signup, and they become `interest:<tag>` customer tags when the link is confirmed.
+  const interests = form.getAll('interest')
+  const result = await inStore(storeId, (tx) =>
+    requestNewsletterSignup(tx, storeId, email, new Date(), interests),
+  )
   if (result === 'invalid') return { status: 'error' }
   if (result === 'sent') await nudgeOutbox(storeId)
   return { status: 'done' }
 }
 
 /**
- * The confirm page's button: consent, the newsletter tag and the welcome automation. The
+ * The confirm page's button: consent, the newsletter and interest tags and the welcome automation. The
  * page then shows the confirmed state; a bad or expired token changes nothing.
  */
 export async function confirmNewsletterAction(token: string): Promise<void> {
