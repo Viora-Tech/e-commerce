@@ -1,35 +1,28 @@
 # Makes assets/sounds/order_coin.wav (original, no samples, free to use): python scripts/make-order-sound.py assets/sounds/order_coin.wav
-"""Synthesises an original two-tone coin chime (no samples used): a soft 'cha' click, then two
-bright bell tones (B5 then E6) with a few inharmonic partials and an exponential decay."""
-import math, random, struct, sys, wave
+"""The Koomerce signature: three kalimba notes (E6, B6, G#6), each a sine with a few soft
+partials and an exponential decay. Chosen by the owner on 18 Dec 2026 (option 12 of the sound page).
+The file keeps the name order_coin.wav because the server and the Android channel refer to it."""
+import math, struct, sys, wave
 RATE = 22050
-DUR = 0.8
+DUR = 1.3
 n = int(RATE * DUR)
-random.seed(7)
 out = [0.0] * n
+KAL = [(1.0, 1.0), (3.0, 0.12), (6.1, 0.05)]
 
-def bell(start, freq, length, amp):
-    partials = [(1.0, 1.0), (2.76, 0.35), (5.40, 0.18), (8.93, 0.08)]
+def note(start, freq, amp):
     s0 = int(start * RATE)
-    for i in range(int(length * RATE)):
-        j = s0 + i
-        if j >= n: break
+    ph = [0.0] * len(KAL)
+    for i in range(n - s0):
         t = i / RATE
-        attack = min(1.0, t / 0.004)
+        env = min(1.0, t / 0.003) * math.exp(-t * 5)
         v = 0.0
-        for mult, a in partials:
-            v += a * math.sin(2 * math.pi * freq * mult * t) * math.exp(-t * (6 + mult * 2.5))
-        out[j] += amp * attack * v
+        for k, (m, a) in enumerate(KAL):
+            ph[k] += 2 * math.pi * freq * m / RATE
+            v += a * math.sin(ph[k])
+        out[s0 + i] += amp * env * v
 
-# 'cha': 30 ms of high-passed noise
-prev = 0.0
-for i in range(int(0.03 * RATE)):
-    w = random.uniform(-1, 1)
-    hp = w - prev; prev = w
-    out[i] += 0.18 * hp * math.exp(-i / RATE * 120)
-
-bell(0.02, 987.77, 0.25, 0.45)   # B5
-bell(0.11, 1318.51, 0.69, 0.55)  # E6
+for k, f in enumerate([1318.5, 1975.5, 1661.2]):
+    note(k * 0.11, f, 0.5)
 
 peak = max(abs(x) for x in out)
 gain = 0.89 / peak
