@@ -18,6 +18,23 @@ type AllowEntry = { file: string; names: string[]; reason: string }
 
 const ALLOWLIST: AllowEntry[] = [
   {
+    file: 'packages/core/src/store-search/questions.ts',
+    names: ['STORE_SEARCH_QUESTIONS'],
+    reason:
+      'the 30 test questions run by scripts/store-search-questions.ts (scripts are not counted)',
+  },
+  {
+    file: 'packages/core/src/store-search/search.ts',
+    names: ['rankHits'],
+    reason:
+      'pure ranking step of searchStore (per-kind cap, kind weights), asserted directly by search.test.ts',
+  },
+  {
+    file: 'packages/core/src/store-search/snippet.ts',
+    names: ['wordMatches'],
+    reason: 'pure stem-to-word match inside searchSnippet, asserted directly by search.test.ts',
+  },
+  {
     file: 'packages/core/src/sales-channels/agent-store.ts',
     names: ['groupAgentProducts'],
     reason:

@@ -1,7 +1,7 @@
 /** SOURCE OF TRUTH: store search snippets — WHAT: `searchSnippet` (the lines of a found text that share the most words with the question, in their own order, cut to size), `wordMatches` and `scrubContact` / WHY: Ask AI and Inbox AI quote what the snippet shows, so it must carry the answer (the warranty line, not the first line of a long description) and never a shopper's phone or email. Pure: no database. */
 
 /** Longest snippet handed to the AI for one hit. */
-export const SNIPPET_MAX = 480
+const SNIPPET_MAX = 480
 /** Snippet when no line names a question word (a title-only match). */
 const LEAD_MAX = 280
 
