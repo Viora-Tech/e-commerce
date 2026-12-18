@@ -441,6 +441,11 @@ export type WalletBalance = {
 export type WebhookRequest = {
   rawBody: string
   headers: Record<string, string | undefined>
+  /**
+   * The webhook URL's query string, for a courier that signs nothing and sends no header we can
+   * set (Shipway): its secret rides in our URL as `?token=`. Absent in older callers.
+   */
+  query?: Record<string, string | undefined> | undefined
 }
 
 /** One shipment a webhook call told us about. The caller re-fetches full tracking by waybill. */

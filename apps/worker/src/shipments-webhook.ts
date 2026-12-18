@@ -77,6 +77,8 @@ export function shipmentWebhooks(db: Db, settingsSecret: string, rateLimitStore:
     c.req.raw.headers.forEach((v, k) => {
       headers[k.toLowerCase()] = v
     })
+    // Shipway's secret rides in the URL (`?token=`): it signs nothing and sends no set header.
+    const query: Record<string, string | undefined> = c.req.query()
 
     const outcome = await withStore(db, storeId, async (tx) => {
       const [s] = await tx
@@ -93,7 +95,7 @@ export function shipmentWebhooks(db: Db, settingsSecret: string, rateLimitStore:
       const provider = providers.find((p) => p.id === providerId)
       if (!provider)
         return { ok: false as const, reason: 'provider not enabled for store', applied: [] }
-      return handleShipmentWebhook({ storeId, tx }, provider, { rawBody, headers })
+      return handleShipmentWebhook({ storeId, tx }, provider, { rawBody, headers, query })
     }).catch(courierAuthFailure)
 
     if (!outcome.ok) {
