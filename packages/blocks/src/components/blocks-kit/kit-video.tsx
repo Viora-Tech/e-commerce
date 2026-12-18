@@ -82,6 +82,7 @@ export default function KitVideo({
           cover={posterUrl}
           autoplay={autoplay}
           loop={autoplay && loop}
+          controls={controls}
           editing={editing}
           className="absolute inset-0 size-full border-0"
         />

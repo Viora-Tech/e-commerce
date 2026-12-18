@@ -15,8 +15,18 @@ describe('embedded videos', () => {
       'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&mute=1&loop=1&playlist=dQw4w9WgXcQ',
     )
     expect(videoEmbedUrl('https://vimeo.com/123', { autoplay: true })).toBe(
-      'https://player.vimeo.com/video/123?autoplay=1&muted=1',
+      'https://player.vimeo.com/video/123?dnt=1&autoplay=1&muted=1',
     )
+  })
+
+  it('sends the Show controls setting to the player', () => {
+    expect(videoEmbedUrl(url, { controls: false })).toBe(
+      'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?controls=0',
+    )
+    expect(videoEmbedUrl('https://vimeo.com/123', { controls: true })).toBe(
+      'https://player.vimeo.com/video/123?dnt=1&controls=1',
+    )
+    expect(videoEmbedUrl('https://vimeo.com/123')).toBe('https://player.vimeo.com/video/123?dnt=1')
   })
 
   it('keeps a video saved before covers as it was, and covers one picked since', () => {

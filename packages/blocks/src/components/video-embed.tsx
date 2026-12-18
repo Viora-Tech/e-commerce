@@ -9,6 +9,8 @@ type VideoEmbedProps = {
   /** Plays on its own, muted (browsers refuse sound). */
   autoplay?: boolean | undefined
   loop?: boolean | undefined
+  /** The player's own controls (the block's "Show controls"); left out keeps the player's default. */
+  controls?: boolean | undefined
   /** On the editor's canvas a click picks the block instead of playing the video. */
   editing?: boolean | undefined
   className?: string | undefined
@@ -32,14 +34,15 @@ export default function VideoEmbed({
   cover,
   autoplay = false,
   loop = false,
+  controls,
   editing = false,
   className,
 }: VideoEmbedProps) {
   // Render logic
-  const src = videoEmbedUrl(url, { autoplay, loop })
+  const src = videoEmbedUrl(url, { autoplay, loop, controls })
   if (!src) return null
   const picture = autoplay || !cover ? null : safeVideoFile(cover)
-  const player = videoEmbedUrl(url, { autoplay: 'sound', loop }) ?? src
+  const player = videoEmbedUrl(url, { autoplay: 'sound', loop, controls }) ?? src
 
   return (
     <iframe
