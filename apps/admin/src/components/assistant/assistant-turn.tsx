@@ -5,7 +5,7 @@ import type { ReactNode } from 'react'
 import { assistantContent } from '@/data/assistant'
 import type { ActionView, AssistantTurn } from '@/hooks/use-assistant'
 import { useCopy } from '@/hooks/use-copy'
-import { followUpsFor, sourceLinks, thinkingSteps } from '@/lib/assistant-ui'
+import { followUpsFor, searchLinks, sourceLinks, thinkingSteps } from '@/lib/assistant-ui'
 import ActionCard from './action-card'
 import AnswerFollowUps from './answer-follow-ups'
 import AssistantAnswer from './assistant-answer'
@@ -53,7 +53,10 @@ export default function AssistantTurnView({
   const steps = thinkingSteps(turn.sources, copy.thinking.steps, copy.thinking.fallback)
   const used = turn.sources.filter((s) => s.status === 'done').map((s) => s.tool)
   const streaming = turn.status === 'streaming'
-  const links = streaming ? [] : sourceLinks(used, copy.links)
+  const done = turn.sources.filter((s) => s.status === 'done')
+  const links = streaming
+    ? []
+    : [...searchLinks(done, copy.searchSources), ...sourceLinks(used, copy.links)]
   const followUps =
     onFollowUp && turn.status === 'done' && turn.answer
       ? followUpsFor(used, copy.followUps.byTool, [...asked, turn.message])

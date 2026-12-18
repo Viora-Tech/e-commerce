@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { assistantContent } from '@/data/assistant'
-import { followUpsFor, sourceLinks, stepLabel, thinkingSteps } from './assistant-ui'
+import { followUpsFor, searchLinks, sourceLinks, stepLabel, thinkingSteps } from './assistant-ui'
 
 const copy = assistantContent
 
@@ -77,5 +77,42 @@ describe('followUpsFor', () => {
 
   it('offers nothing when no tool ran', () => {
     expect(followUpsFor([], copy.followUps.byTool, [])).toEqual([])
+  })
+})
+
+describe('searchLinks', () => {
+  it('shows the best store text hits, one chip per admin page, at most three', () => {
+    const sources = [
+      {
+        sources: [
+          { kind: 'knowledge', title: 'Warranty', href: '/sales-channels/inbox/knowledge' },
+          { kind: 'knowledge', title: 'Returns', href: '/sales-channels/inbox/knowledge' },
+          { kind: 'policy', title: 'Refund policy', href: '/settings/policies/refund-policy' },
+          {
+            kind: 'reply',
+            title: 'my mouse broke',
+            href: '/sales-channels/inbox/conversations?id=1',
+          },
+          { kind: 'product', title: 'Lamzu Maya', href: '/products/1' },
+        ],
+      },
+      { sources: [] },
+      {},
+    ]
+    expect(searchLinks(sources, copy.searchSources)).toEqual([
+      { href: '/sales-channels/inbox/knowledge', label: 'Knowledge base: Warranty' },
+      { href: '/settings/policies/refund-policy', label: 'Refund policy' },
+      { href: '/sales-channels/inbox/conversations?id=1', label: 'Past team reply' },
+    ])
+  })
+
+  it('gives no chips when no store search ran', () => {
+    expect(searchLinks([{ sources: [] }], copy.searchSources)).toEqual([])
+  })
+
+  it('reads the store search step in plain words', () => {
+    expect(stepLabel('storeSearch', copy.thinking.steps, copy.thinking.fallback)).toBe(
+      'Searched your store pages and answers',
+    )
   })
 })

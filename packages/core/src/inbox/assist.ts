@@ -4,6 +4,7 @@ import { inboxConversation, inboxMessage, order, shipment } from '@commerce/db'
 import { and, desc, eq, inArray, ne } from 'drizzle-orm'
 import type { StoreContext } from '../context'
 import { listShippingZones } from '../shipping/rates-service'
+import { type StoreSearchHit, type StoreSearchKind, searchStore } from '../store-search/search'
 import { inboxAiPolicies, inboxAiProducts } from './ai-pack'
 import { assistThread, awaitsReply, latestQuestion, pageOf, shippingRateLines } from './insights'
 import { InboxError } from './messages'
@@ -14,6 +15,21 @@ import { inboxState } from './state'
 const ASSIST_TURNS = 30
 /** The signed-in shopper's own orders the suggestions may quote. */
 const ASSIST_ORDERS = 5
+/** Store search hits the suggestions read for the latest question. */
+const ASSIST_SEARCH = 6
+
+/** How each store search kind is named to the AI. */
+const SEARCH_SOURCE: Record<StoreSearchKind, string> = {
+  knowledge: 'Knowledge base',
+  policy: 'Policy',
+  product: 'Product page',
+  page: 'Page',
+  article: 'Blog post',
+  reply: 'Past team reply (shopper asked)',
+}
+
+/** One store search hit as the admin shows it under the drafts. */
+export type InboxAssistSource = Pick<StoreSearchHit, 'kind' | 'title' | 'adminPath'>
 
 export type InboxAssistContext = {
   installed: boolean
@@ -23,6 +39,8 @@ export type InboxAssistContext = {
   /** Messages anyone wrote (shopper, team, AI), for the "long thread" rule. */
   messageCount: number
   input: InboxAssistInput
+  /** Store text the drafts were given (store search on the latest question), best first. */
+  sources: InboxAssistSource[]
 }
 
 async function assistOrders(ctx: StoreContext, customerId: string): Promise<InboxAssistOrder[]> {
@@ -103,6 +121,10 @@ export async function inboxAssistContext(
   const zones = await listShippingZones(ctx.tx)
   const cart = await conversationCart(ctx, c)
   const thread = assistThread(recent)
+  // The open chat is left out: its own messages are already in the thread.
+  const found = question
+    ? await searchStore(ctx, question, { limit: ASSIST_SEARCH, excludeConversationId: c.id })
+    : []
   return {
     installed: state.installed,
     storeName: state.storeName,
@@ -135,6 +157,8 @@ export async function inboxAssistContext(
           }
         : null,
       thread,
+      search: found.map((h) => ({ source: SEARCH_SOURCE[h.kind], title: h.title, text: h.text })),
     },
+    sources: found.map((h) => ({ kind: h.kind, title: h.title, adminPath: h.adminPath })),
   }
 }

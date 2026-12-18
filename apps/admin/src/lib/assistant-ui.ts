@@ -60,6 +60,36 @@ export function sourceLinks(
   return out
 }
 
+/** Most chips for store text under one answer: the best hits, not every one the search read. */
+const SEARCH_CHIPS = 3
+
+/**
+ * Chips for the store text the answer drew on (`storeSearch`): the best hits of the turn,
+ * one per admin page, the title as the label (a Knowledge base answer says so; a past chat
+ * never shows the shopper's words).
+ */
+export function searchLinks(
+  sources: { sources?: { kind: string; title: string; href: string }[] }[],
+  labels: { knowledge: (title: string) => string; reply: string },
+  max = SEARCH_CHIPS,
+): { href: string; label: string }[] {
+  const seen = new Set<string>()
+  const out: { href: string; label: string }[] = []
+  for (const s of sources.flatMap((x) => x.sources ?? [])) {
+    if (seen.has(s.href)) continue
+    seen.add(s.href)
+    const label =
+      s.kind === 'knowledge'
+        ? labels.knowledge(s.title)
+        : s.kind === 'reply'
+          ? labels.reply
+          : s.title
+    out.push({ href: s.href, label })
+    if (out.length >= max) break
+  }
+  return out
+}
+
 /**
  * Up to `max` follow-up questions for the tools an answer used, without repeats and without
  * anything the merchant already asked in this conversation.

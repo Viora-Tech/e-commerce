@@ -3,6 +3,7 @@
 import { AiIcon, RefreshCw } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Skeleton } from '@commerce/ui/shadcn/skeleton'
+import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { inboxConversationsContent } from '@/data/inbox-conversations'
 import { useCopy } from '@/hooks/use-copy'
@@ -17,8 +18,15 @@ type SuggestedRepliesProps = {
   onPick: (text: string) => void
 }
 
+/** The store text the drafts were given (store search): a chip each, opening it in the admin. */
+type Source = { kind: string; title: string; adminPath: string }
+
+/** Chips under the drafts: the best few, not every hit the AI read. */
+const SOURCE_CHIPS = 3
+
 /** Drafts already written this session, by shopper message: reopening a chat costs nothing. */
 const drafted = new Map<string, string[]>()
+const draftedSources = new Map<string, Source[]>()
 
 /**
  * Up to three AI reply drafts above the reply box, for the shopper's latest message, grounded
@@ -33,22 +41,28 @@ export default function SuggestedReplies({
   // Hooks
   const copy = useCopy(inboxConversationsContent)
   const [replies, setReplies] = useState<string[] | null>(drafted.get(messageId) ?? null)
+  const [sources, setSources] = useState<Source[]>(draftedSources.get(messageId) ?? [])
   const [error, setError] = useState<string | null>(null)
   const [round, setRound] = useState(0)
 
   useEffect(() => {
     if (round === 0 && drafted.has(messageId)) {
       setReplies(drafted.get(messageId) ?? [])
+      setSources(draftedSources.get(messageId) ?? [])
       return
     }
     let alive = true
     setReplies(null)
+    setSources([])
     setError(null)
     api.inbox
       .suggestReplies({ id: conversationId })
       .then((r) => {
         drafted.set(messageId, r.replies)
-        if (alive) setReplies(r.replies)
+        draftedSources.set(messageId, r.sources)
+        if (!alive) return
+        setReplies(r.replies)
+        setSources(r.sources)
       })
       .catch((err: unknown) => {
         if (!alive) return
@@ -63,6 +77,7 @@ export default function SuggestedReplies({
   // Render logic
   const a = copy.assist
   const loading = replies === null
+  const chips = sources.slice(0, SOURCE_CHIPS)
 
   return (
     <section
@@ -110,6 +125,21 @@ export default function SuggestedReplies({
           ))}
         </ul>
       )}
+      {!loading && !error && replies.length > 0 && chips.length > 0 ? (
+        <p className="flex flex-wrap items-center gap-1.5 text-caption text-muted-foreground">
+          <span>{a.basedOn}</span>
+          {chips.map((s) => (
+            <Link
+              key={s.adminPath}
+              href={s.adminPath}
+              title={s.title}
+              className="max-w-48 truncate rounded-md bg-muted px-1.5 font-medium ring-1 ring-border transition-colors duration-150 hover:bg-secondary hover:text-foreground"
+            >
+              {s.kind === 'reply' ? a.pastReply : s.title}
+            </Link>
+          ))}
+        </p>
+      ) : null}
       {!loading && !error && replies.length > 0 ? (
         <p className="text-caption text-muted-foreground">{a.hint}</p>
       ) : null}

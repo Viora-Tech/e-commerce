@@ -200,6 +200,9 @@ export const inboxConversationsContent = {
     regenerate: 'Suggest again',
     writing: 'Writing suggestions…',
     none: 'No suggestions for this message.',
+    /** Before the chips for the store text the drafts were given (store search). */
+    basedOn: 'Based on',
+    pastReply: 'Past team reply',
     summary: 'Chat summary',
     pending: 'Waiting on the team',
     refresh: 'Refresh summary',

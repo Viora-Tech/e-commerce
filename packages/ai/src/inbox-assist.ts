@@ -73,6 +73,11 @@ export type InboxAssistInput = {
   cart: { lines: { title: string; quantity: number; linePaise: number }[] } | null
   /** Oldest first. Notes are the team's own and the shopper never saw them. */
   thread: { from: 'shopper' | 'store' | 'note'; text: string }[]
+  /**
+   * Store text found for the shopper's latest message (store search: policies, product pages,
+   * Knowledge base, the team's past replies), best first. `source` names where it came from.
+   */
+  search?: { source: string; title: string; text: string }[] | undefined
 }
 
 export function inboxSuggestInstructions(storeName: string): string {
@@ -84,7 +89,8 @@ export function inboxSuggestInstructions(storeName: string): string {
     '- Give one to three drafts that differ (for example: a direct answer, an answer with a helpful next step, a short one). Best first.',
     '- Write in the shopper’s language, matching how they wrote: English, Hindi (Devanagari) or Hinglish (Hindi in Latin letters).',
     '- One to three short, friendly sentences each. No emojis, no em dashes, no markdown, no greeting by a made-up name.',
-    '- Use only facts from STORE DATA: products, stock, prices, policies, shipping rates, the shopper’s orders and shipments.',
+    '- Use only facts from STORE DATA: products, stock, prices, policies, shipping rates, store search results, the shopper’s orders and shipments.',
+    '- STORE SEARCH holds store text that matched the question (Knowledge base answers, policies, product pages, the team’s past replies). Prefer a Knowledge base answer or a policy over a past reply; a past reply shows tone and what the team said before, but never copy an order number, date or amount from it.',
     '- Never invent a price, stock level, delivery date, discount, refund, replacement or policy. When the data does not answer the question, draft a reply that asks one clear question or says the team will check and come back.',
     '- Order and courier details come only from SHOPPER ORDERS. Quote order numbers, courier names and AWB numbers exactly.',
     '- Team notes are background for you; never repeat them to the shopper.',
@@ -147,6 +153,15 @@ export function inboxSuggestContent(input: InboxAssistInput): AiContent[] {
       const days = r.days ? ` | ${r.days}` : ''
       lines.push(
         `- ${guardData(r.zone, 60).text}: ${guardData(r.name, 60).text} | ${rupees(r.pricePaise)}${free}${days}`,
+      )
+    }
+  }
+  if (input.search && input.search.length > 0) {
+    lines.push('STORE SEARCH')
+    for (const h of input.search) {
+      lines.push(
+        `- ${guardData(h.source, 40).text}: ${guardData(h.title, 160).text}`,
+        `  """${guardData(h.text, 600).text}"""`,
       )
     }
   }

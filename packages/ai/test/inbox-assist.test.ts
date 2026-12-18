@@ -89,6 +89,26 @@ describe('inboxSuggestContent', () => {
   })
 })
 
+describe('store search in the suggestions', () => {
+  it('lists the store text found for the question with its source, and nothing when none', () => {
+    const out = text(
+      inboxSuggestContent(
+        input({
+          search: [
+            { source: 'Knowledge base', title: 'Warranty', text: 'One year on all mice.' },
+            { source: 'Policy', title: 'Refund policy', text: 'Returns within 7 days.' },
+          ],
+        }),
+      ),
+    )
+    expect(out).toContain('STORE SEARCH')
+    expect(out).toContain('- Knowledge base: Warranty')
+    expect(out).toContain('One year on all mice.')
+    expect(out.indexOf('STORE SEARCH')).toBeLessThan(out.indexOf('STORE PRODUCTS'))
+    expect(text(inboxSuggestContent(input()))).not.toContain('STORE SEARCH')
+  })
+})
+
 describe('instructions', () => {
   it('suggestions keep the shopper’s language and the data rule', () => {
     const s = inboxSuggestInstructions('Kurta House')

@@ -51,6 +51,7 @@ export default [
         analyticsQuery: 'स्टोर के आंकड़ों की क्वेरी चलाई',
         sectionSettings: 'पेज का सेक्शन पढ़ा',
         findImages: 'स्टोर की तस्वीरें ढूंढीं',
+        storeSearch: 'स्टोर के पेज और जवाब खोजे',
       },
     },
 
@@ -62,6 +63,11 @@ export default [
       stock: 'इन्वेंटरी',
       products: 'प्रोडक्ट',
       collections: 'कलेक्शन',
+    },
+
+    searchSources: {
+      knowledge: (title) => `नॉलेज बेस: ${title}`,
+      reply: 'टीम का पुराना जवाब',
     },
 
     followUps: {
@@ -138,6 +144,7 @@ export default [
       listCollections: 'कलेक्शन',
       orderDetails: 'ऑर्डर',
       analyticsQuery: 'स्टोर के आंकड़े',
+      storeSearch: 'स्टोर के पेज',
     },
 
     card: {
