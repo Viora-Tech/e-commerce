@@ -37,6 +37,9 @@ export default function SectionRemovedToast() {
 
   useEffect(() => {
     const before = seen.current
+    // Puck records the history step 300 ms after the change itself: the page as it was at the
+    // last step is kept until the index moves, or the removed section is in neither copy.
+    if (before && index === before.index) return
     seen.current = { index, doc }
     // Only a new step forward can be a removal; undo and redo move the index the other way
     // or replay a step the merchant already saw.
