@@ -3,6 +3,7 @@
 import { Button } from '@commerce/ui/shadcn/button'
 import { Dialog, DialogDescription, DialogTitle } from '@commerce/ui/shadcn/dialog'
 import { Skeleton } from '@commerce/ui/shadcn/skeleton'
+import { useRef } from 'react'
 import DialogContent from '@/components/layout/dialog-content'
 import DialogHeader from '@/components/layout/dialog-header'
 import EmptyState from '@/components/layout/empty-state'
@@ -24,11 +25,19 @@ export default function MissingSerialsDialog({ onClose, onAdd }: MissingSerialsD
   // Hooks
   const copy = useCopy(serialAddContent)
   const { data, failed, retry } = useLoad(() => api.serials.listProducts({ missingOnly: true }))
+  const adding = useRef(false)
+
+  // Event handlers
+  /** Add serials opens as this closes: focus must stay in its box, or a scanner types into nothing. */
+  const handleAdd = (product: TrackedVariant) => {
+    adding.current = true
+    onAdd?.(product)
+  }
 
   // Render logic
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent>
+      <DialogContent finalFocus={() => !adding.current}>
         <DialogHeader>
           <DialogTitle>{copy.missingList.title}</DialogTitle>
           <DialogDescription>{copy.missingList.body}</DialogDescription>
@@ -55,7 +64,7 @@ export default function MissingSerialsDialog({ onClose, onAdd }: MissingSerialsD
                     variant="outline"
                     size="sm"
                     aria-label={`${copy.missingList.add}: ${p.title}`}
-                    onClick={() => onAdd(p)}
+                    onClick={() => handleAdd(p)}
                   >
                     {copy.missingList.add}
                   </Button>

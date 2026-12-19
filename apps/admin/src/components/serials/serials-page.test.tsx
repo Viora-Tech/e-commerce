@@ -143,6 +143,9 @@ describe('Stock › Serial numbers', () => {
     fireEvent.click(screen.getByRole('button', { name: /Missing serials/ }))
     fireEvent.click(await screen.findByRole('button', { name: 'Add: Hyperlight N' }))
     const box = await screen.findByPlaceholderText(serialAddContent.listPlaceholder)
+    // A scanner types where the cursor is: the closing list must not take it back to its card.
+    await new Promise((done) => setTimeout(done, 50))
+    expect(document.activeElement).toBe(box)
     fireEvent.change(box, { target: { value: 'A1\nA2\na2\n' } })
     expect(screen.getByText(/2 serials · 1 is in the list twice/)).toBeTruthy()
     fireEvent.click(
