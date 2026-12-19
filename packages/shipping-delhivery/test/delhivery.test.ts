@@ -870,6 +870,15 @@ describe('DelhiveryProvider pickup, NDR and webhook', () => {
     expect(body.data[0]).toMatchObject({ waybill: 'WB123', act: 'RE-ATTEMPT' })
   })
 
+  it('refuses a return as an NDR action, and never sends it as a reattempt', async () => {
+    const f = fakeFetch({ '/api/p/update': () => json({ success: true, upl: 'UPL1' }) })
+    const p = new DelhiveryProvider({ ...config, fetchImpl: f.impl })
+    await expect(p.ndrAction({ waybill: 'WB123', action: 'rto' })).rejects.toMatchObject({
+      kind: 'rejected',
+    })
+    expect(f.calls).toHaveLength(0)
+  })
+
   it('sends a change-of-address NDR action', async () => {
     const f = fakeFetch({ '/api/p/update': () => json({ success: true }) })
     const p = new DelhiveryProvider({ ...config, fetchImpl: f.impl })

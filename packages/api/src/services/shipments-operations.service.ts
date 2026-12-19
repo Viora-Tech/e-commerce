@@ -27,7 +27,7 @@ import { ORPCError } from '@orpc/server'
 import { and, asc, desc, eq, gte, inArray, isNull, sql } from 'drizzle-orm'
 import { pickupByCourier, pickupHeldByCourier } from './courier-pickup'
 import { courierToRpc, requireProvider, requireProviderById } from './shipments-provider.service'
-import { loadShippingSettings } from './shipping.service'
+import { courierReturns, loadShippingSettings, sendBackStoreShipment } from './shipping.service'
 
 /**
  * The courier pickup location a parcel leaves from: the place the booking told the courier (kept
@@ -169,6 +169,11 @@ export async function listNdrForStore(tx: StoreTx, storeId: string) {
     .orderBy(desc(shipment.ndrRaisedAt))
 }
 
+/**
+ * Reattempt, change the address, or send the parcel back. "Send back" goes the same way as the
+ * order page's Return to sender for a courier that returns through its cancel
+ * (`rto_after_pickup`, Delhivery, whose failed-delivery API has no return at all).
+ */
 export async function actOnNdr(
   tx: StoreTx,
   storeId: string,
@@ -182,9 +187,13 @@ export async function actOnNdr(
     address?: string | undefined
     comment?: string | undefined
   },
+  author: string | null = null,
 ) {
   const [row] = await tx.select().from(shipment).where(eq(shipment.id, input.shipmentId))
   if (!row) throw new ORPCError('NOT_FOUND')
+  if (input.action === 'rto' && courierReturns(registry, row.provider)) {
+    return sendBackStoreShipment(tx, storeId, registry, secret, row.id, author)
+  }
   const provider = await requireProviderById(tx, storeId, registry, secret, row.provider)
   return applyNdrAction({ storeId, tx }, provider, input.shipmentId, input.action, input).catch(
     courierToRpc,

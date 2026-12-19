@@ -309,13 +309,15 @@ describe('Return to sender (RTO) after pickup (owner, 12 Dec 2026)', () => {
 
   it('a courier that takes an RTO (Delhivery): asked once, the parcel moves to Returned', async () => {
     const t = await pickedUp()
+    await owner.update(shipment).set({ ndrStatus: 'pending' }).where(eq(shipment.id, t.row.id))
     await withStore(app, t.storeId, (tx) =>
       returnShipmentToSender({ storeId: t.storeId, tx }, t.provider, t.row.id, {
         courierReturns: true,
       }),
     )
     expect(t.cancelled).toEqual([t.row.providerRef || t.row.waybill])
-    expect((await shipmentOf(t.row.id))?.status).toBe('rto')
+    // Decided, so it also leaves the failed-delivery list.
+    expect(await shipmentOf(t.row.id)).toMatchObject({ status: 'rto', ndrStatus: 'action_taken' })
   })
 
   it('a courier with no RTO over its API: refused before the courier is asked', async () => {

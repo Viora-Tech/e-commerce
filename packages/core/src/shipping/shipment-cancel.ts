@@ -281,7 +281,12 @@ export async function returnShipmentToSender(
   })
   const [updated] = await ctx.tx
     .update(shipment)
-    .set({ status: 'rto', updatedAt: new Date() })
+    .set({
+      status: 'rto',
+      // Decided: it leaves the failed-delivery list.
+      ...(row.ndrStatus === 'pending' ? { ndrStatus: 'action_taken' as const } : {}),
+      updatedAt: new Date(),
+    })
     .where(eq(shipment.id, shipmentId))
     .returning()
   const moved = updated ?? row

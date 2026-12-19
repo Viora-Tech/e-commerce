@@ -352,7 +352,7 @@ const courierCancels = (registry: ShippingRegistry, providerId: string): boolean
   registry.get(providerId)?.capabilities.includes('cancel') ?? false
 
 /** Whether the courier turns a cancel after pickup into a return (RTO): `rto_after_pickup`. */
-const courierReturns = (registry: ShippingRegistry, providerId: string): boolean =>
+export const courierReturns = (registry: ShippingRegistry, providerId: string): boolean =>
   registry.get(providerId)?.capabilities.includes('rto_after_pickup') ?? false
 
 /**

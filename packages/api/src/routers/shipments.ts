@@ -383,7 +383,14 @@ export const shipmentsRouter = {
     )
     .handler(async ({ context, input }) => {
       const { shipping } = await storeRegistries(context.tx, context.scope.storeId)
-      return actOnNdr(context.tx, context.scope.storeId, shipping, settingsSecret(), input)
+      return actOnNdr(
+        context.tx,
+        context.scope.storeId,
+        shipping,
+        settingsSecret(),
+        input,
+        context.session.user.email,
+      )
     }),
 
   /** One card per connected courier - each has its own account and balance. */

@@ -401,13 +401,18 @@ export class DelhiveryProvider implements ShippingProvider {
    * shipment whose current scan is one of a fixed set of pending NDR codes;
    * Delhivery answers those from `act`/status, not from this call, so a
    * rejection here most often means the parcel already moved past NDR.
-   * There is no separate "mark RTO" action in this API - RTO is what
-   * Delhivery does automatically once reattempts are exhausted, so `rto`
-   * here is mapped to `RE-ATTEMPT` with a comment recording the merchant's
-   * intent; this is a best-effort mapping, isolated behind the connector,
-   * and should be revisited once a sandbox account can confirm it.
+   * This API has no return: `rto` is refused, never sent as a reattempt. A
+   * parcel goes back through the Cancel Order API (`cancel`, capability
+   * `rto_after_pickup`), which Delhivery turns into a return after pickup.
    */
   async ndrAction(input: NdrActionInput): Promise<NdrActionResult> {
+    if (input.action === 'rto') {
+      throw new CourierError(
+        'rejected',
+        this.id,
+        'Delhivery takes a return through Return to sender, not as a failed-delivery action.',
+      )
+    }
     const act = input.action === 'change_address' ? 'EDIT_DETAILS' : 'RE-ATTEMPT'
     const actionData: Record<string, string> = {}
     if (input.action === 'change_address') {
