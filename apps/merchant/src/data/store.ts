@@ -19,6 +19,7 @@ export const storeCopy = {
     customers: 'Customers',
     shipments: 'Shipments',
     returns: 'Returns',
+    serials: 'Serial numbers',
     analytics: 'Analytics',
     discounts: 'Discounts',
     onlineStore: 'Online store',

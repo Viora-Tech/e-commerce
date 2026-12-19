@@ -21,6 +21,7 @@ export const storeHi: Overlay<typeof storeCopy> = {
     customers: 'ग्राहक',
     shipments: 'शिपमेंट',
     returns: 'रिटर्न',
+    serials: 'सीरियल नंबर',
     analytics: 'एनालिटिक्स',
     discounts: 'छूट',
     onlineStore: 'ऑनलाइन स्टोर',

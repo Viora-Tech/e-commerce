@@ -1,5 +1,7 @@
 import { Text, View } from 'react-native'
+import { serialsHi } from '@/data/hi/serials'
 import { shipHi } from '@/data/hi/ship'
+import { serialsCopy } from '@/data/serials'
 import { shipCopy } from '@/data/ship'
 import type { BookProblem } from '@/hooks/use-book-parcel'
 import { fill, useCopy } from '@/lib/copy'
@@ -17,6 +19,8 @@ type ShipConfirmSheetProps = {
   parsed: ParsedPackage
   row: CourierRow
   insured: boolean
+  /** Units that take a serial number and go out without one; 0 for most orders. */
+  withoutSerial: number
   busy: boolean
   problem: BookProblem | null
   onBook: () => void
@@ -32,6 +36,7 @@ export default function ShipConfirmSheet({
   parsed,
   row,
   insured,
+  withoutSerial,
   busy,
   problem,
   onBook,
@@ -40,6 +45,7 @@ export default function ShipConfirmSheet({
 }: ShipConfirmSheetProps) {
   // Hooks
   const copy = useCopy(shipCopy, shipHi)
+  const { pack } = useCopy(serialsCopy, serialsHi)
 
   // Render logic
   const { confirm, errors } = copy
@@ -93,6 +99,13 @@ export default function ShipConfirmSheet({
         <View className="rounded-tile bg-warn-soft px-3.5 py-3">
           <Text className="font-body-medium text-note text-warn-ink">
             {fill(copy.stockWarning, { items: waiting.join(', ') })}
+          </Text>
+        </View>
+      ) : null}
+      {withoutSerial > 0 ? (
+        <View className="rounded-tile bg-warn-soft px-3.5 py-3">
+          <Text className="font-body-medium text-note text-warn-ink">
+            {withoutSerial === 1 ? pack.warnOne : fill(pack.warn, { n: count(withoutSerial) })}
           </Text>
         </View>
       ) : null}

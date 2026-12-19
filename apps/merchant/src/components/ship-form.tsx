@@ -3,6 +3,7 @@ import { Text, View } from 'react-native'
 import { shipHi } from '@/data/hi/ship'
 import { shipCopy } from '@/data/ship'
 import { useBookParcel } from '@/hooks/use-book-parcel'
+import { usePackSerials } from '@/hooks/use-pack-serials'
 import { parcelKey, useShipForm } from '@/hooks/use-ship-form'
 import { errorMessage } from '@/lib/auth-api'
 import { fill, useCopy } from '@/lib/copy'
@@ -10,6 +11,7 @@ import { money } from '@/lib/format'
 import { bookingInput, rowPrice } from '@/lib/ship-flow'
 import type { BookedParcel, DraftOrder, ShipmentDraft } from '@/lib/shipment-types'
 import Eyebrow from './eyebrow'
+import PackSerialsCard from './pack-serials-card'
 import PageHeader from './page-header'
 import PillButton from './pill-button'
 import Screen from './screen'
@@ -33,9 +35,11 @@ export default function ShipForm({ draft, order, beforeShipmentId, onBooked }: S
   // Hooks
   const copy = useCopy(shipCopy, shipHi)
   const ship = useShipForm(draft, order)
+  const serials = usePackSerials(order.orderId, ship.parcel.id)
   const [confirming, setConfirming] = useState(false)
   const booking = useBookParcel(order.orderId, beforeShipmentId, (done) => {
     setConfirming(false)
+    serials.booked()
     onBooked(done, ship.row?.providerLabel ?? '')
   })
 
@@ -46,7 +50,9 @@ export default function ShipForm({ draft, order, beforeShipmentId, onBooked }: S
   }
   const handleBook = () => {
     const { row, parsed, parcel, insured } = ship
-    if (row && parsed) booking.book(bookingInput(order, parcel, parsed, row, insured))
+    if (!row || !parsed) return
+    const input = bookingInput(order, parcel, parsed, row, insured)
+    booking.book({ ...input, serials: serials.lines })
   }
 
   // Render logic
@@ -97,6 +103,7 @@ export default function ShipForm({ draft, order, beforeShipmentId, onBooked }: S
           onChange={ship.openParcel}
         />
       ) : null}
+      <PackSerialsCard serials={serials} orderId={order.orderId} parcelId={parcel.id} />
       <ShipPackageCard
         key={parcelKey(parcel)}
         draft={draft}
@@ -133,6 +140,7 @@ export default function ShipForm({ draft, order, beforeShipmentId, onBooked }: S
           parsed={parsed}
           row={row}
           insured={insured}
+          withoutSerial={serials.left}
           busy={booking.busy}
           problem={booking.problem}
           onBook={handleBook}

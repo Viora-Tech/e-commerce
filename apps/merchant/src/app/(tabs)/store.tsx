@@ -3,6 +3,7 @@ import {
   BellRing,
   ChartColumn,
   MessageCircle,
+  ScanBarcode,
   Settings,
   TicketPercent,
   Truck,
@@ -100,6 +101,16 @@ export default function StoreScreen() {
               icon={Undo2}
               label={copy.rows.returns}
               onPress={() => router.push('/returns')}
+            />
+            <Divider inset />
+          </>
+        ) : null}
+        {can('inventory.read') ? (
+          <>
+            <MenuRow
+              icon={ScanBarcode}
+              label={copy.rows.serials}
+              onPress={() => router.push('/serials')}
             />
             <Divider inset />
           </>
