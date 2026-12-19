@@ -176,7 +176,8 @@ export function courierList(rows: readonly CourierRow[], insured: boolean): Cour
     !isBookable(r) ? 3 : r.chosenAtCheckout ? 0 : r.badges.includes('recommended') ? 1 : 2
   return (
     badged
-      .toSorted(
+      // `sort`, not `toSorted`: the phone's engine (Hermes) has no `toSorted`. `badged` is our own copy.
+      .sort(
         (a, b) =>
           rank(a) - rank(b) ||
           (a.pricePaise ?? Number.POSITIVE_INFINITY) - (b.pricePaise ?? Number.POSITIVE_INFINITY) ||

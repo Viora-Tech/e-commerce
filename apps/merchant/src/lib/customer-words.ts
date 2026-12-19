@@ -1,5 +1,6 @@
 import { formatInZone } from '@commerce/dates'
 import type { customersCopy } from '@/data/customers'
+import { serverDate } from '@/lib/server-date'
 import { fill } from './copy'
 import { count } from './format'
 import type { CustomerDetail, CustomerListItem } from './people-types'
@@ -33,7 +34,7 @@ export function customerMarks(
 ): CustomerMark[] {
   const marks: CustomerMark[] = []
   if (c.orderCount > 1) marks.push('repeat')
-  if (now.getTime() - new Date(c.createdAt).getTime() < NEW_DAYS * DAY_MS) marks.push('new')
+  if (now.getTime() - serverDate(c.createdAt).getTime() < NEW_DAYS * DAY_MS) marks.push('new')
   if (c.hasGstin) marks.push('business')
   return marks
 }
@@ -57,5 +58,5 @@ export function customerFacts({ orders, orderEvents }: Facts) {
 
 /** "Mar 2025", in the store's zone. */
 export function monthYear(at: Date | string): string {
-  return formatInZone(at, { month: 'short', year: 'numeric' })
+  return formatInZone(serverDate(at), { month: 'short', year: 'numeric' })
 }

@@ -3,6 +3,7 @@ import { ordersHi } from '@/data/hi/orders'
 import { ordersCopy } from '@/data/orders'
 import { useCopy } from '@/lib/copy'
 import { clock, shortDate } from '@/lib/format'
+import { serverDate } from '@/lib/server-date'
 import type { OrderDetail } from '@/lib/types'
 import Eyebrow from './eyebrow'
 import TrayCard from './tray-card'
@@ -40,7 +41,7 @@ export default function OrderTimelineCard({ order }: OrderTimelineCardProps) {
       title: n.author ? `${copy.note} · ${n.author}` : copy.note,
       body: n.body,
     })),
-  ].sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime())
+  ].sort((a, b) => serverDate(a.at).getTime() - serverDate(b.at).getTime())
 
   return (
     <TrayCard gapClass="gap-3">

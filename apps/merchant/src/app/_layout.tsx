@@ -1,4 +1,5 @@
 import '../../global.css'
+import '@/lib/engine-fallbacks'
 import { QueryClientProvider } from '@tanstack/react-query'
 import * as SplashScreen from 'expo-splash-screen'
 import AccentSync from '@/components/accent-sync'

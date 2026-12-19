@@ -1,5 +1,6 @@
 import { dayStart, formatInZone, startOfDay, wallClock } from '@commerce/dates'
 import { formatMoney, formatNumber } from '@commerce/money'
+import { serverDate } from './server-date'
 
 /** Paise as rupees, e.g. 449900 -> "₹4,499". */
 export function money(paise: number): string {
@@ -18,22 +19,26 @@ export function tabCount(n: number | undefined): string | undefined {
 
 /** "2:14 pm", in the store's zone (IST). */
 export function clock(at: Date | string): string {
-  return formatInZone(at, { hour: 'numeric', minute: '2-digit' })
+  return formatInZone(serverDate(at), { hour: 'numeric', minute: '2-digit' })
 }
 
 /** "SUN 14 DEC" for the page eyebrow. */
 export function eyebrowDate(at: Date = new Date()): string {
-  return formatInZone(at, { weekday: 'short', day: 'numeric', month: 'short' }).toUpperCase()
+  return formatInZone(serverDate(at), {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  }).toUpperCase()
 }
 
 /** "14 Dec" for an older order group. */
 export function shortDate(at: Date | string): string {
-  return formatInZone(at, { day: 'numeric', month: 'short' })
+  return formatInZone(serverDate(at), { day: 'numeric', month: 'short' })
 }
 
 /** 0 today, 1 yesterday, 2+ older (IST days). */
 export function daysAgo(at: Date | string, now: Date = new Date()): number {
-  const when = new Date(at).getTime()
+  const when = serverDate(at).getTime()
   if (when >= startOfDay(now).getTime()) return 0
   if (when >= startOfDay(now, undefined, -1).getTime()) return 1
   return 2
@@ -62,7 +67,7 @@ export type Weekday = (typeof WEEKDAYS)[number]
 
 /** Today's weekday in the store's zone, as a key into the copy's weekday names. */
 export function istWeekday(at: Date = new Date()): Weekday {
-  return WEEKDAYS[wallClock(at).getUTCDay()] ?? 'sunday'
+  return WEEKDAYS[wallClock(serverDate(at)).getUTCDay()] ?? 'sunday'
 }
 
 /** "1st", "2nd", "3rd", "4th", "11th". */
@@ -74,7 +79,7 @@ export function ordinal(n: number): string {
 
 /** The hour now in the store's zone, 0-23, for "Good morning". */
 export function istHour(at: Date = new Date()): number {
-  return Number(formatInZone(at, { hour: 'numeric', hourCycle: 'h23' })) % 24
+  return Number(formatInZone(serverDate(at), { hour: 'numeric', hourCycle: 'h23' })) % 24
 }
 
 /** A chart bar's time in words: "2 pm" for an hour, "14 Dec" for a day. */

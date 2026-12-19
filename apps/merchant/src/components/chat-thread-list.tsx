@@ -9,6 +9,7 @@ import { dayLabel, type ThreadItem, threadItems } from '@/lib/chat-thread'
 import { useCopy } from '@/lib/copy'
 import type { Outgoing } from '@/lib/outbox-rules'
 import type { ChatPage, ChatMessage as Message } from '@/lib/people-types'
+import { serverDate } from '@/lib/server-date'
 import ChatMessage from './chat-message'
 import OutgoingMessage from './outgoing-message'
 import PillButton from './pill-button'
@@ -25,7 +26,7 @@ const FRESH_MS = 10_000
 
 /** Only the shopper's: a reply from here already slid in when it was sent. */
 const isFresh = (m: Message) =>
-  m.sender === 'shopper' && Date.now() - new Date(m.createdAt).getTime() < FRESH_MS
+  m.sender === 'shopper' && Date.now() - serverDate(m.createdAt).getTime() < FRESH_MS
 
 const keyOf = (item: ThreadItem<Message, Outgoing>) => item.key
 

@@ -1,4 +1,5 @@
 import type { inboxCopy } from '@/data/inbox'
+import { serverDate } from '@/lib/server-date'
 import { fill } from './copy'
 import { daysAgo, shortDate } from './format'
 
@@ -94,7 +95,7 @@ const MINUTE = 60_000
 
 /** "now", "18m", "3h", "2d", then the date. */
 export function shortAgo(at: Date | string, copy: Copy, now: Date = new Date()): string {
-  const minutes = Math.floor((now.getTime() - new Date(at).getTime()) / MINUTE)
+  const minutes = Math.floor((now.getTime() - serverDate(at).getTime()) / MINUTE)
   if (minutes < 1) return copy.ago.now
   if (minutes < 60) return fill(copy.ago.minutes, { n: minutes })
   if (minutes < 24 * 60) return fill(copy.ago.hours, { n: Math.floor(minutes / 60) })
@@ -114,7 +115,7 @@ export function windowLeft(
   copy: Copy,
   now: Date = new Date(),
 ): string | null {
-  const minutes = Math.floor((new Date(endsAt).getTime() - now.getTime()) / MINUTE)
+  const minutes = Math.floor((serverDate(endsAt).getTime() - now.getTime()) / MINUTE)
   if (!(minutes > 0)) return null
   return minutes >= 60
     ? fill(copy.chat.hoursLeft, { n: Math.floor(minutes / 60) })

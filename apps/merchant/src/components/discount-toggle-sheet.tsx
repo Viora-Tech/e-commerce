@@ -11,6 +11,7 @@ import { fill, useCopy } from '@/lib/copy'
 import type { DiscountItem } from '@/lib/discount-words'
 import { shortDate } from '@/lib/format'
 import { tapHaptic } from '@/lib/motion'
+import { serverDate } from '@/lib/server-date'
 import ConfirmSheet from './confirm-sheet'
 
 type DiscountToggleSheetProps = { item: DiscountItem; open: boolean; onClose: () => void }
@@ -49,8 +50,8 @@ export default function DiscountToggleSheet({ item: d, open, onClose }: Discount
   const { toggle } = copy
   const turnOff = d.status === 'active'
   const now = Date.now()
-  const ended = d.endsAt !== null && new Date(d.endsAt).getTime() < now
-  const later = d.startsAt !== null && new Date(d.startsAt).getTime() > now
+  const ended = d.endsAt !== null && serverDate(d.endsAt).getTime() < now
+  const later = d.startsAt !== null && serverDate(d.startsAt).getTime() > now
   const onBody = ended
     ? toggle.onEnded
     : later && d.startsAt
