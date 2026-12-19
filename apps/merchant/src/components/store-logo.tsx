@@ -1,6 +1,7 @@
 import { Image } from 'expo-image'
 import { Text, View } from 'react-native'
 import { initials } from '@/lib/format'
+import { photoUrl } from '@/lib/photo-url'
 
 type StoreLogoProps = {
   name: string
@@ -20,7 +21,7 @@ export default function StoreLogo({ name, logo, onNight = false }: StoreLogoProp
   return (
     <View className={`items-center justify-center overflow-hidden ${box}`}>
       {logo ? (
-        <Image source={{ uri: logo }} contentFit="cover" transition={150} style={FILL} />
+        <Image source={{ uri: photoUrl(logo) }} contentFit="cover" transition={150} style={FILL} />
       ) : (
         <Text
           className={`font-body-bold ${onNight ? 'text-page text-on-bar-pill' : 'text-lead text-on-tile'}`}

@@ -2,6 +2,7 @@ import { Image } from 'expo-image'
 import { Package } from 'lucide-react-native'
 import { View } from 'react-native'
 import { useTheme } from '@/hooks/use-theme'
+import { photoUrl } from '@/lib/photo-url'
 import { ICON_STROKE } from '@/lib/theme'
 
 type ProductThumbProps = {
@@ -21,7 +22,7 @@ export default function ProductThumb({ uri, size = 'row' }: ProductThumbProps) {
   return (
     <View className={`items-center justify-center overflow-hidden bg-chip ${BOX[size]}`}>
       {uri ? (
-        <Image source={{ uri }} contentFit="cover" transition={150} style={FILL} />
+        <Image source={{ uri: photoUrl(uri) }} contentFit="cover" transition={150} style={FILL} />
       ) : (
         <Package size={size === 'row' ? 20 : 16} color={colors.muted} strokeWidth={ICON_STROKE} />
       )}

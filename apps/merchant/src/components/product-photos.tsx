@@ -6,6 +6,7 @@ import { productsHi } from '@/data/hi/products'
 import { productsCopy } from '@/data/products'
 import { useTheme } from '@/hooks/use-theme'
 import { fill, useCopy } from '@/lib/copy'
+import { photoUrl } from '@/lib/photo-url'
 import { ICON_STROKE } from '@/lib/theme'
 import type { ProductDetail } from '@/lib/types'
 import PressScale from './press-scale'
@@ -43,7 +44,7 @@ export default function ProductPhotos({ images }: ProductPhotosProps) {
     <View className="gap-2.5">
       <View className="h-64 overflow-hidden rounded-tray bg-surface">
         <Image
-          source={{ uri: open.url }}
+          source={{ uri: photoUrl(open.url) }}
           accessibilityLabel={open.alt || place}
           contentFit="contain"
           transition={150}
@@ -70,7 +71,7 @@ export default function ProductPhotos({ images }: ProductPhotosProps) {
               onPress={() => setPicked(i)}
               className={`size-12 overflow-hidden rounded-photo border-2 bg-surface ${i === at ? 'border-ink' : 'border-transparent'}`}
             >
-              <Image source={{ uri: photo.url }} contentFit="cover" style={FILL} />
+              <Image source={{ uri: photoUrl(photo.url) }} contentFit="cover" style={FILL} />
             </PressScale>
           ))}
         </ScrollView>

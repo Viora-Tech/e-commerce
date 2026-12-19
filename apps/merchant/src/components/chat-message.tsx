@@ -7,6 +7,7 @@ import { productIdsOf, systemLine } from '@/lib/chat-thread'
 import { fill, useCopy } from '@/lib/copy'
 import { clock, money } from '@/lib/format'
 import type { ChatCards, ChatMessage as Message } from '@/lib/people-types'
+import { photoUrl } from '@/lib/photo-url'
 import Bubble from './bubble'
 import PressScale from './press-scale'
 import ProductThumb from './product-thumb'
@@ -92,7 +93,7 @@ export default function ChatMessage({
     <Bubble side={note ? 'note' : them ? 'them' : 'us'} body={body} meta={meta} fresh={fresh}>
       {url ? (
         <Image
-          source={{ uri: url }}
+          source={{ uri: photoUrl(url) }}
           accessibilityLabel={chat.image}
           contentFit="cover"
           transition={150}
