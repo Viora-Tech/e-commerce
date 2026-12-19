@@ -6,6 +6,7 @@ import { Switch } from '@commerce/ui/shadcn/switch'
 import { Textarea } from '@commerce/ui/shadcn/textarea'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import ChoiceSelect from '@/components/apps/shared/choice-select'
 import LoadFailedState from '@/components/apps/shared/load-failed-state'
 import Link from '@/components/layout/link'
 import PageHeader from '@/components/layout/page-header'
@@ -22,7 +23,6 @@ import { errorText } from '@/lib/api-errors'
 import { routes } from '@/lib/routes'
 import { clock } from './calendar-dates'
 import NetworkMark from './network-mark'
-import SocialSelect from './social-select'
 import {
   CAPTION_TONES,
   type CaptionTone,
@@ -115,7 +115,7 @@ export default function SocialSettingsPage() {
       <PageHeader title={s.title} summary={s.subtitle} />
       <SettingsCard title={s.captions} description={s.captionsHelp}>
         <SettingsRow label={s.tone} htmlFor="social-tone">
-          <SocialSelect
+          <ChoiceSelect
             id="social-tone"
             value={current.tone}
             onChange={(v) => handleChange({ tone: v as CaptionTone })}
@@ -123,7 +123,7 @@ export default function SocialSettingsPage() {
           />
         </SettingsRow>
         <SettingsRow label={s.language} htmlFor="social-language">
-          <SocialSelect
+          <ChoiceSelect
             id="social-language"
             value={current.language}
             onChange={(v) => handleChange({ language: v as Form['language'] })}

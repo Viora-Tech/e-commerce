@@ -9,7 +9,7 @@ import {
   SelectValue,
 } from '@commerce/ui/shadcn/select'
 
-type SocialSelectProps<V extends string> = {
+type ChoiceSelectProps<V extends string> = {
   id?: string | undefined
   value: V
   options: readonly { value: V; label: string }[]
@@ -21,13 +21,13 @@ type SocialSelectProps<V extends string> = {
 }
 
 /* The select keeps `null` for "nothing chosen", so an option whose value is '' (Pick a
-   collection) travels under this stand-in. */
+   collection, All programs) travels under this stand-in. */
 const EMPTY = '__empty__'
 
 const toItem = (v: string) => (v === '' ? EMPTY : v)
 
-/** The Social posting app's select: our shadcn Select (popover, check on the picked item). */
-export default function SocialSelect<V extends string>({
+/** Our shadcn Select over a short fixed list of options, for the app pages (Social posting, Affiliates). */
+export default function ChoiceSelect<V extends string>({
   id,
   value,
   options,
@@ -35,7 +35,7 @@ export default function SocialSelect<V extends string>({
   'aria-label': ariaLabel,
   size = 'default',
   className,
-}: SocialSelectProps<V>) {
+}: ChoiceSelectProps<V>) {
   // Event handlers
   const handleChange = (next: unknown) => {
     if (typeof next !== 'string') return

@@ -1,11 +1,11 @@
 'use client'
 
+import ChoiceSelect from '@/components/apps/shared/choice-select'
 import SettingsRow from '@/components/settings/settings-row'
 import { socialSetupContent } from '@/data/social-setup'
 import { useCopy } from '@/hooks/use-copy'
 import { type AutomationForm, HOURS } from './automation-form'
 import DayPicker from './day-picker'
-import SocialSelect from './social-select'
 
 type AutomationScheduleFieldsProps = {
   form: AutomationForm
@@ -41,7 +41,7 @@ export default function AutomationScheduleFields({
             description={a.newProduct.delayHelp}
             htmlFor={`${id}-delay`}
           >
-            <SocialSelect
+            <ChoiceSelect
               id={`${id}-delay`}
               value={String(form.delayMinutes)}
               onChange={(v) => onChange({ delayMinutes: Number(v) })}
@@ -55,7 +55,7 @@ export default function AutomationScheduleFields({
             description={a.newProduct.dailyCapHelp}
             htmlFor={`${id}-cap`}
           >
-            <SocialSelect
+            <ChoiceSelect
               id={`${id}-cap`}
               value={String(form.postsPerDay)}
               onChange={(v) => onChange({ postsPerDay: Number(v) })}
@@ -76,7 +76,7 @@ export default function AutomationScheduleFields({
             />
           </SettingsRow>
           <SettingsRow label={a.routine.perDay} htmlFor={`${id}-per-day`}>
-            <SocialSelect
+            <ChoiceSelect
               id={`${id}-per-day`}
               value={String(form.postsPerDay)}
               onChange={(v) => onChange({ postsPerDay: Number(v) })}
@@ -85,7 +85,7 @@ export default function AutomationScheduleFields({
           </SettingsRow>
           <SettingsRow label={a.routine.source} htmlFor={`${id}-source`}>
             <div className="flex flex-col gap-2">
-              <SocialSelect
+              <ChoiceSelect
                 id={`${id}-source`}
                 value={form.productSource}
                 onChange={(v) => onChange({ productSource: v as AutomationForm['productSource'] })}
@@ -97,7 +97,7 @@ export default function AutomationScheduleFields({
                 ]}
               />
               {form.productSource === 'collection' ? (
-                <SocialSelect
+                <ChoiceSelect
                   aria-label={a.routine.collection}
                   value={form.collectionId ?? ''}
                   onChange={(v) => onChange({ collectionId: v || null })}
@@ -113,14 +113,14 @@ export default function AutomationScheduleFields({
       )}
       <SettingsRow label={a.window} description={a.windowHelp}>
         <div className="flex items-center gap-2">
-          <SocialSelect
+          <ChoiceSelect
             aria-label={a.window}
             value={form.windowFrom}
             onChange={(v) => onChange({ windowFrom: v })}
             options={[...HOURS.map((h) => ({ value: String(h), label: String(h) }))]}
           />
           <span className="text-body text-muted-foreground">{a.and}</span>
-          <SocialSelect
+          <ChoiceSelect
             aria-label={a.window}
             value={form.windowTo}
             onChange={(v) => onChange({ windowTo: v })}
@@ -131,7 +131,7 @@ export default function AutomationScheduleFields({
         </div>
       </SettingsRow>
       <SettingsRow label={a.repeat} description={a.repeatHelp} htmlFor={`${id}-repeat`}>
-        <SocialSelect
+        <ChoiceSelect
           id={`${id}-repeat`}
           value={String(form.noRepeatDays)}
           onChange={(v) => onChange({ noRepeatDays: Number(v) })}

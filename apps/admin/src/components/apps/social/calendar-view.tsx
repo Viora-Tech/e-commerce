@@ -6,6 +6,7 @@ import { Button } from '@commerce/ui/shadcn/button'
 import { Label } from '@commerce/ui/shadcn/label'
 import { Switch } from '@commerce/ui/shadcn/switch'
 import { useState } from 'react'
+import ChoiceSelect from '@/components/apps/shared/choice-select'
 import LoadFailedState from '@/components/apps/shared/load-failed-state'
 import DataCardSkeleton from '@/components/layout/data-card-skeleton'
 import Link from '@/components/layout/link'
@@ -18,7 +19,6 @@ import { routes } from '@/lib/routes'
 import { localKey, shift, startOfDay, viewRange, weekDays } from './calendar-dates'
 import CalendarMonth from './calendar-month'
 import CalendarWeek from './calendar-week'
-import SocialSelect from './social-select'
 import {
   CALENDAR_TONE,
   postTime,
@@ -121,7 +121,7 @@ export default function SocialCalendarView() {
         </div>
         <span className="text-card-title text-ink-strong">{heading}</span>
         <div className="ml-auto flex flex-wrap items-center gap-3">
-          <SocialSelect
+          <ChoiceSelect
             size="sm"
             aria-label={c.allNetworks}
             value={network}
