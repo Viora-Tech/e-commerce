@@ -59,8 +59,8 @@ export default function HomeTodoCard() {
 
   return (
     <View className={TRAY}>
-      {tiles.map((tile, i) => (
-        <View key={tile.key} className="flex-1">
+      {tiles.map(({ key, ...tile }, i) => (
+        <View key={key} className="flex-1">
           <StaggerItem index={i}>
             <TodoTile {...tile} />
           </StaggerItem>

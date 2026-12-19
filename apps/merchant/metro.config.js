@@ -29,5 +29,31 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
   )
 }
 
+// Metro reads its cache for thousands of files at once, more than Windows lets one process open
+// (EMFILE, and the app on the phone breaks on the next save). A queue keeps it to 200 at a time.
+const MAX_OPEN = 200
+const waiting = []
+let open = 0
+
+async function limited(run) {
+  if (open >= MAX_OPEN) await new Promise((resolve) => waiting.push(resolve))
+  else open += 1
+  try {
+    return await run()
+  } finally {
+    const next = waiting.shift()
+    // The place passes straight to the next in line, so the count stays right.
+    if (next) next()
+    else open -= 1
+  }
+}
+
+for (const store of config.cacheStores) {
+  const get = store.get.bind(store)
+  const set = store.set.bind(store)
+  store.get = (key) => limited(() => get(key))
+  store.set = (key, value) => limited(() => set(key, value))
+}
+
 // inlineRem 16: `rem` classes mean 16 dp, as on the web (NativeWind's default is 14).
 module.exports = withNativeWind(config, { input: './global.css', inlineRem: 16 })
