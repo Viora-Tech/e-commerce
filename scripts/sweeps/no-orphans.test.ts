@@ -1871,8 +1871,9 @@ async function findViolations(): Promise<Violation[]> {
     const sf = loadSourceFile(f)
     for (const v of exportedValues(sf)) {
       if (isEntry && pkgName && packageImportedExternally.has(pkgName)) continue
+      const named = new RegExp(`\\b${v.name}\\b`)
       const used = importTexts.some(
-        (imp) => imp.file !== rel && !imp.isTest && new RegExp(`\\b${v.name}\\b`).test(imp.text),
+        (imp) => imp.file !== rel && !imp.isTest && named.test(imp.text),
       )
       if (!used) violations.push({ file: rel, name: v.name, line: v.line })
     }
@@ -1880,10 +1881,17 @@ async function findViolations(): Promise<Violation[]> {
   return violations
 }
 
-// Walks every import in the repo twice; slow under a parallel sweep run, so 2 minutes per test.
+/** One walk of every import in the repo, shared by both tests. */
+let walked: Promise<Violation[]> | null = null
+const violationsOnce = () => {
+  walked ??= findViolations()
+  return walked
+}
+
+// The walk is slow under a parallel sweep run, so 2 minutes per test.
 describe('sweep: no-orphans', () => {
   it('every exported value in packages/*/src has an importer, or is allow-listed', async () => {
-    const violations = await findViolations()
+    const violations = await violationsOnce()
     const unlisted = violations.filter((v) => !allowlistedNames(v.file).has(v.name))
     expect(
       unlisted,
@@ -1892,7 +1900,7 @@ describe('sweep: no-orphans', () => {
   }, 120_000)
 
   it('the allow-list has no stale entries (each name is still an orphan)', async () => {
-    const violations = await findViolations()
+    const violations = await violationsOnce()
     const stale = ALLOWLIST.flatMap((e) =>
       e.names
         .filter((n) => !violations.some((v) => v.file === e.file && v.name === n))
