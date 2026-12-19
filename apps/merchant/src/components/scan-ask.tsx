@@ -8,18 +8,25 @@ import EmptyCard from './empty-card'
 import PillButton from './pill-button'
 import SkeletonRows from './skeleton-rows'
 
-type ScanAskProps = { scanner: Scanner; onType: () => void }
+type ScanAskProps = {
+  scanner: Scanner
+  /** Goes to where the code is typed; left out when the field is on this page already. */
+  onType?: () => void
+  /** Other words for what the camera is for; the rest keeps the stock scanner's. */
+  words?: Partial<typeof scanCopy.ask>
+}
 
 /** Instead of the camera: why it is needed, that it was refused, or that it did not start. */
-export default function ScanAsk({ scanner, onType }: ScanAskProps) {
+export default function ScanAsk({ scanner, onType, words }: ScanAskProps) {
   // Hooks
-  const { ask: copy, again, type } = useCopy(scanCopy, scanHi)
+  const { ask, again, type } = useCopy(scanCopy, scanHi)
 
   // Early returns
   const { permission } = scanner
   if (!permission) return <SkeletonRows rows={2} />
 
   // Render logic
+  const copy = { ...ask, ...words }
   const card = permission.granted
     ? {
         icon: CameraOff,
@@ -44,7 +51,7 @@ export default function ScanAsk({ scanner, onType }: ScanAskProps) {
   return (
     <>
       <EmptyCard {...card} />
-      <PillButton label={type} tone="light" onPress={onType} />
+      {onType ? <PillButton label={type} tone="light" onPress={onType} /> : null}
     </>
   )
 }

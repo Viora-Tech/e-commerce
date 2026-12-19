@@ -8,9 +8,13 @@ import { useAppActive } from './use-app-active'
 /**
  * The camera side of the scanner: its permission, whether it runs (only while this screen is in
  * front and the app is open), the torch, and one read per label. `onCode` gets the clean code, or
- * null for a code that cannot be a product's.
+ * null for a code that cannot be a product's. `every` hands over every read at once, for a list of
+ * boxes scanned one after another: the caller tells a label still in view from a new one.
  */
-export function useScanner(onCode: (code: string | null) => void) {
+export function useScanner(
+  onCode: (code: string | null) => void,
+  { every = false }: { every?: boolean } = {},
+) {
   const [permission, request, refresh] = useCameraPermissions()
   const focused = useIsFocused()
   const active = useAppActive()
@@ -25,6 +29,10 @@ export function useScanner(onCode: (code: string | null) => void) {
 
   const handleScanned = ({ data }: BarcodeScanningResult) => {
     const code = cleanCode(data)
+    if (every) {
+      onCode(code ?? data)
+      return
+    }
     const seen = seeCode(gate.current, code ?? data, Date.now())
     gate.current = seen.gate
     if (!seen.read) return
