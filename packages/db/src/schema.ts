@@ -135,6 +135,8 @@ export const product = pgTable(
     featured: boolean('featured').notNull().default(false),
     /** Sold as a gift card: digital, never shipped or taxed at sale; paid lines issue a card by email. */
     isGiftCard: boolean('is_gift_card').notNull().default(false),
+    /** Every unit carries its own serial number (0310, serial-schema.ts). Off: nothing changes. */
+    trackSerials: boolean('track_serials').notNull().default(false),
     /**
      * System-generated fixture, e.g. the ₹1 "Payment test" product created by the payments
      * setup wizard. Fetchable directly by id/handle for its own flow (test checkout), but

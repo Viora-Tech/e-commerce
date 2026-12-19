@@ -34,6 +34,7 @@ export default defineConfig({
     './src/quantity-breaks-schema.ts',
     './src/returns-schema.ts',
     './src/search-console-schema.ts',
+    './src/serial-schema.ts',
     './src/shopper-login-schema.ts',
     './src/store-activity-schema.ts',
     './src/store-credit-schema.ts',

@@ -2059,6 +2059,13 @@
       "when": 1798930000000,
       "tag": "0309_checkout_address_step",
       "breakpoints": true
+    },
+    {
+      "idx": 294,
+      "version": "7",
+      "when": 1798940000000,
+      "tag": "0310_serial_numbers",
+      "breakpoints": true
     }
   ]
 }

@@ -302,6 +302,8 @@ export const STOREFRONT_CACHE_EXEMPT: Record<string, string> = {
   search_console_row: ADMIN,
   sender_email: ADMIN,
   seo_weekly_snapshot: ADMIN,
+  serial_event: ADMIN,
+  serial_unit: ADMIN,
   shipment: SHOPPER,
   shipment_manifest: ADMIN,
   shipment_shared_order: SHOPPER,
