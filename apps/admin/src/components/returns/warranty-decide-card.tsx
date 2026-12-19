@@ -39,6 +39,9 @@ const CHOICES: Record<'fault' | 'no_fault' | 'not_covered', readonly Choice[]> =
   not_covered: ['repair', 'back', 'decline'],
 }
 
+const firstChoice = (result: keyof typeof CHOICES, canReplace: boolean): Choice =>
+  result === 'fault' && !canReplace ? 'repair' : (CHOICES[result][0] ?? 'back')
+
 /** After the test: what the customer gets. The money choices open the shared refund form. */
 export default function WarrantyDecideCard({
   detail: r,
@@ -50,15 +53,35 @@ export default function WarrantyDecideCard({
   const { decide: copy } = useCopy(warrantyDetailContent)
   const exchangeCopy = useCopy(exchangeDetailContent)
   const fmt = useFormat()
-  const result = r.testResult ?? 'fault'
   const [choice, setChoice] = useState<Choice>(() =>
-    result === 'fault' && !warranty.canReplace ? 'repair' : (CHOICES[result][0] ?? 'back'),
+    firstChoice(r.testResult ?? 'fault', warranty.canReplace),
   )
   const [price, setPrice] = useState('')
   const [dialog, setDialog] = useState<'decline' | 'back' | null>(null)
   const { busy, act } = useReturnAction(onChanged)
 
-  // Helpers
+  // Event handlers
+  const handleConfirm = () => {
+    if (choice === 'decline' || choice === 'back') {
+      setDialog(choice)
+      return
+    }
+    void act(async () => {
+      if (choice === 'replace') {
+        const made = await api.aftercare.sendNewItem({ id: r.id })
+        return exchangeCopy.send.done(made.orderNumber)
+      }
+      await api.aftercare.repair({ id: r.id, pricePaise: pricePaise ?? 0 })
+      return copy.repairStarted
+    })
+  }
+  const handleDone = () => {
+    setDialog(null)
+    onChanged()
+  }
+
+  // Render logic
+  const result = r.testResult ?? 'fault'
   const paid = result === 'not_covered'
   const pricePaise = paid ? parseRupees(price) : 0
   const worth = fmt.money(r.suggestedRefundPaise ?? 0)
@@ -97,28 +120,6 @@ export default function WarrantyDecideCard({
       ? ['replace']
       : CHOICES[result].filter((k) => k !== 'refund' || r.refundablePaise > 0)
   const money = choice === 'credit' || choice === 'refund'
-
-  // Event handlers
-  const handleConfirm = () => {
-    if (choice === 'decline' || choice === 'back') {
-      setDialog(choice)
-      return
-    }
-    void act(async () => {
-      if (choice === 'replace') {
-        const made = await api.aftercare.sendNewItem({ id: r.id })
-        return exchangeCopy.send.done(made.orderNumber)
-      }
-      await api.aftercare.repair({ id: r.id, pricePaise: pricePaise ?? 0 })
-      return copy.repairStarted
-    })
-  }
-  const handleDone = () => {
-    setDialog(null)
-    onChanged()
-  }
-
-  // Render logic
   const label = choice === 'repair' && paid ? copy.buttons.repairPaid : copy.buttons[choice]
 
   return (

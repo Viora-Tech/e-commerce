@@ -22,11 +22,13 @@ export default function ExchangeSettingsCard({ policy, onPatch }: ExchangeSettin
   const shared = useCopy(aftercareSettingsContent)
 
   // Helpers
-  const copy = shared.exchange
-  const rules = policy.exchange
-  const patch = (p: Partial<ReturnPolicy['exchange']>) => onPatch({ exchange: { ...rules, ...p } })
+  const patch = (p: Partial<ReturnPolicy['exchange']>) =>
+    onPatch({ exchange: { ...policy.exchange, ...p } })
 
   // Render logic
+  const copy = shared.exchange
+  const rules = policy.exchange
+
   return (
     <DataCard
       title={copy.title}

@@ -35,7 +35,7 @@ export default function RejectDialog({
   onDone,
 }: RejectDialogProps) {
   // Hooks
-  const copy = { ...useCopy(returnDetailContent.rejectDialog), ...words }
+  const ownWords = useCopy(returnDetailContent.rejectDialog)
   const returnDetailCopy = useCopy(returnDetailContent)
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
@@ -56,6 +56,9 @@ export default function RejectDialog({
       setBusy(false)
     }
   }
+
+  // Render logic
+  const copy = { ...ownWords, ...words }
 
   return (
     <Dialog open={open} onOpenChange={(o) => (!o ? onClose() : undefined)}>

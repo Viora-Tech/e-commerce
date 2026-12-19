@@ -58,9 +58,6 @@ export default function WarrantyForm({
   const [back, setBack] = useState<SendBack>({ pickup: 'courier', addressId: null })
   const [error, setError] = useState<string | null>(null)
 
-  // Helpers
-  const askSerial = lines.find((l) => l.id === lineId)?.askSerial ?? false
-
   // Event handlers
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -85,6 +82,8 @@ export default function WarrantyForm({
   }
 
   // Render logic
+  const askSerial = lines.find((l) => l.id === lineId)?.askSerial ?? false
+
   return (
     <form onSubmit={handleSubmit} className="flex max-w-[40rem] flex-col gap-4 sm:gap-6">
       <AftercareHead orderNumber={orderNumber} title={copy.title} intro={copy.intro} />

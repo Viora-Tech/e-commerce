@@ -19,7 +19,7 @@ const pct = (n: number, total: number) => (total > 0 ? Math.round((n / total) * 
  */
 export default function AddressStepStops({ stops }: AddressStepStopsProps) {
   // Hooks
-  const copy = useCopy(analyticsDashboardContent).addressStops
+  const { addressStops: copy } = useCopy(analyticsDashboardContent)
   const fmt = useFormat()
 
   // Render logic

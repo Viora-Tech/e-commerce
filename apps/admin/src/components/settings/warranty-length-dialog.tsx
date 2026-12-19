@@ -51,15 +51,6 @@ export default function WarrantyLengthDialog({
   const [unit, setUnit] = useState<Unit>(rule ? (rule.unit ?? 'none') : 'months')
   const [askSerial, setAskSerial] = useState(rule?.askSerial ?? true)
 
-  // Helpers
-  const copy = content.dialog
-  const typed = Number(length)
-  const lengthOk =
-    unit === 'none' || (Number.isInteger(typed) && typed >= 1 && typed <= WARRANTY_LENGTH_MAX)
-  const ready = lengthOk && (kind === 'brand' ? brand !== '' : productId !== null)
-  // A brand no product carries any more still shows, so an old rule can be read and changed.
-  const brandOptions = brand && !brands.includes(brand) ? [brand, ...brands] : brands
-
   // Event handlers
   const handleSubmit = async () => {
     try {
@@ -80,6 +71,14 @@ export default function WarrantyLengthDialog({
   }
 
   // Render logic
+  const copy = content.dialog
+  const typed = Number(length)
+  const lengthOk =
+    unit === 'none' || (Number.isInteger(typed) && typed >= 1 && typed <= WARRANTY_LENGTH_MAX)
+  const ready = lengthOk && (kind === 'brand' ? brand !== '' : productId !== null)
+  // A brand no product carries any more still shows, so an old rule can be read and changed.
+  const brandOptions = brand && !brands.includes(brand) ? [brand, ...brands] : brands
+
   return (
     <FormDialog
       open

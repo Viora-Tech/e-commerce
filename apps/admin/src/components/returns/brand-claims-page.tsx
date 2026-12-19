@@ -27,18 +27,6 @@ export default function BrandClaimsPage() {
   const [answering, setAnswering] = useState<WaitingBrandClaim | null>(null)
   const { data, failed, loading, retry } = useLoad(() => api.aftercare.listBrandClaims())
 
-  // Helpers
-  const copy = content.page
-  const now = new Date()
-  const all = data ?? []
-  const asked = query.trim().replace(/^#/, '').toLowerCase()
-  const found = all.filter((r) =>
-    [r.label, String(r.orderNumber), r.item, r.variantTitle ?? '', r.brand, r.serialNumber ?? '']
-      .join(' ')
-      .toLowerCase()
-      .includes(asked),
-  )
-
   // Event handlers
   const handleQuery = (next: string) => {
     setQuery(next)
@@ -54,6 +42,16 @@ export default function BrandClaimsPage() {
   }
 
   // Render logic
+  const copy = content.page
+  const now = new Date()
+  const all = data ?? []
+  const asked = query.trim().replace(/^#/, '').toLowerCase()
+  const found = all.filter((r) =>
+    [r.label, String(r.orderNumber), r.item, r.variantTitle ?? '', r.brand, r.serialNumber ?? '']
+      .join(' ')
+      .toLowerCase()
+      .includes(asked),
+  )
   const late = all.filter((r) => daysBetween(r.sentAt, now) > LATE_DAYS).length
 
   return (

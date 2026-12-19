@@ -31,15 +31,20 @@ const GROUP = 'flex flex-col gap-4 border-t border-hairline pt-5'
 export default function WarrantySettingsCard({ policy, onPatch }: WarrantySettingsCardProps) {
   // Hooks
   const { warranty: copy } = useCopy(aftercareSettingsContent)
-  const on = policy.warranty.enabled
   // The count is a hint: a failed read only leaves it out.
-  const { data } = useLoad(async () => (on ? api.aftercare.listWarrantyRules() : null), [on])
+  const { data } = useLoad(
+    async () => (policy.warranty.enabled ? api.aftercare.listWarrantyRules() : null),
+    [policy.warranty.enabled],
+  )
 
   // Helpers
-  const rules = policy.warranty
-  const patch = (p: Partial<ReturnPolicy['warranty']>) => onPatch({ warranty: { ...rules, ...p } })
+  const patch = (p: Partial<ReturnPolicy['warranty']>) =>
+    onPatch({ warranty: { ...policy.warranty, ...p } })
 
   // Render logic
+  const rules = policy.warranty
+  const on = rules.enabled
+
   return (
     <DataCard
       title={copy.title}

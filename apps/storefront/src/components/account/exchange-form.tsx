@@ -71,11 +71,6 @@ export default function ExchangeForm({
   const [error, setError] = useState<string | null>(null)
   const [soldOut, setSoldOut] = useState<string | null>(null)
 
-  // Helpers
-  const line = lines.find((l) => l.lineId === lineId)
-  const wanted = line ? pickedVariant(line.variants, picked) : null
-  const ready = canSwapTo(wanted, gone)
-
   // Event handlers
   const handleLine = (l: ExchangeLine) => {
     setLineId(l.lineId)
@@ -108,9 +103,12 @@ export default function ExchangeForm({
   }
 
   // Early returns
+  const line = lines.find((l) => l.lineId === lineId)
   if (!line) return null
 
   // Render logic
+  const wanted = pickedVariant(line.variants, picked)
+  const ready = canSwapTo(wanted, gone)
   const money = [
     [copy.difference, formatPaise(0)],
     [copy.fee, feePaise > 0 ? formatPaise(feePaise) : copy.free],

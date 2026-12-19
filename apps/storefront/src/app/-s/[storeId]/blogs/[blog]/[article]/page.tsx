@@ -60,6 +60,10 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   }
 }
 
+/** The article before or after this one, as a link. */
+const near = (blogPath: string, other: { handle: string; title: string } | null) =>
+  other ? { href: `${blogPath}/${other.handle}`, title: other.title } : null
+
 export default async function ArticlePage({ params, searchParams }: Params) {
   const { storeId, blog: blogHandle, article: handle } = await params
   const view = (await searchParams)?.view
@@ -95,9 +99,6 @@ export default async function ArticlePage({ params, searchParams }: Params) {
       ]),
     ],
   }
-
-  const near = (other: { handle: string; title: string } | null) =>
-    other ? { href: `${blogPath}/${other.handle}`, title: other.title } : null
 
   const main = (
     <div className="page-width">
@@ -171,8 +172,8 @@ export default async function ArticlePage({ params, searchParams }: Params) {
       blogTitle: blog.title,
       blogPath,
       tags: post.tags,
-      previous: near(post.previous),
-      next: near(post.next),
+      previous: near(blogPath, post.previous),
+      next: near(blogPath, post.next),
     },
   })
 }

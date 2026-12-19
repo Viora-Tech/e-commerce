@@ -39,10 +39,6 @@ export default function ExchangeNextStep({
   const [receiving, setReceiving] = useState(false)
   const { busy, act } = useReturnAction(onChanged)
 
-  // Helpers
-  const can = returnActions(r)
-  const offer = r.status === 'requested' ? r.offer : null
-
   // Event handlers
   const handleAnswer = (yes: boolean) =>
     act(async () => {
@@ -57,6 +53,8 @@ export default function ExchangeNextStep({
   }
 
   // Early returns
+  const can = returnActions(r)
+  const offer = r.status === 'requested' ? r.offer : null
   if (offer && !changing) {
     const what =
       offer.choice === 'variant'

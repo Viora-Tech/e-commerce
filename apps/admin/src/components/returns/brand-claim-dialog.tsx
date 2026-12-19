@@ -42,9 +42,6 @@ export default function BrandClaimDialog({
   const [number, setNumber] = useState(claimNumber ?? '')
   const { busy, act } = useReturnAction(onSaved)
 
-  // Helpers
-  const paise = parseRupees(amount)
-
   // Event handlers
   const handleSubmit = async () => {
     await act(async () => {
@@ -57,6 +54,9 @@ export default function BrandClaimDialog({
       return copy.saved
     })
   }
+
+  // Render logic
+  const paise = parseRupees(amount)
 
   return (
     <FormDialog

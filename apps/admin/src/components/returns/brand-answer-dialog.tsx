@@ -45,10 +45,6 @@ export default function BrandAnswerDialog({
   const [reason, setReason] = useState('')
   const { busy, act } = useReturnAction(onSaved)
 
-  // Helpers
-  const copy = content.answerDialog
-  const paise = parseRupees(credit)
-
   // Event handlers
   const handleSubmit = async () => {
     await act(async () => {
@@ -61,6 +57,10 @@ export default function BrandAnswerDialog({
       return content.sendDialog.saved
     })
   }
+
+  // Render logic
+  const copy = content.answerDialog
+  const paise = parseRupees(credit)
 
   return (
     <FormDialog

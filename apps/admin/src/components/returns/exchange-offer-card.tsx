@@ -27,6 +27,7 @@ type Choice = 'variant' | 'wait' | 'store_credit' | 'refund'
 type Variant = NonNullable<ExchangeSide['choices']>['variants'][number]
 
 const canOffer = (v: Variant) => !v.current && !v.soldOut
+const firstOffer = (e: ExchangeSide) => e.choices?.variants.find(canOffer)
 
 /** The wanted size has gone: offer another one, waiting for stock, store credit or a refund. */
 export default function ExchangeOfferCard({
@@ -35,35 +36,16 @@ export default function ExchangeOfferCard({
   onChanged,
 }: ExchangeOfferCardProps) {
   // Hooks
-  const content = useCopy(exchangeDetailContent)
+  const { soldOut: copy, offer: offerCopy, reject } = useCopy(exchangeDetailContent)
   const fmt = useFormat()
-  const variants = exchange.choices?.variants ?? []
-  const [choice, setChoice] = useState<Choice>(variants.some(canOffer) ? 'variant' : 'wait')
+  const [choice, setChoice] = useState<Choice>(firstOffer(exchange) ? 'variant' : 'wait')
   const [variantId, setVariantId] = useState<string | null>(
-    () => variants.find(canOffer)?.variantId ?? null,
+    () => firstOffer(exchange)?.variantId ?? null,
   )
   const [declining, setDeclining] = useState(false)
   const { busy, act } = useReturnAction(onChanged)
 
   // Helpers
-  const copy = content.soldOut
-
-  // Event handlers
-  const handleSend = () =>
-    act(async () => {
-      await api.aftercare.offer({
-        id: r.id,
-        choice,
-        ...(choice === 'variant' && variantId ? { variantId } : {}),
-      })
-      return copy.sent
-    })
-
-  // Render logic
-  const picked = variants.find((v) => v.variantId === variantId)
-  const product = exchange.lines[0]?.title ?? ''
-  const offered =
-    choice === 'variant' ? variantName(picked?.title, product) : content.offer.what[choice]
   const tile = (key: Choice, icon: IconComponent, label: string, hint: string) => (
     <ChoiceCard
       layout="row"
@@ -83,6 +65,24 @@ export default function ExchangeOfferCard({
         : v.free === null
           ? copy.freeUnknown
           : copy.free(v.free)
+
+  // Event handlers
+  const handleSend = () =>
+    act(async () => {
+      await api.aftercare.offer({
+        id: r.id,
+        choice,
+        ...(choice === 'variant' && variantId ? { variantId } : {}),
+      })
+      return copy.sent
+    })
+
+  // Render logic
+  const variants = exchange.choices?.variants ?? []
+  const picked = variants.find((v) => v.variantId === variantId)
+  const product = exchange.lines[0]?.title ?? ''
+  const offered =
+    choice === 'variant' ? variantName(picked?.title, product) : offerCopy.what[choice]
 
   return (
     <>
@@ -143,7 +143,7 @@ export default function ExchangeOfferCard({
       </DataCard>
       <RejectDialog
         returnId={r.id}
-        words={content.reject}
+        words={reject}
         open={declining}
         onClose={() => setDeclining(false)}
         onDone={onChanged}

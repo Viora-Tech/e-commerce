@@ -47,8 +47,7 @@ export default async function AccountRequestPage({ params, searchParams }: Reque
   })
   if (!data) notFound()
   const { order, row, timeZone } = data
-  const date = (d: Date) => formatAccountDate(d, timeZone)
-  const now = requestNow(row, date)
+  const now = requestNow(row, (d) => formatAccountDate(d, timeZone))
   const declined = row.status === 'rejected'
   const button = `${CK_BUTTON_SECONDARY} h-13! w-full`
 
@@ -79,7 +78,11 @@ export default async function AccountRequestPage({ params, searchParams }: Reque
           requestId={row.id}
           orderNumber={order.number}
           offer={row.offer}
-          expected={row.offer.expectedOn ? date(new Date(row.offer.expectedOn)) : null}
+          expected={
+            row.offer.expectedOn
+              ? formatAccountDate(new Date(row.offer.expectedOn), timeZone)
+              : null
+          }
         />
       ) : null}
       <RequestSteps request={row} timeZone={timeZone} />
