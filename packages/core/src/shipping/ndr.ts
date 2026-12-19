@@ -2,7 +2,9 @@ import { shipment } from '@commerce/db'
 import type { NdrAction, ShippingProvider, Tracking } from '@commerce/shipping'
 import { and, eq, inArray } from 'drizzle-orm'
 import type { StoreContext } from '../context'
+import { CommerceError } from '../errors'
 import { insertOutboxEvent } from '../outbox/write'
+import { lockCourierRequest } from './courier-lock'
 import type { ShipmentRow } from './shipments'
 
 /** Shipments the courier flagged as an undelivered-delivery-attempt, waiting on the merchant. */
@@ -37,6 +39,9 @@ export async function raiseNdr(
  * Tell the courier what to do about an undelivered attempt: try again, use a
  * new address, or send it back. The shipment moves to `action_taken`; the
  * next tracking scan (poll or webhook) resolves it once the courier acts.
+ *
+ * Pressed twice at once, the courier is asked once: the second press waits, then takes the same
+ * answer as done. A different one (or another new address) is refused, never dropped silently.
  */
 export async function applyNdrAction(
   ctx: StoreContext,
@@ -53,8 +58,22 @@ export async function applyNdrAction(
   if (!provider.ndrAction) {
     throw new Error(`${provider.id} does not support NDR actions through this app.`)
   }
-  const [row] = await ctx.tx.select().from(shipment).where(eq(shipment.id, shipmentId))
-  if (!row) throw new Error('shipment not found')
+  const read = () => ctx.tx.select().from(shipment).where(eq(shipment.id, shipmentId))
+  const [seen] = await read()
+  await lockCourierRequest(ctx, `parcel:${shipmentId}`)
+  const [row] = await read()
+  if (!seen || !row) throw new Error('shipment not found')
+  const answeredMeanwhile =
+    row.ndrActionAt?.getTime() !== seen.ndrActionAt?.getTime() ||
+    (row.status === 'rto' && seen.status !== 'rto')
+  if (answeredMeanwhile && row.ndrStatus === 'action_taken') {
+    if (action === row.ndrAction && action !== 'change_address') return row
+    throw new CommerceError(
+      'SHIPMENT_ACTION_REFUSED',
+      'Someone just answered this failed delivery. Refresh the page to see what was sent to the courier.',
+      { storeId: ctx.storeId },
+    )
+  }
 
   const result = await provider.ndrAction({ waybill: row.waybill, action, ...input })
 

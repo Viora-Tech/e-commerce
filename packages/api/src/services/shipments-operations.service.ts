@@ -101,7 +101,10 @@ export async function schedulePickupForStore(
     })
   }
   const pickups = []
-  for (const group of groups.values()) {
+  // Always in the same courier order: each one is locked while it is asked (`lockCourierRequest`),
+  // and two requests taking the locks in opposite orders would block each other.
+  const ordered = [...groups.values()].sort((a, b) => a.providerId.localeCompare(b.providerId))
+  for (const group of ordered) {
     const provider = providers.find((p) => p.id === group.providerId)
     if (!provider) continue
     pickups.push(
