@@ -1,5 +1,7 @@
 import { useLocale } from './locale'
 
+export { fill } from './fill'
+
 /** A translation of an English copy object: the same keys, any of them may be left out. */
 export type Overlay<T> = { [K in keyof T]?: T[K] extends string ? string : Overlay<T[K]> }
 
@@ -20,9 +22,4 @@ function merge<T>(base: T, overlay: Overlay<T> | undefined): T {
 export function useCopy<T>(en: T, hi?: Overlay<T>): T {
   const locale = useLocale()
   return locale === 'hi' ? merge(en, hi) : en
-}
-
-/** Fills `{name}` slots: fill('{n} to ship', { n: 6 }) -> "6 to ship". */
-export function fill(template: string, vars: Record<string, string | number>): string {
-  return template.replace(/\{(\w+)\}/g, (_, key: string) => String(vars[key] ?? ''))
 }

@@ -11,7 +11,6 @@ export const commonCopy = {
   customers: 'Customers',
   customersBody: 'Customer lists and profiles come to the app next.',
   products: 'Products',
-  productsBody: 'Price, stock and photo edits come to the app next.',
   search: 'Search',
   searchBody: 'Search across orders, products and customers comes next.',
   back: 'Back',

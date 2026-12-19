@@ -1,7 +1,8 @@
 # Koomerce merchant app (Expo)
 
 The store owner's phone app for iPhone and Android: Home, Orders (list and read-only order page),
-store switcher, Store tab. Products, Search and Customers show "Coming soon" for now. Design:
+store switcher, Store tab, Products (list, product page, add stock by barcode or SKU). Search and
+Customers show "Coming soon" for now. Design:
 Figma admin file, page "Mobile app · Merchant", the V2 set.
 
 Stack: Expo + expo-router (routes in `src/app`), NativeWind (Tailwind classes), TanStack Query,
