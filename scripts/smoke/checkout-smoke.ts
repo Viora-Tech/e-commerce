@@ -115,6 +115,8 @@ async function runViewport(browser: Browser, viewport: Viewport): Promise<void> 
   const crashes: string[] = []
   page.on('pageerror', (e) => crashes.push(`page error: ${oneLine(e.message, 140)}`))
   page.on('response', (r) => {
+    // Cloudflare answers a browser's early prefetch of an uncached page with 503; the click works.
+    if (r.request().headers()['sec-purpose']?.includes('prefetch')) return
     if (r.status() >= 500 && r.url().startsWith(base)) {
       crashes.push(`${r.status()} ${r.url().slice(base.length) || '/'}`)
     }
@@ -264,7 +266,7 @@ async function runViewport(browser: Browser, viewport: Viewport): Promise<void> 
       .first()
       .click()
     await page.waitForURL(/\/checkout/)
-    await page.getByLabel('PIN code').waitFor()
+    await page.locator('#checkout-section-contact').waitFor()
     return new URL(page.url()).pathname
   })
 
@@ -277,11 +279,22 @@ async function runViewport(browser: Browser, viewport: Viewport): Promise<void> 
       .getByLabel(/^Email/)
       .first()
       .fill(EMAIL)
+    // Enter goes on to Address, as "Go" on a phone keyboard does.
+    await page.keyboard.press('Enter')
+    await page.getByLabel('PIN code').waitFor()
     return offered ? 'chose "Check out as guest"' : 'guest fields shown directly'
   })
 
   for (const [index, address] of ADDRESSES.entries()) {
     await step(`delivery to ${address.pincode}`, async () => {
+      if (index > 0) {
+        await page
+          .getByRole('button', { name: /back to address/i })
+          .filter({ visible: true })
+          .first()
+          .click()
+        await page.getByLabel('PIN code').waitFor()
+      }
       await page.getByLabel('PIN code').fill(address.pincode)
       await page.getByLabel('PIN code').blur()
       await page.waitForTimeout(1_500)
@@ -290,12 +303,19 @@ async function runViewport(browser: Browser, viewport: Viewport): Promise<void> 
         await page.getByLabel(/House number/).fill('Test street 1')
         await page.getByLabel(/House number/).blur()
       }
-      const city = await page.getByLabel('City').inputValue()
-      if (!city) fail(`PIN ${address.pincode} did not fill the city`)
-      const state = await page.getByLabel('State').inputValue()
-      if (state !== address.stateCode) {
-        fail(`PIN ${address.pincode} set state "${state}", expected ${address.stateName}`)
+      const deadline = Date.now() + 10_000
+      let city = await page.getByLabel('City').inputValue()
+      while (!city && Date.now() < deadline) {
+        await page.waitForTimeout(300)
+        city = await page.getByLabel('City').inputValue()
       }
+      if (!city) fail(`PIN ${address.pincode} did not fill the city`)
+      const typed = oneLine(await page.locator('#checkout-section-address').innerText(), 2_000)
+      if (!typed.includes(address.stateName)) {
+        fail(`PIN ${address.pincode} did not set the state to ${address.stateName}`)
+      }
+      await page.getByLabel(/House number/).press('Enter')
+      await page.waitForURL(/step=delivery/)
       const text = await settledDelivery(page)
       const refused = text.match(NO_SHIP)?.[0]
       if (refused) fail(`Shipping says "${refused}"`)
@@ -316,6 +336,12 @@ async function runViewport(browser: Browser, viewport: Viewport): Promise<void> 
   }
 
   await step('payment lists a method', async () => {
+    await page
+      .getByRole('button', { name: /continue to payment/i })
+      .filter({ visible: true })
+      .first()
+      .click()
+    await page.waitForURL(/step=payment/)
     const methods = page.locator('input[name="payment"]')
     await methods.first().waitFor({ state: 'attached' })
     const count = await methods.count()
