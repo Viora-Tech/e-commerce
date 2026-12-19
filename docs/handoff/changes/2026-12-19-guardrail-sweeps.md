@@ -13,7 +13,7 @@ file and `env.production.example` now pass them. The older `GSC_GOOGLE_*` names 
 - Wallet procedures: `packages/api/src/routers/shipments-wallets.ts` (same `shipments.*` paths).
 - GST queue order checks: `packages/plugin-gst-invoices/src/queue-order-checks.ts`, re-exported by `queue.ts`.
 - Social's select: `apps/admin/src/components/apps/shared/choice-select.tsx`; Affiliates wraps it at full width.
-- Exports nobody imports are private now, and eight with no use at all are deleted.
+- Exports nobody imports are private now, and nine with no use at all are deleted.
 - Social app errors and `TooComplex` extend `CommerceError`.
 - The name "Koomerce" comes from `siteConfig` in admin copy, notes and GST messages. Order timeline
   notes are still stored as plain text, so old notes keep the old wording after a rename.
