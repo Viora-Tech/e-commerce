@@ -53,6 +53,13 @@ export default function RootNavigator() {
           <Stack.Screen name="inbox" />
           <Stack.Screen name="chat/[id]" />
           <Stack.Screen name="order-alerts" />
+          <Stack.Screen name="returns" />
+          <Stack.Screen name="return/[id]" />
+          <Stack.Screen name="analytics" />
+          <Stack.Screen name="live" />
+          <Stack.Screen name="discounts" />
+          <Stack.Screen name="notifications" />
+          <Stack.Screen name="settings" />
         </Stack.Protected>
         <Stack.Protected guard={status === 'signedOut'}>
           <Stack.Screen name="sign-in" options={SWAP} />

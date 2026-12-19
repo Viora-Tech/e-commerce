@@ -42,10 +42,11 @@ export function useOrderTabCounts() {
 }
 
 /** One order with its lines, payments, shipment and the customer's order count. */
-export function useOrder(id: string) {
+export function useOrder(id: string, enabled = true) {
   return useQuery({
     queryKey: ['orders', 'get', id],
     queryFn: () => api.orders.get({ id }),
+    enabled,
   })
 }
 

@@ -30,7 +30,7 @@ export default function ReturnResultRow({ item }: ReturnResultRowProps) {
   const router = useRouter()
 
   // Event handlers
-  const handlePress = () => router.push({ pathname: '/order/[id]', params: { id: item.orderId } })
+  const handlePress = () => router.push({ pathname: '/return/[id]', params: { id: item.id } })
 
   // Render logic
   const who = item.customerName ?? item.email

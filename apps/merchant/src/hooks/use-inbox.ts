@@ -8,6 +8,7 @@ import { chatKey } from '@/lib/outbox'
 import type { ChatPage, ConversationRow } from '@/lib/people-types'
 import { queryClient } from '@/lib/query-client'
 import { useAppActive } from './use-app-active'
+import { usePolling } from './use-polling'
 
 /** The Inbox tabs (Figma V2); there is no email channel in Inbox. */
 export type InboxTab = 'unread' | 'all' | 'whatsapp' | 'web'
@@ -24,13 +25,6 @@ const FILTERS = {
   whatsapp: { view: 'all', channel: 'whatsapp' },
   web: { view: 'all', channel: 'web' },
 } as const
-
-/** Polls only while this screen is in front and the app is open. */
-function usePolling(ms: number): number | false {
-  const focused = useIsFocused()
-  const active = useAppActive()
-  return focused && active ? ms : false
-}
 
 /** A dropped connection is asked again; a refusal (no access, not installed) stays a refusal. */
 const pollUnlessRefused = (error: Error | null, poll: number | false) =>

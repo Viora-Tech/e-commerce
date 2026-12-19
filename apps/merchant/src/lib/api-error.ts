@@ -14,3 +14,8 @@ export function isUnsure(err: unknown): boolean {
   const e = err as MaybeApiError
   return typeof e?.code !== 'string' || typeof e.status !== 'number' || e.status >= 500
 }
+
+/** The member's role may not read or do this; asking again does not help. */
+export function isForbidden(err: unknown): boolean {
+  return (err as MaybeApiError)?.code === 'FORBIDDEN'
+}

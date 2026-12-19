@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
+import HomeBell from '@/components/home-bell'
 import HomeTodayCard from '@/components/home-today-card'
 import HomeTodoCard from '@/components/home-todo-card'
 import NextStepCard from '@/components/next-step-card'
@@ -29,6 +30,7 @@ export default function HomeScreen() {
     await Promise.all([
       queryClient.refetchQueries({ queryKey: ['dashboard'] }),
       queryClient.refetchQueries({ queryKey: ['home'] }),
+      queryClient.refetchQueries({ queryKey: ['activity'], type: 'active' }),
     ])
     setRefreshing(false)
   }
@@ -51,7 +53,7 @@ export default function HomeScreen() {
 
   return (
     <Screen
-      header={<PageHeader eyebrow={eyebrow} title={greeting} />}
+      header={<PageHeader eyebrow={eyebrow} title={greeting} action={<HomeBell />} />}
       refreshing={refreshing}
       onRefresh={handleRefresh}
     >

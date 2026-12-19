@@ -18,6 +18,7 @@ export const storeCopy = {
     inbox: 'Inbox',
     customers: 'Customers',
     shipments: 'Shipments',
+    returns: 'Returns',
     analytics: 'Analytics',
     discounts: 'Discounts',
     onlineStore: 'Online store',

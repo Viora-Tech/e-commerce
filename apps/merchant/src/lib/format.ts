@@ -1,4 +1,4 @@
-import { formatInZone, startOfDay, wallClock } from '@commerce/dates'
+import { dayStart, formatInZone, startOfDay, wallClock } from '@commerce/dates'
 import { formatMoney, formatNumber } from '@commerce/money'
 
 /** Paise as rupees, e.g. 449900 -> "₹4,499". */
@@ -75,4 +75,11 @@ export function ordinal(n: number): string {
 /** The hour now in the store's zone, 0-23, for "Good morning". */
 export function istHour(at: Date = new Date()): number {
   return Number(formatInZone(at, { hour: 'numeric', hourCycle: 'h23' })) % 24
+}
+
+/** A chart bar's time in words: "2 pm" for an hour, "14 Dec" for a day. */
+export function barWhen(bar: { key: string; kind: 'hour' | 'day' | 'week' }): string {
+  if (bar.kind !== 'hour') return shortDate(dayStart(bar.key))
+  const hour = Number(bar.key)
+  return `${hour % 12 || 12} ${hour < 12 ? 'am' : 'pm'}`
 }
