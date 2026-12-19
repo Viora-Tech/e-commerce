@@ -17,6 +17,33 @@ import { exportedValues, listFiles, loadSourceFile, parseImports, ROOT, toRel } 
 type AllowEntry = { file: string; names: string[]; reason: string }
 
 const ALLOWLIST: AllowEntry[] = [
+  {
+    file: 'packages/blocks/src/components/loyalty/loyalty-placements.tsx',
+    names: ['LoyaltyPlacements'],
+    reason:
+      'in use: loyalty-launcher.tsx loads it with a dynamic import, which the sweep does not follow',
+  },
+  {
+    file: 'packages/core/src/shipping/label-content-bounds.ts',
+    names: ['labelContentBounds'],
+    reason:
+      'in use: label-sheet.ts loads it with a dynamic import, which the sweep does not follow',
+  },
+  {
+    file: 'packages/core/src/order/sale-cost-backfill.ts',
+    names: ['backfillMissingSaleCosts'],
+    reason: 'in use: scripts/backfill-sale-costs.ts, run by hand',
+  },
+  {
+    file: 'packages/core/src/theme/waimers-blocks.ts',
+    names: ['waimersLook'],
+    reason: 'in use: scripts/waimers-native/seed-draft.ts, run by hand',
+  },
+  {
+    file: 'packages/db/src/auth-schema.ts',
+    names: ['mobileSession', 'mobileRefreshToken', 'mobilePush'],
+    reason: 'in use: the phone app sign-in and alerts read these tables through authSchema',
+  },
   // Used only by a test beside their own module (owner's yes, 19 Dec 2026). List each name; the
   // row must say which test. An export nothing uses at all does not belong here.
   {

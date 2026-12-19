@@ -20,6 +20,6 @@ sweep works, and no shipped code.
   fixes each. `brandColours` is used nowhere and can go.
 - In real use in a way the sweep does not follow: `LoyaltyPlacements` and `labelContentBounds`
   (dynamic import), `mobileSession`, `mobileRefreshToken` and `mobilePush` (through `authSchema`),
-  `backfillMissingSaleCosts` and `waimersLook` (scripts). These need rows of their own.
+  `backfillMissingSaleCosts` and `waimersLook` (scripts). The owner agreed to these 7 later the same day; they now have rows.
 
 If a listed export loses its test, its row still hides it: delete the row with the test.
