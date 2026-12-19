@@ -10,6 +10,7 @@ import { returnDetailContent, returnsContent } from '@/data/returns'
 import { useCopy } from '@/hooks/use-copy'
 import { formatWhen } from '@/lib/format-date'
 import { routes } from '@/lib/routes'
+import ClaimSerialNotice from './claim-serial-notice'
 import ReturnCustomerCard from './return-customer-card'
 import ReturnDecisionCard from './return-decision-card'
 import ReturnItemsCard from './return-items-card'
@@ -62,6 +63,7 @@ export default function ReturnView({ detail: r }: ReturnViewProps) {
       main={
         <>
           {rto ? <RtoCard detail={r} onChanged={refresh} /> : null}
+          {rto ? null : <ClaimSerialNotice returnId={r.id} serial={r.serialNumber} />}
           <ReturnItemsCard detail={r} />
           {rto ? null : <ReturnReasonCard detail={r} />}
           {can.resolve ? <ReturnResolveCard detail={r} onChanged={refresh} /> : null}

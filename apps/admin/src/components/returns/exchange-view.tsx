@@ -16,6 +16,7 @@ import AftercareGstCard from './aftercare-gst-card'
 import AftercarePeopleCards from './aftercare-people-cards'
 import AftercareProgressCard from './aftercare-progress-card'
 import { type AftercareDetail, type ExchangeSide, variantName } from './aftercare-types'
+import ClaimSerialNotice from './claim-serial-notice'
 import ExchangeNextStep from './exchange-next-step'
 import ExchangeOfferCard from './exchange-offer-card'
 import ExchangeParcelsCard from './exchange-parcels-card'
@@ -96,6 +97,7 @@ export default function ExchangeView({ detail: r, more, exchange }: ExchangeView
               </AlertDescription>
             </Alert>
           ) : null}
+          <ClaimSerialNotice returnId={r.id} serial={r.serialNumber} />
           <ExchangeSwapCard {...shared} exchange={exchange} />
           {offering ? (
             <ExchangeOfferCard detail={r} exchange={exchange} onChanged={handleChanged} />

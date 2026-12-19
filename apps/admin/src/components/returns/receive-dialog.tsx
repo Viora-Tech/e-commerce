@@ -13,9 +13,11 @@ import DialogFooter from '@/components/layout/dialog-footer'
 import DialogHeader from '@/components/layout/dialog-header'
 import { returnDetailContent } from '@/data/returns'
 import { useCopy } from '@/hooks/use-copy'
+import { useLoad } from '@/hooks/use-load'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
 import ChoiceList from './choice-list'
+import ReturnedSerialsField from './returned-serials-field'
 
 type Condition = 'good' | 'used' | 'damaged'
 
@@ -48,6 +50,12 @@ export default function ReceiveDialog({
   const [restock, setRestock] = useState(restockByDefault && !faulty)
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
+  const [serials, setSerials] = useState<string[]>([])
+  /* Asked only when more than one unit could have come back; a failed read asks nothing. */
+  const { data: sent } = useLoad(
+    async () => (open ? api.serials.getForReturn({ returnId }) : null),
+    [open, returnId],
+  )
 
   // Event handlers
   const handleCondition = (v: string) => {
@@ -65,6 +73,7 @@ export default function ReceiveDialog({
         condition,
         note: note.trim() || undefined,
         restock,
+        ...(serials.length > 0 ? { serials } : {}),
       })
       toast.success(copy.done)
       onDone()
@@ -92,6 +101,13 @@ export default function ReceiveDialog({
             { value: 'damaged', label: copy.damaged },
           ]}
         />
+        {sent?.mustPick ? (
+          <ReturnedSerialsField
+            serials={sent.units.map((u) => u.serial)}
+            picked={serials}
+            onChange={setSerials}
+          />
+        ) : null}
         <Field orientation="horizontal" className="items-start">
           <Checkbox
             id="receive-restock"

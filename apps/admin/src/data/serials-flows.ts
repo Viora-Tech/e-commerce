@@ -66,10 +66,12 @@ export const claimSerialContent = {
     none_recorded: 'No serial was recorded when this was packed',
     no_serial: 'No serial number on this request',
   } satisfies Partial<Record<ClaimResult, string>>,
+  /** Ours, but on the shelf, removed or returned: no order to name. */
+  noOrder: 'This serial is not with a customer',
   match: (serial: string, order: number) => `${serial} went out with order #${order}.`,
   otherOrder: (serial: string, order: number) => `We sent ${serial} with order #${order}.`,
   otherInStock: (serial: string) =>
-    `${serial} is one of our units, but it is not with a customer. Check the number again.`,
+    `${serial} is one of your units, but it was not sent with an order. Check the number again.`,
   notOurs: (serial: string) => `${serial} is not in your serial numbers.`,
   noneRecorded: (serial: string) =>
     `${serial} cannot be compared, because it was packed without one.`,
