@@ -91,6 +91,16 @@ export default function ReceiveDialog({
       [lineId]: { accepted: '', rejected: '', ...counts[lineId], [key]: value },
     })
 
+  const costNote = (lineId: string) => {
+    const line = costs?.lines.find((l) => l.lineId === lineId)
+    const next = costAfter(line, countOf(lineId).accepted)
+    if (next === null) return null
+    const before = line?.onHand && line.onHand > 0 ? line.currentCostPaise : null
+    return before === null
+      ? copy.costNew(fmt.money(next))
+      : copy.costChange(fmt.money(before), fmt.money(next))
+  }
+
   // Event handlers
   const handleOpenChange = (next: boolean) => {
     onOpenChange(next)
@@ -159,16 +169,6 @@ export default function ReceiveDialog({
 
   // Render logic
   const outstanding = outstandingLines(po)
-  const preview = new Map((costs?.lines ?? []).map((l) => [l.lineId, l]))
-  const costNote = (lineId: string) => {
-    const line = preview.get(lineId)
-    const next = costAfter(line, countOf(lineId).accepted)
-    if (next === null) return null
-    const before = line?.onHand && line.onHand > 0 ? line.currentCostPaise : null
-    return before === null
-      ? copy.costNew(fmt.money(next))
-      : copy.costChange(fmt.money(before), fmt.money(next))
-  }
   // Only an order with a product that tracks serials shows the serial rows.
   const tracks = outstanding.some((l) => l.trackSerials)
   const line = outstanding.find((l) => l.id === scanning)

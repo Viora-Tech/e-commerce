@@ -11,6 +11,8 @@ import DataCard from '@/components/layout/data-card'
 import Link from '@/components/layout/link'
 import StatusChip from '@/components/layout/status-chip'
 import ProductThumb from '@/components/products/product-thumb'
+import PackSerials from '@/components/serials/pack-serials'
+import { usePackScan } from '@/components/serials/use-pack-scan'
 import { orderStatusCardsContent } from '@/data/order-cards'
 import { orderDetailContent } from '@/data/order-detail'
 import { sharedParcelContent } from '@/data/shared-parcel'
@@ -63,6 +65,15 @@ export default function UnfulfilledCard({
   const [sameBox, setSameBox] = useState('')
   const [busy, setBusy] = useState(false)
 
+  const scan = usePackScan({
+    orderId: order.id,
+    enabled: fulfilling,
+    share: (id) => {
+      const left = unfulfilledLines(order).find((r) => r.line.id === id)?.remaining
+      return left && !unticked[id] ? (picks[id] ?? left) / left : 0
+    },
+  })
+
   // Helpers
   const quantityFor = (lineId: string, remaining: number) =>
     unticked[lineId] ? 0 : (picks[lineId] ?? remaining)
@@ -72,6 +83,7 @@ export default function UnfulfilledCard({
     setTracking(EMPTY_TRACKING)
     setNotify(true)
     setSameBox('')
+    scan.reset()
   }
 
   // Event handlers
@@ -103,6 +115,10 @@ export default function UnfulfilledCard({
       }))
       .filter((l) => l.quantity > 0)
     if (lines.length === 0) return
+    if (scan.problem) {
+      toast.error(scan.problem)
+      return
+    }
     setBusy(true)
     try {
       await api.orders.fulfil({
@@ -111,6 +127,7 @@ export default function UnfulfilledCard({
         // In another order's box: that parcel's courier and AWB, so no tracking of its own.
         ...(sameBox ? { sameBoxAs: sameBox } : trackingPayload(tracking)),
         notifyCustomer: notify,
+        serials: scan.payload(),
       })
       toast.success(copy.fulfilDialog.done)
       reset()
@@ -264,6 +281,8 @@ export default function UnfulfilledCard({
           })}
         </ul>
       </div>
+
+      <PackSerials scan={scan} />
 
       <SameBoxField orderId={order.id} value={sameBox} onChange={setSameBox} />
       {sameBox ? null : <TrackingFields value={tracking} onChange={setTracking} />}
