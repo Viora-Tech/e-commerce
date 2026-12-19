@@ -132,7 +132,6 @@ const ALLOWLIST: AllowEntry[] = [
     exact: true,
     reason: STOREFRONT_PAGE,
   },
-  { path: 'apps/storefront/src/app/-s/[storeId]/layout.tsx', exact: true, reason: STOREFRONT_PAGE },
   {
     path: 'apps/storefront/src/app/-s/[storeId]/llms.txt/route.ts',
     exact: true,
@@ -380,7 +379,6 @@ const ALLOWLIST: AllowEntry[] = [
   { path: 'packages/plugin-gst-invoices/src/order-edit.ts', exact: true, reason: PLUGIN },
   { path: 'packages/plugin-gst-invoices/src/parcels.ts', exact: true, reason: PLUGIN },
   { path: 'packages/plugin-gst-invoices/src/periods.ts', exact: true, reason: PLUGIN },
-  { path: 'packages/plugin-gst-invoices/src/plugin.ts', exact: true, reason: PLUGIN },
   { path: 'packages/plugin-gst-invoices/src/queue.ts', exact: true, reason: PLUGIN },
   { path: 'packages/plugin-gst-invoices/src/sales-register.ts', exact: true, reason: PLUGIN },
   { path: 'packages/plugin-gst-invoices/src/queue-status.ts', exact: true, reason: PLUGIN },

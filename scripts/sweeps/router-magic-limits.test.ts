@@ -40,11 +40,6 @@ const ALLOWLIST: AllowEntry[] = [
     reason: 'invoicing orders by hand is capped lower: each order is issued (numbered, PDF) inline',
   },
   {
-    site: 'packages/api/src/routers/gst-invoices.ts: page.max(1000)',
-    reason:
-      'invoice register paging stops earlier than lists; fold into PAGE_MAX in a behaviour change',
-  },
-  {
     site: 'packages/api/src/routers/gst-invoices-selection.ts: q.max(100)',
     reason:
       'invoice search box is shorter than SEARCH_MAX; fold into SEARCH_MAX in a behaviour change',

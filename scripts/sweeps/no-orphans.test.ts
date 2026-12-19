@@ -132,11 +132,6 @@ const ALLOWLIST: AllowEntry[] = [
     reason: 'used by ledgerCsv in the module and asserted directly by csv-injection.test.ts',
   },
   {
-    file: 'packages/core/src/catalog/variants.ts',
-    names: ['priceRange'],
-    reason: 'used in the module and asserted directly by variants.test.ts',
-  },
-  {
     file: 'packages/core/src/order/draft-reserve.ts',
     names: ['DraftHoldInPast'],
     reason: 'error class: callers read its code, drafts.test.ts asserts the class',
@@ -145,12 +140,6 @@ const ALLOWLIST: AllowEntry[] = [
     file: 'packages/core/src/order/staff-hold.ts',
     names: ['OrderNotHoldable'],
     reason: 'error class: callers read its code, staff-hold.test.ts asserts the class',
-  },
-  {
-    file: 'packages/money/src/presentment.ts',
-    names: ['presentmentLineMinor', 'presentmentCartMinor'],
-    reason:
-      'the cart sums behind formatPresentmentLine / formatPresentmentCart, exported for presentment-cart.test.ts',
   },
   {
     file: 'packages/api/src/services/ai/answer-table.ts',
@@ -166,11 +155,6 @@ const ALLOWLIST: AllowEntry[] = [
     file: 'packages/core/src/discounts/combo.ts',
     names: ['comboSaving'],
     reason: "one combo's saving, behind the combo deal discount; exported for combo.test.ts",
-  },
-  {
-    file: 'packages/core/src/discounts/eligibility.ts',
-    names: ['orderPhoneForms'],
-    reason: 'the phone spellings the first-order check matches; exported for first-time.test.ts',
   },
   {
     file: 'packages/core/src/discovery/boosts.ts',
@@ -389,7 +373,7 @@ const ALLOWLIST: AllowEntry[] = [
   },
   {
     file: 'packages/core/src/pixels/meta.ts',
-    names: ['META_GRAPH', 'classifyMetaError'],
+    names: ['META_GRAPH'],
     reason:
       'the Graph base URL and error classifier behind sendMetaEvents; exported for their unit tests',
   },
@@ -438,7 +422,7 @@ const ALLOWLIST: AllowEntry[] = [
   },
   {
     file: 'packages/core/src/marketing/automation-engine-map.ts',
-    names: ['ENGINE_SUBJECT', 'nodeIdsFor', 'ruleFor'],
+    names: ['ENGINE_SUBJECT', 'nodeIdsFor'],
     reason: 'pieces of the legacy-to-engine mapping, exported for its unit test',
   },
   {
@@ -540,20 +524,10 @@ const ALLOWLIST: AllowEntry[] = [
       'the state ↔ `?stock=` spelling map that STOCK_FILTERS must cover, exported for its unit test',
   },
   {
-    file: 'packages/blocks/src/components/product-payment-signals.tsx',
-    names: ['upiPricePaise'],
-    reason: 'the checkout-matching UPI price behind the offer note, exported for its unit test',
-  },
-  {
     file: 'packages/blocks/src/components/product-variant-picker.tsx',
     names: ['swatchImages', 'swatchFile'],
     reason:
       'the swatch-or-pill rule and the sized file a swatch draws, behind the variant picker, exported for their unit tests',
-  },
-  {
-    file: 'packages/core/src/theme-import/main-product-props.ts',
-    names: ['plainText'],
-    reason: 'the rich text to inline copy rule behind mainProductProps, exported for its unit test',
   },
   {
     file: 'packages/core/src/theme-import/product-fields.ts',
@@ -893,7 +867,7 @@ const ALLOWLIST: AllowEntry[] = [
   },
   {
     file: 'packages/core/src/marketing/email-design.ts',
-    names: ['decodeEntities', 'htmlToPlainText', 'hasUnsubscribeTag'],
+    names: ['decodeEntities', 'hasUnsubscribeTag'],
     reason: 'exported for its unit test (email-design.test.ts)',
   },
   {
@@ -1230,7 +1204,7 @@ const ALLOWLIST: AllowEntry[] = [
   },
   {
     file: 'packages/invoices/src/numbering.ts',
-    names: ['DOCUMENT_NUMBER_MAX', 'formatDocumentNumber', 'widestDocumentNumber'],
+    names: ['formatDocumentNumber', 'widestDocumentNumber'],
     reason: 'no external importer today — investigate before removing',
   },
   {
@@ -1299,11 +1273,6 @@ const ALLOWLIST: AllowEntry[] = [
     reason: 'no external importer today — investigate before removing',
   },
   {
-    file: 'packages/plugin-back-in-stock/src/app-bar.ts',
-    names: ['waitingLabel'],
-    reason: 'the app bar pill text, exported for its unit test',
-  },
-  {
     file: 'packages/plugin-emi/src/plugin.ts',
     names: ['emiPlugin'],
     reason: 'imported only by the root commerce.config.ts, like backInStockPlugin',
@@ -1316,16 +1285,6 @@ const ALLOWLIST: AllowEntry[] = [
   {
     file: 'packages/plugin-affiliates/src/secrets.ts',
     names: ['AFFILIATE_CIPHER_COLUMNS', 'refreshAffiliatePhoneIndexes'],
-    reason: 'imported only by scripts/rotate-secrets.ts (scripts are not counted as importers)',
-  },
-  {
-    file: 'packages/plugin-social/src/plugin.ts',
-    names: ['socialPlugin'],
-    reason: 'imported only by the root commerce.config.ts, like affiliatesPlugin',
-  },
-  {
-    file: 'packages/plugin-social/src/accounts.ts',
-    names: ['SOCIAL_CIPHER_COLUMNS'],
     reason: 'imported only by scripts/rotate-secrets.ts (scripts are not counted as importers)',
   },
   {
@@ -1393,7 +1352,7 @@ const ALLOWLIST: AllowEntry[] = [
   },
   {
     file: 'packages/plugin-gst-invoices/src/credit-notes.ts',
-    names: ['creditNoteCutoff', 'issueCreditNote'],
+    names: ['issueCreditNote'],
     reason: 'no external importer today — investigate before removing',
   },
   {
@@ -1415,11 +1374,6 @@ const ALLOWLIST: AllowEntry[] = [
   {
     file: 'packages/plugin-gst-invoices/src/queue.ts',
     names: ['B2C_DETAIL_THRESHOLD_PAISE', 'checkRule46'],
-    reason: 'no external importer today — investigate before removing',
-  },
-  {
-    file: 'packages/plugin-gst-invoices/src/render.ts',
-    names: ['pdfKeyFor', 'renderSnapshot'],
     reason: 'no external importer today — investigate before removing',
   },
   {
@@ -1669,7 +1623,7 @@ const ALLOWLIST: AllowEntry[] = [
   },
   {
     file: 'packages/ui/src/icons-more.tsx',
-    names: ['SidebarToggleIcon', 'Circle', 'Highlighter'],
+    names: ['SidebarToggleIcon', 'Highlighter'],
     reason: 'no external importer today — investigate before removing',
   },
   {
@@ -1724,7 +1678,7 @@ const ALLOWLIST: AllowEntry[] = [
   },
   {
     file: 'packages/core/src/order/test-orders.ts',
-    names: ['discountReleases', 'countTestOrders'],
+    names: ['countTestOrders'],
     reason: 'test order purge helpers, exported for their unit and database tests',
   },
   {

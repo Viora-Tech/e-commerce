@@ -46,42 +46,12 @@ const ALLOWLIST: AllowEntry[] = [
     reason: 'injects a <style> tag to preview an accent colour, not user input',
   },
   {
-    file: 'apps/admin/src/components/themes/customize/section-live-preview.tsx',
-    reason:
-      "injects a <style> into the admin's own document (no iframe), every rule scoped under [data-section-live-preview]: themeToCss() of the theme settings being edited",
-  },
-  {
     file: 'apps/storefront/src/app/-p/[storeId]/layout.tsx',
     reason: 'JSON-LD / theme <style> we build ourselves, not user input',
   },
   {
-    file: 'apps/storefront/src/app/-s/[storeId]/blogs/[blog]/[article]/page.tsx',
-    reason: 'JSON-LD article structured data via jsonLd(), which escapes `<`',
-  },
-  {
-    file: 'apps/storefront/src/app/-s/[storeId]/blogs/[blog]/page.tsx',
-    reason: 'JSON-LD blog structured data via jsonLd(), which escapes `<`',
-  },
-  {
     file: 'apps/storefront/src/app/-s/[storeId]/layout.tsx',
     reason: 'JSON-LD / theme <style> we build ourselves, not user input',
-  },
-  {
-    file: 'apps/storefront/src/app/-s/[storeId]/page.tsx',
-    reason: 'JSON-LD structured data we build ourselves',
-  },
-  {
-    file: 'apps/storefront/src/app/-s/[storeId]/products/[handle]/page.tsx',
-    reason: 'JSON-LD product structured data we build ourselves',
-  },
-  {
-    file: 'apps/storefront/src/components/collections/main-collection.tsx',
-    reason: 'JSON-LD collection structured data via jsonLd(), which escapes `<`',
-  },
-  {
-    file: 'apps/storefront/src/components/search/main-search.tsx',
-    reason:
-      'JSON-LD search results structured data, JSON.stringify with every `<` replaced by \\u003c',
   },
   {
     file: 'packages/blocks/src/components/icon.tsx',
