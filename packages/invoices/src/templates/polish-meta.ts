@@ -1,4 +1,4 @@
-import type { DocumentSnapshot } from '../snapshot'
+import type { PrintableDocument } from '../challan'
 import type { TemplateView } from './view'
 
 /**
@@ -6,13 +6,14 @@ import type { TemplateView } from './view'
  * dropped because the band shows it, "Order" split into order and order date) is testable.
  */
 
-const DATE_LABELS: Partial<Record<DocumentSnapshot['kind'], string>> = {
+const DATE_LABELS: Partial<Record<PrintableDocument['kind'], string>> = {
   tax_invoice: 'Invoice date',
   credit_note: 'Credit note date',
+  delivery_challan: 'Challan date',
 }
 
 /** The meta rows as the strip shows them: number dropped (it is in the band), order split. */
-export function stripItems(doc: DocumentSnapshot, view: TemplateView) {
+export function stripItems(doc: PrintableDocument, view: TemplateView) {
   const items: { label: string; value: string }[] = []
   for (const m of view.meta) {
     if (doc.number && m.value === doc.number) continue

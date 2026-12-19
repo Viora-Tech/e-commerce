@@ -2066,6 +2066,13 @@
       "when": 1798940000000,
       "tag": "0310_serial_numbers",
       "breakpoints": true
+    },
+    {
+      "idx": 295,
+      "version": "7",
+      "when": 1798950000000,
+      "tag": "0311_delivery_challan",
+      "breakpoints": true
     }
   ]
 }

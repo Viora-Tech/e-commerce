@@ -82,7 +82,9 @@ export default function ClassicTemplate(props: TemplateProps & { fontFamily: str
 
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
           <View style={{ flex: 1, backgroundColor: TINT, borderRadius: 3, padding: 8, gap: 4 }}>
-            <Text style={{ fontWeight: 600, color: view.accent }}>Sold by</Text>
+            <Text style={{ fontWeight: 600, color: view.accent }}>
+              {view.sellerLabel ?? 'Sold by'}
+            </Text>
             <PartyLines party={doc.seller} showGstin muted={MUTED} />
           </View>
           <View style={{ flex: 1, backgroundColor: TINT, borderRadius: 3, padding: 8, gap: 4 }}>
@@ -163,7 +165,7 @@ export default function ClassicTemplate(props: TemplateProps & { fontFamily: str
             ) : null}
             {doc.reason ? (
               <View style={{ gap: 2 }}>
-                <Text style={{ fontWeight: 600, color: view.accent }}>Reason</Text>
+                <Text style={{ fontWeight: 600, color: view.accent }}>{view.reasonLabel}</Text>
                 <Text style={{ fontSize: 7.5, color: MUTED }}>{doc.reason}</Text>
               </View>
             ) : null}
@@ -219,7 +221,7 @@ export default function ClassicTemplate(props: TemplateProps & { fontFamily: str
                 />
               </View>
             ) : null}
-            {f.signature && view.taxDocument ? (
+            {view.signed ? (
               <View style={{ alignItems: 'flex-end', marginTop: 10, gap: 3 }}>
                 {/* A signature stamp already says "For <seller>"; print it only without one. */}
                 {assets.signature ? null : (

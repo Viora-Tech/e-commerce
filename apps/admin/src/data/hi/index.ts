@@ -115,6 +115,7 @@ import growthHome from './growth-home'
 import growthReport from './growth-report'
 import growthbook from './growthbook'
 import gstAlreadyInvoiced from './gst-already-invoiced'
+import gstChallan from './gst-challan'
 import gstInvoiceActions from './gst-invoice-actions'
 import gstInvoiceEdit from './gst-invoice-edit'
 import gstInvoiceRefresh from './gst-invoice-refresh'
@@ -385,6 +386,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...growthHome,
   ...growthReport,
   ...gstAlreadyInvoiced,
+  ...gstChallan,
   ...gstInvoiceActions,
   ...gstInvoiceEdit,
   ...gstInvoiceRefresh,

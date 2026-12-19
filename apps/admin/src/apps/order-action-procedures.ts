@@ -20,7 +20,11 @@ type OrderActionResult = {
   secondary?: OrderActionButton | undefined
 }
 
-type OrderActionProcedure = (orderIds: readonly string[], copy: Copy) => Promise<OrderActionResult>
+/** Null: it opened something of its own (a dialog), so nothing is done yet and no toast shows. */
+type OrderActionProcedure = (
+  orderIds: readonly string[],
+  copy: Copy,
+) => Promise<OrderActionResult | null>
 
 /** `gstInvoices.queue.add` takes at most this many orders a call. */
 const QUEUE_BATCH = 100
@@ -30,6 +34,12 @@ const QUEUE_BATCH = 100
  * Invoices card reloads (it is a client card; `router.refresh()` does not remount it).
  */
 export const GST_INVOICES_CHANGED = 'gst-invoices:changed'
+
+/**
+ * Asks the order page's Invoices card to open "Make delivery challan" for the order in `detail`.
+ * The card answers with `preventDefault`; unanswered means the card is not on screen.
+ */
+export const MAKE_CHALLAN = 'gst-invoices:make-challan'
 
 const announce = () => window.dispatchEvent(new Event(GST_INVOICES_CHANGED))
 
@@ -97,6 +107,12 @@ export const ORDER_ACTION_PROCEDURES: Record<string, OrderActionProcedure> = {
       count += pdfs.length
     }
     return { message: count ? copy.gst.downloaded(count) : copy.gst.noPdf }
+  },
+  // Order page only: the dialog asks for the reason and value, so this only opens it.
+  'gst-invoices/challan': async ([orderId], copy) => {
+    const ask = new CustomEvent(MAKE_CHALLAN, { detail: orderId, cancelable: true })
+    if (window.dispatchEvent(ask)) throw new Error(copy.gst.challanNotReady)
+    return null
   },
   'gst-invoices/queue-add': async (orderIds, copy) => {
     const counts = { added: 0, skipped: 0, alreadyQueued: 0, alreadyInvoiced: 0 }

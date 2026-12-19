@@ -184,6 +184,8 @@ const READ_PATHS = new Set([
   'meilisearch.test',
   'shopifyImport.testConnection',
   'gstInvoices.bulkDownload',
+  // What the "Make delivery challan" dialog starts with, saves nothing.
+  'gstInvoices.challans.plan',
   // Joins the batch's labels into one PDF to print, saves nothing.
   'shipments.labelSheet',
   'inbox.sync',

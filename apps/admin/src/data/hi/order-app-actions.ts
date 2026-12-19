@@ -24,6 +24,7 @@ export default [
           : `${numbers.length} इनवॉइस ग्राहक को ईमेल हो रहे हैं: ${numbers.join(', ')}`,
       downloaded: (count) => (count === 1 ? 'इनवॉइस डाउनलोड हो गया' : `${count} इनवॉइस डाउनलोड हुए`),
       noPdf: `इस ऑर्डर के इनवॉइस की PDF नहीं है। ${siteConfig.brand.name} के बाहर बने इनवॉइस की PDF नहीं होती।`,
+      challanNotReady: 'इनवॉइस कार्ड अभी लोड नहीं हुआ। थोड़ी देर में फिर कोशिश करें।',
       queued: (c) => {
         const parts = [
           c.added === 0 ? 'इनवॉइस कतार में जोड़ने को कुछ नया नहीं' : `${c.added} इनवॉइस कतार में जोड़े गए`,

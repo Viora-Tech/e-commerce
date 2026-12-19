@@ -3,6 +3,7 @@ import { DocumentSnapshotSchema, InvoiceSettingsSchema } from '@commerce/invoice
 import { zipFiles } from '@commerce/invoices/render'
 import {
   cancelInvoice,
+  challansForOrder,
   documentIssuer,
   documentsByIds,
   documentsForOrder,
@@ -34,6 +35,7 @@ import {
   storeGstin,
   storeName,
 } from '../services/gst-invoices.service'
+import { challanProcedures } from './gst-invoices-challans'
 import {
   asOrpc,
   Gst,
@@ -115,7 +117,10 @@ export const gstInvoicesRouter = {
       }),
   },
 
-  /** Documents and refunds for the order card. */
+  /** Delivery challans: the paper for goods sent free (`./gst-invoices-challans`). */
+  challans: challanProcedures,
+
+  /** Documents, delivery challans and refunds for the order card. */
   forOrder: can(permissions.ORDERS_READ)
     .input(z.object({ orderId: z.uuid() }))
     .handler(async ({ context, input }) => {
@@ -139,6 +144,7 @@ export const gstInvoicesRouter = {
           issuedAt: d.issuedAt,
           invoiceDate: d.invoiceDate,
         })),
+        challans: await challansForOrder(context.tx, input.orderId),
         refunds,
         enabled: {
           tax_invoice: settings.documents.tax_invoice.enabled,

@@ -1,8 +1,8 @@
 import { validateGstin } from '@commerce/core/gstin'
 import { lenientPhone } from '@commerce/core/phone'
 import { z } from 'zod'
+import type { PrintableDocument } from './challan'
 import { DEFAULT_SERIES, pickSeries, SERIES_KINDS, SeriesSchema, seriesProblem } from './series'
-import type { DocumentKind } from './snapshot'
 
 /** When the tax invoice is issued without anyone clicking a button. */
 export const ISSUE_ON = ['payment', 'fulfilment', 'manual'] as const
@@ -279,6 +279,43 @@ export function isEligible(
   return event === 'paid' || event === 'fulfilled'
 }
 
+/**
+ * How a document type is drawn. A delivery challan has no settings of its own: it takes the tax
+ * invoice's look, with the fields CGST rule 55 needs always on, the sale wording (terms, notes,
+ * payment) off, and the rule's own names for the two sides.
+ */
+export function documentConfig(
+  settings: InvoiceSettings,
+  kind: PrintableDocument['kind'],
+): DocumentConfig {
+  if (kind !== 'delivery_challan') return settings.documents[kind]
+  const invoice = settings.documents.tax_invoice
+  return {
+    ...invoice,
+    fields: {
+      ...invoice.fields,
+      hsn: true,
+      customerGstin: true,
+      signature: true,
+      discount: false,
+      taxBreakup: false,
+      terms: false,
+      notes: false,
+      paymentMethod: false,
+    },
+    labels: LabelsSchema.parse({
+      title: 'Delivery Challan',
+      billTo: 'Consignee',
+      shipTo: 'Deliver to',
+      item: 'Description of goods',
+      amount: 'Taxable value',
+      total: 'Total value',
+    }),
+  }
+}
+
 /** The template a document type prints with. */
-export const templateFor = (settings: InvoiceSettings, kind: DocumentKind): TemplateId =>
-  settings.documents[kind].template ?? settings.template
+export const templateFor = (
+  settings: InvoiceSettings,
+  kind: PrintableDocument['kind'],
+): TemplateId => documentConfig(settings, kind).template ?? settings.template

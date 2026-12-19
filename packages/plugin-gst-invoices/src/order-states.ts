@@ -1,22 +1,25 @@
 /** SOURCE OF TRUTH: GST invoices order states
  * WHAT:  Whether each order on screen is invoiced, for the order actions' `whenState`: Generate
  *        and Add to queue while a parcel still has no live tax invoice, Email and Download once
- *        one of ours (with a PDF) is issued.
+ *        one of ours (with a PDF) is issued, Make delivery challan while one can be made.
  * WHY:   The order page's More actions kept offering "Generate GST invoice" on an invoiced order
  *        (owner, 22 Nov 2026). An invoice recorded from outside Koomerce ("Already invoiced",
  *        record-external.ts) counts as invoiced but has no PDF to send.
  * WHERE: `orderStates` on the manifest (plugin.ts); asked by `apps.orderStates` for a page of
- *        orders: two statements whatever the page size.
+ *        orders: three statements whatever the page size.
  */
 import { fulfillmentOrder } from '@commerce/db'
 import type { OrderStatesContext } from '@commerce/plugins'
 import { and, count, eq, inArray, ne } from 'drizzle-orm'
+import { challanBlocks } from './challan-rules'
 import { invoice } from './schema'
 
 /** Every parcel has an issued tax invoice (ours or recorded) and none waits in the queue. */
 export const INVOICED = 'invoiced'
 /** At least one issued tax invoice is ours, so there is a PDF to email or download. */
 export const INVOICE_PDF = 'invoice-pdf'
+/** "Make delivery challan" would be accepted for the order now (challan-rules.ts). */
+export const CHALLAN_OK = 'challan-ok'
 /** Issued tax invoices exist, all recorded from outside Koomerce: invoiced, no PDF. */
 const INVOICED_OUTSIDE = 'invoiced-outside'
 
@@ -49,6 +52,17 @@ export async function gstOrderStates(
 ): Promise<Record<string, string[]>> {
   if (orderIds.length === 0) return {}
   const ids = [...orderIds]
+  const out = await invoicedOrders(ctx, ids)
+  for (const [orderId, block] of await challanBlocks(ctx.tx, ctx.storeId, ids)) {
+    if (block === null) out[orderId] = [...(out[orderId] ?? []), CHALLAN_OK]
+  }
+  return out
+}
+
+async function invoicedOrders(
+  ctx: OrderStatesContext,
+  ids: string[],
+): Promise<Record<string, string[]>> {
   const docs = await ctx.tx
     .select({
       orderId: invoice.orderId,

@@ -114,7 +114,9 @@ export default function CompactTemplate(props: TemplateProps & { fontFamily: str
                 {view.prices
                   ? l.quantity === 0
                     ? formatAmount(l.totalPaise)
-                    : `${l.quantity} x ${formatAmount(l.unitPricePaise)} = ${formatAmount(l.totalPaise)}`
+                    : !view.unitPrices
+                      ? `${view.label('quantity')} ${l.quantity} ${l.unit}  ${formatAmount(l.totalPaise)}`
+                      : `${l.quantity} x ${formatAmount(l.unitPricePaise)} = ${formatAmount(l.totalPaise)}`
                   : `${view.label('quantity')} ${l.quantity}${f.unit ? ` ${l.unit}` : ''}`}
               </Text>
             </View>
@@ -158,7 +160,11 @@ export default function CompactTemplate(props: TemplateProps & { fontFamily: str
             <TaxTable doc={doc} border={RULE} head="#ffffff" muted={MUTED} size={6.5} />
           </View>
         ) : null}
-        {doc.reason ? <Text style={{ marginTop: 5 }}>Reason: {doc.reason}</Text> : null}
+        {doc.reason ? (
+          <Text style={{ marginTop: 5 }}>
+            {view.reasonLabel}: {doc.reason}
+          </Text>
+        ) : null}
         {f.terms && settings.terms ? (
           <Text style={{ marginTop: 5, color: MUTED, fontSize: 6.5 }}>{settings.terms}</Text>
         ) : null}
@@ -177,7 +183,7 @@ export default function CompactTemplate(props: TemplateProps & { fontFamily: str
             {view.barcode ? <Barcode value={view.barcode} height={26} module={0.8} /> : null}
             <QrSlot doc={doc} size={56} />
           </View>
-          {f.signature && view.taxDocument ? (
+          {view.signed ? (
             <View style={{ alignItems: 'flex-end', gap: 2 }}>
               {assets.signature ? (
                 <Image

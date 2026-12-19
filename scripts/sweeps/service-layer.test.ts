@@ -370,6 +370,8 @@ const ALLOWLIST: AllowEntry[] = [
   { path: 'packages/plugin-reviews/src/store-settings.ts', exact: true, reason: PLUGIN },
   { path: 'packages/plugin-reviews/src/storefront.ts', exact: true, reason: PLUGIN },
   { path: 'packages/plugin-reviews/src/submit.ts', exact: true, reason: PLUGIN },
+  { path: 'packages/plugin-gst-invoices/src/challan-rules.ts', exact: true, reason: PLUGIN },
+  { path: 'packages/plugin-gst-invoices/src/challan.ts', exact: true, reason: PLUGIN },
   { path: 'packages/plugin-gst-invoices/src/credit-notes.ts', exact: true, reason: PLUGIN },
   { path: 'packages/plugin-gst-invoices/src/edit-invoice.ts', exact: true, reason: PLUGIN },
   { path: 'packages/plugin-gst-invoices/src/issue.ts', exact: true, reason: PLUGIN },

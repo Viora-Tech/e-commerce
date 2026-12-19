@@ -1,7 +1,7 @@
 import { Image, Text, View } from '@react-pdf/renderer'
+import type { PrintableDocument } from '../challan'
 import { formatRupees } from '../money'
 import type { InvoiceSettings } from '../settings'
-import type { DocumentSnapshot } from '../snapshot'
 import type { PolishLayout } from './polish-band'
 import { Eyebrow } from './polish-head'
 import { HsnTable } from './polish-items'
@@ -14,7 +14,7 @@ import type { TemplateAssets, TemplateView } from './view'
  * on the right.
  */
 type BottomProps = {
-  doc: DocumentSnapshot
+  doc: PrintableDocument
   view: TemplateView
   settings: InvoiceSettings
   assets: TemplateAssets
@@ -69,7 +69,9 @@ function Row({ label, value }: { label: string; value: string }) {
  * The frame's totals box: Subtotal (goods), Discount, Shipping and other charges, then Taxable
  * value and each tax. Subtotal − Discount + charges is the Total, as in the Figma frame.
  */
-export function rupeeRows(doc: DocumentSnapshot, view: TemplateView) {
+export function rupeeRows(doc: PrintableDocument, view: TemplateView) {
+  // A challan declares one value: the Total bar alone says it.
+  if (doc.kind === 'delivery_challan') return []
   const t = doc.totals
   const rows: { label: string; value: string }[] = []
   const goods = doc.lines.filter((l) => !l.charge)
@@ -115,7 +117,7 @@ const SIGNATURE_HEIGHT: Record<PolishLayout, number> = {
 
 export function BottomBlock({ doc, view, settings, assets, p, layout }: BottomProps) {
   const f = view.fields
-  const signed = f.signature && view.taxDocument
+  const signed = view.signed
   // The logo-right frame signs on the left, under the notes; the others under the totals.
   const signLeft = layout === 'right'
   const signature = (
@@ -137,7 +139,7 @@ export function BottomBlock({ doc, view, settings, assets, p, layout }: BottomPr
         {view.prices ? (
           <Note label="Amount in words" text={doc.amountInWords} p={p} strong />
         ) : null}
-        {doc.reason ? <Note label="Reason" text={doc.reason} p={p} /> : null}
+        {doc.reason ? <Note label={view.reasonLabel} text={doc.reason} p={p} /> : null}
         {f.terms && settings.terms ? (
           <Note label={view.label('terms')} text={settings.terms} p={p} />
         ) : null}
@@ -183,7 +185,7 @@ export function BottomBlock({ doc, view, settings, assets, p, layout }: BottomPr
 }
 
 /** Pre-order advance adjustment and cash still to collect, when there are any. */
-function AdvanceAndCollect({ doc, p }: { doc: DocumentSnapshot; p: Palette }) {
+function AdvanceAndCollect({ doc, p }: { doc: PrintableDocument; p: Palette }) {
   if (!doc.advance && doc.order.collectPaise <= 0) return null
   const rest = doc.advance ? Math.max(0, doc.totals.totalPaise - doc.advance.amountPaise) : 0
   return (

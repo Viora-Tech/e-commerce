@@ -1,4 +1,5 @@
 export * from './barcode'
+export * from './challan'
 export * from './credit-note'
 export * from './document'
 export * from './edit'

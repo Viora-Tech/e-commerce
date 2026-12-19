@@ -434,6 +434,13 @@ export const ACTION_DOCS: Record<string, string> = {
   'gstInvoices.bulkEmail': 'Queue an email of each document to its buyer; poll batch for progress.',
   'gstInvoices.bulkPrint': 'One merged PDF for the printer.',
   'gstInvoices.cancel': 'Cancel an issued invoice that has not been reported in a filed GSTR-1.',
+  'gstInvoices.challans.cancel': 'Cancel a delivery challan.',
+  'gstInvoices.challans.download':
+    "A delivery challan's PDF: its three copies, always under the number it was made with.",
+  'gstInvoices.challans.make':
+    "Make an order's delivery challan under the next DC number, or answer with the one it already has.",
+  'gstInvoices.challans.plan':
+    'What "Make delivery challan" starts with: the reason, the goods\' usual value and warnings.',
   'gstInvoices.checkBulkPdfs':
     'Check a bulk print or download before it runs: how many selected documents have a PDF, and how many recorded invoices without one would be left out.',
   'gstInvoices.download': "One document's PDF.",
@@ -441,7 +448,7 @@ export const ACTION_DOCS: Record<string, string> = {
     '"Email invoice to customer": the order\'s issued invoice PDFs to its email (./gst-invoices-order-actions).',
   'gstInvoices.emailTestCopy':
     '"Send a test copy to me": the invoice PDF to the signed-in member only (./gst-invoices-order-actions).',
-  'gstInvoices.forOrder': 'Documents and refunds for the order card.',
+  'gstInvoices.forOrder': 'Documents, delivery challans and refunds for the order card.',
   'gstInvoices.generate':
     '"Generate GST invoice": queue and issue one order at once (./gst-invoices-order-actions).',
   'gstInvoices.get': 'One document with its status, for the invoice page.',

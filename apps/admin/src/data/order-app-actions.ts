@@ -28,6 +28,8 @@ export const orderAppActionsContent = {
     downloaded: (count: number) =>
       count === 1 ? 'Invoice downloaded' : `Downloaded ${count} invoices`,
     noPdf: `This order has no invoice PDF. An invoice recorded from outside ${siteConfig.brand.name} has none.`,
+    /** "Make delivery challan" before the order page's Invoices card has loaded. */
+    challanNotReady: 'The Invoices card has not loaded yet. Try again in a moment.',
     /** Bulk "Add to invoice queue": every selected order is accounted for. */
     queued: (c: {
       added: number

@@ -20,7 +20,9 @@ type GstDoc = { kind: string; status: string; number: string | null; total_paise
 /** The order's GST documents (an app's table, same database). */
 async function gstDocuments(tx: StoreTx, storeId: string, orderId: string): Promise<GstDoc[]> {
   const rows = await tx.execute<GstDoc>(
-    sql`select kind, status, number, total_paise from invoice where store_id = ${storeId} and order_id = ${orderId}`,
+    sql`select kind, status, number, total_paise from invoice where store_id = ${storeId} and order_id = ${orderId}
+      union all
+      select 'delivery_challan', status, number, value_paise from delivery_challan where store_id = ${storeId} and order_id = ${orderId}`,
   )
   return [...rows]
 }
@@ -28,7 +30,7 @@ async function gstDocuments(tx: StoreTx, storeId: string, orderId: string): Prom
 /**
  * Refuses while a GST document stands in the way. An issued tax invoice not fully reversed by
  * issued credit notes: void it first. Otherwise any numbered document (a cancelled invoice, a
- * credit note, a voucher) must be kept for GST returns, and it points at the order.
+ * credit note, a voucher, a delivery challan) must be kept for GST records, and it points at the order.
  */
 function assertNoGstDocuments(docs: readonly GstDoc[], storeId: string): void {
   const issued = (kind: string) => docs.filter((d) => d.kind === kind && d.status === 'issued')
@@ -45,7 +47,7 @@ function assertNoGstDocuments(docs: readonly GstDoc[], storeId: string): void {
   if (numbered.length) {
     throw new OrderNotDeletable(
       'GST_DOCUMENTS_KEPT',
-      `This order has numbered GST documents (${numbered.join(', ')}). They must be kept for your GST returns, so the order can't be deleted. Archive it instead.`,
+      `This order has numbered GST documents (${numbered.join(', ')}). They must be kept for your GST records, so the order can't be deleted. Archive it instead.`,
       storeId,
     )
   }

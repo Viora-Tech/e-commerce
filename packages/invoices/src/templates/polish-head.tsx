@@ -1,5 +1,6 @@
 import { Text, View } from '@react-pdf/renderer'
-import type { DocumentSnapshot, Party } from '../snapshot'
+import type { PrintableDocument } from '../challan'
+import type { Party } from '../snapshot'
 import { Barcode, QrSlot } from './parts'
 import { stripItems } from './polish-meta'
 import { INK, MUTED, type Palette, RULE, track } from './polish-style'
@@ -18,7 +19,7 @@ export function MetaStrip({
   p,
   plain = false,
 }: {
-  doc: DocumentSnapshot
+  doc: PrintableDocument
   view: TemplateView
   p: Palette
   plain?: boolean
@@ -99,7 +100,7 @@ export function PartyCards({
   p,
   plain = false,
 }: {
-  doc: DocumentSnapshot
+  doc: PrintableDocument
   view: TemplateView
   p: Palette
   plain?: boolean
@@ -129,7 +130,7 @@ export function PartyCards({
   if (gstinCard && buyer.gstin) {
     cards.push({
       key: 'gstin',
-      label: 'Customer GSTIN',
+      label: doc.kind === 'delivery_challan' ? 'Consignee GSTIN' : 'Customer GSTIN',
       title: buyer.gstin,
       // As in the frame: GSTIN and legal name only. The GSTIN's first two digits are the
       // state code, and the place of supply sits in the meta strip.

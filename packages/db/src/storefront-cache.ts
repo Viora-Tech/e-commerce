@@ -219,6 +219,8 @@ export const STOREFRONT_CACHE_EXEMPT: Record<string, string> = {
   invoice_settings: ADMIN,
   // GST invoices (0273): the snapshots an edit of an issued invoice replaced.
   invoice_version: LOG,
+  // GST invoices (0311): delivery challans, seen only in the admin.
+  delivery_challan: ADMIN,
   // Loyalty v2 (0270). The signed-out program (tiers, ways to earn, rewards, campaigns) is cached
   // for a minute by time in apps/storefront `lib/loyalty-view.ts`, not by this trigger; the rest
   // is one shopper's points, shown only on their own account pages and in the widget's API.

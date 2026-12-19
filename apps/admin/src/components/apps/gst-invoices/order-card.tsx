@@ -21,6 +21,7 @@ import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
 import { formatDay } from '@/lib/format-date'
 import { formatPaise } from '@/lib/money'
+import ChallanRows from './challan-rows'
 import MakePdfButton from './make-pdf-button'
 import OrderCardChanges from './order-card-changes'
 import { openFile, saveFile } from './save-file'
@@ -285,6 +286,7 @@ export default function OrderCard({ orderId }: OrderCardProps) {
             ) : null}
           </div>
         ))}
+        <ChallanRows orderId={orderId} challans={data.challans} />
         {invoice?.status === 'issued' ? (
           <OrderCardChanges invoiceId={invoice.id} reported={invoice.reportedPeriod !== null} />
         ) : null}

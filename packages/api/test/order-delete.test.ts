@@ -321,6 +321,22 @@ describe('orders.deleteOrder', () => {
     expect(await rowsFor(orderId)).toBe(10)
   })
 
+  it('refuses an order with a delivery challan, a cancelled one too: its number is used', async () => {
+    const s = await seed()
+    const orderId = await seedOrder(s, 15)
+    await owner.execute(sql`
+      insert into delivery_challan (id, store_id, order_id, number, fy_start_year, seq, status, snapshot, value_paise)
+      values (gen_random_uuid(), ${s.storeId}, ${orderId}, 'DC/26-27/0001', 2026, 1, 'cancelled', '{}'::jsonb, 1000)`)
+    await expect(
+      call(
+        appRouter.orders.deleteOrder,
+        { id: orderId, confirmNumber: 15 },
+        { context: ctx(s.headers) },
+      ),
+    ).rejects.toThrow('DC/26-27/0001')
+    expect(await rowsFor(orderId)).toBe(9)
+  })
+
   it('refuses staff and administrators: only the owner holds orders.delete', async () => {
     const s = await seed()
     const orderId = await seedOrder(s, 14)
