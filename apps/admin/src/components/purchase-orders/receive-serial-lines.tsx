@@ -51,7 +51,7 @@ export default function ReceiveSerialLines({
               <span className="flex min-w-0 flex-[1_1_12rem] items-center gap-3">
                 <ProductThumb url={l.imageUrl} />
                 <span className="flex min-w-0 flex-col">
-                  <span className="truncate text-body" title={variantLabel(l)}>
+                  <span className="line-clamp-2 text-body" title={variantLabel(l)}>
                     {variantLabel(l)}
                   </span>
                   <span className="text-caption text-muted-foreground tabular-nums">

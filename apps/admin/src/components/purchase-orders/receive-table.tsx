@@ -42,7 +42,7 @@ export default function ReceiveTable({ lines, counts, onCount, costNote }: Recei
             <span className="flex min-w-0 items-center gap-3">
               <KitThumb src={l.imageUrl} alt="" />
               <span className="flex min-w-0 flex-col">
-                <span className="truncate text-body">{variantLabel(l)}</span>
+                <span className="line-clamp-2 text-body">{variantLabel(l)}</span>
                 <span className="text-caption text-muted-foreground">
                   {copy.outstanding(remainingOf(l))}
                 </span>
