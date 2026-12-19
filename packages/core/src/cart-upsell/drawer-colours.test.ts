@@ -1,3 +1,4 @@
+/** SOURCE OF TRUTH: cart drawer colours tests — WHAT: the saved colours over the theme's, and "Use theme colours" / WHY: a drawer nobody recoloured must look exactly like the theme */
 import { describe, expect, it } from 'vitest'
 import { defaultTheme } from '../theme/schema'
 import { parseCartUpsellSettings } from './app-settings'

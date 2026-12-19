@@ -1,3 +1,4 @@
+/** SOURCE OF TRUTH: test copy tests — WHAT: "Send a test copy to me" goes to the staff address only and records nothing / WHY: a test must never reach the customer */
 import { createDb, notification, order, store, withStore } from '@commerce/db'
 import { resetDb } from '@commerce/db/test'
 import type { Message, NotificationChannel } from '@commerce/notifications'

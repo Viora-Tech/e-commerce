@@ -1,4 +1,4 @@
-/** Inbox template values: placeholders, suggestions from the customer and order, the filled text. */
+/** SOURCE OF TRUTH: inbox template values tests — Inbox template values: placeholders, suggestions from the customer and order, the filled text. */
 import { describe, expect, it } from 'vitest'
 import {
   EMPTY_TEMPLATE_FACTS,

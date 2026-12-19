@@ -1,3 +1,4 @@
+/** SOURCE OF TRUTH: order page sessions — WHAT: how many storefront sessions led to an order, over how many days, and where the first came from / WHY: the Conversion card reads it from one place */
 import { marketingSession, order } from '@commerce/db'
 import { and, asc, eq, lte, sql } from 'drizzle-orm'
 import type { StoreContext } from '../context'

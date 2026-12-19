@@ -1,5 +1,4 @@
-/**
- * SOURCE OF TRUTH KEYWORDS: version summary, versionChanges, what a save changed
+/** SOURCE OF TRUTH: version summary, versionChanges, what a save changed
  * WHAT:  What one saved version of a template changed against the version before it: the
  *        sections added, removed and edited, by section type (ids tell the same section apart).
  * WHY:   Version history shows a short line per save ("Edited Category panels, added Image with

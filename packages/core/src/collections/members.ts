@@ -1,3 +1,4 @@
+/** SOURCE OF TRUTH: collection members — WHAT: the order of a collection's products, and the writes that add or move its links / WHY: every list of a collection must read in one order */
 import { collectionProduct, newId, product, type StoreTx } from '@commerce/db'
 import { asc, inArray, max } from 'drizzle-orm'
 

@@ -1,3 +1,4 @@
+/** SOURCE OF TRUTH: storefront cache on a sale tests — WHAT: what a real sale tells the page cache, from cart to packed or cancelled / WHY: one plain store id among the messages would drop every page */
 import {
   cart,
   cartLine,

@@ -1,4 +1,4 @@
-/** Switching a gateway off stops new payments, never one already started: its webhook, return and status check still resolve. */
+/** SOURCE OF TRUTH: started payments tests — Switching a gateway off stops new payments, never one already started: its webhook, return and status check still resolve. */
 import type { PaymentProviderFactory, PaymentRegistry } from '@commerce/payments'
 import { describe, expect, it } from 'vitest'
 import { deactivateGateway, withKeySet } from './modes'

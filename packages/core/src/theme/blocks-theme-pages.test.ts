@@ -1,3 +1,4 @@
+/** SOURCE OF TRUTH: Blocks theme start pages tests — WHAT: the pages a new Blocks theme is made with / WHY: two nodes with one id break Layers and the canvas */
 import { describe, expect, it } from 'vitest'
 import { treeIds, walkTree } from './block-tree'
 import { BLOCKS_START_PAGES, blocksPageTemplate, blocksStartPage } from './blocks-theme-pages'

@@ -1,5 +1,4 @@
-/**
- * SOURCE OF TRUTH: the Blocks theme's resource templates (product, collection, cart, search) when
+/** SOURCE OF TRUTH: the Blocks theme's resource templates (product, collection, cart, search) when
  * the theme has no stored row for them. WHAT each is one Blocks main section as a tree of groups
  * and blocks with fixed ids, so Layers shows the tree and a click on the canvas finds its block.
  * Only the settings that differ from each block's defaults are written; the editor and the

@@ -1,3 +1,4 @@
+/** SOURCE OF TRUTH: video link info tests — WHAT: title, picture and length read from YouTube and Vimeo / WHY: a failed lookup must never block saving the link */
 import { describe, expect, it, vi } from 'vitest'
 import { VideoLinkSchema, videoLinkInfo } from './video-link'
 

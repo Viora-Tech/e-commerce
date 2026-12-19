@@ -1,4 +1,4 @@
-/**
+/** SOURCE OF TRUTH: cross-store cancel tests
  * Claw Gears #2573 (10 Dec 2026): its payment row was written under Waimers. Cancel with a
  * refund must refuse with a clear message (ORDER_PAYMENT_OTHER_STORE, a 400 in the API), never
  * refund one store's payment from another, and Refund: Later must always cancel. Run on the

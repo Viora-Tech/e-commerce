@@ -1,3 +1,4 @@
+/** SOURCE OF TRUTH: bought AI credits tests — WHAT: credits a shop buys last until the last one is used / WHY: a shop that buys 100 gets 100, not 50 */
 import { aiMonth, PLAN_QUOTAS } from '@commerce/ai'
 import { aiSettings, aiUsage, createDb, store, withStore } from '@commerce/db'
 import { resetDb } from '@commerce/db/test'

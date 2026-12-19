@@ -1,3 +1,4 @@
+/** SOURCE OF TRUTH: courier-calculated rates tests — WHAT: a courier's live quote as a shipping rate, its cache and its failures / WHY: a slow or failing courier must not break checkout */
 import type { StoreTx } from '@commerce/db'
 import type { RateOption } from '@commerce/shipping'
 import { afterEach, describe, expect, it, vi } from 'vitest'

@@ -1,4 +1,4 @@
-/** Made from other items maths: what a bundle can sell, history notes, recipe rules. */
+/** SOURCE OF TRUTH: made from other items rules tests — Made from other items maths: what a bundle can sell, history notes, recipe rules. */
 import { describe, expect, it } from 'vitest'
 import {
   BUNDLE_COMPONENTS_MAX,

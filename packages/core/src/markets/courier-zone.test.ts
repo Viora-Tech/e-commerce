@@ -1,3 +1,4 @@
+/** SOURCE OF TRUTH: courier zone plan tests — WHAT: the shipping zone made for a market's uncovered countries / WHY: a market without a zone cannot check out */
 import { describe, expect, it } from 'vitest'
 import { planCourierZone } from './courier-zone'
 

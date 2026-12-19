@@ -1,3 +1,4 @@
+/** SOURCE OF TRUTH: resend confirmation tests — WHAT: "Resend order confirmation" and when it is refused / WHY: orders placed while email was unset got no message */
 import {
   createDb,
   notification,

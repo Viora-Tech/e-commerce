@@ -1,3 +1,4 @@
+/** SOURCE OF TRUTH: design mode keys tests — WHAT: which keys pressed on the page are sent to the editor / WHY: typing in a field must never trigger a shortcut */
 import { describe, expect, it } from 'vitest'
 import { designKeyOf, isDesignKey } from './design-mode-messages'
 

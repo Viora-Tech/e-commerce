@@ -1,3 +1,4 @@
+/** SOURCE OF TRUTH: Waimers Blocks tokens tests — WHAT: the Waimers colours, shape and fonts on the Blocks theme / WHY: the theme must match the live shop */
 import { describe, expect, it } from 'vitest'
 import { blocksTokenVars, SCHEME_BRIDGE_VARS } from './blocks-tokens'
 import { blocksShellCss, themeToCss } from './css'

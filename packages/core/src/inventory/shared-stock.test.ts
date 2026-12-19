@@ -1,4 +1,4 @@
-/**
+/** SOURCE OF TRUTH: made from other items database tests
  * Made from other items against the database: the mirror triggers (0290) and every write routed
  * to the components by quantity × per-unit quantity (reserve, release, pack, restock, history
  * notes). Skates packs are seeded the way migration 0290 copies a 0289 link, so the old numbers

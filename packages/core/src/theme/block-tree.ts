@@ -1,5 +1,4 @@
-/**
- * SOURCE OF TRUTH: a section built as a tree of groups and blocks (the Blocks theme). WHAT pure
+/** SOURCE OF TRUTH: a section built as a tree of groups and blocks (the Blocks theme). WHAT pure
  * helpers over a stored block whose children sit in slot props (`content: [{ type, props }]`):
  * find a node, list ids, insert, remove and move a node into any group at any depth, and give
  * every node a unique id without touching the ids it already has. WHY Layers, the canvas and

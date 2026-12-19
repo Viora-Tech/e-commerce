@@ -1,5 +1,4 @@
-/**
- * SOURCE OF TRUTH KEYWORDS: bundle cost, unit cost at sale, made from other items cost
+/** SOURCE OF TRUTH: bundle cost, unit cost at sale, made from other items cost
  * WHAT:  The unit cost a sold line snapshots: the variant's own cost, or for a bundle with no
  *        own cost, the sum of its components' costs × quantity (null while any component has
  *        no cost, so Profit says "no cost" instead of counting the bundle as cheaper).

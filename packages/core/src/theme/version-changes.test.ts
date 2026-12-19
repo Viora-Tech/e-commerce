@@ -1,3 +1,4 @@
+/** SOURCE OF TRUTH: version changes tests — WHAT: the sections a saved version added, removed and edited / WHY: Version history prints them */
 import { describe, expect, it } from 'vitest'
 import { mergeChanges, versionChanges } from './version-changes'
 

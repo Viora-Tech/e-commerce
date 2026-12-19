@@ -1,5 +1,4 @@
-/**
- * SOURCE OF TRUTH KEYWORDS: recoverPaidCheckoutDrafts, draftCheckDue
+/** SOURCE OF TRUTH: recoverPaidCheckoutDrafts, draftCheckDue
  * WHAT:  asks the gateway about checkout drafts still waiting for payment, and records the ones
  *        that were paid, which turns them into numbered orders.
  * WHY:   a draft became an order only when the gateway's webhook or the shopper's return arrived.
