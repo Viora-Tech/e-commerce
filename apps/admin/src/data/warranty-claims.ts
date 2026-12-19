@@ -1,3 +1,4 @@
+import { siteConfig } from '@commerce/config/site'
 import { type BrandCreditMethod, WARRANTY_PROBLEM_LABELS } from '@commerce/core/returns'
 
 /** The page of one warranty claim: cover, the test, and what the customer gets. */
@@ -206,8 +207,7 @@ export const createClaimContent = {
   placedOn: (date: string) => `Placed on ${date}`,
   deliveredOn: (date: string) => `Delivered on ${date}`,
   importedTitle: (platform: string) => `${platform} made the invoice for this order`,
-  importedBody:
-    'Koomerce will not change its GST. Ask your accountant if the customer gets money back.',
+  importedBody: `${siteConfig.brand.name} will not change its GST. Ask your accountant if the customer gets money back.`,
   which: 'Which item is faulty?',
   quantity: (n: number) => `Qty ${n}`,
   covered: (date: string) => `Covered until ${date}`,

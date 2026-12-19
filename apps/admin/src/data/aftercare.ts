@@ -1,3 +1,4 @@
+import { siteConfig } from '@commerce/config/site'
 import type { AftercareStepKey, ExchangeSendWhen } from '@commerce/core/returns'
 
 /** Orders → Returns, when the shop takes exchanges or warranty claims (or has some). */
@@ -184,7 +185,7 @@ export const aftercareGstContent = {
   swap: 'Same product, no extra money: usually no new GST. The old invoice stays.',
   ask: 'Ask your accountant if you are not sure.',
   oldInvoice: 'Invoice of the old sale',
-  noInvoice: 'None in Koomerce',
+  noInvoice: `None in ${siteConfig.brand.name}`,
   billedBy: (platform: string) => `Made by ${platform}`,
   creditNote: 'Credit note',
   issued: 'Made, no number saved',

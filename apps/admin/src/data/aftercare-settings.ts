@@ -1,3 +1,4 @@
+import { siteConfig } from '@commerce/config/site'
 import type { ExchangeSendWhen, WarrantyUnit } from '@commerce/core/returns'
 
 /** Settings → Returns: the Exchanges and Warranty claims cards. */
@@ -43,7 +44,7 @@ export const aftercareSettingsContent = {
     proofOptions: {
       photos: 'Photos',
       video: 'A short video of the problem',
-      invoice: 'Invoice, when the order is not in Koomerce',
+      invoice: `Invoice, when the order is not in ${siteConfig.brand.name}`,
     },
   },
 } as const

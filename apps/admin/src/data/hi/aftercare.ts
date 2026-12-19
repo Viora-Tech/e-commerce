@@ -1,3 +1,4 @@
+import { siteConfig } from '@commerce/config/site'
 import { aftercareGstContent, aftercareListContent, exchangeDetailContent } from '@/data/aftercare'
 import { translation } from '@/lib/i18n'
 
@@ -178,7 +179,7 @@ export default [
     swap: 'वही प्रॉडक्ट, कोई अलग पैसा नहीं: आम तौर पर नया GST नहीं लगता। पुराना इनवॉइस वैसा ही रहता है।',
     ask: 'पक्का न हो तो अपने अकाउंटेंट से पूछें।',
     oldInvoice: 'पुरानी बिक्री का इनवॉइस',
-    noInvoice: 'Koomerce में नहीं है',
+    noInvoice: `${siteConfig.brand.name} में नहीं है`,
     billedBy: (platform) => `${platform} ने बनाया`,
     creditNote: 'क्रेडिट नोट',
     issued: 'बना है, नंबर सेव नहीं',

@@ -1,3 +1,4 @@
+import { siteConfig } from '@commerce/config/site'
 import { aftercareSettingsContent, warrantyLengthContent } from '@/data/aftercare-settings'
 import { translation } from '@/lib/i18n'
 
@@ -40,7 +41,7 @@ export default [
       proofOptions: {
         photos: 'फ़ोटो',
         video: 'दिक्कत का छोटा वीडियो',
-        invoice: 'इनवॉइस, जब ऑर्डर Koomerce में न हो',
+        invoice: `इनवॉइस, जब ऑर्डर ${siteConfig.brand.name} में न हो`,
       },
     },
   }),

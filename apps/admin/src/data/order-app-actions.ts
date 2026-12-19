@@ -1,3 +1,5 @@
+import { siteConfig } from '@commerce/config/site'
+
 /** Actions installed apps add to orders (More actions, the row menu, the bulk bar). */
 export const orderAppActionsContent = {
   /** The order page's own Create shipment, for an order that is ready to ship. */
@@ -25,7 +27,7 @@ export const orderAppActionsContent = {
     /** "Download invoice": a split order saves one PDF per parcel. */
     downloaded: (count: number) =>
       count === 1 ? 'Invoice downloaded' : `Downloaded ${count} invoices`,
-    noPdf: 'This order has no invoice PDF. An invoice recorded from outside Koomerce has none.',
+    noPdf: `This order has no invoice PDF. An invoice recorded from outside ${siteConfig.brand.name} has none.`,
     /** Bulk "Add to invoice queue": every selected order is accounted for. */
     queued: (c: {
       added: number

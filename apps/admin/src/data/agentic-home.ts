@@ -1,3 +1,5 @@
+import { siteConfig } from '@commerce/config/site'
+
 /** Copy for Sales channels → Agentic, laid out like Shopify's Agentic app home (1 Dec 2026). */
 export const agenticHomeContent = {
   section: 'Agentic sales',
@@ -35,7 +37,7 @@ export const agenticHomeContent = {
   },
   sources: {
     heading: 'Sources',
-    catalog: 'Koomerce catalog',
+    catalog: `${siteConfig.brand.name} catalog`,
     products: (n: string) => `${n} products`,
     knowledge: 'Knowledge base',
     knowledgeCount: (published: number, total: number) => `${published} of ${total} published`,

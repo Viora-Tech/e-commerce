@@ -1,4 +1,5 @@
 /** SOURCE OF TRUTH: refund webhooks — WHAT: refund.processed / refund.failed from a gateway: settle our own refund row, or record a refund made on the gateway's dashboard as a row of its own (deduped by the gateway refund id) with a timeline note / WHY: order payment status and amounts are derived from refund rows, so a dashboard refund without a row left the order reading paid (#1790) */
+import { siteConfig } from '@commerce/config/site'
 import { order, orderNote, payment, refund } from '@commerce/db'
 import { formatMoney } from '@commerce/money'
 import type { WebhookEvent } from '@commerce/payments'
@@ -95,7 +96,7 @@ export async function refundProcessed(
   await ctx.tx.insert(orderNote).values({
     storeId: ctx.storeId,
     orderId: p.orderId,
-    body: `Refund of ${rupees(amountPaise)}${capped} made on the payment gateway, not from Koomerce. Recorded from the gateway's webhook (refund ${e.providerRefundId}).`,
+    body: `Refund of ${rupees(amountPaise)}${capped} made on the payment gateway, not from ${siteConfig.brand.name}. Recorded from the gateway's webhook (refund ${e.providerRefundId}).`,
     author: 'system',
   })
   return true

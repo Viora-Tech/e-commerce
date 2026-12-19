@@ -1,3 +1,4 @@
+import { siteConfig } from '@commerce/config/site'
 import { agentReadinessContent } from '@/data/agent-readiness'
 import { translation } from '@/lib/i18n'
 
@@ -50,11 +51,13 @@ export default [
       },
       markdown_copy: {
         title: 'हर प्रोडक्ट की सादी (Markdown) कॉपी',
-        fix: () => 'अभी आपकी लाइव साइट पर नहीं है। यह Koomerce के अगले अपडेट के साथ आएगी।',
+        fix: () =>
+          `अभी आपकी लाइव साइट पर नहीं है। यह ${siteConfig.brand.name} के अगले अपडेट के साथ आएगी।`,
       },
       product_feed: {
         title: 'प्रोडक्ट फ़ीड (/products.json)',
-        fix: () => 'अभी आपकी लाइव साइट पर नहीं है। यह Koomerce के अगले अपडेट के साथ आएगी।',
+        fix: () =>
+          `अभी आपकी लाइव साइट पर नहीं है। यह ${siteConfig.brand.name} के अगले अपडेट के साथ आएगी।`,
       },
       mcp_endpoint: {
         title: 'असिस्टेंट आपके स्टोर में लाइव खोज सकते हैं (MCP)',

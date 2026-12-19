@@ -1,3 +1,4 @@
+import { siteConfig } from '@commerce/config/site'
 import { orderAppActionsContent } from '@/data/order-app-actions'
 import { translation } from '@/lib/i18n'
 
@@ -22,7 +23,7 @@ export default [
           ? `इनवॉइस ${numbers[0]} ग्राहक को ईमेल हो रहा है`
           : `${numbers.length} इनवॉइस ग्राहक को ईमेल हो रहे हैं: ${numbers.join(', ')}`,
       downloaded: (count) => (count === 1 ? 'इनवॉइस डाउनलोड हो गया' : `${count} इनवॉइस डाउनलोड हुए`),
-      noPdf: 'इस ऑर्डर के इनवॉइस की PDF नहीं है। Koomerce के बाहर बने इनवॉइस की PDF नहीं होती।',
+      noPdf: `इस ऑर्डर के इनवॉइस की PDF नहीं है। ${siteConfig.brand.name} के बाहर बने इनवॉइस की PDF नहीं होती।`,
       queued: (c) => {
         const parts = [
           c.added === 0 ? 'इनवॉइस कतार में जोड़ने को कुछ नया नहीं' : `${c.added} इनवॉइस कतार में जोड़े गए`,

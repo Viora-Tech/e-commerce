@@ -7,6 +7,7 @@
  * and no credit note is made against it here. With a number and date it is
  * `recordExternalInvoice` as before.
  */
+import { siteConfig } from '@commerce/config/site'
 import type { StoreTx } from '@commerce/db'
 import { eq, sql } from 'drizzle-orm'
 import { InvoiceError, type InvoiceRow } from './issue'
@@ -69,9 +70,7 @@ export async function recordWithoutDetails(
 ): Promise<InvoiceRow> {
   const now = opts.now ?? new Date()
   // The lock issuing takes, so a batch being numbered cannot issue this draft meanwhile.
-  await tx.execute(
-    sql`select pg_advisory_xact_lock(hashtext(${`gst-invoices:issue:${storeId}`}))`,
-  )
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`gst-invoices:issue:${storeId}`}))`)
   const [row] = await tx.select().from(invoice).where(eq(invoice.id, invoiceId))
   if (row?.kind !== 'tax_invoice' || row.status !== 'draft') {
     throw new InvoiceError('invalid', 'Only an order waiting in the queue can be marked invoiced')
@@ -105,7 +104,7 @@ export async function recordWithoutDetails(
     tx,
     storeId,
     row.orderId,
-    "Marked as already invoiced outside Koomerce, without the invoice's number or date. Reported in the previous system's GST returns, not in Koomerce's.",
+    `Marked as already invoiced outside ${siteConfig.brand.name}, without the invoice's number or date. Reported in the previous system's GST returns, not in ${siteConfig.brand.name}'s.`,
     opts.author ?? null,
   )
   return updated

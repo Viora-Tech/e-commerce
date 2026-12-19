@@ -1,3 +1,4 @@
+import { siteConfig } from '@commerce/config/site'
 import {
   domainBareGuideContent,
   domainCertificateContent,
@@ -59,7 +60,7 @@ export default [
       body: 'किसी वजह से यह डोमेन नहीं जुड़ पाया। क्या ठीक करना है, यह देखने के लिए नीचे की जाँच खोलें।',
     },
     managedBy: (name: string) => `${name} द्वारा प्रबंधित`,
-    platform: 'Koomerce',
+    platform: siteConfig.brand.name,
     targetInfo: 'डोमेन टारगेट और टाइप के बारे में',
   }),
 ]

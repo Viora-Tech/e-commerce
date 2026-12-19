@@ -1,3 +1,4 @@
+import { siteConfig } from '@commerce/config/site'
 import { media, newId, type StoreTx } from '@commerce/db'
 import {
   type DocumentSnapshot,
@@ -122,7 +123,7 @@ export async function pdfBytes(deps: RenderDeps, invoiceId: string): Promise<Uin
   if (!hasPdf(row)) {
     throw new InvoiceError(
       'invalid',
-      `${row.number ?? 'This invoice'} was issued outside Koomerce, so there is no PDF here`,
+      `${row.number ?? 'This invoice'} was issued outside ${siteConfig.brand.name}, so there is no PDF here`,
     )
   }
   if (row.pdfStatus === 'ready' && row.pdfKey) {

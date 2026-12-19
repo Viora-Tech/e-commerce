@@ -1,3 +1,4 @@
+import { siteConfig } from '@commerce/config/site'
 import { parsePreferences, primaryStoreHostname, searchIndexable } from '@commerce/core'
 import {
   AGENT_BOTS,
@@ -16,8 +17,7 @@ const TIMEOUT_MS = 8_000
 /** A product page is a few hundred KB; anything past this is not read. */
 const MAX_BYTES = 3_000_000
 /** How Store health introduces itself to the store's own site. */
-const BROWSER_UA =
-  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36 KoomerceStoreHealth/1.0'
+const BROWSER_UA = `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36 ${siteConfig.brand.name}StoreHealth/1.0`
 
 const decoder = new TextDecoder()
 

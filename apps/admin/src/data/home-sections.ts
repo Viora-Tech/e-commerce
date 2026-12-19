@@ -1,3 +1,5 @@
+import { siteConfig } from '@commerce/config/site'
+
 /**
  * Copy for the Home redesign's new sections (Figma "Home · Redesign 19 Nov", 1044:11219):
  * Needs you with its Store health and old-orders rows, How you're doing's dates and "What
@@ -27,7 +29,7 @@ export const homeSectionsContent = {
       n === 1
         ? '1 order is older than 30 days and still says To ship.'
         : `${n} orders are older than 30 days and still say To ship.`,
-    body: 'Shipped them outside Koomerce? Mark them so they stop counting.',
+    body: `Shipped them outside ${siteConfig.brand.name}? Mark them so they stop counting.`,
     cta: 'Mark as shipped elsewhere',
   },
   doing: {

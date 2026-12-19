@@ -1,3 +1,4 @@
+import { siteConfig } from '@commerce/config/site'
 import { homeSectionsContent } from '@/data/home-sections'
 import { translation } from '@/lib/i18n'
 
@@ -15,7 +16,7 @@ export default [
     },
     oldOrders: {
       lead: (n) => `${n} ऑर्डर 30 दिन से पुराने हैं और अभी भी "भेजना बाकी" दिखा रहे हैं।`,
-      body: 'Koomerce के बाहर भेज दिए? उन्हें मार्क करें ताकि वे गिने न जाएं।',
+      body: `${siteConfig.brand.name} के बाहर भेज दिए? उन्हें मार्क करें ताकि वे गिने न जाएं।`,
       cta: 'कहीं और से भेजे गए मार्क करें',
     },
     doing: {

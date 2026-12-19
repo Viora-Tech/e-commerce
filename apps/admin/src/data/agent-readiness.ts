@@ -1,3 +1,4 @@
+import { siteConfig } from '@commerce/config/site'
 import type { AgentCheckId } from '@commerce/core/agent-readiness'
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
@@ -54,11 +55,13 @@ export const agentReadinessContent = {
     },
     markdown_copy: {
       title: 'A plain-text (Markdown) copy of each product',
-      fix: () => 'Not on your live site yet. It comes with the next Koomerce update.',
+      fix: () =>
+        `Not on your live site yet. It comes with the next ${siteConfig.brand.name} update.`,
     },
     product_feed: {
       title: 'Product feed (/products.json)',
-      fix: () => 'Not on your live site yet. It comes with the next Koomerce update.',
+      fix: () =>
+        `Not on your live site yet. It comes with the next ${siteConfig.brand.name} update.`,
     },
     mcp_endpoint: {
       title: 'Assistants can search your store live (MCP)',

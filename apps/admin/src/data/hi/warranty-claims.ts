@@ -1,3 +1,4 @@
+import { siteConfig } from '@commerce/config/site'
 import {
   brandClaimContent,
   createClaimContent,
@@ -205,7 +206,7 @@ export default [
     orderNumber: (n) => `ऑर्डर #${n}`,
     deliveredOn: (date) => `${date} को डिलीवर हुआ`,
     importedTitle: (platform) => `इस ऑर्डर का इनवॉइस ${platform} ने बनाया था`,
-    importedBody: 'Koomerce इसका GST नहीं बदलेगा। ग्राहक को पैसे वापस मिलें तो अपने अकाउंटेंट से पूछें।',
+    importedBody: `${siteConfig.brand.name} इसका GST नहीं बदलेगा। ग्राहक को पैसे वापस मिलें तो अपने अकाउंटेंट से पूछें।`,
     which: 'कौन सा सामान खराब है?',
     quantity: (n) => `मात्रा ${n}`,
     covered: (date) => `${date} तक वारंटी में`,

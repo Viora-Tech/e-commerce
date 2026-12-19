@@ -6,6 +6,7 @@
  * the date; the recorded taxable value and GST stay as they are, so GSTR-1 does not change,
  * unless the recorded row has no figures at all, when it takes the order's.
  */
+import { siteConfig } from '@commerce/config/site'
 import type { StoreTx } from '@commerce/db'
 import { type DocumentSnapshot, DocumentSnapshotSchema } from '@commerce/invoices'
 import { and, eq } from 'drizzle-orm'
@@ -58,7 +59,7 @@ function recordedPdfProblem(
   const name = row.number ?? 'This invoice'
   if (row.kind !== 'tax_invoice') return 'Only a tax invoice gets a PDF this way'
   if (row.source !== 'external') {
-    return `${name} was issued in Koomerce and already has its PDF`
+    return `${name} was issued in ${siteConfig.brand.name} and already has its PDF`
   }
   if (row.status === 'cancelled') {
     return `${name} is cancelled. Restore it so it is issued again, then make its PDF.`
@@ -67,7 +68,7 @@ function recordedPdfProblem(
   if (!row.number || !row.invoiceDate) {
     return 'This invoice was recorded without its number and date, so a PDF cannot print them. Undo it and record it again with both.'
   }
-  if (row.pdfStatus !== 'none') return `${name} already has a PDF made in Koomerce`
+  if (row.pdfStatus !== 'none') return `${name} already has a PDF made in ${siteConfig.brand.name}`
   return null
 }
 
@@ -161,7 +162,10 @@ export async function makeRecordedPdf(
       .where(and(eq(invoice.id, invoiceId), eq(invoice.pdfStatus, 'none')))
       .returning()
     if (!updated) {
-      throw new InvoiceError('invalid', `${plan.number} already has a PDF made in Koomerce`)
+      throw new InvoiceError(
+        'invalid',
+        `${plan.number} already has a PDF made in ${siteConfig.brand.name}`,
+      )
     }
     if (plan.usesOrder) await writeLines(tx, deps.storeId, invoiceId, plan.doc)
     await noteOnOrder(

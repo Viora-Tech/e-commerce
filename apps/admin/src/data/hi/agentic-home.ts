@@ -1,3 +1,4 @@
+import { siteConfig } from '@commerce/config/site'
 import { agenticHomeContent } from '@/data/agentic-home'
 import { translation } from '@/lib/i18n'
 
@@ -36,7 +37,7 @@ export default [
     },
     sources: {
       heading: 'स्रोत',
-      catalog: 'Koomerce कैटलॉग',
+      catalog: `${siteConfig.brand.name} कैटलॉग`,
       products: (n) => `${n} प्रोडक्ट`,
       knowledge: 'नॉलेज बेस',
       knowledgeCount: (published, total) => `${total} में से ${published} पब्लिश`,

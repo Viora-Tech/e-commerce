@@ -4,6 +4,7 @@
  * a second invoice, the sale must still count in GSTR-1 and GSTR-3B, and our series must never
  * hand that number out again (rule 46(b): unique per GSTIN per financial year).
  */
+import { siteConfig } from '@commerce/config/site'
 import { formatInZone } from '@commerce/dates'
 import { orderNote, type StoreTx } from '@commerce/db'
 import {
@@ -57,7 +58,7 @@ export function documentSeriesKey(
 ): string {
   if (row.seriesId) return row.seriesId
   if (row.source === 'external' && row.number) {
-    return `${row.number.replace(/\d+$/, '')}… (outside Koomerce)`
+    return `${row.number.replace(/\d+$/, '')}… (outside ${siteConfig.brand.name})`
   }
   return row.kind
 }
@@ -232,7 +233,7 @@ export async function recordExternalInvoice(
       const nextNumber = formatSeriesNumber(own.series, fy, next, token)
       throw new InvoiceError(
         'invalid',
-        `${number} is ahead of your invoice series: the next number Koomerce issues is ${nextNumber}. Recording it would leave a gap, and the numbers in between could clash later. Check the number, or issue this order from the queue.`,
+        `${number} is ahead of your invoice series: the next number ${siteConfig.brand.name} issues is ${nextNumber}. Recording it would leave a gap, and the numbers in between could clash later. Check the number, or issue this order from the queue.`,
       )
     }
     await tx
@@ -283,7 +284,7 @@ export async function recordExternalInvoice(
     tx,
     storeId,
     row.orderId,
-    `Recorded invoice ${number} dated ${timelineDay(input.invoiceDate)} as already invoiced outside Koomerce`,
+    `Recorded invoice ${number} dated ${timelineDay(input.invoiceDate)} as already invoiced outside ${siteConfig.brand.name}`,
     opts.author ?? null,
   )
   return updated

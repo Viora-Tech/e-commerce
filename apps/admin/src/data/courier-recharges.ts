@@ -1,3 +1,5 @@
+import { siteConfig } from '@commerce/config/site'
+
 /** Copy for courier re-charges: the parcel note, Shipments › Weight disputes, the courier bill import and the product page warning. */
 
 const kg = (grams: number) => `${(grams / 1000).toFixed(2)} kg`
@@ -53,7 +55,7 @@ export const courierRechargesContent = {
   import: {
     button: 'Import courier bill',
     title: 'Import a courier bill',
-    body: 'Upload the courier’s wallet or billing export. Koomerce matches each AWB to your shipments, updates what the parcel cost and shows any re-charge.',
+    body: `Upload the courier’s wallet or billing export. ${siteConfig.brand.name} matches each AWB to your shipments, updates what the parcel cost and shows any re-charge.`,
     courier: 'Courier',
     file: 'Bill file',
     fileHelp:
